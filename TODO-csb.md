@@ -147,6 +147,8 @@ confirmed the message glyphs and their disappearance after expiry.
 Compare the narrower Ant Man side view and reduced club reach against
 Tsugaru during live combat. The fixed map 6 checks establish wall clearance
 at rest. They do not measure motion, timing or display performance.
+Check the G635 brow, red mouth and fang seams at 4K while a live group
+turns or strikes. The diagnostic camera shares a square with another group.
 
 ## CSB Modern crowded Ant Man corridors
 

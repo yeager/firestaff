@@ -5,6 +5,7 @@ attack = 0
 walk = 0
 rear = 0
 def pose(f,s,b,a) = a if attack else (s if walk else (b if rear else f))
+_front = pose(1,0,0,0)
 def ball(p,x,y,z) = icosphere(1,1) | scale(x,y,z) | move(p[0],p[1],p[2])
 def fleck(p,x,y,z) = icosphere(1,0) | scale(x,y,z) | move(p[0],p[1],p[2])
 def ring(z,w,d,f) = [(w*sin(a),f-d*cos(a),z) for a in [i*pi/9 for i in range(18)]]
@@ -16,22 +17,26 @@ def place(k) = k | rot(0,0,90*walk+180*rear) | move(pose(0,-6,1,7),0,-2*walk-4*a
 # outwards from the crown and curl down asymmetrically in G635.
 def head(k) = place(k | rot(-11*walk,0,0,origin=(0,-6,68))
     | move(0,-2+4.1*walk,-2*attack-2.2*walk))
-_skull = loft([[(0,-9,59)],ring(60,4,4,-9),ring(62,7.6,6,-8),
-    ring(66,8.6,8,-7),ring(70,9.3,8.6,-6),ring(73,8.7,7,-5),
-    ring(74.6,5.6,5,-4),[(0,-4,75)]])
+_skull = loft([[(0,-9-6*_front,59-3.1*_front)],ring(60-2.1*_front,4,4,-9-4.42*_front),
+    ring(62-0.9*_front,7.6,6,-8-1.65*_front),
+    ring(66,8.6,8,-7),ring(70,9.3,8.6,-6),ring(73+0.6*_front,8.7,7,-5),
+    ring(74.6+0.8*_front,5.6,5,-4),[(0,-4,75+0.9*_front)]])
 # The two feelers bend forward past the eye at different depths.
 def sweep(s) = tube(spline([(-5.4,4*s,68),(-3+s,7*s,71),(2+3*s,9*s,73.4),
     (5+3*s,10*s,72),(8+3*s,12*s,69.8)],n=3),
     [0.82-0.04*i for i in range(13)],segs=7)
 def feeler(s) = tube(spline([(6*s,-4,72),(10*s,-5,76),
-    (13*s,-6,78.5+s),(17*s,-7,77+s),(19*s,-7,74+s)],n=3),
+    (13*s,-6,78.5+s),(17*s,-7,77+s),(19*s+(1-s)*0.5*_front,-7,74+s+(1-s)*0.45*_front)],n=3),
     [1.01-0.059*i for i in range(13)],segs=6)
+    | move(-1.1*_front,0,0.49*(1-s)*_front)
 # Part the mandibles in profile. The ivory tips follow their jaws.
 def mandible(k,s) = head(k | move(0,-1.2*s*walk,(s-0.3)*walk))
 def jaw(s) = tube([(5*s,-11,64.9),(5*s,-14,62),(4*s,-16,60),
-    (3*s,-17,58),(2.3*s,-17.4,56.6)],[2.5,2.1,1.63,1.32,0.65],segs=9)
+    (3*s,-17,58),(2.3*s,-17.4,56.6)],[2.5,2.1,1.63+0.39*_front,1.32+0.12*_front,0.65],segs=9)
+# Stretch the front tips down to row 25, keeping the roots at row 21.
 def fang(s) = tube([(3.2*s,-17,59),(2.4*s,-18,57),
     (1.3*s,-18.7,55.8)],[1.24+0.3*walk,0.95+0.15*walk,0.11+0.19*walk],segs=7)
+    | scale(1,1,1+0.34*_front) | move((0.5*s+0.22)*_front,0,-20.3*_front)
 # Overlapping chest plates leave a black channel above the narrow
 # waist. A raised spine and two ridges define the back in G637.
 _trunk = loft([[(0,0,29)],ring(31,6,6,1),ring(35,10,7,1),ring(39,5.2,5,0),
@@ -127,8 +132,20 @@ joint = join([spur(s) for s in (-1,1)] if walk else [],
     [claw(s,i) if walk else toe(s,i) for s in (-1,1) for i in (-1,0,1)],
     [pad(s) if walk else foot(ball((0,0,3.2),4.35,4,2.87),s) for s in (-1,1)],
     [knuckle(i) for i in (-1,0,1)],[digit(i) for i in (-1,0,1)]) | mat("joint",color="#da916d")
-dark = join(place(_trunk),head(ball((0,-13,61),5,3.6,3)),
-    [head(ball((s*6.32,-10,67.1),3.48,3.4,3.14)) for s in (-1,1)]) | mat("dark",color="#000000")
+# DUNVIEW.C F0115:5315-5331,5357-5371 keeps G635 at rest facing the party.
+# The red eye tapers towards the outside corner at the crown.
+# Its lower rim turns in towards the narrow dark arch above the jaws.
+def lens_band(s,x,d,z,w,r) = [(s*x+w*sin(a),d-r*cos(a),z) for a in [i*pi/5 for i in range(10)]]
+def lens(s) = loft([[(s*6.8,-12.1,66.4)],lens_band(s,6.7,-12,67.65,2.08,1.7),
+    lens_band(s,7.57,-11.1,69.8,1.99,2.47),lens_band(s,7.94,-9.6,72,1.16,2.17),
+    [(7.9*s,-8.6,73.5)]])
+def eye_socket(s) = ball((6.72*s,-10.25,67.98),2.16,2.67,1.95) if _front else ball(
+    (s*6.32,-10,67.1),3.48,3.4,3.14)
+_brow = tube([(-6,-12,65),(-4,-13.59,67.7),(-3.1,-13.94,68.3),
+    (0,-14.47,68.4),(3.1,-13.94,68.3),(4,-13.59,67.7),(6,-12,65)],
+    [0.82,0.62,0.57,0.48,0.57,0.62,0.82],segs=6)
+dark = join(place(_trunk),head(_brow if _front else ball((0,-13,61),5,3.6,3)),
+    [head(eye_socket(s)) for s in (-1,1)]) | mat("dark",color="#000000")
 # Raised facets catch the light across the brow, shoulder and shin.
 def facet(path) = tube(path,[0.44,0.87,0.67,0.39],segs=6)
 def facets() = join(
@@ -142,9 +159,17 @@ def facets() = join(
 shine = join(facets() if walk else [],
     [fleck((shin(s)[0]+s,shin(s)[1]-3,21-3*walk),1,1.2,2.1) for s in (-1,1)],
     [fleck((hand(s)[0],hand(s)[1]-2.33,hand(s)[2]+1.8),2.3,1.64,1.45) for s in (-1,1)],
-    head(ball((0,-14.5,67),0.92,1.12,3.37))) | mat("shine",color="#ffdb92")
-eye = join([head(ball((s*(6.55-0.8*rear+1.5*walk),-11.2+2.32*walk,68.3-0.9*walk),
-    3.08,3+0.77*walk,2.58+walk)) for s in (-1,1)]) | mat("eye",color="#ff0000")
+    head(ball((0,-14.5+0.4*_front,67-1.6*_front),
+        0.92+0.62*_front,1.12,3.37-0.69*_front))) | mat("shine",color="#ffdb92")
+# The four red mouth pixels sit between the grey roots on row 22.
+def lip_band(z,w,d) = [(w*sin(a),-17.39-d*cos(a),z) for a in [i*pi/3 for i in range(6)]]
+_lip = loft([[(0,-17.1,56.75)],lip_band(57.1,2.36,1.15),
+    lip_band(57.48,2.85,1.44),lip_band(57.93,2.31,1.12),[(0,-17.1,58.4)]])
+def eye_part(s) = lens(s) if _front else ball(
+    (s*(6.55-0.8*rear+1.5*walk),-11.2+2.32*walk,68.3-0.9*walk),
+    3.08,3+0.77*walk,2.58+walk)
+eye = join([head(eye_part(s)) for s in (-1,1)],
+    [head(_lip | move(0.21,0,0))] if _front else []) | mat("eye",color="#ff0000")
 teeth = join([mandible(fang(s),s) for s in (-1,1)]) | mat("teeth",color="#ffffff")
 wood = wield(_club) | mat("wood",color="#924924")
 bark = join([wield(grain(i*pi/4)) for i in range(8)]) | mat("bark",color="#b66d24")
@@ -154,5 +179,7 @@ groove = join(wield(tube([(-2.6,-2.3,21+12*walk),(-1.6,-1.7,21.6+12*walk),
     [wield(tube([(2*sin(a),-2*cos(a),0),
     (4*sin(a),-4*cos(a),10+4*walk),(6.1*sin(a),-6.1*cos(a),17+10*walk)],
     [0.46,0.68,0.64],segs=5)) for a in [0.39+i*pi/2 for i in range(4)]]) | mat("groove",color="#494949")
-root = join([head(fleck((s*(3.4+1.4*walk),-17.35+(2.52-0.6*s)*walk,59.65-0.6*walk),
-    1.85+0.55*walk,1.5+0.5*walk,1.75+0.4*walk)) for s in (-1,1)]) | mat("root",color="#b6b6b6")
+root = join([head(fleck((s*(3.4+1.4*walk-1.01*_front)+0.2*_front,
+    -17.35+(2.52-0.6*s)*walk,59.65-0.6*walk-1.82*_front),
+    1.85+0.55*walk-0.61*_front,1.5+0.5*walk,1.75+0.4*walk))
+    for s in (-1,1)]) | mat("root",color="#b6b6b6")

@@ -11565,6 +11565,38 @@ the frame exactly. The English GPU capture was visually inspected.
 This verifies isolated rendering, not authentic encounter framing or
 matched emulator parity.
 
+## CSB Modern Ant Man G635 front
+
+ReDMCSB `DUNVIEW.C` G0219:1643 and F0115:5315–5331,5357–5371
+select the resting front at delta two. Both F31 editions decode G635
+at 63 by 80 with pixel FNV-1a `d105236b`. The CSB Bob model follows the
+asymmetric feelers, tapered outer eyes, dark arch and lower jaw. A short
+red mouth meets the grey roots between the white fangs on row 22.
+The source palette mask remains `f739`.
+
+In unlit projection the crown and antennae cover 62 of 78 original
+samples at x=10–48, y=0–6, up from 45. Exact red matches rose from 16
+to 24 of 26 on the eyes and from zero to four of four on the mouth.
+There are 11 extra red samples. Grey root matches rose from zero to
+six of eight and white fang matches from three to eight of ten. Full
+silhouette intersection over union rose from 1752/2662 to 1768/2648.
+Excluding the estimated floor shadow as below gives 1666/2235 before
+and 1682/2221 after.
+
+G635 uses 2,916 vertices and 5,544 triangles. Bob 1.3.1 strict checks
+reported ten watertight groups per pose. A local triangle intersection
+check connected the 72 front pieces and found no crossings within
+individual pieces. Repeating `tools/csb_models/export_ant_man.py`
+reproduced the arrays. G636–638 remained byte-identical. GCC and Clang
+passed shared geometry checks and agreed on the four vertex packets.
+
+Both editions passed the original-media GL probe in default and software
+modes. A separate 3840 × 2160 check used the placed MINI map 6 group
+`1073` at (15,19), with F0093 sets 4 and 5 from C20 supplying both blue
+shell tones. E and J frames matched within each mode. The fixed camera
+at (15,18) south occupies another group's square. The check covers a
+close view of the head. Encounter framing and movement remain unverified.
+
 ## CSB Modern Ant Man G636 profile
 
 ReDMCSB `DUNVIEW.C` G0219:1643, F0115:5321-5328,5465-5468 and
@@ -11602,8 +11634,8 @@ G0219:1643 identifies the CSB Ant Man. Both F31 editions agree on
 G635-638 with pixel FNV-1a hashes d105236b, 1a7926a4, f789d27e and
 4b43b397. The CSB Bob model adapts the Trolin study's club grip and
 splayed toes to the insect's bent legs, plated torso, red eyes,
-mandibles and two long antennae. Each of four poses uses 2,916 vertices
-and 5,548 triangles. DM1 retains its existing Trolin.
+mandibles and two long antennae. The initial four poses each used 2,916
+vertices and 5,548 triangles. DM1 retains its existing Trolin.
 
 The projected palette index set matches each original. Front, profile,
 rear and strike silhouette intersection over union including the painted
