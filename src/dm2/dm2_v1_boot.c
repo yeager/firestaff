@@ -8662,7 +8662,9 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
             ++transformed;
             continue;
         }
-        if (command->kind != DM2_V1_GDAT_DOOR_PANEL) {
+        if (command->kind != DM2_V1_GDAT_DOOR_PANEL &&
+            command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
+            command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
             continue;
         }
         /* Native and retried IMG3 panels both pass the selected distance
@@ -8670,16 +8672,18 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
          * the transparent source pixel is tested during the blit. */
         DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
         size_t conversion_size = 0u;
+        uint8_t distance = command->kind == DM2_V1_GDAT_DOOR_PANEL
+            ? command->draw_distance : 0u;
         const uint8_t *conversion = dm2_v1_asset_load_typed_sized(&gfx->loader,
             DM2_GDAT_CATEGORY_GRAPHICSSET, command->graphicsset_index,
-            DM2_GDAT_ENTRY_TYPE_RAW7, command->draw_distance, &conversion_size);
+            DM2_GDAT_ENTRY_TYPE_RAW7, distance, &conversion_size);
         if (conversion && conversion_size != 256u) return 0;
         if (conversion) {
             for (unsigned p = 0u; p < 16u; ++p)
                 command->palette16[p] = conversion[command->palette16[p]];
         }
         if (!dm2_v1_gdat_door_light_palette_darkness(
-                c_light_parameter, command->draw_distance, &darkness) ||
+                c_light_parameter, distance, &darkness) ||
             (darkness && !table_loaded &&
              !dm2_v1_boot_interface_action_table(profile, &table)) ||
             (darkness && !dm2_v1_interface_action_table_remap_palette(
@@ -8695,7 +8699,7 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
         hash = dm2_v1_boot_packaged_capture_hash_step(
             2166136261u, c_light_receipt_hash);
         hash = dm2_v1_boot_packaged_capture_hash_step(
-            hash, command->draw_distance);
+            hash, distance);
         hash = dm2_v1_boot_packaged_capture_hash_step(
             hash, c_light_parameter);
         hash = dm2_v1_boot_packaged_capture_hash_step(hash, darkness);

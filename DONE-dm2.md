@@ -5509,3 +5509,7 @@ covers 16 local entries at four distances and six light levels, including
 a graphics set with conversion rows. The expanded 21-test selection passed.
 When a live light receipt is absent, native panels retain the existing
 base-palette path.
+
+Native C4 side jambs now use QUERY_TEMP_PICST's distance-zero conversion
+and live light mapping. The source-table test covers both jamb directions
+and the focused door selection passed 21/21.

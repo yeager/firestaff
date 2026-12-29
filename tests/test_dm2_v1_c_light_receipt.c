@@ -744,6 +744,7 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
         int local_ok = 1;
         for (unsigned distance = 0u; local_ok && distance < 4u; ++distance)
         for (unsigned style = 1u; local_ok && style <= 5u; style += 4u)
+        for (unsigned kind = 0u; local_ok && kind < (distance ? 1u : 3u); ++kind)
         for (unsigned light = 0u; local_ok && light <= 50u; light += 10u) {
             DM2_V1_GdatDoorOverlayM11CommandPlan doors = {0};
             uint8_t expected[16];
@@ -756,7 +757,9 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
             if ((style == 5u && distance && (!conversion || size != 256u)) ||
                 (conversion && size != 256u)) { local_ok = 0; break; }
             doors.command_count = 1u;
-            doors.commands[0].kind = DM2_V1_GDAT_DOOR_PANEL;
+            doors.commands[0].kind = kind == 1u ? DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT
+                : kind == 2u ? DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT
+                : DM2_V1_GDAT_DOOR_PANEL;
             doors.commands[0].graphicsset_index = (uint8_t)style;
             doors.commands[0].draw_distance = (uint8_t)distance;
             for (unsigned p = 0u; p < 16u; ++p) {
@@ -771,7 +774,7 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
                 memcmp(expected, doors.commands[0].palette16, sizeof(expected)))
                 local_ok = 0;
         }
-        CHECK("PC C4 door palettes convert and light at every distance", local_ok);
+        CHECK("PC C4 door panels and jambs convert and light from source", local_ok);
     }
 }
 
