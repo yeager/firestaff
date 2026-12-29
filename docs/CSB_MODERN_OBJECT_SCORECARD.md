@@ -127,6 +127,20 @@ provisional until a reviewer checks the actual viewport under multiple
 lights and compares matching poses. Use the formal review procedure above
 only when that evidence is available.
 
+## Stone and torch palette correction
+
+F31E/J G575 contains neutral stone inks 0, 1, 2 and 13, with ink 10
+transparent. G534 contains a brown shaft and a neutral head, also masked
+with ink 10. The Modern materials now use those color families. Stone
+uses a continuous noise height field for normal and roughness variation.
+The torch uses lengthwise wood grain and a separate wrapped head surface.
+These relief fields and the lit flame are inferred.
+
+The original-media test checks both sprites and the executable DAC
+palette against the generated textures. Controlled software GL catalog
+captures show the corrected colors in both poses. This does not establish
+natural placement, close-up quality, or a final visual score.
+
 ## Baseline
 
 | Packet | Triangles | Flat or degenerate | UV outside | Nonunit | Misaligned | Unpaired uses | Measured /40 | Visual /60 | Total /100 |

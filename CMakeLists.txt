@@ -8717,6 +8717,24 @@ if(CSB_V2_SOURCES)
             set_tests_properties(csb_v22_water_projection_original_${_water_edition}
                 PROPERTIES SKIP_RETURN_CODE 77)
         endforeach()
+        add_executable(test_csb_v22_stone_torch_original
+            tests/test_csb_v22_stone_torch_original.c
+            src/csb_gpu/csb_v22_gl_boulder.c src/csb_gpu/csb_v22_gl_torch.c)
+        target_link_libraries(test_csb_v22_stone_torch_original PRIVATE
+            firestaff_csb_v2 firestaff_m10 m)
+        foreach(_stone_edition IN ITEMS E J)
+            if(_stone_edition STREQUAL "E")
+                set(_stone_dir CDATA)
+            else()
+                set(_stone_dir CJDATA)
+            endif()
+            add_test(NAME csb_v22_stone_torch_original_${_stone_edition}
+                COMMAND test_csb_v22_stone_torch_original
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_stone_dir}/GRAPHICS.DAT"
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_stone_edition}.EXP")
+            set_tests_properties(csb_v22_stone_torch_original_${_stone_edition}
+                PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;material;real-media")
+        endforeach()
         add_executable(test_csb_v22_fmtowns_material_original
             tests/test_csb_v22_fmtowns_material_original.c)
         target_include_directories(test_csb_v22_fmtowns_material_original PRIVATE include)

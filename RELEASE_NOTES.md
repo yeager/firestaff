@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern restores the neutral Boulder and brown torch shaft from the F31 palette.
+
 - CSB Modern adds separate bark and canopy relief to the Screamer.
 
 - CSB Modern removes circular camera-fill shadows from walls while retaining local torch shadows.

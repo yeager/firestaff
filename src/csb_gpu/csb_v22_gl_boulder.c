@@ -39,6 +39,40 @@ int csb_v22_boulder_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
+/* Periodic value noise keeps the stone relief continuous at texture edges. */
+static float boulder_sample(int x, int y, int period)
+{
+    unsigned h = (unsigned)(x % period) * 0x45d9f3bu ^
+                 (unsigned)(y % period) * 0x27d4eb2du;
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    return (float)(h & 65535u) / 65535.0f;
+}
+
+static float boulder_noise(float u, float v, int period)
+{
+    float x = u * period, y = v * period;
+    int ix = (int)x, iy = (int)y;
+    float a = x - ix, b = y - iy;
+    a = a*a*(3.0f-2.0f*a);
+    b = b*b*(3.0f-2.0f*b);
+    float lo = boulder_sample(ix, iy, period)*(1-a) +
+               boulder_sample(ix+1, iy, period)*a;
+    float hi = boulder_sample(ix, iy+1, period)*(1-a) +
+               boulder_sample(ix+1, iy+1, period)*a;
+    return lo*(1-b) + hi*b;
+}
+
+static float boulder_height(float u, float v)
+{
+    /* Wrap coordinates before sampling, including finite differences at edges. */
+    u -= floorf(u);
+    v -= floorf(v);
+    return 0.53f*boulder_noise(u, v, 4) + 0.30f*boulder_noise(u, v, 11) +
+           0.17f*boulder_noise(u, v, 23);
+}
+
 int csb_v22_boulder_textures(const uint8_t palette[16][3],
     uint8_t *color, uint8_t *detail, size_t capacity)
 {
@@ -48,21 +82,26 @@ int csb_v22_boulder_textures(const uint8_t palette[16][3],
         for (int c = 0; c < 3; ++c) if (palette[i][c] > 63) return 0;
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
-        /* Periodic mineral grain and broad veins in a nonmetallic stone. */
-        const float tau = 6.28318530718f;
-        float u = tau*x/128.0f, v = tau*y/64.0f;
-        float grain = sinf(17*u+13*v)*cosf(11*u-19*v);
-        float vein = sinf(3*u+2*v+0.65f*sinf(5*v-u));
-        float value = 0.58f + 0.13f*vein + 0.07f*grain;
+        float u = (float)x/128.0f, v = (float)y/64.0f;
+        float h = boulder_height(u, v);
+        float dx = boulder_height(u+1.0f/128.0f, v) -
+                   boulder_height(u-1.0f/128.0f, v);
+        float dy = boulder_height(u, v+1.0f/64.0f) -
+                   boulder_height(u, v-1.0f/64.0f);
+        float nx = -2.0f*dx, ny = -2.0f*dy;
+        float inv = 1.0f/sqrtf(1.0f+nx*nx+ny*ny);
+        /* ReDMCSB DUNVIEW.C F0115:4927-4935 selects the floor graphic.
+         * F0133 masks ink 10. F31 G575 uses inks 0, 1, 2 and 13.
+         * The continuous relief is inferred from this neutral stone palette. */
         for (int c = 0; c < 3; ++c) {
-            float base = 0.65f*palette[10][c] + 0.35f*palette[12][c];
-            color[i+c] = (uint8_t)(base*value*255.0f/63.0f+0.5f);
+            float base = (1.0f-h)*palette[1][c] + h*palette[13][c];
+            color[i+c] = (uint8_t)(base*255.0f/63.0f+0.5f);
         }
         color[i+3] = 255;
-        detail[i] = (uint8_t)(128 + 19*cosf(17*u+13*v)*cosf(11*u-19*v));
-        detail[i+1] = (uint8_t)(128 + 19*sinf(17*u+13*v)*sinf(11*u-19*v));
-        detail[i+2] = 250;
-        detail[i+3] = (uint8_t)(211 + 17*grain);
+        detail[i] = (uint8_t)(127.5f*(1+nx*inv)+0.5f);
+        detail[i+1] = (uint8_t)(127.5f*(1+ny*inv)+0.5f);
+        detail[i+2] = (uint8_t)(127.5f*(1+inv)+0.5f);
+        detail[i+3] = (uint8_t)(192+28*h);
     }
     return 1;
 }

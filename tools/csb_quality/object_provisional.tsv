@@ -6,7 +6,7 @@ axe	3	4	3	3	Split blade and haft are distinct; the head looks thin from the side
 blue_box	3	3	2	2	Cross motif and handle survive, with large flat saturated panels.
 bones	4	4	2	3	Skull, ribs and limb bones are legible, with very white surfaces.
 boots	3	3	3	2	Paired footwear is clear, with taller shafts and more orange leather.
-boulder	2	2	2	2	Faceted stone reads as brown wood-toned rock against a gray source.
+boulder	2	3	3	2	Neutral stone now follows G575; the silhouette remains strongly faceted.
 bow	3	4	3	3	Curved limbs and string are visible; the grip reads clearly.
 choker	3	3	2	2	Loop and blue clasp are clear, but the dark band loses detail.
 closed_helmet	3	3	3	2	Rounded shell and fittings are visible, with a more domed profile.
@@ -112,8 +112,8 @@ stick	3	4	2	2	Crooked branch shape reads clearly, with smooth brown faces.
 stone_club	3	4	2	2	Taper and gray facets match, with broad angular surfaces.
 sword	3	4	3	3	Blade, guard and grip match, with coherent metallic highlights.
 throwing_star	3	3	3	2	Blades and center are distinct, though the silhouette is more regular.
-torch	2	2	2	2	Shaft appears green in the preview against the brown source.
-torch_lit	3	2	2	2	Flame is visible, but the shaft is green and the source reference is unlit.
+torch	2	3	3	2	Brown shaft and neutral head follow G534; the thin profile limits visible grain.
+torch_lit	3	3	3	2	Brown shaft and neutral head are restored; flame emission is inferred from the unlit sprite.
 upright_boots	3	3	2	2	Paired tall boots read clearly; pale shafts are comparatively smooth.
 vorpal_blade	3	4	2	2	Wavy dark blade and brown grip match, with low contrast on the blade.
 wand	2	4	2	2	Narrow shaft and bands match, with limited shape variation.

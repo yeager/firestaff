@@ -5828,3 +5828,8 @@ material under multiple lights and active map palettes, in motion and at 4K.
 Review natural encounters and inferred views. C05 and C25 lack native F31
 references and C26 has only a front view. Track the source coverage in
 [Modern creature references](docs/csb/MODERN_CREATURE_REFERENCES.md).
+
+
+- Review the corrected Boulder and torch materials in natural gameplay
+  under multiple lights and at close range. Their catalog scores remain
+  provisional.

@@ -24421,3 +24421,16 @@ Thirty isolated material updates with GL completion gave median
 were 26.4 and 27.7 ms at 4K, and 51.0 and 51.6 ms at 32:9. Short runs
 varied, so these measurements do not establish an FPS improvement.
 HUD composition, window presentation and natural gameplay were excluded.
+
+
+## CSB Modern stone and torch colors
+
+The F31 floor sprites G575 and G534 use neutral stone and a brown torch
+shaft with a neutral head. The Modern textures previously used unrelated
+brown and cyan/green palette entries. The stone now uses neutral source
+inks with continuous relief and roughness. The torch uses brown wood,
+neutral wrap and separate flame emission.
+
+The focused original-media test checks both sprites and the DAC colors
+in F31E/J. Controlled GL catalog views confirm the color correction.
+Natural placement and close-up material review remain open.

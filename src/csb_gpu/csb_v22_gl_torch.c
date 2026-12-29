@@ -145,18 +145,30 @@ int csb_v22_torch_textures(const uint8_t palette[16][3],
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
         int band = x/32;
-        float grain = sinf(x*0.8f)*cosf(y*0.7f);
+        float u = (float)(x%32)/31.0f, v = (float)y/63.0f;
+        /* ReDMCSB DUNVIEW.C F0115 selects the floor graphic and F0133
+         * masks ink 10. F31 G534 has a brown shaft and neutral head.
+         * Grain and the wrapped surface are inferred Modern details. */
+        float phase = 70.0f*v + 2.8f*sinf(9.0f*u + 3.0f*v);
+        float grain = 0.65f*sinf(phase) + 0.35f*sinf(2.3f*phase);
+        float wrap = sinf(49.0f*u + 8.0f*v);
         for (int c = 0; c < 3; ++c) {
             float value = band == 2 ? 0.55f*palette[8][c]+0.45f*palette[11][c] :
-                band == 1 ? 0.5f*palette[2][c]+0.5f*palette[6][c] :
-                0.65f*palette[4][c]+0.35f*palette[6][c];
-            color[i+c] = (uint8_t)(value*(0.91f+0.07f*grain)*255.0f/63.0f+0.5f);
+                band == 1 ? 0.55f*palette[12][c]+0.45f*palette[1][c] :
+                0.65f*palette[3][c]+0.35f*palette[5][c];
+            float variation = band == 2 ? 1.0f : band == 1 ?
+                0.96f+0.035f*wrap : 0.96f+0.055f*grain;
+            color[i+c] = (uint8_t)(value*variation*255.0f/63.0f+0.5f);
         }
         color[i+3] = 255;
-        detail[i] = (uint8_t)(128 + 9*grain);
-        detail[i+1] = 128;
-        detail[i+2] = 254;
-        detail[i+3] = (uint8_t)(band == 2 ? 120 : 198 + 9*grain);
+        float nx = band == 1 ? 0.09f*wrap : 0.0f;
+        float ny = band == 0 ? 0.10f*grain : 0.0f;
+        float inv = 1.0f/sqrtf(1.0f+nx*nx+ny*ny);
+        detail[i] = (uint8_t)(127.5f*(1+nx*inv)+0.5f);
+        detail[i+1] = (uint8_t)(127.5f*(1+ny*inv)+0.5f);
+        detail[i+2] = (uint8_t)(127.5f*(1+inv)+0.5f);
+        detail[i+3] = (uint8_t)(band == 2 ? 120 : band == 1 ?
+                                211+5*wrap : 194+7*grain);
     }
     return 1;
 }
