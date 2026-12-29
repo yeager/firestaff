@@ -4,9 +4,9 @@
 #include "csb_v22_scene_snapshot.h"
 
 #define CSB_V22_CELL_BASE_MAX_QUADS 16
-/* Each centered D1/D2 down stair adds four six-faced timber beams. */
+/* Each centered D1/D2/D3 down stair adds four six-faced timber beams. */
 #define CSB_V22_STAIR_CELL_EXTRA_QUADS 24
-#define CSB_V22_STAIR_DETAIL_EXTRA_QUADS (2 * CSB_V22_STAIR_CELL_EXTRA_QUADS)
+#define CSB_V22_STAIR_DETAIL_EXTRA_QUADS (3 * CSB_V22_STAIR_CELL_EXTRA_QUADS)
 #define CSB_V22_CELL_MAX_QUADS (CSB_V22_CELL_BASE_MAX_QUADS + CSB_V22_STAIR_CELL_EXTRA_QUADS)
 #define CSB_V22_SCENE_MESH_MAX_QUADS (CSB_V22_SCENE_SNAPSHOT_CELLS * CSB_V22_CELL_BASE_MAX_QUADS)
 

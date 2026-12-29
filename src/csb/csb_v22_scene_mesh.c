@@ -175,23 +175,26 @@ static void add_stair_timber(CSB_V22_SceneMesh *mesh, int square,
     }
 }
 
-/* DUNVIEW.C F0124:7753-7780 and F0121:7260-7285 select C822/G120
- * and C819/G118 for front D1C/D2C down stairs. The F31 paintings include
+/* DUNVIEW.C F0124:7753-7780, F0121:7260-7285 and F0118:6668-6693
+ * select C822/G120, C819/G118 and C816/G116 for front D1C/D2C/D3C
+ * down stairs. The F31 paintings include
  * two raised rails and six stone bands. Fit the bands to the native
  * projection, as for the D0C up landing. This is a local perspective fit,
  * not a reconstruction of the unobserved lower level. */
 static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
 {
     const float up[3] = {0, 1, 0}, front[3] = {0, 0, 1};
-    static const float rows[2][6] = {
-        {97,84,68,54,36,18}, {80,75,68,48,37,24}
+    static const float rows[3][6] = {
+        {97,84,68,54,36,18}, {80,75,68,48,37,24}, {70,64,56,48,37,28}
     };
-    static const float depths[2][7] = {
+    static const float depths[3][7] = {
         {-0.72f,-0.85f,-0.98f,-1.11f,-1.24f,-1.37f,-1.49f},
-        {-1.72f,-1.82f,-1.94f,-2.06f,-2.18f,-2.34f,-2.49f}
+        {-1.72f,-1.82f,-1.94f,-2.06f,-2.18f,-2.34f,-2.49f},
+        {-2.72f,-2.82f,-2.94f,-3.06f,-3.18f,-3.34f,-3.49f}
     };
-    static const float widths[2][7] = {
-        {48,50,52,54,56,58,59}, {28,30,32,34,36,37,38}
+    static const float widths[3][7] = {
+        {48,50,52,54,56,58,59}, {28,30,32,34,36,37,38},
+        {24,25,26,27,28,29,30}
     };
     int view = distance - 1;
     float near_z = 0.5f - (float)distance;
@@ -251,12 +254,13 @@ static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
     }
     for (int side = -1; side <= 1; side += 2) {
         float post_base[3] = {side*(view ? 0.32f : 0.36f), 0.015f,
-                              view ? -1.73f : -0.73f};
+                              depth[0] - 0.01f};
         float post_top[3] = {side*(view ? 0.43f : 0.465f),
-                             view ? 0.40f : 0.31f, view ? -1.91f : -0.85f};
+                             view ? 0.40f : 0.31f,
+                             view == 2 ? -2.94f : view == 1 ? -1.91f : -0.85f};
         float cap_outer[3] = {side*0.48f, view ? 0.41f : 0.425f,
-                              view ? -1.54f : -0.54f};
-        float scale = view ? 0.72f : 1.0f;
+                              near_z - 0.04f};
+        float scale = view == 2 ? 0.50f : view ? 0.72f : 1.0f;
         add_stair_timber(mesh, square, post_base, post_top,
                          0.026f*scale, 0.024f*scale, 0);
         add_stair_timber(mesh, square, post_top, cap_outer,
@@ -665,7 +669,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);
             } else if (!side && sign < 0 &&
-                       (cell->local.depth == 1 || cell->local.depth == 2) &&
+                       (cell->local.depth >= 1 && cell->local.depth <= 3) &&
                        cell->local.lateral == 0) {
                 add_down_front(next, square, cell->local.depth);
             } else for (step = 0; step < 4; ++step) {

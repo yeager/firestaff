@@ -10731,6 +10731,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
             set_tests_properties(csb_tsugaru_stair_d2_fixture_original PROPERTIES
                 SKIP_RETURN_CODE 77)
+            add_test(NAME csb_tsugaru_stair_d3_fixture_original
+                COMMAND csb_tsugaru_pose_fixture --check-stair-d3
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_tsugaru_stair_d3_fixture_original PROPERTIES
+                SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_wide_viewport_shared_gl_original
                 tests/test_csb_v22_wide_viewport_shared_gl_original.c)
             target_link_libraries(test_csb_v22_wide_viewport_shared_gl_original PRIVATE

@@ -23006,3 +23006,26 @@ The opt-in full-size GPU test uploads and reads back the PQ fixture at
 3840x2160 and 7680x2160. The AMD Vulkan and llvmpipe Vulkan runs matched
 the sampled values. The test does not establish physical HDR display
 output, swapchain negotiation or sustained frame rate.
+
+## CSB Modern front D3C down stair
+
+DUNVIEW.C F0118:6668–6693 selects C816 for the front D3 down stair.
+The F31E Tsugaru capture at map 0 (2,19), facing south, matched 3,550
+G116 pixels at native offset (75,25) using the palette entries already
+identified from the D1 capture. The remaining 76 samples use entries
+outside that comparison palette.
+
+Modern now fits the centered D3 stair bands, flanks and timber to that
+projection. The previous descending geometry was occluded and appeared
+as a black opening. The local mesh test checks simultaneous D1/D2/D3
+geometry, winding and UV bounds. The controlled F31E/J save fixture
+checksums pass. The fit is an approximation of the painting and does
+not establish the lower level, side views or movement parity.
+
+## CSB Modern wide Flying Eye focus regression
+
+The fitted D2 stair changes the backdrop in the controlled C03 focus
+test. Moving the test actor slightly forward keeps the source iris
+visible and makes the aperture effect measurable again. The E/J wide
+software GL tests check the eye-versus-body focus and missing-iris
+fallback. This fixture change does not alter runtime focus selection.
