@@ -68,6 +68,12 @@ motion. These errors are not additive shares of motion. The checks
 require actual joint-driven displacement for each clip. They do not
 measure between-key interpolation, anatomy, contact or visual quality.
 
+## Current exports
+
+The [editable GLBs and per-clip report](../../assets-v2/creatures/modern3d/generated-rigs/README.md)
+use the revised bindings. Their 569 joints include separate controls
+for individual roots, stones, coils and waves.
+
 ## Initial verification at `eb110e45c1a`
 
 The 27 previews built from this revision passed Khronos glTF Validator
