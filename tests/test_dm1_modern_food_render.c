@@ -54,8 +54,29 @@ static unsigned render(unsigned type,int occlude)
  if(diff>count/10+16)return 0;
  return count;
 }
+/* ReDMCSB DUNGEON.C G0237:241,242,244. G570 has a white cut
+ * with a blue seam and green skin. G569 has a red outer ring and
+ * green cut face. G565 has white fat along the red steak. */
+static int cut_colors(unsigned type)
+{
+ const DM1ModernItemImport *asset=dm1_modern_item_import_checked(THING_TYPE_JUNK,type);
+ if(!asset)return 0;
+ unsigned red=0,green=0,blue=0,pale=0;
+ for(unsigned i=0;i<asset->rest->indexCount;i++){
+  const float *c=asset->surfaces[asset->corners[i]].baseColor;
+  red+=c[0]>0.2f&&c[0]>4*c[1]&&c[0]>4*c[2];
+  green+=c[1]>0.2f&&c[1]>4*c[0]&&c[1]>4*c[2];
+  blue+=c[2]>0.2f&&c[2]>4*c[0]&&c[2]>4*c[1];
+  pale+=c[0]>0.6f&&c[1]>0.6f&&c[2]>0.6f;
+ }
+ unsigned band=asset->rest->indexCount/20;
+ if(type==33)return pale>band&&blue>band&&green>band&&!red;
+ if(type==34)return red>band&&green>band&&!blue;
+ return red>band&&pale>band&&!green&&!blue;
+}
 int main(void)
 {
+ if(!cut_colors(33)||!cut_colors(34)||!cut_colors(36))return 5;
  static const unsigned graphics[]={526,527,524,525,570,569,504,565};
 #ifdef DM1_FOOD_RENDER_GL
  SDL_Window *window;SDL_GLContext context;

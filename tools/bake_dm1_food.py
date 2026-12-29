@@ -6,7 +6,9 @@ G570 screamer slice, G569 worm round, G504 drumstick and G565 dragon steak.
 The source outlines and colors guide these authored volumetric models.
 """
 import argparse
+from collections import Counter
 import math
+import re
 from pathlib import Path
 
 PI = math.pi
@@ -21,15 +23,13 @@ MATERIALS = {
     "score": ((.59, .32, .11), .93, 0),
     "cheese": ((.65, .25, .025), .72, 0),
     "wax": ((.61, .012, .008), .34, .01),
-    "screamer": ((.24, .085, .014), .81, 0),
-    "groove": ((.095, .026, .004), .89, 0),
-    "worm_shell": ((.018, .27, .035), .42, .015),
-    "worm_flesh": ((.77, .80, .62), .55, 0),
-    "worm_edge": ((.012, .045, .52), .36, 0),
+    "skin": ((.014, .41, .042), .47, 0),
+    "flesh": ((.91, .87, .77), .51, 0),
+    "edge": ((.012, .045, .72), .36, 0),
+    "red": ((.72, .014, .008), .41, 0),
+    "bore": ((.025, .009, .008), .66, 0),
     "bone": ((.61, .55, .38), .72, 0),
     "roast": ((.28, .09, .018), .68, 0),
-    "dragon": ((.025, .24, .018), .56, .01),
-    "scale": ((.055, .39, .09), .44, .015),
 }
 
 
@@ -173,58 +173,74 @@ def cheese():
     return m
 
 
-def screamer():
+def bob_cut(name, bands, expected):
+    """Reuse the checked Bob loft and face labels without a runtime CSB dependency.
+
+    ReDMCSB DUNGEON.C G0237:241,242,244 and DUNVIEW.C G0209:1495,
+    1494,1490 select G570, G569 and G565 in F0115:4927–4933.
+    The matching cuts in tools/csb_models/export_morningstar.py already
+    have those silhouettes. DM1 retains its own colours and surface finish.
+    """
+    path = Path(__file__).resolve().parents[1]/"src/csb_gpu"/f"csb_v22_{name}_mesh.inc"
+    points, faces = path.read_text().split("static const FoodFace")
+    xyz = [tuple(map(float, row.replace("f", "").split(",")))
+           for row in re.findall(r"^\s*\{([^{}]+)\},", points, re.M)]
+    cells = [tuple(map(int, row.split(",")))
+             for row in re.findall(r"^\s*\{([^{}]+)\},", faces, re.M)]
+    if (len(xyz), len(cells)) != expected:
+        raise ValueError(f"Review {name} loft topology before baking")
+    # Keep every profile station. Collapse one of every four angular
+    # samples on the two cuts that exceed the DM1 static index budget.
+    def retained(i):
+        if name == "worm_round":
+            return i-46 if (i//46)%4 == 2 else i
+        if name == "screamer_slice" and i < 49*64 and i%4 == 2:
+            return i-1
+        return i
+
+    kept = [i for i in range(len(xyz)) if retained(i) == i]
+    ids = {i: j for j, i in enumerate(kept)}
+    low = min(p[1] for p in xyz)
+    scale = 1.8/(max(p[1] for p in xyz)-low)
+    coords = [(x*scale, (y-low)*scale, z*scale) for x,y,z in map(xyz.__getitem__, kept)]
+    normals = [[0.,0.,0.] for _ in kept]
+    labels = [Counter() for _ in kept]
     m = Model()
-    def slice_surface(u, v):
-        a, b = TAU*u, PI*(v-.5)
-        x = .87*math.cos(b)*math.cos(a)
-        z = .49*math.cos(b)*math.sin(a)
-        y = .88 + .32*math.sin(b)
-        if b > 0:
-            radius = math.hypot(x/.87,z/.49)
-            spiral = math.cos(20*radius-1.6*math.atan2(z/.49,x/.87))
-            y += .035*spiral*math.sin(b)**2
-        return rotate((x,y-.88,z), .10, (0,.88,0))
-    m.surface(slice_surface, 56, 32, "screamer", .07)
-    for i, (p, _, _, _, shade) in enumerate(m.vertices):
-        x, y = p[0], p[1]-.88
-        if y <= 0:
+    for a,b,c,label in cells:
+        tri = [ids[retained(i)] for i in (a,b,c)]
+        if len(set(tri)) < 3:
             continue
-        r = math.hypot(x/.87,p[2]/.49)
-        stripe = (0.5+0.5*math.cos(20*r-1.6*math.atan2(p[2]/.49,x/.87)))**5
-        a, b = MATERIALS["screamer"][0], MATERIALS["groove"][0]
-        m.colors[i] = tuple((ca*(1-stripe)+cb*stripe)*shade for ca,cb in zip(a,b))
+        p,q,r = (coords[i] for i in tri)
+        normal = cross(sub(q,p), sub(r,p))
+        for i in tri:
+            labels[i][label] += 1
+            for axis in range(3):
+                normals[i][axis] += normal[axis]
+        m.indices.extend(tri)
+    for i, p in enumerate(coords):
+        label = labels[i].most_common(1)[0][0]
+        material, tint = bands[label]
+        if material not in m.materials:
+            m.materials.append(material)
+        m.vertices.append((p,unit(normals[i]),(p[0],p[1]),m.materials.index(material),tint))
     return m
+
+
+def screamer():
+    return bob_cut("screamer_slice", [
+        ("flesh",1), ("edge",1), ("skin",1), ("skin",1.4),
+        ("skin",.65), ("skin",.10)], (3138,6272))
 
 
 def worm():
-    m = Model()
-    # The source has a pale cut face, blue boundary and green outer skin.
-    m.ellipsoid((0,.90,0), (.68,.79,.43), "worm_shell", -.14, 48, 28, .035)
-    for i, (p, _, _, _, shade) in enumerate(m.vertices):
-        x, y, z = p
-        shell = MATERIALS["worm_shell"][0]
-        flesh = MATERIALS["worm_flesh"][0]
-        edge = MATERIALS["worm_edge"][0]
-        if z > .08:
-            border = -.12 + .10*math.sin(y*5)
-            if x < border-.065:
-                color = flesh
-            elif x < border+.045:
-                color = edge
-            else:
-                color = shell
-            m.colors[i] = tuple(c*shade for c in color)
-    # Small irregular scales on the green outer half.
-    for row in range(5):
-        for col in range(3):
-            x = .12+col*.15+(row%2)*.025
-            y = .42+row*.21
-            r = (x/.68)**2+((y-.90)/.79)**2
-            if r < .83:
-                z = .43*math.sqrt(1-r)
-                m.ellipsoid((x,y,z),(.047,.062,.025),"scale",-.14,8,4)
-    return m
+    return bob_cut("worm_round", [
+        ("red",1), ("red",.7), ("red",.40), ("skin",1),
+        ("skin",.6), ("skin",1.5), ("flesh",.9), ("bore",1)], (2944,5888))
+
+
+def dragon():
+    return bob_cut("dragon_steak", [
+        ("red",1), ("red",.36), ("flesh",1), ("bore",1)], (1666,3328))
 
 
 def drumstick():
@@ -242,38 +258,6 @@ def drumstick():
         return rotate((x,r*math.cos(a)*ripple,r*math.sin(a)*ripple),
                       angle,(.13,.97,0))
     m.surface(lambda u,v: meat(-u,v), 32, 24, "roast", .12)
-    return m
-
-
-def dragon():
-    m = Model()
-    # The green, tapered source cut has an irregular pale tip.
-    def cut(u,v):
-        a, b = TAU*u, PI*(v-.5)
-        r = math.cos(b)*(1-.37*math.sin(b))
-        x = .60*r*math.cos(a) + .11*math.sin(b)
-        y = .86+.72*math.sin(b)
-        z = .41*r*math.sin(a)
-        ripple = 1+.035*math.cos(7*a+4*b)
-        return (x*ripple,y,z*ripple)
-    m.surface(cut, 48, 28, "dragon", .06)
-    for i, (p, _, _, _, shade) in enumerate(m.vertices):
-        x,y,z = p
-        # A subdued mottled green surface under the scale relief.
-        spots = .5+.5*math.sin(31*x+7*y)*math.cos(29*y-9*z)
-        base = MATERIALS["dragon"][0]
-        high = MATERIALS["scale"][0]
-        m.colors[i] = tuple((a*(1-.35*spots)+b*.35*spots)*shade
-                            for a,b in zip(base,high))
-    m.ellipsoid((.10,1.58,0),(.11,.23,.12),"bone",-.16,16,10)
-    for row in range(4):
-        for col in range(4):
-            x = -.36+col*.22+(row%2)*.04
-            y = .46+row*.23
-            r = (x/.60)**2+((y-.86)/.72)**2
-            if r < .68:
-                z = .41*math.sqrt(1-r)*(1-.20*(y-.86)/.72)
-                m.ellipsoid((x,y,z),(.078,.066,.030),"scale",0,8,4)
     return m
 
 
@@ -306,7 +290,8 @@ def bake():
     for subtype, make in enumerate(
             (apple, corn, bread, cheese, screamer, worm, drumstick, dragon), 29):
         model = make()
-        present_from_above(model, (.40, .52, .60, .95, .88, .18, .42, .30)[subtype-29])
+        if subtype in (29, 30, 31, 32, 35):
+            present_from_above(model, {29:.40, 30:.52, 31:.60, 32:.95, 35:.42}[subtype])
         if len(model.vertices)>4096 or len(model.indices)>16384 or len(model.materials)>4:
             raise ValueError(f"Food {subtype} exceeds native mesh limits")
         name = f"dm1_food_{subtype}"
