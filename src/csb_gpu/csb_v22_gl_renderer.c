@@ -715,11 +715,13 @@ static const char scene_fragment_source[] =
     "abs(world_pos.y)<0.001&&all(greaterThanEqual(uv,shared_rects[0].xy))&&"
     "all(lessThanEqual(uv,shared_rects[0].zw)))"
     "radiance+=albedo*(1.0-metal)*0.45*ao;"
-    /* The side of a source wall seen at a grazing angle receives little
-     * direct light. Approximate diffuse stone bounce on those faces. */
+    /* Approximate diffuse stone bounce on grazing faces and on the
+     * camera-facing masonry. The latter keeps the D1C G97 wall legible
+     * under inverse-square lighting. The source light row controls it. */
     "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&!pit_shaft&&abs(n0.y)<0.05&&"
     "all(greaterThanEqual(uv,shared_rects[2].xy))&&all(lessThanEqual(uv,shared_rects[2].zw)))"
-    "radiance+=albedo*(1.0-metal)*ao*source_masonry_grazing_bounce(dot(n0,l),source_fog_light);"
+    "radiance+=albedo*(1.0-metal)*ao*(source_masonry_grazing_bounce(dot(n0,l),source_fog_light)"
+    "+0.60*max(n0.z,0.0)*source_fog_light);"
     /* The source ceiling is also indirectly lit at grazing angles. */
     "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&n0.y< -0.95&&"
     "abs(world_pos.y-1.0)<0.001&&all(greaterThanEqual(uv,shared_rects[1].xy))&&"

@@ -22718,3 +22718,17 @@ The controlled original MINI regression fails on the previous runtime
 and passes alongside both closed-door cases on the new runtime. The full
 local accumulator passes. Natural closure timing, mixed lists and
 cross-map cases remain unverified.
+
+## CSB Modern camera-facing masonry light
+
+The controlled map-5 F31E and F31J Tsugaru captures show a mean grey
+value of 97.69 in an unobstructed wall crop. The Modern wall measured
+64.55 on the local AMD GPU before the change. A source-light-scaled
+diffuse fill on camera-facing structural masonry raised it to 100.11.
+The original MINI GL test checks the same crop in both editions.
+Grazing wall lighting and the source light rows remain in use.
+
+This is a Modern lighting approximation. The original source provides
+indexed wall images and palette rows, which do not encode physical
+bounce light. The entrance side-wall discrepancy and floor and ceiling
+brightness remain open for broader comparison.

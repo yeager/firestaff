@@ -143,6 +143,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
         goto done;
     if (dragon == 2) {
         int left = W, right = 0, top = H, bottom = 0, green = 0;
+        int wall_sum = 0, wall_count = 0;
         for (int y = 0; y < H; ++y) for (int x = W/3; x < 3*W/4; ++x) {
             const uint8_t *c = frames[ja] + 4*(y*W+x);
             if (c[1] > 35 && 100*c[1] > 118*c[0] && 100*c[1] > 115*c[2]) {
@@ -160,7 +161,19 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
          * the respective 448x272 viewports. Scale by viewport height. */
         float scale = H / 272.0f;
         int dx = ja ? 2 : 0, dy = ja ? 4 : 0;
+        /* The same source captures give mean grey 97.69 in the
+         * unobstructed wall crop (80,45)-(140,110). */
+        for (int y = (int)(45*scale); y < (int)(110*scale); ++y)
+            for (int x = (int)(W*0.5f + (80-224)*scale);
+                 x < (int)(W*0.5f + (140-224)*scale); ++x) {
+                const uint8_t *c = frames[ja] + 4*(y*W+x);
+                wall_sum += c[0] + c[1] + c[2];
+                wall_count += 3;
+            }
+        float wall_mean = (float)wall_sum / wall_count;
+        printf("F31%c C01 wall mean=%.2f\n", ja ? 'J' : 'E', wall_mean);
         ok = green > 10000 &&
+             wall_mean > 85 && wall_mean < 112 &&
              fabsf(left - (W*0.5f + (172+dx-224)*scale)) < 8 &&
              fabsf(right - (W*0.5f + (273+dx-224)*scale)) < 8 &&
              fabsf(top - (94+dy)*scale) < 8 &&

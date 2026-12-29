@@ -726,3 +726,10 @@ on the local AMD GPU. The controlled source view and the projection
 fit do not establish exact geometry or animation. Other depths,
 off-centre groups, occlusion and natural movement still need visual
 comparison. Captures and RAM dumps remain private.
+
+In both controlled captures the unobstructed wall crop (80,45)-(140,110)
+has mean RGB 97.69/97.69/97.69. The original MINI GL test maps this crop
+to its output size. The source-light-scaled front-wall fill measured
+100.11 on the local AMD GPU, compared with 64.55 before the change.
+This is a display-space comparison of a single wall crop. The fill is
+a Modern approximation and needs further depth and light-row review.

@@ -5581,3 +5581,9 @@ Review mixed door lists and natural timer ordering.
 Compare centered C01 at other depths and viewing directions against
 Tsugaru. Review packed-cell groups, occlusion and natural movement.
 The D1C fit uses a depth approximation for the source bitmap.
+
+## CSB Modern source lighting coverage
+
+Compare front-wall fill at more source depths and light rows. Check
+side-wall, floor and ceiling brightness against matched Tsugaru poses.
+The map-5 crop does not establish full-scene lighting parity.
