@@ -5,7 +5,7 @@ def pose(f,a) = a if attack else f
 def oval(p,x,y,z) = icosphere(1,1) | scale(x,y,z) | move(p[0],p[1],p[2])
 def bead(p,x,y,z) = icosphere(1,0) | scale(x,y,z) | move(p[0],p[1],p[2])
 def egg(p,x,y,z) = icosphere(1,2) | scale(x,y,z) | move(p[0],p[1],p[2])
-def face(x,y,z) = (pose(29.1,31.27)+x,y,pose(28.6,9.5)+z)
+def face(x,y,z) = (pose(29.1,30.27)+x,y,pose(28.6,9.65)+z)
 # G594 has a folded red wing and an outstretched brown one. G595
 # opens both wings upward. Arch the membrane over its internal spars.
 def sail(z,l,r,y) = [((l+r+(r-l)*cos(a))/2,y+sin(a)*(0.35+0.082*(r-l))
@@ -41,17 +41,30 @@ _wing_umber = join([feather(i) for i in range(3)],
         (10.56,-0.3,59.42)],[0.33,0.68,0.61,0.23],segs=6),
     tube([(36,3.7,34.97),(37,3.9,45),(38.53,4,53.42),(38.52,5,57.56)],
         [1.83,2.53,2.16,0.42],segs=8))
-def wing(s) = loft([[(27,2,12)],sail(14,19,25,1),sail(17,14,24,0),
-    sail(20,10,19,-1),sail(23,7,16,-2),sail(26,5,13,-2.4),
-    sail(30,3.8,10.6,-2.6),sail(36,2,9.3,-2.5),sail(41,2,9.25,-2.3),
-    sail(43,2.2,6.8,-1.9),sail(48,3,6.3,-1.3),sail(51,4,6.9,-0.6),
-    sail(53,5.6,7.4,0),[(8,1,55.5)]]) | move(-31.5,0,0) | scale(s,1,1) | move(31.5,0,0)
-def bone(s) = tube(spline([(25,1,13),(16.6,-2,17),(8,-3.3,24),(3.8,-3.2,33),
-    (1.62,-2.7,44),(3.5,-2,50),(7.95,1,55)],n=2),
-    [1.42,1.53,1.56,1.35,1.19,1.08,0.88,0.85,0.82,0.74,0.61,0.52,0.18],segs=7)
-    | move(-31.5,0,0) | scale(s,1,1) | move(31.5,0,0)
-def rib(s) = tube([(16,-2,18),(11,-3,25),(7.5,-3.6,34),(8.64,-3.4,41)],
-    [0.63,0.73,0.64,0.21],segs=7) | move(-31.5,0,0) | scale(s,1,1) | move(31.5,0,0)
+# F0115 selects G595 when attacking in any direction. The right
+# wing rises one row higher and has a wider upper membrane. Each
+# station gives the outer spar, inner edge, depth and native row.
+# Convert from image space to the local dimensions of the sculpture.
+def up(s,x,d,r) = (0.012+0.9864*(x if s>0 else 63-x),d,61.22-1.001*r)
+def frame(s) = [(25.1,26,2,47.6),(18.72,24,-0.5,45),(13.72,20,-1.23,42),
+    (10.13,16.9,-1.92,39),(7.81,14,-2.16,36.3),(5.86,11.8,-2.36,34),
+    (3.48 if s>0 else 3.14,10.36,-2.71,30),(2.1 if s>0 else 1.45,9.12,-2.68,25),
+    (1.61 if s>0 else 0.98,8.8,-2.33,21),
+    (1.52 if s>0 else 0.48,6.85 if s>0 else 8.44,-1.92,18),(2.31 if s>0 else 1.51,
+    6.24 if s>0 else 7.51,-1.4,14),(3.23,6.49,-0.48,10.87),(5.74,7.53,0.42,8),
+    (7.41 if s>0 else 8.48,8,1.3,6.11 if s>0 else 5.13)]
+def web(s,p) = [up(s,(p[1]+p[0]+(p[1]-p[0])*cos(a))/2,
+    p[2]+0.85*sin(a)+0.43*cos(a)**2,p[3]) for a in [i*pi/5 for i in range(10)]]
+def wing(s) = loft([[up(s,27,2,48)] if i==0 else
+    [up(s,frame(s)[i][0],1.3,frame(s)[i][3])] if i==13 else
+    web(s,frame(s)[i]) for i in range(14)])
+def bone(s) = tube([up(s,p[0],p[2]-0.45,p[3]) for p in frame(s)],
+    [1.71,1.63,1.59,1.36,1.13,0.81,0.68,0.55,0.57,0.55,0.52,0.53,0.5,0.27],segs=7)
+def rib(s) = tube([up(s,p[0],p[1],p[2]) for p in [(17.47,-1.34,41.25),
+    (12.51,-2.85,38),(8.64,-3.02,34),(7.21,-3.48,30),(6.47 if s>0 else 5.61,-3.41,26),
+    (6.72 if s>0 else 5.41,-3.07,23),(7.51 if s>0 else 5.83,-2.97,21),
+    (8.86 if s>0 else 7.79,-2.34,19.65)]],
+    [0.11,0.71,0.72,0.53,0.54,0.52,0.45,0.08],segs=7)
 _near_bone = tube([(28,2,34),(16,0,36),(5,-1,38),(1.6,-2,43),
     (0.98,-3,49),(3,-2,54),(7,0,58),(11.7,1,60.4)],
     [1.14,1.53,1.33,1.34,1.07,0.88,0.82,0.54],segs=8)
@@ -63,11 +76,12 @@ def path(i) = pose([(33,2,29),(40,5.25,26.8),(48,7.55,20.15),(54,7.39,17.22),
     (58.57,6.9,17.82),(60.61,5.34,21.56),(58.47,2.1,24.34),(53,-0.97,24.45),
     (47.19,-3.22,20.08),(44.18,-4.75,12.5),(39.69,-5.15,5.38),
     (33,-5,2.8),(27,-6,1.77),(21,-6,2.06),(16,-6,4),(12,-6,7),(9.8,-6,10)],
-    [(31,1,14.2),(38,4,14.5),(44,7,20.5),(49,7,29),(49.15,5,36),(47.9,3,43),
-    (45.67,2,51),(41.67,-1,56.5),(37,-3,59),(31.5,-4,59.83),(25.5,-5,58.5),
-    (21.6,-6,55),(19.43,-7,50),(20.05,-7,45),(21.89,-7,41),(24.5,-7,38.5),(29.45,-7,37.5)])[i]
+    [(31,1,15.46),(38.35,4,16.76),(43.61,7,21.88),(48.17,7,29.03),(48.71,5,36),
+    (47.5,3,43),(44.9,2,51),(40.55,-1,56.25),(36,-3,58.74),(31.11,-4,60.09),
+    (25.5,-5,58.65),(21.72,-6,55.3),(19.18,-7,50),(19.61,-7,45),(21.19,-7,41),
+    (24.13,-7,38.5),(29.03,-7,37.5)])[i]
 _tail = spline([path(i) for i in range(17)],n=3)
-def taper(i) = pose(0.74+4.44*(1-i/48),0.53+4.3*(1-i/49)*(1-i/49))
+def taper(i) = pose(0.74+4.44*(1-i/48),0.45+3.94*(1-i/49)*(1-i/49)+0.13*sin(2*pi*i/49))
 # The resting abdomen passes behind the near side of its loop.
 # Project the light-facing direction onto each local cross-section
 # so the gold stripe stays embedded as the spine turns in depth.
@@ -76,21 +90,21 @@ def along(i) = (0.12*delta(i,0)-0.96*delta(i,1)+0.26*delta(i,2))/(
     delta(i,0)**2+delta(i,1)**2+delta(i,2)**2)
 def out(i,k) = [0.12,-0.96,0.26][k]-along(i)*delta(i,k)
 def reach(i) = 0.69*taper(i)/sqrt(out(i,0)**2+out(i,1)**2+out(i,2)**2)
-def stripe(i) = (_tail[i][0]+0.22*taper(i),_tail[i][1]-0.64*taper(i),
+def stripe(i) = (_tail[i][0]+0.44*taper(i)*sin((i-9)*0.15),_tail[i][1]-0.72*taper(i),
     _tail[i][2]+0.26*taper(i)) if attack else (_tail[i][0]+out(i,0)*reach(i),
     _tail[i][1]+out(i,1)*reach(i),_tail[i][2]+out(i,2)*reach(i))
 def hook(s,i) = pose([[(23,0,24),(19,-3,21),(18.5,-5,18),(19,-7,15.8)],
     [(40,0,24),(41,-3,20),(39.5,-5,17),(37,-7,14)]],
     [[(27,0,10),(18,-3,8.5),(11,-6,12),(7.4,-8,17)],
-    [(38,0,10),(44,-3,9.4),(50,-6,12),(54.6,-8,17)]])[s][i]
+    [(38,0,10),(44.25,-3,9.2),(50.93,-6,12.32),(55.19,-8,17.74)]])[s][i]
 def arm(s) = tube(spline([hook(s,i) for i in range(4)],n=3),
     [2.04,1.96,1.84,1.69,1.6,1.46,1.32,1.18,1.04,0.87],segs=8)
 def claw(s,i) = tube([hook(s,3),pose([[(18.5,-8,13),(20,-8,14)],[(32,-8,13.2),(36,-8,11)]],
-    [[(3.9,-9,19),(6,-9,20)],[(56.3,-9,20),(57.4,-9,19)]])[s][i],
+    [[(3.9,-9,19),(6,-9,20)],[(55.7,-9,20.44),(57.2,-9,19.65)]])[s][i],
     pose([[(20.5,-9,9.5),(22.5,-9,11.5)],[(29,-9,11.5),(32,-9,9)]],
-    [[(0.3,-10,23.7),(4.5,-10,23.5)],[(58,-10,23),(59.6,-10,24.5)]])[s][i]],
+    [[(0.3,-10,23.7),(4.5,-10,23.5)],[(54.8,-10,22.94),(58.75,-10,25.15)]])[s][i]],
     [0.96,0.76,0.36],segs=7)
-def sting(p) = tube([path(16),p],[0.73,pose(0.19,0.43)],segs=7)
+def sting(p) = tube([path(16),p],[0.73,0.19],segs=7)
 # Build the eye up from a shadowed rim, with the iris and pupil in
 # front of the white globe. Small red vessels cross the outer edge.
 # Layer protective plates over the globe and leave the pupil exposed.
@@ -101,31 +115,54 @@ def plate(i) = bead(arc(i*pi/8,9.3,-4.32,7.02),1.96,2.4,1.23)
 def cap(i) = bead(arc(i*pi/10,8.26,-6.79,6.84),1.22,0.61,0.82)
 def joint(i) = bead((stripe(i)[0]+0.18*taper(i),stripe(i)[1]-0.24*taper(i),stripe(i)[2]),
     0.63*taper(i),0.38*taper(i),0.54*taper(i))
-def vein(s) = (tube([face(s*4,-8.7,4.52*s),face(s*2.7,-10.65,3.54*s),
-    face(s*3.1,-11.2,2.67*s)],[0.59,0.41,0.07],segs=6) if attack else
+def vessel(s) = (tube([face(-2.39,-6.76,5.69),face(-2.07,-9.71,4.78),face(-2.46,-10.24,4.47),
+    face(-2.97,-10.41,4.19),face(-3.66,-10.06,3.51)],[0.1,0.42,0.34,0.39,0.09],segs=6) if s<0 else
+    tube([face(5.13,-8.25,2.86),face(4.03,-9.49,3.14),face(3.83,-10.06,3.14),face(3.48,-10.48,2.67)],
+        [0.11,0.32,0.39,0.1],segs=6))
+def vein(s) = (vessel(s) if attack else
     tube([(25.5,-8.4,32.24),(26.42,-9.41,33.23),(25.8,-10.51,32.74),
         (25.17,-10.91,31.89)], [0.19,0.54,0.39,0.12],segs=6) if s<0 else
     tube([(32.92,-8.6,32.96),(32.28,-10.31,31.56),(32.72,-11.33,30.96)],
         [0.13,0.46,0.07],segs=6))
 shell = join([plate(i) for i in pose((0,1,6,7,8,9,14,15),(0,1,2,6,7,8,9,10,14,15))],
-    egg(face(0.7,0,0),pose(11.25,10.18),7.8,8.35),tube(_tail,[taper(i) for i in range(49)],segs=9)) | mat("shell",color="#da926d")
-gold = join([brow(s) for s in (-1,1)],[joint(i) for i in pose((5,35),(5,10,15,20,25,30,35))],
-    tube([stripe(i) for i in range(49)],[pose(0.56,0.57)*taper(i) for i in range(49)],segs=pose(6,7)),
+    egg(face(0.7,0,0),pose(11.25,10.18),7.8,8.35),tube(_tail,[taper(i) for i in range(49)],segs=pose(9,8))) | mat("shell",color="#da926d")
+gold = join([brow(s) for s in (-1,1)],[joint(i) for i in pose((5,35),(15,20,25,30,35))],
+    tube([stripe(i) for i in range(49)],[pose(0.56,0.57)*taper(i) for i in range(49)],segs=6),
     [arm(s) for s in (0,1)],oval(face(0,-4,0),8.7,5.3,7.5)) | mat("gold",color="#ffb600")
-def flash(i) = bead((stripe(i)[0]-0.33*taper(i),stripe(i)[1]-0.52*taper(i),stripe(i)[2]),0.41*taper(i),0.25*taper(i),0.37*taper(i))
+# Three lines of yellow light run along the outside of the bend
+# and return near the sting. Stay just above the gold stripe.
+def lightline(path,r) = tube([up(1,p[1],_tail[p[0]][1]-1.14*taper(p[0]),p[2])
+    for p in path],r,segs=6)
+_lights = join(lightline([(4,40.5,41.29),(5,42.68,40.18),(6,44.5,38.52),(7,46.26,36.57),(8,47.51,34.65),
+    (9,48.91,31.7),(10,49.5,29.3),(11,49.45,27.21)],[0.21,0.53,0.59,0.47,0.64,0.85,0.63,0.13]),
+    lightline([(27,32.88,0.49),(28,30.74,0.61),(29,28.01,1.17),
+        (30,25.61,2.38),(31,23.69,3.64),(32,22.58,4.83),(33,21.47,6.43)],
+        [0.2,0.56,0.51,0.53,0.54,0.5,0.14]),
+    tube([(_tail[i][0]+0.38,_tail[i][1]-0.49,_tail[i][2]+0.12) for i in range(38,47)],
+        [0.1,0.42,0.45,0.41,0.42,0.43,0.39,0.31,0.14],segs=6))
+def flash(i) = bead((stripe(i)[0]-0.33*taper(i),stripe(i)[1]-0.52*taper(i),stripe(i)[2]),
+    0.41*taper(i),0.25*taper(i),0.37*taper(i))
 glints = join([cap(i) for i in (2,3,4,5,6,7,12,13,14,15,16,17)],
-    [flash(i) for i in pose((4,7,10,21,23,29,39),(4,7,10,14,18,23,29,39))],
+    _lights if attack else [flash(i) for i in (4,7,10,21,23,29,39)],
     [oval(face(s*3,-6,6),2.15,1.65,1.12) for s in (-1,1)]) | mat("glints",color="#ffff00")
 shadow = oval(face(-0.4,-7.3,-0.35),6.6,3.33,5.7) | mat("shadow",color="#b6b6b6")
 white = egg(face(0,-8.4,0),6.06,3.66,5.31) | mat("white",color="#ffffff")
 # The resting iris sits just left of the globe centre. The G594
 # pupil spans columns 27-29 on row 32, tapering above and below.
-def lens(d) = face(pose(-0.44,0),d,pose(-0.15,0))
-green = join(oval(lens(-11.6),pose(3.54,3.41),1.21,pose(2.84,2.94)),
+def lens(d) = face(-0.44,d,-0.15)
+# In G595 the black pupil occupies five samples. The six dark
+# grey samples surrounding it form a horizontal oval.
+def orbit(depth,r,w,h) = [face(-0.15+w*r*cos(a),depth,h*r*sin(a))
+    for a in [i*pi/9 for i in range(18)]]
+def lens_surface(d,w,t,h) = loft([[face(-0.15,d+t,0)],
+    orbit(d+0.74*t,0.67,w,h),orbit(d+0.31*t,0.95,w,h),
+    orbit(d,1,w,h),orbit(d-0.31*t,0.95,w,h),
+    orbit(d-0.74*t,0.67,w,h),[face(-0.15,d-t,0)]]) if attack else oval(lens(d),w,t,h)
+green = join(lens_surface(-11.6,pose(3.54,3.48),1.21,pose(2.84,2.77)),
     [claw(s,i) for s in (0,1) for i in (0,1)]) | mat("green",color="#00da00")
-iris = oval(lens(-12.12),pose(2.76,2.91),1.11,pose(2.55,2.67)) | mat("iris",color="#009200")
-ring = oval(lens(-12.73),pose(2.16,1.98),0.83,pose(1.86,2.1)) | mat("ring",color="#494949")
-dark = join(oval(lens(-13.29),1.24,0.57,pose(1.32,1.5)),
+iris = lens_surface(-12.12,pose(2.76,2.84),1.11,pose(2.55,2.47)) | mat("iris",color="#009200")
+ring = lens_surface(-12.73,pose(2.16,2.29),0.83,pose(1.86,1.6)) | mat("ring",color="#494949")
+dark = join(lens_surface(-13.29,1.24,0.57,pose(1.32,1.37)),
     join([bone(s) for s in (-1,1)]) if attack else
     join(_near_bone,_far_bone,[spar(i) for i in range(3)],
         tube([(10,-1.7,37),(6,-3.1,39),(4.4,-3.8,42),(4.71,-4,45.46),
@@ -133,12 +170,15 @@ dark = join(oval(lens(-13.29),1.24,0.57,pose(1.32,1.5)),
         tube([(15,-1,36),(12.48,-3.3,38.3),(11.23,-4,40.31),
             (12.15,-4,42.38),(16,-4,45)],[0.47,0.95,0.71,0.45,0.21],segs=8))) | mat("dark",color="#000000")
 red = join(join([wing(s) for s in (-1,1)]) if attack else _near,
-    [vein(s) for s in (-1,1)],[] if attack else
+    [vein(s) for s in (-1,1)],
+    [tube([face(-6.3,-7.67,-1.47),face(-5.46,-9.54,-1.87),face(-5.03,-10.52,-2.01),face(-4.22,-10.73,-1.75)],
+        [0.1,0.37,0.41,0.12],segs=6),tube([face(-0.49,-7.46,-5.24),face(-0.21,-9.82,-5.08),
+        face(0.58,-10.51,-4.48)],[0.11,0.47,0.09],segs=6)] if attack else
     [tube([(22.44,-7.2,26.72),(23.51,-9.06,25.39),(24.14,-10.36,25.02)],
         [0.12,0.45,0.11],segs=6),tube([(28.61,-7.3,22.69),(29.51,-9.34,23.58),
         (29.91,-10.86,24.91)],[0.16,0.39,0.08],segs=6)],
-    join(sting((29.53,-7,34)),sting((33.5,-7,37.5))) if attack else
+    join(sting((29.12,-7,34)),sting((33.03,-7,37.62))) if attack else
     join(sting((3.39,-6,15.58)),sting((9.44,-6,15.11)),sting((4.41,-6,9.52)))) | mat("red",color="#ff0000")
-umber = (sting((29.54,-7,41.1)) if attack else _wing_umber) | mat("umber",color="#924900")
+umber = (sting((29.19,-7,41.1)) if attack else _wing_umber) | mat("umber",color="#924900")
 veins = (join([rib(s) for s in (-1,1)]) if attack else
     join([piping(i) for i in range(3)])) | mat("veins",color="#6d2400")

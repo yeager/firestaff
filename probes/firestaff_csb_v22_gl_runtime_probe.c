@@ -941,7 +941,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {1, 588, 53, 64, 2, 0, 90}, {1, 589, 64, 67, 2, 1, 84},
         {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 59},
         {2, 592, 48, 48, 0, 0, 65},
-        {3, 594, 64, 61, 2, 0, 87}, {3, 595, 63, 61, 2, 1, 78},
+        {3, 594, 64, 61, 2, 0, 87}, {3, 595, 63, 61, 2, 1, 84},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
         {4, 598, 64, 64, 0, 0, 100}, {4, 599, 64, 64, 2, 1, 76},
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
@@ -993,7 +993,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int body_hits = 0, body_union = 0, heel_hits = 0, wrist_hits = 0;
         int shin_hits = 0, hand_hits = 0;
         int glints = 0, flame_tips = 0;
-        int far_wing = 0, wing_ink = 0, pupil = 0, vessels = 0, sting = 0;
+        int near_wing = 0, far_wing = 0, wing_ink = 0;
+        int pupil = 0, vessels = 0, sting = 0;
         int eye_hits = 0, nose_hits = 0, mouth_hits = 0, face_dark = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
         int feelers = 0, feet = 0, red_area = 0;
@@ -1098,6 +1099,18 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                         vessels += source == 8;
                     }
                     sting += x < 12 && y >= 45 && y < 53 && source == 8;
+                }
+                if (item == 595 && projected == source) {
+                    /* The attack drops the eye below the loop. Check
+                     * the red membranes separately from the vessels. */
+                    if (y < 41 && source == 8) {
+                        near_wing += x < 17;
+                        far_wing += x >= 46;
+                    }
+                    if (x >= 24 && x < 38 && y >= 45 && y < 57) {
+                        pupil += source == 0;
+                        vessels += source == 8;
+                    }
                 }
                 if (item >= 590 && item <= 592) {
                     /* Keep black facial marks. G591's painted shadow
@@ -1329,12 +1342,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 printf("CSB G594 wing=%d spars=%d pupil=%d vessels=%d sting=%d\n",
                        far_wing, wing_ink, pupil, vessels, sting);
                 if (far_wing < 300 || wing_ink < 105 || pupil != 5 ||
-                    vessels != 5 || sting < 15) goto done;
+                    vessels != 5 || sting < 15 || sclera < 45 || red < 140) goto done;
             }
-            /* G595 lowers the eye and raises two red wings.
-             * Check their colors at original pixel positions. */
-            if (type == 3 && (sclera < (attack ? 36 : 45) ||
-                              red < (attack ? 190 : 140))) goto done;
+            if (item == 595) {
+                printf("CSB G595 wings=%d/%d pupil=%d vessels=%d white=%d red=%d\n",
+                       near_wing, far_wing, pupil, vessels, sclera, red);
+                if (near_wing < 110 || far_wing < 120 || pupil != 5 || vessels != 5 ||
+                    sclera < 52 || red < 265 || yellow_hits < 35) goto done;
+            }
             if (item == 635) {
                 printf("CSB G635 crown=%d eyes=%d mouth=%d red=%d roots=%d teeth=%d\n",
                        feelers, red-lip, lip, red_area, silver, sclera);

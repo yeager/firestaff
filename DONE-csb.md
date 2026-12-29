@@ -12703,6 +12703,40 @@ The party faced south from (1,19). F0093 selected sets 0 and 2 from
 the original map order C15, C03, C09, C00. English and Japanese frames
 matched within each GL mode. No original file changed.
 
+## CSB C03 Flying Eye attack
+
+ReDMCSB `DUNVIEW.C` G0219:1630 and F0115:5321–5346, with
+`DUNGEON.C` G0243:682 (`0xB225`), select G595 for attacks in
+all directions. F31E and F31J decode the same 63 by 61 pixels
+(FNV-1a `2f58db72`). The Bob rig now raises the right wing one
+row higher than the left. Dark spars follow the two red membranes.
+Three yellow streaks follow the curled abdomen. The lowered eye has
+a rounded iris, a dark grey ring and four small red vessels.
+
+The unlit silhouette intersection over union rose from 1161/1416 to
+1181/1379. In rows 0–40, red matches rose from 85 to 118 of 142 in
+columns 0–16 and from 96 to 128 of 155 in columns 46–62. All five
+black pupil samples, six grey ring samples and five vessel samples
+match at native resolution. White matches rose from 42 to 56 of 64.
+The original-media probe checks both wings and the lowered eye. The
+wide GL test now covers the attack iris and the fallback to body
+focus when its material slot is removed.
+
+Strict Bob 1.3.1 checks reported 12 watertight material groups in
+both poses. The G595 export has 3,188 vertices and 6,124 triangles.
+A local triangle test found 63 connected parts without detected
+self-crossings within individual parts. Repeating
+`tools/csb_models/export_flying_eye.py` reproduced the arrays.
+G594 stayed byte-identical. GCC and Clang agreed on both vertex
+packets. DM1 retains its separate Wizard Eye.
+
+Both F31 editions passed the default and software GL probes. At
+3840 × 2160 the same MINI map 4 substitution as G594 used aspect
+`0x80` for the attack, facing south from (1,19). F0093 selected
+sets 0 and 2. E and J frames matched within each GL mode. The depth
+of the raised wings is inferred. This fixed view does not exercise
+movement or a naturally reached attack.
+
 ## CSB C03 Flying Eye and packed wing clearance
 
 ReDMCSB DUNVIEW.C G0219:1630 and G0224:1866 select coordinate set 2.

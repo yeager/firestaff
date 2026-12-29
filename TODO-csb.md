@@ -4451,6 +4451,9 @@ dungeon or MINI. The original-media probe uses a Rockpile group.
 The separate 4K check used a substituted group at (1,20) on MINI
 map 4. Check the three brown wing folds as the creature turns.
 The unlit G594 projection misses 58 of 367 far wing ink samples.
+For G595, review the raised wing edges and curled tail during a live
+attack. The unlit comparison misses 24 of 142 left and 27 of 155
+right red wing samples in rows 0–40.
 
 ## V2.2 live Hellhound verification
 

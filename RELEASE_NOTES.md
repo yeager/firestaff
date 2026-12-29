@@ -191,7 +191,7 @@
 - CSB party crossings now resolve supported champion-thrown Ven and Ful Bombs.
 
 - CSB Modern places the Rive’s lights in their original positions. Its four eyes and jagged white rim now follow the attack artwork more closely, and its upper strands clear the ceiling.
-- CSB Modern Flying Eyes spread red wings and curl their tails overhead when attacking. At rest the brown wing folds into three curved sections and a gold stripe follows the tail around its loop. Their wings clear the walls when they share a corridor square.
+- CSB Modern Flying Eyes raise one red wing higher than the other when attacking. The eye drops below a curled tail with three yellow streaks. At rest the brown wing folds into three curved sections and a gold stripe follows the tail around its loop. Their wings clear the walls when they share a corridor square.
 - CSB Modern Slime Devils now raise both hands and open their mouths to attack. At rest their horns curve upward, the nostrils sit against the face and the gold lip follows the mouth.
 - CSB Modern Hellhounds have dark fur, glowing red eyes and ivory fangs. The front view now shows both yellow eye glints and a row of teeth set into the turned muzzle. A narrow white jet spreads into yellow and red flames during attacks. The red and yellow tips show fewer white reflections. The rear view shows a Hellhound looking over its shoulder with one forepaw extended and its tail curled.
 - CSB Modern gives the Ant Man its curved antennae, red eyes, segmented shell and a descending club strike. From the front, the eyes taper toward the crown and white fangs flank a small red mouth. In profile the antennae curl forward above a larger red eye, the jaws part and the trailing foot lifts as the Ant Man steps.

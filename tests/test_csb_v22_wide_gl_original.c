@@ -1305,6 +1305,8 @@ int main(int argc, char **argv)
     if (!check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
             projection,a,b,W,H,3,0,0) ||
         !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
+            projection,a,b,W,H,3,1,0) ||
+        !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
             projection,a,b,W,H,24,0,0) ||
         !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
             projection,a,b,W,H,24,0,1) ||
