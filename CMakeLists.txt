@@ -10057,6 +10057,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_waterskin.c
             src/csb/csb_v22_wall_ubo.c
             src/csb/csb_v22_wall_contact.c
+            src/csb/csb_v22_creature_motion.c
             src/csb/csb_v22_wide_door_decor.c
             src/csb_gpu/csb_v22_gl_renderer.c
             src/csb_gpu/csb_v22_gl_viewport.c
@@ -84411,4 +84412,11 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND)
             "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_save_disk.py")
     set_tests_properties(csb_fmtowns_save_disk PROPERTIES LABELS "csb;fmtowns;capture")
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_csb_v22_creature_motion tests/test_csb_v22_creature_motion.c src/csb/csb_v22_creature_motion.c)
+    target_include_directories(test_csb_v22_creature_motion PRIVATE include)
+    target_link_libraries(test_csb_v22_creature_motion PRIVATE m)
+    add_test(NAME csb_v22_creature_motion COMMAND test_csb_v22_creature_motion)
 endif()
