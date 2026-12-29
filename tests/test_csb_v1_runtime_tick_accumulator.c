@@ -28032,6 +28032,75 @@ static int test_original_f0220_zytaz(const char *path)
     return !ok;
 }
 
+/* F0190 creates smoke after F0186/F0188 and F0189. With one free
+ * timeline slot, the fixed-drop thud must claim it before C25 smoke. */
+static int test_original_f0190_drop_before_smoke(const char *path)
+{
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    struct ExplosionCreateInput_Compat input = {0};
+    struct TimelineEvent_Compat first;
+    struct DM1_Event_V1 filler = {0};
+    int x = -1, y = -1, level = -1, slot = -1, ok = 0;
+    uint8_t *record;
+    uint8_t bytes[32684];
+    FILE *f = fopen(path, "rb");
+    unsigned checksum = 0;
+    if (!f) return 77;
+    if (fseek(f, 10092, SEEK_SET) || fread(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < sizeof(bytes) - 2; ++i) checksum += bytes[i];
+    if ((checksum & 65535u) != 0x62dfu ||
+        test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, sizeof(bytes))) return 1;
+    if (csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 0; xx < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 0; yy < d.level_heights[l]; ++yy)
+                if (csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, l, xx, yy, &group)) {
+                    level = l; x = xx; y = yy; break;
+                }
+    if (level < 0) goto done;
+    record = d.raw_data + group.group_record_offset;
+    record[4] = DM1_CREATURE_TYPE_ANIMATED_ARMOUR;
+    record[5] = 0xff;
+    test_put_le16(record, 6, 1);
+    test_put_le16(record, 14, (uint16_t)(test_get_le16(record, 14) & ~0x6fu));
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle=&d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.current_level=level; p.party_x=x+1; p.party_y = y;
+    p.csbwin_random_seed_valid=1; p.csbwin_random_seed = 123;
+    p.timeline_queue.maxEvents = 2;
+    input.explosionType=C000_EXPLOSION_FIREBALL; input.attack = 80;
+    input.mapIndex=level; input.mapX=x; input.mapY = y;
+    input.cell=EXPLOSION_CELL_CENTERED; input.centered = 1;
+    input.ownerKind=PROJECTILE_OWNER_LAUNCHER; input.ownerIndex = -1;
+    input.creatorProjectileSlot = -1;
+    filler.type = DM1_EVENT_WATCHDOG;
+    filler.map_time = DM1_MAP_TIME_MAKE(level,1000);
+    if (!F0821_EXPLOSION_Create_Compat(&input, &p.explosions, &slot, &first) ||
+        csb_v1_runtime_add_timeline_event(&p, &filler) < 0) goto finish;
+    queue_explosion_advance_event(&p, &first);
+    (void)csb_v1_runtime_tick_v1(&p);
+    (void)csb_v1_runtime_tick_v1(&p);
+    ok = test_get_le16(record, 0) == THING_NONE &&
+        find_live_explosion_type(&p, C040_EXPLOSION_SMOKE) >= 0 &&
+        find_queued_event_type(&p, DM1_EVENT_PLAY_SOUND) >= 0 &&
+        find_queued_event_type(&p, DM1_EVENT_EXPLOSION) < 0;
+finish:
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+done:
+    csb_v1_dungeon_unload();
+    csb_v1_dungeon_free(&d);
+    if (ok) puts("F0190 original group drops queue their sound before smoke.");
+    return !ok;
+}
+
 /* Bind a controlled active-group cell on a real dungeon record. The
  * original dungeon stays in memory and is never written back. */
 static int test_original_f0217_group_cells(const char *path)
@@ -31215,6 +31284,8 @@ int main(int argc, char **argv)
     }
     if (argc == 3 && strcmp(argv[1], "--original-f0373-alcove") == 0)
         return test_original_f0373_alcove_group_guard(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0190-drop-before-smoke") == 0)
+        return test_original_f0190_drop_before_smoke(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-group-cells") == 0)
         return test_original_f0217_group_cells(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0220-zytaz") == 0)

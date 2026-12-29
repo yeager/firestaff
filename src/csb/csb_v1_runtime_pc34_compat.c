@@ -15240,13 +15240,6 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
         ? EXPLOSION_CELL_CENTERED
         : csb_v1_runtime_group_cell_value(cells, creature_index);
     creature_type = group_record[4];
-    csb_v1_runtime_spawn_f0190_death_smoke(
-        profile,
-        creature_type,
-        killed_cell,
-        smoke_level,
-        smoke_x,
-        smoke_y);
     if (!csb_v1_runtime_drop_creature_fixed_possessions(
         profile,
         dungeon,
@@ -15310,6 +15303,10 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
         memset(group_record, 0, 16);
         csb_v1_runtime_write_u16(group_record + 0, 0xFFFFu);
         csb_v1_runtime_write_u16(group_record + 2, 0xFFFEu);
+        /* F0190 calls F0213 after F0188/F0189, including the
+         * square's F0276 release and any deferred drop sounds. */
+        csb_v1_runtime_spawn_f0190_death_smoke(
+            profile, creature_type, killed_cell, smoke_level, smoke_x, smoke_y);
         csb_v1_runtime_end_f0190_death_transaction(&transaction);
         return 1;
     }
@@ -15356,6 +15353,9 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
     flags = (uint16_t)((flags & ~(uint16_t)(0x03u << 5)) |
                        (uint16_t)(((raw_count - 1) & 0x03) << 5));
     csb_v1_runtime_write_u16(group_record + 14, flags);
+    /* F0190 also creates smoke after compacting a partially killed group. */
+    csb_v1_runtime_spawn_f0190_death_smoke(
+        profile, creature_type, killed_cell, smoke_level, smoke_x, smoke_y);
     csb_v1_runtime_end_f0190_death_transaction(&transaction);
     return 1;
 

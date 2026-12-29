@@ -71,3 +71,17 @@ with a controlled unused C15 linked into the same cell. The C001 rotates
 when unobstructed and remains in place with the C15 present. The latter
 fails on the previous scan. This checks sensor classification, not a
 naturally reached explosion on a wall or a live projectile lifecycle.
+
+### F0190 death smoke follows possession drops
+
+ReDMCSB GROUP.C F0190:831–917 calls F0186 or F0188 and F0189
+before F0213 creates smoke. The native bridge now follows that order for
+both final and partial group kills. A deferred drop sound can therefore
+claim the last timeline slot before the smoke's C25 advance event.
+
+The focused original F31E MINI test uses an in-memory original C04 record
+with a controlled Animated Armour type, one hit point and a two-slot
+timeline. It verifies the group is removed, smoke exists, and the drop
+sound rather than the smoke advance owns the available slot. The previous
+ordering fails this check. This is a controlled capacity boundary, not a
+claim of natural queue exhaustion or emulator timing parity.
