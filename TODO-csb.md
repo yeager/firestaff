@@ -4296,7 +4296,8 @@ and a second group obscures part of the stride.
 
 Compare the C17 Muncher with matched F31 emulator views at D1-D3 and
 across source cells. Check the estimated 0.26 world-unit lift, the depth
-of the raised jaws and the tail curl. Check the transition to the
+of the raised jaws and the tail curl. Review G639 tooth spacing and
+the remaining red differences as a pack turns at 4K. Check the transition to the
 separate G641 rear view during natural movement and attacks. Review
 the 73 differing palette samples on the rear lobes and tail under live
 lighting. The original-media probe uses a substituted C07 group.

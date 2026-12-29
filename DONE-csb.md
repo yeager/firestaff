@@ -11713,7 +11713,7 @@ Both original editions have matching pixel FNV-1a hashes 618896c7,
 teeth, two small horns and a hooked tail. DM1 retains its Giant Wasp.
 
 The local Bob source gives each mouth a recessed throat and staggered
-teeth. The front and profile each use 4,406 triangles. The first rear
+teeth. The original front and profile each used 4,406 triangles. The first rear
 view turned and scaled the resting pose to fit G641. The strike uses
 4,886 triangles to raise both outer jaws and extend the tail. The
 viewport now applies the G0243:711 and F0115:5465-5468 mirror rules.
@@ -11727,6 +11727,37 @@ GCC and Clang passed the geometry checks. F31E/J X11 and software GL
 probes verified four poses, front and attack flips, both side directions
 and exact restoration of the C07 group frame. The four F31E captures
 were reviewed. Depth, surface finish and flight height remain estimates.
+
+## CSB Modern G639 Muncher front
+
+ReDMCSB `DUNVIEW.C` G0219:1644 and F0115:5315–5331 select the
+resting front at delta two. `DUNGEON.C` G0243:711 and F0115:5465–5468
+allow reflection. Both F31 editions decode G639 at 46 by 34 with
+pixel FNV-1a `618896c7`. The updated Bob model follows the high
+central bite on rows 4–6 and the two lower bites on rows 11–13.
+The red brows fit over the recessed gums. The tail has three curved
+barbs and six clear rows below the lowest tip.
+
+The unlit projection matches 25 of 25 white samples, five of five
+grey lower teeth and four of four yellow horn samples, up from five,
+two and one. One extra white sample remains. Red matches rose from 76
+to 99 of 191. Silhouette intersection over union rose from 582/691 to
+594/700. The palette mask remains `9939`.
+
+G639 now uses 3,252 vertices and 6,240 triangles. Strict Bob 1.3.1
+checks reported seven watertight front material groups. A local
+triangle check connected all 69 pieces, including contact between
+each of the 26 teeth and its gum. Neither outer barb crosses itself.
+Repeating `tools/csb_models/export_muncher.py` reproduced the arrays.
+G640–642 stayed byte-identical. GCC and Clang agreed on all four
+vertex packets and passed shared geometry checks.
+
+Default and software GL probes passed in both editions. A separate
+3840 × 2160 check used the placed MINI map 8 group `1055` at (22,21)
+and F0093 replacement sets 0 and 2. E and J frames matched within
+each driver. The fixed camera at (22,20) south shares a square with
+group `1052`. This crowded view does not establish a natural approach,
+motion, flight height or frame rate.
 
 ## CSB Modern G641 Muncher rear view
 

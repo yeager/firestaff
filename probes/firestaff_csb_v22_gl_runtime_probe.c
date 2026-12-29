@@ -1303,6 +1303,14 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 if (100*raw_hits < 72*raw_union || feelers < 30 || feet < 145 ||
                     red < 25 || bark < 90 || blue < 16) goto done;
             }
+            /* G639 has three rows of ivory pixels in the middle, two on
+             * each flank and four yellow samples on the two horns. */
+            if (item == 639) {
+                printf("CSB G639 ivory=%d/%d enamel=%d horns=%d/%d red=%d\n",
+                       sclera, white, ash, yellow_hits, yellow, red);
+                if (sclera != 25 || white > 27 || ash != 5 || yellow_hits != 4 ||
+                    yellow != 4 || red < 96 || 100*raw_hits < 84*raw_union) goto done;
+            }
             /* Compare the dominant ink before blending and lighting.
              * Include the gap left by removing the painted shadow. */
             if (item == 657) {
