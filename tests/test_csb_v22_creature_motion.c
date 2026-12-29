@@ -74,7 +74,7 @@ int main(void)
         int supported=csb_v22_creature_motion_supported(type);
         assert(supported==1);
         for (int dir=0;dir<4;++dir) for(int state=0;state<3;++state) {
-            int result=(type==12 || type==24 || type==26) ? 0 : supported;
+            int result=(type==12 || type==22 || type==24 || type==26) ? 0 : supported;
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,state,1,7)==result);
             assert(csb_v22_creature_motion_copy(b,bind,3,origin,type,dir,state,1,7)==result);
             assert(!memcmp(a,b,sizeof a));
@@ -108,7 +108,7 @@ int main(void)
     }
     /* Zero locomotion is the bind pose for every procedural skeleton.
      * Rotated normals remain unit length and UVs remain unchanged above. */
-    for(int type=0;type<27;++type) if(type!=12 && type!=24 && type!=26)
+    for(int type=0;type<27;++type) if(type!=12 && type!=22 && type!=24 && type!=26)
         for(int dir=0;dir<4;++dir) {
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,1,0,9)==1);
             for(int j=0;j<24;++j) assert(fabsf(a[j]-bind[j])<0.00002f);

@@ -10,6 +10,7 @@
 
 #include "../src/csb/csb_v22_dragon_rig.inc"
 #include "../src/csb/csb_v22_grey_rig.inc"
+#include "../src/csb/csb_v22_viper_rig.inc"
 #include "../src/csb/csb_v22_skeleton_rig.inc"
 
 /* Sample the CSB cloth atlas at source rows in the 49-pixel pose. */
@@ -249,6 +250,40 @@ static void check_viper_front(const uint8_t palette[16][3])
 
 /* Exercise the actual expanded bind packets, including both G666
  * directions and the alternate G668 topology. */
+/* Test the actual expanded G657..660 geometry, not a synthetic body. */
+static void check_viper_motion(float *bind, float *work, size_t capacity)
+{
+    const float origin[3] = {2, 0.25f, -3};
+    for (int dir = 0; dir < 4; ++dir) for (int state = 0; state < 3; ++state) {
+        int count, attack = dir == 2 && state == 2;
+        assert(csb_v22_shared_creature_build(22, dir, attack, bind, capacity, &count));
+        for (int i = 0; i < count; ++i)
+            for (int j = 0; j < 3; ++j) bind[8*i+j] += origin[j];
+        size_t bytes = (size_t)count*8*sizeof(float);
+        memcpy(work, bind, bytes);
+        assert(!viper_motion(work, count-3, origin, dir, state, 1, 4));
+        assert(!memcmp(work, bind, bytes));
+        if (state == 1) {
+            assert(viper_motion(work, count, origin, dir, state, 0, 4));
+            assert(!memcmp(work, bind, bytes));
+        }
+        assert(viper_motion(work, count, origin, dir, state, 1, 4));
+        int planted = 0, raised = 0;
+        for (int i = 0; i < count; ++i) {
+            const float *a = bind+8*i, *b = work+8*i;
+            assert(a[3] == b[3] && a[4] == b[4]);
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+            if (a[1]-origin[1] < 19*(0.9f/82)-0.00001f) {
+                assert(!memcmp(a, b, 8*sizeof(float)));
+                ++planted;
+            }
+            if (a[1]-origin[1] > 58*(0.9f/82)+0.00001f &&
+                fabsf(a[0]-b[0])+fabsf(a[2]-b[2]) > 0.001f) ++raised;
+        }
+        assert(planted > 0 && raised > 0);
+    }
+}
+
 static void check_dragon_motion(const float *bind, float *work, int count,
                                 int delta, int attack)
 {
@@ -328,6 +363,7 @@ int main(void)
     uint8_t palette[16][3] = {{0}};
     const int types[] = {0, 1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
+    check_viper_motion(vertices, reference, capacity);
     check_skeleton_motion(vertices, reference, capacity);
     check_skeleton_profile(vertices, reference, capacity);
     check_skeleton_rear(vertices, capacity);

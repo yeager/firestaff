@@ -24602,3 +24602,14 @@ four-direction motion check on the actual C23 packets. C23 still uses
 the procedural motion profile and the reconstructed folds are
 view-dependent. Natural encounter appearance and a dedicated cloth
 normal map remain open.
+
+
+## CSB Modern C22 coil-anchored motion
+
+Replaced the generic upright motion on C22 with a height-weighted
+trunk deformation above the Bob coil junction. The lower coil stays
+fixed and normals follow the deformation. Focused geometry and
+motion dispatch checks pass. Both local F31 editions decode the four
+Demon views identically, and Bob strict scene evaluation passes.
+See [the rigging notes](docs/csb/MODERN_CREATURE_RIGGING.md#c22-demon)
+for the scope of the checks and remaining visual work.

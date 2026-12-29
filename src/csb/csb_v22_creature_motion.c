@@ -47,6 +47,7 @@ static const MotionProfile profiles[27] = {
 #include "csb_v22_dragon_rig.inc"
 #include "csb_v22_skeleton_rig.inc"
 #include "csb_v22_grey_rig.inc"
+#include "csb_v22_viper_rig.inc"
 
 int csb_v22_creature_motion_supported(int type)
 {
@@ -76,6 +77,7 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
         /* Unrecognized packets retain the procedural fallback. */
     }
     if (type==12) return skeleton_motion(v,n,origin,dir,state,locomotion,tick);
+    if (type==22) return viper_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==24) return dragon_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==26) return grey_lord_motion(v,n,origin,state,locomotion,tick);
     if (type==10 || type==18 || type==25) {

@@ -85,7 +85,7 @@ pose-specific pivots and weights tied to the model's vertex order.
 | C19 Zytaz | Procedural airborne |
 | C20 Water Elemental | Procedural soft body |
 | C21 Oitu | Procedural four-legged |
-| C22 Demon | Procedural upright |
+| C22 Demon | Coil-anchored trunk deformation |
 | C23 Lord Chaos | Procedural upright |
 | C24 Red Dragon | Authored dragon |
 | C25 Lord Order | Authored humanoid, inferred from the Bob model because G669 is transparent |
@@ -120,3 +120,27 @@ Motion is a Modern interpretation. Humanoid gait, attack and idle curves
 interpolate adjacent key samples at each simulation tick. Animation still
 samples simulation ticks. Review the joints, contact, attack transitions and texture seams in
 natural play. Original mode continues to use the original graphics.
+
+
+## C22 Demon
+
+The F31 G657 front uses the Tripo hull. G658–660 use the editable
+Bob pose guides in `tools/csb_models/viper_demon.pipe`. ReDMCSB
+DUNVIEW.C G0219:1649 and F0115:5321–5346 select the views. The
+Bob trunk meets the coil at guide point 3, 19–24 source pixels above
+the floor. The Modern rig leaves vertices below the lowest junction
+fixed and blends sway and depth motion into the upper body. Its
+normal adjustment uses the inverse transpose of the shear Jacobian.
+It does not independently animate the rattle or simulate the coil.
+
+The focused geometry test exercises the actual expanded G657–660
+packets in all directions and motion states, including rejected
+truncated packets, fixed low vertices, moved upper vertices, UVs and
+normal lengths. The motion dispatch test covers rejection of an
+unrecognized C22 packet. Bob strict scene evaluation succeeds for
+the editable source. Both local F31E and F31J GRAPHICS.DAT files
+decode G657–660 at 64×87, 62×90, 64×87 and 64×88, respectively,
+with matching pixel FNV-1a values c310dd8f, 5286f6ae, b5982ebf and
+27060032. This establishes source identity across those editions,
+not animated visual parity. Live emulator comparison, oblique seams
+and independent tail motion remain open.
