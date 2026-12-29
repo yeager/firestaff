@@ -58,5 +58,21 @@ int main(void)
         CHECK(moving>0);
         if (type==7) CHECK(grounded>0);
     }
+    /* C012's left condyles and heels can cross x=0. Their source
+     * part, rather than the individual vertex sign, owns the hip. */
+    CHECK(dm1_modern_creature_mesh_build(12,1.57079632679f,&a));
+    CHECK(dm1_modern_creature_mesh_build(12,-1.57079632679f,&b));
+    unsigned crossed = 0;
+    const unsigned left[][2]={{1713,1768},{1825,1910},{1997,2038},
+        {2081,2122},{2165,2188},{2213,2254},{2297,2446}};
+    for (unsigned r=0; r<sizeof(left)/sizeof(*left); ++r) {
+        for (unsigned i=left[r][0]; i<=left[r][1]; ++i) {
+            if (a.vertices[i].x > 0 && a.vertices[i].y < 0.65f) {
+                CHECK(a.vertices[i].z > b.vertices[i].z);
+                ++crossed;
+            }
+        }
+    }
+    CHECK(crossed > 0);
     return 0;
 }

@@ -17,11 +17,14 @@ The CPU and GL presenters both consume meshes from
 - Rockpile uses a root and a weighted body rotation for a restrained idle.
   Low stones remain fixed. The idle fades out on the full attack pose.
 
-The first three adapters preserve the previous deformation to floating-point
+The initial hip adapters preserved the previous deformation to floating-point
 precision. A comparison of 47,056 vertices across four phases and three
 creatures measured a maximum absolute position/normal component difference
-of 0.00000239. The Rockpile idle is an artistic addition because the native
-front and attack graphics do not supply a walking cycle.
+of 0.00000239. Skeleton now binds paired leg parts by their Bob source ranges
+instead of splitting individual vertices at the centreline. This corrects
+condyles and heels that cross that line. The Rockpile idle is an artistic
+addition because the native front and attack graphics do not supply a
+walking cycle.
 
 These are runtime control bindings. Bob-authored pose displacements and
 source-specific procedural adjustments still drive other models and poses.

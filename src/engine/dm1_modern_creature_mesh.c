@@ -413,6 +413,22 @@ static void apply_pose_delta(DM1ModernCreatureMesh *m,const DM1ModernCreatureImp
  p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
 }
 
+/* C012 Bob parts 25–46 contain the paired legs and feet. Assign
+ * each complete part to its source side, including condyles that cross
+ * the centreline. The left parts use the positive-Z stride control.
+ * Outside the paired parts retain the original coordinate convention. */
+static unsigned skeleton_hip_control(unsigned sourceVertex,float x)
+{
+ static const unsigned left[][2]={{1713,1768},{1825,1910},{1997,2038},
+     {2081,2122},{2165,2188},{2213,2254},{2297,2446}};
+ if(sourceVertex>=1713 && sourceVertex<=2596){
+  for(unsigned i=0;i<sizeof(left)/sizeof(*left);i++)
+   if(sourceVertex>=left[i][0] && sourceVertex<=left[i][1])return 1;
+  return 2;
+ }
+ return x<0 ? 1u : 2u;
+}
+
 static int build_pose(int t,float phase,float attack,int form,
     DM1ModernCreatureMesh *m){
  if(!m)return 0;
@@ -675,7 +691,8 @@ static int build_pose(int t,float phase,float attack,int form,
     float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
     if(t==12||t==16||t==18){
      DM1SkinWeights weights;
-     if(!dm1_skin_bind_blend(0,p->x<0?1u:2u,leg,&weights))goto fail;
+     unsigned hip=t==12?skeleton_hip_control(first+j,p->x):(p->x<0?1u:2u);
+     if(!dm1_skin_bind_blend(0,hip,leg,&weights))goto fail;
      float position[3]={p->x,p->y,p->z};
      if(!dm1_skin_vertex(skeletonJoints,3,&weights,position,NULL,position,NULL))goto fail;
      p->x=position[0];p->y=position[1];p->z=position[2];
