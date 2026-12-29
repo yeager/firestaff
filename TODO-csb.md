@@ -5555,5 +5555,6 @@ forward motion. Sustained GPU cost remains unmeasured.
 ## CSB F0165 remaining projectile interactions
 
 Off-map group reclamation preserves an independent C14 on the same
-square. Party-map C14 impacts during F0189 removal and natural
-generator exhaustion remain open.
+square. Authenticated C48 grace projectiles are also preserved on the
+party map. Impact-capable party-map C14s and natural generator
+exhaustion remain open.

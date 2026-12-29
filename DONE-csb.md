@@ -22530,3 +22530,18 @@ an eligible original C04. The previous guard prevents reclamation.
 The test checks the C14 survives off-map and the party-map case still
 fails closed. The full local accumulator passes. The fixture controls
 placement and does not establish a naturally occurring encounter.
+
+
+## CSB F0165 party-map C48 grace
+
+MOVESENS.C F0266:294–298 excludes C14s whose event is C48.
+F0189 removes the group through F0267. The native F0165 bridge can
+now reclaim a party-map group sharing its square with an authenticated
+C48 projectile. It checks the raw C14, live owner and active event;
+C49 and unbound C48 remain guarded.
+
+The original MINI exhaustion fixture verifies reclamation with C48
+and preservation of its projectile/event. C49 and a mismatched C14
+event index still prevent reclamation. The previous guard fails the
+C48 case. The full local accumulator passes. This controlled case
+does not establish natural exhaustion or impact-capable C49 behavior.

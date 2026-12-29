@@ -25069,6 +25069,34 @@ static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type,
  * active sensors or projectiles. Unsupported
  * first candidates must stop the search, since F0189 deletes the first group
  * on the square rather than an arbitrary matching record. */
+/* F0266 ignores a C14 whose owning event is C48. Authenticate the
+ * native C14 and active event before treating it as harmless to F0189. */
+static int csb_v1_runtime_f0165_ignored_projectile(
+    const CSB_V1_RuntimeProfile *p, const CSB_V1_DungeonData *d,
+    uint16_t thing, int map, int x, int y)
+{
+    int slot = thing & 0x3ff, size, event;
+    const uint8_t *raw;
+    const struct ProjectileInstance_Compat *projectile;
+    if (slot >= PROJECTILE_LIST_CAPACITY) return 0;
+    projectile = &p->projectiles.entries[slot];
+    raw = csb_v1_dungeon_get_thing_record(d, thing, NULL, NULL, &size);
+    if (!raw || size != 8 || !csb_v1_runtime_projectile_instance_active(projectile) ||
+        projectile->slotIndex != slot || !projectile->firstMoveGraceFlag ||
+        projectile->mapIndex != map || projectile->mapX != x || projectile->mapY != y ||
+        projectile->cell != ((thing >> 14) & 3) ||
+        csb_v1_runtime_read_u16(raw + 2) != (uint16_t)projectile->reserved1 ||
+        raw[4] != projectile->kineticEnergy || raw[5] != projectile->attack)
+        return 0;
+    event = csb_v1_runtime_find_c14_move_event(p, slot, projectile);
+    if (event < 0 || csb_v1_runtime_read_u16(raw + 6) != event ||
+        p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS)
+        return 0;
+    for (int i = 0; i < p->timeline_queue.eventCount; ++i)
+        if (p->timeline_queue.timeline[i] == event) return 1;
+    return 0;
+}
+
 static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *user)
 {
     CSB_V1_DiscardObjectContextPc34 *ctx = (CSB_V1_DiscardObjectContextPc34 *)user;
@@ -25119,7 +25147,9 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                     } else if (actual_type == THING_TYPE_PROJECTILE) {
                         /* F0189 calls F0267. F0266 checks impacts only on
                          * the party map; off-map C14s remain independent. */
-                        if (map == p->current_level) blocked = 1;
+                        if (map == p->current_level &&
+                            !csb_v1_runtime_f0165_ignored_projectile(p, d, thing, map, x, y))
+                            blocked = 1;
                     } else if (actual_type == THING_TYPE_GROUP) {
                         if (size < 16) goto invalid;
                         if (!(csb_v1_runtime_read_u16(r + 14) & 0x0400u) &&
@@ -25137,8 +25167,8 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                 }
                 if (n == 1024) goto invalid;
                 if (candidate == THING_NONE) continue;
-                /* Enabled sensors and party-map projectiles require
-                 * additional consequences. Do not select a later group. */
+                /* Enabled sensors and impact-capable party-map projectiles
+                 * require additional consequences. Do not select a later group. */
                 if (blocked) goto invalid;
                 /* GROUP.C F0189 removes the ActiveGroup on the party map.
                  * The native mirror must own this exact group and square
