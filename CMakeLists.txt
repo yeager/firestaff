@@ -83635,6 +83635,9 @@ target_include_directories(firestaff_dm1_modern_creature_mesh PUBLIC
 if(UNIX)
     target_link_libraries(firestaff_dm1_modern_creature_mesh PUBLIC m)
 endif()
+# Offline source for editable GLB rigs. No authoring dependencies in the game.
+add_executable(dump_dm1_creature_pose EXCLUDE_FROM_ALL tools/dump_dm1_creature_pose.c)
+target_link_libraries(dump_dm1_creature_pose PRIVATE firestaff_dm1_modern_creature_mesh)
 add_executable(test_dm1_modern_creature_mesh tests/test_dm1_modern_creature_mesh.c)
 target_link_libraries(test_dm1_modern_creature_mesh PRIVATE
     firestaff_dm1_modern_creature_mesh)
