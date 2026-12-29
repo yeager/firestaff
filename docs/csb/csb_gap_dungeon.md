@@ -157,3 +157,12 @@ map-1 pair at (6,14) to the map-7 C01 leading to map 6. It verifies
 rotated cells, descending F0188 order, independent optional shanks,
 conditional RNG and event retirement. Exhausted junk, invalid cells
 and late insertion failure preserve the group and RNG.
+
+F0188 drops fixed possessions before the GROUP.Slot chain. F0267 now
+also accepts one noncentered C09 with two flat C10 possessions, after
+checking a free C05 for its mandatory club. The original F31E/J MINI
+map-4 group at (8,0) supplies the two linked C10 records. A controlled
+crossing verifies the club first, both original carried identities,
+independent random cells and RNG state. Exhausted weapons, an invalid
+Slot and late destination insertion failure preserve the group and RNG.
+Other combined ownership shapes remain open.

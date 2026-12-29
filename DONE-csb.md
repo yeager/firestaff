@@ -23635,3 +23635,13 @@ Mean absolute error falls from 27.8/28.6/36.1/30.1/32.3 to
 unchanged. The source mask cannot exclude every occlusion or projection
 error, and the D3 mean overshoots. Natural movement and full direct
 shadow contrast remain unverified.
+
+## CSB F0267 golem with carried possessions
+
+A single noncentered C09 with two flat C10s now drops its mandatory
+F0186/G0246 club before the carried chain, following F0188. The runtime
+preflights the weapon pool and retains transactional rollback. Original
+F31E/J MINI tests pass for item order, identities, cells, RNG and
+failure guards. The previous runtime fails both focused checks. The
+full local accumulator passes. Other carried layouts and natural timing
+remain unverified.

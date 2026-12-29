@@ -15363,10 +15363,27 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
     }
     if (group[4] == 9) {
         /* GROUP.C F0186:585-587 / DUNGEON.C G0246: one
-         * mandatory C05 stone club. Bound this to one centered golem. */
-        if (slot != THING_ENDOFLIST || group[5] != 0xff ||
-            ((csb_v1_runtime_read_u16(group + 14) >> 5) & 3u) != 0 ||
+         * mandatory C05 stone club. Admit the centered empty Slot or
+         * one noncentered golem carrying two flat C10s. */
+        unsigned count_minus_one = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3u;
+        if (count_minus_one != 0 ||
             !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 5, 1)) return 0;
+        if (group[5] == 0xff) {
+            if (slot != THING_ENDOFLIST) return 0;
+        } else {
+            const uint8_t *carried;
+            int carried_type, carried_size;
+            uint16_t second;
+            carried = csb_v1_dungeon_get_thing_record(
+                dungeon, slot, &carried_type, NULL, &carried_size);
+            if (!carried || carried_type != 10 || carried_size < 4) return 0;
+            second = csb_v1_runtime_read_u16(carried);
+            if ((second & 0x3fffu) == (slot & 0x3fffu)) return 0;
+            carried = csb_v1_dungeon_get_thing_record(
+                dungeon, second, &carried_type, NULL, &carried_size);
+            if (!carried || carried_type != 10 || carried_size < 4 ||
+                csb_v1_runtime_read_u16(carried) != THING_ENDOFLIST) return 0;
+        }
     }
     if (group[4] == 6) {
         unsigned count_minus_one = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3u;
@@ -15392,7 +15409,8 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
         !csb_v1_runtime_begin_f0190_death_transaction(profile, dungeon, &transaction))
         return 0;
     rng.seed = profile->csbwin_random_seed;
-    if (!count) {
+    /* F0188 drops fixed possessions before walking GROUP.Slot. */
+    if (!count || group[4] == 9) {
         int index = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3;
         for (; index >= 0; --index) {
             int cell = rotated_cells == 0xFF ? 0xFF :
@@ -15401,7 +15419,8 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
                     group[4], cell, target_level, target_x, target_y, &rng, -1))
                 goto rollback;
         }
-    } else if (!csb_v1_runtime_drop_group_slot_possessions(profile, dungeon,
+    }
+    if (count && !csb_v1_runtime_drop_group_slot_possessions(profile, dungeon,
             group, target_level, target_x, target_y, &rng, -1)) {
         goto rollback;
     }

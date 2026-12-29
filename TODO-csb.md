@@ -5704,3 +5704,9 @@ exhausted-pool reclamation remain outside the bounded path.
 
 Larger C04 groups, carried possessions, natural excluded-map timing and
 exhausted-pool reclamation remain outside the bounded path.
+
+## CSB F0267 combined possessions follow-up
+
+Verify other fixed-drop creatures carrying objects, nested or longer
+Slot chains and natural excluded-map timing. Exhausted-pool reclamation
+remains outside the bounded path.
