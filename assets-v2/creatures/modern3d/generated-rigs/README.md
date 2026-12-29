@@ -17,7 +17,12 @@ The files contain the native geometry, linear material-slot colors,
 skin, corrections and sampled animation. They contain no images,
 external resources, original game files or private GLB inputs.
 
-The verified input revision is `5db4c7e2b17`. The output is separate
+The verified mesh revision is `5db4c7e2b17`. The updated Materializer
+uses paired fork controls and the corresponding coil parents. The
+binding script for these exports has SHA-256
+`f0034fae4b274ce0088e89eebac6d22138448d08383318bf5cf78bb6dfab9efe`.
+
+The output is separate
 from the game renderer and omits texture atlases, runtime lighting,
 alternate forms and the original encounter timing. Export edits are not
 read back by the game. Change the source definitions to retain edits
@@ -53,7 +58,7 @@ displacements against the sampled native motion. Lower is better.
 The peak column gives the maximum absolute coordinate error with shape
 keys enabled, in normalized model units. These checks cover sampled
 geometry and cannot verify motion between keys or visual fidelity.
-The Materializer's swelling coils, Lord Chaos's robe and Black Flame
+The Ruster's gait, Lord Chaos's robe and Black Flame
 depend heavily on corrective deformation.
 
 | ID | Creature | Joints | Idle | Walk | Attack | Peak error |
@@ -77,7 +82,7 @@ depend heavily on corrective deformation.
 | 16 | Trolin | 16 | 13.93% | 13.93% | 20.62% | 3.62e-07 |
 | 17 | Giant Wasp | 19 | 19.89% | 20.15% | 34.50% | 4.32e-07 |
 | 18 | Animated Armour | 16 | 18.80% | 18.81% | 34.78% | 3.63e-07 |
-| 19 | Materializer | 33 | 44.92% | 44.92% | 72.31% | 4.81e-07 |
+| 19 | Materializer | 44 | 43.25% | 43.26% | 20.96% | 4.81e-07 |
 | 20 | Water Elemental | 63 | 33.16% | 33.16% | 43.53% | 7.74e-07 |
 | 21 | Oitu | 14 | 4.75% | 4.58% | 18.12% | 4.17e-07 |
 | 22 | Demon | 16 | 6.52% | 5.93% | 17.52% | 5.99e-07 |

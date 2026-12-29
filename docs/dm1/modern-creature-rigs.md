@@ -71,47 +71,8 @@ measure between-key interpolation, anatomy, contact or visual quality.
 ## Current exports
 
 The [editable GLBs and per-clip report](../../assets-v2/creatures/modern3d/generated-rigs/README.md)
-use the revised bindings. Their 569 joints include separate controls
+use the revised bindings. Their 580 joints include separate controls
 for individual roots, stones, coils and waves.
-
-## Initial verification at `eb110e45c1a`
-
-The 27 previews built from this revision passed Khronos glTF Validator
-2.0.0-dev.3.10 with zero errors and warnings. Blender 5.3.1 imported
-the armatures and reproduced the native positions across all 81 clips.
-The Screamer, Water Elemental, Materializer and Black Flame in particular
-depend heavily on residual motion. This table records the initial fit
-before further binding work.
-
-| ID | Creature | Joints | Idle | Walk | Attack | Peak error |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | Giant Scorpion | 22 | 1.16% | 0.69% | 9.30% | 5.96e-07 |
-| 1 | Swamp Slime | 18 | 5.50% | 5.50% | 43.01% | 4.81e-07 |
-| 2 | Giggler | 16 | 29.33% | 28.98% | 10.32% | 3.63e-07 |
-| 3 | Wizard Eye | 22 | 38.32% | 38.32% | 17.51% | 4.8e-07 |
-| 4 | Pain Rat | 9 | 24.13% | 24.13% | 19.73% | 4.79e-07 |
-| 5 | Ruster | 11 | 60.37% | 60.08% | 24.06% | 4.81e-07 |
-| 6 | Screamer | 5 | 99.90% | 99.90% | 47.30% | 3.62e-07 |
-| 7 | Rockpile | 4 | 19.24% | 19.24% | 83.44% | 2.43e-07 |
-| 8 | Ghost | 16 | 9.53% | 11.28% | 37.70% | 6e-07 |
-| 9 | Stone Golem | 16 | 15.46% | 15.46% | 8.48% | 3.62e-07 |
-| 10 | Mummy | 16 | 4.87% | 4.87% | 17.94% | 3.63e-07 |
-| 11 | Black Flame | 5 | 81.32% | 77.60% | 83.66% | 4.82e-07 |
-| 12 | Skeleton | 17 | 9.09% | 9.09% | 10.43% | 4.82e-07 |
-| 13 | Couatl | 14 | 27.59% | 27.59% | 29.43% | 5.37e-07 |
-| 14 | Vexirk | 10 | 13.44% | 13.43% | 48.05% | 4.03e-07 |
-| 15 | Magenta Worm | 14 | 15.69% | 15.69% | 18.49% | 1.37e-06 |
-| 16 | Trolin | 16 | 13.93% | 13.93% | 20.62% | 3.62e-07 |
-| 17 | Giant Wasp | 19 | 19.89% | 20.15% | 34.50% | 4.32e-07 |
-| 18 | Animated Armour | 16 | 18.80% | 18.81% | 34.78% | 3.63e-07 |
-| 19 | Materializer | 12 | 71.89% | 71.89% | 86.57% | 4.78e-07 |
-| 20 | Water Elemental | 17 | 74.92% | 74.92% | 93.76% | 3.58e-07 |
-| 21 | Oitu | 14 | 4.75% | 4.58% | 18.12% | 4.17e-07 |
-| 22 | Demon | 16 | 6.52% | 5.93% | 17.52% | 5.99e-07 |
-| 23 | Lord Chaos | 10 | 78.25% | 78.25% | 42.20% | 4.81e-07 |
-| 24 | Red Dragon | 20 | 14.16% | 13.47% | 28.07% | 6.01e-07 |
-| 25 | Lord Order | 10 | 33.74% | 33.74% | 5.76% | 3.62e-07 |
-| 26 | Grey Lord | 10 | 33.14% | 33.14% | 6.84% | 3.61e-07 |
 
 ## Compact native endpoint controls
 
@@ -131,6 +92,6 @@ from unit length. Divide pivot displacement by 8192. For each joint,
 rotate the rest vertex around its rest head, add the displacement,
 then blend using the vertex weights. These are absolute model-space
 controls. Applying them to an already posed mesh would duplicate the
-motion. The compact table excludes residual shapes. Across 569 joints
-at `5db4c7e2b17`, packing changed the fitted position by at most
+motion. The compact table excludes residual shapes. Across 580 joints
+including the revised Materializer, packing changed the fitted position by at most
 0.000103 model units. That bound describes quantization alone.
