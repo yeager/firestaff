@@ -398,13 +398,15 @@ uses the three blues as base colors. Lighting changes the result.
 
 The shallower fan and lower front lip improve the intersection
 over union of the mesh and source masks at all three distances.
-The surge keeps the same vertex positions at full extension.
+The revised G652 surge broadens the middle of the water column
+and separates the five jets. The G651 fan and lip are unchanged.
+Surge scores below use the unmirrored view at 896×544.
 
-| Distance | Former pool | Revised pool | Surge |
-| --- | ---: | ---: | ---: |
-| D1 | 52% | 80% | 73% |
-| D2 | 71% | 77% | 77% |
-| D3 | 71% | 73% | 79% |
+| Distance | Former pool | Revised pool | Former surge | Revised surge |
+| --- | ---: | ---: | ---: | ---: |
+| D1 | 52% | 80% | 73.3% | 75.2% |
+| D2 | 71% | 77% | 76.5% | 78.0% |
+| D3 | 71% | 73% | 78.7% | 79.9% |
 
 CPU and OpenGL material masks agreed exactly in eleven of the twelve
 views. The reflected D3 strike differed by one sample.

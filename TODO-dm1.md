@@ -359,7 +359,7 @@ the indexed image beside the false wall at (7,23).
 Verify the Water Elemental’s G652 surge during live PC34 combat.
 The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
 covers the pool and controlled host strikes at full light. Check
-the new D1 rim and the white spray under dimmer light.
+the D1 rim and the revised jets and white spray under dimmer light.
 
 DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
 `ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.

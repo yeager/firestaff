@@ -512,6 +512,11 @@ receipts keep the full model.
 [20-water-elemental.pipe](20-water-elemental.pipe) revises the existing DM1
 study. The 112×27 pool pulls its rim inward as the central swell and twelve
 ridges rise into the 112×80 splash. The highest jet sits left of center.
+In G652 the middle of the column fills the space between the ridges.
+The five jets taper over their last three rings. The central fork
+ends below both neighbors and the outer jet bends to the right.
+The [map 10 masks](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
+measure the combined outline in both reflections.
 On map 10 the two deep blues at indices 9 and 10 have blue channel
 values of 162 and 130 with no red or green. Cobalt ridges and white
 spray follow indices 14 and 15. The native renderers vary the gloss

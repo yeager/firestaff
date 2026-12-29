@@ -1,3 +1,9 @@
+## Modern Water Elemental surge
+
+Separated the five jets and widened the middle of the G652 surge.
+The [map 10 checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
+improved at D1–D3 in both reflections. The G651 pool is unchanged.
+
 ## Modern Couatl profile
 
 Raised the neck and tapered the upper coil in the Bob profile. The

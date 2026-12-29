@@ -694,7 +694,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 /* G651 is a shallow pool with long radial ripples.
                  * The taller G652 spray has a separate silhouette. */
                 int d1=p->sprite.width==112;
-                minimum=p->creatureAttack>0.5f?(d1?72:75):(d1?79:72);
+                minimum=p->creatureAttack>0.5f?(d1?74:77):(d1?79:72);
             }
             else if(p->sourceCreatureType==23)
                 minimum=(p->sourceCreatureFacing&1)?(p->sprite.width==64?74:77):
