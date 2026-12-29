@@ -1497,16 +1497,16 @@
         "evidence": "PC34 G0237/G0209 matches G539 for Thing bindings 10/4 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": null,
-        "evidence": "No rendered close-up review of small features or seams."
+        "score": 10,
+        "evidence": "Twin ridges, irregular slopes and scattered fragments. Fine ash grains are absent."
       },
       "reference": {
-        "score": null,
-        "evidence": "No visual comparison to the PC34 G539 object or its inventory art."
+        "score": 12,
+        "evidence": "G539 has the same broad double crest. The projected mask overlaps 86.2%, with steeper slopes on the mesh."
       },
       "photorealism": {
-        "score": null,
-        "evidence": "Lighting and material realism have no visual review."
+        "score": 4,
+        "evidence": "Deep shadows on angular slopes make the pile look like solid rock."
       }
     },
     "geometry_owner": "object-10-04-floor"
@@ -1533,16 +1533,16 @@
         "evidence": "PC34 G0237/G0209 matches G540 for Thing bindings 10/5 floor, 10/52 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": null,
-        "evidence": "No rendered close-up review of small features or seams."
+        "score": 15,
+        "evidence": "Separate rib arches, spine, broken pelvis, long bones, skull and jaw."
       },
       "reference": {
-        "score": null,
-        "evidence": "No visual comparison to the PC34 G540 object or its inventory art."
+        "score": 11,
+        "evidence": "Both subtypes reproduce the G540 arrangement at 70.8% mask overlap. Rib spacing and skull proportions differ."
       },
       "photorealism": {
-        "score": null,
-        "evidence": "Lighting and material realism have no visual review."
+        "score": 5,
+        "evidence": "Overlapping bones give convincing depth. Faceted shafts and a simplified skull remain visible."
       }
     },
     "geometry_owner": "object-10-05-floor"
@@ -2757,16 +2757,16 @@
         "evidence": "PC34 G0237/G0209 matches G574 for Thing bindings 10/48 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": null,
-        "evidence": "No rendered close-up review of small features or seams."
+        "score": 12,
+        "evidence": "Curved band sections, paired side bars and a beveled stone."
       },
       "reference": {
-        "score": null,
-        "evidence": "No visual comparison to the PC34 G574 object or its inventory art."
+        "score": 10,
+        "evidence": "The open black loop follows G574 at 73.9% mask overlap. The blue stone and white edging lose prominence in the room."
       },
       "photorealism": {
-        "score": null,
-        "evidence": "Lighting and material realism have no visual review."
+        "score": 5,
+        "evidence": "Rounded edges catch small highlights, but the blue stone lacks optical depth."
       }
     },
     "geometry_owner": "object-10-48-floor"
@@ -2793,16 +2793,16 @@
         "evidence": "PC34 G0237/G0209 matches G576 for Thing bindings 10/49 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": null,
-        "evidence": "No rendered close-up review of small features or seams."
+        "score": 11,
+        "evidence": "Folded leather case, pinched strap and raised stud."
       },
       "reference": {
-        "score": null,
-        "evidence": "No visual comparison to the PC34 G576 object or its inventory art."
+        "score": 10,
+        "evidence": "The brown case and binding match G576 at 76.9% mask overlap. Its bright closure is barely visible."
       },
       "photorealism": {
-        "score": null,
-        "evidence": "Lighting and material realism have no visual review."
+        "score": 4,
+        "evidence": "The folds suggest leather, but smooth faces and a dim stud make the materials hard to distinguish."
       }
     },
     "geometry_owner": "object-10-49-floor"

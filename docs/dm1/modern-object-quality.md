@@ -102,7 +102,8 @@ vertices move.
 
 Detail, reference fidelity and photorealism receive no automatic points.
 The [reviewed observations](modern-object-visual-review.md) cover three
-isolated projections for each of the initial 76 imports and the available PC34 references. The
+isolated projections for the initial 76 imports and a native D1C view for
+the four additional floor imports, each with available PC34 references. The
 [review file](modern-object-visual-review.json) maps object IDs to those
 criterion names and their reviewed score and evidence. A missing review
 leaves the score null. An automated score alone cannot reach 100.

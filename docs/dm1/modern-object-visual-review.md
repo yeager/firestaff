@@ -1,12 +1,12 @@
 # DM1 object visual review
 
-The [76 visual assessments](modern-object-visual-review.json) apply to
-the catalog at `00e82bd1cd6`. The item report combines these judgments
+The [80 visual assessments](modern-object-visual-review.json) cover the
+initial 76 imports at `00e82bd1cd6` and four floor imports at `9a84c4c09ba`. The item report combines these judgments
 with its separate technical checks. Each assessment covers the first
 registered type and subtype for the named mesh and pose. Shared meshes
 can serve several source identities.
 
-## Evidence
+## Initial 76 imports
 
 - Inspect the PC34 I34E graphics loaded by the native archive reader.
   Use the G0237 and G0209 mapping for the primary subtype, light table 0
@@ -35,6 +35,27 @@ can serve several source identities.
   geometry with DM1 colours. It reduces angular samples on the slice
   and round to fit the index limit. The source graphics and base icons
   independently confirm the three distinct colour patterns.
+
+## Four additional floor imports
+
+Astra 6.3 reviewed the editable Bob sources for
+[Ashes](../../tools/csb_models/ashes.pipe), [Bones](../../tools/csb_models/bones.pipe),
+[Choker](../../tools/csb_models/choker.pipe) and
+[Lock Picks](../../tools/csb_models/lock_picks.pipe).
+The comparison used raw PC34 LIGHT0 graphics with transparent index 10
+and the native indexed, CPU and OpenGL host images from the
+[controlled D1C placement](modern-object-quality.md#coverage-and-exclusions).
+The `shared_floor_check` fixture substitutes each subtype at map 2
+(24,3) facing south, including both G540 identities. The percentages
+in these four reviews measure projected mask intersection over union
+at 4×. They do not measure colour agreement.
+
+The dark room obscures the blue stone on G574 and the stud on G576.
+A second inspection multiplied the rendered RGB values by five to
+distinguish the geometry. This adjustment adds no independent lighting
+evidence. Each model has one reviewed floor angle. Other viewpoints,
+inventory appearances and physical response under different lighting
+remain unverified. No source artwork or captures are distributed.
 
 ## Visual scoring limits
 
