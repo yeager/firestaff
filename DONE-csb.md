@@ -12862,8 +12862,16 @@ Both F31 editions passed the default and software GL probes. A separate
 3840 × 2160 check used the MINI map 1 group `101e` at (10,21), facing
 the party at (10,20,S), with C04 owning F0093 sets 3 and 2. The check
 set aspect `0x80` in memory. E and J frames matched within each driver.
-Flame depth is estimated and the rim still shows glossy facets at 4K.
-The fixed camera leaves attack timing and movement unverified.
+
+The red and yellow tiles also serve the eyes. All eye UVs stay above
+texture row 85, so only the lower jet samples the roughness increase
+from rows 96 to 112. The value reaches 0.90 to limit white highlights
+at 4K. In the 180 × 110 crop starting at (2320,1370) over the right
+red tendril, pixels above 192 on all three channels fell from 270 to
+zero on both drivers. The other three poses and the attacking head
+stayed pixel-identical before and after the material change. Flame
+depth and roughness are estimates. The tips still have angular edges
+and the fixed camera leaves attack timing and movement unverified.
 
 ## V2.2 original F31 Pain Rat in the isolated 3D viewport
 

@@ -2108,6 +2108,11 @@ int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity)
     for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
         int slot = (y/192)*4 + x/144;
         float nx = 0, ny = 0, rough = roughness[slot];
+        /* C04 eyes and fire share red and yellow. All four poses
+         * keep the eyes above row 85. Soften reflections over the
+         * lower G599 jet without changing the glints or palette. */
+        if ((slot == 2 || slot == 3) && y > 96)
+            rough += (0.90f - rough)*fminf(1, (y - 96)/16.0f);
         if (slot == 0 || slot == 1 || slot == 4) {
             float u = (x%144)/143.0f, v = (y%192)/191.0f;
             float grain = sinf(300*u + 140*v + 6*sinf(16*v + 9*u));

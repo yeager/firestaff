@@ -255,6 +255,18 @@ int main(void)
                     }
                     assert(fabsf(right - left - unit * widths[pose]) < 0.0001f);
                     assert(fabsf(top - unit * heights[pose]) < 0.0001f);
+                    if (type == 4) {
+                        /* Only G599 samples the lower regions of the
+                         * red and yellow tiles, below the glossy eyes. */
+                        int plume = 0;
+                        for (int i = 0; i < count; ++i) {
+                            const float *v = vertices + i*8;
+                            if (v[3] < 0.5f || v[4] >= 0.5f) continue;
+                            if (pose != 4 || v[1] > 46*unit) assert(384*v[4] < 85);
+                            if (384*v[4] >= 112) plume |= v[3] < 0.75f ? 1 : 2;
+                        }
+                        assert(plume == (pose == 4 ? 3 : 0));
+                    }
                     if (type == 22) {
                         /* Only G657 uses the closed Tripo hull. */
                         assert(count == 3*(pose == 2 ? 7938 : pose == 0 ? 5216 : 5052));
@@ -1471,8 +1483,10 @@ int main(void)
             if (slot == 0) {
                 fur += abs((int)p[0] - 128) > 5;
                 assert(p[3] >= 170);
-            } else if (slot == 2) {
-                assert(p[0] == 128 && p[1] == 128 && p[3] < 60);
+            } else if (slot == 2 || slot == 3) {
+                assert(p[0] == 128 && p[1] == 128);
+                if (y <= 96) assert(p[3] == (slot == 2 ? 46 : 82));
+                if (y >= 112) assert(p[3] >= 225);
             }
         }
     }
