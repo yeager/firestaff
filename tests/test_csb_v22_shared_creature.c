@@ -279,10 +279,10 @@ int main(void)
                     assert(count == 24258 && reference_count == 23994);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
                         vertices, count*8u - 1u, &count));
-                } else if (type == 15 && !direction) {
-                    assert(count == reference_count + 4*180);
-                } else if (type == 15 && (direction & 1)) {
-                    assert(count == reference_count + 2*180);
+                } else if (type == 15) {
+                    int copies = !direction ? 4 : direction == 2 && attack ? 0 : 2;
+                    assert(reference_count == 16296 + 2*180);
+                    assert(count == 16296 + copies*180);
                 } else if ((type == 1 || type == 3 || type == 8) && attack)
                     assert(count != reference_count);
                 else
@@ -672,8 +672,9 @@ int main(void)
                         assert(fabsf(v[0] - x) < 0.0001f);
                         assert(fabsf(v[2] - z) < 0.0001f);
                     }
-                    if (type == 15 && direction && (int)(4*v[3]) == 2)
-                        assert(v[4]*384 < 232); /* clearance above the G633 strip */
+                    if (type == 15 && ((direction & 1) || (direction == 2 && attack)) &&
+                        (int)(4*v[3]) == 2)
+                        assert(v[4]*384 < 232); /* clearance above the coil strip */
                     for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
                     assert(v[1] >= -0.0001f && v[1] <= 1.10f);
                     assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
@@ -738,6 +739,30 @@ int main(void)
                 if (i%3 == 0 && (i < 7176 || i >= 16296)) check_face_normal(v);
             }
             assert(tip == 3*180 && horns == 3);
+
+            /* G631 puts all three tips high on the far right. The
+             * lower jaw and both tooth rows are on the near loop. */
+            assert(csb_v22_shared_creature_build(15, 2, 0,
+                vertices, capacity, &count));
+            assert(!csb_v22_shared_creature_build(15, 2, 0, reference,
+                count*8u - 1u, &reference_count));
+            tip = teeth = 0;
+            for (int i = 0; i < count; ++i) {
+                const float *v = vertices + i*8;
+                int tile = (int)(4*v[3]);
+                if (tile == 1 && v[4] < 0.5f) {
+                    assert(v[0] > 19*unit && v[1] > 45*unit && v[2] < -32*unit);
+                    ++tip;
+                }
+                if (tile == 2 && v[4]*384 > 232)
+                    assert(fabsf(v[4] - vertices[(i-i%3)*8+4])*384 < 35);
+                if (tile == 3) {
+                    assert(v[1] < 27*unit && v[2] > 26*unit);
+                    ++teeth;
+                }
+                if (i%3 == 0 && (i < 7176 || i >= 16296)) check_face_normal(v);
+            }
+            assert(tip == 3*180 && teeth);
         }
         if (type == 24) {
             /* F0115:5242,5321,5529. One centred dragon. Both sides

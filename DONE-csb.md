@@ -21216,6 +21216,38 @@ the square-list flag set; the corrected runtime reclaims the slot and
 queues step 0. The full focused accumulator passed. Natural altar
 placement and multi-stage rebirth timing remain unverified here.
 
+## CSB Modern Armoured Worm G631 frontal coil
+
+ReDMCSB `DUNVIEW.C` G0219:1642 and F0115:5321–5346,5356–5359
+select G631 at direction delta two while resting. The original F31E/J
+62×59 images agree (FNV-1a `aba40684`). The far tail rises above the
+low coil and ends in three red points. The jaw faces the viewer with
+the white teeth arranged around the dark throat.
+
+The CSB adapter poses the shared Bob worm, including the hooks and
+both tooth rows, and uses two copies of its closed tail stem for the
+outer points. The 18 folds use the rear coil's smooth map colors.
+`python3 tools/csb_models/export_worm_poses.py` reproduces both guides.
+Bob checked all four front parts as closed with positive volume.
+The posed mesh has 2,878 vertices and 5,552 triangles. Each of its
+8,328 edges has two incident faces. All 51 parts connect by contact.
+Twelve triangles around the lip and teeth still face against their
+smooth normals. The coil and red tips have none.
+
+At native pixel centers the unlit silhouette overlap rose from
+1,576/2,531 (62.3%) to 2,090/2,218 (94.2%). The upper 14 rows cover
+71 of 76 opaque samples. Visible red stem material matches 44 of 49
+red positions, up from 10. Visible teeth match 63 of 99 white positions,
+up from 32. The original GL probe checks these materials and the outline.
+GCC and Clang produced identical streams for all eight direction and
+attack combinations. Only the resting front changed.
+
+The fixed 3840×2160 MINI map 4 camera at (22,12,S) faces original
+group `0x108B` at (22,13) with F0093 LIGHT0 replacement sets 0 and 2.
+F31E/J matched byte for byte within each of AMD and software GL.
+That camera does not verify turns, attack timing or emulator parity.
+The 24 yellow highlights above the mouth still need a separate check.
+
 ## CSB Modern Armoured Worm G633 rear coil
 
 ReDMCSB `DUNVIEW.C` G0219:1642 and F0115:5330–5331,5356–5359
@@ -21227,7 +21259,7 @@ copies of the closed tail stem supply two prongs and two shell points.
 The half-square footprint is unchanged. The rear plates blend map
 inks 9/A and brown 3/5 using the strip below the throat in the atlas.
 
-Regenerate the ring guides with `python3 tools/csb_models/export_worm_rear.py`.
+Regenerate the ring guides with `python3 tools/csb_models/export_worm_poses.py`.
 Strict Bob evaluation found six closed parts and the export repeated
 byte for byte. The fitted mesh has 2,942 vertices and 5,672 triangles,
 with no open or nonmanifold edges. All coil and tip triangles now face

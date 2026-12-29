@@ -16,6 +16,7 @@
 #include "csb_v22_slime_devil.inc"
 #include "csb_v22_viper_demon.inc"
 #include "csb_v22_vexirk_cast.inc"
+#include "csb_v22_worm_front.inc"
 #include "csb_v22_worm_rear.inc"
 
 #include <math.h>
@@ -1294,13 +1295,72 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
     return 1;
 }
 
-/* ReDMCSB DUNVIEW.C G0219:1642 and F0115:5330-5331,5356-5359.
+/* G631 shows the dark throat head-on between two splayed hooks.
+ * Turn the shared Bob mouth as a unit, then lean individual fangs
+ * into the radial gaps. Pin their bases in the gum by ramping the
+ * tip displacement along the local inward axis from root to tip. */
+static void worm_front_jaw(unsigned i, float *x, float *y, float *z)
+{
+    static const struct {
+        unsigned begin, end;
+        float u, v, bias, dx, dy, dz;
+    } teeth[] = {
+        {1859, 1890, 0.10155f, 0.13687f, 1.87014f, -1.44740f, 1.43057f, -0.87725f},
+        {1890, 1921, -0.12214f, 0.15885f, 2.08151f, 0.53525f, 0.58926f, 0.96221f},
+        {1921, 1952, -0.15969f, -0.14000f, 2.00107f, -0.36752f, 0.97081f, -0.11086f},
+        {1952, 1982, 0.11834f, -0.15822f, 2.09685f, -0.61995f, -1.53211f, 0.42457f},
+        {1982, 2011, -0.03595f, 0.20627f, 2.19924f, -1.08655f, 0.42629f, -0.04885f},
+        {2070, 2089, 0.27919f, -0.00061f, 3.39392f, 0.38575f, 0.14523f, -0.06402f},
+        {2089, 2108, 0.09355f, 0.27973f, 2.98914f, -0.18317f, 1.18262f, 0.21116f},
+        {2146, 2165, -0.35730f, 0.05519f, 3.26839f, 0.38947f, 1.29951f, -0.03701f},
+        {2165, 2184, -0.10943f, -0.32661f, 3.28396f, 0.31900f, -0.14712f, 0.02168f},
+        {2184, 2203, 0.29774f, 0.06330f, 3.56580f, -0.64512f, -0.89327f, 0.03127f},
+        {2203, 2221, 0.24001f, 0.19207f, 3.40609f, -0.12395f, -0.76184f, -0.08240f},
+        {2221, 2239, 0.11362f, -0.35171f, 3.54731f, -0.12028f, 0.08712f, -0.13718f},
+        {2257, 2275, 0.30835f, -0.14591f, 3.82390f, 0.62432f, 0.61190f, -0.71146f},
+        {2292, 2310, -0.22796f, -0.34700f, 3.84085f, 0.22872f, -0.28581f, 0.36337f},
+        {2310, 2328, 0.33768f, -0.07021f, 4.10522f, -1.01366f, -0.16968f, 0.11599f},
+    };
+    float a, b, c;
+    if (i >= 2638) {
+        if (i < 2726) {
+            a = *x-13; b = *y-52; c = *z-94;
+            *x = 9.877f + 0.964f*a - 0.484f*b + 0.464f*c;
+            *y = 53.57f + 0.075f*a + 1.241f*b - 0.081f*c;
+            *z = 89.5f + 0.88f*c - 0.54f*(a-0.35f*b);
+        } else {
+            a = *x-41; b = *y-46; c = *z-95;
+            *x = 40.229f + 2.232f*a - 1.191f*b + 1.386f*c;
+            *y = 46.305f + 0.604f*a + 1.052f*b + 0.035f*c;
+            *z = 88 + 0.88f*c - 0.54f*(a-0.35f*b);
+        }
+        return;
+    }
+    a = *x-30.5f; b = *y-44.95f; c = *z-96.34f;
+    *x = 31.32462f + 1.12484f*a + 0.21339f*b - 0.06997f*c;
+    *y = 45.57201f - 0.17551f*a + 0.83538f*b - 0.03418f*c;
+    *z -= 0.48161f*a + 0.09093f*b;
+    for (unsigned j = 0; j < sizeof(teeth)/sizeof(teeth[0]); ++j) {
+        if (i < teeth[j].begin) break;
+        if (i >= teeth[j].end) continue;
+        float t = teeth[j].bias + (*x-30.7f)*teeth[j].u + (*y-45.55f)*teeth[j].v;
+        *x += t*teeth[j].dx;
+        *y += t*teeth[j].dy;
+        *z += t*teeth[j].dz;
+        break;
+    }
+}
+
+/* ReDMCSB DUNVIEW.C G0219:1642 and F0115:5321-5346,5356-5359.
  * Delta zero shows G633 even during a strike. Its two raised shell
  * points sit above the far jaw, with the red fork on the near loop.
- * Reuse the 73 rings of 15-magenta-worm.pipe and four more copies
- * of its closed accent_tail for the other two tips and both horns. */
-static int worm_rear(DM1ModernCreatureMesh *mesh)
+ * Delta two at rest shows G631 with the fork on the far loop.
+ * Reuse the 73 rings of 15-magenta-worm.pipe and copies of its
+ * closed accent_tail for the other two tips and rear horns. */
+static int worm_coil(DM1ModernCreatureMesh *mesh, int rear)
 {
+    const float rows = rear ? 58 : 59, columns = rear ? 57 : 62;
+    const float sign = rear ? -1 : 1;
     static const float circle[16] = {
         1, 0.92387953f, 0.70710678f, 0.38268343f, 0, -0.38268343f, -0.70710678f,
         -0.92387953f, -1, -0.92387953f, -0.70710678f, -0.38268343f, 0,
@@ -1308,11 +1368,11 @@ static int worm_rear(DM1ModernCreatureMesh *mesh)
     };
     float left = INFINITY, right = -INFINITY, near_z = INFINITY, far_z = -INFINITY;
     float low = INFINITY, high = -INFINITY;
-    if (mesh->indexCount != 16296 || !worm_fork(mesh, 4)) return 0;
+    if (mesh->indexCount != 16296 || !worm_fork(mesh, rear ? 4 : 2)) return 0;
     for (unsigned i = 0; i < WORM_POINTS; ++i) {
         const DM1ModernCreatureVertex *v = mesh->vertices + i;
-        left = fminf(left, -v->x);
-        right = fmaxf(right, -v->x);
+        left = fminf(left, sign*v->x);
+        right = fmaxf(right, sign*v->x);
         near_z = fminf(near_z, v->z);
         far_z = fmaxf(far_z, v->z);
     }
@@ -1326,13 +1386,13 @@ static int worm_rear(DM1ModernCreatureMesh *mesh)
             unsigned k = i < WORM_POINTS ? i : 1200 + i-WORM_POINTS;
             unsigned ring = k < 1168 ? k/16 : 73 + (k-1168)/8;
             unsigned j = k < 1168 ? k%16 : 2*(k%8);
-            const int16_t *r = worm_rear_sections[ring];
+            const int16_t *r = rear ? worm_rear_sections[ring] : worm_front_sections[ring];
             float u = circle[j], w = circle[(j+12)%16];
             x = (r[0] + r[3]*u + r[6]*w)/256;
             y = (r[1] + r[4]*u + r[7]*w)/256;
             z = (r[2] + r[5]*u + r[8]*w)/256;
             if (i >= WORM_POINTS + 2*WORM_STEM) v->material = 0;
-        } else {
+        } else if (rear) {
             /* Turn the lip, teeth and gullet together into the last
              * ring. The right hook curls out beyond the shell. */
             float a = 57*(-v->x-left)/(right-left) - 28.8f;
@@ -1346,10 +1406,15 @@ static int worm_rear(DM1ModernCreatureMesh *mesh)
                 x = 33.256f + 1.496f*a - 0.766f*b - 0.939f*c;
                 y = 16.291f + 1.410f*a + 1.578f*b + 0.500f*c;
             }
+        } else {
+            x = columns*(v->x-left)/(right-left);
+            y = rows-v->y*(rows/1.8f);
+            z = 112*(v->z-near_z)/(far_z-near_z);
+            worm_front_jaw(i, &x, &y, &z);
         }
-        v->x = (28.5f-x)*(1.8f/58);
-        v->y = 58-y;
-        v->z = (56-z)*(1.8f/58);
+        v->x = sign*(x-columns*0.5f)*(1.8f/rows);
+        v->y = rows-y;
+        v->z = sign*(z-56)*(1.8f/rows);
         low = fminf(low, v->y);
         high = fmaxf(high, v->y);
     }
@@ -1647,7 +1712,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         ? dm1_modern_couatl_mesh(delta ? DM1_COUATL_PROFILE : DM1_COUATL_REAR, 0, mesh)
         : dm1_modern_creature_mesh_build_pose(type, phase, (float)attack, mesh);
     if (!built || (type == 15 && delta == 3 && !worm_profile(mesh)) ||
-        (type == 15 && delta == 0 && !worm_rear(mesh)) ||
+        (type == 15 && !(delta & 1) && !attack && !worm_coil(mesh, !delta)) ||
         (giggler && (giggler->rest->indexCount != mesh->indexCount ||
                      mesh->indexCount % 3)) ||
         mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
@@ -1804,9 +1869,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
              * folds, with a dark underside and a separate red tail. */
             if (material == 0) {
                 float ny = v->ny/sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
-                if (!delta && (index < DM1_MODERN_WORM_HIDE_VERTICES ||
-                               index >= WORM_POINTS + 2*WORM_STEM)) {
-                    /* The rear loop exposes the side of each annulus at
+                if (!(delta & 1) && !attack &&
+                    (index < DM1_MODERN_WORM_HIDE_VERTICES || index >= WORM_POINTS + 2*WORM_STEM)) {
+                    /* The coil exposes the side of each annulus at
                      * close range. Give each fold the full height of the
                      * unused strip below the throat. Keep the two sides
                      * of a seam in separate triangles. */
