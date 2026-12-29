@@ -761,9 +761,10 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
   const struct CreatureBehaviorProfile_Compat *healingThreat=
    F0890e_ORCH_GetCreatureProfileForWorld_Compat(&s->world,s->world.things->groups[gi].creatureType);
   int threatAttack=healingThreat?healingThreat->baseAttack:45;
-  if(safeViDoses<4&&s->world.things->potions[21].type==20&&
+  int canPrepareVi=safeViDoses<4&&s->world.things->potions[21].type==20&&
      s->world.party.champions[2].mana.current>=4&&M11_GameView_GetSkillLevel(s,2,13)>=2&&
-     s->world.party.champions[1].hp.current<(unsigned)(threatAttack*2)&&
+     s->world.party.champions[1].hp.current<(unsigned)(threatAttack*2);
+  if(canPrepareVi&&
      dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)>=4){
    unsigned hp=s->world.party.champions[1].hp.current;
    uint32_t tick=s->world.gameTick;
@@ -1150,6 +1151,12 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
     continue;
    }
    int baseScore=-abs(range-(approach?1:2))*32-abs(6-x)-abs(6-y);
+   /* If a weak fighter cannot approach safely, prefer an open square
+    * with room for WUUF to brew. Recheck separation after movement. */
+   if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&canPrepareVi&&
+      s->world.party.champions[1].hp.current<=(unsigned)threatAttack&&
+      range>=4&&otherNearest>=4&&dm1wt_nearest(s,x,y)>=4)
+    baseScore+=128;
    int score=baseScore-visits[x][y]*8;
    int onward=0;
    struct PartyState_Compat fromCandidate=s->world.party;
@@ -1166,6 +1173,24 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
     ++onward;
    }
    if(otherNearest==1&&range>=2){
+    /* Keep covering the adjacent attacker during cooldown. Turning to
+     * prepare for a different group can expose the rear casters before
+     * the party has even moved. A same-facing sidestep remains legal. */
+    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&!ready&&distance==1&&
+       dm1prisoner_fighter_formation_ready(s)){
+     int facing=s->world.party.direction;
+     if((gx>px?1:gx<px?3:gy>py?2:0)==facing){
+      int turnRequired=0;
+      for(int group=0;group<s->world.things->groupCount;group++){
+       int ax,ay;
+       if(!s->world.things->groups[group].health[0]||
+          locate_group(s,group,&ax,&ay,NULL)!=3||abs(ax-x)+abs(ay-y)!=1)continue;
+       turnRequired=(ax>x?1:ax<x?3:ay>y?2:0)!=facing;
+       break;
+      }
+      if(turnRequired)continue;
+     }
+    }
     /* A currently free source edge is a legal risk even beside another
      * resident. Prefer an observed two-edge outlet over a blind corner;
      * this is a snapshot heuristic, never a promised future AI position. */

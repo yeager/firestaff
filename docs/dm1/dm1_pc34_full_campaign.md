@@ -141,3 +141,21 @@ at T24315.
 The replay failed at T26827 at (8,1,S). During attack cooldown Worm
 group 36 dealt 50 damage to IAIDO at 12 HP. The living-party check
 rejected the result (64/0/48). This run did not reach map4.
+
+### Provisional map3 recovery and formation comparison
+
+Using the same retained libraries and native normal-resource inputs, the
+controller preferred (8,2) over returning towards group 36 at T26690.
+The closest groups were four tiles away. WUUF spent 16 mana (30 to 14)
+on four Lo Vi doses in the original flask. IAIDO recovered from 38 to 94
+HP at T26696. This change alone exposed WUUF to a fatal attack at T26770
+when the party turned away from group 36 to face a prospective threat.
+
+With both changes the traces matched through the two retreat candidates
+at T26768. While the Katana cooled down, the party kept facing the
+adjacent attacker instead of turning to prepare for another group.
+The existing checked idle observed each tick. The party survived both
+previous stops and reached T27992 at (1,18,E) with HP 64/19/48. The test
+still failed. No safe exit was available and the emergency Vi guard
+rejected recovery with one poison event pending. The log does not isolate
+which guard condition failed. Map4 remains unverified in this replay.
