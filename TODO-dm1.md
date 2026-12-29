@@ -1,3 +1,10 @@
+## Modern creature appearance
+
+Review anatomy, surface detail, materials and lighting for each of the
+[27 models](docs/dm1/modern-creature-views.md) against every available
+native pose. Label inferred angles and mirrored profiles. Photorealism
+remains unverified, including for the revised Skeleton.
+
 ## Modern Giant Wasp claws
 
 Check the pale toe tips during a live G639 to G642 transition at D2

@@ -245,8 +245,21 @@ sword swing without a global cue. The shorter swing bitmaps start at
 Y=69, 69 and 73. Those six checks use controlled ACTIVE aspects.
 A natural attack was not captured.
 
-Modern draws the existing mesh at D1. CPU and OpenGL differed by at
-most one material sample across all six D1 poses. At D2 and D3 the
+Modern draws the mesh at D1. The fitted shoulders, shield and sword
+changed the silhouette intersection over union at 896×544 as follows.
+The indexed reference includes the dark floor shadow. Both reflections
+of the profile and strike gave the same scores.
+
+| Source | Before | After |
+| --- | ---: | ---: |
+| G619 front | 54.26% | 56.39% |
+| G620 profile | 55.84% | 57.17% |
+| G621 rear | 41.34% | 46.47% |
+| G622 strike | 60.32% | 60.79% |
+
+The six controlled poses also guided the fit. CPU and OpenGL differed
+by two material samples on G619 and agreed on the other five poses.
+At D2 and D3 the
 scene includes a visible G259 inscription on the wall at (2,12),
 TextString 74, and a floor item. This combination retains the indexed
 actor. The regression checks its final EPX output on every sample

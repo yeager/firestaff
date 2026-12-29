@@ -6,6 +6,7 @@ original game where available. See ReDMCSB DUNVIEW.C G0219 at line 1625
 and DEFS.H M618 at line 2392 as recorded in
 [the PC34 compatibility layer](../../../../include/dm1_v1_creature_render_pc34_compat.h).
 No original game media is embedded.
+See the [PC34 view and mesh audit](../../../../docs/dm1/modern-creature-views.md).
 
 Seventeen creatures use new Pipe geometry. Giant Scorpion, Swamp Slime,
 Pain Rat, Stone Golem, Mummy, Skeleton, Magenta Worm, Giant Wasp, Animated
@@ -142,6 +143,11 @@ Use `s=0` for G619, `s=-1` for G620, `s=1` for G621 and
 Its mirrored form reverses the stance and the contact shadows.
 The attack keeps the same horizontal scale while the guard rises.
 Intermediate steps and the depth of the sword swing are inferred.
+
+The shoulder lift keeps the inner clavicles and lower shoulder blades
+anchored. The rear pose turns the shield and moves the elbows and wrist.
+The blade follows the front, profile and rear outlines independently.
+See the [six D1 comparisons](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection).
 
 The 4,018 native vertices form 7,476 triangles across 82 closed parts.
 The baker guards the dark eye and nose vertices at indices 145–276

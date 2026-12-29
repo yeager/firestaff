@@ -660,9 +660,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                         p->creatureAttack>0.5f?(d3?68:77):(d3?65:73);
             }
             else if(p->sourceCreatureType==12)
-                minimum=p->sourceSkeletonForm==DM1_SKELETON_PROFILE?54:
-                        p->sourceSkeletonForm==DM1_SKELETON_REAR?40:
-                        p->creatureAttack>0.5f?59:53;
+                minimum=p->sourceSkeletonForm==DM1_SKELETON_PROFILE?56:
+                        p->sourceSkeletonForm==DM1_SKELETON_REAR?45:
+                        p->creatureAttack>0.5f?59:55;
             else if(p->sourceCreatureType==13)
                 minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?55:
                         p->sourceCouatlForm==DM1_COUATL_REAR?59:
@@ -6110,6 +6110,42 @@ static int golem_pose_check(M11_GameViewState *s,const char *archive,
     return centered_swing_check(s,indexed,rgba,9,views);
 }
 
+/* ReDMCSB DUNVIEW.C G0219, F0115:5314-5368 and DEFS.H M618.
+ * A reflected profile is the same record. An attack is a pose and
+ * may reuse the front. In particular G593 is a uniform 48x48 slot. */
+static int pc34_creature_views_check(M11_GameViewState *s)
+{
+    static const unsigned short views[DM1_CREATURE_TYPE_COUNT][4]={
+        {584,585,586,587},{588,0,0,589},{590,591,592,0},{594,0,0,595},
+        {596,597,598,599},{600,601,602,0},{603,0,0,604},{605,0,0,606},
+        {607,0,0,608},{609,610,611,612},{613,614,615,616},{617,0,0,618},
+        {619,620,621,622},{623,624,625,626},{627,628,629,630},{631,632,633,634},
+        {635,636,637,638},{639,640,641,642},{643,644,645,646},{647,648,649,650},
+        {651,0,0,652},{653,654,655,656},{657,658,659,660},{661,662,663,664},
+        {665,666,667,668},{669,0,0,0},{670,0,0,0}
+    };
+    for(int type=0;type<DM1_CREATURE_TYPE_COUNT;type++){
+        int available[]={1,dm1_creature_has_side_bitmap(type),
+                         dm1_creature_has_back_bitmap(type),dm1_creature_has_attack_bitmap(type)};
+        for(int pose=0;pose<4;pose++){
+            unsigned id=views[type][pose];
+            if(available[pose]!=(id!=0) ||
+               dm1_creature_native_bitmap_index(type,pose)!=(id?id:views[type][0]))return 0;
+            if(!id)continue;
+            const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,id);
+            if(!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)return 0;
+            size_t count=(size_t)slot->width*slot->height;
+            if(!memcmp(slot->pixels,slot->pixels+1,count-1)){
+                fprintf(stderr,"Uniform PC34 creature reference G%u for type %d pose %d\n",id,type,pose);
+                return 0;
+            }
+        }
+    }
+    const M11_AssetSlot *unused=M11_AssetLoader_Load(&s->assetLoader,593);
+    return unused && unused->loaded && unused->pixels && unused->width==48 && unused->height==48 &&
+           !memcmp(unused->pixels,unused->pixels+1,48*48-1);
+}
+
 /* Map 9 group 126 at (3,11). F0115:5321–5331 keeps both
  * profile views and the rear even when ACTIVE indicates a strike. */
 static int skeleton_pose_check(M11_GameViewState *s,const char *archive,
@@ -11495,6 +11531,7 @@ int main(void)
     if(!pain_rat_pose_check(&view,archive,indexed,rgba))goto done;
     if(!ruster_pose_check(&view,archive,indexed,rgba))goto done;
     if(!golem_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!pc34_creature_views_check(&view))goto done;
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;
     if(!armour_pose_check(&view,archive,indexed,rgba))goto done;
     if(!ghost_pose_check(&view,archive,indexed,rgba))goto done;

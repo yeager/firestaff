@@ -6,6 +6,13 @@ comparison tool reports per-view silhouette overlap and optional unlit linear
 RGB error. Its synthetic tests cover palette replacement and transparency.
 These measurements do not establish photorealism.
 
+## Modern PC34 creature references and Skeleton
+
+Checked all 87 archive slots and [mapped 86 usable images to 27 models](docs/dm1/modern-creature-views.md).
+Adjusted the Skeleton’s shoulders, sword and shield across four poses.
+The [map 9 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection)
+shows improved silhouette overlap in all six D1 cases.
+
 ## Modern Materializer spark spacing
 
 Adjusted 62 sparks along the five Bob coils. Both
