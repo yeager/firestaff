@@ -1,5 +1,66 @@
 # DM1 Modern creature motion
 
+## Editable controls
+
+The [binding recipes](../../tools/dm1_creature_rig_bindings.py) assign
+a parented hierarchy to each of the 27 native rest meshes. The family of
+controls follows the [available PC34 references](modern-creature-views.md).
+The 27 exports contain 569 joint nodes including roots and 84,858 vertex
+bindings. Each binding is rigid or interpolates between two controls.
+
+The rig heads use model-space coordinates with Y up, positive Z forward
+and height 1.8. Suffixes L and R follow negative and positive X in
+the rest pose. Some original Bob labels use the opposite convention.
+Changing a pose by moving joints in a 3D editor is distinct from
+sampling a game attack. Keep the corrective shape keys when inspecting
+the [editable animation clips](modern-creature-rigs.md).
+
+| Models | Basis for the control assignments |
+| --- | --- |
+| Skeleton, Animated Armour, Stone Golem, Trolin, Demon | Bob limb and hand groups. Weapons travel with the grip. The Skeleton's left heel crosses the origin, so the entire heel follows the left ankle. |
+| Mummy, Giggler | Spatial blends across imported surfaces. The Mummy's higher hand reaches forward on the negative X side. The Giggler's arms swing in opposing depth directions. |
+| Lord Chaos, Vexirk, Lord Order, Grey Lord | Sleeves, wrists, collar and head. Lord Chaos has separate frayed edges. The Vexirk has a spell control. |
+| Red Dragon | Skull and mandible, paired forelimbs and haunches, six controls following the 23 tail rings. |
+| Giant Scorpion, Giant Wasp, Oitu | Segmented limbs, wing roots, mandibles and pincers as applicable. The Scorpion groups alternating legs. |
+| Couatl, Magenta Worm | Bind each tube by ring order so neighbouring coils do not share joints merely because they touch. |
+| Swamp Slime, Wizard Eye | Five siphons on the mantle and ten stalks with separate satellite eyes. |
+| Pain Rat, Ruster | Regional weights approximate the haunches, muzzle, limbs and feelers of the imported rest shapes. |
+| Screamer | Two alternating five-root fans, ten fork pivots and four tiers of opposing fronds. |
+| Rockpile, Ghost, Black Flame | Opening stones, stake and eye, hooked claws and wisps, or nine flame sheets with separate tips. |
+| Materializer, Water Elemental | Five coil chains or separate washes, crests, foam, jets and drops. Their cross-sections also change shape. |
+
+These assignments are editable interpretations. The original sprites
+do not record joints or skin weights. Vertex movement alone cannot
+validate where an anatomical pivot belongs. The current controls still
+rely on nonrigid corrections, especially for the Materializer's widening
+coils and Lord Chaos's flowing hem.
+
+## Binding checks
+
+The SHA-256 guard hashes ordered little-endian 16-bit triangle indices
+followed by signed 16-bit XYZ coordinates in vertex order, each rounded
+to the nearest hundredth in normalized model space. It catches changes
+to connectivity and positions crossing that rounding boundary. Coincident
+points and smaller edits within a bin may still match. Review ranges,
+landmarks and both poses before updating a fingerprint for a changed mesh.
+
+Run the [binding test](../../tests/test_dm1_creature_rig_bindings.py)
+with the sampler built from the same source. The optional directory
+checks joint names, parent relationships, rest pivots and every packed
+weight pair against the canonical recipe. This test assumes the layout
+of the project's exporter.
+
+```bash
+python3 -B tests/test_dm1_creature_rig_bindings.py "$build/dump_dm1_creature_pose" \
+  --glbs "$out"
+```
+
+All 27 exports matched the assigned weights within 0.000001. For every
+ID the test also rejected a swapped triangle edge and a moved vertex
+without any change to the number of vertices or indices.
+
+## Runtime baseline before full rig integration
+
 The [Bob baker](../../tools/bake_dm1_bob_creatures.py) evaluates rest,
 two gait extremes and a strike. It exports vertex offsets. Rotating a
 joint while authoring those endpoints does not export a live bone.
