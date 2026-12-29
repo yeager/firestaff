@@ -5590,3 +5590,7 @@ The media test compares the pool and mounted receipts and changes a
 temporary pool link and ornament field to verify ownership. The DOS
 resume fixture checks admission of saved class-0 records. Other lighting
 branches and complete matched light walks remain open.
+
+The flags-4 class-1 summary now validates the saved record chain rather
+than the mounted chain. The media test compares both receipts and rejects
+a deliberately broken temporary link. Other class summaries remain pending.

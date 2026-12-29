@@ -803,6 +803,25 @@ static void test_mode7_flags4_original_media(void)
     assert(class1_room.raw_tile == 0x30u &&
            class1_room.first_record_link == 0x0e53u &&
            class1_room.ceiling_ornament_word == 35u);
+    {
+        DM2_V1_CLightStoneRoomReceipt pooled;
+        uint8_t *record = dm2_v1_record_pool_address_mut(&pools, 0x0e53);
+        uint8_t saved[2];
+        assert(record);
+        assert(dm2_v1_c_light_class1_flags4_pool_receipt(
+            &pools, 3, 13, 9, 0x30, 0x0e53, &pooled));
+        {
+            DM2_V1_CLightStoneRoomReceipt mounted;
+            assert(dm2_v1_dungeon_c_light_class1_flags4_receipt(
+                &dungeon, 3, 13, 9, &mounted));
+            assert(memcmp(&mounted, &pooled, sizeof(pooled)) == 0);
+        }
+        memcpy(saved, record, sizeof(saved));
+        record[0] = record[1] = 0xffu;
+        assert(!dm2_v1_c_light_class1_flags4_pool_receipt(
+            &pools, 3, 13, 9, 0x30, 0x0e53, &pooled));
+        memcpy(record, saved, sizeof(saved));
+    }
     assert(dm2_v1_dungeon_c_light_class1_floor_actuator_receipt(
         &dungeon, &graphics, 3, 13, 7, &class1_room));
     assert(class1_room.first_record_link == 0x0e57u &&
