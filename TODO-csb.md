@@ -5104,8 +5104,10 @@ shadow shares palette index zero with the blade and guard.
 ## CSB Modern presenter performance
 
 Measure the temporal-enabled presenter on discrete GPUs during natural
-movement and with multiple actors and torches. Local 4K and 32:9 timings
-remain above a 60 Hz frame budget.
+movement and with multiple actors and torches. The controlled C22 shared
+output benchmark on the local Radeon integrated GPU remains above a 60 Hz
+frame budget even at 50% scene scale. Three samples are insufficient for
+sustained frame-time or pacing conclusions.
 
 ## CSB G550 Serpent Staff review
 

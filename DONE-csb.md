@@ -23794,3 +23794,19 @@ one flat carried object. Original F31E/J MINI tests verify all 24 cursed
 drops, carried identity, RNG and guarded failures. The previous runtime
 fails both focused checks. The full local accumulator passes. Other
 layouts and natural timing remain open.
+
+## CSB Modern controlled presenter timing
+
+The original F31E C22 Viper Demon scene was measured with the existing
+`bench_csb_v22_fmtowns_scene_gl_original` on Mesa radeonsi
+(Raphael integrated graphics). Shared output, temporal AA and motion
+blur were enabled. The camera translated by 0.0125 square per frame.
+Each run used one warm-up and three timed draws with a GL completion
+wait. At 70% scene scale the median times were 27.18 ms at 1920×1080,
+95.34 ms at 3840×2160 and 188.05 ms at 7680×2160. At 50% scale they
+were 18.40, 76.46 and 131.48 ms respectively.
+
+These timings establish the cost of this controlled scene on this
+device. They do not measure M11 composition, display presentation,
+natural gameplay or sustained frame pacing. The 60 Hz target remains
+open, particularly at 4K and 32:9.
