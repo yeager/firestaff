@@ -662,7 +662,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                         p->sourceSkeletonForm==DM1_SKELETON_REAR?40:
                         p->creatureAttack>0.5f?59:53;
             else if(p->sourceCreatureType==13)
-                minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?51:
+                minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?55:
                         p->sourceCouatlForm==DM1_COUATL_REAR?59:
                         p->creatureAttack>0.5f?68:58;
             else if(p->sourceCreatureType==16){

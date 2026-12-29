@@ -11,6 +11,8 @@
 
 - Modern DM1 uses the shared parallel HDR10 encoder for large uploads, with a portable fallback.
 
+- DM1 Modern raises the Couatl’s neck and opens the curve below it in side views.
+
 - DM1 Modern gives the Giant Wasp six hooked claws that follow its legs through the strike.
 
 - Apply original health and stamina caps after eating food or drinking from a waterskin.

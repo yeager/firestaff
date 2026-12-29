@@ -1,3 +1,9 @@
+## Modern Couatl profile
+
+Raised the neck and tapered the upper coil in the Bob profile. The
+[map 4 comparison](docs/dm1/modern_couatl_bite.md) improved at D1–D3
+and in both G624 reflections. The CPU and OpenGL masks agreed.
+
 ## Modern Giant Wasp claws
 
 Curved the [six pale claws](assets-v2/creatures/modern3d/bob/README.md#giant-wasp-g639g642)
