@@ -1001,6 +1001,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int eye_hits = 0, nose_hits = 0, mouth_hits = 0, face_dark = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
         int feelers = 0, feet = 0, red_area = 0, grain = 0;
+        int nape = 0, back_seam = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
         int red = 0, sclera = 0, silver = 0, blue = 0, ash = 0;
@@ -1171,6 +1172,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                                source != clear && projected != clear;
                     lip += y == 22 && source == 8 && projected == 8;
                     grain += source == 5 && projected == 5;
+                }
+                if (item == 637 && source != clear && projected != clear) {
+                    /* The two dark seams on the rear shell are each one
+                     * pixel wide. The club stands to the left of the crown. */
+                    feelers += y < 7 && x >= 14 && x < 53;
+                    if (source == 0 && projected == 0) {
+                        nape += x == 32 && y >= 4 && y < 16;
+                        back_seam += y == 30 && x >= 21 && x < 42;
+                    }
                 }
                 if (item == 636 && source != clear && projected != clear) {
                     /* G636 has 48 samples at the crown before the club,
@@ -1375,6 +1385,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                        feelers, feet, red, bark, blue);
                 if (100*raw_hits < 72*raw_union || feelers < 30 || feet < 145 ||
                     red < 25 || bark < 90 || blue < 16) goto done;
+            }
+            if (item == 637) {
+                printf("CSB G637 crown=%d nape=%d back=%d wood=%d\n",
+                       feelers, nape, back_seam, bark);
+                if (100*raw_hits < 76*raw_union || feelers < 60 || nape < 11 ||
+                    back_seam < 20 || bark < 78) goto done;
             }
             /* G639 has three rows of ivory pixels in the middle, two on
              * each flank and four yellow samples on the two horns. */

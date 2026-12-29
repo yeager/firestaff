@@ -152,6 +152,8 @@ turns or strikes. The diagnostic camera shares a square with another group.
 Check G638 in a natural encounter against Tsugaru, especially the
 diagonal wood grain, the wrist across the chest and the club's reach
 near a wall. The test camera shared the striking group's square.
+Compare the G637 rear seams and blue highlights while a group turns.
+Check the heels at a distance where they clear the lower viewport edge.
 
 ## CSB Modern crowded Ant Man corridors
 

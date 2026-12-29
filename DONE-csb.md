@@ -11689,6 +11689,41 @@ from (15,18) on MINI map 6, only the two controlled side views of group
 unchanged. Both editions matched. A nearer group partly hid the profile
 and a natural encounter remains unchecked.
 
+## CSB Modern Ant Man G637 rear
+
+ReDMCSB `DUNVIEW.C` G0219:1643, F0115:5321–5331 and
+`DUNGEON.C` G0243:710 select G637 at delta zero even during a strike.
+Both F31 editions decode 62 by 80 indices with pixel FNV-1a `f789d27e`.
+The CSB Bob model reuses the front crown and curved feelers. It now
+has a divided skull, two broad rear plates with blue rims, a wider hip
+plate, hooked fingers and a raised club with a light cap. The model
+retains its 38-unit depth estimate. DM1 still uses its own Trolin.
+
+Unlit silhouette intersection over union rose from 1741/2510 to
+1934/2485. Excluding the estimated shadow as below gives 1698/2244
+before and 1878/2232 after. Black samples along the nape at x=32,
+y=4–15 and across the back at y=30, x=21–41 rose from zero on each
+line to 12 of 12 and 21 of 21. Crown coverage at x=14–52, y=0–6 rose
+from 43 to 64 of 79. Exact wood matches rose from 57 to 83 of 164.
+The palette mask remains `5639`. Only three of the 58 light blue
+highlights align exactly. The GL probe checks the two seams, crown
+and wood alongside the full projection.
+
+G637 uses 3,113 vertices and 5,938 triangles. Strict Bob checks found
+ten watertight groups per pose. Offline triangle tests connected all 72
+parts with no crossings within individual parts. Repeating
+`tools/csb_models/export_ant_man.py` reproduced the arrays. G635, G636
+and G638 remained byte-identical. GCC and Clang passed the shared
+geometry checks and agreed on all packets. Both editions passed
+the original GL probe in default and software modes.
+
+At 3840 × 2160 the camera shared MINI map 6 square (15,18) with group
+`1075`. Both faced south with F0093 sets 4 and 5 from C20. Controlled
+aspects `0` and `0xc0` gave identical frames in F31E and F31J within
+each of the default and software GL modes. The close camera clips the
+feet and other group members appear behind the backs. A natural
+encounter and the turn from the profile remain unverified.
+
 ## CSB Modern Ant Man G638 strike
 
 ReDMCSB `DUNVIEW.C` G0219:1643, F0115:5321–5346,5465–5468
