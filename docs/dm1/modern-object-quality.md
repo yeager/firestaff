@@ -80,7 +80,9 @@ The compass check also switches direction and requires that only needle
 vertices move.
 
 Detail, reference fidelity and photorealism receive no automatic points.
-The optional `modern-object-visual-review.json` maps object IDs to those
+The [reviewed observations](modern-object-visual-review.md) cover three
+isolated projections per import and the available PC34 references. The
+[review file](modern-object-visual-review.json) maps object IDs to those
 criterion names and their reviewed score and evidence. A missing review
 leaves the score null. An automated score alone cannot reach 100.
 
