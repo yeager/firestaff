@@ -149,6 +149,9 @@ Tsugaru during live combat. The fixed map 6 checks establish wall clearance
 at rest. They do not measure motion, timing or display performance.
 Check the G635 brow, red mouth and fang seams at 4K while a live group
 turns or strikes. The diagnostic camera shares a square with another group.
+Check G638 in a natural encounter against Tsugaru, especially the
+diagonal wood grain, the wrist across the chest and the club's reach
+near a wall. The test camera shared the striking group's square.
 
 ## CSB Modern crowded Ant Man corridors
 

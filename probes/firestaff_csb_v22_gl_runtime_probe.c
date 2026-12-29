@@ -1000,7 +1000,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int pupil = 0, vessels = 0, sting = 0;
         int eye_hits = 0, nose_hits = 0, mouth_hits = 0, face_dark = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
-        int feelers = 0, feet = 0, red_area = 0;
+        int feelers = 0, feet = 0, red_area = 0, grain = 0;
         unsigned source_colors = 0, mesh_colors = 0;
         int bark = 0, leaves = 0, arms = 0, navy = 0;
         int red = 0, sclera = 0, silver = 0, blue = 0, ash = 0;
@@ -1162,13 +1162,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     enamel += projected == 13;
                     barbs += y >= 26 && source == 8 && projected == 8;
                 }
-                if (item == 596 || item == 597 || item == 635) red_area += projected == 8;
-                if (item == 635) {
-                    /* The club begins beyond the crown. Distinguish the
-                     * small red mouth below the eyes from the two lenses. */
+                if (item == 596 || item == 597 || item == 635 || item == 638)
+                    red_area += projected == 8;
+                if (item == 635 || item == 638) {
+                    /* The resting and striking faces share the same crown
+                     * and four-pixel red mouth. Neither club enters this area. */
                     feelers += y < 7 && x >= 10 && x < 49 &&
                                source != clear && projected != clear;
                     lip += y == 22 && source == 8 && projected == 8;
+                    grain += source == 5 && projected == 5;
                 }
                 if (item == 636 && source != clear && projected != clear) {
                     /* G636 has 48 samples at the crown before the club,
@@ -1357,11 +1359,16 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 if (near_wing < 110 || far_wing < 120 || pupil != 5 || vessels != 5 ||
                     sclera < 52 || red < 265 || yellow_hits < 35) goto done;
             }
-            if (item == 635) {
-                printf("CSB G635 crown=%d eyes=%d mouth=%d red=%d roots=%d teeth=%d\n",
-                       feelers, red-lip, lip, red_area, silver, sclera);
-                if (100*raw_hits < 66*raw_union || feelers < 60 || red-lip < 23 ||
-                    lip != 4 || red_area > 40 || silver < 5 || sclera < 8) goto done;
+            if (item == 635 || item == 638) {
+                printf("CSB G%d crown=%d eyes=%d mouth=%d red=%d roots=%d teeth=%d wood=%d grain=%d\n",
+                       item, feelers, red-lip, lip, red_area, silver, sclera, bark, grain);
+                if (feelers < 60 || red-lip < 23 || lip != 4 || red_area > 40 ||
+                    silver < 5 || sclera < 8) goto done;
+                if (item == 635 && 100*raw_hits < 66*raw_union) goto done;
+                /* The lowered club shows both wood tones across its cut face. */
+                if (item == 638 && (100*raw_hits < 75*raw_union || sclera < 9 ||
+                                    bark < 120 || grain < 15))
+                    goto done;
             }
             if (item == 636) {
                 printf("CSB G636 crown=%d feet=%d eye=%d club=%d highlights=%d\n",

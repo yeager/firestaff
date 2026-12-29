@@ -11689,6 +11689,42 @@ from (15,18) on MINI map 6, only the two controlled side views of group
 unchanged. Both editions matched. A nearer group partly hid the profile
 and a natural encounter remains unchecked.
 
+## CSB Modern Ant Man G638 strike
+
+ReDMCSB `DUNVIEW.C` G0219:1643, F0115:5321–5346,5465–5468
+and `DUNGEON.C` G0243:710 select G638 at delta two with attack bit
+`0x80`. Bit `0x40` reflects the strike. Both F31 editions decode 49 by
+74 indices with pixel FNV-1a `4b43b397`. This pose reuses the G635
+crown, eyes and mouth. The free hand crosses the chest, the trailing
+foot lifts and the descending club exposes its cut face. The CSB model
+keeps its 51-unit depth estimate. DM1 still uses the separate Trolin.
+
+Unlit silhouette intersection over union rose from 1508/2181 to
+1622/2123. Excluding the estimated shadow as below gives 1424/1908
+before and 1540/1848 after. Exact matches rose from 15 to 24 of 26
+red eye samples, zero to four of four mouth samples, four to ten of
+11 white fang samples and zero to five of seven grey roots. Both wood
+tones together rose from 83 to 130 exact matches of 233, including 19
+of 82 light grain samples. The projected mask remains `f739`. There
+are 11 extra red and eight extra white samples.
+
+G638 uses 3,036 vertices and 5,764 triangles. Strict Bob checks found
+ten watertight groups per pose. Offline triangle tests connected all 77
+parts with no crossings within individual parts. Repeating
+`tools/csb_models/export_ant_man.py` reproduced the arrays. G635–637
+remained byte-identical. GCC and Clang passed the shared geometry checks
+and agreed on all four packets. F31E/J passed the original MINI wall,
+wide creature and shared wide viewport checks in default and software
+GL. The original GL probe now checks the eyes, mouth, crown, roots,
+fangs and both wood tones during a strike.
+
+A controlled 3840 × 2160 check used MINI map 6 group `1075` and the
+F0093 palette sets 4 and 5 from C20. The camera shared the group's
+square at (15,18) looking south. Only directions and aspects were
+forced in memory. E and J frames matched in both strike directions
+within each of the default and software GL modes. This crowded view
+does not measure motion, actual club reach or natural combat framing.
+
 ## CSB C16 Ant Man poses and materials
 
 G0219:1643 identifies the CSB Ant Man. Both F31 editions agree on
