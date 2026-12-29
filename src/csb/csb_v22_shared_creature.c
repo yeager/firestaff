@@ -18,6 +18,7 @@
 #include "csb_v22_vexirk_cast.inc"
 #include "csb_v22_worm_front.inc"
 #include "csb_v22_worm_rear.inc"
+#include "csb_v22_worm_strike.inc"
 
 #include <math.h>
 #include <stdlib.h>
@@ -1295,16 +1296,31 @@ static int worm_profile(DM1ModernCreatureMesh *mesh)
     return 1;
 }
 
-/* G631 shows the dark throat head-on between two splayed hooks.
- * Turn the shared Bob mouth as a unit, then lean individual fangs
- * into the radial gaps. Pin their bases in the gum by ramping the
- * tip displacement along the local inward axis from root to tip. */
+/* Pin the shared Bob fangs in the gum by ramping tip displacement
+ * along each tooth's local inward axis from root to tip. */
+typedef struct {
+    unsigned begin, end;
+    float u, v, bias, dx, dy, dz;
+} WormFang;
+
+static void worm_fangs(unsigned i, float *x, float *y, float *z,
+                       const WormFang *teeth, unsigned count, float cx, float cy)
+{
+    for (unsigned j = 0; j < count; ++j) {
+        if (i < teeth[j].begin) break;
+        if (i >= teeth[j].end) continue;
+        float t = teeth[j].bias + (*x-cx)*teeth[j].u + (*y-cy)*teeth[j].v;
+        *x += t*teeth[j].dx;
+        *y += t*teeth[j].dy;
+        *z += t*teeth[j].dz;
+        break;
+    }
+}
+
+/* G631 shows the dark throat head-on between two splayed hooks. */
 static void worm_front_jaw(unsigned i, float *x, float *y, float *z)
 {
-    static const struct {
-        unsigned begin, end;
-        float u, v, bias, dx, dy, dz;
-    } teeth[] = {
+    static const WormFang teeth[] = {
         {1859, 1890, 0.10155f, 0.13687f, 1.87014f, -1.44740f, 1.43057f, -0.87725f},
         {1890, 1921, -0.12214f, 0.15885f, 2.08151f, 0.53525f, 0.58926f, 0.96221f},
         {1921, 1952, -0.15969f, -0.14000f, 2.00107f, -0.36752f, 0.97081f, -0.11086f},
@@ -1340,14 +1356,55 @@ static void worm_front_jaw(unsigned i, float *x, float *y, float *z)
     *x = 31.32462f + 1.12484f*a + 0.21339f*b - 0.06997f*c;
     *y = 45.57201f - 0.17551f*a + 0.83538f*b - 0.03418f*c;
     *z -= 0.48161f*a + 0.09093f*b;
-    for (unsigned j = 0; j < sizeof(teeth)/sizeof(teeth[0]); ++j) {
-        if (i < teeth[j].begin) break;
-        if (i >= teeth[j].end) continue;
-        float t = teeth[j].bias + (*x-30.7f)*teeth[j].u + (*y-45.55f)*teeth[j].v;
-        *x += t*teeth[j].dx;
-        *y += t*teeth[j].dy;
-        *z += t*teeth[j].dz;
-        break;
+    worm_fangs(i, x, y, z, teeth, sizeof(teeth)/sizeof(teeth[0]), 30.7f, 45.55f);
+}
+
+/* G634 opens the throat around column 35, row 42. Turn both
+ * sickles away from the lower lip to meet the outer points. */
+static void worm_strike_jaw(unsigned i, float *x, float *y, float *z)
+{
+    static const WormFang teeth[] = {
+        {1859, 1890, 0.08683f, 0.09721f, 1.89964f, 0.44564f, 0.79588f, 0.06334f},
+        {1890, 1921, -0.09190f, 0.12109f, 1.94870f, 1.24851f, 0.50911f, -0.07795f},
+        {1952, 1982, 0.06610f, -0.15656f, 2.20875f, -0.11084f, 0.06430f, -0.83417f},
+        {2011, 2030, -0.07639f, 0.21380f, 2.84059f, 0.81262f, -0.01555f, -0.13903f},
+        {2030, 2050, 0.16407f, -0.20104f, 3.28138f, -0.08143f, -0.57956f, 0.33717f},
+        {2050, 2070, -0.03899f, -0.22623f, 3.07576f, 0.76581f, -0.70056f, -0.74203f},
+        {2070, 2089, 0.25500f, -0.01802f, 3.49123f, 0.22776f, -0.66001f, 0.00255f},
+        {2089, 2108, 0.10674f, 0.19809f, 3.03346f, 1.68762f, -0.13447f, 0.30722f},
+        {2108, 2127, -0.21197f, 0.15842f, 3.30228f, -0.18693f, -0.83850f, 0.42860f},
+        {2127, 2146, -0.21346f, -0.09243f, 3.23318f, 0.57891f, -0.73008f, 0.01866f},
+        {2203, 2221, 0.20422f, 0.14392f, 3.57876f, 1.22588f, -1.08943f, 0.39257f},
+        {2221, 2239, 0.02884f, -0.28191f, 3.65263f, 0.56657f, 0.47696f, 0.34590f},
+        {2239, 2257, 0.05869f, 0.25575f, 3.40025f, -0.14505f, 0.24149f, -0.50293f},
+        {2257, 2275, 0.26166f, -0.17883f, 4.05210f, 0.93541f, 1.25489f, 0.27747f},
+        {2275, 2292, -0.29778f, -0.05014f, 4.02402f, 0.69066f, -1.30915f, -0.20723f},
+    };
+    float a, b, c;
+    if (i >= 2638) {
+        b = *y-49; c = *z-97;
+        if (i < 2726) {
+            a = *x-20;
+            *x = 16.813f + 1.196f*a - 0.456f*b + 0.077f*c;
+            *y = 51.649f + 0.981f*a + 1.102f*b - 0.314f*c;
+        } else {
+            a = *x-43;
+            *x = 48.693f + 1.688f*a - 1.092f*b + 0.132f*c;
+            *y = 45.56f + 1.289f*a + 0.633f*b + 0.08f*c;
+        }
+        *z = 93 + 0.70f*c;
+        return;
+    }
+    a = *x-32; b = *y-41.25f; c = *z-101.63f;
+    *x = 34.64946f + 1.01209f*a + 0.28557f*b + 0.08505f*c;
+    *y = 42.45801f - 0.21918f*a + 0.82329f*b - 0.07404f*c;
+    *z += 0.0269f*a - 0.14647f*b;
+    worm_fangs(i, x, y, z, teeth, sizeof(teeth)/sizeof(teeth[0]), 35.5f, 42.15f);
+    if (i >= 1828) {
+        /* Keep the tooth roots under the gum of the open jaw. */
+        *x = 35.4f + 0.93f*(*x-35.4f);
+        *y = 42 + 0.93f*(*y-42);
+        *z += i >= 2346 ? -2.25f : 0.21f + 0.023f*(*y-42);
     }
 }
 
@@ -1355,11 +1412,15 @@ static void worm_front_jaw(unsigned i, float *x, float *y, float *z)
  * Delta zero shows G633 even during a strike. Its two raised shell
  * points sit above the far jaw, with the red fork on the near loop.
  * Delta two at rest shows G631 with the fork on the far loop.
+ * Only delta two can strike. G634 adds two points to the hooks.
  * Reuse the 73 rings of 15-magenta-worm.pipe and copies of its
- * closed accent_tail for the other two tips and rear horns. */
-static int worm_coil(DM1ModernCreatureMesh *mesh, int rear)
+ * closed accent_tail for the other two tips, horns and claws. */
+static int worm_coil(DM1ModernCreatureMesh *mesh, int rear, int attack)
 {
-    const float rows = rear ? 58 : 59, columns = rear ? 57 : 62;
+    const float rows = rear ? 58 : attack ? 67 : 59;
+    const float columns = rear ? 57 : attack ? 64 : 62;
+    const int16_t (*sections)[9] = rear ? worm_rear_sections :
+        attack ? worm_strike_sections : worm_front_sections;
     const float sign = rear ? -1 : 1;
     static const float circle[16] = {
         1, 0.92387953f, 0.70710678f, 0.38268343f, 0, -0.38268343f, -0.70710678f,
@@ -1368,7 +1429,7 @@ static int worm_coil(DM1ModernCreatureMesh *mesh, int rear)
     };
     float left = INFINITY, right = -INFINITY, near_z = INFINITY, far_z = -INFINITY;
     float low = INFINITY, high = -INFINITY;
-    if (mesh->indexCount != 16296 || !worm_fork(mesh, rear ? 4 : 2)) return 0;
+    if (mesh->indexCount != 16296 || !worm_fork(mesh, rear ? 4 : attack ? 6 : 2)) return 0;
     for (unsigned i = 0; i < WORM_POINTS; ++i) {
         const DM1ModernCreatureVertex *v = mesh->vertices + i;
         left = fminf(left, sign*v->x);
@@ -1386,12 +1447,15 @@ static int worm_coil(DM1ModernCreatureMesh *mesh, int rear)
             unsigned k = i < WORM_POINTS ? i : 1200 + i-WORM_POINTS;
             unsigned ring = k < 1168 ? k/16 : 73 + (k-1168)/8;
             unsigned j = k < 1168 ? k%16 : 2*(k%8);
-            const int16_t *r = rear ? worm_rear_sections[ring] : worm_front_sections[ring];
+            const int16_t *r = sections[ring];
             float u = circle[j], w = circle[(j+12)%16];
             x = (r[0] + r[3]*u + r[6]*w)/256;
             y = (r[1] + r[4]*u + r[7]*w)/256;
             z = (r[2] + r[5]*u + r[8]*w)/256;
-            if (i >= WORM_POINTS + 2*WORM_STEM) v->material = 0;
+            /* Keep the lower fork points on the same brown material
+             * as the hooks. Only the two shell points use the hide. */
+            if (i >= WORM_POINTS + 2*WORM_STEM && i < WORM_POINTS + 4*WORM_STEM)
+                v->material = 0;
         } else if (rear) {
             /* Turn the lip, teeth and gullet together into the last
              * ring. The right hook curls out beyond the shell. */
@@ -1410,7 +1474,8 @@ static int worm_coil(DM1ModernCreatureMesh *mesh, int rear)
             x = columns*(v->x-left)/(right-left);
             y = rows-v->y*(rows/1.8f);
             z = 112*(v->z-near_z)/(far_z-near_z);
-            worm_front_jaw(i, &x, &y, &z);
+            if (attack) worm_strike_jaw(i, &x, &y, &z);
+            else worm_front_jaw(i, &x, &y, &z);
         }
         v->x = sign*(x-columns*0.5f)*(1.8f/rows);
         v->y = rows-y;
@@ -1712,7 +1777,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         ? dm1_modern_couatl_mesh(delta ? DM1_COUATL_PROFILE : DM1_COUATL_REAR, 0, mesh)
         : dm1_modern_creature_mesh_build_pose(type, phase, (float)attack, mesh);
     if (!built || (type == 15 && delta == 3 && !worm_profile(mesh)) ||
-        (type == 15 && !(delta & 1) && !attack && !worm_coil(mesh, !delta)) ||
+        (type == 15 && !(delta & 1) && !worm_coil(mesh, !delta, attack)) ||
         (giggler && (giggler->rest->indexCount != mesh->indexCount ||
                      mesh->indexCount % 3)) ||
         mesh->indexCount > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
@@ -1869,7 +1934,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
              * folds, with a dark underside and a separate red tail. */
             if (material == 0) {
                 float ny = v->ny/sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
-                if (!(delta & 1) && !attack &&
+                if (!(delta & 1) &&
                     (index < DM1_MODERN_WORM_HIDE_VERTICES || index >= WORM_POINTS + 2*WORM_STEM)) {
                     /* The coil exposes the side of each annulus at
                      * close range. Give each fold the full height of the
@@ -1888,7 +1953,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                         ? (2 + 20*v->v)/384 : 0.98f;
                 }
             } else if (material == 1) {
-                out[4] = worm_stem(index) ? 0.25f : 0.75f;
+                out[4] = worm_stem(index) && index < WORM_POINTS + 2*WORM_STEM ? 0.25f : 0.75f;
             }
         }
         if (type == 24 && material == 2) {

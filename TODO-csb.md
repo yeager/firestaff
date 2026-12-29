@@ -4294,7 +4294,9 @@ and forked tail against matched F31 encounters. The fitted red material
 covers 45 of 49 original profile tip pixels before occlusion. Check
 the G633 shell points, raised head and three red tips as the worm turns
 away. Check the G631 frontal jaw and its yellow highlights at (22,12,S)
-on MINI map 4. Compare the transition into the G634 strike.
+on MINI map 4. Compare the transition into the G634 strike, especially
+the lower hooks and ground shadow in both attack directions. Fixed
+captures use forced aspect bits 0x80 and 0xC0.
 Check paired groups in motion, including tight turns near walls.
 Investigate rejected views at (22,18) looking east and west on map 4.
 Verify natural attack timing.

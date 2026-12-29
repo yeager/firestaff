@@ -1648,20 +1648,23 @@ done:
 }
 
 /* F0115:5321-5346,5356-5359. G631 shows the radial teeth and the
- * raised far fork. G633 hides the teeth behind the near loop. */
-static int check_worm_coil(const uint8_t *graphics, size_t graphics_size, int rear)
+ * raised far fork. G633 hides the teeth behind the near loop.
+ * G634 lifts the tooth ring as the tail swings to the center. */
+static int check_worm_coil(const uint8_t *graphics, size_t graphics_size, int graphic)
 {
-    const int width = rear ? 57 : 62, height = rear ? 58 : 59;
-    const int delta = rear ? 0 : 2, graphic = rear ? 633 : 631;
+    const int rear = graphic == 633, attack = graphic == 634;
+    const int width = rear ? 57 : attack ? 64 : 62;
+    const int height = rear ? 58 : attack ? 67 : 59;
+    const int delta = rear ? 0 : 2;
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
-    uint8_t indexed[62*59];
+    uint8_t indexed[64*67];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     int hits = 0, combined = 0, shell = 0, tips = 0, tail = 0, teeth = 0, white = 0, count, ok = 0;
     if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
             graphic, indexed, sizeof(indexed), &receipt) ||
         receipt.width != width || receipt.height != height ||
-        !csb_v22_shared_creature_build(15, delta, 0, vertices, capacity, &count) ||
+        !csb_v22_shared_creature_build(15, delta, attack, vertices, capacity, &count) ||
         !csb_v22_scene_fit_worm_template(vertices, count, delta)) goto done;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         float sx = (x+0.5f - width*0.5f)*(0.48f/width);
@@ -1681,6 +1684,8 @@ static int check_worm_coil(const uint8_t *graphics, size_t graphics_size, int re
            graphic, hits, combined, shell, tips, tail, teeth, white);
     if (rear)
         ok = 100*hits >= 94*combined && shell >= 207 && tips == 2 && tail >= 42 && teeth == 0;
+    else if (attack)
+        ok = 100*hits >= 87*combined && shell >= 68 && tail >= 42 && white >= 44;
     else
         ok = 100*hits >= 92*combined && shell >= 65 && tail >= 40 && white >= 58;
 done:
@@ -6710,8 +6715,9 @@ int main(int argc, char **argv)
                     0x100au) worm = &runtime->active_group_state[slot];
         if (!worm || worm->aspect[0] & 0x80u ||
             !check_worm_profile(graphics, graphics_size) ||
-            !check_worm_coil(graphics, graphics_size, 1) ||
-            !check_worm_coil(graphics, graphics_size, 0)) goto cleanup;
+            !check_worm_coil(graphics, graphics_size, 631) ||
+            !check_worm_coil(graphics, graphics_size, 633) ||
+            !check_worm_coil(graphics, graphics_size, 634)) goto cleanup;
         /* DUNVIEW.C:1747. On MINI map 4 Scorpion and Flying Eye own
          * registers 9 and 10, overriding the old Magenta Worm sets. */
         uint8_t worm_palette[256][3] = {0};
@@ -6752,7 +6758,18 @@ int main(int argc, char **argv)
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             worm_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
-        worm->aspect[0] &= 0x7fu;
+        /* F0115:5466 mirrors G634 when bit 0x40 is set. */
+        worm->aspect[0] ^= 0x40u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, worm_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        size_t flipped = 0;
+        for (i = 0; i < pixels; i += 4u)
+            flipped += memcmp(saved + i, first + i, 3u) != 0;
+        if (flipped < 100u) goto cleanup;
+        printf("CSB Worm G634 strike flip=%zu\n", flipped);
+        worm->aspect[0] ^= 0xc0u;
         worm->directions = old_directions;
         record[4] = 7u;
         if (worm_changed < 100u || worm_side_changed < 100u ||

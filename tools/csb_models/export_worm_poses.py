@@ -1,4 +1,4 @@
-"""Export the CSB G631 and G633 coils in the shared Bob ring layout."""
+"""Export the CSB G631, G633 and G634 coils in the shared Bob ring layout."""
 import json
 import math
 from pathlib import Path
@@ -33,8 +33,10 @@ def export(pose):
         parts = json.loads(output)["parts"]
         obj = (Path(work) / "guide.obj").read_text()
     order = ("body_hide", "fork_left", "fork_mid", "fork_right")
-    if pose == "rear":
+    if pose in ("rear", "strike"):
         order += ("horn_left", "horn_right")
+    if pose == "strike":
+        order += ("claw_left", "claw_right")
     if set(parts) != set(order) or not all(p["watertight"] and p["volume"] > 0
                                             for p in parts.values()):
         raise ValueError("Invalid worm topology")
@@ -67,3 +69,4 @@ def export(pose):
 if __name__ == "__main__":
     export("rear")
     export("front")
+    export("strike")

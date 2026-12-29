@@ -21248,6 +21248,39 @@ F31E/J matched byte for byte within each of AMD and software GL.
 That camera does not verify turns, attack timing or emulator parity.
 The 24 yellow highlights above the mouth still need a separate check.
 
+## CSB Modern Armoured Worm G634 strike
+
+ReDMCSB `DUNVIEW.C` G0219:1642 and F0115:5321–5346,5466
+select the attacking image at direction delta two and mirror it on
+aspect bit 0x40. Both F31 editions decode G634 to the same 64×67
+image (FNV-1a `12a6d09c`). The red fork rises behind the mouth,
+two shell points flank the upper lip and both lower hooks split.
+
+The CSB adapter uses the shared Bob strike pose and six copies of
+its closed tail stem for the outer prongs, shell points and hooked
+claw tips. The mouth opens around column 35, row 42 with the inner
+teeth set farther into the gum. The active palette and half-square
+placement stay unchanged. `python3 tools/csb_models/export_worm_poses.py`
+reproduced the guide exactly. Bob verified all eight parts were closed
+with positive volume. The posed mesh has 3,006 vertices, 5,792 triangles
+and 8,688 edges, each incident to two faces. All 55 parts connect by
+contact. Nineteen lip, tooth and hook triangles still face against
+their smooth normals. The coil and added points have none.
+
+The unlit outline at native pixel centers rose from 1,732/2,627 (65.9%)
+to 2,026/2,277 (89.0%) including painted shadow pixels. Visible red tips
+now match 46 of 56 positions, up from zero. Teeth cover 48 of 81 white
+positions, up from 12. The GL probe checks these overlaps and the mirror
+flag. GCC and Clang agreed on every direction and attack combination.
+G631, G632 and G633 retained their exact vertex streams.
+
+A fixed 3840×2160 MINI map 4 camera at (22,12,S) faces original group
+`0x108B` with F0093 LIGHT0 replacement sets 0 and 2. Diagnostic aspects
+0x80 and 0xC0 exercise both strikes. Each produced identical F31E/J
+frames within AMD and within software GL. The shape of the lower hooks,
+the painted floor shadow and natural attack timing still need comparison
+with a matched emulator encounter.
+
 ## CSB Modern Armoured Worm G633 rear coil
 
 ReDMCSB `DUNVIEW.C` G0219:1642 and F0115:5330–5331,5356–5359
