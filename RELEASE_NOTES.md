@@ -48,6 +48,9 @@
 - CSB preserves the centered skeleton's falchion and wooden shield
   when it crosses an excluded-map boundary.
 
+- CSB Modern curves the Red Dragon’s tail past the left shoulder in
+  the rear view to match the original silhouette.
+
 - CSB Modern shows the occupied front-down stair's floor and edge rails.
 
 - CSB Modern keeps floor and ceiling source tint attached to the

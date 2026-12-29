@@ -72,6 +72,23 @@ restored Mummy and Red Dragon frames in controlled scenes. The authored
 Dragon and Skeleton rigs and procedural joint hierarchies preserve UVs.
 See [creature rigging](docs/csb/MODERN_CREATURE_RIGGING.md) for the source
 references, authoring files and remaining validation limits.
+
+## CSB Modern G667 Red Dragon rear
+
+ReDMCSB DUNVIEW.C G0219:1651 and F0115:5321–5358 select G667
+for the rear. A local GPT-6.3 Astra review of the original and both
+Modern map 9 views identified the short tip and angular bend. The new
+Bob curve in `dragon_rear_tail.pipe` retains all 23 rings and 1,644
+animated corners. Regenerate with `python3 tools/csb_models/export_dragon_attack.py`.
+
+F31E/J rear silhouette overlap including shadow rose from 6,245/8,105
+(77.1%) to 6,647/8,089 (82.2%). The upper left 20×24 region matched
+69 of 81 source samples with six extra. G665, G666 and G668 retained
+their projection counts. GCC and Clang C24 tests covered motion and
+the normals of all 548 rear tail triangles. Software GL views used
+controlled facing on MINI map 9 for group 0x106a at (6,19,N) and
+(3,18,E). Depth remains inferred.
+
 ## CSB Modern G666 Red Dragon profile
 
 ReDMCSB DUNVIEW.C G0219:1651 and F0115:5321–5358 select G666

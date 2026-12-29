@@ -2220,16 +2220,19 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
             }
         }
     }
-    if (delta == 3) {
+    if (delta == 3 || delta == 0) {
         /* G666 winds the tail around the visible hock. Reuse the
-         * 23 rings and corner order of the shared animated span. */
+         * 23 rings and corner order of the shared animated span.
+         * G667 sweeps the tip beyond the left shoulder instead. */
+        const int16_t (*tail)[3] = delta ? dragon_profile_tail : dragon_rear_tail;
         for (unsigned i = 0; i < 276; ++i) {
             DM1ModernCreatureVertex *v = mesh->vertices + 3762 + i;
-            v->x = dragon_profile_tail[i][0]*(unit/100);
-            v->y = dragon_profile_tail[i][1]*(unit/100);
-            v->z = (dragon_profile_tail[i][2]-7200)*(depth/100);
+            v->x = tail[i][0]*(unit/100);
+            v->y = tail[i][1]*(unit/100);
+            v->z = (tail[i][2]-7200)*(depth/100);
         }
         if (!rebuild_part_normals(mesh, 3762, 4038, 21120, 22764)) return 0;
+        if (!delta) return 1;
         /* The long, narrow last ring overwhelms the horizontal cap in
          * area weighting. Blend the tip normals toward the cap normal. */
         for (unsigned i = 4026; i < 4038; ++i) mesh->vertices[i].ny += 0.8f;

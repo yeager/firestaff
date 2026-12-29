@@ -1108,6 +1108,8 @@ int main(void)
                             float row = 94 - v[1]/unit;
                             assert(x > 98 && x < 110 && row > 24 && row < 32);
                         }
+                        if (delta == 0 && i >= 21120 && i%3 == 0)
+                            check_face_normal(v);
                         if (side && i >= 21120) {
                             if (i%3 == 0) check_face_normal(v);
                             /* The tip ends over the haunch, not the shoulder. */

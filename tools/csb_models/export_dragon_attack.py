@@ -1,4 +1,4 @@
-"""Export CSB G665/G666/G668 Bob parts in hundredths of an F31 sample."""
+"""Export CSB G665–G668 Bob parts in hundredths of an F31 sample."""
 import json
 from pathlib import Path
 import subprocess
@@ -82,6 +82,17 @@ def main():
     lines.append("static const int16_t dragon_profile_tail[276][3] = {")
     for i in range(0, len(profile), 4):
         lines.append("    " + " ".join("{%d,%d,%d}," % v for v in profile[i:i+4]))
+    lines.append("};")
+    rear, rear_faces = evaluate("tail", "dragon_rear_tail.pipe")
+    if len(rear) != 276 or rear_faces != faces:
+        raise ValueError("Unexpected G667 tail topology")
+    top = max(p[1] for p in rear)
+    back = min(p[2] for p in rear)
+    flank = min(p[0] for p in rear)
+    rear = [(x-flank-5750, y+9300-top, z-back) for x, y, z in rear]
+    lines.append("static const int16_t dragon_rear_tail[276][3] = {")
+    for i in range(0, len(rear), 4):
+        lines.append("    " + " ".join("{%d,%d,%d}," % v for v in rear[i:i+4]))
     lines.append("};")
     append_mesh(lines, "foot", *evaluate("palm digit talon", "dragon_foot.pipe"), [20, 32, 18])
     append_mesh(lines, "neck", *evaluate("neck", "dragon_neck.pipe"), [153])

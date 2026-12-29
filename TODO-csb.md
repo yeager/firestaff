@@ -32,6 +32,7 @@ and popping when F0115 switches between different bind geometries.
 Review G665 gum attachment and the residual neck crease in live
 combat. Compare tooth highlights and the near eye across light levels. The side and rear share
 the old feet, and the G666 muzzle sits lower than in the source.
+Check the new G667 tail root against the haunch during movement.
 Check all four views in natural play after the static MINI review.
 
 ## CSB Modern Red Dragon shell review

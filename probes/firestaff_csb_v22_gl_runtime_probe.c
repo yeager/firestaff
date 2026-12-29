@@ -1810,7 +1810,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
 {
     static const int widths[] = {118, 144, 115, 120};
     static const int deltas[] = {2, 3, 0, 2};
-    static const int minimum[] = {81, 84, 73, 72};
+    static const int minimum[] = {81, 84, 81, 72};
     static const int feet[] = {780, 940, 480, 640};
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
@@ -1847,6 +1847,12 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
             int projected = projected_hit(vertices, count, sx, sy,
                                           iris || tooth || muzzle || claw ? &column : NULL);
             if (claw && column == 1) ++claws[x >= width-48];
+            /* G667. The taper crosses the gap above the left haunch
+             * and reaches the far edge. Avoid counting the brow. */
+            if (pose == 2 && x < 20 && y < 24) {
+                tail += source && projected;
+                spill += !source && projected;
+            }
             if (pose == 3 && x > 95 && y < 25) {
                 tail += source && projected;
                 spill += !source && projected;
@@ -1879,6 +1885,10 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
                    eye, teeth, nostril, excess, ridge);
             if (eye < 15 || teeth < 55 || nostril < 7 || excess > 1 ||
                 ridge < 580) goto done;
+        }
+        if (pose == 2) {
+            printf("CSB G667 tail=%d spill=%d\n", tail, spill);
+            if (tail < 60 || spill > 12) goto done;
         }
         if (pose == 3) {
             /* The G668 tail sweeps up on the right, clear of the brow.
