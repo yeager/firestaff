@@ -21,3 +21,27 @@ Review higher-resolution surface reconstruction and material seams
 during movement. The fixed view does not establish natural animation
 timing, physical GPU performance or HDR10 display negotiation.
 Captures and original game media remain outside the repository.
+
+## Local AMD accelerated GL sample
+
+On the desktop X11 display, `glxinfo -B` reported accelerated radeonsi
+on the Ryzen 9 9950X3D integrated GPU. A local harness used the same
+fixed F31E view at revision 0c88794d4b. It enabled the shared output
+texture and bracketed each viewport draw with `glFinish`. The table
+shows medians of four draws after one warmup, including CPU viewport
+preparation and GPU completion, excluding display presentation.
+
+| Output | Scene scale | Median draw |
+| --- | --- | --- |
+| 3840 × 2160 | 100% | 105.9 ms |
+| 3840 × 2160 | 70% | 68.4 ms |
+| 3840 × 2160 | 50% | 45.7 ms |
+| 7680 × 2160 | 100% | 286.1 ms |
+| 7680 × 2160 | 70% | 136.2 ms |
+| 7680 × 2160 | 50% | 99.7 ms |
+
+The sample establishes a substantial cost reduction with scene scale
+on this GPU. None of these settings met a 16.7 ms frame budget in this
+view. The short run does not establish sustained performance or
+separate individual GPU passes. Profile the passes and review quality
+at reduced scales before selecting an automatic policy.
