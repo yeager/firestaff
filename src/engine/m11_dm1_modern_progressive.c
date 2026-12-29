@@ -3134,6 +3134,13 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(4.59f/21.0f);
         p.sourceItemDisplayTilt=1;
     }
+    if(type==THING_TYPE_JUNK&&subtype==46u){
+        /* G046 icon 137 has the eyelet at top left and the white toes
+         * at bottom right, opposite the unflipped G572 floor graphic. */
+        p.height=p.width*(4.997485f/DM1_MODERN_RABBIT_FOOT_DIAMETER);
+        p.sourceItemMirror=1;
+        p.sourceItemDisplayTilt=1;
+    }
     if(type==THING_TYPE_JUNK&&subtype==48u){
         /* F0033 icon 139 centres the stone between bright bars. Orbit the
          * display camera 25 degrees without rotating the floor pose. */

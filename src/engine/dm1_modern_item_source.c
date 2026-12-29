@@ -333,7 +333,7 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
                 scale*=11.2f/(hi-lo);
                 side-=0.5f*(lo+hi)*scale;
             }
-            p->width=13.343163f*scale;
+            p->width=DM1_MODERN_RABBIT_FOOT_DIAMETER*scale;
             p->height=4.90f*pixel;
             p->y+=0.29f*pixel;
         }else{

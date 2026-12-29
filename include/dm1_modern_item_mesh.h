@@ -12,6 +12,8 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
 const DM1ModernItemImport *dm1_modern_bob_find(unsigned subtype);
+const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
+#define DM1_MODERN_RABBIT_FOOT_DIAMETER 13.343163f
 #define DM1_MODERN_CHOKER_DIAMETER 15.749603f
 #define DM1_MODERN_CHOKER_RISE 3.58f
 /* G0237 junk rows 4, 5, 48, 49 and 52. Icon 147 is champion

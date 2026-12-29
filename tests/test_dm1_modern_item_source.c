@@ -1028,7 +1028,7 @@ int main(void)
    }
   }
  }
- /* Rabbit Foot and Magnifier stay on their source sprites outside D1C. */
+ /* The paw has a mirrored display pose. The magnifier remains floor-only. */
  for(unsigned variant=0;variant<2;variant++){
   unsigned subtype=variant?50:46;
   int graphic=variant?577:572;
@@ -1039,7 +1039,8 @@ int main(void)
   things.thingCounts[THING_TYPE_JUNK]=1;
   things.rawThingData[THING_TYPE_JUNK]=raw;junk[0].type=subtype;raw[2]=subtype;
   const DM1ModernItemImport *a=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,subtype);
-  if(!a||a->materialCount!=2||dm1_modern_item_import_checked(THING_TYPE_JUNK,subtype)||
+  if(!a||a->materialCount!=2||
+     dm1_modern_item_import_checked(THING_TYPE_JUNK,subtype)!=(variant?NULL:a)||
      dm1_v1_dungeon_get_object_icon_index_pc34(&things,item,0)!=(variant?193:137)||
      dm1_item_sprite_index(THING_TYPE_JUNK,subtype)!=graphic||
      !dm1_modern_item_identity(&things,item,graphic,&type,&sub)||

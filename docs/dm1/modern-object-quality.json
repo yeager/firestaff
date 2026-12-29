@@ -2678,11 +2678,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G572 for Thing bindings 10/46 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G572 for Thing bindings 10/46 display, 10/46 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 11,

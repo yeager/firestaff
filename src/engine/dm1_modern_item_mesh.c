@@ -54,7 +54,6 @@ const DM1ModernItemImport *dm1_modern_pendant_import(unsigned icon);
 const DM1ModernItemImport *dm1_modern_moonstone_import(int icon);
 const DM1ModernItemImport *dm1_modern_dawn_mirror_import(int icon);
 const DM1ModernItemImport *dm1_modern_floor_rope_import(void);
-const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_magnifier_import(void);
 const DM1ModernItemImport *dm1_modern_leg_plate_import(void);
 const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype);
@@ -125,7 +124,6 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
     if(type==THING_TYPE_JUNK&&subtype==51)return dm1_modern_item_import_checked(type,47);
     if(type==THING_TYPE_JUNK&&dm1_modern_floor_find_icon(subtype)>=0)
         return dm1_modern_bob_find(subtype);
-    if(type==THING_TYPE_JUNK&&subtype==46)return dm1_modern_rabbit_foot_import();
     if(type==THING_TYPE_JUNK&&subtype==50)return dm1_modern_magnifier_import();
     if(type==THING_TYPE_JUNK&&subtype>=9&&subtype<=24)
         return dm1_modern_key_import_checked(subtype);

@@ -1296,6 +1296,29 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
         }
         if(flaskChanged<128)return 0;
     }
+    /* Rabbit's Foot, C137 on G046. */
+    champ->inventory[slot]=0x28b5;
+    M11_GameView_Draw(view,indexed,320,200);
+    if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+       type!=THING_TYPE_JUNK||sub!=46||
+       !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    {
+        const uint8_t *bg=rgba+4*(y*4*1280+x*4);
+        unsigned gold=0,fur=0,overlap=0,either=0;
+        for(int j=0;j<64;j++)for(int i=0;i<64;i++){
+            const uint8_t *dst=bg+4*(j*1280+i);
+            int native=indexed[(y+j/4)*320+x+i/4]!=12;
+            int mesh=memcmp(bg,dst,3)!=0;
+            if(mesh&&(i<8||i>=60||j<4||j>=60))return 0;
+            overlap+=native&&mesh;
+            either+=native||mesh;
+            if(dst[0]>dst[2]+30&&j<27&&i<36)gold++;
+            if(dst[2]>150&&j>=28&&i>=32)fur++;
+        }
+        if(!either||100*overlap<75*either||gold<220||fur<510)return 0;
+        printf("PC34 Rabbit's Foot 137 mask %u/%u, gold %u, fur %u\n",
+               overlap,either,gold,fur);
+    }
     /* G046 icon 139. The PC34 Choker occupies only columns 3..12
      * and rows 1..5. Keep a visible opening above the gem. */
     champ->inventory[slot]=0x2807;
@@ -4977,7 +5000,7 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
 {
     static uint8_t before[320*200],restored[320*200],native[320*200];
     static uint8_t base[1280*800*4],epx[640*400*4];
-    int l,t,w,h,at=0,treasure=graphic==574||graphic==573||graphic==563||graphic==557||graphic==558;
+    int l,t,w,h,at=0,treasure=graphic==572||graphic==574||graphic==573||graphic==563||graphic==557||graphic==558;
     int hellion=graphic==558&&DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)==123;
     unsigned type,sub,changed=0,shadow=0;
     M11_GameView_HandlePointerMove(s,x,y);
@@ -4992,8 +5015,9 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     M11_GameView_DrawLeaderHandCursor(s,frame,320,200);
     memcpy(native,frame,sizeof(native));
     if(!M11_GameView_Dm1ModernLeaderCursorFrame(s,frame,restored,&l,&t,&w,&h,&type,&sub)||
-       memcmp(before,restored,sizeof(before))||t!=y-(graphic==574?7:8)||
-       (graphic==574 ? l!=x-5||w!=10||h!=5||type!=THING_TYPE_JUNK||sub!=48 :
+       memcmp(before,restored,sizeof(before))||t!=y-((graphic==572||graphic==574)?7:8)||
+       (graphic==572 ? l!=x-6||w!=13||h!=14||type!=THING_TYPE_JUNK||sub!=46 :
+        graphic==574 ? l!=x-5||w!=10||h!=5||type!=THING_TYPE_JUNK||sub!=48 :
         treasure ? l!=x-8||w!=16||h!=(hellion?13:graphic==557||graphic==558?16:15)||type!=THING_TYPE_JUNK||
                    sub!=(graphic==557?39u:hellion?40u:graphic==558?41u:graphic==563?44u:47u) :
                 l!=x-6||w!=12||h!=16||type!=THING_TYPE_POTION)||
@@ -8953,9 +8977,19 @@ static int status_hand_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *r
         view->presentationMode=M12_PRESENTATION_V22_MODERN;
         printf("PC34 status hand %d apple changed %d samples inside icon only\n",hand,changed);
     }
-    champ->inventory[CHAMPION_SLOT_HAND_LEFT]=0x2807;
     int x,y;
     unsigned type,sub,blue=0;
+    champ->inventory[CHAMPION_SLOT_HAND_LEFT]=0x28b5;
+    if(!source_hud_matches(view,indexed)||
+       !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,0,&x,&y,&type,&sub)||
+       type!=THING_TYPE_JUNK||sub!=46||
+       !pointer_click(view,indexed,x+6,y+6,left)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view)!=0x28b5||
+       !held_item_check(view,indexed,rgba,572,112,83)||
+       !pointer_click(view,indexed,x+6,y+6,left)||
+       champ->inventory[CHAMPION_SLOT_HAND_LEFT]!=0x28b5)return 0;
+    view->pointerPositionKnown=0;
+    champ->inventory[CHAMPION_SLOT_HAND_LEFT]=0x2807;
     if(!source_hud_matches(view,indexed)||
        !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,0,&x,&y,&type,&sub)||
        type!=THING_TYPE_JUNK||sub!=48||

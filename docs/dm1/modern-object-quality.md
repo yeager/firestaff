@@ -17,7 +17,7 @@ availability. It does not claim that every inventory slot uses a 3D model.
 The [PC34 object mapping](../../src/dm1/dm1_v1_object_aspects_pc34.inc)
 uses ReDMCSB G0237 and G0209. Of 180 source identities, 134 have at least
 one mesh. A single import can serve many identities. The probe resolves
-217 item roles plus the wall fixture. The following **46 source identities
+218 item roles plus the wall fixture. The following **46 source identities
 have no catalog mesh** and do not receive model scores.
 
 | Thing type | Covered | Unmodeled subtypes |
@@ -57,6 +57,14 @@ overlaps 473 of 734 union samples (64.4%). The band is more diagonal
 than the source icon. Status hand and F0702 pointer tests check the
 same display pose separately from G574. Ashes,
 both Bones identities and Lock Picks keep their original icons.
+
+The Rabbit’s Foot uses the existing [Bob paw](../../tools/bob/dm1_rabbit_foot.pipe)
+for both G572 and icon 137. In the 13×14 icon footprint the reflected
+55° pose places the gold loop at the upper left and the white toes at
+the lower right. The controlled 4× backpack mask matched 1,019 of
+1,321 union samples (77.1%). The toes spread wider than the original.
+The test picks up Thing 0x28b5 from a status hand and returns it
+after checking the F0702 pointer and shadow. G572 keeps its floor fit.
 
 The G number is the object's primary floor graphic. It does not substitute
 for the individual inventory icon, flipped view or alcove pose. The

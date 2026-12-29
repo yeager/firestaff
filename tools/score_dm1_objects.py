@@ -167,7 +167,7 @@ def build(lines):
     expected_missing = {(5, i) for i in range(46)}
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
     if (missing != expected_missing or len(covered) != 134 or missing & covered or
-            len(by_binding) != 218 or len({a["geometry"] for a in assets.values()}) != 63):
+            len(by_binding) != 219 or len({a["geometry"] for a in assets.values()}) != 63):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}
