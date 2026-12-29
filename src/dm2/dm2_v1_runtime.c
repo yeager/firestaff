@@ -3923,6 +3923,73 @@ static int dm2_runtime_mode7_step(
 #undef DM2_LIGHT_EDGE_RETURN
 }
 
+/* SKProject QUERY_0CEE_0897 against the resumed tile and record owners.
+ * The returned root is the source DB1 record, not the matching DB3 link. */
+static int dm2_runtime_light_teleporter_root(
+    DM2_V1_RuntimeState *rt, int map, int x, int y, uint16_t *root)
+{
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
+    uint16_t first;
+    int16_t current;
+    if (!saved || !rt->record_pools_valid || !root ||
+        (dm2_runtime_map_tile(rt, map, x, y) >> 5) != 5 ||
+        !dm2_v1_sksave_map_owner_tile_record_link(
+            &saved->sksave_map_owner, map, x, y, &first) ||
+        !dm2_v1_record_pool_address(&rt->record_pools, (int16_t)first))
+        return 0;
+    current = (int16_t)first;
+    for (unsigned step = 0u; step < 64u; ++step) {
+        int16_t next;
+        const uint8_t *record;
+        uint16_t word;
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, current, &next) ||
+            next == (int16_t)0xfffe || next == (int16_t)0xffff ||
+            !(record = dm2_v1_record_pool_address(&rt->record_pools, next)))
+            break;
+        if ((((uint16_t)next >> 10) & 0x0fu) == 3u) {
+            if (rt->record_pools.pools[3].record_size < 4) return 0;
+            word = rt->record_pools.source_words_big_endian
+                ? (uint16_t)(((uint16_t)record[2] << 8) | record[3])
+                : (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            if ((word & 0x7fu) == 0x27u) {
+                *root = first;
+                return 1;
+            }
+        }
+        current = next;
+    }
+    return 0;
+}
+
+/* Preserve the source distinction between a missing origin and an
+ * origin whose destination is not a teleporter. */
+static int dm2_runtime_light_saved_teleporter_detail(
+    DM2_V1_RuntimeState *rt, int map, int x, int y)
+{
+    uint16_t root, dest_root, w2, w4;
+    const uint8_t *record;
+    if (!dm2_runtime_light_teleporter_root(rt, map, x, y, &root) ||
+        ((root >> 10) & 0x0fu) != 1u || rt->record_pools.pools[1].record_size < 6 ||
+        !(record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)root)))
+        return -1;
+    if (rt->record_pools.source_words_big_endian) {
+        w2 = (uint16_t)(((uint16_t)record[2] << 8) | record[3]);
+        w4 = (uint16_t)(((uint16_t)record[4] << 8) | record[5]);
+    } else {
+        w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+        w4 = (uint16_t)(record[4] | ((uint16_t)record[5] << 8));
+    }
+    return dm2_runtime_light_teleporter_root(
+        rt, w4 >> 8, w2 & 31u, (w2 >> 5) & 31u, &dest_root) ? 1 : 0;
+}
+
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_saved_teleporter_detail(int map, int x, int y)
+{
+    return dm2_runtime_light_saved_teleporter_detail(&g_dm2_runtime, map, x, y);
+}
+#endif
+
 static int dm2_runtime_mode7_flags3_evidence(
     DM2_V1_RuntimeState *rt, int map, int x, int y,
     const DM2_V1_CLightStoneRoomReceipt *room,
@@ -4017,6 +4084,12 @@ static int dm2_runtime_mode7_flags3_evidence(
         (room->raw_tile >> 5) != 5u) {
         /* GET_TELEPORTER_DETAIL rejects every non-teleporter tile before
          * inspecting its records. Use the resolved tile on resumed maps. */
+        evidence->teleporter_detail_known = 1u;
+    } else if (!class1_ornament && room->source_tile_type < 0x10u &&
+               dm2_runtime_map_candidate(rt)) {
+        int result = dm2_runtime_light_saved_teleporter_detail(rt, map, x, y);
+        if (result < 0) return 0;
+        evidence->teleporter_present = result == 1;
         evidence->teleporter_detail_known = 1u;
     } else if (!class1_ornament && room->source_tile_type < 0x10u) {
         memset(&detail, 0, sizeof(detail));

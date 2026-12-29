@@ -28,6 +28,7 @@ extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 extern int dm2_v1_runtime_test_light_cell(int, int, int, int, int *, int *);
 extern int dm2_v1_runtime_test_saved_stone_prepass(int, int, int);
+extern int dm2_v1_runtime_test_saved_teleporter_detail(int, int, int);
 
 /* Resume uses the saved tile links, which can differ from the mounted dungeon. */
 static int test_resume_interface(const char *archive, int cross)
@@ -133,6 +134,45 @@ static int test_resume_interface(const char *archive, int cross)
             CHECK(!dm2_v1_runtime_test_light_cell(map, xx, yy, 1, &raw, &first));
             CHECK(dm2_v1_runtime_test_saved_stone_prepass(map, xx, yy));
             owner->map_tiles[offset] = before;
+            tested = 1;
+        }
+        CHECK(tested);
+        tested = 0;
+        for (int map = 0; map < dungeon->level_count && !tested; ++map)
+        for (int xx = 0; xx < dungeon->level_widths[map] && !tested; ++xx)
+        for (int yy = 0; yy < dungeon->level_heights[map] && !tested; ++yy) {
+            uint16_t root, w2, w4;
+            const uint8_t *record;
+            size_t origin = owner->map_tile_offsets[map] +
+                (size_t)xx * dungeon->level_heights[map] + yy;
+            size_t dest;
+            int dm, dx, dy;
+            uint8_t origin_byte, dest_byte;
+            if (origin >= owner->map_tiles_size ||
+                (owner->map_tiles[origin] >> 5) != 5 ||
+                dm2_v1_runtime_test_saved_teleporter_detail(map, xx, yy) != 1 ||
+                !dm2_v1_sksave_map_owner_tile_record_link(owner, map, xx, yy, &root) ||
+                !(record = dm2_v1_record_pool_address(pools, (int16_t)root))) continue;
+            w2 = pools->source_words_big_endian
+                ? (uint16_t)(((uint16_t)record[2] << 8) | record[3])
+                : (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            w4 = pools->source_words_big_endian
+                ? (uint16_t)(((uint16_t)record[4] << 8) | record[5])
+                : (uint16_t)(record[4] | ((uint16_t)record[5] << 8));
+            dm = w4 >> 8; dx = w2 & 31; dy = (w2 >> 5) & 31;
+            if (dm >= dungeon->level_count || dx >= dungeon->level_widths[dm] ||
+                dy >= dungeon->level_heights[dm]) continue;
+            dest = owner->map_tile_offsets[dm] +
+                (size_t)dx * dungeon->level_heights[dm] + dy;
+            if (dest >= owner->map_tiles_size || dest == origin) continue;
+            dest_byte = owner->map_tiles[dest];
+            owner->map_tiles[dest] = 0;
+            CHECK(dm2_v1_runtime_test_saved_teleporter_detail(map, xx, yy) == 0);
+            owner->map_tiles[dest] = dest_byte;
+            origin_byte = owner->map_tiles[origin];
+            owner->map_tiles[origin] = 0;
+            CHECK(dm2_v1_runtime_test_saved_teleporter_detail(map, xx, yy) == -1);
+            owner->map_tiles[origin] = origin_byte;
             tested = 1;
         }
         CHECK(tested);

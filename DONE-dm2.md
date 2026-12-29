@@ -5611,3 +5611,8 @@ Flags-3 class-2 record prefixes now feed the saved summary and prepass.
 The DOS resume fixture verifies a changed saved cell through the actual
 prepass. Non-teleporter summaries derive the absence of teleporter detail
 from the resolved tile type. Full matched light walks remain unverified.
+
+Resumed teleporter prepasses now query the saved origin and destination
+tiles and live record pools. The DOS fixture changes each tile temporarily
+and checks the missing-origin and missing-destination results. Four
+focused tests pass. Matched moving-view lighting remains unverified.
