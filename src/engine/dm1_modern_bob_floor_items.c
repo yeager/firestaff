@@ -402,6 +402,22 @@ static void finish_leg_mail(DM1ModernCreatureSurface *s,
     s->roughness+=0.18f*(1.0f-sheen)+0.08f*(1.0f-exposed);
 }
 
+/* G0237:187, icon 115. Preserve the checked silver highlights even
+ * when the per-pixel ring relief fades beyond the near floor cell. */
+static void finish_hosen(DM1ModernCreatureSurface *s,
+                         const DM1ModernCreatureVertex *v)
+{
+    float rise=fminf(1.0f,0.22f+0.65f*v->y);
+    float gain=0.72f;
+    if(!v->material){
+        float checks=cosf(1.5f*v->x)*cosf(1.6f*v->z);
+        float ridge=(v->x+0.32f*v->z+3.0f)/10.0f;
+        gain=0.84f+0.52f*expf(-ridge*ridge)+0.34f*checks;
+        s->roughness+=0.12f*(1.0f-rise)-0.07f*checks;
+    }
+    for(int k=0;k<3;k++)s->baseColor[k]*=gain*rise;
+}
+
 const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
 {
     /* Flamebain uses the G518 torso silhouette and keeps its own icon. */
@@ -426,7 +442,7 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
     if(!base->rest){
         if(foot){
             if(!build_item(hosen_vertices,COUNT(hosen_vertices),hosen_indices,
-                COUNT(hosen_indices),finishes[0],2,0.210753f,-1.067795f,6.4f,
+                COUNT(hosen_indices),finishes[0],2,1.177016f,0.256144f,6.816992f,
                 mesh,surfaces,base))return NULL;
         }else if(!build_item(leg_mail_vertices,COUNT(leg_mail_vertices),leg_mail_indices,
             COUNT(leg_mail_indices),finishes[0],2,-0.150000f,-0.647000f,9.662140f,
@@ -439,7 +455,8 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
             float height=(v->y/1.8f-0.5f)*21.0f*dm1_modern_lower_mail_height(subtype);
             surfaces[i].u=v->u=0.5f+(axis==0?v->z:v->x)/60.0f;
             surfaces[i].v=v->v=0.5f+(axis==1?v->z:height)/24.0f;
-            if(!foot)finish_leg_mail(surfaces+i,v);
+            if(foot)finish_hosen(surfaces+i,v);
+            else finish_leg_mail(surfaces+i,v);
         }
     }
     if(variant!=1u)return base;

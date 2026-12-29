@@ -338,7 +338,10 @@ are inferred. The contact patch under the knee supports the central
 fold. The renderer fits the bounding circle of the mesh to the width
 of a source rectangle. The 1.104 width factor compensates for the
 depth of the cuffs. The 1.02 height factor preserves the floor anchor.
-The stockings retain their original fit.
+The [stockings](dm1_hosen.pipe) retain their floor anchor and
+height ratio. G0237 line 187 selects icon 115. Its outward toes
+guide the mirrored profiles, while the rolled cuffs, gathered ankles
+and toe seams are inferred from the construction of the garment.
 
 The optional box projection in the shared exporter chooses each face's
 widest plane for the ring pattern. It splits UV seams after calculating

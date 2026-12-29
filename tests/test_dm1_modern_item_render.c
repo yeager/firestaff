@@ -842,6 +842,24 @@ int main(void)
   if(!render(0,&baseline)||baseline<100)return 1;
   mailSubtype=35;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  /* Both stockings rest on the ground. Each has a bound opening,
+   * a toe seam, and varied mail shading after ring relief fades out. */
+  unsigned contact=0,cuffs=0,toes=0,highlight=0,shade=0;
+  for(unsigned i=0;i<feet->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=feet->rest->vertices+i;
+   const DM1ModernCreatureSurface *s=feet->surfaces+i;
+   unsigned side=v->z>0?1u:2u;
+   if(v->y<0||v->y>1.8001f)return 1;
+   if(v->y<0.0001f)contact|=side;
+   if(v->material){
+    if(v->x< -15.0f)cuffs|=side;
+    if(v->x>10.0f)toes|=side;
+   }else{
+    if(s->baseColor[0]>0.39f)highlight|=side;
+    if(s->baseColor[0]<0.15f&&s->roughness>0.60f)shade|=side;
+   }
+  }
+  if(contact!=3||cuffs!=3||toes!=3||highlight!=3||shade!=3)return 1;
   mailSubtype=37;
   if(!render(0,&variant)||variant<100)return 1;
   mailSubtype=32;
