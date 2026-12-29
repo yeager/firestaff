@@ -32152,6 +32152,10 @@ int dm2_v1_runtime_get_damage_timer(uint8_t champion,
 }
 
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_light_check_pending(void) {
+    return g_dm2_runtime.light_check_pending;
+}
+
 uint16_t dm2_v1_runtime_test_get_savegame_light(void) {
     return (uint16_t)(g_dm2_runtime.source_savegames1[0] |
         ((uint16_t)g_dm2_runtime.source_savegames1[1] << 8));
@@ -35782,6 +35786,8 @@ static int dm2_runtime_engage_equip(void *ctx, int hero_index, int hand)
     const DM2_V1_AssetLoader *loader;
     DM2_V1_SkprojectPossessionSlotReceipt selected;
     DM2_V1_ProcessItemBonusReceipt bonus;
+    DM2_V1_ProcessItemBonusReceipt removed;
+    int16_t light_before;
     int16_t slot;
     uint16_t item;
     if (!rt || !rt->boot || !rt->source_party_valid ||
@@ -35799,16 +35805,24 @@ static int dm2_runtime_engage_equip(void *ctx, int hero_index, int hand)
     if (item == 0xffffu || item == 0xfffeu ||
         !dm2_v1_record_pool_address(&rt->record_pools, item)) return -1;
     before = *hero;
+    light_before = rt->source_light_level;
     hero->item[slot] = -1;
-    if (!dm2_v1_process_source_item_bonus_for_timer(
+    if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
             hero, (int16_t)hero_index, item, slot, -1,
-            &rt->record_pools, loader, &bonus)) goto rollback;
+            &rt->record_pools, loader, &removed)) goto rollback;
     item &= 0x3fffu;
     hero->item[hand] = (int16_t)item;
-    if (!dm2_v1_process_source_item_bonus_for_timer(
+    if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
             hero, (int16_t)hero_index, item, (int16_t)hand, 1,
             &rt->record_pools, loader, &bonus) ||
         !dm2_runtime_consume_weight(rt, hero, loader)) goto rollback;
+    /* SKULLWIN/c_item.cpp:88-93,194-204 updates the global light
+     * contribution and recalculates after equipment changes. Defer the
+     * combined update until ownership and weight have both succeeded. */
+    dm2_runtime_set_source_light(rt, (int16_t)(light_before +
+        removed.light_w00_delta + bonus.light_w00_delta));
+    if (removed.light_recalc_count || bonus.light_recalc_count)
+        rt->light_check_pending = 1;
     rt->champion_inventory_objects[hero_index][slot] = 0xffffu;
     rt->champion_inventory_objects[hero_index][hand] = item;
     dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot,
@@ -35817,6 +35831,7 @@ static int dm2_runtime_engage_equip(void *ctx, int hero_index, int hand)
 
 rollback:
     *hero = before;
+    dm2_runtime_set_source_light(rt, light_before);
     return -1;
 }
 

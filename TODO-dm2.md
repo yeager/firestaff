@@ -6114,10 +6114,11 @@ media and poisoned-status overlap when suitable fixtures are present.
 
 ## Remaining EQUIP coverage
 
-Bind deferred light ownership for light-bearing equipment and verify
-natural empty-hand menu selection in an original DOS session. The
-bounded EQUIP path rejects occupied destinations and unsupported light
-effects.
+Verify natural empty-hand EQUIP selection and light presentation in an
+original DOS session. The seeded DOS transaction now transfers light-bearing
+equipment and schedules the source light-check path. Matched live light
+walks and other platform owners remain unverified. Occupied destinations
+remain rejected.
 
 Verify self-enchantment hand selection in a natural DOS session and
 source-slot reuse in a focused fixture. Seeded menu and queue-exhaustion

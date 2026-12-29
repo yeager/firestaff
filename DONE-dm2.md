@@ -5426,4 +5426,13 @@ other platform hand transactions remain unverified.
 
 The DOS hand CONSUME path now also owns kind-6 self-enchantment and its
 0x48 expiry timer. The seeded retail-media hand test checks power, duration,
-flask replacement and the existing cursor potion regressions remain separate.
+flask replacement. The existing cursor potion regressions remain separate.
+
+## Light-bearing hand EQUIP
+
+The DOS EQUIP transaction now retains source light contribution deltas and
+requests the existing light-check path after the ownership and weight changes
+succeed. SKULLWIN/c_item.cpp:88-93 and 194-204 identify the two light triggers.
+A seeded retail-media test verifies a light-checking item moves from the pouch
+to the hand and schedules the check. It does not prove a matched DOS light
+walk or natural command selection.

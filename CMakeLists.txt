@@ -23724,6 +23724,22 @@ endif()
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
         LABELS "dm2;dos;engage;real-media;seeded")
 
+    add_executable(test_dm2_v1_dos_engage_equip_light_real_media
+        tests/test_dm2_v1_dos_engage_equip_light_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_dos_engage_equip_light_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_dos_engage_equip_light_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_dos_engage_equip_light_real_media PRIVATE
+        firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_dos_engage_equip_light_real_media
+        COMMAND test_dm2_v1_dos_engage_equip_light_real_media)
+    set_tests_properties(dm2_v1_dos_engage_equip_light_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        LABELS "dm2;dos;engage;real-media;seeded")
+
     add_executable(test_dm2_v1_dos_engage_enchant_real_media
         tests/test_dm2_v1_dos_engage_enchant_real_media.c
         $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
