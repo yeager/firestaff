@@ -23093,3 +23093,18 @@ source rotation, drop order, cells and RNG, along with unsupported
 counts, exhausted pools and late insertion failure. The previous
 runtime fails both two-screamer outcomes in both editions. The full
 local accumulator passes. Larger groups and natural timing remain open.
+
+## CSB Modern D1 side-down rail
+
+DUNVIEW.C F0122/F0123 select the G124 side-down image and its mirror
+for C826/C827. Controlled F31E Tsugaru views on map 0 at (18,12) east
+and (20,12) west show the short rail against the corridor wall. The
+previous Modern side-down cell exposed a black floor gap. The D1
+side-down fit keeps the visible floor and adds a solid timber rail.
+
+At native resolution the red/orange sample mask overlaps 73 of 138
+union pixels on the right and 75 of 141 on the left. The prior render
+had no matching rail pixels in either pose. Local mesh tests cover
+both sides, winding and unchanged side-up steps. F31E/J fixture
+checksum tests pass. The rail is a perspective fit to the painting.
+D2 side views, side-up stairs and transitions still need comparison.
