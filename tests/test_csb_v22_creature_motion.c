@@ -46,6 +46,13 @@ int main(void)
             }
         }
     }
+    /* Zero locomotion is the bind pose for every procedural skeleton.
+     * Rotated normals remain unit length and UVs remain unchanged above. */
+    for(int type=0;type<27;++type) if(type!=24)
+        for(int dir=0;dir<4;++dir) {
+            assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,1,0,9)==1);
+            for(int j=0;j<24;++j) assert(fabsf(a[j]-bind[j])<0.00002f);
+        }
     assert(!csb_v22_creature_motion_supported(-1));
     assert(!csb_v22_creature_motion_supported(27));
 

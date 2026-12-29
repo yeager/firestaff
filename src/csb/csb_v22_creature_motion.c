@@ -60,6 +60,8 @@ static float smooth_weight(float a, float b, float x)
     return t*t*(3-2*t);
 }
 
+#include "csb_v22_motion_skeleton.inc"
+
 int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     int type, int dir, int state, float locomotion, uint32_t tick)
 {
@@ -86,6 +88,10 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
     float amplitude=state==2 ? p->swing*(0.6f+0.4f*phase) :
                     state==1 ? p->swing*phase*locomotion : 0.015f*phase;
+    if (type!=10 && type!=18) {
+        motion_skeleton(v,n,origin,dir,p,amplitude,height,width);
+        return 1;
+    }
     for (size_t i=0;i<n;++i) {
         float *q=v+8*i;
         float x=q[0]-origin[0], z=q[2]-origin[2], y=q[1]-origin[1];
