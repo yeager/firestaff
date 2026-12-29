@@ -1296,6 +1296,32 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
         }
         if(flaskChanged<128)return 0;
     }
+    /* G046 icon 139. The PC34 Choker occupies only columns 3..12
+     * and rows 1..5. Keep a visible opening above the gem. */
+    champ->inventory[slot]=0x2807;
+    M11_GameView_Draw(view,indexed,320,200);
+    if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+       type!=THING_TYPE_JUNK||sub!=48||
+       !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+       !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    {
+        const uint8_t *bg=rgba+4*(y*4*1280+x*4);
+        unsigned blue=0,bar[2]={0},overlap=0,either=0,gap=0;
+        for(int j=0;j<64;j++)for(int i=0;i<64;i++){
+            const uint8_t *dst=bg+4*(j*1280+i);
+            int native=indexed[(y+j/4)*320+x+i/4]!=12;
+            int mesh=memcmp(bg,dst,3)!=0;
+            if(mesh&&(i<12||i>=52||j<4||j>=24))return 0;
+            overlap+=native&&mesh;
+            either+=native||mesh;
+            if(!mesh&&i>=24&&i<44&&j>=12&&j<16)gap++;
+            if(dst[2]>dst[0]+30&&j>=14&&i>=26&&i<38)blue++;
+            if(dst[0]>=140&&j>=14&&(i<27||i>=37))bar[i>=37]++;
+        }
+        if(!either||100*overlap<62*either||gap<10||blue<50||bar[0]<10||bar[1]<10)return 0;
+        printf("PC34 Choker 139 mask %u/%u, blue %u, fittings %u/%u\n",
+               overlap,either,blue,bar[0],bar[1]);
+    }
     /* Each G522 armour row keeps its own native inventory slot receipt. */
     static const unsigned jerkinTypes[]={16};
     for(unsigned n=0;n<sizeof(jerkinTypes)/sizeof(jerkinTypes[0]);n++){
@@ -4951,7 +4977,7 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
 {
     static uint8_t before[320*200],restored[320*200],native[320*200];
     static uint8_t base[1280*800*4],epx[640*400*4];
-    int l,t,w,h,at=0,treasure=graphic==573||graphic==563||graphic==557||graphic==558;
+    int l,t,w,h,at=0,treasure=graphic==574||graphic==573||graphic==563||graphic==557||graphic==558;
     int hellion=graphic==558&&DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(s)==123;
     unsigned type,sub,changed=0,shadow=0;
     M11_GameView_HandlePointerMove(s,x,y);
@@ -4966,8 +4992,9 @@ static int held_item_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,
     M11_GameView_DrawLeaderHandCursor(s,frame,320,200);
     memcpy(native,frame,sizeof(native));
     if(!M11_GameView_Dm1ModernLeaderCursorFrame(s,frame,restored,&l,&t,&w,&h,&type,&sub)||
-       memcmp(before,restored,sizeof(before))||t!=y-8||
-       (treasure ? l!=x-8||w!=16||h!=(hellion?13:graphic==557||graphic==558?16:15)||type!=THING_TYPE_JUNK||
+       memcmp(before,restored,sizeof(before))||t!=y-(graphic==574?7:8)||
+       (graphic==574 ? l!=x-5||w!=10||h!=5||type!=THING_TYPE_JUNK||sub!=48 :
+        treasure ? l!=x-8||w!=16||h!=(hellion?13:graphic==557||graphic==558?16:15)||type!=THING_TYPE_JUNK||
                    sub!=(graphic==557?39u:hellion?40u:graphic==558?41u:graphic==563?44u:47u) :
                 l!=x-6||w!=12||h!=16||type!=THING_TYPE_POTION)||
        dm1_item_sprite_index(type,sub)!=graphic)return 0;
@@ -8837,7 +8864,7 @@ static int shared_floor_check(M11_GameViewState *s,const char *archive,
            r.sourceZone!=2500||r.sourceZoneRow!=8||
            r.assetWidth!=rows[n][3]||r.assetHeight!=rows[n][4]||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=rows[n][1]||
-           dm1_modern_item_import_checked(THING_TYPE_JUNK,sub))return 0;
+           !!dm1_modern_item_import_checked(THING_TYPE_JUNK,sub)!=(sub==48))return 0;
         uint64_t creatures=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
@@ -8926,6 +8953,20 @@ static int status_hand_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *r
         view->presentationMode=M12_PRESENTATION_V22_MODERN;
         printf("PC34 status hand %d apple changed %d samples inside icon only\n",hand,changed);
     }
+    champ->inventory[CHAMPION_SLOT_HAND_LEFT]=0x2807;
+    int x,y;
+    unsigned type,sub,blue=0;
+    if(!source_hud_matches(view,indexed)||
+       !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,0,&x,&y,&type,&sub)||
+       type!=THING_TYPE_JUNK||sub!=48||
+       !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    for(int j=14;j<24;j++)for(int i=26;i<38;i++){
+        const uint8_t *pixel=rgba+4*((y*4+j)*1280+x*4+i);
+        blue+=pixel[2]>pixel[0]+30;
+    }
+    if(blue<50||!pointer_click(view,indexed,x+6,y+6,left)||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view)!=0x2807||
+       !held_item_check(view,indexed,rgba,574,112,83))return 0;
     return 1;
 }
 

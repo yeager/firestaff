@@ -48,7 +48,6 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 }
 
 const DM1ModernItemImport *dm1_modern_key_import_checked(unsigned subtype);
-const DM1ModernItemImport *dm1_modern_bob_find(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_floor_box_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_wall_ring_import(void);
 const DM1ModernItemImport *dm1_modern_pendant_import(unsigned icon);

@@ -358,7 +358,7 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     if(type==THING_TYPE_JUNK&&dm1_modern_floor_find_icon(subtype)>=0){
         static const struct { int graphic,w,h; float diameter,rise,lift; } fits[]={
             {539,48,14,48.186409f,5.91f,1.5f},{540,80,20,79.311936f,10.3f,1.25f},
-            {574,15,9,15.749603f,3.58f,0},{576,15,8,14.752912f,4.092482f,0.35f}
+            {574,15,9,DM1_MODERN_CHOKER_DIAMETER,DM1_MODERN_CHOKER_RISE,0},{576,15,8,14.752912f,4.092482f,0.35f}
         };
         unsigned i=subtype==4?0:subtype==48?2:subtype==49?3:1;
         if(item->sourceZone!=2500||item->sourceZoneRow!=8||

@@ -3134,6 +3134,16 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(4.59f/21.0f);
         p.sourceItemDisplayTilt=1;
     }
+    if(type==THING_TYPE_JUNK&&subtype==48u){
+        /* F0033 icon 139 centres the stone between bright bars. Orbit the
+         * display camera 25 degrees without rotating the floor pose. */
+        const float yaw=0.436332313f;
+        camera.yawRadians=camera.previousYawRadians=yaw;
+        camera.x=camera.previousX=p.x-1.5f*cosf(yaw);
+        camera.z=camera.previousZ=p.z-1.5f*sinf(yaw);
+        p.height=p.width*(DM1_MODERN_CHOKER_RISE/DM1_MODERN_CHOKER_DIAMETER);
+        p.sourceItemDisplayTilt=1;
+    }
     if(type==THING_TYPE_JUNK&&subtype==43u){
         p.height=p.width*(0.9536f/2.414f);
         p.sourceItemDisplayTilt=1;

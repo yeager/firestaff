@@ -137,7 +137,7 @@ int main(void)
    p.width=1;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
    if(!p.sourceItemMesh||!p.sourceItemDisplayTilt||!dm1_modern_item_pose(&p)||
-      dm1_modern_item_import_checked(THING_TYPE_JUNK,v))return 1;
+      !!dm1_modern_item_import_checked(THING_TYPE_JUNK,v)!=(v==48))return 1;
    r.sourceZoneRow=5;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
    if(p.sourceItemMesh)return 1;

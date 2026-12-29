@@ -17,7 +17,7 @@ availability. It does not claim that every inventory slot uses a 3D model.
 The [PC34 object mapping](../../src/dm1/dm1_v1_object_aspects_pc34.inc)
 uses ReDMCSB G0237 and G0209. Of 180 source identities, 134 have at least
 one mesh. A single import can serve many identities. The probe resolves
-216 item roles plus the wall fixture. The following **46 source identities
+217 item roles plus the wall fixture. The following **46 source identities
 have no catalog mesh** and do not receive model scores.
 
 | Thing type | Covered | Unmodeled subtypes |
@@ -39,7 +39,7 @@ their indexed meshes. A controlled C2500 D1C test replaces the subtype
 of the Rabbit’s Foot at map 2, viewed south from (24,3). It measures
 projected mask intersection over union at 4× and checks the GPU against
 CPU material coverage. These are controlled placements. Natural dungeon
-placements, other angles and inventory models are unverified. These
+placements and other floor angles remain unverified. These
 imports carry face color and roughness. The procedural grain from the
 CSB Ashes texture is absent.
 
@@ -49,6 +49,14 @@ CSB Ashes texture is absent.
 | G540 Bones | 5, 52 | 147, 198 | 70.8% |
 | G574 Choker | 48 | 139 | 73.9% |
 | G576 Lock Picks | 49 | 192 | 76.9% |
+
+The Choker also has a display pose. F0033 selects G046 icon 139 for
+the PC34 Thing 0x2807. A 25° camera orbit centres the blue stone between
+the two bright fittings within the icon’s 10×5 footprint. At 4× the backpack mask
+overlaps 473 of 734 union samples (64.4%). The band is more diagonal
+than the source icon. Status hand and F0702 pointer tests check the
+same display pose separately from G574. Ashes,
+both Bones identities and Lock Picks keep their original icons.
 
 The G number is the object's primary floor graphic. It does not substitute
 for the individual inventory icon, flipped view or alcove pose. The

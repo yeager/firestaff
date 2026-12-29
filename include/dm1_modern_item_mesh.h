@@ -11,6 +11,9 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Floor-only meshes preserve the individual inventory and leader-cursor
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
+const DM1ModernItemImport *dm1_modern_bob_find(unsigned subtype);
+#define DM1_MODERN_CHOKER_DIAMETER 15.749603f
+#define DM1_MODERN_CHOKER_RISE 3.58f
 /* G0237 junk rows 4, 5, 48, 49 and 52. Icon 147 is champion
  * remains, distinct from 198 even though F0115 draws both with G540. */
 static inline int dm1_modern_floor_find_icon(unsigned subtype)

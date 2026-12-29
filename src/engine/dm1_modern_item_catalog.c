@@ -165,6 +165,9 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
         if(subtype==39u)return dm1_modern_moonstone_import(1);
         if(subtype==44u)return dm1_modern_dawn_mirror_import(1);
         if(subtype==47u)return dm1_modern_corbamite_import();
+        /* F0033 icon 139 and G574 both show the open black band,
+         * white fittings and blue stone of the same Choker. */
+        if(subtype==48u)return dm1_modern_bob_find(subtype);
         if(subtype==0u)return dm1_modern_compass_import();
         if(subtype==45u)return dm1_modern_rope_import();
         if(subtype==43u)return dm1_modern_box_import();
