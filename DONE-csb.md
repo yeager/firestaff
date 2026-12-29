@@ -23598,14 +23598,20 @@ wall. The previous generic stair left a black gap. Modern now fits
 the stone bands to this lateral slice and retains the floor behind
 it, without the timber visible in the central G120 view.
 
+A second controlled Tsugaru view from map 7 (11,16,W) exposes the
+mirrored right slice at C823. Its native G119 pixels match the capture
+at (192,18), with a horizontal flip. The left capture matches all
+2,912 source pixels at (0,17), and the right capture matches all
+2,912 after the flip.
+
 The original F31E/J GL test measures mean absolute error across six
-G119 row bands using the source palette. AMD gives 15.00 levels at
-standard and 32:9 widths, and software gives 15.41. The previous mesh
-scores 25.58 on AMD and fails the new bound of 20. The scene mesh
+G119 row bands using the source palette. Software gives 15.24 for
+D1L and 12.84 for D1R at standard and 32:9 widths. The previous mesh
+scores 25.58 for D1L on AMD and fails the bound of 20. The scene mesh
 test covers both lateral placements, winding and absence of timber.
-The save fixture checks both original editions. This is a geometric
-and material approximation. The mirrored right view and natural
-movement still need direct emulator comparison.
+The save fixture checks both original editions. The geometry and
+materials remain approximate. Natural movement still needs direct
+emulator comparison.
 
 ## CSB F0267 pain rat pair
 

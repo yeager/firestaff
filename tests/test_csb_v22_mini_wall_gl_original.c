@@ -101,11 +101,12 @@ static int check_landing_rails(const uint8_t *frame, int width,
            5*matched[0] > 4*samples[0] && 5*matched[1] > 4*samples[1];
 }
 
-/* G119's outer D1 down slice occupies native (0,17)-(31,107).
+/* G119's outer D1 down slice starts at (0,17) on the left and
+ * (192,18) on the right, with a horizontal flip.
  * Compare broad row bands with the source palette, allowing the Modern
  * material and lighting to vary within each band. */
 static float down_edge_error(const uint8_t *frame, int width,
-                             const uint8_t *pixels, const uint8_t palette[256][3])
+                             const uint8_t *pixels, const uint8_t palette[256][3], int right)
 {
     float error = 0;
     for (int band = 0; band < 6; ++band) {
@@ -114,8 +115,9 @@ static float down_edge_error(const uint8_t *frame, int width,
         int y0 = 2 + band*14, y1 = y0 + 14;
         for (int y = y0; y < y1; ++y) for (int x = 8; x < 26; ++x) {
             int index = pixels[y*32+x];
-            int px = (int)(width*0.5f + (2*x+1-224)*(H/272.0f));
-            int py = (int)((2*(17+y)+1)*(H/272.0f));
+            int sx = right ? 447-(2*x+1) : 2*x+1;
+            int px = (int)(width*0.5f + (sx-224)*(H/272.0f));
+            int py = (int)((2*(17+right+y)+1)*(H/272.0f));
             if (px < 0 || px >= width || py < 0 || py >= H) continue;
             const uint8_t *c = frame + 4*(py*width+px);
             source += (palette[index][0]+palette[index][1]+palette[index][2])*255.0f/189.0f;
@@ -278,9 +280,10 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             goto done;
         }
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
-    } else if (scene == 14) {
+    } else if (scene == 14 || scene == 15) {
         CSB_V1_FmtownsItemDecodeReceipt stairs;
-        if (csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 5, 11) != 0x70 ||
+        if (csb_v1_dungeon_f0151_get_square_pc34(&dungeon, scene == 15 ? 7 : 0,
+                scene == 15 ? 10 : 5, scene == 15 ? 15 : 11) != (scene == 15 ? 0x60 : 0x70) ||
             !csb_v1_fmtowns_graphics_decode_item(graphics, p->fmtowns_graphics_size,
                 119, stair_pixels, sizeof(stair_pixels), &stairs) ||
             stairs.width != 32 || stairs.height != 91) goto done;
@@ -322,10 +325,10 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     r->variant_id = p->variant_id = ja ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
     r->dungeon_handle = &dungeon;
     /* Face the placed scene from one square away without changing it. */
-    r->current_level = (scene == 6 || scene == 8 || scene == 9) ? 1 : scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
-    r->party_x = r->party_state.PartyMapX = scene == 14 ? 4 : scene == 13 ? 6 : scene == 5 ? 18 : scene == 7 ? 9 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = scene == 14 ? 12 : scene == 13 ? 6 : scene == 12 ? 1 : (scene == 10 || scene == 11) ? 2 : scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
-    r->party_dir = r->party_state.PartyDirection = scene == 14 ? 1 : scene == 13 ? 2 : (scene == 5 || scene == 11 || scene == 12) ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
+    r->current_level = scene == 15 ? 7 : (scene == 6 || scene == 8 || scene == 9) ? 1 : scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
+    r->party_x = r->party_state.PartyMapX = scene == 15 ? 11 : scene == 14 ? 4 : scene == 13 ? 6 : scene == 5 ? 18 : scene == 7 ? 9 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
+    r->party_y = r->party_state.PartyMapY = scene == 15 ? 16 : scene == 14 ? 12 : scene == 13 ? 6 : scene == 12 ? 1 : (scene == 10 || scene == 11) ? 2 : scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
+    r->party_dir = r->party_state.PartyDirection = scene == 15 ? 3 : scene == 14 ? 1 : scene == 13 ? 2 : (scene == 5 || scene == 11 || scene == 12) ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
@@ -349,20 +352,21 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         ok = wall > 115 && wall < 150;
         goto done;
     }
-    if (scene == 14) {
-        float error = down_edge_error(frames[ja], W, stair_pixels, palette);
+    if (scene == 14 || scene == 15) {
+        int right = scene == 15;
+        float error = down_edge_error(frames[ja], W, stair_pixels, palette, right);
         enum { WIDE = 1422 };
         static uint8_t wide_frame[WIDE*H*4];
         CSB_V22_GLViewport wide = {0};
         int wide_quads = 0;
-        printf("F31%c D1L down band error=%.2f\n", ja ? 'J' : 'E', error);
+        printf("F31%c D1%c down band error=%.2f\n", ja ? 'J' : 'E', right ? 'R' : 'L', error);
         ok = error < 20 && csb_v22_source_projection(WIDE, H, projection) &&
              csb_v22_gl_viewport_open(&wide, WIDE, H, p, palette) &&
              csb_v22_gl_viewport_draw(&wide, p, r, palette, projection,
                  wide_frame, sizeof(wide_frame), WIDE*4, &wide_quads) && wide_quads > 0;
         if (ok) {
-            float wide_error = down_edge_error(wide_frame, WIDE, stair_pixels, palette);
-            printf("F31%c 32:9 D1L down band error=%.2f\n", ja ? 'J' : 'E', wide_error);
+            float wide_error = down_edge_error(wide_frame, WIDE, stair_pixels, palette, right);
+            printf("F31%c 32:9 D1%c down band error=%.2f\n", ja ? 'J' : 'E', right ? 'R' : 'L', wide_error);
             ok = wide_error < 20;
         }
         csb_v22_gl_viewport_close(&wide);
@@ -570,6 +574,7 @@ int main(int argc, char **argv)
              !draw(image, &cd, 0, 12, 0) || !draw(image, &cd, 1, 12, 0) ||
              !draw(image, &cd, 0, 13, 0) || !draw(image, &cd, 1, 13, 0) ||
              !draw(image, &cd, 0, 14, 0) || !draw(image, &cd, 1, 14, 0) ||
+             !draw(image, &cd, 0, 15, 0) || !draw(image, &cd, 1, 15, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:
