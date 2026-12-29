@@ -1,7 +1,8 @@
 # DM1 Modern creature quality review
 
 The [27 assessments](modern-creature-quality.json) describe the native
-meshes at `e5997337eda`. All 86 independent PC 3.4 records were inspected
+meshes at `e5997337eda` with the [Mummy revision](tripo-creature-import.md#mummy-multiview-fit)
+from `d2a748f9c54`. All 86 independent PC 3.4 records were inspected
 beside isolated CPU projections. Scores are a review of this revision.
 Re-evaluate affected rows after geometry, material, animation or camera
 changes. No model demonstrated photorealism.

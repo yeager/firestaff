@@ -355,8 +355,8 @@
     "kind": "creature",
     "criteria": {
       "geometry": {
-        "score": 11,
-        "evidence": "Slender wrapped figure with forward reach and raised attack. Profile feet are undersized."
+        "score": 12,
+        "evidence": "Fuller shoulders and calves carry the layered wraps through the turn. The profile knees bend sharply over the planted feet."
       },
       "materials": {
         "score": 9,
@@ -364,11 +364,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "16 joint nodes. Blender peak error 3.63e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 4.87%, 4.87% and 17.94%."
+        "evidence": "16 joint nodes. Blender peak error 4.78e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 5.22%, 5.22% and 14.59%."
       },
       "source": {
         "score": 9,
-        "evidence": "Tripo import with Bob edits. PC34 map 1, light 0, D1. Native records G613, G614, G615, G616."
+        "evidence": "Tripo import with Bob edits and multiview proportion study. PC34 map 1, light 0, D1. Native records G613, G614, G615, G616."
       },
       "detail": {
         "score": 14,
@@ -376,7 +376,7 @@
       },
       "reference": {
         "score": 9,
-        "evidence": "Normalized mask IoU in native record order 64.9%, 44.9%, 66.4%, 57.2%, mean 58.4%. Raised hands match G616. G614 shows a much longer forward step."
+        "evidence": "Normalized mask IoU in native record order 67.5%, 45.2%, 70.3%, 60.6%, mean 60.9%. Raised hands spread wider in G616. G614 still has a longer forward step."
       },
       "photorealism": {
         "score": 6,

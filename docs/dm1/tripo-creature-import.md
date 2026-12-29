@@ -725,3 +725,33 @@ G597 and G598 show dark bands around the pale tail. Both renderers
 estimate their spacing from the curl of the tail in the rest pose.
 The bands cross fur atlas seams and fade at a distance. Their exact
 number and spacing follow the modeled curve.
+
+## Mummy multiview fit
+
+The additional Tripo study used G613, G614 and G615 as front, profile
+and rear cues. G616 supplied a separate attack comparison. The private
+study had 1,926,006 triangles, with 4K base colour, normal and surface
+response maps. The 5,000-triangle review mesh reproduced dark floor
+shadows as projections behind the hips. Local Blender cleanup, remeshing
+and a 16-joint trial retained fused fingers and an unwanted calf bridge.
+The trial attack's relative skin-only RMS error was 27.95%.
+
+The integrated fit retains the previous Tripo import, its separate
+fingers, original linen detail and Bob contact guides. The new study
+informed body proportions only. The offline importer broadens the
+shoulders and calves, separates the knees in depth and spreads the
+raised wrists. It maps the cloth and body together and transforms the
+normals with the inverse transpose. The planted sole and 0.167-unit
+trailing step remain under the original Bob controls.
+
+| [CPU mask check](modern-creature-quality.md#what-was-measured) | G613 | G614 | G615 | G616 | Mean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous | 64.9% | 44.9% | 66.4% | 57.2% | 58.4% |
+| Fitted | 67.5% | 45.2% | 70.3% | 60.6% | 60.9% |
+
+The weakest pose is still the profile. The revised 16-node rig reduced
+the attack's skin-only RMS error from 17.94% to 14.59%. Idle and Walk
+rose from 4.87% to 5.22%. With corrections, 19 sampled keys agreed with
+the native poses within 0.000000478 model units. These checks cover
+isolated geometry and sampled motion. They do not revalidate the
+earlier torch replay measurements or establish photorealism.
