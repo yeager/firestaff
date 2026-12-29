@@ -240,3 +240,13 @@ It checks the C04 follows C00 and no retry or RNG draw is needed.
 The previous runtime rejects the direct move. The full local
 accumulator passes. This controls the door state and dispatch; natural
 door-closing timing and mixed-square interactions remain unverified.
+
+## Queued group arrival at a closed fake wall
+
+F0202 checks C06 openness during planning. F0242 can close a
+vacant wall before F0252 dispatch, and F0267 does not repeat F0202.
+The native queued path now admits only a verified empty closed real
+C06; its projectile census is zero. This does not cover mixed
+thing lists, cross-map movement or the timing of a natural closure.
+The original MINI controlled regression fails on the previous runtime;
+the full local accumulator passes with the fix.

@@ -22702,3 +22702,19 @@ Dragon checks passed before the C01 assertion.
 
 The save fixture supports a private map-5 comparison. Other depths,
 off-centre groups, occlusion and natural animation remain unverified.
+
+## CSB F0252 fake wall closed before dispatch
+
+GROUP.C F0202:1498–1513 tests fake-wall openness when planning.
+TIMELINE.C F0242:830–867 can close an unoccupied real fake wall;
+F0252:1537–1545 checks occupancy before calling F0267. The latter
+links the group without repeating the planning-time terrain test.
+
+The queued move now accepts an empty closed real C06. Its F0266
+receipt records zero destination projectiles only for this verified
+empty square. Mixed lists and other blocked terrain remain guarded.
+
+The controlled original MINI regression fails on the previous runtime
+and passes alongside both closed-door cases on the new runtime. The full
+local accumulator passes. Natural closure timing, mixed lists and
+cross-map cases remain unverified.

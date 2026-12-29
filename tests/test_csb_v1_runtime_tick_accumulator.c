@@ -28138,7 +28138,10 @@ static int test_original_f0252_chaos_closed_door_case(const char *path, int dire
                 int type, size;
                 const uint8_t *door = first < 0 ? NULL :
                     csb_v1_dungeon_get_thing_record(&d, (uint16_t)first, &type, NULL, &size);
-                if (square < 0 || (square & 0xe7) != 0x84 ||
+                if (direct == 2) {
+                    if (square < 0 || (square & 0xf5) != 0xc0 || first >= 0)
+                        continue;
+                } else if (square < 0 || (square & 0xe7) != 0x84 ||
                     !door || type != THING_TYPE_DOOR || size < 4 ||
                     test_get_le16(door, 0) != THING_ENDOFLIST) continue;
                 for (int dir = 0; dir < 4 && level < 0; ++dir) {
@@ -28146,6 +28149,17 @@ static int test_original_f0252_chaos_closed_door_case(const char *path, int dire
                     if (((csb_v1_dungeon_get_raw_square(&d, l, xx, yy) >> 5) & 7) != 1 ||
                         csb_v1_dungeon_get_first_thing(&d, l, xx, yy) < 0)
                         continue;
+                    if (direct == 2) {
+                        int has_source = 0;
+                        for (int sd = 0; sd < 4; ++sd) {
+                            int sx = x + dx[sd], sy = y + dy[sd];
+                            if ((sx != xx || sy != yy) &&
+                                ((csb_v1_dungeon_get_raw_square(&d, l, sx, sy) >> 5) & 7) == 1 &&
+                                csb_v1_dungeon_get_first_thing(&d, l, sx, sy) < 0)
+                                has_source = 1;
+                        }
+                        if (!has_source) continue;
+                    }
                     for (int ax = 0; ax < d.level_widths[l] && level < 0; ++ax)
                         for (int ay = 0; ay < d.level_heights[l] && level < 0; ++ay) {
                             if ((ax == xx && ay == yy) || (ax == x && ay == y)) continue;
@@ -28201,13 +28215,20 @@ static int test_original_f0252_chaos_closed_door_case(const char *path, int dire
     event.mapX = direct ? door_x : tx; event.mapY = direct ? door_y : ty;
     event.cell = group.group_thing & 0xffu;
     event.effect = group.group_thing >> 8;
+    /* The original square is closed. Model F0242 closing it between
+     * planning and F0252 dispatch without modifying the source file. */
     ok = csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(&p, &event, &receipt) &&
          receipt.committed && !receipt.retry_scheduled &&
          csb_v1_dungeon_get_first_thing(&d, level, gx, gy) != group.group_thing;
     if (ok) {
         int thing = csb_v1_dungeon_get_first_thing(&d, level, door_x, door_y);
-        ok = thing >= 0 && THING_GET_TYPE(thing) == THING_TYPE_DOOR &&
-             csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)thing) == group.group_thing;
+        if (direct == 2) {
+            ok = thing == group.group_thing &&
+                (csb_v1_dungeon_get_raw_square(&d, level, door_x, door_y) & 0xe5) == 0xc0;
+        } else {
+            ok = thing >= 0 && THING_GET_TYPE(thing) == THING_TYPE_DOOR &&
+                 csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)thing) == group.group_thing;
+        }
     }
     if (ok && direct && p.csbwin_random_seed != seed) ok = 0;
     p.dungeon_handle = NULL;
@@ -28215,7 +28236,7 @@ static int test_original_f0252_chaos_closed_door_case(const char *path, int dire
 done:
     csb_v1_dungeon_unload();
     csb_v1_dungeon_free(&d);
-    if (ok) puts(direct ? "F0252 enters an original closed C00 without a retry."
+    if (ok) puts(direct == 2 ? "F0252 enters an original closed C06 without a retry." : direct ? "F0252 enters an original closed C00 without a retry."
                         : "F0252 Chaos retry enters an original closed C00.");
     return !ok;
 }
@@ -28223,7 +28244,8 @@ done:
 static int test_original_f0252_chaos_closed_door(const char *path)
 {
     int result = test_original_f0252_chaos_closed_door_case(path, 0);
-    return result ? result : test_original_f0252_chaos_closed_door_case(path, 1);
+    if (!result) result = test_original_f0252_chaos_closed_door_case(path, 1);
+    return result ? result : test_original_f0252_chaos_closed_door_case(path, 2);
 }
 
 /* Bind a controlled active-group cell on a real dungeon record. The

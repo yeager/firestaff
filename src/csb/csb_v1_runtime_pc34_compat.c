@@ -7762,6 +7762,19 @@ static int csb_v1_runtime_f0252_isolated_closed_door(
            csb_v1_runtime_read_u16(door) == THING_ENDOFLIST;
 }
 
+/* F0242 can close a fake wall after a group planned its move. F0252
+ * checks occupancy, and F0267 links onto the square without repeating
+ * F0202's terrain test. Only admit an empty, closed, real C06 here. */
+static int csb_v1_runtime_f0252_empty_closed_fakewall(
+    const CSB_V1_DungeonData *d, int level, int x, int y)
+{
+    int square;
+    if (!d || d->square_bytes != 1) return 0;
+    square = csb_v1_dungeon_get_raw_square(d, level, x, y);
+    return square >= 0 && (square & 0xf5) == 0xc0 &&
+           csb_v1_dungeon_get_first_thing(d, level, x, y) < 0;
+}
+
 /* ReDMCSB DUNGEON.C F0139:1050-1079.  The native CSB loader retains the
  * map's creature-type count and its source map-data offset, so F0202 can
  * make the same raw target-map admission decision without a decoded-world
@@ -11072,6 +11085,8 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
     if (csb_v1_runtime_group_destination_is_blocked(
             dungeon, target_level, target_x, target_y) &&
         !csb_v1_runtime_f0252_isolated_closed_door(
+            dungeon, target_level, target_x, target_y) &&
+        !csb_v1_runtime_f0252_empty_closed_fakewall(
             dungeon, target_level, target_x, target_y)) {
         return 0;
     }
@@ -23503,6 +23518,8 @@ int csb_v1_runtime_f0252_group_move_receipt_pc34(
         (csb_v1_runtime_group_destination_is_blocked(
             profile->dungeon_handle, record->mapIndex, record->mapX, record->mapY) &&
          !csb_v1_runtime_f0252_isolated_closed_door(
+            profile->dungeon_handle, record->mapIndex, record->mapX, record->mapY) &&
+         !csb_v1_runtime_f0252_empty_closed_fakewall(
             profile->dungeon_handle, record->mapIndex, record->mapX, record->mapY))) {
         return 0;
     }
@@ -23719,9 +23736,11 @@ int csb_v1_runtime_f0266_group_move_projectile_receipt_pc34(
         !csb_v1_runtime_f0266_count_square_projectiles(
             dungeon, source_map_index, source_map_x, source_map_y,
             &local_receipt.source_projectile_count) ||
-        !csb_v1_runtime_f0266_count_square_projectiles(
-            dungeon, source_map_index, destination_map_x, destination_map_y,
-            &local_receipt.destination_projectile_count)) {
+        (!csb_v1_runtime_f0252_empty_closed_fakewall(
+             dungeon, source_map_index, destination_map_x, destination_map_y) &&
+         !csb_v1_runtime_f0266_count_square_projectiles(
+             dungeon, source_map_index, destination_map_x, destination_map_y,
+             &local_receipt.destination_projectile_count))) {
         return 0;
     }
     if (destination_map_y < source_map_y) primary_direction = 0;
