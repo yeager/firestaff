@@ -22007,6 +22007,9 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                  (command->light_palette != 0u || rt->c_light_receipt.valid)) ||
                 ((command->kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
                   command->kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) &&
+                 rt->c_light_receipt.valid) ||
+                (command->kind == DM2_V1_GDAT_DOOR_FRAME &&
+                 command->rect_table_hash && command->rect_row_hash &&
                  rt->c_light_receipt.valid)) {
                 light_palette_required = 1;
                 break;

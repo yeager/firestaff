@@ -8662,19 +8662,21 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
             ++transformed;
             continue;
         }
-        if (command->kind != DM2_V1_GDAT_DOOR_PANEL &&
+        int top_frame = command->kind == DM2_V1_GDAT_DOOR_FRAME &&
+            command->rect_table_hash && command->rect_row_hash;
+        if (command->kind != DM2_V1_GDAT_DOOR_PANEL && !top_frame &&
             command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
             command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
             continue;
         }
-        /* Native and retried IMG3 panels both pass the selected distance
-         * to QUERY_TEMP_PICST. Convert palette entries before lighting;
-         * the transparent source pixel is tested during the blit. */
+        /* Top frames use DRAW_DUNGEON_GRAPHIC's direct _B073 mapping.
+         * Panels and jambs use QUERY_TEMP_PICST and its optional
+         * GRAPHICSSET conversion. Transparency is tested during the blit. */
         DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
         size_t conversion_size = 0u;
         uint8_t distance = command->kind == DM2_V1_GDAT_DOOR_PANEL
             ? command->draw_distance : 0u;
-        const uint8_t *conversion = dm2_v1_asset_load_typed_sized(&gfx->loader,
+        const uint8_t *conversion = top_frame ? NULL : dm2_v1_asset_load_typed_sized(&gfx->loader,
             DM2_GDAT_CATEGORY_GRAPHICSSET, command->graphicsset_index,
             DM2_GDAT_ENTRY_TYPE_RAW7, distance, &conversion_size);
         if (conversion && conversion_size != 256u) return 0;

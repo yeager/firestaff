@@ -5513,3 +5513,8 @@ base-palette path.
 Native C4 side jambs now use QUERY_TEMP_PICST's distance-zero conversion
 and live light mapping. The source-table test covers both jamb directions
 and the focused door selection passed 21/21.
+
+Bound native C4 upper door frames now use DRAW_DUNGEON_GRAPHIC's direct
+light mapping without a GRAPHICSSET conversion. The source-table test
+covers the direct frame route separately from temporary panel and jamb
+routes. The expanded door selection passed 21/21.
