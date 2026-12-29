@@ -4036,6 +4036,13 @@ static int prepare_scene_actors(
                 }
                 if (!viewport_creature_position(group, runtime->party_dir, member,
                         wide, cells, item, &actor_x, &actor_z)) return -1;
+                /* Each of G588/589 uses one centered source rectangle in
+                 * every direction. DUNVIEW.C G0219:1628 and G0224:1844
+                 * select coordinate set 0. Fit the G588 D1C floor contact
+                 * and height under the wall-calibrated projection. */
+                const int slime_fit = group->creature_type == 1 &&
+                                      group->active_cells == 0xffu;
+                if (slime_fit) actor_z += 0.166f;
                 vertex_count = state->shared_vertex_count[pose];
                 if (!state->tripo_world[count])
                     state->tripo_world[count] = (float *)malloc(
@@ -4046,6 +4053,23 @@ static int prepare_scene_actors(
                     state->tripo_world_z[count] != actor_z) {
                     memcpy(state->tripo_world[count], state->shared_templates[pose],
                            (size_t)vertex_count * 8u * sizeof(float));
+                    if (slime_fit) {
+                        const float sy = 0.919f;
+                        const float sx = sy * (111.0f / 160.0f);
+                        for (int vertex = 0; vertex < vertex_count; ++vertex) {
+                            float *v = state->tripo_world[count] + vertex * 8;
+                            v[0] *= sx;
+                            v[1] *= sy;
+                            /* Transform normals by the inverse transpose. */
+                            v[5] /= sx;
+                            v[6] /= sy;
+                            float length = sqrtf(v[5]*v[5] + v[6]*v[6] + v[7]*v[7]);
+                            if (!(length > 0.0f)) return -1;
+                            v[5] /= length;
+                            v[6] /= length;
+                            v[7] /= length;
+                        }
+                    }
                     if (packed_cast)
                         csb_v22_vexirk_fit_cast(state->tripo_world[count], vertex_count);
                     if (quarter && !csb_v22_scene_fit_quarter_copy(

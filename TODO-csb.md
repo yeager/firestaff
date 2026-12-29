@@ -5575,3 +5575,9 @@ covers one controlled footprint.
 A queued group move can reach a door that closed after planning.
 The bounded solitary-C00 path is verified with original MINI records.
 Review mixed door lists and natural timer ordering.
+
+## CSB Modern Slime Devil placement
+
+Compare centered C01 at other depths and viewing directions against
+Tsugaru. Review packed-cell groups, occlusion and natural movement.
+The D1C fit uses a depth approximation for the source bitmap.

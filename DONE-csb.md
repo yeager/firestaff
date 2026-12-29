@@ -22682,3 +22682,23 @@ It checks the C04 follows C00 and no retry or RNG draw is needed.
 The previous runtime rejects the direct move. The full local
 accumulator passes. This controls the door state and dispatch; natural
 door-closing timing and mixed-square interactions remain unverified.
+
+## CSB Modern centered Slime Devil projection
+
+ReDMCSB DUNVIEW.C G0219:1628 and G0224:1844 select the centered
+G588/589 rectangle for C01. The wall-calibrated Modern projection
+stretches horizontal object dimensions relative to vertical dimensions.
+The centered world copy now compensates for that ratio and fits the
+D1C height and floor contact. The authored mesh and game position
+remain unchanged. The depth adjustment approximates bitmap placement.
+
+The controlled F31E Tsugaru map-5 capture placed the green G588 bounds
+at (172,94)-(273,221) in the doubled viewport. The original MINI GL
+test now checks these bounds at its own viewport size for both editions.
+At 640 by 400, software GL and the local AMD GPU produced
+(245,138)-(394,325). With only the fit removed, the English test failed
+at (213,122)-(428,308) within the test region. Existing Black Flame and
+Dragon checks passed before the C01 assertion.
+
+The save fixture supports a private map-5 comparison. Other depths,
+off-centre groups, occlusion and natural animation remain unverified.

@@ -689,3 +689,40 @@ both sidestep directions, a forward step and a backward step. The
 route comparison tool matched all 304,640 viewport pixels per edition
 with no nonuniform scaled blocks. The probe does not simulate the
 elapsed time between inputs.
+
+## Controlled Slime Devil comparison
+
+The fixture also supports the original C01 on map 5. Use a new output
+file and the matching language executable.
+
+```sh
+"$BUILD/csb_tsugaru_pose_fixture" --slime "$ORIGINAL_MINI" "$PRIVATE/slime.dat"
+python3 tools/csb_fmtowns_save_disk.py --template "$EMPTY_TSUGARU_DISK" \
+  --save "$PRIVATE/slime.dat" --output "$PRIVATE/slime.img"
+```
+
+Load Resume and confirm the party at (10,15) south on map 5 before
+capturing. The F31E RAM pose is at 0x90306 and F31J at 0x904E6.
+The original C01 group 0x1092 is at (10,16) in both MINI files.
+The fixture clears active owners from the previous map and sets light
+to 99 without altering the dungeon records.
+
+G588 has a 53 by 64 source rectangle. Its green pixels occupy a
+102 by 128 region in both doubled viewport captures. With the tested
+crop origins (0,106) for F31E and (0,102) for F31J, the bounds were
+(172,94)-(273,221) and (174,98)-(275,225) respectively. Both captures
+contained 8,272 green pixels under the same RGB threshold. The wall-fit
+projection has independent horizontal and vertical focal scales.
+For the centered C01 copy, the Modern fit compensates for their
+160:111 ratio and fits the D1C floor contact and height to the source
+rectangle. The depth offset is an approximation of the bitmap placement,
+not a change to the game position. Normals use the inverse transpose
+of the scale.
+
+The original MINI GL test checks green bounds in both editions and
+retains the Black Flame and Dragon checks. The fixed bounds at 640 by
+400 were (245,138)-(394,325) on software GL and (245,138)-(394,325)
+on the local AMD GPU. The controlled source view and the projection
+fit do not establish exact geometry or animation. Other depths,
+off-centre groups, occlusion and natural movement still need visual
+comparison. Captures and RAM dumps remain private.

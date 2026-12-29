@@ -1,6 +1,7 @@
 /* F31 MINI map 2. At (6,16) facing west, F0115 shows Black Flame
  * 0x107f while the side wall at (4,17) owns potion 0xa004.
- * On map 9 the original C24 at 0x106a has edition-specific placement. */
+ * On map 9 the original C24 at 0x106a has edition-specific placement.
+ * Map 5 also places C01 at 0x1092 in both editions. */
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_fmtowns_cd.h"
 #include "csb_v1_f0093_replacement_palette_pc34_compat.h"
@@ -11,6 +12,7 @@
 #include "csb_v22_gl_viewport.h"
 #include "firestaff_zip_extract.h"
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,30 +37,35 @@ static int member(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
 }
 
 /* Read the ordered owners as M11 does in m11_csb_runtime_f0093_map.
- * DUNVIEW.C G0219:1651, F0093:2805-2815 and DRAWVIEW.C F0695:682-697.
- * On map 9 the Dragon overrides the Worm in both registers. */
-static int dragon_palette(const CSB_V1_DungeonData *d, uint8_t rgb[256][3])
+ * DUNVIEW.C G0219:1651, F0093:2805-2815 and DRAWVIEW.C F0695:682-697. */
+static int creature_palette(const CSB_V1_DungeonData *d, uint8_t rgb[256][3],
+                            int slime)
 {
     struct DungeonMapDesc_Compat map = {0};
     CSB_V1_F0093Graphics558ReceiptPc34 graphics;
     CSB_V1_F0093ReplacementPaletteReceiptPc34 owners;
-    const uint8_t order[] = {2, 15, 24};
-    if (d->level_count <= 9 || d->map_creature_type_count[9] != 3 ||
-        d->level_offsets[9] < 0 || d->raw_size < 3) return 0;
-    size_t offset = (size_t)d->level_offsets[9] +
-                    (size_t)d->level_widths[9]*d->level_heights[9];
-    if (offset > (size_t)d->raw_size - sizeof(order) ||
-        memcmp(d->raw_data + offset, order, sizeof(order))) return 0;
-    map.creatureTypeCount = sizeof(order);
-    memcpy(map.allowedCreatureTypes, d->raw_data + offset, sizeof(order));
+    const uint8_t dragon_order[] = {2, 15, 24}, slime_order[] = {2, 1, 8, 13};
+    const uint8_t *order = slime ? slime_order : dragon_order;
+    size_t count = slime ? sizeof(slime_order) : sizeof(dragon_order);
+    int level = slime ? 5 : 9;
+    if (d->level_count <= level || d->map_creature_type_count[level] != count ||
+        d->level_offsets[level] < 0 || d->raw_size < count) return 0;
+    size_t offset = (size_t)d->level_offsets[level] +
+                    (size_t)d->level_widths[level]*d->level_heights[level];
+    if (offset > (size_t)d->raw_size - count ||
+        memcmp(d->raw_data + offset, order, count)) return 0;
+    map.creatureTypeCount = count;
+    memcpy(map.allowedCreatureTypes, d->raw_data + offset, count);
     if (!csb_v1_f0093_pc34_graphics558_receipt(&graphics) ||
         !csb_v1_f0093_build_replacement_palette_receipt_pc34(&map, &graphics, &owners) ||
-        owners.palette_9.source_creature_type != 24 ||
-        owners.palette_10.source_creature_type != 24) return 0;
+        owners.palette_9.source_creature_type != (slime ? 0 : 24) ||
+        owners.palette_10.source_creature_type != (slime ? 13 : 24)) return 0;
     csb_v1_fmtowns_f0093_viewport_palette(rgb, 0,
         owners.palette_9.replacement_set_index, owners.palette_10.replacement_set_index);
     static const uint8_t reds[2][3] = {{32,0,0}, {24,0,0}};
-    return !memcmp(rgb+9, reds, sizeof(reds));
+    return slime ? owners.palette_9.replacement_set_index == 0 &&
+                   owners.palette_10.replacement_set_index == 1 :
+                   !memcmp(rgb+9, reds, sizeof(reds));
 }
 
 static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, int dragon)
@@ -94,10 +101,24 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
     /* Exclude the two-byte tail checksum. */
     if (csb_v1_dungeon_load_source_bytes(&dungeon, mini + TAIL, size - TAIL - 2))
         goto done;
-    if (dragon) {
+    if (dragon == 2) {
+        static uint8_t pixels[64*67];
+        CSB_V1_FmtownsItemDecodeReceipt rest, attack;
+        const uint8_t *group = csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1092, NULL, NULL, NULL);
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics, p->fmtowns_graphics_size,
+                588, pixels, sizeof(pixels), &rest) ||
+            !csb_v1_fmtowns_graphics_decode_item(graphics, p->fmtowns_graphics_size,
+                589, pixels, sizeof(pixels), &attack) ||
+            rest.width != 53 || rest.height != 64 ||
+            attack.width != 64 || attack.height != 67 ||
+            !group || group[4] != 1 || !creature_palette(&dungeon, palette, 1) ||
+            csb_v1_dungeon_f0162_get_square_first_object_pc34(
+                &dungeon, 5, 10, 16) != 0x1092) goto done;
+    } else if (dragon) {
         const uint8_t *group = csb_v1_dungeon_get_thing_record(
             &dungeon, 0x106a, NULL, NULL, NULL);
-        if (!group || group[4] != 24 || !dragon_palette(&dungeon, palette) ||
+        if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 9, ja ? 4 : 6, 18) != 0x106a) goto done;
     } else {
@@ -110,16 +131,42 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
     r->variant_id = p->variant_id = ja ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
     r->dungeon_handle = &dungeon;
     /* Face the placed dragon from one square away without changing it. */
-    r->current_level = dragon ? 9 : 2;
-    r->party_x = r->party_state.PartyMapX = dragon && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = dragon ? (ja ? 18 : 19) : 16;
-    r->party_dir = r->party_state.PartyDirection = dragon ? (ja ? 1 : 0) : 3;
+    r->current_level = dragon == 2 ? 5 : dragon ? 9 : 2;
+    r->party_x = r->party_state.PartyMapX = dragon == 2 ? 10 : dragon && ja ? 3 : 6;
+    r->party_y = r->party_state.PartyMapY = dragon == 2 ? 15 : dragon ? (ja ? 18 : 19) : 16;
+    r->party_dir = r->party_state.PartyDirection = dragon == 2 ? 2 : dragon ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
         !csb_v22_gl_viewport_draw(&viewport, p, r, palette, projection, frames[ja],
                                   sizeof(frames[ja]), W*4, &quads) || quads <= 0)
         goto done;
+    if (dragon == 2) {
+        int left = W, right = 0, top = H, bottom = 0, green = 0;
+        for (int y = 0; y < H; ++y) for (int x = W/3; x < 3*W/4; ++x) {
+            const uint8_t *c = frames[ja] + 4*(y*W+x);
+            if (c[1] > 35 && 100*c[1] > 118*c[0] && 100*c[1] > 115*c[2]) {
+                if (x < left) left = x;
+                if (x > right) right = x;
+                if (y < top) top = y;
+                if (y > bottom) bottom = y;
+                ++green;
+            }
+        }
+        printf("F31%c C01 green=%d bounds=%d,%d-%d,%d\n",
+               ja ? 'J' : 'E', green, left, top, right, bottom);
+        /* Tsugaru at (10,15,S) shows G588 green bounds 172..273,
+         * 94..221 in F31E and 174..275, 98..225 in F31J, after cropping
+         * the respective 448x272 viewports. Scale by viewport height. */
+        float scale = H / 272.0f;
+        int dx = ja ? 2 : 0, dy = ja ? 4 : 0;
+        ok = green > 10000 &&
+             fabsf(left - (W*0.5f + (172+dx-224)*scale)) < 8 &&
+             fabsf(right - (W*0.5f + (273+dx-224)*scale)) < 8 &&
+             fabsf(top - (94+dy)*scale) < 8 &&
+             fabsf(bottom - (221+dy)*scale) < 10;
+        goto done;
+    }
     /* Check the coals or the dragon's lower jaw and chest. */
     for (int y = H/2; y < H; ++y) for (int x = W/3; x < 2*W/3; ++x) {
         const uint8_t *rgb = frames[ja] + 4*(y*W+x);
@@ -169,7 +216,8 @@ int main(int argc, char **argv)
              size != prefix || csb_v1_fmtowns_cd_parse(image, size, &cd) ||
              !draw(image, &cd, 0, 0) || !draw(image, &cd, 1, 0) ||
              memcmp(frames[0], frames[1], sizeof(frames[0])) != 0 ||
-             !draw(image, &cd, 0, 1) || !draw(image, &cd, 1, 1);
+             !draw(image, &cd, 0, 1) || !draw(image, &cd, 1, 1) ||
+             !draw(image, &cd, 0, 2) || !draw(image, &cd, 1, 2);
     if (result) fprintf(stderr, "F31 MINI wall, Black Flame or Dragon check failed\n");
 done:
     free(image);
