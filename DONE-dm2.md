@@ -5478,3 +5478,6 @@ its RAW4 destination. The initial top frame is painted before the panel.
 The DOS GDAT test exercises all six D1/D2 top-frame routes. Center-frame
 jambs run in the initial pass, and D3 lateral jambs follow their separate
 pre-panel and post-panel flags.
+
+The DOS GDAT fixture also checks overlapping center D1/D2 top-frame and
+panel pixels, excluding side-jamb rectangles, to verify panel precedence.

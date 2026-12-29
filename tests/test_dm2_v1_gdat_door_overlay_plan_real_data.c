@@ -925,6 +925,55 @@ int main(void)
                 dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
                 goto fail;
             }
+            /* The center top frame precedes the panel in DRAW_DOOR.
+             * Check actual overlapping source pixels, excluding side jambs
+             * that may cover either image. */
+            if (tops[i].square == DM2_SQ_D1C || tops[i].square == DM2_SQ_D2C) {
+                int overlap = 0;
+                for (int y = 0; y < top->rect_height; ++y)
+                for (int x = 0; x < top->rect_width; ++x) {
+                    int dx = top->rect_x + x, dy = top->rect_y + y;
+                    uint8_t t;
+                    int covered = 0;
+                    if (dx < 0 || dy < 0 || dx >= DM2_VP_WIDTH ||
+                        dy >= DM2_VP_HEIGHT) continue;
+                    t = top->pixels[(top->source_y + y) * top->width +
+                                    top->source_x + x];
+                    if (t == (uint8_t)viewport.gdat_scene_colorkey) continue;
+                    for (int j = 0; j < commands.command_count; ++j) {
+                        const DM2_V1_GdatDoorOverlayM11Command *c = &commands.commands[j];
+                        int cx = dx - c->rect_x, cy = dy - c->rect_y;
+                        if ((c->kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
+                             c->kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) &&
+                            cx >= 0 && cy >= 0 && cx < c->rect_width &&
+                            cy < c->rect_height) covered = 1;
+                    }
+                    if (covered) continue;
+                    for (int j = 0; j < commands.command_count; ++j) {
+                        const DM2_V1_GdatDoorOverlayM11Command *p = &commands.commands[j];
+                        int px = dx - p->rect_x, py = dy - p->rect_y;
+                        uint8_t raw, expected, before;
+                        if (p->kind != DM2_V1_GDAT_DOOR_PANEL ||
+                            px < 0 || py < 0 || px >= p->source_width ||
+                            py >= p->source_height) continue;
+                        raw = p->pixels[(p->source_y + py) * p->width +
+                                        p->source_x + px];
+                        if (raw == (uint8_t)p->color_key) continue;
+                        expected = raw < 16 ? p->palette16[raw] : raw;
+                        before = t < 16 ? top->palette16[t] : t;
+                        if (expected == before) continue;
+                        ++overlap;
+                        if (framebuffer[dy * DM2_VP_WIDTH + dx] != expected) {
+                            dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                            goto fail;
+                        }
+                    }
+                }
+                if (!overlap) {
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
+            }
             dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
         }
     }
