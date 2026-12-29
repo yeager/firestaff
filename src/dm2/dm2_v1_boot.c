@@ -8580,6 +8580,38 @@ int dm2_v1_boot_gdat_door_overlay_m11_command_plan(
         &gfx->loader, door_plan, out_plan);
 }
 
+/* SKULLWIN/c_querydb.cpp:2447-2473 selects a different distance table
+ * and GRAPHICSSET conversion field while the viewport is moving. */
+static int dm2_v1_boot_door_temp_light(
+    DM2_V1_BootGraphicsDat *gfx, const DM2_V1_GdatDoorOverlayM11Command *command,
+    uint8_t light, const uint8_t **conversion, uint8_t *darkness)
+{
+    static const uint8_t moving_distance_darkness[] = {0u, 0u, 5u, 19u, 36u};
+    uint8_t distance = (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
+                        command->kind == DM2_V1_GDAT_DOOR_BUTTON ||
+                        command->kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+                        command->kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK)
+        ? command->draw_distance : 0u;
+    size_t size = 0u;
+    if (!gfx || light > 64u || distance >= sizeof(moving_distance_darkness))
+        return 0;
+    *conversion = dm2_v1_asset_load_typed_sized(&gfx->loader,
+        DM2_GDAT_CATEGORY_GRAPHICSSET, command->graphicsset_index,
+        DM2_GDAT_ENTRY_TYPE_RAW7, distance + (command->movement_active ? 9 : 0),
+        &size);
+    if (*conversion && size != 256u) return 0;
+    if (*conversion) {
+        *darkness = light;
+        return 1;
+    }
+    if (command->movement_active) {
+        *darkness = (uint8_t)(64u -
+            (((64u - moving_distance_darkness[distance]) * (64u - light)) >> 6));
+        return 1;
+    }
+    return dm2_v1_gdat_door_light_palette_darkness(light, distance, darkness);
+}
+
 int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
     DM2_V1_BootProfile *profile,
     uint8_t c_light_parameter,
@@ -8610,20 +8642,77 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
         uint8_t darkness;
         uint32_t hash = 2166136261u;
 
-        if (command->kind != DM2_V1_GDAT_DOOR_PANEL ||
-            command->light_palette == 0u) {
+        if (command->direct_scene_palette || command->direct_temp_palette) {
+            const uint8_t *conversion = NULL;
+            darkness = c_light_parameter;
+            if (command->direct_temp_palette &&
+                !dm2_v1_boot_door_temp_light(
+                    (DM2_V1_BootGraphicsDat *)profile->graphics_dat, command,
+                    c_light_parameter, &conversion, &darkness))
+                return 0;
+            for (unsigned p = 0u; p < 256u; ++p)
+                command->lit_palette256[p] = conversion ? conversion[p] : (uint8_t)p;
+            if (darkness &&
+                ((!table_loaded && !dm2_v1_boot_interface_action_table(profile, &table)) ||
+                 !dm2_v1_interface_action_table_remap_palette(&table,
+                     command->lit_palette256, 256u, darkness, -1, -1)))
+                return 0;
+            if (darkness) table_loaded = 1;
+            for (unsigned p = 0u; p < 256u; ++p) {
+                hash ^= command->lit_palette256[p];
+                hash *= 16777619u;
+            }
+            command->lit_palette256_hash = hash ? hash : 1u;
+            memcpy(command->palette16, command->lit_palette256, 16u);
+            hash = 2166136261u;
+            for (unsigned p = 0u; p < 16u; ++p) {
+                hash ^= command->palette16[p];
+                hash *= 16777619u;
+            }
+            command->palette_hash = hash ? hash : 1u;
+            command->palette_darkness = darkness;
+            command->palette_light_receipt_hash = c_light_receipt_hash;
+            command->palette_transform_hash = command->lit_palette256_hash;
+            command->selection_hash = dm2_v1_boot_packaged_capture_hash_step(
+                command->selection_hash, command->palette_transform_hash);
+            ++transformed;
             continue;
         }
-        if (!dm2_v1_gdat_door_light_palette_darkness(
-                c_light_parameter, command->light_palette, &darkness) ||
-            (!table_loaded &&
+        int top_frame = command->kind == DM2_V1_GDAT_DOOR_FRAME &&
+            command->rect_table_hash && command->rect_row_hash;
+        if (command->kind != DM2_V1_GDAT_DOOR_PANEL &&
+            command->kind != DM2_V1_GDAT_DOOR_BUTTON &&
+            command->kind != DM2_V1_GDAT_DOOR_OVERLAY_ORNATE &&
+            command->kind != DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK && !top_frame &&
+            command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
+            command->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
+            continue;
+        }
+        /* Top frames use DRAW_DUNGEON_GRAPHIC's direct _B073 mapping.
+         * Panels and jambs use QUERY_TEMP_PICST and its optional
+         * GRAPHICSSET conversion. Transparency is tested during the blit. */
+        DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
+        uint8_t distance = (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
+                            command->kind == DM2_V1_GDAT_DOOR_BUTTON ||
+                            command->kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+                            command->kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK)
+            ? command->draw_distance : 0u;
+        const uint8_t *conversion = NULL;
+        if (top_frame) darkness = c_light_parameter;
+        else if (!dm2_v1_boot_door_temp_light(gfx, command, c_light_parameter,
+                                               &conversion, &darkness))
+            return 0;
+        if (conversion) {
+            for (unsigned p = 0u; p < 16u; ++p)
+                command->palette16[p] = conversion[command->palette16[p]];
+        }
+        if ((darkness && !table_loaded &&
              !dm2_v1_boot_interface_action_table(profile, &table)) ||
-            !dm2_v1_interface_action_table_remap_palette(
-                &table, command->palette16, 16u, darkness,
-                command->color_key, -1)) {
+            (darkness && !dm2_v1_interface_action_table_remap_palette(
+                &table, command->palette16, 16u, darkness, -1, -1))) {
             return 0;
         }
-        table_loaded = 1;
+        if (darkness) table_loaded = 1;
         for (size_t p = 0u; p < sizeof(command->palette16); ++p) {
             hash = dm2_v1_boot_packaged_capture_hash_step(
                 hash, command->palette16[p]);
@@ -8632,7 +8721,7 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
         hash = dm2_v1_boot_packaged_capture_hash_step(
             2166136261u, c_light_receipt_hash);
         hash = dm2_v1_boot_packaged_capture_hash_step(
-            hash, command->light_palette);
+            hash, distance);
         hash = dm2_v1_boot_packaged_capture_hash_step(
             hash, c_light_parameter);
         hash = dm2_v1_boot_packaged_capture_hash_step(hash, darkness);

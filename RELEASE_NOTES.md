@@ -46,6 +46,14 @@
 - CSB Modern specializes dungeon shading to reduce scene-pass GPU work.
 
 - CSB Modern smooths the transition between nearby and distant torch scattering samples.
+- DM2 tracks saved-map changes in lighting and reads resumed empty cells from the saved map.
+- DM2 uses live saved-map records for interface target clearing and plain-floor transitions on resume.
+- DM2 applies source lighting to all 256 indices of upper door frames.
+- DM2 preserves direct palette indices in 8-bit door graphics.
+- DM2 draws the source-selected upper door frames at their original positions.
+- DM2 draws the player-tile door jambs and button before its panel.
+- DM2 draws rear door jambs over panels and validates each door's
+  graphics before accepting viewport input.
 - DM2 handles party-facing and inert floor actuators and matched inventory sensors.
 
 - CSB Modern tracks vertical actor movement in temporal reprojection and motion blur.
@@ -11427,3 +11435,11 @@ through $D1F6. Interactive native movement remains under verification.
 - CSB Modern keeps the floor intact when viewing an occupied stair
   from the side, matching the original D0C drawing path.
 - CSB Modern fits the near side-stair timber instead of showing sideways steps.
+### DM2 door color routing
+
+Direct-color door panels and side frames now use the source palette mapping
+for all 256 indices, including graphics-set conversions and distance light.
+Matched DOS moving-view comparisons remain outstanding.
+
+DM2 native 16-color door panels also use distance lighting and the selected
+graphics-set conversion when a live light receipt is available.

@@ -76,8 +76,24 @@ int dm2_v1_light_source_identity(
         h = hash_word(h, (uint32_t)in->dungeon->level_heights[map]);
         h = hash_word(h, (uint32_t)in->dungeon->level_offsets[map]);
     }
-    out->dungeon = hash_bytes(h, in->dungeon->raw_data,
-                              (size_t)in->dungeon->raw_size);
+    h = hash_bytes(h, in->dungeon->raw_data, (size_t)in->dungeon->raw_size);
+    if (in->saved_map) {
+        const DM2_V1_SksaveMapOwner *saved = in->saved_map;
+        if (!saved->valid || !saved->map_tiles || !saved->map_tiles_size ||
+            !saved->column_indices || !saved->ground_stack_links ||
+            saved->map_tiles_size > 1048576u || saved->column_index_count > 1048576u ||
+            saved->ground_stack_count > 1048576u) return 0;
+        h = hash_word(h, 0x534b53415645u);
+        h = hash_word(h, saved->map_tiles_size);
+        h = hash_bytes(h, saved->map_tiles, saved->map_tiles_size);
+        h = hash_word(h, saved->column_index_count);
+        for (size_t i = 0; i < saved->column_index_count; ++i)
+            h = hash_word(h, saved->column_indices[i]);
+        h = hash_word(h, saved->ground_stack_count);
+        for (size_t i = 0; i < saved->ground_stack_count; ++i)
+            h = hash_word(h, saved->ground_stack_links[i]);
+    }
+    out->dungeon = h;
 
     h = hash_word(HASH_START, 0x5245434f524453u);
     h = hash_word(h, (uint32_t)in->records->words_big_endian);

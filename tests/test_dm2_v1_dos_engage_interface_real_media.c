@@ -3,6 +3,8 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_skproject_core.h"
+#include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +26,229 @@ extern uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void);
 extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
+extern int dm2_v1_runtime_test_light_cell(int, int, int, int, int *, int *);
+extern int dm2_v1_runtime_test_saved_stone_prepass(int, int, int);
+extern int dm2_v1_runtime_test_saved_teleporter_detail(int, int, int);
+
+/* Resume uses the saved tile links, which can differ from the mounted dungeon. */
+static int test_resume_interface(const char *archive, int cross)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_RecordPoolSet *pools;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_EngageCommandRequest request = {0};
+    DM2_V1_EngageCommandReceipt receipt;
+    char save[1024];
+    int map = -1, x = -1, y = -1, old_dir, m, px, py, dir, count = 0, ok = 0;
+    const uint8_t *first = NULL;
+    const uint8_t *targets[1024];
+    uint16_t words[1024];
+    uint8_t *destination = NULL, *source = NULL;
+    int dest_map = -1, dest_x = -1, dest_y = -1;
+    int source_map = -1, source_x = -1, source_y = -1;
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "resume clear FAIL %d: %s\n", __LINE__, #c); goto done; } } while (0)
+    if (snprintf(save, sizeof(save), "%s::data/sksave3.bak", archive) >= (int)sizeof(save)) return 1;
+    CHECK(dm2_v1_boot_startup_launch_alloc(archive, &launch) && launch.profile);
+    CHECK(dm2_v1_boot_prepare_sksave_resume_path(&launch, save));
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    CHECK(candidate && candidate->sksave_map_owner_valid);
+    CHECK(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
+    CHECK(dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader));
+    CHECK(dm2_v1_runtime_get_party_pose(&m, &px, &py, &old_dir));
+    if (!cross) {
+        int tested = 0;
+        DM2_V1_SksaveMapOwner *owner = &candidate->sksave_map_owner;
+        for (int xx = 0; xx < dungeon->level_widths[3] && !tested; ++xx)
+        for (int yy = 0; yy < dungeon->level_heights[3] && !tested; ++yy) {
+            uint16_t root;
+            size_t offset = owner->map_tile_offsets[3] +
+                (size_t)xx * dungeon->level_heights[3] + yy;
+            int raw, first;
+            uint8_t before;
+            if (offset >= owner->map_tiles_size ||
+                !dm2_v1_sksave_map_owner_tile_record_link(owner, 3, xx, yy, &root) ||
+                root != 0xfffeu || (owner->map_tiles[offset] >> 5) > 1 ||
+                (owner->map_tiles[offset] & 0x10u)) continue;
+            before = owner->map_tiles[offset];
+            owner->map_tiles[offset] ^= 1u;
+            /* Ensure the saved value differs from the mounted source. */
+            if (owner->map_tiles[offset] == dm2_v1_dungeon_get_tile_raw(dungeon, 3, xx, yy))
+                owner->map_tiles[offset] ^= 2u;
+            CHECK(dm2_v1_runtime_test_light_cell(3, xx, yy, 1, &raw, &first));
+            CHECK(raw == owner->map_tiles[offset] && first == -1);
+            CHECK(dm2_v1_runtime_test_light_cell(3, xx, yy, 3, &raw, &first));
+            CHECK(!!dm2_v1_runtime_test_light_cell(3, xx, yy, 2, &raw, &first) ==
+                  ((owner->map_tiles[offset] >> 5) == 0));
+            CHECK(!dm2_v1_runtime_test_light_cell(3, xx, yy, 0, &raw, &first));
+            owner->map_tiles[offset] = before;
+            tested = 1;
+        }
+        CHECK(tested);
+        tested = 0;
+        for (int xx = 0; xx < dungeon->level_widths[3] && !tested; ++xx)
+        for (int yy = 0; yy < dungeon->level_heights[3] && !tested; ++yy) {
+            uint16_t root;
+            size_t offset = owner->map_tile_offsets[3] +
+                (size_t)xx * dungeon->level_heights[3] + yy;
+            int raw, first;
+            uint8_t before;
+            if (offset >= owner->map_tiles_size ||
+                (owner->map_tiles[offset] >> 5) != 0 ||
+                !dm2_v1_sksave_map_owner_tile_record_link(owner, 3, xx, yy, &root) ||
+                root == 0xfffeu ||
+                !dm2_v1_record_pool_address(pools, (int16_t)root)) continue;
+            before = owner->map_tiles[offset];
+            owner->map_tiles[offset] ^= 1u;
+            if (owner->map_tiles[offset] == dm2_v1_dungeon_get_tile_raw(dungeon, 3, xx, yy))
+                owner->map_tiles[offset] ^= 2u;
+            CHECK(dm2_v1_runtime_test_light_cell(3, xx, yy, 2, &raw, &first));
+            CHECK(raw == owner->map_tiles[offset] && first == root);
+            CHECK(!dm2_v1_runtime_test_light_cell(3, xx, yy, 1, &raw, &first));
+            owner->map_tiles[offset] = before;
+            tested = 1;
+        }
+        CHECK(tested);
+        tested = 0;
+        for (int map = 0; map < dungeon->level_count && !tested; ++map)
+        for (int xx = 0; xx < dungeon->level_widths[map] && !tested; ++xx)
+        for (int yy = 0; yy < dungeon->level_heights[map] && !tested; ++yy) {
+            uint16_t root;
+            size_t offset = owner->map_tile_offsets[map] +
+                (size_t)xx * dungeon->level_heights[map] + yy;
+            int raw, first;
+            uint8_t before;
+            if (offset >= owner->map_tiles_size ||
+                (owner->map_tiles[offset] >> 5) != 2 ||
+                !(owner->map_tiles[offset] & 8u) ||
+                !dm2_v1_sksave_map_owner_tile_record_link(owner, map, xx, yy, &root) ||
+                root == 0xfffeu ||
+                !dm2_v1_record_pool_address(pools, (int16_t)root)) continue;
+            before = owner->map_tiles[offset];
+            owner->map_tiles[offset] ^= 1u;
+            if (owner->map_tiles[offset] == dm2_v1_dungeon_get_tile_raw(dungeon, map, xx, yy))
+                owner->map_tiles[offset] ^= 2u;
+            CHECK(dm2_v1_runtime_test_light_cell(map, xx, yy, 3, &raw, &first));
+            CHECK(raw == owner->map_tiles[offset] && first == root);
+            CHECK(!dm2_v1_runtime_test_light_cell(map, xx, yy, 1, &raw, &first));
+            CHECK(dm2_v1_runtime_test_saved_stone_prepass(map, xx, yy));
+            owner->map_tiles[offset] = before;
+            tested = 1;
+        }
+        CHECK(tested);
+        tested = 0;
+        for (int map = 0; map < dungeon->level_count && !tested; ++map)
+        for (int xx = 0; xx < dungeon->level_widths[map] && !tested; ++xx)
+        for (int yy = 0; yy < dungeon->level_heights[map] && !tested; ++yy) {
+            uint16_t root, w2, w4;
+            const uint8_t *record;
+            size_t origin = owner->map_tile_offsets[map] +
+                (size_t)xx * dungeon->level_heights[map] + yy;
+            size_t dest;
+            int dm, dx, dy;
+            uint8_t origin_byte, dest_byte;
+            if (origin >= owner->map_tiles_size ||
+                (owner->map_tiles[origin] >> 5) != 5 ||
+                dm2_v1_runtime_test_saved_teleporter_detail(map, xx, yy) != 1 ||
+                !dm2_v1_sksave_map_owner_tile_record_link(owner, map, xx, yy, &root) ||
+                !(record = dm2_v1_record_pool_address(pools, (int16_t)root))) continue;
+            w2 = pools->source_words_big_endian
+                ? (uint16_t)(((uint16_t)record[2] << 8) | record[3])
+                : (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            w4 = pools->source_words_big_endian
+                ? (uint16_t)(((uint16_t)record[4] << 8) | record[5])
+                : (uint16_t)(record[4] | ((uint16_t)record[5] << 8));
+            dm = w4 >> 8; dx = w2 & 31; dy = (w2 >> 5) & 31;
+            if (dm >= dungeon->level_count || dx >= dungeon->level_widths[dm] ||
+                dy >= dungeon->level_heights[dm]) continue;
+            dest = owner->map_tile_offsets[dm] +
+                (size_t)dx * dungeon->level_heights[dm] + dy;
+            if (dest >= owner->map_tiles_size || dest == origin) continue;
+            dest_byte = owner->map_tiles[dest];
+            owner->map_tiles[dest] = 0;
+            CHECK(dm2_v1_runtime_test_saved_teleporter_detail(map, xx, yy) == 0);
+            owner->map_tiles[dest] = dest_byte;
+            origin_byte = owner->map_tiles[origin];
+            owner->map_tiles[origin] = 0;
+            CHECK(dm2_v1_runtime_test_saved_teleporter_detail(map, xx, yy) == -1);
+            owner->map_tiles[origin] = origin_byte;
+            tested = 1;
+        }
+        CHECK(tested);
+    }
+    for (int level = 0; level < dungeon->level_count; ++level)
+    for (int xx = 0; xx < dungeon->level_widths[level]; ++xx)
+    for (int yy = 0; yy < dungeon->level_heights[level]; ++yy) {
+        uint16_t link;
+        CHECK(dm2_v1_sksave_map_owner_tile_record_link(&candidate->sksave_map_owner,
+              level, xx, yy, &link));
+        for (int n = 0; link != 0xfffeu && n < 1024; ++n) {
+            int16_t next;
+            uint16_t word;
+            const uint8_t *record = dm2_v1_record_pool_address(pools, (int16_t)link);
+            if (!record) fprintf(stderr, "missing saved record %04x at %d/%d/%d\n", link, level, xx, yy);
+            CHECK(record);
+            CHECK(dm2_v1_record_pool_next_link(pools, (int16_t)link, &next));
+            word = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            if (dm2_v1_record_handle_pool((int16_t)link) == 2 &&
+                (word & 7u) == 3u && ((word >> 11) & 31u) == 15u) {
+                CHECK(count < 1024);
+                targets[count] = record;
+                words[count] = word;
+                ++count;
+                if (!first) { first = record; map = level; x = xx; y = yy; }
+            }
+            if (cross && dm2_v1_record_handle_pool((int16_t)link) == 2 &&
+                n == 0 && (uint16_t)next == 0xfffeu &&
+                (candidate->sksave_map_owner.map_tiles[
+                    candidate->sksave_map_owner.map_tile_offsets[level] +
+                    xx * dungeon->level_heights[level] + yy] >> 5) == 1) {
+                if (!destination) {
+                    destination = (uint8_t *)(uintptr_t)record;
+                    dest_map = level; dest_x = xx; dest_y = yy;
+                } else if (!source && level != dest_map) {
+                    source = (uint8_t *)(uintptr_t)record;
+                    source_map = level; source_x = xx; source_y = yy;
+                }
+            }
+            link = (uint16_t)next;
+        }
+    }
+    CHECK(first && count > 0);
+    if (cross) {
+        CHECK(destination && source);
+        map = source_map; x = source_x; y = source_y;
+        /* Seed the live saved records only. */
+        for (int i = 0; i < count; ++i)
+            ((uint8_t *)(uintptr_t)targets[i])[2] &= (uint8_t)~1u;
+        destination[2] = 3u; destination[3] = 15u << 3;
+        source[2] = 2u; source[3] = 16u << 3;
+    }
+    dm2_v1_runtime_set_position(map, x, y, old_dir);
+    if (cross) {
+        uint16_t root;
+        CHECK(dm2_v1_sksave_map_owner_tile_record_link(&candidate->sksave_map_owner, map, x, y, &root));
+        CHECK(dm2_v1_record_pool_address(pools, (int16_t)root) == source);
+        CHECK(source[2] == 2 && source[3] == 128);
+    }
+    request.hero_index = 0; request.hero_alive = 1; request.hero_hp = 1;
+    request.cmd.action_id = 54;
+    CHECK(dm2_v1_runtime_engage_command(&request, &receipt));
+    CHECK(!receipt.fail_closed && receipt.interface_loaded == cross);
+    if (!cross) for (int i = 0; i < count; ++i)
+        CHECK((uint16_t)(targets[i][2] | ((uint16_t)targets[i][3] << 8)) ==
+              (uint16_t)(words[i] & ~1u));
+    CHECK(dm2_v1_runtime_get_party_pose(&m, &px, &py, &dir));
+    CHECK(m == (cross ? dest_map : map) && px == (cross ? dest_x : x) &&
+          py == (cross ? dest_y : y) && dir == old_dir);
+    puts("PASS: resumed interface uses saved DB2 targets and tile links");
+    ok = 1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok ? 0 : 1;
+#undef CHECK
+}
 
 int main(int argc, char **argv)
 {
@@ -39,6 +264,8 @@ int main(int argc, char **argv)
     int menu = -1, ok = 0, x, y;
 #define REQUIRE(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); goto done; } } while (0)
     if (!archive) return 77;
+    if (argc > 1 && strcmp(argv[1], "resume-clear") == 0) return test_resume_interface(archive, 0);
+    if (argc > 1 && strcmp(argv[1], "resume-cross") == 0) return test_resume_interface(archive, 1);
     REQUIRE(dm2_v1_boot_startup_launch_alloc(archive, &launch) && launch.profile);
     REQUIRE(dm2_v1_boot_load_new_dungeon(launch.profile, &load));
     REQUIRE(dm2_v1_boot_prepare_new_game_world(launch.profile));

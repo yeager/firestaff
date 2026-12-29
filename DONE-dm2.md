@@ -5459,3 +5459,164 @@ DOS GDAT checks cover both opening directions, four door states and movement
 remapping at all six lateral squares. A live viewport fixture consumes a
 partially clipped split door. Fully clipped halves retain a source receipt
 without drawing pixels. Matched DOS output remains unverified.
+
+The viewport now composites the rear door jambs after the panel and overlays
+as called by SKULLWIN/c_gui_vp.cpp::DM2_DRAW_DOOR. A DOS GDAT pixel test
+checks overlapping jamb and panel pixels. Frame evidence now authenticates
+each consumed door command rather than relying on the last door's indices.
+Retail DOS and French door-control tests verify the resulting clickable
+frame. Matched emulator captures remain necessary for full visual parity.
+
+The player-tile DRAW_DOOR call in SKULLWIN/c_gui_vp.cpp passes frame flags
+6 before the panel. Its viewport route now includes the source jambs and
+default button in that pre-panel pass. The DOS GDAT fixture verifies their
+consumption alongside the panel, including movement selection.
+
+The source-scheduled top frame now uses table1d6efd and table1d6f0b
+from SKULLWIN/dm2data.cpp and binds the selected GRAPHICSSET image to
+its RAW4 destination. The initial top frame is painted before the panel.
+The DOS GDAT test exercises all six D1/D2 top-frame routes. Center-frame
+jambs run in the initial pass, and D3 lateral jambs follow their separate
+pre-panel and post-panel flags.
+
+The DOS GDAT fixture also checks overlapping center D1/D2 top-frame and
+panel pixels, excluding side-jamb rectangles, to verify panel precedence.
+
+Door materials now use the shared source-aware image palette reader.
+The DOS GDAT fixture verifies that all six 8-bit top frames retain identity
+indices instead of interpreting the end of the image as a local palette.
+The focused door suite passes 20 tests.
+
+The PC C8 top-frame path now consumes a full 256-entry source light map.
+The lighting test compares every index at six light levels with the source
+action-table calculation, and the DOS frame fixture checks map consumption.
+Frames retain base indices when the live light receipt is unavailable.
+This does not establish matched moving-view or platform-wide lighting.
+
+## Direct-color door palette routing
+
+The C8 door panel and side-jamb paths now retain a full 256-index light
+mapping through the blit. Panel distance controls the source darkness
+calculation; QUERY_TEMP_PICST also selects the active GRAPHICSSET/RAW7
+conversion before the interface action table. The PC source-table test
+checks all indices at each distance and light level, including the
+graphics-set conversion rows present in the DOS data. The focused door and
+lighting selection passed 21/21 tests locally.
+
+Native C4 door panels now apply the source distance and graphics-set
+conversion before the interface light mapping. The DOS source-table test
+covers 16 local entries at four distances and six light levels, including
+a graphics set with conversion rows. The expanded 21-test selection passed.
+When a live light receipt is absent, native panels retain the existing
+base-palette path.
+
+Native C4 side jambs now use QUERY_TEMP_PICST's distance-zero conversion
+and live light mapping. The source-table test covers both jamb directions
+and the focused door selection passed 21/21.
+
+Bound native C4 upper door frames now use DRAW_DUNGEON_GRAPHIC's direct
+light mapping without a GRAPHICSSET conversion. The source-table test
+covers the direct frame route separately from temporary panel and jamb
+routes. The expanded door selection passed 21/21.
+
+Default door buttons now bind the source view distance for
+DRAW_DEFAULT_DOOR_BUTTON's QUERY_TEMP_PICST palette conversion and light.
+The renderer consumes full C8 mappings for default buttons and retains
+the custom wall-button route. Source-table checks cover C4 and C8
+distance/light combinations. The expanded door selection passed 21/21.
+
+Door QUERY_TEMP_PICST lighting now follows SKProject's moving-view
+distance table and selects GRAPHICSSET/RAW7 at distance + 9 during motion.
+When a conversion exists, the source uses the live light parameter directly.
+The PC source-table test covers stationary and moving C4/C8 routes at six
+light levels. The expanded 21-test selection passed. Matched DOS motion
+captures and conversion rows absent from the installed media remain unverified.
+
+Default ornate and destroyed-door overlays now bind source distance and
+consume the same stationary or moving QUERY_TEMP_PICST palette routes as
+their source calls. The PC source-table test covers both overlay kinds in
+C4 and C8. The 21-test door selection passed. Exact composite ordering
+and motion still require matched DOS captures.
+
+## Authentic DOS light-command XP
+
+The DOS EN hand-row census found one action-6 row, two action-38 rows
+and no action-39 rows. All three available rows have positive field-9 XP.
+The live hand test now executes available actions 6 and 38 without
+overriding their CMDSTR XP, checks the receipt against the mounted row
+and verifies the hero's experience changes. The separate injected-XP
+and queue-rollback checks remain. Natural play and an authentic action-39
+hand row remain unverified.
+
+## Authentic DOS minion destination hand command
+
+The DOS media fixture now executes action 44 with its mounted CMDSTR field 9
+and verifies the live destination word against the party's map and coordinates.
+It checks the source XP result and retains the separate injected-XP and
+out-of-bounds tests. The hand menu slot is resolved again after dispatch.
+Natural acquisition and selection of the map during play remain unverified.
+
+## Resumed DOS interface target clearing
+
+The interface command now reads saved tile links for resumed games when
+locating a subtype-15 marker and clearing target flags. The DOS SKSAVE3
+fixture checks every active saved target word and confirms the party remains
+in place. A separate seeded saved-map fixture verifies subtype-16 movement
+between plain floors on different maps. Floor planning reads saved tile links
+and tile values. Natural command selection and additional interactions remain open.
+The resumed step fixture now seeds the saved DB3 owner and checks rejection
+of an unsupported sensor type after verifying arrival and departure timers.
+
+## Resumed lighting source ownership
+
+The light identity now includes saved tile bytes, column indices and ground
+links. The source walk reads saved cells and admits differing empty wall and
+floor cells. It rejects differing cells requiring mounted-dungeon receipt
+helpers. The light identity test covers mutations of each saved array, and
+the DOS resume fixture verifies saved-cell reads and strict rejection.
+Complete saved-map light walks still require matched original captures.
+
+## Resumed empty-floor lighting receipts
+
+The flags-4 no-record floor receipt now consumes the resolved tile and
+record link from the active map owner. Differing saved class-0 cells can
+therefore use the same source calculation. The DOS resume fixture checks
+the class restriction and the light-ops test compares direct receipts
+with mounted-media receipts. Four focused tests passed. Changed
+record-bearing cells and matched full light walks remain unverified.
+
+The flags-4 floor record walk now accepts the live saved record pools.
+The media test compares the pool and mounted receipts and changes a
+temporary pool link and ornament field to verify ownership. The DOS
+resume fixture checks admission of saved class-0 records. Other lighting
+branches and complete matched light walks remain open.
+
+The flags-4 class-1 summary now validates the saved record chain rather
+than the mounted chain. The media test compares both receipts and rejects
+a deliberately broken temporary link. Other class summaries remain pending.
+
+The flags-4 stone-room summary now resolves its record prefix from the
+saved pool. Across the installed FM Towns maps, the light-ops test compares
+eligible class-2 summaries and rejects a temporary self-link. The focused
+DOS resume tests also pass. Directional flags-3 and remaining record
+summaries still require saved-owner verification.
+
+The flags-3 class-2 empty and class-5 stone-room paths now use saved
+pool summaries on resume. The DOS fixture checks saved class admission,
+and the FM Towns media test compares class-2 pooled summaries. The
+special class-5 sensor/creature fallback and other flags-3 record paths
+still need saved-owner receipts.
+
+Flags-3 class-2 record prefixes now feed the saved summary and prepass.
+The DOS resume fixture verifies a changed saved cell through the actual
+prepass. Non-teleporter summaries derive the absence of teleporter detail
+from the resolved tile type. Full matched light walks remain unverified.
+
+Resumed teleporter prepasses now query the saved origin and destination
+tiles and live record pools. The DOS fixture changes each tile temporarily
+and checks the missing-origin and missing-destination results. Four
+focused tests pass. Matched moving-view lighting remains unverified.
+
+The resumed flags-3 class-1 summary now reads actuator and text chains
+from the live pool. The media test compares both summary types against
+mounted receipts and checks rejection of a broken link.

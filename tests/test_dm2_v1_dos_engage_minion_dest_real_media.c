@@ -84,6 +84,53 @@ int main(void)
         dm2_v1_runtime_test_minion_dest_bounds(0);
         REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
     }
+    /* The hand command uses the live party pose (SKProject c_engage.cpp:570).
+     * Exercise the mounted CMDSTR field before the separate injected-XP case. */
+    {
+        uint8_t cls1, cls2;
+        DM2_V1_SkprojectQueryCls1Receipt r1;
+        DM2_V1_SkprojectQueryCls2Receipt r2;
+        DM2_V1_CmdstrEntryReceipt field = {0};
+        const uint8_t *record = dm2_v1_record_pool_address(pools, selected_item);
+        int map, x, y, dir, row = -1, xp = 0;
+        REQUIRE(record);
+        REQUIRE(dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir));
+        REQUIRE(dm2_v1_skproject_query_cls1_from_record_ex(selected_item, pools, &cls1, &r1));
+        REQUIRE(dm2_v1_skproject_query_cls2_from_record(selected_item, pools, &cls2, &r2));
+        for (int cmd = 8; cmd < 12; ++cmd) {
+            if (dm2_v1_query_cmdstr_entry_receipt(loader, cls1, cls2, cmd, 2, &field) &&
+                field.found && field.value == 44) {
+                REQUIRE(row == -1);
+                row = cmd;
+            }
+        }
+        REQUIRE(row >= 0);
+        memset(&field, 0, sizeof(field));
+        if (dm2_v1_query_cmdstr_entry_receipt(loader, cls1, cls2, row, 9, &field) && field.found)
+            xp = field.value;
+        {
+            int success = dm2_v1_runtime_proceed_hand_command(menu, &receipt);
+            if (!success) fprintf(stderr, "destination receipt fail_closed=%d set=%d xp=%d cooldown=%d\n",
+                receipt.fail_closed, receipt.minion_dest_set, receipt.skill_exp_gained,
+                receipt.hand_cooldown_delay);
+            REQUIRE(success);
+        }
+        REQUIRE(receipt.minion_dest_set && !receipt.fail_closed && receipt.skill_exp_gained == xp);
+        /* DOS records store words little-endian. Destination packs X, Y, map. */
+        REQUIRE((record[6] | (record[7] << 8)) ==
+                ((x & 31) | ((y & 31) << 5) | ((map & 63) << 10)));
+        for (int skill = 0; skill < 20; ++skill) {
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, skill, &after));
+            if (after > before[skill]) ++changed;
+            before[skill] = after;
+        }
+        REQUIRE(xp > 0 ? changed > 0 : changed == 0);
+        changed = 0;
+        printf("Retail minion destination CMDSTR %d XP %d\n", row, xp);
+        REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
+        menu = dm2_v1_runtime_test_hand_menu_slot(0, 0, 44);
+        REQUIRE(menu >= 0);
+    }
     dm2_v1_runtime_test_minion_skill_exp(12);
     REQUIRE(dm2_v1_runtime_proceed_hand_command(menu, &receipt));
     REQUIRE(receipt.minion_dest_set && !receipt.fail_closed);

@@ -6137,16 +6137,24 @@ Verify interface transitions on actuator-bearing squares and resumed
 mutable-map ownership. Subtype-15 flag clearing and subtype-16 plain-floor
 cross-map movement are covered by seeded DOS tests. Verify a naturally
 encountered interface command in DOS play.
+Resumed subtype-15 clearing and subtype-16 plain-floor movement now read
+saved tile links. Verify natural command selection and additional actuator
+and creature interactions on resumed maps.
 
 ## Remaining SET_MINION_DESTINATION verification
 
 Verify the command through naturally encountered map items and compare
 live map selection with the reference. The seeded DOS test covers
-bounded destination updates and rejection.
+bounded destination updates and rejection, plus the mounted CMDSTR XP and
+the live party-pose destination word. Natural map acquisition remains open.
 
-Verify action 39 light XP through an authentic hand row and exercise
-these skill awards during natural play. Seeded tests do not establish
-all retail command rows or saved-map dynamic lighting.
+The installed DOS EN hand-row census contains no action 39 row. Verify
+action 39 through another authentic edition if one provides it, and
+exercise light XP during natural play. DOS EN actions 6 and 38 now pass
+through real hand rows with their source XP values. Saved-map dynamic
+lighting now includes mutable tile/link identity and reads simple empty cells
+from the saved owner. Verify full saved-map light walks and source receipt
+helpers for changed record-bearing cells against original captures.
 
 Verify same-pass door occlusion in matched authentic DOS poses. Complete
 side-cell post-leaf frame masks and missile-only slot ordering. The
@@ -6168,5 +6176,11 @@ transactions are covered; other actuator and creature interactions remain open.
 
 Compare lateral D1–D3 doors, moving views and overlapping objects against
 matched DOS emulator captures. The source-table and local GDAT binding tests
-cover panel and jamb selection, but exact top-frame placement and same-pass
-occlusion remain unverified.
+cover panel and jamb selection and overlapping jamb pixels. Compare complete
+frame placement and same-pass occlusion with matched DOS emulator captures.
+Verify the player-tile pre-panel frame pass against matched DOS captures.
+Verify initial and final frame passes against matched DOS captures, including
+static object occlusion and moving-view lighting.
+Compare direct 256-color door panel, side-jamb and top-frame lighting
+against matched DOS captures. Source-table tests cover all indices and
+selected graphics-set conversions. Matched moving views remain open.

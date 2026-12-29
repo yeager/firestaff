@@ -52,6 +52,7 @@
  */
 
 #include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_skproject_core.h"
 #include "dm2_v1_caii_source_owner.h"
 #include "dm2_v1_world_model.h"
@@ -6933,15 +6934,24 @@ int dm2_v1_dungeon_stone_room_input_receipt(const DM2_V1_DungeonData *d,int leve
 int dm2_v1_dungeon_stone_room_base_cell(const DM2_V1_StoneRoomInputReceipt *in,DM2_V1_StoneRoomBaseCellReceipt *out){if(!out)return 0;
     memset(out,0,sizeof(*out));if(!in||!in->valid)return 0;out->w2=in->tile_w2;out->w0=(uint8_t)(in->tile_w2>>5);memset(out->w6,0xff,sizeof(out->w6));out->valid=1;return 1;}
 
-int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
-    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
-    int level, int x, int y, uint32_t tick, int direction,
+static uint16_t dm2_v1_c_light_owner_word(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const uint8_t *p)
+{
+    if (!pools) return dm2_v1_dungeon_read_record_u16(d, p);
+    return pools->source_words_big_endian ?
+        (uint16_t)(((uint16_t)p[0] << 8) | p[1]) :
+        (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
+}
+
+static int dm2_v1_c_light_stone_room_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, int direction,
     DM2_V1_CLightStoneRoomReceipt *out)
 {
     DM2_V1_QueryOrnateAnimFrameReceipt animation;
     uint16_t graphicsset_word = 0u;
-    int raw;
-    int first;
     int graphicsset;
     unsigned raw_class;
     unsigned first_type = DM2_THING_TYPE_COUNT;
@@ -6951,8 +6961,9 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!d || !loader || !loader->loaded) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
+    if (level < 0 || x < 0 || y < 0 || raw > 0xff || first < -1 ||
+        first > 0xffff || (pools && (!pools->valid ||
+        !pools->record_graph_complete || d->g1_w0_chains_disabled))) return 0;
     raw_class = raw < 0 ? DM2_THING_TYPE_COUNT : (unsigned)raw >> 5;
     if (first >= 0) first_type = ((unsigned)first >> 10) & 0x0fu;
     /* SKProject c_gui_vp.cpp::DM2_SUMMARIZE_STONE_ROOM:2497-3100:
@@ -6994,7 +7005,7 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
         if (summary_root != DM2_THING_END_MARKER &&
             (((summary_root >> 10) & 0x0fu) <= 3u)) {
             uint16_t link = summary_root;
-            if (!dm2_v1_dungeon_record_list_traversal_allowed(d)) return 0;
+            if (!pools && !dm2_v1_dungeon_record_list_traversal_allowed(d)) return 0;
             while (link != DM2_THING_END_MARKER) {
                 const uint8_t *record;
                 uint16_t next;
@@ -7002,13 +7013,18 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 int size = 0;
                 if (type >= 4) break;
                 if (type > 3 || ++length > 256u) return 0;
-                record = dm2_v1_dungeon_get_thing_record(
-                    d, link, &type, NULL, &size);
+                if (pools) {
+                    size = pools->pools[type].record_size;
+                    record = dm2_v1_record_pool_address(pools, (int16_t)link);
+                } else {
+                    record = dm2_v1_dungeon_get_thing_record(
+                        d, link, &type, NULL, &size);
+                }
                 if (!record || type > 3 || size < 2) return 0;
                 if (type == 2) {
                     uint16_t word2;
                     if (size < 4) return 0;
-                    word2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
+                    word2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
                     if ((word2 & 0x0006u) == 0x0002u) {
                         unsigned ext_usage = (word2 >> 8) & 0x1fu;
                         uint8_t ornament = (uint8_t)(word2 >> 3);
@@ -7061,8 +7077,8 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                     unsigned subtype;
                     int floor_count;
                     if (size < 6) return 0;
-                    word2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
-                    word4 = dm2_v1_dungeon_read_record_u16(d, record + 4);
+                    word2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
+                    word4 = dm2_v1_c_light_owner_word(d, pools, record + 4);
                     active_status = word4 & 1u;
                     ordinal = word4 >> 12;
                     if (ordinal != 0u) {
@@ -7116,7 +7132,15 @@ int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 }
 next_class2_ornament:
                 {
-                    int next_link = dm2_v1_dungeon_get_next_thing(d, link);
+                    int next_link;
+                    if (pools) {
+                        int16_t pool_next;
+                        if (!dm2_v1_record_pool_next_link(pools, (int16_t)link,
+                                                         &pool_next)) return 0;
+                        next_link = (uint16_t)pool_next;
+                    } else {
+                        next_link = dm2_v1_dungeon_get_next_thing(d, link);
+                    }
                     if (next_link < 0 || next_link == (int)link) return 0;
                     next = (uint16_t)next_link;
                 }
@@ -7170,6 +7194,30 @@ next_class2_ornament:
     out->ornament_source_hash = animation.receipt_hash;
     out->valid = 1;
     return 1;
+}
+
+int dm2_v1_c_light_stone_room_pool_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, int direction,
+    DM2_V1_CLightStoneRoomReceipt *out)
+{
+    if (!pools) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return dm2_v1_c_light_stone_room_receipt(d, pools, loader, level, x, y,
+                                            raw, first, tick, direction, out);
+}
+
+int dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
+    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
+    int level, int x, int y, uint32_t tick, int direction,
+    DM2_V1_CLightStoneRoomReceipt *out)
+{
+    return dm2_v1_c_light_stone_room_receipt(d, NULL, loader, level, x, y,
+        dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), tick, direction, out);
 }
 
 int dm2_v1_dungeon_c_light_stone_room_receipt(
@@ -7801,31 +7849,36 @@ int dm2_v1_dungeon_c_light_class5_sensor_creature_receipt(
     return 1;
 }
 
-int dm2_v1_dungeon_c_light_class1_floor_actuator_receipt(
-    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
-    int level, int x, int y, DM2_V1_CLightStoneRoomReceipt *out)
+static int dm2_v1_c_light_class1_floor_actuator_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y, int raw, int first_value,
+    DM2_V1_CLightStoneRoomReceipt *out)
 {
     const uint8_t *record;
     uint8_t floor_list[16];
     uint16_t first, link, sensor_word, control_word, graphics_word = 0u;
-    int type, index, size, raw, graphicsset, floor_count, ordinal = 0;
+    int type, index, size, graphicsset, floor_count, ordinal = 0;
     unsigned length = 0u;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!d || !loader || !loader->loaded) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = (uint16_t)dm2_v1_dungeon_get_first_thing(d, level, x, y);
+    first = (uint16_t)first_value;
     if (raw != 0x30 || ((first >> 10) & 0x0fu) != 3u) return 0;
     link = first;
     while (link != DM2_THING_END_MARKER) {
         if (++length > 4u) return 0;
-        record = dm2_v1_dungeon_get_thing_record(d, link,
-                                                   &type, &index, &size);
+        if (pools) {
+            type = (link >> 10) & 0x0f;
+            size = pools->pools[type].record_size;
+            record = dm2_v1_record_pool_address(pools, (int16_t)link);
+        } else {
+            record = dm2_v1_dungeon_get_thing_record(d, link, &type, &index, &size);
+        }
         if (!record || size < 2) return 0;
         if (type == 3) {
             if (size < 6) return 0;
-            sensor_word = dm2_v1_dungeon_read_record_u16(d, record + 2);
-            control_word = dm2_v1_dungeon_read_record_u16(d, record + 4);
+            sensor_word = dm2_v1_c_light_owner_word(d, pools, record + 2);
+            control_word = dm2_v1_c_light_owner_word(d, pools, record + 4);
             if ((sensor_word & 0x7fu) == 3u &&
                 (control_word >> 12) == 0u) {
                 /* GET_FLOOR_DECORATION_OF_ACTUATOR returns FF. */
@@ -7836,12 +7889,12 @@ int dm2_v1_dungeon_c_light_class1_floor_actuator_receipt(
             } else return 0;
         } else if (type == 2) {
             if (size < 4 ||
-                (dm2_v1_dungeon_read_record_u16(d, record + 2) & 6u) != 2u ||
-                ((dm2_v1_dungeon_read_record_u16(d, record + 2) >> 8) &
+                (dm2_v1_c_light_owner_word(d, pools, record + 2) & 6u) != 2u ||
+                ((dm2_v1_c_light_owner_word(d, pools, record + 2) >> 8) &
                  0x1fu) != 24u) return 0;
             /* skguivwp.cpp:2957-3052: selector 24 leaves word 5. */
         } else if (type != 10 || length != 2u) return 0;
-        link = dm2_v1_dungeon_read_record_u16(d, record);
+        link = dm2_v1_c_light_owner_word(d, pools, record);
     }
     if (ordinal <= 0 || length > 3u) return 0;
     graphicsset = dm2_v1_dungeon_get_map_graphics_style(d, level);
@@ -7865,22 +7918,21 @@ int dm2_v1_dungeon_c_light_class1_floor_actuator_receipt(
     return 1;
 }
 
-int dm2_v1_dungeon_c_light_class1_text_decoration_receipt(
-    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
-    int level, int x, int y, uint32_t tick,
+static int dm2_v1_c_light_class1_text_decoration_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick,
     DM2_V1_CLightStoneRoomReceipt *out)
 {
     uint16_t link;
     uint16_t graphics_word = 0u;
-    int raw, first, graphicsset;
+    int graphicsset;
     unsigned count = 0u;
     int found_ext10 = 0;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!d || !loader || !loader->loaded ||
-        !dm2_v1_dungeon_record_list_traversal_allowed(d)) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
+        (!pools && !dm2_v1_dungeon_record_list_traversal_allowed(d))) return 0;
     if (raw != 0x30 || first < 0 ||
         ((unsigned)first >> 10 & 0x0fu) != 2u) return 0;
     graphicsset = dm2_v1_dungeon_get_map_graphics_style(d, level);
@@ -7914,10 +7966,15 @@ int dm2_v1_dungeon_c_light_class1_text_decoration_receipt(
         uint16_t word;
         int type = -1, size = 0;
         if (++count > 32u) return 0;
-        record = dm2_v1_dungeon_get_thing_record(
-            d, link, &type, NULL, &size);
+        if (pools) {
+            type = (link >> 10) & 0x0f;
+            size = pools->pools[type].record_size;
+            record = dm2_v1_record_pool_address(pools, (int16_t)link);
+        } else {
+            record = dm2_v1_dungeon_get_thing_record(d, link, &type, NULL, &size);
+        }
         if (!record || type != 2 || size < 4) return 0;
-        word = dm2_v1_dungeon_read_record_u16(d, record + 2);
+        word = dm2_v1_c_light_owner_word(d, pools, record + 2);
         if ((word & 6u) == 2u) {
             unsigned ext_usage = (word >> 8) & 0x1fu;
             /* SKProject skguivwp.cpp::DM2_SUMMARIZE_STONE_ROOM: DB2
@@ -7939,7 +7996,15 @@ int dm2_v1_dungeon_c_light_class1_text_decoration_receipt(
             }
         }
         {
-            int next = dm2_v1_dungeon_get_next_thing(d, link);
+            int next;
+            if (pools) {
+                int16_t pool_next;
+                if (!dm2_v1_record_pool_next_link(pools, (int16_t)link, &pool_next))
+                    return 0;
+                next = (uint16_t)pool_next;
+            } else {
+                next = dm2_v1_dungeon_get_next_thing(d, link);
+            }
             if (next < 0 || next == (int)link) return 0;
             link = (uint16_t)next;
         }
@@ -7955,31 +8020,79 @@ int dm2_v1_dungeon_c_light_class1_text_decoration_receipt(
     return 1;
 }
 
-int dm2_v1_dungeon_c_light_class1_flags4_receipt(
-    const DM2_V1_DungeonData *d, int level, int x, int y,
+int dm2_v1_dungeon_c_light_class1_floor_actuator_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
+    int level, int x, int y, DM2_V1_CLightStoneRoomReceipt *out)
+{
+    return dm2_v1_c_light_class1_floor_actuator_receipt(d, NULL, loader,
+        level, x, y, dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), out);
+}
+
+int dm2_v1_dungeon_c_light_class1_text_decoration_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
+    int level, int x, int y, uint32_t tick, DM2_V1_CLightStoneRoomReceipt *out)
+{
+    return dm2_v1_c_light_class1_text_decoration_receipt(d, NULL, loader,
+        level, x, y, dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), tick, out);
+}
+
+int dm2_v1_c_light_class1_flags3_pool_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, DM2_V1_CLightStoneRoomReceipt *out)
+{
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!d || !pools || !pools->valid || !pools->record_graph_complete ||
+        level < 0 || x < 0 || y < 0 || raw != 0x30 || first < 0 || first > 0xffff)
+        return 0;
+    if (((first >> 10) & 0x0f) == 3)
+        return dm2_v1_c_light_class1_floor_actuator_receipt(
+            d, pools, loader, level, x, y, raw, first, out);
+    if (((first >> 10) & 0x0f) == 2)
+        return dm2_v1_c_light_class1_text_decoration_receipt(
+            d, pools, loader, level, x, y, raw, first, tick, out);
+    return 0;
+}
+
+static int dm2_v1_c_light_class1_flags4_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    int level, int x, int y, int raw, int first,
     DM2_V1_CLightStoneRoomReceipt *out)
 {
     uint16_t link;
-    int raw, first;
     unsigned length = 0u;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!d) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
-    if (raw != 0x30 || first < -1) return 0;
+    if ((!d && !pools) || (pools && (!pools->valid || !pools->record_graph_complete)) ||
+        level < 0 || x < 0 || y < 0 || raw != 0x30 || first < -1 ||
+        first > 0xffff) return 0;
     link = first < 0 ? DM2_THING_END_MARKER : (uint16_t)first;
     while (link != DM2_THING_END_MARKER) {
         const uint8_t *record;
         int type, index, size;
         if (++length > 256u) return 0;
         type = (link >> 10) & 0x0fu;
-        record = dm2_v1_dungeon_get_thing_record(d, link,
-                                                   &type, &index, &size);
+        if (pools) {
+            size = pools->pools[type].record_size;
+            record = dm2_v1_record_pool_address(pools, (int16_t)link);
+        } else {
+            record = dm2_v1_dungeon_get_thing_record(d, link,
+                                                     &type, &index, &size);
+        }
         if (!record || size < 2) return 0;
         /* skguivwp.cpp:2878-3080 stops at the first class above DB3. */
         if (type > 3) break;
-        link = dm2_v1_dungeon_read_record_u16(d, record);
+        if (pools) {
+            int16_t next;
+            if (!dm2_v1_record_pool_next_link(pools, (int16_t)link, &next))
+                return 0;
+            link = (uint16_t)next;
+        } else {
+            link = dm2_v1_dungeon_read_record_u16(d, record);
+        }
     }
     /* skguivwp.cpp:2555-2560 stores class 1 before scanning records.
      * sklight.cpp:231-435 does not consume its ornament under flags 4. */
@@ -7992,6 +8105,23 @@ int dm2_v1_dungeon_c_light_class1_flags4_receipt(
                              (uint16_t)first;
     out->valid = 1;
     return 1;
+}
+
+int dm2_v1_c_light_class1_flags4_pool_receipt(
+    const DM2_V1_RecordPoolSet *pools, int level, int x, int y,
+    int raw, int first, DM2_V1_CLightStoneRoomReceipt *out)
+{
+    return dm2_v1_c_light_class1_flags4_receipt(NULL, pools, level, x, y,
+                                                raw, first, out);
+}
+
+int dm2_v1_dungeon_c_light_class1_flags4_receipt(
+    const DM2_V1_DungeonData *d, int level, int x, int y,
+    DM2_V1_CLightStoneRoomReceipt *out)
+{
+    return dm2_v1_c_light_class1_flags4_receipt(d, NULL, level, x, y,
+        dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), out);
 }
 
 int dm2_v1_dungeon_c_light_tile_ornament_receipt(
@@ -8089,19 +8219,13 @@ int dm2_v1_dungeon_c_light_teleporter_ornament_receipt(
     return 1;
 }
 
-int dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
-    const DM2_V1_DungeonData *d, int level, int x, int y,
+int dm2_v1_c_light_flags4_no_record_floor_receipt(
+    int level, int x, int y, int raw, int first,
     DM2_V1_CLightFlags4FloorReceipt *out)
 {
-    int raw;
-    int first;
-
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!d) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
-    if (raw < 0 || raw > 0xff || ((unsigned)raw >> 5) != 0u ||
+    if (level < 0 || x < 0 || y < 0 || raw < 0 || raw > 0xff || ((unsigned)raw >> 5) != 0u ||
         first != -1) return 0;
 
     /* SKProject skguivwp.cpp::DM2_SUMMARIZE_STONE_ROOM initializes summary
@@ -8117,6 +8241,19 @@ int dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
     out->contributes_light = 0u;
     out->valid = 1;
     return 1;
+}
+
+int dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
+    const DM2_V1_DungeonData *d, int level, int x, int y,
+    DM2_V1_CLightFlags4FloorReceipt *out)
+{
+    if (!d) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return dm2_v1_c_light_flags4_no_record_floor_receipt(level, x, y,
+        dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), out);
 }
 
 static int dm2_v1_c_light_floor_frame(
@@ -8148,13 +8285,12 @@ static int dm2_v1_c_light_floor_frame(
     return *out_hash != 0u;
 }
 
-int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
-    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
-    int level, int x, int y, uint32_t tick,
+static int dm2_v1_c_light_flags4_record_floor(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick,
     DM2_V1_CLightFlags4FloorReceipt *out)
 {
-    int raw;
-    int first;
     uint16_t thing;
     uint16_t floor_word = 0x00ffu;
     uint16_t light_word = 0u;
@@ -8167,8 +8303,8 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
     memset(out, 0, sizeof(*out));
     if (!d || !loader || !loader->loaded ||
         !dm2_v1_dungeon_record_list_traversal_allowed(d)) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
+    if (pools && (!pools->valid || !pools->record_graph_complete ||
+                  d->g1_w0_chains_disabled)) return 0;
     if (raw < 0 || raw > 0xff || ((unsigned)raw >> 5) != 0u ||
         first < 0) return 0;
     floor_gfx_count = dm2_v1_dungeon_get_map_floor_gfx_list(
@@ -8188,8 +8324,14 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
         uint16_t w2;
 
         if (thing == DM2_THING_END_MARKER) break;
-        record = dm2_v1_dungeon_get_thing_record(d, thing, &type, NULL,
-                                                   &size);
+        if (pools) {
+            type = (thing >> 10) & 0x0f;
+            size = pools->pools[type].record_size;
+            record = dm2_v1_record_pool_address(pools, (int16_t)thing);
+        } else {
+            record = dm2_v1_dungeon_get_thing_record(d, thing, &type, NULL,
+                                                     &size);
+        }
         if (!record || size < 2) return 0;
         if (type > 3) break;
         if (type == 2) {
@@ -8197,7 +8339,7 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
             uint16_t frame;
             unsigned ext_usage;
             if (size < 4) return 0;
-            w2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
+            w2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
             if ((w2 & 0x6u) == 0x2u) {
                 ext_usage = (unsigned)w2 >> 11;
                 /* Ext usages 6 and 7 have no summary-floor assignment.
@@ -8221,8 +8363,8 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
             uint16_t action;
             uint16_t w4;
             if (size < 6) return 0;
-            w2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
-            w4 = dm2_v1_dungeon_read_record_u16(d, record + 4);
+            w2 = dm2_v1_c_light_owner_word(d, pools, record + 2);
+            w4 = dm2_v1_c_light_owner_word(d, pools, record + 4);
             if ((w4 >> 12) != 0u) {
                 uint8_t ornament;
                 uint16_t frame = 0u;
@@ -8242,7 +8384,14 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
             }
         }
 next_record:
-        next = dm2_v1_dungeon_get_next_thing(d, thing);
+        if (pools) {
+            int16_t link;
+            if (!dm2_v1_record_pool_next_link(pools, (int16_t)thing, &link))
+                return 0;
+            next = (uint16_t)link;
+        } else {
+            next = dm2_v1_dungeon_get_next_thing(d, thing);
+        }
         if (next < 0 || next == (int)thing) return 0;
         thing = (uint16_t)next;
     }
@@ -8273,6 +8422,28 @@ next_record:
     out->ornament_source_hash = source_hash;
     out->valid = 1;
     return 1;
+}
+
+int dm2_v1_c_light_flags4_pool_floor_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, DM2_V1_CLightFlags4FloorReceipt *out)
+{
+    if (!pools || level < 0 || x < 0 || y < 0) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return dm2_v1_c_light_flags4_record_floor(d, pools, loader, level, x, y,
+                                             raw, first, tick, out);
+}
+
+int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
+    int level, int x, int y, uint32_t tick, DM2_V1_CLightFlags4FloorReceipt *out)
+{
+    return dm2_v1_c_light_flags4_record_floor(d, NULL, loader, level, x, y,
+        dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), tick, out);
 }
 
 int dm2_v1_dungeon_is_outdoor(const DM2_V1_DungeonData *d, int level) {

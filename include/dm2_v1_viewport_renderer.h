@@ -244,6 +244,9 @@ int dm2_v1_viewport_wall_graphic_address(int gdat_index,
                                          int *out_graphicsset_index,
                                          int *out_field);
 int dm2_v1_viewport_door_frame_field_for_square(int view_square);
+/* SKULLWIN DRAW_DOOR_FRAMES top image and RAW4 query for a source cell. */
+int dm2_v1_viewport_door_top_frame_source(int view_square, int *out_field,
+                                          int *out_rect_number);
 int dm2_v1_viewport_door_frame_graphic_index_for_square(int view_square);
 int dm2_v1_viewport_door_frame_graphic_index_for_graphicsset(
     int graphicsset_index, int view_square);

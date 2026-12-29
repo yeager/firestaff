@@ -757,6 +757,11 @@ static int32_t __attribute__((unused)) dm2_runtime_mac_key_can_handle(
 }
 
 static DM2_V1_RuntimeState g_dm2_runtime;
+static const DM2_V1_GameLoadRuntimeSessionCandidate *dm2_runtime_map_candidate(
+    const DM2_V1_RuntimeState *rt);
+static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
+    const DM2_V1_DungeonData *dungeon, int map, int x, int y,
+    int simple_empty_allowed, int *raw, int *first);
 
 /* savegames1.w_00 is the source light word. Keep its canonical byte
  * representation synchronized for source identity and session restoration. */
@@ -791,6 +796,10 @@ int dm2_v1_runtime_light_source_identity(
     inputs.map = &map;
     inputs.graphics_style = rt->map_graphics_style;
     inputs.dungeon = dungeon;
+    {
+        const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
+        inputs.saved_map = saved ? &saved->sksave_map_owner : NULL;
+    }
     inputs.records = &rt->record_pools;
     inputs.gdat = dm2_v1_boot_asset_loader(rt->boot);
     inputs.game = game;
@@ -3589,9 +3598,7 @@ static int dm2_runtime_light_mode8_step(
     if (nx < 0 || ny < 0 || nx >= dungeon->level_widths[map] ||
         ny >= dungeon->level_heights[map])
         DM2_LIGHT_EDGE_RETURN(1u, 0);
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, nx, ny);
-    first = dm2_v1_dungeon_get_first_thing(dungeon, map, nx, ny);
-    if (raw < 0) return -1;
+    if (!dm2_runtime_light_cell(rt, dungeon, map, nx, ny, 1, &raw, &first)) return -1;
     if ((raw >> 5) == 0 && first == -1) {
         /* The source's empty floor has no record or teleporter branch. */
         branch = 2u;
@@ -3657,8 +3664,7 @@ static int dm2_runtime_light_mode8_step(
             if (dest_map != rt->c_light_visibility.current_map &&
                 dest_map != rt->c_light_visibility.alternate_map)
                 DM2_LIGHT_EDGE_RETURN(8u, 0);
-            dest_raw = dm2_v1_dungeon_get_tile_raw(
-                dungeon, dest_map, dest_x, dest_y);
+            dest_raw = dm2_runtime_map_tile(rt, dest_map, dest_x, dest_y);
             if (dest_raw < 0) return -1;
             {
                 int admission = dm2_v1_1c9a_light_arg6_destination_admission(
@@ -3770,9 +3776,7 @@ static int dm2_runtime_mode7_read_tile(void *context, int map, int x,
     DM2_RuntimeMode7Walk *walk = (DM2_RuntimeMode7Walk *)context;
     int raw;
     if (!walk || !walk->rt || !walk->rt->boot || !out_tile) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(
-        (DM2_V1_DungeonData *)walk->rt->boot->dungeon_data,
-        map, x, y);
+    raw = dm2_runtime_map_tile(walk->rt, map, x, y);
     if (raw < 0 || raw > 255) return 0;
     *out_tile = (uint8_t)raw;
     return 1;
@@ -3805,9 +3809,7 @@ static int dm2_runtime_mode7_step(
     ny = y + dy[direction];
     if (nx < 0 || ny < 0 || nx >= dungeon->level_widths[map] ||
         ny >= dungeon->level_heights[map]) DM2_LIGHT_EDGE_RETURN(19u, 0);
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, nx, ny);
-    first = dm2_v1_dungeon_get_first_thing(dungeon, map, nx, ny);
-    if (raw < 0 || first < -1) return -1;
+    if (!dm2_runtime_light_cell(walk->rt, dungeon, map, nx, ny, 1, &raw, &first)) return -1;
     admitted = dm2_v1_mode7_go_there_tile_admission((uint8_t)raw, first);
     if (admitted < 0 && raw == 0xb8 && walk->rt->record_pools_valid) {
         branch = 20u;
@@ -3921,6 +3923,73 @@ static int dm2_runtime_mode7_step(
 #undef DM2_LIGHT_EDGE_RETURN
 }
 
+/* SKProject QUERY_0CEE_0897 against the resumed tile and record owners.
+ * The returned root is the source DB1 record, not the matching DB3 link. */
+static int dm2_runtime_light_teleporter_root(
+    DM2_V1_RuntimeState *rt, int map, int x, int y, uint16_t *root)
+{
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
+    uint16_t first;
+    int16_t current;
+    if (!saved || !rt->record_pools_valid || !root ||
+        (dm2_runtime_map_tile(rt, map, x, y) >> 5) != 5 ||
+        !dm2_v1_sksave_map_owner_tile_record_link(
+            &saved->sksave_map_owner, map, x, y, &first) ||
+        !dm2_v1_record_pool_address(&rt->record_pools, (int16_t)first))
+        return 0;
+    current = (int16_t)first;
+    for (unsigned step = 0u; step < 64u; ++step) {
+        int16_t next;
+        const uint8_t *record;
+        uint16_t word;
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, current, &next) ||
+            next == (int16_t)0xfffe || next == (int16_t)0xffff ||
+            !(record = dm2_v1_record_pool_address(&rt->record_pools, next)))
+            break;
+        if ((((uint16_t)next >> 10) & 0x0fu) == 3u) {
+            if (rt->record_pools.pools[3].record_size < 4) return 0;
+            word = rt->record_pools.source_words_big_endian
+                ? (uint16_t)(((uint16_t)record[2] << 8) | record[3])
+                : (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            if ((word & 0x7fu) == 0x27u) {
+                *root = first;
+                return 1;
+            }
+        }
+        current = next;
+    }
+    return 0;
+}
+
+/* Preserve the source distinction between a missing origin and an
+ * origin whose destination is not a teleporter. */
+static int dm2_runtime_light_saved_teleporter_detail(
+    DM2_V1_RuntimeState *rt, int map, int x, int y)
+{
+    uint16_t root, dest_root, w2, w4;
+    const uint8_t *record;
+    if (!dm2_runtime_light_teleporter_root(rt, map, x, y, &root) ||
+        ((root >> 10) & 0x0fu) != 1u || rt->record_pools.pools[1].record_size < 6 ||
+        !(record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)root)))
+        return -1;
+    if (rt->record_pools.source_words_big_endian) {
+        w2 = (uint16_t)(((uint16_t)record[2] << 8) | record[3]);
+        w4 = (uint16_t)(((uint16_t)record[4] << 8) | record[5]);
+    } else {
+        w2 = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+        w4 = (uint16_t)(record[4] | ((uint16_t)record[5] << 8));
+    }
+    return dm2_runtime_light_teleporter_root(
+        rt, w4 >> 8, w2 & 31u, (w2 >> 5) & 31u, &dest_root) ? 1 : 0;
+}
+
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_saved_teleporter_detail(int map, int x, int y)
+{
+    return dm2_runtime_light_saved_teleporter_detail(&g_dm2_runtime, map, x, y);
+}
+#endif
+
 static int dm2_runtime_mode7_flags3_evidence(
     DM2_V1_RuntimeState *rt, int map, int x, int y,
     const DM2_V1_CLightStoneRoomReceipt *room,
@@ -4011,7 +4080,18 @@ static int dm2_runtime_mode7_flags3_evidence(
         evidence->creature_present = 1u;
         evidence->creature_f8_word = f8;
     }
-    if (!class1_ornament && room->source_tile_type < 0x10u) {
+    if (!class1_ornament && room->source_tile_type < 0x10u &&
+        (room->raw_tile >> 5) != 5u) {
+        /* GET_TELEPORTER_DETAIL rejects every non-teleporter tile before
+         * inspecting its records. Use the resolved tile on resumed maps. */
+        evidence->teleporter_detail_known = 1u;
+    } else if (!class1_ornament && room->source_tile_type < 0x10u &&
+               dm2_runtime_map_candidate(rt)) {
+        int result = dm2_runtime_light_saved_teleporter_detail(rt, map, x, y);
+        if (result < 0) return 0;
+        evidence->teleporter_present = result == 1;
+        evidence->teleporter_detail_known = 1u;
+    } else if (!class1_ornament && room->source_tile_type < 0x10u) {
         memset(&detail, 0, sizeof(detail));
         memset(&detail_receipt, 0, sizeof(detail_receipt));
         if (dm2_v1_skproject_get_teleporter_detail_dungeon(
@@ -4046,6 +4126,27 @@ static int dm2_runtime_mode7_flags3_evidence(
     evidence->valid = 1u;
     return 1;
 }
+
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_saved_stone_prepass(int map, int x, int y)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_CLightStoneRoomReceipt room;
+    DM2_V1_Mode7Flags3Evidence evidence;
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    int raw, first;
+    if (!rt->boot || !(dungeon = rt->boot->dungeon_data) ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !dm2_runtime_map_candidate(rt) ||
+        !dm2_runtime_light_cell(rt, dungeon, map, x, y, 3, &raw, &first))
+        return 0;
+    return dm2_v1_c_light_stone_room_pool_receipt(
+        dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+        (uint32_t)rt->tick_count, 0, &room) &&
+        dm2_runtime_mode7_flags3_evidence(rt, map, x, y, &room, &evidence);
+}
+#endif
 
 static int dm2_runtime_mode7_on_node(
     void *context, int map, int x, int y, int direction,
@@ -4098,15 +4199,19 @@ static int dm2_runtime_mode7_on_node(
         rt->weather_chain.day_word > 5) goto unknown;
     node.weather_index = (uint8_t)rt->weather_chain.storm_active;
     node.weather_delta = (uint8_t)rt->weather_chain.day_word;
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
-    first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
-    if (raw < 0 || first < -1) goto unknown;
+    if (!dm2_runtime_light_cell(rt, dungeon, map, x, y,
+            source_flags == 3u ? 3 : source_flags == 4u ? 2 : 0,
+            &raw, &first)) goto unknown;
     node.source_tile_type = (uint8_t)(raw >> 5);
     if (source_flags == 3u && (raw >> 5) == 0) {
         branch = 34u;
     } else if (source_flags == 3u && (raw >> 5) == 5) {
         branch = 27u;
-        if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_stone_room_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+                    (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        } else if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 dungeon, loader, map, x, y,
                 (uint32_t)rt->tick_count, source_facing, &room) &&
             !dm2_v1_dungeon_c_light_class5_sensor_creature_receipt(
@@ -4115,18 +4220,26 @@ static int dm2_runtime_mode7_on_node(
                 rt, map, x, y, &room, &prepass)) goto unknown;
         node.stone_room = &room;
         node.prepass = &prepass;
-    } else if (source_flags == 3u && (raw >> 5) == 2 && first == -1) {
+    } else if (source_flags == 3u && (raw >> 5) == 2) {
         branch = 33u;
-        if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_stone_room_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+                    (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        } else if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 dungeon, loader, map, x, y,
-                (uint32_t)rt->tick_count, source_facing, &room) ||
-            !dm2_runtime_mode7_flags3_evidence(
+                (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        if (!dm2_runtime_mode7_flags3_evidence(
                 rt, map, x, y, &room, &prepass)) goto unknown;
         node.stone_room = &room;
         node.prepass = &prepass;
     } else if (source_flags == 3u && raw == 0x30) {
         branch = 28u;
-        if (((unsigned)first >> 10 & 0x0fu) == 3u) {
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_class1_flags3_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y,
+                    raw, first, (uint32_t)rt->tick_count, &room)) goto unknown;
+        } else if (((unsigned)first >> 10 & 0x0fu) == 3u) {
             if (!dm2_v1_dungeon_c_light_class1_floor_actuator_receipt(
                     dungeon, loader, map, x, y, &room)) goto unknown;
         } else if (((unsigned)first >> 10 & 0x0fu) == 2u) {
@@ -4156,23 +4269,35 @@ static int dm2_runtime_mode7_on_node(
     } else if ((raw >> 5) == 0) {
         branch = first == -1 ? 29u : 30u;
         result = first == -1 ?
-            dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
-                dungeon, map, x, y, &floor) :
-            dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
-                dungeon, loader, map, x, y, (uint32_t)rt->tick_count,
-                &floor);
+            dm2_v1_c_light_flags4_no_record_floor_receipt(
+                map, x, y, raw, first, &floor) :
+            dm2_runtime_map_candidate(rt) ?
+                dm2_v1_c_light_flags4_pool_floor_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y,
+                    raw, first, (uint32_t)rt->tick_count, &floor) :
+                dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
+                    dungeon, loader, map, x, y, (uint32_t)rt->tick_count,
+                    &floor);
         if (!result) goto unknown;
         node.floor = &floor;
     } else if (raw == 0x30) {
         branch = 31u;
-        if (!dm2_v1_dungeon_c_light_class1_flags4_receipt(
-                dungeon, map, x, y, &room)) goto unknown;
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_class1_flags4_pool_receipt(
+                    &rt->record_pools, map, x, y, raw, first, &room))
+                goto unknown;
+        } else if (!dm2_v1_dungeon_c_light_class1_flags4_receipt(
+                       dungeon, map, x, y, &room)) goto unknown;
         node.stone_room = &room;
     } else if ((raw >> 5) == 2 || (raw >> 5) == 5) {
         branch = 32u;
-        if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
-                dungeon, loader, map, x, y,
-                (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_stone_room_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+                    (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+        } else if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
+                       dungeon, loader, map, x, y,
+                       (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
         node.stone_room = &room;
     } else if ((raw >> 5) == 3 || (raw >> 5) == 4) {
         branch = 36u;
@@ -4206,7 +4331,7 @@ static void dm2_runtime_try_light_mode8(DM2_V1_RuntimeState *rt, int x, int y)
     DM2_V1_SkprojectGetTeleporterDetailReceipt detail_receipt;
     uint32_t prepass_hash;
     uint64_t prepass_identity;
-    int raw_start;
+    int raw_start, first_start;
     if (!rt || !rt->source_party_valid ||
         !rt->c_light_map_descriptor.valid ||
         !rt->c_light_map_descriptor.dynamic_light)
@@ -4226,9 +4351,8 @@ static void dm2_runtime_try_light_mode8(DM2_V1_RuntimeState *rt, int x, int y)
     if (!dm2_v1_runtime_light_source_identity(&identity) ||
         !identity.valid) return;
     dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
-    raw_start = dm2_v1_dungeon_get_tile_raw(
-        dungeon, rt->dungeon_level, x, y);
-    if (raw_start < 0) return;
+    if (!dm2_runtime_light_cell(rt, dungeon, rt->dungeon_level, x, y,
+                               1, &raw_start, &first_start)) return;
     prepass_identity = dm2_runtime_light_proof_mix(identity.combined,
         ((uint64_t)(uint8_t)rt->dungeon_level << 24) |
         ((uint64_t)(uint8_t)x << 16) | ((uint64_t)(uint8_t)y << 8) |
@@ -21998,8 +22122,22 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
              i < rt->gdat_door_material_plan.command_count; ++i) {
             const DM2_V1_GdatDoorOverlayM11Command *command =
                 &rt->gdat_door_material_plan.commands[i];
-            if (command->kind == DM2_V1_GDAT_DOOR_PANEL &&
-                command->light_palette != 0u) {
+            /* Like the scene planes, direct C8 frames retain base indices
+             * when the dynamic-light receipt is unavailable. A missing
+             * receipt cannot authorize a fabricated light transform. */
+            if (((command->direct_scene_palette || command->direct_temp_palette) &&
+                 rt->c_light_receipt.valid) ||
+                (command->kind == DM2_V1_GDAT_DOOR_PANEL &&
+                 (command->light_palette != 0u || rt->c_light_receipt.valid)) ||
+                ((command->kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
+                  command->kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT ||
+                  command->kind == DM2_V1_GDAT_DOOR_BUTTON ||
+                  command->kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+                  command->kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK) &&
+                 rt->c_light_receipt.valid) ||
+                (command->kind == DM2_V1_GDAT_DOOR_FRAME &&
+                 command->rect_table_hash && command->rect_row_hash &&
+                 rt->c_light_receipt.valid)) {
                 light_palette_required = 1;
                 break;
             }
@@ -22752,65 +22890,48 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         if (portrait_count != viewport.asset_hud_portrait_drawn_count)
             viewport_gdat_evidence_complete = 0;
     }
-    if (viewport.asset_door_panel_drawn_count > 0 &&
-        g_dm2_last_door_render.panel_gdat_index != 0) {
-        dm2_runtime_add_viewport_asset_evidence(
-            &g_dm2_frame_ownership,
-            g_dm2_last_door_render.panel_gdat_index);
-    }
-    if (viewport.asset_door_panel_drawn_count > 0) {
-        if (g_dm2_last_door_render.panel_gdat_index == 0)
+    if (viewport.asset_door_panel_drawn_count > 0 ||
+        viewport.asset_door_frame_drawn_count > 0 ||
+        viewport.asset_door_overlay_drawn_count > 0 ||
+        viewport.asset_door_button_drawn_count > 0) {
+        const DM2_V1_GdatDoorOverlayM11CommandPlan *plan =
+            viewport.gdat_door_overlay_material_plan;
+        /* DRAW_DOOR can paint several doors in one frame. The last-door
+         * diagnostic cannot prove the other doors' jambs or panels. Bind
+         * evidence to every command in the consumed frame-owned plan. */
+        if (!plan || !plan->valid || !plan->command_hash ||
+            viewport.gdat_door_overlay_material_plan_consumed_count !=
+                plan->command_count) {
             viewport_gdat_evidence_complete = 0;
-    }
-    if (g_dm2_last_door_render.ornate_asset_drawn &&
-        g_dm2_last_door_render.ornate_gdat_index != 0) {
-        /* skproject DRAW_DOOR renders the Door::OrnateIndex() overlay from
-         * GDAT_CATEGORY_DOOR_GFX after the decoded base panel. */
-        dm2_runtime_add_viewport_asset_evidence(
-            &g_dm2_frame_ownership,
-            g_dm2_last_door_render.ornate_gdat_index);
-    }
-    if (g_dm2_last_door_render.ornate_asset_drawn) {
-        if (g_dm2_last_door_render.ornate_gdat_index == 0)
-            viewport_gdat_evidence_complete = 0;
-    }
-    if (g_dm2_last_door_render.destroyed_mask_asset_drawn &&
-        g_dm2_last_door_render.destroyed_mask_gdat_index != 0) {
-        /* skproject DRAW_DOOR overlays the destroyed-door mask only after
-         * the matching GDAT image has reached the viewport blitter. */
-        dm2_runtime_add_viewport_asset_evidence(
-            &g_dm2_frame_ownership,
-            g_dm2_last_door_render.destroyed_mask_gdat_index);
-    }
-    if (g_dm2_last_door_render.destroyed_mask_asset_drawn) {
-        if (g_dm2_last_door_render.destroyed_mask_gdat_index == 0)
-            viewport_gdat_evidence_complete = 0;
-    }
-    if (viewport.asset_door_frame_drawn_count > 0) {
-        int frame_indices[3] = {
-            g_dm2_last_door_render.frame_gdat_index,
-            g_dm2_last_door_render.side_frame_gdat_index[0],
-            g_dm2_last_door_render.side_frame_gdat_index[1]
-        };
-        int frame_evidence_count = 0;
-        for (int i = 0; i < 3 &&
-             frame_evidence_count < viewport.asset_door_frame_drawn_count;
-             ++i) {
-            if (frame_indices[i] == 0) continue;
-            dm2_runtime_add_viewport_asset_evidence(
-                &g_dm2_frame_ownership, frame_indices[i]);
-            ++frame_evidence_count;
+        } else {
+            for (int i = 0; i < plan->command_count; ++i) {
+                const DM2_V1_GdatDoorOverlayM11Command *c = &plan->commands[i];
+                int claim = dm2_runtime_claim_viewport_asset_evidence(c->gdat_index);
+                if (claim == 0) continue;
+                if (claim < 0 || !c->material_source_bytes ||
+                    !c->material_source_byte_count ||
+                    c->material_source_byte_count > UINT32_MAX ||
+                    !c->pixels || !c->width || !c->height ||
+                    !c->material_receipt_hash || !c->raw_hash || !c->decoded_hash ||
+                    c->raw_hash != dm2_runtime_viewport_evidence_hash_bytes(
+                        c->material_source_bytes, c->material_source_byte_count) ||
+                    c->decoded_hash != dm2_runtime_viewport_evidence_hash_bytes(
+                        c->pixels, (size_t)c->width * c->height)) {
+                    viewport_gdat_evidence_complete = 0;
+                    continue;
+                }
+                g_dm2_frame_ownership.viewport_raw_gdat_hash =
+                    g_dm2_frame_ownership.viewport_raw_gdat_hash * 33u + c->raw_hash;
+                g_dm2_frame_ownership.viewport_raw_gdat_byte_count +=
+                    (uint32_t)c->material_source_byte_count;
+                g_dm2_frame_ownership.viewport_decoded_gdat_hash =
+                    g_dm2_frame_ownership.viewport_decoded_gdat_hash * 33u + c->decoded_hash;
+                g_dm2_frame_ownership.viewport_decoded_gdat_pixel_count +=
+                    (uint32_t)c->width * c->height;
+                ++g_dm2_frame_ownership.viewport_raw_gdat_asset_count;
+                ++g_dm2_frame_ownership.viewport_decoded_gdat_asset_count;
+            }
         }
-        if (frame_evidence_count != viewport.asset_door_frame_drawn_count)
-            viewport_gdat_evidence_complete = 0;
-    }
-    if (viewport.asset_door_button_drawn_count > 0) {
-        if (viewport.asset_door_button_drawn_count != 1 ||
-            g_dm2_last_door_render.button_gdat_index == 0)
-            viewport_gdat_evidence_complete = 0;
-        else dm2_runtime_add_viewport_asset_evidence(
-            &g_dm2_frame_ownership,
-            g_dm2_last_door_render.button_gdat_index);
     }
     if (creature_material_plan_consumed) {
         for (int i = 0; i < viewport.creature_material_drawn_count; ++i) {
@@ -33809,6 +33930,59 @@ typedef struct {
     uint32_t hash;
 } DM2_RuntimeLightQuery;
 
+/* Light walks must observe resumed tile/link owners. Source receipt helpers
+ * still inspect mounted dungeon data, so admit differing saved cells only
+ * for the empty floor/wall branches that do not call those helpers. */
+static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
+    const DM2_V1_DungeonData *dungeon, int map, int x, int y,
+    int simple_empty_allowed, int *raw, int *first)
+{
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
+    *raw = dm2_runtime_map_tile(rt, map, x, y);
+    if (*raw < 0) return 0;
+    if (!saved) {
+        *first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+        return *first >= -1;
+    }
+    {
+        uint16_t link;
+        if (!dm2_v1_sksave_map_owner_tile_record_link(
+                &saved->sksave_map_owner, map, x, y, &link)) return 0;
+        *first = link == 0xfffeu ? -1 : (int)link;
+    }
+    if (*raw == dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) &&
+        *first == dm2_v1_dungeon_get_first_thing(dungeon, map, x, y)) return 1;
+    if (simple_empty_allowed == 3 &&
+        ((*raw >> 5) == 2 ||
+         (*raw == 0x30 && (((*first >> 10) & 0x0f) == 2 ||
+                            ((*first >> 10) & 0x0f) == 3)) ||
+         ((*raw >> 5) == 5 && ((*first >> 10) & 0x0f) == 1))) {
+        if (*first == -1) return (*raw >> 5) == 2;
+        return rt->record_pools_valid && rt->record_pools.record_graph_complete &&
+            dm2_v1_record_pool_address(&rt->record_pools, (int16_t)*first) != NULL;
+    }
+    if (simple_empty_allowed == 2 &&
+        ((*raw >> 5) == 0 || *raw == 0x30 || (*raw >> 5) == 2 ||
+         ((*raw >> 5) == 5 && ((*first >> 10) & 0x0f) == 1)) && *first >= 0)
+        return rt->record_pools_valid && rt->record_pools.record_graph_complete &&
+            dm2_v1_record_pool_address(&rt->record_pools, (int16_t)*first) != NULL;
+    if (simple_empty_allowed == 2 && (*raw >> 5) == 2 && *first == -1)
+        return 1;
+    return *first == -1 && !(*raw & 0x10) &&
+           (((simple_empty_allowed == 1 || simple_empty_allowed == 3) && (*raw >> 5) <= 1) ||
+            (simple_empty_allowed == 2 && (*raw >> 5) == 0));
+}
+
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_light_cell(int map, int x, int y, int simple,
+                                   int *raw, int *first)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    return rt->boot && raw && first && dm2_runtime_light_cell(rt,
+        rt->boot->dungeon_data, map, x, y, simple, raw, first);
+}
+#endif
+
 static uint32_t dm2_runtime_light_hash_step(uint32_t hash, uint16_t value)
 {
     hash ^= (uint8_t)value;
@@ -35612,17 +35786,25 @@ static int dm2_runtime_plan_party_floor(
     if (!rt || !dungeon || !queue || map < 0 || map >= dungeon->level_count ||
         x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
         y >= dungeon->level_heights[map]) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    raw = dm2_runtime_map_tile(rt, map, x, y);
     /* Special squares have additional source owners. Translate the
      * mounted tile representation before checking for an ordinary floor. */
     if (raw < 0 || dm2_runtime_normalize_square_type_for_dungeon(dungeon,
+            dm2_runtime_map_candidate(rt) ? raw >> 5 :
             dm2_runtime_square_type_at(dungeon, map, x, y, raw), raw) !=
             DM2_SQUARE_FLOOR) return 0;
     world = (const DM2_V1_GameLoadWorldOwner *)rt->boot->game_load_world_owner;
     save = (const DM2_V1_SksaveGameLoadOwner *)rt->boot->sksave_game_load_source;
     ai_source = world && world->caii_source.valid ? &world->caii_source :
         save && save->caii_source.valid ? &save->caii_source : NULL;
-    first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (dm2_runtime_map_candidate(rt)) {
+        uint16_t saved_link;
+        if (!dm2_v1_sksave_map_owner_tile_record_link(
+                &dm2_runtime_map_candidate(rt)->sksave_map_owner, map, x, y,
+                &saved_link)) return 0;
+        first = saved_link;
+    } else first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if ((uint16_t)first == DM2_THING_END_MARKER) return 1;
     if (first < 0) return (raw & 0x10) == 0;
     link = (uint16_t)first;
     while (link != DM2_THING_END_MARKER) {
@@ -36733,6 +36915,35 @@ static int dm2_runtime_hand_create_cloud(void *ctx, int16_t type,
  * The source visits marked squares in map/x/y order and clears bit 0
  * of every DB2 text subtype 15. Validate the entire traversal first so a
  * malformed record chain cannot leave a partially changed dungeon. */
+static int dm2_runtime_interface_head(DM2_V1_RuntimeState *rt,
+    const DM2_V1_DungeonData *dungeon, int map, int x, int y, int *head)
+{
+    const DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    if (!rt || !dungeon || !head || map < 0 || map >= dungeon->level_count ||
+        x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map]) return 0;
+    candidate = dm2_runtime_map_candidate(rt);
+    if (candidate) {
+        const DM2_V1_SksaveMapOwner *owner = &candidate->sksave_map_owner;
+        uint16_t link;
+        if (!candidate->valid || !candidate->candidate_hash ||
+            !candidate->source_transaction_hash || !candidate->sksave_map_owner_valid ||
+            !owner->valid || !owner->dungeon || !owner->dungeon->valid ||
+            owner->dungeon->map_count != dungeon->level_count ||
+            owner->dungeon->map_widths[map] != dungeon->level_widths[map] ||
+            owner->dungeon->map_heights[map] != dungeon->level_heights[map] ||
+            !dm2_v1_sksave_map_owner_tile_record_link(owner, map, x, y, &link))
+            return 0;
+        *head = link;
+    } else {
+        int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+        if (raw < 0) return 0;
+        *head = (raw & 0x10) ? dm2_v1_dungeon_get_first_thing(dungeon, map, x, y) : 0xfffe;
+        if (*head == -1) return 0;
+    }
+    return 1;
+}
+
 static int dm2_runtime_interface_clear_targets(DM2_V1_RuntimeState *rt,
     const DM2_V1_DungeonData *dungeon)
 {
@@ -36741,12 +36952,8 @@ static int dm2_runtime_interface_clear_targets(DM2_V1_RuntimeState *rt,
         for (int map = 0; map < dungeon->level_count; ++map) {
             for (int x = 0; x < dungeon->level_widths[map]; ++x) {
                 for (int y = 0; y < dungeon->level_heights[map]; ++y) {
-                    int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
                     int link;
-                    if (raw < 0) return -1;
-                    if (!(raw & 0x10)) continue;
-                    link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
-                    if (link == -1) return -1;
+                    if (!dm2_runtime_interface_head(rt, dungeon, map, x, y, &link)) return -1;
                     for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
                         uint8_t *record;
                         int16_t next;
@@ -36782,12 +36989,19 @@ static int dm2_runtime_interface_plain_floor(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_RecordPoolSet *pools,
     int map, int x, int y)
 {
-    int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(&g_dm2_runtime);
+    int raw = dm2_runtime_map_tile(&g_dm2_runtime, map, x, y);
     int link;
     if (raw < 0 || dm2_runtime_normalize_square_type_for_dungeon(dungeon,
-            dm2_runtime_square_type_at(dungeon, map, x, y, raw), raw) !=
+            saved ? raw >> 5 : dm2_runtime_square_type_at(dungeon, map, x, y, raw), raw) !=
             DM2_SQUARE_FLOOR) return 0;
-    link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (saved) {
+        uint16_t root;
+        if (!dm2_v1_sksave_map_owner_tile_record_link(&saved->sksave_map_owner,
+                map, x, y, &root)) return 0;
+        link = root;
+    } else link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if ((uint16_t)link == DM2_THING_END_MARKER) return 1;
     if (link == -1) return 1; /* Unmarked empty square. */
     for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
         int16_t next;
@@ -36888,14 +37102,11 @@ static int dm2_runtime_hand_load_interface(void *ctx)
     if (!rt || !rt->boot || !rt->boot->dungeon_data ||
         !rt->boot->dm2_state || !rt->record_pools_valid ||
         !rt->source_party_valid) return -1;
-    /* Resumed sessions own a mutable saved-map tile/link projection. The
-     * dungeon's original tile index is not authoritative for that owner. */
-    if (dm2_runtime_map_candidate(rt)) return -1;
     dungeon = rt->boot->dungeon_data;
     game = rt->boot->dm2_state;
     if (game->current_level != rt->dungeon_level) return -1;
-    link = dm2_v1_dungeon_get_first_thing(dungeon, game->current_level,
-                                         game->party_x, game->party_y);
+    if (!dm2_runtime_interface_head(rt, dungeon, game->current_level,
+                                    game->party_x, game->party_y, &link)) return -1;
     for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
         const uint8_t *record;
         int16_t next;
@@ -36923,7 +37134,8 @@ static int dm2_runtime_hand_load_interface(void *ctx)
     for (int map = 0; map < dungeon->level_count && target_map < 0; ++map) {
         for (int x = 0; x < dungeon->level_widths[map] && target_map < 0; ++x) {
             for (int y = 0; y < dungeon->level_heights[map] && target_map < 0; ++y) {
-                int head = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+                int head;
+                if (!dm2_runtime_interface_head(rt, dungeon, map, x, y, &head)) return -1;
                 for (unsigned n = 0; (uint16_t)head != 0xfffeu; ++n) {
                     const uint8_t *record;
                     int16_t next;

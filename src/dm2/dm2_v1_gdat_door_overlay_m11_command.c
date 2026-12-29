@@ -2,14 +2,13 @@
 
 #include "dm2_v1_door_mechanics.h"
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_weather_gdat.h"
 
 
 
 
 #include <limits.h>
 #include <string.h>
-
-#define DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE 16u
 
 static uint32_t hash_bytes(uint32_t hash, const uint8_t *bytes, size_t size)
 {
@@ -544,6 +543,50 @@ static int bind_door_side_frame_geometry(
            metadata.metadata_hash != 0u && command->geometry_hash != 0u;
 }
 
+static int bind_door_top_frame_geometry(
+    const DM2_V1_AssetLoader *loader, const DM2_V1_DoorRender *door,
+    DM2_V1_GdatDoorOverlayM11Command *command)
+{
+    DM2_V1_GdatImageMetadata metadata;
+    DM2_V1_DoorRawRect rect;
+    const uint8_t *table, *row;
+    size_t size = 0u;
+    int field, number, sx = 0, sy = 0;
+    if (!dm2_v1_viewport_door_top_frame_source(door->view_square, &field, &number) ||
+        door->frame_gdat_index != DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field ||
+        !dm2_v1_asset_load_image_metadata(loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
+            door->graphicsset_index, field, &metadata)) return 0;
+    table = dm2_v1_asset_load_typed_sized(loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL,
+        0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, &size);
+    row = find_raw4_row(table, size, (uint16_t)number, loader->big_endian);
+    if (!table || !row || query_raw4_blit_rect(table, size, (uint16_t)number,
+            command->width, command->height, metadata.query_offset_x,
+            metadata.query_offset_y,
+            metadata.query_offset_x != 0 || metadata.query_offset_y != 0,
+            -1, loader->big_endian, &rect, &sx, &sy) != 1 ||
+        sx < 0 || sy < 0 || sx + rect.w > command->width ||
+        sy + rect.h > command->height || rect.x > INT16_MAX ||
+        rect.y > INT16_MAX || rect.w > UINT16_MAX || rect.h > UINT16_MAX) return 0;
+    command->rect_number = (uint16_t)number;
+    command->source_x = (uint16_t)sx;
+    command->source_y = (uint16_t)sy;
+    command->source_width = command->rect_width = (uint16_t)rect.w;
+    command->source_height = command->rect_height = (uint16_t)rect.h;
+    command->rect_x = (int16_t)rect.x;
+    command->rect_y = (int16_t)rect.y;
+    command->rect_table_hash = hash_bytes(2166136261u, table, size);
+    command->rect_row_hash = hash_bytes(2166136261u, row, 8u);
+    command->geometry_hash = hash_u32(2166136261u, command->rect_number);
+    command->geometry_hash = hash_u32(command->geometry_hash, (uint16_t)rect.x);
+    command->geometry_hash = hash_u32(command->geometry_hash, (uint16_t)rect.y);
+    command->geometry_hash = hash_u32(command->geometry_hash,
+        ((uint32_t)command->rect_width << 16) | command->rect_height);
+    command->geometry_hash = hash_u32(command->geometry_hash, metadata.metadata_hash);
+    command->geometry_hash = hash_u32(command->geometry_hash, command->rect_table_hash);
+    command->geometry_hash = hash_u32(command->geometry_hash, command->rect_row_hash);
+    return command->geometry_hash && command->rect_table_hash && command->rect_row_hash;
+}
+
 /* SKWINSPX v0/skglobal.cpp glbTabYAxisDistance and
  * v4/SkWinCore.cpp DRAW_DOOR: D0/D1/D2/D3 center cells are 0/3/6/11.
  * The initial 0x40 stretch is overridden for D0 by the source's mandatory
@@ -619,6 +662,10 @@ static uint32_t command_plan_hash(
         hash = hash_u32(hash, command->selection_hash);
         hash = hash_u32(hash, command->geometry_hash);
         hash = hash_u32(hash, command->palette_transform_hash);
+        hash = hash_u32(hash, command->direct_scene_palette);
+        hash = hash_u32(hash, command->direct_temp_palette);
+        hash = hash_u32(hash, command->graphicsset_index);
+        hash = hash_u32(hash, command->lit_palette256_hash);
     }
     return hash ? hash : 1u;
 }
@@ -731,7 +778,13 @@ static int resolve_material_address(const DM2_V1_DoorRender *door, int kind,
          * source scene receipt. */
         *out_index = door->graphicsset_index;
         if (*out_index < 0 || *out_index > 0xff) return 0;
-        *out_field = dm2_v1_viewport_door_frame_field_for_square(door->view_square);
+        {
+            int field, rect_number;
+            *out_field = dm2_v1_viewport_door_top_frame_source(
+                door->view_square, &field, &rect_number) &&
+                gdat_index == DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field
+                ? field : dm2_v1_viewport_door_frame_field_for_square(door->view_square);
+        }
         break;
     case DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT:
     case DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT: {
@@ -762,26 +815,11 @@ static int load_door_local_palette(const DM2_V1_AssetLoader *loader,
                                    uint8_t out_palette16[16],
                                    uint32_t *out_hash)
 {
-    const uint8_t *raw;
-    size_t raw_size = 0u;
-
-    if (out_hash) *out_hash = 0u;
-    if (!out_palette16) return 0;
-    memset(out_palette16, 0, DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE);
-    raw = dm2_v1_asset_load_typed_sized(
-        loader, category, index, DM2_GDAT_ENTRY_TYPE_IMAGE, field, &raw_size);
-    if (!raw || raw_size < DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE) {
-        return 0;
-    }
-    memcpy(out_palette16,
-           raw + raw_size - DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE,
-           DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE);
-    if (out_hash) {
-        *out_hash = hash_bytes(2166136261u, out_palette16,
-                               DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE);
-        return *out_hash != 0u;
-    }
-    return 1;
+    /* QUERY_GDAT_IMAGE_LOCALPAL has no local table for 8-bit images.
+     * Their pixels address the screen palette directly. Use the shared
+     * source-aware reader for C4, C8 and physical-palette editions. */
+    return dm2_v1_asset_load_image_local_palette(
+        loader, category, index, field, out_palette16, out_hash);
 }
 
 static int source_raw_index(const DM2_V1_AssetLoader *loader,
@@ -817,6 +855,7 @@ static int add_material(const DM2_V1_AssetLoader *loader,
     const uint8_t *raw;
     size_t raw_size = 0u;
     int width = 0, height = 0;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     DM2_V1_GdatGfxRawMaterialReceipt gfx256_material;
     uint16_t raw_index;
 
@@ -837,9 +876,17 @@ static int add_material(const DM2_V1_AssetLoader *loader,
                        ? 0 : (int)command->draw_distance - 1))) {
         return 0;
     }
+    if (kind == DM2_V1_GDAT_DOOR_BUTTON ||
+        kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+        kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK) {
+        uint8_t stretch, light;
+        if (!resolve_draw_door_distance(door->view_square,
+                                        &command->draw_distance, &stretch, &light))
+            return 0;
+    }
     raw = dm2_v1_asset_load_sized(loader, category, index, field, &raw_size);
     command->pixels = dm2_v1_asset_load_image_field(loader, category, index,
-                                                      field, &width, &height, NULL);
+                                                      field, &width, &height, &format);
     /* DRAW_DOOR retries image zero when the distance-selected image cannot
      * be loaded. Its retry is a real DOORS GDAT image, with the table-owned
      * distance stretch and light palette, rather than substitute artwork. */
@@ -852,7 +899,7 @@ static int add_material(const DM2_V1_AssetLoader *loader,
         field = 0;
         raw = dm2_v1_asset_load_sized(loader, category, index, field, &raw_size);
         command->pixels = dm2_v1_asset_load_image_field(loader, category, index,
-                                                          field, &width, &height, NULL);
+                                                          field, &width, &height, &format);
         command->stretch_dual = draw_door_distance_stretch(command->draw_distance);
         command->light_palette = command->draw_distance;
     }
@@ -883,8 +930,16 @@ static int add_material(const DM2_V1_AssetLoader *loader,
     command->height = (uint16_t)height;
     command->door_opening_dir = door->door_opening_dir;
     command->door_state = door->door_state;
+    command->graphicsset_index = (uint8_t)door->graphicsset_index;
     command->door_open_pct = door->door_open_pct;
     command->movement_active = movement_active ? 1u : 0u;
+    command->direct_temp_palette =
+        (kind == DM2_V1_GDAT_DOOR_PANEL || kind == DM2_V1_GDAT_DOOR_BUTTON ||
+         kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+         kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK ||
+         kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
+         kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) &&
+        (format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8);
     command->material_raw_index = gfx256_material.raw_index;
     command->material_source_bytes = gfx256_material.source_bytes;
     command->material_source_byte_count = gfx256_material.source_byte_count;
@@ -941,6 +996,16 @@ static int add_material(const DM2_V1_AssetLoader *loader,
                                            command->geometry_hash);
         command->selection_hash = hash_u32(command->selection_hash,
                                            (uint32_t)(horizontal_part + 1));
+    } else if (kind == DM2_V1_GDAT_DOOR_FRAME) {
+        int field, rect_number;
+        if (dm2_v1_viewport_door_top_frame_source(
+                door->view_square, &field, &rect_number) &&
+            door->frame_gdat_index == DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field) {
+            if (!bind_door_top_frame_geometry(loader, door, command)) return 0;
+            command->direct_scene_palette =
+                format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8;
+            command->selection_hash = hash_u32(command->selection_hash, command->geometry_hash);
+        }
     } else if (kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
                kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
         const int side = kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ? 0 : 1;
@@ -959,7 +1024,8 @@ static int add_material(const DM2_V1_AssetLoader *loader,
          * or the selected panel rectangle for ornate/destroyed overlays.
          * Side jambs already carry their independently queried RAW4 crop. */
         command->color_key = 10u; /* DM2_COLOR_TRANSPARENT in V1 */
-        if (kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
+        if ((kind != DM2_V1_GDAT_DOOR_FRAME || !command->geometry_hash) &&
+            kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
             kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) {
             DM2_V1_ViewportRect rect = kind == DM2_V1_GDAT_DOOR_FRAME
                 ? door->frame_rect : kind == DM2_V1_GDAT_DOOR_BUTTON
