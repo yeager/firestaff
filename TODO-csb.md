@@ -5569,3 +5569,9 @@ impacts and natural generator exhaustion remain open.
 Review G097 tint and relief during grazing camera movement and measure
 sustained GPU cost at reduced scene scales. The supersampled source test
 covers one controlled footprint.
+
+## CSB F0252 changing door state
+
+A queued group move can reach a door that closed after planning.
+The bounded solitary-C00 path is verified with original MINI records.
+Review mixed door lists and natural timer ordering.

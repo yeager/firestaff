@@ -22667,3 +22667,18 @@ focus pose produced only two changed pixels with the filtered backdrop,
 so the test retains its exact fallback check and adds a nearer front pose
 with a stronger visible focus effect. Natural motion and sustained GPU
 cost remain unmeasured.
+
+## CSB F0252 destination door closed before dispatch
+
+TIMELINE.C F0252:1537–1545 checks party/group occupancy, then
+calls F0267. The door collision check belongs to F0202 when the
+move is planned, so a door can close before the queued move fires.
+The native F0252 receipt and handler now admit a solitary closed
+C00 target. Mixed door lists and other blocked geometry remain guarded.
+
+The original MINI test retains the Chaos retry and adds a direct
+queued move from an adjacent corridor to a closed original door.
+It checks the C04 follows C00 and no retry or RNG draw is needed.
+The previous runtime rejects the direct move. The full local
+accumulator passes. This controls the door state and dispatch; natural
+door-closing timing and mixed-square interactions remain unverified.

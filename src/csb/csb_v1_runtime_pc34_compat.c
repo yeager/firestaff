@@ -7745,6 +7745,23 @@ static int csb_v1_runtime_group_destination_is_blocked(
     return 0;
 }
 
+/* F0252 checks occupancy, then F0267 links the group without F0202's
+ * door collision test. Bound the exception to a solitary closed C00. */
+static int csb_v1_runtime_f0252_isolated_closed_door(
+    const CSB_V1_DungeonData *d, int level, int x, int y)
+{
+    int square, first, type, size;
+    const uint8_t *door;
+    if (!d || d->square_bytes != 1) return 0;
+    square = csb_v1_dungeon_get_raw_square(d, level, x, y);
+    if (square < 0 || (square & 0xe7) != 0x84) return 0;
+    first = csb_v1_dungeon_get_first_thing(d, level, x, y);
+    if (first < 0) return 0;
+    door = csb_v1_dungeon_get_thing_record(d, (uint16_t)first, &type, NULL, &size);
+    return door && type == THING_TYPE_DOOR && size >= 4 &&
+           csb_v1_runtime_read_u16(door) == THING_ENDOFLIST;
+}
+
 /* ReDMCSB DUNGEON.C F0139:1050-1079.  The native CSB loader retains the
  * map's creature-type count and its source map-data offset, so F0202 can
  * make the same raw target-map admission decision without a decoded-world
@@ -11053,10 +11070,9 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
     source_x = move_receipt.source_map_x;
     source_y = move_receipt.source_map_y;
     if (csb_v1_runtime_group_destination_is_blocked(
-            dungeon,
-            target_level,
-            target_x,
-            target_y)) {
+            dungeon, target_level, target_x, target_y) &&
+        !csb_v1_runtime_f0252_isolated_closed_door(
+            dungeon, target_level, target_x, target_y)) {
         return 0;
     }
     if (csb_v1_runtime_group_destination_has_party_or_group(
@@ -23483,9 +23499,11 @@ int csb_v1_runtime_f0252_group_move_receipt_pc34(
     target_square = csb_v1_dungeon_get_raw_square(
         profile->dungeon_handle, record->mapIndex, record->mapX,
         record->mapY);
-    if (target_square < 0 || csb_v1_runtime_group_destination_is_blocked(
-            profile->dungeon_handle, record->mapIndex, record->mapX,
-            record->mapY)) {
+    if (target_square < 0 ||
+        (csb_v1_runtime_group_destination_is_blocked(
+            profile->dungeon_handle, record->mapIndex, record->mapX, record->mapY) &&
+         !csb_v1_runtime_f0252_isolated_closed_door(
+            profile->dungeon_handle, record->mapIndex, record->mapX, record->mapY))) {
         return 0;
     }
     group_record = csb_v1_runtime_mutable_thing_record(

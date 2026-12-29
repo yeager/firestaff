@@ -28104,7 +28104,7 @@ done:
 
 /* F0252 retries a blocked Lord Chaos on an adjacent square. F0223
  * accepts C00 doors by square type even when closed. */
-static int test_original_f0252_chaos_closed_door(const char *path)
+static int test_original_f0252_chaos_closed_door_case(const char *path, int direct)
 {
     CSB_V1_DungeonData d = {0};
     CSB_V1_RuntimeProfile p;
@@ -28162,8 +28162,9 @@ static int test_original_f0252_chaos_closed_door(const char *path)
     {
         int sx = -1, sy = -1;
         for (int dir = 0; dir < 4; ++dir) {
-            int xx = tx + dx[dir], yy = ty + dy[dir];
-            if (xx == door_x && yy == door_y) continue;
+            int xx = (direct ? door_x : tx) + dx[dir];
+            int yy = (direct ? door_y : ty) + dy[dir];
+            if ((xx == door_x && yy == door_y) || (xx == tx && yy == ty)) continue;
             if (((csb_v1_dungeon_get_raw_square(&d, level, xx, yy) >> 5) & 7) == 1 &&
                 csb_v1_dungeon_get_first_thing(&d, level, xx, yy) < 0) {
                 sx = xx; sy = yy; break;
@@ -28177,7 +28178,9 @@ static int test_original_f0252_chaos_closed_door(const char *path)
     }
     {
         uint8_t *record = d.raw_data + group.group_record_offset;
-        record[4] = 23; /* controlled Lord Chaos on an original group */
+        /* The retry needs Chaos; the direct move keeps the original
+         * map-allowed creature type. */
+        if (!direct) record[4] = 23;
         record[5] = 0xff;
         test_put_le16(record, 6, 1000);
         test_put_le16(record, 14, (uint16_t)(test_get_le16(record, 14) & ~0x6fu));
@@ -28194,7 +28197,8 @@ static int test_original_f0252_chaos_closed_door(const char *path)
     p.current_level = level; p.party_x = tx; p.party_y = ty;
     p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = seed;
     event.eventType = DM1_EVENT_MOVE_GROUP_SILENT;
-    event.mapIndex = level; event.mapX = tx; event.mapY = ty;
+    event.mapIndex = level;
+    event.mapX = direct ? door_x : tx; event.mapY = direct ? door_y : ty;
     event.cell = group.group_thing & 0xffu;
     event.effect = group.group_thing >> 8;
     ok = csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(&p, &event, &receipt) &&
@@ -28205,13 +28209,21 @@ static int test_original_f0252_chaos_closed_door(const char *path)
         ok = thing >= 0 && THING_GET_TYPE(thing) == THING_TYPE_DOOR &&
              csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)thing) == group.group_thing;
     }
+    if (ok && direct && p.csbwin_random_seed != seed) ok = 0;
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
 done:
     csb_v1_dungeon_unload();
     csb_v1_dungeon_free(&d);
-    if (ok) puts("F0252 Lord Chaos can retry into an original closed C00 door.");
+    if (ok) puts(direct ? "F0252 enters an original closed C00 without a retry."
+                        : "F0252 Chaos retry enters an original closed C00.");
     return !ok;
+}
+
+static int test_original_f0252_chaos_closed_door(const char *path)
+{
+    int result = test_original_f0252_chaos_closed_door_case(path, 0);
+    return result ? result : test_original_f0252_chaos_closed_door_case(path, 1);
 }
 
 /* Bind a controlled active-group cell on a real dungeon record. The
