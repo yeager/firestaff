@@ -116,7 +116,7 @@ group on that square. On the party map, F0165 skips the protected
 11×11 area and reclamation additionally requires the exact native
 ActiveGroup owner. F0189 retires that owner and its C29–C41 events.
 Unsupported first candidates fail closed. Possession drops and
-impact-capable party-map projectile interactions remain open.
+occupied-cell party-map projectile interactions remain open.
 
 F0165 stops examining a square when it encounters an enabled sensor.
 The native scan now continues with the next square rather than treating
@@ -194,3 +194,18 @@ and preservation of its projectile/event. C49 and a mismatched C14
 event index still prevent reclamation. The previous guard fails the
 C48 case. The full local accumulator passes. This controlled case
 does not establish natural exhaustion or impact-capable C49 behavior.
+
+
+## CSB F0165 party-map C49 in an unoccupied cell
+
+MOVESENS.C F0266:294–298 tests a C49 only when the source
+group has a creature in the projectile cell. The native F0165
+reclamation bridge now permits an authenticated C49 in an empty
+F0176 cell. An occupied cell or missing C14/event ownership remains
+guarded, as do enabled sensors.
+
+The original MINI exhaustion fixture controls a single Skeleton's
+cell and checks an empty-cell C49 survives reclamation. It also checks
+occupied-cell and mismatched-event rejection. The previous guard fails
+the empty-cell case. The full local accumulator passes. Impact damage,
+lethal outcomes and naturally exhausted pools remain unverified here.
