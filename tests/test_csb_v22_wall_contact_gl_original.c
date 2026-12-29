@@ -21,7 +21,7 @@ static const char fragment[] =
     "void main(){int i=int(gl_FragCoord.x);int j=int(gl_FragCoord.y);"
     "vec2 cell=vec2(float(i%33-16),float(-(i/33)));"
     "vec2 p=cell+vec2(float(j%3-1),float(j/3-1))*0.45;"
-    "color=vec4(wall_contact_ao(p),0,0,1);}";
+    "color=vec4(wall_contact_ao(p),wall_vertical_contact(float(i)/164.0),0,1);}";
 static const char vertex[] =
     "#version 330 core\n"
     "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
@@ -151,6 +151,16 @@ int main(int argc,char **argv)
              * inner cells where every adjacent source cell is representable. */
             if (i%33==0||i%33==32||i/33==0||i/33==4) continue;
             float single, want=expected(&packet,px,pz,&single),got=pixels[(j*165+i)*4];
+            /* The wall face meets both horizontal planes symmetrically.
+             * Check its production GLSL independently of the grid contacts. */
+            float height=(float)i/164.0f;
+            float t=fminf(1.0f,fminf(height,1.0f-height)/0.16f);
+            float vertical=0.80f+0.20f*t*t*(3.0f-2.0f*t);
+            if (fabsf(pixels[(j*165+i)*4+1]-vertical)>0.001f) {
+                fprintf(stderr,"vertical contact %.3f: %.4f != %.4f\n",
+                        height,pixels[(j*165+i)*4+1],vertical);
+                goto done;
+            }
             corners+=want<single-0.001f;
             if (fabsf(want-got)>0.001f) {
                 fprintf(stderr,"contact level %d at %.2f %.2f: %.4f != %.4f\n",

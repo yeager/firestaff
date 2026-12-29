@@ -23621,3 +23621,17 @@ records. Original F31E/J MINI tests cover all four optional outcomes,
 cell and RNG order, event retirement and guarded failures. The previous
 runtime fails both focused checks. The full local accumulator passes.
 Larger groups and natural timing remain open.
+
+## CSB Modern vertical masonry contacts
+
+Controlled F31E Tsugaru stair-side D1-right/left, D2-right/left and D3
+views show that the previous vertical contact doubled the painted wall
+joints. In grayscale source pixels with wall contact visibility below
+0.80, source means were 152.6/145.1/144.1/155.0/105.0. Raising the
+wall-face minimum from 0.55 to 0.80 changes Modern means from
+132.4/125.5/118.3/134.9/98.4 to 142.7/132.3/125.9/141.7/110.9.
+Mean absolute error falls from 27.8/28.6/36.1/30.1/32.3 to
+21.7/25.8/33.6/27.3/29.1. The radius and horizontal contact remain
+unchanged. The source mask cannot exclude every occlusion or projection
+error, and the D3 mean overshoots. Natural movement and full direct
+shadow contrast remain unverified.
