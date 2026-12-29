@@ -21661,3 +21661,9 @@ distinct door targets, invalid leader and ordinal, and one-shot
 behavior. Runtime and M11 objects compiled. The tests control the
 post-selection leader state and do not establish live recruitment
 timing or arbitrary modified sensor chains.
+## CSB repeated-turn viewport comparison
+
+Fresh F31E/J Tsugaru routes captured 15 poses each, including returns
+to the same corridor and direction. The authenticated native route
+matched all 456,960 sampled viewport pixels per edition. Clock timing
+and movement animation remain outside this comparison.

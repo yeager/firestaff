@@ -633,3 +633,16 @@ blocked moves.
 build/csb_fmtowns_save_viewport ja "$CSB_ARCHIVE" --route-observe \
   "$PRIVATE/observed.idx" FFRFFLFB
 ```
+
+## Repeated turns and revisited poses
+
+Fresh F31E and F31J Tsugaru routes repeated the same short corridor
+segment with alternating turns. The command sequence was
+`FFRFRRFRRFRRFL`. Each edition captured the start and all 14 command
+results. RAM coordinates and direction were checked against the native
+route before comparing the viewport. All 456,960 sampled pixels per
+edition matched, with no nonuniform scaled blocks.
+
+The repeated positions exercise returning to previously viewed
+directions. The native probe does not advance the game clock, and
+these captures do not establish animation or input latency parity.
