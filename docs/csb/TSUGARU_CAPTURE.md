@@ -740,3 +740,24 @@ the AMD render measured 143.29 and 175.13. The original MINI GL test
 also checks the darkest palette row. The fill is a Modern estimate
 for the source's view-wide light, with the same treatment on stair
 treads. A separate entrance view retained a brighter near-floor crop.
+
+## Front down stair at D1C
+
+The original MINI has square 0x68 at map 0 (12,2). To reproduce the
+controlled south-facing view from (12,1), create a private save and wrap
+it in a private copy of the original disc image.
+
+```sh
+"$BUILD/csb_tsugaru_pose_fixture" --stair "$ORIGINAL_MINI" "$PRIVATE/stair.dat"
+python3 tools/csb_fmtowns_save_disk.py --template "$EMPTY_TSUGARU_DISK" \
+  --save "$PRIVATE/stair.dat" --output "$PRIVATE/stair.img"
+```
+
+In the Tsugaru viewport, G120 is placed at native (35,17). The original
+MINI GL test decodes its brown indices 3 and 5 and compares them with the
+Modern timber near the projected source positions. It also checks the
+lower stair crop. The source image and captures remain local.
+
+The Modern stair is a perspective fit to the painted D1C view. The
+raised bands do not represent the lower level's physical elevation.
+Compare movement and the other stair views separately.

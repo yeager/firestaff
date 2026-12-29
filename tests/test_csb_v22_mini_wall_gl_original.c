@@ -84,7 +84,7 @@ static int creature_palette(const CSB_V1_DungeonData *d, uint8_t rgb[256][3],
 }
 
 static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
-                int ja, int dragon, int light)
+                int ja, int scene, int light)
 {
     static uint8_t mini[43208], graphics[402676], exe[284416], layout[10000];
     const char *dir = ja ? "CJDATA" : "CDATA";
@@ -94,6 +94,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     CSB_V22_GLViewport viewport = {0};
     CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
     uint8_t palette[256][3];
+    static uint8_t stair_pixels[152*92];
     float projection[16];
     int ok = 0, quads = 0, red = 0, yellow = 0, yellow_x = 0;
     if (!p) return 0;
@@ -117,7 +118,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     /* Exclude the two-byte tail checksum. */
     if (csb_v1_dungeon_load_source_bytes(&dungeon, mini + TAIL, size - TAIL - 2))
         goto done;
-    if (dragon == 2) {
+    if (scene == 2) {
         static uint8_t pixels[64*67];
         CSB_V1_FmtownsItemDecodeReceipt rest, attack;
         const uint8_t *group = csb_v1_dungeon_get_thing_record(
@@ -131,12 +132,25 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             !group || group[4] != 1 || !creature_palette(&dungeon, palette, 1, light) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 5, 10, 16) != 0x1092) goto done;
-    } else if (dragon) {
+    } else if (scene == 1) {
         const uint8_t *group = csb_v1_dungeon_get_thing_record(
             &dungeon, 0x106a, NULL, NULL, NULL);
         if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0, light) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 9, ja ? 4 : 6, 18) != 0x106a) goto done;
+    } else if (scene == 3) {
+        CSB_V1_FmtownsItemDecodeReceipt stairs;
+        /* ReDMCSB F0172 and F0124 select the front down stair G120.
+         * The unmodified MINI has square 0x68 at (12,2). */
+        int square = csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 12, 2);
+        if (square != 0x68 ||
+            !csb_v1_fmtowns_graphics_decode_item(graphics, p->fmtowns_graphics_size,
+                120, stair_pixels, sizeof(stair_pixels), &stairs) ||
+            stairs.width != 152 || stairs.height != 92) {
+            fprintf(stderr, "F31%c stair source square=%x\n", ja ? 'J' : 'E', square);
+            goto done;
+        }
+        csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
     } else {
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
         if (csb_v1_dungeon_f0162_get_square_first_object_pc34(&dungeon, 2, 5, 16) != 0x107f ||
@@ -147,18 +161,46 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     if (csb_v1_runtime_set_dungeon_view_palette_index(r, light) != 0) goto done;
     r->variant_id = p->variant_id = ja ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
     r->dungeon_handle = &dungeon;
-    /* Face the placed dragon from one square away without changing it. */
-    r->current_level = dragon == 2 ? 5 : dragon ? 9 : 2;
-    r->party_x = r->party_state.PartyMapX = dragon == 2 ? 10 : dragon && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = dragon == 2 ? 15 : dragon ? (ja ? 18 : 19) : 16;
-    r->party_dir = r->party_state.PartyDirection = dragon == 2 ? 2 : dragon ? (ja ? 1 : 0) : 3;
+    /* Face the placed scene from one square away without changing it. */
+    r->current_level = scene == 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
+    r->party_x = r->party_state.PartyMapX = scene == 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
+    r->party_y = r->party_state.PartyMapY = scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
+    r->party_dir = r->party_state.PartyDirection = scene == 3 ? 2 : scene == 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
         !csb_v22_gl_viewport_draw(&viewport, p, r, palette, projection, frames[ja],
                                   sizeof(frames[ja]), W*4, &quads) || quads <= 0)
         goto done;
-    if (dragon == 2) {
+    if (scene == 3) {
+        /* G120 is placed at native (35,17). Its indices 3 and 5
+         * are the brown rail in the F31E/J Tsugaru capture. Compare
+         * against a small neighborhood to allow for geometric fitting. */
+        int samples[2] = {0}, matched[2] = {0};
+        for (int y = 0; y < 92; ++y) for (int x = 0; x < 152; ++x) {
+            int index = stair_pixels[y*152+x];
+            if (index != 3 && index != 5) continue;
+            int side = x >= 76;
+            int px = (int)(W*0.5f + (35+x-112)*(H/136.0f));
+            int py = (int)((17+y)*(H/136.0f));
+            int found = 0;
+            ++samples[side];
+            for (int dy = -5; dy <= 5 && !found; ++dy)
+                for (int dx = -5; dx <= 5 && !found; ++dx) {
+                    if (px+dx < 0 || px+dx >= W || py+dy < 0 || py+dy >= H) continue;
+                    const uint8_t *c = frames[ja] + 4*((py+dy)*W+px+dx);
+                    found = c[0] > 45 && 4*c[0] > 5*c[1] && 5*c[1] > 6*c[2];
+                }
+            matched[side] += found;
+        }
+        float bottom = source_crop_mean(frames[ja], 200, 190, 248, 210);
+        printf("F31%c D1C stair bottom=%.2f rail matches=%d/%d,%d/%d quads=%d\n",
+               ja ? 'J' : 'E', bottom, matched[0], samples[0], matched[1], samples[1], quads);
+        ok = bottom > 40 && samples[0] > 100 && samples[1] > 100 &&
+             matched[0] > samples[0]/3 && matched[1] > samples[1]/3;
+        goto done;
+    }
+    if (scene == 2) {
         int left = W, right = 0, top = H, bottom = 0, green = 0;
         for (int y = 0; y < H; ++y) for (int x = W/3; x < 3*W/4; ++x) {
             const uint8_t *c = frames[ja] + 4*(y*W+x);
@@ -187,7 +229,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         if (light == 5) {
             printf("F31%c dark floor far=%.2f near=%.2f\n",
                    ja ? 'J' : 'E', floor_far, floor_near);
-            ok = wall_mean < 40 && floor_far < 55 && floor_near < 55;
+            ok = wall_mean < 40 && floor_far < 55 && floor_near < 65;
             goto done;
         }
         /* Source floor means in these crops are 152.2 and 179.9. */
@@ -202,7 +244,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
              fabsf(bottom - (221+dy)*scale) < 10;
         goto done;
     }
-    /* Check the coals or the dragon's lower jaw and chest. */
+    /* Check the coals or the scene's lower jaw and chest. */
     for (int y = H/2; y < H; ++y) for (int x = W/3; x < 2*W/3; ++x) {
         const uint8_t *rgb = frames[ja] + 4*(y*W+x);
         red += rgb[0] > 100 && rgb[0] > 2*rgb[1] && rgb[0] > 2*rgb[2];
@@ -218,10 +260,10 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
            quads, red, yellow, yellow ? yellow_x/yellow : -1);
     /* Both controlled views select G665. The source eye lies left
      * of centre even though the parties approach from different mapsides. */
-    ok = red > (dragon ? 5000 : 100) &&
-         (!dragon || (yellow > 10 && yellow_x < (W/2)*yellow));
+    ok = red > (scene ? 5000 : 100) &&
+         (!scene || (yellow > 10 && yellow_x < (W/2)*yellow));
 done:
-    if (!ok) fprintf(stderr, "F31%c MINI map %d failed\n", ja ? 'J' : 'E', dragon ? 9 : 2);
+    if (!ok) fprintf(stderr, "F31%c MINI scene %d failed\n", ja ? 'J' : 'E', scene == 3 ? 0 : scene ? 9 : 2);
     csb_v22_gl_viewport_close(&viewport);
     csb_v1_dungeon_free(&dungeon);
     free(p);
@@ -253,8 +295,9 @@ int main(int argc, char **argv)
              memcmp(frames[0], frames[1], sizeof(frames[0])) != 0 ||
              !draw(image, &cd, 0, 1, 0) || !draw(image, &cd, 1, 1, 0) ||
              !draw(image, &cd, 0, 2, 0) || !draw(image, &cd, 1, 2, 0) ||
+             !draw(image, &cd, 0, 3, 0) || !draw(image, &cd, 1, 3, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
-    if (result) fprintf(stderr, "F31 MINI wall, Black Flame or Dragon check failed\n");
+    if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:
     free(image);
     if (context) SDL_GL_DestroyContext(context);

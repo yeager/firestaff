@@ -35,6 +35,10 @@ int csb_v22_live_scene_build_pc34(
             quad->surface == CSB_V22_MESH_DOOR_DESTROYED) {
             const CSB_V22_SnapshotCell *cell =
                 &next_snapshot.cells[quad->source_square];
+            /* The D1 stair's timber faces use the fixed timber atlas.
+             * They do not belong to a door square. */
+            if (cell->square_type == 3 && quad->door_shadow_skip == 2)
+                continue;
             quad->door_set = csb_v22_door_set_from_dungeon(
                 runtime->dungeon_handle, next_snapshot.level, cell->map_x, cell->map_y);
             if (quad->door_set < 0) return 0;

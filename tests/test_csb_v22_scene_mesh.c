@@ -300,6 +300,50 @@ int main(void)
             assert(steps == (landing ? 6 : 4) && risers == steps);
         }
     }
+    /* F31 C822/G120 is a painted front D1C down stair with timber rails.
+     * Only that view gets the projection fit; other stair views stay intact. */
+    {
+        int stair = -1;
+        for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
+            snapshot.cells[i].square_type = 1;
+            snapshot.cells[i].raw_square = 0x20;
+            if (snapshot.cells[i].local.depth == 1 &&
+                snapshot.cells[i].local.lateral == 0) stair = i;
+        }
+        assert(stair >= 0);
+        snapshot.party_direction = 2;
+        snapshot.cells[stair].square_type = 3;
+        snapshot.cells[stair].raw_square = 0x68;
+        assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+        check_winding(&mesh);
+        int treads = 0, risers = 0, timber = 0, ceilings = 0;
+        for (int q = 0; q < mesh.quad_count; ++q) {
+            const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+            if (quad->source_square != stair) continue;
+            treads += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+            risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
+            ceilings += quad->surface == CSB_V22_MESH_CEILING;
+            if (quad->surface == CSB_V22_MESH_DOOR) {
+                ++timber;
+                assert(quad->door_set == 1 && quad->door_shadow_skip == 2);
+            }
+            for (int v = 0; v < 4; ++v) {
+                assert(quad->vertices[v].u >= 0 && quad->vertices[v].u <= 1);
+                assert(quad->vertices[v].v >= 0 && quad->vertices[v].v <= 1);
+            }
+        }
+        assert(treads == 9 && risers == 6 && timber == 24 && ceilings == 1);
+        snapshot.party_direction = 1; /* side-facing */
+        assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+        int side_steps = 0, side_timber = 0;
+        for (int q = 0; q < mesh.quad_count; ++q) {
+            const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+            if (quad->source_square != stair) continue;
+            side_steps += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+            side_timber += quad->surface == CSB_V22_MESH_DOOR;
+        }
+        assert(side_steps == 4 && side_timber == 0);
+    }
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;
 }

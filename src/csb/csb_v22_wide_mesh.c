@@ -57,8 +57,11 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
              * not draw distant wall faces that fill the source horizon. */
             if (wide->depth == 4 && quad.surface == CSB_V22_MESH_WALL) continue;
             if (quad.surface == CSB_V22_MESH_TELEPORTER_FIELD) continue;
-            if (quad.surface == CSB_V22_MESH_DOOR ||
-                quad.surface == CSB_V22_MESH_DOOR_DESTROYED) {
+            /* Stair timber uses the wood atlas directly. Only actual door
+             * panels inherit the map's door set. */
+            if (cell.square_type == 4 &&
+                (quad.surface == CSB_V22_MESH_DOOR ||
+                 quad.surface == CSB_V22_MESH_DOOR_DESTROYED)) {
                 if (door_set < 0) {
                     if (!read_door_set || (door_set = read_door_set(
                             context, level, cell.map_x, cell.map_y)) < 0 ||

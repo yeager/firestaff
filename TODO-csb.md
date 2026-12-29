@@ -5597,3 +5597,9 @@ The map-5 crop does not establish full-scene lighting parity.
 Review distant floor fill during lateral movement and at stair
 transitions. The controlled floor crops do not establish shadow
 contrast or full-scene lighting parity.
+
+## CSB Modern down stairs
+
+Compare D1C down stairs while turning and walking onto the stairs.
+Review D2/D3 and side views against Tsugaru. The centered G120 fit
+does not establish the geometry or lighting of the lower level.

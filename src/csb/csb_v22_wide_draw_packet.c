@@ -59,7 +59,7 @@ int csb_v22_wide_draw_packet_build(
         if (cell < 0 || cell >= CSB_V22_WIDE_MAX_CELLS || cell < previous)
             return 0;
         if (cell != previous) cell_quads = 0;
-        if (++cell_quads > 16) return 0;
+        if (++cell_quads > CSB_V22_CELL_MAX_QUADS) return 0;
         previous = cell;
         index = cell / CSB_V22_SCENE_SNAPSHOT_CELLS;
         if (index != batch_index) {

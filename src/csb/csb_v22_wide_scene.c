@@ -94,7 +94,8 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
              (quad->door_set < 0 || quad->door_set > 3))
             continue;
         const CSB_V22_WideCell *cell = &scene->cells.cells[quad->source_square];
-        if (cell->depth < 1 || cell->depth > 3 || cell->lateral != 0 ||
+        if ((cell->raw_square >> 5) != 4 ||
+            cell->depth < 1 || cell->depth > 3 || cell->lateral != 0 ||
             ((cell->raw_square >> 3) & 1) == (direction & 1)) continue;
         /* Use the near face of give_door_panels_depth, even for the back. */
         const float z = 0.02f - (float)cell->depth;

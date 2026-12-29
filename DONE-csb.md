@@ -22830,6 +22830,29 @@ floor crops but left the nearest crop brighter than the source.
 This fill approximates the source's view-wide illumination. It has no
 physical counterpart in the source and still needs visual review of
 lateral views, stair transitions and shadow contrast.
+
+## CSB Modern front D1C down stair
+
+ReDMCSB DUNGEON.C F0172 selects front stairs from the orientation bit
+and reads the up bit separately. DUNVIEW.C F0124 selects C822 for
+the down view. F31 G120 contains six stone bands and brown rails.
+The centered D1C Modern view now fits those bands with stepped geometry
+and adds solid timber rails using the existing F31 timber atlas.
+The near threshold and flanks close the previously black gaps. Other
+stair views retain their existing geometry.
+
+The original MINI GL test verifies square 0x68 at map 0 (12,2), decodes
+G120 and renders from (12,1) facing south in both editions. On software
+GL, the rail color check matched 341/392 left and 271/404 right source
+samples within five output pixels. The same test passed on AMD GL.
+The lower stair crop is visible and the geometry test checks winding,
+UV bounds and the unchanged side view. The test-only save fixture can
+reproduce the pose in Tsugaru without modifying the original MINI.
+
+The projected bands are a Modern fit to the painted view. Their height
+profile does not describe the actual lower level. The rail material is
+an approximation. Other distances, turning and walking down the stairs
+still need matched visual comparisons.
 ## CSB F0266 empty destination projectile census
 
 DUNGEON.C F0161:1730–1746 returns ENDOFLIST for a square without a

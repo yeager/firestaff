@@ -2,6 +2,7 @@
 #include "csb_v22_scene_mesh_internal.h"
 #include "csb_v22_source_projection.h"
 
+#include <math.h>
 #include <string.h>
 
 static void add_quad(CSB_V22_SceneMesh *mesh, int square,
@@ -107,6 +108,142 @@ static void add_up_landing(CSB_V22_SceneMesh *mesh, int square)
     }
 }
 
+/* Raised timber is Modern-only geometry. The source G120 stair painting
+ * includes brown rails, while the existing F31 timber atlas supplies a
+ * reusable wood material. Mark these faces as edges so they neither undergo
+ * door extrusion nor cast the door-panel shadow. */
+static void add_stair_timber_face(CSB_V22_SceneMesh *mesh, int square,
+                                  const float corners[4][3],
+                                  const float inside[3])
+{
+    float a[3], b[3], n[3], length, facing = 0;
+    float reversed[4][3];
+    for (int i = 0; i < 3; ++i) {
+        a[i] = corners[1][i] - corners[0][i];
+        b[i] = corners[2][i] - corners[0][i];
+    }
+    n[0] = a[1]*b[2] - a[2]*b[1];
+    n[1] = a[2]*b[0] - a[0]*b[2];
+    n[2] = a[0]*b[1] - a[1]*b[0];
+    length = sqrtf(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]);
+    if (length == 0.0f) return;
+    for (int i = 0; i < 3; ++i) facing += n[i]*(corners[0][i] - inside[i]);
+    if (facing < 0.0f) {
+        for (int v = 0; v < 4; ++v)
+            memcpy(reversed[v], corners[3-v], sizeof(reversed[v]));
+        corners = (const float (*)[3])reversed;
+        length = -length;
+    }
+    for (int i = 0; i < 3; ++i) n[i] /= length;
+    add_quad(mesh, square, CSB_V22_MESH_DOOR, n, corners);
+    mesh->quads[mesh->quad_count - 1].door_set = 1;
+    mesh->quads[mesh->quad_count - 1].door_shadow_skip = 2;
+}
+
+/* A beam between two rectangular cross sections. For the posts the sections
+ * lie in XY, for the cap they lie in YZ. */
+static void add_stair_timber(CSB_V22_SceneMesh *mesh, int square,
+                             const float start[3], const float end[3],
+                             float half_a, float half_b, int across)
+{
+    float ends[2][4][3];
+    float inside[3];
+    static const float signs[4][2] = {{-1,-1},{1,-1},{1,1},{-1,1}};
+    for (int e = 0; e < 2; ++e) {
+        for (int v = 0; v < 4; ++v) {
+            const float *center = e ? end : start;
+            memcpy(ends[e][v], center, sizeof(ends[e][v]));
+            ends[e][v][across ? 2 : 0] += signs[v][0]*half_a;
+            ends[e][v][1] += signs[v][1]*half_b;
+        }
+    }
+    for (int i = 0; i < 3; ++i) inside[i] = (start[i] + end[i])*0.5f;
+    for (int v = 0; v < 4; ++v) {
+        int j = (v + 1) % 4;
+        const float face[4][3] = {
+            {ends[0][v][0],ends[0][v][1],ends[0][v][2]},
+            {ends[0][j][0],ends[0][j][1],ends[0][j][2]},
+            {ends[1][j][0],ends[1][j][1],ends[1][j][2]},
+            {ends[1][v][0],ends[1][v][1],ends[1][v][2]}
+        };
+        add_stair_timber_face(mesh, square, face, inside);
+    }
+    for (int e = 0; e < 2; ++e) {
+        float face[4][3];
+        for (int v = 0; v < 4; ++v)
+            memcpy(face[v], ends[e][e ? v : 3-v], sizeof(face[v]));
+        add_stair_timber_face(mesh, square, face, inside);
+    }
+}
+
+/* DUNVIEW.C F0124:7753-7780 selects C822/G120 for front D1C down
+ * stairs. Its 152x92 F31 painting sits at (35,17), including two raised
+ * rails and six stone bands. Fit those bands to the native projection,
+ * as for the D0C up landing. This is a local perspective fit to the
+ * painted view, not a reconstruction of the unobserved lower level. */
+static void add_down_front_d1(CSB_V22_SceneMesh *mesh, int square)
+{
+    const float up[3] = {0, 1, 0}, front[3] = {0, 0, 1};
+    const float rows[6] = {97, 84, 68, 54, 36, 18};
+    const float depth[7] = {-0.72f,-0.85f,-0.98f,-1.11f,-1.24f,-1.37f,-1.49f};
+    const float widths[7] = {48,50,52,54,56,58,59};
+    float p[16], height = 0, half_width[7];
+    csb_v22_source_projection(224, 136, p);
+    for (int i = 0; i < 7; ++i)
+        half_width[i] = fminf(0.495f, widths[i]*(p[15] + depth[i]*p[11])/(112.0f*p[0]));
+    /* Close the gap between the near floor and the fitted stair. The
+     * narrow flanks continue to the adjacent walls beside the rails. */
+    {
+        const float threshold[4][3] = {
+            {-0.5f,0,-0.5f},{0.5f,0,-0.5f},
+            {0.5f,0,depth[0]},{-0.5f,0,depth[0]}
+        };
+        add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, threshold);
+        map_last_floor_piece(mesh, -0.5f, -0.5f);
+        const float slope[3] = {0, 0.618f, 0.786f};
+        for (int side = -1; side <= 1; side += 2) {
+            float flank[4][3] = {
+                {side*0.5f,0,depth[0]}, {side*half_width[0],0,depth[0]},
+                {side*half_width[6],0.98f,depth[6]}, {side*0.5f,0.98f,depth[6]}
+            };
+            if (side > 0) {
+                float swap[3];
+                memcpy(swap, flank[1], sizeof(swap));
+                memcpy(flank[1], flank[3], sizeof(swap));
+                memcpy(flank[3], swap, sizeof(swap));
+            }
+            add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, slope, flank);
+            map_last_floor_piece(mesh, -0.5f, -0.5f);
+        }
+    }
+    for (int step = 0; step < 6; ++step) {
+        float z0 = depth[step], z1 = depth[step + 1];
+        float w = p[15] + z1*p[11];
+        float next_height = fminf(0.98f, ((1.0f - rows[step]/68.0f)*w -
+                             p[13] - z1*p[9])/p[5]);
+        const float tread[4][3] = {
+            {-half_width[step],height,z0},{half_width[step],height,z0},
+            {half_width[step+1],height,z1},{-half_width[step+1],height,z1}
+        };
+        const float riser[4][3] = {
+            {-half_width[step+1],height,z1},{half_width[step+1],height,z1},
+            {half_width[step+1],next_height,z1},{-half_width[step+1],next_height,z1}
+        };
+        add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, tread);
+        map_last_floor_piece(mesh, -0.5f, -0.5f);
+        add_quad(mesh, square, CSB_V22_MESH_STAIR_RISER, front, riser);
+        map_last_stair_riser(mesh, 1.0f);
+        height = next_height;
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        float post_base[3] = {side*0.36f, 0.015f, -0.73f};
+        float post_top[3] = {side*0.465f, 0.31f, -0.85f};
+        float cap_outer[3] = {side*0.48f, 0.425f, -0.54f};
+        add_stair_timber(mesh, square, post_base, post_top, 0.026f, 0.024f, 0);
+        add_stair_timber(mesh, square, post_top, cap_outer, 0.026f, 0.031f, 1);
+    }
+}
+
 /* A destroyed door's cutout must occupy the same world positions on both
  * faces. The back quad reverses vertex order, so reverse its image U too. */
 static void align_last_destroyed_door_back(CSB_V22_SceneMesh *mesh)
@@ -175,8 +312,9 @@ static int give_door_panels_depth(CSB_V22_SceneMesh *mesh)
         CSB_V22_MeshQuad *front = &mesh->quads[q];
         CSB_V22_MeshQuad *back;
         int i, axis;
-        if (front->surface != CSB_V22_MESH_DOOR &&
-            front->surface != CSB_V22_MESH_DOOR_DESTROYED) continue;
+        if (front->door_shadow_skip ||
+            (front->surface != CSB_V22_MESH_DOOR &&
+             front->surface != CSB_V22_MESH_DOOR_DESTROYED)) continue;
         if (q + 1 >= original_count) return 0;
         back = &mesh->quads[++q];
         if (back->surface != front->surface ||
@@ -506,6 +644,9 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             if (!side && sign > 0 && cell->local.depth == 0 &&
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);
+            } else if (!side && sign < 0 && cell->local.depth == 1 &&
+                       cell->local.lateral == 0) {
+                add_down_front_d1(next, square);
             } else for (step = 0; step < 4; ++step) {
                 float z0 = near_z - (float)step * 0.25f;
                 float z1 = z0 - 0.25f;
