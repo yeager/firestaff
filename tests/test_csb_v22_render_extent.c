@@ -12,7 +12,11 @@ int main(void)
     assert(!csb_v22_render_extent_valid(8192, 4096));
     assert(!csb_v22_render_extent_valid(0, 2160));
     assert(!csb_v22_render_extent_valid(INT_MAX, INT_MAX));
-    assert(!csb_v22_contact_cache_needed(3840, 2160, 2688, 1512));
+    assert(csb_v22_contact_cache_needed(3840, 2160, 2688, 1512));
+    assert(csb_v22_contact_cache_needed(3840, 2160, 3072, 1728));
+    assert(!csb_v22_contact_cache_needed(3840, 2160, 3073, 1728));
+    assert(!csb_v22_contact_cache_needed(3840, 2160, 3264, 1836));
+    assert(!csb_v22_contact_cache_needed(2560, 1440, 1280, 720));
     assert(csb_v22_contact_cache_needed(7680, 2160, 5376, 1512));
     assert(!csb_v22_contact_cache_needed(7680, 2160, 7680, 2160));
     assert(!csb_v22_contact_cache_needed(3840, 2160, 3840, 2160));

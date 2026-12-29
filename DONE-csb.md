@@ -1,3 +1,25 @@
+## CSB Modern scaled 4K contact caching
+
+The scene-resolution contact cache now also covers outputs of at least
+eight million pixels when both scene dimensions are at most 80 percent
+of the output. Native and near-native 4K retain direct evaluation.
+The existing 12-million-pixel policy is unchanged. The cache reads the
+same scene texel as the direct kernel.
+
+On the local accelerated radeonsi 9950X3D iGPU, the original F31E C22
+4K shared-output benchmark at 70 percent changed median completion time
+from 64.57 to 59.22 ms across three four-frame runs. Display-pass median
+fell from 29.89 to 23.82 ms; the new cache pass took 4.14 ms. At 50 percent
+completion changed from 47.90 to 44.03 ms. F31J at 80 percent changed
+from 74.41 to 71.63 ms. At 85–90 percent the results were noisy and did
+not show a consistent gain, so the new policy excludes those scales.
+
+F31E/J 4K 70 percent moving-camera captures were byte-identical with
+and without caching, with temporal AA both enabled and disabled.
+The extent and software contact and original wide GL tests passed.
+The extra RG32F cache costs about 31 MiB at 4K 70 percent. Other GPUs,
+sustained gameplay and presentation remain unmeasured.
+
 ## CSB Modern Red Dragon shell materials
 
 The C24 body samples the shared Bob dragon shell tile in the CSB

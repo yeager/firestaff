@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern caches contact shading at reduced scene scales on 4K outputs.
+
 - CSB Modern gives the Red Dragon a shared sculpted shell relief and
   separate claw roughness.
 

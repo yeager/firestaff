@@ -10,15 +10,22 @@ static inline int csb_v22_render_extent_valid(int width, int height)
 }
 
 /* Cache at scene resolution when large outputs upscale the scene.
- * Native outputs evaluate contact directly at each display pixel. */
+ * At 4K, measurements favor the extra pass when each scene axis is at
+ * most 80 percent of the output. Near-native 4K retains direct evaluation.
+ * Ultrawide outputs keep their existing cache policy. */
 static inline int csb_v22_contact_cache_needed(int width, int height,
                                               int scene_width, int scene_height)
 {
-    return csb_v22_render_extent_valid(width, height) &&
-           scene_width > 0 && scene_height > 0 &&
-           scene_width <= width && scene_height <= height &&
-           (scene_width < width || scene_height < height) &&
-           (unsigned long long)width * (unsigned long long)height >= 12000000ULL;
+    unsigned long long output_pixels;
+    if (!csb_v22_render_extent_valid(width, height) ||
+        scene_width <= 0 || scene_height <= 0 ||
+        scene_width > width || scene_height > height ||
+        (scene_width == width && scene_height == height)) return 0;
+    output_pixels = (unsigned long long)width * height;
+    return output_pixels >= 12000000ULL ||
+           (output_pixels >= 8000000ULL &&
+            5ULL * scene_width <= 4ULL * width &&
+            5ULL * scene_height <= 4ULL * height);
 }
 
 /* UI scales are whole percentages. Avoid rounding an exact integer upward
