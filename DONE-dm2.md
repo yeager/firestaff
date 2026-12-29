@@ -5413,3 +5413,8 @@ The shop stock filter now uses the same bounded hand-mode owner as floor
 queries. The detached-slot and closed-panel predicates are covered by the DOS
 fixtures. Natural shop navigation with an open chest and other panel modes
 remain unverified.
+
+A seeded DOS interface test now plans both type-8 floor transitions with a
+matching item present only in the open hand chest. It checks the source
+mode-5 predicate and the two planned timer actions. This fixture does not
+establish a naturally encountered route or a matched executable trace.

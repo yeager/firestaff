@@ -36252,6 +36252,116 @@ int dm2_v1_runtime_test_floor_inventory_absent(void)
     return result;
 }
 
+/* Seed a selected hand chest for the floor sensor integration fixture.
+ * The detached item must be absent from every other inventory path. */
+int dm2_v1_runtime_test_floor_chest_seed(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_RecordPool *pool = &rt->record_pools.pools[9];
+    uint16_t chest = 0xffffu, slots[8], chest_type;
+    if (!rt->source_party_valid || rt->source_party.heros_in_party < 1 ||
+        rt->open_chest_valid || !pool->bytes) return 0;
+    for (int i = 0; i < pool->record_count && chest == 0xffffu; ++i) {
+        uint16_t candidate = (uint16_t)(0x2400u | (unsigned)i);
+        const uint8_t *record;
+        uint16_t type;
+        if (!dm2_runtime_read_chest(candidate, &chest, slots) ||
+            !dm2_runtime_shop_item_distinctive_type(rt, candidate, &chest_type)) {
+            chest = 0xffffu;
+            continue;
+        }
+        /* Reject an overfull chest whose remaining linked contents could
+         * independently satisfy the same query. */
+        if (slots[7] != 0xffffu) {
+            record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)slots[7]);
+            if (!record || dm2_runtime_record_rd16(rt, record) != 0xfffeu) {
+                chest = 0xffffu;
+                continue;
+            }
+        }
+        if (slots[0] == 0xffffu ||
+            !dm2_runtime_shop_item_distinctive_type(rt, slots[0], &type) ||
+            type == chest_type || type > 511u) chest = 0xffffu;
+    }
+    if (chest == 0xffffu) return 0;
+    for (int h = 0; h < rt->source_party.heros_in_party; ++h)
+        for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot)
+            if (dm2_v1_runtime_set_champion_inventory_object(
+                    (uint8_t)h, (uint8_t)slot, 0xffffu) != 0) return 0;
+    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+        dm2_v1_runtime_set_champion_inventory_object(0, 1, chest) != 0 ||
+        !dm2_v1_runtime_activate_action_hand(0, 1) ||
+        !dm2_v1_runtime_open_active_hand_chest()) return 0;
+    {
+        uint16_t type;
+        if (!dm2_runtime_shop_item_distinctive_type(rt, rt->open_chest_slots[0], &type) ||
+            dm2_runtime_shop_party_has_item(rt, type, -1) != -1 ||
+            dm2_runtime_shop_party_has_item(rt, type, dm2_runtime_party_hand_mode(rt)) != 1)
+            return 0;
+    }
+    return 1;
+}
+
+/* Plan both floor transitions with the detached chest as the only match.
+ * The queue remains private to this test. */
+int dm2_v1_runtime_test_floor_chest_plan(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_GameState *game;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_SourceTimerQueue queue;
+    DM2_V1_SoundQueueState sounds;
+    int map = dm2_test_interface_target_map, tx = -1, ty = -1;
+    if (!rt->boot || !(game = rt->boot->dm2_state) ||
+        !(dungeon = rt->boot->dungeon_data) || map < 0 ||
+        map >= dungeon->level_count || dm2_runtime_party_hand_mode(rt) != 5)
+        return 0;
+    for (int x = 0; x < dungeon->level_widths[map] && tx < 0; ++x)
+        for (int y = 0; y < dungeon->level_heights[map]; ++y) {
+            int first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+            const uint8_t *marker;
+            int16_t sensor;
+            const uint8_t *record;
+            if (first < 0 || dm2_v1_record_handle_pool((int16_t)first) != 2 ||
+                !(marker = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)first)))
+                continue;
+            sensor = (int16_t)dm2_runtime_record_rd16(rt, marker);
+            record = dm2_v1_record_pool_address(&rt->record_pools, sensor);
+            if (dm2_v1_record_handle_pool(sensor) == 3 && record &&
+                dm2_actu_type_for_pool(record, &rt->record_pools) == 8) {
+                tx = x; ty = y; break;
+            }
+        }
+    if (tx < 0) return 0;
+    queue = rt->timer_queue;
+    sounds = rt->sound_queue;
+    if (!dm2_runtime_plan_party_floor(rt, dungeon, &queue, &sounds,
+            game->current_level, game->party_x, game->party_y, 0, game->party_dir & 3) ||
+        !dm2_runtime_plan_party_floor(rt, dungeon, &queue, &sounds,
+            map, tx, ty, 1, game->party_dir & 3) ||
+        queue.count != rt->timer_queue.count + 2) return 0;
+    for (int side = 0; side < 2; ++side) {
+        int expected_map = side ? map : game->current_level;
+        /* The seeded actuators target (7,9) and (8,10). */
+        int expected_pos = (7 + side) | ((9 + side) << 8);
+        int before = 0, after = 0;
+        for (size_t i = 0; i < queue.count; ++i) {
+            const DM2_V1_SourceTimer *timer = &queue.timers[i];
+            if (timer->type == 4u && (int)(timer->ticks_and_map >> 24) == expected_map &&
+                (uint16_t)timer->value_a == (uint16_t)expected_pos &&
+                (((uint16_t)timer->value_b >> 8) & 255u) == 0u) ++after;
+        }
+        for (size_t i = 0; i < rt->timer_queue.count; ++i) {
+            const DM2_V1_SourceTimer *timer = &rt->timer_queue.timers[i];
+            if (timer->type == 4u && (int)(timer->ticks_and_map >> 24) == expected_map &&
+                (uint16_t)timer->value_a == (uint16_t)expected_pos &&
+                (((uint16_t)timer->value_b >> 8) & 255u) == 0u) ++before;
+        }
+        if (after != before + 1) return 0;
+    }
+    return 1;
+}
+
 /* Append private DB3 records to the two interface markers created by
  * fixture(2). The retail media and original record pools remain unchanged. */
 int dm2_v1_runtime_test_interface_sensors(int require_sound)
@@ -36262,6 +36372,12 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
     int index = sensors->record_count;
     uint16_t inventory_type = 0xffffu;
     uint8_t *grown;
+    if (require_sound == 12) {
+        if (dm2_runtime_party_hand_mode(rt) != 5 ||
+            !dm2_runtime_shop_item_distinctive_type(rt, rt->open_chest_slots[0],
+                                                    &inventory_type) ||
+            inventory_type > 511u) return 0;
+    }
     if (require_sound == 11) {
         for (int h = 0; h < rt->source_party.heros_in_party && inventory_type == 0xffffu; ++h) {
             if (rt->source_party.hero[h].curHP <= 0) continue;
@@ -36299,7 +36415,7 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         unsigned sensor_word = require_sound == 8 ? (unsigned)(5 + i) :
             require_sound == 9 ? (unsigned)(3 + i) :
             require_sound == 10 ? 7u :
-            require_sound == 11 ? (8u | ((unsigned)inventory_type << 7)) :
+            (require_sound == 11 || require_sound == 12) ? (8u | ((unsigned)inventory_type << 7)) :
             require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */
