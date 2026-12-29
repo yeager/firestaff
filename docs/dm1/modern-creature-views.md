@@ -60,8 +60,9 @@ the PC 3.4 I34E selection flags. A dash in this table corresponds to
 as inferred. The [Bob workflow](../../tools/bob/README.md) provides
 the editable models.
 
-The archive contains indexed pixels. To reproduce a colour comparison,
-record edition, map and its ordered allowed creatures, light table,
+The archive contains indexed pixels. See the [palette audit](../dm1-creature-palette-audit.md) for native
+replacement ownership and the remaining Modern material mapping gap.
+To reproduce a colour comparison, record edition, map and its ordered allowed creatures, light table,
 distance and active remapping alongside each graphic ID. For I34E,
 [the material receipt](../../src/dm1/dm1_v1_f0115_f0219_creature_item_material_pc34_compat.c)
 uses identity at D1 and the G0222 and G0221 tables at D2 and D3.

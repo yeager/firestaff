@@ -1,3 +1,9 @@
+## Native creature palette ownership
+
+PC34 D2/D3 creature draws now use the map's ordered F0093 replacements.
+The [palette audit](docs/dm1-creature-palette-audit.md) records the source
+rules and the remaining Modern material mapping gap.
+
 ## Local multi-view creature review
 
 The [Bob review guide](tools/bob/README.md#dm1-creature-view-and-palette-review)

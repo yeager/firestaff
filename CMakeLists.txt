@@ -104,12 +104,14 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
-    add_test(NAME dm1_creature_reference_inventory
-        COMMAND "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_creature_reference_inventory.py")
-    set_tests_properties(dm1_creature_reference_inventory PROPERTIES
-        LABELS "dm1;modern;source-lock"
-        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    foreach(check IN ITEMS dm1_creature_reference_inventory dm1_creature_palette_source)
+        add_test(NAME ${check}
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${check}.py")
+        set_tests_properties(${check} PROPERTIES
+            LABELS "dm1;modern;source-lock"
+            ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    endforeach()
 endif()
 
 if(BUILD_TESTING)
