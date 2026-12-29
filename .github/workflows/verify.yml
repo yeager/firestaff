@@ -567,7 +567,7 @@ jobs:
         if: matrix.full_ctest
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
-          --timeout 60 -R '^dm1_modern_creature_(mesh|catalog|render|render_gl)$'
+          --timeout 60 -R '^(dm1_modern_creature_(mesh|catalog|render|render_gl|motion)|dm1_modern_skinning)$'
 
       - name: Run Modern DM1 materials and item coverage
         if: matrix.full_ctest
