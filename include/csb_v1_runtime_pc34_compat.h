@@ -896,6 +896,7 @@ typedef struct {
     int csbwin_inventory_champion_ordinal; /* G0423, zero = no inventory */
     int csb_f0193_panel_refresh_ordinal; /* selected F0300 owner, consumed by M11 */
     int csbwin_inventory_time_effect_panel; /* CSB_V1_INVENTORY_PANEL_* */
+    uint8_t f0165_last_discarded_group_map; /* F0165 C04 search cursor */
 } CSB_V1_RuntimeProfile;
 
 /* Bind the original 1024x6 M653 payload after runtime initialization.

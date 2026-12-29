@@ -13818,6 +13818,7 @@ static uint16_t csb_v1_runtime_allocate_new_object_launcher_thing(
     return receipt.allocated_thing;
 }
 
+
 /* GROUP.C F0190 is a single mutation boundary: it creates the C25 smoke,
  * resolves F0186/F0188 drops, rewrites C14 events and finally removes or
  * compacts the C04 group.  The individual helpers predate the source-owned
@@ -25064,6 +25065,129 @@ static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type,
     }
 }
 
+/* F0165/F0189: the bounded C04 reclamation case has no possessions,
+ * active sensors or projectiles and is outside the party map. Unsupported
+ * first candidates must stop the search, since F0189 deletes the first group
+ * on the square rather than an arbitrary matching record. */
+static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *user)
+{
+    CSB_V1_DiscardObjectContextPc34 *ctx = (CSB_V1_DiscardObjectContextPc34 *)user;
+    CSB_V1_RuntimeProfile *p;
+    CSB_V1_DungeonData *d;
+    int start, map, x, y;
+    if (!ctx || !(p = ctx->profile) || !(d = ctx->dungeon) ||
+        type != THING_TYPE_GROUP || p->dungeon_handle != d ||
+        d->square_bytes != 1 || d->level_count <= 0 ||
+        d->level_count > CSB_V1_MAX_MAPS || p->current_level < 0 ||
+        p->current_level >= d->level_count) {
+        if (ctx) ctx->invalid = 1;
+        return THING_NONE;
+    }
+    start = p->f0165_last_discarded_group_map;
+    if (start >= d->level_count) start = 0;
+    if (start == p->current_level) start = (start + 1) % d->level_count;
+    map = start;
+    for (;;) {
+        if (d->level_widths[map] <= 0 || d->level_widths[map] > 32 ||
+            d->level_heights[map] <= 0 || d->level_heights[map] > 32) goto invalid;
+        for (x = 0; x < d->level_widths[map]; ++x) {
+            for (y = 0; y < d->level_heights[map]; ++y) {
+                int square = csb_v1_dungeon_get_raw_square(d, map, x, y);
+                int first, n, blocked = 0, group_seen = 0;
+                uint16_t thing, candidate = THING_NONE;
+                if (square < 0) goto invalid;
+                if (!(square & 0x10)) continue;
+                if (map == p->current_level && x >= p->party_x - 5 &&
+                    x <= p->party_x + 5 && y >= p->party_y - 5 &&
+                    y <= p->party_y + 5) continue;
+                first = csb_v1_dungeon_get_first_thing(d, map, x, y);
+                if (first < 0 || first == THING_NONE) goto invalid;
+                thing = (uint16_t)first;
+                for (n = 0; n < 1024 && thing != THING_ENDOFLIST; ++n) {
+                    const uint8_t *r;
+                    int actual_type, size;
+                    r = csb_v1_dungeon_get_thing_record(d, thing, &actual_type, NULL, &size);
+                    if (!r || size < 2) goto invalid;
+                    if (actual_type == THING_TYPE_SENSOR) {
+                        if (size < 4) goto invalid;
+                        if (csb_v1_runtime_read_u16(r + 2) & 0x7fu) blocked = 1;
+                    } else if (actual_type == THING_TYPE_PROJECTILE) {
+                        blocked = 1;
+                    } else if (actual_type == THING_TYPE_GROUP) {
+                        if (size < 16) goto invalid;
+                        if (!(csb_v1_runtime_read_u16(r + 14) & 0x0400u) &&
+                            csb_v1_runtime_read_u16(r + 2) == THING_ENDOFLIST &&
+                            candidate == THING_NONE) {
+                            /* F0165 stops on an enabled sensor encountered
+                             * before a candidate. Keep scanning to check the
+                             * complete square for unsupported effects. */
+                            candidate = thing;
+                            if (group_seen) blocked = 1;
+                        }
+                        group_seen = 1;
+                    }
+                    thing = csb_v1_runtime_read_u16(r);
+                }
+                if (n == 1024) goto invalid;
+                if (candidate == THING_NONE) continue;
+                /* Any enabled sensor or projectile makes this first candidate
+                 * unsafe for the bounded path. Do not select a later group. */
+                if (blocked || map == p->current_level) goto invalid;
+                if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(d, candidate, map, x, y))
+                    goto invalid;
+                csb_v1_runtime_delete_group_events_at_square(p, map, x, y);
+                csb_v1_runtime_clear_active_group_state(p, candidate, map, x, y);
+                {
+                    uint8_t *r = csb_v1_runtime_mutable_thing_record(d, candidate, NULL, NULL);
+                    if (!r) goto invalid;
+                    csb_v1_runtime_write_u16(r, THING_NONE);
+                }
+                p->f0165_last_discarded_group_map = (uint8_t)map;
+                return (uint16_t)(candidate & 0x3fffu);
+            }
+        }
+        if (map == p->current_level || d->level_count == 1) {
+            p->f0165_last_discarded_group_map = (uint8_t)map;
+            return THING_NONE;
+        }
+        do { map = (map + 1) % d->level_count; } while (map == p->current_level);
+        if (map == start) map = p->current_level;
+    }
+invalid:
+    ctx->invalid = 1;
+    return THING_NONE;
+}
+
+static int csb_v1_runtime_reclaim_generator_group_pc34(
+    CSB_V1_RuntimeProfile *p, CSB_V1_DungeonData *d, uint16_t sensor,
+    int map, int x, int y, int flags_word, int local_word, int creature_type)
+{
+    CSB_V1_F0190DeathTransactionPc34 tx;
+    CSB_V1_DiscardObjectContextPc34 discard;
+    CSB_V1_F0185GeneratedGroupReceiptPc34 receipt;
+    uint16_t thing;
+    if (!csb_v1_runtime_begin_f0190_death_transaction(p, d, &tx)) return 0;
+    discard.profile = p;
+    discard.dungeon = d;
+    discard.invalid = 0;
+    thing = csb_v1_runtime_discard_group_f0165_pc34(THING_TYPE_GROUP, &discard);
+    if (discard.invalid) goto rollback;
+    if (thing == THING_NONE) {
+        csb_v1_runtime_end_f0190_death_transaction(&tx);
+        return 0;
+    }
+    if (!csb_v1_runtime_f0185_generated_group_receipt_pc34(d, sensor, map, x, y, &receipt) ||
+        receipt.allocated_group_thing != thing || receipt.flags_word != flags_word ||
+        receipt.local_word != local_word || receipt.creature_type != creature_type)
+        goto rollback;
+    csb_v1_runtime_end_f0190_death_transaction(&tx);
+    return 1;
+rollback:
+    csb_v1_runtime_rollback_f0190_death_transaction(p, d, &tx);
+    csb_v1_runtime_end_f0190_death_transaction(&tx);
+    return 0;
+}
+
 static uint16_t csb_v1_runtime_reclaim_launcher_object_pc34(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t source_sensor_thing)
@@ -31100,6 +31224,31 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
         memset(&ctx, 0, sizeof(ctx));
         ctx.creatureCountRaw = count + 1;
     }
+    if (!csb_v1_runtime_find_unused_group_record(dungeon, NULL, NULL)) {
+        int max_active = 60, active_count = 0;
+        switch (profile->variant_id) {
+        case CSB_V1_VARIANT_REFERENCE_I34_EN:
+        case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
+        case CSB_V1_VARIANT_AMIGA31_EN:
+        case CSB_V1_VARIANT_AMIGA31_MULTI:
+        case CSB_V1_VARIANT_AMIGA35_EN:
+        case CSB_V1_VARIANT_AMIGA35_MULTI:
+            max_active = 110;
+            break;
+        default: break;
+        }
+        for (i = 0; i < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i)
+            if (profile->active_group_state[i].valid &&
+                profile->active_group_state[i].map_index == profile->current_level)
+                ++active_count;
+        /* F0185 checks the active cap before F0166 asks F0165 for a C04. */
+        if (sensor_data < 0 || sensor_data > 26 ||
+            (record->mapIndex == profile->current_level && active_count >= max_active - 5) ||
+            !csb_v1_runtime_reclaim_generator_group_pc34(
+                profile, dungeon, source_sensor_thing, record->mapIndex,
+                record->mapX, record->mapY, flags_word, local_word, sensor_data))
+            return;
+    }
     if (!csb_v1_runtime_f0185_generated_group_receipt_pc34(
             dungeon, source_sensor_thing, record->mapIndex,
             record->mapX, record->mapY, &admission) ||
@@ -31172,6 +31321,8 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
         return;
     }
     group_thing = admission.allocated_group_thing;
+    /* F0166 clears the complete record, including unused Health entries. */
+    memset(group_record, 0, 16);
     csb_v1_runtime_write_u16(group_record + 0, THING_ENDOFLIST);
     csb_v1_runtime_write_u16(group_record + 2, 0xFFFEu);
     group_record[4] = (uint8_t)(result.spawnedCreatureType & 0xFF);

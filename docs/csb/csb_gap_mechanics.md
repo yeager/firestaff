@@ -100,3 +100,25 @@ controlled as Lord Chaos and a seed selecting that door. It checks the
 group is linked after C00 and the event is not requeued. The previous
 guard fails this test. The test does not establish a natural Chaos
 encounter or support arbitrary modified door lists.
+
+### F0165 group reclamation for corridor generators
+
+ReDMCSB GROUP.C F0185 checks the active-group cap before requesting
+an unused C04 through DUNGEON.C F0166. When the pool is full, F0165
+searches maps and squares from its per-type cursor, protecting the
+party's nearby squares and skipping non-discardable groups and groups
+with possessions. F0188 in no-sound mode drops no fixed possessions,
+and F0189 removes the group and its events before the record is reused.
+
+The native corridor-generator bridge now supports the bounded case of
+an off-party-map group with an empty Slot, no enabled sensor or
+projectile on its square, and no earlier group on that square.
+Unsupported first candidates fail closed. Party-map reclamation,
+possession drops, and sensor or projectile interactions remain open.
+
+A focused original F31E MINI test saturates the C04 pool in memory and
+uses an original group and generator. It checks reuse, protection by
+DoNotDiscard or a nonempty Slot, and allocation without reclamation
+when a free slot exists. The previous runtime fails the reuse case.
+This tests controlled exhaustion, not a naturally full dungeon pool
+or emulator timing.
