@@ -85,3 +85,22 @@ The [map 13 comparison](../parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#red-dra
 covers all four native graphics. The profile loses a small amount of
 overlap at the sampled moving pose. Neither the rig nor the numerical
 comparison verifies photorealism.
+
+## Motion regression
+
+Run `ctest -R '^dm1_modern_creature_motion$' --output-on-failure`
+in the configured build directory after building
+`test_dm1_modern_creature_motion`. The [test](../../tests/test_dm1_modern_creature_motion.c)
+samples all 27 default meshes at phases 0, ±π/6 and ±π/2. At each
+phase it compares zero, half and full attack. Zero must match the
+ordinary gait builder. Every pair of ordinary gait phases and every
+pair of attack amounts at a fixed phase must move at least 16 distinct
+indexed vertices by more than 0.0005 model units in Euclidean distance.
+This excludes rounding noise and isolated outliers. The test also
+checks stable triangle indices, finite positions and unit normals.
+
+Half attack probes the builder's blend, independent of the binary
+cache. This test can detect frozen geometry, including the former
+Rockpile gait. It cannot distinguish whole-body drift from joint
+motion or verify alternate forms, source timing, visibility or
+the quality of rendered frames.
