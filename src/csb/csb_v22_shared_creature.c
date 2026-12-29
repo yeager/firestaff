@@ -590,6 +590,38 @@ static void chaos_front(DM1ModernCreatureMesh *mesh, int attack)
     }
 }
 
+/* G663, DUNVIEW.C G0219:1650 and F0115:5313-5331,5356-5359.
+ * The rear silhouette is entirely black. The ten dark_mantle rings
+ * bulge on alternate sides, and the two edges curl independently.
+ * The rear view reverses X. Preserve the shared ring depths. */
+static int chaos_rear(DM1ModernCreatureMesh *mesh, float width)
+{
+    const float column = width/64, row = 1.8f/96;
+    if (mesh->vertexCount != 2782 || mesh->indexCount != 15900 || width <= 0)
+        return 0;
+    for (unsigned i = 443; i < 643; ++i) {
+        const float *ring = chaos_rear_mantle[(i-443)/20];
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        v->x = ring[0]*v->x - ring[1]*column;
+    }
+    if (!rebuild_part_normals(mesh, 442, 644, 2640, 3840)) return 0;
+    /* Each fray or wisp has four six-point rings in 23-lord-chaos.pipe.
+     * Stretch and tilt about the first ring, carrying its normals along. */
+    for (unsigned i = 0; i < 40; ++i) {
+        const float *tip = chaos_rear_edges[i/2] + 2*(i%2);
+        DM1ModernCreatureVertex *v = mesh->vertices + 644 + 24*i;
+        float root = 0, slope = (i%2 ? 1 : -1)*tip[1]*row/column;
+        for (unsigned j = 0; j < 6; ++j) root += v[j].x/6;
+        for (unsigned j = 0; j < 24; ++j) {
+            float reach = v[j].x - root;
+            v[j].x += (tip[0]-1)*reach;
+            v[j].y += slope*reach;
+            v[j].nx = (v[j].nx - slope*v[j].ny)/tip[0];
+        }
+    }
+    return 1;
+}
+
 /* G662, DUNVIEW.C G0219:1650 and F0115:5321-5324,5465-5468.
  * The crown points overlap in a strict side view. Turn the cowl,
  * cheek guards and eyes together towards the party. Use the existing
@@ -1993,6 +2025,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         centre = 0.5f * (left + right);
         stretch = width / (right - left);
         if ((type == 13 && !couatl_pose(mesh, centre/scale, (right-left)/scale, delta, attack)) ||
+            (type == 23 && delta == 0 && !chaos_rear(mesh, (right-left)/scale)) ||
             (type == 23 && delta == 3 && !chaos_profile(mesh, centre/scale, (right-left)/scale)) ||
             (type == 23 && attack && !chaos_strike(mesh, centre/scale, (right-left)/scale))) {
             free(mesh);

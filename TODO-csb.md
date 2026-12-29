@@ -4393,10 +4393,12 @@ during a naturally triggered strike under changing torchlight.
 Compare a moving Lord Chaos with matched F31 emulator frames. Check
 the active palette, crown clearance and claw positions. Follow the
 two crown points, brown mask detail and red G662 cloak folds as he
-turns in each direction. Compare the G664 sleeve bend, grey glove and
-four silver tips through a cast and its reflection. Neither MINI
-edition had a placed C23 group in the map census. The Modern GL probe
-and map 0 review both use substituted groups.
+turns in each direction. Check the gaps between the upper G663
+cloak tips and the uneven hem as he turns away. Compare the G664
+sleeve bend, grey glove and four silver tips through a cast and its
+reflection. Neither MINI edition had a placed C23 group in the map
+census. The Modern GL probe and map 0 review both use substituted
+groups.
 
 ## V2.2 live Red Dragon size and occlusion verification
 

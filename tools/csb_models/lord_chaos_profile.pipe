@@ -19,3 +19,21 @@ print(cloak)
 print([(2438,cowl,0),(2530,points,-0.013),(2642,cheek(0,0),0),
     (2674,cheek(-0.55,1.7),0),(2682,beak(0),0),(2690,beak(3),0),
     (2698,beak(0),0),(2740,pupil(1.8),0),(2782,pupil(0),0)])
+
+# G663, looking along the other side of the cloak. Guide each of the
+# ten dark_mantle rings from hem to crown (width change %, column tenths).
+rear_mantle = [
+    (6,0), (-6,-2), (8,8), (0,-8),
+    (-6,4), (6,-1), (13,3), (13,15),
+    (2,2), (-2,3)]
+# Paired tips in 23-lord-chaos.pipe order. The first eight pairs are
+# frays, then twelve wisps. Each pair is left reach and drop, then
+# right reach and drop in percent of distance from the root ring.
+rear_edge = [
+    (-9,27,10,27), (22,-2,17,3), (10,-20,4,11), (25,6,-1,24),
+    (10,6,13,-10), (0,-21,0,-21), (6,4,11,5), (2,30,28,0),
+    (-33,0,16,0), (-18,7,12,-19), (20,9,39,-11), (28,0,23,51),
+    (19,-19,34,-14), (-18,15,-6,-1), (33,-3,23,40), (7,-31,-6,-32),
+    (-36,-12,2,-29), (-24,-20,25,47), (-7,-17,-14,-47), (-11,0,-28,0)]
+print([(1+r[0]/100,r[1]/10) for r in rear_mantle])
+print([(1+r[0]/100,r[1]/100,1+r[2]/100,r[3]/100) for r in rear_edge])

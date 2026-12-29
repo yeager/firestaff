@@ -337,6 +337,13 @@ int main(void)
                             near_tip += row > 93 && x < 30;
                             far_tip += row > 93 && x > 43;
                         }
+                        if (type == 23 && direction == 0) {
+                            /* G663 reaches the left edge above the hem
+                             * and the right edge at floor level. */
+                            float x = 32 + v[0]/unit, row = 96 - v[1]/unit;
+                            near_tip += x < 1 && row > 68 && row < 76;
+                            far_tip += x > 63 && row > 86;
+                        }
                         if (type == 23 && (direction & 1)) {
                             /* G662 exposes both crown points above the hood. */
                             float x = 32 + v[0]/unit, row = 94 - v[1]/unit;
@@ -483,6 +490,12 @@ int main(void)
                     if (type == 13 && direction == 0) {
                         assert(rear_head > 4200 && near_tip > 35 && far_tip > 35 && fin > 0);
                         check_couatl_coil(vertices, count);
+                    }
+                    if (type == 23 && direction == 0) {
+                        assert(count == 15900 && near_tip > 20 && far_tip > 40);
+                        /* Check the mantle, frays and wisps after shearing. */
+                        for (int j = 2640; j < 9120; j += 3)
+                            check_face_normal(vertices + j*8);
                     }
                     if (type == 23 && direction == 2 && attack) {
                         /* The G664 sleeve used to fold through itself at

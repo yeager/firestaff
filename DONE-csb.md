@@ -12421,6 +12421,32 @@ group `0x1027`. Both profile directions matched byte for byte between
 English and Japanese editions on each of the default and software
 drivers. A natural encounter comparison remains open.
 
+## CSB Modern Lord Chaos G663 rear cloak
+
+In both F31 editions G663 (64×96, FNV-1a `aadef259`) has 5,031
+opaque black pixels. The cloak reaches the left border at rows 65–67
+and the right border at rows 87–89 near the hem. `DUNVIEW.C`
+G0219:1650 and F0115:5313–5331,5356–5359 select this view at delta
+zero even when the attack flag is set. The CSB adapter shifts ten
+mantle rings and tilts the left and right frays and wisps independently.
+It preserves the shared Bob mesh topology, depth and UVs. Regenerate
+the guides with `python3 tools/csb_models/export_lord_chaos_profile.py`.
+
+At native pixel centers the unlit silhouette intersection over union
+rose from 4,657/5,307 (87.8%) to 4,816/5,203 (92.6%). The lowest
+36 rows now differ at 99 pixels, down from 195. The upper 26 rows
+still account for 203 of the 387 mismatches. The tips are angular
+at close range and leave fewer small gaps than the original.
+
+Strict Bob evaluation found all 42 source parts watertight. The
+export repeated byte for byte. GCC and Clang agreed on all eight
+direction and attack inputs. Only the two rear inputs changed. All
+5,300 faces agreed with their smooth normals. At 3840×2160 the rear
+view from MINI map 0 (19,4,W) matched byte for byte between editions
+on each of the AMD and software drivers. This check substituted
+one C23 in group `0x1027` under F0093 sets 10 and 11. A natural
+encounter comparison remains open.
+
 ## CSB Modern Lord Chaos G664 casting arm
 
 The F31E/J attack bitmap G664 (59×95, FNV-1a `bdbe836a`) shows

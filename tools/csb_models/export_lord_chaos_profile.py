@@ -1,4 +1,4 @@
-"""Export the CSB G662 cloak and mask guides for the shared Bob Lord Chaos."""
+"""Export the CSB G662 and G663 cloak and mask guides for the shared Bob Lord Chaos."""
 import json
 from pathlib import Path
 import subprocess
@@ -20,7 +20,7 @@ def main():
     parts = data["parts"]
     if len(parts) != 42 or not all(p["watertight"] for p in parts.values()):
         raise ValueError("Unexpected shared Bob Lord Chaos pose")
-    cloak, joints = map(json.loads, data["log"])
+    cloak, joints, mantle, edges = map(json.loads, data["log"])
     if (cloak[0][0] != 0 or cloak[-1][0] != 94 or
             any(a[0] >= b[0] for a, b in zip(cloak, cloak[1:]))):
         raise ValueError("Invalid cloak row order")
@@ -37,6 +37,14 @@ def main():
         start = end
     if start != 2782:
         raise ValueError("Unexpected Lord Chaos vertex count")
+    if (len(mantle) != 10 or len(edges) != 20 or
+            any(len(k) != 2 or k[0] <= 0 for k in mantle) or
+            any(len(k) != 4 or k[0] <= 0 or k[2] <= 0 for k in edges)):
+        raise ValueError("Invalid rear mantle or edge guide")
+    lines += ["};", "static const float chaos_rear_mantle[10][2] = {"]
+    lines.extend(f"    {row(key)}," for key in mantle)
+    lines += ["};", "static const float chaos_rear_edges[20][4] = {"]
+    lines.extend(f"    {row(key)}," for key in edges)
     target = root / "src/csb/csb_v22_lord_chaos_profile.inc"
     target.write_text("\n".join(lines + ["};", ""]))
 
