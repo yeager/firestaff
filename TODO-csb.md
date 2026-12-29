@@ -5746,3 +5746,9 @@ exhausted-pool reclamation remain outside the bounded path.
 Measure repeated live torch and creature-palette changes at 4K and 32:9.
 The controlled F31E/J light-row round trip does not measure atlas upload
 latency or natural transition frame pacing.
+
+## CSB F0267 sensor timing
+
+Compare natural levitating and nonlevitating group movement over floor
+sensors with the original runtime. The controlled F31E/J tests cover
+F0276 bypass on both ends of a single linked-group move.

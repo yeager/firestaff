@@ -17985,8 +17985,21 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t group_thing, int level, int map_x, int map_y, int add_thing)
 {
+    const uint8_t *record;
+    const struct CreatureBehaviorProfile_Compat *creature;
+    int type, size;
     int party_square = profile && level == profile->current_level &&
         map_x == profile->party_x && map_y == profile->party_y;
+
+    /* ReDMCSB MOVESENS.C F0264:136-146 and F0267:801-806,
+     * 879-884 use F0164/F0163 directly for levitating C04 groups.
+     * Neither departure nor arrival calls F0276 for these creatures. */
+    record = csb_v1_dungeon_get_thing_record(
+        dungeon, group_thing, &type, NULL, &size);
+    if (!record || type != THING_TYPE_GROUP || size < 16) return;
+    creature = CREATURE_GetProfile_Compat(record[4]);
+    if (!creature || (creature->attributes & CREATURE_ATTR_MASK_LEVITATION))
+        return;
     csb_v1_runtime_process_group_creature_floor_sensors_with_party_square_at(
         profile, dungeon, group_thing, level, map_x, map_y, add_thing,
         party_square);

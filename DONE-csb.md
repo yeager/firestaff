@@ -23976,3 +23976,19 @@ Software GL and AMD each report 1,440 neutral changed pixels in state
 3 with none outside the projected source rectangle. The state 3 placement follows
 the source blit plan. A live original animation capture remains
 unverified, and split and destruction composition remain unsupported.
+
+## CSB F0267 levitating groups and floor sensors
+
+ReDMCSB MOVESENS.C F0264 and F0267 unlink and link levitating C04 groups
+directly through F0164/F0163, without F0276 sensor processing. The CSB
+group sensor wrapper now uses the creature's levitation attribute to
+skip both departure and arrival effects. This also corrects the
+previous Chaos F0225 test expectations.
+
+The focused original F31E/J MINI test moves an original C04 between
+an original corridor and a controlled C002 one-shot sensor. Wizard Eye
+bypasses the sensor in both directions; the nonlevitating C02 control
+triggers it in both directions. Both editions fail against the previous
+runtime and pass with the fix. The full local accumulator passes
+11,777 checks. These are controlled transitions, not a natural-play
+or emulator timing comparison.

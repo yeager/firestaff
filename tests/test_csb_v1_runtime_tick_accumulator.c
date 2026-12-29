@@ -21975,20 +21975,18 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
               "F0267 links Chaos behind an inert C01 without teleporting");
     } else if (target_square == 0x30) {
         int sensor_events = 0;
+        /* F0264/F0267 bypass F0276 for levitating Lord Chaos. */
         CHECK(csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0c00 &&
               test_get_le16(raw, 100) == 0x1000 &&
-              test_get_le16(raw, 102) == 0,
-              "F0276 links Chaos after the floor sensor and disables it");
+              test_get_le16(raw, 102) == (sensor_type < 0 ?
+                  DM1_SENSOR_FLOOR_CREATURE : sensor_type),
+              "F0267 links levitating Chaos without triggering the floor sensor");
         for (i = 0; i < p.timeline_queue.maxEvents; ++i) {
             const struct DM1_Event_V1 *e = &p.timeline_queue.events[i];
-            if (e->type == DM1_EVENT_DOOR && e->b_mapX == 1 && e->b_mapY == 0 &&
-                e->c_effect == DM1_EFFECT_SET && DM1_MAP_TIME_TIME(e->map_time) == 103)
+            if (e->type == DM1_EVENT_DOOR && e->b_mapX == 1 && e->b_mapY == 0)
                 ++sensor_events;
         }
-        if (sensor_type == -3)
-            CHECK(sensor_events == 0, "F0272 local C10 does not queue a remote event");
-        else
-            CHECK(sensor_events == 1, "F0276 schedules the floor sensor HOLD set at its native delay");
+        CHECK(sensor_events == 0, "F0267 queues no floor sensor effect for Chaos");
     } else {
         CHECK(csb_v1_dungeon_get_first_thing(d, 0, 1, 1) < 0 &&
               csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
@@ -22007,14 +22005,12 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
     if (sensor_type == DM1_SENSOR_FLOOR_CREATURE)
         quiet_requests = p.audio_runtime.totalRequests;
     if (sensor_type == -3)
-        /* F0304 compares unsigned (100 - 150), which wraps at startup. */
-        CHECK(p.party_state.Champions[0].SkillExperience[8] == 150 &&
-              p.party_state.Champions[0].SkillExperience[1] == 150 &&
-              p.party_state.Champions[0].SkillTemporaryExperience[8] == 18,
-              "F0270 C10 awards source-scaled Steal and Ninja XP through F0304");
+        CHECK(p.party_state.Champions[0].SkillExperience[8] == 0 &&
+              p.party_state.Champions[0].SkillExperience[1] == 0,
+              "Levitating Chaos does not activate the local C10 sensor");
     if (sensor_type == -1)
-        CHECK(p.audio_runtime.totalRequests == quiet_requests + 1,
-              "F0276 requests one additional switch sound for an audible C007");
+        CHECK(p.audio_runtime.totalRequests == quiet_requests,
+              "Levitating Chaos does not request the C007 switch sound");
     p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
 }
 
@@ -28102,6 +28098,122 @@ done:
     return !ok;
 }
 
+/* F0264/F0267 bypass F0276 for levitating C04 groups. The original
+ * F31 MINI supplies the group, sensor and square lists. A controlled
+ * C002 one-shot makes both addition and removal observable. */
+static int test_original_f0267_levitating_sensor_case(const char *path,
+                                                    int levitating, int removal)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    CSB_V1_F0252F0266GroupMoveTransactionReceiptPc34 receipt;
+    struct DM1_DispatchRecord_V1 event = {0};
+    uint8_t bytes[33116];
+    FILE *f = fopen(path, "rb");
+    int level = -1, x = -1, y = -1, nx = -1, ny = -1, sensor = -1;
+    int gx = -1, gy = -1, ok = 0;
+    long file_size;
+    uint32_t hash = UINT32_C(2166136261);
+    size_t size;
+    if (!f) return 77;
+    if (fseek(f, 0, SEEK_END) || (file_size = ftell(f)) < 10092 ||
+        fseek(f, 10092, SEEK_SET)) { fclose(f); return 1; }
+    size = (size_t)(file_size - 10092);
+    if ((size != 32684 && size != 33116) || fread(bytes, 1, size, f) != size) {
+        fclose(f); return 1;
+    }
+    fclose(f);
+    for (size_t i = 0; i < size; ++i) hash = (hash ^ bytes[i]) * UINT32_C(16777619);
+    if (hash != (size == 32684 ? UINT32_C(0xf7d150a3) : UINT32_C(0xdaaf857b)) ||
+        csb_v1_dungeon_load_source_bytes(&d, bytes, (int)size) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    for (int l = 0; l < d.level_count && level < 0; ++l)
+        for (int xx = 1; xx + 1 < d.level_widths[l] && level < 0; ++xx)
+            for (int yy = 1; yy + 1 < d.level_heights[l] && level < 0; ++yy) {
+                int first = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                int square = csb_v1_dungeon_get_raw_square(&d, l, xx, yy);
+                int type, record_size;
+                const uint8_t *r = first < 0 ? NULL :
+                    csb_v1_dungeon_get_thing_record(&d, (uint16_t)first,
+                                                   &type, NULL, &record_size);
+                if (square < 0 || (square & 0xe0) != 0x20 ||
+                    !r || type != 3 || record_size < 8) continue;
+                for (int dir = 0; dir < 4 && level < 0; ++dir) {
+                    int ax = xx + dx[dir], ay = yy + dy[dir];
+                    int sq = csb_v1_dungeon_get_raw_square(&d, l, ax, ay);
+                    if (sq < 0 || (sq & 0xe0) != 0x20 ||
+                        csb_v1_dungeon_get_first_thing(&d, l, ax, ay) >= 0)
+                        continue;
+                    for (int bx = 0; bx < d.level_widths[l] && level < 0; ++bx)
+                        for (int by = 0; by < d.level_heights[l] && level < 0; ++by) {
+                            if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                                    &d, l, bx, by, &group)) continue;
+                            level = l; x = xx; y = yy; nx = ax; ny = ay;
+                            sensor = first; gx = bx; gy = by;
+                        }
+                }
+            }
+    if (level < 0) goto done;
+    {
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(
+            &d, (uint16_t)sensor, NULL, NULL, NULL);
+        uint8_t *g = d.raw_data + group.group_record_offset;
+        int sx = removal ? x : nx, sy = removal ? y : ny;
+        if (!r) goto done;
+        /* Move the authentic C04 to a controlled adjacent corridor.
+         * C002 accepts objects; its one-shot flag provides the observation. */
+        csb_v1_dungeon_set_current_level(level);
+        if (csb_dungeon_move_thing_between_levels_default(group.group_thing,
+                level, gx, gy, level, sx, sy)) goto done;
+        g[4] = levitating ? 3 : 2;
+        g[5] = 0xff;
+        test_put_le16(g, 14, (uint16_t)(test_get_le16(g, 14) & ~0x6fu));
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 2,
+                      (uint16_t)((test_get_le16(r, 2) & 0xff80u) | 2u));
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 4,
+                      (uint16_t)(0x0804u | (DM1_EFFECT_SET << 3) |
+                                 (removal ? 0x20u : 0u)));
+        test_put_le16(d.raw_data, (int)(r - d.raw_data) + 6, 0);
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d; p.current_level = level;
+        p.party_x = p.party_y = -1;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 13;
+        event.eventType = DM1_EVENT_MOVE_GROUP_SILENT;
+        event.mapIndex = level; event.mapX = removal ? nx : x;
+        event.mapY = removal ? ny : y;
+        event.cell = group.group_thing & 0xffu;
+        event.effect = group.group_thing >> 8;
+        ok = csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(
+                 &p, &event, &receipt) && receipt.committed &&
+             ((test_get_le16(r, 2) & 0x7fu) == (levitating ? 2u : 0u)) &&
+             csb_v1_dungeon_get_first_thing(&d, level, removal ? nx : x,
+                                            removal ? ny : y) >= 0;
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+done:
+    csb_v1_dungeon_unload();
+    csb_v1_dungeon_free(&d);
+    if (!ok) fprintf(stderr, "F0267 levitation sensor: levitating=%d removal=%d\n",
+                     levitating, removal);
+    return !ok;
+}
+
+static int test_original_f0267_levitating_sensor(const char *path)
+{
+    for (int levitating = 0; levitating <= 1; ++levitating)
+        for (int removal = 0; removal <= 1; ++removal) {
+            int result = test_original_f0267_levitating_sensor_case(path, levitating, removal);
+            if (result) return result;
+        }
+    puts("F0267 levitating groups bypass original MINI floor sensors on both ends.");
+    return 0;
+}
+
 /* F0252 retries a blocked Lord Chaos on an adjacent square. F0223
  * accepts C00 doors by square type even when closed. */
 static int test_original_f0252_chaos_closed_door_case(const char *path, int direct)
@@ -33813,6 +33925,8 @@ int main(int argc, char **argv)
         return test_original_f0373_alcove_group_guard(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0190-drop-before-smoke") == 0)
         return test_original_f0190_drop_before_smoke(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-levitating-sensor") == 0)
+        return test_original_f0267_levitating_sensor(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0252-chaos-closed-door") == 0)
         return test_original_f0252_chaos_closed_door(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0217-group-cells") == 0)
