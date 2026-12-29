@@ -22420,3 +22420,19 @@ not linear transmission values. Both editions passed on AMD radeonsi
 and software GL. The check uses controlled field positions and an
 extreme density. Natural movement and sustained field-only GPU cost
 remain unmeasured.
+
+## CSB Modern periodic field filtering
+
+G076/G077 field overlays now sample a repeating, mip-filtered source
+texture. The shader uses unwrapped UVs so derivatives remain continuous
+at tile boundaries. The field-only sampler leaves actor sprite filtering
+unchanged. Mip chains are generated once per cached field upload.
+
+A controlled original F31E/J GL test compares a D3 field at 128x96
+against a 4x supersampled reference at two animation phases. RGB mean
+absolute error fell from 18.9–30.0 to 7.8–12.5 byte values on AMD
+radeonsi. Software GL produced 7.8–12.5 with the new sampler. The test
+also checks that the field does not paint outside its projected quad.
+The reference averages display-encoded samples, so this is a visual
+error measure rather than a linear-light equality test. Natural motion
+and sustained GPU cost remain unmeasured.

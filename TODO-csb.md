@@ -5533,3 +5533,9 @@ cost with several nearby flames on physical GPUs.
 Review G076/G077 field color during natural movement and at the normal
 Modern atmosphere density. The controlled original-texture check uses
 extreme density and does not measure sustained field-only GPU cost.
+
+## CSB Modern field filtering motion review
+
+Review G076/G077 tile seams and minification during natural camera
+movement. The controlled supersampled comparison does not establish
+temporal stability or sustained GPU cost.

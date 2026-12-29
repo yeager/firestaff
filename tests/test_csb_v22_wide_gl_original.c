@@ -1071,6 +1071,84 @@ done:
     return ok;
 }
 
+/* Compare the repeated G076/G077 field against a 4x supersampled
+ * reference. The source mask repeats four times across each axis. */
+static int check_field_minification(const CSB_V22_WideDrawPacket *scene,
+    const uint8_t *atlas, const uint8_t *detail, const float *env,
+    const uint8_t *graphics, size_t graphics_size, const uint8_t palette[256][3])
+{
+    enum { W=128,H=96,S=4 };
+    static uint8_t low[W*H*4], high[W*H*S*S*4];
+    static uint8_t tele[CSB_V22_TELEPORTER_RGBA_BYTES], flux[sizeof(tele)];
+    static CSB_V22_WideDrawPacket offscreen;
+    CSB_V22_GLRenderer renderers[2]={{0},{0}};
+    CSB_V22_WideTeleporters fields={0};
+    float projection[16];
+    int ok=0;
+    if (!csb_v22_teleporter_texture(graphics,graphics_size,palette,tele) ||
+        !csb_v22_fluxcage_texture(graphics,graphics_size,palette,flux) ||
+        !csb_v22_gl_frame_bridge_projection(W,H,projection)) goto done;
+    offscreen=*scene;
+    for (int v=0;v<offscreen.vertex_count;++v)
+        offscreen.vertices[v*CSB_V22_DRAW_VERTEX_FLOATS]+=1000.0f;
+    for (int i=0;i<2;++i) {
+        int scale=i ? S : 1;
+        if (!csb_v22_gl_renderer_create(&renderers[i],W*scale,H*scale,atlas,
+                CSB_V22_F31_ATLAS_RGBA_BYTES,detail,CSB_V22_F31_ATLAS_RGBA_BYTES,
+                env,CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_set_background(&renderers[i],0,0,0) ||
+            !csb_v22_gl_renderer_set_bloom(&renderers[i],0)) goto done;
+    }
+    fields.count=1;
+    const float corners[4][3]={{-0.5f,0,-3},{0.5f,0,-3},
+                              {0.5f,1,-3},{-0.5f,1,-3}};
+    memcpy(fields.fields[0].position,corners,sizeof(corners));
+    float xmin=W, xmax=0, ymin=H, ymax=0;
+    for (int k=0;k<4;++k) {
+        float x=corners[k][0], y=corners[k][1], z=corners[k][2];
+        float w=projection[3]*x+projection[7]*y+projection[11]*z+projection[15];
+        float sx=(0.5f+0.5f*(projection[0]*x+projection[4]*y+
+            projection[8]*z+projection[12])/w)*W;
+        float sy=(0.5f-0.5f*(projection[1]*x+projection[5]*y+
+            projection[9]*z+projection[13])/w)*H;
+        xmin=fminf(xmin,sx); xmax=fmaxf(xmax,sx);
+        ymin=fminf(ymin,sy); ymax=fmaxf(ymax,sy);
+    }
+    for (int kind=0;kind<2;++kind) for (unsigned tick=0;tick<=7;tick+=7) {
+        fields.fields[0].fluxcage=kind;
+        for (int i=0;i<2;++i) {
+            uint8_t *pixels=i ? high : low;
+            int scale=i ? S : 1, width=W*scale, height=H*scale;
+            if (!csb_v22_gl_renderer_draw_wide_with_field_layers(&renderers[i],
+                    &offscreen,NULL,0,NULL,0,NULL,NULL,0,&fields,tele,flux,tick,
+                    projection,pixels,(size_t)width*height*4,width*4)) goto done;
+        }
+        double error=0;
+        size_t samples=0;
+        for (int y=0;y<H;++y) for (int x=0;x<W;++x) for (int c=0;c<3;++c) {
+            /* The repeating sampler must never paint outside the field quad. */
+            if ((x+0.5f<xmin-1 || x+0.5f>xmax+1 ||
+                 y+0.5f<ymin-1 || y+0.5f>ymax+1) && low[(y*W+x)*4+c])
+                goto done;
+            double reference=0;
+            for (int dy=0;dy<S;++dy) for (int dx=0;dx<S;++dx)
+                reference+=high[(((y*S+dy)*W*S+x*S+dx)*4)+c];
+            reference/=S*S;
+            if (reference>0) {
+                error+=fabs((double)low[(y*W+x)*4+c]-reference);
+                ++samples;
+            }
+        }
+        if (!samples || error/samples>=16.0) goto done;
+        printf("F31 field minification kind=%d tick=%u MAE=%.3f samples=%zu\n",
+               kind,tick,error/samples,samples);
+    }
+    ok=1;
+done:
+    for (int i=0;i<2;++i) csb_v22_gl_renderer_destroy(&renderers[i]);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     enum { W = 448, H = 272, WW = 768, WH = 216 };
@@ -1135,6 +1213,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_frame_bridge_projection(W, H, projection) ||
         !csb_v22_gl_renderer_draw(&renderer, &source, projection, a, sizeof(a), W*4))
         goto done;
+    if (!check_field_minification(&wide,atlas,detail,env,graphics,gs,
+            (const uint8_t (*)[3])palette)) goto done;
     if (!check_field_extinction(&renderer,&wide,graphics,gs,
             (const uint8_t (*)[3])palette,projection,a,b,W,H)) goto done;
     if (!check_planar_source_decal(&renderer,rects,graphics,gs,

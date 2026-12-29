@@ -94,7 +94,7 @@ typedef struct CSB_V22_GLActorTexture {
     GLuint id, detail_id;
     uint8_t *rgba, *provided_detail;
     int width, height;
-    int has_provided_detail;
+    int has_provided_detail, mipmapped;
     uint64_t texture_id;
     uint64_t used_at;
     int valid;
@@ -157,6 +157,7 @@ typedef struct CSB_V22_GLState {
     uint64_t scene_uploads, scene_vertex_hash;
     float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
+    GLuint field_sampler;
     GLuint shared_maps[3];
     GLfloat shared_rects[11][4];
     int shared_ready;
@@ -405,7 +406,10 @@ static const char scene_fragment_source[] =
 #include "csb_v22_wall_parallax_glsl.inc"
     "\n#ifdef CSB_STRUCTURE\n#define rock_surface 0\n#endif\n"
     "void main(){\n"
-    "if(field_mode!=0){vec2 fuv=fract(vertex_uv*vec2(4.0,4.0)+field_offset);"
+    /* Sample the unwrapped coordinates so the implicit derivatives remain
+     * continuous across G076/G077 tile boundaries. The field sampler wraps
+     * both axes and filters the source mask through its mip chain. */
+    "if(field_mode!=0){vec2 fuv=vertex_uv*4.0+field_offset;"
     "vec4 field=texture(albedo_atlas,fuv);"
     /* F0113 draws G076 and F0115 draws G077 at their source square.
      * Modern fields are emissive, but traverse the same medium as the
@@ -1280,6 +1284,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->environment) glDeleteTextures(1, &state->environment);
     if (state->irradiance) glDeleteTextures(1, &state->irradiance);
     if (state->brdf_lut) glDeleteTextures(1, &state->brdf_lut);
+    if (state->field_sampler) glDeleteSamplers(1, &state->field_sampler);
     glDeleteTextures(3, state->shared_maps);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
         free(state->actor_textures[i].rgba);
@@ -2524,6 +2529,7 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                            actor->width, actor->height,
                                            detail, bytes)) goto failed;
     chosen->has_provided_detail = actor->detail_rgba != NULL;
+    chosen->mipmapped = actor->width > 160;
     memcpy(filtered, actor->rgba, bytes);
     if (!csb_v22_actor_detail_extend_border(
             filtered, bytes, actor->width, actor->height,
@@ -2562,6 +2568,38 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     return chosen->id;
 failed:
     free(scratch);
+    return 0;
+}
+
+/* The field tiles repeat in both directions. Keep their sampling policy
+ * separate from actor sprites that may reuse the same texture cache slot. */
+static int prepare_field_texture(CSB_V22_GLState *state, GLuint texture)
+{
+    if (!state->field_sampler) {
+        GLuint sampler = 0;
+        glGenSamplers(1, &sampler);
+        if (!sampler) return 0;
+        glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        if (glGetError() != GL_NO_ERROR) {
+            glDeleteSamplers(1, &sampler);
+            return 0;
+        }
+        state->field_sampler = sampler;
+    }
+    for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
+        CSB_V22_GLActorTexture *entry = &state->actor_textures[i];
+        if (entry->id != texture || !entry->valid) continue;
+        if (!entry->mipmapped) {
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glGenerateMipmap(GL_TEXTURE_2D);
+            if (glGetError() != GL_NO_ERROR) return 0;
+            entry->mipmapped = 1;
+        }
+        return 1;
+    }
     return 0;
 }
 
@@ -4149,11 +4187,14 @@ static int draw_internal(
             image.rgba=flux_rgba;
             flux_texture=actor_texture_for_draw(state,&image,&detail);
         }
-        if (!texture || (flux_rgba && !flux_texture)) decal_failed=1;
+        if (!texture || (flux_rgba && !flux_texture) ||
+            !prepare_field_texture(state, texture) ||
+            (flux_texture && !prepare_field_texture(state, flux_texture))) decal_failed=1;
         else {
             static const int corners[6]={0,1,2,0,2,3};
             static const float uv[4][2]={{0,1},{1,1},{1,0},{0,0}};
             glBindTexture(GL_TEXTURE_2D,texture);
+            glBindSampler(0,state->field_sampler);
             glGetIntegerv(GL_BLEND_SRC_RGB,&src_rgb);
             glGetIntegerv(GL_BLEND_DST_RGB,&dst_rgb);
             glGetIntegerv(GL_BLEND_SRC_ALPHA,&src_a);
@@ -4195,6 +4236,7 @@ static int draw_internal(
                 glDrawArrays(GL_TRIANGLES,0,6);
             }
             glUniform1i(glGetUniformLocation(state->scene_program,"field_mode"),0);
+            glBindSampler(0,0);
             glEnable(GL_CULL_FACE);
             glDepthMask(GL_TRUE);
             glDisable(GL_BLEND);
