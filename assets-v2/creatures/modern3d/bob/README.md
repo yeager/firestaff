@@ -659,6 +659,9 @@ reflection on the back of the cloak are Modern interpretations.
 
 ## Red Dragon G665–G668
 
+The [neck and jaw controls](../../../../docs/dm1/modern-creature-motion.md#dragon-joint-controls)
+export two parented pitch joints. The other tracks remain baked.
+
 [24-red-dragon.pipe](24-red-dragon.pipe) adapts the [DM1 Red Dragon study](../red-dragon-blender/README.md).
 The 128×94 front and rear views show the shoulders braced low, with
 a narrow tail loop above them. The 144×94 profile guides the forearm

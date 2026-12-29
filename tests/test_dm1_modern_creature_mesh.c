@@ -5,6 +5,15 @@
 
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);return 1;}}while(0)
 static DM1ModernCreatureMesh a,b;
+/* Compare directions instead of absolute coordinates. Height normalization
+ * and the forward lunge can vary with the body pose. */
+static float pitch_change(unsigned from,unsigned to){
+ const DM1ModernCreatureVertex *p=a.vertices+from,*q=a.vertices+to;
+ const DM1ModernCreatureVertex *r=b.vertices+from,*s=b.vertices+to;
+ float y=q->y-p->y,z=q->z-p->z,v=s->y-r->y,w=s->z-r->z;
+ return atan2f(y*w-z*v,y*v+z*w)*57.2957795f;
+}
+
 int main(void){
  CHECK(!dm1_modern_creature_name(-1)&&!dm1_modern_creature_name(27));
  CHECK(!dm1_modern_creature_mesh_build(-1,0,&a)&&!a.vertexCount&&!a.indexCount);
@@ -1072,6 +1081,21 @@ int main(void){
     * club tip. A midpoint on a trailing leg may move backwards. */
    unsigned landmark=t==12?3237:t==14?1694+7*50+9:t==16?3403+5*13:a.vertexCount/2;
    CHECK(b.vertices[landmark].z>a.vertices[landmark].z);
+  }
+  /* G665/G668. Eyes and upper teeth turn with the neck. Tongue,
+   * jaw and lower teeth inherit that turn plus their own opening. */
+  if(t==24)for(int hit=0;hit<=1;hit++){
+   CHECK(dm1_modern_creature_mesh_build_pose(t,0,hit,&a));
+   for(int step=0;step<16;step++){
+    float phase=step*6.28318530718f/16,breath=sinf(phase);
+    float neck=breath*(hit?1.2f:2.4f);
+    float jaw=neck+breath*breath*(hit?2.8f:5.6f);
+    CHECK(dm1_modern_creature_mesh_build_pose(t,phase,hit,&b));
+    CHECK(fabsf(pitch_change(1210,1991)-neck)<0.01f);
+    CHECK(fabsf(pitch_change(1528,2097)-neck)<0.01f);
+    CHECK(fabsf(pitch_change(2276,2406)-jaw)<0.01f);
+    CHECK(fabsf(pitch_change(0,2276)-jaw)<0.01f);
+   }
   }
   /* Baked contact deltas must preserve the indexed mesh and material slots
    * across gait extrema, including clamped and intermediate attacks. */

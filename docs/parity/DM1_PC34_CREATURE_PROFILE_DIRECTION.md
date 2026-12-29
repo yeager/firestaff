@@ -726,7 +726,13 @@ including the original dark floor shadow. Both profiles agree.
 | G667 rear | 980 | 4,253 | 1,616 | 76.23% | 79.46% |
 | G668 strike | 399 | 2,532 | 2,099 | 72.62% | 72.66% |
 
-The CPU and OpenGL material masks agreed exactly in all five D1 cases
+The table above predates the [neck and jaw rig](../dm1/modern-creature-motion.md).
+With the runtime joints enabled the same moving poses measured
+69.56%, 64.31%, 79.46% and 73.10% respectively. Both eastward D1
+profiles measured 64.31%. D2 measured 62.37–62.48% and D3 measured
+61.30–61.43%. CPU and OpenGL material masks matched on all 11 cases.
+
+Before the rig, CPU and OpenGL material masks agreed in all five D1 cases
 and both eastward D1 and D2 pairs. One D3 profile differed at a single
 sample. The other D3 profile matched.
 
@@ -734,7 +740,9 @@ The G668 tongue ridges taper slightly further apart at the tip.
 The [render test](../../tests/test_dm1_modern_creature_render.c)
 sums linear RGB over three 4×9 patches between the lower fangs.
 The left and right ridges reached 1.33 and 1.19 times the groove
-brightness on CPU and 1.31 and 1.18 on OpenGL.
+brightness on CPU and 1.31 and 1.18 on OpenGL before the rig.
+With breathing enabled those ratios were 1.57 and 1.18 on CPU and
+1.53 and 1.17 on OpenGL.
 
 The source poses also guided the fit. Depth, the swing between poses,
 scale roughness and reflection remain interpretations. The masks cannot

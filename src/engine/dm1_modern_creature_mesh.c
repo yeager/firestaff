@@ -316,7 +316,23 @@ typedef struct { uint32_t point; uint16_t part, count; } BobModel;
 typedef struct { uint16_t material, vertices; uint32_t element; uint16_t indices; } BobPart;
 typedef struct { int16_t x, y, z; uint16_t motion; } BobPoint;
 typedef struct { int16_t lx, ly, lz, hx, hy, hz, ax, ay, az; } BobMotion;
+typedef struct { uint8_t parent; float y,z,hitY,hitZ,degrees,hitDegrees; } BobPitch;
 #include "dm1_modern_creature_bob.inc"
+
+/* Evaluate the neck and its child jaw once per pose. Each Bob part is
+ * rigidly bound to one joint. Apply the child's rotation in the parent's
+ * rest space before carrying the whole assembly with the neck. */
+typedef struct {float y,z,c,s;} PitchPose;
+static void dragon_breath(PitchPose pose[2],float breath,float attack){
+ for(unsigned i=0;i<2;i++){
+  const BobPitch *joint=dragonJoints+i;
+  float weight=i==0?breath:breath*breath;
+  float angle=(joint->degrees+attack*(joint->hitDegrees-joint->degrees))*weight*(PI/180.0f);
+  pose[i]=(PitchPose){joint->y+attack*(joint->hitY-joint->y),
+                     joint->z+attack*(joint->hitZ-joint->z),cosf(angle),sinf(angle)};
+ }
+}
+
 
 _Static_assert(sizeof(bobModels) / sizeof(*bobModels) == DM1_MODERN_CREATURE_TYPES,
                "Bob scenes must cover every source creature");
@@ -590,6 +606,11 @@ static int build_pose(int t,float phase,float attack,int form,
   s=form==DM1_ARMOUR_PROFILE?-1.0f:form==DM1_ARMOUR_REAR?1.0f:0.0f;
   amount=fabsf(s);
  }
+ PitchPose breath[2];
+ if(t==24){
+  if(model->count!=sizeof(dragonBones)/sizeof(*dragonBones))goto fail;
+  dragon_breath(breath,s,attack);
+ }
  unsigned sourceBase=0;
  for(unsigned i=0;i<model->count;i++){
   const BobPart *part=bobParts+model->part+i;
@@ -610,6 +631,14 @@ static int build_pose(int t,float phase,float attack,int form,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
+   if(t==24 && s!=0.0f){
+    for(unsigned bone=dragonBones[i];bone;bone=dragonJoints[bone-1].parent){
+     const PitchPose *joint=breath+bone-1;
+     float y=p->y-joint->y,z=p->z-joint->z;
+     p->y=joint->y+joint->c*y-joint->s*z;
+     p->z=joint->z+joint->s*y+joint->c*z;
+    }
+   }
    if(t==9||t==12||t==16||t==18){
     float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
     p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);

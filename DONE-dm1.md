@@ -12,6 +12,12 @@ comparison tool reports per-view silhouette overlap and optional unlit linear
 RGB error. Its synthetic tests cover palette replacement and transparency.
 These measurements do not establish photorealism.
 
+## Modern Dragon breathing
+
+Bound the skull and lower jaw to two editable joints. The
+[motion audit](docs/dm1/modern-creature-motion.md) compares all 27
+meshes and records the distinction between baked and joint motion.
+
 ## Modern Red Dragon
 
 Refitted the lowered snout, braced paws, hocks and sweeping tail.

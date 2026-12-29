@@ -1,0 +1,87 @@
+# DM1 Modern creature motion
+
+The [Bob baker](../../tools/bake_dm1_bob_creatures.py) evaluates rest,
+two gait extremes and a strike. It exports vertex offsets. Rotating a
+joint while authoring those endpoints does not export a live bone.
+The [runtime builder](../../src/engine/dm1_modern_creature_mesh.c)
+blends offsets and rebuilds normals. Nine imported meshes use a fitted
+shear and additional per-vertex motion. The Dragon now also carries
+two parented runtime joints with one rigid binding per attached part.
+This is a partial rig. No other creature in this audit has an exported
+joint hierarchy in this path.
+
+The [game loop](../../src/engine/main_loop_m11.c) advances phase by
+0.22 radians per game tick with member offsets. The [mesh cache](../../include/dm1_modern_creature_transform.h)
+uses 16 phases and a binary attack. Some source forms reserve the
+two gait samples for profile and rear. Their live step or wing beat
+uses a separate deformation. The Materializer core freezes phase.
+Eligibility, source pose selection and fallback still determine
+whether a particular mesh appears. See the [native references](modern-creature-views.md).
+
+## Measured movement
+
+Build the full default mesh with `dm1_modern_creature_mesh_build_pose`.
+Compare (phase, attack) of (0,0) with (π/2,0) for the phase column
+and (0,1) for the strike column. Count vertices where the sum of
+absolute XYZ differences exceeds 0.001 in normalized model units.
+Translation, shear and height normalization count. A nonzero value
+cannot establish articulation or a real encounter. A requested strike
+can move a mesh even where PC34 supplies no separate attack frame.
+
+| ID | Creature | Vertices | Phase | Strike | Authoring and runtime motion |
+| --- | --- | ---: | ---: | ---: | --- |
+| 00 | Giant Scorpion | 2860 | 1273 | 2860 | Leg and claw pivots, linked tail plates baked to poses |
+| 01 | Swamp Slime | 2793 | 2615 | 2774 | Imported mantle, moving siphons and mantle scaling |
+| 02 | Giggler | 2667 | 467 | 2646 | Imported body, knee and ankle guides baked into gait |
+| 03 | Wizard Eye | 2786 | 2555 | 2755 | Imported orb with stalk and slit movement |
+| 04 | Pain Rat | 2776 | 2607 | 2726 | Imported rat with separate baked skull and jaw targets |
+| 05 | Ruster | 3814 | 681 | 3778 | Imported shell and offset leg groups |
+| 06 | Screamer | 2987 | 1607 | 2987 | Root, fork and frond deformation |
+| 07 | Rockpile | 2704 | 0 | 2702 | Imported stones, strike opens the pile. No measured idle movement |
+| 08 | Ghost | 1509 | 1509 | 1509 | Imported eyes, Bob shroud and procedural wisp bend |
+| 09 | Stone Golem | 3583 | 2535 | 3583 | Baked arm and leg poses with a procedural step |
+| 10 | Mummy | 2738 | 2673 | 2723 | Imported bandages and joint targets baked into strike |
+| 11 | Black Flame | 2804 | 2767 | 2787 | Imported flame with procedural twist and ripple |
+| 12 | Skeleton | 4018 | 3542 | 4018 | Baked shoulder, elbow and leg poses with a procedural step |
+| 13 | Couatl | 3258 | 3258 | 3258 | Baked coil and wing poses with a procedural beat |
+| 14 | Vexirk | 4055 | 4054 | 4055 | Baked face, sleeve and finger motion |
+| 15 | Magenta Worm | 2814 | 2814 | 2814 | Baked bending segments and jaw pivots |
+| 16 | Trolin | 3811 | 2857 | 3811 | Baked limb poses with a procedural step |
+| 17 | Giant Wasp | 2872 | 2872 | 2872 | Baked wing, wrist, antenna and leg pivots |
+| 18 | Animated Armour | 3935 | 3394 | 3935 | Baked limb and weapon poses with a procedural step |
+| 19 | Materializer | 2972 | 2544 | 2972 | Coil and spark deformation with separate directional forms |
+| 20 | Water Elemental | 2809 | 1158 | 2809 | Wave, foam and jet deformation |
+| 21 | Oitu | 2710 | 2710 | 2710 | Baked knee, ankle and foot poses |
+| 22 | Demon | 2787 | 2787 | 2787 | Baked shoulder, arm and torso motion |
+| 23 | Lord Chaos | 2782 | 1862 | 2720 | Baked drape, claw and sleeve movement |
+| 24 | Red Dragon | 4038 | 2041 | 4038 | Runtime neck and mandible joints plus baked body motion |
+| 25 | Lord Order | 4045 | 3864 | 4013 | Baked head, cuff and sleeve movement |
+| 26 | Grey Lord | 3931 | 3789 | 3856 | Baked palm, head and drape movement |
+
+## Dragon joint controls
+
+Edit [24-red-dragon.pipe](../../assets-v2/creatures/modern3d/bob/24-red-dragon.pipe).
+Each `#pitch` entry names a joint, parent, two Y/Z pivots in Bob space
+(rest and strike before lunge) and two angles in degrees. Each `#bind`
+entry attaches the listed parts to a joint. The baker adds rotations
+to the assembled Pipe and exports those same joints for the runtime.
+The neck carries the skull, muzzle, brow, sockets, lenses, pupils,
+upper fangs and throat. Its child carries the tongue, jaw and lower teeth.
+
+In the assembled scene set `breath` to −1, 0 or 1. Use `s=breath` for
+a resting preview and `s=0;hit=1` for the strike before lunge.
+Runtime breath is the sine of the phase. The neck pitches ±2.4°
+at rest and ±1.2° during attack. Jaw pitch adds 5.6° or 2.8° times
+breath squared. This allows the jaw to close twice per cycle without
+crossing the closed pose. PC34 supplies no intermediate timing.
+The tail and chest still add separate gait offsets during the strike.
+
+The [mesh test](../../tests/test_dm1_modern_creature_mesh.c) measures
+rotations between parts at all 16 phases for each attack state.
+Across six Bob previews the maximum coordinate difference on the
+bound parts was below 0.00018 after axis conversion, strike translation
+and normalization to 1.8 units. This bound excludes unbound geometry.
+The [map 13 comparison](../parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#red-dragon-anatomy-and-palette)
+covers all four native graphics. The profile loses a small amount of
+overlap at the sampled moving pose. Neither the rig nor the numerical
+comparison verifies photorealism.

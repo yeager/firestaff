@@ -151,6 +151,27 @@ def study_lods(path, directory):
             np.savetxt(stream, indices.reshape(-1, 3) + 1, fmt="f %d %d %d")
 
 
+def dragon_rig(path):
+    """Use one parent-first joint list for Bob previews and runtime skinning."""
+    joints, bindings = {}, {}
+    for line in path.read_text().splitlines():
+        if line.startswith("#pitch "):
+            _, name, parent, *values = line.split()
+            if name in joints or (parent != "root" and parent not in joints):
+                raise ValueError(f"{path}: invalid parent or duplicate joint {name}")
+            y, z, sy, sz, angle, strike = map(float, values)
+            joints[name] = parent, y, z, sy, sz, angle, strike
+        elif line.startswith("#bind "):
+            _, name, *parts = line.split()
+            for part in parts:
+                if part in bindings or name not in joints:
+                    raise ValueError(f"{path}: invalid binding for {part}")
+                bindings[part] = name
+    if list(joints) != ["neck", "mandible"] or joints["mandible"][0] != "neck":
+        raise ValueError(f"{path}: expected a neck and its mandible")
+    return joints, bindings
+
+
 def assemble(path, directory):
     if "#lod " in path.read_text():
         study_lods(path, directory)
@@ -160,6 +181,7 @@ def assemble(path, directory):
             obj = path.with_name(f"14-vexirk-{part}.obj")
             (directory / obj.name).write_bytes(obj.read_bytes())
     lines = [(SCENES / "common.pipe").read_text()]
+    joints, bindings = dragon_rig(path) if path.name.startswith("24-") else ({}, {})
     for line in path.read_text().splitlines():
         if line.startswith("#include "):
             name = line.split()[1]
@@ -167,6 +189,14 @@ def assemble(path, directory):
                 raise ValueError(f"{path}: unknown Pipe fragment {name}")
             line = (SCENES / (name + ".pipe")).read_text()
         line = line.replace('load("@', 'load("' + path.stem + '-')
+        # Each bound part is a complete Pipe expression on one line.
+        joint = bindings.get(line.partition(" = ")[0])
+        while joint and joint != "root":
+            parent, y, z, sy, sz, angle, strike = joints[joint]
+            weight = "breath" if joint == "neck" else "breath**2"
+            line += (f" | rot(({angle}*(1-hit)+{strike}*hit)*{weight},0,0,"
+                     f"origin=(0,{y}*(1-hit)+{sy}*hit,{z}*(1-hit)+{sz}*hit))")
+            joint = parent
         lines.append(line)
     return "\n".join(lines) + "\n"
 
@@ -474,6 +504,16 @@ def bake(directory):
                             "dark_hilt_l": (2908, 2968), "dark_hilt_r": (2968, 3028),
                             "body_thigh_l": (3028, 3196), "body_foot_r": (3819, 3935)}
             elif path.name.startswith("24-"):
+                joints, bindings = dragon_rig(path)
+                if not bindings.keys() <= rest.keys():
+                    raise ValueError(f"{path}: joint refers to a missing part")
+                joint_ids = {"root": 0, "neck": 1, "mandible": 2}
+                dragon_parts = [joint_ids[bindings.get(name, "root")] for name in rest]
+                # Y-up conversion and the #strike translation applied by strike_pose.
+                if "#strike move(0,-0.018,0)" not in path.read_text():
+                    raise ValueError(f"{path}: check the strike joint offsets")
+                dragon_joints = [(joint_ids[parent], z, -y, sz, round(0.018-sy, 6), a, b)
+                                 for parent, y, z, sy, sz, a, b in joints.values()]
                 expected = {"dark_tongue": (0, 90), "body_gorget": (342, 477),
                             "body_brow": (1528, 1727), "body_snout": (1727, 1901),
                             "body_shield_left": (3020, 3126), "body_shield_right": (3126, 3232),
@@ -533,6 +573,8 @@ def bake(directory):
     lines += ["};"]
     lines += rows("BobPoint bobPoints", points)
     lines += rows("BobMotion bobMotions", list(motions), 4)
+    lines += rows("BobPitch dragonJoints", dragon_joints, 1)
+    lines += ["static const uint8_t dragonBones[] = {" + ",".join(map(str, dragon_parts)) + "};"]
     scales = dragon_scales()
     lines += ["const uint8_t dm1_modern_dragon_scales[] = {"]
     for i in range(0, len(scales), 32):

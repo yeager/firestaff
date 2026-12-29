@@ -1,3 +1,10 @@
+## Modern creature rigs
+
+Extend editable runtime joints beyond the Dragon's neck and jaw.
+The [motion audit](docs/dm1/modern-creature-motion.md) identifies
+remaining baked motion and Rockpile's stationary idle pose.
+Verify each converted model against its available native references.
+
 ## Modern creature appearance
 
 Review anatomy, surface detail, materials and lighting for each of the

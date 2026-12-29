@@ -32,9 +32,18 @@
 #lod body_hind 895 .*
 
 def crouch(k) = k | scale(0.54,0.445,0.42)
+# Two pitch joints. Rest and strike pivots are (Bob Y, Bob Z) before
+# the whole-body lunge. The last two numbers are angular travel in
+# degrees at rest and on strike. Set breath to -1..1 to preview the
+# neck nod and the delayed opening of the jaw (gape = breath^2).
+breath = 0
+#pitch neck root -0.688 0.705 -0.735 0.831 2.4 1.2
+#pitch mandible neck -0.938 0.493 -1.012 0.671 5.6 2.8
+#bind neck body_skull body_brow body_snout dark_socket light_eye dark_left dark_right accent_fang dark_throat
+#bind mandible dark_tongue body_jaw accent_lower
 # Reopen the study's Skull and Jaw hinge pivots in local space.
 def local(k) = k | rot(0,0,-12.089,origin=(0,-1.564,2.27))
-def face(k) = crouch(k | scale(1.33,0.92+0.045*hit,0.955) | rot(-10-12*hit,8-9*hit,9+2*s-9*hit,origin=(0,-1.564,2.27)) | move(0,-0.106-0.046*hit,-0.698+0.256*hit+0.022*s))
+def face(k) = crouch(k | scale(1.33,0.92+0.045*hit,0.955) | rot(-10-12*hit,8-9*hit,9-9*hit,origin=(0,-1.564,2.27)) | move(0,-0.106-0.046*hit,-0.698+0.256*hit))
 def head(k) = face(local(k))
 def lower(k) = face(k | move(0,2.104,-1.984) | scale(1,1.02+0.17*hit,1.01) | rot(-4+50*hit,0,0) | move(0,-2.104,1.984))
 def hinge(k) = lower(local(k))
