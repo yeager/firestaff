@@ -199,15 +199,17 @@ static int member(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
 /* Read the ordered owners as M11 does in m11_csb_runtime_f0093_map.
  * DUNVIEW.C G0219:1651, F0093:2805-2815 and DRAWVIEW.C F0695:682-697. */
 static int creature_palette(const CSB_V1_DungeonData *d, uint8_t rgb[256][3],
-                            int slime, int light)
+                            int slime, int light, int level)
 {
     struct DungeonMapDesc_Compat map = {0};
     CSB_V1_F0093Graphics558ReceiptPc34 graphics;
     CSB_V1_F0093ReplacementPaletteReceiptPc34 owners;
     const uint8_t dragon_order[] = {2, 15, 24}, slime_order[] = {2, 1, 8, 13};
-    const uint8_t *order = slime ? slime_order : dragon_order;
-    size_t count = slime ? sizeof(slime_order) : sizeof(dragon_order);
-    int level = slime ? 5 : 9;
+    const uint8_t dragon_map3_order[] = {12, 10, 2, 24};
+    const uint8_t *order = slime ? slime_order :
+        level == 3 ? dragon_map3_order : dragon_order;
+    size_t count = slime ? sizeof(slime_order) :
+        level == 3 ? sizeof(dragon_map3_order) : sizeof(dragon_order);
     if (d->level_count <= level || d->map_creature_type_count[level] != count ||
         d->level_offsets[level] < 0 || d->raw_size < count) return 0;
     size_t offset = (size_t)d->level_offsets[level] +
@@ -274,15 +276,23 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
                 589, pixels, sizeof(pixels), &attack) ||
             rest.width != 53 || rest.height != 64 ||
             attack.width != 64 || attack.height != 67 ||
-            !group || group[4] != 1 || !creature_palette(&dungeon, palette, 1, light) ||
+            !group || group[4] != 1 || !creature_palette(&dungeon, palette, 1, light, 5) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 5, 10, 16) != 0x1092) goto done;
     } else if (scene == 1) {
         const uint8_t *group = csb_v1_dungeon_get_thing_record(
             &dungeon, 0x106a, NULL, NULL, NULL);
-        if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0, light) ||
+        if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0, light, 9) ||
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 9, ja ? 4 : 6, 18) != 0x106a) goto done;
+    } else if (scene == 18) {
+        /* F31 MINI map 3 has a different allowed-creature order from map 9.
+         * F0093 still leaves C24 as the final writer of both registers. */
+        const uint8_t *group = csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1030, NULL, NULL, NULL);
+        if (!group || group[4] != 24 || !creature_palette(&dungeon, palette, 0, light, 3) ||
+            csb_v1_dungeon_f0162_get_square_first_object_pc34(
+                &dungeon, 3, 12, 6) != 0x1030) goto done;
     } else if (scene == 3 || scene == 4 || scene == 6 || scene == 8 || scene == 9) {
         CSB_V1_FmtownsItemDecodeReceipt stairs, timber;
         static uint8_t wood[96*88];
@@ -366,6 +376,12 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     r->party_x = r->party_state.PartyMapX = scene == 16 ? 11 : scene == 17 ? 13 : scene == 15 ? 11 : scene == 14 ? 4 : scene == 13 ? 6 : scene == 5 ? 18 : scene == 7 ? 9 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
     r->party_y = r->party_state.PartyMapY = (scene == 16 || scene == 17) ? 28 : scene == 15 ? 16 : scene == 14 ? 12 : scene == 13 ? 6 : scene == 12 ? 1 : (scene == 10 || scene == 11) ? 2 : scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
     r->party_dir = r->party_state.PartyDirection = (scene == 16 || scene == 17) ? 2 : scene == 15 ? 3 : scene == 14 ? 1 : scene == 13 ? 2 : (scene == 5 || scene == 11 || scene == 12) ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
+    if (scene == 18) {
+        r->current_level = 3;
+        r->party_x = r->party_state.PartyMapX = 12;
+        r->party_y = r->party_state.PartyMapY = 7;
+        r->party_dir = r->party_state.PartyDirection = 0;
+    }
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
         !csb_v22_gl_viewport_open(&viewport, W, H, p, palette) ||
@@ -480,7 +496,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         }
         goto done;
     }
-    if (scene >= 3) {
+    if (scene >= 3 && scene != 18) {
         int samples[2] = {0}, matched[2] = {0};
         int distance = scene == 6 ? 0 : scene == 8 ? -2 : scene == 9 ? -3 : scene - 2;
         int rails = check_stair_rails(frames[ja], W, stair_pixels, distance, matched, samples);
@@ -583,12 +599,12 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     printf("F31%c MINI map %d (%d,%d,%c) quads=%d red=%d yellow=%d yellowX=%d\n", ja ? 'J' : 'E',
            r->current_level, r->party_x, r->party_y, "NESW"[r->party_dir],
            quads, red, yellow, yellow ? yellow_x/yellow : -1);
-    /* Both controlled views select G665. The source eye lies left
-     * of centre even though the parties approach from different mapsides. */
+    /* Map 9 selects G665 with its eye left of centre. Map 3 uses a
+     * separate group and may show a different direction. */
     ok = red > (scene ? 5000 : 100) &&
-         (!scene || (yellow > 10 && yellow_x < (W/2)*yellow));
+         (scene == 18 || !scene || (yellow > 10 && yellow_x < (W/2)*yellow));
 done:
-    if (!ok) fprintf(stderr, "F31%c MINI scene %d failed\n", ja ? 'J' : 'E', scene >= 3 ? 0 : scene ? 9 : 2);
+    if (!ok) fprintf(stderr, "F31%c MINI scene %d failed\n", ja ? 'J' : 'E', scene == 18 ? 3 : scene >= 3 ? 0 : scene ? 9 : 2);
     csb_v22_gl_viewport_close(&viewport);
     csb_v1_dungeon_free(&dungeon);
     free(p);
@@ -635,6 +651,7 @@ int main(int argc, char **argv)
              !draw(image, &cd, 0, 15, 0) || !draw(image, &cd, 1, 15, 0) ||
              !draw(image, &cd, 0, 16, 0) || !draw(image, &cd, 1, 16, 0) ||
              !draw(image, &cd, 0, 17, 0) || !draw(image, &cd, 1, 17, 0) ||
+             !draw(image, &cd, 0, 18, 0) || !draw(image, &cd, 1, 18, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:

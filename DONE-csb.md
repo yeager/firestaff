@@ -23849,3 +23849,17 @@ before the carried object. Both pools are preflighted. Original F31E/J
 MINI tests pass for ordering, identity, RNG and guarded failures. The
 previous runtime fails both focused checks. The full local accumulator
 passes. Other layouts and natural timing remain open.
+
+## CSB Modern Red Dragon map 3 colour regression
+
+The original F31E/J MINI map 3 contains C24 group 0x1030 at (12,6).
+Its allowed-creature order is 12, 10, 2, 24. ReDMCSB F0093 leaves C24
+as the final writer of registers 9 and 10, as on map 9. The original-media
+GL test now resolves those owners from map 3 and views the group from
+(12,7,N). In software GL both editions produced 15,267 red pixels and
+zero yellow pixels in the lower central crop. The rear view has no
+visible iris in that crop. Map 9 still checks the front eye separately.
+
+The controlled pose checks source palette ownership and the Modern
+colour output. Natural turns, changing light and transitions between maps
+remain open.
