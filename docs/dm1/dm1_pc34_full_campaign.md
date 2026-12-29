@@ -163,3 +163,17 @@ T27993, exactly one tick away. IAIDO had 17 mana, an empty flask (type 20)
 was available and neither emergency dose had been used. The existing
 guard requires more than one tick before poison to finish the cast.
 Map4 remains unverified in this replay.
+
+### Provisional poisoned retreat comparison
+
+The next native normal-resource replay used the same retained libraries.
+Its first 7,533 log lines matched the diagnostic run. At T27989, both
+retreat candidates were two tiles from group 33. The exhausted, poisoned
+fighter had 19 HP. The controller preferred (1,20) with one onward exit
+over the less visited (1,18) with none. The party took the checked exit
+to (1,21) at T27993 without changing the emergency Vi deadline.
+
+At T28060 the party was alive at (1,22,E) with HP 64/17/48 and no
+remaining poison events. Group 4 occupied (2,22). Approaching (1,21)
+would have exposed IAIDO to group 33 at (1,20). The no-safe-edge guard
+failed the run before map4.

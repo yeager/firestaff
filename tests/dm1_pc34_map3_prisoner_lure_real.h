@@ -1227,6 +1227,19 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
     if(onward>bestOnward&&otherNearest>=bestOtherNearest)prefer=1;
     else if(onward<bestOnward&&otherNearest<=bestOtherNearest)prefer=0;
    }
+   /* An exhausted, poisoned fighter may have no casting window after
+    * retreat. Prefer a real onward exit to a less visited dead end.
+    * Still accept a sole retreat and recheck all threats after moving. */
+   if(best>=0&&retreat&&!ready&&distance==1&&range==bestRange&&
+      getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
+      s->world.lifecycle.champions[1].poisonEventCount&&
+      s->world.party.champions[1].hp.current<=(unsigned)threatAttack&&
+      s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum/8&&
+      (onward>0)!=(bestOnward>0)){
+    prefer=onward>0;
+    fprintf(stderr,"PRISONER poisoned retreat decision%d candidate%d,%d exits%d previous%d,%d exits%d prefer%d T%u\n",
+     decision,x,y,onward,chosen.newMapX,chosen.newMapY,bestOnward,prefer,s->world.gameTick);
+   }
    if(prefer){
     if(topologyWindow)fprintf(stderr,"PRISONER cooldown retreat topology choice decision%d destination%d,%d score%d previous%d onward%d previous%d otherNearest%d previous%d T%u\n",
      decision,x,y,score,scoreBest,onward,bestOnward,otherNearest,bestOtherNearest,s->world.gameTick);

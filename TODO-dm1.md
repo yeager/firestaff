@@ -8539,10 +8539,10 @@ libraries with individually rebuilt current game-view and receipt-gate objects.
 
 Recheck the east corridor with current libraries. The [provisional PC34
 replay](docs/dm1/dm1_pc34_full_campaign.md#provisional-map3-vi-replay-after-prisoner-release)
-passed the safe Vi checkpoint and survived the Worms at (8,2). Find a
-safe retreat before map3 (1,18,E), T27992. IAIDO has 19 HP and no safe
-exit. Poison is due at T27993, too soon to finish emergency Vi under the
-existing guard. Recheck Boulder storage once
+passed the safe Vi checkpoint and found an exit before the T27993 poison
+deadline. Investigate the retreat from (2,22) at T28058. Two ticks later
+group 4 blocked the return from (1,22) and the remaining candidate at
+(1,21) was unsafe with IAIDO at 17 HP. Recheck Boulder storage once
 the stair route is reproducible. The T32094 observation below predates the storage changes
 in `0554c23d00e` and the map8 arrival recorded in `76482b32e9d`.
 
