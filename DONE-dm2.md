@@ -5403,3 +5403,59 @@ resolves an absent item after a complete bounded inventory search.
 The DOS fixture checks this negative result against the live party and
 retains the unknown-mode result for other callers. Active hand-container
 mode remains unresolved when no match is found.
+
+The floor query now also searches the eight detached slots when the active
+hand chest and its runtime owner agree. The DOS chest fixture isolates a
+detached item and verifies the mode-5 match. Other active panel modes remain
+unresolved when the search has no match.
+
+The shop stock filter now uses the same bounded hand-mode owner as floor
+queries. The detached-slot and closed-panel predicates are covered by the DOS
+fixtures. Natural shop navigation with an open chest and other panel modes
+remain unverified.
+
+A seeded DOS interface test now plans both type-8 floor transitions with a
+matching item present only in the open hand chest. It checks the source
+mode-5 predicate and the two planned timer actions. This fixture does not
+establish a naturally encountered route or a matched executable trace.
+
+DOS hand CONSUME now applies the source antidote potion through the live
+poison timer owner and replaces the potion with a flask. A seeded retail-media
+fixture checks partial cure across two source timers. Natural selection and
+other platform hand transactions remain unverified.
+
+The DOS hand CONSUME path now also owns kind-6 self-enchantment and its
+0x48 expiry timer. The seeded retail-media hand test checks power, duration,
+flask replacement. The existing cursor potion regressions remain separate.
+
+## Light-bearing hand EQUIP
+
+The DOS EQUIP transaction now retains source light contribution deltas and
+requests the existing light-check path after the ownership and weight changes
+succeed. SKULLWIN/c_item.cpp:88-93 and 194-204 identify the two light triggers.
+A seeded retail-media test verifies a light-checking item moves from the pouch
+to the hand and schedules the check. It does not prove a matched DOS light
+walk or natural command selection.
+
+Inventory clicks now accumulate source light contributions across the
+removal and equip callbacks and publish them after a successful swap.
+Light-check requests use the same runtime tick path as hand EQUIP.
+The seeded DOS fixture checks the hand-to-cursor and return ownership
+transitions and the pending light check. A nonzero light contribution
+and matched original lighting still need independent verification.
+
+## Lateral door panel and jamb source routes
+
+The DM2 viewport now selects lateral D1–D3 panel fields, RAW4 panel
+rectangles and side-frame fields from the SKULLWIN tables. Movement
+remapping applies to the side-frame selection. The source-route test covers
+both sides of all three distances, and the DOS GDAT test binds their
+panel and jamb commands against local original graphics. The focused
+door replay test also passes. These checks do not establish matched
+emulator pixels or complete frame ordering.
+
+The RAW4 query now follows the reference nested-anchor clipping branch.
+DOS GDAT checks cover both opening directions, four door states and movement
+remapping at all six lateral squares. A live viewport fixture consumes a
+partially clipped split door. Fully clipped halves retain a source receipt
+without drawing pixels. Matched DOS output remains unverified.

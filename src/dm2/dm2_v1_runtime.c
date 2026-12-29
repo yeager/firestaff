@@ -18749,8 +18749,20 @@ static int dm2_runtime_shop_tile_has_item(
     return -1;
 }
 
+/* The source GUI sets v1d67bc to 5 for the selected hand chest.
+ * Only admit that mode while the runtime owns the matching detached slots. */
+static int dm2_runtime_party_hand_mode(DM2_V1_RuntimeState *rt)
+{
+    uint16_t owner, slots[8];
+    if (rt->source_party.curacthero == 0 && !rt->open_chest_valid) return 0;
+    if (rt->open_chest_valid &&
+        dm2_v1_runtime_get_active_hand_chest(&owner, slots) &&
+        owner == rt->open_chest_object) return 5;
+    return -1;
+}
+
 static int dm2_runtime_shop_party_has_item(
-    DM2_V1_RuntimeState *rt, uint16_t distinctive, int no_hand_containers)
+    DM2_V1_RuntimeState *rt, uint16_t distinctive, int hand_mode)
 {
     if (!rt || !rt->source_party_valid || !rt->record_pools_valid ||
         rt->source_party.heros_in_party < 0 ||
@@ -18786,10 +18798,19 @@ static int dm2_runtime_shop_party_has_item(
             if (nested != 0) return nested;
         }
     }
-    /* SKULLWIN/c_querydb.cpp:4323 checks hand containers only in mode 5.
-     * With the champion panel closed and no detached chest, that mode is
-     * inactive. Other callers must leave the unresolved mode unknown. */
-    return no_hand_containers ? 0 : -1;
+    /* SKULLWIN/c_querydb.cpp:4323 checks the eight detached slots only
+     * when v1d67bc is 5. Their contents are not linked to the open chest. */
+    if (hand_mode == 5) {
+        if (!rt->open_chest_valid) return -1;
+        for (int slot = 0; slot < 8; ++slot) {
+            uint16_t item = rt->open_chest_slots[slot], found_type;
+            if (item == (uint16_t)DM2_V1_RECORD_HANDLE_NULL) continue;
+            if (!dm2_runtime_shop_item_distinctive_type(rt, item, &found_type))
+                return -1;
+            if (found_type == distinctive) return 1;
+        }
+    }
+    return hand_mode == 0 || hand_mode == 5 ? 0 : -1;
 }
 
 static int dm2_runtime_shop_stock_is_eligible(
@@ -18826,7 +18847,8 @@ static int dm2_runtime_shop_stock_is_eligible(
         if (on_tile < 0) return -1;
     }
     if ((subtype_word & 0x1000u) != 0u && !on_tile) {
-        in_party = dm2_runtime_shop_party_has_item(context->runtime, item, 0);
+        in_party = dm2_runtime_shop_party_has_item(
+            context->runtime, item, dm2_runtime_party_hand_mode(context->runtime));
         if (in_party <= 0) return in_party;
     }
     return 1;
@@ -28207,6 +28229,7 @@ typedef struct {
     DM2_V1_RuntimeState *runtime;
     int failed;
     int light_recalc_pending;
+    int16_t light_delta;
 } DM2_RuntimeClickItemSlotContext;
 
 static int dm2_runtime_click_item_slot_apply_bonus(
@@ -28225,7 +28248,8 @@ static int dm2_runtime_click_item_slot_apply_bonus(
     if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
             &rt->source_party.hero[hero_index], (int16_t)hero_index, item,
             slot, mode, &rt->record_pools, loader, &receipt)) return 0;
-    if (receipt.light_bonus_recalc) click->light_recalc_pending = 1;
+    click->light_delta = (int16_t)(click->light_delta + receipt.light_w00_delta);
+    if (receipt.light_recalc_count) click->light_recalc_pending = 1;
     dm2_runtime_copy_source_hero_to_snapshot(
         &rt->session_snapshot, hero_index, &rt->source_party.hero[hero_index]);
     return 1;
@@ -28505,13 +28529,6 @@ int dm2_v1_runtime_click_item_slot(
     scene_light_before = rt->gdat_scene_light_receipt;
     c_light_before = rt->c_light_receipt;
     dm2_v1_click_item_slot(source_slot_index, &callbacks, &context, &receipt);
-    if (!context.failed && context.light_recalc_pending &&
-        rt->c_light_map_descriptor.dynamic_light &&
-        !dm2_runtime_recalc_dynamic_light(
-            rt, rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
-            rt->gdat_scene_highest_light_level)) {
-        context.failed = 1;
-    }
     if (context.failed) {
         rt->source_party = party_before;
         rt->session_snapshot = session_before;
@@ -28525,6 +28542,15 @@ int dm2_v1_runtime_click_item_slot(
         return 0;
     }
     valid = receipt.handled && receipt.item_swapped;
+    if (valid) {
+        /* SKULLWIN/c_item.cpp:88-93,194-204 applies the light contribution
+         * during PROCESS_ITEM_BONUS. Publish the combined delta only after
+         * the click transaction succeeds, then request the source light walk. */
+        dm2_runtime_set_source_light(rt, (int16_t)(
+            rt->source_light_level + context.light_delta));
+        if (context.light_recalc_pending)
+            rt->light_check_pending = 1;
+    }
     if (valid && out_receipt) *out_receipt = receipt;
     return valid;
 }
@@ -32130,6 +32156,10 @@ int dm2_v1_runtime_get_damage_timer(uint8_t champion,
 }
 
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_light_check_pending(void) {
+    return g_dm2_runtime.light_check_pending;
+}
+
 uint16_t dm2_v1_runtime_test_get_savegame_light(void) {
     return (uint16_t)(g_dm2_runtime.source_savegames1[0] |
         ((uint16_t)g_dm2_runtime.source_savegames1[1] << 8));
@@ -35636,10 +35666,8 @@ static int dm2_runtime_plan_party_floor(
         int inventory_match = -1;
         if (dm2_actu_type_for_pool(sensors[i], &rt->record_pools) == 8) {
             unsigned itemtype = dm2_actu_w2_for_pool(sensors[i], &rt->record_pools) >> 7;
-            int no_hand_containers = rt->source_party.curacthero == 0 &&
-                                     !rt->open_chest_valid;
             inventory_match = dm2_runtime_shop_party_has_item(
-                rt, (uint16_t)itemtype, no_hand_containers);
+                rt, (uint16_t)itemtype, dm2_runtime_party_hand_mode(rt));
         }
         if (!dm2_v1_plan_party_floor_sensor(sensors[i],
                 rt->record_pools.source_words_big_endian, arriving,
@@ -35762,6 +35790,8 @@ static int dm2_runtime_engage_equip(void *ctx, int hero_index, int hand)
     const DM2_V1_AssetLoader *loader;
     DM2_V1_SkprojectPossessionSlotReceipt selected;
     DM2_V1_ProcessItemBonusReceipt bonus;
+    DM2_V1_ProcessItemBonusReceipt removed;
+    int16_t light_before;
     int16_t slot;
     uint16_t item;
     if (!rt || !rt->boot || !rt->source_party_valid ||
@@ -35779,16 +35809,24 @@ static int dm2_runtime_engage_equip(void *ctx, int hero_index, int hand)
     if (item == 0xffffu || item == 0xfffeu ||
         !dm2_v1_record_pool_address(&rt->record_pools, item)) return -1;
     before = *hero;
+    light_before = rt->source_light_level;
     hero->item[slot] = -1;
-    if (!dm2_v1_process_source_item_bonus_for_timer(
+    if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
             hero, (int16_t)hero_index, item, slot, -1,
-            &rt->record_pools, loader, &bonus)) goto rollback;
+            &rt->record_pools, loader, &removed)) goto rollback;
     item &= 0x3fffu;
     hero->item[hand] = (int16_t)item;
-    if (!dm2_v1_process_source_item_bonus_for_timer(
+    if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
             hero, (int16_t)hero_index, item, (int16_t)hand, 1,
             &rt->record_pools, loader, &bonus) ||
         !dm2_runtime_consume_weight(rt, hero, loader)) goto rollback;
+    /* SKULLWIN/c_item.cpp:88-93,194-204 updates the global light
+     * contribution and recalculates after equipment changes. Defer the
+     * combined update until ownership and weight have both succeeded. */
+    dm2_runtime_set_source_light(rt, (int16_t)(light_before +
+        removed.light_w00_delta + bonus.light_w00_delta));
+    if (removed.light_recalc_count || bonus.light_recalc_count)
+        rt->light_check_pending = 1;
     rt->champion_inventory_objects[hero_index][slot] = 0xffffu;
     rt->champion_inventory_objects[hero_index][hand] = item;
     dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot,
@@ -35797,6 +35835,7 @@ static int dm2_runtime_engage_equip(void *ctx, int hero_index, int hand)
 
 rollback:
     *hero = before;
+    dm2_runtime_set_source_light(rt, light_before);
     return -1;
 }
 
@@ -35838,13 +35877,18 @@ static int dm2_runtime_consume_supported_potion(
     DM2_V1_RecordPoolSet backup = {0};
     DM2_V1_Hero before = *hero, effect = *hero;
     DM2_V1_DropRng rng = rt->session_rng;
+    DM2_V1_SourceTimerQueue timers_before = rt->timer_queue;
+    int antidote = ((word >> 8) & 0x7fu) == 10u;
+    int aura = ((word >> 8) & 0x7fu) == 12u;
+    int power = word & 0xffu;
     uint16_t flask;
     const uint8_t *old_record, *new_record;
     uint8_t *raw_flask;
     int size = dm2_v1_record_pool_record_size(8);
 
     if (size <= 0 ||
-        (!dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
+        ((antidote || aura) && 32 - (7 * (power + 1) + 7) / 8 == 0) ||
+        (!antidote && !aura && !dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_mana_apply_pc34(item, word, &effect) &&
          !dm2_runtime_apply_heal_potion(item, word, &effect, &rng) &&
@@ -35852,6 +35896,39 @@ static int dm2_runtime_consume_supported_potion(
         !dm2_v1_record_pool_set_clone(&backup, &rt->record_pools))
         return -1;
     *hero = effect;
+    if (antidote) {
+        /* SKULLWIN/c_hero.cpp:3190-3199 uses the same poison cure
+         * amount as the cursor-hand potion transaction. */
+        int amount = power / 25 + 8 + power + (power / 7) * (power / 7);
+        dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
+    }
+    if (aura) {
+        /* Source kind 6 uses the same self-enchantment timer as the
+         * cursor-hand potion transaction, with duration before reduction. */
+        DM2_V1_SourceTimer timer = {0};
+        uint8_t mask = (uint8_t)(1u << hero_index);
+        int16_t enchant_power = (int16_t)(power / 25 + 8);
+        int duration, reduce = 0;
+        enchant_power = (int16_t)(enchant_power + enchant_power / 2);
+        duration = enchant_power * enchant_power;
+        if (hero->ench_aura != 2) {
+            hero->ench_power = 0;
+            dm2_runtime_remove_enchant_timer_mask(&rt->timer_queue, mask);
+        }
+        for (int i = 0; i < DM2_MAX_HEROES; ++i)
+            if (rt->source_party.hero[i].ench_power > 50) reduce = 1;
+        if (reduce) enchant_power = (int16_t)(enchant_power >> 2);
+        hero->ench_aura = 2;
+        hero->ench_power = (int16_t)((uint16_t)hero->ench_power +
+                                     (uint16_t)enchant_power);
+        timer.ticks_and_map = ((uint32_t)rt->dungeon_level << 24) |
+            ((uint32_t)(rt->tick_count + duration) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = 0x48u;
+        timer.actor = mask;
+        timer.value_a = enchant_power;
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL)
+            != DM2_V1_SOURCE_TIMER_OK) goto rollback;
+    }
     if (!dm2_v1_record_pool_dealloc_record(&rt->record_pools, item))
         goto rollback;
     flask = (uint16_t)dm2_v1_record_pool_alloc_new_record(&rt->record_pools, 8u);
@@ -35877,6 +35954,7 @@ rollback:
     dm2_v1_record_pool_set_free(&rt->record_pools);
     rt->record_pools = backup;
     *hero = before;
+    rt->timer_queue = timers_before;
     return -1;
 }
 
@@ -36168,8 +36246,49 @@ int dm2_v1_runtime_test_interface_fixture(int place)
     }
 }
 
-/* Append private DB3 records to the two interface markers created by
- * fixture(2). The retail media and original record pools remain unchanged. */
+/* Check a detached chest item through the source mode-5 query.
+ * The fixture temporarily clears other inventory and the chest tail. */
+int dm2_v1_runtime_test_floor_inventory_open_chest(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int16_t items[DM2_MAX_HEROES][DM2_NUM_ITEMS];
+    uint32_t held = rt->leader_hand_object;
+    int hero = rt->source_party.curacthero - 1;
+    int hand = rt->source_party.curactmode;
+    int result = 0;
+    uint8_t *chest;
+    uint8_t chest_link[2];
+    if (dm2_runtime_party_hand_mode(rt) != 5 || hero < 0 ||
+        hero >= rt->source_party.heros_in_party || hand < 0 || hand > 1)
+        return 0;
+    chest = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)rt->open_chest_object);
+    if (!chest) return 0;
+    memcpy(chest_link, chest + 2, 2);
+    chest[2] = 0xfeu; chest[3] = 0xffu;
+    for (int h = 0; h < rt->source_party.heros_in_party; ++h) {
+        memcpy(items[h], rt->source_party.hero[h].item, sizeof(items[h]));
+        for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot)
+            rt->source_party.hero[h].item[slot] = (int16_t)0xffffu;
+    }
+    rt->source_party.hero[hero].item[hand] = items[hero][hand];
+    rt->leader_hand_object = 0;
+    for (int slot = 0; slot < 8; ++slot) {
+        uint16_t item = rt->open_chest_slots[slot], type;
+        if (item == 0xffffu || !dm2_runtime_shop_item_distinctive_type(rt, item, &type))
+            continue;
+        if (dm2_runtime_shop_party_has_item(rt, type, -1) == -1 &&
+            dm2_runtime_shop_party_has_item(rt, type, dm2_runtime_party_hand_mode(rt)) == 1) {
+            result = 1;
+            break;
+        }
+    }
+    for (int h = 0; h < rt->source_party.heros_in_party; ++h)
+        memcpy(rt->source_party.hero[h].item, items[h], sizeof(items[h]));
+    rt->leader_hand_object = held;
+    memcpy(chest + 2, chest_link, 2);
+    return result;
+}
+
 /* Verify the closed-panel inventory predicate against the live party.
  * The test restores the selected champion before returning. */
 int dm2_v1_runtime_test_floor_inventory_absent(void)
@@ -36180,9 +36299,9 @@ int dm2_v1_runtime_test_floor_inventory_absent(void)
     if (!rt->source_party_valid || rt->open_chest_valid) return 0;
     rt->source_party.curacthero = 0;
     for (unsigned type = 0; type <= 511u; ++type) {
-        int known = rt->source_party.curacthero == 0 && !rt->open_chest_valid;
+        int known = dm2_runtime_party_hand_mode(rt);
         if (dm2_runtime_shop_party_has_item(rt, (uint16_t)type, known) == 0 &&
-            dm2_runtime_shop_party_has_item(rt, (uint16_t)type, 0) == -1) {
+            dm2_runtime_shop_party_has_item(rt, (uint16_t)type, -1) == -1) {
             result = 1;
             break;
         }
@@ -36191,6 +36310,118 @@ int dm2_v1_runtime_test_floor_inventory_absent(void)
     return result;
 }
 
+/* Seed a selected hand chest for the floor sensor integration fixture.
+ * The detached item must be absent from every other inventory path. */
+int dm2_v1_runtime_test_floor_chest_seed(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_RecordPool *pool = &rt->record_pools.pools[9];
+    uint16_t chest = 0xffffu, slots[8], chest_type;
+    if (!rt->source_party_valid || rt->source_party.heros_in_party < 1 ||
+        rt->open_chest_valid || !pool->bytes) return 0;
+    for (int i = 0; i < pool->record_count && chest == 0xffffu; ++i) {
+        uint16_t candidate = (uint16_t)(0x2400u | (unsigned)i);
+        const uint8_t *record;
+        uint16_t type;
+        if (!dm2_runtime_read_chest(candidate, &chest, slots) ||
+            !dm2_runtime_shop_item_distinctive_type(rt, candidate, &chest_type)) {
+            chest = 0xffffu;
+            continue;
+        }
+        /* Reject an overfull chest whose remaining linked contents could
+         * independently satisfy the same query. */
+        if (slots[7] != 0xffffu) {
+            record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)slots[7]);
+            if (!record || dm2_runtime_record_rd16(rt, record) != 0xfffeu) {
+                chest = 0xffffu;
+                continue;
+            }
+        }
+        if (slots[0] == 0xffffu ||
+            !dm2_runtime_shop_item_distinctive_type(rt, slots[0], &type) ||
+            type == chest_type || type > 511u) chest = 0xffffu;
+    }
+    if (chest == 0xffffu) return 0;
+    for (int h = 0; h < rt->source_party.heros_in_party; ++h)
+        for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot)
+            if (dm2_v1_runtime_set_champion_inventory_object(
+                    (uint8_t)h, (uint8_t)slot, 0xffffu) != 0) return 0;
+    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
+        dm2_v1_runtime_set_champion_inventory_object(0, 1, chest) != 0 ||
+        !dm2_v1_runtime_activate_action_hand(0, 1) ||
+        !dm2_v1_runtime_open_active_hand_chest()) return 0;
+    {
+        uint16_t type;
+        if (!dm2_runtime_shop_item_distinctive_type(rt, rt->open_chest_slots[0], &type) ||
+            dm2_runtime_shop_party_has_item(rt, type, -1) != -1 ||
+            dm2_runtime_shop_party_has_item(rt, type, dm2_runtime_party_hand_mode(rt)) != 1)
+            return 0;
+    }
+    return 1;
+}
+
+/* Plan both floor transitions with the detached chest as the only match.
+ * The queue remains private to this test. */
+int dm2_v1_runtime_test_floor_chest_plan(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_GameState *game;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_SourceTimerQueue queue;
+    DM2_V1_SoundQueueState sounds;
+    int map = dm2_test_interface_target_map, tx = -1, ty = -1;
+    if (!rt->boot || !(game = rt->boot->dm2_state) ||
+        !(dungeon = rt->boot->dungeon_data) || map < 0 ||
+        map >= dungeon->level_count || dm2_runtime_party_hand_mode(rt) != 5)
+        return 0;
+    for (int x = 0; x < dungeon->level_widths[map] && tx < 0; ++x)
+        for (int y = 0; y < dungeon->level_heights[map]; ++y) {
+            int first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+            const uint8_t *marker;
+            int16_t sensor;
+            const uint8_t *record;
+            if (first < 0 || dm2_v1_record_handle_pool((int16_t)first) != 2 ||
+                !(marker = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)first)))
+                continue;
+            sensor = (int16_t)dm2_runtime_record_rd16(rt, marker);
+            record = dm2_v1_record_pool_address(&rt->record_pools, sensor);
+            if (dm2_v1_record_handle_pool(sensor) == 3 && record &&
+                dm2_actu_type_for_pool(record, &rt->record_pools) == 8) {
+                tx = x; ty = y; break;
+            }
+        }
+    if (tx < 0) return 0;
+    queue = rt->timer_queue;
+    sounds = rt->sound_queue;
+    if (!dm2_runtime_plan_party_floor(rt, dungeon, &queue, &sounds,
+            game->current_level, game->party_x, game->party_y, 0, game->party_dir & 3) ||
+        !dm2_runtime_plan_party_floor(rt, dungeon, &queue, &sounds,
+            map, tx, ty, 1, game->party_dir & 3) ||
+        queue.count != rt->timer_queue.count + 2) return 0;
+    for (int side = 0; side < 2; ++side) {
+        int expected_map = side ? map : game->current_level;
+        /* The seeded actuators target (7,9) and (8,10). */
+        int expected_pos = (7 + side) | ((9 + side) << 8);
+        int before = 0, after = 0;
+        for (size_t i = 0; i < queue.count; ++i) {
+            const DM2_V1_SourceTimer *timer = &queue.timers[i];
+            if (timer->type == 4u && (int)(timer->ticks_and_map >> 24) == expected_map &&
+                (uint16_t)timer->value_a == (uint16_t)expected_pos &&
+                (((uint16_t)timer->value_b >> 8) & 255u) == 0u) ++after;
+        }
+        for (size_t i = 0; i < rt->timer_queue.count; ++i) {
+            const DM2_V1_SourceTimer *timer = &rt->timer_queue.timers[i];
+            if (timer->type == 4u && (int)(timer->ticks_and_map >> 24) == expected_map &&
+                (uint16_t)timer->value_a == (uint16_t)expected_pos &&
+                (((uint16_t)timer->value_b >> 8) & 255u) == 0u) ++before;
+        }
+        if (after != before + 1) return 0;
+    }
+    return 1;
+}
+
+/* Append private DB3 records to the two interface markers created by
+ * fixture(2). The retail media and original record pools remain unchanged. */
 int dm2_v1_runtime_test_interface_sensors(int require_sound)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36199,6 +36430,12 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
     int index = sensors->record_count;
     uint16_t inventory_type = 0xffffu;
     uint8_t *grown;
+    if (require_sound == 12) {
+        if (dm2_runtime_party_hand_mode(rt) != 5 ||
+            !dm2_runtime_shop_item_distinctive_type(rt, rt->open_chest_slots[0],
+                                                    &inventory_type) ||
+            inventory_type > 511u) return 0;
+    }
     if (require_sound == 11) {
         for (int h = 0; h < rt->source_party.heros_in_party && inventory_type == 0xffffu; ++h) {
             if (rt->source_party.hero[h].curHP <= 0) continue;
@@ -36236,7 +36473,7 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         unsigned sensor_word = require_sound == 8 ? (unsigned)(5 + i) :
             require_sound == 9 ? (unsigned)(3 + i) :
             require_sound == 10 ? 7u :
-            require_sound == 11 ? (8u | ((unsigned)inventory_type << 7)) :
+            (require_sound == 11 || require_sound == 12) ? (8u | ((unsigned)inventory_type << 7)) :
             require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */
@@ -36306,6 +36543,43 @@ int dm2_v1_runtime_test_hand_menu_slot(int hero_index, int hand, int wanted)
                 actions[i].cmd, 2, &action) && action == wanted) return (int)i;
     }
     return -1;
+}
+
+/* Isolate the source self-enchantment owner for the hand potion test. */
+int dm2_v1_runtime_test_seed_consume_aura(int index)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party) return 0;
+    dm2_runtime_remove_enchant_timer_mask(&rt->timer_queue, (uint8_t)(1u << index));
+    for (int h = 0; h < DM2_MAX_HEROES; ++h)
+        rt->source_party.hero[h].ench_power = 0;
+    rt->source_party.hero[index].ench_aura = 2;
+    return 1;
+}
+
+/* Seed two source poison timers for the hand-consumption regression. */
+int dm2_v1_runtime_test_seed_consume_poison(int index)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SourceTimer timer = {0};
+    if (!rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party) return 0;
+    dm2_runtime_cure_potion_poison(rt, index, 32767);
+    if (rt->source_party.hero[index].poisoned != 0) return 0;
+    timer.ticks_and_map = ((uint32_t)rt->dungeon_level << 24) |
+        ((rt->tick_count + 1000u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+    timer.type = 0x4bu;
+    timer.actor = (uint8_t)index;
+    timer.value_a = 3;
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL)
+        != DM2_V1_SOURCE_TIMER_OK) return 0;
+    timer.value_a = 10000;
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL)
+        != DM2_V1_SOURCE_TIMER_OK) return 0;
+    rt->source_party.hero[index].poison = 10003;
+    rt->source_party.hero[index].poisoned = 2;
+    return 1;
 }
 
 int dm2_v1_runtime_test_seed_consume_heal(int index)

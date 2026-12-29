@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern int dm2_v1_runtime_test_floor_inventory_open_chest(void);
+
 static int empty_chest_slot_matches(const DM2_V1_BootProfile *profile,
                                     const DM2_V1_AssetLoader *loader,
                                     const uint8_t *frame,
@@ -110,7 +112,7 @@ static int overfull_in_memory(const char *archive, const char *save)
     }
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
         dm2_v1_runtime_set_leader_hand_object(0x1400u) != 0 ||
-        dm2_v1_runtime_set_champion_inventory_object(1, 21, 0xffffu) != 0 ||
+        dm2_v1_runtime_set_champion_inventory_object(0, 12, 0xffffu) != 0 ||
         dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0 ||
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
         !dm2_v1_runtime_get_open_chest(&owner, slots) ||
@@ -122,6 +124,7 @@ static int overfull_in_memory(const char *archive, const char *save)
         owner != 0x2400u || slots[0] != 0x1400u) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != extra[i - 1]) goto done;
+    if (!dm2_v1_runtime_test_floor_inventory_open_chest()) goto done;
     if (
         !dm2_v1_runtime_close_open_chest() ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
@@ -175,11 +178,11 @@ int main(void)
             0x1400u, &save_source->record_pools,
             &icon_cls2, &cls2_receipt) ||
         !dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
-    /* The original save owns this chest in hero 1 slot 21. Move only the
+    /* The original save owns this chest in hero 0 slot 12. Move only the
      * in-memory session handle to that hero's action hand. */
     if (dm2_v1_runtime_set_leader_hand_object(0x1400u) != 0 ||
-        dm2_v1_runtime_get_champion_inventory_object(1, 21) != 0x2400u ||
-        dm2_v1_runtime_set_champion_inventory_object(1, 21, 0xffffu) != 0 ||
+        dm2_v1_runtime_get_champion_inventory_object(0, 12) != 0x2400u ||
+        dm2_v1_runtime_set_champion_inventory_object(0, 12, 0xffffu) != 0 ||
         dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0 ||
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
