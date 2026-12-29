@@ -23606,3 +23606,12 @@ test covers both lateral placements, winding and absence of timber.
 The save fixture checks both original editions. This is a geometric
 and material approximation. The mirrored right view and natural
 movement still need direct emulator comparison.
+
+## CSB F0267 pain rat pair
+
+A noncentered pair of C04 with an empty Slot now drops F0186/G0250
+shanks in descending creature order. The runtime preflights four C10
+records. Original F31E/J MINI tests cover all four optional outcomes,
+cell and RNG order, event retirement and guarded failures. The previous
+runtime fails both focused checks. The full local accumulator passes.
+Larger groups and natural timing remain open.

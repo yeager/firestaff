@@ -150,3 +150,10 @@ at (6,18) to the map-7 C01 leading to map 6. It verifies both optional
 outcomes, random cells, RNG and event retirement. Exhausted junk,
 unsupported cell layout and late insertion failure preserve the group
 and RNG. Other layouts and natural timing remain open.
+
+F0267 also accepts a noncentered pair of C04 with an empty Slot,
+preflighting four C10 records. The original F31E/J MINI test moves the
+map-1 pair at (6,14) to the map-7 C01 leading to map 6. It verifies
+rotated cells, descending F0188 order, independent optional shanks,
+conditional RNG and event retirement. Exhausted junk, invalid cells
+and late insertion failure preserve the group and RNG.

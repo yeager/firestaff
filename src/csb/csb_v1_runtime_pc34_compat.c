@@ -15315,10 +15315,13 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
      * creatures in descending order before the Slot chain. */
     if (group[4] == 4) {
         /* GROUP.C F0186:599-601 / DUNGEON.C G0250: one
-         * mandatory drumstick shank and one optional shank. */
-        if (slot != THING_ENDOFLIST || group[5] != 0xff ||
-            ((csb_v1_runtime_read_u16(group + 14) >> 5) & 3u) != 0 ||
-            !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 10, 2)) return 0;
+         * mandatory and one optional shank per creature. */
+        unsigned count_minus_one = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3u;
+        if (slot != THING_ENDOFLIST ||
+            !((count_minus_one == 0 && group[5] == 0xff) ||
+              (count_minus_one == 1 && group[5] != 0xff)) ||
+            !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 10,
+                2 * (int)(count_minus_one + 1))) return 0;
     }
     if (group[4] == 15) {
         /* GROUP.C F0186:602-605 / DUNGEON.C G0252: one
