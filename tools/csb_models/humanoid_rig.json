@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "coordinates": "Bob Z-up, facing -Y; positive X is anatomical left",
+  "bones": [
+    ["Root", -1, 0.04],
+    ["Pelvis", 0, 0.17],
+    ["Spine", 1, 0.22],
+    ["Head", 2, 0.15],
+    ["UpperArm.L", 2, 0.11],
+    ["Forearm.L", 4, 0.09],
+    ["Hand.L", 5, 0.085],
+    ["UpperArm.R", 2, 0.11],
+    ["Forearm.R", 7, 0.09],
+    ["Hand.R", 8, 0.085],
+    ["Thigh.L", 1, 0.13],
+    ["Shin.L", 10, 0.11],
+    ["Foot.L", 11, 0.10],
+    ["Thigh.R", 1, 0.13],
+    ["Shin.R", 13, 0.11],
+    ["Foot.R", 14, 0.10]
+  ],
+  "anchors": {
+    "mummy": {
+      "Pelvis": "rig_mid(leg(1)[0],leg(-1)[0])",
+      "Spine": "(_drift,_bend,1.15)",
+      "Head": "(_drift,_face,1.49)",
+      "arm": "arm(s)",
+      "leg": "leg(s)",
+      "head_tip": "(_drift,_face,1.79)"
+    },
+    "animated_armour": {
+      "Pelvis": "rig_mid(leg(1)[0],leg(-1)[0])",
+      "Spine": "(0.03*attack,0.127*walk,1.13)",
+      "Head": "(0.035*attack,0.076*walk,1.49)",
+      "arm": "[shoulder(s),elbow(s),grip(s)]",
+      "leg": "leg(s)",
+      "head_tip": "(0.035*attack,0.076*walk,1.82)"
+    }
+  },
+  "weight_power": 6,
+  "distance_floor": 0.035,
+  "armour_rigid_parts": true
+}
