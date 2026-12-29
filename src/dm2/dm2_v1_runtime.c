@@ -4127,7 +4127,57 @@ static int dm2_runtime_mode7_flags3_evidence(
     return 1;
 }
 
+static int dm2_runtime_light_class34_receipt(
+    DM2_V1_RuntimeState *rt, const DM2_V1_DungeonData *dungeon,
+    int map, int x, int y, int raw, int first, int direction,
+    DM2_V1_CLightStoneRoomReceipt *room)
+{
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
+    int adjacent_raw = -1, adjacent_first = -1;
+    if (!saved)
+        return dm2_v1_dungeon_c_light_class34_receipt(
+            dungeon, map, x, y, direction, room);
+    if ((raw >> 5) == 4 && (((raw >> 3) & 1) != (direction & 1))) {
+        static const int dx[4] = {0, 1, 0, -1};
+        static const int dy[4] = {-1, 0, 1, 0};
+        unsigned side = ((unsigned)direction + 1u) & 3u;
+        int ax = x + dx[side], ay = y + dy[side];
+        uint16_t link;
+        if (ax < 0 || ay < 0 || ax >= dungeon->level_widths[map] ||
+            ay >= dungeon->level_heights[map]) {
+            /* SKW_GET_TILE_RECORD_LINK returns END outside the map.
+             * The light receipt only needs the border tile's validity and
+             * record root, which are independent of passage appearance. */
+            adjacent_raw = 0xe0;
+            adjacent_first = -1;
+        } else {
+            adjacent_raw = dm2_runtime_map_tile(rt, map, ax, ay);
+            if (adjacent_raw < 0 || !dm2_v1_sksave_map_owner_tile_record_link(
+                    &saved->sksave_map_owner, map, ax, ay, &link)) return 0;
+            adjacent_first = link == 0xfffeu ? -1 : (int)link;
+        }
+    }
+    return dm2_v1_c_light_class34_pool_receipt(
+        dungeon, &rt->record_pools, map, x, y, raw, first, direction,
+        adjacent_raw, adjacent_first, room);
+}
+
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_saved_class34(int map, int x, int y, int dir, int *link)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_CLightStoneRoomReceipt room;
+    int raw, first;
+    if (!link || !rt->boot || !dm2_runtime_map_candidate(rt) ||
+        !dm2_runtime_light_cell(rt, rt->boot->dungeon_data, map, x, y, 2,
+                                &raw, &first) ||
+        !dm2_runtime_light_class34_receipt(rt, rt->boot->dungeon_data,
+                                          map, x, y, raw, first, dir, &room))
+        return 0;
+    *link = room.first_record_link;
+    return 1;
+}
+
 int dm2_v1_runtime_test_saved_stone_prepass(int map, int x, int y)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -4210,7 +4260,10 @@ static int dm2_runtime_mode7_on_node(
         if (dm2_runtime_map_candidate(rt)) {
             if (!dm2_v1_c_light_stone_room_pool_receipt(
                     dungeon, &rt->record_pools, loader, map, x, y, raw, first,
-                    (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+                    (uint32_t)rt->tick_count, source_facing, &room) &&
+                !dm2_v1_c_light_class5_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+                    &room)) goto unknown;
         } else if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 dungeon, loader, map, x, y,
                 (uint32_t)rt->tick_count, source_facing, &room) &&
@@ -4257,8 +4310,8 @@ static int dm2_runtime_mode7_on_node(
         /* c_gui_vp.cpp:2659-2707 summarizes class-3/4 as 0x10..0x13;
          * class-4 side mismatches redirect to an adjacent record owner and
          * remain outside this receipt. */
-        if (!dm2_v1_dungeon_c_light_class34_receipt(
-                dungeon, map, x, y, direction, &room) ||
+        if (!dm2_runtime_light_class34_receipt(
+                rt, dungeon, map, x, y, raw, first, direction, &room) ||
             !dm2_runtime_mode7_flags3_evidence(
                 rt, map, x, y, &room, &prepass)) goto unknown;
         node.stone_room = &room;
@@ -4301,8 +4354,8 @@ static int dm2_runtime_mode7_on_node(
         node.stone_room = &room;
     } else if ((raw >> 5) == 3 || (raw >> 5) == 4) {
         branch = 36u;
-        if (!dm2_v1_dungeon_c_light_class34_receipt(
-                dungeon, map, x, y, direction, &room)) goto unknown;
+        if (!dm2_runtime_light_class34_receipt(
+                rt, dungeon, map, x, y, raw, first, direction, &room)) goto unknown;
         node.stone_room = &room;
         node.source_tile_type = room.source_tile_type;
     } else goto unknown;
@@ -33952,6 +34005,12 @@ static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
     }
     if (*raw == dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) &&
         *first == dm2_v1_dungeon_get_first_thing(dungeon, map, x, y)) return 1;
+    if ((simple_empty_allowed == 2 || simple_empty_allowed == 3) &&
+        ((*raw >> 5) == 3 || (*raw >> 5) == 4)) {
+        if (*first == -1) return !(*raw & 0x10);
+        return rt->record_pools_valid && rt->record_pools.record_graph_complete &&
+            dm2_v1_record_pool_address(&rt->record_pools, (int16_t)*first) != NULL;
+    }
     if (simple_empty_allowed == 3 &&
         ((*raw >> 5) == 2 ||
          (*raw == 0x30 && (((*first >> 10) & 0x0f) == 2 ||

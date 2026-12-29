@@ -5620,3 +5620,30 @@ focused tests pass. Matched moving-view lighting remains unverified.
 The resumed flags-3 class-1 summary now reads actuator and text chains
 from the live pool. The media test compares both summary types against
 mounted receipts and checks rejection of a broken link.
+
+Class-3/4 lighting summaries now resolve adjacent side roots from the
+resumed map and validate their live record chains. The FM Towns test
+compares all admitted directions with mounted receipts. A DOS resume
+fixture checks a redirected side against the saved adjacent root.
+
+The class-5 sensor/creature fallback now reads the saved record pools.
+The FM Towns fixture compares its receipt with the mounted source and
+rejects a broken temporary link. Complete moving-view lighting parity
+still requires matched original captures.
+
+The resumed class-4 light receipt now handles an adjacent coordinate
+outside the map as an end-of-chain root, matching SKW_GET_TILE_RECORD_LINK
+in dm2byc.cpp:930-935. A DOS resume fixture temporarily places a side-facing
+door on each map edge and verifies the returned root. Both resume interface
+tests pass with local original media. Border passage appearance and complete
+moving-view lighting remain unverified.
+
+The mounted class-4 light route now also resolves synthesized border tiles
+and their empty record links. The focused light test and both DOS resume
+interface tests pass. This does not verify border pixels against DOS.
+
+The loader and mutable pool owner now share bounded record access without
+requiring the standalone loader tests to link the full pool implementation.
+This addresses the macOS CI link failure. The legacy first-map fixture now
+declares its map-data byte count, which the loader requires. Standalone
+loader, pool and lighting tests pass locally. macOS verification is pending.
