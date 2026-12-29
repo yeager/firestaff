@@ -1038,7 +1038,10 @@ static void water_vertex(const DM1ModernCreatureVertex *v, unsigned index,
         /* The two shared currents span several periods. Leave a
          * texel margin instead of clamping them to the first wave. */
         out[3] = (v->material + (v->u + 6)/13)/4;
-        out[4] = (v->v + 5)/13;
+        /* Separate the two F31 current ramps. G652 has a broader
+         * cobalt crest than the low G651 fan. Keep the spray slot
+         * independent of this split. */
+        out[4] = (attack ? 0.0f : 0.5f) + 0.5f*(v->v + 5)/13;
     }
 }
 
@@ -2631,7 +2634,7 @@ int csb_v22_water_elemental_detail(uint8_t *detail, size_t capacity)
     if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
     for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
         float slope[2];
-        float wave = water_wave(x/143.0f, y/383.0f, slope);
+        float wave = water_wave(x/143.0f, (y%192)/191.0f, slope);
         float crest = fmaxf(0, wave - 0.60f);
         float rough = 0.32f - 0.25f*(0.30f*wave + 1.35f*crest*crest);
         float nx = -0.9f*slope[0], ny = -0.9f*slope[1];
@@ -2660,10 +2663,12 @@ static uint8_t water_ink(int material, float u, float v)
         if (v > 0.5f) return u < 0.52f ? 0 : 12;
         return u < 0.50f ? 14 : 15;
     }
+    const int surge = v < 0.5f;
+    v = 2*v - (surge ? 0.0f : 1.0f);
     float wave = water_wave(u, v, NULL);
     if (wave > 0.98f) return 15;
     if (material == 1) return wave < -0.5f ? 9 : 14;
-    if (wave > 0.76f) return 14;
+    if (wave > (surge ? 0.55f : 0.76f)) return 14;
     return wave > (material == 2 ? 0.22f : -0.11f) ? 9 : 10;
 }
 

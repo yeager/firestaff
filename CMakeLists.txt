@@ -8693,6 +8693,22 @@ if(CSB_V2_SOURCES)
                 COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
                     ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/csb_quality/test_score.py)
         endif()
+        add_executable(test_csb_v22_water_projection_original
+            tests/test_csb_v22_water_projection_original.c)
+        target_link_libraries(test_csb_v22_water_projection_original PRIVATE
+            firestaff_csb_v2 firestaff_dm1_modern_creature_mesh)
+        foreach(_water_edition IN ITEMS E J)
+            if(_water_edition STREQUAL "E")
+                set(_water_data_dir CDATA)
+            else()
+                set(_water_data_dir CJDATA)
+            endif()
+            add_test(NAME csb_v22_water_projection_original_${_water_edition}
+                COMMAND test_csb_v22_water_projection_original
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_water_data_dir}/GRAPHICS.DAT")
+            set_tests_properties(csb_v22_water_projection_original_${_water_edition}
+                PROPERTIES SKIP_RETURN_CODE 77)
+        endforeach()
         add_executable(test_csb_v22_fmtowns_material_original
             tests/test_csb_v22_fmtowns_material_original.c)
         target_include_directories(test_csb_v22_fmtowns_material_original PRIVATE include)
