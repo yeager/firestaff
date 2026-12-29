@@ -134,6 +134,43 @@ static void check_skeleton_rear(float *vertices, size_t capacity)
     assert(blade && shield && skull && foot);
 }
 
+static void check_viper_front(uint8_t *rgba, const uint8_t palette[16][3])
+{
+    const size_t size = CSB_V22_SHARED_TEXTURE_BYTES;
+    uint8_t *detail = malloc(size);
+    uint8_t active[256][3] = {0};
+    int shifted = 0, relief = 0;
+    unsigned inks = 0;
+    assert(detail);
+    assert(csb_v22_viper_front_ink(576, 0) == -1);
+    assert(csb_v22_viper_front_ink(0, -1) == -1);
+    assert(!csb_v22_viper_front_material(NULL, rgba, detail, size));
+    assert(!csb_v22_viper_front_material(palette, NULL, detail, size));
+    assert(!csb_v22_viper_front_material(palette, rgba, NULL, size));
+    assert(!csb_v22_viper_front_material(palette, rgba, detail, size-1));
+    active[10][0] = 64;
+    assert(!csb_v22_viper_front_material(active, rgba, detail, size));
+    memcpy(active, palette, 16*3);
+    csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
+    assert(csb_v22_viper_front_material(active, rgba, detail, size));
+    for (int y = 61; y < 322; ++y) for (int x = 48; x < 240; ++x) {
+        size_t i = 4*(y*576+x);
+        int ink = csb_v22_viper_front_ink(x, y);
+        assert(ink >= 0 && ink < 16 && rgba[i+3] == 255);
+        inks |= 1u << ink;
+        if (ink == 9 || ink == 10)
+            shifted += rgba[i] > 80 && rgba[i+1] == 0 && rgba[i+2] == 0;
+        float nx = (detail[i]-128)/127.0f;
+        float ny = (detail[i+1]-128)/127.0f;
+        float nz = (detail[i+2]-128)/127.0f;
+        assert(nz > 0 && fabsf(nx*nx + ny*ny + nz*nz - 1) < 0.016f);
+        assert(detail[i+3] >= 70 && detail[i+3] <= 206);
+        relief += fabsf(nx) + fabsf(ny) > 0.04f;
+    }
+    assert(inks == 0xbf2bu && shifted > 2000 && relief > 6000);
+    free(detail);
+}
+
 int main(void)
 {
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -199,6 +236,10 @@ int main(void)
                     }
                     assert(fabsf(right - left - unit * widths[pose]) < 0.0001f);
                     assert(fabsf(top - unit * heights[pose]) < 0.0001f);
+                    if (type == 22) {
+                        /* Only G657 uses the closed Tripo hull. */
+                        assert(count == 3*(pose == 2 ? 7938 : pose == 0 ? 5216 : 5052));
+                    }
                     int padding = type == 17 ? floors[pose] : type == 22 && (pose & 1) ? 4 : 0;
                     assert(fabsf(bottom - unit * padding) < 0.0001f);
                     assert(!csb_v22_shared_creature_build(type, direction, attack,
@@ -1296,6 +1337,7 @@ int main(void)
         }
     }
     assert(membrane > 2*128*144*3/4);
+    check_viper_front(texture, palette);
     assert(!csb_v22_viper_demon_detail(NULL, CSB_V22_SHARED_TEXTURE_BYTES));
     assert(!csb_v22_viper_demon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
     assert(csb_v22_viper_demon_detail(texture, CSB_V22_SHARED_TEXTURE_BYTES));

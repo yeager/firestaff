@@ -1,0 +1,8 @@
+# G657: the black rattle at the left of the coil has eight spikes.
+# Shape one closed hub and taper each spike beyond the hub. Bob Z is
+# the height in the original 64 x 87 frame, -Y faces the observer.
+def ray(a,k) = (k*cos(a),0,1.05*k*sin(a))
+def spike(a) = tube([ray(a,2.4),ray(a,3.8),ray(a,6.8)],
+    [1.01,0.82,0.38],segs=8)
+rattle = join(icosphere(3.75,2) | scale(1,0.92,1),
+    [spike(i*pi/4) for i in range(8)]) | move(6.9,0,35.7)

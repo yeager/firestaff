@@ -229,6 +229,8 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *ant_man_detail;
     uint8_t *water_elemental_detail;
     uint8_t *viper_demon_detail;
+    uint8_t *viper_front_material;
+    uint64_t viper_front_id;
     uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t zytaz_detail[CSB_V22_BOB_TEXTURE_BYTES];
@@ -435,6 +437,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
         free(state->shared_rgba[slot]);
     free(state->rockpile_attack_rgba);
+    free(state->viper_front_material);
     free(state->rockpile_detail);
     free(state->scorpion_detail);
     free(state->slime_devil_detail);
@@ -2382,6 +2385,7 @@ static int prepare_scene_actors(
         state->boots_texture_valid[0] = state->boots_texture_valid[1] = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         state->rockpile_attack_texture_valid = 0;
+        state->viper_front_id = 0;
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
                 state->creature_aspects[slot]->valid = 0;
@@ -3895,7 +3899,8 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
-                if (!state->shared_texture_valid[asset]) {
+                const int viper_front = group->creature_type == 22 && delta == 2 && !attack;
+                if (!viper_front && !state->shared_texture_valid[asset]) {
                     if (!state->shared_rgba[asset])
                         state->shared_rgba[asset] = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->shared_rgba[asset]) return -1;
@@ -3998,7 +4003,7 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
-                if (group->creature_type == 22 && !state->viper_demon_detail) {
+                if (group->creature_type == 22 && !viper_front && !state->viper_demon_detail) {
                     state->viper_demon_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->viper_demon_detail ||
                         !csb_v22_viper_demon_detail(state->viper_demon_detail,
@@ -4159,6 +4164,21 @@ static int prepare_scene_actors(
                     draws[count].rock_basis[0] = cosine[delta];
                     draws[count].rock_basis[1] = sine[delta];
                     draws[count].rock_basis[2] = reflect ? -1.0f : 1.0f;
+                }
+                if (viper_front) {
+                    const size_t size = CSB_V22_SHARED_TEXTURE_BYTES;
+                    if (!state->viper_front_id) {
+                        if (!state->viper_front_material)
+                            state->viper_front_material = malloc(2*size);
+                        uint8_t *front = state->viper_front_material;
+                        if (!front || !csb_v22_viper_front_material(active_palette_rgb6,
+                                front, front + size, size) ||
+                            ++state->next_texture_id == 0) return -1;
+                        state->viper_front_id = state->next_texture_id;
+                    }
+                    draws[count].rgba = state->viper_front_material;
+                    draws[count].detail_rgba = state->viper_front_material + size;
+                    draws[count].texture_id = state->viper_front_id;
                 }
                 if (group->creature_type == 7 && attack) {
                     draws[count].rgba = state->rockpile_attack_rgba;

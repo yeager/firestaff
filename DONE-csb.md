@@ -11652,6 +11652,58 @@ type 7 restores the frame byte for byte. The English GPU capture was
 visually inspected. This verifies isolated rendering, not a live Oitu
 encounter, exact wall occlusion or matched emulator parity.
 
+## CSB Modern Viper Demon G657 sculpt
+
+ReDMCSB DUNVIEW.C G0219:1649, F0115:5321-5337,5465-5468 and
+DUNGEON.C G0243:722 select the resting front at delta two. Both
+editions decode G657 at 64 by 87 with pixel FNV-1a `c310dd8f`. C22
+on MINI map 0 uses F0093/F0695 replacements 10 and 11. The two-legged
+DM1 Demon does not match the coiled CSB creature.
+
+The front now uses the Tripo sculpt from that reference. Blender
+reduces the 1,944,980 input faces and joins a closed Bob rattle to
+the tail. G658 and G659 helped distinguish the tip from its painted
+shadow. The importer removes the disconnected generated pieces and
+trims the false second tip. The 64 by 87 by 60 fit, reflection and
+quarter-cell placement are unchanged. G658, G659 and G660 remain the
+Bob poses. Their vertex buffers matched the previous versions exactly.
+
+Two projections of the sculpt carry paired F31 inks, blend weights,
+normal differences and roughness. The bake samples the high-resolution
+mesh normals and the 4K colour and roughness maps. It smooths the hide
+and scales and keeps the eyes, shoulder bevel and grey metal
+separate. Runtime colours use the active registers. The viewport creates
+the front material on demand and invalidates it on palette changes.
+
+Regenerate outside the source tree except for the two output tables.
+Use Blender 5.3.1, Bob, NumPy, Pillow and SciPy. Set `VIPER_GLB` to the
+private original export and `WORK` to a separate working directory.
+
+```sh
+python3 tools/csb_models/import_tripo_viper.py --input "$VIPER_GLB" \
+  --work-dir "$WORK/front" --output src/csb/csb_v22_tripo_viper.inc
+python3 tools/csb_models/export_viper_demon.py --work-dir "$WORK/poses" \
+  --output src/csb/csb_v22_viper_demon.inc
+```
+
+Repeated exports matched byte for byte. GCC and Clang produced identical
+vertices. Bob reported 3,965 points, 7,938 triangles and no boundary or
+nonmanifold edges. The single connected mesh had no detected intersections
+between triangle pairs without shared vertices in the offline check.
+
+Native unlit G657 silhouette overlap rose from 3,379/4,044 to 3,594/3,772
+including the painted shadow. Dominant ink matches at occupied pixel
+centres rose from 1,431 to 3,137. This counts the leading ink before
+blending and lighting. All eleven visible source inks are represented.
+
+Default and software GL checks covered F31E and F31J, the controlled
+four-pose substitution, the wide creature and shared viewport tests and
+the MINI wall probe. Separate fixed cameras on MINI map 0 observed pack
+0x1078 from (15,26) south and singleton 0x1027 from (17,4) east and
+(19,4) west. Only the strike in the additional pack check was forced.
+Frames matched across editions for each driver. Natural movement,
+oblique projection seams and matched emulator frames remain open.
+
 ## CSB Modern Viper Demon map 0 palette in the GL probe
 
 F31E and F31J MINI map 0 list 19, 15, 23, 26, 22 and 11. C22 owns

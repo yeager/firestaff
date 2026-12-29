@@ -955,7 +955,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
         {17, 641, 41, 35, 0, 0, 100}, {17, 642, 48, 48, 2, 1, 78},
         {20, 651, 95, 26, 2, 0, 81}, {20, 652, 85, 80, 2, 1, 78},
-        {22, 657, 64, 87, 2, 0, 80}, {22, 658, 62, 90, 3, 0, 78},
+        {22, 657, 64, 87, 2, 0, 94}, {22, 658, 62, 90, 3, 0, 78},
         {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78},
         {23, 661, 54, 97, 2, 0, 86}, {23, 662, 64, 94, 3, 0, 78},
         {23, 663, 64, 96, 0, 0, 86}, {23, 664, 59, 95, 2, 1, 87},
@@ -1021,11 +1021,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     if (u < 0 || v < 0 || u+v > 1) continue;
                     float z = a[2] + u*(b[2]-a[2]) + v*(c[2]-a[2]);
                     if (z <= nearest) continue;
-                    if (atlas) {
+                    if (atlas || item == 657) {
                         int tx = (int)(576*(a[3] + u*(b[3]-a[3]) + v*(c[3]-a[3])));
                         int ty = (int)(384*(a[4] + u*(b[4]-a[4]) + v*(c[4]-a[4])));
                         if (tx < 0 || tx >= 576 || ty < 0 || ty >= 384) goto done;
-                        projected = atlas[(ty*576+tx)*4]/16;
+                        projected = item == 657 ? csb_v22_viper_front_ink(tx, ty)
+                                               : atlas[(ty*576+tx)*4]/16;
                     } else {
                         int slot = (int)(4*a[3]) + 4*(int)(rows*a[4]);
                         if (slot < 0 || (size_t)slot >= slot_count) goto done;
@@ -1287,6 +1288,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                        feelers, feet, red, bark, blue);
                 if (100*raw_hits < 72*raw_union || feelers < 30 || feet < 145 ||
                     red < 25 || bark < 90 || blue < 16) goto done;
+            }
+            /* Compare the dominant ink before blending and lighting.
+             * Include the gap left by removing the painted shadow. */
+            if (item == 657) {
+                int matches = combined - different;
+                printf("CSB G657 dominant ink matches=%d\n", matches);
+                if (matches < 3000 || red < 240 || yellow_hits < 40) goto done;
             }
             /* G657 and G658 expose a red belly. In G659 the dark
              * dorsal bands face the party. G660 uses index 9, which

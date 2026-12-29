@@ -146,8 +146,10 @@ exceeding 32 draws.
 
 ## CSB Modern Viper Demon follow-up
 
-Compare the movement, tail depth and attack timing of the C22 Bob model
-with matched Tsugaru frames. Fixed F31E/J MINI map 0 views cover the
+Compare the G657 Tripo front with the Bob profile, rear and strike in
+motion against matched Tsugaru frames. Watch the transition at the
+rattle, arm depth, shoulder highlights, projection seams at oblique angles
+and attack timing. Fixed F31E/J MINI map 0 views cover the
 centered demon and a pack of four with a controlled attack. Check sustained
 performance during live play. The map 2 probe found no adjacent plain-floor
 camera for group 0x1081.

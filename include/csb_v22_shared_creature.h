@@ -44,6 +44,11 @@ int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity);
 int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the pool and surge. */
 int csb_v22_water_elemental_detail(uint8_t *detail, size_t capacity);
+/* Dominant F31 ink at a G657 atlas texel, or -1 outside the atlas. */
+int csb_v22_viper_front_ink(int x, int y);
+/* G657 blends active colours. Other poses keep the shared atlas. */
+int csb_v22_viper_front_material(const uint8_t palette_rgb6[16][3],
+                                uint8_t *rgba, uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Viper Demon. */
 int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Oitu shell. */

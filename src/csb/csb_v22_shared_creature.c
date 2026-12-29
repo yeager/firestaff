@@ -135,6 +135,12 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, float *vertices,
                 /* Leave a margin even across the 109-pixel G597 side. */
                 out[3] += v[0] * 0.18f;
                 out[4] += (0.35f - v[1]) * 0.57f;
+            } else if (type == 22 && mesh == viper_demon) {
+                /* G657 uses both sides of the sculpt. Here face[3]
+                 * selects a projection, not a material slot. */
+                const float unit = 0.9f/82;
+                out[3] = (48 + face[3]*288 + 3*(32+v[0]/unit))/576;
+                out[4] = (61 + 3*(87-v[1]/unit))/384;
             } else if (type == 22) {
                 out[3] += v[0] * 0.32f;
                 out[4] += (0.495f - v[1]) * 0.298f;
@@ -1998,6 +2004,47 @@ int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity)
 
 static float rockpile_field(float u, float v, int nx, int ny);
 static float rockpile_height(int material, float u, float v);
+
+static const uint8_t *viper_front_texel(int x, int y)
+{
+    int u = x%288-48, v = y-61;
+    u = (u < 0 ? 0 : u > 191 ? 191 : u) + (x/288)*192;
+    v = v < 0 ? 0 : v > 260 ? 260 : v;
+    return viper_map[v*384 + u];
+}
+
+int csb_v22_viper_front_ink(int x, int y)
+{
+    if (x < 0 || y < 0 || x >= 576 || y >= 384) return -1;
+    return viper_front_texel(x, y)[0];
+}
+
+/* G657 samples two orthographic projections of the sculpt. Each
+ * texel blends two F31 colours and carries surface detail. */
+int csb_v22_viper_front_material(const uint8_t palette[16][3],
+                                uint8_t *rgba, uint8_t *detail, size_t capacity)
+{
+    if (!palette || !rgba || !detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES)
+        return 0;
+    for (int i = 0; i < 16; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
+        const uint8_t *texel = viper_front_texel(x, y);
+        float w = texel[2]/255.0f;
+        size_t i = ((size_t)y * 576 + x)*4;
+        for (int c = 0; c < 3; ++c)
+            rgba[i+c] = (uint8_t)(((1-w)*palette[texel[0]][c] +
+                                    w*palette[texel[1]][c])*(255.0f/63.0f));
+        rgba[i+3] = 255;
+        float nx = (texel[3]-128)/127.0f, ny = (texel[4]-128)/127.0f;
+        detail[i] = texel[3];
+        detail[i+1] = texel[4];
+        detail[i+2] = (uint8_t)(128 + 127*sqrtf(fmaxf(0, 1-nx*nx-ny*ny)));
+        detail[i+3] = texel[5];
+    }
+    return 1;
+}
 
 int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity)
 {
