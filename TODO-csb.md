@@ -5436,3 +5436,9 @@ access the passed GAME's champions. The literal call appears to update
 source statistics after the copy, unlike the intent in the F7090
 comment. Preserve the empty-slot gate until the F31 utility behavior and
 subsequent source ownership are established.
+
+## CSB passable geometry group bumps
+
+Verify F0366 group reactions on naturally opened doors and fake walls
+during play. The F31E/J regression uses controlled group placement and
+passable source-square states.

@@ -28372,6 +28372,91 @@ static int test_original_f0267_c15_sensor(const char *path)
 }
 
 /* F0267 resolves a held object's transit before F0276 notifies sensors. */
+/* F0366 checks geometry before F0175. Place an original group on
+ * an authentic passable door or fake wall and bump it from a corridor. */
+static int test_original_passable_group_bump(const char *path)
+{
+    static const int dx[4]={0,1,0,-1}, dy[4]={-1,0,1,0};
+    FILE *f=fopen(path,"rb");
+    if (!f) return 77;
+    fclose(f);
+    for (int kind=0;kind<2;++kind) {
+        CSB_V1_DungeonData d={0};
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_PartyState party;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        CSB_V1_InputCommandRuntimeResult result={0};
+        CSB_V1_F0175GroupThingReceiptPc34 group={0};
+        int l0=-1,gx=-1,gy=-1,level=-1,x=-1,y=-1,dir=-1,event,ok;
+        if (csb_v1_dungeon_load_from_file(&d,path) ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d)) {
+            csb_v1_dungeon_free(&d); return 1;
+        }
+        for (int l=0;l<d.level_count;++l)
+            for (int xx=1;xx+1<d.level_widths[l];++xx)
+                for (int yy=1;yy+1<d.level_heights[l];++yy) {
+                    int raw=csb_v1_dungeon_get_raw_square(&d,l,xx,yy);
+                    CSB_V1_F0175GroupThingReceiptPc34 candidate;
+                    if (l0<0 && csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                            &d,l,xx,yy,&candidate)) {
+                        group=candidate; l0=l; gx=xx; gy=yy;
+                    }
+                    if (level>=0 || raw<0 || csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                            &d,l,xx,yy,&candidate)) continue;
+                    if (((raw>>5)&7)!=(kind==0 ? 4 : 6)) continue;
+                    for (int d0=0;d0<4;++d0) {
+                        int sx=xx-dx[d0], sy=yy-dy[d0];
+                        int sr=csb_v1_dungeon_get_raw_square(&d,l,sx,sy);
+                        if (sr>=0 && ((sr>>5)&7)==1 && !(sr&0x10)) {
+                            level=l; x=xx; y=yy; dir=d0; break;
+                        }
+                    }
+                }
+        if (level<0 || l0<0) { fprintf(stderr,"missing kind %d level %d group %d\n",kind,level,l0); csb_v1_dungeon_free(&d); return 1; }
+        /* F0249 door/fake-wall state changes can make these source
+         * squares passable. Preserve their Thing-list and other bits. */
+        {
+            int offset=d.level_offsets[level]+x*d.level_heights[level]+y;
+            if (kind==0) d.raw_data[offset] &= (uint8_t)~7u;
+            else d.raw_data[offset] |= 4u;
+        }
+        csb_v1_dungeon_set_current(&d);
+        csb_v1_dungeon_set_current_level(l0);
+        if (csb_dungeon_move_thing_between_levels_default(
+                group.group_thing,l0,gx,gy,level,x,y)) {
+            csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); return 1;
+        }
+        csb_v1_runtime_init(&p,NULL);
+        csb_v1_character_init_default(&party);
+        party.ChampionCount=1;
+        party.Champions[0].CurrentHealth=100;
+        party.Champions[0].MaximumHealth=100;
+        party.PartyDirection=dir;
+        (void)csb_v1_runtime_set_party_state(&p,&party);
+        p.dungeon_handle=&d; p.variant_id=CSB_V1_VARIANT_FMTOWNS_EN;
+        p.current_level=level; p.party_x=x-dx[dir]; p.party_y=y-dy[dir];
+        p.party_dir=dir; p.csbwin_random_seed_valid=1; p.csbwin_random_seed=1;
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        ok=DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                &queue,DM1_V1_COMMAND_MOVE_FORWARD,0,0)==1 &&
+            csb_v1_runtime_process_input_queue(&p,&queue,0,0,0,&result)==1;
+        event=find_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT);
+        ok=ok && result.movement_blocked_by_group &&
+            !result.movement_blocked_by_door && !result.movement_blocked_by_fakewall &&
+            result.movement_group_reaction_scheduled && event>=0 &&
+            p.timeline_queue.events[event].b_mapX==x &&
+            p.timeline_queue.events[event].b_mapY==y;
+        if (!ok) fprintf(stderr,"passable group bump kind %d at %d (%d,%d)\n",
+                         kind,level,x,y);
+        p.dungeon_handle=NULL; csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
+        if (!ok) return 1;
+    }
+    puts("Original CSB passable door and fake-wall group bumps pass.");
+    return 0;
+}
+
 /* Original MINI C04/C05 owners, with a controlled C14 on the opening
  * pit. F0266 must process the group before F0267 moves it. */
 static int test_original_open_pit_group_impact(const char *path)
@@ -30771,6 +30856,8 @@ int main(int argc, char **argv)
         return test_original_f0266_kinetic_chain(argv[2], 1);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)
         return test_original_f0266_party_crossing(argv[2], 0);
+    if (argc == 3 && strcmp(argv[1], "--original-passable-group-bump") == 0)
+        return test_original_passable_group_bump(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-destination-barrier") == 0)
         return test_original_f0266_party_crossing(argv[2], 1);
     if (argc == 3 && strcmp(argv[1], "--original-cross-map-scent") == 0)

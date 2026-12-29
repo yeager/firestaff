@@ -21533,3 +21533,17 @@ receipts, centered cloud and one direct-hit reaction. The old guard
 left both projectiles active; the focused test passes after the change.
 Placements are controlled. Other mixed spell chains and natural encounters
 remain unverified.
+
+## CSB F0366 group bumps on passable geometry
+
+CLIKMENU.C F0366:279–310 checks blocking geometry first, then tests
+F0175 for a group on a passable destination. Native movement now
+distinguishes an open door or fake wall from a blocking one before
+reporting the obstruction and requesting F0209's C31 reaction.
+
+The F31E/J dungeon fixtures place a real group on a source door or
+fake-wall square and set its passable state in memory. Both editions
+now report a group bump and queue C31; the old square-type-only
+classification failed on the door. This covers controlled bumps,
+including the existing reaction eligibility gate, and does not
+establish natural encounter timing.

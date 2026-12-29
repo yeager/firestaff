@@ -45670,10 +45670,16 @@ int csb_v1_runtime_process_input_queue(
                     local_result.disabled_movement_ticks_after = 0;
                 }
                 if (local_result.movement_blocked_by_wall) {
-                    if (local_result.movement_destination_square_type == 4) {
-                        local_result.movement_blocked_by_door = 1;
-                    } else if (local_result.movement_destination_square_type == 6) {
-                        local_result.movement_blocked_by_fakewall = 1;
+                    /* CLIKMENU.C F0366:279-310 checks blocking geometry
+                     * before F0175. An open door or fake wall can contain
+                     * a group; its square type alone does not block movement. */
+                    if (csb_v1_runtime_default_wall_probe(profile,
+                            local_result.movement_destination_x,
+                            local_result.movement_destination_y, NULL)) {
+                        if (local_result.movement_destination_square_type == 4)
+                            local_result.movement_blocked_by_door = 1;
+                        else if (local_result.movement_destination_square_type == 6)
+                            local_result.movement_blocked_by_fakewall = 1;
                     } else if (profile->dungeon_handle &&
                                local_result.old_party_level >= 0 &&
                                csb_v1_runtime_square_has_group(
