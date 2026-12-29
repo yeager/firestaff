@@ -86,9 +86,9 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-03-display Sandals, display | object | 12 | 9 | 8 | 8 | 6 | 7 | 2 | 52 |
 | object-06-03-floor Sandals, splayed | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-04-display Leather boots | object | 12 | 9 | 8 | 8 | 9 | 7 | 3 | 56 |
-| object-06-05-display Robe | object | 12 | 9 | 8 | 8 | 6 | 5 | 2 | 50 |
+| object-06-05-display Robe | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
 | object-06-06-floor Folded robe skirt | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
-| object-06-07-display Fine robe | object | 12 | 9 | 8 | 8 | 7 | 7 | 2 | 53 |
+| object-06-07-display Fine robe | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-09-floor Folded blue garment | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
 | object-06-10-floor Silk shirt | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-13-floor Elven garment | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
@@ -99,9 +99,9 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-25-display Open helmet | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-28-display Round shield | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
 | object-06-30-display Wide shield | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
-| object-06-32-display Mail aketon | object | 12 | 6 | 8 | 8 | 7 | 7 | 2 | 50 |
+| object-06-32-display Mail aketon | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-06-33-floor Mail leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
-| object-06-34-display Mithral aketon | object | 12 | 6 | 8 | 8 | 7 | 7 | 2 | 50 |
+| object-06-34-display Mithral aketon | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-06-35-floor Mithral leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
 | object-06-37-floor Hosen | object | 12 | 9 | 8 | 8 | 7 | 6 | 2 | 52 |
 | object-06-38-display Closed helmet | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |

@@ -14124,3 +14124,15 @@ ReDMCSB PANEL.C F0349:1922-1927 caps current health and stamina
 after every successful mouth action. The live consumable helpers now
 apply the same caps for food and charged water as for potions. Rejected
 uses leave the champion unchanged. Focused tests cover all three paths.
+
+## Modern Tripo Mummy and garment refinement
+
+The [Mummy fit](docs/dm1/tripo-creature-import.md#mummy-multiview-fit) uses
+Tripo proportions with the existing articulated native mesh. Its mean
+normalized source-mask overlap rose from 58.4% to 60.9%. The rig and all
+27 editable exports were validated. The [Demon trial](docs/dm1/tripo-demon-quality-trial.md)
+remains outside the runtime because of visible geometry defects.
+
+Bob now generates folded robe and aketon meshes with separate finishes.
+CPU and OpenGL focused tests passed. The [quality report](docs/dm1/modern-model-quality.md)
+records remaining visual gaps.

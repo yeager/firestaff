@@ -150,7 +150,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "572 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -165,16 +165,16 @@
         "evidence": "PC34 G0237/G0209 matches G523 for Thing bindings 6/5 display, 6/5 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 6,
-        "evidence": "Raised front disks and diagonal seams."
+        "score": 11,
+        "evidence": "CPU close-up shows the turned sleeves, crossed seam, shaded V and separate waist band."
       },
       "reference": {
-        "score": 5,
-        "evidence": "PC34 G523, base icon 67. Dark blue panel lacks pale sleeve definition."
+        "score": 10,
+        "evidence": "PC34 G523, icon 67. Grey cloth, brown waist and dark neck agree. Sleeves flare wider than the icon and the floor pose remains spread."
       },
       "photorealism": {
-        "score": 2,
-        "evidence": "Flat back and thin shell give little cloth volume."
+        "score": 4,
+        "evidence": "Folds catch side light but the back is smooth and the waist band looks stiff."
       }
     },
     "geometry_owner": "object-06-05-display"
@@ -222,7 +222,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "572 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -237,16 +237,16 @@
         "evidence": "PC34 G0237/G0209 matches G523 for Thing bindings 6/7 display, 6/7 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 7,
-        "evidence": "Contrasting hem strips and two disks."
+        "score": 11,
+        "evidence": "CPU close-up resolves the raised gold neckline, pale folds and brown belt."
       },
       "reference": {
-        "score": 7,
-        "evidence": "PC34 G523, base icon 68. Light robe shape survives but gold neckline is weak."
+        "score": 11,
+        "evidence": "PC34 G523, icon 68. Gold V and pale grey cloth match the icon. The floor outline lacks the folded cyan edge."
       },
       "photorealism": {
-        "score": 2,
-        "evidence": "Rigid thin panels obscure fabric weight."
+        "score": 4,
+        "evidence": "The trim reflects light and the hem has creases. The sleeves are too symmetrical."
       }
     },
     "geometry_owner": "object-06-05-display"
@@ -618,11 +618,11 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "500 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
-        "score": 6,
-        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color is uniform, finish is uniform. Lighting response untested."
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
       },
       "motion": {
         "score": 8,
@@ -633,16 +633,16 @@
         "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/32 display, 6/32 floor, 6/54 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 7,
-        "evidence": "Shoulder projections and raised torso panel."
+        "score": 12,
+        "evidence": "The CPU render with relief enabled resolves ring rows across sleeves and torso, a V collar and leather band."
       },
       "reference": {
-        "score": 7,
-        "evidence": "PC34 G518, base icon 75. Grey upper body lacks the icon's checked sleeves."
+        "score": 10,
+        "evidence": "PC34 G518, icon 75. Grey mail, patterned sleeves and belt agree. The torso is spread wider than the folded floor image."
       },
       "photorealism": {
-        "score": 2,
-        "evidence": "Flat panels give little sense of mail links."
+        "score": 5,
+        "evidence": "Rings respond to light but remain surface relief. Without detail shading the chest looks solid."
       }
     },
     "geometry_owner": "object-06-32-display"
@@ -690,11 +690,11 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "500 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
-        "score": 6,
-        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color is uniform, finish is uniform. Lighting response untested."
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
       },
       "motion": {
         "score": 8,
@@ -705,16 +705,16 @@
         "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/34 display, 6/34 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 7,
-        "evidence": "Light breast panel and angular shoulders."
+        "score": 12,
+        "evidence": "The CPU detail pass shows reflective rows on the turned sleeves and torso, with a darker collar and leather band."
       },
       "reference": {
-        "score": 7,
-        "evidence": "PC34 G518, base icon 76. Paler than mail but lacks the patterned sleeves."
+        "score": 10,
+        "evidence": "PC34 G518, icon 76. Pale metal and dark belt contrast clearly. The sleeves remain wider than the source and the back is plain."
       },
       "photorealism": {
-        "score": 2,
-        "evidence": "Thin solid torso lacks interlocking rings."
+        "score": 5,
+        "evidence": "Raised highlights suggest mail, but the links stretch in the tall display pose and vanish with relief disabled."
       }
     },
     "geometry_owner": "object-06-32-display"
