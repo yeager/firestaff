@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Slime Devil now breathes, rocks and lunges while its base stays planted and its horns and skin follow the body.
+
 - CSB Modern keeps Couatl surface normals at unit length during motion even when the input normals are unusually small or large.
 
 - In CSB Modern, the Black Flame keeps its attack motion when it turns away from the party.

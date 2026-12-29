@@ -123,6 +123,35 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1628, F0115:5321-5346 and DUNGEON.C
+     * G0243:675 (0xA625): G588/G589 face the viewer at every delta.
+     * Modern inference: pin the flared skirt through fitted row 10,
+     * flex the trunk and carry the mask and crown together above row 26.
+     * Use bind height across all Bob parts, including seams and folds. */
+    if (type==1) {
+        const float row=.9f/82;
+        const float surge=state==2 ? 2*(1+phase) :
+                          phase*(state==1 ? 2*locomotion : .5f);
+        const float lift=state==2 ? -.375f*surge :
+                         state==1 ? -phase*surge*.5f : phase*.75f;
+        if (surge==0) return 1;
+        for (size_t i=0;i<n;++i) {
+            float *q=v+8*i;
+            float t=((q[1]-origin[1])/row-10)/16;
+            if (t<=0) continue;
+            if (t>1) t=1;
+            float weight=row*t*t*(3-2*t);
+            q[1]+=lift*weight;
+            q[2]+=surge*weight;
+            if (t==1) continue;
+            /* Inverse transpose for simultaneous stretch and shear. */
+            float slope=6*t*(1-t)/16;
+            q[6]=(q[6]-surge*slope*q[7])/(1+lift*slope);
+            float length=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
+            if (length>0) for (int k=5;k<8;++k) q[k]/=length;
+        }
+        return 1;
+    }
     /* ReDMCSB DUNVIEW.C G0219:1648, F0115:5321-5346,5529 and
      * DUNGEON.C G0243:721. Only frontal G656 strikes. The viewport
      * already reflects G654. In the fitted Bob poses the feet start

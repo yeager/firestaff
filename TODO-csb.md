@@ -1,3 +1,9 @@
+## CSB Modern C01 live motion
+
+Inspect the skirt contact, fold intersections and transition between
+G588 and G589 in live F31E/J encounters. Check frame cost with multiple
+Slime Devils visible. The procedural timing remains inferred.
+
 ## CSB Modern C21 live motion
 
 Compare G654 turns and G656 onset and recovery with matched F31

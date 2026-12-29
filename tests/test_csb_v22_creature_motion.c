@@ -611,6 +611,57 @@ static void check_couatl_blend(void)
     }
 }
 
+static void check_slime_devil(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    const float row=.9f/82;
+    for (int dir=0;dir<4;++dir) for (int state=0;state<3;++state) {
+        int n;
+        assert(csb_v22_shared_creature_build(1,dir,state==2,bind,capacity,&n));
+        for (int i=0;i<n;++i)
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        int peak=state==1 ? 4 : 8;
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,1,dir,state,
+                                            0,3*peak)==1);
+        if (state) assert(!memcmp(bind,moved,n*8*sizeof(float)));
+        for (int sign=-1;sign<=1;sign+=2) {
+            if (state==2 && sign<0) continue;
+            int tick=sign<0 ? 3*peak : peak;
+            float dz=state==2 ? 4 : state==1 ? sign : .5f*sign;
+            float dy=state==2 ? -1.5f : state==1 ? -.5f : .75f*sign;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,1,dir,state,
+                                                .5f,tick)==1);
+            int planted=0, flexed=0, crown=0;
+            for (int i=0;i<n;++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                float y=(a[1]-origin[1])/row;
+                assert(a[0]==b[0] && a[3]==b[3] && a[4]==b[4]);
+                if (y<=10) {
+                    assert(!memcmp(a,b,8*sizeof(float)));
+                    ++planted;
+                    continue;
+                }
+                float t=fminf(1,(y-10)/16);
+                float w=t*t*(3-2*t);
+                assert(fabsf(b[1]-a[1]-dy*row*w)<1e-6f);
+                assert(fabsf(b[2]-a[2]-dz*row*w)<1e-6f);
+                if (y>=26) {
+                    assert(!memcmp(a+5,b+5,3*sizeof(float)));
+                    ++crown;
+                } else {
+                    float slope=6*t*(1-t)/16;
+                    float ny=b[6]*(1+dy*slope)+b[7]*dz*slope;
+                    assert(fabsf(ny*a[7]-b[7]*a[6])<1e-5f);
+                    assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<1e-5f);
+                    ++flexed;
+                }
+            }
+            assert(planted && flexed && crown);
+        }
+    }
+}
+
 int main(void)
 {
     check_couatl_blend();
@@ -620,6 +671,7 @@ int main(void)
                           10.4f,2.7f,-4,1,1,1,0,0};
     float a[24],b[24];
     check_skeleton_dispatch(origin);
+    check_slime_devil(origin);
     check_screamer_motion(origin);
     check_flying_eye(origin);
     check_muncher(origin);

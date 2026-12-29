@@ -1,3 +1,23 @@
+## CSB Modern C01 Slime Devil motion
+
+ReDMCSB DUNVIEW.C G0219:1628 and F0115:5321–5346 with DUNGEON.C
+G0243:675 select G588 or G589 without side or rear art. The following
+motion is an original Modern interpretation. Idle rises 0.75 fitted rows
+and leans half a row at its positive peak. Travel rocks two rows in
+depth at full stride and compresses one row at either extreme. Attack
+surges four rows toward the viewer and drops 1.5 rows at full extension.
+The skirt stays fixed through row 10. A common smooth bend through row
+26 carries folds and skin together and translates the crown rigidly.
+Normals follow the inverse transpose of the bend.
+
+Bob strict validation passed all eight parts in each pose and the export
+matched the checked-in mesh byte for byte. Motion tests cover both meshes
+at all four deltas, including planted vertices, bend normals, unchanged
+UVs and rigid upper details. Shared creature and locomotion tests passed.
+F31E/J original-media hardware GL probes checked front, attack, flips and
+restoration with controlled scenes. These checks do not establish live
+encounter timing or emulator parity.
+
 ## CSB Modern C13 deformation stability
 
 The Couatl uses complementary body and end weights. The generic rig
