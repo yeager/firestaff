@@ -41,3 +41,24 @@ or visual equivalence.
 
 Run `ctest -R '^dm1_creature_palette_source$' --output-on-failure` in a
 configured build, or run `python3 tests/test_dm1_creature_palette_source.py`.
+
+## Vexirk Modern surface mapping
+
+The progressive PC34 presenter now binds the active viewport palette and
+selected D1/D2/D3 remap for verified Vexirk front and attack graphics. It
+uses the current map's F0093 palette owners and the current dungeon light
+level. The G627/G630 robe and sash use source indices 3/5 and 5/8 respectively,
+with the native D2/D3 remap applied before looking up the viewport RGB6 bank.
+Both CPU and GL use the shared vertex-material function for the fitted robe
+and sash regions. The source colors are converted to linear RGB as albedo
+proxies. Existing fold shading, roughness, metallic, emissive and scene
+lighting remain active.
+
+This is a region-level approximation for the fitted Vexirk mesh. Side/rear
+views, non-PC34 editions, other creatures, skin, hands and effects retain
+their existing authored colors. Some selected robe indices do not use
+slots 9/10, so a change of map owners need not change those particular
+surfaces. Full per-pixel source correspondence and visual validation under
+all light levels remain open. The focused
+`dm1_modern_vexirk_palette` test exercises source palette lookup, light
+changes, remapping and rejection of other creature types.

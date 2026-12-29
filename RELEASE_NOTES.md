@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Modern DM1 Vexirk robe and sash colors follow the active PC34 light palette in verified front and attack views.
+
 - DM1 PC34 creature colors now follow the map's ordered palette replacements at D2 and D3.
 - DM2 tracks saved-map changes in lighting and reads resumed empty cells from the saved map.
 - DM2 uses live saved-map records for interface target clearing and plain-floor transitions on resume.

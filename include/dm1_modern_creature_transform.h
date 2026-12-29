@@ -1,5 +1,7 @@
 #ifndef DM1_MODERN_CREATURE_TRANSFORM_H
 #define DM1_MODERN_CREATURE_TRANSFORM_H
+
+#include "dm1_modern_vexirk_palette.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_scene.h"
 #include "memory_dungeon_dat_pc34_compat.h"
@@ -544,7 +546,9 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[0] = ochre ? 0.287f : 0.153f;
             mat.baseColor[1] = ochre ? 0.067f : 0.018f;
             mat.baseColor[2] = 0.0f;
+            dm1_modern_vexirk_robe_color(p, 1, mat.baseColor);
         } else if (index >= 1694 && index < 2294) {
+            dm1_modern_vexirk_robe_color(p, 0, mat.baseColor);
             /* Shade recessed folds and the turned hem. The native mesh
              * normalizes the entire cast including the raised sparks. */
             static const float radius[] = {0.477f,0.488f,0.467f,0.437f,0.38f,0.34f,

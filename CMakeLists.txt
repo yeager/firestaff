@@ -115,6 +115,19 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(test_dm1_modern_vexirk_palette
+        tests/test_dm1_modern_vexirk_palette.c)
+    target_include_directories(test_dm1_modern_vexirk_palette PRIVATE include)
+    target_link_libraries(test_dm1_modern_vexirk_palette PRIVATE
+        firestaff_m10 firestaff_v2)
+    if(NOT MSVC)
+        target_link_libraries(test_dm1_modern_vexirk_palette PRIVATE m)
+    endif()
+    add_test(NAME dm1_modern_vexirk_palette COMMAND test_dm1_modern_vexirk_palette)
+    set_tests_properties(dm1_modern_vexirk_palette PROPERTIES LABELS "dm1;modern;palette")
+endif()
+
+if(BUILD_TESTING)
     add_executable(test_dm2_v22_door_mesh tests/test_dm2_v22_door_mesh.c
         src/dm2/dm2_v22_door_mesh.c)
     target_include_directories(test_dm2_v22_door_mesh PRIVATE include)
