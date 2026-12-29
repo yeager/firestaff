@@ -20,7 +20,6 @@ static struct {
     const uint8_t *graphics, *executable;
     const CSB_V1_RuntimeProfile *runtime;
     const uint8_t (*palette)[3];
-    uint8_t palette_copy[16][3];
     unsigned texture;
     int width, height, percent, accepted, adaptive_requested;
     CSB_V22_DynamicScale dynamic;
@@ -119,7 +118,6 @@ static int draw_hdr(const M11_GameViewState *view,
         s_wide.profile=profile; s_wide.runtime=runtime;
         s_wide.graphics=profile->fmtowns_graphics_bytes;
         s_wide.executable=profile->fmtowns_executable_bytes;
-        memcpy(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy));
     }
     if (!csb_v22_wide_frame_build(w,h,ox,oy,adaptive ?
             (int)(100.0f*csb_v22_dynamic_scale_value(s_wide.dynamic.level)+0.5f) : percent,
@@ -331,8 +329,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         s_wide.profile!=profile || s_wide.runtime!=runtime ||
         s_wide.graphics!=profile->fmtowns_graphics_bytes ||
         s_wide.executable!=profile->fmtowns_executable_bytes ||
-        s_wide.percent!=percent || s_wide.adaptive_requested!=adaptive ||
-        memcmp(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy))))
+        s_wide.percent!=percent || s_wide.adaptive_requested!=adaptive))
         M11_CsbV22Wide_Close();
     float headroom=M11_Render_CsbHdrHeadroom();
     if (headroom>1.0f) {
@@ -374,7 +371,6 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         s_wide.profile=profile; s_wide.runtime=runtime;
         s_wide.graphics=profile->fmtowns_graphics_bytes;
         s_wide.executable=profile->fmtowns_executable_bytes;
-        memcpy(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy));
         s_wide.adaptive_requested=adaptive;
     }
     int actual_percent=adaptive_percent();

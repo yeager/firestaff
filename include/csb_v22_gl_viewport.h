@@ -41,8 +41,9 @@ int csb_v22_gl_viewport_draw(
 /* Experimental read-only panoramic submission for wall/corridor scenes
  * with resolved groups, floor objects and bounded source floor/wall decals.
  * Floor decal resolution requires runtime == &profile->runtime. Uses the same actor assets and
- * shared scene depth as the source-framed path. Rejects unsupported scene
- * content, palette changes and persistent shared-output mode without writing pixels.
+ * shared scene depth as the source-framed path. Refreshes source materials
+ * on palette changes. Rejects unsupported scene content and persistent
+ * shared-output mode without writing pixels.
  * This does not enable the gameplay presenter or HUD. */
 int csb_v22_gl_viewport_draw_wide_contents(
     CSB_V22_GLViewport *viewport, const CSB_V1_BootProfile *profile,

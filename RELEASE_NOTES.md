@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern retains its panoramic rendering session when the source palette changes.
+
 - CSB Modern fits the front D1 up stair and its timber rails to the
   original F31 view.
 

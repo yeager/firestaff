@@ -5739,3 +5739,9 @@ exhausted-pool reclamation remain outside the bounded path.
 
 Other C12 group and carried layouts, natural crossing timing and
 exhausted-pool reclamation remain outside the bounded path.
+
+## CSB Modern palette transition performance
+
+Measure repeated live torch and creature-palette changes at 4K and 32:9.
+The controlled F31E/J light-row round trip does not measure atlas upload
+latency or natural transition frame pacing.

@@ -23895,3 +23895,18 @@ visible iris in that crop. Map 9 still checks the front eye separately.
 The controlled pose checks source palette ownership and the Modern
 colour output. Natural turns, changing light and transitions between maps
 remain open.
+
+## CSB Modern panoramic palette changes
+
+The wide GL viewport now uses the same exact-palette material cache as
+the source-framed path. Changes to the F31 light row or F0093 registers
+refresh the source atlases and environment in place, reset temporal
+history, and retain the scene targets and adaptive scale state. The
+presenter no longer closes the GL session on a palette change alone.
+
+The original F31E/J wide-wall GL tests switch from G8151 to G8152 and
+back in the same viewport. They verify a changed image, unchanged
+geometry count, CPU/shared-output equality and exact restoration of the
+first frame. Both editions passed on software GL and AMD. Natural torch
+transitions and sustained frame pacing during repeated palette changes
+remain unmeasured.

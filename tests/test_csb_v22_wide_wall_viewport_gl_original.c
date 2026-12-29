@@ -240,6 +240,28 @@ int main(int argc, char **argv)
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
     if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* VIDEODRV.C G8151/G8152 are distinct original light rows. A live
+     * panoramic session must accept the new row without reopening, and
+     * switching back must restore the exact original rendered frame. */
+    {
+        uint8_t dim[256][3];
+        int dim_quads;
+        if (!csb_v22_fmtowns_base_palette_rgb6(exe,exe_size,1,dim) ||
+            !memcmp(palette,dim,16u*3u) ||
+            !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,dim,
+                projection,plain,sizeof(plain),W*4,&dim_quads) ||
+            dim_quads!=quads || !memcmp(plain,decorated,sizeof(plain))) FAIL();
+        texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+            &viewport,&profile,runtime,dim,projection,&shared_quads);
+        if (!texture || shared_quads!=dim_quads) FAIL();
+        glBindTexture(GL_TEXTURE_2D,texture);
+        glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
+        if (glGetError()!=GL_NO_ERROR || memcmp(plain,shared,sizeof(shared)) ||
+            !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,plain,sizeof(plain),W*4,&dim_quads) ||
+            memcmp(plain,decorated,sizeof(plain))) FAIL();
+        printf("F31%s original light row round trip, CPU/shared equal\n",argv[4]);
+    }
     /* F0172 skips random F0171 decoration on closed fake walls. Explicit
      * C03 still selects the ornament on the matching face. */
     /* Bit 1 would allow the selected random ordinary-wall ornament. */
