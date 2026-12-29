@@ -1810,7 +1810,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
 {
     static const int widths[] = {118, 144, 115, 120};
     static const int deltas[] = {2, 3, 0, 2};
-    static const int minimum[] = {81, 75, 73, 72};
+    static const int minimum[] = {81, 84, 73, 72};
     static const int feet[] = {780, 940, 480, 640};
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
@@ -1834,7 +1834,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
             int ink = indexed[y*width+x], source = ink != 4, column = -1;
             /* G665 has one yellow eye. Restrict the tooth check to the
              * slanted jaw so pale claws cannot satisfy it. */
-            int iris = (!pose || pose == 3) && ink == 11;
+            int iris = pose != 2 && ink == 11;
             int tooth = !pose && x >= 44 && x < 82 && y >= 58 && y < 79 &&
                         (ink == 1 || ink == 12 || ink == 13 || ink == 15);
             /* G665 has eight black snout samples. Check the surrounding
@@ -1865,6 +1865,11 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         }
         printf("CSB Red Dragon G%d overlap=%d/%d lower=%d\n",
                665+pose, hits, combined, lower);
+        if (pose == 1) {
+            /* The side eye has twenty yellow samples near the brow. */
+            printf("CSB G666 eye=%d\n", eye);
+            if (eye < 11) goto done;
+        }
         if (!pose || pose == 3) {
             printf("CSB G%d claws=%d/%d\n", 665+pose, claws[0], claws[1]);
             if (claws[0] < 75 || claws[1] < (pose ? 75 : 50)) goto done;

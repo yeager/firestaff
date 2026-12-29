@@ -45,6 +45,9 @@
 - CSB Modern filters repeating teleporter and fluxcage fields and
   attenuates them through the scene atmosphere.
 
+- CSB Modern curls the Red Dragon’s tail around its hind leg in
+  profile and turns its yellow eye toward the viewer.
+
 - CSB Modern aligns the resting Red Dragon with the original front view.
 
 - CSB Modern skips wall parallax work where the first height sample is zero.

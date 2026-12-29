@@ -1969,26 +1969,27 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
                 dy = 0.68f;
                 y = dy*y + 34;
             } else if (i < 477) { /* chest and gorget */
-                dy = 1.17f;
-                dz = 1.06f;
-                y = dy*y - 11;
-                z = dz*z - 13;
+                dy = 0.95f;
+                dz = 0.99f;
+                slope = -0.16f;
+                z = dz*z - 6 + slope*(y-30);
+                y = dy*y + 2;
             } else if (i < 1057) { /* hindquarters and rear claws */
+                dy = 1.13f;
                 dz = 1.30f;
-                z = dz*z - 13;
+                slope = -0.25f;
+                z = dz*z - 13 + slope*(y-62);
+                y *= dy;
             } else if (i < 1210) {
-                y += 10;
+                y += 4;
             } else if (i < 3762) {
                 const int far = v->x > 0;
-                slope = (far ? -6.0f : 32.0f)/65;
+                slope = (far ? -7.0f : 27.0f)/65;
                 z += slope*(y-65);
                 if (far) {
                     dy = 0.78f;
                     y = dy*y + 15;
                 }
-            } else {
-                dz = 0.86f;
-                z *= dz;
             }
         }
         v->x = (v->x - (left+right)*0.5f)*sx;
@@ -1999,6 +2000,47 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
         v->nz /= sz*dz;
         v->ny = (v->ny/sy - slope*v->nz)/(unit*dy);
         v->nz /= depth;
+        if (delta == 3 && i >= 90 && i < 342) {
+            /* The ridge rises behind the shoulder and slopes down
+             * into the neck. Hold the underside above the elbow. */
+            float h = fmaxf(0, y-44);
+            float slope = 0.31f - 0.007f*(z-40);
+            v->y += slope*h*unit;
+            if (h > 0) {
+                v->ny /= 1+slope;
+                v->nz += 0.007f*h*unit/depth*v->ny;
+            }
+        }
+        if (delta == 3 && (i < 90 || (i >= 1210 && i < 2634))) {
+            /* Pitch the entire muzzle up toward the right edge. */
+            v->y += 0.32f*(z-116)*unit;
+            v->nz -= 0.32f*unit/depth*v->ny;
+            if ((i >= 1901 && i < 1943) || (i >= 1991 && i < 2097)) {
+                /* Turn the two orbital assemblies out from the skull.
+                 * Keep the original dark rim and the slit on each iris. */
+                int near_eye = i < 1922 || (i >= 1991 && i < 2024) ||
+                               (i >= 2057 && i < 2077);
+                float sign = near_eye ? -1 : 1;
+                float lateral = sign*v->x/unit - (near_eye ? 10.7f : 18.6f);
+                float fwd = z - (near_eye ? 127.4f : 123.0f);
+                v->x = sign*(18.5f + fwd)*unit;
+                v->y -= (near_eye ? 13.9f : 8.9f)*unit;
+                v->z = (32.5f + (i >= 1991 ? 1.0f : 0) - 0.95f*lateral)*depth;
+                float nx = v->nx;
+                v->nx = sign*v->nz*depth/unit;
+                v->nz = -sign*nx*unit/(0.95f*depth);
+            } else if (i >= 1210 && i < 1528) {
+                /* Bring the cheek back under the rim of the orbit. */
+                v->z -= 0.26f*(144-z)*depth;
+                v->nz /= 1.26f;
+            } else if (i >= 2276 && i < 2562) {
+                v->y += 2.4f*unit;
+            } else if (i >= 1528 && i < 1670) {
+                /* Shift the swept brow and cheek over the side eye. */
+                v->z -= (i < 1600 ? 19 : 10)*depth;
+                v->y -= (i < 1600 ? 6.5f : 3)*unit;
+            }
+        }
         if (delta == 2 && !attack && (i < 2097 || i >= 2276)) dragon_rest(v, i);
         if (delta == 2 && attack) {
             /* The G668 spine rises above the ears. Round off the shoulders
@@ -2036,6 +2078,21 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
                 v->ny -= 0.013f*v->x/(unit*k)*v->nx;
             }
         }
+    }
+    if (delta == 3) {
+        /* G666 winds the tail around the visible hock. Reuse the
+         * 23 rings and corner order of the shared animated span. */
+        for (unsigned i = 0; i < 276; ++i) {
+            DM1ModernCreatureVertex *v = mesh->vertices + 3762 + i;
+            v->x = dragon_profile_tail[i][0]*(unit/100);
+            v->y = dragon_profile_tail[i][1]*(unit/100);
+            v->z = (dragon_profile_tail[i][2]-7200)*(depth/100);
+        }
+        if (!rebuild_part_normals(mesh, 3762, 4038, 21120, 22764)) return 0;
+        /* The long, narrow last ring overwhelms the horizontal cap in
+         * area weighting. Blend the tip normals toward the cap normal. */
+        for (unsigned i = 4026; i < 4038; ++i) mesh->vertices[i].ny += 0.8f;
+        return 1;
     }
     if (delta == 2 && (!dragon_forefeet(mesh, attack) || !dragon_fangs(mesh, attack))) return 0;
     if (delta == 2 && !attack) {

@@ -35,6 +35,29 @@ restored Mummy and Red Dragon frames in controlled scenes. The authored
 Dragon and Skeleton rigs and procedural joint hierarchies preserve UVs.
 See [creature rigging](docs/csb/MODERN_CREATURE_RIGGING.md) for the source
 references, authoring files and remaining validation limits.
+## CSB Modern G666 Red Dragon profile
+
+ReDMCSB DUNVIEW.C G0219:1651 and F0115:5321–5358 select G666
+at both side directions. Its 144×94 profile places the yellow eye in
+columns 99–108, rows 26–29. The old model showed the eye near the nose.
+The side pose now turns the eye out under the brow, tilts the muzzle,
+raises the haunch and tucks the foreleg under the shoulder. The Bob
+tail loops around the hock and tapers over the back. Regenerate with
+`python3 tools/csb_models/export_dragon_attack.py`. The tail retains
+the existing 23 rings and all 1,644 corners of its motion span.
+
+The focused original F31E/J projection checks measured silhouette
+overlap including shadow at 8,172/9,613 (85.0%), up from 7,743/10,082
+(76.8%). Eye hits rose from 0 to 13 of 20 and the last 18 rows from
+966 to 1,025 hits. On both editions the G665, G667 and G668 GL captures
+matched the previous build byte for byte within each edition. The fixed
+MINI map 9 cameras observe group 0x106a at (6,19,N) and (3,18,E).
+Only G665 used the saved facing. The other poses use controlled direction
+and aspect changes. GCC and Clang shared creature tests exercised both
+side directions and joint motion. All 548 side tail triangles have
+positive normal alignment. Eleven triangles elsewhere in the profile
+still have nonpositive alignment.
+
 ## CSB Red Dragon orbital folds and gum line
 
 Reviewed the G665 muzzle in a 3840 × 2160 F31E MINI map 9 frame.

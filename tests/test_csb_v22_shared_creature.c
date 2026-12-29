@@ -1069,8 +1069,21 @@ int main(void)
                             if (fabsf(v[0]) < 15*unit && v[1] > 65*unit)
                                 assert(depth < 113);
                         }
-                        if (side && (int)(4*v[3]) == 3) /* raised eyes */
-                            assert(v[0] > 0.35f && v[1] > 0.56f);
+                        if (side && (int)(4*v[3]) == 3) {
+                            /* G666 marks the visible eye in columns
+                             * 99..108 at rows 26..29 of the 144x94 frame. */
+                            float x = 72 + v[0]*(144/0.98f);
+                            float row = 94 - v[1]/unit;
+                            assert(x > 98 && x < 110 && row > 24 && row < 32);
+                        }
+                        if (side && i >= 21120) {
+                            if (i%3 == 0) check_face_normal(v);
+                            /* The tip ends over the haunch, not the shoulder. */
+                            if (v[1] > 93*unit) {
+                                float x = 72 + v[0]*(144/0.98f);
+                                assert(x > 43 && x < 49);
+                            }
+                        }
                     }
                     if (delta == 2 && !attack) assert(crest && nape);
                     assert(eye_u1-eye_u0 > 0.20f && eye_v1-eye_v0 > 0.85f);

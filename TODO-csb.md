@@ -4438,6 +4438,15 @@ reflection. Neither MINI edition had a placed C23 group in the map
 census. The Modern GL probe and map 0 review both use substituted
 groups.
 
+## CSB Modern G666 profile in motion
+
+Check the side eye under moving light, the visible wrist against
+the rear claws and the coil clearance during an actual turn. The
+forefoot still overlaps the rear claws in projection. Review the
+eleven remaining profile triangles with nonpositive normal alignment
+outside the new Bob tail. The controlled profile covers 13 of 20
+original yellow eye samples.
+
 ## V2.2 live Red Dragon size and occlusion verification
 
 Review the new G665 shoulder and wrist joins during turns. Inspect
