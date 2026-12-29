@@ -1424,12 +1424,17 @@ done:
 
 /* G0219:1648 and F0115:5321-5346,5529. Both Oitu profiles use
  * the same G654 geometry. Compare its native direction before the
- * viewport reflects it. Test G656 in the same full square.
- * Include the painted ground shadow. */
-static int check_oitu_pose(const uint8_t *graphics, size_t graphics_size, int strike)
+ * viewport reflects it. Test all four poses in the same full
+ * square and include the painted ground shadow. */
+static int check_oitu_pose(const uint8_t *graphics, size_t graphics_size, int pose)
 {
-    const int width = strike ? 106 : 94, height = strike ? 77 : 81;
-    const int graphic = strike ? 656 : 654, clear = 4;
+    static const int widths[] = {103, 94, 105, 106};
+    static const int deltas[] = {2, 3, 0, 2};
+    static const int overlap_min[] = {73, 68, 76, 65};
+    static const int knee_min[] = {505, 420, 470, 940};
+    static const int lower_min[] = {155, 225, 125, 140};
+    const int width = widths[pose], height = pose == 1 ? 81 : 77;
+    const int graphic = 653 + pose, clear = 4;
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
     uint8_t indexed[106*77];
@@ -1438,7 +1443,8 @@ static int check_oitu_pose(const uint8_t *graphics, size_t graphics_size, int st
     if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
             graphic, indexed, sizeof(indexed), &receipt) ||
         receipt.width != width || receipt.height != height ||
-        !csb_v22_shared_creature_build(21, strike ? 2 : 3, strike, vertices, capacity, &count)) goto done;
+        !csb_v22_shared_creature_build(21, deltas[pose], pose == 3,
+                                        vertices, capacity, &count)) goto done;
     for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
         float sx = (x + 0.5f - width*0.5f)*(0.98f/width);
         float sy = (height-y-0.5f)*(0.9f/82);
@@ -1452,8 +1458,8 @@ static int check_oitu_pose(const uint8_t *graphics, size_t graphics_size, int st
     }
     printf("CSB Oitu G%d overlap=%d/%d knees=%d lower=%d\n",
            graphic, hits, combined, knees, lower);
-    ok = strike ? 100*hits >= 65*combined && knees >= 940 && lower >= 140
-                : 100*hits >= 68*combined && knees >= 420 && lower >= 225;
+    ok = 100*hits >= overlap_min[pose]*combined &&
+         knees >= knee_min[pose] && lower >= lower_min[pose];
 done:
     free(vertices);
     return ok;
@@ -6732,9 +6738,9 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) oitu = &runtime->active_group_state[slot];
-        if (!oitu || oitu->aspect[0] & 0xc0u ||
-            !check_oitu_pose(graphics, graphics_size, 0) ||
-            !check_oitu_pose(graphics, graphics_size, 1)) goto cleanup;
+        if (!oitu || oitu->aspect[0] & 0xc0u) goto cleanup;
+        for (pose = 0; pose < 4; ++pose)
+            if (!check_oitu_pose(graphics, graphics_size, pose)) goto cleanup;
         /* MINI map 7 allows 21,17,18,7,2,6 in that order. C21 owns
          * both F0093 replacements (G0219:1648, 0xA9). */
         uint8_t oitu_palette[256][3] = {0};

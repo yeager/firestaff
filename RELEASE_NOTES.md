@@ -684,8 +684,8 @@
   and claws.
 - CSB Modern shows the Oitu in a wider stride from the side. Its
   raised knees and lifted foot now follow the original pose in both
-  directions. When attacking head-on it spreads its knees and opens
-  its jaws while keeping its feet inside its square.
+  directions. From the front and rear its feet stay clear of corridor
+  walls. When attacking head-on it spreads its knees and opens its jaws.
 - CSB Modern Skeletons face the correct direction in profile and
   carry their shields forward. Their stride shortens in tight groups.
   Facing the party, a Skeleton holds its sword clear of its neighbour.

@@ -7,7 +7,7 @@
 #include "csb_v22_hellhound.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_oitu_profile.inc"
-#include "csb_v22_oitu_strike.inc"
+#include "csb_v22_oitu_stance.inc"
 #include "csb_v22_rive_idle.inc"
 #include "csb_v22_rive_burst.inc"
 #include "csb_v22_scorpion_profile.inc"
@@ -911,17 +911,21 @@ static int oitu_profile(DM1ModernCreatureMesh *mesh)
     return start == mesh->vertexCount;
 }
 
-/* G0219:1648 and F0115:5330-5346. Raise the shared attack's upper
- * legs across G656 and draw the feet inside C21's full square.
- * Keep the original depth and carry normals through each joint. */
-static int oitu_strike(DM1ModernCreatureMesh *mesh)
+/* G0219:1648 and F0115:5330-5346. G653, G655 and G656 share a
+ * 77-row height. Use the strike's 53-column half-width as the joint
+ * origin and fit each pose to C21's full square. Keep the original
+ * depth and carry normals through each joint. */
+static int oitu_stance(DM1ModernCreatureMesh *mesh, int rear, int attack)
 {
-    const float rows = 77.0f/1.8f, dx = 0.98f/106, dy = 0.9f/82;
+    const float (*guides)[7] = rear ? oitu_back_guides :
+                               attack ? oitu_strike_guides : oitu_front_guides;
+    const float width = rear ? 105 : attack ? 106 : 103;
+    const float rows = 77.0f/1.8f, dx = 0.98f/width, dy = 0.9f/82;
     unsigned start = 0;
-    if (mesh->vertexCount != OITU_STRIKE_VERTICES) return 0;
-    for (size_t j = 0; j < sizeof(oitu_strike_spans)/sizeof(oitu_strike_spans[0]); ++j) {
-        const float *g = oitu_strike_guides[oitu_strike_spans[j].joint];
-        for (; start < oitu_strike_spans[j].end; ++start) {
+    if (mesh->vertexCount != OITU_STANCE_VERTICES) return 0;
+    for (size_t j = 0; j < sizeof(oitu_stance_spans)/sizeof(oitu_stance_spans[0]); ++j) {
+        const float *g = guides[oitu_stance_spans[j].joint];
+        for (; start < oitu_stance_spans[j].end; ++start) {
             DM1ModernCreatureVertex *v = &mesh->vertices[start];
             float x = v->x*rows, y = v->y*rows;
             float t = (y-8)/49, u = (fabsf(x)-10)/33;
@@ -1236,14 +1240,16 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
     if (type == 24 && !dragon_pose(mesh, delta, attack)) { free(mesh); return 0; }
     if (type == 0 || type == 24) scale = 1;
-    if (oitu_side || (type == 21 && attack)) {
-        if (!(oitu_side ? oitu_profile(mesh) : oitu_strike(mesh))) {
+    if (type == 21) {
+        if (!(oitu_side ? oitu_profile(mesh) : oitu_stance(mesh, delta == 0, attack))) {
             free(mesh);
             return 0;
         }
-        /* The guide already places the profile in scene coordinates. */
-        cs = 1;
-        sn = 0;
+        /* G654 already faces right. G655 still needs the half turn. */
+        if (oitu_side) {
+            cs = 1;
+            sn = 0;
+        }
         scale = 1;
     }
     /* F31 M618+33/34 and +67/68 have distinct

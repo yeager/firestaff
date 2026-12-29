@@ -14818,6 +14818,34 @@ exactly. Nonfinite wall bounds were rejected. In a short 640x400 test,
 hardware lit/unlit p50 was 1.869/1.326 ms and Mesa was 2.545/1.995 ms.
 The test includes readback and does not establish 4K performance.
 
+## CSB Modern Oitu standing front and rear
+
+ReDMCSB DUNVIEW.C G0219:1648 and F0115:5321-5346 select G653 and
+G655. Both rest images lift the foot on the viewer's left. Before
+turning the rear pose the CSB adapter now plants the other foot.
+The Bob stance guides fit the 103 and 105 column views to the same
+full square as G656 (DUNGEON.C G0243:721). The 77-row height,
+original shell UVs, G654 profile, G656 attack and DM1 asset remain
+unchanged. Each resting view had 492 of its 15,600 submitted corners
+outside the square. All now fit with 0.01 square or more to spare.
+
+Run `python3 tools/csb_models/export_oitu_profile.py` to regenerate
+the profile and stance guides. Strict Bob checks passed for all 51
+parts on both shared samples. The four fitted poses each retained
+2,710 indexed vertices and 5,200 triangles with no reversed faces,
+boundary or nonmanifold edges. Strict GCC and Clang agreed.
+
+Original F31E/J default and software GL passed. In a common 0.98-square
+width the G653 silhouette intersection over union rose from 1920/3607
+to 2262/3033 and G655 from 1740/3637 to 2174/2816. The lower rows,
+including the painted shadow, cover 164/316 and 135/165 original
+positions. The centered C07 substitution kept both G654 views and
+G656 byte-identical. Separate local checks looked north from (12,21)
+on MINI map 7 at group 0x1045 in the actual cluster, with LIGHT0
+replacements 8/9 from C21. The rear foot next to the right wall now
+shows both prongs. English and Japanese captures matched per renderer.
+The camera, facing changes and attack bit were controlled.
+
 ## CSB Modern Oitu frontal attack
 
 ReDMCSB DUNVIEW.C G0219:1648 and F0115:5321-5346 select G656 only

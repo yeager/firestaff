@@ -545,7 +545,7 @@ int main(void)
                     if (!attack && type != 0 && type != 1 && type != 2 && type != 3 &&
                         type != 4 && type != 6 && type != 8 && type != 11 &&
                         type != 13 && type != 16 && type != 17 && type != 20 &&
-                        !((type == 15 || type == 21) && (direction & 1)) &&
+                        type != 21 && !(type == 15 && (direction & 1)) &&
                         type != 22 && type != 23 && type != 24 && type != 26) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
@@ -662,6 +662,30 @@ int main(void)
             assert(near_knee && far_knee && planted && lifted);
             assert(!csb_v22_shared_creature_build(21, 3, 0,
                 vertices, count*8u-1u, &count));
+
+            /* G653 and G655 both lift the foot on the viewer's left.
+             * The far stance must therefore change before rotating,
+             * rather than mirroring the planted foot with the body. */
+            for (int delta = 0; delta <= 2; delta += 2) {
+                assert(csb_v22_shared_creature_build(21, delta, 0,
+                    vertices, capacity, &count));
+                assert(count == 15600);
+                float left = 0, right = 0, grounded = 1, raised = 1, top = 0;
+                for (int i = 0; i < count; ++i) {
+                    const float *v = vertices + i*8;
+                    assert(fabsf(v[0]) < 0.49f && fabsf(v[2]) < 0.49f);
+                    left = fminf(left, v[0]);
+                    right = fmaxf(right, v[0]);
+                    top = fmaxf(top, v[1]);
+                    if ((int)(4*v[3]) == 1) {
+                        if (v[0] > 0) grounded = fminf(grounded, v[1]);
+                        if (v[0] < 0) raised = fminf(raised, v[1]);
+                    }
+                }
+                assert(left < -0.48f && right > 0.48f);
+                assert(grounded == 0 && raised > 0.1f && raised < 0.12f);
+                assert(fabsf(top - 77*(0.9f/82)) < 0.0001f);
+            }
 
             /* F0115:5330-5346. The attack bit cannot replace the
              * rear G655. Only the open jaws in G656 face forward. */

@@ -1,0 +1,51 @@
+# G653, G655 and G656 share the local 106-column strike coordinates
+# with the centre at 53. Crop the outer 1.5 or 0.5 columns for the
+# resting front and rear. All three poses are 77 rows high.
+# Move each anchor (x,y) to (u,v). Add horizontal bend between rows
+# 8 and 57 or vertical lift between offsets 10 and 43 from centre.
+def stance_guide(x,y,u,v,sx,sy,lean,bend,rise) = (sx,lean,u-x*sx-y*lean,sy,v-y*sy,bend,rise)
+
+# G653. Pin the stance to the right foot and lift the left.
+front_shell = stance_guide(53,42,53,37.4,1.04,0.98,0,0,0)
+front_left_upper = stance_guide(22,73,20.5,73.3,1.08,0.94,-0.07,0,2.4)
+front_right_upper = stance_guide(80,73,84.6,72.8,1.22,0.94,0.065,0,2.84)
+front_left_shin = stance_guide(22,73,19.7,73.45,0.93,0.87,-0.03,0.18,0)
+front_right_shin = stance_guide(80,73,85.2,73,1,1,0.015,1.87,0)
+front_left_rear = stance_guide(43,46,40.1,45.45,1.02,0.93,-0.03,-1.58,0)
+front_right_rear = stance_guide(65,46,66.4,43.75,0.875,0.925,0.05,1.78,0)
+front_jaws = stance_guide(53,26,53,26.5,0.99,0.9,0,0,0)
+front_eyes = stance_guide(53,42,53,39.8,0.99,1,0,0,0)
+front_needle = stance_guide(53,30,53,26,0.95,0.975,0,0,0)
+front_left_lower = stance_guide(43,40,40.15,39.05,0.975,0.905,0.01,-3.28,0)
+front_right_lower = stance_guide(65,40,65.8,40,0.835,1.15,-0.045,2.62,0)
+print([front_shell,front_left_upper,front_right_upper,front_left_shin,front_right_shin,front_left_rear,front_right_rear,front_jaws,front_eyes,front_needle,front_left_lower,front_right_lower])
+
+# G655. Turn the whole pose after planting the opposite foot.
+back_shell = stance_guide(53,42,53,38.2,1.045,0.965,0,0,0)
+back_left_upper = stance_guide(22,73,21.85,72.9,1.03,0.945,-0.058,0,2.45)
+back_right_upper = stance_guide(80,73,86.05,73.1,1.2,0.94,0.06,0,1.31)
+back_left_shin = stance_guide(22,73,20.75,73,0.87,1,-0.006,-1.67,0)
+back_right_shin = stance_guide(80,73,86.9,73.4,0.975,0.87,-0.005,0.48,0)
+back_left_rear = stance_guide(43,46,40.75,42.8,1.17,1.01,0.086,1.32,0)
+back_right_rear = stance_guide(65,46,66.3,45.2,0.94,0.89,0.046,1.37,0)
+back_jaws = stance_guide(53,26,53,30,1,0.66,0,0,0)
+back_eyes = stance_guide(53,42,53,39.8,0.99,1,0,0,0)
+back_needle = stance_guide(53,30,53,26,0.95,0.975,0,0,0)
+back_left_lower = stance_guide(43,40,40.75,38.75,1.06,1.11,0.017,-2.39,0)
+back_right_lower = stance_guide(65,40,66.1,38.65,0.865,0.96,-0.028,3.8,0)
+print([back_shell,back_left_upper,back_right_upper,back_left_shin,back_right_shin,back_left_rear,back_right_rear,back_jaws,back_eyes,back_needle,back_left_lower,back_right_lower])
+
+# G656. Spread the knees and open the jaws.
+shell_pose = stance_guide(53,50,53,46.6,1.08,1.31,0,0,0)
+left_upper = stance_guide(10,72,10.75,73.6,1.07,0.925,-0.02,0,4.2)
+right_upper = stance_guide(90.5,72,95.7,74,1.235,0.92,0.015,0,3.3)
+left_shin = stance_guide(8.9,73,10.35,73,0.98,1,0.035,-0.44,0)
+right_shin = stance_guide(91.3,73,95.5,73,1.025,1,-0.047,0.69,0)
+left_rear = stance_guide(43,54,42.6,56.3,0.89,1.04,0.097,-7.2,0)
+right_rear = stance_guide(64,54,63.3,56.4,0.8,1.075,-0.08,7.9,0)
+jaws = stance_guide(53,32,53,35.9,0.975,1.075,0,0,0)
+eyes = stance_guide(53,50,53,52,1.1,1.06,0,0,0)
+needle = stance_guide(53,30,53,31.3,0.8,0.95,0,0,0)
+left_lower = stance_guide(43,48,38.9,46,0.56,1.12,-0.028,-5.3,0)
+right_lower = stance_guide(64,48,67.4,46.5,0.615,1.15,-0.009,0.66,0)
+print([shell_pose,left_upper,right_upper,left_shin,right_shin,left_rear,right_rear,jaws,eyes,needle,left_lower,right_lower])

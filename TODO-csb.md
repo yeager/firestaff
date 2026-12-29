@@ -4330,10 +4330,10 @@ for the rising wave.
 
 Compare a moving Oitu with matched F31 emulator frames. Check the
 raised foot, knee clearance and wall occlusion as the creature turns
-between G654, G656 and the wider ordinary front and rear poses.
-G653 and G655 still span 1.09 squares. Check G656's feet and shadow
-in motion. The GL probe uses a centered C21 substitution with map 7
-colors. The placed group 0x1045 check used controlled attack bits.
+between G653-G656. Check the lower legs and shadows in motion, especially
+on the front and strike views. The GL probe uses a centered C21 substitution
+with map 7 colors. The placed group 0x1045 check used a fixed camera,
+controlled facing changes and attack bits.
 
 ## V2.2 live Demon verification
 
