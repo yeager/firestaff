@@ -5610,9 +5610,9 @@ contrast or full-scene lighting parity.
 ## CSB Modern down stairs
 
 Compare D1C and D2C down stairs while turning and walking onto the stairs.
-Review D1 side-up views against Tsugaru. The centered G120/G118/G116,
-D1 side-down G124 and D2 side G122 fits do not establish the geometry
-or lighting of the lower level.
+Review stair transitions and side views during movement against Tsugaru.
+The centered G120/G118/G116 and side G123/G124/G122 fits do not
+establish the geometry or lighting of the lower level.
 
 ## CSB F0267 excluded groups with complex possessions
 

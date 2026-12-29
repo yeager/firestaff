@@ -23181,3 +23181,17 @@ late insertion failure remain rejected or rolled back. The previous
 runtime fails both outcomes for each larger group in both editions.
 The full local accumulator passes. Natural group movement and other
 fixed-drop creature types remain unverified.
+
+## CSB Modern D1 side-up stair
+
+DUNVIEW.C F0122/F0123 select the G123 side-up image and mirror.
+Controlled F31E Tsugaru views on map 1 at (30,21) north and (11,28)
+east matched 337/361 G123 samples in each view. The original shows
+a stone side below the rail. Modern now fits a closed stone volume
+to that visible edge, with the timber rail above the continuing floor.
+
+The source red/orange mask overlaps 73/132 union pixels on the left
+and 61/143 on the right before the one-row right-view adjustment.
+Local tests check the stone, timber and winding. F31E/J fixture
+checks pass. The shape is a projection fit, and natural movement
+between the side and front views remains open.

@@ -112,9 +112,10 @@ static void add_up_landing(CSB_V22_SceneMesh *mesh, int square)
  * includes brown rails, while the existing F31 timber atlas supplies a
  * reusable wood material. Rail faces do not undergo door extrusion
  * or cast the door-panel shadow. */
-static void add_stair_timber_face(CSB_V22_SceneMesh *mesh, int square,
-                                  const float corners[4][3],
-                                  const float inside[3])
+static void add_stair_solid_face(CSB_V22_SceneMesh *mesh, int square,
+                                 const float corners[4][3],
+                                 const float inside[3],
+                                 CSB_V22_MeshSurface surface)
 {
     float a[3], b[3], n[3], length, facing = 0;
     float reversed[4][3];
@@ -135,8 +136,9 @@ static void add_stair_timber_face(CSB_V22_SceneMesh *mesh, int square,
         length = -length;
     }
     for (int i = 0; i < 3; ++i) n[i] /= length;
-    add_quad(mesh, square, CSB_V22_MESH_STAIR_TIMBER, n, corners);
-    mesh->quads[mesh->quad_count - 1].door_shadow_skip = 2;
+    add_quad(mesh, square, surface, n, corners);
+    if (surface == CSB_V22_MESH_STAIR_TIMBER)
+        mesh->quads[mesh->quad_count - 1].door_shadow_skip = 2;
 }
 
 /* A beam between two rectangular cross sections. For the posts the sections
@@ -165,13 +167,13 @@ static void add_stair_timber(CSB_V22_SceneMesh *mesh, int square,
             {ends[1][j][0],ends[1][j][1],ends[1][j][2]},
             {ends[1][v][0],ends[1][v][1],ends[1][v][2]}
         };
-        add_stair_timber_face(mesh, square, face, inside);
+        add_stair_solid_face(mesh, square, face, inside, CSB_V22_MESH_STAIR_TIMBER);
     }
     for (int e = 0; e < 2; ++e) {
         float face[4][3];
         for (int v = 0; v < 4; ++v)
             memcpy(face[v], ends[e][e ? v : 3-v], sizeof(face[v]));
-        add_stair_timber_face(mesh, square, face, inside);
+        add_stair_solid_face(mesh, square, face, inside, CSB_V22_MESH_STAIR_TIMBER);
     }
 }
 
@@ -273,7 +275,7 @@ static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
  * and G122 expose a short rail above the continuing corridor floor.
  * Fit it in depth so it remains solid during lateral camera movement. */
 static void add_side_stair_rail(CSB_V22_SceneMesh *mesh, int square,
-                                int lateral, int distance)
+                                int lateral, int distance, int up_stair)
 {
     const float up[3] = {0, 1, 0};
     float left = (float)lateral - 0.5f, right = left + 1.0f;
@@ -287,10 +289,47 @@ static void add_side_stair_rail(CSB_V22_SceneMesh *mesh, int square,
                       distance == 1 ? -0.615f : -1.535f};
     float end[3] = {edge, distance == 1 ? 0.372f : 0.399f,
                     distance == 1 ? -1.09f : -2.036f};
+    /* G123's D1 side-up rail sits just above G124's side-down rail. */
+    if (distance == 1 && up_stair) {
+        start[1] += 0.02f;
+        end[1] += 0.02f;
+        if (lateral > 0) { start[1] += 0.01f; end[1] += 0.01f; }
+    }
+    if (distance == 2 && lateral < 0) {
+        start[1] += 0.01f;
+        end[1] += 0.01f;
+    }
     add_quad(mesh, square, CSB_V22_MESH_FLOOR, up, floor);
     map_last_floor_piece(mesh, left, near_z);
     add_stair_timber(mesh, square, start, end, 0.015f,
                      distance == 1 ? 0.030f : 0.027f, 0);
+    if (distance == 1 && up_stair) {
+        /* G123 also exposes the stone side below the rail. Invert the
+         * native floor projection at (32,100) and (43,93), then fit its
+         * upper edge to rows 82 and 81. The right view mirrors G123. */
+        float s = lateral > 0 ? 1.0f : -1.0f;
+        float p[2][4][3] = {
+            {{s*0.66332f,0,-1.06318f},{s*0.645f,0,-1.35265f},
+             {s*0.645f,0.14811f,-1.35265f},{s*0.66332f,0.21513f,-1.06318f}},
+            {{s*0.70332f,0,-1.06318f},{s*0.685f,0,-1.35265f},
+             {s*0.685f,0.14811f,-1.35265f},{s*0.70332f,0.21513f,-1.06318f}}
+        };
+        float inside[3] = {s*0.67416f,0.09f,-1.20792f};
+        for (int face = 0; face < 6; ++face) {
+            float corners[4][3];
+            for (int v = 0; v < 4; ++v) {
+                int layer, point;
+                if (face < 2) {
+                    layer = face; point = v;
+                } else {
+                    layer = v >= 2; point = (face - 2 + (v == 1 || v == 2)) % 4;
+                }
+                memcpy(corners[v], p[layer][point], sizeof(corners[v]));
+            }
+            add_stair_solid_face(mesh, square, corners, inside,
+                                 CSB_V22_MESH_STAIR_RISER);
+        }
+    }
 }
 
 /* A destroyed door's cutout must occupy the same world positions on both
@@ -694,11 +733,10 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);
             } else if (side &&
-                       ((sign < 0 && cell->local.depth == 1) ||
-                        cell->local.depth == 2) &&
+                       (cell->local.depth == 1 || cell->local.depth == 2) &&
                        (cell->local.lateral == -1 || cell->local.lateral == 1)) {
                 add_side_stair_rail(next, square, cell->local.lateral,
-                                    cell->local.depth);
+                                    cell->local.depth, sign > 0);
             } else if (!side && sign < 0 &&
                        (cell->local.depth >= 1 && cell->local.depth <= 3) &&
                        cell->local.lateral == 0) {

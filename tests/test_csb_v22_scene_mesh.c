@@ -423,13 +423,17 @@ int main(void)
             }
             assert(floor == 1 && timber == 6 && ceiling == 1 && treads == 0);
         }
-        snapshot.cells[sides[0]].raw_square = 0x64; /* side up remains stepped */
+        snapshot.cells[sides[0]].raw_square = 0x64; /* G123 side up */
         assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-        int up_treads = 0;
-        for (int q = 0; q < mesh.quad_count; ++q)
-            if (mesh.quads[q].source_square == sides[0])
-                up_treads += mesh.quads[q].surface == CSB_V22_MESH_STAIR_TREAD;
-        assert(up_treads == 4);
+        check_winding(&mesh);
+        int up_stone = 0, up_timber = 0, up_floor = 0;
+        for (int q = 0; q < mesh.quad_count; ++q) {
+            if (mesh.quads[q].source_square != sides[0]) continue;
+            up_stone += mesh.quads[q].surface == CSB_V22_MESH_STAIR_RISER;
+            up_timber += mesh.quads[q].surface == CSB_V22_MESH_STAIR_TIMBER;
+            up_floor += mesh.quads[q].surface == CSB_V22_MESH_FLOOR;
+        }
+        assert(up_stone == 6 && up_timber == 6 && up_floor == 1);
         /* G122 is shared by the D2 side-up and side-down source views. */
         for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
             snapshot.cells[i].square_type = 1;
