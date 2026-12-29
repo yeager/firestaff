@@ -1,3 +1,8 @@
+## CSB Modern Red Dragon focus review
+
+Review front and attack eye focus during turns and partial occlusion.
+Measure sustained CPU and GPU cost in crowded scenes.
+
 ## CSB Modern Flying Eye focus review
 
 Review iris focus during turns and partial occlusion. Measure the extra

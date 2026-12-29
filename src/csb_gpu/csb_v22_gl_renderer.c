@@ -2586,6 +2586,7 @@ static int focus_triangle_matches(const float *v, float low, float high,
         float u=(v[3]+v[stride+3]+v[2*stride+3])/3.0f;
         float t=(v[4]+v[stride+4]+v[2*stride+4])/3.0f;
         if (!isfinite(u)||!isfinite(t)||u<0||u>=1||t<0||t>=1) return 0;
+        if (eye_slot<0) return (int)(u*4)+1 == -eye_slot;
         return (int)(t*3)*4+(int)(u*4)+1 == eye_slot;
     }
     float y=(v[1]+v[stride+1]+v[2*stride+1])/3.0f;
@@ -2612,8 +2613,8 @@ static int creature_focus_candidates(const CSB_V22_GLActorDraw *actors, int coun
         float bottom=bottoms[a], top=tops[a];
         if (!isfinite(bottom)||!isfinite(top)||top<=bottom) continue;
         float low=bottom+(top-bottom)*0.65f, high=bottom+(top-bottom)*0.92f;
-        int has_eye=actors[a].dof_eye_slot>=1 && actors[a].dof_eye_slot<=12 &&
-                    budget>=2;
+        int slot=actors[a].dof_eye_slot;
+        int has_eye=((slot>=1 && slot<=12)||(slot>=-4 && slot<=-1)) && budget>=2;
         if (has_eye) {
             has_eye=0;
             for (int i=0;i+2<packet->vertex_count;i+=3) {

@@ -1,3 +1,17 @@
+## CSB Modern Red Dragon eye focus
+
+The focus pass now uses the Red Dragon's authored light_eye material
+column. The existing per-actor depth check retains the upper-body fallback
+when the eye is unavailable. The Flying Eye keeps its atlas-cell anchor.
+
+F31E/J wide GL passed on offscreen software GL. The controlled C24
+front/attack comparisons changed 6/1,962 pixels against body focus.
+Removing the eye assignment gave byte-identical body fallback. Both
+poses retain 124 eye triangles in the checked source mesh. The GPU
+candidate budget is unchanged, with the same additional CPU scans as
+other anchored actors. The front-view effect was small in this test.
+Natural motion, sustained cost and physical GPU behavior remain unverified.
+
 ## CSB Modern Flying Eye focus
 
 The cinematic focus pass now samples the authored iris atlas cell on the

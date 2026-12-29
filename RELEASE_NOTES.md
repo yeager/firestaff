@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern can focus on the Red Dragon’s visible eyes.
+
 - CSB Modern can focus on the Flying Eye's visible iris.
 
 - CSB Modern preserves structural contact shading in planar reflections.

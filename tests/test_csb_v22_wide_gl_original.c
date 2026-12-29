@@ -11,6 +11,7 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_shared_creature.h"
+#include "dm1_modern_creature_mesh.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include <SDL3/SDL.h>
 #include <math.h>
@@ -472,9 +473,10 @@ static int check_actor_wall_shadow(CSB_V22_GLRenderer *renderer,
 /* A controlled horizontal reflecting floor and vertical source-art plaque.
  * Only pixels unaffected by the direct plaque are counted, so a change
  * there requires its reflection rather than the primary decal draw. */
-static int check_flying_eye_focus(CSB_V22_GLRenderer *renderer,
+static int check_creature_eye_focus(CSB_V22_GLRenderer *renderer,
     const CSB_V22_WideDrawPacket *scene, const uint8_t palette[256][3],
-    const float projection[16], uint8_t *a, uint8_t *b, int w, int h)
+    const float projection[16], uint8_t *a, uint8_t *b, int w, int h,
+    int type, int attack)
 {
     static CSB_V22_ActorPacket packet;
     static float vertices_data[CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES *
@@ -483,9 +485,27 @@ static int check_flying_eye_focus(CSB_V22_GLRenderer *renderer,
     CSB_V22_GLActorDraw draw={0};
     int vertices=0;
     size_t size=(size_t)w*h*4, changed=0;
-    if (!csb_v22_shared_creature_texture(3,(const uint8_t (*)[3])palette,
+    if (type==24) {
+        static DM1ModernCreatureMesh source;
+        if (!dm1_modern_creature_mesh_build_pose(24,0,attack,&source) ||
+            source.indexCount!=22764) return 0;
+        int eye_faces=0;
+        for (unsigned i=0;i<source.indexCount;i+=3) {
+            unsigned index=source.indices[i];
+            int eye=source.vertices[index].material==3;
+            if (eye) {
+                ++eye_faces;
+                for (int k=0;k<3;++k)
+                    if (source.indices[i+k]<1991 || source.indices[i+k]>2056 ||
+                        source.vertices[source.indices[i+k]].material!=3) return 0;
+            }
+        }
+        /* 24-red-dragon.pipe's light_eye is the only fourth-column part. */
+        if (eye_faces!=124) return 0;
+    }
+    if (!csb_v22_shared_creature_texture(type,(const uint8_t (*)[3])palette,
             texture,sizeof(texture)) ||
-        !csb_v22_shared_creature_build(3,2,0,vertices_data,
+        !csb_v22_shared_creature_build(type,2,attack,vertices_data,
             sizeof(vertices_data)/sizeof(float),&vertices)) return 0;
     packet.vertex_count=vertices;
     packet.extended_vertices=vertices_data;
@@ -499,8 +519,8 @@ static int check_flying_eye_focus(CSB_V22_GLRenderer *renderer,
     for (int i=0;i<vertices;++i) {
         float *p=vertices_data+i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
         p[0]-=(left+right)*0.5f;
-        p[1]+=0.26f;
-        p[2]+=-0.65f-(back+front)*0.5f;
+        if (type==3) p[1]+=0.26f;
+        p[2]+=(type==24 ? -0.38f : -0.65f)-(back+front)*0.5f;
     }
     draw.packet=&packet; draw.rgba=texture; draw.rgba_size=sizeof(texture);
     draw.width=CSB_V22_SHARED_TEXTURE_WIDTH;
@@ -511,19 +531,20 @@ static int check_flying_eye_focus(CSB_V22_GLRenderer *renderer,
         !csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
         !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
             projection,a,size,w*4)) return 0;
-    draw.dof_eye_slot=8;
+    draw.dof_eye_slot=type==3 ? 8 : -4;
     if (!csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
         !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
             projection,b,size,w*4)) return 0;
     for (size_t i=0;i<size;i+=4)
         changed+=abs((int)a[i]-(int)b[i])>2;
-    printf("F31 Flying Eye iris focus: %zu changed pixels\n",changed);
-    if (changed<20) return 0;
+    printf("F31 C%02d pose %d eye focus: %zu changed pixels\n",type,attack,changed);
+    if (changed<(type==24 ? 3u : 20u)) return 0;
     /* Remove the iris atlas assignment from this controlled packet.
      * A missing anchor must produce exactly the ordinary body focus. */
     for (int i=0;i<vertices;++i) {
         float *p=vertices_data+i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
-        if ((int)(p[4]*3)==1 && (int)(p[3]*4)==3) p[3]-=0.25f;
+        if ((int)(p[3]*4)==3 && (type==24 || (int)(p[4]*3)==1))
+            p[3]-=0.25f;
     }
     if (!csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
         !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
@@ -815,8 +836,12 @@ int main(int argc, char **argv)
         goto done;
     if (!check_planar_source_decal(&renderer,rects,graphics,gs,
             (const uint8_t (*)[3])palette,projection,W,H)) goto done;
-    if (!check_flying_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
-            projection,a,b,W,H)) goto done;
+    if (!check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
+            projection,a,b,W,H,3,0) ||
+        !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
+            projection,a,b,W,H,24,0) ||
+        !check_creature_eye_focus(&renderer,&wide,(const uint8_t (*)[3])palette,
+            projection,a,b,W,H,24,1)) goto done;
     /* The source RGB6 row is unchanged here. Isolate the Modern
      * specular response, then restore the default for the equivalence test. */
     if (!csb_v22_gl_renderer_set_source_specular_light(&renderer, 0.0f) ||

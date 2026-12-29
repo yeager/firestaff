@@ -4173,6 +4173,9 @@ static int prepare_scene_actors(
                 /* Flying Eye G594/595 uses atlas cell 7 for the iris,
                  * as defined in export_flying_eye.py. */
                 if (group->creature_type == 3) draws[count].dof_eye_slot = 8;
+                /* C24's light_eye is the only source part in column 3.
+                 * The shared mesh maps its four material slots to columns. */
+                if (group->creature_type == 24) draws[count].dof_eye_slot = -4;
                 ++count;
                 continue;
             }
