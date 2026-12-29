@@ -24367,3 +24367,15 @@ The [Zytaz](docs/csb/TRIPO_ZYTAZ_REVIEW.md) and
 [Grey Lord](docs/csb/TRIPO_GREY_LORD_REVIEW.md) Tripo exports were
 inspected in Blender. Both lacked armatures and exceeded the runtime
 geometry budget. Their blocky surfaces were rejected.
+
+## CSB Modern Screamer surface relief
+
+The C06 material now uses separate bark, canopy and collar roughness.
+The canopy normal field follows the G603/604 pore positions and adds
+fine relief between them. The bark follows the existing rest-space grain.
+These are inferred PBR properties. F31 provides indexed colors only.
+
+The local test checks unit normals, roughness ranges and the distinct
+attack pore field. F31E/J Modern GL tests passed with the material
+connected to the viewport. Controlled captures show a subtle change
+in canopy shading. Natural lighting and close 4K motion still need review.

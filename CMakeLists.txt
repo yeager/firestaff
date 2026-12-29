@@ -83811,6 +83811,14 @@ add_executable(test_csb_v22_shared_creature
 target_link_libraries(test_csb_v22_shared_creature PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME csb_v22_shared_creature COMMAND test_csb_v22_shared_creature)
+add_executable(test_csb_v22_screamer_detail
+    tests/test_csb_v22_screamer_detail.c src/csb/csb_v22_shared_creature.c)
+target_link_libraries(test_csb_v22_screamer_detail PRIVATE
+    firestaff_dm1_modern_creature_mesh)
+if(NOT MSVC)
+    target_compile_options(test_csb_v22_screamer_detail PRIVATE -UNDEBUG)
+endif()
+add_test(NAME csb_v22_screamer_detail COMMAND test_csb_v22_screamer_detail)
 add_executable(test_dm1_modern_creature_catalog tests/test_dm1_modern_creature_catalog.c)
 target_link_libraries(test_dm1_modern_creature_catalog PRIVATE
     firestaff_dm1_modern_creature_mesh)

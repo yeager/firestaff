@@ -40,6 +40,7 @@ int csb_v22_slime_devil_detail(uint8_t *detail, size_t capacity);
 int csb_v22_flying_eye_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Hellhound. */
 int csb_v22_hellhound_detail(uint8_t *detail, size_t capacity);
+int csb_v22_screamer_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the Ant Man and club. */
 int csb_v22_ant_man_detail(uint8_t *detail, size_t capacity);
 /* Linear tangent normal RGB and roughness A for the pool and surge. */

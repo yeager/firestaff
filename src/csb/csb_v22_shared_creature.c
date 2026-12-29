@@ -2843,6 +2843,12 @@ int csb_v22_scorpion_detail(uint8_t *detail, size_t capacity)
 /* G603 has thirteen small black gaps in its green surface. In G604
  * they widen and a fourteenth opens on the left. Measure their centres
  * in native columns and rows, relative to the 60-row frame. */
+static const float screamer_pores[][2] = {
+    {25,1}, {35,1}, {16.5f,5.5f}, {42.5f,5.5f}, {30,6.5f},
+    {19.5f,11}, {38,12}, {12.5f,13.5f}, {47,13.5f}, {25.5f,15.5f},
+    {18.5f,19.5f}, {33.5f,19.5f}, {41,19}, {8.5f,8.5f}
+};
+
 static uint8_t screamer_ink(int band, float u, float v)
 {
     if (band == 0) {
@@ -2853,17 +2859,67 @@ static uint8_t screamer_ink(int band, float u, float v)
     if (band == 3) return v > 0.38f ? 11 : 3;
     const int attack = band == 2;
     const float x = u*54 + 2.5f, y = v*26 - 0.5f;
-    static const float pores[][2] = {
-        {25,1}, {35,1}, {16.5f,5.5f}, {42.5f,5.5f}, {30,6.5f},
-        {19.5f,11}, {38,12}, {12.5f,13.5f}, {47,13.5f}, {25.5f,15.5f},
-        {18.5f,19.5f}, {33.5f,19.5f}, {41,19}, {8.5f,8.5f}
-    };
     for (int i = 0; i < 13 + attack; ++i) {
-        float dx = x-pores[i][0], dy = y-pores[i][1];
+        float dx = x-screamer_pores[i][0], dy = y-screamer_pores[i][1];
         if (dx*dx + dy*dy < (attack ? 2.45f : 0.70f)) return 0;
     }
     float grain = slime_field(u, v*0.48f, 60);
     return grain > 0.84f ? 4 : grain > 0.53f ? 7 : 6;
+}
+
+/* G603/604 show dark pores across a green dome above a fibrous trunk.
+ * The F31 image has no normal or roughness data. These inferred slopes
+ * follow the same rest-space pore centers as the color field. */
+static float screamer_canopy_height(float u, float v, int attack)
+{
+    float x = u*54 + 2.5f, y = v*26 - 0.5f;
+    float height = 0.52f*slime_field(u, v*0.48f, 60) +
+                   0.30f*slime_field(u + 0.007f, v*0.48f, 105) +
+                   0.18f*sinf(119*u + 3*sinf(37*v))*sinf(83*v + 5*u);
+    for (int i = 0; i < 13 + attack; ++i) {
+        float dx = x-screamer_pores[i][0], dy = y-screamer_pores[i][1];
+        float radius = attack ? 2.45f : 0.70f;
+        float t = fmaxf(0, 1-(dx*dx + dy*dy)/radius);
+        height -= 0.45f*t*t;
+    }
+    return height;
+}
+
+static float screamer_bark_height(float u, float v)
+{
+    float bend = 0.008f*sinf(20*v);
+    return 0.72f*slime_field(u + bend, v*0.44f, 49) +
+           0.28f*sinf(201.06193f*(u + bend) + 2*sinf(31*v));
+}
+
+int csb_v22_screamer_detail(uint8_t *detail, size_t capacity)
+{
+    if (!detail || capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+        float u = x/143.0f, v = y/383.0f;
+        for (int band = 0; band < 4; ++band) {
+            float nx = 0, ny = 0, rough = 0.60f;
+            if (band == 0) {
+                float h = screamer_bark_height(u, v);
+                nx = 0.95f*(h - screamer_bark_height(u+0.003f, v));
+                ny = 0.95f*(h - screamer_bark_height(u, v+0.003f));
+                rough = 0.81f + 0.06f*(h-0.5f);
+            } else if (band < 3) {
+                int attack = band == 2;
+                float h = screamer_canopy_height(u, v, attack);
+                nx = 1.10f*(h - screamer_canopy_height(u+0.003f, v, attack));
+                ny = 1.10f*(h - screamer_canopy_height(u, v+0.003f, attack));
+                rough = 0.56f + 0.18f*(0.5f-h);
+            }
+            float inv = 127.5f/sqrtf(1 + nx*nx + ny*ny);
+            uint8_t *p = detail + 4*((size_t)y*576 + band*144 + x);
+            p[0] = (uint8_t)(127.5f + inv*nx + 0.5f);
+            p[1] = (uint8_t)(127.5f + inv*ny + 0.5f);
+            p[2] = (uint8_t)(127.5f + inv + 0.5f);
+            p[3] = (uint8_t)(255*rough + 0.5f);
+        }
+    }
+    return 1;
 }
 
 /* Rest-space streaks follow the shell UVs authored for the shared Oitu.

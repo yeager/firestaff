@@ -229,6 +229,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t *slime_devil_detail;
     uint8_t *flying_eye_detail;
     uint8_t *hellhound_detail;
+    uint8_t *screamer_detail;
     uint8_t *vexirk_detail;
     uint8_t *ant_man_detail;
     uint8_t *water_elemental_detail;
@@ -461,6 +462,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->slime_devil_detail);
     free(state->flying_eye_detail);
     free(state->hellhound_detail);
+    free(state->screamer_detail);
     free(state->vexirk_detail);
     free(state->ant_man_detail);
     free(state->water_elemental_detail);
@@ -4085,6 +4087,16 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
+                if (group->creature_type == 6 && !state->screamer_detail) {
+                    state->screamer_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->screamer_detail ||
+                        !csb_v22_screamer_detail(state->screamer_detail,
+                                                CSB_V22_SHARED_TEXTURE_BYTES)) {
+                        free(state->screamer_detail);
+                        state->screamer_detail = NULL;
+                        return -1;
+                    }
+                }
                 if (group->creature_type == 14 && !state->vexirk_detail) {
                     state->vexirk_detail = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
                     if (!state->vexirk_detail ||
@@ -4237,6 +4249,10 @@ static int prepare_scene_actors(
                         draws[count].emissive_bands = (1u << 2) | (1u << 3);
                         draws[count].emissive_strength = 0.56f;
                     }
+                }
+                if (group->creature_type == 6) {
+                    draws[count].detail_rgba = state->screamer_detail;
+                    draws[count].detail_size = CSB_V22_SHARED_TEXTURE_BYTES;
                 }
                 if (group->creature_type == 14) {
                     draws[count].detail_rgba = state->vexirk_detail;

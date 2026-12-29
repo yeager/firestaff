@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern adds separate bark and canopy relief to the Screamer.
+
 - CSB Modern removes circular camera-fill shadows from walls while retaining local torch shadows.
 - CSB Modern avoids submitting zero-area actor triangles and records provisional figure quality reviews.
 
