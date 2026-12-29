@@ -62,6 +62,9 @@ typedef struct CSB_V22_GLActorDraw {
     /* A creature may supply the cinematic focus point. Other Thing classes
      * remain ordinary scene geometry. */
     int dof_subject;
+    /* A creature with an independent body proxy. Held equipment and
+     * projectiles leave this zero because their owner is not known here. */
+    int body_shadow_subject;
     /* Positive values select a one-based cell in a 4-column, 3-row atlas.
      * Negative values select a one-based column in a 4-column atlas.
      * Zero and hidden eye cells use the upper-body proxy. */

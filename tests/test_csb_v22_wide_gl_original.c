@@ -400,6 +400,89 @@ static int check_off_center_actor(
 /* Isolate the vertical quad and G261 plaque used by the planar test.
  * A torch to either side of the original G613 Mummy should move its
  * shadow across the wall without changing the actor's own lighting. */
+static int check_creature_intershadow(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, CSB_V22_GLActorDraw original,
+    const float projection[16], uint8_t *lit, uint8_t *caster_only,
+    uint8_t *shadow, uint8_t *control, int w, int h)
+{
+    static CSB_V22_ActorPacket packets[2];
+    CSB_V22_GLActorDraw pair[2]={original,original};
+    float bounds[5];
+    size_t size=(size_t)w*h*4, changed=0, bright=0;
+    if (original.packet->vertex_count>CSB_V22_ACTOR_PACKET_MAX_VERTICES ||
+        !csb_v22_actor_shadow_bounds(original.packet,bounds)) return 0;
+    for (int a=0;a<2;++a) {
+        packets[a]=*original.packet;
+        float x=a ? 0.32f : 0.0f, z=a ? -0.65f : -0.95f;
+        for (int v=0;v<packets[a].vertex_count;++v) {
+            float *p=packets[a].vertices+v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+            p[0]+=x-bounds[0]; p[2]+=z-bounds[1];
+        }
+        pair[a].packet=&packets[a];
+        pair[a].body_shadow_subject=1;
+        pair[a].torch_light_intensity=0;
+    }
+    pair[0].torch_light_position[0]=0.64f;
+    pair[0].torch_light_position[1]=0.55f;
+    pair[0].torch_light_position[2]=-0.35f;
+    pair[0].torch_light_intensity=0.65f;
+    if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer,0) ||
+        !csb_v22_gl_renderer_set_torch_actor_shadows(renderer,0) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,pair,2,
+            projection,lit,size,w*4)) return 0;
+    CSB_V22_GLActorDraw caster=pair[1];
+    caster.torch_light_intensity=pair[0].torch_light_intensity;
+    memcpy(caster.torch_light_position,pair[0].torch_light_position,
+           sizeof(caster.torch_light_position));
+    if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&caster,1,
+            projection,caster_only,size,w*4) ||
+        !csb_v22_gl_renderer_set_torch_actor_shadows(renderer,1) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,pair,2,
+            projection,shadow,size,w*4)) return 0;
+    /* Removing caster ownership leaves the geometry and world shadows
+     * unchanged while disabling the new creature-to-creature path. */
+    pair[1].body_shadow_subject=0;
+    if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,pair,2,
+            projection,control,size,w*4)) return 0;
+    for (size_t p=0;p<size;p+=4) {
+        if (!memcmp(lit+p,caster_only+p,3)) continue;
+        int delta=(int)control[p]+control[p+1]+control[p+2]-
+                  (int)shadow[p]-shadow[p+1]-shadow[p+2];
+        changed+=delta>3; bright+=delta< -3;
+    }
+    printf("F31 creature torch intershadow: dark=%zu bright=%zu\n",changed,bright);
+    /* A lone creature must never shadow its own surface. */
+    if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,pair,1,
+            projection,lit,size,w*4)) return 0;
+    pair[0].body_shadow_subject=0;
+    if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,pair,1,
+            projection,control,size,w*4) || memcmp(lit,control,size)) return 0;
+    pair[0].body_shadow_subject=1;
+    pair[1].body_shadow_subject=1;
+    pair[0].torch_light_intensity=0;
+    /* Put the blocker on the camera-key ray to the other creature. */
+    for (int v=0;v<packets[1].vertex_count;++v)
+        packets[1].vertices[v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] -= 0.22f;
+    if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer,0) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,pair,2,
+            projection,lit,size,w*4) ||
+        !csb_v22_gl_renderer_set_key_actor_shadows(renderer,1) ||
+        !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,pair,2,
+            projection,shadow,size,w*4)) return 0;
+    pair[1].body_shadow_subject=0;
+    if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,pair,2,
+            projection,control,size,w*4)) return 0;
+    size_t key_dark=0;
+    for (size_t p=0;p<size;p+=4) {
+        int delta=(int)control[p]+control[p+1]+control[p+2]-
+                  (int)shadow[p]-shadow[p+1]-shadow[p+2];
+        key_dark+=delta>3;
+    }
+    printf("F31 creature key intershadow: dark=%zu\n",key_dark);
+    if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer,1)) return 0;
+    return changed>=20 && bright==0 && key_dark>=20;
+}
+
 static int check_actor_wall_shadow(CSB_V22_GLRenderer *renderer,
     const CSB_V22_WideDrawPacket *scene, const CSB_V22_GLWallDecal *decal,
     const uint8_t *graphics, size_t graphics_size, const uint8_t palette[256][3],
@@ -467,7 +550,8 @@ static int check_actor_wall_shadow(CSB_V22_GLRenderer *renderer,
                 memcmp(plaque_shadow, wall_shadow, size)) return 0;
         }
     }
-    return 1;
+    return check_creature_intershadow(renderer,&wall,draw,projection,
+        wall_lit,plaque_lit,plaque_shadow,wall_shadow,w,h);
 }
 
 /* A controlled horizontal reflecting floor and vertical source-art plaque.

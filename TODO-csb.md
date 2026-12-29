@@ -1,3 +1,8 @@
+## CSB Modern creature intershadow review
+
+Inspect overlapping creatures in motion under nearby flames and the
+camera key. Measure sustained cost with crowded scenes and many lights.
+
 ## CSB Modern reflected ceiling review
 
 Review grazing ceiling reflections during turns and measure the

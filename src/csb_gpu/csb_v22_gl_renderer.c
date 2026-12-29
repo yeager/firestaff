@@ -240,6 +240,7 @@ static const char scene_fragment_source[] =
     "uniform int actor_contact_count; uniform vec4 actor_contacts[32];\n"
     "uniform float actor_contact_weights[32],actor_contact_strength;\n"
     "uniform int actor_shadow_count,key_actor_shadows; uniform vec4 actor_shadows[32];\n"
+    "uniform uint receiver_shadow_bit,creature_shadow_bits;\n"
     "uniform uvec4 torch_actor_masks[4];\n"
     "uniform float actor_shadow_bottoms[32];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
@@ -288,8 +289,8 @@ static const char scene_fragment_source[] =
     "occlusion+=horizontal*vertical;}"
     "if(occlusion>=1.0)return 0.0;}}"
     "return 1.0-occlusion;}\n"
-    /* Body proxies cast onto the floor, ceiling and walls. A torch inside
-     * its own actor proxy does not shadow its light. */
+    /* Body proxies cast onto world surfaces and other creatures.
+     * A torch inside its own actor proxy does not shadow its light. */
     "float body_visibility(vec3 light,vec3 point,uint bits,float radius){float visibility=1.0;"
     "for(int j=0;bits!=0u;j++){uint include_body=bits&1u;bits>>=1;"
     "if(include_body==0u)continue;vec4 b=actor_shadows[j];"
@@ -667,10 +668,13 @@ static const char scene_fragment_source[] =
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
     "float intensity=hdr_lighting!=0?5.0/max(dot(light_delta,light_delta),0.25):5.0;\n"
     "float pit_direct=pit_shaft?pit_light_visibility(world_pos,vec3(0.0,0.5,0.0)):1.0;"
-    /* The camera-space key illuminates masonry too. Only receivers use
-     * body proxies, so actors retain their own material lighting. */
+    /* A creature receives shadows from other creatures, excluding its own
+     * proxy. Equipment has no reliable owner and remains unchanged. */
     "float key_visibility=1.0;"
-    "if(nl>0.0&&key_actor_shadows!=0&&actor_shadow_count>0&&((source_mask!=0&&decal_mode==0)||decal_mode!=0)&&"
+    "if(nl>0.0&&key_actor_shadows!=0&&receiver_shadow_bit!=0u){"
+    "uint bits=creature_shadow_bits&~receiver_shadow_bit;"
+    "if(bits!=0u)key_visibility=body_visibility(vec3(0.0,0.5,0.0),world_pos,bits,0.045);}"
+    "else if(nl>0.0&&key_actor_shadows!=0&&actor_shadow_count>0&&((source_mask!=0&&decal_mode==0)||decal_mode!=0)&&"
     "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
     "(abs(world_pos.y-1.0)<0.001&&n0.y< -0.95)||abs(n0.y)<0.05)){"
     "uint bits=actor_shadow_count==32?0xffffffffu:((1u<<uint(actor_shadow_count))-1u);"
@@ -709,7 +713,10 @@ static const char scene_fragment_source[] =
      * Modern adds local light. G079 ceiling triangles, floor, walls
      * and ornaments (DUNVIEW.C F0107:3502) share the same shadow.
      * Limit the ceiling test to the downward-facing source plane. */
-    "if(visibility>0.0&&actor_shadow_count>0&&"
+    "if(visibility>0.0&&receiver_shadow_bit!=0u){"
+    "uint bits=torch_actor_masks[i/4][i%4]&creature_shadow_bits&~receiver_shadow_bit;"
+    "if(bits!=0u)visibility*=body_visibility(torch_lights[i].xyz,world_pos,bits,torch_shadow_radius);}"
+    "else if(visibility>0.0&&actor_shadow_count>0&&"
     "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
     "(source_mask!=0&&abs(world_pos.y-1.0)<0.001&&n0.y< -0.95)||"
     "((source_mask!=0||decal_mode!=0)&&abs(n0.y)<0.05)))"
@@ -2987,6 +2994,8 @@ static int draw_internal(
     float actor_contact_weights[CSB_V22_GL_MAX_ACTORS];
     float actor_shadows[CSB_V22_GL_MAX_ACTORS * 4];
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
+    uint32_t actor_receiver_bits[CSB_V22_GL_MAX_ACTORS] = {0};
+    uint32_t creature_shadow_bits = 0;
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
     float torch_colors[CSB_V22_TORCH_MASK_LIGHTS * 3];
@@ -3222,9 +3231,17 @@ static int draw_internal(
                         if (actor_shadow_bottoms[j] == bounds[4] &&
                             !memcmp(&actor_shadows[j * 4], bounds, 4 * sizeof(float)))
                             break;
-                    if (j < shadow_count) continue;
-                    memcpy(&actor_shadows[shadow_count * 4], bounds, 4 * sizeof(float));
-                    actor_shadow_bottoms[shadow_count++] = bounds[4];
+                    if (j == shadow_count) {
+                        memcpy(&actor_shadows[shadow_count * 4], bounds, 4 * sizeof(float));
+                        actor_shadow_bottoms[shadow_count++] = bounds[4];
+                    }
+                    /* Only creatures have a known independent body owner.
+                     * A held item or projectile must not become a creature
+                     * receiver or cast a second shadow on its owner. */
+                    if (actors[i].body_shadow_subject) {
+                        actor_receiver_bits[i] = UINT32_C(1) << j;
+                        creature_shadow_bits |= actor_receiver_bits[i];
+                    }
                 }
             }
         }
@@ -3394,6 +3411,8 @@ static int draw_internal(
                                    sizeof(actor->height));
             signature = hash_actor_shape(signature, actor->packet);
             signature = hash_bytes(signature, &actor->metallic, sizeof(actor->metallic));
+            signature = hash_bytes(signature, &actor->body_shadow_subject,
+                                   sizeof(actor->body_shadow_subject));
             signature = hash_bytes(signature, &actor->metallic_bands,
                                    sizeof(actor->metallic_bands));
             signature = hash_bytes(signature, &actor->emissive_bands,
@@ -3586,6 +3605,9 @@ static int draw_internal(
         glClearBufferfv(GL_COLOR, 1, invalid_motion);
     }
     glUseProgram(state->scene_program);
+    glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"), 0);
+    glUniform1ui(glGetUniformLocation(state->scene_program, "creature_shadow_bits"),
+                 creature_shadow_bits);
     glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, planar_pass ? 0 : state->planar_color);
@@ -3883,6 +3905,8 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         GLuint actor_texture, actor_detail;
+        glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"),
+                     actor_receiver_bits[actor_index]);
         glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"),
                     actor->rock_surface);
         if (actor->rock_surface) {
@@ -3974,6 +3998,7 @@ static int draw_internal(
             glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
         }
     }
+    glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     /* The F0133 field is a transparent overlay above the scene. The
      * Modern plane is depth-tested after opaque actors and never writes

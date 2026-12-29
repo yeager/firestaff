@@ -1,3 +1,21 @@
+## CSB Modern creature intershadowing
+
+The camera key and local flames now shade a creature when another
+creature's body proxy blocks the light. The receiver's own proxy is
+excluded. Equipment and projectiles retain their previous behavior
+because their ownership is not available here.
+
+F31E/J wide GL passed with default and forced software offscreen GL.
+The controlled torch comparison darkened 5,618/5,634 pixels and the
+key comparison 3,303/3,305. The single-creature control was byte-identical.
+The previous shader produced zero changed pixels in both comparisons.
+
+The existing 32 body proxies and 16 light limits remain in force.
+Only creature receivers use the new path, and the light masks and
+proxy bounds reject irrelevant bodies. Shadows remain ellipsoid
+approximations. Natural crowds and sustained physical GPU cost remain
+unverified.
+
 ## CSB Modern reflected ceiling normals
 
 The planar pass now filters unresolved ceiling normal slopes using its
