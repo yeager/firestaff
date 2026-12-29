@@ -130,7 +130,7 @@
 - CSB Modern Viper Demons coil their spiked tails beneath an armored torso and raise both sets of claws to attack.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.
-- CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their side profile is lower and their jaws rise higher during frontal attacks.
+- CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their backs arch over a segmented shell with colors drawn from the current map. Both side views show the red tail tip and white teeth. Their jaws rise higher during frontal attacks.
 - CSB Modern Vexirks wear the original yellow waist tie, keep red eyes and spread their hands beneath branching yellow sparks. Neighboring casters keep their spells within their own space.
 - CSB Modern keeps Lord Chaos’s crown below the ceiling and his cloak black from behind. His eyes turn yellow as he raises his silver claws to attack.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.

@@ -29,7 +29,7 @@ static const struct {
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
     {11, 80, {0,12,5,8}},
     {13, 96, {6,14,0,4}},
-    {14, 49, {1,8,0,11}}, {15, 59, {10,5,0,9}},
+    {14, 49, {1,8,0,11}}, {15, 59, {10,5,0,15}},
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
     {20, 80, {9,14,10,15}},
     {21, 77, {10,9,0,2}}, {22, 87, {5,3,12,0}},
@@ -910,6 +910,71 @@ static int oitu_profile(DM1ModernCreatureMesh *mesh)
     return start == mesh->vertexCount;
 }
 
+/* DUNVIEW.C G0219:1642 and F0115:5321-5324,5529. G632 shows
+ * the tooth ring even in profile. Lift the middle of the shared
+ * 15-magenta-worm.pipe coil above the ground and turn its tail
+ * back towards the left edge. Work in the 112 by 43 source frame
+ * before the viewport fits the half-square footprint. */
+static int worm_profile(DM1ModernCreatureMesh *mesh)
+{
+    /* Column, vertical scale and lift of each bend, in rows. */
+    static const float arch[][3] = {
+        {0,0.82f,3.4f}, {20,0.8f,3.4f}, {30,0.97f,6}, {46,0.87f,14},
+        {57,1.10f,12}, {65,1.28f,8}, {75,1.45f,3}, {90,1.47f,1}, {112,1.54f,1}
+    };
+    float left = INFINITY, right = -INFINITY, floor = INFINITY, top = -INFINITY;
+    if (mesh->vertexCount != 2814) return 0;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        left = fminf(left, mesh->vertices[i].z);
+        right = fmaxf(right, mesh->vertices[i].z);
+    }
+    const float dx = (right-left)/112, dy = 1.8f/43;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float x = (v->z-left)/dx, y = v->y/dy;
+        const int tip = i >= DM1_MODERN_WORM_HIDE_VERTICES && i < 1200;
+        /* Carry normals through the inverse transpose of each shear. */
+        if (i < 24*DM1_MODERN_WORM_RING || tip) {
+            /* Bend towards the neck up to row 17, then turn the
+             * tip back. The two cubics meet with a common tangent. */
+            float a = fminf(1, fmaxf(0, (y-17)/9));
+            float b = fmaxf(0, (y-26)/17);
+            x += 9*a*a*(3-2*a) - 27*b*b*(2-b);
+            float slope = 6*a*(1-a) - (27.0f/17)*b*(4-3*b);
+            v->ny -= slope*dx/dy*v->nz;
+            if (tip) {
+                x = 1.36f*x - 4;
+                v->nz /= 1.36f;
+            }
+            v->z = left + x*dx;
+            if (y < 17) {
+                y = 0.8f*y + 3.4f;
+                v->ny /= 0.8f;
+            }
+        } else {
+            unsigned k = 1;
+            while (k+1 < sizeof(arch)/sizeof(arch[0]) && x > arch[k][0]) ++k;
+            const float *a = arch[k-1], *b = arch[k];
+            float t = (x-a[0])/(b[0]-a[0]);
+            float sy = a[1] + (b[1]-a[1])*t;
+            float slope = ((b[1]-a[1])*y + b[2]-a[2])/(b[0]-a[0]);
+            y = sy*y + a[2] + (b[2]-a[2])*t;
+            v->ny /= sy;
+            v->nz -= slope*dy/dx*v->ny;
+        }
+        v->y = y;
+        floor = fminf(floor, y);
+        top = fmaxf(top, y);
+    }
+    /* Restore the shared builder's original height and ground contact. */
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        v->y = (v->y-floor)*1.8f/(top-floor);
+        v->ny *= (top-floor)/43;
+    }
+    return 1;
+}
+
 /* ReDMCSB DUNGEON.C G0243:731 gives C24 a single full square.
  * F31E/J G665/667/668 span 118/115/120 columns. Fit the widest
  * frontal pose between the walls and keep one vertical scale when
@@ -1026,7 +1091,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         attack = 0;
         phase = delta == 2 ? 1.5707963f : -1.5707963f;
     }
-    if ((type == 0 || type == 2 || type == 13 || type == 23 || type == 24) && delta == 1) delta = 3;
+    if ((type == 0 || type == 2 || type == 13 || type == 15 ||
+         type == 23 || type == 24) && delta == 1) delta = 3;
     /* DUNVIEW.C G0219:1633, F0115:5321-5346 and DUNGEON.C G0243:685.
      * Screamer has no side or rear view, including during attacks. */
     if (type == 6) delta = 2;
@@ -1080,6 +1146,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
+    if (type == 15 && delta == 3 && !worm_profile(mesh)) { free(mesh); return 0; }
     if (type == 24 && !dragon_pose(mesh, delta, attack)) { free(mesh); return 0; }
     if (type == 0 || type == 24) scale = 1;
     if (oitu_side) {
@@ -1184,6 +1251,18 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         out[3] = (material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
+        if (type == 15) {
+            /* The Bob hide wraps V once per annulus. Preserve all 18
+             * folds, with a dark underside and a separate red tail. */
+            if (material == 0) {
+                float ny = v->ny/sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
+                out[3] = (0.50f + 0.46f*ny)/4;
+                out[4] = index < DM1_MODERN_WORM_HIDE_VERTICES
+                    ? (2 + 20*v->v)/384 : 0.98f;
+            } else if (material == 1) {
+                out[4] = index < 1200 ? 0.25f : 0.75f;
+            }
+        }
         if (type == 24 && material == 2) {
             /* The first 90 vertices of 24-red-dragon.pipe are the
              * tongue. G668 rows 45..70 show grey inside a black mouth. */
@@ -1837,6 +1916,23 @@ int csb_v22_viper_demon_detail(uint8_t *detail, size_t capacity)
     return 1;
 }
 
+/* G631..634 use the active registers 9/10 for the hide, brown
+ * edges, white teeth, and a red tip. F0093 map ownership changes
+ * both hide colours on map 4 (DUNVIEW.C:1747,2805-2815). */
+static int worm_ink(int material, int x, int y, int base)
+{
+    if (material == 1 && y < 192) return 8;
+    if (material) return base;
+    if (x < 19) return 3;
+    if (y > 364) return x > 115 ? 5 : 10;
+    int row = (y+18)%20, band = (y+18)/20;
+    if (row < 2 || row > 18 || x > 129) return 5;
+    if (y > 310 && x > 117 && row > 7 && row < 12) return 11;
+    int mark = (x + 7*band + (row-8)*(row-8)/3)%31;
+    if (row < 11 && mark < 15) return 9;
+    return mark < 4 && x > 80 ? 5 : 10;
+}
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -1851,7 +1947,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
         float shade;
         if (type == 0 || type == 1 || type == 2 || type == 3 || type == 4 || type == 6 || type == 8 ||
-            type == 11 || type == 13 || type == 16 || type == 17 || type == 20 || type == 22 || type == 23 || type == 26 ||
+            type == 11 || type == 13 || type == 15 || type == 16 || type == 17 || type == 20 || type == 22 || type == 23 || type == 26 ||
             (type == 14 && material == 0)) {
             /* C03, C13, C16, C22 and C23 need two extra rows.
              * C01, C04, C08 and C17 use one extra row each. */
@@ -1869,6 +1965,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                       : type == 2 ? giggler_ink(x, y)
                       : type == 6 ? screamer_ink(material, u, v)
                       : type == 11 ? flame_ink(x/575.0f, v)
+                      : type == 15 ? worm_ink(material, x, y, shared_creatures[asset].colors[material])
                       : type == 20 ? water_ink(material, u, v)
                       : type == 26 ? grey_lord_ink(row*4 + material, u, v)
                       : type == 14 ? vexirk_tie((x - 1.0f) / 141.0f,

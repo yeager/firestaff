@@ -20090,6 +20090,30 @@ the square-list flag set; the corrected runtime reclaims the slot and
 queues step 0. The full focused accumulator passed. Natural altar
 placement and multi-stage rebirth timing remain unverified here.
 
+## CSB Modern Armoured Worm G632 profile and shell
+
+ReDMCSB DUNVIEW.C G0219:1642 and F0115:5321-5324,5529 select the same
+112 by 43 side view for C15, including strikes. The CSB adapter bends
+the shared Bob worm's back and tail and transforms its normals. The
+viewport reflects that pose at delta 1 so the teeth stay visible. Front,
+rear and strike geometry and normals remain byte-identical. All CSB poses
+now use the segmented shell with map-dependent inks 9/10, brown edges,
+a red tip and white teeth. The shared asset and DM1 remain unchanged.
+
+The fitted G632 silhouette intersection over union rose from 1679/3410
+(49.2%) to 2482/3035 (81.8%) in the original F31E/J probe. The outline
+covers 10 of 49 red source pixels and 33 of 66 white pixels. These count
+positions only. The controlled C07 substitution uses LIGHT0 and map 4
+replacement sets 0 and 2. A separate local check used the original MINI
+map 4 group 0x108b at (22,13) with the actual map replacements. Looking
+east from (21,13) and west from (23,13) showed the red tip and teeth.
+Each profile matched between E and J on both default and software GL.
+These fixed cameras do not establish natural encounter timing.
+
+Strict GCC and Clang geometry and palette checks passed. Bob reported
+2,814 indexed vertices and 5,432 triangles per pose, watertight with
+zero boundary or nonmanifold edges for all four fitted poses.
+
 ## CSB Modern Armoured Worm corridor clearance
 
 ReDMCSB DUNGEON.C:709 assigns C15 a half-square. GROUP.C F0176:86-99

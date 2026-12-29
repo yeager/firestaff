@@ -538,7 +538,7 @@ int main(void)
                     if (!attack && type != 0 && type != 1 && type != 2 && type != 3 &&
                         type != 4 && type != 6 && type != 8 && type != 11 &&
                         type != 13 && type != 16 && type != 17 && type != 20 &&
-                        !(type == 21 && (direction & 1)) &&
+                        !((type == 15 || type == 21) && (direction & 1)) &&
                         type != 22 && type != 23 && type != 24 && type != 26) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
@@ -559,6 +559,32 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 15) {
+            /* F0115:5321-5324,5529 selects one G632 pose for both
+             * profiles, reflected in the viewport at delta 1. */
+            assert(csb_v22_shared_creature_build(15, 3, 0,
+                reference, capacity, &reference_count));
+            assert(reference_count == 16296);
+            for (int delta = 1; delta <= 3; delta += 2)
+                for (int attack = 0; attack < 2; ++attack) {
+                    assert(csb_v22_shared_creature_build(15, delta, attack,
+                        vertices, capacity, &count));
+                    assert(count == reference_count &&
+                        !memcmp(vertices, reference, count*8u*sizeof(float)));
+                }
+            int tip = 0, arch = 0, teeth = 0;
+            for (int i = 0; i < count; ++i) {
+                const float *v = vertices + i*8;
+                int tile = (int)(4*v[3]);
+                if (tile == 1 && v[4] < 0.5f) {
+                    assert(v[0] < -0.5f && v[1] > 0.35f);
+                    ++tip;
+                }
+                arch += tile == 0 && fabsf(v[0]) < 0.12f && v[1] > 0.39f;
+                teeth += tile == 3 && v[0] > 0.55f;
+            }
+            assert(tip && arch && teeth);
+        }
         if (type == 24) {
             /* F0115:5242,5321,5529. One centred dragon. Both sides
              * share G666, and only the front can select G668. */
@@ -1011,6 +1037,28 @@ int main(void)
             assert(shell[0] >= 254 && shell[1] > 100 && !shell[2]);
             assert(!(socket[0] | socket[1] | socket[2]));
             for (int c = 0; c < 3; ++c) assert(fang[c] >= 254);
+        }
+        if (type == 15) {
+            /* DUNVIEW.C:1747. Different owners supply the same shell
+             * registers on map 4 and maps 0/9. The tail stays red. */
+            for (int map4 = 0; map4 < 2; ++map4) {
+                uint8_t active[256][3] = {0};
+                memcpy(active, palette, sizeof(palette));
+                csb_v1_fmtowns_f0093_viewport_palette(active, 0,
+                    map4 ? 0 : 10, map4 ? 2 : 11);
+                assert(csb_v22_shared_creature_texture(15, active, texture,
+                                                       CSB_V22_SHARED_TEXTURE_BYTES));
+                const int samples[][3] = {
+                    {5,15,3}, {70,2,5}, {66,10,9}, {70,16,10}, {120,331,11},
+                    {216,96,8}, {216,288,5}, {360,96,0}, {504,96,15}
+                };
+                for (unsigned j = 0; j < sizeof(samples)/sizeof(samples[0]); ++j) {
+                    const int *s = samples[j];
+                    const uint8_t *rgb = texture + 4*(s[1]*576+s[0]);
+                    for (int c = 0; c < 3; ++c)
+                        assert(rgb[c] == (uint8_t)(active[s[2]][c]*(255.0f/63.0f)));
+                }
+            }
         }
         if (type == 24) {
             /* F31 MINI map 9. G0219:1651 sets 0xCB. F0093 replaces

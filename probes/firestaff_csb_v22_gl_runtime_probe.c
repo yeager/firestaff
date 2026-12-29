@@ -1378,6 +1378,40 @@ static int projected_at(const float *vertices, int count, float sx, float sy)
     return 0;
 }
 
+/* F0115:5321-5324,5529 selects G632 at either side. Measure the
+ * native right-facing half-square before the viewport reflects it. */
+static int check_worm_profile(const uint8_t *graphics, size_t graphics_size)
+{
+    enum { width = 112, height = 43 };
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    uint8_t indexed[width*height];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int hits = 0, combined = 0, tail = 0, jaw = 0, count, ok = 0;
+    if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            632, indexed, sizeof(indexed), &receipt) ||
+        receipt.width != width || receipt.height != height ||
+        !csb_v22_shared_creature_build(15, 3, 0, vertices, capacity, &count) ||
+        !csb_v22_scene_fit_worm_template(vertices, count, 3)) goto done;
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        float sx = (x+0.5f - width*0.5f)*(0.98f/width);
+        float sy = (height-y-0.5f)*(0.9f/82);
+        int color = indexed[y*width+x];
+        int projected = projected_at(vertices, count, sx, sy);
+        combined += color != 4 || projected;
+        if (color == 4 || !projected) continue;
+        ++hits;
+        tail += color == 8;
+        jaw += color == 15;
+    }
+    printf("CSB Worm G632 overlap=%d/%d tail=%d jaw=%d\n",
+           hits, combined, tail, jaw);
+    ok = 100*hits >= 80*combined && tail >= 9 && jaw >= 30;
+done:
+    free(vertices);
+    return ok;
+}
+
 /* G0219:1648 and F0115:5321-5324,5529. Both Oitu profiles use
  * the same G654 geometry. Compare its native direction before the
  * viewport reflects it. Include the painted ground shadow. */
@@ -6363,12 +6397,18 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) worm = &runtime->active_group_state[slot];
-        if (!worm || worm->aspect[0] & 0x80u) goto cleanup;
+        if (!worm || worm->aspect[0] & 0x80u ||
+            !check_worm_profile(graphics, graphics_size)) goto cleanup;
+        /* DUNVIEW.C:1747. On MINI map 4 Scorpion and Flying Eye own
+         * registers 9 and 10, overriding the old Magenta Worm sets. */
+        uint8_t worm_palette[256][3] = {0};
+        memcpy(worm_palette, initial_palette, sizeof(initial_palette));
+        csb_v1_fmtowns_f0093_viewport_palette(worm_palette, 0, 0, 2);
         old_directions = worm->directions;
         worm->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         record[4] = 15u; /* Source creature #15 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
-                &viewport, profile, runtime, initial_palette,
+                &viewport, profile, runtime, worm_palette,
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             !write_capture(getenv("FIRESTAFF_CSB_V22_WORM_CAPTURE"), first))
@@ -6377,14 +6417,16 @@ int main(int argc, char **argv)
             worm_changed += memcmp(first + i, second + i, 3u) != 0;
         worm->directions = (old_directions & ~3u) | ((runtime->party_dir + 3) & 3);
         if (!csb_v22_gl_viewport_draw(
-                &viewport, profile, runtime, initial_palette,
+                &viewport, profile, runtime, worm_palette,
                 view_projection, saved, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_WORM_SIDE_CAPTURE"), saved))
+            goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             worm_side_changed += memcmp(saved + i, first + i, 3u) != 0;
         worm->directions = (old_directions & ~3u) | (runtime->party_dir & 3);
         if (!csb_v22_gl_viewport_draw(
-                &viewport, profile, runtime, initial_palette,
+                &viewport, profile, runtime, worm_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
@@ -6392,7 +6434,7 @@ int main(int argc, char **argv)
         worm->directions = (old_directions & ~3u) | ((runtime->party_dir + 2) & 3);
         worm->aspect[0] |= 0x80u;
         if (!csb_v22_gl_viewport_draw(
-                &viewport, profile, runtime, initial_palette,
+                &viewport, profile, runtime, worm_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
