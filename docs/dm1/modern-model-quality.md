@@ -48,7 +48,7 @@ for each score in the assessment files.
 
 ## Assessments
 
-This report covers 27 creature meshes and 76 static object imports. 103 assessments have no pending criteria. 0 have earned 100 points.
+This report covers 27 creature meshes and 80 static object imports. 103 assessments have no pending criteria. 0 have earned 100 points.
 The [object inventory](modern-object-quality.md) lists unmodeled source
 identities and procedural scene paths outside the import catalogue.
 
@@ -125,6 +125,8 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-00-display Compass | object | 12 | 9 | 8 | 8 | 11 | 7 | 4 | 59 |
 | object-10-01-display Waterskin | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
 | object-10-02-display Amulet | object | 12 | 9 | 8 | 8 | 12 | 9 | 4 | 62 |
+| object-10-04-floor Ashes | object | 12 | 9 | 8 | 8 | — | — | — | 37–87 |
+| object-10-05-floor Bones | object | 12 | 9 | 8 | 8 | — | — | — | 37–87 |
 | object-10-06-display SAR coin | object | 12 | 9 | 8 | 8 | 7 | 8 | 3 | 55 |
 | object-10-07-display Silver coin | object | 12 | 9 | 8 | 8 | 7 | 9 | 3 | 56 |
 | object-10-08-display Gold coin | object | 12 | 9 | 8 | 8 | 7 | 9 | 3 | 56 |
@@ -156,6 +158,8 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-45-floor Rope, floor | object | 12 | 9 | 8 | 8 | 13 | 11 | 5 | 66 |
 | object-10-46-floor Rabbit's foot | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-10-47-display Corbamite | object | 12 | 9 | 8 | 8 | 10 | 10 | 2 | 59 |
+| object-10-48-floor Choker | object | 12 | 9 | 8 | 8 | — | — | — | 37–87 |
+| object-10-49-floor Lock Picks | object | 12 | 9 | 8 | 8 | — | — | — | 37–87 |
 | object-10-50-floor Magnifier | object | 12 | 9 | 8 | 8 | 10 | 10 | 3 | 60 |
 
 ## Evidence
