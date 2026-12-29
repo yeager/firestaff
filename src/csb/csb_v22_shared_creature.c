@@ -1422,8 +1422,35 @@ static int vexirk_profile(DM1ModernCreatureMesh *mesh)
 {
     const float unit = 1.8f/49;
     if (mesh->vertexCount != 4055 || mesh->indexCount != 23994) return 0;
+    /* Recover the import scale from the two fixed robe caps. Their
+     * source heights are 369 and 10895 in Bob's 1/8192 units. This also
+     * handles the different height normalization when the arms cast. */
+    const float import_scale = (mesh->vertices[2294].y - mesh->vertices[1693].y) *
+                               (8192.0f / 10526.0f);
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = mesh->vertices + i;
+        /* The shared robe shifts its waist and rear train for the DM1
+         * profile. Undo those offsets in the F31 side frame before fitting
+         * its original 29-column silhouette. The first 12 rings have 50
+         * samples each, followed by the cap and five eight-point sash rings. */
+        if (i >= 1694 && i < 2295) {
+            static const float z[] = {0.06f,0.088f,0.137f,0.221f,0.355f,0.51f,
+                0.651f,0.775f,0.877f,1.003f,1.12f,1.219f};
+            unsigned ring = (i-1694)/50, sample = (i-1694)%50;
+            if (ring < 12) {
+                float waist = -0.052f*fmaxf(0, 1-fabsf(z[ring]-0.60f)/0.48f);
+                float train = 0;
+                if (ring == 2) {
+                    float rear = fmaxf(0, sinf(6.28318530718f*sample/50));
+                    train = 0.025f*rear*rear*rear;
+                }
+                v->z += import_scale*(waist+train);
+            }
+        } else if (i >= 2295 && i < 2335) {
+            static const float z[] = {0.105f,0.345f,0.65f,0.971f,1.261f};
+            float waist = -0.052f*fmaxf(0, 1-fabsf(z[(i-2295)/8]-0.60f)/0.48f);
+            v->z += import_scale*waist;
+        }
         float x = v->z/unit, row = 49 - v->y/unit;
         float depth, y = row;
         if (i < 1693 || (i >= 3545 && i < 3723)) {
