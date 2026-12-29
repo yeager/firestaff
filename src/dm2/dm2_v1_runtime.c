@@ -28229,6 +28229,7 @@ typedef struct {
     DM2_V1_RuntimeState *runtime;
     int failed;
     int light_recalc_pending;
+    int16_t light_delta;
 } DM2_RuntimeClickItemSlotContext;
 
 static int dm2_runtime_click_item_slot_apply_bonus(
@@ -28247,7 +28248,8 @@ static int dm2_runtime_click_item_slot_apply_bonus(
     if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
             &rt->source_party.hero[hero_index], (int16_t)hero_index, item,
             slot, mode, &rt->record_pools, loader, &receipt)) return 0;
-    if (receipt.light_bonus_recalc) click->light_recalc_pending = 1;
+    click->light_delta = (int16_t)(click->light_delta + receipt.light_w00_delta);
+    if (receipt.light_recalc_count) click->light_recalc_pending = 1;
     dm2_runtime_copy_source_hero_to_snapshot(
         &rt->session_snapshot, hero_index, &rt->source_party.hero[hero_index]);
     return 1;
@@ -28527,13 +28529,6 @@ int dm2_v1_runtime_click_item_slot(
     scene_light_before = rt->gdat_scene_light_receipt;
     c_light_before = rt->c_light_receipt;
     dm2_v1_click_item_slot(source_slot_index, &callbacks, &context, &receipt);
-    if (!context.failed && context.light_recalc_pending &&
-        rt->c_light_map_descriptor.dynamic_light &&
-        !dm2_runtime_recalc_dynamic_light(
-            rt, rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
-            rt->gdat_scene_highest_light_level)) {
-        context.failed = 1;
-    }
     if (context.failed) {
         rt->source_party = party_before;
         rt->session_snapshot = session_before;
@@ -28547,6 +28542,15 @@ int dm2_v1_runtime_click_item_slot(
         return 0;
     }
     valid = receipt.handled && receipt.item_swapped;
+    if (valid) {
+        /* SKULLWIN/c_item.cpp:88-93,194-204 applies the light contribution
+         * during PROCESS_ITEM_BONUS. Publish the combined delta only after
+         * the click transaction succeeds, then request the source light walk. */
+        dm2_runtime_set_source_light(rt, (int16_t)(
+            rt->source_light_level + context.light_delta));
+        if (context.light_recalc_pending)
+            rt->light_check_pending = 1;
+    }
     if (valid && out_receipt) *out_receipt = receipt;
     return valid;
 }

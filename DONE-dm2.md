@@ -5436,3 +5436,10 @@ succeed. SKULLWIN/c_item.cpp:88-93 and 194-204 identify the two light triggers.
 A seeded retail-media test verifies a light-checking item moves from the pouch
 to the hand and schedules the check. It does not prove a matched DOS light
 walk or natural command selection.
+
+Inventory clicks now accumulate source light contributions across the
+removal and equip callbacks and publish them after a successful swap.
+Light-check requests use the same runtime tick path as hand EQUIP.
+The seeded DOS fixture checks the hand-to-cursor and return ownership
+transitions and the pending light check. A nonzero light contribution
+and matched original lighting still need independent verification.
