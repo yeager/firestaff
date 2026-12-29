@@ -2,14 +2,13 @@
 
 #include "dm2_v1_door_mechanics.h"
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_weather_gdat.h"
 
 
 
 
 #include <limits.h>
 #include <string.h>
-
-#define DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE 16u
 
 static uint32_t hash_bytes(uint32_t hash, const uint8_t *bytes, size_t size)
 {
@@ -812,26 +811,11 @@ static int load_door_local_palette(const DM2_V1_AssetLoader *loader,
                                    uint8_t out_palette16[16],
                                    uint32_t *out_hash)
 {
-    const uint8_t *raw;
-    size_t raw_size = 0u;
-
-    if (out_hash) *out_hash = 0u;
-    if (!out_palette16) return 0;
-    memset(out_palette16, 0, DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE);
-    raw = dm2_v1_asset_load_typed_sized(
-        loader, category, index, DM2_GDAT_ENTRY_TYPE_IMAGE, field, &raw_size);
-    if (!raw || raw_size < DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE) {
-        return 0;
-    }
-    memcpy(out_palette16,
-           raw + raw_size - DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE,
-           DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE);
-    if (out_hash) {
-        *out_hash = hash_bytes(2166136261u, out_palette16,
-                               DM2_V1_GDAT_DOOR_LOCAL_PALETTE_SIZE);
-        return *out_hash != 0u;
-    }
-    return 1;
+    /* QUERY_GDAT_IMAGE_LOCALPAL has no local table for 8-bit images.
+     * Their pixels address the screen palette directly. Use the shared
+     * source-aware reader for C4, C8 and physical-palette editions. */
+    return dm2_v1_asset_load_image_local_palette(
+        loader, category, index, field, out_palette16, out_hash);
 }
 
 static int source_raw_index(const DM2_V1_AssetLoader *loader,

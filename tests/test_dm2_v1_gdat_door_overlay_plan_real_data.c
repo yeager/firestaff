@@ -893,6 +893,10 @@ int main(void)
             DM2_V1_DoorRenderPlan live = {0};
             DM2_V1_GdatDoorOverlayM11CommandPlan commands = {0};
             const DM2_V1_GdatDoorOverlayM11Command *top = NULL;
+            DM2_V1_GdatImageMetadata metadata;
+            if (!dm2_v1_asset_load_image_metadata(&loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
+                    DM2_V1_VIEWPORT_GFX_WALL_DEFAULT_GRAPHICSSET, tops[i].field,
+                    &metadata) || metadata.bits_per_pixel != 8u) goto fail;
             memset(framebuffer, 0, sizeof(framebuffer));
             dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
             viewport.squares[tops[i].square].flags = DM2_SQF_HAS_DOOR;
@@ -917,6 +921,12 @@ int main(void)
                 !top->rect_width || !top->rect_height) {
                 dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
                 goto fail;
+            }
+            for (unsigned color = 0; color < 16u; ++color) {
+                if (top->palette16[color] != color) {
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
             }
             dm2_v1_viewport_set_gdat_door_overlay_material_plan(&viewport, &commands);
             dm2_v1_render_doors(&viewport);

@@ -6173,3 +6173,5 @@ frame placement and same-pass occlusion with matched DOS emulator captures.
 Verify the player-tile pre-panel frame pass against matched DOS captures.
 Verify initial and final frame passes against matched DOS captures, including
 static object occlusion and moving-view lighting.
+Verify direct 256-color door lighting across all indices against the source
+palette transform and matched DOS captures.

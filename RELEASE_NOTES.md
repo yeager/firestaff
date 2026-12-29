@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM2 preserves direct palette indices in 8-bit door graphics.
 - DM2 draws the source-selected upper door frames at their original positions.
 - DM2 draws the player-tile door jambs and button before its panel.
 - DM2 draws rear door jambs over panels and validates each door's

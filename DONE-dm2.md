@@ -5481,3 +5481,8 @@ pre-panel and post-panel flags.
 
 The DOS GDAT fixture also checks overlapping center D1/D2 top-frame and
 panel pixels, excluding side-jamb rectangles, to verify panel precedence.
+
+Door materials now use the shared source-aware image palette reader.
+The DOS GDAT fixture verifies that all six 8-bit top frames retain identity
+indices instead of interpreting the end of the image as a local palette.
+The focused door suite passes 20 tests.
