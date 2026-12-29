@@ -83652,6 +83652,16 @@ target_link_libraries(test_dm1_modern_creature_motion PRIVATE
 add_test(NAME dm1_modern_creature_motion COMMAND test_dm1_modern_creature_motion)
 set_tests_properties(dm1_modern_creature_motion PROPERTIES
     LABELS "dm1;pc34;modern;render")
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL "3.10")
+    add_dependencies(test_dm1_modern_creature_motion dump_dm1_creature_pose)
+    add_test(NAME dm1_modern_creature_bindings
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_creature_rig_bindings.py"
+            "$<TARGET_FILE:dump_dm1_creature_pose>"
+            --glbs "${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/creatures/modern3d/generated-rigs")
+    set_tests_properties(dm1_modern_creature_bindings PROPERTIES
+        LABELS "dm1;pc34;modern;render")
+endif()
 add_executable(test_csb_v22_shared_creature
     tests/test_csb_v22_shared_creature.c src/csb/csb_v22_shared_creature.c)
 target_link_libraries(test_csb_v22_shared_creature PRIVATE
