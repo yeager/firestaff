@@ -949,7 +949,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
-        {13, 623, 64, 96, 2, 0, 75}, {13, 624, 111, 93, 3, 0, 69},
+        {13, 623, 64, 96, 2, 0, 75}, {13, 624, 111, 93, 3, 0, 70},
         {13, 625, 64, 96, 0, 0, 75}, {13, 626, 64, 90, 2, 1, 83},
         {14, 630, 64, 56, 2, 1, 84},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 79},
@@ -1158,6 +1158,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     wing_tips += y < 7 && projected != clear && source != clear;
                     wing_gap += y < 4 && x >= 47 && x <= 51 && projected != clear;
                     fin += y >= 52 && y <= 67 && x <= 28 && projected == 4 && source == 4;
+                    /* The two gold arcs end before the green jaw. */
+                    lip += source == 3 && projected == 3;
+                    mouth_hits += x >= 90 && projected == 11;
                 }
                 /* F31 paints a long floor shadow under G635-638.
                  * Estimate body coverage independently of that shadow
@@ -1214,34 +1217,37 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             }
         }
         if (type == 13) {
-            /* All poses need both wing tones. The profile lacks two
-             * original inks while the other poses use the full set. */
+            /* All four poses use their complete original palettes. */
             printf("CSB Couatl G%d: overlap=%d/%d colors=%04x/%04x white=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, white);
-            if ((mesh_colors & ~source_colors) || (mesh_colors & 0x4010) != 0x4010 ||
+            if (mesh_colors != source_colors || (mesh_colors & 0x4010) != 0x4010 ||
                 (attack && white < 40)) goto done;
             if (item == 623) {
                 printf("CSB G623 high wing=%d cyan=%d blue=%d lip=%d tongue=%d\n",
                        wing_tips, cyan, blue, lip, red);
-                if (mesh_colors != source_colors || wing_tips < 225 ||
+                if (wing_tips < 225 ||
                     cyan < 220 || blue < 175 || lip != 2 || red < 4) goto done;
             }
             if (item == 625) {
                 printf("CSB G625 gap=%d cyan=%d blue=%d black=%d yellow=%d\n",
                        wing_gap, cyan, blue, dark, yellow_hits);
-                if (mesh_colors != source_colors || wing_gap || cyan < 455 ||
+                if (wing_gap || cyan < 455 ||
                     blue < 100 || dark < 240 || yellow_hits < 20) goto done;
             }
             if (item == 626) {
                 printf("CSB G626 cheeks=%d teeth=%d tongue=%d cyan=%d blue=%d\n",
                        lip, sclera, red, cyan, blue);
-                if (mesh_colors != source_colors || lip < 25 || sclera < 19 ||
+                if (lip < 25 || sclera < 19 ||
                     red < 30 || cyan < 245 || blue < 16) goto done;
             }
             if (item == 624) {
                 printf("CSB G624 tips=%d gap=%d cyan_fin=%d blue=%d\n",
                        wing_tips, wing_gap, fin, blue);
-                if (wing_tips < 140 || wing_gap || fin < 70 || blue < 340) goto done;
+                printf("CSB G624 glints=%d lip=%d grey=%d black=%d gold=%d jaw=%d\n",
+                       sclera, lip, ash, dark, yellow_hits, mouth_hits);
+                if (wing_tips < 140 || wing_gap || fin < 70 || blue < 340 ||
+                    sclera != 4 || lip != 1 || ash < 6 || dark < 180 ||
+                    yellow_hits < 50 || mouth_hits) goto done;
             }
         } else if (type == 14) {
             /* F31E/J G630 has 401 yellow samples above the waist,

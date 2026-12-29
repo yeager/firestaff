@@ -49,6 +49,18 @@ def hinge(o,u,v,a,b) = (disp(o,u,a),disp(o,v,b))
 near_wing = hinge((77.5,31,1.67),(0.0075,0.14,0.085),(0.036571,0.170281,-0.156734),0,0)
 far_wing = hinge((77.5,31,-1.67),(-0.25,-0.08,0.09),(0.074758,-0.169354,0.145363),0,0)
 tail_fin = hinge((20.7,64,-9.2),(0,0.07,0.535),(0.02,0.05,-0.555),sections[0][0],sections[0][1])
+# G624 closes the green jaws over the teeth and tongue. The snout
+# reaches column 110, with the nostril below the tip of the brow.
+side_snout = hinge((96.5,30,0),(0.4,-0.05,0),(0.069,0.05,0),0.085,0.4)
+side_nose = hinge((96.5,30,0),(0.4,-0.05,0),(0.069,0.05,0),-0.915,1.7)
+side_jaw = hinge((96.5,34,0),(0.31,0,0),(-0.045,0.04,0),0.35,-0.3)
+# The dark centre sits above the whites, visible at the two ends.
+side_socket = hinge((96,30,0),(-0.2,0,0),(0.17,-0.22,0),0.55,1.125)
+side_eye = hinge((96,30,0),(2.02,0,0),(0.52,-0.22,0),-0.48,1.155)
+side_teeth = hinge((96.5,32,0),(0.16,0,0),(0.04,-0.61,0),0.1,-0.12)
+side_tongue = hinge((96,32,0),(-0.34,0,0),(0,-0.6,0),0,0)
+# Scale both nostrils, eyes and teeth about the centre plane.
+side_depth = [1,1,1,1,1.48,1,1.055,0.56,1,1.028]
 def shift(q,w) = w[0]*q[0]+w[1]*q[1]+w[2]*q[2]+w[3]
 def feather(q,m) = (q[0]+shift(q,m[0]),q[1]+shift(q,m[1]),q[2])
 
@@ -95,6 +107,7 @@ bite_teeth = hinge((33.7,29,0),(-0.27,0,0),(0,0.14,0),0.7,1.45)
 bite_throat = hinge((33.7,17,28),(0.24,0.062,-0.0124),(-0.057537,0.16,-0.038977),0.8,2.1)
 print(sections)
 print([bite_left,bite_right,bite_fin,bite_head,bite_tongue,bite_fork,bite_fangs,bite_teeth,bite_throat] if hit else
-    ([near_wing,far_wing,tail_fin] if s<0 else
+    ([near_wing,far_wing,tail_fin,side_snout,side_nose,side_jaw,side_socket,side_teeth,side_tongue,side_eye] if s<0 else
     ([rear_right,rear_left,rear_fin,rear_head] if s>0 else
     [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)])))
+print(side_depth if s<0 else [])

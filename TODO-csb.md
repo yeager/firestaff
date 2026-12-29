@@ -4258,7 +4258,9 @@ is bound. The legacy fallback still rejects wall Things without that layout.
 Compare a moving and biting C13 with matched F31 emulator frames. On
 MINI map 5 use the placed Couatl at (26,22) and the wall beside (27,6).
 Check the G623 tongue, grey scale marks and wing angle as the Couatl
-turns. Verify G624 wing clearance, palette and shadow. From (26,23)
+turns. Verify G624 wing clearance, palette and shadow. Track the
+closed jaw and two glints through side turns from (25,22,E) and
+(27,22,W), including the approach to a bite. From (26,23)
 facing north compare the G625 raised wings, dark bands around the two
 tight bends and the painted wing shadow against a moving emulator
 reference. Use the placed group for spacing checks because the C07

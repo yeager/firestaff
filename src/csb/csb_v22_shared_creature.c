@@ -217,8 +217,19 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
     }
     for (unsigned i = DM1_MODERN_COUATL_COIL; i < mesh->vertexCount; ++i) {
         int joint = couatl_joint(i);
-        if (joint < 0) {
-            if (side) continue;
+        if (side && joint < 0) {
+            /* G624 keeps the closed mouth behind the lips. The
+             * socket follows the eye, the palate follows the snout. */
+            if (i < 1127) joint = 8; /* tongue and fork */
+            else if (i < 1211) joint = 9; /* eyes */
+            else if (i >= 1727 && i < 1811) joint = 6; /* sockets */
+            else if (i < 1339 || (i >= 2674 && i < 2722)) joint = 7;
+            else if (i >= 1811 && i < 1895) joint = 4; /* nostrils */
+            else if ((i >= 1895 && i < 2057) || (i >= 2141 && i < 2183)) joint = 5;
+            else if ((i >= 1501 && i < 1663) || (i >= 2099 && i < 2141) ||
+                     i >= 2722) joint = 3;
+            else continue;
+        } else if (joint < 0) {
             /* Both frontal poses use separate tongue and fork pieces. */
             joint = rear ? 3 : i < 1082 ? 4 : i < 1127 ? 5 : 3;
             if (attack && i >= 1211 && i < 1259) joint = 6; /* upper fangs */
@@ -232,17 +243,16 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         const float *a = joints[joint][0], *b = joints[joint][1];
         *axis += sign*column*(a[0]*x + a[1]*y + a[2]*z + a[3]);
         v->y -= row*(b[0]*x + b[1]*y + b[2]*z + b[3]);
+        if (side) v->x *= couatl_depth[joint];
     }
     /* Rebuild area-weighted normals on the moved Bob parts.
-     * Each part has its own indices. G624 keeps the original head. */
+     * Each part has its own indices. */
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         DM1ModernCreatureVertex *v = mesh->vertices + i;
-        if (!side || i < DM1_MODERN_COUATL_COIL || couatl_joint(i) >= 0)
-            v->nx = v->ny = v->nz = 0;
+        v->nx = v->ny = v->nz = 0;
     }
     for (unsigned i = 0; i < mesh->indexCount; i += 3) {
         unsigned first = mesh->indices[i];
-        if (side && first >= DM1_MODERN_COUATL_COIL && couatl_joint(first) < 0) continue;
         DM1ModernCreatureVertex *a = mesh->vertices + first;
         DM1ModernCreatureVertex *b = mesh->vertices + mesh->indices[i+1];
         DM1ModernCreatureVertex *c = mesh->vertices + mesh->indices[i+2];
@@ -257,7 +267,6 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         }
     }
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
-        if (side && i >= DM1_MODERN_COUATL_COIL && couatl_joint(i) < 0) continue;
         DM1ModernCreatureVertex *v = mesh->vertices + i;
         float len = sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
         if (!(len > 0)) return 0;
@@ -305,6 +314,35 @@ static unsigned couatl_rear_slot(unsigned i, const DM1ModernCreatureVertex *v)
     return 1; /* coverts */
 }
 
+/* G624 shows two gold arcs, one under the wings and the shorter one
+ * on the low loop. Between them the black bands turn with the spine.
+ * Each section of the shared Bob tube has sixteen samples. */
+static unsigned couatl_profile_scale(unsigned ring, unsigned edge)
+{
+    if (ring >= 47 && edge >= (ring >= 52 && ring <= 56 ? 5u : 6u) && edge <= 10)
+        return ring % 4 == 0 ? 10 : 7;
+    if (ring >= 16 && ring <= 25 && edge >= (ring < 19 ? 8u : 9u) && edge <= 14)
+        return ring % 5 == 0 ? 10 : 7;
+
+    /* The outer bend darkens into a stripe with a scalloped edge.
+     * Light green scales follow the inner edge. */
+    unsigned phase = ring % 6;
+    if (ring >= 28 && ring < 50) {
+        if (ring >= 32 && edge <= (phase < 3 ? 3u : 4u))
+            return edge == 2 && phase < 2 ? 9 : 2;
+        if (ring >= 37 && edge == 5 && phase == 4) return 11;
+        if (edge == 5 && phase < 2) return 8;
+        if (edge == 8 || (edge == 7 && phase < 2)) return 9;
+    } else if (ring < 28) {
+        if (ring >= 20 && ring <= 24 && edge == 7 && !(ring % 2)) return 11;
+        if (edge == 6 && phase < 3) return 8;
+        if (edge == 5 || (ring < 16 && edge < 3)) return 2;
+    } else if (ring == 57 || ring == 58) {
+        return edge == 3 ? 8 : 9;
+    }
+    return 0;
+}
+
 /* Bob part boundaries are checked by bake_dm1_bob_creatures.py for
  * 13-couatl.pipe. Keep each triangle inside one CSB palette tile. */
 static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
@@ -318,6 +356,7 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
         /* G626 turns the gold belly towards the party on the rising
          * arch. The returning loop keeps its green scales. */
         const unsigned ring = index / 16;
+        if (delta == 3) return couatl_profile_scale(ring, index % 16);
         int raised = attack && ring >= 25 && ring < 56;
         float underside = -0.86f;
         if (front) {
@@ -334,6 +373,17 @@ static unsigned couatl_slot(const DM1ModernCreatureMesh *mesh, unsigned i,
         /* G623 has 58 grey marks on the scales. */
         if (front && patch == 2 && !(ring % 2)) return 11;
         return patch == 0 ? 9 : patch == 1 && ring%2 ? 8 : 0;
+    }
+    if (delta == 3) {
+        /* The two white glints frame a dark pupil in G624. The lower
+         * jaw is dark green. A grey cheek borders the brown lip. */
+        if (index >= 1895 && index < 2057) return v->ny < -0.7f ? 2 : 9;
+        if (index >= 2722 && index < 2782) {
+            unsigned ridge = (index-2722)%30;
+            if (ridge >= 18 && ridge < 24 && v->ny < -0.3f) return 5;
+            if (ridge < 12 && v->ny < 0.7f) return 11;
+        }
+        if (index >= 1663 && index < 1727) return v->ny > 0 ? 0 : 9;
     }
     if (index < 1127) return delta == 2 ? 6 : 2; /* forked tongue */
     if (index < 1339 || (index >= 2674 && index < 2722)) return 4;

@@ -298,7 +298,7 @@ int main(void)
                     const int pose = direction == 2 && attack ? 4 : direction;
                     const float unit = type == 23 ? 0.99f/97 : type == 13 ? 0.99f/96 : 0.9f/82;
                     float top = 0, bottom = 1, left = 0, right = 0;
-                    int near_tip = 0, far_tip = 0, fin = 0;
+                    int near_tip = 0, far_tip = 0, fin = 0, snout = 0;
                     int high_wing = 0, low_wing = 0, tongue = 0, rear_head = 0;
                     int upper_fixed = 0, upper_finger = 0, lower_fixed = 0, lower_finger = 0;
                     unsigned planted = 0;
@@ -339,6 +339,9 @@ int main(void)
                             near_tip += row < 4 && x < 46 && v[2] > 0;
                             far_tip += row < 4 && x >= 52 && v[2] < -5*unit;
                             fin += x > 18 && x < 27 && row > 50 && row < 56;
+                            /* G624 reaches the right edge with a closed
+                             * snout. The fork alone is too thin here. */
+                            snout += x > 107 && row < 33 && fabsf(v[2]) > 4*unit;
                         }
                         bottom = fminf(bottom, v[1]);
                         left = fminf(left, v[0]);
@@ -444,7 +447,7 @@ int main(void)
                         check_couatl_coil(vertices, count);
                     }
                     if (type == 13 && (direction & 1))
-                        assert(near_tip > 100 && far_tip > 100 && fin > 30);
+                        assert(near_tip > 100 && far_tip > 100 && fin > 30 && snout > 450);
                     if (fitted) {
                         const int shadow[] = {0, 5, 9, 5, 5};
                         const int widths[] = {64, 64, 54, 64, 59};

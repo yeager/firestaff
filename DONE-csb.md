@@ -11529,6 +11529,33 @@ only from the two sides. Setting its attack bit changed only the front.
 The close view from the east still crops the lower loop at the screen
 edge. Moving encounters and matched emulator frames remain open.
 
+## CSB Modern Couatl G624 closed jaws and scales
+
+The CSB Bob guide now fits the upper and lower jaws separately over
+the teeth and fork. The nostril follows the tip of the snout and two
+white glints flank the pupil. The green jaw replaces 43 projected
+yellow pixels. Gold runs along the belly under the wings and the low
+loop, with a dark stripe between the bends. The shared DM1 model and
+the CSB front, rear and bite packets are unchanged.
+
+With the F31E/J G624 indices above, overlap at x ≥ 90 and y < 41 rose
+from 181/225 to 203/224. Full silhouette overlap rose from 2665/3798
+to 2687/3797. Exact ink matches rose from 1,202 to 1,425. The palette
+mask changed from `ecf1` to `fcf9`, matching the original. All four
+white samples and the brown lip mark coincide. Gold hits rose from
+13 to 56 of 97, grey from 0 to 8 of 26. Base green hits fell from
+639 to 588 of 984. The stripe is an approximation and the lower
+shadow is still included in the original silhouette.
+
+Strict Bob export repeated byte for byte. Offline checks found all 56
+pieces connected and no self-intersections within pieces. GCC and
+Clang produced identical packets for all eight direction and attack
+combinations. The original GL probe passed F31E/J with default and
+software GL. Controlled 3840 by 2160 views from (25,22,E) and
+(27,22,W) matched across editions for each driver. The latter view
+still crops the lower loop. The check used fixed cameras on MINI map
+5 with the original palette owners and placed group `108c`.
+
 ## CSB Modern Couatl G625 rear pose
 
 ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5313-5331,5356-5359
