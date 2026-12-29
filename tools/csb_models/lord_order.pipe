@@ -1,31 +1,46 @@
-# CSB Modern Lord Order. The robe, face and trim are an original
-# interpretation of the shared Grey Lord silhouette.
-_robe = cone(0.31, 0.18, 0.58, segs=10) | move(0, 0, 0.31)
+# CSB Modern Lord Order. F31E/J G669 is transparent. The face and
+# drapery are inferred from the shared Grey Lord silhouette.
+# Eight pleats ease into the waist. Keep the original hem depth.
+def pleats(z,r,d,a) = [((r+d*cos(8*t+a))*cos(t), (r+d*cos(8*t+a))*sin(t), z)
+                       for t in [2*pi*i/32 for i in range(32)]]
+_robe = loft([[(0, 0, 0.023)], pleats(0.31-0.58/2, 0.31*sin(3*2*pi/10)-0.019, 0.019, 0),
+              pleats(0.07, 0.266, 0.015, 0), pleats(0.235, 0.222, 0.022, 0.32),
+              pleats(0.49, 0.183, 0.006, 0),
+              pleats(0.60, 0.112, 0.004, 0), [(0, 0, 0.62)]])
 _chest = icosphere(1, 1) | scale(0.23, 0.14, 0.25) | move(0, 0, 0.67)
 _arms = join([tube([(s*0.17, 0, 0.73), (s*0.28, 0, 0.57),
                        (s*0.36, -0.04, 0.47)], [0.095, 0.08, 0.075], segs=6)
               for s in (-1, 1)])
 _hood = icosphere(1, 1) | scale(0.15, 0.14, 0.17) | move(0, 0.015, 0.91)
-_beard = cone(0.018, 0.075, 0.15, segs=8) | scale(1, 0.55, 1) | move(0, -0.115, 0.78)
-_shoulder = join([icosphere(1, 0) | scale(0.11, 0.12, 0.07) |
+_beard = join([tube([(s*0.04, -0.125, 0.865), (s*0.035, -0.143, 0.821),
+                     (s*0.022, -0.154, 0.763), (s*0.012, -0.151, 0.70+0.03*abs(s))],
+                    [0.026, 0.032, 0.021, 0.004], segs=6) for s in (-1, 0, 1)])
+_shoulder = join([revolve([(0,-0.064), (0.105,-0.038), (0.109,0.008),
+                           (0.076,0.048), (0,0.067)], segs=8) | scale(1,1.1,1) |
                   move(s*0.19, 0, 0.76) for s in (-1, 1)])
-_folds = join([tube([(0.15*cos(a), 0.15*sin(a), 0.53),
-                            (0.22*cos(a), 0.22*sin(a), 0.29),
-                            (0.29*cos(a), 0.29*sin(a), 0.06)],
-                           [0.012, 0.016, 0.019], segs=5)
-               for a in [2*pi*i/10 for i in range(10)]])
-robe = join(_robe, _chest, _arms, _hood, _beard, _shoulder, _folds) | mat("order_robe", color="#c7c4b8")
-face = join(
-  icosphere(1, 1) | scale(0.092, 0.048, 0.105) | move(0, -0.109, 0.91),
-  icosphere(1, 0) | scale(0.025, 0.045, 0.04) | move(0, -0.15, 0.905)
-) | mat("order_face", color="#8f603c")
+robe = join(_robe, _chest, _arms, _hood, _beard, _shoulder) | mat("order_robe", color="#c7c4b8")
+# Shape the jaw, cheeks, recessed eye line and brow as separate cross sections.
+def oval(z,y,w,d) = [(w*cos(t), y+d*sin(t), z) for t in [2*pi*i/12 for i in range(12)]]
+_head = loft([[(0, -0.12, 0.811)], oval(0.841, -0.12, 0.053, 0.039),
+              oval(0.882, -0.114, 0.074, 0.046), oval(0.912, -0.113, 0.09, 0.05),
+              oval(0.937, -0.109, 0.088, 0.045), oval(0.961, -0.108, 0.089, 0.054),
+              oval(0.991, -0.096, 0.072, 0.04), [(0, -0.09, 1.015)]])
+_nose = loft([[(0, -0.16, 0.881)], oval(0.895, -0.168, 0.024, 0.022),
+              oval(0.908, -0.17, 0.018, 0.024), oval(0.948, -0.151, 0.013, 0.016),
+              [(0, -0.147, 0.968)]])
+_brows = join([tube([(s*0.01, -0.156, 0.951), (s*0.043, -0.152, 0.96),
+                     (s*0.078, -0.129, 0.954)], [0.009, 0.011, 0.004], segs=6)
+               for s in (-1, 1)])
+_mouth = tube([(-0.032, -0.153, 0.866), (0, -0.163, 0.873), (0.032, -0.153, 0.866)],
+              [0.003, 0.006, 0.003], segs=6)
+face = join(_head, _nose, _brows, _mouth) | mat("order_face", color="#8f603c")
 trim = join(
-  torus(0.19, 0.025, segs=10, rings=6) | scale(1, 0.8, 1) | move(0, 0, 0.49),
-  torus(0.27, 0.015, segs=10, rings=6) | move(0, 0, 0.07),
+  torus(0.19, 0.018, segs=16, rings=5) | move(0, 0, 0.49),
+  torus(0.279, 0.011, segs=16, rings=5) | move(0, 0, 0.07),
   torus(0.11, 0.015, segs=10, rings=6) | move(0, 0, 0.99),
-  tube([(0, -0.14, 0.74), (0, -0.16, 0.53), (0, -0.21, 0.29),
+  tube([(0, -0.145, 0.74), (0, -0.178, 0.53), (0, -0.232, 0.29),
         (0, -0.28, 0.07)], [0.012, 0.014, 0.014, 0.012], segs=5),
   [icosphere(1, 0) | scale(0.066) | move(s*0.37, -0.04, 0.45) for s in (-1, 1)]
 ) | mat("order_gold", color="#c09a45", metallic=0.45)
 eyes = join([icosphere(1, 0) | scale(0.019, 0.012, 0.013) |
-             move(s*0.039, -0.158, 0.938) for s in (-1, 1)]) | mat("order_eyes", color="#35291d")
+             move(s*0.039, -0.150, 0.936) for s in (-1, 1)]) | mat("order_eyes", color="#35291d")

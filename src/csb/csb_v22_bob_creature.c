@@ -512,7 +512,8 @@ int csb_v22_bob_creature_build(
             view_max = fmaxf(view_max, x);
         }
     memset(&candidate, 0, sizeof(candidate));
-    int smooth_surface = creature_type == 10 || creature_type == 18 || zytaz;
+    int smooth_surface = creature_type == 10 || creature_type == 18 ||
+                         creature_type == 25 || zytaz;
     if (smooth_surface) {
         /* Accumulate area-weighted normals at shared Bob vertices. Separate
          * objects keep their own indices, so band edges remain separate. */

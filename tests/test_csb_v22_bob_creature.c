@@ -21,7 +21,8 @@ int main(void)
                 palette, rgba, sizeof(rgba), NULL, 0, 0, 0, mesh));
             assert(mesh->quad_count > 100 &&
                    mesh->quad_count <= CSB_V22_MUMMY_MESH_MAX_QUADS);
-            assert(mesh->smooth_normals == (types[t] == 10 || types[t] == 18));
+            assert(mesh->smooth_normals == (types[t] == 10 || types[t] == 18 ||
+                                             types[t] == 25));
             for (int i = 0; i < CSB_V22_BOB_TEXTURE_WIDTH *
                                 CSB_V22_BOB_TEXTURE_HEIGHT; ++i)
                 assert(rgba[4*i+3] == 255);
@@ -46,10 +47,19 @@ int main(void)
                 }
             }
             if (direction == 1) {
-                assert(fabsf(mesh->quads[0].vertices[0].z -
-                             previous->quads[0].vertices[0].z) > 0.0001f ||
-                       fabsf(mesh->quads[0].vertices[0].x -
-                             previous->quads[0].vertices[0].x) > 0.0001f);
+                int moved = 0;
+                int common = mesh->quad_count < previous->quad_count
+                    ? mesh->quad_count : previous->quad_count;
+                if (types[t] == 25)
+                    assert(mesh->quad_count == previous->quad_count);
+                for (int q = 0; q < common; ++q)
+                    for (int k = 0; k < 4; ++k) {
+                        const CSB_V22_MummyMeshVertex *a = &mesh->quads[q].vertices[k];
+                        const CSB_V22_MummyMeshVertex *b = &previous->quads[q].vertices[k];
+                        moved += fabsf(a->x - b->x) > 0.0001f ||
+                                 fabsf(a->z - b->z) > 0.0001f;
+                    }
+                assert(moved > 0);
             }
             *previous = *mesh;
         }
