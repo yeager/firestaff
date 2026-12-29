@@ -581,6 +581,16 @@ int main(void){
     * hands rise from the waist and the arcs clear the hood. */
    CHECK(!asset&&a.vertexCount==4055&&a.indexCount==23994);
    CHECK(a.indexCount>DM1_MODERN_CREATURE_MAX_INDICES);
+   /* G628 leans the fitted waist forward of the lower hem. The
+    * first two 50-point rings stay planted while the train flares
+    * behind the third one. Bob's mirrored mantle ends at 1692. */
+   float hemDepth=0,waist=0;
+   for(unsigned j=0;j<50;j++){
+    hemDepth+=a.vertices[1694+j].z/50;
+    waist+=a.vertices[1994+j].z/50;
+   }
+   CHECK(fabsf(hemDepth)<0.02f&&waist>hemDepth+0.035f);
+   CHECK(a.vertices[1807].z< -0.5f);
    /* Both irises sit between the lids at rest. Each retreats behind
     * its luminous eye as the caster raises the hands in G630. */
    for(int side=0;side<2;side++){
