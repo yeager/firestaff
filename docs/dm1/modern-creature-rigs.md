@@ -106,3 +106,25 @@ before further binding work.
 | 24 | Red Dragon | 20 | 14.16% | 13.47% | 28.07% | 6.01e-07 |
 | 25 | Lord Order | 10 | 33.74% | 33.74% | 5.76% | 3.62e-07 |
 | 26 | Grey Lord | 10 | 33.14% | 33.14% | 6.84% | 3.61e-07 |
+
+## Compact native endpoint controls
+
+The [offline baker](../../tools/bake_dm1_rig_poses.py) uses the same
+binding order and weighted rigid fits as the GLB exporter. Run
+`python3 tools/bake_dm1_rig_poses.py "$dump" --check` to compare the
+tracked table or omit `--check` to regenerate it. Add
+`--report "$out/endpoints.md"` to measure the three skin-only errors
+against native displacement and the maximum coordinate error introduced
+by packing. The hash covers the binding definitions and the rest and
+endpoint positions used for fitting. Regenerate on the same host when
+checking byte identity because math-library rounding can differ.
+
+Each row holds the negative gait peak, positive gait peak and full
+strike. Divide quaternion XYZ by 32767 and recover the positive scalar
+from unit length. Divide pivot displacement by 8192. For each joint,
+rotate the rest vertex around its rest head, add the displacement,
+then blend using the vertex weights. These are absolute model-space
+controls. Applying them to an already posed mesh would duplicate the
+motion. The compact table excludes residual shapes. Across 569 joints
+at `5db4c7e2b17`, packing changed the fitted position by at most
+0.000103 model units. That bound describes quantization alone.
