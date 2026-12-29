@@ -686,6 +686,8 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
     if (ok) {
         int direct_ok = 1;
         static const unsigned distance_darkness[4] = {0u, 0u, 12u, 28u};
+        static const unsigned moving_darkness[4] = {0u, 0u, 5u, 19u};
+        for (unsigned moving = 0u; direct_ok && moving <= 1u; ++moving)
         for (unsigned route = 0u; direct_ok && route <= 12u; ++route)
         for (unsigned light = 0u; direct_ok && light <= 50u; light += 10u) {
             DM2_V1_GdatDoorOverlayM11CommandPlan doors = {0};
@@ -698,11 +700,12 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
             size_t conversion_size = 0u;
             const uint8_t *conversion;
             doors.commands[0].draw_distance = (uint8_t)distance;
+            doors.commands[0].movement_active = (uint8_t)moving;
             doors.commands[0].graphicsset_index = route >= 5u ? 5u : 1u;
             conversion = route ? dm2_v1_asset_load_typed_sized(loader,
                 DM2_GDAT_CATEGORY_GRAPHICSSET, doors.commands[0].graphicsset_index,
-                DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance, &conversion_size) : NULL;
-            if ((route >= 5u && distance && (!conversion || conversion_size != 256u)) ||
+                DM2_GDAT_ENTRY_TYPE_RAW7, (int)(distance + moving * 9u), &conversion_size) : NULL;
+            if ((!moving && route >= 5u && distance && (!conversion || conversion_size != 256u)) ||
                 (conversion && conversion_size != 256u)) direct_ok = 0;
             if (!dm2_v1_gdat_door_overlay_m11_command_plan_refresh_hash(&doors) ||
                 !dm2_v1_boot_gdat_door_overlay_apply_light_palette(
@@ -712,8 +715,9 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
             }
             for (unsigned color = 0u; color < 256u; ++color) {
                 unsigned expected = conversion ? conversion[color] : color;
-                unsigned darkness = route
-                    ? 64u - ((64u - distance_darkness[distance]) *
+                unsigned distance_light = moving ? moving_darkness[distance] : distance_darkness[distance];
+                unsigned darkness = route && !conversion
+                    ? 64u - ((64u - distance_light) *
                              (64u - light) / 64u) : light;
                 if (darkness) {
                     size_t pair = (size_t)table.tail_offset + expected * 2u;
@@ -743,6 +747,7 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
         }
         CHECK("PC C8 door lighting uses all 256 source indices at each distance", direct_ok);
         int local_ok = 1;
+        for (unsigned moving = 0u; local_ok && moving <= 1u; ++moving)
         for (unsigned distance = 0u; local_ok && distance < 4u; ++distance)
         for (unsigned style = 1u; local_ok && style <= 5u; style += 4u)
         for (unsigned kind = 0u; local_ok && kind < 5u; ++kind)
@@ -753,10 +758,11 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
             size_t size = 0u;
             const uint8_t *conversion = dm2_v1_asset_load_typed_sized(loader,
                 DM2_GDAT_CATEGORY_GRAPHICSSET, (int)style,
-                DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance, &size);
-            unsigned darkness = 64u - ((64u - distance_darkness[distance]) *
-                                        (64u - light) / 64u);
-            if ((style == 5u && distance && (!conversion || size != 256u)) ||
+                DM2_GDAT_ENTRY_TYPE_RAW7, (int)(distance + moving * 9u), &size);
+            unsigned distance_light = moving ? moving_darkness[distance] : distance_darkness[distance];
+            unsigned darkness = conversion ? light :
+                64u - ((64u - distance_light) * (64u - light) / 64u);
+            if ((!moving && style == 5u && distance && (!conversion || size != 256u)) ||
                 (conversion && size != 256u)) { local_ok = 0; break; }
             doors.command_count = 1u;
             doors.commands[0].kind = kind == 1u ? DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT
@@ -768,9 +774,11 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
                 doors.commands[0].rect_table_hash = 1u;
                 doors.commands[0].rect_row_hash = 1u;
                 conversion = NULL; /* DRAW_DUNGEON_GRAPHIC bypasses conversion. */
+                darkness = light;
             }
             doors.commands[0].graphicsset_index = (uint8_t)style;
             doors.commands[0].draw_distance = (uint8_t)distance;
+            doors.commands[0].movement_active = (uint8_t)moving;
             for (unsigned p = 0u; p < 16u; ++p) {
                 doors.commands[0].palette16[p] = (uint8_t)(p * 17u);
                 expected[p] = conversion ? conversion[p * 17u] : (uint8_t)(p * 17u);

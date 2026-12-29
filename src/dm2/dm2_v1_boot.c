@@ -8580,6 +8580,36 @@ int dm2_v1_boot_gdat_door_overlay_m11_command_plan(
         &gfx->loader, door_plan, out_plan);
 }
 
+/* SKULLWIN/c_querydb.cpp:2447-2473 selects a different distance table
+ * and GRAPHICSSET conversion field while the viewport is moving. */
+static int dm2_v1_boot_door_temp_light(
+    DM2_V1_BootGraphicsDat *gfx, const DM2_V1_GdatDoorOverlayM11Command *command,
+    uint8_t light, const uint8_t **conversion, uint8_t *darkness)
+{
+    static const uint8_t moving_distance_darkness[] = {0u, 0u, 5u, 19u, 36u};
+    uint8_t distance = (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
+                        command->kind == DM2_V1_GDAT_DOOR_BUTTON)
+        ? command->draw_distance : 0u;
+    size_t size = 0u;
+    if (!gfx || light > 64u || distance >= sizeof(moving_distance_darkness))
+        return 0;
+    *conversion = dm2_v1_asset_load_typed_sized(&gfx->loader,
+        DM2_GDAT_CATEGORY_GRAPHICSSET, command->graphicsset_index,
+        DM2_GDAT_ENTRY_TYPE_RAW7, distance + (command->movement_active ? 9 : 0),
+        &size);
+    if (*conversion && size != 256u) return 0;
+    if (*conversion) {
+        *darkness = light;
+        return 1;
+    }
+    if (command->movement_active) {
+        *darkness = (uint8_t)(64u -
+            (((64u - moving_distance_darkness[distance]) * (64u - light)) >> 6));
+        return 1;
+    }
+    return dm2_v1_gdat_door_light_palette_darkness(light, distance, darkness);
+}
+
 int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
     DM2_V1_BootProfile *profile,
     uint8_t c_light_parameter,
@@ -8612,29 +8642,12 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
 
         if (command->direct_scene_palette || command->direct_temp_palette) {
             const uint8_t *conversion = NULL;
-            size_t conversion_size = 0u;
-            uint8_t distance = 0u;
-            /* C8 has no image-local palette. Top frames use
-             * DRAW_DUNGEON_GRAPHIC; panels use QUERY_TEMP_PICST's
-             * distance darkness before the same source color mapping.
-             * Side jambs use QUERY_TEMP_PICST at distance zero. */
             darkness = c_light_parameter;
-            if (command->direct_temp_palette) {
-                DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
-                if (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
-                    command->kind == DM2_V1_GDAT_DOOR_BUTTON) {
-                    distance = command->draw_distance;
-                    if (!dm2_v1_gdat_door_light_palette_darkness(
-                            c_light_parameter, distance, &darkness))
-                        return 0;
-                }
-                /* SKULLWIN/c_querydb.cpp:2431,2499 selects GRAPHICSSET
-                 * RAW7 by QUERY_TEMP_PICST distance before _B073. */
-                conversion = dm2_v1_asset_load_typed_sized(&gfx->loader,
-                    DM2_GDAT_CATEGORY_GRAPHICSSET, command->graphicsset_index,
-                    DM2_GDAT_ENTRY_TYPE_RAW7, distance, &conversion_size);
-                if (conversion && conversion_size != 256u) return 0;
-            }
+            if (command->direct_temp_palette &&
+                !dm2_v1_boot_door_temp_light(
+                    (DM2_V1_BootGraphicsDat *)profile->graphics_dat, command,
+                    c_light_parameter, &conversion, &darkness))
+                return 0;
             for (unsigned p = 0u; p < 256u; ++p)
                 command->lit_palette256[p] = conversion ? conversion[p] : (uint8_t)p;
             if (darkness &&
@@ -8675,21 +8688,19 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
          * Panels and jambs use QUERY_TEMP_PICST and its optional
          * GRAPHICSSET conversion. Transparency is tested during the blit. */
         DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
-        size_t conversion_size = 0u;
         uint8_t distance = (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
                             command->kind == DM2_V1_GDAT_DOOR_BUTTON)
             ? command->draw_distance : 0u;
-        const uint8_t *conversion = top_frame ? NULL : dm2_v1_asset_load_typed_sized(&gfx->loader,
-            DM2_GDAT_CATEGORY_GRAPHICSSET, command->graphicsset_index,
-            DM2_GDAT_ENTRY_TYPE_RAW7, distance, &conversion_size);
-        if (conversion && conversion_size != 256u) return 0;
+        const uint8_t *conversion = NULL;
+        if (top_frame) darkness = c_light_parameter;
+        else if (!dm2_v1_boot_door_temp_light(gfx, command, c_light_parameter,
+                                               &conversion, &darkness))
+            return 0;
         if (conversion) {
             for (unsigned p = 0u; p < 16u; ++p)
                 command->palette16[p] = conversion[command->palette16[p]];
         }
-        if (!dm2_v1_gdat_door_light_palette_darkness(
-                c_light_parameter, distance, &darkness) ||
-            (darkness && !table_loaded &&
+        if ((darkness && !table_loaded &&
              !dm2_v1_boot_interface_action_table(profile, &table)) ||
             (darkness && !dm2_v1_interface_action_table_remap_palette(
                 &table, command->palette16, 16u, darkness, -1, -1))) {

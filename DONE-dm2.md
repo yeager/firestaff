@@ -5524,3 +5524,10 @@ DRAW_DEFAULT_DOOR_BUTTON's QUERY_TEMP_PICST palette conversion and light.
 The renderer consumes full C8 mappings for default buttons and retains
 the custom wall-button route. Source-table checks cover C4 and C8
 distance/light combinations. The expanded door selection passed 21/21.
+
+Door QUERY_TEMP_PICST lighting now follows SKProject's moving-view
+distance table and selects GRAPHICSSET/RAW7 at distance + 9 during motion.
+When a conversion exists, the source uses the live light parameter directly.
+The PC source-table test covers stationary and moving C4/C8 routes at six
+light levels. The expanded 21-test selection passed. Matched DOS motion
+captures and conversion rows absent from the installed media remain unverified.
