@@ -11,6 +11,8 @@
 
 - Modern DM1 uses the shared parallel HDR10 encoder for large uploads, with a portable fallback.
 
+- DM1 Modern refines the Ghost’s hooked fingers at rest and during its strike.
+
 - DM1 Modern gives the Water Elemental a fuller surge with five distinct jets.
 
 - DM1 Modern raises the Couatl’s neck and opens the curve below it in side views.

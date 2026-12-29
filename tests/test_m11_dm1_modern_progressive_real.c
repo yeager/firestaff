@@ -647,7 +647,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             else if(p->sourceCreatureType==8){
                 /* G806 has only 77 opaque pixels. Also require the
                  * eyes and raised claws in the presented frame. */
-                minimum=p->sprite.width==64?31:p->sprite.width==42?23:18;
+                minimum=p->creatureAttack>0.5f?
+                        (p->sprite.width==64?31:p->sprite.width==42?27:22):
+                        (p->sprite.width==64?42:p->sprite.width==42?29:22);
             }
             else if(p->sourceCreatureType==9){
                 /* G810/812/814/816 occupy just 28x44 source pixels.

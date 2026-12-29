@@ -348,7 +348,7 @@ needs a 3D silhouette that stays behind its near rim and covers its
 centre without hiding surviving floor pixels.
 
 Compare the Ghost’s G608 claw strike with retail combat and check
-the thin wisps in dim light at D3. The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+the revised hooks and thin wisps in dim light at D3. The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
 covers four retail resting views and host strikes on maps 3 and 7.
 
 Check the Rockpile’s G606 lightning against retail combat.

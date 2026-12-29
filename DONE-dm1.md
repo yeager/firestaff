@@ -1,3 +1,10 @@
+## Modern Ghost fingers
+
+Reshaped all eight Bob hooks around the existing Tripo eyes. The
+[map 3 masks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+improved at D1–D3 in both poses and reflections. CPU and OpenGL
+agreed in all twelve views.
+
 ## Modern Water Elemental surge
 
 Separated the five jets and widened the middle of the G652 surge.
