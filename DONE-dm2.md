@@ -5630,3 +5630,10 @@ The class-5 sensor/creature fallback now reads the saved record pools.
 The FM Towns fixture compares its receipt with the mounted source and
 rejects a broken temporary link. Complete moving-view lighting parity
 still requires matched original captures.
+
+The resumed class-4 light receipt now handles an adjacent coordinate
+outside the map as an end-of-chain root, matching SKW_GET_TILE_RECORD_LINK
+in dm2byc.cpp:930-935. A DOS resume fixture temporarily places a side-facing
+door on each map edge and verifies the returned root. Both resume interface
+tests pass with local original media. Border passage appearance and complete
+moving-view lighting remain unverified.

@@ -200,6 +200,35 @@ static int test_resume_interface(const char *archive, int cross)
             }
         }
         CHECK(tested);
+        {
+            static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+            unsigned edges = 0;
+            for (int map = 0; map < dungeon->level_count && edges != 15u; ++map)
+            for (int xx = 0; xx < dungeon->level_widths[map]; ++xx)
+            for (int yy = 0; yy < dungeon->level_heights[map]; ++yy) {
+                uint16_t root;
+                size_t offset = owner->map_tile_offsets[map] +
+                    (size_t)xx * dungeon->level_heights[map] + yy;
+                if (offset >= owner->map_tiles_size ||
+                    !dm2_v1_sksave_map_owner_tile_record_link(owner, map, xx, yy, &root) ||
+                    root != 0xfffeu) continue;
+                for (int side = 0; side < 4; ++side) {
+                    int ax = xx + dx[side], ay = yy + dy[side];
+                    int dir = (side + 3) & 3, link;
+                    uint8_t original;
+                    if ((edges & (1u << side)) ||
+                        (ax >= 0 && ay >= 0 && ax < dungeon->level_widths[map] &&
+                         ay < dungeon->level_heights[map])) continue;
+                    original = owner->map_tiles[offset];
+                    owner->map_tiles[offset] = (uint8_t)(0x80u | ((dir & 1) ? 0u : 8u));
+                    CHECK(dm2_v1_runtime_test_saved_class34(map, xx, yy, dir, &link));
+                    CHECK(link == 0xfffe);
+                    owner->map_tiles[offset] = original;
+                    edges |= 1u << side;
+                }
+            }
+            CHECK(edges == 15u);
+        }
     }
     for (int level = 0; level < dungeon->level_count; ++level)
     for (int xx = 0; xx < dungeon->level_widths[level]; ++xx)

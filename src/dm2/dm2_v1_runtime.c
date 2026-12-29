@@ -4143,10 +4143,19 @@ static int dm2_runtime_light_class34_receipt(
         unsigned side = ((unsigned)direction + 1u) & 3u;
         int ax = x + dx[side], ay = y + dy[side];
         uint16_t link;
-        adjacent_raw = dm2_runtime_map_tile(rt, map, ax, ay);
-        if (adjacent_raw < 0 || !dm2_v1_sksave_map_owner_tile_record_link(
-                &saved->sksave_map_owner, map, ax, ay, &link)) return 0;
-        adjacent_first = link == 0xfffeu ? -1 : (int)link;
+        if (ax < 0 || ay < 0 || ax >= dungeon->level_widths[map] ||
+            ay >= dungeon->level_heights[map]) {
+            /* SKW_GET_TILE_RECORD_LINK returns END outside the map.
+             * The light receipt only needs the border tile's validity and
+             * record root, which are independent of passage appearance. */
+            adjacent_raw = 0xe0;
+            adjacent_first = -1;
+        } else {
+            adjacent_raw = dm2_runtime_map_tile(rt, map, ax, ay);
+            if (adjacent_raw < 0 || !dm2_v1_sksave_map_owner_tile_record_link(
+                    &saved->sksave_map_owner, map, ax, ay, &link)) return 0;
+            adjacent_first = link == 0xfffeu ? -1 : (int)link;
+        }
     }
     return dm2_v1_c_light_class34_pool_receipt(
         dungeon, &rt->record_pools, map, x, y, raw, first, direction,
