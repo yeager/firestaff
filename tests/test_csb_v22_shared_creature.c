@@ -1584,7 +1584,8 @@ int main(void)
                     assert(!material[i+1] && !material[i+2]);
                     flecks += material[i] > 170;
                     relief += abs((int)p[0]-128) > 8 || abs((int)p[1]-128) > 8;
-                    roughness += p[3] != 150;
+                    assert(p[3] >= 150 && p[3] <= 198);
+                    roughness += p[3] >= 160 && p[3] <= 190;
                 } else if (x < CSB_V22_DRAGON_WIDTH/2) {
                     assert(p[3] >= 92 && p[3] <= 112);
                     keratin += abs((int)p[0]-128) > 5;

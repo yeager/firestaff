@@ -3420,8 +3420,8 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                               0.35f*rockpile_field(u,v,223,449);
                 fleck = fminf(1, fmaxf(0, (fleck-0.72f)/0.12f));
                 fleck = fleck*fleck*(3-2*fleck);
-                float nx = -0.18f*gx/143 + 0.045f*grain;
-                float ny = -0.18f*gy/383 + 0.035f*grain;
+                float nx = -0.10f*gx/143 + 0.045f*grain;
+                float ny = -0.10f*gy/383 + 0.035f*grain;
                 float length = sqrtf(1+nx*nx+ny*ny);
                 float blend = (0.40f+0.48f*h)*(0.97f+0.06f*grain);
                 for (int c = 0; c < 3; ++c) {
@@ -3432,7 +3432,7 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                 detail[dst] = (uint8_t)(128+127*nx/length);
                 detail[dst+1] = (uint8_t)(128+127*ny/length);
                 detail[dst+2] = (uint8_t)(128+127/length);
-                detail[dst+3] = (uint8_t)(255*(0.59f+0.10f*(0.5f-h)+
+                detail[dst+3] = (uint8_t)(255*(0.68f+0.10f*(0.5f-h)+
                                                 0.06f*grain)+0.5f);
             } else if (band == 1) {
                 /* Keratin growth lines on the pale talons and teeth.

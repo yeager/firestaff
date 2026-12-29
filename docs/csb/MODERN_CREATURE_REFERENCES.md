@@ -26,6 +26,9 @@ for every map or light row.
 The Modern shell uses a continuous Bob scale field and procedural flecks
 informed by the source ink distribution. The source graphics contain no
 normal or roughness maps. The material and 3D shape are interpretations.
+The shell finish uses restrained normal relief and a rougher surface to
+reduce the broad plastic-looking highlights in the controlled scene.
+These physical parameters are artistic choices and have no source PBR values.
 Check the head direction, silhouette, limb placement, tail and attack mouth
 against all four views, then inspect the lit scene and moving turns.
 
