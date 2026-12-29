@@ -3467,6 +3467,12 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     int synchronize_active_group, int source_level, int source_x, int source_y);
 static void csb_v1_runtime_delete_group_events_at_square(
     CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y);
+static int csb_v1_runtime_discard_excluded_group_with_slot(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t group_thing, int source_level, int source_x, int source_y,
+    int link_x, int link_y,
+    int target_level, int target_x, int target_y,
+    uint16_t rotated_flags, uint8_t rotated_cells);
 static int csb_v1_runtime_c7_direction_is_possible(
     CSB_V1_RuntimeProfile *profile, const CSB_V1_DungeonData *dungeon,
     const struct CreatureBehaviorProfile_Compat *creature, int level,
@@ -8782,9 +8788,9 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         }
         /* MOVESENS.C F0267 checks F0139 after resolving the chain.
          * Bound this case to an off-party, single-hop C01 with an empty
-         * corridor on both ends and a possession-free C04 without fixed
-         * drops. F0188/F0189 then only clear health, unlink the source and
-         * delete its events. Other cases still need their drop/chain owners. */
+         * corridor on both ends and a C04 without fixed drops. A single
+         * flat carried object can be dropped by F0188 before F0189;
+         * unsupported ownership and chains remain on the guarded path. */
         if (chain_guard == 0 && !self_target && source_level == current_map_index &&
             source_level >= 0 && source_level != profile->current_level &&
             teleporter.target_map_index != profile->current_level &&
@@ -8796,7 +8802,6 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 teleporter.target_map_x, teleporter.target_map_y) == -1 &&
             creature_profile &&
             !(creature_profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED) &&
-            csb_v1_runtime_read_u16(group_record + 2) == THING_ENDOFLIST &&
             !csb_v1_runtime_creature_is_allowed_on_map(
                 dungeon, creature_type, teleporter.target_map_index)) {
             int first = csb_v1_dungeon_get_first_thing(
@@ -8807,7 +8812,27 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                                                 &type, NULL, &size);
             if (first_record && type == THING_TYPE_TELEPORTER && size >= 6 &&
                 csb_v1_runtime_read_u16(first_record) == group_thing &&
+                csb_v1_runtime_read_u16(group_record) == THING_ENDOFLIST) {
+                uint16_t rotated_flags = (uint16_t)(
+                    (flags & ~(uint16_t)(3u << 8)) |
+                    ((result.directions_packed & 3u) << 8));
+                if (csb_v1_runtime_read_u16(group_record + 2) != THING_ENDOFLIST) {
+                    if (csb_v1_runtime_discard_excluded_group_with_slot(
+                            profile, dungeon, group_thing,
+                            source_level, source_x, source_y,
+                            *inout_map_x, *inout_map_y,
+                            teleporter.target_map_index, teleporter.target_map_x,
+                            teleporter.target_map_y, rotated_flags,
+                            (uint8_t)result.cells_packed)) {
+                        if (out_group_alive) *out_group_alive = 0;
+                    }
+                    break;
+                }
+            }
+            if (first_record && type == THING_TYPE_TELEPORTER && size >= 6 &&
+                csb_v1_runtime_read_u16(first_record) == group_thing &&
                 csb_v1_runtime_read_u16(group_record) == THING_ENDOFLIST &&
+                csb_v1_runtime_read_u16(group_record + 2) == THING_ENDOFLIST &&
                 csb_v1_runtime_unlink_square_thing_f0164_pc34(
                     dungeon, group_thing, current_map_index,
                     *inout_map_x, *inout_map_y)) {
@@ -14006,7 +14031,7 @@ static int csb_v1_runtime_drop_group_slot_possessions(
         thing = next_thing;
     }
     csb_v1_runtime_write_u16(group_record + 2, 0xFFFEu);
-    if (saw_possession) {
+    if (saw_possession && sound_mode >= 0) {
         CsbV1AudioRequest request;
         memset(&request, 0, sizeof(request));
         request.soundIndex = weapon_dropped
@@ -15235,6 +15260,56 @@ static void csb_v1_runtime_end_f0190_death_transaction(
     if (!transaction) return;
     free(transaction->dungeon_bytes_before);
     memset(transaction, 0, sizeof(*transaction));
+}
+
+/* MOVESENS.C F0267:657-662 calls GROUP.C F0188 on the destination
+ * map before returning to the source for F0189. The admitted destination
+ * is an empty off-party corridor, and the group has no fixed drops. Limit
+ * this path to one flat owned object; other chains need separate evidence.
+ * The destination map is not the party map, so F0064's deferred sound
+ * request is discarded. Roll back both object placement and RNG on failure. */
+static int csb_v1_runtime_discard_excluded_group_with_slot(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t group_thing, int source_level, int source_x, int source_y,
+    int link_x, int link_y,
+    int target_level, int target_x, int target_y,
+    uint16_t rotated_flags, uint8_t rotated_cells)
+{
+    CSB_V1_F0190DeathTransactionPc34 transaction;
+    struct RngState_Compat rng;
+    uint8_t *group;
+    const uint8_t *object;
+    uint16_t slot;
+    int type, size;
+    group = csb_v1_runtime_mutable_thing_record(dungeon, group_thing, &type, &size);
+    if (!group || type != THING_TYPE_GROUP || size < 16) return 0;
+    slot = csb_v1_runtime_read_u16(group + 2);
+    object = csb_v1_dungeon_get_thing_record(dungeon, slot, &type, NULL, &size);
+    if (!object || size < 4 ||
+        !((type >= 5 && type <= 8) || type == 10) ||
+        csb_v1_runtime_read_u16(object) != THING_ENDOFLIST ||
+        !profile->csbwin_random_seed_valid ||
+        !csb_v1_runtime_begin_f0190_death_transaction(profile, dungeon, &transaction))
+        return 0;
+    rng.seed = profile->csbwin_random_seed;
+    if (!csb_v1_runtime_drop_group_slot_possessions(profile, dungeon, group,
+            target_level, target_x, target_y, &rng, -1) ||
+        !csb_v1_runtime_unlink_square_thing_f0164_pc34(
+            dungeon, group_thing, source_level, link_x, link_y)) {
+        csb_v1_runtime_rollback_f0190_death_transaction(profile, dungeon, &transaction);
+        csb_v1_runtime_end_f0190_death_transaction(&transaction);
+        return 0;
+    }
+    memset(group + 6, 0, 8);
+    group[5] = rotated_cells;
+    csb_v1_runtime_write_u16(group + 14, rotated_flags);
+    csb_v1_runtime_write_u16(group, THING_NONE);
+    csb_v1_runtime_clear_active_group_state(profile, group_thing,
+        source_level, source_x, source_y);
+    csb_v1_runtime_delete_group_events_at_square(profile, source_level, source_x, source_y);
+    profile->csbwin_random_seed = rng.seed;
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
+    return 1;
 }
 
 static int csb_v1_runtime_pack_dead_group_creature_at_smoke(

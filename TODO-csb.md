@@ -5603,3 +5603,10 @@ contrast or full-scene lighting parity.
 Compare D1C and D2C down stairs while turning and walking onto the stairs.
 Review D3 and side views against Tsugaru. The centered G120/G118 fits
 do not establish the geometry or lighting of the lower level.
+
+## CSB F0267 excluded groups with complex possessions
+
+The single flat carried-object drop on an off-party excluded-group hop is
+covered by controlled F31E/J MINI tests. Fixed drops, multiple or nested
+possessions, occupied destinations and natural theft-to-teleporter timing
+remain unverified.

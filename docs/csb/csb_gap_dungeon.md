@@ -41,5 +41,20 @@ to the approach square to control the trigger. A type 12 control is
 accepted on the same map. The original C01 and map lists are unchanged.
 This does not prove a natural route to the C01. The test fails against
 the prior runtime, which leaves the excluded group alive at the target.
-Occupied targets, carried or fixed drops, party involvement and longer
-chains remain outside this correction.
+Occupied targets, fixed drops, party involvement and longer chains remain
+outside this correction.
+
+The same bounded route now accepts one flat carried C05–C08 or C10 object.
+MOVESENS.C F0267:657–662 calls F0188 on the destination map before F0189
+deletes the source group. GROUP.C F0188 randomizes the object's cell and
+places it through F0267; SOUND.C F0064 discards the deferred thud on a
+non-party map. The runtime snapshots the dungeon and profile before the
+drop and restores both if placement or unlinking fails.
+
+The `--original-f0267-excluded-slot` accumulator check authenticates F31E/J
+MINI records, then controls a single carried C05 and the source approach.
+It checks the dropped cell, RNG advance, group deletion and event retirement.
+A malformed slot chain and a deliberately invalid destination-column
+index check rejection and rollback. Both editions fail the positive case
+with the previous runtime. This does not establish a natural theft or
+teleporter route, multiple carried objects, fixed drops or occupied targets.

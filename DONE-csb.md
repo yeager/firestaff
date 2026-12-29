@@ -22886,3 +22886,18 @@ destination. The previous runtime rejects it before F0267. The fixed
 runtime links the group without a retry or RNG draw. Existing closed
 C00/C06 cases and the full local accumulator pass. This controls the
 queued move; natural occupancy and departure timing remain unverified.
+
+## CSB F0267 excluded group single carried-object drop
+
+MOVESENS.C F0267:657–662 calls F0188 on the destination map before F0189
+removes the source group. A bounded off-party single-hop route now drops
+one flat C05–C08 or C10 object with the source RNG cell, then removes the
+excluded group and its events. Deferred sound on the non-party map is
+suppressed. Placement failure restores the dungeon, profile and RNG.
+
+The focused original F31E/J MINI tests check the drop, source RNG and
+event retirement, plus malformed-chain rejection and a forced late
+insertion failure. Both editions fail the positive case against the
+previous runtime. The full local accumulator passes. The fixture controls
+the carried item and approach; natural theft, fixed drops, longer chains
+and occupied destinations remain open.
