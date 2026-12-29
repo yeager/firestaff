@@ -64,7 +64,7 @@ identities and procedural scene paths outside the import catalogue.
 | creature-07 Rockpile | creature | 10 | 8 | 8 | 8 | 12 | 11 | 5 | 62 |
 | creature-08 Ghost | creature | 8 | 7 | 8 | 8 | 8 | 7 | 2 | 48 |
 | creature-09 Stone Golem | creature | 10 | 7 | 8 | 9 | 10 | 11 | 4 | 59 |
-| creature-10 Mummy | creature | 11 | 9 | 8 | 9 | 14 | 9 | 6 | 66 |
+| creature-10 Mummy | creature | 12 | 9 | 8 | 9 | 14 | 9 | 6 | 67 |
 | creature-11 Black Flame | creature | 9 | 9 | 7 | 8 | 11 | 10 | 3 | 57 |
 | creature-12 Skeleton | creature | 11 | 8 | 8 | 9 | 14 | 9 | 5 | 64 |
 | creature-13 Couatl | creature | 10 | 8 | 8 | 9 | 12 | 10 | 4 | 61 |
