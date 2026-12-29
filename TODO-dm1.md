@@ -9,9 +9,13 @@ Review alternate creature forms and animation contact before full credit.
 
 ## Tripo candidates
 
-Evaluate the [Mummy trial](docs/dm1/tripo-mummy-quality-trial.md) after
-local cleanup. Its source-shadow artifacts and missing rig prevent integration.
-Keep each asset within the user's 90-credit limit.
+The [Mummy](docs/dm1/tripo-mummy-quality-trial.md),
+[Demon](docs/dm1/tripo-demon-quality-trial.md) and
+[Vexirk](docs/dm1/tripo-vexirk-quality-trial.md) trials lacked rigs and
+contained visible artifacts. Their proportion studies informed the native
+Bob models. Continue reviewing the remaining shape and material gaps in
+live lighting before awarding full quality credit. Keep each asset within
+the user's 90-credit limit.
 
 ## Modern Giant Wasp claws
 
