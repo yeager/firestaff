@@ -331,7 +331,8 @@ int main(void){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     int side=p->x>0;
     if(p->y<0.7f)CHECK(p->y==q->y);
-    if(p->z>0.31f&&fabsf(p->x)>0.20f){height[side]+=p->y;hands[side]++;}
+    /* The thicker lead knee also crosses the depth of the wrists. */
+    if(p->y>0.8f&&p->z>0.31f&&fabsf(p->x)>0.20f){height[side]+=p->y;hands[side]++;}
     if(fabsf(p->y-0.50f)<0.055f){reach[side]+=p->z;knees[side]++;}
     if(p->z>0.31f&&p->y>0.9f&&p->y<1.17f&&q->y>1.59f&&fabsf(q->x)>0.18f)
      ++raised[q->x>0];
@@ -340,7 +341,7 @@ int main(void){
    /* G614 separates the hands vertically and the knees in depth. */
    CHECK(hands[0]>40&&hands[1]>40&&knees[0]>30&&knees[1]>30);
    CHECK(height[0]/hands[0]-height[1]/hands[1]>0.13f);
-   CHECK(reach[0]/knees[0]-reach[1]/knees[1]>0.17f);
+   CHECK(reach[0]/knees[0]-reach[1]/knees[1]>0.35f);
    unsigned shadow=0,highlight=0;
    for(unsigned i=0;i<sizeof(dm1_modern_mummy_cloth);i++){
     unsigned value=dm1_modern_mummy_cloth[i];
