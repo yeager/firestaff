@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Giggler now leans from the hips while keeping its feet planted and its raised elbow steady relative to its head.
+
 - In CSB Modern, the Worm sways above a planted coil and keeps its teeth together as it moves.
 
 - In CSB Modern, the Water Elemental now rises and spreads in pulses while the edge of the pool stays planted.

@@ -65,6 +65,27 @@ static float smooth_weight(float a, float b, float x)
 #include "csb_v22_motion_skeleton.inc"
 #include "csb_v22_vexirk_rig.inc"
 
+/* Translate the upper body rigidly above a smooth hip or coil bend. */
+static void bend_above(float *v, size_t n, float floor_y, float height,
+                       float base, float span, int axis, float shift)
+{
+    if (shift==0) return;
+    for (size_t i=0;i<n;++i) {
+        float *q=v+8*i;
+        const float t=((q[1]-floor_y)/height-base)/span;
+        if (t<=0) continue;
+        if (t>=1) {
+            q[axis]+=height*shift;
+            continue;
+        }
+        q[axis]+=height*shift*t*t*(3-2*t);
+        /* Inverse transpose of the smoothstep shear. */
+        q[6]-=q[5+axis]*shift*6*t*(1-t)/span;
+        float length=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
+        if (length>0) for (int k=5;k<8;++k) q[k]/=length;
+    }
+}
+
 int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     int type, int dir, int state, float locomotion, uint32_t tick)
 {
@@ -102,6 +123,16 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5332,5356-5359
+     * and DUNGEON.C G0243:680 select G590-592 without an attack pose.
+     * Keep the Bob stride planted. Blend the Modern forward lean over
+     * giggler_fit rows 32 to 20 of 48, below the head and high elbow. */
+    if (type==2) {
+        const float lean=phase*(state==1 ? .045f*locomotion : .012f);
+        bend_above(v,n,origin[1],height,16.f/48,12.f/48,(dir&1) ? 0 : 2,
+                   dir>=2 ? lean : -lean);
+        return 1;
+    }
     /* ReDMCSB DUNVIEW.C G0219:1642, F0115:5321-5346,5356-5359
      * and DUNGEON.C G0243:709 select G631-634. In worm_front.pipe
      * and worm_strike.pipe the fork rises above the jaw. G633 reverses
@@ -109,27 +140,13 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
      * Use the same lateral basis as motion_skeleton for G632 profiles. */
     if (type==15) {
         const float sway=phase*(state==1 ? .055f*locomotion : state==2 ? .03f : .018f);
-        if (sway==0) return 1;
         /* Tooth atlas vertices span up to .661 in profile and .554
          * in the strike, and start above .548 from behind. */
         const float base=dir==0 ? .12f : (dir&1) ? .67f : .56f;
         const float span=(dir&1) ? .23f : .30f;
         const int axis=(dir&1) ? 2 : 0;
         const float shift=(dir==0 || dir==1) ? -sway : sway;
-        for (size_t i=0;i<n;++i) {
-            float *q=v+8*i;
-            const float t=((q[1]-origin[1])/height-base)/span;
-            if (t<=0) continue;
-            if (t>=1) {
-                q[axis]+=height*shift;
-                continue;
-            }
-            q[axis]+=height*shift*t*t*(3-2*t);
-            /* Inverse transpose of the lateral smoothstep shear. */
-            q[6]-=q[5+axis]*shift*6*t*(1-t)/span;
-            float length=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
-            if (length>0) for (int k=5;k<8;++k) q[k]/=length;
-        }
+        bend_above(v,n,origin[1],height,base,span,axis,shift);
         return 1;
     }
     /* ReDMCSB DUNVIEW.C G0219:1647 and F0115:5315-5334 select

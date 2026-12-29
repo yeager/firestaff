@@ -10,6 +10,53 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_giggler(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    for (int dir=0;dir<4;++dir) {
+        int n;
+        assert(csb_v22_shared_creature_build(2,dir,0,bind,capacity,&n));
+        float height=0;
+        for (int i=0;i<n;++i) {
+            height=fmaxf(height,bind[8*i+1]);
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        }
+        const int axis=(dir&1) ? 0 : 2;
+        for (int state=0;state<=1;++state) {
+            int peak=state ? 4 : 8;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,2,dir,state,1,0)==1);
+            assert(!memcmp(bind,moved,n*8*sizeof(float)));
+            for (int j=-2;j<=2;++j) {
+                if (!state && j>-2 && j<2) continue;
+                float weight=fabsf((float)j)*.5f;
+                assert(csb_v22_creature_motion_copy(moved,bind,n,origin,2,dir,state,
+                                                    weight,j<0 ? 3*peak : peak)==1);
+                if (!j) assert(!memcmp(bind,moved,n*8*sizeof(float)));
+                float shift=(state ? .045f : .012f)*weight*height;
+                if ((dir<2)!=(j<0)) shift=-shift;
+                int planted=0, rigid=0, bent=0;
+                for (int i=0;i<n;++i) {
+                    const float *a=bind+8*i, *b=moved+8*i;
+                    float h=(a[1]-origin[1])/height;
+                    if (h<.333f) {
+                        assert(!memcmp(a,b,8*sizeof(float)));
+                        ++planted;
+                    } else if (h>.584f) {
+                        assert(fabsf(b[axis]-a[axis]-shift)<1e-5f);
+                        assert(!memcmp(a+5,b+5,3*sizeof(float)));
+                        ++rigid;
+                    } else if (fabsf(a[6]-b[6])>.001f) ++bent;
+                    assert(a[2-axis]==b[2-axis] && a[1]==b[1]);
+                    assert(a[3]==b[3] && a[4]==b[4]);
+                    assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+                }
+                assert(planted && rigid && (!j || bent));
+            }
+        }
+    }
+}
+
 static void check_worm(const float origin[3])
 {
     enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
@@ -325,6 +372,7 @@ int main(void)
     float a[24],b[24];
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
+    check_giggler(origin);
     check_worm(origin);
     check_water(origin);
     check_scorpion_walk(origin);

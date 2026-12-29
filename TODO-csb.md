@@ -1,3 +1,9 @@
+## CSB Modern C02 live motion review
+
+Check both reflected G591 turns, hand clearance and foot contact during
+natural square changes. Compare the lean at full stride against G590
+and G592 bounds. The lower legs still hold their authored stride pose.
+
 ## CSB Modern C15 live motion review
 
 Check the raised fork through G632 reflections and the transition to

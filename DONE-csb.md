@@ -1,3 +1,15 @@
+## CSB Modern C02 Giggler lean
+
+The Giggler now rocks forward and back over the hip band from the Bob
+guides. The feet stay planted and the head and raised elbow move together.
+Astra reviewed the rig and facing basis. Strict Bob export reproduced
+the three guides byte for byte. The amplitudes are Modern choices.
+
+The shared mesh test checks all four directions at rest and in motion,
+including both extrema, partial stride, fixed feet, UVs and unit normals.
+The F31E/J offscreen GL probes check G590–592 projection and controlled
+group substitutions. They do not measure natural gait or original timing.
+
 ## CSB Modern C15 coil motion
 
 C15 now bends above its floor contact. The teeth stay fixed in G631,
