@@ -145,9 +145,13 @@ static void dm1prisoner_vi_initial_diagnostic(M11_GameViewState *s,const char *w
 static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
 {
  dm1prisoner_vi_initial_diagnostic(s,"before onward checkpoint edges");
- int safeViX=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3;
+ /* The first two squares can still be within three tiles of a
+  * released Worm. Continue along the same eastbound corridor up to
+  * the turn at (8,3), checking every real edge and its receipts. */
+ int normal=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL;
+ int lastX=normal?8:3;
  if(!pose(s,3,0,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
- for(int step=0;step<safeViX;step++){
+ for(int step=0;step<lastX;step++){
   uint64_t cursor=s->world.dm1RuntimeEventSequence;
   int gated=dm1cavern_wait_step_gate(s);
   int receipts=dm1prisoner_tail_events(s,cursor);
@@ -166,28 +170,28 @@ static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
    dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),tick,s->world.gameTick);
   if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
      !pose(s,3,x,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+  if(x>=(normal?2:3)&&dm1wt_nearest(s,x,3)>=4)return x;
  }
- return pose(s,3,safeViX,3,1);
+ return 0;
 }
-static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t cursor)
+static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t cursor,int safeViX)
 {
  int receipts=dm1prisoner_tail_events(s,cursor);
  int nearest=dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY);
  fprintf(stderr,"PRISONER finite Vi actual phase result%d nearest%d cooldown%u HP%u/%u/%u T%u\n",
   accepted,nearest,s->actionDisabledTicks[1],s->world.party.champions[0].hp.current,
   s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
- return accepted&&receipts&&pose(s,3,getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3,3,1)&&nearest>=4&&
+ return accepted&&receipts&&pose(s,3,safeViX,3,1)&&nearest>=4&&
   dm1cavern_owners(s,0x2015)==1&&dm1cavern_owners(s,dm1g3_original_katana)==1&&
   dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s);
 }
 #define PRISONER_VI_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"PRISONER finite Vi gap: %s T%u\n",m,s->world.gameTick);return 0;}}while(0)
-#define PRISONER_VI_STEP(call) (phaseCursor=s->world.dm1RuntimeEventSequence,dm1prisoner_vi_phase(s,(call),phaseCursor))
+#define PRISONER_VI_STEP(call) (phaseCursor=s->world.dm1RuntimeEventSequence,dm1prisoner_vi_phase(s,(call),phaseCursor,safeViX))
 /* Same real inventory/rune/caster/restore sequence as cavern brew_ready_vi,
  * with a safety/receipt/owner observation after each UI operation. */
-static int dm1prisoner_brew_one_vi(M11_GameViewState *s,unsigned char *fb)
+static int dm1prisoner_brew_one_vi(M11_GameViewState *s,unsigned char *fb,int safeViX)
 {
     uint64_t phaseCursor;
-    int safeViX=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3;
     dm1prisoner_vi_initial_diagnostic(s,"before safe Vi brew guard");
     PRISONER_VI_REQUIRE(!dm1prisoner_vi_prepared&&!dm1prisoner_vi_drunk&&pose(s,3,safeViX,3,1)&&
         dm1wt_nearest(s,safeViX,3)>=4&&dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s)&&
@@ -1542,7 +1546,8 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
  int tailAntiveninDoses=0;
  if(!dm1prisoner_lure_walk(s,fb,0,3,1)){fprintf(stderr,"PRISONER east failure first lure GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
  if(pose(s,3,6,6,1))return 1;
- if(!dm1prisoner_vi_checkpoint(s)||!dm1prisoner_brew_one_vi(s,fb))return 0;
+ int safeViX=dm1prisoner_vi_checkpoint(s);
+ if(!safeViX||!dm1prisoner_brew_one_vi(s,fb,safeViX))return 0;
 
  static const int north[][3]={{8,3,0},{8,2,1},{9,2,0},{9,1,1},{11,1,2},{11,4,3},{10,4,2},{10,6,3},{9,6,2},{9,8,2}};
  for(unsigned k=0;k<sizeof(north)/sizeof(north[0]);k++){

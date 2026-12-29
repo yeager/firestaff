@@ -8533,7 +8533,16 @@ western stair route encounters a fatal native attack at T31934. Map6
 arrival and campaign completion remain unverified. This check uses retained
 libraries with individually rebuilt current game-view and receipt-gate objects.
 
-## PC34 map5 stair handoff
+## PC34 normal-resource replay through map6
+
+Recheck the east corridor with current libraries. The [provisional PC34
+replay](docs/dm1/dm1_pc34_full_campaign.md#provisional-map3-vi-replay-after-prisoner-release)
+passed the safe Vi checkpoint but lost IAIDO at map3 (8,1,S) at T26827.
+Resolve the two adjacent Worm groups during cooldown before rechecking
+Boulder storage. The T32094 observation below predates the storage changes
+in `0554c23d00e` and the map8 arrival recorded in `76482b32e9d`.
+
+### Historical PC34 map5 stair handoff
 
 The normal-resource route heals through actual paid Vi, closes Door123,
 uses bounded native REST, and reopens the door. The replay cast a genuine
