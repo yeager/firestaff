@@ -21635,10 +21635,10 @@ death processing, not a physical mouse or a natural combat death.
 
 Nine fresh Tsugaru captures per edition covered forward movement, two
 turns and two blocked movement attempts. The original archive supplied
-the native probe, which replayed the six accepted commands. All
+the native probe. Its observation route dispatched all eight commands
+and checked that the two wall attempts left the party unchanged. All
 274,176 viewport pixels per edition matched, with no nonuniform scaled
-blocks. The blocked attempts were compared at the unchanged native
-pose. Rejected-command behavior and timing remain unverified.
+blocks. Other rejection causes and movement timing remain unverified.
 
 ## CSB F0349 food swallow without a mouth clock
 

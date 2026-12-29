@@ -617,9 +617,19 @@ through (9,0) south, (9,1) south, (9,2) south, (9,2) west, (8,2) west,
 (7,2) west and (7,2) south. The last forward and backward attempts left
 the emulator at (7,2) south.
 
-The native probe replayed the six accepted commands from the original
-FM Towns archive. Its viewport matched all 274,176 sampled pixels per
-edition, with zero nonuniform scaled blocks. The last two comparisons
-reused the unchanged native pose. They do not prove native handling of
-rejected commands or movement timing. Captures and RAM dumps remain
-private.
+The native probe replayed the commands from the original FM Towns
+archive. Its viewport matched all 274,176 sampled pixels per edition,
+with zero nonuniform scaled blocks. The observation route also dispatched
+both wall-blocked commands and checked that the native pose remained
+unchanged. This does not establish movement timing or other rejection
+causes. Captures and RAM dumps remain private.
+
+For a new-game route, the observation mode accepts a blocked movement
+only when the destination is an in-bounds wall and the processed command
+leaves the party in its original pose. The strict route still rejects
+blocked moves.
+
+```sh
+build/csb_fmtowns_save_viewport ja "$CSB_ARCHIVE" --route-observe \
+  "$PRIVATE/observed.idx" FFRFFLFB
+```

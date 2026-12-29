@@ -148,11 +148,13 @@ static int parse_coordinate(const char *text, int maximum)
 /* Dispatch a bounded source command without advancing the game clock.
  * Reject turns or steps that hand off to another level or do not perform
  * the requested one-cell/one-quarter-turn change. */
-static int dispatch_probe_command(CSB_V1_RuntimeProfile *runtime, char command)
+static int dispatch_probe_command(CSB_V1_RuntimeProfile *runtime, char command,
+                                  int observe_wall_blocks)
 {
     static const int dx[] = {0, 1, 0, -1};
     static const int dy[] = {-1, 0, 1, 0};
     int x = runtime->party_x, y = runtime->party_y;
+    int old_x = x, old_y = y;
     int dir = runtime->party_dir, level = runtime->current_level;
     int code, expected_dir = dir;
     if (dir < 0 || dir > 3) return 0;
@@ -167,9 +169,21 @@ static int dispatch_probe_command(CSB_V1_RuntimeProfile *runtime, char command)
     case 'R': code = DM1_V1_COMMAND_TURN_RIGHT; expected_dir = (dir + 1) & 3; break;
     default: return 0;
     }
-    return csb_v1_runtime_enqueue_input_command(runtime, code, 267, 133) == 1 &&
-        csb_v1_runtime_process_one_input_command(runtime, 0, 0, 0) == 1 &&
-        runtime->current_level == level && runtime->party_dir == expected_dir &&
+    /* The observation mode also accepts a command against an authenticated
+     * wall when the runtime leaves the party in its original pose. */
+    int wall = observe_wall_blocks &&
+        (command == 'F' || command == 'B' || command == 'l' || command == 'r') &&
+        runtime->dungeon_handle &&
+        csb_v1_dungeon_get_raw_square(runtime->dungeon_handle, level, x, y) >= 0 &&
+        csb_v1_dungeon_get_square_type(runtime->dungeon_handle, level, x, y) == 0;
+    if (csb_v1_runtime_enqueue_input_command(runtime, code, 267, 133) != 1 ||
+        csb_v1_runtime_process_one_input_command(runtime, 0, 0, 0) != 1 ||
+        runtime->current_level != level)
+        return 0;
+    if (wall)
+        return runtime->party_dir == dir &&
+            runtime->party_x == old_x && runtime->party_y == old_y;
+    return runtime->party_dir == expected_dir &&
         runtime->party_x == x && runtime->party_y == y;
 }
 
@@ -190,11 +204,13 @@ int main(int argc, char **argv)
     FILE *output = NULL;
     if ((argc != 5 && argc != 6 && argc != 7 && argc != 8 && argc != 9) ||
         (argc == 9 && strcmp(argv[3], "--new-game")) ||
-        (argc == 6 && strcmp(argv[3], "--walk-forward") && strcmp(argv[3], "--route")) ||
+        (argc == 6 && strcmp(argv[3], "--walk-forward") && strcmp(argv[3], "--route") &&
+            strcmp(argv[3], "--route-observe")) ||
         (argc == 7 && (strcmp(argv[5], "--route") || argv[3][0] == '-')) ||
-        (argc != 6 && (!strcmp(argv[3], "--walk-forward") || !strcmp(argv[3], "--route"))) ||
+        (argc != 6 && (!strcmp(argv[3], "--walk-forward") || !strcmp(argv[3], "--route") ||
+            !strcmp(argv[3], "--route-observe"))) ||
         (strcmp(argv[1], "en") && strcmp(argv[1], "ja"))) {
-        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward|--route OUTPUT [X Y DIR [LEVEL]|STEPS|FLRBlr|--route FLRBlr]\n", argv[0]);
+        fprintf(stderr, "Usage: %s en|ja DATA_DIR SAVE|--new-game|--walk-forward|--route|--route-observe OUTPUT [X Y DIR [LEVEL]|STEPS|FLRBlr|--route FLRBlr]\n", argv[0]);
         free(state);
         return 2;
     }
@@ -209,6 +225,7 @@ int main(int argc, char **argv)
     if (strcmp(argv[3], "--new-game") != 0 &&
         strcmp(argv[3], "--walk-forward") != 0 &&
         strcmp(argv[3], "--route") != 0 &&
+        strcmp(argv[3], "--route-observe") != 0 &&
         (!csb_v1_fmtowns_game_handoff_open(profile, language, &game) ||
          !csb_v1_fmtowns_game_user_save_open(profile, &game, argv[3], &receipt) ||
          !csb_v1_fmtowns_game_load_user_save_state(&receipt, state) ||
@@ -220,15 +237,17 @@ int main(int argc, char **argv)
             int steps = parse_coordinate(argv[5], 32);
             if (steps < 0) goto done;
             for (int step = 0; step < steps; ++step)
-                if (!dispatch_probe_command(&profile->runtime, 'F')) goto done;
+                if (!dispatch_probe_command(&profile->runtime, 'F', 0)) goto done;
         } else {
             /* A saved route runs the same bounded commands after the
-             * authenticated save handoff. No clock ticks are inserted. */
+             * authenticated save handoff. No clock ticks are inserted.
+             * Observation mode also checks unchanged poses at walls. */
             const char *commands = argv[argc == 7 ? 6 : 5];
             size_t length = strlen(commands);
             if (!length || length > 32 || strspn(commands, "FLRBlr") != length) goto done;
             for (size_t step = 0; step < length; ++step)
-                if (!dispatch_probe_command(&profile->runtime, commands[step])) goto done;
+                if (!dispatch_probe_command(&profile->runtime, commands[step],
+                        !strcmp(argv[3], "--route-observe"))) goto done;
         }
     }
     /* A camera override may select another source map. This does not
