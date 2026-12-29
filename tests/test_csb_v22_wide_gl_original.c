@@ -543,6 +543,18 @@ static int check_actor_wall_shadow(CSB_V22_GLRenderer *renderer,
     draw.rgba_size = sizeof(rgba);
     draw.width = CSB_V22_F31_MUMMY_FRONT_WIDTH;
     draw.height = CSB_V22_F31_MUMMY_FRONT_HEIGHT;
+    /* The synthetic camera fill must not project the coarse body
+     * proxy onto walls or their decals. The local flame below still
+     * projects a moving shadow onto both receivers. */
+    draw.torch_light_intensity = 0.0f;
+    if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer, 0) ||
+        !csb_v22_gl_renderer_draw_wide_with_decals(renderer, &wall, &draw,
+            1, NULL, 0, decal, 1, projection, plaque_lit, size, w*4) ||
+        !csb_v22_gl_renderer_set_key_actor_shadows(renderer, 1) ||
+        !csb_v22_gl_renderer_draw_wide_with_decals(renderer, &wall, &draw,
+            1, NULL, 0, decal, 1, projection, plaque_shadow, size, w*4) ||
+        memcmp(plaque_lit, plaque_shadow, size)) return 0;
+    puts("F31 camera key wall and decal shadow: absent");
     draw.torch_light_intensity = 0.65f;
     draw.torch_light_position[1] = bounds[4] + bounds[3]*0.5f;
     for (int side = -1; side <= 1; ++side) {

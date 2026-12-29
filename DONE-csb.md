@@ -24337,3 +24337,17 @@ reduces C05 from 15,392 to 9,632 submitted triangles, all with nonzero area.
 C10, C18, C19 and C25 also submit fewer triangles. The F31E/J Modern GL
 original-media probes passed after relinking the updated packet builder.
 This measures submitted geometry, not frame time.
+
+## CSB Modern camera-fill wall shadows
+
+Controlled F31E live viewport captures isolated the circular wall marks
+behind creatures to the camera key's ellipsoid proxy. Turning off that
+proxy removed the circles even with torch shadows enabled. The camera
+fill now retains horizontal and creature-to-creature shadows, while
+vertical walls and their decals receive the local torch shadows.
+
+Focused F31E/J wide GL tests confirm that toggling the camera key leaves
+the wall and decal unchanged. A moved local torch still casts a moving
+shadow on both, and creature intershadows remain visible. The test uses
+controlled original corridor geometry and does not establish exact
+physical shadow silhouettes for every creature.

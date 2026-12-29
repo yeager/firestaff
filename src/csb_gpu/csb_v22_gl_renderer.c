@@ -710,9 +710,13 @@ static const char scene_fragment_source[] =
     "if(nl>0.0&&key_actor_shadows!=0&&receiver_shadow_bit!=0u){"
     "uint bits=receiver_key_bits;"
     "if(bits!=0u)key_visibility=body_visibility(vec3(0.0,0.5,0.0),world_pos,bits,0.045);}"
+    /* The camera key is a fill approximation. Its coarse body proxy
+     * grounds actors on horizontal surfaces, but projects conspicuous
+     * circles onto walls. Wall and wall-decal shadows use actual torch
+     * positions in the separate visibility path below. */
     "else if(nl>0.0&&key_actor_shadows!=0&&actor_shadow_count>0&&((source_mask!=0&&decal_mode==0)||decal_mode!=0)&&"
     "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
-    "(abs(world_pos.y-1.0)<0.001&&n0.y< -0.95)||abs(n0.y)<0.05)){"
+    "(abs(world_pos.y-1.0)<0.001&&n0.y< -0.95))){"
     "uint bits=actor_shadow_count==32?0xffffffffu:((1u<<uint(actor_shadow_count))-1u);"
     "key_visibility=body_visibility(vec3(0.0,0.5,0.0),world_pos,bits,0.045);}"
     "float diffuse_response=rough_diffuse(n,v,l,rough,rough_diffuse_strength);"
