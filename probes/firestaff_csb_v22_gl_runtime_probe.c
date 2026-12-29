@@ -5176,6 +5176,9 @@ int main(int argc, char **argv)
                 (size_t)width * height * 4u;
             group_draws[active_actor_count].width = width;
             group_draws[active_actor_count].height = height;
+            /* Match prepare_scene_actors for these placed C10 bodies
+             * before comparing the direct draw with the viewport. */
+            group_draws[active_actor_count].body_shadow_subject = 1;
             group_draws[active_actor_count].detail_rgba = mummy_detail;
             group_draws[active_actor_count].detail_size = sizeof(mummy_detail);
             group_draws[active_actor_count].dof_subject = 1;

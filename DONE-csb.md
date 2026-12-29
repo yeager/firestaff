@@ -20373,6 +20373,16 @@ the intermediate sensor; the fixed path leaves it armed and places
 the weapon at the destination. Natural death on chained transit
 squares and the separate F0319 bones placement remain unverified.
 
+## CSB Modern placed creature shadow comparison
+
+The original GL probe builds three visible C10 actors directly and
+compares the result with the viewport. The direct setup now identifies
+these Mummies as creature bodies, as prepare_scene_actors does. Leaving
+that flag clear omitted shadows between creatures and broke the exact
+frame comparison after the actor texture identity check. The original
+F31E/J comparison retains its byte-for-byte requirement. This changes
+only the independent test setup.
+
 ## CSB Modern crowded actor shadows
 
 Contact ellipses and body shadow proxies now cover all 32 actor draws.
