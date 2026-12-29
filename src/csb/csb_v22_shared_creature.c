@@ -361,6 +361,9 @@ static void couatl_fin_ink(float x, float y, const uint8_t palette[16][3], uint8
  * Each section of the shared Bob tube has sixteen samples. */
 static unsigned couatl_profile_scale(unsigned ring, unsigned edge)
 {
+    /* G624's black bands cross the descending coil between the green
+     * scales. The three-ring spacing follows the turn of the Bob tube. */
+    if (ring >= 26 && ring <= 42 && ring % 3 == 2 && edge == 6) return 2;
     if (ring >= 47 && edge >= (ring >= 52 && ring <= 56 ? 5u : 6u) && edge <= 10)
         return ring % 4 == 0 ? 10 : 7;
     if (ring >= 16 && ring <= 25 && edge >= (ring < 19 ? 8u : 9u) && edge <= 14)
