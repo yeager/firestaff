@@ -15,6 +15,8 @@
 
 - Modern DM1 uses the shared parallel HDR10 encoder for large uploads, with a portable fallback.
 
+- DM1 Modern lowers the Red Dragon’s snout and adds a bright red stripe along the curve of its tail.
+
 - DM1 Modern refines the Animated Armour’s stride and the positions of both swords.
 
 - DM1 Modern adjusts the Skeleton’s shoulders, shield and sword to follow the original guard, profile, rear and strike poses.

@@ -972,6 +972,21 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[1] = 0.092f;
             mat.baseColor[2] = 0.031f;
             mat.roughness = 0.39f;
+        } else if (index >= 3762 && index < 4038) {
+            /* G667 has a bright red stripe on the back of the tail
+             * loop. The rear arc of each 12-point Bob section falls
+             * across points 5 and 6. Keep the pigment on those scales
+             * as G668 swings the tip forward. */
+            unsigned ring = (index-3762)/12;
+            unsigned arc = (index-3762)%12;
+            if (ring >= 9 && ring <= 21 && arc >= 3 && arc <= 8) {
+                float band = arc==5 || arc==6 ? 1.0f : arc==4 || arc==7 ? 0.56f : 0.16f;
+                if (ring==9 || ring==21) band *= 0.35f;
+                mat.baseColor[0] += band*(1.0f-mat.baseColor[0]);
+                mat.baseColor[1] *= 1.0f-0.8f*band;
+                mat.baseColor[2] *= 1.0f-0.8f*band;
+                mat.roughness -= 0.12f*band;
+            }
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
@@ -980,9 +995,9 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
          * the throat, sockets and nostrils in the dark slot. */
         /* G668 has two grey ridges tapering toward the tip. */
         float height = fminf(1.0f, fmaxf(0.0f, (point->v-0.29f)*3.0f));
-        float distance = fabsf(point->u) - (0.025f+0.087f*height);
+        float distance = fabsf(point->u) - (0.029f+0.083f*height);
         float ridge = fmaxf(0.0f, 1.0f-190.0f*distance*distance);
-        float grey = 0.12f + 0.64f*ridge*ridge;
+        float grey = 0.139f + 0.76f*ridge*ridge;
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = grey;
         mat.roughness = 0.53f - 0.16f*ridge;
     }

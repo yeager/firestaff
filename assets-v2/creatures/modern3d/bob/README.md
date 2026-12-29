@@ -686,13 +686,12 @@ The current host D1 draw uses the shrink table and substitutes indices
 capture. The palette comparison uses decoded G665–G668 with the C25
 replacement colors. The mesh checks use the actual host writer masks.
 
-On map 13 at (24,8) facing south, the isolated D1 front, side, rear and
-attack silhouettes overlap the source by 68.8%, 63.7%, 76.2% and 72.6%
-respectively (intersection over union, including the baked shadow).
-The projected reach of the nearest claws determines the lower edge so
-the toes remain visible. CPU and GL produced identical creature masks
-for the five controlled poses at 896×544. The live fireball tick checks
-the indexed image separately from the isolated mesh views.
+The [map 13 comparison](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#red-dragon-anatomy-and-palette)
+covers the four native poses, the reflected profile and both distant
+profiles. Keep the 23 twelve-point tail sections at vertices 3762–4037.
+The two rear-facing points 5 and 6 on each central section carry a
+bright red stripe with softer margins. The pigment stays with these
+scales as the tail uncurls. Its sheen is inferred.
 
 The G665–G668 eyes use the posed normals of the two convex Bob lenses.
 A warmer outer edge shades into the yellow centre. The upper reflection

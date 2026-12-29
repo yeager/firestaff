@@ -477,7 +477,8 @@ def bake(directory):
                 expected = {"dark_tongue": (0, 90), "body_gorget": (342, 477),
                             "body_brow": (1528, 1727), "body_snout": (1727, 1901),
                             "body_shield_left": (3020, 3126), "body_shield_right": (3126, 3232),
-                            "body_plates_left": (3232, 3323), "body_plates_right": (3323, 3414)}
+                            "body_plates_left": (3232, 3323), "body_plates_right": (3323, 3414),
+                            "body_tail": (3762, 4038)}
             elif path.name.startswith("25-"):
                 expected = {"dark_face": (0, 1092), "dark_hand": (1092, 1435),
                             "dark_brows": (1519, 1567), "dark_lips": (1567, 1609),

@@ -12,6 +12,13 @@ comparison tool reports per-view silhouette overlap and optional unlit linear
 RGB error. Its synthetic tests cover palette replacement and transparency.
 These measurements do not establish photorealism.
 
+## Modern Red Dragon
+
+Refitted the lowered snout, braced paws, hocks and sweeping tail.
+The rear scales carry a brighter red stripe. The [map 13 measurements](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#red-dragon-anatomy-and-palette)
+cover all four native views and both replacement colours across six
+light tables.
+
 ## Modern Animated Armour
 
 Refitted the legs, helmet, arms and paired swords using G643–646.

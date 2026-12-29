@@ -704,9 +704,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             else if(p->sourceCreatureType==24)
                 /* G666 and its derivatives have a wider profile. The
                  * eastward approach has north/south world facings. */
-                minimum=p->sprite.width==63?60:
-                        (p->sprite.width==95 || p->sprite.width==144)?61:
-                        p->sourceCreatureFacing==2?72:65;
+                minimum=p->sprite.width==63?61:
+                        p->sprite.width==95?62:p->sprite.width==144?64:
+                        p->sourceCreatureFacing==2?78:65;
             else if(p->sourceCreatureType==25)
                 minimum=91;
             else if(p->sourceCreatureType==26)
@@ -5376,17 +5376,28 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
     /* Capture the actual G665–G668 source slots before host palette
      * conversion. DUNVIEW.C G0219:1651 and F0093:2017 select red
      * replacement sets for both slots through VIDEODRV.C F8160. */
+    static const uint8_t ramp[6][2]={{32,24},{24,16},{16,8},{8,0},{0,0},{0,0}};
+    for(int light=0;light<6;light++){
+        uint8_t palette6[256][3];
+        if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(light,&s->world.dungeon->maps[13],palette6))
+            return 0;
+        if(!light && (palette6[24][0]!=63 || palette6[24][1] || palette6[24][2]))return 0;
+        for(int j=0;j<2;j++)
+            if(palette6[25+j][0]!=ramp[light][j] || palette6[25+j][1] || palette6[25+j][2])return 0;
+    }
+    static const unsigned highlights[4]={386,900,980,399};
     static const unsigned red[4][2]={{3481,1990},{5169,2318},{4253,1616},{2532,2099}};
     for(unsigned i=0;i<4;i++){
         const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,665+i);
         if(!native||!native->loaded||!native->pixels||native->width!=(i==1?144:128)||
            native->height!=94)return 0;
-        unsigned a=0,b=0;
+        unsigned a=0,b=0,highlight=0;
         for(unsigned j=0;j<(unsigned)native->width*native->height;j++){
+            highlight+=native->pixels[j]==8;
             a+=native->pixels[j]==9;
             b+=native->pixels[j]==10;
         }
-        if(a!=red[i][0]||b!=red[i][1])return 0;
+        if(highlight!=highlights[i]||a!=red[i][0]||b!=red[i][1])return 0;
     }
     /* Side and rear images suppress the attack even when latched. */
     static const struct {int facing,aspect,graphic,mirror;} cases[]={
