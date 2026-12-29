@@ -5465,3 +5465,9 @@ passable source-square states.
 Verify selected-inventory closure and held controls during a natural
 F31 combat death. The focused original-dungeon test controls damage
 and checks runtime ownership only.
+
+## CSB Modern bloom border motion
+
+Review bright sparks entering and leaving the viewport during
+natural movement. The clipped bloom kernel cannot include sources
+outside the rendered view. Measure sustained cost on physical GPUs.

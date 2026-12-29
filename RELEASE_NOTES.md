@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern clips bloom halos at viewport borders without replicating bright edge pixels.
+
 - CSB Modern filters irrelevant creature shadow candidates before shading.
 
 - CSB Modern casts bounded body shadows between nearby creatures.

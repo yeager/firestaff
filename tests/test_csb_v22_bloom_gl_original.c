@@ -182,6 +182,56 @@ static int check_scale(GLuint extract, GLuint resolve, const GLuint tex[3], floa
     return ok;
 }
 
+/* Compare the resolved halo with a bilinear, zero-extended kernel.
+ * The impulse uses the original G630 highlight color. */
+static int check_resolve_border(GLuint program, const GLuint tex[3], float value)
+{
+    enum { N=16 };
+    static const int positions[][2]={{0,0},{1,8},{8,8},{15,15}};
+    static const double offset[]={-17.0/7,-28.0/47,28.0/47,17.0/7};
+    static const double weight[]={14,23.5,23.5,14};
+    float input[N*N*4], output[N*N*4];
+    int ok=1;
+    glBindTexture(GL_TEXTURE_2D,tex[1]);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D,tex[2]);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,N,N,0,GL_RGBA,GL_FLOAT,NULL);
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex[2],0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) return 0;
+    glViewport(0,0,N,N);
+    glUseProgram(program);
+    for (unsigned n=0;n<sizeof(positions)/sizeof(positions[0]);++n) {
+        int sx=positions[n][0],sy=positions[n][1];
+        memset(input,0,sizeof(input));
+        input[(sy*N+sx)*4]=value;
+        glBindTexture(GL_TEXTURE_2D,tex[1]);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,N,N,0,GL_RGBA,GL_FLOAT,input);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,N,N,GL_RGBA,GL_FLOAT,output);
+        if (glGetError()!=GL_NO_ERROR) return 0;
+        double max_error=0,energy=0;
+        for (int y=0;y<N;++y) for (int x=0;x<N;++x) {
+            double kx=0,ky=0;
+            for (int k=0;k<4;++k) {
+                kx+=weight[k]*fmax(0,1-fabs(x+offset[k]-sx));
+                ky+=weight[k]*fmax(0,1-fabs(y+offset[k]-sy));
+            }
+            double expected=value*(0.75*kx*ky/(75*75)+0.25*(x==sx&&y==sy));
+            double actual=output[(y*N+x)*4];
+            max_error=fmax(max_error,fabs(actual-expected));
+            energy+=actual/value;
+        }
+        printf("G630 border impulse %d,%d energy %.6f error %.7f\n",
+               sx,sy,energy,max_error);
+        /* Hardware linear interpolation may use limited fractional precision. */
+        if (max_error>value*0.0007) ok=0;
+    }
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     CSB_V1_FmtownsItemDecodeReceipt receipt;
@@ -233,6 +283,7 @@ int main(int argc, char **argv)
     result = 0;
     for (size_t i = 0; i < sizeof(scales)/sizeof(scales[0]); ++i)
         if (!check_scale(program, resolve, tex, scales[i], indices, spark)) result = 1;
+    if (!check_resolve_border(resolve,tex,spark[0])) result=1;
     /* Use the original G630 mask and palette at controlled near-threshold
      * gains. The soft knee should retain a continuous halo. */
     float luma=spark[0]*0.2126f+spark[1]*0.7152f+spark[2]*0.0722f;

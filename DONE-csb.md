@@ -21724,3 +21724,19 @@ Fresh F31E/J Tsugaru routes captured 15 poses each, including returns
 to the same corridor and direction. The authenticated native route
 matched all 456,960 sampled viewport pixels per edition. Clock timing
 and movement animation remain outside this comparison.
+
+
+## CSB Modern bloom at viewport borders
+
+The bloom resolve now treats samples outside the viewport as black.
+The bilinear footprint is weighted at the border, preventing edge
+texels from being replicated into the halo. Interior samples keep
+the existing kernel and fetch count.
+
+The original F31E/J G630 color drives a controlled impulse test on
+default and software GL. The old corner impulse retained about 1.45
+times its input energy. The new result retains about 0.545, matching
+an independently computed clipped kernel. Interior energy remains
+1.0. Default GL interpolation has a small permitted precision error.
+The test does not recover light from sources outside the camera view
+or establish natural motion quality on physical GPUs.
