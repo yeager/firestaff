@@ -23437,6 +23437,7 @@ The original F31E/J GL test checks the source square and the rendered
 floor and wall crops. The F31E screenshot crop means are 188.5 and 183.8.
 AMD Modern measured 193.8 and 202.1. The source and Modern materials
 remain approximate. Natural sideways stair entry and exit are unverified.
+
 ## CSB F0267 centered red dragon
 
 A centered C24 with an empty Slot now drops F0186/G0253's eight
@@ -23463,3 +23464,19 @@ ceiling and Modern's world-space relief still differ. Original F31E/J
 mini and horizontal source GL tests and the normal-filter GL test pass
 on AMD and software. Natural movement, full shadow contrast and
 sustained GPU cost remain unverified.
+
+## CSB Modern near side-stair edge
+
+DUNVIEW.C F0125/F0126 draw G125 in C832/C833 for a side stair
+beside the party. Controlled F31E Tsugaru views at map 0 (12,1,E)
+and (6,6,S) show the 16x13 timber at the right and left edges.
+All 208 samples match G125 at native offsets (208,73) and (0,73).
+Modern replaces the generic sideways steps with an intact floor and a
+solid timber beam along the inner edge. Both sides and stair directions
+are covered by the mesh winding and surface tests.
+
+The original F31E/J GL test checks G125 colour-region proximity within
+five rendered pixels at standard and 32:9 widths. Software GL matched
+154/154 visible standard samples and 190/190 wide samples. The fitted
+beam and its material remain approximate. Natural movement and
+occlusion at stair transitions still need review.

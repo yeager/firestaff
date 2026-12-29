@@ -5673,3 +5673,8 @@ entry and exit, including camera interpolation and occlusion near walls.
 Verify other C24 layouts and combined fixed and carried possessions.
 Natural excluded-map timing and exhausted-pool reclamation remain
 outside the bounded path.
+
+## CSB Modern near side-stair edge review
+
+Inspect the near timber during natural lateral movement. Controlled
+D0L/R views do not prove transition timing or occlusion.

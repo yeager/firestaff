@@ -11426,3 +11426,4 @@ through $D1F6. Interactive native movement remains under verification.
 
 - CSB Modern keeps the floor intact when viewing an occupied stair
   from the side, matching the original D0C drawing path.
+- CSB Modern fits the near side-stair timber instead of showing sideways steps.

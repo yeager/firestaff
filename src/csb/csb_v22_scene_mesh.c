@@ -880,6 +880,22 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             float previous = 0.0f;
             float sign = (cell->raw_square & 4) ? 1.0f : -1.0f;
             if (side && cell->local.depth == 0 &&
+                (cell->local.lateral == -1 || cell->local.lateral == 1)) {
+                /* DUNVIEW.C F0125/F0126 select G125 in C832/C833.
+                 * Its 16x13 timber end lies at the inner edge of D0L/R.
+                 * Fit a solid beam to native x=208..223, y=73..85. */
+                const float floor[4][3] = {
+                    {left,0,near_z},{right,0,near_z},
+                    {right,0,far_z},{left,0,far_z}
+                };
+                const float up[3] = {0,1,0};
+                float x = cell->local.lateral > 0 ? left : right;
+                const float start[3] = {x,0.4336f,-0.20f};
+                const float end[3] = {x,0.466f,-0.05f};
+                add_quad(next, square, CSB_V22_MESH_FLOOR, up, floor);
+                map_last_floor_piece(next, left, near_z);
+                add_stair_timber(next, square, start, end, 0.012f, 0.045f, 0);
+            } else if (side && cell->local.depth == 0 &&
                 cell->local.lateral == 0) {
                 /* DUNVIEW.C F0127 has no side-stair bitmap case in D0C.
                  * The occupied square retains the floor drawn by F0098. */

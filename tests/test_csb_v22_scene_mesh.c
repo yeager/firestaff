@@ -302,6 +302,34 @@ int main(void)
             assert(rails == (down ? 24 : 0));
         }
     }
+    /* F0125/F0126 mirror G125 at the near side edges. */
+    {
+        snapshot.party_direction = 1;
+        for (int side = 1; side <= 2; ++side) {
+            snapshot.cells[side].square_type = 3;
+            snapshot.cells[side].raw_square = 0x68;
+        }
+        for (int up = 0; up <= 1; ++up) {
+            for (int side = 1; side <= 2; ++side)
+                snapshot.cells[side].raw_square = 0x68 | (up ? 4 : 0);
+            assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+            check_winding(&mesh);
+            for (int side = 1; side <= 2; ++side) {
+                int floor = 0, ceiling = 0, timber = 0, steps = 0;
+                for (int q = 0; q < mesh.quad_count; ++q) {
+                    const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+                    if (quad->source_square != side) continue;
+                    floor += quad->surface == CSB_V22_MESH_FLOOR;
+                    ceiling += quad->surface == CSB_V22_MESH_CEILING;
+                    timber += quad->surface == CSB_V22_MESH_STAIR_TIMBER;
+                    steps += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+                }
+                assert(floor == 1 && ceiling == 1 && timber == 6 && steps == 0);
+            }
+        }
+        snapshot.cells[1].square_type = snapshot.cells[2].square_type = 1;
+        snapshot.cells[1].raw_square = snapshot.cells[2].raw_square = 0x20;
+    }
     /* F31 C809/G113 fits six front D1C risers and two wall rails. */
     {
         int stair = -1, farther = -1, distant = -1;
