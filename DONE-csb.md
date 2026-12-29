@@ -23910,3 +23910,19 @@ geometry count, CPU/shared-output equality and exact restoration of the
 first frame. Both editions passed on software GL and AMD. Natural torch
 transitions and sustained frame pacing during repeated palette changes
 remain unmeasured.
+
+## CSB Modern closed D1C grille
+
+The original F31 full-dungeon view at level 0 (19,1,S) shows G441 on
+the closed G251 door at (19,2). The door record selects map ornament 1.
+C696 places its 30×19 bitmap at (33,22) within the D1C panel at (64,16).
+The native pixels and the captured grille establish the four grayscale
+colors used in this view. Modern projects the grille ahead of the board
+relief at the source coordinates.
+
+The F31E/J wide GL tests compare the same door with and without its
+ornament. AMD and software GL each report 1,488 changed pixels, all
+neutral, with none outside the projected rectangle. Tests also check
+that the closed-only layer is absent for open, moving and destroyed
+states. Other ornaments, lateral views and animated or damaged layers
+remain unimplemented.

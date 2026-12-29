@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_door_source.h"
+#include "csb_v22_wide_door_decor.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_source_projection.h"
@@ -1084,6 +1085,62 @@ int main(int argc, char **argv)
     runtime->csbwin_character_tail_see_thru_walls=0;
     runtime->party_y=1; runtime->party_dir=2;
     dungeon.raw_data[panel]|=4;
+    {
+        /* The original (19,2) door selects map ornament 1, G441.
+         * F31 full-dungeon D1C shows its gray grille at C3790+(33,22).
+         * Compare against the same panel with only the ornament removed. */
+        int thing=csb_v1_dungeon_get_first_thing(&dungeon,0,19,2);
+        int type,bytes,px,py;
+        const uint8_t *door=csb_v1_dungeon_get_thing_record(
+            &dungeon,(uint16_t)thing,&type,NULL,&bytes);
+        uint8_t grille[30*19];
+        if (!door || type!=0 || bytes<4 || ((door[2]>>1)&15)!=1 ||
+            !csb_v22_wide_door_d1_panel_origin(layout,receipt.stream_byte_count,&px,&py) ||
+            px!=64 || py!=16 ||
+            !csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,441,
+                grille,sizeof(grille),&part) || part.width!=30 || part.height!=19 ||
+            part.pixel_fnv1a!=0x6d22d3c5u ||
+            !draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                        &quads,&frame_primitives)) FAIL();
+        size_t flag=(size_t)(door-dungeon.raw_data)+2;
+        dungeon.raw_data[flag]&=(uint8_t)~0x1e;
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                        &quads,&flat_primitives)) FAIL();
+        int changed=0,neutral=0,outside=0;
+        double left=W*0.5+(px+33-112)*H/136.0;
+        double right=W*0.5+(px+63-112)*H/136.0;
+        double top=(py+22)*H/136.0, bottom=(py+41)*H/136.0;
+        for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+            int k=4*(y*W+x), delta=0, low=255,high=0;
+            for (int c=0;c<3;++c) {
+                int diff=abs((int)decorated[k+c]-(int)plain[k+c]);
+                if (diff>delta) delta=diff;
+                if (decorated[k+c]<low) low=decorated[k+c];
+                if (decorated[k+c]>high) high=decorated[k+c];
+            }
+            if (delta<=6) continue;
+            ++changed; neutral+=high-low<25;
+            if (x<left-3 || x>right+3 || y<top-3 || y>bottom+3) ++outside;
+        }
+        printf("F31%s G441 D1C grille: changed %d, neutral %d, outside %d\n",
+               argv[4],changed,neutral,outside);
+        if (changed<1100 || neutral*100<changed*90 || outside>12) FAIL();
+        /* The closed-panel implementation must not leave a floating
+         * grille when the panel opens, moves or is destroyed. */
+        const int states[]={0,1,5};
+        for (size_t j=0;j<sizeof(states)/sizeof(*states);++j) {
+            dungeon.raw_data[panel]=(uint8_t)(0x98|states[j]);
+            dungeon.raw_data[flag]|=2;
+            if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                            &quads,&frame_primitives)) FAIL();
+            dungeon.raw_data[flag]&=(uint8_t)~0x1e;
+            if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                            &quads,&flat_primitives) || memcmp(decorated,plain,sizeof(plain)))
+                FAIL();
+        }
+        dungeon.raw_data[panel]=0x9c;
+        /* Remaining tests isolate the panel's wood relief and animation. */
+    }
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
                     &quads,&frame_primitives)) FAIL();
     texture=csb_v22_gl_viewport_draw_wide_contents_shared(

@@ -67,10 +67,10 @@ static int ornament_origin(const uint8_t *layout, size_t size, int zone,
 }
 
 /* C3790 is the D1C panel's top-left in the viewport. */
-static int panel_origin(const uint8_t *layout, size_t size, int *x, int *y)
+int csb_v22_wide_door_d1_panel_origin(const uint8_t *layout, size_t size, int *x, int *y)
 {
     LayoutRecord a,b,c,d,e;
-    if (!record(layout,size,3790,&a) || a.type != 1 || a.parent != 138 ||
+    if (!x || !y || !record(layout,size,3790,&a) || a.type != 1 || a.parent != 138 ||
         !record(layout,size,138,&b) || b.type != 1 || b.parent != 128 ||
         !record(layout,size,128,&c) || c.type != 9 || c.parent != 4 ||
         c.x != 96 || c.y != 87 ||
@@ -156,7 +156,7 @@ int csb_v22_wide_door_decor_build(
     if (word_value & 0x40) {
         CSB_V22_DoorDecorRect *r = &next.button;
         r->graphic_index = 453; r->width = 8; r->height = 9;
-        if (!panel_origin(layout, layout_size, &px, &py) ||
+        if (!csb_v22_wide_door_d1_panel_origin(layout, layout_size, &px, &py) ||
             !csb_v1_media720_f0635_object_origin(layout, layout_size, 1953, 8, 9,
                 0, 0, &r->x, &r->y)) return 0;
         r->x -= px; r->y -= py; r->present = 1;

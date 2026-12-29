@@ -19,6 +19,11 @@ typedef struct CSB_V22_WideDoorDecor {
     CSB_V22_DoorDecorRect ornament, button;
 } CSB_V22_WideDoorDecor;
 
+/* C3790 and its C696 parents locate the native D1C panel on the
+ * 224x136 viewport. Failure leaves the coordinates untouched. */
+int csb_v22_wide_door_d1_panel_origin(const uint8_t *layout, size_t size,
+                                      int *x, int *y);
+
 /* F31 only. graphics is the original GRAPHICS.DAT, layout is its expanded
  * C696 record. Reads the live door Thing and map-local ornament table.
  * State 0 suppresses the panel ornament; the frame button is independent.
