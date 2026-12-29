@@ -792,3 +792,26 @@ eye agree broadly. Modern has brighter claws, more exposed teeth, a
 lower head and more scale relief. The controlled save does not establish
 natural encounter timing or pixel parity. Keep the captures and RAM
 receipts in the private build directory.
+
+## Controlled Dragon animation samples
+
+At commit 7aad1f0f77, a fresh F31E/F31J Tsugaru replay loaded the
+controlled map 9 save. RAM confirmed the same party pose as above in
+each edition. A separate six-frame F31E sample kept the party at
+(0, 6, 19, 9). The first frames repeated the resting sprite, then
+the reflected front and open-mouth attack appeared. These samples
+were captured by pausing and resuming the emulator, so their spacing
+does not measure original animation timing.
+
+A separately rendered Modern MINI used the same edition and party
+coordinates with the corresponding front and attack aspects. The
+source attack opens the jaw substantially. The Modern attack also
+opens the jaw, although its tongue is brighter and its outer claws
+spread farther than in the source. The Modern walls and lighting
+differ from map 9, so this is a creature comparison only. The mirrored
+rest sample was not matched to a reflected Modern render. Natural
+encounter timing and continuous motion still need verification.
+
+Keep screenshots, RAM and render buffers in the private review
+directory. Record their hashes and the tested commit alongside the
+capture receipt. Do not commit the game media or emulator ROMs.
