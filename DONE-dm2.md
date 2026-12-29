@@ -5555,3 +5555,11 @@ and verifies the live destination word against the party's map and coordinates.
 It checks the source XP result and retains the separate injected-XP and
 out-of-bounds tests. The hand menu slot is resolved again after dispatch.
 Natural acquisition and selection of the map during play remain unverified.
+
+## Resumed DOS interface target clearing
+
+The interface command now reads saved tile links for resumed games when
+locating a subtype-15 marker and clearing target flags. The DOS SKSAVE3
+fixture checks every active saved target word and confirms the party remains
+in place. Subtype-16 movement on resumed maps remains fail-closed pending
+the saved-map movement transaction. Natural command selection remains open.

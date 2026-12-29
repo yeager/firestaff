@@ -3,6 +3,8 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_skproject_core.h"
+#include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +27,74 @@ extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 
+/* Resume uses the saved tile links, which can differ from the mounted dungeon. */
+static int test_resume_clear(const char *archive)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_RecordPoolSet *pools;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_EngageCommandRequest request = {0};
+    DM2_V1_EngageCommandReceipt receipt;
+    char save[1024];
+    int map = -1, x = -1, y = -1, old_dir, m, px, py, dir, count = 0, ok = 0;
+    const uint8_t *first = NULL;
+    const uint8_t *targets[1024];
+    uint16_t words[1024];
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "resume clear FAIL %d: %s\n", __LINE__, #c); goto done; } } while (0)
+    if (snprintf(save, sizeof(save), "%s::data/sksave3.bak", archive) >= (int)sizeof(save)) return 1;
+    CHECK(dm2_v1_boot_startup_launch_alloc(archive, &launch) && launch.profile);
+    CHECK(dm2_v1_boot_prepare_sksave_resume_path(&launch, save));
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    CHECK(candidate && candidate->sksave_map_owner_valid);
+    CHECK(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
+    CHECK(dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader));
+    CHECK(dm2_v1_runtime_get_party_pose(&m, &px, &py, &old_dir));
+    for (int level = 0; level < dungeon->level_count; ++level)
+    for (int xx = 0; xx < dungeon->level_widths[level]; ++xx)
+    for (int yy = 0; yy < dungeon->level_heights[level]; ++yy) {
+        uint16_t link;
+        CHECK(dm2_v1_sksave_map_owner_tile_record_link(&candidate->sksave_map_owner,
+              level, xx, yy, &link));
+        for (int n = 0; link != 0xfffeu && n < 1024; ++n) {
+            int16_t next;
+            uint16_t word;
+            const uint8_t *record = dm2_v1_record_pool_address(pools, (int16_t)link);
+            if (!record) fprintf(stderr, "missing saved record %04x at %d/%d/%d\n", link, level, xx, yy);
+            CHECK(record);
+            word = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            if (dm2_v1_record_handle_pool((int16_t)link) == 2 &&
+                (word & 7u) == 3u && ((word >> 11) & 31u) == 15u) {
+                CHECK(count < 1024);
+                targets[count] = record;
+                words[count] = word;
+                ++count;
+                if (!first) { first = record; map = level; x = xx; y = yy; }
+            }
+            CHECK(dm2_v1_record_pool_next_link(pools, (int16_t)link, &next));
+            link = (uint16_t)next;
+        }
+    }
+    CHECK(first && count > 0);
+    dm2_v1_runtime_set_position(map, x, y, old_dir);
+    request.hero_index = 0; request.hero_alive = 1; request.hero_hp = 1;
+    request.cmd.action_id = 54;
+    CHECK(dm2_v1_runtime_engage_command(&request, &receipt));
+    CHECK(!receipt.fail_closed && !receipt.interface_loaded);
+    for (int i = 0; i < count; ++i)
+        CHECK((uint16_t)(targets[i][2] | ((uint16_t)targets[i][3] << 8)) ==
+              (uint16_t)(words[i] & ~1u));
+    CHECK(dm2_v1_runtime_get_party_pose(&m, &px, &py, &dir));
+    CHECK(m == map && px == x && py == y && dir == old_dir);
+    puts("PASS: resumed interface clears saved DB2 targets without moving");
+    ok = 1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok ? 0 : 1;
+#undef CHECK
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
@@ -39,6 +109,7 @@ int main(int argc, char **argv)
     int menu = -1, ok = 0, x, y;
 #define REQUIRE(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); goto done; } } while (0)
     if (!archive) return 77;
+    if (argc > 1 && strcmp(argv[1], "resume-clear") == 0) return test_resume_clear(archive);
     REQUIRE(dm2_v1_boot_startup_launch_alloc(archive, &launch) && launch.profile);
     REQUIRE(dm2_v1_boot_load_new_dungeon(launch.profile, &load));
     REQUIRE(dm2_v1_boot_prepare_new_game_world(launch.profile));

@@ -36730,6 +36730,35 @@ static int dm2_runtime_hand_create_cloud(void *ctx, int16_t type,
  * The source visits marked squares in map/x/y order and clears bit 0
  * of every DB2 text subtype 15. Validate the entire traversal first so a
  * malformed record chain cannot leave a partially changed dungeon. */
+static int dm2_runtime_interface_head(DM2_V1_RuntimeState *rt,
+    const DM2_V1_DungeonData *dungeon, int map, int x, int y, int *head)
+{
+    const DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    if (!rt || !dungeon || !head || map < 0 || map >= dungeon->level_count ||
+        x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map]) return 0;
+    candidate = dm2_runtime_map_candidate(rt);
+    if (candidate) {
+        const DM2_V1_SksaveMapOwner *owner = &candidate->sksave_map_owner;
+        uint16_t link;
+        if (!candidate->valid || !candidate->candidate_hash ||
+            !candidate->source_transaction_hash || !candidate->sksave_map_owner_valid ||
+            !owner->valid || !owner->dungeon || !owner->dungeon->valid ||
+            owner->dungeon->map_count != dungeon->level_count ||
+            owner->dungeon->map_widths[map] != dungeon->level_widths[map] ||
+            owner->dungeon->map_heights[map] != dungeon->level_heights[map] ||
+            !dm2_v1_sksave_map_owner_tile_record_link(owner, map, x, y, &link))
+            return 0;
+        *head = link;
+    } else {
+        int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+        if (raw < 0) return 0;
+        *head = (raw & 0x10) ? dm2_v1_dungeon_get_first_thing(dungeon, map, x, y) : 0xfffe;
+        if (*head == -1) return 0;
+    }
+    return 1;
+}
+
 static int dm2_runtime_interface_clear_targets(DM2_V1_RuntimeState *rt,
     const DM2_V1_DungeonData *dungeon)
 {
@@ -36738,12 +36767,8 @@ static int dm2_runtime_interface_clear_targets(DM2_V1_RuntimeState *rt,
         for (int map = 0; map < dungeon->level_count; ++map) {
             for (int x = 0; x < dungeon->level_widths[map]; ++x) {
                 for (int y = 0; y < dungeon->level_heights[map]; ++y) {
-                    int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
                     int link;
-                    if (raw < 0) return -1;
-                    if (!(raw & 0x10)) continue;
-                    link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
-                    if (link == -1) return -1;
+                    if (!dm2_runtime_interface_head(rt, dungeon, map, x, y, &link)) return -1;
                     for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
                         uint8_t *record;
                         int16_t next;
@@ -36885,14 +36910,11 @@ static int dm2_runtime_hand_load_interface(void *ctx)
     if (!rt || !rt->boot || !rt->boot->dungeon_data ||
         !rt->boot->dm2_state || !rt->record_pools_valid ||
         !rt->source_party_valid) return -1;
-    /* Resumed sessions own a mutable saved-map tile/link projection. The
-     * dungeon's original tile index is not authoritative for that owner. */
-    if (dm2_runtime_map_candidate(rt)) return -1;
     dungeon = rt->boot->dungeon_data;
     game = rt->boot->dm2_state;
     if (game->current_level != rt->dungeon_level) return -1;
-    link = dm2_v1_dungeon_get_first_thing(dungeon, game->current_level,
-                                         game->party_x, game->party_y);
+    if (!dm2_runtime_interface_head(rt, dungeon, game->current_level,
+                                    game->party_x, game->party_y, &link)) return -1;
     for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
         const uint8_t *record;
         int16_t next;
@@ -36916,6 +36938,9 @@ static int dm2_runtime_hand_load_interface(void *ctx)
         link = next;
     }
     if (selector < 0) return 0;
+    /* A subtype-16 move also needs the saved-map movement transaction.
+     * The subtype-15 clear above only changes live DB2 record words. */
+    if (dm2_runtime_map_candidate(rt)) return -1;
     /* R_3D93B(type 5) returns on the first enabled subtype 15. */
     for (int map = 0; map < dungeon->level_count && target_map < 0; ++map) {
         for (int x = 0; x < dungeon->level_widths[map] && target_map < 0; ++x) {

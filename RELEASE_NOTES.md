@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM2 clears interface targets from the live saved-map records on resume.
 - DM2 applies source lighting to all 256 indices of upper door frames.
 - DM2 preserves direct palette indices in 8-bit door graphics.
 - DM2 draws the source-selected upper door frames at their original positions.

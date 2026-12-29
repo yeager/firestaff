@@ -6137,6 +6137,8 @@ Verify interface transitions on actuator-bearing squares and resumed
 mutable-map ownership. Subtype-15 flag clearing and subtype-16 plain-floor
 cross-map movement are covered by seeded DOS tests. Verify a naturally
 encountered interface command in DOS play.
+Resumed subtype-15 clearing now reads saved tile links and updates live DB2
+words. Resumed subtype-16 movement still needs the saved-map movement transaction.
 
 ## Remaining SET_MINION_DESTINATION verification
 
