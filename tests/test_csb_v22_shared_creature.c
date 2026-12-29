@@ -659,7 +659,8 @@ int main(void)
                     if (!attack && type != 0 && type != 1 && type != 2 && type != 3 &&
                         type != 4 && type != 6 && type != 8 && type != 11 &&
                         type != 13 && type != 16 && type != 17 && type != 20 &&
-                        type != 21 && !(type == 15 && direction != 2) &&
+                        type != 21 && !(type == 14 && (direction & 1)) &&
+                        !(type == 15 && direction != 2) &&
                         type != 22 && type != 23 && type != 24 && type != 26) {
                         /* +Z is model forward. Delta 3 means the creature
                          * faces the viewer's right, delta 1 the left. */
@@ -682,6 +683,32 @@ int main(void)
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 14) {
+            /* F0115:5321-5324,5529. One G628 profile turns either
+             * way before the attack flag can select G630. */
+            const float unit = 0.9f/82;
+            assert(csb_v22_shared_creature_build(14, 3, 0,
+                reference, capacity, &reference_count));
+            for (int delta = 1; delta <= 3; delta += 2)
+                for (int attack = 0; attack < 2; ++attack) {
+                    assert(csb_v22_shared_creature_build(14, delta, attack,
+                        vertices, capacity, &count));
+                    assert(count == 23994 && count == reference_count);
+                    int hem = 0, cuff = 0;
+                    for (int i = 0; i < count; ++i) {
+                        const float *v = vertices + i*8, *right = reference + i*8;
+                        float sign = delta == 1 ? -1 : 1;
+                        float x = sign*v[0], row = 49 - v[1]/unit;
+                        assert(x == right[0] && sign*v[2] == right[2] && v[1] == right[1]);
+                        assert(v[3] == right[3] && v[4] == right[4]);
+                        assert(v[5]*sign == right[5] && v[6] == right[6] && v[7]*sign == right[7]);
+                        if (row < 18) assert(x > -11*unit && x < 12*unit);
+                        hem += x < -14*unit && row > 42 && row < 46;
+                        cuff += x > 13*unit && row > 24 && row < 33 && v[3] < 0.25f;
+                    }
+                    assert(hem && cuff);
+                }
+        }
         if (type == 15) {
             /* F0115:5321-5324,5529 selects one G632 pose for both
              * profiles, reflected in the viewport at delta 1. */

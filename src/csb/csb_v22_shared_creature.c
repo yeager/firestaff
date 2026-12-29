@@ -1176,6 +1176,57 @@ static int oitu_stance(DM1ModernCreatureMesh *mesh, int rear, int attack)
     return start == mesh->vertexCount;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1641 and F0115:5321-5324,5529.
+ * G628 is a single 29x49 profile. Its raised cuffs enclose both
+ * hands and the hood hides the face.
+ * Fit the shared 14-vexirk.pipe copy along its forward axis before
+ * the quarter turn. X here is measured from the profile center. */
+static int vexirk_profile(DM1ModernCreatureMesh *mesh)
+{
+    const float unit = 1.8f/49;
+    if (mesh->vertexCount != 4055 || mesh->indexCount != 23994) return 0;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float x = v->z/unit, row = 49 - v->y/unit;
+        float depth, y = row;
+        if (i < 1693 || (i >= 3545 && i < 3723)) {
+            /* Narrow the hood at the neck. Keep its turned edge and
+             * tuck the head, eyes and irises under the brow. */
+            float crown = fminf(1, fmaxf(0, (11-row)/8));
+            depth = 0.731f*x - 0.008f*(row-10) + 1.017f;
+            depth += crown*(0.14f*x - 0.15f);
+            y = row*1.002f - 0.42f*crown*fminf(row, 1);
+            if (i < 1176 || (i >= 3545 && i < 3597))
+                depth -= 0.092f*x + 0.084f*(row-10) + 2.315f;
+        } else if (i < 2335 || i >= 3863) {
+            /* Robe, overlap and dormant sparks. The trailing hem
+             * lifts behind the planted center at the bottom row. */
+            float hem = fmaxf(0, (row-39)/10);
+            depth = x*(0.931f - 0.02432f*hem) + 0.02f*(row-29) + 0.308f;
+            depth -= 1.35f*hem*hem + 0.489f*hem*fmaxf(0, -x/12);
+            float back = fmaxf(0, -6-depth)*0.145f;
+            float flare = back*fmaxf(0, (row-37)/10);
+            depth -= 1.03f*flare;
+            y -= 2.65f*back*flare;
+        } else {
+            /* Tilt each sleeve forward with its cuff, lining and
+             * welt. Draw the curled hand into the same opening. */
+            depth = 1.045f*x + 0.2f*(row-18) + 0.525f;
+            y = 18 + 0.958f*(row-18) - 0.049f*x;
+            if (i >= 2575) depth += 0.155f*(x-6);
+            if (i >= 3465 && i < 3545) {
+                /* Gather the lining inside the rounded cuff. */
+                depth -= 0.14f*(row-26);
+                y -= 0.07f*(x-6);
+            }
+            if (i >= 2779 && i < 3465) depth -= 0.425f*(x-9) + 3.357f;
+        }
+        v->z = depth*unit;
+        v->y = (49-y)*unit;
+    }
+    return rebuild_part_normals(mesh, 0, mesh->vertexCount, 0, mesh->indexCount);
+}
+
 enum { WORM_POINTS = 2814, WORM_STEM = 32 };
 
 static int worm_stem(unsigned i)
@@ -1796,6 +1847,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     if (type == 23 && delta == 2) {
         if (mesh->vertexCount != 2782) { free(mesh); return 0; }
         chaos_front(mesh, attack);
+    }
+    if (type == 14 && (delta & 1) && !vexirk_profile(mesh)) {
+        free(mesh);
+        return 0;
     }
     const int casting = type == 14 && attack;
     unsigned shared_count = mesh->indexCount;

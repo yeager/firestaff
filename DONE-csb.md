@@ -21132,6 +21132,40 @@ submitted cast packets per edition stayed inside their source squares
 in each six-group run. Live attack timing and a matched emulator
 comparison remain open.
 
+## CSB Modern Mon Vexirk G628 profile
+
+ReDMCSB `DUNGEON.C` G0243:708 and `DUNVIEW.C` G0219:1641,
+F0115:5321–5346,5529 select the side image before the cast and
+reflect it at delta one. Both F31 editions decode G627, G628 and G629
+to 30×49, 29×49 and 30×49 with FNV-1a hashes `21d5a7c5`, `b8acffb6`
+and `98cfc749`. G628 uses only the two robe greys and the waist tie
+on transparency. The long nose and curled fingers of the shared rest
+mesh extended past the hood and cuffs.
+
+The CSB adapter now narrows the hood at the neck, tilts the cuffs over
+the hands and lifts the trailing hem before each quarter turn. The mesh
+and UVs still come from DM1's `14-vexirk.pipe`. DM2's Dark Vexirk and
+Vexirk King are separate entries. Strict Bob checks passed for all 26
+parts in both shared poses. All 11,997 edges retain two incident faces.
+The 24 connected body pieces remain in contact. Eight small spark pieces
+stay inside the robe at rest. The shared face still has 16 internal
+triangle intersections. Triangles facing against their smooth normals
+fell from 39 to 25. GCC and Clang agreed on all eight combinations.
+The front, back and cast streams remained byte-identical.
+
+The original GL probe samples each rest image at native pixel centers,
+including a one-column margin. Both profiles now cover 886/932 (95.1%)
+of the combined outline, up from 878/1,059 (82.9%). The 17 dark face
+and 12 dark hand samples are hidden. Front and rear overlaps measure
+1,067/1,154 and 1,072/1,151.
+
+A fixed 3840×2160 MINI map 8 view from (4,26,W) used placed C14 group
+`0x105A` at (3,26), its original direction and F0093 LIGHT0 replacement
+sets 0 and 2. A second draw forced the opposite facing at the same camera.
+Each view matched byte for byte between F31E and F31J within AMD and
+within software GL. The camera checks do not establish natural turn
+timing, cloth motion or parity with a matched emulator encounter.
+
 ## CSB Modern Mon Vexirk waist tie
 
 ReDMCSB DUNVIEW.C G0219:1641 and F0115:5319-5394 select G627..630.

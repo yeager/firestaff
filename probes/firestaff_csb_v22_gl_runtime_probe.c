@@ -1603,6 +1603,45 @@ static int projected_at(const float *vertices, int count, float sx, float sy)
     return projected_hit(vertices, count, sx, sy, NULL);
 }
 
+/* F0115:5321-5346,5529. The rest images use the same height
+ * scale. Both side views hide the dark face, eyes and hands. */
+static int check_vexirk_rest(const uint8_t *graphics, size_t graphics_size)
+{
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *vertices = malloc(capacity * sizeof(float));
+    uint8_t indexed[30*49];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int ok = 0;
+    for (int delta = 0; delta < 4; ++delta) {
+        const int side = delta & 1;
+        const int graphic = side ? 628 : delta == 2 ? 627 : 629;
+        const int width = side ? 29 : 30;
+        int hits = 0, combined = 0, exposed = 0, count;
+        if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                graphic, indexed, sizeof(indexed), &receipt) ||
+            receipt.width != width || receipt.height != 49 ||
+            !csb_v22_shared_creature_build(14, delta, 0, vertices, capacity, &count)) goto done;
+        /* Count the margin too so a wide hood or hand cannot be
+         * hidden by clipping the projected mesh to the source box. */
+        for (int y = 0; y < 49; ++y) for (int x = -1; x <= width; ++x) {
+            float sx = (x + 0.5f - 0.5f*width)*(0.9f/82);
+            float sy = (48.5f-y)*(0.9f/82);
+            int column = -1, solid = x >= 0 && x < width && indexed[y*width+x] != 4;
+            int projected = projected_hit(vertices, count, delta == 1 ? -sx : sx, sy, &column);
+            combined += solid || projected;
+            hits += solid && projected;
+            exposed += column == 1 || column == 2;
+        }
+        printf("CSB Vexirk G%d delta=%d overlap=%d/%d exposed=%d\n",
+               graphic, delta, hits, combined, exposed);
+        if (100*hits < (side ? 93 : 90)*combined || (side && exposed)) goto done;
+    }
+    ok = 1;
+done:
+    free(vertices);
+    return ok;
+}
+
 /* F0115:5321-5324,5529 selects G632 at either side. Measure the
  * native right-facing half-square before the viewport reflects it. */
 static int check_worm_profile(const uint8_t *graphics, size_t graphics_size)
@@ -6640,6 +6679,7 @@ int main(int argc, char **argv)
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) vexirk = &runtime->active_group_state[slot];
         if (!vexirk || vexirk->aspect[0] & 0x80u ||
+            !check_vexirk_rest(graphics, graphics_size) ||
             !check_slot_projection(profile->fmtowns_graphics_bytes,
                                    profile->fmtowns_graphics_size, 14)) goto cleanup;
         old_directions = vexirk->directions;
