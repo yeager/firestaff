@@ -116,3 +116,12 @@ map-7 C01 leading to map 6. It verifies all six linked items in source
 order, curse bits, random cells, RNG and event retirement. Exhausting
 either pool, an invalid cell layout and late insertion failure preserve
 the group and RNG. Other layouts and carried possessions remain open.
+
+F0186/G0253 specifies eight mandatory and two independently optional
+dragon steaks for C24. F0267 now accepts one centered dragon with an
+empty Slot and ten free C10 records, avoiding reclamation even when
+both optional drops occur. The original F31E/J MINI test moves the
+map-3 dragon at (5,9) to the map-7 C01 leading to map 6. Three seeds
+cover both optional outcomes, cell and RNG ordering. Exhausted junk
+pools, invalid cells and late insertion failure preserve the group and
+RNG. Other dragon layouts and natural timing remain open.

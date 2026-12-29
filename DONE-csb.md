@@ -23404,6 +23404,7 @@ Both pools are preflighted. Original F31E/J MINI tests pass for item
 order, curse bits, cells, RNG, event retirement and guarded failures.
 The previous runtime fails both focused checks. The full local
 accumulator passes. Natural timing and other layouts remain unverified.
+
 ## CSB Modern distant flagstone illumination
 
 Controlled F31E Tsugaru stair-side views show that the visible floor
@@ -23436,3 +23437,11 @@ The original F31E/J GL test checks the source square and the rendered
 floor and wall crops. The F31E screenshot crop means are 188.5 and 183.8.
 AMD Modern measured 193.8 and 202.1. The source and Modern materials
 remain approximate. Natural sideways stair entry and exit are unverified.
+## CSB F0267 centered red dragon
+
+A centered C24 with an empty Slot now drops F0186/G0253's eight
+mandatory and two optional steaks on an excluded-map hop. The runtime
+preflights ten free C10 records. Original F31E/J MINI tests cover
+optional outcomes, cell and RNG order, event retirement and guarded
+failures. The previous runtime fails both focused checks. The full
+local accumulator passes. Other layouts and natural timing remain open.

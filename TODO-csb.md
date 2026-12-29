@@ -5668,3 +5668,8 @@ remain outside the bounded path.
 
 The D0C side view keeps its floor and ceiling. Verify natural sideways
 entry and exit, including camera interpolation and occlusion near walls.
+## CSB F0267 red dragon follow-up
+
+Verify other C24 layouts and combined fixed and carried possessions.
+Natural excluded-map timing and exhausted-pool reclamation remain
+outside the bounded path.
