@@ -6611,7 +6611,7 @@ static const DM1RigWeightRun dm1_rig_07_runs[] = {
     {2674,{{36},{1.0f},1}},
     {2704,{{37},{1.0f},1}},
 };
-/* C008 rest XYZ SHA256 4d9f9ed63628dbceb39a942beaa3c82c3065c6760d20fc6f4b3a7ab582891a3d */
+/* C008 rest XYZ SHA256 110b7dd3d27002cf5e19034a35f33116e3ef6e2acf57f076757aee785cf11b4d */
 static const DM1RigJointBinding dm1_rig_08_joints[] = {
     {"Root",-1,{0.0f,0.0f,0.0f}},
     {"Hood",0,{0.0f,1.51f,0.0f}},
