@@ -5694,3 +5694,6 @@ exhausted-pool reclamation remain outside the bounded path.
 
 Other C04 layouts, carried possessions, natural excluded-map timing and
 exhausted-pool reclamation remain outside the bounded path.
+
+- Compare the mirrored D1R front-down stair and natural transitions
+  against Tsugaru. The G119 D1L band test covers a stationary view.

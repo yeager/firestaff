@@ -333,7 +333,7 @@ static void add_up_front_distant(CSB_V22_SceneMesh *mesh, int square, int distan
  * two raised rails and six stone bands. Fit the bands to the native
  * projection, as for the D0C up landing. This is a local perspective fit,
  * not a reconstruction of the unobserved lower level. */
-static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
+static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance, int rails)
 {
     const float up[3] = {0, 1, 0}, front[3] = {0, 0, 1};
     static const float rows[3][6] = {
@@ -365,7 +365,7 @@ static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
         add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, threshold);
         map_last_floor_piece(mesh, -0.5f, near_z);
         const float slope[3] = {0, 0.618f, 0.786f};
-        for (int side = -1; side <= 1; side += 2) {
+        if (rails) for (int side = -1; side <= 1; side += 2) {
             float flank[4][3] = {
                 {side*0.5f,0,depth[0]}, {side*half_width[0],0,depth[0]},
                 {side*half_width[6],0.98f,depth[6]}, {side*0.5f,0.98f,depth[6]}
@@ -404,7 +404,7 @@ static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
         map_last_stair_riser(mesh, 1.0f);
         height = next_height;
     }
-    for (int side = -1; side <= 1; side += 2) {
+    if (rails) for (int side = -1; side <= 1; side += 2) {
         float post_base[3] = {side*(view ? 0.32f : 0.36f), 0.015f,
                               depth[0] - 0.01f};
         float post_top[3] = {side*(view ? 0.43f : 0.465f),
@@ -418,6 +418,19 @@ static void add_down_front(CSB_V22_SceneMesh *mesh, int square, int distance)
         add_stair_timber(mesh, square, post_top, cap_outer,
                          0.026f*scale, 0.031f*scale, 1);
     }
+}
+
+/* F0122/F0123 draw the outer 32 columns of G119 at C821/C823.
+ * This slice shows the stone return without the central G120 timber.
+ * Keep the floor behind the return. */
+static void add_down_front_edge(CSB_V22_SceneMesh *mesh, int square, int lateral)
+{
+    int first = mesh->quad_count;
+    add_down_front(mesh, square, 1, 0);
+    /* G119's outer slice contains stone without the center's timber. */
+    for (int q = first; q < mesh->quad_count; ++q)
+        for (int v = 0; v < 4; ++v)
+            mesh->quads[q].vertices[v].x += (float)lateral;
 }
 
 /* DUNVIEW.C F0122/F0123 select C826/C827 for D1 side down stairs.
@@ -879,7 +892,10 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 (party_direction & 1);
             float previous = 0.0f;
             float sign = (cell->raw_square & 4) ? 1.0f : -1.0f;
-            if (side && cell->local.depth == 0 &&
+            if (!side && sign < 0 && cell->local.depth == 1 &&
+                (cell->local.lateral == -1 || cell->local.lateral == 1)) {
+                add_down_front_edge(next, square, cell->local.lateral);
+            } else if (side && cell->local.depth == 0 &&
                 (cell->local.lateral == -1 || cell->local.lateral == 1)) {
                 /* DUNVIEW.C F0125/F0126 select G125 in C832/C833.
                  * Its 16x13 timber end lies at the inner edge of D0L/R.
@@ -927,7 +943,7 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             } else if (!side && sign < 0 &&
                        (cell->local.depth >= 1 && cell->local.depth <= 3) &&
                        cell->local.lateral == 0) {
-                add_down_front(next, square, cell->local.depth);
+                add_down_front(next, square, cell->local.depth, 1);
             } else for (step = 0; step < 4; ++step) {
                 float z0 = near_z - (float)step * 0.25f;
                 float z1 = z0 - 0.25f;

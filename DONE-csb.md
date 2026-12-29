@@ -23555,3 +23555,21 @@ C10 records. Original F31E/J MINI tests cover both outcomes, RNG,
 event retirement and guarded failures. The previous runtime fails both
 focused checks. The full local accumulator passes. Other layouts and
 natural timing remain open.
+
+## CSB Modern front D1L/R descending stair
+
+DUNVIEW.C F0122/F0123 select the outer 32 columns of G119 at
+C821/C823. In the controlled F31E Tsugaru view from map 0
+(4,12,E), the left slice shows the stone return beside the central
+wall. The previous generic stair left a black gap. Modern now fits
+the stone bands to this lateral slice and retains the floor behind
+it, without the timber visible in the central G120 view.
+
+The original F31E/J GL test measures mean absolute error across six
+G119 row bands using the source palette. AMD gives 15.00 levels at
+standard and 32:9 widths, and software gives 15.41. The previous mesh
+scores 25.58 on AMD and fails the new bound of 20. The scene mesh
+test covers both lateral placements, winding and absence of timber.
+The save fixture checks both original editions. This is a geometric
+and material approximation. The mirrored right view and natural
+movement still need direct emulator comparison.
