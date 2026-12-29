@@ -22462,3 +22462,20 @@ also checks that the field does not paint outside its projected quad.
 The reference averages display-encoded samples, so this is a visual
 error measure rather than a linear-light equality test. Natural motion
 and sustained GPU cost remain unmeasured.
+
+## CSB F0266 thrown nonweapon impacts on an opening pit
+
+CHAMPION.C F0328 permits a hand object to be thrown. PROJEXPL.C
+F0216:283–302 uses RANDOM(4) and F0140 weight for non-C05 objects;
+F0217 returns the associated object through F0267 on impact.
+The CSB opening-square bridge now authenticates C06 armour, C07
+scrolls and non-bomb C08 potions alongside C10 junk before resolving
+their impacts. Bombs retain their separate consumption path.
+C09 containers and other unsupported owners remain guarded.
+
+The original MINI regression relocates real records to a controlled
+opening pit, checks the F0216 attack and RNG sequence, then verifies
+the C14 retires and the object lands below. The previous runtime rejects
+the first new F0216 case. The full local accumulator also passes.
+This does not establish natural encounter timing or support for arbitrary
+unowned C14s and nested container weights.

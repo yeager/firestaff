@@ -29083,7 +29083,7 @@ static int csb_v1_runtime_bind_f0216_weapon_source(
         things, associated_thing, &weight);
 }
 
-/* F0216 reads a thrown C08/C10's F0140 weight from its raw thing table. */
+/* F0216 reads a thrown nonweapon object's F0140 weight from its raw thing table. */
 static int csb_v1_runtime_bind_f0216_nonweapon_source(
     const CSB_V1_DungeonData *dungeon, uint16_t thing,
     struct DungeonThings_Compat *things)
@@ -29092,8 +29092,10 @@ static int csb_v1_runtime_bind_f0216_nonweapon_source(
     int type = -1, index = -1, size = 0, base, count, weight;
 
     if (!dungeon || !dungeon->raw_data || !things ||
-        (THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
-         THING_GET_TYPE(thing) != THING_TYPE_POTION)) return 0;
+        (THING_GET_TYPE(thing) != THING_TYPE_ARMOUR &&
+         THING_GET_TYPE(thing) != THING_TYPE_SCROLL &&
+         THING_GET_TYPE(thing) != THING_TYPE_POTION &&
+         THING_GET_TYPE(thing) != THING_TYPE_JUNK)) return 0;
     record = csb_v1_dungeon_get_thing_record(
         dungeon, thing, &type, &index, &size);
     if (!record || type != THING_GET_TYPE(thing) || size < 4 || index < 0 ||
@@ -29108,6 +29110,35 @@ static int csb_v1_runtime_bind_f0216_nonweapon_source(
     things->thingCounts[type] = count;
     things->loaded = 1;
     return dm1_v1_dungeon_get_object_weight_f0140_pc34(things, thing, &weight);
+}
+
+/* F0328 can throw any hand object. F0216 uses the non-C05 object
+ * branch for armour, scrolls and ordinary potions as well as junk.
+ * Bomb potions have a separate F0217 consumption path. Containers remain
+ * guarded until their nested ownership and weight can be authenticated. */
+static int csb_v1_runtime_projectile_nonweapon_source(
+    const struct ProjectileInstance_Compat *p, const CSB_V1_DungeonData *d)
+{
+    const uint8_t *record;
+    int type, size, potion_type;
+    struct DungeonThings_Compat things;
+    if (!p || !d || p->ownerKind != PROJECTILE_OWNER_CHAMPION ||
+        p->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
+        p->projectileSubtype != PROJECTILE_SUBTYPE_KINETIC_ARROW ||
+        (p->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) return 0;
+    type = THING_GET_TYPE((uint16_t)p->reserved1);
+    if (type != THING_TYPE_ARMOUR && type != THING_TYPE_SCROLL &&
+        type != THING_TYPE_POTION && type != THING_TYPE_JUNK) return 0;
+    record = csb_v1_dungeon_get_thing_record(
+        d, (uint16_t)p->reserved1, NULL, NULL, &size);
+    if (!record || size < 4) return 0;
+    if (type == THING_TYPE_POTION) {
+        potion_type = (csb_v1_runtime_read_u16(record + 2) >> 8) & 0x7f;
+        if (potion_type == 3 || potion_type == 19) return 0;
+    }
+    memset(&things, 0, sizeof(things));
+    return csb_v1_runtime_bind_f0216_nonweapon_source(
+        d, (uint16_t)p->reserved1, &things);
 }
 
 /* F0217 consumes only Ven and Ful Bomb potions. Authenticate the live C08
@@ -29197,11 +29228,8 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
             object_source = 1;
         } else if (csb_v1_runtime_projectile_bomb_source(projectile, dungeon)) {
             object_source = 3;
-        } else if (projectile->ownerKind == PROJECTILE_OWNER_CHAMPION &&
-                   projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
-                   projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
-                   THING_GET_TYPE(associated_thing) == THING_TYPE_JUNK) {
-            object_source = 2; /* authenticated C10 F0140 source */
+        } else if (csb_v1_runtime_projectile_nonweapon_source(projectile, dungeon)) {
+            object_source = 2; /* authenticated nonweapon F0140 source */
         } else if (projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL ||
                    associated_thing !=
                    (unsigned short)(0xff00u | projectile->projectileSubtype)) {
@@ -29383,15 +29411,8 @@ static int csb_v1_runtime_projectile_has_f0216_source(
         return csb_v1_runtime_bind_f0216_nonweapon_source(
             dungeon, (unsigned short)projectile->reserved1, &things);
     }
-    if (projectile->ownerKind == PROJECTILE_OWNER_CHAMPION &&
-        projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
-        projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
-        THING_GET_TYPE((unsigned short)projectile->reserved1) == THING_TYPE_JUNK) {
-        struct DungeonThings_Compat things;
-        memset(&things, 0, sizeof(things));
-        return csb_v1_runtime_bind_f0216_nonweapon_source(
-            dungeon, (unsigned short)projectile->reserved1, &things);
-    }
+    if (csb_v1_runtime_projectile_nonweapon_source(projectile, dungeon))
+        return 1;
     switch (projectile->projectileSubtype) {
     case PROJECTILE_SUBTYPE_FIREBALL:
     case PROJECTILE_SUBTYPE_SLIME:
