@@ -4,6 +4,7 @@
  * Geometry and colors are authored interpretations of the indexed sprites.
  * They do not replace the source gameplay or visibility owners. */
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_skinning.h"
 #include "dm1_modern_vexirk_skin.inc"
 #include <math.h>
 #include <string.h>
@@ -573,6 +574,27 @@ static int build_pose(int t,float phase,float attack,int form,
     p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
    }
   }
+  if(t==7 && attack<1.0f){
+   /* G607 has no walking frames. Add a small artistic weight shift around
+    * the base, keeping the lowest stones fixed and the attack silhouette
+    * untouched at full strike. */
+   float angle=0.018f*sinf(phase)*(1.0f-attack);
+   float c=cosf(angle),sn=sinf(angle);
+   const float rotation[3][3]={{c,-sn,0},{sn,c,0},{0,0,1}};
+   const float origin[3]={0,0,0};
+   DM1SkinJoint joints[2]={dm1_skin_joint_identity(),
+       dm1_skin_joint_at_pivot(rotation,origin,origin)};
+   for(unsigned i=0;i<m->vertexCount;i++){
+    DM1ModernCreatureVertex *p=m->vertices+i;
+    float w=fminf(1.0f,fmaxf(0.0f,(p->y-0.10f)/0.80f));
+    w=w*w*(3.0f-2.0f*w);
+    DM1SkinWeights weights={{0,1,0,0},{1.0f-w,w,0,0},2};
+    float pos[3]={p->x,p->y,p->z},normal[3]={p->nx,p->ny,p->nz};
+    if(!dm1_skin_vertex(joints,2,&weights,pos,normal,pos,normal))goto fail;
+    p->x=pos[0];p->y=pos[1];p->z=pos[2];
+    p->nx=normal[0];p->ny=normal[1];p->nz=normal[2];
+   }
+  }
   return 1;
  }
  /* G623–626 each have a separate bank and coil on a common skeleton.
@@ -590,6 +612,15 @@ static int build_pose(int t,float phase,float attack,int form,
   * Use Bob's two side samples for the joints and carry the step
   * through all four poses. The upper body follows the lead foot. */
  float stride=0.052f*s;
+ /* C012/C016/C018 source gait separates the pelvis and two hip controls.
+  * The Bob pose remains the bind shape; these joint translations reproduce
+  * the existing ground-weighted stride without changing the source forms. */
+ DM1SkinJoint skeletonJoints[3];
+ if(t==12||t==16||t==18){
+  for(unsigned j=0;j<3;j++)skeletonJoints[j]=dm1_skin_joint_identity();
+  skeletonJoints[1].translation[2]=stride;
+  skeletonJoints[2].translation[2]=-stride;
+ }
  if(t==9){
   s=form==DM1_GOLEM_PROFILE?-1.0f:form==DM1_GOLEM_REAR?1.0f:0.0f;
   amount=fabsf(s);
@@ -641,7 +672,17 @@ static int build_pose(int t,float phase,float attack,int form,
    }
    if(t==9||t==12||t==16||t==18){
     float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
-    p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
+    if(t==12||t==16||t==18){
+     DM1SkinWeights weights;
+     if(!dm1_skin_bind_blend(0,p->x<0?1u:2u,leg,&weights))goto fail;
+     float position[3]={p->x,p->y,p->z};
+     if(!dm1_skin_vertex(skeletonJoints,3,&weights,position,NULL,position,NULL))goto fail;
+     p->x=position[0];p->y=position[1];p->z=position[2];
+     /* Retain the source's upper-body twist. Normals are rebuilt below. */
+     p->z+=stride*0.4f*(p->y-0.76f)*p->x;
+    }else{
+     p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
+    }
    }
    if(t==13&&((first>=2183&&first<2623)||first==2782)){
     float hinge=form==DM1_COUATL_FRONT ? -0.042f+0.05f*attack : 0.0f;

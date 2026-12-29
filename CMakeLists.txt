@@ -83639,6 +83639,10 @@ add_executable(test_dm1_modern_creature_mesh tests/test_dm1_modern_creature_mesh
 target_link_libraries(test_dm1_modern_creature_mesh PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME dm1_modern_creature_mesh COMMAND test_dm1_modern_creature_mesh)
+add_executable(test_dm1_modern_skinning tests/test_dm1_modern_skinning.c)
+target_link_libraries(test_dm1_modern_skinning PRIVATE
+    firestaff_dm1_modern_creature_mesh)
+add_test(NAME dm1_modern_skinning COMMAND test_dm1_modern_skinning)
 add_executable(test_csb_v22_shared_creature
     tests/test_csb_v22_shared_creature.c src/csb/csb_v22_shared_creature.c)
 target_link_libraries(test_csb_v22_shared_creature PRIVATE
