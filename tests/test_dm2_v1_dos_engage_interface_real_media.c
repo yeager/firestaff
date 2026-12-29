@@ -28,7 +28,7 @@ extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 
 /* Resume uses the saved tile links, which can differ from the mounted dungeon. */
-static int test_resume_clear(const char *archive)
+static int test_resume_interface(const char *archive, int cross)
 {
     DM2_V1_BootStartupLaunch launch = {0};
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
@@ -42,6 +42,9 @@ static int test_resume_clear(const char *archive)
     const uint8_t *first = NULL;
     const uint8_t *targets[1024];
     uint16_t words[1024];
+    uint8_t *destination = NULL, *source = NULL;
+    int dest_map = -1, dest_x = -1, dest_y = -1;
+    int source_map = -1, source_x = -1, source_y = -1;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "resume clear FAIL %d: %s\n", __LINE__, #c); goto done; } } while (0)
     if (snprintf(save, sizeof(save), "%s::data/sksave3.bak", archive) >= (int)sizeof(save)) return 1;
     CHECK(dm2_v1_boot_startup_launch_alloc(archive, &launch) && launch.profile);
@@ -63,6 +66,7 @@ static int test_resume_clear(const char *archive)
             const uint8_t *record = dm2_v1_record_pool_address(pools, (int16_t)link);
             if (!record) fprintf(stderr, "missing saved record %04x at %d/%d/%d\n", link, level, xx, yy);
             CHECK(record);
+            CHECK(dm2_v1_record_pool_next_link(pools, (int16_t)link, &next));
             word = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
             if (dm2_v1_record_handle_pool((int16_t)link) == 2 &&
                 (word & 7u) == 3u && ((word >> 11) & 31u) == 15u) {
@@ -72,22 +76,50 @@ static int test_resume_clear(const char *archive)
                 ++count;
                 if (!first) { first = record; map = level; x = xx; y = yy; }
             }
-            CHECK(dm2_v1_record_pool_next_link(pools, (int16_t)link, &next));
+            if (cross && dm2_v1_record_handle_pool((int16_t)link) == 2 &&
+                n == 0 && (uint16_t)next == 0xfffeu &&
+                (candidate->sksave_map_owner.map_tiles[
+                    candidate->sksave_map_owner.map_tile_offsets[level] +
+                    xx * dungeon->level_heights[level] + yy] >> 5) == 1) {
+                if (!destination) {
+                    destination = (uint8_t *)(uintptr_t)record;
+                    dest_map = level; dest_x = xx; dest_y = yy;
+                } else if (!source && level != dest_map) {
+                    source = (uint8_t *)(uintptr_t)record;
+                    source_map = level; source_x = xx; source_y = yy;
+                }
+            }
             link = (uint16_t)next;
         }
     }
     CHECK(first && count > 0);
+    if (cross) {
+        CHECK(destination && source);
+        map = source_map; x = source_x; y = source_y;
+        /* Seed the live saved records only. */
+        for (int i = 0; i < count; ++i)
+            ((uint8_t *)(uintptr_t)targets[i])[2] &= (uint8_t)~1u;
+        destination[2] = 3u; destination[3] = 15u << 3;
+        source[2] = 2u; source[3] = 16u << 3;
+    }
     dm2_v1_runtime_set_position(map, x, y, old_dir);
+    if (cross) {
+        uint16_t root;
+        CHECK(dm2_v1_sksave_map_owner_tile_record_link(&candidate->sksave_map_owner, map, x, y, &root));
+        CHECK(dm2_v1_record_pool_address(pools, (int16_t)root) == source);
+        CHECK(source[2] == 2 && source[3] == 128);
+    }
     request.hero_index = 0; request.hero_alive = 1; request.hero_hp = 1;
     request.cmd.action_id = 54;
     CHECK(dm2_v1_runtime_engage_command(&request, &receipt));
-    CHECK(!receipt.fail_closed && !receipt.interface_loaded);
-    for (int i = 0; i < count; ++i)
+    CHECK(!receipt.fail_closed && receipt.interface_loaded == cross);
+    if (!cross) for (int i = 0; i < count; ++i)
         CHECK((uint16_t)(targets[i][2] | ((uint16_t)targets[i][3] << 8)) ==
               (uint16_t)(words[i] & ~1u));
     CHECK(dm2_v1_runtime_get_party_pose(&m, &px, &py, &dir));
-    CHECK(m == map && px == x && py == y && dir == old_dir);
-    puts("PASS: resumed interface clears saved DB2 targets without moving");
+    CHECK(m == (cross ? dest_map : map) && px == (cross ? dest_x : x) &&
+          py == (cross ? dest_y : y) && dir == old_dir);
+    puts("PASS: resumed interface uses saved DB2 targets and tile links");
     ok = 1;
 done:
     dm2_v1_boot_startup_launch_cleanup(&launch);
@@ -109,7 +141,8 @@ int main(int argc, char **argv)
     int menu = -1, ok = 0, x, y;
 #define REQUIRE(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); goto done; } } while (0)
     if (!archive) return 77;
-    if (argc > 1 && strcmp(argv[1], "resume-clear") == 0) return test_resume_clear(archive);
+    if (argc > 1 && strcmp(argv[1], "resume-clear") == 0) return test_resume_interface(archive, 0);
+    if (argc > 1 && strcmp(argv[1], "resume-cross") == 0) return test_resume_interface(archive, 1);
     REQUIRE(dm2_v1_boot_startup_launch_alloc(archive, &launch) && launch.profile);
     REQUIRE(dm2_v1_boot_load_new_dungeon(launch.profile, &load));
     REQUIRE(dm2_v1_boot_prepare_new_game_world(launch.profile));

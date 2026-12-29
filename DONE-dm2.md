@@ -5561,5 +5561,6 @@ Natural acquisition and selection of the map during play remain unverified.
 The interface command now reads saved tile links for resumed games when
 locating a subtype-15 marker and clearing target flags. The DOS SKSAVE3
 fixture checks every active saved target word and confirms the party remains
-in place. Subtype-16 movement on resumed maps remains fail-closed pending
-the saved-map movement transaction. Natural command selection remains open.
+in place. A separate seeded saved-map fixture verifies subtype-16 movement
+between plain floors on different maps. Floor planning reads saved tile links
+and tile values. Natural command selection and additional interactions remain open.

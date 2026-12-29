@@ -35609,17 +35609,25 @@ static int dm2_runtime_plan_party_floor(
     if (!rt || !dungeon || !queue || map < 0 || map >= dungeon->level_count ||
         x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
         y >= dungeon->level_heights[map]) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    raw = dm2_runtime_map_tile(rt, map, x, y);
     /* Special squares have additional source owners. Translate the
      * mounted tile representation before checking for an ordinary floor. */
     if (raw < 0 || dm2_runtime_normalize_square_type_for_dungeon(dungeon,
+            dm2_runtime_map_candidate(rt) ? raw >> 5 :
             dm2_runtime_square_type_at(dungeon, map, x, y, raw), raw) !=
             DM2_SQUARE_FLOOR) return 0;
     world = (const DM2_V1_GameLoadWorldOwner *)rt->boot->game_load_world_owner;
     save = (const DM2_V1_SksaveGameLoadOwner *)rt->boot->sksave_game_load_source;
     ai_source = world && world->caii_source.valid ? &world->caii_source :
         save && save->caii_source.valid ? &save->caii_source : NULL;
-    first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (dm2_runtime_map_candidate(rt)) {
+        uint16_t saved_link;
+        if (!dm2_v1_sksave_map_owner_tile_record_link(
+                &dm2_runtime_map_candidate(rt)->sksave_map_owner, map, x, y,
+                &saved_link)) return 0;
+        first = saved_link;
+    } else first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if ((uint16_t)first == DM2_THING_END_MARKER) return 1;
     if (first < 0) return (raw & 0x10) == 0;
     link = (uint16_t)first;
     while (link != DM2_THING_END_MARKER) {
@@ -36804,12 +36812,19 @@ static int dm2_runtime_interface_plain_floor(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_RecordPoolSet *pools,
     int map, int x, int y)
 {
-    int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(&g_dm2_runtime);
+    int raw = dm2_runtime_map_tile(&g_dm2_runtime, map, x, y);
     int link;
     if (raw < 0 || dm2_runtime_normalize_square_type_for_dungeon(dungeon,
-            dm2_runtime_square_type_at(dungeon, map, x, y, raw), raw) !=
+            saved ? raw >> 5 : dm2_runtime_square_type_at(dungeon, map, x, y, raw), raw) !=
             DM2_SQUARE_FLOOR) return 0;
-    link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (saved) {
+        uint16_t root;
+        if (!dm2_v1_sksave_map_owner_tile_record_link(&saved->sksave_map_owner,
+                map, x, y, &root)) return 0;
+        link = root;
+    } else link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if ((uint16_t)link == DM2_THING_END_MARKER) return 1;
     if (link == -1) return 1; /* Unmarked empty square. */
     for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
         int16_t next;
@@ -36938,14 +36953,12 @@ static int dm2_runtime_hand_load_interface(void *ctx)
         link = next;
     }
     if (selector < 0) return 0;
-    /* A subtype-16 move also needs the saved-map movement transaction.
-     * The subtype-15 clear above only changes live DB2 record words. */
-    if (dm2_runtime_map_candidate(rt)) return -1;
     /* R_3D93B(type 5) returns on the first enabled subtype 15. */
     for (int map = 0; map < dungeon->level_count && target_map < 0; ++map) {
         for (int x = 0; x < dungeon->level_widths[map] && target_map < 0; ++x) {
             for (int y = 0; y < dungeon->level_heights[map] && target_map < 0; ++y) {
-                int head = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+                int head;
+                if (!dm2_runtime_interface_head(rt, dungeon, map, x, y, &head)) return -1;
                 for (unsigned n = 0; (uint16_t)head != 0xfffeu; ++n) {
                     const uint8_t *record;
                     int16_t next;
