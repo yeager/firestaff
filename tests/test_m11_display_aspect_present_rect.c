@@ -1803,7 +1803,7 @@ static void check_arg_validation_invariants(void) {
                                              M11_FB_HEIGHT,
                                              M11_SCALE_FIT,
                                              0,
-                                             M11_DISPLAY_ASPECT_32_9 + 1,
+                                             M11_DISPLAY_ASPECT_21_9 + 1,
                                              &rectX,
                                              &rectY,
                                              &rectW,
@@ -1872,7 +1872,7 @@ static void check_arg_validation_invariants(void) {
                                              M11_FB_HEIGHT,
                                              M11_SCALE_FIT,
                                              0,
-                                             M11_DISPLAY_ASPECT_32_9 + 1,
+                                             M11_DISPLAY_ASPECT_21_9 + 1,
                                              &rectX,
                                              &rectY,
                                              &rectW,
@@ -2077,7 +2077,7 @@ static void check_map_point_rejection_invariants(void) {
                                            M11_FB_HEIGHT,
                                            M11_SCALE_FIT,
                                            0,
-                                           M11_DISPLAY_ASPECT_32_9 + 1,
+                                           M11_DISPLAY_ASPECT_21_9 + 1,
                                            &fbX,
                                            &fbY) == 0);
     CHECK(fbX == -123);
@@ -2393,6 +2393,8 @@ int main(void) {
      * than deforming the 320x200 source frame. */
     check_rect(1920, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_16_10,
                96, 0, 1728, 1080);
+    check_rect(1920, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_21_9,
+               0, 129, 1920, 822);
     check_rect(1920, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_32_9,
                0, 270, 1920, 540);
     check_map_edges(1512, 982, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT);
