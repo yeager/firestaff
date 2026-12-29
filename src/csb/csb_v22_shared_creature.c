@@ -1723,6 +1723,18 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
             v->y = 28*unit + 0.45f*(v->y - 29.45f*unit);
             v->z = 43*depth + 0.45f*(v->z - 48.45f*depth);
         }
+        /* G665 rows 58..78. Tilt the tongue, lower teeth and jaw
+         * together. Lift the skull behind the brow without shifting
+         * the slanted eye or the nostril samples on the muzzle. */
+        if (i < 90 || i >= 2276) {
+            v->y -= 0.15f*unit + 0.14f*v->x;
+            v->nx += 0.14f*v->ny;
+        } else if (i >= 1210 && i < 1528 && v->y > 47*unit) {
+            float h = v->y - 47*unit;
+            v->x += 0.73f*h;
+            v->y += 0.35f*h;
+            v->ny = (v->ny - 0.73f*v->nx)/1.35f;
+        }
     } else if (i < 342) {
         /* G665 peaks on the spine near x=63 at row six. Slope
          * the upper rib cage away from that crest to both shoulders.
@@ -1738,15 +1750,35 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
         }
         v->x = 1.04f*v->x - 1.5f*unit;
         v->nx /= 1.04f;
+        /* Pull the lower ribs back behind the forelegs. The dorsal
+         * ridge runs diagonally from the high spine to the far shoulder
+         * and leaves room above the near eye. */
+        if (v->y < 72*unit) {
+            float drop = 72 - v->y/unit;
+            float taper = 1 - 0.003f*drop;
+            float shift = 0.16f - 0.003f*v->x/unit;
+            v->x += drop*shift*unit;
+            v->nx /= taper;
+            v->ny = (v->ny + shift*v->nx)/0.84f;
+            v->y += 0.16f*drop*unit;
+        }
+        float d = v->x/unit + 0.55f*(v->y/unit - 55) - 5;
+        float offset = sqrtf(d*d + 12);
+        v->z = 0.77f*v->z - (7 + 0.61f*(offset - 10))*unit;
+        v->nz /= 0.77f;
+        v->nx += 0.61f*d/offset*v->nz;
+        v->ny += 0.61f*0.55f*d/offset*v->nz;
     } else if (i >= 477 && i < 1057) {
         /* Draw in the hindquarters while keeping the rear claws
          * behind the splayed forepaws. */
         const float side = v->x < 0 ? -1.0f : 1.0f;
-        v->x += side*(0.75f*unit - 0.055f*v->y);
-        v->ny += 0.055f*side*v->nx;
+        v->x += side*(-2.15f*unit - 0.025f*v->y);
+        v->ny += 0.025f*side*v->nx;
+        v->y = 0.82f*v->y + 16*unit;
+        v->ny /= 0.82f;
     } else if (i < 1210) {
         /* Tuck the bent neck and gorget beneath the shoulder line. */
-        v->z -= 14*(0.98f/144);
+        v->z -= 26*(0.98f/144);
         v->y = 0.85f*v->y + 3*unit;
         v->ny /= 0.85f;
     } else if (i >= 3762) {
@@ -1763,17 +1795,34 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
         if (i < 3414) {
             v->x = 0.91f*v->x - 3*unit;
             v->nx /= 0.91f;
+            /* Bring the shoulder shields forward above the wrists. */
+            if (v->y > 25*unit) {
+                float reach = left ? 0.24f : 0.16f;
+                v->z += reach*(v->y-25*unit);
+                v->ny -= reach*v->nz;
+            }
         } else if (left) {
             v->x = 1.36f*(v->x + 57.55f*unit) - 59*unit;
             v->nx /= 1.36f;
         } else {
             v->x = 1.16f*(v->x - 59*unit) + 59*unit;
             v->nx /= 1.16f;
+            v->y = fmaxf(0, v->y - 0.095f*unit);
         }
         if (left) {
             v->z -= 12.0f*unit;
-            v->y *= 1.10f;
-            v->ny /= 1.10f;
+            if (i >= 3414) {
+                v->y *= 1.18f;
+                v->ny /= 1.18f;
+                v->z -= 4*unit;
+                /* Spread the outer talons above the middle toe. */
+                float tilt = v->x/unit + 36;
+                v->y += (0.012f*tilt*tilt - 0.34f)*unit;
+                v->nx -= 0.024f*tilt*v->ny;
+            } else {
+                v->y *= 1.07f;
+                v->ny /= 1.07f;
+            }
         }
     }
 }

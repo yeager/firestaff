@@ -71,7 +71,7 @@
 - CSB Modern filters grazing ceiling normals in planar reflections.
 
 - In CSB Modern the attacking Red Dragon raises its back, curls its tail clear of its face and opens a tapered jaw around a grooved grey tongue.
-- In CSB Modern the resting Red Dragon crouches over its forepaws with its head turned low and its tail curled above one shoulder. Its neck now sits below a sloping back, the yellow eye angles down toward the snout and the nostril sits closer to the skin.
+- In CSB Modern the resting Red Dragon crouches over its forepaws with its head turned low and its tail curled above one shoulder. Its shoulders now stand out against a narrower chest. The jaw slopes down beneath the yellow eye and the nostril sits closer to the skin.
 - CSB Modern can focus on the Red Dragon’s visible eyes.
 
 - CSB Modern can focus on the Flying Eye's visible iris.

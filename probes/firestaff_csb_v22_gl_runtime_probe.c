@@ -1810,7 +1810,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
     static const int widths[] = {118, 144, 115, 120};
     static const int deltas[] = {2, 3, 0, 2};
     static const int minimum[] = {81, 75, 73, 72};
-    static const int feet[] = {700, 940, 480, 640};
+    static const int feet[] = {780, 940, 480, 640};
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
     float *vertices = malloc(capacity * sizeof(float));
     uint8_t indexed[144*94];
@@ -1861,8 +1861,8 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         if (!pose) {
             printf("CSB G665 eye=%d teeth=%d nostril=%d excess=%d ridge=%d\n",
                    eye, teeth, nostril, excess, ridge);
-            if (eye < 15 || teeth < 45 || nostril < 7 || excess > 1 ||
-                ridge < 550) goto done;
+            if (eye < 15 || teeth < 55 || nostril < 7 || excess > 1 ||
+                ridge < 580) goto done;
         }
         if (pose == 3) {
             /* The G668 tail sweeps up on the right, clear of the brow.

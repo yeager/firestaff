@@ -4404,6 +4404,9 @@ groups.
 
 ## V2.2 live Red Dragon size and occlusion verification
 
+Review the new G665 shoulder and wrist joins during turns. Inspect
+the 15 triangles outside the rib cage whose averaged normals face
+away from the triangle normal, including the tail cap.
 Check the G668 tail and tongue as the mouth opens during a real
 fireball cast. The controlled pose still loses some yellow eye
 samples, the tongue looks pale under frontal light and there is no

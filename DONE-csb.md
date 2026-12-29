@@ -14993,6 +14993,33 @@ were controlled poses, without a natural attack or matched emulator
 comparison. The G666 snout still sits low in perspective and the
 G667 near eye was not visible in the rear capture.
 
+## CSB Modern G665 chest and muzzle review
+
+The CSB front draws the lower ribs back along a sloping spine and
+brings the shoulder shields forward. The lower jaw and tongue tilt
+together under the near eye. The near forepaw now rests on its middle
+talon. The map 9 F31E/J MINI group 0x106a had aspect 0x40 on both
+editions. The comparison used that aspect at (6,19,N) and (3,18,E)
+respectively, with offscreen GL at 1344×816. The eye stays left of
+centre. The aspect-zero probe uses the opposite orientation. The
+F0115 mirror selection was left intact.
+
+At native pixel centres the visible rib cage decreased from 2,811
+samples to 1,534. The silhouette intersection over union rose from
+5,992/7,386 to 6,021/7,344, including floor shadows. The lower
+18 rows covered 800 source samples instead of 720. The spine region
+rose from 561 to 588, the teeth from 54 to 57, with 16 eye and
+eight nostril matches unchanged. Both F31 editions passed the
+projection test. The seven other direction and attack combinations
+produced byte-identical vertex packets before and after the fit.
+
+GCC and Clang passed the shared creature tests. Bob evaluated the
+shared poses and the fitted resting export with 28 closed parts,
+4,038 vertices and 7,588 triangles. All 500 chest triangles agreed
+with their smooth normals. The 15 pre-existing exceptions elsewhere
+on the mesh were unchanged. The controlled camera leaves open
+natural movement and lighting comparisons.
+
 ## CSB Modern G665 spine and diagonal eye
 
 The matched F31E Tsugaru view at MINI map 9 (6,19,N) shows a single
