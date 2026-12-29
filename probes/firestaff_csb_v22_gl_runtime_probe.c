@@ -1821,6 +1821,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         const float dx = 0.98f/(pose == 1 ? 144 : 120), dy = 0.98f/120;
         int hits = 0, combined = 0, lower = 0, eye = 0, teeth = 0;
         int nostril = 0, excess = 0, ridge = 0, tail = 0, spill = 0;
+        int claws[2] = {0, 0};
         if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 665+pose, indexed, sizeof(indexed), &receipt) ||
             receipt.width != width || receipt.height != height ||
@@ -1838,8 +1839,13 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
             /* G665 has eight black snout samples. Check the surrounding
              * red hide too, so a second exposed arch cannot pass. */
             int muzzle = !pose && x >= 58 && x < 77 && y >= 53 && y < 68;
+            /* G665/G668 each have three pale talons per forefoot.
+             * Check each side separately, outside the lower jaw. */
+            int claw = (!pose || pose == 3) && y >= 78 && (x < 48 || x >= width-48) &&
+                       (ink == 12 || ink == 13 || ink == 15);
             int projected = projected_hit(vertices, count, sx, sy,
-                                          iris || tooth || muzzle ? &column : NULL);
+                                          iris || tooth || muzzle || claw ? &column : NULL);
+            if (claw && column == 1) ++claws[x >= width-48];
             if (pose == 3 && x > 95 && y < 25) {
                 tail += source && projected;
                 spill += !source && projected;
@@ -1858,6 +1864,10 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         }
         printf("CSB Red Dragon G%d overlap=%d/%d lower=%d\n",
                665+pose, hits, combined, lower);
+        if (!pose || pose == 3) {
+            printf("CSB G%d claws=%d/%d\n", 665+pose, claws[0], claws[1]);
+            if (claws[0] < 75 || claws[1] < (pose ? 75 : 50)) goto done;
+        }
         if (!pose) {
             printf("CSB G665 eye=%d teeth=%d nostril=%d excess=%d ridge=%d\n",
                    eye, teeth, nostril, excess, ridge);

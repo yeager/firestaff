@@ -1,0 +1,10 @@
+# G665/G668. Local right forefoot in F31 samples. Depth runs along -Y.
+# Spread three copies of the digit about the wrist in the pose adapter.
+def ring(n,z,y,w,h) = [(w*cos(a),-z,y+h*sin(a)) for a in linspace(0,2*pi*(n-1)/n,n)]
+palm = loft([[(0,5,14)],ring(6,-2,13,6.8,6.7),ring(6,4,10,9,7.6),
+    ring(6,9,7,8.6,5.5),[(0,-13,6)]])
+digit = loft([[(0,0,10)],ring(6,4,9,5.9,5.8),ring(6,10,7,6.5,6.7),
+    ring(6,14,6,5.8,5.9),ring(6,18,6,6.2,6.9),ring(6,21,6,4.6,4.5),
+    [(0,-23,6)]])
+talon = loft([[(0,-17,6)],ring(4,20,6.6,3.8,3.6),ring(4,23.5,6,4,3.9),
+    ring(4,27,5,2.9,3.1),ring(4,30,3,1.45,1.7),[(0,-32,0)]])

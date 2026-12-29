@@ -11,6 +11,24 @@ The focused projection probe passed both languages and both profiles.
 In controlled map 9 MINI group substitutions the G609, G610 and G612
 frames stayed byte identical. The rear leg still has a dark protrusion.
 Bob reports the original three boundary and 33 non-manifold edges.
+## CSB Modern Red Dragon forefeet, upper teeth and neck
+
+G665 and G668 now use a Bob palm, three splayed digits and hooked
+claws per foot. Each of the twelve upper teeth retains its shared
+root region and triangle count. A nine-ring neck connects the G665
+dorsal ridge to the turned skull over hollowed rib flanks. The original
+DM1 mesh, side and rear are unchanged. Rebuild the generated data with
+tools/csb_models/export_dragon_attack.py.
+
+In the focused F31E/J projection probe G665 overlap increased from
+6021/7344 to 6075/7220 and G668 from 6160/7738 to 6429/7807. Pale
+claw hits in the left and right regions rose from 36 and 12 to 81
+and 55 at rest, and from 15 and 23 to 83 and 84 in attack. The G665
+eye, nostril and tooth counts are 16, 8 and 61. GCC and Clang checked
+bounds and face normals on the new parts. Controlled map 9 MINI frames
+matched byte for byte before and after for G666 and G667 in both
+editions. The 3840 × 2160 F31E front shows distinct claws and a visible
+neck. Separate surfaces still meet sharply at the brow and wrists.
 
 ## CSB Modern Red Dragon matched Tsugaru view
 

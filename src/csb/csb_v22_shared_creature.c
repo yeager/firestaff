@@ -1768,6 +1768,14 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
         v->nz /= 0.77f;
         v->nx += 0.61f*d/offset*v->nz;
         v->ny += 0.61f*0.55f*d/offset*v->nz;
+        /* Hollow the rib flanks below the shoulder blades. */
+        float h0 = v->y/unit - 57;
+        float width = 1 + h0*h0/170;
+        float notch = 1 + (offset-19)*(offset-19)/38;
+        v->z -= 8*unit/(width*notch);
+        float slope = 16*(offset-19)*d/(38*offset*width*notch*notch);
+        v->nx -= slope*v->nz;
+        v->ny -= (0.55f*slope + 16*h0/(170*width*width*notch))*v->nz;
     } else if (i >= 477 && i < 1057) {
         /* Draw in the hindquarters while keeping the rear claws
          * behind the splayed forepaws. */
@@ -1776,8 +1784,8 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
         v->ny += 0.025f*side*v->nx;
         v->y = 0.82f*v->y + 16*unit;
         v->ny /= 0.82f;
-    } else if (i < 1210) {
-        /* Tuck the bent neck and gorget beneath the shoulder line. */
+    } else if (i < 477) {
+        /* Tuck the gorget beneath the shoulder line. */
         v->z -= 26*(0.98f/144);
         v->y = 0.85f*v->y + 3*unit;
         v->ny /= 0.85f;
@@ -1788,43 +1796,105 @@ static void dragon_rest(DM1ModernCreatureVertex *v, unsigned i)
         v->y = 0.5f*(v->y + 94*unit);
         v->nx /= 0.9f;
         v->ny = (v->ny + 0.18f*v->nx)/0.5f;
-    } else if (i >= 2634) {
-        /* Pull the left arm back with its foot. Splay each paw to
-         * its outer talon at x = +/-59 and keep the toes grounded. */
+    } else if (i >= 2634 && i < 3414) {
+        /* Pull the left arm back with its foot. Bring the shoulder
+         * shields forward above the wrists. */
         int left = v->x < 0;
-        if (i < 3414) {
-            v->x = 0.91f*v->x - 3*unit;
-            v->nx /= 0.91f;
-            /* Bring the shoulder shields forward above the wrists. */
-            if (v->y > 25*unit) {
-                float reach = left ? 0.24f : 0.16f;
-                v->z += reach*(v->y-25*unit);
-                v->ny -= reach*v->nz;
-            }
-        } else if (left) {
-            v->x = 1.36f*(v->x + 57.55f*unit) - 59*unit;
-            v->nx /= 1.36f;
-        } else {
-            v->x = 1.16f*(v->x - 59*unit) + 59*unit;
-            v->nx /= 1.16f;
-            v->y = fmaxf(0, v->y - 0.095f*unit);
+        v->x = 0.91f*v->x - 3*unit;
+        v->nx /= 0.91f;
+        if (v->y > 25*unit) {
+            float reach = left ? 0.24f : 0.16f;
+            v->z += reach*(v->y-25*unit);
+            v->ny -= reach*v->nz;
         }
         if (left) {
             v->z -= 12.0f*unit;
-            if (i >= 3414) {
-                v->y *= 1.18f;
-                v->ny /= 1.18f;
-                v->z -= 4*unit;
-                /* Spread the outer talons above the middle toe. */
-                float tilt = v->x/unit + 36;
-                v->y += (0.012f*tilt*tilt - 0.34f)*unit;
-                v->nx -= 0.024f*tilt*v->ny;
-            } else {
-                v->y *= 1.07f;
-                v->ny /= 1.07f;
-            }
+            v->y *= 1.07f;
+            v->ny /= 1.07f;
         }
     }
+}
+
+/* DUNVIEW.C G0219:1651 and F0115:5321-5358. G665 and G668 each
+ * show three splayed digits on either side. Use the existing forefoot
+ * triangle budget for a palm and three copies of the Bob digit and claw.
+ * Each foot occupies 170 of the shared 174 vertex slots, with no change
+ * to the following tail or to the side and rear meshes. */
+static int dragon_forefeet(DM1ModernCreatureMesh *mesh, int attack)
+{
+    const float unit = 0.98f/120, depth = 0.98f/144;
+    if (mesh->indexCount != 22764) return 0;
+    for (unsigned side = 0; side < 2; ++side) {
+        unsigned base = 3414 + 170*side, start = 19248 + 936*side;
+        unsigned next = start;
+        float spread = (attack ? 24 : 23)/32.0f;
+        float pad = side ? 36 : -36;
+        float wrist = attack ? 95 : side ? 99 : 82;
+        float lift = attack || side ? 0 : 4;
+        for (int part = 0; part < 4; ++part) {
+            unsigned offset = part ? 50*(part-1) : 0;
+            float sine = part ? (part-2)*spread : 0;
+            float cosine = sqrtf(1-sine*sine);
+            for (unsigned i = part ? 20 : 0; i < (part ? 70u : 20u); ++i) {
+                DM1ModernCreatureVertex *v = mesh->vertices + base + offset + i;
+                float x = dragon_foot[i][0]*0.01f, y = dragon_foot[i][1]*0.01f;
+                float z = dragon_foot[i][2]*0.01f;
+                float across = cosine*x + sine*z;
+                v->x = (pad + across)*unit;
+                v->y = (lift + y + (sine ? z*0.125f : 0))*unit;
+                v->z = (wrist + cosine*z - sine*x - 72)*depth;
+                v->material = i >= 52;
+                v->u = 0.5f + across/165;
+                v->v = 0.15f + (y + z*0.4f)/155;
+            }
+            for (unsigned i = part ? 108 : 0; i < (part ? 384u : 108u); ++i)
+                mesh->indices[next++] = base + offset + dragon_foot_indices[i];
+        }
+        if (!rebuild_part_normals(mesh, base, base+170, start, next)) return 0;
+    }
+    return 1;
+}
+
+/* Replace the twelve irregular upper teeth in the local pose copy.
+ * Derive a root and length from each shared tooth before turning the
+ * muzzle. The three casts keep the original per-tooth triangle counts. */
+static int dragon_fangs(DM1ModernCreatureMesh *mesh, int attack)
+{
+    const float unit = 0.98f/120;
+    unsigned base = 2097, next = 11898;
+    float nearest = -INFINITY;
+    for (unsigned tooth = 0; tooth < 12; ++tooth) {
+        unsigned n = tooth < 2 ? 17 : tooth < 7 ? 15 : 14;
+        unsigned point = tooth < 2 ? 0 : tooth < 7 ? 17 : 32;
+        unsigned first = tooth < 2 ? 0 : tooth < 7 ? 90 : 168;
+        DM1ModernCreatureVertex *v = mesh->vertices + base;
+        float top = -INFINITY, bottom = INFINITY, x = 0, z = 0;
+        for (unsigned j = 0; j < n; ++j) {
+            top = fmaxf(top, v[j].y);
+            bottom = fminf(bottom, v[j].y);
+            x += v[j].x;
+            z += v[j].z;
+        }
+        float length = (top-bottom)*(attack ? 1.22f : 1.07f);
+        float radius = unit*(tooth < 2 ? 1.45f : tooth < 7 ? 1.40f : 1.25f);
+        for (unsigned j = 0; j < n; ++j) {
+            const int16_t *p = dragon_enamel[point+j];
+            v[j].x = x/n + radius*p[0]/100;
+            v[j].y = top + length*p[1]/100;
+            v[j].z = z/n + radius*(p[2]+26)/100;
+            nearest = fmaxf(nearest, v[j].z);
+            if (!attack) dragon_rest(v+j, base+j);
+        }
+        for (unsigned j = 0; j < 6*(n-2); ++j)
+            mesh->indices[next++] = base + dragon_enamel_indices[first+j] - point;
+        base += n;
+    }
+    /* As in the original shared attack, the longest fangs define
+     * the near plane. Keep the entire row together at depth 144. */
+    if (attack)
+        for (unsigned i = 2097; i < base; ++i)
+            mesh->vertices[i].z += 0.49f - nearest;
+    return rebuild_part_normals(mesh, 2097, 2276, 11898, 12828);
 }
 
 /* ReDMCSB DUNGEON.C G0243:731 gives C24 a single full square.
@@ -1889,7 +1959,7 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
         v->nz /= sz*dz;
         v->ny = (v->ny/sy - slope*v->nz)/(unit*dy);
         v->nz /= depth;
-        if (delta == 2 && !attack) dragon_rest(v, i);
+        if (delta == 2 && !attack && (i < 2097 || i >= 2276)) dragon_rest(v, i);
         if (delta == 2 && attack) {
             /* The G668 spine rises above the ears. Round off the shoulders
              * and pull the rear claws behind the forelegs. */
@@ -1918,10 +1988,6 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
                 v->z += 3.2f*depth;
             } else if (i >= 1528 && i < 1727) {
                 v->y -= 3.8f*unit;
-            } else if (i >= 3414 && i < 3762) {
-                /* The shared model stands on its hind claws. Seat both
-                 * front feet on the floor when those claws lift. */
-                v->y = fmaxf(0, v->y - 0.091f*unit);
             } else if (i >= 2276 && i < 2634) {
                 /* Close the two sides of the lower jaw towards its tip. */
                 float k = 0.34f+0.013f*y;
@@ -1930,6 +1996,22 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
                 v->ny -= 0.013f*v->x/(unit*k)*v->nx;
             }
         }
+    }
+    if (delta == 2 && (!dragon_forefeet(mesh, attack) || !dragon_fangs(mesh, attack))) return 0;
+    if (delta == 2 && !attack) {
+        /* G665. The old neck was entirely buried in the chest. Sweep
+         * a continuous crest from the high ribs into the turned skull. */
+        for (unsigned i = 0; i < 153; ++i) {
+            DM1ModernCreatureVertex *v = mesh->vertices + 1057 + i;
+            v->x = dragon_neck[i][0]*(unit/100);
+            v->y = dragon_neck[i][1]*(unit/100);
+            v->z = (dragon_neck[i][2]-7200)*(depth/100);
+            v->u = 0.55f + v->x/(185*unit);
+            v->v = 0.17f + (i/17)*0.024f;
+        }
+        for (unsigned i = 0; i < 906; ++i)
+            mesh->indices[i+5958] = 1057 + dragon_neck_indices[i];
+        return rebuild_part_normals(mesh, 1057, 1210, 5958, 6864);
     }
     if (delta == 2 && attack) {
         /* DUNVIEW.C G0219:1651, F0115:5321-5358. G668 has a cleft

@@ -1,0 +1,8 @@
+# Three lengths of G665/G668 upper tooth. From buried root to hooked
+# tip, Y is inward toward the throat. Preserve each shared slot count.
+def enamel(n,y,z,r) = [(r*cos(a),y-r*sin(a),z) for a in linspace(0,2*pi*(n-1)/n,n)]
+fang = loft([[(0,0,0)],enamel(5,0,-0.13,0.94),enamel(5,0,-0.38,1),
+    enamel(5,0.32,-0.73,0.64),[(0,1.1,-1)]])
+middle = loft([enamel(5,0,0,0.83),enamel(5,0.03,-0.46,1),enamel(5,0.86,-1,0.05)])
+short = loft([[(0,0,0)],enamel(4,0,-0.18,0.95),enamel(4,0.01,-0.43,1),
+    enamel(4,0.28,-0.73,0.62),[(0,0.8,-1)]])

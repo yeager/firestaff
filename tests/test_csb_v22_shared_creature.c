@@ -887,6 +887,20 @@ int main(void)
                     assert(csb_v22_shared_creature_build(24, delta, attack,
                         vertices, capacity, &count));
                     assert(count == 22764);
+                    if (delta == 2) {
+                        /* Check the twelve upper teeth and each palm
+                         * followed by three digits with distinct claws. */
+                        for (int j = 11898; j < 12828; j += 3)
+                            check_face_normal(vertices + j*8);
+                        for (int foot = 19248; foot < 21120; foot += 936) {
+                            for (int j = 0; j < 936; j += 3) {
+                                const float *v = vertices + (foot+j)*8;
+                                int claw = j >= 108 && (j-108)%276 >= 180;
+                                assert((int)(4*v[3]) == claw);
+                                check_face_normal(v);
+                            }
+                        }
+                    }
                     if (delta == 2 && attack) {
                         /* The G668 tongue and tail are closed Bob parts.
                          * The mouth must use its grey strip above the
@@ -904,6 +918,7 @@ int main(void)
                         assert(count == reference_count &&
                                !memcmp(vertices, reference, count*8u*sizeof(float)));
                     }
+                    int crest = 0, nape = 0;
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
                         left = fminf(left, v[0]);
@@ -920,19 +935,26 @@ int main(void)
                         }
                         if (delta == 2 && !attack) {
                             /* G665. Keep the 500-triangle rib cage behind
-                             * the shoulder shields and the neck below it. */
+                             * the shoulder shields. The neck spans the
+                             * high spine and enters the turned skull. */
                             float depth = 72 + v[2]*(144/0.98f);
                             if (i >= 528 && i < 2028) {
                                 assert(depth < 100 && v[1] > 25*unit);
                                 if (i%3 == 0) check_face_normal(v);
                             }
-                            if (i >= 5958 && i < 6864) assert(depth < 90);
+                            if (i >= 5958 && i < 6864) {
+                                assert(depth > 49 && depth < 125);
+                                crest += v[1] > 86*unit && depth < 80;
+                                nape += v[1] < 52*unit && depth > 120;
+                                if (i%3 == 0) check_face_normal(v);
+                            }
                             if (fabsf(v[0]) < 15*unit && v[1] > 65*unit)
                                 assert(depth < 113);
                         }
                         if (side && (int)(4*v[3]) == 3) /* raised eyes */
                             assert(v[0] > 0.35f && v[1] > 0.56f);
                     }
+                    if (delta == 2 && !attack) assert(crest && nape);
                     assert(eye_u1-eye_u0 > 0.20f && eye_v1-eye_v0 > 0.85f);
                     assert(fabsf(left + width) < 0.0001f && fabsf(right - width) < 0.0001f);
                     assert(fabsf(back + depth) < 0.0001f && fabsf(front - depth) < 0.0001f);

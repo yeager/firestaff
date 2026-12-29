@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - CSB Modern aligns the Stone Golem’s rear stance with the F31 view.
+- CSB Modern gives the Red Dragon three splayed claws per forefoot,
+  curved upper teeth and a visible neck in its resting front view.
 
 - CSB Modern retains its panoramic rendering session when the source palette changes.
 

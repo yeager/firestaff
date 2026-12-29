@@ -4,6 +4,12 @@ Separate the dark slab on the imported mesh beside the leg from the
 painted floor shadow in G609–612. Review the shortened club in profile
 and its attachment during an actual swing. The G611 balance check
 covers static poses with a substituted group.
+## CSB Red Dragon joint transitions
+
+Review the new Bob forefeet and neck in motion. The G665 crest still
+has a visible seam where it enters the skull. The side and rear share
+the old feet, and the G666 muzzle sits lower than in the source.
+Check all four views in natural play after the static MINI review.
 
 ## CSB Modern Red Dragon shell review
 
