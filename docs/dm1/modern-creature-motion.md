@@ -5,10 +5,10 @@ two gait extremes and a strike. It exports vertex offsets. Rotating a
 joint while authoring those endpoints does not export a live bone.
 The [runtime builder](../../src/engine/dm1_modern_creature_mesh.c)
 blends offsets and rebuilds normals. Nine imported meshes use a fitted
-shear and additional per-vertex motion. The Dragon now also carries
-two parented runtime joints with one rigid binding per attached part.
-This is a partial rig. No other creature in this audit has an exported
-joint hierarchy in this path.
+shear and additional per-vertex motion. The Dragon also carries two parented runtime joints with one rigid binding
+per attached part. Skeleton, Trolin, Animated Armour and Rockpile use
+weighted runtime controls described in [runtime skinning](../dm1-modern-skinning.md).
+These are partial bindings. The other models still use baked or procedural motion.
 
 The [game loop](../../src/engine/main_loop_m11.c) advances phase by
 0.22 radians per game tick with member offsets. The [mesh cache](../../include/dm1_modern_creature_transform.h)
@@ -19,6 +19,9 @@ Eligibility, source pose selection and fallback still determine
 whether a particular mesh appears. See the [native references](modern-creature-views.md).
 
 ## Measured movement
+
+The table records the initial audit before the Rockpile idle joint was added.
+The regression below now verifies movement for all 27 default meshes.
 
 Build the full default mesh with `dm1_modern_creature_mesh_build_pose`.
 Compare (phase, attack) of (0,0) with (π/2,0) for the phase column
