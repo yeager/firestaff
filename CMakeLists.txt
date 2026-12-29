@@ -83621,7 +83621,6 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/csb_gpu/csb_v22_gl_iron_helmet.c
     src/csb_gpu/csb_v22_gl_boots.c
     src/csb_gpu/csb_v22_gl_upright_boots.c
-    src/csb_gpu/csb_v22_gl_leather_sandals.c
     src/csb_gpu/csb_v22_gl_amulet.c
     src/csb_gpu/csb_v22_gl_gem.c
     src/csb_gpu/csb_v22_gl_compass.c

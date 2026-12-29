@@ -25,11 +25,11 @@ int main(void)
         CHECK(mesh.vertices[2].nz==1 && mesh.vertices[3].ny==1);
     }
     static const unsigned types[]={4,18,15,56,3};
-    static const unsigned counts[]={2592,2592,2736,2736,1488};
+    static const unsigned counts[]={2592,2592,2736,2736,1324};
     for(unsigned k=0;k<sizeof(types)/sizeof(types[0]);k++){
         const DM1ModernItemImport *a=dm1_modern_item_import(THING_TYPE_ARMOUR,types[k]);
         CHECK(a && dm1_modern_item_import_valid(a));
-        CHECK(a->rest->vertexCount==counts[k] && a->rest->indexCount==counts[k]);
+        CHECK(a->rest->vertexCount==counts[k] && a->rest->indexCount==(types[k]==3?7752:counts[k]));
         unsigned materials=0;
         for(unsigned i=0;i<a->rest->vertexCount;i++){
             const DM1ModernCreatureVertex *v=&a->rest->vertices[i];
@@ -45,11 +45,22 @@ int main(void)
         }
     }
     /* The two G554 soles flare in opposite directions from the heels.
-     * Their X/Z covariances must have opposite signs. The parallel
-     * CSB pair is still used for the inventory. */
+     * Their X/Z covariances must have opposite signs. The inventory
+     * pose brings the heels closer without the loose ties. */
     const DM1ModernItemImport *pair=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,3);
     CHECK(dm1_modern_item_import_valid(pair)&&pair->materialCount==3);
-    CHECK(pair->rest!=dm1_modern_item_import(THING_TYPE_ARMOUR,3)->rest);
+    const DM1ModernItemImport *icon=dm1_modern_item_import(THING_TYPE_ARMOUR,3);
+    CHECK(pair->rest!=icon->rest);
+    double heel=0,toe=0;
+    unsigned heels=0,toes=0;
+    for(unsigned i=0;i<icon->rest->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=icon->rest->vertices+i;
+        CHECK(icon->surfaces[i].metallic==0);
+        if(v->material)continue;
+        if(v->z< -6.0f){heel+=fabsf(v->x);++heels;}
+        if(v->z>6.0f){toe+=fabsf(v->x);++toes;}
+    }
+    CHECK(heels&&toes&&toe/toes>heel/heels+4.0);
     double x[2]={0},z[2]={0},xz[2]={0};
     unsigned samples[2]={0},grounded[2]={0};
     for(unsigned i=0;i<pair->rest->vertexCount;i++){

@@ -15,16 +15,16 @@
   },
   "object-06-03-display": {
     "detail": {
-      "score": 6,
-      "evidence": "Separate soles and angular straps."
+      "score": 12,
+      "evidence": "The CPU inventory pose resolves three rounded straps on each shoe, a heel loop, raised toes and separate footbeds."
     },
     "reference": {
-      "score": 7,
-      "evidence": "PC34 G554, base icon 112. The pair is present but straps stand too high."
+      "score": 11,
+      "evidence": "PC34 G554, icon 112. Dark leather, close heels and outward toes match the icon. The bands are wider than the fine brown marks."
     },
     "photorealism": {
-      "score": 2,
-      "evidence": "Sharp triangular straps resemble fins."
+      "score": 5,
+      "evidence": "The straps curve over the footbeds and join low side cords. The finish is smooth and the two shoes have identical wear."
     }
   },
   "object-06-03-floor": {

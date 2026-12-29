@@ -344,7 +344,10 @@ static int render(int clipped,unsigned *coverage)
  if(helmetSubtype>=38)p.height=p.width*(20.0f/34.0f);
 #endif
 #ifdef DM1_ITEM_JERKIN_TEST
- p.height=p.width*(leatherSubtype==16?16.0f:10.0f)/64.0f;
+ if(leatherSubtype==3){
+  p.height=p.width*(3.6f/44.0f);
+  p.sourceItemDisplayTilt=1;
+ }else p.height=p.width*(leatherSubtype==16?16.0f:10.0f)/64.0f;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
  p.height=p.width*(25.0f/59.0f);
@@ -963,6 +966,10 @@ int main(void)
    leatherSubtype=v;
    if(!render(0,&smooth)||smooth!=full)return 1;
   }
+  /* Icon 112 uses the compact leather pair at inventory pitch. */
+  leatherSubtype=3;
+  if(!render(0,&full)||full<100||!render(1,&clipped)||clipped>=full||
+     !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
   leatherSubtype=16;
  }
 #endif

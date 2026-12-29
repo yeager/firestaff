@@ -335,6 +335,33 @@ const DM1ModernItemImport *dm1_modern_leather_pants_import(void)
         0.125000f,-2.411641f,7.586392f,&mesh,surfaces,&asset);
 }
 
+/* DUNGEON.C G0237:153. Icon 112 has the heels together, short
+ * dark straps and no loose trailing ties. Keep the 55 degree tilt. */
+const DM1ModernItemImport *dm1_modern_display_sandals_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.045f,0.013f,0.006f},0.86f,0.0f,{0}},
+        {{0.168f,0.039f,0.008f},0.79f,0.0f,{0}},
+        {{0.325f,0.088f,0.012f},0.67f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(display_sandals_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(display_sandals_vertices,COUNT(display_sandals_vertices),
+        display_sandals_indices,COUNT(display_sandals_indices),finishes,COUNT(finishes),
+        0.0f,-0.044081f,5.783516f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=display_sandals_vertices+i;
+        /* The outer strap edges catch more light than the inner hide. */
+        float wear=fmaxf(v->n[1],0.0f);
+        float gain=0.66f+0.46f*wear;
+        for(int k=0;k<3;k++)surfaces[i].baseColor[k]*=gain;
+        surfaces[i].roughness+=0.08f*(1.0f-wear);
+    }
+    return &asset;
+}
+
 /* DUNGEON.C G0237:153. PC34 G554 shows the pair splayed,
  * with one heel set back and loose ties between them. */
 const DM1ModernItemImport *dm1_modern_floor_sandals_import(void)

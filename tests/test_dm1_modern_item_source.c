@@ -217,8 +217,8 @@ int main(void)
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
   }
  }
- /* G554 uses a dedicated floor pose. The upright icon retains the
-  * shared pair and the 55 degree inventory tilt. */
+ /* G554 uses a dedicated floor pose. The upright icon uses the
+  * compact pair and the 55 degree inventory tilt. */
  {
   const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,3);
   const DM1ModernItemImport *pair=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,3);
