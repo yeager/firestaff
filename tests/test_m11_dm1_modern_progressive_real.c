@@ -647,7 +647,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             else if(p->sourceCreatureType==8){
                 /* G806 has only 77 opaque pixels. Also require the
                  * eyes and raised claws in the presented frame. */
-                minimum=p->sprite.width==64?31:p->sprite.width==42?23:18;
+                minimum=p->creatureAttack>0.5f?
+                        (p->sprite.width==64?31:p->sprite.width==42?27:22):
+                        (p->sprite.width==64?42:p->sprite.width==42?29:22);
             }
             else if(p->sourceCreatureType==9){
                 /* G810/812/814/816 occupy just 28x44 source pixels.
@@ -662,7 +664,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                         p->sourceSkeletonForm==DM1_SKELETON_REAR?40:
                         p->creatureAttack>0.5f?59:53;
             else if(p->sourceCreatureType==13)
-                minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?51:
+                minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?55:
                         p->sourceCouatlForm==DM1_COUATL_REAR?59:
                         p->creatureAttack>0.5f?68:58;
             else if(p->sourceCreatureType==16){
@@ -683,7 +685,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 if(p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS){
                     unsigned low=d3?51:d2?128:290,high=d3?76:d2?161:365;
                     if(creaturePixels<low*16 || creaturePixels>high*16)return 0;
-                    minimum=(d3||d2)?22:25;
+                    minimum=d3?26:d2?27:29;
                 }else if(p->sourceMaterializerForm==DM1_MATERIALIZER_CORE)
                     minimum=30;
                 else if(p->creatureAttack>0.5f)
@@ -694,7 +696,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 /* G651 is a shallow pool with long radial ripples.
                  * The taller G652 spray has a separate silhouette. */
                 int d1=p->sprite.width==112;
-                minimum=p->creatureAttack>0.5f?(d1?72:75):(d1?79:72);
+                minimum=p->creatureAttack>0.5f?(d1?74:77):(d1?79:72);
             }
             else if(p->sourceCreatureType==23)
                 minimum=(p->sourceCreatureFacing&1)?(p->sprite.width==64?74:77):

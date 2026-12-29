@@ -1,5 +1,11 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-28 — Refresh DM1 source references
+
+The DM1 catalog updater now replaces stale I34E source locations before
+extracting current ones. The original ENDGAME.C comments and translations
+remain unchanged. Regeneration and the subsequent catalog check passed.
+
 ## 2026-12-23 — Preserve startup progress aspect on ultrawide displays
 
 The 16:9 startup intro and modern scan progress surfaces now fit inside the

@@ -98,6 +98,19 @@
 - CSB Modern uses roughness-dependent diffuse response for direct light.
 
 - CSB Modern samples volumetric light more closely around nearby flames.
+- Modern DM1 uses the shared parallel HDR10 encoder for large uploads, with a portable fallback.
+
+- DM1 Modern brings the Materializer’s scattered sparks closer to the original side views.
+
+- DM1 Modern refines the Ghost’s hooked fingers at rest and during its strike.
+
+- DM1 Modern gives the Water Elemental a fuller surge with five distinct jets.
+
+- DM1 Modern raises the Couatl’s neck and opens the curve below it in side views.
+
+- DM1 Modern gives the Giant Wasp six hooked claws that follow its legs through the strike.
+
+- Apply original health and stamina caps after eating food or drinking from a waterskin.
 
 - CSB Modern broadens glossy highlights from nearby flames.
 

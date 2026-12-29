@@ -115,6 +115,12 @@ is unavailable. Screenshots remain SDR.
 
 ## Progressive output
 
+Large uploads use the shared row-striped encoder. It selects AVX2 on
+supported x86 builds and falls back to scalar encoding elsewhere. Each
+worker writes complete rows and joins before the upload is submitted.
+The focused GPU test compares its output with the scalar reference,
+including repeated rows, vector tails and padded pitches.
+
 The GPU can write a second FP16 attachment in the same pass as the
 SDR screenshot. It takes the scene after depth of field, bloom and
 exposure and before SDR tonemapping. The progressive compositor

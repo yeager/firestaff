@@ -1,3 +1,34 @@
+## Modern Materializer spark spacing
+
+Adjusted 62 sparks along the five Bob coils. Both
+[map 11 profiles](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-materializer-projection)
+improved at D1–D3. The core geometry stayed unchanged.
+
+## Modern Ghost fingers
+
+Reshaped all eight Bob hooks around the existing Tripo eyes. The
+[map 3 masks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+improved at D1–D3 in both poses and reflections. CPU and OpenGL
+agreed in all twelve views.
+
+## Modern Water Elemental surge
+
+Separated the five jets and widened the middle of the G652 surge.
+The [map 10 checks](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
+improved at D1–D3 in both reflections. The G651 pool is unchanged.
+
+## Modern Couatl profile
+
+Raised the neck and tapered the upper coil in the Bob profile. The
+[map 4 comparison](docs/dm1/modern_couatl_bite.md) improved at D1–D3
+and in both G624 reflections. The CPU and OpenGL masks agreed.
+
+## Modern Giant Wasp claws
+
+Curved the [six pale claws](assets-v2/creatures/modern3d/bob/README.md#giant-wasp-g639g642)
+around their toe joints. Bob verified closed geometry in four poses.
+The native mesh test checks the bend at rest and during the strike.
+
 ## Modern Red Dragon eyes
 
 Shaded the [two lenses](assets-v2/creatures/modern3d/bob/README.md#red-dragon-g665g668)
@@ -14027,3 +14058,10 @@ C14 fireball keeps its native projected pixels over the relit scene.
 The controlled original-media replay checks the cast latch, draw order,
 projectile ownership and exact 4× fireball output on CPU and OpenGL.
 Other projectile poses remain subject to the existing fallback.
+
+## Mouth-action vital caps
+
+ReDMCSB PANEL.C F0349:1922-1927 caps current health and stamina
+after every successful mouth action. The live consumable helpers now
+apply the same caps for food and charged water as for potions. Rejected
+uses leave the champion unchanged. Focused tests cover all three paths.

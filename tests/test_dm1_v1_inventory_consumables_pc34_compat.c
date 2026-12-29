@@ -121,6 +121,26 @@ int main(void)
     ok &= expect_int("junk type 29 icon", dm1_inventory_junk_food_icon_from_type_pc34(29), 168);
     ok &= expect_int("junk type 36 icon", dm1_inventory_junk_food_icon_from_type_pc34(36), 175);
 
+    /* F0349:1922-1927 clamps both vitals after any successful mouth use,
+     * including food and charged waterskins. Failed uses leave them alone. */
+    c = base_champion();
+    c.currentHealth = 105;
+    c.currentStamina = 125;
+    ok &= expect_int("empty waterskin rejected",
+                     dm1_inventory_consume_water_junk_pc34(&c, 9, 0, &r), 0);
+    ok &= expect_int("rejected use preserves health", c.currentHealth, 105);
+    ok &= expect_int("rejected use preserves stamina", c.currentStamina, 125);
+    ok &= expect_int("charged waterskin accepted",
+                     dm1_inventory_consume_water_junk_pc34(&c, 9, 1, &r), 1);
+    ok &= expect_int("water clamps health", c.currentHealth, 100);
+    ok &= expect_int("water clamps stamina", c.currentStamina, 120);
+    c.currentHealth = 105;
+    c.currentStamina = 125;
+    ok &= expect_int("food accepted",
+                     dm1_inventory_consume_food_junk_pc34(&c, 168, &r), 1);
+    ok &= expect_int("food clamps health", c.currentHealth, 100);
+    ok &= expect_int("food clamps stamina", c.currentStamina, 120);
+
     c = base_champion();
     ok &= expect_int("eat cheese", dm1_inventory_consume_food_junk_pc34(&c, 171, &r), 1);
     ok &= expect_int("cheese food cap", c.food, 1820);

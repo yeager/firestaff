@@ -59,7 +59,12 @@ body_rear_l = rear(load("@body_rear_l.obj"),-1)
 body_rear_r = rear(load("@body_rear_r.obj"),1)
 
 # Pale hooked tarsi follow the six toe pivots from the study.
-def toe(d,x,y,z) = tube([(d*x,y,z+0.027),(d*(x-0.072),y-0.038,z-0.032)],r=[0.034,0.004],segs=6)
+# A broad knuckle dips below the tibia and turns back up to the
+# bone tip from build_wasp.py. Three rings keep the 12-point budget.
+def joint(d,x,y,z,w,r,h) = [(d*(x+w*cos(a)),y+r*sin(a),z+h*cos(a)) for a in [pi/8,5*pi/8,9*pi/8,13*pi/8]]
+def toe(d,x,y,z) = loft([joint(d,x,y,z+0.027,0.031,0.028,-0.009),
+    joint(d,x-0.023,y-0.015,z-0.024,0.002,0.021,-0.022),
+    joint(d,x-0.058,y-0.028,z+0.021,-0.004,0.004,-0.003)])
 light_front_l = wrist(toe(-1,0.35,-0.99,0.82),-1)
 light_front_r = wrist(toe(1,0.35,-0.99,0.82),1)
 light_mid_l = middle(toe(-1,0.742,-0.34,0.668),-1)

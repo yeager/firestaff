@@ -797,6 +797,19 @@ int main(void){
    }
    CHECK(a.vertices[718].material==1&&sting==40&&forward>280);
    CHECK(raised>190&&rim>320);
+   /* Each pale tarsus has three four-point rings. Check the bend
+    * relative to the endpoints even when G642 lifts the forelegs. */
+   for(int pose=0;pose<2;pose++)for(unsigned base=2176;base<2248;base+=12){
+    const DM1ModernCreatureVertex *toe=(pose?b.vertices:a.vertices)+base;
+    float dx=0,dy=0,dz=0;
+    for(int j=0;j<4;j++){
+     CHECK(toe[j].material==3&&toe[j+4].material==3&&toe[j+8].material==3);
+     dx+=(2*toe[j+4].x-toe[j].x-toe[j+8].x)/8;
+     dy+=(2*toe[j+4].y-toe[j].y-toe[j+8].y)/8;
+     dz+=(2*toe[j+4].z-toe[j].z-toe[j+8].z)/8;
+    }
+    CHECK(dx*dx+dy*dy+dz*dz>0.02f*0.02f);
+   }
    /* G639's swept-back wingtips need room for foreshortening. */
    CHECK(wings>1.10f*legs&&wings<1.25f*legs);
   }else if(t==18){

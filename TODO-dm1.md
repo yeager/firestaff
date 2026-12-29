@@ -1,3 +1,8 @@
+## Modern Giant Wasp claws
+
+Check the pale toe tips during a live G639 to G642 transition at D2
+and D3. The mesh checks cover the bend but not distant visibility.
+
 ## Modern HDR display
 
 Verify [HDR output](docs/dm1/DM1_MODERN_HDR_DISPLAY.md) on physical
@@ -38,7 +43,8 @@ captures. Controlled host checks cover the approach from the west.
 ## PC34 Materializer
 
 Compare a natural charge and disappearance on map 11 against the
-controlled D1–D3 cases. The Modern core stays solid while the
+[controlled D1–D3 cases](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-materializer-projection).
+Check spark spacing through a full turn. The Modern core stays solid while the
 original scatters some samples inside it. Check off-centre views
 and overlapping group members separately.
 
@@ -46,7 +52,7 @@ and overlapping group members separately.
 
 Find a live G844 bite at D3. On the [map 4 route](docs/dm1/modern_couatl_bite.md)
 the attack ends before Halk can take the second backward step.
-Review the lower loop in profile and the moving wing tips against the
+Review the remaining gap around the low loop and wing tips against the
 PC34 shadows. Check overlapping members and retail bite timing.
 
 ## PC34 Lord Order and Grey Lord
@@ -343,7 +349,7 @@ needs a 3D silhouette that stays behind its near rim and covers its
 centre without hiding surviving floor pixels.
 
 Compare the Ghost’s G608 claw strike with retail combat and check
-the thin wisps in dim light at D3. The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
+the revised hooks and thin wisps in dim light at D3. The [centred comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-ghost-projection)
 covers four retail resting views and host strikes on maps 3 and 7.
 
 Check the Rockpile’s G606 lightning against retail combat.
@@ -354,7 +360,7 @@ the indexed image beside the false wall at (7,23).
 Verify the Water Elemental’s G652 surge during live PC34 combat.
 The [map 10 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-water-elemental-projection)
 covers the pool and controlled host strikes at full light. Check
-the new D1 rim and the white spray under dimmer light.
+the D1 rim and the revised jets and white spray under dimmer light.
 
 DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
 `ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.

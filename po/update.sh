@@ -42,6 +42,12 @@ xgettext --keyword=DM2_N_ --language=C --from-code=UTF-8 --sort-by-file \
     --output="$WORK_PO/dm2.pot" po/dm2_source_strings.c
 # Source-English I34E ending labels remain catalogued even when the exact
 # Original raster deliberately retains its selected program language.
+# --join-existing accumulates old line numbers after each source edit.
+# Refresh only reference lines owned exclusively by this extraction.
+# Keep the authenticated ENDGAME.C comments and all other source references.
+sed -E '/^#:( src\/engine\/m11_game_view\.c(:[0-9]+)?)+$/d' \
+    "$WORK_PO/dm1.pot" > "$WORK_PO/dm1.pot.refresh"
+mv -- "$WORK_PO/dm1.pot.refresh" "$WORK_PO/dm1.pot"
 xgettext --join-existing --keyword=M11_DM1_I34E_N_ --language=C \
     --from-code=UTF-8 --no-wrap --directory="$ROOT" \
     --output="$WORK_PO/dm1.pot" src/engine/m11_game_view.c

@@ -24,8 +24,8 @@ Modern casts a separate floor shadow outside the creature mask.
 | View | Party position | Previous | Current |
 | --- | --- | ---: | ---: |
 | G623 front | 28,15 south | 28.4% | 61.1% |
-| G624 profile | 6,23 east | 44.5% | 54.4% |
-| G624 reflected | 8,23 west | 49.2% | 54.4% |
+| G624 profile | 6,23 east | 44.5% | 56.4% |
+| G624 reflected | 8,23 west | 49.2% | 56.7% |
 | G625 rear | 28,17 north | 33.4% | 63.8% |
 | G626 first bite | 7,24 north | 42.6% | 74.0% |
 
@@ -35,6 +35,13 @@ Both backends produced the same material masks for those five views
 and the following two bite frames. The distant front and rear checks
 cover source ownership and wing colors. The profile's lower loop and
 wing tips remain visibly different from the source.
+
+The revised G624 profile lifts and narrows the upper arch and bends
+the spine forward above the low loop. The head, fin and wing roots
+retain their positions. Before this change the two controlled side
+views both scored 54.4%. On the active route the profile scores
+were 53.8%, 56.1% and 54.5% from far to near. The regression test
+requires at least 55% for the profile at all three distances.
 
 ## Active approach and retreat on map 4
 
@@ -48,9 +55,9 @@ The tick numbers count from the controlled map entry.
 
 | Tick | View | Indexed size | Source pixels | Mask IoU |
 | ---: | --- | ---: | ---: | ---: |
-| 1 | G840 profile | 49×40 | 683 | 53.8% |
-| 2 | G841 profile | 73×61 | 1,510 | 56.1% |
-| 4 | G624 profile | 112×93 | 3,546 | 54.5% |
+| 1 | G840 profile | 49×40 | 683 | 55.5% |
+| 2 | G841 profile | 73×61 | 1,510 | 57.9% |
+| 4 | G624 profile | 112×93 | 3,546 | 56.5% |
 | 11 | G626 bite | 64×90 | 2,557 | 74.0% |
 | 12 | G845 bite | 42×59 | 1,093 | 73.9% |
 | 12 | G844 controlled bite | 28×39 | 493 | 71.9% |
