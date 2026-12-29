@@ -1,3 +1,15 @@
+## CSB Modern Red Dragon colour regression
+
+The original MINI map 9 GL probe now checks that the controlled Dragon
+view contains both a red-dominant region and yellow-dominant pixels.
+The source palette receipt still checks the Dragon's ownership of
+registers 9 and 10. This catches a loss of the red body or yellow accents
+in this view. The pixel counts alone do not identify individual parts.
+
+Both F31E/J passed on software GL and the local accelerated Radeon.
+The software counts were 16,467/16,881 red and 185/186 yellow pixels.
+Natural encounters and matched emulator images remain open.
+
 ## CSB Modern Red Dragon keratin and iris
 
 The high-resolution C24 atlas now evaluates the pale claw and tooth

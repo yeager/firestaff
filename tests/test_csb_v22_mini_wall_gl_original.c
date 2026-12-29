@@ -72,7 +72,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
     CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
     uint8_t palette[256][3];
     float projection[16];
-    int ok = 0, quads = 0, red = 0;
+    int ok = 0, quads = 0, red = 0, yellow = 0;
     if (!p) return 0;
     CSB_V1_RuntimeProfile *r = &p->runtime;
     p->fmtowns_graphics_size = ja ? 402676 : 402274;
@@ -124,10 +124,13 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd, int ja, 
     for (int y = H/2; y < H; ++y) for (int x = W/3; x < 2*W/3; ++x) {
         const uint8_t *rgb = frames[ja] + 4*(y*W+x);
         red += rgb[0] > 100 && rgb[0] > 2*rgb[1] && rgb[0] > 2*rgb[2];
+        yellow += rgb[0] > 100 && rgb[1] > 100 &&
+                  rgb[0] > 2*rgb[2] && rgb[1] > 2*rgb[2] &&
+                  2*rgb[0] > rgb[1] && 2*rgb[1] > rgb[0];
     }
-    printf("F31%c MINI map %d (%d,%d,%c) quads=%d red=%d\n", ja ? 'J' : 'E',
-           r->current_level, r->party_x, r->party_y, "NESW"[r->party_dir], quads, red);
-    ok = red > (dragon ? 5000 : 100);
+    printf("F31%c MINI map %d (%d,%d,%c) quads=%d red=%d yellow=%d\n", ja ? 'J' : 'E',
+           r->current_level, r->party_x, r->party_y, "NESW"[r->party_dir], quads, red, yellow);
+    ok = red > (dragon ? 5000 : 100) && (!dragon || yellow > 10);
 done:
     if (!ok) fprintf(stderr, "F31%c MINI map %d failed\n", ja ? 'J' : 'E', dragon ? 9 : 2);
     csb_v22_gl_viewport_close(&viewport);
