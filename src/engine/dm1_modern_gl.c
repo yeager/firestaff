@@ -2592,6 +2592,7 @@ static void sunlight_uniforms(GlApi *g,GLuint program,const Dm1ModernScene *s)
    /* GL admits a single panelPreviewMap per scene. */
    if(dm1_modern_sun_grate(s,x,z)){
     grate[0]=(float)x;grate[1]=(float)z;grate[2]=(s->sourceDoor[z][x].rawSquare&8)?1.0f:0.0f;
+    grate[3]=(float)dm1_modern_sun_grate_lift(&s->sourceDoor[z][x]);
    }
   }
  g->Uniform4fv(g->GetUniformLocation(program,"sunGrate"),1,grate);

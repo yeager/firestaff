@@ -361,6 +361,84 @@ done:
     return ok;
 }
 
+/* The wall faces the camera. Only the light crosses the side grate.
+ * Aim its centre ray at D1 column 15, row 3 in the closed rectangle.
+ * G248 has a bar here and holes at the three raised source rows.
+ * For fog, aim at column 26, row 27. The vertical bar blocks the
+ * narrow shaft until state 1 exposes the space below the panel. */
+static int check_grate_light(Dm1ModernGl *gl, Dm1ModernFrame *frame,
+                             const Dm1ModernDoorBitmap *snapshot, uint8_t *rgba,
+                             int fog)
+{
+    Dm1ModernScene *s = malloc(sizeof(*s));
+    Dm1ModernCamera camera = {0};
+    Dm1ModernSourceDoor door = {1,0x94,1,0,0,1,0,0,{248,247,246}};
+    const int u = fog ? 26 : 15, v = fog ? 27 : 3;
+    const float rise = 0.2845f - 0.4705f * (v + 0.5f) / 86.0f;
+    const float across = 0.2375f + 0.525f * (u + 0.5f) / 96.0f;
+    const int center = (H/2)*W+W/2;
+    float closed[2] = {0};
+    int ok = 0;
+    if (!s) return 0;
+    dm1_modern_scene_init(s);
+    camera.x = 6.5f - rise * (fog ? 4.0f : 2.2f);
+    camera.z = 5.5f;
+    camera.yawRadians = 1.570796327f;
+    camera.fieldOfViewRadians = 1.1f;
+    s->materials[0].normal = (Dm1ModernTexture){0};
+    s->lightDirection[0] = 2.2f;
+    s->lightDirection[1] = 1.0f;
+    s->lightDirection[2] = -across / rise;
+    s->lightIntensity = 8.0f;
+    s->skyAperture.minX = 6.5f;
+    s->skyAperture.maxX = 7.5f;
+    s->skyAperture.minZ = 9.0f;
+    s->skyAperture.maxZ = 9.8f;
+    if (fog) {
+        s->lightDirection[0] = 4;
+        s->lightDirection[2] = 0;
+        s->atmosphere.density = 0.3f;
+        s->skyAperture.minX = 7.8f;
+        s->skyAperture.maxX = 8.1f;
+        s->skyAperture.minZ = 10.0f - across - 0.009f;
+        s->skyAperture.maxZ = 10.0f - across + 0.009f;
+    }
+    memset(s->skyAperture.transmission, 255, sizeof(s->skyAperture.transmission));
+    s->sourceClass[9][6] = 4;
+    if (!dm1_modern_scene_set_cell(s, 5, 10, 1, 0) ||
+        !dm1_modern_scene_set_cell(s, 6, 9, 1, 0) ||
+        !dm1_modern_scene_set_source_door(s, 6, 9, &door) ||
+        !dm1_modern_door_bitmap_bind_panel_preview(s, 6, 9, 0, snapshot,
+            rgba, 262144u * 4u) || !dm1_modern_gl_upload_materials(gl, s)) goto done;
+    for (int state = 4; state >= 1; --state) {
+        float gain[2];
+        Dm1ModernDoorZoneBlit slice[2];
+        if (!dm1_modern_door_bitmap_set_pc34_zone_preview_state(s, 6, 9, state) ||
+            dm1_modern_door_pc34_zone_blits(0, state, 1, 96, 88, slice) != 1) goto done;
+        s->sourceDoor[9][6].rawSquare = 0x90 | state;
+        int row = slice->srcY + 16 + v - slice->dstY;
+        int open = row >= 88 || snapshot->panel[0].pixels[row * 96 + u] == 10;
+        if (open != (fog ? state == 1 : state != 4)) goto done;
+        for (int gpu = 0; gpu <= 1; ++gpu) {
+            if (!(gpu ? dm1_modern_gl_render(gl, s, &camera, frame) :
+                        dm1_modern_scene_render(s, &camera, frame)) ||
+                frame->materialId[center] != 0 ||
+                fabsf(frame->depth[center] - 4.5f) > 0.001f) goto done;
+            if (state == 4) closed[gpu] = frame->hdrRgb[3*center];
+            gain[gpu] = frame->hdrRgb[3*center] - closed[gpu];
+        }
+        printf("G248 state %d row %d %s gain CPU %.6f GL %.6f\n",
+               state, row, fog ? "fog" : "wall", gain[0], gain[1]);
+        if (fabsf(gain[0] - gain[1]) > (fog ? 0.0002f : 0.004f)) goto done;
+        for (int gpu = 0; gpu <= 1; ++gpu)
+            if (open ? gain[gpu] < (fog ? 0.0003f : 0.01f) : gain[gpu] != 0) goto done;
+    }
+    ok = 1;
+done:
+    free(s);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -784,6 +862,8 @@ int main(void)
             frame.materialId[center] != 15u ||
             !(red > frame.hdrRgb[center * 3u] + 0.1f)) goto done;
     }
+    if (!check_grate_light(&gl, &frame, &snapshot, rgba, 0) ||
+        !check_grate_light(&gl, &frame, &snapshot, rgba, 1)) goto done;
     result = 0;
 done:
     dm1_modern_gl_destroy(&gl);

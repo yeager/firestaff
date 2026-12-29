@@ -196,10 +196,9 @@ cue.
 ## Light shafts in Modern DM1
 
 Identify any source-supported daylight opening before binding directional
-shafts to a native map. Verify moving and decorated grates, multiple
-panels, mesh silhouettes and GL sampling of the original G248 bitmap.
-The [authored aperture](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)
-currently supports a single bare closed D1 G248 preview.
+shafts to a native map. Verify split and decorated grates, multiple
+panels and mesh silhouettes. The [authored aperture](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)
+supports states 1–4 of one bare vertical D1 G248 preview.
 
 ## PC34 Vexirk groups
 

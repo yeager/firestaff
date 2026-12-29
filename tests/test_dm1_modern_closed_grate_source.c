@@ -1,4 +1,5 @@
 #include "m11_game_view.h"
+#include "dm1_modern_door_bitmap.h"
 #include "../src/engine/dm1_modern_sunlight.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -13,7 +14,8 @@ static int check_grate_shadows(const M11_AssetSlot *panel, uint8_t rawSquare)
 {
     static uint8_t rgba[96 * 88 * 4];
     Dm1ModernScene *s = calloc(1, sizeof(*s));
-    int holes = 0, mismatches = 0;
+    static const int expectedHoles[] = {7276, 6175, 5013, 3802};
+    int mismatches = 0;
     if (!s) return 0;
     for (int i = 0; i < 96 * 88; ++i)
         rgba[4 * i + 3] = panel->pixels[i] == 10 ? 0 : 255;
@@ -28,21 +30,36 @@ static int check_grate_shadows(const M11_AssetSlot *panel, uint8_t rawSquare)
     s->skyAperture.minZ = 9;
     s->skyAperture.maxZ = 10;
     memset(s->skyAperture.transmission, 255, sizeof(s->skyAperture.transmission));
-    for (int v = 0; v < 86; ++v) for (int u = 0; u < 96; ++u) {
-        int hole = panel->pixels[v * 96 + u] == 10;
-        float rise = (0.5f - 0.2845f + 0.4705f * (v + 0.5f) / 86) / 0.75f;
-        holes += hole;
-        for (int sign = -1; sign <= 1; sign += 2) {
-            float p[] = {5.5f - sign * 0.25f, 0.5f - rise,
-                         9.7625f - 0.525f * (u + 0.5f) / 96};
-            s->lightDirection[0] = sign / rise;
-            mismatches += dm1_modern_sun_surface(s, p) != hole;
+    /* The reference uses the same F0635 zone clip as the visible slab,
+     * independent of the light ray's arithmetic for the lifted rows. */
+    for (int state = 4; state >= 1; --state) {
+        Dm1ModernDoorZoneBlit slice[2];
+        int holes = 0;
+        if (dm1_modern_door_pc34_zone_blits(0, state, 1, 96, 88, slice) != 1 ||
+            slice->dstY > 16 || slice->width != 96) {
+            free(s);
+            return 0;
         }
+        s->sourceDoor[9][5].rawSquare = (rawSquare & ~7) | state;
+        s->sourceDoor[9][5].panelPreviewDoorState = state;
+        for (int v = 0; v < 86; ++v) for (int u = 0; u < 96; ++u) {
+            int y = v + 16 - slice->dstY;
+            int hole = y >= slice->height || panel->pixels[(slice->srcY + y) * 96 + u] == 10;
+            float rise = (0.5f - 0.2845f + 0.4705f * (v + 0.5f) / 86) / 0.75f;
+            holes += hole;
+            for (int sign = -1; sign <= 1; sign += 2) {
+                float p[] = {5.5f - sign * 0.25f, 0.5f - rise,
+                             9.7625f - 0.525f * (u + 0.5f) / 96};
+                s->lightDirection[0] = sign / rise;
+                mismatches += dm1_modern_sun_surface(s, p) != hole;
+            }
+        }
+        printf("G248 state %d holes=%d opaque=%d bidirectional errors=%d\n",
+               state, holes, 96 * 86 - holes, mismatches);
+        if (holes != expectedHoles[state - 1]) ++mismatches;
     }
     free(s);
-    printf("G248 shadow holes=%d opaque=%d bidirectional errors=%d\n",
-           holes, 96 * 86 - holes, mismatches);
-    return holes == 3802 && !mismatches;
+    return !mismatches;
 }
 
 int main(void)

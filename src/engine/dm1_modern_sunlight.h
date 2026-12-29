@@ -34,19 +34,28 @@ static inline int dm1_modern_sun_clip(float start,float delta,float lo,float hi,
     return *last>*first;
 }
 
-/* Only a closed, bare, vertical PC34 D1 G248 panel has a verified
+/* Only a bare, vertically sliding PC34 D1 G248 panel has a verified
  * cutout here. The preview texture carries F0111's transparent index
  * 10 in alpha (ReDMCSB DUNVIEW.C:4218–4339). All other solids block. */
 static inline const uint8_t *dm1_modern_sun_grate(const Dm1ModernScene *s,int x,int z)
 {
     const Dm1ModernSourceDoor *door=&s->sourceDoor[z][x];
-    unsigned id=door->panelPreviewMaterialId;
+    unsigned id=door->panelPreviewMaterialId,state=door->panelPreviewDoorState;
     if(s->sourceClass[z][x]!=4 || !door->present || !door->thingPresent ||
        !door->vertical || door->ornamentOrdinal || door->frontGraphic[0]!=248 ||
-       (door->rawSquare&0xe7)!=0x84 || door->mapDoorSet!=0 || door->panelPreviewDoorState!=4 ||
+       (door->rawSquare>>5)!=4 || door->mapDoorSet!=0 ||
+       state<1 || state>4 || (door->rawSquare&7)!=state ||
        door->panelPreviewDepthIndex!=0 || !id || id>=DM1_MODERN_MATERIAL_CAPACITY)return NULL;
     const Dm1ModernTexture *art=&s->materials[id].albedo;
     return art->width==96 && art->height==88 && art->strideBytes==384?art->rgba8:NULL;
+}
+
+/* DUNVIEW.C F0111:4317-4335 selects C696 D1 vertical children.
+ * F0635 starts each lifted slice one row above the closed rectangle.
+ * Its source offsets 65,43,21 thus become 66,44,22 at closed row 0. */
+static inline int dm1_modern_sun_grate_lift(const Dm1ModernSourceDoor *door)
+{
+    return (4-door->panelPreviewDoorState)*22;
 }
 
 /* D1 closed parent in door_preview_slices. C696 clips the bottom two
@@ -66,7 +75,8 @@ static inline int dm1_modern_sun_grate_hole(const Dm1ModernScene *s,int cx,int c
     float across=ns?cx+1.0f-(x+t*sx):cz+1.0f-(z+t*sz);
     float u=(across-0.2375f)/0.525f,v=(0.2845f-(0.5f-rise*(1.0f-t)))/0.4705f;
     if(!(u>=0 && u<1 && v>=0 && v<1))return 0;
-    return art[4*((int)(v*86)*96+(int)(u*96))+3]<128;
+    int row=(int)(v*86)+dm1_modern_sun_grate_lift(&s->sourceDoor[cz][cx]);
+    return row>=88 || art[4*(row*96+(int)(u*96))+3]<128;
 }
 
 /* Traverse the segment from the receiver to its projection on the aperture. */

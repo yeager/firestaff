@@ -221,7 +221,7 @@ static void check_sun_grate(Dm1ModernGl *backend,Dm1ModernFrame *frame)
  Dm1ModernCamera camera={0};
  int i=(frame->height/2)*frame->width+frame->width/2;
  static uint8_t panel[96*88*4];
- enum { BARS,HOLES,SPLIT,UNVERIFIED,ORNAMENT,RAISED,RESTORED,COUNT };
+ enum { BARS,HOLES,SPLIT,UNVERIFIED,ORNAMENT,STALE_STATE,RESTORED,COUNT };
  assert(room);
  for(int volume=0;volume<2;volume++){
   float cpu[COUNT],gpu[COUNT];
@@ -246,7 +246,7 @@ static void check_sun_grate(Dm1ModernGl *backend,Dm1ModernFrame *frame)
   for(int pass=0;pass<COUNT;pass++){
    room->sourceDoor[6][x].frontGraphic[0]=pass==UNVERIFIED?249:248;
    room->sourceDoor[6][x].ornamentOrdinal=pass==ORNAMENT;
-   room->sourceDoor[6][x].rawSquare=pass==RAISED?0x9b:0x9c;
+   room->sourceDoor[6][x].rawSquare=pass==STALE_STATE?0x9b:0x9c;
    for(int y=0;y<88;y++)for(int u=0;u<96;u++)
     panel[4*(96*y+u)+3]=pass==BARS||(pass==SPLIT&&u<48)?255:0;
    assert(dm1_modern_scene_render(room,&camera,frame));
@@ -259,7 +259,7 @@ static void check_sun_grate(Dm1ModernGl *backend,Dm1ModernFrame *frame)
    fprintf(stderr,"G248 sun volume=%d pass=%d CPU %.6f GL %.6f\n",volume,pass,dc,dg);
    assert(fabsf(dc-dg)<(volume?0.0005f:0.004f));
    if(pass==HOLES||pass==RESTORED)assert(dc>0.001f&&dg>0.001f);
-   if(pass==UNVERIFIED||pass==ORNAMENT||pass==RAISED||(pass==SPLIT&&!volume))assert(dc==0&&dg==0);
+   if(pass==UNVERIFIED||pass==ORNAMENT||pass==STALE_STATE||(pass==SPLIT&&!volume))assert(dc==0&&dg==0);
    if(pass==SPLIT&&volume){
     assert(fabsf(dc-0.5f*(cpu[HOLES]-cpu[BARS]))<0.0001f);
     assert(fabsf(dg-0.5f*(gpu[HOLES]-gpu[BARS]))<0.0005f);

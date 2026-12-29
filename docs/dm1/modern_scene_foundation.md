@@ -118,8 +118,8 @@ and replacement, all six light banks, burnout and combat. With the new
 layer disabled, the two 1280 × 800 host frames and indexed inputs matched
 the previous implementation byte for byte on each backend.
 
-Grid walls shadow the air. Fine mesh silhouettes and openings within a
-grate do not cast individual volume shadows. A ceiling pit connects
+Grid walls shadow the air under local lights. Their volume shadows
+ignore fine mesh silhouettes and openings within a grate. A ceiling pit connects
 dungeon levels. Sunlight through it would need evidence of a lit opening
 above. The native PC34 renderer only uses the room and local emitter.
 
@@ -177,23 +177,41 @@ an open C02 pit there. This is evidence for an inter-level opening.
 It provides no sky illumination value. Native source-owned scenes
 continue to bypass the authored aperture.
 
-For one closed, bare, vertically sliding D1 G248 preview, CPU and GL
+For one bare, vertically sliding D1 G248 preview, CPU and GL
 light rays test the panel at the cell centre. The slab axis follows
-DUNGEON.C F0172. The cutout uses the C696 preview rectangle and the
-first 86 rows of the 96 × 88 panel. F0111's transparent index 10 passes
-light. Texture U follows the west-facing X slab and south-facing Z slab
-and stays fixed for the reverse ray. This approximates a physical grate
-using the D1 artwork. Outside that rectangle, rays missing the plane
-and unverified door configurations retain the solid-cell shadow.
+DUNGEON.C F0172. The closed rectangle covers the first 86 rows of
+the 96 × 88 panel. Texture U follows the west-facing X slab and
+south-facing Z slab and stays fixed for the reverse ray.
 
-The PC34 closed-grate test uses map 0 (5,9) to select G248, isolates
-the undecorated panel and supplies a controlled sky. Both ray directions
-matched all 3,802 openings and 4,454 solid texels on CPU. The separate
-CPU/GL rendering test uses synthetic masks on the same panel dimensions.
-Covering half the mask blocked the sampled wall and halved the shaft
-contribution in the air. Changing the graphic, adding an ornament or
-raising the source door restored full occlusion. This leaves moving
-grates, general mesh shadows and native daylight unverified.
+DUNVIEW.C F0111:4317–4335 selects the vertical child zone by door
+state. The [C696 clip](../../src/engine/dm1_modern_door_zone.c) places
+the closed image at viewport row 16. The three lifted slices start
+one row higher, at viewport row 15. Their F0635 source offsets are
+21, 43 and 65. At viewport row 16, the light ray therefore reads
+source rows 22, 44 and 66. Index 10 and the cleared space below the
+panel pass light. The frame beyond the closed rectangle stays opaque.
+A stale state, unsupported graphic or ornament keeps the solid-cell
+shadow.
+
+The [CPU test](../../tests/test_dm1_modern_closed_grate_source.c)
+uses map 0 (5,9) to select G248. It isolates the undecorated panel
+and supplies a controlled sky. Both directions matched all 8,256
+samples per state, including the clear space below each raised edge.
+
+| State | First source row at viewport row 16 | Light passes | Light blocked |
+| ---: | ---: | ---: | ---: |
+| 4 | 0 | 3,802 | 4,454 |
+| 3 | 22 | 5,013 | 3,243 |
+| 2 | 44 | 6,175 | 2,081 |
+| 1 | 66 | 7,276 | 980 |
+
+The [CPU and GL panel test](../../tests/test_dm1_modern_door_panel_gl.c)
+uses the original G248 alpha mask on a side door. The wall probe hits
+a bar at (15,3) and sees light through rows 25, 47 and 69. The fog
+probe hits the same vertical bar at column 26 in rows 27, 49 and 71.
+Only state 1 lifts the panel above that ray. The separate synthetic
+half-mask check halves the shaft contribution. Split and decorated
+grates, general mesh shadows and native daylight remain unverified.
 
 ### Postprocessing
 
