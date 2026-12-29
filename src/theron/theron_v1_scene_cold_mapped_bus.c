@@ -47,6 +47,10 @@ bool theron_v1_scene_cold_bus_set_backup(TheronV1SceneColdMappedBus *bus, bool e
         if (bus->backup_committed)
             memcpy(bus->backup_committed,bus->storage.backup_ram,
                 THERON_COLD_BUS_BACKUP_BYTES);
+        if (bus->backup_accepted && bus->backup_accept &&
+            bus->backup_accept(bus->storage.backup_ram))
+            memcpy(bus->backup_accepted,bus->storage.backup_ram,
+                THERON_COLD_BUS_BACKUP_BYTES);
         bus->backup_dirty=false;
     }
     bus->backup_enabled=enabled;

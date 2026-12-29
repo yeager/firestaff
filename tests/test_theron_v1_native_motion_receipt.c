@@ -13,7 +13,7 @@ static unsigned hex(const char *s, unsigned limit)
     return (unsigned)v;
 }
 
-static int snapshot_transfer(const char *path, const char *code_hex)
+static int snapshot_transfer(const char *path, const char *code_hex, const char *track_path)
 {
     uint8_t main_ram[THERON_COLD_BUS_MAIN_BYTES]={0};
     uint8_t cd_ram[THERON_COLD_BUS_CD_BYTES]={0};
@@ -24,14 +24,27 @@ static int snapshot_transfer(const char *path, const char *code_hex)
     bool complete=fread(record,1,sizeof record,f)==sizeof record &&
         fgetc(f)==EOF && !ferror(f);
     fclose(f);
-    if (!complete || strlen(code_hex)!=14 || record[0]!=0xfc ||
+    if (!complete || (!track_path && strlen(code_hex)!=14) || record[0]!=0xfc ||
         record[1]!=0xc1 || record[8]!=0xf8 || record[13]!=0x6e) return 2;
-    for (unsigned i=0;i<7;i++) {
-        char byte[3]={code_hex[2*i],code_hex[2*i+1],0};
-        code[i]=(uint8_t)hex(byte,255);
+    if (track_path) {
+        /* Python authenticates the complete JP ISO before invoking this
+         * adapter. Only bank $6E is supplied, as this continuation accesses
+         * that bank and captured main RAM exclusively. */
+        const long bank_offset=0x81800L+(0x6eL-0x68L)*8192L-224L*2048L;
+        FILE *track=fopen(track_path,"rb");
+        if (!track) return 2;
+        bool bank_ok=!fseek(track,bank_offset,SEEK_SET) &&
+            fread(cd_ram+(0x6e - 0x68)*8192,1,8192,track)==8192;
+        fclose(track);
+        if (!bank_ok) return 2;
+    } else {
+        for (unsigned i=0;i<7;i++) {
+            char byte[3]={code_hex[2*i],code_hex[2*i+1],0};
+            code[i]=(uint8_t)hex(byte,255);
+        }
+        memcpy(cd_ram+(0x6e - 0x68)*8192+0x1fc,code,sizeof code);
     }
     memcpy(main_ram,record+15,8192);
-    memcpy(cd_ram+(0x6e - 0x68)*8192+0x1fc,code,sizeof code);
     TheronV1PadReads reads=theron_v1_host_pad_reads(0x42);
     TheronV1SceneJoypadIrq pad={0};
     if (reads.first!=0x0b || reads.second!=0x0d ||
@@ -44,18 +57,54 @@ static int snapshot_transfer(const char *path, const char *code_hex)
                          .p=record[5],.sp=record[6]}, before=cpu;
     unsigned cycles=0;
     if (!theron_v1_scene_cold_bus_bind(&bus,&storage,record+7,false)) return 1;
+    /* TII also writes its temporary Y/A/X saves to the live hardware
+     * stack. Compare every captured main-RAM byte, including those writes,
+     * so unrelated memory corruption cannot pass a position-only check. */
+    uint8_t expected_ram[THERON_COLD_BUS_MAIN_BYTES];
+    memcpy(expected_ram,record+15,sizeof expected_ram);
+    expected_ram[0x100u+before.sp]=before.y;
+    expected_ram[0x100u+(uint8_t)(before.sp-1u)]=before.a;
+    expected_ram[0x100u+(uint8_t)(before.sp-2u)]=before.x;
+    expected_ram[0x40]=record[15+0xb4];
+    expected_ram[0x41]=record[15+0xb5];
     if (!theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) ||
+        memcmp(main_ram,expected_ram,sizeof expected_ram) ||
         cpu.pc!=0xc203 || cpu.sp!=before.sp || cpu.a!=before.a ||
         cpu.x!=before.x || cpu.y!=before.y || cpu.p!=before.p || cycles!=29 ||
         main_ram[0x40]!=main_ram[0xb4] || main_ram[0x41]!=main_ram[0xb5] ||
         memcmp(main_ram+0x40,record+15+0xb4,2)) return 1;
+    if (track_path) {
+        /* The first three instructions after the observed TII are
+         * LDA #$02, STA $B3, LDA $DB. No map or input decisions are
+         * inferred from this bounded continuation. */
+        if (!theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) ||
+            cpu.pc!=0xc205 || cpu.a!=2 || cycles!=2 ||
+            !theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) ||
+            cpu.pc!=0xc207 || main_ram[0xb3]!=2 || cycles!=4 ||
+            !theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) ||
+            cpu.pc!=0xc209 || cpu.a!=record[15+0xdb] || cycles!=4)
+            return 1;
+        /* Resume the source-qualified caller until its next JSR. Stop
+         * before the target, whose live bank contents are not in the
+         * pre-TII capture. The owner checks each instruction's source. */
+        for (unsigned step=0;cpu.pc!=0xc22eu &&
+             cpu.pc!=0xc23fu;step++) {
+            if (step>=32 || cpu.pc<0xc209u || cpu.pc>0xc23fu ||
+                !theron_v1_native_game_command_step(&bus,&cpu,true,&cycles) ||
+                !cycles || cycles>7) return 1;
+        }
+        if (cpu.pc!=0xc22eu && cpu.pc!=0xc23fu) return 1;
+        if (memcmp(main_ram+0x40,record+15+0xb4,2)) return 1;
+    }
     return 0;
 }
 
 int main(int argc,char **argv)
 {
     if (argc==4 && !strcmp(argv[1],"--snapshot"))
-        return snapshot_transfer(argv[2],argv[3]);
+        return snapshot_transfer(argv[2],argv[3],NULL);
+    if (argc==4 && !strcmp(argv[1],"--snapshot-track"))
+        return snapshot_transfer(argv[2],NULL,argv[3]);
     uint8_t main_ram[THERON_COLD_BUS_MAIN_BYTES]={0};
     uint8_t cd_ram[THERON_COLD_BUS_CD_BYTES]={0};
     uint8_t backup[THERON_COLD_BUS_BACKUP_BYTES]={0};

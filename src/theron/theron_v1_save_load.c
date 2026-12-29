@@ -499,10 +499,10 @@ int theron_v1_save_to_slot_with_gold(const char *save_root,
         return -1;
     }
     size_t n = fwrite(image, 1, written, fp);
-    fclose(fp);
+    int close_ok = fclose(fp) == 0;
     free(image);
 
-    return (n == written) ? 0 : -1;
+    return (n == written && close_ok) ? 0 : -1;
 }
 
 int theron_v1_save_to_slot(const char *save_root,
@@ -742,60 +742,32 @@ int theron_v1_save_import_slot(const char *save_root,
 }
 
 int theron_v1_save_verify_slot(const char *save_root, int slot_index) {
-    if (slot_index < 0 || slot_index >= THERON_SAVE_SLOT_COUNT) return 0;
-
     char slot_path[512];
-    theron_v1_save_slot_path(save_root, slot_index, slot_path, sizeof(slot_path));
-
-    if (!file_exists(slot_path)) return 0;
-
-    FILE *fp = fopen(slot_path, "rb");
-    if (!fp) return 0;
-
     struct stat st;
-    if (fstat(fileno(fp), &st) != 0) {
+    FILE *fp;
+    uint8_t *image;
+    size_t size, n;
+    int valid;
+
+    if (slot_index < 0 || slot_index >= THERON_SAVE_SLOT_COUNT) return 0;
+    theron_v1_save_slot_path(save_root, slot_index, slot_path, sizeof(slot_path));
+    fp = fopen(slot_path, "rb");
+    if (!fp) return 0;
+    if (fstat(fileno(fp), &st) != 0 ||
+        st.st_size < THERON_SAVE_HEADER_SIZE + THERON_SAVE_FOOTER_SIZE) {
         fclose(fp);
         return 0;
     }
-    size_t file_size = (size_t)st.st_size;
-
-    uint8_t *image = (uint8_t *)malloc(file_size);
+    size = (size_t)st.st_size;
+    image = (uint8_t *)malloc(size);
     if (!image) {
         fclose(fp);
         return 0;
     }
-
-    size_t n = fread(image, 1, file_size, fp);
-    fclose(fp);
-
-    if (n != file_size) {
-        free(image);
-        return 0;
-    }
-
-    /* De-obfuscate and verify magic + footer checksum */
-    uint8_t *copy = (uint8_t *)malloc(file_size);
-    if (!copy) {
-        free(image);
-        return 0;
-    }
-    memcpy(copy, image, file_size);
-    obfuscate_buf(copy, file_size, (uint8_t)THERON_SAVE_OBFUSCATE_SEED);
-
-    int valid = 0;
-    if (memcmp(copy + THERON_SAVE_OFF_MAGIC, "TQR ", 4) == 0 &&
-        copy[THERON_SAVE_OFF_VERSION] == 1) {
-        /* Verify footer */
-        const uint8_t *footer = copy + file_size - THERON_SAVE_FOOTER_SIZE;
-        uint16_t footer_cs = get_le16(footer);
-        copy[THERON_SAVE_OFF_CHECKSUM + 0] = 0;
-        copy[THERON_SAVE_OFF_CHECKSUM + 1] = 0;
-        uint16_t computed_cs = compute_checksum16(copy, file_size - THERON_SAVE_FOOTER_SIZE);
-        valid = (footer[2] == 0x5A && footer[3] == 0xA5 &&
-                 footer_cs == computed_cs) ? 1 : 0;
-    }
-
-    free(copy);
+    n = fread(image, 1, size, fp);
+    valid = n == size && !ferror(fp);
+    if (fclose(fp) != 0) valid = 0;
+    if (valid) valid = parse_save_image(image, size, NULL, 0, NULL, 0, NULL) == 0;
     free(image);
     return valid;
 }

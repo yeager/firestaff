@@ -2,7 +2,7 @@ static void m11_theron_native_save(M11_TheronNativeOwner *o,bool closing)
 {
     if (!o || !o->backup_ready || !o->backup) return;
     uint8_t committed[THERON_NATIVE_BRAM_BYTES];
-    if (!theron_v1_native_frontend_committed_bram(o->session,committed,sizeof committed))
+    if (!theron_v1_native_frontend_accepted_bram(o->session,committed,sizeof committed))
         return;
     uint64_t now=SDL_GetTicksNS();
     /* A later interrupted guest transaction must not displace a

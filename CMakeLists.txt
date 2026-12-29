@@ -78550,6 +78550,17 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_adpcm_dispatch_bios.py")
     set_tests_properties(theron_v1_syscard_adpcm_dispatch_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    # The generated HuC startup owner is included by THERON_SOURCES.
+    add_executable(test_theron_v1_lift_startup tests/test_theron_v1_lift_startup.c)
+    target_link_libraries(test_theron_v1_lift_startup PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_lift_startup PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_lift_startup PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_lift_startup COMMAND test_theron_v1_lift_startup)
+    set_tests_properties(theron_v1_lift_startup PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_scene_cold_host tests/test_theron_v1_scene_cold_host.c)
     target_link_libraries(test_theron_v1_scene_cold_host PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_scene_cold_host PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")

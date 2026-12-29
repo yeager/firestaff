@@ -43,3 +43,12 @@ Theron record present. A valid directory containing other games can be opened.
 The BIOS write path can append the Theron record when space permits, preserving
 other records and writing the directory terminator. Invalid directories and
 invalid Theron payloads are rejected without modifying the backing file.
+
+The bounded HuC6280 startup lift covers the authenticated JP Track 02
+instructions at $40FA–$411D. It rechecks the live mapped bytes before each
+instruction and returns control to the existing cold owner for other code.
+The generator accepts the original authenticated track and can reproduce the
+checked-in C without a build-time media dependency. Its differential test
+compares CPU state, RAM, bus writes and cycle counts against the cold owner.
+The native backup RAM latch retains the last validated directory when a later
+write fails validation. Slot reads reject truncated payloads before copying.

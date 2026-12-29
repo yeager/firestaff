@@ -115,6 +115,10 @@ bool theron_v1_native_frontend_mouse(TheronV1NativeFrontend *,int16_t dx,int16_t
 /* Mix scheduled stereo into an existing interleaved S16 host buffer. */
 size_t theron_v1_native_frontend_mix(TheronV1NativeFrontend *,int16_t *,size_t frames);
 /* Last complete backup-latch transaction, never an in-progress write. */
+/* Last validated retail image at a closed backup latch. Physical BRAM
+ * and the unfiltered committed image remain available separately. */
+bool theron_v1_native_frontend_accepted_bram(const TheronV1NativeFrontend *,
+    uint8_t *out,size_t size);
 bool theron_v1_native_frontend_committed_bram(const TheronV1NativeFrontend *,
     uint8_t *out,size_t size);
 /* Number of live guest PSG writes observed since power-on. */

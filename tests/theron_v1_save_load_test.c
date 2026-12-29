@@ -19,6 +19,9 @@
 #include <assert.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#ifdef __linux__
+#include <unistd.h>
+#endif
 #ifdef _WIN32
 #include <direct.h>
 #endif
@@ -562,6 +565,42 @@ static int test_source_evidence(void) {
     return 1;
 }
 
+#ifdef __linux__
+static int test_save_close_failure(void) {
+    char path[512];
+    int result;
+    TEST("Save reports buffered write failure on close");
+    if (access("/dev/full", W_OK) != 0) {
+        PASS();
+        return 1;
+    }
+    theron_v1_save_slot_path(g_import_dir, 7, path, sizeof(path));
+    remove(path);
+    ASSERT(symlink("/dev/full", path) == 0, "cannot create full-device link");
+    result = theron_v1_save_to_slot(g_import_dir, 7, NULL, 0, NULL, "close failure");
+    unlink(path);
+    ASSERT(result == -1, "save ignored close failure");
+    PASS();
+    return 1;
+}
+#endif
+
+static int test_verify_truncated_slot(void) {
+    char path[512];
+    FILE *fp;
+    TEST("Verification rejects truncated slot files");
+    theron_v1_save_slot_path(g_import_dir, 7, path, sizeof(path));
+    fp = fopen(path, "wb");
+    ASSERT(fp != NULL, "cannot create truncated slot");
+    fputc(0, fp);
+    ASSERT(fclose(fp) == 0, "cannot close truncated slot");
+    ASSERT(theron_v1_save_verify_slot(g_import_dir, 7) == 0,
+           "truncated slot accepted");
+    remove(path);
+    PASS();
+    return 1;
+}
+
 /* ── Main ─────────────────────────────────────────────────────────── */
 
 int main(void) {
@@ -580,6 +619,10 @@ int main(void) {
         test_multi_slot_isolation,
         test_cross_slot_export_import,
         test_export_import_rejects_invalid_images,
+#ifdef __linux__
+        test_save_close_failure,
+#endif
+        test_verify_truncated_slot,
         test_source_evidence,
     };
     int n = (int)(sizeof(tests) / sizeof(tests[0]));

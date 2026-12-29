@@ -45,8 +45,9 @@ The `theron_modern_selector` test checks saved 4K and 32:9 settings and
 Modern launch admission. Launch still requires authenticated game media.
 
 The `theron_native_presentation_geometry` CTest checks the production
-presentation and inverse axis mapping at 3840 × 2160, 3840 × 1080 and
-5120 × 1440. It also checks padded source strides and clearing before a
+presentation and inverse axis mapping at 3840 × 2160, 3840 × 1080,
+5120 × 1440 and 7680 × 2160. The last geometry covers 32:9 with a
+2160-pixel height. It also checks padded source strides and clearing before a
 frame is ready. The SDL pointer adapter maps the configured content through the upload
 dimensions to the presented 320 × 200 page. The inventory SDL regression
 checks visible marker pixels through the window mapping, including letterbox
