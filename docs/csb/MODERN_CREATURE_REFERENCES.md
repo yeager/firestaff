@@ -102,36 +102,39 @@ graphic container. A front, side, rear and attack sequence has four
 native images. Without a side image, the back may use a derived view.
 The runtime may mirror or derive an aspect according to F0115.
 
-| Creature | F31 graphics | Available source views |
-| --- | --- | --- |
-| C00 Scorpion | 584–587 | Front, side, rear, attack |
-| C01 Slime Devil | 588–589 | Front, attack |
-| C02 Giggler | 590–592 | Front, side, rear |
-| C03 Flying Eye | 594–595 | Front, attack |
-| C04 Hellhound | 596–599 | Front, side, rear, attack |
-| C05 Ruster | 600–602 | Front, side, rear |
-| C06 Screamer | 603–604 | Front, attack |
-| C07 Rockpile | 605–606 | Front, attack |
-| C08 Rive | 607–608 | Rest, burst |
-| C09 Stone Golem | 609–612 | Front, side, rear, attack |
-| C10 Mummy | 613–616 | Front, side, rear, attack |
-| C11 Black Flame | 617–618 | Front, attack |
-| C12 Skeleton | 619–622 | Front, side, rear, attack |
-| C13 Couatl | 623–626 | Front, side, rear, attack |
-| C14 Vexirk | 627–630 | Front, side, rear, attack |
-| C15 Magenta Worm | 631–634 | Front, side, rear, attack |
-| C16 Trolin | 635–638 | Front, side, rear, attack |
-| C17 Giant Wasp | 639–642 | Front, side, rear, attack |
-| C18 Animated Armour | 643–646 | Front, side, rear, attack |
-| C19 Zytaz | 647–650 | Front, side, rear, attack |
-| C20 Water Elemental | 651–652 | Rest, attack |
-| C21 Oitu | 653–656 | Front, side, rear, attack |
-| C22 Demon | 657–660 | Front, side, rear, attack |
-| C23 Lord Chaos | 661–664 | Front, side, rear, attack |
-| C24 Red Dragon | 665–668 | Front, side, rear, attack |
-| C25 Lord Order | 669 | Transparent placeholder |
-| C26 Grey Lord | 670 | Front |
+| Creature | F31 graphics | Available source views | Current geometry path |
+| --- | --- | --- | --- |
+| C00 Scorpion | 584–587 | Front, side, rear, attack | Shared mesh |
+| C01 Slime Devil | 588–589 | Front, attack | Shared mesh |
+| C02 Giggler | 590–592 | Front, side, rear | Shared mesh |
+| C03 Flying Eye | 594–595 | Front, attack | Shared mesh |
+| C04 Hellhound | 596–599 | Front, side, rear, attack | Shared mesh |
+| C05 Ruster | 600–602 | Front, side, rear | Bob |
+| C06 Screamer | 603–604 | Front, attack | Shared mesh |
+| C07 Rockpile | 605–606 | Front, attack | Shared mesh |
+| C08 Rive | 607–608 | Rest, burst | Shared mesh |
+| C09 Stone Golem | 609–612 | Front, side, rear, attack | Fitted Tripo |
+| C10 Mummy | 613–616 | Front, side, rear, attack | Bob |
+| C11 Black Flame | 617–618 | Front, attack | Shared mesh |
+| C12 Skeleton | 619–622 | Front, side, rear, attack | Fitted shared study |
+| C13 Couatl | 623–626 | Front, side, rear, attack | Shared mesh |
+| C14 Vexirk | 627–630 | Front, side, rear, attack | Shared mesh |
+| C15 Magenta Worm | 631–634 | Front, side, rear, attack | Shared mesh |
+| C16 Trolin | 635–638 | Front, side, rear, attack | Shared mesh |
+| C17 Giant Wasp | 639–642 | Front, side, rear, attack | Shared mesh |
+| C18 Animated Armour | 643–646 | Front, side, rear, attack | Bob |
+| C19 Zytaz | 647–650 | Front, side, rear, attack | Bob |
+| C20 Water Elemental | 651–652 | Rest, attack | Shared mesh |
+| C21 Oitu | 653–656 | Front, side, rear, attack | Shared mesh |
+| C22 Demon | 657–660 | Front, side, rear, attack | Shared mesh |
+| C23 Lord Chaos | 661–664 | Front, side, rear, attack | Shared mesh |
+| C24 Red Dragon | 665–668 | Front, side, rear, attack | Shared mesh |
+| C25 Lord Order | 669 | Transparent placeholder | Bob |
+| C26 Grey Lord | 670 | Front | Shared mesh |
 
 This is an inventory of source references, not a claim that every
 Modern mesh was modeled from all listed views. C25 has no visible native
-F31 graphic and requires an explicitly documented interpretation.
+F31 graphic and requires an explicitly documented interpretation. The geometry
+path names describe runtime dispatch and do not certify visual quality.
+The shared path includes source-specific models and, for C22, a separate
+front study. Review the actual surface and pose for each creature.
