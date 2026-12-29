@@ -160,11 +160,11 @@ def build(lines):
             if row["asset"] in assets:
                 raise ValueError("Duplicate import")
             assets[row["asset"]] = row
-    expected_missing = {(5, i) for i in range(46)} | {(6, 0), (6, 55)}
+    expected_missing = {(5, i) for i in range(46)}
     expected_missing |= {(10, i) for i in (4, 5, 48, 49, 52)}
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
-    if (missing != expected_missing or len(covered) != 127 or missing & covered or
-            len(by_binding) != 210 or len({a["geometry"] for a in assets.values()}) != 59):
+    if (missing != expected_missing or len(covered) != 129 or missing & covered or
+            len(by_binding) != 212 or len({a["geometry"] for a in assets.values()}) != 59):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

@@ -15,19 +15,23 @@ availability. It does not claim that every inventory slot uses a 3D model.
 ## Coverage and exclusions
 
 The [PC34 object mapping](../../src/dm1/dm1_v1_object_aspects_pc34.inc)
-uses ReDMCSB G0237 and G0209. Of 180 source identities, 127 have at least
+uses ReDMCSB G0237 and G0209. Of 180 source identities, 129 have at least
 one mesh. A single import can serve many identities. The probe resolves
-209 item roles plus the wall fixture. The following **53 source identities
+211 item roles plus the wall fixture. The following **51 source identities
 have no catalog mesh** and do not receive model scores.
 
 | Thing type | Covered | Unmodeled subtypes |
 | --- | ---: | --- |
 | 5 Weapon | 0/46 | 0–45 |
-| 6 Armour | 56/58 | 0 (G522), 55 (G521) |
+| 6 Armour | 58/58 | None |
 | 7 Scroll | 1/1 | None |
 | 8 Potion | 21/21 | None |
 | 9 Container | 1/1 | None |
 | 10 Junk | 48/53 | 4 (G539), 5 (G540), 48 (G574), 49 (G576), 52 (G540) |
+
+Cape (icon 80) and Powertowers (icon 142) reuse the G522 folded hide
+and G521 leg plate respectively on the floor only. Their inventory icons
+remain native.
 
 The G number is the object's primary floor graphic. It does not substitute
 for the individual inventory icon, flipped view or alcove pose. The

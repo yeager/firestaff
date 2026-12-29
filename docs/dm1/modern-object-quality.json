@@ -14,11 +14,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "3/3 pose lookups matched. 3/3 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "4/4 pose lookups matched. 4/4 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G522 for Thing bindings 6/1 floor, 6/2 floor, 6/17 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G522 for Thing bindings 6/0 floor, 6/1 floor, 6/2 floor, 6/17 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 12,
@@ -878,11 +878,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "3/3 pose lookups matched. 3/3 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "4/4 pose lookups matched. 4/4 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G521 for Thing bindings 6/40 floor, 6/45 floor, 6/50 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G521 for Thing bindings 6/40 floor, 6/45 floor, 6/50 floor, 6/55 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 13,

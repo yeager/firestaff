@@ -46,11 +46,11 @@ static inline int dm1_modern_elven_garment_icon(unsigned subtype)
     return subtype==13?71:subtype==14?87:-1;
 }
 
-/* ReDMCSB DUNGEON.C G0237:151-152,167. F0033 keeps the
+/* ReDMCSB DUNGEON.C G0237:150-152,167. F0033 keeps the Cape,
  * Cloak of Night, Barbarian Hide and Leather Pants icons separate. */
 static inline int dm1_modern_folded_hide_icon(unsigned subtype)
 {
-    return subtype==1u?81:subtype==2u?82:subtype==17u?88:-1;
+    return subtype<=2u?80+(int)subtype:subtype==17u?88:-1;
 }
 
 /* ReDMCSB DUNGEON.C G0237:156,158,161,171-172. These five

@@ -81,7 +81,7 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
-    /* PC34 Leg Plate and the two named poleyns share G521. */
+    /* PC34 Leg Plate, the two named poleyns and Powertowers share G521. */
     if(type==THING_TYPE_ARMOUR&&dm1_modern_leg_plate_icon(sub)>=0&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_leg_plate_icon(sub)))return 0;
@@ -97,13 +97,13 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub ||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
-    /* DUNGEON.C G0237:151-152,167 and OBJECT.C F0033:147-213.
-     * The cloak can occupy neck or torso. The two leg garments
+    /* DUNGEON.C G0237:150-152,167 and OBJECT.C F0033:147-213.
+     * Cape and Cloak of Night can occupy neck or torso. The two leg garments
      * also use G522 (DUNVIEW.C G0209:1446). */
     if(type==THING_TYPE_ARMOUR&&dm1_modern_folded_hide_icon(sub)>=0&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_folded_hide_icon(sub)||
-        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=(sub==1u?0x040cu:0x0410u)))return 0;
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=(sub<=1u?0x040cu:0x0410u)))return 0;
     /* F0141/F0033 select icon 72 for the G522 leather jerkin. */
     if(type==THING_TYPE_ARMOUR&&sub==16u){
         int icon=72;

@@ -579,25 +579,25 @@ int main(void)
   }
   things.armours=NULL;things.armourCount=0;
  }
- /* Leg Plate, Poleyn of Lyte and Poleyn of Darc share only the floor mesh. */
+ /* Leg Plate, both poleyns and Powertowers share only the floor mesh. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};
   unsigned char raw[4]={0};
   unsigned short plate=(unsigned short)(THING_TYPE_ARMOUR<<10);
-  const unsigned variants[]={40,45,50};
+  const unsigned variants[]={40,45,50,55},icons[]={93,94,95,142};
   const DM1ModernItemImport *base=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,40);
   if(!base||!dm1_modern_item_import_valid(base)||base->materialCount!=2)return 1;
   things.loaded=1;things.armours=armour;things.armourCount=1;
   things.thingCounts[THING_TYPE_ARMOUR]=1;
   things.rawThingData[THING_TYPE_ARMOUR]=raw;
-  for(unsigned n=0;n<3;n++){
+  for(unsigned n=0;n<sizeof(variants)/sizeof(*variants);n++){
    unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
    if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
-      dm1_v1_dungeon_get_object_icon_index_pc34(&things,plate,0)!=93+(int)n||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,plate,0)!=(int)icons[n]||
       !dm1_modern_item_identity(&things,plate,521,&type,&sub)||
       type!=THING_TYPE_ARMOUR||sub!=v||
       dm1_modern_item_identity(&things,plate,555,&type,&sub))return 1;
-   raw[2]=(unsigned char)variants[(n+1)%3];
+   raw[2]=(unsigned char)variants[(n+1)%4];
    if(dm1_modern_item_identity(&things,plate,521,&type,&sub))return 1;
    for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
     M11_Dm1FloorItemHostPresentationReceipt r={0};
@@ -725,9 +725,8 @@ int main(void)
   raw[2]=17;
   if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
   const DM1ModernItemImport *pants=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,17);
-  if(!pants||pants->rest==asset->rest||dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,0))
-   return 1;
-  const unsigned folded[]={1,2,17},icons[]={81,82,88};
+  if(!pants||pants->rest==asset->rest)return 1;
+  const unsigned folded[]={0,1,2,17},icons[]={80,81,82,88};
   for(unsigned n=0;n<sizeof(folded)/sizeof(folded[0]);n++){
    unsigned v=folded[n];
    armour[0].type=raw[2]=v;

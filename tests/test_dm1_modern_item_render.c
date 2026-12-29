@@ -919,6 +919,8 @@ int main(void)
    if(!render(0,&variant)||variant!=baseline)return 1;
    greavesSubtype=50;
    if(!render(0,&variant)||variant!=baseline)return 1;
+   greavesSubtype=55;
+   if(!render(0,&variant)||variant!=baseline)return 1;
    greavesSubtype=46;
    if(!render(0,&baseline)||baseline<500)return 1;
    greavesSubtype=51;
@@ -982,7 +984,7 @@ int main(void)
   leatherSubtype=17;
   if(used!=7u||!render(0,&full)||!render(1,&clipped)||clipped>=full||
      !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
-  for(unsigned v=1;v<=2;v++){
+  for(unsigned v=0;v<=2;v++){
    leatherSubtype=v;
    if(!render(0,&smooth)||smooth!=full)return 1;
   }

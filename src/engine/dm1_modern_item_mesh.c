@@ -68,7 +68,7 @@ const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
 
 int dm1_modern_leg_plate_icon(unsigned subtype)
 {
-    return subtype==40?93:subtype==45?94:subtype==50?95:-1;
+    return subtype==40?93:subtype==45?94:subtype==50?95:subtype==55?142:-1;
 }
 
 void dm1_modern_fit_floor_leg_plate(Dm1ModernPrimitive *p)
