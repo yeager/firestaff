@@ -1,0 +1,599 @@
+{
+  "edition": "DM1 PC 3.4 I34E",
+  "creatures": [
+    {
+      "id": 0,
+      "symbol": "DM1_CREATURE_GIANT_SCORPION",
+      "poses": {
+        "front": {
+          "graphic_id": 584,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 585,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 586,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 587,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 1,
+      "symbol": "DM1_CREATURE_SWAMP_SLIME",
+      "poses": {
+        "front": {
+          "graphic_id": 588,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 588,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 588,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 589,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "symbol": "DM1_CREATURE_GIGGLER",
+      "poses": {
+        "front": {
+          "graphic_id": 590,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 591,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 592,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 590,
+          "source": "front_reused"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "symbol": "DM1_CREATURE_WIZARD_EYE",
+      "poses": {
+        "front": {
+          "graphic_id": 594,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 594,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 594,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 595,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "symbol": "DM1_CREATURE_PAIN_RAT",
+      "poses": {
+        "front": {
+          "graphic_id": 596,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 597,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 598,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 599,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "symbol": "DM1_CREATURE_RUSTER",
+      "poses": {
+        "front": {
+          "graphic_id": 600,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 601,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 602,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 600,
+          "source": "front_reused"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "symbol": "DM1_CREATURE_SCREAMER",
+      "poses": {
+        "front": {
+          "graphic_id": 603,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 603,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 603,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 604,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "symbol": "DM1_CREATURE_ROCKPILE",
+      "poses": {
+        "front": {
+          "graphic_id": 605,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 605,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 605,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 606,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "symbol": "DM1_CREATURE_GHOST",
+      "poses": {
+        "front": {
+          "graphic_id": 607,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 607,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 607,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 608,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "symbol": "DM1_CREATURE_STONE_GOLEM",
+      "poses": {
+        "front": {
+          "graphic_id": 609,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 610,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 611,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 612,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "symbol": "DM1_CREATURE_MUMMY",
+      "poses": {
+        "front": {
+          "graphic_id": 613,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 614,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 615,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 616,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "symbol": "DM1_CREATURE_BLACK_FLAME",
+      "poses": {
+        "front": {
+          "graphic_id": 617,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 617,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 617,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 618,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "symbol": "DM1_CREATURE_SKELETON",
+      "poses": {
+        "front": {
+          "graphic_id": 619,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 620,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 621,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 622,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "symbol": "DM1_CREATURE_COUATL",
+      "poses": {
+        "front": {
+          "graphic_id": 623,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 624,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 625,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 626,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "symbol": "DM1_CREATURE_VEXIRK",
+      "poses": {
+        "front": {
+          "graphic_id": 627,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 628,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 629,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 630,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "symbol": "DM1_CREATURE_MAGENTA_WORM",
+      "poses": {
+        "front": {
+          "graphic_id": 631,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 632,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 633,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 634,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "symbol": "DM1_CREATURE_TROLIN",
+      "poses": {
+        "front": {
+          "graphic_id": 635,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 636,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 637,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 638,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "symbol": "DM1_CREATURE_GIANT_WASP",
+      "poses": {
+        "front": {
+          "graphic_id": 639,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 640,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 641,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 642,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "symbol": "DM1_CREATURE_ANIMATED_ARMOUR",
+      "poses": {
+        "front": {
+          "graphic_id": 643,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 644,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 645,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 646,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "symbol": "DM1_CREATURE_MATERIALIZER",
+      "poses": {
+        "front": {
+          "graphic_id": 647,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 648,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 649,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 650,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "symbol": "DM1_CREATURE_WATER_ELEMENTAL",
+      "poses": {
+        "front": {
+          "graphic_id": 651,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 651,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 651,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 652,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "symbol": "DM1_CREATURE_OITU",
+      "poses": {
+        "front": {
+          "graphic_id": 653,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 654,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 655,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 656,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "symbol": "DM1_CREATURE_DEMON",
+      "poses": {
+        "front": {
+          "graphic_id": 657,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 658,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 659,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 660,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "symbol": "DM1_CREATURE_LORD_CHAOS",
+      "poses": {
+        "front": {
+          "graphic_id": 661,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 662,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 663,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 664,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "symbol": "DM1_CREATURE_RED_DRAGON",
+      "poses": {
+        "front": {
+          "graphic_id": 665,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 666,
+          "source": "native"
+        },
+        "back": {
+          "graphic_id": 667,
+          "source": "native"
+        },
+        "attack": {
+          "graphic_id": 668,
+          "source": "native"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "symbol": "DM1_CREATURE_LORD_ORDER",
+      "poses": {
+        "front": {
+          "graphic_id": 669,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 669,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 669,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 669,
+          "source": "front_reused"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "symbol": "DM1_CREATURE_GREY_LORD",
+      "poses": {
+        "front": {
+          "graphic_id": 670,
+          "source": "native"
+        },
+        "side": {
+          "graphic_id": 670,
+          "source": "front_reused"
+        },
+        "back": {
+          "graphic_id": 670,
+          "source": "front_reused"
+        },
+        "attack": {
+          "graphic_id": 670,
+          "source": "front_reused"
+        }
+      }
+    }
+  ]
+}

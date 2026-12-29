@@ -104,6 +104,15 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
+    add_test(NAME dm1_creature_reference_inventory
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_creature_reference_inventory.py")
+    set_tests_properties(dm1_creature_reference_inventory PROPERTIES
+        LABELS "dm1;modern;source-lock"
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+endif()
+
+if(BUILD_TESTING)
     add_executable(test_dm2_v22_door_mesh tests/test_dm2_v22_door_mesh.c
         src/dm2/dm2_v22_door_mesh.c)
     target_include_directories(test_dm2_v22_door_mesh PRIVATE include)

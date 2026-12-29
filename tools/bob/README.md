@@ -13,6 +13,8 @@ Grey Lord have only a front graphic. A mirrored image or a scaled derivative
 does not provide an independent reference. Record inferred geometry and review
 it separately. The [PC34 reference](../../docs/dm1/greatstone_graphics_reference.md)
 describes the source ranges and platform comparisons.
+The [27-creature inventory](../../docs/dm1-creature-reference-inventory.md)
+lists each native graphic ID and explicitly marks reused front views.
 
 Decode each original using its own edition and active palette, including
 transparency, distance remapping and any creature-specific replacements.
