@@ -5527,3 +5527,9 @@ renderer motion path without establishing source flight timing.
 Review torch-lit haze during camera motion and across shadow boundaries.
 The six-sample quadrature remains an approximation. Measure sustained
 cost with several nearby flames on physical GPUs.
+
+## CSB Modern field extinction review
+
+Review G076/G077 field color during natural movement and at the normal
+Modern atmosphere density. The controlled original-texture check uses
+extreme density and does not measure sustained field-only GPU cost.

@@ -407,7 +407,17 @@ static const char scene_fragment_source[] =
     "void main(){\n"
     "if(field_mode!=0){vec2 fuv=fract(vertex_uv*vec2(4.0,4.0)+field_offset);"
     "vec4 field=texture(albedo_atlas,fuv);"
-    "result=vec4(field.rgb*1.35,field.a*0.42);"
+    /* F0113 draws G076 and F0115 draws G077 at their source square.
+     * Modern fields are emissive, but traverse the same medium as the
+     * surrounding scene. Preserve source coverage and attenuate only RGB. */
+    "vec3 field_light=field.rgb*1.35;"
+    "if(atmosphere_density>0.0){"
+    "float transmission=atmospheric_transmission(atmosphere_density,"
+    "length(scene_eye-world_pos));"
+    "vec3 env_fog=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;"
+    "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7)*source_fog_light;"
+    "field_light=mix(fog_light,field_light,transmission);}"
+    "result=vec4(field_light,field.a*0.42);"
     /* The whole field plane is reactive, including transparent texels
      * that may have been opaque in the previous animation frame. */
     "motion=vec4(0.0,0.0,1.0,1.0);return;}"

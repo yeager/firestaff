@@ -1011,6 +1011,66 @@ done:
     return ok;
 }
 
+/* F0113/G076 and F0115/G077 use source field coverage. Modern
+ * extinction must affect the emissive color at the field's own distance,
+ * while leaving the source mask and the unlit background unchanged. */
+static int check_field_extinction(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette[256][3], const float projection[16],
+    uint8_t *plain, uint8_t *fogged, int w, int h)
+{
+    static CSB_V22_WideDrawPacket offscreen;
+    static uint8_t tele[CSB_V22_TELEPORTER_RGBA_BYTES], flux[sizeof(tele)];
+    CSB_V22_WideTeleporters fields={0};
+    size_t size=(size_t)w*h*4;
+    double ratio[2][2]={{0}};
+    int ok=0;
+    if (!csb_v22_teleporter_texture(graphics,graphics_size,palette,tele) ||
+        !csb_v22_fluxcage_texture(graphics,graphics_size,palette,flux)) goto done;
+    offscreen=*scene;
+    /* Retain a valid source packet but isolate the field over black. */
+    for (int v=0;v<offscreen.vertex_count;++v)
+        offscreen.vertices[v*CSB_V22_DRAW_VERTEX_FLOATS]+=1000.0f;
+    fields.count=1;
+    if (!csb_v22_gl_renderer_set_background(renderer,0,0,0) ||
+        !csb_v22_gl_renderer_set_source_fog_light(renderer,0) ||
+        !csb_v22_gl_renderer_set_bloom(renderer,0)) goto done;
+    for (int kind=0;kind<2;++kind) for (int distance=0;distance<2;++distance) {
+        float z=distance ? -2.5f : -1.25f;
+        fields.fields[0].fluxcage=kind;
+        const float corners[4][3]={{-0.35f,0,z},{0.35f,0,z},
+                                  {0.35f,1,z},{-0.35f,1,z}};
+        memcpy(fields.fields[0].position,corners,sizeof(corners));
+        if (!csb_v22_gl_renderer_set_atmosphere(renderer,0) ||
+            !csb_v22_gl_renderer_draw_wide_with_field_layers(renderer,&offscreen,
+                NULL,0,NULL,0,NULL,NULL,0,&fields,tele,flux,0,projection,plain,size,w*4) ||
+            !csb_v22_gl_renderer_set_atmosphere(renderer,1) ||
+            !csb_v22_gl_renderer_draw_wide_with_field_layers(renderer,&offscreen,
+                NULL,0,NULL,0,NULL,NULL,0,&fields,tele,flux,0,projection,fogged,size,w*4))
+            goto done;
+        double before=0,after=0;
+        size_t lit=0, added=0;
+        for (size_t p=0;p<size;p+=4) {
+            int a=plain[p]+plain[p+1]+plain[p+2];
+            int b=fogged[p]+fogged[p+1]+fogged[p+2];
+            before+=a; after+=b;
+            lit+=a>0;
+            added+=a==0 && b>0;
+        }
+        if (lit<20 || added!=0 || before<=0 || after>=before) goto done;
+        ratio[kind][distance]=after/before;
+    }
+    printf("F31 field extinction RGB ratios: tele %.3f/%.3f, flux %.3f/%.3f (near/far)\n",
+           ratio[0][0],ratio[0][1],ratio[1][0],ratio[1][1]);
+    ok=ratio[0][1]<ratio[0][0] && ratio[1][1]<ratio[1][0];
+done:
+    if (!csb_v22_gl_renderer_set_atmosphere(renderer,0) ||
+        !csb_v22_gl_renderer_set_source_fog_light(renderer,1) ||
+        !csb_v22_gl_renderer_set_background(renderer,0.02f,0.03f,0.05f) ||
+        !csb_v22_gl_renderer_set_bloom(renderer,0.04f)) ok=0;
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     enum { W = 448, H = 272, WW = 768, WH = 216 };
@@ -1075,6 +1135,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_frame_bridge_projection(W, H, projection) ||
         !csb_v22_gl_renderer_draw(&renderer, &source, projection, a, sizeof(a), W*4))
         goto done;
+    if (!check_field_extinction(&renderer,&wide,graphics,gs,
+            (const uint8_t (*)[3])palette,projection,a,b,W,H)) goto done;
     if (!check_planar_source_decal(&renderer,rects,graphics,gs,
             (const uint8_t (*)[3])palette,projection,W,H)) goto done;
     if (!check_reflected_ceiling_filter(&renderer,rects,projection,W,H)) goto done;

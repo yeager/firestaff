@@ -22404,3 +22404,19 @@ software readback runs took 248/249/312 ms before and 234/276/219 ms
 after. The measurements vary too much to establish a performance
 change. The transition adds coordinate and weight arithmetic for nearby
 flames. Natural motion and physical GPU cost remain unmeasured.
+
+## CSB Modern field atmospheric extinction
+
+The G076 teleporter and G077 fluxcage overlays now use the same
+Beer-Lambert transmission and environment fog color as scene surfaces.
+The field's original alpha mask and animation remain unchanged.
+The source F0113/F0115 selection still determines field placement.
+
+A controlled original F31E/J GL check renders both source textures at
+1.25 and 2.5 squares over black. At density 1 and zero fog light, the
+display RGB sum ratios against the unattenuated image were 0.091/0.019
+for G076 and 0.111/0.024 for G077. These are tone-mapped image ratios,
+not linear transmission values. Both editions passed on AMD radeonsi
+and software GL. The check uses controlled field positions and an
+extreme density. Natural movement and sustained field-only GPU cost
+remain unmeasured.
