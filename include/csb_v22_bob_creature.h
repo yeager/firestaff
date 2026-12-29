@@ -38,4 +38,13 @@ int csb_v22_bob_mummy_surface_detail(const uint8_t *albedo, size_t albedo_size,
 /* Authored cloth, skin and metal finish for the unillustrated Lord Order. */
 int csb_v22_bob_lord_order_detail(uint8_t *rgba, size_t capacity);
 
+/* Deform a complete expanded C10/C18 Bob packet in place. Vertices use
+ * XYZ, UV, normal XYZ. Origin is the world-space ground anchor, including
+ * Y. State is 0 idle, 1 walking, 2 attacking; locomotion is in [0,1].
+ * Returns 1 on success, 0 for an unsupported or unrecognized packet, and
+ * -1 for invalid arguments. On 0 or -1 the packet is unchanged. */
+int csb_v22_humanoid_skin(float *vertices, size_t count, const float origin[3],
+    int creature_type, int direction_delta, int state, float locomotion,
+    uint32_t tick);
+
 #endif

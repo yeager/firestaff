@@ -10,6 +10,7 @@ typedef struct CSB_BobFace {
 } CSB_BobFace;
 
 #include "csb_v22_bob_meshes.inc"
+#include "csb_v22_humanoid_rig.inc"
 
 typedef struct CSB_BobModel {
     const CSB_BobVertex *vertices;
@@ -639,3 +640,5 @@ int csb_v22_bob_creature_build(
     *mesh = candidate;
     return 1;
 }
+
+#include "csb_v22_humanoid_skin.inc"
