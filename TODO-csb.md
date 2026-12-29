@@ -1,8 +1,8 @@
 ## CSB Modern Red Dragon shell review
 
 Review the shared shell tile on the dragon's joints and tail during
-natural turns. Compare a matched F31 emulator frame and inspect the
-eyes and teeth at 4K.
+natural turns. A controlled F31E Tsugaru front was compared. Check
+other poses and natural encounters at 4K.
 
 ## CSB Modern structural shader performance review
 

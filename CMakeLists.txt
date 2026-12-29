@@ -10703,6 +10703,13 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 COMMAND test_csb_v22_mini_wall_gl_original
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
             set_tests_properties(csb_v22_mini_wall_gl_original PROPERTIES SKIP_RETURN_CODE 77)
+            add_executable(csb_tsugaru_pose_fixture tools/csb_tsugaru_pose_fixture.c)
+            target_link_libraries(csb_tsugaru_pose_fixture PRIVATE firestaff_m10)
+            add_test(NAME csb_tsugaru_pose_fixture_original
+                COMMAND csb_tsugaru_pose_fixture --check
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+            set_tests_properties(csb_tsugaru_pose_fixture_original PROPERTIES
+                SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_wide_viewport_shared_gl_original
                 tests/test_csb_v22_wide_viewport_shared_gl_original.c)
             target_link_libraries(test_csb_v22_wide_viewport_shared_gl_original PRIVATE

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern aligns the resting Red Dragon with the original front view.
+
 - CSB Modern skips wall parallax work where the first height sample is zero.
 
 - CSB Modern specializes dungeon shading when no local torch lights are present.

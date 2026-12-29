@@ -30,6 +30,34 @@ nonuniform count helps distinguish capture scaling problems from
 rendering differences. Match the light row, language layout and source
 pose before interpreting the result.
 
+## Controlled Red Dragon comparison
+
+The `csb_tsugaru_pose_fixture` build target creates a private test save
+from an exact original F31E or F31J MINI. It moves the party to the
+map 9 Dragon, clears the map 4 active-group owners and sets magical
+light to 99. The dungeon and remaining save sections are preserved.
+The output must be a new file.
+
+```sh
+cmake --build "$BUILD" --target csb_tsugaru_pose_fixture
+"$BUILD/csb_tsugaru_pose_fixture" "$ORIGINAL_MINI" "$PRIVATE/dragon.dat"
+python3 tools/csb_fmtowns_save_disk.py --template "$EMPTY_TSUGARU_DISK" \
+  --save "$PRIVATE/dragon.dat" --output "$PRIVATE/dragon.img"
+```
+
+Use the matching language executable and load the disk through Resume.
+Pause before movement and capture the screen and RAM. For the tested
+F31E build, the words at 0x90306 are direction, X, Y and map
+`(0, 6, 19, 9)`. For F31J, the corresponding words at 0x904E6 are
+`(1, 3, 18, 9)`. Confirm the loaded executable and pose before
+reusing those offsets. Crop the 448 × 272 viewport at (0,106) for
+F31E or (0,102) for F31J in the tested 640 × 480 layout.
+
+The original front is red with a yellow eye left of centre. The
+Modern fit is checked with the original MINI GL probe. The controlled
+save establishes a visual reference for this pose. It does not
+establish natural encounter timing or pixel-exact Modern parity.
+
 ## Matched F31 routes
 
 The tested English and Japanese routes each cover 30 poses in map 0.

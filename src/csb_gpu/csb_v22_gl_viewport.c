@@ -3880,6 +3880,12 @@ static int prepare_scene_actors(
                                        group->creature_type == 22 ||
                                        group->creature_type == 23 ||
                                        group->creature_type == 24);
+                /* The G665 fit is expressed in source image coordinates.
+                 * The shared mesh's +X projects to screen left, so its
+                 * resting front needs one basis reflection before F0115's
+                 * optional bitmap reflection is applied. */
+                if (group->creature_type == 24 && delta == 2 && !attack)
+                    reflect = !reflect;
                 /* G630 spans 64 pixels. Only the casting pose extends
                  * beyond a quarter square (DUNGEON.C G0243:708). */
                 const int packed_cast = group->creature_type == 14 && attack &&

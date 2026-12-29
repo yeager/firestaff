@@ -1,3 +1,26 @@
+## CSB Modern Red Dragon matched Tsugaru view
+
+A private F31E MINI copy was placed at map 9 (6,19,N) with magical
+light 99. The source dungeon is unchanged. The fixture clears the
+map 4 active-group owners and uses the source save checksums. Tsugaru
+loaded it and the RAM dump confirmed the party pose. The original
+G665 eye was left of centre, while Modern had reflected the fitted
+mesh to the right. The resting-front basis now accounts for the
+shared mesh's screen-X convention before applying the F0115 flip.
+
+In the 448 × 272 viewport, the yellow-pixel centroid was x=208.2 in
+Tsugaru, x=243.9 in the previous Modern frame and x=203.2 after the
+fix. The controlled original GL test now checks the eye's side in
+F31E. This is a colour-region check, not a pixel-exact match.
+The source pose fixture checks both original save formats and
+round-trips the changed checksums. The source dungeon and other
+save sections remain intact. The native GPU also passed the F31E/J
+4K, UHD and dual-QHD presentation tests and the HDR10 GPU test.
+These exercise rendering and output buffers on the local GPU.
+Physical HDR display output and sustained frame rates remain
+unverified. Natural encounters and other poses still need matched
+capture review.
+
 ## CSB Modern bright-wall parallax fast path
 
 The first height sample on bright wall stone returns the input UV when
