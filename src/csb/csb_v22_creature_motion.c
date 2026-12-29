@@ -123,6 +123,30 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1630 and F0115:5315-5336 select
+     * G594/G595, not a wing cycle. In both fixed-facing Bob exports
+     * the resting shell ends below .415 and the raised attack tail
+     * stays inside |x|=.235 above that line. Use the same Modern
+     * stroke on both sides, independent of facing and reflection. */
+    if (type==3) {
+        const float lift=phase*(state==1 ? .022f*locomotion : state==2 ? .012f : .009f);
+        if (lift==0) return 1;
+        for (size_t i=0;i<n;++i) {
+            float *q=v+8*i;
+            const float x=q[0]-origin[0], y=q[1]-origin[1];
+            if (fabsf(x)<=.235f || y<=.415f) continue;
+            const float u=fminf(1,(fabsf(x)-.235f)/.075f);
+            const float t=fminf(1,(y-.415f)/.15f);
+            const float side=u*u*(3-2*u), upper=t*t*(3-2*t);
+            q[1]+=lift*side*upper;
+            /* Inverse transpose for y + lift * side(x) * upper(y). */
+            q[6]/=1+lift*side*6*t*(1-t)/.15f;
+            q[5]-=q[6]*lift*upper*6*u*(1-u)*copysignf(1,x)/.075f;
+            float length=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
+            if (length>0) for (int k=5;k<8;++k) q[k]/=length;
+        }
+        return 1;
+    }
     /* ReDMCSB DUNVIEW.C G0219:1629, F0115:5321-5332,5356-5359
      * and DUNGEON.C G0243:680 select G590-592 without an attack pose.
      * Keep the Bob stride planted. Blend the Modern forward lean over

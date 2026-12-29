@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Flying Eye now beats both wings together while its eye and curled tail stay steady.
+
 - In CSB Modern, the Giggler now leans from the hips while keeping its feet planted and its raised elbow steady relative to its head.
 
 - In CSB Modern, the Worm sways above a planted coil and keeps its teeth together as it moves.

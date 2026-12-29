@@ -1,3 +1,16 @@
+## CSB Modern C03 Flying Eye wing motion
+
+The outer wings now rise and fall together above the eye. Astra checked
+the fixed facing and tail bounds in both poses. Strict Bob scene exports
+matched the inputs to the byte-identical G594/G595 mesh regeneration.
+The shared mesh test covers both poses, all directions, idle, attack,
+zero, partial and full travel, both extrema, fixed inner vertices,
+unchanged UVs and unit normals.
+
+F31E and F31J offscreen GL checks passed for the source projections and
+controlled Rockpile substitutions, including reflections and restoration.
+The stroke and cadence are Modern choices. Natural encounters remain open.
+
 ## CSB Modern C02 Giggler lean
 
 The Giggler now rocks forward and back over the hip band from the Bob

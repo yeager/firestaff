@@ -10,6 +10,45 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_flying_eye(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    for (int attack=0;attack<2;++attack) for (int dir=0;dir<4;++dir) {
+        int n;
+        assert(csb_v22_shared_creature_build(3,dir,attack,bind,capacity,&n));
+        for (int i=0;i<n;++i)
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,3,dir,1,0,4)==1);
+        assert(!memcmp(bind,moved,n*8*sizeof(float)));
+        const float travel=dir&1 ? .5f : 1;
+        for (int state=0;state<3;++state) for (int sign=-1;sign<=1;sign+=2) {
+            const unsigned tick=(state==1 ? 4 : 8)*(sign>0 ? 1 : 3);
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,3,dir,state,travel,tick)==1);
+            int left=0, right=0;
+            for (int i=0;i<n;++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                float x=a[0]-origin[0], y=a[1]-origin[1];
+                if (y<=.415f || fabsf(x)<=.235f) {
+                    assert(!memcmp(a,b,8*sizeof(float)));
+                    continue;
+                }
+                assert(a[0]==b[0] && a[2]==b[2] && a[3]==b[3] && a[4]==b[4]);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+                float rise=sign*(b[1]-a[1]);
+                float peak=state==1 ? .022f*travel : state==2 ? .012f : .009f;
+                assert(rise>=0 && rise<=peak+.00001f);
+                if (fabsf(x)>.31f && y>.565f) assert(fabsf(rise-peak)<.00001f);
+                if (rise>.001f) {
+                    if (x<0) ++left;
+                    else ++right;
+                }
+            }
+            assert(left && right);
+        }
+    }
+}
+
 static void check_giggler(const float origin[3])
 {
     enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
@@ -372,6 +411,7 @@ int main(void)
     float a[24],b[24];
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
+    check_flying_eye(origin);
     check_giggler(origin);
     check_worm(origin);
     check_water(origin);

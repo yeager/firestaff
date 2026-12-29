@@ -4585,6 +4585,11 @@ MINI map 6.
 
 ## V2.2 live Flying Eye height verification
 
+Check the Modern C03 stroke at full travel and through the G594/G595
+transition. The vertical flex and timing are inferred. Verify the wing
+roots and tip clearance in motion, including a nonfrontal attack where
+the viewport can select a different motion state from the mesh pose.
+
 Compare the C03 wing span, eye height, map palette and tail clearance
 with matched emulator frames during a natural F31 encounter. MINI map
 4 lists C03, but neither edition had a placed C03 group in the initial
