@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern reuses depth planes across motion and aperture gathers.
+
 - CSB Modern refines Red Dragon keratin and yellow iris shading.
 
 - CSB Modern specializes native non-temporal display shading.

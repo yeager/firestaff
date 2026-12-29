@@ -1,3 +1,20 @@
+## CSB Modern shared post-processing depth plane
+
+Motion blur and depth of field now reuse the scene depth-plane stencil
+when both gathers run on the same display pixel. Pixels without a
+motion gather still calculate their own aperture stencil.
+
+On the accelerated radeonsi 9950X3D iGPU, three alternating original
+F31E C22 runs of three frames with temporal AA and camera motion gave
+median display times of 37.44→35.88 ms at 4K/70% and 84.03→76.02 ms
+at 7680x2160/70%. Native 4K changed from 45.24 to 43.93 ms. Scene
+timings varied, and total completion gains were less consistent.
+
+F31E/J captures were byte-identical at all three configurations.
+Software depth-of-field and original wide GL checks passed. Other
+drivers and sustained gameplay remain unmeasured.
+
+
 ## CSB Modern Red Dragon colour regression
 
 The original MINI map 9 GL probe now checks that the controlled Dragon

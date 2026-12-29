@@ -902,6 +902,9 @@ static const char display_fragment_source[] =
     "vec2 sample_uv=vec2(uv.x,1.0-uv.y)+jitter_uv;"
     "vec3 radiance=post_spatial_resolve(hdr_scene,sample_uv,display_extent,jitter_uv);\n"
     "#endif\n"
+    /* Motion and aperture gathers use the same scene cell and depth.
+     * Reuse the plane stencil when both gathers run on this pixel. */
+    "vec2 shared_slope=vec2(0.0);bool slope_ready=false;"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
     "vec4 motion=texture(motion_map,sample_uv);"
     "if(motion.w>0.999){"
@@ -915,6 +918,7 @@ static const char display_fragment_source[] =
     "float center_depth=texelFetch(scene_depth,dc,0).r;"
     "float owner=texelFetch(hdr_scene,dc,0).a;"
     "vec2 slope=post_depth_plane(scene_depth,dc,ds,center_depth);"
+    "shared_slope=slope;slope_ready=true;"
     "vec4 total=vec4(radiance,1.0);"
     "vec3 kernel=post_motion_kernel(pixels);"
     "for(int k=1;k<=8;k++){if(k>int(kernel.x))break;"
@@ -939,7 +943,7 @@ static const char display_fragment_source[] =
      * gathers need a quantized sample location for stable texel ties. */
     "if(radius>0.75){vec2 px=1.0/display_extent;"
     "float sample_radius=post_dof_sample_radius(radius,dof_linear);"
-    "vec2 slope=post_depth_plane(scene_depth,dc,ds,depth);"
+    "vec2 slope=slope_ready?shared_slope:post_depth_plane(scene_depth,dc,ds,depth);"
     "vec4 sum=vec4(radiance,1.0)*2.0;"
     "int taps=radius>4.0?16:8;float fade=post_bokeh_fade(radius);"
     "for(int k=0;k<16;k++){if(k>=taps)break;"
