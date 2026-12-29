@@ -48,7 +48,7 @@ for each score in the assessment files.
 
 ## Assessments
 
-This report covers 27 creature meshes and 80 static object imports. 107 assessments have no pending criteria. 0 have earned 100 points.
+This report covers 27 creature meshes and 83 static object imports. 110 assessments have no pending criteria. 0 have earned 100 points.
 The [object inventory](modern-object-quality.md) lists unmodeled source
 identities and procedural scene paths outside the import catalogue.
 
@@ -133,9 +133,12 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-09-floor Pale key | object | 12 | 9 | 8 | 8 | 8 | 11 | 3 | 59 |
 | object-10-17-floor Gold key | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
 | object-10-25-display Boulder | object | 12 | 9 | 8 | 8 | 12 | 13 | 6 | 68 |
-| object-10-26-display Blue gem | object | 12 | 6 | 8 | 8 | 8 | 8 | 3 | 53 |
-| object-10-27-display Orange gem | object | 12 | 6 | 8 | 8 | 8 | 8 | 3 | 53 |
-| object-10-28-display Green gem | object | 12 | 6 | 8 | 8 | 8 | 9 | 3 | 54 |
+| object-10-26-display Blue gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
+| object-10-26-floor Blue gem, floor | object | 12 | 6 | 8 | 8 | 8 | 8 | 3 | 53 |
+| object-10-27-display Orange gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
+| object-10-27-floor Orange gem, floor | object | 12 | 6 | 8 | 8 | 8 | 8 | 3 | 53 |
+| object-10-28-display Green gem | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
+| object-10-28-floor Green gem, floor | object | 12 | 6 | 8 | 8 | 8 | 9 | 3 | 54 |
 | object-10-29-display Apple | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
 | object-10-30-display Corn | object | 12 | 9 | 8 | 8 | 11 | 9 | 4 | 61 |
 | object-10-31-display Bread | object | 12 | 7 | 8 | 8 | 11 | 9 | 5 | 60 |
