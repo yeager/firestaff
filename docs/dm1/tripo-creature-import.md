@@ -789,3 +789,25 @@ under simple lighting, without the normal or metallic-roughness maps.
 The native preview used material slots, without the game's per-vertex
 corrections. Neither preview establishes in-game surface quality.
 Retain the native 16-node rig, its animated hooks and attack fangs.
+
+## Native Demon proportion fit
+
+The preceding comparison used the Bob model before `3b6247499aa`.
+At 16–24% of standing height, the trial's frontmost vertex was 15.1%
+of height ahead of the depth bounding box centre. The previous Bob
+stance reached 3.6%. The shadow geometry biases the trial's centre,
+so the updated stance stops at 8.8%. It advances the knees, thickens
+the thighs and calves and centres both knee controls on their rest
+geometry. The 180 toe and foot vertices kept their exact rest positions.
+The lower arm loops retain an open centre. One tapered hook rises beside
+the brow in G657 and G658 and extends forward for G660.
+
+| [CPU mask check](modern-creature-quality.md#what-was-measured) | G657 | G658 | G659 | G660 | Mean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous | 66.6% | 55.1% | 67.7% | 64.3% | 63.4% |
+| Fitted | 69.9% | 60.1% | 67.9% | 65.1% | 65.8% |
+
+The rear gain is only 0.2 percentage points. G658 still has a larger
+arch at the wrist and G660's hooks remain too low. The blue secondary
+material in the isolated preview differs from the warm map 12 reference.
+No trial mesh, texture or sprite data was incorporated.

@@ -603,8 +603,10 @@ G660 uncurls the arms, opens the jaw and tips the torso forward.
 One surface now joins the pectorals, shoulders and neck. The cobalt
 waist narrows between the rib cage and hips. The muscle contours,
 gait and reach are inferred. The coils are thicker than the narrow
-tips in the original. The brown and cobalt materials approximate
-the lit palette.
+tips in the original. The cobalt accent differs from the warm
+map 12 reference at D1. The [native proportion fit](../../../../docs/dm1/tripo-creature-import.md#native-demon-proportion-fit)
+advances both knees without moving either foot. The leading hook rises
+beside the brow and extends towards the viewer on attack.
 
 The waist uses the first 122 vertices. The skull follows it to
 keep the red mantle at its original offset. The torso starts at

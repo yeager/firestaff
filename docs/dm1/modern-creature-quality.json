@@ -775,8 +775,8 @@
     "kind": "creature",
     "criteria": {
       "geometry": {
-        "score": 9,
-        "evidence": "Looping arms frame a deep chest. The leg pose is squat and symmetric."
+        "score": 10,
+        "evidence": "A deeper offset knee bend supports the arched torso. The raised hook clears the brow, but both arm loops still meet the shoulders abruptly."
       },
       "materials": {
         "score": 6,
@@ -784,7 +784,7 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "16 joint nodes. Blender peak error 5.99e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 6.52%, 5.93% and 17.52%."
+        "evidence": "16 joint nodes. Blender peak error 5.91e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 6.60%, 5.98% and 16.44%."
       },
       "source": {
         "score": 9,
@@ -795,8 +795,8 @@
         "evidence": "Horns, teeth and claws resolve. The trunk lacks visible muscle and ridge detail."
       },
       "reference": {
-        "score": 9,
-        "evidence": "Normalized mask IoU in native record order 66.6%, 55.1%, 67.7%, 64.3%, mean 63.4%. Arm loops match. G658 and G660 show more pronounced hooked tips."
+        "score": 10,
+        "evidence": "Normalized mask IoU in native record order 69.9%, 60.1%, 67.9%, 65.1%, mean 65.8%. The raised tip matches G657. G658 has a broader wrist arch and G660 has higher hooks."
       },
       "photorealism": {
         "score": 3,
