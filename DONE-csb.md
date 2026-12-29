@@ -23696,3 +23696,12 @@ winding and absence of timber. The fit improves band alignment while
 the average grayscale error in the left screenshot crop rises from
 38.63 to 39.70 levels. Material lighting and natural transitions
 remain approximate.
+
+## CSB F0267 animated armour pair with carried object
+
+A noncentered C18 pair carrying one flat C10 now drops its cursed fixed
+equipment before the carried object, following F0188. Both pools are
+preflighted. Original F31E/J MINI tests pass for all twelve fixed items,
+carried identity, cells, RNG, event retirement and guarded failures.
+The previous runtime fails both focused checks. The full local accumulator
+passes. Other layouts and natural timing remain open.

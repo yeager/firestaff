@@ -5715,3 +5715,8 @@ remains outside the bounded path.
 
 - Compare natural D1L/R front-up stair transitions and improve the
   G112 material brightness against Tsugaru.
+
+## CSB F0267 animated armour pair follow-up
+
+Other C18 group sizes and carried chains, natural excluded-map timing
+and exhausted-pool reclamation remain outside the bounded path.

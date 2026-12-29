@@ -166,3 +166,11 @@ crossing verifies the club first, both original carried identities,
 independent random cells and RNG state. Exhausted weapons, an invalid
 Slot and late destination insertion failure preserve the group and RNG.
 Other combined ownership shapes remain open.
+
+F0267 also accepts a noncentered C18 pair carrying one flat C10.
+F0188 drops each creature's six cursed G0248 items in descending
+creature order before the carried object. The runtime preflights four
+C05 and eight C06 records. The original F31E/J MINI group at map-7
+(24,3) verifies item and cell order, curse bits, carried identity, RNG
+and event retirement. Exhausted pools, an invalid Slot and late insertion
+failure preserve the group and RNG. Other layouts remain open.
