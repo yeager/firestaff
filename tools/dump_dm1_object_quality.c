@@ -3,6 +3,7 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
+#include "../src/dm1/dm1_v1_object_aspects_pc34.inc"
 
 #include <stdio.h>
 #include <stdlib.h>

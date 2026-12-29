@@ -12,7 +12,7 @@ availability. It does not claim that every inventory slot uses a 3D model.
 
 ## Coverage and exclusions
 
-The [PC34 object mapping](../../src/dm1/dm1_v1_viewport_floor_ceiling_items_pc34_compat.c)
+The [PC34 object mapping](../../src/dm1/dm1_v1_object_aspects_pc34.inc)
 uses ReDMCSB G0237 and G0209. Of 180 source identities, 127 have at least
 one mesh. A single import can serve many identities. The probe resolves
 209 item roles plus the wall fixture. The following **53 source identities
