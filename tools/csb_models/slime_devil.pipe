@@ -16,13 +16,14 @@ _trunk = loft([[(0,0,0)],ring(0.65,14,12,0.07),ring(2,17,14,0.08),
     ring(41,16,12,0.03),ring(46,14,10,0.03),ring(49,12,8,0.03),[(0,0,53)]])
 def layer(z,w,d,y) = [point(w*cos(a),y+d*sin(a),z) for a in [i*pi/11 for i in range(22)]]
 _mask = loft([[point(0,-7,31)],layer(33,8,8,-8),layer(36,13,10,-7.3),
-    layer(42,15,12,-7),layer(47,15,11,-7),layer(50,13,11,-6),
-    layer(54,12,10,-5),layer(58,11,9,-4),layer(61,9,7,-4),
-    layer(63,6,5,-4),[point(0,-4,64)]])
+    layer(42,15,pose(12.7,12),-7),layer(47,15,pose(12.3,11),-7),
+    layer(50,13,pose(12.5,11),-6),layer(54,12,pose(11.98,10),-5),
+    layer(58,11,pose(10.49,9),-4),layer(61,9,7,-4),
+    layer(pose(63.62,63),6,5,-4),[point(0,-4,pose(64.93,64))]])
 # Each paw has two pronounced rounded knuckles and a tucked thumb.
 def wrist(s) = pose((s*17-1,-8,31),(s*22,-6,39))
 def palm(s) = pose((s*15.3-1,-13,23.5+0.28*s),(s*24,-12,47))
-def arm(s) = tube(spline([(s*13,0,40),(s*15.5,-2,pose(36,31)),wrist(s),palm(s)],n=3),
+def arm(s) = tube(spline([(s*13,0,40),(s*15.5,pose(-2.51,-2),pose(36,31)),wrist(s),palm(s)],n=3),
     [7,7.8,8.4,8.55,8.1,7.96,7.33,7.5,7.32,7.11],segs=13)
 def digit(s,i) = tube([(palm(s)[0]+3.1*i,-12,palm(s)[2]),
     (palm(s)[0]+3.4*i,-14,palm(s)[2]+pose(-3.1,4)),
@@ -51,11 +52,10 @@ folds = join([fold(s) for s in (-1,1)],[thumb(s) for s in (-1,1)],
     [ridge(s,i) for i in (0,1) for s in (-1,1)],
     [drip(s) for s in (-1,1)] if attack else
     [bead((s*19,-9,7),7.6,7,4.2) for s in (-1,1)]) | mat("folds",color="#009200")
-# The mouth gapes vertically. Its raised curling lip sits in front
-# of a recessed black interior with a notch along the lower edge.
-_mouth = pose(42,39)
-_w = pose(5.6,8.65)
-_h = pose(4.4,7.15)
+# G589 attack. The raised curling lip follows the taller hollow.
+_mouth = 39
+_w = 8.65
+_h = 7.15
 def lip(a) = point(_w*cos(a)+0.38*sin(4*a),-20.5-0.76*sin(a)+0.48*sin(6*a),
     _mouth+_h*sin(a)+0.61*sin(3*a)+0.46*sin(8*a)+0.48*cos(5*a))
 # The rim hangs in short irregular rivulets over the hollow.
@@ -63,7 +63,34 @@ def run(i) = tube([lip(i*pi/12),point(0.94*_w*cos(i*pi/12),-21.5,
     _mouth+_h*sin(i*pi/12)-0.58),point(0.88*_w*cos(i*pi/12),-22.1,
     _mouth+_h*sin(i*pi/12)-1.77-0.85*cos(i*2))],
     [0.87,0.65,0.23],segs=6)
-def blister(s,x,z,f,r) = bead(point(s*x,-f,z),r,r*0.68,r*1.27)
+def orbit(p,x,y,z,t) = [(p[0]+x*cos(a)*cos(t),p[1]+y*sin(a)*cos(t),p[2]+z*sin(t))
+    for a in [i*pi/4 for i in range(8)]]
+def blister_cap(p,x,y,z) = loft([[(p[0],p[1],p[2]-z)],orbit(p,x,y,z,-pi/4),
+    orbit(p,x,y,z,0),orbit(p,x,y,z,pi/4),[(p[0],p[1],p[2]+z)]])
+# On G588 the cheek beads and nostrils sink into the mask.
+def blister(s,x,z,f,r) = (bead(point(s*x,-f,z),r,r*0.68,r*1.27) if attack or z>50 or z<35 else
+    blister_cap(point(s*x,0.42-f,z),r,r*0.89,r*1.27))
+def nostril(s) = (bead(point(s*1.97,-19,49.5),1.2,1.25,1.42) if attack else
+    egg(point(s*2.23+0.56,-18.96,49.04),1.54,1.24,1.1))
+# Closed resting lip around the G588 hollow (rows 18-25). Keep the
+# left gold ridge outside it and let the drips hang from the rim.
+def curl(a,r,d) = point(0.59+(5.88+r)*cos(a)*(1+0.39*sin(a)**2),
+    d-0.39*sin(a)+0.24*sin(5*a),41.96+(4.87+r)*sin(a)*(1+0.31*cos(a)**2)+
+    0.19*sin(4*a)+0.29*sin(7*a))
+def roll(t) = [curl(a,0.95*cos(t),-20.55-1.42*sin(t)) for a in [i*pi/16 for i in range(32)]]
+_rim = (tube([lip(i*pi/12) for i in range(25)],1.15,segs=9) if attack else
+    loft([roll(i*pi/4) for i in range(8)],closed=true))
+_gold = (tube([lip(i*pi/12) for i in range(8,17)],1.31,segs=7) if attack else
+    tube([curl(i*pi/16,1.06,-21.01) for i in range(10,23)],
+    [0.2,0.64,0.79,0.97,1.05,1,1.03,1.08,0.93,0.95,0.76,0.58,0.18],segs=10))
+def stream(i) = tube([curl(i*pi/12,0,-20.91),curl(i*pi/12,0.99,-21.07),
+    curl(i*pi/12,1.53+0.27*cos(2*i),-21.14),curl(i*pi/12,1.83+0.27*cos(2*i),-21.16)],
+    [0.85,0.67,0.47,0.16],segs=8)
+def drip_lip(s) = tube([point(s*1.68+0.46,-20.68,46.6),point(s*1.62+0.46,-21.31,45.83),
+    point(s*1.56+0.46,-21.55,45.06),point(s*1.56+0.46,-21.56,44.86+0.18*s)],
+    [0.82,0.73,0.54,0.22],segs=9)
+_throat = (egg(point(0,-19.98,_mouth),_w,1.47,_h+0.38) if attack else
+    egg(point(0.59,-19.95,41.96),6.74,1.47,5.47))
 def lid(s) = tube([point(s*1,-16,52),point(s*3,-16.3,53),
     point(s*6,-15.3,55),point(s*9,-12,56)],[0.92,1.7,1.33,0.25],segs=8)
 def encrust(s) = tube([(s*5,-16,5.3),(s*12,-13,6.1),(s*19,-12,5.8),
@@ -80,30 +107,48 @@ def streak(s,i) = tube([(s*(6+i),-13+0.65*i,32-i),(s*(4+i),-15+0.54*i,28-i),
 def dribble(i) = tube([(i*11,-17+3*abs(i),9),(i*11,-19+3*abs(i),7),
     (i*10,-22+3*abs(i),5),(i*10,-21+3*abs(i),2.1)],
     [0.63,1.6,1.25,0.47],segs=7)
-skin = join([run(i) for i in (3,5,7,9,16,19,21)],
+skin = join([run(i) for i in (3,5,7,9,16,19,21)] if attack else
+    join([drip_lip(s) for s in (-1,1)],[stream(i) for i in (16,19,21)]),
     [blister(s,x,z,f,r) for s in (-1,1) for (x,z,f,r) in
         ((7.2,57,11.9,1.23),(5.5,59,11.41,0.97),(8.2,45,17.4,1.09),
         (9.5,42.5,16.3,1.37),(8.3,39.4,16.78,0.84),(6.1,30.5,14.4,1.26))],
     [seam(s,i) for s in (-1,1) for i in (-1,1)],
     [streak(s,i) for s in (-1,1) for i in (0,5,10)],
-    [dribble(i) for i in (-1,0,1)],tube([lip(i*pi/12) for i in range(25)],1.15,segs=9),
+    [dribble(i) for i in (-1,0,1)],_rim,
     [lid(s) for s in (-1,1)],[encrust(s) for s in (-1,1)],
-    [bead(point(s*3,-14,57),3.1,1.58,2.71) for s in (-1,1)]) | mat("skin",color="#da926d")
-def eye(s) = tube([point(s*1.6,-17,51.25),point(s*3.7,-17.5,51.65),
-    point(s*6,-16.6,51.6),point(s*7.6,-15,51.28)],[0.47,0.96,0.84,0.21],segs=8)
-def hollow(s) = tube([(s*12,-15,38),(s*12,-15.7,34),(s*13,-15,30),
-    (s*14,-13.6,27)],[0.25,0.85,0.73,0.18],segs=7)
+    [bead(point(s*3,-14,57),3.1,1.58,2.71) if attack else
+        blister_cap(point(s*3,-14.4,57),3.1,1.48,2.71)
+        for s in (-1,1)]) | mat("skin",color="#da926d")
+# G588 has two five-pixel eye slits on row 12, above the
+# nostrils on rows 14 and 15. The paired folds flank its jaw.
+def eye(s) = (tube([point(s*1.6,-17,51.25),point(s*3.7,-17.5,51.65),
+    point(s*6,-16.6,51.6),point(s*7.6,-15,51.28)],[0.47,0.96,0.84,0.21],segs=8) if attack else
+    tube([point(s*1.96-0.37,-17.95,51.83),point(s*3.4-0.37,-17.94,51.88),
+        point(s*5.5-0.37,-17.34,51.93),point(s*6.92-0.37,-15.86,51.82)],
+        [0.27,0.75,0.69,0.28],segs=10))
+def hollow(s) = (tube([(s*12,-15,38),(s*12,-15.7,34),(s*13,-15,30),
+    (s*14,-13.6,27)],[0.25,0.85,0.73,0.18],segs=7) if attack else
+    tube([point(s*12.67,-15.42,38.2),point(s*12.96,-16.13,36.8),point(s*12.91,-16.21,33),
+    point(s*12.86,-16.14,30.1),point(s*12.36,-16.47,28.9),point(s*11.83,-16.26,26.1)],
+    [0.18,0.69,0.84,0.88,1.08,0.24],segs=9))
 # G589 has diagonal creases above both slanted eyes.
 def crease(s) = tube([point(s*4,-17,52),point(s*5,-17.4,54),
     point(s*7,-14,57),point(s*8,-11,59)],[0.2,0.65,0.72,0.11],segs=6)
-hollows = join([crease(s) if attack else
-    bead((s*14,-17,28),1.2,0.8,1.32) for s in (-1,1)],[eye(s) for s in (-1,1)],[hollow(s) for s in (-1,1)],
-    [bead(point(s*1.97,-19,49.5),1.2,1.25,1.42) for s in (-1,1)],
-    egg(point(0,-19.98,_mouth),_w,1.47,_h+0.38)) | mat("hollows",color="#000000")
+hollows = join([crease(s) for s in (-1,1)] if attack else [],
+    [eye(s) for s in (-1,1)],[hollow(s) for s in (-1,1)],
+    [nostril(s) for s in (-1,1)],
+    _throat) | mat("hollows",color="#000000")
 # Gold spurs arc out of the crown and taper to either side.
-def horn(s,i) = tube([point(s*(10+1.7*i),-4,54-6*i),
+def horn(s,i) = (tube([point(s*(10+1.7*i),-4,54-6*i),
     point(s*(13+2*i),-5,56-6*i),point(s*(14+2.7*i),-5.8,59-6*i),
-    point(s*(14.94+3.26*i),-6,63.8-8*i-0.73*s)],[2.65-i*0.48,2.36-i*0.32,1.76-i*0.27,0.67],segs=9)
+    point(s*(14.94+3.26*i),-6,63.8-8*i-0.73*s)],
+    [2.65-i*0.48,2.36-i*0.32,1.76-i*0.27,0.67],segs=9) if attack else
+    tube([point(s*(10+1.92*i),-4,54-6*i),point(s*(12.81+2.34*i),-5,56-6*i),
+    point(s*(14.06+2.59*i),-5.8,58.4-7.17*i),
+    point(s*(14.67+2.84*i),-6,61.6-8.1*i-0.59*s),
+    point(s*(14.65+3.13*i),-6.1,63.39-8.41*i-0.58*s),
+    point(s*(14.53+3.45*i),-6.2,64.31-8.72*i-0.56*s)],
+    [2.67-i*0.43,2.52-i*0.33,1.98-i*0.28,1.52-i*0.28,1.25-0.23*i,0.46-0.06*i],segs=8))
 def spike(s) = tube([point(s*4,-16,52),point(s*4,-17,53),
     point(s*4.9,-17,55),point(s*5.6,-14,55.8)],[1.13,1.62,0.83,0.18],segs=7)
 _seams = pose(3,1)
@@ -111,7 +156,7 @@ horns = join([horn(s,i) for s in (-1,1) for i in range(_seams)],
     [spike(s) for s in (-1,1)],
     tube([point(3,-11,56),point(5,-13.4,59),point(5,-10,62),point(4,-5,64.7)],
          [0.35,0.89,0.78,0.31],segs=7),
-    tube([lip(i*pi/12) for i in range(8,17)],1.31,segs=7)) | mat("horns",color="#ffb600")
+    _gold) | mat("horns",color="#ffb600")
 horn_base = join([bead(point(s*(11+2*i),-5,55-6*i),3.74-i*0.43,3.38,2.79-i*0.55)
     for s in (-1,1) for i in range(_seams)]) | mat("horn_base",color="#924900")
 crust = join([bead(point(s*(11+2*i),-6,53.42-6*i),3.67-i*0.48,3.36,2.75-i*0.41)

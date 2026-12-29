@@ -4422,7 +4422,10 @@ visible from (17,3) looking east.
 Compare C01 at rest and attacking with matched emulator frames during
 a natural F31 encounter. Check the map palette, the height of the hands
 and clearance near walls. The original-media probe puts two Slime
-Devils close together in a Rockpile group.
+Devils close together in a Rockpile group. Recheck the G588 lip and
+horns against the placed group at (10,16) on MINI map 5. The static
+4K check used a south-facing camera at (10,15). The unlit mouth
+still covers 18 dark positions outside the original hollow.
 
 ## V2.2 live Giggler verification
 

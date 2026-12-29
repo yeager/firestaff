@@ -938,7 +938,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     } poses[] = {
         {0, 584, 100, 84, 2, 0, 78}, {0, 585, 105, 84, 3, 0, 83},
         {0, 586, 104, 70, 0, 0, 79}, {0, 587, 110, 83, 2, 1, 83},
-        {1, 588, 53, 64, 2, 0, 86}, {1, 589, 64, 67, 2, 1, 84},
+        {1, 588, 53, 64, 2, 0, 90}, {1, 589, 64, 67, 2, 1, 84},
         {2, 590, 47, 48, 2, 0, 59}, {2, 591, 48, 48, 3, 0, 59},
         {2, 592, 48, 48, 0, 0, 65},
         {3, 594, 64, 61, 2, 0, 81}, {3, 595, 63, 61, 2, 1, 78},
@@ -992,6 +992,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int arch = 0, bulb = 0, upper_finger = 0, lower_claw = 0;
         int body_hits = 0, body_union = 0, heel_hits = 0, wrist_hits = 0;
         int shin_hits = 0, hand_hits = 0;
+        int eye_hits = 0, nose_hits = 0, mouth_hits = 0, face_dark = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
         int feelers = 0, feet = 0, red_area = 0;
         unsigned source_colors = 0, mesh_colors = 0;
@@ -1066,6 +1067,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     bulb += x > 65 && y <= 24;
                     upper_finger += x >= 20 && x < 35 && y > 30 && y < 41;
                     lower_claw += (x < 35 || x > 78) && y >= 62 && y < 73;
+                }
+                if (item == 588 && projected == 0 && x >= 16 && x < 32 &&
+                    y >= 12 && y <= 25) {
+                    /* G588 separates two eye slits, two nostrils and a
+                     * wider mouth. Cap their combined area as well. */
+                    ++face_dark;
+                    eye_hits += source == 0 && y == 12;
+                    nose_hits += source == 0 && (y == 14 || y == 15);
+                    mouth_hits += source == 0 && y >= 18;
                 }
                 if (item >= 590 && item <= 592) {
                     /* Keep black facial marks. G591's painted shadow
@@ -1287,6 +1297,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * Check black and gold at original pixel positions. */
             if (type == 1 && (dark < (attack ? 120 : 50) ||
                               gold < (attack ? 38 : 58))) goto done;
+            if (item == 588) {
+                printf("CSB G588 eyes=%d nose=%d mouth=%d face=%d dark=%d gold=%d\n",
+                       eye_hits, nose_hits, mouth_hits, face_dark, dark, gold);
+                if (eye_hits != 10 || nose_hits != 10 || mouth_hits < 50 ||
+                    face_dark > 96 || dark < 90 || gold < 95) goto done;
+            }
             /* G595 lowers the eye and raises two red wings.
              * Check their colors at original pixel positions. */
             if (type == 3 && (sclera < (attack ? 36 : 45) ||

@@ -12411,6 +12411,33 @@ byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not live encounter behavior, exact coordinate-set
 height or matched emulator parity.
 
+## CSB C01 Slime Devil face and horns at rest
+
+G588 now has a closed lip, two short upper drips and three hanging
+lower drips. The nostrils and cheek beads sit in a deeper mask. The
+curved horns turn up along the crown. The shoulder bend clears the
+inside of the arm. Strict Bob checks passed for both poses. A local
+triangle intersection check found all 88 resting solids touching in
+one group, up from 85 of 92. It found no self-crossings within the
+individual solids, down from three affected parts. G588 uses 3,738
+vertices and 7,128 triangles. Repeat exports matched. G589 and the
+separate DM1 Swamp Slime assets are unchanged.
+
+The F31E/J probe compares unlit palette slots before surface blending.
+G588 silhouette intersection over union rose from 2,470/2,757 to
+2,492/2,744. Both eyes and both nostrils cover all ten original black
+samples per pair, up from nine and seven respectively. The mouth
+covers 54/56, up from 38. The face projects 92 dark samples against
+76 in the original. The probe caps this area and checks each feature.
+Gold matches rose from 84/152 to 99/152. GCC and Clang produced the
+same geometry. Default and software GL passed for both editions.
+
+A controlled 3840×2160 view on MINI map 5 faces south from (10,15)
+toward the original group 0x1092 at (10,16). F0093 reads C02, C01,
+C08 and C13 in order and selects replacement sets 0 and 1. Aspect
+0x40 mirrors the gold lip. Both editions rendered identical frames
+within each GL mode. Depth and surface sheen remain estimates.
+
 ## CSB C01 Slime Devil at rest and attacking
 
 F31E/J both decode G588 as 53×64 (pixel FNV-1a a40f78b5) and G589 as
