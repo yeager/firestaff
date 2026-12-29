@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern keeps the Screamer’s root fan planted during sway and bends the trunk beneath the canopy.
+
 - CSB Modern raises the Red Dragon’s upper muzzle in profile to match the original outline more closely.
 - CSB Modern brings the Red Dragon’s rear tail tip closer to the original outline.
 - CSB Modern widens the Materializer's side cowl to cover the source outline.

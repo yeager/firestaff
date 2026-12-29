@@ -1,3 +1,12 @@
+## CSB Modern C06 runtime bend
+
+The motion pass preserves the bottom 32% of each packed pose byte for
+byte, blends through the trunk and rotates the crown rigidly from 58%.
+The creature motion test covers both packed poses, four headings, idle,
+walking and attack extrema, UVs, normals and zero walk strength.
+Strict Bob validation passed for 86 closed parts in each of rest, both
+gait extremes and strike. No mesh or gameplay data changed.
+
 ## CSB Modern G666 upper muzzle
 
 DUNVIEW.C G0219:1651 and F0115:5321–5327 identify the side frame.

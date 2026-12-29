@@ -10,6 +10,52 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_screamer_motion(const float origin[3])
+{
+    enum { capacity=32768 };
+    static float bind[capacity*8], moved[capacity*8];
+    for (int dir=0; dir<4; ++dir) for (int state=0; state<3; ++state) {
+        int n;
+        float height=0;
+        assert(csb_v22_shared_creature_build(6,dir,state==2,bind,capacity*8,&n));
+        for (int i=0; i<n; ++i) {
+            height=fmaxf(height,bind[8*i+1]);
+            for (int k=0; k<3; ++k) bind[8*i+k]+=origin[k];
+        }
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,6,dir,1,0,4)==1);
+        assert(!memcmp(bind,moved,n*8*sizeof(float)));
+        for (int phase=0; phase<2; ++phase) {
+            int tick=(phase ? 3 : 1)*(state==1 ? 4 : 8);
+            int roots=0, trunk=0, crown=-1, pairs=0;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,6,dir,state,1,tick)==1);
+            for (int i=0; i<n; ++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                float h=(a[1]-origin[1])/height;
+                assert(a[3]==b[3] && a[4]==b[4]);
+                if (h<=.32f) {
+                    assert(!memcmp(a,b,8*sizeof(float)));
+                    if (h>.1f) ++roots;
+                    continue;
+                }
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+                if (h>.40f && h<.50f && separation(a,b)>.00001f) ++trunk;
+                if (h<.60f) continue;
+                int axis=dir%2 ? 0 : 2;
+                float sign=(dir==1 || dir==2) ? 1 : -1;
+                if (phase && state!=2) sign=-sign;
+                assert(sign*(b[axis]-a[axis])>.001f*height);
+                if (crown<0) crown=i;
+                else if (separation(a,bind+8*crown)>.25f*height) {
+                    assert(fabsf(separation(a,bind+8*crown)-
+                                 separation(b,moved+8*crown))<.00001f);
+                    ++pairs;
+                }
+            }
+            assert(roots && trunk && pairs);
+        }
+    }
+}
+
 static void check_vexirk_dispatch(const float origin[3])
 {
     static float bind[24258*8], moved[24258*8];
@@ -115,6 +161,7 @@ int main(void)
                           10.4f,2.7f,-4,1,1,1,0,0};
     float a[24],b[24];
     check_skeleton_dispatch(origin);
+    check_screamer_motion(origin);
     check_vexirk_dispatch(origin);
     check_grey_lord_dispatch(origin);
     for (int type=0;type<27;++type) {

@@ -4257,6 +4257,11 @@ synthetic original-dungeon pose. Verify other source cells and occlusion
 states in live gameplay.
 ## V2.2 live Screamer verification
 
+The bend limits are Modern estimates. F31 supplies two sprites without
+joint weights. The root lock applies within each actor-local pose.
+Check for sliding across authored pose switches and world movement,
+and inspect blended trunk normals under moving light.
+
 Compare a moving MINI map 7 Screamer and a naturally triggered attack
 with a matched F31 emulator frame. Check the leading root, shadow and
 crown under changing light. Current map 7 views use placed groups and

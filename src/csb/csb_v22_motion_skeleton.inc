@@ -42,7 +42,14 @@ static void motion_skeleton(float *v,size_t n,const float origin[3],int dir,
     float angle[BONE_COUNT]={0};
     int axis[BONE_COUNT]={0};
     int animal=p->anatomy;
-    piv[BODY][1]=height*(animal==ROOTED || animal==ROCK ? .20f : .45f);
+    /* C06: DUNVIEW.C G0219:1633, F0115:5321-5334 and DUNGEON.C
+     * G0243:685 select front/attack sprites only. Modern bend limits
+     * follow the fan below row 41 (screamer_pose) and the crown base
+     * near 1.10 in 06-screamer.pipe. Keep each authored pose intact
+     * below the bend and rotate the whole cap as one piece. */
+    const float root_top=.32f, crown_base=.58f;
+    if(animal==ROOTED && amplitude==0) return;
+    piv[BODY][1]=height*(animal==ROOTED ? root_top : animal==ROCK ? .20f : .45f);
     piv[HEAD][1]=height*.72f;
     piv[HEAD][2]=width*.18f;
     piv[LEFT][0]=-width*.42f; piv[RIGHT][0]=width*.42f;
@@ -75,9 +82,12 @@ static void motion_skeleton(float *v,size_t n,const float origin[3],int dir,
         float norm[3]={cs[dir]*q[5]-sn[dir]*q[7],q[6],sn[dir]*q[5]+cs[dir]*q[7]};
         float h=pos[1]/height, lat=pos[0]/width, fwd=pos[2]/width;
         float w[BONE_COUNT]={0};
-        if(animal==ROOTED || animal==ROCK) {
-            float upper=animal==ROOTED ? smooth_weight(0,1,h) :
-                                         smooth_weight(.18f,.82f,h);
+        if(animal==ROOTED) {
+            if(h<=root_top) continue;
+            w[BODY]=smooth_weight(root_top,crown_base,h);
+            w[ROOT]=1-w[BODY];
+        } else if(animal==ROCK) {
+            float upper=smooth_weight(.18f,.82f,h);
             w[ROOT]=1-upper; w[BODY]=upper*.65f; w[HEAD]=upper*.35f;
         } else if(animal==SERPENT) {
             float head=smooth_weight(-.12f,.62f,fwd);
