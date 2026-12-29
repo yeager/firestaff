@@ -55,7 +55,34 @@ TheronV1NativeRowCallResult theron_v1_native_scene_row_call_step(
 {
     if (!s || s->tag!=TAG || !b || !b->bound || !cpu || !cycles ||
         (cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[2]!=0x68 ||
-        (b->mpr[6]!=0x69 && b->mpr[6]!=0x6d)) return THERON_NATIVE_ROW_CALL_INVALID;
+        (b->mpr[6]!=0x69 && b->mpr[6]!=0x6d &&
+         !(b->mpr[6]==0x6f &&
+           ((cpu->sp==0xf2u && cpu->pc>=0x461bu && cpu->pc<=0x4624u) ||
+            (cpu->sp==0xf3u && (cpu->pc==0x4625u || cpu->pc==0x4627u)))))) return THERON_NATIVE_ROW_CALL_INVALID;
+    if (b->mpr[6]==0x6f) {
+        uint8_t target=0;
+        if(!rd(b,0x21f6,&target)) return THERON_NATIVE_ROW_CALL_INVALID;
+        if(target==0x2cu) {
+            uint8_t lo,hi;
+            if(b->mpr[4]!=0x7bu || b->mpr[3]!=0x74u ||
+               !rd(b,0xb026,&lo) || !rd(b,0xb027,&hi) || lo!=1u || hi!=0xb5u)
+                return THERON_NATIVE_ROW_CALL_INVALID;
+        }
+        if(target==0xd0u) {
+            uint8_t lo,hi;
+            if(b->mpr[4]!=0x7au || (b->mpr[3]!=0x79u && b->mpr[3]!=0x74u) ||
+               !rd(b,0xb026,&lo) || !rd(b,0xb027,&hi) || lo!=0xceu || hi!=0xb7u)
+                return THERON_NATIVE_ROW_CALL_INVALID;
+        }
+        static const uint8_t frame[]={0x69,0x97,0xaf,0x77,0xb7,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+        for(unsigned i=0;i<sizeof frame;i++) {
+            uint8_t v;
+            if(!rd(b,(uint16_t)(0x21f3u+i),&v) ||
+               v!=(i==3u && (target==0xd0u || target==0x2cu)?target:
+                    i==4u && target==0x2cu?0xb5u:frame[i]))
+                return THERON_NATIVE_ROW_CALL_INVALID;
+        }
+    }
 #define REQ(x) do { if (!(x)) return THERON_NATIVE_ROW_CALL_INVALID; } while (0)
     TheronV1ColdCpu c=*cpu;
     uint8_t op,l=0,h=0,v=0; uint16_t a=0; unsigned n=0; bool far=false;

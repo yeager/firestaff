@@ -395,8 +395,11 @@ and cyan inlay. The 16×16 icon has a rounder white face crossed by
 a grey reflection. Treating the blue oval as the back of the mirror
 is an interpretation. The relief and material response are inferred.
 
-The Bob scene adapts the CSB Mirror of Dawn from 0aa578717d. Both
-poses share the rim and grip profiles. The pane and raised inlay
+The Bob scene adapts the CSB Mirror of Dawn from 0aa578717d. The
+[display controls](../../tools/bob/dm1_dawn_mirror.pipe) broaden the pane,
+deepen the lower lip and bend the grip below the collar. Icon 134 uses
+a separate raised stripe. The G563 arrays remain byte-identical.
+The pane and raised inlay
 are separate closed pieces. Bob 1.3.1 verified both exports with
 1,072 vertices and 2,128 triangles each.
 
@@ -415,6 +418,27 @@ same item on bare floor. The single model at (53,151) produced over
 2,000 blue samples and 100 cyan samples at 1280×800 on both paths.
 A second pickup verified the F0702 pointer and backpack icon 134.
 This test does not traverse the teleporter.
+
+The inventory comparison uses the 64 × 64 slot at 4×. The
+`treasure_pickup_check` test measures intersection over union between
+the nearest-neighbour PC34 mask and rendered samples. The blue, cyan
+and pane probes use RGB thresholds. The grip probe counts cyan from
+source row 10 down, where four of the ten cyan pixels belong to the
+handle. The other six mark glints around the rim.
+
+| Icon 134 region | Before | Revised |
+| --- | ---: | ---: |
+| Silhouette | 84.3% | 86.3% |
+| Blue | 43.3% | 47.5% |
+| Cyan | 1.0% | 17.9% |
+| White and grey pane | 78.9% | 80.2% |
+| Cyan grip | 2.4% | 35.0% |
+
+Both CPU and GL host runs use the same CPU inventory renderer.
+The old mesh failed the new silhouette threshold. The revised mesh
+still misses cyan rim glints. Bob reports a small gap between the
+pane and handle, which meet the surrounding frame separately.
+The diagonal reflection is fixed and does not sample the room.
 
 ## Corbamite
 

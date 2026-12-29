@@ -22,7 +22,7 @@ static inline bool jb29_render_project_step(TheronV1SceneColdMappedBus *b,
  if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xefu ||
     !jb29_render_clip_frame(b) ||
     !jb29_code(b,0x2001,(const uint8_t[]){0xbf,0xae,0xf7,0xcd},4) ||
-    !jb29_code(b,0x21f0,(const uint8_t[]){0xf8,0xcd,0x0e,0xa2},4) ||
+    !jb368_render_saved_code(b,0x21f0,(const uint8_t[]){0xf8,0xcd,0x0e,0xa2},4) ||
     !jb29_code(b,0xcece,code,sizeof code)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
  if(c.pc<0xceceu || c.pc>0xcf50u) return false;

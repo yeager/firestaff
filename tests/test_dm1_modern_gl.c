@@ -213,6 +213,62 @@ static void check_sun_surfaces(Dm1ModernGl *backend,Dm1ModernFrame *frame)
  free(room);
 }
 
+/* A side grate lies between the light and either the central wall or
+ * the visible air. Only the light path crosses the panel. */
+static void check_sun_grate(Dm1ModernGl *backend,Dm1ModernFrame *frame)
+{
+ Dm1ModernScene *room=malloc(sizeof(*room));
+ Dm1ModernCamera camera={0};
+ int i=(frame->height/2)*frame->width+frame->width/2;
+ static uint8_t panel[96*88*4];
+ enum { BARS,HOLES,SPLIT,UNVERIFIED,ORNAMENT,STALE_STATE,RESTORED,COUNT };
+ assert(room);
+ for(int volume=0;volume<2;volume++){
+  float cpu[COUNT],gpu[COUNT];
+  int x=volume?7:9;
+  dm1_modern_scene_init(room);
+  camera.x=5.5f;camera.z=volume?5.8f:5.94f;camera.fieldOfViewRadians=1.1f;
+  assert(dm1_modern_scene_set_cell(room,10,5,1,0));
+  assert(dm1_modern_scene_set_cell(room,x,6,1,0));
+  room->sourceClass[6][x]=4;
+  Dm1ModernSourceDoor door={1,0x9c,1,0,0,1,0,0,{248,247,246},15,0,4};
+  assert(dm1_modern_scene_set_source_door(room,x,6,&door));
+  room->materials[15].albedo=(Dm1ModernTexture){panel,96,88,384};
+  room->materials[0].normal=(Dm1ModernTexture){0};
+  room->lightDirection[0]=volume?0.0f:-1.6f;
+  room->lightDirection[1]=1.0f;room->lightDirection[2]=volume?3.0f:2.4f;
+  room->lightIntensity=8.0f;room->atmosphere.density=volume?0.15f:0.0f;
+  Dm1ModernSkyAperture *a=&room->skyAperture;
+  a->minX=volume?7.25f:9.0f;a->maxX=volume?7.75f:9.5f;
+  a->minZ=6.5f;a->maxZ=7.6f;
+  memset(a->transmission,255,sizeof(a->transmission));
+  assert(dm1_modern_gl_upload_materials(backend,room));
+  for(int pass=0;pass<COUNT;pass++){
+   room->sourceDoor[6][x].frontGraphic[0]=pass==UNVERIFIED?249:248;
+   room->sourceDoor[6][x].ornamentOrdinal=pass==ORNAMENT;
+   room->sourceDoor[6][x].rawSquare=pass==STALE_STATE?0x9b:0x9c;
+   for(int y=0;y<88;y++)for(int u=0;u<96;u++)
+    panel[4*(96*y+u)+3]=pass==BARS||(pass==SPLIT&&u<48)?255:0;
+   assert(dm1_modern_scene_render(room,&camera,frame));
+   cpu[pass]=frame->hdrRgb[3*i];
+   assert(frame->materialId[i]==0&&fabsf(frame->depth[i]-4.5f)<0.001f);
+   assert(dm1_modern_gl_render(backend,room,&camera,frame));
+   gpu[pass]=frame->hdrRgb[3*i];
+   assert(frame->materialId[i]==0&&fabsf(frame->depth[i]-4.5f)<0.001f);
+   float dc=cpu[pass]-cpu[BARS],dg=gpu[pass]-gpu[BARS];
+   fprintf(stderr,"G248 sun volume=%d pass=%d CPU %.6f GL %.6f\n",volume,pass,dc,dg);
+   assert(fabsf(dc-dg)<(volume?0.0005f:0.004f));
+   if(pass==HOLES||pass==RESTORED)assert(dc>0.001f&&dg>0.001f);
+   if(pass==UNVERIFIED||pass==ORNAMENT||pass==STALE_STATE||(pass==SPLIT&&!volume))assert(dc==0&&dg==0);
+   if(pass==SPLIT&&volume){
+    assert(fabsf(dc-0.5f*(cpu[HOLES]-cpu[BARS]))<0.0001f);
+    assert(fabsf(dg-0.5f*(gpu[HOLES]-gpu[BARS]))<0.0005f);
+   }
+  }
+ }
+ free(room);
+}
+
 int main(void){
  enum { W=96,H=64,N=W*H };
  SDL_Window *window;
@@ -1164,6 +1220,7 @@ int main(void){
  }
  check_sunlight(&backend,&frame);
  check_sun_surfaces(&backend,&frame);
+ check_sun_grate(&backend,&frame);
  dm1_modern_gl_destroy(&backend);
  free(history.hdrRgb);free(history.depth);free(history.normalXyz);free(scratch);
  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);

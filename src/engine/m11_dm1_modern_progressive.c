@@ -2802,7 +2802,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* Keep the original writer when a floor-only item falls outside
          * its verified views or the receipt fails the fit checks. */
         if(!primitive.sourceItemMesh&&
-           ((type==THING_TYPE_JUNK&&((subtype>=39u&&subtype<=41u)||subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
+           ((type==THING_TYPE_JUNK&&(dm1_modern_floor_find_icon(subtype)>=0||
+                                      (subtype>=39u&&subtype<=41u)||subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||
                                        dm1_modern_folded_robe_icon(subtype)>=0||
@@ -3085,6 +3086,18 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     if(type!=THING_TYPE_JUNK||subtype!=0u)direction=0;
     for(unsigned i=0;i<16;i++)
         if(cache[i].asset==asset&&cache[i].compassDirection==direction)return cache+i;
+    /* Status hands can miss the cache while the dungeon frame is live.
+     * Keep its depth, material IDs, HDR and lateral scene intact. */
+    static Dm1ModernScene iconScene;
+    void *temporary=NULL;
+    if(!scene){
+        temporary=malloc(N*(9*sizeof(float)+sizeof(uint16_t)+4));
+        if(!temporary)return NULL;
+        storage=temporary;
+        ids=(uint16_t *)(storage+9*N);
+        viewport=(uint8_t *)(ids+N);
+        scene=&iconScene;
+    }
     Dm1ModernFrame frame={W,H,storage,storage+3*N,storage+4*N,storage+7*N,ids};
     Dm1ModernCamera camera={0};
     Dm1ModernPrimitive p={0};
@@ -3099,6 +3112,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(2.9327929f/15.388f);
         p.sourceItemDisplayTilt=1;
         p.sourceItemCompassDirection=(uint8_t)(direction&3u);
+    }
+    if(type==THING_TYPE_JUNK&&subtype>=26u&&subtype<=28u){
+        p.height=p.width*(DM1_MODERN_GEM_ICON_RISE/DM1_MODERN_GEM_ICON_DIAMETER);
+        p.sourceItemDisplayTilt=1;
     }
     if(type==THING_TYPE_JUNK&&subtype==25u)p.height=p.width*(14.0f/23.0f);
     if(type==THING_TYPE_JUNK&&subtype==45u){
@@ -3119,6 +3136,27 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     }
     if(type==THING_TYPE_JUNK&&subtype==44u){
         p.height=p.width*(4.59f/21.0f);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&subtype==46u){
+        /* G046 icon 137 has the eyelet at top left and the white toes
+         * at bottom right, opposite the unflipped G572 floor graphic. */
+        p.height=p.width*(4.997485f/DM1_MODERN_RABBIT_FOOT_DIAMETER);
+        p.sourceItemMirror=1;
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&subtype==48u){
+        /* F0033 icon 139 centres the stone between bright bars. Orbit the
+         * display camera 25 degrees without rotating the floor pose. */
+        const float yaw=0.436332313f;
+        camera.yawRadians=camera.previousYawRadians=yaw;
+        camera.x=camera.previousX=p.x-1.5f*cosf(yaw);
+        camera.z=camera.previousZ=p.z-1.5f*sinf(yaw);
+        p.height=p.width*(DM1_MODERN_CHOKER_RISE/DM1_MODERN_CHOKER_DIAMETER);
+        p.sourceItemDisplayTilt=1;
+    }
+    if(type==THING_TYPE_JUNK&&subtype==42u){
+        p.height=p.width*(11.77f/15.0f);
         p.sourceItemDisplayTilt=1;
     }
     if(type==THING_TYPE_JUNK&&subtype==43u){
@@ -3159,7 +3197,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     }
     if(!dm1_modern_scene_add_primitive(scene,&p)||
        !dm1_modern_scene_render(scene,&camera,&frame)||
-       !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))return NULL;
+       !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))goto failed;
     int l=W,r=-1,t=H,b=-1;
     for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(ids[y*W+x]==13){
         if(x<l)l=x;
@@ -3167,10 +3205,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         if(y<t)t=y;
         if(y>b)b=y;
     }
-    if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)return NULL;
+    if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)goto failed;
     /* The two greaves have different horizontal extents in the floor
      * pose. Fit each leg independently before turning the inventory icon. */
-    int greaves=type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u);
+    int greaves=type==THING_TYPE_ARMOUR&&(subtype==41u||subtype==46u||subtype==51u);
     int xmin[2]={W,W},xmax[2]={-1,-1};
     if(greaves){
         for(int y=t;y<=b;y++)for(int x=l;x<=r;x++)if(ids[y*W+x]==13){
@@ -3178,7 +3216,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
             if(x<xmin[half])xmin[half]=x;
             if(x>xmax[half])xmax[half]=x;
         }
-        if(xmin[0]>=xmax[0]||xmin[1]>=xmax[1])return NULL;
+        if(xmin[0]>=xmax[0]||xmin[1]>=xmax[1])goto failed;
     }
     InventoryModel *entry=&cache[cursor++%16];
     for(int y=0;y<ICON_SIDE;y++)for(int x=0;x<ICON_SIDE;x++){
@@ -3186,10 +3224,24 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
          * of the inventory icons. Preserve the independent floor poses. */
         int upright=type==THING_TYPE_ARMOUR&&
             (subtype==5u||subtype==7u||subtype==16u||subtype==32u||subtype==34u||subtype==39u||subtype==44u||subtype==49u||
-             subtype==46u||subtype==51u);
+             greaves);
         int ix=upright?ICON_SIDE-1-y:x;
         int iy=upright?x:y;
         int half=x>=ICON_SIDE/2;
+        /* G045 icon 116 shows five-pixel shafts flanking the centre,
+         * then both feet turn outward below the tenth row. Sample each
+         * half independently so the opposite leg cannot bleed through. */
+        if(greaves&&subtype==41u){
+            const int unit=ICON_SIDE/16;
+            int outward=y>10*unit?(y-10*unit)/2:0;
+            int across=(half?ICON_SIDE-1-x:x)-3*unit+outward;
+            if(across<0||across>=5*unit){
+                memcpy(entry->rgba+4*(y*ICON_SIDE+x),clear,4);
+                continue;
+            }
+            iy=across*8/5;
+            if(half)iy=ICON_SIDE-1-iy;
+        }
         int x0=greaves?xmin[half]:l,x1=greaves?xmax[half]:r;
         int sx=x0+(2*ix+1)*(x1-x0+1)/(2*ICON_SIDE);
         int sy=t+(2*iy+1)*(b-t+1)/(2*ICON_SIDE);
@@ -3197,7 +3249,11 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         memcpy(entry->rgba+4*(y*ICON_SIDE+x),ids[at]==13?viewport+4*at:clear,4);
     }
     entry->asset=asset;entry->compassDirection=direction;
+    free(temporary);
     return entry;
+failed:
+    free(temporary);
+    return NULL;
 }
 
 static int progressive_inventory(const M11_GameViewState *view,const uint8_t *indexed,
@@ -3207,7 +3263,7 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
     int drawn=0;
     if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
     /* CHAMDRAW.C F0291 champion slots and CHEST.C F0333 contents. */
-    for(int box=8;box<46;box++){
+    for(int box=0;box<(view->inventoryPanelActive?46:8);box++){
         int left,top,l=16,r=-1,t=16,b=-1;
         unsigned type,sub;
         if(!M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,box,&left,&top,&type,&sub))continue;
@@ -3220,16 +3276,28 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
                 if(y<t)t=y;
                 if(y>b)b=y;
             }
+        /* G046 icons 129..131. Nine glint pixels outside the 10x8
+         * cut widen the source bounds to 15x11. Leave them indexed. */
+        int gem=type==THING_TYPE_JUNK&&sub>=26&&sub<=28;
+        if(gem){
+            if(l!=0||r!=14||t!=2||b!=12)continue;
+            l=2;r=11;t=5;
+        }
         if(l>=r||t>=b)continue;
         const InventoryModel *model=inventory_model(type,sub,
             (unsigned)view->world.party.direction&3u,scene,storage,ids,viewport);
         if(!model)continue;
-        if(!drawn&&!progressive_hud(indexed,rgba,scale,0))return 0;
+        if(!drawn&&view->inventoryPanelActive&&!progressive_hud(indexed,rgba,scale,0))return 0;
         drawn++;
         int w=(r-l+1)*scale,h=(b-t+1)*scale;
         for(int y=0;y<16*scale;y++)for(int x=0;x<16*scale;x++){
             uint8_t *dst=rgba+4*((top*scale+y)*320*scale+left*scale+x);
             int dx=x-l*scale,dy=y-t*scale;
+            if(gem&&(dx<0||dy<0||dx>=w||dy>=h)){
+                memcpy(dst,palette[indexed[(top+y/scale)*320+left+x/scale]],3);
+                dst[3]=255;
+                continue;
+            }
             memcpy(dst,palette[12],3);dst[3]=255;
             if(dx<0||dy<0||dx>=w||dy>=h)continue;
             int samples=scale<8?2:1,amount=0,sum[3]={0};
@@ -3249,10 +3317,42 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
     return drawn>0;
 }
 
+/* F0702 includes the detached G046 glints when measuring its pointer.
+ * Read them from the same resident atlas, leaving the full hit rectangle
+ * and the two-pixel shadow offset intact. */
+typedef struct { uint8_t rgba[11][15][4]; } GemGlints;
+static int gem_cursor_glints(const M11_GameViewState *view,unsigned subtype,
+                             int width,int height,GemGlints *out)
+{
+    int graphic,x,y,w,h;
+    uint8_t palette[256][3];
+    if(width!=15||height!=11||view->assetLoader.cacheUsed>M11_ASSET_CACHE_SLOTS||
+       !M11_GameView_GetV1ObjectIconSourceZone(129+(int)subtype-26,&graphic,&x,&y,&w,&h)||
+       x<0||y<0||w!=16||h!=16||!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int i=0;i<view->assetLoader.cacheUsed;i++){
+        const M11_AssetSlot *s=view->assetLoader.cache+i;
+        if(!s->loaded||s->graphicIndex!=(unsigned)graphic||!s->pixels||
+           x+w>s->width||y+h>s->height)continue;
+        int count=0;
+        memset(out,0,sizeof(*out));
+        for(int j=0;j<11;j++)for(int k=0;k<15;k++){
+            if(j>=3&&k>=2&&k<12)continue;
+            unsigned color=s->pixels[(y+2+j)*s->width+x+k];
+            if(color==12)continue;
+            if(color!=(subtype==26?4u:subtype==27?11u:7u))return 0;
+            memcpy(out->rgba[j][k],palette[color],3);
+            out->rgba[j][k][3]=255;
+            count++;
+        }
+        return count==9;
+    }
+    return 0;
+}
+
 /* Composite the isolated model over the restored F0702 underlay. The native
  * hotspot and icon bounds stay fixed; the shadow follows the rendered mesh. */
 static void progressive_cursor(const InventoryModel *model,uint8_t *rgba,int scale,
-                               int left,int top,int width,int height)
+                               int left,int top,int width,int height,const GemGlints *glints)
 {
     const int stride=320*scale,screenH=200*scale;
     for(int shadow=1;shadow>=0;shadow--){
@@ -3261,10 +3361,22 @@ static void progressive_cursor(const InventoryModel *model,uint8_t *rgba,int sca
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int dx=x0+x,dy=y0+y;
             if(dx<0||dy<0||dx>=stride||dy>=screenH)continue;
+            int mx=x,my=y,mw=w,mh=h;
+            if(glints){
+                mx-=2*scale;my-=3*scale;mw=10*scale;mh=8*scale;
+                if(mx<0||mx>=mw||my<0){
+                    const uint8_t *pixel=glints->rgba[y/scale][x/scale];
+                    if(pixel[3]){
+                        uint8_t *dst=rgba+4*((size_t)dy*stride+dx);
+                        for(int c=0;c<3;c++)dst[c]=shadow?dst[c]/2:pixel[c];
+                    }
+                    continue;
+                }
+            }
             unsigned sum[3]={0},count=0;
             for(int sy=0;sy<2;sy++)for(int sx=0;sx<2;sx++){
-                int u=((4*x+2*sx+1)*ICON_SIDE)/(4*w);
-                int v=((4*y+2*sy+1)*ICON_SIDE)/(4*h);
+                int u=((4*mx+2*sx+1)*ICON_SIDE)/(4*mw);
+                int v=((4*my+2*sy+1)*ICON_SIDE)/(4*mh);
                 const uint8_t *p=model->rgba+4*(v*ICON_SIDE+u);
                 if(!p[3])continue;
                 count++;
@@ -3608,10 +3720,17 @@ static int progressive_compose(const M11_GameViewState *view,
     const InventoryModel *cursorModel=NULL;
     int cursorLeft=0,cursorTop=0,cursorWidth=0,cursorHeight=0;
     unsigned cursorType=0,cursorSubtype=0;
+    GemGlints glintData;
+    const GemGlints *glints=NULL;
     if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")) &&
        M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,
            &cursorLeft,&cursorTop,&cursorWidth,&cursorHeight,&cursorType,&cursorSubtype)){
         const DM1ModernItemImport *asset=dm1_modern_item_import_checked(cursorType,cursorSubtype);
+        if(cursorType==THING_TYPE_JUNK&&cursorSubtype>=26&&cursorSubtype<=28){
+            if(gem_cursor_glints(view,cursorSubtype,cursorWidth,cursorHeight,&glintData))
+                glints=&glintData;
+            else asset=NULL;
+        }
         unsigned direction=cursorType==THING_TYPE_JUNK&&cursorSubtype==0u?
             (unsigned)view->world.party.direction&3u:0u;
         if(asset&&cursorCopy.asset==asset&&cursorCopy.compassDirection==direction){
@@ -3650,7 +3769,7 @@ static int progressive_compose(const M11_GameViewState *view,
         if(!ok&&cursorModel)ok=progressive_hud(indexed,rgba,scale,0);
         if(ok)M11_Dm1ModernInvalidateFullTemporal();
         if(ok&&cursorModel)progressive_cursor(cursorModel,rgba,scale,
-            cursorLeft,cursorTop,cursorWidth,cursorHeight);
+            cursorLeft,cursorTop,cursorWidth,cursorHeight,glints);
         return ok;
     }
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1,NULL,0.0f,0.0f,NULL};
@@ -4127,6 +4246,8 @@ static int progressive_compose(const M11_GameViewState *view,
         }
     }
     if(!progressive_hud(indexed,rgba,scale,1))return 0;
+    if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")))
+        (void)progressive_inventory(view,indexed,rgba,scale,NULL,NULL,NULL,NULL);
     const int repeat=scale/2;
     /* An unmodeled or occluded throw retains its native
      * indexed samples. A reviewed mesh owns only its final writes. */
@@ -4262,7 +4383,7 @@ static int progressive_compose(const M11_GameViewState *view,
         if(itemBound[i])*itemMask|=UINT64_C(1)<<i;
     if(panelBound)*panelBound=doorPresented;
     if(cursorModel)progressive_cursor(cursorModel,rgba,scale,
-        cursorLeft,cursorTop,cursorWidth,cursorHeight);
+        cursorLeft,cursorTop,cursorWidth,cursorHeight,glints);
     if(hdrOutput){
         /* Kind 1 is the scene. The indexed overlays and composited door
          * stay in SDR. Protect the cursor and its two-pixel shadow too. */
@@ -4285,9 +4406,12 @@ int M11_Dm1ModernProgressiveCursorRequested(const M11_GameViewState *view,const 
     static uint8_t restored[320*200];
     int x,y,w,h;
     unsigned type,subtype;
+    GemGlints glints;
     return view&&indexed&&dm1_modern_scene_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"))&&
         M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,&x,&y,&w,&h,&type,&subtype)&&
+        (type!=THING_TYPE_JUNK||subtype<26||subtype>28||
+         gem_cursor_glints(view,subtype,w,h,&glints))&&
         dm1_modern_item_import_checked(type,subtype)!=NULL;
 }
 

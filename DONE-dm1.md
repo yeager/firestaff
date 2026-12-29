@@ -344,12 +344,22 @@ The [Moonstone](docs/dm1/tripo-item-import.md#moonstone) uses separate
 neck and floor poses. Focused CPU and GL tests walked to Chani, removed
 her original necklace, dropped it on the Hall floor and picked it up.
 
+## Modern PC34 gems
+
+[Icons 129–131](docs/dm1/modern-object-visual-review.md#gem-display-revision)
+use a separate Bob cut. The nine detached glints retain their source
+colours. Backpack mask overlap improved from 40.8% to 91.9% on all three.
+CPU and GL checks cover the floor cut, new display cut, ready-hand pickup
+and pointer. The G514 amulet keeps its original cut.
+
 ## Modern Mirror of Dawn
 
 [Two Bob poses](docs/dm1/tripo-item-import.md#mirror-of-dawn) preserve
 the blue back of G563 and silver face of icon 134. CPU and GL passed
 a controlled map 4 pickup, Hall drop, second pickup, cursor and backpack
 check with the original Thing 0x2895. The TP50 exit keeps native G563.
+The revised inventory grip increased cyan stripe overlap from 2.4% to
+35.0% and overall icon silhouette overlap from 84.3% to 86.3%.
 
 ## Modern Corbamite
 
@@ -638,6 +648,11 @@ verified an open shaft, partial and opaque canopy, wall occlusion and
 reopening. Clear-air checks also verified direct sunlight on walls and
 floors, including a single open canopy texel and a translucent canopy.
 Two native torch views remained byte-identical.
+
+The D1 G248 preview casts a cutout shadow in authored scenes through
+all four vertical travel states. The PC34 panel passed 66,048 CPU ray
+checks. CPU and GL wall and fog probes agreed on the original bitmap.
+Native ceiling pits remain inter-level openings with no inferred daylight.
 
 ## PC34 wood-mounted wall ring
 
@@ -14151,3 +14166,15 @@ The Ghost and Vexirk still require corrective shapes for accurate attacks.
 Bob also revises the leather and suede boots with turned cuffs, dark
 linings and outward toes. CPU and OpenGL checks passed. Both boots still
 stand upright in the floor view, where the source tips one boot.
+
+## Modern Boulder and status hands
+
+The Bob Boulder now follows the PC34 G575 height and fractured outline.
+Normalized CPU silhouette overlap rose from 88% to 93%. Focused CPU and
+OpenGL checks passed. Live floor placement remains unverified.
+
+Modern also renders supported non-weapon inventory models in the eight
+champion status-hand slots. Original mode and unsupported or obscured
+icons retain their indexed artwork. Focused PC34 CPU and OpenGL checks
+covered both hands, opposite-hand protection and inventory and chest
+regressions. A complete current-source build remains necessary.

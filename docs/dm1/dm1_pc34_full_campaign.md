@@ -121,3 +121,59 @@ Set `FIRESTAFF_TEST_DM1_NATIVE_BOOT=1`,
 `FIRESTAFF_TEST_DM1_NORMAL_PRISONER_RELEASE_ONLY=1` with the authorized
 PC34 archive. The test stops before the pit-barrier rest and map4 arrival.
 The subsequent normal-resource campaign and ending remain unverified.
+
+## Provisional map3 Vi replay after prisoner release
+
+Two original PC34 runs started at native boot with normal resources and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_ARRIVAL_ONLY=1`. Both rebuilt the campaign
+test against the same mix of retained engine objects and libraries. These
+runs isolate the controller change. Neither verifies a clean current build.
+
+At T24310 the nearest Worm was three tiles from (2,3,E). The fixed
+checkpoint correctly refused to brew. The updated controller follows
+the existing eastbound route up to (8,3), checking each movement receipt
+and stopping at the first eligible square from x=2 onward. It reached
+(4,3,E) at T24314 with the nearest Worm four tiles away. Each inventory
+and spell action retained the pose and minimum distance checks. IAIDO
+spent four mana (5 to 1) to prepare power 49 Vi in original flask 0x6015
+at T24315.
+
+The replay failed at T26827 at (8,1,S). During attack cooldown Worm
+group 36 dealt 50 damage to IAIDO at 12 HP. The living-party check
+rejected the result (64/0/48). This run did not reach map4.
+
+### Provisional map3 recovery and formation comparison
+
+Using the same retained libraries and native normal-resource inputs, the
+controller preferred (8,2) over returning towards group 36 at T26690.
+The closest groups were four tiles away. WUUF spent 16 mana (30 to 14)
+on four Lo Vi doses in the original flask. IAIDO recovered from 38 to 94
+HP at T26696. This change alone exposed WUUF to a fatal attack at T26770
+when the party turned away from group 36 to face a prospective threat.
+
+With both changes the traces matched through the two retreat candidates
+at T26768. While the Katana cooled down, the party kept facing the
+adjacent attacker instead of turning to prepare for another group.
+The existing checked idle observed each tick. The party survived both
+previous stops and reached T27992 at (1,18,E) with HP 64/19/48. The test
+still failed. No safe exit was available and the emergency Vi guard
+rejected recovery with one poison event pending. A diagnostic replay
+matched the first 7,537 log lines. At T27992 the next C75 was due at
+T27993, exactly one tick away. IAIDO had 17 mana, an empty flask (type 20)
+was available and neither emergency dose had been used. The existing
+guard requires more than one tick before poison to finish the cast.
+Map4 remains unverified in this replay.
+
+### Provisional poisoned retreat comparison
+
+The next native normal-resource replay used the same retained libraries.
+Its first 7,533 log lines matched the diagnostic run. At T27989, both
+retreat candidates were two tiles from group 33. The exhausted, poisoned
+fighter had 19 HP. The controller preferred (1,20) with one onward exit
+over the less visited (1,18) with none. The party took the checked exit
+to (1,21) at T27993 without changing the emergency Vi deadline.
+
+At T28060 the party was alive at (1,22,E) with HP 64/17/48 and no
+remaining poison events. Group 4 occupied (2,22). Approaching (1,21)
+would have exposed IAIDO to group 33 at (1,20). The no-safe-edge guard
+failed the run before map4.

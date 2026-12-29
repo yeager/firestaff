@@ -11,6 +11,28 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Floor-only meshes preserve the individual inventory and leader-cursor
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
+const DM1ModernItemImport *dm1_modern_bob_find(unsigned subtype);
+const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
+const DM1ModernItemImport *dm1_modern_floor_gem(unsigned subtype);
+const DM1ModernItemImport *dm1_modern_gem_icon(unsigned subtype);
+#define DM1_MODERN_GEM_ICON_RISE 5.473296f
+#define DM1_MODERN_GEM_ICON_DIAMETER 10.289758f
+#define DM1_MODERN_RABBIT_FOOT_DIAMETER 13.343163f
+#define DM1_MODERN_CHOKER_DIAMETER 15.749603f
+#define DM1_MODERN_CHOKER_RISE 3.58f
+/* G0237 junk rows 4, 5, 48, 49 and 52. Icon 147 is champion
+ * remains, distinct from 198 even though F0115 draws both with G540. */
+static inline int dm1_modern_floor_find_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 4:return 146;
+    case 5:return 147;
+    case 48:return 139;
+    case 49:return 192;
+    case 52:return 198;
+    default:return -1;
+    }
+}
 /* G562 and G578 include the handle in their projected height. */
 #define DM1_MODERN_FLOOR_BOX_HEIGHT 11.4f
 /* G571 fills 32 px across its 34.170135-unit span. The item transform
@@ -46,11 +68,11 @@ static inline int dm1_modern_elven_garment_icon(unsigned subtype)
     return subtype==13?71:subtype==14?87:-1;
 }
 
-/* ReDMCSB DUNGEON.C G0237:151-152,167. F0033 keeps the
+/* ReDMCSB DUNGEON.C G0237:150-152,167. F0033 keeps the Cape,
  * Cloak of Night, Barbarian Hide and Leather Pants icons separate. */
 static inline int dm1_modern_folded_hide_icon(unsigned subtype)
 {
-    return subtype==1u?81:subtype==2u?82:subtype==17u?88:-1;
+    return subtype<=2u?80+(int)subtype:subtype==17u?88:-1;
 }
 
 /* ReDMCSB DUNGEON.C G0237:156,158,161,171-172. These five

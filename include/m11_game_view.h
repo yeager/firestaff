@@ -2712,6 +2712,8 @@ M11_GameInputResult M11_GameView_HandlePointerButtonRelease(
     int buttonMask);
 /* Resolve the existing Theron control panel in source coordinates. */
 /* Host-only native pad panel. Zero denotes an empty cell or outside. */
+const uint8_t *M11_GameView_TheronNativeRaster(const M11_GameViewState *state,
+    const unsigned char *canvas, int *width, int *height);
 uint8_t M11_GameView_TheronNativePanelBitsAt(int x,int y);
 M12_MenuInput M11_GameView_TheronMouseControlInputAt(
     const M11_GameViewState *state,int x,int y);
@@ -3903,7 +3905,7 @@ int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
 int M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* Current intact F0038 inventory draw in PC34 source box order.
- * Champion slots occupy 8..37 and open chest contents 38..45. */
+ * Status hands occupy 0..7, inventory slots 8..37 and chest contents 38..45. */
 int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
     const uint8_t *indexed,int box,int *x,int *y,unsigned *type,unsigned *subtype);
 /* Restore the intact native object cursor's underlay and report its icon box. */

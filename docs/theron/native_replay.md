@@ -101,6 +101,15 @@ The selector regression also exercises direct menu activation, the F10
 presentation controls and inverse mapping on standard and HiDPI drawables.
 Physical display and GPU driver behavior still require platform testing.
 
+Modern can present the packed native raster directly at the selected target
+resolution when the host canvas has no overlays. This preserves native
+scanlines that would otherwise be lost in the intermediate 320x200 canvas.
+Host overlays and non-packed rasters use the composited canvas path.
+F10 shows FIT and integer scaling as locked in Theron Modern. Global
+scale preferences are preserved for other games and presentation modes.
+Pointer steering uses the displayed raster pixel before converting it to
+standard-pad coordinates, including at the edges of the active image.
+
 The JP scene renderer has bounded owners for rectangle projection, the
 $CDFB block copy, the $CFC0 nibble expansion and the $CFF7 record
 selection. It also covers the $D072 alternating transfers and the patched
@@ -126,3 +135,66 @@ $C295, $C297 and $C1FC, including the staged and active coordinates.
 Observations occur at frontend step boundaries and may miss instructions
 collapsed by a timed owner. Stack word presence is diagnostic context and
 does not establish call ownership or movement.
+
+## Regional scene continuation tests
+
+The JP focused fixture checks the alternate bank at the $B69B target,
+the far return mapping and the $A242 subentry route. The US fixture
+checks the $C477 bounds reader, its $5147 builder handoff and rejection
+of a corrupted outer return frame. The timed US fixture also checks the
+nested $C4C0 call and the two-byte transfer from $20A8 to $2036.
+
+These tests use authenticated regional code with controlled CPU and
+memory state. They establish the bounded instruction paths and stack
+checks. Complete cold-start replay and interactive dungeon movement
+remain unverified.
+
+The JP scene fixtures also cover the $B775 return path, the $DB42
+projection and the $B02D scan. The row trampoline restores the
+temporary bank before resuming the renderer. The US product fixture
+checks the distinct $51BA/$C480 return frame at $59BB and rejects
+corrupted return bytes.
+
+The JP row fixtures cover the second row, plane transfers and mask loop.
+The $B368 fixture covers the distinct descriptor call and its $ADB1 and
+inline-clip return frames. The US $B0A8 fixture covers the descriptor
+and renderer entry. The timed regression checks that a pending scene-call
+boundary cannot preempt the qualified US owner.
+
+The optional `theron_v1_native_zip_recursive_stream_us` test starts from
+power-on with a populated original BRAM image supplied through
+`FIRESTAFF_THERON_BRAM_RESTART_US`. It checks the recursive stream frame
+and rejects corrupted copies. Supply the original US ZIP as for the other
+native ZIP tests. The JP source tests use `FIRESTAFF_THERON_TRACK02_JP_RAW`
+and verify the track hash before reading code. Missing media skips these
+tests. These checks do not establish that Continue or dungeon movement
+works end to end.
+
+The JP $B368 render fixture also follows the first zero return and the
+second nonzero $ADB1 call through the $CDF4 clip and $CE14 descriptor
+to $CE17. It rejects a corrupted saved return byte. The US timed fixture
+checks the $AEC0 mapper handoff with its full 39-cycle budget in the US
+render phase. These fixtures use controlled state and do not establish
+end-to-end gameplay.
+
+The JP $B368 fixture continues through the $CE17 renderer, projection,
+output and service paths, then checks the mapped $B392 return and $B028
+handoff. Some RAM values are controlled by the fixture. The US renderer
+has a separate regional continuation through the $CE17 projection and
+divide handoffs. Its inline clip dispatcher saves the previous zero-page
+pointer on the stack before entering $C200.
+
+The JP $B431 branch fixture checks the $B025 operand and rejects corrupt
+source and stack data. Its branch condition is supplied by the test.
+The US $C200 regression checks the live regional descriptor frame.
+The US renderer also has bounded owners for the $CE89 bounds, $C321
+check, $CECE projection and $C364 output paths. The focused tests
+exercise source-qualified transitions with controlled state.
+
+The JP $B501 fixture covers the nonzero $47 branch and the $B525
+lookup path when $4D is zero. Its row-transfer completion is supplied by
+the fixture. The nonzero lookup and subsequent scan require separate
+verification. The US fixtures distinguish the self-patched $B0A8 to
+$B3EB descriptor from the original $B322 descriptor and check the
+$A225 saved pointer against the authenticated $A223 caller. These
+bounded checks do not establish a playable dungeon.

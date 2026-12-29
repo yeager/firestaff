@@ -245,16 +245,26 @@ static inline void dm1_creature_transform(
         vx = c*x - s*vz; vz = s*x + c*vz;
         nx = c*n - s*nz; nz = s*n + c*nz;
     }
+    /* G046 icon 132 shows the left wall. Turn G578 from +20 to
+     * -35 degrees before pitching so the dark seam meets at the corner. */
+    int blueBox = p->sourceItemMesh && p->sourceItemDisplayTilt &&
+                  p->sourceItemType == THING_TYPE_JUNK && p->sourceItemSubtype == 42;
+    if (blueBox) {
+        const float c = 0.5735764f, s = -0.8191520f;
+        float x = vx, n = nx;
+        vx = c*x - s*vz; vz = s*x + c*vz;
+        nx = c*n - s*nz; nz = s*n + c*nz;
+    }
     float localY = (v->y / 1.8f - 0.5f) * p->height;
     float localZ = horizontalScale * vz;
     float normalY = v->ny * (1.8f / p->height);
     float normalZ = nz / horizontalScale;
     if (p->sourceItemMesh && p->sourceItemDisplayTilt) {
         /* G554 shows the footbeds at an inferred 18 degree pitch.
-         * The other display poses use the 55 degree inventory tilt. */
+         * Icon 132 exposes the handle at 30 degrees. Others use 55. */
         int sandals = p->sourceItemDisplayTilt == DM1_MODERN_SANDAL_FLOOR_TILT;
-        float c = sandals ? 0.9510565f : 0.5735764f;
-        float s = sandals ? 0.3090170f : 0.8191520f;
+        float c = sandals ? 0.9510565f : blueBox ? 0.8660254f : 0.5735764f;
+        float s = sandals ? 0.3090170f : blueBox ? 0.5f : 0.8191520f;
         float y = localY, ny = normalY;
         localY = c*y - s*localZ;
         localZ = s*y + c*localZ;

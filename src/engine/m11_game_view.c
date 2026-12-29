@@ -53844,6 +53844,14 @@ static int m11_graphics_popup_row_count(const M11_GameViewState* state,
     return page == M11_GRAPHICS_POPUP_PAGE_FILTERS ? 11 : 8;
 }
 
+/* Theron Modern always fits the selected aspect to the available window.
+ * Keep global scale preferences intact for the next game or mode. */
+static int m11_graphics_popup_fit_locked(const M11_GameViewState* state)
+{
+    return state && state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
+        state->presentationMode == M12_PRESENTATION_V22_MODERN;
+}
+
 static int m11_graphics_popup_game_slot(const M11_GameViewState* state) {
     if (!state) return 0;
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) return 1;
@@ -54054,6 +54062,12 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
     int slot;
     int row;
     if (!state || delta == 0) return 0;
+    /* Consume the action without changing the global settings when the
+     * renderer owns FIT and disables integer snapping for this mode. */
+    if (state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_PRESENTATION &&
+        (state->graphicsPopupSelectedRow == 1 ||
+         state->graphicsPopupSelectedRow == 4) &&
+        m11_graphics_popup_fit_locked(state)) return 1;
     M12_Config_Load(&config, NULL);
     slot = m11_graphics_popup_game_slot(state);
     row = state->graphicsPopupSelectedRow;
@@ -56740,6 +56754,25 @@ bool M11_GameView_TheronPublishColdScanout(const M11_GameViewState *view,
     if (!callback || !m11_theron_cold_scan_current(&c)) return false;
     return theron_v1_host_cold_scanout_frame(scene,scanout,clock,device,
         m11_theron_cold_scan_event,&c,publication);
+}
+
+/* Return the packed source raster for Modern when the logical canvas has no
+ * host overlays. The normal canvas path remains the fallback for overlays. */
+const uint8_t *M11_GameView_TheronNativeRaster(const M11_GameViewState *state,
+    const unsigned char *canvas, int *width, int *height)
+{
+    if (!state || !width || !height || !state->theronNativeFrontend ||
+        state->sourceKind != M11_GAME_SOURCE_THERON_TRACK02 ||
+        state->presentationMode != M12_PRESENTATION_V22_MODERN ||
+        state->graphicsPopupActive || state->fpsOverlayEnabled ||
+        state->leaderHandObjectPresent || state->retroAchievementsOverlay.active_valid) return NULL;
+    M11_TheronNativeOwner *owner=m11_theron_native_owner(state);
+    const Theron_V1_Viewport *vp=state->theronViewport;
+    if (!owner || owner->stopped || !m11_theron_native_raster_matches(vp,canvas))
+        return NULL;
+    *width=vp->fb.w;
+    *height=vp->fb.h;
+    return vp->fb.data;
 }
 
 /* The window mapper returns an index in the configured content target, while
@@ -91436,6 +91469,10 @@ int m11_csb_atari_st_inventory_owns_hand_slots(
            slot == m11_inventory_champion_index(state);
 }
 
+static void m11_draw_slot_icon(const M11_GameViewState *state,uint8_t *framebuffer,
+    int width,int height,int icon,int x,int y,int box,
+    const struct ChampionState_Compat *champion,unsigned short thing);
+
 static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
                                         const struct ChampionState_Compat* champ,
                                         unsigned char* framebuffer,
@@ -91539,9 +91576,9 @@ static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
             --iconX;
             --iconY;
         }
-        (void)m11_draw_dm_object_icon_index(
-            state, framebuffer, framebufferWidth, framebufferHeight,
-            iconIndex, iconX, iconY, 0);
+        m11_draw_slot_icon(state, framebuffer, framebufferWidth, framebufferHeight,
+            iconIndex, iconX, iconY, championSlot * 2 + handIndex,
+            champ, m11_get_status_hand_thing(champ, handIndex));
     }
     return 1;
 }
@@ -99174,13 +99211,15 @@ static int m11_draw_dm1_v1_top_row_receipt(
                             if (dm1_v1_champion_status_hand_icon_rect_pc34(
                                     operation->championSlot, handIndex,
                                     &iconRect)) {
-                                (void)m11_draw_dm_object_icon_index(
+                                m11_draw_slot_icon(
                                     state, framebuffer, framebufferWidth,
                                     framebufferHeight, iconIndex,
                                     /* F0291 F0038 overlays C020 at C211's
                                      * 16x16 origin, one pixel inside the
                                      * expanded C033 frame. */
-                                    iconRect.x - 1, iconRect.y - 1, 0);
+                                    iconRect.x - 1, iconRect.y - 1,
+                                    operation->championSlot * 2 + handIndex,
+                                    champion, m11_get_status_hand_thing(champion, handIndex));
                             }
                         }
                     }
@@ -101632,10 +101671,10 @@ static void m11_draw_slot_icon(const M11_GameViewState *state,uint8_t *framebuff
     const struct ChampionState_Compat *champion,unsigned short thing)
 {
     if(!m11_draw_dm_object_icon_index(state,framebuffer,width,height,icon,x,y,0)||
-       state->presentationMode!=M12_PRESENTATION_V22_MODERN||!state->inventoryPanelActive||
+       state->presentationMode!=M12_PRESENTATION_V22_MODERN||!state->world.things||
        !m11_dm1_english_input_identity(state)||state->candidateMirrorPanelActive||
        width!=320||height!=200||x<0||x>304||y<0||y>184||
-       box<8||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
+       box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        thing==THING_NONE||thing==THING_ENDOFLIST)return;
     M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
     draw->owner=state;
@@ -101655,19 +101694,24 @@ int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
     const uint8_t *indexed,int box,int *x,int *y,unsigned *type,unsigned *subtype)
 {
     if(!state||!indexed||!x||!y||!type||!subtype||
-       box<8||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
+       box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        state->candidateMirrorPanelActive||state->showDebugHUD||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||
        !m11_dm1_english_input_identity(state)||!state->world.things)return 0;
     const M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
     if(draw->owner!=state||draw->tick!=state->world.gameTick||
-       !state->inventoryPanelActive)return 0;
-    int owner=m11_inventory_champion_index(state);
+       (box>=8&&!state->inventoryPanelActive))return 0;
+    int owner=box<8?box/2:m11_inventory_champion_index(state);
     if(owner<0||owner>=CHAMPION_MAX_PARTY||owner>=state->world.party.championCount)return 0;
     const struct ChampionState_Compat *champ=&state->world.party.champions[owner];
     if(champ!=draw->champion||!champ->present||!champ->hp.current)return 0;
     unsigned short thing;
-    if(box<38){
+    if(box<8){
+        /* CHAMDRAW.C F0291 uses the champion's ready and action hands
+         * in C00..C07, independent of the selected inventory owner. */
+        thing=m11_get_status_hand_thing(champ,box&1);
+        if(draw->icon!=m11_v1_status_hand_icon_index(state,owner,box&1))return 0;
+    }else if(box<38){
         int slot=dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(box);
         if(slot<0||slot>=CHAMPION_SLOT_COUNT)return 0;
         thing=champ->inventory[slot];
@@ -103535,10 +103579,10 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
         if (state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_PRESENTATION) {
             switch (i) {
                 case 0: snprintf(value, sizeof(value), "%s", m11_graphics_popup_mode_name(state->presentationMode)); break;
-                case 1: snprintf(value, sizeof(value), "%s", scaleNames[config.scaleModeIndex >= 0 && config.scaleModeIndex <= 5 ? config.scaleModeIndex : M11_SCALE_FIT]); break;
+                case 1: snprintf(value, sizeof(value), "%s", m11_graphics_popup_fit_locked(state) ? "FIT (LOCKED)" : scaleNames[config.scaleModeIndex >= 0 && config.scaleModeIndex <= 5 ? config.scaleModeIndex : M11_SCALE_FIT]); break;
                 case 2: snprintf(value, sizeof(value), "%s", config.scalingFilterIndex ? "LINEAR" : "NEAREST"); break;
                 case 3: snprintf(value, sizeof(value), "%s", m11_graphics_popup_aspect_name(config.gameAspectRatio[slot])); break;
-                case 4: snprintf(value, sizeof(value), "%s", config.integerScaling ? "ON" : "OFF"); break;
+                case 4: snprintf(value, sizeof(value), "%s", m11_graphics_popup_fit_locked(state) ? "OFF (LOCKED)" : config.integerScaling ? "ON" : "OFF"); break;
                 case 5: snprintf(value, sizeof(value), "%s", config.vsyncIndex ? "ON" : "OFF"); break;
                 case 6: snprintf(value, sizeof(value), "%s", config.showFpsOverlay ? "ON" : "OFF"); break;
                 case 7: {

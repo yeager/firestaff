@@ -20,10 +20,18 @@ static inline bool jb29_render_fields_step(TheronV1SceneColdMappedBus *b,
   0xc8,0xb1,0xa0,0x85,0x92,0xc8,0xb1,0xa0,0x85,0x93,0xc8,0x60,
  };
  static const uint8_t starts[]={0,3,4,6,8,9,11,13,16,19,22,25,26,28,31,33,36,37,39,42,45,47,50,51,54,57,60,63,66,69,72,75,77,78,79,80,83,84,87,89,91,93,94,96,98,99,101,103,104,106,108,109,111,113,114,116,118,119};
- if(!cpu || !cycles || (cpu->p&0x28u) || cpu->sp!=0xedu ||
-    !jb29_render_clip_frame(b) ||
-    !jb29_code(b,0x21ee,(const uint8_t[]){0x16,0xce,0xf8,0xcd,0x0e,0xa2},6) ||
-    !jb29_code(b,0x2001,(const uint8_t[]){0xbf,0xae,0xf7,0xcd},4) ||
+ bool row=b && b->mpr[2]==0x68 && b->mpr[5]==0x70 && b->mpr[6]==0x69 &&
+  jb29_code(b,0x21f2,(const uint8_t[]){0xa7,0xc3,0x99,0xc1,0x4d,0xa2,0x27,0xb0},8) &&
+  jb29_code(b,0x2001,(const uint8_t[]){0xfc,0xb7,0x97,0xc1},4) &&
+  jb29_code(b,0xc3a5,(const uint8_t[]){0x20,0x00,0xc2},3) &&
+  jb29_code(b,0xb7fa,(const uint8_t[]){0x20,0x88,0xc1},3);
+ if(!cpu || !cycles || (cpu->p&0x28u) ||
+    !(row ? cpu->sp==0xf1u :
+      (cpu->sp==0xedu && jb29_render_clip_frame(b) &&
+       (jb29_code(b,0x21ee,(const uint8_t[]){0x16,0xce,0xf8,0xcd,0x0e,0xa2},6) ||
+        (jb368_render_clip_origin(b) &&
+         jb29_code(b,0x21ee,(const uint8_t[]){0x16,0xce,0xf8,0xcd,0x17,0xa2},6))) &&
+       jb29_code(b,0x2001,(const uint8_t[]){0xbf,0xae,0xf7,0xcd},4))) ||
     !jb29_code(b,0xc247,code,sizeof code)) return false;
  TheronV1ColdCpu c=*cpu;
  unsigned off=(uint16_t)(c.pc-0xc247u),i;
@@ -72,7 +80,8 @@ static inline bool jb29_render_fields_step(TheronV1SceneColdMappedBus *b,
   jb29_nz(&c,c.a); c.pc+=3; n=5; break;
  case 0xc2: c.y=0; ++c.pc; n=2; break;
  case 0x60:
-  if(!jb29_pop(b,&c,&lo) || !jb29_pop(b,&c,&hi) || lo!=0x16 || hi!=0xce) return false;
+  if(!jb29_pop(b,&c,&lo) || !jb29_pop(b,&c,&hi) ||
+   !(row ? (lo==0xa7 && hi==0xc3) : (lo==0x16 && hi==0xce))) return false;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
  default: return false;
  }

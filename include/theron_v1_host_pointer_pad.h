@@ -37,6 +37,11 @@ TheronV1HostPointerCursor theron_v1_host_pointer_cursor(
 bool theron_v1_host_pointer_presented_point(int x,int y,int width,int height,
     int *out_x,int *out_y);
 
+/* Normalize an exact active-raster pixel for the standard-pad adapter.
+ * Reject pixels outside the active raster. */
+bool theron_v1_host_pointer_normalize_raster(int x,int y,int width,int height,
+    int *out_x,int *out_y);
+
 /* Convert normalized display coordinates into the active raster. Border
  * points are rejected. Coordinates remain in the 320x200 host space. */
 bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,

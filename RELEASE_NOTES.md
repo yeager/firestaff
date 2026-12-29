@@ -93,6 +93,12 @@
 - CSB Modern specializes dungeon shading to reduce scene-pass GPU work.
 
 - CSB Modern smooths the transition between nearby and distant torch scattering samples.
+- DM1 Modern restores the pointed inventory gem shapes and detached sparkles on the blue, orange and green stones.
+
+- DM1 Modern brings the Mirror of Dawn frame and turquoise grip closer to its original inventory icon.
+
+- DM1 Modern corrects Boulder height and renders supported 3D items in all eight champion status-hand slots.
+
 - DM1 Modern refines Mummy, Demon and Vexirk proportions using Tripo studies and adds modeled folds and bindings to clothing and sandals.
 
 - DM1 Modern adds a seven-criterion model quality report and corrects three food mesh assignments.

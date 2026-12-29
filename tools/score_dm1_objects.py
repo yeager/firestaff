@@ -42,6 +42,7 @@ MANIFEST = """\
 6 38 display 551 Closed helmet
 6 39 display 519 Torso plate
 6 40 floor 521 Leg plate
+6 41 display 555 Foot plate, display
 6 41 floor 555 Foot plate
 6 44 display 519 Lyte cuirass
 6 46 display 555 Lyte greaves, display
@@ -58,6 +59,8 @@ MANIFEST = """\
 8 20 display 579 Empty flask
 9 0 display 498 Chest
 10 0 display 533 Compass
+10 4 floor 539 Ashes
+10 5 floor 540 Bones
 10 1 display 505 Waterskin
 10 2 display 514 Amulet
 10 6 display 503 SAR coin
@@ -67,8 +70,11 @@ MANIFEST = """\
 10 17 floor 561 Gold key
 10 25 display 575 Boulder
 10 26 display 502 Blue gem
+10 26 floor 502 Blue gem, floor
 10 27 display 559 Orange gem
+10 27 floor 559 Orange gem, floor
 10 28 display 560 Green gem
+10 28 floor 560 Green gem, floor
 10 29 display 526 Apple
 10 30 display 527 Corn
 10 31 display 524 Bread
@@ -82,6 +88,7 @@ MANIFEST = """\
 10 40 display 558 Hellion
 10 40 floor 558 Red pendant
 10 41 display 558 Pendant Feral
+10 42 display 578 Blue magic box, display
 10 42 floor 578 Blue magic box
 10 43 display 562 Green magic box, display
 10 43 floor 562 Green magic box, floor
@@ -91,6 +98,8 @@ MANIFEST = """\
 10 45 floor 571 Rope, floor
 10 46 floor 572 Rabbit's foot
 10 47 display 573 Corbamite
+10 48 floor 574 Choker
+10 49 floor 576 Lock Picks
 10 50 floor 577 Magnifier
 0 0 wall 272 Wall ring
 """
@@ -160,11 +169,10 @@ def build(lines):
             if row["asset"] in assets:
                 raise ValueError("Duplicate import")
             assets[row["asset"]] = row
-    expected_missing = {(5, i) for i in range(46)} | {(6, 0), (6, 55)}
-    expected_missing |= {(10, i) for i in (4, 5, 48, 49, 52)}
+    expected_missing = {(5, i) for i in range(46)}
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
-    if (missing != expected_missing or len(covered) != 127 or missing & covered or
-            len(by_binding) != 210 or len({a["geometry"] for a in assets.values()}) != 59):
+    if (missing != expected_missing or len(covered) != 134 or missing & covered or
+            len(by_binding) != 221 or len({a["geometry"] for a in assets.values()}) != 64):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

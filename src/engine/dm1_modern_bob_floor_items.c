@@ -6,10 +6,12 @@
 
 typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_floor_rope_mesh.inc"
+#include "dm1_modern_boulder_mesh.inc"
 #include "dm1_modern_rabbit_foot_mesh.inc"
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_corbamite_mesh.inc"
 #include "dm1_modern_dawn_mirror_mesh.inc"
+#include "dm1_modern_gem_icon_mesh.inc"
 #include "dm1_modern_moonstone_mesh.inc"
 #include "dm1_modern_pendant_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
@@ -54,6 +56,40 @@ static const DM1ModernItemImport *build_item(
     if(!dm1_modern_item_import_valid(&candidate))return NULL;
     *asset=candidate;
     return asset;
+}
+
+/* DUNGEON.C G0237:233. G575 and icon 128 show a grey boulder
+ * with a dark base. Normalize the full 14-pixel rise for both views. */
+const DM1ModernItemImport *dm1_modern_boulder_import(void)
+{
+    static const DM1ModernCreatureMaterial stone[]={
+        {{0.29f,0.29f,0.29f},0.86f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(boulder_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(boulder_vertices,COUNT(boulder_vertices),boulder_indices,
+        COUNT(boulder_indices),stone,1,0.0587025f,0.0834452f,14.0f,
+        &mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh.vertices+i;
+        DM1ModernCreatureSurface *s=surfaces+i;
+        float x=v->x,y=boulder_vertices[i].p[1],z=v->z;
+        /* Use rest-space stone grain so coincident UV seams and
+         * mirrored copies have the same finish. */
+        float grain=sinf(1.34f*x+2.3f*z+0.87f*y)*cosf(3.13f*y-0.8f*z);
+        float vein=sinf(1.2f*x+0.67f*z-0.85f*y+0.42f*grain);
+        float seam=expf(-19.0f*vein*vein);
+        float gain=(0.24f+0.88f*fminf(1.0f,y/9.0f))*
+                   (1.0f+0.31f*grain-0.45f*seam);
+        for(int k=0;k<3;k++)s->baseColor[k]*=gain;
+        s->roughness+=0.075f*seam-0.06f*grain;
+        unsigned axis=boulder_axis[i];
+        s->u=v->u=0.5f+(axis==0?z:x)/24.0f;
+        s->v=v->v=0.5f+(axis==1?z:y-7.0f)/18.0f;
+    }
+    return &asset;
 }
 
 const DM1ModernItemImport *dm1_modern_wall_ring_import(void)
@@ -557,6 +593,43 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
     return &assets[1];
 }
 
+/* G046 icons 129..131. A bright crown sits over a split pavilion.
+ * The detached glints remain part of the native icon. */
+const DM1ModernItemImport *dm1_modern_gem_icon(unsigned subtype)
+{
+    static const DM1ModernCreatureMaterial base={{1,1,1},0.16f,0,{0}};
+    static const float pigment[3][3][3]={
+        {{0,0.84f,0.91f},{0,0,1},{0,0.84f,0.91f}},
+        {{1,0.38f,0},{1,0,0},{1,1,0}},
+        {{0,0.91f,0},{0,0.27f,0},{0,0.91f,0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernItemImport assets[3];
+    static DM1ModernCreatureSurface surfaces[3][COUNT(gem_icon_vertices)];
+    if(subtype<26||subtype>28)return NULL;
+    unsigned k=subtype-26;
+    if(assets[k].rest)return assets+k;
+    if(!assets[0].rest&&!build_item(gem_icon_vertices,COUNT(gem_icon_vertices),
+        gem_icon_indices,COUNT(gem_icon_indices),&base,1,0,0,DM1_MODERN_GEM_ICON_RISE,
+        &mesh,surfaces[0],assets))return NULL;
+    for(unsigned j=0;j<3;j++){
+        assets[j]=assets[0];
+        assets[j].surfaces=surfaces[j];
+        for(unsigned i=0;i<mesh.vertexCount;i++){
+            const float *n=gem_icon_vertices[i].n;
+            float up=0.5735764f*n[1]-0.8191520f*n[2];
+            int band=up< -0.2f?(n[0]>0?1:0):2;
+            int glint=up> -0.2f&&(n[0]< -0.15f||n[0]>0.54f||
+                (up<0.2f&&n[0]<0));
+            DM1ModernCreatureSurface *s=surfaces[j]+i;
+            if(j)*s=surfaces[0][i];
+            s->roughness=glint?0.12f:0.19f;
+            for(int c=0;c<3;c++)s->baseColor[c]=glint?1.0f:pigment[j][band][c];
+        }
+    }
+    return assets+k;
+}
+
 /* G563 shows blue enamel where icon 134 shows the reflective face.
  * Both retain the cyan inlay down the diagonal grip. */
 const DM1ModernItemImport *dm1_modern_dawn_mirror_import(int icon)
@@ -662,3 +735,5 @@ const DM1ModernItemImport *dm1_modern_pendant_import(unsigned icon)
         pendant_indices,COUNT(pendant_indices),floorFinish,COUNT(floorFinish),
         0,1.05f,7.36f,&mesh[0],floorSurface,&asset[0]);
 }
+
+#include "dm1_modern_bob_finds.inc"

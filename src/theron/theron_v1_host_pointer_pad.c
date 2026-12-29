@@ -48,6 +48,16 @@ static int nearest_normalized(int pixel,int extent,int normalized_extent)
     return lower_error<=upper_error ? lower : upper;
 }
 
+bool theron_v1_host_pointer_normalize_raster(int x,int y,int width,int height,
+    int *out_x,int *out_y)
+{
+    if (!out_x || !out_y || width<=0 || width>1024 || height<=0 || height>1024 ||
+        x<0 || y<0 || x>=width || y>=height) return false;
+    *out_x=nearest_normalized(x,width,320);
+    *out_y=nearest_normalized(y,height,200);
+    return true;
+}
+
 bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
     int active_x,int active_y,int active_width,int active_height,
     int *out_x,int *out_y)
@@ -58,10 +68,8 @@ bool theron_v1_host_pointer_unproject(int x,int y,int width,int height,
         active_x< -1024 || active_x>1024 || active_y< -1024 || active_y>1024)
         return false;
     int ax=x*width/320-active_x, ay=y*height/200-active_y;
-    if (ax<0 || ay<0 || ax>=active_width || ay>=active_height) return false;
-    *out_x=nearest_normalized(ax,active_width,320);
-    *out_y=nearest_normalized(ay,active_height,200);
-    return true;
+    return theron_v1_host_pointer_normalize_raster(ax,ay,active_width,
+        active_height,out_x,out_y);
 }
 
 uint8_t theron_v1_host_pointer_world_make(uint8_t delivered,

@@ -124,6 +124,31 @@ int main(void)
   if(dm1_modern_item_identity(&things,thing,graphic,&type,&sub))return 1;
   things.junks=NULL;things.junkCount=0;things.rawThingData[THING_TYPE_JUNK]=NULL;
  }
+ /* Shared Bob finds only replace the verified D1C floor lane. */
+ {
+  static const unsigned rows[][4]={{4,539,48,14},{5,540,80,20},{52,540,80,20},
+                                   {48,574,15,9},{49,576,15,8}};
+  for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   unsigned v=rows[i][0];
+   r.graphicsId=rows[i][1];r.assetWidth=rows[i][2];r.assetHeight=rows[i][3];
+   r.sourceZone=2500;r.sourceZoneRow=8;
+   p.width=1;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
+   if(!p.sourceItemMesh||!p.sourceItemDisplayTilt||!dm1_modern_item_pose(&p)||
+      !!dm1_modern_item_import_checked(THING_TYPE_JUNK,v)!=(v==48))return 1;
+   r.sourceZoneRow=5;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
+   if(p.sourceItemMesh)return 1;
+   r.sourceZoneRow=8;r.sourceZone=2548;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
+   if(p.sourceItemMesh)return 1;
+   r.sourceZone=2500;r.assetWidth--;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,0);
+   if(p.sourceItemMesh)return 1;
+  }
+ }
  /* G558 is shared by the Hellion and Pendant Feral. A stale
   * raw subtype must still be rejected even when the sprite matches. */
  {
@@ -579,25 +604,25 @@ int main(void)
   }
   things.armours=NULL;things.armourCount=0;
  }
- /* Leg Plate, Poleyn of Lyte and Poleyn of Darc share only the floor mesh. */
+ /* Leg Plate, both poleyns and Powertowers share only the floor mesh. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};
   unsigned char raw[4]={0};
   unsigned short plate=(unsigned short)(THING_TYPE_ARMOUR<<10);
-  const unsigned variants[]={40,45,50};
+  const unsigned variants[]={40,45,50,55},icons[]={93,94,95,142};
   const DM1ModernItemImport *base=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,40);
   if(!base||!dm1_modern_item_import_valid(base)||base->materialCount!=2)return 1;
   things.loaded=1;things.armours=armour;things.armourCount=1;
   things.thingCounts[THING_TYPE_ARMOUR]=1;
   things.rawThingData[THING_TYPE_ARMOUR]=raw;
-  for(unsigned n=0;n<3;n++){
+  for(unsigned n=0;n<sizeof(variants)/sizeof(*variants);n++){
    unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
    if(dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
-      dm1_v1_dungeon_get_object_icon_index_pc34(&things,plate,0)!=93+(int)n||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,plate,0)!=(int)icons[n]||
       !dm1_modern_item_identity(&things,plate,521,&type,&sub)||
       type!=THING_TYPE_ARMOUR||sub!=v||
       dm1_modern_item_identity(&things,plate,555,&type,&sub))return 1;
-   raw[2]=(unsigned char)variants[(n+1)%3];
+   raw[2]=(unsigned char)variants[(n+1)%4];
    if(dm1_modern_item_identity(&things,plate,521,&type,&sub))return 1;
    for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
     M11_Dm1FloorItemHostPresentationReceipt r={0};
@@ -622,7 +647,7 @@ int main(void)
   }
   things.armours=NULL;things.armourCount=0;
  }
- /* All three G555 rows share a floor pose. Foot Plate retains icon 116. */
+ /* All three G555 rows share a floor pose. Each display has its own steel finish. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};
   unsigned char raw[4]={0};
@@ -632,10 +657,12 @@ int main(void)
   things.loaded=1;things.armours=armour;things.armourCount=1;
   things.thingCounts[THING_TYPE_ARMOUR]=1;
   things.rawThingData[THING_TYPE_ARMOUR]=raw;
-  if(!base||base->materialCount!=2||dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
+  if(!base||base->materialCount!=2)return 1;
   for(unsigned n=0;n<3;n++){
    unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
    const DM1ModernItemImport *a=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v);
+   const DM1ModernItemImport *display=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v);
+   if(!display||display->rest!=base->rest||display->materialCount!=2)return 1;
    if(!a||(v!=41&&a->rest!=base->rest)||dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=555||
       dm1_v1_dungeon_get_object_icon_index_pc34(&things,greave,0)!=(int)icons[n]||
       !dm1_modern_item_identity(&things,greave,555,&type,&sub)||
@@ -663,7 +690,7 @@ int main(void)
    if(v==41&&dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
    r.sourceZone=2548;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
-   if(p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
+   if(p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=(v==41?NULL:dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v))||
       (v==41&&p.sourceItemMesh))return 1;
    r.sourceZone=2500;r.destinationW=41;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
@@ -725,9 +752,8 @@ int main(void)
   raw[2]=17;
   if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
   const DM1ModernItemImport *pants=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,17);
-  if(!pants||pants->rest==asset->rest||dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,0))
-   return 1;
-  const unsigned folded[]={1,2,17},icons[]={81,82,88};
+  if(!pants||pants->rest==asset->rest)return 1;
+  const unsigned folded[]={0,1,2,17},icons[]={80,81,82,88};
   for(unsigned n=0;n<sizeof(folded)/sizeof(folded[0]);n++){
    unsigned v=folded[n];
    armour[0].type=raw[2]=v;
@@ -1004,7 +1030,7 @@ int main(void)
    }
   }
  }
- /* Rabbit Foot and Magnifier stay on their source sprites outside D1C. */
+ /* The paw has a mirrored display pose. The magnifier remains floor-only. */
  for(unsigned variant=0;variant<2;variant++){
   unsigned subtype=variant?50:46;
   int graphic=variant?577:572;
@@ -1015,7 +1041,8 @@ int main(void)
   things.thingCounts[THING_TYPE_JUNK]=1;
   things.rawThingData[THING_TYPE_JUNK]=raw;junk[0].type=subtype;raw[2]=subtype;
   const DM1ModernItemImport *a=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,subtype);
-  if(!a||a->materialCount!=2||dm1_modern_item_import_checked(THING_TYPE_JUNK,subtype)||
+  if(!a||a->materialCount!=2||
+     dm1_modern_item_import_checked(THING_TYPE_JUNK,subtype)!=(variant?NULL:a)||
      dm1_v1_dungeon_get_object_icon_index_pc34(&things,item,0)!=(variant?193:137)||
      dm1_item_sprite_index(THING_TYPE_JUNK,subtype)!=graphic||
      !dm1_modern_item_identity(&things,item,graphic,&type,&sub)||
@@ -1068,7 +1095,7 @@ int main(void)
   things.thingCounts[THING_TYPE_JUNK]=1;
   things.rawThingData[THING_TYPE_JUNK]=raw;junk[0].type=v;raw[2]=(unsigned char)v;
   if(!dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,v)||
-     !!dm1_modern_item_import_checked(THING_TYPE_JUNK,v)!=(v==43)||
+     !dm1_modern_item_import_checked(THING_TYPE_JUNK,v)||
      dm1_item_sprite_index(THING_TYPE_JUNK,v)!=(unsigned)graphic)return 1;
   for(unsigned charge=0;charge<4;charge++){
    raw[3]=(unsigned char)(charge<<6);

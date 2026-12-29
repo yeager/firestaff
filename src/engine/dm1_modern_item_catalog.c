@@ -21,6 +21,7 @@ const DM1ModernItemImport *dm1_modern_jeweled_crown_import(void);
 const DM1ModernItemImport *dm1_modern_golden_halter_import(void);
 const DM1ModernItemImport *dm1_modern_rope_import(void);
 const DM1ModernItemImport *dm1_modern_box_import(void);
+const DM1ModernItemImport *dm1_modern_blue_box_display_import(void);
 const DM1ModernItemImport *dm1_modern_amulet_import(void);
 const DM1ModernItemImport *dm1_modern_boots_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_helmet_import(int closed);
@@ -122,6 +123,15 @@ static const DM1ModernItemImport *long_flask(int empty)
     return &variants[empty];
 }
 
+/* Preserve the G502/G559/G560 floor cut independently of G046. */
+const DM1ModernItemImport *dm1_modern_floor_gem(unsigned subtype)
+{
+    static const DM1ModernItemImport *const variants[]={
+        &dm1_gem_26_import,&dm1_gem_27_import,&dm1_gem_28_import
+    };
+    return subtype>=26 && subtype<=28 ? variants[subtype-26] : NULL;
+}
+
 /* Reviewed static imports are keyed by PC34 Thing type and subtype.
  * The chest uses a reviewed Tripo export. The round flasks follow G566/G567.
  * Other identities retain their authenticated source sprites. */
@@ -139,7 +149,7 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
         return dm1_modern_woven_robe_import(subtype);
     if(type==THING_TYPE_ARMOUR&&(subtype==32u||subtype==34u))
         return dm1_modern_mail_aketon_import(subtype);
-    if(type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u))
+    if(type==THING_TYPE_ARMOUR&&(subtype==41u||subtype==46u||subtype==51u))
         return dm1_modern_plate_greaves_import(subtype);
     if(type==THING_TYPE_ARMOUR&&(subtype==39u||subtype==44u||subtype==49u))
         return dm1_modern_plate_cuirass_import(subtype);
@@ -164,18 +174,21 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
         if(subtype==40u||subtype==41u)return dm1_modern_pendant_import(subtype+83u);
         if(subtype==39u)return dm1_modern_moonstone_import(1);
         if(subtype==44u)return dm1_modern_dawn_mirror_import(1);
+        if(subtype==46u)return dm1_modern_rabbit_foot_import();
         if(subtype==47u)return dm1_modern_corbamite_import();
+        /* F0033 icon 139 and G574 both show the open black band,
+         * white fittings and blue stone of the same Choker. */
+        if(subtype==48u)return dm1_modern_bob_find(subtype);
         if(subtype==0u)return dm1_modern_compass_import();
         if(subtype==45u)return dm1_modern_rope_import();
+        if(subtype==42u)return dm1_modern_blue_box_display_import();
         if(subtype==43u)return dm1_modern_box_import();
         if(subtype==1u)return dm1_modern_waterskin_import();
         if(subtype==2u||subtype==3u)return dm1_modern_amulet_import();
         if(subtype>=6u&&subtype<=8u)
             return dm1_modern_coin_import(subtype==6u?0u:subtype==8u?1u:2u);
         switch(subtype){
-        case 26: return &dm1_gem_26_import;
-        case 27: return &dm1_gem_27_import;
-        case 28: return &dm1_gem_28_import;
+        case 26: case 27: case 28: return dm1_modern_gem_icon(subtype);
         case 29: return &dm1_food_29_import;
         case 30: return &dm1_food_30_import;
         case 31: return &dm1_food_31_import;

@@ -9,9 +9,13 @@ Review alternate creature forms and animation contact before full credit.
 
 ## Tripo candidates
 
-Evaluate the [Mummy trial](docs/dm1/tripo-mummy-quality-trial.md) after
-local cleanup. Its source-shadow artifacts and missing rig prevent integration.
-Keep each asset within the user's 90-credit limit.
+The [Mummy](docs/dm1/tripo-mummy-quality-trial.md),
+[Demon](docs/dm1/tripo-demon-quality-trial.md) and
+[Vexirk](docs/dm1/tripo-vexirk-quality-trial.md) trials lacked rigs and
+contained visible artifacts. Their proportion studies informed the native
+Bob models. Continue reviewing the remaining shape and material gaps in
+live lighting before awarding full quality credit. Keep each asset within
+the user's 90-credit limit.
 
 ## Modern Giant Wasp claws
 
@@ -110,6 +114,8 @@ the folded chain in those views.
 Review the original map 4 TP50 exit. At (7,19,N) some pixels behind
 G563 have no confirmed G78 owner. Preserve the native image until the
 underlying writers can be identified. Check distant views and piles.
+Icon 134 still needs its cyan rim glints and a closer fit to the four
+cyan grip pixels.
 
 ## Modern Corbamite
 
@@ -190,9 +196,9 @@ cue.
 ## Light shafts in Modern DM1
 
 Identify any source-supported daylight opening before binding directional
-shafts to a native map. Verify partial shadows from actual grates and
-mesh silhouettes. The sky aperture currently uses solid cells for both
-surface and volume shadows.
+shafts to a native map. Verify split and decorated grates, multiple
+panels and mesh silhouettes. The [authored aperture](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)
+supports states 1–4 of one bare vertical D1 G248 preview.
 
 ## PC34 Vexirk groups
 
@@ -8528,7 +8534,18 @@ western stair route encounters a fatal native attack at T31934. Map6
 arrival and campaign completion remain unverified. This check uses retained
 libraries with individually rebuilt current game-view and receipt-gate objects.
 
-## PC34 map5 stair handoff
+## PC34 normal-resource replay through map6
+
+Recheck the east corridor with current libraries. The [provisional PC34
+replay](docs/dm1/dm1_pc34_full_campaign.md#provisional-map3-vi-replay-after-prisoner-release)
+passed the safe Vi checkpoint and found an exit before the T27993 poison
+deadline. Investigate the retreat from (2,22) at T28058. Two ticks later
+group 4 blocked the return from (1,22) and the remaining candidate at
+(1,21) was unsafe with IAIDO at 17 HP. Recheck Boulder storage once
+the stair route is reproducible. The T32094 observation below predates the storage changes
+in `0554c23d00e` and the map8 arrival recorded in `76482b32e9d`.
+
+### Historical PC34 map5 stair handoff
 
 The normal-resource route heals through actual paid Vi, closes Door123,
 uses bounded native REST, and reopens the door. The replay cast a genuine
@@ -8549,7 +8566,8 @@ The chest, selected flasks, food, gems, coins, scroll, waterskin, compass,
 rope, magical box and jewel amulets have source-bound models. Modern inventory
 renders supported non-weapon identities. Extend coverage to remaining PC34
 type/subtype identities and verify live overlaps with walls and creatures.
-Held-item 3D presentation and full inventory coverage remain open.
+Champion status-hand slots now support verified inventory models.
+Other held-item presentation and full inventory coverage remain open.
 
 
 ## Modern authored mesh visibility
@@ -8581,13 +8599,11 @@ retain their source sprite. Supported inventory models render in Modern.
 Held-item presentation remains open. Regenerate the tables with
 `python3 tools/bake_dm1_food.py` and verify them with `--check`.
 
-## Modern gem floor meshes
+## Modern gem surfaces
 
-PC34 junk types 26–28 use a shared faceted gem cut with blue, orange and
-green materials, matching source graphics G502, G559 and G560. Live Thing
-and graphic checks gate mesh admission. Other identities retain their source
-sprites. Held-item presentation remains open. Regenerate with
-`python3 tools/bake_dm1_gems.py` and verify with `--check`.
+Check the [new inventory cut](docs/dm1/modern-object-visual-review.md#gem-display-revision)
+under different lights. The facets remain opaque and the green shadow is
+too dark. Compare distant and piled floor poses against G502, G559 and G560.
 
 ## Modern lighting integration
 

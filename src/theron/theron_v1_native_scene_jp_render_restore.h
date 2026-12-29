@@ -62,7 +62,7 @@ static inline bool jb29_render_unwind_step(TheronV1SceneColdMappedBus *b,
     !jb29_code(b,0xce08,code,sizeof code) ||
     !jb29_code(b,0x21f2,(const uint8_t[]){0x0e,0xa2,0x07,0x0d,0xc8,0xb2,0x27,0xb0,0x00,0x00,0x29,0x42,0x76,0x40},14))
   return false;
- TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v;
+ TheronV1ColdCpu c=*cpu; unsigned n;
  if(c.pc==0xce08u) {
   if(c.sp!=0xf0 || b->mpr[5]!=0x69 ||
      !jb29_code(b,0x21ef,(const uint8_t[]){0x07,0xce,0x70},3) ||

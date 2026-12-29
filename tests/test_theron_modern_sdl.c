@@ -25,7 +25,7 @@ static int present(const Theron_V1_Viewport *vp, const uint32_t *pixels, int wid
     M11_Render_SetIntegerScaling(1);
     M11_Render_SetPresentationFitAspect(1);
     int ok=M11_Render_SetIndexedPaletteRgb8(palette)==M11_RENDER_OK &&
-        M11_Render_PresentIndexedToResolution(vp->fb.data,320,200,width,height)==M11_RENDER_OK;
+        M11_Render_PresentIndexedToResolution(vp->fb.data,vp->fb.w,vp->fb.h,width,height)==M11_RENDER_OK;
     if (ok && aspect==M11_DISPLAY_ASPECT_32_9 && width==3840 && height==2160) {
         int fx=-1,fy=-1;
         if (!M11_Render_MapWindowToFramebuffer(1920,1080,&fx,&fy) ||
@@ -48,11 +48,11 @@ static int present(const Theron_V1_Viewport *vp, const uint32_t *pixels, int wid
             contentWidth=height*ratio/9;
         }
         int left=(width-contentWidth)/2, top=(height-contentHeight)/2;
-        for (unsigned y=0;y<200;y++) for (unsigned x=0;x<320;x++) {
-            int dx=left+(int)((2u*x+1u)*(unsigned)contentWidth/640u);
-            int dy=top+(int)((2u*y+1u)*(unsigned)contentHeight/400u);
+        for (unsigned y=0;y<(unsigned)vp->fb.h;y++) for (unsigned x=0;x<(unsigned)vp->fb.w;x++) {
+            int dx=left+(int)((2u*x+1u)*(unsigned)contentWidth/(2u*(unsigned)vp->fb.w));
+            int dy=top+(int)((2u*y+1u)*(unsigned)contentHeight/(2u*(unsigned)vp->fb.h));
             uint8_t r,g,b,a;
-            uint32_t expected=pixels[y*320u+x];
+            uint32_t expected=pixels[y*(unsigned)vp->fb.w+x];
             if (!SDL_ReadSurfacePixel(surface,dx,dy,&r,&g,&b,&a) ||
                 r!=(uint8_t)(expected>>16) || g!=(uint8_t)(expected>>8) ||
                 b!=(uint8_t)expected || a!=255u) ++mismatches;
@@ -115,6 +115,13 @@ int main(int argc, char **argv)
         return 1;
     }
     int result=present(&vp,pixels,width,height,aspect);
+    /* Exercise the packed native raster path as well as the legacy canvas,
+     * using the same authenticated VDC/VCE input. */
+    if (!result && theron_v1_vdc_vce_render_frame(&vdc,&vce,
+        vdc.ports.registers[7],vdc.ports.registers[8],256,232,pixels,256,64000) &&
+        theron_vp_publish_native_scanout(&vp,pixels,256,64000,256,232)) {
+        result=present(&vp,pixels,width,height,aspect);
+    } else result=1;
     free(vp.fb.data);
     return result;
 }

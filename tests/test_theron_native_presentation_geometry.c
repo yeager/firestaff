@@ -2,6 +2,7 @@
  * and is never used as game data. Functions under test are extracted from
  * production sources by test_theron_native_presentation_geometry.sh. */
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +34,17 @@ int main(void)
         for (int x=0;x<SW;x++)
             source[y*STRIDE+x]=(uint8_t)(x*17+y*29);
     Theron_V1_Viewport vp={{source,SW,SH,STRIDE},1};
+    unsigned char canvas[320*200];
+    /* Direct presentation requires a packed raster and an unchanged canvas. */
+    m11_theron_native_present(&vp,canvas,320,200);
+    assert(!m11_theron_native_raster_matches(&vp,canvas));
+    vp.fb.stride=SW;
+    m11_theron_native_present(&vp,canvas,320,200);
+    assert(m11_theron_native_raster_matches(&vp,canvas));
+    canvas[123]^=1;
+    assert(!m11_theron_native_raster_matches(&vp,canvas));
+    canvas[123]^=1;
+    vp.fb.stride=STRIDE;
     const int sizes[][2]={{3840,2160},{3840,1080},{5120,1440},{7680,2160},
                           {256,224},{127,113},{1,1},{319,200}};
     for (unsigned i=0;i<sizeof sizes/sizeof sizes[0];i++) {

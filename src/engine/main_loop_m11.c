@@ -5479,6 +5479,25 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         M11_Render_SetScaleFilter(effectiveFilter);
         restoreFilter = 1;
     }
+    /* Scale the native scanout directly when the host canvas has no UI.
+     * Going through 320x200 first discards native scanlines before 4K
+     * presentation. Keep the existing composited path for host overlays. */
+    {
+        int nativeW=0, nativeH=0;
+        const uint8_t *native=specialPalette < 0 ? M11_GameView_TheronNativeRaster(
+            gameView,presented_frame,&nativeW,&nativeH) : NULL;
+        if (native) {
+            (void)M11_GameView_PresentationTarget(gameView->presentationMode,
+                gameView->presentationWidth,gameView->presentationHeight,
+                &targetW,&targetH);
+            result=M11_Render_PresentIndexedToResolution(native,nativeW,nativeH,
+                                                        targetW,targetH);
+            if (restoreFilter) M11_Render_SetScaleFilter(requestedFilter);
+            if (result==M11_RENDER_OK && outPresentedFrame)
+                *outPresentedFrame=presented_frame;
+            return result==M11_RENDER_OK;
+        }
+    }
     if (specialPalette >= 0) {
         if (gameView &&
             gameView->presentationMode == M12_PRESENTATION_V21_UPSCALED) {

@@ -34,10 +34,54 @@ static inline int dm1_modern_sun_clip(float start,float delta,float lo,float hi,
     return *last>*first;
 }
 
-/* Traverse the segment from a point in the medium to its projection on
- * the aperture. A solid cell shadows the full floor-to-ceiling height. */
+/* Only a bare, vertically sliding PC34 D1 G248 panel has a verified
+ * cutout here. The preview texture carries F0111's transparent index
+ * 10 in alpha (ReDMCSB DUNVIEW.C:4218–4339). All other solids block. */
+static inline const uint8_t *dm1_modern_sun_grate(const Dm1ModernScene *s,int x,int z)
+{
+    const Dm1ModernSourceDoor *door=&s->sourceDoor[z][x];
+    unsigned id=door->panelPreviewMaterialId,state=door->panelPreviewDoorState;
+    if(s->sourceClass[z][x]!=4 || !door->present || !door->thingPresent ||
+       !door->vertical || door->ornamentOrdinal || door->frontGraphic[0]!=248 ||
+       (door->rawSquare>>5)!=4 || door->mapDoorSet!=0 ||
+       state<1 || state>4 || (door->rawSquare&7)!=state ||
+       door->panelPreviewDepthIndex!=0 || !id || id>=DM1_MODERN_MATERIAL_CAPACITY)return NULL;
+    const Dm1ModernTexture *art=&s->materials[id].albedo;
+    return art->width==96 && art->height==88 && art->strideBytes==384?art->rgba8:NULL;
+}
+
+/* DUNVIEW.C F0111:4317-4335 selects C696 D1 vertical children.
+ * F0635 starts each lifted slice one row above the closed rectangle.
+ * Its source offsets 65,43,21 thus become 66,44,22 at closed row 0. */
+static inline int dm1_modern_sun_grate_lift(const Dm1ModernSourceDoor *door)
+{
+    return (4-door->panelPreviewDoorState)*22;
+}
+
+/* D1 closed parent in door_preview_slices. C696 clips the bottom two
+ * rows (F0635). Outside the measured rectangle keep the frame opaque.
+ * DUNGEON.C F0172:2698–2703 sets the axis. Anchor U to west and south views so
+ * reversing the light ray does not change which bar it hits. */
+static inline int dm1_modern_sun_grate_hole(const Dm1ModernScene *s,int cx,int cz,
+                                           float x,float z,float sx,float sz,float rise)
+{
+    const uint8_t *art=dm1_modern_sun_grate(s,cx,cz);
+    if(!art)return 0;
+    int ns=s->sourceDoor[cz][cx].rawSquare&8;
+    float span=ns?sz:sx;
+    if(fabsf(span)<0.000001f)return 0;
+    float t=(ns?cz+0.5f-z:cx+0.5f-x)/span;
+    if(t<0.0f || t>1.0f)return 0;
+    float across=ns?cx+1.0f-(x+t*sx):cz+1.0f-(z+t*sz);
+    float u=(across-0.2375f)/0.525f,v=(0.2845f-(0.5f-rise*(1.0f-t)))/0.4705f;
+    if(!(u>=0 && u<1 && v>=0 && v<1))return 0;
+    int row=(int)(v*86)+dm1_modern_sun_grate_lift(&s->sourceDoor[cz][cx]);
+    return row>=88 || art[4*(row*96+(int)(u*96))+3]<128;
+}
+
+/* Traverse the segment from the receiver to its projection on the aperture. */
 static inline int dm1_modern_sun_visible(const Dm1ModernScene *s,float x,float z,
-                                         float sx,float sz)
+                                         float sx,float sz,float rise)
 {
     int cx=(int)floorf(x),cz=(int)floorf(z);
     int ix=sx>=0.0f?1:-1,iz=sz>=0.0f?1:-1;
@@ -46,7 +90,7 @@ static inline int dm1_modern_sun_visible(const Dm1ModernScene *s,float x,float z
     float tx=dx*(ix>0?cx+1.0f-x:x-cx),tz=dz*(iz>0?cz+1.0f-z:z-cz);
     for(int i=0;i<8;i++){
         if((unsigned)cx>=DM1_MODERN_GRID_SIZE || (unsigned)cz>=DM1_MODERN_GRID_SIZE ||
-           s->solid[cz][cx])return 0;
+           (s->solid[cz][cx] && !dm1_modern_sun_grate_hole(s,cx,cz,x,z,sx,sz,rise)))return 0;
         if(tx>=1.0f && tz>=1.0f)return 1;
         if(tx<tz){cx+=ix;tx+=dx;}else{cz+=iz;tz+=dz;}
     }
@@ -70,7 +114,7 @@ static inline float dm1_modern_sun_surface(const Dm1ModernScene *s,const float p
     if((unsigned)u>=8 || (unsigned)v>=8 || !a->transmission[v][u])return 0.0f;
     float bx=dx==0.0f?0.0f:copysignf(fminf(0.0001f,fabsf(dx)),dx);
     float bz=dz==0.0f?0.0f:copysignf(fminf(0.0001f,fabsf(dz)),dz);
-    return dm1_modern_sun_visible(s,position[0]+bx,position[2]+bz,dx-bx,dz-bz)?
+    return dm1_modern_sun_visible(s,position[0]+bx,position[2]+bz,dx-bx,dz-bz,rise)?
         a->transmission[v][u]/255.0f:0.0f;
 }
 
@@ -95,7 +139,7 @@ static inline float dm1_modern_sun_scatter(const Dm1ModernScene *s,
         int v=(int)(8.0f*(oz+t*dz-a->minZ)/(a->maxZ-a->minZ));
         if((unsigned)u>=8 || (unsigned)v>=8 || !a->transmission[v][u])continue;
         if(dm1_modern_sun_visible(s,eye[0]+t*ray[0],eye[2]+t*ray[2],
-                                  slope[0]*rise,slope[1]*rise))
+                                  slope[0]*rise,slope[1]*rise,rise))
             light+=a->transmission[v][u]/255.0f;
     }
     return light*step*fminf(1.0f,s->lightIntensity/12.5663706f);

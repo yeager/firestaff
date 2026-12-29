@@ -1,4 +1,4 @@
-/* Synthetic static import exercises the real CPU and optional GL rasterizers. */
+/* Production static imports exercise the real CPU and optional GL rasterizers. */
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_source_occlusion.h"
@@ -44,25 +44,6 @@ static unsigned halterMirror,halterTilt;
 #endif
 #ifdef DM1_ITEM_KEY_TEST
 static unsigned keySubtype=9,keyMirror;
-#endif
-#if !defined(DM1_ITEM_KEY_TEST) && !defined(DM1_ITEM_HALTER_TEST) && !defined(DM1_ITEM_SHIELD_TEST) && !defined(DM1_ITEM_CROWN_TEST) && !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST) && !defined(DM1_ITEM_ROBE_TEST) && !defined(DM1_ITEM_BOULDER_TEST)
-static const DM1ModernCreatureMesh mesh={
-  5,18,{
-   {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
-   { 0.6f,0,-0.6f,0,1,0,1,0,0.5f,0},
-   { 0.6f,0, 0.6f,0,1,0,1,1,0.5f,0},
-   {-0.6f,0, 0.6f,0,1,0,0,1,0.5f,0},
-   {0,1.8f,0,0,1,0,0.5f,0.5f,0.5f,0}},
-  {0,1,4,1,2,4,2,3,4,3,0,4,0,3,2,0,2,1}
-};
-static const DM1ModernCreatureMaterial materials[]={{{0.6f,0.2f,0.1f},0.5f,0.2f,{0,0,0}}};
-static const DM1ModernCreatureSurface surfaces[]={
- {0,0,0.5f,0.2f,{0.6f,0.2f,0.1f}}};
-static const uint16_t corners[18]={0};
-static const DM1ModernItemImport asset={&mesh,materials,surfaces,corners,1,1};
-/* Test-only catalog. Production links the separate empty catalog. */
-const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype)
-{return type==5&&subtype==5?&asset:NULL;}
 #endif
 static Dm1ModernScene scene;
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
@@ -233,9 +214,7 @@ static int leg_plate_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *
 static int greave_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera)
 {
  const DM1ModernItemImport *floor=dm1_modern_item_pose(p);
- /* Identify the two components by the same parallel reference pair
-  * for Foot Plate, which has no inventory mesh. */
- const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,46);
+ const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,p->sourceItemSubtype);
  float ground[4],foot[2][3][2]={0},area[2]={0},cx[2]={0},cz[2]={0};
  unsigned count[2]={0};
  float left=-INFINITY,right=INFINITY;
@@ -306,7 +285,7 @@ static int render(int clipped,unsigned *coverage)
  camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
  camera.fieldOfViewRadians=1.1f;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
- p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
+ p.sourceItemMesh=1;p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=16;p.sourceItemFacing=1;
 #ifdef DM1_ITEM_KEY_TEST
  p.sourceItemType=THING_TYPE_JUNK;p.sourceItemSubtype=keySubtype;p.sourceItemFacing=3;
  p.sourceItemMirror=keyMirror;
@@ -695,6 +674,7 @@ int main(void)
   const DM1ModernItemImport *rock=dm1_modern_item_import_checked(THING_TYPE_JUNK,25);
   unsigned coverage;
   float lo=INFINITY,hi=-INFINITY;
+  float darkest=1,brightest=0,smoothest=1,roughest=0;
   if(!rock||rock->materialCount!=1||rock->rest->indexCount<100||
      rock->materials[0].metallic!=0||rock->materials[0].roughness<0.7f)return 1;
   for(unsigned i=0;i<rock->rest->vertexCount;i++){
@@ -703,7 +683,23 @@ int main(void)
    if(v->material||!isfinite(n)||fabsf(n-1)>0.001f)return 1;
    lo=fminf(lo,v->y);hi=fmaxf(hi,v->y);
   }
-  if(fabsf(lo)>0.0001f||hi<0.05f||!render(0,&coverage)||coverage<100)return 1;
+  for(unsigned i=0;i<rock->surfaceCount;i++){
+   const DM1ModernCreatureSurface *s=rock->surfaces+i;
+   darkest=fminf(darkest,s->baseColor[0]);brightest=fmaxf(brightest,s->baseColor[0]);
+   smoothest=fminf(smoothest,s->roughness);roughest=fmaxf(roughest,s->roughness);
+  }
+  /* A raw CSB height of 0.158 collapsed G575 to a thin slice.
+   * Check both the normalized height and the visible 23:14 aspect. */
+  if(fabsf(lo)>0.0001f||fabsf(hi-1.8f)>0.0001f||brightest-darkest<0.2f||
+     roughest-smoothest<0.08f||!render(0,&coverage)||coverage<100)return 1;
+  int left=W,right=-1,top=H,bottom=-1;
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(material[y*W+x]==13){
+   if(x<left)left=x;
+   if(x>right)right=x;
+   if(y<top)top=y;
+   if(y>bottom)bottom=y;
+  }
+  if(right<=left||fabsf((float)(bottom-top+1)/(right-left+1)-14.0f/23.0f)>0.09f)return 1;
  }
 #endif
 #if defined(DM1_ITEM_ROBE_TEST)
@@ -879,7 +875,7 @@ int main(void)
   if(!light||!dark||light->materialCount!=2||light->rest!=dark->rest||
      light->surfaces==dark->surfaces||
      dark->materials[0].baseColor[0]>=light->materials[0].baseColor[0]||
-     dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
+     !dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
   for(unsigned i=0;i<light->rest->vertexCount;i++){
    const DM1ModernCreatureVertex *v=light->rest->vertices+i;
    float n=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
@@ -889,8 +885,11 @@ int main(void)
   if(used!=3u||!render(0,&baseline))return 1;
   greavesSubtype=51;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  greavesSubtype=41;
+  if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *plain=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41);
   const DM1ModernItemImport *steel=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,41);
-  if(!steel||steel->materialCount!=3||steel->rest==light->rest||
+  if(!steel||plain->materials!=steel->materials||steel->materialCount!=3||steel->rest==light->rest||
      steel->materials[2].metallic>0.05f||steel->materials[2].roughness<0.7f||
      steel->materials[2].baseColor[0]<3*steel->materials[2].baseColor[1]||
      steel->materials[0].baseColor[0]>=light->materials[0].baseColor[0]||
@@ -901,6 +900,8 @@ int main(void)
    greavesSubtype=45;
    if(!render(0,&variant)||variant!=baseline)return 1;
    greavesSubtype=50;
+   if(!render(0,&variant)||variant!=baseline)return 1;
+   greavesSubtype=55;
    if(!render(0,&variant)||variant!=baseline)return 1;
    greavesSubtype=46;
    if(!render(0,&baseline)||baseline<500)return 1;
@@ -965,7 +966,7 @@ int main(void)
   leatherSubtype=17;
   if(used!=7u||!render(0,&full)||!render(1,&clipped)||clipped>=full||
      !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
-  for(unsigned v=1;v<=2;v++){
+  for(unsigned v=0;v<=2;v++){
    leatherSubtype=v;
    if(!render(0,&smooth)||smooth!=full)return 1;
   }
@@ -1049,7 +1050,7 @@ int main(void)
 #elif defined(DM1_ITEM_CHEST_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_CONTAINER,0))||
 #else
- if(!dm1_modern_item_import_valid(&asset)||
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
 #endif
     dm1_modern_item_import_valid(NULL)||
     dm1_modern_item_import(5,6)||!render(0,&full)||!render(1,&clipped)||

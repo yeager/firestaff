@@ -150,7 +150,8 @@ int main(void)
             const DM1ModernItemImport *display = dm1_modern_item_import_checked(t,s);
             record(p, "display", graphic, display);
             p.sourceItemDisplayTilt = t == THING_TYPE_ARMOUR && s == 3 ?
-                DM1_MODERN_SANDAL_FLOOR_TILT : 0;
+                DM1_MODERN_SANDAL_FLOOR_TILT :
+                (t == THING_TYPE_JUNK && dm1_modern_floor_find_icon(s) >= 0);
             p.sourceItemGreavesFloor = t == THING_TYPE_ARMOUR && (s == 41 || s == 46 || s == 51);
             const DM1ModernItemImport *floor = dm1_modern_item_pose(&p);
             record(p, "floor", graphic, floor);

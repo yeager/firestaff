@@ -54,7 +54,6 @@ const DM1ModernItemImport *dm1_modern_pendant_import(unsigned icon);
 const DM1ModernItemImport *dm1_modern_moonstone_import(int icon);
 const DM1ModernItemImport *dm1_modern_dawn_mirror_import(int icon);
 const DM1ModernItemImport *dm1_modern_floor_rope_import(void);
-const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_magnifier_import(void);
 const DM1ModernItemImport *dm1_modern_leg_plate_import(void);
 const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype);
@@ -68,7 +67,7 @@ const DM1ModernItemImport *dm1_modern_floor_greaves_import(unsigned subtype);
 
 int dm1_modern_leg_plate_icon(unsigned subtype)
 {
-    return subtype==40?93:subtype==45?94:subtype==50?95:-1;
+    return subtype==40?93:subtype==45?94:subtype==50?95:subtype==55?142:-1;
 }
 
 void dm1_modern_fit_floor_leg_plate(Dm1ModernPrimitive *p)
@@ -112,6 +111,7 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
         return dm1_modern_leg_plate_import();
     if(type==THING_TYPE_ARMOUR&&subtype==41)
         return dm1_modern_floor_greaves_import(subtype);
+    if(type==THING_TYPE_JUNK&&subtype>=26&&subtype<=28)return dm1_modern_floor_gem(subtype);
     /* G514 uses the same chain and pendant for all four necklace rows. */
     if(type==THING_TYPE_JUNK&&(subtype==37||subtype==38))
         return dm1_modern_item_import_checked(type,2);
@@ -123,7 +123,8 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
     /* DUNGEON.C G0237:255,259. Zokathra shares G573 only on the floor.
      * Its white and yellow F0033 icon 197 must retain its own artwork. */
     if(type==THING_TYPE_JUNK&&subtype==51)return dm1_modern_item_import_checked(type,47);
-    if(type==THING_TYPE_JUNK&&subtype==46)return dm1_modern_rabbit_foot_import();
+    if(type==THING_TYPE_JUNK&&dm1_modern_floor_find_icon(subtype)>=0)
+        return dm1_modern_bob_find(subtype);
     if(type==THING_TYPE_JUNK&&subtype==50)return dm1_modern_magnifier_import();
     if(type==THING_TYPE_JUNK&&subtype>=9&&subtype<=24)
         return dm1_modern_key_import_checked(subtype);
@@ -136,16 +137,17 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
-    /* Icons 122-124, 133, 134 and 136 keep their original tilted display models. */
+    /* Icons 122-124, 129-134 and 136 keep their original tilted display models. */
     if(p->sourceItemType==THING_TYPE_JUNK&&p->sourceItemDisplayTilt&&
-       ((p->sourceItemSubtype>=39&&p->sourceItemSubtype<=41)||
-        (p->sourceItemSubtype>=43&&p->sourceItemSubtype<=45)))
+       ((p->sourceItemSubtype>=26&&p->sourceItemSubtype<=28)||
+        (p->sourceItemSubtype>=39&&p->sourceItemSubtype<=45)))
         return dm1_modern_item_import_checked(THING_TYPE_JUNK,p->sourceItemSubtype);
     /* Only the verified G554 floor pose includes the loose ties. */
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&
        p->sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT)
         return dm1_modern_item_import_checked(THING_TYPE_ARMOUR,3);
-    /* Foot Plate has no parallel inventory model to fall back to. */
-    if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==41)return NULL;
+    /* Unverified G555 floor receipts disable the Foot Plate mesh. */
+    if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==41)
+        return p->sourceItemMesh?dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41):NULL;
     return dm1_modern_floor_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
 }

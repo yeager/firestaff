@@ -2,9 +2,14 @@
 # Icon 134 faces the inclined glass towards the player.
 _icon = 0
 def present(m) = m if _icon else (m | rotate(90,0,0) | move(0,2.1,7))
-def oval(r,z) = [((-2.35 if _icon else -6.65)+r*(5.25 if _icon else 8.46)*cos(t),
-    2.52+r*((5.00 if _icon else 4.08)*sin(t)-0.37*cos(t)),z)
+# G046 icon 134 has a deep lower lip around a nearly circular pane.
+# Broaden the glass opening, keeping the outer radius fixed.
+def lip(r,t) = 0.61*max(0,-sin(t))*max(0,(r-0.82)/0.18) if _icon else 0
+def section(r,z) = [((-2.35 if _icon else -6.65)+r*(5.25 if _icon else 8.46)*cos(t),
+    2.52-lip(r,t)+r*((5.00 if _icon else 4.08)*sin(t)-0.37*cos(t)),z)
     for t in [i*pi/16 for i in range(32)]]
+def flare(r) = 0.026*min(1,r/0.81)*max(0,min(1,(1-r)/0.19)) if _icon else 0
+def oval(r,z) = section(r+flare(r),z)
 frame = present(loft([oval(r,z) for (r,z) in [
     (0.18,0.07),(0.54,0.14),(0.82,0.38),(0.93,0.81),(0.99,1.35),
     (1,1.74),(0.985,2.14),(0.95,2.42),(0.91,2.52),(0.86,2.48),
@@ -13,8 +18,10 @@ frame = present(loft([oval(r,z) for (r,z) in [
 pane = present(loft([oval(r,z) for (r,z) in [
     (0.72,1.78),(0.814,2.13),(0.76,2.18),(0.52,2.28),(0.24,2.33),(0.1,2.34)]]))
     | mat("pane",color="#eeeeff" if _icon else "#142be9",metallic=0.8)
+# Bend the display grip below the collar, leaving its tip in place.
+def bend(x) = min(0.88,max(0,(x-15)*0.22),max(0,(27.24-x)*0.19))
 def grip(x,y,r,z) = [((0.42+(x-13.81)*0.46) if _icon else x-14.5,
-    (4.11-0.94*y+0.79*r*cos(t)) if _icon else (6-y+r*cos(t)),
+    (4.11-0.94*y-bend(x)+0.82*r*cos(t)) if _icon else (6-y+r*cos(t)),
     z+0.87*r*sin(t)) for t in [i*pi/8 for i in range(16)]]
 handle = present(loft([grip(x,y,r,z) for (x,y,r,z) in [
     (13.81,5.08,0.75,1.24),(14.75,5.55,1.03,1.28),
@@ -28,7 +35,15 @@ handle = present(loft([grip(x,y,r,z) for (x,y,r,z) in [
     (28.06,11.21,1.37,1.68),(28.78,11.35,0.78,1.62),
     (29.24,11.42,0.42,1.61)]]))
     | mat("handle",color="#0045dc",metallic=0.7)
-inlay = present(loft([grip(x,y,r,z) for (x,y,r,z) in [
+# The inventory stripe starts below the collar and ends before the blue tip.
+def enamel(x,y,r,z) = [(0.42+(x-13.81)*0.46,y-0.38+r*cos(t),
+    z-0.35+0.50*sin(t)) for t in [i*pi/8 for i in range(16)]]
+inlay = present(loft([enamel(x,y,r,z) for (x,y,r,z) in [
+    (19.9,-4.58,0.22,3.86),(20.5,-4.65,0.58,4.14),
+    (21.5,-4.91,0.66,4.28),(22.8,-5.51,0.65,3.84),
+    (24.65,-5.98,0.64,3.57),(26.11,-6.18,0.59,3.31),
+    (26.75,-6.32,0.45,3.18),(27.24,-6.42,0.17,2.96)]]
+    if _icon else [grip(x,y,r,z) for (x,y,r,z) in [
     (17.04,6.6,0.21,3.01),(18.3,6.72,0.53,3.17),(18.9,7.06,0.27,3.12),
     (21.5,8.04,0.68,4.0),(22.8,8.82,0.52,3.57),(24.65,9.6,0.46,3.3),
     (27.24,10.95,0.3,3.04),(28.06,11.21,0.14,2.8)]]))

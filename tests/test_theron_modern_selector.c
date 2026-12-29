@@ -162,6 +162,30 @@ int main(int argc,char **argv)
     assert(M12_Config_Load(&loaded,NULL));
     assert(loaded.gameResolution[theron]==M12_RES_3840x1080);
     assert(view->presentationWidth==3840 && view->presentationHeight==1080);
+    /* FIT owns scale and disables integer snap in Theron Modern. F10
+     * consumes these actions without overwriting global preferences. */
+    assert(M12_Config_Load(&config,NULL));
+    config.scaleModeIndex=M11_SCALE_2X;
+    config.integerScaling=1;
+    assert(M12_Config_Save(&config));
+    view->graphicsPopupSelectedRow=1;
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_RIGHT)==M11_GAME_INPUT_REDRAW);
+    view->graphicsPopupSelectedRow=4;
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_LEFT)==M11_GAME_INPUT_REDRAW);
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(loaded.scaleModeIndex==M11_SCALE_2X && loaded.integerScaling==1);
+    view->graphicsPopupSelectedRow=3;
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_RIGHT)==M11_GAME_INPUT_REDRAW);
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(loaded.gameAspectRatio[theron]!=config.gameAspectRatio[theron]);
+    /* The same controls remain editable when leaving Modern. */
+    view->presentationMode=M12_PRESENTATION_V21_UPSCALED;
+    view->graphicsPopupSelectedRow=1;
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_RIGHT)==M11_GAME_INPUT_REDRAW);
+    view->graphicsPopupSelectedRow=4;
+    assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_LEFT)==M11_GAME_INPUT_REDRAW);
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(loaded.scaleModeIndex==M11_SCALE_2X+1 && loaded.integerScaling==0);
     free(view);
     assert(remove(argv[1])==0);
     return 0;
