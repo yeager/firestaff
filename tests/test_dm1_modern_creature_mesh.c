@@ -437,6 +437,13 @@ int main(void){
      if(q->x<-0.35f)left++;
     }
    }
+   /* Two three-ring wisps trace a broken curl inside G607. Leave a
+    * gap in the shroud and sweep the terminal ring right for G608. */
+   for(unsigned j=0;j<8;j++){
+    CHECK(a.vertices[1477+j].y>a.vertices[1485+j].y+0.04f);
+    CHECK(a.vertices[1501+j].y<0.08f&&a.vertices[1501+j].x<0.0f);
+    CHECK(b.vertices[1501+j].x>a.vertices[1501+j].x+0.095f);
+   }
    /* G608 raises four hooked fingers per hand and sweeps the tail right. */
    CHECK(eyes==173&&mouth>100&&left>105&&right>105&&tail>=12);
    CHECK(advance[0]>=35&&advance[1]>=35);
