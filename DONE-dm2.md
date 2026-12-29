@@ -5537,3 +5537,13 @@ consume the same stationary or moving QUERY_TEMP_PICST palette routes as
 their source calls. The PC source-table test covers both overlay kinds in
 C4 and C8. The 21-test door selection passed. Exact composite ordering
 and motion still require matched DOS captures.
+
+## Authentic DOS light-command XP
+
+The DOS EN hand-row census found one action-6 row, two action-38 rows
+and no action-39 rows. All three available rows have positive field-9 XP.
+The live hand test now executes available actions 6 and 38 without
+overriding their CMDSTR XP, checks the receipt against the mounted row
+and verifies the hero's experience changes. The separate injected-XP
+and queue-rollback checks remain. Natural play and an authentic action-39
+hand row remain unverified.

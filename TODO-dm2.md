@@ -6144,9 +6144,11 @@ Verify the command through naturally encountered map items and compare
 live map selection with the reference. The seeded DOS test covers
 bounded destination updates and rejection.
 
-Verify action 39 light XP through an authentic hand row and exercise
-these skill awards during natural play. Seeded tests do not establish
-all retail command rows or saved-map dynamic lighting.
+The installed DOS EN hand-row census contains no action 39 row. Verify
+action 39 through another authentic edition if one provides it, and
+exercise light XP during natural play. DOS EN actions 6 and 38 now pass
+through real hand rows with their source XP values. Saved-map dynamic
+lighting remains unverified.
 
 Verify same-pass door occlusion in matched authentic DOS poses. Complete
 side-cell post-leaf frame masks and missile-only slot ordering. The
