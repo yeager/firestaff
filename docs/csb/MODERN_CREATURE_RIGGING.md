@@ -31,6 +31,9 @@ is disabled for deformed packets so corner correspondence stays intact.
 
 ## Authoring
 
+- Stone Golem C09 uses the Tripo source topology with a Bob-authored
+  17-joint rig. See `tools/csb_models/README-golem-rig.md`. The runtime
+  matches the placed bind packet before skinning shared source vertices.
 - Red Dragon C24 uses the Bob rig in `tools/csb_models/dragon_rig.pipe` and
   `export_dragon_rig.py`. The four source poses have distinct pivots.
   The neck, jaw, limbs and tail use weighted transforms.

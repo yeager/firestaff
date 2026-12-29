@@ -1,4 +1,5 @@
 #include "csb_v22_tripo_golem.h"
+#include "csb_v22_creature_motion.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -24,6 +25,9 @@ int main(void)
             memcpy(a,bind,bytes); memcpy(b,bind,bytes);
             assert(csb_v22_tripo_golem_skin(a,n,origin,dir,state,1,tick)==1);
             assert(csb_v22_tripo_golem_skin(b,n,origin,dir,state,1,tick)==1);
+            assert(!memcmp(a,b,bytes));
+            memcpy(b,bind,bytes);
+            assert(csb_v22_creature_motion(b,n,origin,9,dir,state,1,tick)==1);
             assert(!memcmp(a,b,bytes));
             for (int i=0;i<n;++i) {
                 const float *p=a+8*i, *q=bind+8*i;

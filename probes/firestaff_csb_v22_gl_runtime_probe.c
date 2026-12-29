@@ -2339,7 +2339,10 @@ static int check_hidden_couatl_focus(CSB_V22_GLRenderer *renderer,
     CSB_V22_ActorPacket *front;
     float eye[3];
     if (subject->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES ||
-        !csb_v22_projection_eye(projection, eye)) return 0;
+        !csb_v22_projection_eye(projection, eye)) {
+        fprintf(stderr, "CSB Couatl focus: unsupported packet or projection\n");
+        return 0;
+    }
     front = malloc(sizeof(*front));
     if (!front) return 0;
     *front = *subject->packet;
@@ -3770,6 +3773,9 @@ int main(int argc, char **argv)
             else printf("CSB creature depth of field: changed=%zu no_subject=exact disabled=exact\n",
                         changed);
         }
+        if (!actor_ok)
+            fprintf(stderr, "CSB Couatl renderer checks failed (step=%d, size=%dx%d)\n",
+                    step, width, height);
         if (actor_ok) {
             uint8_t detail[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
             size_t texels = (size_t)width * height, changed = 0;
@@ -6228,6 +6234,24 @@ int main(int argc, char **argv)
                 &viewport_quads) ||
             !write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_CAPTURE"), first))
             goto cleanup;
+        /* The authored C09 skin must affect the live viewport, including
+         * its borrowed extended packet, and restore the exact bind scene. */
+        {
+            uint32_t tick = runtime->tick_count;
+            size_t moved = 0;
+            memcpy(saved, first, pixels);
+            runtime->tick_count = tick + 8u;
+            int drawn = csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, first, pixels, WIDTH*4, &viewport_quads);
+            runtime->tick_count = tick;
+            if (!drawn) goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                moved += memcmp(first + i, saved + i, 3u) != 0;
+            if (moved < 20u || !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, first, pixels, WIDTH*4,
+                    &viewport_quads) || memcmp(first, saved, pixels)) goto cleanup;
+            printf("CSB original Stone Golem rig motion: changed=%zu restored=yes\n", moved);
+        }
         if (getenv("FIRESTAFF_CSB_V22_GOLEM_FRONT_CAPTURE")) {
             golem->directions = (old_directions & ~3u) |
                 ((runtime->party_dir + 2) & 3);

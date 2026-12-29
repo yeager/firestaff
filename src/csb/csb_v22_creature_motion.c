@@ -1,5 +1,6 @@
 #include "csb_v22_creature_motion.h"
 #include "csb_v22_bob_creature.h"
+#include "csb_v22_tripo_golem.h"
 #include <math.h>
 #include <string.h>
 #include <stdint.h>
@@ -68,6 +69,11 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     const MotionProfile *p=csb_v22_creature_motion_supported(type) ? &profiles[type] : NULL;
     if (!isfinite(locomotion) || locomotion<0 || locomotion>1 ||
         !v || !origin || !n || dir<0 || dir>3 || state<0 || state>2) return -1;
+    if (type==9) {
+        int result=csb_v22_tripo_golem_skin(v,n,origin,dir,state,locomotion,tick);
+        if (result != 0) return result;
+        /* Unrecognized packets retain the procedural fallback. */
+    }
     if (type==12) return skeleton_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==24) return dragon_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==10 || type==18) {
