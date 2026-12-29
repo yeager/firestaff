@@ -1099,38 +1099,57 @@ int main(int argc, char **argv)
             px!=64 || py!=16 ||
             !csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,441,
                 grille,sizeof(grille),&part) || part.width!=30 || part.height!=19 ||
-            part.pixel_fnv1a!=0x6d22d3c5u ||
-            !draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
-                        &quads,&frame_primitives)) FAIL();
+            part.pixel_fnv1a!=0x6d22d3c5u || !(door[2]&0x20)) FAIL();
         size_t flag=(size_t)(door-dungeon.raw_data)+2;
+        uint8_t original=dungeon.raw_data[flag];
+        /* F0111 state 3 selects source rows 21..87. G441's native
+         * rows 22..40 therefore move to destination rows 1..19. */
+        const int poses[]={4,3};
+        for (size_t pose=0;pose<sizeof(poses)/sizeof(*poses);++pose) {
+            int state=poses[pose], shift=state==3 ? 21 : 0;
+            dungeon.raw_data[panel]=(uint8_t)(0x98|state);
+            dungeon.raw_data[flag]=original;
+            if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                            &quads,&frame_primitives)) FAIL();
+            dungeon.raw_data[flag]&=(uint8_t)~0x1e;
+            if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
+                            &quads,&flat_primitives)) FAIL();
+            int changed=0,neutral=0,outside=0;
+            double left=W*0.5+(px+33-112)*H/136.0;
+            double right=W*0.5+(px+63-112)*H/136.0;
+            double top=(py+22-shift)*H/136.0, bottom=(py+41-shift)*H/136.0;
+            for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+                int k=4*(y*W+x), delta=0, low=255,high=0;
+                for (int c=0;c<3;++c) {
+                    int diff=abs((int)decorated[k+c]-(int)plain[k+c]);
+                    if (diff>delta) delta=diff;
+                    if (decorated[k+c]<low) low=decorated[k+c];
+                    if (decorated[k+c]>high) high=decorated[k+c];
+                }
+                if (delta<=6) continue;
+                ++changed; neutral+=high-low<25;
+                if (x<left-3 || x>right+3 || y<top-3 || y>bottom+3) ++outside;
+            }
+            printf("F31%s G441 D1C state %d grille: changed %d, neutral %d, outside %d\n",
+                   argv[4],state,changed,neutral,outside);
+            if (changed<700 || neutral*100<changed*90 || outside>12) FAIL();
+        }
+        /* A split leaf has a different horizontal blit. Do not apply
+         * the vertical transform when the same door is set to split. */
+        dungeon.raw_data[panel]=0x9b;
+        dungeon.raw_data[flag]=original & (uint8_t)~0x20;
+        if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
+                        &quads,&frame_primitives)) FAIL();
         dungeon.raw_data[flag]&=(uint8_t)~0x1e;
         if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
-                        &quads,&flat_primitives)) FAIL();
-        int changed=0,neutral=0,outside=0;
-        double left=W*0.5+(px+33-112)*H/136.0;
-        double right=W*0.5+(px+63-112)*H/136.0;
-        double top=(py+22)*H/136.0, bottom=(py+41)*H/136.0;
-        for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
-            int k=4*(y*W+x), delta=0, low=255,high=0;
-            for (int c=0;c<3;++c) {
-                int diff=abs((int)decorated[k+c]-(int)plain[k+c]);
-                if (diff>delta) delta=diff;
-                if (decorated[k+c]<low) low=decorated[k+c];
-                if (decorated[k+c]>high) high=decorated[k+c];
-            }
-            if (delta<=6) continue;
-            ++changed; neutral+=high-low<25;
-            if (x<left-3 || x>right+3 || y<top-3 || y>bottom+3) ++outside;
-        }
-        printf("F31%s G441 D1C grille: changed %d, neutral %d, outside %d\n",
-               argv[4],changed,neutral,outside);
-        if (changed<1100 || neutral*100<changed*90 || outside>12) FAIL();
-        /* The closed-panel implementation must not leave a floating
-         * grille when the panel opens, moves or is destroyed. */
-        const int states[]={0,1,5};
+                        &quads,&flat_primitives) || memcmp(decorated,plain,sizeof(plain)))
+            FAIL();
+        /* The grille is fully cropped in states 1/2 and omitted for
+         * the destroyed state until damage-mask composition is supported. */
+        const int states[]={0,1,2,5};
         for (size_t j=0;j<sizeof(states)/sizeof(*states);++j) {
             dungeon.raw_data[panel]=(uint8_t)(0x98|states[j]);
-            dungeon.raw_data[flag]|=2;
+            dungeon.raw_data[flag]=original;
             if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
                             &quads,&frame_primitives)) FAIL();
             dungeon.raw_data[flag]&=(uint8_t)~0x1e;

@@ -10,6 +10,7 @@
 #include "csb_v22_wide_floor_object.h"
 #include "csb_v22_wide_alcove.h"
 #include "csb_v22_wide_door_decor.h"
+#include "csb_v22_door_source.h"
 #include "csb_v22_wide_potion.h"
 #include "csb_v22_wide_floor_ornament.h"
 #include "csb_v22_wide_floor_footprints.h"
@@ -5243,10 +5244,10 @@ static int prepare_wide_wall_decals(
 }
 
 /* F31 F0109 composes the map-local ornament on the native D1 panel
- * before F0111 draws it. The complete closed front panel is the bounded
- * first case here. Its native color 9 is transparent, unlike frame color 10.
- * Moving, split and damaged panels need a jointly clipped/animated layer. */
-static int append_wide_closed_d1_door_ornaments(
+ * before F0111 draws it. Its native color 9 is transparent, unlike
+ * frame color 10. Include the first rising pose that exposes G441.
+ * Split and damaged panels need a jointly clipped/animated layer. */
+static int append_wide_d1_door_ornaments(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
     const uint8_t *graphics, size_t graphics_size, const CSB_V22_WideScene *scene,
@@ -5258,9 +5259,12 @@ static int append_wide_closed_d1_door_ornaments(
     if (!d || !graphics || !profile->fmtowns_layout696_bytes) return -1;
     for (int i=0;i<scene->cells.count;++i) {
         const CSB_V22_WideCell *cell=&scene->cells.cells[i];
+        const int door_state=cell->raw_square&7;
         if (cell->depth!=1 || cell->lateral!=0 ||
-            (cell->raw_square>>5)!=4 || (cell->raw_square&7)!=4 ||
+            (cell->raw_square>>5)!=4 || (door_state!=3 && door_state!=4) ||
             ((cell->raw_square>>3)&1)==(runtime->party_dir&1)) continue;
+        if (door_state==3 && csb_v22_door_vertical_from_dungeon(runtime->dungeon_handle,
+                runtime->current_level,cell->map_x,cell->map_y)!=1) continue;
         CSB_V22_WideDoorDecor decor;
         if (!csb_v22_wide_door_decor_build(d,&scene->cells,i,runtime->current_level,
                 graphics,graphics_size,profile->fmtowns_layout696_bytes,
@@ -5269,11 +5273,15 @@ static int append_wide_closed_d1_door_ornaments(
          * Other ornaments require their own native palette validation. */
         if (!decor.ornament.present || decor.ornament.graphic_index!=441) continue;
         const CSB_V22_DoorDecorRect *r=&decor.ornament;
-        /* Native D1 coordinates are relative to the 96x88 door bitmap.
-         * Clip ornaments that extend beyond the panel, preserving their UVs. */
-        int x0=r->x<0 ? 0 : r->x, y0=r->y<0 ? 0 : r->y;
+        /* F31 F0111's D1 vertical blit uses source rows 21..87
+         * at state 3 and places them at C3790. The closed blit clips
+         * its last two rows. Preserve the ornament's native UVs. */
+        const int source_y=door_state==3 ? 21 : 0;
+        const int visible_h=door_state==3 ? 67 : 86;
+        int x0=r->x<0 ? 0 : r->x, y0=r->y<source_y ? source_y : r->y;
         int x1=r->x+r->width>96 ? 96 : r->x+r->width;
-        int y1=r->y+r->height>88 ? 88 : r->y+r->height;
+        int y1=r->y+r->height>source_y+visible_h ?
+            source_y+visible_h : r->y+r->height;
         if (x1<=x0 || y1<=y0) continue;
         if (count>=CSB_V22_GL_MAX_WALL_DECALS) return -1;
         int key=-r->graphic_index;
@@ -5322,7 +5330,7 @@ static int append_wide_closed_d1_door_ornaments(
             int right=v==1 || v==2, bottom=v>=2;
             int x=right ? x1 : x0, y=bottom ? y1 : y0;
             float nx=2.0f*(float)(px+x)/224.0f-1.0f;
-            float ny=1.0f-2.0f*(float)(py+y)/136.0f;
+            float ny=1.0f-2.0f*(float)(py+y-source_y)/136.0f;
             world->position[v][0]=nx*q/(160.0f/224.0f);
             world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
                 (ny-CSB_V22_PROJECTION_HORIZON)*q/(111.0f/136.0f);
@@ -5712,7 +5720,7 @@ static int draw_wide_contents_internal(
         wall_count = append_wide_front_door_frames(state, profile, runtime,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals, wall_count);
         if (wall_count < 0) return 0;
-        wall_count = append_wide_closed_d1_door_ornaments(state, profile, runtime,
+        wall_count = append_wide_d1_door_ornaments(state, profile, runtime,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals, wall_count);
         if (wall_count < 0) return 0;
         /* Wall Things are handled by F0107/F0115 above. Ordinary walls

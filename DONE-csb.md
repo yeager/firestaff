@@ -23961,3 +23961,18 @@ The MINI map-3 C24 GL test also switches the same panoramic viewport
 from its F0093 red registers to the base palette and back. The image
 changes with the base registers and restores exactly with the source
 registers. This checks live palette refresh on the dragon scene.
+
+## CSB Modern rising D1C grille
+
+F31 F0111's vertical D1 state 3 blit takes source rows 21 through 87
+and places them at C3790. G441's rows 22 through 40 therefore appear
+at destination rows 1 through 19. Modern crops and moves the source
+ornament with that panel. The original-media F31E/J wide GL tests
+compare the same door with and without the ornament in states 4 and 3.
+They also verify that states 0 through 2 and 5, and a split-door pose,
+do not receive the vertical layer.
+
+Software GL and AMD each report 1,440 neutral changed pixels in state
+3 with none outside the projected source rectangle. The state 3 placement follows
+the source blit plan. A live original animation capture remains
+unverified, and split and destruction composition remain unsupported.
