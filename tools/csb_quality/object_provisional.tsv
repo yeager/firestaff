@@ -22,8 +22,8 @@ distant_ashes	3	4	2	2	Granular mound resembles the sprite, with a bright uniform
 distant_axe	3	4	3	3	Split blade and haft are distinct; the head looks thin from the side. Reduced mesh also retains the main outline in the catalog view.
 distant_bones	4	4	2	3	Skull, ribs and limb bones are legible, with very white surfaces. Reduced mesh also retains the main outline in the catalog view.
 distant_bow	3	4	3	3	Curved limbs and string are visible; the grip reads clearly. Reduced mesh also retains the main outline in the catalog view.
-distant_chest.0	2	3	2	2	Latch and metal trim are visible; dark panels obscure wood grain. Reduced mesh also retains the main outline in the catalog view.
-distant_chest.1	2	3	2	2	Mirrored pose retains the latch and trim; dark panels obscure wood grain. Reduced mesh also retains the main outline in the catalog view.
+distant_chest.0	2	3	2	2	The reduced chest uses the corrected brown and gold ramp; fine grain is unresolved.
+distant_chest.1	2	3	2	2	The mirrored reduced chest retains the brown and gold ramp; fine grain is unresolved.
 distant_choker	3	3	2	2	Loop and blue clasp are clear, but the dark band loses detail. Reduced mesh also retains the main outline in the catalog view.
 distant_corbum	3	4	2	2	Bright shards surround the core; highlights remain strongly stylized. Reduced mesh also retains the main outline in the catalog view.
 distant_crossbow	4	4	3	3	Bow, string and stock separate well in both views. Reduced mesh also retains the main outline in the catalog view.
@@ -91,8 +91,8 @@ rope	3	4	2	2	Coiled strands are distinct, but individual fibers are not visible.
 round_shield	3	4	3	3	Rim, wood face and handles are legible from both angles.
 sceptre	3	4	2	2	Gold shaft and blue head match, with limited relief on the shaft.
 serpent_staff	3	4	2	2	Green serpent wraps the staff, with little fine surface variation.
-shared_chest.0	3	3	2	2	Latch and metal trim are visible; dark panels obscure wood grain.
-shared_chest.1	3	3	2	2	Mirrored pose retains the latch and trim; dark panels obscure wood grain.
+shared_chest.0	3	3	2	2	Brown panels and gold trim follow G498 more closely; corner highlights remain angular.
+shared_chest.1	3	3	2	2	The mirrored chest retains brown panels and gold trim; corner highlights remain angular.
 shared_food.29	4	3	2	2	Red fruit has a stem but appears glossy and flattened.
 shared_food.30	4	4	2	2	Corn kernels and green husk are distinct; repeated kernel pattern is regular.
 shared_food.31	4	4	2	2	Brown loaf and pale scoring read clearly; the surface is very smooth.

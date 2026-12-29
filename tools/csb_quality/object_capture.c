@@ -248,6 +248,8 @@ int main(int argc, char **argv)
                 draw.detail_rgba=surface; draw.detail_size=sizeof(surface);
                 draw.width=CSB_V22_CHEST_TEXTURE_WIDTH; draw.height=CSB_V22_CHEST_TEXTURE_HEIGHT;
                 object_metal(o->name,&draw.metallic,&draw.metallic_bands);
+                draw.chest_wood=!strcmp(o->name,"shared_chest") ||
+                                !strcmp(o->name,"distant_chest");
                 /* Fixed emission approximates the viewport's firestaff and
                  * lit torch. The catalog does not add their local lights. */
                 if (!strcmp(o->name,"firestaff") || !strcmp(o->name,"torch_lit")) {

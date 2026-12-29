@@ -243,6 +243,7 @@ static const char scene_fragment_source[] =
     "#else\nuniform int source_mask,actor_detail_mips;\n#endif\n"
     "uniform int floor_normal_filter,ceiling_normal_filter;\n"
     "uniform float material_metallic,emissive_strength,emissive_core; uniform int metallic_bands,emissive_bands;\n"
+    "#ifdef CSB_STRUCTURE\nconst int chest_wood=0;\n#else\nuniform int chest_wood;\n#endif\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering,source_specular_light,source_fog_light;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
@@ -687,6 +688,21 @@ static const char scene_fragment_source[] =
     "rock_project(world_pos,n0,dpdx,dpdy,albedo,n,rock_rough);"
     "detail.a=rock_rough;normal_length=1.0;}"
     "if(rock_surface>=2)golem_project(world_pos,n0,golem_yza,albedo,n,detail.a,normal_length);"
+    /* G498's brown panels are timber. Grain follows each panel's long
+     * axis and is filtered at grazing angles to avoid shimmering. */
+    "if(chest_wood!=0&&metal<0.5){"
+    "bool side=abs(n0.x)>max(abs(n0.z),abs(n0.y));"
+    "bool top=abs(n0.y)>max(abs(n0.z),abs(n0.x));"
+    "float along=side?world_pos.z:world_pos.x;"
+    "float across=top?world_pos.z:world_pos.y;"
+    "float phase=310.0*across+2.8*sin(19.0*along+8.0*across);"
+    "float fade=1.0-smoothstep(0.7,2.4,fwidth(phase));"
+    "float grain=(sin(phase)+0.35*sin(2.1*phase))*fade;"
+    "albedo*=1.0+0.055*grain;"
+    "detail.a=clamp(detail.a+0.035*grain,0.08,1.0);"
+    "vec3 axis=top?vec3(0,0,1):vec3(0,1,0);"
+    "axis-=n0*dot(axis,n0);"
+    "n=normalize(n+axis*(0.045*grain));}\n"
     /* ORM/actor detail alpha is perceptual roughness. Metalness changes
      * the diffuse/F0 split, not the authored microfacet distribution. */
     "float rough=clamp(detail.a,0.08,1.0);"
@@ -3375,6 +3391,7 @@ static int draw_internal(
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         if (!actor->packet || !actor->rgba || !isfinite(actor->metallic) ||
             actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 15u ||
+            (actor->chest_wood != 0 && actor->chest_wood != 1) ||
             actor->emissive_bands > 15u || !isfinite(actor->emissive_strength) ||
             actor->emissive_strength < 0 || actor->emissive_strength > 16 ||
             !isfinite(actor->emissive_core) || actor->emissive_core < 0 ||
@@ -3680,6 +3697,8 @@ static int draw_internal(
                                    sizeof(actor->body_shadow_subject));
             signature = hash_bytes(signature, &actor->metallic_bands,
                                    sizeof(actor->metallic_bands));
+            signature = hash_bytes(signature, &actor->chest_wood,
+                                   sizeof(actor->chest_wood));
             signature = hash_bytes(signature, &actor->emissive_bands,
                                    sizeof(actor->emissive_bands));
             signature = hash_bytes(signature, &actor->emissive_core,
@@ -3883,6 +3902,7 @@ static int draw_internal(
     glUniform1ui(glGetUniformLocation(program, "receiver_shadow_bit"), 0);
     glUniform1ui(glGetUniformLocation(program, "receiver_key_bits"), 0);
     glUniform1i(glGetUniformLocation(program, "rock_surface"), 0);
+    glUniform1i(glGetUniformLocation(program, "chest_wood"), 0);
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, planar_pass ? 0 : state->planar_color);
     glUniform1i(glGetUniformLocation(program, "planar_map"), 9);
@@ -4200,6 +4220,8 @@ static int draw_internal(
         }
         glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"),
                     actor->rock_surface);
+        glUniform1i(glGetUniformLocation(state->scene_program, "chest_wood"),
+                    actor->chest_wood);
         if (actor->rock_surface) {
             glUniform2fv(glGetUniformLocation(state->scene_program, "rock_origin"),
                          1, actor->rock_origin);
@@ -4301,6 +4323,7 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "deformation_motion"), 0);
     glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
+    glUniform1i(glGetUniformLocation(state->scene_program, "chest_wood"), 0);
     /* The F0133 field is a transparent overlay above the scene. The
      * Modern plane is depth-tested after opaque actors and never writes
      * depth. Mirrored passes omit it to avoid unsupported transparency. */

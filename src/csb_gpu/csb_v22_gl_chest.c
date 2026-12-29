@@ -24,8 +24,12 @@ int csb_v22_shared_chest_build(int mirror, float *vertices, size_t capacity,
         out[0] = (mirror ? -v->x : v->x) * scale;
         out[1] = v->y * scale;
         out[2] = v->z * scale;
-        out[3] = (0.5f + 126.0f*luminance) / 128.0f;
-        out[4] = (0.5f + 62.0f*fminf(1, fmaxf(0, s->roughness))) / 64.0f;
+        /* The shared asset stores linear color. Lift its dark wood values
+         * into the F31 brown range before sampling the CSB palette ramp. */
+        float value = sqrtf(luminance);
+        float roughness = 0.72f - 0.37f*fminf(1, fmaxf(0, (value-0.50f)*4.0f));
+        out[3] = (0.5f + 126.0f*value) / 128.0f;
+        out[4] = (0.5f + 62.0f*roughness) / 64.0f;
         out[5] = mirror ? -v->nx : v->nx;
         out[6] = v->ny;
         out[7] = v->nz;
@@ -67,9 +71,9 @@ typedef struct { float x, y, z; } Point;
 int csb_v22_distant_chest_build(int mirror, float *vertices, size_t capacity,
                                 int *vertex_count)
 {
-    /* Sample the same luminance and roughness ramp as the shared mesh. */
-    static const float uv[][2] = {{0.13f,0.42f}, {0.01f,0.36f},
-                                  {0.51f,0.24f}, {0.79f,0.14f}};
+    /* Match the lifted wood and gold ramp of the close mesh. */
+    static const float uv[][2] = {{0.36f,0.71f}, {0.10f,0.71f},
+                                  {0.71f,0.42f}, {0.89f,0.36f}};
     size_t faces = sizeof(chest_far_faces)/sizeof(chest_far_faces[0]);
     if (!vertices || !vertex_count || (mirror != 0 && mirror != 1) ||
         capacity < faces*24u) return 0;

@@ -3004,7 +3004,10 @@ static int prepare_scene_actors(
                 draws[count].texture_id = state->chest_texture_id;
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = 0.25f;
+                /* G498 has brown panels and bright gold fittings. The
+                 * upper half of the source color ramp represents metal. */
+                draws[count].metallic_bands = 12u;
+                draws[count].chest_wood = 1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;

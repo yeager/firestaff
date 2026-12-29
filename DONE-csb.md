@@ -24448,3 +24448,17 @@ neutral wrap and separate flame emission.
 The focused original-media test checks both sprites and the DAC colors
 in F31E/J. Controlled GL catalog views confirm the color correction.
 Natural placement and close-up material review remain open.
+
+
+## CSB Modern chest surface
+
+The shared chest geometry now samples a lifted CSB color ramp matching
+the brown panels and gold fittings of F31 G498. The renderer projects
+filtered timber grain on nonmetallic regions and varies roughness.
+The distant mesh uses the corresponding material ranges.
+
+F31E/J checks verified the sprite inks, DAC palette and material ranges.
+The GL probe verified the grain projection and invalid-input rejection.
+The shared-item and wide viewport tests passed. All 363 controlled
+catalog images matched across editions. Angular highlights and natural
+gameplay appearance remain open for review.

@@ -83,6 +83,8 @@ typedef struct CSB_V22_GLActorDraw {
      * UVs or topology changes, even if the vertex count stays the same.
      * Zero retains rigid motion and existing indexed submission behavior. */
     uint64_t deformation_id;
+    /* Project subtle timber grain onto the chest's nonmetallic surfaces. */
+    int chest_wood;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains

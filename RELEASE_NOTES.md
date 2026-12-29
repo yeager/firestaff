@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern restores the chest’s brown timber and gold fittings with filtered wood grain.
+
 - CSB Modern restores the neutral Boulder and brown torch shaft from the F31 palette.
 
 - CSB Modern adds separate bark and canopy relief to the Screamer.

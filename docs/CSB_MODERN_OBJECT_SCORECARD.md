@@ -141,6 +141,21 @@ palette against the generated textures. Controlled software GL catalog
 captures show the corrected colors in both poses. This does not establish
 natural placement, close-up quality, or a final visual score.
 
+## Chest material refresh
+
+G498 uses brown panel inks and bright gold fittings. The shared mesh's
+linear color values now sample the CSB palette ramp with a lifted wood
+response. The upper ramp uses metallic shading, while the wood receives
+filtered, world-space grain and roughness variation. The reduced mesh
+uses the same color and roughness ranges.
+
+The focused original-media test checks G498, the F31E/J DAC palette and
+the generated wood and gold ranges. The GL probe checks the grain
+projection and rejects invalid settings. Both editions passed. All
+363 controlled object captures matched between editions on the local
+software GL setup. The chest still shows angular corner highlights
+and needs close inspection in natural gameplay.
+
 ## Baseline
 
 | Packet | Triangles | Flat or degenerate | UV outside | Nonunit | Misaligned | Unpaired uses | Measured /40 | Visual /60 | Total /100 |

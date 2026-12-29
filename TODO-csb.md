@@ -5833,3 +5833,7 @@ references and C26 has only a front view. Track the source coverage in
 - Review the corrected Boulder and torch materials in natural gameplay
   under multiple lights and at close range. Their catalog scores remain
   provisional.
+
+
+- Review the chest's angular corner highlights and timber grain at
+  natural gameplay distances and under changing light.

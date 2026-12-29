@@ -261,7 +261,8 @@ static void object_metal(const char *name, float *uniform, unsigned *bands)
         if (!strcmp(name,map[i].name)) { *bands=map[i].bits; return; }
     if (!strcmp(name,"key")) *uniform=0.75f;
     else if (!strcmp(name,"mail_aketon") || !strcmp(name,"f31_coin")) *uniform=0.8f;
-    else if (!strcmp(name,"shared_chest") || !strcmp(name,"chest")) *uniform=0.25f;
+    else if (!strcmp(name,"shared_chest") || !strcmp(name,"chest") ||
+             !strcmp(name,"distant_chest")) *bands=12u;
     else if (!strcmp(name,"shared_gem") || !strcmp(name,"gem") ||
              !strcmp(name,"stone_club")) *uniform=0.05f;
 }
