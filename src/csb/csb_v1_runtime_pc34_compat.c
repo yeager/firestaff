@@ -18340,7 +18340,8 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
     int map_y,
     int cell,
     int object_type_override,
-    uint16_t *leader_hand_thing)
+    uint16_t *leader_hand_thing,
+    int after_mirror_ordinal)
 {
     CSB_V1_DungeonData *dungeon;
     int raw_square;
@@ -18433,6 +18434,18 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
         next_thing = (int)csb_v1_runtime_read_u16(record);
         sensor_cell = csb_v1_teleporter_rotation_thing_cell_pc34_compat(
             (uint16_t)thing);
+        /* F0275 resumes its source list after synchronous F0280. The
+         * candidate was already published by the caller; never replay an
+         * earlier sensor under the newly established leader. */
+        if (after_mirror_ordinal >= 0) {
+            type_data = csb_v1_runtime_read_u16(record + 2);
+            if (sensor_cell == (cell & 3) && (type_data & 0x7Fu) == 127u &&
+                (type_data >> 7) == (unsigned)after_mirror_ordinal)
+                after_mirror_ordinal = -1;
+            previous_thing = thing;
+            thing = next_thing;
+            continue;
+        }
         if (sensor_cell != (cell & 3)) {
             previous_thing = thing;
             thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
@@ -18782,7 +18795,8 @@ int csb_v1_runtime_trigger_wall_ornament_click(
         map_y,
         cell,
         object_type,
-        NULL);
+        NULL,
+        -1);
 }
 
 int csb_v1_runtime_trigger_wall_ornament_click_ex(
@@ -18798,7 +18812,29 @@ int csb_v1_runtime_trigger_wall_ornament_click_ex(
         map_y,
         cell,
         -1,
-        leader_hand_thing);
+        leader_hand_thing,
+        -1);
+}
+
+int csb_v1_runtime_resume_front_mirror_wall_click_pc34(
+    CSB_V1_RuntimeProfile *profile, int mirror_ordinal)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    int direction, triggered;
+    if (!profile || !profile->party_state_valid || profile->leader_index < 0 ||
+        mirror_ordinal < 0 || !profile->dungeon_handle ||
+        csb_v1_dungeon_get_current() != profile->dungeon_handle ||
+        csb_v1_dungeon_get_current_level() != profile->current_level)
+        return 0;
+    direction = profile->party_dir & 3;
+    triggered = csb_v1_runtime_trigger_wall_ornament_click_core(
+        profile, profile->party_x + dx[direction], profile->party_y + dy[direction],
+        (direction + 2) & 3, -1, &profile->party_state.LeaderHandThing,
+        mirror_ordinal);
+    if (profile->csbwin_gameblock2_summary_valid)
+        profile->csbwin_object_in_hand = profile->party_state.LeaderHandThing;
+    return triggered;
 }
 
 int csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
@@ -18822,7 +18858,7 @@ int csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
         map_y,
         cell,
         -1,
-        &profile->party_state.LeaderHandThing);
+        &profile->party_state.LeaderHandThing, -1);
     if (profile->csbwin_gameblock2_summary_valid) {
         profile->csbwin_object_in_hand = profile->party_state.LeaderHandThing;
     }

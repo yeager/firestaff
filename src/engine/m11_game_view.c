@@ -65961,6 +65961,14 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
     if (m11_front_cell_mirror_ordinal(state) >= 0 &&
         m11_front_mirror_hit_test(state, localX, localY, &mirrorOrdinal) &&
         m11_select_mirror_candidate_by_ordinal(state, mirrorOrdinal)) {
+        /* F0275 continues after F0280. The first recruit establishes G0411,
+         * so later same-cell wall sensors can now trigger. */
+        CSB_V1_BootProfile *boot = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (csb_v1_runtime_resume_front_mirror_wall_click_pc34(
+                &boot->runtime, mirrorOrdinal) > 0) {
+            m11_sync_csb_state_from_boot_profile(state, boot);
+            return M11_GameView_AdvanceIdleTick(state);
+        }
         return M11_GAME_INPUT_REDRAW;
     }
     const int atari_frame_owned = atariSt &&

@@ -21711,6 +21711,11 @@ if(BUILD_TESTING)
         else()
             set(_csb_data_dir CJDATA)
         endif()
+        add_test(NAME csb_f0275_mirror_wall_click_original_${_edition}
+            COMMAND test_csb_v1_runtime_tick_accumulator --original-mirror-wall-click
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_csb_data_dir}/DUNGEON.DAT")
+        set_tests_properties(csb_f0275_mirror_wall_click_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77 LABELS "csb;original_media")
         add_test(NAME csb_f0319_inventory_owner_original_${_edition}
             COMMAND test_csb_v1_runtime_tick_accumulator --original-f0319-inventory-owner
             "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_csb_data_dir}/DUNGEON.DAT")

@@ -40,3 +40,19 @@ long-route captures that include a CSB Grey Lord encounter, ZOKATHRA cast,
 teleporter traversal, save/cold-resume, and end-game transition. Those captures
 must be derived from real media; no synthetic campaign data can earn the
 remaining parity credit.
+
+### F0275 champion mirror followed by a wall sensor
+
+ReDMCSB MOVESENS.C F0275 continues its sensor list after calling
+REVIVE.C F0280 for C127. F0280 sets the first leader before returning,
+so a following C001 on the same cell can trigger even on the first recruit.
+The M11 CSB mirror route now resumes the live wall-sensor pass after the
+selected C127 and advances the source tick when a later sensor triggers.
+
+The original FM Towns F31E and F31J full DUNGEON.DAT files each contain
+six C127/C001 same-cell pairs. The focused original-media test checks two
+pairs, including distinct remote door targets, no-leader and wrong-ordinal
+rejection, one-shot disabling, and no repeated C001 effect. The test controls
+the post-F0280 leader state; it does not establish a complete live UI
+recruitment or emulator timing comparison. Other editions and arbitrary
+modified sensor chains remain outside this regression.

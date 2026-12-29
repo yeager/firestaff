@@ -13,6 +13,7 @@
  */
 
 #include "csb_v1_runtime_pc34_compat.h"
+#include "asset_find_by_hash.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_boot.h"
@@ -30816,8 +30817,92 @@ fail:
     return 1;
 }
 
+/* Original F31 full dungeon, not MINI. F0275 walks C127 then C001;
+ * F0280 establishes the first leader before the latter is evaluated. */
+static int test_original_mirror_following_wall_click(const char *path)
+{
+    static const int walls[2][4] = { {0, 8, 3, 1}, {1, 12, 0, 2} };
+    CSB_V1_DungeonData d = {0};
+    CSB_V1_RuntimeProfile p;
+    int ok = 0, initialized = 0;
+    FILE *source = fopen(path, "rb");
+    if (!source) return 77;
+    fclose(source);
+    if (!asset_file_matches_md5(path, "83c56cf1b779e7460a55c9299ebeb04b") &&
+        !asset_file_matches_md5(path, "7ca51c17ef8bd542ca5f0273672ec1a5"))
+        return 1;
+    if (csb_v1_dungeon_load_from_file(&d, path) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(0);
+    csb_v1_runtime_init(&p, NULL);
+    initialized = 1;
+    p.dungeon_handle = &d;
+    p.current_level = 0;
+    for (int i = 0; i < 2; ++i) {
+        int x = walls[i][0], y = walls[i][1], dir = walls[i][2];
+        int cell = walls[i][3], first, next, type, size, ordinal, event;
+        const uint8_t *mirror, *click;
+        first = csb_v1_dungeon_get_first_thing(&d, 0, x, y);
+        if (first < 0 || ((first >> 14) & 3) != cell) goto done;
+        mirror = csb_v1_dungeon_get_thing_record(&d, (uint16_t)first,
+                                                &type, NULL, &size);
+        if (!mirror || type != 3 || size < 8 ||
+            (test_get_le16(mirror, 2) & 127u) != 127u) goto done;
+        ordinal = test_get_le16(mirror, 2) >> 7;
+        next = test_get_le16(mirror, 0);
+        if (((next >> 14) & 3) != cell) goto done;
+        click = csb_v1_dungeon_get_thing_record(&d, (uint16_t)next,
+                                               &type, NULL, &size);
+        if (!click || type != 3 || size < 8 ||
+            (test_get_le16(click, 2) & 127u) != 1u ||
+            test_get_le16(click, 4) != 0x108cu) goto done;
+        p.party_dir = dir;
+        p.party_x = x + (dir == 3);
+        p.party_y = y + (dir == 0);
+        p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.leader_index = p.party_state.LeaderIndex = -1;
+        p.party_state.LeaderHandThing = THING_NONE;
+        if (csb_v1_runtime_resume_front_mirror_wall_click_pc34(&p, ordinal) ||
+            (test_get_le16(click, 2) & 127u) != 1u) goto done;
+        /* Publish the F0280 first leader, then resume after its sensor. */
+        p.leader_index = p.party_state.LeaderIndex = 0;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        if (csb_v1_runtime_resume_front_mirror_wall_click_pc34(&p, ordinal + 1) ||
+            (test_get_le16(click, 2) & 127u) != 1u ||
+            !csb_v1_runtime_resume_front_mirror_wall_click_pc34(&p, ordinal) ||
+            (test_get_le16(click, 2) & 127u) != 0u) goto done;
+        event = -1;
+        for (int n = 0; n < p.timeline_queue.eventCount; ++n) {
+            int k = p.timeline_queue.timeline[n];
+            if (p.timeline_queue.events[k].type == DM1_EVENT_DOOR &&
+                p.timeline_queue.events[k].b_mapX == (i ? 19 : 1) &&
+                p.timeline_queue.events[k].b_mapY == (i ? 2 : 14)) event = k;
+        }
+        if (event < 0 || p.timeline_queue.events[event].b_mapX != (i ? 19 : 1) ||
+            p.timeline_queue.events[event].b_mapY != (i ? 2 : 14) ||
+            p.timeline_queue.events[event].c_effect != DM1_EFFECT_CLEAR ||
+            csb_v1_runtime_resume_front_mirror_wall_click_pc34(&p, ordinal))
+            goto done;
+    }
+    ok = 1;
+done:
+    if (initialized) {
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+        csb_v1_dungeon_unload();
+    }
+    csb_v1_dungeon_free(&d);
+    printf("F31 F0275 C127/C001 ordered click: %s\n", ok ? "PASS" : "FAIL");
+    return !ok;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-mirror-wall-click") == 0)
+        return test_original_mirror_following_wall_click(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-torch-charge-boundary") == 0)
         return test_original_torch_charge_boundary(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-action-light-palette") == 0)

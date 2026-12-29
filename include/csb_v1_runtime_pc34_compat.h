@@ -2635,6 +2635,11 @@ int csb_v1_runtime_trigger_wall_ornament_click_ex(
     int cell,
     uint16_t *leader_hand_thing);
 
+/* Continue F0275 after the C127 whose F0280 candidate was just added.
+ * Returns whether a subsequent same-cell sensor triggered. */
+int csb_v1_runtime_resume_front_mirror_wall_click_pc34(
+    CSB_V1_RuntimeProfile *profile, int mirror_ordinal);
+
 /* Runtime-owned variant: reads/writes CSB_V1_PartyState.LeaderHandThing
  * instead of requiring the caller to carry a transient hand copy. */
 int csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
