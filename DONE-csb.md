@@ -21696,6 +21696,9 @@ the native probe. Its observation route dispatched all eight commands
 and checked that the two wall attempts left the party unchanged. All
 274,176 viewport pixels per edition matched, with no nonuniform scaled
 blocks. Other rejection causes and movement timing remain unverified.
+The original-media CTest checks the observed pose and indexed viewport
+digest for both editions, and confirms that strict mode rejects the
+same blocked commands without writing a viewport.
 
 ## CSB F0349 food swallow without a mouth clock
 
