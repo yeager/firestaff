@@ -1,4 +1,4 @@
-/* Synthetic static import exercises the real CPU and optional GL rasterizers. */
+/* Production static imports exercise the real CPU and optional GL rasterizers. */
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_source_occlusion.h"
@@ -44,25 +44,6 @@ static unsigned halterMirror,halterTilt;
 #endif
 #ifdef DM1_ITEM_KEY_TEST
 static unsigned keySubtype=9,keyMirror;
-#endif
-#if !defined(DM1_ITEM_KEY_TEST) && !defined(DM1_ITEM_HALTER_TEST) && !defined(DM1_ITEM_SHIELD_TEST) && !defined(DM1_ITEM_CROWN_TEST) && !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST) && !defined(DM1_ITEM_HELMET_TEST) && !defined(DM1_ITEM_JERKIN_TEST) && !defined(DM1_ITEM_CUIRASS_TEST) && !defined(DM1_ITEM_GREAVES_TEST) && !defined(DM1_ITEM_MAIL_TEST) && !defined(DM1_ITEM_ROBE_TEST) && !defined(DM1_ITEM_BOULDER_TEST)
-static const DM1ModernCreatureMesh mesh={
-  5,18,{
-   {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
-   { 0.6f,0,-0.6f,0,1,0,1,0,0.5f,0},
-   { 0.6f,0, 0.6f,0,1,0,1,1,0.5f,0},
-   {-0.6f,0, 0.6f,0,1,0,0,1,0.5f,0},
-   {0,1.8f,0,0,1,0,0.5f,0.5f,0.5f,0}},
-  {0,1,4,1,2,4,2,3,4,3,0,4,0,3,2,0,2,1}
-};
-static const DM1ModernCreatureMaterial materials[]={{{0.6f,0.2f,0.1f},0.5f,0.2f,{0,0,0}}};
-static const DM1ModernCreatureSurface surfaces[]={
- {0,0,0.5f,0.2f,{0.6f,0.2f,0.1f}}};
-static const uint16_t corners[18]={0};
-static const DM1ModernItemImport asset={&mesh,materials,surfaces,corners,1,1};
-/* Test-only catalog. Production links the separate empty catalog. */
-const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype)
-{return type==5&&subtype==5?&asset:NULL;}
 #endif
 static Dm1ModernScene scene;
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
@@ -304,7 +285,7 @@ static int render(int clipped,unsigned *coverage)
  camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
  camera.fieldOfViewRadians=1.1f;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
- p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
+ p.sourceItemMesh=1;p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=16;p.sourceItemFacing=1;
 #ifdef DM1_ITEM_KEY_TEST
  p.sourceItemType=THING_TYPE_JUNK;p.sourceItemSubtype=keySubtype;p.sourceItemFacing=3;
  p.sourceItemMirror=keyMirror;
@@ -1069,7 +1050,7 @@ int main(void)
 #elif defined(DM1_ITEM_CHEST_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_CONTAINER,0))||
 #else
- if(!dm1_modern_item_import_valid(&asset)||
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
 #endif
     dm1_modern_item_import_valid(NULL)||
     dm1_modern_item_import(5,6)||!render(0,&full)||!render(1,&clipped)||
