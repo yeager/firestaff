@@ -23546,3 +23546,12 @@ The original F31E/J wall-contact GL test passes 48 source views and
 GL test also passes on both. This is a Modern ambient approximation.
 The mask cannot exclude all projection and occlusion errors, and
 natural movement and full direct-shadow contrast remain unverified.
+
+## CSB F0267 centered pain rat
+
+A centered C04 with an empty Slot now drops F0186/G0250's mandatory
+and optional shanks on an excluded-map hop. The runtime preflights two
+C10 records. Original F31E/J MINI tests cover both outcomes, RNG,
+event retirement and guarded failures. The previous runtime fails both
+focused checks. The full local accumulator passes. Other layouts and
+natural timing remain open.

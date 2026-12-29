@@ -142,3 +142,11 @@ C10 records. The original F31E/J MINI test moves the map-4 worm at
 conditional random cell selection, item order, RNG and event retirement.
 Exhausted junk, a centered encoding and late insertion failure preserve
 the group and RNG. Other layouts and natural timing remain open.
+
+F0186/G0250 specifies one mandatory and one optional drumstick shank
+for C04. F0267 now accepts one centered C04 with an empty Slot and two
+free C10 records. The original F31E/J MINI test moves the map-1 group
+at (6,18) to the map-7 C01 leading to map 6. It verifies both optional
+outcomes, random cells, RNG and event retirement. Exhausted junk,
+unsupported cell layout and late insertion failure preserve the group
+and RNG. Other layouts and natural timing remain open.

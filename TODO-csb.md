@@ -5689,3 +5689,8 @@ exhausted-pool reclamation remain outside the bounded path.
 
 Other C15 layouts, carried possessions, natural excluded-map timing and
 exhausted-pool reclamation remain outside the bounded path.
+
+## CSB F0267 pain rat follow-up
+
+Other C04 layouts, carried possessions, natural excluded-map timing and
+exhausted-pool reclamation remain outside the bounded path.

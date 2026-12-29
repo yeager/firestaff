@@ -8804,7 +8804,8 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             creature_profile &&
             (!(creature_profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
              creature_type == 6 || creature_type == 9 || creature_type == 12 ||
-             creature_type == 18 || creature_type == 24 || creature_type == 7 || creature_type == 15) &&
+             creature_type == 18 || creature_type == 24 || creature_type == 7 || creature_type == 15 ||
+             creature_type == 4) &&
             !csb_v1_runtime_creature_is_allowed_on_map(
                 dungeon, creature_type, teleporter.target_map_index)) {
             int first = csb_v1_dungeon_get_first_thing(
@@ -15312,6 +15313,13 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
     /* GROUP.C F0186:597-603, 610-643 gives each screamer one
      * mandatory and one optional junk drop. F0188:716-723 visits
      * creatures in descending order before the Slot chain. */
+    if (group[4] == 4) {
+        /* GROUP.C F0186:599-601 / DUNGEON.C G0250: one
+         * mandatory drumstick shank and one optional shank. */
+        if (slot != THING_ENDOFLIST || group[5] != 0xff ||
+            ((csb_v1_runtime_read_u16(group + 14) >> 5) & 3u) != 0 ||
+            !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 10, 2)) return 0;
+    }
     if (group[4] == 15) {
         /* GROUP.C F0186:602-605 / DUNGEON.C G0252: one
          * mandatory worm round and two optional rounds. */
@@ -15376,7 +15384,7 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
             return 0;
         slot = csb_v1_runtime_read_u16(object);
     }
-    if (!count && group[4] != 6 && group[4] != 9 && group[4] != 12 && group[4] != 18 && group[4] != 24 && group[4] != 7 && group[4] != 15) return 0;
+    if (!count && group[4] != 6 && group[4] != 9 && group[4] != 12 && group[4] != 18 && group[4] != 24 && group[4] != 7 && group[4] != 15 && group[4] != 4) return 0;
     if (!profile->csbwin_random_seed_valid ||
         !csb_v1_runtime_begin_f0190_death_transaction(profile, dungeon, &transaction))
         return 0;
