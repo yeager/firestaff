@@ -72,3 +72,12 @@ checks both optional outcomes, cell and RNG order, deletion, event
 retirement, and rollback on invalid destination insertion. Multi-creature
 groups, carried items on a fixed-drop creature, and exhausted pools are
 rejected. Other fixed-drop types and natural timing remain open.
+
+The same route now admits two noncentered C06 screamers with an empty
+Slot. F0188 processes the higher creature index first, using the F0262
+rotated cells. The runtime requires four free C10 records before starting
+to avoid reclaiming live records. The existing original F31E/J
+`--original-f0267-fixed-screamer` check also moves the map-7 pair from
+(21,20) to the C01 approach. It verifies the packed rotation, conditional
+cell and optional-drop RNG order, linked drops and event retirement.
+Larger groups and carried objects on fixed-drop creatures remain guarded.
