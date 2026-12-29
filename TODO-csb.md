@@ -5644,3 +5644,9 @@ side crop remains darker than the source and D3 faces have mixed errors.
 Verify other fixed-drop creatures, noncentered or multiple golems,
 and combined fixed and carried possessions on excluded-map hops.
 Natural timing and exhausted-pool reclamation remain unverified.
+
+## CSB F0267 skeleton follow-up
+
+Other skeleton layouts, combined fixed and carried possessions, and
+natural excluded-map timing remain unverified. Exhausted-pool
+reclamation is outside the bounded path.

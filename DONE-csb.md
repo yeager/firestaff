@@ -23342,3 +23342,14 @@ regions at standard and 32:9 widths. On AMD, D2 matched 177/182 and
 within a five-pixel search radius. The test checks colour-region
 proximity, with texture and lighting remaining approximate. Natural
 stair transitions and upper-level continuity remain unverified.
+
+## CSB F0267 centered skeleton drops
+
+A single centered C12 with an empty Slot now drops its mandatory
+falchion and wooden shield on an excluded-map hop. F0186/G0245 supplies
+the items, and both pools are checked before the transaction. Original
+F31E/J MINI checks pass for the linked items, random cells, RNG and
+event retirement, plus exhausted-shield, invalid-cell and insertion
+failure guards. The previous runtime fails both editions' focused
+checks. The full local accumulator passes. Other skeleton layouts and
+natural timing remain open.

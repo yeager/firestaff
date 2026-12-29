@@ -98,3 +98,12 @@ club, random cell, RNG state and event retirement. It also checks
 exhausted weapons, an unsupported cell encoding and failed destination
 insertion. Those paths preserve the group and RNG. Other golem layouts,
 carried possessions and naturally timed crossings remain unverified.
+
+F0186/G0245 specifies a falchion and wooden shield for C12 skeletons.
+The bounded F0267 path now accepts one centered skeleton with an empty
+Slot and one free record in each of the C05 and C06 pools. The original
+F31E/J MINI test moves the map-3 skeleton to the map-7 C01 leading to
+map 6. It verifies both linked items, their random cells and RNG state,
+and event retirement. An exhausted shield pool, invalid cell layout and
+late destination insertion failure preserve the group and RNG. Other
+skeleton layouts and carried possessions remain unverified.
