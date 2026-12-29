@@ -5502,3 +5502,10 @@ conversion before the interface action table. The PC source-table test
 checks all indices at each distance and light level, including the
 graphics-set conversion rows present in the DOS data. The focused door and
 lighting selection passed 21/21 tests locally.
+
+Native C4 door panels now apply the source distance and graphics-set
+conversion before the interface light mapping. The DOS source-table test
+covers 16 local entries at four distances and six light levels, including
+a graphics set with conversion rows. The expanded 21-test selection passed.
+When a live light receipt is absent, native panels retain the existing
+base-palette path.

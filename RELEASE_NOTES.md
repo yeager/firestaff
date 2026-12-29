@@ -11329,3 +11329,6 @@ through $D1F6. Interactive native movement remains under verification.
 Direct-color door panels and side frames now use the source palette mapping
 for all 256 indices, including graphics-set conversions and distance light.
 Matched DOS moving-view comparisons remain outstanding.
+
+DM2 native 16-color door panels also use distance lighting and the selected
+graphics-set conversion when a live light receipt is available.

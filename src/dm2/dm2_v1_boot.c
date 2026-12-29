@@ -8662,20 +8662,31 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
             ++transformed;
             continue;
         }
-        if (command->kind != DM2_V1_GDAT_DOOR_PANEL ||
-            command->light_palette == 0u) {
+        if (command->kind != DM2_V1_GDAT_DOOR_PANEL) {
             continue;
         }
+        /* Native and retried IMG3 panels both pass the selected distance
+         * to QUERY_TEMP_PICST. Convert palette entries before lighting;
+         * the transparent source pixel is tested during the blit. */
+        DM2_V1_BootGraphicsDat *gfx = (DM2_V1_BootGraphicsDat *)profile->graphics_dat;
+        size_t conversion_size = 0u;
+        const uint8_t *conversion = dm2_v1_asset_load_typed_sized(&gfx->loader,
+            DM2_GDAT_CATEGORY_GRAPHICSSET, command->graphicsset_index,
+            DM2_GDAT_ENTRY_TYPE_RAW7, command->draw_distance, &conversion_size);
+        if (conversion && conversion_size != 256u) return 0;
+        if (conversion) {
+            for (unsigned p = 0u; p < 16u; ++p)
+                command->palette16[p] = conversion[command->palette16[p]];
+        }
         if (!dm2_v1_gdat_door_light_palette_darkness(
-                c_light_parameter, command->light_palette, &darkness) ||
-            (!table_loaded &&
+                c_light_parameter, command->draw_distance, &darkness) ||
+            (darkness && !table_loaded &&
              !dm2_v1_boot_interface_action_table(profile, &table)) ||
-            !dm2_v1_interface_action_table_remap_palette(
-                &table, command->palette16, 16u, darkness,
-                command->color_key, -1)) {
+            (darkness && !dm2_v1_interface_action_table_remap_palette(
+                &table, command->palette16, 16u, darkness, -1, -1))) {
             return 0;
         }
-        table_loaded = 1;
+        if (darkness) table_loaded = 1;
         for (size_t p = 0u; p < sizeof(command->palette16); ++p) {
             hash = dm2_v1_boot_packaged_capture_hash_step(
                 hash, command->palette16[p]);
@@ -8684,7 +8695,7 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
         hash = dm2_v1_boot_packaged_capture_hash_step(
             2166136261u, c_light_receipt_hash);
         hash = dm2_v1_boot_packaged_capture_hash_step(
-            hash, command->light_palette);
+            hash, command->draw_distance);
         hash = dm2_v1_boot_packaged_capture_hash_step(
             hash, c_light_parameter);
         hash = dm2_v1_boot_packaged_capture_hash_step(hash, darkness);

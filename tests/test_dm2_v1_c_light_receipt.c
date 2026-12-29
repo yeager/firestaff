@@ -575,7 +575,7 @@ static int source_scene_palette(const DM2_V1_AssetLoader *loader,
     (void)loader;
     (void)style;
     (void)field;
-    if (!table || !table->valid || table->tail_size < 512u || light > 50u)
+    if (!table || !table->valid || table->tail_size < 512u || light > 64u)
         return 0;
     for (unsigned i = 0u; i < 16u; ++i) {
         unsigned color = palette[i];
@@ -741,6 +741,37 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
                 direct_ok = 0;
         }
         CHECK("PC C8 door lighting uses all 256 source indices at each distance", direct_ok);
+        int local_ok = 1;
+        for (unsigned distance = 0u; local_ok && distance < 4u; ++distance)
+        for (unsigned style = 1u; local_ok && style <= 5u; style += 4u)
+        for (unsigned light = 0u; local_ok && light <= 50u; light += 10u) {
+            DM2_V1_GdatDoorOverlayM11CommandPlan doors = {0};
+            uint8_t expected[16];
+            size_t size = 0u;
+            const uint8_t *conversion = dm2_v1_asset_load_typed_sized(loader,
+                DM2_GDAT_CATEGORY_GRAPHICSSET, (int)style,
+                DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance, &size);
+            unsigned darkness = 64u - ((64u - distance_darkness[distance]) *
+                                        (64u - light) / 64u);
+            if ((style == 5u && distance && (!conversion || size != 256u)) ||
+                (conversion && size != 256u)) { local_ok = 0; break; }
+            doors.command_count = 1u;
+            doors.commands[0].kind = DM2_V1_GDAT_DOOR_PANEL;
+            doors.commands[0].graphicsset_index = (uint8_t)style;
+            doors.commands[0].draw_distance = (uint8_t)distance;
+            for (unsigned p = 0u; p < 16u; ++p) {
+                doors.commands[0].palette16[p] = (uint8_t)(p * 17u);
+                expected[p] = conversion ? conversion[p * 17u] : (uint8_t)(p * 17u);
+            }
+            if (!source_scene_palette(loader, &table, (int)style, 0,
+                                      darkness, expected) ||
+                !dm2_v1_gdat_door_overlay_m11_command_plan_refresh_hash(&doors) ||
+                !dm2_v1_boot_gdat_door_overlay_apply_light_palette(
+                    profile, (uint8_t)light, 0x55463443u, &doors) ||
+                memcmp(expected, doors.commands[0].palette16, sizeof(expected)))
+                local_ok = 0;
+        }
+        CHECK("PC C4 door palettes convert and light at every distance", local_ok);
     }
 }
 
