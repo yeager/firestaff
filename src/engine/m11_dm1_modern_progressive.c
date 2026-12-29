@@ -3085,6 +3085,18 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     if(type!=THING_TYPE_JUNK||subtype!=0u)direction=0;
     for(unsigned i=0;i<16;i++)
         if(cache[i].asset==asset&&cache[i].compassDirection==direction)return cache+i;
+    /* Status hands can miss the cache while the dungeon frame is live.
+     * Keep its depth, material IDs, HDR and lateral scene intact. */
+    static Dm1ModernScene iconScene;
+    void *temporary=NULL;
+    if(!scene){
+        temporary=malloc(N*(9*sizeof(float)+sizeof(uint16_t)+4));
+        if(!temporary)return NULL;
+        storage=temporary;
+        ids=(uint16_t *)(storage+9*N);
+        viewport=(uint8_t *)(ids+N);
+        scene=&iconScene;
+    }
     Dm1ModernFrame frame={W,H,storage,storage+3*N,storage+4*N,storage+7*N,ids};
     Dm1ModernCamera camera={0};
     Dm1ModernPrimitive p={0};
@@ -3159,7 +3171,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     }
     if(!dm1_modern_scene_add_primitive(scene,&p)||
        !dm1_modern_scene_render(scene,&camera,&frame)||
-       !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))return NULL;
+       !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))goto failed;
     int l=W,r=-1,t=H,b=-1;
     for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(ids[y*W+x]==13){
         if(x<l)l=x;
@@ -3167,7 +3179,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         if(y<t)t=y;
         if(y>b)b=y;
     }
-    if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)return NULL;
+    if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)goto failed;
     /* The two greaves have different horizontal extents in the floor
      * pose. Fit each leg independently before turning the inventory icon. */
     int greaves=type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u);
@@ -3178,7 +3190,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
             if(x<xmin[half])xmin[half]=x;
             if(x>xmax[half])xmax[half]=x;
         }
-        if(xmin[0]>=xmax[0]||xmin[1]>=xmax[1])return NULL;
+        if(xmin[0]>=xmax[0]||xmin[1]>=xmax[1])goto failed;
     }
     InventoryModel *entry=&cache[cursor++%16];
     for(int y=0;y<ICON_SIDE;y++)for(int x=0;x<ICON_SIDE;x++){
@@ -3197,7 +3209,11 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         memcpy(entry->rgba+4*(y*ICON_SIDE+x),ids[at]==13?viewport+4*at:clear,4);
     }
     entry->asset=asset;entry->compassDirection=direction;
+    free(temporary);
     return entry;
+failed:
+    free(temporary);
+    return NULL;
 }
 
 static int progressive_inventory(const M11_GameViewState *view,const uint8_t *indexed,
@@ -3207,7 +3223,7 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
     int drawn=0;
     if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
     /* CHAMDRAW.C F0291 champion slots and CHEST.C F0333 contents. */
-    for(int box=8;box<46;box++){
+    for(int box=0;box<(view->inventoryPanelActive?46:8);box++){
         int left,top,l=16,r=-1,t=16,b=-1;
         unsigned type,sub;
         if(!M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,box,&left,&top,&type,&sub))continue;
@@ -3224,7 +3240,7 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
         const InventoryModel *model=inventory_model(type,sub,
             (unsigned)view->world.party.direction&3u,scene,storage,ids,viewport);
         if(!model)continue;
-        if(!drawn&&!progressive_hud(indexed,rgba,scale,0))return 0;
+        if(!drawn&&view->inventoryPanelActive&&!progressive_hud(indexed,rgba,scale,0))return 0;
         drawn++;
         int w=(r-l+1)*scale,h=(b-t+1)*scale;
         for(int y=0;y<16*scale;y++)for(int x=0;x<16*scale;x++){
@@ -4127,6 +4143,8 @@ static int progressive_compose(const M11_GameViewState *view,
         }
     }
     if(!progressive_hud(indexed,rgba,scale,1))return 0;
+    if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")))
+        (void)progressive_inventory(view,indexed,rgba,scale,NULL,NULL,NULL,NULL);
     const int repeat=scale/2;
     /* An unmodeled or occluded throw retains its native
      * indexed samples. A reviewed mesh owns only its final writes. */

@@ -91421,6 +91421,10 @@ int m11_csb_atari_st_inventory_owns_hand_slots(
            slot == m11_inventory_champion_index(state);
 }
 
+static void m11_draw_slot_icon(const M11_GameViewState *state,uint8_t *framebuffer,
+    int width,int height,int icon,int x,int y,int box,
+    const struct ChampionState_Compat *champion,unsigned short thing);
+
 static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
                                         const struct ChampionState_Compat* champ,
                                         unsigned char* framebuffer,
@@ -91524,9 +91528,9 @@ static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
             --iconX;
             --iconY;
         }
-        (void)m11_draw_dm_object_icon_index(
-            state, framebuffer, framebufferWidth, framebufferHeight,
-            iconIndex, iconX, iconY, 0);
+        m11_draw_slot_icon(state, framebuffer, framebufferWidth, framebufferHeight,
+            iconIndex, iconX, iconY, championSlot * 2 + handIndex,
+            champ, m11_get_status_hand_thing(champ, handIndex));
     }
     return 1;
 }
@@ -99159,13 +99163,15 @@ static int m11_draw_dm1_v1_top_row_receipt(
                             if (dm1_v1_champion_status_hand_icon_rect_pc34(
                                     operation->championSlot, handIndex,
                                     &iconRect)) {
-                                (void)m11_draw_dm_object_icon_index(
+                                m11_draw_slot_icon(
                                     state, framebuffer, framebufferWidth,
                                     framebufferHeight, iconIndex,
                                     /* F0291 F0038 overlays C020 at C211's
                                      * 16x16 origin, one pixel inside the
                                      * expanded C033 frame. */
-                                    iconRect.x - 1, iconRect.y - 1, 0);
+                                    iconRect.x - 1, iconRect.y - 1,
+                                    operation->championSlot * 2 + handIndex,
+                                    champion, m11_get_status_hand_thing(champion, handIndex));
                             }
                         }
                     }
@@ -101617,10 +101623,10 @@ static void m11_draw_slot_icon(const M11_GameViewState *state,uint8_t *framebuff
     const struct ChampionState_Compat *champion,unsigned short thing)
 {
     if(!m11_draw_dm_object_icon_index(state,framebuffer,width,height,icon,x,y,0)||
-       state->presentationMode!=M12_PRESENTATION_V22_MODERN||!state->inventoryPanelActive||
+       state->presentationMode!=M12_PRESENTATION_V22_MODERN||!state->world.things||
        !m11_dm1_english_input_identity(state)||state->candidateMirrorPanelActive||
        width!=320||height!=200||x<0||x>304||y<0||y>184||
-       box<8||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
+       box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        thing==THING_NONE||thing==THING_ENDOFLIST)return;
     M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
     draw->owner=state;
@@ -101640,19 +101646,24 @@ int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
     const uint8_t *indexed,int box,int *x,int *y,unsigned *type,unsigned *subtype)
 {
     if(!state||!indexed||!x||!y||!type||!subtype||
-       box<8||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
+       box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        state->candidateMirrorPanelActive||state->showDebugHUD||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||
        !m11_dm1_english_input_identity(state)||!state->world.things)return 0;
     const M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
     if(draw->owner!=state||draw->tick!=state->world.gameTick||
-       !state->inventoryPanelActive)return 0;
-    int owner=m11_inventory_champion_index(state);
+       (box>=8&&!state->inventoryPanelActive))return 0;
+    int owner=box<8?box/2:m11_inventory_champion_index(state);
     if(owner<0||owner>=CHAMPION_MAX_PARTY||owner>=state->world.party.championCount)return 0;
     const struct ChampionState_Compat *champ=&state->world.party.champions[owner];
     if(champ!=draw->champion||!champ->present||!champ->hp.current)return 0;
     unsigned short thing;
-    if(box<38){
+    if(box<8){
+        /* CHAMDRAW.C F0291 uses the champion's ready and action hands
+         * in C00..C07, independent of the selected inventory owner. */
+        thing=m11_get_status_hand_thing(champ,box&1);
+        if(draw->icon!=m11_v1_status_hand_icon_index(state,owner,box&1))return 0;
+    }else if(box<38){
         int slot=dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(box);
         if(slot<0||slot>=CHAMPION_SLOT_COUNT)return 0;
         thing=champ->inventory[slot];

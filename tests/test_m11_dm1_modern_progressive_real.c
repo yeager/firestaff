@@ -8790,6 +8790,77 @@ done:
 }
 #endif
 
+/* F0291 status boxes 0..7 are distinct from the inventory hand slots.
+ * Hold the same real apple in either hand opposite a weapon or floor-only key. */
+static int status_hand_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t base[640*400*4];
+    unsigned short apple=THING_NONE;
+    for(int i=0;i<view->world.things->junkCount;i++)
+        if(view->world.things->junks[i].type==29){
+            apple=(unsigned short)((THING_TYPE_JUNK<<10)|i);
+            break;
+        }
+    if(apple==THING_NONE)return 0;
+    unsigned short key=THING_NONE;
+    for(int i=0;i<view->world.things->junkCount;i++)
+        if(view->world.things->junks[i].type==9){
+            key=(unsigned short)((THING_TYPE_JUNK<<10)|i);
+            break;
+        }
+    if(key==THING_NONE||dm1_modern_item_import_checked(THING_TYPE_JUNK,9))return 0;
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    view->world.party.mapX=9;view->world.party.mapY=13;view->world.party.direction=1;
+    if(!source_hud_matches(view,indexed)||!pointer_click(view,indexed,112,83,left)||
+       !view->candidateMirrorPanelActive||!pointer_click(view,indexed,130,115,left)||
+       view->world.party.championCount!=1)return 0;
+    view->pointerPositionKnown=0;
+    struct ChampionState_Compat *champ=&view->world.party.champions[0];
+    for(int hand=0;hand<2;hand++){
+        int slot=hand?CHAMPION_SLOT_ACTION_HAND:CHAMPION_SLOT_HAND_LEFT;
+        champ->inventory[slot]=apple;
+        champ->inventory[hand?CHAMPION_SLOT_HAND_LEFT:CHAMPION_SLOT_ACTION_HAND]=
+            hand?key:(THING_TYPE_WEAPON<<10);
+        int x,y,changed=0;
+        unsigned type,sub;
+        if(!source_hud_matches(view,indexed)||
+           !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,1-hand,&x,&y,&type,&sub)||
+           (hand?(type!=THING_TYPE_JUNK||sub!=9):type!=THING_TYPE_WEAPON))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        if(!M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,hand,&x,&y,&type,&sub)||
+           type!=THING_TYPE_JUNK||sub!=29||y+16>33||
+           !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+           !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&presentSuccess!=before+1)return 0;
+#endif
+        for(int j=0;j<33*4;j++)for(int i=0;i<1280;i++){
+            const uint8_t *dst=rgba+(j*1280+i)*4;
+            if(!memcmp(dst,base+(j/2*640+i/2)*4,4))continue;
+            if(i/4<x||i/4>=x+16||j/4<y||j/4>=y+16||dst[3]!=255)return 0;
+            changed++;
+        }
+        if(changed<128)return 0;
+        indexed[y*320+x]^=1;
+        if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,hand,&x,&y,&type,&sub))return 0;
+        indexed[y*320+x]^=1;
+        view->pointerPositionKnown=1;view->pointerX=x;view->pointerY=y;
+        if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,hand,&x,&y,&type,&sub))return 0;
+        view->pointerPositionKnown=0;
+        champ->inventory[slot]=THING_NONE;
+        if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,hand,&x,&y,&type,&sub))return 0;
+        champ->inventory[slot]=apple;
+        view->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(view,indexed,320,200);
+        if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,hand,&x,&y,&type,&sub))return 0;
+        view->presentationMode=M12_PRESENTATION_V22_MODERN;
+        printf("PC34 status hand %d apple changed %d samples inside icon only\n",hand,changed);
+    }
+    return 1;
+}
+
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -11320,11 +11391,18 @@ int main(void)
                seen[0],seen[1],seen[3],seen[2],changed);
         if(seen[0]!=33 || seen[1]!=38 || seen[2]!=5 || seen[3]!=165 || !changed)goto done;
     }
+    M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
+    view.presentationMode=M12_PRESENTATION_V22_MODERN;
+    if(!status_hand_check(&view,indexed,rgba))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register_materials(NULL,NULL);
     dm1_modern_backend_register_present(NULL,NULL);
     dm1_modern_gl_adapter_destroy(&adapter);
 #endif
+    M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
+    view.presentationMode=M12_PRESENTATION_V22_MODERN;
     if(!inventory_check(&view,indexed,rgba)||!chest_check(&view,indexed,rgba))goto done;
     /* Start afresh after the controlled inventory tests above. */
     M11_GameView_Shutdown(&view);
