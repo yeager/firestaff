@@ -5639,6 +5639,11 @@ stair transition. The distant paintings remain an approximate fit.
 
 Compare side walls in motion and under other light levels. The D2
 side crop remains darker than the source and D3 faces have mixed errors.
+
+## CSB Modern occupied stair review
+
+Review the occupied front-down stair during a natural level transition.
+Compare the near post taper and rail joints against the F31 view.
 ## CSB F0267 remaining fixed drops
 
 Verify other fixed-drop creatures, noncentered or multiple golems,

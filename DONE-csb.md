@@ -23353,3 +23353,17 @@ event retirement, plus exhausted-shield, invalid-cell and insertion
 failure guards. The previous runtime fails both editions' focused
 checks. The full local accumulator passes. Other skeleton layouts and
 natural timing remain open.
+
+## CSB Modern occupied front-down stair
+
+F0127 draws G121 at C824 and mirrors it at C825 for a front-down
+stair in the occupied cell. A controlled F31E Tsugaru view at map 0
+(12,2,S) shows an intact floor and timber at both edges. At the native
+offset (0,76), 804/827 non-background source samples matched.
+Modern replaces the descending steps below the camera with that floor,
+two tapered posts and two rails.
+
+The original F31E/J GL test checks the mirrored timber regions at
+standard and 32:9 widths. The mesh test checks winding and the occupied
+floor. The rendered wood and stone remain approximate, and natural
+entry and exit timing still need review.

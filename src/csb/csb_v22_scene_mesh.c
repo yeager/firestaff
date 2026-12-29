@@ -177,6 +177,49 @@ static void add_stair_timber(CSB_V22_SceneMesh *mesh, int square,
     }
 }
 
+/* A vertical post has XZ end sections, unlike the sloping rail beams. */
+static void add_stair_post(CSB_V22_SceneMesh *mesh, int square, float x)
+{
+    float bottom = x < 0 ? -0.51f : 0.51f;
+    const float inside[3] = {(x+bottom)*0.5f,0.165f,0.01f};
+    const float ends[2][4][3] = {
+        {{bottom-0.005f,-0.08f,0.012f},{bottom+0.005f,-0.08f,0.012f},
+         {bottom+0.005f,-0.08f,0.028f},{bottom-0.005f,-0.08f,0.028f}},
+        {{x-0.027f,0.41f,-0.035f},{x+0.027f,0.41f,-0.035f},
+         {x+0.027f,0.41f,0.035f},{x-0.027f,0.41f,0.035f}}
+    };
+    for (int i = 0; i < 4; ++i) {
+        int j = (i+1)%4;
+        float face[4][3];
+        memcpy(face[0], ends[0][i], sizeof(face[0]));
+        memcpy(face[1], ends[0][j], sizeof(face[1]));
+        memcpy(face[2], ends[1][j], sizeof(face[2]));
+        memcpy(face[3], ends[1][i], sizeof(face[3]));
+        add_stair_solid_face(mesh, square, (const float (*)[3])face, inside,
+                             CSB_V22_MESH_STAIR_TIMBER);
+    }
+    for (int e = 0; e < 2; ++e)
+        add_stair_solid_face(mesh, square, ends[e], inside, CSB_V22_MESH_STAIR_TIMBER);
+}
+
+/* DUNVIEW.C F0127:8265-8270 mirrors C824/C825 for the occupied
+ * front-down stair. F31 G121 shows the near posts and rails at the edges
+ * of the intact visible floor, rather than steps below the camera. */
+static void add_down_landing(CSB_V22_SceneMesh *mesh, int square)
+{
+    const float floor[4][3] = {
+        {-0.5f,0,0.5f},{0.5f,0,0.5f},{0.5f,0,-0.5f},{-0.5f,0,-0.5f}
+    };
+    const float up[3] = {0,1,0};
+    add_quad(mesh, square, CSB_V22_MESH_FLOOR, up, floor);
+    for (int side = -1; side <= 1; side += 2) {
+        const float start[3] = {side*0.473f,0.41f,0};
+        const float end[3] = {side*0.486f,0.436f,-0.32f};
+        add_stair_post(mesh, square, start[0]);
+        add_stair_timber(mesh, square, start, end, 0.027f, 0.035f, 0);
+    }
+}
+
 /* DUNVIEW.C F0124:7753-7762 selects C809 for the F31 D1C up stair.
  * Its G113 bitmap matches the controlled F31E view at (32,9). Fit the
  * six visible risers and the two sloping wall rails to that projection.
@@ -839,6 +882,9 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             if (!side && sign > 0 && cell->local.depth == 0 &&
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);
+            } else if (!side && sign < 0 && cell->local.depth == 0 &&
+                       cell->local.lateral == 0) {
+                add_down_landing(next, square);
             } else if (!side && sign > 0 && cell->local.depth == 1 &&
                        cell->local.lateral == 0) {
                 add_up_front_d1(next, square);

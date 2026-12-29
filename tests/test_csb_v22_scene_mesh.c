@@ -277,14 +277,15 @@ int main(void)
             }
         }
     }
-    /* Only front-facing up stairs in the occupied cell form a landing.
-     * Side and descending stairs retain four full steps. */
+    /* Front-facing stairs in the occupied cell expose a landing or the
+     * near rails. Side stairs retain their four full steps. */
     snapshot.cells[0].square_type = 3;
     for (int dir = 0; dir < 4; ++dir) {
         snapshot.party_direction = dir;
         for (int bits = 0; bits < 4; ++bits) {
             int landing = (bits & 1) && ((bits >> 1) != (dir & 1));
-            int floors = 0, ceilings = 0, steps = 0, risers = 0;
+            int down = !(bits & 1) && ((bits >> 1) != (dir & 1));
+            int floors = 0, ceilings = 0, steps = 0, risers = 0, rails = 0;
             snapshot.cells[0].raw_square = 0x60 | (bits << 2);
             assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
             check_winding(&mesh);
@@ -295,9 +296,11 @@ int main(void)
                 ceilings += quad->surface == CSB_V22_MESH_CEILING;
                 steps += quad->surface == CSB_V22_MESH_STAIR_TREAD;
                 risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
+                rails += quad->surface == CSB_V22_MESH_STAIR_TIMBER;
             }
-            assert(floors == landing && ceilings == 1);
-            assert(steps == (landing ? 6 : 4) && risers == steps);
+            assert(floors == (landing || down) && ceilings == 1);
+            assert(steps == (landing ? 6 : down ? 0 : 4) && risers == steps);
+            assert(rails == (down ? 24 : 0));
         }
     }
     /* F31 C809/G113 fits six front D1C risers and two wall rails. */

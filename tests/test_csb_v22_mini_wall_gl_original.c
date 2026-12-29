@@ -74,6 +74,33 @@ static int check_stair_rails(const uint8_t *frame, int width,
            matched[1]*divisor > samples[1]*multiplier;
 }
 
+/* F31 G121 is a left-edge painting mirrored by F0127 at the right edge. */
+static int check_landing_rails(const uint8_t *frame, int width,
+                               const uint8_t *pixels, int matched[2], int samples[2])
+{
+    for (int y = 0; y < 60; ++y) for (int x = 0; x < 30; ++x) {
+        int index = pixels[y*30+x];
+        if (index != 3 && index != 5) continue;
+        for (int side = 0; side < 2; ++side) {
+            int sx = side ? 223-x : x;
+            int px = (int)(width*0.5f + (sx-112)*(H/136.0f));
+            int py = (int)((76+y)*(H/136.0f));
+            int found = 0;
+            if (px < 0 || px >= width || py < 0 || py >= H) continue;
+            ++samples[side];
+            for (int dy = -5; dy <= 5 && !found; ++dy)
+                for (int dx = -5; dx <= 5 && !found; ++dx) {
+                    if (px+dx < 0 || px+dx >= width || py+dy < 0 || py+dy >= H) continue;
+                    const uint8_t *c = frame + 4*((py+dy)*width+px+dx);
+                    found = c[0] > 45 && 4*c[0] > 5*c[1] && 5*c[1] > 6*c[2];
+                }
+            matched[side] += found;
+        }
+    }
+    return samples[0] > 100 && samples[1] > 100 &&
+           5*matched[0] > 4*samples[0] && 5*matched[1] > 4*samples[1];
+}
+
 static int member(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
                   const char *dir, const char *name, uint8_t *out, size_t size,
                   uint32_t expected)
@@ -200,6 +227,13 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             goto done;
         }
         csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
+    } else if (scene == 10) {
+        CSB_V1_FmtownsItemDecodeReceipt stairs;
+        if (csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 12, 2) != 0x68 ||
+            !csb_v1_fmtowns_graphics_decode_item(graphics, p->fmtowns_graphics_size,
+                121, stair_pixels, sizeof(stair_pixels), &stairs) ||
+            stairs.width != 30 || stairs.height != 60) goto done;
+        csb_v1_fmtowns_f0093_viewport_palette(palette, 0, 10, 11);
     } else if (scene == 5 || scene == 7) {
         /* F31 MINI map 0 beside the down stair.
          * The unobstructed left wall uses the D2 front masonry painting. */
@@ -217,7 +251,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     /* Face the placed scene from one square away without changing it. */
     r->current_level = (scene == 6 || scene == 8 || scene == 9) ? 1 : scene >= 3 ? 0 : scene == 2 ? 5 : scene ? 9 : 2;
     r->party_x = r->party_state.PartyMapX = scene == 5 ? 18 : scene == 7 ? 9 : scene >= 3 ? 12 : scene == 2 ? 10 : scene && ja ? 3 : 6;
-    r->party_y = r->party_state.PartyMapY = scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
+    r->party_y = r->party_state.PartyMapY = scene == 10 ? 2 : scene == 6 ? 28 : scene == 8 ? 27 : scene == 9 ? 26 : scene == 5 ? 12 : scene == 7 ? 5 : scene == 4 ? 0 : scene == 3 ? 1 : scene == 2 ? 15 : scene ? (ja ? 18 : 19) : 16;
     r->party_dir = r->party_state.PartyDirection = scene == 5 ? 1 : scene == 7 ? 0 : scene >= 2 ? 2 : scene ? (ja ? 1 : 0) : 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(r) <= 0 ||
         !csb_v22_source_projection(W, H, projection) ||
@@ -240,6 +274,25 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         float wall = source_crop_mean(frames[ja], 105, 65, 120, 90);
         printf("F31%c D2 side wall mean=%.2f\n", ja ? 'J' : 'E', wall);
         ok = wall > 115 && wall < 150;
+        goto done;
+    }
+    if (scene == 10) {
+        int samples[2] = {0}, matched[2] = {0};
+        ok = check_landing_rails(frames[ja], W, stair_pixels, matched, samples);
+        printf("F31%c D0C down rail matches=%d/%d,%d/%d\n", ja ? 'J' : 'E',
+               matched[0], samples[0], matched[1], samples[1]);
+        if (ok) {
+            enum { WIDE = 1422 };
+            static uint8_t wide_frame[WIDE*H*4];
+            CSB_V22_GLViewport wide = {0};
+            int quads = 0, ws[2] = {0}, wm[2] = {0};
+            ok = csb_v22_source_projection(WIDE, H, projection) &&
+                 csb_v22_gl_viewport_open(&wide, WIDE, H, p, palette) &&
+                 csb_v22_gl_viewport_draw(&wide, p, r, palette, projection,
+                     wide_frame, sizeof(wide_frame), WIDE*4, &quads) && quads > 0 &&
+                 check_landing_rails(wide_frame, WIDE, stair_pixels, wm, ws);
+            csb_v22_gl_viewport_close(&wide);
+        }
         goto done;
     }
     if (scene >= 3) {
@@ -389,6 +442,7 @@ int main(int argc, char **argv)
              !draw(image, &cd, 0, 7, 0) || !draw(image, &cd, 1, 7, 0) ||
              !draw(image, &cd, 0, 8, 0) || !draw(image, &cd, 1, 8, 0) ||
              !draw(image, &cd, 0, 9, 0) || !draw(image, &cd, 1, 9, 0) ||
+             !draw(image, &cd, 0, 10, 0) || !draw(image, &cd, 1, 10, 0) ||
              !draw(image, &cd, 0, 2, 5) || !draw(image, &cd, 1, 2, 5);
     if (result) fprintf(stderr, "F31 MINI wall, creature or stair check failed\n");
 done:

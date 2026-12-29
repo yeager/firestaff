@@ -11,6 +11,11 @@
 - CSB preserves the centered stone golem's club drop when it crosses
   an excluded-map boundary.
 
+- CSB preserves the centered skeleton's falchion and wooden shield
+  when it crosses an excluded-map boundary.
+
+- CSB Modern shows the occupied front-down stair's floor and edge rails.
+
 - CSB Modern keeps floor and ceiling source tint attached to the
   dungeon during camera translation.
 
