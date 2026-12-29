@@ -600,6 +600,20 @@ int main(int argc, char **argv)
     GLuint frame_primitives, flat_primitives;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,decorated,
                     &quads,&frame_primitives)) FAIL();
+    /* The middle G248 bar in the original (17,6,E) capture is
+     * neutral grey. Sample the interior of its D1C projection, away
+     * from the relief fasteners and the button. */
+    {
+        unsigned sum=0, count=0;
+        for (int y=56;y<61;++y) for (int x=301;x<412;++x) {
+            const uint8_t *pixel=decorated+4*(y*W+x);
+            sum+=pixel[0]+pixel[1]+pixel[2];
+            count+=3;
+        }
+        float mean=(float)sum/count;
+        printf("F31%s D1C G248 bar mean: %.2f\n",argv[4],mean);
+        if (mean<140.0f || mean>175.0f) FAIL();
+    }
     dungeon.raw_data[off]&=(uint8_t)~0x40;
     if (!draw_frame(&viewport,&profile,runtime,palette,projection,plain,
                     &quads,&flat_primitives) || frame_primitives!=flat_primitives+button_triangles) FAIL();

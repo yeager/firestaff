@@ -709,6 +709,14 @@ static const char scene_fragment_source[] =
     "float diffuse_response=rough_diffuse(n,v,l,rough,rough_diffuse_strength);"
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi*diffuse_response+spec*source_specular_light)*nl*intensity*pit_direct*key_visibility;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
+    /* G248/G439 retain a bright painted iron grid in the source light
+     * row. Approximate its diffuse fill while preserving metalness,
+     * source coverage and the direct-light response of the relief. */
+    "if(source_mask!=0&&shared_enabled!=0&&decal_mode==0&&"
+    "(all(greaterThanEqual(uv,shared_rects[3].xy))&&all(lessThanEqual(uv,shared_rects[3].zw))||"
+    "all(greaterThanEqual(uv,shared_rects[4].xy))&&all(lessThanEqual(uv,shared_rects[4].zw))))"
+    "radiance+=albedo*(1.0-metal)*2.50*source_fog_light*ao;"
+
     /* F31 draws the floor with the active light row across the view.
      * Preserve near flagstone light and approximate distant diffuse fill
      * as the local key falls off. Stair treads share the floor atlas. */

@@ -23738,3 +23738,17 @@ preflighted. Original F31E/J MINI tests pass for all twelve fixed items,
 carried identity, cells, RNG, event retirement and guarded failures.
 The previous runtime fails both focused checks. The full local accumulator
 passes. Other layouts and natural timing remain open.
+## CSB Modern iron grate illumination
+
+A controlled F31E Tsugaru view of the closed G248 door at level 0
+(17,6,E), using the original full dungeon and F0422 checksum, shows
+brighter iron than the Modern key and environment alone. On a
+three-pixel-eroded source-mask region of 7,213 pixels, the source mean
+was 146.4, compared with 107.4 before and 134.0 with source-scaled
+diffuse fill. Mean absolute error falls from 48.5 to 34.8. G248 and
+G439 retain their metalness, direct lighting, coverage and relief.
+The original-media wide GL test checks the interior of the D1C bar.
+
+The fill is a Modern approximation. The original bitmap and relief
+do not align at every edge. The comparison covers one static closed
+door, and natural motion and other lighting rows remain unverified.
