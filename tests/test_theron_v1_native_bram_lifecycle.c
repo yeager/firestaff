@@ -137,6 +137,16 @@ int main(int argc,char **argv) {
  assert(theron_v1_scene_cold_bus_write(bus,0x8012,target2[18]));
  assert(theron_v1_scene_cold_bus_write(bus,0x8013,target2[19]));
  assert(theron_v1_scene_cold_bus_set_backup(bus,false));
+ /* A later invalid closed transaction may occur before the host
+  * observes the complete image. Preserve the last accepted retail image
+  * while leaving physical BRAM and the unfiltered commit unchanged. */
+ assert(theron_v1_scene_cold_bus_set_backup(bus,true));
+ assert(theron_v1_scene_cold_bus_write(bus,0x8042,target2[0x42]^1));
+ assert(theron_v1_scene_cold_bus_set_backup(bus,false));
+ assert(theron_v1_native_frontend_committed_bram(s,snap,2048) &&
+     !theron_v1_native_bram_game_valid(snap));
+ assert(theron_v1_native_frontend_accepted_bram(s,snap,2048) &&
+     !memcmp(snap,target2,2048));
  /* A complete write is observed but still inside the debounce.
   * A later interrupted transaction must not erase that pending save. */
  test_now++; m11_theron_native_save(&owner,false);

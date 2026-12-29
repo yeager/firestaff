@@ -36,6 +36,12 @@ int main(int argc,char **argv)
     assert(M11_Render_ComputePresentationRect(5120,1440,w,h,M11_SCALE_FIT,0,
         M11_DISPLAY_ASPECT_32_9,&x,&y,&rw,&rh)==M11_RENDER_OK);
     assert(x==0 && y==0 && rw==5120 && rh==1440);
+    assert(M11_Render_ComputePresentationRect(7680,2160,w,h,M11_SCALE_FIT,0,
+        M11_DISPLAY_ASPECT_32_9,&x,&y,&rw,&rh)==M11_RENDER_OK);
+    assert(x==0 && y==0 && rw==7680 && rh==2160);
+    assert(M11_Render_MapPointToDrawableFramebuffer(3840,1080,7680,2160,
+        7680,2160,w,h,M11_SCALE_FIT,0,M11_DISPLAY_ASPECT_32_9,&fx,&fy));
+    assert(fx==1920 && fy==1080);
     assert(M11_Render_MapPointToDrawableFramebuffer(1920,1080,3840,2160,
         3840,2160,w,h,M11_SCALE_FIT,0,M11_DISPLAY_ASPECT_32_9,&fx,&fy));
     assert(fx==1920 && fy==1080);

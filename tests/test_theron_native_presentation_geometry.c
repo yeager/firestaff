@@ -33,7 +33,7 @@ int main(void)
         for (int x=0;x<SW;x++)
             source[y*STRIDE+x]=(uint8_t)(x*17+y*29);
     Theron_V1_Viewport vp={{source,SW,SH,STRIDE},1};
-    const int sizes[][2]={{3840,2160},{3840,1080},{5120,1440},
+    const int sizes[][2]={{3840,2160},{3840,1080},{5120,1440},{7680,2160},
                           {256,224},{127,113},{1,1},{319,200}};
     for (unsigned i=0;i<sizeof sizes/sizeof sizes[0];i++) {
         int w=sizes[i][0],h=sizes[i][1];

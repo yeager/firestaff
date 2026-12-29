@@ -27,6 +27,8 @@ bool theron_v1_native_stage2_handoff(TheronV1NativeColdStage2 *out,
     runtime->host.bus.backup_enabled=bus->backup_enabled;
     runtime->host.bus.backup_committed=bus->backup_committed;
     runtime->host.bus.backup_dirty=bus->backup_dirty;
+    runtime->host.bus.backup_accepted=bus->backup_accepted;
+    runtime->host.bus.backup_accept=bus->backup_accept;
     runtime->host.bus.validity=bus->validity;
     runtime->line.master.elapsed_master=old->master.elapsed_master;
     if (!theron_v1_native_cold_runtime_attach_cd(runtime,old->cd) ||

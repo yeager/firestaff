@@ -4354,3 +4354,18 @@ pointer return. The US replay reaches the $D156 far handoff after the
 regional initializer. Both still have zero observed position changes.
 Continue the source-qualified paths and verify interactive movement and
 persistent save and reload.
+
+The JP continuation reaches the $C350 handoff and the US continuation
+covers the $C72F palette path. Both strict replays still need to reach
+interactive movement. The position-commit regression checks all 8,192
+captured main-RAM bytes, including stack writes. It does not establish
+the preceding collision decision or a playable cold-start session.
+
+The next JP boundary after the second packed reader is $C3AC. The US
+continuation now qualifies the $C5B2 gateway to $5039. Strict cold-start
+replays must still reach a playable dungeon and demonstrate input-driven
+movement and save/reload.
+
+The strict JP replay reaches $C477 and US reaches the $5039 scene-reference
+entry. Both report zero position changes. Continue these paths and verify
+input-driven movement and persistent save/reload end to end.

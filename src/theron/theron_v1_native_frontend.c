@@ -6,6 +6,7 @@
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_host_inventory_target.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_native_bram_file.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +28,7 @@ struct TheronV1NativeFrontend {
     TheronV1Psg psg;
     TheronV1SceneColdBusStorage storage;
     uint8_t committed_backup[THERON_COLD_BUS_BACKUP_BYTES];
+    uint8_t accepted_backup[THERON_COLD_BUS_BACKUP_BYTES];
     PsgEvent *psg_events;
     unsigned psg_head,psg_count;
     uint64_t psg_clock,sample_tick,sample_fraction,psg_writes;
@@ -219,6 +221,9 @@ TheronV1NativeFrontend *theron_v1_native_frontend_open(const TheronV1NativeFront
         !theron_v1_native_power_machine_bind(&s->machine,&s->power) ||
         (c->direct_start && !theron_v1_native_power_machine_enable_direct_start(&s->machine)))
         goto fail;
+    memcpy(s->accepted_backup,s->committed_backup,sizeof s->accepted_backup);
+    s->power.bus.backup_accepted=s->accepted_backup;
+    s->power.bus.backup_accept=theron_v1_native_bram_game_valid;
     s->pixels=calloc(1024u*512u,sizeof *s->pixels);
     if (!s->pixels) goto fail;
     /* CD-DA is bound after the live $4002 handoff, before the first game step. */
@@ -974,6 +979,14 @@ bool theron_v1_native_frontend_committed_bram(const TheronV1NativeFrontend *s,
 {
     if (!s || !out || size!=sizeof s->committed_backup) return false;
     memcpy(out,s->committed_backup,size);
+    return true;
+}
+
+bool theron_v1_native_frontend_accepted_bram(const TheronV1NativeFrontend *s,
+    uint8_t *out,size_t size)
+{
+    if (!s || !out || size!=sizeof s->accepted_backup) return false;
+    memcpy(out,s->accepted_backup,size);
     return true;
 }
 
