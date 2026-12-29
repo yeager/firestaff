@@ -813,6 +813,28 @@ static void test_mode7_flags4_original_media(void)
            floor.floor_ornament_word == 35u &&
            floor.floor_light_word == 0u);
     {
+        DM2_V1_CLightFlags4FloorReceipt pooled;
+        uint8_t *record = dm2_v1_record_pool_address_mut(&pools, 0x0c5f);
+        unsigned high = pools.source_words_big_endian ? 4u : 5u;
+        uint8_t saved, link_bytes[2];
+        assert(record && pools.pools[3].record_size >= 6);
+        assert(dm2_v1_c_light_flags4_pool_floor_receipt(
+            &dungeon, &pools, &graphics, 3, 15, 8, floor.raw_tile,
+            floor.first_record_link, 0u, &pooled));
+        assert(memcmp(&floor, &pooled, sizeof(floor)) == 0);
+        saved = record[high];
+        memcpy(link_bytes, record, sizeof(link_bytes));
+        record[0] = pools.source_words_big_endian ? 0xffu : 0xfeu;
+        record[1] = pools.source_words_big_endian ? 0xfeu : 0xffu;
+        record[high] &= 0x0fu;
+        assert(dm2_v1_c_light_flags4_pool_floor_receipt(
+            &dungeon, &pools, &graphics, 3, 15, 8, floor.raw_tile,
+            floor.first_record_link, 0u, &pooled));
+        assert((pooled.floor_ornament_word & 0xffu) == 0xffu);
+        record[high] = saved;
+        memcpy(record, link_bytes, sizeof(link_bytes));
+    }
+    {
         DM2_V1_CLightStoneRoomReceipt summary;
         static const int cells[2][3] = {{15, 10, 0x0c34},
                                          {14, 7, 0x0939}};

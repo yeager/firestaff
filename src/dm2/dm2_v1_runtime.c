@@ -4160,9 +4160,13 @@ static int dm2_runtime_mode7_on_node(
         result = first == -1 ?
             dm2_v1_c_light_flags4_no_record_floor_receipt(
                 map, x, y, raw, first, &floor) :
-            dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
-                dungeon, loader, map, x, y, (uint32_t)rt->tick_count,
-                &floor);
+            dm2_runtime_map_candidate(rt) ?
+                dm2_v1_c_light_flags4_pool_floor_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y,
+                    raw, first, (uint32_t)rt->tick_count, &floor) :
+                dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
+                    dungeon, loader, map, x, y, (uint32_t)rt->tick_count,
+                    &floor);
         if (!result) goto unknown;
         node.floor = &floor;
     } else if (raw == 0x30) {
@@ -33829,6 +33833,9 @@ static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
     }
     if (*raw == dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) &&
         *first == dm2_v1_dungeon_get_first_thing(dungeon, map, x, y)) return 1;
+    if (simple_empty_allowed == 2 && (*raw >> 5) == 0 && *first >= 0)
+        return rt->record_pools_valid && rt->record_pools.record_graph_complete &&
+            dm2_v1_record_pool_address(&rt->record_pools, (int16_t)*first) != NULL;
     return *first == -1 && !(*raw & 0x10) &&
            ((simple_empty_allowed == 1 && (*raw >> 5) <= 1) ||
             (simple_empty_allowed == 2 && (*raw >> 5) == 0));

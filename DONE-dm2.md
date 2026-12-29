@@ -5584,3 +5584,9 @@ therefore use the same source calculation. The DOS resume fixture checks
 the class restriction and the light-ops test compares direct receipts
 with mounted-media receipts. Four focused tests passed. Changed
 record-bearing cells and matched full light walks remain unverified.
+
+The flags-4 floor record walk now accepts the live saved record pools.
+The media test compares the pool and mounted receipts and changes a
+temporary pool link and ornament field to verify ownership. The DOS
+resume fixture checks admission of saved class-0 records. Other lighting
+branches and complete matched light walks remain open.

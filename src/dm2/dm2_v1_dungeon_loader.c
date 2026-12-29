@@ -52,6 +52,7 @@
  */
 
 #include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_skproject_core.h"
 #include "dm2_v1_caii_source_owner.h"
 #include "dm2_v1_world_model.h"
@@ -8155,13 +8156,22 @@ static int dm2_v1_c_light_floor_frame(
     return *out_hash != 0u;
 }
 
-int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
-    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
-    int level, int x, int y, uint32_t tick,
+static uint16_t dm2_v1_c_light_floor_record_word(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const uint8_t *p)
+{
+    if (!pools) return dm2_v1_dungeon_read_record_u16(d, p);
+    return pools->source_words_big_endian ?
+        (uint16_t)(((uint16_t)p[0] << 8) | p[1]) :
+        (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
+}
+
+static int dm2_v1_c_light_flags4_record_floor(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick,
     DM2_V1_CLightFlags4FloorReceipt *out)
 {
-    int raw;
-    int first;
     uint16_t thing;
     uint16_t floor_word = 0x00ffu;
     uint16_t light_word = 0u;
@@ -8174,8 +8184,8 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
     memset(out, 0, sizeof(*out));
     if (!d || !loader || !loader->loaded ||
         !dm2_v1_dungeon_record_list_traversal_allowed(d)) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
+    if (pools && (!pools->valid || !pools->record_graph_complete ||
+                  d->g1_w0_chains_disabled)) return 0;
     if (raw < 0 || raw > 0xff || ((unsigned)raw >> 5) != 0u ||
         first < 0) return 0;
     floor_gfx_count = dm2_v1_dungeon_get_map_floor_gfx_list(
@@ -8195,8 +8205,14 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
         uint16_t w2;
 
         if (thing == DM2_THING_END_MARKER) break;
-        record = dm2_v1_dungeon_get_thing_record(d, thing, &type, NULL,
-                                                   &size);
+        if (pools) {
+            type = (thing >> 10) & 0x0f;
+            size = pools->pools[type].record_size;
+            record = dm2_v1_record_pool_address(pools, (int16_t)thing);
+        } else {
+            record = dm2_v1_dungeon_get_thing_record(d, thing, &type, NULL,
+                                                     &size);
+        }
         if (!record || size < 2) return 0;
         if (type > 3) break;
         if (type == 2) {
@@ -8204,7 +8220,7 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
             uint16_t frame;
             unsigned ext_usage;
             if (size < 4) return 0;
-            w2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
+            w2 = dm2_v1_c_light_floor_record_word(d, pools, record + 2);
             if ((w2 & 0x6u) == 0x2u) {
                 ext_usage = (unsigned)w2 >> 11;
                 /* Ext usages 6 and 7 have no summary-floor assignment.
@@ -8228,8 +8244,8 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
             uint16_t action;
             uint16_t w4;
             if (size < 6) return 0;
-            w2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
-            w4 = dm2_v1_dungeon_read_record_u16(d, record + 4);
+            w2 = dm2_v1_c_light_floor_record_word(d, pools, record + 2);
+            w4 = dm2_v1_c_light_floor_record_word(d, pools, record + 4);
             if ((w4 >> 12) != 0u) {
                 uint8_t ornament;
                 uint16_t frame = 0u;
@@ -8249,7 +8265,14 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
             }
         }
 next_record:
-        next = dm2_v1_dungeon_get_next_thing(d, thing);
+        if (pools) {
+            int16_t link;
+            if (!dm2_v1_record_pool_next_link(pools, (int16_t)thing, &link))
+                return 0;
+            next = (uint16_t)link;
+        } else {
+            next = dm2_v1_dungeon_get_next_thing(d, thing);
+        }
         if (next < 0 || next == (int)thing) return 0;
         thing = (uint16_t)next;
     }
@@ -8280,6 +8303,28 @@ next_record:
     out->ornament_source_hash = source_hash;
     out->valid = 1;
     return 1;
+}
+
+int dm2_v1_c_light_flags4_pool_floor_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, DM2_V1_CLightFlags4FloorReceipt *out)
+{
+    if (!pools || level < 0 || x < 0 || y < 0) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return dm2_v1_c_light_flags4_record_floor(d, pools, loader, level, x, y,
+                                             raw, first, tick, out);
+}
+
+int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
+    int level, int x, int y, uint32_t tick, DM2_V1_CLightFlags4FloorReceipt *out)
+{
+    return dm2_v1_c_light_flags4_record_floor(d, NULL, loader, level, x, y,
+        dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), tick, out);
 }
 
 int dm2_v1_dungeon_is_outdoor(const DM2_V1_DungeonData *d, int level) {

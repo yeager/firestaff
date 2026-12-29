@@ -1938,6 +1938,10 @@ int dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
     const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
     int level, int x, int y, uint32_t tick,
     DM2_V1_CLightFlags4FloorReceipt *out);
+int dm2_v1_c_light_flags4_pool_floor_receipt(
+    const DM2_V1_DungeonData *d, const struct DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y,
+    int raw, int first, uint32_t tick, DM2_V1_CLightFlags4FloorReceipt *out);
 const uint8_t *dm2_v1_dungeon_get_thing_record(
     const DM2_V1_DungeonData *d,
     uint16_t thing,
