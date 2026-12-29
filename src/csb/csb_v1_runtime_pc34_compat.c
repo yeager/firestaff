@@ -25066,7 +25066,7 @@ static uint16_t csb_v1_runtime_discard_launcher_object_f0165_pc34(uint16_t type,
 }
 
 /* F0165/F0189: the bounded C04 reclamation case has no possessions,
- * active sensors or projectiles and is outside the party map. Unsupported
+ * active sensors or projectiles. Unsupported
  * first candidates must stop the search, since F0189 deletes the first group
  * on the square rather than an arbitrary matching record. */
 static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *user)
@@ -25110,7 +25110,12 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                     if (!r || size < 2) goto invalid;
                     if (actual_type == THING_TYPE_SENSOR) {
                         if (size < 4) goto invalid;
-                        if (csb_v1_runtime_read_u16(r + 2) & 0x7fu) blocked = 1;
+                        if (csb_v1_runtime_read_u16(r + 2) & 0x7fu) {
+                            /* DUNGEON.C F0165 breaks the chain scan at an
+                             * enabled sensor. A later C04 is not a candidate. */
+                            if (candidate == THING_NONE) break;
+                            blocked = 1;
+                        }
                     } else if (actual_type == THING_TYPE_PROJECTILE) {
                         blocked = 1;
                     } else if (actual_type == THING_TYPE_GROUP) {
@@ -25132,7 +25137,14 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                 if (candidate == THING_NONE) continue;
                 /* Any enabled sensor or projectile makes this first candidate
                  * unsafe for the bounded path. Do not select a later group. */
-                if (blocked || map == p->current_level) goto invalid;
+                if (blocked) goto invalid;
+                /* GROUP.C F0189 removes the ActiveGroup on the party map.
+                 * The native mirror must own this exact group and square
+                 * before it can be safely retired. */
+                if (map == p->current_level &&
+                    (!p->active_group_state_count ||
+                     !csb_v1_runtime_active_group_state_for(
+                         p, candidate, map, x, y, 0))) goto invalid;
                 if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(d, candidate, map, x, y))
                     goto invalid;
                 csb_v1_runtime_delete_group_events_at_square(p, map, x, y);

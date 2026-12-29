@@ -110,15 +110,23 @@ party's nearby squares and skipping non-discardable groups and groups
 with possessions. F0188 in no-sound mode drops no fixed possessions,
 and F0189 removes the group and its events before the record is reused.
 
-The native corridor-generator bridge now supports the bounded case of
-an off-party-map group with an empty Slot, no enabled sensor or
-projectile on its square, and no earlier group on that square.
-Unsupported first candidates fail closed. Party-map reclamation,
-possession drops, and sensor or projectile interactions remain open.
+The native corridor-generator bridge supports a group with an empty
+Slot, no enabled sensor or projectile on its square, and no earlier
+group on that square. On the party map, F0165 skips the protected
+11×11 area and reclamation additionally requires the exact native
+ActiveGroup owner. F0189 retires that owner and its C29–C41 events.
+Unsupported first candidates fail closed. Possession drops and
+sensor or projectile interactions remain open.
+
+F0165 stops examining a square when it encounters an enabled sensor.
+The native scan now continues with the next square rather than treating
+a later group on that square as a discard candidate.
 
 A focused original F31E MINI test saturates the C04 pool in memory and
 uses an original group and generator. It checks reuse, protection by
 DoNotDiscard or a nonempty Slot, and allocation without reclamation
-when a free slot exists. The previous runtime fails the reuse case.
+when a free slot exists. It also checks party-map reclamation, missing
+ownership, protected proximity, and an enabled C03 preceding a C04.
+The previous runtime fails the party-map reuse case.
 This tests controlled exhaustion, not a naturally full dungeon pool
 or emulator timing.

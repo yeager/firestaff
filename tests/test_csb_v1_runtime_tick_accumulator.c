@@ -29387,12 +29387,14 @@ static int test_original_f0165_group_reclaim(const char *path)
     if ((checksum & 65535u) != 0x62dfu ||
         test_get_le16(bytes, sizeof(bytes) - 2) != 0x62dfu) return 1;
     /* 0: exhausted/reclaimable, 1: protected, 2: free slot,
-     * 3: carried possession prevents reclamation. */
-    for (int mode = 0; mode < 4; ++mode) {
+     * 3: carried possession prevents reclamation; 4–6: party-map owner,
+     * absent owner, and protected party vicinity respectively. */
+    for (int mode = 0; mode < 8; ++mode) {
         CSB_V1_RuntimeProfile p;
         struct DM1_Event_V1 event;
         int level = -1, x = -1, y = -1, sensor = -1;
         int gl = -1, gx = -1, gy = -1, group = -1;
+        int blocked_group = -1, bx = -1, by = -1, moved_sensor = -1;
         int size, type;
         const uint8_t *r;
         memset(&d, 0, sizeof(d));
@@ -29415,7 +29417,9 @@ static int test_original_f0165_group_reclaim(const char *path)
                 }
         if (level < 0) goto fail;
         for (int l = 0; l < d.level_count && group < 0; ++l) {
-            if (l == level) continue;
+            if ((mode < 4 && l == level) ||
+                (mode >= 4 && mode <= 6 && l != level) ||
+                (mode == 7 && l == level)) continue;
             for (int xx = 0; xx < d.level_widths[l] && group < 0; ++xx)
                 for (int yy = 0; yy < d.level_heights[l]; ++yy) {
                     int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
@@ -29423,12 +29427,66 @@ static int test_original_f0165_group_reclaim(const char *path)
                     r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
                     if (r && type == THING_TYPE_GROUP && size >= 16 &&
                         test_get_le16(r, 0) == THING_ENDOFLIST &&
-                        test_get_le16(r, 2) == THING_ENDOFLIST) {
+                        test_get_le16(r, 2) == THING_ENDOFLIST &&
+                        (mode < 4 || abs(xx - x) > 6 || abs(yy - y) > 6)) {
                         group = t; gl = l; gx = xx; gy = yy; break;
                     }
                 }
         }
         if (group < 0) goto fail;
+        if (mode == 7) {
+            int sx = -1, sy = -1, sl = -1;
+            blocked_group = group; bx = gx; by = gy;
+            group = -1;
+            for (int xx = bx; xx < d.level_widths[gl] && group < 0; ++xx)
+                for (int yy = 0; yy < d.level_heights[gl]; ++yy) {
+                    int t;
+                    if (xx == bx && yy <= by) continue;
+                    t = csb_v1_dungeon_get_first_thing(&d, gl, xx, yy);
+                    if (t < 0 || t == THING_NONE || t == THING_ENDOFLIST) continue;
+                    r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                    if (r && type == THING_TYPE_GROUP && size >= 16 &&
+                        test_get_le16(r, 0) == THING_ENDOFLIST &&
+                        test_get_le16(r, 2) == THING_ENDOFLIST) {
+                        group = t; gx = xx; gy = yy; break;
+                    }
+                }
+            if (group < 0) goto fail;
+            for (int l = 0; l < d.level_count && moved_sensor < 0; ++l)
+                for (int xx = 0; xx < d.level_widths[l] && moved_sensor < 0; ++xx)
+                    for (int yy = 0; yy < d.level_heights[l]; ++yy) {
+                        int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
+                        if (t < 0 || t == sensor || t == THING_NONE || t == THING_ENDOFLIST)
+                            continue;
+                        r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)t, &type, NULL, &size);
+                        if (r && type == THING_TYPE_SENSOR && size >= 8 &&
+                            (test_get_le16(r, 2) & 127)) {
+                            moved_sensor = t; sl = l; sx = xx; sy = yy; break;
+                        }
+                    }
+            if (moved_sensor < 0 || csb_dungeon_move_thing_between_levels_default(
+                    (uint16_t)moved_sensor, sl, sx, sy, gl, bx, by) != 0) goto fail;
+            /* The generic move appends. Reorder the original C03 before
+             * C04, as in a source-ordered square list. */
+            {
+                int column = bx, index;
+                for (int l = 0; l < gl; ++l) column += d.level_widths[l];
+                index = test_get_le16(d.raw_data, 44 + d.level_count * 16 + column * 2);
+                for (int yy = 0; yy < by; ++yy)
+                    if (csb_v1_dungeon_get_raw_square(&d, gl, bx, yy) & 0x10) ++index;
+                if (csb_v1_dungeon_get_first_thing(&d, gl, bx, by) != blocked_group ||
+                    index < 0 || index >= d.square_first_thing_count) goto fail;
+                test_put_le16(d.raw_data, d.square_first_thing_base + index * 2, moved_sensor);
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)moved_sensor, NULL, NULL, &size);
+                if (!r || size < 8) goto fail;
+                test_put_le16(d.raw_data, (int)(r - d.raw_data), blocked_group);
+                r = csb_v1_dungeon_get_thing_record(&d, (uint16_t)blocked_group, NULL, NULL, &size);
+                if (!r || size < 16) goto fail;
+                test_put_le16(d.raw_data, (int)(r - d.raw_data), THING_ENDOFLIST);
+                test_put_le16(d.raw_data, (int)(r - d.raw_data) + 14,
+                              test_get_le16(r, 14) & ~0x0400u);
+            }
+        }
         /* Saturate C04 and protect every other record. The selected original
          * group is the sole reclaimable group in the controlled dungeon. */
         for (int i = 0; i < d.thing_type_counts[THING_TYPE_GROUP]; ++i) {
@@ -29454,6 +29512,13 @@ static int test_original_f0165_group_reclaim(const char *path)
         p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
         p.current_level = level; p.party_x = -1; p.party_y = -1;
         p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 123;
+        if (mode >= 4 && mode <= 6) {
+            p.party_x = mode == 6 ? gx : x;
+            p.party_y = mode == 6 ? gy : (y > 0 ? y - 1 : y + 1);
+            if (mode != 5 && csb_v1_runtime_f0195_group_add_all_active_groups(&p) < 1)
+                goto fail_profile;
+            p.csbwin_random_seed = 123;
+        }
         memset(&event, 0, sizeof(event));
         event.map_time = DM1_MAP_TIME_MAKE(level, p.game_time);
         event.type = DM1_EVENT_CORRIDOR; event.b_mapX = x; event.b_mapY = y;
@@ -29471,9 +29536,37 @@ static int test_original_f0165_group_reclaim(const char *path)
                 if (type == THING_TYPE_GROUP) generated = 1;
                 t = test_get_le16(r, 0);
             }
-            if (found != (mode == 0) || generated != (mode == 0 || mode == 2) ||
-                (csb_v1_dungeon_get_first_thing(&d, gl, gx, gy) == group) != (mode != 0))
+            if (found != (mode == 0 || mode == 4 || mode == 7) ||
+                generated != (mode == 0 || mode == 2 || mode == 4 || mode == 7) ||
+                (csb_v1_dungeon_get_first_thing(&d, gl, gx, gy) == group) !=
+                    (mode != 0 && mode != 4 && mode != 7))
                 goto fail_profile;
+            if (mode == 7 &&
+                csb_v1_dungeon_get_first_thing(&d, gl, bx, by) != moved_sensor)
+                goto fail_profile;
+            if (mode == 7) {
+                r = csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)moved_sensor, NULL, NULL, &size);
+                if (!r || test_get_le16(r, 0) != blocked_group) goto fail_profile;
+            }
+            if (mode == 4 || mode == 6) {
+                int active = 0, events = 0;
+                for (int i = 0; i < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i)
+                    if (p.active_group_state[i].valid &&
+                        p.active_group_state[i].group_thing == group &&
+                        p.active_group_state[i].map_index == gl &&
+                        p.active_group_state[i].map_x == gx &&
+                        p.active_group_state[i].map_y == gy) ++active;
+                for (int i = 0; i < p.timeline_queue.eventCount; ++i) {
+                    int e = p.timeline_queue.timeline[i];
+                    const struct DM1_Event_V1 *q = &p.timeline_queue.events[e];
+                    if (q->type >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
+                        q->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 &&
+                        DM1_MAP_TIME_MAP(q->map_time) == (uint32_t)gl &&
+                        q->b_mapX == gx && q->b_mapY == gy) ++events;
+                }
+                if (active != (mode == 6) || (mode == 4 && events)) goto fail_profile;
+            }
         }
         p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
         csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d);
