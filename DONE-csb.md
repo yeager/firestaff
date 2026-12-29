@@ -21481,3 +21481,17 @@ a bolt whose explosion energy rounds to zero. The bolt failed with
 the old admission guard. The focused MINI impact and projectile
 crossing tests pass after the change. These are controlled placements,
 not natural encounters. Mixed magical chains and bombs remain gated.
+
+## CSB F0249 paired poison impacts
+
+The opening-square C04 bridge now admits one poison bolt and one poison
+cloud in either list order. MOVESENS.C F0266:288-301 restarts its scan
+after F0217 removes each C14. Neither poison explosion invokes the
+fire/lightning initial burst in PROJEXPL.C F0213, so the existing
+per-impact path can resolve this bounded pair without interleaved bursts.
+
+The original MINI Skeleton fixture checks both orders, two C15/C25
+receipts, centered cloud and one direct-hit reaction. The old guard
+left both projectiles active; the focused test passes after the change.
+Placements are controlled. Other mixed spell chains and natural encounters
+remain unverified.

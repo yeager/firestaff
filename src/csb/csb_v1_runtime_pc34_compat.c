@@ -30411,8 +30411,15 @@ static int csb_v1_runtime_open_square_group_impact(
                      p->projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT ||
                      p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT ||
                      p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_CLOUD);
+                int poison_pair = n == 1 && spell && is_spell &&
+                    ((profile->projectiles.entries[slots[0]].projectileSubtype ==
+                      PROJECTILE_SUBTYPE_POISON_BOLT &&
+                      p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_CLOUD) ||
+                     (profile->projectiles.entries[slots[0]].projectileSubtype ==
+                      PROJECTILE_SUBTYPE_POISON_CLOUD &&
+                      p->projectileSubtype == PROJECTILE_SUBTYPE_POISON_BOLT));
                 if ((p->projectileCategory != PROJECTILE_CATEGORY_KINETIC && !is_spell) ||
-                    (n && (spell || is_spell)) ||
+                    (n && (spell || is_spell) && !poison_pair) ||
                     !csb_v1_runtime_projectile_has_f0216_source(profile->variant_id, p, d))
                     return 0;
                 spell = is_spell;
