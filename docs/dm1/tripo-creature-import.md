@@ -725,3 +725,89 @@ G597 and G598 show dark bands around the pale tail. Both renderers
 estimate their spacing from the curl of the tail in the rest pose.
 The bands cross fur atlas seams and fade at a distance. Their exact
 number and spacing follow the modeled curve.
+
+## Mummy multiview fit
+
+The additional Tripo study used G613, G614 and G615 as front, profile
+and rear cues. G616 supplied a separate attack comparison. The private
+study had 1,926,006 triangles, with 4K base colour, normal and surface
+response maps. The 5,000-triangle review mesh reproduced dark floor
+shadows as projections behind the hips. Local Blender cleanup, remeshing
+and a 16-joint trial retained fused fingers and an unwanted calf bridge.
+The trial attack's relative skin-only RMS error was 27.95%.
+
+The integrated fit retains the previous Tripo import, its separate
+fingers, original linen detail and Bob contact guides. The new study
+informed body proportions only. The offline importer broadens the
+shoulders and calves, separates the knees in depth and spreads the
+raised wrists. It maps the cloth and body together and transforms the
+normals with the inverse transpose. The planted sole and 0.167-unit
+trailing step remain under the original Bob controls.
+
+| [CPU mask check](modern-creature-quality.md#what-was-measured) | G613 | G614 | G615 | G616 | Mean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous | 64.9% | 44.9% | 66.4% | 57.2% | 58.4% |
+| Fitted | 67.5% | 45.2% | 70.3% | 60.6% | 60.9% |
+
+The weakest pose is still the profile. The revised 16-node rig reduced
+the attack's skin-only RMS error from 17.94% to 14.59%. Idle and Walk
+rose from 4.87% to 5.22%. With corrections, 19 sampled keys agreed with
+the native poses within 0.000000478 model units. These checks cover
+isolated geometry and sampled motion. They do not revalidate the
+earlier torch replay measurements or establish photorealism.
+
+## Demon multiview trial declined
+
+The private Tripo source (SHA-256
+`b61621fe288d7ab6288c2f096c605c3d5bb6776e013122f52640de249d351215`)
+contains 1,991,244 triangles, one material and no skin or animation.
+Its Y-up bounds span 0.745 × 1.000 × 0.689 model units. The offline
+`tools/dm1-tripo-lod/prepare.mjs` trial with a 5,000-face budget yielded
+4,998 triangles and 2,489 welded vertices.
+
+| Orthographic mask IoU | G657 front | G658 profile | G659 rear | Mean |
+| --- | ---: | ---: | ---: | ---: |
+| Native Bob rest mesh | 68.9% | 56.4% | 65.2% | 63.5% |
+| Reduced Tripo mesh | 71.7% | 70.7% | 76.4% | 72.9% |
+
+The PC34 references use map 12, light 0, D1. A separate diagnostic
+projected each mesh at 290 × 290 from +Z, −X and −Z for Bob and −X,
+−Z and +X for Tripo. Each cropped mask was scaled by nearest neighbour
+to a 215-pixel longest edge and centred on a 216-pixel square. This
+normalization ignores absolute size and ground contact. The attack
+G660 requires two raised hooks. The candidate has no attack pose, so
+the comparison excludes it. The [four-view CPU review](modern-creature-quality.md)
+uses a different projection and remains the basis for the native score.
+
+The silhouette gain includes dark projections behind the hips and
+between the legs that reproduce parts of the sprite shadow. One arm
+loses its open loop and the other rises into the face. A depth-sorted
+projection of the original 1,031,118 vertices with base colour confirmed
+these defects before reduction. The reduced preview showed fragmented
+red patches and obscured one yellow eye. It sampled the 4K base colour
+under simple lighting, without the normal or metallic-roughness maps.
+The native preview used material slots, without the game's per-vertex
+corrections. Neither preview establishes in-game surface quality.
+Retain the native 16-node rig, its animated hooks and attack fangs.
+
+## Native Demon proportion fit
+
+The preceding comparison used the Bob model before the stance revision.
+At 16–24% of standing height, the trial's frontmost vertex was 15.1%
+of height ahead of the depth bounding box centre. The previous Bob
+stance reached 3.6%. The shadow geometry biases the trial's centre,
+so the updated stance stops at 8.8%. It advances the knees, thickens
+the thighs and calves and centres both knee controls on their rest
+geometry. The 180 toe and foot vertices kept their exact rest positions.
+The lower arm loops retain an open centre. One tapered hook rises beside
+the brow in G657 and G658 and extends forward for G660.
+
+| [CPU mask check](modern-creature-quality.md#what-was-measured) | G657 | G658 | G659 | G660 | Mean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous | 66.6% | 55.1% | 67.7% | 64.3% | 63.4% |
+| Fitted | 69.9% | 60.1% | 67.9% | 65.1% | 65.8% |
+
+The rear gain is only 0.2 percentage points. G658 still has a larger
+arch at the wrist and G660's hooks remain too low. The blue secondary
+material in the isolated preview differs from the warm map 12 reference.
+No trial mesh, texture or sprite data was incorporated.

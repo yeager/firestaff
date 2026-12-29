@@ -1,3 +1,18 @@
+## Modern model quality
+
+Raise the [103 assessed model scores](docs/dm1/modern-model-quality.md)
+toward 100 through source-faithful geometry, materials and animation.
+Verify close views under varied lighting and in the live renderer.
+The [object inventory](docs/dm1/modern-object-quality.md) lists 53 source
+identities without a catalog mesh and procedural paths outside this review.
+Review alternate creature forms and animation contact before full credit.
+
+## Tripo candidates
+
+Evaluate the [Mummy trial](docs/dm1/tripo-mummy-quality-trial.md) after
+local cleanup. Its source-shadow artifacts and missing rig prevent integration.
+Keep each asset within the user's 90-credit limit.
+
 ## Modern Giant Wasp claws
 
 Check the pale toe tips during a live G639 to G642 transition at D2

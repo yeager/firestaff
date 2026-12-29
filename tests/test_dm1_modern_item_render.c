@@ -25,7 +25,7 @@ static float mailSaved[N*3];
 static unsigned greavesSubtype=46,greavesFloor;
 #endif
 #ifdef DM1_ITEM_JERKIN_TEST
-static unsigned leatherSubtype=16;
+static unsigned leatherSubtype=16,bootFloor,bootMirror;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
 static unsigned cuirassSubtype=39;
@@ -344,7 +344,13 @@ static int render(int clipped,unsigned *coverage)
  if(helmetSubtype>=38)p.height=p.width*(20.0f/34.0f);
 #endif
 #ifdef DM1_ITEM_JERKIN_TEST
- p.height=p.width*(leatherSubtype==16?16.0f:10.0f)/64.0f;
+ if(leatherSubtype==3){
+  p.height=p.width*(3.6f/44.0f);
+  p.sourceItemDisplayTilt=1;
+ }else if(leatherSubtype==4||leatherSubtype==18){
+  p.height=bootFloor?p.width*(24.0f/74.0f):0.75f;
+  p.sourceItemMirror=bootMirror;
+ }else p.height=p.width*(leatherSubtype==16?16.0f:10.0f)/64.0f;
 #endif
 #ifdef DM1_ITEM_CUIRASS_TEST
  p.height=p.width*(25.0f/59.0f);
@@ -498,6 +504,28 @@ static int render(int clipped,unsigned *coverage)
 #endif
  return clipped==2?*coverage==0:*coverage>20;
 }
+#if defined(DM1_ITEM_MAIL_TEST) || defined(DM1_ITEM_ROBE_TEST)
+static int garment_surfaces(const DM1ModernItemImport *a,unsigned subtype)
+{
+ const DM1ModernCreatureMesh *m=a->rest;
+ unsigned used=0;
+ if(a->materialCount!=3||a->materials[1].metallic!=0||
+    a->materials[1].baseColor[0]<=a->materials[1].baseColor[2])return 0;
+ for(unsigned i=0;i<m->indexCount;i+=3){
+  const DM1ModernCreatureSurface *p=a->surfaces+a->corners[i];
+  const DM1ModernCreatureSurface *q=a->surfaces+a->corners[i+1];
+  const DM1ModernCreatureSurface *r=a->surfaces+a->corners[i+2];
+  unsigned mat=m->vertices[m->indices[i]].material;
+  float area=(q->u-p->u)*(r->v-p->v)-(r->u-p->u)*(q->v-p->v);
+  if(!isfinite(area)||fabsf(area)<1e-10f||mat>=3)return 0;
+  if(dm1_modern_woven_surface(subtype,mat)!=(subtype<32&&mat==0)||
+     dm1_modern_mail_surface(subtype,mat)!=(subtype>=32&&mat==0))return 0;
+  used|=1u<<mat;
+ }
+ return used==7;
+}
+#endif
+
 int main(void)
 {
  unsigned full,clipped,wall,fallback,smooth;
@@ -685,16 +713,18 @@ int main(void)
   float dx,dy,h0,h1;
   unsigned baseline,variant,used=0;
   if(!plain||!fine||plain->rest!=fine->rest||plain->surfaces==fine->surfaces||
-     plain->materialCount!=2||fine->materials[0].baseColor[0]<=plain->materials[0].baseColor[0]||
+     !garment_surfaces(plain,5)||!garment_surfaces(fine,7)||
+     fine->materials[2].metallic<=plain->materials[2].metallic||
+     fine->materials[0].baseColor[0]<=plain->materials[0].baseColor[0]||
      dm1_modern_item_import(THING_TYPE_ARMOUR,6)||dm1_modern_item_import(THING_TYPE_ARMOUR,8))return 1;
   for(unsigned i=0;i<plain->rest->vertexCount;i++){
    const DM1ModernCreatureVertex *v=plain->rest->vertices+i;
-   if(v->material>=2||!isfinite(v->nx)||!isfinite(v->ny)||!isfinite(v->nz))return 1;
+   if(v->material>=3||!isfinite(v->nx)||!isfinite(v->ny)||!isfinite(v->nz))return 1;
    used|=1u<<v->material;
   }
   h0=dm1_cloth_weave(0,0,&dx,&dy);
   h1=dm1_cloth_weave(0.25f/40.0f,0.25f/16.0f,&dx,&dy);
-  if(used!=3||!isfinite(dx)||!isfinite(dy)||h1<h0+0.9f)return 1;
+  if(used!=7||!isfinite(dx)||!isfinite(dy)||h1<h0+0.9f)return 1;
   if(!render(0,&baseline))return 1;
   robeSubtype=7;
   if(!render(0,&variant)||variant!=baseline)return 1;
@@ -767,7 +797,8 @@ int main(void)
   float dx,dy,h0,h1;
   unsigned baseline,variant;
   if(!iron||!mithral||iron->rest!=mithral->rest||iron->surfaces==mithral->surfaces||
-     iron->materialCount!=1||mithral->materials[0].metallic<iron->materials[0].metallic||
+     !garment_surfaces(iron,32)||!garment_surfaces(mithral,34)||
+     mithral->materials[0].metallic<iron->materials[0].metallic||
      mithral->materials[0].baseColor[0]<=iron->materials[0].baseColor[0]||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,33))return 1;
   h0=dm1_mail_ring_detail(0,0,&dx,&dy);
@@ -817,6 +848,24 @@ int main(void)
   if(!render(0,&baseline)||baseline<100)return 1;
   mailSubtype=35;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  /* Both stockings rest on the ground. Each has a bound opening,
+   * a toe seam, and varied mail shading after ring relief fades out. */
+  unsigned contact=0,cuffs=0,toes=0,highlight=0,shade=0;
+  for(unsigned i=0;i<feet->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=feet->rest->vertices+i;
+   const DM1ModernCreatureSurface *s=feet->surfaces+i;
+   unsigned side=v->z>0?1u:2u;
+   if(v->y<0||v->y>1.8001f)return 1;
+   if(v->y<0.0001f)contact|=side;
+   if(v->material){
+    if(v->x< -15.0f)cuffs|=side;
+    if(v->x>10.0f)toes|=side;
+   }else{
+    if(s->baseColor[0]>0.39f)highlight|=side;
+    if(s->baseColor[0]<0.15f&&s->roughness>0.60f)shade|=side;
+   }
+  }
+  if(contact!=3||cuffs!=3||toes!=3||highlight!=3||shade!=3)return 1;
   mailSubtype=37;
   if(!render(0,&variant)||variant<100)return 1;
   mailSubtype=32;
@@ -918,6 +967,18 @@ int main(void)
      !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
   for(unsigned v=1;v<=2;v++){
    leatherSubtype=v;
+   if(!render(0,&smooth)||smooth!=full)return 1;
+  }
+  /* Icon 112 uses the compact leather pair at inventory pitch. */
+  leatherSubtype=3;
+  if(!render(0,&full)||full<100||!render(1,&clipped)||clipped>=full||
+     !render(2,&wall)||wall||!render(4,&smooth)||smooth!=full)return 1;
+  /* Icons 114/113 share the pose, including G507/G528 side-cell flips. */
+  for(bootFloor=0;bootFloor<=1;bootFloor++)for(bootMirror=0;bootMirror<=bootFloor;bootMirror++){
+   leatherSubtype=4;
+   if(!render(0,&full)||full<100||!render(1,&clipped)||clipped>=full||
+      !render(2,&wall)||wall)return 1;
+   leatherSubtype=18;
    if(!render(0,&smooth)||smooth!=full)return 1;
   }
   leatherSubtype=16;

@@ -217,8 +217,8 @@ int main(void)
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
   }
  }
- /* G554 uses a dedicated floor pose. The upright icon retains the
-  * shared pair and the 55 degree inventory tilt. */
+ /* G554 uses a dedicated floor pose. The upright icon uses the
+  * compact pair and the 55 degree inventory tilt. */
  {
   const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,3);
   const DM1ModernItemImport *pair=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,3);
@@ -405,7 +405,7 @@ int main(void)
   things.loaded=1;things.armours=armour;things.armourCount=1;
   things.thingCounts[THING_TYPE_ARMOUR]=1;
   things.rawThingData[THING_TYPE_ARMOUR]=raw;
-  if(!base||base->materialCount!=2) return 1;
+  if(!base||base->materialCount!=3) return 1;
   for(unsigned n=0;n<2;n++){
    unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
    const DM1ModernItemImport *a=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v);
@@ -490,7 +490,7 @@ int main(void)
   things.loaded=1;things.armours=armour;things.armourCount=1;
   things.thingCounts[THING_TYPE_ARMOUR]=1;
   things.rawThingData[THING_TYPE_ARMOUR]=raw;
-  if(!base||base->materialCount!=1||
+  if(!base||base->materialCount!=3||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,33)||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,35)||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,37)||

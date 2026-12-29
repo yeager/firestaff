@@ -104,6 +104,30 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
+    foreach(check IN ITEMS dm1_creature_reference_inventory dm1_creature_palette_source)
+        add_test(NAME ${check}
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${check}.py")
+        set_tests_properties(${check} PROPERTIES
+            LABELS "dm1;modern;source-lock"
+            ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    endforeach()
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_modern_vexirk_palette
+        tests/test_dm1_modern_vexirk_palette.c)
+    target_include_directories(test_dm1_modern_vexirk_palette PRIVATE include)
+    target_link_libraries(test_dm1_modern_vexirk_palette PRIVATE
+        firestaff_m10 firestaff_v2)
+    if(NOT MSVC)
+        target_link_libraries(test_dm1_modern_vexirk_palette PRIVATE m)
+    endif()
+    add_test(NAME dm1_modern_vexirk_palette COMMAND test_dm1_modern_vexirk_palette)
+    set_tests_properties(dm1_modern_vexirk_palette PROPERTIES LABELS "dm1;modern;palette")
+endif()
+
+if(BUILD_TESTING)
     add_executable(test_dm2_v22_door_mesh tests/test_dm2_v22_door_mesh.c
         src/dm2/dm2_v22_door_mesh.c)
     target_include_directories(test_dm2_v22_door_mesh PRIVATE include)
@@ -83796,6 +83820,7 @@ endif()
 # Procedural Modern creature geometry for all PC34 creature IDs.
 add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_creature_mesh.c
+    src/engine/dm1_modern_rig.c
     src/engine/dm1_modern_item_mesh.c
     src/engine/dm1_modern_item_normals.c
     src/engine/dm1_modern_item_catalog.c
@@ -83820,17 +83845,12 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_jeweled_crown.c
     src/csb_gpu/csb_v22_gl_golden_halter.c
     src/csb_gpu/csb_v22_gl_jeweled_crown.c
-    src/engine/dm1_modern_woven_robe.c
-    src/csb_gpu/csb_v22_gl_woven_robe.c
-    src/engine/dm1_modern_mail_aketon.c
-    src/csb_gpu/csb_v22_gl_mail_aketon.c
+    src/engine/dm1_modern_garments.c
     src/engine/dm1_modern_iron_helmet.c
     src/csb_gpu/csb_v22_gl_wooden_shield.c
     src/csb_gpu/csb_v22_gl_closed_helmet.c
     src/csb_gpu/csb_v22_gl_iron_helmet.c
-    src/csb_gpu/csb_v22_gl_boots.c
     src/csb_gpu/csb_v22_gl_upright_boots.c
-    src/csb_gpu/csb_v22_gl_leather_sandals.c
     src/csb_gpu/csb_v22_gl_amulet.c
     src/csb_gpu/csb_v22_gl_gem.c
     src/csb_gpu/csb_v22_gl_compass.c
@@ -83842,10 +83862,56 @@ target_include_directories(firestaff_dm1_modern_creature_mesh PUBLIC
 if(UNIX)
     target_link_libraries(firestaff_dm1_modern_creature_mesh PUBLIC m)
 endif()
+# Offline source for editable GLB rigs. No authoring dependencies in the game.
+add_executable(dump_dm1_creature_pose EXCLUDE_FROM_ALL tools/dump_dm1_creature_pose.c)
+target_link_libraries(dump_dm1_creature_pose PRIVATE firestaff_dm1_modern_creature_mesh)
 add_executable(test_dm1_modern_creature_mesh tests/test_dm1_modern_creature_mesh.c)
 target_link_libraries(test_dm1_modern_creature_mesh PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME dm1_modern_creature_mesh COMMAND test_dm1_modern_creature_mesh)
+add_executable(test_dm1_modern_skinning tests/test_dm1_modern_skinning.c)
+target_link_libraries(test_dm1_modern_skinning PRIVATE
+    firestaff_dm1_modern_creature_mesh)
+add_test(NAME dm1_modern_skinning COMMAND test_dm1_modern_skinning)
+add_executable(test_dm1_modern_rig tests/test_dm1_modern_rig.c)
+target_link_libraries(test_dm1_modern_rig PRIVATE firestaff_dm1_modern_creature_mesh)
+add_test(NAME dm1_modern_rig COMMAND test_dm1_modern_rig)
+add_executable(test_dm1_modern_creature_motion tests/test_dm1_modern_creature_motion.c)
+target_link_libraries(test_dm1_modern_creature_motion PRIVATE
+    firestaff_dm1_modern_creature_mesh)
+add_test(NAME dm1_modern_creature_motion COMMAND test_dm1_modern_creature_motion)
+set_tests_properties(dm1_modern_creature_motion PROPERTIES
+    LABELS "dm1;pc34;modern;render")
+if(BUILD_TESTING AND Python3_Interpreter_FOUND AND Python3_VERSION VERSION_GREATER_EQUAL "3.10")
+    add_dependencies(test_dm1_modern_creature_motion dump_dm1_creature_pose)
+    add_test(NAME dm1_modern_creature_bindings
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_creature_rig_bindings.py"
+            "$<TARGET_FILE:dump_dm1_creature_pose>"
+            --glbs "${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/creatures/modern3d/generated-rigs")
+    set_tests_properties(dm1_modern_creature_bindings PROPERTIES
+        LABELS "dm1;pc34;modern;render")
+    add_executable(dump_dm1_object_quality tools/dump_dm1_object_quality.c)
+    target_link_libraries(dump_dm1_object_quality PRIVATE
+        firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_object_quality
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/score_dm1_objects.py"
+            "$<TARGET_FILE:dump_dm1_object_quality>" --check)
+    add_test(NAME dm1_modern_object_quality_unit
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_score_dm1_objects.py")
+    set_tests_properties(dm1_modern_object_quality dm1_modern_object_quality_unit
+        PROPERTIES LABELS "dm1;modern;quality")
+    add_test(NAME dm1_modern_model_quality
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/audit_dm1_model_quality.py" --check)
+    add_test(NAME dm1_modern_model_quality_unit
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_audit_dm1_model_quality.py")
+    set_tests_properties(dm1_modern_model_quality dm1_modern_model_quality_unit
+        PROPERTIES LABELS "dm1;modern;quality")
+endif()
 add_executable(test_csb_v22_shared_creature
     tests/test_csb_v22_shared_creature.c src/csb/csb_v22_shared_creature.c)
 target_link_libraries(test_csb_v22_shared_creature PRIVATE

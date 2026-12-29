@@ -25,11 +25,31 @@ int main(void)
         CHECK(mesh.vertices[2].nz==1 && mesh.vertices[3].ny==1);
     }
     static const unsigned types[]={4,18,15,56,3};
-    static const unsigned counts[]={2592,2592,2736,2736,1488};
+    static const unsigned counts[]={1692,1692,2736,2736,1324};
+    static const unsigned indices[]={10032,10032,2736,2736,7752};
+    /* A suede lookup first must also initialize the leather shading. */
+    const DM1ModernItemImport *suede=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,18);
+    const DM1ModernItemImport *dark=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,4);
+    CHECK(suede&&dark&&dark->rest==suede->rest&&dark->surfaces!=suede->surfaces);
+    CHECK(dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,4)==dark);
+    CHECK(dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,18)==suede);
+    unsigned lining=0,toeCaps=0;
+    for(unsigned i=0;i<dark->surfaceCount;i++){
+        const DM1ModernCreatureVertex *v=dark->rest->vertices+i;
+        const DM1ModernCreatureSurface *s=dark->surfaces+i;
+        const DM1ModernCreatureSurface *t=suede->surfaces+i;
+        unsigned shoe=v->x>0?1u:2u;
+        CHECK(s->metallic==0&&t->metallic==0&&t->roughness>s->roughness);
+        if(v->material)continue;
+        CHECK(s->baseColor[0]<0.08f&&t->baseColor[0]>s->baseColor[0]*4.0f);
+        if(v->y>0.8f&&s->baseColor[0]<0.012f)lining|=shoe;
+        if(v->y<0.45f&&fabsf(v->x)>12.5f)toeCaps|=shoe;
+    }
+    CHECK(lining==3&&toeCaps==3);
     for(unsigned k=0;k<sizeof(types)/sizeof(types[0]);k++){
         const DM1ModernItemImport *a=dm1_modern_item_import(THING_TYPE_ARMOUR,types[k]);
         CHECK(a && dm1_modern_item_import_valid(a));
-        CHECK(a->rest->vertexCount==counts[k] && a->rest->indexCount==counts[k]);
+        CHECK(a->rest->vertexCount==counts[k] && a->rest->indexCount==indices[k]);
         unsigned materials=0;
         for(unsigned i=0;i<a->rest->vertexCount;i++){
             const DM1ModernCreatureVertex *v=&a->rest->vertices[i];
@@ -45,11 +65,22 @@ int main(void)
         }
     }
     /* The two G554 soles flare in opposite directions from the heels.
-     * Their X/Z covariances must have opposite signs. The parallel
-     * CSB pair is still used for the inventory. */
+     * Their X/Z covariances must have opposite signs. The inventory
+     * pose brings the heels closer without the loose ties. */
     const DM1ModernItemImport *pair=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,3);
     CHECK(dm1_modern_item_import_valid(pair)&&pair->materialCount==3);
-    CHECK(pair->rest!=dm1_modern_item_import(THING_TYPE_ARMOUR,3)->rest);
+    const DM1ModernItemImport *icon=dm1_modern_item_import(THING_TYPE_ARMOUR,3);
+    CHECK(pair->rest!=icon->rest);
+    double heel=0,toe=0;
+    unsigned heels=0,toes=0;
+    for(unsigned i=0;i<icon->rest->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=icon->rest->vertices+i;
+        CHECK(icon->surfaces[i].metallic==0);
+        if(v->material)continue;
+        if(v->z< -6.0f){heel+=fabsf(v->x);++heels;}
+        if(v->z>6.0f){toe+=fabsf(v->x);++toes;}
+    }
+    CHECK(heels&&toes&&toe/toes>heel/heels+4.0);
     double x[2]={0},z[2]={0},xz[2]={0};
     unsigned samples[2]={0},grounded[2]={0};
     for(unsigned i=0;i<pair->rest->vertexCount;i++){

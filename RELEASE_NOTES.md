@@ -83,6 +83,15 @@
 - CSB Modern specializes dungeon shading to reduce scene-pass GPU work.
 
 - CSB Modern smooths the transition between nearby and distant torch scattering samples.
+- DM1 Modern refines Mummy, Demon and Vexirk proportions using Tripo studies and adds modeled folds and bindings to clothing and sandals.
+
+- DM1 Modern adds a seven-criterion model quality report and corrects three food mesh assignments.
+
+- DM1 Modern includes editable skeletal rigs and Idle, Walk and Attack clips for all 27 creatures.
+
+- Modern DM1 Vexirk robe and sash colors follow the active PC34 light palette in verified front and attack views.
+
+- DM1 PC34 creature colors now follow the map's ordered palette replacements at D2 and D3.
 - DM2 tracks saved-map changes in lighting and reads resumed empty cells from the saved map.
 - DM2 uses live saved-map records for interface target clearing and plain-floor transitions on resume.
 - DM2 applies source lighting to all 256 indices of upper door frames.
@@ -137,6 +146,14 @@
 
 - CSB Modern samples volumetric light more closely around nearby flames.
 - Modern DM1 uses the shared parallel HDR10 encoder for large uploads, with a portable fallback.
+
+- DM1 Modern animates the Red Dragon’s neck and lower jaw together as it breathes.
+
+- DM1 Modern lowers the Red Dragon’s snout and adds a bright red stripe along the curve of its tail.
+
+- DM1 Modern refines the Animated Armour’s stride and the positions of both swords.
+
+- DM1 Modern adjusts the Skeleton’s shoulders, shield and sword to follow the original guard, profile, rear and strike poses.
 
 - DM1 Modern brings the Materializer’s scattered sparks closer to the original side views.
 

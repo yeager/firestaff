@@ -77,14 +77,19 @@ body_thoracic = chest(loft([centrum(1.227,0.022),centrum(1.261,0.038),
     centrum(1.27,0.022),centrum(1.294,0.041),centrum(1.305,0.021),
     centrum(1.326,0.039),centrum(1.357,0.022)]))
 def collar(x,y,z,r,h) = [(x,y-r,z),(x,y,z+h),(x,y+r,z),(x,y,z-h)]
-body_clavicle = chest(loft([collar(0.018,-0.131,1.414,0.018,0.02),
-    collar(0.083,-0.121,1.434,0.015,0.013),collar(0.172,-0.084,1.455,0.014,0.012),
+# Raise the shoulder girdle to meet the neck in G619 and G621.
+# Pin the medial clavicle to the sternum and the inferior scapular
+# angle to the ribs while raising each humeral head.
+lift = pose(0.046,0.026,0.053,0.036)
+def shoulder(k) = chest(k | move(0,0,lift))
+body_clavicle = shoulder(loft([collar(0.018,-0.131,1.414-lift,0.018,0.02),
+    collar(0.083,-0.121,1.434-0.25*lift,0.015,0.013),collar(0.172,-0.084,1.455,0.014,0.012),
     collar(0.232,-0.071,1.468,0.02,0.016),collar(0.267,-0.043,1.454,0.018,0.016)]) | mirror("x"))
 def blade(x,y,z,w,r) = [(x-w,y,z),(x,y+r,z),(x+w,y,z),(x,y-r,z)]
-body_scapula = chest(loft([blade(0.126,0.113,1.265,0.008,0.008),
+body_scapula = shoulder(loft([blade(0.126,0.113,1.265-lift,0.008,0.008),
     blade(0.147,0.107,1.359,0.072,0.024),blade(0.168,0.093,1.434,0.088,0.03),
     blade(0.174,0.078,1.454,0.063,0.013)]) | mirror("x"))
-body_acromion = chest(loft([collar(0.175,0.092,1.42,0.018,0.016),
+body_acromion = shoulder(loft([collar(0.175,0.092,1.42,0.018,0.016),
     collar(0.238,0.032,1.45,0.041,0.034),collar(0.267,-0.053,1.46,0.017,0.015)]) | mirror("x"))
 
 body_hip = pelvis(load("@body_hip.obj") | scale(1.14,1.14,1))
@@ -138,13 +143,13 @@ body_digit_r4 = toe(1,2)
 # elbow. Split the forearm into two shafts widening at opposite ends.
 def sx(d) = shift+d*0.266*(1-2*side)+hit*0.118
 def sy(d) = -0.042-hit*(0.081+0.042*d)
-def sz(d) = 1.45-0.064*hit*d
-def ex(d) = joint(d,pose(-0.19,0.238,-0.216,-0.253),pose(0.441,-0.221,0.43,0.253))
+def sz(d) = 1.45+lift-0.064*hit*d
+def ex(d) = joint(d,pose(-0.19,0.238,-0.268,-0.253),pose(0.441,-0.221,0.398,0.253))
 def ey(d) = joint(d,pose(-0.082,0.294,-0.017,-0.232),pose(-0.07,-0.009,-0.043,-0.117))
-def ez(d) = joint(d,pose(1.219,1.213,1.177,1.072),pose(1.145,1.166,1.172,1.068))
-def hx(d) = joint(d,pose(-0.367,0.22,-0.308,-0.318),pose(0.357,-0.247,0.442,0.132))
+def ez(d) = joint(d,pose(1.219,1.213,1.155,1.072),pose(1.145,1.166,1.172,1.068))
+def hx(d) = joint(d,pose(-0.367,0.22,-0.308,-0.318),pose(0.357,-0.247,0.462,0.132))
 def hy(d) = joint(d,pose(-0.231,-0.028,-0.234,-0.248),pose(-0.338,-0.257,-0.297,-0.341))
-def hz(d) = joint(d,pose(1.052,1.089,0.951,1.232),pose(1.087,1.121,1.069,1.216))
+def hz(d) = joint(d,pose(1.052,1.089,0.951,1.232),pose(1.087,1.089,1.091,1.216))
 def upper(d,t) = (sx(d)*(1-t)+ex(d)*t,sy(d)*(1-t)+ey(d)*t,sz(d)*(1-t)+ez(d)*t)
 def lower(d,t,w) = (ex(d)*(1-t)+hx(d)*t+w,ey(d)*(1-t)+hy(d)*t,ez(d)*(1-t)+hz(d)*t+w*(1-hit))
 def humerus(d) = tube([upper(d,t) for t in [-0.049,0.03,0.148,0.28,0.8,0.976,1.04]],
@@ -162,10 +167,10 @@ body_ulna_r = ulna(1)
 
 # Both grips pass through closed fingers. Turn the flat of the
 # falchion towards the camera in profile and lower its point.
-def wield(k) = k | rot(0,pose(-27,54,-32,18),0) |
+def wield(k) = k | rot(0,pose(-24,55,-28,18),0) |
     rot(0,0,-90*side) | rot(pose(7,-2,6,37),0,0) | move(hx(-1),hy(-1),hz(-1))
-def cover(k) = k | rot(0,0,pose(51,-88,71,12)) |
-    rot(0,pose(-48,0,-36,2),0) | move(hx(1),hy(1),hz(1))
+def cover(k) = k | rot(0,0,pose(51,-88,76,12)) |
+    rot(0,pose(-48,0,-33,2),0) | move(hx(1),hy(1),hz(1))
 def finger(j) = tube([(0.026,0.036,0.021*j),(0.039,0.006,0.022*j),
     (0.03,-0.028,0.022*j),(-0.002,-0.036,0.021*j),(-0.032,-0.018,0.019*j)],
     r=[0.009,0.013,0.01,0.013,0.009],segs=5)

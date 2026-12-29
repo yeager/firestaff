@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Export the PC34 G554 splayed leather sandals in Y-up native pixel units."""
+"""Export the PC34 G554 and icon 112 leather sandals in Y-up native pixel units."""
 import argparse
 import pathlib
 
-from export_dm1_magic_box import export
+from export_dm1_magic_box import export_poses
 
 
 def main():
@@ -13,9 +13,9 @@ def main():
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
-    export(args, args.work_dir / "floor_sandals.obj",
-           pathlib.Path(__file__).with_name("dm1_floor_sandals.pipe"),
-           "floor_sandals", {"sole": 0, "hide": 1, "leather": 2}, "BobItemPoint", __file__)
+    export_poses(args, pathlib.Path(__file__).with_name("dm1_floor_sandals.pipe"),
+                 ("floor_sandals", "display_sandals"),
+                 {"sole": 0, "hide": 1, "leather": 2}, __file__)
 
 
 if __name__ == "__main__":

@@ -660,9 +660,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                         p->creatureAttack>0.5f?(d3?68:77):(d3?65:73);
             }
             else if(p->sourceCreatureType==12)
-                minimum=p->sourceSkeletonForm==DM1_SKELETON_PROFILE?54:
-                        p->sourceSkeletonForm==DM1_SKELETON_REAR?40:
-                        p->creatureAttack>0.5f?59:53;
+                minimum=p->sourceSkeletonForm==DM1_SKELETON_PROFILE?56:
+                        p->sourceSkeletonForm==DM1_SKELETON_REAR?45:
+                        p->creatureAttack>0.5f?59:55;
             else if(p->sourceCreatureType==13)
                 minimum=p->sourceCouatlForm==DM1_COUATL_PROFILE?55:
                         p->sourceCouatlForm==DM1_COUATL_REAR?59:
@@ -675,9 +675,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                         p->creatureAttack>0.5f?(p->sprite.height==48?73:75):73;
             }
             else if(p->sourceCreatureType==18)
-                minimum=p->sourceArmourForm==DM1_ARMOUR_PROFILE?57:
-                        p->sourceArmourForm==DM1_ARMOUR_REAR?62:
-                        p->creatureAttack>0.5f?68:69;
+                minimum=p->sourceArmourForm==DM1_ARMOUR_PROFILE?61:
+                        p->sourceArmourForm==DM1_ARMOUR_REAR?67:
+                        p->creatureAttack>0.5f?68:70;
             else if(p->sourceCreatureType==19){
                 /* G888/G889 preserve just 54/138 spark samples. Avoid
                  * accepting a full coil that overlaps scattered sparks. */
@@ -704,9 +704,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             else if(p->sourceCreatureType==24)
                 /* G666 and its derivatives have a wider profile. The
                  * eastward approach has north/south world facings. */
-                minimum=p->sprite.width==63?60:
-                        (p->sprite.width==95 || p->sprite.width==144)?61:
-                        p->sourceCreatureFacing==2?72:65;
+                minimum=p->sprite.width==63?61:
+                        p->sprite.width==95?62:p->sprite.width==144?64:
+                        p->sourceCreatureFacing==2?78:65;
             else if(p->sourceCreatureType==25)
                 minimum=91;
             else if(p->sourceCreatureType==26)
@@ -5376,17 +5376,28 @@ static int dragon_pose_check(M11_GameViewState *s,const char *archive,
     /* Capture the actual G665–G668 source slots before host palette
      * conversion. DUNVIEW.C G0219:1651 and F0093:2017 select red
      * replacement sets for both slots through VIDEODRV.C F8160. */
+    static const uint8_t ramp[6][2]={{32,24},{24,16},{16,8},{8,0},{0,0},{0,0}};
+    for(int light=0;light<6;light++){
+        uint8_t palette6[256][3];
+        if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(light,&s->world.dungeon->maps[13],palette6))
+            return 0;
+        if(!light && (palette6[24][0]!=63 || palette6[24][1] || palette6[24][2]))return 0;
+        for(int j=0;j<2;j++)
+            if(palette6[25+j][0]!=ramp[light][j] || palette6[25+j][1] || palette6[25+j][2])return 0;
+    }
+    static const unsigned highlights[4]={386,900,980,399};
     static const unsigned red[4][2]={{3481,1990},{5169,2318},{4253,1616},{2532,2099}};
     for(unsigned i=0;i<4;i++){
         const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,665+i);
         if(!native||!native->loaded||!native->pixels||native->width!=(i==1?144:128)||
            native->height!=94)return 0;
-        unsigned a=0,b=0;
+        unsigned a=0,b=0,highlight=0;
         for(unsigned j=0;j<(unsigned)native->width*native->height;j++){
+            highlight+=native->pixels[j]==8;
             a+=native->pixels[j]==9;
             b+=native->pixels[j]==10;
         }
-        if(a!=red[i][0]||b!=red[i][1])return 0;
+        if(highlight!=highlights[i]||a!=red[i][0]||b!=red[i][1])return 0;
     }
     /* Side and rear images suppress the attack even when latched. */
     static const struct {int facing,aspect,graphic,mirror;} cases[]={
@@ -6110,6 +6121,42 @@ static int golem_pose_check(M11_GameViewState *s,const char *archive,
     return centered_swing_check(s,indexed,rgba,9,views);
 }
 
+/* ReDMCSB DUNVIEW.C G0219, F0115:5314-5368 and DEFS.H M618.
+ * A reflected profile is the same record. An attack is a pose and
+ * may reuse the front. In particular G593 is a uniform 48x48 slot. */
+static int pc34_creature_views_check(M11_GameViewState *s)
+{
+    static const unsigned short views[DM1_CREATURE_TYPE_COUNT][4]={
+        {584,585,586,587},{588,0,0,589},{590,591,592,0},{594,0,0,595},
+        {596,597,598,599},{600,601,602,0},{603,0,0,604},{605,0,0,606},
+        {607,0,0,608},{609,610,611,612},{613,614,615,616},{617,0,0,618},
+        {619,620,621,622},{623,624,625,626},{627,628,629,630},{631,632,633,634},
+        {635,636,637,638},{639,640,641,642},{643,644,645,646},{647,648,649,650},
+        {651,0,0,652},{653,654,655,656},{657,658,659,660},{661,662,663,664},
+        {665,666,667,668},{669,0,0,0},{670,0,0,0}
+    };
+    for(int type=0;type<DM1_CREATURE_TYPE_COUNT;type++){
+        int available[]={1,dm1_creature_has_side_bitmap(type),
+                         dm1_creature_has_back_bitmap(type),dm1_creature_has_attack_bitmap(type)};
+        for(int pose=0;pose<4;pose++){
+            unsigned id=views[type][pose];
+            if(available[pose]!=(id!=0) ||
+               dm1_creature_native_bitmap_index(type,pose)!=(id?id:views[type][0]))return 0;
+            if(!id)continue;
+            const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,id);
+            if(!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)return 0;
+            size_t count=(size_t)slot->width*slot->height;
+            if(!memcmp(slot->pixels,slot->pixels+1,count-1)){
+                fprintf(stderr,"Uniform PC34 creature reference G%u for type %d pose %d\n",id,type,pose);
+                return 0;
+            }
+        }
+    }
+    const M11_AssetSlot *unused=M11_AssetLoader_Load(&s->assetLoader,593);
+    return unused && unused->loaded && unused->pixels && unused->width==48 && unused->height==48 &&
+           !memcmp(unused->pixels,unused->pixels+1,48*48-1);
+}
+
 /* Map 9 group 126 at (3,11). F0115:5321–5331 keeps both
  * profile views and the rear even when ACTIVE indicates a strike. */
 static int skeleton_pose_check(M11_GameViewState *s,const char *archive,
@@ -6459,6 +6506,14 @@ static int armour_pose_check(M11_GameViewState *s,const char *archive,
     if(!creature_approach(s,archive,indexed,11,9,24,0))return 0;
     /* G643–646 and their D2/D3 derivatives. The original slot
      * numbers are also used by the progressive pose selector. */
+    /* Map 11 lists Armour, Materializer and Oitu. The latter two
+     * request 0xA9. F0093/F8160 select sets 8 and 9 for slots 9/10
+     * at the bright level used by centered_swing_check. Slot 11
+     * supplies the unchanged yellow marks on the two sword guards. */
+    static const uint8_t rgb6[3][3]={{56,40,0},{56,32,0},{63,63,0}};
+    uint8_t palette6[256][3];
+    if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,&s->world.dungeon->maps[11],palette6) ||
+       memcmp(palette6+25,rgb6,sizeof(rgb6)))return 0;
     static const unsigned gold[4]={21,36,15,25};
     for(int i=0;i<4;i++){
         const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,643+i);
@@ -11495,6 +11550,7 @@ int main(void)
     if(!pain_rat_pose_check(&view,archive,indexed,rgba))goto done;
     if(!ruster_pose_check(&view,archive,indexed,rgba))goto done;
     if(!golem_pose_check(&view,archive,indexed,rgba))goto done;
+    if(!pc34_creature_views_check(&view))goto done;
     if(!skeleton_pose_check(&view,archive,indexed,rgba))goto done;
     if(!armour_pose_check(&view,archive,indexed,rgba))goto done;
     if(!ghost_pose_check(&view,archive,indexed,rgba))goto done;

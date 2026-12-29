@@ -4,6 +4,10 @@ These are separately authored 3D concept assets for the approved Modern DM1
 presentation. They do not replace authenticated Original-mode art or change
 creature rules, timing, item drops or campaign state.
 
+The [27 editable runtime-mesh exports](generated-rigs/README.md) include
+armatures, skin weights, corrective shape keys and three preview actions.
+Their verification report covers each creature and action.
+
 | Creature | Editable scene | Exchange model | Review images | Evidence basis |
 |---|---|---|---|---|
 | Pain Rat | [pain-rat.blend](pain-rat-blender/pain-rat.blend) | [pain-rat.glb](pain-rat-blender/pain-rat.glb) | [front](pain-rat-blender/pain-rat-front.png), [three-quarter](pain-rat-blender/pain-rat-three-quarter.png), [profile](pain-rat-blender/pain-rat-profile.png) | [Greatstone frame sizes, DMWeb creature entry and ReDMCSB type 4](pain-rat-blender/README.md) |

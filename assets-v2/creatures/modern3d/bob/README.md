@@ -6,6 +6,7 @@ original game where available. See ReDMCSB DUNVIEW.C G0219 at line 1625
 and DEFS.H M618 at line 2392 as recorded in
 [the PC34 compatibility layer](../../../../include/dm1_v1_creature_render_pc34_compat.h).
 No original game media is embedded.
+See the [PC34 view and mesh audit](../../../../docs/dm1/modern-creature-views.md).
 
 Seventeen creatures use new Pipe geometry. Giant Scorpion, Swamp Slime,
 Pain Rat, Stone Golem, Mummy, Skeleton, Magenta Worm, Giant Wasp, Animated
@@ -142,6 +143,11 @@ Use `s=0` for G619, `s=-1` for G620, `s=1` for G621 and
 Its mirrored form reverses the stance and the contact shadows.
 The attack keeps the same horizontal scale while the guard rises.
 Intermediate steps and the depth of the sword swing are inferred.
+
+The shoulder lift keeps the inner clavicles and lower shoulder blades
+anchored. The rear pose turns the shield and moves the elbows and wrist.
+The blade follows the front, profile and rear outlines independently.
+See the [six D1 comparisons](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection).
 
 The 4,018 native vertices form 7,476 triangles across 82 closed parts.
 The baker guards the dark eye and nose vertices at indices 145–276
@@ -470,7 +476,14 @@ guards and gauntlets. The PC34 images use yellow (11) on 21, 36, 15
 and 25 pixels respectively. The blades use brighter steel than the
 plate. The gold is reflective and has no emission.
 
+The [map 11 measurements](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#animated-armour-fit-across-g643646)
+cover all four native poses and their distance derivatives.
+The profile pulls the helmet and elbow back and lowers both grips.
+The strike lifts the high wrist with the horizontal sword.
+
 Each leg retains the study's separate cuisse, greave and sabaton.
+The cuisse has a narrower section than the greave scaling would give
+it, so that its inner rim stays on its own side of the centre line.
 Their local shear origins are offset to keep them attached at the
 hip, knee and ankle. The renderer measures the rest depth along that
 leg to place the G645 grey backing and brown straps. Keep the 436
@@ -590,8 +603,10 @@ G660 uncurls the arms, opens the jaw and tips the torso forward.
 One surface now joins the pectorals, shoulders and neck. The cobalt
 waist narrows between the rib cage and hips. The muscle contours,
 gait and reach are inferred. The coils are thicker than the narrow
-tips in the original. The brown and cobalt materials approximate
-the lit palette.
+tips in the original. The cobalt accent differs from the warm
+map 12 reference at D1. The [native proportion fit](../../../../docs/dm1/tripo-creature-import.md#native-demon-proportion-fit)
+advances both knees without moving either foot. The leading hook rises
+beside the brow and extends towards the viewer on attack.
 
 The waist uses the first 122 vertices. The skull follows it to
 keep the red mantle at its original offset. The torso starts at
@@ -646,6 +661,9 @@ reflection on the back of the cloak are Modern interpretations.
 
 ## Red Dragon G665–G668
 
+The [neck and jaw controls](../../../../docs/dm1/modern-creature-motion.md#dragon-joint-controls)
+export two parented pitch joints. The other tracks remain baked.
+
 [24-red-dragon.pipe](24-red-dragon.pipe) adapts the [DM1 Red Dragon study](../red-dragon-blender/README.md).
 The 128×94 front and rear views show the shoulders braced low, with
 a narrow tail loop above them. The 144×94 profile guides the forearm
@@ -673,13 +691,12 @@ The current host D1 draw uses the shrink table and substitutes indices
 capture. The palette comparison uses decoded G665–G668 with the C25
 replacement colors. The mesh checks use the actual host writer masks.
 
-On map 13 at (24,8) facing south, the isolated D1 front, side, rear and
-attack silhouettes overlap the source by 68.8%, 63.7%, 76.2% and 72.6%
-respectively (intersection over union, including the baked shadow).
-The projected reach of the nearest claws determines the lower edge so
-the toes remain visible. CPU and GL produced identical creature masks
-for the five controlled poses at 896×544. The live fireball tick checks
-the indexed image separately from the isolated mesh views.
+The [map 13 comparison](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#red-dragon-anatomy-and-palette)
+covers the four native poses, the reflected profile and both distant
+profiles. Keep the 23 twelve-point tail sections at vertices 3762–4037.
+The two rear-facing points 5 and 6 on each central section carry a
+bright red stripe with softer margins. The pigment stays with these
+scales as the tail uncurls. Its sheen is inferred.
 
 The G665–G668 eyes use the posed normals of the two convex Bob lenses.
 A warmer outer edge shades into the yellow centre. The upper reflection

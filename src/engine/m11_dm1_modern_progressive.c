@@ -2,6 +2,7 @@
 #include "m11_dm1_modern_progressive.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_vexirk_palette.h"
 #include "dm1_modern_dof.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_item_mesh.h"
@@ -32,6 +33,31 @@
 
 enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
        BASE_W = 640, BASE_H = 400 };
+
+/* Bind only verified front/attack views of C014. Source light tables
+ * describe palette appearance; the renderer still shades the surfaces. */
+static void progressive_vexirk_palette(const M11_GameViewState *view,
+    const struct DungeonMapDesc_Compat *map, int depth, int graphic,
+    Dm1ModernPrimitive *p)
+{
+    uint8_t rgb6[256][3], remap[16];
+    const uint8_t *source;
+    if (!view || !map || !p || depth < 0 || depth > 2 ||
+        (strcmp(view->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") &&
+         strcmp(view->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611"))) return;
+    if ((depth == 0 && graphic != 627 && graphic != 630) ||
+        (depth == 1 && graphic != 847 && graphic != 853) ||
+        (depth == 2 && graphic != 846 && graphic != 852)) return;
+    if (!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+            M11_GameView_GetDungeonPaletteIndex(view), map, rgb6)) return;
+    source = depth == 0 ? NULL : depth == 1 ? dm1_creature_palette_d2()
+                                           : dm1_creature_palette_d3();
+    for (unsigned i = 0; i < 16; ++i) remap[i] = source ? source[i] : (uint8_t)i;
+    if (depth) remap[9] = 9, remap[10] = 10;
+    /* The selected source graphic owns the cast state, even in a pair. */
+    p->creatureAttack = (float)(graphic == 630 || graphic == 852 || graphic == 853);
+    (void)dm1_modern_bind_vexirk_palette(p, rgb6, remap);
+}
 
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
        LATERAL_VIEW_CENTER=308 };
@@ -2434,6 +2460,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         primitive.sourceVisibility=(Dm1ModernTexture){
             masks[ordinal],SOURCE_W,SOURCE_H,SOURCE_W*4};
         int primitiveIndex=scene->primitiveCount;
+        if (draw.creatureType == DM1_CREATURE_VEXIRK)
+            progressive_vexirk_palette(view, map, draw.depthIndex, draw.graphicsId, &primitive);
         if(!dm1_modern_scene_add_primitive(scene,&primitive))goto fail;
         /* Keep pose velocity across draw-order changes on the same square.
          * F0115 switches rectangles in one tick at a grid step. Carrying

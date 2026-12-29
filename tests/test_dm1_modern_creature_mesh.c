@@ -5,6 +5,15 @@
 
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);return 1;}}while(0)
 static DM1ModernCreatureMesh a,b;
+/* Compare directions instead of absolute coordinates. Height normalization
+ * and the forward lunge can vary with the body pose. */
+static float pitch_change(unsigned from,unsigned to){
+ const DM1ModernCreatureVertex *p=a.vertices+from,*q=a.vertices+to;
+ const DM1ModernCreatureVertex *r=b.vertices+from,*s=b.vertices+to;
+ float y=q->y-p->y,z=q->z-p->z,v=s->y-r->y,w=s->z-r->z;
+ return atan2f(y*w-z*v,y*v+z*w)*57.2957795f;
+}
+
 int main(void){
  CHECK(!dm1_modern_creature_name(-1)&&!dm1_modern_creature_name(27));
  CHECK(!dm1_modern_creature_mesh_build(-1,0,&a)&&!a.vertexCount&&!a.indexCount);
@@ -322,7 +331,8 @@ int main(void){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     int side=p->x>0;
     if(p->y<0.7f)CHECK(p->y==q->y);
-    if(p->z>0.31f&&fabsf(p->x)>0.20f){height[side]+=p->y;hands[side]++;}
+    /* The thicker lead knee also crosses the depth of the wrists. */
+    if(p->y>0.8f&&p->z>0.31f&&fabsf(p->x)>0.20f){height[side]+=p->y;hands[side]++;}
     if(fabsf(p->y-0.50f)<0.055f){reach[side]+=p->z;knees[side]++;}
     if(p->z>0.31f&&p->y>0.9f&&p->y<1.17f&&q->y>1.59f&&fabsf(q->x)>0.18f)
      ++raised[q->x>0];
@@ -331,7 +341,7 @@ int main(void){
    /* G614 separates the hands vertically and the knees in depth. */
    CHECK(hands[0]>40&&hands[1]>40&&knees[0]>30&&knees[1]>30);
    CHECK(height[0]/hands[0]-height[1]/hands[1]>0.13f);
-   CHECK(reach[0]/knees[0]-reach[1]/knees[1]>0.17f);
+   CHECK(reach[0]/knees[0]-reach[1]/knees[1]>0.35f);
    unsigned shadow=0,highlight=0;
    for(unsigned i=0;i<sizeof(dm1_modern_mummy_cloth);i++){
     unsigned value=dm1_modern_mummy_cloth[i];
@@ -426,6 +436,13 @@ int main(void){
      if(q->x>0.35f)right++;
      if(q->x<-0.35f)left++;
     }
+   }
+   /* Two three-ring wisps trace a broken curl inside G607. Leave a
+    * gap in the shroud and sweep the terminal ring right for G608. */
+   for(unsigned j=0;j<8;j++){
+    CHECK(a.vertices[1477+j].y>a.vertices[1485+j].y+0.04f);
+    CHECK(a.vertices[1501+j].y<0.08f&&a.vertices[1501+j].x<0.0f);
+    CHECK(b.vertices[1501+j].x>a.vertices[1501+j].x+0.095f);
    }
    /* G608 raises four hooked fingers per hand and sweeps the tail right. */
    CHECK(eyes==173&&mouth>100&&left>105&&right>105&&tail>=12);
@@ -564,6 +581,16 @@ int main(void){
     * hands rise from the waist and the arcs clear the hood. */
    CHECK(!asset&&a.vertexCount==4055&&a.indexCount==23994);
    CHECK(a.indexCount>DM1_MODERN_CREATURE_MAX_INDICES);
+   /* G628 leans the fitted waist forward of the lower hem. The
+    * first two 50-point rings stay planted while the train flares
+    * behind the third one. Bob's mirrored mantle ends at 1692. */
+   float hemDepth=0,waist=0;
+   for(unsigned j=0;j<50;j++){
+    hemDepth+=a.vertices[1694+j].z/50;
+    waist+=a.vertices[1994+j].z/50;
+   }
+   CHECK(fabsf(hemDepth)<0.02f&&waist>hemDepth+0.035f);
+   CHECK(a.vertices[1807].z< -0.5f);
    /* Both irises sit between the lids at rest. Each retreats behind
     * its luminous eye as the caster raises the hands in G630. */
    for(int side=0;side<2;side++){
@@ -967,6 +994,18 @@ int main(void){
      CHECK(shoulders[edge].y>shoulders[0].y+0.06f);
     }
    }
+   /* G657 raises one narrow hook. G658 keeps both knees well
+    * ahead of the waist in the offset stance. Bob emits ten points
+    * on each tip ring and 42 points per kneecap. */
+   float tip[2]={0},knee[2]={0};
+   for(unsigned side=0;side<2;side++){
+    for(unsigned j=0;j<10;j++)
+     tip[side]+=a.vertices[1845+80*side+j].y/10;
+    for(unsigned j=0;j<42;j++)
+     knee[side]+=a.vertices[2211+42*side+j].z/42;
+   }
+   CHECK(tip[1]>1.59f&&tip[1]>tip[0]+0.45f);
+   CHECK(knee[0]>0.13f&&knee[1]>0.22f&&knee[0]+knee[1]>0.38f);
    DM1ModernCreatureMaterial coils,gold;
    CHECK(dm1_modern_creature_material(t,1,&coils)&&dm1_modern_creature_material(t,3,&gold));
    CHECK(coils.baseColor[2]>coils.baseColor[0]*5&&gold.emissive[1]>0.4f);
@@ -1072,6 +1111,21 @@ int main(void){
     * club tip. A midpoint on a trailing leg may move backwards. */
    unsigned landmark=t==12?3237:t==14?1694+7*50+9:t==16?3403+5*13:a.vertexCount/2;
    CHECK(b.vertices[landmark].z>a.vertices[landmark].z);
+  }
+  /* G665/G668. Eyes and upper teeth turn with the neck. Tongue,
+   * jaw and lower teeth inherit that turn plus their own opening. */
+  if(t==24)for(int hit=0;hit<=1;hit++){
+   CHECK(dm1_modern_creature_mesh_build_pose(t,0,hit,&a));
+   for(int step=0;step<16;step++){
+    float phase=step*6.28318530718f/16,breath=sinf(phase);
+    float neck=breath*(hit?1.2f:2.4f);
+    float jaw=neck+breath*breath*(hit?2.8f:5.6f);
+    CHECK(dm1_modern_creature_mesh_build_pose(t,phase,hit,&b));
+    CHECK(fabsf(pitch_change(1210,1991)-neck)<0.01f);
+    CHECK(fabsf(pitch_change(1528,2097)-neck)<0.01f);
+    CHECK(fabsf(pitch_change(2276,2406)-jaw)<0.01f);
+    CHECK(fabsf(pitch_change(0,2276)-jaw)<0.01f);
+   }
   }
   /* Baked contact deltas must preserve the indexed mesh and material slots
    * across gait extrema, including clamped and intermediate attacks. */

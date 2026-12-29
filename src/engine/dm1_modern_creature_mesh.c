@@ -4,6 +4,7 @@
  * Geometry and colors are authored interpretations of the indexed sprites.
  * They do not replace the source gameplay or visibility owners. */
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_skinning.h"
 #include "dm1_modern_vexirk_skin.inc"
 #include <math.h>
 #include <string.h>
@@ -316,7 +317,23 @@ typedef struct { uint32_t point; uint16_t part, count; } BobModel;
 typedef struct { uint16_t material, vertices; uint32_t element; uint16_t indices; } BobPart;
 typedef struct { int16_t x, y, z; uint16_t motion; } BobPoint;
 typedef struct { int16_t lx, ly, lz, hx, hy, hz, ax, ay, az; } BobMotion;
+typedef struct { uint8_t parent; float y,z,hitY,hitZ,degrees,hitDegrees; } BobPitch;
 #include "dm1_modern_creature_bob.inc"
+
+/* Evaluate the neck and its child jaw once per pose. Each Bob part is
+ * rigidly bound to one joint. Apply the child's rotation in the parent's
+ * rest space before carrying the whole assembly with the neck. */
+typedef struct {float y,z,c,s;} PitchPose;
+static void dragon_breath(PitchPose pose[2],float breath,float attack){
+ for(unsigned i=0;i<2;i++){
+  const BobPitch *joint=dragonJoints+i;
+  float weight=i==0?breath:breath*breath;
+  float angle=(joint->degrees+attack*(joint->hitDegrees-joint->degrees))*weight*(PI/180.0f);
+  pose[i]=(PitchPose){joint->y+attack*(joint->hitY-joint->y),
+                     joint->z+attack*(joint->hitZ-joint->z),cosf(angle),sinf(angle)};
+ }
+}
+
 
 _Static_assert(sizeof(bobModels) / sizeof(*bobModels) == DM1_MODERN_CREATURE_TYPES,
                "Bob scenes must cover every source creature");
@@ -394,6 +411,22 @@ static void apply_pose_delta(DM1ModernCreatureMesh *m,const DM1ModernCreatureImp
  float x=rest->nx+k*d[3],z=rest->nz+k*d[5];
  V normal=norm(v(x,rest->ny+k*d[4]-m->shearX*x-m->shearZ*z,z));
  p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
+}
+
+/* C012 Bob parts 25–46 contain the paired legs and feet. Assign
+ * each complete part to its source side, including condyles that cross
+ * the centreline. The left parts use the positive-Z stride control.
+ * Outside the paired parts retain the original coordinate convention. */
+static unsigned skeleton_hip_control(unsigned sourceVertex,float x)
+{
+ static const unsigned left[][2]={{1713,1768},{1825,1910},{1997,2038},
+     {2081,2122},{2165,2188},{2213,2254},{2297,2446}};
+ if(sourceVertex>=1713 && sourceVertex<=2596){
+  for(unsigned i=0;i<sizeof(left)/sizeof(*left);i++)
+   if(sourceVertex>=left[i][0] && sourceVertex<=left[i][1])return 1;
+  return 2;
+ }
+ return x<0 ? 1u : 2u;
 }
 
 static int build_pose(int t,float phase,float attack,int form,
@@ -557,6 +590,28 @@ static int build_pose(int t,float phase,float attack,int form,
     p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
    }
   }
+  if(t==7 && attack<1.0f){
+   /* G607 has no walking frames. Add a small artistic weight shift around
+    * the base, keeping the lowest stones fixed and the attack silhouette
+    * untouched at full strike. */
+   float angle=0.018f*sinf(phase)*(1.0f-attack);
+   float c=cosf(angle),sn=sinf(angle);
+   /* Twist around the vertical axis to preserve the source height. */
+   const float rotation[3][3]={{c,0,sn},{0,1,0},{-sn,0,c}};
+   const float origin[3]={0,0,0};
+   DM1SkinJoint joints[2]={dm1_skin_joint_identity(),
+       dm1_skin_joint_at_pivot(rotation,origin,origin)};
+   for(unsigned i=0;i<m->vertexCount;i++){
+    DM1ModernCreatureVertex *p=m->vertices+i;
+    float w=fminf(1.0f,fmaxf(0.0f,(p->y-0.10f)/0.80f));
+    w=w*w*(3.0f-2.0f*w);
+    DM1SkinWeights weights={{0,1,0,0},{1.0f-w,w,0,0},2};
+    float pos[3]={p->x,p->y,p->z},normal[3]={p->nx,p->ny,p->nz};
+    if(!dm1_skin_vertex(joints,2,&weights,pos,normal,pos,normal))goto fail;
+    p->x=pos[0];p->y=pos[1];p->z=pos[2];
+    p->nx=normal[0];p->ny=normal[1];p->nz=normal[2];
+   }
+  }
   return 1;
  }
  /* G623–626 each have a separate bank and coil on a common skeleton.
@@ -574,6 +629,15 @@ static int build_pose(int t,float phase,float attack,int form,
   * Use Bob's two side samples for the joints and carry the step
   * through all four poses. The upper body follows the lead foot. */
  float stride=0.052f*s;
+ /* C012/C016/C018 source gait separates the pelvis and two hip controls.
+  * The Bob pose remains the bind shape; these joint translations reproduce
+  * the existing ground-weighted stride without changing the source forms. */
+ DM1SkinJoint skeletonJoints[3];
+ if(t==12||t==16||t==18){
+  for(unsigned j=0;j<3;j++)skeletonJoints[j]=dm1_skin_joint_identity();
+  skeletonJoints[1].translation[2]=stride;
+  skeletonJoints[2].translation[2]=-stride;
+ }
  if(t==9){
   s=form==DM1_GOLEM_PROFILE?-1.0f:form==DM1_GOLEM_REAR?1.0f:0.0f;
   amount=fabsf(s);
@@ -589,6 +653,11 @@ static int build_pose(int t,float phase,float attack,int form,
  if(t==18){
   s=form==DM1_ARMOUR_PROFILE?-1.0f:form==DM1_ARMOUR_REAR?1.0f:0.0f;
   amount=fabsf(s);
+ }
+ PitchPose breath[2];
+ if(t==24){
+  if(model->count!=sizeof(dragonBones)/sizeof(*dragonBones))goto fail;
+  dragon_breath(breath,s,attack);
  }
  unsigned sourceBase=0;
  for(unsigned i=0;i<model->count;i++){
@@ -610,9 +679,28 @@ static int build_pose(int t,float phase,float attack,int form,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
+   if(t==24 && s!=0.0f){
+    for(unsigned bone=dragonBones[i];bone;bone=dragonJoints[bone-1].parent){
+     const PitchPose *joint=breath+bone-1;
+     float y=p->y-joint->y,z=p->z-joint->z;
+     p->y=joint->y+joint->c*y-joint->s*z;
+     p->z=joint->z+joint->s*y+joint->c*z;
+    }
+   }
    if(t==9||t==12||t==16||t==18){
     float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
-    p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
+    if(t==12||t==16||t==18){
+     DM1SkinWeights weights;
+     unsigned hip=t==12?skeleton_hip_control(first+j,p->x):(p->x<0?1u:2u);
+     if(!dm1_skin_bind_blend(0,hip,leg,&weights))goto fail;
+     float position[3]={p->x,p->y,p->z};
+     if(!dm1_skin_vertex(skeletonJoints,3,&weights,position,NULL,position,NULL))goto fail;
+     p->x=position[0];p->y=position[1];p->z=position[2];
+     /* Retain the source's upper-body twist. Normals are rebuilt below. */
+     p->z+=stride*0.4f*(p->y-0.76f)*p->x;
+    }else{
+     p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
+    }
    }
    if(t==13&&((first>=2183&&first<2623)||first==2782)){
     float hinge=form==DM1_COUATL_FRONT ? -0.042f+0.05f*attack : 0.0f;

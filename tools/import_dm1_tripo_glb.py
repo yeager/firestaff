@@ -910,6 +910,40 @@ def pose_mummy(data, indices, seams):
         block[:, 10:13] = np.repeat([.49, .92, .78, .54], n)[:, None]*[.88, .97, 1]
         indices.extend((triangles+len(data)).tolist())
         data = np.vstack((data, block))
+    # G613 and G615 show a thicker wrapped figure. G614 separates the
+    # knees in depth. Use the multiview study for proportions only,
+    # retaining the earlier fingers, cheek openings and Bob sole contacts.
+    def fit(points, step=0):
+        x, y, z = points.T
+        legs = ramp(.76, .52, y)
+        trunk = ramp(.16, .44, y)*ramp(1.57, 1.36, y)
+        knee = ramp(.16, .49, y)*ramp(.82, .52, y)
+        side = 2*ramp(-.065, .065, x)-1
+        raised = ramp(1.31, 1.68, y)*ramp(.17, .24, abs(x))
+        width = .16*x*trunk + .39*legs*(x-.13*side) + .09*side*raised
+        depth = .17*trunk*ramp(.78, .96, y)*(z-.11)-.105*knee*side
+        # Pad the calf around the two resting ankles. The toe separation
+        # is the Bob step length. Undo the strike translation only in the
+        # thickness term so the same rigid step still reaches the floor.
+        depth += .30*legs*(z+.5*strike["far_step"][1]*side-advance(points, step)[0])
+        return np.column_stack((x+width, y, z+depth))
+
+    def fitted_normals(points, normals, step=0):
+        # Inverse transpose of the same smooth map for body and wraps.
+        eps = 1.e-5
+        jac = np.stack([(fit(points+h, step)-fit(points-h, step))/(2*eps) for h in np.eye(3)*eps], axis=1)
+        return normalized(np.linalg.solve(jac, normals[..., None])[..., 0])
+
+    base = data[:, :3].copy()
+    end = base+motion[:, :3]/8192
+    normal = fitted_normals(base, data[:, 3:6])
+    hit = fitted_normals(end, data[:, 3:6]+motion[:, 3:]/8192, strike["far_step"][1])
+    data[:, :3] = fit(base)
+    data[:, 3:6] = normal
+    for (_, sample), index in zip(seams, corners):
+        sample[7:10] = normal[index]
+    motion = np.rint(np.column_stack((fit(end, strike["far_step"][1])-fit(base), hit-normal))*8192).astype(int)
+    require(np.max(np.abs(motion)) <= 32767, "Mummy fitted motion overflow")
     require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Mummy exceeds native limits")
     return data, [(i, row) for i, row in enumerate(motion) if row.any()]
 

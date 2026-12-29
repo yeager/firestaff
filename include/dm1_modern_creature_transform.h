@@ -1,6 +1,9 @@
 #ifndef DM1_MODERN_CREATURE_TRANSFORM_H
 #define DM1_MODERN_CREATURE_TRANSFORM_H
+
+#include "dm1_modern_vexirk_palette.h"
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_rig_manifest.h"
 #include "dm1_modern_scene.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include <math.h>
@@ -48,7 +51,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
         type==16 && form ? dm1_modern_trolin_mesh(form,angle,entries[slot].mesh) :
         type==18 && form ? dm1_modern_armour_mesh(form,angle,entries[slot].mesh) :
         form ? dm1_modern_materializer_mesh(form,angle,entries[slot].mesh) :
-        dm1_modern_creature_mesh_build_pose(type,angle,(float)strike,entries[slot].mesh);
+        dm1_modern_rig_build_pose(type,angle,(float)strike,NULL,0,entries[slot].mesh);
     if(!built){
         free(entries[slot].mesh);entries[slot].mesh=NULL;
         return NULL;
@@ -544,7 +547,9 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[0] = ochre ? 0.287f : 0.153f;
             mat.baseColor[1] = ochre ? 0.067f : 0.018f;
             mat.baseColor[2] = 0.0f;
+            dm1_modern_vexirk_robe_color(p, 1, mat.baseColor);
         } else if (index >= 1694 && index < 2294) {
+            dm1_modern_vexirk_robe_color(p, 0, mat.baseColor);
             /* Shade recessed folds and the turned hem. The native mesh
              * normalizes the entire cast including the raised sparks. */
             static const float radius[] = {0.477f,0.488f,0.467f,0.437f,0.38f,0.34f,
@@ -968,6 +973,21 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[1] = 0.092f;
             mat.baseColor[2] = 0.031f;
             mat.roughness = 0.39f;
+        } else if (index >= 3762 && index < 4038) {
+            /* G667 has a bright red stripe on the back of the tail
+             * loop. The rear arc of each 12-point Bob section falls
+             * across points 5 and 6. Keep the pigment on those scales
+             * as G668 swings the tip forward. */
+            unsigned ring = (index-3762)/12;
+            unsigned arc = (index-3762)%12;
+            if (ring >= 9 && ring <= 21 && arc >= 3 && arc <= 8) {
+                float band = arc==5 || arc==6 ? 1.0f : arc==4 || arc==7 ? 0.56f : 0.16f;
+                if (ring==9 || ring==21) band *= 0.35f;
+                mat.baseColor[0] += band*(1.0f-mat.baseColor[0]);
+                mat.baseColor[1] *= 1.0f-0.8f*band;
+                mat.baseColor[2] *= 1.0f-0.8f*band;
+                mat.roughness -= 0.12f*band;
+            }
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
@@ -976,9 +996,9 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
          * the throat, sockets and nostrils in the dark slot. */
         /* G668 has two grey ridges tapering toward the tip. */
         float height = fminf(1.0f, fmaxf(0.0f, (point->v-0.29f)*3.0f));
-        float distance = fabsf(point->u) - (0.025f+0.087f*height);
+        float distance = fabsf(point->u) - (0.029f+0.083f*height);
         float ridge = fmaxf(0.0f, 1.0f-190.0f*distance*distance);
-        float grey = 0.12f + 0.64f*ridge*ridge;
+        float grey = 0.139f + 0.76f*ridge*ridge;
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = grey;
         mat.roughness = 0.53f - 0.16f*ridge;
     }

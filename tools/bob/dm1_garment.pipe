@@ -1,0 +1,35 @@
+# PC34 G523/G518. The visible front faces +Z. Fold the garment flat,
+# shoulders at +Y. Icons 67/68 show a crossed front, 75/76 a short
+# checked sleeve. Both have a leather band near the lower hem.
+_mail = 0
+def bell(t) = exp(-t*t)
+def width(y) = 15.8 + 1.2*sin(0.45*y) + 1.6*bell((y+7)/1.9)
+def fold(t,y) = (0.32*cos(15*t+0.21*y)+0.21*sin(24*t-0.18*y)
+    -0.46*bell((t+0.52-0.017*y)/0.07))*(1-0.58*_mail)
+def top(t,y) = 0.62+sqrt(max(0,1-t*t))*(2.45+0.84*bell((y-3.1)/3.2)
+    -1.7*bell(t/0.28)*bell((y-7.5)/3.35)
+    -0.72*bell((y+5.9)/0.85)+fold(t,y))
+def point(t,y) = (width(y)*t,y,top(t,y))
+def section(y) = ([point(t,y) for t in linspace(-1,1,17)]
+    +[(width(y)*t,y,z) for (t,z) in [(0.96,0.19),(0.85,0.03),(0,0),(-0.85,0.03),(-0.96,0.19)]])
+_body = loft([section(y) for y in linspace(7.5,-7.5,16)])
+# Turned sleeve mouths. Return the final section inside each cuff.
+def oval(s,x,y,w,z,h) = [(s*x,y+s*w*cos(t),z+h*sin(t)+0.13*sin(3*t))
+    for t in [i*pi/6 for i in range(12)]]
+def sleeve(s) = loft([oval(s,x,y,w,z,h) for (x,y,w,z,h) in [
+    (10,3.8,2.4,1.9,1.56),(13,4.4,3.35,2.2,2.11),
+    (16,4.7,3.85,2.4,2.3),(19,4.42,3.65,2.27,2.15),
+    (22,3.87,3.42,1.96,1.83),(24,3.3,3.32,1.8,1.72),
+    (26,2.35,3.19,1.56,1.46),(28,1.37,3.18,1.41,1.38),
+    (28.4,1.18,3.06,1.41,1.27),(28.2,1.19,2.79,1.41,1.03),
+    (27.4,1.67,2.62,1.45,0.98),(25.8,2.35,2.4,1.48,0.86)]])
+# Follow the ridges of the cloth across the waist and around the V.
+def band(t) = [(width(y)*t,y,top(t,y)+z) for (y,z) in [
+    (-5.35,-0.22),(-5.35,0.16),(-5.91,0.29),(-6.48,0.19),(-6.48,-0.24),(-5.91,-0.26)]]
+def lapel(s) = [point(s*0.43*t,2.55+4.98*t) for t in linspace(0,1,10)]
+def under(t) = point(0.31*t*(1-_mail),2.55-8.2*t)
+_overlap = tube([under(t) for t in linspace(0,1,13)],0.48-0.18*_mail,segs=6)
+def edge(s) = tube(lapel(s),0.49,segs=6)
+fabric = join(_body,sleeve(-1),sleeve(1),_overlap) | mat("fabric",color="#acaea8")
+binding = loft([band(t) for t in linspace(-0.98,0.98,17)]) | mat("binding",color="#87431e")
+collar = join(edge(1),edge(-1)) | mat("collar",color="#d2a73f")

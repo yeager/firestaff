@@ -925,6 +925,32 @@ static unsigned demon_eyes(const float *pixels, const uint16_t *ids, int right)
     return count;
 }
 
+static int dragon_tail_band(void)
+{
+    Dm1ModernPrimitive p={0};
+    DM1ModernCreatureMaterial slots[4];
+    p.kind=DM1_MODERN_CREATURE;
+    p.sourceCreatureType=24;
+    p.sourceCreatureMesh=1;
+    for (int strike=0;strike<2;strike++) {
+        p.creatureAttack=(float)strike;
+        const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(24,0,p.creatureAttack);
+        if (!m || m->vertexCount!=4038) return 0;
+        for (int i=0;i<4;i++) if (!dm1_creature_pose_material(&p,i,slots+i)) return 0;
+        for (unsigned ring=10;ring<=20;ring++) {
+            unsigned base=3762+12*ring;
+            const DM1ModernCreatureVertex *v=m->vertices+base;
+            DM1ModernCreatureMaterial front=dm1_creature_vertex_material(&p,slots,v,NULL,base);
+            DM1ModernCreatureMaterial back=dm1_creature_vertex_material(&p,slots,v+6,NULL,base+6);
+            if (v[6].material || v[0].material || v[6].z>=v[0].z ||
+                back.baseColor[0]<front.baseColor[0]+0.3f ||
+                back.baseColor[1]>=front.baseColor[1] || back.roughness>=front.roughness ||
+                back.emissive[0]!=0.0f) return 0;
+        }
+    }
+    return 1;
+}
+
 /* Compare the G668 tongue ridges to the groove between them.
  * Stay inside the lower fangs and below the dark throat. */
 static int dragon_tongue(const float *pixels, const uint16_t *ids)
@@ -1200,6 +1226,7 @@ int main(void)
         dm1_modern_longitude(-0.0f, -0.0f) != 0.5f ||
         fabsf(dm1_modern_longitude(0, 1) - 0.75f) > 1e-6f ||
         fabsf(dm1_modern_longitude(0, -1) - 0.25f) > 1e-6f) return 1;
+    if (!dragon_tail_band()) return 1;
     if (!vexirk_projected_palette()) return 1;
     if (!vexirk_eye_materials()) {
         fprintf(stderr,"Vexirk eye materials failed\n");

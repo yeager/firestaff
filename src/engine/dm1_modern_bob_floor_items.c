@@ -19,6 +19,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_blue_garment_mesh.inc"
 #include "dm1_modern_leather_pants_mesh.inc"
 #include "dm1_modern_floor_sandals_mesh.inc"
+#include "dm1_modern_tall_boots_mesh.inc"
 #include "dm1_modern_leg_mail_mesh.inc"
 #include "dm1_modern_hosen_mesh.inc"
 #include "dm1_modern_wall_ring_mesh.inc"
@@ -335,6 +336,85 @@ const DM1ModernItemImport *dm1_modern_leather_pants_import(void)
         0.125000f,-2.411641f,7.586392f,&mesh,surfaces,&asset);
 }
 
+/* DUNGEON.C G0237:154,168. Icons 114 and 113 have the same boot
+ * silhouette in dark leather and brown suede. Keep both appearances
+ * on the existing G507 and G528 floor bindings. */
+const DM1ModernItemImport *dm1_modern_tall_boots_import(unsigned subtype)
+{
+    static const DM1ModernCreatureMaterial finishes[2][3]={
+        {{{0.052f,0.049f,0.047f},0.52f,0.0f,{0}},
+         {{0.016f,0.013f,0.009f},0.82f,0.0f,{0}},
+         {{0.13f,0.12f,0.11f},0.48f,0.0f,{0}}},
+        {{{0.26f,0.067f,0.012f},0.86f,0.0f,{0}},
+         {{0.033f,0.022f,0.016f},0.89f,0.0f,{0}},
+         {{0.37f,0.12f,0.021f},0.74f,0.0f,{0}}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface samples[2][COUNT(tall_boots_vertices)];
+    static DM1ModernItemImport assets[2];
+    unsigned suede=subtype==18u;
+    if(!suede&&subtype!=4u)return NULL;
+    if(assets[suede].rest)return assets+suede;
+    if(!build_item(tall_boots_vertices,COUNT(tall_boots_vertices),
+        tall_boots_indices,COUNT(tall_boots_indices),finishes[0],3,
+        0.0f,-0.004990f,15.72f,&mesh,samples[0],assets))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=tall_boots_vertices+i;
+        float x=v->p[0],y=v->p[1],z=v->p[2];
+        float gain=1.0f,rough=0.0f;
+        if(!v->mat){
+            /* Inner wall normals face the centre of each shaft. Darken
+             * the lining towards the ankle and catch light on the rim. */
+            float outward=(x-copysignf(4.95f,x))*v->n[0]+(z+2.1f)*v->n[2];
+            if(y>6.8f&&(outward<0||y<7.3f)){
+                gain=0.07f+0.56f*fmaxf(0.0f,(y-12.0f)/3.7f);
+                rough+=0.08f;
+            }else{
+                float exposed=fmaxf(v->n[1],0.0f);
+                gain=0.79f+0.62f*exposed;
+                rough-=0.09f*exposed;
+            }
+        }
+        samples[1][i]=samples[0][i];
+        for(unsigned j=0;j<2;j++){
+            const DM1ModernCreatureMaterial *m=&finishes[j][v->mat];
+            DM1ModernCreatureSurface *s=samples[j]+i;
+            for(int k=0;k<3;k++)s->baseColor[k]=m->baseColor[k]*gain;
+            s->roughness=m->roughness+rough;
+        }
+    }
+    assets[1]=(DM1ModernItemImport){&mesh,finishes[1],samples[1],
+        mesh.indices,3,mesh.vertexCount};
+    return assets+suede;
+}
+
+/* DUNGEON.C G0237:153. Icon 112 has the heels together, short
+ * dark straps and no loose trailing ties. Keep the 55 degree tilt. */
+const DM1ModernItemImport *dm1_modern_display_sandals_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.045f,0.013f,0.006f},0.86f,0.0f,{0}},
+        {{0.168f,0.039f,0.008f},0.79f,0.0f,{0}},
+        {{0.325f,0.088f,0.012f},0.67f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(display_sandals_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(display_sandals_vertices,COUNT(display_sandals_vertices),
+        display_sandals_indices,COUNT(display_sandals_indices),finishes,COUNT(finishes),
+        0.0f,-0.044081f,5.783516f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        const BobItemPoint *v=display_sandals_vertices+i;
+        /* The outer strap edges catch more light than the inner hide. */
+        float wear=fmaxf(v->n[1],0.0f);
+        float gain=0.66f+0.46f*wear;
+        for(int k=0;k<3;k++)surfaces[i].baseColor[k]*=gain;
+        surfaces[i].roughness+=0.08f*(1.0f-wear);
+    }
+    return &asset;
+}
+
 /* DUNGEON.C G0237:153. PC34 G554 shows the pair splayed,
  * with one heel set back and loose ties between them. */
 const DM1ModernItemImport *dm1_modern_floor_sandals_import(void)
@@ -402,6 +482,22 @@ static void finish_leg_mail(DM1ModernCreatureSurface *s,
     s->roughness+=0.18f*(1.0f-sheen)+0.08f*(1.0f-exposed);
 }
 
+/* G0237:187, icon 115. Preserve the checked silver highlights even
+ * when the per-pixel ring relief fades beyond the near floor cell. */
+static void finish_hosen(DM1ModernCreatureSurface *s,
+                         const DM1ModernCreatureVertex *v)
+{
+    float rise=fminf(1.0f,0.22f+0.65f*v->y);
+    float gain=0.72f;
+    if(!v->material){
+        float checks=cosf(1.5f*v->x)*cosf(1.6f*v->z);
+        float ridge=(v->x+0.32f*v->z+3.0f)/10.0f;
+        gain=0.84f+0.52f*expf(-ridge*ridge)+0.34f*checks;
+        s->roughness+=0.12f*(1.0f-rise)-0.07f*checks;
+    }
+    for(int k=0;k<3;k++)s->baseColor[k]*=gain*rise;
+}
+
 const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
 {
     /* Flamebain uses the G518 torso silhouette and keeps its own icon. */
@@ -426,7 +522,7 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
     if(!base->rest){
         if(foot){
             if(!build_item(hosen_vertices,COUNT(hosen_vertices),hosen_indices,
-                COUNT(hosen_indices),finishes[0],2,0.210753f,-1.067795f,6.4f,
+                COUNT(hosen_indices),finishes[0],2,1.177016f,0.256144f,6.816992f,
                 mesh,surfaces,base))return NULL;
         }else if(!build_item(leg_mail_vertices,COUNT(leg_mail_vertices),leg_mail_indices,
             COUNT(leg_mail_indices),finishes[0],2,-0.150000f,-0.647000f,9.662140f,
@@ -439,7 +535,8 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
             float height=(v->y/1.8f-0.5f)*21.0f*dm1_modern_lower_mail_height(subtype);
             surfaces[i].u=v->u=0.5f+(axis==0?v->z:v->x)/60.0f;
             surfaces[i].v=v->v=0.5f+(axis==1?v->z:height)/24.0f;
-            if(!foot)finish_leg_mail(surfaces+i,v);
+            if(foot)finish_hosen(surfaces+i,v);
+            else finish_leg_mail(surfaces+i,v);
         }
     }
     if(variant!=1u)return base;

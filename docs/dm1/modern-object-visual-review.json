@@ -1,0 +1,1066 @@
+{
+  "object-06-01-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Fold creases, sleeve opening and grey trim."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G522, base icon 81. Low brown heap matches the floor, no icon markings."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Soft drape reads well but hide lacks grain."
+    }
+  },
+  "object-06-03-display": {
+    "detail": {
+      "score": 12,
+      "evidence": "The CPU inventory pose resolves three rounded straps on each shoe, a heel loop, raised toes and separate footbeds."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G554, icon 112. Dark leather, close heels and outward toes match the icon. The bands are wider than the fine brown marks."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "The straps curve over the footbeds and join low side cords. The finish is smooth and the two shoes have identical wear."
+    }
+  },
+  "object-06-03-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Rounded footbeds, several loops and loose ties."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G554, base icon 112. Splayed pair and trailing straps agree."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Thick straps look inflated."
+    }
+  },
+  "object-06-04-display": {
+    "detail": {
+      "score": 13,
+      "evidence": "The paired shafts return inside the cuffs. The CPU render resolves the turned tops, ankle creases and raised sole edges."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G507, icon 114. Charcoal leather and outward toes match the icon. The floor pair stays upright instead of tipping one boot over."
+    },
+    "photorealism": {
+      "score": 6,
+      "evidence": "Hollow shafts and curved insteps catch light. Identical smooth uppers lack scuffs and grain."
+    }
+  },
+  "object-06-05-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "CPU close-up shows the turned sleeves, crossed seam, shaded V and separate waist band."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G523, icon 67. Grey cloth, brown waist and dark neck agree. Sleeves flare wider than the icon and the floor pose remains spread."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Folds catch side light but the back is smooth and the waist band looks stiff."
+    }
+  },
+  "object-06-06-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Turquoise piping, turned hems and deep folds."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G523, base icon 83. White folded mass and blue border match."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Cloth has volume but little weave."
+    }
+  },
+  "object-06-07-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "CPU close-up resolves the raised gold neckline, pale folds and brown belt."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G523, icon 68. Gold V and pale grey cloth match the icon. The floor outline lacks the folded cyan edge."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "The trim reflects light and the hem has creases. The sleeves are too symmetrical."
+    }
+  },
+  "object-06-09-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Winding trim, small studs and rolled sleeve."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G568, base icon 69. Blue and cyan folds agree with the floor."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Strong contour but uniform sheen suggests rubber."
+    }
+  },
+  "object-06-10-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Turned ends, open hem and bright edging."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G523, base icon 70. White floor outline agrees, green icon collar absent."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Soft broad folds lack fine silk highlights."
+    }
+  },
+  "object-06-13-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Studs, yellow stitches and inset piping."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G506, base icon 71. Green folds and accent marks identify the garment."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Raised trim appears thick relative to fabric."
+    }
+  },
+  "object-06-15-display": {
+    "detail": {
+      "score": 9,
+      "evidence": "Cuff rings, angled straps and dark sole."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G556, base icon 119. Green boots agree, bright cuff is an interpretation."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Solid cuff tops and smooth shafts lack leather folds."
+    }
+  },
+  "object-06-16-display": {
+    "detail": {
+      "score": 7,
+      "evidence": "Zigzag edging and central raised panel."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G522, base icon 72. Brown body matches but seams differ from the icon."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Broad flat reverse lacks leather grain."
+    }
+  },
+  "object-06-18-display": {
+    "detail": {
+      "score": 13,
+      "evidence": "Recessed cuffs, a rear seam, folded ankles and a raised welt replace the flat instep stripes."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G528, icon 113. Red-brown uppers and dark soles agree with the icon. The floor pose is more symmetrical than G528."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "The continuous vamp and dark lining help the form. The matte upper lacks visible suede fibres."
+    }
+  },
+  "object-06-23-display": {
+    "detail": {
+      "score": 12,
+      "evidence": "Raised mounts with red and blue faceted stones."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G552, base icon 103. Floor jewel colours agree, red lining is missing."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Polygonal band and sharp gem seats lack metal polish."
+    }
+  },
+  "object-06-25-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Riveted rim, crown ridge and hanging straps."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G508, base icon 96. Silver dome and brown straps follow the floor."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Faceted dome and flat straps lack dents and thickness variation."
+    }
+  },
+  "object-06-28-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Separate boards, rim pins and raised grip."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G553, base icon 105. Wooden centre matches floor, icon is mostly silver."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Even planks lack grain and wear."
+    }
+  },
+  "object-06-30-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Board divisions, fasteners and narrow grip."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G509, base icon 108. Brown planks and silver rim agree, outline is less elongated."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Smooth metal rim and plain wood read as simplified."
+    }
+  },
+  "object-06-32-display": {
+    "detail": {
+      "score": 12,
+      "evidence": "The CPU render with relief enabled resolves ring rows across sleeves and torso, a V collar and leather band."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G518, icon 75. Grey mail, patterned sleeves and belt agree. The torso is spread wider than the folded floor image."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Rings respond to light but remain surface relief. Without detail shading the chest looks solid."
+    }
+  },
+  "object-06-33-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Cuff openings, seams and compressed folds."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G518, base icon 91. Pale folded silhouette reads, leg separation is weak."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Large folds look soft but no individual links resolve."
+    }
+  },
+  "object-06-34-display": {
+    "detail": {
+      "score": 12,
+      "evidence": "The CPU detail pass shows reflective rows on the turned sleeves and torso, with a darker collar and leather band."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G518, icon 76. Pale metal and dark belt contrast clearly. The sleeves remain wider than the source and the back is plain."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Raised highlights suggest mail, but the links stretch in the tall display pose and vanish with relief disabled."
+    }
+  },
+  "object-06-35-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Light folds, dark seams and hollow cuffs."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G518, base icon 92. Silver floor folds agree, checked legs are indistinct."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Soft modelling lacks linked metal texture."
+    }
+  },
+  "object-06-37-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Three views show recessed cuff mouths, bound rims, gathered ankles and seams crossing both toes."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G518, icon 115. The two feet turn outward and CPU ring relief suggests the checked silver. The side view hides most of the second stocking."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "A continuous drape connects toes to cuffs. The ridges still look angular and the dark cuff interiors end shallowly."
+    }
+  },
+  "object-06-38-display": {
+    "detail": {
+      "score": 10,
+      "evidence": "Vent slots, visor studs and raised rim."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G551, base icon 100. Rounded headpiece agrees, eye gap reads weakly."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Large smooth cap lacks worked metal variation."
+    }
+  },
+  "object-06-39-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Shoulder discs and breast relief."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G519, base icon 77. Pale plate cues match the icon but the arm cutouts are faint."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Thin backing and rounded pads look assembled."
+    }
+  },
+  "object-06-40-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Fluting, rolled cuffs, studs and leather loop."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G521, base icon 93. Crossed bright plates and brown loop match."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Metal feels substantial but the finish is uniform."
+    }
+  },
+  "object-06-41-floor": {
+    "detail": {
+      "score": 9,
+      "evidence": "Raised bands, toe plates and brown inserts."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G555, base icon 116. Grey pair agrees, the main boot shape reads weakly."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Angular caps and abrupt strap intersections."
+    }
+  },
+  "object-06-44-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Bright centre and shoulder relief."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G519, base icon 78. Light armour colour agrees, collar is shallow."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Simple oval panels offer little plate articulation."
+    }
+  },
+  "object-06-46-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Paired shafts, bands and domed ends."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G555, base icon 117. Bright pair retained, icon has sharper bends."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Tubular shells lack open articulated joints."
+    }
+  },
+  "object-06-46-floor": {
+    "detail": {
+      "score": 9,
+      "evidence": "Pale raised rims and leather tabs."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G555, base icon 117. Splayed bright pair matches floor cues."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Abrupt strap joins and angular plate ends."
+    }
+  },
+  "object-06-49-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Dark raised panel and rounded shoulders."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G519, base icon 79. Dark torso matches the icon more than the shared pale floor."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Flat broad plate lacks worked edges."
+    }
+  },
+  "object-06-51-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Darker shafts and contrasting top rims."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G555, base icon 118. Dark paired forms follow the icon, bends are muted."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Uniform dark tubes lack layered metal overlap."
+    }
+  },
+  "object-06-51-floor": {
+    "detail": {
+      "score": 9,
+      "evidence": "Dark caps, raised rims and brown tabs."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G555, base icon 118. Icon darkness survives despite the shared bright floor."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Rigid caps and short straps have little relief."
+    }
+  },
+  "object-06-56-display": {
+    "detail": {
+      "score": 10,
+      "evidence": "White upper, gold cuff and instep straps."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G580, base icon 194. White and gold boots match, wing-like side shapes are weak."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Solid openings and rigid ankles limit realism."
+    }
+  },
+  "object-06-57-display": {
+    "detail": {
+      "score": 10,
+      "evidence": "Gold bands and twin red mounts."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G583, base icon 196. Paired gold forms match, red tips dominate the icon design."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Stiff straps and pointed fittings look rigid."
+    }
+  },
+  "object-07-00-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Coiled paper ends and a bowed sheet."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G500, base icon 30. Brown rollers and pale sheet agree, icon writing is absent."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Thin edge curls read well but paper lacks fibres."
+    }
+  },
+  "object-08-00-display": {
+    "detail": {
+      "score": 7,
+      "evidence": "Bulb, short neck and stepped cap."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G566. Green bottle and pale stopper match the floor."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Opaque sphere lacks visible liquid depth."
+    }
+  },
+  "object-08-06-display": {
+    "detail": {
+      "score": 9,
+      "evidence": "Long neck, pale lip and cork."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G501, base icon 154. Blue base and brown closure agree, neck appears solid."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Clean profile but no transmitted light."
+    }
+  },
+  "object-08-16-display": {
+    "detail": {
+      "score": 7,
+      "evidence": "Bulbous red body and raised cap lip."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G567. Red vial and pale stopper match the floor."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Uniform solid fill lacks a meniscus."
+    }
+  },
+  "object-08-20-display": {
+    "detail": {
+      "score": 9,
+      "evidence": "Rounded shoulder, stopper and lip."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G579, base icon 195. Grey outline and brown stopper match, empty centre is opaque."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "The body reads as solid grey instead of clear glass."
+    }
+  },
+  "object-09-00-display": {
+    "detail": {
+      "score": 13,
+      "evidence": "Latch, corner guards, gold rails and curved lid."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G498, base icon 144. Gold edging and central lock match both images."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Convincing volume but broad panels lack wood grain."
+    }
+  },
+  "object-10-00-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Dial marks, centre pivot and two-tone needle."
+    },
+    "reference": {
+      "score": 7,
+      "evidence": "PC34 G533, base icon 0. Needle and dial read, brass body differs from the blue rim."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Faceted case lacks glass depth."
+    }
+  },
+  "object-10-01-display": {
+    "detail": {
+      "score": 12,
+      "evidence": "Stitched seam, stopper and cord."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G505, base icon 8. Brown sack agrees but the narrow source neck is shortened."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Stitching helps, the inflated body lacks creases."
+    }
+  },
+  "object-10-02-display": {
+    "detail": {
+      "score": 12,
+      "evidence": "Separate chain links and bezel."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G514, base icon 10. Gold chain and red floor stone agree, base icon stone is blue."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Angular links and a rigid chain limit natural drape."
+    }
+  },
+  "object-10-06-display": {
+    "detail": {
+      "score": 7,
+      "evidence": "Raised concentric rim and recessed face."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G503, base icon 125. Disc matches but copper tint and missing icon emblem differ."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Smooth blank face lacks stamping and edge wear."
+    }
+  },
+  "object-10-07-display": {
+    "detail": {
+      "score": 7,
+      "evidence": "Recessed face and pale rim."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G582, base icon 126. Silver disc matches, icon engraving is absent."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Uniform pale finish lacks scratches and mint relief."
+    }
+  },
+  "object-10-08-display": {
+    "detail": {
+      "score": 7,
+      "evidence": "Two concentric borders and beveled edge."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G503, base icon 127. Gold disc matches, central icon pattern missing."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Unbroken smooth face lacks metallic surface detail."
+    }
+  },
+  "object-10-09-floor": {
+    "detail": {
+      "score": 8,
+      "evidence": "Open ring, tapered shaft and stepped bit."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G517, base icon 176. Pale shaft and two teeth agree with the icon."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Square edges and broad smooth faces lack tooling marks."
+    }
+  },
+  "object-10-17-floor": {
+    "detail": {
+      "score": 8,
+      "evidence": "Gold ring, recessed centre and stepped teeth."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G561, base icon 184. Gold bit matches, icon has a square bow."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Large cylindrical bow and sharp shaft edges look simplified."
+    }
+  },
+  "object-10-25-display": {
+    "detail": {
+      "score": 7,
+      "evidence": "Broken facets and small edge protrusions."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G575, base icon 128. Grey mass agrees but the rear view looks flat."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Uniform planes lack granular rock texture."
+    }
+  },
+  "object-10-26-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Angular crown and shallow beveled girdle."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G502, base icon 129. Blue hue survives but the cyan highlight is weak."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "No internal reflections or light transmission visible."
+    }
+  },
+  "object-10-27-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Orange crown and narrow edge band."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G559, base icon 130. Orange facets miss the red and gold sparkle."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Opaque facets look like solid plastic."
+    }
+  },
+  "object-10-28-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Green faces and inset edge band."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G560, base icon 131. Green hue agrees, bright white facets are muted."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Opaque planes lack refracted light."
+    }
+  },
+  "object-10-29-display": {
+    "detail": {
+      "score": 10,
+      "evidence": "Depressed stem socket, leaf and projecting stalk."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G526, base icon 168. Red apple with green accent matches the icon."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Soft volume helps but smooth skin lacks pores."
+    }
+  },
+  "object-10-30-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Individual kernels and short husk leaves."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G527, base icon 169. Gold and green cob reads, bare strips divide rows."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Widely spaced beads interrupt natural kernel packing."
+    }
+  },
+  "object-10-31-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Three recessed scores and mottled crust."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G524, base icon 170. Brown loaf agrees, white cut face missing."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Crust relief helps but the base lacks crumb structure."
+    }
+  },
+  "object-10-32-display": {
+    "detail": {
+      "score": 7,
+      "evidence": "Rounded wheel and contrasting wax face."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G525, base icon 171. Red and gold match the floor, no cut wedge visible."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Smooth wax and cheese lack pores."
+    }
+  },
+  "object-10-33-display": {
+    "detail": {
+      "score": 13,
+      "evidence": "Pitted outer skin and ridged cream cut with blue seam."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G570, base icon 172. G570 colours and tapered heel survive, seam is jagged."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Raised pores give depth but abrupt bands look painted."
+    }
+  },
+  "object-10-34-display": {
+    "detail": {
+      "score": 13,
+      "evidence": "Concentric green folds, pale lip and dark bore."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G569, base icon 173. Red ring and green face match, yellow flecks subdued."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Uneven folds help but the red wall is very smooth."
+    }
+  },
+  "object-10-35-display": {
+    "detail": {
+      "score": 10,
+      "evidence": "Tapered roast, shaft and twin bone ends."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G504, base icon 174. Brown shank and ivory tip agree, joint is large."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Subtle variation suggests meat but skin has little grain."
+    }
+  },
+  "object-10-36-display": {
+    "detail": {
+      "score": 12,
+      "evidence": "Red lobes, recessed seam and curled pale rim."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G565, base icon 175. Red cut and white fat agree, icon fork is less clear."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Raised edges help but bright highlights look waxy."
+    }
+  },
+  "object-10-39-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Raised rectangular stone and pale bent collar."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G557, base icon 122. Green stone matches icon, chain appears wide."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Rigid ribbon and plain bezel lack small links."
+    }
+  },
+  "object-10-39-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Folded necklace and framed green inset."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G557, base icon 122. White cord and bright rectangular stone match."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Soft bends help but cord thickness varies abruptly."
+    }
+  },
+  "object-10-40-display": {
+    "detail": {
+      "score": 8,
+      "evidence": "Round bezel with raised red centre."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G558, base icon 123. Black cord and single red stone identify the icon."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Wide stiff band lacks flexible links."
+    }
+  },
+  "object-10-40-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Looped dark cord with red oval setting."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G558, base icon 123. Overlapping loops and red spot match floor cues."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Glossy cord bends smoothly but shows little weave."
+    }
+  },
+  "object-10-41-display": {
+    "detail": {
+      "score": 9,
+      "evidence": "Paired red studs and dark central mount."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G558, base icon 124. Grey strap and two red points distinguish the icon."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Broad strap and sharp studs lack delicate settings."
+    }
+  },
+  "object-10-42-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Raised white cross, lid seam and dark handle."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G578, base icon 132. Cyan front and blue lid match the floor, clasp is angled."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Uniform box panels and tubular clasp look molded."
+    }
+  },
+  "object-10-43-display": {
+    "detail": {
+      "score": 11,
+      "evidence": "Faceted inset, four studs and gold edge bands."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G562, base icon 133. Green box agrees, raised jewel replaces the source handle."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Smooth sides and flat trim lack surface variation."
+    }
+  },
+  "object-10-43-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Brown arch handle, yellow fastener and lid gap."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G562, base icon 133. Green front and gold closure agree, handle is darker."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Strong joins but plain panels lack wear."
+    }
+  },
+  "object-10-44-display": {
+    "detail": {
+      "score": 9,
+      "evidence": "Inset oval face, raised rim and shaped handle."
+    },
+    "reference": {
+      "score": 7,
+      "evidence": "PC34 G563, base icon 134. Mirror shape reads, near-black frame misses the blue icon."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Flat grey face lacks reflected surroundings."
+    }
+  },
+  "object-10-44-floor": {
+    "detail": {
+      "score": 9,
+      "evidence": "Blue rim, shaped neck and cyan handle stripe."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G563, base icon 134. Blue floor silhouette and highlight stripe agree."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Smooth frame has little surface variation."
+    }
+  },
+  "object-10-45-display": {
+    "detail": {
+      "score": 10,
+      "evidence": "Repeating twisted strands and open coil."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G571, base icon 136. Brown coil reads but the loose tail is short."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Angular broad twists lack fine fibres."
+    }
+  },
+  "object-10-45-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Intertwined strands, loose ends and overlapping loops."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G571, base icon 136. Brown coil follows floor art, loops stand high."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Twist relief helps but strands are uniformly smooth."
+    }
+  },
+  "object-10-46-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Individual toes, cuff and hanging loop."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G572, base icon 137. White paw and gold cap match, toes spread wider."
+    },
+    "photorealism": {
+      "score": 4,
+      "evidence": "Foot volume is clear but fur is missing."
+    }
+  },
+  "object-10-47-display": {
+    "detail": {
+      "score": 10,
+      "evidence": "Contrasting facets and suspended cyan shards."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G573, base icon 138. Red and yellow flecks match, shape is elongated."
+    },
+    "photorealism": {
+      "score": 2,
+      "evidence": "Flat saturated polygons lack crystal depth."
+    }
+  },
+  "object-10-50-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Raised bezel, stepped handle and blue lens stripe."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G577, base icon 193. Grey handle and blue lens agree, rim appears thick."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Painted highlight lacks optical magnification."
+    }
+  },
+  "object-00-00-wall": {
+    "detail": {
+      "score": 13,
+      "evidence": "Four pins, wood streaks, curved mount and iron ring."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G272. Dark ring and brown plaque align, top bracket projects high."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Wood variation helps but the ring lacks wear."
+    }
+  }
+}

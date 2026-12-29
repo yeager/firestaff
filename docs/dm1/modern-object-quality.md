@@ -1,0 +1,102 @@
+# DM1 Modern object quality audit
+
+The [assessments](modern-object-quality.json) cover every distinct static
+import returned by the native object catalog, including
+floor-only models, display variants and the masked G272 wall ring.
+Measurements include the revised G570 Screamer Slice, G569 Worm Round
+and G565 Dragon Steak. A model here is a mesh plus its material and
+corner data. There are **76
+imports using 59 rest-mesh buffers**. Shared geometry does not necessarily
+mean shared appearance. For example, the three gems have one cut and
+different pigments. The `geometry_owner` field identifies the first catalog
+entry sharing the same native rest buffer. A display role records catalog
+availability. It does not claim that every inventory slot uses a 3D model.
+
+## Coverage and exclusions
+
+The [PC34 object mapping](../../src/dm1/dm1_v1_object_aspects_pc34.inc)
+uses ReDMCSB G0237 and G0209. Of 180 source identities, 127 have at least
+one mesh. A single import can serve many identities. The probe resolves
+209 item roles plus the wall fixture. The following **53 source identities
+have no catalog mesh** and do not receive model scores.
+
+| Thing type | Covered | Unmodeled subtypes |
+| --- | ---: | --- |
+| 5 Weapon | 0/46 | 0–45 |
+| 6 Armour | 56/58 | 0 (G522), 55 (G521) |
+| 7 Scroll | 1/1 | None |
+| 8 Potion | 21/21 | None |
+| 9 Container | 1/1 | None |
+| 10 Junk | 48/53 | 4 (G539), 5 (G540), 48 (G574), 49 (G576), 52 (G540) |
+
+The G number is the object's primary floor graphic. It does not substitute
+for the individual inventory icon, flipped view or alcove pose. The
+[static pose lookup](../../src/engine/dm1_modern_item_mesh.c) selects the
+separate sandal and greave floor models. The [wall-ring host](../../src/engine/main_loop_m11.c)
+checks G272 in `m11_dm1_modern_wall_ring`. The probe checks the mask gate
+with a test pixel. It does not read original media or exercise a live frame.
+
+The audit excludes procedural walls, floors, ceilings, stair and pit
+surfaces, door slabs, jambs and panel slices. The [GL scene builder](../../src/engine/dm1_modern_gl.c)
+constructs room quads in `build_vertices` and `door_geometry`.
+The [CPU scene](../../src/engine/dm1_modern_scene.c) uses `wall_hit`
+and surface sampling. Water reflections, source ornament layers,
+billboards and projectiles are also unassessed. These presentation paths
+are outside the indexed object catalog. The only separate wall fixture
+found on its mesh path is G272. No additional authored room mesh was
+identified. Creature meshes, including special Mummy rendering, belong
+to the separate creature review. Standalone studies outside the native
+catalog are not counted as additional runtime objects.
+
+## Measurement and limits
+
+The [probe](../../tools/dump_dm1_object_quality.c) calls the real catalog,
+validates indices and finite attributes, groups imports by address within
+one process and measures the indexed triangles. The [scorer](../../tools/score_dm1_objects.py)
+assigns these points under the common 100-point rubric.
+
+| Criterion | Measured points | Still requires evidence |
+| --- | --- | --- |
+| Geometry /15 | 4 for three nonzero spans and no unused vertices, 4 for no zero-area triangles, 4 for usable normals at every corner | Intentional topology and complete visible forms |
+| Materials /15 | 3 for unit-range RGB, 3 for unit-range roughness and metallic, 1 for varying color, 2 for varying roughness or metallic | Appropriate map detail and response under varied lighting |
+| Motion /10 | 4 for matching pose lookups across every alias, 4 for stable vertex transforms across creature gait and attack at four headings | Correct placement and behavior in live scenes |
+| Source /10 | 4 for a traceable catalog identity, 4 for the expected PC34 aspect or documented G272 gate | Reproduction from editable inputs |
+
+The probe also returns the native vertex count. The portable report uses
+indexed triangle counts because [cuirass welding](../../src/engine/dm1_modern_plate_cuirass.c)
+compares all eight floating-point attributes exactly. Optimized Clang
+and default GCC builds produced 4,083 and 4,086 vertices respectively
+from the same 1,388 triangles, with identical score inputs.
+
+Corner normals use the renderer's vertex fallback when all three surface
+normal components are zero. The squared length tolerance is 0.01.
+Variation means a channel differs from the first indexed corner by more
+than 0.01. The material checks measure native inputs before shader detail
+and palette overrides. Uniformity can be intentional. The Mirror of Dawn
+display face deliberately boosts a highlight above one in
+[its finish](../../src/engine/dm1_modern_bob_floor_items.c), so it misses
+the bounded-color points. This is a measurement, not proof of clipping.
+The compass check also switches direction and requires that only needle
+vertices move.
+
+Detail, reference fidelity and photorealism receive no automatic points.
+The [reviewed observations](modern-object-visual-review.md) cover three
+isolated projections per import and the available PC34 references. The
+[review file](modern-object-visual-review.json) maps object IDs to those
+criterion names and their reviewed score and evidence. A missing review
+leaves the score null. An automated score alone cannot reach 100.
+
+## Reproduction
+
+In a configured build, run from the repository root with the actual
+build directory in `build`.
+
+```bash
+cmake --build "$build" --target dump_dm1_object_quality -j1
+python3 tools/score_dm1_objects.py "$build/dump_dm1_object_quality" --check
+```
+
+Omit `--check` to refresh the assessment. Update the manifest and coverage
+notes when the catalog changes. Use `--reviews path.json` to test a separate
+set of visual reviews and `--output path.json` to avoid changing the tracked
+assessment.

@@ -4,6 +4,47 @@ Use Tripo Studio for monster and object generation, and Bob locally for
 geometry editing and validation. Keep original game art and generated
 studies outside Git. GPT-6.3 Astra is the requested modeling review agent.
 
+## DM1 creature view and palette review
+
+Use the original front, side, rear and attack graphics wherever the selected
+edition supplies them. The attack is a different pose, not a fourth camera
+angle. Some creatures have no native side or rear graphic, and Lord Order and
+Grey Lord have only a front graphic. A mirrored image or a scaled derivative
+does not provide an independent reference. Record inferred geometry and review
+it separately. The [PC34 reference](../../docs/dm1/greatstone_graphics_reference.md)
+describes the source ranges and platform comparisons.
+The [27-creature inventory](../../docs/dm1-creature-reference-inventory.md)
+lists each native graphic ID and explicitly marks reused front views.
+
+Decode each original using its own edition and active palette, including
+transparency, distance remapping and any creature-specific replacements.
+Matching source indices do not guarantee matching displayed colors. Record
+the edition, graphics IDs, palette source and lighting state with each review.
+Render the same pose and projection into transparent PNGs with identical frame
+dimensions and alignment. The local comparison tool reports silhouette IoU,
+missing pixels and extra pixels for each view. Mark genuinely absent views
+explicitly. It never downloads or embeds original media.
+
+```sh
+python3 -B tools/bob/compare_creature_views.py \
+  --view front /local/front.png /local/front-render.png \
+  --view side /local/side.png /local/side-render.png \
+  --view rear /local/rear.png /local/rear-render.png \
+  --view attack /local/attack.png /local/attack-render.png
+```
+
+For a creature without a native side or rear, replace that pair with
+`--unavailable side` or `--unavailable rear`. Use `--min-iou` to set a
+review-specific silhouette gate. For aligned, unlit color renders, `--color`
+also reports mean absolute error in linear RGB over overlapping pixels.
+An indexed source PNG uses its embedded palette. To apply a different
+edition palette, add `--palette front /local/edition-palette.png` with
+`--color`. The palette PNG must be indexed, and the original source must
+retain its transparency index. Supply a separate override for each affected
+view. RGB error depends on lighting and color management and cannot establish
+photorealism. Review PBR materials, anatomy, animation and live D1–D3 views
+in the game as well.
+
 `creature_from_mask.py` creates an editable, source-shaped Bob relief study
 from a locally supplied RGBA PNG. The PNG must have the verified source palette
 and transparent background. This tool does not infer a color key. It retains
@@ -134,15 +175,38 @@ All four pieces meet the steel and stay above its support plane. If
 either steel matrix changes, check the attachments and both centroids
 again. Only the DM1 floor import adds this leather to the shared plate.
 
-## PC34 G554 floor sandals
+## PC34 leather and suede boots
+
+ReDMCSB `DUNGEON.C` G0237 lines 154 and 168 select icons 114 and
+113 respectively. [The tall boot profile](dm1_tall_boots.pipe) follows
+the turned cuffs, narrow ankles and outward toes. The linings, back
+seams and welt thickness are inferred. Both finishes share a mesh,
+with darker leather and rougher brown suede. The other footwear
+families retain their geometry.
+
+The CPU and OpenGL leather tests cover the inventory proportions
+and the 74 × 24 G507 and G528 floor proportions, including the
+mirrored floor view. The runtime keeps the same model for both
+views. It captures the spread of the toes but leaves both boots
+upright in the floor view where the source shows a tipped pair.
+
+```sh
+python3 -B tools/bob/export_dm1_tall_boots.py \
+    --work-dir .codex-scratch/tall-boots \
+    --output src/engine/dm1_modern_tall_boots_mesh.inc
+```
+
+## PC34 G554 and icon 112 sandals
 
 DUNGEON.C G0237 line 153 assigns armour subtype 3 and icon 112 to
 the sandals. The 44 × 16 bitmap shows the toes pointing apart with
 ties between the heels. The DM1 floor model uses the three straps
 and heel loop of the shared CSB design. It adds rounded footbeds,
 raised toes, separate soles and loose ties. The arch heights, lacing
-and 18 degree display angle are inferred. Inventory keeps the shared
-pair at its original 55 degree angle.
+and 18 degree display angle are inferred. The second export places the
+heels closer together for icon 112, with separate side cords and
+thinner leather bands. The inventory renderer keeps its 55 degree
+pitch. The two poses share a Bob source and separate indexed meshes.
 
 ```sh
 python3 -B tools/bob/export_dm1_floor_sandals.py \
@@ -257,9 +321,25 @@ python3 -B tools/bob/export_dm1_elven_garment.py \
     --output src/engine/dm1_modern_elven_garment_mesh.inc
 ```
 
+## PC34 G523 and G518 torso garments
+
+[The garment source](dm1_garment.pipe) uses native icons 67 and 68
+for the grey robe and its gold-trimmed variant, and 75 and 76 for
+the checked sleeves of the two Aketons. See ReDMCSB `DUNGEON.C`
+G0237 lines 155, 157, 182 and 184. Sleeve returns, the depth of the
+neck, and the folds over the leather band are inferred. Both exports
+use box projection for the CPU and GL weave and ring shaders. The
+leather band and collar use independent finishes.
+
+```sh
+python3 -B tools/bob/export_dm1_garments.py \
+    --work-dir .codex-scratch/garments \
+    --output-dir src/engine
+```
+
 ## PC34 G518 mail
 
-The shared CSB mail Aketon is a torso garment with sleeves. It also
+The DM1 mail Aketon is a torso garment with sleeves. It also
 fits Flamebain, which has the same 0x0408 equipment mask. The 0x0410
 leg slot and 0x0420 foot slot use separate folded leggings and paired
 stockings. Their shapes and the dark edge binding interpret the common
@@ -281,7 +361,10 @@ are inferred. The contact patch under the knee supports the central
 fold. The renderer fits the bounding circle of the mesh to the width
 of a source rectangle. The 1.104 width factor compensates for the
 depth of the cuffs. The 1.02 height factor preserves the floor anchor.
-The stockings retain their original fit.
+The [stockings](dm1_hosen.pipe) retain their floor anchor and
+height ratio. G0237 line 187 selects icon 115. Its outward toes
+guide the mirrored profiles, while the rolled cuffs, gathered ankles
+and toe seams are inferred from the construction of the garment.
 
 The optional box projection in the shared exporter chooses each face's
 widest plane for the ring pattern. It splits UV seams after calculating

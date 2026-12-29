@@ -32,9 +32,18 @@
 #lod body_hind 895 .*
 
 def crouch(k) = k | scale(0.54,0.445,0.42)
+# Two pitch joints. Rest and strike pivots are (Bob Y, Bob Z) before
+# the whole-body lunge. The last two numbers are angular travel in
+# degrees at rest and on strike. Set breath to -1..1 to preview the
+# neck nod and the delayed opening of the jaw (gape = breath^2).
+breath = 0
+#pitch neck root -0.688 0.705 -0.735 0.831 2.4 1.2
+#pitch mandible neck -0.938 0.493 -1.012 0.671 5.6 2.8
+#bind neck body_skull body_brow body_snout dark_socket light_eye dark_left dark_right accent_fang dark_throat
+#bind mandible dark_tongue body_jaw accent_lower
 # Reopen the study's Skull and Jaw hinge pivots in local space.
 def local(k) = k | rot(0,0,-12.089,origin=(0,-1.564,2.27))
-def face(k) = crouch(k | scale(1.33,0.92+0.045*hit,0.955) | rot(-10-12*hit,8-9*hit,9+2*s-9*hit,origin=(0,-1.564,2.27)) | move(0,-0.106-0.046*hit,-0.63+0.188*hit+0.022*s))
+def face(k) = crouch(k | scale(1.33,0.92+0.045*hit,0.955) | rot(-10-12*hit,8-9*hit,9-9*hit,origin=(0,-1.564,2.27)) | move(0,-0.106-0.046*hit,-0.698+0.256*hit))
 def head(k) = face(local(k))
 def lower(k) = face(k | move(0,2.104,-1.984) | scale(1,1.02+0.17*hit,1.01) | rot(-4+50*hit,0,0) | move(0,-2.104,1.984))
 def hinge(k) = lower(local(k))
@@ -44,7 +53,7 @@ dark_tongue = lower(local(load("@dark_tongue.obj")) | move(0,2.64,-1.72) | scale
 body_chest = crouch(load("@body_chest.obj") | scale(1.44,1.20,1.06+0.026*s))
 body_gorget = crouch(load("@body_gorget.obj") | scale(1.35,1.06,0.889+0.063*hit))
 # Fold the hocks against the ribs and match the splayed rear stance.
-def hind(k) = crouch(k | scale(1.056,1.31,1.237))
+def hind(k) = crouch(k | scale(1.033,1.32,1.298))
 body_hind = hind(load("@body_hind.obj"))
 accent_hind = hind(load("@accent_hind.obj"))
 body_neck = crouch(load("@body_neck.obj") | scale(1.33,1.07,0.816+0.128*hit))
@@ -65,7 +74,7 @@ dark_throat = face(local(load("@dark_throat.obj")) | move(0,2.34,-1.87) | scale(
 
 # Brace the forefeet out to either side. Each talon follows its toe.
 def reach(k,d) = crouch(k | rot(0,-d*(3+4*hit),0,origin=(d*0.68,-0.753,1.75)) | scale(1.23,1.10,0.96) | move(0,0.176,-0.023))
-def foot(k,d) = crouch(k | move(-d*1.356,1.63,0) | scale(1.39,1.12,1.27) | rot(0,0,d*(13+5*hit)) | move(d*(1.635+0.088*hit),-1.45,0))
+def foot(k,d) = crouch(k | move(-d*1.356,1.63,0) | scale(1.39,1.12,1.27) | rot(0,0,d*(13+5*hit)) | move(d*(1.59+0.057*hit),-1.45,0))
 body_left_arm = reach(load("@body_left_arm.obj"),-1)
 body_right_arm = reach(load("@body_right_arm.obj"),1)
 # Overlapping shoulder and forearm scales rotate with each elbow.
@@ -81,10 +90,10 @@ accent_right = foot(load("@accent_right.obj"),1)
 # free tip emerging to the right as the jaw opens in G668.
 tail = [(0,1.44,1.32),(-0.312,2.23,1.18),(-1.122,2.690,1.107),
     (-1.732,2.34,0.842),(-2.096,1.72,0.593),(-2.196,1.30,0.912),
-    (-2.15,1.461,1.445),(-2.011,1.732,2.04),(-1.794+0.35*hit,1.735,2.427),
-    (-0.916+0.647*hit,1.627,2.743),(0.079+1.052*hit,0.674,2.846),
-    (0.798+1.417*hit,0.184,2.665+0.328*hit)]
+    (-2.124,1.412,1.445),(-1.949,1.649,2.04),(-1.667+0.222*hit,1.62,2.396),
+    (-0.972+0.791*hit,1.511,2.708-0.103*hit),(0.271+1.181*hit,1.227-0.569*hit,2.832-0.345*hit),
+    (1.243+0.972*hit,0.975-0.852*hit,2.394+0.599*hit)]
 body_tail = crouch(tube(spline(tail,n=2),r=[
     0.664,0.577,0.50,0.453,0.412,0.376,0.354,0.328,0.303,0.285,
-    0.275,0.264,0.256,0.243,0.213,0.19,0.176,0.153,0.125,0.091,
-    0.062,0.034,0.005],segs=12) | rot(0,0,4*s,origin=(0,1.62,1.225)))
+    0.275,0.264,0.256,0.243,0.213,0.19,0.176,0.153,0.125,0.099,
+    0.079,0.046,0.005],segs=12) | rot(0,0,4*s,origin=(0,1.62,1.225)))

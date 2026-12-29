@@ -894,6 +894,21 @@ static int m11_creature_palette_for_depth(
     }
     for (i = 0; i < 16; ++i) palette[i] = src[i];
 
+    /* PC 3.4 F0093 restores slots 9/10, then walks the current map's
+     * allowed-creature list. The last nonzero selector owns each slot for
+     * every creature in the viewport, including the derived D2/D3 images.
+     * Using the currently drawn creature here gives different colors to two
+     * creatures sharing the same map palette. D1 remains indexed identity. */
+    if (state && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+        (!strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") ||
+         !strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611"))) {
+        int mapIndex = state->world.party.mapIndex;
+        if (!state->world.dungeon || mapIndex < 0 ||
+            mapIndex >= (int)state->world.dungeon->header.mapCount) return 0;
+        return csb_v1_f0093_apply_replacement_palette_pc34(
+            &state->world.dungeon->maps[mapIndex], depthIndex, palette);
+    }
+
     /* ReDMCSB DUNVIEW.C F0093/F0695 changes the active VGA palette entries
      * 9 and 10 from G0243's replacement-set nibbles before F0115 blits the
      * creature. The indexed host framebuffer cannot mutate the DAC per

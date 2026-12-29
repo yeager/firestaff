@@ -1,0 +1,2738 @@
+[
+  {
+    "id": "object-06-01-floor",
+    "name": "Folded hide",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5276 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "3/3 pose lookups matched. 3/3 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G522 for Thing bindings 6/1 floor, 6/2 floor, 6/17 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Fold creases, sleeve opening and grey trim."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G522, base icon 81. Low brown heap matches the floor, no icon markings."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Soft drape reads well but hide lacks grain."
+      }
+    },
+    "geometry_owner": "object-06-01-floor"
+  },
+  {
+    "id": "object-06-03-display",
+    "name": "Sandals, display",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2584 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G554 for Thing bindings 6/3 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "The CPU inventory pose resolves three rounded straps on each shoe, a heel loop, raised toes and separate footbeds."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G554, icon 112. Dark leather, close heels and outward toes match the icon. The bands are wider than the fine brown marks."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "The straps curve over the footbeds and join low side cords. The finish is smooth and the two shoes have identical wear."
+      }
+    },
+    "geometry_owner": "object-06-03-display"
+  },
+  {
+    "id": "object-06-03-floor",
+    "name": "Sandals, splayed",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5348 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G554 for Thing bindings 6/3 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Rounded footbeds, several loops and loose ties."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G554, base icon 112. Splayed pair and trailing straps agree."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Thick straps look inflated."
+      }
+    },
+    "geometry_owner": "object-06-03-floor"
+  },
+  {
+    "id": "object-06-04-display",
+    "name": "Leather boots",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "3344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G507 for Thing bindings 6/4 display, 6/4 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "The paired shafts return inside the cuffs. The CPU render resolves the turned tops, ankle creases and raised sole edges."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G507, icon 114. Charcoal leather and outward toes match the icon. The floor pair stays upright instead of tipping one boot over."
+      },
+      "photorealism": {
+        "score": 6,
+        "evidence": "Hollow shafts and curved insteps catch light. Identical smooth uppers lack scuffs and grain."
+      }
+    },
+    "geometry_owner": "object-06-04-display"
+  },
+  {
+    "id": "object-06-05-display",
+    "name": "Robe",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G523 for Thing bindings 6/5 display, 6/5 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "CPU close-up shows the turned sleeves, crossed seam, shaded V and separate waist band."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G523, icon 67. Grey cloth, brown waist and dark neck agree. Sleeves flare wider than the icon and the floor pose remains spread."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Folds catch side light but the back is smooth and the waist band looks stiff."
+      }
+    },
+    "geometry_owner": "object-06-05-display"
+  },
+  {
+    "id": "object-06-06-floor",
+    "name": "Folded robe skirt",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5004 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "5/5 pose lookups matched. 5/5 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G523 for Thing bindings 6/6 floor, 6/8 floor, 6/11 floor, 6/21 floor, 6/22 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Turquoise piping, turned hems and deep folds."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G523, base icon 83. White folded mass and blue border match."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Cloth has volume but little weave."
+      }
+    },
+    "geometry_owner": "object-06-06-floor"
+  },
+  {
+    "id": "object-06-07-display",
+    "name": "Fine robe",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G523 for Thing bindings 6/7 display, 6/7 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "CPU close-up resolves the raised gold neckline, pale folds and brown belt."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G523, icon 68. Gold V and pale grey cloth match the icon. The floor outline lacks the folded cyan edge."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "The trim reflects light and the hem has creases. The sleeves are too symmetrical."
+      }
+    },
+    "geometry_owner": "object-06-05-display"
+  },
+  {
+    "id": "object-06-09-floor",
+    "name": "Folded blue garment",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5238 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "4/4 pose lookups matched. 4/4 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G568 for Thing bindings 6/9 floor, 6/12 floor, 6/19 floor, 6/20 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Winding trim, small studs and rolled sleeve."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G568, base icon 69. Blue and cyan folds agree with the floor."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Strong contour but uniform sheen suggests rubber."
+      }
+    },
+    "geometry_owner": "object-06-09-floor"
+  },
+  {
+    "id": "object-06-10-floor",
+    "name": "Silk shirt",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "4356 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G523 for Thing bindings 6/10 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Turned ends, open hem and bright edging."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G523, base icon 70. White floor outline agrees, green icon collar absent."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Soft broad folds lack fine silk highlights."
+      }
+    },
+    "geometry_owner": "object-06-10-floor"
+  },
+  {
+    "id": "object-06-13-floor",
+    "name": "Elven garment",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5444 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G506 for Thing bindings 6/13 floor, 6/14 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Studs, yellow stitches and inset piping."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G506, base icon 71. Green folds and accent marks identify the garment."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Raised trim appears thick relative to fabric."
+      }
+    },
+    "geometry_owner": "object-06-13-floor"
+  },
+  {
+    "id": "object-06-15-display",
+    "name": "Elven boots",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "912 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G556 for Thing bindings 6/15 display, 6/15 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Cuff rings, angled straps and dark sole."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G556, base icon 119. Green boots agree, bright cuff is an interpretation."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Solid cuff tops and smooth shafts lack leather folds."
+      }
+    },
+    "geometry_owner": "object-06-15-display"
+  },
+  {
+    "id": "object-06-16-display",
+    "name": "Leather jerkin",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1084 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G522 for Thing bindings 6/16 display, 6/16 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 7,
+        "evidence": "Zigzag edging and central raised panel."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G522, base icon 72. Brown body matches but seams differ from the icon."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Broad flat reverse lacks leather grain."
+      }
+    },
+    "geometry_owner": "object-06-16-display"
+  },
+  {
+    "id": "object-06-18-display",
+    "name": "Suede boots",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "3344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G528 for Thing bindings 6/18 display, 6/18 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Recessed cuffs, a rear seam, folded ankles and a raised welt replace the flat instep stripes."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G528, icon 113. Red-brown uppers and dark soles agree with the icon. The floor pose is more symmetrical than G528."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "The continuous vamp and dark lining help the form. The matte upper lacks visible suede fibres."
+      }
+    },
+    "geometry_owner": "object-06-04-display"
+  },
+  {
+    "id": "object-06-23-display",
+    "name": "Jeweled crown",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1560 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "4/4 pose lookups matched. 4/4 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G552 for Thing bindings 6/23 display, 6/23 floor, 6/24 display, 6/24 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Raised mounts with red and blue faceted stones."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G552, base icon 103. Floor jewel colours agree, red lining is missing."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Polygonal band and sharp gem seats lack metal polish."
+      }
+    },
+    "geometry_owner": "object-06-23-display"
+  },
+  {
+    "id": "object-06-25-display",
+    "name": "Open helmet",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "948 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "8/8 pose lookups matched. 8/8 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G508 for Thing bindings 6/25 display, 6/25 floor, 6/26 display, 6/26 floor, 6/27 display, 6/27 floor, 6/36 display, 6/36 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Riveted rim, crown ridge and hanging straps."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G508, base icon 96. Silver dome and brown straps follow the floor."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Faceted dome and flat straps lack dents and thickness variation."
+      }
+    },
+    "geometry_owner": "object-06-25-display"
+  },
+  {
+    "id": "object-06-28-display",
+    "name": "Round shield",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1044 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "6/6 pose lookups matched. 6/6 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G553 for Thing bindings 6/28 display, 6/28 floor, 6/29 display, 6/29 floor, 6/31 display, 6/31 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Separate boards, rim pins and raised grip."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G553, base icon 105. Wooden centre matches floor, icon is mostly silver."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Even planks lack grain and wear."
+      }
+    },
+    "geometry_owner": "object-06-28-display"
+  },
+  {
+    "id": "object-06-30-display",
+    "name": "Wide shield",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1044 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "8/8 pose lookups matched. 8/8 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G509 for Thing bindings 6/30 display, 6/30 floor, 6/42 display, 6/42 floor, 6/47 display, 6/47 floor, 6/52 display, 6/52 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Board divisions, fasteners and narrow grip."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G509, base icon 108. Brown planks and silver rim agree, outline is less elongated."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Smooth metal rim and plain wood read as simplified."
+      }
+    },
+    "geometry_owner": "object-06-30-display"
+  },
+  {
+    "id": "object-06-32-display",
+    "name": "Mail aketon",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "3/3 pose lookups matched. 3/3 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/32 display, 6/32 floor, 6/54 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "The CPU render with relief enabled resolves ring rows across sleeves and torso, a V collar and leather band."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G518, icon 75. Grey mail, patterned sleeves and belt agree. The torso is spread wider than the folded floor image."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Rings respond to light but remain surface relief. Without detail shading the chest looks solid."
+      }
+    },
+    "geometry_owner": "object-06-32-display"
+  },
+  {
+    "id": "object-06-33-floor",
+    "name": "Mail leggings",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5054 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/33 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Cuff openings, seams and compressed folds."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G518, base icon 91. Pale folded silhouette reads, leg separation is weak."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Large folds look soft but no individual links resolve."
+      }
+    },
+    "geometry_owner": "object-06-33-floor"
+  },
+  {
+    "id": "object-06-34-display",
+    "name": "Mithral aketon",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/34 display, 6/34 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "The CPU detail pass shows reflective rows on the turned sleeves and torso, with a darker collar and leather band."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G518, icon 76. Pale metal and dark belt contrast clearly. The sleeves remain wider than the source and the back is plain."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Raised highlights suggest mail, but the links stretch in the tall display pose and vanish with relief disabled."
+      }
+    },
+    "geometry_owner": "object-06-32-display"
+  },
+  {
+    "id": "object-06-35-floor",
+    "name": "Mithral leggings",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5054 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/35 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Light folds, dark seams and hollow cuffs."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G518, base icon 92. Silver floor folds agree, checked legs are indistinct."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Soft modelling lacks linked metal texture."
+      }
+    },
+    "geometry_owner": "object-06-33-floor"
+  },
+  {
+    "id": "object-06-37-floor",
+    "name": "Hosen",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "3592 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/37 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Three views show recessed cuff mouths, bound rims, gathered ankles and seams crossing both toes."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G518, icon 115. The two feet turn outward and CPU ring relief suggests the checked silver. The side view hides most of the second stocking."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "A continuous drape connects toes to cuffs. The ridges still look angular and the dark cuff interiors end shallowly."
+      }
+    },
+    "geometry_owner": "object-06-37-floor"
+  },
+  {
+    "id": "object-06-38-display",
+    "name": "Closed helmet",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "980 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "8/8 pose lookups matched. 8/8 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G551 for Thing bindings 6/38 display, 6/38 floor, 6/43 display, 6/43 floor, 6/48 display, 6/48 floor, 6/53 display, 6/53 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Vent slots, visor studs and raised rim."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G551, base icon 100. Rounded headpiece agrees, eye gap reads weakly."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Large smooth cap lacks worked metal variation."
+      }
+    },
+    "geometry_owner": "object-06-38-display"
+  },
+  {
+    "id": "object-06-39-display",
+    "name": "Torso plate",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1388 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G519 for Thing bindings 6/39 display, 6/39 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Shoulder discs and breast relief."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G519, base icon 77. Pale plate cues match the icon but the arm cutouts are faint."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Thin backing and rounded pads look assembled."
+      }
+    },
+    "geometry_owner": "object-06-39-display"
+  },
+  {
+    "id": "object-06-40-floor",
+    "name": "Leg plate",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5436 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "3/3 pose lookups matched. 3/3 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G521 for Thing bindings 6/40 floor, 6/45 floor, 6/50 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Fluting, rolled cuffs, studs and leather loop."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G521, base icon 93. Crossed bright plates and brown loop match."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Metal feels substantial but the finish is uniform."
+      }
+    },
+    "geometry_owner": "object-06-40-floor"
+  },
+  {
+    "id": "object-06-41-floor",
+    "name": "Foot plate",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1192 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G555 for Thing bindings 6/41 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Raised bands, toe plates and brown inserts."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G555, base icon 116. Grey pair agrees, the main boot shape reads weakly."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Angular caps and abrupt strap intersections."
+      }
+    },
+    "geometry_owner": "object-06-41-floor"
+  },
+  {
+    "id": "object-06-44-display",
+    "name": "Lyte cuirass",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1388 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G519 for Thing bindings 6/44 display, 6/44 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Bright centre and shoulder relief."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G519, base icon 78. Light armour colour agrees, collar is shallow."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Simple oval panels offer little plate articulation."
+      }
+    },
+    "geometry_owner": "object-06-39-display"
+  },
+  {
+    "id": "object-06-46-display",
+    "name": "Lyte greaves, display",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "760 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G555 for Thing bindings 6/46 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Paired shafts, bands and domed ends."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G555, base icon 117. Bright pair retained, icon has sharper bends."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Tubular shells lack open articulated joints."
+      }
+    },
+    "geometry_owner": "object-06-46-display"
+  },
+  {
+    "id": "object-06-46-floor",
+    "name": "Lyte greaves, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1192 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G555 for Thing bindings 6/46 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Pale raised rims and leather tabs."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G555, base icon 117. Splayed bright pair matches floor cues."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Abrupt strap joins and angular plate ends."
+      }
+    },
+    "geometry_owner": "object-06-41-floor"
+  },
+  {
+    "id": "object-06-49-display",
+    "name": "Darc cuirass",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1388 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G519 for Thing bindings 6/49 display, 6/49 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Dark raised panel and rounded shoulders."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G519, base icon 79. Dark torso matches the icon more than the shared pale floor."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Flat broad plate lacks worked edges."
+      }
+    },
+    "geometry_owner": "object-06-39-display"
+  },
+  {
+    "id": "object-06-51-display",
+    "name": "Darc greaves, display",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "760 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G555 for Thing bindings 6/51 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Darker shafts and contrasting top rims."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G555, base icon 118. Dark paired forms follow the icon, bends are muted."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Uniform dark tubes lack layered metal overlap."
+      }
+    },
+    "geometry_owner": "object-06-46-display"
+  },
+  {
+    "id": "object-06-51-floor",
+    "name": "Darc greaves, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1192 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G555 for Thing bindings 6/51 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Dark caps, raised rims and brown tabs."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G555, base icon 118. Icon darkness survives despite the shared bright floor."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Rigid caps and short straps have little relief."
+      }
+    },
+    "geometry_owner": "object-06-41-floor"
+  },
+  {
+    "id": "object-06-56-display",
+    "name": "Boots of Speed",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "912 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G580 for Thing bindings 6/56 display, 6/56 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "White upper, gold cuff and instep straps."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G580, base icon 194. White and gold boots match, wing-like side shapes are weak."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Solid openings and rigid ankles limit realism."
+      }
+    },
+    "geometry_owner": "object-06-15-display"
+  },
+  {
+    "id": "object-06-57-display",
+    "name": "Golden halter",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1368 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G583 for Thing bindings 6/57 display, 6/57 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Gold bands and twin red mounts."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G583, base icon 196. Paired gold forms match, red tips dominate the icon design."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Stiff straps and pointed fittings look rigid."
+      }
+    },
+    "geometry_owner": "object-06-57-display"
+  },
+  {
+    "id": "object-07-00-display",
+    "name": "Scroll",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2704 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G500 for Thing bindings 7/0 display, 7/0 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Coiled paper ends and a bowed sheet."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G500, base icon 30. Brown rollers and pale sheet agree, icon writing is absent."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Thin edge curls read well but paper lacks fibres."
+      }
+    },
+    "geometry_owner": "object-07-00-display"
+  },
+  {
+    "id": "object-08-00-display",
+    "name": "Green potion",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1408 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "12/12 pose lookups matched. 12/12 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G566 for Thing bindings 8/0 display, 8/0 floor, 8/1 display, 8/1 floor, 8/2 display, 8/2 floor, 8/3 display, 8/3 floor, 8/4 display, 8/4 floor, 8/5 display, 8/5 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 7,
+        "evidence": "Bulb, short neck and stepped cap."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G566. Green bottle and pale stopper match the floor."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Opaque sphere lacks visible liquid depth."
+      }
+    },
+    "geometry_owner": "object-08-00-display"
+  },
+  {
+    "id": "object-08-06-display",
+    "name": "Blue flask",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "20/20 pose lookups matched. 20/20 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G501 for Thing bindings 8/6 display, 8/6 floor, 8/7 display, 8/7 floor, 8/8 display, 8/8 floor, 8/9 display, 8/9 floor, 8/10 display, 8/10 floor, 8/11 display, 8/11 floor, 8/12 display, 8/12 floor, 8/13 display, 8/13 floor, 8/14 display, 8/14 floor, 8/15 display, 8/15 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Long neck, pale lip and cork."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G501, base icon 154. Blue base and brown closure agree, neck appears solid."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Clean profile but no transmitted light."
+      }
+    },
+    "geometry_owner": "object-08-06-display"
+  },
+  {
+    "id": "object-08-16-display",
+    "name": "Red potion",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1408 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "8/8 pose lookups matched. 8/8 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G567 for Thing bindings 8/16 display, 8/16 floor, 8/17 display, 8/17 floor, 8/18 display, 8/18 floor, 8/19 display, 8/19 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 7,
+        "evidence": "Bulbous red body and raised cap lip."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G567. Red vial and pale stopper match the floor."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Uniform solid fill lacks a meniscus."
+      }
+    },
+    "geometry_owner": "object-08-00-display"
+  },
+  {
+    "id": "object-08-20-display",
+    "name": "Empty flask",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G579 for Thing bindings 8/20 display, 8/20 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Rounded shoulder, stopper and lip."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G579, base icon 195. Grey outline and brown stopper match, empty centre is opaque."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "The body reads as solid grey instead of clear glass."
+      }
+    },
+    "geometry_owner": "object-08-06-display"
+  },
+  {
+    "id": "object-09-00-display",
+    "name": "Chest",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "3000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G498 for Thing bindings 9/0 display, 9/0 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Latch, corner guards, gold rails and curved lid."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G498, base icon 144. Gold edging and central lock match both images."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Convincing volume but broad panels lack wood grain."
+      }
+    },
+    "geometry_owner": "object-09-00-display"
+  },
+  {
+    "id": "object-10-00-display",
+    "name": "Compass",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1024 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Only the displayed needle moved on a direction change. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G533 for Thing bindings 10/0 display, 10/0 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Dial marks, centre pivot and two-tone needle."
+      },
+      "reference": {
+        "score": 7,
+        "evidence": "PC34 G533, base icon 0. Needle and dial read, brass body differs from the blue rim."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Faceted case lacks glass depth."
+      }
+    },
+    "geometry_owner": "object-10-00-display"
+  },
+  {
+    "id": "object-10-01-display",
+    "name": "Waterskin",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2088 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G505 for Thing bindings 10/1 display, 10/1 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Stitched seam, stopper and cord."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G505, base icon 8. Brown sack agrees but the narrow source neck is shortened."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Stitching helps, the inflated body lacks creases."
+      }
+    },
+    "geometry_owner": "object-10-01-display"
+  },
+  {
+    "id": "object-10-02-display",
+    "name": "Amulet",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1840 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "6/6 pose lookups matched. 6/6 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G514 for Thing bindings 10/2 display, 10/2 floor, 10/3 display, 10/3 floor, 10/37 floor, 10/38 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Separate chain links and bezel."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G514, base icon 10. Gold chain and red floor stone agree, base icon stone is blue."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Angular links and a rigid chain limit natural drape."
+      }
+    },
+    "geometry_owner": "object-10-02-display"
+  },
+  {
+    "id": "object-10-06-display",
+    "name": "SAR coin",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "736 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G503 for Thing bindings 10/6 display, 10/6 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 7,
+        "evidence": "Raised concentric rim and recessed face."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G503, base icon 125. Disc matches but copper tint and missing icon emblem differ."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Smooth blank face lacks stamping and edge wear."
+      }
+    },
+    "geometry_owner": "object-10-06-display"
+  },
+  {
+    "id": "object-10-07-display",
+    "name": "Silver coin",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "736 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G582 for Thing bindings 10/7 display, 10/7 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 7,
+        "evidence": "Recessed face and pale rim."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G582, base icon 126. Silver disc matches, icon engraving is absent."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Uniform pale finish lacks scratches and mint relief."
+      }
+    },
+    "geometry_owner": "object-10-06-display"
+  },
+  {
+    "id": "object-10-08-display",
+    "name": "Gold coin",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "736 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G503 for Thing bindings 10/8 display, 10/8 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 7,
+        "evidence": "Two concentric borders and beveled edge."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G503, base icon 127. Gold disc matches, central icon pattern missing."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Unbroken smooth face lacks metallic surface detail."
+      }
+    },
+    "geometry_owner": "object-10-06-display"
+  },
+  {
+    "id": "object-10-09-floor",
+    "name": "Pale key",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "420 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "8/8 pose lookups matched. 8/8 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G517 for Thing bindings 10/9 floor, 10/10 floor, 10/11 floor, 10/12 floor, 10/13 floor, 10/14 floor, 10/15 floor, 10/16 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Open ring, tapered shaft and stepped bit."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G517, base icon 176. Pale shaft and two teeth agree with the icon."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Square edges and broad smooth faces lack tooling marks."
+      }
+    },
+    "geometry_owner": "object-10-09-floor"
+  },
+  {
+    "id": "object-10-17-floor",
+    "name": "Gold key",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "420 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "8/8 pose lookups matched. 8/8 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G561 for Thing bindings 10/17 floor, 10/18 floor, 10/19 floor, 10/20 floor, 10/21 floor, 10/22 floor, 10/23 floor, 10/24 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Gold ring, recessed centre and stepped teeth."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G561, base icon 184. Gold bit matches, icon has a square bow."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Large cylindrical bow and sharp shaft edges look simplified."
+      }
+    },
+    "geometry_owner": "object-10-09-floor"
+  },
+  {
+    "id": "object-10-25-display",
+    "name": "Boulder",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "160 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 6,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color is uniform, finish is uniform. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G575 for Thing bindings 10/25 display, 10/25 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 7,
+        "evidence": "Broken facets and small edge protrusions."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G575, base icon 128. Grey mass agrees but the rear view looks flat."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Uniform planes lack granular rock texture."
+      }
+    },
+    "geometry_owner": "object-10-25-display"
+  },
+  {
+    "id": "object-10-26-display",
+    "name": "Blue gem",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "304 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 6,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color is uniform, finish is uniform. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G502 for Thing bindings 10/26 display, 10/26 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Angular crown and shallow beveled girdle."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G502, base icon 129. Blue hue survives but the cyan highlight is weak."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "No internal reflections or light transmission visible."
+      }
+    },
+    "geometry_owner": "object-10-26-display"
+  },
+  {
+    "id": "object-10-27-display",
+    "name": "Orange gem",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "304 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 6,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color is uniform, finish is uniform. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G559 for Thing bindings 10/27 display, 10/27 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Orange crown and narrow edge band."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G559, base icon 130. Orange facets miss the red and gold sparkle."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Opaque facets look like solid plastic."
+      }
+    },
+    "geometry_owner": "object-10-26-display"
+  },
+  {
+    "id": "object-10-28-display",
+    "name": "Green gem",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "304 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 6,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color is uniform, finish is uniform. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G560 for Thing bindings 10/28 display, 10/28 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Green faces and inset edge band."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G560, base icon 131. Green hue agrees, bright white facets are muted."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Opaque planes lack refracted light."
+      }
+    },
+    "geometry_owner": "object-10-26-display"
+  },
+  {
+    "id": "object-10-29-display",
+    "name": "Apple",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2368 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G526 for Thing bindings 10/29 display, 10/29 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Depressed stem socket, leaf and projecting stalk."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G526, base icon 168. Red apple with green accent matches the icon."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Soft volume helps but smooth skin lacks pores."
+      }
+    },
+    "geometry_owner": "object-10-29-display"
+  },
+  {
+    "id": "object-10-30-display",
+    "name": "Corn",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "4800 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G527 for Thing bindings 10/30 display, 10/30 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Individual kernels and short husk leaves."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G527, base icon 169. Gold and green cob reads, bare strips divide rows."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Widely spaced beads interrupt natural kernel packing."
+      }
+    },
+    "geometry_owner": "object-10-30-display"
+  },
+  {
+    "id": "object-10-31-display",
+    "name": "Bread",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5120 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 7,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish is uniform. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G524 for Thing bindings 10/31 display, 10/31 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Three recessed scores and mottled crust."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G524, base icon 170. Brown loaf agrees, white cut face missing."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Crust relief helps but the base lacks crumb structure."
+      }
+    },
+    "geometry_owner": "object-10-31-display"
+  },
+  {
+    "id": "object-10-32-display",
+    "name": "Cheese",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "3424 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G525 for Thing bindings 10/32 display, 10/32 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 7,
+        "evidence": "Rounded wheel and contrasting wax face."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G525, base icon 171. Red and gold match the floor, no cut wedge visible."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Smooth wax and cheese lack pores."
+      }
+    },
+    "geometry_owner": "object-10-32-display"
+  },
+  {
+    "id": "object-10-33-display",
+    "name": "Screamer slice",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "4704 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G570 for Thing bindings 10/33 display, 10/33 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Pitted outer skin and ridged cream cut with blue seam."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G570, base icon 172. G570 colours and tapered heel survive, seam is jagged."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Raised pores give depth but abrupt bands look painted."
+      }
+    },
+    "geometry_owner": "object-10-33-display"
+  },
+  {
+    "id": "object-10-34-display",
+    "name": "Worm round",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "4416 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G569 for Thing bindings 10/34 display, 10/34 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Concentric green folds, pale lip and dark bore."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G569, base icon 173. Red ring and green face match, yellow flecks subdued."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Uneven folds help but the red wall is very smooth."
+      }
+    },
+    "geometry_owner": "object-10-34-display"
+  },
+  {
+    "id": "object-10-35-display",
+    "name": "Drumstick",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2320 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G504 for Thing bindings 10/35 display, 10/35 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Tapered roast, shaft and twin bone ends."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G504, base icon 174. Brown shank and ivory tip agree, joint is large."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Subtle variation suggests meat but skin has little grain."
+      }
+    },
+    "geometry_owner": "object-10-35-display"
+  },
+  {
+    "id": "object-10-36-display",
+    "name": "Dragon steak",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "3328 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G565 for Thing bindings 10/36 display, 10/36 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Red lobes, recessed seam and curled pale rim."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G565, base icon 175. Red cut and white fat agree, icon fork is less clear."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Raised edges help but bright highlights look waxy."
+      }
+    },
+    "geometry_owner": "object-10-36-display"
+  },
+  {
+    "id": "object-10-39-display",
+    "name": "Moonstone, display",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "852 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G557 for Thing bindings 10/39 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Raised rectangular stone and pale bent collar."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G557, base icon 122. Green stone matches icon, chain appears wide."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Rigid ribbon and plain bezel lack small links."
+      }
+    },
+    "geometry_owner": "object-10-39-display"
+  },
+  {
+    "id": "object-10-39-floor",
+    "name": "Moonstone, folded",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1476 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G557 for Thing bindings 10/39 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Folded necklace and framed green inset."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G557, base icon 122. White cord and bright rectangular stone match."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Soft bends help but cord thickness varies abruptly."
+      }
+    },
+    "geometry_owner": "object-10-39-floor"
+  },
+  {
+    "id": "object-10-40-display",
+    "name": "Hellion",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1156 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G558 for Thing bindings 10/40 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Round bezel with raised red centre."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G558, base icon 123. Black cord and single red stone identify the icon."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Wide stiff band lacks flexible links."
+      }
+    },
+    "geometry_owner": "object-10-40-display"
+  },
+  {
+    "id": "object-10-40-floor",
+    "name": "Red pendant",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1972 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G558 for Thing bindings 10/40 floor, 10/41 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Looped dark cord with red oval setting."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G558, base icon 123. Overlapping loops and red spot match floor cues."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Glossy cord bends smoothly but shows little weave."
+      }
+    },
+    "geometry_owner": "object-10-40-floor"
+  },
+  {
+    "id": "object-10-41-display",
+    "name": "Pendant Feral",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "1016 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G558 for Thing bindings 10/41 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Paired red studs and dark central mount."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G558, base icon 124. Grey strap and two red points distinguish the icon."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Broad strap and sharp studs lack delicate settings."
+      }
+    },
+    "geometry_owner": "object-10-41-display"
+  },
+  {
+    "id": "object-10-42-floor",
+    "name": "Blue magic box",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2168 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G578 for Thing bindings 10/42 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Raised white cross, lid seam and dark handle."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G578, base icon 132. Cyan front and blue lid match the floor, clasp is angled."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Uniform box panels and tubular clasp look molded."
+      }
+    },
+    "geometry_owner": "object-10-42-floor"
+  },
+  {
+    "id": "object-10-43-display",
+    "name": "Green magic box, display",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "912 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G562 for Thing bindings 10/43 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Faceted inset, four studs and gold edge bands."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G562, base icon 133. Green box agrees, raised jewel replaces the source handle."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Smooth sides and flat trim lack surface variation."
+      }
+    },
+    "geometry_owner": "object-10-43-display"
+  },
+  {
+    "id": "object-10-43-floor",
+    "name": "Green magic box, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2344 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G562 for Thing bindings 10/43 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Brown arch handle, yellow fastener and lid gap."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G562, base icon 133. Green front and gold closure agree, handle is darker."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Strong joins but plain panels lack wear."
+      }
+    },
+    "geometry_owner": "object-10-43-floor"
+  },
+  {
+    "id": "object-10-44-display",
+    "name": "Mirror of Dawn, face",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2128 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 6,
+        "evidence": "RGB outside 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G563 for Thing bindings 10/44 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Inset oval face, raised rim and shaped handle."
+      },
+      "reference": {
+        "score": 7,
+        "evidence": "PC34 G563, base icon 134. Mirror shape reads, near-black frame misses the blue icon."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Flat grey face lacks reflected surroundings."
+      }
+    },
+    "geometry_owner": "object-10-44-display"
+  },
+  {
+    "id": "object-10-44-floor",
+    "name": "Mirror of Dawn, back",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2128 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G563 for Thing bindings 10/44 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Blue rim, shaped neck and cyan handle stripe."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G563, base icon 134. Blue floor silhouette and highlight stripe agree."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Smooth frame has little surface variation."
+      }
+    },
+    "geometry_owner": "object-10-44-floor"
+  },
+  {
+    "id": "object-10-45-display",
+    "name": "Rope, display",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5208 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G571 for Thing bindings 10/45 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Repeating twisted strands and open coil."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "PC34 G571, base icon 136. Brown coil reads but the loose tail is short."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Angular broad twists lack fine fibres."
+      }
+    },
+    "geometry_owner": "object-10-45-display"
+  },
+  {
+    "id": "object-10-45-floor",
+    "name": "Rope, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5064 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G571 for Thing bindings 10/45 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Intertwined strands, loose ends and overlapping loops."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G571, base icon 136. Brown coil follows floor art, loops stand high."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Twist relief helps but strands are uniformly smooth."
+      }
+    },
+    "geometry_owner": "object-10-45-floor"
+  },
+  {
+    "id": "object-10-46-floor",
+    "name": "Rabbit's foot",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "3048 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G572 for Thing bindings 10/46 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Individual toes, cuff and hanging loop."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G572, base icon 137. White paw and gold cap match, toes spread wider."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Foot volume is clear but fur is missing."
+      }
+    },
+    "geometry_owner": "object-10-46-floor"
+  },
+  {
+    "id": "object-10-47-display",
+    "name": "Corbamite",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "720 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "3/3 pose lookups matched. 3/3 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G573 for Thing bindings 10/47 display, 10/47 floor, 10/51 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Contrasting facets and suspended cyan shards."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G573, base icon 138. Red and yellow flecks match, shape is elongated."
+      },
+      "photorealism": {
+        "score": 2,
+        "evidence": "Flat saturated polygons lack crystal depth."
+      }
+    },
+    "geometry_owner": "object-10-47-display"
+  },
+  {
+    "id": "object-10-50-floor",
+    "name": "Magnifier",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "3888 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G577 for Thing bindings 10/50 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Raised bezel, stepped handle and blue lens stripe."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G577, base icon 193. Grey handle and blue lens agree, rim appears thick."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Painted highlight lacks optical magnification."
+      }
+    },
+    "geometry_owner": "object-10-50-floor"
+  },
+  {
+    "id": "object-00-00-wall",
+    "name": "Wall ring",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5064 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "G272 wall ring in dm1_modern_scene.h. Material 12 required the visibility mask. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Four pins, wood streaks, curved mount and iron ring."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G272. Dark ring and brown plaque align, top bracket projects high."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Wood variation helps but the ring lacks wear."
+      }
+    },
+    "geometry_owner": "object-00-00-wall"
+  }
+]

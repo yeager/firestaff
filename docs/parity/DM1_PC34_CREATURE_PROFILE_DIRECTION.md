@@ -245,8 +245,21 @@ sword swing without a global cue. The shorter swing bitmaps start at
 Y=69, 69 and 73. Those six checks use controlled ACTIVE aspects.
 A natural attack was not captured.
 
-Modern draws the existing mesh at D1. CPU and OpenGL differed by at
-most one material sample across all six D1 poses. At D2 and D3 the
+Modern draws the mesh at D1. The fitted shoulders, shield and sword
+changed the silhouette intersection over union at 896×544 as follows.
+The indexed reference includes the dark floor shadow. Both reflections
+of the profile and strike gave the same scores.
+
+| Source | Before | After |
+| --- | ---: | ---: |
+| G619 front | 54.26% | 56.39% |
+| G620 profile | 55.84% | 57.17% |
+| G621 rear | 41.34% | 46.47% |
+| G622 strike | 60.32% | 60.79% |
+
+The six controlled poses also guided the fit. CPU and OpenGL differed
+by two material samples on G619 and agreed on the other five poses.
+At D2 and D3 the
 scene includes a visible G259 inscription on the wall at (2,12),
 TextString 74, and a floor item. This combination retains the indexed
 actor. The regression checks its final EPX output on every sample
@@ -298,9 +311,42 @@ up to the square centre that keeps its top at or below 0.499.
 With focal length `112 / tan(1.10 / 2)`, the unshifted depth is
 about 2.68 squares. A fit nearer than 2.5 is rejected. This changes
 only presentation. The source rectangle and game coordinates stay
-fixed. CPU and OpenGL material masks agreed exactly in all 21 poses.
+fixed. Before the leg and sword changes below, CPU and OpenGL
+material masks agreed exactly in all 21 poses.
 Both renderers wrote the upper helmet in the first two source rows,
 and the D3 front intersection over union rose from 66.8% to 69.0%.
+
+### Animated Armour fit across G643–646
+
+Map 11 lists Animated Armour, Materializer and Oitu in that order.
+The replacement ordinals are packed as 0x00, 0xA9 and 0xA9.
+F0093 selects sets 8 and 9. At level 0 the RGB6 entries for indices
+9–11 in bank 16 are (56,40,0), (56,32,0) and (63,63,0). The last
+entry marks 21, 36, 15 and 25 native pixels in graphic order.
+The [host test](../../tests/test_m11_dm1_modern_progressive_real.c)
+checks these entries and the source counts before the seven controlled
+cases at each distance. Its bright diagnostic setup fixes magical light
+at 99. G0222 and G0221 govern the D2 and D3 source remaps.
+
+The [Bob model](../../assets-v2/creatures/modern3d/bob/18-animated-armour.pipe)
+now carries broader greaves beneath separately fitted thigh plates.
+The armet moves with the lean and the wrists carry both sword guards.
+The table compares silhouette intersection over union in percent against
+the indexed writer mask at 896×544 before and after the edit. Reflections
+of the guard, profile and strike returned the same rounded scores.
+
+| Native pose | D1 | D2 | D3 |
+| --- | ---: | ---: | ---: |
+| G643 guard | 72.08 → 75.95 | 71.78 → 74.63 | 69.02 → 71.49 |
+| G644 profile | 59.84 → 67.18 | 58.80 → 64.75 | 58.16 → 62.85 |
+| G645 rear | 66.91 → 69.24 | 67.49 → 69.60 | 66.08 → 68.53 |
+| G646 strike | 69.18 → 69.18 | 71.76 → 72.53 | 71.01 → 71.76 |
+
+The CPU and OpenGL material masks differed at one sample in each
+of the two D2 guard cases and agreed in all 19 other cases.
+These same views guided the fit. They leave the blade depths and
+intermediate movement inferred. The comparison does not establish
+photorealistic metal or capture the timing of a natural attack.
 
 ## Centred Trolin projection
 
@@ -652,6 +698,57 @@ Bob source are unchanged. The comparison covers controlled host
 draws without a projectile. Retail timing and a natural turn into
 a cast remain unverified.
 
+## Red Dragon anatomy and palette
+
+The [editable model](../../assets-v2/creatures/modern3d/bob/24-red-dragon.pipe)
+keeps the jaw and tongue together as the lowered snout opens. The
+forefeet brace closer to the body and the taller hocks support a
+longer, tapered loop behind the back. The rear surface of the loop
+carries the bright band visible at the top of G667.
+
+The [map 13 test](../../tests/test_m11_dm1_modern_progressive_real.c)
+counts source indices before host conversion and checks both active
+palette replacements at all six light levels. The map permits only
+type 24. G0219 gives 0xCB. F0093 and F8160 select sets 10 and 11.
+At LIGHT0 the RGB6 entries for 8, 9 and 10 are (63,0,0), (32,0,0)
+and (24,0,0). At LIGHT5 both replacement slots are black.
+These palette checks are separate from the D1 indexed host draw,
+which substitutes indices 1 and 14 for 9 and 10 in its shrink table.
+
+The D1 comparison looks south from (24,8). It measures silhouette
+intersection over union against the indexed writer mask at 896×544,
+including the original dark floor shadow. Both profiles agree.
+
+| Pose | Index 8 | Index 9 | Index 10 | Before | After |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| G665 guard | 386 | 3,481 | 1,990 | 68.84% | 69.55% |
+| G666 profile | 900 | 5,169 | 2,318 | 63.72% | 64.53% |
+| G667 rear | 980 | 4,253 | 1,616 | 76.23% | 79.46% |
+| G668 strike | 399 | 2,532 | 2,099 | 72.62% | 72.66% |
+
+The table above predates the [neck and jaw rig](../dm1/modern-creature-motion.md).
+With the runtime joints enabled the same moving poses measured
+69.56%, 64.31%, 79.46% and 73.10% respectively. Both eastward D1
+profiles measured 64.31%. D2 measured 62.37–62.48% and D3 measured
+61.30–61.43%. CPU and OpenGL material masks matched on all 11 cases.
+
+Before the rig, CPU and OpenGL material masks agreed in all five D1 cases
+and both eastward D1 and D2 pairs. One D3 profile differed at a single
+sample. The other D3 profile matched.
+
+The G668 tongue ridges taper slightly further apart at the tip.
+The [render test](../../tests/test_dm1_modern_creature_render.c)
+sums linear RGB over three 4×9 patches between the lower fangs.
+The left and right ridges reached 1.33 and 1.19 times the groove
+brightness on CPU and 1.31 and 1.18 on OpenGL before the rig.
+With breathing enabled those ratios were 1.57 and 1.18 on CPU and
+1.53 and 1.17 on OpenGL.
+
+The source poses also guided the fit. Depth, the swing between poses,
+scale roughness and reflection remain interpretations. The masks cannot
+establish photorealism. The live fireball tick checks the projectile
+overlay separately.
+
 ## Dragon profiles from the west
 
 The controlled PC 3.4 host check keeps map 13 group 0x1061 at (24,9)
@@ -665,9 +762,9 @@ the 3D profile.
 
 | Depth | Host bitmap | Silhouette overlap | Preserved indexed pixels |
 | --- | --- | ---: | --- |
-| D1 | G666 | 63.7% | No overlays |
-| D2 | G925 | 61.5% | G297 wall ornament, 57 |
-| D3 | G924 | 60.7–60.8% | G297, 23 plus G503, 8 and G560, 23 |
+| D1 | G666 | 64.53% | No overlays |
+| D2 | G925 | 62.42–62.51% | G297 wall ornament, 57 |
+| D3 | G924 | 61.24–61.37% | G297, 23 plus G503, 8 and G560, 23 |
 
 Overlap is intersection over union between the projected mesh and
 the host's indexed ownership mask at 896×544. The two floor items

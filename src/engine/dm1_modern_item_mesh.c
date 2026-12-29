@@ -141,7 +141,7 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
        ((p->sourceItemSubtype>=39&&p->sourceItemSubtype<=41)||
         (p->sourceItemSubtype>=43&&p->sourceItemSubtype<=45)))
         return dm1_modern_item_import_checked(THING_TYPE_JUNK,p->sourceItemSubtype);
-    /* Only the verified G554 floor pose uses the splayed pair. */
+    /* Only the verified G554 floor pose includes the loose ties. */
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&
        p->sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT)
         return dm1_modern_item_import_checked(THING_TYPE_ARMOUR,3);

@@ -1,3 +1,62 @@
+## Modern model quality audit
+
+The [quality report](docs/dm1/modern-model-quality.md) scores all 27
+creature meshes and 76 static object imports against seven criteria.
+It records source comparisons and visual limitations. No model earned 100.
+The review corrected the Screamer Slice, Worm Round and Dragon Steak
+geometry assignments. The [Tripo trial](docs/dm1/tripo-mummy-quality-trial.md)
+remains a private candidate pending cleanup and rigging.
+
+## Editable Modern creature rigs
+
+All 27 default creature meshes have [editable GLB rigs](assets-v2/creatures/modern3d/generated-rigs/README.md)
+with Idle, Walk and Attack clips. The [native rig adapter](docs/dm1/modern-creature-rigs.md)
+shares their bindings and preserves source motion with corrective deformation.
+The 27 exports passed glTF validation and all 81 sampled Blender clips
+passed coordinate checks. Some clips depend substantially on corrective
+shapes. Photorealism and all directional forms remain unverified.
+
+## Native creature palette ownership
+
+PC34 D2/D3 creature draws now use the map's ordered F0093 replacements.
+The [palette audit](docs/dm1-creature-palette-audit.md) records the source
+rules and the remaining Modern material mapping gap.
+
+## Local multi-view creature review
+
+The [Bob review guide](tools/bob/README.md#dm1-creature-view-and-palette-review)
+documents original pose availability and edition-specific palettes. The local
+comparison tool reports per-view silhouette overlap and optional unlit linear
+RGB error. Its synthetic tests cover palette replacement and transparency.
+These measurements do not establish photorealism.
+
+## Modern Dragon breathing
+
+Bound the skull and lower jaw to two editable joints. The
+[motion audit](docs/dm1/modern-creature-motion.md) compares all 27
+meshes and records the distinction between baked and joint motion.
+
+## Modern Red Dragon
+
+Refitted the lowered snout, braced paws, hocks and sweeping tail.
+The rear scales carry a brighter red stripe. The [map 13 measurements](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#red-dragon-anatomy-and-palette)
+cover all four native views and both replacement colours across six
+light tables.
+
+## Modern Animated Armour
+
+Refitted the legs, helmet, arms and paired swords using G643–646.
+The [map 11 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#animated-armour-fit-across-g643646)
+covers 21 poses across three distances and checks the active PC34
+palette entries for the diagnostic light level.
+
+## Modern PC34 creature references and Skeleton
+
+Checked all 87 archive slots and [mapped 86 usable images to 27 models](docs/dm1/modern-creature-views.md).
+Adjusted the Skeleton’s shoulders, sword and shield across four poses.
+The [map 9 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-skeleton-projection)
+shows improved silhouette overlap in all six D1 cases.
+
 ## Modern Materializer spark spacing
 
 Adjusted 62 sparks along the five Bob coils. Both
@@ -14065,3 +14124,30 @@ ReDMCSB PANEL.C F0349:1922-1927 caps current health and stamina
 after every successful mouth action. The live consumable helpers now
 apply the same caps for food and charged water as for potions. Rejected
 uses leave the champion unchanged. Focused tests cover all three paths.
+
+## Modern Tripo Mummy and garment refinement
+
+The [Mummy fit](docs/dm1/tripo-creature-import.md#mummy-multiview-fit) uses
+Tripo proportions with the existing articulated native mesh. Its mean
+normalized source-mask overlap rose from 58.4% to 60.9%. The rig and all
+27 editable exports were validated. The [Demon trial](docs/dm1/tripo-demon-quality-trial.md)
+remains outside the runtime because of visible geometry defects.
+
+Bob now generates folded robe and aketon meshes with separate finishes.
+CPU and OpenGL focused tests passed. The [quality report](docs/dm1/modern-model-quality.md)
+records remaining visual gaps.
+
+The [Demon fit](docs/dm1/tripo-creature-import.md) retains the native
+rig and improves the four normalized source-mask comparisons. The raw
+Tripo geometry remains unsuitable for direct use. Bob also generates
+continuous mail stockings with recessed cuffs and bound toes. Focused
+CPU and OpenGL tests passed.
+
+The Ghost now has two articulated inner wisps. The [Vexirk trial](docs/dm1/tripo-vexirk-quality-trial.md)
+informed a native robe and sash adjustment. The raw export was rejected
+because of artifacts and missing rigging. Bob also revised display sandals.
+The Ghost and Vexirk still require corrective shapes for accurate attacks.
+
+Bob also revises the leather and suede boots with turned cuffs, dark
+linings and outward toes. CPU and OpenGL checks passed. Both boots still
+stand upright in the floor view, where the source tips one boot.
