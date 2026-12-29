@@ -792,7 +792,7 @@ Retain the native 16-node rig, its animated hooks and attack fangs.
 
 ## Native Demon proportion fit
 
-The preceding comparison used the Bob model before `3b6247499aa`.
+The preceding comparison used the Bob model before the stance revision.
 At 16–24% of standing height, the trial's frontmost vertex was 15.1%
 of height ahead of the depth bounding box centre. The previous Bob
 stance reached 3.6%. The shadow geometry biases the trial's centre,
