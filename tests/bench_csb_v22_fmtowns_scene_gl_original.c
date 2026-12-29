@@ -94,6 +94,10 @@ int main(int argc, char **argv)
     float projection[16], scale;
     double samples[MAX_SAMPLES];
     int width, height, frames, ja, shared, quads=0, result=1, initialized=0;
+    const char *temporal_env=getenv("FIRESTAFF_CSB_SCENE_BENCH_TEMPORAL");
+    const char *motion_env=getenv("FIRESTAFF_CSB_SCENE_BENCH_MOTION");
+    int temporal=temporal_env && !strcmp(temporal_env,"1");
+    int motion=motion_env && !strcmp(motion_env,"1");
     char *end=NULL;
     if (argc!=8 || (strcmp(argv[2],"E") && strcmp(argv[2],"J")) ||
         (strcmp(argv[7],"shared") && strcmp(argv[7],"readback"))) return 1;
@@ -156,11 +160,18 @@ int main(int argc, char **argv)
     printf("GL renderer=%s version=%s edition=%s scale=%.2f mode=%s\n",
            (const char *)glGetString(GL_RENDERER),(const char *)glGetString(GL_VERSION),
            argv[2],scale,argv[7]);
+    printf("temporal=%d motion=%d\n",temporal,motion);
     if ((!shared && !(pixels=malloc(bytes))) ||
         !csb_v22_source_projection(width,height,projection) ||
         !csb_v22_gl_viewport_open_scaled(&viewport,width,height,scale,profile,palette) ||
+        (temporal && (!csb_v22_gl_viewport_set_temporal_aa(&viewport,1) ||
+                      !csb_v22_gl_viewport_set_motion_blur(&viewport,0.15f))) ||
         (shared && !csb_v22_gl_viewport_shared_output(&viewport,1))) goto done;
+    const float base_clip_x=projection[12];
     for (int i=-1;i<frames;++i) {
+        /* Translate the camera laterally by 0.0125 square per frame.
+         * The dungeon and actor state stay fixed. */
+        if (motion) projection[12]=base_clip_x+projection[0]*0.0125f*(i+1);
         glFinish();
         Uint64 start=SDL_GetPerformanceCounter();
         int ok=csb_v22_gl_viewport_draw(&viewport,profile,runtime,palette,projection,
