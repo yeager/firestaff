@@ -12,10 +12,11 @@ int main(void)
     float a[24],b[24];
     for (int type=0;type<27;++type) {
         int supported=csb_v22_creature_motion_supported(type);
-        assert(supported==(type!=6 && type!=7 && type!=24));
+        assert(supported==(type!=6 && type!=7));
         for (int dir=0;dir<4;++dir) for(int state=0;state<3;++state) {
-            assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,state,1,7)==supported);
-            assert(csb_v22_creature_motion_copy(b,bind,3,origin,type,dir,state,1,7)==supported);
+            int result=type==24 ? 0 : supported;
+            assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,state,1,7)==result);
+            assert(csb_v22_creature_motion_copy(b,bind,3,origin,type,dir,state,1,7)==result);
             assert(!memcmp(a,b,sizeof a));
             for(int i=0;i<3;++i) {
                 assert(a[8*i+3]==bind[8*i+3] && a[8*i+4]==bind[8*i+4]);
@@ -28,6 +29,23 @@ int main(void)
     assert(csb_v22_creature_motion(a,3,origin,10,2,1,1,0)==1);
     assert(csb_v22_creature_motion(b,3,origin,10,2,1,1,1)==1);
     assert(memcmp(a,b,sizeof a)); /* Intermediate tick interpolates. */
+    /* The authored dragon rig only accepts its exact expanded packet. */
+    {
+        static float dragon[22764*8], copy[22764*8];
+        for (int i=0;i<22764;++i) {
+            dragon[8*i+0]=origin[0]+(i%31)*.01f;
+            dragon[8*i+1]=origin[1]+(i%97)*.01f;
+            dragon[8*i+2]=origin[2]+(i%53)*.01f;
+            dragon[8*i+6]=1;
+        }
+        for(int dir=0;dir<4;++dir) for(int state=0;state<3;++state) {
+            assert(csb_v22_creature_motion_copy(copy,dragon,22764,origin,24,dir,state,1,7)==1);
+            for(int i=0;i<22764;++i) {
+                assert(copy[8*i+3]==dragon[8*i+3] && copy[8*i+4]==dragon[8*i+4]);
+                assert(isfinite(copy[8*i+5]) && isfinite(copy[8*i+6]) && isfinite(copy[8*i+7]));
+            }
+        }
+    }
     assert(!csb_v22_creature_motion_supported(-1));
     assert(!csb_v22_creature_motion_supported(27));
 

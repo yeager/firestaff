@@ -45,9 +45,11 @@ static const MotionProfile profiles[27] = {
     {.30f,.56f,.70f,.30f,.06f,UPRIGHT}
 };
 
+#include "csb_v22_dragon_rig.inc"
+
 int csb_v22_creature_motion_supported(int type)
 {
-    return type>=0 && type<27 && type!=24 && profiles[type].anatomy!=RIGID;
+    return type==24 || (type>=0 && type<27 && profiles[type].anatomy!=RIGID);
 }
 
 static float smooth_weight(float a, float b, float x)
@@ -66,6 +68,7 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     const MotionProfile *p=csb_v22_creature_motion_supported(type) ? &profiles[type] : NULL;
     if (!isfinite(locomotion) || locomotion<0 || locomotion>1 ||
         !v || !origin || !n || dir<0 || dir>3 || state<0 || state>2) return -1;
+    if (type==24) return dragon_motion(v,n,origin,dir,state,locomotion,tick);
     if (!p) return 0;
     float height=0, width=0;
     for (size_t i=0;i<n;++i) {
