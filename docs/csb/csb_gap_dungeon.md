@@ -174,3 +174,10 @@ C05 and eight C06 records. The original F31E/J MINI group at map-7
 (24,3) verifies item and cell order, curse bits, carried identity, RNG
 and event retirement. Exhausted pools, an invalid Slot and late insertion
 failure preserve the group and RNG. Other layouts remain open.
+
+F0267 also accepts a noncentered four-C18 group carrying one flat C10.
+The original map-7 group at (23,2) supplies the packed cells and Slot.
+F0188 drops 24 cursed G0248 items in descending creature order before
+the carried object. Preflight requires eight C05 and sixteen C06 records.
+F31E/J MINI tests verify item, cell and RNG ordering, carried identity,
+event retirement and failure rollback. Other layouts remain open.

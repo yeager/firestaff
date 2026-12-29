@@ -5722,3 +5722,8 @@ remains outside the bounded path.
 
 Other C18 group sizes and carried chains, natural excluded-map timing
 and exhausted-pool reclamation remain outside the bounded path.
+
+## CSB F0267 animated armour quartet follow-up
+
+Other C18 group and carried layouts, natural crossing timing and
+exhausted-pool reclamation remain outside the bounded path.

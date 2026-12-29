@@ -23752,3 +23752,11 @@ The original-media wide GL test checks the interior of the D1C bar.
 The fill is a Modern approximation. The original bitmap and relief
 do not align at every edge. The comparison covers one static closed
 door, and natural motion and other lighting rows remain unverified.
+
+## CSB F0267 animated armour quartet
+
+The bounded excluded-map path handles a noncentered C18 quartet with
+one flat carried object. Original F31E/J MINI tests verify all 24 cursed
+drops, carried identity, RNG and guarded failures. The previous runtime
+fails both focused checks. The full local accumulator passes. Other
+layouts and natural timing remain open.

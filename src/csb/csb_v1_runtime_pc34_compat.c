@@ -15348,14 +15348,14 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
     if (group[4] == 18) {
         /* GROUP.C F0186:589-595 / DUNGEON.C G0248: four armour
          * pieces and two swords, all cursed, per creature. Bound one
-         * centered creature or a noncentered pair with one flat C10. */
+         * centered creature or a noncentered pair or four with one flat C10. */
         unsigned count_minus_one = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3u;
         int creatures = (int)count_minus_one + 1;
         if (!((count_minus_one == 0 && group[5] == 0xff && slot == THING_ENDOFLIST) ||
-              (count_minus_one == 1 && group[5] != 0xff)) ||
+              ((count_minus_one == 1 || count_minus_one == 3) && group[5] != 0xff)) ||
             !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 5, 2 * creatures) ||
             !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 6, 4 * creatures)) return 0;
-        if (count_minus_one == 1) {
+        if (count_minus_one != 0) {
             const uint8_t *carried;
             int type, size;
             carried = csb_v1_dungeon_get_thing_record(dungeon, slot, &type, NULL, &size);
