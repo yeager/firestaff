@@ -4695,7 +4695,7 @@ int dm2_v1_viewport_build_door_render_plan(
     }
 
     /* DRAW_PLAYER_TILE calls DRAW_DOOR_TILE(0) after the table1d7029
-     * cells. Its direct door call has no frames. */
+     * cells. Its direct DRAW_DOOR call passes frame flags 6. */
     const int source_scheduler =
         s->source_materials_required && s->gdat_scene_control_ready;
     const int iteration_count = source_scheduler
@@ -4774,8 +4774,7 @@ int dm2_v1_viewport_build_door_render_plan(
         row->frame_gdat_index =
             source_scheduler && source_pass == 20 ? 0 :
             dm2_v1_viewport_door_frame_graphic_index_for_square(square);
-        for (int side = 0; side < 2 &&
-             !(source_scheduler && source_pass == 20); ++side) {
+        for (int side = 0; side < 2; ++side) {
             int field, rect_number, mirror_flip, offset_x, offset_y;
             if (dm2_v1_viewport_door_side_frame_source_for_movement(
                     square, side, s->gdat_scene_movement_active, &field,
@@ -4827,8 +4826,7 @@ int dm2_v1_viewport_build_door_render_plan(
             dm2_v1_viewport_door_visible_panel_rect(&panel_rect,
                                                     row->door_open_pct);
         row->frame_rect = dm2_v1_viewport_wall_frame_rect(square);
-        if (!(source_scheduler && source_pass == 20) &&
-            (vs->door_button || vs->door_wall_button)) {
+        if (vs->door_button || vs->door_wall_button) {
             if (!dm2_v1_viewport_door_button_rect_for_square_from_source(
                     s, square, &row->button_rect)) {
                 /* Default button placement is likewise a RAW4-owned source
@@ -9573,7 +9571,12 @@ static void dm2_v1_render_doors_with_stair_capture(
         int destroyed_mask_drawn_asset = 0;
         int frame_drawn_asset = 0;
         int button_drawn_asset = 0;
+        const int player_tile_frames_first = door->source_pass == 20;
 
+        /* DRAW_DOOR_TILE(0) passes flags 6 in RG4 and zero in RG2.
+         * DRAW_DOOR therefore paints its frames before the panel. */
+        for (int phase = player_tile_frames_first ? 0 : 1; phase <= 1; ++phase) {
+        if (phase == 1) {
         if (!custom_wall_button_only && s->source_materials_required &&
             door->panel_visible_rect.w > 0 &&
             door->panel_visible_rect.h > 0) {
@@ -9845,9 +9848,11 @@ static void dm2_v1_render_doors_with_stair_capture(
                 }
             }
         }
+        }
         /* SKULLWIN/c_gui_vp.cpp::DM2_DRAW_DOOR also calls
          * DM2_DRAW_DOOR_FRAMES after the panel when its rear-frame flags
-         * are set. The player-tile pre-panel frame pass remains open. */
+         * are set. The player-tile call uses the pre-panel pass. */
+        if (!player_tile_frames_first || phase == 0) {
         if (!custom_wall_button_only && !source_no_frames &&
             door->frame_gdat_index != 0 &&
             door->frame_rect.w > 0 &&
@@ -10123,6 +10128,8 @@ static void dm2_v1_render_doors_with_stair_capture(
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
             }
+        }
+        }
         }
     }
     if (s->source_materials_required) {

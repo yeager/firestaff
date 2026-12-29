@@ -1,4 +1,5 @@
 # Unreleased development notes
+- DM2 draws the player-tile door jambs and button before its panel.
 - DM2 draws rear door jambs over panels and validates each door's
   graphics before accepting viewport input.
 - DM2 handles party-facing and inert floor actuators and matched inventory sensors.

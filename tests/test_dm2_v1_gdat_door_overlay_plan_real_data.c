@@ -204,13 +204,25 @@ int main(void)
         dm2_v1_viewport_door_button_graphic_index_for_state(0);
     door_plan.doors[0].button_source_kind = 1;
     door_plan.doors[0].button_rect = (DM2_V1_ViewportRect){ 150, 80, 16, 16 };
+    for (int side = 0; side < 2; ++side) {
+        int field, rect, flip, x, y;
+        if (!dm2_v1_viewport_door_side_frame_source(
+                DM2_SQ_D0C, side, &field, &rect, &flip, &x, &y)) goto fail;
+        door_plan.doors[0].side_frame_gdat_index[side] =
+            DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field;
+        door_plan.doors[0].side_frame_graphicsset_field[side] = field;
+        door_plan.doors[0].side_frame_rect_number[side] = rect;
+        door_plan.doors[0].side_frame_mirror_flip[side] = flip;
+        door_plan.doors[0].side_frame_offset_x[side] = x;
+        door_plan.doors[0].side_frame_offset_y[side] = y;
+    }
     /* Missing dtWordValue/0x40 is source-defined zero, not a failed material
      * route: skproject's query returns zero for missing word entries. */
     (void)dm2_v1_asset_load_word_value(
         &loader, DM2_GDAT_CATEGORY_DOORS, 0,
         DM2_V1_DOOR_GDAT_NO_FRAMES_FIELD, &source_no_frames);
     if (!dm2_v1_gdat_door_overlay_m11_command_plan_build(&loader, &door_plan, &material_plan) ||
-        !material_plan.valid || material_plan.command_count != 4 || !material_plan.command_hash ||
+        !material_plan.valid || material_plan.command_count != 6 || !material_plan.command_hash ||
         material_plan.commands[0].kind != DM2_V1_GDAT_DOOR_PANEL ||
         material_plan.commands[1].entry_index != ornate ||
         material_plan.commands[1].kind != DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
@@ -248,6 +260,16 @@ int main(void)
     }
     if (!check_rgba_door_material(&material_plan.commands[0]) ||
         !check_rgba_raw_colorkey()) goto fail;
+    {
+        int left = door_plan.doors[0].side_frame_gdat_index[0];
+        int field = door_plan.doors[0].side_frame_graphicsset_field[0];
+        door_plan.doors[0].side_frame_gdat_index[0] =
+            door_plan.doors[0].side_frame_gdat_index[1];
+        door_plan.doors[0].side_frame_gdat_index[1] = left;
+        door_plan.doors[0].side_frame_graphicsset_field[0] =
+            door_plan.doors[0].side_frame_graphicsset_field[1];
+        door_plan.doors[0].side_frame_graphicsset_field[1] = field;
+    }
     if (!dm2_v1_gdat_door_overlay_m11_command_plan_build_for_movement(
             &loader, &door_plan, 1, &moving_material_plan) ||
         !moving_material_plan.valid ||
@@ -261,6 +283,8 @@ int main(void)
             material_plan.commands[0].decoded_hash ||
         !dm2_v1_gdat_door_overlay_m11_command_plan_draw_controls_valid(
             &moving_material_plan)) goto fail;
+    memset(door_plan.doors[0].side_frame_gdat_index, 0,
+           sizeof(door_plan.doors[0].side_frame_gdat_index));
     door_plan.doors[0].door_open_pct = 75;
     if (!dm2_v1_gdat_door_overlay_m11_command_plan_build(&loader, &door_plan,
                                                           &changed_plan) ||
@@ -725,16 +749,61 @@ int main(void)
     dm2_v1_viewport_set_asset_palette_provider(&viewport, static_palette, NULL);
     dm2_v1_viewport_set_gdat_door_overlay_material_plan(&viewport, &material_plan);
     dm2_v1_render_doors(&viewport);
-    if (fallback_fetches || viewport.gdat_door_overlay_material_plan_consumed_count != 2 ||
+    if (fallback_fetches || viewport.gdat_door_overlay_material_plan_consumed_count != 5 ||
         viewport.asset_door_panel_drawn_count != 1 ||
         viewport.asset_door_overlay_drawn_count != 1 ||
-        viewport.asset_door_frame_drawn_count != 0 ||
-        viewport.asset_door_button_drawn_count != 0 ||
+        viewport.asset_door_frame_drawn_count != 2 ||
+        viewport.asset_door_button_drawn_count != 1 ||
         !viewport.last_door_panel_asset_blit_valid ||
         viewport.last_door_panel_asset_blit.transparent_color !=
             material_plan.commands[0].color_key ||
         (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR) != 0u) {
         goto fail;
+    }
+    {
+        const DM2_V1_GdatDoorOverlayM11Command *panel = &material_plan.commands[0];
+        const DM2_V1_DoorAssetBlit *pb = &viewport.last_door_panel_asset_blit;
+        const DM2_V1_DoorAssetBlit *ob = &viewport.last_door_ornate_asset_blit;
+        const DM2_V1_GdatDoorOverlayM11Command *ornate_cmd = &material_plan.commands[1];
+        int overlap = 0;
+        for (int j = 0; j < material_plan.command_count; ++j) {
+            const DM2_V1_GdatDoorOverlayM11Command *frame = &material_plan.commands[j];
+            if (frame->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
+                frame->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) continue;
+            for (int y = 0; y < frame->rect_height; ++y)
+            for (int x = 0; x < frame->rect_width; ++x) {
+                int dx = frame->rect_x + x, dy = frame->rect_y + y;
+                int px = dx - pb->dst_rect.x, py = dy - pb->dst_rect.y;
+                int ox = dx - ob->dst_rect.x, oy = dy - ob->dst_rect.y;
+                int fx = frame->source_x +
+                    (frame->mirror_flip ? frame->source_width - 1 - x : x);
+                uint8_t f, p, expected;
+                if (dx < 0 || dy < 0 || dx >= DM2_VP_WIDTH || dy >= DM2_VP_HEIGHT ||
+                    px < 0 || py < 0 || px >= pb->dst_rect.w ||
+                    py >= pb->dst_rect.h || fx < 0 || fx >= frame->width ||
+                    frame->source_y + y >= frame->height) continue;
+                f = frame->pixels[(frame->source_y + y) * frame->width + fx];
+                p = panel->pixels[(pb->src_rect.y + py * pb->src_rect.h / pb->dst_rect.h) *
+                    panel->width + pb->src_rect.x + px * pb->src_rect.w / pb->dst_rect.w];
+                if (f == (uint8_t)viewport.gdat_scene_colorkey ||
+                    p == (uint8_t)panel->color_key) continue;
+                if (ox >= 0 && oy >= 0 && ox < ob->dst_rect.w &&
+                    oy < ob->dst_rect.h &&
+                    ornate_cmd->pixels[(ob->src_rect.y + oy * ob->src_rect.h / ob->dst_rect.h) *
+                                       ornate_cmd->width + ob->src_rect.x +
+                                       ox * ob->src_rect.w / ob->dst_rect.w] !=
+                        (uint8_t)ornate_cmd->color_key) continue;
+                expected = p < 16 ? panel->palette16[p] : p;
+                if (expected == (f < 16 ? frame->palette16[f] : f)) continue;
+                ++overlap;
+                if (framebuffer[dy * DM2_VP_WIDTH + dx] != expected) {
+                    fprintf(stderr, "D0 overlap (%d,%d) actual=%u expected=%u frame=%u panel=%u\n",
+                            dx, dy, framebuffer[dy * DM2_VP_WIDTH + dx], expected, f, p);
+                    goto fail;
+                }
+            }
+        }
+        if (!overlap) { fputs("D0 has no visible overlap\n", stderr); goto fail; }
     }
     memset(framebuffer, 0, sizeof(framebuffer));
     fallback_fetches = 0;
@@ -780,11 +849,11 @@ int main(void)
         &viewport, &moving_material_plan);
     dm2_v1_render_doors(&viewport);
     if (fallback_fetches ||
-        viewport.gdat_door_overlay_material_plan_consumed_count != 2 ||
+        viewport.gdat_door_overlay_material_plan_consumed_count != 5 ||
         viewport.asset_door_panel_drawn_count != 1 ||
         viewport.asset_door_overlay_drawn_count != 1 ||
-        viewport.asset_door_frame_drawn_count != 0 ||
-        viewport.asset_door_button_drawn_count != 0 ||
+        viewport.asset_door_frame_drawn_count != 2 ||
+        viewport.asset_door_button_drawn_count != 1 ||
         (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR) != 0u) goto fail;
     /* A receipt has already authenticated each decoded GDAT plane.  Mutating
      * one byte after plan construction must block the full door transaction,

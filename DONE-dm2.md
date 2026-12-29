@@ -5466,3 +5466,8 @@ checks overlapping jamb and panel pixels. Frame evidence now authenticates
 each consumed door command rather than relying on the last door's indices.
 Retail DOS and French door-control tests verify the resulting clickable
 frame. Matched emulator captures remain necessary for full visual parity.
+
+The player-tile DRAW_DOOR call in SKULLWIN/c_gui_vp.cpp passes frame flags
+6 before the panel. Its viewport route now includes the source jambs and
+default button in that pre-panel pass. The DOS GDAT fixture verifies their
+consumption alongside the panel, including movement selection.
