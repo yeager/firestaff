@@ -1,7 +1,8 @@
 # DM1 object visual review
 
-The [80 visual assessments](modern-object-visual-review.json) cover the
-initial 76 imports at `00e82bd1cd6` and four floor imports at `9a84c4c09ba`. The item report combines these judgments
+The [83 visual assessments](modern-object-visual-review.json) cover the
+initial 76 imports at `00e82bd1cd6`, four floor imports at `9a84c4c09ba`
+and three gem display variants. The item report combines these judgments
 with its separate technical checks. Each assessment covers the first
 registered type and subtype for the named mesh and pose. Shared meshes
 can serve several source identities.
@@ -64,6 +65,36 @@ against PC34 icon 134 and the original and revised inventory captures.
 The blue frame is visible in the host image. This observation supersedes
 the initial isolated preview. The new review covers one inventory view,
 with no independent lighting study. The floor score remains unchanged.
+
+## Gem display revision
+
+Astra 6.3 authored the [Bob icon cut](../../tools/bob/dm1_gem_icon.pipe)
+and reviewed G046 icons 129–131 against 4× inventory captures before
+and after the change. The earlier three-view assessments follow the
+unchanged [floor cut](../../tools/bake_dm1_gems.py) for G502, G559
+and G560. The shared G514 amulet bezel still uses that blue floor cut.
+
+The controlled backpack and ready-hand tests use original PC34 Things
+0x2820, 0x2878 and 0x2848. Each icon has a 10 × 8 stone at (2,5).
+Nine detached glint pixels expand the full bounds to 15 × 11.
+The slot keeps the glints from its verified indexed writer. The F0702
+pointer reads them from the resident icon atlas and keeps the full
+pointer bounds and shadow offset. These glints earn no modeled detail
+points. The old display stretched the floor cut across the full bounds.
+
+For all three colours, silhouette intersection over union rose from
+40.8% to 91.9% (911/991) including the glints. The white highlight
+rose from zero to 61.8% (152/246), using all RGB channels above 160.
+CPU and GL host runs share the CPU inventory renderer. Separate CPU and
+GL mesh tests check both poses with and without a later occluder.
+The measured view does not establish other angles or light transmission.
+
+Regenerate the display mesh with Bob 1.3.1.
+
+```sh
+python3 tools/bob/export_dm1_gem_icon.py --work-dir build-gem \
+  --output src/engine/dm1_modern_gem_icon_mesh.inc
+```
 
 ## Visual scoring limits
 

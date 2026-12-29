@@ -1842,6 +1842,42 @@
     "criteria": {
       "geometry": {
         "score": 12,
+        "evidence": "88 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G502 for Thing bindings 10/26 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "A beveled crown and narrow girdle sit above two unequal pavilion facets."
+      },
+      "reference": {
+        "score": 13,
+        "evidence": "Icon 129 retains the white shoulder, cyan body and blue right facet. The shoulder is narrower than the original."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "The blue facets are opaque and lack internal reflections."
+      }
+    },
+    "geometry_owner": "object-10-26-display"
+  },
+  {
+    "id": "object-10-26-floor",
+    "name": "Blue gem, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
         "evidence": "304 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
@@ -1850,11 +1886,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G502 for Thing bindings 10/26 display, 10/26 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G502 for Thing bindings 10/26 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 8,
@@ -1869,11 +1905,47 @@
         "evidence": "No internal reflections or light transmission visible."
       }
     },
-    "geometry_owner": "object-10-26-display"
+    "geometry_owner": "object-10-26-floor"
   },
   {
     "id": "object-10-27-display",
     "name": "Orange gem",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "88 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G559 for Thing bindings 10/27 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "The pointed pavilion and yellow crown meet along a raised belt."
+      },
+      "reference": {
+        "score": 13,
+        "evidence": "Icon 130 has the yellow crown, amber body and red right facet. The orange reads darker under the inventory light."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Separate facet highlights help, but the red and amber faces transmit no light."
+      }
+    },
+    "geometry_owner": "object-10-26-display"
+  },
+  {
+    "id": "object-10-27-floor",
+    "name": "Orange gem, floor",
     "kind": "object",
     "criteria": {
       "geometry": {
@@ -1886,11 +1958,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G559 for Thing bindings 10/27 display, 10/27 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G559 for Thing bindings 10/27 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 8,
@@ -1905,11 +1977,47 @@
         "evidence": "Opaque facets look like solid plastic."
       }
     },
-    "geometry_owner": "object-10-26-display"
+    "geometry_owner": "object-10-26-floor"
   },
   {
     "id": "object-10-28-display",
     "name": "Green gem",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "88 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G560 for Thing bindings 10/28 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "The off-centre ridge separates two green facets below the beveled crown."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "Icon 131 keeps its pointed shape and white crown. The right green facet is dark and less saturated."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "The polished edges catch light while the opaque body lacks refraction."
+      }
+    },
+    "geometry_owner": "object-10-26-display"
+  },
+  {
+    "id": "object-10-28-floor",
+    "name": "Green gem, floor",
     "kind": "object",
     "criteria": {
       "geometry": {
@@ -1922,11 +2030,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G560 for Thing bindings 10/28 display, 10/28 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G560 for Thing bindings 10/28 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 8,
@@ -1941,7 +2049,7 @@
         "evidence": "Opaque planes lack refracted light."
       }
     },
-    "geometry_owner": "object-10-26-display"
+    "geometry_owner": "object-10-26-floor"
   },
   {
     "id": "object-10-29-display",

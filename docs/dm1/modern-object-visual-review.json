@@ -687,44 +687,44 @@
   },
   "object-10-26-display": {
     "detail": {
-      "score": 8,
-      "evidence": "Angular crown and shallow beveled girdle."
+      "score": 12,
+      "evidence": "A beveled crown and narrow girdle sit above two unequal pavilion facets."
     },
     "reference": {
-      "score": 8,
-      "evidence": "PC34 G502, base icon 129. Blue hue survives but the cyan highlight is weak."
+      "score": 13,
+      "evidence": "Icon 129 retains the white shoulder, cyan body and blue right facet. The shoulder is narrower than the original."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "No internal reflections or light transmission visible."
+      "score": 5,
+      "evidence": "The blue facets are opaque and lack internal reflections."
     }
   },
   "object-10-27-display": {
     "detail": {
-      "score": 8,
-      "evidence": "Orange crown and narrow edge band."
+      "score": 12,
+      "evidence": "The pointed pavilion and yellow crown meet along a raised belt."
     },
     "reference": {
-      "score": 8,
-      "evidence": "PC34 G559, base icon 130. Orange facets miss the red and gold sparkle."
+      "score": 13,
+      "evidence": "Icon 130 has the yellow crown, amber body and red right facet. The orange reads darker under the inventory light."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Opaque facets look like solid plastic."
+      "score": 5,
+      "evidence": "Separate facet highlights help, but the red and amber faces transmit no light."
     }
   },
   "object-10-28-display": {
     "detail": {
-      "score": 8,
-      "evidence": "Green faces and inset edge band."
+      "score": 12,
+      "evidence": "The off-centre ridge separates two green facets below the beveled crown."
     },
     "reference": {
-      "score": 9,
-      "evidence": "PC34 G560, base icon 131. Green hue agrees, bright white facets are muted."
+      "score": 12,
+      "evidence": "Icon 131 keeps its pointed shape and white crown. The right green facet is dark and less saturated."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Opaque planes lack refracted light."
+      "score": 5,
+      "evidence": "The polished edges catch light while the opaque body lacks refraction."
     }
   },
   "object-10-29-display": {
@@ -1117,6 +1117,48 @@
     "photorealism": {
       "score": 4,
       "evidence": "The folds suggest leather, but smooth faces and a dim stud make the materials hard to distinguish."
+    }
+  },
+  "object-10-26-floor": {
+    "detail": {
+      "score": 8,
+      "evidence": "Angular crown and shallow beveled girdle."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G502, base icon 129. Blue hue survives but the cyan highlight is weak."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "No internal reflections or light transmission visible."
+    }
+  },
+  "object-10-27-floor": {
+    "detail": {
+      "score": 8,
+      "evidence": "Orange crown and narrow edge band."
+    },
+    "reference": {
+      "score": 8,
+      "evidence": "PC34 G559, base icon 130. Orange facets miss the red and gold sparkle."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Opaque facets look like solid plastic."
+    }
+  },
+  "object-10-28-floor": {
+    "detail": {
+      "score": 8,
+      "evidence": "Green faces and inset edge band."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G560, base icon 131. Green hue agrees, bright white facets are muted."
+    },
+    "photorealism": {
+      "score": 3,
+      "evidence": "Opaque planes lack refracted light."
     }
   }
 }

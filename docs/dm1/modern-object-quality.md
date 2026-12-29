@@ -5,10 +5,10 @@ import returned by the native object catalog, including
 floor-only models, display variants and the masked G272 wall ring.
 Measurements include the revised G570 Screamer Slice, G569 Worm Round
 and G565 Dragon Steak. A model here is a mesh plus its material and
-corner data. There are **80
-imports using 63 rest-mesh buffers**. Shared geometry does not necessarily
-mean shared appearance. For example, the three gems have one cut and
-different pigments. The `geometry_owner` field identifies the first catalog
+corner data. There are **83
+imports using 64 rest-mesh buffers**. Shared geometry does not necessarily
+mean shared appearance. For example, the three gems share one floor cut and
+a separate [inventory cut](modern-object-visual-review.md#gem-display-revision) with three finishes. The `geometry_owner` field identifies the first catalog
 entry sharing the same native rest buffer. A display role records catalog
 availability. It does not claim that every inventory slot uses a 3D model.
 
@@ -119,7 +119,8 @@ vertices move.
 Detail, reference fidelity and photorealism receive no automatic points.
 The [reviewed observations](modern-object-visual-review.md) cover three
 isolated projections for the initial 76 imports and a native D1C view for
-the four additional floor imports, each with available PC34 references. The
+the four additional floor imports. Three new gem display imports also have
+matched host and PC34 icon comparisons. The
 [review file](modern-object-visual-review.json) maps object IDs to those
 criterion names and their reviewed score and evidence. A missing review
 leaves the score null. An automated score alone cannot reach 100.

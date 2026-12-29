@@ -11,6 +11,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_magnifier_mesh.inc"
 #include "dm1_modern_corbamite_mesh.inc"
 #include "dm1_modern_dawn_mirror_mesh.inc"
+#include "dm1_modern_gem_icon_mesh.inc"
 #include "dm1_modern_moonstone_mesh.inc"
 #include "dm1_modern_pendant_mesh.inc"
 #include "dm1_modern_leg_plate_mesh.inc"
@@ -590,6 +591,43 @@ const DM1ModernItemImport *dm1_modern_floor_mail_import(unsigned subtype)
     if(!dm1_modern_item_import_valid(&mithral))return NULL;
     assets[1]=mithral;
     return &assets[1];
+}
+
+/* G046 icons 129..131. A bright crown sits over a split pavilion.
+ * The detached glints remain part of the native icon. */
+const DM1ModernItemImport *dm1_modern_gem_icon(unsigned subtype)
+{
+    static const DM1ModernCreatureMaterial base={{1,1,1},0.16f,0,{0}};
+    static const float pigment[3][3][3]={
+        {{0,0.84f,0.91f},{0,0,1},{0,0.84f,0.91f}},
+        {{1,0.38f,0},{1,0,0},{1,1,0}},
+        {{0,0.91f,0},{0,0.27f,0},{0,0.91f,0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernItemImport assets[3];
+    static DM1ModernCreatureSurface surfaces[3][COUNT(gem_icon_vertices)];
+    if(subtype<26||subtype>28)return NULL;
+    unsigned k=subtype-26;
+    if(assets[k].rest)return assets+k;
+    if(!assets[0].rest&&!build_item(gem_icon_vertices,COUNT(gem_icon_vertices),
+        gem_icon_indices,COUNT(gem_icon_indices),&base,1,0,0,DM1_MODERN_GEM_ICON_RISE,
+        &mesh,surfaces[0],assets))return NULL;
+    for(unsigned j=0;j<3;j++){
+        assets[j]=assets[0];
+        assets[j].surfaces=surfaces[j];
+        for(unsigned i=0;i<mesh.vertexCount;i++){
+            const float *n=gem_icon_vertices[i].n;
+            float up=0.5735764f*n[1]-0.8191520f*n[2];
+            int band=up< -0.2f?(n[0]>0?1:0):2;
+            int glint=up> -0.2f&&(n[0]< -0.15f||n[0]>0.54f||
+                (up<0.2f&&n[0]<0));
+            DM1ModernCreatureSurface *s=surfaces[j]+i;
+            if(j)*s=surfaces[0][i];
+            s->roughness=glint?0.12f:0.19f;
+            for(int c=0;c<3;c++)s->baseColor[c]=glint?1.0f:pigment[j][band][c];
+        }
+    }
+    return assets+k;
 }
 
 /* G563 shows blue enamel where icon 134 shows the reflective face.

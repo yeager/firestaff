@@ -344,6 +344,14 @@ The [Moonstone](docs/dm1/tripo-item-import.md#moonstone) uses separate
 neck and floor poses. Focused CPU and GL tests walked to Chani, removed
 her original necklace, dropped it on the Hall floor and picked it up.
 
+## Modern PC34 gems
+
+[Icons 129–131](docs/dm1/modern-object-visual-review.md#gem-display-revision)
+use a separate Bob cut. The nine detached glints retain their source
+colours. Backpack mask overlap improved from 40.8% to 91.9% on all three.
+CPU and GL checks cover the floor cut, new display cut, ready-hand pickup
+and pointer. The G514 amulet keeps its original cut.
+
 ## Modern Mirror of Dawn
 
 [Two Bob poses](docs/dm1/tripo-item-import.md#mirror-of-dawn) preserve

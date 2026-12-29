@@ -8599,13 +8599,11 @@ retain their source sprite. Supported inventory models render in Modern.
 Held-item presentation remains open. Regenerate the tables with
 `python3 tools/bake_dm1_food.py` and verify them with `--check`.
 
-## Modern gem floor meshes
+## Modern gem surfaces
 
-PC34 junk types 26–28 use a shared faceted gem cut with blue, orange and
-green materials, matching source graphics G502, G559 and G560. Live Thing
-and graphic checks gate mesh admission. Other identities retain their source
-sprites. Held-item presentation remains open. Regenerate with
-`python3 tools/bake_dm1_gems.py` and verify with `--check`.
+Check the [new inventory cut](docs/dm1/modern-object-visual-review.md#gem-display-revision)
+under different lights. The facets remain opaque and the green shadow is
+too dark. Compare distant and piled floor poses against G502, G559 and G560.
 
 ## Modern lighting integration
 

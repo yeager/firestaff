@@ -122,6 +122,15 @@ static const DM1ModernItemImport *long_flask(int empty)
     return &variants[empty];
 }
 
+/* Preserve the G502/G559/G560 floor cut independently of G046. */
+const DM1ModernItemImport *dm1_modern_floor_gem(unsigned subtype)
+{
+    static const DM1ModernItemImport *const variants[]={
+        &dm1_gem_26_import,&dm1_gem_27_import,&dm1_gem_28_import
+    };
+    return subtype>=26 && subtype<=28 ? variants[subtype-26] : NULL;
+}
+
 /* Reviewed static imports are keyed by PC34 Thing type and subtype.
  * The chest uses a reviewed Tripo export. The round flasks follow G566/G567.
  * Other identities retain their authenticated source sprites. */
@@ -177,9 +186,7 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
         if(subtype>=6u&&subtype<=8u)
             return dm1_modern_coin_import(subtype==6u?0u:subtype==8u?1u:2u);
         switch(subtype){
-        case 26: return &dm1_gem_26_import;
-        case 27: return &dm1_gem_27_import;
-        case 28: return &dm1_gem_28_import;
+        case 26: case 27: case 28: return dm1_modern_gem_icon(subtype);
         case 29: return &dm1_food_29_import;
         case 30: return &dm1_food_30_import;
         case 31: return &dm1_food_31_import;

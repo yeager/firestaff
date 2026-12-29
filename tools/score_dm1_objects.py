@@ -69,8 +69,11 @@ MANIFEST = """\
 10 17 floor 561 Gold key
 10 25 display 575 Boulder
 10 26 display 502 Blue gem
+10 26 floor 502 Blue gem, floor
 10 27 display 559 Orange gem
+10 27 floor 559 Orange gem, floor
 10 28 display 560 Green gem
+10 28 floor 560 Green gem, floor
 10 29 display 526 Apple
 10 30 display 527 Corn
 10 31 display 524 Bread
@@ -167,7 +170,7 @@ def build(lines):
     expected_missing = {(5, i) for i in range(46)}
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
     if (missing != expected_missing or len(covered) != 134 or missing & covered or
-            len(by_binding) != 219 or len({a["geometry"] for a in assets.values()}) != 63):
+            len(by_binding) != 219 or len({a["geometry"] for a in assets.values()}) != 64):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

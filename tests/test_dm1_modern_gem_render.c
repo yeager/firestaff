@@ -17,7 +17,7 @@ static Dm1ModernScene scene;
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
 static uint16_t material[N];
 static uint8_t source[224*136*4],visibility[224*136*4],other[112*136*4];
-static unsigned render(unsigned type,int occlude)
+static unsigned render(unsigned type,int occlude,int display)
 {
  Dm1ModernCamera camera={0};Dm1ModernPrimitive p={0};
  Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,material};
@@ -27,6 +27,10 @@ static unsigned render(unsigned type,int occlude)
  p.sourceItemMesh=1;p.sourceItemType=THING_TYPE_JUNK;p.sourceItemSubtype=type;
  p.sourceItemFacing=3;p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;
  p.width=0.8f;p.height=0.75f;p.sourceMaskX=0;p.sourceMaskY=33;
+ if(display){
+  p.height=p.width*DM1_MODERN_GEM_ICON_RISE/DM1_MODERN_GEM_ICON_DIAMETER;
+  p.sourceItemDisplayTilt=1;
+ }
  /* Deliberately transparent source alpha. Authored geometry owns coverage. */
  p.sprite=(Dm1ModernTexture){source,224,136,224*4};
  memset(visibility,255,sizeof(visibility));memset(other,255,sizeof(other));
@@ -80,13 +84,19 @@ int main(void)
   junk[0].type=(unsigned char)type;
   if(!dm1_modern_item_identity(&things,thing,(int)graphics[i],&actualType,&actualSubtype)||
      actualType!=THING_TYPE_JUNK||actualSubtype!=type||
-     dm1_modern_item_identity(&things,thing,(int)graphics[(i+1)%4],&actualType,&actualSubtype)||
+     dm1_modern_item_identity(&things,thing,(int)graphics[(i+1)%3],&actualType,&actualSubtype)||
      dm1_modern_item_identity(&things,(unsigned short)(thing|1u),(int)graphics[i],
                              &actualType,&actualSubtype))return 4;
   if(dm1_item_sprite_index(THING_TYPE_JUNK,(int)type)!=graphics[i]||
      !dm1_modern_item_import_checked(THING_TYPE_JUNK,type))return 1;
-  unsigned full=render(type,0),clipped=render(type,1);
-  if(full<20||!clipped||clipped>=full)return 2;
+  const DM1ModernItemImport *floor=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,type);
+  const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_JUNK,type);
+  if(!dm1_modern_item_import_valid(floor)||floor->rest==icon->rest||
+     floor->rest->indexCount!=912||icon->rest->indexCount!=264)return 7;
+  for(int display=0;display<=1;display++){
+   unsigned full=render(type,0,display),clipped=render(type,1,display);
+   if(full<20||!clipped||clipped>=full)return 2;
+  }
  }
  if(dm1_modern_item_import(THING_TYPE_JUNK,24)||
     dm1_modern_item_import(THING_TYPE_JUNK,37)||

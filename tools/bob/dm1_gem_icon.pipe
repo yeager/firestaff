@@ -1,0 +1,13 @@
+# DM1 Modern inventory, PC34 G046 129-131. Glints belong to the host.
+# X across, -Y towards the viewer. The off-centre front ridge separates
+# the broad bright pavilion facet from the narrower right facet.
+_table = [(-3,0),(-2.48,-0.72),(-1.26,-1.02),(0.52,-1.08),
+          (2.12,-0.84),(3,0),(1.85,0.93),(0,1.22),(-1.85,0.93)]
+_belt = [(-5,0),(-4.18,-1.42),(-2.36,-2.16),(0.88,-2.54),
+         (3.56,-1.56),(5,0),(3.04,1.84),(0,2.64),(-3.04,1.84)]
+def ring(profile,z,s) = [(x*s,y*s,z) for (x,y) in profile]
+_cut = loft([[(0.5,0,-4)],ring(_belt,0.96,0.998),
+             ring(_belt,1.48,1),ring(_belt,1.67,0.99),
+             ring(_table,3.83,1.04),ring(_table,4,1)])
+# Cancel the native inventory pitch and seat the tip at Z=0.
+gem = _cut | rotate(-55,0,0) | move(0,0,2.294305745404184)

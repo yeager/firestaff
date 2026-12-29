@@ -111,6 +111,7 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
         return dm1_modern_leg_plate_import();
     if(type==THING_TYPE_ARMOUR&&subtype==41)
         return dm1_modern_floor_greaves_import(subtype);
+    if(type==THING_TYPE_JUNK&&subtype>=26&&subtype<=28)return dm1_modern_floor_gem(subtype);
     /* G514 uses the same chain and pendant for all four necklace rows. */
     if(type==THING_TYPE_JUNK&&(subtype==37||subtype==38))
         return dm1_modern_item_import_checked(type,2);
@@ -136,9 +137,10 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
-    /* Icons 122-124, 133, 134 and 136 keep their original tilted display models. */
+    /* Icons 122-124, 129-131, 133, 134 and 136 keep their original tilted display models. */
     if(p->sourceItemType==THING_TYPE_JUNK&&p->sourceItemDisplayTilt&&
-       ((p->sourceItemSubtype>=39&&p->sourceItemSubtype<=41)||
+       ((p->sourceItemSubtype>=26&&p->sourceItemSubtype<=28)||
+        (p->sourceItemSubtype>=39&&p->sourceItemSubtype<=41)||
         (p->sourceItemSubtype>=43&&p->sourceItemSubtype<=45)))
         return dm1_modern_item_import_checked(THING_TYPE_JUNK,p->sourceItemSubtype);
     /* Only the verified G554 floor pose includes the loose ties. */
