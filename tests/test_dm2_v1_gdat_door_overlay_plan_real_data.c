@@ -913,7 +913,18 @@ int main(void)
                 !dm2_v1_gdat_door_overlay_m11_command_plan_build(
                     &loader, &live, &commands)) goto fail;
             for (int j = 0; j < commands.command_count; ++j)
-                if (commands.commands[j].kind == DM2_V1_GDAT_DOOR_FRAME &&
+                if (commands.commands[j].kind == DM2_V1_GDAT_DOOR_PANEL) {
+                    DM2_V1_GdatImageMetadata panel_metadata;
+                    if (!dm2_v1_asset_load_image_metadata(&loader,
+                            commands.commands[j].category,
+                            commands.commands[j].entry_index,
+                            commands.commands[j].field, &panel_metadata) ||
+                        (panel_metadata.bits_per_pixel == 8u) !=
+                            (commands.commands[j].direct_temp_palette != 0u)) {
+                        dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                        goto fail;
+                    }
+                } else if (commands.commands[j].kind == DM2_V1_GDAT_DOOR_FRAME &&
                     commands.commands[j].view_square == tops[i].square)
                     top = &commands.commands[j];
             if (!top || top->field != tops[i].field || top->rect_number != tops[i].rect ||
@@ -1013,6 +1024,55 @@ int main(void)
                     (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR)) {
                     fprintf(stderr, "D1C direct map before=%d after=%d blocked=%u\n",
                             before, after, viewport.blocked_material_mask);
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
+                for (int j = 0; j < commands.command_count; ++j) {
+                    DM2_V1_GdatDoorOverlayM11Command *panel = &commands.commands[j];
+                    if (panel->kind != DM2_V1_GDAT_DOOR_PANEL ||
+                        !panel->direct_temp_palette) continue;
+                    hash = 2166136261u;
+                    memset(panel->lit_palette256, 230, sizeof(panel->lit_palette256));
+                    for (unsigned k = 0; k < 256u; ++k)
+                        hash = (hash ^ 230u) * 16777619u;
+                    panel->lit_palette256_hash = hash;
+                }
+                if (!dm2_v1_gdat_door_overlay_m11_command_plan_refresh_hash(&commands)) {
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
+                memset(framebuffer, 0, sizeof(framebuffer));
+                dm2_v1_render_doors(&viewport);
+                after = 0;
+                for (size_t j = 0; j < sizeof(framebuffer); ++j)
+                    if (framebuffer[j] == 230u) ++after;
+                if (!after ||
+                    (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR)) {
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
+                for (int j = 0; j < commands.command_count; ++j) {
+                    DM2_V1_GdatDoorOverlayM11Command *side = &commands.commands[j];
+                    if ((side->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
+                         side->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) ||
+                        !side->direct_temp_palette) continue;
+                    hash = 2166136261u;
+                    memset(side->lit_palette256, 229, sizeof(side->lit_palette256));
+                    for (unsigned k = 0; k < 256u; ++k)
+                        hash = (hash ^ 229u) * 16777619u;
+                    side->lit_palette256_hash = hash;
+                }
+                if (!dm2_v1_gdat_door_overlay_m11_command_plan_refresh_hash(&commands)) {
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
+                memset(framebuffer, 0, sizeof(framebuffer));
+                dm2_v1_render_doors(&viewport);
+                after = 0;
+                for (size_t j = 0; j < sizeof(framebuffer); ++j)
+                    if (framebuffer[j] == 229u) ++after;
+                if (!after ||
+                    (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR)) {
                     dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
                     goto fail;
                 }

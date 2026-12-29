@@ -6173,6 +6173,6 @@ frame placement and same-pass occlusion with matched DOS emulator captures.
 Verify the player-tile pre-panel frame pass against matched DOS captures.
 Verify initial and final frame passes against matched DOS captures, including
 static object occlusion and moving-view lighting.
-Verify direct 256-color door panel and side-jamb lighting against the source
-palette transform and matched DOS captures. The PC C8 top-frame path has
-an all-index source-table test, but matched moving views remain open.
+Compare direct 256-color door panel, side-jamb and top-frame lighting
+against matched DOS captures. Source-table tests cover all indices and
+selected graphics-set conversions. Matched moving views remain open.

@@ -685,11 +685,24 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
           ok && compared[0] > 0 && compared[1] > 0 && changed_scene_key > 0);
     if (ok) {
         int direct_ok = 1;
+        static const unsigned distance_darkness[4] = {0u, 0u, 12u, 28u};
+        for (unsigned route = 0u; direct_ok && route <= 8u; ++route)
         for (unsigned light = 0u; direct_ok && light <= 50u; light += 10u) {
             DM2_V1_GdatDoorOverlayM11CommandPlan doors = {0};
             doors.command_count = 1u;
-            doors.commands[0].kind = DM2_V1_GDAT_DOOR_FRAME;
-            doors.commands[0].direct_scene_palette = 1u;
+            doors.commands[0].kind = route ? DM2_V1_GDAT_DOOR_PANEL : DM2_V1_GDAT_DOOR_FRAME;
+            doors.commands[0].direct_scene_palette = route == 0u;
+            doors.commands[0].direct_temp_palette = route != 0u;
+            unsigned distance = route ? (route - 1u) % 4u : 0u;
+            size_t conversion_size = 0u;
+            const uint8_t *conversion;
+            doors.commands[0].draw_distance = (uint8_t)distance;
+            doors.commands[0].graphicsset_index = route >= 5u ? 5u : 1u;
+            conversion = route ? dm2_v1_asset_load_typed_sized(loader,
+                DM2_GDAT_CATEGORY_GRAPHICSSET, doors.commands[0].graphicsset_index,
+                DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance, &conversion_size) : NULL;
+            if ((route >= 6u && (!conversion || conversion_size != 256u)) ||
+                (conversion && conversion_size != 256u)) direct_ok = 0;
             if (!dm2_v1_gdat_door_overlay_m11_command_plan_refresh_hash(&doors) ||
                 !dm2_v1_boot_gdat_door_overlay_apply_light_palette(
                     profile, (uint8_t)light, 0x55463443u, &doors)) {
@@ -697,15 +710,18 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
                 break;
             }
             for (unsigned color = 0u; color < 256u; ++color) {
-                unsigned expected = color;
-                if (light) {
-                    size_t pair = (size_t)table.tail_offset + color * 2u;
+                unsigned expected = conversion ? conversion[color] : color;
+                unsigned darkness = route
+                    ? 64u - ((64u - distance_darkness[distance]) *
+                             (64u - light) / 64u) : light;
+                if (darkness) {
+                    size_t pair = (size_t)table.tail_offset + expected * 2u;
                     unsigned group = table.raw[pair], index = table.raw[pair + 1u];
                     if (group >= table.group_count) { direct_ok = 0; break; }
                     const DM2_V1_InterfaceActionGroup *g = &table.groups[group];
                     if (!g->length || index >= g->length) { direct_ok = 0; break; }
                     unsigned target = table.raw[g->primary_offset + index] *
-                                      (64u - light) / 64u;
+                                      (64u - darkness) / 64u;
                     unsigned n = 0u;
                     for (; n + 1u < g->length; ++n) {
                         unsigned left = table.raw[g->primary_offset + n];
@@ -724,7 +740,7 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
                 doors.commands[0].palette_light_receipt_hash != 0x55463443u)
                 direct_ok = 0;
         }
-        CHECK("PC C8 upper door frame lighting uses all 256 source indices", direct_ok);
+        CHECK("PC C8 door lighting uses all 256 source indices at each distance", direct_ok);
     }
 }
 

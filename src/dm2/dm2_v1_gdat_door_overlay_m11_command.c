@@ -663,6 +663,8 @@ static uint32_t command_plan_hash(
         hash = hash_u32(hash, command->geometry_hash);
         hash = hash_u32(hash, command->palette_transform_hash);
         hash = hash_u32(hash, command->direct_scene_palette);
+        hash = hash_u32(hash, command->direct_temp_palette);
+        hash = hash_u32(hash, command->graphicsset_index);
         hash = hash_u32(hash, command->lit_palette256_hash);
     }
     return hash ? hash : 1u;
@@ -920,8 +922,14 @@ static int add_material(const DM2_V1_AssetLoader *loader,
     command->height = (uint16_t)height;
     command->door_opening_dir = door->door_opening_dir;
     command->door_state = door->door_state;
+    command->graphicsset_index = (uint8_t)door->graphicsset_index;
     command->door_open_pct = door->door_open_pct;
     command->movement_active = movement_active ? 1u : 0u;
+    command->direct_temp_palette =
+        (kind == DM2_V1_GDAT_DOOR_PANEL ||
+         kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
+         kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) &&
+        (format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8);
     command->material_raw_index = gfx256_material.raw_index;
     command->material_source_bytes = gfx256_material.source_bytes;
     command->material_source_byte_count = gfx256_material.source_byte_count;

@@ -75,6 +75,8 @@ typedef struct {
     uint8_t palette16[16];
     /* DRAW_DUNGEON_GRAPHIC uses the full screen palette for C8 top frames. */
     uint8_t direct_scene_palette;
+    uint8_t direct_temp_palette;
+    uint8_t graphicsset_index;
     uint8_t lit_palette256[256];
     uint32_t lit_palette256_hash;
     /* GFX16 and GFX256 must resolve this exact immutable GDAT interval. */

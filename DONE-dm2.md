@@ -5492,3 +5492,13 @@ The lighting test compares every index at six light levels with the source
 action-table calculation, and the DOS frame fixture checks map consumption.
 Frames retain base indices when the live light receipt is unavailable.
 This does not establish matched moving-view or platform-wide lighting.
+
+## Direct-color door palette routing
+
+The C8 door panel and side-jamb paths now retain a full 256-index light
+mapping through the blit. Panel distance controls the source darkness
+calculation; QUERY_TEMP_PICST also selects the active GRAPHICSSET/RAW7
+conversion before the interface action table. The PC source-table test
+checks all indices at each distance and light level, including the
+graphics-set conversion rows present in the DOS data. The focused door and
+lighting selection passed 21/21 tests locally.

@@ -9292,7 +9292,15 @@ static void dm2_v1_render_doors_with_stair_capture(
         const DM2_V1_GdatDoorOverlayM11CommandPlan *overlay_plan =
             s->gdat_door_overlay_material_plan;
         for (int i = 0; i < overlay_plan->command_count; ++i) {
-            if (overlay_plan->commands[i].movement_active !=
+            const DM2_V1_GdatDoorOverlayM11Command *command =
+                &overlay_plan->commands[i];
+            if ((command->lit_palette256_hash &&
+                 (command->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                      command->lit_palette256, 256, 1, 256) ||
+                  (s->gdat_c_light_receipt_ready &&
+                   command->palette_light_receipt_hash !=
+                       s->gdat_c_light_receipt_hash))) ||
+                command->movement_active !=
                 (uint8_t)(s->gdat_scene_movement_active ? 1u : 0u)) {
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
@@ -9741,13 +9749,16 @@ static void dm2_v1_render_doors_with_stair_capture(
                            sizeof(s->active_asset_palette16));
                     s->active_asset_palette_hash = command->palette_hash;
                     s->active_asset_palette_ready = 1;
-                    dm2_v1_blit_door_capture(
+                    dm2_v1_blit_door_capture_mapped(
                         s, vp, stride, command->rect_x, command->rect_y,
                         command->rect_width, command->rect_height,
                         command->pixels, command->source_x, command->source_y,
                         command->source_width, command->source_height,
                         command->width, command->color_key, 0,
-                        &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
+                        &s->gdat_sprite_palette_consumed_count, replay,
+                        door->source_pass < 0 ? 20 : door->source_pass,
+                        command->direct_temp_palette && command->lit_palette256_hash
+                            ? command->lit_palette256 : NULL);
                     ++split_drawn;
                     ++door_panel_asset_count;
                     s->last_door_panel_asset_blit_valid = 1;
@@ -9809,7 +9820,11 @@ static void dm2_v1_render_doors_with_stair_capture(
                             materials[i][DM2_DOOR_MATERIAL_PANEL]
                                 .transparent_color;
                     }
-                    dm2_v1_blit_door_capture(
+                    const DM2_V1_GdatDoorOverlayM11Command *panel_command =
+                        s->source_materials_required
+                            ? materials[i][DM2_DOOR_MATERIAL_PANEL].panel_commands[0]
+                            : NULL;
+                    dm2_v1_blit_door_capture_mapped(
                         s, vp,
                         stride,
                         blit.dst_rect.x,
@@ -9824,7 +9839,11 @@ static void dm2_v1_render_doors_with_stair_capture(
                         blit.src_stride,
                         blit.transparent_color,
                         0,
-                        &s->gdat_sprite_palette_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
+                        &s->gdat_sprite_palette_consumed_count, replay,
+                        door->source_pass < 0 ? 20 : door->source_pass,
+                        panel_command && panel_command->direct_temp_palette &&
+                            panel_command->lit_palette256_hash
+                            ? panel_command->lit_palette256 : NULL);
                     ++door_panel_asset_count;
                     s->last_door_panel_asset_blit_valid = 1;
                     s->last_door_panel_asset_blit = blit;
@@ -10090,14 +10109,17 @@ static void dm2_v1_render_doors_with_stair_capture(
                        sizeof(s->active_asset_palette16));
                 s->active_asset_palette_hash = command->palette_hash;
                 s->active_asset_palette_ready = 1;
-                dm2_v1_blit_door_capture(
+                dm2_v1_blit_door_capture_mapped(
                     s, vp, stride, command->rect_x, command->rect_y,
                     command->rect_width, command->rect_height,
                     command->pixels, command->source_x, command->source_y,
                     command->source_width, command->source_height,
                     command->width, (int)s->gdat_scene_colorkey,
                     command->mirror_flip,
-                    &s->gdat_material_palette_door_frame_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
+                    &s->gdat_material_palette_door_frame_consumed_count, replay,
+                    door->source_pass < 0 ? 20 : door->source_pass,
+                    command->direct_temp_palette && command->lit_palette256_hash
+                        ? command->lit_palette256 : NULL);
                 ++s->gdat_door_overlay_material_plan_consumed_count;
                 ++door_asset_count;
             }
