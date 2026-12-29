@@ -95,3 +95,39 @@ controls. Applying them to an already posed mesh would duplicate the
 motion. The compact table excludes residual shapes. Across 580 joints
 including the revised Materializer, packing changed the fitted position by at most
 0.000103 model units. That bound describes quantization alone.
+
+## Native shared rig controls
+
+The [native rig adapter](../../src/engine/dm1_modern_rig.c) uses the same
+authored joint hierarchy and vertex weights as the GLB exporter for all
+27 creatures. The [binding generator](../../tools/generate_dm1_runtime_rig.py)
+reads rest vertices and ordered triangle indices from
+`export_dm1_rig_rest`. Compile that small tool against the native mesh
+and viewport sources, or use the existing pose sampler to supply equivalent
+records. The shared recipe rejects changed topology or rest positions before
+generating the tables. Regenerate the tables and pose keys whenever the
+recipe or geometry changes.
+
+The native pose evaluator decodes the global joint transforms from the
+[shared pose keys](../../src/engine/dm1_modern_rig_poses.inc). The ordinary
+renderer takes a fast path through the original source pose builder. This
+is the equivalent of applying the shared skin together with its corrective
+shape, and preserves the source's nonrigid motion. The renderer does not
+evaluate a per-vertex inverse or a second deformation for the default pose.
+
+Use `dm1_modern_rig_build_pose` with `DM1RigOverride` entries to change
+individual global joint transforms. The adapter recovers the source
+corrective in bind space and applies the replacement skin once. The caller
+must explicitly replace descendants when moving an entire chain. Singular
+blended transforms are rejected before modifying the mesh. The direct
+`dm1_modern_rig_apply` function instead expects an unposed rest mesh.
+
+The shared keys are fitted at the negative and positive gait extremes and
+full attack. Interpolation between those keys is an approximation for the
+joint controls. The native source pose supplies the corrective at the
+requested phase, while exported GLBs interpolate their sampled shape keys.
+Between-key control behavior can therefore differ. Alternate directional
+forms retain their existing source builders and are outside the override API.
+The [native rig test](../../tests/test_dm1_modern_rig.c) checks one named
+control per creature, including the displacement of weighted vertices and
+the immobility of unrelated vertices.

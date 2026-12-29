@@ -83589,6 +83589,7 @@ endif()
 # Procedural Modern creature geometry for all PC34 creature IDs.
 add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_creature_mesh.c
+    src/engine/dm1_modern_rig.c
     src/engine/dm1_modern_item_mesh.c
     src/engine/dm1_modern_item_normals.c
     src/engine/dm1_modern_item_catalog.c
@@ -83646,6 +83647,9 @@ add_executable(test_dm1_modern_skinning tests/test_dm1_modern_skinning.c)
 target_link_libraries(test_dm1_modern_skinning PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME dm1_modern_skinning COMMAND test_dm1_modern_skinning)
+add_executable(test_dm1_modern_rig tests/test_dm1_modern_rig.c)
+target_link_libraries(test_dm1_modern_rig PRIVATE firestaff_dm1_modern_creature_mesh)
+add_test(NAME dm1_modern_rig COMMAND test_dm1_modern_rig)
 add_executable(test_dm1_modern_creature_motion tests/test_dm1_modern_creature_motion.c)
 target_link_libraries(test_dm1_modern_creature_motion PRIVATE
     firestaff_dm1_modern_creature_mesh)

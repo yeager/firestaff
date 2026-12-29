@@ -3,6 +3,7 @@
 
 #include "dm1_modern_vexirk_palette.h"
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_rig_manifest.h"
 #include "dm1_modern_scene.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include <math.h>
@@ -50,7 +51,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
         type==16 && form ? dm1_modern_trolin_mesh(form,angle,entries[slot].mesh) :
         type==18 && form ? dm1_modern_armour_mesh(form,angle,entries[slot].mesh) :
         form ? dm1_modern_materializer_mesh(form,angle,entries[slot].mesh) :
-        dm1_modern_creature_mesh_build_pose(type,angle,(float)strike,entries[slot].mesh);
+        dm1_modern_rig_build_pose(type,angle,(float)strike,NULL,0,entries[slot].mesh);
     if(!built){
         free(entries[slot].mesh);entries[slot].mesh=NULL;
         return NULL;
