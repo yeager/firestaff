@@ -20,6 +20,10 @@ uses three embedded 4096 × 4096 images for base color, normals and
 metallic roughness. The export contains no skin or animation.
 
 The original requires `EXT_meshopt_compression` and `KHR_mesh_quantization`.
-Bob could not validate the compressed geometry directly. The metadata
-checks establish the export structure only. The editable native Vexirk
-remains in the game pending decoded geometry, visual and animation review.
+The reduced visual review found detached cyan artifacts, fused palms and an
+indistinct face. The raw model was rejected for runtime use. The native Bob
+robe and sash were adjusted in depth using the profile comparison. The
+normalized profile overlap rose from 81.4% to 83.2% while the other three
+pose measurements stayed unchanged. The native rig and animation remain
+in use. See the [creature review](modern-creature-quality.md#vexirk) for
+limits and focused original-media checks.

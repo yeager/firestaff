@@ -14142,3 +14142,8 @@ rig and improves the four normalized source-mask comparisons. The raw
 Tripo geometry remains unsuitable for direct use. Bob also generates
 continuous mail stockings with recessed cuffs and bound toes. Focused
 CPU and OpenGL tests passed.
+
+The Ghost now has two articulated inner wisps. The [Vexirk trial](docs/dm1/tripo-vexirk-quality-trial.md)
+informed a native robe and sash adjustment. The raw export was rejected
+because of artifacts and missing rigging. Bob also revised display sandals.
+The Ghost and Vexirk still require corrective shapes for accurate attacks.
