@@ -456,10 +456,10 @@ def ghost(r):
 def coils(r):
     core = r.add("Core", 0, (0, 1.6, 0))
     r.bind(0, 162, core)
-    for n, (a, b, sparks, end, extra, stop) in enumerate([
-            (162,346,1628,1904,1058,1196), (346,538,1904,2192,1196,1340),
-            (538,738,2192,2492,1484,1550), (738,930,2492,2780,1340,1484),
-            (930,1058,2780,2972,1550,1628)]):
+    for n, (a, b, sparks, extra, stop) in enumerate([
+            (162, 346, 1628, 1058, 1196), (346, 538, 1904, 1196, 1340),
+            (538, 738, 2192, 0, 0), (738, 930, 2492, 1340, 1484),
+            (930, 1058, 2780, 0, 0)]):
         rings = (b-a)//8
         pieces = r.chain(f"Coil{n+1}", core, [r.center(i,i+8) for i in range(a,b,32)])
         for ring in range(rings):
@@ -467,14 +467,21 @@ def coils(r):
             for start, width in [(a,8), (sparks,12)]:
                 for i in range(start+ring*width,start+(ring+1)*width):
                     r.blend(i,pieces[j],pieces[j+1],ring/4-j)
-        if n in (2,4):
-            fork = r.add(f"Fork{n+1}",pieces[-2],r.center(extra,extra+6))
-            r.bind(extra,stop,fork)
-        else:
-            for i in range(extra,stop):
-                t = (i-extra)//6/4
-                j = min(int(t),len(pieces)-2)
-                r.blend(i,pieces[j],pieces[j+1],t-j)
+        # The three raised ridges follow six points per tube section.
+        for i in range(extra, stop):
+            t = (i-extra)//6/4
+            j = min(int(t), len(pieces)-2)
+            r.blend(i, pieces[j], pieces[j+1], t-j)
+        if n in (1, 2):
+            # G650's dark_tail and dark_fork uncoil from the inner and
+            # turning loops at (35,45) and (16,48). Their nearest parent
+            # handles are both at ring 12. Each joint drives two rings.
+            parent = pieces[3]
+            start, end = (1484, 1550) if n == 1 else (1550, 1628)
+            for block in range(start, end, 12):
+                parent = r.add(f"Fork{n+1}.{(block-start)//12+1:02d}", parent,
+                               r.center(block, block+6))
+                r.bind(block, min(block+12, end), parent)
 
 
 def water(r):

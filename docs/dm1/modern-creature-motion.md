@@ -5,7 +5,7 @@
 The [binding recipes](../../tools/dm1_creature_rig_bindings.py) assign
 a parented hierarchy to each of the 27 native rest meshes. The family of
 controls follows the [available PC34 references](modern-creature-views.md).
-The 27 exports contain 569 joint nodes including roots and 84,858 vertex
+The 27 exports contain 580 joint nodes including roots and 84,858 vertex
 bindings. Each binding is rigid or interpolates between two controls.
 
 The rig heads use model-space coordinates with Y up, positive Z forward
@@ -33,7 +33,16 @@ These assignments are editable interpretations. The original sprites
 do not record joints or skin weights. Vertex movement alone cannot
 validate where an anatomical pivot belongs. The current controls still
 rely on nonrigid corrections, especially for the Materializer's widening
-coils and Lord Chaos's flowing hem.
+coils and Lord Chaos's flowing hem. Ruster's legs, the Black Flame's
+twisting sheets and the Water Elemental's contracting pool also need
+corrective motion.
+
+The Materializer's G650 dark trails start on the inner and turning coils
+at (35,45) and (16,48). Each trail attaches to the nearest control on
+ring 12 of its own coil. Six and seven joints respectively follow pairs
+of rings along these trails. In Blender 5.3.1 this reduced skin-only
+relative RMS attack error from 72.31% to 20.96%. Idle and walk remain
+at 43.25% and 43.26% without corrections.
 
 ## Binding checks
 
