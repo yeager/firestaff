@@ -1,3 +1,18 @@
+## CSB Modern C04 Hellhound motion
+
+G596–599 now use a facing-aware upper-body lean. The lowest 20 of
+64 height units remain fixed, including the end of the G599 jet.
+The attack jaw advances with the upper body above unit 34. Astra
+reviewed the source and reflection order. Strict Bob exports matched
+all four OBJ inputs and the rebuilt mesh table matched byte for byte.
+
+The focused mesh regression failed on the previous generic motion and
+passed with the lean, including reflected side motion, travel weights,
+attack recovery, UVs and normal orthogonality. Offscreen F31E/J GL
+probes passed source projections, controlled Rockpile substitutions and
+restoration. These used existing build libraries with rebuilt motion
+and shared meshes. No live encounter or native timing match is claimed.
+
 ## CSB Modern C08 Rive clearance
 
 At attack tick 8 the previous shared airborne motion took G608 down

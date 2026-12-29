@@ -10,6 +10,60 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_hellhound(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    for (int dir=0;dir<4;++dir) for (int state=0;state<3;++state) {
+        if (state==2 && dir!=2) continue;
+        int n;
+        assert(csb_v22_shared_creature_build(4,dir,state==2,bind,capacity,&n));
+        for (int i=0;i<n;++i) {
+            if (dir==1) {
+                bind[8*i]*=-1;
+                bind[8*i+5]*=-1;
+            }
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        }
+        const int axis=(dir&1) ? 0 : 2;
+        const int peak=state==1 ? 4 : 8;
+        const float height=64*.9f/82;
+        for (int step=-2;step<=2;++step) {
+            if (state!=1 && step>-2 && step<2) continue;
+            float travel=fabsf((float)step)*.5f;
+            int tick=step<0 ? 3*peak : peak;
+            float reach=state==2 ? (step<0 ? 0 : .07f) :
+                        (state==1 ? .05f*travel : .01f)*(step<0 ? -1 : 1);
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,4,dir,state,travel,tick)==1);
+            if (!reach) assert(!memcmp(bind,moved,n*8*sizeof(float)));
+            int fixed=0, upper=0, bent=0;
+            for (int i=0;i<n;++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                float row=(a[1]-origin[1])*82/.9f;
+                if (row<19.999f) {
+                    assert(!memcmp(a,b,8*sizeof(float)));
+                    ++fixed;
+                } else if (row>34.001f) {
+                    assert(fabsf(b[axis]-a[axis]-(dir<2 ? -1 : 1)*height*reach)<1e-5f);
+                    assert(!memcmp(a+5,b+5,3*sizeof(float)));
+                    ++upper;
+                } else if (fabsf(a[6]-b[6])>.001f) {
+                    /* A transformed normal stays perpendicular to the bent
+                     * tangent (ny, -n_axis) in the motion plane. */
+                    float t=(row-20)/14;
+                    float slope=(dir<2 ? -1 : 1)*reach*64/14*6*t*(1-t);
+                    assert(fabsf(b[5+axis]*(a[6]-slope*a[5+axis])-b[6]*a[5+axis])<1e-5f);
+                    ++bent;
+                }
+                assert(a[2-axis]==b[2-axis] && a[1]==b[1]);
+                assert(a[3]==b[3] && a[4]==b[4]);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+            }
+            assert(fixed && upper && (!reach || bent));
+        }
+    }
+}
+
 static void check_rive(const float origin[3])
 {
     enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
@@ -449,6 +503,7 @@ int main(void)
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
     check_flying_eye(origin);
+    check_hellhound(origin);
     check_rive(origin);
     check_giggler(origin);
     check_worm(origin);

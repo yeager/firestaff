@@ -123,6 +123,18 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1631, F0115:5321-5346 and DUNGEON.C
+     * G0243:683 select G596-599, without a gait cycle. In hellhound.pipe
+     * the G599 jet reaches the floor. Anchor its tip with the low paws,
+     * bending up to the jaw (lowest attack fang above 35 of 64 units).
+     * The viewport has already reflected G597 at delta 1. */
+    if (type==4) {
+        const float reach=state==2 ? .035f*(1+phase) :
+                          phase*(state==1 ? .05f*locomotion : .01f);
+        bend_above(v,n,origin[1],height,20.f/64,14.f/64,(dir&1) ? 0 : 2,
+                   dir<2 ? -reach : reach);
+        return 1;
+    }
     /* ReDMCSB DUNVIEW.C G0219:1635, F0115:5321-5346 and DUNGEON.C
      * G0243:691 select G607 lights or G608 burst without side views.
      * Infer a symmetric Modern pulse inside each Bob pose's bounds.

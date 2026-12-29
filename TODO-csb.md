@@ -1,3 +1,10 @@
+## CSB Modern C04 Hellhound live motion
+
+Check paw contact through natural square changes and the reflected G597
+turn. Inspect the G599 jet as the jaw advances above its fixed floor
+contact. Compare attack onset and recovery in a live encounter. The
+current cycle uses viewport ticks and does not model individual steps.
+
 ## CSB Modern C02 live motion review
 
 Check both reflected G591 turns, hand clearance and foot contact during
