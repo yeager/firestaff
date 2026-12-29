@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern spreads the Giggler’s raised fingers and lowers its jaw
+  to show the curling red tongue from the original front view.
+
 - CSB Modern adds joint-driven creature motion and tracks movement from live group positions.
 - CSB Modern fits the Red Dragon’s brow to its cheek and tapers the
   upper teeth along the slanted jaw.

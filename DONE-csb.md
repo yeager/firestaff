@@ -1,3 +1,31 @@
+## CSB Modern G590 Giggler jaw and fingertips
+
+ReDMCSB DUNVIEW.C G0219:1629 and F0115:5321–5360,5465–5468
+select G590 front, G591 profile and G592 rear. DUNGEON.C G0243:680
+provides no separate attack picture. The fourth view reflects G591.
+The local four-view Tripo study (GLB SHA-256 prefix d351c2db847f,
+1,999,802 triangles) has a second face on the back and symmetrical
+legs. The realistic study (0a8bbe513af1) lowers both arms and loses
+the cyan arms and green legs. Both lack skins. Keep the shared
+5,346-triangle Tripo model and its C02 procedural motion profile.
+
+Bob spreads the raised fingers and lowers the jaw below the smile.
+The face atlas reaches the chin and the red tongue curls left. Run
+`python3 tools/csb_models/export_giggler_profile.py` for the guides.
+The runtime mirrors the Bob jaw function and transforms the normals.
+
+The focused original F31E/J projection checks found 6/6 tongue hits
+(previously 3), 113 matching hide samples (96), 97 on arms (94)
+and 47 on legs (44). Front body overlap fell from 628/857 to 629/860.
+Profile and rear body overlap stayed at 670/941 and 663/832.
+Offscreen GL frames matched byte for byte between editions in all four
+directions on MINI map 6 at (18,26) facing east. Only the reflected
+profile uses group 0x1096's saved direction. Three controlled turns
+show the remaining views. GCC and Clang shared creature tests passed.
+A local motion check at tick 7 moved all four packets in each of three
+states with UVs preserved and unit normals. No front triangle reversed
+relative to the old pose. Live chase and mesh contacts remain open.
+
 ## CSB Modern creature motion
 
 Added a bounded map-coordinate locomotion tracker and connected the Modern

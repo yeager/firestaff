@@ -71,6 +71,10 @@ controls = [
 # G590, forward stride. Its 47-column frame is centered at 23.5.
 front_radius = 10
 front_controls = [
+    # G590 spreads the raised digits beyond the palm. Keep the
+    # opposed pulls at fingertip depth so the wrist stays narrow.
+    (3,2,25,-2.1,0),
+    (13,2,25,2.1,0),
     # Raised hand and bent arm
     (3,3,26,-2.3519,-5.7571),
     (9,4,25,-0.4653,-0.1514),
@@ -239,12 +243,15 @@ def offset(p,i,guide,r) = sum([weight(p,c,r)*c[i] for c in guide])
 def smooth(t) = t*t*(3-2*t)
 def pin(y) = smooth(max(0,min(1,min(y,48-y)/5)))
 def bend(p,guide,r,d) = (p[0]+offset(p,3,guide,r),p[1]+offset(p,4,guide,r)*pin(p[1]),d*p[2])
-def front(p) = bend(p,front_controls,front_radius,1)
+def ramp(t) = smooth(max(0,min(1,t)))
+# Lower the jaw behind G590's curling tongue without pulling the chest.
+def drop(q) = 2.5*ramp((6-abs(q[0]-22))/4)*ramp((q[1]-15)/6)*ramp((q[2]-8)/6)
+def jaw(q) = (q[0],q[1]+drop(q),q[2])
+def front(p) = jaw(bend(p,front_controls,front_radius,1))
 def rear(p) = bend(p,rear_controls,rear_radius,1)
 # Mirror depth so that the raised upper arm clears the mouth.
 # G591. Curl the free heel back along rows 24 to 32. The foot
 # rises four rows and extends four columns at the end of the bend.
-def ramp(t) = smooth(max(0,min(1,t)))
 def curl(q) = -4*ramp((12-q[0])/6)*ramp((q[1]-24)/8)
 def heel(q) = (q[0]+curl(q),q[1]+curl(q),q[2])
 def profile(p) = heel(bend(p,controls,radius,-1))

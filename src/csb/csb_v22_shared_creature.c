@@ -811,7 +811,7 @@ static unsigned giggler_slot(const DM1ModernCreatureImport *model,
     }
     if (b > r && b > g) return g > 0.45f ? 1 : 0;
     if (g > r) return g > 0.49f ? 5 : 4;
-    if (delta && forward > (delta == 3 ? 0.53f : 1.14f)) return 6;
+    if (delta && forward > (delta == 3 ? 0.53f : 0.77f)) return 6;
     return r > 0.46f ? 3 : 2;
 }
 
@@ -872,7 +872,22 @@ static int giggler_pose_vertex(float *v, const CSB_GigglerGuide *pose, int delta
     float nx = (yy*v[5] + yx*v[6])/det;
     float ny = (xy*v[5] + xx*v[6])/det;
     float nz = xz*nx - yz*ny - v[7];
-    if (delta == 3) {
+    if (delta == 2) {
+        /* Bob jaw() for G590. Drop the chin in front of the chest.
+         * Carry the normal through the vertical shear in scene axes.
+         * nz is still reflected here, as it is for the heel below. */
+        float offset = x + dx - 22;
+        float u = fminf(1, fmaxf(0, (6 - fabsf(offset))/4));
+        float w = fminf(1, fmaxf(0, (row+dy*pin-15)/6));
+        float h = fminf(1, fmaxf(0, (depth-8)/6));
+        float a = u*u*(3-2*u), b = w*w*(3-2*w), c = h*h*(3-2*h);
+        float sx = -copysignf(3.75f*u*(1-u)*b*c, offset);
+        float sy = 2.5f*w*(1-w)*a*c, sz = 2.5f*h*(1-h)*a*b;
+        ny /= 1 + sy;
+        nx += sx*ny;
+        nz -= sz*ny;
+        v[1] -= 2.5f*a*b*c*unit;
+    } else if (delta == 3) {
         /* G591: curl the free heel four rows up and four columns
          * back. Fall off before the knee or the hanging fingers.
          * Carry the normal through this last bend in scene axes. */
@@ -2686,8 +2701,17 @@ static uint8_t giggler_ink(int x, int y)
         float eye = dx*dx + dy*dy;
         if (eye < 1.35f) return 0;
         if (eye < 4.0f) return dy < -0.65f ? 15 : 13;
-        if (fabsf(u) < 4.8f && fabsf(v - 19.1f + 0.04f*u*u) < 0.78f) return 0;
-        if (v >= 19.1f && v < 22 && fabsf(u + 0.45f*(v - 19)) < 0.97f) return 8;
+        /* G590 rows 17..23. The two lip folds part around the
+         * tongue, which narrows and curls to the viewer's left. */
+        float lip = fabsf(u + 0.5f);
+        if (lip < 4.6f && fabsf(v - 18.6f + 0.025f*lip*lip) < 0.63f) return 0;
+        if (v >= 18.5f && v < 19.8f && fabsf(lip-2.5f) < 1.0f) return 0;
+        float t = v - 19.5f;
+        if (t >= 0.4f && t < 4.5f && fabsf(u + 0.2f + 0.14f*t*t) < 1.55f-0.26f*t)
+            return 8;
+        /* Recess the eye sockets and carry the darker brow down
+         * the cheeks. Leave the eye highlights clear of the hide. */
+        if (dy < -1 && eye < 9.0f) return 3;
         return fabsf(u) + 0.5f*fabsf(v-16) < 7 ? 5 : 3;
     }
     static const uint8_t tones[] = {14,4,3,5,6,7};

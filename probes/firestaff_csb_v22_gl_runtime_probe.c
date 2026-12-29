@@ -1299,10 +1299,10 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             printf("CSB Giggler G%d: overlap=%d/%d colors=%04x/%04x hide=%d arms=%d legs=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, bark, arms, leaves);
             if (item == 590) {
-                printf("CSB G590 body=%d/%d white=%d grey=%d black=%d\n",
-                       body_hits, body_union, sclera, silver, dark);
+                printf("CSB G590 body=%d/%d white=%d grey=%d black=%d tongue=%d\n",
+                       body_hits, body_union, sclera, silver, dark, red);
                 if (body_hits*100 < body_union*72 || arms < 88 || leaves < 40 ||
-                    sclera < 6 || silver < 6 || dark < 18) goto done;
+                    sclera < 6 || silver < 6 || dark < 18 || red != 6 || bark < 109) goto done;
             }
             if (item == 591) {
                 printf("CSB G591 body=%d/%d heel=%d wrist=%d\n",

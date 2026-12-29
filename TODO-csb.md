@@ -4511,7 +4511,8 @@ still covers 18 dark positions outside the original hollow.
 ## V2.2 live Giggler verification
 
 Compare G590..592 against matched emulator frames during a live chase.
-Check the G590 knees and tongue, G591 wrist and heel and G592 hanging
+Check whether the new G590 jaw clears the knees and whether the tongue
+remains visible in profile. Check the G591 wrist and heel and G592 hanging
 fingers as C02 turns. The G591 projection still misses 13 of the 39
 heel positions and 21 of 61 wrist positions in the source regions.
 From behind the ear still partly hides the far forearm. The G592

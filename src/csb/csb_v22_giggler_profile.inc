@@ -59,6 +59,8 @@ static const CSB_GigglerGuide giggler_profile_guide = {
     giggler_profile, 52, 169.00000f
 };
 static const CSB_GigglerControl giggler_front[] = {
+    {3, 2, 25, -2.1000f, 0.0000f},
+    {13, 2, 25, 2.1000f, 0.0000f},
     {3, 3, 26, -2.3519f, -5.7571f},
     {9, 4, 25, -0.4653f, -0.1514f},
     {6, 9, 21, -2.3364f, -1.3479f},
@@ -114,7 +116,7 @@ static const CSB_GigglerControl giggler_front[] = {
     {29, 40, -2, -1.0651f, 4.5459f},
 };
 static const CSB_GigglerGuide giggler_front_guide = {
-    giggler_front, 53, 100.00000f
+    giggler_front, 55, 100.00000f
 };
 static const CSB_GigglerControl giggler_rear[] = {
     {1, 3, -23, -3.5590f, 4.0208f},
