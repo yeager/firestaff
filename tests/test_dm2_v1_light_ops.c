@@ -808,6 +808,38 @@ static void test_mode7_flags4_original_media(void)
         uint8_t *record = dm2_v1_record_pool_address_mut(&pools, 0x0e53);
         uint8_t saved[2];
         assert(record);
+        assert(dm2_v1_c_light_class1_flags3_pool_receipt(
+            &dungeon, &pools, &graphics, 3, 13, 9, 0x30, 0x0e53, 0u, &pooled));
+        assert(memcmp(&class1_room, &pooled, sizeof(pooled)) == 0);
+        memcpy(saved, record, sizeof(saved));
+        record[0] = record[1] = 0xffu;
+        assert(!dm2_v1_c_light_class1_flags3_pool_receipt(
+            &dungeon, &pools, &graphics, 3, 13, 9, 0x30, 0x0e53, 0u, &pooled));
+        memcpy(record, saved, sizeof(saved));
+    }
+    {
+        unsigned matched = 0u;
+        for (int map = 0; map < dungeon.level_count; ++map)
+        for (int x = 0; x < dungeon.level_widths[map]; ++x)
+        for (int y = 0; y < dungeon.level_heights[map]; ++y) {
+            DM2_V1_CLightStoneRoomReceipt mounted, pooled;
+            int raw = dm2_v1_dungeon_get_tile_raw(&dungeon, map, x, y);
+            int first = dm2_v1_dungeon_get_first_thing(&dungeon, map, x, y);
+            if (raw != 0x30 || first < 0 || ((first >> 10) & 15) != 2 ||
+                !dm2_v1_dungeon_c_light_class1_text_decoration_receipt(
+                    &dungeon, &graphics, map, x, y, 0u, &mounted)) continue;
+            assert(dm2_v1_c_light_class1_flags3_pool_receipt(
+                &dungeon, &pools, &graphics, map, x, y, raw, first, 0u, &pooled));
+            assert(memcmp(&mounted, &pooled, sizeof(pooled)) == 0);
+            ++matched;
+        }
+        assert(matched > 0u);
+    }
+    {
+        DM2_V1_CLightStoneRoomReceipt pooled;
+        uint8_t *record = dm2_v1_record_pool_address_mut(&pools, 0x0e53);
+        uint8_t saved[2];
+        assert(record);
         assert(dm2_v1_c_light_class1_flags4_pool_receipt(
             &pools, 3, 13, 9, 0x30, 0x0e53, &pooled));
         {

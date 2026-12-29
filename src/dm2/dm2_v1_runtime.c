@@ -4235,7 +4235,11 @@ static int dm2_runtime_mode7_on_node(
         node.prepass = &prepass;
     } else if (source_flags == 3u && raw == 0x30) {
         branch = 28u;
-        if (((unsigned)first >> 10 & 0x0fu) == 3u) {
+        if (dm2_runtime_map_candidate(rt)) {
+            if (!dm2_v1_c_light_class1_flags3_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y,
+                    raw, first, (uint32_t)rt->tick_count, &room)) goto unknown;
+        } else if (((unsigned)first >> 10 & 0x0fu) == 3u) {
             if (!dm2_v1_dungeon_c_light_class1_floor_actuator_receipt(
                     dungeon, loader, map, x, y, &room)) goto unknown;
         } else if (((unsigned)first >> 10 & 0x0fu) == 2u) {
@@ -33949,7 +33953,10 @@ static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
     if (*raw == dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) &&
         *first == dm2_v1_dungeon_get_first_thing(dungeon, map, x, y)) return 1;
     if (simple_empty_allowed == 3 &&
-        ((*raw >> 5) == 2 || ((*raw >> 5) == 5 && ((*first >> 10) & 0x0f) == 1))) {
+        ((*raw >> 5) == 2 ||
+         (*raw == 0x30 && (((*first >> 10) & 0x0f) == 2 ||
+                            ((*first >> 10) & 0x0f) == 3)) ||
+         ((*raw >> 5) == 5 && ((*first >> 10) & 0x0f) == 1))) {
         if (*first == -1) return (*raw >> 5) == 2;
         return rt->record_pools_valid && rt->record_pools.record_graph_complete &&
             dm2_v1_record_pool_address(&rt->record_pools, (int16_t)*first) != NULL;

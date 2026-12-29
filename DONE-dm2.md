@@ -5616,3 +5616,7 @@ Resumed teleporter prepasses now query the saved origin and destination
 tiles and live record pools. The DOS fixture changes each tile temporarily
 and checks the missing-origin and missing-destination results. Four
 focused tests pass. Matched moving-view lighting remains unverified.
+
+The resumed flags-3 class-1 summary now reads actuator and text chains
+from the live pool. The media test compares both summary types against
+mounted receipts and checks rejection of a broken link.
