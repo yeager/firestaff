@@ -1,6 +1,8 @@
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_fmtowns_atlas.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_source_environment.h"
 #include "csb_v1_boot.h"
@@ -30,6 +32,49 @@ static uint8_t *read_bounded(const char *path, size_t *out_size)
     fclose(file);
     *out_size = (size_t)length;
     return bytes;
+}
+
+/* The asset catalogue uses the executable's base colours. In a dungeon,
+ * F0093 replaces registers 9 and 10 before the same indexed image is drawn. */
+static int check_dragon_palette(const uint8_t *graphics, size_t graphics_size,
+                                const uint8_t base[256][3])
+{
+    static const unsigned expected[4][3] = {
+        {386,3481,1990}, {900,5169,2318},
+        {980,4253,1616}, {399,2532,2099}
+    };
+    uint8_t active[256][3], indexed[160*112];
+    uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    for (int light=0; light<=4; light+=4) {
+        memcpy(active,base,sizeof(active));
+        csb_v1_fmtowns_f0093_viewport_palette(active,light,10,11);
+        if (active[9][0]!=(light ? 0 : 32) || active[9][1] || active[9][2] ||
+            active[10][0]!=(light ? 0 : 24) || active[10][1] || active[10][2])
+            return 0;
+        for (int aspect=0; aspect<4; ++aspect) {
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
+            unsigned counts[16]={0};
+            int width=0,height=0;
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,
+                    (uint16_t)(665+aspect),indexed,sizeof(indexed),&receipt) ||
+                !csb_v22_fmtowns_red_dragon_aspect_build(graphics,graphics_size,
+                    (const uint8_t (*)[3])active,(CSB_V22_F31_RedDragonAspect)aspect,
+                    rgba,sizeof(rgba),&width,&height) ||
+                width!=receipt.width || height!=receipt.height) return 0;
+            for (size_t i=0;i<receipt.pixel_count;++i) {
+                unsigned index=indexed[i];
+                if (index>=16 || rgba[4*i+3]!=(index==4 ? 0 : 255)) return 0;
+                ++counts[index];
+                for (int c=0;c<3;++c) {
+                    int expected_channel=(active[index][c]*255+31)/63;
+                    if (abs((int)rgba[4*i+c]-expected_channel)>1) return 0;
+                }
+            }
+            if (counts[8]!=expected[aspect][0] || counts[9]!=expected[aspect][1] ||
+                counts[10]!=expected[aspect][2]) return 0;
+        }
+    }
+    return 1;
 }
 
 int main(int argc, char **argv)
@@ -65,6 +110,7 @@ int main(int argc, char **argv)
             executable, executable_size, 0, palette) ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 3, light3) ||
+        !check_dragon_palette(graphics,graphics_size,(const uint8_t (*)[3])palette) ||
         palette[1][0] != 27 || palette[1][1] != 27 ||
         palette[1][2] != 27 ||
         light3[7][0] != 0 || light3[7][1] != 0 ||
