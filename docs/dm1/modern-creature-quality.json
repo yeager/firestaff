@@ -285,8 +285,8 @@
     "kind": "creature",
     "criteria": {
       "geometry": {
-        "score": 8,
-        "evidence": "A hollow shroud lifts two clawed arms. The lower contours nearly vanish."
+        "score": 9,
+        "evidence": "Two separated strokes form a second curl inside the open shroud. The lower ribs now carry more depth but remain thin in profile."
       },
       "materials": {
         "score": 7,
@@ -294,19 +294,19 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "16 joint nodes. Blender peak error 6e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 9.53%, 11.28% and 37.70%."
+        "evidence": "16 joint nodes. Blender peak error 6e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 9.37%, 11.04% and 36.26%."
       },
       "source": {
         "score": 8,
         "evidence": "Tripo import with Bob edits. PC34 map 3, light 0, D1. Native records G607, G608."
       },
       "detail": {
-        "score": 8,
-        "evidence": "Separate fingers and eye rims resolve. Sparse wisps omit the dotted interior."
+        "score": 9,
+        "evidence": "The split curl, articulated fingertips and bright eye rims resolve. Scattered interior dots remain sparse."
       },
       "reference": {
         "score": 7,
-        "evidence": "Normalized mask IoU in native record order 35.6%, 25.2%, mean 30.4%. The raised claws and eyes align visually. One-pixel trails give poor mask overlap."
+        "evidence": "Normalized mask IoU for G607 and G608 was 35.7% and 26.2%, mean 31.0%. The claw lift and broken inner curl read, but one-pixel trails overlap poorly. Side and rear are inferred."
       },
       "photorealism": {
         "score": 2,
@@ -504,7 +504,7 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "11 joint nodes. Blender peak error 5.52e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 10.01%, 10.00% and 34.07%."
+        "evidence": "11 joint nodes. Blender peak error 4.77e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 10.00%, 9.99% and 34.07%."
       },
       "source": {
         "score": 9,
@@ -516,7 +516,7 @@
       },
       "reference": {
         "score": 12,
-        "evidence": "Normalized mask IoU in native record order 93.1%, 81.4%, 92.7%, 65.1%, mean 83.1%. Rest contours closely follow three views. G630 has a wider irregular aura."
+        "evidence": "Normalized mask IoU in native record order 93.1%, 83.2%, 92.7%, 65.1%, mean 83.5%. The waist projects forward above the flared hem in G628. G630 has a wider irregular aura."
       },
       "photorealism": {
         "score": 5,

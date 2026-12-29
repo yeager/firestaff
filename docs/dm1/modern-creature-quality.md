@@ -1,10 +1,10 @@
 # DM1 Modern creature quality review
 
 The [27 assessments](modern-creature-quality.json) describe the native
-meshes, including the [Mummy revision](tripo-creature-import.md#mummy-multiview-fit)
-and [Demon fit](tripo-creature-import.md#native-demon-proportion-fit).
-All 86 independent PC 3.4 records were inspected beside isolated CPU
-projections. Scores are a review of this revision.
+meshes, including the [Mummy revision](tripo-creature-import.md#mummy-multiview-fit),
+[Demon fit](tripo-creature-import.md#native-demon-proportion-fit),
+[Ghost](#ghost) and [Vexirk](#vexirk). All 86 independent PC 3.4 records
+were inspected beside isolated CPU projections. Scores are a review of this revision.
 Re-evaluate affected rows after geometry, material, animation or camera
 changes. No model demonstrated photorealism.
 
@@ -99,3 +99,60 @@ The source art, private diagnostic images and generator inputs stay
 outside version control. The measures describe the native game models.
 The editable GLBs omit runtime textures, active palette overrides and
 some directional forms.
+
+## Ghost
+
+The [editable shroud](../../assets-v2/creatures/modern3d/bob/details/08-ghost.pipe)
+retains the [Tripo eye shells](tripo-creature-import.md#ghost-id-8)
+and eight independently controlled fingers. Two short strokes now trace
+the inner curl in G607 and sweep right during G608. The thicker ribs
+keep the previous centre lines. Moving the entire tail in a trial
+misaligned the outline, reducing isolated overlap to 20.4% and 17.7%.
+
+| CPU mask | G607 front | G608 attack |
+| --- | ---: | ---: |
+| Previous | 35.6% | 25.2% |
+| Fitted | 35.7% | 26.2% |
+
+The normalized mask's bottom 72 rows gained visible structure, from
+353 to 511 occupied pixels at rest and 275 to 450 on attack. This
+counts coverage only. The transparent interior still lacks many isolated
+source dots. The side and rear were inspected for continuity, but PC34
+has no independent references for those views. The focused real-media
+map 3 check covered both reflections at D1–D3. At D1, the 4× projection
+covered 398.8–399.0 source pixel equivalents at rest and 533.7–533.9 on
+attack, against 388 and 502 source pixels. The cast remains more solid
+than its reference. The mesh retains 1,509 vertices and 16 joints.
+
+## Vexirk
+
+The private Tripo trial (SHA-256
+`fdc2c7995d433afbca9929413d7c65238de385b073f9e045e3facfa2f7b6fc18`)
+was reduced from 1,677,014 to 4,998 triangles for local inspection.
+Excluding four detached corner fragments left 4,860 triangles.
+Using the [Demon orthographic method](tripo-creature-import.md#demon-multiview-trial-declined)
+with cameras +X, −Z and −X for the trial produced these mask overlaps.
+
+| Orthographic mask | G627 | G628 | G629 |
+| --- | ---: | ---: | ---: |
+| Previous native | 91.8% | 81.3% | 92.7% |
+| Reduced trial | 51.2% | 93.8% | 51.1% |
+| Largest component | 89.4% | 94.6% | 90.0% |
+
+The trial's palms merge into the sleeves and the face loses its blue
+eyes. Cyan flecks remain on the robe. It lacks a rig and a G630 pose.
+The G628 profile informed [Bob robe depth](../../assets-v2/creatures/modern3d/bob/14-vexirk.pipe)
+only. A narrower hood cost 0.5 percentage points in the CPU rear view,
+so the original hood remains. The fit carries the sash forward with the
+waist and flares the third ring of the train behind the grounded hem.
+At rest, 424 vertices changed depth. All horizontal and vertical
+coordinates, both contact rings, triangle order and 11 controls remain.
+
+| CPU mask | G627 front | G628 profile | G629 rear | G630 attack |
+| --- | ---: | ---: | ---: | ---: |
+| Previous | 93.1% | 81.4% | 92.7% | 65.1% |
+| Fitted | 93.1% | 83.2% | 92.7% | 65.1% |
+
+The profile improvement leaves the rounded reference score unchanged.
+The attack arcs remain narrower than the source. Neither fit establishes
+photorealistic cloth or volumetric light scattering.
