@@ -102,6 +102,36 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1642, F0115:5321-5346,5356-5359
+     * and DUNGEON.C G0243:709 select G631-634. In worm_front.pipe
+     * and worm_strike.pipe the fork rises above the jaw. G633 reverses
+     * this layout (worm_rear.pipe), so finish bending below the jaw.
+     * Use the same lateral basis as motion_skeleton for G632 profiles. */
+    if (type==15) {
+        const float sway=phase*(state==1 ? .055f*locomotion : state==2 ? .03f : .018f);
+        if (sway==0) return 1;
+        /* Tooth atlas vertices span up to .661 in profile and .554
+         * in the strike, and start above .548 from behind. */
+        const float base=dir==0 ? .12f : (dir&1) ? .67f : .56f;
+        const float span=(dir&1) ? .23f : .30f;
+        const int axis=(dir&1) ? 2 : 0;
+        const float shift=(dir==0 || dir==1) ? -sway : sway;
+        for (size_t i=0;i<n;++i) {
+            float *q=v+8*i;
+            const float t=((q[1]-origin[1])/height-base)/span;
+            if (t<=0) continue;
+            if (t>=1) {
+                q[axis]+=height*shift;
+                continue;
+            }
+            q[axis]+=height*shift*t*t*(3-2*t);
+            /* Inverse transpose of the lateral smoothstep shear. */
+            q[6]-=q[5+axis]*shift*6*t*(1-t)/span;
+            float length=sqrtf(q[5]*q[5]+q[6]*q[6]+q[7]*q[7]);
+            if (length>0) for (int k=5;k<8;++k) q[k]/=length;
+        }
+        return 1;
+    }
     /* ReDMCSB DUNVIEW.C G0219:1647 and F0115:5315-5334 select
      * G651/G652. Infer a pulse from 20-water-elemental.pipe's narrowing
      * rim and rising jets. Keep the lowest tenth fixed in either pose. */

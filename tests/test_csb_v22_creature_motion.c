@@ -10,6 +10,57 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_worm(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    for (int dir=0;dir<4;++dir) for (int state=0;state<3;++state) {
+        if (state==2 && dir!=2) continue;
+        int n;
+        assert(csb_v22_shared_creature_build(15,dir,state==2,bind,capacity,&n));
+        float height=0;
+        for (int i=0;i<n;++i) {
+            height=fmaxf(height,bind[8*i+1]);
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        }
+        int peak=state==1 ? 4 : 8;
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,15,dir,state,1,0)==1);
+        assert(!memcmp(bind,moved,n*8*sizeof(float)));
+        if (state==1) {
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,15,dir,state,0,peak)==1);
+            assert(!memcmp(bind,moved,n*8*sizeof(float)));
+        }
+        for (int sign=-1;sign<=1;sign+=2) {
+            int fixed=0, tip=0, bend=0, teeth=0;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,15,dir,state,1,
+                                                sign>0 ? peak : 3*peak)==1);
+            for (int i=0;i<n;++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                float h=(a[1]-origin[1])/height;
+                int tooth=a[3]>=.75f;
+                teeth+=tooth;
+                if ((tooth && dir!=0) || h<(dir==0 ? .11f : .54f)) {
+                    assert(!memcmp(a,b,8*sizeof(float)));
+                    ++fixed;
+                }
+                if ((tooth && dir==0) || h>(dir==0 ? .43f : .91f)) {
+                    float lateral=(dir&1) ? a[2]-b[2] : b[0]-a[0];
+                    if (dir==0 || dir==3) lateral=-lateral;
+                    float amount=state==1 ? .055f : state==2 ? .03f : .018f;
+                    assert(fabsf(sign*lateral-amount*height)<.00001f);
+                    assert(a[(dir&1) ? 0 : 2]==b[(dir&1) ? 0 : 2]);
+                    assert(!memcmp(a+5,b+5,3*sizeof(float)));
+                    ++tip;
+                }
+                if (fabsf(a[6]-b[6])>.001f) ++bend;
+                assert(a[1]==b[1] && a[3]==b[3] && a[4]==b[4]);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+            }
+            assert(fixed && tip && bend && teeth);
+        }
+    }
+}
+
 static void check_water(const float origin[3])
 {
     enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
@@ -274,6 +325,7 @@ int main(void)
     float a[24],b[24];
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
+    check_worm(origin);
     check_water(origin);
     check_scorpion_walk(origin);
     check_rockpile_motion(origin);

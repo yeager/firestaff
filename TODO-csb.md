@@ -1,3 +1,10 @@
+## CSB Modern C15 live motion review
+
+Check the raised fork through G632 reflections and the transition to
+the elevated rear jaw in G633. Watch the lower coil during square
+changes and compare G634 recovery in a natural encounter. Check the
+animated silhouette at peak sway against the original sprite bounds.
+
 ## CSB Modern C07 motion review
 
 Check the eye and arc attachments against the fixed timber in natural

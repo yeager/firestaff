@@ -1,3 +1,17 @@
+## CSB Modern C15 coil motion
+
+C15 now bends above its floor contact. The teeth stay fixed in G631,
+G632 and G634 and translate together above the bend in G633. The
+curves are Modern choices based on the Bob poses and measured tooth
+heights. Astra reviewed the code and identified the rear jaw reversal.
+Strict Bob export reproduced all three coil tables byte for byte.
+
+The focused motion test covers both extrema, neutral ticks, zero walk
+weight, UVs, normals and tooth positions on the shared mesh. F31E/J
+offscreen GL probes use controlled group changes and check G631–634
+projection at rest. These checks do not establish native animation
+timing or visual continuity in live play.
+
 ## CSB Modern C20 Water Elemental pulse
 
 The upper wash and jets narrow as they rise, with a fixed lower tenth
