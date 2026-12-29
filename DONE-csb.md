@@ -22938,3 +22938,18 @@ insertion failure. Both editions fail the positive case against the
 previous runtime. The full local accumulator passes. The fixture controls
 the carried item and approach; natural theft, fixed drops, longer chains
 and occupied destinations remain open.
+
+## CSB F0267 excluded group two carried-object drops
+
+GROUP.C F0188 saves the next Slot link before randomizing and placing
+each carried object. The bounded off-party excluded-group route now
+accepts two distinct flat C05–C08 or C10 objects, preserving their
+placement order and source RNG draws. Longer and cyclic chains remain
+guarded, as do fixed drops and occupied targets.
+
+The focused original F31E/J MINI check verifies both dropped cells,
+list order, RNG, group deletion and event retirement. It also checks
+cyclic and three-object rejection and the existing late-insertion
+rollback case. The previous runtime fails the two-object case in both
+editions. The full local accumulator passes. Ownership and the approach
+are controlled; natural theft and teleporter timing remain unverified.

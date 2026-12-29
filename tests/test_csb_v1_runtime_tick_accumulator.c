@@ -31670,16 +31670,16 @@ static int test_original_f0267_excluded_slot(const char *path)
     if (hash != (size == 42776 ? UINT32_C(0x494999c9) : UINT32_C(0x284799d1))) {
         free(bytes); return 1;
     }
-    for (int scenario = 0; scenario < 3; ++scenario) {
+    for (int scenario = 0; scenario < 6; ++scenario) {
         CSB_V1_DungeonData d = {0};
         CSB_V1_RuntimeProfile p;
         CSB_V1_F0175GroupThingReceiptPc34 group;
         CSB_V1_F0252F0266GroupMoveTransactionReceiptPc34 receipt;
         struct DM1_DispatchRecord_V1 move = {0};
         struct DM1_Event_V1 event = {0};
-        uint16_t slot = THING_NONE;
+        uint16_t slot = THING_NONE, slot2 = THING_NONE, slot3 = THING_NONE;
         const uint8_t *sample = NULL;
-        uint8_t *object = NULL;
+        uint8_t *object = NULL, *object2 = NULL, *object3 = NULL;
         int object_size = 0, ok = 0;
         uint32_t expected_seed = 6;
         if (csb_v1_dungeon_load_source_bytes(&d, bytes + 10092,
@@ -31705,11 +31705,22 @@ static int test_original_f0267_excluded_slot(const char *path)
             if (!record || kind != 5 || n < 4) continue;
             if (test_get_le16(record, 0) == THING_NONE) {
                 if (!object) { object = (uint8_t *)record; slot = thing; object_size = n; }
+                else if (!object2) { object2 = (uint8_t *)record; slot2 = thing; }
+                else if (!object3) { object3 = (uint8_t *)record; slot3 = thing; }
             } else if (!sample) sample = record;
         }
         if (!sample || !object || object_size != 4) goto cleanup_slot;
         memcpy(object, sample, (size_t)object_size);
         test_put_le16(object, 0, scenario == 1 ? group.group_thing : THING_ENDOFLIST);
+        if (scenario >= 3) {
+            if (!object2 || !object3) goto cleanup_slot;
+            memcpy(object2, sample, (size_t)object_size);
+            memcpy(object3, sample, (size_t)object_size);
+            test_put_le16(object, 0, slot2);
+            test_put_le16(object2, 0, scenario == 4 ? slot :
+                scenario == 5 ? slot3 : THING_ENDOFLIST);
+            test_put_le16(object3, 0, THING_ENDOFLIST);
+        }
         test_put_le16(d.raw_data, group.group_record_offset + 2, slot);
         if (scenario == 2) {
             /* Corrupt only the destination column insertion index. The
@@ -31733,19 +31744,26 @@ static int test_original_f0267_excluded_slot(const char *path)
         if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
             !csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(&p, &move, &receipt) ||
             !receipt.committed) goto cleanup_profile;
-        if (scenario != 0) {
+        if (scenario == 1 || scenario == 2 || scenario >= 4) {
             ok = !receipt.group_destroyed_by_consequence &&
                 csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)csb_v1_dungeon_get_first_thing(&d, 0, 6, 30)) == group.group_thing &&
                 csb_v1_dungeon_get_first_thing(&d, 3, 2, 18) < 0 &&
-                test_get_le16(object, 0) == (scenario == 1 ? group.group_thing : THING_ENDOFLIST) &&
+                test_get_le16(object, 0) == (scenario == 1 ? group.group_thing :
+                    scenario >= 4 ? slot2 : THING_ENDOFLIST) &&
+                (scenario < 4 || test_get_le16(object2, 0) ==
+                    (scenario == 4 ? slot : slot3)) &&
                 test_get_le16(d.raw_data, group.group_record_offset + 2) == slot &&
                 p.csbwin_random_seed == 6;
         } else {
             int cell = test_source_random(&expected_seed, 4);
             uint16_t dropped = (uint16_t)(slot | ((unsigned)cell << 14));
+            uint16_t next = THING_ENDOFLIST;
+            if (scenario == 3)
+                next = (uint16_t)(slot2 | ((unsigned)test_source_random(&expected_seed, 4) << 14));
             ok = receipt.group_destroyed_by_consequence &&
                 csb_v1_dungeon_get_first_thing(&d, 3, 2, 18) == dropped &&
-                test_get_le16(object, 0) == THING_ENDOFLIST &&
+                test_get_le16(object, 0) == next &&
+                (scenario != 3 || test_get_le16(object2, 0) == THING_ENDOFLIST) &&
                 test_get_le16(d.raw_data, group.group_record_offset) == THING_NONE &&
                 test_get_le16(d.raw_data, group.group_record_offset + 6) == 0 &&
                 p.csbwin_random_seed == expected_seed && p.timeline_queue.eventCount == 0;
@@ -31759,7 +31777,7 @@ cleanup_slot:
         if (!ok) { fprintf(stderr, "F0267 slot case %d failed (%ld bytes)\n", scenario, size); failed = 1; }
     }
     free(bytes);
-    if (!failed) puts("F31 F0267 excluded group single-slot drop and malformed guard passed.");
+    if (!failed) puts("F31 F0267 excluded group flat-slot drops and malformed guards passed.");
     return failed;
 }
 

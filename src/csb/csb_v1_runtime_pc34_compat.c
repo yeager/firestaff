@@ -8789,7 +8789,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         /* MOVESENS.C F0267 checks F0139 after resolving the chain.
          * Bound this case to an off-party, single-hop C01 with an empty
          * corridor on both ends and a C04 without fixed drops. A single
-         * flat carried object can be dropped by F0188 before F0189;
+         * flat carried objects can be dropped by F0188 before F0189;
          * unsupported ownership and chains remain on the guarded path. */
         if (chain_guard == 0 && !self_target && source_level == current_map_index &&
             source_level >= 0 && source_level != profile->current_level &&
@@ -15265,7 +15265,8 @@ static void csb_v1_runtime_end_f0190_death_transaction(
 /* MOVESENS.C F0267:657-662 calls GROUP.C F0188 on the destination
  * map before returning to the source for F0189. The admitted destination
  * is an empty off-party corridor, and the group has no fixed drops. Limit
- * this path to one flat owned object; other chains need separate evidence.
+ * this path to at most two flat owned objects; other chains need separate
+ * evidence. F0188 saves each next link before placing the current object.
  * The destination map is not the party map, so F0064's deferred sound
  * request is discarded. Roll back both object placement and RNG on failure. */
 static int csb_v1_runtime_discard_excluded_group_with_slot(
@@ -15278,17 +15279,23 @@ static int csb_v1_runtime_discard_excluded_group_with_slot(
     CSB_V1_F0190DeathTransactionPc34 transaction;
     struct RngState_Compat rng;
     uint8_t *group;
-    const uint8_t *object;
-    uint16_t slot;
-    int type, size;
+    uint16_t slot, seen[2];
+    int type, size, count = 0;
     group = csb_v1_runtime_mutable_thing_record(dungeon, group_thing, &type, &size);
     if (!group || type != THING_TYPE_GROUP || size < 16) return 0;
     slot = csb_v1_runtime_read_u16(group + 2);
-    object = csb_v1_dungeon_get_thing_record(dungeon, slot, &type, NULL, &size);
-    if (!object || size < 4 ||
-        !((type >= 5 && type <= 8) || type == 10) ||
-        csb_v1_runtime_read_u16(object) != THING_ENDOFLIST ||
-        !profile->csbwin_random_seed_valid ||
+    while (slot != THING_ENDOFLIST) {
+        const uint8_t *object;
+        if (count >= 2 || slot == THING_NONE) return 0;
+        for (int i = 0; i < count; ++i)
+            if ((seen[i] & 0x3fffu) == (slot & 0x3fffu)) return 0;
+        seen[count++] = slot;
+        object = csb_v1_dungeon_get_thing_record(dungeon, slot, &type, NULL, &size);
+        if (!object || size < 4 || !((type >= 5 && type <= 8) || type == 10))
+            return 0;
+        slot = csb_v1_runtime_read_u16(object);
+    }
+    if (!count || !profile->csbwin_random_seed_valid ||
         !csb_v1_runtime_begin_f0190_death_transaction(profile, dungeon, &transaction))
         return 0;
     rng.seed = profile->csbwin_random_seed;
