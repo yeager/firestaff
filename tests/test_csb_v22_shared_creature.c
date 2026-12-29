@@ -1821,6 +1821,15 @@ int main(void)
         memcpy(active, palette, sizeof(palette));
         csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
         assert(csb_v22_red_dragon_material(active, material, material+size, size));
+        /* G668 attack UVs near the fork. The shaded cleft, lobe
+         * and crest retain the order of F31 inks 12, 1 and 2. */
+        const uint8_t *tongue = material + 4u*(530u*CSB_V22_DRAGON_WIDTH +
+                                               CSB_V22_DRAGON_WIDTH*5/8);
+        for (int c = 0; c < 3; ++c) {
+            assert(tongue[c] >= 54 && tongue[c] <= 56);
+            assert(tongue[4*97+c] >= 81 && tongue[4*97+c] <= 83);
+            assert(tongue[4*60+c] >= 108 && tongue[4*60+c] <= 110);
+        }
         int relief = 0, roughness = 0, iris = 0, keratin = 0, flecks = 0;
         int steep = 0, matte = 0;
         for (int y = 0; y < CSB_V22_DRAGON_HEIGHT; ++y)

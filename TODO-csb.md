@@ -4525,9 +4525,9 @@ Review the new G665 shoulder and wrist joins during turns. Inspect
 the 15 triangles outside the rib cage whose averaged normals face
 away from the triangle normal, including the tail cap.
 Check the G668 tail and tongue as the mouth opens during a real
-fireball cast. The controlled pose still loses some yellow eye
-samples, the tongue looks pale under frontal light and there is no
-matched attack emulator frame. Check the raised G666 forefoot,
+fireball cast. Compare the shaded tongue across light levels and check
+the small G665 differences from the shared atlas. The controlled pose
+still loses some yellow eye samples. Check the raised G666 forefoot,
 the G667 rear claws and the eye just visible beyond the rear shoulder.
 
 Verify the centred Modern dragon in a natural encounter against a

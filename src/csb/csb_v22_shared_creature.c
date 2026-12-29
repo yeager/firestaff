@@ -4089,7 +4089,9 @@ int csb_v22_red_dragon_material(const uint8_t palette[16][3],
                 for (int c = 0; c < 3; ++c) {
                     float lobe = palette[1][c]*(1-light)+palette[2][c]*light;
                     float grey = groove*lobe+(1-groove)*palette[12][c];
-                    rgba[dst+c] = (uint8_t)(grey*(255.0f/63.0f)+0.5f);
+                    /* Modern mouth shadow under frontal lighting. Keep
+                     * the G668 ink ratios through the cleft and tip. */
+                    rgba[dst+c] = (uint8_t)(0.75f*grey*(255.0f/63.0f)+0.5f);
                 }
                 detail[dst+3] = 174;
             } else if (band == 3) {

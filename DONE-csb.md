@@ -1,3 +1,22 @@
+## CSB Modern C24 attack tongue shading
+
+The existing F31E Tsugaru frame 5 and Modern pose 3 in the private
+csb-live-motion-review/comparison.png show a pale Modern tongue.
+In both G668 map 9 references, columns 57–63 and rows 46–63 contain
+26 samples at grey 72, 62 at 109, 33 at 145 and five black samples.
+The nonblack mean is 110.9. Bob strict evaluation of dragon_tongue.pipe
+reported a watertight 99-face loft with volume 1042. Geometry is unchanged.
+
+Modern applies 0.75 mouth shading to the blend of inks 12, 1 and 2.
+This factor is an artistic choice. Original palettes are unchanged.
+The shared creature regression failed on the previous material and
+passed with the shaded cleft, lobe and crest. Both original-media
+F31E/J GL probes passed on AMD radeonsi. In the controlled 640×400
+attack captures, mean green at x314–336, y227–260 fell from 143.1 to
+112.0. The sample areas and lighting differ from the sprite. The
+shared atlas also changed 35 resting pixels per edition by at most
+13 channel levels. These probes do not establish live encounter parity.
+
 ## CSB Modern C19 Materializer / Zytaz motion
 
 ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321–5334,5465–5468

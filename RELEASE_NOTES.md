@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Red Dragon’s tongue appears darker inside its open mouth, making it easier to distinguish from the fangs.
+
 - In CSB Modern, the Zytaz now hovers and lunges with trailing folds while its cowl and eye move together.
 
 - In CSB Modern, the Slime Devil now breathes, rocks and lunges while its base stays planted and its horns and skin follow the body.
