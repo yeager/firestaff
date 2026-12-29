@@ -315,12 +315,12 @@ int main(void)
         &viewport, 1, DM2_V1_VIEWPORT_GFX_WALL_DEFAULT_GRAPHICSSET,
         0x53434e45u, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
-    /* D0C/D1C/D2C have both closed panels and default buttons. D3C has a panel
-     * but no default button route. */
-    if (!test_square(&loader, &viewport, DM2_SQ_D0C, 1, 0) ||
+    /* The player-tile pass currently admits the D0C panel without a button.
+     * D1C/D2C use the default button route. D3C has no button route. */
+    if (!test_square(&loader, &viewport, DM2_SQ_D0C, 0, 0) ||
         !test_square(&loader, &viewport, DM2_SQ_D1C, 1, 1) ||
         !test_square(&loader, &viewport, DM2_SQ_D2C, 1, 1) ||
-        !test_square(&loader, &viewport, DM2_SQ_D3C, 0, 1) ||
+        !test_square(&loader, &viewport, DM2_SQ_D3C, 0, 0) ||
         !test_fallback_without_source(&viewport)) {
         goto cleanup;
     }

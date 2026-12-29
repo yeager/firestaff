@@ -22752,65 +22752,48 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         if (portrait_count != viewport.asset_hud_portrait_drawn_count)
             viewport_gdat_evidence_complete = 0;
     }
-    if (viewport.asset_door_panel_drawn_count > 0 &&
-        g_dm2_last_door_render.panel_gdat_index != 0) {
-        dm2_runtime_add_viewport_asset_evidence(
-            &g_dm2_frame_ownership,
-            g_dm2_last_door_render.panel_gdat_index);
-    }
-    if (viewport.asset_door_panel_drawn_count > 0) {
-        if (g_dm2_last_door_render.panel_gdat_index == 0)
+    if (viewport.asset_door_panel_drawn_count > 0 ||
+        viewport.asset_door_frame_drawn_count > 0 ||
+        viewport.asset_door_overlay_drawn_count > 0 ||
+        viewport.asset_door_button_drawn_count > 0) {
+        const DM2_V1_GdatDoorOverlayM11CommandPlan *plan =
+            viewport.gdat_door_overlay_material_plan;
+        /* DRAW_DOOR can paint several doors in one frame. The last-door
+         * diagnostic cannot prove the other doors' jambs or panels. Bind
+         * evidence to every command in the consumed frame-owned plan. */
+        if (!plan || !plan->valid || !plan->command_hash ||
+            viewport.gdat_door_overlay_material_plan_consumed_count !=
+                plan->command_count) {
             viewport_gdat_evidence_complete = 0;
-    }
-    if (g_dm2_last_door_render.ornate_asset_drawn &&
-        g_dm2_last_door_render.ornate_gdat_index != 0) {
-        /* skproject DRAW_DOOR renders the Door::OrnateIndex() overlay from
-         * GDAT_CATEGORY_DOOR_GFX after the decoded base panel. */
-        dm2_runtime_add_viewport_asset_evidence(
-            &g_dm2_frame_ownership,
-            g_dm2_last_door_render.ornate_gdat_index);
-    }
-    if (g_dm2_last_door_render.ornate_asset_drawn) {
-        if (g_dm2_last_door_render.ornate_gdat_index == 0)
-            viewport_gdat_evidence_complete = 0;
-    }
-    if (g_dm2_last_door_render.destroyed_mask_asset_drawn &&
-        g_dm2_last_door_render.destroyed_mask_gdat_index != 0) {
-        /* skproject DRAW_DOOR overlays the destroyed-door mask only after
-         * the matching GDAT image has reached the viewport blitter. */
-        dm2_runtime_add_viewport_asset_evidence(
-            &g_dm2_frame_ownership,
-            g_dm2_last_door_render.destroyed_mask_gdat_index);
-    }
-    if (g_dm2_last_door_render.destroyed_mask_asset_drawn) {
-        if (g_dm2_last_door_render.destroyed_mask_gdat_index == 0)
-            viewport_gdat_evidence_complete = 0;
-    }
-    if (viewport.asset_door_frame_drawn_count > 0) {
-        int frame_indices[3] = {
-            g_dm2_last_door_render.frame_gdat_index,
-            g_dm2_last_door_render.side_frame_gdat_index[0],
-            g_dm2_last_door_render.side_frame_gdat_index[1]
-        };
-        int frame_evidence_count = 0;
-        for (int i = 0; i < 3 &&
-             frame_evidence_count < viewport.asset_door_frame_drawn_count;
-             ++i) {
-            if (frame_indices[i] == 0) continue;
-            dm2_runtime_add_viewport_asset_evidence(
-                &g_dm2_frame_ownership, frame_indices[i]);
-            ++frame_evidence_count;
+        } else {
+            for (int i = 0; i < plan->command_count; ++i) {
+                const DM2_V1_GdatDoorOverlayM11Command *c = &plan->commands[i];
+                int claim = dm2_runtime_claim_viewport_asset_evidence(c->gdat_index);
+                if (claim == 0) continue;
+                if (claim < 0 || !c->material_source_bytes ||
+                    !c->material_source_byte_count ||
+                    c->material_source_byte_count > UINT32_MAX ||
+                    !c->pixels || !c->width || !c->height ||
+                    !c->material_receipt_hash || !c->raw_hash || !c->decoded_hash ||
+                    c->raw_hash != dm2_runtime_viewport_evidence_hash_bytes(
+                        c->material_source_bytes, c->material_source_byte_count) ||
+                    c->decoded_hash != dm2_runtime_viewport_evidence_hash_bytes(
+                        c->pixels, (size_t)c->width * c->height)) {
+                    viewport_gdat_evidence_complete = 0;
+                    continue;
+                }
+                g_dm2_frame_ownership.viewport_raw_gdat_hash =
+                    g_dm2_frame_ownership.viewport_raw_gdat_hash * 33u + c->raw_hash;
+                g_dm2_frame_ownership.viewport_raw_gdat_byte_count +=
+                    (uint32_t)c->material_source_byte_count;
+                g_dm2_frame_ownership.viewport_decoded_gdat_hash =
+                    g_dm2_frame_ownership.viewport_decoded_gdat_hash * 33u + c->decoded_hash;
+                g_dm2_frame_ownership.viewport_decoded_gdat_pixel_count +=
+                    (uint32_t)c->width * c->height;
+                ++g_dm2_frame_ownership.viewport_raw_gdat_asset_count;
+                ++g_dm2_frame_ownership.viewport_decoded_gdat_asset_count;
+            }
         }
-        if (frame_evidence_count != viewport.asset_door_frame_drawn_count)
-            viewport_gdat_evidence_complete = 0;
-    }
-    if (viewport.asset_door_button_drawn_count > 0) {
-        if (viewport.asset_door_button_drawn_count != 1 ||
-            g_dm2_last_door_render.button_gdat_index == 0)
-            viewport_gdat_evidence_complete = 0;
-        else dm2_runtime_add_viewport_asset_evidence(
-            &g_dm2_frame_ownership,
-            g_dm2_last_door_render.button_gdat_index);
     }
     if (creature_material_plan_consumed) {
         for (int i = 0; i < viewport.creature_material_drawn_count; ++i) {

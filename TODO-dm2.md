@@ -6168,5 +6168,9 @@ transactions are covered; other actuator and creature interactions remain open.
 
 Compare lateral D1–D3 doors, moving views and overlapping objects against
 matched DOS emulator captures. The source-table and local GDAT binding tests
-cover panel and jamb selection, but exact top-frame placement and same-pass
-occlusion remain unverified.
+cover panel and jamb selection and overlapping jamb pixels. Compare complete
+frame placement and same-pass occlusion with matched DOS emulator captures.
+Trace the player-tile DRAW_DOOR call separately. Its initial
+DRAW_DOOR_FRAMES(flags=6) precedes the panel, and the current player-tile
+route suppresses its frame and button. Verify source flag combinations
+and button admission before changing that special pass.

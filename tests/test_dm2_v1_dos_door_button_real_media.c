@@ -645,6 +645,20 @@ static int verify_missing_key(const char *archive)
         int result = dm2_v1_runtime_render_frame((dir + 2) & 3, x + dx[dir], y + dy[dir],
                                                  frame, 320, 320, 200);
         if (result != 0) { fprintf(stderr, "render result=%d\n", result); goto done; }
+        {
+            DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+            DM2_V1_ViewportM11FrameReceipt receipt = {0};
+            if (!dm2_v1_runtime_last_frame_ownership(&ownership) ||
+                !dm2_v1_runtime_last_m11_frame_receipt(&receipt) ||
+                !ownership.real_gdat_evidence_valid ||
+                !receipt.door_material_plan_consumed ||
+                receipt.door_material_plan_command_count <= 0) {
+                fprintf(stderr, "FAIL: door evidence valid=%d consumed=%d commands=%d\n",
+                        ownership.real_gdat_evidence_valid, receipt.door_material_plan_consumed,
+                        receipt.door_material_plan_command_count);
+                goto done;
+            }
+        }
     }
     for (int py = 0; py < 200 && !ok; ++py)
         for (int px = 0; px < 320 && !ok; ++px) {

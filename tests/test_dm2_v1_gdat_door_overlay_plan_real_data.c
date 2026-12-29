@@ -448,11 +448,11 @@ int main(void)
             dm2_v1_viewport_set_gdat_door_overlay_material_plan(
                 &viewport, &split_distance_plan);
             dm2_v1_render_doors(&viewport);
-            /* The hand-built plan omits the side frames required by the live
-             * viewport. The transaction must stop before drawing the panel. */
+            /* The hand-built plan omits required jamb receipts. Preflight
+             * must reject it before the source-ordered panel is painted. */
             if (fallback_fetches || viewport.asset_door_panel_drawn_count != 0 ||
                 viewport.asset_door_frame_drawn_count != 0 ||
-                viewport.gdat_door_overlay_material_plan_consumed_count != 2 ||
+                viewport.gdat_door_overlay_material_plan_consumed_count != 3 ||
                 viewport.last_door_panel_asset_blit_valid ||
                 (viewport.blocked_material_mask &
                  DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR) == 0u) {
@@ -603,6 +603,49 @@ int main(void)
             !viewport.asset_door_panel_drawn_count) {
             dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
             goto fail;
+        }
+        {
+            int overlap = 0;
+            for (int j = 0; j < commands.command_count; ++j) {
+                const DM2_V1_GdatDoorOverlayM11Command *frame = &commands.commands[j];
+                if (frame->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT &&
+                    frame->kind != DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) continue;
+                for (int y = 0; y < frame->rect_height; ++y)
+                for (int x = 0; x < frame->rect_width; ++x) {
+                    int dx = frame->rect_x + x, dy = frame->rect_y + y;
+                    int sx = frame->source_x +
+                        (frame->mirror_flip ? frame->source_width - 1 - x : x);
+                    uint8_t raw;
+                    if (dx < 0 || dy < 0 || dx >= DM2_VP_WIDTH ||
+                        dy >= DM2_VP_HEIGHT || sx < 0 || sx >= frame->width ||
+                        frame->source_y + y >= frame->height) continue;
+                    raw = frame->pixels[(frame->source_y + y) * frame->width + sx];
+                    if (raw == (uint8_t)viewport.gdat_scene_colorkey) continue;
+                    for (int k = 0; k < commands.command_count; ++k) {
+                        const DM2_V1_GdatDoorOverlayM11Command *panel = &commands.commands[k];
+                        int px = dx - panel->rect_x, py = dy - panel->rect_y;
+                        uint8_t panel_raw, expected, underneath;
+                        if (panel->kind != DM2_V1_GDAT_DOOR_PANEL ||
+                            px < 0 || py < 0 || px >= panel->source_width ||
+                            py >= panel->source_height) continue;
+                        panel_raw = panel->pixels[(panel->source_y + py) * panel->width +
+                                                  panel->source_x + px];
+                        if (panel_raw == (uint8_t)panel->color_key) continue;
+                        expected = raw < 16 ? frame->palette16[raw] : raw;
+                        underneath = panel_raw < 16 ? panel->palette16[panel_raw] : panel_raw;
+                        if (expected == underneath) continue;
+                        ++overlap;
+                        if (framebuffer[dy * DM2_VP_WIDTH + dx] != expected) {
+                            dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                            goto fail;
+                        }
+                    }
+                }
+            }
+            if (!overlap) {
+                dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                goto fail;
+            }
         }
         dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
     }

@@ -5459,3 +5459,10 @@ DOS GDAT checks cover both opening directions, four door states and movement
 remapping at all six lateral squares. A live viewport fixture consumes a
 partially clipped split door. Fully clipped halves retain a source receipt
 without drawing pixels. Matched DOS output remains unverified.
+
+The viewport now composites the rear door jambs after the panel and overlays
+as called by SKULLWIN/c_gui_vp.cpp::DM2_DRAW_DOOR. A DOS GDAT pixel test
+checks overlapping jamb and panel pixels. Frame evidence now authenticates
+each consumed door command rather than relying on the last door's indices.
+Retail DOS and French door-control tests verify the resulting clickable
+frame. Matched emulator captures remain necessary for full visual parity.
