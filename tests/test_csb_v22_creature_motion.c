@@ -3,6 +3,42 @@
 #include <math.h>
 #include <string.h>
 
+static void check_skeleton_dispatch(const float origin[3])
+{
+    enum { count = 22428 };
+    static float bind[count*8], moved[count*8];
+    /* Use different UV and normal values and put the same point on the
+     * hilt and the sword hand. A shared elbow must move them together. */
+    for (int i=0; i<count; ++i) {
+        float *v=bind+i*8;
+        v[0]=origin[0]+(i%31-15)*.01f;
+        v[1]=origin[1]+(i%79)*.01f;
+        v[2]=origin[2]+(i%41-20)*.01f;
+        v[3]=0.37f;
+        v[4]=0.81f;
+        v[6]=1;
+    }
+    memcpy(bind+18264*8, bind+15726*8, 8*sizeof(float));
+    assert(!csb_v22_creature_motion_copy(moved,bind,count-3,origin,12,2,0,1,7));
+    assert(!memcmp(moved,bind,(count-3)*8*sizeof(float)));
+    for (int dir=0; dir<4; ++dir) {
+        assert(csb_v22_creature_motion_copy(moved,bind,count,origin,12,dir,1,0,7)==1);
+        assert(!memcmp(moved,bind,sizeof bind));
+        for (int state=0; state<3; ++state) {
+            assert(csb_v22_creature_motion_copy(moved,bind,count,origin,12,dir,state,1,4)==1);
+            assert(memcmp(moved+15726*8,bind+15726*8,3*sizeof(float)));
+            assert(!memcmp(moved+18264*8,moved+15726*8,8*sizeof(float)));
+            /* The resting pelvis remains pinned through the strike. */
+            assert(!memcmp(moved+8664*8,bind+8664*8,702*8*sizeof(float)));
+            for (int i=0; i<count; ++i) {
+                const float *v=moved+8*i;
+                assert(v[3]==bind[8*i+3] && v[4]==bind[8*i+4]);
+                assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1)<.0001f);
+            }
+        }
+    }
+}
+
 int main(void)
 {
     const float origin[3]={10,2,-4};
@@ -10,11 +46,12 @@ int main(void)
                           10,2.9f,-4,1,0,0,0,1,
                           10.4f,2.7f,-4,1,1,1,0,0};
     float a[24],b[24];
+    check_skeleton_dispatch(origin);
     for (int type=0;type<27;++type) {
         int supported=csb_v22_creature_motion_supported(type);
         assert(supported==1);
         for (int dir=0;dir<4;++dir) for(int state=0;state<3;++state) {
-            int result=type==24 ? 0 : supported;
+            int result=(type==12 || type==24) ? 0 : supported;
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,state,1,7)==result);
             assert(csb_v22_creature_motion_copy(b,bind,3,origin,type,dir,state,1,7)==result);
             assert(!memcmp(a,b,sizeof a));
@@ -48,7 +85,7 @@ int main(void)
     }
     /* Zero locomotion is the bind pose for every procedural skeleton.
      * Rotated normals remain unit length and UVs remain unchanged above. */
-    for(int type=0;type<27;++type) if(type!=24)
+    for(int type=0;type<27;++type) if(type!=12 && type!=24)
         for(int dir=0;dir<4;++dir) {
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,1,0,9)==1);
             for(int j=0;j<24;++j) assert(fabsf(a[j]-bind[j])<0.00002f);

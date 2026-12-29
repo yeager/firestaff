@@ -1,6 +1,6 @@
 ## CSB Skeleton animation review
 
-Verify the C12 ten-joint rig at runtime through a natural turn,
+Verify the C12 motion API in the viewport through a natural turn,
 packed group movement, a G622 strike and recovery. The authored pitch
 curves animate each G619–622 pose separately. Review knee contacts
 and sliding as the game moves the group anchor between squares.

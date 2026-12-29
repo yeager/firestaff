@@ -13,7 +13,12 @@ bind identity, alternating support, gear distances, UVs and normals.
 A local cycle sweep checked packed and ordinary groups. The packed
 sword shoulder retracts when its blade would cross the 0.24 boundary.
 An offline F31E MINI map 9 substitution compared bind and opposing
-phases in four views. Dispatch and viewport timing are separate.
+phases in four views. The standalone motion API dispatches C12 to
+the authored rig for 22,428 expanded corners in xyz, UV, normal order.
+GCC and Clang checked packet rejection, grip attachment, a fixed pelvis
+and the zero-locomotion bind pose. A sweep through the public entry
+point matched the direct rig metrics on ordinary and packed poses.
+Viewport timing remains separate.
 
 ## CSB Modern Stone Golem rear balance
 

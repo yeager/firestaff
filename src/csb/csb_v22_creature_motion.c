@@ -28,7 +28,7 @@ static const MotionProfile profiles[27] = {
     {.31f,.58f,.70f,.32f,.06f,UPRIGHT},
     {.29f,.56f,.68f,.29f,.10f,UPRIGHT},
     {0,0,0,0,.04f,SOFT_BODY},
-    {.29f,.56f,.68f,.29f,.11f,UPRIGHT},
+    {0,0,0,0,0,RIGID}, /* C12 handled by separate authored rig */
     {.30f,.55f,.70f,.30f,.10f,SERPENT},
     {.30f,.56f,.70f,.30f,.08f,UPRIGHT},
     {.30f,.55f,.70f,.30f,.10f,SERPENT},
@@ -46,10 +46,11 @@ static const MotionProfile profiles[27] = {
 };
 
 #include "csb_v22_dragon_rig.inc"
+#include "csb_v22_skeleton_rig.inc"
 
 int csb_v22_creature_motion_supported(int type)
 {
-    return type==24 || (type>=0 && type<27 && profiles[type].anatomy!=RIGID);
+    return type==12 || type==24 || (type>=0 && type<27 && profiles[type].anatomy!=RIGID);
 }
 
 static float smooth_weight(float a, float b, float x)
@@ -70,6 +71,7 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     const MotionProfile *p=csb_v22_creature_motion_supported(type) ? &profiles[type] : NULL;
     if (!isfinite(locomotion) || locomotion<0 || locomotion>1 ||
         !v || !origin || !n || dir<0 || dir>3 || state<0 || state>2) return -1;
+    if (type==12) return skeleton_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==24) return dragon_motion(v,n,origin,dir,state,locomotion,tick);
     if (!p) return 0;
     float height=0, width=0;
