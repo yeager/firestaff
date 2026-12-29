@@ -5485,3 +5485,9 @@ GL runs gave mixed timing results.
 
 Review newly revealed pixels at the screen edges during natural turns.
 Measure sustained temporal resolve cost on physical GPUs.
+
+## CSB Modern vertical motion review
+
+Review temporal blur on vertically moving objects and actors during
+natural play. The controlled original Mummy translation verifies the
+renderer motion path without establishing source flight timing.

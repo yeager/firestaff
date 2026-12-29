@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern tracks vertical actor movement in temporal reprojection and motion blur.
+
 - CSB Modern reduces temporal history weight when reprojection crosses the viewport border.
 
 - CSB Modern clips bloom halos at viewport borders without replicating bright edge pixels.

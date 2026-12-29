@@ -141,6 +141,7 @@ typedef struct CSB_V22_GLState {
     unsigned int jitter_index;
     float previous_view_projection[16], previous_jitter[2];
     float previous_actor_x[CSB_V22_GL_MAX_ACTORS];
+    float previous_actor_y[CSB_V22_GL_MAX_ACTORS];
     float previous_actor_z[CSB_V22_GL_MAX_ACTORS];
     float previous_torch_intensity[CSB_V22_GL_MAX_ACTORS];
     float previous_torch_emission[CSB_V22_GL_MAX_ACTORS];
@@ -2504,6 +2505,7 @@ static uint64_t hash_actor_shape(uint64_t hash,
                                  const CSB_V22_ActorPacket *packet)
 {
     float origin_x = csb_v22_actor_packet_vertices(packet)[0];
+    float origin_y = csb_v22_actor_packet_vertices(packet)[1];
     float origin_z = csb_v22_actor_packet_vertices(packet)[2];
     int vertex;
     if (packet->extended_shape_id)
@@ -2516,10 +2518,11 @@ static uint64_t hash_actor_shape(uint64_t hash,
         const float *point = csb_v22_actor_packet_vertices(packet) +
             vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
         int32_t x = (int32_t)lroundf((point[0] - origin_x) * 4096.0f);
+        int32_t y = (int32_t)lroundf((point[1] - origin_y) * 4096.0f);
         int32_t z = (int32_t)lroundf((point[2] - origin_z) * 4096.0f);
         hash = hash_bytes(hash, &x, sizeof(x));
+        hash = hash_bytes(hash, &y, sizeof(y));
         hash = hash_bytes(hash, &z, sizeof(z));
-        hash = hash_bytes(hash, &point[1], sizeof(float));
         hash = hash_bytes(hash, &point[3], 5u * sizeof(float));
     }
     return hash;
@@ -3470,7 +3473,7 @@ static int draw_internal(
             for (actor_index = 0; actor_index < actor_count; ++actor_index) {
                 int prior = previous_actor_slot(
                     state, &actors[actor_index], actor_index, keyed);
-                float dx, dz;
+                float dx, dy, dz;
                 if (prior < 0) {
                     state->history_valid = 0;
                     state->jitter_index = 0;
@@ -3493,9 +3496,11 @@ static int draw_internal(
                 }
                 dx = state->previous_actor_x[prior] -
                     csb_v22_actor_packet_vertices(actors[actor_index].packet)[0];
+                dy = state->previous_actor_y[prior] -
+                    csb_v22_actor_packet_vertices(actors[actor_index].packet)[1];
                 dz = state->previous_actor_z[prior] -
                     csb_v22_actor_packet_vertices(actors[actor_index].packet)[2];
-                if (dx * dx + dz * dz > 1.21f) {
+                if (dx * dx + dy * dy + dz * dz > 1.21f) {
                     state->history_valid = 0;
                     state->jitter_index = 0;
                     break;
@@ -4011,7 +4016,9 @@ static int draw_internal(
                     state->history_valid && prior >= 0
                         ? state->previous_actor_x[prior] -
                           csb_v22_actor_packet_vertices(actor->packet)[0] : 0.0f,
-                    0.0f,
+                    state->history_valid && prior >= 0
+                        ? state->previous_actor_y[prior] -
+                          csb_v22_actor_packet_vertices(actor->packet)[1] : 0.0f,
                     state->history_valid && prior >= 0
                         ? state->previous_actor_z[prior] -
                           csb_v22_actor_packet_vertices(actor->packet)[2] : 0.0f,
@@ -4307,6 +4314,8 @@ static int draw_internal(
         for (actor_index = 0; actor_index < actor_count; ++actor_index) {
             state->previous_actor_x[actor_index] =
                 csb_v22_actor_packet_vertices(actors[actor_index].packet)[0];
+            state->previous_actor_y[actor_index] =
+                csb_v22_actor_packet_vertices(actors[actor_index].packet)[1];
             state->previous_actor_z[actor_index] =
                 csb_v22_actor_packet_vertices(actors[actor_index].packet)[2];
             state->previous_actor_key[actor_index] =

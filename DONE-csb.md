@@ -21865,3 +21865,25 @@ shared completion medians of 39/39/44 ms before and 41/44/41 ms after.
 Readback medians were 44/39/47 ms and 37/42/40 ms. These noisy samples
 do not establish a performance change. Natural motion and physical GPU
 cost remain unmeasured.
+
+## CSB Modern vertical actor reprojection
+
+Actor motion history now tracks all three translation axes. Ordinary
+source packets hash vertex positions relative to the first vertex in
+each axis, so a vertical translation preserves history while a changed
+pose still invalidates it. The 1.1-unit jump bound now includes Y.
+Authored shape IDs retain their existing constant-time shape check.
+
+F31E/J wide GL passed on default and software GL. A controlled original
+Mummy aspect moved 0.12 units vertically with a fixed camera. Motion
+blur changed 4,271 pixels on default GL and 4,266 on software GL for
+both ordinary and identified packets. The old ordinary path changed
+zero pixels. A 1.2-unit jump and an ordinary pose deformation both
+reset history. The test does not establish natural airborne timing.
+
+A 24-frame static Mummy readback check on software GL gave ordinary
+packet times of 212/200/142 ms before and 206/206/148 ms after.
+Identified packets gave 182/174/130 ms and 191/154/137 ms. These
+short noisy runs do not establish a performance change. Ordinary
+packets add a relative Y calculation per vertex; no shader pass was
+added. Sustained physical GPU cost remains unmeasured.

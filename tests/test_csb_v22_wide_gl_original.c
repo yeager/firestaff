@@ -57,6 +57,10 @@ static int read_set(void *context, int level, int x, int y)
 
 /* Compare the same original corridor floor and actor at controlled heights.
  * Disable key and flame shadows to isolate floor contact shading. */
+static int check_actor_vertical_motion(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, CSB_V22_GLActorDraw draw,
+    const float projection[16], uint8_t *plain, uint8_t *blurred, int w, int h);
+
 static int check_actor_contact_height(CSB_V22_GLRenderer *renderer,
     const CSB_V22_WideDrawPacket *scene, CSB_V22_GLActorDraw draw,
     const float projection[16], uint8_t *plain, uint8_t *shaded, int w, int h)
@@ -246,6 +250,8 @@ static int check_actor_ceiling_shadow(CSB_V22_GLRenderer *renderer,
     draw.torch_light_intensity = 0.65f;
     if (!check_actor_contact_height(renderer, scene, draw, projection,
                                     lit, shadow, w, h)) return 0;
+    if (!check_actor_vertical_motion(renderer,scene,draw,projection,lit,shadow,w,h))
+        return 0;
     /* Compare direct rough diffuse against Lambert on the original
      * source ceiling, without actor or flame contributions. */
     if (!csb_v22_gl_renderer_set_rough_diffuse(renderer, 0) ||
@@ -632,6 +638,80 @@ done:
         !csb_v22_gl_renderer_set_planar_reflection(renderer,0,0)) ok=0;
     free(direct0); free(direct1); free(mirror0); free(mirror1);
     return ok;
+}
+
+/* Translate an original F31 mummy vertically while keeping the camera
+ * fixed. Both ordinary source packets and authored shape IDs must retain
+ * the correct motion vector. */
+static int check_actor_vertical_motion(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_WideDrawPacket *scene, CSB_V22_GLActorDraw draw,
+    const float projection[16], uint8_t *plain, uint8_t *blurred, int w, int h)
+{
+    static CSB_V22_ActorPacket packet, placed;
+    size_t size=(size_t)w*h*4;
+    if (!draw.packet || draw.packet->vertex_count>CSB_V22_ACTOR_PACKET_MAX_VERTICES)
+        return 0;
+    packet=*draw.packet;
+    float bounds[5];
+    if (!csb_v22_actor_shadow_bounds(&packet,bounds)) return 0;
+    for (int v=0;v<packet.vertex_count;++v) {
+        float *p=packet.vertices+v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        p[0]-=bounds[0]; p[2]+=-0.65f-bounds[1];
+    }
+    placed=packet;
+    draw.packet=&packet; draw.torch_light_intensity=0; draw.actor_key=123;
+    for (int shape=0;shape<2;++shape) {
+        placed.extended_shape_id=shape ? 123u : 0u;
+        for (int blur=0;blur<2;++blur) {
+            packet=placed;
+            for (int v=0;v<packet.vertex_count;++v)
+                packet.vertices[v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]-=0.12f;
+            if (!csb_v22_gl_renderer_set_temporal_aa(renderer,1) ||
+                !csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
+                !csb_v22_gl_renderer_set_motion_blur(renderer,(float)blur) ||
+                !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
+                    projection,blur ? blurred : plain,size,w*4)) return 0;
+            packet=placed;
+            if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
+                    projection,blur ? blurred : plain,size,w*4)) return 0;
+        }
+        size_t changed=0;
+        for (size_t p=0;p<size;p+=4)
+            changed+=abs((int)plain[p]-(int)blurred[p])>2;
+        printf("F31 vertical actor motion shape=%d changed=%zu\n",shape,changed);
+        if (changed<20) return 0;
+        /* A jump beyond the existing motion bound must reset history,
+         * including when the jump is purely vertical. */
+        for (int blur=0;blur<2;++blur) {
+            packet=placed;
+            for (int v=0;v<packet.vertex_count;++v)
+                packet.vertices[v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS+1]-=1.2f;
+            if (!csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
+                !csb_v22_gl_renderer_set_motion_blur(renderer,(float)blur) ||
+                !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
+                    projection,blur ? blurred : plain,size,w*4)) return 0;
+            packet=placed;
+            if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
+                    projection,blur ? blurred : plain,size,w*4)) return 0;
+        }
+        if (memcmp(plain,blurred,size)) return 0;
+        /* An ordinary packet with a changed pose still invalidates history. */
+        if (!shape) {
+            for (int blur=0;blur<2;++blur) {
+                packet=placed;
+                if (!csb_v22_gl_renderer_reset_temporal_aa(renderer) ||
+                    !csb_v22_gl_renderer_set_motion_blur(renderer,(float)blur) ||
+                    !csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
+                        projection,blur ? blurred : plain,size,w*4)) return 0;
+                packet.vertices[1]+=0.05f;
+                if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,&draw,1,
+                        projection,blur ? blurred : plain,size,w*4)) return 0;
+            }
+            if (memcmp(plain,blurred,size)) return 0;
+        }
+    }
+    return csb_v22_gl_renderer_set_motion_blur(renderer,0) &&
+           csb_v22_gl_renderer_set_temporal_aa(renderer,0);
 }
 
 static int check_creature_eye_focus(CSB_V22_GLRenderer *renderer,
