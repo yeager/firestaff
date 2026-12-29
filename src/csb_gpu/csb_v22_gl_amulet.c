@@ -22,7 +22,7 @@ int csb_v22_amulet_build(float *vertices, size_t capacity, int *vertex_count)
                    "Bob link and bezel resolution");
     const float unit = 0.9f/82.0f;
     /* The bezel takes the compact DM1 cut, independent of loose F31 gems. */
-    const DM1ModernItemImport *asset = dm1_modern_floor_gem(26);
+    const DM1ModernItemImport *asset = dm1_modern_bezel_gem();
     if (!vertices || !vertex_count || capacity < (GOLD+912u)*8u ||
         !asset || asset->rest->indexCount != 912) return 0;
     const int gem_count = (int)asset->rest->indexCount;

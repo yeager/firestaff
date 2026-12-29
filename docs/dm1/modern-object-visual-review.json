@@ -1149,44 +1149,44 @@
   },
   "object-10-26-floor": {
     "detail": {
-      "score": 8,
-      "evidence": "Angular crown and shallow beveled girdle."
+      "score": 10,
+      "evidence": "Stepped crown, girdle and pavilion with separate reflection, lower and bottom facets. Reflection edges look ragged up close."
     },
     "reference": {
-      "score": 8,
-      "evidence": "PC34 G502, base icon 129. Blue hue survives but the cyan highlight is weak."
+      "score": 11,
+      "evidence": "PC34 G502. The cyan body, white reflection and blue lower facets follow the source. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
     },
     "photorealism": {
       "score": 3,
-      "evidence": "No internal reflections or light transmission visible."
+      "evidence": "The stone is opaque and its reflections are fixed pigment."
     }
   },
   "object-10-27-floor": {
     "detail": {
-      "score": 8,
-      "evidence": "Orange crown and narrow edge band."
+      "score": 10,
+      "evidence": "Stepped crown, girdle and pavilion with separate reflection, lower and bottom facets. Reflection edges look ragged up close."
     },
     "reference": {
-      "score": 8,
-      "evidence": "PC34 G559, base icon 130. Orange facets miss the red and gold sparkle."
+      "score": 11,
+      "evidence": "PC34 G559. The red body, yellow reflection and brown lower facets follow the source. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
     },
     "photorealism": {
       "score": 3,
-      "evidence": "Opaque facets look like solid plastic."
+      "evidence": "The stone is opaque and its reflections are fixed pigment."
     }
   },
   "object-10-28-floor": {
     "detail": {
-      "score": 8,
-      "evidence": "Green faces and inset edge band."
+      "score": 10,
+      "evidence": "Stepped crown, girdle and pavilion with separate reflection, lower and bottom facets. Reflection edges look ragged up close."
     },
     "reference": {
-      "score": 9,
-      "evidence": "PC34 G560, base icon 131. Green hue agrees, bright white facets are muted."
+      "score": 11,
+      "evidence": "PC34 G560. The light green body, white reflection and dark green lower facets follow the source. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
     },
     "photorealism": {
       "score": 3,
-      "evidence": "Opaque planes lack refracted light."
+      "evidence": "The stone is opaque and its reflections are fixed pigment."
     }
   }
 }

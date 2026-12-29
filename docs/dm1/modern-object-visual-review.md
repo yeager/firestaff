@@ -70,9 +70,8 @@ with no independent lighting study. The floor score remains unchanged.
 
 Astra 6.3 authored the [Bob icon cut](../../tools/bob/dm1_gem_icon.pipe)
 and reviewed G046 icons 129–131 against 4× inventory captures before
-and after the change. The earlier three-view assessments follow the
-unchanged [floor cut](../../tools/bake_dm1_gems.py) for G502, G559
-and G560. The shared G514 amulet bezel still uses that blue floor cut.
+and after the change. The [loose floor gems](#floor-gem-revision)
+use a separate cut for G502, G559 and G560.
 
 The controlled backpack and ready-hand tests use original PC34 Things
 0x2820, 0x2878 and 0x2848. Each icon has a 10 × 8 stone at (2,5).
@@ -95,6 +94,38 @@ Regenerate the display mesh with Bob 1.3.1.
 python3 tools/bob/export_dm1_gem_icon.py --work-dir build-gem \
   --output src/engine/dm1_modern_gem_icon_mesh.inc
 ```
+
+## Floor gem revision
+
+Claude Opus 5.6 made and reviewed this change. Astra was not available
+and has not reviewed it. The [CSB Bob cut](../../tools/csb_models/gem.pipe)
+is based on the same 11 × 8 images, so DM1 reuses it for G502, G559 and
+G560. DM1 keeps its own finishes. The bottom edge is a dark tone of the
+stone where CSB uses the grey source shadow. The G514 amulet bezel keeps
+the earlier [compact cut](../../tools/bake_dm1_gems.py).
+
+A controlled test replaces the subtype of Rabbit's Foot 0x28b5 on map 2.
+At 4×, the CPU mask was compared with the native stone without its grey
+shadow pixels. A second Bob cut, resting on one pavilion facet, reached
+76.9% near and 70.9% far, but it was too low and its table edge read as
+a flat outline. It was not added.
+
+| View | Native size | Earlier cut | CSB cut |
+| --- | --- | ---: | ---: |
+| (24,5) north | 9 × 7 | 65.6% | 71.9% |
+| (25,4) west | 9 × 7 | not measured | 71.7% |
+| (24,3) south | 7 × 5 | 63.8% | 72.1% |
+| (23,4) east | 7 × 5 | not measured | 72.1% |
+
+The cyan, red and light green bodies, the reflections and the darker
+lower facets now follow the source palette. The stones are still opaque,
+the reflections are fixed pigment and their edges look ragged up close.
+Piled gems, natural placements and side lanes were not checked.
+
+`gem_floor_check` passed when called on its own with the PC34 archive.
+In the software-rendered cloud build, `test_m11_dm1_modern_progressive_real`
+stops before it reaches that check. The previous code stops at the same
+place with the same output, on both the CPU and OpenGL paths.
 
 ## Visual scoring limits
 

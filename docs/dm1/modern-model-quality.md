@@ -135,11 +135,11 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-17-floor Gold key | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
 | object-10-25-display Boulder | object | 12 | 9 | 8 | 8 | 12 | 13 | 6 | 68 |
 | object-10-26-display Blue gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
-| object-10-26-floor Blue gem, floor | object | 12 | 6 | 8 | 8 | 8 | 8 | 3 | 53 |
+| object-10-26-floor Blue gem, floor | object | 12 | 9 | 8 | 8 | 10 | 11 | 3 | 61 |
 | object-10-27-display Orange gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
-| object-10-27-floor Orange gem, floor | object | 12 | 6 | 8 | 8 | 8 | 8 | 3 | 53 |
+| object-10-27-floor Orange gem, floor | object | 12 | 9 | 8 | 8 | 10 | 11 | 3 | 61 |
 | object-10-28-display Green gem | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
-| object-10-28-floor Green gem, floor | object | 12 | 6 | 8 | 8 | 8 | 9 | 3 | 54 |
+| object-10-28-floor Green gem, floor | object | 12 | 9 | 8 | 8 | 10 | 11 | 3 | 61 |
 | object-10-29-display Apple | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
 | object-10-30-display Corn | object | 12 | 9 | 8 | 8 | 11 | 9 | 4 | 61 |
 | object-10-31-display Bread | object | 12 | 7 | 8 | 8 | 11 | 9 | 5 | 60 |

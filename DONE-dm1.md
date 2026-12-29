@@ -14178,3 +14178,12 @@ champion status-hand slots. Original mode and unsupported or obscured
 icons retain their indexed artwork. Focused PC34 CPU and OpenGL checks
 covered both hands, opposite-hand protection and inventory and chest
 regressions. A complete current-source build remains necessary.
+
+## Modern loose floor gems
+
+The blue, orange and green floor gems reuse the CSB Bob cut of the same
+source images, with DM1 finishes. CPU mask overlap at 4× rose from 65.6%
+to 71.9% near and from 63.8% to 72.1% far. Model scores rose from 53–54
+to 61 of 100. CPU and OpenGL gem and amulet checks passed. The amulet
+bezel keeps the earlier compact cut. The [review](docs/dm1/modern-object-visual-review.md#floor-gem-revision)
+lists the remaining gaps.

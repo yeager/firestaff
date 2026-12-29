@@ -92,7 +92,7 @@ int main(void)
   const DM1ModernItemImport *floor=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,type);
   const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_JUNK,type);
   if(!dm1_modern_item_import_valid(floor)||floor->rest==icon->rest||
-     floor->rest->indexCount!=912||icon->rest->indexCount!=264)return 7;
+     floor->rest->indexCount!=1008||icon->rest->indexCount!=264)return 7;
   for(int display=0;display<=1;display++){
    unsigned full=render(type,0,display),clipped=render(type,1,display);
    if(full<20||!clipped||clipped>=full)return 2;

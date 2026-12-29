@@ -8603,7 +8603,9 @@ Held-item presentation remains open. Regenerate the tables with
 
 Check the [new inventory cut](docs/dm1/modern-object-visual-review.md#gem-display-revision)
 under different lights. The facets remain opaque and the green shadow is
-too dark. Compare distant and piled floor poses against G502, G559 and G560.
+too dark. Compare piled and side-lane floor poses against G502, G559 and G560.
+The [floor cut](docs/dm1/modern-object-visual-review.md#floor-gem-revision)
+needs light transmission and cleaner reflection edges.
 
 ## Modern lighting integration
 

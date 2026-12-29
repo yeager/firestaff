@@ -14,6 +14,7 @@ const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,un
 const DM1ModernItemImport *dm1_modern_bob_find(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_floor_gem(unsigned subtype);
+const DM1ModernItemImport *dm1_modern_bezel_gem(void);
 const DM1ModernItemImport *dm1_modern_gem_icon(unsigned subtype);
 #define DM1_MODERN_GEM_ICON_RISE 5.473296f
 #define DM1_MODERN_GEM_ICON_DIAMETER 10.289758f

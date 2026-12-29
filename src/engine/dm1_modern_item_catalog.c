@@ -5,6 +5,7 @@
 #include "dm1_modern_scroll.h"
 #include "dm1_modern_gems.h"
 #include "csb_v22_shared_potion.h"
+#include "csb_v22_shared_gem.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -123,13 +124,70 @@ static const DM1ModernItemImport *long_flask(int empty)
     return &variants[empty];
 }
 
-/* Preserve the G502/G559/G560 floor cut independently of G046. */
+/* The G514 amulet bezel holds this compact cut in DM1 and CSB. */
+const DM1ModernItemImport *dm1_modern_bezel_gem(void)
+{
+    return &dm1_gem_26_import;
+}
+
+/* G502, G559 and G560 on the floor. ReDMCSB DUNGEON.C G0237:234-236 and
+ * DUNVIEW.C G0209:1427,1484-1485 give both games the same 11 by 8 image,
+ * so reuse the CSB cut. It is separate from the G046 inventory gems. */
 const DM1ModernItemImport *dm1_modern_floor_gem(unsigned subtype)
 {
-    static const DM1ModernItemImport *const variants[]={
-        &dm1_gem_26_import,&dm1_gem_27_import,&dm1_gem_28_import
+    enum { CORNERS=336*3 };
+    _Static_assert(CORNERS<=DM1_MODERN_CREATURE_MAX_VERTICES &&
+                   CORNERS<=DM1_MODERN_CREATURE_MAX_INDICES,"Gem exceeds mesh capacity");
+    static const DM1ModernCreatureMaterial base={{1,1,1},0.16f,0,{0}};
+    /* Body, reflection, lower facets and bottom edge in linear light.
+     * The scene casts its own shadow, so the bottom edge keeps a dark
+     * tone of the stone in place of the grey source shadow. */
+    static const float pigment[3][4][3]={
+        {{0.004f,0.62f,0.70f},{0.88f,0.97f,1},{0.001f,0.010f,0.78f},{0.001f,0.007f,0.17f}},
+        {{0.90f,0.016f,0.002f},{1,0.80f,0.04f},{0.29f,0.055f,0.002f},{0.10f,0.010f,0.001f}},
+        {{0.004f,0.68f,0.010f},{0.90f,1,0.90f},{0.002f,0.24f,0.005f},{0.001f,0.060f,0.002f}}
     };
-    return subtype>=26 && subtype<=28 ? variants[subtype-26] : NULL;
+    static const float roughness[4]={0.16f,0.11f,0.18f,0.22f};
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[3][CORNERS];
+    static const DM1ModernItemImport variants[]={
+        {&mesh,&base,surfaces[0],mesh.indices,1,CORNERS},
+        {&mesh,&base,surfaces[1],mesh.indices,1,CORNERS},
+        {&mesh,&base,surfaces[2],mesh.indices,1,CORNERS}
+    };
+    if(subtype<26||subtype>28)return NULL;
+    if(mesh.vertexCount)return variants+subtype-26;
+    int count=0;
+    float *raw=malloc(CORNERS*8*sizeof(*raw));
+    if(!raw||!csb_v22_shared_gem_build(26,raw,CORNERS*8,&count)||count!=CORNERS){
+        free(raw);
+        return NULL;
+    }
+    /* The builder uses 0.9/82 world units per native pixel. Fit the eight
+     * source rows to the common 1.8 height and centre the outline. */
+    const float pixel=82.0f/0.9f,sy=1.8f/8.0f;
+    for(unsigned i=0;i<CORNERS;i++){
+        const float *v=raw+8*i;
+        unsigned band=(unsigned)(v[3]*4.0f);
+        float ny=v[6]/sy,len=sqrtf(v[5]*v[5]+ny*ny+v[7]*v[7]);
+        if(band>3||!(len>0)||!isfinite(len)){
+            free(raw);
+            return NULL;
+        }
+        mesh.vertices[i]=(DM1ModernCreatureVertex){
+            v[0]*pixel-0.085f,v[1]*pixel*sy,v[2]*pixel,
+            v[5]/len,ny/len,v[7]/len,0,0,roughness[band],0};
+        mesh.indices[i]=(uint16_t)i;
+        for(unsigned j=0;j<3;j++){
+            const float *c=pigment[j][band];
+            surfaces[j][i]=(DM1ModernCreatureSurface){0,0,roughness[band],0,
+                {c[0],c[1],c[2]},{v[5]/len,ny/len,v[7]/len}};
+        }
+    }
+    free(raw);
+    mesh.indexCount=CORNERS;
+    mesh.vertexCount=CORNERS;
+    return variants+subtype-26;
 }
 
 /* Reviewed static imports are keyed by PC34 Thing type and subtype.

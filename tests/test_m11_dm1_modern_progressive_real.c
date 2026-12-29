@@ -9039,6 +9039,58 @@ static int shared_floor_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
+/* Place each loose gem in the same slot. Pixels that change between two
+ * stones belong to the gem, both in the native frame and at 4x. The grey
+ * source shadow is the same for all three and stays out of the mask. */
+static int gem_floor_check(M11_GameViewState *s,const char *archive,
+                           uint8_t *indexed,uint8_t *rgba)
+{
+    static const int views[2][3]={{24,3,2},{24,5,0}};
+    static uint8_t native[2][320*200];
+    static uint8_t crop[2][64*64*3];
+    for(int v=0;v<2;v++){
+        if(!creature_approach(s,archive,indexed,2,views[v][0],views[v][1],views[v][2]))return 0;
+        unsigned short thing=0xa8b5;
+        unsigned i=THING_GET_INDEX(thing);
+        struct DungeonThings_Compat *t=s->world.things;
+        if(i>=(unsigned)t->junkCount||t->junks[i].type!=46)return 0;
+        uint8_t *raw=t->rawThingData[THING_TYPE_JUNK]+i*s_thingDataByteCount[THING_TYPE_JUNK];
+        uint8_t saved=raw[2];
+        M11_Dm1FloorItemHostPresentationReceipt r={0};
+        for(int n=2;n>=0;n--){
+            t->junks[i].type=26+n;
+            raw[2]=(saved&0x80u)|(26+n);
+            M11_GameView_Draw(s,indexed,320,200);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+            uint64_t creatures=0,items=0;
+            if(!r.valid||r.sourceThing!=thing||r.graphicsId!=(n?558+n:502)||
+               r.sourceZone!=2500||r.assetWidth!=11||r.assetHeight!=8||
+               r.destinationW>12||r.destinationH>12||
+               !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
+               creatures||items!=1)return 0;
+            if(n>1)continue;
+            memcpy(native[n],indexed,sizeof(native[n]));
+            for(int y=0;y<64;y++)for(int x=0;x<64;x++)
+                memcpy(crop[n]+3*(y*64+x),
+                    rgba+4*((r.destinationY*4-8+y)*1280+r.destinationX*4-8+x),3);
+        }
+        unsigned hit=0,either=0;
+        for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+            int at=(r.destinationY-2+y/4)*320+r.destinationX-2+x/4;
+            int source=native[0][at]!=native[1][at];
+            int mesh=memcmp(crop[0]+3*(y*64+x),crop[1]+3*(y*64+x),3)!=0;
+            hit+=source&&mesh;
+            either+=source||mesh;
+        }
+        t->junks[i].type=46;
+        raw[2]=saved;
+        printf("PC34 floor gem view %d mask %u/%u\n",v,hit,either);
+        /* The earlier compact cut reached 64% and 66%. */
+        if(!either||100*hit<70*either)return 0;
+    }
+    return 1;
+}
+
 /* F0291 status boxes 0..7 are distinct from the inventory hand slots.
  * Hold the same real apple in either hand opposite a weapon or floor-only key. */
 static int status_hand_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
@@ -11682,7 +11734,8 @@ int main(void)
     if(!M11_GameView_StartDm1(&view,archive))goto done;
     view.presentationMode=M12_PRESENTATION_V22_MODERN;
     if(!status_hand_check(&view,indexed,rgba)||
-       !shared_floor_check(&view,archive,indexed,rgba))goto done;
+       !shared_floor_check(&view,archive,indexed,rgba)||
+       !gem_floor_check(&view,archive,indexed,rgba))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register_materials(NULL,NULL);
     dm1_modern_backend_register_present(NULL,NULL);
