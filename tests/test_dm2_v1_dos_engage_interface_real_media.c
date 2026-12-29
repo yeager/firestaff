@@ -16,6 +16,7 @@ extern int dm2_v1_runtime_test_floor_sound_seed(void);
 extern int dm2_v1_runtime_test_floor_decorated_seed(void);
 extern int dm2_v1_runtime_test_floor_sound_result(void);
 extern int dm2_v1_runtime_test_interface_sensors(int);
+extern int dm2_v1_runtime_test_floor_inventory_absent(void);
 extern int dm2_v1_runtime_test_interface_sensor_timer(int, int, int, int);
 extern uint32_t dm2_v1_runtime_test_timer_queue_fingerprint(void);
 extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
@@ -120,6 +121,7 @@ int main(int argc, char **argv)
             int full = strcmp(argv[1], "sensor-full") == 0;
             int reject = strcmp(argv[1], "sensor-sound") == 0;
             uint32_t before;
+            if (inventory) REQUIRE(dm2_v1_runtime_test_floor_inventory_absent());
             REQUIRE(dm2_v1_runtime_test_interface_sensors(inventory ? 11 : seven ? 10 : mixed ? 9 : inert ? 8 : audio_full ? 7 : decorated ? 5 : audio ? 4 : mismatch ? 3 : strcmp(argv[1], "sensor-direction") == 0 ? 2 : reject));
             REQUIRE(dm2_v1_runtime_test_clear_hand_cooldown(0, 0));
             if (decorated) REQUIRE(dm2_v1_runtime_test_floor_decorated_seed());
