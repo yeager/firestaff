@@ -1,3 +1,20 @@
+## CSB Modern creature shadow candidate filtering
+
+The renderer now rejects impossible creature-to-creature shadow
+candidates per receiver and light before uploading the masks. Bounds
+include every receiver vertex and the same maximum penumbra used by
+the shader. World shadow paths retain their existing masks.
+
+The 100,000-case randomized bound test passed. A synthetic formation
+retained 4,598 of 9,238 light-proxy candidates. The original F31E/J
+32-creature, 16-light GL formation matched the previous renderer's
+frame checksum with default and forced software offscreen GL.
+
+In three alternating software GL runs, six stress frames took 77–82 ms
+before and 67–69 ms after. This controlled measurement includes CPU
+submission and readback. Physical GPU performance and natural crowds
+remain unmeasured.
+
 ## CSB Modern creature intershadowing
 
 The camera key and local flames now shade a creature when another

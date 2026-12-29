@@ -16,6 +16,7 @@
 #include "csb_v22_wall_contact.h"
 #include "csb_v22_torch_wall_mask.h"
 #include "csb_v22_focus_budget.h"
+#include "csb_v22_shadow_cull.h"
 
 #include <math.h>
 
@@ -240,7 +241,8 @@ static const char scene_fragment_source[] =
     "uniform int actor_contact_count; uniform vec4 actor_contacts[32];\n"
     "uniform float actor_contact_weights[32],actor_contact_strength;\n"
     "uniform int actor_shadow_count,key_actor_shadows; uniform vec4 actor_shadows[32];\n"
-    "uniform uint receiver_shadow_bit,creature_shadow_bits;\n"
+    "uniform uint receiver_shadow_bit,receiver_key_bits;\n"
+    "uniform uvec4 receiver_torch_masks[4];\n"
     "uniform uvec4 torch_actor_masks[4];\n"
     "uniform float actor_shadow_bottoms[32];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
@@ -672,7 +674,7 @@ static const char scene_fragment_source[] =
      * proxy. Equipment has no reliable owner and remains unchanged. */
     "float key_visibility=1.0;"
     "if(nl>0.0&&key_actor_shadows!=0&&receiver_shadow_bit!=0u){"
-    "uint bits=creature_shadow_bits&~receiver_shadow_bit;"
+    "uint bits=receiver_key_bits;"
     "if(bits!=0u)key_visibility=body_visibility(vec3(0.0,0.5,0.0),world_pos,bits,0.045);}"
     "else if(nl>0.0&&key_actor_shadows!=0&&actor_shadow_count>0&&((source_mask!=0&&decal_mode==0)||decal_mode!=0)&&"
     "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
@@ -714,7 +716,7 @@ static const char scene_fragment_source[] =
      * and ornaments (DUNVIEW.C F0107:3502) share the same shadow.
      * Limit the ceiling test to the downward-facing source plane. */
     "if(visibility>0.0&&receiver_shadow_bit!=0u){"
-    "uint bits=torch_actor_masks[i/4][i%4]&creature_shadow_bits&~receiver_shadow_bit;"
+    "uint bits=receiver_torch_masks[i/4][i%4];"
     "if(bits!=0u)visibility*=body_visibility(torch_lights[i].xyz,world_pos,bits,torch_shadow_radius);}"
     "else if(visibility>0.0&&actor_shadow_count>0&&"
     "((abs(world_pos.y)<0.015&&n0.y>0.85)||"
@@ -2996,6 +2998,9 @@ static int draw_internal(
     float actor_shadow_bottoms[CSB_V22_GL_MAX_ACTORS];
     uint32_t actor_receiver_bits[CSB_V22_GL_MAX_ACTORS] = {0};
     uint32_t creature_shadow_bits = 0;
+    uint32_t receiver_key_bits[CSB_V22_GL_MAX_ACTORS] = {0};
+    uint32_t receiver_torch_masks[CSB_V22_GL_MAX_ACTORS][CSB_V22_TORCH_MASK_LIGHTS] = {{0}};
+    CSB_V22_ShadowReceiverBounds receiver_bounds[CSB_V22_GL_MAX_ACTORS];
     float focus_bottoms[CSB_V22_GL_MAX_ACTORS], focus_tops[CSB_V22_GL_MAX_ACTORS];
     float torch_lights[CSB_V22_GL_MAX_ACTORS * 4];
     float torch_colors[CSB_V22_TORCH_MASK_LIGHTS * 3];
@@ -3171,26 +3176,27 @@ static int draw_internal(
             }
             ++torch_light_count;
         }
-        if (state->depth_of_field_strength > 0.0f && actor->dof_subject) {
-            /* Collect the focus bounds during the existing finite check.
-             * The focus pass still projects the same upper-body vertices. */
-            const float *vertices = csb_v22_actor_packet_vertices(actor->packet);
-            float bottom = vertices[1], top = vertices[1];
-            for (int v = 0; v < actor->packet->vertex_count; ++v) {
-                const float *vertex = vertices + v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
-                for (int c = 0; c < CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++c)
-                    if (!isfinite(vertex[c])) return 0;
-                if (v) {
-                    bottom = fminf(bottom, vertex[1]);
-                    top = fmaxf(top, vertex[1]);
-                }
+        /* Validate once and collect the full receiver extent. Middle-height
+         * shadow bounds alone would omit outstretched limbs. */
+        const float *vertices=csb_v22_actor_packet_vertices(actor->packet);
+        float bottom=vertices[1], top=vertices[1];
+        CSB_V22_ShadowReceiverBounds rb={vertices[0],vertices[0],vertices[2],vertices[2]};
+        for (int v=0;v<actor->packet->vertex_count;++v) {
+            const float *p=vertices+v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+            for (int c=0;c<CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;++c)
+                if (!isfinite(p[c])) return 0;
+            if (state->depth_of_field_strength>0.0f && actor->dof_subject) {
+                bottom=fminf(bottom,p[1]); top=fmaxf(top,p[1]);
             }
-            focus_bottoms[actor_index] = bottom;
-            focus_tops[actor_index] = top;
-        } else {
-            for (i = 0; i < actor->packet->vertex_count *
-                            CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
-                if (!isfinite(csb_v22_actor_packet_vertices(actor->packet)[i])) return 0;
+            if (actor->body_shadow_subject) {
+                rb.min_x=fminf(rb.min_x,p[0]); rb.max_x=fmaxf(rb.max_x,p[0]);
+                rb.min_z=fminf(rb.min_z,p[2]); rb.max_z=fmaxf(rb.max_z,p[2]);
+            }
+        }
+        receiver_bounds[actor_index]=rb;
+        if (state->depth_of_field_strength>0.0f && actor->dof_subject) {
+            focus_bottoms[actor_index]=bottom;
+            focus_tops[actor_index]=top;
         }
         /* Use the grounded portion of the mesh, so an extended weapon
          * or arm does not enlarge the shadow under the feet. */
@@ -3321,6 +3327,28 @@ static int draw_internal(
                 float reach = 1.501f + 1.65f * body[2];
                 if (dx * dx + dz * dz <= reach * reach)
                     torch_actor_masks[light] |= UINT32_C(1) << j;
+            }
+        }
+    }
+    /* The per-pixel shader uses the same conservative XZ rejection.
+     * Restrict each creature's key and torch masks once per draw. */
+    if (creature_shadow_bits) {
+        const float key_light[3]={0.0f,0.5f,0.0f};
+        for (int a=0;a<actor_count;++a) {
+            if (!actor_receiver_bits[a]) continue;
+            uint32_t bits=creature_shadow_bits & ~actor_receiver_bits[a];
+            for (int j=0;j<shadow_count;++j) {
+                uint32_t bit=UINT32_C(1)<<j;
+                if (!(bits&bit)) continue;
+                const float *proxy=actor_shadows+j*4;
+                if (state->key_actor_shadows &&
+                    csb_v22_shadow_may_reach_receiver(proxy,key_light,&receiver_bounds[a]))
+                    receiver_key_bits[a]|=bit;
+                for (int light=0;light<torch_light_count;++light)
+                    if ((torch_actor_masks[light]&bit) &&
+                        csb_v22_shadow_may_reach_receiver(proxy,torch_lights+light*4,
+                                                         &receiver_bounds[a]))
+                        receiver_torch_masks[a][light]|=bit;
             }
         }
     }
@@ -3606,8 +3634,7 @@ static int draw_internal(
     }
     glUseProgram(state->scene_program);
     glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"), 0);
-    glUniform1ui(glGetUniformLocation(state->scene_program, "creature_shadow_bits"),
-                 creature_shadow_bits);
+    glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_key_bits"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, planar_pass ? 0 : state->planar_color);
@@ -3907,6 +3934,13 @@ static int draw_internal(
         GLuint actor_texture, actor_detail;
         glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"),
                      actor_receiver_bits[actor_index]);
+        if (actor_receiver_bits[actor_index]) {
+            glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_key_bits"),
+                         receiver_key_bits[actor_index]);
+            if (torch_light_count)
+                glUniform4uiv(glGetUniformLocation(state->scene_program, "receiver_torch_masks"),
+                    (torch_light_count+3)/4,receiver_torch_masks[actor_index]);
+        }
         glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"),
                     actor->rock_surface);
         if (actor->rock_surface) {

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern filters irrelevant creature shadow candidates before shading.
+
 - CSB Modern casts bounded body shadows between nearby creatures.
 
 - CSB Modern filters grazing ceiling normals in planar reflections.

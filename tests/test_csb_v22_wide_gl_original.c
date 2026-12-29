@@ -479,6 +479,33 @@ static int check_creature_intershadow(CSB_V22_GLRenderer *renderer,
         key_dark+=delta>3;
     }
     printf("F31 creature key intershadow: dark=%zu\n",key_dark);
+    /* A crowded original-mesh formation exercises receiver masks across
+     * several lights. The checksum permits comparison with the uncullled
+     * shader on the same GL implementation. */
+    {
+        static CSB_V22_ActorPacket formation_packets[32];
+        CSB_V22_GLActorDraw formation[32];
+        for (int a=0;a<32;++a) {
+            formation_packets[a]=*original.packet;
+            float x=(a%8-3.5f)*0.27f,z=-0.55f-(a/8)*0.38f;
+            for (int v=0;v<formation_packets[a].vertex_count;++v) {
+                float *p=formation_packets[a].vertices+v*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                p[0]+=x-bounds[0]; p[2]+=z-bounds[1];
+            }
+            formation[a]=original;
+            formation[a].packet=&formation_packets[a];
+            formation[a].body_shadow_subject=1;
+            formation[a].torch_light_intensity=a<16 ? 0.18f : 0;
+            formation[a].torch_light_position[0]=x+0.12f;
+            formation[a].torch_light_position[1]=0.55f;
+            formation[a].torch_light_position[2]=z+0.18f;
+        }
+        if (!csb_v22_gl_renderer_draw_wide_with_actors(renderer,scene,formation,32,
+                projection,control,size,w*4)) return 0;
+        uint32_t hash=2166136261u;
+        for (size_t p=0;p<size;++p) hash=(hash^control[p])*16777619u;
+        printf("F31 creature shadow formation checksum: %08x\n",hash);
+    }
     if (!csb_v22_gl_renderer_set_key_actor_shadows(renderer,1)) return 0;
     return changed>=20 && bright==0 && key_dark>=20;
 }

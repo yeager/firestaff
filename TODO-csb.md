@@ -1,3 +1,8 @@
+## CSB Modern shadow candidate performance review
+
+Measure the per-receiver shadow masks in natural crowds on physical GPUs,
+including CPU mask construction and multiple moving lights.
+
 ## CSB Modern creature intershadow review
 
 Inspect overlapping creatures in motion under nearby flames and the
