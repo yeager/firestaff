@@ -17,6 +17,10 @@ static int surface_family(CSB_V22_MeshSurface surface)
         return CSB_V22_F31_CEILING_SET0;
     case CSB_V22_MESH_DOOR:
         return CSB_V22_F31_DOOR_D1C_SET0;
+    case CSB_V22_MESH_STAIR_TIMBER:
+        /* G251 supplies wood colour and grain, without the door's
+         * transparent toe notches or the seams between its boards. */
+        return CSB_V22_F31_DOOR_D1C_SET1;
     case CSB_V22_MESH_DOOR_DESTROYED:
         /* ReDMCSB DUNVIEW.C F0111:4301-4302 applies the C15 mask. */
         return CSB_V22_F31_DOOR_DESTROYED_D1C_SET0;
@@ -87,8 +91,19 @@ int csb_v22_draw_packet_build(
             target[0] = v->x;
             target[1] = v->y;
             target[2] = v->z;
-            target[3] = rect->u0 + (rect->u1 - rect->u0) * v->u;
-            target[4] = rect->v0 + (rect->v1 - rect->v0) * v->v;
+            if (source->surface == CSB_V22_MESH_STAIR_TIMBER) {
+                /* An opaque interior of G251. Keep the grain along the
+                 * length of each beam and away from the door's joints.
+                 * Atlas V increases from the bottom. */
+                if (rect->width != 96 || rect->height != 88) return 0;
+                target[3] = rect->u0 + (rect->u1 - rect->u0) *
+                    ((32.0f + 12.0f * v->u) / 95.0f);
+                target[4] = rect->v0 + (rect->v1 - rect->v0) *
+                    ((10.0f + 64.0f * v->v) / 87.0f);
+            } else {
+                target[3] = rect->u0 + (rect->u1 - rect->u0) * v->u;
+                target[4] = rect->v0 + (rect->v1 - rect->v0) * v->v;
+            }
             target[5] = source->normal[0];
             target[6] = source->normal[1];
             target[7] = source->normal[2];

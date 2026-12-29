@@ -110,12 +110,49 @@ int main(void)
         assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
         assert(packet.wall_count == 1 && packet.walls[0].masked);
     }
+    {
+        /* Rail uses an opaque interior of G251. A real door of the same
+         * set retains the entire source image, including its cutouts. */
+        CSB_V22_AtlasRect *wood = &rects[CSB_V22_F31_DOOR_D1C_SET1];
+        CSB_V22_MeshQuad *rail = &mesh.quads[0], *door = &mesh.quads[1];
+        wood->width = 96;
+        wood->height = 88;
+        memset(rail, 0, sizeof(*rail));
+        memset(door, 0, sizeof(*door));
+        rail->surface = CSB_V22_MESH_STAIR_TIMBER;
+        rail->door_shadow_skip = 2;
+        door->surface = CSB_V22_MESH_DOOR;
+        door->door_set = 1;
+        for (int j = 0; j < 4; ++j) {
+            rail->vertices[j].u = door->vertices[j].u = j == 1 || j == 2;
+            rail->vertices[j].v = door->vertices[j].v = j >= 2;
+        }
+        mesh.quad_count = 2;
+        assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
+        const float du = wood->u1 - wood->u0, dv = wood->v1 - wood->v0;
+        assert(fabsf(packet.vertices[3] - (wood->u0 + du*32/95)) < 1e-6f);
+        assert(fabsf(packet.vertices[4] - (wood->v0 + dv*10/87)) < 1e-6f);
+        assert(fabsf(packet.vertices[6*CSB_V22_DRAW_VERTEX_FLOATS+3] - wood->u0) < 1e-6f);
+        assert(fabsf(packet.vertices[6*CSB_V22_DRAW_VERTEX_FLOATS+4] - wood->v0) < 1e-6f);
+        assert(fabsf(packet.vertices[2*CSB_V22_DRAW_VERTEX_FLOATS+3] -
+                     (wood->u0 + du*44/95)) < 1e-6f);
+        assert(fabsf(packet.vertices[2*CSB_V22_DRAW_VERTEX_FLOATS+4] -
+                     (wood->v0 + dv*74/87)) < 1e-6f);
+        wood->width = 95;
+        before = packet;
+        assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
+        assert(memcmp(&packet, &before, sizeof(packet)) == 0);
+        wood->width = 96;
+        mesh.quad_count = 1;
+        mesh.quads[0].surface = CSB_V22_MESH_DOOR_DESTROYED;
+        mesh.quads[0].door_set = 0;
+    }
     before = packet;
     mesh.quads[0].door_set = 4;
     assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
     assert(memcmp(&packet, &before, sizeof(packet)) == 0);
     mesh.quads[0].door_set = 0;
-    mesh.quads[0].surface = (CSB_V22_MeshSurface)11;
+    mesh.quads[0].surface = (CSB_V22_MeshSurface)12;
     assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
     assert(memcmp(&packet, &before, sizeof(packet)) == 0);
     mesh.quads[0].surface = CSB_V22_MESH_WALL;

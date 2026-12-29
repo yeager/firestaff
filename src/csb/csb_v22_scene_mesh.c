@@ -110,8 +110,8 @@ static void add_up_landing(CSB_V22_SceneMesh *mesh, int square)
 
 /* Raised timber is Modern-only geometry. The source G120 stair painting
  * includes brown rails, while the existing F31 timber atlas supplies a
- * reusable wood material. Mark these faces as edges so they neither undergo
- * door extrusion nor cast the door-panel shadow. */
+ * reusable wood material. Rail faces do not undergo door extrusion
+ * or cast the door-panel shadow. */
 static void add_stair_timber_face(CSB_V22_SceneMesh *mesh, int square,
                                   const float corners[4][3],
                                   const float inside[3])
@@ -135,8 +135,7 @@ static void add_stair_timber_face(CSB_V22_SceneMesh *mesh, int square,
         length = -length;
     }
     for (int i = 0; i < 3; ++i) n[i] /= length;
-    add_quad(mesh, square, CSB_V22_MESH_DOOR, n, corners);
-    mesh->quads[mesh->quad_count - 1].door_set = 1;
+    add_quad(mesh, square, CSB_V22_MESH_STAIR_TIMBER, n, corners);
     mesh->quads[mesh->quad_count - 1].door_shadow_skip = 2;
 }
 

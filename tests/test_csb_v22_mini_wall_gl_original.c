@@ -167,7 +167,17 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 &dungeon, 9, ja ? 4 : 6, 18) != 0x106a) goto done;
     } else if (scene >= 3) {
-        CSB_V1_FmtownsItemDecodeReceipt stairs;
+        CSB_V1_FmtownsItemDecodeReceipt stairs, timber;
+        static uint8_t wood[96*88];
+        /* G251's index 10 is transparent in door cutouts. The Modern
+         * rail samples x=32..44, bottom-up y=10..74, so its native
+         * top-down source rows 13..77 must remain opaque. */
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics, p->fmtowns_graphics_size,
+                251, wood, sizeof(wood), &timber) ||
+            timber.width != 96 || timber.height != 88) goto done;
+        for (int y = 13; y <= 77; ++y)
+            for (int x = 32; x <= 44; ++x)
+                if (wood[y*96+x] == 10) goto done;
         /* ReDMCSB F0172 and F0124 select the front down stair G120.
          * The unmodified MINI has square 0x68 at (12,2). */
         int square = csb_v1_dungeon_f0151_get_square_pc34(&dungeon, 0, 12, 2);
@@ -292,7 +302,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
     ok = red > (scene ? 5000 : 100) &&
          (!scene || (yellow > 10 && yellow_x < (W/2)*yellow));
 done:
-    if (!ok) fprintf(stderr, "F31%c MINI scene %d failed\n", ja ? 'J' : 'E', scene == 3 ? 0 : scene ? 9 : 2);
+    if (!ok) fprintf(stderr, "F31%c MINI scene %d failed\n", ja ? 'J' : 'E', scene >= 3 ? 0 : scene ? 9 : 2);
     csb_v22_gl_viewport_close(&viewport);
     csb_v1_dungeon_free(&dungeon);
     free(p);

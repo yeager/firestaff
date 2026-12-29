@@ -323,9 +323,9 @@ int main(void)
             treads += quad->surface == CSB_V22_MESH_STAIR_TREAD;
             risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
             ceilings += quad->surface == CSB_V22_MESH_CEILING;
-            if (quad->surface == CSB_V22_MESH_DOOR) {
+            if (quad->surface == CSB_V22_MESH_STAIR_TIMBER) {
                 ++timber;
-                assert(quad->door_set == 1 && quad->door_shadow_skip == 2);
+                assert(quad->door_shadow_skip == 2);
             }
             for (int v = 0; v < 4; ++v) {
                 assert(quad->vertices[v].u >= 0 && quad->vertices[v].u <= 1);
@@ -349,7 +349,7 @@ int main(void)
             if (quad->source_square != farther) continue;
             treads += quad->surface == CSB_V22_MESH_STAIR_TREAD;
             risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
-            timber += quad->surface == CSB_V22_MESH_DOOR;
+            timber += quad->surface == CSB_V22_MESH_STAIR_TIMBER;
             ceilings += quad->surface == CSB_V22_MESH_CEILING;
             for (int v = 0; v < 4; ++v) {
                 assert(quad->vertices[v].u >= 0 && quad->vertices[v].u <= 1);
@@ -364,7 +364,7 @@ int main(void)
             const CSB_V22_MeshQuad *quad = &mesh.quads[q];
             if (quad->source_square != stair) continue;
             side_steps += quad->surface == CSB_V22_MESH_STAIR_TREAD;
-            side_timber += quad->surface == CSB_V22_MESH_DOOR;
+            side_timber += quad->surface == CSB_V22_MESH_STAIR_TIMBER;
         }
         assert(side_steps == 4 && side_timber == 0);
     }

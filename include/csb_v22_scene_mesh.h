@@ -21,7 +21,9 @@ typedef enum CSB_V22_MeshSurface {
     CSB_V22_MESH_PIT_SHAFT = 7,
     CSB_V22_MESH_PIT_INVISIBLE_FLOOR = 8,
     CSB_V22_MESH_TELEPORTER_FIELD = 9,
-    CSB_V22_MESH_DOOR_DESTROYED = 10
+    CSB_V22_MESH_DOOR_DESTROYED = 10,
+    /* Solid Modern stair rail, using an interior timber patch. */
+    CSB_V22_MESH_STAIR_TIMBER = 11
 } CSB_V22_MeshSurface;
 
 typedef struct CSB_V22_MeshVertex {
