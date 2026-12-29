@@ -28832,7 +28832,7 @@ static int test_original_open_pit_group_impact(const char *path)
     for (size_t i=0;i<sizeof(bytes)-2;++i) checksum += bytes[i];
     if ((checksum & 65535u)!=0x62dfu ||
         test_get_le16(bytes,sizeof(bytes)-2)!=0x62dfu) return 1;
-    for (int mode=0;mode<14;++mode) {
+    for (int mode=0;mode<15;++mode) {
         CSB_V1_RuntimeProfile p;
         CSB_V1_F0175GroupThingReceiptPc34 group={0};
         struct ProjectileCreateInput_Compat input;
@@ -28842,7 +28842,7 @@ static int test_original_open_pit_group_impact(const char *path)
         int weapons[2]={-1,-1}, weapon_levels[2], weapon_x[2], weapon_y[2];
         int slot=-1,cell=-1,size, weapon_count=0;
         int object=-1, object_level=-1, object_x=-1, object_y=-1;
-        uint16_t projectile;
+        uint16_t projectile, container_child=THING_NONE;
         uint8_t *gr;
         if (csb_v1_dungeon_load_source_bytes(&d,bytes,sizeof(bytes)) ||
             csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
@@ -28868,7 +28868,11 @@ static int test_original_open_pit_group_impact(const char *path)
                             group.group_thing=(uint16_t)t;
                         }
                         if (mode>=11 && object<0 && type==
-                            (mode==11 ? THING_TYPE_ARMOUR : mode==12 ? THING_TYPE_SCROLL : THING_TYPE_POTION) &&
+                            (mode==11 ? THING_TYPE_ARMOUR : mode==12 ? THING_TYPE_SCROLL :
+                             mode==13 ? THING_TYPE_POTION : THING_TYPE_CONTAINER) &&
+                            (type!=THING_TYPE_CONTAINER || (n>=8 &&
+                             test_get_le16(r,2)!=THING_ENDOFLIST &&
+                             THING_GET_TYPE(test_get_le16(r,2))!=THING_TYPE_CONTAINER)) &&
                             (type!=THING_TYPE_POTION || (n>=4 &&
                              ((test_get_le16(r,2)>>8)&127u)!=3 &&
                              ((test_get_le16(r,2)>>8)&127u)!=19))) {
@@ -28960,10 +28964,12 @@ static int test_original_open_pit_group_impact(const char *path)
             struct RngState_Compat rng={0};
             DM1ProjectileImpactReceipt_Compat receipt;
             uint32_t expected=0x216u;
-            int weight=0, type=THING_GET_TYPE((uint16_t)object);
+            int weight=0;
             int attack;
-            things.rawThingData[type]=d.raw_data+d.thing_data_bases[type];
-            things.thingCounts[type]=d.thing_type_counts[type];
+            for (int k=THING_TYPE_WEAPON; k<=THING_TYPE_JUNK; ++k) {
+                things.rawThingData[k]=d.raw_data+d.thing_data_bases[k];
+                things.thingCounts[k]=d.thing_type_counts[k];
+            }
             things.loaded=1;
             if (!dm1_v1_dungeon_get_object_weight_f0140_pc34(&things,(uint16_t)object,&weight))
                 goto profile_done;
@@ -28981,6 +28987,34 @@ static int test_original_open_pit_group_impact(const char *path)
                 rng.seed!=expected) {
                 fprintf(stderr,"opening nonweapon mode %d F0216 mismatch\n",mode);
                 goto profile_done;
+            }
+        }
+        if (mode==14) {
+            /* Reject nested or cyclic C09 chains before consuming G0349. */
+            uint8_t *container=(uint8_t *)csb_v1_dungeon_get_thing_record(
+                &d,(uint16_t)object,NULL,NULL,NULL);
+            uint16_t child=test_get_le16(container,2);
+            container_child=child;
+            uint8_t *child_record=(uint8_t *)csb_v1_dungeon_get_thing_record(
+                &d,child,NULL,NULL,NULL);
+            uint16_t next;
+            struct RngState_Compat rng={0};
+            DM1ProjectileImpactReceipt_Compat receipt;
+            if (!child_record) goto profile_done;
+            next=test_get_le16(child_record,0);
+            for (int bad=0;bad<2;++bad) {
+                if (bad==0) test_put_le16(container,2,(uint16_t)object);
+                else {
+                    test_put_le16(container,2,child);
+                    test_put_le16(child_record,0,child);
+                }
+                rng.seed=0x216u;
+                int accepted=csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+                    &p.projectiles.entries[slot],&d,p.variant_id,0,
+                    PROJECTILE_RESULT_HIT_CREATURE,&rng,&receipt);
+                test_put_le16(container,2,child);
+                test_put_le16(child_record,0,next);
+                if (accepted || rng.seed!=0x216u) goto profile_done;
             }
         }
         event.type=DM1_EVENT_PIT; event.map_time=DM1_MAP_TIME_MAKE(level,p.game_time);
@@ -29009,6 +29043,11 @@ static int test_original_open_pit_group_impact(const char *path)
             for (int guard=0;guard<128 && t>=0 && t!=THING_ENDOFLIST;++guard) {
                 if ((t & 0x3fff)==(object & 0x3fff)) { found=1; break; }
                 t=csb_v1_dungeon_f0159_get_next_thing_pc34(&d,(uint16_t)t);
+            }
+            if (mode==14) {
+                const uint8_t *container=csb_v1_dungeon_get_thing_record(
+                    &d,(uint16_t)object,NULL,NULL,NULL);
+                if (!container || test_get_le16(container,2)!=container_child) goto profile_done;
             }
             if (!found) {
                 fprintf(stderr,"opening nonweapon mode %d object not below pit\n",mode);

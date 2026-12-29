@@ -148,3 +148,19 @@ the C14 retires and the object lands below. The previous runtime rejects
 the first new F0216 case. The full local accumulator also passes.
 This does not establish natural encounter timing or support for arbitrary
 unowned C14s and nested container weights.
+
+
+## CSB F0266 thrown flat container impacts
+
+DUNGEON.C F0140:1113–1121 adds the weight of each C09 Slot
+object to the container's base weight. A champion can throw the
+container through F0328. The F0266 opening-square bridge now binds
+the container and each flat child table before resolving F0216.
+Nested, cyclic and invalid chains fail closed before random draws.
+
+The original MINI test uses a real nonempty C09 and checks the F0216
+attack and RNG, its return below the pit, and preservation of its Slot.
+It also rejects nested and cyclic variants of that record without
+advancing the RNG. The prior runtime fails the C09 case; the full local
+accumulator passes with the fix. Natural encounters and nested
+containers remain unverified.

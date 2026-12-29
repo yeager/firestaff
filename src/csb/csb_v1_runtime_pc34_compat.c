@@ -29084,38 +29084,63 @@ static int csb_v1_runtime_bind_f0216_weapon_source(
 }
 
 /* F0216 reads a thrown nonweapon object's F0140 weight from its raw thing table. */
+/* Bind one complete object table only after checking its raw extent. */
+static int csb_v1_runtime_bind_f0216_object_table(
+    const CSB_V1_DungeonData *d, uint16_t thing,
+    struct DungeonThings_Compat *things)
+{
+    const uint8_t *record;
+    int type = -1, index = -1, size = 0, base, count;
+    if (!d || !d->raw_data || !things) return 0;
+    type = THING_GET_TYPE(thing);
+    if (type < THING_TYPE_WEAPON || type > THING_TYPE_JUNK) return 0;
+    record = csb_v1_dungeon_get_thing_record(d, thing, &type, &index, &size);
+    if (!record || size != (type == THING_TYPE_CONTAINER ? 8 : 4) ||
+        index < 0 || index >= d->thing_type_counts[type]) return 0;
+    base = d->thing_data_bases[type];
+    count = d->thing_type_counts[type];
+    if (base < 0 || count <= 0 ||
+        (size_t)base + (size_t)count * (size_t)size > (size_t)d->raw_size ||
+        record != d->raw_data + base + index * size) return 0;
+    things->rawThingData[type] = d->raw_data + base;
+    things->thingCounts[type] = count;
+    things->loaded = 1;
+    return 1;
+}
+
+/* F0140 recursively weighs C09.Slot. Admit a flat, fully authenticated
+ * chain only. Nested containers and malformed/cyclic lists fail closed
+ * before the shared weight helper or the F0216 random draws run. */
 static int csb_v1_runtime_bind_f0216_nonweapon_source(
     const CSB_V1_DungeonData *dungeon, uint16_t thing,
     struct DungeonThings_Compat *things)
 {
-    const uint8_t *record;
-    int type = -1, index = -1, size = 0, base, count, weight;
-
-    if (!dungeon || !dungeon->raw_data || !things ||
-        (THING_GET_TYPE(thing) != THING_TYPE_ARMOUR &&
-         THING_GET_TYPE(thing) != THING_TYPE_SCROLL &&
-         THING_GET_TYPE(thing) != THING_TYPE_POTION &&
-         THING_GET_TYPE(thing) != THING_TYPE_JUNK)) return 0;
-    record = csb_v1_dungeon_get_thing_record(
-        dungeon, thing, &type, &index, &size);
-    if (!record || type != THING_GET_TYPE(thing) || size < 4 || index < 0 ||
-        index >= dungeon->thing_type_counts[type]) return 0;
-    base = dungeon->thing_data_bases[type];
-    count = dungeon->thing_type_counts[type];
-    if (base < 0 || count <= 0 ||
-        (size_t)base + (size_t)count * (size_t)size >
-            (size_t)dungeon->raw_size ||
-        record != dungeon->raw_data + base + index * size) return 0;
-    things->rawThingData[type] = dungeon->raw_data + base;
-    things->thingCounts[type] = count;
-    things->loaded = 1;
+    int type = THING_GET_TYPE(thing), weight;
+    if (type < THING_TYPE_ARMOUR || type > THING_TYPE_JUNK ||
+        !csb_v1_runtime_bind_f0216_object_table(dungeon, thing, things)) return 0;
+    if (type == THING_TYPE_CONTAINER) {
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(
+            dungeon, thing, NULL, NULL, NULL);
+        uint16_t child = csb_v1_runtime_read_u16(r + 2);
+        uint8_t seen[6][128] = {{0}};
+        while (child != THING_ENDOFLIST) {
+            int child_type = THING_GET_TYPE(child);
+            int index = child & 0x3ff;
+            if (child_type < THING_TYPE_WEAPON || child_type > THING_TYPE_JUNK ||
+                child_type == THING_TYPE_CONTAINER ||
+                (seen[child_type - THING_TYPE_WEAPON][index >> 3] & (1u << (index & 7))) ||
+                !csb_v1_runtime_bind_f0216_object_table(dungeon, child, things)) return 0;
+            seen[child_type - THING_TYPE_WEAPON][index >> 3] |= (uint8_t)(1u << (index & 7));
+            r = csb_v1_dungeon_get_thing_record(dungeon, child, NULL, NULL, NULL);
+            child = csb_v1_runtime_read_u16(r);
+        }
+    }
     return dm1_v1_dungeon_get_object_weight_f0140_pc34(things, thing, &weight);
 }
 
 /* F0328 can throw any hand object. F0216 uses the non-C05 object
- * branch for armour, scrolls and ordinary potions as well as junk.
- * Bomb potions have a separate F0217 consumption path. Containers remain
- * guarded until their nested ownership and weight can be authenticated. */
+ * branch for armour, scrolls, ordinary potions, containers and junk.
+ * Bomb potions have a separate F0217 consumption path. */
 static int csb_v1_runtime_projectile_nonweapon_source(
     const struct ProjectileInstance_Compat *p, const CSB_V1_DungeonData *d)
 {
@@ -29127,8 +29152,7 @@ static int csb_v1_runtime_projectile_nonweapon_source(
         p->projectileSubtype != PROJECTILE_SUBTYPE_KINETIC_ARROW ||
         (p->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) return 0;
     type = THING_GET_TYPE((uint16_t)p->reserved1);
-    if (type != THING_TYPE_ARMOUR && type != THING_TYPE_SCROLL &&
-        type != THING_TYPE_POTION && type != THING_TYPE_JUNK) return 0;
+    if (type < THING_TYPE_ARMOUR || type > THING_TYPE_JUNK) return 0;
     record = csb_v1_dungeon_get_thing_record(
         d, (uint16_t)p->reserved1, NULL, NULL, &size);
     if (!record || size < 4) return 0;
