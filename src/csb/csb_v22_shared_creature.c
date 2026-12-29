@@ -2023,11 +2023,18 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
         DM1ModernCreatureVertex *v = &mesh->vertices[i];
         float y = v->y*sy, z = (v->z-back)*sz;
         float dy = 1, dz = 1, slope = 0;
+        /* The shared Bob face now rests lower (-0.698 instead of
+         * -0.630), and the narrower feet changed the fit to 118
+         * columns. Recenter the head as a unit on the G665 and
+         * G666 eyes and muzzle before pitching it. */
+        const int head = i < 90 || (i >= 1210 && i < 2634);
+        const int refit_head = head && !attack && delta != 0;
+        if (refit_head) y += 2.17f;
         if (delta == 3) {
             /* 24-red-dragon.pipe part order. Raise the muzzle over
              * the far paw and draw the planted forefoot back below
              * the shoulder. Keep teeth, eyes and tongue with the jaw. */
-            if (i < 90 || (i >= 1210 && i < 2634)) {
+            if (head) {
                 dy = 0.68f;
                 y = dy*y + 34;
             } else if (i < 477) { /* chest and gorget */
@@ -2055,6 +2062,10 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
             }
         }
         v->x = (v->x - (left+right)*0.5f)*sx;
+        if (refit_head) {
+            v->x = 0.991f*v->x - 0.56f*unit;
+            v->nx /= 0.991f;
+        }
         v->y = y*unit;
         v->z = (z-72)*depth;
         /* Inverse transpose of the fit and the foreleg shear. */
@@ -2073,7 +2084,7 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
                 v->nz += 0.007f*h*unit/depth*v->ny;
             }
         }
-        if (delta == 3 && (i < 90 || (i >= 1210 && i < 2634))) {
+        if (delta == 3 && head) {
             /* Pitch the entire muzzle up toward the right edge. */
             v->y += 0.32f*(z-116)*unit;
             v->nz -= 0.32f*unit/depth*v->ny;
