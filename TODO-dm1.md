@@ -43,7 +43,8 @@ captures. Controlled host checks cover the approach from the west.
 ## PC34 Materializer
 
 Compare a natural charge and disappearance on map 11 against the
-controlled D1–D3 cases. The Modern core stays solid while the
+[controlled D1–D3 cases](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-materializer-projection).
+Check spark spacing through a full turn. The Modern core stays solid while the
 original scatters some samples inside it. Check off-centre views
 and overlapping group members separately.
 

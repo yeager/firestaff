@@ -685,7 +685,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 if(p->sourceMaterializerForm==DM1_MATERIALIZER_SPARKS){
                     unsigned low=d3?51:d2?128:290,high=d3?76:d2?161:365;
                     if(creaturePixels<low*16 || creaturePixels>high*16)return 0;
-                    minimum=(d3||d2)?22:25;
+                    minimum=d3?26:d2?27:29;
                 }else if(p->sourceMaterializerForm==DM1_MATERIALIZER_CORE)
                     minimum=30;
                 else if(p->creatureAttack>0.5f)

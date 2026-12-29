@@ -344,6 +344,30 @@ with their source masks. CPU and OpenGL masks agreed exactly in 16
 of 18 controlled poses. The two D1 strikes differed by one sample
 each. The strikes were exercised on the host only.
 
+## Centred Materializer projection
+
+On map 11, GROUP 0x1084 at (16,22) shows the G648 spark profile
+on a side turn. ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321–5344
+select this form before the attack bitmap. The controlled PC34 test
+sets both ACTIVE directions in turn, with the attack bit set and a
+conflicting stored group direction. The two columns of each pair
+give unmirrored and mirrored mask intersection over union at 896×544.
+
+| Camera | Profile | Source samples | Previous | Revised |
+| --- | --- | ---: | ---: | ---: |
+| (15,22,E) | G648 | 323 | 27.16% / 26.71% | 31.07% / 30.99% |
+| (16,24,N) | G889 | 138 | 24.63% / 23.89% | 29.18% / 28.80% |
+| (16,25,N) | G888 | 54 | 23.98% / 25.05% | 27.71% / 28.52% |
+
+The [Bob model](../../assets-v2/creatures/modern3d/bob/README.md#materializer-g647g650)
+moves 62 of 112 sparks along the coils. Their radii and the core
+are unchanged. Projected coverage stays between 323 and 329 equivalent
+pixels at D1, 139 and 141 at D2, and 60 and 61 at D3. The two D1
+views with a one-sample CPU/OpenGL difference were the mirrored
+profile and the frontal attack. The other thirteen masks matched.
+These projections helped fit the spacing. They do not measure other
+animation phases, retail timing or a natural encounter.
+
 ## Centred Water Elemental projection
 
 Map 10 GROUP 150 at (7,28) has one Water Elemental in cell 4.

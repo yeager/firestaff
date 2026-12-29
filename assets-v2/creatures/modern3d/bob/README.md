@@ -500,11 +500,17 @@ supply amber VGA values (56,40,0) and (56,32,0) in full light.
 The core has cyan (4) above deep blue (14) with a white spot (15)
 in G647 and G650. Modern uses a solid orb with a shaded highlight.
 
-G648 retains the core and 112 sparks along the coil paths. G649 has
-58 opaque samples, all in the core. On verified D1 receipts, both
-renderers hide the lost strands and their floor shadow. The 320
-triangles of the G649 core fit columns 24–38 and rows 3–15. The
-indexed source still determines ownership. Derived and mismatched
+G648 retains the core and 112 sparks along the coil paths. Each
+step in the five lists moves a spark by an eighth of the local
+segment along its tangent before the lateral drift. The two endpoints
+of each path and the top bend stay anchored. The steps follow the
+[map 11 profiles](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-materializer-projection).
+The same sparks remain on the full coils in G647 and G650.
+
+G649 has 58 opaque samples, all in the core. Both renderers hide
+the lost strands and their floor shadow. The 320 triangles of the
+G649 core fit columns 24–38 and rows 3–15. The derived profiles
+and cores use their own verified bounds at D2 and D3. Mismatched
 receipts keep the full model.
 
 ## Water Elemental G651–G652

@@ -1,3 +1,9 @@
+## Modern Materializer spark spacing
+
+Adjusted 62 sparks along the five Bob coils. Both
+[map 11 profiles](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#centred-materializer-projection)
+improved at D1–D3. The core geometry stayed unchanged.
+
 ## Modern Ghost fingers
 
 Reshaped all eight Bob hooks around the existing Tripo eyes. The
