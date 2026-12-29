@@ -37,6 +37,11 @@ is disabled for deformed packets so corner correspondence stays intact.
 - Red Dragon C24 uses the Bob rig in `tools/csb_models/dragon_rig.pipe` and
   `export_dragon_rig.py`. The four source poses have distinct pivots.
   The neck, jaw, limbs and tail use weighted transforms.
+- Grey Lord C26 uses `tools/csb_models/grey_lord.pipe`. Run
+  `python3 tools/csb_models/export_grey_lord.py` to rebuild both the trim
+  and joint guides. A 64-tick breathing loop moves the head, sleeves,
+  hands, folds and cords while keeping the hem grounded. G670 supplies
+  only a front view. Depth and motion are inferred.
 - Skeleton C12 uses `skeleton_rig.pipe` and `export_skeleton_rig.py`.
   The weapon and shield follow the hands. Packed and centred poses have
   separate placement constraints.
@@ -84,7 +89,7 @@ pose-specific pivots and weights tied to the model's vertex order.
 | C23 Lord Chaos | Procedural upright |
 | C24 Red Dragon | Authored dragon |
 | C25 Lord Order | Procedural upright |
-| C26 Grey Lord | Procedural upright |
+| C26 Grey Lord | Bob weighted idle |
 
 This inventory describes animation support. It does not certify the
 photorealistic quality of the underlying geometry. See

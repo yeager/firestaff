@@ -962,7 +962,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78},
         {23, 661, 54, 97, 2, 0, 86}, {23, 662, 64, 94, 3, 0, 92},
         {23, 663, 64, 96, 0, 0, 92}, {23, 664, 59, 95, 2, 1, 87},
-        {26, 670, 64, 90, 2, 0, 87}
+        {26, 670, 64, 90, 2, 0, 89}
     };
     uint8_t indexed[111 * 93];
     size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
@@ -1376,8 +1376,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
              * of both pupils, the white beard and the gold binding. */
             printf("CSB Grey Lord G670: overlap=%d/%d colors=%04x/%04x eyes=%d white=%d gold=%d\n",
                    intersection, combined, mesh_colors, source_colors, blue, sclera, yellow_hits);
-            if (mesh_colors != source_colors || blue != 2 || sclera < 160 ||
-                yellow_hits < 70 || silver < 700 || bark < 60) goto done;
+            if (mesh_colors != source_colors || blue != 2 || sclera < 215 ||
+                yellow_hits < 80 || silver < 700 || bark < 60) goto done;
         } else if (item == 598) {
             /* F31E/J exposes one red eye with a yellow glint and
              * nine white samples along the open muzzle. */

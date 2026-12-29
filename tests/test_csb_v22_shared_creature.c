@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "../src/csb/csb_v22_dragon_rig.inc"
+#include "../src/csb/csb_v22_grey_rig.inc"
 #include "../src/csb/csb_v22_skeleton_rig.inc"
 
 /* Sample the CSB cloth atlas at source rows in the 49-pixel pose. */
@@ -290,6 +291,32 @@ static void check_dragon_motion(const float *bind, float *work, int count,
             assert(state == 1 ? lift > 0 : lift == 0);
         }
     }
+}
+
+static void check_grey_lord_motion(const float *bind, float *work, int count)
+{
+    const float origin[3] = {0,0,0};
+    assert(!grey_lord_motion(work, count-3, origin, 0, 1, 16));
+    for (unsigned tick = 16; tick < 64; tick += 32) {
+        int head=0, hands=0, cuffs=0, folds=0, cord=0, grounded=0;
+        memcpy(work,bind,count*8u*sizeof(float));
+        assert(grey_lord_motion(work,count,origin,0,1,tick));
+        for (int i=0; i<count; ++i) {
+            const float *a=bind+i*8, *b=work+i*8;
+            assert(a[3]==b[3] && a[4]==b[4] && b[1]>=0);
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<1e-4f);
+            int moved = memcmp(a,b,3*sizeof(float))!=0;
+            if (a[1]==0) { assert(!moved); ++grounded; }
+            if (i<6540) head+=moved;
+            if (i>=6540 && i<10632) hands+=moved;
+            if (i>=17442 && i<17946) cuffs+=moved;
+            if (i>=14034 && i<16434) folds+=moved;
+            if (i>=22758 && i<23070) cord+=moved;
+            if (i>=21654 && i<22758) assert(!moved); /* Belt and knot. */
+        }
+        assert(head && hands && cuffs && folds && cord && grounded);
+    }
+    memcpy(work,bind,count*8u*sizeof(float));
 }
 
 int main(void)
@@ -805,6 +832,11 @@ int main(void)
                         right = fmaxf(right, v[0]);
                         low = fminf(low, v[1]);
                         high = fmaxf(high, v[1]);
+                    }
+                    if (direction == 2 && !attack) {
+                        check_grey_lord_motion(vertices,reference,count);
+                        for (int i=11856; i<13794; i+=3) check_face_normal(vertices+i*8);
+                        for (int i=17946; i<18666; i+=3) check_face_normal(vertices+i*8);
                     }
                     assert(bands == 0xff && low == 0 && fabsf(high-90*unit) < 0.0001f);
                     assert(left < -31.5f*unit && right > 31.5f*unit);

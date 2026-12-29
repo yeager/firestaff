@@ -26,6 +26,8 @@
 - CSB Modern adds a quality report for 121 object model variants.
   It records mesh checks separately from visual review.
 
+- CSB Modern refines the Grey Lord’s hood, beard and gold hem and adds
+  subtle breathing and hand movement to the original front pose.
 - CSB Modern retains its panoramic rendering session when the source palette changes.
 
 - CSB Modern fits the front D1 up stair and its timber rails to the

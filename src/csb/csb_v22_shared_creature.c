@@ -5,6 +5,7 @@
 #include "csb_v22_dragon_attack.inc"
 #include "csb_v22_flying_eye.inc"
 #include "csb_v22_giggler_profile.inc"
+#include "csb_v22_grey_lord.inc"
 #include "csb_v22_hellhound.inc"
 #include "csb_v22_lord_chaos_profile.inc"
 #include "csb_v22_lord_chaos_strike.inc"
@@ -951,6 +952,38 @@ static int giggler_pose(const DM1ModernCreatureMesh *mesh, float *vertices, int 
     return 1;
 }
 
+/* G670 has a high arch above the brows and a pointed white beard.
+ * Replace the cowl rim, beard and whiskers in the local mesh copy.
+ * Keep the shared face, pupils, hood backing and motion spans intact. */
+static int grey_lord_trim(DM1ModernCreatureMesh *mesh)
+{
+    if (mesh->vertexCount != 3931 || mesh->indexCount != 23274) return 0;
+    for (unsigned i = 0; i < 453; ++i) {
+        unsigned index = i < 331 ? 1992+i : 3027+(i-331);
+        DM1ModernCreatureVertex *v = mesh->vertices + index;
+        /* Hundredths of a sample, 90 samples over 1.8 model units. */
+        v->x = grey_trim[i][0]/5000.0f;
+        v->y = grey_trim[i][1]/5000.0f;
+        v->z = grey_trim[i][2]/5000.0f;
+    }
+    for (unsigned i = 0; i < 1938; ++i)
+        mesh->indices[11856+i] = 1992 + grey_indices[i];
+    for (unsigned i = 0; i < 720; ++i)
+        mesh->indices[17946+i] = 3027 + grey_indices[1938+i] - 331;
+    /* G670's gold border dips at the front. Reverse the tilt of
+     * the shared hem ring and pin its lowest point to the floor. */
+    float floor = INFINITY;
+    for (unsigned i = 3397; i < 3541; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        v->y -= 0.28f*v->z;
+        v->nz += 0.28f*v->ny;
+        floor = fminf(floor, v->y);
+    }
+    for (unsigned i = 3397; i < 3541; ++i) mesh->vertices[i].y -= floor;
+    return rebuild_part_normals(mesh, 1992, 2323, 11856, 13794) &&
+           rebuild_part_normals(mesh, 3027, 3149, 17946, 18666);
+}
+
 /* 26-grey-lord.pipe and the part bounds in bake_dm1_bob_creatures.py.
  * The 90 rows of G670 put the blue eyes at (28,10) and (34,10).
  * Both hands reach the edges of the image, above the hanging cuffs.
@@ -969,11 +1002,20 @@ static void grey_lord_vertex(unsigned index, float *out, float *nx, float *ny, f
         sy = 1.19f;
         out[1] = (out[1] - 47*unit)*sy + 46*unit;
         out[2] += 2*unit;
-    } else if (index < 2365) {
+    } else if (index >= 1910 && index < 1992) {
+        /* Round out G670's crown above the temples. The upper hood
+         * widens independently of the face and its separate trim. */
+        float h = fmaxf(0, out[1]/unit - 79);
+        sx = 1.04f + 0.045f*h;
+        if (h > 0) *ny -= 0.045f*out[0]/(unit*sx)*(*nx);
+        out[0] -= 0.5f*unit/sx;
+    } else if (index < 1910 || (index >= 2323 && index < 2365)) {
         sx = eye ? 1.16f : 1.12f;
         out[0] -= 0.5f*unit/sx;
-        if (index < 1910 || index >= 2153) out[1] += 2*unit;
+        out[1] += (index >= 1862 && index < 1910 ? 2.8f : 2)*unit;
         if (eye) out[2] += unit;
+    } else if (index < 2323) {
+        /* The replacement trim is authored in final G670 coordinates. */
     } else if (cuff || (index >= 2767 && index < 2939)) {
         sx = 1.13f;
         if (cuff) out[1] -= 2*unit;
@@ -984,11 +1026,27 @@ static void grey_lord_vertex(unsigned index, float *out, float *nx, float *ny, f
             sy = 1.22f;
             out[1] = (out[1] - 45*unit)*sy + 45*unit;
         }
-    } else if ((index >= 3027 && index < 3149) ||
-               (index >= 3397 && index < 3541) || index >= 3653) {
+    } else if ((index >= 3397 && index < 3541) || index >= 3653) {
         sx = 1.06f;
-    } else if (lapel) {
-        out[2] += 0.4f*unit;
+    } else if (lapel || (index >= 3613 && index < 3653) ||
+               (index >= 3149 && index < 3205)) {
+        /* Lift the V to the base of the beard. Taper the lapel
+         * adjustment to zero at the belt and keep it over the robe. */
+        if (lapel) {
+            out[2] += 0.4f*unit;
+            if (out[1] < 24*unit) {
+                sy = 1.13f;
+                out[1] = (out[1]-24*unit)*sy + 24*unit;
+            }
+            if (out[1] > 42*unit) {
+                sy = 1.20f;
+                out[1] = (out[1] - 42*unit)*sy + 42*unit;
+            }
+        } else {
+            sx = 1.12f;
+            out[1] += 3.6f*unit;
+            out[2] += 1.5f*unit;
+        }
     }
     out[0] *= sx;
     *nx /= sx;
@@ -1005,6 +1063,10 @@ static void grey_lord_vertex(unsigned index, float *out, float *nx, float *ny, f
     else if (index < 3653) band = 5; /* Gold binding */
     else band = 6;                   /* Belt, knot and cord */
     float light = 0.55f*(*ny) + 0.72f*nz;
+    if (band == 1) {
+        /* Keep the direction of the locks in face space. */
+        light = (out[0]/unit + 0.5f)/12;
+    }
     out[3] = (band%4 + 0.50f + 0.47f*light)/4;
     float v = band == 5 && !lapel ? 0 : 1 - out[1]/(90*unit);
     out[4] = (band/4 + 0.04f + 0.92f*v)/2;
@@ -2246,7 +2308,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     int built = type == 13 && delta != 2
         ? dm1_modern_couatl_mesh(delta ? DM1_COUATL_PROFILE : DM1_COUATL_REAR, 0, mesh)
         : dm1_modern_creature_mesh_build_pose(type, phase, (float)attack, mesh);
-    if (!built || (type == 15 && delta == 3 && !worm_profile(mesh)) ||
+    if (!built || (type == 26 && !grey_lord_trim(mesh)) || (type == 15 && delta == 3 && !worm_profile(mesh)) ||
         (type == 15 && !(delta & 1) && !worm_coil(mesh, !delta, attack)) ||
         (giggler && (giggler->rest->indexCount != mesh->indexCount ||
                      mesh->indexCount % 3)) ||
@@ -2741,7 +2803,15 @@ static uint8_t grey_lord_ink(int band, float u, float v)
     case 0:
         u += (slime_field(u,v,41)-0.5f)*0.15f;
         return u < 0.38f ? 1 : u < 0.77f ? 2 : 13;
-    case 1: return u < 0.58f ? 13 : 15;
+    case 1: {
+        float x = fabsf((u-0.5f)*12/0.47f);
+        if (row > 15 && x < 5.8f) {
+            float strand = x*(1 + 0.07f*(row-16)) + 0.14f*sinf(row);
+            return cosf(4.2f*strand) < -0.75f ? 13 : 15;
+        }
+        float arc = row + 0.088f*x*x;
+        return fabsf(arc-4.1f) < 0.48f || x > 8.6f ? 13 : 15;
+    }
     case 2: return u < 0.41f ? 1 : u < 0.77f ? 3 : 5;
     case 3: return 14;
     case 4: return 10;

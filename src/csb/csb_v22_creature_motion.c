@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /* Modern joint profiles are approximations of the F31 silhouettes.
- * Authored pose-specific rigs are used for C10, C12, C18 and C24. */
+ * Authored pose-specific rigs are used for C10, C12, C18, C24 and C26. */
 typedef struct MotionProfile {
     float pelvis, chest, shoulder, width, swing;
     int anatomy;
@@ -41,15 +41,16 @@ static const MotionProfile profiles[27] = {
     {.30f,.56f,.70f,.30f,.08f,UPRIGHT},
     {0,0,0,0,0,RIGID}, /* C24 handled by separate authored rig */
     {.30f,.56f,.70f,.30f,.08f,UPRIGHT},
-    {.30f,.56f,.70f,.30f,.06f,UPRIGHT}
+    {0,0,0,0,0,RIGID}  /* C26 handled by separate authored rig */
 };
 
 #include "csb_v22_dragon_rig.inc"
 #include "csb_v22_skeleton_rig.inc"
+#include "csb_v22_grey_rig.inc"
 
 int csb_v22_creature_motion_supported(int type)
 {
-    return type==12 || type==24 || (type>=0 && type<27 && profiles[type].anatomy!=RIGID);
+    return type==12 || type==24 || type==26 || (type>=0 && type<27 && profiles[type].anatomy!=RIGID);
 }
 
 static float smooth_weight(float a, float b, float x)
@@ -76,6 +77,7 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     }
     if (type==12) return skeleton_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==24) return dragon_motion(v,n,origin,dir,state,locomotion,tick);
+    if (type==26) return grey_lord_motion(v,n,origin,state,locomotion,tick);
     if (type==10 || type==18) {
         int result=csb_v22_humanoid_skin(v,n,origin,type,dir,state,locomotion,tick);
         if (result != 0) return result;

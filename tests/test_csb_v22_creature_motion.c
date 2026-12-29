@@ -39,6 +39,28 @@ static void check_skeleton_dispatch(const float origin[3])
     }
 }
 
+static void check_grey_lord_dispatch(const float origin[3])
+{
+    enum { count = 23274 };
+    static float bind[count*8], idle[count*8], moved[count*8];
+    for (int i=0; i<count; ++i) {
+        float *v=bind+8*i;
+        v[0]=origin[0]+0.3f;
+        v[1]=origin[1]+0.8f;
+        v[2]=origin[2]+0.1f;
+        v[6]=1;
+    }
+    assert(csb_v22_creature_motion_copy(idle,bind,count,origin,26,2,0,1,16)==1);
+    assert(memcmp(bind,idle,sizeof bind));
+    for (int dir=0; dir<4; ++dir) {
+        /* G670 only. Neither turning nor a strike bit changes the gesture. */
+        assert(csb_v22_creature_motion_copy(moved,bind,count,origin,26,dir,2,1,16)==1);
+        assert(!memcmp(moved,idle,sizeof idle));
+    }
+    assert(csb_v22_creature_motion_copy(moved,bind,count,origin,26,2,1,0,16)==1);
+    assert(!memcmp(moved,bind,sizeof bind));
+}
+
 int main(void)
 {
     const float origin[3]={10,2,-4};
@@ -47,11 +69,12 @@ int main(void)
                           10.4f,2.7f,-4,1,1,1,0,0};
     float a[24],b[24];
     check_skeleton_dispatch(origin);
+    check_grey_lord_dispatch(origin);
     for (int type=0;type<27;++type) {
         int supported=csb_v22_creature_motion_supported(type);
         assert(supported==1);
         for (int dir=0;dir<4;++dir) for(int state=0;state<3;++state) {
-            int result=(type==12 || type==24) ? 0 : supported;
+            int result=(type==12 || type==24 || type==26) ? 0 : supported;
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,state,1,7)==result);
             assert(csb_v22_creature_motion_copy(b,bind,3,origin,type,dir,state,1,7)==result);
             assert(!memcmp(a,b,sizeof a));
@@ -85,7 +108,7 @@ int main(void)
     }
     /* Zero locomotion is the bind pose for every procedural skeleton.
      * Rotated normals remain unit length and UVs remain unchanged above. */
-    for(int type=0;type<27;++type) if(type!=12 && type!=24)
+    for(int type=0;type<27;++type) if(type!=12 && type!=24 && type!=26)
         for(int dir=0;dir<4;++dir) {
             assert(csb_v22_creature_motion_copy(a,bind,3,origin,type,dir,1,0,9)==1);
             for(int j=0;j<24;++j) assert(fabsf(a[j]-bind[j])<0.00002f);

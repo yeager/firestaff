@@ -12685,6 +12685,26 @@ English GPU capture was visually inspected. This verifies the isolated
 render path, not a live Red Dragon encounter, exact size and occlusion
 or matched emulator parity.
 
+## CSB Modern Grey Lord trim and idle motion
+
+The local `codex exec -m gpt-6.3-astra` pass compared the G670 front
+and the Modern viewport. Its shaping and joint suggestions informed
+the editable Bob cowl, beard, moustache, hem and idle rig. Five
+watertight replacement parts account for 886 of the existing 7,758
+triangles. The shared body and expanded packet size are unchanged.
+The rig weights the head, wrists, shoulders, lower folds and cords.
+G670 supplies no side, back or strike. Depth and breathing are inferred.
+
+The isolated F31E/J projection increased silhouette overlap from
+2,673/3,020 to 2,697/3,011 (88.5% to 89.6%). Both blue pupils stayed
+on their source pixels. White matches rose from 183 to 226 and gold
+from 83 to 85. Software GL captures with a substituted group on MINI
+map 0 at (17,4) facing east matched across editions and all four
+directions at a fixed tick. Ticks 16 and 48 differed in both editions.
+GCC and Clang passed the motion suite and C26 packet checks. The
+broader shared creature run stopped at the C13 side clearance check
+with both the old and new C26 geometry.
+
 ## CSB Modern Grey Lord stance and robe
 
 F31E/J G670 decodes to 64×90 with indexed FNV-1a `ee1ed259`.

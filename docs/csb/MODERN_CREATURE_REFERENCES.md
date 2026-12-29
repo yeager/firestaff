@@ -166,7 +166,7 @@ The runtime may mirror or derive an aspect according to F0115.
 | C23 Lord Chaos | 661–664 | Front, side, rear, attack | Shared mesh |
 | C24 Red Dragon | 665–668 | Front, side, rear, attack | Shared mesh |
 | C25 Lord Order | 669 | Transparent placeholder | Bob |
-| C26 Grey Lord | 670 | Front | Shared mesh |
+| C26 Grey Lord | 670 | Front | Shared body with CSB Bob trim and weighted idle |
 
 This is an inventory of source references, not a claim that every
 Modern mesh was modeled from all listed views. C25 has no visible native

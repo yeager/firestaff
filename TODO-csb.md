@@ -4480,6 +4480,9 @@ groups, so no natural encounter or original visual comparison is available.
 
 ## V2.2 live Grey Lord verification
 
+Review the cuff joins, beard depth and belt cords through an entire
+idle cycle. The rear and sides are inferred from the single G670 front.
+
 Find a natural view of C26 and compare the sleeve edges, belt,
 cowl and palette with matched emulator frames. The original map 0
 MINI group at (0,26) has walls on all three in-bounds sides.
