@@ -1,3 +1,8 @@
+## CSB Modern structural shader performance review
+
+Measure the structural variant on other GPU drivers and in varied
+moving scenes, including startup compilation and planar reflections.
+
 ## CSB Modern shadow candidate performance review
 
 Measure the per-receiver shadow masks in natural crowds on physical GPUs,

@@ -147,7 +147,7 @@ typedef struct CSB_V22_GLState {
     float previous_torch_emission[CSB_V22_GL_MAX_ACTORS];
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
-    GLuint scene_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program;
+    GLuint scene_program, structure_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program;
     int shared_output, hdr_frame_valid;
     float hdr_output_headroom;
     GLuint hdr_display_color;
@@ -213,10 +213,10 @@ static const char scene_vertex_source[] =
 static const char scene_fragment_source[] =
     "#version 330 core\n"
     "in vec2 vertex_uv; in vec3 decal_uvq; in vec3 world_pos; in vec3 world_normal;\n"
-    "uniform int decal_mode;\n"
+    "#ifdef CSB_STRUCTURE\nconst int decal_mode=0;\n#else\nuniform int decal_mode;\n#endif\n"
     "layout(location=0) out vec4 result;"
-    "layout(location=1) out vec4 motion;"
-    "uniform int field_mode;uniform vec2 field_offset;"
+    "layout(location=1) out vec4 motion;\n"
+    "#ifdef CSB_STRUCTURE\nconst int field_mode=0;\n#else\nuniform int field_mode;\n#endif\nuniform vec2 field_offset;"
     "uniform sampler2D albedo_atlas; uniform sampler2D shadow_atlas;\n"
     "uniform sampler2D detail_atlas;\n"
     "uniform sampler2D environment_map;\n"
@@ -224,7 +224,9 @@ static const char scene_fragment_source[] =
     "uniform sampler2D brdf_lut;\n"
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
     "uniform float shared_anisotropy;"
-    "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask,actor_detail_mips;\n"
+    "uniform vec4 shared_rects[11];uniform int shared_enabled;\n"
+    "#ifdef CSB_STRUCTURE\nconst int source_mask=1,actor_detail_mips=0;\n"
+    "#else\nuniform int source_mask,actor_detail_mips;\n#endif\n"
     "uniform int floor_normal_filter,ceiling_normal_filter;\n"
     "uniform float material_metallic,emissive_strength,emissive_core; uniform int metallic_bands,emissive_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
@@ -399,6 +401,7 @@ static const char scene_fragment_source[] =
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
 #include "csb_v22_uv_jacobian_glsl.inc"
 #include "csb_v22_wall_parallax_glsl.inc"
+    "\n#ifdef CSB_STRUCTURE\n#define rock_surface 0\n#endif\n"
     "void main(){\n"
     "if(field_mode!=0){vec2 fuv=fract(vertex_uv*vec2(4.0,4.0)+field_offset);"
     "vec4 field=texture(albedo_atlas,fuv);"
@@ -1013,6 +1016,28 @@ static GLuint link_program(const char *vertex, const char *fragment)
     return program;
 }
 
+/* Compile a structural variant to eliminate actor, decal and field paths
+ * from the main dungeon fragment shader. Other draws retain the general
+ * program. The optional variant can fail independently on older drivers. */
+static GLuint link_structure_program(void)
+{
+    static const char version[] = "#version 330 core\n";
+    static const char define[] = "#define CSB_STRUCTURE\n";
+    const size_t v = sizeof(version) - 1, d = sizeof(define) - 1;
+    size_t n = strlen(scene_fragment_source);
+    char *source;
+    GLuint program;
+    if (n < v || memcmp(scene_fragment_source, version, v)) return 0;
+    source = malloc(n + d + 1);
+    if (!source) return 0;
+    memcpy(source, version, v);
+    memcpy(source + v, define, d);
+    memcpy(source + v + d, scene_fragment_source + v, n - v + 1);
+    program = link_program(scene_vertex_source, source);
+    free(source);
+    return program;
+}
+
 /* Read only the bounded, generated 2048px study. Smaller uploads reduce
  * the cost of the three mipmapped texture arrays. */
 static SDL_Surface *shared_map_surface(const char *directory, const char *name,
@@ -1207,6 +1232,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     CSB_V22_GLState *state;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state)) return;
     if (state->scene_program) glDeleteProgram(state->scene_program);
+    if (state->structure_program) glDeleteProgram(state->structure_program);
     if (state->temporal_program) glDeleteProgram(state->temporal_program);
     if (state->display_program) glDeleteProgram(state->display_program);
     if (state->bloom_program) glDeleteProgram(state->bloom_program);
@@ -1385,6 +1411,7 @@ int csb_v22_gl_renderer_create_scaled(
     state->key_actor_shadows = 1;
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
+    state->structure_program = link_structure_program();
     state->temporal_program = link_program(display_vertex_source,
                                            temporal_fragment_source);
     state->display_program = link_program(display_vertex_source,
@@ -1409,6 +1436,19 @@ int csb_v22_gl_renderer_create_scaled(
         if (block_size != (GLint)sizeof(CSB_V22_WallUBO) ||
             max_block_size < block_size) goto failed;
         glUniformBlockBinding(state->scene_program, block, 0);
+        if (state->structure_program) {
+            GLuint structure_block = glGetUniformBlockIndex(state->structure_program, "WallData");
+            GLint structure_size = 0;
+            if (structure_block != GL_INVALID_INDEX)
+                glGetActiveUniformBlockiv(state->structure_program, structure_block,
+                                          GL_UNIFORM_BLOCK_DATA_SIZE, &structure_size);
+            if (structure_size != block_size) {
+                glDeleteProgram(state->structure_program);
+                state->structure_program = 0;
+            } else {
+                glUniformBlockBinding(state->structure_program, structure_block, 0);
+            }
+        }
         glGenBuffers(1, &state->wall_ubo);
         glBindBuffer(GL_UNIFORM_BUFFER, state->wall_ubo);
         glBufferData(GL_UNIFORM_BUFFER, sizeof(CSB_V22_WallUBO),
@@ -3631,42 +3671,46 @@ static int draw_internal(
         const GLfloat invalid_motion[4] = {0.0f, 0.0f, 1.0f, 0.0f};
         glClearBufferfv(GL_COLOR, 1, invalid_motion);
     }
-    glUseProgram(state->scene_program);
-    glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"), 0);
-    glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_key_bits"), 0);
-    glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
+    /* Uniforms belong to each linked program. Set up the general program
+     * for subsequent actors and decals, then the structural variant. */
+    for (int variant = 0; variant < (state->structure_program ? 2 : 1); ++variant) {
+    GLuint program = variant ? state->structure_program : state->scene_program;
+    glUseProgram(program);
+    glUniform1ui(glGetUniformLocation(program, "receiver_shadow_bit"), 0);
+    glUniform1ui(glGetUniformLocation(program, "receiver_key_bits"), 0);
+    glUniform1i(glGetUniformLocation(program, "rock_surface"), 0);
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, planar_pass ? 0 : state->planar_color);
-    glUniform1i(glGetUniformLocation(state->scene_program, "planar_map"), 9);
-    glUniform1i(glGetUniformLocation(state->scene_program, "planar_pass"), planar_pass);
-    glUniform1f(glGetUniformLocation(state->scene_program, "planar_height"), state->planar_height);
-    glUniform1f(glGetUniformLocation(state->scene_program, "planar_strength"), state->planar_strength);
-    glUniform1f(glGetUniformLocation(state->scene_program, "planar_ripple_amplitude"),
+    glUniform1i(glGetUniformLocation(program, "planar_map"), 9);
+    glUniform1i(glGetUniformLocation(program, "planar_pass"), planar_pass);
+    glUniform1f(glGetUniformLocation(program, "planar_height"), state->planar_height);
+    glUniform1f(glGetUniformLocation(program, "planar_strength"), state->planar_strength);
+    glUniform1f(glGetUniformLocation(program, "planar_ripple_amplitude"),
                 state->planar_ripple_amplitude);
-    glUniform1f(glGetUniformLocation(state->scene_program, "planar_ripple_phase"),
+    glUniform1f(glGetUniformLocation(program, "planar_ripple_phase"),
                 state->planar_ripple_phase);
-    glUniform3fv(glGetUniformLocation(state->scene_program, "scene_eye"), 1, scene_eye);
-    glUniform1i(glGetUniformLocation(state->scene_program, "horizontal_source_flip"),
+    glUniform3fv(glGetUniformLocation(program, "scene_eye"), 1, scene_eye);
+    glUniform1i(glGetUniformLocation(program, "horizontal_source_flip"),
                 state->horizontal_source_flip);
-    glUniform3f(glGetUniformLocation(state->scene_program, "horizontal_map_pose"),
+    glUniform3f(glGetUniformLocation(program, "horizontal_map_pose"),
                 (float)state->horizontal_map_x, (float)state->horizontal_map_y,
                 (float)state->horizontal_map_direction);
-    glUniform2f(glGetUniformLocation(state->scene_program, "scene_extent"),
+    glUniform2f(glGetUniformLocation(program, "scene_extent"),
                 (float)state->scene_width, (float)state->scene_height);
-    glUniform3fv(glGetUniformLocation(state->scene_program, "ceiling_source_mean"),
+    glUniform3fv(glGetUniformLocation(program, "ceiling_source_mean"),
                  1, state->ceiling_source_mean);
-    glUniform3fv(glGetUniformLocation(state->scene_program, "floor_source_mean"),
+    glUniform3fv(glGetUniformLocation(program, "floor_source_mean"),
                  1, state->floor_source_mean);
     /* Atlas layout is shared with the F31 decoder. Texel-center bounds
      * prevent filtering into the adjacent atlas entries. */
     const float atlas_w = CSB_V22_F31_ATLAS_WIDTH;
     const float atlas_h = CSB_V22_F31_ATLAS_HEIGHT;
-    glUniform4f(glGetUniformLocation(state->scene_program, "floor_source_rect"),
+    glUniform4f(glGetUniformLocation(program, "floor_source_rect"),
         (CSB_V22_F31_FLOOR_X + 0.5f)/atlas_w,
         (CSB_V22_F31_HORIZONTAL_Y + 0.5f)/atlas_h,
         (CSB_V22_F31_FLOOR_X + CSB_V22_F31_HORIZONTAL_WIDTH - 0.5f)/atlas_w,
         (CSB_V22_F31_HORIZONTAL_Y + CSB_V22_F31_FLOOR_HEIGHT - 0.5f)/atlas_h);
-    glUniform4f(glGetUniformLocation(state->scene_program, "ceiling_source_rect"),
+    glUniform4f(glGetUniformLocation(program, "ceiling_source_rect"),
         (CSB_V22_F31_CEILING_X + 0.5f)/atlas_w,
         (CSB_V22_F31_HORIZONTAL_Y + 0.5f)/atlas_h,
         (CSB_V22_F31_CEILING_X + CSB_V22_F31_HORIZONTAL_WIDTH - 0.5f)/atlas_w,
@@ -3691,61 +3735,61 @@ static int draw_internal(
      * bound separately for shadow rays reaching either actors or scenery. */
     glActiveTexture(GL_TEXTURE8);
     glBindTexture(GL_TEXTURE_2D, state->albedo);
-    glUniform1i(glGetUniformLocation(state->scene_program, "shadow_atlas"), 8);
-    glUniform1i(glGetUniformLocation(state->scene_program, "albedo_atlas"), 0);
-    glUniform1i(glGetUniformLocation(state->scene_program, "detail_atlas"), 1);
-    glUniform1i(glGetUniformLocation(state->scene_program, "environment_map"), 2);
-    glUniform1i(glGetUniformLocation(state->scene_program,
+    glUniform1i(glGetUniformLocation(program, "shadow_atlas"), 8);
+    glUniform1i(glGetUniformLocation(program, "albedo_atlas"), 0);
+    glUniform1i(glGetUniformLocation(program, "detail_atlas"), 1);
+    glUniform1i(glGetUniformLocation(program, "environment_map"), 2);
+    glUniform1i(glGetUniformLocation(program,
                                     "diffuse_irradiance"), 3);
-    glUniform1i(glGetUniformLocation(state->scene_program, "brdf_lut"), 4);
-    glUniform1i(glGetUniformLocation(state->scene_program, "shared_color"), 5);
-    glUniform1i(glGetUniformLocation(state->scene_program, "shared_normal"), 6);
-    glUniform1i(glGetUniformLocation(state->scene_program, "shared_orm"), 7);
-    glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
+    glUniform1i(glGetUniformLocation(program, "brdf_lut"), 4);
+    glUniform1i(glGetUniformLocation(program, "shared_color"), 5);
+    glUniform1i(glGetUniformLocation(program, "shared_normal"), 6);
+    glUniform1i(glGetUniformLocation(program, "shared_orm"), 7);
+    glUniform1i(glGetUniformLocation(program, "shared_enabled"),
                 state->shared_ready);
-    glUniform1f(glGetUniformLocation(state->scene_program, "shared_anisotropy"),
+    glUniform1f(glGetUniformLocation(program, "shared_anisotropy"),
                 state->shared_anisotropy);
-    glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 0);
-    glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
-    glUniform1i(glGetUniformLocation(state->scene_program, "floor_normal_filter"),
+    glUniform1i(glGetUniformLocation(program, "decal_mode"), 0);
+    glUniform1i(glGetUniformLocation(program, "source_mask"), 1);
+    glUniform1i(glGetUniformLocation(program, "floor_normal_filter"),
                 state->floor_normal_filter);
-    glUniform1i(glGetUniformLocation(state->scene_program, "ceiling_normal_filter"),
+    glUniform1i(glGetUniformLocation(program, "ceiling_normal_filter"),
                 state->ceiling_normal_filter);
-    glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"), 0);
-    glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
-    glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"), 0);
-    glUniform1i(glGetUniformLocation(state->scene_program, "emissive_bands"), 0);
-    glUniform1f(glGetUniformLocation(state->scene_program, "emissive_strength"), 0);
-    glUniform1f(glGetUniformLocation(state->scene_program, "emissive_core"), 0);
-    glUniform1f(glGetUniformLocation(state->scene_program, "torch_shadow_radius"),
+    glUniform1i(glGetUniformLocation(program, "actor_detail_mips"), 0);
+    glUniform1f(glGetUniformLocation(program, "material_metallic"), 0);
+    glUniform1i(glGetUniformLocation(program, "metallic_bands"), 0);
+    glUniform1i(glGetUniformLocation(program, "emissive_bands"), 0);
+    glUniform1f(glGetUniformLocation(program, "emissive_strength"), 0);
+    glUniform1f(glGetUniformLocation(program, "emissive_core"), 0);
+    glUniform1f(glGetUniformLocation(program, "torch_shadow_radius"),
                 state->torch_shadow_radius);
-    glUniform1f(glGetUniformLocation(state->scene_program, "torch_floor_bounce"),
+    glUniform1f(glGetUniformLocation(program, "torch_floor_bounce"),
                 state->torch_floor_bounce);
-    glUniform1f(glGetUniformLocation(state->scene_program, "torch_specular_radius"),
+    glUniform1f(glGetUniformLocation(program, "torch_specular_radius"),
                 state->torch_specular_radius);
-    glUniform1f(glGetUniformLocation(state->scene_program, "rough_diffuse_strength"),
+    glUniform1f(glGetUniformLocation(program, "rough_diffuse_strength"),
                 state->rough_diffuse_strength);
-    glUniform1f(glGetUniformLocation(state->scene_program, "specular_occlusion_strength"),
+    glUniform1f(glGetUniformLocation(program, "specular_occlusion_strength"),
                 state->specular_occlusion_strength);
-    glUniform1f(glGetUniformLocation(state->scene_program, "wall_vertical_contact_strength"),
+    glUniform1f(glGetUniformLocation(program, "wall_vertical_contact_strength"),
                 state->wall_vertical_contact_strength);
-    glUniform1i(glGetUniformLocation(state->scene_program, "torch_light_count"),
+    glUniform1i(glGetUniformLocation(program, "torch_light_count"),
                 torch_light_count);
     if (torch_light_count)
-        glUniform4fv(glGetUniformLocation(state->scene_program, "torch_lights"),
+        glUniform4fv(glGetUniformLocation(program, "torch_lights"),
                      torch_light_count, torch_lights);
     if (torch_light_count)
-        glUniform3fv(glGetUniformLocation(state->scene_program, "torch_colors"),
+        glUniform3fv(glGetUniformLocation(program, "torch_colors"),
                      torch_light_count, torch_colors);
     if (torch_light_count)
-        glUniform4uiv(glGetUniformLocation(state->scene_program, "torch_wall_masks"),
+        glUniform4uiv(glGetUniformLocation(program, "torch_wall_masks"),
                       torch_light_count * 3, &torch_wall_masks[0][0]);
     if (shadow_count)
-        glUniform4uiv(glGetUniformLocation(state->scene_program, "torch_actor_masks"),
+        glUniform4uiv(glGetUniformLocation(program, "torch_actor_masks"),
                       (torch_light_count + 3) / 4, torch_actor_masks);
-    glUniform1i(glGetUniformLocation(state->scene_program, "wall_count"),
+    glUniform1i(glGetUniformLocation(program, "wall_count"),
                 wall_count);
-    glUniform4uiv(glGetUniformLocation(state->scene_program, "contact_tiles"),
+    glUniform4uiv(glGetUniformLocation(program, "contact_tiles"),
                   6, contact_tiles);
 
     {
@@ -3756,21 +3800,21 @@ static int draw_internal(
         glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(wall_block), &wall_block);
     }
     if (state->shared_ready)
-        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
+        glUniform4fv(glGetUniformLocation(program, "shared_rects"),
                      11, &state->shared_rects[0][0]);
     else {
         /* F31 G097 occupies 160 × 111 at (1,100) in the source atlas. */
-        glUniform4f(glGetUniformLocation(state->scene_program, "shared_rects[2]"),
+        glUniform4f(glGetUniformLocation(program, "shared_rects[2]"),
                     1.5f/atlas_w,100.5f/atlas_h,160.5f/atlas_w,210.5f/atlas_h);
-        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[3]"),
+        glUniform4fv(glGetUniformLocation(program, "shared_rects[3]"),
                      1, native_grate);
-        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[4]"),
+        glUniform4fv(glGetUniformLocation(program, "shared_rects[4]"),
                      1, native_damaged_grate);
-        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[5]"),
+        glUniform4fv(glGetUniformLocation(program, "shared_rects[5]"),
                      1, native_timber);
-        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[6]"),
+        glUniform4fv(glGetUniformLocation(program, "shared_rects[6]"),
                      1, native_riveted);
-        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[7]"),
+        glUniform4fv(glGetUniformLocation(program, "shared_rects[7]"),
                      1, native_ra);
         const float y0=(CSB_V22_F31_DAMAGED_Y+0.5f)/CSB_V22_F31_ATLAS_HEIGHT;
         const float y1=(CSB_V22_F31_DAMAGED_Y+87.5f)/CSB_V22_F31_ATLAS_HEIGHT;
@@ -3779,69 +3823,71 @@ static int draw_internal(
             {native_riveted[0], y0, native_riveted[2], y1},
             {native_ra[0], y0, native_ra[2], y1}
         };
-        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects[8]"),
+        glUniform4fv(glGetUniformLocation(program, "shared_rects[8]"),
                      3, &damaged[0][0]);
     }
-    glUniform1f(glGetUniformLocation(state->scene_program,
+    glUniform1f(glGetUniformLocation(program,
                                     "atmosphere_density"),
                 state->atmosphere_density);
-    glUniform1f(glGetUniformLocation(state->scene_program, "volumetric_scattering"),
+    glUniform1f(glGetUniformLocation(program, "volumetric_scattering"),
                 state->volumetric_scattering);
-    glUniform1f(glGetUniformLocation(state->scene_program, "environment_turn"),
+    glUniform1f(glGetUniformLocation(program, "environment_turn"),
                 (float)state->environment_quarter_turn * 0.25f);
-    glUniform1f(glGetUniformLocation(state->scene_program, "source_specular_light"),
+    glUniform1f(glGetUniformLocation(program, "source_specular_light"),
                 state->source_specular_light);
-    glUniform1f(glGetUniformLocation(state->scene_program, "source_fog_light"),
+    glUniform1f(glGetUniformLocation(program, "source_fog_light"),
                 state->source_fog_light);
-    glUniform1i(glGetUniformLocation(state->scene_program, "hdr_lighting"),
+    glUniform1i(glGetUniformLocation(program, "hdr_lighting"),
                 state->hdr_lighting);
-    glUniform1f(glGetUniformLocation(state->scene_program,
+    glUniform1f(glGetUniformLocation(program,
                                     "reflection_blur"),
                 state->reflection_blur);
-    glUniform1f(glGetUniformLocation(state->scene_program,
+    glUniform1f(glGetUniformLocation(program,
                                     "diffuse_ibl_strength"),
                 state->diffuse_ibl_strength);
-    glUniform1f(glGetUniformLocation(state->scene_program,
+    glUniform1f(glGetUniformLocation(program,
                                     "integrated_reflection"),
                 state->integrated_reflection);
-    glUniform1i(glGetUniformLocation(state->scene_program,
+    glUniform1i(glGetUniformLocation(program,
                                     "actor_contact_count"), contact_count);
-    glUniform1i(glGetUniformLocation(state->scene_program,
+    glUniform1i(glGetUniformLocation(program,
                                     "actor_shadow_count"), shadow_count);
-    glUniform1i(glGetUniformLocation(state->scene_program,
+    glUniform1i(glGetUniformLocation(program,
                                     "key_actor_shadows"), state->key_actor_shadows);
     if (shadow_count) {
-        glUniform4fv(glGetUniformLocation(state->scene_program,
+        glUniform4fv(glGetUniformLocation(program,
                                          "actor_shadows"), shadow_count, actor_shadows);
-        glUniform1fv(glGetUniformLocation(state->scene_program,
+        glUniform1fv(glGetUniformLocation(program,
                                          "actor_shadow_bottoms"), shadow_count, actor_shadow_bottoms);
     }
-    glUniform1f(glGetUniformLocation(state->scene_program, "actor_contact_strength"),
+    glUniform1f(glGetUniformLocation(program, "actor_contact_strength"),
                 state->actor_contact_strength);
     if (contact_count) {
-        glUniform4fv(glGetUniformLocation(state->scene_program,
+        glUniform4fv(glGetUniformLocation(program,
                                          "actor_contacts"), contact_count,
                      actor_contacts);
-        glUniform1fv(glGetUniformLocation(state->scene_program,
+        glUniform1fv(glGetUniformLocation(program,
                                          "actor_contact_weights"), contact_count,
                      actor_contact_weights);
     }
-    glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
+    glUniformMatrix4fv(glGetUniformLocation(program,
                                             "view_projection"),
                        1, GL_FALSE, pass_projection);
-    glUniform2fv(glGetUniformLocation(state->scene_program, "jitter_ndc"),
+    glUniform2fv(glGetUniformLocation(program, "jitter_ndc"),
                  1, jitter);
-    glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
+    glUniformMatrix4fv(glGetUniformLocation(program,
                                             "previous_view_projection"),
                        1, GL_FALSE, state->history_valid
                            ? state->previous_view_projection : view_projection);
-    glUniform2fv(glGetUniformLocation(state->scene_program,
+    glUniform2fv(glGetUniformLocation(program,
                                       "previous_jitter"), 1,
                  state->history_valid ? state->previous_jitter : jitter);
-    glUniform4f(glGetUniformLocation(state->scene_program,
+    glUniform4f(glGetUniformLocation(program,
                                     "previous_offset_owner"), 0.0f, 0.0f, 0.0f, 1.0f);
+    }
     glBindVertexArray(state->scene_vao);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
+    if (state->structure_program) glUseProgram(state->scene_program);
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     draw_door_relief(state, packet);

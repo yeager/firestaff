@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern specializes dungeon shading to reduce scene-pass GPU work.
+
 - CSB Modern smooths the transition between nearby and distant torch scattering samples.
 - DM2 handles party-facing and inert floor actuators and matched inventory sensors.
 

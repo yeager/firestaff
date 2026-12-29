@@ -1,3 +1,23 @@
+## CSB Modern structural shader specialization
+
+The dungeon mesh uses a structural fragment variant with fixed source,
+decal, field and rock modes. Actors, decals, doors and fields retain the
+general program. The renderer falls back to the general program if the
+variant cannot be linked or its wall uniform block differs in size.
+
+On accelerated radeonsi (AMD Ryzen 9 9950X3D iGPU), five alternating
+C22 F31E 4K shared-output runs, four warm frames each, gave median GPU
+scene times of 82.08 ms before and 77.84 ms after. Median synchronized
+frame times were 113.31 and 110.46 ms. The display pass stayed near
+27.7 ms. Timings varied with GPU clocks and cover one fixed scene.
+CPU submission medians were 1.41 and 1.40 ms in three further runs.
+
+Original F31E/J wide GL passed on accelerated and forced software GL.
+At 720p, two original scenes per edition differed by at most one
+8-bit channel value, in zero or one pixel per frame. The 4K C22
+comparison differed in 26 pixels by one channel value. Other GPUs,
+startup compilation cost and sustained varied scenes remain unmeasured.
+
 ## CSB Modern creature shadow candidate filtering
 
 The renderer now rejects impossible creature-to-creature shadow
