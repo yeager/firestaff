@@ -5418,3 +5418,8 @@ A seeded DOS interface test now plans both type-8 floor transitions with a
 matching item present only in the open hand chest. It checks the source
 mode-5 predicate and the two planned timer actions. This fixture does not
 establish a naturally encountered route or a matched executable trace.
+
+DOS hand CONSUME now applies the source antidote potion through the live
+poison timer owner and replaces the potion with a flask. A seeded retail-media
+fixture checks partial cure across two source timers. Natural selection and
+other platform hand transactions remain unverified.

@@ -35858,13 +35858,17 @@ static int dm2_runtime_consume_supported_potion(
     DM2_V1_RecordPoolSet backup = {0};
     DM2_V1_Hero before = *hero, effect = *hero;
     DM2_V1_DropRng rng = rt->session_rng;
+    DM2_V1_SourceTimerQueue timers_before = rt->timer_queue;
+    int antidote = ((word >> 8) & 0x7fu) == 10u;
+    int power = word & 0xffu;
     uint16_t flask;
     const uint8_t *old_record, *new_record;
     uint8_t *raw_flask;
     int size = dm2_v1_record_pool_record_size(8);
 
     if (size <= 0 ||
-        (!dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
+        (antidote && 32 - (7 * (power + 1) + 7) / 8 == 0) ||
+        (!antidote && !dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_mana_apply_pc34(item, word, &effect) &&
          !dm2_runtime_apply_heal_potion(item, word, &effect, &rng) &&
@@ -35872,6 +35876,12 @@ static int dm2_runtime_consume_supported_potion(
         !dm2_v1_record_pool_set_clone(&backup, &rt->record_pools))
         return -1;
     *hero = effect;
+    if (antidote) {
+        /* SKULLWIN/c_hero.cpp:3190-3199 uses the same poison cure
+         * amount as the cursor-hand potion transaction. */
+        int amount = power / 25 + 8 + power + (power / 7) * (power / 7);
+        dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
+    }
     if (!dm2_v1_record_pool_dealloc_record(&rt->record_pools, item))
         goto rollback;
     flask = (uint16_t)dm2_v1_record_pool_alloc_new_record(&rt->record_pools, 8u);
@@ -35897,6 +35907,7 @@ rollback:
     dm2_v1_record_pool_set_free(&rt->record_pools);
     rt->record_pools = backup;
     *hero = before;
+    rt->timer_queue = timers_before;
     return -1;
 }
 
@@ -36485,6 +36496,30 @@ int dm2_v1_runtime_test_hand_menu_slot(int hero_index, int hand, int wanted)
                 actions[i].cmd, 2, &action) && action == wanted) return (int)i;
     }
     return -1;
+}
+
+/* Seed two source poison timers for the hand-consumption regression. */
+int dm2_v1_runtime_test_seed_consume_poison(int index)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_SourceTimer timer = {0};
+    if (!rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party) return 0;
+    dm2_runtime_cure_potion_poison(rt, index, 32767);
+    if (rt->source_party.hero[index].poisoned != 0) return 0;
+    timer.ticks_and_map = ((uint32_t)rt->dungeon_level << 24) |
+        ((rt->tick_count + 1000u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+    timer.type = 0x4bu;
+    timer.actor = (uint8_t)index;
+    timer.value_a = 3;
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL)
+        != DM2_V1_SOURCE_TIMER_OK) return 0;
+    timer.value_a = 10000;
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL)
+        != DM2_V1_SOURCE_TIMER_OK) return 0;
+    rt->source_party.hero[index].poison = 10003;
+    rt->source_party.hero[index].poisoned = 2;
+    return 1;
 }
 
 int dm2_v1_runtime_test_seed_consume_heal(int index)
