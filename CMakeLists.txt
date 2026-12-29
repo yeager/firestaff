@@ -84448,3 +84448,10 @@ if(BUILD_TESTING AND CSB_V2_SOURCES)
     endif()
     add_test(NAME csb_v22_humanoid_skin COMMAND test_csb_v22_humanoid_skin)
 endif()
+
+# Private source-reference export. Original media is supplied at runtime.
+if(CSB_V2_SOURCES)
+    add_executable(dump_csb_f31_creature_view EXCLUDE_FROM_ALL
+        tools/csb_models/dump_f31_creature_view.c)
+    target_link_libraries(dump_csb_f31_creature_view PRIVATE firestaff_csb_v2)
+endif()

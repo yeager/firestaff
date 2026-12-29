@@ -174,3 +174,20 @@ F31 graphic and requires an explicitly documented interpretation. The geometry
 path names describe runtime dispatch and do not certify visual quality.
 The shared path includes source-specific models and, for C22, a separate
 front study. Review the actual surface and pose for each creature.
+
+## Private F31 reference sheets
+
+Build the optional `dump_csb_f31_creature_view` target and run
+`tools/csb_models/f31_creature_reference_sheet.py` with its `--decoder`,
+`--graphics`, `--executable` and `--output` paths. The script requires
+Pillow. Use the local F31E or F31J GRAPHICS.DAT and corresponding CHTW
+executable. Keep the output directory outside the repository. It contains
+original game graphics.
+
+The sheets use the executable's base DAC at light row zero. They do not
+apply the current map's F0093 replacements. Compare the runtime palette
+separately before judging color. The JSON manifest records graphic IDs,
+absent views and empty records. In both local F31 editions G600–602 and
+G649 decode to transparent 3×3 records. They cannot establish a silhouette
+for the Ruster or the Zytaz rear. G669 is also transparent. Consult the
+other original views or mark the missing evidence explicitly.
