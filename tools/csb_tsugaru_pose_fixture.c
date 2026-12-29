@@ -1,5 +1,8 @@
 /* Make a private F31E/J save for a controlled Tsugaru comparison.
- * The original MINI is read only. The output is a new file. */
+ * The original MINI is read only. The output is a new file.
+ * ReDMCSB CEDTINCD.C F7051:266-294 reads the first three save parts.
+ * CEDTINC6.C F7055:42-76, F7057:78-96, F7058:98-124 and
+ * F7061:201-228/F7062:230-277 decode and reseal their checksums. */
 #include "redmcsb_f7055_saveutil_pc34_compat.h"
 #include "redmcsb_f7061_save_header_pc34_compat.h"
 #include "redmcsb_f7062_save_header_pc34_compat.h"
