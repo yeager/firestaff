@@ -23,7 +23,9 @@ The runtime adapter accepts the complete expanded packet from the C09
 builder. It checks the source pose and placement before changing any vertex.
 It preserves UVs, skins the source-indexed positions, and rebuilds smooth
 normals from the deformed triangles. Unsupported or modified packets remain
-unchanged. Animation is deterministic and walking is scaled by locomotion.
+unchanged. Animation is deterministic and partial strides blend
+into the current idle phase. The viewport selects idle at rest. An
+explicit walk with zero weight still returns the bind pose.
 The adapter does not generate geometry, recover original animation, or
 perform foot locking. Original F31 G609–612 and ReDMCSB DUNVIEW.C
 G0219/F0115 identify the source appearances. The existing per-view Bob

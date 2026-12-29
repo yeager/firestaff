@@ -80,7 +80,7 @@ pose-specific pivots and weights tied to the model's vertex order.
 | C06 Screamer | Procedural rooted |
 | C07 Rockpile | Procedural rocky |
 | C08 Rive | Procedural airborne |
-| C09 Stone Golem | Procedural upright |
+| C09 Stone Golem | 17-joint rig with walk-to-idle blending and procedural fallback |
 | C10 Mummy | Authored humanoid |
 | C11 Black Flame | Procedural soft body |
 | C12 Skeleton | Authored skeleton |

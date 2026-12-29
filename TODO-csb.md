@@ -4828,6 +4828,9 @@ overlap. The original-media tests exercise selected poses separately.
 
 ## CSB Modern Stone Golem encounter review
 
+Watch a natural C09 stop through the six-tick fade. Check for foot
+sliding and club jitter as the last stride gives way to idle.
+
 Review the volumetric Golem during a natural encounter and compare its
 front, side, rear and attack poses with matched original frames. The
 original-media GL probe uses a synthetic group substitution. Check

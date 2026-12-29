@@ -47,6 +47,47 @@ int main(void)
         assert(!memcmp(a,bind,bytes)); /* stationary gait is exactly neutral */
         assert(csb_v22_tripo_golem_skin(a,n,origin,dir,2,1,0)==1);
         assert(!memcmp(a,bind,bytes)); /* start of attack cycle */
+        /* At ticks 16 and 48 the stride is neutral and idle is at
+         * opposite extrema. Measure the fade in world space, allowing
+         * for joint rotation arcs rather than a linear vertex blend. */
+        for (unsigned t=16;t<=48;t+=32) {
+            memcpy(b,bind,bytes);
+            assert(csb_v22_tripo_golem_skin(b,n,origin,dir,0,0,t)==1);
+            for (int age=1;age<6;++age) {
+                memcpy(a,bind,bytes);
+                float walk=(6-age)/6.0f;
+                assert(csb_v22_creature_motion(a,n,origin,9,dir,1,walk,t)==1);
+                double idle=0, error=0;
+                for (int i=0;i<n;++i) for (int c=0;c<3;++c) {
+                    int j=8*i+c;
+                    double delta=b[j]-bind[j];
+                    double residual=a[j]-bind[j]-(1-walk)*delta;
+                    idle+=delta*delta;
+                    error+=residual*residual;
+                }
+                assert(idle>0 && error<0.001*idle);
+            }
+        }
+        /* At tick 12 both profiles contribute. Bound the bend away
+         * from the chord between the two endpoint poses. */
+        memcpy(a,bind,bytes);
+        memcpy(b,bind,bytes);
+        assert(csb_v22_tripo_golem_skin(a,n,origin,dir,1,1,12)==1);
+        assert(csb_v22_tripo_golem_skin(b,n,origin,dir,0,0,12)==1);
+        float *mid=malloc(bytes);
+        assert(mid);
+        memcpy(mid,bind,bytes);
+        assert(csb_v22_tripo_golem_skin(mid,n,origin,dir,1,.5f,12)==1);
+        double span=0, deviation=0;
+        for (int i=0;i<n;++i) for (int c=0;c<3;++c) {
+            int j=8*i+c;
+            double delta=a[j]-b[j], offset=mid[j]-.5*(a[j]+b[j]);
+            span+=delta*delta;
+            deviation+=offset*offset;
+        }
+        assert(span>0 && deviation<.01*span);
+        free(mid);
+        memcpy(a,bind,bytes);
         a[8*(n-1)]+=0.01f; memcpy(b,a,bytes);
         assert(csb_v22_tripo_golem_skin(a,n,origin,dir,1,1,4)==0);
         assert(!memcmp(a,b,bytes));

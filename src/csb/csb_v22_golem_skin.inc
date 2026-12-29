@@ -13,7 +13,7 @@ static void golem_rotation(float r[3][3], float x, float y, float z)
     r[2][0]=-sy;   r[2][1]=cy*sx;          r[2][2]=cy*cx;
 }
 
-static void golem_transforms(int dir, int attack, int state, float drive,
+static void golem_transforms(int dir, int attack, int state, float drive, float idle,
                              GolemTransform bones[17])
 {
     memset(bones,0,17*sizeof(bones[0]));
@@ -22,9 +22,11 @@ static void golem_transforms(int dir, int attack, int state, float drive,
         const float *p=golem_rig_pivots[dir][attack][b];
         const GolemTransform *parent=&bones[(int)golem_rig_parent[b]];
         float r[3][3], t[3];
-        golem_rotation(r,0.001f*drive*golem_rig_angles[state][b][0],
-                         0.001f*drive*golem_rig_angles[state][b][1],
-                         0.001f*drive*golem_rig_angles[state][b][2]);
+        float angle[3];
+        for (int c=0;c<3;++c)
+            angle[c]=0.001f*drive*golem_rig_angles[state][b][c]
+                    +0.001f*idle*golem_rig_angles[0][b][c];
+        golem_rotation(r,angle[0],angle[1],angle[2]);
         for (int i=0;i<3;++i) {
             t[i]=p[i];
             for (int j=0;j<3;++j) t[i]-=r[i][j]*p[j];
@@ -84,9 +86,18 @@ int csb_v22_tripo_golem_skin(float *vertices, size_t count, const float origin[3
     unsigned period=state==1 ? 16u : state==2 ? 32u : 64u;
     float phase=(tick%period)*(6.28318530718f/period);
     float drive=state==2 ? 0.5f-0.5f*cosf(phase) : sinf(phase);
-    if (state==1) drive*=locomotion;
-    if (drive==0) return 1;
-    golem_transforms(dir,attack,state,drive,bones);
+    /* ReDMCSB DUNVIEW.C G0219:1636 and F0115:5321-5346 select
+     * G609-612. The six-tick gait fade is Modern only. Blend joint
+     * angles toward the same idle phase the viewport resumes at rest.
+     * An explicit zero-strength walk still requests the bind pose. */
+    float idle=0;
+    if (state==1) {
+        if (locomotion==0) return 1;
+        drive*=locomotion;
+        idle=(1-locomotion)*sinf((tick%64u)*(6.28318530718f/64u));
+    }
+    if (drive==0 && idle==0) return 1;
+    golem_transforms(dir,attack,state,drive,idle,bones);
     /* Invert the signed view rotation, skin in authored coordinates, then
      * rotate back. Compute each source vertex once, including at UV seams. */
     for (int i=0;i<nv;++i) {

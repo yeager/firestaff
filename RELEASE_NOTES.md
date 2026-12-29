@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Stone Golem eases into its idle motion as it stops walking.
+
 - In CSB Modern, the Muncher now hovers and lunges forward to bite while all three mouths keep their shape.
 
 - In CSB Modern, the Ant Man now leans into its stride and attack while keeping its club rigid and its toes in place.

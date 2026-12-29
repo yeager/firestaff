@@ -1,3 +1,18 @@
+## CSB Modern C09 walk-to-idle transition
+
+The Stone Golem now blends joint angles toward the current idle phase
+during the five partial weights of the six-tick movement tracker.
+ReDMCSB DUNVIEW.C G0219 (1636) and F0115 (5321–5346) identify the
+views. The interpolation is a Modern choice.
+
+GPT-6.3 Astra reviewed the change. Strict Bob regeneration matched
+the rig. The new idle-extrema regression failed before the fix and
+passed afterwards in four directions and both bind poses. A mixed
+stride at tick 12 also passed. Local F31E and F31J GL probes used
+rebuilt golem, motion and shared creature objects with existing build
+libraries. Both reported 7,443 changed pixels and restoration for rig
+motion. Controlled substitution checks rendering, not a natural stop.
+
 ## CSB Modern C17 Muncher motion
 
 The three mouths and curled tail move together. G639–641 hover by
