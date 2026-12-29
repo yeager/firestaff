@@ -23,8 +23,10 @@ The Mummy was rebuilt from the fitted multiview proportions and Bob
 linen at `0e63185effa`. Its 16 joints still control 2,738 vertices.
 The Demon uses the deeper Bob stance and fitted knee pivots from
 `bf52597c545`. Its 16 joints control 2,787 vertices.
+The two Ghost wisps from `504b3d441bb` preserve the 16-joint rig and
+the original count of 1,509 vertices.
 The binding script for these exports has SHA-256
-`1ae133efdef3e1f9527e9e5eae613fca10a852d0374f91c4838c1224cc6ccb08`.
+`878089d3b4a6c36da33dd4caf990e8086b4b93c21ae70d933447c571ede3eeca`.
 
 The output is separate
 from the game renderer and omits texture atlases, runtime lighting,
@@ -75,7 +77,7 @@ depend heavily on corrective deformation.
 | 5 | Ruster | 11 | 60.37% | 60.08% | 24.06% | 4.81e-07 |
 | 6 | Screamer | 31 | 24.32% | 24.31% | 5.83% | 4.82e-07 |
 | 7 | Rockpile | 38 | 29.62% | 29.62% | 35.98% | 4.81e-07 |
-| 8 | Ghost | 16 | 9.53% | 11.28% | 37.70% | 6e-07 |
+| 8 | Ghost | 16 | 9.37% | 11.04% | 36.26% | 6e-07 |
 | 9 | Stone Golem | 16 | 15.46% | 15.46% | 8.48% | 3.62e-07 |
 | 10 | Mummy | 16 | 5.22% | 5.22% | 14.59% | 4.78e-07 |
 | 11 | Black Flame | 31 | 54.25% | 53.93% | 52.44% | 3.63e-07 |
