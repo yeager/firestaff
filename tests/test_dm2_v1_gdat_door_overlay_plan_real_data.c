@@ -984,6 +984,39 @@ int main(void)
                     goto fail;
                 }
             }
+            if (tops[i].square == DM2_SQ_D1C) {
+                /* An explicit test map makes full-index consumption visible
+                 * independently of the source lighting oracle. */
+                DM2_V1_GdatDoorOverlayM11Command *mapped =
+                    (DM2_V1_GdatDoorOverlayM11Command *)top;
+                uint32_t hash = 2166136261u;
+                int before = 0, after = 0;
+                if (!mapped->direct_scene_palette) {
+                    fputs("D1C top frame lacks direct palette flag\n", stderr);
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
+                for (size_t j = 0; j < sizeof(framebuffer); ++j)
+                    if (framebuffer[j] == 231u) ++before;
+                memset(mapped->lit_palette256, 231, sizeof(mapped->lit_palette256));
+                for (unsigned j = 0; j < 256u; ++j) hash = (hash ^ 231u) * 16777619u;
+                mapped->lit_palette256_hash = hash;
+                if (!dm2_v1_gdat_door_overlay_m11_command_plan_refresh_hash(&commands)) {
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
+                memset(framebuffer, 0, sizeof(framebuffer));
+                dm2_v1_render_doors(&viewport);
+                for (size_t j = 0; j < sizeof(framebuffer); ++j)
+                    if (framebuffer[j] == 231u) ++after;
+                if (after <= before ||
+                    (viewport.blocked_material_mask & DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR)) {
+                    fprintf(stderr, "D1C direct map before=%d after=%d blocked=%u\n",
+                            before, after, viewport.blocked_material_mask);
+                    dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+                    goto fail;
+                }
+            }
             dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
         }
     }

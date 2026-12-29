@@ -662,6 +662,8 @@ static uint32_t command_plan_hash(
         hash = hash_u32(hash, command->selection_hash);
         hash = hash_u32(hash, command->geometry_hash);
         hash = hash_u32(hash, command->palette_transform_hash);
+        hash = hash_u32(hash, command->direct_scene_palette);
+        hash = hash_u32(hash, command->lit_palette256_hash);
     }
     return hash ? hash : 1u;
 }
@@ -851,6 +853,7 @@ static int add_material(const DM2_V1_AssetLoader *loader,
     const uint8_t *raw;
     size_t raw_size = 0u;
     int width = 0, height = 0;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     DM2_V1_GdatGfxRawMaterialReceipt gfx256_material;
     uint16_t raw_index;
 
@@ -873,7 +876,7 @@ static int add_material(const DM2_V1_AssetLoader *loader,
     }
     raw = dm2_v1_asset_load_sized(loader, category, index, field, &raw_size);
     command->pixels = dm2_v1_asset_load_image_field(loader, category, index,
-                                                      field, &width, &height, NULL);
+                                                      field, &width, &height, &format);
     /* DRAW_DOOR retries image zero when the distance-selected image cannot
      * be loaded. Its retry is a real DOORS GDAT image, with the table-owned
      * distance stretch and light palette, rather than substitute artwork. */
@@ -886,7 +889,7 @@ static int add_material(const DM2_V1_AssetLoader *loader,
         field = 0;
         raw = dm2_v1_asset_load_sized(loader, category, index, field, &raw_size);
         command->pixels = dm2_v1_asset_load_image_field(loader, category, index,
-                                                          field, &width, &height, NULL);
+                                                          field, &width, &height, &format);
         command->stretch_dual = draw_door_distance_stretch(command->draw_distance);
         command->light_palette = command->draw_distance;
     }
@@ -981,6 +984,8 @@ static int add_material(const DM2_V1_AssetLoader *loader,
                 door->view_square, &field, &rect_number) &&
             door->frame_gdat_index == DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field) {
             if (!bind_door_top_frame_geometry(loader, door, command)) return 0;
+            command->direct_scene_palette =
+                format == DM2_IMG_FMT_IMG9 || format == DM2_IMG_FMT_U8;
             command->selection_hash = hash_u32(command->selection_hash, command->geometry_hash);
         }
     } else if (kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||

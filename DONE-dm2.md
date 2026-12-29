@@ -5486,3 +5486,9 @@ Door materials now use the shared source-aware image palette reader.
 The DOS GDAT fixture verifies that all six 8-bit top frames retain identity
 indices instead of interpreting the end of the image as a local palette.
 The focused door suite passes 20 tests.
+
+The PC C8 top-frame path now consumes a full 256-entry source light map.
+The lighting test compares every index at six light levels with the source
+action-table calculation, and the DOS frame fixture checks map consumption.
+Frames retain base indices when the live light receipt is unavailable.
+This does not establish matched moving-view or platform-wide lighting.

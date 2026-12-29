@@ -21998,8 +21998,12 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
              i < rt->gdat_door_material_plan.command_count; ++i) {
             const DM2_V1_GdatDoorOverlayM11Command *command =
                 &rt->gdat_door_material_plan.commands[i];
-            if (command->kind == DM2_V1_GDAT_DOOR_PANEL &&
-                command->light_palette != 0u) {
+            /* Like the scene planes, direct C8 frames retain base indices
+             * when the dynamic-light receipt is unavailable. A missing
+             * receipt cannot authorize a fabricated light transform. */
+            if ((command->direct_scene_palette && rt->c_light_receipt.valid) ||
+                (command->kind == DM2_V1_GDAT_DOOR_PANEL &&
+                 command->light_palette != 0u)) {
                 light_palette_required = 1;
                 break;
             }

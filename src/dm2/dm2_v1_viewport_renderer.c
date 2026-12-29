@@ -6005,16 +6005,16 @@ void dm2_v1_render_teleporter_fields(DM2_V1_ViewportState *s)
     }
 }
 
-static void dm2_v1_blit_door_capture(
+static void dm2_v1_blit_door_capture_mapped(
     DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
     int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
     int src_y, int src_w, int src_h, int src_stride, int transparent_color,
     int flip_mirror, int *consumed_count, DM2_V1_StairDoorReplay *replay,
-    int source_pass)
+    int source_pass, const uint8_t *map)
 {
-    dm2_v1_blit_scaled_material_bitmap_region_ex(s, dst, dst_stride, dst_x,
+    dm2_v1_blit_scaled_material_bitmap_region_mapped(s, dst, dst_stride, dst_x,
         dst_y, dst_w, dst_h, src, src_x, src_y, src_w, src_h, src_stride,
-        transparent_color, flip_mirror, consumed_count);
+        transparent_color, flip_mirror, consumed_count, map);
     if (!replay || !replay->passes || !replay->pixels || !s ||
         dst != s->framebuffer || dst_stride != replay->stride ||
         !src || dst_w <= 0 || dst_h <= 0 || src_w <= 0 || src_h <= 0 ||
@@ -6040,6 +6040,18 @@ static void dm2_v1_blit_door_capture(
             }
         }
     }
+}
+
+static void dm2_v1_blit_door_capture(
+    DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
+    int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
+    int src_y, int src_w, int src_h, int src_stride, int transparent_color,
+    int flip_mirror, int *consumed_count, DM2_V1_StairDoorReplay *replay,
+    int source_pass)
+{
+    dm2_v1_blit_door_capture_mapped(s, dst, dst_stride, dst_x, dst_y, dst_w,
+        dst_h, src, src_x, src_y, src_w, src_h, src_stride, transparent_color,
+        flip_mirror, consumed_count, replay, source_pass, NULL);
 }
 
 static void dm2_v1_replay_stair_doors(DM2_V1_ViewportState *s,
@@ -9632,14 +9644,24 @@ static void dm2_v1_render_doors_with_stair_capture(
                 dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
                 return;
             }
+            if (c->direct_scene_palette && s->gdat_c_light_receipt_ready &&
+                (!c->lit_palette256_hash ||
+                 c->palette_light_receipt_hash != s->gdat_c_light_receipt_hash ||
+                 c->lit_palette256_hash != dm2_v1_weather_pixels_hash(
+                     c->lit_palette256, 256, 1, 256))) {
+                dm2_v1_block_source_material(s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_DOOR);
+                return;
+            }
             memcpy(s->active_asset_palette16, c->palette16, sizeof(s->active_asset_palette16));
             s->active_asset_palette_hash = c->palette_hash;
             s->active_asset_palette_ready = 1;
-            dm2_v1_blit_door_capture(s, vp, stride, c->rect_x, c->rect_y,
+            dm2_v1_blit_door_capture_mapped(s, vp, stride, c->rect_x, c->rect_y,
                 c->rect_width, c->rect_height, c->pixels, c->source_x, c->source_y,
                 c->source_width, c->source_height, c->width, (int)s->gdat_scene_colorkey,
                 0, &s->gdat_material_palette_door_frame_consumed_count, replay,
-                door->source_pass < 0 ? 20 : door->source_pass);
+                door->source_pass < 0 ? 20 : door->source_pass,
+                c->direct_scene_palette && c->lit_palette256_hash
+                    ? c->lit_palette256 : NULL);
             ++door_asset_count;
             frame_drawn_asset = 1;
             materials[i][DM2_DOOR_MATERIAL_FRAME].consumed = 1;

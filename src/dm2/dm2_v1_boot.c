@@ -8610,6 +8610,37 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
         uint8_t darkness;
         uint32_t hash = 2166136261u;
 
+        if (command->direct_scene_palette) {
+            /* DRAW_DUNGEON_GRAPHIC lights the screen indices directly.
+             * C8 has no image-local palette or distance stretch. */
+            for (unsigned p = 0u; p < 256u; ++p)
+                command->lit_palette256[p] = (uint8_t)p;
+            if (c_light_parameter &&
+                ((!table_loaded && !dm2_v1_boot_interface_action_table(profile, &table)) ||
+                 !dm2_v1_interface_action_table_remap_palette(&table,
+                     command->lit_palette256, 256u, c_light_parameter, -1, -1)))
+                return 0;
+            table_loaded = c_light_parameter != 0u;
+            for (unsigned p = 0u; p < 256u; ++p) {
+                hash ^= command->lit_palette256[p];
+                hash *= 16777619u;
+            }
+            command->lit_palette256_hash = hash ? hash : 1u;
+            memcpy(command->palette16, command->lit_palette256, 16u);
+            hash = 2166136261u;
+            for (unsigned p = 0u; p < 16u; ++p) {
+                hash ^= command->palette16[p];
+                hash *= 16777619u;
+            }
+            command->palette_hash = hash ? hash : 1u;
+            command->palette_darkness = c_light_parameter;
+            command->palette_light_receipt_hash = c_light_receipt_hash;
+            command->palette_transform_hash = command->lit_palette256_hash;
+            command->selection_hash = dm2_v1_boot_packaged_capture_hash_step(
+                command->selection_hash, command->palette_transform_hash);
+            ++transformed;
+            continue;
+        }
         if (command->kind != DM2_V1_GDAT_DOOR_PANEL ||
             command->light_palette == 0u) {
             continue;

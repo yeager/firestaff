@@ -1,4 +1,5 @@
 #include "dm2_v1_gdat_scene_m11_command.h"
+#include "dm2_v1_gdat_door_overlay_m11_command.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_asset_loader.h"
 #include "firestaff_zip_extract.h"
@@ -682,6 +683,49 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
     }
     CHECK("PC opaque floor/ceiling palettes match source light at every level",
           ok && compared[0] > 0 && compared[1] > 0 && changed_scene_key > 0);
+    if (ok) {
+        int direct_ok = 1;
+        for (unsigned light = 0u; direct_ok && light <= 50u; light += 10u) {
+            DM2_V1_GdatDoorOverlayM11CommandPlan doors = {0};
+            doors.command_count = 1u;
+            doors.commands[0].kind = DM2_V1_GDAT_DOOR_FRAME;
+            doors.commands[0].direct_scene_palette = 1u;
+            if (!dm2_v1_gdat_door_overlay_m11_command_plan_refresh_hash(&doors) ||
+                !dm2_v1_boot_gdat_door_overlay_apply_light_palette(
+                    profile, (uint8_t)light, 0x55463443u, &doors)) {
+                direct_ok = 0;
+                break;
+            }
+            for (unsigned color = 0u; color < 256u; ++color) {
+                unsigned expected = color;
+                if (light) {
+                    size_t pair = (size_t)table.tail_offset + color * 2u;
+                    unsigned group = table.raw[pair], index = table.raw[pair + 1u];
+                    if (group >= table.group_count) { direct_ok = 0; break; }
+                    const DM2_V1_InterfaceActionGroup *g = &table.groups[group];
+                    if (!g->length || index >= g->length) { direct_ok = 0; break; }
+                    unsigned target = table.raw[g->primary_offset + index] *
+                                      (64u - light) / 64u;
+                    unsigned n = 0u;
+                    for (; n + 1u < g->length; ++n) {
+                        unsigned left = table.raw[g->primary_offset + n];
+                        unsigned right = table.raw[g->primary_offset + n + 1u];
+                        if (left <= target && right >= target) {
+                            if (target - left > right - target) ++n;
+                            break;
+                        }
+                    }
+                    expected = table.raw[g->secondary_offset + n];
+                }
+                if (doors.commands[0].lit_palette256[color] != expected)
+                    direct_ok = 0;
+            }
+            if (!doors.commands[0].lit_palette256_hash ||
+                doors.commands[0].palette_light_receipt_hash != 0x55463443u)
+                direct_ok = 0;
+        }
+        CHECK("PC C8 upper door frame lighting uses all 256 source indices", direct_ok);
+    }
 }
 
 static void test_real_pc_u4_ceiling_light_palette(void)
