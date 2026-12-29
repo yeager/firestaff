@@ -1,3 +1,11 @@
+## Local multi-view creature review
+
+The [Bob review guide](tools/bob/README.md#dm1-creature-view-and-palette-review)
+documents original pose availability and edition-specific palettes. The local
+comparison tool reports per-view silhouette overlap and optional unlit linear
+RGB error. Its synthetic tests cover palette replacement and transparency.
+These measurements do not establish photorealism.
+
 ## Modern Materializer spark spacing
 
 Adjusted 62 sparks along the five Bob coils. Both
