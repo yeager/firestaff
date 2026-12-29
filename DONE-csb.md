@@ -23029,3 +23029,17 @@ test. Moving the test actor slightly forward keeps the source iris
 visible and makes the aperture effect measurable again. The E/J wide
 software GL tests check the eye-versus-body focus and missing-iris
 fallback. This fixture change does not alter runtime focus selection.
+
+## CSB F0267 centered screamer fixed drops
+
+The bounded off-party excluded-group hop now handles a single centered
+screamer with an empty Slot. F0188 drops its fixed junk before deleting
+the group. The route requires two free C10 records and a valid source RNG,
+and restores dungeon and runtime state if placement or unlinking fails.
+
+The focused original F31E/J MINI test checks both outcomes of the optional
+drop, cell and RNG order, deletion and event retirement. It also checks
+multi-creature and exhausted-pool rejection and late insertion rollback.
+The prior runtime fails the focused test in both editions. The full local
+runtime accumulator passes. The group is moved to the original C01 approach
+in the fixture, so natural AI timing and other fixed-drop types remain open.

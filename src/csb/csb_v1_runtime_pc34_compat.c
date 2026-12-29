@@ -3467,7 +3467,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     int synchronize_active_group, int source_level, int source_x, int source_y);
 static void csb_v1_runtime_delete_group_events_at_square(
     CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y);
-static int csb_v1_runtime_discard_excluded_group_with_slot(
+static int csb_v1_runtime_discard_excluded_group_with_possessions(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t group_thing, int source_level, int source_x, int source_y,
     int link_x, int link_y,
@@ -8788,9 +8788,9 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         }
         /* MOVESENS.C F0267 checks F0139 after resolving the chain.
          * Bound this case to an off-party, single-hop C01 with an empty
-         * corridor on both ends and a C04 without fixed drops. A single
-         * flat carried objects can be dropped by F0188 before F0189;
-         * unsupported ownership and chains remain on the guarded path. */
+         * corridor on both ends. F0188 may drop up to two flat carried
+         * objects or the fixed possessions of a centered single screamer.
+         * Unsupported ownership and chains remain on the guarded path. */
         if (chain_guard == 0 && !self_target && source_level == current_map_index &&
             source_level >= 0 && source_level != profile->current_level &&
             teleporter.target_map_index != profile->current_level &&
@@ -8801,7 +8801,8 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             csb_v1_dungeon_get_first_thing(dungeon, teleporter.target_map_index,
                 teleporter.target_map_x, teleporter.target_map_y) == -1 &&
             creature_profile &&
-            !(creature_profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED) &&
+            (!(creature_profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
+             creature_type == 6) &&
             !csb_v1_runtime_creature_is_allowed_on_map(
                 dungeon, creature_type, teleporter.target_map_index)) {
             int first = csb_v1_dungeon_get_first_thing(
@@ -8816,8 +8817,9 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 uint16_t rotated_flags = (uint16_t)(
                     (flags & ~(uint16_t)(3u << 8)) |
                     ((result.directions_packed & 3u) << 8));
-                if (csb_v1_runtime_read_u16(group_record + 2) != THING_ENDOFLIST) {
-                    if (csb_v1_runtime_discard_excluded_group_with_slot(
+                if (csb_v1_runtime_read_u16(group_record + 2) != THING_ENDOFLIST ||
+                    (creature_profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED)) {
+                    if (csb_v1_runtime_discard_excluded_group_with_possessions(
                             profile, dungeon, group_thing,
                             source_level, source_x, source_y,
                             *inout_map_x, *inout_map_y,
@@ -13962,7 +13964,7 @@ static int csb_v1_runtime_drop_creature_fixed_possessions(
             creature_type, source_cell, rng, csb_reserve_fixed_drop,
             csb_publish_fixed_drop, &ctx, &weapon_dropped) || ctx.failed) return 0;
 
-    {
+    if (sound_mode >= 0) {
         CsbV1AudioRequest request;
         memset(&request, 0, sizeof(request));
         request.soundIndex = weapon_dropped
@@ -15262,14 +15264,33 @@ static void csb_v1_runtime_end_f0190_death_transaction(
     memset(transaction, 0, sizeof(*transaction));
 }
 
+/* F0166 must not reclaim a live thing for this bounded off-map drop.
+ * The screamer table contains one mandatory and one optional junk item.
+ * Reserve capacity for both without allocating or consuming RNG. */
+static int csb_v1_runtime_has_free_fixed_drop_records(
+    const CSB_V1_DungeonData *dungeon, int thing_type, int required)
+{
+    for (unsigned index = 0; index < 1024; ++index) {
+        int type, size;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)(((unsigned)thing_type << 10) | index),
+            &type, NULL, &size);
+        if (!record) break;
+        if (type == thing_type && size >= 4 &&
+            csb_v1_runtime_read_u16(record) == THING_NONE && --required == 0) return 1;
+    }
+    return 0;
+}
+
 /* MOVESENS.C F0267:657-662 calls GROUP.C F0188 on the destination
  * map before returning to the source for F0189. The admitted destination
- * is an empty off-party corridor, and the group has no fixed drops. Limit
- * this path to at most two flat owned objects; other chains need separate
- * evidence. F0188 saves each next link before placing the current object.
+ * is an empty off-party corridor. Bound carried objects to two flat
+ * records, or fixed drops to the centered single screamer with an empty
+ * slot and two free junk records. Other chains need separate evidence. F0188
+ * saves each next link before placing the current object.
  * The destination map is not the party map, so F0064's deferred sound
  * request is discarded. Roll back both object placement and RNG on failure. */
-static int csb_v1_runtime_discard_excluded_group_with_slot(
+static int csb_v1_runtime_discard_excluded_group_with_possessions(
     CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
     uint16_t group_thing, int source_level, int source_x, int source_y,
     int link_x, int link_y,
@@ -15284,6 +15305,13 @@ static int csb_v1_runtime_discard_excluded_group_with_slot(
     group = csb_v1_runtime_mutable_thing_record(dungeon, group_thing, &type, &size);
     if (!group || type != THING_TYPE_GROUP || size < 16) return 0;
     slot = csb_v1_runtime_read_u16(group + 2);
+    /* GROUP.C F0186:597-603, 610-643 gives a screamer one
+     * mandatory and one randomly selected junk drop. F0188:716-723
+     * visits each creature before the Slot chain. Bound this to one
+     * centered creature without carried objects or pool reclamation. */
+    if (group[4] == 6 && (slot != THING_ENDOFLIST || group[5] != 0xFF ||
+        ((csb_v1_runtime_read_u16(group + 14) >> 5) & 3u) != 0 ||
+        !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 10, 2))) return 0;
     while (slot != THING_ENDOFLIST) {
         const uint8_t *object;
         if (count >= 2 || slot == THING_NONE) return 0;
@@ -15295,12 +15323,16 @@ static int csb_v1_runtime_discard_excluded_group_with_slot(
             return 0;
         slot = csb_v1_runtime_read_u16(object);
     }
-    if (!count || !profile->csbwin_random_seed_valid ||
+    if (!count && group[4] != 6) return 0;
+    if (!profile->csbwin_random_seed_valid ||
         !csb_v1_runtime_begin_f0190_death_transaction(profile, dungeon, &transaction))
         return 0;
     rng.seed = profile->csbwin_random_seed;
-    if (!csb_v1_runtime_drop_group_slot_possessions(profile, dungeon, group,
-            target_level, target_x, target_y, &rng, -1) ||
+    if (!(count
+          ? csb_v1_runtime_drop_group_slot_possessions(profile, dungeon, group,
+                target_level, target_x, target_y, &rng, -1)
+          : csb_v1_runtime_drop_creature_fixed_possessions(profile, dungeon,
+                6, 0xFF, target_level, target_x, target_y, &rng, -1)) ||
         !csb_v1_runtime_unlink_square_thing_f0164_pc34(
             dungeon, group_thing, source_level, link_x, link_y)) {
         csb_v1_runtime_rollback_f0190_death_transaction(profile, dungeon, &transaction);

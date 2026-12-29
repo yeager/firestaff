@@ -60,3 +60,15 @@ A deliberately invalid destination-column index checks late rollback.
 Both editions fail the two-object case with the previous runtime. This
 does not establish a natural theft or teleporter route, longer chains,
 fixed drops or occupied targets.
+
+The same off-party route admits a centered single C06 screamer with an
+empty Slot. GROUP.C F0186:597–603,610–643 selects one mandatory C10
+and one optional C10, with random cells for the centered creature.
+F0188:716–723 processes fixed drops before carried possessions.
+The runtime preflights two free C10 records to avoid F0166 reclamation.
+The `--original-f0267-fixed-screamer` check uses the original F31E/J
+MINI map-7 screamer and C01 to map 6, with a controlled approach. It
+checks both optional outcomes, cell and RNG order, deletion, event
+retirement, and rollback on invalid destination insertion. Multi-creature
+groups, carried items on a fixed-drop creature, and exhausted pools are
+rejected. Other fixed-drop types and natural timing remain open.

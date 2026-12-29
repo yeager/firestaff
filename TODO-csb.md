@@ -5610,7 +5610,8 @@ do not establish the geometry or lighting of the lower level.
 
 ## CSB F0267 excluded groups with complex possessions
 
-Up to two flat carried objects on an off-party excluded-group hop are
-covered by controlled F31E/J MINI tests. Fixed drops, longer or nested
-possessions, occupied destinations and natural theft-to-teleporter timing
-remain unverified.
+Up to two flat carried objects and a centered single screamer's fixed
+drops on an off-party excluded-group hop are covered by controlled F31E/J
+MINI tests. Other fixed-drop creatures, multiple creatures, combined fixed
+and carried drops, longer or nested possessions, exhausted pools, occupied
+destinations and natural theft-to-teleporter timing remain unverified.
