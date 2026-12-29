@@ -147,7 +147,7 @@ typedef struct CSB_V22_GLState {
     float previous_torch_emission[CSB_V22_GL_MAX_ACTORS];
     uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
-    GLuint scene_program, structure_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program, native_display_program;
+    GLuint scene_program, structure_program, no_torch_structure_program, temporal_program, bloom_program, bloom_resolve_program, contact_program, display_program, native_display_program;
     int shared_output, hdr_frame_valid;
     float hdr_output_headroom;
     GLuint hdr_display_color;
@@ -248,7 +248,9 @@ static const char scene_fragment_source[] =
     "uniform uvec4 receiver_torch_masks[4];\n"
     "uniform uvec4 torch_actor_masks[4];\n"
     "uniform float actor_shadow_bottoms[32];\n"
-    "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
+    "#ifdef CSB_NO_TORCHES\nconst int torch_light_count=0;\n"
+    "#else\nuniform int torch_light_count;\n#endif\n"
+    "uniform vec4 torch_lights[16];\n"
     "uniform vec3 torch_colors[16];\n"
     "uniform uvec4 torch_wall_masks[48];\n"
     "uniform int wall_count;"
@@ -1247,6 +1249,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state)) return;
     if (state->scene_program) glDeleteProgram(state->scene_program);
     if (state->structure_program) glDeleteProgram(state->structure_program);
+    if (state->no_torch_structure_program) glDeleteProgram(state->no_torch_structure_program);
     if (state->temporal_program) glDeleteProgram(state->temporal_program);
     if (state->display_program) glDeleteProgram(state->display_program);
     if (state->native_display_program) glDeleteProgram(state->native_display_program);
@@ -1428,6 +1431,9 @@ int csb_v22_gl_renderer_create_scaled(
                                         scene_fragment_source);
     state->structure_program = link_defined_program(scene_vertex_source,
         scene_fragment_source, "#define CSB_STRUCTURE\n");
+    if (state->structure_program)
+        state->no_torch_structure_program = link_defined_program(scene_vertex_source,
+            scene_fragment_source, "#define CSB_STRUCTURE\n#define CSB_NO_TORCHES\n");
     state->temporal_program = link_program(display_vertex_source,
                                            temporal_fragment_source);
     state->display_program = link_program(display_vertex_source,
@@ -1465,6 +1471,21 @@ int csb_v22_gl_renderer_create_scaled(
                 state->structure_program = 0;
             } else {
                 glUniformBlockBinding(state->structure_program, structure_block, 0);
+            }
+        }
+        if (state->no_torch_structure_program) {
+            /* The zero-torch variant may optimize away WallData entirely. */
+            GLuint block = glGetUniformBlockIndex(state->no_torch_structure_program, "WallData");
+            GLint size = 0;
+            if (block != GL_INVALID_INDEX) {
+                glGetActiveUniformBlockiv(state->no_torch_structure_program, block,
+                                          GL_UNIFORM_BLOCK_DATA_SIZE, &size);
+                if (size == block_size)
+                    glUniformBlockBinding(state->no_torch_structure_program, block, 0);
+                else {
+                    glDeleteProgram(state->no_torch_structure_program);
+                    state->no_torch_structure_program = 0;
+                }
             }
         }
         glGenBuffers(1, &state->wall_ubo);
@@ -3691,8 +3712,12 @@ static int draw_internal(
     }
     /* Uniforms belong to each linked program. Set up the general program
      * for subsequent actors and decals, then the structural variant. */
-    for (int variant = 0; variant < (state->structure_program ? 2 : 1); ++variant) {
-    GLuint program = variant ? state->structure_program : state->scene_program;
+    /* With no local flames, the structural shader can omit all torch
+     * visibility and scattering paths. Key-light shadows remain active. */
+    GLuint structure_program = !torch_light_count && state->no_torch_structure_program
+                             ? state->no_torch_structure_program : state->structure_program;
+    for (int variant = 0; variant < (structure_program ? 2 : 1); ++variant) {
+    GLuint program = variant ? structure_program : state->scene_program;
     glUseProgram(program);
     glUniform1ui(glGetUniformLocation(program, "receiver_shadow_bit"), 0);
     glUniform1ui(glGetUniformLocation(program, "receiver_key_bits"), 0);

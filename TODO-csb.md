@@ -5311,7 +5311,8 @@ Review natural throws and crust depth, and measure sustained frame times.
 
 The integrated GPU benchmark remains below 60 fps at 70% scene scale.
 The scaled contact cache, native display variant and shared depth plane
-reduced display time on the local Radeon.
+reduced display time on the local Radeon. Zero-torch specialization
+reduced native 4K scene time in the fixed C22 benchmark.
 Profile remaining scene and post costs on other GPUs, then measure
 sustained gameplay with the HUD and presentation enabled.
 

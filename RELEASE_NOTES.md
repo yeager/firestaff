@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern specializes dungeon shading when no local torch lights are present.
+
 - CSB Modern reuses depth planes across motion and aperture gathers.
 
 - CSB Modern refines Red Dragon keratin and yellow iris shading.

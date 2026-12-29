@@ -1,3 +1,23 @@
+## CSB Modern zero-torch structural shading
+
+When the scene has no local torch lights, the dungeon mesh can use a
+structural shader variant without torch visibility or scattering paths.
+The key light and creature shadows remain active. Lit scenes and failed
+variant links use the existing structural shader.
+
+On the accelerated radeonsi 9950X3D iGPU, three alternating original
+F31E C22 runs of three frames gave a 4K native median scene time of
+63.63 ms before and 54.32 ms after. Median completion changed from
+89.24 to 79.54 ms. The 7680x2160 native and 4K/70% tests did not show a
+consistent gain. Shader compilation adds startup work, which was not
+measured separately.
+
+F31E/J captures at 4K native and 70% and 7680x2160/70% differed by
+at most one 8-bit channel value in 27–51 pixels. Temporal motion was
+enabled for the scaled comparisons. Original E/J wide GL passed on
+software GL. Other GPUs, lit-scene fallback performance and sustained
+gameplay remain unmeasured.
+
 ## CSB Modern shared post-processing depth plane
 
 Motion blur and depth of field now reuse the scene depth-plane stencil
