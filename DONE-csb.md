@@ -23257,3 +23257,13 @@ run matched 521/521 left and 504/504 right source samples within the
 test's five-pixel search radius. This is a geometric colour-region
 check. The stone texture, rail joints and upper-level transition still
 need visual review during movement.
+
+## CSB F0267 centered stone golem
+
+The excluded-map C01 path now handles a single centered C09 with an
+empty Slot. GROUP.C F0186 and DUNGEON.C G0246 specify one stone club.
+The runtime preflights a free C05 record and retains transactional
+rollback. Original F31E/J MINI checks pass for the drop, random cell,
+RNG, event retirement and guarded failure cases. The previous runtime
+fails the focused test in both editions. The full local accumulator
+passes. Other golem layouts and natural timing remain open.

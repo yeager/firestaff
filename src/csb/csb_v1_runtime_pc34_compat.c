@@ -8789,7 +8789,8 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         /* MOVESENS.C F0267 checks F0139 after resolving the chain.
          * Bound this case to an off-party, single-hop C01 with an empty
          * corridor on both ends. F0188 may drop up to two flat carried
-         * objects or the fixed possessions of up to four screamers.
+         * objects, the fixed possessions of up to four screamers,
+         * or one centered stone golem's club.
          * Unsupported ownership and chains remain on the guarded path. */
         if (chain_guard == 0 && !self_target && source_level == current_map_index &&
             source_level >= 0 && source_level != profile->current_level &&
@@ -8802,7 +8803,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 teleporter.target_map_x, teleporter.target_map_y) == -1 &&
             creature_profile &&
             (!(creature_profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
-             creature_type == 6) &&
+             creature_type == 6 || creature_type == 9) &&
             !csb_v1_runtime_creature_is_allowed_on_map(
                 dungeon, creature_type, teleporter.target_map_index)) {
             int first = csb_v1_dungeon_get_first_thing(
@@ -15286,7 +15287,8 @@ static int csb_v1_runtime_has_free_fixed_drop_records(
  * map before returning to the source for F0189. The admitted destination
  * is an empty off-party corridor. Bound carried objects to two flat
  * records, or fixed drops to one centered screamer or up to four
- * noncentered screamers with an empty slot and sufficient free junk records. Other
+ * noncentered screamers, or one centered stone golem, with an empty slot
+ * and sufficient free records. Other
  * chains need separate evidence. F0188 saves each next link before
  * placing the current object.
  * The destination map is not the party map, so F0064's deferred sound
@@ -15309,6 +15311,13 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
     /* GROUP.C F0186:597-603, 610-643 gives each screamer one
      * mandatory and one optional junk drop. F0188:716-723 visits
      * creatures in descending order before the Slot chain. */
+    if (group[4] == 9) {
+        /* GROUP.C F0186:585-587 / DUNGEON.C G0246: one
+         * mandatory C05 stone club. Bound this to one centered golem. */
+        if (slot != THING_ENDOFLIST || group[5] != 0xff ||
+            ((csb_v1_runtime_read_u16(group + 14) >> 5) & 3u) != 0 ||
+            !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 5, 1)) return 0;
+    }
     if (group[4] == 6) {
         unsigned count_minus_one = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3u;
         if (slot != THING_ENDOFLIST ||
@@ -15328,7 +15337,7 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
             return 0;
         slot = csb_v1_runtime_read_u16(object);
     }
-    if (!count && group[4] != 6) return 0;
+    if (!count && group[4] != 6 && group[4] != 9) return 0;
     if (!profile->csbwin_random_seed_valid ||
         !csb_v1_runtime_begin_f0190_death_transaction(profile, dungeon, &transaction))
         return 0;
@@ -15339,7 +15348,7 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
             int cell = rotated_cells == 0xFF ? 0xFF :
                 (rotated_cells >> (index * 2)) & 3;
             if (!csb_v1_runtime_drop_creature_fixed_possessions(profile, dungeon,
-                    6, cell, target_level, target_x, target_y, &rng, -1))
+                    group[4], cell, target_level, target_x, target_y, &rng, -1))
                 goto rollback;
         }
     } else if (!csb_v1_runtime_drop_group_slot_possessions(profile, dungeon,

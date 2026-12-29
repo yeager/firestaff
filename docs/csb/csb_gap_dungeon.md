@@ -88,3 +88,13 @@ sizes, using the original C01 and a controlled approach. The preflight
 requires two unused C10 records per creature. F0188's descending order
 and F0186's conditional random draws are preserved. Other fixed-drop
 types and carried possessions on a fixed-drop creature remain guarded.
+
+F0186 selects G0246 for C09 stone golem: one mandatory stone club.
+The excluded-map F0267 path now accepts one centered C09 with an empty
+Slot and one free C05 record. F0188 invokes the existing fixed-drop
+materializer before unlinking the group. The original F31E/J MINI test
+moves the map-1 golem to the map-7 C01 leading to map 6 and checks the
+club, random cell, RNG state and event retirement. It also checks
+exhausted weapons, an unsupported cell encoding and failed destination
+insertion. Those paths preserve the group and RNG. Other golem layouts,
+carried possessions and naturally timed crossings remain unverified.

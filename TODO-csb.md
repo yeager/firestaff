@@ -5633,3 +5633,8 @@ unverified.
 Review the D1 upper opening and rail joints during a natural stair
 transition. Capture matching D2C and D3C front-up views before fitting
 their geometry to G111 and G109.
+## CSB F0267 remaining fixed drops
+
+Verify other fixed-drop creatures, noncentered or multiple golems,
+and combined fixed and carried possessions on excluded-map hops.
+Natural timing and exhausted-pool reclamation remain unverified.
