@@ -12275,7 +12275,7 @@ static const DM1RigWeightRun dm1_rig_21_runs[] = {
     {2526,{{13},{1.0f},1}},
     {2710,{{1},{1.0f},1}},
 };
-/* C022 rest XYZ SHA256 8c9f205dad4c34efa1aae617dd07dd94ae299fb9cdae5b636000b781a55a46c0 */
+/* C022 rest XYZ SHA256 d88e094ef1307595c82dd20a0aec93e79fe86e15ae805d006d3188cf920f4c70 */
 static const DM1RigJointBinding dm1_rig_22_joints[] = {
     {"Root",-1,{0.0f,0.0f,0.0f}},
     {"Pelvis",0,{0.0f,0.82f,0.0f}},
@@ -12285,13 +12285,13 @@ static const DM1RigJointBinding dm1_rig_22_joints[] = {
     {"Elbow.L",4,{-0.5f,1.0f,0.14f}},
     {"Wrist.L",5,{-0.29f,1.09f,0.47f}},
     {"Hip.L",1,{-0.1989f,0.82f,0.0f}},
-    {"Knee.L",7,{-0.273f,0.451f,0.07f}},
+    {"Knee.L",7,{-0.36f,0.466f,0.233f}},
     {"Ankle.L",8,{-0.312f,0.12f,0.0f}},
     {"Shoulder.R",2,{0.39f,1.31f,-0.035f}},
     {"Elbow.R",10,{0.5f,1.0f,0.14f}},
     {"Wrist.R",11,{0.29f,1.09f,0.47f}},
     {"Hip.R",1,{0.1989f,0.82f,0.0f}},
-    {"Knee.R",13,{0.273f,0.451f,0.07f}},
+    {"Knee.R",13,{0.36f,0.404f,0.166f}},
     {"Ankle.R",14,{0.312f,0.12f,0.0f}},
 };
 static const DM1RigWeightRun dm1_rig_22_runs[] = {
