@@ -9,19 +9,39 @@ _front = pose(1,0,0)
 def bead(p,r) = icosphere(1,1) | scale(r[0],r[1],r[2]) | move(p[0],p[1],p[2])
 def node(p,r) = icosphere(1,0) | scale(r[0],r[1],r[2]) | move(p[0],p[1],p[2])
 def centre(s) = pose((15.8*s,-2-0.8*s,21.95+0.52*s),
-    (3.8+11.2*s,7*s,16+7.6*(s+1)/2),(17*s,-4,39.8-2*s)) if s else pose(
-    (0,0,28.39),(0,0,27.3),(0.35,-1,28.51))
-def place(k,s) = k | rot(0,0,pose(3*s,51 if s==0 else 8*s,0))
+    (3.21+12.59*s,7*s,15.46+8.54*(s+1)/2),(17*s,-4,39.8-2*s)) if s else pose(
+    (0,0,28.39),(-0.15,0,27.68),(0.35,-1,28.51))
+def place(k,s) = k | rot(0,0,pose(3*s,0,0))
     | move(centre(s)[0],centre(s)[1],centre(s)[2])
-def width(s) = pose(7.25,5.75,7) if s else pose(9,8.4,10.48)
-def height(s) = pose(5.8,5.4,6.2) if s else pose(4.5,5.3,6.55)
-def gape(s) = pose(1.33,2.4,4.51) if s else pose(1.55,2.1,5.05)
+def width(s) = pose(7.25,6.52 if s<0 else 5.2,7) if s else pose(9,8.19,10.48)
+def height(s) = pose(5.8,4.46 if s<0 else 4.93,6.2) if s else pose(4.5,5.64,6.55)
+def gape(s) = pose(1.33,2.8,4.51) if s else pose(1.55,1.96,5.05)
 # ReDMCSB DUNVIEW.C G0219:1644 and F0115:5321-5346 select
 # G642 at delta two on attack. The left head rises four rows
 # higher. The two upper maws are squarer than the central one.
 def flare(s,t) = 1+attack*(0.09+0.29*s*s)*sin(t)*sin(t)
 def orbit(s,r,d,h) = [(width(s)*r*cos(a)*flare(s,a),d,h*sin(a)*flare(s,a+pi/2)) for a in [i*pi/8 for i in range(16)]]
-def shell(s) = loft([[(0,5,0)],orbit(s,0.68,3.8,height(s)*0.68),
+# G640. DUNVIEW.C G0219:1644 and F0115:5321-5328 select the
+# profile at odd deltas. The near jaw hangs below the central
+# mouth. The far jaw opens to the right. Use native column and row
+# guides with negative depth towards the party.
+def profile(x,r,d) = (x-21,d,35-r)
+def arc(p,r) = sweep([profile(v[0],v[1],v[2]) for v in p],r,7)
+def jaw_x(s) = 4.08 if s==0 else 0.78
+def jaw_z(s) = 0.53 if s==0 else 0.12 if s<0 else -0.91
+def rim(s,q,d) = [(jaw_x(s)+q*(3.81 if s==0 else
+    5.14 if s<0 else 3.64)*cos(a),d+0.49*cos(a)*(1-0.4*s*s),
+    jaw_z(s)+q*gape(s)*sin(a)*(1+0.24*cos(a)*cos(a)))
+    for a in [i*pi/8 for i in range(16)]]
+def centreline(s,y) = (jaw_x(s),y,jaw_z(s))
+def side_shell(s) = loft([[(0,5,0)],orbit(s,0.68,3.8,height(s)*0.68),
+    orbit(s,1,1,height(s)),orbit(s,0.96,-1.62,height(s)*0.94),
+    rim(s,1.24,-3.69),[centreline(s,-3.43)]])
+def side_gum(s) = loft([rim(s,1.23,-3.4),rim(s,1.17,-4.41),
+    rim(s,0.96,-4.73),rim(s,0.85,-3.89)],closed=true)
+def side_cavity(s) = loft([[centreline(s,-3.31)],rim(s,1.05,-4.19),
+    rim(s,0.91,-4.41),[centreline(s,-4.17)]])
+def shell(s) = side_shell(s) if walk else loft([[(0,5,0)],orbit(s,0.68,3.8,height(s)*0.68),
     orbit(s,1,1,height(s)),orbit(s,0.96,-2,height(s)*0.94),
     orbit(s,0.77,-4,gape(s)+0.4),[(0,-4,0)]])
 # G639. F0115:5315-5331 selects the resting front at delta two.
@@ -34,12 +54,12 @@ def outer_gum(s) = loft([edge(s,0.9,-3.18,gape(s)+0.83),
 def split_lip(s) = loft([orbit(s,0.95,-3.22,gape(s)+0.87),
     orbit(s,0.93,-4.47,gape(s)+0.55),orbit(s,0.78,-4.72,gape(s)+0.13),
     orbit(s,0.68,-4.04,gape(s)-0.25)],closed=true)
-def gum(s) = outer_gum(s) if _front else split_lip(s) if attack and s else loft([orbit(s,0.86,-3.6,gape(s)+0.7),
+def gum(s) = side_gum(s) if walk else outer_gum(s) if _front else split_lip(s) if attack and s else loft([orbit(s,0.86,-3.6,gape(s)+0.7),
     orbit(s,0.81,-4.55,gape(s)+0.75),orbit(s,0.7,-4.84,gape(s)),
     orbit(s,0.65,-4,gape(s)-0.25)],closed=true)
 def cavity(s) = loft([[(0,-3.62,0)],edge(s,0.82,-4.29,gape(s)+0.39),
     edge(s,0.71,-4.56,gape(s)+0.05),[(0,-4.17,0)]])
-def throat(s) = cavity(s) if _front else loft([[(0,-3.7,0)],orbit(s,0.76+0.086*attack,-4.3,gape(s)+0.15),
+def throat(s) = side_cavity(s) if walk else cavity(s) if _front else loft([[(0,-3.7,0)],orbit(s,0.76+0.086*attack,-4.3,gape(s)+0.15),
     orbit(s,0.65+0.048*attack,-4.5,gape(s)*0.85),[(0,-4.17,0)]])
 # Each jaw carries two staggered rows of pointed teeth. At impact,
 # pull the side mouths above the head and open the central mouth.
@@ -58,29 +78,28 @@ def incisor(s,x,z,t) = loft([[(x*0.99,-5.24,z)],
     enamel_ring(x*0.956,-4.43,0.89*socket(s,x,t)+0.11*z,0.505,0.61,t),
     [(x*0.93,-4.02,socket(s,x,t))]])
 def bite(s,i,t) = incisor(s,tooth_x(s,i,t),tooth_tip(s,t),t)
-def fang(s,i,t) = bite(s,i,t) if _front else cone(0.1,0.76,1.47,segs=5)
-    | scale(1,1.8,1) | rot(0 if t>0 else 180,5*i,0)
-    | move((i+0.25*t)*width(s)*0.245,-4.82,
-           t*(gape(s)*sqrt(1-0.095*i*i)-0.53))
-def arm(s) = [pose((s*4,2,27),(-1,0,28),(s*5,0,28)),
-    pose((s*10,1,28.44),(s*7-4,4*s,30),(s*10.4-1.6,0,31.54-1.33*s)),
-    pose((s*14,0,25.86),(-17 if s<0 else 12,7*s,21.5 if s<0 else 25),(s*14,-2,34.86-2*s)),
+def arm(s) = [pose((s*4,2,27),(-2,0,28),(s*5,0,28)),
+    pose((s*10,1,28.44),(-8.41,-5,30.47) if s<0 else (7,4,30.4),(s*10.4-1.6,0,31.54-1.33*s)),
+    pose((s*14,0,25.86),(-10.11,-7,24.64) if s<0 else (10.97,7,28.27),(s*14,-2,34.86-2*s)),
     centre(s)]
-def horn(s) = [pose((4*s+0.9,-1,30),(3+3*s,0,30),(0.5+5*s,0,32)),
-     pose((4.8*s+1,-1.8,32),(3+3.6*s,-1,33),(0.5+5.14*s,-1,35.63)),
-     pose((5.6*s+1,-1.8,34),(3.9+4*s,-1.7,35),(0.5+6*s,-1,36.98))]
+def horn(s) = [pose((4*s+0.9,-1,30),(3+2.52*s,-1,30),(0.5+5*s,0,32)),
+     pose((4.8*s+1,-1.8,32),(3+3.17*s,-1.62,33.39),(0.5+5.14*s,-1,35.63)),
+     pose((5.6*s+1,-1.8,34),(3+3.6*s,-1.72,34.96),(0.5+6*s,-1,36.98))]
 # The profile loop returns under the left jaw. On attack the hook
 # unfolds into an S, with three barbs pointing back towards the head.
 _tail = pose([(0,2,27),(-1.3,2.7,22),(1,3.4,18),(6,3.2,15),(10,2.2,13),
     (11,0,10),(8,-1,8.4),(4,-2,9),(-0.4,-2.5,10.6),(-1.5,-3,10.5)],
-    [(-1,2,27),(-9,1,24),(-9,0,18),(-6,0,16),(4,0,16),(6.8,0,14),
-    (7,-1,11),(6,-2,8),(2,-3,5),(0,-3,5)],
+    [(-3,1,28),(-10,1,27.81),(-15.96,1.2,25.24),(-18.41,1.11,21.96),
+        (-17.68,0.52,18.51),(-12.31,0,16.98),(-5.65,0,16.39),
+        (2.07,-0.63,16.16),(5.96,-1.21,15.53),(7.46,-1.8,11.64),
+        (5.36,-2.61,8.31),(1.71,-3.12,5.44),(-1.87,-3.84,4.24),(-4.27,-4,3.69),
+        (-7.73,-3.72,3.51)],
     [(-1,1,29),(-6.22,2,25.68),(-6.25,3.8,20.36),(-4.16,3.6,16.98),
     (0.32,2.1,15.92),(5.74,1,16.57),(8.47,0.3,14.53),(7.11,0,11.38),
     (3.21,-0.6,9.69),(-2.96,-1,9.26),(-3.73,-1.7,7.14),(-1.1,-2.68,4.95),
     (0.52,-3.3,2.71),(-0.74,-3.8,1.04),(-5.3,-4,0.96),(-7.12,-4,1.14)])
 _r = pose([4,3.6,3.1,2.7,2,1.6,1.35,1.22,0.87,0.75],
-    [4.1,3.6,2.8,2,1.65,1.55,1.5,1.28,1,0.8],
+    [4.16,3.66,2.96,2.62,2.29,1.85,1.51,1.06,1.21,1.31,1.46,1.32,0.97,0.69,0.23],
     [4.11,4.61,4.16,3.32,2.91,2.41,1.64,1.47,1.44,1.61,1.36,1.12,0.94,1.01,0.96,0.75])
 # The three G639 barbs separate from the hook without doubling back
 # through the root. The upper and lower ones curl towards the body.
@@ -90,8 +109,10 @@ def tine(i) = tube(spline([_tail[-1],(-2.51,-3.15,10.36+1.29*i),
 def hook(i) = tube([_tail[-1],(-7.32+1.65*i,-4.4,2.07),
     (-7.42+1.86*i,-4.55,3.62-0.8*i*i),(-7.53+2.03*i,-4.42,5.86-2*i*i)],
     [0.66,0.82,0.54,0.13],segs=8)
-def barb(i) = tine(i) if _front else hook(i) if attack else tube([_tail[-1],
-    (-1,-3,5+i),(-4+i,-3.5,5+2.6*i)],[0.79,0.72,0.1],segs=7)
+# Three red barbs turn up above the narrow amber end of the tail.
+def thorn(i) = arc([(21,29.34,-3.78),(20.38+i*1.67,29.1,-4.61),
+    (19.27+i*3.04+0.96*i*i,27.42-0.41*i+1.53*(i<0),-4.91),(18.16+4.03*i+1.67*i*i,25.76+2.56*(i<0),-4.72)],
+    [0.78,0.91,0.84,0.26])
 # Follow the changing thickness around each bend with a smaller,
 # raised dorsal stripe. Three samples between guides soften the curl.
 def sweep(path,radii,n) = tube(spline(path,n=3),
@@ -101,9 +122,9 @@ def vein(i) = (_tail[i][0]+_r[i]*[0,0.44,0.38,0.18,0,0,0.16,0,0,-0.24,-0.31,0][i
 def ridge(i) = (_tail[i][0]+(0.55-0.32*_front*(i>4))*_r[i],
     _tail[i][1]-(0.89-0.31*_front*(i>4))*_r[i],_tail[i][2])
 muscle = join([place(shell(s),s) for s in (-1,0,1)],
-    [sweep(arm(s),[3.17,3.01+attack*0.52,2.51+attack*0.33,3.1],10) for s in (-1,1)],
+    [sweep(arm(s),[3.17,3.01+attack*0.52-0.16*walk,2.51+attack*0.33,3.1],10) for s in (-1,1)],
     [tube(horn(s),[1.9,1.05,0.1],segs=8) for s in (-1,1)],
-    sweep(_tail,_r,12),[barb(i) for i in (-1,0,1)]) | mat("muscle",color="#98462a")
+    sweep(_tail,_r,12),[] if walk else [hook(i) if attack else tine(i) for i in (-1,0,1)]) | mat("muscle",color="#98462a")
 # Ridges sweep over the shoulders, visible especially in G641.
 def fold(s,a) = place(tube([(width(s)*0.86*sin(a),2,height(s)*0.6),
     (width(s)*0.73*sin(a),4.03,1.2),(width(s)*0.64*sin(a),4.28,-1),
@@ -117,11 +138,6 @@ def brow(s) = loft([[(0,1.8,height(s)*0.63)],brow_row(s,0.73,0.64,0.79,0.25),
 def lower_lip(s) = place(tube([(width(s)*r,-3.75-0.29*(1-r*r),
     -gape(s)-1.21+2.49*r*r) for r in (-0.82,-0.57,-0.29,0,0.29,0.57,0.82)],
     [0.24,0.65,0.91,1.1,0.91,0.65,0.24],segs=8),s)
-def lip(s) = place(tube([(-width(s)*0.63,-3.95,gape(s)*0.66),
-    (0,-4.26,gape(s)+0.4),(width(s)*0.63,-3.95,gape(s)*0.66)],
-    [0.23,0.68,0.23],segs=8),s)
-def cap(s) = brow(s) if _front else bead((0,-0.36,height(s)*0.64),
-    (width(s)*0.85,3.91,height(s)*0.44))
 # Red crosses the central brow and shoulders but stops below
 # the raised mouths. The stripe follows the upper tail bend.
 def tendon(s) = tube([(s*3,-3.7,33.52),(s*6,-4.5,33.59),
@@ -133,13 +149,29 @@ def strike_marks() = join([tendon(s) for s in (-1,1)],
     tube([(-9,-2.51,27),(-6.1,-4.23,25.38),(-3.5,-4.55,23.98),(0,-3.58,22.69)],
         [0.32,1.21,1.03,0.29],segs=8),
     sweep([vein(i) for i in range(12)],[0.52*_r[i] for i in range(12)],8))
-def resting_marks() = join([lower_lip(s) for s in (0,1)] if _front else [lip(s) for s in (-1,0,1)],
+def side_marks() = join([thorn(i) for i in (-1,0,1)],
+    arc([(12,5,-4),(8.44,6.68,-3.74),(4.33,9.3,-1.24),(2.82,12,-1.61),
+        (3.77,15.73,-1.61),(8.33,17.41,-1.43)],[0.12,0.83,1.36,0.96,0.87,0.19]),
+    arc([(6.92,17.48,-7.76),(9.14,16.52,-10.91),(13.59,16.28,-11.38),(16.71,17.12,-9.86)],
+        [0.31,1.16,0.99,0.11]),
+    arc([(14.48,3.26,-5.7),(12.61,4.09,-7.12),(10.53,7.23,-8.71),
+        (9.67,10.76,-9.7),(11.64,14.67,-9.16),(12.18,16.3,-9.19)],
+        [0.18,1.41,1.48,1.13,1.39,0.29]),
+    arc([(17.31,3,-2),(19.83,4.19,-3.05),(21.34,6.19,-4.73),
+        (20.82,8.64,-4.44),(17.16,9.83,-2.16)],[0.17,1.28,0.77,1.11,0.41]),
+    arc([(19.88,5.01,-3),(23.16,4.21,-4.42),(25,4.19,-3.48),(27.1,4.99,-2.53)],
+        [0.63,0.88,0.71,0.12]),
+    arc([(33.32,10.92,4),(34.88,9.04,3.56),(37.01,8.07,2.87),(39.84,8.99,4.1)],
+        [0.41,0.69,0.62,0.27]),
+    arc([(18.23,19.5,-1.16),(22.26,19.31,-1.98),(26.62,19.66,-1.91)],
+        [0.21,0.72,0.26]))
+def resting_marks() = join([lower_lip(s) for s in (0,1)],
     [fold(s,a) for s in (-1,0,1) for a in (-0.81,0,0.81)],
-    [place(cap(s),s) for s in (-1,0,1)],
+    [place(brow(s),s) for s in (-1,0,1)],
     sweep([ridge(i) for i in range(len(_tail)-2)],
        [(0.39-0.06*_front)*_r[i] for i in range(len(_tail)-2)],8),
     [bead(arm(s)[1],(2.5,2.92-0.4*_front,2.18)) for s in (-1,1)])
-red = (strike_marks() if attack else resting_marks()) | mat("red",color="#ff0000")
+red = (strike_marks() if attack else side_marks() if walk else resting_marks()) | mat("red",color="#ff0000")
 # Round the inner edge of each lower gum up into the roots.
 # The shorter upper incisor on the left has a lowered socket.
 def ledge(s) = place(tube([(-5.4,-3.9,-1.33),(-4.22,-4.41,-2.61),
@@ -163,7 +195,26 @@ def tail_trim() = join(
         for i in range(10,16)],[0.12,0.68,0.69,0.66,0.51,0.15],8),
     tube([(-7.12,-4,1.14),(-7.32,-4.96,2.07),(-7.42,-4.92,3.62),(-7.53,-4.42,5.86)],
         [0.23,0.53,0.38,0.17],segs=8))
-gums = join([place(gum(s),s) for s in (-1,0,1)],join(roots(),tail_trim()) if attack else
+def side_trim() = join(
+    arc([(34.51,13.63,3.98),(35.81,14.63,2.68),(37.73,14.69,2.67),
+        (39.65,14.06,3.97)],[0.12,0.62,0.71,0.13]),
+    arc([(16.47,6.42,-1.91),(17.12,7.76,-3.98),(19.09,9.64,-4.22),
+        (21.66,10.32,-2.71)],[0.23,1.13,1.16,0.26]),
+    arc([(22.04,5.08,-3.38),(23.81,5.19,-4.2),(25.54,5.39,-4.04),(27.67,4.77,-2.62)],
+        [0.09,0.61,0.67,0.19]),
+    arc([(24.56,8.85,-3.1),(26.53,7.9,-3.68),(27.67,8.05,-3.58),(29.13,7.4,-3.01)],
+        [0.23,0.56,0.49,0.22]),
+    arc([(36.08,9.52,3.57),(37.73,9.46,2.88),(38.55,9.93,2.92),(39.76,9.78,4.09)],
+        [0.22,0.69,0.54,0.13]),
+    sweep([(_tail[i][0]+0.34,_tail[i][1]-0.64*_r[i],_tail[i][2]-0.11)
+        for i in range(6,15)],[0.18,0.73,0.78,0.72,0.91,0.83,0.66,0.51,0.14],8),
+    arc([(16,5.8,-1),(12.09,4.38,-5.61),(8.32,4.02,-6.04),(3.21,3.58,-4.41)],
+        [0.51,1.34,1.37,0.21]),
+    arc([(7.73,11,-6.74),(9.04,12.42,-8.97),(11.69,14.13,-10.34),
+        (13.19,15.26,-9.6)],[0.16,1.11,0.71,0.09]),
+    arc([(12.25,8,-6.61),(15.46,4.7,-5.27),(19.49,1.78,-3.13),(20,0.23,-1.75)],
+        [0.23,1.29,1.23,0.28]))
+gums = join([place(gum(s),s) for s in (-1,0,1)],join(roots(),tail_trim()) if attack else side_trim() if walk else
     [tube([_tail[i],_tail[i+1]],[_r[i]*1.05,_r[i+1]*1.02],segs=10)
         for i in (1,3,5)]) | mat("gums",color="#be6546")
 def collar() = tube([(-4.1,1.1,25),(-3.76,-0.74,23.24),(-1.83,-1.83,22.94),
@@ -174,11 +225,20 @@ def crease(s) = place(tube([(-5,3.8,-1.3),(-3,4.7,-2.16),(0,5,-2.7),
 def socket_shade(s) = tube([(s*12,-5.12,35.61-2*s),(s*13.4,-6.75,35.36-2*s),
     (s*15.3,-7.51,35.04-2*s),(s*18.62,-6.41,35.32-2*s),
     (s*20.71,-5.64,36.16-2*s)],[0.21,0.88,0.86,0.78,0.19],segs=8)
-black = join([collar()] if _front else [socket_shade(s) for s in (-1,1)] if attack else [],
+def side_shade() = join(
+    arc([(24.68,8.61,-2.41),(24.17,9.91,-2.36),(21.64,11.16,-2.04),
+        (18.94,11.11,-1.98)],[0.12,0.67,0.89,0.18]),
+    arc([(12.81,17.4,-7.41),(14.96,15.64,-8.51),(17.12,16.58,-8.37),(18.06,20.13,-8.76),
+        (16.43,22.22,-7.51)],[0.14,0.68,0.73,0.61,0.16]),
+    arc([(14.37,4.05,-2.62),(13.72,7.34,-5.61),(12.09,10.13,-7.04),
+        (11.57,12.32,-6.61)],[0.16,0.61,0.68,0.17]),
+    arc([(28.31,2.44,5),(30.62,4.67,3.68),(32.17,7.56,2.92),(34.62,9.21,5.04)],
+        [0.16,0.83,0.72,0.21]))
+black = join([collar()] if _front else [socket_shade(s) for s in (-1,1)] if attack else side_shade(),
     [place(throat(s),s) for s in (-1,0,1)],
-    [crease(s) for s in (-1,0,1)]) | mat("black",color="#000000")
-def top_row(s) = range(-1,2) if _front and s else range(-2,3+_front)
-def grey_row(s) = ((-0.5,0.5,1.5) if s<0 else (-0.5,0.5)) if _front else (-1,1)
+    [] if walk else [crease(s) for s in (-1,0,1)]) | mat("black",color="#000000")
+def top_row(s) = range(-1,2) if s else range(-2,4)
+def grey_row(s) = (-0.5,0.5,1.5) if s<0 else (-0.5,0.5)
 # The G642 incisor guides specify a native column, gum row and
 # tip row. The staggered rows leave a dark gap near each centre.
 def strike_ring(x,y,d,w,h,t) = [(x-24+w*cos(a),d+h*t*sin(a),48-y)
@@ -201,16 +261,30 @@ def central_teeth() = [strike_tooth(p,-1) for p in [
     (28.5,14.95,18.03),(17.47,21.94,18.95),(19.5,23.18,19.94),(21.5,24.12,19.97),
     (23.5,25.19,20.98),(25.5,25.23,21.03),(27.5,24.31,19.95),(29.5,23.19,20.01),
     (31.46,21.93,19.88)]]
-ivory = (central_teeth() if attack else join([place(fang(s,i,1),s) for s in (-1,0,1) for i in top_row(s)],
-    [place(fang(0,i,-1),0) for i in (range(-1,2) if _front else range(-2,3))],
-    [place(fang(s,i,-1),s) for s in (-1,1) for i in ((-1,0,1) if _front else (-2,0,2))])
-    ) | mat("ivory",color="#ffffff")
-enamel = (join(side_teeth(-1),side_teeth(1)) if attack else join([place(fang(s,i,-1),s) for s in (-1,1) for i in grey_row(s)],
-    [place(node((-0.06*width(s),-5.62,-gape(s)),(0.47,0.43,0.48)),s)
-        for s in (-1,1)] if _front==0 else [])) | mat("enamel",color="#b6b6b6")
+# G640 uses ivory for the closest jaw and blue-grey enamel on
+# the far one. The foreshortened centre shows both. Translate the
+# G642 loft frame (48 by 48) to the G640 frame (42 by 35).
+def profile_tooth(p,d) = strike_tooth(p,d) | move(3,0,-13)
+def near_teeth() = join([profile_tooth(p,-7) for p in [
+    (10.5,16.87,18.98),(12.5,16.82,19.94),(14.5,16.75,18.98),
+    (10.5,22.02,20.01),(12.5,21.92,21.06),(14.5,22.12,20.01),(16.5,21.05,19.74)]],
+    [profile_tooth(p,-0.38+0.13*(p[0]-22)) for p in [
+    (23.5,4.86,7.92),(25.5,5.68,7.92),(27.5,4.76,6.98),
+    (22.5,8.31,6.98),(24.5,9.18,6.98),(26.5,7.94,7.02)]])
+def far_teeth() = join([profile_tooth(p,7) for p in [
+    (35.5,9.68,12.03),(37.5,8.94,12.03),(38.55,9.76,11.09),
+    (35.5,14.91,12.99),(36.5,14.95,13.87),(37.5,14.93,12.92),(38.54,14.91,13.85)]],
+    [profile_tooth(p,0.24) for p in [(26.5,8.91,7.99),(27.5,8.11,6.85),(28.5,7.94,6.95)]])
+ivory = (central_teeth() if attack else near_teeth() if walk else join(
+    [place(bite(s,i,1),s) for s in (-1,0,1) for i in top_row(s)],
+    [place(bite(s,i,-1),s) for s in (0,-1,1) for i in range(-1,2)])) | mat("ivory",color="#ffffff")
+enamel = (join(side_teeth(-1),side_teeth(1)) if attack else far_teeth() if walk else join(
+    [place(bite(s,i,-1),s) for s in (-1,1) for i in grey_row(s)])) | mat("enamel",color="#b6b6b6")
 def tip(s) = bead((0,0,0),(0.59,1.43,1.19)) | rot(0,39*s,0)
     | move(1+5*s,-2.77,32)
 def gleam(s) = bead((0,0,0),(0.58,0.99,1.23)) | rot(0,39*s,0)
     | move(0.5+5.47*s,-2.12,36)
-gold = join([tip(s) if _front else gleam(s) if attack else node((horn(s)[1][0],horn(s)[1][1]-0.89,horn(s)[1][2]),
-    (0.8,0.75,1.15)) for s in (-1,1)]) | mat("gold",color="#ffff00")
+def profile_glint(s) = bead((0,0,0),(0.52,0.99,1.22)) | rot(0,39*s,0)
+    | move(3+2.99*s,-2.54,33)
+gold = join([tip(s) if _front else gleam(s) if attack else profile_glint(s)
+    for s in (-1,1)]) | mat("gold",color="#ffff00")

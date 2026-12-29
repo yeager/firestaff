@@ -954,7 +954,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {14, 630, 64, 56, 2, 1, 84},
         {16, 635, 63, 80, 2, 0, 71}, {16, 636, 56, 74, 3, 0, 79},
         {16, 637, 62, 80, 0, 0, 71}, {16, 638, 49, 74, 2, 1, 70},
-        {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 77},
+        {17, 639, 46, 34, 2, 0, 81}, {17, 640, 42, 35, 3, 0, 90},
         {17, 641, 41, 35, 0, 0, 100}, {17, 642, 48, 48, 2, 1, 90},
         {20, 651, 95, 26, 2, 0, 81}, {20, 652, 85, 80, 2, 1, 78},
         {22, 657, 64, 87, 2, 0, 94}, {22, 658, 62, 90, 3, 0, 78},
@@ -995,6 +995,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int body_hits = 0, body_union = 0, heel_hits = 0, wrist_hits = 0;
         int shin_hits = 0, hand_hits = 0;
         int glints = 0, flame_tips = 0;
+        int enamel = 0, barbs = 0;
         int near_wing = 0, far_wing = 0, wing_ink = 0;
         int pupil = 0, vessels = 0, sting = 0;
         int eye_hits = 0, nose_hits = 0, mouth_hits = 0, face_dark = 0;
@@ -1157,6 +1158,10 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                  * by excluding indices 0/C in the lower two fifths. */
                 if (type == 16 && 5*y > 3*height && (source == 0 || source == 12))
                     source = clear;
+                if (item == 640) {
+                    enamel += projected == 13;
+                    barbs += y >= 26 && source == 8 && projected == 8;
+                }
                 if (item == 596 || item == 597 || item == 635) red_area += projected == 8;
                 if (item == 635) {
                     /* The club begins beyond the crown. Distinguish the
@@ -1371,6 +1376,15 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                        sclera, white, ash, yellow_hits, yellow, red);
                 if (sclera != 25 || white > 27 || ash != 5 || yellow_hits != 4 ||
                     yellow != 4 || red < 96 || 100*raw_hits < 84*raw_union) goto done;
+            }
+            /* G640 uses F on the near teeth, D on the far teeth
+             * and both on the turned central jaw. Three red barbs
+             * rise above the three clear rows under the tail. */
+            if (item == 640) {
+                printf("CSB G640 teeth=%d/%d enamel=%d/%d horns=%d/%d barbs=%d red=%d\n",
+                       sclera, white, silver, enamel, yellow_hits, yellow, barbs, red);
+                if (sclera != 24 || white != 24 || silver != 15 || enamel != 15 ||
+                    yellow_hits != 4 || yellow != 4 || barbs != 15 || red < 80) goto done;
             }
             /* G642 lifts the side mouths above the central bite.
              * Their teeth occupy 28, 28 and 44 samples respectively. */

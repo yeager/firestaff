@@ -11782,6 +11782,42 @@ each driver. The fixed camera at (22,20) south shares a square with
 group `1052`. This crowded view does not establish a natural approach,
 motion, flight height or frame rate.
 
+## CSB Modern G640 Muncher profile
+
+ReDMCSB `DUNVIEW.C` G0219:1644, F0115:5321–5328 and `DUNGEON.C`
+G0243:711 select G640 at either odd direction delta. The profile
+takes precedence over attack. F0115:5465 flips it at delta one.
+Both F31 editions decode 42 by 35 pixels with FNV-1a `23e3aded`.
+
+The CSB Bob model lowers the near jaw and turns the central bite to
+the right. The near teeth use ivory, the far ones use blue-grey and
+the central jaw shows both. The three red barbs curl up above the
+amber tail tip, leaving the last three rows clear. In unlit projection,
+ivory matches rose from 5 to 24 of 24, blue-grey from 2 to 15 of 15,
+yellow from 2 to 4 of 4 and red from 20 to 85 of 123. All 15 red
+samples on rows 26–29 match, with four extra red samples in these
+rows. Silhouette intersection over union rose from 537/671 to
+584/634. Both palette masks are `a939`. The original-media probe
+checks the silhouette, teeth, horns and tail.
+
+Bob 1.3.1 found seven watertight material groups and warned about
+a narrow gap between the red and blue-grey materials. A local
+triangle check confirmed that all 23 teeth meet the corresponding
+heads and gums. All 62 parts form one connected group with no
+detected crossings within individual parts. Repeating
+`tools/csb_models/export_muncher.py` reproduced 3,783 vertices
+and 7,330 triangles. GCC and Clang agreed on all C17 vertex packets.
+G639, G641 and G642 stayed byte-identical. Both F31 editions
+passed the original-media probe with default and software GL.
+
+The fixed 3840 × 2160 check used MINI map 8 group `1052` at
+(22,20) with F0093 sets 0 and 2. The camera faced south from that
+square. The check cleared each aspect and set directions to
+`0x55` or `0xff` in memory. E and J frames matched for each
+orientation on each driver. The group is crowded and some jaws
+overlap. Depth, flight height and the transition from a side view
+to an attack need comparison during a natural encounter.
+
 ## CSB Modern G642 Muncher attack
 
 ReDMCSB `DUNVIEW.C` G0219:1644 and F0115:5321–5346 select G642
