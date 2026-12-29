@@ -761,7 +761,11 @@ static int check_creature_eye_focus(CSB_V22_GLRenderer *renderer,
         float *p=vertices_data+i*CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
         p[0]-=(left+right)*0.5f;
         if (type==3) p[1]+=0.26f;
-        p[2]+=(type==24 ? (near_front ? -0.15f : -0.38f) : -0.65f)-(back+front)*0.5f;
+        /* The fitted D2C stair now fills the background close behind
+         * this source corridor. Bring the controlled Flying Eye forward
+         * so its iris focus produces a measurable circle of confusion
+         * at 448x272. The dragon keeps its separate near/far poses. */
+        p[2]+=(type==24 ? (near_front ? -0.15f : -0.38f) : -0.25f)-(back+front)*0.5f;
     }
     draw.packet=&packet; draw.rgba=texture; draw.rgba_size=sizeof(texture);
     draw.width=CSB_V22_SHARED_TEXTURE_WIDTH;
