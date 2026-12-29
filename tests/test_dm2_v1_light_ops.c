@@ -1534,8 +1534,10 @@ static void test_mode7_class34_receipts(void)
     assert(dm2_v1_dungeon_c_light_class34_receipt(
         &dungeon, 0, 0, 0, 0, &room));
     assert(room.source_tile_type == 0x10u);
-    assert(!dm2_v1_dungeon_c_light_class34_receipt(
+    assert(dm2_v1_dungeon_c_light_class34_receipt(
         &dungeon, 0, 0, 0, 1, &room));
+    assert(room.source_tile_type == 0x11u &&
+           room.first_record_link == DM2_THING_END_MARKER);
     tile = 0x40u;
     assert(!dm2_v1_dungeon_c_light_class34_receipt(
         &dungeon, 0, 0, 0, 0, &room));

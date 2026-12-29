@@ -7267,11 +7267,16 @@ static int dm2_v1_c_light_class34_receipt(
             int adjacent_x = x + dx[adjacent_direction];
             int adjacent_y = y + dy[adjacent_direction];
             int adjacent_raw = pools ? resolved_adjacent_raw :
-                dm2_v1_dungeon_get_tile_raw(d, level, adjacent_x, adjacent_y);
+                dm2_v1_dungeon_c_map_get_tile_value(d, level, adjacent_x, adjacent_y);
             int adjacent_first;
             if (adjacent_raw < 0 || adjacent_raw > 0xff) return 0;
+            /* SKW_GET_TILE_RECORD_LINK returns END outside the map, even
+             * when SKW_GET_TILE_VALUE synthesizes an open border tile. */
             adjacent_first = pools ? resolved_adjacent_first :
-                dm2_v1_dungeon_get_first_thing(d, level, adjacent_x, adjacent_y);
+                (adjacent_x < 0 || adjacent_y < 0 ||
+                 adjacent_x >= d->level_widths[level] ||
+                 adjacent_y >= d->level_heights[level] ? -1 :
+                 dm2_v1_dungeon_get_first_thing(d, level, adjacent_x, adjacent_y));
             if (adjacent_first == DM2_THING_NULL_MARKER ||
                 (d->square_bytes == 1 && (adjacent_raw & 0x10) != 0 &&
                  adjacent_first < 0)) return 0;

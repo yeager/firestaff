@@ -5637,3 +5637,7 @@ in dm2byc.cpp:930-935. A DOS resume fixture temporarily places a side-facing
 door on each map edge and verifies the returned root. Both resume interface
 tests pass with local original media. Border passage appearance and complete
 moving-view lighting remain unverified.
+
+The mounted class-4 light route now also resolves synthesized border tiles
+and their empty record links. The focused light test and both DOS resume
+interface tests pass. This does not verify border pixels against DOS.
