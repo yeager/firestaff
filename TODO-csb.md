@@ -5633,6 +5633,11 @@ unverified.
 Review the D1 upper opening and rail joints during a natural stair
 transition. Capture matching D2C and D3C front-up views before fitting
 their geometry to G111 and G109.
+
+## CSB Modern intermediate wall illumination review
+
+Compare side walls in motion and under other light levels. The D2
+side crop remains darker than the source and D3 faces have mixed errors.
 ## CSB F0267 remaining fixed drops
 
 Verify other fixed-drop creatures, noncentered or multiple golems,

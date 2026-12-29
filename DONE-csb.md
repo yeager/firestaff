@@ -23258,6 +23258,20 @@ test's five-pixel search radius. This is a geometric colour-region
 check. The stone texture, rail joints and upper-level transition still
 need visual review during movement.
 
+## CSB Modern intermediate wall illumination
+
+The structural shader adds source-light-scaled fill to front and side
+wall faces at intermediate depth. Near and far shading are preserved.
+In controlled F31E D2 front views, mean grey in the tested crop moved
+from 123.5 to 144.1 on software GL and 143.5 on AMD, against 145.7 in
+Tsugaru. The D2 side crop moved from 108.7 to 121.3 on software GL
+and 120.8 on AMD, against 134.4 in Tsugaru. Four masked side-view
+errors decreased, while the D3 result remained mixed.
+
+The F31E/J original GL crop checks and normal-filter shader checks
+passed on both drivers. These measurements cover selected wall views.
+Other lighting conditions and sustained performance remain open.
+
 ## CSB F0267 centered stone golem
 
 The excluded-map C01 path now handles a single centered C09 with an

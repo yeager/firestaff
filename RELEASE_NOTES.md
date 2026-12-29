@@ -3,6 +3,11 @@
 - CSB Modern fits the front D1 up stair and its timber rails to the
   original F31 view.
 
+- CSB Modern improves intermediate-depth front and side wall lighting.
+
+- CSB preserves the centered stone golem's club drop when it crosses
+  an excluded-map boundary.
+
 - CSB Modern keeps floor and ceiling source tint attached to the
   dungeon during camera translation.
 
