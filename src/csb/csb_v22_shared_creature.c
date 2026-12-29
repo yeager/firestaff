@@ -1207,6 +1207,33 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
     return 1;
 }
 
+/* The Bob light_eye part contains two separate eyes, followed by dark
+ * slit overlays. Project each eye in its own rest-space bounds before
+ * posing so its iris stays attached through the G665..668 transforms. */
+static int dragon_eye_uv(DM1ModernCreatureMesh *mesh)
+{
+    float left[2] = {INFINITY, INFINITY}, right[2] = {-INFINITY, -INFINITY};
+    float bottom[2] = {INFINITY, INFINITY}, top[2] = {-INFINITY, -INFINITY};
+    for (unsigned i = 1991; i < 2057; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        if (v->material != 3) return 0;
+        int side = v->x > 0.1f;
+        left[side] = fminf(left[side], v->x);
+        right[side] = fmaxf(right[side], v->x);
+        bottom[side] = fminf(bottom[side], v->y);
+        top[side] = fmaxf(top[side], v->y);
+    }
+    for (int side = 0; side < 2; ++side)
+        if (!(right[side] > left[side] && top[side] > bottom[side])) return 0;
+    for (unsigned i = 1991; i < 2057; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        int side = v->x > 0.1f;
+        v->u = 0.04f+0.92f*(v->x-left[side])/(right[side]-left[side]);
+        v->v = 0.04f+0.92f*(v->y-bottom[side])/(top[side]-bottom[side]);
+    }
+    return 1;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -1313,7 +1340,11 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     }
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
-    if (type == 24 && !dragon_pose(mesh, delta, attack)) { free(mesh); return 0; }
+    if (type == 24 &&
+        (!dragon_eye_uv(mesh) || !dragon_pose(mesh, delta, attack))) {
+        free(mesh);
+        return 0;
+    }
     if (type == 0 || type == 24) scale = 1;
     if (type == 21) {
         if (!(oitu_side ? oitu_profile(mesh) : oitu_stance(mesh, delta == 0, attack))) {
@@ -2337,6 +2368,13 @@ int csb_v22_red_dragon_detail(uint8_t *detail, size_t capacity)
             nx = 0.15f*cosf(phase);
             ny = 0.025f*cosf(phase);
             rough += 0.025f*sinf(phase);
+        } else if (material == 3) {
+            float a = 2*u-1, b = 2*v-1, r = sqrtf(a*a+b*b);
+            float rim = fminf(1, fmaxf(0, (r-0.70f)/0.28f));
+            rim = rim*rim*(3-2*rim);
+            nx = 0.045f*rim*a;
+            ny = 0.045f*rim*b;
+            rough += 0.17f*rim;
         }
         float length = sqrtf(1+nx*nx+ny*ny);
         size_t i = 4u*((size_t)y*576+x);
@@ -2367,6 +2405,24 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             size_t dst = 4u*((size_t)y*576+x);
             for (int c = 0; c < 3; ++c) {
                 float color = palette[10][c]*(1-blend)+palette[9][c]*blend;
+                rgba[dst+c] = (uint8_t)(color*(255.0f/63.0f)+0.5f);
+            }
+            rgba[dst+3] = 255;
+            continue;
+        }
+        if (type == 24 && material == 3) {
+            /* G665 has a yellow eye bordered by dark socket pixels.
+             * The separate dark slit remains geometry over this iris. */
+            float a = 2*u-1, b = 2*v-1, r = sqrtf(a*a+b*b);
+            float rim = fminf(1, fmaxf(0, (r-0.70f)/0.28f));
+            rim = rim*rim*(3-2*rim);
+            float angle = atan2f(b,a);
+            float fibers = 0.94f + 0.035f*cosf(27*angle+5*r) +
+                           0.025f*cosf(43*angle-9*r);
+            size_t dst = 4u*((size_t)y*576+x);
+            for (int c = 0; c < 3; ++c) {
+                float color = palette[11][c]*fibers*(1-rim) +
+                              palette[10][c]*0.55f*rim;
                 rgba[dst+c] = (uint8_t)(color*(255.0f/63.0f)+0.5f);
             }
             rgba[dst+3] = 255;

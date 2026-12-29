@@ -675,6 +675,7 @@ int main(void)
                     const float width = side ? 0.49f : half;
                     const float depth = side ? half : 0.49f;
                     float left = 0, right = 0, low = 1, high = 0, front = 0, back = 0;
+                    float eye_u0 = 1, eye_u1 = 0, eye_v0 = 1, eye_v1 = 0;
                     assert(csb_v22_shared_creature_build(24, delta, attack,
                         vertices, capacity, &count));
                     assert(count == 22764);
@@ -692,9 +693,16 @@ int main(void)
                         high = fmaxf(high, v[1]);
                         back = fminf(back, v[2]);
                         front = fmaxf(front, v[2]);
+                        if ((int)(4*v[3]) == 3) {
+                            eye_u0 = fminf(eye_u0, v[3]);
+                            eye_u1 = fmaxf(eye_u1, v[3]);
+                            eye_v0 = fminf(eye_v0, v[4]);
+                            eye_v1 = fmaxf(eye_v1, v[4]);
+                        }
                         if (side && (int)(4*v[3]) == 3) /* raised eyes */
                             assert(v[0] > 0.35f && v[1] > 0.56f);
                     }
+                    assert(eye_u1-eye_u0 > 0.20f && eye_v1-eye_v0 > 0.85f);
                     assert(fabsf(left + width) < 0.0001f && fabsf(right - width) < 0.0001f);
                     assert(fabsf(back + depth) < 0.0001f && fabsf(front - depth) < 0.0001f);
                     assert(low == 0 && fabsf(high-(delta ? 94 : 93)*unit) < 0.0001f);
@@ -1199,7 +1207,7 @@ int main(void)
             csb_v1_fmtowns_f0093_viewport_palette(active, 0, 10, 11);
             assert(csb_v22_shared_creature_texture(24, active, texture,
                                                      CSB_V22_SHARED_TEXTURE_BYTES));
-            int dark = 0, body = 0, transitions = 0;
+            int dark = 0, body = 0, transitions = 0, yellow = 0, rim = 0;
             for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
                 const uint8_t *scale = texture + 4*(y*576+x);
                 const uint8_t *claw = scale + 4*144;
@@ -1214,9 +1222,12 @@ int main(void)
                 assert(claw[0] > 220 && claw[0] == claw[1] && claw[1] == claw[2]);
                 assert(mouth[0] == (y < 192 ? 0 : 109) &&
                        mouth[0] == mouth[1] && mouth[1] == mouth[2]);
-                assert(eye[0] >= 254 && eye[1] >= 254 && !eye[2]);
+                assert(eye[0] >= eye[1] && !eye[2]);
+                yellow += eye[0] > 230 && eye[1] > 230;
+                rim += eye[0] > eye[1]+20 && eye[1] < 100;
             }
             assert(dark > 100 && body > 1000 && transitions > 1000);
+            assert(yellow > 1000 && rim > 1000);
         }
         for (size_t i = 3; i < CSB_V22_SHARED_TEXTURE_BYTES; i += 4)
             assert(texture[i] == 255);
@@ -1325,9 +1336,11 @@ int main(void)
                 rough_values += p[3] != 133;
             } else if (x < 288) {
                 claw_normals += abs((int)p[0]-128) > 5;
-            } else {
+            } else if (x < 432) {
                 assert(p[0] == 128 && p[1] == 128 && p[2] == 255);
-                assert(p[3] == (x < 432 ? 140 : 56));
+                assert(p[3] == 140);
+            } else {
+                assert(p[3] >= 56 && p[3] <= 100);
             }
         }
         assert(scale_normals > 10000 && claw_normals > 10000);

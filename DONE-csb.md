@@ -1,3 +1,19 @@
+## CSB Modern Red Dragon iris shading
+
+The two Bob light-eye components now receive separate rest-space
+projections before the CSB pose transform. A yellow iris with fine
+radial variation and a darker rim replaces the flat yellow material.
+The existing dark slit geometry remains in place. The rim and its
+roughness are an interpretation of the dark-bordered F31 G665..668
+eye, with the original palette providing the colors.
+
+The local test checks the eye UV span in all poses and the iris color,
+normal length and roughness bounds. A 3840 × 2160 original MINI map 9
+capture showed the visible iris and slit on accelerated GL. F31E/J
+Modern and MINI GL probes passed on forced software GL. The eye is
+still a shared mesh with limited geometric resolution. Natural
+encounters and a matched emulator view remain open.
+
 ## CSB Modern scaled 4K contact caching
 
 The scene-resolution contact cache now also covers outputs of at least
