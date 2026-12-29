@@ -9,8 +9,10 @@ separate builder or variant emits it. A packet is the model before
 placement. Its name is the builder name without the CSB prefix or build
 suffix. A number after a dot is the subtype or chest mirror flag.
 
-**109 packets pass all four structural checks. Visual review is pending
-for every packet.** A measured 40/40 earns no overall rating by itself.
+**109 packets pass all four structural checks.** The baseline table below
+leaves formal visual scores pending. A separate [provisional catalog
+review](#provisional-catalog-review) covers all 121 packets. A measured
+40/40 earns no overall rating by itself.
 The corn cob has 3,226 unpaired edge uses, the most in this set. Both
 chest variants have 93 triangles with weak or reversed normal alignment.
 Check these areas in a rendered view before deciding whether to edit the
@@ -76,6 +78,54 @@ response and plausible depth from multiple views at the intended scale.
 Reserve 5 for fully supported results. Leave an entry absent when a
 criterion cannot be assessed. The table then shows Pending and omits the
 overall score.
+
+## Provisional catalog review
+
+The provisional ratings in `tools/csb_quality/object_provisional.tsv` are
+a visual assessment of controlled Modern GL catalog views against decoded
+F31 floor sprites. They cover all 121 packets, with scores from 0 to 4
+for each visual criterion. The scores are estimates from two views and
+one lighting setup. The notes describe the most visible features or defects.
+They do not certify the full material, gameplay or photorealism criteria.
+No packet has a final visual score or a certified 100/100.
+
+The capture tool uses the measured builders, viewport texture builders and
+material bands, the F31 base palette, the source-derived environment and
+the Modern GL renderer. It frames and rotates each object for inspection on
+a source floor patch. This is a catalog view, not a game camera or a
+placement test. The original sprite and the 3D views have different
+projection conventions. The chest mirror variants share the closed floor
+sprite, and the lit torch uses the unlit source sprite as a reference.
+Subtype-dependent items use the representative subtype recorded in
+`references.tsv`. The catalog does not cover all palette states, lighting
+directions, flight poses, or in-game distances. Firestaff and lit torch
+use fixed emission without their local light. Confirm any suspected defect
+in the real viewport before changing an asset.
+
+The initial review used source revision `15dcb165c9`. Reassess the relevant
+rows after changes to builders, materials, renderer, or source mapping.
+The E and J original-media captures matched byte for byte with their base
+palettes in the software GL check. Other palette states were not checked.
+The capture tool never runs in CTest. Its PPMs contain game material and
+must remain outside Git.
+
+```sh
+cmake --build "$BUILD" --target csb_v22_object_measure csb_v22_object_capture -j1
+mkdir -p "$WORK/en"
+"$BUILD/csb_v22_object_measure" > "$WORK/objects.tsv"
+# GRAPHICS and EXE must be the matching local F31 edition.
+"$BUILD/csb_v22_object_capture" "$GRAPHICS" "$EXE" "$WORK/en"
+python3 tools/csb_quality/object_capture_sheets.py "$WORK/en" "$WORK/sheets"
+python3 tools/csb_quality/object_provisional.py "$WORK/objects.tsv" \
+    --captures "$WORK/en" > "$WORK/provisional.md" 2> "$WORK/hashes.tsv"
+```
+
+The capture requires an OpenGL 3.3 context and SDL video. The sheet helper
+requires Pillow. The hash output identifies each original and both Modern
+views. A different driver can change the rendered pixels. Scores remain
+provisional until a reviewer checks the actual viewport under multiple
+lights and compares matching poses. Use the formal review procedure above
+only when that evidence is available.
 
 ## Baseline
 

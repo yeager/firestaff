@@ -10916,6 +10916,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             target_include_directories(csb_v22_object_measure PRIVATE include)
             target_link_libraries(csb_v22_object_measure PRIVATE
                 firestaff_dm1_modern_creature_mesh m)
+            # Private, opt-in capture tool. It writes source images only to the
+            # caller-specified output directory and is never run by CTest.
+            add_executable(csb_v22_object_capture EXCLUDE_FROM_ALL
+                tools/csb_quality/object_capture.c)
+            target_link_libraries(csb_v22_object_capture PRIVATE firestaff_csb_v22_gpu)
             add_test(NAME csb_v22_object_measure COMMAND csb_v22_object_measure)
             if(Python3_Interpreter_FOUND)
                 add_test(NAME csb_v22_object_score
