@@ -24,6 +24,10 @@ int main(void)
             }
         }
     }
+    memcpy(a,bind,sizeof a); memcpy(b,bind,sizeof b);
+    assert(csb_v22_creature_motion(a,3,origin,10,2,1,1,0)==1);
+    assert(csb_v22_creature_motion(b,3,origin,10,2,1,1,1)==1);
+    assert(memcmp(a,b,sizeof a)); /* Intermediate tick interpolates. */
     assert(!csb_v22_creature_motion_supported(-1));
     assert(!csb_v22_creature_motion_supported(27));
 
