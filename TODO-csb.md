@@ -4478,8 +4478,8 @@ camera in each edition. Reaching it through gameplay remains open.
 
 F31E/J G669 is a transparent 3x3 placeholder. Modern uses an explicitly
 authored interpretation of the named Lord Order, with separate cloth,
-skin, gold and eye materials. Review this interpretation in controlled
-views. ReDMCSB GROUP.C:1763 says the original dungeons contain no C25
+skin, gold and eye materials. Review the rig in controlled views, especially
+hem deformation during walking and cuff alignment during attacks. ReDMCSB GROUP.C:1763 says the original dungeons contain no C25
 groups, so no natural encounter or original visual comparison is available.
 
 ## V2.2 live Grey Lord verification

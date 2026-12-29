@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /* Modern joint profiles are approximations of the F31 silhouettes.
- * Authored pose-specific rigs are used for C10, C12, C18, C24 and C26. */
+ * Authored pose-specific rigs are used for C10, C12, C18, C24, C25 and C26. */
 typedef struct MotionProfile {
     float pelvis, chest, shoulder, width, swing;
     int anatomy;
@@ -78,7 +78,7 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     if (type==12) return skeleton_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==24) return dragon_motion(v,n,origin,dir,state,locomotion,tick);
     if (type==26) return grey_lord_motion(v,n,origin,state,locomotion,tick);
-    if (type==10 || type==18) {
+    if (type==10 || type==18 || type==25) {
         int result=csb_v22_humanoid_skin(v,n,origin,type,dir,state,locomotion,tick);
         if (result != 0) return result;
         /* Unrecognized packets retain the procedural fallback. */

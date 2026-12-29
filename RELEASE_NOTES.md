@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern gives Lord Order articulated idle, walking and attack motion. The animation is inferred because G669 is transparent.
+
 - CSB Modern restores the chest’s brown timber and gold fittings with filtered wood grain.
 
 - CSB Modern restores the neutral Boulder and brown torch shaft from the F31 palette.

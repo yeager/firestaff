@@ -38,11 +38,13 @@ int main(void)
     const float origin[3]={1.25f,0.125f,-3.75f};
     assert(mesh && packet && saved && second && texture);
     int cases=0, moved=0, triangles=0;
-    for (int type=10;type<=18;type+=8)
+    const int types[]={10,18,25};
+    for (size_t t=0;t<sizeof(types)/sizeof(types[0]);++t)
     for (int dir=0;dir<4;++dir)
     for (int attack=0;attack<2;++attack)
     for (int mirror=0;mirror<2;++mirror)
-    for (int fit=0;fit<=(type==18);++fit) {
+    for (int fit=0;fit<=(types[t]==18);++fit) {
+        int type=types[t];
         assert(csb_v22_bob_creature_build(type,dir,attack,palette,texture,
             CSB_V22_BOB_TEXTURE_BYTES,NULL,0,0,mirror,mesh));
         assert(csb_v22_actor_packet_from_mummy(mesh,0,0,packet));
@@ -90,6 +92,7 @@ int main(void)
             assert(csb_v22_creature_motion(second,packet->vertex_count,origin,
                 type,dir,state,1,tick)==1);
             assert(!memcmp(second,packet->vertices,bytes));
+            int before=moved;
             for (int i=0;i<packet->vertex_count;++i) {
                 float *p=packet->vertices+8*i,*q=saved+8*i;
                 assert(p[3]==q[3] && p[4]==q[4]);
@@ -97,9 +100,14 @@ int main(void)
                 assert(isfinite(norm) && fabsf(norm-1)<0.002f);
                 if (fabsf(p[0]-q[0])+fabsf(p[1]-q[1])+fabsf(p[2]-q[2])>1e-5f) ++moved;
             }
+            assert(moved>before);
             ++cases;
         }
         memcpy(packet->vertices,saved,bytes);
+        assert(csb_v22_humanoid_skin(packet->vertices,packet->vertex_count-3,
+            origin,type,dir,1,1,4)==0 && !memcmp(saved,packet->vertices,bytes));
+        assert(csb_v22_humanoid_skin(packet->vertices,packet->vertex_count,
+            origin,type,(dir+1)%4,1,1,4)==0 && !memcmp(saved,packet->vertices,bytes));
         packet->vertices[8*(packet->vertex_count-1)]+=0.01f;
         memcpy(second,packet->vertices,bytes);
         assert(csb_v22_humanoid_skin(packet->vertices,packet->vertex_count,

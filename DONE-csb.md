@@ -1,3 +1,10 @@
+## CSB Modern Lord Order rig
+
+C25 uses the shared 16-bone transforms with one inferred Bob bind pose.
+The mesh export matched the committed geometry byte for byte. The focused
+packet test covered all directions, idle, walk and attack, plus rejection
+of altered and truncated packets. These checks cover CPU deformation only.
+
 ## CSB Modern Skeleton source fit
 
 The shared Bob Skeleton stance changed the G619 blade and G621 rear

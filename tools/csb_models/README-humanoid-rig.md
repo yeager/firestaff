@@ -1,8 +1,8 @@
 # CSB humanoid rigs
 
-The Mummy (C10, F31 G613–616) and Animated Armour (C18, G643–646)
-use the existing authored Bob meshes in `mummy.pipe` and
-`animated_armour.pipe`. No new geometry is generated for the rig. The
+Mummy (C10, F31 G613–616), Animated Armour (C18, G643–646) and Lord Order
+(C25, G669) use the existing Bob meshes in `mummy.pipe`,
+`animated_armour.pipe` and `lord_order.pipe`. No new geometry is generated for the rig. The
 editable anchor expressions, hierarchy and weighting parameters live in
 `humanoid_rig.json`. The exporter evaluates the same Bob pose controls used
 by `export_meshes.py` and checks every vertex against the committed mesh
@@ -12,11 +12,17 @@ The C table references the existing bind vertices and faces. A face corner
 indexes the corresponding vertex's four bone IDs and byte weights. Each
 weight tuple sums to 255. Pivots are in the same local, Y-up coordinates as
 the bind vertices. Runtime mirroring and view rotation must also be applied
-to the pivots and face corner order. The four source poses are independent
+to the pivots and face corner order. C10 and C18 each have four independent
 bind poses, with the original geometry and material boundaries retained.
 Armour weapons and visor pieces are rigid; other plates use rigid component
 weights where practical. These are authored deformation weights, not recovered
 original-game skeletons or motion capture.
+
+F31E/J G669 is a transparent 3×3 placeholder. C25 uses one inferred
+bind pose for all directions and motion states. The sleeve path supplies
+the arm pivots. The waist and pleat rings guide the hidden leg joints.
+The skirt and trim share leg influences, while the beard, hood, circlet,
+face and eyes follow the head. The cuffs follow their respective hands.
 
 ## Regenerate and validate
 

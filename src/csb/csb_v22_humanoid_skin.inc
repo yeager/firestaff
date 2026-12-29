@@ -246,14 +246,18 @@ int csb_v22_humanoid_skin(float *vertices, size_t count, const float origin[3],
         if (dir&1) poses[0]=&csb_rig_animated_armour_walk;
         else if (!dir) poses[0]=&csb_rig_animated_armour_rear;
         else { poses[0]=&csb_rig_animated_armour; poses[1]=&csb_rig_animated_armour_attack; }
+    } else if (type==25) {
+        /* Transparent G669 supplies no alternate poses. The Bob builder
+         * rotates one unmirrored mesh with the opposite side-view sine. */
+        poses[0]=&csb_rig_lord_order;
     } else return 0;
     /* The F31 aspect owns the attack bit and the mirror independently of
      * motion state. Match both only where the Bob builder can emit them. */
     for (int p=0;p<2 && poses[p] && !rig;++p) {
-        for (int mirror=0;mirror<2 && !rig;++mirror) {
+        for (int mirror=0;mirror<(type==25 ? 1 : 2) && !rig;++mirror) {
             if (mirror && (dir!=2 || (type==10 && p==0))) continue;
             for (int fit=0;fit<(type==18 ? 2 : 1);++fit) {
-                CSB_RigView v={cosine[dir],sine[dir],mirror ? -1.0f : 1.0f,
+                CSB_RigView v={cosine[dir],type==25 ? -sine[dir] : sine[dir],mirror ? -1.0f : 1.0f,
                                1,1,0,0};
                 if (fit) csb_rig_view_fit(poses[p],&v);
                 if (csb_rig_match(poses[p],&v,vertices,count,origin)) {

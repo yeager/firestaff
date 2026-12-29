@@ -45,7 +45,7 @@ is disabled for deformed packets so corner correspondence stays intact.
 - Skeleton C12 uses `skeleton_rig.pipe` and `export_skeleton_rig.py`.
   The weapon and shield follow the hands. Packed and centred poses have
   separate placement constraints.
-- Mummy C10 and Animated Armour C18 have editable rig definitions and
+- Mummy C10, Animated Armour C18 and Lord Order C25 have editable rig definitions and
   generated tables described in `tools/csb_models/README-humanoid-rig.md`.
   The rig tables reference the existing Bob mesh order. The runtime
   validates the packet against the bind pose before applying the weights.
@@ -88,7 +88,7 @@ pose-specific pivots and weights tied to the model's vertex order.
 | C22 Demon | Procedural upright |
 | C23 Lord Chaos | Procedural upright |
 | C24 Red Dragon | Authored dragon |
-| C25 Lord Order | Procedural upright |
+| C25 Lord Order | Authored humanoid, inferred from the Bob model because G669 is transparent |
 | C26 Grey Lord | Bob weighted idle |
 
 This inventory describes animation support. It does not certify the

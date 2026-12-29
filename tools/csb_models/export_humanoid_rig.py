@@ -21,8 +21,10 @@ ROOT = HERE.parents[1]
 CONFIG = HERE / "humanoid_rig.json"
 MESH = ROOT / "src/csb/csb_v22_bob_meshes.inc"
 OUTPUT = ROOT / "src/csb/csb_v22_humanoid_rig.inc"
-MODELS = ("mummy", "animated_armour")
 POSES = ("", "_walk", "_rear", "_attack")
+
+
+MODELS = {"mummy": POSES, "animated_armour": POSES, "lord_order": ("",)}
 
 
 def sub(a, b):
@@ -95,9 +97,9 @@ print([{",".join(expr + tips)}])
 def weights(points, faces, heads, ends, cfg, model, scale):
     bones = cfg["bones"]
     radii = [b[2]*scale for b in bones]
-    def choose(p):
+    def choose(p, candidates=range(1, len(bones))):
         values = []
-        for i in range(1, len(bones)):
+        for i in candidates:
             d = distance_segment(p, heads[i], ends[i])
             # Subtract part of the authored limb radius before evaluating
             # proximity, so vertices on the outside of a limb follow it.
@@ -117,6 +119,28 @@ def weights(points, faces, heads, ends, cfg, model, scale):
     for *indices, color in faces:
         for i in indices:
             colors[i].add(color)
+    if model == "lord_order":
+        # Classify disconnected solids in Bob units. Keep the hood, beard
+        # and circlet with the face, and each gold cuff with its own hand.
+        for group in components(len(points), faces):
+            x, height, depth = (sum(points[i][c] for i in group)/(len(group)*scale)
+                                for c in range(3))
+            parts = set().union(*(colors[i] for i in group))
+            if parts <= {"face", "eyes"} or height > 0.85 or (
+                    parts == {"robe"} and depth > 0.12 and height > 0.70):
+                bone = 3
+            elif parts == {"trim"} and abs(x) > 0.30:
+                bone = 6 if x > 0 else 9
+            else:
+                # Keep the continuous skirt and its trim away from the
+                # dangling sleeves. Blend both legs across the centreline.
+                if abs(x) < 0.10:
+                    for i in group:
+                        if points[i][1] <= 0.62*scale:
+                            result[i] = pack(choose(points[i], (1, 2, 10, 11, 12, 13, 14, 15)))
+                continue
+            for i in group:
+                result[i] = ((bone, 0, 0, 0), (255, 0, 0, 0))
     if model == "mummy":
         # Eye and mouth pieces are separate from the cloth.
         for i, parts in colors.items():
@@ -215,7 +239,7 @@ def make(work, bob, overrides=None):
            ",".join(str(b[1]) for b in cfg["bones"]) + "};"]
     authoring = {"version": 1, "bones": cfg["bones"], "poses": {}}
     for model in MODELS:
-        for pose in POSES:
+        for pose in MODELS[model]:
             name = model + pose
             height, colors = MESH_MODELS[name]
             points, faces = export_model(name, height, colors, work, bob)
