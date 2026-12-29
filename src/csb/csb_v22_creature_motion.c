@@ -123,6 +123,20 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* ReDMCSB DUNVIEW.C G0219:1644, F0115:5321-5346 and DUNGEON.C
+     * G0243:711 select G639-642. The Bob mouths are not wing joints.
+     * Infer rigid Modern hover within the 6/3/8 clear rows below the
+     * front/profile/rear tails. G642 has no clear row, so advance
+     * the frontal bite in depth only. */
+    if (type==17) {
+        const float row=.9f/82;
+        const int bite=state==2 && dir==2;
+        const float shift=bite ? 1.5f*row*(1+phase) :
+                               row*phase*(state==1 ? locomotion : .5f);
+        if (shift!=0)
+            for (size_t i=0;i<n;++i) v[8*i+(bite ? 2 : 1)]+=shift;
+        return 1;
+    }
     /* ReDMCSB DUNVIEW.C G0219:1631, F0115:5321-5346 and DUNGEON.C
      * G0243:683 select G596-599, without a gait cycle. In hellhound.pipe
      * the G599 jet reaches the floor. Anchor its tip with the low paws,

@@ -1,3 +1,19 @@
+## CSB Modern C17 Muncher motion
+
+The three mouths and curled tail move together. G639–641 hover by
+half a fitted row at idle and up to one row during travel. G642 has
+no clear bottom row, so the bite advances up to three rows in depth
+without changing height. These distances and timing are Modern estimates.
+
+Astra reviewed the aspect selection and motion bounds. Strict Bob
+exports reproduced the C table byte for byte. The focused motion
+regression failed on the generic airborne profile and passed with
+rigid translation, including mirrored profiles, weighted travel,
+interpolation, recovery and unchanged UVs and normals. Offscreen GL
+probes on local F31E/J passed flip, projection and restoration checks
+with rebuilt motion and shared mesh objects linked to existing build
+libraries. The probes use controlled group substitution.
+
 ## CSB Modern C16 Ant Man motion
 
 G635–638 now lean along the facing axis. The lowest 15% stays fixed

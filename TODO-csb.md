@@ -4403,7 +4403,9 @@ and a second group obscures part of the stride.
 ## V2.2 live Muncher height and aspect verification
 
 Compare the C17 Muncher with matched F31 emulator views at D1-D3 and
-across source cells. Check the estimated 0.26 world-unit lift, the depth
+across source cells. Check the estimated hover amplitude and bite
+reach during natural pack movement, including attack onset and recovery
+at different tick offsets. Check the estimated 0.26 world-unit lift, the depth
 of the raised jaws and the tail curl. Review G639 tooth spacing and
 the remaining red differences as a pack turns at 4K. Review the
 G640 central bite and the four extra red samples at the tail tip

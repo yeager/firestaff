@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Muncher now hovers and lunges forward to bite while all three mouths keep their shape.
+
 - In CSB Modern, the Ant Man now leans into its stride and attack while keeping its club rigid and its toes in place.
 
 - In CSB Modern, the Hellhound now leans into its stride and lunges as it breathes fire. Its low paws and the tip of the flame stay planted.

@@ -88,7 +88,7 @@ pose-specific pivots and weights tied to the model's vertex order.
 | C14 Vexirk | Authored robe, hood and paired arms |
 | C15 Magenta Worm | Procedural serpent |
 | C16 Trolin | Procedural upright |
-| C17 Giant Wasp | Procedural airborne |
+| C17 Muncher | Rigid hover and frontal bite |
 | C18 Animated Armour | Authored humanoid |
 | C19 Zytaz | Procedural airborne |
 | C20 Water Elemental | Procedural soft body |

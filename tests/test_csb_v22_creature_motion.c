@@ -496,6 +496,47 @@ static void check_grey_lord_dispatch(const float origin[3])
     assert(!memcmp(moved,bind,sizeof bind));
 }
 
+static void check_muncher(const float origin[3])
+{
+    enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
+    static float bind[capacity], moved[capacity];
+    const float row=.9f/82;
+    for (int dir=0;dir<4;++dir) for (int state=0;state<3;++state) {
+        int n;
+        assert(csb_v22_shared_creature_build(17,dir,state==2,bind,capacity,&n));
+        for (int i=0;i<n;++i) {
+            if (dir==1) {
+                bind[8*i]*=-1;
+                bind[8*i+5]*=-1;
+            }
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        }
+        /* Tick one is halfway to the first travel sample, or a quarter
+         * of the way there for idle and attack. */
+        const int bite=state==2 && dir==2;
+        const float phase=.70710678f/(state==1 ? 2 : 4);
+        const float delta=bite ? 1.5f*row*(1+phase) :
+                               row*phase*(state==1 ? 1 : .5f);
+        const int axis=bite ? 2 : 1;
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,17,dir,state,1,1)==1);
+        assert(fabsf(moved[axis]-bind[axis]-delta)<1e-6f);
+        for (int step=-2;step<=2;++step) {
+            const float weight=fabsf((float)step)*.5f;
+            const int tick=(step<0 ? 3 : 1)*(state==1 ? 4 : 8);
+            const float lift=bite ? 0 : (step<0 ? -row : row)*(state==1 ? weight : .5f);
+            const float reach=bite && step>=0 ? 3*row : 0;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,17,dir,state,weight,tick)==1);
+            for (int i=0;i<n;++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                assert(a[0]==b[0] && b[1]>=origin[1]-1e-6f);
+                assert(fabsf(b[1]-a[1]-lift)<1e-6f);
+                assert(fabsf(b[2]-a[2]-reach)<1e-6f);
+                assert(!memcmp(a+3,b+3,5*sizeof(float)));
+            }
+        }
+    }
+}
+
 int main(void)
 {
     const float origin[3]={10,2,-4};
@@ -506,6 +547,7 @@ int main(void)
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
     check_flying_eye(origin);
+    check_muncher(origin);
     check_planted_lean(origin,4);
     check_planted_lean(origin,16);
     check_rive(origin);
