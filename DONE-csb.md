@@ -21649,3 +21649,15 @@ The Japanese original saved-dungeon handoff test exercises both paths
 with a controlled original food Thing. This checks request count and
 timing, not playback on a physical audio device. The local English save
 failed admission before reaching this check.
+
+## CSB F0275 mirror and following wall sensor
+
+After a successful mirror selection, the CSB host resumes the source
+wall-sensor list after the selected C127. A following same-cell C001
+can now use the newly established leader and queue its remote effect.
+
+The focused original F31E/J dungeon tests cover two source pairs,
+distinct door targets, invalid leader and ordinal, and one-shot
+behavior. Runtime and M11 objects compiled. The tests control the
+post-selection leader state and do not establish live recruitment
+timing or arbitrary modified sensor chains.
