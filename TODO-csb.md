@@ -5447,3 +5447,9 @@ subsequent source ownership are established.
 Verify F0366 group reactions on naturally opened doors and fake walls
 during play. The F31E/J regression uses controlled group placement and
 passable source-square states.
+
+## CSB F0319 inventory death follow-up
+
+Verify selected-inventory closure and held controls during a natural
+F31 combat death. The focused original-dungeon test controls damage
+and checks runtime ownership only.

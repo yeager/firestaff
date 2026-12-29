@@ -21582,3 +21582,16 @@ now report a group bump and queue C31; the old square-type-only
 classification failed on the door. This covers controlled bumps,
 including the existing reaction eligibility gate, and does not
 establish natural encounter timing.
+
+## CSB F0319 inventory ownership on death
+
+CHAMPION.C F0319:1575-1597 closes the selected champion's inventory
+through F0355 before F0318 drops objects. The runtime now releases
+its G0423 and panel input mirror at that point. The existing M11
+receipt independently closes the visible panel and releases held
+controls when its owner dies.
+
+Controlled F31E/J dungeon tests kill one of two champions and check
+selected, other-owner and no-inventory cases. The selected case
+failed before the change. These tests cover the runtime mirror and
+death processing, not a physical mouse or a natural combat death.

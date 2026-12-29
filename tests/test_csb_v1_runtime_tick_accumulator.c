@@ -28457,6 +28457,64 @@ static int test_original_passable_group_bump(const char *path)
     return 0;
 }
 
+/* F0319 closes G0423 only when the dying champion owns the inventory.
+ * Use the real dungeon allocator for the resulting bones. */
+static int test_original_f0319_inventory_owner(const char *path)
+{
+    CSB_V1_DungeonData d={0};
+    CSB_V1_RuntimeProfile *p=calloc(1,sizeof(*p));
+    CSB_V1_PartyState party;
+    FILE *f=fopen(path,"rb");
+    int level=-1,x=-1,y=-1,ok=0;
+    if (!f) { free(p); return 77; }
+    fclose(f);
+    if (!p || csb_v1_dungeon_load_from_file(&d,path) ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto done;
+    for (int l=0;l<d.level_count && level<0;++l)
+        for (int xx=0;xx<d.level_widths[l] && level<0;++xx)
+            for (int yy=0;yy<d.level_heights[l];++yy) {
+                int raw=csb_v1_dungeon_get_raw_square(&d,l,xx,yy);
+                if (raw>=0 && ((raw>>5)&7)==1 && !(raw&0x10)) {
+                    level=l; x=xx; y=yy; break;
+                }
+            }
+    if (level<0) goto done;
+    csb_v1_dungeon_set_current(&d);
+    csb_v1_dungeon_set_current_level(level);
+    for (int mode=0;mode<3;++mode) {
+        csb_v1_runtime_init(p,NULL);
+        csb_v1_character_init_default(&party);
+        party.ChampionCount=2;
+        for (int i=0;i<2;++i) {
+            party.Champions[i].CurrentHealth=100;
+            party.Champions[i].MaximumHealth=100;
+            party.Champions[i].Cell=(uint8_t)i;
+        }
+        (void)csb_v1_runtime_set_party_state(p,&party);
+        p->dungeon_handle=&d;
+        p->variant_id=strstr(path,"/CJDATA/") ? CSB_V1_VARIANT_FMTOWNS_JA :
+                                               CSB_V1_VARIANT_FMTOWNS_EN;
+        p->current_level=level; p->party_x=x; p->party_y=y;
+        p->csbwin_inventory_champion_ordinal=mode==0 ? 1 : mode==1 ? 2 : 0;
+        p->csbwin_inventory_time_effect_panel=mode==2
+            ? CSB_V1_INVENTORY_PANEL_OTHER : CSB_V1_INVENTORY_PANEL_FOOD;
+        p->champion_pending_damage[0]=100;
+        ok=csb_v1_runtime_tick_v1(p)==1 &&
+            p->party_state.Champions[0].CurrentHealth==0 &&
+            p->party_state.Champions[1].CurrentHealth==100 &&
+            p->csbwin_inventory_champion_ordinal==(mode==1 ? 2 : 0) &&
+            p->csbwin_inventory_time_effect_panel==(mode==1
+                ? CSB_V1_INVENTORY_PANEL_FOOD : CSB_V1_INVENTORY_PANEL_OTHER);
+        p->dungeon_handle=NULL; csb_v1_runtime_cleanup(p);
+        if (!ok) { fprintf(stderr,"F0319 inventory owner mode %d failed\n",mode); break; }
+    }
+done:
+    csb_v1_dungeon_unload(); csb_v1_dungeon_free(&d); free(p);
+    if (ok) puts("F0319 releases only the dead inventory owner's source state.");
+    return !ok;
+}
+
 /* Original MINI C04/C05 owners, with a controlled C14 on the opening
  * pit. F0266 must process the group before F0267 moves it. */
 static int test_original_open_pit_group_impact(const char *path)
@@ -30856,6 +30914,8 @@ int main(int argc, char **argv)
         return test_original_f0266_kinetic_chain(argv[2], 1);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-party-crossing") == 0)
         return test_original_f0266_party_crossing(argv[2], 0);
+    if (argc == 3 && strcmp(argv[1], "--original-f0319-inventory-owner") == 0)
+        return test_original_f0319_inventory_owner(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-passable-group-bump") == 0)
         return test_original_passable_group_bump(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0266-destination-barrier") == 0)

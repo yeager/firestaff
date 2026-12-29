@@ -11889,6 +11889,14 @@ static void csb_v1_runtime_mark_champion_dead(
     }
     (void)csb_v1_champion_kill(
         &profile->party_state.Champions[champion_index]);
+    /* CHAMPION.C F0319:1575-1597 closes the selected inventory
+     * through F0355 before F0318 drops its objects. G0423 is a
+     * runtime input mirror, so release it here for later work in this
+     * same tick. The host independently reconciles the displayed panel. */
+    if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
+        profile->csbwin_inventory_champion_ordinal = 0;
+        profile->csbwin_inventory_time_effect_panel = CSB_V1_INVENTORY_PANEL_OTHER;
+    }
     csb_v1_runtime_drop_dead_champion_objects_f0318(profile, champion_index);
     csb_v1_runtime_create_champion_bones_f0319(profile, champion_index);
     /* F0319 clears the spell entry and faces the party after death. */
