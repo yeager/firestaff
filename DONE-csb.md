@@ -23445,3 +23445,21 @@ preflights ten free C10 records. Original F31E/J MINI tests cover
 optional outcomes, cell and RNG order, event retirement and guarded
 failures. The previous runtime fails both focused checks. The full
 local accumulator passes. Other layouts and natural timing remain open.
+## CSB Modern intermediate ceiling illumination
+
+The controlled F31E Tsugaru stair-side views show a brighter ceiling
+between one and two tiles than the previous Modern lighting. In
+grayscale source-masked regions, D1-right/left and D2-right/left source
+means were 118.2/116.0/118.1/117.5, compared with Modern's
+78.5/79.4/77.3/79.6. A source-scaled diffuse lobe raises them to
+107.4/107.9/105.8/108.0. Mean absolute error falls by roughly
+10–13 levels in these regions. The near and far depth ranges retain
+their previous lighting.
+
+The map-5 middle-depth mean moves from 76.4 to 104.9 against the source
+105.0. These measurements use projected geometry and masks that cannot
+exclude every occlusion or alignment error. The source's painted
+ceiling and Modern's world-space relief still differ. Original F31E/J
+mini and horizontal source GL tests and the normal-filter GL test pass
+on AMD and software. Natural movement, full shadow contrast and
+sustained GPU cost remain unverified.

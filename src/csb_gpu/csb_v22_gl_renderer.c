@@ -731,7 +731,8 @@ static const char scene_fragment_source[] =
     "abs(world_pos.y-1.0)<0.001&&all(greaterThanEqual(uv,shared_rects[1].xy))&&"
     "all(lessThanEqual(uv,shared_rects[1].zw)))"
     "radiance+=albedo*(1.0-metal)*ao*source_masonry_ceiling_bounce(dot(n0,l),source_fog_light)"
-    "*source_ceiling_bounce_spread(length(light_delta));"
+    "*source_ceiling_bounce_spread(length(light_delta))"
+    "+albedo*(1.0-metal)*ao*source_ceiling_depth_bounce(-world_pos.z,source_fog_light);"
     /* The near G86 track faces away from the source key light. A neutral
      * stone bounce keeps it consistent with the surrounding masonry. */
     "if(decal_mode==3)radiance+=albedo*0.35*ao;"

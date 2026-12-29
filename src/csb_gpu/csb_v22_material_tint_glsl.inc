@@ -48,6 +48,12 @@
 "return 0.45*source_light+0.4375*source_masonry_grazing_bounce(normal_light,source_light);}\n"
 /* Broaden the indirect ceiling lobe at intermediate torch distances.
  * The falloff leaves nearby surfaces and the dark horizon unchanged. */
+/* Intermediate F31 ceiling paintings retain more light than the
+ * local key and grazing bounce provide. Preserve the near ceiling
+ * and fade the extra fill before the dark horizon. */
+"float source_ceiling_depth_bounce(float depth,float source_light){"
+"return 1.20*source_light*smoothstep(0.7,1.3,depth)*"
+"(1.0-smoothstep(1.7,2.4,depth));}\n"
 "float source_ceiling_bounce_spread(float distance_to_light){"
 "return 1.0+0.8*smoothstep(0.7,1.5,distance_to_light)*"
 "(1.0-smoothstep(1.5,2.4,distance_to_light));}\n"
