@@ -26,7 +26,10 @@ def main():
         draw = ImageDraw.Draw(sheet)
         for row, t in enumerate(range(start, start + 3)):
             y = row * 370
-            draw.text((8, y+5), f"C{t:02d} {creatures[t][0]} | F31 base DAC / live Modern",
+            replacement = manifest[t].get("palette_replacement")
+            palette = (f"F31 row {replacement[0]} F0093 {replacement[1]}/{replacement[2]}"
+                       if replacement else "F31 base DAC")
+            draw.text((8, y+5), f"C{t:02d} {creatures[t][0]} | {palette} / live Modern",
                       fill="white")
             for col, pose in enumerate((2, 1, 0, 4)):
                 x = col * 280

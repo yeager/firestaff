@@ -26,6 +26,10 @@ CREATURES = [
     ("Grey Lord", 86, 1, 4),
 ]
 
+# Fixed owners used by the controlled Modern review fixture. F0093 is
+# map dependent, so these are not universal creature palettes.
+REVIEW_F0093 = {20: (0, 4, 5), 24: (0, 10, 11)}
+
 
 def read_pam(path):
     header, pixels = path.read_bytes().split(b"ENDHDR\n", 1)
@@ -44,6 +48,8 @@ def main():
     parser.add_argument("--executable", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path,
                         help="Private directory outside the repository")
+    parser.add_argument("--review-f0093", action="store_true",
+                        help="Apply the controlled review's known map owners")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     manifest = []
@@ -67,6 +73,9 @@ def main():
                 views = (ids + [None] * 4)[:4]
             record = {"type": creature, "name": name, "views": views,
                       "transparent_ink": transparent, "empty_records": []}
+            replacement = REVIEW_F0093.get(creature) if args.review_f0093 else None
+            if replacement:
+                record["palette_replacement"] = list(replacement)
             manifest.append(record)
             y = 30 + row * 150
             draw.text((8, y + 8), f"C{creature:02d}", fill="white")
@@ -77,9 +86,12 @@ def main():
                     draw.text((x + 5, y + 10), "No native view", fill="gray")
                     continue
                 path = args.output / f"G{graphic:03d}.pam"
-                subprocess.run([str(args.decoder.resolve()), str(args.graphics),
-                                str(args.executable), str(graphic),
-                                str(transparent), str(path)], check=True)
+                command = [str(args.decoder.resolve()), str(args.graphics),
+                           str(args.executable), str(graphic),
+                           str(transparent), str(path)]
+                if replacement:
+                    command.extend(["--f0093", *map(str, replacement)])
+                subprocess.run(command, check=True)
                 image = read_pam(path)
                 if image.getchannel("A").getbbox() is None:
                     record["empty_records"].append(graphic)
@@ -93,7 +105,9 @@ def main():
                 draw.text((x + 5, y + 2), f"G{graphic:03d}", fill="silver")
         sheet.save(args.output / f"references-C{start:02d}.png")
     (args.output / "references.json").write_text(json.dumps({
-        "palette": "F31 base DAC, light row 0, no map replacements",
+        "palette": ("F31 light row 0, selected controlled F0093 owners"
+                    if args.review_f0093 else
+                    "F31 base DAC, light row 0, no map replacements"),
         "source": "DUNVIEW.C G0219 and DEFS.H M618",
         "creatures": manifest}, indent=2) + "\n", encoding="utf-8")
 

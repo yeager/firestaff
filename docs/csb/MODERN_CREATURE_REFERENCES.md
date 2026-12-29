@@ -191,3 +191,18 @@ absent views and empty records. In both local F31 editions G600–602 and
 G649 decode to transparent 3×3 records. They cannot establish a silhouette
 for the Ruster or the Zytaz rear. G669 is also transparent. Consult the
 other original views or mark the missing evidence explicitly.
+
+## Controlled map palettes
+
+The reference exporter defaults to the base DAC. For the controlled review,
+pass `--review-f0093` to `f31_creature_reference_sheet.py`. It applies
+the verified row 0 replacements for C20 on map 6 (sets 4/5) and C24 on
+maps 3/9 (sets 10/11). The sheet records each choice. Other creatures
+retain the base DAC. These choices do not describe every map or light row.
+
+The single-view decoder also accepts `--f0093 LIGHT SET9 SET10` after
+the output path. Use the actual map owner and light row when selecting
+these values. F31E source exports confirmed that only the replaced
+indices changed, with transparency retained. C20 now appears blue in the
+controlled capture and source sheet. The original bitmap and Original
+mode are unchanged.
