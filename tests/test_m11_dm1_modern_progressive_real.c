@@ -1434,7 +1434,7 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
     printf("PC34 G519 plate inventory orientation verified\n");
     /* Each G555 leg is fitted separately so both feet sit at the same
      * height. The gap between the legs remains the slot background. */
-    static const unsigned greaveTypes[]={46,51};
+    static const unsigned greaveTypes[]={41,46,51};
     for(unsigned n=0;n<sizeof(greaveTypes)/sizeof(greaveTypes[0]);n++){
         unsigned short greave=THING_NONE;
         for(int i=0;i<view->world.things->armourCount;i++)
@@ -1446,11 +1446,25 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
         M11_GameView_Draw(view,indexed,320,200);
         if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
            type!=THING_TYPE_ARMOUR||sub!=greaveTypes[n]||
+           !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
            !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
         const uint8_t *bg=rgba+4*((y*4)*1280+x*4);
-        const uint8_t *left=rgba+4*((y*4+10)*1280+x*4+14);
-        const uint8_t *gap=rgba+4*((y*4+10)*1280+x*4+32);
-        const uint8_t *right=rgba+4*((y*4+10)*1280+x*4+48);
+        const uint8_t *left=bg+4*(10*1280+(sub==41?20:14));
+        const uint8_t *gap=bg+4*(10*1280+32);
+        const uint8_t *right=bg+4*(10*1280+(sub==41?44:48));
+        if(sub==41){
+            unsigned overlap=0,either=0,changed=0;
+            for(int j=0;j<64;j++)for(int i=0;i<64;i++){
+                const uint8_t *dst=bg+4*(j*1280+i);
+                int native=indexed[(y+j/4)*320+x+i/4]!=12;
+                int mesh=memcmp(bg,dst,3)!=0;
+                overlap+=native&&mesh;
+                either+=native||mesh;
+                changed+=memcmp(dst,base+4*((2*y+j/2)*640+2*x+i/2),4)!=0;
+            }
+            if(changed<1000||!either||100*overlap<65*either)return 0;
+            printf("PC34 Foot Plate 116 mask %u/%u, changed %u\n",overlap,either,changed);
+        }
         if(!memcmp(left,bg,3)||memcmp(gap,bg,3)||!memcmp(right,bg,3))return 0;
     }
     printf("PC34 G555 greave inventory alignment verified\n");

@@ -349,6 +349,20 @@
       "evidence": "Metal feels substantial but the finish is uniform."
     }
   },
+  "object-06-41-display": {
+    "detail": {
+      "score": 10,
+      "evidence": "Rounded knee caps, projecting rims, tapered shin plates and outward ankle bends are readable. Fine seams, fasteners and articulated foot plates are indistinct."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G045 icon 116. Paired steel shafts, central gap and outward feet agree. The feet are narrower and smoother, losing the original dark ankle breaks and segmented highlights."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Bright curved highlights and shaded steel suggest polished metal. Uniform smooth surfaces and continuous tubular ankles weaken the impression of fitted, articulated armour."
+    }
+  },
   "object-06-41-floor": {
     "detail": {
       "score": 9,

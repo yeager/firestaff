@@ -148,7 +148,7 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
         return dm1_modern_woven_robe_import(subtype);
     if(type==THING_TYPE_ARMOUR&&(subtype==32u||subtype==34u))
         return dm1_modern_mail_aketon_import(subtype);
-    if(type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u))
+    if(type==THING_TYPE_ARMOUR&&(subtype==41u||subtype==46u||subtype==51u))
         return dm1_modern_plate_greaves_import(subtype);
     if(type==THING_TYPE_ARMOUR&&(subtype==39u||subtype==44u||subtype==49u))
         return dm1_modern_plate_cuirass_import(subtype);

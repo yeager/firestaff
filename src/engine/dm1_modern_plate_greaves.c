@@ -17,21 +17,22 @@ static const DM1ModernCreatureMaterial finishes[3][3]={
      {{0.77f,0.80f,0.83f},0.22f,0.91f,{0}},LEATHER},
     {{{0.12f,0.15f,0.20f},0.39f,0.82f,{0}},
      {{0.29f,0.33f,0.40f},0.30f,0.86f,{0}},LEATHER},
-    /* Match ordinary Torso Plate steel on the floor only. */
+    /* Match ordinary Torso Plate steel for both poses. */
     {{{0.34f,0.39f,0.46f},0.34f,0.85f,{0}},
      {{0.58f,0.63f,0.69f},0.27f,0.89f,{0}},LEATHER}
 };
 #undef LEATHER
 static float raw[DM1_MODERN_CREATURE_MAX_VERTICES*8u];
 static DM1ModernCreatureMesh mesh;
-static DM1ModernCreatureSurface surfaces[2][DM1_MODERN_CREATURE_MAX_VERTICES];
-static DM1ModernItemImport assets[2];
+static DM1ModernCreatureSurface surfaces[3][DM1_MODERN_CREATURE_MAX_VERTICES];
+static DM1ModernItemImport assets[3];
 
 const DM1ModernItemImport *dm1_modern_plate_greaves_import(unsigned subtype)
 {
     unsigned variant;
     if(subtype==46u)variant=0;
     else if(subtype==51u)variant=1;
+    else if(subtype==41u)variant=2;
     else return NULL;
     if(assets[variant].surfaceCount)return &assets[variant];
     if(!mesh.indexCount){

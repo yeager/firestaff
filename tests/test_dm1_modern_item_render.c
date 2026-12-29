@@ -233,9 +233,7 @@ static int leg_plate_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *
 static int greave_support(const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera)
 {
  const DM1ModernItemImport *floor=dm1_modern_item_pose(p);
- /* Identify the two components by the same parallel reference pair
-  * for Foot Plate, which has no inventory mesh. */
- const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,46);
+ const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,p->sourceItemSubtype);
  float ground[4],foot[2][3][2]={0},area[2]={0},cx[2]={0},cz[2]={0};
  unsigned count[2]={0};
  float left=-INFINITY,right=INFINITY;
@@ -896,7 +894,7 @@ int main(void)
   if(!light||!dark||light->materialCount!=2||light->rest!=dark->rest||
      light->surfaces==dark->surfaces||
      dark->materials[0].baseColor[0]>=light->materials[0].baseColor[0]||
-     dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
+     !dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
   for(unsigned i=0;i<light->rest->vertexCount;i++){
    const DM1ModernCreatureVertex *v=light->rest->vertices+i;
    float n=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
@@ -906,8 +904,11 @@ int main(void)
   if(used!=3u||!render(0,&baseline))return 1;
   greavesSubtype=51;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  greavesSubtype=41;
+  if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *plain=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41);
   const DM1ModernItemImport *steel=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,41);
-  if(!steel||steel->materialCount!=3||steel->rest==light->rest||
+  if(!steel||plain->materials!=steel->materials||steel->materialCount!=3||steel->rest==light->rest||
      steel->materials[2].metallic>0.05f||steel->materials[2].roughness<0.7f||
      steel->materials[2].baseColor[0]<3*steel->materials[2].baseColor[1]||
      steel->materials[0].baseColor[0]>=light->materials[0].baseColor[0]||

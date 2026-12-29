@@ -147,7 +147,8 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&
        p->sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT)
         return dm1_modern_item_import_checked(THING_TYPE_ARMOUR,3);
-    /* Foot Plate has no parallel inventory model to fall back to. */
-    if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==41)return NULL;
+    /* Unverified G555 floor receipts disable the Foot Plate mesh. */
+    if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==41)
+        return p->sourceItemMesh?dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41):NULL;
     return dm1_modern_floor_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
 }

@@ -900,6 +900,42 @@
     "geometry_owner": "object-06-40-floor"
   },
   {
+    "id": "object-06-41-display",
+    "name": "Foot plate, display",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "760 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G555 for Thing bindings 6/41 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Rounded knee caps, projecting rims, tapered shin plates and outward ankle bends are readable. Fine seams, fasteners and articulated foot plates are indistinct."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "PC34 G045 icon 116. Paired steel shafts, central gap and outward feet agree. The feet are narrower and smoother, losing the original dark ankle breaks and segmented highlights."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Bright curved highlights and shaded steel suggest polished metal. Uniform smooth surfaces and continuous tubular ankles weaken the impression of fitted, articulated armour."
+      }
+    },
+    "geometry_owner": "object-06-41-display"
+  },
+  {
     "id": "object-06-41-floor",
     "name": "Foot plate",
     "kind": "object",
@@ -1005,7 +1041,7 @@
         "evidence": "Tubular shells lack open articulated joints."
       }
     },
-    "geometry_owner": "object-06-46-display"
+    "geometry_owner": "object-06-41-display"
   },
   {
     "id": "object-06-46-floor",
@@ -1113,7 +1149,7 @@
         "evidence": "Uniform dark tubes lack layered metal overlap."
       }
     },
-    "geometry_owner": "object-06-46-display"
+    "geometry_owner": "object-06-41-display"
   },
   {
     "id": "object-06-51-floor",

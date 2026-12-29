@@ -42,6 +42,7 @@ MANIFEST = """\
 6 38 display 551 Closed helmet
 6 39 display 519 Torso plate
 6 40 floor 521 Leg plate
+6 41 display 555 Foot plate, display
 6 41 floor 555 Foot plate
 6 44 display 519 Lyte cuirass
 6 46 display 555 Lyte greaves, display
@@ -170,7 +171,7 @@ def build(lines):
     expected_missing = {(5, i) for i in range(46)}
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
     if (missing != expected_missing or len(covered) != 134 or missing & covered or
-            len(by_binding) != 219 or len({a["geometry"] for a in assets.values()}) != 64):
+            len(by_binding) != 220 or len({a["geometry"] for a in assets.values()}) != 64):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

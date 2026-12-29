@@ -3204,7 +3204,7 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
     if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)goto failed;
     /* The two greaves have different horizontal extents in the floor
      * pose. Fit each leg independently before turning the inventory icon. */
-    int greaves=type==THING_TYPE_ARMOUR&&(subtype==46u||subtype==51u);
+    int greaves=type==THING_TYPE_ARMOUR&&(subtype==41u||subtype==46u||subtype==51u);
     int xmin[2]={W,W},xmax[2]={-1,-1};
     if(greaves){
         for(int y=t;y<=b;y++)for(int x=l;x<=r;x++)if(ids[y*W+x]==13){
@@ -3220,10 +3220,24 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
          * of the inventory icons. Preserve the independent floor poses. */
         int upright=type==THING_TYPE_ARMOUR&&
             (subtype==5u||subtype==7u||subtype==16u||subtype==32u||subtype==34u||subtype==39u||subtype==44u||subtype==49u||
-             subtype==46u||subtype==51u);
+             greaves);
         int ix=upright?ICON_SIDE-1-y:x;
         int iy=upright?x:y;
         int half=x>=ICON_SIDE/2;
+        /* G045 icon 116 shows five-pixel shafts flanking the centre,
+         * then both feet turn outward below the tenth row. Sample each
+         * half independently so the opposite leg cannot bleed through. */
+        if(greaves&&subtype==41u){
+            const int unit=ICON_SIDE/16;
+            int outward=y>10*unit?(y-10*unit)/2:0;
+            int across=(half?ICON_SIDE-1-x:x)-3*unit+outward;
+            if(across<0||across>=5*unit){
+                memcpy(entry->rgba+4*(y*ICON_SIDE+x),clear,4);
+                continue;
+            }
+            iy=across*8/5;
+            if(half)iy=ICON_SIDE-1-iy;
+        }
         int x0=greaves?xmin[half]:l,x1=greaves?xmax[half]:r;
         int sx=x0+(2*ix+1)*(x1-x0+1)/(2*ICON_SIDE);
         int sy=t+(2*iy+1)*(b-t+1)/(2*ICON_SIDE);

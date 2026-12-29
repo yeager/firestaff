@@ -1,8 +1,8 @@
 # DM1 object visual review
 
-The [83 visual assessments](modern-object-visual-review.json) cover the
-initial 76 imports at `00e82bd1cd6`, four floor imports at `9a84c4c09ba`
-and three gem display variants. The item report combines these judgments
+The [84 visual assessments](modern-object-visual-review.json) cover the
+initial 76 imports at `00e82bd1cd6`, four floor imports at `9a84c4c09ba`,
+three gem display variants and the Foot Plate display. The item report combines these judgments
 with its separate technical checks. Each assessment covers the first
 registered type and subtype for the named mesh and pose. Shared meshes
 can serve several source identities.
@@ -111,3 +111,13 @@ scale and light response. Scores of 2–3 indicate obvious stylization
 and 4–5 partial material or structural plausibility. Full credit requires
 credible response under different lights. The diagnostic previews
 cannot establish that result or serve as game screenshots.
+
+## Foot Plate display
+
+Astra 6.3 compared the [paired Bob greaves](../../tools/csb_models/plate_greaves.pipe),
+ordinary steel finish and 64 × 64 native CPU backpack crop against the
+PC34 G045 icon 116 palette indices. The crop used nearest-neighbour
+enlargement for inspection. The [G555 study](../parity/DM1_PC34_G555_SUPPORT_2026-12-27.md)
+records the mask comparison for both hosts and distinguishes the display
+projection from floor placement. This review covers the inventory light
+and angle only.

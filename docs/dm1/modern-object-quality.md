@@ -5,7 +5,7 @@ import returned by the native object catalog, including
 floor-only models, display variants and the masked G272 wall ring.
 Measurements include the revised G570 Screamer Slice, G569 Worm Round
 and G565 Dragon Steak. A model here is a mesh plus its material and
-corner data. There are **83
+corner data. There are **84
 imports using 64 rest-mesh buffers**. Shared geometry does not necessarily
 mean shared appearance. For example, the three gems share one floor cut and
 a separate [inventory cut](modern-object-visual-review.md#gem-display-revision) with three finishes. The `geometry_owner` field identifies the first catalog
@@ -17,7 +17,7 @@ availability. It does not claim that every inventory slot uses a 3D model.
 The [PC34 object mapping](../../src/dm1/dm1_v1_object_aspects_pc34.inc)
 uses ReDMCSB G0237 and G0209. Of 180 source identities, 134 have at least
 one mesh. A single import can serve many identities. The probe resolves
-218 item roles plus the wall fixture. The following **46 source identities
+219 item roles plus the wall fixture. The following **46 source identities
 have no catalog mesh** and do not receive model scores.
 
 | Thing type | Covered | Unmodeled subtypes |

@@ -647,7 +647,7 @@ int main(void)
   }
   things.armours=NULL;things.armourCount=0;
  }
- /* All three G555 rows share a floor pose. Foot Plate retains icon 116. */
+ /* All three G555 rows share a floor pose. Each display has its own steel finish. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};
   unsigned char raw[4]={0};
@@ -657,10 +657,12 @@ int main(void)
   things.loaded=1;things.armours=armour;things.armourCount=1;
   things.thingCounts[THING_TYPE_ARMOUR]=1;
   things.rawThingData[THING_TYPE_ARMOUR]=raw;
-  if(!base||base->materialCount!=2||dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
+  if(!base||base->materialCount!=2)return 1;
   for(unsigned n=0;n<3;n++){
    unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
    const DM1ModernItemImport *a=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v);
+   const DM1ModernItemImport *display=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v);
+   if(!display||display->rest!=base->rest||display->materialCount!=2)return 1;
    if(!a||(v!=41&&a->rest!=base->rest)||dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=555||
       dm1_v1_dungeon_get_object_icon_index_pc34(&things,greave,0)!=(int)icons[n]||
       !dm1_modern_item_identity(&things,greave,555,&type,&sub)||
@@ -688,7 +690,7 @@ int main(void)
    if(v==41&&dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
    r.sourceZone=2548;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
-   if(p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v)||
+   if(p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=(v==41?NULL:dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v))||
       (v==41&&p.sourceItemMesh))return 1;
    r.sourceZone=2500;r.destinationW=41;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
