@@ -468,6 +468,8 @@ int main(int argc,char **argv)
                 assert(theron_v1_scene_physical_pad_mouse_update(pad,0,0,0));
                 assert(theron_v1_scene_cold_bus_write(bus,0x1000,0));
                 assert(theron_v1_scene_cold_bus_write(bus,0x1000,3));
+                /* SEL-high reads latch the packet. Writes only change SEL/CLR. */
+                assert(theron_v1_scene_cold_bus_read(bus,0x1000,&port));
                 assert(pad->mouse.last_latch==now);
                 assert(pad->mouse.pending_x==0 && pad->mouse.pending_y==0);
                 assert(theron_v1_scene_cold_bus_write(bus,0x1000,select));

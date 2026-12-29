@@ -537,6 +537,25 @@ static bool run(const char *path,const char *md5,bool jp)
   }
   CHECK(count<100);
  }
+ /* The live US renderer reaches $C200 with its $CE16/$CDF8
+  * return frames and the saved $A21C pointer. */
+ if(!jp) {
+  bus.mpr[3]=0x74; bus.mpr[4]=0x7b; bus.mpr[5]=0x70; bus.mpr[6]=0x69;
+  const uint8_t frame[]={0x16,0xce,0xf8,0xcd,0x1c,0xa2,0x07,0x0d,0x4b,0xb3,0xaa,0xb0};
+  memcpy(ram+0x1ee,frame,sizeof frame);
+  ram[1]=0x42; ram[2]=0xaf; ram[3]=0xf7; ram[4]=0xcd;
+  unsigned af=8u*8192u+(0xaf40u&8191u);
+  cd[af]=0x20; cd[af+1]=0xf4; cd[af+2]=0xcd;
+  cpu=(TheronV1ColdCpu){.pc=0xc200,.sp=0xed,.p=0x10};
+  for(unsigned i=0;i<sizeof frame;i++) {
+   if(i==5 || i==7 || i==10) continue;
+   ram[0x1eeu + i]^=1;
+   CHECK(!theron_v1_startup_sprite_target_step(&bus,&cpu,&cycles,false));
+   ram[0x1eeu + i]^=1;
+  }
+  CHECK(theron_v1_startup_sprite_target_step(&bus,&cpu,&cycles,false) &&
+   cpu.pc==0xc202 && cpu.sp==0xed && cycles==4);
+ }
  ok=true;
 done:
  if(f) fclose(f); free(raw); free(ram); free(cd); return ok;

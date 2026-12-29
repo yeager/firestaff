@@ -2712,6 +2712,8 @@ M11_GameInputResult M11_GameView_HandlePointerButtonRelease(
     int buttonMask);
 /* Resolve the existing Theron control panel in source coordinates. */
 /* Host-only native pad panel. Zero denotes an empty cell or outside. */
+const uint8_t *M11_GameView_TheronNativeRaster(const M11_GameViewState *state,
+    const unsigned char *canvas, int *width, int *height);
 uint8_t M11_GameView_TheronNativePanelBitsAt(int x,int y);
 M12_MenuInput M11_GameView_TheronMouseControlInputAt(
     const M11_GameViewState *state,int x,int y);

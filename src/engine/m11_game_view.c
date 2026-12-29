@@ -53844,6 +53844,14 @@ static int m11_graphics_popup_row_count(const M11_GameViewState* state,
     return page == M11_GRAPHICS_POPUP_PAGE_FILTERS ? 11 : 8;
 }
 
+/* Theron Modern always fits the selected aspect to the available window.
+ * Keep global scale preferences intact for the next game or mode. */
+static int m11_graphics_popup_fit_locked(const M11_GameViewState* state)
+{
+    return state && state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
+        state->presentationMode == M12_PRESENTATION_V22_MODERN;
+}
+
 static int m11_graphics_popup_game_slot(const M11_GameViewState* state) {
     if (!state) return 0;
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) return 1;
@@ -54054,6 +54062,12 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
     int slot;
     int row;
     if (!state || delta == 0) return 0;
+    /* Consume the action without changing the global settings when the
+     * renderer owns FIT and disables integer snapping for this mode. */
+    if (state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_PRESENTATION &&
+        (state->graphicsPopupSelectedRow == 1 ||
+         state->graphicsPopupSelectedRow == 4) &&
+        m11_graphics_popup_fit_locked(state)) return 1;
     M12_Config_Load(&config, NULL);
     slot = m11_graphics_popup_game_slot(state);
     row = state->graphicsPopupSelectedRow;
@@ -56740,6 +56754,25 @@ bool M11_GameView_TheronPublishColdScanout(const M11_GameViewState *view,
     if (!callback || !m11_theron_cold_scan_current(&c)) return false;
     return theron_v1_host_cold_scanout_frame(scene,scanout,clock,device,
         m11_theron_cold_scan_event,&c,publication);
+}
+
+/* Return the packed source raster for Modern when the logical canvas has no
+ * host overlays. The normal canvas path remains the fallback for overlays. */
+const uint8_t *M11_GameView_TheronNativeRaster(const M11_GameViewState *state,
+    const unsigned char *canvas, int *width, int *height)
+{
+    if (!state || !width || !height || !state->theronNativeFrontend ||
+        state->sourceKind != M11_GAME_SOURCE_THERON_TRACK02 ||
+        state->presentationMode != M12_PRESENTATION_V22_MODERN ||
+        state->graphicsPopupActive || state->fpsOverlayEnabled ||
+        state->leaderHandObjectPresent || state->retroAchievementsOverlay.active_valid) return NULL;
+    M11_TheronNativeOwner *owner=m11_theron_native_owner(state);
+    const Theron_V1_Viewport *vp=state->theronViewport;
+    if (!owner || owner->stopped || !m11_theron_native_raster_matches(vp,canvas))
+        return NULL;
+    *width=vp->fb.w;
+    *height=vp->fb.h;
+    return vp->fb.data;
 }
 
 /* The window mapper returns an index in the configured content target, while
@@ -103531,10 +103564,10 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
         if (state->graphicsPopupPage == M11_GRAPHICS_POPUP_PAGE_PRESENTATION) {
             switch (i) {
                 case 0: snprintf(value, sizeof(value), "%s", m11_graphics_popup_mode_name(state->presentationMode)); break;
-                case 1: snprintf(value, sizeof(value), "%s", scaleNames[config.scaleModeIndex >= 0 && config.scaleModeIndex <= 5 ? config.scaleModeIndex : M11_SCALE_FIT]); break;
+                case 1: snprintf(value, sizeof(value), "%s", m11_graphics_popup_fit_locked(state) ? "FIT (LOCKED)" : scaleNames[config.scaleModeIndex >= 0 && config.scaleModeIndex <= 5 ? config.scaleModeIndex : M11_SCALE_FIT]); break;
                 case 2: snprintf(value, sizeof(value), "%s", config.scalingFilterIndex ? "LINEAR" : "NEAREST"); break;
                 case 3: snprintf(value, sizeof(value), "%s", m11_graphics_popup_aspect_name(config.gameAspectRatio[slot])); break;
-                case 4: snprintf(value, sizeof(value), "%s", config.integerScaling ? "ON" : "OFF"); break;
+                case 4: snprintf(value, sizeof(value), "%s", m11_graphics_popup_fit_locked(state) ? "OFF (LOCKED)" : config.integerScaling ? "ON" : "OFF"); break;
                 case 5: snprintf(value, sizeof(value), "%s", config.vsyncIndex ? "ON" : "OFF"); break;
                 case 6: snprintf(value, sizeof(value), "%s", config.showFpsOverlay ? "ON" : "OFF"); break;
                 case 7: {

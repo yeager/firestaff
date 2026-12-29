@@ -3548,15 +3548,20 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             !b->startup_scene_game.irq.entered &&
             b->startup_scene_game.scene_main_active &&
             (h->cpu.sp==b->startup_scene_sp ||
-             (b->startup_far_source.jp && h->cpu.sp==0xfdu &&
-              h->bus.mpr[6]==0x69u && !sg->pose_far.phase &&
-              sg->pose_far.caller==0x5d85u))) {
-            if (h->cpu.sp!=b->startup_scene_sp) {
+             (h->cpu.sp==0xfdu && h->bus.mpr[6]==0x69u && !sg->pose_far.phase &&
+              sg->pose_far.caller==(b->startup_far_source.jp?0x5d85u:0x5d87u)))) {
+            bool selected_finish=h->cpu.sp==0xfdu && h->bus.mpr[6]==0x69u &&
+                !sg->pose_far.phase &&
+                sg->pose_far.caller==(b->startup_far_source.jp?0x5d85u:0x5d87u);
+            if (h->cpu.sp!=b->startup_scene_sp || (b->startup_play_far && selected_finish)) {
                 uint8_t lo,hi;
                 if (!theron_v1_scene_cold_bus_read(&h->bus,0x21feu,&lo) ||
                     !theron_v1_scene_cold_bus_read(&h->bus,0x21ffu,&hi) ||
                     lo!=0x3fu || hi!=0x40u) return boundary(b,0);
             }
+            /* The selected-slot return has unwound the play call and
+             * reached the startup finish with the $403F frame live. */
+            if (selected_finish) b->startup_play_far=false;
             b->previous=b->startup_scene_game.previous_p;
             b->startup_scene_active=false;
             return THERON_BOOT_BRIDGE_STEP;

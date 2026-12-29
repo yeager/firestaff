@@ -1,4 +1,5 @@
 #include "theron_v1_native_frontend.h"
+#include "theron_v1_native_bram_file.h"
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_host_pointer_pad.h"
@@ -646,7 +647,100 @@ int main(int argc,char **argv)
         c.subchannel=subchannel;
     }
 #endif
+    /* Optional authentic US save regression. The original BRAM image is
+     * the only supplied game state; the CPU starts from power-on. */
+    const bool verify_recursive=getenv("FIRESTAFF_THERON_VERIFY_RECURSIVE_STREAM")!=NULL;
+    if (verify_recursive) {
+        const char *path=getenv("FIRESTAFF_THERON_BRAM_RESTART_US");
+        FILE *fixture=path ? fopen(path,"rb") : NULL;
+        if (jp || !fixture) {
+            if (fixture) fclose(fixture);
+            free(subchannel); free(font_card); free(vp.fb.data);
+            free(ram); free(cd); free(t2); free(t19);
+            return 77;
+        }
+        size_t n=fread(backup,1,sizeof backup,fixture);
+        int extra=fgetc(fixture);
+        fclose(fixture);
+        /* Require the populated first DMS-SG.001 record used by this test. */
+        static const uint8_t name[]={0,0x0b,'D','M','S','-','S','G','.','0','0','1'};
+        if (n!=sizeof backup || extra!=EOF ||
+            !theron_v1_native_bram_game_valid(backup) ||
+            memcmp(backup+20u,name,sizeof name) || !backup[32u]) {
+            fprintf(stderr,"FAIL: recursive stream requires a populated US BRAM fixture\n");
+            free(subchannel); free(font_card); free(vp.fb.data);
+            free(ram); free(cd); free(t2); free(t19);
+            return 1;
+        }
+        c.mouse=false;
+    }
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
+    if (verify_recursive) {
+        unsigned frames=0,steps=0;
+        bool passed=false;
+        while (steps++<600000000u && frames<1500u) {
+            if (theron_v1_native_frontend_pc(s)==0x581bu) {
+                TheronV1NativeSnapshot snap={0};
+                assert(theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid);
+                unsigned sp=snap.cpu.sp;
+                if (snap.mpr[2]==0x80 && snap.mpr[3]==0x68 &&
+                    ram[0x100u+((sp+3u)&255u)]==0xe3u &&
+                    ram[0x100u+((sp+4u)&255u)]==0x57u) {
+                    uint8_t test_ram[8192];
+                    uint8_t *test_cd=malloc(262144);
+                    assert(test_cd);
+                    for (unsigned k=0;k<5;k++) {
+                        memcpy(test_ram,ram,sizeof test_ram);
+                        memcpy(test_cd,cd,262144);
+                        TheronV1SceneColdBusStorage storage=c.storage;
+                        storage.main_ram=test_ram; storage.cd_ram=test_cd;
+                        TheronV1SceneColdMappedBus bus={0};
+                        assert(theron_v1_scene_cold_bus_bind(&bus,&storage,snap.mpr,false));
+                        if (k<3u) {
+                            const unsigned offsets[]={3u,5u,9u};
+                            test_ram[0x100u+((sp+offsets[k])&255u)]^=1u;
+                        } else if (k==3u) test_cd[24u*8192u+0x181bu]^=1u;
+                        TheronV1ColdCpu cpu=snap.cpu;
+                        unsigned cycles=0;
+                        TheronV1LoadedEntryResult result=theron_v1_native_loaded_entry_step(
+                            &bus,&cpu,&cycles);
+                        assert(k==4u ? result==THERON_LOADED_ENTRY_STEP && cycles==2u &&
+                            cpu.pc==0x581du : result==THERON_LOADED_ENTRY_INVALID && !cycles);
+                    }
+                    free(test_cd);
+                    passed=true;
+                    break;
+                }
+            }
+            TheronV1NativeFrontendResult r=theron_v1_native_frontend_step(s,200);
+            if (r==THERON_FRONTEND_AUDIO || r==THERON_FRONTEND_FRAME) {
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
+            }
+            if (r==THERON_FRONTEND_FRAME) {
+                ++frames;
+                uint8_t held=0;
+                if (frames>=240u && frames<480u) held|=THERON_PAD_RUN;
+                if ((frames>=660u && frames<900u) ||
+                    (frames>=1020u && frames<1260u)) held|=THERON_PAD_I;
+                for (unsigned n=0;n<16;n++)
+                    if (frames>=1500u+120u*n && frames<1560u+120u*n)
+                        held|=THERON_PAD_I;
+                assert(theron_v1_native_frontend_pad(s,held,true));
+                assert(theron_v1_native_frontend_next_frame(s));
+            } else if (r!=THERON_FRONTEND_STEP && r!=THERON_FRONTEND_AUDIO) {
+                fprintf(stderr,"FAIL: recursive stream result=%d pc=%04x frame=%u\n",
+                    r,theron_v1_native_frontend_pc(s),frames);
+                break;
+            }
+        }
+        fprintf(stderr,"%s: authentic recursive stream guard\n",passed ? "PASS" : "FAIL");
+        theron_v1_native_frontend_close(s);
+        free(subchannel); free(font_card); free(vp.fb.data);
+        free(ram); free(cd); free(t2); free(t19);
+        return passed ? 0 : 1;
+    }
+
     TheronV1NativeTraceEntry empty_trace={.cpu.pc=0xffff};
     assert(!theron_v1_native_frontend_debug_trace(s,&empty_trace,1));
     assert(empty_trace.cpu.pc==0xffff);
@@ -1761,6 +1855,8 @@ int main(int argc,char **argv)
         const bool trace_chain=chain_option && !strcmp(chain_option,"1");
         trace.chain_enabled=trace_chain;
         unsigned chain_count[4]={0};
+        unsigned b501_count[3]={0};
+        int previous_b501_site=-1;
         int previous_chain_site=-1;
         const char *strict=getenv("FIRESTAFF_THERON_WORLD_VERIFY_REPLAY");
         if (strict) {
@@ -1783,6 +1879,30 @@ int main(int argc,char **argv)
         while (steps++<500000000u && frames<stop) {
             TheronV1NativeSnapshot snap={0};
             bool valid=theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid;
+            if (trace_chain) {
+                int site=-1;
+                if (jp && valid && frames>=stimulus && !snap.irq_active &&
+                    snap.mpr[2]==0x68u && snap.mpr[5]==0x70u && snap.mpr[6]==0x69u) {
+                    if (snap.cpu.pc==0xb511u && snap.cpu.sp==0xf7u) site=0;
+                    else if (snap.cpu.pc==0xac24u && snap.cpu.sp==0xf5u) site=1;
+                    else if (snap.cpu.pc==0xb52du && snap.cpu.sp==0xf7u) site=2;
+                }
+                if (site>=0 && site!=previous_b501_site && b501_count[site]<8u) {
+                    fprintf(stderr,"WORLD JP B501 frame=%u pc=%04x sp=%02x p=%02x "
+                        "a=%02x x=%02x y=%02x mpr3=%02x mpr4=%02x "
+                        "4d=%02x 4e=%02x 47=%02x 48=%02x cursor=%02x,%02x,%02x,%02x stack=",
+                        frames,snap.cpu.pc,snap.cpu.sp,snap.cpu.p,snap.cpu.a,
+                        snap.cpu.x,snap.cpu.y,snap.mpr[3],snap.mpr[4],
+                        ram[0x4d],ram[0x4e],ram[0x47],ram[0x48],
+                        ram[1],ram[2],ram[3],ram[4]);
+                    for (unsigned j=1;j<=12u;j++)
+                        fprintf(stderr,"%s%02x",j==1u?"":",",
+                            ram[0x100u|(uint8_t)(snap.cpu.sp+j)]);
+                    fputc('\n',stderr);
+                    ++b501_count[site];
+                }
+                previous_b501_site=site;
+            }
             if (trace_chain) {
                 int site=valid && frames>=stimulus ?
                     world_pose_chain_site(&snap,jp,cd,262144u) : -1;

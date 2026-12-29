@@ -639,13 +639,12 @@ static void pointer_framebuffer(TheronV1NativeFrontend *s,int fx,int fy,int fw,i
             raster_y=(int)((uint64_t)(unsigned)fy*(unsigned)v->fb.h/(unsigned)fh);
         }
     }
-    /* The host supplies coordinates normalized over the presented image.
-     * Convert back to the active raster before the pad adapter steers. */
-    if (s->viewport && s->viewport->native_projection.width &&
-        x>=0 && x<320 && y>=0 && y<200) {
+    /* Project from the actual displayed pixel before reducing to the
+     * 320x200 pad coordinates. Quantizing the full display first can
+     * turn a visible edge pixel into a border pixel or shift the target. */
+    if (s->viewport && s->viewport->native_projection.width) {
         const Theron_V1_Viewport *v=s->viewport;
-        if (!theron_v1_host_pointer_unproject(x,y,v->native_projection.width,
-            v->native_projection.height,v->native_projection.x,v->native_projection.y,
+        if (!theron_v1_host_pointer_normalize_raster(raster_x,raster_y,
             v->native_projection.active_width,v->native_projection.active_height,&x,&y))
             x=y=-1;
     }

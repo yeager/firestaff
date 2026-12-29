@@ -1,6 +1,8 @@
 #ifndef THERON_V1_NATIVE_SCENE_JP_RENDER_H
 #define THERON_V1_NATIVE_SCENE_JP_RENDER_H
 #include "theron_v1_native_scene_jp_b29f_work.h"
+#include "theron_v1_native_scene_jp_b368.h"
+#include "theron_v1_native_scene_jp_b431.h"
 
 /* Source-selected $AE38 renderer prefix. Its table loads and patches
  * are live bus operations. Only the instruction starts in this prefix
@@ -54,7 +56,9 @@ static inline TheronV1JpRenderResult theron_v1_native_scene_jp_render_step(
  for(i=0;i<sizeof starts && starts[i]!=off;i++) {}
  uint8_t lo,hi;
  if(i==sizeof starts || !jb29_read(b,0x21f6,&lo) || !jb29_read(b,0x21f7,&hi) ||
-    hi!=0xb2u || (lo!=0xc1u && lo!=0xc8u) || !jb29_code(b,0xae38,code,sizeof code)) return THERON_JP_RENDER_INVALID;
+    !( (hi==0xb2u && (lo==0xc1u || lo==0xc8u)) ||
+       (hi==0xb3u && (lo==0x8au || lo==0x91u) && (jb368_root(b) || jb368_render_root(b))) ||
+       (hi==0xb4u && lo==0x44u && jb431_render_origin(b)) ) || !jb29_code(b,0xae38,code,sizeof code)) return THERON_JP_RENDER_INVALID;
  /* $PLX at $AE56 restores the caller's X. The remaining temporary
   * pushes have a fixed depth at each instruction boundary. */
  uint8_t sp= c.pc<=0xae56u?0xf4u:c.pc<=0xae57u?0xf5u:

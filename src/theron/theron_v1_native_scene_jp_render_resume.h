@@ -36,7 +36,8 @@ static inline bool jb29_render_resume_step(TheronV1SceneColdMappedBus *b,
     case 0xaf18: c.a&=0x80u; jb29_nz(&c,c.a); c.pc+=2; n=2; break;
     case 0xaf1a:
         if(!jb29_pop(b,&c,&lo) || !jb29_pop(b,&c,&hi) ||
-           hi!=0xb2u || (lo!=0xc1u && lo!=0xc8u)) return false;
+           !((hi==0xb2u && (lo==0xc1u || lo==0xc8u)) ||
+             (hi==0xb3u && (lo==0x8au || lo==0x91u) && jb368_render_clip_origin(b)))) return false;
         c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u); n=7; break;
     default: return false;
     }

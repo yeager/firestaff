@@ -593,3 +593,17 @@ static void m11_theron_native_present(const Theron_V1_Viewport *vp,
         previous_y=source_y;
     }
 }
+
+/* Only bypass the logical canvas when it has no host drawing on top.
+ * The caller separately excludes active host UI, even if its colors happen
+ * to match the low-resolution image. */
+static bool m11_theron_native_raster_matches(const Theron_V1_Viewport *vp,
+                                              const unsigned char *canvas)
+{
+    unsigned char expected[320 * 200];
+    if (!vp || !canvas || !vp->native_vdc_frame_ready || !vp->fb.data ||
+        vp->fb.w <= 0 || vp->fb.w > 1024 || vp->fb.h <= 0 || vp->fb.h > 1024 ||
+        vp->fb.stride != vp->fb.w) return false;
+    m11_theron_native_present(vp, expected, 320, 200);
+    return memcmp(expected, canvas, sizeof expected) == 0;
+}

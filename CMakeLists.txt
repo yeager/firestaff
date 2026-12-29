@@ -78139,6 +78139,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_zip_stage_${region} PROPERTIES
             SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;input")
     endforeach()
+    # Check the recursive US stream against a populated original BRAM image.
+    add_test(NAME theron_v1_native_zip_recursive_stream_us
+        COMMAND test_theron_v1_native_zip_stage us)
+    set_tests_properties(theron_v1_native_zip_recursive_stream_us PROPERTIES
+        ENVIRONMENT "FIRESTAFF_THERON_VERIFY_RECURSIVE_STREAM=1"
+        SKIP_RETURN_CODE 77 LABELS "theron;real-media;native;save")
     # Exercise short mouse clicks on the original ZIP-backed stage path.
     foreach(region IN ITEMS jp us)
         add_test(NAME theron_v1_native_zip_pointer_short_${region}
@@ -83568,6 +83574,66 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
         LABELS "theron;real_data;movement" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
+    add_executable(test_theron_v1_native_scene_jp_b69b tests/test_theron_v1_native_scene_jp_b69b.c)
+    target_link_libraries(test_theron_v1_native_scene_jp_b69b PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_scene_jp_b69b PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_scene_jp_b69b PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_native_scene_jp_b69b COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_JP_B025_PROBE=$<TARGET_FILE:test_theron_v1_native_scene_jp_b69b>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_scene_jp_b025.py")
+    set_tests_properties(theron_v1_native_scene_jp_b69b PROPERTIES
+        LABELS "theron;real_data;movement" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
+    add_executable(test_theron_v1_native_scene_jp_db42 tests/test_theron_v1_native_scene_jp_db42.c)
+    target_link_libraries(test_theron_v1_native_scene_jp_db42 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_scene_jp_db42 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_scene_jp_db42 PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_native_scene_jp_db42 COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_JP_B025_PROBE=$<TARGET_FILE:test_theron_v1_native_scene_jp_db42>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_scene_jp_b025.py")
+    set_tests_properties(theron_v1_native_scene_jp_db42 PROPERTIES
+        LABELS "theron;real_data;movement" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
+    add_executable(test_theron_v1_native_scene_jp_bscan tests/test_theron_v1_native_scene_jp_bscan.c)
+    target_link_libraries(test_theron_v1_native_scene_jp_bscan PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_scene_jp_bscan PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_scene_jp_bscan PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_native_scene_jp_bscan COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_JP_B025_PROBE=$<TARGET_FILE:test_theron_v1_native_scene_jp_bscan>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_scene_jp_b025.py")
+    set_tests_properties(theron_v1_native_scene_jp_bscan PROPERTIES
+        LABELS "theron;real_data;movement" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
+    add_executable(test_theron_v1_native_scene_jp_blookup tests/test_theron_v1_native_scene_jp_blookup.c)
+    target_link_libraries(test_theron_v1_native_scene_jp_blookup PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_scene_jp_blookup PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_scene_jp_blookup PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_native_scene_jp_blookup COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_JP_B025_PROBE=$<TARGET_FILE:test_theron_v1_native_scene_jp_blookup>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_scene_jp_b025.py")
+    set_tests_properties(theron_v1_native_scene_jp_blookup PROPERTIES
+        LABELS "theron;real_data;movement" SKIP_RETURN_CODE 77)
+endif()
+
 # Optional DM1 geometric GPU backend; kept outside classic M11 linkage.
 include(cmake/DM1ModernGl.cmake)
 
@@ -84323,4 +84389,47 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND)
             "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_fmtowns_save_disk.py")
     set_tests_properties(csb_fmtowns_save_disk PROPERTIES LABELS "csb;fmtowns;capture")
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_theron AND Python3_Interpreter_FOUND)
+    add_executable(test_theron_v1_native_scene_jp_row tests/test_theron_v1_native_scene_jp_row.c)
+    target_link_libraries(test_theron_v1_native_scene_jp_row PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_scene_jp_row PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_scene_jp_row PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_native_scene_jp_row COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_JP_B025_PROBE=$<TARGET_FILE:test_theron_v1_native_scene_jp_row>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_scene_jp_b025.py")
+    set_tests_properties(theron_v1_native_scene_jp_row PROPERTIES
+        LABELS "theron;real_data;movement" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_theron)
+    foreach(_theron_test IN ITEMS
+        test_theron_v1_native_scene_jp_row_timed
+        test_theron_v1_native_scene_jp_row_second_timed
+        test_theron_v1_native_scene_jp_row_planes_timed
+        test_theron_v1_native_scene_jp_row_mask_timed
+        test_theron_v1_native_scene_jp_b368
+        test_theron_v1_jp_b368_adb1
+        test_theron_v1_jp_b368_clip
+        test_theron_v1_jp_b431
+        test_theron_v1_jp_b501
+        test_theron_v1_jp_b368_render
+        test_theron_v1_jp_b368_live)
+        add_executable(${_theron_test} tests/${_theron_test}.c)
+        target_link_libraries(${_theron_test} PRIVATE firestaff_theron)
+        target_include_directories(${_theron_test} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+        if(MSVC)
+            target_compile_options(${_theron_test} PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(${_theron_test} PRIVATE -UNDEBUG)
+        endif()
+        string(REGEX REPLACE "^test_" "" _theron_test_name "${_theron_test}")
+        add_test(NAME ${_theron_test_name} COMMAND ${_theron_test})
+        set_tests_properties(${_theron_test_name} PROPERTIES
+            LABELS "theron;real_data;movement" SKIP_RETURN_CODE 77)
+    endforeach()
 endif()

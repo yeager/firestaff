@@ -188,6 +188,7 @@ static void lowdiv_bridge_test(TheronV1SceneColdHost *host,bool jp)
     TheronV1HostAudioClockBridge clock={.line=&line};
     route->stage.runtime.host=*host;
     TheronV1SceneColdHost *rh=&route->stage.runtime.host;
+    rh->bound=true;
     route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
     route->phase=BOOT_LOADED; route->startup_ready=true;
     route->startup_far_source.jp=jp; route->speed=THERON_CPU_CLOCK_HIGH;
@@ -3811,6 +3812,42 @@ static void check_jp_scene_second(const TheronV1SceneColdMappedBus *original)
     assert(gr_low_jp_scene_bitmap_setup_frame(&bus,&cpu));
 }
 
+/* The US selected-slot unwind can reach the startup finish with the
+ * outer $403F return still on the hardware stack. */
+static void check_us_postwait_bridge(TheronV1SceneColdHost *host)
+{
+    TheronV1NativeBootBridge *route=calloc(1,sizeof *route); assert(route);
+    TheronV1HostLineClock line={0}; TheronV1HostAudioClockBridge clock={.line=&line};
+    TheronV1AdpcmSchedule audio={0}; TheronV1VdcDisplayClock display={0};
+    Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); uint8_t control=0;
+    assert(vdc); theron_v1_vdc_device_init(vdc);
+    assert(theron_v1_vdc_display_frame_begin(&display,vdc));
+    assert(theron_v1_adpcm_schedule_init(&audio,44100));
+    assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
+    assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+    route->stage.runtime.host=*host;
+    TheronV1SceneColdHost *rh=&route->stage.runtime.host;
+    rh->bound=true;
+    route->stage.stage2.host=rh; route->stage.stage2.audio=&clock;
+    route->stage.stage2.bound=true;
+    route->phase=BOOT_LOADED; route->startup_ready=true;
+    route->startup_scene_active=true; route->startup_scene_sp=0xfdu;
+    route->startup_play_far=true;
+    route->startup_far_source.jp=false; route->speed=THERON_CPU_CLOCK_HIGH;
+    rh->bus.mpr[1]=0xf8; rh->bus.mpr[2]=0x68; rh->bus.mpr[6]=0x69;
+    uint8_t *ram=rh->bus.storage.main_ram;
+    ram[0x1fc]=0x0c; ram[0x1fd]=0x42; ram[0x1fe]=0x3f; ram[0x1ff]=0x40;
+    rh->cpu=(TheronV1ColdCpu){.pc=0x5d8c,.sp=0xfb,.p=0};
+    assert(theron_v1_native_game_timed_bind(&route->startup_scene_game,
+        &route->stage.stage2,sample_irq,route,rh->cpu.p));
+    route->startup_scene_game.direction_source.jp=false;
+    route->startup_scene_game.pose_far.caller=0x5d87;
+    assert(theron_v1_native_boot_bridge_step(route,1000)==THERON_BOOT_BRIDGE_STEP);
+    assert(rh->cpu.pc==0x420d && rh->cpu.sp==0xfd && !route->startup_scene_active &&
+        !route->startup_play_far);
+    free(vdc); free(route);
+}
+
 static void check_region(const char *path,const char *md5,bool jp,bool poison_tii)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -3837,6 +3874,7 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
     if(jp) selected_display_bridge_test(&host,raw,(size_t)len,md5);
     assert(theron_v1_startup_far_source_read(raw,(size_t)len,md5,&b.startup_far_source));
     cd[0x36]=jp?0x4a:0x50;
+    if(!jp && !poison_tii) check_us_postwait_bridge(&host);
     if(jp) {
         TheronV1GlyphTargetSource glyph={0};
         assert(theron_v1_startup_glyph_target_read(raw,(size_t)len,md5,&glyph));

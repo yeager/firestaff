@@ -24,7 +24,7 @@ static inline bool jb29_render_bounds_step(TheronV1SceneColdMappedBus *b,
  };
  if(!cpu || !cycles || (cpu->p&0x28u) || !jb29_render_clip_frame(b) ||
     !jb29_code(b,0x2001,(const uint8_t[]){0xbf,0xae,0xf7,0xcd},4) ||
-    !jb29_code(b,0x21f0,(const uint8_t[]){0xf8,0xcd,0x0e,0xa2},4) ||
+    !jb368_render_saved_code(b,0x21f0,(const uint8_t[]){0xf8,0xcd,0x0e,0xa2},4) ||
     !jb29_code(b,0xce89,maincode,sizeof maincode) ||
     !jb29_code(b,0xc2d2,mathcode,sizeof mathcode)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;

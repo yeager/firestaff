@@ -3,6 +3,7 @@
 #include "theron_v1_scene_joypad_irq_source.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static void check_presented_point(void)
@@ -21,6 +22,25 @@ static void check_presented_point(void)
 /* Compare with every representable coordinate, using the same floor
  * reconstruction as the presenter-to-pad adapter. Include wide rasters,
  * clipped projections and the lower/right edges. */
+static void check_exact_raster(void)
+{
+    int x,y;
+    /* At 4K the first active row of a 341x232 projection starting
+     * at y=19 can fall outside after a 200-row intermediate conversion.
+     * The displayed row itself must remain a valid target. */
+    assert(!theron_v1_host_pointer_unproject(0,177*200/2160,341,232,
+        0,19,341,200,&x,&y));
+    assert(theron_v1_host_pointer_normalize_raster(0,0,341,200,&x,&y));
+    assert(x==0 && y==0);
+    assert(!theron_v1_host_pointer_normalize_raster(0,-1,341,200,&x,&y));
+    assert(!theron_v1_host_pointer_normalize_raster(341,0,341,200,&x,&y));
+    for (int i=0;i<341;i++) {
+        assert(theron_v1_host_pointer_normalize_raster(i,0,341,200,&x,&y));
+        int error=abs(x*341/320-i);
+        for (int j=0;j<320;j++) assert(error<=abs(j*341/320-i));
+    }
+}
+
 static void check_unproject_round_trip(void)
 {
     static const int sizes[][2]={{256,224},{320,200},{341,232},{512,240}};
@@ -200,11 +220,39 @@ static void check_world_button_hold(void)
         THERON_PAD_II);
 }
 
+/* A held mouse target must not survive a change of source mode.
+ * Returning to mode zero requires a fresh host event. */
+static void check_mode_transition_release(void)
+{
+    uint8_t ram[8192]={0};
+    TheronV1HostPointerPad pointer={0};
+    ram[0xe3a]=120; ram[0xe7a]=120;
+    for (unsigned transition=0;transition<3;transition++) {
+        theron_v1_host_pointer_pad_event(&pointer,120,120,320,200,true,false);
+        TheronV1HostPointerCursor cursor=
+            theron_v1_host_pointer_cursor(ram,sizeof ram,true,true);
+        assert(cursor.valid);
+        assert(theron_v1_host_pointer_pad_sample(&pointer,cursor,320,200,0)==THERON_PAD_I);
+        if (transition==0) ram[0x90d]=1;
+        if (transition==1) ram[0x922]=1;
+        cursor=theron_v1_host_pointer_cursor(ram,sizeof ram,true,transition!=2);
+        assert(!cursor.valid);
+        assert(!theron_v1_host_pointer_pad_sample(&pointer,cursor,320,200,0));
+        assert(!pointer.owned);
+        ram[0x90d]=ram[0x922]=0;
+        cursor=theron_v1_host_pointer_cursor(ram,sizeof ram,true,true);
+        assert(cursor.valid);
+        assert(!theron_v1_host_pointer_pad_sample(&pointer,cursor,320,200,0));
+    }
+}
+
 int main(void)
 {
+    check_mode_transition_release();
     check_world_second_button();
     check_world_button_hold();
-    check_presented_point(); check_unproject_round_trip(); check_cursor(); check_controls(); check_bounds();
+    check_presented_point();
+    check_exact_raster(); check_unproject_round_trip(); check_cursor(); check_controls(); check_bounds();
     puts("PASS: bounded Theron host pointer to physical pad");
     return 0;
 }
