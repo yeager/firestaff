@@ -2457,11 +2457,11 @@ msgid "GAME FROZEN"
 msgstr "SPELET ÄR FRUSET"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:108546
+#: src/engine/m11_game_view.c:108561
 msgid "RESTART THIS GAME"
 msgstr "STARTA OM DET HÄR SPELET"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:108547
+#: src/engine/m11_game_view.c:108562
 msgid "QUIT GAME"
 msgstr "AVSLUTA SPELET"

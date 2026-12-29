@@ -611,7 +611,7 @@ jobs:
         run: |
           ctest --test-dir build --output-on-failure --no-tests=error \
             --parallel 2 --timeout 120 \
-            -R '^(csb_v1_runtime_tick_accumulator|csb_v22_render_extent|csb_v22_shared_items|csb_v22_dof_gl|csb_v22_shadow_cull|m11_csb_hdr_(fallback|native_fallback)|m11_csb_hdr10_gpu)$'
+            -R '^(csb_v1_runtime_tick_accumulator|csb_v22_render_extent|csb_v22_shared_items|csb_v22_shared_creature|csb_v22_creature_motion|csb_v22_creature_locomotion|csb_v22_humanoid_skin|csb_v22_golem_skin|csb_v22_screamer_detail|csb_v22_quality_measure|csb_v22_quality_score|csb_v22_dof_gl|csb_v22_shadow_cull|m11_csb_hdr_(fallback|native_fallback)|m11_csb_hdr10_gpu)$'
 
       - name: Run DM1, CSB and DM2 startup contracts (Windows)
         if: runner.os == 'Windows'
