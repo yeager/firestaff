@@ -107,15 +107,24 @@ static void csb_rig_rotation(float r[3][3], float x, float y, float z)
     r[2][0]=-sy;   r[2][1]=cy*sx;          r[2][2]=cy*cx;
 }
 
+/* Interpolate adjacent authored curve samples at each simulation tick.
+ * Using only the quotient holds a pose for 2, 3 or 8 ticks. */
+static float csb_rig_curve(const float curve[8], uint32_t tick, unsigned step)
+{
+    unsigned i=(tick/step)&7u;
+    float t=(float)(tick%step)/(float)step;
+    return curve[i]+t*(curve[(i+1u)&7u]-curve[i]);
+}
+
 static void csb_rig_transforms(const CSB_RigPose *rig, int type, int state,
                                float locomotion, uint32_t tick,
                                CSB_RigTransform out[CSB_RIG_BONE_COUNT])
 {
     static const float wave[8]={0,0.70710678f,1,0.70710678f,0,-0.70710678f,-1,-0.70710678f};
     static const float rise[8]={0,0.14644661f,0.5f,0.85355339f,1,0.85355339f,0.5f,0.14644661f};
-    float gait=wave[(tick/2u)&7u]*locomotion;
-    float attack=rise[(tick/3u)&7u];
-    float idle=wave[(tick/8u)&7u];
+    float gait=csb_rig_curve(wave,tick,2u)*locomotion;
+    float attack=csb_rig_curve(rise,tick,3u);
+    float idle=csb_rig_curve(wave,tick,8u);
     float pitch[CSB_RIG_BONE_COUNT]={0}, yaw[CSB_RIG_BONE_COUNT]={0},
           roll[CSB_RIG_BONE_COUNT]={0};
     float strength=type==10 ? 1.0f : 0.78f;

@@ -52,6 +52,14 @@ int main(void)
         size_t bytes=(size_t)packet->vertex_count*8*sizeof(float);
         memcpy(saved,packet->vertices,bytes);
         for (int state=0;state<3;++state) {
+            /* Every curve advances on the tick between its first two
+             * samples, including the slow idle and attack curves. */
+            memcpy(packet->vertices,saved,bytes); memcpy(second,saved,bytes);
+            assert(csb_v22_humanoid_skin(packet->vertices,packet->vertex_count,
+                origin,type,dir,state,1,0)==1);
+            assert(csb_v22_humanoid_skin(second,packet->vertex_count,
+                origin,type,dir,state,1,1)==1);
+            assert(memcmp(second,packet->vertices,bytes)!=0);
             uint32_t tick=state==0 ? 8u : state==1 ? 4u : 12u;
             memcpy(packet->vertices,saved,bytes); memcpy(second,saved,bytes);
             int result=csb_v22_humanoid_skin(packet->vertices,

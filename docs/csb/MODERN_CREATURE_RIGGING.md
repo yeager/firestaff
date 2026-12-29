@@ -108,6 +108,7 @@ per procedural or dragon packet on the development host, using 30 copies
 of actual shared meshes. The measurement excludes rendering, texture uploads
 and frame pacing. It is not a hardware performance guarantee.
 
-Motion is a Modern interpretation. Animation currently samples simulation
-ticks. Review the joints, contact, attack transitions and texture seams in
+Motion is a Modern interpretation. Humanoid gait, attack and idle curves
+interpolate adjacent key samples at each simulation tick. Animation still
+samples simulation ticks. Review the joints, contact, attack transitions and texture seams in
 natural play. Original mode continues to use the original graphics.
