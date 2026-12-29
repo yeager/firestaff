@@ -2559,6 +2559,9 @@ enum {
 void M11_GameView_SetPauseReason(M11_GameViewState* state,
                                   unsigned int reason, int enabled);
 int M11_GameView_IsPaused(const M11_GameViewState* state);
+/* Ambient context (M11_AMBIENT_CONTEXT_*) for the current scene. NONE in
+ * Original presentation and outside dungeon play. */
+int M11_GameView_GetAmbientContext(const M11_GameViewState* state);
 /* COMMAND.C C147/C148 source input-page owner; no World/View fields added. */
 int M11_GameView_Dm1OriginalFreezeAvailable(const M11_GameViewState* state);
 int M11_GameView_Dm1OriginalFrozen(const M11_GameViewState* state);

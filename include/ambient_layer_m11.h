@@ -5,12 +5,15 @@
  * ambient_layer_m11 — optional ambient sound layer driven by room
  * context.
  *
- * The gameplay code calls M11_Ambient_SetContext when the party enters
- * a new room or transitions between situations (combat, quiet,
- * underground). The layer caches a resolved file path for the current
- * context and exposes that path to the SDL audio backend, which mixes
- * it under the regular SFX/music streams when enabled. When no asset
- * file is found the layer stays silent (no crash, no synthesis).
+ * The main loop passes the context from M11_GameView_GetAmbientContext to
+ * M11_Ambient_SetContext, then calls M11_Ambient_Tick. The layer resolves
+ * a user-supplied file for the context and loops it on its own SDL3
+ * stream, beside the SFX/music streams. A missing or unsupported file is
+ * silent (no crash, no synthesis). Firestaff ships no ambient audio.
+ *
+ * Supported files: <dir>/underground.wav, combat.wav and quiet.wav, in any
+ * encoding SDL_LoadWAV decodes (integer or float PCM, mu-law, A-law, MS
+ * ADPCM, IMA ADPCM), up to 64 MiB. OGG, MP3 and FLAC are not supported.
  *
  * Source: no ReDMCSB equivalent — Firestaff audio extra. Default mode
  * is disabled, so V1 launches stay bit-identical to the original.
@@ -24,9 +27,9 @@ extern "C" {
 
 enum {
     M11_AMBIENT_CONTEXT_NONE        = 0,
-    M11_AMBIENT_CONTEXT_UNDERGROUND = 1, /* water drips, cavern echoes */
-    M11_AMBIENT_CONTEXT_COMBAT      = 2, /* heartbeat, steel clashes */
-    M11_AMBIENT_CONTEXT_QUIET       = 3, /* wind, distant whispers */
+    M11_AMBIENT_CONTEXT_UNDERGROUND = 1, /* ordinary play in the dungeon */
+    M11_AMBIENT_CONTEXT_COMBAT      = 2, /* a creature attacked recently */
+    M11_AMBIENT_CONTEXT_QUIET       = 3, /* the party is resting */
     M11_AMBIENT_CONTEXT_COUNT
 };
 
@@ -58,14 +61,25 @@ const char* M11_Ambient_GetActivePath(void);
 void M11_Ambient_SetDirectory(const char* dirPath);
 const char* M11_Ambient_GetDirectory(void);
 
-/* Resolve a context-specific filename: writes "underground.ogg" (etc.)
- * into outName, returning 1 on success. */
+/* Write the context's base filename without an extension ("underground"
+ * etc.) into outName, returning 1 on success. */
 int M11_Ambient_ResolveContextName(int context, char* outName, int outSize);
 
-/* Tick the layer: call once per frame from the main loop. The default
- * implementation is a no-op — kept here so callers can wire the hook
- * even before the SDL audio mixer grows ambient support. */
+/* Master gain (0..1) applied on top of the ambient volume. */
+void M11_Ambient_SetHostGain(float gain);
+
+/* Hold the loop at its current position while the host is paused. */
+void M11_Ambient_SetPaused(int paused);
+
+/* Apply pending enable, volume, context and pause changes. Call once per
+ * frame from the main loop; an unchanged state does no file or SDL work. */
 void M11_Ambient_Tick(void);
+
+/* Leave the current context and release the stream and its samples now. */
+void M11_Ambient_Stop(void);
+
+/* 1 while a loop is running on an open device stream. */
+int  M11_Ambient_IsPlaying(void);
 
 #ifdef __cplusplus
 }

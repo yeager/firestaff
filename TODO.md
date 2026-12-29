@@ -1517,13 +1517,18 @@ for commit `3fd0f5886`.
   transform and verify each host-owned HUD layer before claiming full
   coverage. Visual parity remains deferred.
 
-- Extend UI SCALE to host-owned in-game HUD text and connect AMBIENT to a
-  concrete runtime consumer. The modern M12 launcher and both scan-progress
+- Extend UI SCALE to host-owned in-game HUD text. The modern M12 launcher and both scan-progress
   surfaces now scale menu text from the saved 100/150/200 setting; controls
   and their pointer rectangles remain in the same canvas coordinates. The
   scan/menu regression verifies changed text pixels and the same tab hit at
-  100% and 200%. Game-HUD scaling remains open. `M11_Ambient_Tick` is still a
-  no-op with no caller, so AMBIENT remains an unimplemented setting.
+  100% and 200%. Game-HUD scaling remains open.
+
+- Extend the AMBIENT combat context beyond DM1. AMBIENT now plays (see
+  DONE.md), but only DM1 has a proven source timestamp for creature attacks.
+  CSB, DM2, Nexus and Theron never select `combat.wav`, and Nexus and Theron
+  never select `quiet.wav`. OGG, MP3 and FLAC need a decoder dependency
+  before they can be supported. A live listening check on real audio
+  hardware with original game data is still open.
 
 - Wire the Custom menu PATCH choice to defined, source-backed behavior.
   Audit on 2026-09-29: `usePatch` / `gameUsePatch` are only read by M12

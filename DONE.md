@@ -1,5 +1,25 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-29 — Ambient sound playback
+
+AMBIENT SOUND and AMBIENT VOLUME now control a looping SDL3 stream. The layer
+reads `underground.wav`, `combat.wav` or `quiet.wav` from
+`~/.firestaff/ambient`. It accepts any encoding `SDL_LoadWAV` decodes, up to
+64 MiB. OGG, MP3 and FLAC were listed by the old resolver but never had a
+decoder, so they are no longer matched. Firestaff ships no ambient audio.
+
+The setting stays off by default and has no effect in Original presentation.
+Master volume and mute apply, host pause holds the loop, and game-view
+shutdown stops it before the launcher returns. Combat uses the GROUP.C
+F0207:1691 attack timestamp with the 25-tick F0304 window and is DM1 only.
+Resting selects the quiet file in DM1, CSB and DM2.
+
+`m11_ambient_layer` plays generated WAV files through SDL's dummy driver and
+measures the device mix: level at several volumes, context switching, and
+silence when off, stopped, missing, unsupported or corrupt. Scene selection is
+tested with synthetic view states. No original media or audio hardware was
+used.
+
 ## 2026-12-28 — Refresh DM1 source references
 
 The DM1 catalog updater now replaces stale I34E source locations before

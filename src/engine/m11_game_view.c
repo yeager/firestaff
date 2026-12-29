@@ -177,6 +177,7 @@ enum {
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "theron/theron_v1_asset_loader.h"
 
+#include "ambient_layer_m11.h"
 #include "asset_status_m12.h"
 #include "asset_find_by_hash.h"
 #include "firestaff_theron_media_classify.h"
@@ -39254,6 +39255,9 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
         return;
     }
     m11_pc34_source_sound_reset(state);
+    /* The launcher rescans media synchronously after this returns, so do
+     * not leave the ambient loop to the next frame. */
+    M11_Ambient_Stop();
     if (state->sessionTimerForcedPauseDialogActive)
         M11_GameView_ClearSessionTimerForcedPause(state);
     M11_GameView_SetPauseReason(state,
@@ -47162,6 +47166,66 @@ int M11_GameView_GetLauncherRuntimeOptions(
 
 int M11_GameView_IsPaused(const M11_GameViewState* state) {
     return state && state->pauseReasons != 0u;
+}
+
+int M11_GameView_GetAmbientContext(const M11_GameViewState* state) {
+    int resting;
+    if (!state || !state->active ||
+        state->presentationMode == M12_PRESENTATION_V1_ORIGINAL ||
+        state->partyDead || state->world.partyDead ||
+        state->gameWon || state->world.gameWon)
+        return M11_AMBIENT_CONTEXT_NONE;
+    resting = state->resting || state->world.partyIsResting ||
+              state->world.lifecycle.rest.isResting;
+    switch (state->sourceKind) {
+        case M11_GAME_SOURCE_CSB_BOOT: {
+            const CSB_V1_BootProfile* profile =
+                (const CSB_V1_BootProfile*)state->csbBootProfile;
+            if (!state->csbState.level_loaded ||
+                state->csbState.startup_title_active ||
+                state->csbState.startup_entrance_active ||
+                state->csbFmtownsUtilityBound ||
+                state->csbFmtownsEndingActive || state->csbAmigaEndaActive)
+                return M11_AMBIENT_CONTEXT_NONE;
+            resting |= profile && profile->runtime.csbwin_party_sleeping;
+            break;
+        }
+        case M11_GAME_SOURCE_DM2_BOOT:
+            if (!state->dm2State.level_loaded ||
+                state->dm2State.startup_menu_active ||
+                state->dm2State.startup_credits_active ||
+                state->dm2DosMveIntroActive || state->dm2MacMovieActive)
+                return M11_AMBIENT_CONTEXT_NONE;
+            resting |= dm2_v1_runtime_is_sleeping();
+            break;
+        case M11_GAME_SOURCE_NEXUS_DGN:
+            if (!state->nexusState.level_loaded ||
+                state->nexusState.title_active ||
+                state->nexusState.startup_save_select_active ||
+                state->nexusState.champion_select_active)
+                return M11_AMBIENT_CONTEXT_NONE;
+            break;
+        case M11_GAME_SOURCE_THERON_TRACK02:
+            if (!state->theronState.level_loaded ||
+                state->theronState.startup_phase !=
+                    THERON_STARTUP_PHASE_IN_DUNGEON)
+                return M11_AMBIENT_CONTEXT_NONE;
+            break;
+        default:
+            if (!m11_is_dm1_source_kind(state->sourceKind) ||
+                state->dm1Pc34F0446Phase)
+                return M11_AMBIENT_CONTEXT_NONE;
+            /* GROUP.C F0207:1691 stamps every attack attempt. Reuse the
+             * F0304 recent-combat window. The unsigned difference also
+             * rejects the initial timestamp of -200. */
+            if (state->world.gameTick -
+                    state->world.lifecycle.lastCreatureAttackTime <
+                LIFECYCLE_RECENT_COMBAT_WINDOW)
+                return M11_AMBIENT_CONTEXT_COMBAT;
+            break;
+    }
+    return resting ? M11_AMBIENT_CONTEXT_QUIET
+                   : M11_AMBIENT_CONTEXT_UNDERGROUND;
 }
 
 void M11_GameView_SetPauseReason(M11_GameViewState* state,

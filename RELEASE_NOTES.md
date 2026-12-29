@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- The Ambient Sound setting now plays your own looping WAV files in every presentation except Original. Put `underground.wav`, `combat.wav` (DM1 only) or `quiet.wav` (while resting in DM1, CSB or DM2) in `~/.firestaff/ambient`. It is off by default, and Firestaff includes no ambient audio.
+
 - In CSB Modern, the Red Dragon’s tongue appears darker inside its open mouth, making it easier to distinguish from the fangs.
 
 - In CSB Modern, the Zytaz now hovers and lunges with trailing folds while its cowl and eye move together.

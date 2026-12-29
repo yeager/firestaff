@@ -40,6 +40,7 @@
 #include "firestaff_po_loader.h"
 #include "firestaff_accessibility.h"
 #include "firestaff_retroachievements.h"
+#include "ambient_layer_m11.h"
 #include "audio_sdl_m11.h"
 #include "render_sdl_m11.h"
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
@@ -18198,6 +18199,21 @@ static void m11_sync_focus_pause(M11_GameViewState* gameView,
                                     hasFocus, SDL_GetCurrentVideoDriver()));
 }
 
+/* Ambient audio is a Modern host extra; the game view selects its context. */
+static void m11_sync_ambient(const M11_GameViewState* gameView,
+                             const M12_StartupMenuState* menuState) {
+    const M12_MenuSettingsState* settings = &menuState->settings;
+    M11_Ambient_SetEnabled(settings->ambientEnabled);
+    M11_Ambient_SetVolume(settings->ambientVolume);
+    M11_Ambient_SetHostGain(settings->audioMuted ? 0.0f :
+        (float)settings->audioMasterVolume / 128.0f);
+    M11_Ambient_SetContext(M11_GameView_GetAmbientContext(gameView));
+    M11_Ambient_SetPaused(M11_GameView_IsPaused(gameView) ||
+                          gameView->dm1IigsFrozen ||
+                          M11_GameView_Dm1OriginalFrozen(gameView));
+    M11_Ambient_Tick();
+}
+
 static int m11_event_requests_window_close(const SDL_Event* event) {
     SDL_Window* window;
     if (!event) return 0;
@@ -21519,6 +21535,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                     DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
             }
         }
+        m11_sync_ambient(&gameView, &menuState);
         now = SDL_GetTicks();
         if (gameView.active) {
             uint32_t loopDeltaMs = (uint32_t)(now - lastLoopTick);
@@ -21630,6 +21647,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 break;
             }
             if (gameView.dm1Pc34F0446Phase == 3) {
+                M11_Ambient_Stop();
                 int ending = M11_PlayDm1Pc34NativeEnd(&gameView, &menuState, o->debug);
                 gameFrameNeedsPresent = 0;
                 idleAccumulatorMs = 0;

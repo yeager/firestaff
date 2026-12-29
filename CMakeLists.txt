@@ -9939,6 +9939,26 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_f0133_indexed_bli
         LABELS "csb;atari;f0133;unit;skip-safe")
 endif()
 
+if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_ambient_layer.c")
+    add_executable(test_m11_ambient_layer
+        tests/test_m11_ambient_layer.c
+        src/audio/ambient_layer_m11.c)
+    target_compile_definitions(test_m11_ambient_layer PRIVATE
+        FIRESTAFF_M11_SDL_OPEN_AUDIO_DEVICE_STREAM=m11_test_open_audio_device_stream)
+    target_link_libraries(test_m11_ambient_layer PRIVATE
+        firestaff_m12 firestaff_m11 SDL3::SDL3 m)
+    if(NOT MSVC)
+        target_compile_options(test_m11_ambient_layer PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME m11_ambient_layer
+        COMMAND test_m11_ambient_layer
+            "${CMAKE_CURRENT_BINARY_DIR}/m11-ambient-layer-test")
+    set_tests_properties(m11_ambient_layer PROPERTIES
+        TIMEOUT 60
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_ENABLE_SDL=1"
+        LABELS "m11;audio;sdl;ambient;regression;skip_safe")
+endif()
+
 if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_audio_sdl_lifecycle.c")
     add_executable(test_m11_audio_sdl_lifecycle
         tests/test_m11_audio_sdl_lifecycle.c
