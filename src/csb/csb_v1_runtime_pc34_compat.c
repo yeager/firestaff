@@ -25117,7 +25117,9 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                             blocked = 1;
                         }
                     } else if (actual_type == THING_TYPE_PROJECTILE) {
-                        blocked = 1;
+                        /* F0189 calls F0267. F0266 checks impacts only on
+                         * the party map; off-map C14s remain independent. */
+                        if (map == p->current_level) blocked = 1;
                     } else if (actual_type == THING_TYPE_GROUP) {
                         if (size < 16) goto invalid;
                         if (!(csb_v1_runtime_read_u16(r + 14) & 0x0400u) &&
@@ -25135,8 +25137,8 @@ static uint16_t csb_v1_runtime_discard_group_f0165_pc34(uint16_t type, void *use
                 }
                 if (n == 1024) goto invalid;
                 if (candidate == THING_NONE) continue;
-                /* Any enabled sensor or projectile makes this first candidate
-                 * unsafe for the bounded path. Do not select a later group. */
+                /* Enabled sensors and party-map projectiles require
+                 * additional consequences. Do not select a later group. */
                 if (blocked) goto invalid;
                 /* GROUP.C F0189 removes the ActiveGroup on the party map.
                  * The native mirror must own this exact group and square

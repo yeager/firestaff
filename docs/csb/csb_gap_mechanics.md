@@ -116,7 +116,7 @@ group on that square. On the party map, F0165 skips the protected
 11×11 area and reclamation additionally requires the exact native
 ActiveGroup owner. F0189 retires that owner and its C29–C41 events.
 Unsupported first candidates fail closed. Possession drops and
-sensor or projectile interactions remain open.
+party-map projectile interactions remain open.
 
 F0165 stops examining a square when it encounters an enabled sensor.
 The native scan now continues with the next square rather than treating
@@ -164,3 +164,18 @@ It also rejects nested and cyclic variants of that record without
 advancing the RNG. The prior runtime fails the C09 case; the full local
 accumulator passes with the fix. Natural encounters and nested
 containers remain unverified.
+
+
+## CSB F0165 off-map group sharing a projectile square
+
+GROUP.C F0189 calls F0267 to remove the group. MOVESENS.C F0267:433
+calls F0266 for a group only on the party map. The native F0165
+reclamation now allows an off-map C14 on the candidate square, leaving
+the projectile and its C49 intact. Party-map projectiles and enabled
+sensors remain guarded.
+
+The original MINI pool-exhaustion fixture places a live C14 beside
+an eligible original C04. The previous guard prevents reclamation.
+The test checks the C14 survives off-map and the party-map case still
+fails closed. The full local accumulator passes. The fixture controls
+placement and does not establish a naturally occurring encounter.

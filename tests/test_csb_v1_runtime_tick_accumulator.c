@@ -29486,12 +29486,13 @@ static int test_original_f0165_group_reclaim(const char *path)
     /* 0: exhausted/reclaimable, 1: protected, 2: free slot,
      * 3: carried possession prevents reclamation; 4–6: party-map owner,
      * absent owner, and protected party vicinity respectively. */
-    for (int mode = 0; mode < 8; ++mode) {
+    for (int mode = 0; mode < 10; ++mode) {
         CSB_V1_RuntimeProfile p;
         struct DM1_Event_V1 event;
         int level = -1, x = -1, y = -1, sensor = -1;
         int gl = -1, gx = -1, gy = -1, group = -1;
         int blocked_group = -1, bx = -1, by = -1, moved_sensor = -1;
+        uint16_t shared_projectile=THING_NONE;
         int size, type;
         const uint8_t *r;
         memset(&d, 0, sizeof(d));
@@ -29516,7 +29517,8 @@ static int test_original_f0165_group_reclaim(const char *path)
         for (int l = 0; l < d.level_count && group < 0; ++l) {
             if ((mode < 4 && l == level) ||
                 (mode >= 4 && mode <= 6 && l != level) ||
-                (mode == 7 && l == level)) continue;
+                ((mode == 7 || mode == 8) && l == level) ||
+                (mode == 9 && l != level)) continue;
             for (int xx = 0; xx < d.level_widths[l] && group < 0; ++xx)
                 for (int yy = 0; yy < d.level_heights[l]; ++yy) {
                     int t = csb_v1_dungeon_get_first_thing(&d, l, xx, yy);
@@ -29609,12 +29611,48 @@ static int test_original_f0165_group_reclaim(const char *path)
         p.dungeon_handle = &d; p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
         p.current_level = level; p.party_x = -1; p.party_y = -1;
         p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 123;
-        if (mode >= 4 && mode <= 6) {
+        if ((mode >= 4 && mode <= 6) || mode == 9) {
             p.party_x = mode == 6 ? gx : x;
             p.party_y = mode == 6 ? gy : (y > 0 ? y - 1 : y + 1);
             if (mode != 5 && csb_v1_runtime_f0195_group_add_all_active_groups(&p) < 1)
                 goto fail_profile;
             p.csbwin_random_seed = 123;
+        }
+        if (mode == 8 || mode == 9) {
+            /* Off the party map F0189 removes only the C04. A C14 on
+             * the same square remains owned by its independent C49. */
+            struct ProjectileCreateInput_Compat input={0};
+            struct TimelineEvent_Compat first={0};
+            int slot=-1, cs;
+            uint8_t *pr;
+            shared_projectile=csb_v1_dungeon_f0166_get_unused_thing_pc34(
+                &d,THING_TYPE_PROJECTILE,NULL,NULL);
+            pr=(uint8_t *)csb_v1_dungeon_get_thing_record(
+                &d,shared_projectile,NULL,NULL,&cs);
+            if (!pr || cs<8 || shared_projectile==THING_NONE) goto fail_profile;
+            test_put_le16(pr,0,THING_ENDOFLIST);
+            if (csb_dungeon_move_thing_between_levels_default(
+                    shared_projectile,gl,-1,0,gl,gx,gy)) goto fail_profile;
+            input.category=PROJECTILE_CATEGORY_MAGICAL;
+            input.subtype=PROJECTILE_SUBTYPE_FIREBALL;
+            input.ownerKind=PROJECTILE_OWNER_CREATURE;
+            input.mapIndex=gl; input.mapX=gx; input.mapY=gy;
+            input.cell=(shared_projectile>>14)&3;
+            input.direction=1; input.kineticEnergy=80; input.attack=100;
+            input.stepEnergy=5; input.currentTick=(int)p.game_time;
+            input.associatedThing=0xff80;
+            if (!F0810_PROJECTILE_Create_Compat(&input,&p.projectiles,&slot,&first) ||
+                slot!=(shared_projectile&0x3ff)) goto fail_profile;
+            test_put_le16(pr,2,0xff80u); pr[4]=80; pr[5]=100;
+            queue_projectile_move_event(&p,&first);
+            for (int i=0;i<p.timeline_queue.eventCount;++i) {
+                int e=p.timeline_queue.timeline[i];
+                const struct DM1_Event_V1 *q=&p.timeline_queue.events[e];
+                if (q->type==DM1_EVENT_MOVE_PROJECTILE && q->priority==slot) {
+                    test_put_le16(pr,6,(uint16_t)e);
+                    break;
+                }
+            }
         }
         memset(&event, 0, sizeof(event));
         event.map_time = DM1_MAP_TIME_MAKE(level, p.game_time);
@@ -29633,11 +29671,17 @@ static int test_original_f0165_group_reclaim(const char *path)
                 if (type == THING_TYPE_GROUP) generated = 1;
                 t = test_get_le16(r, 0);
             }
-            if (found != (mode == 0 || mode == 4 || mode == 7) ||
-                generated != (mode == 0 || mode == 2 || mode == 4 || mode == 7) ||
+            if (found != (mode == 0 || mode == 4 || mode == 7 || mode == 8) ||
+                generated != (mode == 0 || mode == 2 || mode == 4 || mode == 7 || mode == 8) ||
                 (csb_v1_dungeon_get_first_thing(&d, gl, gx, gy) == group) !=
-                    (mode != 0 && mode != 4 && mode != 7))
+                    (mode != 0 && mode != 4 && mode != 7 && mode != 8))
                 goto fail_profile;
+            if (mode == 8 && (csb_v1_dungeon_get_first_thing(&d,gl,gx,gy)!=shared_projectile ||
+                p.projectiles.count!=1 ||
+                count_queued_event_type(&p,DM1_EVENT_MOVE_PROJECTILE)!=1)) goto fail_profile;
+            if (mode == 9 && (csb_v1_dungeon_get_first_thing(&d,gl,gx,gy)!=group ||
+                p.projectiles.count!=1 ||
+                count_queued_event_type(&p,DM1_EVENT_MOVE_PROJECTILE)!=1)) goto fail_profile;
             if (mode == 7 &&
                 csb_v1_dungeon_get_first_thing(&d, gl, bx, by) != moved_sensor)
                 goto fail_profile;

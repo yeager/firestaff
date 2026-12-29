@@ -22514,3 +22514,18 @@ Software GL gave 0.274/0.194 and 0.570/0.320. The test disables
 specular, rough diffuse and bloom to isolate the painted tint. Natural
 turns, transitions between source squares and sustained GPU cost remain
 unmeasured.
+
+
+## CSB F0165 off-map group sharing a projectile square
+
+GROUP.C F0189 calls F0267 to remove the group. MOVESENS.C F0267:433
+calls F0266 for a group only on the party map. The native F0165
+reclamation now allows an off-map C14 on the candidate square, leaving
+the projectile and its C49 intact. Party-map projectiles and enabled
+sensors remain guarded.
+
+The original MINI pool-exhaustion fixture places a live C14 beside
+an eligible original C04. The previous guard prevents reclamation.
+The test checks the C14 survives off-map and the party-map case still
+fails closed. The full local accumulator passes. The fixture controls
+placement and does not establish a naturally occurring encounter.

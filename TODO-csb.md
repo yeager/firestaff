@@ -5550,3 +5550,10 @@ temporal stability or sustained GPU cost.
 Review G078/G079 tint during natural turns and transitions between source
 squares. The controlled translation check covers only lateral and
 forward motion. Sustained GPU cost remains unmeasured.
+
+
+## CSB F0165 remaining projectile interactions
+
+Off-map group reclamation preserves an independent C14 on the same
+square. Party-map C14 impacts during F0189 removal and natural
+generator exhaustion remain open.
