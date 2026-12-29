@@ -298,9 +298,25 @@ python3 -B tools/bob/export_dm1_elven_garment.py \
     --output src/engine/dm1_modern_elven_garment_mesh.inc
 ```
 
+## PC34 G523 and G518 torso garments
+
+[The garment source](dm1_garment.pipe) uses native icons 67 and 68
+for the grey robe and its gold-trimmed variant, and 75 and 76 for
+the checked sleeves of the two Aketons. See ReDMCSB `DUNGEON.C`
+G0237 lines 155, 157, 182 and 184. Sleeve returns, the depth of the
+neck, and the folds over the leather band are inferred. Both exports
+use box projection for the CPU and GL weave and ring shaders. The
+leather band and collar use independent finishes.
+
+```sh
+python3 -B tools/bob/export_dm1_garments.py \
+    --work-dir .codex-scratch/garments \
+    --output-dir src/engine
+```
+
 ## PC34 G518 mail
 
-The shared CSB mail Aketon is a torso garment with sleeves. It also
+The DM1 mail Aketon is a torso garment with sleeves. It also
 fits Flamebain, which has the same 0x0408 equipment mask. The 0x0410
 leg slot and 0x0420 foot slot use separate folded leggings and paired
 stockings. Their shapes and the dark edge binding interpret the common

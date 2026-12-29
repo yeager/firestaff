@@ -83614,10 +83614,7 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_jeweled_crown.c
     src/csb_gpu/csb_v22_gl_golden_halter.c
     src/csb_gpu/csb_v22_gl_jeweled_crown.c
-    src/engine/dm1_modern_woven_robe.c
-    src/csb_gpu/csb_v22_gl_woven_robe.c
-    src/engine/dm1_modern_mail_aketon.c
-    src/csb_gpu/csb_v22_gl_mail_aketon.c
+    src/engine/dm1_modern_garments.c
     src/engine/dm1_modern_iron_helmet.c
     src/csb_gpu/csb_v22_gl_wooden_shield.c
     src/csb_gpu/csb_v22_gl_closed_helmet.c

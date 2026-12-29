@@ -82,7 +82,7 @@ static inline int dm1_modern_blue_garment_icon(unsigned subtype)
 
 static inline int dm1_modern_woven_surface(unsigned subtype,unsigned material)
 {
-    return subtype==5u||subtype==7u||subtype==10u||dm1_modern_folded_robe_icon(subtype)>=0||
+    return ((subtype==5u||subtype==7u)&&material==0)||subtype==10u||dm1_modern_folded_robe_icon(subtype)>=0||
            (dm1_modern_blue_garment_icon(subtype)>=0&&material<2)||
            (dm1_modern_elven_garment_icon(subtype)>=0&&material==0);
 }
