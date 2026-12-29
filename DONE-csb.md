@@ -11782,6 +11782,43 @@ each driver. The fixed camera at (22,20) south shares a square with
 group `1052`. This crowded view does not establish a natural approach,
 motion, flight height or frame rate.
 
+## CSB Modern G642 Muncher attack
+
+ReDMCSB `DUNVIEW.C` G0219:1644 and F0115:5321–5346 select G642
+at delta two with the attack bit set. `DUNGEON.C` G0243:711 and
+F0115:5465–5468 allow reflection. Both editions decode 48 by 48
+pixels with FNV-1a `2d464164`. The three mouths distinguish the
+CSB creature from DM1's Giant Wasp.
+
+The CSB Bob model raises the left mouth four rows above the right
+before reflection. The red brow follows the central bite. A red stripe
+wraps around the extended tail and ends above three upturned barbs.
+A local triangle check found all 37 teeth in contact with both the
+gums and the corresponding heads. All 73 parts form one connected
+group. Reshaping the tail removed its detected self-crossing.
+
+The unlit projection matches all 100 ivory samples, up from 23.
+Each raised mouth accounts for 28 and the central bite for 44.
+The four yellow horn samples match, up from zero. Red matches rose
+from 45 to 89 of 131. Silhouette intersection over union rose from
+759/931 to 827/905. Both palette masks are `8939`. The original-media
+probe checks the teeth, horns, red coverage and silhouette.
+
+Bob 1.3.1 reported seven watertight attack material groups. Repeating
+`tools/csb_models/export_muncher.py` reproduced 3,561 vertices
+and 6,842 triangles. GCC and Clang agreed on all four C17 vertex
+packets. G639–641 stayed byte-identical. Both editions passed
+the original-media, MINI wall and wide GL checks with default and
+software rendering.
+
+A fixed 3840 × 2160 check used the original MINI map 8 group
+`1052` at (22,20) and F0093 sets 0 and 2. The camera faced south
+from the same square. The check set attack aspect `0x80` and then
+`0xc0` on all four members in memory. The taller mouth changed sides.
+E and J frames matched in both orientations within each driver.
+The mouths overlap in this crowded view. Motion, depth and natural
+encounters need further comparison.
+
 ## CSB Modern G641 Muncher rear view
 
 ReDMCSB DUNGEON.C G0243:711 gives C17 GraphicInfo 0xF23D.
