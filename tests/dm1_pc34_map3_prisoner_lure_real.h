@@ -983,8 +983,14 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
        unsigned mana=s->world.party.champions[1].mana.current;
        if(dm1prisoner_pocket_vi_doses>=2||
           poisonEvents!=s->world.lifecycle.champions[1].poisonEventCount||
-          !poisonEvents||due<=s->world.gameTick+1||
-          s->world.things->potions[21].type!=20||mana<4||
+          !poisonEvents)
+        PRISONER_COMBAT_FAIL("normal recovery trapped: pocket dose limit or C75 census");
+       fprintf(stderr,"PRISONER pocket Vi gate doses%d C75count%d due%u HP%u mana%u flaskType%d cooldown%u T%u\n",
+        dm1prisoner_pocket_vi_doses,poisonEvents,due,hp,mana,s->world.things->potions[21].type,
+        s->actionDisabledTicks[1],s->world.gameTick);
+       if(due<=s->world.gameTick+1)
+        PRISONER_COMBAT_FAIL("normal recovery trapped: C75 due before Vi can finish");
+       if(s->world.things->potions[21].type!=20||mana<4||
           M11_GameView_GetSkillLevel(s,1,13)<2||
           !dm1prisoner_emergency_iaido_vi(s,fb,due)||
           s->world.things->potions[21].type!=14||

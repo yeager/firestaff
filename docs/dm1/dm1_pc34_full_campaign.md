@@ -157,5 +157,9 @@ adjacent attacker instead of turning to prepare for another group.
 The existing checked idle observed each tick. The party survived both
 previous stops and reached T27992 at (1,18,E) with HP 64/19/48. The test
 still failed. No safe exit was available and the emergency Vi guard
-rejected recovery with one poison event pending. The log does not isolate
-which guard condition failed. Map4 remains unverified in this replay.
+rejected recovery with one poison event pending. A diagnostic replay
+matched the first 7,537 log lines. At T27992 the next C75 was due at
+T27993, exactly one tick away. IAIDO had 17 mana, an empty flask (type 20)
+was available and neither emergency dose had been used. The existing
+guard requires more than one tick before poison to finish the cast.
+Map4 remains unverified in this replay.
