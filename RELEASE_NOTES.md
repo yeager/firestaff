@@ -265,6 +265,7 @@
 - CSB Modern Giant Scorpions hold one open claw above the other both in profile and when facing the party. From behind, their pincers spread wide and the tail bends to the left. When they attack, both pincers open vertically and the sting sweeps to either side above the gold and blue shell. Curved ridges and small pits now break up the glare on the shell and claws.
 - CSB Modern keeps the Black Flame below the ceiling and shows red embers under dark, branching flames.
 - In CSB Modern the Water Elemental fits in one square and rises from a low blue pool into a wave with white spray. Light catches the ripples and the crest.
+  The attack now exposes five rising water jets above the pool.
 - In CSB Modern the Grey Lord faces the party with open hands, blue eyes, a white beard and a gold-trimmed grey robe.
 - CSB Modern Gigglers now have blue arms, green legs and a brown face with wide eyes and a red tongue. Facing the party, they raise one hand and tuck a knee under their chin. In profile, they extend one wrist and kick the free heel back. From behind, the raised fingers spread above the ear and the planted foot turns outward.
 - CSB Modern Screamers have brown roots and a yellow collar under a mottled green crown. Their roots stay clear of neighbors and sweep to either side during attacks.

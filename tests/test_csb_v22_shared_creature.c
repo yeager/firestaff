@@ -789,6 +789,7 @@ int main(void)
                     const float half = attack ? 42.5f*unit : 0.49f;
                     float left = 0, right = 0, low = 1, high = 0;
                     int dark = 0;
+                    float pool = 0;
                     assert(count == 16110);
                     for (int i = 0; i < count; ++i) {
                         const float *v = vertices + i*8;
@@ -796,6 +797,9 @@ int main(void)
                         right = fmaxf(right, v[0]);
                         low = fminf(low, v[1]);
                         high = fmaxf(high, v[1]);
+                        if (attack && i < 1782) pool = fmaxf(pool, v[1]);
+                        if (attack && i%3 == 0 && (i < 1782 || (i >= 8802 && i < 10542)))
+                            check_face_normal(v);
                         assert(fabsf(v[2]) < (attack ? 0.48f : 0.29f));
                         assert((int)(v[3]*4) == (int)(vertices[(i-i%3)*8+3]*4));
                         if (v[3] > 0.75f && v[4] > 0.5f) {
@@ -803,6 +807,9 @@ int main(void)
                             ++dark;
                         }
                     }
+                    /* G652. The five jets above the wash must remain
+                     * visible past the middle of the 80-row surge. */
+                    if (attack) assert(pool > 43*unit && pool < 46*unit);
                     assert(dark == (attack ? 480 : 0));
                     assert(low == 0 && fabsf(high-(attack ? 80 : 26)*unit) < 0.0001f);
                     assert(fabsf(left + half) < 0.0001f && fabsf(right - half) < 0.0001f);

@@ -4408,7 +4408,8 @@ emulator frames. Check how the new highlights behave as the party
 approaches and turns. Both editions passed adjacent views of the six
 placed groups and controlled poses for group `0x102e` at (5,25).
 Those checks set the camera directly and selected the attack bit
-for the rising wave.
+for the rising wave. Check the newly exposed streams and their
+junction with the pool while the attack starts and ends.
 
 ## V2.2 live Oitu and wall occlusion verification
 

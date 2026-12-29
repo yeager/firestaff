@@ -1077,7 +1077,7 @@ static void grey_lord_vertex(unsigned index, float *out, float *nx, float *ny, f
  * of dark splashes at the foot of the column, near (14,62) and
  * (70,63). Reuse the two low drops hidden behind the column. */
 static void water_vertex(const DM1ModernCreatureVertex *v, unsigned index,
-                         int attack, float *out, float *nx, float *ny)
+                         int attack, float *out, float *nx, float *ny, float *nz)
 {
     const float unit = 0.9f/82;
     const int left = index >= 1939 && index < 1981;
@@ -1087,6 +1087,33 @@ static void water_vertex(const DM1ModernCreatureVertex *v, unsigned index,
         float edge = fmaxf(0, fabsf(out[0])-0.24f);
         out[1] += edge*edge;
         *nx -= 2*copysignf(edge, out[0])*(*ny);
+    }
+    if (attack && index < 299) {
+        /* G652. The five rising jets emerge from a low pool. Taper
+         * the shared Bob body_pool above its wash and draw the front
+         * back behind the curving streams. Keep the floor fixed. */
+        const float h = fmaxf(0, out[1]/unit-8);
+        const float x = 1-0.18f*(h/54), z = 1-0.55f*(h/54);
+        if (h > 0) {
+            *nx /= x;
+            *nz /= z;
+            *ny = (*ny + (0.18f*out[0]*(*nx)+0.55f*out[2]*(*nz))/(54*unit))/0.69f;
+            out[0] *= x;
+            out[2] *= z;
+            out[1] = (8+0.69f*h)*unit;
+        }
+    }
+    if (attack && index >= 1513 && index < 1813) {
+        /* G652. The five jets share a root and separate toward
+         * uneven tips. The tallest is left of centre, followed by
+         * the broader pair in columns 18..28 and 48..52. */
+        static const float shift[] = {-2, -4, 0, -4, -2};
+        float h = fmaxf(0, out[1]/unit - 35);
+        if (h > 0) {
+            float bend = shift[(index-1513)/60]/40;
+            out[0] += h*bend*unit;
+            *ny -= bend*(*nx);
+        }
     }
     const int splash = attack && (left || right);
     if (splash) {
@@ -2737,7 +2764,7 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             /* Preserve the shallow fan and round column in depth. */
             out[2] *= stretch;
             nz /= stretch;
-            water_vertex(v, index, attack, out, &nx, &ny);
+            water_vertex(v, index, attack, out, &nx, &ny, &nz);
         }
         if (type == 26) grey_lord_vertex(index, out, &nx, &ny, nz);
         if (casting) {
@@ -2901,7 +2928,9 @@ static uint8_t water_ink(int material, float u, float v)
     v = 2*v - (surge ? 0.0f : 1.0f);
     float wave = water_wave(u, v, NULL);
     if (wave > 0.98f) return 15;
-    if (material == 1) return wave < -0.5f ? 9 : 14;
+    /* The exposed G652 crests have darker channels between the
+     * bright streams. Use map ink 9 there without changing G651. */
+    if (material == 1) return wave < (surge ? -0.20f : -0.5f) ? 9 : 14;
     if (wave > (surge ? 0.55f : 0.76f)) return 14;
     return wave > (material == 2 ? 0.22f : -0.11f) ? 9 : 10;
 }

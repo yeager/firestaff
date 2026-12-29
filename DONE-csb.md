@@ -12341,6 +12341,29 @@ dungeon pose gives front/side/back/attack deltas of
 restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior, exact wall occlusion or matched emulator parity.
+## CSB Modern G652 Water Elemental surge
+
+A local GPT-6.3 Astra comparison of F31 and the actual map 6
+viewport identified the raised centre hiding the streams. The CSB
+adapter now lowers the Bob pool above its hem, bends the five jets
+toward the asymmetric G652 tips and uses more of ink 9 between
+the exposed bright currents. ReDMCSB DUNVIEW.C G0219:1647 and
+F0115:5321–5346,5465–5468 give two poses and an independent
+reflection. F0093 sets 4 and 5 still own both blue currents.
+
+F31E/J attack silhouette overlap increased from 3,436/4,334 to
+3,469/4,252 (79.3% to 81.6%). The resting G651 remained 1,182/1,428.
+Both fitted poses passed strict Bob checks on all 36 parts and 5,370
+triangles. GCC and Clang checked C20 geometry. A separate motion
+sweep checked finite positions, unit normals and UV stability in 384
+packets spanning all directions, states and 32 ticks.
+
+Software GL at 640×400 from MINI map 6 (5,24,S) matched between
+editions on group 0x102e in the saved pose and four controlled poses.
+The attacks changed 34,243 and 34,365 pixels. Rest geometry stayed
+fixed. Two pixels in each resting capture changed by at most two blue
+levels. A naturally triggered attack remains unverified.
+
 ## CSB Modern Water Elemental scale, direction and spray
 
 The shared Bob builder normalizes each pose by height. The CSB adapter
