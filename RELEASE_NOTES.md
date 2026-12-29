@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern removes circular camera-fill shadows from walls while retaining local torch shadows.
+- CSB Modern avoids submitting zero-area actor triangles and records provisional figure quality reviews.
+
 - CSB Modern spreads the Giggler’s raised fingers and lowers its jaw
   to show the curling red tongue from the original front view.
 

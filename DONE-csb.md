@@ -24351,3 +24351,19 @@ the wall and decal unchanged. A moved local torch still casts a moving
 shadow on both, and creature intershadows remain visible. The test uses
 controlled original corridor geometry and does not establish exact
 physical shadow silhouettes for every creature.
+
+
+## CSB Modern provisional figure review
+
+Controlled F31E viewport captures and local source views were reviewed for
+C00–C26. The [baseline](docs/CSB_MODERN_FIGURE_BASELINE.md) records the
+weighted results, per-criterion notes and private evidence hashes. The
+F31 reference is absent for C05 and C25 and limited to the front for C26.
+The F31E/J Modern GL and wide GL tests passed with the updated shadow path.
+These reviews cover one controlled light and do not establish final
+photorealism or natural gameplay parity.
+
+The [Zytaz](docs/csb/TRIPO_ZYTAZ_REVIEW.md) and
+[Grey Lord](docs/csb/TRIPO_GREY_LORD_REVIEW.md) Tripo exports were
+inspected in Blender. Both lacked armatures and exceeded the runtime
+geometry budget. Their blocky surfaces were rejected.

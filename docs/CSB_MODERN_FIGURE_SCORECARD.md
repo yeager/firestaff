@@ -98,6 +98,12 @@ the source inventory where available. Confirm each actual source view and
 capture before rating it. An unillustrated figure may receive other visual
 scores, but its reference score remains unknown and its total incomplete.
 
+The [controlled viewport baseline](CSB_MODERN_FIGURE_BASELINE.md) records
+provisional visual ratings for all 27 figures. The review records include
+hashes for the private contact sheets. Supply their directory with
+`--evidence-dir` to validate the records. Set `provisional` to true while
+the review lacks the required lighting or gameplay coverage.
+
 The report shows earned points as a lower bound while review is incomplete.
 Only fully scored figures with exact full credit can display 100. Evidence
 existence and hashes do not verify its content or the reviewer’s judgment.

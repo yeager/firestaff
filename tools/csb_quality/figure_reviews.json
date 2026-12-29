@@ -1,0 +1,1043 @@
+{
+  "0": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-00.png": "c86fa36976b3bb0e914bff10990136a9819dcbe8a65114344d733f82e08c076a"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "Claws and tail read clearly, but joint transitions are angular.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The raised tail and pincers match broadly, with thicker limbs.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Shell color bands are strong and highlights remain broad.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The segmented form has volume but a painted finish.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "1": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-00.png": "c86fa36976b3bb0e914bff10990136a9819dcbe8a65114344d733f82e08c076a"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The horns and mouth read clearly while the body has coarse lumps.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "Front and attack retain the open mouth and raised hands.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "Bright green patches dominate the surface response.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The body looks painted and lacks convincing wet translucency.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "2": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-00.png": "c86fa36976b3bb0e914bff10990136a9819dcbe8a65114344d733f82e08c076a"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The eyes and raised fingers are distinct, with simple body forms.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The three available views retain the pose and limb colors.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "Blue and green surfaces lack convincing natural variation.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The creature reads as a stylized figure.",
+      "evidence": [
+        "csb-review-00.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "3": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-03.png": "fec1b829d2059ea7ab29c3b2578c05d11441fb8f18c66a050179b72520437f6c"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The eye and wings are legible, with simplified membranes.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The front and attack preserve the eye and curved sting.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "The wing surfaces have broad flat color regions.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The eye has volume but the appendages look graphic.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "4": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-03.png": "fec1b829d2059ea7ab29c3b2578c05d11441fb8f18c66a050179b72520437f6c"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "The muzzle and teeth are distinct, with limited fur structure.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The body and attack flame follow the source silhouette broadly.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Dark fur has broad ridges and sparse highlights.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The body reads as a quadruped but its coat looks stylized.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "5": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "unillustrated",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-03.png": "fec1b829d2059ea7ab29c3b2578c05d11441fb8f18c66a050179b72520437f6c"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The shell and limbs are identifiable, with sparse small features.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "reference": null,
+    "material": {
+      "score": 2,
+      "notes": "The shell has broad bands and little fine surface variation.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The body remains visibly faceted.",
+      "evidence": [
+        "csb-review-03.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "6": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-06.png": "ef88fdebdf20984b0ad74c6c6f09446b31075c018a81dafe44d96bc6562eec14"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The canopy and roots read clearly but individual leaves are repetitive.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "Front and attack retain the canopy and root outline.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "The canopy has strong repeated color patches.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The trunk has volume but the foliage looks painted.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "7": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-06.png": "ef88fdebdf20984b0ad74c6c6f09446b31075c018a81dafe44d96bc6562eec14"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "Individual stones read clearly, with little chipped edge detail.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The low pile and attack tendrils broadly match the available views.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Stone grain is visible but repeats across rounded forms.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The pile has contact and volume with simplified stone shapes.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "8": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-06.png": "ef88fdebdf20984b0ad74c6c6f09446b31075c018a81dafe44d96bc6562eec14"
+    },
+    "detail": {
+      "score": 1,
+      "notes": "The idle specks and attack shape are sparse.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The low idle patch and raised attack match the two source aspects.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "The graphic marks provide little physical surface response.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The effect reads as a graphic rather than a physical volume.",
+      "evidence": [
+        "csb-review-06.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "9": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-09.png": "918613476976ac374b38e29c56d109704103aba7080db6f70c795a0b8f648805"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "Muscle groups and hands are visible with soft transitions.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The crossed arms and broad body match the available views.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Stone relief is apparent but surface variation is limited.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The figure has convincing volume at gameplay scale.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "10": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-09.png": "918613476976ac374b38e29c56d109704103aba7080db6f70c795a0b8f648805"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "The banded limbs and raised attack arms are readable.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The walk and rear views broadly preserve the source proportions.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Cloth bands show relief but read as repeated strips.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The figure has clear volume with overly uniform wrapping.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "11": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-09.png": "918613476976ac374b38e29c56d109704103aba7080db6f70c795a0b8f648805"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "Flame tongues are distinct with sharply cut edges.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The idle and attack retain the branching flame outline.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "The emissive colors dominate with little layered light response.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The effect remains graphic at the controlled viewing distance.",
+      "evidence": [
+        "csb-review-09.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "12": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-12.png": "f2f6a9a1ef0002cdff04f43c871c535ffc1883bb15c10e9e8e0dfda15c2b5b95"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "Ribs, skull and weapons are distinct with thin joints.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The four poses retain the shield and sword silhouette.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Bone and metal read separately with broad highlights.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The skeleton has clear volume but simplified bone surfaces.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "13": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-12.png": "f2f6a9a1ef0002cdff04f43c871c535ffc1883bb15c10e9e8e0dfda15c2b5b95"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The head, coils and wings are distinct with angular transitions.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The available coils and wing poses retain the broad source outline.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "Wing and body colors remain strongly banded.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The serpent reads as a stylized colored form.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "14": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-12.png": "f2f6a9a1ef0002cdff04f43c871c535ffc1883bb15c10e9e8e0dfda15c2b5b95"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The hood and hands are legible with simple cloth folds.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The hooded silhouette and attack effect follow the source broadly.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Cloth has broad shading and limited fine weave.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The robe has volume but little natural fabric detail.",
+      "evidence": [
+        "csb-review-12.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "15": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-15.png": "232a6f86b322b94c42832e14d5804c2516d08bc9131f660acafc91835a97d456"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "Body segments and the circular mouth are distinct.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The curled body and open mouth follow all four views broadly.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "The segments have repeated shading with limited fine skin detail.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The worm has convincing mass with a stylized surface.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "16": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-15.png": "232a6f86b322b94c42832e14d5804c2516d08bc9131f660acafc91835a97d456"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The eyes and club are clear, with simple limb joints.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The upright stance, side stride and raised club follow the source broadly.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "Yellow shell colors have limited natural variation.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The hard segmented limbs look graphic.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "17": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-15.png": "232a6f86b322b94c42832e14d5804c2516d08bc9131f660acafc91835a97d456"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The mouths and thin body are distinct with sparse anatomy.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The multiple mouths and curved body broadly match the source.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "Red surfaces show little material variation.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The creature reads as a graphic shape.",
+      "evidence": [
+        "csb-review-15.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "18": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-18.png": "fe8990e2714a9518da2f43f5f874f98ada31fc19274f1763090f1e3a83533f21"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "The plates, visor and weapons are recognizable with visible edges.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The four poses retain the armor and weapon positions broadly.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "material": {
+      "score": 3,
+      "notes": "Metal highlights and roughness differences are apparent in the controlled light.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "Metal has volume but some highlights look overly sharp.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "19": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-18.png": "fe8990e2714a9518da2f43f5f874f98ada31fc19274f1763090f1e3a83533f21"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The eye is distinct, but the shroud appears as separated specks.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "Front, side and attack are recognizable, with no usable rear source.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "The shroud has little continuous material response.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The shroud looks stippled and lacks convincing depth.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "20": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-18.png": "fe8990e2714a9518da2f43f5f874f98ada31fc19274f1763090f1e3a83533f21"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The water mound and attack splash are identifiable.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The low mound and raised splash match the two available views broadly.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "material": {
+      "score": 1,
+      "notes": "The bright colored bands do not convey convincing water response.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The surface looks painted rather than translucent.",
+      "evidence": [
+        "csb-review-18.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "21": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-21.png": "1af86c493e002ddbc02458fa1e8f75a49c652b1e30bc4b811471c1c93023d5a9"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "Long limbs and eyes are clear, with simple joint forms.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The four views preserve the wide-legged outline broadly.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "The shell has broad highlights and limited fine surface variation.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The smooth body looks plastic.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "22": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-21.png": "1af86c493e002ddbc02458fa1e8f75a49c652b1e30bc4b811471c1c93023d5a9"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "The horns, armor and tail are distinct with simple seams.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The coiled body and raised hands follow the four source poses broadly.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Armor and skin have distinct colors but limited surface variation.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The figure has volume with a stylized tail.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "23": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-21.png": "1af86c493e002ddbc02458fa1e8f75a49c652b1e30bc4b811471c1c93023d5a9"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The robe and face are clear but the trim is angular.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "reference": {
+      "score": 2,
+      "notes": "The front and side are recognizable, while the rear is nearly black.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Dark folds show broad shading with little fine cloth detail.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The figure has a rigid, graphic finish.",
+      "evidence": [
+        "csb-review-21.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "24": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "available",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-24.png": "b4e2d197cadea61633822bee18126490f84f3b8ba07abec21082e2a0525bc887"
+    },
+    "detail": {
+      "score": 3,
+      "notes": "The jaws, claws and tail are distinct. The side eye and curled tail improved, with abrupt surfaces remaining.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The four poses retain the heavy body and open attack jaw. The G666 profile still differs around the wrist.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "The scales read as repeated relief under the controlled light.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "photoreal": {
+      "score": 2,
+      "notes": "The dragon has mass but still looks stylized.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "25": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "unillustrated",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-24.png": "b4e2d197cadea61633822bee18126490f84f3b8ba07abec21082e2a0525bc887"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The robe and face are authored with broad forms.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "reference": null,
+    "material": {
+      "score": 1,
+      "notes": "The robe has broad shading with little fine weave.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The figure lacks convincing facial and fabric detail.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  },
+  "26": {
+    "reviewer": "Codex controlled viewport review",
+    "date": "2026-12-29",
+    "provisional": true,
+    "reference_availability": "partial",
+    "reviewed_geometry_revision": "f08ed80678",
+    "evidence_sha256": {
+      "csb-review-24.png": "b4e2d197cadea61633822bee18126490f84f3b8ba07abec21082e2a0525bc887"
+    },
+    "detail": {
+      "score": 2,
+      "notes": "The robe, hands and trim are legible with simple folds.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "reference": {
+      "score": 3,
+      "notes": "The front resembles the sole native view, with other directions inferred.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "material": {
+      "score": 2,
+      "notes": "Cloth and trim have separate broad responses.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "photoreal": {
+      "score": 1,
+      "notes": "The face and fabric remain stylized.",
+      "evidence": [
+        "csb-review-24.png"
+      ]
+    },
+    "reviewed_render_revision": "fc95b5f3dd"
+  }
+}

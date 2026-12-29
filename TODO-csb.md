@@ -5819,9 +5819,9 @@ sensors with the original runtime. The controlled F31E/J tests cover
 F0276 bypass on both ends of a single linked-group move.
 ## CSB Modern four-view creature review
 
-Review every creature against its available original front, profile, rear
-and attack graphics. Record missing source aspects and inferred geometry.
-Check the material under the active map palette, in motion and at 4K.
-Prioritize Skeleton, Stone Golem and Lord Order identity and the remaining
-Bob-only paths. Track coverage and evidence in
+Complete the provisional four-pose review in
+[the figure baseline](docs/CSB_MODERN_FIGURE_BASELINE.md). Check each
+material under multiple lights and active map palettes, in motion and at 4K.
+Review natural encounters and inferred views. C05 and C25 lack native F31
+references and C26 has only a front view. Track the source coverage in
 [Modern creature references](docs/csb/MODERN_CREATURE_REFERENCES.md).
