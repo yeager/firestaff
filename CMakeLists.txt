@@ -84430,6 +84430,14 @@ if(BUILD_TESTING)
         target_compile_options(test_csb_v22_creature_locomotion PRIVATE -UNDEBUG)
     endif()
     add_test(NAME csb_v22_creature_locomotion COMMAND test_csb_v22_creature_locomotion)
+
+    add_executable(test_csb_v22_locomotion_transaction
+        tests/test_csb_v22_locomotion_transaction.c
+        src/csb/csb_v22_creature_locomotion.c)
+    target_include_directories(test_csb_v22_locomotion_transaction PRIVATE include)
+    target_link_libraries(test_csb_v22_locomotion_transaction PRIVATE firestaff_m10)
+    add_test(NAME csb_v22_locomotion_transaction
+        COMMAND test_csb_v22_locomotion_transaction)
 endif()
 
 if(BUILD_TESTING AND CSB_V2_SOURCES)
