@@ -3,7 +3,9 @@
 Heads use the native mesh's normalized Y-up coordinates. Named part ranges
 are half-open and refer to the assembled Bob rest pose, not source GLB IDs.
 """
-from math import dist
+from hashlib import sha256
+from math import cos, dist, pi, sin
+from struct import pack
 
 
 class Rig:
@@ -225,14 +227,24 @@ def robes(r):
                                (2695,2737,2779,elbow), (2779,3122,3465,hand),
                                (3465,3505,3545,elbow), (3723,3793,3863,arm)])
             r.bind(3545, 3723, neck)
-            r.bind(3863, 4055, chest)
-        elif k == 23:
-            paired(r, side, [(1604,1734,1864,arm), (1864,1898,1932,elbow)])
             if not side:
-                r.bind(1932, 2102, hand)
+                magic = r.add("Spell", chest, r.center(3863, 3959))
+                r.bind(3863, 4055, magic)
+        elif k == 23:
+            start = 1604+130*side
+            r.bind(start, start+49, elbow)
+            r.bind(start+49, start+130, arm)
+            r.bind(1864+34*side, 1898+34*side, elbow)
+            # Each torn hem strip has two mirrored 24-point halves.
+            for a in range(644,1604,48):
+                first = a+24*(1-side)
+                fringe = r.add(f"Fray{(a-644)//48+1}"+suffix, robe, r.center(first,first+6))
+                r.bind(first,first+24,fringe)
+            if not side:
+                r.bind(1964, 2102, hand)
             else:
                 r.bind(1898, 1932, hand)
-                r.bind(1780, 1864, elbow)
+                r.bind(1932, 1964, elbow)
             r.bind(2396, 2782, neck)
         else:
             hands, sleeves, cuffs = ((1435,3537,3709) if k == 25 else (1778,2767,2939))
@@ -448,14 +460,21 @@ def coils(r):
             (162,346,1628,1904,1058,1196), (346,538,1904,2192,1196,1340),
             (538,738,2192,2492,1484,1550), (738,930,2492,2780,1340,1484),
             (930,1058,2780,2972,1550,1628)]):
-        coil = r.add(f"Coil{n+1}", core, r.center(a, a+8))
-        trail = r.add(f"Trail{n+1}", coil, r.center(a+(b-a)//16*8, a+(b-a)//16*8+8))
-        for i in range(a, b):
-            r.blend(i, coil, trail, ((i-a)//8*8/(b-a)-.39)/.22)
-        for i in range(sparks, end):
-            r.blend(i, coil, trail, ((i-sparks)//12*12/(end-sparks)-.39)/.22)
-        for i in range(extra, stop):
-            r.blend(i, coil, trail, (1.1-r.points[i][1])/.5)
+        rings = (b-a)//8
+        pieces = r.chain(f"Coil{n+1}", core, [r.center(i,i+8) for i in range(a,b,32)])
+        for ring in range(rings):
+            j = min(ring//4,len(pieces)-2)
+            for start, width in [(a,8), (sparks,12)]:
+                for i in range(start+ring*width,start+(ring+1)*width):
+                    r.blend(i,pieces[j],pieces[j+1],ring/4-j)
+        if n in (2,4):
+            fork = r.add(f"Fork{n+1}",pieces[-2],r.center(extra,extra+6))
+            r.bind(extra,stop,fork)
+        else:
+            for i in range(extra,stop):
+                t = (i-extra)//6/4
+                j = min(int(t),len(pieces)-2)
+                r.blend(i,pieces[j],pieces[j+1],t-j)
 
 
 def water(r):
@@ -463,6 +482,19 @@ def water(r):
     crest = r.add("Crest", pool, (0, .78, 0))
     r.bind(0, 649, pool)
     r.bind(649, 2809, crest)
+    for i in range(299):
+        r.blend(i, pool, crest, (r.points[i][1]-.49)/.29)
+    # Ten washes flatten into the pool. Twelve crest ridges each
+    # carry the narrow foam strip at the same azimuth.
+    for n, a in enumerate(range(299, 649, 35)):
+        r.bind(a,a+35,r.add(f"Wash.{n+1}",pool,r.center(a,a+7)))
+    for n, a in enumerate(range(649, 1513, 72)):
+        root = r.add(f"Wave.{n+1}",pool,r.center(a,a+8))
+        lip = r.add(f"Lip.{n+1}",root,r.center(a+32,a+40))
+        r.bind(a,a+32,root)
+        r.bind(a+32,a+72,lip)
+        foam = 2233+36*((0,8,4)[n//4]+n%4)
+        r.bind(foam,foam+36,lip)
     for n, start in enumerate(range(1513, 1813, 60)):
         spout = r.add(f"Spout{n+1}", crest, r.center(start, start+6))
         r.bind(start, start+60, spout)
@@ -471,26 +503,122 @@ def water(r):
     for n, start in enumerate(range(1813, 2191, 42)):
         drop = r.add(f"Drop{n+1}", crest, r.center(start, start+42))
         r.bind(start, start+42, drop)
+    for n, a in enumerate(range(2665,2809,12)):
+        r.bind(a,a+12,r.add(f"Spray.{n+1}",crest,r.center(a,a+12)))
 
 
-def vertical(r):
-    # These forms deform in courses. Keep the floor fixed and give the
-    # upper sections separate controls instead of invented limbs.
-    names, heights = {
-        6: (("Roots", "Trunk", "Stalks", "Crown"), (.1, .49, .88, 1.32)),
-        7: (("Foundation", "Stones", "Cap"), (.1, .55, 1.14)),
-        11: (("Coals", "Flame", "Forks", "Tips"), (.08, .42, .83, 1.35)),
-    }[r.kind]
-    bones = []
-    for name, height in zip(names, heights):
-        bones.append(r.add(name, bones[-1] if bones else 0, (0, height, 0)))
-    for i in range(len(r.points)):
-        r.limb(i, bones)
+def screamer(r):
+    # G603/G604. The two five-root fans turn in opposite directions.
+    # Each rootlet trails the main root and has its own attachment.
+    trunk = r.add("Trunk", 0, (0, .39, 0))
+    crown = r.add("Crown", trunk, (0, 1.13, 0))
+    r.bind(0, 1797, trunk)
+    r.bind(1797, 2063, crown)
+    for n in range(10):
+        start, fork = 107+49*n, 597+24*n
+        root = r.add(f"RootFan.{n+1:02d}", trunk, r.center(start+21, start+28))
+        tip = r.add(f"Fork.{n+1:02d}", root, r.center(fork, fork+5))
+        r.bind(start, start+49, root)
+        r.bind(fork, fork+24, tip)
+    # The four courses in 06-screamer.pipe each lift the twelve-point
+    # rosettes in a different wave. Keep each whole frond on one control.
+    for name, start, count, phase, frequency, wave in (
+            ("Lower", 2063, 26, 0, 4, cos), ("Middle", 2375, 23, .083, 3, cos),
+            ("Upper", 2651, 17, .19, 4, sin), ("Top", 2855, 11, 0, 1, sin)):
+        y = r.center(start, start+12*count)[1]
+        up = r.add(name+".Lift", crown, (0, y, .06))
+        down = r.add(name+".Fall", crown, (0, y, -.06))
+        for j in range(count):
+            angle = phase+2*pi*j/count
+            a = start+12*j
+            r.bind(a, a+12, up if wave(angle*frequency) >= 0 else down)
 
 
-RECIPES = {1: slime, 3: eye, 4: rat, 5: ruster, 6: vertical, 7: vertical, 8: ghost,
-           11: vertical, 19: coils, 20: water, 0: scorpion, 13: serpent, 15: serpent, 17: wasp, 21: oitu, 12: skeleton, 24: dragon, **dict.fromkeys((2,9,10,16,18,22), biped),
+def rockpile(r):
+    # G606 opens individual stones around a turning stake and exposed eye.
+    body = r.add("Stones", 0, (0, .45, 0))
+    cap = r.add("Cap", body, (0, 1.14, 0))
+    for i in range(1114):
+        r.blend(i, body, cap, (r.points[i][1]-.46)/.51)
+    starts = (1114,1150,1174,1210,1234,1276,1300,1336,1360,1396,1432,
+              1456,1492,1534,1558,1582,1618,1642,1684,1720,1744,1768,
+              1804,1840,1864,1888,1930,1954,1978,2014)
+    for n, (a, b) in enumerate(zip(starts, starts[1:])):
+        r.bind(a, b, r.add(f"Stone.{n+1:02d}", body, r.center(a,b)))
+    stake = r.add("Stake", body, r.center(2014,2062))
+    r.bind(2014, 2170, stake)
+    eye = r.add("Eye", body, r.center(2170,2212))
+    r.bind(2170, 2392, eye)
+    for n, a in enumerate(range(2392, 2584, 48)):
+        arc = r.add(f"Arc.{n+1}", eye, r.center(a,a+5))
+        r.bind(a, a+48, arc)
+        r.bind(2584+30*n, 2614+30*n, arc)
+
+
+def flame(r):
+    coals = r.add("Coals", 0, (0,.08,0))
+    spine = r.chain("Column", coals, [(0, y, 0) for y in (.32,.65,.95,1.25,1.52)])
+    for i in range(1310):
+        r.limb(i, [coals]+spine)
+    # Nine separate sheets. A flare and a hooked tip share each root.
+    for n in range(9):
+        a = 1310+66*n
+        stem = r.add(f"Sheet.{n+1}", coals, r.center(a,a+6))
+        tip = r.add(f"Hook.{n+1}", stem, r.center(a+36,a+42))
+        for i in range(66):
+            r.blend(a+i, stem, tip, (i//6-4)/2)
+        r.bind(1904+36*n, 1940+36*n, stem)
+        r.bind(2228+36*n, 2264+36*n, tip)
+    r.bind(2552, 2732, coals)
+    for n, a in enumerate(range(2732, 2804, 12)):
+        r.bind(a, a+12, r.add(f"Spark.{n+1}", spine[1], r.center(a,a+12)))
+
+
+RECIPES = {1: slime, 3: eye, 4: rat, 5: ruster, 6: screamer, 7: rockpile, 8: ghost,
+           11: flame, 19: coils, 20: water, 0: scorpion,
+           13: serpent, 15: serpent, 17: wasp, 21: oitu, 12: skeleton, 24: dragon,
+           **dict.fromkeys((2,9,10,16,18,22), biped),
            **dict.fromkeys((14,23,25,26), robes)}
+
+
+REST_FINGERPRINTS = (
+    "d867313e1f9fd497bb2c5121e4eb77dc050c311905583f6d41c32ac36d9d2897",  # 00 Giant Scorpion
+    "3e9c64ac5db4bfed04effe267b4d8521b3ca3b85c51857ba1d79bb1e4ea863f5",  # 01 Swamp Slime
+    "6d88c64375a02b593909b022c0a61312f030a6792c28c98b83a82460fea37c5c",  # 02 Giggler
+    "458b6a6495216773ad0e35151e60820470401fd5a096960de0062eaf59769fa2",  # 03 Wizard Eye
+    "0393b636ff20a9e07b53ddf29c56b5fa22671222b314b1c54004ded021e7e829",  # 04 Pain Rat
+    "e7ed0111f7933a8256dea76be2ab19f8755b1834825d85f5b2b92ceda3b7c239",  # 05 Ruster
+    "3501b27849b7e8c12fd9357f77dbab6ca6ce9959c564094bc48697b5f45ce4e7",  # 06 Screamer
+    "ab3c8dc2c004bf6f0f74f286fb800d8ffced73f9defdc12bbb73104c26b91f51",  # 07 Rockpile
+    "a42e395ea704357bfa853e027976f0aec8962579d27b6d5ed9861317c16b9249",  # 08 Ghost
+    "af66947dc46b12e4b05e8c6fb44d97aa66c24e2587a0ad23dcfaac55a5dd61fb",  # 09 Stone Golem
+    "1d3e0efb8856a2b6ec772a747eb3ba6be006164a118a6a284a866c3a81113f26",  # 10 Mummy
+    "2b18e311a71753d6e53288c542122ca7ecbe44356647acaa7d72148600c19aa3",  # 11 Black Flame
+    "7c835551f21a86cf9be52deeb988ea4f67ad0291fc9af2d04f203cb6790b00cc",  # 12 Skeleton
+    "0000fafbf01599c8fd6bcb8280cd490d639504c1aa993092662878c6e25b3e52",  # 13 Couatl
+    "3efb44abadd3f9d508313be826b21014ed00be8f04a54b21afe0562f05a894fd",  # 14 Vexirk
+    "0478e65ddf1c7cafd8b318a6ab5e66db7832e74e2c04a335007518ffea8b280a",  # 15 Magenta Worm
+    "18777f39c400911b9299f27fbf71be523f1e4ed55ac2b19cf535a933840532e6",  # 16 Trolin
+    "276313dc798592843f2f7fb1b10ca1507533d8db54aac2f13643b93c828d6fa1",  # 17 Giant Wasp
+    "884cfc64765307f4351ce6ab948ec4b680eb5553fa5d30988049e5948fc34c8b",  # 18 Animated Armour
+    "cc136d2e563e44857be358e761e4df9446833d4c574d4ef140d6e0274df107f8",  # 19 Materializer
+    "433a8fab5d63dd7331fd70a0ff3a3039e184f42cc5f3968644009a9790b66586",  # 20 Water Elemental
+    "d5a59f85e91b890421b5107548702a9171b73c3fb899f1afa6ff1f3815d12da2",  # 21 Oitu
+    "fcfefc960e20214c7d9d21976d8e25799836ff4d76c15016fd701e80755d75a9",  # 22 Demon
+    "55f1a4f6910e38443875e7a90a38d1ff4e278d51eac2e03ac326c795861e74fb",  # 23 Lord Chaos
+    "232f0f134cfa5dede8bff2c9772fdfa5b0ee8ed8a2e45600fa5aaa549ae77461",  # 24 Red Dragon
+    "759721a47c814aeeef9d1a82a987be7bdd9a3c5884ad74fea39ee191e8fe8218",  # 25 Lord Order
+    "0ed56bbf3cb9272548e94129c4d890a48861d9cf6e3b00970639298eba21eec0",  # 26 Grey Lord
+)
+
+
+def rest_fingerprint(mesh):
+    """Hash ordered triangle indices and XYZ at 0.01 normalized-unit precision."""
+    indices = mesh["indices"]
+    digest = sha256(pack(f"<{len(indices)}H", *indices))
+    for p in mesh["vertices"]:
+        digest.update(pack("<hhh", *(round(v*100) for v in p[:3])))
+    return digest.hexdigest()
 
 
 def build_bindings(mesh):
@@ -501,6 +629,8 @@ def build_bindings(mesh):
               4038,4045,3931)
     if creature not in RECIPES or len(mesh["vertices"]) != counts[creature]:
         raise ValueError(f"{creature}: review rest topology before binding")
+    if rest_fingerprint(mesh) != REST_FINGERPRINTS[creature]:
+        raise ValueError(f"{creature}: rest topology or positions changed, review bindings")
     rig = Rig(mesh)
     RECIPES[creature](rig)
     for i, influences in enumerate(rig.weights):
