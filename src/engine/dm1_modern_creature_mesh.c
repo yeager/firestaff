@@ -580,7 +580,8 @@ static int build_pose(int t,float phase,float attack,int form,
     * untouched at full strike. */
    float angle=0.018f*sinf(phase)*(1.0f-attack);
    float c=cosf(angle),sn=sinf(angle);
-   const float rotation[3][3]={{c,-sn,0},{sn,c,0},{0,0,1}};
+   /* Twist around the vertical axis to preserve the source height. */
+   const float rotation[3][3]={{c,0,sn},{0,1,0},{-sn,0,c}};
    const float origin[3]={0,0,0};
    DM1SkinJoint joints[2]={dm1_skin_joint_identity(),
        dm1_skin_joint_at_pivot(rotation,origin,origin)};
