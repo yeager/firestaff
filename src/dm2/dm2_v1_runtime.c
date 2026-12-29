@@ -4013,7 +4013,12 @@ static int dm2_runtime_mode7_flags3_evidence(
         evidence->creature_present = 1u;
         evidence->creature_f8_word = f8;
     }
-    if (!class1_ornament && room->source_tile_type < 0x10u) {
+    if (!class1_ornament && room->source_tile_type < 0x10u &&
+        (room->raw_tile >> 5) != 5u) {
+        /* GET_TELEPORTER_DETAIL rejects every non-teleporter tile before
+         * inspecting its records. Use the resolved tile on resumed maps. */
+        evidence->teleporter_detail_known = 1u;
+    } else if (!class1_ornament && room->source_tile_type < 0x10u) {
         memset(&detail, 0, sizeof(detail));
         memset(&detail_receipt, 0, sizeof(detail_receipt));
         if (dm2_v1_skproject_get_teleporter_detail_dungeon(
@@ -4048,6 +4053,27 @@ static int dm2_runtime_mode7_flags3_evidence(
     evidence->valid = 1u;
     return 1;
 }
+
+#ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+int dm2_v1_runtime_test_saved_stone_prepass(int map, int x, int y)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_CLightStoneRoomReceipt room;
+    DM2_V1_Mode7Flags3Evidence evidence;
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    int raw, first;
+    if (!rt->boot || !(dungeon = rt->boot->dungeon_data) ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !dm2_runtime_map_candidate(rt) ||
+        !dm2_runtime_light_cell(rt, dungeon, map, x, y, 3, &raw, &first))
+        return 0;
+    return dm2_v1_c_light_stone_room_pool_receipt(
+        dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+        (uint32_t)rt->tick_count, 0, &room) &&
+        dm2_runtime_mode7_flags3_evidence(rt, map, x, y, &room, &evidence);
+}
+#endif
 
 static int dm2_runtime_mode7_on_node(
     void *context, int map, int x, int y, int direction,
@@ -4121,7 +4147,7 @@ static int dm2_runtime_mode7_on_node(
                 rt, map, x, y, &room, &prepass)) goto unknown;
         node.stone_room = &room;
         node.prepass = &prepass;
-    } else if (source_flags == 3u && (raw >> 5) == 2 && first == -1) {
+    } else if (source_flags == 3u && (raw >> 5) == 2) {
         branch = 33u;
         if (dm2_runtime_map_candidate(rt)) {
             if (!dm2_v1_c_light_stone_room_pool_receipt(

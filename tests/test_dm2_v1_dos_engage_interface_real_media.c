@@ -27,6 +27,7 @@ extern int dm2_v1_runtime_test_fill_enchant_timer_queue(void);
 extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 extern int dm2_v1_runtime_test_light_cell(int, int, int, int, int *, int *);
+extern int dm2_v1_runtime_test_saved_stone_prepass(int, int, int);
 
 /* Resume uses the saved tile links, which can differ from the mounted dungeon. */
 static int test_resume_interface(const char *archive, int cross)
@@ -119,6 +120,7 @@ static int test_resume_interface(const char *archive, int cross)
             uint8_t before;
             if (offset >= owner->map_tiles_size ||
                 (owner->map_tiles[offset] >> 5) != 2 ||
+                !(owner->map_tiles[offset] & 8u) ||
                 !dm2_v1_sksave_map_owner_tile_record_link(owner, map, xx, yy, &root) ||
                 root == 0xfffeu ||
                 !dm2_v1_record_pool_address(pools, (int16_t)root)) continue;
@@ -129,6 +131,7 @@ static int test_resume_interface(const char *archive, int cross)
             CHECK(dm2_v1_runtime_test_light_cell(map, xx, yy, 3, &raw, &first));
             CHECK(raw == owner->map_tiles[offset] && first == root);
             CHECK(!dm2_v1_runtime_test_light_cell(map, xx, yy, 1, &raw, &first));
+            CHECK(dm2_v1_runtime_test_saved_stone_prepass(map, xx, yy));
             owner->map_tiles[offset] = before;
             tested = 1;
         }

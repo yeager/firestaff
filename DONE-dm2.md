@@ -5606,3 +5606,8 @@ pool summaries on resume. The DOS fixture checks saved class admission,
 and the FM Towns media test compares class-2 pooled summaries. The
 special class-5 sensor/creature fallback and other flags-3 record paths
 still need saved-owner receipts.
+
+Flags-3 class-2 record prefixes now feed the saved summary and prepass.
+The DOS resume fixture verifies a changed saved cell through the actual
+prepass. Non-teleporter summaries derive the absence of teleporter detail
+from the resolved tile type. Full matched light walks remain unverified.
