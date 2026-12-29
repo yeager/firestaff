@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern alternates the Giant Scorpion’s leg pairs as it walks, keeping its shell, claws and tail steady.
+
 - CSB Modern keeps the Rockpile’s base planted as the upper stones rock and the eye moves with its lightning.
 
 - CSB Modern keeps the Screamer’s root fan planted during sway and bends the trunk beneath the canopy.

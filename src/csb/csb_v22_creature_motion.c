@@ -102,6 +102,19 @@ int csb_v22_creature_motion(float *v, size_t n, const float origin[3],
     unsigned frame=(tick/step)&7u;
     float fraction=(float)(tick%step)/(float)step;
     float phase=wave[frame]+fraction*(wave[(frame+1)&7u]-wave[frame]);
+    /* DUNVIEW.C G0219:1627 and F0115:5315-5334 select G584-587,
+     * without gait frames. Infer lift from stride in 00-giant-scorpion.pipe
+     * (46-51). Bob parts 9-12 expand in left odd/even, right odd/even
+     * order before any viewport reflection. Translate each pair rigidly. */
+    if (type==0 && state==1 && n==16332) {
+        const float lift=.02f*height*phase*locomotion;
+        if (lift==0) return 1;
+        for (size_t i=5358;i<9522;++i) {
+            if ((i>=6396 && i<8478)==(lift>0))
+                v[8*i+1]+=fabsf(lift);
+        }
+        return 1;
+    }
     float amplitude=state==2 ? p->swing*(0.6f+0.4f*phase) :
                     state==1 ? p->swing*phase*locomotion : 0.015f*phase;
     motion_skeleton(v,n,origin,dir,p,amplitude,height,width);

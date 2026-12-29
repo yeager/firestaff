@@ -10,6 +10,39 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_scorpion_walk(const float origin[3])
+{
+    enum { count=16332 };
+    static float bind[count*8], moved[count*8];
+    const int edge[]={0,5358,6396,7440,8478,9522,count};
+    const int group[]={0,-1,1,1,-1,0};
+    for (int dir=0;dir<4;++dir) {
+        int n;
+        assert(csb_v22_shared_creature_build(0,dir,0,bind,count*8,&n));
+        assert(n==count);
+        float height=0;
+        for (int i=0;i<n;++i) {
+            height=fmaxf(height,bind[8*i+1]);
+            for (int k=0;k<3;++k) bind[8*i+k]+=origin[k];
+        }
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,0,dir,1,0,4)==1);
+        assert(!memcmp(bind,moved,sizeof bind));
+        for (int sign=-1;sign<=1;sign+=2) {
+            float speed=sign>0 ? 1.f : .5f;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,0,dir,1,
+                                                speed,sign>0 ? 4 : 12)==1);
+            for (int g=0;g<6;++g) for (int i=edge[g];i<edge[g+1];++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                if (group[g]!=sign) assert(!memcmp(a,b,8*sizeof(float)));
+                else {
+                    assert(fabsf(b[1]-a[1]-.02f*height*speed)<1e-6f);
+                    assert(a[0]==b[0] && !memcmp(a+2,b+2,6*sizeof(float)));
+                }
+            }
+        }
+    }
+}
+
 static void check_rockpile_motion(const float origin[3])
 {
     enum { count=15600 };
@@ -200,6 +233,7 @@ int main(void)
     float a[24],b[24];
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
+    check_scorpion_walk(origin);
     check_rockpile_motion(origin);
     check_vexirk_dispatch(origin);
     check_grey_lord_dispatch(origin);

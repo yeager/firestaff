@@ -1,3 +1,17 @@
+## CSB Modern C00 alternating leg lift
+
+The 16,332-corner walking packet lifts left legs 1/3 with right 2/4
+and vice versa. The phase follows the Bob stride study. Peak lift of
+2% of posed height is inferred. ReDMCSB DUNVIEW.C G0219:1627 and
+F0115:5315-5334 describe sprite selection, not foot timing.
+Bob 1.3.1 strict evaluation passed for 27 parts at rest and both
+stride extremes. The four CSB pose tables regenerated unchanged.
+The focused test checked all headings, both half cycles, reduced and
+zero strength, and unchanged support legs and non-leg geometry.
+Offscreen software GL probes with existing build dependencies passed
+on local F31E and F31J media, including controlled G584-G587 views.
+These probes do not establish natural gait or emulator parity.
+
 ## CSB Modern C07 Rockpile motion
 
 The packed G605/G606 rig holds the core, lower stones and timber still,

@@ -4517,6 +4517,11 @@ Current Modern checks use controlled substitutions.
 
 ## V2.2 live Giant Scorpion verification
 
+Capture a natural C00 walk in both F31 editions. Check foot contact
+and the leg sockets during alternating lifts, including mirrored views.
+The current walk translates rigid pairs vertically. Bob's fore/aft
+swing and articulation at the sockets remain open.
+
 Check the moving legs, open claws, sting and G0219 coordinate set 1
 against matched F31 emulator frames. Compare the framing near walls
 on MINI map 4. In the close views east from (0,20) and west from
