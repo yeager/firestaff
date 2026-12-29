@@ -1,3 +1,4 @@
+
 #include "theron_v1_startup_low_divide.h"
 #include "theron_v1_startup_low_us_product.h"
 #include <string.h>
@@ -9066,9 +9067,11 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
         (t->mode==4u && (t->cpu.pc!=0xda89u || t->src!=0x411du ||
             t->dst!=0x25a2u || t->len!=0x28u || b->mpr[1]!=0xf8u ||
             b->mpr[2]!=0x68u || b->mpr[6]!=0x6du)) ||
-        (t->mode==3u && (b->mpr[1]!=0xf8u || t->src<0x2000u ||
-            t->dst<0x2000u || (unsigned)t->src+t->len>0x4000u ||
-            (unsigned)t->dst+t->len>0x4000u)) ||
+        (t->mode==3u && (b->mpr[1]!=0xf8u ||
+            !((t->src>=0x2000u && (unsigned)t->src+t->len<=0x4000u) ||
+              (t->cpu.pc==0xd01au && b->mpr[6]==0x69u && t->src>=0xd000u &&
+               (unsigned)t->src+t->len<=0xe000u && t->dst==0x272cu && t->len==0x71u)) ||
+            t->dst<0x2000u || (unsigned)t->dst+t->len>0x4000u)) ||
         memcmp(t->mpr,b->mpr,sizeof t->mpr) || cpu->pc!=t->cpu.pc ||
         cpu->a!=t->cpu.a || cpu->x!=t->cpu.x || cpu->y!=t->cpu.y ||
         cpu->p!=t->cpu.p || cpu->sp!=(uint8_t)(t->cpu.sp-(t->phase ? 3u : 0u)))
@@ -9125,7 +9128,11 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
         bool memory_clip_tai=t->mode==1u && t->cpu.pc==0xc39eu &&
             b->mpr[1]==0xf8u && b->mpr[6]==0x69u && t->src>=0x2000u &&
             t->dst==0x2062u && t->len==32u;
-        t->left=(memory_tii || jp_glyph_tai || memory_clip_tai ||
+        bool memory_render_tai=t->mode==1u && b->mpr[1]==0xf8u &&
+            b->mpr[2]==0x68u && b->mpr[6]==0x69u &&
+            ((t->cpu.pc==0xd074u && t->src==0xd119u && t->dst==0x2082u && t->len==8u) ||
+             (t->cpu.pc==0xd07bu && t->src==0x411du && t->dst==0x2062u && t->len==32u));
+        t->left=(memory_tii || jp_glyph_tai || memory_clip_tai || memory_render_tai ||
             t->mode==3u || t->mode==4u) ? 0u : t->ratio;
     } else if (t->phase==2) {
         if (t->mode==1u &&
@@ -22292,6 +22299,26 @@ static bool loaded_low_jp_wait_product_frame(TheronV1SceneColdMappedBus *b,uint8
  * with a different outer frame from the scene-slot and bitmap callers. */
 static bool loaded_pose_reader_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
+    /* The selected bounds readers call the builder under a $C477 frame. */
+    if (sp==0xdeu) {
+        uint8_t region,base,bank;
+        return b && b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+            b->mpr[2]==0x68u && b->mpr[6]==0x6du && b->mpr[7]==0u &&
+            theron_v1_scene_cold_bus_read(b,0x4036u,&region) && region==0x4au &&
+            theron_v1_scene_cold_bus_read(b,0x2000u,&base) && b->mpr[3]==(uint8_t)(base+0x0cu) &&
+            dir_frame(b,sp,0,0x515fu) && dir_frame(b,sp,3,0x51c9u) &&
+            ((dir_frame(b,sp,7,0x51d2u) && dir_frame(b,sp,9,0xc479u)) ||
+             (dir_frame(b,sp,7,0x51b5u) && dir_frame(b,sp,9,0xc480u)) ||
+             (dir_frame(b,sp,7,0x51ddu) && dir_frame(b,sp,9,0xc499u))) &&
+            dir_frame(b,sp,11,0x4577u) && dir_frame(b,sp,13,0x4621u) &&
+            theron_v1_scene_cold_bus_read(b,0x21eeu,&bank) && bank==0x6eu &&
+            dir_frame(b,sp,16,0x5d4eu) && dir_frame(b,sp,18,0xc5e2u) &&
+            loaded_cd_code_matches(b,0x51c7u,(const uint8_t[]){0x20,0x42,0x51},3) &&
+            loaded_cd_code_matches(b,0xc477u,(const uint8_t[]){0x20,0xcf,0x51},3) &&
+            loaded_cd_code_matches(b,0xc47eu,(const uint8_t[]){0x20,0xb2,0x51},3) &&
+            loaded_cd_code_matches(b,0xc497u,(const uint8_t[]){0x20,0xda,0x51},3) &&
+            loaded_cd_code_matches(b,0x515du,(const uint8_t[]){0x20,0xb9,0x59},3);
+    }
     /* $51C5 calls the builder with the selected $C34F return beneath it. */
     if (sp==0xdcu) {
         uint8_t region,base;
@@ -22332,6 +22359,43 @@ static bool loaded_pose_reader_product_frame(TheronV1SceneColdMappedBus *b,uint8
         loaded_cd_code_matches(b,0x5185u,(const uint8_t[]){0x44,0xbb},2);
 }
 
+/* The US type reader retains its packed-reader and selected-pose
+ * frames beneath the builder's product call. */
+static bool loaded_us_type_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    uint8_t region,base,bank;
+    if (!b || !b->bound || (sp!=0xdcu && sp!=0xd5u && sp!=0xe2u && sp!=0xdbu) ||
+        b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+        b->mpr[6]!=0x6du || b->mpr[7]!=0u ||
+        !theron_v1_scene_cold_bus_read(b,0x4036u,&region) || region!=0x50u ||
+        !theron_v1_scene_cold_bus_read(b,0x2000u,&base) ||
+        b->mpr[3]!=(uint8_t)(base+0x0cu)) return false;
+    bool pointer=dir_frame(b,sp,3,0x518bu) &&
+        (dir_frame(b,sp,5,0xc2ecu) || dir_frame(b,sp,5,0xc310u) ||
+         dir_frame(b,sp,5,0xc4bcu)) &&
+        dir_frame(b,sp,7,0x457du) && dir_frame(b,sp,9,0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+12u)),&bank) &&
+        bank==0x6eu && dir_frame(b,sp,12,0x5d50u) &&
+        dir_frame(b,sp,14,sp==0xe2u?0xc5e2u:0xc578u) &&
+        loaded_cd_code_matches(b,0x518au,(const uint8_t[]){0x44,0xbb},2);
+    if (pointer) return dir_frame(b,sp,0,0x5164u);
+    bool first=dir_frame(b,sp,9,0x524du) && dir_frame(b,sp,11,0xc34fu);
+    bool second=dir_frame(b,sp,9,0x5252u) && dir_frame(b,sp,11,0xc354u);
+    return dir_frame(b,sp,0,0x5164u) && dir_frame(b,sp,3,0x51ceu) &&
+        dir_frame(b,sp,7,0x5238u) && (first || second) &&
+        dir_frame(b,sp,13,0x457du) && dir_frame(b,sp,15,0x4627u) &&
+        theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+18u)),&bank) &&
+        bank==0x6eu && dir_frame(b,sp,18,0x5d50u) &&
+        dir_frame(b,sp,20,sp==0xdcu?0xc5e2u:0xc578u) &&
+        loaded_cd_code_matches(b,0x5162u,(const uint8_t[]){0x20,0xbb,0x59},3) &&
+        loaded_cd_code_matches(b,0x51ccu,(const uint8_t[]){0x20,0x47,0x51},3) &&
+        loaded_cd_code_matches(b,0x5237u,(const uint8_t[]){0x44,0x91},2) &&
+        loaded_cd_code_matches(b,0x524cu,(const uint8_t[]){0x44,0xe7},2) &&
+        loaded_cd_code_matches(b,0x5251u,(const uint8_t[]){0x44,0xe2},2) &&
+        loaded_cd_code_matches(b,0xc34du,(const uint8_t[]){0x20,0x4c,0x52},3) &&
+        loaded_cd_code_matches(b,0xc352u,(const uint8_t[]){0x20,0x51,0x52},3);
+}
+
 /* The source product routine uses four zero-page accumulator bytes.
  * Each instruction is a separate IRQ sampling point. */
 static TheronV1LoadedEntryResult loaded_startup_first_product(
@@ -22356,7 +22420,8 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
     unsigned off=(uint16_t)(cpu->pc-base);
     bool pose=loaded_pose_product_frame(b,cpu->sp,jp);
     bool direct_slot=jp && loaded_direct_slot_product_frame(b,cpu->sp);
-    bool pose_reader=jp && loaded_pose_reader_product_frame(b,cpu->sp);
+    bool pose_reader=jp ? loaded_pose_reader_product_frame(b,cpu->sp) :
+        loaded_us_type_product_frame(b,cpu->sp);
     bool direction=(cpu->sp==0xd1u || (jp && cpu->sp==0xd3u)) && b->mpr[6]==0x6au &&
         loaded_startup_d2b7_product_frame(b,jp);
     bool first=cpu->sp==0xeau && b->mpr[6]==0x6du &&
@@ -22489,6 +22554,9 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
 
     if (b && b->bound && cpu && cpu->pc>=0x59bbu && cpu->pc<=0x5a44u &&
         lub_product_frame(b,cpu->sp))
+        return loaded_startup_first_product(b,cpu,cycles,false);
+    if (b && b->bound && cpu && cpu->pc>=0x59bbu && cpu->pc<=0x5a44u &&
+        loaded_us_type_product_frame(b,cpu->sp))
         return loaded_startup_first_product(b,cpu,cycles,false);
     if (b && b->bound && cpu && cpu->pc>=0x59b9u && cpu->pc<=0x5a44u &&
         loaded_pose_reader_product_frame(b,cpu->sp))

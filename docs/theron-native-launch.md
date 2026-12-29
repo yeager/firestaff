@@ -2853,13 +2853,14 @@ native replay tests.
 ## Modern display output
 
 The Modern display settings include 3840 × 2160 and an aspect ratio of
-32:9. The shared renderer also accepts 7680 × 2160 for a 32:9 display at
-2160 pixels high. Actual output size depends on the window, drawable size,
+32:9. Theron Modern offers 3840 × 1080 for 32:9 and limits output to
+3840 × 2160. Oversized 32:9 selections map to 3840 × 1080.
+The geometry helper also accepts 7680 × 2160. Actual output size depends on the window, drawable size,
 and available renderer capabilities. Pointer mapping uses the same
 presentation rectangle as the displayed frame.
 
 Theron currently scales its source raster for the selected presentation.
 A wider selection does not reconstruct additional scene content outside
 the original viewport. SDL software rendering has been checked at
-3840 × 2160 and 7680 × 2160 using a captured Theron image. Native gameplay
+3840 × 2160 and 3840 × 1080 using a captured Theron image. Native gameplay
 and physical GPU output still require end-to-end verification.

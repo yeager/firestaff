@@ -187,14 +187,28 @@ static bool descriptor(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
   code(b,0x4b33,(const uint8_t[]){0x20,0xdf,0xc1},3) &&
   code(b,0x4b3c,(const uint8_t[]){0x20,0xdf,0xc1},3) &&
   code(b,0xc1e2,(const uint8_t[]){0x20,0x9e,0xc3},3);
- uint8_t anchor=wait?0xe2u:low_clip?0xdeu:0xe0u;
- if(b->mpr[6]!=0x69 || (!wait && !low_clip && !frame(b,0xe4,0,jp)) ||
-    !eq(b,st(anchor,1),0xa7) || !eq(b,st(anchor,2),0xc3) ||
-    !eq(b,0x2001,low_clip?(eq(b,0x2001,0x35)?0x35:0x3e):
+ /* JP $CDF4's renderer uses the same descriptor with a BSR $CE14
+  * frame and a live self-modified descriptor at $AEC0. */
+ bool render_clip=jp && b->mpr[5]==0x70 && b->mpr[6]==0x69 &&
+  eq(b,0x21ee,0x16) && eq(b,0x21ef,0xce) &&
+  eq(b,0x21f0,0xf8) && eq(b,0x21f1,0xcd) &&
+  eq(b,0x21f2,0x0e) && eq(b,0x21f3,0xa2) &&
+  eq(b,0x21f4,0x07) && eq(b,0x21f6,0xc8) && eq(b,0x21f7,0xb2) &&
+  eq(b,0x21f8,0x27) && eq(b,0x21f9,0xb0) &&
+  eq(b,0x2001,0xbf) && eq(b,0x2002,0xae) &&
+  eq(b,0x2003,0xf7) && eq(b,0x2004,0xcd) &&
+  code(b,0xcdf4,(const uint8_t[]){0x20,0x81,0x59,0x44,0x1b,0xf0},6) &&
+  code(b,0xce14,(const uint8_t[]){0x20,0x00,0xc2},3) &&
+  code(b,0xaebd,(const uint8_t[]){0x20,0xf4,0xcd},3);
+ uint8_t anchor=render_clip?0xedu:wait?0xe2u:low_clip?0xdeu:0xe0u;
+ if(b->mpr[6]!=0x69 || (!render_clip && !wait && !low_clip && !frame(b,0xe4,0,jp)) ||
+    !eq(b,st(anchor,1),render_clip?0x16:0xa7) ||
+    !eq(b,st(anchor,2),render_clip?0xce:0xc3) ||
+    !eq(b,0x2001,render_clip?0xbf:low_clip?(eq(b,0x2001,0x35)?0x35:0x3e):
         wait?0x10:sprite_c100(b,jp)?0x3f:
         selected_frame(b,jp)?(jp?0x52:0x58):(jp?0xe3:0xe9)) ||
-    !eq(b,0x2002,low_clip?0x4b:wait?0x49:sprite_c100(b,jp)?0xc1:0x49) ||
-    !eq(b,0x2003,0xe2) || !eq(b,0x2004,0xc1) ||
+    !eq(b,0x2002,render_clip?0xae:low_clip?0x4b:wait?0x49:sprite_c100(b,jp)?0xc1:0x49) ||
+    !eq(b,0x2003,render_clip?0xf7:0xe2) || !eq(b,0x2004,render_clip?0xcd:0xc1) ||
     !code(b,0xc200,expected,sizeof expected) || !code(b,m0,maps,sizeof maps))
   return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t v,lo,hi;
@@ -203,7 +217,7 @@ static bool descriptor(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,
   unsigned off=(unsigned)(c.pc-base);
   if(off==4 || off==6) return false;
   unsigned extra=off==0?0u:off==1?1u:off==8?1u:off==9?0u:2u;
-  uint8_t map_sp=wait?0xe0u:low_clip?0xdcu:0xdeu;
+  uint8_t map_sp=render_clip?0xebu:wait?0xe0u:low_clip?0xdcu:0xdeu;
   if(c.sp!=(uint8_t)(map_sp-extra) ||
      !eq(b,st(map_sp,1),second?0x46:0x42) ||
      !eq(b,st(map_sp,2),0xc2) )

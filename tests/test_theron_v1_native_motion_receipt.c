@@ -57,6 +57,34 @@ static int snapshot_transfer(const char *path, const char *code_hex, const char 
                          .p=record[5],.sp=record[6]}, before=cpu;
     unsigned cycles=0;
     if (!theron_v1_scene_cold_bus_bind(&bus,&storage,record+7,false)) return 1;
+    if (track_path) {
+        /* Isolated branch tests use the captured RAM. The two initial
+         * Z values are instruction controls, not captured gameplay states. */
+        TheronV1ColdCpu gate=before;
+        gate.pc=0xc1f4u; gate.p|=2u;
+        unsigned n=0;
+        if (record[15+0xbb]!=0xffu) return 1;
+        if (!theron_v1_scene_cold_bus_set_mpr(&bus,6,0x69u) ||
+            theron_v1_native_game_command_owns(&bus,0xc1f4u) ||
+            !theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6eu)) return 1;
+        const uint16_t pcs[]={0xc1f6u,0xc1f8u,0xc1fau,0xc1fcu};
+        const unsigned clocks[]={2u,4u,2u,2u};
+        for (unsigned i=0;i<4;i++)
+            if (!theron_v1_native_game_command_owns(&bus,gate.pc) ||
+                !theron_v1_native_game_command_step(&bus,&gate,true,&n) ||
+                gate.pc!=pcs[i] || n!=clocks[i] ||
+                memcmp(main_ram,record+15,sizeof main_ram)) return 1;
+        gate=before; gate.pc=0xc1f4u; gate.p&=(uint8_t)~2u;
+        if (!theron_v1_native_game_command_step(&bus,&gate,true,&n) ||
+            gate.pc!=0xc1fau || n!=4u ||
+            !theron_v1_native_game_command_step(&bus,&gate,true,&n) ||
+            gate.pc!=0xc218u || n!=4u) return 1;
+        gate=before; gate.pc=0xc1f4u;
+        cd_ram[(0x6e - 0x68)*8192+0x1f5]^=1u;
+        bool accepted=theron_v1_native_game_command_step(&bus,&gate,true,&n);
+        cd_ram[(0x6e - 0x68)*8192+0x1f5]^=1u;
+        if (accepted || gate.pc!=0xc1f4u) return 1;
+    }
     /* TII also writes its temporary Y/A/X saves to the live hardware
      * stack. Compare every captured main-RAM byte, including those writes,
      * so unrelated memory corruption cannot pass a position-only check. */

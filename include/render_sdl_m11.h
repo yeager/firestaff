@@ -96,6 +96,7 @@ extern "C" {
 #define M11_DISPLAY_ASPECT_CONTENT   2
 #define M11_DISPLAY_ASPECT_16_10     3
 #define M11_DISPLAY_ASPECT_32_9      4
+#define M11_DISPLAY_ASPECT_21_9      5
 
 /* Lifecycle */
 int  M11_Render_Init(int windowWidth, int windowHeight, int scaleMode);
@@ -351,6 +352,8 @@ int  M11_Render_CycleScaleMode(void);
  * the same state. */
 int  M11_Render_SetPresentationFillWindow(int enabled);
 int  M11_Render_GetPresentationFillWindow(void);
+/* Fit the selected aspect within the drawable, independent of fixed scale. */
+void M11_Render_SetPresentationFitAspect(int enabled);
 /* Present startup progress at the content's native aspect, independent of
  * the saved game scale and display-aspect settings. The next fill-window or
  * normal presentation selection clears this temporary mode. */

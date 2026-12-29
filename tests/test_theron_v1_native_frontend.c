@@ -332,6 +332,86 @@ static uint8_t world_replay_held(const WorldReplay *r,unsigned frame)
             held|=r->event[i].mask;
     return held;
 }
+/* Inspect only the current mapped source bytes in the captured RAM image.
+ * No bus reads are made here, so device acknowledgements cannot occur.
+ * Sites are observations at a frontend step boundary, not a CPU instruction
+ * trace. A step may execute more than one instruction. */
+static int world_pose_chain_site(const TheronV1NativeSnapshot *snap,
+    bool jp,const uint8_t *cd,size_t size)
+{
+    static const uint16_t pcs[]={0xc22e,0xc295,0xc297,0xc1fc};
+    const uint8_t code[][7]={{0x20,jp?0x32:0x37,0x53},{0x86,0xb4},
+        {0x84,0xb5},{0x73,0xb4,0x20,0x40,0x20,0x02,0x00}};
+    const size_t lengths[]={3,2,2,7};
+    if (!snap || !snap->cpu_valid || snap->irq_active || !cd ||
+        snap->mpr[1]!=0xf8 || snap->mpr[2]!=0x68 || snap->mpr[6]!=0x6e)
+        return -1;
+    for (unsigned i=0;i<4;i++) {
+        if (snap->cpu.pc!=pcs[i]) continue;
+        size_t off=(0x6eu-0x68u)*8192u+(pcs[i]&8191u);
+        if (off>size || lengths[i]>size-off ||
+            memcmp(cd+off,code[i],lengths[i])) return -1;
+        return (int)i;
+    }
+    return -1;
+}
+
+static void check_world_pose_chain_site(void)
+{
+    /* Exercise only the observer's guards, without executing guest code. */
+    size_t size=65536u;
+    uint8_t *cd=calloc(1,size);
+    assert(cd);
+    TheronV1NativeSnapshot snap={0};
+    snap.cpu_valid=true; snap.mpr[1]=0xf8; snap.mpr[2]=0x68; snap.mpr[6]=0x6e;
+    const uint16_t pcs[]={0xc22e,0xc295,0xc297,0xc1fc};
+    const uint8_t code[][7]={{0x20,0x32,0x53},{0x86,0xb4},{0x84,0xb5},
+        {0x73,0xb4,0x20,0x40,0x20,0x02,0x00}};
+    const size_t lens[]={3,2,2,7};
+    for (unsigned i=0;i<4;i++) {
+        size_t off=6u*8192u+(pcs[i]&8191u);
+        snap.cpu.pc=pcs[i]; memcpy(cd+off,code[i],lens[i]);
+        assert(world_pose_chain_site(&snap,true,cd,size)==(int)i);
+        if (i==0u) {
+            assert(world_pose_chain_site(&snap,false,cd,size)==-1);
+            cd[off+1u]=0x37u;
+        }
+        assert(world_pose_chain_site(&snap,false,cd,size)==(int)i);
+        if (i==0u) cd[off+1u]=0x32u;
+        assert(world_pose_chain_site(&snap,true,cd,off+lens[i]-1u)==-1);
+        snap.irq_active=true;
+        assert(world_pose_chain_site(&snap,true,cd,size)==-1);
+        snap.irq_active=false; snap.mpr[6]=0x69;
+        assert(world_pose_chain_site(&snap,true,cd,size)==-1);
+        snap.mpr[6]=0x6e; cd[off]^=1u;
+        assert(world_pose_chain_site(&snap,true,cd,size)==-1);
+    }
+    free(cd);
+}
+
+static void world_pose_chain_log(unsigned frame,int site,
+    const TheronV1NativeSnapshot *snap,const uint8_t *ram)
+{
+    fprintf(stderr,"WORLD pose-chain frame=%u site=%d pc=%04x "
+        "a=%02x x=%02x y=%02x p=%02x sp=%02x mpr=%02x,%02x,%02x,%02x,%02x,%02x,%02x,%02x "
+        "ptr203a=%02x%02x cmd20bb=%02x staged20b4=%02x,%02x active2040=%02x,%02x stack=",
+        frame,site,snap->cpu.pc,snap->cpu.a,snap->cpu.x,snap->cpu.y,snap->cpu.p,
+        snap->cpu.sp,snap->mpr[0],snap->mpr[1],snap->mpr[2],snap->mpr[3],
+        snap->mpr[4],snap->mpr[5],snap->mpr[6],snap->mpr[7],
+        ram[0x3b],ram[0x3a],ram[0xbb],ram[0xb4],ram[0xb5],ram[0x40],ram[0x41]);
+    for (unsigned i=1;i<=16;i++)
+        fprintf(stderr,"%s%02x",i==1?"":",",ram[0x100u|(uint8_t)(snap->cpu.sp+i)]);
+    bool has_c230=false,has_c27c=false,has_far=false;
+    for (unsigned i=1;i<16;i++) {
+        unsigned lo=(uint8_t)(snap->cpu.sp+i), hi=(uint8_t)(lo+1u);
+        uint16_t word=(uint16_t)(ram[0x100u|lo]|((unsigned)ram[0x100u|hi]<<8));
+        has_c230|=word==0xc230u; has_c27c|=word==0xc27cu;
+        has_far|=word==0x4577u || word==0x457du;
+    }
+    fprintf(stderr," stack_words_c230=%u c27c=%u far=%u\n",
+        has_c230,has_c27c,has_far);
+}
+
 typedef struct {
     uint8_t (*original)(void *,uint8_t);
     void *context;
@@ -345,6 +425,9 @@ typedef struct {
     const WorldReplay *verify_replay;
     uint32_t observed_events;
     unsigned verified_reads, mismatched_reads;
+    bool chain_enabled;
+    unsigned chain_pad_logged;
+    uint8_t chain_last_held,chain_last_select;
 } WorldPadTrace;
 static uint8_t world_pad_sample(void *context,uint8_t held)
 {
@@ -369,6 +452,16 @@ static uint8_t world_pad_sample(void *context,uint8_t held)
                     t->observed_events|=UINT32_C(1)<<i;
             }
         }
+    }
+    if (t->chain_enabled && t->frame>=t->start && t->chain_pad_logged<16u &&
+        (!t->chain_pad_logged || t->chain_last_held!=actual ||
+         t->chain_last_select!=select)) {
+        fprintf(stderr,"WORLD pose-chain-pad frame=%u held=%02x sel=%u index=%u "
+            "prior_valid=%u prior_pc=%04x prior_bank=%02x\n",
+            t->frame,actual,select,t->port?t->port->read_index:0,t->valid,
+            t->valid?t->before.cpu.pc:0,t->valid?t->before.mpr[6]:0);
+        ++t->chain_pad_logged;
+        t->chain_last_held=actual; t->chain_last_select=select;
     }
     if (t->frame>=t->start && t->logged<256 &&
         (!t->have_last || t->last_frame!=t->frame || t->last_mask!=actual ||
@@ -1512,6 +1605,7 @@ int main(int argc,char **argv)
     /* Optional diagnostic. These are live owner boundaries, not instruction
      * hooks. A collapsed source service can hide an intermediate PC. */
     const char *world_probe=getenv("FIRESTAFF_THERON_WORLD_PROBE");
+    check_world_pose_chain_site();
     if (world_probe) {
         assert(!strcmp(world_probe,"script") ||
             (jp && (!strcmp(world_probe,"iiup") || !strcmp(world_probe,"control"))));
@@ -1663,6 +1757,11 @@ int main(int argc,char **argv)
         bool main_seen[sizeof main_path/sizeof main_path[0]]={false};
         WorldPadTrace trace={0};
         trace.start=stimulus;
+        const char *chain_option=getenv("FIRESTAFF_THERON_WORLD_TRACE_POSE_CHAIN");
+        const bool trace_chain=chain_option && !strcmp(chain_option,"1");
+        trace.chain_enabled=trace_chain;
+        unsigned chain_count[4]={0};
+        int previous_chain_site=-1;
         const char *strict=getenv("FIRESTAFF_THERON_WORLD_VERIFY_REPLAY");
         if (strict) {
             if (!scripted || strcmp(strict,"1")) {
@@ -1673,10 +1772,50 @@ int main(int argc,char **argv)
             }
             trace.verify_replay=&replay;
         }
+        /* Optional bounded observation of frontend owner boundaries.
+         * A single frontend step can hide a source-owned subroutine, so the
+         * previous observed PC is not necessarily the previous instruction. */
+        const bool trace_pose_gate=getenv("FIRESTAFF_THERON_WORLD_TRACE_POSE_GATE")!=NULL;
+        bool have_observed=false;
+        uint16_t observed_pc=0;
+        uint8_t observed_bank=0,pose_events=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
         while (steps++<500000000u && frames<stop) {
             TheronV1NativeSnapshot snap={0};
             bool valid=theron_v1_native_frontend_snapshot(s,&snap) && snap.cpu_valid;
+            if (trace_chain) {
+                int site=valid && frames>=stimulus ?
+                    world_pose_chain_site(&snap,jp,cd,262144u) : -1;
+                if (site>=0 && site!=previous_chain_site && chain_count[site]<8u) {
+                    world_pose_chain_log(frames,site,&snap,ram);
+                    ++chain_count[site];
+                }
+                previous_chain_site=site;
+            }
+            if (trace_pose_gate && valid &&
+                (!have_observed || observed_pc!=snap.cpu.pc || observed_bank!=snap.mpr[6])) {
+                if (!snap.irq_active && snap.mpr[6]==0x6eu &&
+                    snap.cpu.pc==0xc1fcu && pose_events<8u) {
+                    fprintf(stderr,"WORLD pose-gate frame=%u previous-observed=%s%04x/%02x "
+                        "pc=%04x a=%02x x=%02x y=%02x p=%02x sp=%02x phase=%u "
+                        "mpr=%02x,%02x,%02x,%02x,%02x,%02x,%02x,%02x "
+                        "20bb=%02x 20b4=%02x,%02x 2040=%02x,%02x stack=",
+                        frames,have_observed?"":"unknown/",observed_pc,observed_bank,
+                        snap.cpu.pc,snap.cpu.a,snap.cpu.x,snap.cpu.y,snap.cpu.p,
+                        snap.cpu.sp,(unsigned)snap.phase,snap.mpr[0],snap.mpr[1],
+                        snap.mpr[2],snap.mpr[3],snap.mpr[4],snap.mpr[5],
+                        snap.mpr[6],snap.mpr[7],ram[0xbb],ram[0xb4],ram[0xb5],
+                        ram[0x40],ram[0x41]);
+                    for (unsigned j=1;j<=8u;j++)
+                        fprintf(stderr,"%s%02x",j==1u?"":",",
+                            ram[0x100u|(uint8_t)(snap.cpu.sp+j)]);
+                    fputc('\n',stderr);
+                    ++pose_events;
+                }
+                have_observed=true;
+                observed_pc=snap.cpu.pc;
+                observed_bank=snap.mpr[6];
+            }
             if (trace_main && valid && snap.mpr[2]==0x68) {
                 for (unsigned i=0;i<sizeof main_path/sizeof main_path[0];i++) {
                     if (!main_seen[i] && snap.cpu.pc==(jp ? main_path : main_us)[i]) {

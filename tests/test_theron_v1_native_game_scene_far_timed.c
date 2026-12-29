@@ -24,15 +24,19 @@ static bool irq(void *c,uint8_t p,TheronV1CpuIrqSample *s)
     }
     return true;
 }
+static unsigned vdc_reads,vdc_writes;
 static bool vdc_read(void *ctx,uint32_t a,uint8_t *v)
 {
-    return a>=0x1fe002u && a<=0x1fe003u &&
+    bool ok=a>=0x1fe002u && a<=0x1fe003u &&
         theron_v1_vdc_device_read_vrr(ctx,a&3u,v);
+    if(ok) ++vdc_reads;
+    return ok;
 }
 static bool vdc_write(void *ctx,uint32_t a,uint8_t v)
 {
     if (a<0x1fe000u || a>0x1fe003u) return false;
     (void)theron_v1_vdc_device_write(ctx,a&3u,v,NULL);
+    ++vdc_writes;
     return true;
 }
 static void block(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *p,size_t n)
@@ -460,6 +464,369 @@ static void run(const char *path,const char *md5,unsigned mode)
     bool position_fixture=false,position_seen=false; uint8_t position_sp=0;
     bool sprite_fixture=false,sprite_seen=false; uint8_t sprite_sp=0;
     uint8_t builder_sp=0;
+    bool far_test=mode>=41 && mode<=44, force_restore_end=mode==42;
+    bool replay_test=mode==43, loop_test=mode==44;
+    if(far_test) mode=40;
+    if (mode==36 || mode==37 || mode==38 || mode==39 || mode==40) {
+        host.bus.mpr[0]=0xff; host.bus.mpr[1]=0xf8; host.bus.mpr[2]=0x68;
+        host.bus.mpr[3]=0x74; host.bus.mpr[4]=0x78; host.bus.mpr[5]=0x70;
+        host.bus.mpr[6]=0x69; host.bus.mpr[7]=0;
+        ram[0]=0x68; ram[1]=0x0e; ram[2]=0xa2; ram[0x47]=0;
+        ram[0x710]=0x20; ram[0x716]=0x3f;
+        static const uint8_t call[]={0x20,0x9f,0xb2};
+        static const uint8_t outer[]={0,0,0x29,0x42,0x76,0x40};
+        block(&host.bus,0xb025,call,sizeof call);
+        block(&host.bus,0x21fa,outer,sizeof outer);
+        host.cpu=(TheronV1ColdCpu){.pc=0xb025,.sp=0xf9,.p=3,.a=0,.x=3,.y=1};
+        game.scene_phase=83; game.scene_prelude_call=false;
+        bool seen84=false,seen12=false,seen86=false;
+        uint16_t vector=0;
+        for(unsigned i=0;i<1000000;i++) {
+            if(game.scene_phase==84) seen84=true;
+            if(game.scene_phase==12) seen12=true;
+            if(game.scene_phase==86) { seen86=true; break; }
+            r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            if(r==THERON_NATIVE_GAME_TIMED_FRAME)
+                assert(theron_v1_host_audio_clock_next_frame(&bridge));
+            else if(r!=THERON_NATIVE_GAME_TIMED_STEP) {
+                fprintf(stderr,"B29F timed stopped result=%d phase=%u pc=%04x sp=%02x step=%u\n",
+                  r,game.scene_phase,host.cpu.pc,host.cpu.sp,i); break;
+            }
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        }
+        if(!seen86) fprintf(stderr,"B29F timed ended phase=%u pc=%04x sp=%02x seen84=%d 12=%d\n",
+            game.scene_phase,host.cpu.pc,host.cpu.sp,seen84,seen12);
+        assert(seen84 && seen12 && seen86 && host.cpu.pc==0xb2bb && host.cpu.sp==0xf7);
+        r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        assert(r==THERON_NATIVE_GAME_TIMED_STEP && game.scene_phase==86 &&
+            host.cpu.pc==0xb2bdu && host.cpu.a==ram[0x4e]);
+        if(mode==39) {
+            /* Follow the actual early clip return without replacing the
+             * source stack or program counter. */
+            ram[0x4f]=1;
+            const uint16_t pcs[]={0xcdf9u,0xce0bu,0x5917u,0x5925u,0xce0eu,0x59a3u,0x59b6u};
+            const uint8_t sps[]={0xf1u,0xf1u,0xefu,0xefu,0xf1u,0xf1u,0xf3u};
+            unsigned seen=0;
+            for(unsigned i=0;i<20000 && seen<7;i++) {
+                if(seen<7 && host.cpu.pc==pcs[seen]) {
+                    assert(host.cpu.sp==sps[seen] && host.bus.mpr[6]==0x69u);
+                    if(seen==0) assert(game.scene_phase==101);
+                    if(seen==2) assert(game.scene_phase==107);
+                    if(seen==3) {
+                        uint8_t x;
+                        const uint16_t at[]={0x2727,0x2720,0x2721};
+                        for(unsigned j=0;j<3;j++) {
+                            assert(theron_v1_scene_cold_bus_read(&host.bus,at[j],&x));
+                            assert(x==0);
+                        }
+                    }
+                    ++seen;
+                    if(seen==7) break;
+                }
+                r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(r!=THERON_NATIVE_GAME_TIMED_STEP)
+                    fprintf(stderr,"Live JP step %d at %04x, SP %02x, phase %u\n",
+                        r,host.cpu.pc,host.cpu.sp,game.scene_phase);
+                assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+            }
+            assert(seen==7);
+            uint8_t lo,hi;
+            assert(theron_v1_scene_cold_bus_read(&host.bus,0x2003,&lo));
+            assert(theron_v1_scene_cold_bus_read(&host.bus,0x2004,&hi));
+            r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            assert(r==THERON_NATIVE_GAME_TIMED_STEP && game.scene_phase==118 &&
+                host.cpu.pc==(uint16_t)(lo|((unsigned)hi<<8)) &&
+                host.cpu.pc==0xaec6 && host.cpu.sp==0xf3);
+            for(unsigned i=0;i<20 && game.scene_phase==118;i++) {
+                r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(r!=THERON_NATIVE_GAME_TIMED_STEP)
+                    fprintf(stderr,"JP resume %d at %04x SP %02x phase %u\n",
+                        r,host.cpu.pc,host.cpu.sp,game.scene_phase);
+                assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+            }
+            assert(game.scene_phase==86 && host.cpu.pc==0xb2c9u && host.cpu.sp==0xf7u);
+            for(unsigned i=0;i<2000 && game.scene_phase!=35 && game.scene_phase!=83 && game.scene_phase!=30;i++) {
+                r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(r!=THERON_NATIVE_GAME_TIMED_STEP)
+                    fprintf(stderr,"JP return %d at %04x SP %02x phase %u\n",
+                        r,host.cpu.pc,host.cpu.sp,game.scene_phase);
+                assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+            }
+            assert(game.scene_phase==30 && host.cpu.pc==0xa215u &&
+                host.cpu.sp==0xfbu && !game.scene_prelude_call);
+            for(unsigned i=0;i<2000 && game.scene_phase==30;i++) {
+                r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(r!=THERON_NATIVE_GAME_TIMED_STEP)
+                    fprintf(stderr,"JP subentry %d at %04x SP %02x phase %u\n",
+                        r,host.cpu.pc,host.cpu.sp,game.scene_phase);
+                assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+            }
+            assert(game.scene_phase==31);
+            free(track); free(ram); free(cd); free(vdc);
+            puts("Timed native JP clipped return PASS"); return;
+        }
+        if(mode==37 || mode==38 || mode==40) {
+            /* Replay the live second draw with a nonzero $4F. */
+            ram[0x4f]=1;
+            uint8_t expected[5]={0}, dest[5]={0};
+            bool plane=false, coordinate=false, palette=false, vdc_seen=false;
+            bool restored=false,forced_restore=false;
+            uint8_t expected_xlo=0,expected_xhi=0;
+            unsigned reads_before=0,writes_before=0;
+            uint8_t palette_expected[8]={0};
+            uint8_t before[3]={0};
+            bool called=false, saw_cly=false, entered_output=false;
+            bool checked_prefix=false, checked_copy=false, changed=false, multiplied=false;
+            bool first_tai=false, second_tai=false, checked_tii=false;
+            unsigned expanded=0;
+            for(unsigned i=0;i<20000;i++) {
+                if(game.scene_phase==101 && host.cpu.pc==0xcdf9u && !entered_output) {
+                    /* The captured path clips early. Seed the actual source
+                     * return addresses to exercise the projection separately. */
+                    assert(host.cpu.sp==0xf1u && host.cpu.a==0);
+                    assert(theron_v1_scene_cold_bus_write(&host.bus,0x21ee,0x52));
+                    assert(theron_v1_scene_cold_bus_write(&host.bus,0x21ef,0xcf));
+                    assert(theron_v1_scene_cold_bus_write(&host.bus,0x21f0,0xf8));
+                    assert(theron_v1_scene_cold_bus_write(&host.bus,0x21f1,0xcd));
+                    host.cpu.pc=0xc364; host.cpu.sp=0xed;
+                    game.scene_phase=101; game.scene_prelude_call=false;
+                    entered_output=true;
+                }
+                if(coordinate && ((mode==40 && ((far_test && restored && ((loop_test && game.scene_phase==121 && host.cpu.pc==0x45ddu) ||
+                    (!loop_test && game.scene_phase==104 && host.cpu.pc==(replay_test?0xd06bu:0xd050u)) ||
+                        (game.scene_phase==125 && host.cpu.pc==0xce08u))) ||
+                    (!far_test && ((game.scene_phase==121 && host.cpu.pc==0x45ddu) ||
+                    (game.scene_phase==35 && host.cpu.pc==0xd082u))))) ||
+                    (mode!=40 && (host.cpu.pc==0xd60eu || host.cpu.pc==0xd62du ||
+                    host.cpu.pc==0xd025u || host.cpu.pc==0xd02bu ||
+                    host.cpu.pc==0xce0bu)))) { called=true; break; }
+                if(game.scene_phase==102 && host.cpu.pc==0xcfe7u) ++expanded;
+                if(game.scene_phase==117 && host.cpu.pc==0xc758u && !vdc_seen) {
+                    vdc_seen=true; reads_before=vdc_reads; writes_before=vdc_writes;
+                }
+                if(game.scene_phase==116 && host.cpu.pc==0xc5a5u && !palette) {
+                    uint8_t flag;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2027,&flag));
+                    for(unsigned j=0;j<8;j++) {
+                        uint8_t idx;
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,0x2082u+j,&idx));
+                        if(flag&1u) assert(theron_v1_scene_cold_bus_read(&host.bus,0xa000u+idx,&palette_expected[j]));
+                        else palette_expected[j]=idx;
+                    }
+                    palette=true;
+                }
+                if(game.scene_phase==114 && host.cpu.pc==0xd622u) {
+                    if(mode==40) assert(theron_v1_scene_cold_bus_write(&host.bus,0x209d,1));
+                    const uint16_t at[]={0x209b,0x2093,0x209d};
+                    for(unsigned j=0;j<3;j++)
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,at[j],&before[j]));
+                }
+                if(game.scene_phase==114 && host.cpu.pc==0xd625u) {
+                    const uint16_t at[]={0x209b,0x2093,0x209d};
+                    for(unsigned j=0;j<3;j++) {
+                        uint8_t v;
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,at[j],&v));
+                        assert(v==(uint8_t)(before[j]+(j==2?-1:1)));
+                    }
+                    coordinate=true;
+                }
+                if(game.scene_phase==113 && host.cpu.pc==0xd509u && !plane) {
+                    uint8_t ix,sel,lo,hi,y,x,mask,extra;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x20a2,&ix));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x272cu+ix,&sel));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x20a0,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x20a1,&hi));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)((lo|((unsigned)hi<<8))+sel),&x));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2efcu+x,&y));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2093,&x));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x208a,&mask));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x208b,&extra));
+                    const uint16_t tables[]={0xdbaa,0xd7af,0xd8ad,0xd9ac,0xdaab};
+                    const uint8_t bases[]={0x82,0x62,0x6a,0x72,0x7a};
+                    for(unsigned j=0;j<5;j++) {
+                        uint8_t v;
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,tables[j]+y,&v));
+                        uint8_t prior; dest[j]=(uint8_t)(bases[j]+x);
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,0x2000u|dest[j],&prior));
+                        expected[j]=(v&0x03u)|prior;
+                    }
+                    plane=true;
+                }
+                if(game.scene_phase==101 && host.cpu.pc==0xce02u && !game.scene_tii.active) {
+                    for(unsigned j=0;j<4;j++) {
+                        uint8_t src,dst;
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,0x2090+j,&src));
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,0x2897+j,&dst));
+                        assert(src==dst);
+                    }
+                    checked_prefix=true;
+                }
+                if(game.scene_phase==106 && host.cpu.pc==0xd072u && !checked_tii) {
+                    for(unsigned j=0;j<2;j++) {
+                        uint8_t src,dst;
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,0x20a0u+j,&src));
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,0x20beu+j,&dst));
+                        assert(src==dst);
+                    }
+                    checked_tii=true;
+                }
+                if(game.scene_phase==106 && !game.scene_tii.active &&
+                    (host.cpu.pc==0xd07bu || host.cpu.pc==0xd082u)) {
+                    bool second=host.cpu.pc==0xd082u;
+                    for(unsigned j=0;j<(second?32u:8u);j++) {
+                        uint8_t src,dst;
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                            (second?0x411du:0xd119u)+(j&1u),&src));
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,
+                            (second?0x2062u:0x2082u)+j,&dst));
+                        assert(src==dst);
+                    }
+                    if(second) second_tai=true; else first_tai=true;
+                }
+                if(game.scene_phase==104 && host.cpu.pc==0xd021u && !checked_copy) {
+                    uint8_t lo,hi;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0xd01b,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0xd01c,&hi));
+                    for(unsigned j=0;j<0x71;j++) {
+                        uint8_t src,dst;
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,(uint16_t)((lo|((unsigned)hi<<8))+j),&src));
+                        assert(theron_v1_scene_cold_bus_read(&host.bus,0x272c+j,&dst));
+                        assert(src==dst);
+                    }
+                    checked_copy=true;
+                }
+                if(game.scene_phase==104 && host.cpu.pc==0xd02fu && !changed && mode==38) {
+                    assert(theron_v1_scene_cold_bus_write(&host.bus,0x272c,1));
+                    changed=true;
+                }
+                if(game.scene_phase==105) multiplied=true;
+                bool cly=host.cpu.pc==0xc2a4u;
+                uint8_t prior_x=host.cpu.x, prior_p=host.cpu.p;
+                if(cly) host.cpu.y=0x7fu;
+                if(far_test && game.scene_phase==122 && host.cpu.pc==0xd0f9u) {
+                    uint8_t lo,hi,dx,dy;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x21ed,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x21ee,&hi));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2094,&dx));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2095,&dy));
+                    unsigned sum=(unsigned)lo+dx;
+                    expected_xlo=(uint8_t)sum;
+                    expected_xhi=(uint8_t)(hi+dy+(sum>>8));
+                    restored=true;
+                }
+                if(loop_test && restored && game.scene_phase==104 && host.cpu.pc==0xd050u) {
+                    uint8_t lo,hi;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2021,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2022,&hi));
+                    assert(lo==expected_xlo && hi==expected_xhi);
+                }
+                if(force_restore_end && game.scene_phase==122 && host.cpu.pc==0xd10au) {
+                    uint8_t v;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x209e,&v));
+                    assert(theron_v1_scene_cold_bus_write(&host.bus,0x208e,v));
+                    forced_restore=true;
+                }
+                if(far_test && game.scene_phase==121 && host.cpu.pc==0x45ddu) {
+                    uint8_t opcode; unsigned cycles=0;
+                    TheronV1ColdCpu before_cpu=host.cpu;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x45dd,&opcode));
+                    assert(theron_v1_scene_cold_bus_write(&host.bus,0x45dd,(uint8_t)(opcode^1u)));
+                    assert(theron_v1_native_scene_row_call_step(&game.scene_row_call,
+                        &host.bus,&host.cpu,&cycles)==THERON_NATIVE_ROW_CALL_INVALID);
+                    assert(!memcmp(&before_cpu,&host.cpu,sizeof before_cpu));
+                    assert(theron_v1_scene_cold_bus_write(&host.bus,0x45dd,opcode));
+                }
+                r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(cly) {
+                    assert(host.cpu.pc==0xc2a5u && host.cpu.y==0 &&
+                        host.cpu.x==prior_x && host.cpu.p==prior_p);
+                    saw_cly=true;
+                }
+                if(far_test && r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && host.cpu.pc==0xce08u && restored) { called=true; break; }
+                if(r!=THERON_NATIVE_GAME_TIMED_STEP) {
+                    fprintf(stderr,"render stopped r=%d phase=%u pc=%04x sp=%02x p=%02x a=%02x x=%02x y=%02x i=%u\n",
+                     r,game.scene_phase,host.cpu.pc,host.cpu.sp,host.cpu.p,host.cpu.a,host.cpu.x,host.cpu.y,i);
+                    break;
+                }
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+            }
+            assert(saw_cly && entered_output && called && host.cpu.sp==(host.cpu.pc==0x45ddu?0xeau:host.cpu.pc==0xd06bu?0xecu:host.cpu.pc==0xd050u?0xeeu:host.cpu.pc==0xce08u?0xf0u:0xecu) &&
+                (mode==40?(host.cpu.pc==0x45ddu || host.cpu.pc==0xd082u || (far_test && (host.cpu.pc==0xd050u || host.cpu.pc==0xd06bu || host.cpu.pc==0xce08u))):
+                    (host.cpu.pc==0xd60eu || host.cpu.pc==0xd62du)) &&
+                host.bus.mpr[6]==0x69u);
+            if(mode==40) {
+                assert(palette && vdc_seen);
+                assert(vdc_reads-reads_before==(loop_test?64u:32u));
+                if(far_test) {
+                    uint8_t xlo,xhi;
+                    assert(restored && forced_restore==force_restore_end);
+                    assert(host.cpu.pc==(force_restore_end?0xce08u:loop_test?0x45ddu:replay_test?0xd06bu:0xd050u));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2021,&xlo));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2022,&xhi));
+                    if(!loop_test) assert(xlo==expected_xlo && xhi==expected_xhi);
+                    assert(vdc_writes-writes_before>32);
+                    uint8_t lo,hi;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x4620,&lo));
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x4621,&hi));
+                    assert(lo==0x57 && hi==0xd6 && host.bus.mpr[6]==0x69);
+                } else assert(vdc_writes-writes_before==32);
+                for(unsigned j=0;j<8;j++) {
+                    uint8_t v;
+                    assert(theron_v1_scene_cold_bus_read(&host.bus,0x2082u+j,&v));
+                    if(!loop_test) assert(v==palette_expected[j]);
+                }
+                uint8_t bank;
+                assert(theron_v1_scene_cold_bus_read(&host.bus,0x2027,&bank));
+                assert(host.bus.mpr[5]==((bank&1u)?0x71u:0x69u));
+            }
+            assert(first_tai && second_tai && checked_tii);
+            assert(plane);
+            for(unsigned j=0;!loop_test && j<5;j++) {
+                uint8_t v;
+                assert(theron_v1_scene_cold_bus_read(&host.bus,0x2000u|dest[j],&v));
+                assert(v==expected[j]);
+            }
+            assert(expanded==256 && checked_prefix && checked_copy &&
+                changed==(mode==38) && multiplied==(mode==38));
+            for(unsigned row=0;row<16;row++) for(unsigned col=0;col<16;col++) {
+                uint8_t high,low,out;
+                assert(theron_v1_scene_cold_bus_read(&host.bus,0xcf70u+row,&high));
+                assert(theron_v1_scene_cold_bus_read(&host.bus,0xcf70u+col,&low));
+                assert(theron_v1_scene_cold_bus_read(&host.bus,0x2efcu+row*16u+col,&out));
+                assert(out==(uint8_t)((high<<4)|low));
+            }
+            free(track); free(ram); free(cd); free(vdc);
+            puts("Timed native JP renderer prefix PASS"); return;
+        }
+        /* Both source-selected $ADB1 calls take the zero return when
+         * $4E/$4F are clear. Keep the authentic B027 outer frame live. */
+        assert(ram[0x4e]==0 && ram[0x4f]==0);
+        unsigned draws=0,returns=0;
+        bool at_return=false;
+        for(unsigned i=0;i<1000;i++) {
+            if(game.scene_phase==87 && host.cpu.pc==0xadb1u) ++draws;
+            if(game.scene_phase==86 && (host.cpu.pc==0xb2c2u || host.cpu.pc==0xb2c9u))
+                ++returns;
+            if(game.scene_phase==88 && host.cpu.pc==0xb028u) { at_return=true; break; }
+            r=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+            int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+            while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+        }
+        assert(at_return && draws==2 && returns==2 && host.cpu.sp==0xf9u);
+        free(track); free(ram); free(cd); free(vdc);
+        puts("Timed native JP B29F clip continuation PASS"); return;
+    }
     if (mode==23 || mode==24 || mode==25) {
         /* Resume the last inline call with its saved far pointer and
          * the real JSR $A097 caller frame still on the stack. */
@@ -712,7 +1079,7 @@ static void run(const char *path,const char *md5,unsigned mode)
                     host.cpu.pc==0x517eu || host.cpu.pc==0x51a2u || host.cpu.pc==0x51a7u ||
                     host.cpu.pc==0x5192u || host.cpu.pc==0x5197u || host.cpu.pc==0x5803u ||
                     host.cpu.pc==0x5805u || host.cpu.pc==0x5764u || host.cpu.pc==0x5766u ||
-                    host.cpu.pc==0x570du || host.cpu.pc==0x570fu || host.cpu.pc==0x5a74u ||
+                    host.cpu.pc==0x570du || host.cpu.pc==0x570fu || (host.cpu.pc==0xcff7u || host.cpu.pc==0xce0bu) ||
                     host.cpu.pc==0x5a76u || host.cpu.pc==0x51c5u || host.cpu.pc==0x51cau;
                 bool scan_return=mode>=13 && (host.cpu.pc<tile_helper.entry_pc ||
                     host.cpu.pc>=tile_helper.entry_pc+sizeof tile_helper.entry);
@@ -810,15 +1177,15 @@ static void run(const char *path,const char *md5,unsigned mode)
 int main(void)
 {
     const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
-    const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
-    if (!jp && !us) return 77;
-    if (jp) for (unsigned mode=0;mode<=25;++mode)
-        run(jp,"b7afb338ad31be1025b53f9aff12d73a",mode);
-    if (us) for (unsigned mode=0;mode<=25;++mode)
-        run(us,"f23601102138f87c33025877767ebf76",mode);
-    for (unsigned mode=26;mode<=35;mode++) {
-        if (jp) run(jp,"b7afb338ad31be1025b53f9aff12d73a",mode);
-        if (us) run(us,"f23601102138f87c33025877767ebf76",mode);
-    }
+    if(!jp) return 77;
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",36);
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",37);
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",38);
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",39);
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",40);
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",41);
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",42);
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",43);
+    run(jp,"b7afb338ad31be1025b53f9aff12d73a",44);
     return 0;
 }

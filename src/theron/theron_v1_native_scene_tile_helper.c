@@ -319,8 +319,9 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         if (take) c.pc=(uint16_t)(c.pc+(int8_t)l);
         n=take?4:2; break;
     }
-    case 0xe0: {
-        F(l); c.p=(uint8_t)((c.p&~1u)|(c.x>=l)); nz(&c,(uint8_t)(c.x-l)); n=2; break;
+    case 0xc0: case 0xe0: {
+        F(l); uint8_t reg=op==0xc0?c.y:c.x;
+        c.p=(uint8_t)((c.p&~1u)|(reg>=l)); nz(&c,(uint8_t)(reg-l)); n=2; break;
     }
     case 0xc9: {
         F(l); c.p=(uint8_t)((c.p&~1u)|(c.a>=l)); nz(&c,(uint8_t)(c.a-l)); n=2; break;
@@ -540,6 +541,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
             rd(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a));
         nz(&c,c.a); n=7; break;
     }
+    case 0x95: F(l); REQ(wr(b,(uint16_t)(0x2000u|(uint8_t)(l+c.x)),c.a)); n=4; break;
     case 0x64: F(l); REQ(wr(b,(uint16_t)(0x2000u|l),0)); n=4; break;
     case 0x73: case 0xc3: {
         uint8_t sh,dh,lh,dl;

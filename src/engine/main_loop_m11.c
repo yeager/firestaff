@@ -5128,6 +5128,9 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     /* Restore source/game presentation before the first runtime frame after
      * a launcher click. */
     (void)M11_Render_SetPresentationFillWindow(0);
+    M11_Render_SetPresentationFitAspect(gameView &&
+        gameView->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
+        gameView->presentationMode == M12_PRESENTATION_V22_MODERN);
     int requestedFilter = M11_Render_GetScaleFilter();
     int effectiveFilter = M11_ResolveGameScaleFilterForPresentation(
         gameView ? gameView->presentationMode : M12_PRESENTATION_V1_ORIGINAL,
@@ -13777,6 +13780,7 @@ static int m11_game_display_aspect(int aspectRatio) {
         case M12_ASPECT_16_9: return M11_DISPLAY_ASPECT_16_9;
         case M12_ASPECT_16_10: return M11_DISPLAY_ASPECT_16_10;
         case M12_ASPECT_32_9: return M11_DISPLAY_ASPECT_32_9;
+        case M12_ASPECT_21_9: return M11_DISPLAY_ASPECT_21_9;
         default: return M11_DISPLAY_ASPECT_CONTENT;
     }
 }
