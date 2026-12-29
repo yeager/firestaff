@@ -639,6 +639,11 @@ reopening. Clear-air checks also verified direct sunlight on walls and
 floors, including a single open canopy texel and a translucent canopy.
 Two native torch views remained byte-identical.
 
+The closed D1 G248 preview casts a cutout shadow in authored scenes.
+The PC34 panel passed 16,512 CPU ray checks. CPU and GL agreed on
+direct and volume occlusion with controlled masks. Native ceiling pits
+remain inter-level openings with no inferred daylight.
+
 ## PC34 wood-mounted wall ring
 
 [Native movement and CPU and GL host captures](docs/dm1/modern_wall_ornaments.md#modeled-g272-fitting)

@@ -194,9 +194,10 @@ cue.
 ## Light shafts in Modern DM1
 
 Identify any source-supported daylight opening before binding directional
-shafts to a native map. Verify partial shadows from actual grates and
-mesh silhouettes. The sky aperture currently uses solid cells for both
-surface and volume shadows.
+shafts to a native map. Verify moving and decorated grates, multiple
+panels, mesh silhouettes and GL sampling of the original G248 bitmap.
+The [authored aperture](docs/dm1/modern_scene_foundation.md#directional-shafts-in-authored-scenes)
+currently supports a single bare closed D1 G248 preview.
 
 ## PC34 Vexirk groups
 

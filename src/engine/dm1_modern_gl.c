@@ -2583,11 +2583,18 @@ static void sunlight_uniforms(GlApi *g,GLuint program,const Dm1ModernScene *s)
  if(active<=0)return;
  const Dm1ModernSkyAperture *a=&s->skyAperture;
  GLfloat bounds[]={a->minX,a->minZ,a->maxX,a->maxZ};
- GLfloat canopy[64],grid[32*4]={0};
+ GLfloat canopy[64],grid[32*4]={0},grate[4]={-1,-1,0,0};
  for(int z=0;z<8;z++)for(int x=0;x<8;x++)
   canopy[z*8+x]=a->transmission[z][x]/255.0f;
  for(int z=0;z<32;z++)for(int x=0;x<32;x++)
-  if(s->solid[z][x])grid[z*4+x/8]+=(float)(1<<(x%8));
+  if(s->solid[z][x]){
+   grid[z*4+x/8]+=(float)(1<<(x%8));
+   /* GL admits a single panelPreviewMap per scene. */
+   if(dm1_modern_sun_grate(s,x,z)){
+    grate[0]=(float)x;grate[1]=(float)z;grate[2]=(s->sourceDoor[z][x].rawSquare&8)?1.0f:0.0f;
+   }
+  }
+ g->Uniform4fv(g->GetUniformLocation(program,"sunGrate"),1,grate);
  uniform2(g,program,"sunSlope",slope[0],slope[1]);
  g->Uniform4fv(g->GetUniformLocation(program,"sunBounds"),1,bounds);
  g->Uniform4fv(g->GetUniformLocation(program,"sunCanopy[0]"),16,canopy);

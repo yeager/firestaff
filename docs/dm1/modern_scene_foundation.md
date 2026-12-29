@@ -171,8 +171,29 @@ the sky with a side wall or moving the aperture outside the projection
 gives the same two samples as switching off the directional source while
 retaining local light.
 
-These checks cover solid grid geometry. Thin mesh occluders and translucent
-grates need separate shadow data.
+The aperture is an explicit scene input. ReDMCSB DUNVIEW.C F0112,
+lines 4361–4363, calls F0154 one level up and requires a valid map with
+an open C02 pit there. This is evidence for an inter-level opening.
+It provides no sky illumination value. Native source-owned scenes
+continue to bypass the authored aperture.
+
+For one closed, bare, vertically sliding D1 G248 preview, CPU and GL
+light rays test the panel at the cell centre. The slab axis follows
+DUNGEON.C F0172. The cutout uses the C696 preview rectangle and the
+first 86 rows of the 96 × 88 panel. F0111's transparent index 10 passes
+light. Texture U follows the west-facing X slab and south-facing Z slab
+and stays fixed for the reverse ray. This approximates a physical grate
+using the D1 artwork. Outside that rectangle, rays missing the plane
+and unverified door configurations retain the solid-cell shadow.
+
+The PC34 closed-grate test uses map 0 (5,9) to select G248, isolates
+the undecorated panel and supplies a controlled sky. Both ray directions
+matched all 3,802 openings and 4,454 solid texels on CPU. The separate
+CPU/GL rendering test uses synthetic masks on the same panel dimensions.
+Covering half the mask blocked the sampled wall and halved the shaft
+contribution in the air. Changing the graphic, adding an ornament or
+raising the source door restored full occlusion. This leaves moving
+grates, general mesh shadows and native daylight unverified.
 
 ### Postprocessing
 
