@@ -35860,6 +35860,7 @@ static int dm2_runtime_consume_supported_potion(
     DM2_V1_DropRng rng = rt->session_rng;
     DM2_V1_SourceTimerQueue timers_before = rt->timer_queue;
     int antidote = ((word >> 8) & 0x7fu) == 10u;
+    int aura = ((word >> 8) & 0x7fu) == 12u;
     int power = word & 0xffu;
     uint16_t flask;
     const uint8_t *old_record, *new_record;
@@ -35867,8 +35868,8 @@ static int dm2_runtime_consume_supported_potion(
     int size = dm2_v1_record_pool_record_size(8);
 
     if (size <= 0 ||
-        (antidote && 32 - (7 * (power + 1) + 7) / 8 == 0) ||
-        (!antidote && !dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
+        ((antidote || aura) && 32 - (7 * (power + 1) + 7) / 8 == 0) ||
+        (!antidote && !aura && !dm2_v1_potion_ability_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_stamina_apply_pc34(item, word, &effect) &&
          !dm2_v1_potion_mana_apply_pc34(item, word, &effect) &&
          !dm2_runtime_apply_heal_potion(item, word, &effect, &rng) &&
@@ -35881,6 +35882,33 @@ static int dm2_runtime_consume_supported_potion(
          * amount as the cursor-hand potion transaction. */
         int amount = power / 25 + 8 + power + (power / 7) * (power / 7);
         dm2_runtime_cure_potion_poison(rt, hero_index, (int16_t)amount);
+    }
+    if (aura) {
+        /* Source kind 6 uses the same self-enchantment timer as the
+         * cursor-hand potion transaction, with duration before reduction. */
+        DM2_V1_SourceTimer timer = {0};
+        uint8_t mask = (uint8_t)(1u << hero_index);
+        int16_t enchant_power = (int16_t)(power / 25 + 8);
+        int duration, reduce = 0;
+        enchant_power = (int16_t)(enchant_power + enchant_power / 2);
+        duration = enchant_power * enchant_power;
+        if (hero->ench_aura != 2) {
+            hero->ench_power = 0;
+            dm2_runtime_remove_enchant_timer_mask(&rt->timer_queue, mask);
+        }
+        for (int i = 0; i < DM2_MAX_HEROES; ++i)
+            if (rt->source_party.hero[i].ench_power > 50) reduce = 1;
+        if (reduce) enchant_power = (int16_t)(enchant_power >> 2);
+        hero->ench_aura = 2;
+        hero->ench_power = (int16_t)((uint16_t)hero->ench_power +
+                                     (uint16_t)enchant_power);
+        timer.ticks_and_map = ((uint32_t)rt->dungeon_level << 24) |
+            ((uint32_t)(rt->tick_count + duration) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = 0x48u;
+        timer.actor = mask;
+        timer.value_a = enchant_power;
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL)
+            != DM2_V1_SOURCE_TIMER_OK) goto rollback;
     }
     if (!dm2_v1_record_pool_dealloc_record(&rt->record_pools, item))
         goto rollback;
@@ -36496,6 +36524,19 @@ int dm2_v1_runtime_test_hand_menu_slot(int hero_index, int hand, int wanted)
                 actions[i].cmd, 2, &action) && action == wanted) return (int)i;
     }
     return -1;
+}
+
+/* Isolate the source self-enchantment owner for the hand potion test. */
+int dm2_v1_runtime_test_seed_consume_aura(int index)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party) return 0;
+    dm2_runtime_remove_enchant_timer_mask(&rt->timer_queue, (uint8_t)(1u << index));
+    for (int h = 0; h < DM2_MAX_HEROES; ++h)
+        rt->source_party.hero[h].ench_power = 0;
+    rt->source_party.hero[index].ench_aura = 2;
+    return 1;
 }
 
 /* Seed two source poison timers for the hand-consumption regression. */

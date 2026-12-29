@@ -5423,3 +5423,7 @@ DOS hand CONSUME now applies the source antidote potion through the live
 poison timer owner and replaces the potion with a flask. A seeded retail-media
 fixture checks partial cure across two source timers. Natural selection and
 other platform hand transactions remain unverified.
+
+The DOS hand CONSUME path now also owns kind-6 self-enchantment and its
+0x48 expiry timer. The seeded retail-media hand test checks power, duration,
+flask replacement and the existing cursor potion regressions remain separate.

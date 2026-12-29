@@ -15,6 +15,7 @@ extern int dm2_v1_runtime_test_clear_hand_cooldown(int, int);
 extern int dm2_v1_runtime_test_hand_menu_slot(int, int, int);
 extern int dm2_v1_runtime_test_seed_consume_heal(int);
 extern int dm2_v1_runtime_test_seed_consume_poison(int);
+extern int dm2_v1_runtime_test_seed_consume_aura(int);
 extern int dm2_v1_runtime_test_seed_consume_injury(int, int16_t, uint32_t);
 extern uint32_t dm2_v1_runtime_test_consume_rng(void);
 extern int dm2_v1_runtime_test_open_consume_chest(int, int);
@@ -108,8 +109,8 @@ int main(void)
         REQUIRE((after.heroflag & 0x7800) == 0x7800);
     }
     /* Seed each supported immediate potion and verify flask replacement. */
-    for (int ordinal = 0; ordinal < 9; ++ordinal) {
-        static const int kinds[] = {0, 1, 2, 3, 4, 5, 7, 8, 9};
+    for (int ordinal = 0; ordinal < 10; ++ordinal) {
+        static const int kinds[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
         int kind = kinds[ordinal];
         uint16_t potion = 0xffffu, word = 0;
         for (int i = 0; i < 1024 && potion == 0xffffu; ++i) {
@@ -130,11 +131,13 @@ int main(void)
         REQUIRE(potion != 0xffffu);
         if (kind == 8) REQUIRE(dm2_v1_runtime_test_seed_consume_injury(0, 1, 29u));
         if (kind == 4) REQUIRE(dm2_v1_runtime_test_seed_consume_poison(0));
+        if (kind == 6) REQUIRE(dm2_v1_runtime_test_seed_consume_aura(0));
+        int start_tick = dm2_v1_runtime_get_tick_count();
         REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, potion) == 0);
         REQUIRE(dm2_v1_runtime_test_copy_consume_hero(0, &before));
         after = before;
         if (kind == 8) after.bodyflag = 0;
-        REQUIRE(kind == 4 ? 1 : kind < 4 ? dm2_v1_potion_ability_apply_pc34(potion, word, &after)
+        REQUIRE(kind == 4 || kind == 6 ? 1 : kind < 4 ? dm2_v1_potion_ability_apply_pc34(potion, word, &after)
                          : kind == 5 ? dm2_v1_potion_stamina_apply_pc34(potion, word, &after)
                          : kind == 7 ? dm2_v1_potion_mana_apply_pc34(potion, word, &after)
                          : kind == 8 ? dm2_v1_potion_heal_apply_pc34(potion, word, &after)
@@ -146,6 +149,17 @@ int main(void)
         REQUIRE(before.curStamina == after.curStamina && before.water == after.water &&
                 before.curMP == after.curMP && before.curHP == after.curHP);
         REQUIRE(memcmp(before.ability, after.ability, sizeof(before.ability)) == 0);
+        if (kind == 6) {
+            unsigned base = (word & 255u) / 25u + 8u;
+            unsigned power = base + base / 2u;
+            DM2_V1_SourceTimer timer;
+            REQUIRE(before.ench_aura == 2 && before.ench_power == (int)power);
+            REQUIRE(dm2_v1_runtime_get_enchant_timer(0, &timer));
+            REQUIRE(timer.type == 0x48u && timer.actor == 1u &&
+                    timer.value_a == (int)power &&
+                    dm2_v1_source_timer_tick(&timer) ==
+                        ((start_tick + power * power) & DM2_V1_SOURCE_TIMER_TICK_MASK));
+        }
         if (kind == 4) {
             unsigned power = word & 255u;
             int amount = (int)(power / 25u + 8u + power + (power / 7u) * (power / 7u));
