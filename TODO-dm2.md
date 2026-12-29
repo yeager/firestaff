@@ -6163,3 +6163,10 @@ does not establish playable Modern coverage. See
 Verify DM2 interface transitions on natural sensor-bearing floors, including
 sound-enabled sensors and resumed mutable maps. Seeded type 1/2 timer
 transactions are covered; other actuator and creature interactions remain open.
+
+## Remaining lateral door visual verification
+
+Compare lateral D1–D3 doors, moving views and overlapping objects against
+matched DOS emulator captures. The source-table and local GDAT binding tests
+cover panel and jamb selection, but exact top-frame placement and same-pass
+occlusion remain unverified.

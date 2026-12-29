@@ -1,4 +1,5 @@
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_gdat_door_overlay_m11_command.h"
 
 #include <stdio.h>
 
@@ -45,11 +46,41 @@ int main(void)
         }
     }
     {
-        int a, b, c, d, e;
-        if (dm2_v1_viewport_door_side_frame_source(DM2_SQ_D1L, 0,
-                                                    &a, &b, &c, &d, &e)) {
-            fputs("unsupported side square admitted\n", stderr);
-            return 1;
+        static const struct {
+            int square, side, field, rect, mirror, offset, panel_field;
+            unsigned short panel_rect;
+        } cases[] = {
+            {DM2_SQ_D1L, 1, 0xd5, 5114, 1, 2, 0, 0x0ec4},
+            {DM2_SQ_D1R, 0, 0xd6, 5135, 0, -2, 0, 0x0ed8},
+            {DM2_SQ_D2L, 1, 0xd7, 5189, 1, 2, 1, 0x0ea6},
+            {DM2_SQ_D2R, 0, 0xd8, 5210, 0, -2, 1, 0x0eba},
+            {DM2_SQ_D3L, 0, 0x0d, 5310, 0, -2, 2, 0x0e88},
+            {DM2_SQ_D3L, 1, 0x0e, 5314, 1, 2, 2, 0x0e88},
+            {DM2_SQ_D3R, 0, 0x0f, 5335, 0, -2, 2, 0x0e9c},
+            {DM2_SQ_D3R, 1, 0x10, 5339, 1, 2, 2, 0x0e9c}
+        };
+        size_t i;
+        for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+            unsigned short rect;
+            if (!check_source(cases[i].square, cases[i].side, cases[i].field,
+                              cases[i].rect, cases[i].mirror, cases[i].offset) ||
+                dm2_v1_viewport_door_panel_field_for_square(cases[i].square) !=
+                    cases[i].panel_field ||
+                !dm2_v1_gdat_door_overlay_panel_rect_number(cases[i].square, &rect) ||
+                rect != cases[i].panel_rect) {
+                fputs("skproject lateral door table mismatch\n", stderr);
+                return 1;
+            }
+        }
+        {
+            int a, b, c, d, e;
+            if (dm2_v1_viewport_door_side_frame_source(DM2_SQ_D1L, 0,
+                                                       &a, &b, &c, &d, &e) ||
+                dm2_v1_viewport_door_side_frame_source(DM2_SQ_D0L, 1,
+                                                       &a, &b, &c, &d, &e)) {
+                fputs("absent side frame admitted\n", stderr);
+                return 1;
+            }
         }
     }
     dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);

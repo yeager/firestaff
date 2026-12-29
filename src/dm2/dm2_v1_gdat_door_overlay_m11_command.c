@@ -263,14 +263,20 @@ int dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
 int dm2_v1_gdat_door_overlay_panel_rect_number(int view_square,
                                                uint16_t *out_rect_number)
 {
-    /* SKWIN/skval1.h tlbRectnoDoorPosition, indexed by viewport cell.
-     * DRAW_DOOR admits these centre cells only on the current M11 route. */
+    /* SKULLWIN/dm2data.cpp:319-324, table1d6f2c. Lateral cells
+     * have distinct RAW4 rectangles even when they share panel graphics. */
     if (!out_rect_number) return 0;
     switch (view_square) {
     case DM2_SQ_D0C: *out_rect_number = 0x0ee2u; return 1;
     case DM2_SQ_D1C: *out_rect_number = 0x0eceu; return 1;
+    case DM2_SQ_D1L: *out_rect_number = 0x0ec4u; return 1;
+    case DM2_SQ_D1R: *out_rect_number = 0x0ed8u; return 1;
     case DM2_SQ_D2C: *out_rect_number = 0x0eb0u; return 1;
+    case DM2_SQ_D2L: *out_rect_number = 0x0ea6u; return 1;
+    case DM2_SQ_D2R: *out_rect_number = 0x0ebau; return 1;
     case DM2_SQ_D3C: *out_rect_number = 0x0e92u; return 1;
+    case DM2_SQ_D3L: *out_rect_number = 0x0e88u; return 1;
+    case DM2_SQ_D3R: *out_rect_number = 0x0e9cu; return 1;
     default: return 0;
     }
 }
@@ -499,11 +505,16 @@ static int resolve_draw_door_distance(int view_square,
 {
     uint8_t distance;
     if (!out_distance || !out_stretch || !out_light) return 0;
+    /* SKULLWIN/dm2data.cpp table1d6b15 groups lateral and centre
+     * cells by distance before DRAW_DOOR selects the panel field. */
     switch (view_square) {
     case DM2_SQ_D0C: distance = 0u; break;
-    case DM2_SQ_D1C: distance = 1u; break;
-    case DM2_SQ_D2C: distance = 2u; break;
-    case DM2_SQ_D3C: distance = 3u; break;
+    case DM2_SQ_D1C: case DM2_SQ_D1L: case DM2_SQ_D1R:
+        distance = 1u; break;
+    case DM2_SQ_D2C: case DM2_SQ_D2L: case DM2_SQ_D2R:
+        distance = 2u; break;
+    case DM2_SQ_D3C: case DM2_SQ_D3L: case DM2_SQ_D3R:
+        distance = 3u; break;
     default: return 0;
     }
     *out_distance = distance;

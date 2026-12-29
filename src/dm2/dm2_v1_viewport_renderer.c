@@ -3869,8 +3869,7 @@ int dm2_v1_viewport_door_side_frame_source_for_movement(
     int *out_graphicsset_field, int *out_rect_number, int *out_mirror_flip,
     int *out_offset_x, int *out_offset_y)
 {
-    /* SKWIN/skval1.h: tlbGraphicsDoorSideFrames[14][2].  The active centre
-     * cells are 0, 3, 6 and 11 (D0..D3) in DRAW_DOOR_FRAMES. */
+    /* SKWIN/skval1.h: tlbGraphicsDoorSideFrames[14][2]. */
     static const uint8_t side_frames[14][2] = {
         { 0xd3u, 0xd4u }, { 0xffu, 0xffu }, { 0xffu, 0xffu },
         { 0x07u, 0x08u }, { 0xffu, 0xd5u }, { 0xd6u, 0xffu },
@@ -3889,13 +3888,8 @@ int dm2_v1_viewport_door_side_frame_source_for_movement(
 
     if (!out_graphicsset_field || !out_rect_number || !out_mirror_flip ||
         !out_offset_x || !out_offset_y || side < 0 || side > 1) return 0;
-    switch (view_square) {
-    case DM2_SQ_D0C: cell = 0; break;
-    case DM2_SQ_D1C: cell = 3; break;
-    case DM2_SQ_D2C: cell = 6; break;
-    case DM2_SQ_D3C: cell = 11; break;
-    default: return 0;
-    }
+    cell = dm2_v1_viewport_skproject_cell_for_square(view_square);
+    if (cell < 0 || cell >= 14) return 0;
     /* SKULLWIN c_gui_vp.cpp:2390-2404: v1e12d0 selects table1d6b2c[cell],
      * then left reads table1d6ee1[row][1] and right reads [row][0]. */
     material_cell = movement_active ? movement_cells[cell] : cell;
@@ -3930,10 +3924,16 @@ int dm2_v1_viewport_door_panel_field_for_square(int view_square)
     case DM2_SQ_D0C:
         return DM2_V1_VIEWPORT_GFX_DOOR_PANEL_FRONT;
     case DM2_SQ_D1C:
+    case DM2_SQ_D1L:
+    case DM2_SQ_D1R:
         return DM2_V1_VIEWPORT_GFX_DOOR_PANEL_D1C;
     case DM2_SQ_D2C:
+    case DM2_SQ_D2L:
+    case DM2_SQ_D2R:
         return DM2_V1_VIEWPORT_GFX_DOOR_PANEL_D2C;
     case DM2_SQ_D3C:
+    case DM2_SQ_D3L:
+    case DM2_SQ_D3R:
         return 2;
     default:
         return -1;

@@ -5443,3 +5443,13 @@ Light-check requests use the same runtime tick path as hand EQUIP.
 The seeded DOS fixture checks the hand-to-cursor and return ownership
 transitions and the pending light check. A nonzero light contribution
 and matched original lighting still need independent verification.
+
+## Lateral door panel and jamb source routes
+
+The DM2 viewport now selects lateral D1–D3 panel fields, RAW4 panel
+rectangles and side-frame fields from the SKULLWIN tables. Movement
+remapping applies to the side-frame selection. The source-route test covers
+both sides of all three distances, and the DOS GDAT test binds their
+panel and jamb commands against local original graphics. The focused
+door replay test also passes. These checks do not establish matched
+emulator pixels or complete frame ordering.
