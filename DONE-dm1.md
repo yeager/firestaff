@@ -12,6 +12,13 @@ comparison tool reports per-view silhouette overlap and optional unlit linear
 RGB error. Its synthetic tests cover palette replacement and transparency.
 These measurements do not establish photorealism.
 
+## Modern Animated Armour
+
+Refitted the legs, helmet, arms and paired swords using G643–646.
+The [map 11 comparison](docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#animated-armour-fit-across-g643646)
+covers 21 poses across three distances and checks the active PC34
+palette entries for the diagnostic light level.
+
 ## Modern PC34 creature references and Skeleton
 
 Checked all 87 archive slots and [mapped 86 usable images to 27 models](docs/dm1/modern-creature-views.md).

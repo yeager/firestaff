@@ -311,9 +311,42 @@ up to the square centre that keeps its top at or below 0.499.
 With focal length `112 / tan(1.10 / 2)`, the unshifted depth is
 about 2.68 squares. A fit nearer than 2.5 is rejected. This changes
 only presentation. The source rectangle and game coordinates stay
-fixed. CPU and OpenGL material masks agreed exactly in all 21 poses.
+fixed. Before the leg and sword changes below, CPU and OpenGL
+material masks agreed exactly in all 21 poses.
 Both renderers wrote the upper helmet in the first two source rows,
 and the D3 front intersection over union rose from 66.8% to 69.0%.
+
+### Animated Armour fit across G643–646
+
+Map 11 lists Animated Armour, Materializer and Oitu in that order.
+The replacement ordinals are packed as 0x00, 0xA9 and 0xA9.
+F0093 selects sets 8 and 9. At level 0 the RGB6 entries for indices
+9–11 in bank 16 are (56,40,0), (56,32,0) and (63,63,0). The last
+entry marks 21, 36, 15 and 25 native pixels in graphic order.
+The [host test](../../tests/test_m11_dm1_modern_progressive_real.c)
+checks these entries and the source counts before the seven controlled
+cases at each distance. Its bright diagnostic setup fixes magical light
+at 99. G0222 and G0221 govern the D2 and D3 source remaps.
+
+The [Bob model](../../assets-v2/creatures/modern3d/bob/18-animated-armour.pipe)
+now carries broader greaves beneath separately fitted thigh plates.
+The armet moves with the lean and the wrists carry both sword guards.
+The table compares silhouette intersection over union in percent against
+the indexed writer mask at 896×544 before and after the edit. Reflections
+of the guard, profile and strike returned the same rounded scores.
+
+| Native pose | D1 | D2 | D3 |
+| --- | ---: | ---: | ---: |
+| G643 guard | 72.08 → 75.95 | 71.78 → 74.63 | 69.02 → 71.49 |
+| G644 profile | 59.84 → 67.18 | 58.80 → 64.75 | 58.16 → 62.85 |
+| G645 rear | 66.91 → 69.24 | 67.49 → 69.60 | 66.08 → 68.53 |
+| G646 strike | 69.18 → 69.18 | 71.76 → 72.53 | 71.01 → 71.76 |
+
+The CPU and OpenGL material masks differed at one sample in each
+of the two D2 guard cases and agreed in all 19 other cases.
+These same views guided the fit. They leave the blade depths and
+intermediate movement inferred. The comparison does not establish
+photorealistic metal or capture the timing of a natural attack.
 
 ## Centred Trolin projection
 

@@ -675,9 +675,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                         p->creatureAttack>0.5f?(p->sprite.height==48?73:75):73;
             }
             else if(p->sourceCreatureType==18)
-                minimum=p->sourceArmourForm==DM1_ARMOUR_PROFILE?57:
-                        p->sourceArmourForm==DM1_ARMOUR_REAR?62:
-                        p->creatureAttack>0.5f?68:69;
+                minimum=p->sourceArmourForm==DM1_ARMOUR_PROFILE?61:
+                        p->sourceArmourForm==DM1_ARMOUR_REAR?67:
+                        p->creatureAttack>0.5f?68:70;
             else if(p->sourceCreatureType==19){
                 /* G888/G889 preserve just 54/138 spark samples. Avoid
                  * accepting a full coil that overlaps scattered sparks. */
@@ -6495,6 +6495,14 @@ static int armour_pose_check(M11_GameViewState *s,const char *archive,
     if(!creature_approach(s,archive,indexed,11,9,24,0))return 0;
     /* G643–646 and their D2/D3 derivatives. The original slot
      * numbers are also used by the progressive pose selector. */
+    /* Map 11 lists Armour, Materializer and Oitu. The latter two
+     * request 0xA9. F0093/F8160 select sets 8 and 9 for slots 9/10
+     * at the bright level used by centered_swing_check. Slot 11
+     * supplies the unchanged yellow marks on the two sword guards. */
+    static const uint8_t rgb6[3][3]={{56,40,0},{56,32,0},{63,63,0}};
+    uint8_t palette6[256][3];
+    if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,&s->world.dungeon->maps[11],palette6) ||
+       memcmp(palette6+25,rgb6,sizeof(rgb6)))return 0;
     static const unsigned gold[4]={21,36,15,25};
     for(int i=0;i<4;i++){
         const M11_AssetSlot *native=M11_AssetLoader_Load(&s->assetLoader,643+i);

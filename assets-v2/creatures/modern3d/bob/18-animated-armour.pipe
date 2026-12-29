@@ -20,9 +20,9 @@ side = max(0,-s)
 rear = max(0,s)
 def pose(front,walk,back,attack) = front*(1-side-rear-hit)+side*walk+rear*back+hit*attack
 def torso(k) = k | scale(1.136,1+0.557*side,1) |
-    rot(1.4*hit,13*hit,-7*hit,origin=(0,0,1.22)) | move(0.048*hit,0.166*side,0)
+    rot(1.4*hit,13*hit,-7*hit,origin=(0,0,1.22)) | move(0.048*hit,0.193*side,0)
 def helm(k) = k | rot(-4*side,13*hit,7*hit,origin=(0,-0.03,2.18)) |
-    move(0.279*hit,-0.01*hit-0.034*side,0)
+    move(0.279*hit+0.042*rear,-0.01*hit+0.036*side,0)
 
 # The study's three overlapping waist plates taper to the sides.
 # Trace their rolled lower edges in one section so decimating the
@@ -88,7 +88,7 @@ dark_slot_d = slit(0.151,-0.254,2.054)
 
 # Both upper arms pivot from the shoulders of the leaning cuirass.
 def shoulder(k,d) = k | move(-0.427*d,0,0) | scale(1.178,1.1,1) |
-    move(d*0.52+0.108*hit,0.222*side,0.036-0.083*d*hit)
+    move(d*0.52+0.108*hit,0.255*side,0.036-0.083*d*hit)
 body_upper_l = shoulder(load("@body_upper_l.obj"),1)
 body_upper_r = shoulder(load("@body_upper_r.obj"),-1)
 
@@ -97,12 +97,12 @@ body_upper_r = shoulder(load("@body_upper_r.obj"),-1)
 def choose(d,l,r) = ((1+d)*l+(1-d)*r)/2
 def ax(d) = choose(d,pose(0.953,0.377,0.898,0.29),pose(-0.72,-0.564,-0.863,-1.03))
 def ay(d) = choose(d,pose(-0.33,-0.405,-0.23,-0.542),pose(-0.487,-0.066,-0.301,0.22))
-def az(d) = choose(d,pose(1.937,1.293,1.319,1.311),pose(1.221,1.124,1.411,2.218))
+def az(d) = choose(d,pose(1.937,1.235,1.319,1.311),pose(1.221,1.028,1.411,2.301))
 def ex(d) = choose(d,pose(0.683,0.473,0.929,0.687),pose(-0.868,-0.554,-0.632,-0.869))
-def ey(d) = choose(d,pose(-0.169,0.113,0.136,-0.124),pose(-0.103,0.7,-0.11,0.17))
+def ey(d) = choose(d,pose(-0.169,0.113,0.136,-0.124),pose(-0.103,0.803,-0.11,0.17))
 def ez(d) = choose(d,pose(1.414,1.406,1.482,1.313),pose(1.408,1.43,1.25,1.689))
 def upper(d,t) = ((1-t)*(d*0.529+0.096*hit)+t*ex(d),
-    (1-t)*0.244*side+t*ey(d),(1-t)*(1.78-0.081*d*hit)+t*ez(d))
+    (1-t)*0.272*side+t*ey(d),(1-t)*(1.78-0.081*d*hit)+t*ez(d))
 def sleeve(d) = tube([upper(d,0.12),upper(d,0.36),upper(d,0.68),upper(d,0.97),upper(d,1.055)],
     r=[0.148,0.142,0.123,0.114,0.097],segs=12)
 body_sleeve_l = sleeve(1)
@@ -130,7 +130,7 @@ body_joint_r = joint(-1)
 # The study's grip and gauntlet share a pivot with its diamond blade
 # and swept crossguard. Roll the blade edge-on in the G643 guard.
 def rake(d) = choose(d,pose(-32,0,-33,30),pose(0,0,0,90))
-def pitch(d) = choose(d,pose(78,47,70,17),pose(16,109,14,0))
+def pitch(d) = choose(d,pose(78,50,70,17),pose(16,105,14,0))
 def twist(d) = choose(d,pose(17,81,14,-13),pose(56,86,54,0))
 def hold(k,d) = k | rot(0,0,twist(d)) | rot(0,rake(d),0) |
     rot(pitch(d),0,0) | move(ax(d),ay(d),az(d))
@@ -156,17 +156,20 @@ dark_hilt_r = grip(-1)
 # In G644 the rear knee bends forward but the heel lifts behind it.
 def knee(d) = -0.064-0.106*d
 def heel(d) = -0.019-0.166*d
-def step(d) = pose(d*0.206,0.245*d+0.143,d*(-0.058),0.042*d)
+def step(d) = pose(d*0.206,0.275*d+0.127,d*(-0.058),0.042*d)
 # Bob measures shear from each separate solid's lowest point.
 # Restore that height so all three segments pivot about the same hip.
-def hip(k,d,base) = k | scale(1.23,1,1) | deform(shear,axis=z,dir=y,factor=step(d)) |
-    move(0,(base-1.16)*step(d)+0.108*side,0)
-def pivot(d) = knee(d)-0.502*step(d)+0.108*side
+# Give the greaves wider flanks and tuck the feet in for the guard.
+# Keep the inner rims of the cuisses clear of the centre line.
+def leg(k,d,base,width,inset) = k | scale(width,1+0.212*side,1) | deform(shear,axis=z,dir=y,factor=step(d)) |
+    move(-inset*d,(base-1.16)*step(d)+0.158*side,0)
+def hip(k,d,base) = leg(k,d,base,1.48,0.135-0.052*hit)
+def pivot(d) = knee(d)-0.502*step(d)+0.158*side
 def angle(d) = side*choose(d,16,42)
 def calf(k,d,base) = hip(k,d,base) | rot(angle(d),0,0,origin=(0,pivot(d),0.658))
 def ankle(k,d) = calf(k | scale(1,1+0.311*side,1) | move(0,-heel(d)*0.311*side,0) | rot(-side*choose(d,16,16),0,0,origin=(0,heel(d),0.154)),d,0)
-body_thigh_l = hip(load("@body_thigh_l.obj"),1,0.642)
-body_thigh_r = hip(load("@body_thigh_r.obj"),-1,0.661)
+body_thigh_l = leg(load("@body_thigh_l.obj"),1,0.642,1.27+0.104*hit,0.031+0.007*hit)
+body_thigh_r = leg(load("@body_thigh_r.obj"),-1,0.661,1.27+0.104*hit,0.031+0.007*hit)
 body_knee_l = calf(load("@body_knee_l.obj"),1,0.144)
 body_knee_r = calf(load("@body_knee_r.obj"),-1,0.136)
 body_foot_l = ankle(load("@body_foot_l.obj"),1)

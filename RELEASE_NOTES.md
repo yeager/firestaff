@@ -13,6 +13,8 @@
 
 - Modern DM1 uses the shared parallel HDR10 encoder for large uploads, with a portable fallback.
 
+- DM1 Modern refines the Animated Armour’s stride and the positions of both swords.
+
 - DM1 Modern adjusts the Skeleton’s shoulders, shield and sword to follow the original guard, profile, rear and strike poses.
 
 - DM1 Modern brings the Materializer’s scattered sparks closer to the original side views.

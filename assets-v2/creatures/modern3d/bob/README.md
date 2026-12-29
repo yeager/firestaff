@@ -476,7 +476,14 @@ guards and gauntlets. The PC34 images use yellow (11) on 21, 36, 15
 and 25 pixels respectively. The blades use brighter steel than the
 plate. The gold is reflective and has no emission.
 
+The [map 11 measurements](../../../../docs/parity/DM1_PC34_CREATURE_PROFILE_DIRECTION.md#animated-armour-fit-across-g643646)
+cover all four native poses and their distance derivatives.
+The profile pulls the helmet and elbow back and lowers both grips.
+The strike lifts the high wrist with the horizontal sword.
+
 Each leg retains the study's separate cuisse, greave and sabaton.
+The cuisse has a narrower section than the greave scaling would give
+it, so that its inner rim stays on its own side of the centre line.
 Their local shear origins are offset to keep them attached at the
 hip, knee and ankle. The renderer measures the rest depth along that
 leg to place the G645 grey backing and brown straps. Keep the 436
