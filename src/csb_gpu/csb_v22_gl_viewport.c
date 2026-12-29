@@ -5256,13 +5256,15 @@ static int append_wide_d1_door_ornaments(
     const CSB_V1_DungeonData *d=runtime->dungeon_handle;
     uint8_t indices[96*88];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    if (!d || !graphics || !profile->fmtowns_layout696_bytes) return -1;
     for (int i=0;i<scene->cells.count;++i) {
         const CSB_V22_WideCell *cell=&scene->cells.cells[i];
         const int door_state=cell->raw_square&7;
         if (cell->depth!=1 || cell->lateral!=0 ||
             (cell->raw_square>>5)!=4 || (door_state!=3 && door_state!=4) ||
             ((cell->raw_square>>3)&1)==(runtime->party_dir&1)) continue;
+        /* A corridor needs no door graphics or C696 layout. Validate
+         * these only after admitting a front-door candidate. */
+        if (!d || !graphics || !profile->fmtowns_layout696_bytes) return -1;
         if (door_state==3 && csb_v22_door_vertical_from_dungeon(runtime->dungeon_handle,
                 runtime->current_level,cell->map_x,cell->map_y)!=1) continue;
         CSB_V22_WideDoorDecor decor;
