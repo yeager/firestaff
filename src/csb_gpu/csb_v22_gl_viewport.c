@@ -237,6 +237,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t viper_front_id;
     uint8_t *oitu_detail;
     uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
+    uint8_t lord_order_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t zytaz_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t armour_detail[CSB_V22_BOB_TEXTURE_BYTES];
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
@@ -2169,6 +2170,8 @@ int csb_v22_gl_viewport_open_scaled(
         !state->creature_aspects ||
         !csb_v22_bob_mummy_detail(state->mummy_detail,
                                   sizeof(state->mummy_detail)) ||
+        !csb_v22_bob_lord_order_detail(state->lord_order_detail,
+                                       sizeof(state->lord_order_detail)) ||
         !csb_v22_bob_zytaz_detail(state->zytaz_detail,
                                   sizeof(state->zytaz_detail)) ||
         !csb_v22_bob_armour_detail(state->armour_detail,
@@ -4430,14 +4433,11 @@ static int prepare_scene_actors(
                             return -1;
                         source_pixels = source;
                     } else if (group->creature_type == 25) {
-                        /* Lord Order has a placeholder in F31. The related
-                         * Grey Lord supplies a reference for the robe. */
-                        if (!csb_v22_fmtowns_grey_lord_aspect_build(
-                                graphics, graphics_size, palette,
-                                CSB_V22_F31_GREY_LORD_FRONT, source,
-                                sizeof(source), &source_width, &source_height))
+                        /* G669 is transparent. Use the authored C25
+                         * materials without projecting the C26 graphic. */
+                        if (!csb_v22_fmtowns_lord_order_placeholder_valid(
+                                graphics, graphics_size))
                             return -1;
-                        source_pixels = source;
                     }
                     if (!csb_v22_bob_creature_build(group->creature_type,
                             delta, attack, active_palette_rgb6, cached->rgba,
@@ -4475,6 +4475,11 @@ static int prepare_scene_actors(
                 if (group->creature_type == 18) {
                     draws[count].detail_rgba = state->armour_detail;
                     draws[count].detail_size = sizeof(state->armour_detail);
+                }
+                if (group->creature_type == 25) {
+                    draws[count].detail_rgba = state->lord_order_detail;
+                    draws[count].detail_size = sizeof(state->lord_order_detail);
+                    draws[count].metallic = 0.12f;
                 }
                 if (group->creature_type == 19) {
                     draws[count].detail_rgba = state->zytaz_detail;

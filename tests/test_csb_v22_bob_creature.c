@@ -54,6 +54,24 @@ int main(void)
             *previous = *mesh;
         }
     }
+    {
+        uint8_t authored[CSB_V22_BOB_TEXTURE_BYTES];
+        uint8_t detail[CSB_V22_BOB_TEXTURE_BYTES];
+        uint8_t unrelated[64*90*4];
+        memset(unrelated, 255, sizeof(unrelated));
+        assert(csb_v22_bob_creature_build(25, 2, 0, palette, authored,
+            sizeof(authored), NULL, 0, 0, 0, previous));
+        assert(csb_v22_bob_creature_build(25, 2, 0, palette, rgba,
+            sizeof(rgba), unrelated, 64, 90, 0, mesh));
+        /* An unrelated C26 image must not change C25's authored finish. */
+        assert(!memcmp(authored, rgba, sizeof(authored)));
+        assert(!memcmp(mesh, previous, sizeof(*mesh)));
+        assert(csb_v22_bob_lord_order_detail(detail, sizeof(detail)));
+        assert(!csb_v22_bob_lord_order_detail(detail, sizeof(detail)-1));
+        assert(detail[(24*144+90)*4+3] == 205); /* cloth */
+        assert(detail[(72*144+90)*4+3] == 80);  /* gold */
+        assert(authored[(72*144+90)*4] > authored[(24*144+90)*4+2]);
+    }
     assert(csb_v22_bob_creature_build(19, 2, 0, palette, rgba,
                                       sizeof(rgba), NULL, 0, 0, 0, previous));
     assert(csb_v22_bob_creature_build(19, 2, 1, palette, rgba,
@@ -166,13 +184,8 @@ int main(void)
                 sizeof(rgba), source, 2, 2, 0, mesh));
         for (int q = 0; q < mesh->quad_count; ++q)
             if (mesh->quads[q].vertices[0].u < 0.5f) ++projected;
-        assert(projected > 0 && rgba[0] == 120 && rgba[1] == 80);
-        /* The projected atlas interpolates source colors instead of copying
-         * native pixels into blocks. Masked samples do not darken it. */
-        assert(rgba[35*4] == 159 && rgba[35*4+1] == 129 &&
-               rgba[35*4+2] == 65);
-        assert(rgba[(95*144)*4] == 120 &&
-               rgba[(95*144)*4+1] == 80);
+        /* G669 is empty. No face may sample the unrelated G670 image. */
+        assert(projected == 0 && rgba[0] != 120);
     }
     {
         assert(!csb_v22_bob_mummy_detail(rgba, sizeof(rgba)-1));

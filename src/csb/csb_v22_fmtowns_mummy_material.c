@@ -408,6 +408,24 @@ int csb_v22_fmtowns_grey_lord_aspect_build(
                                out_width, out_height);
 }
 
+int csb_v22_fmtowns_lord_order_placeholder_valid(
+    const uint8_t *graphics, size_t graphics_size)
+{
+    uint8_t indexed[9];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    /* DUNVIEW.C G0219:1652 and DEFS.H M618:2392 select M618+85.
+     * The F31 image is a 3x3 transparent placeholder. G670 belongs
+     * to C26 and cannot supply authentic C25 colors or geometry. */
+    if (!graphics || !csb_v1_fmtowns_graphics_decode_item(
+            graphics, graphics_size, 584u + 85u, indexed,
+            sizeof(indexed), &receipt) ||
+        receipt.width != 3 || receipt.height != 3 ||
+        receipt.pixel_count != sizeof(indexed)) return 0;
+    for (size_t i = 0; i < sizeof(indexed); ++i)
+        if (indexed[i] != 4u) return 0;
+    return 1;
+}
+
 int csb_v22_fmtowns_giant_scorpion_aspect_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

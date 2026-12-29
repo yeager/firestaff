@@ -24109,3 +24109,23 @@ other palette owners and visual approval at 4K remain open.
 
 See [Modern creature references](docs/csb/MODERN_CREATURE_REFERENCES.md)
 for the four-view workflow and known coverage gaps.
+
+## CSB Modern Lord Order placeholder and authored finish
+
+ReDMCSB DUNVIEW.C G0219:1652 selects M618+85 for C25. In both
+original F31E/J GRAPHICS.DAT files, G669 decodes to 3x3 with all nine
+pixels equal to transparent index 4. G670 is the separate C26 Grey
+Lord image. Modern no longer projects G670 onto C25. The authored
+Lord Order retains its distinct robe, skin, gold and eye colors, with
+cloth normal detail and separate roughness for the gold and skin.
+The original-mode source data is unchanged.
+
+The focused original-material test checks both G669 placeholders and
+rejects a truncated input. The local Bob test checks that an unrelated
+source image cannot alter C25 geometry or color, and checks its material
+channels. The F31E/J wide GL probe dispatches all 27 types through the
+live viewport using controlled original dungeon groups. ReDMCSB
+GROUP.C:1763 says the original dungeons contain no C25 groups. The
+Lord Order appearance is an authored interpretation and has no original
+silhouette to compare against. Natural encounter and visual parity
+remain unproven.

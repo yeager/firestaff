@@ -205,6 +205,30 @@ int csb_v22_bob_zytaz_detail(uint8_t *rgba, size_t capacity)
     return 1;
 }
 
+/* The C25 source has no visible pixels. The distinct robe, skin, gilding
+ * and eyes are authored in lord_order.pipe. Keep their finish attached to
+ * the same four box-projected atlas tiles as the corresponding faces. */
+int csb_v22_bob_lord_order_detail(uint8_t *rgba, size_t capacity)
+{
+    if (!rgba || capacity < CSB_V22_BOB_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < 96; ++y) for (int x = 0; x < 144; ++x) {
+        int tile = x < 72 ? 0 : (y / 48) * 2 + (x - 72) / 36;
+        float u = ((x < 72 ? x : x - 72) % 36) / 35.0f;
+        float v = (y % 48) / 47.0f;
+        float phase = 35.0f*u + 2.0f*sinf(6.0f*v);
+        float nx = tile == 0 ? 0.24f*cosf(phase) +
+            0.035f*cosf(142.0f*u + 13.0f*v) : 0.025f*sinf(79.0f*u);
+        float ny = tile == 0 ? 0.035f*cosf(121.0f*v + 9.0f*u) : 0.018f*cosf(53.0f*v);
+        float inv = 1.0f/sqrtf(1.0f + nx*nx + ny*ny);
+        size_t i = ((size_t)y * 144 + x)*4;
+        rgba[i] = (uint8_t)(127.5f*(1.0f+nx*inv)+0.5f);
+        rgba[i+1] = (uint8_t)(127.5f*(1.0f+ny*inv)+0.5f);
+        rgba[i+2] = (uint8_t)(127.5f*(1.0f+inv)+0.5f);
+        rgba[i+3] = tile == 2 ? 80 : tile == 0 ? 205 : 155;
+    }
+    return 1;
+}
+
 static void build_texture(int type, const int *indices, size_t count,
                           const uint8_t palette[16][3], uint8_t *pixels,
                           const uint8_t *source, int sw, int sh)
@@ -213,6 +237,22 @@ static void build_texture(int type, const int *indices, size_t count,
     for (int y = 0; y < CSB_V22_BOB_TEXTURE_HEIGHT; ++y) {
         for (int x = 0; x < width; ++x) {
             size_t dst = ((size_t)y * width + x) * 4u;
+            if (type == 25) {
+                /* G669 is empty. Do not project the unrelated Grey Lord
+                 * image or quantize the authored gold and skin to the map
+                 * palette. Match the four face colors in lord_order.pipe. */
+                int tile = x < 72 ? 0 : (y / 48) * 2 + (x - 72) / 36;
+                float u = ((x < 72 ? x : x - 72) % 36) / 35.0f;
+                float v = (y % 48) / 47.0f;
+                float shade = tile == 0
+                    ? 0.95f + 0.065f*sinf(35.0f*u + 2.0f*sinf(6.0f*v))
+                    : 0.97f + 0.025f*sinf(79.0f*u + 11.0f*v);
+                for (int c = 0; c < 3; ++c)
+                    pixels[dst+c] = (uint8_t)fminf(255.0f,
+                        bob_lord_order_colors[tile][c]*shade + 0.5f);
+                pixels[dst+3] = 255;
+                continue;
+            }
             if (x < 72) {
                 if (source && projected_sample(type, source, sw, sh, x, y,
                                                 pixels + dst)) {
@@ -479,7 +519,8 @@ int csb_v22_bob_creature_build(
                     const float unit = 0.90f / 82.0f;
                     q.vertices[k].u = (72 + 2*q.vertices[k].x/unit)/144;
                     q.vertices[k].v = (6 + 83 - q.vertices[k].y/unit)/96;
-                } else if (source_rgba && !(creature_type == 10 && face->color == 2) &&
+                } else if (source_rgba && creature_type != 25 &&
+                    !(creature_type == 10 && face->color == 2) &&
                     (creature_type == 10
                                       ? q.normal[2] > 0.55f
                                       : local_n[2] > 0.55f)) {

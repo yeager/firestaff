@@ -27,4 +27,7 @@ int csb_v22_bob_armour_detail(uint8_t *rgba, size_t capacity);
 /* Modern cloth normals in RGB and roughness in A for the Mummy atlas. */
 int csb_v22_bob_mummy_detail(uint8_t *rgba, size_t capacity);
 
+/* Authored cloth, skin and metal finish for the unillustrated Lord Order. */
+int csb_v22_bob_lord_order_detail(uint8_t *rgba, size_t capacity);
+
 #endif

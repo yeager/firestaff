@@ -4422,14 +4422,13 @@ during the encounter. The controlled GL poses use a substituted
 group. The separate MINI map 9 test uses the placed dragon with a fixed
 camera in each edition. Reaching it through gameplay remains open.
 
-## V2.2 Lord Order source-image discrepancy
+## V2.2 Lord Order appearance review
 
-ReDMCSB `DUNVIEW.C` G0219:1652 gives creature type 25 a 32-byte-wide,
-93-pixel front aspect, and `DUNGEON.C` G0243 MEDIA720:732 gives
-GraphicInfo `0`. Original F31 GRAPHICS.DAT item 669 instead decodes
-to 3x3 pixels in both languages. Resolve this source image before
-admitting Lord Order into the 3D viewport; a 3x3 sprite would not
-prove the source presentation.
+F31E/J G669 is a transparent 3x3 placeholder. Modern uses an explicitly
+authored interpretation of the named Lord Order, with separate cloth,
+skin, gold and eye materials. Review this interpretation in controlled
+views. ReDMCSB GROUP.C:1763 says the original dungeons contain no C25
+groups, so no natural encounter or original visual comparison is available.
 
 ## V2.2 live Grey Lord verification
 

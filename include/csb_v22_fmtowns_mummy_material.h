@@ -156,6 +156,10 @@ int csb_v22_fmtowns_grey_lord_aspect_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height);
 
+/* The F31 Lord Order graphic is an empty placeholder, not a Grey Lord. */
+int csb_v22_fmtowns_lord_order_placeholder_valid(
+    const uint8_t *graphics, size_t graphics_size);
+
 /* ReDMCSB DUNVIEW.C G0219:1651 maps Red Dragon to M618+81. */
 int csb_v22_fmtowns_red_dragon_aspect_build(
     const uint8_t *graphics, size_t graphics_size,
