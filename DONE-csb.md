@@ -24300,3 +24300,17 @@ The F31E/J original-media GL probe switches palettes and returns to the
 Dragon palette. It verifies an exact restored frame and an unchanged
 CPU material build count on the return. Both editions passed on AMD.
 This does not measure sustained frame pacing during natural light changes.
+
+## CSB Modern triangle submission
+
+The actor packet builder now omits the second triangle when a Bob quad
+repeats its third corner. All four source corners are still validated.
+The submitted surface is unchanged and the zero-area triangle is no longer
+sent to the GPU.
+
+The synthetic packet test checks both a triangle and a quad and rejects an
+invalid repeated corner. The figure measurement across the sampled poses
+reduces C05 from 15,392 to 9,632 submitted triangles, all with nonzero area.
+C10, C18, C19 and C25 also submit fewer triangles. The F31E/J Modern GL
+original-media probes passed after relinking the updated packet builder.
+This measures submitted geometry, not frame time.

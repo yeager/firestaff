@@ -158,20 +158,29 @@ int csb_v22_actor_packet_from_mummy(
     memset(&candidate, 0, sizeof(candidate));
     for (quad = 0; quad < mesh->quad_count; ++quad) {
         const CSB_V22_MummyMeshQuad *source = &mesh->quads[quad];
-        for (vertex = 0; vertex < 6; ++vertex) {
-            const CSB_V22_MummyMeshVertex *point =
-                &source->vertices[triangles[vertex]];
-            float *target = &candidate.vertices[
-                candidate.vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS];
-            int component;
+        /* Bob stores a triangle as a quad with its last corner repeated.
+         * Do not submit the zero-area second triangle to the GPU. Validate
+         * every corner first, including the repeated one. */
+        for (int corner = 0; corner < 4; ++corner) {
+            const CSB_V22_MummyMeshVertex *point = &source->vertices[corner];
+            const float *normal = mesh->smooth_normals
+                ? source->corner_normals[corner] : source->normal;
             if (!isfinite(point->x) || !isfinite(point->y) ||
                 !isfinite(point->z) || !isfinite(point->u) ||
                 !isfinite(point->v) || point->u < 0.0f || point->u > 1.0f ||
                 point->v < 0.0f || point->v > 1.0f) return 0;
+            for (int c = 0; c < 3; ++c) if (!isfinite(normal[c])) return 0;
+        }
+        const CSB_V22_MummyMeshVertex *a = &source->vertices[2];
+        const CSB_V22_MummyMeshVertex *b = &source->vertices[3];
+        int vertex_limit = a->x == b->x && a->y == b->y && a->z == b->z ? 3 : 6;
+        for (vertex = 0; vertex < vertex_limit; ++vertex) {
+            const CSB_V22_MummyMeshVertex *point =
+                &source->vertices[triangles[vertex]];
+            float *target = &candidate.vertices[
+                candidate.vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS];
             const float *normal = mesh->smooth_normals
                 ? source->corner_normals[triangles[vertex]] : source->normal;
-            for (component = 0; component < 3; ++component)
-                if (!isfinite(normal[component])) return 0;
             target[0] = point->x + center_x;
             target[1] = point->y;
             target[2] = point->z + center_z;

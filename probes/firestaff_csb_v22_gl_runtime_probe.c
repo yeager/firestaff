@@ -3686,7 +3686,7 @@ int main(int argc, char **argv)
             (CSB_V22_ActorPacket *)malloc(sizeof(*couatl_packet));
         CSB_V22_GLActorDraw couatl_draw = {0};
         GLint prior_unpack, observed;
-        int width = 0, height = 0, step, actor_ok = 0;
+        int width = 0, height = 0, step = 0, actor_ok = 0;
         glGetIntegerv(GL_UNPACK_ALIGNMENT, &prior_unpack);
         if (couatl_rgba && actor_first && actor_second &&
             couatl_mesh && couatl_packet &&
