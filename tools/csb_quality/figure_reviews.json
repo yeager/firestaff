@@ -819,7 +819,7 @@
     "reference_availability": "available",
     "reviewed_geometry_revision": "5b61e6fc00",
     "evidence_sha256": {
-      "csb-review-21.png": "1af86c493e002ddbc02458fa1e8f75a49c652b1e30bc4b811471c1c93023d5a9"
+      "csb-review-21.png": "ff3ae7638e5a9e9c272c135fabc3863a0f769f618505f32bbdbaccfc62703190"
     },
     "detail": {
       "score": 2,
@@ -858,7 +858,7 @@
     "reference_availability": "available",
     "reviewed_geometry_revision": "5b61e6fc00",
     "evidence_sha256": {
-      "csb-review-21.png": "1af86c493e002ddbc02458fa1e8f75a49c652b1e30bc4b811471c1c93023d5a9"
+      "csb-review-21.png": "ff3ae7638e5a9e9c272c135fabc3863a0f769f618505f32bbdbaccfc62703190"
     },
     "detail": {
       "score": 3,
@@ -895,20 +895,20 @@
     "date": "2026-12-29",
     "provisional": true,
     "reference_availability": "available",
-    "reviewed_geometry_revision": "5b61e6fc00",
+    "reviewed_geometry_revision": "d178f2ba88",
     "evidence_sha256": {
-      "csb-review-21.png": "1af86c493e002ddbc02458fa1e8f75a49c652b1e30bc4b811471c1c93023d5a9"
+      "csb-review-21.png": "ff3ae7638e5a9e9c272c135fabc3863a0f769f618505f32bbdbaccfc62703190"
     },
     "detail": {
       "score": 2,
-      "notes": "The robe and face are clear but the trim is angular.",
+      "notes": "The side panel has three curved folds, while the cloak remains simplified.",
       "evidence": [
         "csb-review-21.png"
       ]
     },
     "reference": {
       "score": 2,
-      "notes": "The front and side are recognizable, while the rear is nearly black.",
+      "notes": "The side cloak has curved folds closer to G662. The rear remains inferred from a dark source.",
       "evidence": [
         "csb-review-21.png"
       ]
@@ -927,7 +927,7 @@
         "csb-review-21.png"
       ]
     },
-    "reviewed_render_revision": "04a302b806"
+    "reviewed_render_revision": "d178f2ba88"
   },
   "24": {
     "reviewer": "Codex controlled viewport review",
