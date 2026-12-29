@@ -72,6 +72,7 @@ def verify(mesh, glbs):
     for field in ("vertices", "indices"):
         values = mesh[field]
         if field == "vertices":
+            original = values[0][0]
             values[0][0] += .02
         else:
             values[0], values[1] = values[1], values[0]
@@ -81,6 +82,11 @@ def verify(mesh, glbs):
             check("rest topology or positions changed" in str(exc), exc)
         else:
             raise ValueError(f"{k}: stale {field} accepted")
+        finally:
+            if field == "vertices":
+                values[0][0] = original
+            else:
+                values[0], values[1] = values[1], values[0]
     if glbs:
         path = glbs / f"{k:02}.glb"
         verify_glb(path if path.is_file() else glbs / f"{k}.glb", rig)
