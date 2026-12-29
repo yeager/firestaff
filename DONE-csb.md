@@ -23508,3 +23508,12 @@ five rendered pixels at standard and 32:9 widths. Software GL matched
 154/154 visible standard samples and 190/190 wide samples. The fitted
 beam and its material remain approximate. Natural movement and
 occlusion at stair transitions still need review.
+
+## CSB F0267 centered rock pile
+
+A centered C07 with an empty Slot now drops F0186/G0249's boulder and
+optional boulder/rocks on an excluded-map hop. Both pools are preflighted.
+Original F31E/J MINI tests cover all eight optional combinations, item
+and RNG order, event retirement and guarded failures. The previous
+runtime fails both focused checks. The full local accumulator passes.
+Other layouts and natural timing remain open.

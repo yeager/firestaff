@@ -125,3 +125,12 @@ map-3 dragon at (5,9) to the map-7 C01 leading to map 6. Three seeds
 cover both optional outcomes, cell and RNG ordering. Exhausted junk
 pools, invalid cells and late insertion failure preserve the group and
 RNG. Other dragon layouts and natural timing remain open.
+
+F0186/G0249 specifies a mandatory boulder, an optional boulder and two
+optional rocks for C07. F0267 now accepts one centered rock pile with
+an empty Slot and two free C10 and two free C05 records. The original
+F31E/J MINI test moves the map-7 group at (18,5) to the C01 leading to
+map 6. Eight seeds cover all optional-drop combinations and verify item,
+cell and RNG order. Exhausted pools, invalid cells and failed destination
+insertion preserve the group and RNG. Other layouts and carried
+possessions remain open.

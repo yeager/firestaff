@@ -5679,3 +5679,8 @@ outside the bounded path.
 
 Inspect the near timber during natural lateral movement. Controlled
 D0L/R views do not prove transition timing or occlusion.
+
+## CSB F0267 rock pile follow-up
+
+Other C07 layouts, carried possessions, natural excluded-map timing and
+exhausted-pool reclamation remain outside the bounded path.

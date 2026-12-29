@@ -8790,7 +8790,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
          * Bound this case to an off-party, single-hop C01 with an empty
          * corridor on both ends. F0188 may drop up to two flat carried
          * objects, the fixed possessions of up to four screamers,
-         * or one centered golem, skeleton, armour or dragon's drops.
+         * or one centered golem, skeleton, armour, dragon or rock pile's drops.
          * Unsupported ownership and chains remain on the guarded path. */
         if (chain_guard == 0 && !self_target && source_level == current_map_index &&
             source_level >= 0 && source_level != profile->current_level &&
@@ -8804,7 +8804,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             creature_profile &&
             (!(creature_profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED) ||
              creature_type == 6 || creature_type == 9 || creature_type == 12 ||
-             creature_type == 18 || creature_type == 24) &&
+             creature_type == 18 || creature_type == 24 || creature_type == 7) &&
             !csb_v1_runtime_creature_is_allowed_on_map(
                 dungeon, creature_type, teleporter.target_map_index)) {
             int first = csb_v1_dungeon_get_first_thing(
@@ -15288,7 +15288,7 @@ static int csb_v1_runtime_has_free_fixed_drop_records(
  * map before returning to the source for F0189. The admitted destination
  * is an empty off-party corridor. Bound carried objects to two flat
  * records, or fixed drops to one centered screamer or up to four
- * noncentered screamers, or one centered golem, skeleton, armour or dragon, with an empty
+ * noncentered screamers, or one centered golem, skeleton, armour, dragon or rock pile, with an empty
  * slot and sufficient free records. Other
  * chains need separate evidence. F0188 saves each next link before
  * placing the current object.
@@ -15312,6 +15312,14 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
     /* GROUP.C F0186:597-603, 610-643 gives each screamer one
      * mandatory and one optional junk drop. F0188:716-723 visits
      * creatures in descending order before the Slot chain. */
+    if (group[4] == 7) {
+        /* GROUP.C F0186:596-598 / DUNGEON.C G0249: one
+         * mandatory boulder, one optional boulder and two optional rocks. */
+        if (slot != THING_ENDOFLIST || group[5] != 0xff ||
+            ((csb_v1_runtime_read_u16(group + 14) >> 5) & 3u) != 0 ||
+            !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 10, 2) ||
+            !csb_v1_runtime_has_free_fixed_drop_records(dungeon, 5, 2)) return 0;
+    }
     if (group[4] == 24) {
         /* GROUP.C F0186:605-608 / DUNGEON.C G0253: eight
          * mandatory and two optional steaks. Preflight the maximum. */
@@ -15361,7 +15369,7 @@ static int csb_v1_runtime_discard_excluded_group_with_possessions(
             return 0;
         slot = csb_v1_runtime_read_u16(object);
     }
-    if (!count && group[4] != 6 && group[4] != 9 && group[4] != 12 && group[4] != 18 && group[4] != 24) return 0;
+    if (!count && group[4] != 6 && group[4] != 9 && group[4] != 12 && group[4] != 18 && group[4] != 24 && group[4] != 7) return 0;
     if (!profile->csbwin_random_seed_valid ||
         !csb_v1_runtime_begin_f0190_death_transaction(profile, dungeon, &transaction))
         return 0;
