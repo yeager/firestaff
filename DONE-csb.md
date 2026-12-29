@@ -21195,6 +21195,36 @@ submitted cast packets per edition stayed inside their source squares
 in each six-group run. Live attack timing and a matched emulator
 comparison remain open.
 
+## CSB Modern Mon Vexirk G627 resting eyes
+
+ReDMCSB `DUNVIEW.C` G0219:1641 and F0115:5313–5331 select the
+front image at delta two without the cast bit. F31E and F31J G627
+(30×49, indexed FNV-1a `21d5a7c5`) have red samples at columns
+12 and 18 on row 9, then 12, 13, 17 and 18 on row 10. The shared
+Bob eyes were visible as slits in 4K but occluded at all six native
+pixel centers. The CSB adapter fits the paired `light_eyes` and
+`dark_iris` lofts from `14-vexirk.pipe` into their sockets. A small
+forward shift, vertical stretch and outward tilt expose all six
+red samples with no extra red. The silhouette stays at 1,067/1,154.
+
+Strict Bob evaluation of the shared model reproduced all 26 parts
+twice at rest and during the cast. GCC and Clang gave identical
+outputs for all eight facing and attack combinations. Only the 136
+eye and iris vertices changed in G627. UVs, colors and all G628–630
+streams stayed identical. All 11,997 edges have two incident faces.
+The component contacts are unchanged, including both eyes against
+the face. The 16 internal face intersections and 39 triangles facing
+against their smooth normals remain outside the eyes.
+
+The original GL probe and wide tests passed on AMD and software GL
+with both editions. The 3840×2160 MINI map 8 camera at (3,25,S)
+showed the placed group `0x105A` at (3,26) in its original direction
+under F0093 LIGHT0 replacement sets 0 and 2. E/J frames matched
+within each driver. In the 250×74 software GL crop at (1795,1018)
+the number of red pixels rose from 465 to 2,056, counting R above
+90 and above 1.7 times both G and B. This fixed camera does not test
+live turning or establish parity with an emulator frame.
+
 ## CSB Modern Mon Vexirk G628 profile
 
 ReDMCSB `DUNGEON.C` G0243:708 and `DUNVIEW.C` G0219:1641,

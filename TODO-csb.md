@@ -4279,9 +4279,10 @@ and cyan wing edges as the Couatl turns and bites.
 Check the shared C14 Bob mesh in a natural moving and casting group
 against matched F31 emulator frames. Verify cell placement, floor contact,
 clipping, hood depth, folded sleeves and eye visibility under map lighting.
-Compare the G628 hood, covered hands and trailing hem as group 0x105A
-turns near (4,26,W) on MINI map 8. The fixed opposite facing used a
-direction override.
+Track both G627 eyes from (3,25,S) on MINI map 8 as group 0x105A
+turns and starts casting. Compare the G628 hood, covered hands and
+trailing hem as the group turns near (4,26,W). The fixed opposite
+facing used a direction override.
 Compare the timing and pattern of the G630 discharge and the two robe
 greys. Check the packed cast at (4,26) facing south in motion. The
 authored branches still differ from the original scattered sparks.

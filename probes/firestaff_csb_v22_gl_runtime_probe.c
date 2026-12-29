@@ -1631,6 +1631,7 @@ static int check_vexirk_rest(const uint8_t *graphics, size_t graphics_size)
         const int graphic = side ? 628 : delta == 2 ? 627 : 629;
         const int width = side ? 29 : 30;
         int hits = 0, combined = 0, exposed = 0, count;
+        int eyes = 0, stray = 0;
         if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 graphic, indexed, sizeof(indexed), &receipt) ||
             receipt.width != width || receipt.height != 49 ||
@@ -1645,9 +1646,14 @@ static int check_vexirk_rest(const uint8_t *graphics, size_t graphics_size)
             combined += solid || projected;
             hits += solid && projected;
             exposed += column == 1 || column == 2;
+            if (column == 1) {
+                if (solid && indexed[y*width+x] == 8) ++eyes;
+                else ++stray;
+            }
         }
-        printf("CSB Vexirk G%d delta=%d overlap=%d/%d exposed=%d\n",
-               graphic, delta, hits, combined, exposed);
+        printf("CSB Vexirk G%d delta=%d overlap=%d/%d exposed=%d eyes=%d stray=%d\n",
+               graphic, delta, hits, combined, exposed, eyes, stray);
+        if (eyes != (graphic == 627 ? 6 : 0) || stray) goto done;
         if (100*hits < (side ? 93 : 90)*combined || (side && exposed)) goto done;
     }
     ok = 1;

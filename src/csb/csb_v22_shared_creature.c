@@ -1200,6 +1200,32 @@ static int oitu_stance(DM1ModernCreatureMesh *mesh, int rear, int attack)
     return start == mesh->vertexCount;
 }
 
+/* ReDMCSB DUNVIEW.C G0219:1641, F0115:5313-5331. G627 has two
+ * slanted red eyes on rows 9 and 10. Follow the mirrored light_eyes
+ * and dark_iris lofts in 14-vexirk.pipe and keep the lids in contact
+ * with the face. The two red wedges straddle column 15. */
+static int vexirk_eyes(DM1ModernCreatureMesh *mesh)
+{
+    const float unit = 1.8f/49;
+    if (mesh->vertexCount != 4055 || mesh->indexCount != 23994) return 0;
+    for (unsigned i = 0; i < 3597; ++i) {
+        if (i >= 84 && i < 3545) continue;
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float side = v->x < 0 ? -1 : 1;
+        float x = side*v->x - 2.5f*unit;
+        float y = v->y - 39*unit;
+        float sx = i >= 3545 ? 0.76f : 1;
+        float sy = 1.70f*sx;
+        v->x = 0.35f*unit + side*(2.5f*unit + sx*x);
+        v->y = (39-0.16f)*unit + sy*y + 0.20f*x;
+        v->z += 0.36f*unit;
+        /* Inverse transpose of the stretch and outward tilt. */
+        v->ny /= sy;
+        v->nx = (v->nx - side*0.20f*v->ny)/sx;
+    }
+    return 1;
+}
+
 /* ReDMCSB DUNVIEW.C G0219:1641 and F0115:5321-5324,5529.
  * G628 is a single 29x49 profile. Its raised cuffs enclose both
  * hands and the hood hides the face.
@@ -1872,7 +1898,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (mesh->vertexCount != 2782) { free(mesh); return 0; }
         chaos_front(mesh, attack);
     }
-    if (type == 14 && (delta & 1) && !vexirk_profile(mesh)) {
+    if (type == 14 && (((delta & 1) && !vexirk_profile(mesh)) ||
+                       (delta == 2 && !attack && !vexirk_eyes(mesh)))) {
         free(mesh);
         return 0;
     }

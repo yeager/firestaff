@@ -700,8 +700,20 @@ int main(void)
                         float z = direction == 0 ? -front[2] :
                                   direction == 1 ? front[0] :
                                   direction == 2 ? front[2] : -front[0];
-                        assert(fabsf(v[0] - x) < 0.0001f);
-                        assert(fabsf(v[2] - z) < 0.0001f);
+                        if (type == 14 && direction == 0 &&
+                            (i < 480 || (i >= 21066 && i < 21354))) {
+                            /* Only G627 moves light_eyes and dark_iris from
+                             * their G629 locations in the shared index stream. */
+                            const float unit = 0.9f/82;
+                            float row = 49 - front[1]/unit;
+                            assert(row > 8 && row < 12 && fabsf(front[0]) < 5*unit);
+                            assert(fabsf(v[2] - z - 0.36f*unit) < 0.0001f);
+                            assert((int)(4*front[3]) == (i < 480 ? 1 : 2));
+                            assert(v[3] == front[3] && v[4] == front[4]);
+                        } else {
+                            assert(fabsf(v[0] - x) < 0.0001f);
+                            assert(fabsf(v[2] - z) < 0.0001f);
+                        }
                     }
                     if (type == 15 && (direction & 1) && (int)(4*v[3]) == 2)
                         assert(v[4]*384 < 232); /* clearance above the coil strip */
