@@ -150,21 +150,30 @@ int main(void)
         triangle_normal(local + 8*i, b);
         assert(a[2]*b[0] + a[1]*b[1] - a[0]*b[2] > 0);
     }
-    /* G611 lowers only the raised club and shoulder. The diagnostic
+    /* G611 lowers the club and shifts shoulders and shins in opposite
+     * directions. The diagnostic
      * rear attack retains the original atlas coordinates for comparison. */
     assert(csb_v22_tripo_golem_build(0, 0, world, floats));
     assert(csb_v22_tripo_golem_build(0, 1, local, floats));
-    int lowered = 0;
+    int lowered = 0, shin = 0, shoulder = 0;
     for (int i = 0; i < count; ++i) {
         const float *front = original + 8*i, *rear = world + 8*i;
         assert(local[8*i+3] == rear[3] && local[8*i+4] == rear[4]);
         if (front[0] == -rear[0] && front[1] == rear[1] && front[2] == -rear[2])
             continue;
+        float shift = rear[0] + front[0];
+        if (front[1] == rear[1] && front[2] == -rear[2]) {
+            assert(front[1] > 0 && front[1] < 0.80f);
+            assert(shift >= -0.03501f && shift <= 0.05001f);
+            shin += front[1] < 0.30f && shift > 0.049f;
+            shoulder += front[1] > 0.60f && shift < -0.034f;
+            continue;
+        }
         assert(front[0] < -0.10f && front[1] > 0.72f && front[2] > -0.11f);
         assert(rear[0] <= -front[0] && rear[1] < front[1] && rear[2] <= -front[2]);
         lowered += front[1] - rear[1] > 0.1f;
     }
-    assert(lowered > 0);
+    assert(lowered > 0 && shin && shoulder);
     for (int i = 0; i < count; i += 3) {
         float a[3], b[3];
         triangle_normal(original + 8*i, a);

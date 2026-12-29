@@ -1,3 +1,17 @@
+## CSB Modern Stone Golem rear balance
+
+Compared the existing Tripo mesh with local F31E/J G609–612. The Bob
+G611 pose moves the shoulders left and shins right on screen, preserving
+the sole anchors, crown, club tuck and stone coordinates. Native mask
+intersection over union improved from 3880/4731 to 4021/4615. In rows
+60–79, surplus pixels left of column 13 fell from 143 to 53 and hits
+from column 53 onward increased from zero to 81. These masks include
+the painted shadow. GCC and Clang verified winding and pose isolation.
+The focused projection probe passed both languages and both profiles.
+In controlled map 9 MINI group substitutions the G609, G610 and G612
+frames stayed byte identical. The rear leg still has a dark protrusion.
+Bob reports the original three boundary and 33 non-manifold edges.
+
 ## CSB Modern Red Dragon matched Tsugaru view
 
 A private F31E MINI copy was placed at map 9 (6,19,N) with magical

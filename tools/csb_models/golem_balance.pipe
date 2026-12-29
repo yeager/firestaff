@@ -1,0 +1,6 @@
+# G611. Offset the shins toward screen right and the shoulders toward
+# screen left. Keep the soles and crown fixed. Rear projection negates X.
+def ease(t) = t*t*(3-2*t)
+def fade(a,b,v) = ease(max(0,min(1,(v-a)/(b-a))))
+def balance(y) = -0.05*fade(0,0.20,y)+0.085*fade(0.30,0.60,y)-0.035*fade(0.61,0.80,y)
+def lower(p) = (p[0]+balance(p[1]),p[1],p[2])

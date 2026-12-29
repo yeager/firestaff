@@ -1,3 +1,10 @@
+## CSB Stone Golem shadow and club
+
+Separate the dark slab on the imported mesh beside the leg from the
+painted floor shadow in G609–612. Review the shortened club in profile
+and its attachment during an actual swing. The G611 balance check
+covers static poses with a substituted group.
+
 ## CSB Modern Red Dragon shell review
 
 Review the shared shell tile on the dragon's joints and tail during

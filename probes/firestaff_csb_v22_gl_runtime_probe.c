@@ -1966,7 +1966,7 @@ static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
     uint8_t indexed[63*101];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     int hits = 0, combined = 0, crown = 0, covered = 0, stray = 0, ok = 0;
-    int club = 0, club_hits = 0;
+    int club = 0, club_hits = 0, rear_shin = 0, rear_extra = 0;
     if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
             graphic, indexed, sizeof(indexed), &receipt) ||
         receipt.width != width || receipt.height != height ||
@@ -1978,6 +1978,10 @@ static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
         int projected = projected_at(vertices, count, sx, sy);
         hits += source && projected;
         combined += source || projected;
+        if (graphic == 611 && y >= 60 && y < 80) {
+            rear_shin += x >= 53 && projected && source;
+            rear_extra += x < 13 && projected && !source;
+        }
         if (side && y < 50 && column >= 35) {
             club += source;
             club_hits += source && projected;
@@ -1999,7 +2003,8 @@ static int check_golem_projection(const uint8_t *graphics, size_t graphics_size,
     } else if (attack)
         ok = 100*hits >= 84*combined && crown == 210 && covered >= 200 && stray <= 15;
     else
-        ok = 100*hits >= 81*combined && crown == 212 && covered >= 200 && !stray;
+        ok = 100*hits >= 87*combined && crown == 212 && covered >= 200 && !stray &&
+             rear_shin >= 75 && rear_extra <= 60;
 done:
     free(vertices);
     return ok;
