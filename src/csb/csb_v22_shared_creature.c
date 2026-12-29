@@ -5,6 +5,7 @@
 #include "csb_v22_flying_eye.inc"
 #include "csb_v22_giggler_profile.inc"
 #include "csb_v22_hellhound.inc"
+#include "csb_v22_lord_chaos_profile.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_oitu_profile.inc"
 #include "csb_v22_oitu_stance.inc"
@@ -163,6 +164,42 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, float *vertices,
     return 1;
 }
 
+static int rebuild_pose_normals(DM1ModernCreatureMesh *mesh)
+{
+    for (unsigned i = 0; i < mesh->indexCount; ++i)
+        if (mesh->indices[i] >= mesh->vertexCount) return 0;
+    /* Rebuild area-weighted normals on the moved Bob parts.
+     * Each part has its own indices. */
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        v->nx = v->ny = v->nz = 0;
+    }
+    for (unsigned i = 0; i < mesh->indexCount; i += 3) {
+        unsigned first = mesh->indices[i];
+        DM1ModernCreatureVertex *a = mesh->vertices + first;
+        DM1ModernCreatureVertex *b = mesh->vertices + mesh->indices[i+1];
+        DM1ModernCreatureVertex *c = mesh->vertices + mesh->indices[i+2];
+        float x = (b->y-a->y)*(c->z-a->z) - (b->z-a->z)*(c->y-a->y);
+        float y = (b->z-a->z)*(c->x-a->x) - (b->x-a->x)*(c->z-a->z);
+        float z = (b->x-a->x)*(c->y-a->y) - (b->y-a->y)*(c->x-a->x);
+        for (int j = 0; j < 3; ++j) {
+            DM1ModernCreatureVertex *v = mesh->vertices + mesh->indices[i+j];
+            v->nx += x;
+            v->ny += y;
+            v->nz += z;
+        }
+    }
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float len = sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
+        if (!(len > 0)) return 0;
+        v->nx /= len;
+        v->ny /= len;
+        v->nz /= len;
+    }
+    return 1;
+}
+
 /* The shared 13-couatl.pipe profile is the s=-1 sample. Part offsets
  * follow tools/bake_dm1_bob_creatures.py. Each wing has a spar, five
  * vanes and seven coverts. Move the entire assembly about its root. */
@@ -197,8 +234,6 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
                                   side ? couatl_joints :
                                   attack ? couatl_bite_joints : couatl_front_joints;
     if (mesh->vertexCount != 3258 || mesh->indexCount != 18876) return 0;
-    for (unsigned i = 0; i < mesh->indexCount; ++i)
-        if (mesh->indices[i] >= mesh->vertexCount) return 0;
     for (unsigned i = 0; i < DM1_MODERN_COUATL_COIL; i += 16) {
         const float *k = sections[i/16];
         DM1ModernCreatureVertex *ring = mesh->vertices + i;
@@ -245,36 +280,7 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         v->y -= row*(b[0]*x + b[1]*y + b[2]*z + b[3]);
         if (side) v->x *= couatl_depth[joint];
     }
-    /* Rebuild area-weighted normals on the moved Bob parts.
-     * Each part has its own indices. */
-    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
-        DM1ModernCreatureVertex *v = mesh->vertices + i;
-        v->nx = v->ny = v->nz = 0;
-    }
-    for (unsigned i = 0; i < mesh->indexCount; i += 3) {
-        unsigned first = mesh->indices[i];
-        DM1ModernCreatureVertex *a = mesh->vertices + first;
-        DM1ModernCreatureVertex *b = mesh->vertices + mesh->indices[i+1];
-        DM1ModernCreatureVertex *c = mesh->vertices + mesh->indices[i+2];
-        float x = (b->y-a->y)*(c->z-a->z) - (b->z-a->z)*(c->y-a->y);
-        float y = (b->z-a->z)*(c->x-a->x) - (b->x-a->x)*(c->z-a->z);
-        float z = (b->x-a->x)*(c->y-a->y) - (b->y-a->y)*(c->x-a->x);
-        for (int j = 0; j < 3; ++j) {
-            DM1ModernCreatureVertex *v = mesh->vertices + mesh->indices[i+j];
-            v->nx += x;
-            v->ny += y;
-            v->nz += z;
-        }
-    }
-    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
-        DM1ModernCreatureVertex *v = mesh->vertices + i;
-        float len = sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
-        if (!(len > 0)) return 0;
-        v->nx /= len;
-        v->ny /= len;
-        v->nz /= len;
-    }
-    return 1;
+    return rebuild_pose_normals(mesh);
 }
 
 /* F31E/J G625 exposes the dark back, the yellow turn low on the
@@ -553,11 +559,89 @@ static void chaos_front(DM1ModernCreatureMesh *mesh, int attack)
     }
 }
 
+/* G662, DUNVIEW.C G0219:1650 and F0115:5321-5324,5465-5468.
+ * The crown points overlap in a strict side view. Turn the cowl,
+ * cheek guards and eyes together towards the party. Use the existing
+ * Bob part boundaries in 23-lord-chaos.pipe on the CSB copy only. */
+static int chaos_profile(DM1ModernCreatureMesh *mesh, float centre, float width)
+{
+    const float column = width/64, row = 1.8f/94, depth = 1.8f/97;
+    const unsigned last = sizeof(chaos_cloak)/sizeof(chaos_cloak[0])-1;
+    const ChaosJoint *joint = chaos_mask;
+    float left = INFINITY, right = -INFINITY;
+    if (mesh->vertexCount != 2782 || mesh->indexCount != 15900) return 0;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float x = 32 + (v->z-centre)/column, y = 94 - v->y/row;
+        if (i < 2396) {
+            /* The hem still sets both horizontal limits. */
+            unsigned k = 1;
+            while (k < last && y > chaos_cloak[k][0]) ++k;
+            const float *a = chaos_cloak[k-1], *b = chaos_cloak[k];
+            float t = (y-a[0])/(b[0]-a[0]);
+            float back = a[1]+t*(b[1]-a[1]), front = a[2]+t*(b[2]-a[2]);
+            x += back + fminf(1, fmaxf(0, (x-6)/39))*(front-back);
+            left = fminf(left, x);
+            right = fmaxf(right, x);
+            v->z = x;
+        } else {
+            if (i == joint->end) ++joint;
+            const float *a = joint->x, *b = joint->y, *c = joint->z;
+            float z = -v->x/depth;
+            v->z = centre + column*(a[0]*x + a[1]*y + a[2]*z + a[3] - 32);
+            v->y = row*(94 - (b[1]*y + b[2]*z + b[3] + joint->bend*z*z));
+            v->x = -depth*(c[0]*x + c[2]*z + c[3]);
+        }
+    }
+    if (!(right > left)) return 0;
+    for (unsigned i = 0; i < 2396; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        float x = 64*(v->z-left)/(right-left);
+        /* Sweep the two high frays away from the crown. The far
+         * wisp follows the narrow black arc above the right point. */
+        if ((i >= 980 && i < 1028) || (i >= 1556 && i < 1604)) x -= 4.5f;
+        if ((i >= 1004 && i < 1028) || (i >= 1580 && i < 1604)) x -= 1.5f;
+        if (i >= 442 && i < 644 && 94-v->y/row < 16) x -= 2;
+        if (i >= 1076 && i < 1508) v->y += row*0.36f*(fabsf(v->x)/depth-15);
+        if (i >= 1556 && i < 1580) {
+            float reach = v->x/depth - 14.7f;
+            x += 1.8f*reach;
+            v->y -= row*0.12f*reach;
+        }
+        v->z = centre + column*(x-32);
+    }
+    return rebuild_pose_normals(mesh);
+}
+
 static unsigned chaos_slot(const DM1ModernCreatureVertex *v, unsigned index,
                            int delta, int attack)
 {
     /* G663 is entirely black, including the hem and every fold. */
     if (!delta) return 2;
+    if (delta == 3) {
+        /* G662 has grey folds between the black edge of the cloak
+         * and the sleeve. The topmost wisp is entirely black. */
+        if (index < 442) return v->nz > 0.30f ? 2 : v->ny > 0.14f ? 1 : 0;
+        if (index < 644) {
+            if (v->y > 1.28f || v->nz < -0.5f) return 2;
+            return v->nz > 0.16f || v->ny < -0.15f ? 1 : 0;
+        }
+        if (index >= 1028 && index < 1604) {
+            /* Each wisp has four six-point rings. The red creases run
+             * under the lower folds and turn up at the shoulder. */
+            unsigned edge = (index-1028)%6, ring = (index-1028)%24/6;
+            if (index >= 1220 && index < 1460 && edge == 3) return 3;
+            if (index >= 1076 && index < 1316 && edge == 5) return 7;
+            if (index >= 1316 && index < 1412 && ring == 1 && edge >= 4) return 7;
+            return index < 1220 && edge == 4 ? 0 : 2;
+        }
+        if (index >= 1604 && index < 1864)
+            return v->nz < -0.25f ? 1 : v->nz > 0.3f ? 2 : 0;
+        if (index >= 2150 && index < 2314) return v->ny > 0.12f ? 0 : 2;
+        if (index >= 2396 && index < 2438 && v->ny < -0.15f) return 0;
+        /* Brown streak on the nose guard just below the single eye. */
+        if (index >= 2682 && index < 2690 && fabsf(v->nz) < 0.15f) return 9;
+    }
     if (v->material == 3) return attack ? 5 : 4;
     if (v->material == 1) {
         if (index >= 2006 && index < 2102) return attack ? 6 : 1;
@@ -1562,7 +1646,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         if (!(right > left)) { free(mesh); return 0; }
         centre = 0.5f * (left + right);
         stretch = width / (right - left);
-        if (type == 13 && !couatl_pose(mesh, centre/scale, (right-left)/scale, delta, attack)) {
+        if ((type == 13 && !couatl_pose(mesh, centre/scale, (right-left)/scale, delta, attack)) ||
+            (type == 23 && delta == 3 && !chaos_profile(mesh, centre/scale, (right-left)/scale))) {
             free(mesh);
             return 0;
         }
@@ -1654,12 +1739,9 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             }
         }
         if (type == 13 || type == 23) {
-            /* G662 shows the single red eye at column 42. The center
-             * of the G664 mask moves to 31 and the claws reach 37. */
+            /* The G664 mask moves to column 31 and the claws reach 37. */
             if (type == 23) {
                 const float unit = 0.99f/97;
-                if (delta == 3 && index >= 2396)
-                    out[0] -= (index >= 2438 && index < 2530 ? 6 : 11)*unit;
                 if (attack && index >= 2396) out[0] += 2*unit;
                 if (attack && index >= 1964 && index < 2102)
                     out[0] += 3*unit;
@@ -2593,7 +2675,7 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             static const uint8_t hound_lower[] = {1, 15, 3, 15};
             static const uint8_t viper_lower[] = {9, 10, 8, 11, 15, 13, 1, 2};
             static const uint8_t couatl_lower[] = {15, 3, 8, 11, 7, 10, 5, 12};
-            static const uint8_t chaos_lower[] = {8, 11, 13, 10, 2, 0, 0, 0};
+            static const uint8_t chaos_lower[] = {8, 11, 13, 10, 2, 3, 0, 0};
             static const uint8_t ant_lower[] = {8, 15, 3, 5, 12, 13, 0, 0};
             static const uint8_t rive_lower[] = {11, 12, 0, 8};
             static const uint8_t muncher_lower[] = {15, 11, 12, 13};

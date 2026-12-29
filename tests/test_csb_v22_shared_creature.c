@@ -334,6 +334,12 @@ int main(void)
                             near_tip += row > 93 && x < 30;
                             far_tip += row > 93 && x > 43;
                         }
+                        if (type == 23 && (direction & 1)) {
+                            /* G662 exposes both crown points above the hood. */
+                            float x = 32 + v[0]/unit, row = 94 - v[1]/unit;
+                            near_tip += x >= 32 && x <= 38 && row < 9 && v[2] > 9*unit;
+                            far_tip += x > 52 && row < 9;
+                        }
                         if (type == 13 && (direction & 1)) {
                             float x = 55.5f + v[0]*111/0.98f, row = 93 - v[1]/unit;
                             near_tip += row < 4 && x < 46 && v[2] > 0;
@@ -446,6 +452,8 @@ int main(void)
                         assert(rear_head > 4200 && near_tip > 35 && far_tip > 35);
                         check_couatl_coil(vertices, count);
                     }
+                    if (type == 23 && (direction & 1))
+                        assert(near_tip > 130 && far_tip > 55);
                     if (type == 13 && (direction & 1))
                         assert(near_tip > 100 && far_tip > 100 && fin > 30 && snout > 450);
                     if (fitted) {
@@ -1166,13 +1174,13 @@ int main(void)
             const int ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
             const int muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
             const int viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
-            const int chaos[] = {12, 1, 0, 9, 8, 11, 13, 10, 2};
+            const int chaos[] = {12, 1, 0, 9, 8, 11, 13, 10, 2, 3};
             const int *colors = type == 3 ? eye : type == 4 ? hound :
                                 type == 13 ? couatl : type == 16 ? ant :
                                 type == 22 ? viper : type == 23 ? chaos : muncher;
             int height = type == 3 || type == 13 || type == 16 || type == 22 || type == 23 ? 128 : 192;
             int slots = type == 3 || type == 13 || type == 22 ? 12 :
-                        type == 16 ? 10 : type == 23 ? 9 : 8;
+                        type == 16 ? 10 : type == 23 ? 10 : 8;
             for (int slot = 0; slot < slots; ++slot) {
                 size_t x = 72 + 144*(slot % 4), y = height/2 + height*(slot / 4);
                 const uint8_t *pixel = texture + (y*576 + x)*4;

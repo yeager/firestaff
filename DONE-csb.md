@@ -12330,6 +12330,34 @@ group `0x1027` at (18,4) and F0093 sets 10 and 11. All four poses
 and the two reflections matched between editions. Both checks used
 controlled substitutions. Live encounter comparison remains open.
 
+## CSB Modern Lord Chaos G662 profile
+
+The F31E/J side view has two distinct crown points above a broad
+mask, one red eye at (42,17) and a brown mark at (45,21). Following
+`DUNVIEW.C` G0219:1650 and F0115:5321–5324,5465–5468, the CSB
+adapter turns the shared Bob mask under the cowl and sweeps the
+shoulder and trailing hem for both side directions. Regenerate the
+guides with `python3 tools/csb_models/export_lord_chaos_profile.py`.
+Strict Bob evaluation found all 42 source parts watertight. The
+export repeated byte for byte. GCC and Clang produced identical
+vertices for all directions with and without the attack flag. The
+other Lord Chaos poses and all Couatl poses retained their previous
+vertices after sharing the normal calculation.
+
+At native pixel centers, unlit G662 silhouette overlap including the
+painted shadow rose from 3,562/4,464 (79.8%) to 4,095/4,399 (93.1%).
+Exact opaque ink matches rose from 1,340 to 2,016. The eye occupies
+one sample. Three brown samples include the original mark. The two
+red cloak inks match 40 of 217 samples, up from 11. The folds remain
+angular and their spacing differs from G662.
+
+The original GL probe now compares C23 and the Rockpiles under the
+same MINI map 0 palette with F0093 sets 10 and 11. Separately, a
+controlled 3840×2160 view from (19,4,W) substituted one C23 in MINI
+group `0x1027`. Both profile directions matched byte for byte between
+English and Japanese editions on each of the default and software
+drivers. A natural encounter comparison remains open.
+
 ## V2.2 original F31 Lord Chaos in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1650 maps creature type 23 to native

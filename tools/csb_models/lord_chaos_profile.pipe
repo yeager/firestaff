@@ -1,0 +1,21 @@
+# CSB G662. The 64 by 94 profile uses the resting 23-lord-chaos.pipe rig.
+# Columns run along the shared Z axis. Rows run down, depth faces us.
+# Sweep the two cloak edges separately to keep the back wide at shoulder
+# height and let the hem fall forward under the hanging sleeve.
+cloak = [(0,9,7),(8,9.9,4.65),(13,4.6,2.35),(16,-1.2,1.25),(24,-6.35,-1),
+    (35,-10.5,-2),(42,-5.1,-2.45),(52,-6,-1),(61,-6,4.1),(72,-0.2,10.7),
+    (82,1.25,9),(88,1,2),(94,6,-5)]
+# Turn the mask about the brow under the tilted cowl. Each row gives
+# the coefficients of column, row, depth and translation. Only the
+# crown adds a depth-squared term to raise both points above the mask.
+def turn(a,b,c,d,o) = (a,b,c,d-a*o)
+cowl = [turn(1.13,-0.20,0,38.5+0.20*17,42.17),(0,1.17,0,-4.75),(0,0,1.03,-1)]
+points = [turn(0.90,0,-0.7,42.85,53),(0,1,-0.08,0),turn(0.55,0,0.61,8.6,51)]
+def cheek(dy,dz) = [turn(0.95,0,-0.7,44.3,53),(0,1,0,0.65+dy),turn(0.69,0,0.74,6.4+dz,53)]
+def beak(dy) = [turn(0.95,0,-0.7,43.3,53),(0,1.61,0,0.65-0.61*13+dy),turn(0.69,0,0.74,6.4,53)]
+def pupil(d) = [turn(0.36*0.95,0,-0.36*0.7,42.5+0.36*(44.3-42.76),53),
+    (0,0.5,0,17.5+0.5*(0.65-17.47)),turn(0.69,0,0.74,5.9+d,53)]
+print(cloak)
+print([(2438,cowl,0),(2530,points,-0.013),(2642,cheek(0,0),0),
+    (2674,cheek(-0.55,1.7),0),(2682,beak(0),0),(2690,beak(3),0),
+    (2698,beak(0),0),(2740,pupil(1.8),0),(2782,pupil(0),0)])

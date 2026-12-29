@@ -919,7 +919,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
     static const uint8_t ant[] = {9, 10, 0, 14, 8, 15, 3, 5, 12, 13};
     static const uint8_t muncher[] = {3, 5, 0, 8, 15, 11, 12, 13};
     static const uint8_t viper[] = {5, 3, 12, 0, 9, 10, 8, 11, 15, 13, 1, 2};
-    static const uint8_t chaos[] = {12, 1, 0, 9, 8, 11, 13, 10, 2};
+    static const uint8_t chaos[] = {12, 1, 0, 9, 8, 11, 13, 10, 2, 3};
     const uint8_t *slots = type == 1 ? slime : type == 3 ? eye :
                            type == 4 ? hound : type == 8 ? rive :
                            type == 14 ? vexirk :
@@ -959,7 +959,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {20, 651, 95, 26, 2, 0, 81}, {20, 652, 85, 80, 2, 1, 78},
         {22, 657, 64, 87, 2, 0, 94}, {22, 658, 62, 90, 3, 0, 78},
         {22, 659, 64, 87, 0, 0, 81}, {22, 660, 64, 88, 2, 1, 78},
-        {23, 661, 54, 97, 2, 0, 86}, {23, 662, 64, 94, 3, 0, 78},
+        {23, 661, 54, 97, 2, 0, 86}, {23, 662, 64, 94, 3, 0, 92},
         {23, 663, 64, 96, 0, 0, 86}, {23, 664, 59, 95, 2, 1, 87},
         {26, 670, 64, 90, 2, 0, 87}
     };
@@ -1171,7 +1171,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     enamel += projected == 13;
                     barbs += y >= 26 && source == 8 && projected == 8;
                 }
-                if (item == 596 || item == 597 || item == 635 || item == 638)
+                if (item == 596 || item == 597 || item == 635 || item == 638 || item == 662)
                     red_area += projected == 8;
                 if (item == 635 || item == 638) {
                     /* The resting and striking faces share the same crown
@@ -1306,14 +1306,21 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 yellow_hits < 28 || dark < (attack ? 55 : 15) || (!attack && dark > 30))
                 goto done;
         } else if (type == 23) {
-            /* The profile omits a single brown pixel at (45,21). */
             printf("CSB Lord Chaos G%d: overlap=%d/%d colors=%04x/%04x red=%d yellow=%d claws=%d\n",
                    item, intersection, combined, mesh_colors, source_colors, red, yellow_hits, silver);
-            if (mesh_colors != (item == 662 ? source_colors & ~(1u<<3) : source_colors) ||
+            if (mesh_colors != source_colors ||
                 (item == 661 && red != 4) || (item == 662 && red != 1) ||
                 (item == 663 && (mesh_colors != 0x11 || dark != intersection)) ||
                 (item == 664 && (yellow_hits != 6 || red < 35 || silver < 2)))
                 goto done;
+            if (item == 662) {
+                /* A single red eye, brown nose guard and the two map inks
+                 * in the cloak folds are visible in the source profile. */
+                printf("CSB G662 eye=%d nose=%d folds=%d/%d black=%d matching=%d\n",
+                       red_area, bark, gold, navy, dark, combined - different);
+                if (red_area != 1 || bark != 1 || gold < 7 || navy < 25 ||
+                    dark < 1100 || combined - different < 1970) goto done;
+            }
         } else if (type == 11) {
             /* The source coals stay red. G618 adds red and brown
              * above the coal bed. Neither aspect contains yellow. */
@@ -7103,6 +7110,14 @@ int main(int argc, char **argv)
             "FIRESTAFF_CSB_V22_CHAOS_CAPTURE", "FIRESTAFF_CSB_V22_CHAOS_SIDE_CAPTURE",
             "FIRESTAFF_CSB_V22_CHAOS_REAR_CAPTURE", "FIRESTAFF_CSB_V22_CHAOS_ATTACK_CAPTURE"
         };
+        /* Lord Chaos shares the Demon's map 0 replacement inks above. */
+        uint8_t chaos_palette[256][3] = {0};
+        memcpy(chaos_palette, initial_palette, sizeof(initial_palette));
+        csb_v1_fmtowns_f0093_viewport_palette(chaos_palette, 0, 10, 11);
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, chaos_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
         /* G0243:730 gives Lord Chaos a full square. Replace both
          * Rockpiles with a single centred actor for this capture. */
         uint8_t old_aspect = chaos->aspect[0], old_cells = chaos->cells, old_count = record[14];
@@ -7115,12 +7130,12 @@ int main(int argc, char **argv)
             chaos->directions = (old_directions & ~3u) | ((runtime->party_dir + 4 - delta) & 3);
             chaos->aspect[0] = old_aspect | (pose == 3 ? 0x80u : 0u);
             if (!csb_v22_gl_viewport_draw(
-                    &viewport, profile, runtime, initial_palette,
+                    &viewport, profile, runtime, chaos_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads) || !write_capture(getenv(captures[pose]), first))
                 goto cleanup;
             for (i = 0; i < pixels; i += 4u)
-                changed[pose] += memcmp(first + i, second + i, 3u) != 0;
+                changed[pose] += memcmp(first + i, saved + i, 3u) != 0;
         }
         chaos->aspect[0] = old_aspect;
         chaos->directions = old_directions;
