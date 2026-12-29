@@ -21631,14 +21631,14 @@ selected, other-owner and no-inventory cases. The selected case
 failed before the change. These tests cover the runtime mirror and
 death processing, not a physical mouse or a natural combat death.
 
-## CSB F31J mixed-turn emulator comparison
+## CSB F31E/J mixed-turn emulator comparison
 
-Nine fresh Tsugaru captures covered forward movement, two turns and
-two blocked movement attempts. The original archive supplied the native
-probe, which replayed the six accepted commands. All 274,176 viewport
-pixels matched, with no nonuniform scaled blocks. The blocked attempts
-were compared at the unchanged native pose. Rejected-command behavior
-and timing remain unverified.
+Nine fresh Tsugaru captures per edition covered forward movement, two
+turns and two blocked movement attempts. The original archive supplied
+the native probe, which replayed the six accepted commands. All
+274,176 viewport pixels per edition matched, with no nonuniform scaled
+blocks. The blocked attempts were compared at the unchanged native
+pose. Rejected-command behavior and timing remain unverified.
 
 ## CSB F0349 food swallow without a mouth clock
 
