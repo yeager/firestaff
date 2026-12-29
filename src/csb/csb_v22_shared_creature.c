@@ -282,6 +282,8 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         float *axis = side ? &v->z : &v->x;
         float x = columns*0.5f + (sign*(*axis)-centre)/column, y = rows - v->y/row;
         float z = (side ? -v->x : sign*v->z)/depth;
+        /* G625 fans out the end rings of the fork below its shared web. */
+        if (rear && joint == 2 && y > 93) joint = 4;
         const float *a = joints[joint][0], *b = joints[joint][1];
         *axis += sign*column*(a[0]*x + a[1]*y + a[2]*z + a[3]);
         v->y -= row*(b[0]*x + b[1]*y + b[2]*z + b[3]);
@@ -325,6 +327,24 @@ static unsigned couatl_rear_slot(unsigned i, const DM1ModernCreatureVertex *v)
     if (i < 2674) return v->ny < -0.77f ? 1 : 3; /* fork */
     if (i < 2782) return 9;
     return 1; /* coverts */
+}
+
+/* G625 has a tapering green ray and a pair of blue chevrons.
+ * Measure up from the bottom of the fin in native pixels. */
+static void couatl_fin_ink(float x, float y, const uint8_t palette[16][3], uint8_t *rgb)
+{
+    float stem = fmaxf(0, y - 5);
+    float d = fabsf(x - 0.5f + 0.019f*stem*stem);
+    float rib = fminf(0.35f + 0.055f*y - d, y - 4.1f);
+    float mark = fminf(0.75f - fabsf(d - 4.2f - 0.084f*(7-y)*(7-y)),
+                       6.8f - y - 0.5f*fabsf(d - 4.2f));
+    float edge = fmaxf(mark, 3.2f - 0.19f*d - y);
+    float green = fminf(1, fmaxf(0, 0.5f + 1.8f*rib));
+    float blue = fminf(1, fmaxf(0, 0.5f + 1.6f*edge));
+    for (int c = 0; c < 3; ++c) {
+        float cyan = palette[4][c]*(1-green) + palette[6][c]*green;
+        rgb[c] = (uint8_t)((cyan*(1-blue) + palette[14][c]*blue)*(255.0f/63.0f));
+    }
 }
 
 /* G624 shows two gold arcs, one under the wings and the shorter one
@@ -2057,7 +2077,12 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
                 chaos_slot(&mesh->vertices[first], first, delta, attack);
             /* G625 adds dark greys 1 and 2 either side of the grey
              * C tile. Its centre stays at x=504 for every pose. */
-            if (type == 13 && slot >= 12) {
+            if (type == 13 && !delta && couatl_joint(first) == 2) {
+                /* Map the fin above the flat cyan swatch. */
+                const float unit = 0.99f/96;
+                out[3] = (504 + 6*(out[0]/unit - 5))/576;
+                out[4] = (4 + 3*out[1]/unit)/384;
+            } else if (type == 13 && slot >= 12) {
                 out[3] = (slot == 12 ? 456.0f : 552.0f)/576;
                 out[4] = 320.0f/384;
             } else {
@@ -3007,7 +3032,9 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
             if (type == 13 && row == 2 && material == 3)
                 color = x < 480 ? 1 : x >= 528 ? 2 : 12;
             size_t dst = ((size_t)y * 576u + x) * 4u;
-            if (type == 15 && material == 2 && y >= 232) {
+            if (type == 13 && material == 3 && y < 58) {
+                couatl_fin_ink((x + 0.5f - 504)/6, (y + 0.5f - 4)/3, palette, rgba+dst);
+            } else if (type == 15 && material == 2 && y >= 232) {
                 /* G633 has brown edges (3/5) and two map inks (9/A)
                  * across the plates. Meet at the same brown seam. */
                 float t = fminf(1, fmaxf(0, (y-240)/136.0f));

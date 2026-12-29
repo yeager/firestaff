@@ -975,6 +975,10 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
          * from the generated atlas with a distinct red level per ink. */
         uint8_t palette[16][3] = {{0}};
         for (int i = 0; i < 16; ++i) palette[i][0] = 4*i;
+        if (type == 13) {
+            /* Distinguish the two accents blended into the cyan G625 fin. */
+            palette[6][1] = palette[14][2] = 63;
+        }
         atlas = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
         if (!atlas || !csb_v22_shared_creature_texture(type, palette, atlas,
                 CSB_V22_SHARED_TEXTURE_BYTES)) goto done;
@@ -1036,6 +1040,10 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                         if (tx < 0 || tx >= 576 || ty < 0 || ty >= 384) goto done;
                         projected = item == 657 ? csb_v22_viper_front_ink(tx, ty)
                                                : atlas[(ty*576+tx)*4]/16;
+                        if (item == 625 && tx >= 432 && ty < 58) {
+                            const uint8_t *rgb = atlas + (ty*576+tx)*4;
+                            projected = rgb[1] >= 128 ? 6 : rgb[2] >= 128 ? 14 : 4;
+                        }
                     } else {
                         int slot = (int)(4*a[3]) + 4*(int)(rows*a[4]);
                         if (slot < 0 || (size_t)slot >= slot_count) goto done;
@@ -1151,6 +1159,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 if (item == 625) {
                     /* The head clears the 21-row gap between the wings. */
                     wing_gap += y < 21 && x >= 26 && x < 38 && projected != clear;
+                    /* Below the coil G625 shows 15 green and 26 blue samples. */
+                    fin += y >= 82 && source == 6 && projected == 6;
+                    wing_tips += y >= 82 && source == 14 && projected == 14;
                     cyan += projected == 4 && source == 4;
                 }
                 if (item == 624) {
@@ -1235,9 +1246,9 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     cyan < 220 || blue < 175 || lip != 2 || red < 4) goto done;
             }
             if (item == 625) {
-                printf("CSB G625 gap=%d cyan=%d blue=%d black=%d yellow=%d\n",
-                       wing_gap, cyan, blue, dark, yellow_hits);
-                if (wing_gap || cyan < 455 ||
+                printf("CSB G625 gap=%d cyan=%d blue=%d black=%d yellow=%d fin_green=%d fin_blue=%d\n",
+                       wing_gap, cyan, blue, dark, yellow_hits, fin, wing_tips);
+                if (wing_gap || fin < 13 || wing_tips < 18 || cyan < 470 ||
                     blue < 100 || dark < 240 || yellow_hits < 20) goto done;
             }
             if (item == 626) {

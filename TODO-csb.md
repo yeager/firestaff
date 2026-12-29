@@ -4263,7 +4263,8 @@ closed jaw and two glints through side turns from (25,22,E) and
 (27,22,W), including the approach to a bite. From (26,23)
 facing north compare the G625 raised wings, dark bands around the two
 tight bends and the painted wing shadow against a moving emulator
-reference. Use the placed group for spacing checks because the C07
+reference. Follow the green ray and blue tips of the tail fin as
+the group turns away and leaves the square. Use the placed group for spacing checks because the C07
 substitution puts two full-size Couatls in one square.
 At (27,22) facing west, the near view crops the bottom of the loop
 both before and after the wing change. Compare the framing with the

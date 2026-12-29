@@ -422,6 +422,16 @@ int main(void)
                             }
                             continue;
                         }
+                        if (type == 13 && direction == 0 && v[4]*384 < 58) {
+                            /* Only G625 maps the fin above the flat cyan swatch.
+                             * The joined web reaches row 93 between both tips. */
+                            float x = 32 + v[0]/unit, row = 96 - v[1]/unit;
+                            assert(x > 26 && x < 47 && row > 78);
+                            assert(fabsf(v[3]*576 - (504 + 6*(x-37))) < 0.001f);
+                            assert(fabsf(v[4]*384 - (4 + 3*(96-row))) < 0.001f);
+                            if (x > 36 && x < 39 && row >= 93 && row < 94.5f) ++fin;
+                            continue;
+                        }
                         /* No interpolation across the palette tiles. */
                         assert(v[3] == vertices[(i-i%3)*8+3]);
                         assert(v[4] == vertices[(i-i%3)*8+4]);
@@ -451,7 +461,7 @@ int main(void)
                         check_couatl_coil(vertices, count);
                     }
                     if (type == 13 && direction == 0) {
-                        assert(rear_head > 4200 && near_tip > 35 && far_tip > 35);
+                        assert(rear_head > 4200 && near_tip > 35 && far_tip > 35 && fin > 0);
                         check_couatl_coil(vertices, count);
                     }
                     if (type == 23 && direction == 2 && attack) {

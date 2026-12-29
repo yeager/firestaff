@@ -22,7 +22,7 @@ front_guide = [
 # G625 turns away. The high arch passes between the wing roots.
 # Narrow the inner turns near sections 44 and 56 before bending them.
 rear_guide = [
-    (0.25,-1.45,1), (0.75,1.4,1.1875), (0.76,4.85,1.209),
+    (-0.75,-2.25,0.68), (0.75,1.4,1.1875), (0.76,4.85,1.209),
     (0.68,3.56,1.1839), (1.7,0.45,0.91175), (1.45,-2.3,0.66625),
     (-0.1800001,0.2499999,0.965), (-1.261494,0.3790401,0.6990937), (-1.747268,1.704846,0.8975171),
     (-1.682295,2.762617,0.6368233), (0.4422894,0.9966388,0.8997548), (0.2407028,-0.8417312,0.5917821),
@@ -84,8 +84,12 @@ rear_right = hinge((33.73,30.84,-7.62),(-0.077844,-0.097307,0),
     (0,-0.00408,-0.05956),-0.35,1.3)
 rear_left = hinge((30,31.35,-7.6),(-0.028779,0.163262,0.051766),
     (0.096705,-0.268948,-0.253475),2.7,0.65)
-rear_fin = hinge((35.9,82.9,11.8),(0.0533,0,0),
-    (0,0.112577,0.013685),sections[0][0],sections[0][1])
+# The two vanes share a web through row 93. Sweep its root towards
+# the lower coil and fan out just the end rings on the floor.
+rear_fin = hinge((35.9,82.9,11.8),(-0.16,0.375,0),
+    (0,0.66,0.02),-1.25,-2.45)
+rear_tips = hinge((35.9,82.9,11.8),(0.12,0,0),
+    (0,0.112577,0.013685),0.9,-1.45)
 rear_head = hinge((27.86,24.88,-18.61),(-0.21244,0.05,0.3922),
     (0.0487,-0.36086,-0.1015),sections[64][0],sections[64][1])
 # Keep the tongue and its fork inside the open jaws in the bite.
@@ -108,6 +112,6 @@ bite_throat = hinge((33.7,17,28),(0.24,0.062,-0.0124),(-0.057537,0.16,-0.038977)
 print(sections)
 print([bite_left,bite_right,bite_fin,bite_head,bite_tongue,bite_fork,bite_fangs,bite_teeth,bite_throat] if hit else
     ([near_wing,far_wing,tail_fin,side_snout,side_nose,side_jaw,side_socket,side_teeth,side_tongue,side_eye] if s<0 else
-    ([rear_right,rear_left,rear_fin,rear_head] if s>0 else
+    ([rear_right,rear_left,rear_fin,rear_head,rear_tips] if s>0 else
     [low_wing,high_wing,front_fin,muzzle,tongue_joint(0.9),tongue_joint(0)])))
 print(side_depth if s<0 else [])

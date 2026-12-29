@@ -11587,6 +11587,37 @@ restored the original Rockpile frame. On MINI map 5 only the rear
 view north from (26,23) changed in either edition. Controlled camera
 checks did not cover natural turns or matching emulator frames.
 
+## CSB Modern Couatl G625 tail fin
+
+F31E and F31J G625 (64×96, indexed FNV-1a `833dc674`) show a
+green ray through the cyan fin and blue marks at both tips. The old
+mesh split at row 90 and had a mostly solid cyan face. The CSB Bob
+guide now tapers the last bend of the shared DM1 `13-couatl.pipe`
+and carries the joined fin down through row 93. The two end rings
+reach row 95. The rear UVs sample a new strip above the cyan swatch.
+It blends active palette inks 4, 6 and E.
+
+Below the coil, starting at row 82, the native-center GL probe
+matches 14 of 15 green samples and 22 of 26 blue samples, up from
+zero and four. The probe counts an accent at half coverage or more.
+Full G625 silhouette intersection over union changed from 2,274/2,977
+to 2,278/2,976. The ink masks remain `7cf7`. The painted wing and
+floor shadows still differ.
+
+Two strict Bob exports matched byte for byte. GCC and Clang agreed
+on all eight combinations of facing and attack. G623, G624 and G626
+retained identical vertex streams. All 9,438 edges have two incident
+faces and the 56 pieces retain their contacts without internal
+self-intersections. The coil and fin triangles face their smooth
+normals. The 50 opposing triangles on other parts remain.
+
+The controlled 3840×2160 MINI map 5 camera at (26,23,N) showed group
+`0x108C` in its original direction at (26,22), with C13 selecting
+replacement set 1 for palette index A. F31E and F31J frames matched
+byte for byte within each driver. The original GL and wide checks
+passed on AMD and software GL. The fixed camera does not test motion
+or establish a match to a live emulator encounter.
+
 ## CSB Modern Couatl G626 bite
 
 ReDMCSB `DUNVIEW.C` G0219:1640 and F0115:5321-5346,5465-5468
