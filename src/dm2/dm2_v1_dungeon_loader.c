@@ -7816,35 +7816,55 @@ int dm2_v1_dungeon_magic_map_class0_empty_summary(
     return 1;
 }
 
-int dm2_v1_dungeon_c_light_class5_sensor_creature_receipt(
-    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
-    int level, int x, int y, DM2_V1_CLightStoneRoomReceipt *out)
+static int dm2_v1_c_light_class5_sensor_creature_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y, int raw, int first,
+    DM2_V1_CLightStoneRoomReceipt *out)
 {
     const uint8_t *db1, *db3, *db4;
-    uint16_t first, sensor, creature, end, sensor_word;
+    uint16_t sensor, creature, end, sensor_word;
     uint16_t graphics_word = 0u;
-    int type, index, size, raw, graphicsset;
+    int type, index, size, graphicsset;
     unsigned tail_length = 0u;
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!d || !loader || !loader->loaded) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = (uint16_t)dm2_v1_dungeon_get_first_thing(d, level, x, y);
+    if (level < 0 || level >= d->level_count || x < 0 || y < 0 ||
+        first < 0 || first > 0xffff ||
+        (pools && (!pools->valid || !pools->record_graph_complete))) return 0;
     if (raw != 0xb0 || ((first >> 10) & 0x0fu) != 1u) return 0;
-    db1 = dm2_v1_dungeon_get_thing_record(d, first, &type, &index, &size);
+    if (pools) {
+        type = (first >> 10) & 0x0f;
+        size = pools->pools[type].record_size;
+        db1 = dm2_v1_record_pool_address(pools, (int16_t)first);
+    } else {
+        db1 = dm2_v1_dungeon_get_thing_record(d, (uint16_t)first, &type, &index, &size);
+    }
     if (!db1 || type != 1 || size < 2) return 0;
-    sensor = dm2_v1_dungeon_read_record_u16(d, db1);
+    sensor = dm2_v1_c_light_owner_word(d, pools, db1);
     if (((sensor >> 10) & 0x0fu) != 3u) return 0;
-    db3 = dm2_v1_dungeon_get_thing_record(d, sensor, &type, &index, &size);
+    if (pools) {
+        type = (sensor >> 10) & 0x0f;
+        size = pools->pools[type].record_size;
+        db3 = dm2_v1_record_pool_address(pools, (int16_t)sensor);
+    } else {
+        db3 = dm2_v1_dungeon_get_thing_record(d, sensor, &type, &index, &size);
+    }
     if (!db3 || type != 3 || size < 6) return 0;
-    sensor_word = dm2_v1_dungeon_read_record_u16(d, db3 + 2);
+    sensor_word = dm2_v1_c_light_owner_word(d, pools, db3 + 2);
     if ((sensor_word & 0x7fu) != 0x27u ||
         ((sensor_word >> 7) - 1u) == (unsigned)level) return 0;
-    creature = dm2_v1_dungeon_read_record_u16(d, db3);
+    creature = dm2_v1_c_light_owner_word(d, pools, db3);
     if (((creature >> 10) & 0x0fu) != 4u) return 0;
-    db4 = dm2_v1_dungeon_get_thing_record(d, creature, &type, &index, &size);
+    if (pools) {
+        type = (creature >> 10) & 0x0f;
+        size = pools->pools[type].record_size;
+        db4 = dm2_v1_record_pool_address(pools, (int16_t)creature);
+    } else {
+        db4 = dm2_v1_dungeon_get_thing_record(d, creature, &type, &index, &size);
+    }
     if (!db4 || type != 4 || size < 2) return 0;
-    end = dm2_v1_dungeon_read_record_u16(d, db4);
+    end = dm2_v1_c_light_owner_word(d, pools, db4);
     /* sklight.cpp:386-405 also consumes DBE/DBF links after the summarized
      * DB0..DB3 prefix. Admit only those known light-record tail classes. */
     while (end != DM2_THING_END_MARKER) {
@@ -7853,11 +7873,17 @@ int dm2_v1_dungeon_c_light_class5_sensor_creature_receipt(
         if (++tail_length > 256u ||
             (((end >> 10) & 0x0fu) != 14u &&
              ((end >> 10) & 0x0fu) != 15u)) return 0;
-        tail = dm2_v1_dungeon_get_thing_record(
-            d, end, &tail_type, &tail_index, &tail_size);
+        if (pools) {
+            tail_type = (end >> 10) & 0x0f;
+            tail_size = pools->pools[tail_type].record_size;
+            tail = dm2_v1_record_pool_address(pools, (int16_t)end);
+        } else {
+            tail = dm2_v1_dungeon_get_thing_record(
+                d, end, &tail_type, &tail_index, &tail_size);
+        }
         if (!tail || tail_type != (int)((end >> 10) & 0x0fu) ||
             tail_size < (tail_type == 14 ? 5 : 4)) return 0;
-        end = dm2_v1_dungeon_read_record_u16(d, tail);
+        end = dm2_v1_c_light_owner_word(d, pools, tail);
     }
     graphicsset = dm2_v1_dungeon_get_map_graphics_style(d, level);
     if (graphicsset < 0 || graphicsset > 15 ||
@@ -7877,6 +7903,28 @@ int dm2_v1_dungeon_c_light_class5_sensor_creature_receipt(
     out->ceiling_ornament_index = 0xffu;
     out->valid = 1;
     return 1;
+}
+
+int dm2_v1_c_light_class5_pool_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader, int level, int x, int y, int raw, int first,
+    DM2_V1_CLightStoneRoomReceipt *out)
+{
+    if (!pools) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return dm2_v1_c_light_class5_sensor_creature_receipt(
+        d, pools, loader, level, x, y, raw, first, out);
+}
+
+int dm2_v1_dungeon_c_light_class5_sensor_creature_receipt(
+    const DM2_V1_DungeonData *d, const DM2_V1_AssetLoader *loader,
+    int level, int x, int y, DM2_V1_CLightStoneRoomReceipt *out)
+{
+    return dm2_v1_c_light_class5_sensor_creature_receipt(
+        d, NULL, loader, level, x, y, dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), out);
 }
 
 static int dm2_v1_c_light_class1_floor_actuator_receipt(

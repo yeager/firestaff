@@ -833,6 +833,23 @@ static void test_mode7_flags4_original_media(void)
     }
     assert(dm2_v1_dungeon_c_light_class5_sensor_creature_receipt(
         &dungeon, &graphics, 3, 13, 10, &room));
+    {
+        DM2_V1_CLightStoneRoomReceipt pooled;
+        uint8_t *record = dm2_v1_record_pool_address_mut(
+            &pools, (int16_t)room.first_record_link);
+        uint8_t saved[2];
+        assert(record);
+        assert(dm2_v1_c_light_class5_pool_receipt(
+            &dungeon, &pools, &graphics, 3, 13, 10,
+            room.raw_tile, room.first_record_link, &pooled));
+        assert(memcmp(&room, &pooled, sizeof(room)) == 0);
+        memcpy(saved, record, sizeof(saved));
+        record[0] = record[1] = 0xffu;
+        assert(!dm2_v1_c_light_class5_pool_receipt(
+            &dungeon, &pools, &graphics, 3, 13, 10,
+            room.raw_tile, room.first_record_link, &pooled));
+        memcpy(record, saved, sizeof(saved));
+    }
     assert(dm2_v1_dungeon_c_light_class1_floor_actuator_receipt(
         &dungeon, &graphics, 3, 13, 9, &class1_room));
     assert(class1_room.raw_tile == 0x30u &&

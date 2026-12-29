@@ -5625,3 +5625,8 @@ Class-3/4 lighting summaries now resolve adjacent side roots from the
 resumed map and validate their live record chains. The FM Towns test
 compares all admitted directions with mounted receipts. A DOS resume
 fixture checks a redirected side against the saved adjacent root.
+
+The class-5 sensor/creature fallback now reads the saved record pools.
+The FM Towns fixture compares its receipt with the mounted source and
+rejects a broken temporary link. Complete moving-view lighting parity
+still requires matched original captures.

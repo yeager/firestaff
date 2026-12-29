@@ -4251,7 +4251,10 @@ static int dm2_runtime_mode7_on_node(
         if (dm2_runtime_map_candidate(rt)) {
             if (!dm2_v1_c_light_stone_room_pool_receipt(
                     dungeon, &rt->record_pools, loader, map, x, y, raw, first,
-                    (uint32_t)rt->tick_count, source_facing, &room)) goto unknown;
+                    (uint32_t)rt->tick_count, source_facing, &room) &&
+                !dm2_v1_c_light_class5_pool_receipt(
+                    dungeon, &rt->record_pools, loader, map, x, y, raw, first,
+                    &room)) goto unknown;
         } else if (!dm2_v1_dungeon_c_light_stone_room_receipt_for_direction(
                 dungeon, loader, map, x, y,
                 (uint32_t)rt->tick_count, source_facing, &room) &&
