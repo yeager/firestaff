@@ -36,10 +36,10 @@ int main(int argc, char **argv)
     CSB_V22_GLViewport viewport={0};
     SDL_Window *window=NULL;
     SDL_GLContext context=NULL;
-    uint8_t *graphics=NULL,*exe=NULL,palette[256][3],bad_palette[256][3];
+    uint8_t *graphics=NULL,*exe=NULL,palette[256][3],dim_palette[256][3];
     size_t graphics_size=0,exe_size=0;
     float projection[16];
-    unsigned texture;
+    unsigned texture, original_texture;
     int result=1, level=-1, x, y, quads=-1, shared_quads=-2, varied=0;
     FILE *f;
     if (argc!=5) return 1;
@@ -93,17 +93,33 @@ int main(int argc, char **argv)
     texture=csb_v22_gl_viewport_draw_wide_contents_shared(
         &viewport,&profile,runtime,palette,projection,&shared_quads);
     if (!texture || shared_quads!=quads || !glIsTexture(texture)) FAIL();
+    original_texture=texture;
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,gpu);
     if (glGetError()!=GL_NO_ERROR || memcmp(cpu,gpu,sizeof(cpu))) FAIL();
     for (size_t i=4;i<sizeof(cpu);i+=4) if (memcmp(cpu,cpu+i,3)) { varied=1; break; }
     if (!varied) FAIL();
-    memcpy(bad_palette,palette,sizeof(palette)); bad_palette[0][0]^=1;
+    /* A source light-row change must retain shared output and restore
+     * the original frame when the first palette is selected again. */
+    if (!csb_v22_fmtowns_base_palette_rgb6(exe,exe_size,1,dim_palette)) FAIL();
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,dim_palette,projection,&shared_quads);
+    if (texture!=original_texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,gpu);
+    if (glGetError()!=GL_NO_ERROR || !memcmp(cpu,gpu,sizeof(cpu))) FAIL();
+    dim_palette[0][0]=64; /* Invalid RGB6 must leave the session usable. */
     shared_quads=-2;
     if (csb_v22_gl_viewport_draw_wide_contents_shared(&viewport,&profile,runtime,
-            bad_palette,projection,&shared_quads) || shared_quads!=-2 ||
+            dim_palette,projection,&shared_quads) || shared_quads!=-2 ||
         csb_v22_gl_viewport_draw_wide_contents_shared(&viewport,&profile,runtime,
             palette,projection,NULL)) FAIL();
+    texture=csb_v22_gl_viewport_draw_wide_contents_shared(
+        &viewport,&profile,runtime,palette,projection,&shared_quads);
+    if (texture!=original_texture || shared_quads!=quads) FAIL();
+    glBindTexture(GL_TEXTURE_2D,texture);
+    glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,gpu);
+    if (glGetError()!=GL_NO_ERROR || memcmp(cpu,gpu,sizeof(cpu))) FAIL();
     /* The English campaign lives in MINI.DAT, separate from the prison's
      * DUNGEON.DAT. The Japanese local MINI.DAT is not a campaign save. */
     if (strcmp(argv[4],"E")==0) {

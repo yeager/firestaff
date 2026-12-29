@@ -23957,6 +23957,10 @@ that the closed-only layer is absent for open, moving and destroyed
 states. Other ornaments, lateral views and animated or damaged layers
 remain unimplemented.
 
+The shared-output test checks that the display texture retains its
+identity across the light-row change. An invalid RGB6 palette is
+rejected without preventing restoration of the original frame.
+
 The MINI map-3 C24 GL test also switches the same panoramic viewport
 from its F0093 red registers to the base palette and back. The image
 changes with the base registers and restores exactly with the source
