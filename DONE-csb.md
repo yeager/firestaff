@@ -23281,3 +23281,21 @@ rollback. Original F31E/J MINI checks pass for the drop, random cell,
 RNG, event retirement and guarded failure cases. The previous runtime
 fails the focused test in both editions. The full local accumulator
 passes. Other golem layouts and natural timing remain open.
+
+## CSB Modern near-floor diffuse illumination
+
+Controlled F31E Tsugaru views beside the down stairs and at map 5 show
+a brighter near floor than the previous Modern lighting. In the
+source-masked, grayscale floor regions, D1-right/left and D2-right/left
+mean levels were 167.7/168.2/168.6/168.3 in the source and
+156.3/159.4/157.3/160.3 in Modern. A source-light-scaled near diffuse
+term raises these to 162.9/165.7/163.7/166.6. Mean absolute error
+falls by 2.5–3.4 levels across those views. The term fades between
+0.7 and 1.3 tiles of forward depth and leaves the distant fill alone.
+
+The original F31E/J mini-wall test checks the map-5 middle floor crop.
+Its source E mean is 171.2, compared with 143.5 before, 151.5 on
+software GL and 151.1 on AMD. The normal-filter GL test checks the
+near, middle, distant and dark-light limits. Original E/J mini tests
+pass on AMD and software GL. The remaining middle-floor deficit,
+texture alignment, shadows and natural movement are unverified.

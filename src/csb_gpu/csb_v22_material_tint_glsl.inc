@@ -34,6 +34,10 @@
 "float source_masonry_side_bounce(float depth,float source_light){"
 "return 0.30*source_light*smoothstep(0.9,1.4,depth)*"
 "(1.0-smoothstep(1.6,2.05,depth));}\n"
+/* The source floor raster retains bright near flagstones. Add a
+ * restrained diffuse lobe before the distant floor fill takes over. */
+"float source_floor_near_bounce(float depth,float source_light){"
+"return 0.35*source_light*(1.0-smoothstep(0.7,1.3,depth));}\n"
 "float source_masonry_ceiling_bounce(float normal_light,float source_light){"
 "return 0.45*source_light+0.4375*source_masonry_grazing_bounce(normal_light,source_light);}\n"
 /* Broaden the indirect ceiling lobe at intermediate torch distances.

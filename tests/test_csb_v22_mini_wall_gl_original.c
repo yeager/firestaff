@@ -294,6 +294,7 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         float wall_mean = source_crop_mean(frames[ja], 80, 45, 140, 110);
         float floor_far = source_crop_mean(frames[ja], 80, 180, 140, 215);
         float floor_near = source_crop_mean(frames[ja], 80, 250, 140, 270);
+        float floor_middle = source_crop_mean(frames[ja], 80, 215, 140, 235);
         float ceiling_near = source_crop_mean(frames[ja], 80, 2, 140, 12);
         float ceiling_mid = source_crop_mean(frames[ja], 80, 12, 140, 24);
         float ceiling_far = source_crop_mean(frames[ja], 80, 24, 140, 36);
@@ -309,12 +310,15 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
          * bounds allow Modern relief and perspective lighting. */
         printf("F31%c ceiling near=%.2f mid=%.2f far=%.2f\n",
                ja ? 'J' : 'E', ceiling_near, ceiling_mid, ceiling_far);
-        /* Source floor means in these crops are 152.2 and 179.9. */
+        /* Source floor means are 152.2, 171.2 and 179.9 in the
+         * far, middle and near crops. Modern retains a darker middle. */
+        printf("F31%c floor middle=%.2f\n", ja ? 'J' : 'E', floor_middle);
         printf("F31%c floor far=%.2f near=%.2f\n", ja ? 'J' : 'E', floor_far, floor_near);
         ok = green > 10000 &&
              wall_mean > 85 && wall_mean < 112 &&
              floor_far > 125 && floor_far < 170 &&
              floor_near > 155 && floor_near < 200 &&
+             floor_middle > 148 && floor_middle < 180 &&
              ceiling_near > 185 && ceiling_near < 220 &&
              ceiling_mid > 150 && ceiling_mid < 190 &&
              ceiling_far > 95 && ceiling_far < 150 &&
