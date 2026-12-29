@@ -1,0 +1,947 @@
+[
+  {
+    "id": "creature-00",
+    "name": "Giant Scorpion",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Segmented tail arches above paired pincers. The rear leg span is narrow."
+      },
+      "materials": {
+        "score": 7,
+        "evidence": "Bronze shell and blue claw insets read darker than the bright source."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "22 joint nodes. Blender peak error 5.96e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 1.16%, 0.69% and 9.30%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 9, light 0, D1. Native records G584, G585, G586, G587."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Fangs, hooked tips and plate divisions survive in front. Joints lack smaller seams."
+      },
+      "reference": {
+        "score": 8,
+        "evidence": "Normalized mask IoU in native record order 58.1%, 41.0%, 48.6%, 51.1%, mean 49.7%. Tail and pincers survive the turn. G585 loses the open curl."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Regular tubular legs and smooth tail plates lack arthropod joint membranes."
+      }
+    }
+  },
+  {
+    "id": "creature-01",
+    "name": "Swamp Slime",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Five suspended siphons join a flared base. The waist is thick."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Glossy green mantle and blue cords separate well. The yellow pool edge is muted."
+      },
+      "motion": {
+        "score": 7,
+        "evidence": "18 joint nodes. Blender peak error 4.81e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 5.50%, 5.50% and 43.01%."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "Tripo import with Bob edits. PC34 map 4, light 0, D1. Native records G588, G589."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Small spots, dark apertures and trailing tendrils are distinct. The trunk is broad and plain."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "Normalized mask IoU in native record order 80.1%, 77.5%, mean 78.8%. Both poses preserve the hanging mouths. No native rear."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "The sheen suggests wet tissue. The solid base lacks translucent depth."
+      }
+    }
+  },
+  {
+    "id": "creature-02",
+    "name": "Giggler",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 9,
+        "evidence": "Elongated arms frame a modeled goblin. Legs bunch under the torso in profile."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Blue arms and green legs remain distinct. The face is dim."
+      },
+      "motion": {
+        "score": 7,
+        "evidence": "16 joint nodes. Blender peak error 3.63e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 29.33%, 28.98% and 10.32%. No separate PC34 attack."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Tripo import with Bob edits. PC34 map 7, light 0, D1. Native records G590, G591, G592."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Wrinkled brow, prominent ears, round eyes and splayed fingers survive. The profile hands overlap."
+      },
+      "reference": {
+        "score": 5,
+        "evidence": "Normalized mask IoU in native record order 32.5%, 24.4%, 35.8%, mean 30.9%. The head reads, but G591 has a much wider split stride and more open arm swing."
+      },
+      "photorealism": {
+        "score": 6,
+        "evidence": "The head has convincing relief. Abrupt limb transitions and the compressed stride break weight transfer."
+      }
+    }
+  },
+  {
+    "id": "creature-03",
+    "name": "Wizard Eye",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 11,
+        "evidence": "Raised satellite eyes surround a large round globe. Stalks crowd the upper rim."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "The pupil changes to red. The mantle reads greenish against the yellow source."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "22 joint nodes. Blender peak error 4.8e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 38.32%, 38.32% and 17.51%."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "Tripo import with Bob edits. PC34 map 5, light 0, D1. Native records G594, G595."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Individual stalk tips, pupils and radial iris texture resolve. Stalk roots are simple."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "Normalized mask IoU in native record order 68.0%, 66.3%, mean 67.2%. The central eye transition matches. The surrounding eye spread is tighter."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Specular highlights give volume. The satellites lack corneal depth and moist junctions."
+      }
+    }
+  },
+  {
+    "id": "creature-04",
+    "name": "Pain Rat",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 11,
+        "evidence": "A low spine, curled tail and opening jaws define the rat. Its rump is narrow."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Fur and banded tail separate. Dark grey replaces much of the warm ochre."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "9 joint nodes. Blender peak error 4.79e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 24.13%, 24.13% and 19.73%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Tripo import with Bob edits. PC34 map 8, light 0, D1. Native records G596, G597, G598, G599."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Dorsal tufts, incisors and toes resolve. The long source whiskers are faint."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "Normalized mask IoU in native record order 62.1%, 60.8%, 54.5%, 63.8%, mean 60.3%. The bite opens to the correct side. G598 has a fuller rump and more central tail."
+      },
+      "photorealism": {
+        "score": 6,
+        "evidence": "Tufted outline and recessed mouth help. Hair clumps look carved at the shoulders."
+      }
+    }
+  },
+  {
+    "id": "creature-05",
+    "name": "Ruster",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Low carapace with an arched tail. The profile legs stand taller than the source."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Green feelers and cyan fork contrast against a dark pebbled shell."
+      },
+      "motion": {
+        "score": 6,
+        "evidence": "11 joint nodes. Blender peak error 4.81e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 60.37%, 60.08% and 24.06%. No separate PC34 attack."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Tripo import with Bob edits. PC34 map 8, light 0, D1. Native records G600, G601, G602."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Overlapping shell nodules, toe tips and fork ends read clearly. Long feelers have little taper."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "Normalized mask IoU in native record order 71.6%, 60.7%, 73.6%, mean 68.6%. Shell, fork and face align. The tail has less lateral bend in front."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Uniform shell bumps and wire-like feelers reduce organic variation."
+      }
+    }
+  },
+  {
+    "id": "creature-06",
+    "name": "Screamer",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Branching roots support a domed crown. The central trunk is heavy."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Yellow gills separate cap and trunk. Dark foliage hides the source speckles."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "31 joint nodes. Blender peak error 4.82e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 24.32%, 24.31% and 5.83%."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "Bob with Tripo samples. PC34 map 1, light 0, D1. Native records G603, G604."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Distinct root fans and layered fronds. Sparse pits on the cap."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "Normalized mask IoU in native record order 75.4%, 77.2%, mean 76.3%. Both poses retain the bell and roots. The canopy holes are subdued."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "The roots carry weight but the repeated bulbous leaves look sculpted."
+      }
+    }
+  },
+  {
+    "id": "creature-07",
+    "name": "Rockpile",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Individual boulders open around a buried mouth. The crossed splinter is bulky."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Red streaks and white teeth remain visible. Stone faces have limited tonal range."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "38 joint nodes. Blender peak error 4.81e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 29.62%, 29.62% and 35.98%."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "Tripo import with Bob edits. PC34 map 2, light 0, D1. Native records G605, G606."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Overlapping facets, wood splinters and branching attack strands resolve. Few fine fractures."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "Normalized mask IoU in native record order 77.7%, 71.8%, mean 74.8%. The mouth and exposed wood are legible. Attack strands spread less evenly."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Rock mass reads convincingly at rest. Smooth stones and uniform red cords look artificial."
+      }
+    }
+  },
+  {
+    "id": "creature-08",
+    "name": "Ghost",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 8,
+        "evidence": "A hollow shroud lifts two clawed arms. The lower contours nearly vanish."
+      },
+      "materials": {
+        "score": 7,
+        "evidence": "Green edges and red eyes reproduce the sparse palette. The body has little depth contrast."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "16 joint nodes. Blender peak error 6e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 9.53%, 11.28% and 37.70%."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "Tripo import with Bob edits. PC34 map 3, light 0, D1. Native records G607, G608."
+      },
+      "detail": {
+        "score": 8,
+        "evidence": "Separate fingers and eye rims resolve. Sparse wisps omit the dotted interior."
+      },
+      "reference": {
+        "score": 7,
+        "evidence": "Normalized mask IoU in native record order 35.6%, 25.2%, mean 30.4%. The raised claws and eyes align visually. One-pixel trails give poor mask overlap."
+      },
+      "photorealism": {
+        "score": 2,
+        "evidence": "Fine lines evoke the source but reveal little volumetric scattering."
+      }
+    }
+  },
+  {
+    "id": "creature-09",
+    "name": "Stone Golem",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Heavy shoulders, two-handed club and bent legs carry the pose. Rear waist pinches sharply."
+      },
+      "materials": {
+        "score": 7,
+        "evidence": "Cool grey separates from brown wood. Torso planes disappear in shadow."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "16 joint nodes. Blender peak error 3.62e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 15.46%, 15.46% and 8.48%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob with Tripo samples. PC34 map 6, light 0, D1. Native records G609, G610, G611, G612."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Fingers, eyes and chipped shoulder planes resolve. The club lacks the source markings."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "Normalized mask IoU in native record order 70.4%, 69.1%, 71.8%, 76.5%, mean 72.0%. Club angle and crossed grip persist. The rear reads more segmented."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Large smooth slabs and hard transitions at the knees lack stone weathering."
+      }
+    }
+  },
+  {
+    "id": "creature-10",
+    "name": "Mummy",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 11,
+        "evidence": "Slender wrapped figure with forward reach and raised attack. Profile feet are undersized."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Grey wraps separate at the overlaps. They fall short of the bright linen reference."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "16 joint nodes. Blender peak error 3.63e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 4.87%, 4.87% and 17.94%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Tripo import with Bob edits. PC34 map 1, light 0, D1. Native records G613, G614, G615, G616."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Diagonal band seams, torn edges and recessed mouth resolve. Digits merge at the tips."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "Normalized mask IoU in native record order 64.9%, 44.9%, 66.4%, 57.2%, mean 58.4%. Raised hands match G616. G614 shows a much longer forward step."
+      },
+      "photorealism": {
+        "score": 6,
+        "evidence": "Layered cloth has relief. Smooth tapering feet and uniform band thickness limit realism."
+      }
+    }
+  },
+  {
+    "id": "creature-11",
+    "name": "Black Flame",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 9,
+        "evidence": "Curled sheets rise from a pooled base. Narrow tips pull inward."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Orange emission intensifies on attack. The base glows more than the source."
+      },
+      "motion": {
+        "score": 7,
+        "evidence": "31 joint nodes. Blender peak error 3.63e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 54.25%, 53.93% and 52.44%."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "Tripo import with Bob edits. PC34 map 12, light 0, D1. Native records G617, G618."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Hooked tongues and floating embers resolve. Broad sheets lack fine breakup."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "Normalized mask IoU in native record order 69.8%, 67.0%, mean 68.4%. Dark core and red flare survive. G618 spreads wider at the shoulders."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Opaque tubes hold their shape like solid matter rather than turbulent flame."
+      }
+    }
+  },
+  {
+    "id": "creature-12",
+    "name": "Skeleton",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 11,
+        "evidence": "Articulated ribs and long bones surround a narrow pelvis. Rear stance is wide."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Warm shield, blade and bone separate. Bone appears dark under this light."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "17 joint nodes. Blender peak error 4.82e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 9.09%, 9.09% and 10.43%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 5, light 0, D1. Native records G619, G620, G621, G622."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Rib openings, sockets, shield boss and fasteners are visible. Hands still read as blocks."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "Normalized mask IoU in native record order 53.5%, 54.4%, 39.5%, 57.5%, mean 51.2%. Sword and shield swap sides correctly at the rear. The shield is too edge-on there."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Open rib cage helps. Cylindrical shafts and simple joint caps lack anatomical variation."
+      }
+    }
+  },
+  {
+    "id": "creature-13",
+    "name": "Couatl",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Coiled serpent with asymmetric wings and hinged gape. The profile coil is thick."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Green and gold bands contrast with dark teal wings. Bright cyan is reduced."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "14 joint nodes. Blender peak error 5.37e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 27.59%, 27.59% and 29.43%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 4, light 0, D1. Native records G623, G624, G625, G626."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Feather layers, upper fangs and tongue resolve. Few scales are visible."
+      },
+      "reference": {
+        "score": 10,
+        "evidence": "Normalized mask IoU in native record order 56.4%, 58.4%, 63.9%, 70.6%, mean 62.3%. S-shaped body and attack face read well. G624 has more trailing wing spread."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Smooth coils and thick feathers lack skin and vane texture."
+      }
+    }
+  },
+  {
+    "id": "creature-14",
+    "name": "Vexirk",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 11,
+        "evidence": "Deep hood and long draped sleeves frame raised hands. Attack arcs are narrow."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Red attack shift and yellow palms read clearly. Shaded eyes are dim."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "11 joint nodes. Blender peak error 5.52e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 10.01%, 10.00% and 34.07%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 8, light 0, D1. Native records G627, G628, G629, G630."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Layered cuffs, folds, fingers and paired arcs resolve. Cloth weave is weak."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "Normalized mask IoU in native record order 93.1%, 81.4%, 92.7%, 65.1%, mean 83.1%. Rest contours closely follow three views. G630 has a wider irregular aura."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Drapery carries mass. The rigid cuffs and glossy face limit textile and skin realism."
+      }
+    }
+  },
+  {
+    "id": "creature-15",
+    "name": "Magenta Worm",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Thick annular segments lead into a circular jaw. The rear coil stands upright."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Alternating magenta ridges and pale teeth contrast. The red tail tip is subdued."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "14 joint nodes. Blender peak error 1.37e-06 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 15.69%, 15.69% and 18.49%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 3, light 0, D1. Native records G631, G632, G633, G634."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Multiple teeth and a tapered tail are visible. Segment surfaces repeat."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "Normalized mask IoU in native record order 76.7%, 58.3%, 50.1%, 70.3%, mean 63.8%. The open mouth reads clearly. G633 curls farther back on itself."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Regular rings and an empty black throat lack folded tissue depth."
+      }
+    }
+  },
+  {
+    "id": "creature-16",
+    "name": "Trolin",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Broad back, crouch and raised club match the stance. Hands are oversized."
+      },
+      "materials": {
+        "score": 7,
+        "evidence": "Blue torso and green legs separate. The source mottling is weak."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "16 joint nodes. Blender peak error 3.62e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 13.93%, 13.93% and 20.62%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 2, light 0, D1. Native records G635, G636, G637, G638."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Club head, brow ridge, toes and fingers read. The back is mostly smooth."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "Normalized mask IoU in native record order 69.6%, 71.4%, 75.7%, 80.4%, mean 74.3%. Strike and rear leg lift match. G638 shows more facial marks."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Ball-shaped shoulders and abrupt limb colour breaks obscure muscle transitions."
+      }
+    }
+  },
+  {
+    "id": "creature-17",
+    "name": "Giant Wasp",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 9,
+        "evidence": "Veined wings frame a narrow thorax. Bent legs span a taller area than the sprite."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Gold bands, red tips and pale wing ribs resolve. Dark green antennae recede."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "19 joint nodes. Blender peak error 4.32e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 19.89%, 20.15% and 34.50%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 3, light 0, D1. Native records G639, G640, G641, G642."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Wing veins, claws and striped abdomen read. Leg joints lack fine relief."
+      },
+      "reference": {
+        "score": 7,
+        "evidence": "Normalized mask IoU in native record order 39.5%, 22.5%, 29.2%, 48.6%, mean 35.0%. The striped abdomen survives. G640 has a longer swept-back body and lower wing angle."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Wire-like wings and rigid leg bends lack membrane and chitin variation."
+      }
+    }
+  },
+  {
+    "id": "creature-18",
+    "name": "Animated Armour",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 11,
+        "evidence": "Paired blades flank a rounded breastplate. The attack leans less than the source."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Steel catches highlights on helmet and shoulders. The chest is dark."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "16 joint nodes. Blender peak error 3.63e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 18.80%, 18.81% and 34.78%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 11, light 0, D1. Native records G643, G644, G645, G646."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Visor holes, guards, layered plates and articulated greaves read. Broad back plates are plain."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "Normalized mask IoU in native record order 68.9%, 72.0%, 71.9%, 67.9%, mean 70.2%. Both blades and profile stride survive. The raised blade sits low in G646 comparison."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Metal edges catch light. Plate thickness and repeated smooth areas lack worked surface detail."
+      }
+    }
+  },
+  {
+    "id": "creature-19",
+    "name": "Materializer",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 9,
+        "evidence": "Separate coils and a suspended core turn to a compact rear. Profile remains dense."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Blue gradient and gold strands separate. The cyan core is solid in rear view."
+      },
+      "motion": {
+        "score": 7,
+        "evidence": "44 joint nodes. Blender peak error 4.81e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 43.25%, 43.26% and 20.96%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 11, light 0, D1. Native records G647, G648, G649, G650."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Paired forks, coil ridges and spark points resolve. The core is nearly featureless."
+      },
+      "reference": {
+        "score": 6,
+        "evidence": "Normalized mask IoU in native record order 37.2%, 14.9%, 30.6%, 47.0%, mean 32.4%. G649 is a sparse dotted core. The solid rear and G648 strands lower overlap."
+      },
+      "photorealism": {
+        "score": 2,
+        "evidence": "Solid cords and flat glow give little sense of suspended particles."
+      }
+    }
+  },
+  {
+    "id": "creature-20",
+    "name": "Water Elemental",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 9,
+        "evidence": "A flattened pool expands into jets and detached droplets. The resting dome is tall."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Blue surface catches white glints. Dense dark jets merge visually."
+      },
+      "motion": {
+        "score": 7,
+        "evidence": "63 joint nodes. Blender peak error 7.74e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 33.16%, 33.16% and 43.53%."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "Bob. PC34 map 10, light 0, D1. Native records G651, G652."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Individual drops and wave crests resolve. The base lacks fine spray."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "Normalized mask IoU in native record order 73.8%, 77.1%, mean 75.4%. The pool and upright splash read. G652 has thinner finger-like jets."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Opaque surfaces and isolated solid beads lack refraction and foam breakup."
+      }
+    }
+  },
+  {
+    "id": "creature-21",
+    "name": "Oitu",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 9,
+        "evidence": "High jointed legs surround a low body. The side view is steep and compact."
+      },
+      "materials": {
+        "score": 7,
+        "evidence": "Green claw tips contrast with a dark amber body. Golden highlights are weak."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "14 joint nodes. Blender peak error 4.17e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 4.75%, 4.58% and 18.12%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 11, light 0, D1. Native records G653, G654, G655, G656."
+      },
+      "detail": {
+        "score": 10,
+        "evidence": "Eyes, forked feet and a hanging sting resolve. Long legs have few modeled joints."
+      },
+      "reference": {
+        "score": 7,
+        "evidence": "Normalized mask IoU in native record order 41.5%, 35.9%, 36.7%, 47.6%, mean 40.4%. Eye placement and claw colours persist. The profile arch misses the broad G654 stance."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Thin angular rods meet a smooth abdomen without visible tissue transitions."
+      }
+    }
+  },
+  {
+    "id": "creature-22",
+    "name": "Demon",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 9,
+        "evidence": "Looping arms frame a deep chest. The leg pose is squat and symmetric."
+      },
+      "materials": {
+        "score": 6,
+        "evidence": "Yellow eyes read. Blue extremities in this isolated render differ from the warm PC34 palette."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "16 joint nodes. Blender peak error 5.99e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 6.52%, 5.93% and 17.52%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 12, light 0, D1. Native records G657, G658, G659, G660."
+      },
+      "detail": {
+        "score": 9,
+        "evidence": "Horns, teeth and claws resolve. The trunk lacks visible muscle and ridge detail."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "Normalized mask IoU in native record order 66.6%, 55.1%, 67.7%, 64.3%, mean 63.4%. Arm loops match. G658 and G660 show more pronounced hooked tips."
+      },
+      "photorealism": {
+        "score": 3,
+        "evidence": "Smooth tubular limbs and blocky thighs lack muscular attachment."
+      }
+    }
+  },
+  {
+    "id": "creature-23",
+    "name": "Lord Chaos",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 11,
+        "evidence": "A hooded body widens into a fluted hem with a jagged mantle. Side silhouette is stiff."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Red eyes stand out. The grey robe is near black in this setup."
+      },
+      "motion": {
+        "score": 7,
+        "evidence": "50 joint nodes. Blender peak error 4.75e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 64.18%, 64.18% and 16.43%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 12, light 0, D1. Native records G661, G662, G663, G664."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Frayed edges, horns, front folds and projecting hand resolve. The rear reads flat."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "Normalized mask IoU in native record order 82.0%, 72.2%, 81.0%, 77.4%, mean 78.2%. The silhouette and dark rear agree. G662 leans farther forward."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Weighty folds help. Repeated spikes and opaque shadow fringe look rigid."
+      }
+    }
+  },
+  {
+    "id": "creature-24",
+    "name": "Red Dragon",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "Haunches, foreclaws and a looping tail enclose a hinged jaw. The rear tail is bulky."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "Red hide, gold pupils and pale teeth separate. Scales have limited contrast."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "20 joint nodes. Blender peak error 6.01e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 14.16%, 13.47% and 28.07%."
+      },
+      "source": {
+        "score": 9,
+        "evidence": "Bob. PC34 map 13, light 0, D1. Native records G665, G666, G667, G668."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Orbital folds, claws, uneven teeth and jaw cavity resolve. Large flank areas remain smooth."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "Normalized mask IoU in native record order 68.5%, 65.4%, 71.6%, 74.9%, mean 70.1%. The turn and open bite persist. G666 shows a longer snout and finer tail."
+      },
+      "photorealism": {
+        "score": 6,
+        "evidence": "Claw and jaw relief helps. Broad smooth haunches and uniform hide lack scale variation."
+      }
+    }
+  },
+  {
+    "id": "creature-25",
+    "name": "Lord Order",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Joined hands align the sleeves below a deep hood. Only the front is evidenced."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Blue trim and red lining separate against a pale robe. The face is dark."
+      },
+      "motion": {
+        "score": 7,
+        "evidence": "10 joint nodes. Blender peak error 3.62e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 33.74%, 33.74% and 5.76%. No separate PC34 attack."
+      },
+      "source": {
+        "score": 7,
+        "evidence": "Bob. PC34 map 12, light 0, D1. Native records G669."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Shoulder trim, cuffs and long folds read. Facial relief is weak."
+      },
+      "reference": {
+        "score": 13,
+        "evidence": "Normalized mask IoU in native record order 93.2%, mean 93.2%. The robe opening and joined hands closely follow G669. Other angles are inferred."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Stiff vertical panels and a shaded face give little skin or fabric texture."
+      }
+    }
+  },
+  {
+    "id": "creature-26",
+    "name": "Grey Lord",
+    "kind": "creature",
+    "criteria": {
+      "geometry": {
+        "score": 10,
+        "evidence": "Outstretched hands flank a belted robe. The head is small beside the sleeves."
+      },
+      "materials": {
+        "score": 8,
+        "evidence": "Gold trim, brown belt and grey robe separate. The beard blends with the collar."
+      },
+      "motion": {
+        "score": 7,
+        "evidence": "10 joint nodes. Blender peak error 3.61e-07 with corrections at 19 keys. Skin-only RMS for Idle, Walk and Attack was 33.14%, 33.14% and 6.84%. No separate PC34 attack."
+      },
+      "source": {
+        "score": 7,
+        "evidence": "Bob. PC34 map 12, light 0, D1. Native records G670."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Belt ends, open fingers and edging read. Beard strands are unresolved."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "Normalized mask IoU in native record order 80.3%, mean 80.3%. Open palms and belt align with G670. Hood and head differ in proportion."
+      },
+      "photorealism": {
+        "score": 4,
+        "evidence": "Symmetric folds and a smooth triangular beard limit natural texture."
+      }
+    }
+  }
+]
