@@ -9348,7 +9348,10 @@ static void dm2_v1_render_doors_with_stair_capture(
                                 door->door_opening_dir &&
                             candidate->door_state == door->door_state &&
                             candidate->door_open_pct == door->door_open_pct) {
-                            if (!command) command = candidate;
+                            if (!command ||
+                                (kind == DM2_DOOR_MATERIAL_PANEL &&
+                                 !command->rect_width && candidate->rect_width))
+                                command = candidate;
                             if (kind == DM2_DOOR_MATERIAL_PANEL &&
                                 material->panel_command_count < 2) {
                                 material->panel_commands[
@@ -9831,6 +9834,14 @@ static void dm2_v1_render_doors_with_stair_capture(
                      ++part) {
                     const DM2_V1_GdatDoorOverlayM11Command *command =
                         source_panel->panel_commands[part];
+                    /* A linked RAW4 clip may completely hide one half.
+                     * Its authenticated empty geometry consumes no pixels. */
+                    if (command && command->geometry_hash && command->rect_number &&
+                        command->rect_width == 0u && command->rect_height == 0u &&
+                        command->source_width == 0u && command->source_height == 0u) {
+                        ++split_drawn;
+                        continue;
+                    }
                     if (!command || !command->pixels || !command->decoded_hash ||
                         !command->palette_hash ||
                         (command->light_palette != 0u &&

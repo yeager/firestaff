@@ -362,13 +362,14 @@ int main(void)
         horizontal_plan.commands[0].kind != DM2_V1_GDAT_DOOR_PANEL ||
         horizontal_plan.commands[1].kind != DM2_V1_GDAT_DOOR_PANEL ||
         horizontal_plan.commands[0].source_width == 0u ||
-        horizontal_plan.commands[0].source_width * 2u !=
+        horizontal_plan.commands[0].source_x <
+            horizontal_plan.commands[0].width / 2u ||
+        horizontal_plan.commands[0].source_x +
+            horizontal_plan.commands[0].source_width >
             horizontal_plan.commands[0].width ||
-        horizontal_plan.commands[0].source_x !=
-            horizontal_plan.commands[0].source_width ||
-        horizontal_plan.commands[1].source_x != 0u ||
-        horizontal_plan.commands[1].source_width !=
-            horizontal_plan.commands[0].source_width ||
+        horizontal_plan.commands[1].source_x +
+            horizontal_plan.commands[1].source_width >
+            horizontal_plan.commands[1].width / 2u ||
         horizontal_plan.commands[0].rect_number !=
             (uint16_t)(material_plan.commands[0].rect_number + 7u) ||
         horizontal_plan.commands[1].rect_number !=
@@ -417,12 +418,12 @@ int main(void)
                     DM2_V1_GDAT_DOOR_PANEL ||
                 split_distance_plan.commands[0].light_palette != 0u ||
                 split_distance_plan.commands[1].light_palette != 0u ||
-                split_distance_plan.commands[0].source_x !=
-                    split_distance_plan.commands[0].source_width ||
-                split_distance_plan.commands[1].source_x != 0u ||
+                split_distance_plan.commands[0].source_x <
+                    split_distance_plan.commands[0].width / 2u ||
+                split_distance_plan.commands[1].source_x +
+                    split_distance_plan.commands[1].source_width >
+                    split_distance_plan.commands[1].width / 2u ||
                 split_distance_plan.commands[0].source_width == 0u ||
-                split_distance_plan.commands[0].source_width * 2u !=
-                    split_distance_plan.commands[0].width ||
                 split_distance_plan.commands[0].rect_number !=
                     (uint16_t)(split_distance_plan.commands[1].rect_number + 3u)) {
                 dm2_v1_gdat_door_overlay_m11_command_plan_free(
@@ -513,7 +514,10 @@ int main(void)
             DM2_SQ_D1L, DM2_SQ_D1R, DM2_SQ_D2L,
             DM2_SQ_D2R, DM2_SQ_D3L, DM2_SQ_D3R
         };
-        for (size_t i = 0; i < sizeof(squares) / sizeof(squares[0]); ++i) {
+        for (size_t i = 0; i < sizeof(squares) / sizeof(squares[0]); ++i)
+        for (int moving = 0; moving <= 1; ++moving)
+        for (int state = 1; state <= 4; ++state)
+        for (int direction = 0; direction <= 1; ++direction) {
             DM2_V1_DoorRenderPlan lateral = {0};
             DM2_V1_GdatDoorOverlayM11CommandPlan commands = {0};
             uint16_t rect;
@@ -521,16 +525,18 @@ int main(void)
             lateral.door_count = 1;
             lateral.doors[0].view_square = squares[i];
             lateral.doors[0].door_gfx_admitted = 1;
-            lateral.doors[0].door_opening_dir = 1;
-            lateral.doors[0].door_state = 4;
+            lateral.doors[0].door_opening_dir = (uint8_t)direction;
+            lateral.doors[0].door_state = (uint8_t)state;
             lateral.doors[0].graphicsset_index =
                 DM2_V1_VIEWPORT_GFX_WALL_DEFAULT_GRAPHICSSET;
             lateral.doors[0].panel_gdat_index =
-                dm2_v1_viewport_door_panel_graphic_index_for_record(squares[i], 0, 1);
+                dm2_v1_viewport_door_panel_graphic_index_for_record(
+                    squares[i], 0, direction);
             for (int side = 0; side < 2; ++side) {
                 int field, number, mirror, x, y;
-                if (!dm2_v1_viewport_door_side_frame_source(
-                        squares[i], side, &field, &number, &mirror, &x, &y)) continue;
+                if (!dm2_v1_viewport_door_side_frame_source_for_movement(
+                        squares[i], side, moving, &field, &number,
+                        &mirror, &x, &y)) continue;
                 lateral.doors[0].side_frame_graphicsset_field[side] = field;
                 lateral.doors[0].side_frame_gdat_index[side] =
                     DM2_V1_VIEWPORT_GFX_DOOR_FRAME_FIELD_BASE - field;
@@ -540,19 +546,23 @@ int main(void)
                 lateral.doors[0].side_frame_offset_y[side] = y;
             }
             if (!dm2_v1_gdat_door_overlay_panel_rect_number(squares[i], &rect) ||
-                !dm2_v1_gdat_door_overlay_m11_command_plan_build(
-                    &loader, &lateral, &commands)) ok = 0;
+                !dm2_v1_gdat_door_overlay_m11_command_plan_build_for_movement(
+                    &loader, &lateral, moving, &commands)) ok = 0;
             for (int j = 0; ok && j < commands.command_count; ++j) {
                 const DM2_V1_GdatDoorOverlayM11Command *c = &commands.commands[j];
                 if (c->kind == DM2_V1_GDAT_DOOR_PANEL) {
                     ++panel_found;
-                    if (c->rect_number != rect || !c->geometry_hash || !c->decoded_hash)
+                    if (c->rect_number < rect ||
+                        c->rect_number > rect + 10u ||
+                        !c->geometry_hash || !c->decoded_hash ||
+                        c->movement_active != moving)
                         ok = 0;
                 }
                 if (c->kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_LEFT ||
                     c->kind == DM2_V1_GDAT_DOOR_SIDE_FRAME_RIGHT) ++frames_found;
             }
-            if (panel_found != 1 || (!commands.commands[0].no_frames && frames_found < 1))
+            if (panel_found != (state < 4 && direction == 0 ? 2 : 1) ||
+                (!commands.commands[0].no_frames && frames_found < 1))
                 ok = 0;
             if (!ok) {
                 fprintf(stderr, "commands=%u panels=%d frames=%d rect=%x actual=%x\n",
@@ -561,10 +571,40 @@ int main(void)
             }
             dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
             if (!ok) {
-                fprintf(stderr, "lateral door square %d failed GDAT binding\n", squares[i]);
+                fprintf(stderr, "lateral door square %d state %d direction %d moving %d failed GDAT binding\n",
+                        squares[i], state, direction, moving);
                 goto fail;
             }
         }
+    }
+    {
+        DM2_V1_DoorRenderPlan lateral = {0};
+        DM2_V1_GdatDoorOverlayM11CommandPlan commands = {0};
+        memset(framebuffer, 0, sizeof(framebuffer));
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+        viewport.squares[DM2_SQ_D1L].flags = DM2_SQF_HAS_DOOR;
+        viewport.squares[DM2_SQ_D1L].door_gfx_admitted = 1;
+        viewport.squares[DM2_SQ_D1L].door_state = 1;
+        viewport.squares[DM2_SQ_D1L].door_opening_dir = 0;
+        viewport.squares[DM2_SQ_D1L].door_open_pct = 25;
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        bind_scene_control(&viewport);
+        dm2_v1_viewport_set_asset_loader(&viewport, &loader);
+        dm2_v1_viewport_set_asset_provider(&viewport, static_fetch, &fallback_fetches);
+        dm2_v1_viewport_set_asset_palette_provider(&viewport, static_palette, NULL);
+        if (!dm2_v1_viewport_build_door_render_plan(&viewport, &lateral) ||
+            lateral.door_count != 1 ||
+            !dm2_v1_gdat_door_overlay_m11_command_plan_build(
+                &loader, &lateral, &commands)) goto fail;
+        dm2_v1_viewport_set_gdat_door_overlay_material_plan(&viewport, &commands);
+        dm2_v1_render_doors(&viewport);
+        if (viewport.blocked_material_mask || fallback_fetches ||
+            !viewport.last_door_panel_asset_blit_valid ||
+            !viewport.asset_door_panel_drawn_count) {
+            dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
+            goto fail;
+        }
+        dm2_v1_gdat_door_overlay_m11_command_plan_free(&commands);
     }
     memset(framebuffer, 0, sizeof(framebuffer));
     dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);

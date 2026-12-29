@@ -5453,3 +5453,9 @@ both sides of all three distances, and the DOS GDAT test binds their
 panel and jamb commands against local original graphics. The focused
 door replay test also passes. These checks do not establish matched
 emulator pixels or complete frame ordering.
+
+The RAW4 query now follows the reference nested-anchor clipping branch.
+DOS GDAT checks cover both opening directions, four door states and movement
+remapping at all six lateral squares. A live viewport fixture consumes a
+partially clipped split door. Fully clipped halves retain a source receipt
+without drawing pixels. Matched DOS output remains unverified.

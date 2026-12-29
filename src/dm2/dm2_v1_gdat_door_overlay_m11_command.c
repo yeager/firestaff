@@ -175,9 +175,32 @@ static int query_raw4_blit_rect(const uint8_t *table, size_t table_size,
         DM2_V1_DoorRawRect next;
         if (!decode_raw4_rect(table, table_size, (uint16_t)current.y, big_endian, &next)) return 0;
         if (current.x >= 10 && current.x <= 18) {
-            /* The canonical closed-door roots do not use c_xrect's nested
-             * clipping grammar. Keep an unproven branch fail-closed. */
-            return 0;
+            /* c_xrect.cpp::DM2_QUERY_BLIT_RECT, nested anchor branch.
+             * The linked row supplies an anchor and a second row the clip
+             * dimensions. Decode both before continuing at the bounds row. */
+            DM2_V1_DoorRawRect bounds;
+            int dx, dy, anchor_x, anchor_y;
+            if (!next.y ||
+                !decode_raw4_rect(table, table_size, (uint16_t)next.y,
+                                  big_endian, &bounds) ||
+                !decode_anchor(next.x, next.w, next.h, bounds.w, bounds.h,
+                               &dx, &dy) ||
+                !decode_anchor(current.x - 10, 0, 0, bounds.w, bounds.h,
+                               &anchor_x, &anchor_y)) return 0;
+            clip.x += dx;
+            if (dx > clip.x) clip.x = dx;
+            if (bounds.w + dx <= clip.x + clip.w - 1)
+                clip.w = bounds.w + dx - clip.x;
+            else
+                clip.w = bounds.w + dx;
+            clip.y += dy;
+            if (clip.y < dy) clip.y = dy;
+            if (dy + bounds.h <= clip.y + clip.h - 1)
+                clip.h = dy + bounds.h - clip.y;
+            x0 += dx - anchor_x + current.w;
+            y0 += dy - anchor_y + current.h;
+            current = bounds;
+            continue;
         }
         if (next.x == 1) {
             x0 += next.w;
@@ -223,7 +246,10 @@ static int query_raw4_blit_rect(const uint8_t *table, size_t table_size,
         if (dy > 0) { out->y = clip.y; out->h = height - dy < clip.h ? height - dy : clip.h; }
         else out->h = height < dy + clip.h ? height : dy + clip.h;
     }
-    return out->x >= 0 && out->y >= 0 && out->w > 0 && out->h > 0;
+    /* A valid linked rectangle can clip an entire split door half.
+     * Distinguish that source no-draw result from an invalid table. */
+    if (out->w <= 0 || out->h <= 0) return 2;
+    return out->x >= 0 && out->y >= 0;
 }
 
 int dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
@@ -244,11 +270,11 @@ int dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
         loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
         DM2_GDAT_ENTRY_TYPE_RAW4, 0, &table_size);
     if (!table || !table_size ||
-        !query_raw4_blit_rect(table, table_size, rect_number,
+        query_raw4_blit_rect(table, table_size, rect_number,
                               image_width, image_height,
                               0, 0, 0, -1, loader->big_endian, &rect,
                               &out_placement->source_x,
-                              &out_placement->source_y) ||
+                              &out_placement->source_y) != 1 ||
         rect.x < 0 || rect.y < 0 || rect.w <= 0 || rect.h <= 0) {
         memset(out_placement, 0, sizeof(*out_placement));
         return 0;
@@ -327,6 +353,7 @@ static int bind_door_panel_geometry(
     const uint8_t *row;
     size_t table_size = 0u;
     DM2_V1_DoorRawRect rect;
+    int source_dx = 0, source_dy = 0, placement;
 
     if (!loader || !door || !command) return 0;
     if (door->door_state == 0u) return 1;
@@ -369,15 +396,29 @@ static int bind_door_panel_geometry(
         DM2_GDAT_ENTRY_TYPE_RAW4, 0, &table_size);
     row = find_raw4_row(table, table_size, command->rect_number,
                         loader->big_endian);
-    if (!table || !table_size || !row ||
-        !query_raw4_blit_rect(table, table_size, command->rect_number,
+    if (!table || !table_size || !row) return 0;
+    placement = query_raw4_blit_rect(table, table_size, command->rect_number,
                              command->source_width, command->source_height,
                              0, 0, 0, -1, loader->big_endian,
-                             &rect, NULL, NULL) ||
+                             &rect, &source_dx, &source_dy);
+    if (!placement) return 0;
+    if (placement == 2) {
+        memset(&rect, 0, sizeof(rect));
+        source_dx = source_dy = 0;
+        command->source_width = command->source_height = 0;
+    }
+    if (
         rect.x > INT16_MAX || rect.y > INT16_MAX ||
         rect.w > UINT16_MAX || rect.h > UINT16_MAX) {
         return 0;
     }
+    if (source_dx < 0 || source_dy < 0 ||
+        source_dx + rect.w > command->source_width ||
+        source_dy + rect.h > command->source_height) return 0;
+    command->source_x = (uint16_t)(command->source_x + source_dx);
+    command->source_y = (uint16_t)(command->source_y + source_dy);
+    command->source_width = (uint16_t)rect.w;
+    command->source_height = (uint16_t)rect.h;
     command->rect_x = (int16_t)rect.x;
     command->rect_y = (int16_t)rect.y;
     command->rect_width = (uint16_t)rect.w;
@@ -426,6 +467,7 @@ static int bind_door_side_frame_geometry(
     size_t table_size = 0u;
     int offset_x;
     int offset_y;
+    int source_dx = 0, source_dy = 0;
 
     if (!loader || !door || !command || side < 0 || side > 1 ||
         door->side_frame_graphicsset_field[side] == 0u ||
@@ -451,16 +493,24 @@ static int bind_door_side_frame_geometry(
     row = find_raw4_row(table, table_size, command->rect_number,
                         loader->big_endian);
     if (!table || !table_size || !row ||
-        !query_raw4_blit_rect(table, table_size, command->rect_number,
+        query_raw4_blit_rect(table, table_size, command->rect_number,
                               command->source_width, command->source_height,
                               offset_x, offset_y,
                               offset_x != 0 || offset_y != 0,
                               side == 0 ? 4 : 3, loader->big_endian,
-                              &rect, NULL, NULL) ||
+                             &rect, &source_dx, &source_dy) != 1 ||
+        source_dx < 0 || source_dy < 0 ||
+        source_dx + rect.w > command->source_width ||
+        source_dy + rect.h > command->source_height ||
         rect.x > INT16_MAX || rect.y > INT16_MAX ||
         rect.w > UINT16_MAX || rect.h > UINT16_MAX) {
         return 0;
     }
+    command->source_x = (uint16_t)((command->mirror_flip & 1u)
+        ? command->width - source_dx - rect.w : source_dx);
+    command->source_y = (uint16_t)source_dy;
+    command->source_width = (uint16_t)rect.w;
+    command->source_height = (uint16_t)rect.h;
     command->rect_x = (int16_t)rect.x;
     command->rect_y = (int16_t)rect.y;
     command->rect_width = (uint16_t)rect.w;
