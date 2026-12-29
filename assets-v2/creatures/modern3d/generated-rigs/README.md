@@ -25,8 +25,10 @@ The Demon uses the deeper Bob stance and fitted knee pivots from
 `bf52597c545`. Its 16 joints control 2,787 vertices.
 The two Ghost wisps from `504b3d441bb` preserve the 16-joint rig and
 the original count of 1,509 vertices.
+The fitted Vexirk robe and sash from `fd07013dd86` retain the 11-joint
+rig and 4,055 vertices.
 The binding script for these exports has SHA-256
-`878089d3b4a6c36da33dd4caf990e8086b4b93c21ae70d933447c571ede3eeca`.
+`9bed8e305f915c76d94d058208cd7c979f0ac5d3cc7215ec1ea3302e5ab83064`.
 
 The output is separate
 from the game renderer and omits texture atlases, runtime lighting,
@@ -83,7 +85,7 @@ depend heavily on corrective deformation.
 | 11 | Black Flame | 31 | 54.25% | 53.93% | 52.44% | 3.63e-07 |
 | 12 | Skeleton | 17 | 9.09% | 9.09% | 10.43% | 4.82e-07 |
 | 13 | Couatl | 14 | 27.59% | 27.59% | 29.43% | 5.37e-07 |
-| 14 | Vexirk | 11 | 10.01% | 10.00% | 34.07% | 5.52e-07 |
+| 14 | Vexirk | 11 | 10.00% | 9.99% | 34.07% | 4.77e-07 |
 | 15 | Magenta Worm | 14 | 15.69% | 15.69% | 18.49% | 1.37e-06 |
 | 16 | Trolin | 16 | 13.93% | 13.93% | 20.62% | 3.62e-07 |
 | 17 | Giant Wasp | 19 | 19.89% | 20.15% | 34.50% | 4.32e-07 |
