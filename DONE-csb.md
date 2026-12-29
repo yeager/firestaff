@@ -23956,3 +23956,8 @@ neutral, with none outside the projected rectangle. Tests also check
 that the closed-only layer is absent for open, moving and destroyed
 states. Other ornaments, lateral views and animated or damaged layers
 remain unimplemented.
+
+The MINI map-3 C24 GL test also switches the same panoramic viewport
+from its F0093 red registers to the base palette and back. The image
+changes with the base registers and restores exactly with the source
+registers. This checks live palette refresh on the dragon scene.

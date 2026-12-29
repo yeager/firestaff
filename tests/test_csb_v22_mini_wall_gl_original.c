@@ -388,6 +388,21 @@ static int draw(const uint8_t *image, const CSB_V1_FmtownsCdLayout *cd,
         !csb_v22_gl_viewport_draw(&viewport, p, r, palette, projection, frames[ja],
                                   sizeof(frames[ja]), W*4, &quads) || quads <= 0)
         goto done;
+    if (scene == 18 && light == 0) {
+        static uint8_t roundtrip[sizeof(frames[0])];
+        uint8_t base[256][3];
+        int count;
+        /* The same map-3 dragon must change with the active F0093
+         * registers and return to red when the source owners are restored. */
+        if (!csb_v22_fmtowns_base_palette_rgb6(exe,p->fmtowns_executable_size,0,base) ||
+            !csb_v22_gl_viewport_draw_wide_contents(&viewport,p,r,base,projection,roundtrip,
+                sizeof(roundtrip),W*4,&count) ||
+            count!=quads || !memcmp(roundtrip,frames[ja],sizeof(roundtrip)) ||
+            !csb_v22_gl_viewport_draw_wide_contents(&viewport,p,r,palette,projection,roundtrip,
+                sizeof(roundtrip),W*4,&count) ||
+            count!=quads || memcmp(roundtrip,frames[ja],sizeof(roundtrip))) goto done;
+        printf("F31%c C24 live F0093 palette round trip restored\n",ja ? 'J' : 'E');
+    }
     if (scene == 5) {
         /* Tsugaru F31E at (18,12,E) has mean grey 145.7 in this
          * unobstructed D2 wall crop. F31J shares the same wall graphics.
