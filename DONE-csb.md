@@ -11652,6 +11652,26 @@ type 7 restores the frame byte for byte. The English GPU capture was
 visually inspected. This verifies isolated rendering, not a live Oitu
 encounter, exact wall occlusion or matched emulator parity.
 
+## CSB Modern Viper Demon map 0 palette in the GL probe
+
+F31E and F31J MINI map 0 list 19, 15, 23, 26, 22 and 11. C22 owns
+registers 9 and 10. DUNVIEW.C G0219:1649, F0093:2805-2815 and
+DRAWVIEW.C F0695:682-697 select sets 10 and 11, RGB6 (32,0,0) and
+(24,0,0) in full light. The G660 upper belly uses index 9.
+
+The controlled four-pose capture previously used the base palette.
+It now compares C22 and the original Rockpile under the same map 0
+palette before restoring the original scene. The 40 by 52 sample
+below the attacking demon's breastplate had 52 red and 1,664 yellow
+pixels on the previous default GL capture. It now has 1,965 red pixels
+on default GL and 1,963 on software GL, with zero yellow in both.
+Both editions passed and restored the original frame byte for byte.
+
+Separate local checks applied the F0093 owners from the original MINI
+map to groups 0x1078 and 0x1027 with fixed cameras. These checks cover
+a controlled strike and the saved poses. M11 already passes the active
+map registers. Gameplay and the exported geometry are unchanged.
+
 ## CSB C22 Viper Demon in Modern 3D
 
 ReDMCSB DUNVIEW.C G0219:1649 and DEFS.H M618+73 select G657–660.

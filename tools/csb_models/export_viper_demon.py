@@ -18,7 +18,7 @@ def main():
              "gold": 4, "sand": 5, "mouth": 6, "jewels": 7,
              "ivory": 8, "hornrim": 9, "edge": 10}
     # G658 leaves four rows empty under the coil. Depth is inferred
-    # from the other poses. G660 has gold rather than red belly scales.
+    # from the other poses. G660 uses ink 9 for the upper belly scales.
     for pose, width, height, floor, depth in (
         ("viper_demon", 64, 87, 0, 60), ("viper_demon_walk", 62, 86, 4, 56),
         ("viper_demon_rear", 64, 87, 0, 56), ("viper_demon_attack", 64, 88, 0, 61),

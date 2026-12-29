@@ -4339,7 +4339,9 @@ controlled facing changes and attack bits.
 
 Check the Viper Demon against moving emulator frames as described in
 the C22 follow-up above. The four-pose Modern GL probe still substitutes
-type 22 on the Rockpile group to isolate the renderer.
+type 22 on the Rockpile group to isolate the renderer. It checks the
+dark red G660 belly with map 0 replacements. Compare those scales
+during a naturally triggered strike under changing torchlight.
 
 ## V2.2 live Lord Chaos verification
 

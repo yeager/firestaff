@@ -142,7 +142,7 @@
 - CSB Modern Screamers have brown roots and a yellow collar under a mottled green crown. Their roots stay clear of neighbors and sweep to either side during attacks.
 - CSB Modern Couatls raise one wing and lower the other when facing the party. Their forked tongues extend past the closed jaws. In profile the wingtips separate and the forked tail follows the coil. From behind, both wings rise above the head and dark bands follow the curved back. Their wings clear the ceiling and their jaws stay inside the corridor.
 - CSB Modern Zytaz now show a single fiery eye inside a dark shroud that grows denser as they attack.
-- CSB Modern Viper Demons coil their spiked tails beneath an armored torso and raise both sets of claws to attack.
+- CSB Modern Viper Demons coil their spiked tails beneath an armored torso and raise both sets of claws to attack. The test captures now show the dark red belly scales seen on map 0.
 - CSB Modern keeps grouped Viper Demons within their own quarter cells so adjacent bodies stay separate. Centered demons retain their size.
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.
 - CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their backs arch over a segmented shell with colors drawn from the current map. Both side views show three red points on the tail and a ring of white teeth. Their jaws rise higher during frontal attacks.

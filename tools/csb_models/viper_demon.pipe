@@ -28,8 +28,8 @@ def stripe(i) = tube([band(i,-0.5,-1,8-i*0.34),band(i+1,0,-1,9-i*0.41),
 def rattle(g) = g | move(point(10)[0],point(10)[1],point(10)[2])
 def spike(a) = tube([(3*cos(a),0,2*sin(a)),(4.6*cos(a),0,3*sin(a)),
     (7.7*cos(a),0,7.3*sin(a))],[1.6,1.24,0.14],segs=6)
-# The ventral scutes shift from red to tan near the floor. In
-# G660 the entire belly under the pointed breastplate is gold.
+# The lower scutes use registers 9 and 10. C22 replaces them with
+# dark reds on MINI map 0. G660 also uses 9 under the breastplate.
 def belly(i) = pose([(33,-19,5),(30,-22,8),(28,-24,11),(27,-23,14),
     (27,-21,17),(28,-20,20),(29,-19,23),(30,-18,26),(31,-17,29),
     (32,-16,32),(33,-15,35),(34,-14,38),(35,-13,41)],

@@ -1289,7 +1289,8 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     red < 25 || bark < 90 || blue < 16) goto done;
             }
             /* G657 and G658 expose a red belly. In G659 the dark
-             * dorsal bands face the party. G660 raises gold scales. */
+             * dorsal bands face the party. G660 uses index 9, which
+             * the MINI map 0 palette replaces with dark red. */
             if (type == 22 && (delta == 0 ? dark < 220 :
                               attack ? gold < 170 : red < 90)) goto done;
             /* G599 has 196 yellow and 233 white pixels. Both layers
@@ -6823,6 +6824,16 @@ int main(int argc, char **argv)
         };
         if (!demon || demon->aspect[0] & 0xc0u ||
             !check_slot_projection(graphics, graphics_size, 22)) goto cleanup;
+        /* MINI map 0 lists 19, 15, 23, 26, 22, 11. C22 owns registers
+         * 9 and 10 (DUNVIEW.C G0219:1649, F0093:2805-2815, DRAWVIEW.C
+         * F0695:682-697). Compare the Rockpile under the same palette. */
+        uint8_t demon_palette[256][3] = {0};
+        memcpy(demon_palette, initial_palette, sizeof(initial_palette));
+        csb_v1_fmtowns_f0093_viewport_palette(demon_palette, 0, 10, 11);
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, demon_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
         uint8_t old_aspect = demon->aspect[0];
         old_directions = demon->directions;
         record[4] = 22u; /* ReDMCSB DUNVIEW.C G0219:1649 Demon. */
@@ -6832,12 +6843,25 @@ int main(int argc, char **argv)
                                 ((runtime->party_dir + 4 - delta) & 3);
             demon->aspect[0] = old_aspect | (pose == 3 ? 0x80u : 0u);
             if (!csb_v22_gl_viewport_draw(
-                    &viewport, profile, runtime, initial_palette,
+                    &viewport, profile, runtime, demon_palette,
                     view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
             if (!write_capture(getenv(captures[pose]), first)) goto cleanup;
             for (i = 0; i < pixels; i += 4u)
-                changed[pose] += memcmp(first + i, second + i, 3u) != 0;
+                changed[pose] += memcmp(first + i, saved + i, 3u) != 0;
+            if (pose == 3) {
+                /* In the 640x400 substitution, member zero attacks on
+                 * the right. Sample G660's belly below the breastplate,
+                 * away from the pendant and the other demon's G658. */
+                int red = 0, yellow = 0;
+                for (int y = 180; y < 232; ++y) for (int x = 380; x < 420; ++x) {
+                    const uint8_t *rgb = first + 4*(y*WIDTH + x);
+                    red += rgb[0] > 75 && rgb[0] > 2*rgb[1] && rgb[0] > 2*rgb[2];
+                    yellow += rgb[0] > 75 && 2*rgb[1] > rgb[0] && rgb[1] > 2*rgb[2];
+                }
+                printf("CSB G660 MINI map 0 belly red=%d yellow=%d\n", red, yellow);
+                if (red < 1000 || yellow > 100) goto cleanup;
+            }
         }
         demon->aspect[0] = old_aspect;
         demon->directions = old_directions;
