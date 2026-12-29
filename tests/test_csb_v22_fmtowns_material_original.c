@@ -111,6 +111,8 @@ int main(int argc, char **argv)
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 3, light3) ||
         !check_dragon_palette(graphics,graphics_size,(const uint8_t (*)[3])palette) ||
+        !csb_v22_fmtowns_lord_order_placeholder_valid(graphics,graphics_size) ||
+        csb_v22_fmtowns_lord_order_placeholder_valid(graphics,8) ||
         palette[1][0] != 27 || palette[1][1] != 27 ||
         palette[1][2] != 27 ||
         light3[7][0] != 0 || light3[7][1] != 0 ||

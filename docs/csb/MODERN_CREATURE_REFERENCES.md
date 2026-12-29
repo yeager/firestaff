@@ -50,10 +50,32 @@ The existing creature aspect selection is not evidence that every model was
 authored from four views. In particular, the Stone Golem's imported finish
 was studied from its front view, while side, rear and attack use pose
 adaptations. The Skeleton viewport currently selects Bob geometry despite
-an available Tripo import. Lord Order has used a Grey Lord placeholder.
+an available Tripo import. Lord Order now uses authored materials because
+its native graphic is transparent. Grey Lord is a separate identity.
 Some source creatures have fewer than four distinct aspects. Review each
 identity against its available graphics and document inferred surfaces.
 Do not treat passing geometry or palette tests as visual approval.
+
+## Review procedure
+
+1. Decode each available native graphic and preserve its transparent index.
+   Resolve the palette from the selected map and light row before comparing.
+2. Compare the same direction and attack state in Modern. Account for the
+   source mirror bit. Inspect silhouette, head direction, eyes, feet and tail
+   across views. Check the rear and profile for disconnected surfaces.
+3. Use Bob's editable model sources for geometry changes. Keep source-specific
+   poses and document which surfaces are inferred. Check normals, winding,
+   UVs and material response in the local tests.
+4. Run the F31E/J original-media tests and inspect a controlled Modern scene.
+   Compare with a matching Tsugaru pose where available. Review movement,
+   occlusion and light changes separately at the intended resolution.
+
+For G668, the fitted attack projection overlaps 6,160 of 7,738 samples in
+the union with the original silhouette. The tail covers 111 source samples
+in the upper-right region with 29 extra samples. The eye check covers 20
+of 42 yellow source samples. These measurements do not prove a realistic
+surface or natural animation. The tongue, profile snout and rear eye still
+need visual review.
 
 ## F31 source inventory
 
