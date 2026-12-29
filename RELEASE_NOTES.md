@@ -1,6 +1,9 @@
 # Unreleased development notes
 
 - CSB Modern aligns the Stone Golem’s rear stance with the F31 view.
+- Added and tested Red Dragon joint weights for CSB Modern idle,
+  walk and attack poses.
+
 - CSB Modern gives the Red Dragon three splayed claws per forefoot,
   curved upper teeth and a visible neck in its resting front view.
 

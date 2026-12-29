@@ -4,6 +4,13 @@ Separate the dark slab on the imported mesh beside the leg from the
 painted floor shadow in G609–612. Review the shortened club in profile
 and its attachment during an actual swing. The G611 balance check
 covers static poses with a substituted group.
+## CSB Red Dragon motion integration
+
+Check live C24 stride, head and jaw motion in idle, walk and attack
+including G666 reflection, with the viewport clock and pose cache.
+The rig uses authored curves. Check for sliding during square changes
+and popping when F0115 switches between different bind geometries.
+
 ## CSB Red Dragon joint transitions
 
 Review the new Bob forefeet and neck in motion. The G665 crest still

@@ -11,6 +11,22 @@ The focused projection probe passed both languages and both profiles.
 In controlled map 9 MINI group substitutions the G609, G610 and G612
 frames stayed byte identical. The rear leg still has a dark protrusion.
 Bob reports the original three boundary and 33 non-manifold edges.
+## CSB Modern Red Dragon joint weights
+
+Bob supplies four sets of C24 pivots, eleven skin spans and three
+pitch profiles through tools/csb_models/export_dragon_rig.py. The
+chest drives the skull and hinged jaw. The tail has its own pitch.
+Walking lifts diagonal limbs with a smooth fade at each shoulder.
+The pose is evaluated from expanded xyz, uv, normal bind vertices.
+The coefficients are authored for Modern. ReDMCSB F0115 selects
+the bind image and supplies no continuous joint curves.
+
+GCC and Clang checked both phase extrema, UVs, normalized normals,
+alternating foot lift and bounds in the shared mesh test. A local
+sweep also sampled the intermediate ticks. An offline test wrapper
+rendered G665 steps and G668 jaw motion on F31E/J MINI map 9.
+The runtime dispatch and viewport clock are separate integration work.
+
 ## CSB Modern Red Dragon forefeet, upper teeth and neck
 
 G665 and G668 now use a Bob palm, three splayed digits and hooked

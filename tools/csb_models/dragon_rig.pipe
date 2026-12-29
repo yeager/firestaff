@@ -1,0 +1,29 @@
+# C24. DUNVIEW.C G0219:1651 and F0115:5321-5358 select four distinct
+# bind meshes. These pivots and motion curves are authored for Modern.
+# Each pair is height and depth in native samples, front/side/rear/attack.
+# Chest is the parent of the head, head of the jaw. Tail bends separately.
+chest = [(51,59),(46,56),(48,62),(51,59)]
+head = [(52,91),(63,100),(50,100),(62,100)]
+jaw = [(29,111),(61,116),(40,116),(49,115)]
+tail = [(55,22),(25,23),(24,24),(24,24)]
+print([chest,head,jaw,tail])
+
+# End of triangle span, chest/head/jaw/tail weights in percent.
+# Slots follow 24-red-dragon.pipe after expansion. A weight also
+# carries that joint's parents. The unassigned portion stays at rest.
+# The arm and hindquarter spans fade toward the feet in the adapter.
+tongue = (528,0,20,80,0)
+ribs = (2028,100,0,0,0)
+gorget = (2766,50,50,0,0)
+haunch = (5958,35,0,0,0)
+neck = (6864,100,0,0,0)
+skull = (12828,0,100,0,0)
+mandible = (14388,0,0,100,0)
+throat = (14808,0,55,45,0)
+arms = (19248,65,0,0,0)
+feet = (21120,0,0,0,0)
+coil = (22764,0,0,0,100)
+print([tongue,ribs,gorget,haunch,neck,skull,mandible,throat,arms,feet,coil])
+
+# Peak pitch, milliradians per joint for idle, gait and strike.
+print([(16,-26,20,32),(25,-43,32,55),(-32,53,95,-62)])

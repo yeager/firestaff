@@ -8,6 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/csb/csb_v22_dragon_rig.inc"
+
 /* Sample the CSB cloth atlas at source rows in the 49-pixel pose. */
 static void check_tie(const uint8_t *texture, const uint8_t rgb[3],
                       float u, int row)
@@ -188,6 +190,52 @@ static void check_viper_front(const uint8_t palette[16][3])
     }
     free(rgba);
     free(detail);
+}
+
+/* Exercise the actual expanded bind packets, including both G666
+ * directions and the alternate G668 topology. */
+static void check_dragon_motion(const float *bind, float *work, int count,
+                                int delta, int attack)
+{
+    const float origin[3] = {1, 0.25f, -2};
+    for (int state = attack ? 2 : 0; state <= (attack ? 2 : 1); ++state) {
+        unsigned period = state == 1 ? 16 : 32;
+        for (unsigned tick = period/4; tick < period; tick += period/2) {
+            for (int i = 0; i < count; ++i) {
+                float *v = work + i*8;
+                memcpy(v, bind + i*8, 8*sizeof(float));
+                for (int c = 0; c < 3; ++c) v[c] += origin[c];
+                if (delta == 1) {
+                    v[0] = 2*origin[0]-v[0];
+                    v[5] = -v[5];
+                }
+            }
+            assert(!dragon_motion(work, count-3, origin, delta, state, 1, tick));
+            assert(dragon_motion(work, count, origin, delta, state, 1, tick));
+            int head = 0, tail = 0, lift = 0, planted = 0;
+            const int lateral = delta & 1 ? 2 : 0;
+            for (int i = 0; i < count; ++i) {
+                const float *a = bind + i*8, *b = work + i*8;
+                float rise = b[1]-origin[1]-a[1];
+                assert(a[3] == b[3] && a[4] == b[4]);
+                assert(b[1] >= origin[1]-1e-5f);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 1e-4f);
+                assert(fabsf(b[0]-origin[0]) < 0.51f && fabsf(b[2]-origin[2]) < 0.51f);
+                if (i >= 6864 && i < 12828) head += fabsf(rise) > 0.0001f;
+                if (i >= 21120) tail += fabsf(rise) > 0.0001f;
+                if (i >= 19248 && i < 21120) {
+                    planted += fabsf(rise) < 1e-5f;
+                    lift += rise > 0.01f;
+                    if (state == 1) {
+                        int raised = (b[lateral] < origin[lateral]) == (tick > period/2);
+                        assert(raised ? rise > 0.01f : fabsf(rise) < 1e-5f);
+                    }
+                }
+            }
+            assert(head && tail && planted);
+            assert(state == 1 ? lift > 0 : lift == 0);
+        }
+    }
 }
 
 int main(void)
@@ -887,6 +935,7 @@ int main(void)
                     assert(csb_v22_shared_creature_build(24, delta, attack,
                         vertices, capacity, &count));
                     assert(count == 22764);
+                    check_dragon_motion(vertices, reference, count, delta, attack);
                     if (delta == 2) {
                         /* Check the twelve upper teeth and each palm
                          * followed by three digits with distinct claws. */
