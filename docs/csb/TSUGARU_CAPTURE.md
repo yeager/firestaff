@@ -652,3 +652,12 @@ edition matched, with no nonuniform scaled blocks.
 The repeated positions exercise returning to previously viewed
 directions. The native probe does not advance the game clock, and
 these captures do not establish animation or input latency parity.
+
+## F31E and F31J new-game sidesteps
+
+The sequence `FFRrlFBrl` used the original on-screen sidestep
+buttons in Tsugaru. Ten RAM-confirmed captures per edition included
+both sidestep directions, a forward step and a backward step. The
+route comparison tool matched all 304,640 viewport pixels per edition
+with no nonuniform scaled blocks. The probe does not simulate the
+elapsed time between inputs.

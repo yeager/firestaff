@@ -21745,6 +21745,13 @@ The route comparison tool can also request observation mode per
 new-game frame. Two wall-blocked captures per edition matched through
 the tool, with zero differing or nonuniform pixels.
 
+## CSB F31E/J new-game sidesteps
+
+Ten fresh Tsugaru captures per edition used the original sidestep
+buttons alongside turns and forward/backward movement. The native
+route comparison matched all 304,640 viewport pixels per edition.
+The captures do not establish input timing or animated movement.
+
 ## CSB F0349 food swallow without a mouth clock
 
 PANEL.C F0349:1928-1949 requests C08 after the food mouth animation.
