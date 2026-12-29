@@ -1734,11 +1734,11 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "160 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "1756 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
-        "score": 6,
-        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color is uniform, finish is uniform. Lighting response untested."
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
       },
       "motion": {
         "score": 8,
@@ -1749,16 +1749,16 @@
         "evidence": "PC34 G0237/G0209 matches G575 for Thing bindings 10/25 display, 10/25 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 7,
-        "evidence": "Broken facets and small edge protrusions."
+        "score": 12,
+        "evidence": "Shallow diagonal fissures break the rounded mass. Mineral mottling and a chipped rear surface appear in the three-quarter views."
       },
       "reference": {
-        "score": 8,
-        "evidence": "PC34 G575, base icon 128. Grey mass agrees but the rear view looks flat."
+        "score": 13,
+        "evidence": "PC34 G575 and icon 128. The CPU silhouette rises to the right and overlaps the normalized floor mask by 93.0%. The crown is rounder and the base less angular."
       },
       "photorealism": {
-        "score": 3,
-        "evidence": "Uniform planes lack granular rock texture."
+        "score": 6,
+        "evidence": "Roughness varies across stone and seams. The shaded front still lacks small granular chips and the grooves look soft."
       }
     },
     "geometry_owner": "object-10-25-display"

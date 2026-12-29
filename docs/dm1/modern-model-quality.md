@@ -130,7 +130,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-08-display Gold coin | object | 12 | 9 | 8 | 8 | 7 | 9 | 3 | 56 |
 | object-10-09-floor Pale key | object | 12 | 9 | 8 | 8 | 8 | 11 | 3 | 59 |
 | object-10-17-floor Gold key | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
-| object-10-25-display Boulder | object | 12 | 6 | 8 | 8 | 7 | 8 | 3 | 52 |
+| object-10-25-display Boulder | object | 12 | 9 | 8 | 8 | 12 | 13 | 6 | 68 |
 | object-10-26-display Blue gem | object | 12 | 6 | 8 | 8 | 8 | 8 | 3 | 53 |
 | object-10-27-display Orange gem | object | 12 | 6 | 8 | 8 | 8 | 8 | 3 | 53 |
 | object-10-28-display Green gem | object | 12 | 6 | 8 | 8 | 8 | 9 | 3 | 54 |
