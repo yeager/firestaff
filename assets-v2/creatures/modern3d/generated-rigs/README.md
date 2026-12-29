@@ -21,8 +21,10 @@ The original mesh set was verified at `5db4c7e2b17`. The updated
 Materializer uses paired fork controls and the corresponding coil parents.
 The Mummy was rebuilt from the fitted multiview proportions and Bob
 linen at `0e63185effa`. Its 16 joints still control 2,738 vertices.
+The Demon uses the deeper Bob stance and fitted knee pivots from
+`bf52597c545`. Its 16 joints control 2,787 vertices.
 The binding script for these exports has SHA-256
-`b860d1506c92fbc1dbb27e6b81a9eef0e566868fdb73aef03f6f6b49d029513f`.
+`1ae133efdef3e1f9527e9e5eae613fca10a852d0374f91c4838c1224cc6ccb08`.
 
 The output is separate
 from the game renderer and omits texture atlases, runtime lighting,
@@ -87,7 +89,7 @@ depend heavily on corrective deformation.
 | 19 | Materializer | 44 | 43.25% | 43.26% | 20.96% | 4.81e-07 |
 | 20 | Water Elemental | 63 | 33.16% | 33.16% | 43.53% | 7.74e-07 |
 | 21 | Oitu | 14 | 4.75% | 4.58% | 18.12% | 4.17e-07 |
-| 22 | Demon | 16 | 6.52% | 5.93% | 17.52% | 5.99e-07 |
+| 22 | Demon | 16 | 6.60% | 5.98% | 16.44% | 5.91e-07 |
 | 23 | Lord Chaos | 50 | 64.18% | 64.18% | 16.43% | 4.75e-07 |
 | 24 | Red Dragon | 20 | 14.16% | 13.47% | 28.07% | 6.01e-07 |
 | 25 | Lord Order | 10 | 33.74% | 33.74% | 5.76% | 3.62e-07 |
