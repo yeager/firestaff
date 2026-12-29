@@ -4100,7 +4100,8 @@ static int dm2_runtime_mode7_on_node(
         rt->weather_chain.day_word > 5) goto unknown;
     node.weather_index = (uint8_t)rt->weather_chain.storm_active;
     node.weather_delta = (uint8_t)rt->weather_chain.day_word;
-    if (!dm2_runtime_light_cell(rt, dungeon, map, x, y, source_flags == 3u,
+    if (!dm2_runtime_light_cell(rt, dungeon, map, x, y,
+            source_flags == 3u ? 1 : source_flags == 4u ? 2 : 0,
             &raw, &first)) goto unknown;
     node.source_tile_type = (uint8_t)(raw >> 5);
     if (source_flags == 3u && (raw >> 5) == 0) {
@@ -4157,8 +4158,8 @@ static int dm2_runtime_mode7_on_node(
     } else if ((raw >> 5) == 0) {
         branch = first == -1 ? 29u : 30u;
         result = first == -1 ?
-            dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
-                dungeon, map, x, y, &floor) :
+            dm2_v1_c_light_flags4_no_record_floor_receipt(
+                map, x, y, raw, first, &floor) :
             dm2_v1_dungeon_c_light_flags4_record_floor_receipt(
                 dungeon, loader, map, x, y, (uint32_t)rt->tick_count,
                 &floor);
@@ -33828,8 +33829,9 @@ static int dm2_runtime_light_cell(DM2_V1_RuntimeState *rt,
     }
     if (*raw == dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) &&
         *first == dm2_v1_dungeon_get_first_thing(dungeon, map, x, y)) return 1;
-    return simple_empty_allowed && *first == -1 && !(*raw & 0x10) &&
-           ((*raw >> 5) == 0 || (*raw >> 5) == 1);
+    return *first == -1 && !(*raw & 0x10) &&
+           ((simple_empty_allowed == 1 && (*raw >> 5) <= 1) ||
+            (simple_empty_allowed == 2 && (*raw >> 5) == 0));
 }
 
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING

@@ -76,6 +76,8 @@ static int test_resume_interface(const char *archive, int cross)
                 owner->map_tiles[offset] ^= 2u;
             CHECK(dm2_v1_runtime_test_light_cell(3, xx, yy, 1, &raw, &first));
             CHECK(raw == owner->map_tiles[offset] && first == -1);
+            CHECK(!!dm2_v1_runtime_test_light_cell(3, xx, yy, 2, &raw, &first) ==
+                  ((owner->map_tiles[offset] >> 5) == 0));
             CHECK(!dm2_v1_runtime_test_light_cell(3, xx, yy, 0, &raw, &first));
             owner->map_tiles[offset] = before;
             tested = 1;

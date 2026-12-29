@@ -970,6 +970,16 @@ static void test_mode7_flags4_original_media(void)
                     continue;
                 assert(dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
                     &dungeon, map, x, y, &floor));
+                {
+                    DM2_V1_CLightFlags4FloorReceipt direct;
+                    assert(dm2_v1_c_light_flags4_no_record_floor_receipt(
+                        map, x, y, raw, -1, &direct));
+                    assert(memcmp(&floor, &direct, sizeof(floor)) == 0);
+                    assert(!dm2_v1_c_light_flags4_no_record_floor_receipt(
+                        map, x, y, 0x20, -1, &direct));
+                    assert(!dm2_v1_c_light_flags4_no_record_floor_receipt(
+                        map, x, y, raw, 1, &direct));
+                }
                 assert(dm2_v1_mode7_go_there_tile_admission(
                     (uint8_t)raw, -1) == -1);
                 assert(dm2_v1_mode7_go_there_empty_class0_admission(

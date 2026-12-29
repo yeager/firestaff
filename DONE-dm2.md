@@ -5575,3 +5575,12 @@ floor cells. It rejects differing cells requiring mounted-dungeon receipt
 helpers. The light identity test covers mutations of each saved array, and
 the DOS resume fixture verifies saved-cell reads and strict rejection.
 Complete saved-map light walks still require matched original captures.
+
+## Resumed empty-floor lighting receipts
+
+The flags-4 no-record floor receipt now consumes the resolved tile and
+record link from the active map owner. Differing saved class-0 cells can
+therefore use the same source calculation. The DOS resume fixture checks
+the class restriction and the light-ops test compares direct receipts
+with mounted-media receipts. Four focused tests passed. Changed
+record-bearing cells and matched full light walks remain unverified.

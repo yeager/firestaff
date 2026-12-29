@@ -1928,6 +1928,9 @@ typedef struct {
     uint8_t contributes_light;
     uint32_t ornament_source_hash;
 } DM2_V1_CLightFlags4FloorReceipt;
+int dm2_v1_c_light_flags4_no_record_floor_receipt(
+    int level, int x, int y, int raw, int first,
+    DM2_V1_CLightFlags4FloorReceipt *out);
 int dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
     const DM2_V1_DungeonData *d, int level, int x, int y,
     DM2_V1_CLightFlags4FloorReceipt *out);

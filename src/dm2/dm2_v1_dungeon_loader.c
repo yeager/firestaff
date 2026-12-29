@@ -8089,19 +8089,13 @@ int dm2_v1_dungeon_c_light_teleporter_ornament_receipt(
     return 1;
 }
 
-int dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
-    const DM2_V1_DungeonData *d, int level, int x, int y,
+int dm2_v1_c_light_flags4_no_record_floor_receipt(
+    int level, int x, int y, int raw, int first,
     DM2_V1_CLightFlags4FloorReceipt *out)
 {
-    int raw;
-    int first;
-
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!d) return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
-    first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
-    if (raw < 0 || raw > 0xff || ((unsigned)raw >> 5) != 0u ||
+    if (level < 0 || x < 0 || y < 0 || raw < 0 || raw > 0xff || ((unsigned)raw >> 5) != 0u ||
         first != -1) return 0;
 
     /* SKProject skguivwp.cpp::DM2_SUMMARIZE_STONE_ROOM initializes summary
@@ -8117,6 +8111,19 @@ int dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
     out->contributes_light = 0u;
     out->valid = 1;
     return 1;
+}
+
+int dm2_v1_dungeon_c_light_flags4_no_record_floor_receipt(
+    const DM2_V1_DungeonData *d, int level, int x, int y,
+    DM2_V1_CLightFlags4FloorReceipt *out)
+{
+    if (!d) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return dm2_v1_c_light_flags4_no_record_floor_receipt(level, x, y,
+        dm2_v1_dungeon_get_tile_raw(d, level, x, y),
+        dm2_v1_dungeon_get_first_thing(d, level, x, y), out);
 }
 
 static int dm2_v1_c_light_floor_frame(
