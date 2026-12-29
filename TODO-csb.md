@@ -41,6 +41,8 @@ packed part offsets if the Bob import order or triangulation changes.
 ## CSB Materializer live cowl review
 
 Compare the updated C19 side, front and attack views in the live viewport.
+Check fringe clearance, hover-to-strike transitions and frame cost in
+a moving group on both editions.
 The E/J source-pixel projection tests establish coverage, not final visual
 quality or independent animation parity.
 ## CSB Modern Vexirk visual review

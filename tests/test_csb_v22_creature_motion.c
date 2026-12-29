@@ -1,3 +1,4 @@
+#include "csb_v22_bob_creature.h"
 #include "csb_v22_creature_motion.h"
 #include "csb_v22_shared_creature.h"
 #include <assert.h>
@@ -611,6 +612,62 @@ static void check_couatl_blend(void)
     }
 }
 
+static void check_zytaz(const float origin[3])
+{
+    static CSB_V22_MummyMesh mesh;
+    static uint8_t atlas[CSB_V22_BOB_TEXTURE_BYTES], source[64*83*4];
+    static const uint8_t palette[16][3]={{0}};
+    static float bind[CSB_V22_MUMMY_MESH_MAX_QUADS*4*8], moved[sizeof bind/sizeof(float)];
+    const float row=.9f/82;
+    for (int dir=1;dir<=3;++dir) for (int state=0;state<3;++state) {
+        int strike=state==2 && dir==2;
+        assert(csb_v22_bob_creature_build(19,dir,strike,palette,atlas,sizeof atlas,
+                                          source,dir==2 ? 64 : 61,83,dir==1,&mesh));
+        int n=0;
+        for (int f=0;f<mesh.quad_count;++f) for (int k=0;k<4;++k) {
+            const CSB_V22_MummyMeshQuad *face=&mesh.quads[f];
+            const CSB_V22_MummyMeshVertex *v=&face->vertices[k];
+            float *a=bind+8*n++;
+            a[0]=origin[0]+v->x;
+            a[1]=origin[1]+v->y;
+            a[2]=origin[2]+v->z;
+            a[3]=v->u;
+            a[4]=v->v;
+            memcpy(a+5,face->corner_normals[k],3*sizeof(float));
+        }
+        int peak=state==1 ? 4 : 8;
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,19,dir,state,
+                                            .5f,peak)==1);
+        int rigid=0, folds=0;
+        for (int i=0;i<n;++i) {
+            const float *a=bind+8*i, *b=moved+8*i;
+            float lift=strike ? 2 : state==1 ? .75f : 1;
+            float reach=strike ? 4 : state==1 ? 1 : 0;
+            float lag=strike ? 3 : state==1 ? 1.5f : 1;
+            float t=(a[1]-origin[1])/(24*row);
+            assert(a[0]==b[0] && a[3]==b[3] && a[4]==b[4]);
+            assert(fabsf(b[1]-a[1]-row*lift)<1e-6f);
+            if (t>=1) {
+                assert(!memcmp(a+5,b+5,3*sizeof(float)));
+                ++rigid;
+            } else {
+                reach-=lag*(1-t*t*(3-2*t));
+                float ny=b[6]+lag*t*(1-t)*b[7]/4;
+                assert(fabsf(ny*a[7]-a[6]*b[7])<1e-5f);
+                assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<1e-5f);
+                ++folds;
+            }
+            assert(fabsf(b[2]-a[2]-row*reach)<1e-6f);
+        }
+        assert(rigid && folds);
+        if (strike) {
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,19,dir,state,
+                                                1,24)==1);
+            assert(!memcmp(bind,moved,n*8*sizeof(float)));
+        }
+    }
+}
+
 static void check_slime_devil(const float origin[3])
 {
     enum { capacity=CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES*8 };
@@ -671,6 +728,7 @@ int main(void)
                           10.4f,2.7f,-4,1,1,1,0,0};
     float a[24],b[24];
     check_skeleton_dispatch(origin);
+    check_zytaz(origin);
     check_slime_devil(origin);
     check_screamer_motion(origin);
     check_flying_eye(origin);

@@ -1,3 +1,21 @@
+## CSB Modern C19 Materializer / Zytaz motion
+
+ReDMCSB DUNVIEW.C G0219:1646 and F0115:5321–5334,5465–5468
+describe aspect selection and reflection. The following motion is an
+original Modern interpretation. Idle floats up to one fitted row,
+with one row of fringe sway. Full travel lifts up to 1.5 rows and
+rocks two rows in depth. The tips trail by up to three rows. The
+frontal strike rises two rows and reaches four rows toward the party.
+A common smooth depth shear ends at row 24, below the Bob cowl at
+25. The iris, rim, pupil and upper folds translate together. Lower
+normals follow the inverse transpose. No game timing or art changed.
+
+Bob strict evaluation passed all four parts in both poses. Focused
+Bob and motion tests checked geometry, pose displacement, UVs, normals
+and recovery. The focused build reused existing libraries. Controlled
+F31E/J original-media hardware GL probes restored all views and kept
+G649 hidden. These checks do not establish original animation timing.
+
 ## CSB Modern C01 Slime Devil motion
 
 ReDMCSB DUNVIEW.C G0219:1628 and F0115:5321–5346 with DUNGEON.C
