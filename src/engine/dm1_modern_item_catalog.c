@@ -21,6 +21,7 @@ const DM1ModernItemImport *dm1_modern_jeweled_crown_import(void);
 const DM1ModernItemImport *dm1_modern_golden_halter_import(void);
 const DM1ModernItemImport *dm1_modern_rope_import(void);
 const DM1ModernItemImport *dm1_modern_box_import(void);
+const DM1ModernItemImport *dm1_modern_blue_box_display_import(void);
 const DM1ModernItemImport *dm1_modern_amulet_import(void);
 const DM1ModernItemImport *dm1_modern_boots_import(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_helmet_import(int closed);
@@ -180,6 +181,7 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
         if(subtype==48u)return dm1_modern_bob_find(subtype);
         if(subtype==0u)return dm1_modern_compass_import();
         if(subtype==45u)return dm1_modern_rope_import();
+        if(subtype==42u)return dm1_modern_blue_box_display_import();
         if(subtype==43u)return dm1_modern_box_import();
         if(subtype==1u)return dm1_modern_waterskin_import();
         if(subtype==2u||subtype==3u)return dm1_modern_amulet_import();

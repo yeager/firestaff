@@ -1359,6 +1359,30 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
         if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
         view->presentationMode=M12_PRESENTATION_V22_MODERN;
     }
+    /* PC34 G046 icon 132. Verify the cyan lid, white left side and blue front. */
+    champ->inventory[slot]=0x28eb;
+    M11_GameView_Draw(view,indexed,320,200);
+    if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+       type!=THING_TYPE_JUNK||sub!=42||
+       !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+       !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    {
+        const uint8_t *bg=rgba+4*(y*4*1280+x*4);
+        unsigned overlap=0,either=0,cyan=0,white=0,blue=0;
+        for(int j=0;j<64;j++)for(int i=0;i<64;i++){
+            const uint8_t *dst=bg+4*(j*1280+i);
+            int native=indexed[(y+j/4)*320+x+i/4]!=12;
+            int mesh=memcmp(bg,dst,3)!=0;
+            overlap+=native&&mesh;
+            either+=native||mesh;
+            cyan+=dst[1]>dst[0]+45&&dst[2]>dst[0]+45&&j<32;
+            white+=dst[0]>150&&dst[1]>150&&dst[2]>150&&i<32;
+            blue+=dst[2]>dst[1]+50&&i>=32;
+        }
+        if(!either||100*overlap<80*either||cyan<450||white<300||blue<300)return 0;
+        printf("PC34 Blue Box 132 mask %u/%u cyan %u white %u blue %u\n",
+               overlap,either,cyan,white,blue);
+    }
     /* G046 icon 139. The PC34 Choker occupies only columns 3..12
      * and rows 1..5. Keep a visible opening above the gem. */
     champ->inventory[slot]=0x2807;
@@ -1525,7 +1549,7 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
     struct ChampionState_Compat *champ=&view->world.party.champions[0];
     const unsigned short chest=THING_TYPE_CONTAINER<<10;
     const unsigned food[5]={35,30,32,31,31};
-    int left[7],top[7],x,y,w,h;
+    int left[8],top[8],x,y,w,h;
     unsigned type,sub;
     champ->inventory[CHAMPION_SLOT_BACKPACK_1]=THING_NONE;
     champ->inventory[CHAMPION_SLOT_ACTION_HAND]=chest;
@@ -1536,6 +1560,10 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
            !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38+i,&left[i],&top[i],&type,&sub)||
            left[i]!=x||top[i]!=33+y||type!=THING_TYPE_JUNK||sub!=food[i])return 0;
     }
+    if(view->v1OpenChestSlots[5]!=0x28ec||
+       !M11_GameView_GetV1ChestSlotBoxZone(5,&x,&y,&w,&h)||w!=16||h!=16||
+       !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,43,&left[7],&top[7],&type,&sub)||
+       left[7]!=x||top[7]!=33+y||type!=THING_TYPE_JUNK||sub!=42)return 0;
     if(!M11_GameView_GetV1ChestSlotBoxZone(6,&x,&y,&w,&h)||w!=16||h!=16||
        !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,44,&left[5],&top[5],&type,&sub)||
        left[5]!=x||top[5]!=33+y||type!=THING_TYPE_SCROLL||sub!=0)return 0;
@@ -1551,11 +1579,11 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
         for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
             if(!memcmp(rgba+(j*1280+i)*4,base+(j/2*640+i/2)*4,4))continue;
             int k=0;
-            while(k<7&&(i/4<left[k]||i/4>=left[k]+16||j/4<top[k]||j/4>=top[k]+16))k++;
-            if(k==7)return 0;
+            while(k<8&&(i/4<left[k]||i/4>=left[k]+16||j/4<top[k]||j/4>=top[k]+16))k++;
+            if(k==8)return 0;
             mask|=1u<<k;
         }
-        if(mask!=(overlay?126u:127u))return 0;
+        if(mask!=(overlay?254u:255u))return 0;
     }
     indexed[top[0]*320+left[0]]^=1;
     view->pointerPositionKnown=1;view->pointerX=left[0];view->pointerY=top[0];
@@ -1574,7 +1602,7 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
     view->v1OpenChestSlotsOwner=chest;
     DM1_V1_M11Runtime_CloseOpenChestPc34Compat(view);
     if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38,&x,&y,&type,&sub))return 0;
-    puts("PC34 C537-C544 verified five food meshes, scroll, empty flask, holes and overlay exclusions");
+    puts("PC34 C537-C544 verified five food meshes, blue box, scroll, empty flask, holes and overlay exclusions");
     return 1;
 }
 

@@ -923,6 +923,20 @@
       "evidence": "Broad strap and sharp studs lack delicate settings."
     }
   },
+  "object-10-42-display": {
+    "detail": {
+      "score": 13,
+      "evidence": "Beveled case, recessed lid seam, arched handle with mounting flanges and raised crossed clasp remain readable at inventory scale. Broad panels lack finer surface detail."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 icon 132. Cyan lid, white left wall, ultramarine front, black handle and white cross establish a strong inventory match. The 83.2% silhouette overlap and thicker clasp leave visible differences."
+    },
+    "photorealism": {
+      "score": 5,
+      "evidence": "Rounded fittings, shaded clasp and recessed joint suggest credible construction. Uniform enamel panels and limited reflections retain a stylized appearance. Only one lighting condition was assessed."
+    }
+  },
   "object-10-42-floor": {
     "detail": {
       "score": 11,

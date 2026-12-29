@@ -2556,6 +2556,42 @@
     "geometry_owner": "object-10-41-display"
   },
   {
+    "id": "object-10-42-display",
+    "name": "Blue magic box, display",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "2168 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G578 for Thing bindings 10/42 display. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Beveled case, recessed lid seam, arched handle with mounting flanges and raised crossed clasp remain readable at inventory scale. Broad panels lack finer surface detail."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 icon 132. Cyan lid, white left wall, ultramarine front, black handle and white cross establish a strong inventory match. The 83.2% silhouette overlap and thicker clasp leave visible differences."
+      },
+      "photorealism": {
+        "score": 5,
+        "evidence": "Rounded fittings, shaded clasp and recessed joint suggest credible construction. Uniform enamel panels and limited reflections retain a stylized appearance. Only one lighting condition was assessed."
+      }
+    },
+    "geometry_owner": "object-10-42-display"
+  },
+  {
     "id": "object-10-42-floor",
     "name": "Blue magic box",
     "kind": "object",
@@ -2589,7 +2625,7 @@
         "evidence": "Uniform box panels and tubular clasp look molded."
       }
     },
-    "geometry_owner": "object-10-42-floor"
+    "geometry_owner": "object-10-42-display"
   },
   {
     "id": "object-10-43-display",

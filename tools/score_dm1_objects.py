@@ -88,6 +88,7 @@ MANIFEST = """\
 10 40 display 558 Hellion
 10 40 floor 558 Red pendant
 10 41 display 558 Pendant Feral
+10 42 display 578 Blue magic box, display
 10 42 floor 578 Blue magic box
 10 43 display 562 Green magic box, display
 10 43 floor 562 Green magic box, floor
@@ -171,7 +172,7 @@ def build(lines):
     expected_missing = {(5, i) for i in range(46)}
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
     if (missing != expected_missing or len(covered) != 134 or missing & covered or
-            len(by_binding) != 220 or len({a["geometry"] for a in assets.values()}) != 64):
+            len(by_binding) != 221 or len({a["geometry"] for a in assets.values()}) != 64):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

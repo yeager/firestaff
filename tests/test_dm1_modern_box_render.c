@@ -105,13 +105,18 @@ int main(void)
  }
  if(slots!=15)return 3;
  const DM1ModernItemImport *blue=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,42);
- if(!blue||blue==a||blue->materialCount!=4||dm1_modern_item_import_checked(THING_TYPE_JUNK,42)||
+ if(!blue||blue==a||blue->materialCount!=4||
     blue->materials[0].baseColor[2]<=blue->materials[0].baseColor[1]||
     blue->materials[2].baseColor[0]<0.8f)return 11;
  const DM1ModernItemImport *green=dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,43);
  Dm1ModernPrimitive inventory={0};
  inventory.sourceItemType=THING_TYPE_JUNK;inventory.sourceItemSubtype=43;
  inventory.sourceItemDisplayTilt=1;
+ const DM1ModernItemImport *icon=dm1_modern_item_import_checked(THING_TYPE_JUNK,42);
+ inventory.sourceItemSubtype=42;
+ if(!icon||icon->rest!=blue->rest||icon->surfaces==blue->surfaces||
+    dm1_modern_item_pose(&inventory)!=icon)return 14;
+ inventory.sourceItemSubtype=43;
  if(!green||green==a||green==blue||green->materialCount!=4||
     dm1_modern_item_pose(&inventory)!=a||green->materials[0].baseColor[1]<0.8f||
     green->materials[2].baseColor[0]<0.8f||green->materials[2].baseColor[2]>0.1f||
@@ -162,9 +167,8 @@ int main(void)
    }
   }
   if(!projected_footprint())return 9;
+  if(render(0,0,1)<20)return 10;
  }
- subtype=43;
- if(render(0,0,1)<20)return 10;
 #ifdef DM1_BOX_RENDER_GL
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();

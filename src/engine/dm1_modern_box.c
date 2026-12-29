@@ -108,3 +108,45 @@ const DM1ModernItemImport *dm1_modern_floor_box_import(unsigned subtype)
 {
     return subtype==42?build_box(2):subtype==43?build_box(1):NULL;
 }
+
+const DM1ModernItemImport *dm1_modern_blue_box_display_import(void)
+{
+    static DM1ModernItemImport display;
+    static DM1ModernCreatureMaterial materials[COUNT(floorFinishes[1])];
+    static DM1ModernCreatureSurface surfaces[COUNT(floor_box_vertices)];
+    if(display.surfaceCount)return &display;
+    const DM1ModernItemImport *floor=build_box(2);
+    if(!floor)return NULL;
+
+    /* PC34 icon 132 uses 14 on the clasp face and 0 at the lid joint.
+     * Keep G578's white cross and black handle. */
+    for(unsigned i=0;i<COUNT(materials);i++)materials[i]=floor->materials[i];
+    materials[0]=sideEnamel[1];
+    materials[1]=(DM1ModernCreatureMaterial){{0.012f,0.012f,0.013f},0.65f,0.48f,{0}};
+
+    unsigned j=0;
+    for(unsigned i=0;i<COUNT(floor_box_vertices);i++){
+        const BoxPoint *v=floor_box_vertices+i;
+        if(v->mat==2)continue; /* Same omitted green clasp as build_box(2). */
+        if(j>=floor->surfaceCount)return NULL;
+        surfaces[j]=floor->surfaces[j];
+        if(v->mat<=1){
+            const DM1ModernCreatureMaterial *m=&materials[v->mat];
+            /* In Bob's unrotated export +Z faces the clasp. Only the
+             * upward lid cap is cyan (4), with white (15) side walls. */
+            if(v->mat==0){
+                if(v->p[1]>=9.79f&&v->n[1]>0.5f)m=&floorFinishes[1][0];
+                else if(fabsf(v->n[0])>fabsf(v->n[2]))m=&materials[2];
+            }
+            for(unsigned k=0;k<3;k++)surfaces[j].baseColor[k]=m->baseColor[k];
+        }
+        j++;
+    }
+    if(j!=floor->surfaceCount)return NULL;
+    DM1ModernItemImport asset=*floor;
+    asset.materials=materials;
+    asset.surfaces=surfaces;
+    if(!dm1_modern_item_import_valid(&asset))return NULL;
+    display=asset;
+    return &display;
+}

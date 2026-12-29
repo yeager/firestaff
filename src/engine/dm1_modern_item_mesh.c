@@ -137,11 +137,10 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
-    /* Icons 122-124, 129-131, 133, 134 and 136 keep their original tilted display models. */
+    /* Icons 122-124, 129-134 and 136 keep their original tilted display models. */
     if(p->sourceItemType==THING_TYPE_JUNK&&p->sourceItemDisplayTilt&&
        ((p->sourceItemSubtype>=26&&p->sourceItemSubtype<=28)||
-        (p->sourceItemSubtype>=39&&p->sourceItemSubtype<=41)||
-        (p->sourceItemSubtype>=43&&p->sourceItemSubtype<=45)))
+        (p->sourceItemSubtype>=39&&p->sourceItemSubtype<=45)))
         return dm1_modern_item_import_checked(THING_TYPE_JUNK,p->sourceItemSubtype);
     /* Only the verified G554 floor pose includes the loose ties. */
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&

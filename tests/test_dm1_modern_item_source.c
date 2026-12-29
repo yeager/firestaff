@@ -1095,7 +1095,7 @@ int main(void)
   things.thingCounts[THING_TYPE_JUNK]=1;
   things.rawThingData[THING_TYPE_JUNK]=raw;junk[0].type=v;raw[2]=(unsigned char)v;
   if(!dm1_modern_floor_item_import_checked(THING_TYPE_JUNK,v)||
-     !!dm1_modern_item_import_checked(THING_TYPE_JUNK,v)!=(v==43)||
+     !dm1_modern_item_import_checked(THING_TYPE_JUNK,v)||
      dm1_item_sprite_index(THING_TYPE_JUNK,v)!=(unsigned)graphic)return 1;
   for(unsigned charge=0;charge<4;charge++){
    raw[3]=(unsigned char)(charge<<6);

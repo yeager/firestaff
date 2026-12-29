@@ -1,8 +1,8 @@
 # DM1 object visual review
 
-The [84 visual assessments](modern-object-visual-review.json) cover the
+The [85 visual assessments](modern-object-visual-review.json) cover the
 initial 76 imports at `00e82bd1cd6`, four floor imports at `9a84c4c09ba`,
-three gem display variants and the Foot Plate display. The item report combines these judgments
+three gem display variants, Foot Plate and the blue magical box displays. The item report combines these judgments
 with its separate technical checks. Each assessment covers the first
 registered type and subtype for the named mesh and pose. Shared meshes
 can serve several source identities.
@@ -121,3 +121,15 @@ enlargement for inspection. The [G555 study](../parity/DM1_PC34_G555_SUPPORT_202
 records the mask comparison for both hosts and distinguishes the display
 projection from floor placement. This review covers the inventory light
 and angle only.
+
+## Blue magical box display
+
+Astra 6.3 adapted the [Bob box](../../tools/bob/dm1_floor_box.pipe)
+surface colours to PC34 G046 icon 132. The display shares the G578 mesh,
+including its cross clasp. A 55° turn before a 30° pitch exposes the
+white left wall, cyan lid and blue front. The floor keeps its own pose
+and colours. The 64 × 64 native CPU backpack crop for Thing 0x28eb was
+reviewed at 5× nearest-neighbour enlargement against the original palette
+indices. Its mask overlapped the source by 2,181 of 2,621 union samples
+(83.2%). The PC34 chest test checks the second box, Thing 0x28ec, in
+slot six. Both hosts use the CPU inventory compositor.

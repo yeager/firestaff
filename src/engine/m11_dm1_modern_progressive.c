@@ -3155,6 +3155,10 @@ static const InventoryModel *inventory_model(unsigned type,unsigned subtype,unsi
         p.height=p.width*(DM1_MODERN_CHOKER_RISE/DM1_MODERN_CHOKER_DIAMETER);
         p.sourceItemDisplayTilt=1;
     }
+    if(type==THING_TYPE_JUNK&&subtype==42u){
+        p.height=p.width*(11.77f/15.0f);
+        p.sourceItemDisplayTilt=1;
+    }
     if(type==THING_TYPE_JUNK&&subtype==43u){
         p.height=p.width*(0.9536f/2.414f);
         p.sourceItemDisplayTilt=1;
