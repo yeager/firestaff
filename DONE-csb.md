@@ -1,3 +1,11 @@
+## CSB Modern Materializer side cowl
+
+The Bob cowl extends the left edge in the source side view. Original
+FM Towns E/J checks cover all 16 selected edge samples and 624/624
+visible G648 pixel centers. The tests also exercise motion packet
+deformation and normal lengths. Front and attack share the cowl, so
+live visual comparison remains open.
+
 ## CSB Modern Lord Order rig
 
 C25 uses the shared 16-bone transforms with one inferred Bob bind pose.

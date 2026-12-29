@@ -3,11 +3,14 @@
 # The flecks resolve into a broad shroud with torn trailing lobes in
 # G650. Coordinates use source pixels, Z up, toward the party along -Y.
 attack = 0
-def hood(z,w,d) = [(1+w*cos(a),sin(a)*(d+1.4*cos(6*a+z/10)),z)
+# ReDMCSB DUNVIEW.C G0219:1646, F0115:5321-5324,5465-5468.
+# G648 has an asymmetric left edge from rows 11 to 36. Extend only
+# that half of each ring before the runtime reflects the side view.
+def hood(z,w,d,left) = [(1+w*cos(a)+left*min(0,cos(a)),sin(a)*(d+1.4*cos(6*a+z/10)),z)
     for a in [i*pi/8 for i in range(16)]]
-_cowl = loft([[(0,1,25)],hood(31,25,9),hood(38,31,13),hood(44,30,15),
-    hood(51,27,17),hood(65,21,15),hood(71,19,13),
-    hood(77,16,11),hood(81,11,7),hood(82.6,6,4),[(1,0,83)]])
+_cowl = loft([[(0,1,25)],hood(31,25,9,0),hood(38,31,13,0),hood(44,30,15,3),
+    hood(51,27,17,3.8),hood(65,21,15,2.1),hood(71,19,13,1.8),
+    hood(77,16,11,0),hood(81,11,7,0),hood(82.6,6,4,0),[(1,0,83)]])
 # The outer fringes are short. Two long forks hang left of centre.
 # Sweep the front pleats forward when the eye materialises.
 def flap(i,x,y,z,w) = tube([(0.78*x,0.68*y,54),(0.96*x,y,44),

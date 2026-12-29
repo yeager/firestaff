@@ -8725,6 +8725,22 @@ if(CSB_V2_SOURCES)
                 COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
                     ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/csb_quality/test_score.py)
         endif()
+        add_executable(test_csb_v22_zytaz_original
+            tests/test_csb_v22_zytaz_original.c)
+        target_link_libraries(test_csb_v22_zytaz_original PRIVATE firestaff_csb_v2)
+        foreach(_zytaz_edition IN ITEMS E J)
+            if(_zytaz_edition STREQUAL "E")
+                set(_zytaz_dir CDATA)
+            else()
+                set(_zytaz_dir CJDATA)
+            endif()
+            add_test(NAME csb_v22_zytaz_original_${_zytaz_edition}
+                COMMAND test_csb_v22_zytaz_original
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_zytaz_dir}/GRAPHICS.DAT"
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_zytaz_edition}.EXP")
+            set_tests_properties(csb_v22_zytaz_original_${_zytaz_edition}
+                PROPERTIES SKIP_RETURN_CODE 77)
+        endforeach()
         add_executable(test_csb_v22_water_projection_original
             tests/test_csb_v22_water_projection_original.c)
         target_link_libraries(test_csb_v22_water_projection_original PRIVATE

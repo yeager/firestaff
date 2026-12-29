@@ -6,6 +6,28 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Project a source pixel centre into the doubled, padded C19 atlas. */
+static int zytaz_covers(const CSB_V22_MummyMesh *mesh, int width, int x, int y)
+{
+    const float u = (72 - width + 2*x + 1) / 144.0f;
+    const float v = (6 + y + 0.5f) / 96.0f;
+    for (int q = 0; q < mesh->quad_count; ++q) {
+        const CSB_V22_MummyMeshVertex *p = mesh->quads[q].vertices;
+        for (int k = 1; k <= 2; ++k) {
+            const CSB_V22_MummyMeshVertex *t[] = {p, p+k, p+k+1};
+            int positive = 0, negative = 0;
+            for (int e = 0; e < 3; ++e) {
+                const CSB_V22_MummyMeshVertex *a = t[e], *b = t[(e+1)%3];
+                float side = (b->u-a->u)*(v-a->v) - (b->v-a->v)*(u-a->u);
+                positive += side > 0;
+                negative += side < 0;
+            }
+            if (positive == 3 || negative == 3) return 1;
+        }
+    }
+    return 0;
+}
+
 int main(void)
 {
     static const int types[] = {5, 19, 25, 10, 18};
@@ -148,6 +170,18 @@ int main(void)
         assert(csb_v22_bob_creature_build(type, delta == 3 ? 1 : delta, attack,
                                           palette, rgba, sizeof(rgba), source, width, 83, 1, mesh));
         assert(mesh->quad_count == previous->quad_count);
+        /* F31E/J G648, unreflected source columns along the left cowl. */
+        if (pose == 4) {
+            static const int edge[][2] = {
+                {13,11}, {12,13}, {11,15}, {10,17}, {10,19}, {9,20},
+                {9,22}, {8,23}, {7,26}, {6,27}, {6,28}, {5,29},
+                {4,30}, {3,32}, {2,33}, {1,36}
+            };
+            for (size_t j = 0; j < sizeof(edge)/sizeof(edge[0]); ++j) {
+                assert(zytaz_covers(previous, width, edge[j][0], edge[j][1]));
+                assert(zytaz_covers(mesh, width, edge[j][0], edge[j][1]));
+            }
+        }
         for (int i = 0; i < mesh->quad_count; ++i) {
             const CSB_V22_MummyMeshQuad *p = &previous->quads[i], *q = &mesh->quads[i];
             const CSB_V22_MummyMeshVertex *v = q->vertices;

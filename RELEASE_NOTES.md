@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern widens the Materializer's side cowl to cover the source outline.
+
 - CSB Modern gives Lord Order articulated idle, walking and attack motion. The animation is inferred because G669 is transparent.
 - CSB Modern anchors the Demon's lower coil while its upper body moves.
 

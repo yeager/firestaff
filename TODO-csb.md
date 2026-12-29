@@ -1,3 +1,9 @@
+## CSB Materializer live cowl review
+
+Compare the updated C19 side, front and attack views in the live viewport.
+The E/J source-pixel projection tests establish coverage, not final visual
+quality or independent animation parity.
+
 ## CSB Modern animation review
 
 Review all creature joints in natural encounters, including foot contact,
