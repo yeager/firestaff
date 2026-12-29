@@ -50,6 +50,7 @@ int main(void)
         }
     }
     REQUIRE(selected != 0xffffu);
+    REQUIRE(dm2_v1_runtime_set_leader_hand_object(0xffffu) == 0);
     REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, 0xffffu) == 0);
     REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 11, selected) == 0);
     before = dm2_v1_runtime_test_get_light();
@@ -66,16 +67,14 @@ int main(void)
     REQUIRE(dm2_v1_runtime_get_champion_inventory_object(0, 11) == 0);
     /* A hand-slot click removes the same source light owner. The next
      * runtime tick consumes the request before the following click. */
-    REQUIRE(dm2_v1_runtime_set_leader_hand_object(0xffffu) == 0);
     dm2_v1_runtime_tick();
+    REQUIRE(dm2_v1_runtime_get_champion_inventory_object(0, 0) == selected);
     REQUIRE(!dm2_v1_runtime_test_light_check_pending());
     for (int position = 0; position < 4 &&
          dm2_v1_runtime_get_source_leader_champion_index() != 0; ++position)
         dm2_v1_runtime_select_leader_at_position(position);
     REQUIRE(dm2_v1_runtime_get_source_leader_champion_index() == 0);
     REQUIRE(dm2_v1_runtime_click_inventory_eye());
-    /* Seed after the tick so the click is independent of queued save timers. */
-    REQUIRE(dm2_v1_runtime_set_champion_inventory_object(0, 0, selected) == 0);
     REQUIRE(dm2_v1_runtime_click_item_slot(8, NULL));
     REQUIRE(dm2_v1_runtime_get_leader_hand_object() == selected);
     REQUIRE(dm2_v1_runtime_get_champion_inventory_object(0, 0) == 0);
