@@ -23143,3 +23143,11 @@ had no matching rail pixels in either pose. Local mesh tests cover
 both sides, winding and unchanged side-up steps. F31E/J fixture
 checksum tests pass. The rail is a perspective fit to the painting.
 D2 side views, side-up stairs and transitions still need comparison.
+
+## CSB PCRecomp reachable-candidate recheck
+
+The authenticated PC-98 CSB load module yielded no individually testable
+static entry candidates starting at 0x2400 in the reachable audit. The
+same check starting at 0x1800 selected eight instructions and all 128
+instruction/vector comparisons agreed with x86. This is a bounded
+instruction check and does not establish runtime or video parity.
