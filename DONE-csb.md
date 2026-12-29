@@ -12677,6 +12677,32 @@ side/back; restoring type 7 restores the frame byte for byte. The
 English GPU capture was visually inspected. This verifies isolated
 rendering, not a live Giggler encounter or matched emulator parity.
 
+## CSB C03 Flying Eye resting wing and tail
+
+The G594 far wing now has three curved membranes with dark spars
+and brown edges. The abdomen passes behind its loop. Its gold stripe
+follows the local cross-section through the turn. The eye has four
+red vessels and a dark pupil centred on column 28. Strict Bob checks
+passed and repeated exports matched. A local triangle intersection
+check found no self-crossings in the 72 resting solids, down from
+three affected parts. All touch in one group. G594 uses 3,186 vertices
+and 6,084 triangles. The G595 attack mesh is byte-identical to the
+previous export. DM1 retains the separate Wizard Eye.
+
+The unlit F31E/J projection now covers 1,414/1,609 silhouette samples,
+up from 1,385/1,638. In rows 0–23 of the right half, 309/367 opaque
+samples match the original ink, up from 191. These include 112/128
+black samples, up from 46. The five pupil samples, five red vessel
+samples and 16 red tail tip samples all match. The probe checks these
+regions and the full palette mask (0xBFF9). GCC and Clang produced
+identical geometry. Both editions passed default and software GL.
+
+For a controlled 3840×2160 view, a local test substituted C03 for
+C00 in group 0x1072 at (1,20) on MINI map 4 and cleared the flip bit.
+The party faced south from (1,19). F0093 selected sets 0 and 2 from
+the original map order C15, C03, C09, C00. English and Japanese frames
+matched within each GL mode. No original file changed.
+
 ## CSB C03 Flying Eye and packed wing clearance
 
 ReDMCSB DUNVIEW.C G0219:1630 and G0224:1866 select coordinate set 2.

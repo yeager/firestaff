@@ -4446,6 +4446,9 @@ Compare the C03 wing span, eye height, map palette and tail clearance
 with matched emulator frames during a natural F31 encounter. MINI map
 4 lists C03, but neither edition had a placed C03 group in the initial
 dungeon or MINI. The original-media probe uses a Rockpile group.
+The separate 4K check used a substituted group at (1,20) on MINI
+map 4. Check the three brown wing folds as the creature turns.
+The unlit G594 projection misses 58 of 367 far wing ink samples.
 
 ## V2.2 live Hellhound verification
 
