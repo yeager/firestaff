@@ -1850,6 +1850,7 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
         const float dx = 0.98f/(pose == 1 ? 144 : 120), dy = 0.98f/120;
         int hits = 0, combined = 0, lower = 0, eye = 0, teeth = 0;
         int nostril = 0, excess = 0, ridge = 0, tail = 0, spill = 0;
+        int snout = 0, overhang = 0;
         int claws[2] = {0, 0};
         if (!vertices || !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                 665+pose, indexed, sizeof(indexed), &receipt) ||
@@ -1875,6 +1876,11 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
             int projected = projected_hit(vertices, count, sx, sy,
                                           iris || tooth || muzzle || claw ? &column : NULL);
             if (claw && column == 1) ++claws[x >= width-48];
+            /* G666 upper snout, clear of the eye and lower jaw. */
+            if (pose == 1 && x >= 116 && y < 16) {
+                snout += source && projected;
+                overhang += !source && projected;
+            }
             /* G667. The taper crosses the gap above the left haunch
              * and reaches the far edge. Avoid counting the brow. */
             if (pose == 2 && x < 20 && y < 24) {
@@ -1901,8 +1907,8 @@ static int check_dragon_projection(const uint8_t *graphics, size_t graphics_size
                665+pose, hits, combined, lower);
         if (pose == 1) {
             /* The side eye has twenty yellow samples near the brow. */
-            printf("CSB G666 eye=%d\n", eye);
-            if (eye < 11) goto done;
+            printf("CSB G666 eye=%d snout=%d overhang=%d\n", eye, snout, overhang);
+            if (eye < 11 || snout < 115 || overhang > 3) goto done;
         }
         if (!pose || pose == 3) {
             printf("CSB G%d claws=%d/%d\n", 665+pose, claws[0], claws[1]);

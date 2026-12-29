@@ -1,3 +1,15 @@
+## CSB Modern G666 upper muzzle
+
+DUNVIEW.C G0219:1651 and F0115:5321–5327 identify the side frame.
+In both local F31E and F31J rasters, the static projection now covers
+120 source pixels in columns 116–143, rows 0–15, up from 61. Two
+projected pixels fall outside the outline, up from zero. Full overlap
+rose from 8,226/9,695 to 8,286/9,697. Eye hits stayed at 13 of 20.
+G665, G667 and G668 overlap counts were unchanged. The shared creature
+pose and motion test passed. The fit is inferred from the silhouette.
+Two runs of `python3 tools/csb_models/export_dragon_attack.py` produced
+identical tables from the Bob profile controls.
+
 ## CSB Modern Materializer side cowl
 
 The Bob cowl extends the left edge in the source side view. Original

@@ -70,7 +70,13 @@ def main():
     for i in range(0, len(tail), 4):
         lines.append("    " + " ".join("{%d,%d,%d}," % v for v in tail[i:i+4]))
     lines.append("};")
-    profile, profile_faces = evaluate("tail", "dragon_profile_tail.pipe")
+    controls = []
+    profile, profile_faces = evaluate("tail", "dragon_profile_tail.pipe", controls)
+    (start, end, pivot, gain), = controls
+    if not (0 <= start < end <= 144 and 0 < pivot < 94 and 0 < gain < 1):
+        raise ValueError("Invalid G666 muzzle controls")
+    lines.append("static const float dragon_profile_muzzle[4] = {"
+                 + ", ".join(f"{v:.4f}f" for v in controls[0]) + "};")
     if len(profile) != 276 or profile_faces != faces:
         raise ValueError("Unexpected G666 tail topology")
     # Keep the tip, rump and near flank at the G666 frame limits.

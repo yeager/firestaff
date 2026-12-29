@@ -2248,6 +2248,22 @@ static int dragon_pose(DM1ModernCreatureMesh *mesh, int delta, int attack)
                 v->y -= (i < 1600 ? 6.5f : 3)*unit;
             }
         }
+        /* DUNVIEW.C G0219:1651, F0115:5321–5327. Both sides use
+         * G666. Lift the upper snout toward F31E/J rows 11–14,
+         * leaving the eye and lower jaw fixed. Use the fitted column. */
+        if (delta == 3 && head) {
+            const float *fit = dragon_profile_muzzle;
+            float column = 72 + v->z/depth;
+            float h = v->y/unit - fit[2];
+            if (column > fit[0] && h > 0) {
+                float span = fit[1] - fit[0];
+                float gain = fit[3]*fminf(1, (column-fit[0])/span);
+                v->y += gain*h*unit;
+                v->ny /= 1 + gain;
+                if (column < fit[1])
+                    v->nz -= fit[3]*h*unit/(span*depth)*v->ny;
+            }
+        }
         if (delta == 2 && !attack && (i < 2097 || i >= 2276)) dragon_rest(v, i);
         if (delta == 2 && attack) {
             /* The G668 spine rises above the ears. Round off the shoulders
