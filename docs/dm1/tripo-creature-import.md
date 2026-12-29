@@ -755,3 +755,37 @@ rose from 4.87% to 5.22%. With corrections, 19 sampled keys agreed with
 the native poses within 0.000000478 model units. These checks cover
 isolated geometry and sampled motion. They do not revalidate the
 earlier torch replay measurements or establish photorealism.
+
+## Demon multiview trial declined
+
+The private Tripo source (SHA-256
+`b61621fe288d7ab6288c2f096c605c3d5bb6776e013122f52640de249d351215`)
+contains 1,991,244 triangles, one material and no skin or animation.
+Its Y-up bounds span 0.745 × 1.000 × 0.689 model units. The offline
+`tools/dm1-tripo-lod/prepare.mjs` trial with a 5,000-face budget yielded
+4,998 triangles and 2,489 welded vertices.
+
+| Orthographic mask IoU | G657 front | G658 profile | G659 rear | Mean |
+| --- | ---: | ---: | ---: | ---: |
+| Native Bob rest mesh | 68.9% | 56.4% | 65.2% | 63.5% |
+| Reduced Tripo mesh | 71.7% | 70.7% | 76.4% | 72.9% |
+
+The PC34 references use map 12, light 0, D1. A separate diagnostic
+projected each mesh at 290 × 290 from +Z, −X and −Z for Bob and −X,
+−Z and +X for Tripo. Each cropped mask was scaled by nearest neighbour
+to a 215-pixel longest edge and centred on a 216-pixel square. This
+normalization ignores absolute size and ground contact. The attack
+G660 requires two raised hooks. The candidate has no attack pose, so
+the comparison excludes it. The [four-view CPU review](modern-creature-quality.md)
+uses a different projection and remains the basis for the native score.
+
+The silhouette gain includes dark projections behind the hips and
+between the legs that reproduce parts of the sprite shadow. One arm
+loses its open loop and the other rises into the face. A depth-sorted
+projection of the original 1,031,118 vertices with base colour confirmed
+these defects before reduction. The reduced preview showed fragmented
+red patches and obscured one yellow eye. It sampled the 4K base colour
+under simple lighting, without the normal or metallic-roughness maps.
+The native preview used material slots, without the game's per-vertex
+corrections. Neither preview establishes in-game surface quality.
+Retain the native 16-node rig, its animated hooks and attack fangs.
