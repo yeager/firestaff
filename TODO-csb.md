@@ -4338,7 +4338,9 @@ F31 startup maps contain only Rockpile and Mummy groups.
 ## V2.2 live Black Flame verification
 
 Verify a naturally triggered Black Flame attack and compare matched
-emulator frames. The native F31 scene path now admits MINI map 2 group
+emulator frames. Check the transition into and out of G618 during a turn.
+The fixed-tick direction test does not cover attack timing.
+The native F31 scene path now admits MINI map 2 group
 `0x107f` with its neighboring wall item when the original C696 layout
 is bound. The legacy fallback still rejects wall Things without that layout.
 

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, the Black Flame keeps its attack motion when it turns away from the party.
+
 - In CSB Modern, the Oitu now sways between its feet and thrusts its jaws forward during a frontal attack.
 
 - In CSB Modern, the Stone Golem eases into its idle motion as it stops walking.

@@ -2387,7 +2387,10 @@ static int viewport_animate_creature(CSB_V22_GLViewportState *state, int slot,
      * These types have no directional source image, so their rig basis
      * must remain stable when only the group's facing changes. */
     int type = group->creature_type;
-    int attack = delta == 2 && type != 2 && type != 26 &&
+    /* ReDMCSB DUNGEON.C G0243:699 and DUNVIEW.C F0115:5321-5346,
+     * 5465-5468. C11 (0x0225) has no side or back bitmap to override
+     * G618. Keep its attack motion through turns and reflections. */
+    int attack = (delta == 2 || type == 11) && type != 2 && type != 26 &&
                  !!(group->active_aspects[member] & 0x80u);
     int rig_delta = (type == 1 || type == 3 || type == 6 || type == 7 || type == 8 ||
                      type == 11 || type == 20 || type == 26) ? 2 : delta;

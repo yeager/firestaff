@@ -6816,6 +6816,25 @@ int main(int argc, char **argv)
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             flame_mirror_changed += memcmp(saved + i, first + i, 3u) != 0;
+        /* G618 has no facing variants. Compare each mirror separately
+         * at a fixed tick, including the motion applied after binding. */
+        const uint16_t old_directions = flame->directions;
+        for (int flip = 0; flip < 2; ++flip) {
+            flame->aspect[0] = old_aspect | 0x80u | (flip << 6);
+            for (int dir = 0; dir < 4; ++dir) {
+                flame->directions = (old_directions & ~3u) | dir;
+                if (!csb_v22_gl_viewport_draw(
+                        &viewport, profile, runtime, initial_palette,
+                        view_projection, dir ? saved : first, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                if (dir && memcmp(first, saved, pixels)) {
+                    fprintf(stderr, "Black Flame attack changed with direction %d (flip %d)\n",
+                            dir, flip);
+                    goto cleanup;
+                }
+            }
+        }
+        flame->directions = old_directions;
         flame->aspect[0] = old_aspect;
         flame->cells = old_cells;
         record[14] = old_count;

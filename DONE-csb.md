@@ -1,3 +1,18 @@
+## CSB Modern C11 attack motion through turns
+
+ReDMCSB DUNGEON.C G0243:699 gives C11 GraphicInfo 0x0225.
+DUNVIEW.C F0115:5321–5346,5465–5468 selects G618 independently of
+facing. The viewport now keeps the attack motion on that same basis.
+
+The controlled C07 substitution failed on F31E at direction 2 before
+the fix. On original F31E and F31J media all four attack directions
+now render byte-identically within each mirror setting at a fixed tick.
+Both accelerated GL runs restored the scene. The focused motion test
+also passed. These checks rebuilt the probe, viewport, shared creature
+and motion objects against existing libraries. Bob strict evaluation
+found all five detail groups watertight in both poses and warned of
+a 0.0124 gap between resting tongues and sparks. Geometry is unchanged.
+
 ## CSB Modern C21 Oitu motion
 
 ReDMCSB DUNVIEW.C G0219:1648 and F0115:5321–5346,5529 select
