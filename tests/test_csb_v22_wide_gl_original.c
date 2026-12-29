@@ -1149,6 +1149,81 @@ done:
     return ok;
 }
 
+/* A translated view should sample the same G078/G079 source tint at
+ * the same world point. Compare against a reprojected canonical frame,
+ * with specular and rough diffuse disabled to isolate the painted tint. */
+static int check_horizontal_camera_translation(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_AtlasRect *rects, const float projection[16],
+    uint8_t *base, uint8_t *moved, int w, int h)
+{
+    static CSB_V22_WideDrawPacket packet;
+    float translated[16];
+    int ok=0;
+    if (!csb_v22_gl_renderer_set_bloom(renderer,0) ||
+        !csb_v22_gl_renderer_set_source_specular_light(renderer,0) ||
+        !csb_v22_gl_renderer_set_rough_diffuse(renderer,0)) goto done;
+    for (int face=0;face<2;++face) for (int motion=0;motion<2;++motion) {
+        float dx=motion ? 0.0f : 0.15f, dz=motion ? -0.15f : 0.0f;
+        memcpy(translated,projection,sizeof(translated));
+        for (int row=0;row<4;++row)
+            translated[12+row]-=projection[row]*dx+projection[8+row]*dz;
+        memset(&packet,0,sizeof(packet));
+        const float y=(float)face;
+        const float corners[4][3]={{-5,y,-0.05f},{5,y,-0.05f},
+                                   {5,y,-4.5f},{-5,y,-4.5f}};
+        const int order[6]={0,1,2,0,2,3};
+        const CSB_V22_AtlasRect *r=&rects[face];
+        for (int v=0;v<6;++v) {
+            /* Reverse the ceiling winding for its downward normal. */
+            int k=order[face ? 5-v : v];
+            float *out=packet.vertices+packet.vertex_count++*CSB_V22_DRAW_VERTEX_FLOATS;
+            memcpy(out,corners[k],3*sizeof(float));
+            out[3]=(k==1||k==2)?r->u1:r->u0;
+            out[4]=(k>=2)?r->v0:r->v1;
+            out[5]=0; out[6]=face?-1:1; out[7]=0;
+        }
+        size_t size=(size_t)w*h*4;
+        if (!csb_v22_gl_renderer_draw_wide(renderer,&packet,projection,base,size,w*4) ||
+            !csb_v22_gl_renderer_draw_wide(renderer,&packet,translated,moved,size,w*4))
+            goto done;
+        double error=0; size_t samples=0;
+        for (int py=0;py<h;++py) for (int px=w/4;px<3*w/4;++px) {
+            /* Display readback is top-down. Intersect the translated ray
+             * with the plane, then project its world point into the
+             * canonical image for an independent bilinear comparison. */
+            float nx=2.0f*(px+0.5f)/w-1.0f, ny=1.0f-2.0f*(py+0.5f)/h;
+            float den=ny*projection[11]-projection[9];
+            if (fabsf(den)<1e-5f) continue;
+            float local_z=(projection[5]*y+projection[13]-ny*projection[15])/den;
+            float local_w=projection[11]*local_z+projection[15];
+            float world_z=local_z+dz, cw=projection[11]*world_z+projection[15];
+            if (world_z> -0.3f || world_z< -3.8f || cw<=0.05f) continue;
+            float rx=(0.5f+0.5f*(nx*local_w+projection[0]*dx)/cw)*w-0.5f;
+            float ry=(0.5f-0.5f*(projection[5]*y+projection[9]*world_z+
+                                  projection[13])/cw)*h-0.5f;
+            int ix=(int)floorf(rx), iy=(int)floorf(ry);
+            float tx=rx-ix, ty=ry-iy;
+            if (ix<1 || ix>=w-2 || iy<1 || iy>=h-2) continue;
+            for (int c=0;c<3;++c) {
+                float a=base[(iy*w+ix)*4+c]*(1-tx)+base[(iy*w+ix+1)*4+c]*tx;
+                float b=base[((iy+1)*w+ix)*4+c]*(1-tx)+base[((iy+1)*w+ix+1)*4+c]*tx;
+                float expected=a*(1-ty)+b*ty;
+                error+=fabsf(moved[(py*w+px)*4+c]-expected); ++samples;
+            }
+        }
+        if (samples<100) goto done;
+        printf("F31 horizontal camera face=%d motion=%d translated MAE=%.3f samples=%zu\n",
+               face,motion,error/samples,samples);
+        if (error/samples>5.0) goto done;
+    }
+    ok=1;
+done:
+    if (!csb_v22_gl_renderer_set_bloom(renderer,0.04f) ||
+        !csb_v22_gl_renderer_set_source_specular_light(renderer,1) ||
+        !csb_v22_gl_renderer_set_rough_diffuse(renderer,0.65f)) ok=0;
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     enum { W = 448, H = 272, WW = 768, WH = 216 };
@@ -1212,6 +1287,8 @@ int main(int argc, char **argv)
             detail, sizeof(detail), env, CSB_V22_ENV_FLOATS) ||
         !csb_v22_gl_frame_bridge_projection(W, H, projection) ||
         !csb_v22_gl_renderer_draw(&renderer, &source, projection, a, sizeof(a), W*4))
+        goto done;
+    if (!check_horizontal_camera_translation(&renderer,rects,projection,a,b,W,H))
         goto done;
     if (!check_field_minification(&wide,atlas,detail,env,graphics,gs,
             (const uint8_t (*)[3])palette)) goto done;

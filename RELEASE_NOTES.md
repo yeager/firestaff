@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- CSB Modern keeps floor and ceiling source tint attached to the
+  dungeon during camera translation.
+
 - CSB Modern filters repeating teleporter and fluxcage fields and
   attenuates them through the scene atmosphere.
 

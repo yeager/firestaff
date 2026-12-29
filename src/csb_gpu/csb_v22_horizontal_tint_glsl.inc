@@ -1,6 +1,6 @@
 /* F31 F0098/F0674 copies 224x97 floor and 224x39 ceiling viewport
  * rasters once, including their painted perspective. Modern projects their
- * tint in viewport space while retaining world-space PBR coordinates.
+ * tint through the canonical camera while retaining world-space PBR.
  * The central 224:136 view retains the source projection.
  * Clamp vertically to the corresponding raster at its horizon. */
 "vec2 horizontal_tint_uv(vec2 frag,vec2 extent,vec4 rect,int ceiling,int flipped){"
@@ -10,6 +10,19 @@
 "float y=ceiling!=0?(screen.y*136.0-97.0)/39.0:screen.y*136.0/97.0;"
 "vec2 p=clamp(vec2(x,y),0.0,1.0);"
 "return mix(rect.xy,rect.zw,p);}\n"
+
+/* Reproject a world point through the canonical F31 camera. The painted
+ * G078/G079 rasters are view-relative at the source pose, but Modern's
+ * moving camera must see the same point sample the same source texel. */
+"vec3 horizontal_reference_frag(vec3 p,mat4 reference,vec2 extent){"
+"vec4 clip=reference*vec4(p,1.0);"
+"if(clip.w<=0.05)return vec3(0.0);"
+"vec2 screen=clip.xy/clip.w*0.5+0.5;"
+/* A moving camera can see beyond the painted raster or behind its eye.
+ * Fade to world material before the projection becomes singular. */
+"float weight=smoothstep(0.05,0.3,clip.w)*smoothstep(-0.04,0.0,screen.y)*"
+"(1.0-smoothstep(1.0,1.04,screen.y));"
+"return vec3(screen*extent,weight); }\n"
 
 /* Fade the projected source color outside the original aperture. The
  * underlying map space material continues across the entire wide view. */

@@ -236,7 +236,7 @@ static const char scene_fragment_source[] =
     "uniform float planar_height,planar_strength,planar_ripple_amplitude,planar_ripple_phase;"
     "uniform vec2 scene_extent;uniform vec4 floor_source_rect,ceiling_source_rect;\n"
     "uniform vec3 ceiling_source_mean,floor_source_mean;\n"
-    "uniform int horizontal_source_flip;\n"
+    "uniform int horizontal_source_flip;uniform mat4 horizontal_projection;\n"
     "uniform vec3 horizontal_map_pose;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
@@ -446,9 +446,11 @@ static const char scene_fragment_source[] =
     "vec4 r=world_normal.y>0.0?floor_source_rect:ceiling_source_rect;"
     "if(all(greaterThanEqual(uv,r.xy-0.000001))&&"
     "all(lessThanEqual(uv,r.zw+0.000001))){"
-    "projected=true;vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
+    "projected=true;vec3 reference=horizontal_reference_frag("
+    "world_pos,horizontal_projection,scene_extent);"
+    "vec2 tint_uv=horizontal_tint_uv(reference.xy,scene_extent,r,"
     "world_normal.y>0.0?0:1,horizontal_source_flip);"
-    "horizontal_weight=horizontal_source_weight(gl_FragCoord.xy,scene_extent);"
+    "horizontal_weight=reference.z*horizontal_source_weight(reference.xy,scene_extent);"
     /* A projected stipple stretches across nearby ceilings. Retain its
      * palette mean and use world-space PBR for the Modern surface detail. */
     /* At zero weight the shared floor material replaces the tint. Check
@@ -460,6 +462,9 @@ static const char scene_fragment_source[] =
     "albedo_atlas,tint_uv,r,ceiling_source_mean,horizontal_weight),1.0):"
     "skip_tint?vec4(floor_source_mean,1.0):"
     "source_spline_tint(albedo_atlas,tint_uv,r,true);"
+    /* When the canonical camera cannot see this point, retain the native
+     * source tile instead of clamping the projected raster behind the eye. */
+    "if(shared_enabled==0)source=mix(texture(albedo_atlas,uv),source,reference.z);"
     /* F0098 copies perspective-painted floor and ceiling rasters.
      * Their pixel gradients are not world-space heights. Use the
      * map-space PBR normals for relief on both horizontal surfaces. */
@@ -3781,6 +3786,13 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(program, "planar_ripple_phase"),
                 state->planar_ripple_phase);
     glUniform3fv(glGetUniformLocation(program, "scene_eye"), 1, scene_eye);
+    /* Match the source raster's fixed camera independently of the current
+     * view. The scene extent preserves the original 224:136 aperture. */
+    float horizontal_projection[16];
+    if (csb_v22_source_projection(state->scene_width, state->scene_height,
+                                  horizontal_projection))
+        glUniformMatrix4fv(glGetUniformLocation(program, "horizontal_projection"),
+                           1, GL_FALSE, horizontal_projection);
     glUniform1i(glGetUniformLocation(program, "horizontal_source_flip"),
                 state->horizontal_source_flip);
     glUniform3f(glGetUniformLocation(program, "horizontal_map_pose"),

@@ -22495,3 +22495,22 @@ It also rejects nested and cyclic variants of that record without
 advancing the RNG. The prior runtime fails the C09 case; the full local
 accumulator passes with the fix. Natural encounters and nested
 containers remain unverified.
+
+## CSB Modern horizontal tint under camera translation
+
+The G078/G079 painted rasters now project through the canonical F31
+camera onto horizontal world points. At the source pose this retains
+the original viewport alignment. During sub-square camera translation,
+the tint follows the surface instead of remaining fixed to the screen.
+The projection fades near its eye plane and outside its vertical raster
+bounds. The shared material continues across the wide view.
+
+A controlled original F31E/J GL test renders a floor and ceiling at
+lateral and forward translations of 0.15 square. Against a bilinearly
+reprojected canonical frame, the old lateral floor RGB mean absolute
+error was 16.068 byte values. The corrected floor/ceiling errors were
+0.274/0.192 laterally and 0.574/0.317 forward on AMD radeonsi.
+Software GL gave 0.274/0.194 and 0.570/0.320. The test disables
+specular, rough diffuse and bloom to isolate the painted tint. Natural
+turns, transitions between source squares and sustained GPU cost remain
+unmeasured.

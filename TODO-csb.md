@@ -5544,3 +5544,9 @@ extreme density and does not measure sustained field-only GPU cost.
 Review G076/G077 tile seams and minification during natural camera
 movement. The controlled supersampled comparison does not establish
 temporal stability or sustained GPU cost.
+
+## CSB Modern horizontal projection motion review
+
+Review G078/G079 tint during natural turns and transitions between source
+squares. The controlled translation check covers only lateral and
+forward motion. Sustained GPU cost remains unmeasured.
