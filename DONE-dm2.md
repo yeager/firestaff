@@ -5547,3 +5547,11 @@ overriding their CMDSTR XP, checks the receipt against the mounted row
 and verifies the hero's experience changes. The separate injected-XP
 and queue-rollback checks remain. Natural play and an authentic action-39
 hand row remain unverified.
+
+## Authentic DOS minion destination hand command
+
+The DOS media fixture now executes action 44 with its mounted CMDSTR field 9
+and verifies the live destination word against the party's map and coordinates.
+It checks the source XP result and retains the separate injected-XP and
+out-of-bounds tests. The hand menu slot is resolved again after dispatch.
+Natural acquisition and selection of the map during play remain unverified.

@@ -6142,7 +6142,8 @@ encountered interface command in DOS play.
 
 Verify the command through naturally encountered map items and compare
 live map selection with the reference. The seeded DOS test covers
-bounded destination updates and rejection.
+bounded destination updates and rejection, plus the mounted CMDSTR XP and
+the live party-pose destination word. Natural map acquisition remains open.
 
 The installed DOS EN hand-row census contains no action 39 row. Verify
 action 39 through another authentic edition if one provides it, and
