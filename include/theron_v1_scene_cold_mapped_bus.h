@@ -45,6 +45,10 @@ typedef struct {
     /* Optional host-owned snapshot, updated when the backup latch closes. */
     uint8_t *backup_committed;
     bool backup_dirty;
+    /* Optional second snapshot retains the last accepted closed image.
+     * The physical RAM and ordinary committed snapshot remain unfiltered. */
+    uint8_t *backup_accepted;
+    bool (*backup_accept)(const uint8_t *);
 } TheronV1SceneColdMappedBus;
 
 /* Bind caller-owned live storage and an explicit MPR state. No memory is reset.

@@ -17551,3 +17551,20 @@ tile builder and mapper to $C313. The US scan retains its regional nested
 frames and reaches the $D156 far handoff. Focused source and stack tests,
 native Debug, and the strict partial replays passed on trv2. Both strict
 replays still report zero position changes.
+
+The bounded JP $40FA–$411D startup lift is generated from authenticated
+Track 02 and checked against the cold owner. Native backup RAM retains the
+last valid directory after a rejected write, and truncated save slots are
+rejected before copying. The isolated movement commit compares all main
+RAM against authentic captures. The 32:9 presentation geometry test also
+covers 7680 × 2160.
+
+JP $C350 dispatch now covers both branches and all 16 source table indices.
+The US $C72F palette path and $C5B2 far gateway preserve the regional
+caller frame. The movement receipt also resumes the source-qualified
+caller from the captured position commit to the next native JSR.
+
+Native Debug, the focused source checks and Modern geometry tests passed
+on trv2. The 7680 × 2160 presentation rectangle and pointer mapping pass
+the selector test. The strict replay remains partial at JP $C477 and US
+$5039.

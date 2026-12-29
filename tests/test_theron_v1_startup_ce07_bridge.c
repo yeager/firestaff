@@ -2891,6 +2891,170 @@ static void live_jp_far_bridge_test(TheronV1SceneColdHost *host,
                 assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
                 memcpy(ram,saved,sizeof saved);
             }
+            /* The selected empty pose copies $20A8 to $36/$37 before
+             * the two source-qualified calls and the sentinel branch. */
+            {
+                uint8_t saved[8192], old_mpr6=rh->bus.mpr[6];
+                memcpy(saved,ram,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,0x6d));
+                const uint8_t frame[]={0x77,0x45,0x21,0x46,0x6e,0x4e,0x5d,0xe2,0xc5};
+                memcpy(ram+0x1ea,frame,sizeof frame);
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                TheronV1ColdCpu q={.pc=0xc31a,.sp=0xe9,.p=0x10};
+                ram[0xad]=0; ram[0x36]=0xfe; ram[0x37]=0xff;
+                ram[0x1ea]^=1u;
+                assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                ram[0x1ea]^=1u;
+                unsigned count=0;
+                while(q.pc!=0x5034 && count++<30u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0x5034 && q.sp==0xe7 && gr_word(&rh->bus,0x21e8,0xc331));
+                q.pc=0xc31a; q.sp=0xe9; ram[0xad]=1; ram[0xbb]=1;
+                ram[0xaf]=3; ram[0xae]=4; count=0;
+                while(q.pc!=0x5dbb && count++<30u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0x5dbb && q.sp==0xe7 && q.x==3 && q.y==4 &&
+                    gr_word(&rh->bus,0x21e8,0xc32a));
+                q.pc=0xc332; q.sp=0xe9; ram[0x36]=0xfe; ram[0x37]=0xff; count=0;
+                while(q.pc!=0xc4c0 && count++<30u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0xc4c0 && q.sp==0xe9);
+                q.pc=0xc332; ram[0x36]=0; count=0;
+                while(q.pc!=0xc341 && count++<30u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0xc341 && q.sp==0xe9);
+                memcpy(ram,saved,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,old_mpr6));
+            }
+            /* The $C32F postcopy calls the same $5034 builder with
+             * a $C331 return above the selected pose frame. */
+            {
+                uint8_t saved[8192], old_mpr6=rh->bus.mpr[6];
+                memcpy(saved,ram,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,0x6d));
+                const uint8_t frame[]={0x31,0xc3,0x77,0x45,0x21,0x46,0x6e,0x4e,0x5d,0xe2,0xc5};
+                memcpy(ram+0x1e8,frame,sizeof frame);
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                TheronV1ColdCpu q={.pc=0x5034,.sp=0xe7,.p=0};
+                ram[0x1ef]^=1u;
+                assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                ram[0x1ef]^=1u;
+                assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles) &&
+                    q.pc==0x503b && q.sp==0xe5);
+                assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles) &&
+                    q.pc==0x4fc2 && q.sp==0xe3);
+                assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles) &&
+                    q.pc==0x453a && q.sp==0xe1);
+                q.pc=0x5036; q.sp=0xe7; q.x=0x12; q.y=0x34;
+                for(unsigned j=0;j<3u;j++)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0xc332 && q.sp==0xe9 && ram[0x36]==0x12 && ram[0x37]==0x34);
+                memcpy(ram,saved,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,old_mpr6));
+            }
+            /* $C341 dispatches through the type leaf and preserves the
+             * selected pose frame through the $C4BA pointer call. */
+            {
+                uint8_t saved[8192], old_mpr6=rh->bus.mpr[6];
+                memcpy(saved,ram,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,0x6d));
+                const uint8_t frame[]={0x77,0x45,0x21,0x46,0x6e,0x4e,0x5d,0xe2,0xc5};
+                memcpy(ram+0x1ea,frame,sizeof frame);
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                TheronV1ColdCpu q={.pc=0xc341,.sp=0xe9,.p=0};
+                ram[0x1ea]^=1;
+                assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                ram[0x1ea]^=1;
+                for(unsigned k=0;k<3u;k++) {
+                    q.pc=0xc341; q.sp=0xe9; ram[0x37]=k==0?4:k==1?12:16; ram[0x36]=0xfe;
+                    uint16_t stop=k==0?0xc332:k==1?0x5247:0xc4c0;
+                    unsigned count=0;
+                    while(q.pc!=stop && count++<40u) {
+                        if(k==0 && q.pc==0x5179) ram[0x37]=0xff;
+                        assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                    }
+                    assert(q.pc==stop);
+                }
+                memcpy(ram,saved,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,old_mpr6));
+            }
+            /* The type-3 path calls $5247 with the selected $C34F
+             * return. The nested $51C5 builder must retain that frame. */
+            {
+                uint8_t saved[8192], old_mpr3=rh->bus.mpr[3], old_mpr6=rh->bus.mpr[6];
+                memcpy(saved,ram,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,0x6d));
+                const uint8_t frame[]={0x4f,0xc3,0x77,0x45,0x21,0x46,0x6e,0x4e,0x5d,0xe2,0xc5};
+                memcpy(ram+0x1e8,frame,sizeof frame); ram[0]=0x68;
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                TheronV1ColdCpu q={.pc=0x5247,.sp=0xe7,.p=3,.a=3,.x=1,.y=1};
+                ram[0x1ea]^=1;
+                assert(!theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                ram[0x1ea]^=1;
+                unsigned count=0;
+                while(q.pc!=0xc350 && count++<20000u)
+                    assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                assert(q.pc==0xc350 && q.sp==0xe9);
+                memcpy(ram,saved,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,3,old_mpr3));
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,old_mpr6));
+            }
+            /* $C355 dispatches from the second packed reader. Compare
+             * both branches and every table entry with the JP source table. */
+            {
+                uint8_t saved[8192], old_mpr6=rh->bus.mpr[6];
+                memcpy(saved,ram,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,0x6d));
+                const uint8_t frame[]={0x54,0xc3,0x77,0x45,0x21,0x46,0x6e,0x4e,0x5d,0xe2,0xc5};
+                memcpy(ram+0x1e8,frame,sizeof frame);
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                for(unsigned b2=0;b2<16u;b2++) for(unsigned flag=0;flag<2u;flag++) {
+                    ram[0xb2]=(uint8_t)b2; ram[0x54]=flag?0xff:0; ram[0xad]=0x82;
+                    TheronV1ColdCpu q={.pc=0xc355,.sp=0xe9,.p=0x41,.a=0x91,.x=1,.y=4};
+                    unsigned count=0;
+                    while(q.pc>=0xc355 && q.pc<=0xc37b && count++<30u)
+                        assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                    assert(ram[0xb5]==0x91 && ram[0xb4]==0x82);
+                    if(!flag) assert(q.pc==0xc423);
+                    else if(b2>=10u) assert(q.pc==0xc4ba);
+                    else {
+                        uint8_t lo,hi;
+                        assert(theron_v1_scene_cold_bus_read(&rh->bus,(uint16_t)(0xc37c+2*b2),&lo));
+                        assert(theron_v1_scene_cold_bus_read(&rh->bus,(uint16_t)(0xc37d+2*b2),&hi));
+                        assert(q.pc==(uint16_t)(lo|((unsigned)hi<<8)));
+                    }
+                }
+                memcpy(ram,saved,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,old_mpr6));
+            }
+            /* $C3AC tests the selected bounds and may set the low bit
+             * of $B4 before continuing through $C421. */
+            {
+                uint8_t saved[8192], old_mpr6=rh->bus.mpr[6];
+                memcpy(saved,ram,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,0x6d));
+                const uint8_t frame[]={0x54,0xc3,0x77,0x45,0x21,0x46,0x6e,0x4e,0x5d,0xe2,0xc5};
+                memcpy(ram+0x1e8,frame,sizeof frame);
+                TheronV1NativePoseFar selected=far; selected.entry_sp=0xee;
+                for(unsigned bb=0;bb<2u;bb++) for(unsigned da=0;da<2u;da++)
+                for(unsigned b5=0;b5<3u;b5++) for(unsigned ac=0;ac<2u;ac++)
+                for(unsigned ad=0;ad<2u;ad++) for(unsigned x=0;x<2u;x++) {
+                    ram[0xbb]=bb?0xff:0; ram[0xda]=da;
+                    ram[0xb5]=b5==2?0xff:b5; ram[0xac]=ac; ram[0xad]=ad;
+                    ram[0x3f]=x?0xff:3; ram[0xb4]=0xaa;
+                    TheronV1ColdCpu q={.pc=0xc3ac,.sp=0xe9,.p=0x81,.a=0xc3,.x=0x0c,.y=6};
+                    unsigned count=0;
+                    while(q.pc!=0xc4ba && q.pc!=0xc477 && count++<40u)
+                        assert(theron_v1_native_pose_target_step(&rh->bus,&q,true,&selected,&cycles));
+                    bool draw=!bb || !da || (!b5 && ac);
+                    assert(q.pc==(draw?0xc4ba:0xc477));
+                    uint8_t expected=0xaa;
+                    if(!draw && b5) expected=(ad && (uint8_t)(ram[0x3f]+1u)==ram[0xb5])?1:0;
+                    assert(ram[0xb4]==expected);
+                }
+                memcpy(ram,saved,sizeof saved);
+                assert(theron_v1_scene_cold_bus_set_mpr(&rh->bus,6,old_mpr6));
+            }
             /* The $5142 builder keeps the selected pointer's $5186
              * return above the pose frame through the leaf and mapper. */
             {

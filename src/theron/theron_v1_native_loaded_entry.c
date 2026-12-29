@@ -22292,6 +22292,27 @@ static bool loaded_low_jp_wait_product_frame(TheronV1SceneColdMappedBus *b,uint8
  * with a different outer frame from the scene-slot and bitmap callers. */
 static bool loaded_pose_reader_product_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
 {
+    /* $51C5 calls the builder with the selected $C34F return beneath it. */
+    if (sp==0xdcu) {
+        uint8_t region,base;
+        return b && b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u &&
+            b->mpr[2]==0x68u && b->mpr[6]==0x6du && b->mpr[7]==0u &&
+            theron_v1_scene_cold_bus_read(b,0x4036u,&region) && region==0x4au &&
+            theron_v1_scene_cold_bus_read(b,0x2000u,&base) && b->mpr[3]==(uint8_t)(base+0x0cu) &&
+            dir_frame(b,sp,0,0x515fu) && dir_frame(b,sp,3,0x51c9u) &&
+            dir_frame(b,sp,7,0x5233u) &&
+            ((dir_frame(b,sp,9,0x5248u) && dir_frame(b,sp,11,0xc34fu)) ||
+             (dir_frame(b,sp,9,0x524du) && dir_frame(b,sp,11,0xc354u))) &&
+            dir_frame(b,sp,13,0x4577u) &&
+            dir_frame(b,sp,15,0x4621u) &&
+            loaded_cd_code_matches(b,0x51c7u,(const uint8_t[]){0x20,0x42,0x51},3) &&
+            loaded_cd_code_matches(b,0x5232u,(const uint8_t[]){0x44,0x91},2) &&
+            loaded_cd_code_matches(b,0x5247u,(const uint8_t[]){0x44,0xe7},2) &&
+            loaded_cd_code_matches(b,0x524cu,(const uint8_t[]){0x44,0xe2},2) &&
+            loaded_cd_code_matches(b,0xc34du,(const uint8_t[]){0x20,0x47,0x52},3) &&
+            loaded_cd_code_matches(b,0xc352u,(const uint8_t[]){0x20,0x4c,0x52},3) &&
+            loaded_cd_code_matches(b,0x515du,(const uint8_t[]){0x20,0xb9,0x59},3);
+    }
     uint8_t region,base,bank;
     if (!b || !b->bound || (sp!=0xe2u && sp!=0xdbu) ||
         b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
@@ -22300,7 +22321,9 @@ static bool loaded_pose_reader_product_frame(TheronV1SceneColdMappedBus *b,uint8
         !theron_v1_scene_cold_bus_read(b,0x2000u,&base) ||
         b->mpr[3]!=(uint8_t)(base+0x0cu) ||
         !dir_frame(b,sp,0,0x515fu) || !dir_frame(b,sp,3,0x5186u) ||
-        (!dir_frame(b,sp,5,0xc2ecu) && !dir_frame(b,sp,5,0xc310u)) ||
+        (!dir_frame(b,sp,5,0xc2ecu) && !dir_frame(b,sp,5,0xc310u) &&
+         !(dir_frame(b,sp,5,0xc4bcu) &&
+           loaded_cd_code_matches(b,0xc4bau,(const uint8_t[]){0x20,0x79,0x51},3))) ||
         !dir_frame(b,sp,7,0x4577u) || !dir_frame(b,sp,9,0x4621u) ||
         !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+12u)),&bank) ||
         bank!=0x6eu || !dir_frame(b,sp,12,0x5d4eu) ||

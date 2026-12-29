@@ -335,6 +335,143 @@ static bool run_scan_us(const char *path)
        cpu.pc==0x45e3 && cpu.sp==0xf0);
  CHECK(theron_v1_native_pose_far_begin(&bus,&cpu,false,&postwait));
  CHECK(postwait.caller==0xc51a && postwait.saved_mpr6==0x6e);
+ /* Captured US outer frame at the $D156 handoff. */
+ static const uint8_t post_frame[]={0x27,0x46,0x6e,0x1e,0xc5,0x00,0x4d,0xc1,
+  0x7d,0x45,0x27,0x46,0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+ for(unsigned i=0;i<sizeof post_frame;i++) ram[0x1ed+i]=post_frame[i];
+ postwait.phase=2;
+ cpu=(TheronV1ColdCpu){.pc=0xd156,.sp=0xec,.p=0x13};
+ ram[0x1f0]^=1;
+ CHECK(!theron_v1_native_pose_target_step(&bus,&cpu,false,&postwait,&cycles));
+ ram[0x1f0]^=1;
+ CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&postwait,&cycles) &&
+       cpu.pc==0x4540 && cpu.sp==0xea);
+ for(unsigned j=0;cpu.pc!=0xd15a && j<100;j++)
+  CHECK(theron_v1_native_game_command_helper_step(&bus,&cpu,false,&cycles) && cycles);
+ CHECK(cpu.pc==0xd15a && cpu.sp==0xea);
+ CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&postwait,&cycles) &&
+       cpu.pc==0xd15c);
+ CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&postwait,&cycles) &&
+       cpu.pc==0xd15e);
+ for(unsigned i=0;i<2;i++) {
+  uint8_t v;
+  CHECK(theron_v1_scene_cold_bus_read(&bus,0x208a+i,&v));
+  CHECK(theron_v1_scene_cold_bus_write(&bus,0x20b6+i,v));
+ }
+ cpu.pc=0xd165;
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x2d8f,0));
+ CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&postwait,&cycles) && cpu.pc==0xd168);
+ CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&postwait,&cycles) && cpu.pc==0xd1b7);
+ CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&postwait,&cycles) &&
+       cpu.pc==0x457e && cpu.sp==0xec);
+ for(unsigned j=0;cpu.pc!=0x4628 && j<30;j++)
+  CHECK(theron_v1_native_game_command_reference_restore_step(&bus,&cpu,false,&cycles) && cycles);
+ CHECK(cpu.pc==0x4628 && cpu.sp==0xee);
+ /* Captured outer frame following the first US post-wait return. */
+ static const uint8_t resume_frame[]={0x00,0x4d,0xc1,0x7d,0x45,0x27,0x46,
+  0x69,0x8b,0x5d,0x0c,0x42,0x3f,0x40};
+ for(unsigned i=0;i<sizeof resume_frame;i++) ram[0x1f2+i]=resume_frame[i];
+ cpu=(TheronV1ColdCpu){.pc=0xc51f,.sp=0xf1,.p=0x13};
+ /* The timed owner performs the three-byte TII before resuming here. */
+ for(unsigned i=0;i<3;i++) {
+  uint8_t v;
+  CHECK(theron_v1_scene_cold_bus_read(&bus,0x292b+i,&v));
+  CHECK(theron_v1_scene_cold_bus_write(&bus,0x292e + i,v));
+ }
+ cpu.pc=0xc526;
+ ram[0x1f5]^=1;
+ CHECK(!theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles));
+ ram[0x1f5]^=1;
+ for(unsigned j=0;cpu.pc!=0xc554 && j<50;j++)
+  CHECK(theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles) && cycles);
+ CHECK(cpu.pc==0xc554 && cpu.sp==0xf1);
+ CHECK(theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles) && cpu.pc==0x45e3);
+ TheronV1NativePoseFar second={0};
+ CHECK(theron_v1_native_pose_far_begin(&bus,&cpu,false,&second) && second.caller==0xc554);
+ /* Return from the second far call with the original US outer frame. */
+ ram[0x1ed]=0x27; ram[0x1ee]=0x46; ram[0x1ef]=0x6e;
+ ram[0x1f0]=0x58; ram[0x1f1]=0xc5;
+ for(unsigned i=0;i<sizeof resume_frame;i++) ram[0x1f2+i]=resume_frame[i];
+ cpu=(TheronV1ColdCpu){.pc=0xc559,.sp=0xf1,.p=0x11,.a=0x18};
+ ram[0x1f5]^=1;
+ CHECK(!theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles));
+ ram[0x1f5]^=1;
+ CHECK(theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles) &&
+       cpu.pc==0xc55a && cpu.sp==0xf2 && cpu.a==0x00);
+ CHECK(theron_v1_native_game_command_postwait_return_step(&bus,&cpu,&cycles) &&
+       cpu.pc==0xc55c);
+ /* The selected slot's high bit branches to the common copy call. */
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x20b6,0x80));
+ cpu=(TheronV1ColdCpu){.pc=0xc565,.sp=0xf2,.p=0x11};
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0xc593);
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0xc14e && cpu.sp==0xf0);
+ CHECK(ram[0x1f1]==0x95 && ram[0x1f2]==0xc5);
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0xc14f && cpu.sp==0xef && cycles==3);
+ /* TII is timed separately. Resume at PLP after its two-byte copy. */
+ cpu.pc=0xc156;
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0xc157 && cpu.sp==0xf0);
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0xc596 && cpu.sp==0xf2);
+ /* Shared palette call on the US post-wait branch. */
+ cpu=(TheronV1ColdCpu){.pc=0xc5ab,.sp=0xf2,.p=0x13};
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0xc72f && cpu.sp==0xf0 && cycles==7);
+ CHECK(ram[0x1f1]==0xad && ram[0x1f2]==0xc5);
+ /* The live scene copies its bank-zero code into MPR3 bank $74. */
+ memcpy(cd+12u*8192u,cd,8192u);
+ CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x74));
+ ram[0x1f5]^=1;
+ CHECK(!theron_v1_native_game_command_step(&bus,&cpu,false,&cycles));
+ ram[0x1f5]^=1;
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x20b0,0));
+ for(unsigned i=0;cpu.pc!=0xc5ae && i<1000;i++) {
+  CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) && cycles);
+  if(cpu.pc==0x4f7eu) {
+   uint8_t v;
+   CHECK(theron_v1_scene_cold_bus_read(&bus,0x202d,&v) && v==cd[12u*8192u+0x8f1u]);
+  }
+ }
+ CHECK(cpu.pc==0xc5ae && cpu.sp==0xf2);
+ cpu.pc=0xc5b2;
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0x5d5e && cpu.sp==0xf0);
+ CHECK(theron_v1_native_game_command_step(&bus,&cpu,false,&cycles) &&
+       cpu.pc==0x45e3 && cpu.sp==0xee);
+ TheronV1NativePoseFar slot={0};
+ ram[0x1f3]^=1;
+ CHECK(!theron_v1_native_pose_far_begin(&bus,&cpu,false,&slot));
+ ram[0x1f3]^=1;
+ CHECK(theron_v1_native_pose_far_begin(&bus,&cpu,false,&slot) &&
+       slot.caller==0x5d5e && slot.saved_mpr6==0x6e);
+ for(unsigned i=0;slot.phase!=2 && i<100;i++)
+  CHECK(theron_v1_native_pose_far_step(&bus,&cpu,false,&slot,&cycles) && cycles);
+ CHECK(slot.phase==2 && cpu.pc==0xcacc && bus.mpr[6]==0x6f);
+ /* The US slot calls $5039 directly, with the far frame still live. */
+ cd[7u*8192u+0xaccu]^=1;
+ CHECK(!theron_v1_native_pose_target_step(&bus,&cpu,false,&slot,&cycles));
+ cd[7u*8192u+0xaccu]^=1;
+ CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&slot,&cycles) &&
+       cpu.pc==0x5039 && cpu.sp==0xe9 && ram[0x1ea]==0xce && ram[0x1eb]==0xca);
+ cpu.pc=0xcacf; cpu.sp=0xeb;
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x2036,0));
+ CHECK(theron_v1_scene_cold_bus_write(&bus,0x2037,0x10));
+ for(unsigned i=0;cpu.pc!=0x5111 && i<20;i++)
+  CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&slot,&cycles) && cycles);
+ CHECK(cpu.pc==0x5111);
+ for(unsigned i=0;cpu.pc!=0x4628 && i<20;i++)
+  CHECK(theron_v1_native_pose_target_step(&bus,&cpu,false,&slot,&cycles) && cycles);
+ CHECK(cpu.pc==0x4628 && cpu.a==1 && cpu.sp==0xed);
+
+
+
+
+
+
+
  ok=true;
 done:
  if(f) fclose(f);

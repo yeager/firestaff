@@ -31,6 +31,9 @@ class NativePreTii(unittest.TestCase):
                        (logs / "mednafen.log").read_text())
                 subprocess.run([os.environ["THERON_MOTION_NATIVE_PROBE"], "--snapshot",
                                 str(snapshot), code.hex()], check=True)
+                subprocess.run([os.environ["THERON_MOTION_NATIVE_PROBE"], "--snapshot-track",
+                                str(snapshot), os.environ["FIRESTAFF_THERON_TRACK02_JP_ISO"]],
+                               check=True)
 
 
 if __name__ == "__main__":
