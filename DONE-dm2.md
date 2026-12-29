@@ -5397,3 +5397,9 @@ item and checks the resulting transition timers. Unmatched searches remain
 fail-closed because the source hand-container mode global is still unowned.
 The isolated planner tests both resolved results. Natural encounters and
 hand-container mode parity remain open.
+
+For a closed champion panel with no detached chest, the floor query now
+resolves an absent item after a complete bounded inventory search.
+The DOS fixture checks this negative result against the live party and
+retains the unknown-mode result for other callers. Active hand-container
+mode remains unresolved when no match is found.

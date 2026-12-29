@@ -18750,7 +18750,7 @@ static int dm2_runtime_shop_tile_has_item(
 }
 
 static int dm2_runtime_shop_party_has_item(
-    DM2_V1_RuntimeState *rt, uint16_t distinctive)
+    DM2_V1_RuntimeState *rt, uint16_t distinctive, int no_hand_containers)
 {
     if (!rt || !rt->source_party_valid || !rt->record_pools_valid ||
         rt->source_party.heros_in_party < 0 ||
@@ -18780,15 +18780,16 @@ static int dm2_runtime_shop_party_has_item(
         if (!dm2_runtime_shop_item_distinctive_type(
                 rt, object, &found_type)) return -1;
         if (found_type == distinctive) return 1;
-        if (dm2_v1_record_handle_pool((int16_t)object) == 9)
-            return dm2_runtime_shop_container_has_item(
+        if (dm2_v1_record_handle_pool((int16_t)object) == 9) {
+            int nested = dm2_runtime_shop_container_has_item(
                 rt, object, distinctive, 0u);
+            if (nested != 0) return nested;
+        }
     }
-    /* SkWinCore.cpp::_2fcf_16ff gates the eight hand containers on the
-     * separate ddat.v1d67bc global. party.curactmode is only a 0/1 hand
-     * selector and cannot stand in for that mode. Until the runtime owns
-     * v1d67bc, an otherwise-unmatched subtype-filtered item is unresolved. */
-    return -1;
+    /* SKULLWIN/c_querydb.cpp:4323 checks hand containers only in mode 5.
+     * With the champion panel closed and no detached chest, that mode is
+     * inactive. Other callers must leave the unresolved mode unknown. */
+    return no_hand_containers ? 0 : -1;
 }
 
 static int dm2_runtime_shop_stock_is_eligible(
@@ -18825,7 +18826,7 @@ static int dm2_runtime_shop_stock_is_eligible(
         if (on_tile < 0) return -1;
     }
     if ((subtype_word & 0x1000u) != 0u && !on_tile) {
-        in_party = dm2_runtime_shop_party_has_item(context->runtime, item);
+        in_party = dm2_runtime_shop_party_has_item(context->runtime, item, 0);
         if (in_party <= 0) return in_party;
     }
     return 1;
@@ -35635,7 +35636,10 @@ static int dm2_runtime_plan_party_floor(
         int inventory_match = -1;
         if (dm2_actu_type_for_pool(sensors[i], &rt->record_pools) == 8) {
             unsigned itemtype = dm2_actu_w2_for_pool(sensors[i], &rt->record_pools) >> 7;
-            inventory_match = dm2_runtime_shop_party_has_item(rt, (uint16_t)itemtype);
+            int no_hand_containers = rt->source_party.curacthero == 0 &&
+                                     !rt->open_chest_valid;
+            inventory_match = dm2_runtime_shop_party_has_item(
+                rt, (uint16_t)itemtype, no_hand_containers);
         }
         if (!dm2_v1_plan_party_floor_sensor(sensors[i],
                 rt->record_pools.source_words_big_endian, arriving,
@@ -36166,6 +36170,27 @@ int dm2_v1_runtime_test_interface_fixture(int place)
 
 /* Append private DB3 records to the two interface markers created by
  * fixture(2). The retail media and original record pools remain unchanged. */
+/* Verify the closed-panel inventory predicate against the live party.
+ * The test restores the selected champion before returning. */
+int dm2_v1_runtime_test_floor_inventory_absent(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int16_t selected = rt->source_party.curacthero;
+    int result = 0;
+    if (!rt->source_party_valid || rt->open_chest_valid) return 0;
+    rt->source_party.curacthero = 0;
+    for (unsigned type = 0; type <= 511u; ++type) {
+        int known = rt->source_party.curacthero == 0 && !rt->open_chest_valid;
+        if (dm2_runtime_shop_party_has_item(rt, (uint16_t)type, known) == 0 &&
+            dm2_runtime_shop_party_has_item(rt, (uint16_t)type, 0) == -1) {
+            result = 1;
+            break;
+        }
+    }
+    rt->source_party.curacthero = selected;
+    return result;
+}
+
 int dm2_v1_runtime_test_interface_sensors(int require_sound)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
