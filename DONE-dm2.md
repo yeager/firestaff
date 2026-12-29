@@ -5620,3 +5620,8 @@ focused tests pass. Matched moving-view lighting remains unverified.
 The resumed flags-3 class-1 summary now reads actuator and text chains
 from the live pool. The media test compares both summary types against
 mounted receipts and checks rejection of a broken link.
+
+Class-3/4 lighting summaries now resolve adjacent side roots from the
+resumed map and validate their live record chains. The FM Towns test
+compares all admitted directions with mounted receipts. A DOS resume
+fixture checks a redirected side against the saved adjacent root.

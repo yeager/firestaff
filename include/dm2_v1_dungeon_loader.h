@@ -1895,6 +1895,10 @@ int dm2_v1_c_light_class1_flags3_pool_receipt(
     const DM2_V1_DungeonData *d, const struct DM2_V1_RecordPoolSet *pools,
     const DM2_V1_AssetLoader *loader, int level, int x, int y,
     int raw, int first, uint32_t tick, DM2_V1_CLightStoneRoomReceipt *out);
+int dm2_v1_c_light_class34_pool_receipt(
+    const DM2_V1_DungeonData *d, const struct DM2_V1_RecordPoolSet *pools,
+    int level, int x, int y, int raw, int first, int direction,
+    int adjacent_raw, int adjacent_first, DM2_V1_CLightStoneRoomReceipt *out);
 int dm2_v1_c_light_stone_room_pool_receipt(
     const DM2_V1_DungeonData *d, const struct DM2_V1_RecordPoolSet *pools,
     const DM2_V1_AssetLoader *loader, int level, int x, int y,

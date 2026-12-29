@@ -620,6 +620,41 @@ static void test_mode7_flags4_original_media(void)
     }
     memset(&pools, 0, sizeof(pools));
     assert(dm2_v1_record_pool_set_init_from_dungeon(&pools, &dungeon));
+    {
+        static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+        unsigned matched = 0u, redirected = 0u;
+        for (int map = 0; map < dungeon.level_count; ++map)
+        for (int x = 0; x < dungeon.level_widths[map]; ++x)
+        for (int y = 0; y < dungeon.level_heights[map]; ++y) {
+            int raw = dm2_v1_dungeon_get_tile_raw(&dungeon, map, x, y);
+            int first = dm2_v1_dungeon_get_first_thing(&dungeon, map, x, y);
+            if ((raw >> 5) != 3 && (raw >> 5) != 4) continue;
+            for (int dir = 0; dir < 4; ++dir) {
+                DM2_V1_CLightStoneRoomReceipt mounted, pooled;
+                int ar = -1, af = -1;
+                int redirect = (raw >> 5) == 4 && ((raw >> 3) & 1) != (dir & 1);
+                if (!dm2_v1_dungeon_c_light_class34_receipt(
+                        &dungeon, map, x, y, dir, &mounted)) continue;
+                if (redirect) {
+                    int side = (dir + 1) & 3;
+                    ar = dm2_v1_dungeon_get_tile_raw(
+                        &dungeon, map, x + dx[side], y + dy[side]);
+                    af = dm2_v1_dungeon_get_first_thing(
+                        &dungeon, map, x + dx[side], y + dy[side]);
+                }
+                assert(dm2_v1_c_light_class34_pool_receipt(
+                    &dungeon, &pools, map, x, y, raw, first, dir, ar, af, &pooled));
+                assert(memcmp(&mounted, &pooled, sizeof(pooled)) == 0);
+                if (redirect) {
+                    assert(!dm2_v1_c_light_class34_pool_receipt(
+                        &dungeon, &pools, map, x, y, raw, first, dir, -1, -1, &pooled));
+                    ++redirected;
+                }
+                ++matched;
+            }
+        }
+        assert(matched && redirected);
+    }
     test_light_identity_original_media(&dungeon, &pools, &graphics);
     {
         DM2_V1_FirstCreatureReceipt door;
