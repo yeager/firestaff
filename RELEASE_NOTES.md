@@ -3,6 +3,9 @@
 - CSB Modern fits the front D1 up stair and its timber rails to the
   original F31 view.
 
+- CSB Modern adds source-fitted rails and stair bands to front D2/D3
+  up views.
+
 - CSB Modern improves intermediate-depth front and side wall lighting.
 
 - CSB preserves the centered stone golem's club drop when it crosses

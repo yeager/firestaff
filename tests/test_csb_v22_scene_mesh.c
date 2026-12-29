@@ -302,28 +302,36 @@ int main(void)
     }
     /* F31 C809/G113 fits six front D1C risers and two wall rails. */
     {
-        int stair = -1, farther = -1;
+        int stair = -1, farther = -1, distant = -1;
         for (int i = 0; i < CSB_V22_SCENE_SNAPSHOT_CELLS; ++i) {
             snapshot.cells[i].square_type = 1;
             snapshot.cells[i].raw_square = 0x20;
             if (snapshot.cells[i].local.lateral == 0) {
                 if (snapshot.cells[i].local.depth == 1) stair = i;
                 if (snapshot.cells[i].local.depth == 2) farther = i;
+                if (snapshot.cells[i].local.depth == 3) distant = i;
             }
         }
-        assert(stair >= 0 && farther >= 0);
+        assert(stair >= 0 && farther >= 0 && distant >= 0);
         snapshot.party_direction = 2;
         snapshot.cells[stair].square_type = 3;
         snapshot.cells[stair].raw_square = 0x6c;
         snapshot.cells[farther].square_type = 3;
         snapshot.cells[farther].raw_square = 0x6c;
+        snapshot.cells[distant].square_type = 3;
+        snapshot.cells[distant].raw_square = 0x6c;
         assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
         check_winding(&mesh);
-        int treads = 0, risers = 0, rails = 0, ceilings = 0, far_steps = 0;
+        int treads = 0, risers = 0, rails = 0, ceilings = 0;
+        int far_steps[2] = {0}, far_risers[2] = {0}, far_rails[2] = {0};
         for (int q = 0; q < mesh.quad_count; ++q) {
             const CSB_V22_MeshQuad *quad = &mesh.quads[q];
-            if (quad->source_square == farther)
-                far_steps += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+            if (quad->source_square == farther || quad->source_square == distant) {
+                int view = quad->source_square == distant;
+                far_steps[view] += quad->surface == CSB_V22_MESH_STAIR_TREAD;
+                far_risers[view] += quad->surface == CSB_V22_MESH_STAIR_RISER;
+                far_rails[view] += quad->surface == CSB_V22_MESH_STAIR_TIMBER;
+            }
             if (quad->source_square != stair) continue;
             treads += quad->surface == CSB_V22_MESH_STAIR_TREAD;
             risers += quad->surface == CSB_V22_MESH_STAIR_RISER;
@@ -341,7 +349,8 @@ int main(void)
             }
         }
         assert(treads == 7 && risers == 7 && rails == 12 && ceilings == 2);
-        assert(far_steps == 4);
+        for (int view = 0; view < 2; ++view)
+            assert(far_steps[view] == 7 && far_risers[view] == 6 && far_rails[view] == 12);
     }
     /* F31 C822/G120 is a painted front D1C down stair with timber rails.
      * Only that view gets the projection fit; other stair views stay intact. */

@@ -10741,6 +10741,13 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
             set_tests_properties(csb_tsugaru_stair_front_up_d1_fixture_original PROPERTIES
                 SKIP_RETURN_CODE 77)
+            foreach(_distance IN ITEMS 2 3)
+                add_test(NAME csb_tsugaru_stair_front_up_d${_distance}_fixture_original
+                    COMMAND csb_tsugaru_pose_fixture --check-stair-front-up-d${_distance}
+                        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT")
+                set_tests_properties(csb_tsugaru_stair_front_up_d${_distance}_fixture_original
+                    PROPERTIES SKIP_RETURN_CODE 77)
+            endforeach()
             foreach(_side IN ITEMS left right)
                 add_test(NAME csb_tsugaru_stair_side_${_side}_fixture_original
                     COMMAND csb_tsugaru_pose_fixture --check-stair-side-${_side}

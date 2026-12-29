@@ -23299,3 +23299,19 @@ software GL and 151.1 on AMD. The normal-filter GL test checks the
 near, middle, distant and dark-light limits. Original E/J mini tests
 pass on AMD and software GL. The remaining middle-floor deficit,
 texture alignment, shadows and natural movement are unverified.
+
+## CSB Modern distant front up stairs
+
+ReDMCSB DUNVIEW.C F0121/F0118 select C03/C01 for the front D2/D3 up
+views. Controlled F31E Tsugaru captures matched all 5,145 and 2,580
+non-background G111/G109 pixels at native offsets (62,20) and (78,25).
+Modern now fits the six visible stair bands and timber rails in both
+cells. The D3 rail follows the slight horizontal offset in the painting.
+
+Local mesh tests check winding, UVs and simultaneous D1/D2/D3 cells.
+Original F31E/J GL tests decode the source graphics and compare rail
+regions at standard and 32:9 widths. On AMD, D2 matched 177/182 and
+176/181 samples, and D3 matched 59/65 and 60/60 at standard width
+within a five-pixel search radius. The test checks colour-region
+proximity, with texture and lighting remaining approximate. Natural
+stair transitions and upper-level continuity remain unverified.

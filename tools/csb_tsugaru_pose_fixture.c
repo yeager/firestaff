@@ -53,6 +53,8 @@ static FixturePose fixture_pose(int scene, int japanese)
     if (scene == 9) return (FixturePose){30, 21, 0, 1};
     if (scene == 10) return (FixturePose){11, 28, 1, 1};
     if (scene == 11) return (FixturePose){12, 28, 2, 1};
+    if (scene == 12) return (FixturePose){12, 27, 2, 1};
+    if (scene == 13) return (FixturePose){12, 26, 2, 1};
     return japanese ? (FixturePose){3, 18, 1, 9} : (FixturePose){6, 19, 0, 9};
 }
 
@@ -120,7 +122,11 @@ int main(int argc, char **argv)
 {
     uint8_t mini[MAX_MINI_BYTES], header[HEADER_BYTES], encoded[HEADER_BYTES];
     uint16_t random_words[REDMCSB_F7062_RANDOM_WORDS];
-    int scene = argc > 1 && (!strcmp(argv[1], "--stair-front-up-d1") ||
+    int scene = argc > 1 && (!strcmp(argv[1], "--stair-front-up-d3") ||
+                              !strcmp(argv[1], "--check-stair-front-up-d3")) ? 13 :
+                argc > 1 && (!strcmp(argv[1], "--stair-front-up-d2") ||
+                              !strcmp(argv[1], "--check-stair-front-up-d2")) ? 12 :
+                argc > 1 && (!strcmp(argv[1], "--stair-front-up-d1") ||
                               !strcmp(argv[1], "--check-stair-front-up-d1")) ? 11 :
                 argc > 1 && (!strcmp(argv[1], "--stair-side-up-right") ||
                               !strcmp(argv[1], "--check-stair-side-up-right")) ? 10 :
@@ -142,7 +148,9 @@ int main(int argc, char **argv)
                               !strcmp(argv[1], "--check-slime")) ? 1 :
                 argc > 1 && (!strcmp(argv[1], "--stair") ||
                               !strcmp(argv[1], "--check-stair")) ? 2 : 0;
-    int check_only = argc > 1 && (!strcmp(argv[1], "--check-stair-front-up-d1") ||
+    int check_only = argc > 1 && (!strcmp(argv[1], "--check-stair-front-up-d2") ||
+                                  !strcmp(argv[1], "--check-stair-front-up-d3") ||
+                                  !strcmp(argv[1], "--check-stair-front-up-d1") ||
                                   !strcmp(argv[1], "--check") ||
                                   !strcmp(argv[1], "--check-slime") ||
                                   !strcmp(argv[1], "--check-stair") ||
@@ -158,11 +166,13 @@ int main(int argc, char **argv)
         fprintf(stderr, "Usage: %s [--slime|--stair|--stair-d2|--stair-d3|"
                         "--stair-side-right|--stair-side-left|"
                         "--stair-side-d2-right|--stair-side-d2-left|"
-                        "--stair-side-up-right|--stair-side-up-left|--stair-front-up-d1] MINI.DAT new-save | "
+                        "--stair-side-up-right|--stair-side-up-left|--stair-front-up-d1|"
+                        "--stair-front-up-d2|--stair-front-up-d3] MINI.DAT new-save | "
                         "--check[-slime|-stair|-stair-d2|-stair-d3|"
                         "-stair-side-right|-stair-side-left|"
                         "-stair-side-d2-right|-stair-side-d2-left|"
-                        "-stair-side-up-right|-stair-side-up-left|-stair-front-up-d1] MINI.DAT\n", argv[0]);
+                        "-stair-side-up-right|-stair-side-up-left|-stair-front-up-d1|"
+                        "-stair-front-up-d2|-stair-front-up-d3] MINI.DAT\n", argv[0]);
         return 1;
     }
     const char *input = check_only || scene ? argv[2] : argv[1];

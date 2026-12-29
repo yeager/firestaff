@@ -229,6 +229,61 @@ static void add_up_front_d1(CSB_V22_SceneMesh *mesh, int square)
     }
 }
 
+/* F31 C03/C01 select the D2C/D3C up-stair paintings G111/G109.
+ * Their projected bands are narrower and darker than G113. Keep the
+ * fitted steps inside the corresponding cell and retain its ceiling. */
+static void add_up_front_distant(CSB_V22_SceneMesh *mesh, int square, int distance)
+{
+    static const float z[2][7] = {
+        {-1.87f,-1.97f,-2.07f,-2.17f,-2.27f,-2.38f,-2.49f},
+        {-3.10f,-3.18f,-3.26f,-3.34f,-3.41f,-3.46f,-3.49f}
+    };
+    static const float row[2][6] = {
+        {72,62,53,46,37,29}, {65,60,55,49,43,35}
+    };
+    const float up[3] = {0,1,0}, front[3] = {0,0,1};
+    int view = distance - 2;
+    float near_z = 0.5f - (float)distance, p[16], height = 0;
+    const float threshold[4][3] = {
+        {-0.5f,0,near_z},{0.5f,0,near_z},
+        {0.5f,0,z[view][0]},{-0.5f,0,z[view][0]}
+    };
+    csb_v22_source_projection(224, 136, p);
+    add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, threshold);
+    map_last_floor_piece(mesh, -0.5f, near_z);
+    for (int step = 0; step < 6; ++step) {
+        float z0 = z[view][step], z1 = z[view][step+1];
+        float w = p[15] + z0*p[11];
+        float h = ((1.0f - row[view][step]/68.0f)*w - p[13] - z0*p[9])/p[5];
+        const float riser[4][3] = {
+            {-0.5f,height,z0},{0.5f,height,z0},{0.5f,h,z0},{-0.5f,h,z0}
+        };
+        const float tread[4][3] = {
+            {-0.5f,h,z0},{0.5f,h,z0},{0.5f,h,z1},{-0.5f,h,z1}
+        };
+        add_quad(mesh, square, CSB_V22_MESH_STAIR_RISER, front, riser);
+        map_last_stair_riser(mesh, 1.0f);
+        add_quad(mesh, square, CSB_V22_MESH_STAIR_TREAD, up, tread);
+        map_last_floor_piece(mesh, -0.5f, near_z);
+        height = h;
+    }
+    for (int side = -1; side <= 1; side += 2) {
+        const float start[3] = {
+            side*(view ? 0.396f : 0.44f) - (view ? 0.018f : 0.0f),
+            view ? 0.32f : 0.30f,
+            view ? -2.55f : -1.55f
+        };
+        const float end[3] = {
+            side*(view ? 0.393f : 0.377f) - (view ? 0.024f : 0.0f),
+            view ? 0.909f : 1.069f,
+            z[view][6]
+        };
+        float scale = view ? 0.65f : 0.72f;
+        add_stair_timber(mesh, square, start, end,
+                         0.026f*scale, 0.025f*scale, 0);
+    }
+}
+
 /* DUNVIEW.C F0124:7753-7780, F0121:7260-7285 and F0118:6668-6693
  * select C822/G120, C819/G118 and C816/G116 for front D1C/D2C/D3C
  * down stairs. The F31 paintings include
@@ -787,6 +842,10 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
             } else if (!side && sign > 0 && cell->local.depth == 1 &&
                        cell->local.lateral == 0) {
                 add_up_front_d1(next, square);
+            } else if (!side && sign > 0 &&
+                       (cell->local.depth == 2 || cell->local.depth == 3) &&
+                       cell->local.lateral == 0) {
+                add_up_front_distant(next, square, cell->local.depth);
             } else if (side &&
                        (cell->local.depth == 1 || cell->local.depth == 2) &&
                        (cell->local.lateral == -1 || cell->local.lateral == 1)) {

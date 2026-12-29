@@ -5630,9 +5630,8 @@ unverified.
 
 ## CSB Modern front up stair follow-up
 
-Review the D1 upper opening and rail joints during a natural stair
-transition. Capture matching D2C and D3C front-up views before fitting
-their geometry to G111 and G109.
+Review the D1 upper opening and D1/D2/D3 rail joints during a natural
+stair transition. The distant paintings remain an approximate fit.
 
 ## CSB Modern intermediate wall illumination review
 
