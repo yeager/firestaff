@@ -48,7 +48,7 @@ for each score in the assessment files.
 
 ## Assessments
 
-This report covers 27 creature meshes and 84 static object imports. 111 assessments have no pending criteria. 0 have earned 100 points.
+This report covers 27 creature meshes and 85 static object imports. 112 assessments have no pending criteria. 0 have earned 100 points.
 The [object inventory](modern-object-quality.md) lists unmodeled source
 identities and procedural scene paths outside the import catalogue.
 
@@ -153,6 +153,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-40-display Hellion | object | 12 | 9 | 8 | 8 | 8 | 10 | 3 | 58 |
 | object-10-40-floor Red pendant | object | 12 | 9 | 8 | 8 | 10 | 11 | 4 | 62 |
 | object-10-41-display Pendant Feral | object | 12 | 9 | 8 | 8 | 9 | 11 | 3 | 60 |
+| object-10-42-display Blue magic box, display | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-42-floor Blue magic box | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-10-43-display Green magic box, display | object | 12 | 9 | 8 | 8 | 11 | 8 | 4 | 60 |
 | object-10-43-floor Green magic box, floor | object | 12 | 9 | 8 | 8 | 11 | 12 | 4 | 64 |
