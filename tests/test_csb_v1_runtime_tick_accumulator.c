@@ -32286,8 +32286,137 @@ cleanup:
     return failed;
 }
 
+/* F0267 reaches a map excluding C18. F0188/F0186 must drop the
+ * centered armour's six mandatory cursed items on the destination map. */
+static int test_original_f0267_armour(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    uint8_t *bytes;
+    uint32_t hash = UINT32_C(2166136261);
+    long size;
+    int failed = 0;
+    if (!file) return 77;
+    if (fseek(file, 0, SEEK_END) ||
+        ((size = ftell(file)) != 42776 && size != 43208) ||
+        fseek(file, 0, SEEK_SET)) { fclose(file); return 1; }
+    bytes = malloc((size_t)size);
+    if (!bytes || fread(bytes, 1, (size_t)size, file) != (size_t)size) {
+        free(bytes); fclose(file); return 1;
+    }
+    fclose(file);
+    for (long i = 0; i < size; ++i) hash = (hash ^ bytes[i]) * UINT32_C(16777619);
+    if (hash != (size == 42776 ? UINT32_C(0x494999c9) : UINT32_C(0x284799d1))) {
+        free(bytes); return 1;
+    }
+    for (int scenario = 0; scenario < 5; ++scenario) {
+        CSB_V1_DungeonData d = {0};
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_F0175GroupThingReceiptPc34 group;
+        CSB_V1_F0252F0266GroupMoveTransactionReceiptPc34 receipt;
+        struct DM1_DispatchRecord_V1 move = {0};
+        struct DM1_Event_V1 event = {0};
+        uint32_t seed = 6, expected = seed;
+        int initialized = 0, ok = 0, before = 0, after = 0;
+        if (csb_v1_dungeon_load_source_bytes(&d, bytes + 10092, (int)size - 10092) ||
+            csb_v1_dungeon_initialize_new_game_sft_pc34(&d) ||
+            csb_v1_dungeon_initialize_new_game_things_pc34(&d)) goto cleanup;
+        csb_v1_dungeon_set_current(&d);
+        csb_v1_dungeon_set_current_level(0);
+        if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(&d, 8, 2, 17, &group) ||
+            d.raw_data[group.group_record_offset + 4] != 18 ||
+            d.raw_data[group.group_record_offset + 5] != 0xff ||
+            (test_get_le16(d.raw_data, group.group_record_offset + 14) & 0x60u) ||
+            test_get_le16(d.raw_data, group.group_record_offset + 2) != THING_ENDOFLIST ||
+            csb_dungeon_move_thing_between_levels_default(
+                group.group_thing, 8, 2, 17, 7, 2, 6)) goto cleanup;
+        if (scenario == 1 || scenario == 4) {
+            /* Exhaust either pool without reclaiming a live record. */
+            for (unsigned index = 0; index < 1024; ++index) {
+                const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                    &d, (uint16_t)(((scenario == 1 ? 6u : 5u) << 10) | index), NULL, NULL, NULL);
+                if (!r) break;
+                if (test_get_le16(r, 0) == THING_NONE)
+                    test_put_le16((uint8_t *)r, 0, THING_ENDOFLIST);
+            }
+        } else if (scenario == 2) {
+            d.raw_data[group.group_record_offset + 5] = 0;
+        } else if (scenario == 3) {
+            int column = 25;
+            for (int level = 0; level < 6; ++level) column += d.level_widths[level];
+            test_put_le16(d.raw_data, 44 + d.level_count * 16 + column * 2,
+                          (uint16_t)d.square_first_thing_count);
+        }
+        csb_v1_runtime_init(&p, NULL); initialized = 1;
+        p.dungeon_handle = &d; p.current_level = 1;
+        p.variant_id = size == 42776 ? CSB_V1_VARIANT_FMTOWNS_EN : CSB_V1_VARIANT_FMTOWNS_JA;
+        p.party_x = 2; p.party_y = 2; p.game_time = 100;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = seed;
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.map_time = DM1_MAP_TIME_MAKE(7, 110);
+        event.b_mapX = 2; event.b_mapY = 6;
+        move.eventType = DM1_EVENT_MOVE_GROUP_SILENT;
+        move.mapIndex = 7; move.mapX = 2; move.mapY = 7;
+        move.cell = group.group_thing & 255; move.effect = group.group_thing >> 8;
+        for (unsigned index = 0; index < 1024; ++index) {
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                &d, (uint16_t)((5u << 10) | index), NULL, NULL, NULL);
+            if (!r) break;
+            if (test_get_le16(r, 0) == THING_NONE) ++before;
+        }
+        if (csb_v1_runtime_add_timeline_event(&p, &event) < 0 ||
+            !csb_v1_runtime_f0252_f0266_group_move_transaction_pc34(&p, &move, &receipt) ||
+            !receipt.committed) goto cleanup;
+        for (unsigned index = 0; index < 1024; ++index) {
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                &d, (uint16_t)((5u << 10) | index), NULL, NULL, NULL);
+            if (!r) break;
+            if (test_get_le16(r, 0) == THING_NONE) ++after;
+        }
+        if (scenario == 0) {
+            static const int types[6] = {6, 6, 6, 5, 6, 5};
+            static const unsigned items[6] = {41, 40, 39, 10, 38, 10};
+            int next = csb_v1_dungeon_get_first_thing(&d, 6, 25, 16);
+            ok = receipt.group_destroyed_by_consequence && before - after == 2 &&
+                test_get_le16(d.raw_data, group.group_record_offset) == THING_NONE &&
+                p.timeline_queue.eventCount == 0;
+            for (int item = 0; item < 6; ++item) {
+                int kind = -1;
+                unsigned cell = (unsigned)test_source_random(&expected, 4);
+                const uint8_t *r = next < 0 || next == THING_ENDOFLIST ? NULL :
+                    csb_v1_dungeon_get_thing_record(&d, (uint16_t)next, &kind, NULL, NULL);
+                if (!r || kind != types[item] || ((unsigned)next >> 14) != cell ||
+                    (test_get_le16(r, 2) & 0x17fu) != (items[item] | 0x100u)) {
+                    ok = 0;
+                    break;
+                }
+                next = test_get_le16(r, 0);
+            }
+            ok = ok && next == THING_ENDOFLIST && p.csbwin_random_seed == expected;
+        } else {
+            int tele = csb_v1_dungeon_get_first_thing(&d, 7, 2, 7);
+            ok = before == after && !receipt.group_destroyed_by_consequence && tele >= 0 &&
+                csb_v1_dungeon_f0159_get_next_thing_pc34(&d, (uint16_t)tele) == group.group_thing &&
+                test_get_le16(d.raw_data, group.group_record_offset) != THING_NONE &&
+                p.csbwin_random_seed == seed && p.timeline_queue.eventCount == 1;
+        }
+cleanup:
+        if (initialized) { p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); }
+        csb_v1_dungeon_set_current(NULL);
+        csb_v1_dungeon_free(&d);
+        if (!ok) {
+            fprintf(stderr, "F0267 centered armour case %d failed (%ld bytes)\n", scenario, size);
+            failed = 1;
+        }
+    }
+    free(bytes);
+    if (!failed) puts("F0267 original centered armour cursed drops and guarded rollback passed.");
+    return failed;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-f0267-armour") == 0)
+        return test_original_f0267_armour(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-skeleton") == 0)
         return test_original_f0267_skeleton(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-f0267-stone-golem") == 0)

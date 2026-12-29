@@ -5655,3 +5655,9 @@ Natural timing and exhausted-pool reclamation remain unverified.
 Other skeleton layouts, combined fixed and carried possessions, and
 natural excluded-map timing remain unverified. Exhausted-pool
 reclamation is outside the bounded path.
+
+## CSB F0267 animated armour follow-up
+
+Verify noncentered or multiple C18 groups and combined fixed and carried
+possessions. Natural excluded-map timing and exhausted-pool reclamation
+remain outside the bounded path.

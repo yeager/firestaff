@@ -23367,3 +23367,12 @@ The original F31E/J GL test checks the mirrored timber regions at
 standard and 32:9 widths. The mesh test checks winding and the occupied
 floor. The rendered wood and stone remain approximate, and natural
 entry and exit timing still need review.
+
+## CSB F0267 centered animated armour
+
+A single centered C18 with an empty Slot now drops F0186/G0248's
+four cursed armour pieces and two cursed swords on an excluded-map hop.
+Both pools are preflighted. Original F31E/J MINI tests pass for item
+order, curse bits, cells, RNG, event retirement and guarded failures.
+The previous runtime fails both focused checks. The full local
+accumulator passes. Natural timing and other layouts remain unverified.

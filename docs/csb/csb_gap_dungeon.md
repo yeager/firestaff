@@ -107,3 +107,12 @@ map 6. It verifies both linked items, their random cells and RNG state,
 and event retirement. An exhausted shield pool, invalid cell layout and
 late destination insertion failure preserve the group and RNG. Other
 skeleton layouts and carried possessions remain unverified.
+
+F0186/G0248 specifies four armour pieces and two swords for C18,
+all cursed. The bounded F0267 path now accepts one centered C18 with
+an empty Slot and at least two free C05 and four free C06 records.
+The original F31E/J MINI test moves the map-8 group at (2,17) to the
+map-7 C01 leading to map 6. It verifies all six linked items in source
+order, curse bits, random cells, RNG and event retirement. Exhausting
+either pool, an invalid cell layout and late insertion failure preserve
+the group and RNG. Other layouts and carried possessions remain open.
