@@ -97,14 +97,20 @@ int main(void)
             &dungeon, &pools, &loader) && dungeon && pools && loader);
         for (int xx = 1; xx < dungeon->level_widths[3] - 1 && !sensor; ++xx)
             for (int yy = 1; yy < dungeon->level_heights[3] - 1; ++yy) {
-                int root = dm2_v1_dungeon_get_first_thing(dungeon, 3, xx, yy);
+                uint16_t root, north, south;
+                const DM2_V1_SksaveMapOwner *owner = &candidate->sksave_map_owner;
+                size_t base = owner->map_tile_offsets[3] +
+                    (size_t)xx * dungeon->level_heights[3];
                 int16_t next;
-                if (root < 0 || dm2_v1_record_handle_pool((int16_t)root) != 3 ||
-                    dm2_v1_dungeon_get_square_type(dungeon, 3, xx, yy) != 1 ||
-                    dm2_v1_dungeon_get_square_type(dungeon, 3, xx, yy-1) != 1 ||
-                    dm2_v1_dungeon_get_square_type(dungeon, 3, xx, yy+1) != 1 ||
-                    dm2_v1_dungeon_get_first_thing(dungeon, 3, xx, yy-1) >= 0 ||
-                    dm2_v1_dungeon_get_first_thing(dungeon, 3, xx, yy+1) >= 0 ||
+                if (base + (size_t)yy + 1 >= owner->map_tiles_size ||
+                    !dm2_v1_sksave_map_owner_tile_record_link(owner, 3, xx, yy, &root) ||
+                    !dm2_v1_sksave_map_owner_tile_record_link(owner, 3, xx, yy-1, &north) ||
+                    !dm2_v1_sksave_map_owner_tile_record_link(owner, 3, xx, yy+1, &south) ||
+                    dm2_v1_record_handle_pool((int16_t)root) != 3 ||
+                    (owner->map_tiles[base + yy] >> 5) != 1 ||
+                    (owner->map_tiles[base + yy-1] >> 5) != 1 ||
+                    (owner->map_tiles[base + yy+1] >> 5) != 1 ||
+                    north != 0xfffeu || south != 0xfffeu ||
                     !dm2_v1_record_pool_next_link(pools, (int16_t)root, &next) ||
                     (uint16_t)next != 0xfffeu) continue;
                 sensor = dm2_v1_record_pool_address_mut(
@@ -143,7 +149,7 @@ int main(void)
         }
         /* Unsupported sensor types must reject the entire move without
          * changing the party or the timer queue. */
-        sensor[2] = (uint8_t)((sensor[2] & 0x80u) | 3u);
+        sensor[2] = (uint8_t)((sensor[2] & 0x80u) | 9u);
         dm2_v1_runtime_set_position(3, sx, sy + 1, 0);
         size_t n_before = dm2_v1_runtime_copy_source_timers(
             before, before_ids, DM2_V1_SOURCE_TIMER_MAX);

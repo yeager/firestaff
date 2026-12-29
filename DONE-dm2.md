@@ -5564,3 +5564,5 @@ fixture checks every active saved target word and confirms the party remains
 in place. A separate seeded saved-map fixture verifies subtype-16 movement
 between plain floors on different maps. Floor planning reads saved tile links
 and tile values. Natural command selection and additional interactions remain open.
+The resumed step fixture now seeds the saved DB3 owner and checks rejection
+of an unsupported sensor type after verifying arrival and departure timers.
