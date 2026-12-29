@@ -1275,6 +1275,59 @@ done:
     return ok;
 }
 
+/* Original F31 geometry and atlas. Reusing the same CPU pointer with changed
+ * bytes must update the GPU, and returning to the original material must
+ * reproduce the initial frame. Compare against a separately created renderer
+ * so both the changed detail and changed environment are covered. */
+static int check_material_reuse(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_DrawPacket *scene, const uint8_t *albedo, const uint8_t *detail,
+    const float *environment, const float projection[16], int w, int h,
+    uint8_t *original, uint8_t *updated)
+{
+    CSB_V22_GLRenderer fresh={0};
+    size_t bytes=(size_t)w*h*4u;
+    uint8_t *changed=malloc(CSB_V22_F31_ATLAS_RGBA_BYTES), *reference=malloc(bytes);
+    float alternate[CSB_V22_ENV_FLOATS];
+    int ok=0;
+    if (!changed || !reference) goto done;
+    memcpy(changed,detail,CSB_V22_F31_ATLAS_RGBA_BYTES);
+    for (size_t i=0;i<CSB_V22_F31_ATLAS_RGBA_BYTES;i+=4) {
+        changed[i]=255u-changed[i];
+        changed[i+1]=255u-changed[i+1];
+    }
+    for (size_t i=0;i<CSB_V22_ENV_FLOATS;++i) alternate[i]=environment[i]*1.7f;
+    if (!csb_v22_gl_renderer_draw(renderer,scene,projection,original,bytes,w*4) ||
+        !csb_v22_gl_renderer_update_materials(renderer,albedo,CSB_V22_F31_ATLAS_RGBA_BYTES,
+            changed,CSB_V22_F31_ATLAS_RGBA_BYTES,environment,CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(renderer,scene,projection,updated,bytes,w*4) ||
+        !memcmp(original,updated,bytes) ||
+        !csb_v22_gl_renderer_create(&fresh,w,h,albedo,CSB_V22_F31_ATLAS_RGBA_BYTES,
+            changed,CSB_V22_F31_ATLAS_RGBA_BYTES,environment,CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(&fresh,scene,projection,reference,bytes,w*4) ||
+        memcmp(updated,reference,bytes)) goto done;
+    csb_v22_gl_renderer_destroy(&fresh);
+    /* Change the contents behind the same pointer before updating again. */
+    memcpy(changed,detail,CSB_V22_F31_ATLAS_RGBA_BYTES);
+    if (!csb_v22_gl_renderer_update_materials(renderer,albedo,CSB_V22_F31_ATLAS_RGBA_BYTES,
+            changed,CSB_V22_F31_ATLAS_RGBA_BYTES,alternate,CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(renderer,scene,projection,updated,bytes,w*4) ||
+        !csb_v22_gl_renderer_create(&fresh,w,h,albedo,CSB_V22_F31_ATLAS_RGBA_BYTES,
+            changed,CSB_V22_F31_ATLAS_RGBA_BYTES,alternate,CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(&fresh,scene,projection,reference,bytes,w*4) ||
+        memcmp(updated,reference,bytes)) goto done;
+    csb_v22_gl_renderer_destroy(&fresh);
+    if (!csb_v22_gl_renderer_update_materials(renderer,albedo,CSB_V22_F31_ATLAS_RGBA_BYTES,
+            detail,CSB_V22_F31_ATLAS_RGBA_BYTES,environment,CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(renderer,scene,projection,updated,bytes,w*4) ||
+        memcmp(original,updated,bytes)) goto done;
+    puts("F31 material reuse: changed detail/environment match fresh; original exact");
+    ok=1;
+done:
+    csb_v22_gl_renderer_destroy(&fresh);
+    free(changed); free(reference);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     enum { W = 448, H = 272, WW = 768, WH = 216 };
@@ -1339,6 +1392,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_frame_bridge_projection(W, H, projection) ||
         !csb_v22_gl_renderer_draw(&renderer, &source, projection, a, sizeof(a), W*4))
         goto done;
+    if (!check_material_reuse(&renderer,&source,atlas,detail,env,projection,
+            W,H,a,b)) goto done;
     if (!check_horizontal_camera_translation(&renderer,rects,projection,a,b,W,H))
         goto done;
     if (!check_field_minification(&wide,atlas,detail,env,graphics,gs,

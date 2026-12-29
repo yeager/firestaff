@@ -122,6 +122,10 @@ typedef struct CSB_V22_GLState {
     int floor_normal_filter, ceiling_normal_filter;
     int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
     float ceiling_source_mean[3], floor_source_mean[3];
+    /* The F31 detail atlas normally uses fixed source-row gradients.
+     * Keep an exact upload receipt so palette transitions can retain it. */
+    uint8_t uploaded_detail[CSB_V22_F31_ATLAS_RGBA_BYTES];
+    int uploaded_detail_valid, uploaded_environment_valid;
     int hdr_lighting;
     float exposure;
     float source_specular_light, source_fog_light;
@@ -1612,6 +1616,9 @@ int csb_v22_gl_renderer_create_scaled(
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
                    GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba,
                    GL_LINEAR, GL_CLAMP_TO_EDGE);
+    memcpy(state->uploaded_detail, detail_rgba, sizeof(state->uploaded_detail));
+    state->uploaded_detail_valid = 1;
+    state->uploaded_environment_valid = 1;
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, state->environment);
     upload_environment_levels(prefiltered, 1);
@@ -1955,7 +1962,7 @@ int csb_v22_gl_renderer_update_materials(
     GLint host_unpack_alignment;
     GLint host_unpack_row_length, host_unpack_skip_rows, host_unpack_skip_pixels;
     GLint host_unpack_buffer;
-    int cache_slot = -1, slot;
+    int cache_slot = -1, slot, detail_changed, environment_changed;
     size_t i;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
@@ -1985,6 +1992,10 @@ int csb_v22_gl_renderer_update_materials(
         irradiance_data = irradiance;
         prefiltered_data = prefiltered;
     }
+    detail_changed = !state->uploaded_detail_valid ||
+        memcmp(state->uploaded_detail, detail_rgba, sizeof(state->uploaded_detail)) != 0;
+    environment_changed = !state->uploaded_environment_valid || cache_slot < 0 ||
+        cache_slot != state->environment_cache_current;
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 and F0128:2805-2814 change the
      * active dungeon palette. The CPU builder regenerates source pixels;
      * keep the four GPU samplers in sync before the next scene draw. */
@@ -2004,19 +2015,23 @@ int csb_v22_gl_renderer_update_materials(
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
                     CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
                     GL_RGBA, GL_UNSIGNED_BYTE, albedo_rgba);
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, state->detail);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
-                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
-                    GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba);
-    glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D, state->environment);
-    upload_environment_levels(prefiltered_data, 0);
-    glActiveTexture(GL_TEXTURE3);
-    glBindTexture(GL_TEXTURE_2D, state->irradiance);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
-                    CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
-                    GL_RGB, GL_FLOAT, irradiance_data);
+    if (detail_changed) {
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, state->detail);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+                        CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
+                        GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba);
+    }
+    if (environment_changed) {
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, state->environment);
+        upload_environment_levels(prefiltered_data, 0);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, state->irradiance);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
+                        CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
+                        GL_RGB, GL_FLOAT, irradiance_data);
+    }
     upload_error = glGetError();
     glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
     glPixelStorei(GL_UNPACK_ROW_LENGTH, host_unpack_row_length);
@@ -2024,7 +2039,16 @@ int csb_v22_gl_renderer_update_materials(
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, host_unpack_skip_pixels);
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)host_unpack_buffer);
     restore_host_bindings(&host_bindings);
-    if (upload_error != GL_NO_ERROR || glGetError() != GL_NO_ERROR) return 0;
+    if (upload_error != GL_NO_ERROR || glGetError() != GL_NO_ERROR) {
+        /* A partial upload must never be treated as an exact cache hit. */
+        state->uploaded_detail_valid = 0;
+        state->uploaded_environment_valid = 0;
+        return 0;
+    }
+    if (detail_changed)
+        memcpy(state->uploaded_detail, detail_rgba, sizeof(state->uploaded_detail));
+    state->uploaded_detail_valid = 1;
+    state->uploaded_environment_valid = 1;
     csb_v22_ceiling_source_mean(albedo_rgba, state->ceiling_source_mean);
     csb_v22_floor_source_mean(albedo_rgba, state->floor_source_mean);
     if (cache_slot < 0) {

@@ -24379,3 +24379,25 @@ The local test checks unit normals, roughness ranges and the distinct
 attack pore field. F31E/J Modern GL tests passed with the material
 connected to the viewport. Controlled captures show a subtle change
 in canopy shading. Natural lighting and close 4K motion still need review.
+
+## CSB Modern material upload reuse
+
+F31 source light rows change the albedo while the material builder uses
+the fixed G8151 gradients for detail. The renderer retains the exact
+uploaded detail bytes and skips the upload when they match. It also
+retains the environment textures when the exact environment cache entry
+is already active. A failed upload invalidates these receipts.
+
+The F31E/J wide GL tests compare changed detail and environment against
+a fresh renderer, including reuse of a mutable input buffer, and verify
+an exact return to the original frame. Both passed.
+
+On AMD radeonsi, an offscreen live wide viewport at 0.55 scene scale
+cycled original light rows 0 and 1 at 3840 × 2160 and 7680 × 2160.
+Each run used two warmup frames and six frames with GL completion.
+Thirty isolated material updates with GL completion gave median
+0.266 ms before and 0.252 ms after at 4K, and 0.283 ms before and
+0.203 ms after at 32:9 in the final paired runs. The full-frame medians
+were 26.4 and 27.7 ms at 4K, and 51.0 and 51.6 ms at 32:9. Short runs
+varied, so these measurements do not establish an FPS improvement.
+HUD composition, window presentation and natural gameplay were excluded.
