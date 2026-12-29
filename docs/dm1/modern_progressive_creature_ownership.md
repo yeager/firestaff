@@ -341,7 +341,17 @@ ordinary movement and idle updates from the click onward.
 | 5, 10 | Walk forward twice to (8,12,E) |
 | 15, 16, 21 | Turn left and back up twice to (8,14,N) |
 | 26, 31, 36 | Strafe left and back up twice to (7,16,N) |
-| 191, 203, 214 | The pair crosses (7,12), turns at (8,12) and reaches (8,13) |
+| 191, 203 | The pair crosses (7,12) and reaches (8,12) while wandering |
+| 214 | The pair sees the party and switches to approach at (8,12), directions 0x09 |
+| 215 | The next group event moves the pair to (8,13), directions 0x0a |
+
+In the I34E real-media replay, the C37 event at update 203 scheduled
+the next behavior check eleven ticks later. At update 214 the group
+could see the party at distance five but was off both the party's row
+and its column. GROUP.C F0209 lines 2099–2106 and 2135–2140 set C7,
+record the target and increment the next event time. Lines 2451–2463
+schedule C37. The approach move follows on the next update (lines
+2244–2248 and 2260–2268). The test checks both states separately.
 
 DUNVIEW.C line 6618 passes 0x4312 to F0115 at D3R. Lines 5616–5627
 use C696 zones 3210–3213. The back-right anchor (181,67) is one pixel

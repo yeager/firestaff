@@ -9,6 +9,7 @@
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_item_mesh.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
+#include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_modern_creature_transform.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "menu_startup_m12.h"
@@ -7514,9 +7515,10 @@ static int vexirk_door_walk(M11_GameViewState *s,uint8_t *frame,int light)
        !pointer_click(s,frame,170,80,M11_DM1_MOUSE_MASK_LEFT))return 0;
     int ai=0;
     while(ai<s->world.creatureAICount && s->world.creatureAI[ai].reserved0!=0x49)ai++;
-    if(ai==s->world.creatureAICount)return 0;
+    if(ai==s->world.creatureAICount || !s->world.things->groups ||
+       s->world.things->groupCount<=0x49)return 0;
     unsigned move=0;
-    for(int tick=1;tick<=214;tick++){
+    for(int tick=1;tick<=215;tick++){
         if(move<sizeof(moves)/sizeof(moves[0]) && tick==moves[move].tick){
             if(M11_GameView_HandleInput(s,moves[move].input)==M11_GAME_INPUT_IGNORED ||
                s->world.party.mapX!=moves[move].x || s->world.party.mapY!=moves[move].y ||
@@ -7527,8 +7529,16 @@ static int vexirk_door_walk(M11_GameViewState *s,uint8_t *frame,int light)
         if(s->world.partyDead || g->reserved0!=0x49 || g->groupMapIndex!=8 ||
            (tick==3 && tiles[7*stride+12]!=0x90) ||
            (tick==191 && (g->groupMapX!=7 || g->groupMapY!=12)) ||
-           (tick==203 && (g->groupMapX!=8 || g->groupMapY!=12)) ||
-           (tick==214 && (g->groupMapX!=8 || g->groupMapY!=13 || g->groupCells!=1 ||
+           (tick==203 && (g->groupMapX!=8 || g->groupMapY!=12 ||
+                          s->world.things->groups[0x49].behavior!=DM1_BEHAVIOR_WANDER)) ||
+           /* I34E GROUP.C F0209:2099–2106,2135–2140,2451–2463.
+            * On sight the wandering pair switches to C7 and schedules
+            * C37 one tick later. Only that event moves it south
+            * (F0209:2244–2248,2260–2268). */
+           (tick==214 && (g->groupMapX!=8 || g->groupMapY!=12 ||
+                          s->world.things->groups[0x49].behavior!=DM1_BEHAVIOR_APPROACH ||
+                          s->world.pc34ActiveGroupDirections[ai]!=0x09)) ||
+           (tick==215 && (g->groupMapX!=8 || g->groupMapY!=13 || g->groupCells!=1 ||
                           s->world.pc34ActiveGroupDirections[ai]!=0x0a)))return 0;
     }
     if(M11_GameView_GetDungeonPaletteIndex(s)!=5)return 0;
