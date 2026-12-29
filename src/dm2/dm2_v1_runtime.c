@@ -14896,6 +14896,7 @@ static int dm2_runtime_process_cloud_timer(
             DM2_V1_SoundQueueEnv env = rt->sound_env;
             DM2_V1_SoundQueueReceipt sound_receipt;
             env.current_map = (int16_t)map;
+            env.gate_map_a = (int16_t)map;
             env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
             env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
             env.facing = (uint16_t)rt->view_dir;
@@ -35566,7 +35567,7 @@ static void dm2_runtime_confuse_attack(void *context, uint16_t handle,
  * creatures before evaluating the DB3 sensors in chain order. */
 static int dm2_runtime_plan_party_floor(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
-    DM2_V1_SourceTimerQueue *queue, int map, int x, int y, int arriving,
+    DM2_V1_SourceTimerQueue *queue, DM2_V1_SoundQueueState *sounds, int map, int x, int y, int arriving,
     int facing)
 {
     const DM2_V1_GameLoadWorldOwner *world;
@@ -35608,7 +35609,7 @@ static int dm2_runtime_plan_party_floor(
             if (sensor_count >= (int)(sizeof(sensors) / sizeof(sensors[0])))
                 return 0;
             type = dm2_actu_type_for_pool(record, &rt->record_pools);
-            if (type != 1 && type != 2) return 0;
+            if (type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6 && type != 7 && type != 8) return 0;
             sensors[sensor_count++] = record;
         } else if (pool == 4) {
             const DM2_AIDefinition *ai = NULL;
@@ -35631,10 +35632,40 @@ static int dm2_runtime_plan_party_floor(
     for (int i = 0; i < sensor_count; ++i) {
         DM2_V1_PartyFloorSensorPlan plan;
         size_t count = queue->count;
+        int inventory_match = -1;
+        if (dm2_actu_type_for_pool(sensors[i], &rt->record_pools) == 8) {
+            unsigned itemtype = dm2_actu_w2_for_pool(sensors[i], &rt->record_pools) >> 7;
+            inventory_match = dm2_runtime_shop_party_has_item(rt, (uint16_t)itemtype);
+        }
         if (!dm2_v1_plan_party_floor_sensor(sensors[i],
                 rt->record_pools.source_words_big_endian, arriving,
                 rt->source_party.heros_in_party != 0, facing, nonfloating,
-                &plan) || plan.sound_required) return 0;
+                inventory_match, &plan)) return 0;
+        if (plan.sound_required) {
+            uint8_t graphics[16], selector = 0xffu;
+            unsigned ordinal = dm2_actu_w4_for_pool(sensors[i], &rt->record_pools) >> 12;
+            DM2_V1_SoundQueueEnv env = rt->sound_env;
+            DM2_V1_SoundQueueReceipt receipt;
+            if (!sounds || !rt->sound_queue_ready) return 0;
+            if (ordinal) {
+                int count = dm2_v1_dungeon_get_map_floor_gfx_list(
+                    dungeon, map, graphics, (int)sizeof(graphics));
+                if (count < 0 || ordinal > (unsigned)count) return 0;
+                selector = graphics[ordinal - 1u];
+            }
+            /* SKULLWIN/c_moverec.cpp:1938-1969 requests floor sound
+             * class 0x0a before invoking the sensor. The party occupies
+             * the sensor square at the corresponding transition. */
+            env.current_map = (int16_t)map;
+            env.gate_map_a = (int16_t)map;
+            env.party_x = (int16_t)x;
+            env.party_y = (int16_t)y;
+            env.facing = (uint16_t)facing;
+            env.gametick = (int32_t)rt->tick_count;
+            (void)dm2_v1_sound_queue_noise_gen2(sounds, 0x0a, (int8_t)0x88,
+                (int8_t)0xfe, (int8_t)selector, (int16_t)x, (int16_t)y,
+                1, 0x8c, 0x80, &env, &receipt);
+        }
         if (plan.invoke && (!dm2_v1_invoke_actuator(queue, &rt->record_pools,
                 sensors[i], plan.action, 0, map, (uint32_t)rt->tick_count) ||
                 queue->count != count + 1u)) return 0;
@@ -35652,21 +35683,24 @@ static int dm2_runtime_engage_step(void *context, int16_t sx, int16_t sy,
     DM2_V1_DungeonData *dungeon;
     DM2_V1_MoveRecordToReceipt move = {0};
     DM2_V1_SourceTimerQueue planned_queue;
+    DM2_V1_SoundQueueState planned_sounds;
     if (!rt || !rt->boot || !rt->boot->dm2_state || !rt->boot->dungeon_data ||
         !rt->source_party_valid || !rt->record_pools_valid) return 0;
     game = rt->boot->dm2_state;
     dungeon = rt->boot->dungeon_data;
     planned_queue = rt->timer_queue;
+    planned_sounds = rt->sound_queue;
     if (game->party_x != sx || game->party_y != sy ||
-        !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue,
+        !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue, &planned_sounds,
             game->current_level, sx, sy, 0, game->party_dir & 3) ||
-        !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue,
+        !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue, &planned_sounds,
             game->current_level, dx, dy, 1, game->party_dir & 3) ||
         !dm2_v1_move_record_to(&rt->record_pools, dungeon, &rt->timer_queue,
             (int16_t)0xffff, sx, sy, dx, dy, 0, game->current_level,
             (uint32_t)rt->tick_count, &move) ||
         !move.valid || !move.is_party_move || move.fail_closed) return 0;
     rt->timer_queue = planned_queue;
+    rt->sound_queue = planned_sounds;
     game->party_x = dx;
     game->party_y = dy;
     rt->view_dir = game->party_dir & 3;
@@ -36030,6 +36064,7 @@ int dm2_v1_runtime_test_interface_window(int seed_count)
 
 /* Test-only fixture: place the source subtype-16 command marker and an
  * active subtype-15 destination on an otherwise empty map-0 floor. */
+static int dm2_test_interface_target_map;
 int dm2_v1_runtime_test_interface_fixture(int place)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -36096,17 +36131,22 @@ int dm2_v1_runtime_test_interface_fixture(int place)
             dm2_runtime_record_wr16(rt, other + 2, (uint16_t)((4u << 11) | 2u));
         }
         if (place >= 2) {
-            for (int map = 1; map < dungeon->level_count; ++map)
+            for (int map = 1; map < dungeon->level_count; ++map) {
+                uint8_t graphics[16];
+                if (place == 6 && dm2_v1_dungeon_get_map_floor_gfx_list(
+                        dungeon, map, graphics, sizeof(graphics)) <= 0) continue;
                 for (int x = 0; x < dungeon->level_widths[map]; ++x)
                     for (int y = 0; y < dungeon->level_heights[map]; ++y) {
                         if (dm2_v1_dungeon_get_first_thing(dungeon, map, x, y) != -1 ||
                             !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools, map, x, y))
                             continue;
+                        dm2_test_interface_target_map = map;
                         if (dm2_v1_dungeon_insert_first_thing_empty_tile(dungeon, map,
                                 x, y, (uint16_t)target) != 0) return 0;
                         return dm2_v1_dungeon_insert_first_thing_empty_tile(dungeon, 0,
                             game->party_x, game->party_y, (uint16_t)marker) == 0;
                     }
+            }
             return 0;
         }
         for (int x = 0; x < dungeon->level_widths[0]; ++x)
@@ -36132,7 +36172,22 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
     DM2_V1_RecordPool *markers = &rt->record_pools.pools[2];
     DM2_V1_RecordPool *sensors = &rt->record_pools.pools[3];
     int index = sensors->record_count;
+    uint16_t inventory_type = 0xffffu;
     uint8_t *grown;
+    if (require_sound == 11) {
+        for (int h = 0; h < rt->source_party.heros_in_party && inventory_type == 0xffffu; ++h) {
+            if (rt->source_party.hero[h].curHP <= 0) continue;
+            for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot) {
+                uint16_t item = (uint16_t)rt->source_party.hero[h].item[slot], type;
+                if (item != 0xffffu && item != 0xfffeu &&
+                    dm2_runtime_shop_item_distinctive_type(rt, item, &type) && type <= 511u) {
+                    inventory_type = type;
+                    break;
+                }
+            }
+        }
+        if (inventory_type == 0xffffu) return 0;
+    }
     if (!markers->bytes || markers->record_count < 2 || !sensors->bytes ||
         sensors->record_size < 8 || sensors->extension_count ||
         index < 0 || index + 2 > 1024) return 0;
@@ -36153,10 +36208,14 @@ int dm2_v1_runtime_test_interface_sensors(int require_sound)
         /* Modes 2 and 3 seed matching and mismatching directional sensors. */
         unsigned direction = (unsigned)(((DM2_V1_GameState *)rt->boot->dm2_state)->party_dir & 3);
         unsigned sensor_direction = (direction + (require_sound == 3 ? 1u : 0u)) % 4u + 1u;
-        unsigned sensor_word = require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
+        unsigned sensor_word = require_sound == 8 ? (unsigned)(5 + i) :
+            require_sound == 9 ? (unsigned)(3 + i) :
+            require_sound == 10 ? 7u :
+            require_sound == 11 ? (8u | ((unsigned)inventory_type << 7)) :
+            require_sound >= 2 ? (2u | (sensor_direction << 7)) : 1u;
         dm2_runtime_record_wr16(rt, sensor + 2, (uint16_t)sensor_word);
         /* Action 3 invokes on both arrival and departure. */
-        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | (require_sound == 1 ? 0x40u : 0u)));
+        dm2_runtime_record_wr16(rt, sensor + 4, (uint16_t)(0x18u | ((require_sound == 8 || require_sound == 1) ? 0xf040u : (require_sound == 4 || require_sound == 7) ? 0x40u : require_sound == 5 ? (i ? 0x1040u : 0x40u) : 0u)));
         dm2_runtime_record_wr16(rt, sensor + 6, (uint16_t)(((9 + i) << 11) | ((7 + i) << 6)));
     }
     return 1;
@@ -36460,6 +36519,41 @@ static int dm2_runtime_interface_plain_floor(
 static DM2_V1_SoundQueueReceipt dm2_test_interface_sound;
 static DM2_V1_SoundQueueState dm2_test_interface_sound_before;
 static DM2_V1_SoundSsoundEntry dm2_test_interface_entries[2];
+int dm2_v1_runtime_test_floor_sound_seed(void)
+{
+    DM2_V1_SoundQueueState *queue = &g_dm2_runtime.sound_queue;
+    dm2_test_interface_sound_before = *queue;
+    dm2_test_interface_entries[0] = (DM2_V1_SoundSsoundEntry){42, 0x0a, (int8_t)0xff, (int8_t)0x88, -1};
+    if (!dm2_v1_sound_queue_bind_entries(queue, dm2_test_interface_entries, 1, 2)) return 0;
+    queue->ssound_count = 1;
+    queue->positional_count = 0;
+    return 1;
+}
+int dm2_v1_runtime_test_floor_decorated_seed(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    uint8_t graphics[16];
+    if (!rt->boot || !rt->boot->dungeon_data ||
+        dm2_v1_dungeon_get_map_floor_gfx_list(rt->boot->dungeon_data, dm2_test_interface_target_map,
+            graphics, (int)sizeof(graphics)) <= 0 ||
+        !dm2_v1_runtime_test_floor_sound_seed()) return 0;
+    dm2_test_interface_entries[1] = (DM2_V1_SoundSsoundEntry){
+        44, 0x0a, (int8_t)graphics[0], (int8_t)0x88, -1};
+    if (!dm2_v1_sound_queue_bind_entries(&rt->sound_queue,
+            dm2_test_interface_entries, 2, 2)) return 0;
+    rt->sound_queue.ssound_count = 2;
+    return 1;
+}
+int dm2_v1_runtime_test_floor_sound_result(void)
+{
+    DM2_V1_SoundQueueState *queue = &g_dm2_runtime.sound_queue;
+    int count = 0;
+    for (unsigned i = 0; i < queue->positional_count; ++i)
+        if ((queue->positional[i].sample_id == 42 || queue->positional[i].sample_id == 44) &&
+            queue->positional[i].ub_04 == 0x8c && queue->positional[i].ub_05 == 0x80) ++count;
+    *queue = dm2_test_interface_sound_before;
+    return count;
+}
 int dm2_v1_runtime_test_interface_sound_seed(void)
 {
     DM2_V1_SoundQueueState *queue = &g_dm2_runtime.sound_queue;
@@ -36490,6 +36584,7 @@ static int dm2_runtime_hand_load_interface(void *ctx)
     DM2_V1_GameState *game;
     DM2_V1_MoveRecordToReceipt move;
     DM2_V1_SourceTimerQueue planned_queue;
+    DM2_V1_SoundQueueState planned_sounds;
     int link, selector = -1, target_map = -1, tx = -1, ty = -1;
     if (!rt || !rt->boot || !rt->boot->dungeon_data ||
         !rt->boot->dm2_state || !rt->record_pools_valid ||
@@ -36559,12 +36654,13 @@ static int dm2_runtime_hand_load_interface(void *ctx)
         !dm2_runtime_interface_plain_floor(dungeon, &rt->record_pools,
             target_map, tx, ty)) return -1;
     planned_queue = rt->timer_queue;
+    planned_sounds = rt->sound_queue;
     /* R_3BF83 removes the party before loading another map, then places it.
      * MOVE_RECORD_TO skips sensor processing for a same-tile move. */
     if ((target_map != game->current_level || game->party_x != tx || game->party_y != ty) &&
-        (!dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue,
+        (!dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue, &planned_sounds,
              game->current_level, game->party_x, game->party_y, 0, game->party_dir & 3) ||
-         !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue,
+         !dm2_runtime_plan_party_floor(rt, dungeon, &planned_queue, &planned_sounds,
              target_map, tx, ty, 1, game->party_dir & 3))) return -1;
     memset(&move, 0, sizeof(move));
     if (!dm2_v1_move_record_to(&rt->record_pools, dungeon, &planned_queue,
@@ -36576,6 +36672,7 @@ static int dm2_runtime_hand_load_interface(void *ctx)
      * loads the destination map, then places it and rotates to the existing
      * facing. Unsupported actuators and creatures remain fail-closed. */
     rt->timer_queue = planned_queue;
+    rt->sound_queue = planned_sounds;
     if (target_map != game->current_level) {
         dm2_runtime_cancel_pending_on_party_map_change(rt, target_map);
         game->current_level = target_map;
@@ -36592,6 +36689,7 @@ static int dm2_runtime_hand_load_interface(void *ctx)
         DM2_V1_SoundQueueEnv env = rt->sound_env;
         DM2_V1_SoundQueueReceipt sound;
         env.current_map = (int16_t)target_map;
+        env.facing = (uint16_t)(game->party_dir & 3);
         env.party_x = (int16_t)tx;
         env.party_y = (int16_t)ty;
         env.gametick = (int32_t)rt->tick_count;

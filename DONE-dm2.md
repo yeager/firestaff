@@ -5358,3 +5358,42 @@ The seeded interface sensor test also verifies complete timer-queue exhaustion l
 A seeded type 2 directional sensor also verifies matching-facing arrival and departure timers.
 
 The directional fixture also checks mismatched facing and its inverse arrival action.
+
+## DOS floor sensor sound requests
+
+Supported type 1/2 floor sensors now plan sound requests alongside timer
+updates for walking and interface transitions. The source floor decoration
+ordinal is resolved through the active map's floor graphics list, following
+SKULLWIN/c_record.cpp:1288-1313 and c_moverec.cpp:1938-1969.
+A seeded DOS interface test verifies the undecorated sound class, priority,
+volume and duplicate suppression using a private sample binding. A second
+fixture verifies distinct samples for the map-local decoration and the
+undecorated source. Audible playback and natural encounters remain unverified.
+
+The timer-exhaustion fixture additionally verifies that planned sound requests
+are discarded when the movement transaction fails.
+
+## DOS inert floor actuators
+
+Party movement now permits DB3 floor types 5 and 6 without invoking an
+actuator or requesting sound, following SKULLWIN/c_moverec.cpp:1858-1860.
+The planner checks both byte orders and transitions. The seeded DOS
+original-media interface test checks movement across these records without
+creating sensor timers. Natural encounters and other floor types remain open.
+
+The party planner also handles type 3 facing sensors and type 4's
+unmatched item predicate for the party sentinel, following
+SKULLWIN/c_moverec.cpp:1820-1860. A seeded mixed-type DOS transition verifies
+that the directional sensor queues its timer while the item predicate
+does not. Natural encounters and other actuator types remain unverified.
+
+Type 7 also leaves the party sentinel unmatched in the floor dispatch
+at SKULLWIN/c_moverec.cpp:1862-1871. The seeded DOS interface test verifies
+that it creates no timer or sound request. This covers party movement only.
+
+Type 8 now uses the existing bounded party possession search when it can
+prove a matching item. The seeded DOS test selects an actual living hero's
+item and checks the resulting transition timers. Unmatched searches remain
+fail-closed because the source hand-container mode global is still unowned.
+The isolated planner tests both resolved results. Natural encounters and
+hand-container mode parity remain open.
