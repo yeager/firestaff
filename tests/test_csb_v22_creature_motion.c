@@ -10,6 +10,44 @@ static float separation(const float *a, const float *b)
     return sqrtf(x*x+y*y+z*z);
 }
 
+static void check_rockpile_motion(const float origin[3])
+{
+    enum { count=15600 };
+    static float bind[count*8], moved[count*8];
+    for (int dir=0; dir<4; ++dir) for (int state=0; state<3; ++state) {
+        int n;
+        assert(csb_v22_shared_creature_build(7,dir,state==2,bind,count*8,&n));
+        assert(n==count);
+        for (int i=0; i<n; ++i)
+            for (int k=0; k<3; ++k) bind[8*i+k]+=origin[k];
+        assert(csb_v22_creature_motion_copy(moved,bind,n,origin,7,dir,1,0,4)==1);
+        assert(!memcmp(bind,moved,sizeof bind));
+        for (int phase=0; phase<2; ++phase) {
+            int tick=(phase ? 3 : 1)*(state==1 ? 4 : 8);
+            int axis=dir%2 ? 0 : 2;
+            float sign=(dir==1 || dir==2) ? 1 : -1;
+            if (phase && state!=2) sign=-sign;
+            assert(csb_v22_creature_motion_copy(moved,bind,n,origin,7,dir,state,1,tick)==1);
+            float advance=moved[8*12828+axis]-bind[8*12828+axis];
+            assert(sign*advance>.0001f);
+            for (int i=0; i<n; ++i) {
+                const float *a=bind+8*i, *b=moved+8*i;
+                if (i>=12588) {
+                    for (int k=0; k<8; ++k)
+                        assert(fabsf(b[k]-a[k]-(k==axis ? advance : 0))<.000001f);
+                } else if ((i>=8052 && i<9876) || (i>=10212 && i<10548) ||
+                           (i>=11520 && i<11724)) {
+                    assert(a[3]==b[3] && a[4]==b[4]);
+                    assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1)<.0001f);
+                    assert(fabsf(separation(a,bind+8*9300)-
+                                 separation(b,moved+8*9300))<.00001f);
+                    if (i==9300) assert(sign*(b[axis]-a[axis])>.0001f);
+                } else assert(!memcmp(a,b,8*sizeof(float)));
+            }
+        }
+    }
+}
+
 static void check_screamer_motion(const float origin[3])
 {
     enum { capacity=32768 };
@@ -162,6 +200,7 @@ int main(void)
     float a[24],b[24];
     check_skeleton_dispatch(origin);
     check_screamer_motion(origin);
+    check_rockpile_motion(origin);
     check_vexirk_dispatch(origin);
     check_grey_lord_dispatch(origin);
     for (int type=0;type<27;++type) {

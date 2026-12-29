@@ -1,3 +1,15 @@
+## CSB Modern C07 Rockpile motion
+
+The packed G605/G606 rig holds the core, lower stones and timber still,
+pitches the upper stones together and slides the face, eye and arcs as
+one unit. Strict Bob checks passed for all 51 parts in both poses.
+The motion regression covers four headings, idle, walk and attack
+extrema, rigid distances, face displacement and zero walk strength.
+Local F31E and F31J offscreen G606 probes each counted 450 attack
+material pixels and 19,538 detail pixels. Both reusable GL viewport probes
+also passed with existing build dependencies. These controlled checks do
+not establish natural encounter timing or visual parity.
+
 ## CSB Modern C06 runtime bend
 
 The motion pass preserves the bottom 32% of each packed pose byte for

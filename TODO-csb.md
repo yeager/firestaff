@@ -1,3 +1,10 @@
+## CSB Modern C07 motion review
+
+Check the eye and arc attachments against the fixed timber in natural
+G605/G606 transitions. Watch for gaps between the rocking upper stones
+and the planted base during turns and crowded encounters. Recheck the
+packed part offsets if the Bob import order or triangulation changes.
+
 ## CSB Materializer live cowl review
 
 Compare the updated C19 side, front and attack views in the live viewport.

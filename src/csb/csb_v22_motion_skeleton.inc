@@ -42,6 +42,15 @@ static void motion_skeleton(float *v,size_t n,const float origin[3],int dir,
     float angle[BONE_COUNT]={0};
     int axis[BONE_COUNT]={0};
     int animal=p->anatomy;
+    /* C07: ReDMCSB DUNVIEW.C G0219:1634, F0115:5321-5346 and
+     * DUNGEON.C G0243:686 select G605/G606. Modern motion uses the
+     * 2224-triangle core followed by details/07-rockpile.pipe in Bob
+     * order (combine_rockpile). Keep the core, low stones and timber
+     * planted. Pitch stones 09-18, 21-22 and 29 together. Advance
+     * wood_face through spark_low_r rigidly without dipping the hooks
+     * into the floor. Retain the spatial fallback for other packets. */
+    const int rockpile=animal==ROCK && n==15600;
+    if(rockpile && amplitude==0) return;
     /* C06: DUNVIEW.C G0219:1633, F0115:5321-5334 and DUNGEON.C
      * G0243:685 select front/attack sprites only. Modern bend limits
      * follow the fan below row 41 (screamer_pose) and the crown base
@@ -86,6 +95,16 @@ static void motion_skeleton(float *v,size_t n,const float origin[3],int dir,
             if(h<=root_top) continue;
             w[BODY]=smooth_weight(root_top,crown_base,h);
             w[ROOT]=1-w[BODY];
+        } else if(rockpile) {
+            if(i>=12588) {
+                float advance=height*.5f*amplitude;
+                q[0]+=sn[dir]*advance;
+                q[2]+=cs[dir]*advance;
+                continue;
+            }
+            if(!((i>=8052 && i<9876) || (i>=10212 && i<10548) ||
+                 (i>=11520 && i<11724))) continue;
+            w[BODY]=1;
         } else if(animal==ROCK) {
             float upper=smooth_weight(.18f,.82f,h);
             w[ROOT]=1-upper; w[BODY]=upper*.65f; w[HEAD]=upper*.35f;
