@@ -4456,8 +4456,10 @@ The unlit G594 projection misses 58 of 367 far wing ink samples.
 
 Compare all four C04 poses with matched F31 emulator frames during a
 natural CSB encounter. Check the G596 teeth and eye glints as the
-muzzle turns, especially at 4K. Check paw contact, the 109-pixel side view near
-walls and the reach of the flame. Check G598's outstretched paw and
+muzzle turns, especially at 4K. Check paw contact and the 109-pixel
+side view near walls. Compare the G599 jet’s reach and timing during
+a live attack. Review the glossy red tips at 4K with motion and
+reflection enabled. Check G598's outstretched paw and
 the separation of the grey wisps around the ears in motion. Review
 the remaining 152 palette differences under live lighting. In the
 substituted Rockpile group a second Hellhound overlaps the first and

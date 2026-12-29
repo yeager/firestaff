@@ -12833,6 +12833,38 @@ restored the original frame exactly. Visual review confirmed the
 overlap of the two Hellhounds near the wall. Natural wall clearance
 and motion remain open.
 
+## CSB Modern G599 Hellhound fire breath
+
+ReDMCSB `DUNVIEW.C` G0219:1631, F0115:5315–5346 and `DUNGEON.C`
+G0243:683 select G599 when C04 faces the party and attacks. F0115
+at 5465–5468 applies the optional horizontal flip. Both F31 editions
+decode the same 64 by 64 pixels with FNV-1a `3fdc60fc`.
+
+The CSB Bob model now starts the white jet between the fangs, wraps it
+in yellow and splits the red rim into three long lower tips. In unlit
+projection, 62 of 75 red samples in rows 55–63 match, up from 14.
+Across the pose, exact matches rose from 124 to 235 of 303 red samples,
+76 to 144 of 196 yellow and 134 to 204 of 233 white. The tilted eyes
+cover 16 of 18 red samples and both yellow glints. Silhouette intersection
+over union rose from 2272/3003 to 2301/2971. Both palette masks are
+`991b`. The original-media probe now checks the eyes, tips, color
+coverage and silhouette.
+
+Reshaping the foreleg and seating the teeth and tendons removed one
+detected self-crossing and four isolated parts. A local triangle check
+found one connected group of 109 parts without detected crossings
+within individual parts. Bob 1.3.1 reported nine watertight material
+groups. Repeating `tools/csb_models/export_hellhound.py` reproduced
+3,657 vertices and 6,878 triangles in the attack. GCC and Clang agreed
+on all four C04 vertex packets. G596–598 stayed byte-identical.
+
+Both F31 editions passed the default and software GL probes. A separate
+3840 × 2160 check used the MINI map 1 group `101e` at (10,21), facing
+the party at (10,20,S), with C04 owning F0093 sets 3 and 2. The check
+set aspect `0x80` in memory. E and J frames matched within each driver.
+Flame depth is estimated and the rim still shows glossy facets at 4K.
+The fixed camera leaves attack timing and movement unverified.
+
 ## V2.2 original F31 Pain Rat in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1631 maps creature type 4 to native

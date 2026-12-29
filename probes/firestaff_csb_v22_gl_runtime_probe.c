@@ -943,7 +943,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         {2, 592, 48, 48, 0, 0, 65},
         {3, 594, 64, 61, 2, 0, 87}, {3, 595, 63, 61, 2, 1, 78},
         {4, 596, 62, 64, 2, 0, 77}, {4, 597, 109, 64, 3, 0, 75},
-        {4, 598, 64, 64, 0, 0, 100}, {4, 599, 64, 64, 2, 1, 72},
+        {4, 598, 64, 64, 0, 0, 100}, {4, 599, 64, 64, 2, 1, 76},
         {6, 603, 61, 60, 2, 0, 73}, {6, 604, 60, 60, 2, 1, 71},
         {8, 607, 64, 13, 2, 0, 100}, {8, 608, 64, 93, 2, 1, 100},
         {11, 617, 53, 80, 2, 0, 77}, {11, 618, 64, 99, 2, 1, 74},
@@ -992,6 +992,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int arch = 0, bulb = 0, upper_finger = 0, lower_claw = 0;
         int body_hits = 0, body_union = 0, heel_hits = 0, wrist_hits = 0;
         int shin_hits = 0, hand_hits = 0;
+        int glints = 0, flame_tips = 0;
         int far_wing = 0, wing_ink = 0, pupil = 0, vessels = 0, sting = 0;
         int eye_hits = 0, nose_hits = 0, mouth_hits = 0, face_dark = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
@@ -1077,6 +1078,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                     eye_hits += source == 0 && y == 12;
                     nose_hits += source == 0 && (y == 14 || y == 15);
                     mouth_hits += source == 0 && y >= 18;
+                }
+                if (item == 599 && projected == source) {
+                    /* The two glints sit above the mouth. The last nine
+                     * rows contain 75 red samples in three flame tips. */
+                    eye_hits += y < 18 && source == 8;
+                    glints += y < 18 && source == 11;
+                    flame_tips += y >= 55 && source == 8;
                 }
                 if (item == 594 && projected == source && source != clear) {
                     /* The three brown membranes have separate dark spars.
@@ -1367,9 +1375,13 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 if (red != 14 || red_area > 19 || yellow_hits != 2 || yellow != 2 ||
                     sclera < 28 || white > 48 || 100*raw_hits < 81*raw_union) goto done;
             }
-            /* G599 has 196 yellow and 233 white pixels. Both layers
-             * of the flame must extend beyond the eyes and fangs. */
-            if (item == 599 && (yellow < 130 || white < 150)) goto done;
+            if (item == 599) {
+                printf("CSB G599 eyes=%d glints=%d tips=%d red=%d yellow=%d/%d white=%d/%d\n",
+                       eye_hits, glints, flame_tips, red, yellow_hits, yellow, sclera, white);
+                if (eye_hits < 15 || glints != 2 || flame_tips < 60 || red < 225 ||
+                    yellow_hits < 135 || yellow > 210 || sclera < 195 || white > 260)
+                    goto done;
+            }
         }
         if (100*intersection < poses[pose].min_overlap*combined) goto done;
         if ((type == 2 || type == 3 || type == 6 || type == 16) &&
