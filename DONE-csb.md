@@ -12358,6 +12358,34 @@ group `0x1027`. Both profile directions matched byte for byte between
 English and Japanese editions on each of the default and software
 drivers. A natural encounter comparison remains open.
 
+## CSB Modern Lord Chaos G664 casting arm
+
+The F31E/J attack bitmap G664 (59×95, FNV-1a `bdbe836a`) shows
+four pairs of silver pixels at rows 34–35, 36, 39 and 42. The CSB
+adapter sweeps the raised sleeve around the elbow and separates the
+claws across the grey glove. It keeps the shared Bob topology and
+updates the normals only for the raised arm. `DUNVIEW.C` G0219:1650
+and F0115:5321–5346 select this pose for frontal attacks.
+
+Regenerate with `python3 tools/csb_models/export_lord_chaos_strike.py`.
+Strict Bob evaluation found the 42 shared parts and six guides
+watertight. The export repeated byte for byte. All 576 triangles of
+the sleeve, cuff, glove and claws now face along their smooth normals.
+Previously nine sleeve and two cuff triangles faced against them.
+GCC and Clang agreed on all directions with both attack flags. The
+other Lord Chaos poses, remaining G664 vertices and all Couatl poses
+matched their previous output.
+
+At native pixel centers the unlit mesh covers all eight original
+silver samples with no extra silver, up from three hits in twenty
+projected samples. Matching grey samples in columns 23–38 and rows
+34–44 rose from 4 to 46 of 73. The overall silhouette changed by one
+sample to 4,085/4,581. The glove contour and red accents remain
+approximate. The ordinary and reflected 3840×2160 views from MINI
+map 0 (19,4,W) with F0093 sets 10 and 11 matched between F31E and
+F31J on each driver. These captures used a temporary C23 in group
+`0x1027`. A live spell cast remains unverified.
+
 ## V2.2 original F31 Lord Chaos in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1650 maps creature type 23 to native

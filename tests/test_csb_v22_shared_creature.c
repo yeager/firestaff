@@ -452,6 +452,17 @@ int main(void)
                         assert(rear_head > 4200 && near_tip > 35 && far_tip > 35);
                         check_couatl_coil(vertices, count);
                     }
+                    if (type == 23 && direction == 2 && attack) {
+                        /* The G664 sleeve used to fold through itself at
+                         * the elbow. Check the sleeve, cuff and hand. */
+                        assert(count == 15900);
+                        for (int j = 9120; j < 9888; j += 3)
+                            check_face_normal(vertices + j*8);
+                        for (int j = 10656; j < 10848; j += 3)
+                            check_face_normal(vertices + j*8);
+                        for (int j = 11220; j < 11988; j += 3)
+                            check_face_normal(vertices + j*8);
+                    }
                     if (type == 23 && (direction & 1))
                         assert(near_tip > 130 && far_tip > 55);
                     if (type == 13 && (direction & 1))

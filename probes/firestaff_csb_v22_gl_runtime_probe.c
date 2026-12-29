@@ -999,6 +999,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
         int near_wing = 0, far_wing = 0, wing_ink = 0;
         int pupil = 0, vessels = 0, sting = 0;
         int eye_hits = 0, nose_hits = 0, mouth_hits = 0, face_dark = 0;
+        int silver_area = 0, glove = 0;
         int wing_tips = 0, wing_gap = 0, fin = 0, cyan = 0, lip = 0;
         int feelers = 0, feet = 0, red_area = 0, grain = 0;
         int nape = 0, back_seam = 0;
@@ -1205,6 +1206,11 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                 gold += projected == 9 && source == 9;
                 red += projected == 8 && source == 8;
                 sclera += projected == 15 && source == 15;
+                if (item == 664) {
+                    silver_area += projected == 13;
+                    glove += x >= 23 && x <= 38 && y >= 34 && y <= 44 &&
+                             projected == 12 && source == 12;
+                }
                 silver += projected == 13 && source == 13;
                 ash += projected == 12 && source == 12;
                 blue += projected == 14 && source == 14;
@@ -1311,7 +1317,7 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
             if (mesh_colors != source_colors ||
                 (item == 661 && red != 4) || (item == 662 && red != 1) ||
                 (item == 663 && (mesh_colors != 0x11 || dark != intersection)) ||
-                (item == 664 && (yellow_hits != 6 || red < 35 || silver < 2)))
+                (item == 664 && (yellow_hits != 6 || red < 35)))
                 goto done;
             if (item == 662) {
                 /* A single red eye, brown nose guard and the two map inks
@@ -1320,6 +1326,12 @@ static int check_slot_projection(const uint8_t *graphics, size_t graphics_size, 
                        red_area, bark, gold, navy, dark, combined - different);
                 if (red_area != 1 || bark != 1 || gold < 7 || navy < 25 ||
                     dark < 1100 || combined - different < 1970) goto done;
+            }
+            if (item == 664) {
+                /* In G664 each of the four claws ends in two silver
+                 * samples above the grey glove. */
+                printf("CSB G664 silver=%d/%d glove=%d\n", silver, silver_area, glove);
+                if (silver != 8 || silver_area != 8 || glove < 42) goto done;
             }
         } else if (type == 11) {
             /* The source coals stay red. G618 adds red and brown

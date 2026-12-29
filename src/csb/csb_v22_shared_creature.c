@@ -6,6 +6,7 @@
 #include "csb_v22_giggler_profile.inc"
 #include "csb_v22_hellhound.inc"
 #include "csb_v22_lord_chaos_profile.inc"
+#include "csb_v22_lord_chaos_strike.inc"
 #include "csb_v22_muncher.inc"
 #include "csb_v22_oitu_profile.inc"
 #include "csb_v22_oitu_stance.inc"
@@ -164,17 +165,20 @@ static int slot_mesh_build(const CSB_SlotMesh *mesh, int type, float *vertices,
     return 1;
 }
 
-static int rebuild_pose_normals(DM1ModernCreatureMesh *mesh)
+static int rebuild_part_normals(DM1ModernCreatureMesh *mesh, unsigned begin, unsigned end,
+                                unsigned start, unsigned limit)
 {
-    for (unsigned i = 0; i < mesh->indexCount; ++i)
-        if (mesh->indices[i] >= mesh->vertexCount) return 0;
+    if (end > mesh->vertexCount || limit > mesh->indexCount || (limit-start)%3)
+        return 0;
+    for (unsigned i = start; i < limit; ++i)
+        if (mesh->indices[i] < begin || mesh->indices[i] >= end) return 0;
     /* Rebuild area-weighted normals on the moved Bob parts.
      * Each part has its own indices. */
-    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+    for (unsigned i = begin; i < end; ++i) {
         DM1ModernCreatureVertex *v = mesh->vertices + i;
         v->nx = v->ny = v->nz = 0;
     }
-    for (unsigned i = 0; i < mesh->indexCount; i += 3) {
+    for (unsigned i = start; i < limit; i += 3) {
         unsigned first = mesh->indices[i];
         DM1ModernCreatureVertex *a = mesh->vertices + first;
         DM1ModernCreatureVertex *b = mesh->vertices + mesh->indices[i+1];
@@ -189,7 +193,7 @@ static int rebuild_pose_normals(DM1ModernCreatureMesh *mesh)
             v->nz += z;
         }
     }
-    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+    for (unsigned i = begin; i < end; ++i) {
         DM1ModernCreatureVertex *v = mesh->vertices + i;
         float len = sqrtf(v->nx*v->nx + v->ny*v->ny + v->nz*v->nz);
         if (!(len > 0)) return 0;
@@ -280,7 +284,7 @@ static int couatl_pose(DM1ModernCreatureMesh *mesh, float centre, float width,
         v->y -= row*(b[0]*x + b[1]*y + b[2]*z + b[3]);
         if (side) v->x *= couatl_depth[joint];
     }
-    return rebuild_pose_normals(mesh);
+    return rebuild_part_normals(mesh, 0, mesh->vertexCount, 0, mesh->indexCount);
 }
 
 /* F31E/J G625 exposes the dark back, the yellow turn low on the
@@ -610,7 +614,40 @@ static int chaos_profile(DM1ModernCreatureMesh *mesh, float centre, float width)
         }
         v->z = centre + column*(x-32);
     }
-    return rebuild_pose_normals(mesh);
+    return rebuild_part_normals(mesh, 0, mesh->vertexCount, 0, mesh->indexCount);
+}
+
+/* G664, DUNVIEW.C G0219:1650 and F0115:5321-5346. The four claws
+ * fan out from a grey glove across the breast. The Bob guides use
+ * thousandths of a native pixel relative to (29.5,40). */
+static int chaos_strike(DM1ModernCreatureMesh *mesh, float centre, float width)
+{
+    const float column = width/59, row = 1.8f/95, depth = 1.8f/97;
+    if (mesh->vertexCount != 2782 || mesh->indexCount != 15900) return 0;
+    for (unsigned i = 1604; i < 2102; ++i) {
+        DM1ModernCreatureVertex *v = mesh->vertices + i;
+        const int16_t *point;
+        if (i < 1734) point = chaos_sleeve[i-1604];
+        else if (i >= 1864 && i < 1898) point = chaos_cuff[i-1864];
+        else if (i >= 2006) point = chaos_claws[i-2006];
+        else if (i >= 1964) {
+            /* Rotate the shared glove from its centre into the cuff. */
+            float x = (v->x-centre)/column + 2.55f;
+            float y = 57.62f - v->y/row;
+            v->x = centre + column*(0.99f*x + 0.52f*y - 1.5f);
+            v->y = row*(54.4f + 0.48f*x - 1.08f*y);
+            v->z += depth*1.74f;
+            continue;
+        } else continue;
+        v->x = centre + column*(point[0]*0.001f);
+        v->y = row*(55 + point[1]*0.001f);
+        v->z = depth*(point[2]*0.001f);
+    }
+    /* Only these disjoint parts move. Keep the shared normals on
+     * the far arm and the existing CSB crown and eye adjustments. */
+    return rebuild_part_normals(mesh, 1604, 1734, 9120, 9888) &&
+           rebuild_part_normals(mesh, 1864, 1898, 10656, 10848) &&
+           rebuild_part_normals(mesh, 1964, 2102, 11220, 11988);
 }
 
 static unsigned chaos_slot(const DM1ModernCreatureVertex *v, unsigned index,
@@ -642,9 +679,15 @@ static unsigned chaos_slot(const DM1ModernCreatureVertex *v, unsigned index,
         /* Brown streak on the nose guard just below the single eye. */
         if (index >= 2682 && index < 2690 && fabsf(v->nz) < 0.15f) return 9;
     }
+    if (attack) {
+        if (index >= 1864 && index < 1898) return 2;
+        if (index >= 1964 && index < 2006) return 0;
+        /* The first ring of each claw is dark red under a silver tip. */
+        if (index >= 2006 && index < 2102) return (index-2006)%24 < 6 ? 3 : 6;
+    }
     if (v->material == 3) return attack ? 5 : 4;
     if (v->material == 1) {
-        if (index >= 2006 && index < 2102) return attack ? 6 : 1;
+        if (index >= 2006 && index < 2102) return 1;
         return v->ny > 0.48f ? 8 : v->ny < -0.5f ? 0 : 1;
     }
     if (v->material == 2) {
@@ -1647,7 +1690,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
         centre = 0.5f * (left + right);
         stretch = width / (right - left);
         if ((type == 13 && !couatl_pose(mesh, centre/scale, (right-left)/scale, delta, attack)) ||
-            (type == 23 && delta == 3 && !chaos_profile(mesh, centre/scale, (right-left)/scale))) {
+            (type == 23 && delta == 3 && !chaos_profile(mesh, centre/scale, (right-left)/scale)) ||
+            (type == 23 && attack && !chaos_strike(mesh, centre/scale, (right-left)/scale))) {
             free(mesh);
             return 0;
         }
@@ -1739,13 +1783,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             }
         }
         if (type == 13 || type == 23) {
-            /* The G664 mask moves to column 31 and the claws reach 37. */
-            if (type == 23) {
-                const float unit = 0.99f/97;
-                if (attack && index >= 2396) out[0] += 2*unit;
-                if (attack && index >= 1964 && index < 2102)
-                    out[0] += 3*unit;
-            }
+            /* The G664 mask moves to column 31. */
+            if (type == 23 && attack && index >= 2396) out[0] += 2*(0.99f/97);
             unsigned first = mesh->indices[i - i%3];
             unsigned slot = type == 13 ? couatl_slot(mesh, i - i%3, delta, attack) :
                 chaos_slot(&mesh->vertices[first], first, delta, attack);

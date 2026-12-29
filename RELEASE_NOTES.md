@@ -195,7 +195,7 @@
 - CSB Modern keeps Rockpile groups in their own quarter cells so adjacent piles stay distinct and clear of walls. Centered Rockpiles keep their size.
 - CSB Modern Armoured Worms fit their half of the corridor, keeping their tails visible in tight spaces. Their backs arch over a segmented shell with colors drawn from the current map. Both side views show three red points on the tail and a ring of white teeth. Their jaws rise higher during frontal attacks.
 - CSB Modern Vexirks wear the original yellow waist tie, keep red eyes and spread their hands beneath branching yellow sparks. Neighboring casters keep their spells within their own space.
-- CSB Modern keeps Lord Chaos’s crown below the ceiling and his cloak black from behind. In profile, both crown points rise above his mask and red folds trail down his cloak. His eyes turn yellow as he raises his silver claws to attack.
+- CSB Modern keeps Lord Chaos’s crown below the ceiling and his cloak black from behind. In profile, both crown points rise above his mask and red folds trail down his cloak. His eyes turn yellow as he lifts his grey glove and spreads four silver-tipped claws to attack.
 - CSB Modern adds source-light-aware diffuse bounce to grazing dungeon walls.
 - CSB Modern ambient haze dims with the dungeon lighting palette.
 - CSB Modern reduces shimmer on flagstones and removes repeated floor

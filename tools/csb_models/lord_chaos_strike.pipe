@@ -1,0 +1,44 @@
+# G664, DUNVIEW.C G0219:1650 and F0115:5321-5346. Coordinates are
+# columns, rows down from the top and depth towards the party. Keep the
+# 16-point fluted sleeve and six-point claws of 23-lord-chaos.pipe.
+def step3(p,u,v,m,n) = (p[0]+u[0]*m+v[0]*n,p[1]+u[1]*m+v[1]*n,p[2]+u[2]*m+v[2]*n)
+# Transport the two axes around the elbow from the shoulder to the
+# wrist, so the flutes continue through the bend without crossing.
+# Each section gives the centre, two axes and the two radii.
+sections = [
+    ((23.9,43.3,21), (0.39403,-0.02911,-0.91864), (0.56183,0.79864,0.21568), (4,3.8)),
+    ((21,45.5,19.8), (0.49465,-0.10331,-0.86293), (0.46204,0.87223,0.16042), (4.9,4.5)),
+    ((17.6,47.3,16.7), (0.73216,-0.21209,-0.64727), (0.25734,0.96599,-0.02544), (4.6,4.5)),
+    ((14.9,46.9,12.4), (0.91712,-0.16658,-0.36213), (-0.0079,0.90072,-0.43433), (4.3,4.2)),
+    ((13.8,43.5,8.85), (0.98445,-0.0163,-0.17491), (-0.12381,0.64197,-0.75667), (4.2,5.6)),
+    ((13.6,37.5,4.99), (0.98998,0.08454,-0.1131), (-0.13745,0.39339,-0.90904), (4,5.6)),
+    ((14.28,30.36,3.14), (0.95006,0.30977,-0.03784), (-0.1021,0.19395,-0.97568), (4.3,5.8)),
+    ((15.91,27.48,2.56), (0.72532,0.68788,0.02698), (-0.02698,0.06756,-0.99735), (4.2,5))]
+def flute(a,k) = a+0.5*cos(6*k)
+def fabric(r,d) = [step3(r[0],r[1],r[2],cos(k)*flute(r[3][0]+d,k),sin(k)*flute(r[3][1]+d,k)) for k in linspace(0,2*pi*15/16,16)]
+hand_end = [(24.9,42.4,21.5)]
+arm_rings = [hand_end,fabric(sections[0],0),fabric(sections[1],0),fabric(sections[2],0),
+    fabric(sections[3],0),fabric(sections[4],0),fabric(sections[5],0),
+    fabric(sections[6],0),fabric(sections[7],0),[(18.7,25.7,2.7)]]
+cuff_rings = [hand_end,fabric(sections[0],0.55),fabric(sections[1],0.55),[(19.3,46.4,18.25)]]
+cast_sleeve = loft(arm_rings)
+cast_cuff = loft(cuff_rings)
+# Fan out the talons from the glove. Two native silver samples on
+# each tip fall in rows 34-35, 36, 39 and 42 respectively.
+def sub(a,b) = (a[0]-b[0],a[1]-b[1],a[2]-b[2])
+def cr(a,b) = (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+def divv(a,b) = (a[0]/b,a[1]/b,a[2]/b)
+def unit(a) = divv(a,sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]))
+def haxis(a) = unit(cr(a,(0,0,1)))
+def vaxis(a) = unit(cr(haxis(a),a))
+def pad(p,t,r) = [step3(p,haxis(t),vaxis(t),r*cos(k),r*sin(k)) for k in linspace(0,2*pi*5/6,6)]
+def finger(a,b,c,d) = [pad(a,sub(b,a),0.87),pad(b,sub(c,a),0.705),pad(c,sub(d,b),0.52),pad(d,sub(d,c),0.13)]
+index_rings = finger((28.1,38.1,22.65),(30.5,35.6,23.82),(31.4,34.55,23.1),(32.1,34.5,22.4))
+middle_rings = finger((30.1,39,22.72),(34.1,36.75,23.75),(35.28,36.46,23.1),(36,36.73,22.4))
+ring_rings = finger((31,40.9,22.78),(35.96,39.58,23.7),(37.4,39.42,23.12),(38.2,39.84,22.4))
+little_rings = finger((29.9,42.95,22.3),(34.6,42.12,23.6),(36.35,42.53,23.1),(37.04,43.1,22.4))
+cast_index = loft(index_rings)
+cast_middle = loft(middle_rings)
+cast_ring = loft(ring_rings)
+cast_little = loft(little_rings)
+print([arm_rings,cuff_rings,index_rings,middle_rings,ring_rings,little_rings])
