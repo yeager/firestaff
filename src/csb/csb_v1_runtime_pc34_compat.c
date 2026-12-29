@@ -23641,7 +23641,13 @@ static int csb_v1_runtime_f0266_count_square_projectiles(
     if (out_count) *out_count = 0;
     if (!dungeon || !dungeon->raw_data || !out_count) return 0;
     thing = csb_v1_dungeon_get_first_thing(dungeon, map_index, map_x, map_y);
-    if (thing < 0) return 0;
+    if (thing < 0) {
+        int square = csb_v1_dungeon_get_raw_square(dungeon, map_index, map_x, map_y);
+        /* F0161 returns ENDOFLIST for a square without a Thing list.
+         * The byte-map accessor returns -1 for that case as well as for
+         * errors. Distinguish an in-bounds empty square from a broken list. */
+        return dungeon->square_bytes == 1 && square >= 0 && !(square & 0x10);
+    }
     if (thing == THING_NONE || thing == THING_ENDOFLIST) return 1;
     for (guard = 0;
          guard < 128 && thing != THING_NONE && thing != THING_ENDOFLIST;
@@ -23736,11 +23742,9 @@ int csb_v1_runtime_f0266_group_move_projectile_receipt_pc34(
         !csb_v1_runtime_f0266_count_square_projectiles(
             dungeon, source_map_index, source_map_x, source_map_y,
             &local_receipt.source_projectile_count) ||
-        (!csb_v1_runtime_f0252_empty_closed_fakewall(
-             dungeon, source_map_index, destination_map_x, destination_map_y) &&
-         !csb_v1_runtime_f0266_count_square_projectiles(
-             dungeon, source_map_index, destination_map_x, destination_map_y,
-             &local_receipt.destination_projectile_count))) {
+        !csb_v1_runtime_f0266_count_square_projectiles(
+            dungeon, source_map_index, destination_map_x, destination_map_y,
+            &local_receipt.destination_projectile_count)) {
         return 0;
     }
     if (destination_map_y < source_map_y) primary_direction = 0;

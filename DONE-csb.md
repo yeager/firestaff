@@ -22788,3 +22788,16 @@ floor crops but left the nearest crop brighter than the source.
 This fill approximates the source's view-wide illumination. It has no
 physical counterpart in the source and still needs visual review of
 lateral views, stair transitions and shadow contrast.
+## CSB F0266 empty destination projectile census
+
+DUNGEON.C F0161:1730–1746 returns ENDOFLIST for a square without a
+Thing list. The native byte-map accessor returns -1 for that case.
+The F0266 projectile census now accepts a verified in-bounds square
+with no list bit as zero projectiles. A missing or malformed listed
+chain still fails closed.
+
+The original MINI queued-move regression now includes an empty C01
+destination. The previous runtime rejects it before F0267. The fixed
+runtime links the group without a retry or RNG draw. Existing closed
+C00/C06 cases and the full local accumulator pass. This controls the
+queued move; natural occupancy and departure timing remain unverified.

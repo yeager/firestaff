@@ -250,3 +250,17 @@ C06; its projectile census is zero. This does not cover mixed
 thing lists, cross-map movement or the timing of a natural closure.
 The original MINI controlled regression fails on the previous runtime;
 the full local accumulator passes with the fix.
+
+### F0266 empty destination census
+
+DUNGEON.C F0161 returns ENDOFLIST when a square has no Thing list.
+The native byte-map accessor instead returns -1 for that case. The
+F0266 projectile census now treats an in-bounds square without the
+list bit as empty, while retaining rejection of malformed listed
+chains. This allows F0252 to complete a queued move after the target
+has become an empty corridor.
+
+The original MINI regression controls an adjacent group and an empty
+original C01. The old runtime rejects the move; the new runtime links
+the group without a retry or RNG draw. The full local accumulator
+passes. Natural occupancy changes and cross-map moves remain unverified.
