@@ -5641,3 +5641,9 @@ moving-view lighting remain unverified.
 The mounted class-4 light route now also resolves synthesized border tiles
 and their empty record links. The focused light test and both DOS resume
 interface tests pass. This does not verify border pixels against DOS.
+
+The loader and mutable pool owner now share bounded record access without
+requiring the standalone loader tests to link the full pool implementation.
+This addresses the macOS CI link failure. The legacy first-map fixture now
+declares its map-data byte count, which the loader requires. Standalone
+loader, pool and lighting tests pass locally. macOS verification is pending.

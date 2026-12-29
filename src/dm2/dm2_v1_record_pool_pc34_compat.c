@@ -16,7 +16,7 @@
  *         skproject/SKWIN/SkWinCore.cpp           (READ_DUNGEON_STRUCTURE)
  */
 
-#include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_record_access_internal.h"
 #include "dm2_v1_sksave_game_load_owner.h"
 #include "dm2_v1_item_ops_pc34_compat.h"
 #include "dm2_v1_data_tables_pc34_compat.h"
@@ -1390,38 +1390,7 @@ int dm2_v1_record_handle_index(int16_t handle)
 uint8_t *dm2_v1_record_pool_address_mut(DM2_V1_RecordPoolSet *set,
                                         int16_t handle)
 {
-    int pool;
-    int index;
-    const DM2_V1_RecordPool *p;
-
-    if (set == NULL || !set->valid ||
-        handle == DM2_V1_RECORD_HANDLE_NULL ||
-        handle == DM2_V1_RECORD_HANDLE_END) {
-        return NULL;
-    }
-    pool = dm2_v1_record_handle_pool(handle);
-    index = dm2_v1_record_handle_index(handle);
-    p = &set->pools[pool];
-    if (p->record_size <= 0 || index < 0) {
-        return NULL;
-    }
-    /* c_record.cpp:48-51 — ofs = recordsize[idx] * (r & 0x3ff) added to the
-     * pool base as a byte offset.  PC G1's validated DB3/DB4 continuation
-     * keeps the same ObjectID index space after the declared pool span; the
-     * loader owns that continuation separately because it is not contiguous
-     * with p->bytes. */
-    if (index < p->record_count) {
-        if (p->bytes == NULL) {
-            return NULL;
-        }
-        return p->bytes + (size_t)index * (size_t)p->record_size;
-    }
-    if (p->extension_bytes == NULL || p->extension_count <= 0 ||
-        index - p->record_count >= p->extension_count) {
-        return NULL;
-    }
-    return p->extension_bytes +
-           (size_t)(index - p->record_count) * (size_t)p->record_size;
+    return dm2_v1_record_access_address(set, handle);
 }
 
 const uint8_t *dm2_v1_record_pool_address(const DM2_V1_RecordPoolSet *set,
@@ -1450,21 +1419,7 @@ int dm2_v1_record_pool_next_link(const DM2_V1_RecordPoolSet *set,
                                  int16_t handle,
                                  int16_t *out_next)
 {
-    const uint8_t *addr;
-
-    if (out_next == NULL) {
-        return 0;
-    }
-    addr = dm2_v1_record_pool_address(set, handle);
-    if (addr == NULL) {
-        return 0;
-    }
-    /* c_record.cpp:56 — DM2_GET_NEXT_RECORD_LINK reads the record's first
-     * word. */
-    *out_next = set->source_words_big_endian
-        ? (int16_t)(((uint16_t)addr[0] << 8) | addr[1])
-        : dm2_v1_rd16(set, addr);
-    return 1;
+    return dm2_v1_record_access_next(set, handle, out_next);
 }
 
 int dm2_v1_record_pool_dealloc_record(DM2_V1_RecordPoolSet *set,

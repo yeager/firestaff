@@ -133,6 +133,7 @@ static size_t build_skproject_layout_fixture(uint8_t *buf, size_t cap)
     if (cap < raw_map_base + 4u) return 0;
     memset(buf, 0, cap);
 
+    put16le(buf + 2, 4); /* File_header.cbMapData */
     buf[4] = 1; /* skproject File_header.nMaps */
     put16le(buf + 10, 1); /* File_header.cwListSize */
     put16le(buf + 12, 1); /* nRecords[dbDoor] */
@@ -176,6 +177,7 @@ static size_t build_skproject_chained_door_fixture(uint8_t *buf, size_t cap)
     if (cap < raw_map_base + 4u) return 0;
     memset(buf, 0, cap);
 
+    put16le(buf + 2, 4); /* File_header.cbMapData */
     buf[4] = 1; /* skproject File_header.nMaps */
     put16le(buf + 10, 1); /* File_header.cwListSize */
     put16le(buf + 12, 1); /* nRecords[dbDoor] */
@@ -222,6 +224,7 @@ static size_t build_skproject_append_existing_chain_fixture(uint8_t *buf,
     if (cap < raw_map_base + 4u) return 0;
     memset(buf, 0, cap);
 
+    put16le(buf + 2, 4); /* File_header.cbMapData */
     buf[4] = 1;
     put16le(buf + 10, 1);
     put16le(buf + 12, 2);
@@ -267,6 +270,7 @@ static size_t build_skproject_append_empty_tile_fixture(uint8_t *buf,
     if (cap < raw_map_base + 4u) return 0;
     memset(buf, 0, cap);
 
+    put16le(buf + 2, 4); /* File_header.cbMapData */
     buf[4] = 1;
     put16le(buf + 10, 2);
     put16le(buf + 12, 2);
@@ -328,6 +332,7 @@ static size_t build_skproject_actuator_wall_gfx_fixture(uint8_t *buf, size_t cap
     if (cap < raw_map_base + 4u) return 0;
     memset(buf, 0, cap);
 
+    put16le(buf + 2, 4); /* File_header.cbMapData */
     buf[4] = 1;
     put16le(buf + 10, 1);
     put16le(buf + 12, 1); /* nRecords[dbDoor] */
@@ -376,6 +381,7 @@ static size_t build_skproject_map_wall_gfx_list_fixture(uint8_t *buf,
     buf[raw_map_base + 6u] = 0x20;
     buf[raw_map_base + 7u] = 0x2a;
     buf[raw_map_base + 8u] = 0x30;
+    put16le(buf + 2, 9); /* tile grid and graphics lists */
     return raw_map_base + 9u;
 }
 
@@ -395,6 +401,7 @@ static size_t build_skproject_map_floor_gfx_list_fixture(uint8_t *buf,
     put16le(desc + 10, (uint16_t)(4u | (2u << 8)));
     buf[raw_map_base + 9u] = 0x41;
     buf[raw_map_base + 10u] = 0x57;
+    put16le(buf + 2, 11); /* tile grid and graphics lists */
     return raw_map_base + 11u;
 }
 
