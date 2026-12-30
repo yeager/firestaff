@@ -74,7 +74,11 @@ static int dm1prisoner_drink_antivenin(M11_GameViewState *s,unsigned char *fb,in
   dm1heal_click(s,fb,64,54)&&s->world.things->potions[21].type==20&&
   !s->world.party.champions[recipient].poisonDose&&!s->world.lifecycle.champions[recipient].poisonEventCount,
   "the actual recipient mouth invokes native F0323 and retains the original empty flask");
- for(int h=0;h<3;h++)ANTIVENIN_REQUIRE(s->world.party.champions[h].hp.current==hp[h]&&
+ for(int h=0;h<3;h++)ANTIVENIN_REQUIRE((s->world.party.champions[h].hp.current==hp[h]||
+  /* F0349 caps the drinker's health at the maximum, which matters only when
+   * the test aid has raised it above that. */
+  (h==recipient&&hp[h]>s->world.party.champions[h].hp.maximum&&
+   s->world.party.champions[h].hp.current==s->world.party.champions[h].hp.maximum))&&
   (h==recipient||s->world.lifecycle.champions[h].poisonEventCount==poison[h]),
   "native antivenin adds no HP and preserves other recipients' poison counts");
  ANTIVENIN_REQUIRE(dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,slot)&&dm1heal_close_inventory(s,fb,2)&&

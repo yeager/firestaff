@@ -66,6 +66,14 @@ static int reject_pit_hop(void* context, const struct PartyState_Compat* party,
     return 0;
 }
 
+static int groupClearCalls;
+static int count_group_clear(void* context, int mapIndex, int mapX, int mapY)
+{
+    (void)context;
+    if (mapIndex == 0 && mapX == 2 && mapY == 1) ++groupClearCalls;
+    return 1;
+}
+
 static void test_f0178_packed_group_value_replacement(void)
 {
     EXPECT_INT("f0178_slot_zero_replaces_only_low_pair",
@@ -1388,6 +1396,44 @@ static void test_post_move_environment_side_effects(void)
             result.core.enterEffects.effects[0].textIndex, 77);
         EXPECT_INT("post_normal_empty_party_group_x", party.mapX, 2);
         EXPECT_INT("post_normal_empty_party_group_y", party.mapY, 1);
+
+        /* A sensor in front of the group: the raw record's link has to change
+         * together with the decoded one, or the freed group stays reachable. */
+        {
+            unsigned char rawSensors[8] = {0};
+            const unsigned short group = thing_ref(THING_TYPE_GROUP, 0);
+            gfirstThings[0] = thing_ref(THING_TYPE_SENSOR, 0);
+            sensors[0].next = group;
+            rawSensors[0] = (unsigned char)(group & 0xffu);
+            rawSensors[1] = (unsigned char)(group >> 8);
+            groups[0].next = THING_ENDOFLIST;
+            gthings.rawThingData[THING_TYPE_SENSOR] = rawSensors;
+            gthings.thingCounts[THING_TYPE_SENSOR] = 1;
+            setup_party(&party, 2, 2, DIR_NORTH, 0);
+            DM1_V1_MovementPipeline_InitPc34Compat(&pipeline);
+            DM1_V1_MovementPipeline_EnqueueInputPc34Compat(&pipeline, key_event(0xAB35));
+            DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
+                &pipeline, &gdungeon, &gthings, &party, NULL, &result);
+            EXPECT_INT("group_behind_sensor_deleted",
+                result.postMoveDestinationGroupDeleted, 1);
+            EXPECT_INT("group_behind_sensor_decoded_link",
+                sensors[0].next, THING_ENDOFLIST);
+            EXPECT_INT("group_behind_sensor_raw_link",
+                rawSensors[0] | (rawSensors[1] << 8), THING_ENDOFLIST);
+
+            /* With a world owner, the owner removes the group itself. */
+            groupClearCalls = 0;
+            sensors[0].next = group;
+            setup_party(&party, 2, 2, DIR_NORTH, 0);
+            DM1_V1_MovementPipeline_InitPc34Compat(&pipeline);
+            pipeline.clearDestinationGroup = count_group_clear;
+            DM1_V1_MovementPipeline_EnqueueInputPc34Compat(&pipeline, key_event(0xAB35));
+            DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
+                &pipeline, &gdungeon, &gthings, &party, NULL, &result);
+            EXPECT_INT("group_owner_called_once", groupClearCalls, 1);
+            EXPECT_INT("group_owner_reported_thing",
+                result.postMoveDeletedGroupThing, group);
+        }
     }
 }
 

@@ -123,13 +123,16 @@ static int dm1fd_apply_early_combat_assist_for_test(
                             strcmp(boundary,"prisoner-door55-crush")==0 ||
                             strcmp(boundary,"prisoner-resident-combat")==0 ||
                             strcmp(boundary,"map4-campaign-route")==0 ||
+                            strcmp(boundary,"route-decision")==0 ||
                             strcmp(boundary,"map4-closed-grate-cast")==0 ||
                             strcmp(boundary,"pre-copper-mummy")==0)?2000:hero->hp.maximum;
         hero->stamina.current = hero->stamina.maximum;
         if(strcmp(boundary,"map4-closed-grate-cast")==0)
             hero->mana.current=hero->mana.maximum;
-        if (hpBefore != hero->hp.current || maximumBefore != hero->hp.maximum ||
-            staminaBefore != hero->stamina.current) {
+        /* A route decision happens every step; its policy is logged once. */
+        if (strcmp(boundary,"route-decision") != 0 &&
+            (hpBefore != hero->hp.current || maximumBefore != hero->hp.maximum ||
+             staminaBefore != hero->stamina.current)) {
             fprintf(stderr, "EARLY_COMBAT_ASSIST boundary%s hero%d HP%u/%u->%u/%u stamina%u->%u existingStaminaMax%u mana%u/%u unchanged T%u\n",
                 boundary, h, hpBefore, maximumBefore, (unsigned)hero->hp.current,
                 (unsigned)hero->hp.maximum, staminaBefore,
@@ -2390,7 +2393,7 @@ int main(void)
                                                          approaches[i][1]) ||
                     !dm1cavern_face(&state, approaches[i][2])) continue;
                 M11_GameView_Draw(&state, frame, 320, 200);
-                if (dm1heal_click(&state, frame, 112, 82)) idle(&state, 2);
+                if (dm1heal_click_wall(&state, frame)) idle(&state, 2);
                 fprintf(stderr, "LEVEL9_PIT_ENTRY party%d,%d,d%d target%02x sensor424type%d\n",
                         state.world.party.mapX, state.world.party.mapY,
                         state.world.party.direction, *target,
@@ -2436,7 +2439,7 @@ int main(void)
                 dm1fd_walk_to_square(&state, 8, 24, 27) &&
                 dm1cavern_face(&state, 0)) {
                 M11_GameView_Draw(&state, frame, 320, 200);
-                if (dm1heal_click(&state, frame, 112, 82)) {
+                if (dm1heal_click_wall(&state, frame)) {
                     idle(&state, 2);
                     if ((state.world.dungeon->tiles[8].squareData[
                             20 * state.world.dungeon->maps[8].height + 28] & 4u) != 0) {
@@ -2471,7 +2474,7 @@ int main(void)
                 "ordinary movement reaches the sensor424 candidate-B approach after entry and Door97");
         REQUIRE(dm1cavern_face(&state, 0), "ordinary turns face the sensor424 candidate wall button");
         M11_GameView_Draw(&state, frame, 320, 200);
-        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+        REQUIRE(dm1heal_click_wall(&state, frame),
                 "ordinary rendered wall click presses original sensor424 candidate-B button");
         idle(&state, 2);
         REQUIRE((state.world.dungeon->tiles[8].squareData[20 * state.world.dungeon->maps[8].height + 28] & 4u) != 0,
@@ -2799,7 +2802,7 @@ int main(void)
         state.world.party.mapY = 2;
         state.world.party.direction = 1;
         M11_GameView_Draw(&state, frame, 320, 200);
-        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+        REQUIRE(dm1heal_click_wall(&state, frame),
                 "ordinary rendered click activates the NW chamber sensor");
         for (int tick = 0; tick < 16 && (*nwWall & 4u) == 0; ++tick)
             REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
@@ -4283,7 +4286,7 @@ int main(void)
                                                     9 * state.world.dungeon->maps[8].height + 7];
                                                 M11_GameView_Draw(&state, frame, 320, 200);
                                                 REQUIRE((*gemPit & 8u) == 0 &&
-                                                        dm1heal_click(&state, frame, 112, 82),
+                                                        dm1heal_click_wall(&state, frame),
                                                     "the original rendered south-face button click opens E's gem pit");
                                                 for (int tick = 0; tick < 16 && (*gemPit & 8u) == 0; ++tick)
                                                     REQUIRE(dm1fd_test_refill_idle_tick(&state),
@@ -4309,7 +4312,7 @@ int main(void)
                                                     "the opened E pit transfers its original chest to Level 10 (11,2)");
                                                 if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_GEM_RETURN")) {
                                                     REQUIRE(dm1fd_face_with_test_refill(&state, 0) &&
-                                                            click(&state, 112, 82),
+                                                            dm1heal_click_wall(&state, frame),
                                                         "the original E wall lever is used a second time after the chest falls");
                                                     for (int tick = 0; tick < 16 && (*gemPit & 8u); ++tick)
                                                         REQUIRE(dm1fd_test_refill_idle_tick(&state),
@@ -5065,7 +5068,7 @@ int main(void)
         REQUIRE((*pit & 8) == 0 && (*door98 & 7) == 0,
                 "test-only Door98 open state preserves the original closed pit");
         /* Cells 0 and 2 are distinct wall faces in the packed Thing links. */
-        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+        REQUIRE(dm1heal_click_wall(&state, frame),
                 "ordinary rendered north-face click reaches the original wall sensor");
         for (int tick = 0; tick < 64 && (*door98 & 7) != 4; ++tick)
             idle(&state, 1);
@@ -5074,7 +5077,7 @@ int main(void)
         state.world.party.mapX = 10;
         state.world.party.mapY = 9;
         state.world.party.direction = 0;
-        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+        REQUIRE(dm1heal_click_wall(&state, frame),
                 "ordinary rendered south-face click reaches the second original wall sensor");
         for (int tick = 0; tick < 64 && (*pit & 8) == 0; ++tick)
             idle(&state, 1);
@@ -5083,14 +5086,14 @@ int main(void)
         state.world.party.mapX = 10;
         state.world.party.mapY = 7;
         state.world.party.direction = 2;
-        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+        REQUIRE(dm1heal_click_wall(&state, frame),
                 "a second north-face click retriggers its non-once-only sensor");
         for (int tick = 0; tick < 64 && (*door98 & 7) != 0; ++tick)
             idle(&state, 1);
         state.world.party.mapX = 10;
         state.world.party.mapY = 9;
         state.world.party.direction = 0;
-        REQUIRE(dm1heal_click(&state, frame, 112, 82),
+        REQUIRE(dm1heal_click_wall(&state, frame),
                 "a second south-face click retriggers its non-once-only sensor");
         for (int tick = 0; tick < 64 && (*pit & 8) != 0; ++tick)
             idle(&state, 1);
@@ -5515,7 +5518,7 @@ int main(void)
     REQUIRE(pose(&state, 0, 4, 15, 0), "HoC exit approach");
     REQUIRE(input(&state, M12_MENU_INPUT_UP) && input(&state, M12_MENU_INPUT_TURN_LEFT),
             "approach torch");
-    REQUIRE(click(&state, 112, 82) &&
+    REQUIRE(dm1heal_click_wall(&state, frame) &&
                 DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == 0x5463,
             "authentic wall torch");
     REQUIRE(click(&state, 54, 14) && state.inventoryPanelActive, "inventory open");
@@ -5615,7 +5618,7 @@ int main(void)
                     state.world.things->junks[0x54].next == THING_ENDOFLIST,
                 "held source key raw+decoded remains allocated before use");
     }
-    REQUIRE(click(&state, 112, 82), "C004 goldkey use");
+    REQUIRE(dm1heal_click_wall(&state, frame), "C004 goldkey use");
     idle(&state, 12);
     REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE,
             "key consumed from hand");
@@ -7381,7 +7384,7 @@ int main(void)
                     !dm1fd_face_with_test_refill(&state,
                         bApproaches[approach][2])) continue;
                 M11_GameView_Draw(&state, frame, 320, 200);
-                if (dm1heal_click(&state, frame, 112, 82)) {
+                if (dm1heal_click_wall(&state, frame)) {
                     REQUIRE(dm1fd_test_refill_idle_tick(&state) &&
                             dm1fd_test_refill_idle_tick(&state),
                             "sensor424's original delayed effect advances");
@@ -7591,7 +7594,7 @@ int main(void)
                 REQUIRE(reachedDButton && dm1fd_face_with_test_refill(&state, 2),
                         "ordinary campaign movement reaches D's sensor351 south face");
                 M11_GameView_Draw(&state, frame, 320, 200);
-                REQUIRE(dm1heal_click(&state, frame, 112, 82),
+                REQUIRE(dm1heal_click_wall(&state, frame),
                         "ordinary rendered input activates the original D-room wall sensor");
                 for (int tick = 0; tick < 8 && !(*dWall & 4u); ++tick)
                     REQUIRE(dm1fd_test_refill_idle_tick(&state),
@@ -7700,8 +7703,13 @@ int main(void)
                             "ordinary inventory input clears the action hand");
                     }
                     int chestPanelOpen = dm1heal_open_inventory(&state, frame, 0);
-                    int chestHandClick1 = chestPanelOpen && dm1heal_click_slot(
-                        &state, frame, CHAMPION_SLOT_ACTION_HAND);
+                    /* Clearing an occupied hand above already swapped the chest
+                     * into it (F0302); a second click would take it back. */
+                    int chestHandClick1 = chestPanelOpen &&
+                        ((state.world.party.champions[0].inventory[
+                              CHAMPION_SLOT_ACTION_HAND] & 0x3fffu) == 0x2405u ||
+                         dm1heal_click_slot(&state, frame,
+                             CHAMPION_SLOT_ACTION_HAND));
                     int chestHandClick2 = chestHandClick1 && state.v1OpenChestSlotsValid &&
                         (state.v1OpenChestThing & 0x3fffu) == 0x2405u;
                     if (!chestPanelOpen || !chestHandClick1 || !chestHandClick2 ||
@@ -7749,7 +7757,7 @@ int main(void)
                         "ordinary campaign movement reaches the south face of E's original pit button");
                 M11_GameView_Draw(&state, frame, 320, 200);
                 REQUIRE((*eGemPit & 8u) == 0 &&
-                        dm1heal_click(&state, frame, 112, 82),
+                        dm1heal_click_wall(&state, frame),
                         "ordinary rendered south-face input activates E's Green Gem pit lever");
                 for (int tick = 0; tick < 16 && (*eGemPit & 8u) == 0; ++tick)
                     REQUIRE(dm1fd_test_refill_idle_tick(&state),
@@ -7769,7 +7777,7 @@ int main(void)
                 if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
                     getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_TO_LEVEL10_SNAKE")) {
                     REQUIRE(dm1fd_face_with_test_refill(&state, 0) &&
-                            click(&state, 112, 82),
+                            dm1heal_click_wall(&state, frame),
                         "ordinary second E-lever input closes the landing pit for the later Green Gem throw");
                     for (int tick = 0; tick < 16 && (*eGemPit & 8u); ++tick)
                         REQUIRE(dm1fd_test_refill_idle_tick(&state),

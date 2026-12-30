@@ -46,6 +46,19 @@ records the source comparison and the remaining gaps.
 - Checked with the original files by saving and loading on all 14 levels, by
   a random-play test and by saving, dying to a Mummy and restarting.
 
+## DM1 runs from New Game to THE END
+
+- 2026-12-30: a scripted run through the
+  [assisted full-ending profile](docs/dm1/dm1_pc34_assisted_full_ending.md)
+  recruits the party, collects every key and gem, builds the Firestaff, traps
+  Lord Chaos and plays the whole end animation. It uses the original files and
+  the same event list as a game started from the menu. It tops up health,
+  stamina and mana; it is not a person playing.
+- Falling or being teleported onto a creature removes it completely and drops
+  what it carried (MOVESENS.C F0267:813). It was left half removed before,
+  which could stop the game for good some minutes later.
+- Loading, saving and busy fights cost less time per step.
+
 ## DM1 creatures, projectiles and mirrors follow the PC 3.4 source
 
 - 2026-12-30: Creatures (GROUP.C F0202-F0209) animate while they wander,

@@ -149,7 +149,7 @@ static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
   * released Worm. Continue along the same eastbound corridor up to
   * the turn at (8,3), checking every real edge and its receipts. */
  int normal=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL;
- int lastX=normal?8:3;
+ int lastX=8;
  if(!pose(s,3,0,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
  for(int step=0;step<lastX;step++){
   uint64_t cursor=s->world.dm1RuntimeEventSequence;

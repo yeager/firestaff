@@ -107,6 +107,28 @@ static int dm1cf_live_cage_total(const M11_GameViewState *s)
     return count;
 }
 
+/* The menu-started game keeps events in the physical slots of the original
+ * EVENT pool, with free slots in between; older queues are packed. Both are
+ * copied out once per check, since each pool lookup validates the pool. */
+static struct TimelineEvent_Compat dm1cf_events[TIMELINE_QUEUE_STORAGE_CAPACITY];
+
+static int dm1cf_collect_events(const M11_GameViewState *s)
+{
+    int count = 0;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)) {
+        struct DM1_Event_V1 source;
+        for (int first = 0, slot = -1;
+             count < TIMELINE_QUEUE_STORAGE_CAPACITY &&
+                 F0732_TIMELINE_NativeNextSlot_Compat(&s->world.timeline,
+                     first, &slot, &source, &dm1cf_events[count]);
+             first = slot + 1) ++count;
+        return count;
+    }
+    for (; count < s->world.timeline.count; ++count)
+        dm1cf_events[count] = s->world.timeline.events[count];
+    return count;
+}
+
 /* Require one exact original C15 -> C50 projection -> C24 ownership chain.
  * PROJEXPL F0224 publishes C24 with the C15 Thing in aux2 and its fingerprint
  * in aux3; F0828/F0829 and the orchestrator enforce that same binding. */
@@ -122,6 +144,7 @@ static int dm1cf_cage_ownership_valid(const M11_GameViewState *s)
         !s->world.things->rawThingData[THING_TYPE_EXPLOSION] ||
         s->world.timeline.count < 0 ||
         s->world.timeline.count > TIMELINE_QUEUE_STORAGE_CAPACITY) return 0;
+    const int eventCount = dm1cf_collect_events(s);
 
     /* F0224 stores its source C15 Thing and owner fingerprint in the C24
      * payload. Accept either Centered and Attack value, but require raw and
@@ -165,10 +188,10 @@ static int dm1cf_cage_ownership_valid(const M11_GameViewState *s)
                                 fingerprint == 0u ||
                                 dm1cavern_owners(s, thing) != 1) return 0;
 
-                            for (int eidx = 0; eidx < s->world.timeline.count;
+                            for (int eidx = 0; eidx < eventCount;
                                  ++eidx) {
                                 const struct TimelineEvent_Compat *event =
-                                    &s->world.timeline.events[eidx];
+                                    &dm1cf_events[eidx];
                                 const struct ExplosionInstance_Compat *live;
                                 int slot;
                                 if (event->kind !=
@@ -217,9 +240,9 @@ static int dm1cf_cage_ownership_valid(const M11_GameViewState *s)
                         }
                     }
                 }
-                for (int eidx = 0; eidx < s->world.timeline.count; ++eidx) {
+                for (int eidx = 0; eidx < eventCount; ++eidx) {
                     const struct TimelineEvent_Compat *event =
-                        &s->world.timeline.events[eidx];
+                                    &dm1cf_events[eidx];
                     if (event->kind == TIMELINE_EVENT_REMOVE_FLUXCAGE &&
                         event->mapIndex == map && event->mapX == x &&
                         event->mapY == y) {
@@ -239,8 +262,9 @@ static int dm1cf_cage_ownership_valid(const M11_GameViewState *s)
     for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
         poolRuntime += s->world.explosions.entries[i].reserved0 &&
             s->world.explosions.entries[i].explosionType == C050_EXPLOSION_FLUXCAGE;
-    for (int i = 0; i < s->world.timeline.count; ++i)
-        poolEvents += s->world.timeline.events[i].kind == TIMELINE_EVENT_REMOVE_FLUXCAGE;
+    for (int i = 0; i < eventCount; ++i) {
+        poolEvents += dm1cf_events[i].kind == TIMELINE_EVENT_REMOVE_FLUXCAGE;
+    }
     return cages == dm1cf_live_cage_total(s) &&
         activeRuntime == cages && removeEvents == cages &&
         poolRuntime == cages && poolEvents == cages;

@@ -24,6 +24,19 @@ static int dm1heal_click(M11_GameViewState *s, unsigned char *fb, int x, int y)
     return result != M11_GAME_INPUT_IGNORED;
 }
 
+/* Click what is drawn on the wall ahead. Most locks and mirrors cover the
+ * middle of the view; a small switch has its own zone, as in the original. */
+static int dm1heal_click_wall(M11_GameViewState *s, unsigned char *fb)
+{
+    int x, y, w, h, cx = 112, cy = 82;
+    if (M11_GameView_GetD1CWallOrnamentZone(s, &x, &y, &w, &h) &&
+        !(cx >= x && cx < x + w && cy >= 33 + y && cy < 33 + y + h)) {
+        cx = x + w / 2;
+        cy = 33 + y + h / 2;
+    }
+    return dm1heal_click(s, fb, cx, cy);
+}
+
 /* F0702 graph search across the two original map transitions; replay every
  * edge through M11 input and normal cooldown ticks. F0705 projects stairs.
  * This test planner does not simulate F0267 fall/teleporter chains or sensor

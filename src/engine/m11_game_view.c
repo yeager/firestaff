@@ -50656,6 +50656,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         pitContext.runtimeContext = &pitRuntime;
         state->dm1V1MovementPipeline.pitEffect = F0899_ORCH_ApplySourcePitHop_Compat;
         state->dm1V1MovementPipeline.pitEffectContext = &pitContext;
+        state->dm1V1MovementPipeline.clearDestinationGroup =
+            F0267_ORCH_ClearPartyDestinationGroup_Compat;
     }
     memset(&state->lastDm1V1MovementPipelineResult, 0,
            sizeof(state->lastDm1V1MovementPipelineResult));
@@ -50683,6 +50685,7 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             &state->lastDm1V1MovementPipelineResult);
     state->dm1V1MovementPipeline.pitEffect = NULL;
     state->dm1V1MovementPipeline.pitEffectContext = NULL;
+    state->dm1V1MovementPipeline.clearDestinationGroup = NULL;
     if (!pipelineProcessed) {
         m11_set_status(state, actionLabel, "PIPELINE REJECTED");
         m11_publish_dm1_v1_movement_outcome(state);
@@ -51828,18 +51831,6 @@ int M11_GameView_CsbF0282ChampionPanelGateActive(
     if (out_candidate_ordinal) *out_candidate_ordinal = state->candidateMirrorOrdinal;
     if (out_party_index) *out_party_index = state->candidateMirrorPartyIndex;
     return 1;
-}
-
-int M11_GameView_GetD1CWallOrnamentZone(const M11_GameViewState* state,
-                                        int* outX,
-                                        int* outY,
-                                        int* outW,
-                                        int* outH) {
-    if (!state || !state->active) {
-        return 0;
-    }
-    return dm1_v1_front_mirror_wall_ornament_zone_xywh_pc34(
-        outX, outY, outW, outH);
 }
 
 int M11_GameView_GetV1StatusHandSlotBoxZone(int slot, int hand,
@@ -74706,11 +74697,11 @@ static int m11_pc_ornament_zone(void* user, const void* bitmap, int16_t xyz[4],
 
 /* Only ordinary, map-owned PC34 front ornaments have this C05 owner.
  * A synthetic inscription slot or unavailable source retains the prior route. */
-static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
-    const M11_ViewportCell* front, int x, int y)
+/* 1: the drawn ornament's zone, 0: nothing to click, -1: not this renderer. */
+static int m11_dm1_pc_front_wall_zone(M11_GameViewState* state,
+    const M11_ViewportCell* front, DM1_WallOrnamentZoneBlitPc34* outZone)
 {
     DM1_WallOrnamentHostMaterialReceiptPc34 material;
-    DM1_WallOrnamentZoneBlitPc34 zone;
     const M11_AssetSlot* slot;
     int map, local, global, set;
     if (!m11_dm1_pc_wall_ornaments(state) || !front || !front->valid ||
@@ -74730,9 +74721,45 @@ static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
     slot = M11_AssetLoader_Load(&state->assetLoader, (unsigned int)material.plan.graphicIndex);
     if (!slot || !slot->loaded || !slot->pixels ||
         !dm1_v1_wall_ornament_layout_zone_pc34(state->dm1PcWallOrnamentLayout[set*15+14],
-            slot->width, slot->height, &zone)) return 0;
+            slot->width, slot->height, outZone)) return 0;
+    return 1;
+}
+
+static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
+    const M11_ViewportCell* front, int x, int y)
+{
+    DM1_WallOrnamentZoneBlitPc34 zone;
+    int found = m11_dm1_pc_front_wall_zone(state, front, &zone);
+    if (found <= 0) return found;
     return x >= zone.dstX && x < zone.dstX + zone.width &&
            y >= zone.dstY && y < zone.dstY + zone.height;
+}
+
+int M11_GameView_GetD1CWallOrnamentZone(const M11_GameViewState* state,
+                                        int* outX,
+                                        int* outY,
+                                        int* outW,
+                                        int* outH) {
+    if (!state || !state->active) {
+        return 0;
+    }
+    if (m11_dm1_english_input_identity(state)) {
+        /* The zone a click has to hit, F0377: a small switch low on the wall
+         * is not where a lock or a mirror is. */
+        M11_ViewportCell front;
+        DM1_WallOrnamentZoneBlitPc34 zone;
+        memset(&front, 0, sizeof(front));
+        if (m11_get_front_cell(state, &front) &&
+            m11_dm1_pc_front_wall_zone((M11_GameViewState*)state, &front, &zone) > 0) {
+            if (outX) *outX = zone.dstX;
+            if (outY) *outY = zone.dstY;
+            if (outW) *outW = zone.width;
+            if (outH) *outH = zone.height;
+            return 1;
+        }
+    }
+    return dm1_v1_front_mirror_wall_ornament_zone_xywh_pc34(
+        outX, outY, outW, outH);
 }
 
 static int16_t m11_pc_ornament_width(void* user, const void* bitmap)
@@ -86941,6 +86968,9 @@ static void m11_delete_projectile_move_events_after_impact(
     if (!state || projectileSlot < 0) {
         return;
     }
+    /* Native pool slots are addressed by index and owned by M10; packing the
+     * array here would orphan every later event. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) return;
     /* ReDMCSB PROJEXPL.C F0214 deletes the C48/C49 event before F0215
      * clears C14. This direct M11 F0811 loop otherwise leaves the original
      * move event queued after it has already despawned the runtime slot.

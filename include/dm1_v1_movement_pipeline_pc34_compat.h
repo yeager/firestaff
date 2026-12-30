@@ -55,6 +55,11 @@ struct Dm1V1MovementPipelinePc34Compat {
     /* Transient F0267 per-hop source effect; never serialized. */
     F0704_PitHopEffect_Compat pitEffect;
     void* pitEffectContext;
+    /* MOVESENS.C F0267:813-816: F0188 drops the possessions of a group on
+     * the party's new square and F0189 deletes it. The world owner supplies
+     * this; without it the pipeline only unlinks the group. Uses
+     * pitEffectContext. Returns 0 on failure. */
+    int (*clearDestinationGroup)(void* context, int mapIndex, int mapX, int mapY);
 };
 
 /*

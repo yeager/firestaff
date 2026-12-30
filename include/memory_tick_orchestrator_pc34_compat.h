@@ -781,6 +781,10 @@ typedef struct DM1PitHopSourceContext_Compat {
     int ropePending;
 } DM1PitHopSourceContext_Compat;
 
+/* MOVESENS.C F0267:813-816. The context is a DM1PitHopSourceContext_Compat. */
+int F0267_ORCH_ClearPartyDestinationGroup_Compat(void* context,
+    int mapIndex, int mapX, int mapY);
+
 int F0899_ORCH_ApplySourcePitHop_Compat(void* context,
     const struct PartyState_Compat* party, int mapIndex, int mapX, int mapY,
     int hopOrdinal, struct PostMoveResolution_Compat* resolution);

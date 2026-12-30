@@ -30,9 +30,13 @@ static int dm1fd_place_native_six_plate_items(
     };
 
     if (!s || !fb || !outItems || s->world.party.mapIndex != 8 ||
-        s->world.party.mapX != 16 || s->world.party.mapY != 3 ||
-        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE)
+        s->world.party.mapX != 16 || s->world.party.mapY != 3)
         return 0;
+    /* The route arrives with the Green Gem still on the cursor. */
+    DM1_NATIVE_PLATE_REQUIRE(s,
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE ||
+            dm1gem_store(s, fb),
+        "ordinary inventory input stows the cursor object before the plates");
 
     int selected = 0;
     for (size_t candidate = 0;

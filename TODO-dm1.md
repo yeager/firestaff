@@ -24,13 +24,12 @@ same stop exists on 635380b1.
 
 Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 
-1. Get a scripted run from New Game to THE END on today's rules. The run of
-   2026-12-15 passed; creature behaviour has changed since. It now stops on
-   map 3 before the Teowand. It is an assisted test run, not a person playing.
-2. Play random hours on every level
-   (`test_m11_dm1_pc34_soak_real <seeds> <ticks>`) and repair every stop. A
-   rejected event stops the game for good: `pc34NativeTimelineFault`. Then
-   make such an event cost one event and a log line, never the whole game.
+1. Play it with normal resources. The scripted run now goes from New Game to
+   THE END on the event list that the menu starts, but it tops up health,
+   stamina and mana. No person has played the whole game in Firestaff yet.
+2. A rejected event still stops the game for good (`pc34NativeTimelineFault`).
+   Random play (`test_m11_dm1_pc34_soak_real <seeds> <ticks>`) finds none now.
+   Make such an event cost one event and a log line, never the whole game.
 3. Export a game started from the menu as an original PC 3.4 save.
    `DM1_SaveGamePC34` refuses its 467-slot event list. Playing, saving and
    loading in Firestaff do not need it.

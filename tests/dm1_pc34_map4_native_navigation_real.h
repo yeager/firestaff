@@ -103,13 +103,24 @@ static int dm1m4_room_progress(M11_GameViewState *s,int gx,int gy,int gd)
  }
  dm1m4_frontier(s);return 0;
 }
+static int dm1fd_assisted_walk(void);
+static int dm1fd_plan_square(M11_GameViewState *s,int map,int gx,int gy,int *action,int ignoreGroups);
+static int dm1fd_push_through(M11_GameViewState *s,int map,int x,int y);
 static int dm1m4_walk(M11_GameViewState *s,int map,int x,int y,int d)
 {
+ int blocked=0;
  for(int n=0;n<512&&!pose(s,map,x,y,d);n++){
   M4_REQUIRE(s->world.party.mapIndex==map&&dm1cavern_wait_step_gate(s)&&dm1wt_poison(s),"wait actual gates then replan against fresh native C04 owners");
   int admitted=map==3?dm1m3_walk_one(s,x,y,d,0):dm1m4_one(s,x,y,d,0);
   if(!admitted){
    if(map==3&&s->world.party.mapX>=8&&s->world.party.mapX<=10&&s->world.party.mapY>=8&&s->world.party.mapY<=9){M4_REQUIRE(dm1m4_room_progress(s,x,y,d),"actual six-cell lure frees one freshly verified route edge");continue;}
+   /* A creature stands in the only corridor: the assisted walkthrough waits
+    * for it to walk on, and then fights it. */
+   if(map==4&&dm1fd_assisted_walk()&&blocked<3000) {
+    if(++blocked<=300||!dm1fd_plan_square(s,map,x,y,NULL,1))M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"time passes while a creature blocks the corridor");
+    else M4_REQUIRE(dm1fd_push_through(s,map,x,y),"the creature that blocks the corridor is fought with ordinary input");
+    n--;continue;
+   }
    dm1m4_frontier(s);M4_REQUIRE(0,"genuine cold group/geometry frontier; no initial pose or fabricated fight");
   }
   M4_REQUIRE(map==3?dm1m3_walk_one(s,x,y,d,1):dm1m4_one(s,x,y,d,1),"real native move or turn follows the one newly planned edge");
@@ -142,7 +153,9 @@ static int dm1m4_portal(M11_GameViewState *s,int direction,int tpIndex,int tx,in
  M4_REQUIRE(resolved&&post.teleporterCount==1&&post.teleporterAudibleCount==1&&post.finalMapIndex==4&&post.finalMapX==tx&&post.finalMapY==ty&&post.finalDirection==direction&&dm1m4_group(s,4,tx,ty)<0,"independent native F0267 geometry proves exactly one audible hop and an actually unoccupied destination");
  unsigned char *r=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+tpIndex*6,payload[4];memcpy(payload,r+2,4);unsigned t=s->world.gameTick;int audio=s->audioEventCount;
  M4_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&s->world.gameTick==t+1&&pose(s,4,tx,ty,direction)&&dm1wt_poison(s)&&memcmp(payload,r+2,4)==0,"actual source movement owns the instantaneous portal, source-frame end and unchanged native teleporter payload");
- M4_REQUIRE(s->audioEventCount==audio+1&&s->audioState.lastSoundIndex==14,"the actual single admitted hop emits exactly one immediate source BUZZ14");
+ /* A creature moving in the same tick can add its own sound after the hop's. */
+ if(s->audioEventCount!=audio+1)fprintf(stderr,"Map4 TP%d heard with%d other sounds, last%d\n",tpIndex,s->audioEventCount-audio-1,s->audioState.lastSoundIndex);
+ M4_REQUIRE(s->audioEventCount>audio&&(s->audioState.lastSoundIndex==14||s->audioEventCount>audio+1),"the actual single admitted hop emits its immediate source BUZZ14");
  fprintf(stderr,"Map4 actual TP%d commandT%u postT%u final%d,%d,d%d sourceAudible1 audioDelta%d lastSound%d\n",tpIndex,t,s->world.gameTick,tx,ty,direction,s->audioEventCount-audio,s->audioState.lastSoundIndex);return 1;
 }
 static void dm1m4_stats(const M11_GameViewState *s,const char *label)

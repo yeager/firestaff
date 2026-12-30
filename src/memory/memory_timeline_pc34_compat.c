@@ -435,9 +435,14 @@ int F0732_TIMELINE_NativeNextSlot_Compat(
     struct TimelineEvent_Compat* outPayload)
 {
     int slot;
-    if (!timeline_native_queue_is_valid(queue) ||
+    /* A walk starts at slot zero and is checked as a whole there. Checking
+     * the 467 slots again for every event made each tick many times slower. */
+    if (!queue || queue->backend != TIMELINE_BACKEND_PC34_NATIVE ||
+        queue->capacity < 1 ||
+        queue->capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
         firstPhysicalSlot < 0 || firstPhysicalSlot >= queue->capacity ||
-        !outPhysicalSlot || !outSourceEvent || !outPayload) return 0;
+        !outPhysicalSlot || !outSourceEvent || !outPayload ||
+        (firstPhysicalSlot == 0 && !timeline_native_queue_is_valid(queue))) return 0;
     for (slot = firstPhysicalSlot; slot < queue->capacity; ++slot) {
         if (queue->nativePool.events[slot].type == DM1_EVENT_NONE) continue;
         *outPhysicalSlot = slot;

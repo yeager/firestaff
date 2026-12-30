@@ -9272,8 +9272,10 @@ static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* w
         if (!F0729a_TIMELINE_ValidateNativePC34_Compat(&world->timeline)) return 0;
         for (int physical = 0; physical < world->timeline.capacity; ++physical) {
             struct DM1_Event_V1 source; struct TimelineEvent_Compat payload;
-            if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, physical, &source, &payload) ||
-                source.type != DM1_EVENT_REMOVE_FLUXCAGE) continue;
+            /* The queue was validated just above; look up only C24 slots. */
+            if (world->timeline.nativePool.events[physical].type != DM1_EVENT_REMOVE_FLUXCAGE ||
+                !F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, physical, &source, &payload))
+                continue;
             if (payload.kind != TIMELINE_EVENT_REMOVE_FLUXCAGE || source.priority != 0 || payload.aux4 != 0 ||
                 DM1_MAP_TIME_MAP(source.map_time) != payload.mapIndex ||
                 DM1_MAP_TIME_TIME(source.map_time) != payload.fireAtTick ||
@@ -18606,6 +18608,15 @@ static int orch_f0267_party_clear_destination_group_compat(
             mapIndex, mapX, mapY, &sound, result)) return 0;
     if (sound >= 0) emit(result, EMIT_SOUND_REQUEST, sound, mapX, mapY, mapIndex);
     return orch_delete_group_f0189_compat(world, thing, mapIndex, mapX, mapY, result);
+}
+
+int F0267_ORCH_ClearPartyDestinationGroup_Compat(void* context,
+    int mapIndex, int mapX, int mapY)
+{
+    DM1PitHopSourceContext_Compat* move = context;
+    return move && move->world && move->result &&
+        orch_f0267_party_clear_destination_group_compat(move->world,
+            mapIndex, mapX, mapY, move->result);
 }
 
 static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(

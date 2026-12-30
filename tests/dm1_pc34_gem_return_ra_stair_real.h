@@ -917,7 +917,7 @@ campaign_after_gem_door:
     M11_GameView_Draw(s, fb, 320, 200);
     GEM_TO_RA_REQUIRE((*nwSecretWall >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
             (*nwSecretWall & 4u) == 0 &&
-            click(s, 112, 82),
+            dm1heal_click_wall(s, frame),
         "rendered wall input clicks the original NW secret-passage sensor from its natural floor approach");
     for (int tick = 0; tick < 32 && (*nwSecretWall & 4u) == 0; ++tick)
         GEM_TO_RA_REQUIRE(dm1fd_test_refill_idle_tick(s),

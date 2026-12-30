@@ -5,7 +5,19 @@ and a checked-in, explicit assistance profile. It recruits the original party
 through mirror input, follows the dungeon through the Tomb and Amalgam, then
 uses native Fluxcage/Fuse and authenticated END playback.
 
+## Verified replay, 2026-12-30
+
+The profile now sets `FIRESTAFF_TEST_DM1_NATIVE_BOOT`, so the run uses the
+467-slot event list of a game started from the menu. One uninterrupted run
+from New Game took about 8 minutes: END reported phase 4 at tick 50987, 900
+frames, 43 sounds, completed 1 and interrupted 0. HP, stamina and mana are
+still topped up. In four places the assisted route now waits for or fights a
+creature in its way instead of stopping.
+
 ## Verified replay, 2026-12-12
+
+This older run used the compact event list.
+
 
 A fresh local run of these test sources completed in 404.152 seconds with
 exit 0 and a reaped child. Native END reported phase4 at tick69396, 900 frames,

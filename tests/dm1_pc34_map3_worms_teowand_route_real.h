@@ -32,6 +32,9 @@ static int dm1wt_event_at(const M11_GameViewState *s,int slot,struct TimelineEve
 }
 static int dm1wt_poison(M11_GameViewState *s)
 {
+ /* The assisted profile (never the normal-resource one) tops the living
+  * party up at every decision, so that a changed fight does not stop the run. */
+ if(!dm1fd_apply_early_combat_assist_for_test(s,"route-decision"))return 0;
  if(getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
   if(s->world.party.mapIndex==9&&s->world.things->groups[126].health[0]&&
      s->world.things->groups[126].next!=THING_NONE&&locate_group(s,126,NULL,NULL,NULL)<0) {
@@ -297,7 +300,7 @@ static int dm1wt_button(M11_GameViewState *s,unsigned char *fb,int index,int x,i
  for(int tick=0;tick<64&&(dm1m3_square(s,x,y)&7);tick++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"real source door animation and all NPC/poison timers continue");
  WT_REQUIRE(!(dm1m3_square(s,x,y)&7)&&dm1topaz_word(raw+2)==0x0063,"source door fully opens with unchanged native door record before crossing");return 1;
 }
-static int dm1wt_west_entry(M11_GameViewState *s,unsigned char *fb)
+static int dm1wt_west_entry_try(M11_GameViewState *s,unsigned char *fb,int retries)
 {
  WT_REQUIRE(dm1g3_walk(s,fb,18,30,3)&&dm1cavern_wait_step_gate(s)&&dm1m3_square(s,17,30)==0xb4&&
   dm1g3_sensor(s,104,0xfffe,0x0003,0x4158,0xf380),"repeat only the genuinely reusable original inactive TP33/HOLD104 entrance");
@@ -306,12 +309,41 @@ static int dm1wt_west_entry(M11_GameViewState *s,unsigned char *fb)
   "real repeated party entry queues the original HOLD SET at actual commandT+2");
  for(int tick=0;tick<64&&(dm1m3_square(s,14,30)&7);tick++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"actual repeated HOLD waits for genuine Door65 opening animation");
  WT_REQUIRE(!(dm1m3_square(s,14,30)&7)&&dm1cavern_face(s,2),"genuinely opened western gate precedes the timed wall command");
+ /* A creature on the far side of the open gate blocks the two sidesteps.
+  * The pressed pad keeps the gate open, so wait for it to move, or fight the
+  * Wasp when it comes to the party, and enter again. */
+ for(int tick=0;tick<400&&(dm1m3_group(s,15,30)>=0||dm1m3_group(s,14,30)>=0||dm1m3_group(s,13,30)>=0||dm1m3_group(s,16,30)>=0);tick++) {
+  if(dm1m3_group(s,16,30)==25||dm1m3_group(s,17,29)==25||dm1m3_group(s,18,30)==25) {
+   WT_REQUIRE(retries>0&&dm1g3_wasp_with_formation(s,fb,18,30,3,dm1wt_front_formation)&&dm1g3_walk(s,fb,18,30,3),"the Wasp that meets the party at the gate is really fought or passed");
+   for(int wait=0;wait<200&&(dm1m3_square(s,14,30)&7)!=4;wait++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the released gate closes again");
+   return dm1wt_west_entry_try(s,fb,retries-1);
+  }
+  WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the party waits on the pad for the corridor to clear");
+ }
+ WT_REQUIRE(dm1cavern_face(s,2),"the party faces the wall button again after waiting");
  WT_REQUIRE(dm1m3_group(s,15,30)<0,"repeat transport currently requires an actually unoccupied destination; any genuine occupied landing freezes for a separate native telefrag/loot receipt");
  uint32_t click=s->world.gameTick;
  WT_REQUIRE(dm1g3_rendered_wall_sensor_click(s,fb,107)&&s->world.gameTick==click+1&&pose(s,3,15,30,2)&&
   dm1g3_events(s,TIMELINE_EVENT_SQUARE_STATE,17,30,1,click+2)==1&&dm1g3_events(s,TIMELINE_EVENT_SQUARE_STATE,14,30,1,click+2)==1&&
-  dm1cavern_command(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,3,14,30,2)&&dm1cavern_command(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,3,13,30,2),
-  "actual repeated SET0 transports the party and native HOLD removal queues both T+2 CLEARs before two genuine west sidesteps");return 1;
+  dm1cavern_command(s,M12_MENU_INPUT_STRAFE_RIGHT)&&pose(s,3,14,30,2),
+  "actual repeated SET0 transports the party and native HOLD removal queues both T+2 CLEARs before two genuine west sidesteps");
+ /* A creature may step onto 13,30 in the same ticks; keep trying to leave the
+  * gateway, as a player would. */
+ for(int attempt=0;attempt<64&&!pose(s,3,13,30,2);attempt++) {
+  if(s->world.party.direction!=2)WT_REQUIRE(dm1cavern_face(s,2),"the party turns back along the gateway after the fight");
+  if(pose(s,3,14,30,2))(void)dm1cavern_command(s,M12_MENU_INPUT_STRAFE_RIGHT);
+  if(pose(s,3,13,30,2))break;
+  if(dm1m3_group(s,13,30)==25) {
+   WT_REQUIRE(dm1g3_wasp_with_formation(s,fb,13,30,2,dm1wt_front_formation),"the Wasp that blocks the far side of the gateway is really fought or passed");
+   continue;
+  }
+  WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"time passes in the gateway");
+ }
+ WT_REQUIRE(pose(s,3,13,30,2),"the party leaves the gateway to the west");return 1;
+}
+static int dm1wt_west_entry(M11_GameViewState *s,unsigned char *fb)
+{
+ return dm1wt_west_entry_try(s,fb,4);
 }
 static int dm1_pc34_map3_worms_teowand_route_real(M11_GameViewState *s,unsigned char *fb)
 {
@@ -323,10 +355,11 @@ static int dm1_pc34_map3_worms_teowand_route_real(M11_GameViewState *s,unsigned 
  for(int gi=30;gi<=31;gi++)WT_REQUIRE(s->world.things->groups[gi].creatureType==15&&s->world.things->groups[gi].count==1&&
   (s->world.things->groups[gi].slot&0x3fff)==(unsigned)(gi==30?0x2825:0x2827)&&dm1m3_live(s,gi),
   "both original two-Worm groups have actual live raw/typed native owners before new gameplay, without assuming their historical positions");
- WT_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
-  "ordinary REST behind the genuinely closed western gate prepares real casting resources before opening the Worm frontier");
- for(int tick=0;tick<2048&&s->resting&&(s->world.party.champions[0].mana.current<s->world.party.champions[0].mana.maximum||s->world.party.champions[2].mana.current<s->world.party.champions[2].mana.maximum||!dm1wt_hp_ready(s));tick++)
+ /* A hit, poison or hunger can wake the party: rest again, as a player does. */
+ for(int tick=0;tick<6000&&(!dm1wt_hp_ready(s)||s->world.party.champions[0].mana.current<s->world.party.champions[0].mana.maximum||s->world.party.champions[2].mana.current<s->world.party.champions[2].mana.maximum);tick++) {
+  if(!s->resting)(void)M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE);
   WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"finite actual REST retains native AI, nutrition and poison owners");
+ }
  if(s->resting)WT_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake returns the actually recovered party to control");
  WT_REQUIRE(dm1wt_hp_ready(s)&&dm1wt_front_formation(s,fb),"actual bounded native REST heals the genuinely wounded party before real F0070 input places CHANI and IAIDO in front and WUUF behind");
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") && s->world.things->potions[21].type==20 &&

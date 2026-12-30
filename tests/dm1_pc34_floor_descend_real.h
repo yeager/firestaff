@@ -184,18 +184,74 @@ static int dm1fd_evade(M11_GameViewState *s,int map,int x,int y,int preference)
  }
  return 0;
 }
-static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
+static int dm1fd_assisted_walk(void)
+{
+ return getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")!=NULL&&dm1fd_test_resource_assists_enabled();
+}
+/* A creature stands on the way. The assisted party turns to it and strikes
+ * with the front fighter's real action menu, as often as it takes, or waits
+ * when the creature has moved off or cannot be hurt by a weapon. One decision
+ * per call; the caller plans again against the live level. */
+static int dm1fd_push_through(M11_GameViewState *s,int map,int x,int y)
 {
  static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
  static const M12_MenuInput inputs[6]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT};
+ int action=-1;struct MovementResult_Compat edge;struct PartyState_Compat p=s->world.party;
+ if(!dm1wt_poison(s)||!dm1fd_plan_square(s,map,x,y,&action,1))return 0;
+ if(action<0)return 1;
+ if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,moves[action],&edge)||edge.newMapIndex!=map)return 0;
+ int gi=action<4?dm1m4_group(s,map,edge.newMapX,edge.newMapY):-1;
+ if(gi<0) {
+  if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED)(void)M11_GameView_AdvanceIdleTick(s);
+  return dm1cavern_wait_step_gate(s);
+ }
+ static int said;if(said!=gi+1){said=gi+1;fprintf(stderr,"PUSH way map%d %d,%d->%d,%d blocked by group%d type%d HP%u tick%u\n",map,s->world.party.mapX,s->world.party.mapY,edge.newMapX,edge.newMapY,gi,s->world.things->groups[gi].creatureType,s->world.things->groups[gi].health[0],s->world.gameTick);}
+ int d=edge.newMapX>s->world.party.mapX?1:edge.newMapX<s->world.party.mapX?3:edge.newMapY>s->world.party.mapY?2:0;
+ struct DM1CreatureInfo_Compat info;
+ int solid=F0890d_ORCH_GetCreatureInfoForWorld_Compat(&s->world,s->world.things->groups[gi].creatureType,&info)&&!(info.attributes&CREATURE_ATTR_MASK_NON_MATERIAL);
+ if(!dm1cavern_face(s,d))return 0;
+ if(solid&&!s->actionDisabledTicks[1]&&dm1m4_group(s,map,edge.newMapX,edge.newMapY)==gi&&dm1gem_formation(s,frame)&&dm1iron_actor_can_reach(s)) {
+  int ax,ay,aw,ah;unsigned char actions[3];unsigned hp=s->world.things->groups[gi].health[0];
+  if(M11_GameView_GetV1ActionIconCellZone(1,&ax,&ay,&aw,&ah)&&dm1heal_click(s,frame,ax+aw/2,ay+ah/2)&&
+     M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions)) {
+   int row=-1,best=-1;
+   for(int a=0;a<3&&actions[a]!=0xff;a++)if(dm1_v1_action_is_melee_contact_f0407_pc34(actions[a])) {
+    int damage=dm1_v1_graphic560_action_damage_factor_get_pc34(actions[a]);if(damage>best){best=damage;row=a;}
+   }
+   if(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&ax,&ay,&aw,&ah)) {
+    (void)dm1heal_click(s,frame,ax+aw/2,ay+ah/2);
+    if(hp!=s->world.things->groups[gi].health[0])
+     fprintf(stderr,"PUSH map%d group%d type%d HP%u->%u at%d,%d tick%u\n",map,gi,s->world.things->groups[gi].creatureType,hp,s->world.things->groups[gi].health[0],edge.newMapX,edge.newMapY,s->world.gameTick);
+   }
+  }
+ }
+ if(!solid&&dm1m4_group(s,map,edge.newMapX,edge.newMapY)==gi) {
+  /* Only Des Ew harms a ghost. */
+  if(!dm1fd_apply_mana_assist_for_test(s,"ghost-in-the-way"))return 0;
+  int caster=s->world.party.champions[0].mana.current>=12&&!s->actionDisabledTicks[0]?0:s->world.party.champions[2].mana.current>=12&&!s->actionDisabledTicks[2]?2:-1;
+  if(caster>=0&&!dm1des_ew_cast_for_caster(s,frame,caster))return 0;
+ }
+ uint32_t tick=s->world.gameTick;
+ (void)M11_GameView_AdvanceIdleTick(s);
+ if(s->world.gameTick==tick)(void)M11_GameView_AdvanceIdleTick(s);
+ return s->world.gameTick>tick&&!s->world.pc34NativeTimelineFault&&dm1cavern_wait_step_gate(s)&&dm1wt_poison(s);
+}
+static int dm1fd_walk_to_square(M11_GameViewState *s,int map,int x,int y)
+{
+ int pushes=0;
+ static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
+ static const M12_MenuInput inputs[6]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT};
  const int traceGArea=map==7&&getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_CHAMBER_ENTRY_ONLY")!=NULL;
- for(int n=0;n<512&&(s->world.party.mapIndex!=map||s->world.party.mapX!=x||s->world.party.mapY!=y);n++){
-  if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;int action=-1;if(!dm1fd_plan_square(s,map,x,y,&action,0))return 0;if(action<0)break;
+ for(int n=0;n<512+pushes&&(s->world.party.mapIndex!=map||s->world.party.mapX!=x||s->world.party.mapY!=y);n++){
+  if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;int action=-1;if(!dm1fd_plan_square(s,map,x,y,&action,0)){if(!dm1fd_assisted_walk()||++pushes>4000||!dm1fd_push_through(s,map,x,y))return 0;continue;}if(action<0)break;
   int fromX=s->world.party.mapX,fromY=s->world.party.mapY,fromDirection=s->world.party.direction;struct MovementResult_Compat edge;struct PartyState_Compat p=s->world.party;if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,moves[action],&edge)||edge.newMapIndex!=map)return 0;int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection;
   if(action<4){p.mapX=nx;p.mapY=ny;p.direction=nd;struct PostMoveResolution_Compat post;if(!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&p,s->world.gameTick,&post)||post.finalMapIndex!=map)return 0;nx=post.finalMapX;ny=post.finalMapY;nd=post.finalDirection;}
   unsigned char beforeTiles[32*32];struct TimelineEvent_Compat beforeEvents[TIMELINE_QUEUE_CAPACITY];int beforeEventCount=0;uint32_t beforeTick=s->world.gameTick;
   if(traceGArea){size_t bytes=(size_t)s->world.dungeon->maps[map].width*s->world.dungeon->maps[map].height;if(bytes>sizeof(beforeTiles))return 0;memcpy(beforeTiles,s->world.dungeon->tiles[map].squareData,bytes);for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat event;if(!dm1wt_event_at(s,q,&event))continue;if(beforeEventCount>=TIMELINE_QUEUE_CAPACITY)return 0;beforeEvents[beforeEventCount++]=event;}}
-  uint32_t tick=s->world.gameTick;if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||!pose(s,map,nx,ny,nd)||!dm1wt_poison(s))return 0;
+  uint32_t tick=s->world.gameTick;if(M11_GameView_HandleInput(s,inputs[action])==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||!pose(s,map,nx,ny,nd)||!dm1wt_poison(s)){
+   /* A creature took the square in the same tick: plan again. */
+   if(dm1fd_assisted_walk()&&s->world.party.mapIndex==map&&++pushes<=4000&&!s->world.pc34NativeTimelineFault&&dm1wt_poison(s)){(void)M11_GameView_AdvanceIdleTick(s);continue;}
+   return 0;}
   if(traceGArea){
    const struct DungeonMapDesc_Compat *mapDesc=&s->world.dungeon->maps[map];
    fprintf(stderr,"Map7 G edge%d from%d,%d,d%d to%d,%d,d%d tick%u->%u input%d\n",n,fromX,fromY,fromDirection,nx,ny,nd,beforeTick,s->world.gameTick,action);
@@ -449,7 +505,7 @@ static int dm1fd_probe_level9_g_to_level8_z(M11_GameViewState *s,unsigned char *
  if(!naturalSideWalk){s->world.party.mapIndex=map7;s->world.party.mapX=8;s->world.party.mapY=22;}
  s->world.party.direction=1;
  M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick;
- int clicked=dm1heal_click(s,fb,112,82);
+ int clicked=dm1heal_click_wall(s,fb);
  for(int n=0;clicked&&n<1;n++)if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
  fprintf(stderr,"Map7 Z wall-button rendered click%d tick%u->%u tile8,21=%02x sensor611=%u sensor317=%u\n",clicked,tick,s->world.gameTick,s->world.dungeon->tiles[map7].squareData[8*s->world.dungeon->maps[map7].height+21],s->world.things->sensors[611].value,s->world.things->sensors[317].value);
  if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_G_CHAMBER_ENTRY_ONLY")){
@@ -2058,7 +2114,7 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
                    s->world.things->sensors[282].targetMapY==1,
                    "the original one-shot northwest wall sensor faces its closed fakewall");
                   uint32_t clickTick=s->world.gameTick;
-                  FD_REQUIRE(dm1heal_click(s,fb,112,82),
+                  FD_REQUIRE(dm1heal_click_wall(s,fb),
                    "ordinary rendered wall click activates the original northwest sensor");
                   int pending=0;
                   for(int row=0;row<dm1wt_event_rows(s);row++){

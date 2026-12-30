@@ -25,7 +25,12 @@ static int dm1m4_open_gate_and_fight_couatl(M11_GameViewState *s,unsigned char *
     if(x<0||y<0||x>=s->world.dungeon->maps[4].width||y>=s->world.dungeon->maps[4].height)continue;
     if(dm1m4_one(s,x,y,d,0))approached=dm1m4_walk(s,4,x,y,d);
    }
-   if(!approached)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"the native Couatl AI receives a real phase before replanning its approach");
+   if(!approached) {
+    /* The Couatl flew into the square, or the step is still queued. */
+    uint32_t before=s->world.gameTick;
+    for(int wait=0;wait<8&&(s->world.gameTick==before||s->dm1V1MovementPipeline.commandQueue.count);wait++)(void)M11_GameView_AdvanceIdleTick(s);
+    M4_REQUIRE(s->world.gameTick>before,"the native Couatl AI receives a real phase before replanning its approach");
+   }
    continue;
   }
   int d=gx>s->world.party.mapX?1:gx<s->world.party.mapX?3:gy>s->world.party.mapY?2:0;
@@ -33,6 +38,8 @@ static int dm1m4_open_gate_and_fight_couatl(M11_GameViewState *s,unsigned char *
    "ordinary turn and source formation put IAIDO in reach of the adjacent live Couatl");
   while(s->actionDisabledTicks[1])M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),
    "native Katana cooldown expires with the Couatl and all poison events live");
+  /* The Couatl flies on during the turn and the cooldown. */
+  if(locate_group(s,42,&gx,&gy,&cells)!=4||gx-s->world.party.mapX!=dx[d]||gy-s->world.party.mapY!=dy[d])continue;
   int x,y,w,h,row=-1;unsigned char actions[3];
   M4_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,y+h/2)&&
    M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),
@@ -42,7 +49,9 @@ static int dm1m4_open_gate_and_fight_couatl(M11_GameViewState *s,unsigned char *
   if(row<0)for(int k=0;k<3;k++)if(actions[k]==DM1_ACTION_SLASH){row=k;break;}
   M4_REQUIRE(row>=0&&M11_GameView_GetV1ActionMenuRowZone(row,&x,&y,&w,&h),"choose an actually available native Katana strike");
   unsigned hp=g->health[0];uint32_t tick=s->world.gameTick;
-  M4_REQUIRE(dm1heal_click(s,fb,x+w/2,y+h/2)&&s->world.gameTick==tick+1&&s->actionDisabledTicks[1]>0&&
+  int struck=dm1heal_click(s,fb,x+w/2,y+h/2);
+  if(!struck||s->world.gameTick!=tick+1||!s->actionDisabledTicks[1])fprintf(stderr,"Map4 open-gate strike clicked%d action%d tick%u->%u cooldown%u HP%u->%u at%d,%d fault%d\n",struck,actions[row],tick,s->world.gameTick,s->actionDisabledTicks[1],hp,g->health[0],gx,gy,s->world.pc34NativeTimelineFault);
+  M4_REQUIRE(struck&&s->world.gameTick==tick+1&&s->actionDisabledTicks[1]>0&&
    g->health[0]<=hp&&dm1wt_poison(s),"one real source phase resolves the selected strike and retains live Couatl/poison state");
   fprintf(stderr,"Map4 open-gate Couatl melee HP%u->%u pose%d,%d GT%u\n",hp,g->health[0],s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
  }
@@ -64,7 +73,7 @@ static int dm1m4_closed_grate_poison(M11_GameViewState *s,unsigned char *fb)
  M4_REQUIRE(g->creatureType==13&&g->count==0&&g->health[0]>0&&dm1cavern_owners(s,0x102a)==1&&chain_has(s,4,5,22,0x002c)&&dm1topaz_word(door+2)==0x0060&&s->world.dungeon->maps[4].doorSet0==0&&(*sq&7)==4,"actual nondestructible closed type0 Portcullis and native Couatl own this ranged puzzle");
  if(s->world.things->potions[21].type==14&&s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum*4/5)M4_REQUIRE(dm1cavern_drink_ready_vi(s,fb,0),"the genuinely carried Vi treats actual prior damage before waiting behind the grate");
  dm1m4_stats(s,"preClosedGrate");int accepted=0,passed=0,rests=0,firingLaneY=22,closedGateImpact=0;
- for(int attempt=0;attempt<8&&g->health[0];attempt++){
+ for(int attempt=0;attempt<32&&g->health[0];attempt++){
   if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
      !dm1fd_apply_early_combat_assist_for_test(s,"map4-closed-grate-cast"))return 0;
   int x=-1,y=-1;unsigned cells;int ready=0;

@@ -177,7 +177,29 @@ static void pipeline_set_decoded_thing_next(
     }
 }
 
+/* The record's first word is the same source link as the decoded one. */
+static void pipeline_set_thing_next(
+    struct DungeonThings_Compat* things,
+    unsigned short thingRef,
+    unsigned short nextThing)
+{
+    static const unsigned char recordBytes[16] =
+        {4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 0, 0, 0, 8, 4};
+    const int type = THING_GET_TYPE(thingRef);
+    const int index = THING_GET_INDEX(thingRef);
+    pipeline_set_decoded_thing_next(things, thingRef, nextThing);
+    if (things && thingRef != THING_NONE && thingRef != THING_ENDOFLIST &&
+        recordBytes[type] && things->rawThingData[type] &&
+        index < things->thingCounts[type]) {
+        unsigned char* raw = things->rawThingData[type] +
+            (size_t)index * recordBytes[type];
+        raw[0] = (unsigned char)(nextThing & 0xffu);
+        raw[1] = (unsigned char)(nextThing >> 8);
+    }
+}
+
 static int pipeline_delete_group_on_square_before_enter_sensors(
+    const struct Dm1V1MovementPipelinePc34Compat* pipeline,
     const struct DungeonDatState_Compat* dungeon,
     struct DungeonThings_Compat* things,
     int mapIndex,
@@ -200,10 +222,16 @@ static int pipeline_delete_group_on_square_before_enter_sensors(
     while (thingRef != THING_NONE && thingRef != THING_ENDOFLIST && safety++ < 64) {
         unsigned short nextThing = pipeline_next_decoded_thing(things, thingRef);
         if (THING_GET_TYPE(thingRef) == THING_TYPE_GROUP) {
+            if (pipeline && pipeline->clearDestinationGroup) {
+                if (!pipeline->clearDestinationGroup(pipeline->pitEffectContext,
+                        mapIndex, mapX, mapY)) return -1;
+                if (outDeletedThing) *outDeletedThing = thingRef;
+                return 1;
+            }
             if (previous == THING_NONE) {
                 things->squareFirstThings[sftIdx] = nextThing;
             } else {
-                pipeline_set_decoded_thing_next(things, previous, nextThing);
+                pipeline_set_thing_next(things, previous, nextThing);
             }
             if (outDeletedThing) *outDeletedThing = thingRef;
             return 1;
@@ -344,8 +372,10 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
                     &outResult->core.leaveEffects);
             outResult->postMoveDestinationGroupDeleted =
                 pipeline_delete_group_on_square_before_enter_sensors(
-                    dungeon, things, party->mapIndex, party->mapX, party->mapY,
+                    pipeline, dungeon, things,
+                    party->mapIndex, party->mapX, party->mapY,
                     &outResult->postMoveDeletedGroupThing);
+            if (outResult->postMoveDestinationGroupDeleted < 0) return 0;
             /* MOVESENS.C:810-822 deletes the destination group now, but
              * cross-map party addition belongs to GAMELOOP.C:60-61 after
              * F0003, not to this old-map command's F0276 pass. */
@@ -364,8 +394,10 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
              */
             outResult->postMoveDestinationGroupDeleted =
                 pipeline_delete_group_on_square_before_enter_sensors(
-                    dungeon, things, party->mapIndex, party->mapX, party->mapY,
+                    pipeline, dungeon, things,
+                    party->mapIndex, party->mapX, party->mapY,
                     &outResult->postMoveDeletedGroupThing);
+            if (outResult->postMoveDestinationGroupDeleted < 0) return 0;
             if (outResult->postMoveDestinationGroupDeleted) {
                 memset(&outResult->core.enterEffects, 0, sizeof(outResult->core.enterEffects));
                 (void)F0719_SENSOR_ProcessPartyEnterLeaveWithParty_Compat(
