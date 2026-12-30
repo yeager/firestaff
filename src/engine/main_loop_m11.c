@@ -2103,7 +2103,13 @@ static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *
                              ((buttons & SDL_BUTTON_LMASK) ? DM1_V1_MOUSE_MASK_LEFT_PC34 : 0);
         (void)m11_csb_atari_st_credits_sample_mouse(view, source_buttons);
     }
-    return M11_GameView_AdvanceIdleTick(view);
+    {
+        /* One game runs at a time; the store empties itself for any other. */
+        static M11_Dm1RecoveryStore recovery;
+        M11_GameInputResult result = M11_GameView_AdvanceIdleTick(view);
+        return M11_GameView_ServiceDm1Recovery(view, &recovery)
+            ? M11_GAME_INPUT_REDRAW : result;
+    }
 }
 static M11_GameInputResult m11_current_mouse_PollDm1SourceCommands(M11_GameViewState *view)
 {

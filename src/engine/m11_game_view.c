@@ -29172,26 +29172,20 @@ static int m11_dm1_file_is_snapshot(const char *path)
 
 /* requiredGameId: LOADSAVE.C F0435:2670-2678 only lets a restart after the
  * end continue the same game. NULL accepts any game. */
-static int m11_dm1_load_snapshot_file(M11_GameViewState *state, const char *path,
-                                      const uint32_t *requiredGameId)
+static int m11_dm1_load_snapshot_bytes(M11_GameViewState *state, const char *path,
+                                       const unsigned char *bytes, size_t size,
+                                       const uint32_t *requiredGameId)
 {
     M11_Dm1SnapshotHost host;
     WorldSnapshotField fields[M11_DM1_SNAPSHOT_FIELD_COUNT];
     struct GameWorld_Compat *loaded;
     struct DM1SaveResumeRequest request;
     struct DM1SaveResumeReceipt receipt;
-    uint8_t *bytes = NULL;
-    size_t size = 0u;
     int result;
 
     if (!m11_dm1_can_snapshot(state)) return 0;
-    if (!asset_read_path_alloc(path, &bytes, &size)) {
-        m11_set_status(state, "LOAD", "READ FAILED");
-        return 0;
-    }
     loaded = (struct GameWorld_Compat *)calloc(1u, sizeof(*loaded));
     if (!loaded) {
-        free(bytes);
         m11_set_status(state, "LOAD", "OUT OF MEMORY");
         return 0;
     }
@@ -29199,7 +29193,6 @@ static int m11_dm1_load_snapshot_file(M11_GameViewState *state, const char *path
     m11_dm1_snapshot_fields(&host, fields);
     result = WorldSnapshot_Read(bytes, size, &state->world, loaded, fields,
                                 M11_DM1_SNAPSHOT_FIELD_COUNT);
-    free(bytes);
     if (result != WORLD_SNAPSHOT_OK) {
         free(loaded);
         m11_set_status(state, "LOAD", WorldSnapshot_ErrorString(result));
@@ -29236,6 +29229,133 @@ static int m11_dm1_load_snapshot_file(M11_GameViewState *state, const char *path
     /* LOADSAVE.C F0435:2900: a loaded game may be restarted after death. */
     if (m11_dm1_english_input_identity(state)) state->endgameRestartAllowed = 1;
     return 1;
+}
+
+static int m11_dm1_load_snapshot_file(M11_GameViewState *state, const char *path,
+                                      const uint32_t *requiredGameId)
+{
+    uint8_t *bytes = NULL;
+    size_t size = 0u;
+    int loaded;
+    if (!m11_dm1_can_snapshot(state)) return 0;
+    if (!asset_read_path_alloc(path, &bytes, &size)) {
+        m11_set_status(state, "LOAD", "READ FAILED");
+        return 0;
+    }
+    loaded = m11_dm1_load_snapshot_bytes(state, path, bytes, size,
+                                         requiredGameId);
+    free(bytes);
+    return loaded;
+}
+
+void M11_Dm1RecoveryStore_Clear(M11_Dm1RecoveryStore *store)
+{
+    if (!store) return;
+    for (int i = 0; i < M11_DM1_RECOVERY_POINT_COUNT; ++i) free(store->bytes[i]);
+    memset(store, 0, sizeof(*store));
+}
+
+static void m11_dm1_recovery_drop_newest(M11_Dm1RecoveryStore *store)
+{
+    free(store->bytes[0]);
+    for (int i = 1; i < M11_DM1_RECOVERY_POINT_COUNT; ++i) {
+        store->bytes[i - 1] = store->bytes[i];
+        store->size[i - 1] = store->size[i];
+        store->tick[i - 1] = store->tick[i];
+    }
+    store->bytes[M11_DM1_RECOVERY_POINT_COUNT - 1] = NULL;
+}
+
+static int m11_dm1_recovery_step_back(M11_GameViewState *state,
+                                      M11_Dm1RecoveryStore *store)
+{
+    const uint32_t faultTick = state->world.gameTick;
+    const struct PartyState_Compat at = state->world.party;
+    const uint32_t lastSaveTick = state->lastSaveTick;
+    const uint32_t loadGameTick = state->loadGameTick;
+
+    /* The point that led straight here again is no use: take the older one,
+     * but never throw the last one away. */
+    if (store->recoveries && store->bytes[1] &&
+        store->tick[0] == store->resumedTick)
+        m11_dm1_recovery_drop_newest(store);
+    for (; store->bytes[0]; m11_dm1_recovery_drop_newest(store)) {
+        if (!m11_dm1_load_snapshot_bytes(state, "MEMORY", store->bytes[0],
+                store->size[0], &store->gameId)) continue;
+        store->resumedTick = store->tick[0];
+        ++store->recoveries;
+        /* The same dice would lead to the same event. */
+        for (unsigned i = 0; i < store->recoveries; ++i)
+            (void)F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 4);
+        /* Unsaved progress is still unsaved. */
+        state->lastSaveTick = lastSaveTick < state->world.gameTick
+            ? lastSaveTick : (uint32_t)state->world.gameTick;
+        state->loadGameTick = loadGameTick < state->world.gameTick
+            ? loadGameTick : (uint32_t)state->world.gameTick;
+        m11_refresh_hash(state);
+        fprintf(stderr, "firestaff: DM1 stopped at tick %u on level %d (%d,%d); "
+                "stepped back to tick %u\n", (unsigned)faultTick,
+                at.mapIndex + 1, at.mapX, at.mapY, (unsigned)store->tick[0]);
+        {
+            static const char source[] = "THE GAME WENT BACK A FEW SECONDS.";
+            const char *text = m11_translate_for_state(state, source);
+            /* The original font has no accented or non-Latin letters. */
+            for (const char *c = text; *c; ++c)
+                if ((unsigned char)*c >= 0x80u) { text = source; break; }
+            dm1_v1_text_print_linefeed(&state->dm1V1TextMessage);
+            dm1_v1_text_print_message(&state->dm1V1TextMessage,
+                                      M11_COLOR_YELLOW, text);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+int M11_GameView_ServiceDm1Recovery(M11_GameViewState *state,
+                                    M11_Dm1RecoveryStore *store)
+{
+    enum { TICKS_BETWEEN_POINTS = 60 }; /* about ten seconds */
+    M11_Dm1SnapshotHost host;
+    WorldSnapshotField fields[M11_DM1_SNAPSHOT_FIELD_COUNT];
+    unsigned char *bytes = NULL;
+    size_t size = 0u;
+
+    if (!store) return 0;
+    if (!state || !state->active || strcmp(state->sourceId, "dm1") != 0 ||
+        !m11_dm1_can_snapshot(state) ||
+        !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        if (store->bytes[0]) M11_Dm1RecoveryStore_Clear(store);
+        return 0;
+    }
+    if (store->bytes[0] && (store->gameId != state->dm1GameID ||
+                            state->world.gameTick < store->tick[0]))
+        M11_Dm1RecoveryStore_Clear(store); /* another game or save */
+    if (state->world.pc34NativeTimelineFault)
+        return m11_dm1_recovery_step_back(state, store);
+    /* An open chest would have to be closed first, and a champion in the
+     * mirror is not part of a save. */
+    if ((store->bytes[0] &&
+         state->world.gameTick - store->tick[0] < TICKS_BETWEEN_POINTS) ||
+        state->partyDead || state->world.partyDead || state->world.gameWon ||
+        state->world.party.championCount <= 0 ||
+        (state->v1OpenChestThing != THING_NONE &&
+         state->v1OpenChestThing != 0) ||
+        state->candidateMirrorOrdinal >= 0) return 0;
+    m11_dm1_snapshot_capture_host(state, THING_NONE, 0, &host);
+    m11_dm1_snapshot_fields(&host, fields);
+    if (WorldSnapshot_Write(&state->world, fields, M11_DM1_SNAPSHOT_FIELD_COUNT,
+                            &bytes, &size) != WORLD_SNAPSHOT_OK) return 0;
+    free(store->bytes[M11_DM1_RECOVERY_POINT_COUNT - 1]);
+    for (int i = M11_DM1_RECOVERY_POINT_COUNT - 1; i > 0; --i) {
+        store->bytes[i] = store->bytes[i - 1];
+        store->size[i] = store->size[i - 1];
+        store->tick[i] = store->tick[i - 1];
+    }
+    store->bytes[0] = bytes;
+    store->size[0] = size;
+    store->tick[0] = state->world.gameTick;
+    store->gameId = state->dm1GameID;
+    return 0;
 }
 
 /* LOADSAVE.C F0433 keeps the previous save as DMGAME.BAK and F0435 reads it

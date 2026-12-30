@@ -6,6 +6,9 @@
  * recover from. At intervals the game is saved, loaded into a second view
  * and saved again; both files must be identical.
  *
+ * Now and then the test itself marks the timeline as rejected. The host's
+ * safety net must then go back a little and play on.
+ *
  * The party is placed on each level and healed, so this proves nothing about
  * whether the game can be won. LOADSAVE.C F0433/F0435, TIMELINE.C F0261. */
 #include "asset_find_by_hash.h"
@@ -291,11 +294,34 @@ static int active_blasts(void)
     return active;
 }
 
+/* The game must resume from an earlier tick, unsaved, with the same party. */
+static int step_back(M11_Dm1RecoveryStore *store, unsigned times)
+{
+    for (unsigned i = 0; i < times; ++i) {
+        const uint32_t before = game.world.gameTick;
+        const uint32_t point = store->bytes[0] ? store->tick[0] : 0u;
+        const int heroes = game.world.party.championCount;
+        game.world.pc34NativeTimelineFault = 1;
+        if (!M11_GameView_ServiceDm1Recovery(&game, store) ||
+            game.world.pc34NativeTimelineFault || !store->bytes[0] ||
+            game.world.gameTick > before || game.world.gameTick > point ||
+            before - game.world.gameTick > 700u ||
+            game.world.party.championCount != heroes) {
+            fprintf(stderr, "  no recovery %u at tick %u, newest point %u\n",
+                    i, (unsigned)before, (unsigned)point);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int play(int map, uint32_t seed, int ticks, const char *first,
                 const char *second)
 {
     int moved = 0, projectiles = 0, blasts = 0, atStart;
     uint32_t stillTicks = 0u;
+    static M11_Dm1RecoveryStore recovery;
+    M11_Dm1RecoveryStore_Clear(&recovery);
     randomState = seed * 7919u + (uint32_t)map * 104729u + 1u;
     trailCount = 0u;
     if (!boot(&game)) return 0;
@@ -327,6 +353,12 @@ static int play(int map, uint32_t seed, int ticks, const char *first,
                     game.world.pc34NativeTimelineFault ? " (rejected event)" : "");
             for (unsigned int i = trailCount > 12u ? trailCount - 12u : 0u;
                  i < trailCount; ++i) fprintf(stderr, "    %s\n", trail[i % 64u]);
+            return 0;
+        }
+        (void)M11_GameView_ServiceDm1Recovery(&game, &recovery);
+        if (tick % 190 == 189 && recovery.bytes[0] &&
+            !step_back(&recovery, tick % 380 == 189 ? 1u : 3u)) {
+            fprintf(stderr, "level %d seed %u: safety net failed\n", map, seed);
             return 0;
         }
         if (tick % 200 == 199 && !save_and_compare(first, second)) {

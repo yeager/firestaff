@@ -65,6 +65,10 @@ msgstr "TIDAK ADA FOKUS"
 msgid "PRESS ENTER ON A REAL FRONT-CELL TARGET"
 msgstr "TEKAN ENTER PADA TARGET SEL DEPAN NYATA"
 
+#. Shown after a DM1 game was stepped back from an event it could not carry out
+msgid "THE GAME WENT BACK A FEW SECONDS."
+msgstr "PERMAINAN MUNDUR BEBERAPA DETIK."
+
 #. Extracted from current DM1 runtime
 msgid "T%u: STAIRS LEAD NOWHERE"
 msgstr "T%u: TANGGA MEMIMPIN KE MANA"

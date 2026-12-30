@@ -65,6 +65,10 @@ msgstr "无目标"
 msgid "PRESS ENTER ON A REAL FRONT-CELL TARGET"
 msgstr "在前格实际目标上按 ENTER"
 
+#. Shown after a DM1 game was stepped back from an event it could not carry out
+msgid "THE GAME WENT BACK A FEW SECONDS."
+msgstr "游戏已退回几秒前。"
+
 #. Extracted from current DM1 runtime
 msgid "T%u: STAIRS LEAD NOWHERE"
 msgstr "T%u：楼梯不通"

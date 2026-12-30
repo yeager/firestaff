@@ -66,6 +66,10 @@ msgstr "INTET FOKUS"
 msgid "PRESS ENTER ON A REAL FRONT-CELL TARGET"
 msgstr "TRYK ENTER PÅ ET RIGTIGT FORCELLEMÅL"
 
+#. Shown after a DM1 game was stepped back from an event it could not carry out
+msgid "THE GAME WENT BACK A FEW SECONDS."
+msgstr "SPILLET GIK ET PAR SEKUNDER TILBAGE."
+
 #. Extracted from current DM1 runtime
 msgid "T%u: STAIRS LEAD NOWHERE"
 msgstr "T%u: TRAPPER FØRER INGEN STEDER HEN"

@@ -66,6 +66,10 @@ msgstr "BRAK CELU"
 msgid "PRESS ENTER ON A REAL FRONT-CELL TARGET"
 msgstr "NACIŚNIJ ENTER NA RZECZYWISTYM CELU PRZEDNIM"
 
+#. Shown after a DM1 game was stepped back from an event it could not carry out
+msgid "THE GAME WENT BACK A FEW SECONDS."
+msgstr "GRA COFNĘŁA SIĘ O KILKA SEKUND."
+
 #. Extracted from current DM1 runtime
 msgid "T%u: STAIRS LEAD NOWHERE"
 msgstr "T%u: SCHODY NIE PROWADZĄ NIGDZIE"

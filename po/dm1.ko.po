@@ -66,6 +66,10 @@ msgstr "대상 없음"
 msgid "PRESS ENTER ON A REAL FRONT-CELL TARGET"
 msgstr "실제 앞 셀 대상에서 ENTER를 누르세요"
 
+#. Shown after a DM1 game was stepped back from an event it could not carry out
+msgid "THE GAME WENT BACK A FEW SECONDS."
+msgstr "게임이 몇 초 전으로 돌아갔습니다."
+
 #. Extracted from current DM1 runtime
 msgid "T%u: STAIRS LEAD NOWHERE"
 msgstr "T%u: 계단은 어디로도 이어지지 않음"

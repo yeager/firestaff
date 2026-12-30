@@ -2645,6 +2645,24 @@ int M11_GameView_RenderDm1FmtownsMenu(
     uint8_t            label_fg,
     uint8_t            label_bg);
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state);
+
+/* The host's safety net for a DM1 game started from the menu. That game
+ * refuses to go on once an event cannot be carried out exactly
+ * (pc34NativeTimelineFault). The host keeps two recent copies of the whole
+ * game in memory and steps back to one of them instead of freezing. */
+enum { M11_DM1_RECOVERY_POINT_COUNT = 2 };
+typedef struct M11_Dm1RecoveryStore {
+    unsigned char* bytes[M11_DM1_RECOVERY_POINT_COUNT]; /* newest first */
+    size_t size[M11_DM1_RECOVERY_POINT_COUNT];
+    uint32_t tick[M11_DM1_RECOVERY_POINT_COUNT];
+    uint32_t gameId;
+    uint32_t resumedTick;   /* newest tick a recovery has gone back to */
+    unsigned recoveries;
+} M11_Dm1RecoveryStore;
+/* Call after every tick. Returns 1 if the game was stepped back. */
+int M11_GameView_ServiceDm1Recovery(M11_GameViewState* state,
+                                    M11_Dm1RecoveryStore* store);
+void M11_Dm1RecoveryStore_Clear(M11_Dm1RecoveryStore* store);
 /* Resume the selected CSB Amiga session at its native APPB boundary after
  * a full host session restart. Returns zero if the edition/media is invalid. */
 int M11_GameView_ResumeCsbAmigaAppb(M11_GameViewState *state);

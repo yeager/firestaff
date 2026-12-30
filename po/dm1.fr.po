@@ -66,6 +66,10 @@ msgstr "AUCUNE CIBLE"
 msgid "PRESS ENTER ON A REAL FRONT-CELL TARGET"
 msgstr "APPUYEZ SUR ENTRÉE SUR UNE VRAIE CIBLE DE CELLULE AVANT"
 
+#. Shown after a DM1 game was stepped back from an event it could not carry out
+msgid "THE GAME WENT BACK A FEW SECONDS."
+msgstr "LE JEU EST REVENU QUELQUES SECONDES EN ARRIÈRE."
+
 #. Extracted from current DM1 runtime
 msgid "T%u: STAIRS LEAD NOWHERE"
 msgstr "T%u: L'ESCALIER NE MÈNE NULLE PART"
