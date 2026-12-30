@@ -12,6 +12,17 @@
 #include <SDL3/SDL.h>
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[448*272];
+/* Hosted macOS spends minutes here. Separate the set-up from each frame. */
+static int timed_render(const Dm1ModernScene *drawn,const Dm1ModernCamera *camera,
+                        Dm1ModernFrame *frame)
+{
+ static unsigned number;
+ Uint64 start=SDL_GetTicks();
+ int ok=dm1_modern_gl_render(&gl,drawn,camera,frame);
+ printf("GL timing coin frame %u: %llu ms\n",++number,
+        (unsigned long long)(SDL_GetTicks()-start));
+ return ok;
+}
 #endif
 enum { W=448,H=272,N=W*H };
 static Dm1ModernScene scene;
@@ -40,7 +51,7 @@ static int projected_footprint(unsigned subtype)
     !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
 #ifdef DM1_COIN_RENDER_GL
  Dm1ModernFrame gpu={W,H,NULL,NULL,NULL,NULL,gpuMaterial};
- if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+ if(!timed_render(&scene,&camera,&gpu))return 0;
 #endif
  int left=W,right=-1,top=H,bottom=-1;
  for(int i=0;i<N;i++)if(material[i]==13){
@@ -76,7 +87,7 @@ static unsigned render(int occlude,unsigned subtype){
     !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
 #ifdef DM1_COIN_RENDER_GL
  Dm1ModernFrame gpu={W,H,NULL,NULL,NULL,NULL,gpuMaterial};
- if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+ if(!timed_render(&scene,&camera,&gpu))return 0;
 #endif
  unsigned count=0,diff=0;
  for(int i=0;i<N;i++){
@@ -116,8 +127,10 @@ int main(void){
     !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))
   return 77;
  window=SDL_CreateWindow("Coin mesh test",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+ Uint64 start=SDL_GetTicks();
  if(!window||!(context=SDL_GL_CreateContext(window))||
     !dm1_modern_gl_create(&gl,W,H))return 77;
+ printf("GL timing coin set-up: %llu ms\n",(unsigned long long)(SDL_GetTicks()-start));
 #endif
  unsigned full=render(0,6),clipped=render(1,6);
  if(render(0,8)!=full||render(1,8)!=clipped||

@@ -576,6 +576,10 @@ jobs:
           --parallel ${{ matrix.modern_test_parallel }} --timeout 1200
           -R '^(dm1_v22_real_art_runtime_gate_pc34|m11_dm1_modern_progressive_real|dm1_modern_gl_smoke|dm1_modern_scene_default|dm1_modern_item_source|dm1_modern_boots|dm1_modern_contact_shadows|dm1_modern_(amulet|boulder|box|coin|compass|cuirass|greaves|halter|helmet|jerkin|jeweled_crown|key|mail|rabbit_foot|robe|rope|scroll|shield|waterskin)_render(_gl)?)$'
 
+      - name: Show where Modern OpenGL tests spend their time
+        if: matrix.full_ctest && !cancelled()
+        run: grep -a "GL timing" build/Testing/Temporary/LastTest.log || true
+
       - name: Run Modern DM1 atmosphere, focus and HDR checks
         if: matrix.full_ctest
         run: >-
