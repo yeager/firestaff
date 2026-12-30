@@ -1,0 +1,116 @@
+# Jointed creature bodies
+
+The OpenGL renderer gives detailed DM1 creatures a body of their own from
+`assets-v2/creatures/skins`: about 20,000 triangles, a skeleton, looping
+walk and strike clips, and 2048 × 2048 maps. Creatures without a body, the
+CPU renderer and CSB Modern keep the shared mesh.
+
+| File | Content |
+| --- | --- |
+| `NN_body.mesh` | Triangles, joints, weights and clips |
+| `NN_surface.jpg` | sRGB colour |
+| `NN_slope.jpg` | Tangent slope along u, then along v below it |
+| `NN_masks.jpg` | Roughness, ambient occlusion and glow stacked at half size |
+
+`NN` is the PC34 creature type. The [map loader](../../src/engine/dm1_modern_creature_skin.c)
+looks below `share/firestaff/creatures/skins`, then in the source tree. The
+[body loader](../../src/engine/dm1_modern_creature_sculpt.c) rejects damaged
+files, and the renderer then uses the shared mesh. Set
+`FIRESTAFF_CREATURE_SKINS` to another directory to try new files, or to an
+empty value to turn the bodies off. The JPEG files are decoded with the
+public-domain [stb_image](../../third_party/stb/stb_image.h) 2.34.
+
+The renderer keeps four creatures' maps in one texture array and replaces
+the least recently used.
+
+## Source models
+
+Each body starts as a Tripo model made from a written description. No
+original graphic, tracing or render of one was sent to Tripo. The models
+are modern interpretations and do not match the original outlines. The
+source files stay outside Git. Their SHA-256 values are in the rig lists
+([shared start](../../tools/dm1_creature_rigs.py),
+[beasts](../../tools/dm1_creature_rigs_beasts.py) and
+[humanoids](../../tools/dm1_creature_rigs_robed.py)), with joints,
+proportions, colour grading and motion. Claude wrote the descriptions,
+rigs and motion.
+
+Three models were edited after Tripo. The scorpion lost two extra legs, the
+wasp gained a rear pair copied from its own legs, and the Lord Order file
+kept one of two figures. The Water Elemental is recoloured from brown to
+blue on export.
+
+## Rebuild
+
+Use Python 3.13 with `bpy` 5.3.1, NumPy, SciPy and Pillow. No game files are
+read.
+
+```bash
+python3 tools/prepare_dm1_creature.py "$glb" "$prepared" --turn -90 --triangles 23000
+python3 tools/export_dm1_creature.py 10 "$prepared" assets-v2/creatures/skins
+```
+
+[Prepare](../../tools/prepare_dm1_creature.py) welds and reduces the model.
+[Export](../../tools/export_dm1_creature.py) binds the
+[joints](../../tools/dm1_joints.py), poses the clips and writes the maps.
+
+## Size and place
+
+PC34 draws the back row of a square as large as the front row and lifts it.
+In rooms with [carved stone](modern_carved_stone.md) a body instead stands
+on the stone floor, at the height of its original front graphic for that
+distance. The strike follows the live group, so every view of a creature
+strikes, not only those with an attack graphic. The Wizard Eye, Ghost,
+Couatl and Giant Wasp fly, so their row sets the distance instead of their
+lowest point. A body covers the wall fittings and floor marks behind it.
+
+## Fire and plasma
+
+The Black Flame and the Materializer have no solid surface. In stone rooms
+the renderer [marches through them](../../src/engine/dm1_modern_creature_volume_gl.inc)
+as glowing volumes after the opaque scene. Elsewhere they use the shared
+mesh.
+
+## Scores
+
+Claude scored the bodies on 2026-12-30 from turnaround sheets and game
+captures at 1920 × 1200, rendered in software. The reviewer also made the
+rigs, and nobody has played with the bodies on a real graphics card. Each
+column gives up to 25 points. The [older review](modern-creature-quality.md)
+covers the shared meshes and uses another scale.
+
+- **Form**: anatomy and silhouette from every side.
+- **Surface**: believable material in torchlight, close and far.
+- **Motion**: walk and strike without tearing, sliding or stretching.
+- **Character**: recognisable as the Dungeon Master creature, with menace.
+
+| Creature | Form | Surface | Motion | Character | Total | Main weakness |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Giant Scorpion | 20 | 20 | 16 | 20 | 76 | Legs slide slightly in the walk |
+| Swamp Slime | 18 | 18 | 15 | 17 | 68 | Reads as a mushroom more than slime |
+| Giggler | 19 | 19 | 17 | 18 | 73 | Thin arms, soft fur |
+| Wizard Eye | 22 | 21 | 16 | 22 | 81 | One loop on the back has no eye |
+| Pain Rat | 18 | 18 | 16 | 17 | 69 | Rod-like whiskers |
+| Ruster | 19 | 20 | 16 | 18 | 73 | Tail fan has three blades |
+| Screamer | 21 | 20 | 14 | 19 | 74 | Little motion |
+| Rock Pile | 16 | 19 | 14 | 15 | 64 | Five arms, hidden eye |
+| Ghost | 21 | 19 | 17 | 20 | 77 | Opaque cloth |
+| Stone Golem | 20 | 21 | 17 | 18 | 76 | Human face |
+| Mummy | 20 | 20 | 17 | 20 | 77 | Bare skin a little glossy |
+| Skeleton | 21 | 21 | 18 | 21 | 81 | Shield arm moves stiffly |
+| Couatl | 22 | 21 | 17 | 21 | 81 | Feathers do not fold |
+| Vexirk | 21 | 20 | 15 | 20 | 76 | Sleeves cover the hood in the strike |
+| Magenta Worm | 22 | 21 | 17 | 21 | 81 | Coil shape hides the crawl |
+| Trolin | 19 | 19 | 17 | 19 | 74 | Club and hand form one stiff piece |
+| Giant Wasp | 19 | 18 | 16 | 19 | 72 | Opaque wings, added rear legs |
+| Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
+| Water Elemental | 20 | 20 | 14 | 18 | 72 | Surface does not flow |
+| Oitu | 20 | 19 | 16 | 20 | 75 | Hind claws hover slightly |
+| Demon | 20 | 19 | 17 | 18 | 74 | Claw in place of the tentacle |
+| Lord Chaos | 21 | 20 | 15 | 21 | 77 | Cloak stretches in the strike |
+| Red Dragon | 22 | 21 | 17 | 21 | 81 | Tail mostly hidden in front views |
+| Lord Order | 20 | 20 | 15 | 19 | 74 | Not placed in the original dungeon, seen only in tests |
+| Grey Lord | 21 | 20 | 15 | 20 | 76 | Not placed in the original dungeon, seen only in tests |
+
+The [Black Flame and Materializer](#fire-and-plasma) are not scored. They
+have no body, and still images say little about them.

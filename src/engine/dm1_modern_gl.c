@@ -11,6 +11,8 @@
 #include "dm1_modern_contact_footprint.h"
 #include "dm1_modern_skin_detail.h"
 #include "dm1_modern_caban.h"
+#include "dm1_modern_creature_skin.h"
+#include "dm1_modern_creature_sculpt.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -75,6 +77,8 @@ typedef struct GlApi {
  PFNGLFRAMEBUFFERTEXTURE2DPROC FramebufferTexture2D;
  PFNGLFRAMEBUFFERTEXTURELAYERPROC FramebufferTextureLayer;
  PFNGLDRAWBUFFERSPROC DrawBuffers;
+ void (APIENTRY *BlendFunc)(GLenum,GLenum);
+ void (APIENTRY *DepthMask)(GLboolean);
  PFNGLCHECKFRAMEBUFFERSTATUSPROC CheckFramebufferStatus;
  PFNGLDELETEFRAMEBUFFERSPROC DeleteFramebuffers;
  GlGenTexturesProc *GenTextures;
@@ -122,6 +126,7 @@ typedef struct SourceTextureCache {
  uint8_t pixels[224u*(136u+DM1_MODERN_SOURCE_MAX_SCALE)*4u];
 } SourceTextureCache;
 
+enum { SKIN_SLOTS=4,SKIN_TINT=-30 };
 typedef struct GlState {
  GlApi gl;
  GlTexParameterfProc *textureParameterf;
@@ -138,14 +143,14 @@ typedef struct GlState {
  GLuint flaskUnderlay;
  GLuint shadowFbo,shadowCube,shadowProgram;
  int meshShadows,shadowUnavailable;
- GLuint plainProgram,stoneProgram; /* program is one of these two. */
+ GLuint volumeProgram,plainProgram,stoneProgram; /* program is one of these two. */
  int supersample;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
  int edgeTags;
  int stoneSide;
  int sourceDetailEnabled,temporalDetailEnabled,temporalReflectionEnabled;
- GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,stoneMaps,panelPreview,sourceSurface,sourceOrnaments;
+ GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,creatureSkins,pointShadow,spriteArray,stoneMaps,panelPreview,sourceSurface,sourceOrnaments;
  SourceTextureCache sourceSurfaceCache,sourceOrnamentCache;
  int panelPreviewReady;
  uint64_t panelPreviewHash;
@@ -155,6 +160,14 @@ typedef struct GlState {
  uint64_t creatureVolumeHashes[DM1_MODERN_PRIMITIVE_CAPACITY];
  /* Built once from deterministic local geometry; no source media is retained. */
  DM1ModernMummyMesh *mummyAnatomy;
+ /* Creature maps share the detail tile's texture array. Layer 0 repeats
+  * the tile and each slot owns the two layers after it. */
+ float diffuseSky[16*8][4];
+ int skinTypes[SKIN_SLOTS];
+ uint64_t skinFrame,skinUsed[SKIN_SLOTS];
+ uint8_t skinMissing[DM1_MODERN_CREATURE_TYPES];
+ DM1ModernCreatureSculpt sculpts[DM1_MODERN_CREATURE_TYPES];
+ uint8_t sculptTried[DM1_MODERN_CREATURE_TYPES];
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
@@ -214,7 +227,7 @@ static int load_api(GlApi *g){
  LOAD(VertexAttribPointer,"glVertexAttribPointer");
  LOAD(GenFramebuffers,"glGenFramebuffers");LOAD(BindFramebuffer,"glBindFramebuffer");
  LOAD(FramebufferTexture2D,"glFramebufferTexture2D");LOAD(FramebufferTextureLayer,"glFramebufferTextureLayer");
-LOAD(DrawBuffers,"glDrawBuffers");
+LOAD(DrawBuffers,"glDrawBuffers");LOAD(BlendFunc,"glBlendFunc");LOAD(DepthMask,"glDepthMask");
  LOAD(CheckFramebufferStatus,"glCheckFramebufferStatus");
  LOAD(DeleteFramebuffers,"glDeleteFramebuffers");
  LOAD(GenTextures,"glGenTextures");LOAD(BindTexture,"glBindTexture");
@@ -376,13 +389,14 @@ static const char fragment_shader[]=
  "uniform vec2 previousJitter;\n"
  "uniform float tanHalf; uniform float aspect;\n"
  "uniform sampler2DArray albedoMaps; uniform sampler2DArray normalMaps; uniform sampler2DArray roughnessMaps;\n"
- "uniform sampler2D environmentMap; uniform sampler2D diffuseEnvironmentMap;\n"
+ "uniform sampler2D environmentMap;\n"
  "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
  "uniform sampler2D pointShadowMap;\n"
  "uniform samplerCubeShadow meshDepth; uniform int meshShadows;\n"
  "uniform sampler2DArray spriteMaps;\n"
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform float meshDetailStrength;\n"
+ "uniform sampler2DArray creatureSkins; uniform vec4 diffuseSky[128];\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive,sourceStoneLight;\n"
  "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask,stoneFinishMask; uniform float sourceFloorRoughness;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
@@ -504,6 +518,12 @@ static const char fragment_shader[]=
  " transmission*=segmentT;}\n"
  " return scatter*min(1.0,cap/max(1.0-transmission,0.0001));}\n"
 #include "dm1_modern_sunlight_gl.inc"
+ /* A 16 by 8 table that wraps around the horizon. It lives in uniforms
+  * because every guaranteed texture unit is taken. */
+ "vec3 diffuseAt(vec2 uv){vec2 p=vec2(uv.x*16.0-0.5,clamp(uv.y*8.0-0.5,0.0,7.0));\n"
+ " vec2 f=fract(p);int x=int(floor(p.x))&15,y=int(p.y),r=(x+1)&15,d=min(y+1,7);\n"
+ " return mix(mix(diffuseSky[y*16+x].rgb,diffuseSky[y*16+r].rgb,f.x),\n"
+ "  mix(diffuseSky[d*16+x].rgb,diffuseSky[d*16+r].rgb,f.x),f.y);}\n"
  "void main(){ if(planarPass!=0&&vWorldPosition.y<=planarHeight+0.001)discard;\n"
  " vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -723,9 +743,10 @@ static const char fragment_shader[]=
  /* dm1_modern_lateral_mesh authenticates material 6 and 13 meshes
   * without a central writer mask. They still use the same surface
   * detail and atlas contrast as CPU draw_creature_mesh. */
+ " bool skinned=vTint< -29.5;\n"
  " bool sourceMesh=vTint< -1.5&&(vSpriteLayer>=0.0||\n"
  "  (vSpriteLayer== -1.0&&(sourceMaterial==6.0||sourceMaterial==13.0)));\n"
- " bool meshDetail=sourceMesh&&meshDetailStrength>0.0;\n"
+ " bool meshDetail=sourceMesh&&!skinned&&meshDetailStrength>0.0;\n"
  " if(meshDetail){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
@@ -861,7 +882,18 @@ static const char fragment_shader[]=
  "   if(dot(t,t)>0.000000000001&&dot(b,b)>0.000000000001)\n"
  "    n=normalize(n-(normalize(t)*slope.x+normalize(b)*slope.y)*mailGain);}}\n"
  " float skinVariation=0.0,skinGain=0.0,skinTone=1.0;\n"
- " if(vTint< -21.5&&meshDetailStrength>0.0&&vDepth<3.8){\n"
+ " vec4 skinColor=vec4(1),skinRelief=vec4(0.5,0.5,1,0);\n"
+ " if(skinned){float page=2.0*floor(-vTint-29.5);\n"
+ "  skinColor=texture(creatureSkins,vec3(vUv,page));skinRelief=texture(creatureSkins,vec3(vUv,page+1.0));\n"
+ "  if(skinColor.a<0.02)discard;skinColor.rgb=pow(skinColor.rgb,vec3(2.2));\n"
+ "  vec2 slope=skinRelief.rg*2.0-254.0/255.0;\n"
+ "  vec2 ux=dFdx(vUv),uy=dFdy(vUv);float det=ux.x*uy.y-ux.y*uy.x;\n"
+ "  if(abs(det)>0.000000000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
+ "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
+ "   if(dot(t,t)>0.0&&dot(b,b)>0.0)\n"
+ "    n=normalize(n*sqrt(max(0.04,1.0-dot(slope,slope)))+normalize(t)*slope.x+normalize(b)*slope.y);}}\n"
+ " if(vTint< -21.5&&!skinned&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 da,db,dc;float a=skinNoise(vUv*74.0,da);\n"
  "  float b=skinNoise(vUv*153.0+vec2(17,31),db);\n"
  "  float c=skinNoise(vUv*23.0+vec2(9,4),dc);\n"
@@ -888,10 +920,13 @@ static const char fragment_shader[]=
  /* Floor items in a carved room take the carried light of the stone around
   * them. The fixed world key left metal black whenever the party faced it. */
  "#ifdef CARVED_STONE\n"
- " if(stoneMapsReady!=0&&sourceMaterial==13.0){\n"
+ " if(stoneMapsReady!=0&&(sourceMaterial==13.0||skinned)){\n"
  "  vec2 ground=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
  "  vec3 toLamp=vec3(ground.x,0.62,ground.y)-vWorldPosition;float reach=length(toLamp);l=toLamp/reach;\n"
- "  keyColor=vec3(1.0,0.74,0.48)*mix(1.25,0.7,smoothstep(0.8,3.5,reach));}\n"
+ "  keyColor=vec3(1.0,0.74,0.48)*mix(1.25,0.7,smoothstep(0.8,3.5,reach));\n"
+ /* Creatures stand in the room, so the torch falls off along them and
+  * warms the bounce from the stone. */
+ "  if(skinned)keyColor*=mix(2.3,1.5,smoothstep(0.8,3.5,reach));}\n"
  "#endif\n"
  " vec3 h=normalize(v+l);\n"
  " float rough=clamp(sourceFloor?sourceFloorRoughness:roughMap.r,0.04,1.0);\n"
@@ -907,6 +942,7 @@ static const char fragment_shader[]=
  " if(bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
  "  metal=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
+ " if(skinned){base=clamp(skinColor.rgb+vColor,0.0,1.0);rough=clamp(skinColor.a,0.04,1.0);}\n"
  " base*=1.0+skinGain*((skinTone-1.0)+0.045*skinVariation);rough=clamp(rough+0.035*skinGain*skinVariation,0.04,1.0);\n"
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
@@ -943,7 +979,7 @@ static const char fragment_shader[]=
  "    brightness+=gain*(clamp(3.2*pigment+2.0*slope,-0.36,0.36)-0.62*cut);\n"
  "    rough=clamp(rough+gain*(0.14*cut-pigment),0.04,1.0);}\n"
  "   base*=brightness;}}\n"
- " else if(vTint< -2.5&&sourceMesh){\n"
+ " else if(vTint< -2.5&&sourceMesh&&!skinned){\n"
  "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-3)));\n"
  "  float contrast=(vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0;\n"
  "  if(rat&&vTint< -5.1)contrast=1.0;\n"
@@ -979,16 +1015,19 @@ static const char fragment_shader[]=
  " if(silk)linear+=base*(silkDiffuse(dot(n,l))-nl)*keyColor*directPower/3.14159265;\n"
  " bool wool=abs(vTint+13.25)<0.01;\n"
  " if(wool)linear+=base*woolSheen(nl,nv,nh)*keyColor*directPower*nl;\n"
- " bool skin=vTint< -21.5;vec3 scatter=vec3(0.35,0.12,0.06);\n"
+ " bool skin=vTint< -21.5&&!skinned;vec3 scatter=vec3(0.35,0.12,0.06);\n"
  " if(skin){float wrap=max(0.0,(dot(n,l)+0.25)/1.25)-nl;\n"
  "  linear+=base*scatter*wrap*keyColor*directPower/3.14159265;}\n"
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(longitude(reflectDir.xz),acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envSpec=vec3(0),envDiffuse=vec3(0);vec2 brdf=vec2(0);\n"
  " if(!torchOnly){envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
  " vec2 diffuseUv=vec2(longitude(n.xz),acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
- " envDiffuse=textureLod(diffuseEnvironmentMap,diffuseUv,0.0).rgb;\n"
+ " envDiffuse=diffuseAt(diffuseUv);\n"
+ "#ifdef CARVED_STONE\n"
+ " if(skinned&&stoneMapsReady!=0){envDiffuse=dot(envDiffuse,vec3(0.3,0.5,0.2))*vec3(1.25,0.95,0.68);envSpec*=vec3(1.2,0.95,0.7);}\n"
+ "#endif\n"
  " brdf=textureLod(brdfMap,vec2(nv,rough),0.0).rg;}\n"
- " linear+=envDiffuse*base*(1.0-metal)*(linen?0.92:0.55)+envSpec*(f0*brdf.x+brdf.y);\n"
+ " linear+=skinRelief.b*(envDiffuse*base*(1.0-metal)*(linen||skinned?0.92:0.55)+envSpec*(f0*brdf.x+brdf.y));\n"
  " if(wool)linear+=envDiffuse*base*0.035*pow(1.0-nv,3.0);\n"
  " float room=(sourceMaterial==0.0||sourceMaterial==1.0||vTint< -1.5||vSpriteLayer< -1.5||\n"
  "  (sourceMaterial==12.0&&sourceFramePaint==1)||(sourceMaterial==7.0&&sourceCeilingReference==0.0))?roomScale:1.0;\n"
@@ -1030,7 +1069,7 @@ static const char fragment_shader[]=
  " if(skin){float wrap=max(0.0,(dot(n,pointDir)+0.25)/1.25)-pNl;\n"
  "  linear+=base*scatter*wrap*pointColor*pointIntensity*attenuation*visibility/3.14159265;}\n"
  " if(wool)linear+=base*woolSheen(pNl,nv,pNh)*pointColor*pointIntensity*attenuation*pNl*visibility; }\n"
- " linear+=vEmission+transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor*room,fog);\n"
+ " linear+=skinned?skinRelief.a*(skinColor.rgb*1.6+vEmission):vEmission;linear+=transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor*room,fog);\n"
 #include "dm1_modern_atmosphere_gl.inc"
  " if(!torchOnly)shaded+=sunlightScatter(clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35))*lightColor*room;\n"
  "#ifdef CARVED_STONE\n"
@@ -1439,10 +1478,9 @@ static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
  return compile_shader_with(g,kind,"",text);
 }
 
-static GLuint scene_program(GlApi *g,int stone){
- GLuint program=0,vertex=compile_shader(g,GL_VERTEX_SHADER,vertex_shader);
- GLuint fragment=compile_shader_with(g,GL_FRAGMENT_SHADER,stone?
-     "#version 330 core\n#define CARVED_STONE 1\n":"#version 330 core\n",fragment_shader);
+static GLuint link_program(GlApi *g,const char *vertexText,const char *prefix,const char *fragmentText){
+ GLuint program=0,vertex=compile_shader(g,GL_VERTEX_SHADER,vertexText);
+ GLuint fragment=compile_shader_with(g,GL_FRAGMENT_SHADER,prefix,fragmentText);
  GLint linked=0;
  if(vertex&&fragment&&(program=g->CreateProgram())){
   g->AttachShader(program,vertex);
@@ -1459,6 +1497,11 @@ static GLuint scene_program(GlApi *g,int stone){
  if(vertex)g->DeleteShader(vertex);
  if(fragment)g->DeleteShader(fragment);
  return program;
+}
+
+static GLuint scene_program(GlApi *g,int stone){
+ return link_program(g,vertex_shader,stone?
+     "#version 330 core\n#define CARVED_STONE 1\n":"#version 330 core\n",fragment_shader);
 }
 
 static GLuint make_texture(GlApi *g,int width,int height,GLint internal,
@@ -1536,6 +1579,47 @@ static void make_mesh_detail(uint8_t *tile,int side){
 }
 
 static void fsr_release(GlState *s);
+/* Return the slot that holds the maps of a creature type, loading them on
+ * first sight, or -1 to keep the baked vertex colours. The least recently
+ * drawn creature makes room, but never one that is part of this frame. */
+static int creature_skin(GlState *state,int type){
+ GlApi *g=&state->gl;
+ int slot=-1;
+ uint8_t *loaded;
+ if(type<0||type>=DM1_MODERN_CREATURE_TYPES||state->skinMissing[type])return -1;
+ if(state->creatureSkins)for(int i=0;i<SKIN_SLOTS;i++)
+  if(state->skinTypes[i]==type){state->skinUsed[i]=state->skinFrame;return i;}
+ for(int i=0;i<SKIN_SLOTS;i++)
+  if(state->skinUsed[i]<state->skinFrame&&
+     (slot<0||state->skinUsed[i]<state->skinUsed[slot]))slot=i;
+ if(slot<0)return -1;
+ if(!(loaded=dm1_modern_creature_skin_load(type))){state->skinMissing[type]=1;return -1;}
+ g->ActiveTexture(GL_TEXTURE8);
+ if(!state->creatureSkins){
+  g->GenTextures(1,&state->creatureSkins);
+  if(!state->creatureSkins){free(loaded);return -1;}
+  g->BindTexture(GL_TEXTURE_2D_ARRAY,state->creatureSkins);
+  g->TexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,DM1_MODERN_SKIN_SIZE,DM1_MODERN_SKIN_SIZE,
+                2*SKIN_SLOTS,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_REPEAT);
+  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_T,GL_REPEAT);
+  for(int i=0;i<SKIN_SLOTS;i++)state->skinTypes[i]=-1;
+  if(state->materialAnisotropy>1.0f){
+   enum { TEXTURE_ANISOTROPY=0x84fe };
+   state->textureParameterf(GL_TEXTURE_2D_ARRAY,TEXTURE_ANISOTROPY,state->materialAnisotropy);
+  }
+ }
+ g->BindTexture(GL_TEXTURE_2D_ARRAY,state->creatureSkins);
+ g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+ g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,2*slot,DM1_MODERN_SKIN_SIZE,
+                  DM1_MODERN_SKIN_SIZE,2,GL_RGBA,GL_UNSIGNED_BYTE,loaded);
+ g->GenerateMipmap(GL_TEXTURE_2D_ARRAY);
+ free(loaded);
+ state->skinTypes[slot]=type;state->skinUsed[slot]=state->skinFrame;
+ return slot;
+}
 
 void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  GlState *state;
@@ -1545,6 +1629,9 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   free(state->creatureVolumes[i]);
  }
  free(state->mummyAnatomy);
+ for(int i=0;i<DM1_MODERN_CREATURE_TYPES;i++){
+  dm1_modern_creature_sculpt_free(&state->sculpts[i]);
+ }
  /* Context loss makes GL names invalid; release CPU ownership without issuing
   * GL calls in an unrelated context. The adapter normally binds the owner. */
  if(SDL_GL_GetCurrentContext()!=state->ownerContext){
@@ -1576,7 +1663,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->normalArray)state->gl.DeleteTextures(1,&state->normalArray);
   if(state->roughnessArray)state->gl.DeleteTextures(1,&state->roughnessArray);
   if(state->environment)state->gl.DeleteTextures(1,&state->environment);
-  if(state->diffuseEnvironment)state->gl.DeleteTextures(1,&state->diffuseEnvironment);
+  if(state->creatureSkins)state->gl.DeleteTextures(1,&state->creatureSkins);
   if(state->brdfLut)state->gl.DeleteTextures(1,&state->brdfLut);
   if(state->pointShadow)state->gl.DeleteTextures(1,&state->pointShadow);
   if(state->spriteArray)state->gl.DeleteTextures(1,&state->spriteArray);
@@ -1599,6 +1686,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->vbo)state->gl.DeleteBuffers(1,&state->vbo);
  if(state->plainProgram)state->gl.DeleteProgram(state->plainProgram);
  if(state->stoneProgram)state->gl.DeleteProgram(state->stoneProgram);
+ if(state->volumeProgram)state->gl.DeleteProgram(state->volumeProgram);
  if(state->presentProgram)state->gl.DeleteProgram(state->presentProgram);
  if(state->temporalProgram)state->gl.DeleteProgram(state->temporalProgram);
  if(state->reflectionProgram)state->gl.DeleteProgram(state->reflectionProgram);
@@ -1610,6 +1698,9 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
 static int allocate_viewport_targets(GlState *s,int width,int height);
 static GLuint reflection_program(GlApi *g,const char *fragmentSource);
 static void uniform_integer(const GlApi *g,GLuint program,const char *name,int value);
+static void uniform1(GlApi *g,GLuint program,const char *name,float value);
+static void uniform2(GlApi *g,GLuint program,const char *name,float a,float b);
+static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]);
 
 int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  GlState *s;
@@ -1652,7 +1743,6 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
  s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  s->gl.GenTextures(1,&s->environment);
- s->gl.GenTextures(1,&s->diffuseEnvironment);
  s->gl.GenTextures(1,&s->brdfLut);
  s->gl.GenTextures(1,&s->pointShadow);
  s->gl.GenTextures(1,&s->panelPreview);
@@ -1660,7 +1750,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->sourceOrnaments);
  if(!s->contactGroundTexture||!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||
-    !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
+    !s->environment||!s->brdfLut||!s->pointShadow||
     !s->panelPreview||!s->sourceSurface||!s->sourceOrnaments)goto fail;
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
  return 1;
@@ -1910,9 +2000,16 @@ static void stone_view(const GlState *s,const Dm1ModernCamera *camera,int sample
  s->gl.Uniform4fv(s->gl.GetUniformLocation(s->program,"stoneView"),1,value);
 }
 
+/* The side bands show the dungeon from the stone camera. */
+static void stone_warp_uniform(const GlState *s,const Dm1ModernScene *scene,GLuint program){
+ const float focal=112.0f/tanf(1.10f*0.5f);
+ const float side[4]={focal/290.0f,1.3125f,(68.0f-37.1f)/290.0f,(68.0f-40.4f)/290.0f},none[4]={0};
+ s->gl.Uniform4fv(s->gl.GetUniformLocation(program,"stoneWarp"),1,stone_side_view(s,scene)?side:none);
+}
+
 static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm1ModernCamera *camera){
  const GlApi *g=&s->gl;
- float cells[DM1_MODERN_GRID_SIZE][4]={{0}},pits[DM1_MODERN_GRID_SIZE][4]={{0}},warp[4]={0};
+ float cells[DM1_MODERN_GRID_SIZE][4]={{0}},pits[DM1_MODERN_GRID_SIZE][4]={{0}};
  /* Ahead, right, height above the eye and strength of the party's light. */
  float lamp[4]={0.10f,0.26f,0.06f,0.65f};
  /* A door square shows its own panel and frame. The stone continues to
@@ -1922,8 +2019,6 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  uniform_integer(g,s->program,"stoneMapsReady",!stone_maps_active(s,scene)?0:
      scene->sourceSurfaceOwner?1:scene->worldBoundaryWalls?2:0);
  if(stone_side_view(s,scene)){
-  float focal=112.0f/tanf(1.10f*0.5f);
-  warp[0]=focal/290.0f;warp[1]=1.3125f;warp[2]=(68.0f-37.1f)/290.0f;warp[3]=(68.0f-40.4f)/290.0f;
   for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
    if(!scene->solid[z][x]&&scene->sourceClass[z][x]==2)pits[z][x/8]+=(float)(1<<(x%8));
  }else if(scene->sourceSurfaceOwner){
@@ -1931,7 +2026,7 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
   for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
    if(!scene->solid[z][x]&&scene->sourceClass[z][x]==5)pits[z][x/8]+=(float)(1<<(x%8));
  }
- g->Uniform4fv(g->GetUniformLocation(s->program,"stoneWarp"),1,warp);
+ stone_warp_uniform(s,scene,s->program);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stonePits"),DM1_MODERN_GRID_SIZE,&pits[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneCells"),DM1_MODERN_GRID_SIZE,&cells[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneLamp"),1,lamp);
@@ -2070,20 +2165,12 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
   {
    enum { DIFFUSE_W=16, DIFFUSE_H=8 };
    int iy,ix;
-   g->ActiveTexture(GL_TEXTURE8);
-   g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
    for(iy=0;iy<DIFFUSE_H;iy++)for(ix=0;ix<DIFFUSE_W;ix++){
     float color[3];
     diffuse_irradiance_texel(environment,fallback,
         (ix+0.5f)/DIFFUSE_W,(iy+0.5f)/DIFFUSE_H,color);
-    for(c=0;c<3;c++)packed[((size_t)iy*DIFFUSE_W+ix)*3+c]=color[c];
+    for(c=0;c<3;c++)state->diffuseSky[iy*DIFFUSE_W+ix][c]=color[c];
    }
-   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGB16F,DIFFUSE_W,DIFFUSE_H,0,
-                 GL_RGB,GL_FLOAT,packed);
-   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
-   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
-   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
-   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
   }
   free(packed);
   if(!state->brdfReady){
@@ -2431,10 +2518,121 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
  return 1;
 }
 
+/* The detailed body of a creature, or NULL to draw the shared mesh. */
+static const DM1ModernCreatureSculpt *creature_sculpt(GlState *state,const Dm1ModernPrimitive *p){
+ int type=p->sourceCreatureType;
+ if(p->kind!=DM1_MODERN_CREATURE||!p->sourceCreatureMesh||p->sourceItemMesh||type<0||
+    type>=DM1_MODERN_CREATURE_TYPES)return NULL;
+ if(!state->sculptTried[type]){
+  state->sculptTried[type]=1;
+  dm1_modern_creature_sculpt_load(type,&state->sculpts[type]);
+ }
+ return state->sculpts[type].vertices?&state->sculpts[type]:NULL;
+}
+
+static void place_sculpt(float x,float y,float z,float height,float scale,unsigned facing,
+                         const float in[6],float position[3],float normal[3]){
+ static const float ahead[4][2]={{0,-1},{1,0},{0,1},{-1,0}};
+ const float fx=ahead[facing&3u][0],fz=ahead[facing&3u][1];
+ position[0]=x+scale*(fz*in[0]+fx*in[2]);
+ position[1]=y-0.5f*height+scale*in[1];
+ position[2]=z+scale*(fz*in[2]-fx*in[0]);
+ normal[0]=fz*in[3]+fx*in[5];normal[1]=in[4];normal[2]=fz*in[5]-fx*in[3];
+}
+
+/* PC34 draws both rows of a square in one size and only lifts the back row
+ * up the picture. The feet mark a spot on the floor of the stone camera: 290
+ * pixels focal length, 1.3125 cells back, floor 0.518 below an eye that is
+ * 30.9 pixels above the centre. Keep the feet where they are in the picture,
+ * but give the body the size and depth of that spot. The front row of the
+ * nearest square stands 1.834 away and keeps the size of its graphic. */
+static void stand_on_stone(const Dm1ModernCamera *camera,float frame,Dm1ModernPrimitive *p){
+ const float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);
+ const float depth=(p->x-camera->x)*cosf(camera->yawRadians)+
+                   (p->z-camera->z)*sinf(camera->yawRadians);
+ float foot=p->y-0.5f*p->height,drop,distance,size,along;
+ if(!(frame>0.0f)||!(depth>0.05f)||!(p->width>0.0f))return;
+ drop=30.9f-focal*foot/depth;
+ /* DUNGEON.C G0243 lets these four fly, so their lowest point says nothing
+  * about the distance. Their row does: the nearest front row has depth 0.75. */
+ const int type=p->sourceCreatureType;
+ if(type==3||type==8||type==13||type==17)drop=0.518f*290.0f/(depth+1.084f);
+ if(!(drop>10.0f))return;
+ distance=0.518f*290.0f/drop;
+ size=1.834f*depth*frame/(distance*focal*p->width);
+ along=(distance-1.3125f+0.4f)/depth;
+ if(!(size>0.4f&&size<2.5f&&along>0.6f&&along<1.8f))return;
+ size*=along;
+ p->width*=size;p->height*=size;
+ p->x=camera->x+along*(p->x-camera->x);p->z=camera->z+along*(p->z-camera->z);
+ p->y=along*foot+0.5f*p->height;
+ foot=p->previousY-0.5f*p->previousCreatureHeight;
+ p->previousCreatureWidth*=size;p->previousCreatureHeight*=size;
+ p->previousX=camera->x+along*(p->previousX-camera->x);
+ p->previousZ=camera->z+along*(p->previousZ-camera->z);
+ p->previousY=along*foot+0.5f*p->previousCreatureHeight;
+}
+
+/* Undo the fits that the shared meshes need. The body has one size for every
+ * view and strikes with the live group. */
+static void take_body(float frame,Dm1ModernPrimitive *p){
+ if(!(p->bodyPixel>0.0f)||!(frame>0.0f))return;
+ const float width=p->bodyPixel*frame,move=p->bodyFloor+0.5f*p->height-p->y;
+ p->previousCreatureWidth*=width/p->width;p->width=width;
+ p->y+=move;p->previousY+=move;
+ p->creatureAttack=p->bodyStrike;p->previousCreatureAttack=p->previousBodyStrike;
+}
+
+/* The sculpt keeps one size in every pose and stands on the sprite's floor. */
+static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
+                         const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,float layer,
+                         VertexList *list,const DM1ModernCreatureSculpt *body,int skin){
+ Dm1ModernPrimitive placed=*p;
+ take_body(body->frame,&placed);
+ if(stone_maps_active(state,scene)&&!stone_side_view(state,scene))
+  stand_on_stone(camera,body->frame,&placed);
+ p=&placed;
+ int ok=0,moved=p->hasPreviousCreaturePose&&p->previousCreatureFacing<=3u&&
+     p->previousCreatureWidth>0.0f&&p->previousCreatureHeight>0.0f;
+ if(body->indexCount>(unsigned)(list->capacity-list->count))return 0;
+ float (*now)[6]=malloc(2u*(size_t)body->vertexCount*sizeof(*now));
+ GlVertex *vertices=malloc((size_t)body->vertexCount*sizeof(*vertices));
+ float (*before)[6]=now?now+body->vertexCount:NULL;
+ if(!now||!vertices||
+    !dm1_modern_creature_sculpt_pose(body,p->creaturePhase,p->creatureAttack,now))goto done;
+ if(moved)moved=dm1_modern_creature_sculpt_pose(body,p->previousCreaturePhase,
+                                                p->previousCreatureAttack,before);
+ for(unsigned i=0;i<body->vertexCount;i++){
+  float position[3],normal[3],ignored[3];
+  place_sculpt(p->x,p->y,p->z,p->height,p->width*body->span,p->sourceCreatureFacing,
+               now[i],position,normal);
+  GlVertex v=vertex(scene,p->materialId,position[0],position[1],position[2],
+                    normal[0],normal[1],normal[2]);
+  v.r=v.g=v.b=0.0f;v.emissiveR=v.emissiveG=v.emissiveB=0.0f;
+  v.roughness=0.8f;v.metallic=0.0f;
+  v.u=body->vertices[i].uv[0];v.v=body->vertices[i].uv[1];
+  v.spriteLayer=layer;v.tint=(float)(SKIN_TINT-skin);
+  v.modelX=0.0f;v.modelY=0.0f;v.modelZ=(float)(224+256*136);
+  if(moved)place_sculpt(p->previousX,p->previousY,p->previousZ,p->previousCreatureHeight,
+                        p->previousCreatureWidth*body->span,p->previousCreatureFacing,
+                        before[i],position,ignored);
+  else{
+   position[0]+=p->previousX-p->x;position[1]+=p->previousY-p->y;position[2]+=p->previousZ-p->z;
+  }
+  v.previousX=position[0];v.previousY=position[1];v.previousZ=position[2];
+  vertices[i]=v;
+ }
+ for(unsigned i=0;i<body->indexCount;i++)list->data[list->count++]=vertices[body->indices[i]];
+ ok=1;
+done:
+ free(now);free(vertices);
+ return ok;
+}
+
 /* Authored geometry owns the silhouette. The independent full-screen
  * visibility mask only excludes later source writers. */
 static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
-    const Dm1ModernPrimitive *p, float layer, VertexList *list,const GlState *state)
+    const Dm1ModernPrimitive *p, float layer, VertexList *list,GlState *state)
 {
  const DM1ModernCreatureMesh *mesh,*prior=NULL;
  Dm1ModernPrimitive previous;
@@ -2455,6 +2653,11 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
     p->sprite.width>224||p->sprite.height>136))return 0;
  int stack=dm1_modern_flask_rect(scene,p,state->width/224,&list->flask);
  if(stack)list->flaskStart=list->count;
+ const DM1ModernCreatureSculpt *body=creature_sculpt(state,p);
+ if(body){
+  int maps=creature_skin(state,p->sourceCreatureType);
+  if(maps>=0)return append_sculpt(state,scene,camera,p,layer,list,body,maps);
+ }
  Dm1ModernPrimitive itemPose;
  const DM1ModernCreatureImport *asset;
  if(p->sourceItemMesh){
@@ -2667,6 +2870,8 @@ static void add_caster(const GlState *s,const Dm1ModernScene *scene,
  if(faces)list->casters[list->casterCount++]=(MeshCaster){start,list->count-start,faces,reach};
 }
 
+#include "dm1_modern_creature_volume_gl.inc"
+
 static int build_primitives(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,VertexList *list,
                             GlState *state){
@@ -2688,6 +2893,7 @@ static int build_primitives(const Dm1ModernScene *scene,
    return 0;
   if(p->sourceCreatureMesh||p->sourceItemMesh){
    layer=p->sourceVisibility.rgba8?(float)i:-1.0f;
+   if(creature_volume(p)>=0&&stone_maps_active(state,scene))continue;
    if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
       !append_creature_mesh(scene,camera,p,layer,list,state))return 0;
    add_caster(state,scene,list,start,p,camera);
@@ -3314,6 +3520,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  int floorRelief=dm1_modern_source_floor_active(scene);
+ state->skinFrame++;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
  state->reflectionApplied=0;state->geometryValid=0;
  state->edgeTags=scene->sourceSurfaceOwner&&state->width>=4*224&&
@@ -3369,6 +3576,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   const Dm1ModernPrimitive *p=&scene->primitives[i];
   const DM1ModernCreatureMesh *mesh=NULL;
   if(p->sourceCreatureMesh){
+   const DM1ModernCreatureSculpt *body=creature_sculpt(state,p);
+   if(body)list.capacity+=(int)body->indexCount;
    mesh=dm1_creature_draw_mesh(p,p->creaturePhase,p->creatureAttack);
   }else if(p->sourceItemMesh){
    const DM1ModernItemImport *asset=dm1_modern_item_drawn_pose(p);
@@ -3524,7 +3733,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   uniform_integer(g,state->program,"metallicMapMask",mask);
  }
  uniform_integer(g,state->program,"environmentMap",3);
- uniform_integer(g,state->program,"diffuseEnvironmentMap",8);
+ uniform_integer(g,state->program,"creatureSkins",8);
+ g->Uniform4fv(g->GetUniformLocation(state->program,"diffuseSky[0]"),16*8,&state->diffuseSky[0][0]);
  uniform_integer(g,state->program,"brdfMap",4);
  uniform_integer(g,state->program,"pointShadowMap",5);
  uniform_integer(g,state->program,"spriteMaps",6);
@@ -3599,7 +3809,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
  g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
  g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->stoneMaps);
- g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
+ g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D_ARRAY,
+     state->creatureSkins?state->creatureSkins:state->albedoArray);
  g->ActiveTexture(GL_TEXTURE9);g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
  g->ActiveTexture(GL_TEXTURE0+10);g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
  g->ActiveTexture(GL_TEXTURE0+11);g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
@@ -3653,6 +3864,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  hidden_columns_depth(state,0.0f);
  draw_geometry(state,&list,1);
  hidden_columns_depth(state,1.0f);
+ if(!draw_volumes(state,scene,camera))goto finish;
  result=!readback||!readback->materialId||readback_frame(state,readback);
  if(result&&readback&&readback->hdrRgb)
   result=dm1_modern_contact_shadows(scene,camera,readback);
@@ -4002,7 +4214,9 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
    continue;
   }
   int hasGround=dm1_contact_ground_footprints(object,camera,ground,s->contactGround+i*8);
-  if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround){
+  /* Fire and sparks cast no shadow on the floor. */
+  if((creature_volume(object)>=0&&stone_maps_active(s,scene))||
+     ((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround)){
    memset(s->contactData+i*4,0,4u*sizeof(float));continue;
   }
   float cx=object->x,cz=object->z;

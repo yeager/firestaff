@@ -1,0 +1,501 @@
+"""How each detailed creature is jointed, sized and animated.
+
+Native coordinates: Y up, +Z forward, +X the creature's left, 1.8 high. Joints and poses use
+the notation of dm1_joints.py. walk(t) loops over 0 to 1. strike(t) runs from the ready stance
+to the blow."""
+
+import numpy as np
+
+import dm1_creature_rigs_beasts as beasts
+import dm1_creature_rigs_robed as robed
+from dm1_creature_poses import attitude, biped, biped_pose, blend, gait, nowhere, pitch, stance
+from dm1_joints import turn
+
+RIGS = {**beasts.RIGS, **robed.RIGS}
+
+# Mummy: Tripo text-to-model, bare skin dried to a matt finish.
+MUMMY = dict(
+    crown=(0, 1.8, 0.03),
+    pelvis=(0, 0.98, -0.02),
+    waist=(0, 1.14, -0.02),
+    chest=(0, 1.34, -0.03),
+    neck=(0, 1.55, 0.0),
+    shoulder=(0.215, 1.47, -0.06),
+    elbow=(0.42, 1.26, -0.06),
+    wrist=(0.565, 1.08, 0.04),
+    palm=(0.60, 1.00, 0.08),
+    tips=(0.60, 0.88, 0.13),
+    hip=(0.12, 0.94, -0.02),
+    knee=(0.17, 0.57, 0.0),
+    ankle=(0.21, 0.11, -0.08),
+    toe=(0.25, 0.03, 0.12),
+)
+
+
+def mummy_walk(t):
+    """A slow shamble: one leg drags, the arms grope ahead and the head lolls."""
+    left, right = gait(t, 0.15, 0.06)
+    s, c = np.sin(2 * np.pi * t), np.cos(2 * np.pi * t)
+    d = np.cos(4 * np.pi * t)
+    return biped_pose(
+        MUMMY,
+        stance(
+            drop=0.045 + 0.012 * d,
+            shift=(0.02 * c, 0),
+            hips=(3, 7 * s, 3 * c),
+            chest=(13 + 2 * d, -10 * s, 3 * c),
+            head=(4, 6 * s, 9 + 3 * s),
+            left_arm=((0.34, -0.42 + 0.05 * s, 0.80), (-0.02, 0.05 + 0.06 * s, 1), (0, -0.30 + 0.1 * c, 1)),
+            right_arm=((-0.42, -0.72, 0.50 - 0.06 * s), (0.02, -0.22 - 0.07 * s, 1), (0.05, -0.62, 0.85)),
+            curl=(18 + 6 * c, 34 - 6 * c),
+            left_foot=left[0],
+            right_foot=(0.02, 0.3 * right[0][1], 0.75 * right[0][2] - 0.03),
+            toes=(left[1], 0.8 * right[1]),
+            splay=(10, 24),
+        ),
+    )
+
+
+MUMMY_READY = stance(
+    drop=0.03,
+    hips=(-3, 8, 0),
+    chest=(-13, 10, 0),
+    head=(2, -6, 6),
+    left_arm=((0.62, 0.45, 0.25), (0.05, 0.85, 0.60), (-0.05, 0.45, 0.9)),
+    right_arm=((-0.55, 0.62, 0.0), (-0.02, 1.0, 0.25), (0.05, 0.75, 0.65)),
+    curl=(10, 10),
+    left_foot=(0, 0, 0.10),
+    right_foot=(0, 0, -0.16),
+    toes=(0, 14),
+)
+MUMMY_BLOW = stance(
+    drop=0.10,
+    shift=(0, 0.13),
+    hips=(9, -8, 0),
+    chest=(30, -10, 0),
+    head=(-14, 4, -5),
+    left_arm=((0.26, -0.18, 1.0), (-0.16, 0.02, 1.0), (-0.10, -0.35, 0.95)),
+    right_arm=((-0.24, -0.02, 1.0), (0.14, 0.10, 1.0), (0.10, -0.30, 0.95)),
+    curl=(42, 42),
+    left_foot=(0, 0, 0.27),
+    right_foot=(0, 0, -0.20),
+    toes=(0, 30),
+)
+
+
+def mummy_rags(p):
+    """How far a point hangs below the forearm that its strip of linen is tied to."""
+    x = np.abs(p[:, 0])
+    return np.where((x > 0.33) & (x < 0.515), 1.26 - 1.24 * (x - 0.42) - p[:, 1], 0)
+
+
+def mummy_joints():
+    joints = biped(
+        MUMMY,
+        dict(
+            pelvis=0.17,
+            spine=0.17,
+            chest=0.17,
+            head=0.11,
+            upper=0.085,
+            fore=0.08,
+            hand=0.05,
+            thigh=0.11,
+            shin=0.10,
+            foot=0.08,
+        ),
+    )
+    for side, out in ((".L", 1), (".R", -1)):
+        joints.append(
+            ("Rag" + side, "Elbow" + side, (0.45 * out, 1.17, -0.03), (0.455 * out, 0.84, -0.03), 0.1, 1, 1)
+        )
+    return joints
+
+
+def hang(pose, sway):
+    """Loose strips keep pointing at the floor."""
+    pose["Rag.L"], pose["Rag.R"] = (0.03, -1, sway), (-0.03, -1, sway)
+    return pose
+
+
+def mummy_limits():
+    body = lambda p: np.abs(p[:, 0]) < 0.30
+    arm = lambda p: mummy_rags(p) < 0.13
+    keep = {n: body for n in ("Pelvis", "Spine", "Chest", "Hip.L", "Hip.R", "Knee.L", "Knee.R")}
+    for side in (".L", ".R"):
+        keep.update({n + side: arm for n in ("Shoulder", "Elbow", "Wrist", "Fingers")})
+        keep["Rag" + side] = lambda p: mummy_rags(p) > 0.06
+    return keep
+
+
+RIGS[10] = dict(
+    name="Mummy",
+    sha256="901d7d5defa72e94724fb4640bfd6d4dc2c05da1e6402e3308d17a475465df18",
+    joints=mummy_joints(),
+    limits=mummy_limits(),
+    walk=lambda t: hang(mummy_walk(t), 0.12 * np.sin(4 * np.pi * t)),
+    strike=lambda u: hang(
+        biped_pose(MUMMY, blend([(0, MUMMY_READY), (0.45, MUMMY_READY), (1, MUMMY_BLOW)], u)),
+        -0.45 * np.sin(np.pi * u),
+    ),
+    span=82 / 64 / 1.8,
+    frame=64,
+)
+
+
+# Stone Golem: Tripo text-to-model. The right hand and the club are one stiff joint.
+GOLEM = {
+    "crown": (0.04, 1.8, 0.04),
+    "pelvis": (0.03, 0.94, -0.03),
+    "waist": (0.03, 1.10, -0.02),
+    "chest": (0.03, 1.28, -0.06),
+    "neck": (0.035, 1.60, -0.02),
+    "shoulder.L": (0.36, 1.47, -0.11),
+    "elbow.L": (0.50, 1.20, -0.11),
+    "wrist.L": (0.60, 0.95, -0.01),
+    "palm.L": (0.61, 0.86, 0.01),
+    "tips.L": (0.60, 0.76, 0.02),
+    "shoulder.R": (-0.29, 1.47, -0.11),
+    "elbow.R": (-0.43, 1.20, -0.11),
+    "wrist.R": (-0.55, 0.95, 0.0),
+    "palm.R": (-0.60, 0.16, 0.21),
+    "tips.R": (-0.605, 0.10, 0.22),
+    "hip.L": (0.18, 0.90, -0.03),
+    "hip.R": (-0.12, 0.90, -0.03),
+    "knee.L": (0.26, 0.56, -0.01),
+    "knee.R": (-0.19, 0.56, -0.01),
+    "ankle.L": (0.31, 0.15, -0.08),
+    "ankle.R": (-0.25, 0.15, -0.08),
+    "toe.L": (0.36, 0.04, 0.14),
+    "toe.R": (-0.30, 0.04, 0.14),
+}
+
+
+def golem_walk(t):
+    """A heavy tread. The body rolls over each planted foot, the club stays ready."""
+    left, right = gait(t, 0.13, 0.07)
+    s, c = np.sin(2 * np.pi * t), np.cos(2 * np.pi * t)
+    d = np.cos(4 * np.pi * t)
+    return biped_pose(
+        GOLEM,
+        stance(
+            drop=0.05 + 0.016 * d,
+            shift=(-0.03 * c, 0),
+            hips=(4, 6 * s, -3 * c),
+            chest=(9 + 2 * d, -9 * s, 4 * c),
+            head=(-2, 4 * s, -2 * c),
+            left_arm=((0.52, -0.84, 0.10 - 0.28 * s), (0.26, -0.80, 0.52 - 0.22 * s), (0.06, -0.8, 0.6)),
+            right_arm=((-0.55, -0.80, 0.02 + 0.12 * s), (-0.22, -0.08, 1), (-0.22, 0.74 + 0.05 * d, 0.62)),
+            curl=(8, 0),
+            left_foot=left[0],
+            right_foot=right[0],
+            toes=(0.7 * left[1], 0.7 * right[1]),
+            splay=(0, 0),
+        ),
+    )
+
+
+GOLEM_READY = stance(
+    drop=0.04,
+    hips=(-4, -12, 0),
+    chest=(-12, -18, -5),
+    head=(8, 22, 4),
+    left_arm=((0.70, -0.45, 0.55), (0.0, 0.10, 1), (-0.3, 0.2, 1)),
+    right_arm=((-0.72, 0.55, 0.05), (-0.05, 0.95, 0.30), (0.10, 0.86, -0.50)),
+    curl=(8, 0),
+    left_foot=(0, 0, 0.12),
+    right_foot=(0, 0, -0.12),
+    toes=(0, 10),
+    splay=(0, 0),
+)
+GOLEM_BLOW = stance(
+    drop=0.13,
+    shift=(0.02, 0.12),
+    hips=(12, 10, 0),
+    chest=(30, 20, 4),
+    head=(-22, -12, 0),
+    left_arm=((0.75, -0.62, -0.25), (0.35, -0.65, 0.65), (0.0, -0.5, 0.8)),
+    right_arm=((-0.10, -0.30, 1.0), (0.10, -0.45, 1.0), (0.10, -0.50, 1.0)),
+    curl=(8, 0),
+    left_foot=(0, 0, 0.26),
+    right_foot=(0, 0, -0.16),
+    toes=(0, 24),
+    splay=(0, 0),
+)
+
+
+def golem_limits():
+    out = lambda p: np.abs(p[:, 0] - 0.035)
+    arm = lambda p: out(p) > np.interp(p[:, 1], [0.70, 0.80, 0.95, 1.05, 1.25, 1.45], [0.49, 0.42, 0.42, 0.33, 0.25, 0.20])
+    leg = lambda p: (out(p) < 0.49) & (p[:, 1] < 1.12)
+    keep = {n: lambda p: out(p) < 0.42 for n in ("Pelvis", "Spine", "Chest", "Head")}
+    for side in (".L", ".R"):
+        keep.update({n + side: arm for n in ("Shoulder", "Elbow", "Wrist", "Fingers")})
+        keep.update({n + side: leg for n in ("Hip", "Knee", "Ankle")})
+    keep["Fingers.R"] = nowhere
+    return keep
+
+
+RIGS[9] = dict(
+    name="Stone Golem",
+    sha256="bbcae7e06dbc80b185888f193e77b2fefb276ca896bfca3aeceb12225864b3e3",
+    joints=biped(
+        GOLEM,
+        dict(
+            pelvis=0.20,
+            spine=0.22,
+            chest=0.24,
+            head=0.12,
+            upper=0.13,
+            fore=0.11,
+            hand=0.10,
+            thigh=0.14,
+            shin=0.12,
+            foot=0.11,
+        ),
+    ),
+    limits=golem_limits(),
+    walk=golem_walk,
+    strike=lambda u: biped_pose(GOLEM, blend([(0, GOLEM_READY), (0.45, GOLEM_READY), (1, GOLEM_BLOW)], u)),
+    span=101 / 64 / 1.8,
+    frame=64,
+)
+
+
+# Skeleton: Tripo text-to-model. Forearm and shield are one stiff joint, hand and sword another.
+SKELETON = {
+    "crown": (0, 1.8, 0),
+    "pelvis": (0, 0.98, -0.07),
+    "waist": (0, 1.09, -0.09),
+    "chest": (0, 1.21, -0.11),
+    "neck": (0, 1.56, -0.11),
+    "shoulder": (0.215, 1.48, -0.12),
+    "elbow": (0.345, 1.23, -0.13),
+    "wrist.L": (0.52, 1.0, -0.01),
+    "palm.L": (0.56, 0.92, 0.01),
+    "tips.L": (0.60, 0.88, 0.02),
+    "wrist.R": (-0.495, 1.0, -0.075),
+    "palm.R": (-0.80, 0.55, 0.25),
+    "tips.R": (-0.82, 0.52, 0.27),
+    "hip": (0.155, 0.96, -0.06),
+    "knee": (0.225, 0.60, 0.03),
+    "ankle": (0.30, 0.13, -0.05),
+    "toe": (0.37, 0.03, 0.14),
+}
+
+
+def skeleton_pose(s, guard):
+    """guard turns the shield arm about the upright, tips it back and leans it, in degrees."""
+    pose = biped_pose(SKELETON, s)
+    pose["Elbow.L"] = ("world", attitude(*guard))
+    return pose
+
+
+def skeleton_walk(t):
+    """Quick, jerky steps behind the shield, the head snapping a beat late."""
+    left, right = gait(t, 0.15, 0.08)
+    s, c = np.sin(2 * np.pi * t), np.cos(2 * np.pi * t)
+    d = np.cos(4 * np.pi * t)
+    late = np.sin(2 * np.pi * t - 0.9)
+    return skeleton_pose(
+        stance(
+            drop=0.06 + 0.014 * d,
+            shift=(-0.015 * c, 0),
+            hips=(5, 8 * s, -3 * c),
+            chest=(12 + 2 * d, 10 - 9 * s, 3 * c),
+            head=(-6 + 3 * d, -8 + 6 * late, 6 * late),
+            left_arm=((0.45, -0.80, 0.42 - 0.08 * s), (0, -1, 0), (0, -1, 0)),
+            right_arm=((-0.50, -0.80, -0.20 + 0.18 * s), (-0.25, -0.35 + 0.05 * c, 0.9), (-0.10, 0.42 + 0.08 * s, 0.9)),
+            curl=(0, 0),
+            left_foot=(-0.05, left[0][1], left[0][2]),
+            right_foot=(-0.05, right[0][1], right[0][2]),
+            toes=(left[1], right[1]),
+            splay=(-6, -6),
+        ),
+        (-16 + 3 * d, -48 + 4 * s, 0),
+    )
+
+
+SKELETON_READY = stance(
+    drop=0.05,
+    hips=(-3, -14, 0),
+    chest=(-8, -22, -4),
+    head=(6, 28, -6),
+    left_arm=((0.45, -0.70, 0.55), (0, -1, 0), (0, -1, 0)),
+    right_arm=((-0.80, 0.50, -0.10), (-0.10, 0.95, 0.10), (0.05, 0.80, -0.60)),
+    curl=(0, 0),
+    left_foot=(-0.04, 0, 0.14),
+    right_foot=(-0.02, 0, -0.14),
+    toes=(0, 14),
+    splay=(-6, 0),
+)
+SKELETON_BLOW = stance(
+    drop=0.13,
+    shift=(0.02, 0.14),
+    hips=(10, 10, 0),
+    chest=(24, 26, 4),
+    head=(-20, -20, 0),
+    left_arm=((0.80, -0.58, -0.10), (0, -1, 0), (0, -1, 0)),
+    right_arm=((-0.12, -0.12, 1.0), (0.12, -0.25, 1.0), (0.22, -0.35, 1.0)),
+    curl=(0, 0),
+    left_foot=(-0.04, 0, 0.30),
+    right_foot=(-0.02, 0, -0.18),
+    toes=(0, 28),
+    splay=(-6, 0),
+)
+
+
+def skeleton_limits():
+    shield = lambda p: (p[:, 0] > 0.385) & (p[:, 1] > 0.6)
+    sword = lambda p: (p[:, 0] < -0.41) & (p[:, 1] > 0.5)
+    body = lambda p: ~shield(p) & ~sword(p) & (np.abs(p[:, 0]) < 0.33)
+    trunk = lambda p: body(p) & (p[:, 1] > 0.72) & (np.abs(p[:, 0]) < 0.24)
+    leg = lambda p: ~shield(p) & ~sword(p) & (p[:, 1] < 1.02)
+    keep = dict(Pelvis=trunk, Spine=trunk, Chest=trunk, Head=lambda p: body(p) & (p[:, 1] > 1.5))
+    for side in (".L", ".R"):
+        keep["Shoulder" + side] = lambda p: ~shield(p) & ~sword(p) & (np.abs(p[:, 0]) > 0.18) & (p[:, 1] > 1.1)
+        keep["Fingers" + side] = nowhere
+        keep.update({n + side: leg for n in ("Hip", "Knee", "Ankle")})
+    fore = lambda p: (np.abs(p[:, 0]) > 0.30) & (p[:, 1] > 0.5)
+    keep.update({"Elbow.L": fore, "Elbow.R": fore, "Wrist.R": fore, "Wrist.L": nowhere})
+    return keep
+
+
+RIGS[12] = dict(
+    name="Skeleton",
+    sha256="f9b36dbc55766cba3dcf48aae4ad96e255e42a11c586fba537fde96af127d58d",
+    joints=biped(
+        SKELETON,
+        dict(
+            pelvis=0.13,
+            spine=0.05,
+            chest=0.16,
+            head=0.10,
+            upper=0.06,
+            fore=0.06,
+            hand=0.06,
+            thigh=0.07,
+            shin=0.07,
+            foot=0.07,
+        ),
+    ),
+    limits=skeleton_limits(),
+    grip=12.0,
+    relax=2,
+    walk=skeleton_walk,
+    strike=lambda u: skeleton_pose(
+        blend([(0, SKELETON_READY), (0.45, SKELETON_READY), (1, SKELETON_BLOW)], u),
+        blend([(0, dict(g=(-20, -30, 0))), (0.45, dict(g=(-20, -30, 0))), (1, dict(g=(10, 25, 0)))], u)["g"],
+    ),
+    span=80 / 64 / 1.8,
+    frame=64,
+)
+
+
+# Giant Scorpion: Tripo text-to-model. Two surplus legs were removed from the mesh.
+SCORPION_TAIL = [
+    (-0.05, 0.70, -1.14),
+    (-0.05, 0.87, -1.37),
+    (-0.05, 1.13, -1.42),
+    (-0.03, 1.40, -1.34),
+    (0.04, 1.61, -1.07),
+    (0.11, 1.70, -0.79),
+    (0.17, 1.70, -0.48),
+    (0.20, 1.15, -0.15),
+]
+SCORPION_LEGS = {  # hip, knee and foot
+    "L1": ((0.20, 0.45, 0.06), (0.59, 0.70, 0.15), (1.15, 0.12, 0.43)),
+    "L2": ((0.28, 0.45, -0.22), (0.58, 0.63, -0.36), (1.18, 0.17, -0.47)),
+    "L3": ((0.30, 0.45, -0.58), (0.46, 0.68, -0.87), (0.95, 0.05, -0.93)),
+    "R1": ((-0.30, 0.45, 0.07), (-0.66, 0.65, 0.13), (-1.05, 0.10, 0.42)),
+    "R2": ((-0.36, 0.45, -0.22), (-0.68, 0.60, -0.25), (-1.19, 0.05, -0.03)),
+    "R3": ((-0.40, 0.45, -0.55), (-0.52, 0.68, -0.87), (-1.08, 0.05, -0.82)),
+}
+SCORPION_CLAWS = {
+    "L": ((0.18, 0.45, 0.34), (0.50, 0.49, 0.50), (0.57, 0.47, 0.91), (0.05, 0.38, 1.55)),
+    "R": ((-0.28, 0.45, 0.34), (-0.58, 0.48, 0.43), (-0.80, 0.47, 0.76), (-0.48, 0.38, 1.55)),
+}
+
+
+def scorpion_joints():
+    joints = [("Body", None, (-0.05, 0.50, -1.0), (-0.05, 0.50, 0.32), 0.24, 1, 1)]
+    up = "Body"
+    for i, (a, b) in enumerate(zip(SCORPION_TAIL, SCORPION_TAIL[1:])):
+        joints.append((f"Tail{i}", up, a, b, 0.15, 1, 1))
+        up = f"Tail{i}"
+    for side, (a, b, c, d) in SCORPION_CLAWS.items():
+        joints.append(("Arm." + side, "Body", a, b, 0.10, 1, 1))
+        joints.append(("Fore." + side, "Arm." + side, b, c, 0.12, 1, 1))
+        joints.append(("Claw." + side, "Fore." + side, c, d, 0.16, 1, 1))
+    for n, (a, b, c) in SCORPION_LEGS.items():
+        joints.append(("Hip." + n, "Body", a, b, 0.08, 1, 1))
+        joints.append(("Knee." + n, "Hip." + n, b, c, 0.07, 1, 1))
+        joints.append(("Foot." + n, "Knee." + n, c, (c[0], c[1] - 0.05, c[2]), 0, 1, 1))
+    return joints
+
+
+def scorpion_limits():
+    tail = lambda p: (p[:, 1] > 0.85) | (p[:, 2] < -1.05)
+    low = lambda p: p[:, 1] < 0.80
+    leg = lambda p: low(p) & (np.abs(p[:, 0] + 0.05) > 0.30) & (p[:, 2] < 0.62)
+    keep = {f"Tail{i}": tail for i in range(7)}
+    keep["Body"] = lambda p: low(p) | (p[:, 2] > -1.2) & (p[:, 1] < 0.86)
+    for n in SCORPION_LEGS:
+        keep["Hip." + n] = keep["Knee." + n] = leg
+    return keep
+
+
+def scorpion_pose(lift=0.0, tip=0.0, yaw=0.0, surge=0.0, feet=None, tail=(0,) * 7, sway=0.0, arms=(0, 0), claws=(0, 0)):
+    """tail tips each link forward. arms swing the claws outward and claws turn them, in degrees."""
+    pose = {"shift": {"Body": (0, lift, surge)}, "Body": attitude(tip, yaw), "legs": {}}
+    for i, t in enumerate(tail):
+        pose[f"Tail{i}"] = attitude(t, 0, sway if i < 4 else 0)
+    for side, out in (("L", 1), ("R", -1)):
+        pose["Arm." + side] = turn((0, 1, 0), out * arms[0]) @ pitch(-arms[1])
+        pose["Claw." + side] = turn((0, 1, 0), out * claws[0]) @ pitch(claws[1])
+    for n, (_, _, foot) in SCORPION_LEGS.items():
+        move = (feet or {}).get(n, (0, 0, 0))
+        out = 1 if n[0] == "L" else -1
+        pose["legs"]["Hip." + n] = (tuple(np.add(foot, move)), (0.35 * out, 1, 0), np.eye(3))
+    return pose
+
+
+def scorpion_walk(t):
+    """Three legs carry while three step, twice in a loop. The tail weaves above."""
+    a, slow = 4 * np.pi * t, 2 * np.pi * t
+    feet = {}
+    for n in SCORPION_LEGS:
+        b = a + (0 if n in ("L1", "R2", "L3") else np.pi)
+        feet[n] = (0, 0.13 * max(0.0, np.cos(b)), 0.13 * np.sin(b))
+    w = np.sin(slow)
+    return scorpion_pose(
+        lift=0.02 * np.cos(2 * a),
+        yaw=2.5 * np.sin(a),
+        feet=feet,
+        tail=(2 * w, 2 * w, 3 * w, 2, 2 * w, 3 * w, 8 * np.sin(slow - 0.8)),
+        sway=4 * np.sin(slow + 0.6),
+        arms=(4 * np.sin(a), 4 + 3 * w),
+        claws=(7 * np.sin(slow + 1.2), -3 * w),
+    )
+
+
+SCORPION_READY = dict(
+    lift=0.05, tip=-7, surge=-0.12, tail=(-10, -8, -6, 4, 8, 10, 14), arms=(16, 14), claws=(18, -10)
+)
+SCORPION_BLOW = dict(
+    lift=0.0, tip=4, surge=0.22, tail=(46, -7, -3, -13, -4, -4, -26), arms=(-6, 2), claws=(-14, 6)
+)
+
+RIGS[0] = dict(
+    name="Giant Scorpion",
+    sha256="11b7f133cbaed331307c0a4ed7d222dc170bfe059ca6ae7669105979b1434089",
+    joints=scorpion_joints(),
+    limits=scorpion_limits(),
+    grip=9.0,
+    relax=3,
+    walk=scorpion_walk,
+    strike=lambda u: scorpion_pose(**blend([(0, SCORPION_READY), (0.45, SCORPION_READY), (1, SCORPION_BLOW)], u)),
+    span=0.39,
+    frame=112,
+    planted=False,
+)

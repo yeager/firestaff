@@ -6,6 +6,16 @@ the side views. Teleporter sparks and items without a model keep original
 pixels. Check creature motion in live play on a real graphics card.
 Consider sharing the stone with CSB Modern.
 
+## Modern jointed creatures
+
+The [creature bodies](docs/dm1/modern-creature-skins.md) need a play test on
+a real graphics card, including memory use of their maps and motion between
+game steps. Make the ghost and the wasp's wings translucent. Remodel the
+Demon's tentacle, the Rock Pile's eye and sixth arm and the Ruster's fourth
+tail blade. Seen from the side, the Red Dragon and the Magenta Worm are longer
+than a square and go partly into the wall. The CPU renderer and CSB Modern
+still use the shared meshes.
+
 ## Progressive presenter test on original media
 
 `test_m11_dm1_modern_progressive_real` stops at map 2, (28,11) facing west.

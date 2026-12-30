@@ -1,0 +1,855 @@
+"""Rigs for four-legged, crawling and flying creatures. See dm1_creature_rigs.py."""
+
+import numpy as np
+
+from dm1_creature_poses import attitude, between_two, chain, heading, leg, pitch, step
+from dm1_joints import turn
+
+RIGS = {}
+wave = lambda turns: float(np.sin(2 * np.pi * turns))
+
+
+def quadruped(m, reach):
+    """Joints of a four-legged creature. Rump is the root. Legs are FL, FR, HL and HR."""
+    joints = [
+        ("Rump", None, m["rump"], m["middle"], reach["rump"], 1, 1),
+        ("Chest", "Rump", m["middle"], m["neck"], reach["chest"], 1, 1),
+        ("Neck", "Chest", m["neck"], m["head"], reach["neck"], 1, 1),
+        ("Head", "Neck", m["head"], m["nose"], reach["head"], 1, 1),
+    ]
+    joints += chain("Tail", "Rump", m["tail"], reach["tail"])
+    for n in ("FL", "FR", "HL", "HR"):
+        joints += leg(n, "Chest" if n[0] == "F" else "Rump", m[n], reach["leg"])
+    return joints
+
+
+def quadruped_pose(m, rump=(0, 0, 0), chest=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0), shift=(0, 0, 0), feet=None, tail=()):
+    """Angles are tip, yaw and roll. tail holds a tip and yaw for each link."""
+    pose = {"shift": {"Rump": tuple(shift)}, "legs": {}}
+    pose.update(Rump=attitude(*rump), Chest=attitude(*chest), Neck=attitude(*neck), Head=attitude(*head))
+    for i, (tip, yaw) in enumerate(tail):
+        pose[f"Tail{i}"] = turn((0, 1, 0), yaw) @ pitch(tip)
+    for n in ("FL", "FR", "HL", "HR"):
+        out = 1 if n[1] == "L" else -1
+        move = np.asarray((feet or {}).get(n, (0, 0, 0)), float)
+        pole = (0.5 * out, 0, -1) if n[0] == "F" else (0.3 * out, 0, 1)
+        pose["legs"]["Hip." + n] = (tuple(m[n][2] + move), pole, pitch(140 * float(move[1])))
+    return pose
+
+
+def amble(t, stride, lift, strides=2):
+    """Four-beat walk: each hind foot is followed by the front foot of its side."""
+    beat = dict(HL=0.0, FL=0.25, HR=0.5, FR=0.75)
+    return {n: step(strides * t - b, stride, lift) for n, b in beat.items()}
+
+
+# Pain Rat: Tripo text-to-model.
+RAT = dict(
+    rump=(0, 0.80, -0.45),
+    middle=(0, 0.85, 0.20),
+    neck=(0, 0.85, 0.80),
+    head=(0, 0.80, 1.02),
+    nose=(0, 0.60, 1.42),
+    tail=[
+        (0, 0.95, -0.50),
+        (0, 0.88, -0.80),
+        (-0.02, 1.00, -1.10),
+        (-0.08, 1.20, -1.35),
+        (-0.07, 1.50, -1.43),
+        (0.10, 1.72, -1.35),
+        (0.48, 1.80, -1.15),
+    ],
+    FL=((0.25, 0.75, 0.70), (0.32, 0.45, 0.66), (0.37, 0.12, 0.90), (0.42, 0.03, 1.05)),
+    FR=((-0.25, 0.75, 0.66), (-0.32, 0.45, 0.60), (-0.37, 0.12, 0.72), (-0.44, 0.03, 0.88)),
+    HL=((0.28, 0.75, -0.08), (0.36, 0.50, 0.08), (0.36, 0.25, -0.40), (0.45, 0.03, -0.17)),
+    HR=((-0.28, 0.75, -0.12), (-0.36, 0.50, 0.02), (-0.38, 0.25, -0.53), (-0.45, 0.03, -0.32)),
+)
+
+
+def rat_walk(t):
+    """A low scurry, nose testing the air and tail snaking behind."""
+    return quadruped_pose(
+        RAT,
+        rump=(2 * wave(4 * t), 5 * wave(2 * t), 0),
+        chest=(3 * wave(4 * t + 0.2), -7 * wave(2 * t), 0),
+        neck=(6 * wave(t), 6 * wave(t + 0.2), 0),
+        head=(5 * wave(3 * t), 5 * wave(t + 0.3), 4 * wave(2 * t)),
+        shift=(0, -0.03 + 0.015 * wave(4 * t), 0),
+        feet=amble(t, 0.17, 0.12),
+        tail=[(3 * wave(t - 0.1 * i), 11 * wave(t - 0.13 * i)) for i in range(6)],
+    )
+
+
+RAT_READY = dict(
+    rump=(-6, 0, 0),
+    chest=(-22, 6, 0),
+    neck=(-12, -4, 0),
+    head=(24, 0, 0),
+    shift=(0, -0.10, -0.16),
+    feet=dict(FL=(0, 0.42, 0.06), FR=(0, 0.02, 0.10), HL=(0, 0, 0.05), HR=(0, 0, -0.10)),
+    tail=[(-8, 5)] * 6,
+)
+RAT_BLOW = dict(
+    rump=(8, 0, 0),
+    chest=(6, -6, 0),
+    neck=(-14, 0, 0),
+    head=(-14, 0, 10),
+    shift=(0, 0.02, 0.32),
+    feet=dict(FL=(0, 0.04, 0.26), FR=(0, 0.0, 0.24), HL=(0, 0.05, 0.12), HR=(0, 0.03, 0.0)),
+    tail=[(8, -8)] * 6,
+)
+
+
+def quadruped_strike(m, ready, blow):
+    """Blend two sets of quadruped_pose arguments."""
+    legs = ("FL", "FR", "HL", "HR")
+    flat = lambda d: {**{k: v for k, v in d.items() if k != "feet"}, **{n: d["feet"][n] for n in legs}}
+    ease = between_two(flat(ready), flat(blow))
+
+    def pose(u):
+        s = ease(u)
+        feet = {n: s.pop(n) for n in legs}
+        return quadruped_pose(m, feet=feet, **s)
+
+    return pose
+
+
+RIGS[4] = dict(
+    name="Pain Rat",
+    sha256="1fddbc667c81fc7b461e735d678a5fd2cd7a6cf3117f48d89480d4d73a6cad47",
+    joints=quadruped(RAT, dict(rump=0.36, chest=0.36, neck=0.24, head=0.17, tail=0.09, leg=(0.17, 0.10, 0.09))),
+    limits={
+        **{f"Tail{i}": lambda p: p[:, 2] < -0.40 for i in range(6)},
+        **{n: lambda p: p[:, 1] > 0.28 for n in ("Rump", "Chest", "Neck", "Head")},
+        **{j + n: lambda p: p[:, 1] < 0.80 for j in ("Hip.", "Knee.", "Foot.") for n in ("FL", "FR", "HL", "HR")},
+    },
+    grip=7.0,
+    walk=rat_walk,
+    strike=quadruped_strike(RAT, RAT_READY, RAT_BLOW),
+    span=0.56,
+    frame=64,
+    offset=(0, 0, -0.35),
+)
+
+
+# Red Dragon: Tripo text-to-model.
+DRAGON = dict(
+    rump=(0, 0.95, -0.20),
+    middle=(0, 1.00, 0.55),
+    neck=(0, 1.15, 1.30),
+    head=(0, 1.20, 1.62),
+    nose=(0, 0.95, 2.20),
+    tail=[
+        (0, 1.00, -0.30),
+        (0, 0.90, -0.75),
+        (-0.12, 0.85, -1.10),
+        (-0.35, 0.92, -1.45),
+        (-0.50, 1.12, -1.80),
+        (-0.30, 1.45, -2.10),
+        (0.45, 1.74, -2.02),
+    ],
+    FL=((0.42, 1.05, 1.15), (0.60, 0.62, 1.08), (0.62, 0.24, 1.28), (0.66, 0.05, 1.50)),
+    FR=((-0.42, 1.05, 1.18), (-0.60, 0.62, 1.15), (-0.60, 0.24, 1.48), (-0.64, 0.05, 1.70)),
+    HL=((0.40, 0.95, 0.15), (0.56, 0.58, 0.32), (0.62, 0.22, 0.02), (0.68, 0.05, 0.28)),
+    HR=((-0.40, 0.95, 0.10), (-0.56, 0.58, 0.26), (-0.62, 0.22, -0.10), (-0.70, 0.05, 0.16)),
+)
+
+
+def dragon_walk(t):
+    """A heavy stalk, one stride in a loop. Head low and swinging, tail curled around the body."""
+    return quadruped_pose(
+        DRAGON,
+        rump=(1.5 * wave(2 * t), 5 * wave(t), 2 * wave(t + 0.25)),
+        chest=(-3 + 2 * wave(2 * t + 0.2), -7 * wave(t), -2 * wave(t + 0.25)),
+        neck=(-6 + 4 * wave(t + 0.1), 9 * wave(t + 0.35), 0),
+        head=(4 * wave(2 * t), 8 * wave(t + 0.45), 0),
+        shift=(0, -0.05 + 0.02 * wave(2 * t), 0),
+        feet=amble(t, 0.22, 0.15, 1),
+        tail=[(1.5 * wave(t - 0.1 * i), 16 + 8 * wave(t - 0.12 * i)) for i in range(6)],
+    )
+
+
+DRAGON_READY = dict(
+    rump=(-8, 0, 0),
+    chest=(-15, 6, 0),
+    neck=(-24, 6, 0),
+    head=(34, 0, 0),
+    shift=(0, -0.04, -0.20),
+    feet=dict(FL=(0.05, 0.10, 0.05), FR=(0, 0, 0), HL=(0, 0, 0.05), HR=(0, 0, -0.08)),
+    tail=[(-3, 14)] * 6,
+)
+DRAGON_BLOW = dict(
+    rump=(5, 0, 0),
+    chest=(4, -4, 0),
+    neck=(4, -4, 0),
+    head=(-14, 0, 8),
+    shift=(0, -0.06, 0.24),
+    feet=dict(FL=(0.05, 0.0, 0.30), FR=(0, 0, 0.05), HL=(0, 0, 0.05), HR=(0, 0.04, 0.05)),
+    tail=[(2, 26)] * 6,
+)
+
+RIGS[24] = dict(
+    name="Red Dragon",
+    sha256="d16f295864d24b4d86148d119279e27cfe2d9182d0fe9a511f9d1c2d7365e0c7",
+    joints=quadruped(DRAGON, dict(rump=0.45, chest=0.50, neck=0.34, head=0.24, tail=0.20, leg=(0.24, 0.17, 0.15))),
+    limits={
+        **{f"Tail{i}": lambda p: p[:, 2] < -0.15 for i in range(6)},
+        **{n: lambda p: p[:, 1] > 0.35 for n in ("Rump", "Chest", "Neck", "Head")},
+        **{
+            j + n: lambda p: (p[:, 1] < 1.1) & (np.abs(p[:, 0]) > 0.28)
+            for j in ("Hip.", "Knee.", "Foot.")
+            for n in ("FL", "FR", "HL", "HR")
+        },
+    },
+    grip=7.0,
+    walk=dragon_walk,
+    strike=quadruped_strike(DRAGON, DRAGON_READY, DRAGON_BLOW),
+    span=0.43,
+    frame=128,
+    offset=(0, 0, -1.2),
+)
+
+
+# Magenta Worm: Tripo text-to-model. The front half rears up like a snake.
+WORM_FRONT = [
+    (0.55, 0.42, 0.30),
+    (0.45, 0.42, 0.80),
+    (0.20, 0.45, 1.30),
+    (-0.15, 0.47, 1.75),
+    (-0.40, 0.50, 2.25),
+    (-0.47, 0.55, 2.70),
+    (-0.47, 0.60, 3.16),
+]
+WORM_BACK = [
+    (0.55, 0.42, 0.30),
+    (0.40, 0.42, -0.30),
+    (-0.10, 0.40, -0.80),
+    (-0.50, 0.40, -1.30),
+    (-0.50, 0.40, -1.90),
+    (-0.10, 0.42, -2.40),
+    (0.50, 0.50, -2.75),
+    (0.83, 0.75, -3.00),
+    (0.85, 1.10, -3.00),
+    (0.55, 1.80, -2.75),
+]
+
+
+def worm_pose(t, rise, surge, sway=1.0):
+    """rise holds the climb of each front link. The rear links ripple sideways."""
+    pose = {"shift": {"Front0": (-0.55, 0, surge)}}
+    for i in range(6):
+        pose[f"Front{i}"] = heading(sway * (26 - 7 * i) * wave(2 * t + 0.11 * i), float(rise[i]))
+    for i in range(6):
+        x, y, z = heading(40 * wave(2 * t - 0.14 * (i + 1)), 0)
+        pose[f"Back{i}"] = (-x, y, -z)
+    lash = 14 * wave(t)
+    for i, up in ((6, 35), (7, 80), (8, 115)):
+        x, y, z = heading(lash, up)
+        pose[f"Back{i}"] = (-x, y, -z)
+    return pose
+
+
+WORM_READY = dict(rise=(6, 38, 78, 88, 48, 2), surge=-0.35, sway=0.4)
+WORM_BLOW = dict(rise=(4, 16, 36, 30, 2, -20), surge=0.10, sway=0.4)
+
+RIGS[15] = dict(
+    name="Magenta Worm",
+    sha256="f86248d198b62e9d331726c61b6114fac760a66f0db968aaa3a1233ea72b2622",
+    joints=chain("Front", None, WORM_FRONT, 0.45)
+    + chain("Back", "Front0", WORM_BACK, [0.42] * 6 + [0.30, 0.20, 0.15]),
+    grip=6.0,
+    relax=8,
+    walk=lambda t: worm_pose(t, (4, 26, 58, 62, 22 + 6 * wave(t), -8 + 7 * wave(t + 0.2)), 0.05 * wave(2 * t)),
+    strike=lambda u: worm_pose(0.05, **between_two(WORM_READY, WORM_BLOW)(u)),
+    span=0.43,
+    frame=64,
+    offset=(0, 0, -0.75),
+)
+
+
+# Couatl: Tripo text-to-model. It hovers just clear of the floor.
+COUATL_NECK = [
+    (0.05, 0.12, 0.38),
+    (0.09, 0.50, 0.38),
+    (0.00, 0.75, 0.33),
+    (-0.17, 0.95, 0.20),
+    (-0.20, 1.20, 0.06),
+    (-0.08, 1.36, 0.14),
+    (0.10, 1.15, 0.45),
+]
+
+
+def couatl_pose(t, flap, neck, hover=0.10, surge=0.0):
+    """flap holds the lift of the inner and outer wing in degrees, neck a tip for each link."""
+    pose = {"shift": {"Coil": (0, hover, surge)}, "Coil": attitude(0, 3 * wave(t), 0)}
+    for i, tip in enumerate(neck):
+        pose[f"Neck{i}"] = attitude(float(tip), 3 * wave(t - 0.1 * i), 0)
+    for side, out in (("L", 1), ("R", -1)):
+        pose["Wing." + side] = turn((0, 0, 1), out * float(flap[0])) @ turn((0, 1, 0), out * float(flap[2]))
+        pose["Tip." + side] = turn((0, 0, 1), out * float(flap[1]))
+    for i in range(3):
+        pose[f"Tail{i}"] = attitude(4 * wave(t - 0.1 * i), 9 * wave(t - 0.15 * i), 0)
+    return pose
+
+
+def couatl_walk(t):
+    """Three wing beats in a loop. The outer wing lags the inner one."""
+    beat = lambda lag: float(np.cos(2 * np.pi * (3 * t - lag)))
+    neck = [2 * wave(t - 0.12 * i) for i in range(5)] + [4 * wave(t + 0.3)]
+    return couatl_pose(t, (-8 + 24 * beat(0), 20 * beat(0.2), 4), neck, 0.12 - 0.05 * beat(0.25))
+
+
+def couatl_limits():
+    away = lambda p: np.abs(p[:, 0] + 0.08)
+    fan = lambda p: (p[:, 0] > 0.30) & (p[:, 1] < 1.0) & ((p[:, 0] > 0.66) | (p[:, 1] < 0.45))
+    wing = lambda p: (p[:, 2] < 0.02) & (p[:, 1] > 0.66) & (away(p) > 0.10) & ~fan(p)
+    keep = {n + s: (lambda out: lambda p: wing(p) & (out * (p[:, 0] + 0.08) > 0))(o)
+            for n in ("Wing.", "Tip.") for s, o in (("L", 1), ("R", -1))}
+    keep.update({f"Tail{i}": fan for i in range(3)})
+    keep["Coil"] = lambda p: p[:, 1] < 0.55
+    keep.update({f"Neck{i}": lambda p: (np.abs(p[:, 0] + 0.03) < 0.33) & (p[:, 1] > 0.25) for i in range(6)})
+    return keep
+
+
+RIGS[13] = dict(
+    name="Couatl",
+    sha256="c9a0012da480d44bf8fb006d4c98015f8336682575132a7383bfe84338017446",
+    joints=[("Coil", None, (-0.55, 0.22, 0.0), (0.15, 0.20, 0.10), 0.34, 1, 1)]
+    + chain("Neck", "Coil", COUATL_NECK, [0.20, 0.20, 0.17, 0.16, 0.15, 0.14])
+    + chain("Tail", "Coil", [(0.35, 0.15, 0.0), (0.75, 0.17, -0.20), (1.0, 0.38, -0.30), (0.85, 0.95, -0.43)], 0.16)
+    + [
+        ("Wing.L", "Neck3", (0.02, 1.05, -0.10), (0.42, 1.45, -0.25), 0.22, 1, 1),
+        ("Tip.L", "Wing.L", (0.42, 1.45, -0.25), (0.98, 1.65, -0.38), 0.26, 1, 1),
+        ("Wing.R", "Neck3", (-0.18, 1.05, -0.10), (-0.52, 1.45, -0.25), 0.22, 1, 1),
+        ("Tip.R", "Wing.R", (-0.52, 1.45, -0.25), (-1.02, 1.65, -0.40), 0.26, 1, 1),
+    ],
+    limits=couatl_limits(),
+    walk=couatl_walk,
+    strike=lambda u: couatl_pose(
+        0.1,
+        **between_two(
+            dict(flap=(26, 24, 0), neck=(-16, -12, -8, 0, 8, 22), hover=0.12, surge=-0.10),
+            dict(flap=(-22, -30, 28), neck=(22, 16, 10, 6, -8, -32), hover=0.10, surge=0.12),
+        )(u),
+    ),
+    span=0.62,
+    frame=64,
+    planted=False,
+)
+
+
+# Ruster: Tripo text-to-model. Short legs under an iron shell, a fan of blades on the tail.
+RUSTER = dict(
+    rump=(0, 0.70, -0.25),
+    middle=(0, 0.72, 0.40),
+    neck=(0, 0.55, 1.00),
+    head=(0, 0.47, 1.18),
+    nose=(0, 0.28, 1.48),
+    tail=[
+        (0, 0.80, -0.40),
+        (0.02, 0.75, -0.70),
+        (0.05, 0.74, -1.00),
+        (0.10, 0.85, -1.30),
+        (0.17, 1.08, -1.50),
+        (0.20, 1.35, -1.54),
+        (0.10, 1.68, -1.32),
+    ],
+    FL=((0.34, 0.56, 0.85), (0.45, 0.40, 0.90), (0.50, 0.15, 1.02), (0.52, 0.04, 1.16)),
+    FR=((-0.34, 0.56, 0.85), (-0.45, 0.40, 0.90), (-0.50, 0.15, 1.00), (-0.52, 0.04, 1.14)),
+    HL=((0.34, 0.50, -0.02), (0.45, 0.36, 0.06), (0.50, 0.15, -0.06), (0.52, 0.04, 0.05)),
+    HR=((-0.34, 0.50, -0.02), (-0.45, 0.36, 0.06), (-0.50, 0.15, -0.08), (-0.52, 0.04, 0.03)),
+)
+
+
+def feelers(pose, lean, spread):
+    """Swing the two antennae forward and apart."""
+    pose["Feeler.L"] = pitch(lean[0]) @ turn((0, 0, 1), -spread)
+    pose["Feeler.R"] = pitch(lean[1]) @ turn((0, 0, 1), spread)
+    return pose
+
+
+def ruster_walk(t):
+    """A trundling walk. The antennae test the way ahead."""
+    pose = quadruped_pose(
+        RUSTER,
+        rump=(1.5 * wave(4 * t), 4 * wave(2 * t), 2.5 * wave(2 * t + 0.25)),
+        chest=(0, -5 * wave(2 * t), 0),
+        neck=(5 * wave(t), 7 * wave(t + 0.2), 0),
+        head=(5 * wave(2 * t), 6 * wave(t + 0.3), 0),
+        shift=(0, 0.01 * wave(4 * t), 0),
+        feet=amble(t, 0.10, 0.09),
+        tail=[(2 * wave(t - 0.1 * i), 7 * wave(t - 0.12 * i)) for i in range(6)],
+    )
+    return feelers(pose, (12 * wave(2 * t), 12 * wave(2 * t + 0.4)), 6 * wave(t))
+
+
+def ruster_strike(u):
+    s = quadruped_strike(
+        RUSTER,
+        dict(
+            rump=(-5, 0, 0), chest=(-8, 0, 0), neck=(-10, 0, 0), head=(-6, 0, 0), shift=(0, 0.02, -0.12),
+            feet=dict(FL=(0, 0.05, 0.02), FR=(0, 0, 0), HL=(0, 0, 0), HR=(0, 0, 0)), tail=[(4, 0)] * 6,
+        ),
+        dict(
+            rump=(5, 0, 0), chest=(3, 0, 0), neck=(4, 0, 0), head=(-8, 0, 0), shift=(0, 0.02, 0.16),
+            feet=dict(FL=(0, 0, 0.16), FR=(0, 0, 0.12), HL=(0, 0, 0.06), HR=(0, 0, 0.0)), tail=[(18, 0)] * 6,
+        ),
+    )(u)
+    v = float(between_two(dict(a=-15), dict(a=62))(u)["a"])
+    return feelers(s, (v, v), 4)
+
+
+def ruster_limits():
+    feeler = lambda p: (p[:, 2] > 1.0) & (p[:, 1] > np.interp(p[:, 2], [1.0, 1.2, 1.35, 1.45], [1.05, 0.82, 0.58, 0.47]))
+    low = lambda p: (p[:, 1] < 0.56) & (np.abs(p[:, 0]) > 0.22)
+    keep = {j + n: low for j in ("Hip.", "Knee.", "Foot.") for n in ("FL", "FR", "HL", "HR")}
+    keep.update({f"Tail{i}": lambda p: p[:, 2] < -0.36 for i in range(6)})
+    keep.update({n: lambda p: ~feeler(p) & (p[:, 2] > -0.75) & (p[:, 1] > 0.17) for n in ("Rump", "Chest", "Neck", "Head")})
+    keep["Feeler.L"] = lambda p: feeler(p) & (p[:, 0] > 0)
+    keep["Feeler.R"] = lambda p: feeler(p) & (p[:, 0] < 0)
+    return keep
+
+
+RIGS[5] = dict(
+    name="Ruster",
+    sha256="c11c24c3df2e7e2406cedaab889766fa3d5de5f520f7a6d04d6df38919883b56",
+    joints=quadruped(RUSTER, dict(rump=0.42, chest=0.42, neck=0.28, head=0.17, tail=0.13, leg=(0.17, 0.13, 0.12)))
+    + [
+        ("Feeler.L", "Head", (0.08, 0.46, 1.42), (0.30, 1.32, 1.08), 0.2, 1, 1),
+        ("Feeler.R", "Head", (-0.08, 0.46, 1.42), (-0.30, 1.32, 1.08), 0.2, 1, 1),
+    ],
+    limits=ruster_limits(),
+    grip=8.0,
+    walk=ruster_walk,
+    strike=ruster_strike,
+    span=0.62,
+    frame=48,
+    offset=(0, 0, -0.35),
+)
+
+
+# Oitu: Tripo text-to-model. Four stilt legs around a hanging body.
+OITU_LEGS = {
+    "FL": ((0.27, 1.00, 0.10), (0.67, 1.48, 0.02), (0.70, 0.25, 0.46), (0.74, 0.06, 0.56)),
+    "FR": ((-0.22, 1.10, 0.22), (-0.58, 1.72, 0.18), (-0.67, 0.25, 0.52), (-0.72, 0.06, 0.62)),
+    "HL": ((0.25, 1.10, -0.05), (0.45, 1.78, -0.33), (0.60, 0.25, -0.55), (0.60, 0.08, -0.55)),
+    "HR": ((-0.30, 1.10, -0.02), (-0.50, 1.52, -0.27), (-0.40, 0.25, -0.60), (-0.40, 0.08, -0.60)),
+}
+
+
+def oitu_pose(feet, body=(0, 0, 0), head=(0, 0, 0), beak=0.0, claws=(0, 0), shift=(0, 0, 0)):
+    pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "legs": {}}
+    pose["Head"], pose["Beak"] = attitude(*head), pitch(float(beak))
+    pose["Claw.L"], pose["Claw.R"] = attitude(claws[0], claws[1]), attitude(claws[0], -claws[1])
+    for n, (_, knee, foot, _) in OITU_LEGS.items():
+        move = np.asarray(feet.get(n, (0, 0, 0)), float)
+        pole = (np.sign(knee[0]) * 0.45, 1, 0)
+        pose["legs"]["Hip." + n] = (tuple(np.add(foot, move)), pole, pitch(60 * float(move[1])))
+    return pose
+
+
+def oitu_walk(t):
+    """High, wary steps while the body swings below the knees."""
+    beat = dict(HL=0.0, FL=0.25, HR=0.5, FR=0.75)
+    return oitu_pose(
+        {n: step(t * 2 - b, 0.15, 0.20) for n, b in beat.items()},
+        body=(2 * wave(4 * t), 4 * wave(2 * t), 3 * wave(2 * t + 0.25)),
+        head=(5 * wave(2 * t + 0.1), 9 * wave(t), 0),
+        beak=8 * wave(2 * t),
+        claws=(8 * wave(3 * t), 6 * wave(3 * t + 0.3)),
+        shift=(0.02 * wave(2 * t), -0.04 + 0.02 * wave(4 * t), 0),
+    )
+
+
+OITU_READY = dict(body=(-14, 0, 0), head=(-18, 0, 0), beak=-30, claws=(-40, 14), shift=(0, -0.05, -0.14), left=(0, 0.35, 0.15), right=(0, 0, 0))
+OITU_BLOW = dict(body=(20, 0, 0), head=(6, 0, 0), beak=-26, claws=(-30, -12), shift=(0, -0.10, 0.22), left=(0.04, 0, 0.26), right=(0, 0, 0.05))
+
+
+def oitu_strike(u):
+    s = between_two(OITU_READY, OITU_BLOW)(u)
+    return oitu_pose(dict(FL=s.pop("left"), FR=s.pop("right")), **s)
+
+
+def oitu_limits():
+    middle = lambda p: np.abs(p[:, 0] + 0.03)
+    trunk = lambda p: (p[:, 1] > 0.90) & (middle(p) < np.interp(p[:, 1], [0.9, 1.1, 1.3, 1.45, 1.6], [0.40, 0.40, 0.36, 0.25, 0.15]))
+    beak = lambda p: (p[:, 1] < np.interp(p[:, 2], [0.45, 0.60], [0.92, 1.02])) & (np.abs(p[:, 0] - 0.11) < 0.055) & (p[:, 2] > 0.44)
+    claw = lambda p: (p[:, 1] < 1.0) & (middle(p) < 0.36) & (p[:, 2] > 0.22) & (p[:, 1] > 0.6) & ~beak(p)
+    keep = dict(Body=trunk, Head=lambda p: trunk(p) & ~beak(p), Beak=beak)
+    keep["Claw.L"] = lambda p: claw(p) & (p[:, 0] > 0.10)
+    keep["Claw.R"] = lambda p: claw(p) & (p[:, 0] < 0.10)
+    for n in OITU_LEGS:
+        side, near = (1 if n[1] == "L" else -1), n[0] == "F"
+        out = lambda p, s=side: s * (p[:, 0] + 0.03) > 0.18
+        keep["Hip." + n] = lambda p, o=out: o(p) & (p[:, 1] > 0.95)
+        keep["Knee." + n] = lambda p, o=out: o(p) & ~claw(p)
+        keep["Foot." + n] = lambda p, o=out: o(p) & (p[:, 1] < 0.4)
+    return keep
+
+
+RIGS[21] = dict(
+    name="Oitu",
+    sha256="440c640987b04d88b5552466785b91e29e6a8cb696afcf98121391418f14372e",
+    joints=[
+        ("Body", None, (-0.10, 1.20, -0.45), (0.0, 1.18, 0.20), 0.34, 1, 1),
+        ("Head", "Body", (0.03, 1.15, 0.28), (0.08, 1.02, 0.55), 0.19, 1, 1),
+        ("Beak", "Head", (0.09, 0.95, 0.54), (0.12, 0.50, 0.68), 0.06, 1, 1),
+        ("Claw.L", "Head", (0.18, 0.98, 0.34), (0.23, 0.70, 0.46), 0.08, 1, 1),
+        ("Claw.R", "Head", (-0.08, 0.98, 0.36), (-0.08, 0.70, 0.46), 0.08, 1, 1),
+    ]
+    + [j for n, m in OITU_LEGS.items() for j in leg(n, "Body", m, (0.07, 0.13, 0.12))],
+    limits=oitu_limits(),
+    grip=8.0,
+    relax=3,
+    walk=oitu_walk,
+    strike=oitu_strike,
+    span=0.40,
+    frame=112,
+)
+
+
+# Giant Wasp: Tripo text-to-model. The rear legs are copies of its middle pair.
+WASP_ABDOMEN = [(0, 1.12, 0.04), (0, 0.85, 0.05), (0, 0.55, 0.10), (0, 0.28, 0.16), (0, 0.0, 0.20)]
+WASP_LEGS = {
+    "F": ((0.12, 1.10, 0.14), (0.28, 0.99, 0.31), (0.50, 0.18, 0.35)),
+    "M": ((0.12, 1.12, 0.06), (0.30, 1.13, 0.11), (0.60, 0.55, -0.02)),
+    "H": ((0.12, 1.14, 0.0), (0.30, 1.05, -0.15), (0.60, 0.72, -0.44)),
+}
+
+
+def wasp_joints():
+    joints = [
+        ("Thorax", None, (0, 1.20, 0.02), (0, 1.45, 0.08), 0.20, 1, 1),
+        ("Head", "Thorax", (0, 1.45, 0.24), (0, 1.36, 0.42), 0.16, 1, 1),
+    ]
+    joints += chain("Tail", "Thorax", WASP_ABDOMEN, [0.13, 0.15, 0.12, 0.08])
+    for side, s in ((".L", 1), (".R", -1)):
+        at = lambda q, s=s: (s * q[0], q[1], q[2])
+        joints.append(("Wing" + side, "Thorax", at((0.12, 1.40, -0.03)), at((0.95, 1.70, -0.20)), 0.2, 1, 1))
+        joints.append(("Aft" + side, "Thorax", at((0.14, 1.31, -0.03)), at((0.80, 1.27, -0.15)), 0.12, 1, 1))
+        for n, (a, b, c) in WASP_LEGS.items():
+            joints.append((f"Hip.{n}{side}", "Thorax", at(a), at(b), 0.05, 1, 1))
+            joints.append((f"Knee.{n}{side}", f"Hip.{n}{side}", at(b), at(c), 0.05, 1, 1))
+    return joints
+
+
+def wasp_limits():
+    out = lambda p: np.abs(p[:, 0])
+    wing = lambda p: (p[:, 2] < 0.02) & (out(p) > 0.17) & (p[:, 1] > np.interp(out(p), [0.17, 0.35], [1.24, 1.13]))
+    keep = {f"Tail{i}": lambda p: (out(p) < 0.17) & (p[:, 1] < 1.16) for i in range(4)}
+    keep["Head"] = lambda p: ((p[:, 2] > 0.19) & (p[:, 1] > 1.19)) | (p[:, 1] > 1.6) & (p[:, 2] > 0.2)
+    keep["Thorax"] = lambda p: (out(p) < 0.24) & (p[:, 1] > 1.0) & ~(wing(p) & (out(p) > 0.21)) & (p[:, 2] < 0.26)
+    for side, s in ((".L", 1), (".R", -1)):
+        own = lambda f, s=s: lambda p: f(p) & (s * p[:, 0] > 0.08)
+        keep["Wing" + side] = own(lambda p: wing(p) & (p[:, 1] > 1.355))
+        keep["Aft" + side] = own(lambda p: wing(p) & (p[:, 1] <= 1.375))
+        for n in WASP_LEGS:
+            keep[f"Hip.{n}{side}"] = keep[f"Knee.{n}{side}"] = own(lambda p: (p[:, 1] < 1.25) & ~wing(p))
+    return keep
+
+
+def wasp_pose(beat, body=(0, 0, 0), head=(0, 0, 0), tail=0.0, legs=0.0, shift=(0, 0, 0)):
+    """beat runs from -1 to 1 through a wing beat. tail and legs are degrees forward."""
+    pose = {"shift": {"Thorax": tuple(shift)}, "Thorax": attitude(*body), "Head": attitude(*head)}
+    for i in range(4):
+        pose[f"Tail{i}"] = pitch(-0.25 * float(tail))
+    for side, s in ((".L", 1), (".R", -1)):
+        pose["Wing" + side] = turn((0, 0, 1), s * (34 * beat - 12)) @ turn((0, 1, 0), s * 10 * beat)
+        pose["Aft" + side] = turn((0, 0, 1), s * (28 * beat + 4))
+        for n, share in (("F", 1.0), ("M", 0.7), ("H", 0.4)):
+            pose[f"Hip.{n}{side}"] = pitch(-share * float(legs))
+            pose[f"Knee.{n}{side}"] = pitch(0.6 * share * float(legs))
+    return pose
+
+
+def wasp_walk(t):
+    """Hovers on whirring wings, drifting from side to side with trailing legs."""
+    return wasp_pose(
+        float(np.cos(2 * np.pi * 21 * t)),
+        body=(4 * wave(2 * t), 6 * wave(t), 5 * wave(t + 0.25)),
+        head=(4 * wave(2 * t + 0.3), 8 * wave(3 * t), 0),
+        tail=8 + 7 * wave(2 * t + 0.1),
+        legs=8 * wave(2 * t + 0.4),
+        shift=(0.07 * wave(t), 0.10 + 0.05 * wave(2 * t), 0.03 * wave(2 * t + 0.3)),
+    )
+
+
+def wasp_strike(u):
+    s = between_two(
+        dict(body=(10, 0, 0), head=(-6, 0, 0), tail=-6, legs=10, shift=(0, 0.22, -0.18)),
+        dict(body=(-36, 0, 0), head=(26, 0, 0), tail=74, legs=48, shift=(0, 0.16, 0.18)),
+    )(u)
+    return wasp_pose(float(np.cos(11 * np.pi * u)), **s)
+
+
+RIGS[17] = dict(
+    name="Giant Wasp",
+    sha256="de6fe4113a8b42e5fb1f33bcd6c9250e7c3e93520564e033e80292f48d76028a",
+    joints=wasp_joints(),
+    limits=wasp_limits(),
+    grip=7.0,
+    relax=2,
+    frames=64,
+    walk=wasp_walk,
+    strike=wasp_strike,
+    span=0.60,
+    frame=48,
+    planted=False,
+)
+
+
+# Wizard Eye: Tripo text-to-model. A floating ball with eyes on stalks.
+EYE_STALKS = [
+    ((0.08, 1.24, -0.22), (0.08, 1.75, -0.02)),
+    ((-0.13, 1.24, -0.28), (-0.15, 1.60, -0.12)),
+    ((0.25, 1.22, 0.02), (0.33, 1.56, 0.12)),
+    ((0.33, 1.18, 0.20), (0.50, 1.48, 0.44)),
+    ((0.0, 1.24, 0.26), (-0.02, 1.42, 0.62)),
+    ((-0.27, 1.20, 0.18), (-0.43, 1.53, 0.57)),
+    ((-0.40, 1.12, 0.14), (-0.76, 1.33, 0.30)),
+    ((-0.47, 1.05, -0.30), (-0.76, 1.03, -0.26)),
+    ((0.42, 1.14, 0.08), (0.73, 1.42, 0.20)),
+    ((0.52, 1.02, -0.08), (0.73, 1.05, 0.16)),
+]
+
+
+def eye_pose(t, look=(0, 0, 0), lift=0.0, surge=0.0, reach=0.0):
+    """reach swings every stalk toward the front, in degrees."""
+    pose = {"shift": {"Ball": (0.03 * wave(t + 0.2), 0.20 + 0.05 * wave(2 * t) + lift, surge)}, "Ball": attitude(*look)}
+    for i in range(len(EYE_STALKS)):
+        pose[f"Stalk{i}"] = attitude(9 * wave(2 * t + 0.37 * i) + reach, 0, 9 * wave(t + 0.23 * i))
+    return pose
+
+
+def eye_limits():
+    off = lambda p: np.linalg.norm(p - (0, 0.63, -0.02), axis=1)
+    keep = {f"Stalk{i}": lambda p: (off(p) > 0.655) & (p[:, 1] > 0.9) & ((p[:, 1] > 1.2) | (np.abs(p[:, 0]) > 0.45)) for i in range(10)}
+    keep["Ball"] = lambda p: off(p) < 0.74
+    return keep
+
+
+RIGS[3] = dict(
+    name="Wizard Eye",
+    sha256="605e05330a1317af9a8266a702534d3b30b746e4a576b0c84356c3918479f14e",
+    joints=[("Ball", None, (0, 0.62, -0.05), (0, 0.66, 0.05), 0.60, 1, 1)]
+    + [(f"Stalk{i}", "Ball", a, b, 0.10, 1, 1) for i, (a, b) in enumerate(EYE_STALKS)],
+    limits=eye_limits(),
+    grip=4.0,
+    walk=lambda t: eye_pose(t, (4 * wave(2 * t + 0.1), 16 * wave(t), 3 * wave(t + 0.3))),
+    strike=lambda u: eye_pose(
+        0.1,
+        **between_two(
+            dict(look=(-16, 0, 0), lift=0.06, surge=-0.14, reach=-16),
+            dict(look=(12, 0, 0), lift=-0.02, surge=0.26, reach=30),
+        )(u),
+    ),
+    span=0.56,
+    frame=64,
+    planted=False,
+)
+
+
+# Rock Pile: Tripo text-to-model. The heap heaves and the arms feel their way out of it.
+ROCK_ARMS = [
+    [(-0.28, 0.80, 0.30), (-0.62, 0.96, 0.48), (-0.85, 1.20, 0.58), (-1.13, 1.02, 0.80)],
+    [(-0.22, 1.00, 0.28), (-0.48, 1.18, 0.45), (-0.65, 1.46, 0.60), (-0.90, 1.52, 0.76)],
+    [(0.08, 1.05, 0.22), (-0.08, 1.33, 0.44), (-0.19, 1.62, 0.55), (0.05, 1.77, 0.86)],
+    [(0.33, 0.85, 0.30), (0.55, 1.00, 0.52), (0.68, 1.25, 0.66), (0.76, 1.50, 0.94)],
+    [(0.40, 0.56, 0.34), (0.64, 0.64, 0.52), (0.78, 0.82, 0.66), (0.87, 1.00, 0.94)],
+]
+
+
+def rock_pose(t, heap=(0, 0, 0), surge=0.0, whip=0.0, maw=0.0, wild=1.0):
+    pose = {"shift": {"Heap": (0, 0, surge)}, "Heap": attitude(*heap), "Maw": pitch(float(maw))}
+    for i in range(5):
+        for k in range(3):
+            pose[f"Arm{i}{k}"] = attitude(
+                whip * (0.5, 0.8, 0.7)[k] + wild * 10 * wave(2 * t + 0.21 * i - 0.15 * k),
+                wild * 11 * wave(t + 0.31 * i - 0.12 * k),
+                wild * 9 * wave(2 * t + 0.4 * i - 0.15 * k),
+            )
+    return pose
+
+
+def rock_limits():
+    keep = {"Heap": lambda p: (p[:, 2] < 0.5) | (p[:, 1] < 0.6), "Maw": lambda p: (np.abs(p[:, 0] - 0.04) < 0.24) & (p[:, 2] > 0.20) & (p[:, 1] < 0.84) & (p[:, 1] > 0.27)}
+    keep.update({f"Arm{i}{k}": lambda p: (p[:, 2] > 0.26) & (p[:, 1] > 0.52) for i in range(5) for k in range(3)})
+    return keep
+
+
+RIGS[7] = dict(
+    name="Rock Pile",
+    sha256="402943259a614d75e2af0aef58ed7571c9c1b1f646b948acc7dbfd29c9daa7d9",
+    joints=[
+        ("Heap", None, (0, 0.10, -0.15), (0, 1.0, -0.2), 0.55, 1, 1),
+        ("Maw", "Heap", (0.04, 0.78, 0.30), (0.04, 0.45, 0.46), 0.15, 1, 1),
+    ]
+    + [j for i, points in enumerate(ROCK_ARMS) for j in chain(f"Arm{i}", "Heap", points, 0.10)],
+    limits=rock_limits(),
+    grip=7.0,
+    relax=2,
+    walk=lambda t: rock_pose(t, (2 * wave(2 * t), 4 * wave(t), 2.5 * wave(t + 0.25)), 0.04 * wave(2 * t), maw=7 * wave(2 * t)),
+    strike=lambda u: rock_pose(
+        0.0,
+        **between_two(
+            dict(heap=(-9, 0, 0), surge=-0.10, whip=-26, maw=-16, wild=0.4),
+            dict(heap=(11, 0, 0), surge=0.14, whip=40, maw=14, wild=0.4),
+        )(u),
+    ),
+    span=0.43,
+    frame=64,
+)
+
+
+# Screamer: Tripo text-to-model. The roots hold still under a swaying, pulsing cap.
+def screamer_pose(t, stem=(0, 0, 0), cap=(0, 0, 0), lift=0.0):
+    return {"Stem": attitude(*stem), "Cap": attitude(*cap), "shift": {"Cap": (0, lift, 0)}}
+
+
+RIGS[6] = dict(
+    name="Screamer",
+    sha256="09c48bd90ac4fe711642285ba62e654f4e22cf602c5992842df332fc321ef3a3",
+    joints=[
+        ("Root", None, (0, 0.0, -0.07), (0, 0.35, -0.07), 0.45, 1, 1),
+        ("Stem", "Root", (0, 0.35, -0.07), (0, 0.95, -0.07), 0.25, 1, 1),
+        ("Cap", "Stem", (0, 0.98, -0.07), (0, 1.60, -0.05), 0.55, 1, 1),
+    ],
+    limits=dict(
+        Root=lambda p: p[:, 1] < 0.62,
+        Stem=lambda p: (np.hypot(p[:, 0], p[:, 2] + 0.07) < 0.42) & (p[:, 1] < 1.12),
+        Cap=lambda p: p[:, 1] > np.interp(np.hypot(p[:, 0], p[:, 2] + 0.07), [0.2, 0.32], [0.98, 0.70]),
+    ),
+    relax=6,
+    walk=lambda t: screamer_pose(
+        t, (3 * wave(t), 5 * wave(t + 0.2), 4 * wave(t + 0.3)), (4 * wave(2 * t), 6 * wave(t + 0.35), 5 * wave(t + 0.45)), 0.025 * wave(2 * t)
+    ),
+    strike=lambda u: screamer_pose(
+        0,
+        **between_two(
+            dict(stem=(-10, 0, 0), cap=(-20, 0, 0), lift=-0.06),
+            dict(stem=(13, 0, 3), cap=(22, 0, 4), lift=0.08),
+        )(u),
+    ),
+    span=0.53,
+    frame=64,
+)
+
+
+# Swamp Slime: Tripo text-to-model. Eight tentacles hang from the cap.
+SLIME_ARMS = [
+    [(-0.38, 1.38, -0.11), (-0.39, 1.14, -0.12), (-0.40, 0.92, -0.11), (-0.42, 0.67, -0.11)],
+    [(-0.30, 1.38, 0.10), (-0.34, 1.15, 0.12), (-0.30, 0.92, 0.11), (-0.32, 0.63, 0.12)],
+    [(-0.15, 1.38, 0.31), (-0.21, 1.15, 0.36), (-0.17, 0.92, 0.33), (-0.19, 0.64, 0.36)],
+    [(0.04, 1.38, 0.33), (0.06, 1.15, 0.38), (0.08, 0.98, 0.36), (0.07, 0.82, 0.39)],
+    [(0.0, 1.38, -0.32), (-0.03, 1.15, -0.36), (-0.03, 0.90, -0.34), (0.0, 0.58, -0.38)],
+    [(0.25, 1.38, 0.22), (0.22, 1.15, 0.24), (0.21, 0.94, 0.25), (0.23, 0.70, 0.27)],
+    [(0.25, 1.38, -0.23), (0.24, 1.16, -0.28), (0.20, 0.95, -0.24), (0.25, 0.78, -0.28)],
+    [(0.36, 1.38, 0.08), (0.42, 1.14, 0.05), (0.38, 0.93, 0.07), (0.41, 0.60, 0.10)],
+]
+
+
+def slime_pose(t, stem=(0, 0, 0), cap=(0, 0, 0), throw=(0, 0), wild=1.0):
+    """throw swings the tentacles forward and outward, in degrees."""
+    pose = {"Stem": attitude(*stem), "Cap": attitude(*cap)}
+    for i, arm in enumerate(SLIME_ARMS):
+        x, _, z = arm[0]
+        for k in range(3):
+            share = (1.0, 0.7, 0.5)[k]
+            pose[f"Arm{i}{k}"] = (
+                pitch(-share * (throw[0] + throw[1] * z / 0.4) + wild * 9 * wave(2 * t + 0.27 * i - 0.17 * k))
+                @ turn((0, 0, 1), share * throw[1] * x / 0.4 + wild * 9 * wave(t + 0.19 * i - 0.17 * k))
+            )
+    return pose
+
+
+def slime_limits():
+    r = lambda p: np.hypot(p[:, 0], p[:, 2])
+    arm = lambda p: (r(p) > 0.225) & (p[:, 1] < 1.42) & (p[:, 1] > 0.54)
+    keep = {f"Arm{i}{k}": arm for i in range(8) for k in range(3)}
+    keep["Cap"] = lambda p: p[:, 1] > 1.36
+    keep["Stem"] = lambda p: (r(p) < 0.235) & (p[:, 1] > 0.2) & (p[:, 1] < 1.5)
+    keep["Foot"] = lambda p: p[:, 1] < 0.72
+    return keep
+
+
+RIGS[1] = dict(
+    name="Swamp Slime",
+    sha256="d3bc690c8b4d8b026523d40834a6f8e0b81d52c4b8c973992705203478049ba6",
+    joints=[
+        ("Foot", None, (0, 0.0, 0), (0, 0.45, 0), 0.32, 1, 1),
+        ("Stem", "Foot", (0, 0.45, 0), (0, 1.35, 0), 0.22, 1, 1),
+        ("Cap", "Stem", (0, 1.40, 0), (0, 1.75, 0), 0.40, 1, 1),
+    ]
+    + [j for i, points in enumerate(SLIME_ARMS) for j in chain(f"Arm{i}", "Cap", points, 0.05)],
+    limits=slime_limits(),
+    relax=3,
+    walk=lambda t: slime_pose(t, (4 * wave(t), 4 * wave(t), 5 * wave(t + 0.25)), (4 * wave(t - 0.1), 6 * wave(t + 0.1), 5 * wave(t + 0.1))),
+    strike=lambda u: slime_pose(
+        0.1,
+        **between_two(
+            dict(stem=(-9, 0, 0), cap=(-10, 0, 0), throw=(-8, 30), wild=0.6),
+            dict(stem=(11, 0, 0), cap=(9, 0, 0), throw=(62, 12), wild=0.6),
+        )(u),
+    ),
+    span=67 / 64 / 1.8,
+    frame=64,
+)
+
+
+# Water Elemental: Tripo text-to-model, painted as deep water with pale foam. It lies low in
+# its pool and surges up to strike.
+WATER_JETS = [
+    [(-0.05, 1.10, 0.10), (-0.22, 1.50, 0.20), (-0.38, 1.78, 0.28), (-0.50, 1.62, 0.30)],
+    [(-0.20, 1.10, 0.0), (-0.34, 1.38, 0.0), (-0.50, 1.46, 0.0), (-0.57, 1.28, 0.0)],
+    [(0.15, 1.10, 0.0), (0.22, 1.40, 0.0), (0.33, 1.62, 0.0), (0.41, 1.50, 0.02)],
+    [(0.32, 1.0, 0.10), (0.42, 1.18, 0.10), (0.53, 1.34, 0.10), (0.57, 1.28, 0.10)],
+    [(0.45, 0.85, 0.25), (0.50, 1.02, 0.32), (0.58, 1.14, 0.40), (0.63, 1.02, 0.43)],
+]
+
+
+def water_paint(colour):
+    light = colour.max(-1, keepdims=True)
+    light = np.clip((light - 0.12) / 0.62, 0, 1)
+    deep, mid, foam = (np.array(c, np.float32) for c in ((0.01, 0.05, 0.10), (0.06, 0.27, 0.38), (0.72, 0.88, 0.92)))
+    k = np.clip(light * 1.6, 0, 1)
+    top = np.clip((light - 0.62) / 0.38, 0, 1) ** 2
+    return (deep * (1 - k) + mid * k) * (1 - top) + foam * top
+
+
+def water_pose(t, sink, lean=0.0, throw=0.0):
+    pose = {
+        "shift": {"Column": (0, -float(sink) + 0.05 * wave(t), 0)},
+        "Column": attitude(lean + 2 * wave(t), 5 * wave(t + 0.2), 4 * wave(t + 0.4)),
+        "Pool": turn((0, 1, 0), 3 * wave(t)),
+    }
+    for i in range(5):
+        for k in range(3):
+            pose[f"Jet{i}{k}"] = attitude(throw + 6 * wave(2 * t + 0.3 * i - 0.2 * k), 0, 8 * wave(2 * t + 0.21 * i - 0.2 * k))
+    return pose
+
+
+RIGS[20] = dict(
+    name="Water Elemental",
+    sha256="33539b04b7cd935d8714c9001c160405e37ed1ead2e32f19831d91b45e862b10",
+    joints=[
+        ("Pool", None, (0, 0.0, 0), (0, 0.12, 0), 0.9, 1, 1),
+        ("Column", "Pool", (0, 0.25, 0), (0, 1.10, 0.05), 0.40, 1, 1),
+    ]
+    + [j for i, points in enumerate(WATER_JETS) for j in chain(f"Jet{i}", "Column", points, 0.12)],
+    limits={
+        "Pool": lambda p: p[:, 1] < 0.34,
+        "Column": lambda p: p[:, 1] > 0.10,
+        **{f"Jet{i}{k}": lambda p: p[:, 1] > 0.95 for i in range(5) for k in range(3)},
+    },
+    grip=4.0,
+    relax=8,
+    walk=lambda t: water_pose(t, 0.42),
+    strike=lambda u: water_pose(
+        0.1, **between_two(dict(sink=0.60, lean=-6, throw=-8), dict(sink=-0.05, lean=14, throw=16))(u)
+    ),
+    grade=water_paint,
+    rough=(0.05, 0.45),
+    planted=False,
+    span=0.42,
+    frame=112,
+)

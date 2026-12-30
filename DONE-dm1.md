@@ -1,3 +1,10 @@
+## Modern jointed creature bodies
+
+The OpenGL renderer draws 25 DM1 creature types with [jointed bodies](docs/dm1/modern-creature-skins.md)
+made from written descriptions, with looping walks and strikes. The Black
+Flame and the Materializer are glowing volumes. Bodies cover the wall
+fittings and floor marks behind them.
+
 ## DM1 Modern speed at 4K and ultrawide
 
 Side views skip hidden columns and expensive redraws at rest. [FSR 1](docs/dm1/modern_display_scaling.md#fsr-1)

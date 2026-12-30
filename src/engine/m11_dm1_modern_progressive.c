@@ -59,12 +59,13 @@ static float progressive_creature_phase(const M11_GameViewState *view,unsigned s
 
 /* Ease the strike in over 250 ms and out over 350 ms. */
 static float progressive_creature_strike(const M11_GameViewState *view,unsigned short thing,
-    int member,int type,float target)
+    int member,int type,int body,float target)
 {
     static struct {uint32_t key;uint64_t seen;float value;} strikes[64];
     /* The Wizard Eye uses the value to number its poses. */
-    if(!s_motion_ms || type==3)return target;
-    uint32_t key=((uint32_t)(view->world.party.mapIndex+1)<<18)|((uint32_t)thing<<2)|(uint32_t)(member&3);
+    if(!s_motion_ms || (type==3 && !body))return target;
+    uint32_t key=((uint32_t)(view->world.party.mapIndex+1)<<18)|((uint32_t)thing<<2)|(uint32_t)(member&3)|
+        (body?UINT32_C(1)<<31:0u);
     int at=0;
     for(int i=0;i<64;i++){
         if(strikes[i].key==key){at=i;break;}
@@ -997,7 +998,9 @@ static void lateral_fill_group(const M11_GameViewState *view,const Dm1ModernCame
         else if(type==DM1_CREATURE_COUATL)m11_dm1_pc34_couatl_pose(&p,&draw);
         else if(type==DM1_CREATURE_TROLIN)m11_dm1_pc34_trolin_pose(&p,&draw);
         else if(type==DM1_CREATURE_ANIMATED_ARMOUR)m11_dm1_pc34_armour_pose(&p,&draw);
-        p.creatureAttack=progressive_creature_strike(view,thing,(int)i,type,p.creatureAttack);
+        p.creatureAttack=progressive_creature_strike(view,thing,(int)i,type,0,p.creatureAttack);
+        p.bodyPixel=1.0f/focal;p.bodyFloor=p.y-p.height*0.5f;
+        p.bodyStrike=progressive_creature_strike(view,thing,(int)i,type,1,attacking?1.0f:0.0f);
         lateral_fill_add(fill,&p);
     }
 }
@@ -1180,6 +1183,7 @@ static uint64_t lateral_fill_hash(uint64_t hash,const Dm1ModernScene *scene,cons
         MESH_FIELD(sourceItemFacing);MESH_FIELD(sourceItemMirror);
         MESH_FIELD(sourceItemDisplayTilt);MESH_FIELD(sourceItemGreavesFloor);
         MESH_FIELD(sourceItemNeutralLoss);
+        MESH_FIELD(bodyPixel);MESH_FIELD(bodyFloor);MESH_FIELD(bodyStrike);
     }
 #undef MESH_FIELD
     return hash;
@@ -2471,6 +2475,28 @@ static int progressive_creature_spells(const M11_GameViewState *view,
     return 1;
 }
 
+/* A jointed body is seen from every side, so it takes its size from the D1
+ * graphic of this view and its strike from the live group, where the source
+ * may still show a profile at rest. */
+static void progressive_creature_body(const M11_GameViewState *view,int direction,
+    Dm1ModernPrimitive *p,const M11_Dm1CreatureHostPresentationReceipt *draw,int facing,int index)
+{
+    int mirror=0,attacking=0;
+    unsigned short w,h;
+    for(int i=0;i<view->world.creatureAICount && i<GAMEWORLD_CREATURE_AI_CAPACITY;i++){
+        const struct CreatureAIState_Compat *active=&view->world.creatureAI[i];
+        if(active->reserved0==index && active->groupMapIndex==view->world.party.mapIndex &&
+           (unsigned)draw->creatureOrdinal<4u)
+            attacking=(active->aspect[draw->creatureOrdinal]&0x80u)!=0;
+    }
+    unsigned graphic=M11_GameView_GetCreatureSpriteForView(draw->creatureType,0,facing,direction,
+                                                           attacking,&mirror);
+    if(!graphic || !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h) || !w)return;
+    p->bodyPixel=p->width/(float)w;p->bodyFloor=p->y-0.5f*p->height;
+    p->bodyStrike=progressive_creature_strike(view,draw->groupThing,draw->creatureOrdinal,
+        draw->creatureType,1,attacking?1.0f:0.0f);
+}
+
 /* The facing, projection and pose of a creature mesh follow the PC34
  * graphic that F0115 selected for its sprite. */
 static void progressive_creature_pose(const M11_GameViewState *view,int direction,
@@ -2480,6 +2506,7 @@ static void progressive_creature_pose(const M11_GameViewState *view,int directio
 {
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
     unsigned index=THING_GET_INDEX(draw->groupThing);
+    progressive_creature_body(view,direction,primitive,draw,meshFacing,(int)index);
     /* G592 keeps the raised hand on the same side as G590.
      * G591 puts the high elbow in front of the brow. */
     if (draw->creatureType == 2)
@@ -2591,7 +2618,7 @@ static void progressive_creature_pose(const M11_GameViewState *view,int directio
         }
     }
     primitive->creatureAttack=progressive_creature_strike(view,draw->groupThing,
-        draw->creatureOrdinal,draw->creatureType,primitive->creatureAttack);
+        draw->creatureOrdinal,draw->creatureType,0,primitive->creatureAttack);
 }
 
 static int progressive_bind_creatures(const M11_GameViewState *view,
@@ -4278,6 +4305,7 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                 p->previousCreatureFacing=old->sourceCreatureFacing;
                 p->previousCreaturePhase=old->creaturePhase;
                 p->previousCreatureAttack=old->creatureAttack;
+                p->previousBodyStrike=old->bodyStrike;
                 p->previousCreatureWidth=old->width;p->previousCreatureHeight=old->height;
                 break;
             }
@@ -5037,6 +5065,16 @@ static int progressive_compose(const M11_GameViewState *view,
         doorRow=progressive_door_row(view,map,tiles);
     if(!general || !M11_GameView_CopyDm1ModernProgressiveFixtures(view,fixtureGraphic,sizeof(fixtureGraphic)))
         memset(fixtureGraphic,0,sizeof(fixtureGraphic));
+    /* F0107 fittings and F0108 floor marks lie on their surface. The old
+     * sprite left them visible, but a new body in front covers them. */
+    static uint8_t fittings[SOURCE_W*SOURCE_H*4],floorPlates[SOURCE_W*SOURCE_H];
+    static uint8_t surfacePlanes[SOURCE_W*SOURCE_H*4*8];
+    unsigned fittingPixels=0;
+    const int ownSurfaces=general || (creatures && scene.carvedStone);
+    if(!ownSurfaces || !M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,fittings,sizeof(fittings),&fittingPixels) ||
+       !fittingPixels)memset(fittings,0,sizeof(fittings));
+    if(!ownSurfaces || !M11_GameView_CopyDm1ModernPlanes(view,surfacePlanes,floorPlates,sizeof(floorPlates)))
+        memset(floorPlates,0,sizeof(floorPlates));
     for(int p=0;p<scene.primitiveCount;p++){
         Dm1ModernPrimitive *primitive=&scene.primitives[p];
         if(flight || !primitive->sourceVisibility.rgba8)continue;
@@ -5057,6 +5095,8 @@ static int progressive_compose(const M11_GameViewState *view,
             if(general && doorRow && doorPage[i] && doorRow>floorSensor.depthOf[p])admitted=1;
             if(general && fixtureGraphic[i] && fixtureGraphic[i]!=255u &&
                fixture_depth(fixtureGraphic[i])>floorSensor.depthOf[p])admitted=1;
+            if(fittings[i*4u+3u] || (floorPlates[i] &&
+               floorPlates[i]==indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]))admitted=1;
             /* Keep the native field as the final EPX overlay, with
              * complete geometry behind its changing shimmer. This pass
              * admits every F0115 draw in order. A later F0104 wall

@@ -1,0 +1,132 @@
+#include "dm1_modern_creature_sculpt.h"
+#include "dm1_modern_creature_skin.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { HEADER=36, VERTEX=40 };
+
+static uint32_t word(const uint8_t *p){
+ return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
+}
+
+static float number(const uint8_t *p){
+ uint32_t bits=word(p);
+ float value;
+ memcpy(&value,&bits,sizeof(value));
+ return value;
+}
+
+void dm1_modern_creature_sculpt_free(DM1ModernCreatureSculpt *s){
+ if(!s)return;
+ free(s->vertices);free(s->indices);free(s->frames);
+ memset(s,0,sizeof(*s));
+}
+
+static int decode(DM1ModernCreatureSculpt *s,const uint8_t *p,size_t size){
+ if(size<HEADER||memcmp(p,"DMSC",4)||word(p+4)!=DM1_MODERN_SCULPT_VERSION)return 0;
+ s->vertexCount=word(p+8);s->indexCount=word(p+12);s->jointCount=word(p+16);
+ s->walkFrames=word(p+20);s->strikeFrames=word(p+24);s->span=number(p+28);s->frame=number(p+32);
+ if(!s->vertexCount||s->vertexCount>65535u||!s->indexCount||s->indexCount%3u||
+    s->indexCount>DM1_MODERN_SCULPT_MAX_INDICES||!s->jointCount||
+    s->jointCount>DM1_MODERN_SCULPT_MAX_JOINTS||!s->walkFrames||s->walkFrames>64u||
+    s->strikeFrames<2u||s->strikeFrames>64u||!isfinite(s->span)||s->span<=0.0f||
+    !isfinite(s->frame)||s->frame<0.0f)return 0;
+ size_t floats=(size_t)(s->walkFrames+s->strikeFrames)*s->jointCount*12u;
+ if(size!=HEADER+(size_t)s->vertexCount*VERTEX+(size_t)s->indexCount*2u+floats*4u)return 0;
+ s->vertices=malloc(s->vertexCount*sizeof(*s->vertices));
+ s->indices=malloc(s->indexCount*sizeof(*s->indices));
+ s->frames=malloc(floats*sizeof(*s->frames));
+ if(!s->vertices||!s->indices||!s->frames)return 0;
+ p+=HEADER;
+ for(unsigned i=0;i<s->vertexCount;i++,p+=VERTEX){
+  DM1ModernSculptVertex *v=s->vertices+i;
+  unsigned total=0;
+  for(int k=0;k<3;k++){
+   v->position[k]=number(p+4*k);v->normal[k]=number(p+12+4*k);
+   if(!isfinite(v->position[k])||!isfinite(v->normal[k]))return 0;
+  }
+  for(int k=0;k<2;k++){
+   v->uv[k]=number(p+24+4*k);
+   if(!isfinite(v->uv[k]))return 0;
+  }
+  for(int k=0;k<4;k++){
+   v->joint[k]=p[32+k];v->weight[k]=p[36+k];total+=v->weight[k];
+   if(v->joint[k]>=s->jointCount)return 0;
+  }
+  if(total!=255u)return 0;
+ }
+ for(unsigned i=0;i<s->indexCount;i++,p+=2){
+  s->indices[i]=(uint16_t)(p[0]|p[1]<<8);
+  if(s->indices[i]>=s->vertexCount)return 0;
+ }
+ for(size_t i=0;i<floats;i++,p+=4){
+  s->frames[i]=number(p);
+  if(!isfinite(s->frames[i]))return 0;
+ }
+ return 1;
+}
+
+int dm1_modern_creature_sculpt_load(int type,DM1ModernCreatureSculpt *s){
+ char directory[2048],path[2100];
+ uint8_t *bytes=NULL;
+ long size=0;
+ int ok=0;
+ if(!s)return 0;
+ memset(s,0,sizeof(*s));
+ if(type<0||type>99||!dm1_modern_creature_skin_directory(type,directory,sizeof(directory)))return 0;
+ snprintf(path,sizeof(path),"%s/%02d_body.mesh",directory,type);
+ FILE *file=fopen(path,"rb");
+ if(!file)return 0;
+ if(!fseek(file,0,SEEK_END)&&(size=ftell(file))>0&&size<(16<<20)&&!fseek(file,0,SEEK_SET)&&
+    (bytes=malloc((size_t)size))!=NULL&&fread(bytes,1,(size_t)size,file)==(size_t)size)
+  ok=decode(s,bytes,(size_t)size);
+ free(bytes);fclose(file);
+ if(!ok)dm1_modern_creature_sculpt_free(s);
+ return ok;
+}
+
+int dm1_modern_creature_sculpt_pose(const DM1ModernCreatureSculpt *s,float phase,
+                                    float attack,float (*out)[6]){
+ enum { TURN=12 };
+ float pose[DM1_MODERN_SCULPT_MAX_JOINTS][TURN];
+ if(!s||!s->frames||!out||!isfinite(phase)||!isfinite(attack))return 0;
+ attack=fminf(1.0f,fmaxf(0.0f,attack));
+ float turn=phase/6.28318530718f;
+ float walk=(turn-floorf(turn))*(float)s->walkFrames;
+ unsigned a=(unsigned)walk%s->walkFrames,b=(a+1u)%s->walkFrames;
+ float t=walk-floorf(walk);
+ float strike=attack*(float)(s->strikeFrames-1u);
+ unsigned c=(unsigned)strike;
+ if(c>s->strikeFrames-2u)c=s->strikeFrames-2u;
+ float q=strike-(float)c;
+ /* The strike takes over from the walk in its first quarter. */
+ float mix=fminf(1.0f,4.0f*attack);
+ const size_t stride=(size_t)s->jointCount*TURN;
+ const float *walkA=s->frames+a*stride,*walkB=s->frames+b*stride;
+ const float *strikeA=s->frames+(s->walkFrames+c)*stride,*strikeB=strikeA+stride;
+ for(size_t i=0;i<stride;i++){
+  float w=walkA[i]+t*(walkB[i]-walkA[i]),k=strikeA[i]+q*(strikeB[i]-strikeA[i]);
+  pose[i/TURN][i%TURN]=w+mix*(k-w);
+ }
+ for(unsigned i=0;i<s->vertexCount;i++){
+  const DM1ModernSculptVertex *v=s->vertices+i;
+  float m[TURN]={0};
+  for(int k=0;k<4;k++)if(v->weight[k]){
+   const float *j=pose[v->joint[k]],w=v->weight[k]/255.0f;
+   for(int e=0;e<TURN;e++)m[e]+=w*j[e];
+  }
+  float length=0;
+  for(int r=0;r<3;r++){
+   const float *row=m+4*r;
+   out[i][r]=row[0]*v->position[0]+row[1]*v->position[1]+row[2]*v->position[2]+row[3];
+   out[i][3+r]=row[0]*v->normal[0]+row[1]*v->normal[1]+row[2]*v->normal[2];
+   length+=out[i][3+r]*out[i][3+r];
+  }
+  length=length>1e-12f?1.0f/sqrtf(length):0.0f;
+  for(int r=3;r<6;r++)out[i][r]*=length;
+ }
+ return 1;
+}

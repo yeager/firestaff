@@ -43113,6 +43113,9 @@ if(TARGET firestaff_csb_v22_gpu)
     endforeach()
     install(FILES assets-v2/environment/shared-dungeon-hdri-v1/dungeon-light.pfm
         DESTINATION share/firestaff/csb/shared-dungeon-hdri-v1)
+    install(DIRECTORY assets-v2/creatures/skins/
+        DESTINATION share/firestaff/creatures/skins
+        FILES_MATCHING PATTERN "*.jpg" PATTERN "*.mesh")
 endif()
 install(FILES scripts/firestaff_artpack_studio.py
               scripts/firestaff_studio_preferences.py
@@ -84674,7 +84677,24 @@ if(BUILD_TESTING)
         target_link_libraries(test_dm1_modern_creature_render_gl PRIVATE
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
         add_test(NAME dm1_modern_creature_render_gl COMMAND test_dm1_modern_creature_render_gl)
-        set_tests_properties(dm1_modern_creature_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+        # This test compares both renderers, so it uses the shared vertex colours.
+        # The baked maps exist only in GL and have a test of their own.
+        set_tests_properties(dm1_modern_creature_render_gl PROPERTIES SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_CREATURE_SKINS=")
+        add_executable(test_dm1_modern_creature_skins
+            tests/test_dm1_modern_creature_skins.c src/engine/dm1_modern_scene.c)
+        target_link_libraries(test_dm1_modern_creature_skins PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_creature_skins COMMAND test_dm1_modern_creature_skins)
+        set_tests_properties(dm1_modern_creature_skins PROPERTIES SKIP_RETURN_CODE 77)
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/creature-sculpt-test")
+        add_executable(test_dm1_modern_creature_sculpt tests/test_dm1_modern_creature_sculpt.c)
+        target_link_libraries(test_dm1_modern_creature_sculpt PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_creature_sculpt COMMAND test_dm1_modern_creature_sculpt
+            "${CMAKE_CURRENT_BINARY_DIR}/creature-sculpt-test")
+        set_tests_properties(dm1_modern_creature_sculpt PROPERTIES
+            ENVIRONMENT "FIRESTAFF_CREATURE_SKINS=${CMAKE_CURRENT_BINARY_DIR}/creature-sculpt-test")
         if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
             # Apple's software OpenGL takes 627 to 1200 s for the full pose
             # sweep, depending on the hosted runner. The CPU half takes 11 s.

@@ -172,7 +172,11 @@ find_package(OpenGL QUIET)
 if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     add_library(firestaff_dm1_modern_gl STATIC
         src/engine/dm1_modern_gl.c
+        src/engine/dm1_modern_creature_skin.c
+        src/engine/dm1_modern_creature_sculpt.c
         src/engine/dm1_modern_gl_adapter.c)
+    target_compile_definitions(firestaff_dm1_modern_gl PRIVATE
+        FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_include_directories(firestaff_dm1_modern_gl PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(firestaff_dm1_modern_gl PUBLIC SDL3::SDL3 firestaff_mummy_mesh)

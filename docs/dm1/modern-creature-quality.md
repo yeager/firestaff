@@ -6,7 +6,8 @@ meshes, including the [Mummy revision](tripo-creature-import.md#mummy-multiview-
 [Ghost](#ghost) and [Vexirk](#vexirk). All 86 independent PC 3.4 records
 were inspected beside isolated CPU projections. Scores are a review of this revision.
 Re-evaluate affected rows after geometry, material, animation or camera
-changes. No model demonstrated photorealism.
+changes. No model demonstrated photorealism. The OpenGL renderer uses
+[jointed bodies](modern-creature-skins.md#scores) with their own scores.
 
 ## What was measured
 

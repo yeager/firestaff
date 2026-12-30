@@ -149,7 +149,10 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceWallRing; /* G272 fixed to a wall, no floor or inventory Thing. */
     float previousCreaturePhase, previousCreatureAttack;
     float previousCreatureWidth, previousCreatureHeight;
-
+    /* For a jointed body, before any fit of the shared mesh to a graphic:
+     * world size of one D1 source pixel (0 when unknown), the height of the
+     * graphic's lowest row and how far the live strike has come. */
+    float bodyPixel,bodyFloor,bodyStrike,previousBodyStrike;
 } Dm1ModernPrimitive;
 
 /* Source metadata only. Door renderers remain gated pending art validation. */

@@ -40,6 +40,8 @@ static int checks_surface_normals(int type)
     return 0;
 }
 
+static int ownBody; /* GL draws a jointed body, the CPU the shared mesh. */
+
 static unsigned render(int type, unsigned facing, float attack)
 {
     Dm1ModernCamera camera = {0};
@@ -229,7 +231,7 @@ static unsigned render(int type, unsigned facing, float attack)
                 return 0;
             }
         }
-        if (difference > count / 10 + 16) {
+        if (!ownBody && difference > count / 10 + 16) {
             fprintf(stderr, "CPU/GPU coverage differs for %d by %u pixels\n",
                     type, difference);
             return 0;
