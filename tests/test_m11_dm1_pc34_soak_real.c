@@ -358,6 +358,12 @@ int main(int argc, char **argv)
         puts("skip: original PC 3.4 archive not set");
         return 77;
     }
+    FILE *original = fopen(archive, "rb");
+    if (!original) {
+        puts("skip: original PC 3.4 archive missing");
+        return 77;
+    }
+    fclose(original);
     snprintf(first, sizeof(first), "%s/soak-%d-a.sav", folder ? folder : ".", firstMap);
     snprintf(second, sizeof(second), "%s/soak-%d-b.sav", folder ? folder : ".", firstMap);
     if (!boot(&resumed)) return 1;
