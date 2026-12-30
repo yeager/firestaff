@@ -158,6 +158,76 @@ static double item_level(float *hdr,int turn)
     return count?sum/(3.0*count):-1;
 }
 
+/* Stairs, wood, metal and pits redrawn from marked source pixels. */
+static int check_fixtures(float *hdr)
+{
+    enum { STONE=201,WOOD=205,METAL=209,PIT=213 };
+    static uint8_t page[224*136],paint[224*136*4],code[224*136];
+    static float depth[N],normal[N*3],velocity[N*2];
+    static uint16_t ids[N];
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=5&&x<=8&&z==5),0))return 30;
+    scene.sourceClass[5][6]=5;
+    memset(code,255,sizeof(code));memset(paint,0,sizeof(paint));
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        int i=y*224+x,mark=0;
+        page[i]=y<70?1:2;
+        /* A wooden rail at 45 degrees, a stone block and a metal plate. */
+        if(y>=20&&y<60&&x>=y+20&&x<y+32)mark=WOOD;
+        if(y>=20&&y<60&&x>=100&&x<140)mark=STONE;
+        if(y>=20&&y<60&&x>=150&&x<190)mark=METAL;
+        if(y>=95&&y<115&&x>=60&&x<164)mark=PIT;
+        if(!mark)continue;
+        page[i]=0;code[i]=(uint8_t)mark;paint[i*4+3]=255;
+        memset(paint+i*4,mark==PIT?0:mark==STONE&&y<40?40:110,3);
+    }
+    scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+    scene.sourceFramePaint=1;scene.sourceWallOrnamentsRgba=paint;scene.sourceWallBevel=code;
+    camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
+    camera.fieldOfViewRadians=1.1f;
+    if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 31;
+    double wood[3]={0},stone[3]={0},upper=0,lower=0;
+    for(int y=24*S;y<56*S;y++){
+        for(int x=y+24*S;x<y+28*S;x++)for(int c=0;c<3;c++)wood[c]+=hdr[(y*W+x)*3+c];
+        for(int x=104*S;x<136*S;x++){
+            double sum=0;
+            for(int c=0;c<3;c++){double v=hdr[(y*W+x)*3+c];stone[c]+=v;sum+=v;}
+            if(y<38*S)upper+=sum/14;
+            else if(y>=42*S)lower+=sum/14;
+        }
+    }
+    printf("fixtures: wood red to blue %.1f, stone %.1f, dark to lit stone %.2f\n",
+           wood[0]/wood[2],stone[0]/stone[2],upper/lower);
+    if(!(wood[0]/wood[2]>1.5*stone[0]/stone[2])){fputs("wood looks like stone\n",stderr);return 32;}
+    /* The broad light and dark of the source page must survive. */
+    if(!(upper<0.6*lower)){fputs("stone lost its shape\n",stderr);return 33;}
+    /* On a 45 degree edge the rail must not step in blocks of S pixels.
+     * Material 12 marks the redrawn pixels. */
+    int least=W,most=-W;
+    for(int y=30*S;y<50*S;y++){
+        int x=y+16*S;
+        while(x<y+30*S&&ids[y*W+x]!=12)x++;
+        if(x-y<least)least=x-y;
+        if(x-y>most)most=x-y;
+    }
+    printf("fixtures: rail edge strays %d of %d pixels\n",most-least,S);
+    if(most-least>1){fputs("the outline follows source squares\n",stderr);return 34;}
+    /* The marked pixels show the shaft and not a flat floor. */
+    double deep=0,flat=0;
+    for(int x=100*S;x<124*S;x++)deep+=hdr[(110*S*W+x)*3];
+    if(ids[105*S*W+112*S]==12){fputs("the pit is painted\n",stderr);return 35;}
+    scene.sourceClass[5][6]=1;
+    if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 36;
+    for(int x=100*S;x<124*S;x++)flat+=hdr[(110*S*W+x)*3];
+    printf("fixtures: pit has %.2f of the light of a floor\n",deep/flat);
+    if(!(deep<0.7*flat)){fputs("no pit shaft\n",stderr);return 37;}
+    return 0;
+}
+
 int main(void)
 {
     float *base=calloc(N*3,sizeof(float)),*carved=calloc(N*3,sizeof(float));
@@ -237,6 +307,8 @@ int main(void)
         printf("%s: %d pixels without a surface\n",kind==2?"pit":"stairs",gaps);
         if(gaps){fputs("the floor has a gap\n",stderr);return 18;}
     }
+    int marked=check_fixtures(again);
+    if(marked)return marked;
     int side=check_bands();
     if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
     dm1_modern_gl_adapter_destroy(&adapter);

@@ -4256,6 +4256,172 @@ static void progressive_torch_tone(uint8_t color[4])
     }
 }
 
+/* Material codes in the bevel page. dm1_modern_gl.c reads them. The low two
+ * bits hold the PC34 depth of the graphic, 0 to 3. */
+enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212 };
+
+static unsigned fixture_depth(unsigned graphic)
+{
+    /* Graphic order in dm1_v1_floor_pit_pc34_compat.h, the ceiling pit
+     * routes, the door plans and dm1_v1_stairs_render_pc34_compat.h. */
+    if(graphic<=51u)return 3u;
+    if(graphic<=53u)return 2u;
+    if(graphic<=55u)return 1u;
+    if(graphic<=57u)return 0u;
+    if(graphic<=65u)return 2u;
+    if(graphic<=67u)return 1u;
+    if(graphic<=69u)return 0u;
+    if(graphic==87u || graphic==91u)return 1u;
+    if(graphic==88u || graphic==92u)return 2u;
+    if(graphic==89u || graphic==90u)return 3u;
+    if(graphic<=92u)return 0u;
+    if(graphic<=121u){
+        unsigned at=(graphic-108u)%7u;
+        return at<2u?3u:at<4u?2u:at<6u?1u:0u;
+    }
+    return graphic==122u?2u:graphic==125u?0u:1u;
+}
+
+/* Redraw stairs, floor pits, distant door frames and wooden doors as the
+ * materials they show. The PC34 pixels keep the outline and the broad light
+ * and dark. Their speckles and grain lines are pixel art and are removed.
+ * Returns the number of pixels taken over. */
+static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t *indexed,
+    const uint8_t (*pigment)[3],const uint8_t *owner,const uint8_t *frame,
+    uint8_t *paint,uint8_t *bevel)
+{
+    static uint8_t graphic[SOURCE_W*SOURCE_H],door[SOURCE_W*SOURCE_H];
+    static uint8_t kind[SOURCE_W*SOURCE_H],light[SOURCE_W*SOURCE_H];
+    unsigned total[256]={0},count[256]={0};
+    int taken=0;
+    if(!M11_GameView_CopyDm1ModernProgressiveFixtures(view,graphic,sizeof(graphic)))return 0;
+    if(!M11_GameView_CopyDm1ModernProgressiveDoorOwners(view,door,sizeof(door)))
+        memset(door,0,sizeof(door));
+    /* A door has the depth of the frame beside it. G247 is the D2 set. */
+    unsigned doorDepth[SOURCE_W];
+    for(int x=0;x<SOURCE_W;x++){
+        doorDepth[x]=0;
+        for(int step=0;step<SOURCE_W && !doorDepth[x];step++)for(int side=-1;side<=1;side+=2){
+            int at=x+side*step;
+            if(at<0 || at>=SOURCE_W)continue;
+            for(int y=30;y<100 && !doorDepth[x];y+=3){
+                unsigned g=graphic[y*SOURCE_W+at];
+                if(g>=87u && g<=92u)doorDepth[x]=fixture_depth(g);
+            }
+        }
+        if(!doorDepth[x])doorDepth[x]=3u;
+    }
+    /* The button itself must stay easy to see. Keep its colored part with
+     * a margin, and give the rest of its rectangle back to the frame. */
+    static uint8_t button[SOURCE_W*SOURCE_H];
+    memset(button,0,sizeof(button));
+    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++)if(graphic[y*SOURCE_W+x]==255u){
+        const uint8_t *c=pigment[16u|(indexed[(y+VIEW_Y)*320+x]&15u)];
+        unsigned high=c[0]>c[1]?c[0]:c[1],low=c[0]<c[1]?c[0]:c[1];
+        if(c[2]>high)high=c[2];
+        if(c[2]<low)low=c[2];
+        if(high-low<=high/5u)continue;
+        for(int py=y-2;py<=y+2;py++)for(int px=x-2;px<=x+2;px++)
+            if(px>=0 && py>=0 && px<SOURCE_W && py<SOURCE_H &&
+               graphic[py*SOURCE_W+px]==255u)button[py*SOURCE_W+px]=1u;
+    }
+    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++)if(graphic[y*SOURCE_W+x]==255u){
+        unsigned found=0;
+        for(int step=1;step<20 && !found && !button[y*SOURCE_W+x];step++)
+            for(int side=-1;side<=1;side+=2){
+                int at=x+side*step;
+                if(at<0 || at>=SOURCE_W)continue;
+                unsigned g=graphic[y*SOURCE_W+at];
+                if(g>=87u && g<=90u)found=g;
+            }
+        graphic[y*SOURCE_W+x]=(uint8_t)found;
+    }
+    /* First pass: hue. 1 neutral, 2 wood, 3 other color, 4 black. */
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+        kind[i]=0;
+        if(owner[i] || frame[i] || (!graphic[i] && !door[i]))continue;
+        const uint8_t *c=pigment[16u|(indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W]&15u)];
+        unsigned high=c[0]>c[1]?c[0]:c[1],low=c[0]<c[1]?c[0]:c[1];
+        if(c[2]>high)high=c[2];
+        if(c[2]<low)low=c[2];
+        light[i]=(uint8_t)((54u*c[0]+183u*c[1]+19u*c[2])>>8);
+        kind[i]=high<6u?4u:high-low<=high/5u?1u:c[0]*2u>=c[1]*3u && c[0]*2u>=c[2]*3u?2u:3u;
+    }
+    /* A door that shows little wood is a grate or a metal door. */
+    unsigned wooden=0,doors=0;
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(door[i] && kind[i]){doors++;wooden+=kind[i]==2u;}
+    int woodDoor=doors && wooden*4u>doors;
+    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
+        int i=y*SOURCE_W+x;
+        unsigned g=graphic[i],material=FIXTURE_STONE,depth,value;
+        if(!kind[i])continue;
+        if(door[i] && !woodDoor)continue;
+        /* Invisible pits (G058..G063) keep the hint that PC34 draws. */
+        if(g>=58u && g<=63u)continue;
+        depth=door[i]?doorDepth[x]:fixture_depth(g);
+        if(g>=49u && g<=57u && !door[i]){
+            memset(paint+i*4,0,3u);paint[i*4+3]=255u;
+            bevel[i]=(uint8_t)(FIXTURE_PIT+depth);taken++;continue;
+        }
+        /* Black belongs to the material around it. */
+        unsigned hue=kind[i];
+        if(hue==4u){
+            unsigned near[4]={0};
+            for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++){
+                int px=x+dx,py=y+dy;
+                if(px<0 || py<0 || px>=SOURCE_W || py>=SOURCE_H)continue;
+                int at=py*SOURCE_W+px;
+                if(kind[at] && kind[at]<4u && !door[at]==!door[i])near[kind[at]]++;
+            }
+            hue=near[2]>near[1] && near[2]>=near[3]?2u:near[3]>near[1]?3u:door[i] && !near[1]?2u:1u;
+        }
+        if(hue==2u)material=FIXTURE_WOOD;
+        else if(hue==3u || door[i])material=FIXTURE_METAL;
+        if(material==FIXTURE_METAL){
+            const uint8_t *c=pigment[16u|(indexed[(y+VIEW_Y)*320+x]&15u)];
+            for(int k=0;k<3;k++)paint[i*4+k]=(uint8_t)((c[k]*255u+31u)/63u);
+        }else{
+            unsigned sum=0,n=0;
+            if(door[i]){
+                /* The shader turns the grain lines into smooth curves. */
+                sum=light[i];n=1;
+            }else{
+                /* Treads and joints run along the rows. A mean along the
+                 * row removes the speckles and keeps every step. */
+                int reach=material==FIXTURE_WOOD?1:depth<=1u?7:depth==2u?5:3;
+                for(int side=-1;side<=1;side+=2)for(int step=side<0?0:1;step<=reach;step++){
+                    int px=x+side*step;
+                    if(px<0 || px>=SOURCE_W || graphic[y*SOURCE_W+px]!=g ||
+                       !kind[y*SOURCE_W+px] || (kind[y*SOURCE_W+px]==2u)!=(material==FIXTURE_WOOD) )break;
+                    sum+=light[y*SOURCE_W+px];n++;
+                }
+            }
+            value=((n?sum/n:light[i])*255u+31u)/63u;
+            memset(paint+i*4,(int)value,3u);
+            /* Rows 0..255 of the totals: a graphic as stone, or as wood. */
+            unsigned group=door[i]?0u:material==FIXTURE_WOOD?g+128u:g;
+            total[group]+=value;count[group]++;
+        }
+        paint[i*4+3]=255u;
+        bevel[i]=(uint8_t)(material+depth);
+        taken++;
+    }
+    /* The distant graphics are painted darker. The torch falls off by
+     * itself, so give every fixture the same middle tone. */
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+        if(!paint[i*4+3] || bevel[i]<FIXTURE_STONE || bevel[i]>=FIXTURE_METAL)continue;
+        unsigned g=graphic[i],group=door[i]?0u:bevel[i]>=FIXTURE_WOOD?g+128u:g;
+        if(!count[group])continue;
+        unsigned mean=total[group]/count[group];
+        if(mean<8u)mean=8u;
+        unsigned value=paint[i*4]*105u/mean;
+        /* Stairs lead into the dark. */
+        if(g>=108u && !door[i] && bevel[i]<FIXTURE_WOOD)value=value*(value+60u)/165u;
+        memset(paint+i*4,(int)(value>255u?255u:value),3u);
+    }
+    return taken;
+}
+
 static int progressive_compose(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,int sceneScale,uint64_t *drawMask,
     uint64_t *itemMask,int *panelBound,int live)
@@ -4664,6 +4830,24 @@ static int progressive_compose(const M11_GameViewState *view,
             scene.sourceWallBevel=frameBevel;
         }
     }
+    /* The GPU can redraw the remaining dungeon fixtures as well. The CPU
+     * fallback removes them again and keeps the original pixels. */
+    int fixtures=0;
+    if(scene.carvedStone && (openFrame || !scene.sourceWallOrnamentsRgba) &&
+       havePigment){
+        if(!openFrame){
+            memset(framePaint,0,sizeof(framePaint));
+            memset(frameBevel,255,sizeof(frameBevel));
+            memset(frameOwners,0,sizeof(frameOwners));
+        }
+        fixtures=progressive_fixture_paint(view,indexed,pigment,owner,frameOwners,
+                                           framePaint,frameBevel);
+        if(fixtures){
+            scene.sourceFramePaint=1;
+            scene.sourceWallOrnamentsRgba=framePaint;
+            scene.sourceWallBevel=frameBevel;
+        }
+    }
     /* F0111 already owns the opaque grate pixels on the source grid.
      * Render the corridor behind them without the solid proxy that
      * would cover the transparent slots and the floor in front. Keep
@@ -4685,7 +4869,13 @@ static int progressive_compose(const M11_GameViewState *view,
     memcpy(lateralClass,scene.sourceClass,sizeof(lateralClass));
     if(scene.carvedStone)for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
         if(scene.sourceClass[z][x]==4u)scene.solid[z][x]=0;
-        if(scene.sourceClass[z][x]==2u)scene.sourceClass[z][x]=5u;
+        if(scene.sourceClass[z][x]==2u){
+            /* DUNGEON.C pit bit 2 hides the opening from the player. */
+            int hidden=x<map->width && z<map->height &&
+                (tiles->squareData[x*map->height+z]&4u);
+            scene.sourceClass[z][x]=hidden?1u:5u;
+            if(hidden)lateralClass[z][x]=1u;
+        }
     }
     uint64_t ownership=UINT64_C(1469598103934665603);
     int taa=0,temporalCut=1;
@@ -4695,6 +4885,7 @@ static int progressive_compose(const M11_GameViewState *view,
             dm1_modern_source_feature_requested(view->presentationMode,NULL,
                 getenv("FIRESTAFF_DM1_MODERN_3D"));
         ownership=lateral_hash(ownership,scene.sourceSurfaceOwner,SOURCE_W*SOURCE_H);
+        if(fixtures)ownership=lateral_hash(ownership,frameBevel,sizeof(frameBevel));
         /* Dynamic writer pages and admission masks can change while the
          * static owner page stays identical. Reject history across those
          * changes even when depth and material happen to match. */
@@ -4767,6 +4958,18 @@ static int progressive_compose(const M11_GameViewState *view,
     if(live && !gpuPresented)M11_Dm1ModernProgressiveResetTemporal();
     if(scale>4 && !gpuPresented)return 0;
     if(!gpuPresented){
+        if(fixtures){
+            fixtures=0;
+            for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(framePaint[i*4+3] && !frameOwners[i]){
+                memset(framePaint+i*4,0,4u);
+                frameBevel[i]=255u;
+            }
+            if(!openFrame){
+                scene.sourceFramePaint=0;
+                scene.sourceWallOrnamentsRgba=NULL;
+                scene.sourceWallBevel=NULL;
+            }
+        }
         if(live){
             /* The CPU fallback has no temporal history or jitter resolve. */
             camera.jitterX=camera.jitterY=0.0f;
@@ -4883,7 +5086,8 @@ static int progressive_compose(const M11_GameViewState *view,
                 p[0]=p[1]=p[2*SOURCE_W]=p[2*SOURCE_W+1]=indexed[(y+VIEW_Y)*320+x];
                 owned=0;
             }
-            sourceKind[src]=(doorPresented && doorWriters[src])?2u:owned?1u:0u;
+            int painted=fixtures && framePaint[src*4u+3u];
+            sourceKind[src]=painted?1u:(doorPresented && doorWriters[src])?2u:owned?1u:0u;
             runEnd[src]=(uint8_t)((x+1<SOURCE_W &&
                 sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);
         }

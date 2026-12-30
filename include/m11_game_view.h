@@ -3923,6 +3923,10 @@ int M11_GameView_CopyDm1ModernNativeColors(
  * where the panel, an item or a creature covers them. */
 int M11_GameView_CopyDm1ModernProgressiveDoorSurround(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* PC34 graphic number of each visible stair, pit or door frame pixel in the
+ * 224x136 viewport, or zero. A door button rectangle reads 255. */
+int M11_GameView_CopyDm1ModernProgressiveFixtures(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* The same frame tags for a quarter-closed G248 grate over an
  * authenticated D1C Mummy. The panel retains its own F0111 writers. */
 int M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(

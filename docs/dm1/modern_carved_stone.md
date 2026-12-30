@@ -49,10 +49,29 @@ F0337. A faint cool light keeps distant walls readable.
 Models of floor items take their main light from the same place. A fixed
 world direction left wood and metal black when the party faced that light.
 
-The frame of a door directly ahead is dressed stone with the original
-joints. Door panels, stairs, pits and distant door frames are still
-original pixels. They get a warm tone to match. Floor items without a
-model and teleporter sparks keep their original colors.
+## Stairs, pits, doors and frames
+
+The game view records which PC34 graphic drew each visible fixture pixel
+(ReDMCSB `DUNVIEW.C` F0104, F0105 and F0111). Later writers clear the
+record, so creatures and items in front keep their own pixels. The
+progressive presenter sorts these pixels into materials:
+
+- Stairs and door frames become dressed stone. A mean along each row
+  removes the speckles and keeps every step and joint.
+- Handrails and wooden doors become boards with fine grain. The knots and
+  grain lines of the original door remain as smooth curves.
+- Plates and bars on wooden doors become metal.
+- Floor pits become shafts in the carved floor. Ceiling pits are stone.
+
+The shader lets neighbouring source pixels vote on the material of each
+output pixel. Diagonal edges therefore do not follow the source squares.
+Doors made of metal and grates keep their own renderer or original
+pixels. Colored parts of door buttons keep the original pixels, so they
+stay easy to see. Invisible pits stay hidden, also in the side views.
+The CPU renderer keeps the original pixels for all of these.
+
+The frame of a door directly ahead keeps the original joints. Floor items
+without a model and teleporter sparks keep their original colors.
 
 The screen-space floor reflections skip the stone. They first remove
 environment light, which the stone never receives, and left black specks
@@ -70,7 +89,8 @@ the full presenter at this size, because it can model more groups.
 `dm1_modern_carved_stone_gl` checks the course rows, the warm falloff,
 the palette response and an exact return to the shared materials. It also
 checks the side views for gaps, black floor specks, the floor edge and an
-open pit. The CPU renderer draws side views without the stone.
+open pit. It draws marked stone, wood, metal and pit pixels and checks
+their color, the smooth outline and the shaft. The CPU renderer draws side views without the stone.
 `dm1_modern_dungeon_capture` saves views through the game's presenter:
 
     dm1_modern_dungeon_capture ARCHIVE OUTPUT 1280 800 wall:2:1:7:1:60

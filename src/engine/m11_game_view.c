@@ -2334,6 +2334,8 @@ static uint8_t m11_dm1_field_underlay(unsigned writer,unsigned owner,unsigned in
 }
 
 static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
+/* PC34 graphic of the last opaque stair, pit or door frame write. */
+static uint8_t s_m11_dm1_progressive_fixture_pixels[224u * 136u];
 static int s_m11_dm1_progressive_item_invalid;
 /* The source floor still owns these pixels for lighting. Track F0108
  * separately so later meshes respect its opaque writes, even when the
@@ -2350,12 +2352,23 @@ static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y
         size_t at=(size_t)y*224u+(size_t)x;
         s_m11_dm1_progressive_door_pixels[at]=0u;
         s_m11_dm1_progressive_overlay_pixels[at]=0u;
+        s_m11_dm1_progressive_fixture_pixels[at]=0u;
         s_m11_dm1_progressive_floor_ornaments[at]=0u;
         s_m11_dm1_progressive_creature_pixels[at]=0u;
         s_m11_dm1_progressive_item_pixels[at]=0u;
     }
 }
 
+/* ReDMCSB DUNVIEW.C F0104/F0105 draw pits (G049..G069), door frames
+ * (G078..G092) and stairs (G108..G125). Later writers clear the record. */
+static void m11_dm1_progressive_fixture(const M11_GameViewState *state,
+    int x,int y,unsigned graphic)
+{
+    if(s_m11_dm1_modern_static_ownership.owner==state && x>=0 && x<224 && y>=0 && y<136 &&
+       ((graphic>=49u && graphic<=69u) || (graphic>=78u && graphic<=92u) ||
+        (graphic>=108u && graphic<=125u)))
+        s_m11_dm1_progressive_fixture_pixels[(size_t)y*224u+(size_t)x]=(uint8_t)graphic;
+}
 
 /* Keep the conservative F0110 exclusion unless a native D1C button
  * covers an authenticated open frame. C10 then preserves the frame. */
@@ -69663,6 +69676,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                sizeof(s_m11_dm1_creature_background_owner));
         memset(s_m11_dm1_progressive_overlay_pixels, 0,
                sizeof(s_m11_dm1_progressive_overlay_pixels));
+        memset(s_m11_dm1_progressive_fixture_pixels, 0,
+               sizeof(s_m11_dm1_progressive_fixture_pixels));
         s_m11_dm1_progressive_item_invalid=0;
         memset(s_m11_dm1_progressive_floor_ornaments,0,
                sizeof(s_m11_dm1_progressive_floor_ornaments));
@@ -70697,8 +70712,12 @@ static int m11_draw_dm1_zone_blit(const M11_GameViewState* state,
                     (size_t)(blit->srcX + x)];
                 if (transparentColor < 0 ||
                     pixel != (unsigned char)transparentColor)
+                {
                     m11_dm1_modern_static_object_pixel(
                         state, blit->dstX + x, blit->dstY + y);
+                    m11_dm1_progressive_fixture(state, blit->dstX + x,
+                        blit->dstY + y, (unsigned)blit->graphicIndex);
+                }
             }
     return 1;
 }
@@ -70764,6 +70783,8 @@ static int m11_draw_dm1_zone_blit_tracked(const M11_GameViewState* state,
             framebuffer[fbY * fbW + fbX] = pixel;
             m11_dm1_modern_static_object_pixel(state, blit->dstX + x,
                                                 blit->dstY + y);
+            m11_dm1_progressive_fixture(state, blit->dstX + x,
+                blit->dstY + y, (unsigned)blit->graphicIndex);
             /* F0104/F0105 write only opaque texels. Keep the final
              * banked color alongside the button exclusion (value 1).
              * Later object, panel and F0110 writes clear this tag. */
@@ -110783,6 +110804,19 @@ int M11_GameView_CopyDm1ModernProgressiveDoorSurround(
     for(size_t i=0;i<224u*136u;i++)
         if(s_m11_dm1_progressive_door_pixels[i] || s_m11_dm1_progressive_item_pixels[i] ||
            s_m11_dm1_progressive_creature_pixels[i])pixels[i]=0;
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveFixtures(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state))return 0;
+    memcpy(pixels,s_m11_dm1_progressive_fixture_pixels,224u*136u);
+    /* F0110 copies a whole button rectangle, with the frame around it. */
+    for(size_t i=0;i<224u*136u;i++)
+        if(s_m11_dm1_progressive_overlay_pixels[i]==1u)pixels[i]=255u;
     return 1;
 }
 

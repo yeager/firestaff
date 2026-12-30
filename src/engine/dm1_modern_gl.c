@@ -542,6 +542,30 @@ static const char fragment_shader[]=
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
  " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));}\n"
  " if(sourceSmoothSurfaces==1)uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
+ /* Material codes from m11_dm1_modern_progressive.c. A floor pit is part of
+  * the carved floor, and its shaft follows the view ray. */
+ " bool fixture=false;float fixtureSlope=0.0;\n"
+ " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)){\n"
+ /* Smooth outlines. Neighbours vote on the material of each output pixel,
+  * so a diagonal edge does not follow the squares of the source page. */
+ "  vec2 at=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ "  ivec2 base=ivec2(floor(at));vec4 votes=vec4(0),tone[4],best=vec4(0),code=vec4(0);float open=0.0,most=0.0;int beside=0;\n"
+ "  vec4 slope=vec4(0),lean=vec4(0),spread=vec4(0.0001);for(int k=0;k<4;k++)tone[k]=vec4(0);\n"
+ "  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=base+ivec2(i,j);\n"
+ "   if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,ivec2(223,135))))continue;\n"
+ "   vec2 d=vec2(p)-at;float w=exp(-1.1*dot(d,d));vec4 surface=texelFetch(sourceSurfaceMap,p,0),paint=texelFetch(sourceOrnamentMap,p,0);\n"
+ "   float c=round(surface.a*255.0);int owner=sourceOwner(surface);\n"
+ "   if(paint.a>0.5&&c>=200.0&&c<216.0){int k=int(c-200.0)/4;votes[k]+=w;float s=k==2?exp(-2.4*dot(d,d)):w;tone[k]+=vec4(s*paint.rgb,s);\n"
+ "    lean[k]+=w*d.y;slope[k]+=w*d.y*paint.r;spread[k]+=w*d.y*d.y;if(w>best[k]){best[k]=w;code[k]=c;}}\n"
+ "   else if(owner!=0||paint.a>0.5){open+=w;if(owner!=0&&w>most){most=w;beside=owner;}}}\n"
+ "  int k=0;for(int i=1;i<4;i++)if(votes[i]>votes[k])k=i;\n"
+ "  if(votes[k]>0.0&&votes[k]>=open){fixture=true;ornamentSample=vec4(tone[k].rgb/tone[k].a,1.0);bevel=code[k];sourceMaterial=12.0;sourceColor=vec3(1);\n"
+ "   fixtureSlope=(slope[k]-lean[k]*ornamentSample.r)/spread[k];}\n"
+ "  else if(ornamentSample.a>0.5&&beside!=0){ornamentSample=vec4(0);bevel=255.0;sourceMaterial=beside==1?0.0:beside==2?1.0:7.0;\n"
+ "   sourceColor=beside==1?sourceWallColor:beside==2?sourceFloorColor:sourceCeilingColor;}\n"
+ "  else fixture=ornamentSample.a>0.5&&bevel>=200.0;}\n"
+ " float fixtureKind=fixture?floor((bevel-200.0)/4.0):-1.0;\n"
+ " if(fixtureKind==3.0){ornamentSample=vec4(0);sourceMaterial=1.0;sourceColor=sourceFloorColor;n=vec3(0,1,0);bevel=255.0;}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,viewHeight-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
  " if(vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)&&(stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv*=0.5;\n"
@@ -555,6 +579,7 @@ static const char fragment_shader[]=
  " if(carved){sourceFloor=false;\n"
  "  int kind=stoneMapsReady==2?-1:sourceMaterial==0.0?0:sourceMaterial==1.0?1:2;\n"
  "  place=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),kind);\n"
+ "  if(kind==1)stonePit(place);\n"
  "  if(kind<0){\n"
  /* Door frames stand in front of the walls that the grid gives. */
  "   float height=vWorldPosition.y+0.5;vec3 side=abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0);\n"
@@ -584,7 +609,7 @@ static const char fragment_shader[]=
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
  " bool framed=stoneMapsReady!=0&&sourceFramePaint==1&&vSpriteLayer<0.0&&ornamentSample.a>0.5;\n"
  " if(framed){vec2 at=(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)-stoneView.xy)/stoneView.z;\n"
- "  vec2 side=vec2(-cameraForward.y,cameraForward.x);float z=stoneBack+0.8;\n"
+ "  vec2 side=vec2(-cameraForward.y,cameraForward.x);float z=stoneBack+(fixture?mod(bevel,4.0)-0.2:0.8);z=max(z,1.0);\n"
  "  vec2 ground=cameraXZ+cameraForward*(z-stoneBack)+side*(at.x*z/stoneFocal);\n"
  "  place.kind=3;place.far=z;place.at=vec3(ground.x,(stoneFootRow-at.y)*z/stoneFocal,ground.y);\n"
  "  place.n=vec3(-cameraForward.x,0,-cameraForward.y);place.t=vec3(side.x,0,side.y);place.b=vec3(0,1,0);\n"
@@ -596,8 +621,19 @@ static const char fragment_shader[]=
  "  if(bevel>=144.0)sourceColor=sourceWallColor;\n"
  "  float top=max(ornamentSample.r,max(ornamentSample.g,ornamentSample.b)),low=min(ornamentSample.r,min(ornamentSample.g,ornamentSample.b));\n"
  "  float paint=dot(ornamentSample.rgb,vec3(0.2126,0.7152,0.0722));\n"
- "  if(bevel<144.0||top-low>0.15){stoneForm=vec4(0,0,0.5,1);ornamentSample.rgb=pow(ornamentSample.rgb,vec3(0.8));}\n"
- "  else ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}\n"
+ "  if(fixtureKind==1.0){vec2 p=vec2(at.x,-at.y)*z/stoneFocal;float px=z/(stoneFocal*stoneView.z);\n"
+ /* Boards: slow bends, growth rings and fine fibres along the grain. */
+ "   vec2 gx=vec2(px,0),gy=vec2(0,px),slow=vec2(0.8,0.16),fine=vec2(6.0,0.32);\n"
+ "   float bend=textureGrad(stoneMaps,vec3(p*slow,6.0),gx*slow,gy*slow).a;\n"
+ "   vec4 fibre=textureGrad(stoneMaps,vec3(p*fine+vec2(0.3,0.1),6.0),gx*fine,gy*fine);\n"
+ "   float phase=95.0*p.x+34.0*bend,sharp=1.0-smoothstep(0.25,1.6,95.0*px);\n"
+ "   float ring=0.5+0.5*sin(phase)*sharp;ring*=ring;\n"
+ "   float tone=clamp(0.25+0.55*(1.0-ring)+0.9*(fibre.a-0.5),0.0,1.0);\n"
+ "   ornamentSample.rgb=mix(vec3(0.36,0.25,0.16),vec3(0.66,0.49,0.33),tone)*(0.85+0.15*mod(bevel,4.0))*mix(bevel>=206.0?0.70:0.42,1.05,smoothstep(0.02,0.50,paint));\n"
+ "   stoneForm=vec4(-0.22*cos(phase)*sharp*ring+0.5*(fibre.a-0.5),0.0,0.58+0.2*ring,clamp(paint/0.3,0.2,1.0));}\n"
+ "  else if(fixtureKind==2.0){float shine=clamp(paint,0.0,1.0);stoneForm=vec4(0,0,0.42,1);ornamentSample.rgb=mix(vec3(shine),ornamentSample.rgb,0.8)*0.9;}\n"
+ "  else if(!fixture&&(bevel<144.0||top-low>0.15)){stoneForm=vec4(0,0,0.5,1);ornamentSample.rgb=pow(ornamentSample.rgb,vec3(0.8));}\n"
+ "  else{if(fixture)stoneForm.y+=clamp(1.6*fixtureSlope,-0.6,0.6);ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}}\n"
  " if(!carved&&!sourceFloor&&sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
  "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
  " vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
@@ -1831,6 +1867,10 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
   warp[0]=focal/290.0f;warp[1]=1.3125f;warp[2]=(68.0f-37.1f)/290.0f;warp[3]=(68.0f-40.4f)/290.0f;
   for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
    if(!scene->solid[z][x]&&scene->sourceClass[z][x]==2)pits[z][x/8]+=(float)(1<<(x%8));
+ }else if(scene->sourceSurfaceOwner){
+  /* The progressive presenter marks the open pits of the main view as 5. */
+  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+   if(!scene->solid[z][x]&&scene->sourceClass[z][x]==5)pits[z][x/8]+=(float)(1<<(x%8));
  }
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneWarp"),1,warp);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stonePits"),DM1_MODERN_GRID_SIZE,&pits[0][0]);

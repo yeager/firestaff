@@ -1,7 +1,8 @@
 ## Modern carved stone and torchlight
 
 DM1 Modern walls, floors and ceilings use [carved stone](docs/dm1/modern_carved_stone.md)
-that follows the PC34 wall frames, with one warm party light.
+that follows the PC34 wall frames, with one warm party light. Stairs, pits,
+distant door frames, wooden doors and handrails use matching materials.
 
 ## Worn surfaces for plain DM1 items
 

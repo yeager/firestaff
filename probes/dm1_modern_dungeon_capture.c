@@ -4,7 +4,8 @@
  * CASE is NAME:MAP:X:Y:DIR:LIGHT with DIR 0 north, 1 east, 2 south, 3 west
  * and LIGHT 0..100 as magical light. WIDTHxHEIGHT is the display size.
  * NAME starting with "cpu" uses the CPU renderer, "base" the shared stone
- * maps without carving and "orig" the Original presentation.
+ * maps without carving and "orig" the Original presentation. A name
+ * starting with "half" shows the door ahead half open.
  *
  * This places the party. It proves neither movement nor reachability.
  * Outputs contain derived game imagery. Keep them outside Git. */
@@ -73,6 +74,17 @@ int main(int argc,char **argv)
         view.world.party.mapIndex=view.world.newPartyMapIndex=map;
         view.world.party.mapX=x;view.world.party.mapY=y;view.world.party.direction=dir&3;
         view.world.magic.magicalLightAmount=light;
+        if(!strncmp(name,"half",4)){
+            /* A door in motion straight ahead, one or two squares away. */
+            static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+            for(int step=1;step<=2;step++){
+                int px=x+dx[dir&3]*step,py=y+dy[dir&3]*step;
+                const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
+                if(px<0||py<0||px>=m->width||py>=m->height)break;
+                unsigned char *square=&view.world.dungeon->tiles[map].squareData[px*m->height+py];
+                if(*square>>5==4){*square=(unsigned char)((*square&~7u)|2u);break;}
+            }
+        }
         view.presentationMode=strncmp(name,"orig",4)?M12_PRESENTATION_V22_MODERN:
                                                     M12_PRESENTATION_V1_ORIGINAL;
         SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_STONE",strncmp(name,"base",4)?"1":"0",1);
