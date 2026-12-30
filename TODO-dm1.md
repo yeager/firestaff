@@ -16,6 +16,9 @@ tail blade. The CPU renderer still uses the shared meshes.
 ## Progressive presenter test on original media
 
 `test_m11_dm1_modern_progressive_real` stops at map 2, (28,11) facing west.
+Its GPU run (`m11_dm1_modern_progressive_gpu_real`) stops earlier in software
+OpenGL: the G561 key differs from the CPU picture by 1.05 of 255 (limit 1),
+and after that the outline of a side creature differs too much.
 The strict binder keeps the cheese (G525) beside the four mummies as original
 pixels, and the test expects a model. The checks after it do not run. The
 same stop exists on 635380b1.
