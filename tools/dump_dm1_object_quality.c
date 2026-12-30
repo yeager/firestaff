@@ -160,7 +160,7 @@ int main(void)
             p.sourceItemDisplayTilt = t == THING_TYPE_ARMOUR && s == 3 ?
                 DM1_MODERN_SANDAL_FLOOR_TILT :
                 (t == THING_TYPE_JUNK && dm1_modern_floor_find_icon(s) >= 0);
-            if (t == THING_TYPE_ARMOUR && dm1_modern_floor_armour_import(s))
+            if (dm1_modern_floor_scan_import(t,p.sourceItemSubtype))
                 p.sourceItemDisplayTilt = DM1_MODERN_SCAN_FLOOR_TILT;
             p.sourceItemGreavesFloor = t == THING_TYPE_ARMOUR && (s == 41 || s == 46 || s == 51);
             const DM1ModernItemImport *floor = dm1_modern_item_pose(&p);

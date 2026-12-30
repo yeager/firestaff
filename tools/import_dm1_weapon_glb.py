@@ -67,7 +67,7 @@ WEAPONS = {
 # A pair of boots places the same boot twice. part picks one boot of the pair.
 # leather and sole set the mean linear colour of the brown and grey parts,
 # leaf scales the colour of green ones.
-ARMOUR = {
+POSED = {
     507: dict(size=(74, 24), part="right", poses=(
         (204.7, -50.47, 117.88, 55.33, 52.33, 41.83, 22.56, 14.4),
         (285.0, -5.0, 15.0, 49.69, 43.69, 42.19, 54.33, 11.05)),
@@ -84,6 +84,25 @@ ARMOUR = {
         (300.0, -13.0, 3.0, 29.88, 29.88, 30.63, 9.47, 13.67),
         (300.0, -13.0, 3.0, 29.88, 29.88, 30.63, 29.47, 13.67)),
         leaf=(0.50, 1.55, 0.42)),
+    504: dict(size=(32, 11), poses=(
+        (111.38, -7.55, 6.4, 23.5, 20.23, 18.52, 15.06, 8.28),)),
+    505: dict(size=(40, 13), poses=(
+        (-80.37, 150.18, 7.15, 39.5, 39.89, 42.79, 20.64, -1.57),),
+        arch=(-1.06, 0.05), tone=(1.6, 1.1, 0.7)),
+    518: dict(size=(59, 21), poses=(
+        (81.61, 5.89, 4.66, 51.15, 48.42, 47.79, 26.96, 13.61),)),
+    524: dict(size=(27, 16), poses=(
+        (-43.87, -41.72, 5.06, 22.85, 26.94, 29.25, 13.46, 12.79),),
+        tone=(0.80, 0.68, 0.55)),
+    526: dict(size=(19, 13), poses=(
+        (113.96, -2.94, 2.18, 15.28, 14.07, 13.02, 7.82, 10.53),),
+        tone=(1.05, 0.55, 0.50)),
+    527: dict(size=(27, 10), poses=(
+        (73.63, 12.0, -7.8, 24.24, 21.61, 19.55, 11.52, 6.97),),
+        tone=(1.15, 1.1, 1.0)),
+    580: dict(size=(48, 28), poses=(
+        (131.28, 6.6, -30.74, 30.39, 27.83, 32.71, 16.77, 19.53),
+        (131.28, 6.6, -30.74, 30.39, 27.83, 32.71, 32.77, 19.53))),
 }
 COMPONENTS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
@@ -231,7 +250,10 @@ def dye(color, spec):
         green = color[:, 1] > color[:, 0]
         return np.where(green[:, None], color * spec["leaf"], color)
     if "leather" not in spec:
-        return color
+        # Metal and rope are grey and keep their colour.
+        value = color.max(1)
+        plain = value - color.min(1) < 0.30 * value
+        return np.where(plain[:, None], color, color * spec.get("tone", 1.0))
     value = color.max(1)
     grey = value - color.min(1) < 0.30 * value
     out = np.empty_like(color)
@@ -268,6 +290,16 @@ def turn(yaw, pitch, roll):
     return (np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]])
             @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]])
             @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]))
+
+
+def arch(baked, spec):
+    """Bend a straight model sideways into the curve its graphic shows."""
+    amount, middle = spec["arch"]
+    points, normal = baked["points"].copy(), baked["normal"].copy()
+    along = points[:, 2] - middle
+    points[:, 0] += amount * along ** 2
+    normal[:, 2] -= 2 * amount * along * normal[:, 0]
+    return {**baked, "points": points, "normal": unit(normal)}
 
 
 def pose(baked, spec):
@@ -362,9 +394,11 @@ def add_flames(p, normal, color, rm, faces, span, row):
 
 
 def write(path, graphic, baked, source):
-    spec = {**WEAPONS, **ARMOUR}[graphic]
+    spec = {**WEAPONS, **POSED}[graphic]
     width, height = spec["size"]
     if "poses" in spec:
+        if "arch" in spec:
+            baked = arch(baked, spec)
         p, normal, faces = pose(baked, spec)
         left = top = 0
         copies = len(spec["poses"])
@@ -425,11 +459,11 @@ def write(path, graphic, baked, source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("graphic", type=int, choices=sorted({**WEAPONS, **ARMOUR}))
+    parser.add_argument("graphic", type=int, choices=sorted({**WEAPONS, **POSED}))
     parser.add_argument("output", type=Path)
     parser.add_argument("--triangles", type=int, default=5000)
     args = parser.parse_args()
-    source, armour = load(args.source), ARMOUR.get(args.graphic, {})
+    source, armour = load(args.source), POSED.get(args.graphic, {})
     if "part" in armour:
         source = one_boot(source, armour["part"])
     baked = bake(source, args.triangles // len(armour.get("poses", (0,))))

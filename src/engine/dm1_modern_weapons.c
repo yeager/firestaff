@@ -53,6 +53,13 @@ typedef struct {
 #include "dm1_modern_armour_g528.inc"
 #include "dm1_modern_armour_g551.inc"
 #include "dm1_modern_armour_g556.inc"
+#include "dm1_modern_armour_g518.inc"
+#include "dm1_modern_armour_g580.inc"
+#include "dm1_modern_junk_g504.inc"
+#include "dm1_modern_junk_g505.inc"
+#include "dm1_modern_junk_g524.inc"
+#include "dm1_modern_junk_g526.inc"
+#include "dm1_modern_junk_g527.inc"
 
 typedef struct {
     unsigned graphic,width,height;
@@ -72,17 +79,24 @@ static const WeaponScan weapon_scans[]={
     SCAN(546,13,7),SCAN(547,32,5),SCAN(548,15,9),SCAN(549,60,11),
     SCAN(550,64,14),SCAN(564,32,14),SCAN(581,73,13)
 };
-/* G0237 armour rows. The plain, Lyte and Darc torso plates share G519 and
- * keep the finishes of their F0033 icons 77, 78 and 79. */
-typedef struct { unsigned subtype; WeaponScan scan; float gain; } ArmourScan;
-static const ArmourScan armour_scans[]={
-    {4,SCAN(507,74,24),1.0f},{15,SCAN(556,48,25),1.0f},{18,SCAN(528,74,24),1.0f},
-    {38,SCAN(551,34,20),1.0f},{43,SCAN(551,34,20),1.0f},
-    {48,SCAN(551,34,20),1.0f},{53,SCAN(551,34,20),1.0f},
-    {39,SCAN(519,59,25),1.0f},{44,SCAN(519,59,25),1.45f},{49,SCAN(519,59,25),0.42f}
+/* G0237 armour and junk rows. The plain, Lyte and Darc torso plates share
+ * G519 and keep the finishes of their F0033 icons 77, 78 and 79. The G518 rows are
+ * the folded twins of all mail and hosen on the floor. */
+typedef struct { unsigned type,subtype; WeaponScan scan; float gain; } FloorScan;
+static const FloorScan floor_scans[]={
+    {THING_TYPE_ARMOUR,4,SCAN(507,74,24),1.0f},{THING_TYPE_ARMOUR,15,SCAN(556,48,25),1.0f},
+    {THING_TYPE_ARMOUR,18,SCAN(528,74,24),1.0f},{THING_TYPE_ARMOUR,38,SCAN(551,34,20),1.0f},
+    {THING_TYPE_ARMOUR,43,SCAN(551,34,20),1.0f},{THING_TYPE_ARMOUR,48,SCAN(551,34,20),1.0f},
+    {THING_TYPE_ARMOUR,53,SCAN(551,34,20),1.0f},{THING_TYPE_ARMOUR,39,SCAN(519,59,25),1.0f},
+    {THING_TYPE_ARMOUR,44,SCAN(519,59,25),1.45f},{THING_TYPE_ARMOUR,49,SCAN(519,59,25),0.42f},
+    {THING_TYPE_ARMOUR,33,SCAN(518,59,21),1.0f},{THING_TYPE_ARMOUR,35,SCAN(518,59,21),1.2f},
+    {THING_TYPE_ARMOUR,37,SCAN(518,59,21),1.0f},{THING_TYPE_ARMOUR,56,SCAN(580,48,28),1.0f},
+    {THING_TYPE_JUNK,1,SCAN(505,40,13),1.0f},{THING_TYPE_JUNK,29,SCAN(526,19,13),1.0f},
+    {THING_TYPE_JUNK,30,SCAN(527,27,10),1.0f},{THING_TYPE_JUNK,31,SCAN(524,27,16),1.0f},
+    {THING_TYPE_JUNK,35,SCAN(504,32,11),1.0f}
 };
 #undef SCAN
-enum { ARMOURS=sizeof(armour_scans)/sizeof(armour_scans[0]) };
+enum { FLOOR_SCANS=sizeof(floor_scans)/sizeof(floor_scans[0]) };
 enum { WEAPONS=sizeof(weapon_scans)/sizeof(weapon_scans[0]) };
 
 typedef struct {
@@ -184,32 +198,33 @@ const DM1ModernItemImport *dm1_modern_floor_weapon_import(unsigned subtype)
     return model?&model->asset:NULL;
 }
 
-static int armour_index(unsigned subtype)
+static int floor_scan_index(unsigned type,unsigned subtype)
 {
-    for(unsigned i=0;i<ARMOURS;i++)if(armour_scans[i].subtype==subtype)return (int)i;
+    for(unsigned i=0;i<FLOOR_SCANS;i++)
+        if(floor_scans[i].type==type&&floor_scans[i].subtype==subtype)return (int)i;
     return -1;
 }
 
-static const WeaponModel *armour_model(unsigned subtype)
+static const WeaponModel *floor_scan_model(unsigned type,unsigned subtype)
 {
-    static WeaponModel models[ARMOURS];
-    int i=armour_index(subtype);
+    static WeaponModel models[FLOOR_SCANS];
+    int i=floor_scan_index(type,subtype);
     if(i<0)return NULL;
     /* Rows with the same graphic and tone share one model. */
     for(int j=0;j<i;j++)
-        if(armour_scans[j].scan.graphic==armour_scans[i].scan.graphic&&
-           armour_scans[j].gain==armour_scans[i].gain){i=j;break;}
+        if(floor_scans[j].scan.graphic==floor_scans[i].scan.graphic&&
+           floor_scans[j].gain==floor_scans[i].gain){i=j;break;}
     WeaponModel *model=models+i;
     if(!model->tried){
         model->tried=1;
-        (void)unpack_scan(&armour_scans[i].scan,armour_scans[i].gain,model);
+        (void)unpack_scan(&floor_scans[i].scan,floor_scans[i].gain,model);
     }
     return model->mesh?model:NULL;
 }
 
-const DM1ModernItemImport *dm1_modern_floor_armour_import(unsigned subtype)
+const DM1ModernItemImport *dm1_modern_floor_scan_import(unsigned type,unsigned subtype)
 {
-    const WeaponModel *model=armour_model(subtype);
+    const WeaponModel *model=floor_scan_model(type,subtype);
     return model?&model->asset:NULL;
 }
 
@@ -237,10 +252,10 @@ int dm1_modern_fit_floor_weapon(Dm1ModernPrimitive *p,unsigned graphic,
         graphic,zone,width,height,mirrored,1);
 }
 
-int dm1_modern_fit_floor_armour(Dm1ModernPrimitive *p,unsigned graphic,
+int dm1_modern_fit_floor_scan(Dm1ModernPrimitive *p,unsigned graphic,
     int zone,int width,int height,int mirrored)
 {
-    int i=armour_index(p->sourceItemSubtype);
-    return i>=0&&fit_scan(p,armour_model(p->sourceItemSubtype),&armour_scans[i].scan,
+    int i=floor_scan_index(p->sourceItemType,p->sourceItemSubtype);
+    return i>=0&&fit_scan(p,floor_scan_model(p->sourceItemType,p->sourceItemSubtype),&floor_scans[i].scan,
         graphic,zone,width,height,mirrored,DM1_MODERN_SCAN_FLOOR_TILT);
 }

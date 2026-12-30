@@ -45,18 +45,19 @@ static inline void dm1_contact_project(const Dm1ModernPrimitive *p,
     ground[3]=fminf(0.75f,((facing&1u)?rx:rz)*projection);
 }
 
-/* Scanned armour is pitched towards the viewer to match its floor graphic.
+/* Scanned items are pitched towards the viewer to match their floor graphics.
  * Follow the camera ray through each low point of the drawn mesh to the
  * floor, so the shadow meets the drawn edge. Boots are two equal halves of
  * the vertex list and get a contact each. */
-static inline int dm1_contact_scanned_armour(const Dm1ModernPrimitive *p,
+static inline int dm1_contact_scanned_item(const Dm1ModernPrimitive *p,
     const Dm1ModernCamera *camera,const DM1ModernCreatureMesh *mesh,
     float ground[4],float contacts[8])
 {
     const Dm1ContactBounds empty={1.0e30f,-1.0e30f,1.0e30f,-1.0e30f};
     Dm1ContactBounds stance=empty,part[2]={empty,empty};
     float scale=dm1_creature_horizontal_scale(mesh,p->width);
-    int pair=p->sourceItemSubtype==4||p->sourceItemSubtype==15||p->sourceItemSubtype==18;
+    int pair=p->sourceItemType==THING_TYPE_ARMOUR&&(p->sourceItemSubtype==4||
+        p->sourceItemSubtype==15||p->sourceItemSubtype==18||p->sourceItemSubtype==56);
     unsigned half=mesh->vertexCount/2u;
     if(!isfinite(scale)||scale<=0.0f)return 0;
     Dm1ModernPrimitive posed=*p;
@@ -110,9 +111,8 @@ static inline int dm1_contact_ground_footprints(const Dm1ModernPrimitive *p,
     if(p->sourceItemMesh){
         const DM1ModernCreatureImport *item=dm1_modern_item_pose(p);
         if(!item||p->sourceItemFacing>3u)return 0;
-        if(p->sourceItemType==THING_TYPE_ARMOUR&&
-           p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT)
-            return dm1_contact_scanned_armour(p,camera,item->rest,ground,contacts);
+        if(p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT)
+            return dm1_contact_scanned_item(p,camera,item->rest,ground,contacts);
         mesh=item->rest;facing=p->sourceItemFacing;
         scale=dm1_creature_horizontal_scale(mesh,p->width);
     }else if(p->sourceCreatureMesh){

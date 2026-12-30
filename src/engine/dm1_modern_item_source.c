@@ -283,7 +283,7 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
             item->sourceZone,item->assetWidth,item->assetHeight,item->sourceMirrored);
         return;
     }
-    if(type==THING_TYPE_ARMOUR&&dm1_modern_fit_floor_armour(p,(unsigned)item->graphicsId,
+    if(dm1_modern_fit_floor_scan(p,(unsigned)item->graphicsId,
         item->sourceZone,item->assetWidth,item->assetHeight,item->sourceMirrored))return;
     /* DUNVIEW.C G0209:1481-1482,1487 and F0115:4922-4933. */
     if(type==THING_TYPE_JUNK&&((subtype>=39u&&subtype<=41u)||subtype==44u)){

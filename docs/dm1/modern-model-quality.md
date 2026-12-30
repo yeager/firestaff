@@ -48,7 +48,7 @@ for each score in the assessment files.
 
 ## Assessments
 
-This report covers 27 creature meshes and 119 static object imports. 146 assessments have no pending criteria. 0 have earned 100 points.
+This report covers 27 creature meshes and 124 static object imports. 151 assessments have no pending criteria. 0 have earned 100 points.
 The [object inventory](modern-object-quality.md) lists unmodeled source
 identities and procedural scene paths outside the import catalogue.
 
@@ -130,10 +130,9 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-28-display Round shield | object | 12 | 9 | 8 | 8 | 12 | 10 | 6 | 65 |
 | object-06-30-display Wide shield | object | 12 | 9 | 8 | 8 | 12 | 10 | 6 | 65 |
 | object-06-32-display Mail aketon | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
-| object-06-33-floor Mail leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
+| object-06-33-floor Mail leggings | object | 12 | 9 | 8 | 8 | 12 | 12 | 8 | 69 |
 | object-06-34-display Mithral aketon | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
-| object-06-35-floor Mithral leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
-| object-06-37-floor Hosen | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
+| object-06-35-floor Mithral leggings | object | 12 | 9 | 8 | 8 | 12 | 11 | 8 | 68 |
 | object-06-38-display Closed helmet | object | 12 | 9 | 8 | 8 | 11 | 9 | 7 | 64 |
 | object-06-38-floor Closed helmet, floor | object | 12 | 9 | 8 | 8 | 14 | 13 | 8 | 72 |
 | object-06-39-display Torso plate | object | 12 | 9 | 8 | 8 | 9 | 7 | 6 | 59 |
@@ -150,6 +149,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-51-display Darc greaves, display | object | 12 | 9 | 8 | 8 | 9 | 9 | 6 | 61 |
 | object-06-51-floor Darc greaves, floor | object | 12 | 9 | 8 | 8 | 11 | 9 | 7 | 64 |
 | object-06-56-display Boots of Speed | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |
+| object-06-56-floor Boots of Speed, floor | object | 12 | 9 | 8 | 8 | 12 | 12 | 8 | 69 |
 | object-06-57-display Golden halter | object | 12 | 9 | 8 | 8 | 10 | 8 | 5 | 60 |
 | object-07-00-display Scroll | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |
 | object-08-00-display Green potion | object | 12 | 9 | 8 | 8 | 7 | 11 | 3 | 58 |
@@ -159,6 +159,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-09-00-display Chest | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-00-display Compass | object | 12 | 9 | 8 | 8 | 11 | 7 | 5 | 60 |
 | object-10-01-display Waterskin | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
+| object-10-01-floor Waterskin, floor | object | 12 | 9 | 8 | 8 | 14 | 12 | 10 | 73 |
 | object-10-02-display Amulet | object | 12 | 9 | 8 | 8 | 12 | 9 | 4 | 62 |
 | object-10-04-floor Ashes | object | 12 | 9 | 8 | 8 | 10 | 12 | 4 | 63 |
 | object-10-05-floor Bones | object | 12 | 9 | 8 | 8 | 15 | 11 | 5 | 68 |
@@ -175,12 +176,16 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-28-display Green gem | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
 | object-10-28-floor Green gem, floor | object | 12 | 9 | 8 | 8 | 10 | 11 | 3 | 61 |
 | object-10-29-display Apple | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
+| object-10-29-floor Apple, floor | object | 12 | 9 | 8 | 8 | 11 | 12 | 8 | 68 |
 | object-10-30-display Corn | object | 12 | 9 | 8 | 8 | 11 | 9 | 4 | 61 |
+| object-10-30-floor Corn, floor | object | 12 | 9 | 8 | 8 | 13 | 12 | 9 | 71 |
 | object-10-31-display Bread | object | 12 | 7 | 8 | 8 | 11 | 9 | 5 | 60 |
+| object-10-31-floor Bread, floor | object | 12 | 9 | 8 | 8 | 11 | 12 | 8 | 68 |
 | object-10-32-display Cheese | object | 12 | 9 | 8 | 8 | 8 | 8 | 5 | 58 |
 | object-10-33-display Screamer slice | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-34-display Worm round | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-35-display Drumstick | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
+| object-10-35-floor Drumstick, floor | object | 12 | 9 | 8 | 8 | 12 | 13 | 9 | 71 |
 | object-10-36-display Dragon steak | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
 | object-10-39-display Moonstone, display | object | 12 | 9 | 8 | 8 | 8 | 10 | 3 | 58 |
 | object-10-39-floor Moonstone, folded | object | 12 | 9 | 8 | 8 | 10 | 12 | 4 | 63 |

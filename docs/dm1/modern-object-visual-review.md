@@ -167,8 +167,19 @@ Claude Opus 5.6 posed the Tripo armour and boots after the PC34 graphics
 and compared them in the native CPU view, at two distances on map 0 as for
 the weapons. Light reaching each vertex is baked into its colour, so the
 insides are dark. The models are only used on the open floor. Alcoves and
-the inventory keep the earlier models. Mirrored views, alcoves and OpenGL
-frames were not reviewed by eye.
+the inventory keep the earlier models. Mirrored views and alcoves were not
+reviewed by eye. A later OpenGL review showed the items hovering above their
+torch shadow. The shadow now starts at the drawn item.
+
+## Scanned floor food, waterskin, mail and Boots of Speed
+
+Claude Opus 5.6 posed these Tripo models after G504, G505, G518, G524, G526,
+G527 and G580 and compared them with the earlier models in the OpenGL view of
+one corridor on map 2. Scores rose from 60–63 to 68–73. A Tripo cheese was
+tried for G525 and rejected: its wax looked like a flat red disc. The
+waterskin is bent by the import tool because Tripo made it straight. All mail
+and the Hosen show the same rolled mail, as G518 does. The Hosen lose their
+earlier stocking model on the floor.
 
 ## Foot Plate display
 

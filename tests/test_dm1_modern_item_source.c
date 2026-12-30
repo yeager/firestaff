@@ -552,15 +552,14 @@ int main(void)
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
    v=v==34?35:shirt?33:v;
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-      dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v)||
-      fabsf(p.y-0.5f*p.height+7.0f)>0.001f||p.previousY!=p.y)return 1;
-   /* Only the leggings get the deeper fold. Both mirrors keep
-    * the source floor anchor and the stockings retain their fit. */
-   if(v==33||v==35||v==37){
-    float width=v==37?39.0f:39.0f*1.104f;
-    float height=v==37?14.0f*0.64f:14.0f*1.02f;
-    if(fabsf(p.width-width)>0.001f||fabsf(p.height-height)>0.001f)return 1;
-   }
+      p.sourceItemDisplayTilt!=DM1_MODERN_SCAN_FLOOR_TILT||
+      dm1_modern_item_pose(&p)!=dm1_modern_floor_scan_import(THING_TYPE_ARMOUR,v)||
+      p.previousY!=p.y)return 1;
+   /* A receipt with another size draws the source sprite instead. */
+   r.assetHeight=20;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+   if(p.sourceItemMesh)return 1;
+   r.assetHeight=21;
    if(shirt){
     v=variants[n];
     r.sourceZoneRow=7;
@@ -573,10 +572,7 @@ int main(void)
     if(dm1_modern_item_pose(&p)!=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v))return 1;
     continue;
    }
-   r.sourceZoneRow=7;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
-   if(p.sourceItemMesh)return 1;
-   r.sourceZoneRow=8;r.assetWidth=58;
+   r.assetWidth=58;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
    if(p.sourceItemMesh)return 1;
   }
@@ -757,28 +753,30 @@ int main(void)
  /* Scanned armour only replaces its own graphic on the open floor.
   * Alcoves and inventory keep the upright models. */
  {
-  static const struct { unsigned subtype;int graphic,w,h; } scans[]={
-   {4,507,74,24},{15,556,48,25},{18,528,74,24},{39,519,59,25},{44,519,59,25},
-   {49,519,59,25},{38,551,34,20},{43,551,34,20},{48,551,34,20},{53,551,34,20}};
-  if(dm1_modern_floor_armour_import(56)||dm1_modern_floor_armour_import(41))return 1;
+  static const struct { unsigned type,subtype;int graphic,w,h; } scans[]={
+   {6,4,507,74,24},{6,15,556,48,25},{6,18,528,74,24},{6,39,519,59,25},{6,44,519,59,25},
+   {6,49,519,59,25},{6,38,551,34,20},{6,43,551,34,20},{6,48,551,34,20},{6,53,551,34,20},
+   {6,33,518,59,21},{6,35,518,59,21},{6,37,518,59,21},{6,56,580,48,28},{10,1,505,40,13},
+   {10,29,526,19,13},{10,30,527,27,10},{10,31,524,27,16},{10,35,504,32,11}};
+  if(dm1_modern_floor_scan_import(THING_TYPE_JUNK,32)||dm1_modern_floor_scan_import(THING_TYPE_ARMOUR,41))return 1;
   for(unsigned n=0;n<sizeof(scans)/sizeof(scans[0]);n++)for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
-   unsigned v=scans[n].subtype;
-   const DM1ModernItemImport *scan=dm1_modern_floor_armour_import(v);
-   const DM1ModernItemImport *display=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v);
+   unsigned t=scans[n].type,v=scans[n].subtype;
+   const DM1ModernItemImport *scan=dm1_modern_floor_scan_import(t,v);
+   const DM1ModernItemImport *display=dm1_modern_item_import_checked(t,v);
    M11_Dm1FloorItemHostPresentationReceipt r={0};
    Dm1ModernPrimitive p={0};
-   if(!scan||!display||scan==display||!dm1_modern_item_import_valid(scan))return 1;
+   if(!scan||scan==display||!dm1_modern_item_import_valid(scan))return 1;
    r.graphicsId=scans[n].graphic;r.assetWidth=scans[n].w;r.assetHeight=scans[n].h;
    r.sourceMirrored=mirror;r.sourceZone=2500;
    p.width=(float)r.assetWidth;p.height=(float)r.assetHeight;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+   dm1_modern_bind_floor_mesh(&p,&r,t,v,d);
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
       p.sourceItemDisplayTilt!=DM1_MODERN_SCAN_FLOOR_TILT||
       dm1_modern_item_pose(&p)!=scan||dm1_modern_item_drawn_pose(&p)!=scan)return 1;
    r.sourceZone=2900;
    p.width=(float)r.assetWidth;p.height=(float)r.assetHeight;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
-   if(p.sourceItemDisplayTilt||dm1_modern_item_pose(&p)!=display)return 1;
+   dm1_modern_bind_floor_mesh(&p,&r,t,v,d);
+   if(p.sourceItemDisplayTilt||(p.sourceItemMesh&&dm1_modern_item_pose(&p)!=display))return 1;
   }
  }
  /* G522 is shared with capes and trousers. Only C06 row 16

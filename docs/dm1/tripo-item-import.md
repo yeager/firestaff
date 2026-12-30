@@ -557,7 +557,7 @@ files are not in Git.
 
 ## Textured floor armour
 
-The same tool places armour from its `ARMOUR` table. Each entry turns the
+The same tool places armour from its `POSED` table. Each entry turns the
 model with a yaw, pitch and roll, scales the turned axes and moves it onto
 the native graphic. A pair of boots uses one boot of the source twice, in the
 two poses of the graphic. The tool also casts rays from each vertex and
@@ -577,3 +577,23 @@ python3 tools/import_dm1_weapon_glb.py torso-plate-plain.glb 519 src/engine/dm1_
 The overlap for G556 leaves out the cast shadow of the native graphic. Tripo
 made these models with HD v3.5 from rendered reference pictures, one attempt
 each. Claude Opus 5.6 fitted and reviewed them. The GLB files are not in Git.
+
+## Textured floor food, waterskin and mail
+
+The same table holds more objects from Tripo, made the same way. `arch` bends
+a straight model along its length, and `tone` corrects its colours without
+touching grey metal and rope.
+
+| Graphic | Object | Source triangles | Plain GLB SHA256 | Outline overlap |
+| --- | --- | ---: | --- | ---: |
+| G504 | Drumstick | 49,936 | `bd6879ba0526bac09caecdd6fbf1468afd0bd180ba73213035f7d63f1f40a592` | 88% |
+| G505 | Waterskin | 49,402 | `c384f543643bb5986cf4c9a459091235e27f8d292249d8cacb88c74c1c8089d3` | 77% |
+| G518 | Folded mail | 49,680 | `c13152e4548d806fabc938c0e961df8fa8fc60235d5908d90d0e52e4cb01bdc5` | 82% |
+| G524 | Bread | 49,056 | `0e213f67c70e795f975bf4a956df2a3ac3268c54e3d1b2b8bce18762d8bbcd2c` | 95% |
+| G526 | Apple | 49,226 | `552c36a578df474d62390a2e752dc72c4660f0dc845b962c1b9148c1f464f87b` | 94% |
+| G527 | Corn | 49,498 | `903b5cc7c7600ddbf437c0c253c8a9d9dc6f725c763172a21085eaf1b8158d3b` | 72% |
+| G580 | Boots of Speed | 49,734 | `678693a112d24caddc7e56b065357a7eb674bfa088d27cfa1d9ba7dc0b9269ec` | 86% |
+
+The overlap leaves out the cast shadows of the native graphics. It was measured
+on a 1,500-triangle version during fitting. Claude Opus 5.6 fitted and reviewed
+the models. The cheese for G525 was rejected after review.

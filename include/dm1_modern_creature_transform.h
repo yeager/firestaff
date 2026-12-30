@@ -1129,6 +1129,11 @@ static inline void dm1_creature_surface_color(
         p->sourceItemNeutralLoss && p->sourceItemType == THING_TYPE_ARMOUR &&
         p->sourceItemSubtype == 56 && rest->material < 2) {
         float gain = 1.0f - p->sourceItemNeutralLoss / 255.0f;
+        /* The scanned pair has one material. Its gold trim is saturated. */
+        float high = fmaxf(color[0], fmaxf(color[1], color[2]));
+        float low = fminf(color[0], fminf(color[1], color[2]));
+        if (p->sourceItemDisplayTilt == DM1_MODERN_SCAN_FLOOR_TILT && low < 0.6f * high)
+            gain = 1.0f;
         for (int k = 0; k < 3; k++) color[k] *= gain;
     }
     /* The black gap below the G613 sockets opens one row taller in

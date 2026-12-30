@@ -151,13 +151,13 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
         return p->materialId==12&&p->sourceVisibility.rgba8?dm1_modern_wall_ring_import():NULL;
     if(p->sourceItemGreavesFloor)
         return p->sourceItemType==THING_TYPE_ARMOUR?dm1_modern_floor_greaves_import(p->sourceItemSubtype):NULL;
+    if(p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT)
+        return dm1_modern_floor_scan_import(p->sourceItemType,p->sourceItemSubtype);
     /* Icons 122-124, 129-134 and 136 keep their original tilted display models. */
     if(p->sourceItemType==THING_TYPE_JUNK&&p->sourceItemDisplayTilt&&
        ((p->sourceItemSubtype>=26&&p->sourceItemSubtype<=28)||
         (p->sourceItemSubtype>=39&&p->sourceItemSubtype<=45)))
         return dm1_modern_item_import_checked(THING_TYPE_JUNK,p->sourceItemSubtype);
-    if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT)
-        return dm1_modern_floor_armour_import(p->sourceItemSubtype);
     /* Only the verified G554 floor pose includes the loose ties. */
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==3&&
        p->sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT)
@@ -173,8 +173,8 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
 const DM1ModernItemImport *dm1_modern_item_drawn_pose(const Dm1ModernPrimitive *p)
 {
     const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
-    if(!asset||p->sourceWallRing||(p->sourceItemType==THING_TYPE_ARMOUR&&
-       p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT))return asset;
+    if(!asset||p->sourceWallRing||
+       p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT)return asset;
     int floor=p->sourceItemGreavesFloor||(p->sourceItemType==THING_TYPE_JUNK&&
         asset!=dm1_modern_item_import_checked(p->sourceItemType,p->sourceItemSubtype));
     return dm1_modern_worn_item(p->sourceItemType,p->sourceItemSubtype,floor,asset);

@@ -1734,7 +1734,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "5054 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1742,23 +1742,23 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "3/3 pose lookups matched. 3/3 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "4/4 pose lookups matched. 4/4 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/32 floor, 6/33 floor, 6/54 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/32 floor, 6/33 floor, 6/37 floor, 6/54 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 10,
-        "evidence": "Cuff openings, seams and compressed folds."
+        "score": 12,
+        "evidence": "Rolled mail with visible ring rows and a creased linen band."
       },
       "reference": {
-        "score": 9,
-        "evidence": "PC34 G518, base icon 91. Pale folded silhouette reads, leg separation is weak."
+        "score": 12,
+        "evidence": "PC34 G518. White cloth over grey mail at both ends, as in the graphic. The loose sleeve at the upper right is missing. The fitted outline overlaps the native graphic by 82% (intersection over union)."
       },
       "photorealism": {
-        "score": 4,
-        "evidence": "Large folds look soft but no individual links resolve."
+        "score": 8,
+        "evidence": "The cloth creases read well. Some rings are fused and the band is very clean. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
       }
     },
     "geometry_owner": "object-06-33-floor"
@@ -1806,7 +1806,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "5054 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -1821,55 +1821,19 @@
         "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/34 floor, 6/35 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 10,
-        "evidence": "Light folds, dark seams and hollow cuffs."
+        "score": 12,
+        "evidence": "Rolled mail with visible ring rows and a creased linen band."
       },
       "reference": {
-        "score": 9,
-        "evidence": "PC34 G518, base icon 92. Silver floor folds agree, checked legs are indistinct."
+        "score": 11,
+        "evidence": "PC34 G518. Same graphic and model as the plain mail, only lighter. The fitted outline overlaps the native graphic by 82% (intersection over union)."
       },
       "photorealism": {
-        "score": 4,
-        "evidence": "Soft modelling lacks linked metal texture."
+        "score": 8,
+        "evidence": "The cloth creases read well. Some rings are fused. Compared with the plain mail by its colour gain only."
       }
     },
-    "geometry_owner": "object-06-33-floor"
-  },
-  {
-    "id": "object-06-37-floor",
-    "name": "Hosen",
-    "kind": "object",
-    "criteria": {
-      "geometry": {
-        "score": 12,
-        "evidence": "3592 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
-      },
-      "materials": {
-        "score": 9,
-        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
-      },
-      "motion": {
-        "score": 8,
-        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
-      },
-      "source": {
-        "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G518 for Thing bindings 6/37 floor. Authoring inputs were not rebuilt."
-      },
-      "detail": {
-        "score": 12,
-        "evidence": "Three views show recessed cuff mouths, bound rims, gathered ankles and seams crossing both toes."
-      },
-      "reference": {
-        "score": 9,
-        "evidence": "PC34 G518, icon 115. The two feet turn outward and CPU ring relief suggests the checked silver. The side view hides most of the second stocking."
-      },
-      "photorealism": {
-        "score": 5,
-        "evidence": "A continuous drape connects toes to cuffs. The ridges still look angular and the dark cuff interiors end shallowly."
-      }
-    },
-    "geometry_owner": "object-06-37-floor"
+    "geometry_owner": "object-06-35-floor"
   },
   {
     "id": "object-06-38-display",
@@ -2426,11 +2390,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G580 for Thing bindings 6/56 display, 6/56 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G580 for Thing bindings 6/56 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 11,
@@ -2446,6 +2410,42 @@
       }
     },
     "geometry_owner": "object-06-15-display"
+  },
+  {
+    "id": "object-06-56-floor",
+    "name": "Boots of Speed, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G580 for Thing bindings 6/56 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "White upper with creases, gold cuff and trim, and a brown sole."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G580. The pair stands side by side with toes to the lower right and gold trim, as in the graphic. The shafts lean more than in the graphic. The fitted outline overlaps the native graphic by 86% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 8,
+        "evidence": "Leather and hollow shafts read as real. The two boots are copies of one model. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+      }
+    },
+    "geometry_owner": "object-06-56-floor"
   },
   {
     "id": "object-06-57-display",
@@ -2822,11 +2822,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G505 for Thing bindings 10/1 display, 10/1 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G505 for Thing bindings 10/1 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 12,
@@ -2842,6 +2842,42 @@
       }
     },
     "geometry_owner": "object-10-01-display"
+  },
+  {
+    "id": "object-10-01-floor",
+    "name": "Waterskin, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G505 for Thing bindings 10/1 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Stitched seam, tied neck, two rope loops and a metal cap."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G505. Bent neck to the lower right, grey cap and dark loops at both ends match the graphic. The fitted outline overlaps the brown and grey pixels by 77% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 10,
+        "evidence": "Seam, ropes and uneven leather read as real at game size. The leather is slightly smooth. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-01-floor"
   },
   {
     "id": "object-10-02-display",
@@ -3326,11 +3362,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G526 for Thing bindings 10/29 display, 10/29 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G526 for Thing bindings 10/29 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 10,
@@ -3348,6 +3384,42 @@
     "geometry_owner": "object-10-29-display"
   },
   {
+    "id": "object-10-29-floor",
+    "name": "Apple, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G526 for Thing bindings 10/29 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Stem, leaf and an orange blush. The skin streaks were lost."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G526. Round red apple with a stem in a dip. The fitted outline overlaps the native graphic by 94% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 8,
+        "evidence": "A believable matte apple, but the skin is too even close up. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-29-floor"
+  },
+  {
     "id": "object-10-30-display",
     "name": "Corn",
     "kind": "object",
@@ -3362,11 +3434,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G527 for Thing bindings 10/30 display, 10/30 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G527 for Thing bindings 10/30 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 11,
@@ -3384,6 +3456,42 @@
     "geometry_owner": "object-10-30-display"
   },
   {
+    "id": "object-10-30-floor",
+    "name": "Corn, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G527 for Thing bindings 10/30 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Separate kernels in rows and an open green husk."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G527. Tip to the upper left and husk to the lower right match the graphic. The husk leaves are thinner. The fitted outline overlaps the native graphic by 72% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 9,
+        "evidence": "Kernels and husk read as real at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-30-floor"
+  },
+  {
     "id": "object-10-31-display",
     "name": "Bread",
     "kind": "object",
@@ -3398,11 +3506,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G524 for Thing bindings 10/31 display, 10/31 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G524 for Thing bindings 10/31 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 11,
@@ -3418,6 +3526,42 @@
       }
     },
     "geometry_owner": "object-10-31-display"
+  },
+  {
+    "id": "object-10-31-floor",
+    "name": "Bread, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G524 for Thing bindings 10/31 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 11,
+        "evidence": "Cracked crust with raised ridges and flour."
+      },
+      "reference": {
+        "score": 12,
+        "evidence": "PC34 G524. A square loaf seen from the same corner. The flour spots are broader. The fitted outline overlaps the native graphic by 95% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 8,
+        "evidence": "The crust reads as baked bread. The grain of the crumb is lost close up. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-31-floor"
   },
   {
     "id": "object-10-32-display",
@@ -3542,11 +3686,11 @@
       },
       "motion": {
         "score": 8,
-        "evidence": "2/2 pose lookups matched. 2/2 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
       },
       "source": {
         "score": 8,
-        "evidence": "PC34 G0237/G0209 matches G504 for Thing bindings 10/35 display, 10/35 floor. Authoring inputs were not rebuilt."
+        "evidence": "PC34 G0237/G0209 matches G504 for Thing bindings 10/35 display. Authoring inputs were not rebuilt."
       },
       "detail": {
         "score": 10,
@@ -3562,6 +3706,42 @@
       }
     },
     "geometry_owner": "object-10-35-display"
+  },
+  {
+    "id": "object-10-35-floor",
+    "name": "Drumstick, floor",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G504 for Thing bindings 10/35 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 12,
+        "evidence": "Roasted skin with dark spots and a knobbed bone."
+      },
+      "reference": {
+        "score": 13,
+        "evidence": "PC34 G504. Bone to the lower left and meat to the upper right match the graphic. The fitted outline overlaps the native graphic by 88% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 9,
+        "evidence": "Skin and bone read as real at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+      }
+    },
+    "geometry_owner": "object-10-35-floor"
   },
   {
     "id": "object-10-36-display",
