@@ -31,7 +31,7 @@ int main(void)
     if (M11_GameView_HandlePointerButton(view, 100, 143,
             DM1_V1_MOUSE_MASK_RIGHT_PC34) != M11_GAME_INPUT_IGNORED ||
         !view->csbFmtownsResumeDialogActive) goto done;
-    if (M11_GameView_HandlePointerButton(view, 63, 143,
+    if (M11_GameView_HandlePointerButton(view, 62, 143,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
         !view->csbFmtownsResumeDialogActive) goto done;
     if (M11_GameView_HandlePointerButton(view, 100, 143,
