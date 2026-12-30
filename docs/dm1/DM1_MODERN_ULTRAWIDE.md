@@ -15,7 +15,8 @@ texts, mirrors, spells, explosions, thrown things, floor ornaments,
 the magic footprints (F0108), teleporter fields, stairs and objects in
 alcoves. They leave out items without a Modern model. Doors show their own D1
 panel at the height or width of their state, and their button on the right jamb
-(F0110). In the lanes to the left the near wall hides that jamb. The source has no
+(F0110). A creature or an item hides the field or the bars behind it, and the
+bars stand in front of what is behind them. In the lanes to the left the near wall hides that jamb. The source has no
 image beyond the 224-pixel viewport, so none of this can be compared with
 an original frame.
 

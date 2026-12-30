@@ -21,6 +21,16 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const uint8_t (*pages)[224*136],
     const uint8_t (*palette)[3],uint16_t *linear,float gain);
 
+/* The part of the view that a creature or an item can cover, in source pixels,
+ * and its distance from the camera in squares. */
+typedef struct { float left,right,top,bottom,depth; } Dm1ModernSideThing;
+
+/* Note how far away the creature or item in each pixel is, in sixteenths of a
+ * square, or 0 where there is none. Out has one value per pixel of the view.
+ * The alpha channel must still hold the materials. Call it before the doors. */
+void dm1_modern_side_things_note(uint8_t *out,const uint8_t *rgba,int scale,
+    int first,int last,const Dm1ModernSideThing *things,int count);
+
 /* How a door stands. Closed is 0.25 for each quarter, or 1. */
 typedef struct { float closed; uint8_t vertical,seeThrough,button; } Dm1ModernSideDoor;
 
@@ -30,11 +40,12 @@ enum { DM1_MODERN_BUTTON_X=120, DM1_MODERN_BUTTON_W=16, DM1_MODERN_BUTTON_H=19 }
 /* Paint door panels (F0111) in the same way. Along runs over the door square,
  * and each page holds a panel as 88 rows of 96 pixels. Solid panels cover the
  * leaf that is already drawn. A grate or a hole lets the view behind through.
- * A button goes on the right jamb, whether the door is open or not. */
+ * A button goes on the right jamb, whether the door is open or not. Things
+ * may hold the noted distances. The bars then cover what stands behind them. */
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
-    uint16_t *linear,float gain);
+    uint16_t *linear,float gain,const uint8_t *things);
 
 /* The squares with a floor ornament. Page is an index, or -1. Side 0 is the
  * lane of the party and forward 0 its own square. */
@@ -53,9 +64,10 @@ void dm1_modern_side_floor_draw(uint8_t *rgba,int scale,int first,int last,
     uint16_t *linear,float gain);
 
 /* Draw teleporter fields (F0113) into columns first to last - 1. Columns
- * hold the place where each ray enters the field. Page -1 has none. */
+ * hold the place where each ray enters the field. Page -1 has none. Things may
+ * hold the noted distances. What stands nearer than the field hides it. */
 void dm1_modern_side_field_draw(uint8_t *rgba,int scale,int first,int last,
-    const Dm1ModernSideColumn *columns,float seconds);
+    const Dm1ModernSideColumn *columns,float seconds,const uint8_t *things);
 
 /* Write one color of the 8-bit view into the half float view. */
 void dm1_modern_side_linear(uint16_t *out,const uint8_t *rgba,float gain);

@@ -10,7 +10,7 @@
 enum { WIDTH=712, HEIGHT=200, VIEW_Y=33, PAGE_W=224, PAGE_H=136,
        CELL=4, GRID_W=WIDTH/CELL, GRID_H=HEIGHT/CELL };
 /* The material numbers of stone in the alpha channel. */
-enum { WALL=0, FLOOR=1, LEAF=2 };
+enum { WALL=0, FLOOR=1, LEAF=2, CEILING=7 };
 #define WALL_DEPTH 1.8125f
 #define HORIZON 37.1f
 
@@ -60,12 +60,17 @@ static Sample sample(const uint8_t *page,const float (*color)[3],const float *br
     return s;
 }
 
-/* The light of the stone in coarse cells, without its joints and grain. */
+/* The opening that door_geometry in dm1_modern_gl.c leaves. */
+static const float DOOR_JAMB=0.12f,DOOR_TOP=0.04f,DOOR_WIDTH=0.76f,DOOR_HEIGHT=0.96f;
+
+/* The light of the stone in coarse cells, without its joints and grain. With
+ * doors set, stone that shows through the opening of a door is left out: it
+ * lies further away, in another light. */
 static float level[GRID_H][GRID_W];
 static int left,right;
 
 static int light_of_stone(const uint8_t *rgba,int scale,int first,int last,
-    const Dm1ModernSideColumn *columns,int tag)
+    const Dm1ModernSideColumn *columns,int tag,int doors)
 {
     static uint8_t used[GRID_W];
     const int cell=CELL*scale,step=scale>2?scale/2:1;
@@ -84,7 +89,10 @@ static int light_of_stone(const uint8_t *rgba,int scale,int first,int last,
         for(int gy=0;gy<GRID_H;gy++){
             float sum=0.0f;
             int count=0;
-            for(int y=0;y<cell;y+=step)for(int x=0;x<cell;x+=step){
+            for(int x=0;x<cell;x+=step)for(int y=0;y<cell;y+=step){
+                const Dm1ModernSideColumn *column=&columns[gx*cell+x];
+                if(doors && column->page>=0 && column->along>DOOR_JAMB &&
+                   column->along<DOOR_JAMB+DOOR_WIDTH)break;
                 const uint8_t *p=rgba+((size_t)(gy*cell+y)*WIDTH*scale+gx*cell+x)*4u;
                 if(p[3]!=tag)continue;
                 sum+=0.2126f*p[0]+0.7152f*p[1]+0.0722f*p[2];
@@ -149,7 +157,7 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
         if(i>=16 && bright[i]>most)most=bright[i];
     }
     for(int i=0;i<32;i++)bright[i]/=most;
-    if(!light_of_stone(rgba,scale,first,last,columns,WALL))return;
+    if(!light_of_stone(rgba,scale,first,last,columns,WALL,0))return;
     for(int x=first;x<last;x++){
         const Dm1ModernSideColumn *column=&columns[x];
         if(column->page<0 || !(column->depth>0.1f))continue;
@@ -228,23 +236,65 @@ static void button_column(uint8_t *rgba,int scale,int x,float jamb,float high,fl
     }
 }
 
+/* Sixteenths of a square. */
+static int distance_code(float depth)
+{
+    return depth<=0.0625f?1:depth>=15.9f?255:(int)(depth*16.0f+0.5f);
+}
+
+void dm1_modern_side_things_note(uint8_t *out,const uint8_t *rgba,int scale,
+    int first,int last,const Dm1ModernSideThing *things,int count)
+{
+    if(!out || !rgba || !things || scale<1 || first<0 || last>WIDTH*scale || first>=last)return;
+    for(int y=0;y<HEIGHT*scale;y++)
+        memset(out+(size_t)y*WIDTH*scale+first,0,(size_t)(last-first));
+    for(int i=0;i<count;i++){
+        const Dm1ModernSideThing *thing=&things[i];
+        const int code=distance_code(thing->depth);
+        int left=(int)floorf(fmaxf(thing->left,0.0f)*scale);
+        int right=(int)ceilf(fminf(thing->right,WIDTH)*scale);
+        const int top=(int)floorf(fmaxf(thing->top,0.0f)*scale);
+        const int bottom=(int)ceilf(fminf(thing->bottom,HEIGHT)*scale);
+        if(left<first)left=first;
+        if(right>last)right=last;
+        for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
+            const size_t at=(size_t)y*WIDTH*scale+x;
+            const int material=rgba[at*4u+3u];
+            if(material>LEAF && material!=CEILING && (!out[at] || out[at]>code))
+                out[at]=(uint8_t)code;
+        }
+    }
+}
+
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
-    uint16_t *linear,float gain)
+    uint16_t *linear,float gain,const uint8_t *things)
 {
-    /* The opening that door_geometry in dm1_modern_gl.c leaves. */
-    static const float jamb=0.12f,top=0.04f,width=0.76f,height=0.96f;
-    float color[32][3],bright[32]={0};
+    const float jamb=DOOR_JAMB,top=DOOR_TOP,width=DOOR_WIDTH,height=DOOR_HEIGHT;
+    /* Steel and painted wood look darker beside the stone than their colors
+     * do. The middle view shows brown as the same red wood. */
+    static const float steel=0.70f,paint=0.80f,wood[3]={1.27f,0.65f,0.34f};
+    float color[32][3],grate[32][3],panel[32][3],bright[32]={0};
     if(!rgba || !columns || !doors || !pages || !palette || scale<1 || first<0 ||
        last>WIDTH*scale || first>=last)return;
-    for(int i=0;i<32;i++)for(int c=0;c<3;c++)color[i][c]=palette[i][c];
-    if(!light_of_stone(rgba,scale,first,last,columns,WALL))return;
+    for(int i=0;i<32;i++){
+        const uint8_t *p=palette[i];
+        const float luma=0.30f*p[0]+0.59f*p[1]+0.11f*p[2];
+        const int brown=p[0]*2>=p[1]*3 && p[0]*2>=p[2]*3 && p[1]*4>=p[0];
+        for(int c=0;c<3;c++){
+            color[i][c]=p[c];
+            grate[i][c]=steel*p[c];
+            panel[i][c]=brown?luma*wood[c]:paint*p[c];
+        }
+    }
+    if(!light_of_stone(rgba,scale,first,last,columns,WALL,1))return;
     for(int x=first;x<last;x++){
         const Dm1ModernSideColumn *column=&columns[x];
         if(column->page<0 || !(column->depth>0.1f))continue;
         const Dm1ModernSideDoor *door=&doors[column->page];
         const uint8_t *page=pages[column->page];
+        const float (*tone)[3]=(const float (*)[3])(door->seeThrough?grate:panel);
         const float gone=1.0f-door->closed;
         float u=(column->along-jamb)/width,bottom=1.0f;
         /* One square is 111 lines high at the depth of the wall ahead. */
@@ -264,20 +314,21 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         for(int y=from;y<to;y++){
             const size_t at=(size_t)y*WIDTH*scale+x;
             uint8_t *out=rgba+at*4u;
-            if(out[3]!=LEAF && !(door->seeThrough && out[3]<=LEAF))continue;
+            if(out[3]!=LEAF && !(door->seeThrough && (out[3]<=LEAF || out[3]==CEILING ||
+               (things && things[at]>distance_code(column->depth)))))continue;
             const float v=((y+0.5f)/scale-high)/lines;
             if(v<0.0f || v>=bottom)continue;
             const float px=u*96.0f,py=(door->vertical?v+gone:v)*88.0f;
             /* Four taps soften the pixel steps of the panel. */
             Sample s={0};
             for(int i=0;i<4;i++){
-                const Sample tap=sample(page,color,bright,px+(i&1?0.55f:-0.55f),py+(i&2?0.55f:-0.55f));
+                const Sample tap=sample(page,tone,bright,px+(i&1?0.55f:-0.55f),py+(i&2?0.55f:-0.55f));
                 s.cover+=0.25f*tap.cover;
                 for(int c=0;c<3;c++)s.color[c]+=0.25f*tap.color[c];
             }
             const float cover=ramp(0.25f,0.75f,s.cover);
             if(cover<=0.0f)continue;
-            const float above=sample(page,color,bright,px-0.8f,py-0.9f).cover;
+            const float above=sample(page,tone,bright,px-0.8f,py-0.9f).cover;
             const float relief=1.0f+0.28f*(1.0f-ramp(0.2f,0.9f,above));
             const float light=0.85f*light_at(x,y,scale);
             for(int c=0;c<3;c++){
@@ -300,7 +351,7 @@ void dm1_modern_side_floor_draw(uint8_t *rgba,int scale,int first,int last,
     if(!rgba || !columns || !floor || !pages || !palette || scale<1 || first<0 ||
        last>WIDTH*scale || first>=last || !(floor->focal>0.0f))return;
     for(int i=0;i<32;i++)for(int c=0;c<3;c++)color[i][c]=palette[i][c];
-    if(!light_of_stone(rgba,scale,first,last,columns,FLOOR))return;
+    if(!light_of_stone(rgba,scale,first,last,columns,FLOOR,0))return;
     for(int y=(int)((VIEW_Y+HORIZON+8.0f)*scale);y<HEIGHT*scale;y++){
         const float depth=drop/((y+0.5f)/scale-VIEW_Y-HORIZON);
         const int forward=(int)floorf(depth-floor->back+0.5f);
@@ -360,7 +411,7 @@ static void spark(int iu,int iv,float u,float v,int layer,float seconds,float ad
 }
 
 void dm1_modern_side_field_draw(uint8_t *rgba,int scale,int first,int last,
-    const Dm1ModernSideColumn *columns,float seconds)
+    const Dm1ModernSideColumn *columns,float seconds,const uint8_t *things)
 {
     /* Two layers of cells of 6 pixels of the wall ahead. One has its rows and
      * one its columns moved, so that no grid shows. */
@@ -376,8 +427,11 @@ void dm1_modern_side_field_draw(uint8_t *rgba,int scale,int first,int last,
         int bottom=(int)((VIEW_Y+HORIZON+(120.0f-HORIZON)/ratio)*scale)+1;
         if(top<0)top=0;
         if(bottom>HEIGHT*scale)bottom=HEIGHT*scale;
+        const int code=distance_code(column->depth);
         for(int y=top;y<bottom;y++){
-            uint8_t *out=rgba+((size_t)y*WIDTH*scale+x)*4u;
+            const size_t at=(size_t)y*WIDTH*scale+x;
+            uint8_t *out=rgba+at*4u;
+            if(things && things[at] && things[at]<code)continue;
             const float v=(((y+0.5f)/scale-VIEW_Y-HORIZON)*ratio+HORIZON-9.0f)/CELL_SIZE+1.0f;
             const int iv=(int)v;
             const float moved=u+(scatter(iv,1,layer)&255u)/256.0f,down=v+shift;

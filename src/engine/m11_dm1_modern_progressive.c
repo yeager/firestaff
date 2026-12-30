@@ -1247,8 +1247,10 @@ static void lateral_fill_terrain(const M11_GameViewState *view,const Dm1ModernSc
     for(int x=0;x<map->width;x++)for(int z=0;z<map->height;z++){
         const unsigned char square=tiles[x*map->height+z];
         if(scene->carvedStone && (square&DUNGEON_SQUARE_MASK_TYPE)>>5==DUNGEON_ELEMENT_STAIRS){
-            workspace->solid[z][x]=1;
-            workspace->sourceClass[z][x]=0;
+            /* The party stands on the floor of its own flight. */
+            const int own=x==view->world.party.mapX && z==view->world.party.mapY;
+            workspace->solid[z][x]=!own;
+            workspace->sourceClass[z][x]=(uint8_t)own;
             continue;
         }
         if((square&DUNGEON_SQUARE_MASK_TYPE)>>5!=DUNGEON_ELEMENT_DOOR)continue;
@@ -1486,10 +1488,47 @@ static void modern_collect_rooms(const M11_GameViewState *view,Dm1ModernScene *s
     }
 }
 
+/* Note how far away the creatures and items of a finished band are. Returns
+ * the distances, or NULL when there are none. */
+static const uint8_t *lateral_note_things(const Dm1ModernCamera *camera,
+    const Dm1ModernScene *workspace,int scale,int outer,const uint8_t *rgba)
+{
+    static Dm1ModernSideThing thing[DM1_MODERN_PRIMITIVE_CAPACITY];
+    static uint8_t *note;
+    static size_t capacity;
+    const float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    const float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    const size_t bytes=(size_t)LATERAL_W*LATERAL_H*scale*scale;
+    const int width=LATERAL_W*scale,first=outer*scale;
+    const int last=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
+    int count=0;
+    for(int i=0;i<workspace->primitiveCount;i++){
+        const Dm1ModernPrimitive *p=&workspace->primitives[i];
+        const float dx=p->x-camera->x,dz=p->z-camera->z,depth=dx*fx+dz*fz;
+        if(depth<0.1f)continue;
+        const float unit=focal/depth,center=LATERAL_VIEW_CENTER+(dz*fx-dx*fz)*unit;
+        const float middle=VIEW_Y+0.5f*SOURCE_H-p->y*unit;
+        /* A pose may reach outside the picture of the original. */
+        const float wide=0.75f*p->width*unit,high=0.75f*p->height*unit;
+        thing[count++]=(Dm1ModernSideThing){center-wide,center+wide,middle-high,middle+high,
+                                            depth*STONE_FOCAL/focal};
+    }
+    if(!count || first>=last)return NULL;
+    if(bytes>capacity){
+        uint8_t *next=(uint8_t *)realloc(note,bytes);
+        if(!next)return NULL;
+        note=next;capacity=bytes;
+    }
+    memset(note,0,bytes);
+    dm1_modern_side_things_note(note,rgba,scale,first,last,thing,count);
+    dm1_modern_side_things_note(note,rgba,scale,width-last,width-first,thing,count);
+    return note;
+}
+
 /* Add the fittings to a finished band and make its pixels opaque. */
 static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const LateralFill *fill,const SideFaces *faces,
-    int scale,int outer,uint8_t *rgba,Dm1ModernHdrPlane *linear)
+    int scale,int outer,uint8_t *rgba,Dm1ModernHdrPlane *linear,const uint8_t *things)
 {
     static uint8_t pages[SIDE_FACES][SOURCE_W*SOURCE_H];
     static Dm1ModernSideColumn columns[LATERAL_W*DM1_LATERAL_GPU_MAX_SCALE];
@@ -1576,7 +1615,7 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
         for(int end=0;anyDoor && end<2;end++)
             dm1_modern_side_doors_draw(rgba,scale,end?width-last:first,end?width-first:last,
                 leaves,faces->leaf,(const uint8_t (*)[SOURCE_W*SOURCE_H])doorPages,
-                (const uint8_t (*)[3])palette,half,gain);
+                (const uint8_t (*)[3])palette,half,gain,things);
     }
     for(int y=0;y<LATERAL_H*scale;y++){
         uint8_t *row=rgba+(size_t)y*width*4u;
@@ -1588,7 +1627,7 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
  * Returns the copy, or NULL when there is nothing to add. */
 static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const LateralFill *fill,int scale,
-    const uint8_t *rgba)
+    const uint8_t *rgba,const uint8_t *things)
 {
     static M11_Dm1ModernEffects effects;
     static uint8_t *copy,colors[SOURCE_W*SOURCE_H][3],kinds[SOURCE_W*SOURCE_H];
@@ -1621,8 +1660,8 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
         }
         memcpy(copy,rgba,bytes);
         copied=1;
-        dm1_modern_side_field_draw(copy,scale,0,band,fields,seconds);
-        dm1_modern_side_field_draw(copy,scale,width-band,width,fields,seconds);
+        dm1_modern_side_field_draw(copy,scale,0,band,fields,seconds,things);
+        dm1_modern_side_field_draw(copy,scale,width-band,width,fields,seconds,things);
     }
     if(!view->world.projectiles.count && !view->world.explosions.count)return copied?copy:NULL;
     if(!M11_Render_CopyIndexedPaletteRgb8(palette))return copied?copy:NULL;
@@ -1692,6 +1731,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
     Dm1ModernCamera side;
     Dm1ModernPrimitive mesh[2]={0};
     static LateralFill fill;
+    static const uint8_t *things; /* Belongs to the cached picture. */
     int filled=lateral_fill_requested();
     if(filled?!lateral_fill_collect(view,scene,camera,&fill):
        !lateral_source_visible_at(view,camera,scale,mesh,scene,drawable))return -1;
@@ -1874,11 +1914,12 @@ static int lateral_queue_at(const M11_GameViewState *view,
                !dm1_modern_tonemap_rgba8(&frame,rgba,width*4,exposure))return 0;
             cpuRgb=frame.hdrRgb;
         }
+        things=marks?lateral_note_things(&side,&workspace,scale,outer,rgba):NULL;
         if(marks)lateral_draw_faces(view,scene,camera,&fill,&faces,scale,outer,rgba,
-                                    linear && linear->valid?linear:NULL);
+                                    linear && linear->valid?linear:NULL,things);
         cached=hash;valid=1;
     }
-    const uint8_t *shown=marks?lateral_draw_effects(view,scene,camera,&fill,scale,rgba):NULL;
+    const uint8_t *shown=marks?lateral_draw_effects(view,scene,camera,&fill,scale,rgba,things):NULL;
     if(shown){
         /* Effects move in every frame. HDR sides pause while they last. */
         const Uint64 now=SDL_GetTicksNS();
@@ -5113,6 +5154,21 @@ static unsigned fixture_depth(unsigned graphic)
     return graphic==122u?2u:graphic==125u?0u:1u;
 }
 
+/* A door in the lane beside the party, turned towards it and not open. */
+static int progressive_side_door(const M11_GameViewState *view,int forward,int side)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    const int map=view->world.party.mapIndex,direction=view->world.party.direction&3;
+    const struct DungeonMapDesc_Compat *desc=&view->world.dungeon->maps[map];
+    const int x=view->world.party.mapX+forward*dx[direction]+side*dx[(direction+1)&3];
+    const int y=view->world.party.mapY+forward*dy[direction]+side*dy[(direction+1)&3];
+    if(x<0 || y<0 || x>=desc->width || y>=desc->height)return 0;
+    const unsigned square=view->world.dungeon->tiles[map].squareData[x*desc->height+y];
+    /* DUNGEON.C F0172 shows a door from its side as a corridor. */
+    return (square&DUNGEON_SQUARE_MASK_TYPE)>>5==DUNGEON_ELEMENT_DOOR && (square&7u) &&
+        ((square&8u)!=0u)==((direction&1)==0);
+}
+
 /* Redraw stairs, floor pits, distant door frames and wooden doors as the
  * materials they show. The PC34 pixels keep the outline and the broad light
  * and dark. Their speckles and grain lines are pixel art and are removed.
@@ -5132,8 +5188,13 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
     unsigned doorDepth[SOURCE_W];
     for(int x=0;x<SOURCE_W;x++){
         doorDepth[x]=0;
-        for(int step=0;step<SOURCE_W && !doorDepth[x];step++)for(int side=-1;side<=1;side+=2){
-            int at=x+side*step;
+        /* The doors at D1L, D1R, D2L and D2R show no posts, only a lintel
+         * above the rows that are searched here. Use their panel zones. */
+        const int side=x<SOURCE_W/2?-1:1,edge=side<0?x:SOURCE_W-1-x;
+        if(edge<32 && progressive_side_door(view,1,side))doorDepth[x]=1u;
+        else if(edge<60 && progressive_side_door(view,2,side))doorDepth[x]=2u;
+        for(int step=0;step<SOURCE_W && !doorDepth[x];step++)for(int way=-1;way<=1;way+=2){
+            int at=x+way*step;
             if(at<0 || at>=SOURCE_W)continue;
             for(int y=30;y<100 && !doorDepth[x];y+=3){
                 unsigned g=graphic[y*SOURCE_W+at];
