@@ -230,6 +230,7 @@ int dm2_v1_ccm_message_loop(
     int flag = 0;
     int b1a;
     int v1e07eb = 0;
+    int given = 0;
 
     memset(&rc, 0, sizeof(rc));
     rc.gaf_return = -1;
@@ -338,23 +339,21 @@ int dm2_v1_ccm_message_loop(
                 return 0;
             }
         }
-        slot[0x17] = 0xff; /* c_ai.cpp:5406 */
-        /* DM2_14cd_062e (c_ai.cpp:5412): the byte@0x12 == 0xff head is
-         * bound (c_ai.cpp:2442-2445) and always returns 0, so the
-         * source's skip00262 path runs; the cfg reset (b_1a = -1,
-         * receipted cfg_reset) needs the table1d5f82 s_seven chain
-         * (c_ai.cpp:2447-2459), which stays unproven — fail closed. */
-        if (slot[0x12] != 0xffu) {
+        /* DM2_14cd_062e (c_ai.cpp:5412) only runs for a command that
+         * another owner gave through byte@0x17. */
+        else {
+            slot[0x17] = 0xff; /* c_ai.cpp:5406 */
             if (seven_cb) {
                 int seven_r = seven_cb(seven_ctx, slot, creature_type);
                 if (seven_r == 0) {
                     slot[0x1a] = 0xff; /* cfg reset: b_1a = -1 */
                     receipt->cfg_reset = 1;
                 }
-            } else {
+            } else if (slot[0x12] != 0xffu) {
                 receipt->s_seven_unbound = 1;
                 return 0;
             }
+            given = 1;
         }
         {
             int timing_proven = 0;
@@ -366,15 +365,15 @@ int dm2_v1_ccm_message_loop(
              * is table1d613a's 86 bytes. */
             timing = dm2_v1_ccm_dispatch_timing_flags((uint8_t)b1a,
                                                       &timing_proven);
-            if (!timing_proven) {
+            if (!timing_proven && b1a != -1) {
                 receipt->command_out_of_span = 1;
                 return 0;
             }
-            if ((timing & 0x04u) != 0u) {
+            if (timing_proven && given && (timing & 0x04u) != 0u) {
                 receipt->bitmap_state_reset = 1; /* v1e07d8 receipted */
             }
             /* c_ai.cpp:5437-5478: the mode 6/7 facing write. */
-            if (b1a >= 6) {
+            if (given && b1a >= 6) {
                 int dir = -1;
                 uint32_t facing =
                     ((uint32_t)rd16(rec + 0xe) << 6) >> 14;
@@ -511,7 +510,7 @@ int dm2_v1_ccm_message_loop(
                 if (rg3w < 0) {
                     rg3w += 0x100;
                 }
-                rg2w = 2 * (0xf - (int)(def->w16 & 0xfu));
+                rg2w = 2 * (0xf - (int)(def->w22 & 0xfu));
                 rg4w = rg2w / 4; /* 0x1837a7 != 0: signed div */
                 ++rg2w;
                 rg4w += (int)ccm_rand16(rng, (uint16_t)rg2w);
@@ -535,6 +534,12 @@ int dm2_v1_ccm_message_loop(
                     hr = 0;
                     receipt->ccm_handler_requeue_suppressed = 1;
                 }
+                /* The handler may have moved the creature to another map or
+                 * turned it into another kind. */
+                rec = dm2_v1_record_pool_address_mut(pool_set, record_handle);
+                if (!rec) return 0;
+                creature_type = rec[4];
+                mticks_map = (int16_t)((timer->ticks_and_map >> 24) & 0xffu);
                 receipt->ccm_handler_dispatched = 1;
                 receipt->ccm_handler_result = (int)hr;
                 /* c_creature.cpp:3186-3188: RG3L = RG1L when handler

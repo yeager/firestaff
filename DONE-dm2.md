@@ -16,6 +16,16 @@ with source only. Nothing was compared with the original executable.
 - Creatures keep thinking when no action fits, turn step by step, obey their
   own tile mask, attack at range, cast, steal, press door buttons and bash
   doors. They regenerate or decay by AIDefinition byte@3.
+- (DOS) Creatures choose goals and carry them out with the state machines of
+  the PC DOS version (`SKULLWIN/c_ai.cpp`, `c_1c9a.cpp`, tables from
+  `mdata.c`): they look for a way around obstacles, keep their distance, go
+  back to their post, flee from missiles, steal, pick things up, use walls and
+  ladders, trade, transform and summon. All 88 creature types ran for 1,200
+  ticks on four saved maps, which used 25 of the commands. Covered by
+  `test_dm2_v1_dos_creature_behaviour_real_media`: walking on after a tile
+  whose record chain is shared, stealing, and dying.
+- (DOS) A creature whose wounds are fatal dies through its own death command.
+  Before this it could stay at one hit point.
 - (DOS) Creature melee hurts and pushes the party. Creature spells and thrown
   items travel by tile quarters, hit champions, doors and walls, and explode
   or drop there. Attack counts and the push rule follow `skcrture.cpp`.

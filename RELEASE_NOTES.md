@@ -22,6 +22,8 @@
 - In DM1 Modern, torso plates, closed helmets, leather, suede and elven boots now lie on the floor in the same pose as the original graphics, as detailed 3D models.
 - In DM1 Modern, waterskins, bread, apples, corn, drumsticks, folded mail and the Boots of Speed on the floor are now detailed 3D models in the pose of the original graphics.
 
+- Dungeon Master II creatures now behave like in the PC DOS version. They find their way around obstacles, keep their distance, guard a place, dodge missiles and steal items you carry, and mortally wounded creatures no longer survive with one hit point.
+
 - Dungeon Master II gameplay now follows the original rules in many more places. Creatures turn, throw, cast, steal and get through doors, and their blows and missiles now hurt the party; wall traps shoot; torches burn down; pits and teleporters that open under you take effect; and spell costs, item teleporters, collisions and several wall mechanisms are corrected. The changes follow the reconstructed source. Combat, missiles and wall traps were also run in original DOS saved games, but not compared side by side with the original program.
 
 - DM1 and CSB Modern now draw the original HUD, inventory, text, icons and portraits with smooth edges up to 4K. The layout is unchanged. Disabled controls appear dimmed instead of dotted. Original mode is unchanged.

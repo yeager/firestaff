@@ -23,20 +23,28 @@ These rules were implemented from SKProject source. `DONE-dm2.md` lists which
 ones have also run in original DOS saves. No output has been compared with the
 original executable, so none of this establishes parity.
 
-- Creature thinking covers approach, melee, push, steal, thrown items,
-  spells, door buttons and door bashing. Still missing from
-  `CREATURE_THINK_09E2`: opening doors with Zo (AIDefinition word@16 bit
-  0x01) or a fireball (0x04), jumping pits (command 0x05), entering creature
-  teleporters, picking up and placing items (0x0C, 0x0D, 0x19, 0x1A,
-  0x29-0x2E), wall switches (0x2F-0x31), ladders (0x35-0x3A), transforming
-  (0x3B, 0x3C), exploding and summoning (0x3D-0x40), and the
-  `DECIDE_NEXT_XACT` handlers 56-91 (`SKWINSPX/src/v4/skcrture.cpp`).
+- Creature thinking follows the PC DOS state machines
+  (`dm2_v1_runtime_creature_mind.inc`). These commands have only been forced
+  on a saved creature with a sanitizer build, never seen to finish their job
+  in play: jumping (0x05), putting down, taking and trading items (0x0B-0x0D,
+  0x15, 0x16, 0x19, 0x29-0x2E), wall switches (0x2F-0x31), ladders
+  (0x35-0x3A), transforming (0x3B, 0x3C) and summoning (0x3E-0x40).
+- Creatures wounded by a blow do not cry out (AI flag 0x8000), input is not
+  locked for 0xA0 frames after the last enemy falls (`v1e0526`), a creature
+  that walks onto a floor plate does not trigger it, the cloud of a dying
+  creature is only recorded, and a creature standing on a pit that opens
+  under it takes no fall damage.
+- SKSAVE0-3 hold records of type 0 and 2 on plain floor tiles. Their pools
+  have no free slot, so each load recycles the same door or text record and
+  several tile chains end in it. A creature appended there is then listed on
+  all those tiles. Find out what the original loader does with these records
+  (`SKULLWIN/c_savegame.cpp` DM2_READ_RECORD_CHECKCODE).
 - Missiles do not trigger wall actuators or drop items into alcoves
   (`ATTACK_WALL`), push and pull spells (0x89, 0x8A) move nothing, items that
   hit a creature do not end up in its possession, multi-tile creatures are hit
   on their own tile only, and items do not land on static furniture.
 - Party spells against real doors, creatures opening doors, creatures falling
-  into pits, stealing and torch burning have not been run in an original level.
+  into pits and torch burning have not been run in an original level.
 - The second missile of a paired wall shooter loses w6 >> 12 energy per step
   as in `SKULLWIN/c_tim_proc.cpp:1810` and SPX v4 `skevent.cpp`.
   `SKWINDOS/dm2byg.cpp:2841` passes the direction instead. Settle this against

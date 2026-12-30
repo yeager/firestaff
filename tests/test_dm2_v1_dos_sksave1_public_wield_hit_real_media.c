@@ -93,8 +93,10 @@ int main(void)
     REQUIRE(dm2_v1_runtime_get_active_champion_index() == 0 &&
             dm2_v1_runtime_activate_action_hand(0, 0),
             "hero 0 hand admission");
-    /* Other creatures share the random stream, so a blow can miss. */
-    for (int attempt = 0; attempt < 50 && !wield.calculation_hit; ++attempt) {
+    /* Other creatures share the random stream, so a blow can miss or do no
+     * damage. */
+    for (int attempt = 0; attempt < 50 && wield.final_damage <= 0;
+         ++attempt) {
         memset(&attack, 0, sizeof(attack));
         memset(&wield, 0, sizeof(wield));
         REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(0, 0, &xp_before) &&
