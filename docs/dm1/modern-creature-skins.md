@@ -64,6 +64,10 @@ strikes, not only those with an attack graphic. The Wizard Eye, Ghost,
 Couatl and Giant Wasp fly, so their row sets the distance instead of their
 lowest point. A body covers the wall fittings and floor marks behind it.
 
+The Red Dragon and the Magenta Worm are longer than a square. From the side
+they slide away from the walls and are drawn a little shorter. Two worms in
+one square then lie at different depths.
+
 ## Fire and plasma
 
 The Black Flame and the Materializer have no solid surface. In stone rooms

@@ -30,6 +30,7 @@ typedef struct DM1ModernCreatureSculpt {
     float *frames;
     unsigned vertexCount, indexCount, jointCount, walkFrames, strikeFrames;
     float span;
+    float back, front; /* Reach along z over the walk and the blow. */
     float frame; /* PC34 graphic width in pixels, 0 keeps the sprite size. */
 } DM1ModernCreatureSculpt;
 

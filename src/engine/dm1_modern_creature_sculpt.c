@@ -69,6 +69,21 @@ static int decode(DM1ModernCreatureSculpt *s,const uint8_t *p,size_t size){
  return 1;
 }
 
+static int measure(DM1ModernCreatureSculpt *s){
+ enum { STEPS=8 };
+ float (*pose)[6]=malloc((size_t)s->vertexCount*sizeof(*pose));
+ int ok=pose!=NULL;
+ s->back=s->front=0.0f;
+ for(int i=0;ok&&i<=STEPS;i++){
+  ok=dm1_modern_creature_sculpt_pose(s,6.28318530718f*(float)i/STEPS,i==STEPS?1.0f:0.0f,pose);
+  for(unsigned k=0;ok&&k<s->vertexCount;k++){
+   s->back=fminf(s->back,pose[k][2]);s->front=fmaxf(s->front,pose[k][2]);
+  }
+ }
+ free(pose);
+ return ok;
+}
+
 int dm1_modern_creature_sculpt_load(int type,DM1ModernCreatureSculpt *s){
  char directory[2048],path[2100];
  uint8_t *bytes=NULL;
@@ -82,7 +97,7 @@ int dm1_modern_creature_sculpt_load(int type,DM1ModernCreatureSculpt *s){
  if(!file)return 0;
  if(!fseek(file,0,SEEK_END)&&(size=ftell(file))>0&&size<(16<<20)&&!fseek(file,0,SEEK_SET)&&
     (bytes=malloc((size_t)size))!=NULL&&fread(bytes,1,(size_t)size,file)==(size_t)size)
-  ok=decode(s,bytes,(size_t)size);
+  ok=decode(s,bytes,(size_t)size)&&measure(s);
  free(bytes);fclose(file);
  if(!ok)dm1_modern_creature_sculpt_free(s);
  return ok;

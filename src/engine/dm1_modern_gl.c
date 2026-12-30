@@ -2573,6 +2573,35 @@ static void stand_on_stone(const Dm1ModernCamera *camera,float frame,Dm1ModernPr
  p->previousY=along*foot+0.5f*p->previousCreatureHeight;
 }
 
+/* A long body seen from the side can be longer than its square. Slide it off
+ * the side walls of the stone camera, and shorten it when it still does not
+ * fit. Two of them then lie beside each other, one nearer than the other.
+ * The model's z becomes fit[0]*z+fit[1]. */
+static void keep_off_walls(const Dm1ModernCamera *camera,const DM1ModernCreatureSculpt *body,
+                           Dm1ModernPrimitive *p,float square,float fit[2]){
+ static const float ahead[4][2]={{0,-1},{1,0},{0,1},{-1,0}};
+ const float *way=ahead[p->sourceCreatureFacing&3u],scale=p->width*body->span;
+ const float ch=cosf(camera->yawRadians),sh=sinf(camera->yawRadians);
+ const float side=(p->z-camera->z)*ch-(p->x-camera->x)*sh,sign=way[1]*ch-way[0]*sh;
+ const float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);
+ float back=scale*body->back,front=scale*body->front,length=front-back,low,high,room;
+ float depth=(p->x-camera->x)*ch+(p->z-camera->z)*sh;
+ if(fabsf(sign)<0.7f||!(depth>0.05f)||!(length>0.0f))return;
+ /* Cells across at this depth in the stone camera, in units of this one. */
+ room=290.0f*depth/(focal*(depth+0.9125f));
+ if(length>0.7f*room){
+  const float lane=0.7f*(square-side/room);
+  p->x+=lane*ch;p->z+=lane*sh;p->previousX+=lane*ch;p->previousZ+=lane*sh;
+  depth+=lane;room=290.0f*depth/(focal*(depth+0.9125f));
+ }
+ low=(square-0.45f)*room-side;
+ high=(square+0.45f)*room-side;
+ if(sign<0.0f){float swap=low;low=-high;high=-swap;}
+ if(length>high-low)fit[0]=fmaxf(0.6f,(high-low)/length);
+ back*=fit[0];front*=fit[0];
+ fit[1]=(back<low?low-back:front>high?high-front:0.0f)/scale;
+}
+
 /* Undo the fits that the shared meshes need. The body has one size for every
  * view and strikes with the live group. */
 static void take_body(float frame,Dm1ModernPrimitive *p){
@@ -2589,8 +2618,13 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
                          VertexList *list,const DM1ModernCreatureSculpt *body,int skin){
  Dm1ModernPrimitive placed=*p;
  take_body(body->frame,&placed);
- if(stone_maps_active(state,scene)&&!stone_side_view(state,scene))
+ float fit[2]={1.0f,0.0f};
+ if(stone_maps_active(state,scene)&&!stone_side_view(state,scene)){
+  const float square=roundf((p->z-camera->z)*cosf(camera->yawRadians)-
+                            (p->x-camera->x)*sinf(camera->yawRadians));
   stand_on_stone(camera,body->frame,&placed);
+  keep_off_walls(camera,body,&placed,square,fit);
+ }
  p=&placed;
  int ok=0,moved=p->hasPreviousCreaturePose&&p->previousCreatureFacing<=3u&&
      p->previousCreatureWidth>0.0f&&p->previousCreatureHeight>0.0f;
@@ -2604,6 +2638,8 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
                                                 p->previousCreatureAttack,before);
  for(unsigned i=0;i<body->vertexCount;i++){
   float position[3],normal[3],ignored[3];
+  now[i][2]=fit[0]*now[i][2]+fit[1];
+  if(moved)before[i][2]=fit[0]*before[i][2]+fit[1];
   place_sculpt(p->x,p->y,p->z,p->height,p->width*body->span,p->sourceCreatureFacing,
                now[i],position,normal);
   GlVertex v=vertex(scene,p->materialId,position[0],position[1],position[2],
