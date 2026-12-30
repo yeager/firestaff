@@ -10,6 +10,9 @@
 static bool test_present(SDL_Renderer *renderer);
 #define SDL_RenderPresent test_present
 #include "../src/engine/render_sdl_m11.c"
+/* The present path marks DM1 frame steps. This test links no DM1 scene. */
+int dm1_modern_stage_enabled;
+void dm1_modern_stage_add(const char *name) { (void)name; }
 #undef SDL_RenderPresent
 
 static SDL_Surface *observed;
