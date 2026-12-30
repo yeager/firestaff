@@ -7,6 +7,7 @@
 #include "asset_find_by_hash.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "m11_game_view.h"
+#include "../src/engine/m11_csb_loss.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,6 +104,48 @@ static int write_damaged_file(const char *path)
     ok = fwrite(damaged, 1u, sizeof(damaged), file) == sizeof(damaged);
     if (fclose(file) != 0) ok = 0;
     return ok;
+}
+
+/* F0435 must read the slot again even when the game was started from it. */
+static void check_reload_of_startup_slot(M11_GameViewState *view)
+{
+    CSB_V1_RuntimeProfile *runtime =
+        &((CSB_V1_BootProfile *)view->csbBootProfile)->runtime;
+    const int count = runtime->party_state.ChampionCount;
+    const int health = runtime->party_state.Champions[0].CurrentHealth;
+    const uint32_t time = runtime->game_time;
+
+    CHECK(count > 0 && health > 1, "the original slot holds a living party");
+    for (int i = 0; i < 20; ++i) (void)M11_GameView_AdvanceIdleTick(view);
+    runtime->party_state.Champions[0].CurrentHealth = 1;
+    CHECK(M11_GameView_QuickLoad(view) && runtime->game_time == time &&
+              runtime->party_state.Champions[0].CurrentHealth == health,
+          "F9 restores the slot the game was started from");
+
+    /* ENDGAME.C F0444: the restart button loads that slot again. */
+    for (int i = 0; i < count; ++i) {
+        runtime->party_state.Champions[i].CurrentHealth = 1;
+        runtime->champion_pending_damage[i] = 5;
+    }
+    for (int i = 0; i < 2000 &&
+             view->csbLossPhase != M11_CSB_LOSS_BUTTONS; ++i)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    CHECK(view->csbLossPhase == M11_CSB_LOSS_BUTTONS,
+          "a dead party with a saved game gets the restart box");
+    CHECK(!M11_GameView_QuickLoad(view) &&
+              view->csbLossPhase == M11_CSB_LOSS_BUTTONS,
+          "F9 does not bypass the loss screen");
+    CHECK(M11_GameView_HandlePointerButton(view, 5, 5,
+              DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_IGNORED &&
+              M11_GameView_HandlePointerButton(view, 160, 152,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW,
+          "only the box itself restarts the game");
+    for (int i = 0; i < 40 && view->csbLossPhase; ++i)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    CHECK(!view->csbLossPhase && !view->partyDead && !runtime->game_over &&
+              runtime->game_time == time &&
+              runtime->party_state.Champions[0].CurrentHealth == health,
+          "the restart button brings the saved party back");
 }
 
 int main(void)
@@ -204,6 +247,9 @@ int main(void)
                           (const CSB_V1_BootProfile *)view.csbBootProfile,
                           &view.csbOriginalSaveRuntimeReceipt),
                   "F0435 receipt hashes the recovered original save, not damaged bytes");
+            CHECK(setenv("FIRESTAFF_QUICKSAVE_PATH", recovery_path, 1) == 0,
+                  "the recovered slot is the F9 path");
+            if (!failures) check_reload_of_startup_slot(&view);
             if (view.world.dungeon && view.world.dungeon->maps) {
                 unsigned char original_offset =
                     view.world.dungeon->maps[0].offsetMapX;

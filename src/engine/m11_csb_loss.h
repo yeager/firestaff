@@ -1,0 +1,95 @@
+#ifndef M11_CSB_LOSS_H
+#define M11_CSB_LOSS_H
+#include <stdint.h>
+#include "m11_csb_amiga_credits_fade.h"
+
+/* ENDGAME.C F0444 after GAMELOOP.C F0002 returns with G0303_B_PartyDead.
+ * Every step is one VBlank. S20/S21, A31/A33/A35 and F31 share this order;
+ * F0436 takes 8 VBlanks on Atari ST and 15 on Amiga. F31 switches its
+ * palette curtain at once (F1012), so its fades have no length. */
+typedef enum M11_CsbLossPhase {
+    M11_CSB_LOSS_NONE = 0,
+    M11_CSB_LOSS_SCREAM,      /* F0022 Delay(240) on the last dungeon page */
+    M11_CSB_LOSS_FADE_OUT,    /* that page to black */
+    M11_CSB_LOSS_END_IN,      /* C006 THE END fades in */
+    M11_CSB_LOSS_END,         /* F0022 Delay(300) */
+    M11_CSB_LOSS_BUTTONS_IN,  /* restart box fades in */
+    M11_CSB_LOSS_BUTTONS,     /* 899 VBlanks for the player to click */
+    M11_CSB_LOSS_RESTART_OUT, /* fade to dark blue, then F0435 */
+    M11_CSB_LOSS_LOAD,        /* the host must load the saved game */
+    M11_CSB_LOSS_END_OUT,     /* fade to dark blue before the credits */
+    M11_CSB_LOSS_CREDITS_IN,
+    M11_CSB_LOSS_CREDITS,     /* wait for a key or mouse button */
+    M11_CSB_LOSS_CREDITS_OUT
+} M11_CsbLossPhase;
+
+enum { M11_CSB_LOSS_SCREAM_VBLANKS = 240, M11_CSB_LOSS_END_VBLANKS = 300,
+       M11_CSB_LOSS_BUTTON_VBLANKS = 899 };
+
+typedef struct M11_CsbLossSequence {
+    int phase;
+    unsigned int ticks;      /* VBlanks spent in this phase */
+    int skipEndDelay;        /* L1423 is false after the credits */
+} M11_CsbLossSequence;
+
+static inline void m11_csb_loss_enter(M11_CsbLossSequence *loss, int phase)
+{
+    loss->phase = phase;
+    loss->ticks = 0u;
+}
+
+/* One VBlank. The LOAD and CREDITS phases wait for the host. */
+static inline void m11_csb_loss_vblank(M11_CsbLossSequence *loss,
+                                       unsigned int fadeVblanks,
+                                       int restartAllowed)
+{
+    unsigned int length;
+    int next;
+    switch (loss->phase) {
+    case M11_CSB_LOSS_SCREAM:
+        length = M11_CSB_LOSS_SCREAM_VBLANKS; next = M11_CSB_LOSS_FADE_OUT; break;
+    case M11_CSB_LOSS_FADE_OUT:
+        length = fadeVblanks; next = M11_CSB_LOSS_END_IN; break;
+    case M11_CSB_LOSS_END_IN:
+        length = fadeVblanks; next = M11_CSB_LOSS_END; break;
+    case M11_CSB_LOSS_END:
+        length = loss->skipEndDelay ? 0u : M11_CSB_LOSS_END_VBLANKS;
+        next = restartAllowed ? M11_CSB_LOSS_BUTTONS_IN : M11_CSB_LOSS_END_OUT;
+        break;
+    case M11_CSB_LOSS_BUTTONS_IN:
+        length = fadeVblanks; next = M11_CSB_LOSS_BUTTONS; break;
+    case M11_CSB_LOSS_BUTTONS:
+        length = M11_CSB_LOSS_BUTTON_VBLANKS; next = M11_CSB_LOSS_END_OUT; break;
+    case M11_CSB_LOSS_RESTART_OUT:
+        length = fadeVblanks; next = M11_CSB_LOSS_LOAD; break;
+    case M11_CSB_LOSS_END_OUT:
+        length = fadeVblanks; next = M11_CSB_LOSS_CREDITS_IN; break;
+    case M11_CSB_LOSS_CREDITS_IN:
+        length = fadeVblanks; next = M11_CSB_LOSS_CREDITS; break;
+    case M11_CSB_LOSS_CREDITS_OUT:
+        length = fadeVblanks; next = M11_CSB_LOSS_END_IN; break;
+    default:
+        return;
+    }
+    if (++loss->ticks >= length) m11_csb_loss_enter(loss, next);
+}
+
+/* F0436 between two palette registers. Atari ST moves each 3-bit channel
+ * one level per VBlank. The Amiga table is indexed by the distance. */
+static inline uint16_t m11_csb_loss_fade_color(uint16_t from, uint16_t to,
+                                               unsigned int step, int amiga)
+{
+    uint16_t result = 0u;
+    for (unsigned int shift = 0u; shift <= 8u; shift += 4u) {
+        const int a = (from >> shift) & 15, b = (to >> shift) & 15;
+        const unsigned int distance = (unsigned int)(a < b ? b - a : a - b);
+        const int moved = (int)(amiga
+            ? m11_csb_amiga_credits_fade_rgb4((uint16_t)distance,
+                                              M11_CSB_ST_FADE_IN, step)
+            : (distance < step ? distance : step));
+        result |= (uint16_t)((unsigned int)(a < b ? a + moved : a - moved)
+                             << shift);
+    }
+    return result;
+}
+#endif

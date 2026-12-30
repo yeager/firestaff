@@ -2,6 +2,7 @@
  * snapshot. Synthetic dungeon records only; this is not original-media parity.
  * ReDMCSB MENU.C F0383, F0389, F0401, F0402, F0405, F0407; PROJEXPL.C F0231. */
 #include "m11_game_view.h"
+#include "../src/engine/m11_csb_loss.h"
 #include "csb_v1_boot.h"
 #include "memory_creature_ai_pc34_compat.h"
 
@@ -365,8 +366,70 @@ static void check_endgame(void)
     teardown();
 }
 
+static int loss_steps(M11_CsbLossSequence *loss, unsigned int fade,
+                      int restart, int phase)
+{
+    int n = 0;
+    while (loss->phase != phase && n < 5000) {
+        m11_csb_loss_vblank(loss, fade, restart);
+        ++n;
+    }
+    return n;
+}
+
+static void check_party_death(void)
+{
+    /* ENDGAME.C F0444: Delay(240), fade, THE END, Delay(300), then the
+     * restart box for 899 VBlanks when G0524 allows it. */
+    M11_CsbLossSequence loss = { M11_CSB_LOSS_SCREAM, 0u, 0 };
+    check(loss_steps(&loss, 8u, 1, M11_CSB_LOSS_END) == 256 &&
+              loss_steps(&loss, 8u, 1, M11_CSB_LOSS_BUTTONS) == 308 &&
+              loss_steps(&loss, 8u, 1, M11_CSB_LOSS_END_OUT) == 899 &&
+              loss_steps(&loss, 8u, 1, M11_CSB_LOSS_CREDITS) == 16,
+          "the loss screen follows F0444's delays");
+    m11_csb_loss_vblank(&loss, 8u, 1);
+    check(loss.phase == M11_CSB_LOSS_CREDITS, "the credits wait for a key");
+    loss.skipEndDelay = 1;
+    m11_csb_loss_enter(&loss, M11_CSB_LOSS_CREDITS_OUT);
+    check(loss_steps(&loss, 8u, 1, M11_CSB_LOSS_BUTTONS) == 25,
+          "the second THE END skips Delay(300)");
+    check(m11_csb_loss_fade_color(0x777u, 0x002u, 3u, 0) == 0x444u &&
+              m11_csb_loss_fade_color(0x777u, 0x002u, 8u, 0) == 0x002u &&
+              m11_csb_loss_fade_color(0xfffu, 0x004u, 15u, 1) == 0x004u,
+          "F0436 reaches its target color");
+
+    for (int variant = 0; variant < 2; ++variant) {
+        int n;
+        setup(variant ? CSB_V1_VARIANT_AMIGA31_MULTI : CSB_V1_VARIANT_ST21_EN,
+              THING_TYPE_WEAPON, WAND, GHOST, 0);
+        for (int i = 0; i < boot->runtime.party_state.ChampionCount; ++i) {
+            boot->runtime.party_state.Champions[i].CurrentHealth = 1;
+            boot->runtime.champion_pending_damage[i] = 5;
+        }
+        for (n = 0; n < 20 && !view->csbLossPhase; ++n)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        check(view->csbLossPhase == M11_CSB_LOSS_SCREAM && view->partyDead,
+              "the death of the last champion starts F0444");
+        check(M11_GameView_QuickSave(view) == 0 &&
+                  M11_GameView_HandleInput(view, M12_MENU_INPUT_UP) ==
+                      M11_GAME_INPUT_IGNORED,
+              "a dead party can neither save nor move");
+        for (n = 0; n < 2000 && view->csbLossPhase != M11_CSB_LOSS_CREDITS; ++n) {
+            check(view->csbLossPhase != M11_CSB_LOSS_BUTTONS,
+                  "an unsaved game has no restart box");
+            (void)M11_GameView_AdvanceIdleTick(view);
+        }
+        check(view->csbLossPhase == M11_CSB_LOSS_CREDITS &&
+                  M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT) ==
+                      M11_GAME_INPUT_RETURN_TO_MENU,
+              "a key leaves the credits of an unsaved game");
+        teardown();
+    }
+}
+
 int main(void)
 {
+    check_party_death();
     check_invoke();
     check_closed_door();
     check_endgame();

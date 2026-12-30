@@ -116,6 +116,7 @@ enum {
 #include "m11_csb_atari_st_fade.h"
 #include "m11_csb_atari_st_hud_hatch.h"
 #include "m11_csb_amiga_credits_fade.h"
+#include "m11_csb_loss.h"
 #include "m11_csb_amiga_text.h"
 #include "m11_csb_amiga_entrance_timing.h"
 #include "m11_csb_fmtowns_story_input.h"
@@ -23471,6 +23472,7 @@ static int m11_csb_bind_fmtowns_title(M11_GameViewState *state,
 static int m11_csb_enter_fmtowns_game(M11_GameViewState *state,
                                       CSB_V1_FmtownsSwitchLanguage language);
 static int m11_csb_fmtowns_native_save_path(char *out, size_t out_size);
+static void m11_csb_set_restart_save(M11_GameViewState *state, const char *path);
 
 static M11_GameInputResult m11_csb_handle_fmtowns_switch_pointer(
     M11_GameViewState *state, int x, int y, int button_mask)
@@ -25768,6 +25770,7 @@ static int m11_csb_enter_fmtowns_game(M11_GameViewState *state,
                   profile->graphics_path, &state->originalFont);
     if (!state->originalFontAvailable) return 0;
     memset(&startup_state, 0, sizeof(startup_state));
+    m11_csb_set_restart_save(state, "");
     if (!csb_v1_fmtowns_game_load_startup_state(&handoff, &startup_state) ||
         !csb_v1_fmtowns_game_apply_startup_state(&startup_state,
                                                   &profile->runtime)) {
@@ -26590,6 +26593,7 @@ static int m11_csb_apply_boot_runtime_receipt(
             m11_set_status(state, "LOAD", "CSB DUNGEON QUERY INVALID");
             return 0;
         }
+        m11_csb_set_restart_save(state, spec->savePath);
         state->csbOriginalSaveRuntimeReceipt = original_save_receipt;
         state->csbOriginalSaveRuntimeReceiptRequired = 1;
         csb_v1_atari_save_restore_movement_pc34_compat(
@@ -31450,6 +31454,12 @@ static int m11_end_source_input_phase(M11_GameViewState* state);
 static M11_GameInputResult m11_advance_native_f0446_pc34(
     M11_GameViewState* state, uint32_t elapsedMs);
 static M11_GameInputResult m11_csb_enter_endgame(M11_GameViewState *state);
+static void m11_csb_begin_loss(M11_GameViewState *state);
+static M11_GameInputResult m11_csb_advance_loss(M11_GameViewState *state);
+static M11_GameInputResult m11_csb_loss_input(M11_GameViewState *state,
+    int back, int key, int x, int y, int buttons);
+static void m11_csb_draw_loss(M11_GameViewState *state,
+    unsigned char *framebuffer, int width, int height);
 
 static int m11_dm1_native_scent_window_owned(const M11_GameViewState* state);
 static void m11_publish_current_party_scents(M11_GameViewState* state);
@@ -46882,6 +46892,7 @@ int M11_GameView_QuickSave(M11_GameViewState* state) {
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbBootProfile &&
         (state->candidateMirrorPanelActive || state->candidateMirrorRenameActive ||
+         state->csbLossPhase ||
          ((const CSB_V1_BootProfile *)state->csbBootProfile)
              ->runtime.candidate_champion_ordinal != 0)) return 0;
     /* PANEL.C F0349:1928-1944 owns the command until the final delay.
@@ -47049,6 +47060,7 @@ int M11_GameView_QuickSave(M11_GameViewState* state) {
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
         state->lastSaveTick =
             ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.game_time;
+        m11_csb_set_restart_save(state, path);
         m11_set_status(state, "SAVE", "CSB FM TOWNS SAVED");
         return 1;
     }
@@ -47125,6 +47137,7 @@ int M11_GameView_QuickSave(M11_GameViewState* state) {
          * paths and loaded DUNGEON.DAT remain in the boot profile. */
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
         state->lastSaveTick = game_time;
+        m11_csb_set_restart_save(state, path);
         m11_set_status(state, "SAVE", "CSB QUICKSAVE WRITTEN");
         snprintf(state->inspectTitle, sizeof(state->inspectTitle),
                  "CSB SAVE SLOT READY");
@@ -47344,6 +47357,16 @@ static int m11_game_view_load_quicksave_path(M11_GameViewState* state,
     return 1;
 }
 
+/* G0524_B_RestartGameAllowed: F0433 and F0435 set it for a saved game and
+ * a new game clears it. Keep the slot, because F0444 loads it again. */
+static void m11_csb_set_restart_save(M11_GameViewState *state, const char *path)
+{
+    if (!path || strlen(path) >= sizeof(state->csbRestartSavePath)) path = "";
+    if (path != state->csbRestartSavePath)
+        snprintf(state->csbRestartSavePath, sizeof(state->csbRestartSavePath),
+                 "%s", path);
+}
+
 static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
                                                const char *path) {
     CSB_V1_FmtownsUserSaveReceipt user_save;
@@ -47415,6 +47438,7 @@ static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
              "TICK %u RELOADED FROM %s",
              (unsigned int)profile->runtime.game_time, path);
     M12_Config_SetLastSavePath(path);
+    m11_csb_set_restart_save(state, path);
     return 1;
 }
 
@@ -47569,12 +47593,71 @@ static M11_GameInputResult m11_csb_fmtowns_finish_resume_request(
     return M11_GAME_INPUT_IGNORED;
 }
 
+/* F0435 for F9 and for F0444's restart button. */
+static int m11_csb_load_save_path(M11_GameViewState *state, const char *path)
+{
+    uint32_t game_time = 0U;
+    CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 original_receipt;
+
+    if (!state->csbBootProfile) {
+        m11_set_status(state, "LOAD", "CSB PROFILE MISSING");
+        return 0;
+    }
+    if (m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        return m11_csb_fmtowns_load_user_save_path(state, path);
+    }
+    /* ReDMCSB LOADSAVE.C F0435 restores CSB live globals from the save
+     * file after the dungeon/profile is available.  M11 already owns
+     * the verified CSB boot profile here, so direct F9 can reload the
+     * runtime snapshot in place without touching the DM1 world loader. */
+    memset(&original_receipt, 0, sizeof(original_receipt));
+    if (csb_v1_boot_runtime_reload_original_save_receipt_pc34(
+            state->csbBootProfile, path, &original_receipt)) {
+        game_time = original_receipt.runtime_game_time_after;
+        if (!m11_csb_bind_verified_dungeon_world_snapshot(
+                state, (const CSB_V1_BootProfile *)state->csbBootProfile, 1)) {
+            m11_set_status(state, "LOAD", "CSB DUNGEON QUERY INVALID");
+            return 0;
+        }
+        state->csbOriginalSaveRuntimeReceipt = original_receipt;
+        state->csbOriginalSaveRuntimeReceiptRequired = 1;
+        csb_v1_atari_save_restore_movement_pc34_compat(
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+            &state->world);
+    } else {
+        /* Do not fall back to csb_v1_runtime_load_game_from_path_pc34:
+         * that accepts Firestaff-private snapshots and corpus-less
+         * CSBWin shapes for decoder coverage.  Neither is an authentic
+         * F0435 handoff.  ReDMCSB LOADSAVE.C F0435 owns the original
+         * whole-save transaction, including the source container. */
+        m11_set_status(state, "LOAD", "CSB QUICKSAVE INVALID");
+        return 0;
+    }
+    /* F0435 replaces the dungeon even when the restored pose and
+     * G0313 match the previous frame. Rebuild the source page on the
+     * next F0128 rather than presenting pixels from the old world. */
+    state->csbAtariStSourceViewportValid = 0;
+    m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+    state->loadGameTick = game_time;
+    state->lastSaveTick = game_time;
+    m11_set_status(state, "LOAD", "CSB QUICKSAVE RESTORED");
+    snprintf(state->inspectTitle, sizeof(state->inspectTitle),
+             "CSB RESTORED");
+    snprintf(state->inspectDetail, sizeof(state->inspectDetail),
+             "TICK %u RELOADED FROM %s",
+             (unsigned int)game_time,
+             path);
+    m11_csb_set_restart_save(state, path);
+    return 1;
+}
+
 int M11_GameView_QuickLoad(M11_GameViewState* state) {
     char path[M11_GAME_VIEW_PATH_CAPACITY];
 
     /* PANEL.C F0349:1928-1944: do not replace the world beneath its
      * pending consumption or deliver the old completion into a new world. */
-    if (state && (state->v1FoodCommandPending ||
+    if (state && (state->v1FoodCommandPending || state->csbLossPhase ||
                   M11_GameView_IsPaused(state))) return 0;
     if (!state || !state->active) {
         return 0;
@@ -47658,61 +47741,8 @@ int M11_GameView_QuickLoad(M11_GameViewState* state) {
         m11_set_status(state, "LOAD", "CSB QUICKSAVE RESTORED");
         return 1;
     }
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
-        uint32_t game_time = 0U;
-        CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 original_receipt;
-
-        if (!state->csbBootProfile) {
-            m11_set_status(state, "LOAD", "CSB PROFILE MISSING");
-            return 0;
-        }
-        if (m11_csb_is_fmtowns_profile(
-                (const CSB_V1_BootProfile *)state->csbBootProfile)) {
-            return m11_csb_fmtowns_load_user_save_path(state, path);
-        }
-        /* ReDMCSB LOADSAVE.C F0435 restores CSB live globals from the save
-         * file after the dungeon/profile is available.  M11 already owns
-         * the verified CSB boot profile here, so direct F9 can reload the
-         * runtime snapshot in place without touching the DM1 world loader. */
-        memset(&original_receipt, 0, sizeof(original_receipt));
-        if (csb_v1_boot_runtime_load_original_save_receipt_pc34(
-                state->csbBootProfile, path, &original_receipt)) {
-            game_time = original_receipt.runtime_game_time_after;
-            if (!m11_csb_bind_verified_dungeon_world_snapshot(
-                    state, (const CSB_V1_BootProfile *)state->csbBootProfile, 1)) {
-                m11_set_status(state, "LOAD", "CSB DUNGEON QUERY INVALID");
-                return 0;
-            }
-            state->csbOriginalSaveRuntimeReceipt = original_receipt;
-            state->csbOriginalSaveRuntimeReceiptRequired = 1;
-            csb_v1_atari_save_restore_movement_pc34_compat(
-                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
-                &state->world);
-        } else {
-            /* Do not fall back to csb_v1_runtime_load_game_from_path_pc34:
-             * that accepts Firestaff-private snapshots and corpus-less
-             * CSBWin shapes for decoder coverage.  Neither is an authentic
-             * F0435 handoff.  ReDMCSB LOADSAVE.C F0435 owns the original
-             * whole-save transaction, including the source container. */
-            m11_set_status(state, "LOAD", "CSB QUICKSAVE INVALID");
-            return 0;
-        }
-        /* F0435 replaces the dungeon even when the restored pose and
-         * G0313 match the previous frame. Rebuild the source page on the
-         * next F0128 rather than presenting pixels from the old world. */
-        state->csbAtariStSourceViewportValid = 0;
-        m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
-        state->loadGameTick = game_time;
-        state->lastSaveTick = game_time;
-        m11_set_status(state, "LOAD", "CSB QUICKSAVE RESTORED");
-        snprintf(state->inspectTitle, sizeof(state->inspectTitle),
-                 "CSB RESTORED");
-        snprintf(state->inspectDetail, sizeof(state->inspectDetail),
-                 "TICK %u RELOADED FROM %s",
-                 (unsigned int)game_time,
-                 path);
-        return 1;
-    }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT)
+        return m11_csb_load_save_path(state, path);
 
     return m11_game_view_load_quicksave_path(state, path);
 }
@@ -49083,6 +49113,7 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         if (((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.victory &&
             !state->gameWon)
             return m11_csb_enter_endgame(state);
+        if (state->csbLossPhase) return m11_csb_advance_loss(state);
         /* Usually EMIT_GAME_WON enters this route immediately. Retain this
          * state-derived guard for a restored/captured F31 runtime whose
          * source game-won flag became visible at the M11 boundary first. */
@@ -49295,6 +49326,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime
                 .csb_f0193_panel_refresh_ordinal = 0;
             m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+            if (((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.game_over)
+                m11_csb_begin_loss(state);
             return M11_GAME_INPUT_REDRAW;
         }
         /* F0388's UI clear was requested by the source F0390 phase. */
@@ -55347,6 +55380,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
     if (!state || !state->active) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state->csbLossPhase)
+        return m11_csb_loss_input(state, input == M12_MENU_INPUT_BACK,
+                                  input != M12_MENU_INPUT_NONE, -1, -1, 0);
     /* F0424 two-choice F31 dialogs install mouse input only. */
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbFmtownsResumeDialogActive) return M11_GAME_INPUT_IGNORED;
@@ -62238,6 +62274,8 @@ static M11_GameInputResult m11_dm2_dos_sound_pointer(
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    if (state && state->active && state->csbLossPhase)
+        return m11_csb_loss_input(state, 0, 0, x, y, buttonMask);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive)
         return m11_dm2_dos_sound_pointer(state, x, y, buttonMask);
@@ -109148,7 +109186,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     }
 
     /* Rest / death overlay */
-    if (m11_host_text_scale(state) > 1 && !m11_dm1_loss_owner(state) &&
+    if (state->csbLossPhase) {
+        /* F0444 keeps the last dungeon page during the scream. */
+    } else if (m11_host_text_scale(state) > 1 && !m11_dm1_loss_owner(state) &&
         (state->partyDead || state->resting)) {
         if (state->partyDead) {
             m11_draw_host_notice(state, framebuffer, framebufferWidth,
@@ -109667,6 +109707,324 @@ static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *fra
     }
 }
 
+static unsigned int m11_csb_loss_fade_vblanks(const CSB_V1_BootProfile *profile)
+{
+    if (m11_csb_is_fmtowns_profile(profile)) return 0u;
+    return m11_csb_is_amiga_profile(profile) ? 15u : 8u;
+}
+
+/* The pointer is visible only while the restart list is active. */
+static void m11_csb_loss_set_phase(M11_GameViewState *state, int phase)
+{
+    if (state->csbLossPhase != phase) state->csbLossTicks = 0u;
+    state->csbLossPhase = phase;
+    state->dm1SourcePointerHidden =
+        phase != M11_CSB_LOSS_NONE && phase != M11_CSB_LOSS_BUTTONS;
+}
+
+/* GAMELOOP.C F0002 returns with G0303 set and calls F0444(TRUE). */
+static void m11_csb_begin_loss(M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (state->csbLossPhase || profile->runtime.victory) return;
+    state->partyDead = 1;
+    state->world.partyDead = 1;
+    state->resting = 0;
+    state->csbLossSkipDelay = 0;
+    m11_csb_loss_set_phase(state, M11_CSB_LOSS_SCREAM);
+    /* DEFS.H M561: ordinal 6 on Atari ST, 7 on Amiga and FM Towns. */
+    m11_audio_emit_source_sound_with_volume(state,
+        profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN
+            ? 6 : CSB_V1_SOUND_SCREAM,
+        127, M11_AUDIO_MARKER_NONE);
+}
+
+static M11_GameInputResult m11_csb_advance_loss(M11_GameViewState *state)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+    M11_CsbLossSequence loss = { state->csbLossPhase, state->csbLossTicks,
+                                 state->csbLossSkipDelay };
+    const int before = loss.phase;
+    m11_csb_loss_vblank(&loss, m11_csb_loss_fade_vblanks(profile),
+                        state->csbRestartSavePath[0] != '\0');
+    state->csbLossTicks = loss.ticks;
+    if (loss.phase == M11_CSB_LOSS_LOAD) {
+        /* ENDGAME.C:607-626: F0435 returns to the game loop. When it
+         * fails, F0444 continues with the credits. */
+        m11_csb_loss_set_phase(state, M11_CSB_LOSS_NONE);
+        if (m11_csb_load_save_path(state, state->csbRestartSavePath)) {
+            profile->runtime.game_over = 0;
+            state->partyDead = 0;
+            state->world.partyDead = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+        loss.phase = M11_CSB_LOSS_END_OUT;
+    }
+    m11_csb_loss_set_phase(state, loss.phase);
+    /* MUSIC.C G2038[C3_MUSIC_THE_END] is CD track 17. */
+    if (loss.phase == M11_CSB_LOSS_END_IN && before != loss.phase &&
+        m11_csb_is_fmtowns_profile(profile))
+        m11_csb_dispatch_fmtowns_cdda_track(state, 17u);
+    return before != loss.phase || m11_csb_loss_fade_vblanks(profile)
+        ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+}
+
+typedef struct M11_CsbLossButton {
+    int x, y, w, h;          /* outer box; the inner box is 2 pixels smaller */
+    int textX, textBaseline;
+    const char *text;
+} M11_CsbLossButton;
+
+/* G2019-G2022 in DATA.C and G0013/G0014 in Atari C562 hold the boxes.
+ * F1011 measures them on A31M/A33M and A35. Button 0 restarts, 1 quits. */
+static int m11_csb_loss_button(const M11_GameViewState *state, int index,
+                               M11_CsbLossButton *button)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    static const M11_CsbLossButton atari =
+        { 103, 145, 115, 15, 110, 154, "RESTART THIS GAME" };
+    static const M11_CsbLossButton towns[2][2] = {
+        { { 103, 140, 115, 15, 110, 149, "RESTART THIS GAME" },
+          { 142, 165, 37, 15, 149, 174, "QUIT" } },
+        /* Shift-JIS literals in F31J ENDGAME.C and LOADSAVE.C */
+        { { 123, 135, 74, 25, 130, 154,
+            "\xb9\xde\xb0\xd1\x8d\xc4\x8a\x4a" },
+          { 139, 170, 42, 25, 146, 189, "\x8f\x49\x97\xb9" } } };
+    if (m11_csb_is_fmtowns_profile(profile)) {
+        *button = towns[profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA][index];
+        return 1;
+    }
+    if (index && profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI) return 0;
+    *button = atari;
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        /* C437/C438 center the text at (160,152) and (160,177). F1011
+         * adds a margin of 3+2 pixels around the 6n-1 by 5 measurement. */
+        int width;
+        if (profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN) {
+            const char *text = csb_v1_runtime_language_text_c700(
+                &profile->runtime, index ? 103u : 77u);
+            if (!text[0]) return 0;
+            button->text = text;
+        }
+        width = (int)strlen(button->text) * 6 - 1;
+        button->textX = 160 - ((width + 1) >> 1);
+        button->textBaseline = (index ? 177 : 152) + 1;
+        button->x = button->textX - 5;
+        button->y = button->textBaseline - 9;
+        button->w = width + 10;
+        button->h = 15;
+    }
+    return 1;
+}
+
+static M11_GameInputResult m11_csb_loss_input(M11_GameViewState *state,
+    int back, int key, int x, int y, int buttons)
+{
+    /* The original has no way out before the credits. Keep the host's. */
+    if (back) return M11_GAME_INPUT_RETURN_TO_MENU;
+    if (state->csbLossPhase == M11_CSB_LOSS_BUTTONS &&
+        (buttons & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
+        for (int i = 0; i < 2; ++i) {
+            M11_CsbLossButton button;
+            if (!m11_csb_loss_button(state, i, &button) ||
+                !m11_point_in_rect(x, y, button.x, button.y,
+                                   button.w, button.h)) continue;
+            if (i) return M11_GAME_INPUT_RETURN_TO_MENU;
+            m11_csb_loss_set_phase(state, M11_CSB_LOSS_RESTART_OUT);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
+    if (state->csbLossPhase == M11_CSB_LOSS_CREDITS &&
+        (key || (buttons & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                            DM1_V1_MOUSE_MASK_RIGHT_PC34)))) {
+        /* ENDGAME.C:698-739. Without a saved game F0444 ends the program. */
+        if (!state->csbRestartSavePath[0]) return M11_GAME_INPUT_RETURN_TO_MENU;
+        state->csbLossSkipDelay = 1;
+        m11_csb_loss_set_phase(state, M11_CSB_LOSS_CREDITS_OUT);
+        return M11_GAME_INPUT_REDRAW;
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
+/* F0436 for the 16 screen registers, 3 bits on Atari ST and 4 on Amiga. */
+static void m11_csb_loss_set_palette(const CSB_V1_BootProfile *profile,
+    const uint16_t from[16], const uint16_t to[16], unsigned int step)
+{
+    const int amiga = m11_csb_is_amiga_profile(profile);
+    uint8_t rgb[256][3];
+    for (int color = 0; color < 256; ++color) {
+        const uint16_t c = m11_csb_loss_fade_color(
+            from[color & 15], to[color & 15], step, amiga);
+        for (int channel = 0; channel < 3; ++channel)
+            rgb[color][channel] = (uint8_t)(((c >> (8 - channel * 4)) & 15u) *
+                                            (amiga ? 1u : 9u));
+    }
+    if (amiga) (void)M11_Render_SetIndexedPaletteRgb4(rgb);
+    else (void)m11_csb_atari_st_set_palette(rgb);
+}
+
+static void m11_csb_loss_fade_dungeon(const CSB_V1_BootProfile *profile,
+                                      unsigned int step)
+{
+    const int amiga = m11_csb_is_amiga_profile(profile);
+    const unsigned int maximum = amiga ? 15u : 7u;
+    uint8_t rgb[256][3];
+    if (!M11_Render_CopyIndexedPaletteRgb8(rgb)) return;
+    for (int color = 0; color < 256; ++color)
+        for (int channel = 0; channel < 3; ++channel) {
+            const unsigned int level =
+                (rgb[color][channel] * maximum + 127u) / 255u;
+            rgb[color][channel] = (uint8_t)(m11_csb_loss_fade_color(
+                (uint16_t)level, 0u, step, amiga) * (amiga ? 1u : 9u));
+        }
+    if (amiga) (void)M11_Render_SetIndexedPaletteRgb4(rgb);
+    else (void)m11_csb_atari_st_set_palette(rgb);
+}
+
+static void m11_csb_loss_draw_button(M11_GameViewState *state,
+    const M11_CsbLossButton *button, unsigned char *framebuffer)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    const int font = M11_Font_ResolvedGraphicIndex(&state->originalFont);
+    m11_fill_rect(framebuffer, 320, 200, button->x, button->y,
+                  button->w, button->h, 1u);
+    m11_fill_rect(framebuffer, 320, 200, button->x + 2, button->y + 2,
+                  button->w - 4, button->h - 4, 0u);
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        int x = button->textX;
+        for (const uint8_t *s = (const uint8_t *)button->text; *s;) {
+            uint8_t glyph[32];
+            const int wide = (*s >= 0x81 && *s <= 0x9f) || *s >= 0xe0;
+            if (!m11_csb_f31j_inscription_glyph(NULL, s[0],
+                                                wide ? s[1] : 0u, glyph)) return;
+            for (int row = 0; row < 16; ++row)
+                for (int col = 0; col < (wide ? 16 : 8); ++col)
+                    if (glyph[row * 2 + col / 8] & (0x80u >> (col & 7)))
+                        framebuffer[(button->textBaseline - 15 + row) * 320 +
+                                    x + col] = 4u;
+            x += wide ? 16 : 8;
+            s += wide ? 2 : 1;
+        }
+    } else if (!state->originalFontAvailable) {
+        return;
+    } else if (font == M11_FONT_GRAPHIC_INDEX_LEGACY) {
+        m11_csb_atari_st_print_identity(&state->originalFont, framebuffer,
+            button->textX, button->textBaseline - 4, button->text, 4u, 0u);
+    } else {
+        for (int i = 0; button->text[i]; ++i)
+            (void)m11_draw_dm1_m653_cell_at_baseline(&state->originalFont,
+                framebuffer, 320, 200, button->textX + 6 * i,
+                button->textBaseline, (unsigned char)button->text[i], 4u, 0u);
+    }
+}
+
+/* ENDGAME.C F0444:440-686. */
+static void m11_csb_draw_loss(M11_GameViewState *state,
+    unsigned char *framebuffer, int width, int height)
+{
+    static const uint16_t stCredits[16] = {
+        0x003u, 0x055u, 0x773u, 0x420u, 0x774u, 0x000u, 0x040u, 0x500u,
+        0x642u, 0x775u, 0x742u, 0x760u, 0x750u, 0x000u, 0x310u, 0x776u };
+    static const uint16_t amigaCredits[16] = {
+        0x000u, 0xc62u, 0x741u, 0xa52u, 0xf00u, 0xb00u, 0x00bu, 0x00fu,
+        0x555u, 0x777u, 0xbbbu, 0xdddu, 0x864u, 0xa85u, 0xc96u, 0xea7u };
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    const int phase = state->csbLossPhase;
+    const unsigned int step = state->csbLossTicks;
+    const int amiga = m11_csb_is_amiga_profile(profile);
+    const int towns = m11_csb_is_fmtowns_profile(profile);
+    const int credits = phase == M11_CSB_LOSS_CREDITS_IN ||
+        phase == M11_CSB_LOSS_CREDITS || phase == M11_CSB_LOSS_CREDITS_OUT;
+    const int buttons = phase == M11_CSB_LOSS_BUTTONS_IN ||
+        phase == M11_CSB_LOSS_BUTTONS || phase == M11_CSB_LOSS_RESTART_OUT ||
+        (phase == M11_CSB_LOSS_END_OUT && state->csbRestartSavePath[0]);
+    const M11_AssetSlot *page;
+    uint16_t black[16] = { 0 }, blue[16], end[16], restart[16];
+    const uint16_t *creditColors = amiga ? amigaCredits : stCredits;
+
+    if (phase == M11_CSB_LOSS_FADE_OUT) {
+        /* Both palette banks darken together over the last dungeon page. */
+        state->csbLossPhase = M11_CSB_LOSS_SCREAM;
+        M11_GameView_Draw(state, framebuffer, width, height);
+        state->csbLossPhase = phase;
+        if (!towns) m11_csb_loss_fade_dungeon(profile, step);
+        return;
+    }
+    memset(framebuffer, 0, (size_t)width * (size_t)height);
+    csb_v22_inplace_draw_clear_indexed_palette();
+    page = M11_AssetLoader_Load(&state->assetLoader, credits ? 5u : 6u);
+    if (page && page->loaded && page->pixels &&
+        page->width == (credits ? 320u : 80u) &&
+        page->height == (credits ? 200u : 14u))
+        /* C005 centers C006 at (120,93). Atari C562 G0012 uses y 95. */
+        M11_AssetLoader_Blit(page, framebuffer, width, height,
+                             credits ? 0 : 120, credits ? 0 : amiga || towns
+                                 ? 93 : 95, -1);
+    if (buttons)
+        for (int i = 0; i < 2; ++i) {
+            M11_CsbLossButton button;
+            if (m11_csb_loss_button(state, i, &button))
+                m11_csb_loss_draw_button(state, &button, framebuffer);
+        }
+    if (towns) {
+        /* VIDEODRV.C C12_PRESENTS shows only color 15. C09_ICON has the
+         * colors of C00_LIGHT0. */
+        uint8_t rgb6[256][3];
+        for (int color = 0; color < 256; ++color)
+            for (int channel = 0; channel < 3; ++channel)
+                rgb6[color][channel] = credits
+                    ? state->csbFmtownsGameHandoffReceipt
+                          .credits_palette_rgb6[color & 15][channel]
+                    : buttons
+                    ? state->csbFmtownsDungeonPaletteRgb6[0][color & 15][channel]
+                    : (uint8_t)((color & 15) == 15 ? 63 : 0);
+        (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
+        return;
+    }
+    for (int i = 0; i < 16; ++i)
+        blue[i] = end[i] = amiga ? 0x004u : 0x002u; /* M501_RGB_DARK_BLUE */
+    end[15] = amiga ? 0xfffu : 0x777u;
+    memcpy(restart, end, sizeof(restart));
+    restart[1] = amiga ? 0x86fu : 0x437u;
+    restart[4] = amiga ? 0xfffu : 0x777u;
+    switch (phase) {
+    case M11_CSB_LOSS_END_IN:
+        m11_csb_loss_set_palette(profile,
+            state->csbLossSkipDelay ? blue : black, end, step);
+        break;
+    case M11_CSB_LOSS_BUTTONS_IN:
+        m11_csb_loss_set_palette(profile, end, restart, step);
+        break;
+    case M11_CSB_LOSS_BUTTONS:
+        m11_csb_loss_set_palette(profile, restart, restart, 0u);
+        break;
+    case M11_CSB_LOSS_RESTART_OUT:
+    case M11_CSB_LOSS_END_OUT:
+        m11_csb_loss_set_palette(profile, buttons ? restart : end, blue, step);
+        break;
+    case M11_CSB_LOSS_CREDITS_IN:
+        m11_csb_loss_set_palette(profile, blue, creditColors, step);
+        break;
+    case M11_CSB_LOSS_CREDITS:
+        m11_csb_loss_set_palette(profile, creditColors, creditColors, 0u);
+        break;
+    case M11_CSB_LOSS_CREDITS_OUT:
+        m11_csb_loss_set_palette(profile, creditColors, blue, step);
+        break;
+    default:
+        m11_csb_loss_set_palette(profile, end, end, 0u);
+        break;
+    }
+}
+
 void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
@@ -109676,6 +110034,11 @@ void M11_GameView_Draw(M11_GameViewState* state,
     s_m11_dm1_modern_wall_ornaments.owner = NULL;
     if(m11_dm1_loss_owner(state)) {
         m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
+        return;
+    }
+    if (state && state->csbLossPhase > M11_CSB_LOSS_SCREAM && framebuffer &&
+        framebufferWidth == 320 && framebufferHeight == 200) {
+        m11_csb_draw_loss(state, framebuffer, 320, 200);
         return;
     }
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&

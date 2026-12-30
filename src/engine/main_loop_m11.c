@@ -118,6 +118,7 @@
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
+#include "m11_csb_loss.h"
 #include "m11_csb_modern_hud.h"
 #include "csb_v22_wide_hud.h"
 #if defined(FIRESTAFF_CSB_V22_GL)
@@ -302,9 +303,10 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
     }
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         !gameView->gameWon && gameView->csbBootProfile &&
-        ((const CSB_V1_BootProfile *)gameView->csbBootProfile)
-            ->runtime.victory) {
-        /* F0022 counts VBlanks before the ending opens. The Towns display
+        (gameView->csbLossPhase ||
+         ((const CSB_V1_BootProfile *)gameView->csbBootProfile)
+             ->runtime.victory)) {
+        /* F0022 counts VBlanks before and during an ending. The Towns display
          * runs at 60 Hz, the PAL releases at 50 Hz. */
         const CSB_V1_BootProfile *profile =
             (const CSB_V1_BootProfile *)gameView->csbBootProfile;
@@ -5229,7 +5231,8 @@ static int m11_present_csb_modern_page(const M11_GameViewState *view,
     int ww,wh,dw,dh,x,y,w,h,ox,oy,scale=4,result;
     if (!view || view->presentationMode!=M12_PRESENTATION_V22_MODERN ||
         view->sourceKind!=M11_GAME_SOURCE_CSB_BOOT || !view->active ||
-        !view->csbBootProfile || view->partyDead || view->gameWon ||
+        !view->csbBootProfile || view->gameWon ||
+        (view->partyDead && view->csbLossPhase != M11_CSB_LOSS_SCREAM) ||
         view->csbState.startup_title_active || view->csbState.startup_entrance_active ||
         view->csbState.startup_entrance_opening_active ||
         view->csbState.startup_entrance_credits_active ||

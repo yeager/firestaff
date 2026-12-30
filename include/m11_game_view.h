@@ -2360,6 +2360,11 @@ typedef struct M11_GameViewState {
     int csbAtariCandidatePointerReenabled; /* F0457 resets F0456 candidate arrow */
     unsigned short dm1Pc34F0446ChaosThing; /* F0446 retains the GROUP handle. */
     M11_Pc34MovementBar dm1Pc34MovementBar[CHAMPION_MAX_PARTY];
+    /* ENDGAME.C F0444 after the whole CSB party dies, nonserialized. */
+    int csbLossPhase;             /* M11_CsbLossPhase, 0 when inactive */
+    unsigned int csbLossTicks;    /* VBlanks spent in that phase */
+    int csbLossSkipDelay;         /* no Delay(300) after the credits */
+    char csbRestartSavePath[M11_GAME_VIEW_PATH_CAPACITY]; /* G0524, G0520 */
 } M11_GameViewState;
 
 /* Modern is the player's chosen mode, also when it runs as the fallback. */

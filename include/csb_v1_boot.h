@@ -1527,6 +1527,11 @@ typedef struct CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 {
 int csb_v1_boot_runtime_load_original_save_receipt_pc34(
     CSB_V1_BootProfile *profile, const char *path,
     CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 *out_receipt);
+/* F9 and F0444 during play: read the file even when it is the slot the
+ * game was started from. */
+int csb_v1_boot_runtime_reload_original_save_receipt_pc34(
+    CSB_V1_BootProfile *profile, const char *path,
+    CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 *out_receipt);
 
 /* Re-read the native F0435 header and bind it to the still-current verified
  * Dungeon.dat identity. This is observational: it never changes runtime

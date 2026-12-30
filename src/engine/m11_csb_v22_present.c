@@ -1,4 +1,5 @@
 #include "m11_csb_v22_present.h"
+#include "m11_csb_loss.h"
 #include "m11_csb_v22_wide.h"
 #include "m11_csb_modern_hud.h"
 #include "csb_v22_gl_frame_bridge.h"
@@ -203,6 +204,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         view->csbFmtownsStoryActive || view->csbFmtownsSwooshActive ||
         source_overlay_active(view,profile) ||
         view->csbFmtownsEndingActive || view->csbFmtownsResumeDialogActive ||
+        view->csbLossPhase > M11_CSB_LOSS_SCREAM ||
         view->csbFmtownsUtilityJapaneseActive) {
         M11_CsbV22Present_Close();
         return 0;

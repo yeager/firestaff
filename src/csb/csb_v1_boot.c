@@ -9222,8 +9222,8 @@ static uint32_t csb_v1_boot_original_save_file_fnv1a32(
     return hash;
 }
 
-int csb_v1_boot_runtime_load_original_save_receipt_pc34(
-    CSB_V1_BootProfile *profile, const char *path,
+static int csb_v1_boot_load_original_save_receipt(
+    CSB_V1_BootProfile *profile, const char *path, int reload,
     CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 *out_receipt)
 {
     CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 receipt;
@@ -9258,8 +9258,10 @@ int csb_v1_boot_runtime_load_original_save_receipt_pc34(
      * original slot.  Receipt construction is observational in that case:
      * re-reading MINI.DAT can run a second native decoder transaction after
      * the live GAMEBLOCK is established.  Only load when the requested path
-     * is not the current verified native source. */
-    if (csb_v1_runtime_original_atari_save_source_path(&profile->runtime) &&
+     * is not the current verified native source.  A reload from play
+     * must read the file: the party has moved on since the handoff. */
+    if (!reload &&
+        csb_v1_runtime_original_atari_save_source_path(&profile->runtime) &&
         strcmp(csb_v1_runtime_original_atari_save_source_path(&profile->runtime),
                path) == 0 &&
         csb_v1_runtime_original_atari_save_source_current(&profile->runtime)) {
@@ -9325,6 +9327,22 @@ int csb_v1_boot_runtime_load_original_save_receipt_pc34(
     if (!receipt.valid) return 0;
     *out_receipt = receipt;
     return 1;
+}
+
+int csb_v1_boot_runtime_load_original_save_receipt_pc34(
+    CSB_V1_BootProfile *profile, const char *path,
+    CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 *out_receipt)
+{
+    return csb_v1_boot_load_original_save_receipt(profile, path, 0,
+                                                  out_receipt);
+}
+
+int csb_v1_boot_runtime_reload_original_save_receipt_pc34(
+    CSB_V1_BootProfile *profile, const char *path,
+    CSB_V1_BootOriginalSaveRuntimeReceipt_PC34 *out_receipt)
+{
+    return csb_v1_boot_load_original_save_receipt(profile, path, 1,
+                                                  out_receipt);
 }
 
 int csb_v1_boot_original_save_runtime_receipt_current_pc34(

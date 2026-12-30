@@ -11,8 +11,8 @@ probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
 - Atari ST: F0436's palette fade before and after the F0444 champion page is
   not drawn. Compare the page with an original or emulator capture.
 - Atari ST in Modern mode: check that the champion page is shown.
-- The death of the whole party has no F0444 presentation in CSB. See the
-  mirror recruit entry below.
+- Party death: compare the F0444 pages with an original or emulator capture.
+  Amiga 3.3/3.5 has the restart box from `F1011` untested on original media.
 
 ## CSB real-media tests that fail on main
 
@@ -4071,11 +4071,9 @@ in a time-aligned run. The
 single-champion Hatari party died shortly after arrival at (5,12).
 The two-champion Hatari party also dies after the blocked map 1 step and
 shows `Chaos Creators` credits. Native boot probes at `wait400`, `wait800`
-and `wait1200` show a black game image after their runtime tick stops at
-1566. Capture the normal SDL death sequence with original STX media and
-check source VBlank timing before implementing `ENDGAME.C:F0444` C006/C005
-presentation. The existing startup C005 credits renderer may be reusable;
-do not infer full endgame parity from that startup path alone.
+and `wait1200` showed a black game image after their runtime tick stopped at
+1566; `ENDGAME.C:F0444` now follows a party death. Capture the normal SDL
+death sequence with original STX media and compare its VBlank timing.
 The first normal SDL route attempt stopped at map 0 (9,13) west in both
 50-second and 75-second captures because later forward inputs were queued
 during movement cooldown. Build a live pose-feedback driver or another

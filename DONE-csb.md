@@ -1,3 +1,23 @@
+## CSB party death and reloading the startup save
+
+The game froze when the last champion died. It now follows ENDGAME.C F0444 on
+Atari ST, Amiga and FM Towns: the scream over the last dungeon page, THE END,
+the restart box, the credits and back to THE END. The box appears only when the
+game was loaded or saved (G0524), and it loads that slot (F0435). Without a
+saved game a key leaves the credits; Atari ST repeats them forever there, and
+Firestaff returns to its menu. The back key always returns to the menu. The
+state machine is `src/engine/m11_csb_loss.h`.
+
+F9 on Atari ST and Amiga reported a restored game without reading the file when
+the slot was the one the game was started from. It reads the file now.
+
+Checked by killing the party in the original Atari ST 2.1 and Amiga 3.1
+`MINI.DAT` and in a new FM Towns game (English and Japanese). The Japanese
+button text needs the user's own FM Towns font ROM; its position was checked
+with a placeholder font. No comparison with an emulator.
+Tests: `csb_v1_f0407_native_action_owner`, and
+`test_csb_v1_m11_f0435_f9_reload` with an original Atari `MINI.DAT`.
+
 ## CSB endings, Atari portraits and four smaller deviations
 
 The C018 end-game sensor set the runtime's victory flag, but M11 never read
