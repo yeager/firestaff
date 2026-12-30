@@ -17,6 +17,33 @@ matches by label. Verify local pixels, palettes and pose before reusing a
 model or texture across editions. Matching catalogue labels alone do not
 establish identical assets.
 
+## Remaining work after the 2026-12 audit
+
+The rules below were implemented from SKProject source without original
+media. Check each against a real dungeon before claiming parity.
+
+- Creature thinking covers approach, melee, push, steal, thrown items,
+  spells, door buttons and door bashing. Still missing from
+  `CREATURE_THINK_09E2`: opening doors with Zo (AIDefinition word@16 bit
+  0x01) or a fireball (0x04), jumping pits (command 0x05), entering creature
+  teleporters, picking up and placing items (0x0C, 0x0D, 0x19, 0x1A,
+  0x29-0x2E), wall switches (0x2F-0x31), ladders (0x35-0x3A), transforming
+  (0x3B, 0x3C), exploding and summoning (0x3D-0x40), and the
+  `DECIDE_NEXT_XACT` handlers 56-91 (`SKWINSPX/src/v4/skcrture.cpp`).
+- Missiles do not cross or act on door tiles, even open ones:
+  `dm2_runtime_missile_is_plain_passage` admits floor, pit and stairs only.
+  Port the `ttDoor` case of `skcore.cpp:12397-12460`, which also lets Zo open
+  doors and spells destroy them.
+- Creature missiles start in a cell chosen without the champions' position
+  bits.
+- Extended GDAT spell definitions still use the fixed spell table.
+- An opening pit or teleporter leaves a creature in place when its
+  destination is occupied, items moved this way do not trigger floor
+  actuators at the destination, and the random void fall (GDAT word 0x6A) is
+  not ported.
+- The End actuator (0x12) stops the game and shows GDAT 6/0/1. The picture and
+  its rectangle are not verified against any edition.
+
 ## DOS HMP playback
 
 The inspector respects subtrack end markers. All 30 locally inspected retail
@@ -3912,10 +3939,8 @@ Keep the DOS, SPX v4, and SPX v5 source rows partial.
 resolves ActionType 2 from tile bit 3, applies source close semantics by
 clearing bit 3, and always dispatches the original timer through the
 transactional `FLOOR_MECHA` owner. It restores the original tile if that
-downstream owner rejects. Opening now proceeds only when `ADVANCE_TILES_TIME` is proven a no-op for
-the cell: the party marker and active creature are elsewhere, and there are no
-DB5+ tile items whose positions or timer bytes must move. Cells requiring
-those source effects remain fail-closed. GAME_LOAD remains limited to its
+downstream owner rejects. Opening under the party, a creature or items now
+moves them (see "Remaining work after the 2026-12 audit" for the limits). GAME_LOAD remains limited to its
 admitted DB2-only floor chain. The source-matched SPX v4, SPX v5 and DOS rows
 remain partial; other edition/platform coverage and full open behavior are
 still required.
@@ -3924,10 +3949,8 @@ still required.
 validates the source DB1 tile root and its endian-aware flags before acting.
 The DB1 disabled value (bits 1..2 both set) skips the tile mutation but still
 dispatches `FLOOR_MECHA`; enabled action-1 and action-2-to-close clear tile bit
-3 and transactionally dispatch the same floor owner. Opening proceeds only when `ADVANCE_TILES_TIME` is proven a no-op for the
-cell: the party marker and active creature are elsewhere, and there are no
-DB5+ tile items whose positions or timer bytes must move. Other open cases
-remain fail-closed pending the complete source movement owner. The GAME_LOAD
+3 and transactionally dispatch the same floor owner. Opening under the party,
+a creature or items now moves them. The GAME_LOAD
 candidate covers only its already admitted DB2 floor subset; other source
 editions and supported platform lanes remain partial.
 
@@ -4663,13 +4686,10 @@ generation on `RevertEffect == timer ActionType`, then allocate from
 `ActuatorData`, set item type, set importance when actuator bits `0x18` are
 both set, and call `MOVE_ITEM_TO`. SPX v4 `skevent.cpp:1978-1996` has a
 different gate: it proceeds only for `ActionType == 0`, regardless of
-`RevertEffect`. Firestaff currently fails closed for this visitor case.
-`dm2_v1_move_record_to` supports from-nowhere insertion and the record
-allocator/item-type/importance helpers exist, but enabling the case still
-needs a platform-specific gate and a transactional wrapper for charge
-adjustment plus record allocation, importance, and tile insertion. Preserve
-the fail-closed behavior until those mutations can roll back together; keep
-all platform rows partial.
+`RevertEffect`. Firestaff now generates the item with the DOS/v5 gate on
+every platform, and the runtime rolls back a failed event. No original
+actuator of this type has been exercised, and no edition is known to need the
+v4 gate; keep all platform rows partial.
 
 
 2026-11-02 SKProject SPX v4 `ACTIVATE_ACTION_HAND` panel dispatch:

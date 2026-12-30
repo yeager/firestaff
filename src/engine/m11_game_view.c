@@ -49245,6 +49245,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
      * (reads from zero-initialised memory).
      * Source: dm2_v1_runtime.c dm2_v1_runtime_tick(), dm2_v1_boot.c. */
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
+        if (dm2_v1_runtime_game_ended())
+            return M11_GAME_INPUT_REDRAW;
         if (dm2_v1_runtime_all_heroes_defeated()) {
             /* SKWINDOS/dm2byc.cpp:1388-1397 clears the page and prepares
              * exit on all-dead. This host wait is provisional; it does not
@@ -57024,6 +57026,13 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
 
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
+/* END_GAME(0) (SKWINSPX v4 skgame.cpp:1800-1812) leaves the closing picture
+ * up until UI event 0xEF and then exits; the launcher takes that place. */
+static M11_GameInputResult m11_dm2_end_screen_input(int dismiss)
+{
+    return dismiss ? M11_GAME_INPUT_RETURN_TO_MENU : M11_GAME_INPUT_IGNORED;
+}
+
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
@@ -57036,6 +57045,11 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuI
         }
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_game_ended())
+        return m11_dm2_end_screen_input(
+            input == M12_MENU_INPUT_BACK || input == M12_MENU_INPUT_ACCEPT ||
+            input == M12_MENU_INPUT_ACTION);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_all_heroes_defeated()) {
         if (state->dm2DosFatalMenuActive == 1) {
@@ -62105,6 +62119,10 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive)
         return m11_dm2_dos_sound_pointer(state, x, y, buttonMask);
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_game_ended())
+        return m11_dm2_end_screen_input(
+            (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosFatalMenuActive == 1) {
         if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34))
@@ -108016,6 +108034,22 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             (void)startup_menu_drawn;
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
+            g_drawState = NULL;
+            g_activeOriginalFont = NULL;
+            g_m11_font_scale_override = 0;
+            return;
+        }
+
+        if (dm2_v1_runtime_game_ended()) {
+            /* GDAT CREDITS/0/image 1 in rect 2.  The page stays black when
+             * the mounted edition has no such 16-colour picture. */
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          0, 0, framebufferWidth, framebufferHeight,
+                          M11_COLOR_BLACK);
+            (void)m11_draw_dm2_item_survey_image(
+                dm2_v1_boot_asset_loader(state->dm2BootProfile), framebuffer,
+                framebufferWidth, framebufferHeight, 0x06u, 0u, 0x01u, 2u,
+                0xffu);
             g_drawState = NULL;
             g_activeOriginalFont = NULL;
             g_m11_font_scale_override = 0;

@@ -58,6 +58,17 @@ static uint16_t rd16(const uint8_t *p)
     return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
 }
 
+int dm2_v1_ccm_strategy_flags(int creature_type, uint16_t *out_flags)
+{
+    uint16_t w1 = 0u;
+    if (!out_flags || !dm2_v1_creature_gdat_word1(creature_type, &w1) ||
+        w1 >= 0x2fu)
+        return 0;
+    *out_flags = (uint16_t)(dm2_v1_table1d607e[w1][0] |
+                            ((uint16_t)dm2_v1_table1d607e[w1][1] << 8));
+    return 1;
+}
+
 static void wr16(uint8_t *p, uint16_t v)
 {
     p[0] = (uint8_t)(v & 0xffu);
@@ -531,13 +542,13 @@ int dm2_v1_ccm_message_loop(
                  * RG3W == 0, write gametick to slot[4] if table1d613a
                  * entry & 3 != 0; otherwise set v1e07d8.b_01. */
                 if (hr == 0) {
-                    uint8_t cmd = slot[0x1a];
-                    if (cmd < 0x2fu) {
-                        uint8_t tflags = dm2_v1_table1d607e[cmd][0];
-                        if ((tflags & 0x03u) != 0) {
-                            slot[4] = (uint8_t)(game_tick & 0xffu);
-                        }
-                    }
+                    /* The command flags are table1d613a, not the AI strategy
+                     * table1d607e (skcrture.cpp:5018 tlbCreatureCommandsFlags). */
+                    int proven = 0;
+                    uint8_t tflags = dm2_v1_ccm_dispatch_timing_flags(
+                        slot[0x1a], &proven);
+                    if (proven && (tflags & 0x03u) != 0u)
+                        slot[4] = (uint8_t)(game_tick & 0xffu);
                 }
                 /* c_ai.cpp:5586: or8(slot[0x21], RG1Blo) — the low byte
                  * of the handler result is OR'd into slot[0x21]. */

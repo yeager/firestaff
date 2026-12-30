@@ -5,6 +5,7 @@
 #include "dm2_v1_extended_spells_definition.h"
 #include "dm2_v1_save_load.h"
 #include "dm2_v1_timeline.h"
+#include "dm2_v1_drops.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -84,21 +85,17 @@ typedef struct {
     int cast_power;                   /* power rune value used for scaling */
 
     /* Lookup/cast inputs and outputs */
-    int wizard_skill;                 /* champion wizard skill level (bp06) */
-    int current_mana;                 /* champion mana before cast */
-    int mana_cost;                    /* source record mana cost */
-    int mana_sufficient;              /* 1 if current_mana >= mana_cost */
+    int wizard_skill;                 /* queried level of the spell's skill */
 
-    /* Source cast-chance math (SkWinCore.cpp:17535-17555):
+    /* Source cast-chance math (SKULLWIN/c_events.cpp:2310-2371):
      *   bp08 = difficulty + cast_power
-     *   bp0c = (wizard_skill + 15) - bp08
-     * Positive bp0c means success in this bounded slice. */
+     * Every level below bp08 costs one draw against the caster's wizardry. */
     int bp08;
-    int bp0c;
     int cast_success;
 
-    int cooldown_ticks;               /* bp0e = ((w6_a_f * (power + 18)) / 24) */
-    int skill_decay;                  /* bounded skill penalty on failure */
+    int cooldown_ticks;               /* ((w6 >> 10) * (power + 18)) / 24 */
+    int skill_index;                  /* record byte 5, for ADJUST_SKILLS */
+    int skill_exp;                    /* XP to award; reduced on failure */
 
     /* Execution branch classification */
     int execution_class;              /* DM2_V1_SPELL_EXEC_* */
@@ -110,6 +107,7 @@ typedef struct {
     int timer_duration;               /* source-derived duration in ticks */
     int timer_value_a;                /* source timer A (e.g. signed 0x46 step) */
     int object_effect;                /* DM2_OBJECT_EFFECT_* for missiles/clouds */
+    int effect_strength;              /* missile energy or cloud strength */
 
     /* Failure classification (DM2_PROCEED_SPELL_FAILURE) */
     int failure_class;                /* 0x10/0x20/0x30 or 0 */
@@ -136,17 +134,19 @@ int dm2_v1_spell_cast_player_find_by_runes(
  * Inputs:
  *   table        — unified runtime spell table
  *   runes        — zero-terminated hero rune string (power + tail)
- *   wizard_skill — champion wizard skill level (bp06)
- *   current_mana — champion mana before cast
+ *   skill_level  — QUERY_PLAYER_SKILL_LV for the record's skill (bp06)
+ *   wizardry     — get_adj_ability1(WIZARDRY, CUR)
+ *   rng          — session RNG; the source draw order is preserved
  *   flask_in_hand — 1 if an empty flask is held (POTION branch gate)
  *
- * The receipt reports cast success/failure, resource cost, execution branch,
+ * The receipt reports cast success/failure, skill XP, execution branch,
  * timer-effect request, and failure classification.  No state is mutated. */
 DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player(
     const DM2_V1_RuntimeSpellTable *table,
     const uint8_t *runes,
-    int wizard_skill,
-    int current_mana,
+    int skill_level,
+    int wizardry,
+    DM2_V1_DropRng *rng,
     int flask_in_hand);
 
 /* DM2-007 follow-up: bounded live champion/UI state writeback.

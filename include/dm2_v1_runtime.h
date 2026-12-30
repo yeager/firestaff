@@ -2150,6 +2150,8 @@ int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
 int dm2_v1_runtime_last_defeat_receipt(DM2_V1_RuntimeDefeatReceipt *out_receipt);
 int dm2_v1_runtime_all_heroes_defeated(void);
+/* Actuator 0x12 ("The End") fired: END_GAME(0) shows the closing picture. */
+int dm2_v1_runtime_game_ended(void);
 /* Read one live c_hero::skill entry for combat XP postconditions. Skill IDs
  * 0..19 map to source skill[5][4] without rounding to display levels. */
 int dm2_v1_runtime_get_source_hero_skill_exp(

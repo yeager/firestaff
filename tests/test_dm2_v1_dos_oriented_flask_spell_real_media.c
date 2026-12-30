@@ -84,7 +84,7 @@ static int check_case(const char *archive, uint16_t handle, int flagged)
         !cast.valid || !cast.cast.valid || !cast.cast.cast_success ||
         !cast.applied || !cast.source_owner_available ||
         cast.mana_before != hero_before.cur_mp ||
-        cast.mana_after >= cast.mana_before ||
+        cast.mana_after != cast.mana_before ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
         hero_after.cur_mp != cast.mana_after ||
         !dm2_v1_runtime_get_source_rng_seed(&seed_after) ||

@@ -28430,6 +28430,7 @@ endif()
     # ── DM2-007: live hero rune lookup + CAST_SPELL_PLAYER execution slice ──
     add_executable(test_dm2_v1_spell_cast_player_pc34_compat
         tests/test_dm2_v1_spell_cast_player_pc34_compat.c
+        src/dm2/dm2_v1_drops.c
         src/dm2/dm2_v1_spell_cast_player.c
         src/dm2/dm2_v1_spell_timer_handlers_pc34_compat.c
         src/dm2/dm2_v1_spell.c
@@ -28453,6 +28454,7 @@ endif()
 
     add_executable(test_dm2_v1_spell_cast_production_timer_gate
         tests/test_dm2_v1_spell_cast_production_timer_gate.c
+        src/dm2/dm2_v1_drops.c
         src/dm2/dm2_v1_spell_cast_player.c
         src/dm2/dm2_v1_spell.c
         src/dm2/dm2_v1_timeline.c

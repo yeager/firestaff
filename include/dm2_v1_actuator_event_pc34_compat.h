@@ -322,6 +322,8 @@ static inline int dm2_y_delta(int dir) {
 
 /* ── Receipt for wall/floor mecha dispatch ─────────────────────────── */
 
+#define DM2_V1_ACTUATOR_DEFERRED_MAX 8
+
 typedef struct {
     int valid;
     int records_visited;
@@ -356,6 +358,15 @@ typedef struct {
     int cross_scene_invoked;
     int creature_animator_invoked;
     int creature_direction_invoked;
+    /* Work the runtime owner finishes after the record walk: usage-7 wall
+     * texts have a twin on the neighbouring level, and type 0x42 turns the
+     * creature at the actuator's target. */
+    int ladder_text_count;
+    struct { uint8_t ornate, visible, direction; }
+        ladder_text[DM2_V1_ACTUATOR_DEFERRED_MAX];
+    int creature_turn_count;
+    struct { uint8_t x, y, direction; }
+        creature_turn[DM2_V1_ACTUATOR_DEFERRED_MAX];
     int door_bit13_toggled;
     int the_end_triggered;
     int unknown_type_skipped;

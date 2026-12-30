@@ -484,6 +484,106 @@ static void test_creature_killer(void)
     printf("PASS\n");
 }
 
+/* ── Wall and floor dispatch through a one-tile synthetic map ─────── */
+
+/* One 1x1 map whose only tile carries one actuator record (DB3).  This is
+ * mechanics only; it says nothing about any edition's dungeon. */
+typedef struct {
+    uint8_t raw[64];
+    uint8_t record[8];
+    DM2_V1_DungeonData dungeon;
+    DM2_V1_RecordPoolSet pools;
+    DM2_V1_SourceTimerQueue queue;
+    DM2_V1_DropRng rng;
+} DispatchFixture;
+
+static void dispatch_fixture(DispatchFixture *f, uint8_t tile, int type,
+                             int data)
+{
+    const uint16_t handle = 3u << 10;
+    memset(f, 0, sizeof(*f));
+    f->dungeon.level_count = 1;
+    f->dungeon.level_widths[0] = 1;
+    f->dungeon.level_heights[0] = 1;
+    f->dungeon.square_bytes = 1;
+    f->dungeon.column_index_base = 16;
+    f->dungeon.square_first_thing_base = 32;
+    f->dungeon.square_first_thing_count = 1;
+    f->dungeon.raw_data = f->raw;
+    f->dungeon.raw_size = (int)sizeof(f->raw);
+    f->raw[0] = (uint8_t)(tile | 0x10u);
+    f->raw[32] = (uint8_t)handle;
+    f->raw[33] = (uint8_t)(handle >> 8);
+    f->record[0] = 0xfeu; /* OBJECT_END_MARKER */
+    f->record[1] = 0xffu;
+    f->record[2] = (uint8_t)type;
+    dm2_actu_set_data(f->record, (uint16_t)data);
+    f->pools.pools[3].record_size = 8;
+    f->pools.pools[3].record_count = 1;
+    f->pools.pools[3].bytes = f->record;
+    f->pools.valid = 1;
+    dm2_v1_source_timer_queue_init(&f->queue);
+    dm2_v1_drops_rng_init(&f->rng);
+}
+
+static int dispatch_wall(DispatchFixture *f, int action,
+                         DM2_V1_ActuatorEventReceipt *receipt)
+{
+    memset(receipt, 0, sizeof(*receipt));
+    return dm2_v1_actuate_wall_mecha_with_rng(
+        &f->pools, &f->dungeon, NULL, NULL, &f->queue, 0, 0, 0, action, 0,
+        100u, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &f->rng,
+        receipt);
+}
+
+static void test_tick_generator_starts_once(void)
+{
+    DispatchFixture f;
+    DM2_V1_ActuatorEventReceipt receipt;
+    dispatch_fixture(&f, 0, DM2_ACTU_TICK_GENERATOR, 10);
+    assert(dispatch_wall(&f, DM2_ACTMSG_OPEN_SET, &receipt));
+    assert(f.queue.count == 1);
+    assert(dm2_actu_active_status(f.record) == 1);
+    assert(dispatch_wall(&f, DM2_ACTMSG_OPEN_SET, &receipt));
+    assert(f.queue.count == 1);
+    printf("  PASS: tick_generator_starts_once\n");
+}
+
+static void test_finite_relay_chance(void)
+{
+    DispatchFixture f;
+    DM2_V1_ActuatorEventReceipt receipt;
+    int relayed = 0;
+    /* 450 relays half of the messages. */
+    dispatch_fixture(&f, 0, DM2_ACTU_FINITE_RELAY, 450);
+    for (int i = 0; i < 400; ++i) {
+        dm2_v1_source_timer_queue_init(&f.queue);
+        assert(dispatch_wall(&f, DM2_ACTMSG_OPEN_SET, &receipt));
+        relayed += (int)f.queue.count;
+    }
+    assert(relayed > 140 && relayed < 260);
+    printf("  PASS: finite_relay_chance\n");
+}
+
+static void test_creature_direction_reports_target(void)
+{
+    DispatchFixture f;
+    DM2_V1_ActuatorEventReceipt receipt;
+    const uint16_t w6 = (uint16_t)((5u << 6) | (9u << 11));
+    dispatch_fixture(&f, 1u << 5, DM2_ACTU_CREATURE_DIRECTION, 7);
+    f.record[6] = (uint8_t)w6;
+    f.record[7] = (uint8_t)(w6 >> 8);
+    memset(&receipt, 0, sizeof(receipt));
+    assert(dm2_v1_actuate_floor_mecha(
+        &f.pools, &f.dungeon, NULL, NULL, &f.queue, 0, 0, 0,
+        DM2_ACTMSG_OPEN_SET, 0, 100u, NULL, NULL, NULL, NULL, NULL, NULL,
+        &f.rng, &receipt));
+    assert(receipt.creature_turn_count == 1);
+    assert(receipt.creature_turn[0].x == 5 && receipt.creature_turn[0].y == 9);
+    assert(receipt.creature_turn[0].direction == 3);
+    printf("  PASS: creature_direction_reports_target\n");
+}
+
 int main(void)
 {
     printf("test_dm2_v1_actuator_event_pc34_compat:\n");
@@ -499,6 +599,9 @@ int main(void)
     test_handle_helpers();
     test_new_actuator_types();
     test_creature_killer();
+    test_tick_generator_starts_once();
+    test_finite_relay_chance();
+    test_creature_direction_reports_target();
     printf("All actuator event tests passed.\n");
     return 0;
 }

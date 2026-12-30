@@ -1,3 +1,23 @@
+## 2026-12 gameplay audit
+
+These follow SKProject source (`SKWINSPX/src/v4`, checked against `SKULLWIN`
+and `SKWINDOS` where they differ). They were compared with source only; no
+original media was available. `TODO-dm2.md` lists what remains.
+
+- Party movement uses `IS_TILE_BLOCKED` for doors, trick walls and pits.
+  Running into walls, doors and heavy creatures hurts, and doors can break.
+- Spells use the source mana cost, failure and power rules.
+- Item teleporters and capture actuators read the actuator's own tile.
+- Creatures keep thinking when no action fits, turn step by step, obey their
+  own tile mask, attack at range, cast, steal, press door buttons and bash
+  doors. They regenerate or decay by AIDefinition byte@3.
+- Torches burn down, champions die on every platform, and food and drink work
+  on all recognised editions except Mega CD.
+- Pits and teleporters that open under the party, creatures or items move
+  them, with fall damage.
+- Actuators: percentage relay, item generator, creature direction, ladder
+  text pair, single-start tick generator, and The End.
+
 ## Experimental world-space DM2 doors
 
 The opt-in `FIRESTAFF_DM2_V2_GPU_WORLD_DOORS=1` path binds complete

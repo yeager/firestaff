@@ -1138,6 +1138,17 @@ static int dm2_v1_activate_item_teleport_impl(
         ctx.dst_dir = (int)dm2_actu_direction(actu_record);
     }
 
+    /* v4 skevent.cpp:1096-1101: the capture actuators pass no record list,
+     * and the source tile decides whether item directions matter. The other
+     * callers state it. The timer names the actuator's own tile, not the
+     * actuator's target (DOS SKWINDOS/dm2byg.cpp:3390). */
+    if (is_floor < 0) {
+        int source_tile = dm2_v1_dungeon_c_map_get_tile_value(
+            dungeon, map, ctx.src_x, ctx.src_y);
+        is_floor = source_tile >= 0 &&
+            (((unsigned int)source_tile & 0xffu) >> 5) != 0u;
+    }
+
     /* skevent.cpp:1413 and c_querydb.cpp:1045: obtain the exact GDAT
      * item-type mask from the actuator's creature index and Delay field. */
     if (recycler != 0) {
@@ -1487,6 +1498,62 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
     return 1;
 }
 
+/* SKWINDOS/dm2bya.cpp:5976-5988 and SPX v5 sktimprc.cpp:2501-2515, wall
+ * actuator 0x3c.  SPX v4 (skevent.cpp:1978) only accepts action 0; the DOS
+ * gate, which the other revert-aware actuators share, is used here.  The
+ * runtime rolls everything back when this returns 0. */
+static int dm2_v1_wall_item_generator(WallMechaCtx *ctx,
+                                      const uint8_t *record)
+{
+    DM2_V1_RecordPoolSet *pool_set = ctx->pool_set;
+    ItemTeleportCtx placement;
+    DM2_V1_ItemTeleportReceipt placement_receipt;
+    DM2_V1_MoveRecordToReceipt move;
+    uint8_t *pool_item, *raw_item;
+    int raw_size = 0, pool_size, direction, tile;
+    int16_t item;
+
+    if (dm2_actu_revert_effect(record) != ctx->action_type) return 1;
+    if (!ctx->rng) return 0;
+    item = dm2_v1_alloc_new_dbitem(pool_set, dm2_actu_data(record));
+    if (item == DM2_V1_RECORD_HANDLE_NULL) return 1; /* no free record */
+    if (dm2_actu_action_type(record) == 3) {
+        DM2_V1_SkprojectSetItemImportanceReceipt importance;
+        (void)dm2_v1_skproject_set_item_importance(
+            (uint16_t)item, 1, pool_set, &importance);
+    }
+    /* MOVE_ITEM_TO: charge by action type, then place. */
+    memset(&placement, 0, sizeof(placement));
+    memset(&placement_receipt, 0, sizeof(placement_receipt));
+    placement.pool_set = pool_set;
+    placement.dungeon = ctx->dungeon;
+    placement.actu_record = record;
+    placement.rng = ctx->rng;
+    placement.receipt = &placement_receipt;
+    if (!item_teleport_adjust_charge(&placement, item)) return 0;
+    pool_item = dm2_v1_record_pool_address_mut(pool_set, item);
+    raw_item = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        ctx->dungeon, (uint16_t)item, NULL, NULL, &raw_size);
+    pool_size = dm2_v1_record_pool_record_size(
+        dm2_v1_record_handle_pool(item));
+    if (!pool_item) return 0;
+    if (raw_item && raw_size >= pool_size)
+        memcpy(raw_item, pool_item, (size_t)pool_size);
+    tile = dm2_v1_dungeon_c_map_get_tile_value(
+        ctx->dungeon, ctx->map, dm2_actu_xcoord(record),
+        dm2_actu_ycoord(record));
+    if (tile < 0) return 0;
+    direction = ((tile >> 5) & 7) != 0
+        ? (int)dm2_v1_drops_rand16(ctx->rng, 4u)
+        : (int)dm2_actu_direction(record);
+    memset(&move, 0, sizeof(move));
+    return dm2_v1_move_record_to(
+               pool_set, ctx->dungeon, ctx->queue, item, -1, -1,
+               (int16_t)dm2_actu_xcoord(record),
+               (int16_t)dm2_actu_ycoord(record), (int16_t)direction,
+               ctx->map, ctx->game_tick, &move) && !move.fail_closed;
+}
+
 /* Visitor callback for dm2_v1_tile_record_walk.
  * Ports the body of ACTUATE_WALL_MECHA's for-loop (skevent.cpp:1643-2063). */
 static int wall_mecha_visitor(void *context,
@@ -1514,6 +1581,18 @@ static int wall_mecha_visitor(void *context,
                 ctx->action_type, 0);
             if (changed < 0) r->fail_closed++;
             else if (changed) r->text_records_toggled++;
+            /* skevent.cpp:1361-1390 (^3A15:22EA): a usage-7 text is one end
+             * of a ladder; the text on the other level follows it. */
+            if (changed >= 0) {
+                const uint16_t w2 = dm2_actu_w2(record);
+                if (((w2 >> 1) & 3u) <= 1u && ((w2 >> 11) & 0x1fu) == 7u &&
+                    r->ladder_text_count < DM2_V1_ACTUATOR_DEFERRED_MAX) {
+                    const int n = r->ladder_text_count++;
+                    r->ladder_text[n].ornate = (uint8_t)(w2 >> 3);
+                    r->ladder_text[n].visible = (uint8_t)(w2 & 1u);
+                    r->ladder_text[n].direction = (uint8_t)ctx->direction;
+                }
+            }
         }
         return 0; /* continue */
     }
@@ -1616,7 +1695,18 @@ static int wall_mecha_visitor(void *context,
             dm2_v1_invoke_actuator(ctx->queue, ctx->pool_set, record,
                 ctx->action_type, 0, ctx->map, ctx->game_tick);
         }
-        /* Probabilistic path (400-500) omitted: requires RAND16 */
+        /* ^3A15:2776: 401..499 is a chance in per cent. */
+        if (actu_data > 400 && actu_data < 500) {
+            int hit;
+            if (!ctx->rng) { r->fail_closed++; break; }
+            hit = dm2_v1_drops_rand16(ctx->rng, 100u) < actu_data - 400;
+            if (dm2_actu_action_type(record) == 3)
+                dm2_v1_invoke_actuator(ctx->queue, ctx->pool_set, record,
+                    hit ? 0 : 1, 0, ctx->map, ctx->game_tick);
+            else if (hit)
+                dm2_v1_invoke_actuator(ctx->queue, ctx->pool_set, record,
+                    ctx->action_type, 0, ctx->map, ctx->game_tick);
+        }
         r->relay1_invoked++;
         break;
 
@@ -1635,6 +1725,11 @@ static int wall_mecha_visitor(void *context,
                 break;
             dm2_v1_activate_tick_generator(ctx->pool_set, ctx->queue, record_mut,
                 handle, ctx->map, ctx->game_tick);
+            /* SKULLWIN/c_tim_proc.cpp:1882: the running flag keeps a second
+             * message from starting a second timer; CONTINUE_TICK_GENERATOR
+             * clears it again. */
+            if (dm2_actu_data(record_mut) != 0)
+                dm2_actu_set_active_status(record_mut, 1);
         }
         r->tick_generator_invoked++;
         break;
@@ -1820,18 +1915,14 @@ static int wall_mecha_visitor(void *context,
     /* ── PLACED_ITEM_TELEPORTER (0x3b) skevent.cpp:1958-1961 ────── */
     case DM2_ACTU_PLACED_ITEM_TELEPORTER: {
         DM2_V1_ItemTeleportReceipt it_receipt;
-        int16_t si = dm2_v1_tile_record_link(ctx->dungeon, ctx->map,
-            (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record));
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
             0, 0, 0, 0, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
         if (it_receipt.fail_closed) r->fail_closed++;
-        (void)si;
         break;
     }
 
@@ -1841,9 +1932,8 @@ static int wall_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
-            0, 0, 1, 0, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
+            -1, 0, 1, 0, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
         if (it_receipt.fail_closed) r->fail_closed++;
@@ -1856,8 +1946,7 @@ static int wall_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
             0, 1, 0, 0, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
@@ -1871,8 +1960,7 @@ static int wall_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
             0, 0, 0, 1, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
@@ -1886,9 +1974,8 @@ static int wall_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
-            0, 0, 1, 1, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
+            -1, 0, 1, 1, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
         if (it_receipt.fail_closed) r->fail_closed++;
@@ -1898,12 +1985,7 @@ static int wall_mecha_visitor(void *context,
     /* ── ITEM_GENERATOR (0x3c) skevent.cpp:1978-1997 ────────────── */
     case DM2_ACTU_ITEM_GENERATOR: {
         r->item_generator_invoked++;
-        /* SKProject's DOS dm2bya.cpp:5976, SPX v4 skevent.cpp:1978-1996,
-         * and SPX v5 sktimprc.cpp:2501-2515 allocate the actuator's item
-         * spec, set its type/importance, and route it through MOVE_ITEM_TO.
-         * Keep this fail-closed until the source-specific wall-mecha owner
-         * binds those record and placement mutations. */
-        r->fail_closed++;
+        if (!dm2_v1_wall_item_generator(ctx, record)) r->fail_closed++;
         break;
     }
 
@@ -2288,11 +2370,18 @@ static int floor_mecha_visitor(void *context,
     }
 
     /* ── CREATURE_DIRECTION (0x42) skevent.cpp:2234-2236 ─────── */
-    /* SPX v4 skevent.cpp leaves _3a15_0d5c as a TODO/no-op. DOS and SPX v5
-     * implement creature rotation in their timer dispatchers; this v4 event
-     * adapter has no source-version owner wired for those routes. */
+    /* SKULLWIN/c_tim_proc.cpp:1888-1921 (SKW_3a15_0d5c): the creature at the
+     * target tile faces ActuatorData & 3.  SPX v4 left this a TODO. */
     case DM2_ACTU_CREATURE_DIRECTION:
         r->creature_direction_invoked++;
+        if (dm2_actu_revert_effect(record) == ctx->action_type &&
+            r->creature_turn_count < DM2_V1_ACTUATOR_DEFERRED_MAX) {
+            const int n = r->creature_turn_count++;
+            r->creature_turn[n].x = dm2_actu_xcoord(record);
+            r->creature_turn[n].y = dm2_actu_ycoord(record);
+            r->creature_turn[n].direction =
+                (uint8_t)(dm2_actu_data(record) & 3u);
+        }
         break;
 
     /* SPX v4 DM1 compatibility floor generator (skevent.cpp:2155-2171). */
@@ -2353,8 +2442,7 @@ static int floor_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
             1, 0, 0, 0, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
@@ -2368,9 +2456,8 @@ static int floor_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
-            1, 0, 1, 0, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
+            -1, 0, 1, 0, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
         if (it_receipt.fail_closed) r->fail_closed++;
@@ -2383,8 +2470,7 @@ static int floor_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
             1, 1, 0, 0, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
@@ -2398,9 +2484,8 @@ static int floor_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
-            1, 0, 0, 1, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
+            0, 0, 0, 1, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
         if (it_receipt.fail_closed) r->fail_closed++;
@@ -2413,9 +2498,8 @@ static int floor_mecha_visitor(void *context,
         memset(&it_receipt, 0, sizeof(it_receipt));
         dm2_v1_activate_item_teleport_impl(ctx->pool_set, ctx->dungeon,
             ctx->asset_loader, ctx->queue,
-            record, (int)dm2_actu_xcoord(record), (int)dm2_actu_ycoord(record),
-            ctx->direction, ctx->action_type,
-            1, 0, 1, 1, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
+            record, ctx->x, ctx->y, ctx->direction, ctx->action_type,
+            -1, 0, 1, 1, ctx->map, ctx->game_tick, ctx->rng, ctx->revive_champion,
             ctx->revive_ctx, &it_receipt);
         r->item_teleport_invoked++;
         if (it_receipt.fail_closed) r->fail_closed++;

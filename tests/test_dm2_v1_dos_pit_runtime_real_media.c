@@ -207,7 +207,7 @@ static int __attribute__((unused)) exercise_authentic_kill_drop(
         !cast.applied) {
         printf("  DM2 kill cast rejected valid %d applied %d success %d cost %d mana %d->%d failure %d\n",
                cast.valid, cast.applied, cast.cast.cast_success,
-               cast.cast.mana_cost, cast.mana_before, cast.mana_after,
+               cast.cast.skill_exp, cast.mana_before, cast.mana_after,
                cast.missile_failure_stage);
         return 0;
     }

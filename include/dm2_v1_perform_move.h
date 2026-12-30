@@ -36,6 +36,10 @@ typedef struct {
     /* Source-owned open pit transition has resolved a destination through
      * DM2_LOCATE_OTHER_LEVEL; it is not ordinary pit passability. */
     int target_pit_transition_admitted;
+    /* Closed or imaginary pit: IS_TILE_BLOCKED never blocks a pit. */
+    int target_pit_walkable;
+    /* Trick wall with its open (0x04) or imaginary (0x01) bit set. */
+    int target_trick_wall_walkable;
 } DM2_V1_PerformMoveRequest;
 
 typedef struct {

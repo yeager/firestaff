@@ -25,7 +25,7 @@ static int cast_cloud(int hero, DM2_V1_RuntimeSpellCastReceipt *receipt)
         receipt->cast.spell_index == 12 &&
         receipt->cast.timer_kind == DM2_V1_SPELL_TIMER_CLOUD &&
         receipt->timer_enqueued &&
-        receipt->timer_ticket != 0u && receipt->mana_after < receipt->mana_before;
+        receipt->timer_ticket != 0u && receipt->mana_after == receipt->mana_before;
 }
 
 static int live_cloud_at_party_tile(const M11_GameViewState *view)

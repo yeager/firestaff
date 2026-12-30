@@ -94,7 +94,12 @@ int main(void)
     CHECK(dm2_v1_DM2_PERFORM_MOVE_plan(&request, &receipt) == 1 &&
               receipt.blocked &&
               receipt.block_reason == DM2_V1_PERFORM_MOVE_BLOCK_WALL,
-          "PERFORM_MOVE blocks secret-door wall-family squares");
+          "PERFORM_MOVE blocks a closed trick wall");
+
+    request.target_trick_wall_walkable = 1;
+    CHECK(dm2_v1_DM2_PERFORM_MOVE_plan(&request, &receipt) == 1 &&
+              receipt.accepted,
+          "PERFORM_MOVE passes an open or imaginary trick wall");
 
     request = base_request();
     request.target_square_type = DM2_SQUARE_FAKE_WALL;
@@ -107,7 +112,12 @@ int main(void)
     request.target_square_type = DM2_SQUARE_PIT;
     CHECK(dm2_v1_DM2_PERFORM_MOVE_plan(&request, &receipt) == 1 &&
               receipt.block_reason == DM2_V1_PERFORM_MOVE_BLOCK_PIT,
-          "PERFORM_MOVE blocks pit squares");
+          "PERFORM_MOVE blocks an open pit without a landing");
+
+    request.target_pit_walkable = 1;
+    CHECK(dm2_v1_DM2_PERFORM_MOVE_plan(&request, &receipt) == 1 &&
+              receipt.accepted,
+          "PERFORM_MOVE walks over a closed pit");
 
     request = base_request();
     request.target_square_type = DM2_SQUARE_LAVA;
@@ -127,6 +137,17 @@ int main(void)
     CHECK(dm2_v1_DM2_PERFORM_MOVE_plan(&request, &receipt) == 1 &&
               receipt.block_reason == DM2_V1_PERFORM_MOVE_BLOCK_DOOR_CLOSED,
           "PERFORM_MOVE blocks non-open doors");
+    {
+        /* SKULLWIN/c_querydb.cpp:646 DM2_IS_TILE_BLOCKED door states. */
+        static const int passes[6] = {1, 1, 0, 0, 0, 1};
+        int ok = 1;
+        for (int state = 0; state < 6; ++state) {
+            request.target_door_state = state;
+            if (dm2_v1_DM2_PERFORM_MOVE_plan(&request, &receipt) != 1 ||
+                receipt.accepted != passes[state]) ok = 0;
+        }
+        CHECK(ok, "PERFORM_MOVE passes door states 0, 1 and 5 only");
+    }
 
     request = base_request();
     request.target_is_door = 1;

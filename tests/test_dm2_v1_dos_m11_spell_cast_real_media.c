@@ -24,6 +24,7 @@ static int select_authentic_cast(uint8_t out_runes[4], int *out_count,
             state.cur_hp <= 0) continue;
         for (int i = 0; i < table.count; ++i) {
             DM2_V1_SpellCastPlayerReceipt cast;
+            DM2_V1_DropRng rng = {0};
             int count = 1;
             uint32_t key = table.records[i].key;
             memset(out_runes, 0, 4u);
@@ -34,7 +35,8 @@ static int select_authentic_cast(uint8_t out_runes[4], int *out_count,
             }
             memset(&cast, 0, sizeof(cast));
             cast = dm2_v1_spell_cast_player(
-                &table, out_runes, state.wizardry_skill, state.cur_mp, 0);
+                &table, out_runes, state.wizardry_skill,
+                state.wizardry_skill, &rng, 0);
             if (cast.valid && cast.cast_success) {
                 *out_count = count;
                 *out_hero = hero;

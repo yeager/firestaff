@@ -52,12 +52,14 @@ int dm2_v1_DM2_PERFORM_MOVE_plan(
         out->block_reason = DM2_V1_PERFORM_MOVE_BLOCK_NO_TARGET_TILE;
     } else if (!out->outdoor &&
                (request->target_square_type == DM2_SQUARE_WALL ||
-                request->target_square_type == DM2_SQUARE_SECRET_DOOR ||
-                request->target_square_type == DM2_SQUARE_FAKE_WALL)) {
+                (!request->target_trick_wall_walkable &&
+                 (request->target_square_type == DM2_SQUARE_SECRET_DOOR ||
+                  request->target_square_type == DM2_SQUARE_FAKE_WALL)))) {
         out->blocked = 1;
         out->block_reason = DM2_V1_PERFORM_MOVE_BLOCK_WALL;
     } else if (!out->outdoor && request->target_square_type == 5 &&
-               !out->target_pit_transition_admitted) {
+               !out->target_pit_transition_admitted &&
+               !request->target_pit_walkable) {
         out->blocked = 1;
         out->block_reason = DM2_V1_PERFORM_MOVE_BLOCK_PIT;
     } else if (!out->outdoor && request->target_square_type == 11) {
@@ -67,7 +69,9 @@ int dm2_v1_DM2_PERFORM_MOVE_plan(
         out->blocked = 1;
         out->block_reason = DM2_V1_PERFORM_MOVE_BLOCK_INACCESSIBLE;
     } else if (!out->outdoor && request->target_is_door &&
-               request->target_door_state != 0) {
+               request->target_door_state != 0 &&
+               request->target_door_state != 1 &&
+               request->target_door_state != 5) {
         out->blocked = 1;
         out->block_reason = DM2_V1_PERFORM_MOVE_BLOCK_DOOR_CLOSED;
     } else {
@@ -105,6 +109,8 @@ const char *dm2_v1_DM2_PERFORM_MOVE_source_evidence(void)
     return "skproject SKULLWIN/c_move.cpp DM2_PERFORM_MOVE: direction is "
            "normalized to N/E/S/W, target square is selected from party "
            "position, dungeon movement is blocked by unavailable target, "
-           "walls, pits, lava, inaccessible squares, and non-open doors, "
-           "while outdoor movement bypasses dungeon tile blocking.";
+           "walls, unresolved open pits, lava and inaccessible squares, "
+           "while outdoor movement bypasses dungeon tile blocking. "
+           "SKULLWIN/c_querydb.cpp:646 DM2_IS_TILE_BLOCKED: doors pass in "
+           "states 0, 1 and 5; trick walls pass when open or imaginary.";
 }

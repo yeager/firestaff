@@ -13,35 +13,22 @@
 
 #include <string.h>
 
-/* Source cast-chance constants (SkWinCore.cpp:17535-17555):
- *   bp08 = difficulty + power
- *   bp0c = (wizard_skill + 15) - bp08
- * The source also adds a random term and a difficulty loop; this bounded
- * slice uses the deterministic threshold that the source reaches when the
- * random loop succeeds. */
-#define DM2_CAST_SKILL_BONUS 15
-
-/* Default hand cooldown after successful cast.
- * Source: skproject/SKWIN/SkWinCore.cpp:17623 (bp0e = 0x08). */
-#define DM2_SPELL_COOLDOWN_BASE 0x08
-
-/* Skill decay on failure.
- * Source: skproject/SKWIN/SkWinCore.cpp:17544. */
-#define DM2_SPELL_SKILL_DECAY_ON_FAIL 1
-
-/* Source duration model for bounded timer-effect requests.
- * Light duration: Long Light / Darkness / Light use the source c_light delay
- * model; timer-A is kept separately as the signed 0x46 table step.
- * Aura/Enchantment duration: derived from spell value and power.
- * Summon duration: source uses (RAND02 + skill*2) * power / 6; we emit a
- * deterministic lower bound scaled by power.
- * Cloud duration: source uses BETWEEN_VALUE(21, ((skill<<1)+4)*(power+2), 255). */
-#define DM2_SPELL_AURA_DURATION(power)       ((power + 1) * 180)
-#define DM2_SPELL_ENCHANTMENT_DURATION(power) ((power + 1) * 200)
+/* The deferred 0x5e fixture keeps a positive delay. The live runtime calls
+ * CREATE_MINION immediately, as SKULLWIN/c_events.cpp:2422-2496 does. */
 #define DM2_SPELL_SUMMON_DURATION(skill, power) \
     (((skill + 1) * (power + 1) * 30) / 6)
-#define DM2_SPELL_CLOUD_DURATION(skill, power) \
-    (((((skill) << 1) + 4) * ((power) + 2)) + 21)
+
+/* SKULLWIN/c_events.cpp:2505: shared (power + 1) * 4 effect scalar. */
+#define DM2_SPELL_EFFECT_SCALAR(power) (((power) + 1) * 4)
+
+/* DM2_BETWEEN_VALUE(21, 255, ((skill * 2) + 4) * (power + 2)):
+ * missile energy (c_events.cpp:2402-2411) and reflector strength (:2602-2609). */
+static int dm2_cast_player_effect_strength(int skill, int power)
+{
+    int value = ((skill * 2) + 4) * (power + 2);
+    if (value < 21) return 21;
+    return value > 255 ? 255 : value;
+}
 
 /* Source c_light.cpp:134-181 / c_tim_proc.cpp:918-959.  Light spell
  * duration and timer-A are separate source values: duration controls the
@@ -49,13 +36,16 @@
 static void dm2_cast_player_light_payload(
     int spell_index, int cast_power, int *out_duration, int *out_value_a)
 {
-    int intensity = cast_power + 1;
+    /* c_events.cpp:2640-2646 passes scalar * 9 to DM2_PROCEED_LIGHT, whose
+     * entry adds one and clamps to 32..256 (c_light.cpp:610-615). */
+    int intensity = DM2_SPELL_EFFECT_SCALAR(cast_power) * 9 + 1;
     int step;
     int r2;
     int duration;
 
     if (!out_duration || !out_value_a) return;
     if (intensity < 32) intensity = 32;
+    if (intensity > 256) intensity = 256;
     if (intensity > 256) intensity = 256;
     step = intensity / 8;
     if (step < 8) step = 8;
@@ -64,6 +54,7 @@ static void dm2_cast_player_light_payload(
     if (spell_index == 1) {
         /* Darkness: source light_type 0x06, positive timer-A. */
         duration = 16 * r2 + 16;
+        step = (step >> 1) - 1;
         *out_value_a = step;
     } else if (spell_index == 0) {
         /* Long Light: source bright-light type 0x27. */
@@ -71,10 +62,10 @@ static void dm2_cast_player_light_payload(
         step = (step >> 1) - 1;
         *out_value_a = -step;
     } else {
-        /* Light: source torch-class type 0x26. */
+        /* Light: source torch-class type 0x26 skips the half-step
+         * (c_light.cpp:625-646). */
         duration = ((step - 3) << 7) + 2000;
         step = (step >> 2) + 1;
-        step = (step >> 1) - 1;
         *out_value_a = -step;
     }
     *out_duration = duration;
@@ -245,6 +236,10 @@ static void dm2_cast_player_classify_timer(
         if (spell_index >= 0) {
             r->object_effect = dm2_v1_spell_resolves_object_effect(spell_index, 0);
         }
+        /* c_events.cpp:2402-2404 doubles the skill for selector 4 (Zo). */
+        r->effect_strength = dm2_cast_player_effect_strength(
+            rec->spell_value == 4 ? wizard_skill * 2 : wizard_skill,
+            cast_power);
         break;
     case DM2_V1_SPELL_EXEC_SUMMON:
         r->timer_kind = DM2_V1_SPELL_TIMER_SUMMON;
@@ -265,10 +260,19 @@ static void dm2_cast_player_classify_timer(
             dm2_cast_player_light_payload(spell_index, cast_power,
                                            &r->timer_duration,
                                            &r->timer_value_a);
-        } else if (spell_index >= 6 && spell_index <= 11) {
+        } else if (spell_index == 11) {
+            /* Aura of Speed adds scalar * 8 to savegames1.b_04
+             * (c_events.cpp:2588-2592); it owns no timer. */
             r->timer_kind = DM2_V1_SPELL_TIMER_AURA;
-            r->timer_duration = DM2_SPELL_AURA_DURATION(cast_power);
-            r->timer_value_a = cast_power;
+            r->timer_value_a = DM2_SPELL_EFFECT_SCALAR(cast_power) * 8;
+        } else if (spell_index == 6 || spell_index == 7 ||
+                   spell_index == 9 || spell_index == 10) {
+            /* c_events.cpp:2622-2627: (scalar + 3)^2 ticks; hero_2c1d_0186
+             * derives the power as ticks >> 5 (c_hero.cpp:864-868). */
+            int ticks = DM2_SPELL_EFFECT_SCALAR(cast_power) + 3;
+            r->timer_kind = DM2_V1_SPELL_TIMER_AURA;
+            r->timer_duration = ticks * ticks;
+            r->timer_value_a = r->timer_duration >> 5;
         } else if (spell_index == 3) {
             /* SKWINSPX/src/v4/skspell.cpp:224-232 queues ttyInvisibility
              * after (power + 1) * 4, then multiplies the delay by eight.
@@ -278,15 +282,22 @@ static void dm2_cast_player_classify_timer(
         } else if (spell_index == 2 || spell_index == 4 ||
                    spell_index == 8) {
             r->timer_kind = DM2_V1_SPELL_TIMER_ENCHANTMENT;
-            r->timer_duration = DM2_SPELL_ENCHANTMENT_DURATION(cast_power);
-            r->timer_value_a = cast_power;
+            /* c_events.cpp:2629-2658: scalar^2, plus 100 for the spell and
+             * fire shields only. */
+            r->timer_duration = DM2_SPELL_EFFECT_SCALAR(cast_power) *
+                DM2_SPELL_EFFECT_SCALAR(cast_power);
+            if (rec->spell_value != 4) r->timer_duration += 100;
+            r->timer_value_a = r->timer_duration >> 5;
             r->object_effect = dm2_v1_spell_resolves_object_effect(spell_index, 0);
         } else if (spell_index == 12 || spell_index == 14) {
             /* Source SkWinCore.cpp:17762 handles Spell Reflector (12) as
              * OBJECT_EFFECT_REFLECTOR cloud creation; it does not pass
              * through DM2_PROCEED_ENCHANTMENT_SELF. */
             r->timer_kind = DM2_V1_SPELL_TIMER_CLOUD;
-            r->timer_duration = DM2_SPELL_CLOUD_DURATION(wizard_skill, cast_power);
+            /* CREATE_CLOUD 0xff8e expires after strength / 2 ticks. */
+            r->effect_strength = dm2_cast_player_effect_strength(
+                wizard_skill, cast_power);
+            r->timer_duration = r->effect_strength / 2;
             r->object_effect = dm2_v1_spell_resolves_object_effect(spell_index, 0);
         } else if (spell_index == 13) {
             /* Magical Marker — item creation, no bounded timer. */
@@ -299,22 +310,24 @@ static void dm2_cast_player_classify_timer(
 DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player(
     const DM2_V1_RuntimeSpellTable *table,
     const uint8_t *runes,
-    int wizard_skill,
-    int current_mana,
+    int skill_level,
+    int wizardry,
+    DM2_V1_DropRng *rng,
     int flask_in_hand)
 {
     DM2_V1_SpellCastPlayerReceipt r;
     const DM2_V1_RuntimeSpellRecord *rec;
     int table_index;
     int cast_power;
+    int chance;
+    int skill_class;
 
     memset(&r, 0, sizeof(r));
     r.valid = 1;
-    r.wizard_skill = wizard_skill;
-    r.current_mana = current_mana;
+    r.wizard_skill = skill_level;
     r.failure.glob_var = -1;
 
-    if (!table || !runes) {
+    if (!table || !runes || !rng) {
         r.failure_class = 0x20;
         dm2_v1_spell_proceed_failure(0x20, &r.failure);
         return r;
@@ -341,83 +354,51 @@ DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player(
     }
     r.cast_power = cast_power;
 
-    /* Source mana cost (c_events.cpp:2282-2289). */
-    {
-        DM2_V1_SpellRecord tmp;
-        tmp.key = rec->key;
-        tmp.difficulty = rec->difficulty;
-        tmp.skill = rec->skill;
-        tmp.w6 = rec->w6;
-        r.mana_cost = dm2_v1_spell_record_mana_cost(&tmp, cast_power);
-    }
-    r.mana_sufficient = (current_mana >= r.mana_cost) ? 1 : 0;
+    /* Runes are paid for one by one in ADD_RUNE_TO_TAIL; a cast costs no
+     * further mana. w6 bits 10..15 are the hand cooldown factor:
+     * SKULLWIN/c_events.cpp:2310-2318. */
+    r.cooldown_ticks = (int)((rec->w6 >> 10) & 0x3fu) * (cast_power + 18) / 24;
 
-    /* Source cast-chance math (SkWinCore.cpp:17535-17555):
-     *   bp08 = difficulty + power
-     *   bp0c = (wizard_skill + 15) - bp08
-     * The full source adds random terms and a difficulty loop; this bounded
-     * slice treats bp0c > 0 as success, matching the deterministic threshold
-     * after the loop. */
+    /* c_events.cpp:2319-2333: skill XP is drawn before the chance loop. */
     r.bp08 = (int)rec->difficulty + cast_power;
-    r.bp0c = (wizard_skill + DM2_CAST_SKILL_BONUS) - r.bp08;
+    r.skill_index = rec->skill;
+    r.skill_exp = (int)(dm2_v1_drops_rand24(rng) & 7u) + 16 * r.bp08 +
+        8 * (int)rec->difficulty * (cast_power - 1) + r.bp08 * r.bp08;
 
-    /* Byte 5 is the skill index passed to QUERY_PLAYER_SKILL_LV,
-     * not a required level. Zero denotes a missing skill query here. */
-    if (wizard_skill <= 0) {
-        r.cast_success = 0;
-        r.skill_decay = DM2_SPELL_SKILL_DECAY_ON_FAIL;
-        r.failure_class = 0x10;
-        dm2_v1_spell_proceed_failure(0x10, &r.failure);
-        return r;
-    }
+    /* Failure codes carry the skill class (0-3) of the query index. */
+    skill_class = rec->skill > 3 ? (rec->skill - 4) / 4 : rec->skill;
 
-    if (!r.mana_sufficient) {
-        r.cast_success = 0;
-        r.skill_decay = DM2_SPELL_SKILL_DECAY_ON_FAIL;
-        /* Mana failure in the source is folded into the cast loop; this slice
-         * reports it as class 0x10 (insufficient resources) so the UI can
-         * display the standard failure message. */
-        r.failure_class = 0x10;
-        dm2_v1_spell_proceed_failure(0x10, &r.failure);
-        return r;
-    }
-
-    if (r.bp0c > 0) {
-        r.cast_success = 1;
-        /* Source cooldown: bp0e = (w6_a_f * (power + 18)) / 24.
-         * The Phase 4 fixed table uses a flat 0x08 cooldown.  This slice
-         * preserves the source formula when w6 carries a factor, otherwise
-         * falls back to the Phase 4 default. */
-        {
-            int factor = (int)((rec->w6 >> 10) & 0x3fu);
-            if (factor > 0) {
-                r.cooldown_ticks = factor * (cast_power + 18) / 24;
-            } else {
-                r.cooldown_ticks = DM2_SPELL_COOLDOWN_BASE;
-            }
+    /* c_events.cpp:2340-2371: one draw for every level the caster lacks.
+     * Any draw above min(wizardry + 15, 115) fails the spell and awards the
+     * XP shifted right by the missing levels. SPX v4 skspell.cpp:139 shifts
+     * left; both DOS decompilations (also SKWINDOS/dm2bye.cpp:4096) shift
+     * right. */
+    chance = wizardry + 15;
+    if (chance > 115) chance = 115;
+    for (int missing = r.bp08 - skill_level; missing > 0; --missing) {
+        if ((int)(dm2_v1_drops_rand24(rng) & 0x7fu) > chance) {
+            int shift = r.bp08 - skill_level;
+            r.skill_exp = shift > 30 ? 0 : r.skill_exp >> shift;
+            r.cooldown_ticks = 0;
+            r.failure_class = 0x10;
+            dm2_v1_spell_proceed_failure(0x10 | skill_class, &r.failure);
+            return r;
         }
-        r.skill_decay = 0;
-    } else {
-        r.cast_success = 0;
-        r.cooldown_ticks = 0;
-        r.skill_decay = DM2_SPELL_SKILL_DECAY_ON_FAIL;
-        r.failure_class = 0x10;
-        dm2_v1_spell_proceed_failure(0x10, &r.failure);
-        return r;
     }
+    r.cast_success = 1;
 
     /* Execution branch classification (SkWinCore.cpp:17563). */
     r.execution_class = rec->spell_type;
-    dm2_cast_player_classify_timer(rec, wizard_skill, cast_power, &r);
+    dm2_cast_player_classify_timer(rec, skill_level, cast_power, &r);
 
     /* POTION branch resource gate: requires an empty flask in hand.
      * Source: c_events.cpp / CAST_SPELL_PLAYER POTION case. */
     if (r.execution_class == DM2_V1_SPELL_EXEC_POTION && !flask_in_hand) {
         r.cast_success = 0;
         r.cooldown_ticks = 0;
-        r.skill_decay = 0;
+        r.skill_exp = 0; /* c_events.cpp:2378-2383 skips ADJUST_SKILLS. */
         r.failure_class = 0x30;
-        dm2_v1_spell_proceed_failure(0x30, &r.failure);
+        dm2_v1_spell_proceed_failure(0x30 | skill_class, &r.failure);
         return r;
     }
 
@@ -610,17 +591,7 @@ DM2_V1_SpellCastApplyReceipt dm2_v1_spell_cast_player_apply(
     a.cooldown_before = champion->hand_cooldown[hand_index];
 
     if (cast->cast_success) {
-        /* Mana writeback: bounded DM2-007 slice applies the receipt's computed
-         * cost at cast time.  The full source deducts mana per rune as the
-         * tail is built (SkWinCore.cpp:18159-18174 ADD_RUNE_TO_TAIL); callers
-         * using the per-rune path should pass current_mana already reduced. */
-        if (cast->mana_cost > 0 && (int)champion->mana >= cast->mana_cost) {
-            champion->mana = (uint16_t)((int)champion->mana - cast->mana_cost);
-            a.mana_consumed = cast->mana_cost;
-        } else if (cast->mana_cost > 0) {
-            champion->mana = 0;
-            a.mana_consumed = a.mana_before;
-        }
+        /* ADD_RUNE_TO_TAIL already charged the runes. */
         a.mana_after = (int)champion->mana;
 
         /* Hand cooldown (SkWinCore.cpp:17623 bp0e). */
@@ -729,7 +700,7 @@ const char *dm2_v1_spell_cast_player_source_evidence(void)
     return
         "DM2 V1 Spell Cast Player — DM2-007 bounded slice\n"
         "Source: skproject/SKULLWIN/c_events.cpp:2211-2264 DM2_FIND_SPELL_BY_RUNES\n"
-        "Source: skproject/SKULLWIN/c_events.cpp:2282-2289 mana cost formula\n"
+        "Source: skproject/SKULLWIN/c_events.cpp:2268-2680 cast chance, XP and hand cooldown\n"
         "Source: skproject/SKULLWIN/c_events.cpp:2687-2786 DM2_PROCEED_SPELL_FAILURE / DM2_TRY_CAST_SPELL\n"
         "Source: skproject/SKWIN/SkWinCore.cpp:17521-17670 CAST_SPELL_PLAYER\n"
         "Source: skproject/SKWIN/SkGlobal.cpp:966-1011 dSpellsTable (34 fixed spells)\n"

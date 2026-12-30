@@ -183,6 +183,10 @@ typedef int32_t (*DM2_V1_CcmProceedCallback)(
  * result before updating slot byte@0x21, then suppresses the end requeue. */
 #define DM2_V1_CCM_PROCEED_SUPPRESS_REQUEUE INT32_MIN
 
+/* Bits of table1d607e (tblAIStats01) for this creature type; 0 when the
+ * session has no GDAT strategy word for it. */
+int dm2_v1_ccm_strategy_flags(int creature_type, uint16_t *out_flags);
+
 int dm2_v1_ccm_message_loop(
     DM2_V1_RecordPoolSet *pool_set,
     DM2_V1_CaiiArray *caii,

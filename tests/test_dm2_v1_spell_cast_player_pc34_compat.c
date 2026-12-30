@@ -21,6 +21,7 @@
 
 static int g_checks;
 static int g_failures;
+static DM2_V1_DropRng g_rng;
 
 static void expect_true(int condition, const char *label)
 {
@@ -182,52 +183,54 @@ static void test_cast_success_branches(void)
 
     /* SPELL_DEF byte 5 is a skill index, not a minimum level.
      * Light's skill index exceeds this valid queried level. */
-    r = dm2_v1_spell_cast_player(&table, light, 5, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, light, 7, 60, &g_rng, 0);
     expect_true(r.cast_success, "skill index is not a level threshold");
 
     /* Light (GENERAL) */
-    r = dm2_v1_spell_cast_player(&table, light, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, light, 30, 60, &g_rng, 0);
     expect_true(r.valid && r.found, "Light lookup succeeded");
-    expect_true(r.cast_success && r.bp0c > 0, "Light cast succeeds");
+    expect_true(r.cast_success && r.bp08 == 7, "Light cast succeeds");
     expect_true(r.execution_class == DM2_V1_SPELL_EXEC_GENERAL,
                 "Light is GENERAL branch");
     expect_true(r.timer_kind == DM2_V1_SPELL_TIMER_LIGHT,
                 "Light requests a light timer");
     expect_true(r.timer_duration > 0, "Light has positive duration");
-    expect_true(r.timer_value_a <= 0 && r.timer_value_a >= -15,
-                "Light carries bounded non-positive source timer-A");
+    /* YA is power 6: 28 * 9 + 1 = 253, step 31 (c_light.cpp:596-646). */
+    expect_true(r.timer_duration == ((31 - 3) << 7) + 2000 &&
+                    r.timer_value_a == -8,
+                "Light uses the source step and delay");
     expect_true(r.cooldown_ticks > 0, "Light applies cooldown");
 
     /* Long Light uses the source bright-light delay and the same signed 0x46
      * countdown family, but is a distinct fixed-table spell (index 0). */
-    r = dm2_v1_spell_cast_player(&table, long_light, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, long_light, 30, 60, &g_rng, 0);
     expect_true(r.valid && r.found && r.spell_index == 0 && r.cast_success,
                 "Long Light resolves fixed spell index 0");
     expect_true(r.timer_kind == DM2_V1_SPELL_TIMER_LIGHT &&
-                    r.timer_duration >= 10000 &&
-                    r.timer_value_a <= 0 && r.timer_value_a >= -15,
+                    r.timer_duration == (23 << 9) + 10000 &&
+                    r.timer_value_a == -14,
                 "Long Light carries source bright-light 0x46 payload");
 
     /* Darkness (DES IR SAR, fixed source index 1) shares the source 0x46
      * light-timer family; the timer payload supplies its polarity. */
-    r = dm2_v1_spell_cast_player(&table, darkness, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, darkness, 30, 60, &g_rng, 0);
     expect_true(r.valid && r.found && r.spell_index == 1,
                 "Darkness lookup resolves fixed spell index 1");
     expect_true(r.cast_success && r.execution_class == DM2_V1_SPELL_EXEC_GENERAL,
                 "Darkness follows the GENERAL source branch");
     expect_true(r.timer_kind == DM2_V1_SPELL_TIMER_LIGHT && r.timer_duration > 0,
                 "Darkness requests the source light timer family");
-    expect_true(r.timer_value_a > 0 && r.timer_value_a < 16,
-                "Darkness carries bounded positive source timer-A");
+    expect_true(r.timer_duration == 384 && r.timer_value_a == 14,
+                "Darkness carries the positive source timer-A");
 
-    r = dm2_v1_spell_cast_player(&table, invisibility, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, invisibility, 30, 60, &g_rng, 0);
     expect_true(r.valid && r.found && r.spell_index == 3 && r.cast_success,
                 "OH EW SAR resolves source Invisibility spell index 3");
     expect_true(r.timer_kind == DM2_V1_SPELL_TIMER_ENCHANTMENT &&
                     r.timer_duration == (r.cast_power + 1) * 32,
                 "Invisibility uses the source global 0x47 duration");
 
-    r = dm2_v1_spell_cast_player(&table, open_door, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, open_door, 30, 60, &g_rng, 0);
     expect_true(r.cast_success && r.spell_index == 20 &&
                     r.execution_class == DM2_V1_SPELL_EXEC_MISSILE &&
                     r.timer_kind == DM2_V1_SPELL_TIMER_PROJECTILE &&
@@ -235,12 +238,17 @@ static void test_cast_success_branches(void)
                 "Open/Close Door follows source MISSILE class and effect 4");
 
     /* Fireball (MISSILE) */
-    r = dm2_v1_spell_cast_player(&table, fireball, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, fireball, 30, 60, &g_rng, 0);
     expect_true(r.cast_success, "Fireball cast succeeds");
     expect_true(r.execution_class == DM2_V1_SPELL_EXEC_MISSILE,
                 "Fireball is MISSILE branch");
     expect_true(r.timer_kind == DM2_V1_SPELL_TIMER_PROJECTILE,
                 "Fireball requests projectile");
+    expect_true(r.effect_strength == 255,
+                "missile energy is capped at 255");
+    r = dm2_v1_spell_cast_player(&table, fireball, 9, 60, &g_rng, 0);
+    expect_true(r.effect_strength == (2 * 9 + 4) * 8,
+                "missile energy is ((skill * 2) + 4) * (power + 2)");
     expect_true(r.object_effect == DM2_OBJECT_EFFECT_NONE,
                 "Fireball preserves source object-effect value 0");
     expect_true(dm2_v1_spell_resolves_object_effect(14, 0) ==
@@ -274,12 +282,12 @@ static void test_cast_success_branches(void)
                     DM2_PROJ_SUBTYPE_MAGICAL_POISON_CLOUD,
                 "source object effects map to matching projectile subtypes");
 
-    r = dm2_v1_spell_cast_player(&table, reflector, 60, 200, 0);
+    r = dm2_v1_spell_cast_player(&table, reflector, 60, 60, &g_rng, 0);
     expect_true(r.cast_success && r.spell_index == 12 &&
                     r.timer_kind == DM2_V1_SPELL_TIMER_CLOUD &&
                     r.object_effect == 0x0e && r.timer_duration > 0,
                 "Spell Reflector follows source reflector-cloud creation");
-    r = dm2_v1_spell_cast_player(&table, poison_cloud, 60, 200, 0);
+    r = dm2_v1_spell_cast_player(&table, poison_cloud, 60, 60, &g_rng, 0);
     expect_true(r.cast_success && r.spell_index == 14 &&
                     r.timer_kind == DM2_V1_SPELL_TIMER_PROJECTILE &&
                     r.object_effect == DM2_OBJECT_EFFECT_POISON_CLOUD,
@@ -288,16 +296,16 @@ static void test_cast_success_branches(void)
     /* Aura of Speed is GENERAL spell 11, but its consumer is the global
      * savegames1.b_04 byte rather than c_hero::ench_aura.  Keep lookup and
      * classification source-correct while leaving the owner gate explicit. */
-    r = dm2_v1_spell_cast_player(&table, aura_speed, 60, 200, 0);
+    r = dm2_v1_spell_cast_player(&table, aura_speed, 60, 60, &g_rng, 0);
     expect_true(r.cast_success && r.spell_index == 11 &&
                     r.execution_class == DM2_V1_SPELL_EXEC_GENERAL &&
                     r.timer_kind == DM2_V1_SPELL_TIMER_AURA,
                 "Aura of Speed resolves as source GENERAL spell 11");
-    expect_true(r.timer_value_a == r.cast_power && r.timer_duration > 0,
-                "Aura of Speed retains source cast payload for owner gate");
+    expect_true(r.timer_value_a == 224 && r.timer_duration == 0,
+                "Aura of Speed adds (power + 1) * 32 without a timer");
 
     /* STR Potion (POTION) with flask */
-    r = dm2_v1_spell_cast_player(&table, str_potion, 30, 100, 1);
+    r = dm2_v1_spell_cast_player(&table, str_potion, 30, 60, &g_rng, 1);
     expect_true(r.cast_success, "STR Potion cast succeeds with flask");
     expect_true(r.execution_class == DM2_V1_SPELL_EXEC_POTION,
                 "STR Potion is POTION branch");
@@ -305,7 +313,7 @@ static void test_cast_success_branches(void)
                 "STR Potion consumes flask");
 
     /* Attack Minion (SUMMON) */
-    r = dm2_v1_spell_cast_player(&table, attack_minion, 60, 200, 0);
+    r = dm2_v1_spell_cast_player(&table, attack_minion, 60, 60, &g_rng, 0);
     expect_true(r.cast_success, "Attack Minion cast succeeds");
     expect_true(r.execution_class == DM2_V1_SPELL_EXEC_SUMMON,
                 "Attack Minion is SUMMON branch");
@@ -326,25 +334,41 @@ static void test_cast_failure_paths(void)
     dm2_v1_spell_cast_player_build_table(&ext, &table);
 
     /* Insufficient skill */
-    r = dm2_v1_spell_cast_player(&table, fireball, 0, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, fireball, 5, -15, &g_rng, 0);
     expect_true(!r.cast_success, "low skill fails cast");
+    /* Skill 0x10 belongs to the wizard class; 0x13 with status 1 - 5. */
+    expect_true(r.failure.code == 0x13 && r.failure.status == -4,
+                "failure code carries the skill class");
+    /* 16 * 9 + rand(0..7) + 8 * 3 * 5 + 9 * 9, shifted by 9 - 5 levels. */
+    expect_true(r.skill_exp >= 21 && r.skill_exp <= 22 && r.skill_index == 0x10,
+                "failed cast keeps the reduced skill XP");
     expect_true(r.failure_class == 0x10, "skill failure class 0x10");
     expect_true(r.failure.handled, "failure receipt handled");
 
-    /* Insufficient mana */
-    r = dm2_v1_spell_cast_player(&table, fireball, 30, 0, 0);
-    expect_true(!r.cast_success, "zero mana fails cast");
-    expect_true(r.failure_class == 0x10, "mana failure class 0x10");
+    /* Every missing level costs one draw; more skill succeeds more often. */
+    {
+        int wins[2] = {0, 0};
+        for (int i = 0; i < 2000; ++i) {
+            wins[0] += dm2_v1_spell_cast_player(
+                &table, fireball, 6, 40, &g_rng, 0).cast_success;
+            wins[1] += dm2_v1_spell_cast_player(
+                &table, fireball, 8, 40, &g_rng, 0).cast_success;
+        }
+        /* (56 / 128)^3 = 8.4 % and 56 / 128 = 43.8 %. */
+        expect_true(wins[0] > 100 && wins[0] < 240 &&
+                        wins[1] > 760 && wins[1] < 990,
+                    "cast chance follows the source draw loop");
+    }
 
     /* Potion without flask */
-    r = dm2_v1_spell_cast_player(&table, str_potion, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, str_potion, 30, 60, &g_rng, 0);
     expect_true(!r.cast_success, "potion cast fails without flask");
     expect_true(r.failure_class == 0x30, "flask failure class 0x30");
     expect_true(r.failure.flask_pic_drawn, "flask pic drawn receipt");
     expect_true(!r.failure.clears_runes, "class 0x30 keeps runes");
 
     /* Unknown runes */
-    r = dm2_v1_spell_cast_player(&table, (const uint8_t *)"\xFF\xFF", 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, (const uint8_t *)"\xFF\xFF", 30, 60, &g_rng, 0);
     expect_true(!r.found, "unknown runes not found");
     expect_true(r.failure_class == 0x20, "unknown failure class 0x20");
 }
@@ -360,13 +384,13 @@ static void test_resource_spending(void)
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
 
-    r = dm2_v1_spell_cast_player(&table, light, 30, 0, 0);
-    expect_true(r.mana_cost == 7, "Light uses source w6 power factor");
-    expect_true(!r.mana_sufficient, "Light rejects insufficient source mana");
+    r = dm2_v1_spell_cast_player(&table, light, 30, 60, &g_rng, 0);
+    expect_true(r.cooldown_ticks == 7, "Light uses source w6 power factor");
+    expect_true(r.skill_exp >= 201 && r.skill_exp <= 208,
+                "Light awards the source skill XP");
 
-    r = dm2_v1_spell_cast_player(&table, fireball, 30, 100, 0);
-    expect_true(r.mana_cost > 0, "Fireball has positive mana cost");
-    expect_true(r.mana_sufficient, "Fireball mana sufficient at 100");
+    r = dm2_v1_spell_cast_player(&table, fireball, 30, 60, &g_rng, 0);
+    expect_true(r.cooldown_ticks == 21, "Fireball cooldown");
 }
 
 static void test_extended_cast(void)
@@ -380,7 +404,7 @@ static void test_extended_cast(void)
     build_extended_receipt(&ext);
     dm2_v1_spell_cast_player_build_table(&ext, &table);
 
-    r = dm2_v1_spell_cast_player(&table, extended_custom, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, extended_custom, 30, 60, &g_rng, 0);
     expect_true(r.found && r.cast_success,
                 "extended custom GENERAL cast succeeds");
     expect_true(r.execution_class == DM2_V1_SPELL_EXEC_GENERAL,
@@ -389,7 +413,7 @@ static void test_extended_cast(void)
                     table.records[r.spell_index].index >= DM2_MAX_SPELL_ORIGINAL,
                 "extended spell index is beyond fixed table");
 
-    r = dm2_v1_spell_cast_player(&table, extended_zok, 60, 200, 0);
+    r = dm2_v1_spell_cast_player(&table, extended_zok, 60, 60, &g_rng, 0);
     expect_true(r.found && r.cast_success, "extended ZoKathRa cast succeeds");
     expect_true(r.execution_class == DM2_V1_SPELL_EXEC_SUMMON,
                 "extended ZoKathRa is SUMMON");
@@ -422,13 +446,13 @@ static void test_apply_success_light(void)
     init_champion_for_apply(&champ);
     dm2_v1_source_timer_queue_init(&queue);
 
-    r = dm2_v1_spell_cast_player(&table, light, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, light, 30, 60, &g_rng, 0);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, NULL, &queue,
                                        100u, 0, 15, 15, 2);
 
     expect_true(a.valid, "apply receipt valid for Light");
     expect_true(a.applied, "Light apply mutated state");
-    expect_true(a.mana_after == 93, "Light spends source-record mana");
+    expect_true(a.mana_after == 100, "a cast costs no mana beyond its runes");
     expect_true(champ.hand_cooldown[0] == (uint16_t)r.cooldown_ticks,
                 "Light sets hand cooldown");
     expect_true(champ.runes_count == 0 && champ.spelled_runes[0] == 0,
@@ -472,7 +496,7 @@ static void test_apply_fireball_remains_atomic_without_db14_owner(void)
     init_champion_for_apply(&champ);
     dm2_v1_source_timer_queue_init(&queue);
 
-    r = dm2_v1_spell_cast_player(&table, fireball, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, fireball, 30, 60, &g_rng, 0);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 1, NULL, &queue,
                                        200u, 1, 20, 21, 3);
 
@@ -500,7 +524,7 @@ static void test_apply_aura_speed_remains_atomic_without_savegames1_owner(void)
     init_champion_for_apply(&champ);
     dm2_v1_source_timer_queue_init(&queue);
 
-    r = dm2_v1_spell_cast_player(&table, aura_speed, 60, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, aura_speed, 60, 60, &g_rng, 0);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, NULL, &queue,
                                        250u, 1, 20, 21, 0);
 
@@ -529,7 +553,7 @@ static void test_apply_success_summon_payload(void)
     init_champion_for_apply(&champ);
     dm2_v1_source_timer_queue_init(&queue);
 
-    r = dm2_v1_spell_cast_player(&table, attack_minion, 60, 200, 0);
+    r = dm2_v1_spell_cast_player(&table, attack_minion, 60, 60, &g_rng, 0);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, NULL, &queue,
                                        300u, 2, 0x1e, 0x1f, 0);
 
@@ -578,7 +602,7 @@ static void test_apply_summon_queue_failure_is_atomic(void)
         }
     }
 
-    r = dm2_v1_spell_cast_player(&table, attack_minion, 60, 200, 0);
+    r = dm2_v1_spell_cast_player(&table, attack_minion, 60, 60, &g_rng, 0);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, NULL, &queue,
                                        300u, 2, 0x1e, 0x1f, 0);
 
@@ -607,7 +631,7 @@ static void test_apply_success_potion(void)
     dm2_v1_source_timer_queue_init(&queue);
     flask.object = 0x1234u;
 
-    r = dm2_v1_spell_cast_player(&table, str_potion, 30, 100, 1);
+    r = dm2_v1_spell_cast_player(&table, str_potion, 30, 60, &g_rng, 1);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, &flask, &queue,
                                        100u, 0, 15, 15, 0);
 
@@ -634,7 +658,7 @@ static void test_apply_failure_skill(void)
     init_champion_for_apply(&champ);
     dm2_v1_source_timer_queue_init(&queue);
 
-    r = dm2_v1_spell_cast_player(&table, fireball, 0, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, fireball, 0, -15, &g_rng, 0);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, NULL, &queue,
                                        100u, 0, 15, 15, 0);
 
@@ -662,7 +686,7 @@ static void test_apply_failure_flask(void)
     dm2_v1_spell_cast_player_build_table(&ext, &table);
     init_champion_for_apply(&champ);
 
-    r = dm2_v1_spell_cast_player(&table, str_potion, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, str_potion, 30, 60, &g_rng, 0);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, NULL, NULL,
                                        100u, 0, 15, 15, 0);
 
@@ -688,7 +712,7 @@ static void test_apply_no_queue(void)
     dm2_v1_spell_cast_player_build_table(&ext, &table);
     init_champion_for_apply(&champ);
 
-    r = dm2_v1_spell_cast_player(&table, light, 30, 100, 0);
+    r = dm2_v1_spell_cast_player(&table, light, 30, 60, &g_rng, 0);
     a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, NULL, NULL,
                                        100u, 0, 15, 15, 0);
 
