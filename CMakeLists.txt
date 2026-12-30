@@ -16687,6 +16687,12 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;save;soak;skip-safe")
 
+    add_test(NAME m11_dm1_pc34_soak_modern_real COMMAND test_m11_dm1_pc34_soak_real 1 400)
+    set_tests_properties(m11_dm1_pc34_soak_modern_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 600
+        ENVIRONMENT "FIRESTAFF_SOAK_MODERN=1;FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;modern;save;soak;skip-safe")
+
     add_executable(test_m11_dm1_pc34_f0115_draw_real
         tests/test_m11_dm1_pc34_f0115_draw_real.c)
     target_link_libraries(test_m11_dm1_pc34_f0115_draw_real PRIVATE firestaff_m11)
@@ -75710,6 +75716,13 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
         TIMEOUT 120 SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;source-loss;original-media;current-hp1-assist;headless;optional-real-media")
+    # The same death in the Modern picture: the menu starts it on the same rules.
+    add_test(NAME m11_dm1_modern_loss_monster_original_pc34
+        COMMAND test_m11_dm1_source_loss_monster_real)
+    set_tests_properties(m11_dm1_modern_loss_monster_original_pc34 PROPERTIES
+        TIMEOUT 120 SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_TEST_DM1_MODERN_LOSS=1;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;modern;source-loss;original-media;current-hp1-assist;headless;optional-real-media")
     add_test(NAME m11_dm1_save_die_restart_original_pc34
         COMMAND test_m11_dm1_source_loss_monster_real
             "${CMAKE_CURRENT_BINARY_DIR}/dm1-save-die-restart.sav")

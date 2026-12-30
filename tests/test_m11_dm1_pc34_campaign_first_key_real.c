@@ -7351,6 +7351,11 @@ int main(void)
         refill_party_for_test(&state);
         const int maxAxeAttempts =
             getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_LONG") ? 160 : 10;
+/* The Ruster may step away between the turn and the blow. */
+#define RUSTER_TRY_AGAIN { \
+    REQUIRE(dm1fd_test_refill_idle_tick(&state), \
+            "the party waits a moment for the Ruster to come back"); \
+    continue; }
         for (int attempt = 2; attempt <= maxAxeAttempts &&
              state.world.things->groups[57].health[0] > 0; ++attempt) {
             int currentMap = locate_group(&state, 57, &gx, &gy, NULL);
@@ -7360,21 +7365,21 @@ int main(void)
                         "test refill keeps the party alive while native Axe cooldown and Ruster AI advance");
             if (abs(gx - state.world.party.mapX) +
                     abs(gy - state.world.party.mapY) != 1 &&
-                !dm1fd_pursue_group_with_test_refill(&state, 8, 57)) break;
+                !dm1fd_pursue_group_with_test_refill(&state, 8, 57)) RUSTER_TRY_AGAIN
             currentMap = locate_group(&state, 57, &gx, &gy, NULL);
             if (currentMap != 8 ||
                 abs(gx - state.world.party.mapX) +
-                    abs(gy - state.world.party.mapY) != 1) break;
+                    abs(gy - state.world.party.mapY) != 1) RUSTER_TRY_AGAIN
             int facing = gx > state.world.party.mapX ? 1 :
                 gx < state.world.party.mapX ? 3 :
                 gy > state.world.party.mapY ? 2 : 0;
-            if (!dm1fd_face_with_test_refill(&state, facing)) break;
+            if (!dm1fd_face_with_test_refill(&state, facing)) RUSTER_TRY_AGAIN
             M11_GameView_Draw(&state, frame, 320, 200);
             row = -1;
             memset(actions, 255, sizeof(actions));
             if (!M11_GameView_GetV1ActionIconCellZone(1, &ax, &ay, &aw, &ah) ||
                 !dm1heal_click(&state, frame, ax + aw / 2, ay + ah / 2) ||
-                !M11_GameView_GetActingActionIndices(&state, actions)) break;
+                !M11_GameView_GetActingActionIndices(&state, actions)) RUSTER_TRY_AGAIN
             for (int i = 0; i < 3; ++i)
                 if (actions[i] == DM1_ACTION_MELEE) { row = i; break; }
             if (row < 0)
@@ -7383,11 +7388,11 @@ int main(void)
             if (row < 0)
                 for (int i = 0; i < 3; ++i)
                     if (actions[i] == DM1_ACTION_SWING) { row = i; break; }
-            if (row < 0 || !M11_GameView_GetV1ActionMenuRowZone(row, &ax, &ay, &aw, &ah)) break;
+            if (row < 0 || !M11_GameView_GetV1ActionMenuRowZone(row, &ax, &ay, &aw, &ah)) RUSTER_TRY_AGAIN
             before = state.world.things->groups[57].health[0];
             receiptCursor = state.world.dm1RuntimeEventSequence;
             if (!dm1heal_click(&state, frame, ax + aw / 2, ay + ah / 2) ||
-                state.actionDisabledTicks[1] == 0) break;
+                state.actionDisabledTicks[1] == 0) RUSTER_TRY_AGAIN
             for (int tick = 0; tick < 24 &&
                  state.world.things->groups[57].health[0] == before; ++tick)
                 REQUIRE(dm1fd_test_refill_idle_tick(&state),
@@ -7413,8 +7418,8 @@ int main(void)
                     rusterAttackEvents,
                     state.world.party.champions[1].stamina.current,
                     state.world.gameTick);
-            if (rusterAttackEvents == 0) break;
         }
+#undef RUSTER_TRY_AGAIN
         if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_LONG")) {
             fprintf(stderr,
                     "LEVEL9_AXE_LONG result RusterHP%u map%d at%d,%d tick%u partyHP%u/%u/%u\n",

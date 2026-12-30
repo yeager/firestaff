@@ -108,19 +108,24 @@ int main(void)
     group.direction = 1;
     world.magic.event71CountInvisibility = 1;
     CHECK(F0890c_ORCH_GetGroupVisibleDistance_Compat(
-              &world, &context, &group) == 0,
-          "F0200 invisibility blocks creatures without SEE_INVISIBLE");
+              &world, &context, &group) == 4,
+          "F0200 compares range -10 as an unsigned word: no hiding in I34E");
     context.creatureInfo.attributes = DM1_ATTR_SEE_INVISIBLE;
     CHECK(F0890c_ORCH_GetGroupVisibleDistance_Compat(
               &world, &context, &group) == 4,
           "F0200 SEE_INVISIBLE bypasses the party invisibility gate");
 
     world.magic.event71CountInvisibility = 0;
-    init_context(&context, 1, 1, 4, 4, DM1_ATTR_SIDE_ATTACK, 2);
-    F0730_COMBAT_RngInit_Compat(&world.masterRng, 1u);
+    init_context(&context, 1, 1, 4, 4, DM1_ATTR_SIDE_ATTACK, 5);
+    map.difficulty = 1; /* Difficulty 0 is always drawn bright. */
+    F0730_COMBAT_RngInit_Compat(&world.masterRng, 4u); /* RANDOM(8) = 0 */
     CHECK(F0890c_ORCH_GetGroupVisibleDistance_Compat(
               &world, &context, &group) == 0,
           "F0200 darkest palette reduces ordinary creature sight before F0199");
+    context.creatureInfo.ranges = 1;
+    CHECK(F0890c_ORCH_GetGroupVisibleDistance_Compat(
+              &world, &context, &group) == 6,
+          "F0200 a range below zero sees the party across the dark level");
 
     if (failures != 0) return 1;
     printf("PASS: DM1 F0199/F0200 diagonal visibility runtime gate\n");

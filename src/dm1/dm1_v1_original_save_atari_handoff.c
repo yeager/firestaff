@@ -530,6 +530,7 @@ int dm1_v1_original_save_atari_f0435_party_receipt_bytes(
             dst->attribute_values[index] = stat[1u];
             dst->attribute_minimums[index] = stat[2u];
         }
+        memcpy(dst->luck, src + 70u, sizeof(dst->luck));
         for (index = 0u; index < 20u; ++index) {
             const uint8_t *skill = src + 92u + (size_t)index * 6u;
             dst->skills[index].temporary_experience = read_be_i16(skill);
@@ -829,6 +830,8 @@ int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
         dst->maxHealth = src->health_maximum;
         dst->maxStamina = src->stamina_maximum;
         dst->maxMana = src->mana_maximum;
+        memcpy(dst->statistics[LIFECYCLE_STAT_LUCK], src->luck,
+               sizeof(src->luck));
         for (index = 0u; index < CHAMPION_ATTR_COUNT; ++index) {
             const unsigned int row = index + 1u;
             dst->statistics[row][LIFECYCLE_STAT_MAXIMUM] =

@@ -1296,7 +1296,7 @@ static void test_combat_f0313_wound_defense_final_shift_and_clamp(void) {
 
     memset(&champ, 0, sizeof(champ));
     champ.statisticVitality = 64;
-    assert(F0730_COMBAT_RngInit_Compat(&rng, 69u) == 1);
+    assert(F0730_COMBAT_RngInit_Compat(&rng, 49u) == 1);
     defense = -1;
     rngCalls = -1;
     assert(F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
@@ -1304,10 +1304,10 @@ static void test_combat_f0313_wound_defense_final_shift_and_clamp(void) {
         &champ, &rng, &defense, &rngCalls) == 1);
     /* ReDMCSB CHAMPION.C F0321 lines 1900-1907 draws RANDOM(128)+10,
      * then repeats RANDOM(8)&AllowedWounds while attack exceeds the doubled
-     * vitality threshold.  CEDT002.C RNG seed 69 selects HEAD then TORSO. */
+     * vitality threshold.  CEDT002.C RNG seed 49 selects HEAD then TORSO. */
     assert(defense == (COMBAT_WOUND_HEAD | COMBAT_WOUND_TORSO));
     assert(rngCalls == 4);
-    assert(rng.seed == 0x8706c719u);
+    assert(rng.seed == 0x95d9fdc5u);
 }
 
 static void test_orch_turn_rotates_champion_cell_and_direction(void) {
@@ -3968,10 +3968,10 @@ static void test_orch_projectile_champion_hit_uses_hand_shield_strength(void) {
     assert(world.projectiles.count == 0);
     /* ReDMCSB CHAMPION.C F0313 lines 1336-1382 adds F0312 hand strength
      * to shield armour defense.  Deterministic F0312 baseline for this hand
-     * is 54; Shield of Darc defense 100 gives pre-tail HEAD 24 and TORSO 19,
-     * then F0313 halves them to 12 and 9 before F0321 scales raw 30 blunt
-     * impact to 56 HP damage. */
-    assert(world.party.champions[1].hp.current == 44);
+     * is 54; Shield of Darc defense 100 gives HEAD (factor 4) 19 and TORSO
+     * (factor 6) 28, then F0313 halves them to 9 and 14 before F0321 scales
+     * the raw blunt impact to 55 HP damage. */
+    assert(world.party.champions[1].hp.current == 45);
 }
 
 static void test_orch_projectile_champion_hit_applies_poison(void) {
@@ -4355,12 +4355,12 @@ static void test_orch_projectile_champion_hit_uses_f0313_rng_scale(void) {
      * the separate wound-selection loop.  With seed 1 and vitality 64,
      * CEDT002.C RNG draws RANDOM(9)=0,6 for F0313 (avgDefense=1,
      * scaled=(32*129)>>6=64); RANDOM(128)=20, adjustedAttack=24;
-     * wound loop: two RANDOM(8)=2 draws both hit TORSO. */
+     * wound loop: two RANDOM(8)=2 draws both hit slot 2, HEAD. */
     assert(world.party.champions[1].hp.current == 36);
     assert(world.masterRng.seed == 0x5c8e8a3cu);
     assert((world.party.champions[1].wounds &
             (COMBAT_WOUND_HEAD | COMBAT_WOUND_TORSO)) ==
-           COMBAT_WOUND_TORSO);
+           COMBAT_WOUND_HEAD);
 }
 
 static void test_orch_projectile_group_hit_applies_damage(void) {

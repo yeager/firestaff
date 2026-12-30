@@ -56,7 +56,8 @@ static int boot(M11_GameViewState *view)
     spec.sourceId = "dm1";
     spec.rendererBackend = M12_RENDERER_BACKEND_AUTO;
     spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
-    spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    spec.presentationMode = getenv("FIRESTAFF_SOAK_MODERN")
+        ? M12_PRESENTATION_V22_MODERN : M12_PRESENTATION_V1_ORIGINAL;
     spec.verifiedAssetMd5 = GRAPHICS_MD5;
     spec.verifiedAssetPath = graphics;
     M11_GameView_Shutdown(view);
@@ -396,8 +397,10 @@ int main(int argc, char **argv)
         return 77;
     }
     fclose(original);
-    snprintf(first, sizeof(first), "%s/soak-%d-a.sav", folder ? folder : ".", firstMap);
-    snprintf(second, sizeof(second), "%s/soak-%d-b.sav", folder ? folder : ".", firstMap);
+    snprintf(first, sizeof(first), "%s/soak-%d%s-a.sav", folder ? folder : ".", firstMap,
+             getenv("FIRESTAFF_SOAK_MODERN") ? "m" : "");
+    snprintf(second, sizeof(second), "%s/soak-%d%s-b.sav", folder ? folder : ".", firstMap,
+             getenv("FIRESTAFF_SOAK_MODERN") ? "m" : "");
     if (!boot(&resumed)) return 1;
     for (int map = firstMap; map <= lastMap; ++map)
         for (int i = 0; i < seeds; ++i)

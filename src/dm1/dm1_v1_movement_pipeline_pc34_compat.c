@@ -323,6 +323,14 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
      *   - Champion fall damage (20 HP per pit, matching MOVESENS.C)
      */
     if (outResult->core.stepApplied && dungeon) {
+        /* A step off stairs passes PARTY(-1,0): F0267:433 skips F0266. */
+        if (pipeline->stepProjectileImpacts &&
+            !outResult->core.sourceStairsWalkOffSkipped &&
+            !pipeline->stepProjectileImpacts(pipeline->pitEffectContext,
+                outResult->core.sourceMapIndex,
+                outResult->core.sourceMapX, outResult->core.sourceMapY,
+                outResult->core.movement.newMapX,
+                outResult->core.movement.newMapY)) return 0;
         if (!F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
             dungeon, things, party, (uint32_t)pipeline->gameTick,
             pipeline->pitEffect, pipeline->pitEffectContext,

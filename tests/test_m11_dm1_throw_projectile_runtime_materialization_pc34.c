@@ -369,8 +369,8 @@ int main(int argc, char** argv)
                            receipt.graphicsId != expectedGraphic ||
                            (projectileArt && receipt.flipFlags != expectedFlip) ||
                            receipt.sourceZoneRow != 11 ||
-                           receipt.destinationY + (projectileArt ? receipt.destinationH / 2 :
-                               receipt.destinationH - 1) != 33 + 47 ||
+                           /* C2900 zones have type 7: the last row is on y 47. */
+                           receipt.destinationY + receipt.destinationH - 1 != 33 + 47 ||
                            receipt.destinationX + receipt.destinationW / 2 !=
                                (relativeCell == 0 ? 66 : 158)) {
                     fprintf(stderr, "D0C source position mismatch: mode=%d cell=%d valid=%d object=%d row=%d x=%d w=%d\n",

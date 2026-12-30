@@ -224,6 +224,13 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
   WT_REQUIRE(dm1wt_poison(s),"actual poison consequences and projectile retirement are retained after the real attack");
   fprintf(stderr,"actual map3 Worm%d count%d->%d HP%u->%u poison%u/%u/%u tick%u\n",gi,before,after,hp,g->health[0],s->world.lifecycle.champions[0].poisonEventCount,s->world.lifecycle.champions[1].poisonEventCount,s->world.lifecycle.champions[2].poisonEventCount,s->world.gameTick);
  }
+ if(g->health[0]) {
+  int x=-1,y=-1;(void)locate_group(s,gi,&x,&y,NULL);
+  fprintf(stderr,"map3 Worm%d at %d,%d was not reached from %d,%d tick%u; others:",gi,x,y,s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
+  for(int k=0;k<s->world.creatureAICount;k++)if(s->world.creatureAI[k].groupMapIndex==3)
+   fprintf(stderr," %d:%d(%d,%d)",s->world.creatureAI[k].reserved0,s->world.creatureAI[k].creatureType,s->world.creatureAI[k].groupMapX,s->world.creatureAI[k].groupMapY);
+  fputc('\n',stderr);
+ }
  WT_REQUIRE(dm1wt_dead(s,gi)&&
   (coin==THING_NONE||(dm1cavern_owners(s,coin)==1&&s->world.things->junks[THING_GET_INDEX(coin)].type==8)),
   "native final Worm death retires its complete owner and preserves any genuine original Gold Coin");return 1;
@@ -275,7 +282,11 @@ static int dm1wt_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
    }
   }
   int chosen=-1;for(int gi=30;gi<=31&&chosen<0;gi++)if(s->world.things->groups[gi].health[0]){int gx,gy;unsigned cells;if(locate_group(s,gi,&gx,&gy,&cells)==3&&(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3||(gy==y&&y==s->world.party.mapY&&(gx-s->world.party.mapX)*(gx-x)<=0)))chosen=gi;}
-  if(chosen>=0)WT_REQUIRE(dm1wt_lure_loop(s,fb,chosen,x,y,d),"actual Worm frontier resolves through source-correct ordinary combat or living disengagement");
+  if(chosen>=0){
+   /* A Worm that neither follows nor leaves has to be fought. */
+   if(!dm1wt_lure_loop(s,fb,chosen,x,y,d))
+    WT_REQUIRE(dm1wt_worm(s,fb,chosen,x,y,d),"actual Worm frontier resolves through source-correct ordinary combat or living disengagement");
+  }
   else {
    int gx,gy;unsigned cells;
    if(s->world.things->groups[25].health[0]&&locate_group(s,25,&gx,&gy,&cells)==3&&(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3||(gx==x&&gy==y))) {

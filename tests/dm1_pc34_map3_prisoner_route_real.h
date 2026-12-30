@@ -150,8 +150,8 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
    }
    if(fought<0)return 0;
    if(!dm1p_door55_prepare(s)) { fprintf(stderr,"PRISONER failure: real finite recovery preparation failed at %d,%d GT%u\n",s->world.party.mapX,s->world.party.mapY,s->world.gameTick); return 0; }
-   if(!dm1wt_lure_loop(s,fb,fought,5,25,0)) { fprintf(stderr,"PRISONER failure: bounded live Worm lure failed selected%d at %d,%d GT%u nearest%d HP%u/%u/%u\n",fought,s->world.party.mapX,s->world.party.mapY,s->world.gameTick,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current); return 0; }
-   fprintf(stderr,"PRISONER native Worm remains alive after genuine loop lure; real Door55 approach reopened\n");
+   if(!dm1wt_lure_loop(s,fb,fought,5,25,0)&&!dm1wt_worm(s,fb,fought,5,25,0)) { fprintf(stderr,"PRISONER failure: bounded live Worm lure failed selected%d at %d,%d GT%u nearest%d HP%u/%u/%u\n",fought,s->world.party.mapX,s->world.party.mapY,s->world.gameTick,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current); return 0; }
+   fprintf(stderr,"PRISONER native Worm was lured away or really fought; real Door55 approach reopened\n");
    for(int step=0;step<128&&!pose(s,3,5,25,0);step++){
     if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
     if(dm1m3_walk_one(s,5,25,0,1))continue;

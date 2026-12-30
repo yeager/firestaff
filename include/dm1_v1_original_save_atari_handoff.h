@@ -118,6 +118,7 @@ typedef struct {
     uint8_t attribute_maximums[6];
     uint8_t attribute_values[6];
     uint8_t attribute_minimums[6];
+    uint8_t luck[3]; /* Statistics[0]: maximum, current, minimum */
     Dm1V1AtariSaveSkillReceipt skills[20];
     uint16_t inventory[30];
     uint16_t load;

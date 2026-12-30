@@ -137,6 +137,13 @@ typedef struct {
     uint32_t skill_experience[4];
     uint16_t inventory[30];
     uint16_t load;
+    uint8_t cell;
+    uint8_t symbol_step;
+    char symbols[5];
+    int16_t action_defense, shield_defense;
+    uint8_t statistics[7][3]; /* Luck first; maximum, current, minimum */
+    int16_t temporary_experience[20];
+    int32_t experience[20];
 } Dm1V1AmigaSaveChampionReceipt;
 
 typedef struct {

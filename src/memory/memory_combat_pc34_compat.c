@@ -84,12 +84,9 @@ static const unsigned char WoundDefenseFactor[6] = {
     0x05, 0x05, 0x04, 0x06, 0x03, 0x01
 };
 
-/* Mirror of G0024_auc_Graphic562_WoundProbabilityIndexToWoundMask. */
+/* DATA.C:887 G0024_auc_Graphic562_WoundProbabilityIndexToWoundMask. */
 static const unsigned short WoundProbabilityIndexToWoundMask[4] = {
-    COMBAT_WOUND_HEAD,   /* 0x0002 */
-    COMBAT_WOUND_LEGS,   /* 0x0010 */
-    COMBAT_WOUND_TORSO,  /* 0x0004 */
-    COMBAT_WOUND_FEET    /* 0x0020 */
+    COMBAT_WOUND_FEET, COMBAT_WOUND_LEGS, COMBAT_WOUND_TORSO, COMBAT_WOUND_HEAD
 };
 
 /* AttackSize_ToExplosionAttack — referenced by the PLAN for the future

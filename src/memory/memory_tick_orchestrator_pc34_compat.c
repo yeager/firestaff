@@ -3675,9 +3675,9 @@ static int orch_defender_inventory_slot_for_wound_index_compat(int woundIndex)
 {
     switch (woundIndex) {
     case 0: return CHAMPION_SLOT_HAND_LEFT;    /* COMBAT_WOUND_READY_HAND */
-    case 1: return CHAMPION_SLOT_HEAD;         /* COMBAT_WOUND_HEAD */
-    case 2: return CHAMPION_SLOT_TORSO;        /* COMBAT_WOUND_TORSO */
-    case 3: return CHAMPION_SLOT_ACTION_HAND;  /* COMBAT_WOUND_ACTION_HAND */
+    case 1: return CHAMPION_SLOT_ACTION_HAND;  /* COMBAT_WOUND_ACTION_HAND */
+    case 2: return CHAMPION_SLOT_HEAD;         /* COMBAT_WOUND_HEAD */
+    case 3: return CHAMPION_SLOT_TORSO;        /* COMBAT_WOUND_TORSO */
     case 4: return CHAMPION_SLOT_LEGS;         /* COMBAT_WOUND_LEGS */
     case 5: return CHAMPION_SLOT_FEET;         /* COMBAT_WOUND_FEET */
     default: return -1;
@@ -3811,7 +3811,7 @@ static void orch_fill_defender_wound_defense_baseline_compat(
                 CHAMPION_SLOT_HAND_LEFT,
                 CHAMPION_SLOT_ACTION_HAND
             };
-            static const int s_handWoundIndexes[2] = { 0, 3 };
+            static const int s_handWoundIndexes[2] = { 0, 1 };
             int hand;
             for (hand = 0; hand < 2; ++hand) {
                 int shieldDefense = 0;
@@ -3836,7 +3836,7 @@ static void orch_fill_defender_wound_defense_baseline_compat(
         inventorySlot =
             orch_defender_inventory_slot_for_wound_index_compat(woundIndex);
         if (inventorySlot >= 0 && inventorySlot < CHAMPION_SLOT_COUNT &&
-            woundIndex != 0 && woundIndex != 3 &&
+            woundIndex > 1 &&
             orch_defender_armour_defense_for_thing_compat(
                 world, champion->inventory[inventorySlot], useSharpDefense,
                 &bodyDefense, &ignoredShield, NULL)) {
@@ -5770,7 +5770,7 @@ static int orch_f0200_get_distance_to_visible_party_compat(
             sightRange -= dungeonLight.paletteIndex >> 1;
         }
     }
-    if (distance > sightRange) {
+    if ((uint16_t)distance > (uint16_t)sightRange) { /* G0381_ui: unsigned */
         if (distance == 1) {
             sightRange += F0732_COMBAT_RngRandom_Compat(
                               &world->masterRng,
@@ -5785,9 +5785,9 @@ static int orch_f0200_get_distance_to_visible_party_compat(
                     &world->masterRng, 2) + 5;
             }
         }
-        if (distance > sightRange +
+        if ((uint16_t)distance > (uint16_t)(sightRange +
                            F0732_COMBAT_RngRandom_Compat(
-                               &world->masterRng, 8) - 3) {
+                               &world->masterRng, 8) - 3)) {
             return 0;
         }
     }
@@ -12429,9 +12429,16 @@ static int orch_apply_f0266_group_projectile_precheck_compat(
     checkDestination = F0709_MOVEMENT_BuildIntermediaryProjectileImpactCells_Compat(
         sourceMapX, sourceMapY, destinationMapX, destinationMapY,
         sourceOrdinalInCell, destinationOrdinalInCell, intermediaryOrdinalInCell);
+    /* MOVESENS.C F0266:273 asks F0228 for the direction of an adjacent
+     * destination, which draws its unused secondary direction. */
+    if (destinationMapX >= 0 &&
+        abs(sourceMapX - destinationMapX) +
+        abs(sourceMapY - destinationMapY) == 1)
+        (void)F0732_COMBAT_RngRandom_Compat(&world->masterRng, 65536);
     if (!orch_process_group_projectile_impacts_on_square_compat(
             world, group, sourceMapIndex, sourceMapX, sourceMapY,
-            sourceOrdinalInCell, sourceMapX, sourceMapY, 1,
+            /* F0266:282-287: the rear rank also sweeps the front cells. */
+            destinationOrdinalInCell, sourceMapX, sourceMapY, 1,
             outKilledGroup, result, runtimeContext)) {
         return 0;
     }
@@ -14080,11 +14087,21 @@ static int orch_projectile_source_impact_f0216_compat(
     return 1;
 }
 
+static int orch_living_champion_in_cell_f0285_compat(
+    const struct GameWorld_Compat* world, int cell)
+{
+    for (int i = 0; i < world->party.championCount && i < CHAMPION_MAX_PARTY; ++i)
+        if (world->party.champions[i].present &&
+            world->party.champions[i].hp.current > 0 &&
+            world->party.champions[i].cell == cell) return i;
+    return -1;
+}
+
 /* MOVESENS.C F0266:294-307 calls F0217 before deleting the live
  * C14's event. Group coordinates remain the source square; only the
  * projectile/explosion coordinates change for a destination-square hit.
  * Return -1 on invalid ownership, 0 on passage/C48, 1 on consumption,
- * and 2 when F0190 removed the moving group. */
+ * and 2 when F0190 removed the moving group. A NULL group is the party. */
 static int orch_process_native_f0266_impact_compat(
     struct GameWorld_Compat* world, struct DungeonGroup_Compat* group,
     int projectileIndex, int groupMapX, int groupMapY, int sourceCell, int skipFirstFlight,
@@ -14103,15 +14120,16 @@ static int orch_process_native_f0266_impact_compat(
     int native, registered = 0;
     int retained = 0;
     int creatureIndex;
-    if (!world || !group || !runtimeContext || projectileIndex < 0 ||
+    if (!world || !runtimeContext || projectileIndex < 0 ||
         projectileIndex >= PROJECTILE_LIST_CAPACITY || sourceCell < 0 || sourceCell > 3 ||
         !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, projectileIndex)) return -1;
     native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     if (native && (!runtimeContext->projectileSourceProfileBound ||
         runtimeContext->projectileSourceProfile != DM1_F0216_SOURCE_PC34)) return -1;
-    creatureIndex = orch_group_creature_index_for_cell_f0176_compat(
-        world, group, world->partyMapIndex, sourceCell);
-    if (creatureIndex < 0) return 0; /* F0217:524: this cell is now empty. */
+    creatureIndex = group ? orch_group_creature_index_for_cell_f0176_compat(
+        world, group, world->partyMapIndex, sourceCell)
+        : orch_living_champion_in_cell_f0285_compat(world, sourceCell);
+    if (creatureIndex < 0) return 0; /* F0217:510,524: this cell is now empty. */
     c14 = &world->things->projectiles[projectileIndex];
     if (native) {
         if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, c14->eventIndex,
@@ -14131,16 +14149,22 @@ static int orch_process_native_f0266_impact_compat(
         world->things, (unsigned short)projectile.reserved1);
     projectile.reserved2 = orch_projectile_associated_allowed_slots_compat(
         world->things, (unsigned short)projectile.reserved1);
-    profile = F0890e_ORCH_GetCreatureProfileForWorld_Compat(world, group->creatureType);
-    if (!profile) return -1;
+    profile = group ? F0890e_ORCH_GetCreatureProfileForWorld_Compat(
+        world, group->creatureType) : NULL;
+    if (group && !profile) return -1;
     memset(&digest, 0, sizeof(digest));
     digest.sourceMapIndex = digest.destMapIndex = projectile.mapIndex;
     digest.sourceMapX = digest.destMapX = projectile.mapX;
     digest.sourceMapY = digest.destMapY = projectile.mapY;
-    digest.destHasCreatureGroup = 1;
-    digest.destCreatureType = group->creatureType;
-    digest.destCreatureIsNonMaterial = !!(profile->attributes & CREATURE_ATTR_MASK_NON_MATERIAL);
-    digest.destCreatureCellMask = 1 << (projectile.cell & 3);
+    if (group) {
+        digest.destHasCreatureGroup = 1;
+        digest.destCreatureType = group->creatureType;
+        digest.destCreatureIsNonMaterial = !!(profile->attributes & CREATURE_ATTR_MASK_NON_MATERIAL);
+        digest.destCreatureCellMask = 1 << (projectile.cell & 3);
+    } else {
+        digest.destHasChampion = 1;
+        digest.destChampionCellMask = 1 << (projectile.cell & 3);
+    }
     memset(&source, 0, sizeof(source));
     source.world = world;
     source.before = projectile;
@@ -14163,7 +14187,8 @@ static int orch_process_native_f0266_impact_compat(
     }
     memset(&impact, 0, sizeof(impact));
     if (!F0820_PROJECTILE_ResolveCollisionForSource_Compat(
-            &projectile, &digest, PROJECTILE_RESULT_HIT_CREATURE,
+            &projectile, &digest, group ? PROJECTILE_RESULT_HIT_CREATURE
+                                        : PROJECTILE_RESULT_HIT_CHAMPION,
             world->gameTick, source.profile == DM1_F0216_SOURCE_PC34,
             &world->masterRng, &impact,
             orch_projectile_source_impact_f0216_compat, &source)) goto queued_failure;
@@ -14185,10 +14210,18 @@ static int orch_process_native_f0266_impact_compat(
         impact.outAction.targetMapX = groupMapX;
         impact.outAction.targetMapY = groupMapY;
         impact.outAction.targetCell = sourceCell;
-        int applied = orch_apply_projectile_group_action_compat(
-            world, &impact.outAction, &source.impact, result);
-        if (!applied) goto queued_failure;
-        retained = applied == 2;
+        if (group) {
+            int applied = orch_apply_projectile_group_action_compat(
+                world, &impact.outAction, &source.impact, result);
+            if (!applied) goto queued_failure;
+            retained = applied == 2;
+        } else {
+            struct ProjectileInstance_Compat struck = source.impact;
+            struck.cell = sourceCell;
+            (void)orch_apply_projectile_champion_action_compat(world,
+                &impact.outAction, &struck, result, runtimeContext);
+            if (native && world->pc34NativeTimelineFault) goto queued_failure;
+        }
     }
     if (impact.emittedExplosion) {
         const struct OrchExplosionBurstTarget_Compat target = {groupMapX, groupMapY};
@@ -14220,7 +14253,7 @@ static int orch_process_native_f0266_impact_compat(
         memset(queuedReceipt, 0, sizeof(*queuedReceipt));
         registered = 0;
         if (!orch_plan_native_nonprojectile_c14_compat(world, &world->timeline)) goto queued_failure;
-        return group->next == THING_NONE ? 2 : 1;
+        return group && group->next == THING_NONE ? 2 : 1;
     }
     /* F0213/C25 and F0190 reactions may have reindexed the live C14 owner. */
     if (!F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, projectileIndex) ||
@@ -14230,12 +14263,79 @@ static int orch_process_native_f0266_impact_compat(
         !orch_materialize_projectile_associated_thing_compat(
             world, &source.impact, &impact, retained, result)) return -1;
     F0813_PROJECTILE_Despawn_Compat(&world->projectiles, projectileIndex);
-    return group->next == THING_NONE ? 2 : 1;
+    return group && group->next == THING_NONE ? 2 : 1;
 
 queued_failure:
     if (registered) memset(queuedReceipt, 0, sizeof(*queuedReceipt));
     if (native) world->pc34NativeTimelineFault = 1;
     return -1;
+}
+
+static int orch_party_projectile_impacts_on_square_f0266_compat(
+    struct GameWorld_Compat* world, int mapX, int mapY,
+    const unsigned char ordinalInCell[4], int partyX, int partyY,
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
+{
+    enum { CHAIN_CAPACITY = 1 << 14 };
+    int safety = 0;
+    unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, world->things, world->party.mapIndex, mapX, mapY);
+    while (thing != THING_NONE && thing != THING_ENDOFLIST) {
+        const int cell = THING_GET_CELL(thing);
+        if (++safety > CHAIN_CAPACITY) return 0;
+        if (THING_GET_TYPE(thing) == THING_TYPE_PROJECTILE && ordinalInCell[cell]) {
+            int hit = orch_process_native_f0266_impact_compat(world, NULL,
+                THING_GET_INDEX(thing), partyX, partyY,
+                ordinalInCell[cell] - 1, 1, result, runtimeContext);
+            if (hit < 0) return 0;
+            if (hit) { /* F0266:301 starts over: F0217 changed the chain. */
+                thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    world->dungeon, world->things, world->party.mapIndex, mapX, mapY);
+                continue;
+            }
+        }
+        thing = F0512_DUNGEON_GetThingNext_Compat(world->things, thing);
+    }
+    return 1;
+}
+
+int F0266_ORCH_PartyStepProjectileImpacts_Compat(void* context,
+    int sourceMapIndex, int sourceMapX, int sourceMapY,
+    int destinationMapX, int destinationMapY)
+{
+    DM1PitHopSourceContext_Compat* move = context;
+    struct GameWorld_Compat* world = move ? move->world : NULL;
+    struct PartyState_Compat after;
+    unsigned char source[4] = {0}, swept[4], between[4];
+    int checkDestination, ok;
+    if (!world || !world->dungeon || !world->things || !move->runtimeContext)
+        return 0;
+    for (int cell = 0; cell < 4; ++cell)
+        if (orch_living_champion_in_cell_f0285_compat(world, cell) >= 0)
+            source[cell] = (unsigned char)(cell + 1);
+    checkDestination = F0709_MOVEMENT_BuildIntermediaryProjectileImpactCells_Compat(
+        sourceMapX, sourceMapY, destinationMapX, destinationMapY,
+        source, swept, between);
+    if (abs(sourceMapX - destinationMapX) + abs(sourceMapY - destinationMapY) == 1)
+        (void)F0732_COMBAT_RngRandom_Compat(&world->masterRng, 65536);
+    /* The command core has already written the new square. F0266 runs
+     * before F0267 does that, so an explosion must find the party here. */
+    after = world->party;
+    world->party.mapIndex = sourceMapIndex;
+    world->party.mapX = sourceMapX;
+    world->party.mapY = sourceMapY;
+    ok = orch_party_projectile_impacts_on_square_f0266_compat(world,
+            sourceMapX, sourceMapY, swept, sourceMapX, sourceMapY,
+            move->result, move->runtimeContext) &&
+        (!checkDestination ||
+         orch_party_projectile_impacts_on_square_f0266_compat(world,
+            destinationMapX, destinationMapY, between, sourceMapX, sourceMapY,
+            move->result, move->runtimeContext));
+    world->party.mapIndex = after.mapIndex;
+    world->party.mapX = after.mapX;
+    world->party.mapY = after.mapY;
+    return ok;
 }
 
 /* F0164/F0163 change only list heads, column offsets, square flags and
@@ -20734,6 +20834,18 @@ static int orch_group_destination_physical_f0267_compat(
     }
     (void)orch_drop_moving_fixed_possessions_compat(world, group->creatureType,
         dropCells, dropCount, mapIndex, mapX, mapY);
+    /* MOVESENS.C F0267:752-762: a group sent back to its own square is not
+     * moved. No sensor runs, and GROUP.C F0202 sees an ordinary success. */
+    if (!detached && mapIndex == move->sourceMapIndex &&
+        mapX == move->sourceMapX && mapY == move->sourceMapY) {
+        if (requireSpecial && activeIndex >= 0) {
+            (void)F0209_DM1_GROUP_CommitMoveHistory_Compat(
+                world, groupIndex, mapX, mapY);
+            world->creatureAI[activeIndex].lastSeenPartyTick =
+                (int)world->gameTick;
+        }
+        return ORCH_REACTION_MOVE_LOCAL_RETRY;
+    }
     /* MOVESENS.C:799-807 runs source F0276 before unlink and :831-843
      * transfers blocked final insertion to the detached C60/C61 owner. */
     if (!detached && !orch_group_departure_physical_f0267_compat(world,groupIndex,move->groupThing,
@@ -21462,7 +21574,7 @@ int F0267_DM1_GROUP_MovePhysicalWithContext_Compat(
     outcome=orch_group_destination_physical_f0267_compat(world,move,index,
         move->destinationMapX,move->destinationMapY,0,&info,result,context);
     if(outcome==ORCH_REACTION_MOVE_REJECTED)return 0;
-    *outSourceReturnNonzero=outcome==ORCH_REACTION_MOVE_LOCAL?0:1;
+    *outSourceReturnNonzero=outcome==ORCH_REACTION_MOVE_SOURCE_RETURN;
     return 1;
 }
 
@@ -22657,7 +22769,9 @@ static int orch_f0209_offparty_apply_pc34_compat(
             world, ev, result, direction, 1, runtimeContext);
         if (outcome == ORCH_REACTION_MOVE_REJECTED) return 0;
         if (outcome == ORCH_REACTION_MOVE_SOURCE_RETURN) return 1;
-        if (outcome == ORCH_REACTION_MOVE_LOCAL_RETRY) return 0;
+        /* F0267:752-762: a teleporter back to its own square moves nothing
+         * and reports success with G0397/G0398 on the square it stands on. */
+        if (outcome == ORCH_REACTION_MOVE_LOCAL_RETRY) { x = ev->mapX; y = ev->mapY; }
     } else { x = ev->mapX; y = ev->mapY; }
     memset(&next, 0, sizeof(next));
     next.kind = TIMELINE_EVENT_CREATURE_REACTION;

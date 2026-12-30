@@ -125,6 +125,7 @@ static int unlink_run(const char *mode)
   if(cycle){RT_CHECK(!ok&&!memcmp(before,texts,sizeof(texts))&&texts[63].next==0x0800&&!memcmp(beforeRaw,rawTexts,sizeof(rawTexts))&&!memcmp(beforeHeads,f.heads,sizeof(f.heads))&&!memcmp(beforeColumns,f.columns,sizeof(f.columns)));}
   else {RT_CHECK(ok&&receipt.valid&&receipt.previousThing==0x083f&&receipt.nextThing==THING_ENDOFLIST&&census(0,0,!typed));RT_CHECK(texts[63].next==THING_ENDOFLIST);if(rawUnlink)RT_CHECK(rt_read(rawTexts+252)==THING_ENDOFLIST&&f.groups[0].next==THING_ENDOFLIST&&rt_read(f.rawGroups)==THING_ENDOFLIST);}
  }else{
+  (void)F0732_COMBAT_RngRandom_Compat(&rng,65536); /* F0266:273 */
   int outcome=orch_apply_creature_tick_group_move_f0267_compat(&f.world,&ev,&result,DIR_EAST,1,NULL);
   fprintf(stderr,"directF0267 outcome%d expectedLOCAL%d emissions%d\n",outcome,ORCH_REACTION_MOVE_LOCAL,result.emissionCount);
   RT_CHECK(outcome==ORCH_REACTION_MOVE_LOCAL&&census(0,1,1));

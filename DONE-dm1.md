@@ -57,6 +57,27 @@ buttons (F0110) and magic footprints (F0108). CSB Modern gives doors beside the
 view [jambs, a lintel and a button](docs/csb/MODERN_CARVED_STONE.md#shader).
 The handrails around a party that stands on stairs have [real depth](docs/dm1/modern_carved_stone.md#stairs-and-alcoves-with-real-depth) in DM1 Modern.
 
+## DM1 creatures and missiles treat the party as PC 3.4 does
+
+- 2026-12-30: found by running the original beside Firestaff. A creature with
+  the party to its north-west now turns north or west (F0228). Sight is
+  compared as an unsigned word, so darkness and Invisibility do not hide the
+  party in this edition (F0200). A wound to the head, torso, legs, feet or
+  hand now weakens that part and no other.
+- Stepping past a missile lets it hit the party (MOVESENS.C F0266), and the
+  rear rank of a group that moves is checked as well. A creature that a
+  teleporter sends back to its own square no longer stops the game.
+- Modern and filtered modes run the menu's games on the same event list as
+  the original picture, with the original loss screens and RESTART THIS GAME.
+
+## Original DM1 saves keep the whole champion
+
+- 2026-12-30: resuming a PC 3.4 or Amiga save restores Luck, the lowest value
+  of every statistic, the sixteen hidden skills, temporary experience,
+  shields, the last attack and movement times, chosen runes and the object in
+  the leader's hand; PC 3.4 also the random number. The Atari ST import
+  gained Luck. Checked with an artificial PC 3.4 save.
+
 ## Modern jointed creature bodies
 
 The OpenGL renderer draws 25 DM1 creature types with [jointed bodies](docs/dm1/modern-creature-skins.md)

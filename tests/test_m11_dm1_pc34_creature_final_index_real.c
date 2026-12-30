@@ -28,7 +28,12 @@ int main(void)
     state.world.party.direction = 1;
     M11_GameView_Draw(&state, frame, 320, 200);
     if (M11_GameView_GetDm1CreatureDrawOverflow() ||
-        M11_GameView_GetDm1CreatureDrawCount() != 5u) return 2;
+        M11_GameView_GetDm1CreatureDrawCount() != 6u) { /* F0115 draws all four cells of D3L */
+        fprintf(stderr, "creature draws: %u, overflow %d\n",
+                (unsigned int)M11_GameView_GetDm1CreatureDrawCount(),
+                M11_GameView_GetDm1CreatureDrawOverflow());
+        return 2;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_CREATURE_FINAL_INDEX_DISABLED")) {
         unsigned int width = 0, height = 0;
         int captured = M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(
@@ -37,7 +42,7 @@ int main(void)
         M11_Render_Shutdown();
         return captured ? 8 : 0;
     }
-    for (unsigned int draw = 0; draw < 5u; ++draw) {
+    for (unsigned int draw = 0; draw < 6u; ++draw) {
         unsigned int width = 0, height = 0;
         if (!M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(
                 &state, draw, status, sizeof(status), &width, &height) ||
@@ -50,8 +55,8 @@ int main(void)
                 &state, draw, status, width * height - 1u,
                 &width, &height)) return 5;
     }
-    if (totals[0] != 9326u || totals[1] != 3683u ||
-        totals[2] != 123u || totals[3] != 388u) {
+    if (totals[0] != 9990u || totals[1] != 3550u ||
+        totals[2] != 0u || totals[3] != 988u) {
         fprintf(stderr, "creature final index: %u %u %u %u\n",
                 totals[0], totals[1], totals[2], totals[3]);
         return 6;

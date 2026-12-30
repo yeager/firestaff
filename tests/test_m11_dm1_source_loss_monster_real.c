@@ -307,8 +307,12 @@ int main(int argc,char **argv)
         if(v&&v->matched&&!strcmp(v->matchedMd5,"fa6b1aa29e191418713bf2cda93d962e")){version=(int)i;break;}
     }
     LOSS_CHECK(version>=0);menu.gameOptions[0].versionIndex=version;
-    menu.gameOptions[0].presentationModeIndex=M12_PRESENTATION_V1_ORIGINAL;
+    /* The original's loss screens also end a Modern game. */
+    const char *modern=getenv("FIRESTAFF_TEST_DM1_MODERN_LOSS");
+    menu.gameOptions[0].presentationModeIndex=modern&&*modern=='1'?
+        M12_PRESENTATION_V22_MODERN:M12_PRESENTATION_V1_ORIGINAL;
     LOSS_CHECK(M11_PrepareDirectLaunchForGame(&menu,"dm1")&&M11_GameView_OpenSelectedMenuEntry(&view,&menu));
+    fprintf(stderr,"MONSTER_LOSS_BOOT native=%d capacity=%d\n",F0729_TIMELINE_IsNativePC34_Compat(&view.world.timeline),(int)F0720c_TIMELINE_GetCapacity_Compat(&view.world.timeline));
     LOSS_CHECK(F0729_TIMELINE_IsNativePC34_Compat(&view.world.timeline)&&F0720c_TIMELINE_GetCapacity_Compat(&view.world.timeline)==467);
     static const M12_MenuInput first[]={M12_MENU_INPUT_UP,M12_MENU_INPUT_UP,M12_MENU_INPUT_UP,M12_MENU_INPUT_UP,M12_MENU_INPUT_UP,
         M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_STRAFE_LEFT,

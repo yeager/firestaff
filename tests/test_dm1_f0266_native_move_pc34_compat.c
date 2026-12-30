@@ -305,6 +305,7 @@ static int burst_move_case(int destination,int lightning,int partyAtDestination,
     input.kineticEnergy=80;input.attack=40;input.stepEnergy=10;
     RT_CHECK(F0212_ORCH_CreateSourceProjectile_Compat(&f.world,&input,&slot)&&slot==0);
     directRng=f.world.masterRng;
+    (void)F0732_COMBAT_RngRandom_Compat(&directRng,65536); /* F0266:273 */
     RT_CHECK(dm1_v1_projectile_get_impact_attack_f0216_from_source_for_profile_pc34(
         &f.things,&f.c14,DM1_F0216_SOURCE_PC34,&directRng,&direct));
     const struct CreatureBehaviorProfile_Compat *profile=F0890e_ORCH_GetCreatureProfileForWorld_Compat(&f.world,CREATURE_TYPE_MUMMY);
@@ -404,8 +405,67 @@ static int pending_first_flight_case(void)
     puts("PASS pending C48 retires on a melee cell shuffle");
     return 1;
 }
+/* MOVESENS.C F0266 with C0xFFFF_THING_PARTY: the party steps north from 1,1
+ * with one champion in cell 0. Missiles in the cells it leaves (0 on its own
+ * square) and passes (3 on the next one) hit; others and a missile on its
+ * first flight do not. A step always costs one random number. */
+static int party_step_case(int mapY, int cell, int grace, int hit)
+{
+    struct ProjectileCreateInput_Compat input = {0};
+    struct TickResult_Compat result = {0};
+    DM1RuntimeContext_Compat context = {0};
+    DM1PitHopSourceContext_Compat step = {0};
+    struct RngState_Compat oneDraw;
+    int slot = -1, hp;
+
+    RT_CHECK(prepare_aftermath(0));
+    f.world.party.mapX = 1;
+    f.world.party.mapY = 1;
+    f.world.party.champions[0].cell = 0;
+    f.world.party.champions[0].hp.current =
+        f.world.party.champions[0].hp.maximum = 900;
+    context.projectileSourceProfileBound = 1;
+    context.projectileSourceProfile = DM1_F0216_SOURCE_PC34;
+    csb_v1_projectile_speed_normalization_set(0);
+    input.category = PROJECTILE_CATEGORY_MAGICAL;
+    input.subtype = PROJECTILE_SUBTYPE_POISON_BOLT;
+    input.associatedThing = 0xff86;
+    input.ownerKind = grace ? PROJECTILE_OWNER_CHAMPION : PROJECTILE_OWNER_LAUNCHER;
+    input.firstMoveGraceFlag = grace;
+    input.mapX = 1;
+    input.mapY = mapY;
+    input.cell = cell;
+    input.kineticEnergy = 80;
+    input.attack = 40;
+    input.stepEnergy = 10;
+    input.currentTick = 100;
+    RT_CHECK(F0212_ORCH_CreateSourceProjectile_Compat(&f.world, &input, &slot));
+    oneDraw = f.world.masterRng;
+    (void)F0732_COMBAT_RngRandom_Compat(&oneDraw, 65536);
+    hp = f.world.party.champions[0].hp.current;
+    step.world = &f.world;
+    step.result = &result;
+    step.runtimeContext = &context;
+    RT_CHECK(F0266_ORCH_PartyStepProjectileImpacts_Compat(&step, 0, 1, 1, 1, 0));
+    RT_CHECK(f.world.party.mapX == 1 && f.world.party.mapY == 1);
+    if (hit) {
+        RT_CHECK(rt_c49_index(&f) == -1 && f.c14.next == THING_NONE);
+        RT_CHECK(f.world.pendingChampionCombat[0].damageApplied > 0 ||
+                 f.world.party.champions[0].hp.current < hp);
+    } else {
+        RT_CHECK(rt_c49_index(&f) >= 0 && f.c14.next != THING_NONE);
+        RT_CHECK(f.world.party.champions[0].hp.current == hp &&
+                 f.world.pendingChampionCombat[0].damageApplied == 0);
+        RT_CHECK(f.world.masterRng.seed == oneDraw.seed);
+    }
+    printf("PASS party step past missile at 1,%d cell %d%s: %s\n", mapY, cell,
+           grace ? " on its first flight" : "", hit ? "hit" : "missed");
+    return 1;
+}
 int main(int argc,char **argv)
 {
+    if(!party_step_case(1,0,0,1)||!party_step_case(0,3,0,1)||!party_step_case(1,1,0,0)||
+       !party_step_case(0,0,0,0)||!party_step_case(1,0,1,0)||!party_step_case(0,3,1,0))return 1;
     if(argc==2&&!strcmp(argv[1],"pending-first-flight"))return pending_first_flight_case()?0:1;
     if(argc==2&&!strcmp(argv[1],"burst-party-fire"))return burst_party_case(0)?0:1;
     if(argc==2&&!strcmp(argv[1],"burst-party-lightning"))return burst_party_case(1)?0:1;

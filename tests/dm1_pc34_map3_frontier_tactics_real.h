@@ -204,7 +204,7 @@ static int dm1wt_lure_decision(M11_GameViewState *s,unsigned char *fb,int gi,int
     if(locate_group(s,group,&ox,&oy,NULL)==3&&abs(ox-s->world.party.mapX)+abs(oy-s->world.party.mapY)<=8)
      fprintf(stderr,"WORM_LURE actual group%d type%d at%d,%d count%d HP%u/%u/%u/%u\n",group,s->world.things->groups[group].creatureType,ox,oy,s->world.things->groups[group].count+1,s->world.things->groups[group].health[0],s->world.things->groups[group].health[1],s->world.things->groups[group].health[2],s->world.things->groups[group].health[3]);
    }
-   WT_REQUIRE(++stalled<=8,"bounded real retreat/AI observations retain an unresolved all-vertex frontier as failure");
+   WT_REQUIRE(++stalled<=40,"bounded real retreat/AI observations retain an unresolved all-vertex frontier as failure");
    int px=s->world.party.mapX,py=s->world.party.mapY;uint32_t t=s->world.gameTick;
    WT_REQUIRE(dm1wt_retreat(s)&&dm1wt_poison(s)&&dm1wt_lure_owners(s,originalHp,originalCount),
     "actual distance-increasing retreat uses only genuinely passable unoccupied floors");

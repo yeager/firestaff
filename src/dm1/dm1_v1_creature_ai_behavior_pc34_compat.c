@@ -229,6 +229,9 @@ int F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
                 *outPrimaryDirection = direction;
                 return 1;
             }
+            /* PROJEXPL.C F0228: north paired with west. Without this a
+             * target to the north-west was answered with north or east. */
+            secondary = (direction + 3) & 3;
         }
         if (F0732_COMBAT_RngRandom_Compat(rng, 2)) {
             *outPrimaryDirection = secondary;
@@ -1568,7 +1571,10 @@ int F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
         } else if (!(ctx->creatureInfo.attributes & 0x1000)) {
             sightRange -= ctx->dungeonViewPaletteIndex >> 1;
         }
-        if (ctx->currentGroupDistanceToParty > sightRange) {
+        /* GROUP.C F0200:1394,1401 compares unsigned words: a range below
+         * zero (darkness, invisibility) counts as very far, not as blind. */
+        if ((uint16_t)ctx->currentGroupDistanceToParty >
+            (uint16_t)sightRange) {
             if (ctx->currentGroupDistanceToParty == 1) {
                 sightRange += F0732_COMBAT_RngRandom_Compat(
                     rng, DM1_XXX_RANGE(ctx->creatureInfo.ranges) + 1);
@@ -1581,8 +1587,9 @@ int F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
                     sightRange += F0732_COMBAT_RngRandom_Compat(rng, 2) + 5;
                 }
             }
-            if (ctx->currentGroupDistanceToParty >
-                sightRange + F0732_COMBAT_RngRandom_Compat(rng, 8) - 3) {
+            if ((uint16_t)ctx->currentGroupDistanceToParty >
+                (uint16_t)(sightRange +
+                    F0732_COMBAT_RngRandom_Compat(rng, 8) - 3)) {
                 return 0;
             }
         }

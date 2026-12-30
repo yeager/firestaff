@@ -21,6 +21,12 @@ static unsigned char frame[320*200];
 #define CHECK(c) do{if(!(c)){fprintf(stderr,"candidate hold line%d count%d ordinal%d inv%d q%d GT%u\n",__LINE__,view.world.party.championCount,view.candidateMirrorOrdinal,view.dm1InventoryChampionOrdinal,view.dm1V1MovementPipeline.commandQueue.count,view.world.gameTick);goto done;}}while(0)
 static int source_idle(void)
 {
+    /* Filtered and Modern games take input directly, without the queue. */
+    if(view.presentationMode!=M12_PRESENTATION_V1_ORIGINAL) {
+        M11_GameView_Draw(&view,frame,320,200);
+        return view.active&&!view.world.pc34NativeTimelineFault&&
+            !view.dm1V1MovementPipeline.commandQueue.count;
+    }
     for(int n=0;n<64;n++) {
         M11_Dm1SourceUiWaitState observed;
         M11_GameView_Draw(&view,frame,320,200);

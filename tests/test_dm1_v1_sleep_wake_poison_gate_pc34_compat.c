@@ -192,7 +192,7 @@ static void test_creature_melee_f0230_late_reduction_fixture(void)
                  "F0230 fixture applies exact F0321 armor+defense scale");
     CHECK(result.rawAttackRoll == 29,
           "F0230 fixture keeps exact dodge random term");
-    CHECK(result.woundMaskAdded == COMBAT_WOUND_FEET,
+    CHECK(result.woundMaskAdded == COMBAT_WOUND_HEAD,
           "F0230 fixture selects exact wound mask");
     CHECK_EQ_INT(result.rngCallCount, 11,
                  "F0230 fixture consumes late reduction random term");
@@ -259,9 +259,9 @@ static void test_creature_melee_f0321_armor_defense_scale_fixture(void)
           "F0321 armor+defense scale fixture resolves");
     CHECK(result.outcome == COMBAT_OUTCOME_HIT_DAMAGE,
           "F0321 fixture lands damage");
-    CHECK(result.woundMaskAdded == COMBAT_WOUND_FEET,
-          "F0230 F0308 order selects FEET wound slot for F0313 lookup");
-    CHECK_EQ_INT(result.damageApplied, 26,
+    CHECK(result.woundMaskAdded == COMBAT_WOUND_HEAD,
+          "F0230 F0308 order selects HEAD wound slot for F0313 lookup");
+    CHECK_EQ_INT(result.damageApplied, 27,
                  "F0321 fixture applies exact (130 - defense) / 64 scale");
     CHECK_EQ_INT(result.rngCallCount, 13,
                  "F0230 F0308 adds its exact zero-Luck RNG gate");

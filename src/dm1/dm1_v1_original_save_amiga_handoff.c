@@ -610,6 +610,17 @@ int dm1_v1_original_save_amiga_f0435_party_receipt_bytes(
             dst->inventory[index] = read_be16(src + 212u + index * 2u);
         }
         dst->load = read_be16(src + 272u);
+        dst->shield_defense = read_be_i16(src + 274u);
+        dst->cell = src[29u];
+        dst->symbol_step = src[33u];
+        memcpy(dst->symbols, src + 34u, sizeof(dst->symbols));
+        dst->action_defense = read_be_i16(src + 64u);
+        memcpy(dst->statistics, src + 70u, sizeof(dst->statistics));
+        for (index = 0u; index < 20u; ++index) {
+            dst->temporary_experience[index] =
+                read_be_i16(src + 92u + index * 6u);
+            dst->experience[index] = read_be_i32(src + 92u + index * 6u + 2u);
+        }
     }
     {
         const uint8_t *info = party + 4u * DM1_V1_AMIGA_SAVE_CHAMPION_BYTES;
@@ -666,6 +677,8 @@ int dm1_v1_original_save_amiga_f0435_materialize_party_bytes(
         memcpy(dst->name, src->name, sizeof(dst->name));
         memcpy(dst->title, src->title, sizeof(dst->title));
         dst->direction = src->direction;
+        dst->cell = src->cell & 3u;
+        dst->actionDefense = src->action_defense;
         dst->actionIndex = src->action_index;
         dst->poisonDose = src->poison_dose;
         dst->wounds = src->wounds;
@@ -1209,6 +1222,26 @@ int dm1_v1_original_save_amiga_f0435_materialize_session_bytes(
                                      &candidate_world.party)) {
         result = DM1_V1_AMIGA_SAVE_F0435_ERR_BODY;
         goto done;
+    }
+    /* PartyState has no room for Luck, the statistic minimums, the hidden
+     * skills, temporary experience and the champion's shield. */
+    for (index = 0u; index < CHAMPION_MAX_PARTY &&
+                     index < (unsigned int)candidate_world.party.championCount;
+         ++index) {
+        const Dm1V1AmigaSaveChampionReceipt *saved =
+            &source_party.champions[index];
+        struct ChampionLifecycleState_Compat *live =
+            &candidate_world.lifecycle.champions[index];
+        unsigned int skill;
+
+        memcpy(live->statistics, saved->statistics, sizeof(live->statistics));
+        for (skill = 0u; skill < LIFECYCLE_SKILL_COUNT; ++skill) {
+            live->skills20[skill].temporaryExperience =
+                saved->temporary_experience[skill];
+            live->skills20[skill].experience = saved->experience[skill];
+        }
+        live->shieldDefense = saved->shield_defense;
+        live->poisonEventCount = saved->poison_dose;
     }
     candidate_world.lifecycle.gameTime = receipt.game_time;
     candidate_world.lifecycle.lastCreatureAttackTime =

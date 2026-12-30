@@ -11,9 +11,12 @@ static unsigned reference_word(uint32_t *seed)
     *seed = *seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
     return (*seed >> 8) & 65535u;
 }
+/* The distance is G0381_ui: both comparisons are unsigned words. Only a
+ * range of exactly zero reaches the adjacent draws; a range below zero
+ * (invisibility, dark view) is far beyond any distance and draws nothing. */
 static int reference_adjacent(uint32_t *seed, int *bit, int *gate)
 {
-    int sight = -10;
+    int sight = 0;
     sight += (int)(reference_word(seed) % 5u); /* Trolin XXX4 */
     sight += (int)(reference_word(seed) % 4u); /* Trolin smell3 */
     *gate = (int)(reference_word(seed) & 7u);
@@ -22,25 +25,15 @@ static int reference_adjacent(uint32_t *seed, int *bit, int *gate)
         *bit = (int)(reference_word(seed) & 1u);
         sight += *bit + 5;
     }
-    return 1 <= sight + (int)(reference_word(seed) & 7u) - 3;
+    return 1u <= (uint16_t)(sight + (int)(reference_word(seed) & 7u) - 3);
 }
-static int choose_seed(int wantedBit, int skipDirection, int visible,
-                       int oldVisible, uint32_t *selected)
+static int choose_seed(int wantedBit, uint32_t *selected)
 {
     for (uint32_t seed = 0; seed < 100000u; ++seed) {
         uint32_t trial = seed;
         int bit, gate;
-        if (skipDirection) (void)reference_word(&trial); /* real F0228 */
         int found = reference_adjacent(&trial, &bit, &gate);
-        /* Modulo-one used the same draw but contributed no bit. */
-        uint32_t oldTrial = seed;
-        if (skipDirection) (void)reference_word(&oldTrial);
-        int sight = -10 + (int)(reference_word(&oldTrial) % 5u);
-        sight += (int)(reference_word(&oldTrial) % 4u);
-        unsigned oldGate = reference_word(&oldTrial) & 7u;
-        if (!oldGate) { (void)reference_word(&oldTrial); sight += 5; }
-        int prior = 1 <= sight + (int)(reference_word(&oldTrial) & 7u) - 3;
-        if (!gate && bit == wantedBit && found == visible && prior == oldVisible) {
+        if (!gate && bit == wantedBit && found) {
             *selected = seed;
             return 1;
         }
@@ -62,34 +55,39 @@ static int direct_source_visibility(int wantedBit)
     uint32_t seed, expected;
     int bit, gate, distance = -1;
     RT_CHECK(prepare_visible_two_creature_bootstrap(&projectile));
-    RT_CHECK(choose_seed(wantedBit, 0, wantedBit, 0, &seed));
+    RT_CHECK(choose_seed(wantedBit, &seed));
     expected = seed;
-    RT_CHECK(reference_adjacent(&expected, &bit, &gate) == wantedBit &&
+    RT_CHECK(reference_adjacent(&expected, &bit, &gate) == 1 &&
              bit == wantedBit && !gate);
     RT_CHECK(F0890d_ORCH_GetCreatureInfoForWorld_Compat(
         &f.world, CREATURE_TYPE_TROLIN, &ctx.creatureInfo));
     RT_CHECK(DM1_XXX_RANGE(ctx.creatureInfo.ranges) == 4 &&
              DM1_SMELL_RANGE(ctx.creatureInfo.ranges) == 3 &&
              !(ctx.creatureInfo.attributes & DM1_ATTR_SEE_INVISIBLE));
+    ctx.creatureInfo.ranges &= ~15; /* sight range zero */
     ctx.currentGroupMapX = ctx.currentGroupMapY = 1;
     ctx.partyMapX = 1; ctx.partyMapY = 0;
     ctx.currentGroupDistanceToParty = 1;
     ctx.creatureCount = 1;
-    ctx.partyInvisibilityEventCount = 1;
     ctx.isViewSquareBlocked = loaded_square_blocked;
     active.directions = 0;
     rng = f.world.masterRng; rng.seed = seed;
     RT_CHECK(F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
-        &ctx, &active, -1, &rng, &distance) == wantedBit &&
-        distance == wantedBit && rng.seed == expected);
+        &ctx, &active, -1, &rng, &distance) == 1 &&
+        distance == 1 && rng.seed == expected);
+    ctx.partyInvisibilityEventCount = 1;
+    rng.seed = seed;
+    RT_CHECK(F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
+        &ctx, &active, -1, &rng, &distance) == 1 &&
+        distance == 1 && rng.seed == seed);
     /* The separately implemented core F0200 route uses actual loaded
      * dungeon squares, not the component's route callback. */
     f.world.magic.event71CountInvisibility = 1;
     f.world.lifecycle.status.invisibilityCount = 1;
     f.world.masterRng.seed = seed;
     RT_CHECK(F0890c_ORCH_GetGroupVisibleDistance_Compat(
-        &f.world, &ctx, &f.groups[0]) == wantedBit &&
-        f.world.masterRng.seed == expected && projectile_unchanged(&projectile));
+        &f.world, &ctx, &f.groups[0]) == 1 &&
+        f.world.masterRng.seed == seed && projectile_unchanged(&projectile));
     return 1;
 }
 static int actual_c37_visibility_bit(int wantedBit)
@@ -104,15 +102,11 @@ static int actual_c37_visibility_bit(int wantedBit)
     struct TimelineEvent_Compat payload;
     struct TickResult_Compat result = {0};
     DM1RuntimeContext_Compat context = {0};
-    int physicals[2], bit, gate;
-    uint32_t seed, visibilitySeed;
+    int physicals[2];
+    uint32_t seed;
     RT_CHECK(prepare_visible_two_creature_bootstrap(&projectile));
-    /* Bit1 is decisive: previous modulo-one misses this adjacent party.
-     * Bit0 control reaches the same genuine fanout without a false +1. */
-    RT_CHECK(choose_seed(wantedBit, 1, 1, wantedBit ? 0 : 1, &seed));
-    visibilitySeed = seed; (void)reference_word(&visibilitySeed);
-    RT_CHECK(reference_adjacent(&visibilitySeed, &bit, &gate) == 1 &&
-             bit == wantedBit && !gate);
+    /* Invisibility does not hide the party from I34E creatures. */
+    RT_CHECK(choose_seed(wantedBit, &seed));
     f.world.masterRng.seed = seed;
     f.world.magic.event71CountInvisibility = 1;
     f.world.lifecycle.status.invisibilityCount = 1;

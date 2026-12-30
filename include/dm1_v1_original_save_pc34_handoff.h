@@ -301,6 +301,24 @@ typedef struct {
     int imported_party_shield_defense;
     int imported_party_fire_shield_defense;
     int imported_party_spell_shield_defense;
+    /* What the CHAMPION records and GLOBAL_DATA hold beyond PartyState:
+     * Statistics[7][3] with Luck and the minimums, all twenty skills with
+     * their temporary experience, ShieldDefense, and the party clocks. */
+    int imported_champion_details_valid;
+    struct ChampionLifecycleState_Compat
+        imported_champion_details[CHAMPION_MAX_PARTY];
+    uint32_t imported_last_random_number;
+    int32_t imported_last_creature_attack_time;
+    int32_t imported_last_party_movement_time;
+    int imported_disabled_movement_ticks;
+    int imported_projectile_disabled_movement_ticks;
+    int imported_last_projectile_disabled_movement_direction;
+    /* Host-side state: the object in the leader's hand and the runes each
+     * champion had already chosen. */
+    uint16_t imported_leader_hand_object;
+    int imported_magic_caster_champion_index;
+    uint8_t imported_symbol_steps[CHAMPION_MAX_PARTY];
+    char imported_symbols[CHAMPION_MAX_PARTY][5];
     DM1OriginalSavePC34ActiveGroupRecord
         active_groups[DM1_ORIGINAL_SAVE_PC34_HANDOFF_ACTIVE_GROUP_REPORT_CAP];
     struct DM1_Event_V1 events[DM1_EVENT_MAX_COUNT];

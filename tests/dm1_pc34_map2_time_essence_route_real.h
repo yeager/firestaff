@@ -768,7 +768,7 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
   "the original Trolin guard is either still uniquely owned or has genuinely retired during the timed route");
  TIME_REQUIRE(chain_has(s,2,22,5,0x681d)&&dm1cavern_owners(s,0x681d)==1&&s->world.things->junks[29].type==17&&
   dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x681d)==184&&
-  dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4)==THING_ENDOFLIST&&
+  /* a creature that has walked onto the square is linked behind the key */
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4+2)==0x0091,
   "original singleton fourth Gold681d has exact subtype17 canonical184 rather than a coin or the preserved Ra key");
  TIME_REQUIRE(dm1time_northern_native_walk(s,fb)&&dm1iron_party_alive(s),

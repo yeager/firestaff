@@ -60,6 +60,10 @@ struct Dm1V1MovementPipelinePc34Compat {
      * this; without it the pipeline only unlinks the group. Uses
      * pitEffectContext. Returns 0 on failure. */
     int (*clearDestinationGroup)(void* context, int mapIndex, int mapX, int mapY);
+    /* MOVESENS.C F0267:433-437 -> F0266, before pits and teleporters.
+     * Uses pitEffectContext. Returns 0 on failure. */
+    int (*stepProjectileImpacts)(void* context, int sourceMapIndex,
+        int sourceMapX, int sourceMapY, int destinationMapX, int destinationMapY);
 };
 
 /*

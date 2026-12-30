@@ -2207,6 +2207,23 @@ static void test_group_path_blockers_f0197_to_f0199(void) {
         EXPECT_EQ((int)rng.seed, (int)expected.seed,
                   "F0228 diagonal consumes exactly one RNG value");
     }
+    /* Every corner names the two directions that lead towards it. North pairs
+     * with west only through PROJEXPL.C F0228's special case. */
+    {
+        static const int corner[4][4] = {
+            {1, -1, 0, 1}, {1, 1, 1, 2}, {-1, 1, 2, 3}, {-1, -1, 0, 3}};
+        for (int c = 0; c < 4; ++c) {
+            struct RngState_Compat rng = make_rng(11u + (unsigned)c);
+            struct RngState_Compat expected = rng;
+            int primary = -1, secondary = -1;
+            const int swap = F0732_COMBAT_RngRandom_Compat(&expected, 2);
+            (void)F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+                0, 0, corner[c][0], corner[c][1], &rng, &primary, &secondary);
+            EXPECT_EQ(primary, corner[c][swap ? 3 : 2], "F0228 corner primary");
+            EXPECT_EQ(secondary, corner[c][swap ? 2 : 3], "F0228 corner secondary");
+            EXPECT_EQ((int)rng.seed, (int)expected.seed, "F0228 corner draws once");
+        }
+    }
     {
         struct RngState_Compat rng = make_rng(99u);
         struct RngState_Compat expected = make_rng(99u);

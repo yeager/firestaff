@@ -3814,6 +3814,10 @@ static int dm1_original_save_corpus_admit_discovered_bytes(
 #define DM1_PC34_CHAMPION_SKILLS_OFFSET 91u
 #define DM1_PC34_CHAMPION_SLOTS_OFFSET 211u
 #define DM1_PC34_CHAMPION_LOAD_OFFSET 271u
+#define DM1_PC34_CHAMPION_SHIELD_DEFENSE_OFFSET 273u
+#define DM1_PC34_CHAMPION_ACTION_DEFENSE_OFFSET 64u
+#define DM1_PC34_CHAMPION_SYMBOL_STEP_OFFSET 33u
+#define DM1_PC34_CHAMPION_SYMBOLS_OFFSET 34u
 
 #define DM1_PC34_GLOBAL_CURRENT_ACTIVE_GROUP_COUNT_OFFSET 30u
 #define DM1_PC34_GLOBAL_EVENT_COUNT_OFFSET 24u
@@ -4245,6 +4249,9 @@ static void import_original_pc34_champion(const uint8_t *src,
     champ->mana.maximum =
         (uint16_t)read_i16_le(src + DM1_PC34_CHAMPION_MAXIMUM_MANA_OFFSET);
     champ->mana.shifted = (uint16_t)(champ->mana.maximum << 1);
+    /* The pending C11 event takes the action's defence away again. */
+    champ->actionDefense =
+        read_i16_le(src + DM1_PC34_CHAMPION_ACTION_DEFENSE_OFFSET);
     champ->food = read_i16_le(src + DM1_PC34_CHAMPION_FOOD_OFFSET);
     champ->water = read_i16_le(src + DM1_PC34_CHAMPION_WATER_OFFSET);
 
@@ -4275,6 +4282,35 @@ static void import_original_pc34_champion(const uint8_t *src,
             src + DM1_PC34_CHAMPION_SLOTS_OFFSET + (size_t)i * 2u);
     }
     champ->load = read_u16_le(src + DM1_PC34_CHAMPION_LOAD_OFFSET);
+}
+
+/* LOADSAVE.C F0435 reads the CHAMPION record whole. These parts of it have no
+ * place in PartyState: the Luck row and every statistic's minimum, the hidden
+ * skills, temporary experience and the champion's own shield. */
+static void import_original_pc34_champion_details(
+    const uint8_t *src, struct ChampionLifecycleState_Compat *details)
+{
+    unsigned int i;
+
+    memset(details, 0, sizeof(*details));
+    for (i = 0; i < LIFECYCLE_STAT_COUNT; ++i) {
+        const uint8_t *stat = src + DM1_PC34_CHAMPION_STATISTICS_OFFSET +
+                              (size_t)i * 3u;
+        details->statistics[i][LIFECYCLE_STAT_MAXIMUM] = stat[0];
+        details->statistics[i][LIFECYCLE_STAT_CURRENT] = stat[1];
+        details->statistics[i][LIFECYCLE_STAT_MINIMUM] = stat[2];
+    }
+    for (i = 0; i < LIFECYCLE_SKILL_COUNT; ++i) {
+        const uint8_t *skill = src + DM1_PC34_CHAMPION_SKILLS_OFFSET +
+                               (size_t)i * 6u;
+        details->skills20[i].temporaryExperience = read_i16_le(skill);
+        details->skills20[i].experience =
+            (int32_t)read_skill_experience_le(skill);
+    }
+    details->shieldDefense =
+        read_i16_le(src + DM1_PC34_CHAMPION_SHIELD_DEFENSE_OFFSET);
+    details->poisonEventCount =
+        src[DM1_PC34_CHAMPION_POISON_EVENT_COUNT_OFFSET];
 }
 
 static int validate_original_pc34_champion_block(const uint8_t *src)
@@ -4817,6 +4853,21 @@ static int import_original_pc34_party_part(const uint8_t *part,
             part + (size_t)i * DM1_PC34_ORIGINAL_CHAMPION_BYTE_COUNT,
             i,
             &out_state->party->champions[i]);
+        if (out_report) {
+            import_original_pc34_champion_details(
+                part + (size_t)i * DM1_PC34_ORIGINAL_CHAMPION_BYTE_COUNT,
+                &out_report->imported_champion_details[i]);
+            out_report->imported_symbol_steps[i] = part[
+                (size_t)i * DM1_PC34_ORIGINAL_CHAMPION_BYTE_COUNT +
+                DM1_PC34_CHAMPION_SYMBOL_STEP_OFFSET];
+            memcpy(out_report->imported_symbols[i],
+                   part + (size_t)i * DM1_PC34_ORIGINAL_CHAMPION_BYTE_COUNT +
+                       DM1_PC34_CHAMPION_SYMBOLS_OFFSET,
+                   sizeof(out_report->imported_symbols[i]));
+        }
+    }
+    if (out_report) {
+        out_report->imported_champion_details_valid = 1;
     }
     for (; i < CHAMPION_MAX_PARTY; ++i) {
         F0600_CHAMPION_InitEmpty_Compat(&out_state->party->champions[i]);
@@ -8092,6 +8143,19 @@ static int import_original_pc34_global_data(
     }
     if (out_report) {
         out_report->original_game_time = read_u32_le(part + 0u);
+        out_report->imported_last_random_number = read_u32_le(part + 4u);
+        out_report->imported_last_creature_attack_time =
+            (int32_t)read_u32_le(part + 32u);
+        out_report->imported_last_party_movement_time =
+            (int32_t)read_u32_le(part + 36u);
+        out_report->imported_disabled_movement_ticks = read_i16_le(part + 40u);
+        out_report->imported_projectile_disabled_movement_ticks =
+            read_i16_le(part + 42u);
+        out_report->imported_last_projectile_disabled_movement_direction =
+            (int)read_u16_le(part + 44u);
+        out_report->imported_leader_hand_object = read_u16_le(part + 8u);
+        out_report->imported_magic_caster_champion_index =
+            read_i16_le(part + 22u);
         out_report->original_current_active_group_count =
             current_active_group_count;
         out_report->original_maximum_active_group_count =
@@ -8996,13 +9060,40 @@ static int load_world_from_bytes_uncommitted(
     world->timeline.nowTick = report->original_game_time;
 
     /* ReDMCSB F0435 has now restored the raw C080 champion records and
-     * GLOBAL_DATA game time. Hydrate the F0830/F0831 lifecycle mirror from
-     * those exact fields before any runtime tick can inspect it. The original
-     * save has no standalone last-movement timestamp here, so retain F0859's
-     * zero receipt and let a future F0831 consumer fail closed rather than
-     * inventing an idle bonus. */
+     * GLOBAL_DATA. F0859 seeds the lifecycle mirror from PartyState alone, so
+     * put back what PartyState cannot carry: Luck, statistic minimums, the
+     * hidden skills, temporary experience, shields and the party clocks. */
     if (!F0859_LIFECYCLE_Init_Compat(&world->lifecycle, &world->party)) {
         return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+    }
+    if (report->imported_champion_details_valid) {
+        int champion;
+
+        for (champion = 0; champion < world->party.championCount &&
+                           champion < CHAMPION_MAX_PARTY; ++champion) {
+            const struct ChampionLifecycleState_Compat *saved =
+                &report->imported_champion_details[champion];
+            struct ChampionLifecycleState_Compat *live =
+                &world->lifecycle.champions[champion];
+
+            memcpy(live->statistics, saved->statistics,
+                   sizeof(live->statistics));
+            memcpy(live->skills20, saved->skills20, sizeof(live->skills20));
+            live->shieldDefense = saved->shieldDefense;
+            live->poisonEventCount = saved->poisonEventCount;
+        }
+        world->lifecycle.lastCreatureAttackTime =
+            (uint32_t)report->imported_last_creature_attack_time;
+        world->disabledMovementTicks =
+            report->imported_disabled_movement_ticks;
+        world->projectileDisabledMovementTicks =
+            report->imported_projectile_disabled_movement_ticks;
+        world->lastProjectileDisabledMovementDirection =
+            report->imported_last_projectile_disabled_movement_direction;
+        if (!F0730_COMBAT_RngInit_Compat(
+                &world->masterRng, report->imported_last_random_number)) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
     }
     world->lifecycle.gameTime = report->original_game_time;
     world->lifecycle.rest.isResting = world->partyIsResting ? 1u : 0u;

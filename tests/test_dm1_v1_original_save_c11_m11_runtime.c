@@ -79,6 +79,11 @@ int main(void)
           "M11 movement pipeline advances the admitted C11 tick");
     CHECK(state.world.gameTick == 1u,
           "C11 movement tick advances the source timeline clock");
+    /* An event for tick 1 is due in the pass that starts at tick 1. */
+    CHECK(state.world.timeline.count == 1 &&
+              state.world.party.champions[0].actionIndex == DM1_ACTION_SWING,
+          "C11 is still pending in the pass before its own tick");
+    (void)M11_GameView_AdvanceIdleTick(&state);
     CHECK(state.world.timeline.count == 0,
           "C11 is consumed from the live source timeline");
     CHECK(state.actionDisabledTicks[0] == 0u &&

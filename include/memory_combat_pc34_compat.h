@@ -74,13 +74,13 @@
 #define COMBAT_FLAG_USE_SHARP_DEFENSE          0x0001
 #define COMBAT_FLAG_NON_MATERIAL_HIT           0x0002
 
-/* -------- Wound masks (mirror of DEFS.H wound bits) -------- */
+/* -------- Wound masks, DEFS.H:735-741. Bit n is champion slot n. -------- */
 
 #define COMBAT_WOUND_NONE                      0x0000
 #define COMBAT_WOUND_READY_HAND                0x0001
-#define COMBAT_WOUND_HEAD                      0x0002
-#define COMBAT_WOUND_TORSO                     0x0004
-#define COMBAT_WOUND_ACTION_HAND               0x0008
+#define COMBAT_WOUND_ACTION_HAND               0x0002
+#define COMBAT_WOUND_HEAD                      0x0004
+#define COMBAT_WOUND_TORSO                     0x0008
 #define COMBAT_WOUND_LEGS                      0x0010
 #define COMBAT_WOUND_FEET                      0x0020
 

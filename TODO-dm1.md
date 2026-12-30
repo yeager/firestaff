@@ -60,8 +60,9 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    (`test_dm1_v1_amiga_graphics_dat`, `real_save_primary_amiga_m11_*`).
    `dm1_v1_f0206_packed_directions_runtime` stops at an F0219 check on the
    older event list.
-5. Draw the original loss screen in Modern mode. It shows "GAME OVER" and
-   "LOAD SAVE OR ESC TO MENU" instead.
+5. Resume a genuine original PC 3.4 save. The import now keeps Luck, hidden
+   skills, timers, chosen runes and the object in hand, but it has only been
+   checked with an artificial save.
 6. Give the Amiga, Atari ST and FM Towns editions the PC 3.4 cell order for
    creature groups, and Modern mode flight models in the left squares.
 
@@ -69,7 +70,8 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 
 GROUP.C, PROJEXPL.C, ENDGAME.C, REVIVE.C F0280-F0283 and the creature, door
 and missile parts of DUNVIEW.C have been compared with the PC 3.4 English
-source; the deviations found are fixed. Drawing of floor and wall ornaments
+source; the deviations found are fixed. The PC 3.4 code compares sight as an
+unsigned word, so Invisibility does not hide the party there. Drawing of floor and wall ornaments
 has not been compared line by line.
 
 ## DM1 tests that still fail on main
@@ -92,7 +94,10 @@ Outdated expectations left to repair:
   and the `t447`, `first_monster_modern` and `public_projectile` probes.
 - `mummy_legal_retreat_audit` and `next_mummy_frame_audit`: the party now
   faces a wall that hides the Mummy at that point of the scripted route.
-- `creature_final_index_real`: same silhouettes, new hidden-pixel split.
+- `f0322_poison_runtime_source_lock`: its own prediction of the blow uses the
+  random numbers from before the PC 3.4 hit rule.
+- `pit_falling_damage_gate` and `pit_chain_sensor_timeline_gate`: the landing
+  sensor's text and the tick after the whole party died.
 - Scripted walkthroughs that need a new recording:
   - `campaign_first_key`: Copper key and fountain, tick 4758.
   - `campaign_level11_ruby_to_level13`: the walk to Skeleton lock 268.
@@ -109,7 +114,6 @@ Outdated expectations left to repair:
 
 Not diagnosed:
 
-- `dm1_v1_original_save_c11_m11_runtime`.
 - Tests write the user's own settings file. A saved French edition then makes
   `m11_dm1_source_loss_monster` and `m11_dm1_native_menu_newgame` fail; run
   them with an empty `HOME`.

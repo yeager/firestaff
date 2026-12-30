@@ -353,11 +353,10 @@ static int native_frontend_visibility(int seeInvisible)
   if(observed->invisibilityCount) {
    V_REQUIRE(observed->invisibilityCount==1&&observed->fromX==1&&observed->fromY==1);
    if(seeInvisible) {V_REQUIRE(observed->distance==2);invisibleQueries++;break;}
-   V_REQUIRE(observed->distance==0);invisibleQueries++;
-   /* The nonadjacent invisible source branch draws exactly one RANDOM8;
-    * the separately tested rare adjacent one-bit branch is not entered. */
-   uint32_t expected=observed->rngBefore*UINT32_C(0xbb40e62d)+11u;
-   V_REQUIRE(observed->rngAfter==expected);
+   /* GROUP.C F0200:1381,1394: range -10 is compared as an unsigned word,
+    * so PC 3.4 creatures still see an invisible party, without a draw. */
+   V_REQUIRE(observed->distance==2);invisibleQueries++;visibleAfter=1;
+   V_REQUIRE(observed->rngAfter==observed->rngBefore);break;
   }else if(!seeInvisible&&observed->distance==2) {visibleAfter=1;break;}
   if(!seeInvisible)V_REQUIRE(F0511_DUNGEON_GetSquareFirstThing_Compat(&dungeon,&things,0,1,1)==(THING_TYPE_GROUP<<10)&&
    squares[7]==((DUNGEON_ELEMENT_PIT<<5)|8)&&view.world.party.mapX==3&&view.world.party.mapY==1);

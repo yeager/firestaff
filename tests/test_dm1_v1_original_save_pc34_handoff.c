@@ -2178,6 +2178,16 @@ static void test_file_runtime_world_loader(void)
               bytes, written, 2, DM1_MAP_TIME_MAKE(1, 123490u),
               DM1_EVENT_LIGHT, 0, 4, 0, 0, 0),
           "file loader fixture keeps each source event materializable");
+    CHECK(rewrite_fixture_global_u16(bytes, (size_t)written, 4u, 0x5678u) &&
+          rewrite_fixture_global_u16(bytes, (size_t)written, 6u, 0x1234u) &&
+          rewrite_fixture_global_u16(bytes, (size_t)written, 8u, 0x2805u) &&
+          rewrite_fixture_global_u16(bytes, (size_t)written, 22u, 1u) &&
+          rewrite_fixture_global_u16(bytes, (size_t)written, 32u, 777u) &&
+          rewrite_fixture_global_u16(bytes, (size_t)written, 36u, 888u) &&
+          rewrite_fixture_global_u16(bytes, (size_t)written, 40u, 3u) &&
+          rewrite_fixture_global_u16(bytes, (size_t)written, 42u, 4u) &&
+          rewrite_fixture_global_u16(bytes, (size_t)written, 44u, 2u),
+          "file loader fixture sets the GLOBAL_DATA clocks and hand");
     make_temp_save_path(path, sizeof(path));
     remove(path);
     CHECK(write_fixture_file(path, bytes, written),
@@ -2211,6 +2221,33 @@ static void test_file_runtime_world_loader(void)
           "world active champion imported");
     CHECK(memcmp(world.party.champions[1].name, "WUUF    ", 8u) == 0,
           "world second champion name imported");
+    /* LOADSAVE.C F0435 reads the whole CHAMPION and GLOBAL_DATA records. */
+    for (int statistic = 0; statistic < LIFECYCLE_STAT_COUNT; ++statistic) {
+        const uint8_t *row =
+            world.lifecycle.champions[1].statistics[statistic];
+        CHECK(row[LIFECYCLE_STAT_MAXIMUM] == 40 + statistic &&
+              row[LIFECYCLE_STAT_CURRENT] == 30 + statistic &&
+              row[LIFECYCLE_STAT_MINIMUM] == 10 + statistic,
+              "Luck and every statistic keep maximum, current and minimum");
+    }
+    for (int skill = 0; skill < LIFECYCLE_SKILL_COUNT; ++skill) {
+        CHECK(world.lifecycle.champions[1].skills20[skill].experience ==
+                  1000 + skill * 111 &&
+              world.lifecycle.champions[1].skills20[skill]
+                      .temporaryExperience == 0x0100 + skill,
+              "all twenty skills keep experience and temporary experience");
+    }
+    CHECK(world.masterRng.seed == 0x12345678u,
+          "the saved random number continues");
+    CHECK(world.lifecycle.lastCreatureAttackTime == 777u &&
+          world.disabledMovementTicks == 3 &&
+          world.projectileDisabledMovementTicks == 4 &&
+          world.lastProjectileDisabledMovementDirection == 2,
+          "the party clocks in GLOBAL_DATA are restored");
+    CHECK(report.imported_last_party_movement_time == 888 &&
+          report.imported_leader_hand_object == 0x2805u &&
+          report.imported_magic_caster_champion_index == 1,
+          "the host receives the hand object, the caster and the last step");
     CHECK(world.creatureAICount == 2,
           "world active groups imported");
     CHECK(world.creatureAI[0].creatureType == -1 &&

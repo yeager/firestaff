@@ -321,16 +321,18 @@ static void test_f0230_c38_f0304_parry_receipt_is_source_bound(void) {
           result.emissions[0].payload[0] == 0 &&
           result.emissions[0].payload[1] == LIFECYCLE_SKILL_PARRY);
 
+    /* C38 to C41 are the four creatures of a group. PROJEXPL.C F0230 awards
+     * Parry experience for every blow, whichever creature strikes. */
     memset(&result, 0, sizeof(result));
-    event.aux2 = 40; /* C40 must not inherit C38/C39 XP admission. */
+    event.aux2 = 40;
     before = world.lifecycle.champions[0]
         .skills20[LIFECYCLE_SKILL_PARRY].experience;
-    check("G2 C40 cannot synthesize a C38/C39 Parry XP receipt",
+    check("G2 the third creature's blow (C40) awards Parry XP as well",
           F0890a_ORCH_ConsumeF0230F0304Parry_Compat(
-              &world, &event, &group, &attacker, 0, 2, &combat, &result) == 0 &&
+              &world, &event, &group, &attacker, 0, 2, &combat, &result) == 1 &&
           world.lifecycle.champions[0]
-              .skills20[LIFECYCLE_SKILL_PARRY].experience == before &&
-          result.emissionCount == 0);
+              .skills20[LIFECYCLE_SKILL_PARRY].experience > before &&
+          result.emissionCount == 1);
 }
 
 int main(void) {

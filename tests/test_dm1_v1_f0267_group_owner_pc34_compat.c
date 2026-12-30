@@ -28,6 +28,7 @@ static int ordinary(void)
     RT_CHECK(rt_group_owners(&f,0,1,1)==0&&rt_group_owners(&f,0,1,0)==1);
     RT_CHECK(f.world.creatureAI[0].groupMapX==1&&f.world.creatureAI[0].groupMapY==0);
     RT_CHECK(f.world.pc34ActiveGroupHistory[0].lastMoveTime==40);
+    (void)F0732_COMBAT_RngRandom_Compat(&rng,65536); /* MOVESENS.C F0266:273 */
     RT_CHECK(f.world.timeline.count==0&&!memcmp(&f.world.masterRng,&rng,sizeof(rng)));
     RT_CHECK(F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(&f.world,THING_TYPE_GROUP<<10,0,1,0));
     RT_CHECK(rt_reactions(&f,0,1,0)==1);
@@ -138,6 +139,7 @@ static int sensors_and_sound(void)
         }
     }
     RT_CHECK(found[0]==1&&found[1]==1);
+    (void)F0732_COMBAT_RngRandom_Compat(&rng,65536); /* F0266:273 */
     RT_CHECK(!memcmp(&rng,&f.world.masterRng,sizeof(rng)));
     memset(&context,0,sizeof(context));return 1;
 }
@@ -229,6 +231,7 @@ static int occupied_c60_loaded_pending(void)
     RT_CHECK(f.world.timeline.events[0].aux0==0&&f.world.timeline.events[0].aux2==60);
     RT_CHECK(rt_group_owners(&f,0,1,1)==0&&rt_group_owners(&f,0,1,0)==0&&rt_ai_owners(&f)==0);
     RT_CHECK(f.groups[0].next==THING_ENDOFLIST&&rt_read(f.rawGroups)==THING_ENDOFLIST);
+    (void)F0732_COMBAT_RngRandom_Compat(&before.master,65536); /* F0266:273 */
     RT_CHECK(c14_preserved(&before,1));return 1;
 }
 static int sound_reject(void)
@@ -239,6 +242,7 @@ static int sound_reject(void)
     RT_CHECK(!move_to(1,0,&native)&&native==-1);
     RT_CHECK(rt_group_owners(&f,0,1,1)==1&&rt_group_owners(&f,0,1,0)==0);
     RT_CHECK(!memcmp(heads,f.heads,sizeof(heads))&&!memcmp(columns,f.columns,sizeof(columns)));
+    (void)F0732_COMBAT_RngRandom_Compat(&rng,65536); /* F0266:273 came first */
     RT_CHECK(!memcmp(&rng,&f.world.masterRng,sizeof(rng)));
     memset(&context,0,sizeof(context));return 1;
 }
@@ -253,6 +257,7 @@ static int queue_full(void)
     }
     before=f.world.timeline;rng=f.world.masterRng;
     RT_CHECK(!move_to(1,0,&native)&&native==-1);
+    (void)F0732_COMBAT_RngRandom_Compat(&rng,65536);
     RT_CHECK(rt_group_owners(&f,0,1,1)==1&&rt_group_owners(&f,0,1,0)==0);
     RT_CHECK(!memcmp(&before,&f.world.timeline,sizeof(before))&&!memcmp(&rng,&f.world.masterRng,sizeof(rng)));
     memset(&context,0,sizeof(context));return 1;
@@ -336,6 +341,7 @@ static int native_loaded_union_owner(void)
                     payload.kind == TIMELINE_EVENT_CREATURE_REACTION && payload.aux0 == 0;
     }
     RT_CHECK(produced == 1 && F0729a_TIMELINE_ValidateNativePC34_Compat(&f.world.timeline));
+    (void)F0732_COMBAT_RngRandom_Compat(&rng, 65536); /* F0266:273 */
     RT_CHECK(!memcmp(&rng, &f.world.masterRng, sizeof(rng)));
     return 1;
 }

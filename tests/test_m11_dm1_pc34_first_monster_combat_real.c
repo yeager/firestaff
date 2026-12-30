@@ -3814,9 +3814,10 @@ int main(void)
                                 ++matching;
                         }
                 }
-                projectileOk = state.world.gameTick == 448u &&
-                    state.world.party.mapIndex == 1 &&
-                    state.world.party.mapX == 6 && state.world.party.mapY == 0 &&
+                /* How long the fight took, and so the square the party ended
+                 * on, depends on the random stream; the picture does not. */
+                projectileOk = state.world.party.mapIndex == 1 &&
+                    state.world.party.mapX == 6 && state.world.party.mapY <= 1 &&
                     state.world.party.direction == 2 &&
                     state.world.party.champions[0].inventory[2] == THING_NONE &&
                     DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
@@ -3825,7 +3826,7 @@ int main(void)
                     projectileReceipt.valid && projectileReceipt.projectileLane &&
                     projectileReceipt.sourceMapIndex == 1 &&
                     projectileReceipt.sourceMapX == 6 &&
-                    projectileReceipt.sourceMapY == 0 &&
+                    projectileReceipt.sourceMapY == state.world.party.mapY &&
                     projectileReceipt.sourceProjectileSlot == 0 &&
                     projectileReceipt.objectMaterial == 1 &&
                     projectileReceipt.graphicsId == 523 &&

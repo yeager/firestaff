@@ -19089,6 +19089,101 @@ static void m11_bind_dm1_rebirth_bones_policy(M11_GameViewState *state,
         state->world.dm1RebirthBonesPolicy = policy;
 }
 
+/* What LOADSAVE.C F0435 reads into globals that live in M11 rather than in the
+ * game world: the object in the leader's hand, the champion casting spells,
+ * the runes already chosen and the party's movement clocks. */
+typedef struct {
+    uint32_t gameTime;
+    int32_t lastPartyMovementTime;
+    int disabledMovementTicks;
+    int projectileDisabledMovementTicks;
+    int lastProjectileDisabledMovementDirection;
+    uint16_t leaderHandObject;
+    int magicCaster;
+    uint8_t symbolSteps[CHAMPION_MAX_PARTY];
+    char symbols[CHAMPION_MAX_PARTY][5];
+} M11_Dm1OriginalSaveHost;
+
+static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
+                                             const M11_Dm1OriginalSaveHost *host)
+{
+    struct Dm1V1MovementPipelinePc34Compat *movement =
+        &state->dm1V1MovementPipeline;
+    const unsigned int type = (host->leaderHandObject >> 10u) & 0x0fu;
+    const unsigned int index = host->leaderHandObject & 0x03ffu;
+    int champion;
+
+    DM1_V1_MovementPipeline_InitPc34Compat(movement);
+    movement->disabledMovementTicks = host->disabledMovementTicks;
+    movement->projectileDisabledMovementTicks =
+        host->projectileDisabledMovementTicks;
+    movement->lastProjectileDisabledMovementDirection =
+        host->lastProjectileDisabledMovementDirection;
+    movement->lastPartyMovementTime = (uint32_t)host->lastPartyMovementTime;
+    movement->gameTick = host->gameTime;
+    state->lastPartyMovementTick = (uint32_t)host->lastPartyMovementTime;
+
+    dm1_spell_init(&state->dm1SpellCasting);
+    if (host->magicCaster >= 0 &&
+        host->magicCaster < state->world.party.championCount) {
+        state->dm1SpellCasting.magicCasterIndex = host->magicCaster;
+    }
+    for (champion = 0; champion < CHAMPION_MAX_PARTY; ++champion) {
+        state->dm1SpellCasting.input[champion].symbolStep =
+            host->symbolSteps[champion] & 3u;
+        memcpy(state->dm1SpellCasting.input[champion].symbols,
+               host->symbols[champion], sizeof(host->symbols[champion]));
+        state->dm1SpellCasting.input[champion].symbols[4] = '\0';
+    }
+
+    state->leaderHandObjectPresent = 0;
+    state->leaderHandThing = THING_NONE;
+    state->leaderHandIconIndex = -1;
+    state->leaderHandObjectName[0] = '\0';
+    if (host->leaderHandObject != THING_NONE &&
+        host->leaderHandObject != THING_ENDOFLIST && type < 16u &&
+        state->world.things &&
+        index < (unsigned int)state->world.things->thingCounts[type]) {
+        state->leaderHandThing = host->leaderHandObject;
+        state->leaderHandObjectPresent = 1;
+    }
+    m11_dm1_spell_sync_caster_to_legacy(state);
+}
+
+/* Materializes an original PC 3.4 save from a file (bytes == NULL) or from
+ * memory together with its host state. */
+static int m11_read_dm1_original_pc34_save(
+    const char *path, const uint8_t *bytes, size_t size,
+    const struct GameWorld_Compat *startWorld,
+    struct GameWorld_Compat *outWorld, M11_Dm1OriginalSaveHost *host)
+{
+    DM1OriginalSavePC34HandoffReport *report =
+        (DM1OriginalSavePC34HandoffReport *)calloc(1u, sizeof(*report));
+    int result;
+
+    memset(host, 0, sizeof(*host));
+    if (!report) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+    result = bytes
+        ? dm1_v1_original_save_pc34_handoff_materialize_runtime_from_bytes(
+              bytes, size, startWorld, outWorld, NULL, report)
+        : dm1_v1_original_save_pc34_handoff_materialize_runtime_from_file(
+              path, startWorld, outWorld, NULL, report);
+    host->gameTime = report->original_game_time;
+    host->lastPartyMovementTime = report->imported_last_party_movement_time;
+    host->disabledMovementTicks = report->imported_disabled_movement_ticks;
+    host->projectileDisabledMovementTicks =
+        report->imported_projectile_disabled_movement_ticks;
+    host->lastProjectileDisabledMovementDirection =
+        report->imported_last_projectile_disabled_movement_direction;
+    host->leaderHandObject = report->imported_leader_hand_object;
+    host->magicCaster = report->imported_magic_caster_champion_index;
+    memcpy(host->symbolSteps, report->imported_symbol_steps,
+           sizeof(host->symbolSteps));
+    memcpy(host->symbols, report->imported_symbols, sizeof(host->symbols));
+    free(report);
+    return result;
+}
+
 /* All independent GROUP.C/F0139 properties come from ONE admitted
  * source registry. Unknown and non-DM1 clear every property explicitly. */
 static void m11_bind_dm1_offparty_source_policy(
@@ -29843,6 +29938,7 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
     struct DM1SaveResumeRequest resumeRequest;
     struct DM1SaveResumeReceipt resumeReceipt;
     DM1OriginalSaveClassifyResult originalSave;
+    M11_Dm1OriginalSaveHost originalHost;
     int usedBackup = 0;
     int loadedOriginalPc34 = 0;
     int primaryBytesRead;
@@ -29962,8 +30058,8 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
             F0883_WORLD_Free_Compat(&loadedWorld);
             return 0;
         }
-        rc = dm1_v1_original_save_pc34_handoff_materialize_runtime_from_file(
-            path, &state->world, &loadedWorld, NULL, NULL);
+        rc = m11_read_dm1_original_pc34_save(
+            path, NULL, 0u, &state->world, &loadedWorld, &originalHost);
         if (rc == DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
             loadedOriginalPc34 = 1;
             memset(&saveHeader, 0, sizeof(saveHeader));
@@ -30014,6 +30110,7 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
         ? DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_PC34
         : DM1_V1_VIEWPORT_RUNTIME_ORIGIN_QUICKSAVE_RESUME_PC34;
     if (loadedOriginalPc34) {
+        m11_apply_dm1_original_save_host(state, &originalHost);
         m11_dm1_c13_visible_runtime_handoff_bind(state, path);
     } else {
         m11_dm1_c13_visible_runtime_handoff_clear(state);
@@ -30039,6 +30136,7 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
                                               size_t size,
                                               const char* sourcePath)
 {
+    M11_Dm1OriginalSaveHost originalHost;
     struct GameWorld_Compat loadedWorld;
     struct DM1SaveResumeRequest resumeRequest;
     struct DM1SaveResumeReceipt resumeReceipt;
@@ -30061,8 +30159,8 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
         originalSave.platform != DM1_ORIGINAL_SAVE_PLATFORM_PC ||
         !m11_dm1_target_is_pc34_save_profile(state) ||
         !originalSave.pc34_importer_candidate ||
-        dm1_v1_original_save_pc34_handoff_materialize_runtime_from_bytes(
-            bytes, size, &state->world, &loadedWorld, NULL, NULL) !=
+        m11_read_dm1_original_pc34_save(
+            NULL, bytes, size, &state->world, &loadedWorld, &originalHost) !=
             DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
@@ -30090,6 +30188,7 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
      * reopening it here would allow a later replacement save to affect M11. */
     state->dm1ViewportRuntimeOrigin =
         DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_PC34;
+    m11_apply_dm1_original_save_host(state, &originalHost);
     m11_dm1_c13_visible_runtime_handoff_bind(state, sourcePath);
     memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
     m11_discard_transient_dm1_action_effects_after_resume(state);
@@ -30209,6 +30308,10 @@ int M11_GameView_LoadDm1OriginalAtariSaveBytes(M11_GameViewState* state,
     dm1_g0380_program_session_apply(&state->world, &session);
     state->dm1V1MovementPipeline = loadedMovement;
     state->dm1SpellCasting = loadedSpellCasting;
+    state->lastPartyMovementTick =
+        (uint32_t)saveReceipt.last_party_movement_time;
+    state->leaderHandIconIndex = -1;
+    state->leaderHandObjectName[0] = '\0';
     state->leaderHandThing = saveReceipt.leader_hand_thing;
     state->leaderHandObjectPresent = leaderHandPresent;
     state->dm1ViewportRuntimeOrigin =
@@ -30228,6 +30331,10 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
                                                size_t size,
                                                const char* sourcePath)
 {
+    M11_Dm1OriginalSaveHost host;
+    Dm1V1AmigaSaveF0435GlobalData global;
+    Dm1V1AmigaSavePartyReceipt party;
+    int champion;
     struct GameWorld_Compat loadedWorld;
     struct DM1_EventQueue_V1 loadedQueue;
     struct DM1SaveResumeRequest resumeRequest;
@@ -30245,9 +30352,28 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
             bytes, size, &loadedWorld, &loadedQueue, NULL) !=
         DM1_V1_AMIGA_SAVE_F0435_OK ||
         loadedQueue.eventCount != loadedWorld.timeline.count ||
-        loadedQueue.gameTick != loadedWorld.gameTick) {
+        loadedQueue.gameTick != loadedWorld.gameTick ||
+        dm1_v1_original_save_amiga_f0435_global_data_bytes(
+            bytes, size, &global, NULL) != DM1_V1_AMIGA_SAVE_F0435_OK ||
+        dm1_v1_original_save_amiga_f0435_party_receipt_bytes(
+            bytes, size, &party, NULL) != DM1_V1_AMIGA_SAVE_F0435_OK) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
+    }
+    memset(&host, 0, sizeof(host));
+    host.gameTime = global.game_time;
+    host.lastPartyMovementTime = global.last_party_movement_time;
+    host.disabledMovementTicks = global.disabled_movement_ticks;
+    host.projectileDisabledMovementTicks =
+        global.projectile_disabled_movement_ticks;
+    host.lastProjectileDisabledMovementDirection =
+        global.last_projectile_disabled_movement_direction;
+    host.leaderHandObject = global.leader_hand_object;
+    host.magicCaster = global.magic_caster_champion_index;
+    for (champion = 0; champion < CHAMPION_MAX_PARTY; ++champion) {
+        host.symbolSteps[champion] = party.champions[champion].symbol_step;
+        memcpy(host.symbols[champion], party.champions[champion].symbols,
+               sizeof(host.symbols[champion]));
     }
     memset(&resumeRequest, 0, sizeof(resumeRequest));
     memset(&resumeReceipt, 0, sizeof(resumeReceipt));
@@ -30279,6 +30405,7 @@ int M11_GameView_LoadDm1OriginalAmigaSaveBytes(M11_GameViewState* state,
     dm1_g0380_program_session_apply(&state->world, &session);
     state->dm1ViewportRuntimeOrigin =
         DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_AMIGA;
+    m11_apply_dm1_original_save_host(state, &host);
     m11_dm1_c13_visible_runtime_handoff_clear(state);
     memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
     m11_discard_transient_dm1_action_effects_after_resume(state);
@@ -42003,7 +42130,6 @@ static int m11_start_with_menu_newgame_policy(
             !spec->verifiedAssetMd5 ||
             strcmp(spec->verifiedAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") != 0 ||
             !spec->verifiedAssetPath || !spec->verifiedAssetPath[0] ||
-            spec->presentationMode != M12_PRESENTATION_V1_ORIGINAL ||
             (spec->savePath && spec->savePath[0]) ||
             (spec->entranceResumeSavePath && spec->entranceResumeSavePath[0]) ||
             (spec->csbImportDm1SavePath && spec->csbImportDm1SavePath[0]))) {
@@ -42014,7 +42140,8 @@ static int m11_start_with_menu_newgame_policy(
      * the explicit boot probe. LOADSAVE.C:2040-2064 / TIMELINE.C F0233
      * require selecting native capacity before F0195 creates any events.
      * Actual graphics and dungeon bytes are authenticated again below.
-     * Direct API callers and save/import/other-edition owners retain their
+     * The presentation mode only changes how the game is drawn, so the
+     * filtered and Modern modes run the same events. Direct API callers and save/import/other-edition owners retain their
      * existing policies; the test override above keeps its strict rejection. */
     if (!nativeBootFlag && authenticatedMenuNewGame && spec->gameId &&
         strcmp(spec->gameId, "dm1") == 0 && !spec->dm1Fmtowns &&
@@ -42022,7 +42149,6 @@ static int m11_start_with_menu_newgame_policy(
         spec->verifiedAssetMd5 &&
         strcmp(spec->verifiedAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 &&
         spec->verifiedAssetPath && spec->verifiedAssetPath[0] &&
-        spec->presentationMode == M12_PRESENTATION_V1_ORIGINAL &&
         (!spec->savePath || !spec->savePath[0]) &&
         (!spec->entranceResumeSavePath || !spec->entranceResumeSavePath[0]) &&
         (!spec->csbImportDm1SavePath || !spec->csbImportDm1SavePath[0]))
@@ -49271,18 +49397,19 @@ int M11_GameView_LoadDm1FmtownsMenuFontIfAvailable(M11_GameViewState* state) {
     return 1;
 }
 
-/* GAMELOOP.C:327-330 calls F0444(PartyDead). This marker is the actual
+/* A filtered or Modern view ends with the same screens as the original.
+ * GAMELOOP.C:327-330 calls F0444(PartyDead). This marker is the actual
  * F0444(TRUE) call, NOT GameWon: no FUSE/replay/victory receipt is minted. */
 static int m11_dm1_loss_owner(const M11_GameViewState *state)
 {
     return state && state->active && m11_dm1_english_input_identity(state) &&
-        state->presentationMode==M12_PRESENTATION_V1_ORIGINAL && !state->showDebugHUD &&
+        !state->showDebugHUD &&
         state->partyDead && state->world.partyDead && !state->gameWon && !state->world.gameWon &&
         state->endgameCalledWithTrue && !state->dm1Pc34F0446Phase;
 }
 static int m11_begin_dm1_loss(M11_GameViewState *state)
 {
-    if(!state||!m11_dm1_english_input_identity(state)||state->presentationMode!=M12_PRESENTATION_V1_ORIGINAL||
+    if(!state||!m11_dm1_english_input_identity(state)||
        state->showDebugHUD||!state->world.partyDead||
        !state->partyDead||state->gameWon||state->world.gameWon||state->endgameCalledWithTrue||
        state->dm1Pc34F0446Phase||state->world.party.championCount<=0)return 0;
@@ -51086,6 +51213,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         state->dm1V1MovementPipeline.pitEffectContext = &pitContext;
         state->dm1V1MovementPipeline.clearDestinationGroup =
             F0267_ORCH_ClearPartyDestinationGroup_Compat;
+        state->dm1V1MovementPipeline.stepProjectileImpacts =
+            F0266_ORCH_PartyStepProjectileImpacts_Compat;
     }
     memset(&state->lastDm1V1MovementPipelineResult, 0,
            sizeof(state->lastDm1V1MovementPipelineResult));
@@ -51114,6 +51243,7 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
     state->dm1V1MovementPipeline.pitEffect = NULL;
     state->dm1V1MovementPipeline.pitEffectContext = NULL;
     state->dm1V1MovementPipeline.clearDestinationGroup = NULL;
+    state->dm1V1MovementPipeline.stepProjectileImpacts = NULL;
     if (!pipelineProcessed) {
         m11_set_status(state, actionLabel, "PIPELINE REJECTED");
         m11_publish_dm1_v1_movement_outcome(state);
@@ -85042,7 +85172,7 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
     /* CHAMPION.C F0312 uses native DEFS.H bit 1 for the action hand.
      * The legacy combat snapshot uses a different bit assignment. */
     throwIn.actionHandWounded =
-        (champ->wounds & (m11_is_dm1_source_kind(state->sourceKind) ? 0x0002u : COMBAT_WOUND_ACTION_HAND)) != 0;
+        (champ->wounds & COMBAT_WOUND_ACTION_HAND) != 0;
     throwIn.isWeapon = isWeapon;
     throwIn.hasWeaponInfo = hasWeaponInfo;
     throwIn.weaponClass = hasWeaponInfo ? weaponInfo.weaponClass : 0;
@@ -88224,9 +88354,9 @@ static int m11_defender_inventory_slot_for_wound_index(int woundIndex)
 {
     switch (woundIndex) {
     case 0: return CHAMPION_SLOT_HAND_LEFT;
-    case 1: return CHAMPION_SLOT_HEAD;
-    case 2: return CHAMPION_SLOT_TORSO;
-    case 3: return CHAMPION_SLOT_ACTION_HAND;
+    case 1: return CHAMPION_SLOT_ACTION_HAND;
+    case 2: return CHAMPION_SLOT_HEAD;
+    case 3: return CHAMPION_SLOT_TORSO;
     case 4: return CHAMPION_SLOT_LEGS;
     case 5: return CHAMPION_SLOT_FEET;
     default: return -1;
@@ -88287,7 +88417,7 @@ static void m11_fill_defender_wound_defense_baseline(
                 CHAMPION_SLOT_HAND_LEFT,
                 CHAMPION_SLOT_ACTION_HAND
             };
-            static const int s_handWoundIndexes[2] = { 0, 3 };
+            static const int s_handWoundIndexes[2] = { 0, 1 };
             int hand;
             for (hand = 0; hand < 2; ++hand) {
                 int shieldDefense = 0;
@@ -88312,7 +88442,7 @@ static void m11_fill_defender_wound_defense_baseline(
         inventorySlot =
             m11_defender_inventory_slot_for_wound_index(woundIndex);
         if (inventorySlot >= 0 && inventorySlot < CHAMPION_SLOT_COUNT &&
-            woundIndex != 0 && woundIndex != 3 &&
+            woundIndex > 1 &&
             m11_defender_armour_defense_for_thing(
                 world, champion->inventory[inventorySlot], useSharpDefense,
                 &bodyDefense, &ignoredShield, NULL)) {

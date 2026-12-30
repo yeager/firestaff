@@ -781,6 +781,14 @@ typedef struct DM1PitHopSourceContext_Compat {
     int ropePending;
 } DM1PitHopSourceContext_Compat;
 
+/* MOVESENS.C F0267:433-437 -> F0266 for a party step between two squares of
+ * one map: projectiles in the cells the champions pass through hit them.
+ * Runs after the step is accepted and before pits and teleporters. The
+ * context is a DM1PitHopSourceContext_Compat. */
+int F0266_ORCH_PartyStepProjectileImpacts_Compat(void* context,
+    int sourceMapIndex, int sourceMapX, int sourceMapY,
+    int destinationMapX, int destinationMapY);
+
 /* MOVESENS.C F0267:813-816. The context is a DM1PitHopSourceContext_Compat. */
 int F0267_ORCH_ClearPartyDestinationGroup_Compat(void* context,
     int mapIndex, int mapX, int mapY);
