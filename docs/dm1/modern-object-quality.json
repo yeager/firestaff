@@ -3138,7 +3138,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "3000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5396 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -3161,8 +3161,8 @@
         "evidence": "PC34 G498, base icon 144. Gold edging and central lock match both images."
       },
       "photorealism": {
-        "score": 5,
-        "evidence": "Convincing volume but broad panels lack wood grain."
+        "score": 8,
+        "evidence": "Dark wood with a soft figure and worn brass read as a real chest at game size. Grain is blurred close up and the brass of the corner guards ends in soft triangles."
       }
     },
     "geometry_owner": "object-09-00-display"

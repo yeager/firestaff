@@ -16,10 +16,10 @@
 #define SCAN_DEPTH 2.0f
 
 /* Two triangles share a cell: one with its right angle at the lower corner,
- * one at the upper corner. Fourteen cells fill a quarter of the page. */
-enum { CELL = 9, LEG = 6, PER_QUARTER = CSB_V22_SCAN_TEXTURE_SIZE / 4 / CELL,
-       COLUMNS = PER_QUARTER * 4, ROWS = CSB_V22_SCAN_TEXTURE_SIZE / CELL,
-       CAPACITY = COLUMNS * ROWS * 2 };
+ * one at the upper corner. Whole cells fill each quarter of the page. */
+enum { CELL = 9, SMALL_CELL = 7,
+       CAPACITY = (CSB_V22_SCAN_TEXTURE_SIZE / 4 / CELL * 4) *
+                  (CSB_V22_SCAN_TEXTURE_SIZE / CELL) * 2 };
 _Static_assert(CAPACITY * 3 == CSB_V22_SCAN_MAX_VERTICES, "scan page capacity");
 
 typedef struct Face { unsigned index; float shade; int metal; } Face;
@@ -62,22 +62,24 @@ void csb_v22_scan_mirror(float *vertices, int vertex_count)
 }
 
 /* Fill the patch of one triangle and return the corner coordinates. The
- * texels one step outside the edges repeat the nearest edge colour. */
-static void paint(CSB_V22_Scan *scan, int cell, int upper,
+ * texels one step outside the edges repeat the nearest edge colour. Fibre
+ * holds the corner positions of a wooden object, for finer grain. */
+static void paint(CSB_V22_Scan *scan, int size, int cell, int upper,
                   const DM1ModernCreatureSurface *const s[3], const float glow[3],
-                  float uv[3][2])
+                  const float (*fibre)[3], float uv[3][2])
 {
-    const int column = cell % COLUMNS, row = cell / COLUMNS;
-    const int left = column / PER_QUARTER * (CSB_V22_SCAN_TEXTURE_SIZE / 4) +
-                     column % PER_QUARTER * CELL;
-    const int top = row * CELL;
-    for (int y = 0; y < CELL; ++y)
-        for (int x = 0; x < CELL; ++x) {
-            if ((x + y >= CELL) != upper) continue;
+    const int per_quarter = CSB_V22_SCAN_TEXTURE_SIZE / 4 / size, leg = size - 3;
+    const int column = cell % (per_quarter * 4), row = cell / (per_quarter * 4);
+    const int left = column / per_quarter * (CSB_V22_SCAN_TEXTURE_SIZE / 4) +
+                     column % per_quarter * size;
+    const int top = row * size;
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) {
+            if ((x + y >= size) != upper) continue;
             const size_t at = ((size_t)(top + y) * CSB_V22_SCAN_TEXTURE_SIZE +
                                (size_t)(left + x)) * 4u;
-            float b = (float)(upper ? CELL - 1 - x : x) / LEG;
-            float c = (float)(upper ? CELL - 1 - y : y) / LEG;
+            float b = (float)(upper ? size - 1 - x : x) / leg;
+            float c = (float)(upper ? size - 1 - y : y) / leg;
             b = fminf(b, 1.0f);
             c = fminf(c, 1.0f);
             if (b + c > 1.0f) {
@@ -86,9 +88,16 @@ static void paint(CSB_V22_Scan *scan, int cell, int upper,
                 c /= over;
             }
             const float a = 1.0f - b - c;
+            float gain = 1.0f;
+            if (fibre) {
+                float at_point[3];
+                for (int k = 0; k < 3; ++k)
+                    at_point[k] = a * fibre[0][k] + b * fibre[1][k] + c * fibre[2][k];
+                gain += 0.5f * dm1_modern_wood_grain(at_point);
+            }
             for (int k = 0; k < 3; ++k)
-                scan->color[at + (size_t)k] = srgb(a * s[0]->baseColor[k] +
-                    b * s[1]->baseColor[k] + c * s[2]->baseColor[k]);
+                scan->color[at + (size_t)k] = srgb(gain * (a * s[0]->baseColor[k] +
+                    b * s[1]->baseColor[k] + c * s[2]->baseColor[k]));
             scan->color[at + 3] = (uint8_t)(255.0f - 127.0f *
                 fminf(1.0f, a * glow[0] + b * glow[1] + c * glow[2]));
             scan->detail[at] = scan->detail[at + 1] = 127;
@@ -97,23 +106,52 @@ static void paint(CSB_V22_Scan *scan, int cell, int upper,
                 a * s[0]->roughness + b * s[1]->roughness + c * s[2]->roughness));
         }
     for (int k = 0; k < 3; ++k) {
-        const int x = k == 1 ? LEG : 0, y = k == 2 ? LEG : 0;
-        uv[k][0] = ((float)(left + (upper ? CELL - 1 - x : x)) + 0.5f) /
+        const int x = k == 1 ? leg : 0, y = k == 2 ? leg : 0;
+        uv[k][0] = ((float)(left + (upper ? size - 1 - x : x)) + 0.5f) /
                    CSB_V22_SCAN_TEXTURE_SIZE;
-        uv[k][1] = ((float)(top + (upper ? CELL - 1 - y : y)) + 0.5f) /
+        uv[k][1] = ((float)(top + (upper ? size - 1 - y : y)) + 0.5f) /
                    CSB_V22_SCAN_TEXTURE_SIZE;
     }
 }
 
+/* DM1 draws the flasks as clear glass. This scene has no clear surfaces, so
+ * paint what glass shows: a hard shine, light that gathers low in the drink
+ * and a darker empty part above its surface. */
+static float glass(DM1ModernCreatureSurface *s, float height)
+{
+    const float strongest = fmaxf(s->baseColor[0], fmaxf(s->baseColor[1], s->baseColor[2]));
+    const float weakest = fminf(s->baseColor[0], fminf(s->baseColor[1], s->baseColor[2]));
+    const int drink = strongest > 2.0f * weakest + 0.02f;
+    if (height > 0.80f) return 0.0f; /* The cork. */
+    s->roughness = 0.10f;
+    if (height > 0.46f) {
+        for (int k = 0; k < 3; ++k)
+            s->baseColor[k] = 0.10f * s->baseColor[k] + 0.055f;
+        return 0.0f;
+    }
+    for (int k = 0; k < 3; ++k)
+        s->baseColor[k] *= drink ? 1.25f - 1.1f * height : 0.8f;
+    return drink ? 0.28f * (1.0f - height / 0.46f) : 0.0f;
+}
+
 int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_graphic)
 {
-    float rise = 0.0f;
+    /* The authored models are solid, so they keep their proportions. */
+    float rise = 0.0f, scale[2] = {1.0f, 0.0f}, squash = SCAN_RISE, deepen = SCAN_DEPTH;
+    float gain = 1.0f;
     const DM1ModernItemImport *model;
     unsigned faces, metal = 0;
     Face *order;
     if (!scan || type < 0 || subtype < 0 || native_graphic < 0) return 0;
     model = dm1_modern_floor_graphic_import((unsigned)type, (unsigned)subtype,
                                             (unsigned)native_graphic, &rise);
+    if (!model) {
+        model = dm1_modern_floor_authored_import((unsigned)type, (unsigned)subtype,
+                                                 (unsigned)native_graphic, scale);
+        rise = scale[1];
+        squash = deepen = 1.0f;
+        gain = 1.6f; /* DM1 lights its floor more strongly. */
+    }
     if (!model) return 0;
     if (scan->source) return scan->source == model && scan->vertices;
     scan->source = model;
@@ -144,38 +182,61 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
     /* Neighbours in the page have like colours, which keeps the smaller
      * mipmaps clean. */
     qsort(order, faces, sizeof(*order), compare_faces);
-    /* Metal takes whole quarters at the right. Drop the palest use of it
-     * when the page has no room for that. */
-    const unsigned quarter = (unsigned)(PER_QUARTER * ROWS * 2);
-    unsigned bands = (metal + quarter - 1u) / quarter;
-    if (metal * 20u < faces || faces - metal > (4u - bands) * quarter) bands = 0;
+    /* Metal takes whole quarters at the right. Use smaller
+     * cells when the page has no room for that. */
+    int size = CELL, per_quarter;
+    unsigned bands;
+    for (;; size = SMALL_CELL) {
+        per_quarter = CSB_V22_SCAN_TEXTURE_SIZE / 4 / size;
+        const unsigned quarter =
+            (unsigned)(per_quarter * (CSB_V22_SCAN_TEXTURE_SIZE / size) * 2);
+        bands = (metal + quarter - 1u) / quarter;
+        if (metal * 20u < faces) bands = 0;
+        if (!bands || (bands < 4u && faces - metal <= (4u - bands) * quarter)) break;
+        if (size == SMALL_CELL) {
+            bands = 0;
+            break;
+        }
+    }
+    const int columns = per_quarter * 4;
     const unsigned plain = bands ? faces - metal : faces;
     for (unsigned b = 4u - bands; b < 4u; ++b) scan->metallic_bands |= 1u << b;
     for (unsigned i = 0; i < faces; ++i) {
-        const int first = i < plain ? 0 : (int)(4u - bands) * PER_QUARTER;
-        const int width = i < plain ? (int)(4u - bands) * PER_QUARTER : COLUMNS - first;
+        const int first = i < plain ? 0 : (int)(4u - bands) * per_quarter;
+        const int width = i < plain ? (int)(4u - bands) * per_quarter : columns - first;
         const int slot = (int)(i < plain ? i : i - plain);
-        const int cell = slot / 2 / width * COLUMNS + first + slot / 2 % width;
+        const int cell = slot / 2 / width * columns + first + slot / 2 % width;
         const DM1ModernCreatureSurface *surfaces[3];
-        float uv[3][2], glow[3];
+        DM1ModernCreatureSurface tinted[3];
+        float uv[3][2], glow[3], fibre[3][3];
         for (unsigned k = 0; k < 3; ++k) {
             const unsigned corner = order[i].index * 3u + k;
             const DM1ModernCreatureVertex *v = model->rest->vertices + model->rest->indices[corner];
             const float *emissive = model->materials[v->material].emissive;
             float *out = scan->vertices + (size_t)(i * 3u + k) * 8u;
+            fibre[k][0] = v->x * scale[0] / 47.0f;
+            fibre[k][1] = v->y * rise / 47.0f;
+            fibre[k][2] = v->z * scale[0] / 47.0f;
             surfaces[k] = model->surfaces + model->corners[corner];
             glow[k] = emissive[0] + emissive[1] + emissive[2];
-            out[0] = v->x * SCAN_PIXEL;
-            out[1] = v->y * rise * SCAN_RISE * SCAN_PIXEL;
-            out[2] = v->z * SCAN_DEPTH * SCAN_PIXEL;
-            out[5] = surfaces[k]->normal[0];
-            out[6] = surfaces[k]->normal[1] / (rise * SCAN_RISE);
-            out[7] = surfaces[k]->normal[2] / SCAN_DEPTH;
+            tinted[k] = *surfaces[k];
+            surfaces[k] = &tinted[k];
+            for (int c = 0; c < 3; ++c) tinted[k].baseColor[c] *= gain;
+            if (type == 8) glow[k] = glass(&tinted[k], v->y / 1.8f);
+            out[0] = v->x * scale[0] * SCAN_PIXEL;
+            out[1] = v->y * rise * squash * SCAN_PIXEL;
+            out[2] = v->z * scale[0] * deepen * SCAN_PIXEL;
+            const float *n = surfaces[k]->normal;
+            const int own = n[0] * n[0] + n[1] * n[1] + n[2] * n[2] > 0.0f;
+            out[5] = (own ? n[0] : v->nx) / scale[0];
+            out[6] = (own ? n[1] : v->ny) / (rise * squash);
+            out[7] = (own ? n[2] : v->nz) / (scale[0] * deepen);
             const float length = sqrtf(out[5] * out[5] + out[6] * out[6] + out[7] * out[7]);
             for (int c = 5; c < 8; ++c) out[c] /= length;
             scan->height = fmaxf(scan->height, out[1]);
         }
-        paint(scan, cell, slot & 1, surfaces, glow, uv);
+        paint(scan, size, cell, slot & 1, surfaces, glow,
+              type == 9 && !order[i].metal ? fibre : NULL, uv);
         for (unsigned k = 0; k < 3; ++k)
             memcpy(scan->vertices + (size_t)(i * 3u + k) * 8u + 3, uv[k], sizeof(uv[k]));
     }

@@ -352,3 +352,32 @@ const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
     if(yScale)*yScale=model->rise/1.8f;
     return &model->asset;
 }
+
+const DM1ModernItemImport *dm1_modern_floor_authored_import(unsigned type,
+    unsigned subtype,unsigned graphic,float scale[2])
+{
+    /* Drawn diameter and height in pixels, as dm1_modern_bind_floor_mesh
+     * fits them. The chest keeps the proportions of its scan. */
+    static const struct { uint8_t type,first,last; uint16_t graphic; float width,rise; } rows[]={
+        {THING_TYPE_CONTAINER,0,0,498,55.9f,27},
+        {THING_TYPE_JUNK,0,0,533,16,3.05f},
+        {THING_TYPE_JUNK,9,16,517,16,16*DM1_MODERN_KEY_HEIGHT_RATIO},
+        {THING_TYPE_JUNK,17,24,561,16,16*DM1_MODERN_KEY_HEIGHT_RATIO},
+        {THING_TYPE_JUNK,32,32,525,24,10},{THING_TYPE_JUNK,50,50,577,17,2.9f}
+    };
+    for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
+        if(rows[i].type!=type||rows[i].graphic!=graphic||
+           subtype<rows[i].first||subtype>rows[i].last)continue;
+        const DM1ModernItemImport *own=dm1_modern_floor_item_import_checked(type,subtype);
+        if(!own)return NULL;
+        float radius=0;
+        for(unsigned v=0;v<own->rest->vertexCount;v++)
+            radius=fmaxf(radius,hypotf(own->rest->vertices[v].x,own->rest->vertices[v].z));
+        if(!(radius>0))return NULL;
+        scale[0]=0.5f*rows[i].width/radius;
+        scale[1]=rows[i].rise/1.8f;
+        return dm1_modern_worn_item(type,subtype,type==THING_TYPE_JUNK&&
+            own!=dm1_modern_item_import_checked(type,subtype),own);
+    }
+    return NULL;
+}

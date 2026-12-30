@@ -3748,6 +3748,10 @@ static int draw_internal(
                 float bounds[5];
                 if (!actors[i].recessed &&
                     csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
+                    /* The proxy is as round as the object is long, which is
+                     * wrong for a staff. On the floor its contact is enough. */
+                    if (actors[i].sculpt_skin && bounds[3] < 0.12f)
+                        continue;
                     /* Coincident proxies obscure the same part of a flame.
                      * Counting them twice would darken the penumbra. */
                     int j;

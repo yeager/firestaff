@@ -415,6 +415,7 @@ typedef struct CSB_V22_GLViewportState {
     } alcove_scans[CSB_V22_GL_MAX_ACTORS];
     int alcove_scan_count;
     int carved_stone;
+    int torch_fire[CSB_V22_GL_MAX_ACTORS]; /* 1 + the volume of a burning torch. */
     float *sculpt_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -2770,6 +2771,45 @@ static int viewport_spell_volume(CSB_V22_GLViewportState *state, int kind,
     return 1;
 }
 
+/* A burning torch is the scanned torch with a small fire at its head. Returns
+ * 0 when either is unavailable, and -1 on failure. */
+static int viewport_lit_torch(CSB_V22_GLViewportState *state, int slot,
+    CSB_V22_GLActorDraw *draw, uint16_t handle, int native_graphic, int flying,
+    int mirror, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3], float x, float z)
+{
+    const float flicker = csb_v22_torch_flicker(runtime->game_time, handle);
+    const CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
+    const float side = mirror ? -1.0f : 1.0f;
+    const float *vertices;
+    float tip = -9.0f, head[3] = {0.0f, 0.0f, 0.0f};
+    int scanned, count = 0;
+    if (!viewport_volumes_enabled() || state->volume_count >= CSB_V22_GL_MAX_VOLUMES)
+        return 0;
+    scanned = viewport_scan_object(state, slot, draw, 5, 2, native_graphic, flying,
+                                   mirror, active_palette_rgb6, x, z);
+    if (scanned != 1) return scanned;
+    vertices = csb_v22_actor_packet_vertices(packet);
+    for (int i = 0; i < packet->vertex_count; ++i)
+        tip = fmaxf(tip, side * vertices[i * 8]);
+    for (int i = 0; i < packet->vertex_count; ++i)
+        if (side * vertices[i * 8] > tip - 0.07f) {
+            for (int k = 0; k < 3; ++k) head[k] += vertices[i * 8 + k];
+            ++count;
+        }
+    for (int k = 0; k < 3; ++k) head[k] /= (float)count;
+    if (!viewport_spell_volume(state, CSB_V22_VOLUME_FIRE, NULL, handle, 0, head[0],
+                               head[1] + 0.045f, head[2], 0.20f, runtime)) return 0;
+    /* The torch lights the scene itself, as the older model does. */
+    state->volumes[state->volume_count - 1].light = 0.0f;
+    state->torch_fire[slot] = state->volume_count;
+    draw->torch_light_position[0] = head[0];
+    draw->torch_light_position[1] = head[1] + 0.06f;
+    draw->torch_light_position[2] = head[2];
+    draw->torch_light_intensity = 0.65f * flicker;
+    return 1;
+}
+
 /* The F31 source image of an explosion and its shallow silhouette. */
 static CSB_V22_ViewportCreatureAspect *explosion_aspect_image(
     CSB_V22_GLViewportState *state, const uint8_t *graphics, size_t graphics_size,
@@ -2817,7 +2857,8 @@ static int viewport_actors_full(CSB_V22_GLViewportState *state, int count)
 
 /* A thrown object without a model of its own for the flight keeps the one it
  * has on the floor, tipped toward the viewer at the height of a throw. */
-static void viewport_lift_thrown(CSB_V22_GLViewportState *state, int from, int to)
+static void viewport_lift_thrown(CSB_V22_GLViewportState *state,
+    CSB_V22_GLActorDraw *draws, int from, int to)
 {
     for (; from < to; ++from) {
         CSB_V22_ActorPacket *packet = &state->actor_packets[from];
@@ -2833,6 +2874,18 @@ static void viewport_lift_thrown(CSB_V22_GLViewportState *state, int from, int t
         for (int i = 0; i < packet->vertex_count; ++i) vertices[i * 8 + 1] -= y;
         for (int i = 0; i < packet->vertex_count; ++i) vertices[i * 8 + 2] -= z;
         transform_object_vertices(vertices, packet->vertex_count, 1, 0.0f, z);
+        if (draws[from].torch_light_intensity > 0.0f) {
+            float light[8] = {0.0f, draws[from].torch_light_position[1] - y,
+                              draws[from].torch_light_position[2] - z};
+            transform_object_vertices(light, 1, 1, 0.0f, z);
+            if (state->torch_fire[from]) {
+                float *foot = state->volumes[state->torch_fire[from] - 1].foot;
+                foot[1] += light[1] - draws[from].torch_light_position[1];
+                foot[2] += light[2] - draws[from].torch_light_position[2];
+            }
+            draws[from].torch_light_position[1] = light[1];
+            draws[from].torch_light_position[2] = light[2];
+        }
     }
 }
 
@@ -2859,6 +2912,7 @@ static int prepare_scene_actors(
     memset(draws, 0, CSB_V22_GL_MAX_ACTORS * sizeof(draws[0]));
     csb_v22_sculpt_begin_scene();
     state->volume_count = 0;
+    memset(state->torch_fire, 0, sizeof(state->torch_fire));
     state->actors_full = 0;
     graphics = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
@@ -2921,7 +2975,7 @@ static int prepare_scene_actors(
         const CSB_V22_SceneThing *group = wide ? &wide->items[item] :
                                                 &resolved.items[item];
         int member;
-        viewport_lift_thrown(state, thrown_from, count);
+        viewport_lift_thrown(state, draws, thrown_from, count);
         thrown_from = group->type >= 5 && group->type <= 10 &&
                       group->projectile_slot != 0xffffu ? count : CSB_V22_GL_MAX_ACTORS;
         if (group->type >= 5 && group->type <= 10) {
@@ -2986,12 +3040,16 @@ static int prepare_scene_actors(
                 }
             }
             if (viewport_actors_full(state, count)) return -1;
-            /* A lit torch keeps the mesh that carries its flame. */
-            if (group->type != 5 || group->object_subtype != 2 ||
-                !torch_source_lit(runtime, group->handle)) {
-                const int scanned = viewport_scan_object(state, count, &draws[count],
-                    group->type, group->object_subtype, native_graphic, 0, mirror,
-                    active_palette_rgb6, actor_x, actor_z);
+            {
+                const int lit = group->type == 5 && group->object_subtype == 2 &&
+                    torch_source_lit(runtime, group->handle);
+                const int scanned = lit
+                    ? viewport_lit_torch(state, count, &draws[count], group->handle,
+                          native_graphic, 0, mirror, runtime, active_palette_rgb6,
+                          actor_x, actor_z)
+                    : viewport_scan_object(state, count, &draws[count],
+                          group->type, group->object_subtype, native_graphic, 0, mirror,
+                          active_palette_rgb6, actor_x, actor_z);
                 if (scanned < 0) return -1;
                 if (scanned) {
                     draws[count].actor_key =
@@ -3528,11 +3586,16 @@ static int prepare_scene_actors(
                     return -1;
                 if (!visible) continue;
                 if (viewport_actors_full(state, count)) return -1;
-                if (object.thing_type != 5 || object.subtype_index != 2 ||
-                    !torch_source_lit(runtime, group->projectile_slot)) {
-                    const int scanned = viewport_scan_object(state, count, &draws[count],
-                        object.thing_type, object.subtype_index, native_graphic, 1, 0,
-                        active_palette_rgb6, actor_x, actor_z);
+                {
+                    const int lit = object.thing_type == 5 && object.subtype_index == 2 &&
+                        torch_source_lit(runtime, group->projectile_slot);
+                    const int scanned = lit
+                        ? viewport_lit_torch(state, count, &draws[count],
+                              group->projectile_slot, native_graphic, 1, 0, runtime,
+                              active_palette_rgb6, actor_x, actor_z)
+                        : viewport_scan_object(state, count, &draws[count],
+                              object.thing_type, object.subtype_index, native_graphic, 1, 0,
+                              active_palette_rgb6, actor_x, actor_z);
                     if (scanned < 0) return -1;
                     if (scanned) {
                         draws[count].actor_key =
@@ -5447,7 +5510,7 @@ static int prepare_scene_actors(
             ++count;
         }
     }
-    viewport_lift_thrown(state, thrown_from, count);
+    viewport_lift_thrown(state, draws, thrown_from, count);
     return count;
 }
 

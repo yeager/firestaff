@@ -13,8 +13,8 @@ The depth bias separates the image layers from the wall. Extra lateral
 cells use the nearest source lane. Objects with a scanned DM1 model
 (`csb_v22_gl_scan.c`) are drawn as that model at the same zone and width,
 leaning towards the party and flattened just in front of the wall. They cast
-no shadow, not even on the shelf. A lit or unlit torch, the chest and other
-graphics without a scan stay planar, and so does everything with
+no shadow, not even on the shelf. Torches and graphics without such a model
+stay planar, and so does everything with
 `FIRESTAFF_CSB_MODERN_STONE=0`. The rest is a planar presentation of the
 source image, with an approximate shelf depth, and does not provide
 individually modeled 3D objects. Alcove projectiles and explosions

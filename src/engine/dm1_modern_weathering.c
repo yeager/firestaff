@@ -318,6 +318,31 @@ static void wear(DM1ModernCreatureSurface *s,const float *p,float bend,float siz
     }
 }
 
+/* Fibres along x in [-1,1]. A unit is the length of the board. */
+float dm1_modern_wood_grain(const float q[3])
+{
+    float bend=0.02f*noise3(q[0]*3,q[1]*5,q[2]*5);
+    return 0.6f*noise3(q[0]*7,(q[1]+bend)*75,(q[2]+bend)*75)+
+           0.4f*noise3(q[0]*15,(q[1]+bend)*31,(q[2]+bend)*31);
+}
+
+/* The chest scan has one colour per corner and a varnish without metal, so
+ * its brass fades into the wood. Separate the two after the split. */
+static void chest_finish(DM1ModernCreatureSurface *s,const float *p,float size)
+{
+    const float g=s->baseColor[1],q[3]={p[0]/size,p[1]/size,p[2]/size};
+    const float brass=step_up(0.30f,0.38f,g+0.03f*fractal(q,11));
+    const float grain=dm1_modern_wood_grain(q);
+    /* The scan's own dark joints and shaded folds stay dark. */
+    const float wood=clampf(s->baseColor[0]/0.28f,0.25f,1.1f)*(1+0.42f*grain);
+    const float shine=clampf(g/0.50f,0.55f,1.1f);
+    static const float walnut[3]={0.110f,0.040f,0.013f},metal[3]={0.52f,0.31f,0.095f};
+    for(int k=0;k<3;k++)
+        s->baseColor[k]=(1-brass)*wood*walnut[k]+brass*shine*metal[k];
+    s->roughness=(1-brass)*(0.62f+0.10f*grain)+brass*0.38f;
+    s->metallic=brass*0.85f;
+}
+
 /* Drawn height over drawn width, and the native width that sets the grain.
  * The meshes store heights as 1.8 for the full rise. Floor marks models that
  * only lie on the floor. The others also serve the inventory. */
@@ -337,6 +362,7 @@ static const Finish *item_finish(unsigned type,unsigned subtype,int floor)
         {THING_TYPE_ARMOUR,41,41,1,9.527f/46.0f,55},{THING_TYPE_ARMOUR,46,46,1,9.527f/46.0f,55},
         {THING_TYPE_ARMOUR,51,51,1,9.527f/46.0f,55},
         {THING_TYPE_ARMOUR,57,57,0,DM1_MODERN_HALTER_HEIGHT_RATIO,42},
+        {THING_TYPE_CONTAINER,0,0,0,27.0f/55.9f,47},
         {THING_TYPE_JUNK,0,0,0,2.9327929f/15.388f,16},{THING_TYPE_JUNK,6,8,0,0.9375f,16},
         {THING_TYPE_JUNK,9,24,1,1.0716f/14.6f,16},{THING_TYPE_JUNK,32,32,0,0.9375f,24},
         {THING_TYPE_JUNK,44,44,1,14.0f/30.0f,30},{THING_TYPE_JUNK,50,50,1,5.3792f/31.55f,17}
@@ -399,6 +425,7 @@ static const DM1ModernItemImport *build(const DM1ModernItemImport *source,const 
         DM1ModernCreatureSurface s=t->s[k];
         /* Full metal goes dark where a coin or key has nothing to reflect. */
         if(finish->pixels<18&&s.metallic>0.5f)s.metallic=0.51f;
+        if(finish->type==THING_TYPE_CONTAINER)chest_finish(&s,w->points[v].p,2*radius);
         wear(&s,w->points[v].p,bend[v],2*radius*fmaxf(1,36/finish->pixels),w->points[v].p[1]/rise);
         s.normal[1]*=rise/1.8f;
         if(!unit3(s.normal))goto fail;

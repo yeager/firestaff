@@ -186,6 +186,11 @@ int dm1_modern_fit_floor_scan(struct Dm1ModernPrimitive *p,unsigned graphic,
  * z are pixels of the graphic. Multiply y by *yScale for pixels. */
 const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
     unsigned subtype,unsigned graphic,float *yScale);
+/* The other reviewed models of floor graphics, with DM1's wear. Multiply x
+ * and z by scale[0] and y by scale[1] for pixels of the graphic. */
+const DM1ModernItemImport *dm1_modern_floor_authored_import(unsigned type,
+    unsigned subtype,unsigned graphic,float scale[2]);
+float dm1_modern_wood_grain(const float q[3]);
 int dm1_modern_leg_plate_icon(unsigned subtype);
 void dm1_modern_fit_floor_leg_plate(struct Dm1ModernPrimitive *p);
 int dm1_modern_fit_floor_greaves(struct Dm1ModernPrimitive *p);

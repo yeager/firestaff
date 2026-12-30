@@ -34,11 +34,19 @@ static float agreeing(const float *v, int count)
     return all ? (float)good / (float)all : 0.0f;
 }
 
+/* DM1's other models have rows for their own subtypes only. */
+static const int authored[][3] = {
+    {9, 0, 498}, {10, 0, 533}, {10, 9, 517},
+    {10, 24, 561}, {10, 32, 525}, {10, 50, 577}
+};
+enum { AUTHORED = sizeof(authored) / sizeof(authored[0]) };
+
 int main(void)
 {
     int graphic = -1, models = 0;
     CSB_V22_Scan none = {0};
-    CHECK(!csb_v22_scan_load(&none, 9, 0, 498) && !csb_v22_scan_load(&none, 9, 0, 498));
+    /* G535 holds the gems, which keep their CSB models. */
+    CHECK(!csb_v22_scan_load(&none, 10, 26, 535) && !csb_v22_scan_load(&none, 10, 26, 535));
     CHECK(!none.vertices);
     for (graphic = 498; graphic <= 583; ++graphic) {
         CSB_V22_Scan scan = {0};
@@ -48,6 +56,9 @@ int main(void)
             /* A subtype without its own DM1 row uses the graphic alone. */
             found = csb_v22_scan_load(&scan, type, 99, graphic);
         }
+        for (int i = 0; i < AUTHORED && !found; ++i)
+            if (authored[i][2] == graphic)
+                found = csb_v22_scan_load(&scan, authored[i][0], authored[i][1], graphic);
         if (!found) continue;
         ++models;
         CHECK(scan.vertex_count >= 3 && scan.vertex_count % 3 == 0 &&
@@ -62,7 +73,7 @@ int main(void)
             /* The three corners read three different painted texels. */
             const size_t at = ((size_t)(v[4] * 512.0f) * 512u + (size_t)(v[3] * 512.0f)) * 4u;
             CHECK(scan.color[at + 3] >= 128 && scan.detail[at + 2] == 255);
-            CHECK(scan.detail[at + 3] >= 127);
+            CHECK(scan.detail[at + 3] > 0);
         }
         CHECK(low > -0.02f && low < 0.02f && scan.height > 0.0f && scan.height < 0.5f);
         CHECK(wide > 0.03f && wide < 0.6f);
@@ -84,8 +95,24 @@ int main(void)
     CHECK(memcmp(tones[0].color, tones[1].color, CSB_V22_SCAN_TEXTURE_BYTES));
     CHECK(memcmp(tones[0].color, tones[2].color, CSB_V22_SCAN_TEXTURE_BYTES));
     for (int i = 0; i < 3; ++i) csb_v22_scan_free(&tones[i]);
+    /* The chest has brass and wood, and the flask glass above its drink. */
+    CSB_V22_Scan chest = {0}, flask = {0};
+    graphic = 498;
+    CHECK(csb_v22_scan_load(&chest, 9, 0, graphic) && chest.metallic_bands);
+    CHECK(chest.height > 0.28f && chest.height < 0.32f);
+    csb_v22_scan_free(&chest);
+    graphic = 566;
+    CHECK(csb_v22_scan_load(&flask, 8, 0, graphic));
+    int shiny = 0, green = 0;
+    for (int i = 0; i < CSB_V22_SCAN_TEXTURE_SIZE * CSB_V22_SCAN_TEXTURE_SIZE; ++i) {
+        const uint8_t *c = flask.color + (size_t)i * 4u;
+        shiny += c[3] && flask.detail[(size_t)i * 4u + 3u] < 40;
+        green += c[3] && c[1] > 2 * c[0] && c[3] < 255;
+    }
+    CHECK(shiny > 1000 && green > 1000);
+    csb_v22_scan_free(&flask);
     graphic = -1;
     printf("%d shared models\n", models);
-    CHECK(models == 65);
+    CHECK(models == 71);
     return 0;
 }

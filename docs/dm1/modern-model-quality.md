@@ -169,7 +169,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-08-16-floor Red potion, floor | object | 12 | 9 | 8 | 8 | 10 | 12 | 7 | 66 |
 | object-08-20-display Empty flask | object | 12 | 9 | 8 | 8 | 9 | 10 | 3 | 59 |
 | object-08-20-floor Empty flask, floor | object | 12 | 9 | 8 | 8 | 10 | 9 | 6 | 62 |
-| object-09-00-display Chest | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
+| object-09-00-display Chest | object | 12 | 9 | 8 | 8 | 13 | 12 | 8 | 70 |
 | object-10-00-display Compass | object | 12 | 9 | 8 | 8 | 11 | 7 | 5 | 60 |
 | object-10-01-display Waterskin | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
 | object-10-01-floor Waterskin, floor | object | 12 | 9 | 8 | 8 | 14 | 12 | 10 | 73 |
