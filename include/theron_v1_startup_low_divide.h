@@ -40,8 +40,23 @@ static inline void ldiv_cmp(TheronV1ColdCpu *c,uint8_t reg,uint8_t v)
 { c->p=(uint8_t)((c->p&~1u)|(reg>=v?1u:0u)); ldiv_nz(c,(uint8_t)(reg-v)); }
 /* Return one original instruction at a time, including the zero-divisor
  * branch into the preceding TAX/TAY/RTS. No host division is substituted. */
-static inline bool theron_v1_startup_low_divide_step(TheronV1SceneColdMappedBus *b,
-    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+static inline bool ldiv_us_extent_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    static const uint8_t frame[]={0x03,0xda,0x8b,0xd9,0x7d,0x45,0xfb,0xda,
+        0x7d,0x45,0xf0,0xdb,0,0x27,0x46,0x6e,0x67,0xdc,0x27,0x46,0x69,0xc6,0x40};
+    if (!b || !b->bound || sp!=0xe8u || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+        b->mpr[2]!=0x68 || b->mpr[3]!=0x74 || b->mpr[4]!=0x79 ||
+        b->mpr[5]!=0x70 || b->mpr[6]!=0x6a || b->mpr[7]!=0 ||
+        !ldiv_eq(b,0xda01,0x20) || !ldiv_word(b,0xda02,0x5abf)) return false;
+    for (unsigned i=0;i<sizeof frame;i++) {
+        uint8_t v;
+        if (!ldiv_read(b,(uint16_t)(0x21e9u+i),&v) ||
+            (i==2u ? (v!=0x8bu && v!=0xa1u && v!=0xc9u) : v!=frame[i])) return false;
+    }
+    return true;
+}
+static inline bool ldiv_step_qualified(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp,bool extent)
 {
     static const uint8_t code[]={
         0xaa,0xa8,0x60,
@@ -56,7 +71,7 @@ static inline bool theron_v1_startup_low_divide_step(TheronV1SceneColdMappedBus 
     uint16_t base=jp?0x5abdu:0x5abfu;
     unsigned off=cpu?(uint16_t)(cpu->pc-(base-3u)):0xffffu;
     if (!cpu || !cycles || (cpu->p&0x28u) || off>=sizeof code ||
-        !ldiv_frame(b,cpu->sp,jp)) return false;
+        !(extent ? (!jp && ldiv_us_extent_frame(b,cpu->sp)) : ldiv_frame(b,cpu->sp,jp))) return false;
     /* The switch lists instruction boundaries and lengths in the original. */
     unsigned len=2;
     switch(off) {
@@ -141,4 +156,10 @@ static inline bool theron_v1_startup_low_divide_step(TheronV1SceneColdMappedBus 
 #undef W
     *cpu=c; *cycles=n; return true;
 }
+static inline bool theron_v1_startup_low_divide_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{ return ldiv_step_qualified(b,cpu,cycles,jp,false); }
+static inline bool theron_v1_us_extent_divide_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return ldiv_step_qualified(b,cpu,cycles,false,true); }
 #endif

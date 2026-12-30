@@ -4492,3 +4492,81 @@ the paired cold movement verification.
 
 Continue the JP $44EE variant after $CD24 and verify the original-ZIP
 cold replay. The US $D3C7 zero branch also needs $CD87.
+
+Continue the JP $CC5F nested return path and verify strict cold replay
+through game-driven movement.
+
+Continue the JP $CD51 path after the source-qualified $CC5F return and
+verify movement through the full original-ZIP replay.
+
+Continue the JP $CD6E path after the qualified TII source and verify movement through the full original-ZIP replay.
+
+Continue the US actor path from $CD8B and verify movement against the
+original ZIP replay.
+
+Continue the US actor path from $CDAB and the alternate $CD97 branch and verify movement against the
+original ZIP replay.
+
+Continue the JP row path after the qualified TII and verify the full original ZIP.
+Continue the US actor path from $CDAB and verify movement against the
+original ZIP replay.
+
+Continue the JP plane path after $CD7C and verify the full original ZIP.
+Continue the US actor path from $CDAB and verify movement against the
+original ZIP replay.
+
+Own the US $DCDB and $4D70 callees reached by the actor continuation.
+Verify the remaining JP and US paths with the original ZIPs.
+
+Continue the JP row path after the $CB9C return and verify the full
+original-ZIP replay.
+
+Continue the cold initializer after $D9F6 and verify a fresh
+native save reload. Continue the JP row callback from $CC9B.
+
+Continue the JP row path after the $44EE mapper return and verify the full
+original-ZIP replay.
+
+Continue the US $D73B and $4501 callees with their original bank and
+stack context. Verify the complete movement replay.
+
+Continue the cold initializer after $DA04 and verify a fresh
+native save reload. Continue the JP row callback from $CC9B.
+
+Continue the JP callback after $C589 and check both original-ZIP replays.
+
+Continue the cold initializer from the $D9CF far call and verify a fresh
+native save reload.
+
+Continue the US $D2CA and $BACD callees using the original bank and
+stack context. Verify complete native movement.
+
+Continue the cold $4E31 target after its mapper prefix and verify
+native save reload.
+
+Continue the cold $4EA3 target and verify
+native save reload.
+
+Continue the cold sprite transfer after $BACD and the JP row after its
+mapper return. Verify native movement and save reload.
+
+Continue the cold sprite indirect handoff after $BAD9 and verify native
+save reload.
+
+Continue the JP plane transfers for the $3480 row and verify the
+original movement replay.
+
+Continue the cold sprite indirect handoff after $B946. Verify native
+movement and save reload.
+
+Continue the cold rectangle handoff at $BB42 and the US $BACD
+callee. Verify complete native movement and save reload.
+
+Continue the cold extent handoff at $B962 and the US actor path. Verify complete native movement and save reload.
+
+Continue the cold extent handoff after $BB68 and the US actor path. Verify complete native movement and save reload.
+
+Continue the JP row after $CD0A and the cold sprite writer after $BBD7.
+Verify a game-driven movement and persistent save and reload.
+
+Continue the cold extent beyond $BBE0 and the US refresh after $5D87.

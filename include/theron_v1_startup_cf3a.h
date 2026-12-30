@@ -86,6 +86,8 @@ bool theron_v1_startup_4e44_row_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_startup_4e44_row_tii(TheronV1NativeLoadedTia *,
     TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned ratio);
+bool theron_v1_startup_extent_bitmap_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
 bool theron_v1_startup_4e44_rect_owns(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *);
 bool theron_v1_startup_4e44_rect_step(TheronV1SceneColdMappedBus *,
@@ -113,6 +115,8 @@ bool theron_v1_startup_4e44_bitmap_call(TheronV1SceneColdMappedBus *,
 bool theron_v1_startup_4e44_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_startup_4e31_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_extent_4e31_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 bool theron_v1_startup_5d50_target_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
@@ -160,6 +164,12 @@ bool theron_v1_startup_bb09_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,
 bool theron_v1_startup_bbe0_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_bbe0_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_bc09_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_startup_extent_empty_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
+bool theron_v1_startup_extent_empty_tii(TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_bb37_dispatch_owns(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *);
 bool theron_v1_startup_bb37_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_bb37_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
 bool theron_v1_startup_bb37_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);

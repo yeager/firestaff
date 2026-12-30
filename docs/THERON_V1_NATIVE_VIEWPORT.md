@@ -38,9 +38,11 @@ The selector limits height to 2160 pixels, aspect to 32:9 and pixel count
 to 7680 × 2160. Unsupported selections map to a supported resolution.
 
 The native frontend accepts Modern without a replacement-art pack. It uses
-the original VDC/VCE raster and the host presentation pipeline. Historical
-capture rendering retains its separate art-pack admission. The host scaler
-preserves source pixel indices and reuses expanded rows.
+the original VDC/VCE raster and the host presentation pipeline. Wide aspects
+stretch the original raster to the selected presentation rectangle. They
+do not expand the game field of view. Historical capture rendering retains
+its separate art-pack admission. The host scaler preserves source pixel
+indices and reuses expanded rows.
 
 The `theron_modern_selector` test checks saved resolution settings, aspect
 selection and Modern launch admission. Launch still requires authenticated
@@ -70,3 +72,14 @@ filtering uses an additional SDL-scaled surface before uploading the tiles.
 The tile tests compare output with SDL software presentation, including
 an authenticated Theron scanout. Hardware sampling and performance still
 need device testing.
+
+## Linear filtering checks
+
+The SDL software test checks authentic raster output at 4K and 32:9
+with linear filtering enabled. Exact raster comparisons use nearest
+filtering. Physical GPU sampling remains unverified.
+
+Modern linear scaling is checked against contrasting adjacent pixels from
+the authenticated dungeon raster. The test samples the interpolated
+boundary in a 640 × 480 presentation. Separate geometry checks cover
+4K and 32:9.

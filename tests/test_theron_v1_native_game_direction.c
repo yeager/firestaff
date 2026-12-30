@@ -1466,6 +1466,14 @@ static void check(const char *path,const char *md5)
         assert(host.cpu.pc==(source.jp?0x453a:0x4540) && host.cpu.sp==0xec &&
             ram[0x1ed]==0x89 && ram[0x1ee]==0xcd &&
             line.master.elapsed_master==before+54u);
+        /* $87 is SMB0. It sets bit zero without changing the flags. */
+        for (unsigned value=0x80;value<=0x81;value++) {
+            host.cpu=(TheronV1ColdCpu){0xcd8b,3,7,9,4,0xee};
+            ram[0x3d]=(uint8_t)value;
+            unsigned cycles=0;
+            assert(theron_v1_native_game_command_step(&host.bus,&host.cpu,source.jp,&cycles));
+            assert(host.cpu.pc==0xcd8d && host.cpu.p==4 && cycles==7 && ram[0x3d]==0x81);
+        }
         /* The far trampoline is caller-owned. Test the returned store
          * independently with its actual source opcode. */
         host.cpu.pc=0xcd8d; host.cpu.a=3;

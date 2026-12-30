@@ -17819,3 +17819,161 @@ control passed, while the move stopped before a position commit.
 The bounded $44EE mapper accepts the source-qualified $32C0 row
 pointer and checks both mapper calls. Focused JP original-media
 tests and sanitizer checks pass. Cold gameplay remains unverified.
+
+## JP row bit tests
+
+The bounded $32C0 row variant covers the $CD47 push and following bit
+tests with exact frame checks. Focused original-media and sanitizer
+tests pass. Cold gameplay remains unverified.
+
+## JP row shift correction
+
+Both row owners now implement $CC5F as LSR. Focused tests verify the
+observed byte and incoming carry, including the nested return frame.
+Cold movement remains unverified.
+
+## JP row TII source
+
+The row owner verifies the self-modified TII source and its caller frame.
+Cold movement remains unverified.
+
+## US actor copy
+
+The source-qualified $CD87 call reuses the native inline copier and
+returns to $CD8B with the actor frame intact. Full movement remains
+unverified.
+
+## US actor continuation
+
+The source-qualified actor continuation covers the zero-$DA branch
+through $CDAA. Focused tests cover both branch outcomes and a corrupt
+frame. Full movement remains unverified.
+
+## JP row TII resume
+
+The row owner checks the original CPU, mapped source and TII-pushed
+register frame on resume. Corrupted frames are rejected. Full movement
+remains unverified.
+
+## JP plane continuation
+
+The plane owner validates the $32C0 row and saved frame. Full movement
+remains unverified.
+
+## US actor gateway and command bit
+
+The actor gateway preserves its enclosing frame and identifies the
+separate collision call. The command owner sets bit zero for $87.
+Focused tests cover the source-qualified gateway and SMB0 behavior.
+
+## JP paired row return
+
+The row return accepts the source-qualified $32C0 frame and rejects
+corrupted pointer and mapper context in focused tests.
+
+## Cold initializer transfer
+
+The nested $59BB call and $D9EF transfer retain their native owner.
+The focused test covers the TII setup, saved registers and byte phases.
+The JP $32C0 row callback also validates its paired return frame.
+
+## JP paired mapper return
+
+The mapper return accepts the source-qualified $32C0 frame and rejects
+corrupted pointer and mapper context in focused tests.
+
+## US actor callees
+
+The actor gateways now own the source-qualified $DCDB transfer and
+$4D70 setup. The nested callees remain separate native boundaries.
+
+## Cold initializer division
+
+The divide owner accepts the two source-qualified cold caller frames.
+The focused timed test covers both returns and corrupted context.
+
+## JP callback frame
+
+The $32C0 row now retains its source-qualified mapper and callback
+context. Focused tests cover corrupt return frames.
+
+## Third cold extent
+
+The source-qualified extent executes through $D9CE and reuses the
+existing product and divide owners. Focused tests cover its return frame.
+
+## US actor helper returns
+
+Focused tests cover the $D73B inline restore and $4501 mapper return.
+External callee bodies remain separate native boundaries.
+
+## Cold far target
+
+The nested $D9CF call retains the outer frame. The $4E31 prefix
+uses the original mapper instructions with a separate cold frame guard.
+
+## Cold sprite branch
+
+The cold sprite branch executes the original comparisons and retains
+the nested mapper frame.
+
+## JP row and cold sprite continuations
+
+The $3480 row validates its paired frames. The cold sprite path owns
+the branch to the $BACD transfer. Full gameplay remains unverified.
+
+## Cold inline sprite helper
+
+The $5983 helper validates the enclosing cold frame and executes through
+the $BAD9 handoff in focused original-media tests.
+
+## JP $3480 plane frame
+
+The plane owner accepts the source-qualified row frame and rejects
+corrupted pointers in the focused test.
+
+## Cold sprite inline return
+
+The inline owner accepts the exact cold frame and checks its mapper.
+The focused timed test covers the return and corrupt context.
+
+## Rectangle and actor continuations
+
+The cold rectangle frame and US nested actor call are source-qualified
+in focused tests. Full movement and save reload remain unverified.
+
+## Extent and actor continuations
+
+The cold rectangle frame and US nested actor call are source-qualified
+in focused tests. Full movement and save reload remain unverified.
+
+## Extent writer continuation
+
+The cold rectangle frame and US nested actor call are source-qualified
+in focused tests. Full movement and save reload remain unverified.
+
+## JP row mapper
+
+The $3480 callback and its two mapper calls have source-qualified
+focused coverage. The complete interactive route remains open.
+
+## US bounds and lookup
+
+Focused source tests cover both $CDAE bounds paths and their lookup
+handoffs. Strict movement remains open.
+
+## US coordinate checks
+
+The $CE15 prefix has focused source and branch coverage. The complete
+native route remains open.
+
+## Extent vertical and US refresh
+
+Focused tests cover the cold vertical segment and US refresh caller
+frames. Full movement and persistent reload remain unverified.
+
+## Vertical writer and actor wrapper
+
+The cold vertical writer, JP $3640 mapper and US $5D87 wrapper have
+focused source tests. The wrapper test models the completed child return.
+Full native movement and persistent reload remain open.

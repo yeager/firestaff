@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Compare literal native startup byte guards with authenticated Track 02 media.
+"""Compare literal native byte guards with authenticated Track 02 media.
 
-This checks inline literal guards in the regional startup headers. Runtime stack
-and mapper conditions and guards expressed as hashes remain runtime checks.
+This checks selected regional startup and JP row instruction guards. Runtime
+stack, mapper conditions and hash-based guards remain runtime checks.
 """
 import argparse
 import hashlib
@@ -36,6 +36,53 @@ def source_bytes(base, raw, address, count):
     offset = base + (bank - 0x68) * 8192 + (address & 8191)
     return bytes(raw[(i // 2048) * 2352 + 16 + i % 2048]
                  for i in range(offset, offset + count))
+
+
+
+# Literal instruction arrays in the JP row owners use the same fixed
+# $68/$69 source windows. Mutable transfer operands are checked at runtime.
+JP_ROW_ARRAYS = {
+    "theron_v1_native_scene_jp_row_timed.h": {"code": 0xCC9B, "map": 0x44E7},
+    "theron_v1_native_scene_jp_row_second_timed.h": {
+        "entry": 0xCD0A, "map": 0x44E7, "mask": 0xCC5F, "resolved": 0xCC7D,
+    },
+}
+
+
+def check_jp_row_arrays(root, base, raw):
+    count = errors = 0
+    for filename, arrays in JP_ROW_ARRAYS.items():
+        path = root / "src" / "theron" / filename
+        text = path.read_text()
+        for name, address in arrays.items():
+            pattern = (r"static const uint8_t " + re.escape(name) +
+                       r"\[\]\s*=\s*\{([^}]+)\}")
+            matches = list(re.finditer(pattern, text))
+            if len(matches) != 1:
+                raise ValueError(f"{filename}: expected one {name} array")
+            values = [value.strip() for value in matches[0][1].split(",")]
+            expected = bytes(int(value.rstrip("uU"), 0) for value in values if value)
+            count += 1
+            if expected != source_bytes(base, raw, address, len(expected)):
+                print(f"{filename}: source mismatch at ${address:04X}", file=sys.stderr)
+                errors += 1
+    return count, errors
+
+
+def check_us_actor_leaf(root, base, raw):
+    # The US actor initializer owns the local type readers in bank $68.
+    path = root / "src" / "theron" / "theron_v1_native_scene_main_init.c"
+    text = path.read_text()
+    pattern = r"const uint8_t leaf\[\]\s*=\s*\{([^}]+)\}"
+    matches = list(re.finditer(pattern, text))
+    if len(matches) != 1:
+        raise ValueError("US actor: expected one local type reader array")
+    values = [value.strip() for value in matches[0][1].split(",")]
+    expected = bytes(int(value.rstrip("uU"), 0) for value in values if value)
+    if expected != source_bytes(base, raw, 0x5109, len(expected)):
+        print(f"{path.name}: US actor source mismatch at $5109", file=sys.stderr)
+        return 1, 1
+    return 1, 0
 
 
 def main():
@@ -76,6 +123,14 @@ def main():
                         errors += 1
             if not count:
                 raise ValueError(f"{region}: no literal guards found")
+            if region == "jp":
+                row_count, row_errors = check_jp_row_arrays(root.parent, base, raw)
+                count += row_count
+                errors += row_errors
+            else:
+                leaf_count, leaf_errors = check_us_actor_leaf(root.parent, base, raw)
+                count += leaf_count
+                errors += leaf_errors
             print(f"{region}: checked {count} literal guards")
         except (OSError, ValueError, IndexError) as exc:
             print(exc, file=sys.stderr)

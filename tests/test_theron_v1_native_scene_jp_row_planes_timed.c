@@ -66,7 +66,7 @@ int main(void)
   if(!jr150_step(&bus,&cpu,&cycles)) {fprintf(stderr,"failed pc=%04x sp=%02x p=%02x a=%02x x=%02x y=%02x mpr=%02x/%02x\n",cpu.pc,cpu.sp,cpu.p,cpu.a,cpu.x,cpu.y,bus.mpr[3],bus.mpr[4]); return 1;}
  }
  assert(cpu.pc==0xcd6e && cpu.sp==0xed && cpu.x==0x35 && cpu.a==0x6d);
- assert(ram[0x9e]==0xc4 && ram[0x15]==0x6d && bus.mpr[3]==0x77 && bus.mpr[4]==0x78);
+ assert(ram[0x9e]==0x44 && ram[0x15]==0x6d && bus.mpr[3]==0x77 && bus.mpr[4]==0x78);
  assert(jr150_tii_source(&bus,&cpu));
  before=cpu; before.x^=1u; assert(!jr150_tii_source(&bus,&before));
  assert(theron_v1_scene_cold_bus_write(&bus,0xcd6e,0xf3));
@@ -524,6 +524,60 @@ int main(void)
  assert(cpu.pc==0xcc9b && cpu.sp==0xee && ram[0xc4]==1);
  assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xcc9d);
 
+ /* Observed strict JP $CB9C return with the $32C0 row pointer. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x69));
+ const uint8_t row32c0[]={0x9b,0xcb,0xc0,0x32,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ef,row32c0,sizeof row32c0);
+ cpu=(TheronV1ColdCpu){.pc=0xcb9c,.sp=0xf0,.p=0x80,.a=0xd0,.x=8,.y=0};
+ before=cpu; ram[0x1f2]^=1;
+ assert(!jr237_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f2]^=1;
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x76));
+ assert(!jr237_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ uint8_t prior=ram[0x7a4];
+ assert(jr237_step(&bus,&cpu,&cycles) && cpu.pc==0xcb9f && cpu.a==prior && cycles==5);
+ /* Strict $CBF9 callback on the $32C0 row. */
+ const uint8_t cbf9_32c0_frame[]={0xd6,0xcb,0xc0,0x32,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ef,cbf9_32c0_frame,sizeof cbf9_32c0_frame);
+ cpu=(TheronV1ColdCpu){.pc=0xcbf9,.sp=0xee,.p=1,.a=4,.x=1,.y=0};
+ before=cpu; ram[0x1f2]^=1;
+ assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f2]^=1;
+ assert(jblookup_plane_step(&bus,&cpu,&cycles) && cpu.pc==0xcbfa && cpu.x==4 && cycles==2);
+ /* The observed $3480 row retains the same saved accumulator after TII. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x69));
+ const uint8_t row3480[]={0,0x9b,0xcb,0x80,0x34,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ee,row3480,sizeof row3480);
+ cpu=(TheronV1ColdCpu){.pc=0xcd75,.sp=0xed,.p=0};
+ before=cpu; ram[0x1f2]^=1;
+ assert(!jr151_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f2]^=1;
+ assert(jr151_step(&bus,&cpu,&cycles) && cpu.pc==0xcd77 && cpu.a==1);
+ /* The $3480 row follows the same return and lookup with a distinct pointer. */
+ const uint8_t row3480_return[]={0x9b,0xcb,0x80,0x34,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ef,row3480_return,sizeof row3480_return);
+ cpu=(TheronV1ColdCpu){.pc=0xcb9c,.sp=0xf0,.p=0x80};
+ before=cpu; ram[0x1f2]^=1;
+ assert(!jr237_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f2]^=1;
+ assert(jr237_step(&bus,&cpu,&cycles) && cpu.pc==0xcb9f && cycles==5);
+ const uint8_t lookup3480[]={0xd6,0xcb,0x80,0x34,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ef,lookup3480,sizeof lookup3480);
+ cpu=(TheronV1ColdCpu){.pc=0xcbf9,.sp=0xee,.p=1,.a=4,.x=1};
+ before=cpu; ram[0x1f2]^=1;
+ assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f2]^=1;
+ assert(jblookup_plane_step(&bus,&cpu,&cycles) && cpu.pc==0xcbfa && cpu.x==4);
  puts("PASS: qualified JP second row plane transfers");
  return 0;
 }

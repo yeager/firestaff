@@ -5031,6 +5031,522 @@ int main(int argc,char **argv)
             &host->cpu,&eighth_cycles)!=THERON_MAIN_INIT_INVALID);
         assert(host->cpu.pc==0x407f && host->cpu.sp==0xff && host->bus.mpr[6]==0x69);
 
+        /* The live  product is owned by the nested extent initializer.
+         * Its caller must not yield to the main-loop waiting state. */
+        for(unsigned bank=0x68;bank<=0x6e;bank++)
+          project(&host->bus,t2,n2,false,false,bank,0x4000,8192,2);
+        host->bus.mpr[2]=0x68; host->bus.mpr[3]=0x74;
+        host->bus.mpr[4]=0x79; host->bus.mpr[5]=0x70; host->bus.mpr[6]=0x6a;
+        const uint8_t product_frame[]={0xee,0xd9,0,0x8b,0xd9,0x7d,0x45,0xfb,
+            0xda,0x7d,0x45,0xf0,0xdb,0,0x27,0x46,0x6e,0x67,0xdc,0x27,0x46,0x69,0xc6,0x40};
+        for(unsigned i=0;i<sizeof product_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21e8u+i),product_frame[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0xd9ec,.sp=0xe9,.p=0};
+        assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&main_samples,0));
+        game.scene_init_source=tail_source;
+        game.scene_init_active=true;
+        game.scene_init=(TheronV1NativeMainInit){.active=true,.inner=true,.target=0xdbe8,
+          .next_pc=0xdc68,.saved_mpr=0x69,.inner_saved_mpr=0x6e};
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,
+            &direct_vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0x59bb && host->cpu.sp==0xe7 &&
+            game.scene_init_subphase==9 && !game.scene_main_waiting);
+        for(unsigned i=0;i<2000 && host->cpu.pc!=0xd9ef;i++)
+          assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,
+            &direct_vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0xd9ef && host->cpu.sp==0xe9 && game.scene_init_subphase==9);
+        for(unsigned i=0;i<100 && host->cpu.pc!=0xd9f6;i++)
+          assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,
+            &direct_vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0xd9f6 && host->cpu.sp==0xe9 && !game.scene_tii.active);
+        /* Establish the direct-page and extent-table test inputs before
+         * continuing this synthetic unit-test entry into the authentic code. */
+        for(unsigned a=0x200d;a<=0x2013;a++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)a,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2980,0x19));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2984,0));
+        for(unsigned i=0;i<100 && host->cpu.pc!=0x5abfu;i++)
+          assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,
+            &direct_vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0x5abf && host->cpu.sp==0xe8);
+        /* The alternate source BSR returns through $D9A1 instead of $D98B. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21eb,0xa1));
+        TheronV1ColdCpu alternate=host->cpu;
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &alternate,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(alternate.pc==0x5ac1 && eighth_cycles==4u);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21eb,0x8b));
+        /* Reject a corrupt live return frame before executing the divider. */
+        uint8_t saved;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21e9,&saved));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e9,(uint8_t)(saved^1u)));
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e9,saved));
+        host->bus.mpr[4]^=1u;
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        host->bus.mpr[4]^=1u;
+        for(unsigned i=0;i<5000 && host->cpu.pc!=0xda04u;i++)
+          assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,
+            &direct_vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0xda04u && host->cpu.sp==0xea && game.scene_init_subphase==9);
+        /* Third extent uses the original $D9A8 calculation. */
+        for(unsigned addr=0x2998;addr<=0x29a4;addr++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)addr,0));
+        host->cpu=(TheronV1ColdCpu){.pc=0xd9a8,.sp=0xec};
+        for(unsigned i=0;i<32 && host->cpu.pc!=0xd9cf;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xd9cf && host->cpu.sp==0xec);
+        uint8_t third_opcode;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0xd9a8,&third_opcode));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xd9a8,(uint8_t)(third_opcode^1u)));
+        host->cpu.pc=0xd9a8;
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xd9a8,third_opcode));
+        host->cpu.pc=0xd9c8u;
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xd9d7u && host->cpu.sp==0xeau && eighth_cycles==8u);
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xd9d8u && eighth_cycles==2u);
+        /* The third extent's far trampoline retains the enclosing frame. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+        host->cpu=(TheronV1ColdCpu){.pc=0xd9cf,.sp=0xec,.a=4};
+        game.scene_init.external_resume_pc=0;
+        for(unsigned i=0;i<100 && host->cpu.pc!=0x4e31u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0x4e31u && host->bus.mpr[6]==0x6au &&
+          game.scene_init.target==0x4e31u && game.scene_init.external_resume_pc==0xd9d2u);
+        for(unsigned i=0;i<40 && host->cpu.pc!=0x4e42u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0x4e42u && host->bus.mpr[6]==0x69u && host->cpu.sp==0xe7u);
+        for(unsigned i=0;i<10 && host->cpu.pc!=0x4ea3u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0x4ea3u && host->cpu.sp==0xe7u);
+        project(&host->bus,t2,n2,false,false,0x70,0xbacd,48,5);
+        for(unsigned i=0;i<5 && host->cpu.pc!=0xbacdu;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xbacdu && host->cpu.sp==0xe5u);
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,
+          &direct_vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(game.scene_tii.active && game.scene_tii.src==0x20a7u &&
+          game.scene_tii.dst==0x2f09u && game.scene_tii.len==21u);
+        /* The following inline descriptor retains the $4EAB return and
+         * $4627 outer frame. Check the real source and reject a corrupt call. */
+        for(unsigned i=0;i<1000 && game.scene_tii.active;i++)
+          assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,
+            &direct_vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(!game.scene_tii.active && host->cpu.pc==0xbad4u);
+        for(unsigned i=0;i<2;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0x5983u && host->cpu.sp==0xe3u);
+        uint8_t call_lo;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21e4,&call_lo));
+        assert(call_lo==0xd8u);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e4,(uint8_t)(call_lo^1u)));
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e4,call_lo));
+        for(unsigned i=0;i<32 && host->cpu.pc!=0xbad9u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xbad9u && host->cpu.sp==0xe5u);
+        /* The extent's descriptor is read through the restored $4EAB
+         * pointer. The rectangle call retains the outer extent frame. */
+        host->bus.mpr[6]^=1u;
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        host->bus.mpr[6]^=1u;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e8,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e8,0x27));
+        for(unsigned i=0;i<32 && host->cpu.pc!=0xb946u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xb946u && host->cpu.sp==0xe2u);
+        project(&host->bus,t2,n2,false,false,0x70,0xbaf7,90,5);
+        for(unsigned i=0;i<32 && host->cpu.pc!=0xbaf7u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xbaf7u && host->cpu.sp==0xe4u);
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xbaf9u);
+        /* Force the unequal coordinate branch through the $BB08
+         * return, retaining the extent frame. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20af,2));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20b1,1));
+        for(unsigned i=0;i<32 && host->cpu.pc!=0xbb42u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xbb42u && host->cpu.sp==0xe2u);
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xbb44u);
+        project(&host->bus,t2,n2,false,false,0x70,0xb92c,120,5);
+        for(unsigned i=0;i<8 && host->cpu.pc!=0xb962u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xb962u && host->cpu.sp==0xe0u);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0x4a));
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xb964u);
+        /* The row RTS resumes $BB4B with the $BB08 segment frame. */
+        project(&host->bus,t2,n2,false,false,0x70,0xbb4b,36,5);
+        TheronV1ColdCpu postrow=host->cpu;
+        postrow.pc=0xbb4bu; postrow.sp=0xe2u;
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &postrow,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(postrow.pc==0xbb4du);
+        for(unsigned i=0;i<8 && postrow.pc!=0xbb68u;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &postrow,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(postrow.pc==0xbb68u && postrow.sp==0xe0u);
+        assert(theron_v1_startup_bb68_owns(&host->bus,&postrow));
+        /* The vertical polygon resumes after the horizontal BSR pops. */
+        TheronV1ColdCpu vertical=postrow;
+        vertical.pc=0xbb09u; vertical.sp=0xe4u;
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &vertical,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(vertical.pc==0xbb0bu);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e8,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+          &vertical,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e8,0x27));
+        project(&host->bus,t2,n2,false,false,0x70,0xbc09,55,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0xea));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e2,0xbb));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e3,0x24));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e4,0xbb));
+        TheronV1ColdCpu writer={.pc=0xbc09,.sp=0xe0};
+        assert(theron_v1_startup_bc09_owns(&host->bus,&writer));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0));
+        assert(!theron_v1_startup_bc09_owns(&host->bus,&writer));
+        /* The vertical helper's JSR adds two bytes to the $BC09 frame. */
+        project(&host->bus,t2,n2,false,false,0x70,0xba88,69,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21df,0x2a));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e0,0xbc));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0xea));
+        TheronV1ColdCpu helper={.pc=0xba88,.sp=0xde,.p=0x90};
+        assert(theron_v1_startup_bc09_owns(&host->bus,&helper));
+        assert(theron_v1_native_scene_main_step(&main_gate,&host->bus,
+          &helper,&eighth_cycles)==THERON_NATIVE_MAIN_STEP);
+        assert(helper.pc==0xba8au && eighth_cycles==4u);
+        /* A plausible return word alone cannot establish the helper frame. */
+        TheronV1ColdCpu wrong_helper={.pc=0xba88,.sp=0xdf,.p=0x90};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e0,0x2a));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0xbc));
+        assert(!theron_v1_startup_bc09_owns(&host->bus,&wrong_helper));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e0,0xbc));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0xea));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21df,0x29));
+        assert(!theron_v1_startup_bc09_owns(&host->bus,&helper));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21df,0x2a));
+
+
+        /* $BBFB calls the coordinate increment directly. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb92c,14,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0xfd));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e2,0xbb));
+        TheronV1ColdCpu increment={.pc=0xb92c,.sp=0xe0,.p=1};
+        assert(theron_v1_startup_4e44_row_owns(&host->bus,&increment));
+        assert(theron_v1_startup_4e44_row_step(&host->bus,&increment,&eighth_cycles));
+        assert(increment.pc==0xb92eu && eighth_cycles==4u);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e1,0xfc));
+        assert(!theron_v1_startup_4e44_row_owns(&host->bus,&increment));
+        /* The terminator copies the live buffer before dispatching. */
+        project(&host->bus,t2,n2,false,false,0x70,0xbb37,10,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x4eac,0x2b));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x4ead,0x31));
+        TheronV1ColdCpu end={.pc=0xbb37,.sp=0xe5,.p=3,.y=0x0e};
+        TheronV1NativeLoadedTia copy={0};
+        assert(theron_v1_startup_bb37_owns(&host->bus,&end));
+        assert(theron_v1_startup_bb37_tii(&copy,&host->bus,&end,3));
+        assert(copy.src==0x2f09 && copy.dst==0x20a7 && copy.len==21 && copy.mode==3);
+        end.pc=0xbb3e;
+        assert(theron_v1_startup_bb37_step(&host->bus,&end,&eighth_cycles));
+        assert(end.pc==0xbb3f && end.a==0x0e);
+        assert(theron_v1_startup_bb37_step(&host->bus,&end,&eighth_cycles));
+        assert(end.pc==0x59a5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e8,0));
+        end.pc=0xbb37;
+        assert(!theron_v1_startup_bb37_owns(&host->bus,&end));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e8,0x27));
+
+        /* The polygon dispatcher consumes the two saved coordinates. */
+        TheronV1ColdCpu dispatch={.pc=0x59a5,.sp=0xe5,.p=1,.a=0x0e,.y=0x0e};
+        assert(theron_v1_startup_bb37_dispatch_owns(&host->bus,&dispatch));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e8,0));
+        assert(!theron_v1_startup_bb37_dispatch_owns(&host->bus,&dispatch));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e8,0x27));
+
+        /* The next inline record belongs to the same extent frame. */
+        host->bus.mpr[3]=0x74; host->bus.mpr[4]=0x79;
+        project(&host->bus,t2,n2,false,false,0x68,0x4eb8,16,2);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2003,0xb9));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2004,0x4e));
+        TheronV1ColdCpu record={.pc=0x4eb9,.sp=0xe7,.p=2};
+        assert(theron_v1_startup_4eb9_owns(&host->bus,&record));
+        assert(theron_v1_startup_4eb9_step(&host->bus,&record,&eighth_cycles));
+        assert(record.pc==0x4ebbu && eighth_cycles==4u);
+        host->bus.mpr[4]=0x78;
+        assert(!theron_v1_startup_4eb9_owns(&host->bus,&record));
+        host->bus.mpr[4]=0x79;
+
+        project(&host->bus,t2,n2,false,false,0x68,0x4f16,29,2);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e7,0x4e));
+        TheronV1ColdCpu setup={.pc=0x4f16,.sp=0xe5,.p=0,.x=0x34,.a=0x19};
+        assert(theron_v1_startup_4f16_owns(&host->bus,&setup));
+        assert(theron_v1_startup_4f16_step(&host->bus,&setup,&eighth_cycles));
+        assert(setup.pc==0x4f19 && eighth_cycles==5u);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc6));
+        assert(!theron_v1_startup_4f16_owns(&host->bus,&setup));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        project(&host->bus,t2,n2,false,false,0x68,0x4f30,11,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x48ae,7,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x4501,10,2);
+        TheronV1ColdCpu map_call={.pc=0x4f30,.sp=0xe5,.p=0};
+        assert(theron_v1_startup_4f30_owns(&host->bus,&map_call));
+        assert(theron_v1_startup_4f30_step(&host->bus,&map_call,&eighth_cycles));
+        assert(map_call.pc==0x48ae && map_call.sp==0xe3);
+        project(&host->bus,t2,n2,false,false,0x68,0x4f40,1,2);
+        TheronV1ColdCpu extent_return={.pc=0x4f40,.sp=0xe5,.p=0x12};
+        assert(theron_v1_startup_4f30_owns(&host->bus,&extent_return));
+        assert(theron_v1_startup_4f30_step(&host->bus,&extent_return,&eighth_cycles));
+        assert(extent_return.pc==0x4ec8 && extent_return.sp==0xe7 && eighth_cycles==7u);
+        project(&host->bus,t2,n2,false,false,0x68,0x4ec8,14,2);
+        assert(theron_v1_startup_4f30_owns(&host->bus,&extent_return));
+        assert(theron_v1_startup_4f30_step(&host->bus,&extent_return,&eighth_cycles));
+        assert(extent_return.pc==0x4eca && extent_return.x==0x3a && eighth_cycles==2u);
+        project(&host->bus,t2,n2,false,false,0x68,0x4ed6,12,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x4eff,15,2);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2d8c,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2d8b,0));
+        extent_return.pc=0x4ed6;
+        for(unsigned i=0;i<5;i++)
+          assert(theron_v1_startup_4f30_step(&host->bus,&extent_return,&eighth_cycles));
+        assert(extent_return.pc==0x4eff && extent_return.sp==0xe5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xe0));
+        assert(!theron_v1_startup_4f30_owns(&host->bus,&extent_return));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xe1));
+        for(unsigned i=0;i<6;i++)
+          assert(theron_v1_startup_4f30_step(&host->bus,&extent_return,&eighth_cycles));
+        assert(extent_return.pc==0x48ae && extent_return.sp==0xe3);
+        assert(theron_v1_startup_4f30_owns(&host->bus,&extent_return));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xe0));
+        assert(!theron_v1_startup_4f30_owns(&host->bus,&extent_return));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xe1));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+        for(unsigned i=0;i<11;i++)
+          assert(theron_v1_startup_4f30_step(&host->bus,&extent_return,&eighth_cycles));
+        assert(extent_return.pc==0xb9a3 && extent_return.sp==0xe3);
+        project(&host->bus,t2,n2,false,false,0x70,0xb9a3,12,5);
+        assert(theron_v1_startup_4e44_bitmap_owns(&host->bus,&extent_return));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e4,0x0c));
+        assert(!theron_v1_startup_4e44_bitmap_owns(&host->bus,&extent_return));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e4,0x0d));
+        TheronV1NativeLoadedTia extent_copy={0};
+        assert(theron_v1_startup_4e44_bitmap_begin(&extent_copy,&host->bus,&extent_return,3));
+        TheronV1ColdCpu extent_inline=extent_return;
+        extent_inline.pc=0xb9aa;
+        assert(theron_v1_startup_4e44_bitmap_call(&host->bus,&extent_inline,&eighth_cycles));
+        project(&host->bus,t2,n2,false,false,0x68,0x5983,33,2);
+        assert(theron_v1_startup_4e44_inline_owns(&host->bus,&extent_inline));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xe0));
+        assert(!theron_v1_startup_4e44_inline_owns(&host->bus,&extent_inline));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xe1));
+        for(unsigned i=0;i<20 && extent_inline.pc!=0x5983+31;i++)
+          assert(theron_v1_startup_4e44_inline_step(&host->bus,&extent_inline,&eighth_cycles));
+        assert(extent_inline.pc==0x5983+31);
+        assert(theron_v1_startup_4e44_inline_step(&host->bus,&extent_inline,&eighth_cycles));
+        assert(extent_inline.pc==0xb9ad && theron_v1_startup_extent_bitmap_owns(&host->bus,&extent_inline));
+        TheronV1ColdCpu extent_body=extent_inline;
+        extent_body.pc=0xb9af;
+        assert(theron_v1_startup_extent_bitmap_owns(&host->bus,&extent_body));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xe0));
+        assert(!theron_v1_startup_extent_bitmap_owns(&host->bus,&extent_body));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xe1));
+        extent_body.pc=0xb9ae;
+        assert(!theron_v1_startup_extent_bitmap_owns(&host->bus,&extent_body));
+        extent_body.pc=0xb946; extent_body.sp=0xe1;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e2,0xc8));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e3,0xb9));
+        assert(theron_v1_startup_extent_bitmap_owns(&host->bus,&extent_body));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e2,0xc7));
+        assert(!theron_v1_startup_extent_bitmap_owns(&host->bus,&extent_body));
+
+
+
+
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc6));
+        extent_return.pc=0x4f40; extent_return.sp=0xe5;
+        assert(!theron_v1_startup_4f30_owns(&host->bus,&extent_return));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        project(&host->bus,t2,n2,false,false,0x70,0xb9a3,10,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e4,0x32));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e5,0x4f));
+        TheronV1ColdCpu bitmap={.pc=0xb9a3,.sp=0xe3,.p=0};
+        TheronV1NativeLoadedTia bitmap_copy={0};
+        assert(theron_v1_startup_4e44_bitmap_begin(&bitmap_copy,&host->bus,&bitmap,3));
+        assert(bitmap_copy.src==0x20a7 && bitmap_copy.dst==0x2f09 && bitmap_copy.len==21);
+        assert(theron_v1_startup_4e44_bitmap_call(&host->bus,
+          &(TheronV1ColdCpu){0},&eighth_cycles)==false);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e4,0x31));
+        assert(!theron_v1_startup_4e44_bitmap_owns(&host->bus,&bitmap));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e4,0x32));
+        project(&host->bus,t2,n2,false,false,0x70,0xb9ad,27,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2001,0x32));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2002,0x4f));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2003,0xad));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2004,0xb9));
+        TheronV1ColdCpu selected={.pc=0xb9ad,.sp=0xe3,.p=0};
+        assert(theron_v1_startup_extent_bitmap_owns(&host->bus,&selected));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xce));
+        assert(theron_v1_startup_extent_bitmap_owns(&host->bus,&selected));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xd5));
+        assert(theron_v1_startup_extent_bitmap_owns(&host->bus,&selected));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc6));
+        assert(!theron_v1_startup_extent_bitmap_owns(&host->bus,&selected));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        project(&host->bus,t2,n2,false,false,0x70,0xba08,12,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2003,0xad));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2004,0xb9));
+        TheronV1ColdCpu empty={.pc=0xba08,.sp=0xe3,.p=0};
+        TheronV1NativeLoadedTia reverse={0};
+        assert(theron_v1_startup_extent_empty_tii(&reverse,&host->bus,&empty,3));
+        assert(reverse.src==0x2f09 && reverse.dst==0x20a7 && reverse.len==21);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xce));
+        assert(theron_v1_startup_extent_empty_owns(&host->bus,&empty));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc6));
+        assert(!theron_v1_startup_extent_empty_owns(&host->bus,&empty));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        /* The extent's rectangle returns to the row setup with no
+         * additional return word on top of the extent frame. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb9c9,21,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb962,65,5);
+        TheronV1ColdCpu row={.pc=0xb9c9,.sp=0xe3,.p=0x12};
+        TheronV1NativeMainInit row_frame={.active=true,.inner=true,
+          .target=0x4e31,.next_pc=0xdc68,.external_resume_pc=0xd9d2,
+          .saved_mpr=0x69,.inner_saved_mpr=0x6e};
+        assert(theron_v1_native_main_init_step(&tail_source,&row_frame,&host->bus,
+          &row,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(row.pc==0xb962 && row.sp==0xe1 && eighth_cycles==8u);
+        assert(theron_v1_startup_4e44_row_owns(&host->bus,&row));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc6));
+        assert(!theron_v1_startup_4e44_row_owns(&host->bus,&row));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        project(&host->bus,t2,n2,false,false,0x70,0xba24,44,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xba14,16,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xba50,56,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xba88,69,5);
+        row.pc=0xb9dc; row.sp=0xe3;
+        assert(theron_v1_startup_extent_bitmap_owns(&host->bus,&row));
+        assert(theron_v1_native_main_init_step(&tail_source,&row_frame,&host->bus,
+          &row,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(row.pc==0xba24 && row.sp==0xe1 && eighth_cycles==8u);
+        assert(theron_v1_native_main_init_us_upload_pixel_owns(&host->bus,&row));
+        assert(theron_v1_native_main_init_step(&tail_source,&row_frame,&host->bus,
+          &row,&eighth_cycles)==THERON_MAIN_INIT_STEP && row.pc==0xba26);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e2,0xdc));
+        assert(!theron_v1_native_main_init_us_upload_pixel_owns(&host->bus,&row));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e2,0xdd));
+        project(&host->bus,t2,n2,false,false,0x70,0xb9de,42,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb92c,26,5);
+        TheronV1ColdCpu saved_row=row;
+        TheronV1NativeMainInit saved_row_frame=row_frame;
+        row.pc=0xb9de; row.sp=0xe3;
+        assert(theron_v1_native_main_init_step(&tail_source,&row_frame,&host->bus,
+          &row,&eighth_cycles)==THERON_MAIN_INIT_STEP && row.pc==0xb9e0);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc6));
+        assert(theron_v1_native_main_init_step(&tail_source,&row_frame,&host->bus,
+          &row,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e6,0xc7));
+        row=saved_row;
+        row_frame=saved_row_frame;
+        /* Resume the source-qualified pixel transfer with the extent's
+         * $69 mapping. An unrelated bank must fail before device writes. */
+        TheronV1NativeGameTimed pixel_game;
+        assert(theron_v1_native_game_timed_bind(&pixel_game,timed,count_irq,
+          &main_samples,host->cpu.p));
+        pixel_game.scene_init_active=true;
+        pixel_game.scene_init_subphase=9;
+        pixel_game.scene_init_source=tail_source;
+        pixel_game.scene_init=row_frame;
+        row.pc=0xba3f; row.p=0x14;
+        host->cpu=row;
+        pixel_game.scene_tii=(TheronV1NativeLoadedTia){.src=0x20b4,.dst=2,
+          .mode=2,.len=2,.ratio=3,.left=1,.cpu=row,.active=true};
+        memcpy(pixel_game.scene_tii.mpr,host->bus.mpr,sizeof host->bus.mpr);
+        TheronV1NativeGameTimed bad_pixel=pixel_game;
+        host->bus.mpr[6]=0x6d;
+        uint16_t pixel_vector=0;
+        assert(theron_v1_native_game_timed_step(&bad_pixel,THERON_CPU_CLOCK_HIGH,
+          8,&pixel_vector)==THERON_NATIVE_GAME_TIMED_FAILED);
+        host->bus.mpr[6]=0x69;
+        for(unsigned i=0;pixel_game.scene_tii.active && i<100;i++) {
+          TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &pixel_game,THERON_CPU_CLOCK_HIGH,8,&pixel_vector);
+          assert(r==THERON_NATIVE_GAME_TIMED_STEP || r==THERON_NATIVE_GAME_TIMED_FRAME);
+          if(r==THERON_NATIVE_GAME_TIMED_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        }
+        assert(!pixel_game.scene_tii.active && host->cpu.pc==0xba46);
+        /* The selected rectangle must not be intercepted by the
+         * outer polygon's rectangle owner. */
+        project(&host->bus,t2,n2,false,false,0x70,0xb946,28,5);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e2,0xc8));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e3,0xb9));
+        TheronV1ColdCpu rect={.pc=0xb946,.sp=0xe1,.p=0x10};
+        TheronV1NativeMainInit rect_frame={.active=true,.inner=true,
+          .target=0x4e31,.next_pc=0xdc68,.external_resume_pc=0xd9d2,
+          .saved_mpr=0x69,.inner_saved_mpr=0x6e};
+        assert(theron_v1_startup_extent_bitmap_owns(&host->bus,&rect));
+        assert(theron_v1_native_main_init_step(&tail_source,&rect_frame,&host->bus,
+          &rect,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(rect.pc==0xb948 && eighth_cycles==4u);
+
+
+
+
+        assert(!theron_v1_startup_4f30_owns(&host->bus,
+          &(TheronV1ColdCpu){.pc=0x48ae,.sp=0xe4}));
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     }
     if(jp) check_jp_db_callers(&host->bus,t2,n2,iso);
     check_loaded_far_timed(timed,host,t2,n2,jp,iso);

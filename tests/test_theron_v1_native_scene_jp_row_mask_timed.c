@@ -52,7 +52,7 @@ int main(void)
   if(!jr150_step(&bus,&cpu,&cycles)) {fprintf(stderr,"failed pc=%04x sp=%02x p=%02x a=%02x x=%02x y=%02x mpr=%02x/%02x\n",cpu.pc,cpu.sp,cpu.p,cpu.a,cpu.x,cpu.y,bus.mpr[3],bus.mpr[4]); return 1;}
  }
  assert(cpu.pc==0xcd6e && cpu.sp==0xed && cpu.x==0x35 && cpu.a==0x6d);
- assert(ram[0x9e]==0xc4 && ram[0x15]==0x6d && bus.mpr[3]==0x77 && bus.mpr[4]==0x78);
+ assert(ram[0x9e]==0x44 && ram[0x15]==0x6d && bus.mpr[3]==0x77 && bus.mpr[4]==0x78);
  uint8_t lo,hi;
  assert(theron_v1_scene_cold_bus_read(&bus,0xcd6f,&lo) && lo==0x35);
  assert(theron_v1_scene_cold_bus_read(&bus,0xcd70,&hi) && hi==0x6d);

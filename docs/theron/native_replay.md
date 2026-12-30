@@ -534,3 +534,264 @@ $CD0E/$CD12 mapper caller observed in the original-ZIP replay.
 Focused original-media tests exercise $44EE through $CD13 and reject
 corrupt frames, mapper returns and stack pointers. The new variant
 still needs separate qualification after $CD24.
+
+The JP $44EE variant now owns the $CD47 PHA and qualified
+$CD48/$CD4B/$CD4E bit tests with the original nested frame.
+Focused original-media tests and sanitizer checks pass. The
+private strict ZIP replay reaches $CC5F after this continuation.
+Cold movement remains unverified.
+
+The $CD47 continuation also qualifies the nested $CC5F call through
+$CD51. Original opcode $46 is LSR, so the incoming carry does not enter
+bit 7. Both row owners now shift correctly. The focused tests use the
+observed $89 byte and incoming carry, and check the resulting $44.
+
+The JP non-merge row continuation now qualifies the self-modified TII
+operand at $CD68 through $CD6E. The source must match the mapped row
+pointer and the saved caller frame. Focused corruption tests reject
+altered pointers and stack bytes.
+
+The US $D342 actor path now owns the $CD87 call to the inline copier.
+The copy returns to $CD8B with the enclosing actor stack intact.
+The remaining actor continuation still requires native coverage.
+
+The US actor owner now executes the source-qualified $CD8B through
+$CDAA instructions for the zero-$DA branch. The other branch and $CDAB
+remain separate native continuations.
+
+The JP row TII now validates its saved registers, source operand and
+mapped row relation when resuming after the stack is overwritten.
+The entry guard remains separate from the resume guard.
+
+The JP plane owner now accepts the source-qualified $32C0 row after
+the TII return and executes $CD75 through $CD7C. Focused tests reject
+corrupted row pointers and saved bytes.
+
+The US actor owner also clocks $CD94 through the $CD97 inline gateway
+and exposes the separate $CDAB call with its $CDAE return. The target
+bodies remain separate native continuations. The command owner now
+implements $87 as SMB0, preserving the other bits and CPU flags.
+
+The JP row return at $CB9C now accepts the exact paired $32C0
+pointer and saved return frame. The focused test rejects altered
+pointers and bank mappings.
+
+The JP row callback and return now accept the paired $32C0 frame.
+The cold initializer retains ownership of its nested $59BB product
+call. Its $D9EF transfer clocks the 17-cycle setup and subsequent
+byte phases, using the saved entry CPU for ownership checks.
+A focused original-media test covers the complete transfer.
+
+The JP mapper now accepts the exact paired $32C0 frame during its
+second call. The focused test rejects altered pointers and bank mappings.
+
+The US $DCDB gateway now executes the source-qualified product and
+four-byte TII before handing off to $D73B. The $4D70 prefix owns the
+mapper and coordinate setup through its $4501 call. Focused tests
+cover the saved frames and transfer timing. The callee bodies remain open.
+
+The cold initializer now qualifies the $5ABF divide call with its
+two observed caller returns. Focused timed tests execute the source
+instructions and reject altered stack and mapper context.
+
+The JP row owner now validates the $32C0 mapper and $C589 callback
+frames. The enclosing row owner checks the paired return before executing
+its instructions, including after the TII changes the stack.
+
+The cold initializer now owns the $D9A8–$D9CE extent and its
+source-qualified $D9C8 call. Focused timed tests cover the original
+comparison and saved return. The $D9CF far call remains open.
+
+The US $D73B actor helper now covers the nested slot query and
+rectangle division through its inline restore. The $4501 path owns
+its mapper restoration through $CDAE. Focused source tests exercise
+the returns. The external $D2CA and $BACD callees remain open.
+
+The cold $D9CF far call now preserves the enclosing $DBE8 frame and
+enters the source-qualified $4E31 mapper prefix. Focused timed tests
+cover its stack and bank restoration setup. The body remains open.
+
+The cold $4E31 target now executes its source-qualified comparisons
+and branches through $4EA3. Focused timed tests cover the cold frame.
+The target body remains separately owned.
+
+The JP $3480 row also validates its mapper and cursor frames. The cold
+US sprite path now reaches the $BACD transfer through the original
+$4EA3 branch. Focused tests cover these source-qualified continuations.
+
+The cold sprite path now accepts the source-qualified $5983 inline
+frame after the $BACD transfer. Focused timed tests cover the return
+and reject a corrupted saved address.
+
+The $3480 JP row now qualifies the TII and plane frame using the
+observed paired pointer and saved accumulator. Focused tests reject a
+corrupted pointer. Native movement remains unverified.
+
+The cold sprite path now validates the $BAD9 inline return and its
+outer bank frame. Focused timed tests execute the source-qualified
+continuation through $B946 and reject an altered return.
+
+The cold sprite rectangle path now qualifies the $B946 continuation
+through $BAF7 and the $BB42 handoff. The US actor path also owns the
+nested $D2CA call and its return to $D763. Focused source tests cover
+these frames. The remaining callees and full movement are open.
+
+The cold sprite extent descriptor now owns the $BB4A return and
+$B962 continuation with the original nested frame. The US actor path
+qualifies the $BACD callee. Focused tests cover these frames.
+
+The cold sprite extent now covers the $BB4B and $BB52 continuations
+and the timed horizontal writer under its original nested frame.
+Focused tests cover the handoff.
+
+The JP $3480 row also enters the $CC9B callback with its saved pointer.
+The row and mapper guards retain the original outer frame through
+$CD0A. Focused tests cover the paired mapper calls and reject a damaged
+frame. Full native movement remains unverified.
+
+The US actor continuation now covers the $CDAE bounds and lookup paths
+through $CCEF and $CE15, including the $5D7D call boundary. Focused
+tests exercise the source-qualified branches and reject changed frames.
+
+The US $CE15 classification and coordinate checks now retain the
+source-qualified caller through the $CEE6 and $CEF2 prefixes. Focused
+tests cover eight branch vectors and reject altered frames. The far
+and shared rendering calls remain explicit boundaries.
+
+The literal source audit also compares the JP row entry, mapper and
+resolver instruction arrays against the authenticated Track 02 file.
+Mutable operands and live stack ownership remain runtime checks.
+
+The cold extent also owns the vertical segment and its nested row
+returns through $BB09 and $BBE0. Focused source tests cover the segment
+frames. The US $CCEF refresh path now reaches its $5D87 call boundary.
+
+The cold extent now routes the $BC09 vertical writer through its timed
+transfers. The JP $3640 cursor return retains its $CCF8 frame through
+the mapper pair. The US $5D87 wrapper preserves the actor bank and
+adjusted return. Focused tests cover these handoffs.
+
+The coordinate increment also accepts the direct $BBFB call frame at
+$B92C, with the original $BBFD return address. The nested caller retains
+its separate stack checks.
+
+The US actor initializer owns the two local type readers reached through
+the $5D87 and $C141 nested frames. The native helper verifies the source
+instructions, bank and stack before executing the readers. The following
+$C0EC/$C1A3 continuation remains external to this owner.
+
+The JP startup path routes the qualified $BB37 block transfer and
+following TYA and JMP through the existing native owner. The US actor
+initializer also executes the nested $C0EC type reader, returning to
+$C1A3 or handing off $5346 for type 4. The $5346 body remains external.
+
+The JP extent dispatch at $59A5 and the source-qualified $4EB9 entry
+retain the enclosing far frame. The US source audit also compares the
+local actor type reader at $5109 against the authenticated Track 02.
+These checks do not establish native movement parity.
+
+The JP $4F16 setup entry is routed through its existing native owner
+only with the qualified extent frame and mapped banks. The focused test
+checks the first store and rejects a corrupted return frame.
+
+The JP $4F30 extent entry validates the mapped source and caller frame
+before handing off to $48AE. Focused coverage checks that call and rejects
+an incorrect stack pointer.
+
+The JP $B9A3 path routes its qualified TII and inline continuation with
+the nested extent frame intact. The US $5346 owner handles the local
+index wrapper and projection through $44F7, then hands off $5147.
+Focused tests reject incorrect frames and exercise mapped projection.
+
+The JP $B9C1 taken branch routes the reverse block transfer and restores
+the selected bitmap with the qualified extent frame. The US $5147 builder
+now runs the source-qualified product and mapper path under the nested
+actor frame. Focused JP/US tests check the handoffs and corrupted frames.
+
+The extent bitmap owner takes precedence over the shared $B946 dispatch
+when its exact frame is present. The regression invokes the main
+initializer to check the routing decision.
+
+The US post-builder path uses the existing source-qualified tile gate
+and lookup for the nested $C23F/$50F6 caller. Focused tests cover both
+branches through $50CC and reject a corrupted stack. The $5102/$5103
+instructions load the indexed byte using Y.
+
+The US nested actor path continues from $C242 through the qualified
+$C332/$C3E3 and $C446 owners to $C4A3. The next $C4DC/$C6FC branch
+remains external. The focused real-media test checks the scene frame
+and rejects a corrupted return.
+
+The JP $B9C9 extent row uses the source-qualified nested bitmap owner.
+The focused test exercises the live extent frame and rejects a mismatched
+caller. The $BA88 helper also rejects an incorrect stack depth even when
+the return word is plausible.
+
+The US $C6FC path resumes through the source-qualified $C14E owner.
+Focused tests cover the captured branch and the alternate command path.
+The $C562 palette call and $C4F6 branch remain external.
+
+The JP $B9DC extent path routes the nested pixel writer using the
+qualified caller frame. The regression checks dispatch precedence and
+the timed transfer context.
+
+The captured US return path restores the bank and scratch bytes through
+$4628 to $5D8C. Focused tests reject a corrupted stack. Alternate
+$C562 and $C4F6 paths still need separate ownership.
+
+The US alternate $C562 palette path returns through $C565. The
+$C4F6 branch hands off $C4F8 to the far-call owner. Focused tests
+cover the handoff and corrupted frame rejection. Full nested $D0F8
+execution remains unverified.
+
+The JP $B9DE post-row path retains the qualified nested extent frame
+through the coordinate helpers. Timed $BA3F transfer completion accepts
+the extent's $69 bank and rejects an unrelated mapping.
+
+The JP $4F40 return uses the qualified mapper owner and restores the
+nested extent caller at $4EC8. The focused regression checks the source
+RTS and caller frame.
+
+The JP $4EC8 continuation checks the original BSR instructions and
+nested extent frame before resuming the descriptor loop. The focused
+test covers the qualified return.
+
+The JP extent row also accepts the source-defined $4ED5 caller return
+with the same mapped code and descriptor pointer checks. Focused
+coverage checks the third nested frame.
+
+The US $C4F8 far call checks the adjusted return and bank mapping, then
+runs the existing inline $4540 service through $D0FC. Focused tests
+reject a corrupted frame. The $D0FC continuation remains unowned.
+
+The JP $4F0B block uses the mapped extent frame through its bounded
+coordinate work. The US $D0FC continuation checks the inline service's
+return frame and handles the source-defined branch to $D121 or $D119.
+Both following US owners remain separate. Focused tests cover the
+captured path and controlled branch conditions.
+
+The JP mapper return at $4F0D is qualified by its $4EE1 caller and
+source bytes. Focused coverage rejects an incorrect return.
+
+The JP $B9A3 mapper continuation checks the $4F0D/$4EE1 caller
+frame. The US $D119/$D121 path covers the source-defined comparison
+and return. Focused tests check the nested frames and branch conditions.
+The $5B34 self-modifying transfer has a bounded native owner for mapped
+main RAM with source equal to destination plus one. The zero-length
+full-address-space transfer remains unowned.
+
+The JP $5983 helper resumes the source-qualified inline operation with
+its nested mapper frame. Focused coverage checks the return and rejects
+an incorrect stack.
+
+The US $5B34 return restores the nested mapper and inline service
+frames through $C501. Focused coverage exercises the bounded transfer
+and rejects a zero-length transfer.
+
+The JP $B9AF extent dispatch is owned by the native game initialization
+path. The guard checks the live rectangle frame and source instructions.
+The cold probe reaches $B9C9 with the authenticated mapping.
+
+The US $D156 path runs the qualified inline transfer and branches through
+$D17C. The next $D17E/$D1B7 owners remain separate. Focused tests
+cover the source-defined zero and nonzero branches.
