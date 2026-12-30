@@ -8,7 +8,9 @@ Atari ST and Amiga editions with their own pictures. How it works:
 What was checked:
 
 - Windows: a MinGW cross build of the game links. Its capture tool ran under
-  Wine, and four views were pixel for pixel the same as on Linux.
+  Wine, and FM Towns, Atari ST and Amiga views were pixel for pixel the same
+  as on Linux. Atari ST and Amiga disk images inside a ZIP file, which the
+  Windows program skipped before, are now read there too.
 - macOS: only read and checked against Apple's limits. All 16 shaders pass
   glslang, with at most 11 textures each (Apple allows 16). Not run.
 - Atari ST 2.1, Amiga 3.1 and Amiga 3.3, from the original disks: the game was

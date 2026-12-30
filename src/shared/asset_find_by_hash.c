@@ -3950,12 +3950,9 @@ static int scan_zip_nested_disk_by_md5_list(const char *zip_path,
         name[name_len] = '\0';
         pos += 46U + name_len + extra_len + comment_len;
         if (has_case_suffix(name, ".zip") && !has_cracked_member_marker(name)) {
+            /* These readers work in memory, so every platform has them. */
             static const char *const disk_suffixes[] = {
-#ifdef _WIN32
-                ".po"
-#else
                 ".stx", ".st", ".msa", ".adf", ".po"
-#endif
             };
             size_t inner_size = 0U;
             uint8_t *inner = zip_load_entry_bytes(zip_path, name, &inner_size);
@@ -4019,13 +4016,10 @@ static int scan_zip_nested_disk_by_md5_list(const char *zip_path,
                 free(inner);
             }
         } else if (!has_cracked_member_marker(name) &&
-                   (is_prodos_path(name)
-#ifndef _WIN32
-                    || is_adf_path(name) || has_case_suffix(name, ".raw") ||
+                   (is_prodos_path(name) ||
+                    is_adf_path(name) || has_case_suffix(name, ".raw") ||
                     is_atari_st_path(name) || is_atari_stx_path(name) ||
-                    is_atari_msa_path(name)
-#endif
-                    )) {
+                    is_atari_msa_path(name))) {
             size_t image_size = 0U;
             uint8_t *image = zip_load_entry_bytes(zip_path, name, &image_size);
             NestedDiskListMatch matches;
