@@ -1106,6 +1106,7 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
             if(x<0 || z<0 || x>=map->width || z>=map->height)break;
             if(step && scene->solid[z][x] && !(fill->open[z]>>x&1u) &&
                scene->sourceClass[z][x]!=4)break;
+            if(step && scene->carvedStone && scene->sourceClass[z][x]==3)break;
             fill->seen[z]|=1u<<x;
             if(edgeX<edgeZ){x+=sx;edgeX+=deltaX;}
             else {z+=sz;edgeZ+=deltaZ;}
@@ -1216,13 +1217,49 @@ static float lateral_fill_ceiling(const Dm1ModernScene *scene)
     return (-b+sqrtf(b*b+4.0f*a*0.14f*y))/(2.0f*a)/reference;
 }
 
+/* DEFS.H DOOR.Vertical: this door rises. */
+static int lateral_door_vertical(const M11_GameViewState *view,int x,int z)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(view->world.dungeon,things,
+        view->world.party.mapIndex,x,z);
+    for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+        const unsigned index=THING_GET_INDEX(thing);
+        if(THING_GET_TYPE(thing)==THING_TYPE_DOOR && things->doors &&
+           index<(unsigned)things->doorCount)return things->doors[index].vertical!=0;
+        thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+    }
+    return 0;
+}
+
 /* dm1_modern_scene_prepare_lateral drops the central door art together
  * with its screen masks. The state and orientation are map data and keep
  * a door seen from the side open to view (DUNGEON.C F0172:2698-2703). */
-static void lateral_fill_terrain(const Dm1ModernScene *scene,const LateralFill *fill,
-    Dm1ModernScene *workspace)
+static void lateral_fill_terrain(const M11_GameViewState *view,const Dm1ModernScene *scene,
+    const LateralFill *fill,Dm1ModernScene *workspace)
 {
+    const struct DungeonDatState_Compat *d=view->world.dungeon;
+    const int mapIndex=view->world.party.mapIndex;
+    const struct DungeonMapDesc_Compat *map=&d->maps[mapIndex];
+    const unsigned char *tiles=d->tiles[mapIndex].squareData;
     workspace->lateralWorld=1;
+    /* An open or a broken door keeps its frame (DUNVIEW.C F0124:7887-7892). */
+    for(int x=0;x<map->width;x++)for(int z=0;z<map->height;z++){
+        const unsigned char square=tiles[x*map->height+z];
+        if(scene->carvedStone && (square&DUNGEON_SQUARE_MASK_TYPE)>>5==DUNGEON_ELEMENT_STAIRS){
+            workspace->solid[z][x]=1;
+            workspace->sourceClass[z][x]=0;
+            continue;
+        }
+        if((square&DUNGEON_SQUARE_MASK_TYPE)>>5!=DUNGEON_ELEMENT_DOOR)continue;
+        if((square&7u)==0u || (square&7u)==5u){
+            workspace->solid[z][x]=1;
+            workspace->sourceClass[z][x]=4;
+            workspace->sourceDoor[z][x]=(Dm1ModernSourceDoor){.present=1,.rawSquare=square};
+            continue;
+        }
+        workspace->sourceDoor[z][x].vertical=(uint8_t)lateral_door_vertical(view,x,z);
+    }
     for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
         if(scene->sourceClass[z][x]==4){
             workspace->sourceDoor[z][x].present=scene->sourceDoor[z][x].present;
@@ -1242,17 +1279,22 @@ enum { SIDE_FACES=96 };
 typedef struct SideFace {
     int x,z,face,forward,side; unsigned key;
     float field,fieldAlong; /* Where the ray enters a teleporter, or 0. */
+    float door,doorAlong;   /* Where it meets the first door leaf, or 0. */
+    int doorX,doorZ;
 } SideFace;
-enum { SIDE_FLOORS=48 };
+enum { SIDE_FLOORS=48, SIDE_DOORS=32 };
 typedef struct SideFaces {
     int count; SideFace face[SIDE_FACES];
     int floors; SideFace floor[SIDE_FLOORS]; /* Squares with a floor ornament. */
+    int doors; SideFace door[SIDE_DOORS]; Dm1ModernSideDoor leaf[SIDE_DOORS];
 } SideFaces;
 
 /* Follow the ray of one column of the stone camera to the first wall or
- * closed door. Returns 0 if no wall face is there. */
+ * closed door. Returns 0 if no wall face is there. With through set, a ray
+ * also passes the opening of a partly open door. The leaf has its own
+ * material tag, so nothing is painted on it. */
 static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene *scene,
-    const Dm1ModernCamera *camera,const LateralFill *fill,float column,
+    const Dm1ModernCamera *camera,const LateralFill *fill,int through,float column,
     float *depth,float *along,SideFace *hit)
 {
     const int map=view->world.party.mapIndex,direction=view->world.party.direction&3;
@@ -1270,11 +1312,15 @@ static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene 
     const float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
     float edgeX=(sx>0?x+1.0f-ox:ox-x)*deltaX,edgeZ=(sz>0?z+1.0f-oz:oz-z)*deltaZ,far=0.0f;
     *depth=1.0e6f;
-    hit->field=0.0f;
+    hit->field=hit->door=0.0f;
     for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
         const int outside=x<0 || z<0 || x>=width || z>=height;
-        const int door=!outside && scene->sourceClass[z][x]==4;
-        if(step && (outside || (scene->solid[z][x] && !(fill->open[z]>>x&1u) && !door))){
+        const int door=!outside &&
+            (tiles[x*height+z]&DUNGEON_SQUARE_MASK_TYPE)>>5==DUNGEON_ELEMENT_DOOR;
+        /* A flight of stairs closes the corridor with its own front. */
+        const int stairs=!outside && scene->sourceClass[z][x]==3;
+        if(step && (outside || stairs ||
+           (scene->solid[z][x] && !(fill->open[z]>>x&1u) && !door))){
             *depth=at+far;
             /* Looking along +x is east, along +z south. */
             const int looking=alongX?(sx>0?1:3):(sz>0?2:0);
@@ -1296,10 +1342,24 @@ static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene 
             hit->x=x;hit->z=z;
         }
         const float next=fminf(edgeX,edgeZ);
-        const int state=door?tiles[x*height+z]&7:0;
-        if(step && state>=1 && state<=4){
-            *depth=at+0.5f*(far+next);
-            return 0;
+        /* F0172 shows a door from its side as a corridor. */
+        if(step && door && ((tiles[x*height+z]&8u)!=0u)==((direction&1)==0)){
+            const int state=tiles[x*height+z]&7;
+            const float ahead=(direction==1?x+0.5f-ox:direction==3?ox-x-0.5f:
+                               direction==2?z+0.5f-oz:oz-z-0.5f);
+            if(ahead>=far && ahead<=next){
+                const float across=direction&1?oz+dz*ahead-z:ox+dx*ahead-x;
+                if(state && hit->door<=0.0f){
+                    hit->door=at+ahead;
+                    hit->doorAlong=direction>=2?1.0f-across:across;
+                    hit->doorX=x;hit->doorZ=z;
+                }
+                if(state==4 || across<0.13f || across>0.87f ||
+                   (!through && state>=1 && state<=3)){
+                    *depth=at+ahead;
+                    return 0;
+                }
+            }
         }
         far=next;
         alongX=edgeX<edgeZ;
@@ -1316,15 +1376,49 @@ static int lateral_face_index(const SideFaces *faces,const SideFace *hit)
     return -1;
 }
 
+static int lateral_door_index(const SideFaces *faces,const SideFace *hit)
+{
+    for(int i=0;i<faces->doors;i++)
+        if(faces->door[i].x==hit->doorX && faces->door[i].z==hit->doorZ)return i;
+    return -1;
+}
+
+/* Note a door that a band can show, with its panel art. */
+static void lateral_collect_door(const M11_GameViewState *view,
+    const Dm1ModernCamera *camera,const SideFace *hit,SideFaces *faces)
+{
+    static const int stepX[4]={0,1,0,-1},stepZ[4]={-1,0,1,0};
+    const int direction=view->world.party.direction&3,map=view->world.party.mapIndex;
+    if(hit->door<=0.0f || faces->doors>=SIDE_DOORS || lateral_door_index(faces,hit)>=0)return;
+    const int x=hit->doorX,z=hit->doorZ;
+    const int px=x-(int)floorf(camera->x),pz=z-(int)floorf(camera->z);
+    SideFace door={0};
+    int seeThrough=0;
+    door.x=x;door.z=z;
+    door.forward=px*stepX[direction]+pz*stepZ[direction];
+    door.side=pz*stepX[direction]-px*stepZ[direction];
+    door.key=M11_GameView_DrawDm1ModernDoorPanel(view,door.forward,door.side,NULL,&seeThrough);
+    const int state=view->world.dungeon->tiles[map].squareData[
+        x*view->world.dungeon->maps[map].height+z]&7;
+    Dm1ModernSideDoor *leaf=&faces->leaf[faces->doors];
+    leaf->closed=state<4?0.25f*state:1.0f;
+    leaf->vertical=(uint8_t)lateral_door_vertical(view,x,z);
+    leaf->seeThrough=(uint8_t)(door.key && seeThrough);
+    faces->door[faces->doors++]=door;
+}
+
 static void lateral_collect_faces(const M11_GameViewState *view,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const LateralFill *fill,SideFaces *faces)
 {
-    faces->count=0;
+    faces->count=faces->doors=0;
     for(int px=0;px<2*LATERAL_W;px++){
         float depth,along;
         SideFace hit;
         if(px==2*(LATERAL_CENTER_X+LATERAL_MARGIN))px=2*(LATERAL_CENTER_X+320-LATERAL_MARGIN);
-        if(!lateral_stone_ray(view,scene,camera,fill,0.5f*px+0.25f,&depth,&along,&hit) ||
+        const int wall=lateral_stone_ray(view,scene,camera,fill,1,0.5f*px+0.25f,
+                                         &depth,&along,&hit);
+        lateral_collect_door(view,camera,&hit,faces);
+        if(!wall ||
            lateral_face_index(faces,&hit)>=0 || faces->count>=SIDE_FACES)continue;
         hit.key=M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,NULL);
         faces->face[faces->count++]=hit;
@@ -1362,8 +1456,14 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
             floor.page[faces->floor[i].forward][faces->floor[i].side+DM1_SIDE_FLOOR_LANES]=(int8_t)i;
             anyFloor=1;
         }
+    static uint8_t doorPages[SIDE_DOORS][SOURCE_W*SOURCE_H];
+    static Dm1ModernSideColumn leaves[LATERAL_W*DM1_LATERAL_GPU_MAX_SCALE];
+    int anyDoor=0;
+    for(int i=0;i<faces->doors;i++)if(faces->door[i].key)
+        anyDoor|=M11_GameView_DrawDm1ModernDoorPanel(view,faces->door[i].forward,
+            faces->door[i].side,doorPages[i],NULL)!=0;
     const int first=outer*scale,last=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
-    if((any || anyFloor) && scale<=DM1_LATERAL_GPU_MAX_SCALE &&
+    if((any || anyFloor || anyDoor) && scale<=DM1_LATERAL_GPU_MAX_SCALE &&
        dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
            &view->world.dungeon->maps[view->world.party.mapIndex],palette)){
         for(int i=0;i<32;i++)for(int c=0;c<3;c++)palette[i][c]=(uint8_t)(palette[i][c]*255/63);
@@ -1373,12 +1473,30 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
             progressive_torch_tone(color);
             memcpy(palette[i],color,3u);
         }
+        /* Rows 0 to 15 hold the same colors for stairs, where gray is the
+         * color of the lit stone around them. */
+        for(int i=0;i<16;i++){
+            const uint8_t *from=palette[16+i];
+            const int high=from[0]>from[1]?from[0]>from[2]?from[0]:from[2]:from[1]>from[2]?from[1]:from[2];
+            const int low=from[0]<from[1]?from[0]<from[2]?from[0]:from[2]:from[1]<from[2]?from[1]:from[2];
+            /* The torch tone leaves gray a little blue or green. */
+            const int gray=2*(high-low)<=high;
+            const float light=0.30f*from[0]+0.59f*from[1]+0.11f*from[2];
+            static const float stone[3]={0.95f,0.73f,0.50f};
+            for(int c=0;c<3;c++)palette[i][c]=(uint8_t)(gray?light*stone[c]:0.70f*from[c]);
+        }
         for(int x=0;x<width;x++){
             SideFace hit;
-            columns[x].page=-1;
-            if(x<first || x>=width-first || (x>=last && x<width-last) ||
-               !lateral_stone_ray(view,scene,camera,fill,(x+0.5f)/scale,
-                   &columns[x].depth,&columns[x].along,&hit))continue;
+            columns[x].page=leaves[x].page=-1;
+            if(x<first || x>=width-first || (x>=last && x<width-last))continue;
+            const int wall=lateral_stone_ray(view,scene,camera,fill,1,(x+0.5f)/scale,
+                &columns[x].depth,&columns[x].along,&hit);
+            if(hit.door>0.0f){
+                const int door=lateral_door_index(faces,&hit);
+                leaves[x].depth=hit.door;leaves[x].along=hit.doorAlong;
+                if(door>=0 && faces->door[door].key)leaves[x].page=door;
+            }
+            if(!wall)continue;
             const int face=lateral_face_index(faces,&hit);
             if(face>=0 && faces->face[face].key)columns[x].page=face;
         }
@@ -1392,6 +1510,11 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
             (const uint8_t (*)[SOURCE_W*SOURCE_H])pages,(const uint8_t (*)[3])palette,half,gain);
         if(any)dm1_modern_side_marks_draw(rgba,scale,width-last,width-first,columns,
             (const uint8_t (*)[SOURCE_W*SOURCE_H])pages,(const uint8_t (*)[3])palette,half,gain);
+        /* Last, so a grate stands in front of the wall behind it. */
+        for(int end=0;anyDoor && end<2;end++)
+            dm1_modern_side_doors_draw(rgba,scale,end?width-last:first,end?width-first:last,
+                leaves,faces->leaf,(const uint8_t (*)[SOURCE_W*SOURCE_H])doorPages,
+                (const uint8_t (*)[3])palette,half,gain);
     }
     for(int y=0;y<LATERAL_H*scale;y++){
         uint8_t *row=rgba+(size_t)y*width*4u;
@@ -1421,7 +1544,7 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
         float depth,along;
         SideFace hit;
         if(x==band)x=width-band;
-        (void)lateral_stone_ray(view,scene,camera,fill,(x+0.5f)/scale,&depth,&along,&hit);
+        (void)lateral_stone_ray(view,scene,camera,fill,0,(x+0.5f)/scale,&depth,&along,&hit);
         fields[x].depth=hit.field;
         fields[x].along=hit.fieldAlong;
         fields[x].page=hit.field>0.0f?hit.x*64+hit.z:-1;
@@ -1449,7 +1572,7 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
         SideFace hit;
         for(int x=0;x<SOURCE_W;x++){
             float along;
-            (void)lateral_stone_ray(view,scene,camera,fill,left+x+0.5f,&depth[x],&along,&hit);
+            (void)lateral_stone_ray(view,scene,camera,fill,0,left+x+0.5f,&depth[x],&along,&hit);
         }
         if(!M11_GameView_CopyDm1ModernSideEffects(view,&side,depth,&effects))continue;
         if(!copied){
@@ -1548,6 +1671,10 @@ static int lateral_queue_at(const M11_GameViewState *view,
                                (int)faces.face[i].key};
             hash=lateral_hash(hash,face,sizeof(face));
         }
+        for(int i=0;i<faces.doors;i++){
+            const int door[3]={faces.door[i].x,faces.door[i].z,(int)faces.door[i].key};
+            hash=lateral_hash(hash,door,sizeof(door));
+        }
         for(int i=0;i<faces.floors;i++){
             const int mark[3]={faces.floor[i].forward,faces.floor[i].side,(int)faces.floor[i].key};
             hash=lateral_hash(hash,mark,sizeof(mark));
@@ -1615,7 +1742,10 @@ static int lateral_queue_at(const M11_GameViewState *view,
             LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return -1;
         const Dm1ModernPrimitive *meshes=filled?fill.mesh:mesh;
         if(filled){
-            lateral_fill_terrain(scene,&fill,&workspace);
+            lateral_fill_terrain(view,scene,&fill,&workspace);
+            for(int i=0;marks && i<faces.doors;i++)
+                workspace.sourceDoor[faces.door[i].z][faces.door[i].x].seeThrough=
+                    faces.leaf[i].seeThrough;
             workspace.sourceCeilingBounce=ceiling;
             /* The central owner page gives G79 pixels material 7. */
             if(scene->sourceCeilingLight)workspace.ceilingMaterialId=7;

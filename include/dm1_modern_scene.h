@@ -169,6 +169,7 @@ typedef struct Dm1ModernSourceDoor {
     uint8_t panelPreviewMaterialId; /* Fixture-only GPU panel; 0 disables. */
     uint8_t panelPreviewDepthIndex;  /* Fixture D1/D2/D3 panel. */
     uint8_t panelPreviewDoorState;   /* Fixture C696 study 0..5; 4 is closed. */
+    uint8_t seeThrough;              /* Side band only: draw no solid leaf. */
 } Dm1ModernSourceDoor;
 
 enum { DM1_MUMMY_BEHIND_GRATE=1, DM1_MUMMY_BEYOND_THRESHOLD=2 };

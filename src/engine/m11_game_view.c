@@ -112442,6 +112442,75 @@ static void m11_dm1_modern_effects_exchange(const uint8_t *owners)
     }
 }
 
+/* The opening of a flight of stairs lies in the face of its square along its
+ * axis (F0172). F0104 draws it from the front bitmap of view square D1C. */
+static unsigned m11_dm1_modern_side_stairs(const M11_GameViewState *state,
+    int forward,int side,int face,uint8_t *page)
+{
+    static unsigned char canvas[320*200];
+    M11_ViewportCell cell;
+    DM1_StairsRenderPlanPc34 plan;
+    if(!m11_sample_viewport_cell(state,forward,side,&cell) || !cell.valid ||
+       cell.elementType!=DUNGEON_ELEMENT_STAIRS ||
+       !dm1_v1_stairs_front_facing_pc34(cell.square,(state->world.party.direction+face)&3) ||
+       !dm1_v1_stairs_render_plan_for_facing_pc34(1,0,1,&plan))return 0;
+    const int up=dm1_v1_stairs_square_is_up_pc34(cell.square)!=0;
+    if(!page)return 0x20000u+(unsigned)up;
+    const DM1_StairsBlitPc34 *source=up?&plan.upBlit:&plan.downBlit;
+    M11_DM1ZoneBlit blit;
+    blit.graphicIndex=source->graphicIndex;
+    blit.srcX=source->srcX;blit.srcY=source->srcY;
+    blit.dstX=source->dstX;blit.dstY=source->dstY;
+    blit.width=source->width;blit.height=source->height;
+    memset(canvas,255,sizeof(canvas));
+    const void *owner=s_m11_dm1_modern_static_ownership.owner;
+    s_m11_dm1_modern_static_ownership.owner=NULL;
+    (void)m11_draw_dm1_zone_blit(state,canvas,320,200,&blit,DM1_V1_STAIRS_TRANSPARENT_COLOR_PC34);
+    s_m11_dm1_modern_static_ownership.owner=owner;
+    /* The bitmap ends behind the front edge of its square. Let the lowest
+     * step meet the floor at line 120, where the face ends. Colors below 16 use
+     * the palette rows for stone. */
+    const int top=blit.dstY,end=top+blit.height;
+    memset(page,255,M11_VIEWPORT_W*M11_VIEWPORT_H);
+    for(int y=top;y<121 && y>=0 && end>top;y++)for(int x=0;x<M11_VIEWPORT_W;x++){
+        const int from=top+(y-top)*(end-top)/(121-top);
+        const uint8_t pixel=canvas[(M11_VIEWPORT_Y+from)*320+M11_VIEWPORT_X+x];
+        if(pixel!=255u)page[y*M11_VIEWPORT_W+x]=(uint8_t)(pixel&15u);
+    }
+    return 0x20000u+(unsigned)up;
+}
+
+/* F0121/F0124 call F0115 for the things in an alcove ahead (C2548), in the
+ * zone of view wall D1C. A page of NULL only identifies them. */
+static unsigned m11_dm1_modern_side_alcove(const M11_GameViewState *state,
+    const M11_ViewportCell *cell,unsigned char *canvas)
+{
+    unsigned key=0;
+    if(!state->world.things || !m11_dm1_floor_item_material_allowed(cell,1))return 0;
+    const M11_Dm1FloorItemHostPresentationReceipt receipt=
+        s_m11_dm1_alcove_item_host_presentation_receipt;
+    for(int i=0,order=0;i<cell->floorItemCount && i<M11_MAX_CELL_ITEMS;i++){
+        const unsigned short thing=cell->floorItemThings[i];
+        DM1_F0115AlcoveItemMaterialPlanPc34 material;
+        if(cell->floorItemTypes[i]<0 || cell->floorItemCells[i]!=2 ||
+           thing==THING_NONE || thing==THING_ENDOFLIST)continue;
+        const int type=THING_GET_TYPE(thing);
+        const int subtype=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
+        /* The pile order of m11_draw_dm1_alcove_wall_items. */
+        const int pile=2+(((THING_GET_CELL(thing)&1)<<3)+order++)%12;
+        if(subtype<0 || !dm1_v1_f0115_alcove_item_material_plan_pc34(&material,type,subtype,1,0,2) ||
+           !material.coordinate_binding_ready)continue;
+        key=(key*31u+(unsigned)(type*256+subtype)+1u)&0xffffu;
+        if(canvas)(void)m11_draw_item_sprite_material(state,canvas,320,200,
+            M11_VIEWPORT_X+material.clip_x,M11_VIEWPORT_Y+material.clip_y,
+            material.clip_w,material.clip_h,type,subtype,2,pile,1,
+            material.source_zone,material.source_zone,material.transparent_color,1,
+            M11_F0115_PRESENTATION_ALCOVE);
+    }
+    s_m11_dm1_alcove_item_host_presentation_receipt=receipt;
+    return key;
+}
+
 /* Draw the fitting or the text of any wall face at the size and place that it
  * has on the wall ahead (view wall D1C). Neither the frame nor the records of
  * the view change. */
@@ -112451,8 +112520,10 @@ unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
     static unsigned char canvas[320*200];
     M11_ViewportCell cell;
     if(!state || !state->assetsAvailable || face<-1 || face>1 ||
-       !m11_dm1_pc_wall_ornaments(state) ||
-       !m11_sample_viewport_cell_for_wall_face(state,forward,side,face,&cell) ||
+       !m11_dm1_pc_wall_ornaments(state))return 0;
+    const unsigned stairs=m11_dm1_modern_side_stairs(state,forward,side,face,page);
+    if(stairs)return stairs;
+    if(!m11_sample_viewport_cell_for_wall_face(state,forward,side,face,&cell) ||
        !cell.valid || !m11_viewport_cell_is_wall_like(&cell))return 0;
     const int map=state->world.party.mapIndex;
     int global=0;
@@ -112474,7 +112545,12 @@ unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
                 state->ornamentCacheLoaded[map]?1:0,state->wallOrnamentIndices[map],16,
                 cell.wallOrnamentOrdinal,&global))return 0;
     }
-    const unsigned key=isText?0x10000u+(unsigned)cell.inscriptionTextIndex:1u+(unsigned)global;
+    unsigned key=isText?0x10000u+(unsigned)cell.inscriptionTextIndex:1u+(unsigned)global;
+    /* The source shows the things of an alcove only in a wall ahead. */
+    DM1_WallOrnamentHostMaterialReceiptPc34 fitting={0};
+    const int alcove=!isText && face==0 && cell.floorItemCount>0 &&
+        m11_dm1_ornament_material(state,global,12,0,&fitting) && fitting.plan.isAlcove;
+    if(alcove)key|=m11_dm1_modern_side_alcove(state,&cell,NULL)<<12;
     if(!page)return key;
     memset(canvas,255,sizeof(canvas));
     const void *staticOwner=s_m11_dm1_modern_static_ownership.owner;
@@ -112508,6 +112584,7 @@ unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
         DM1_WallOrnamentHostMaterialReceiptPc34 material;
         drawn=m11_dm1_ornament_material(state,global,12,0,&material) &&
             m11_draw_dm1_wall_ornament_host_material_receipt(state,canvas,320,200,&material);
+        if(drawn && alcove)(void)m11_dm1_modern_side_alcove(state,&cell,canvas);
         s_m11_dm1_wall_ornament_host_presentation_receipt=receipt;
         s_m11_dm1_last_ornament_inscription_material=inscription;
         s_m11_dm1_last_wall_ornament_opaque_writes=writes;
@@ -112550,6 +112627,52 @@ unsigned M11_GameView_DrawDm1ModernFloorMark(const M11_GameViewState *state,
         drawn|=pixel!=255u;
     }
     return drawn?1u+(unsigned)global:0;
+}
+
+/* F0111 composes the D1 panel from G0693, its ornament (F0109) and, for a
+ * broken door, the destroyed mask. Color 10 is transparent. */
+unsigned M11_GameView_DrawDm1ModernDoorPanel(const M11_GameViewState *state,
+    int forward,int side,uint8_t *page,int *seeThrough)
+{
+    enum { W=96, H=88 };
+    static unsigned char pixels[W*H];
+    M11_ViewportCell cell;
+    DM1_CenterDoorRenderPlanPc34 plan;
+    int graphic,global=0,holes=0;
+    if(!state || !state->assetsAvailable || !m11_dm1_pc_wall_ornaments(state) ||
+       !m11_sample_viewport_cell(state,forward,side,&cell) || !cell.valid ||
+       cell.elementType!=DUNGEON_ELEMENT_DOOR || !cell.hasDoorThing ||
+       cell.doorState<1 || cell.doorState>5 ||
+       !dm1_v1_center_door_render_plan_for_depth_pc34(0,&plan))return 0;
+    const int panelGraphic=m11_dm1_door_panel_graphic(state,&cell,0);
+    if(panelGraphic<=0)return 0;
+    const unsigned index=m11_wallset_graphic_index_for_state(state,(unsigned)panelGraphic);
+    if(index==M11_GFX_UNAVAILABLE)return 0;
+    const M11_AssetSlot *slot=M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,index);
+    if(!slot || !slot->loaded || !slot->pixels || slot->width!=W || slot->height!=H)return 0;
+    memcpy(pixels,slot->pixels,sizeof(pixels));
+    if(cell.doorOrnamentOrdinal>0 &&
+       m11_dm1_door_ornament_info(state,cell.doorOrnamentOrdinal,&graphic,&global)){
+        const DM1_DoorOrnamentPanelPc34 panel={0,plan.closedPanel.dstX,plan.closedPanel.dstY,W,H};
+        DM1_DoorOrnamentRenderPlanPc34 ornament;
+        slot=M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,(unsigned)graphic);
+        if(slot && slot->loaded && slot->pixels &&
+           dm1_v1_door_ornament_render_plan_pc34(global,0,&panel,slot->width,slot->height,&ornament))
+            m11_blit_dm1_door_ornament_pc34(slot,&ornament,pixels,W,H,
+                -plan.closedPanel.dstX,-plan.closedPanel.dstY);
+    }
+    if(cell.doorState==5)
+        m11_compose_dm1_door_mask_pc34(M11_AssetLoader_Load(
+            (M11_AssetLoader *)&state->assetLoader,M11_GFX_DOOR_MASK_DESTROYED),15,0,pixels,W,H);
+    for(int i=0;i<W*H;i++)holes+=pixels[i]==10u;
+    if(seeThrough)*seeThrough=holes*50>W*H;
+    if(page){
+        memset(page,255,M11_VIEWPORT_W*M11_VIEWPORT_H);
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(pixels[y*W+x]!=10u)
+            page[y*M11_VIEWPORT_W+x]=(uint8_t)(16u|(pixels[y*W+x]&15u));
+    }
+    return ((unsigned)cell.doorState<<16)|(index<<20)|
+        (cell.doorOrnamentOrdinal>0?1u+(unsigned)global:0u);
 }
 
 /* Put one bitmap into a side page. Nearer effects come later. */

@@ -3968,6 +3968,10 @@ unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
  * straight ahead. The numbers and the result are as above. */
 unsigned M11_GameView_DrawDm1ModernFloorMark(const M11_GameViewState *state,
     int forward,int side,uint8_t *page);
+/* Draw the panel of a door with its ornament or its hole as 88 rows of 96
+ * pixels at the top left of a page. SeeThrough tells of a grate or a hole. */
+unsigned M11_GameView_DrawDm1ModernDoorPanel(const M11_GameViewState *state,
+    int forward,int side,uint8_t *page,int *seeThrough);
 /* The camera of the wide side views. It stands back squares behind the
  * party. Center is its middle column and left the first column of a page. */
 typedef struct { float back,focal,center,horizon,left; } M11_Dm1ModernSideView;

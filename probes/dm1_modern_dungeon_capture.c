@@ -85,6 +85,13 @@ int main(int argc,char **argv)
                 if(*square>>5==4){*square=(unsigned char)((*square&~7u)|2u);break;}
             }
         }
+        if(!strncmp(name,"door",4) && name[4]>='0' && name[4]<='5'){
+            /* "door2" puts every door of the map in state 2. */
+            const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
+            unsigned char *squares=view.world.dungeon->tiles[map].squareData;
+            for(int n=0;n<m->width*m->height;n++)
+                if(squares[n]>>5==4)squares[n]=(unsigned char)((squares[n]&~7u)|(unsigned)(name[4]-'0'));
+        }
         /* "spell80" flies a projectile and "burst00" shows an explosion of
          * that hexadecimal type, one square ahead. A final digit after "_"
          * gives another distance, as in "spell80_2". */

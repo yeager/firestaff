@@ -1,7 +1,7 @@
 ## Modern carved stone
 
 Measure the [carved stone](docs/dm1/modern_carved_stone.md) on real
-graphics cards at 3840 × 2160 and 32:9. Model stairs in the side views. Some items at the edge of the view or under others keep
+graphics cards at 3840 × 2160 and 32:9. Some items at the edge of the view or under others keep
 their original pixels, with a smooth outline. Check creature motion in live
 play on a real graphics card. Consider sharing the stone with CSB Modern.
 
@@ -328,9 +328,9 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern side views
 
-Add footprints and objects in alcoves to the 21:9 and 32:9 side views, keep
-creatures in front of a teleporter field there, and draw partly open doors at
-their real height. Give both
+Add footprints and door buttons to the 21:9 and 32:9 side views. Keep
+creatures there in front of a teleporter field and behind the bars of a door
+grate. Give both
 floors the same stone pattern. Time the
 [kept dungeon](docs/dm1/modern_display_scaling.md#kept-dungeon) on a graphics
 card. Then shorten contact shadows, reflections and the temporal filter, and

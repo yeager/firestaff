@@ -2348,10 +2348,49 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
  return 1;
 }
 
+/* The leaf of a door in a side band at the height, or width, of its state.
+ * DUNGEON.C F0172 passes door states 1 to 3 on as quarters. DUNVIEW.C
+ * F0111:4308-4324 lets a vertical door hang from its lintel and draws the
+ * two halves of a horizontal door from the jambs. */
+static int side_door_leaf(VertexList *list,const Dm1ModernScene *scene,
+                          int x,int z,int axis,float sign){
+ static const float part[8][6]={ /* u0,u1,y0,y1,tint,advance when closed */
+  {0.12f,0.88f,-0.5f,0.46f,0.12f,0.0f},
+  {0.488f,0.512f,-0.5f,0.46f,0.035f,0.006f},
+  {0.12f,0.132f,-0.5f,0.46f,0.07f,0.006f},
+  {0.868f,0.88f,-0.5f,0.46f,0.07f,0.006f},
+  {0.13f,0.87f,0.206f,0.234f,0.20f,0.008f},
+  {0.13f,0.87f,-0.214f,-0.186f,0.20f,0.008f},
+  {0.412f,0.448f,-0.026f,0.026f,0.72f,0.010f},
+  {0.552f,0.588f,-0.026f,0.026f,0.72f,0.010f}};
+ const Dm1ModernSourceDoor *door=&scene->sourceDoor[z][x];
+ const int state=door->rawSquare&7;
+ const float gone=1.0f-0.25f*state;
+ if(state<1 || state>4 || door->seeThrough)return 1;
+ for(int i=0;i<8;i++)for(int half=0;half<(door->vertical||state==4?1:2);half++){
+  float u0=part[i][0],u1=part[i][1],y0=part[i][2],y1=part[i][3];
+  if(door->vertical){
+   y0+=0.96f*gone;y1=fminf(y1+0.96f*gone,0.46f);
+  }else if(state<4){
+   const float slide=(half?0.38f:-0.38f)*gone;
+   if(half)u0=fmaxf(u0,0.5f);
+   else u1=fminf(u1,0.5f);
+   if(u0>=u1)continue;
+   u0=fmaxf(u0+slide,0.12f);u1=fminf(u1+slide,0.88f);
+  }
+  if(u0>=u1 || y0>=y1)continue;
+  if(!door_quad(list,scene,x,z,axis,sign,2,u0,u1,y0,y1,part[i][4],part[i][5]))return 0;
+ }
+ return 1;
+}
+
 static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
                          const Dm1ModernCamera *camera,int x,int z){
  float dx=camera->x-(x+0.5f),dz=camera->z-(z+0.5f);
  int axis=fabsf(dx)>=fabsf(dz)?0:1;
+ /* A door far out to the side still faces the view (F0172). */
+ if(scene->lateralWorld)
+  axis=fabsf(cosf(camera->yawRadians))>=fabsf(sinf(camera->yawRadians))?0:1;
  float sign=(axis==0?dx:dz)>=0.0f?1.0f:-1.0f;
  float entryDistance=fmaxf(0.5f,fabsf(axis==0?dx:dz)-0.5f);
  float side=axis==0?camera->z-z:camera->x-x;
@@ -2360,6 +2399,14 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  unsigned panelMaterial=scene->sourceDoor[z][x].panelPreviewMaterialId;
 #define DQ(id,u0,u1,y0,y1,tint,advance) \
  if(!door_quad(list,scene,x,z,axis,sign,id,u0,u1,y0,y1,tint,advance))return 0
+ /* The opening of a D1 door frame is 96 pixels wide and reaches the floor
+  * (DUNVIEW.C G0186). dm1_modern_side_doors_draw fills the same opening. */
+ if(scene->lateralWorld && scene->sourceDoor[z][x].present){
+  DQ(0,-leftWing,0.12f,-0.5f,0.5f,1.0f,0.0f);
+  DQ(0,0.88f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
+  DQ(0,0.12f,0.88f,0.46f,0.5f,1.0f,0.0f);
+  return side_door_leaf(list,scene,x,z,axis,sign);
+ }
  /* Keep the stone frame on the slab plane. Moving it toward the camera
   * widens its projected edge across an adjacent near side wall. */
  DQ(0,0.0f,0.13f,-0.5f,0.5f,1.0f,0.0f);

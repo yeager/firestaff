@@ -109,6 +109,39 @@ int main(void)
     clear();
     dm1_modern_side_field_draw(canvas,SCALE,0,WIDTH,columns,3.4f);
     CHECK(memcmp(before,canvas,sizeof(canvas)));
+    /* A door panel: 88 rows of 96 pixels with a hole in the middle. The door
+     * square covers columns 0 to 160 at the depth of the wall ahead. */
+    memset(pages[0],255,sizeof(pages[0]));
+    for(int y=0;y<88;y++)for(int x=0;x<96;x++)
+        if(x<40 || x>=56 || y<40 || y>=48)pages[0][y*224+x]=17;
+    for(int x=0;x<WIDTH;x++)columns[x].page=-1;
+    for(int x=0;x<160*SCALE;x++){
+        columns[x].depth=1.8125f;
+        columns[x].along=(x+0.5f)/(160*SCALE);
+        columns[x].page=0;
+    }
+    for(int rising=0;rising<2;rising++)for(int open=0;open<2;open++){
+        const Dm1ModernSideDoor door={open?0.5f:1.0f,(uint8_t)rising,1};
+        clear();
+        pixel(60,120)[3]=6;                      /* A creature in front. */
+        dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&door,
+            (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,linear,1.0f);
+        CHECK(pixel(60,120)[0]==60 && pixel(62,120)[0]>100);
+        CHECK(pixel(30,120)[0]==60 && pixel(290,120)[0]==60);         /* Jambs. */
+        CHECK((pixel(62,280)[0]>100)==(!open || !rising));            /* Below. */
+        CHECK((pixel(140,120)[0]>100)==(!open || rising));            /* Middle. */
+        if(!open)CHECK(pixel(160,196)[0]==60);                        /* Hole. */
+    }
+    /* A solid panel only covers the leaf. */
+    {
+        const Dm1ModernSideDoor door={1.0f,1,0};
+        clear();
+        pixel(62,120)[3]=2;
+        dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&door,
+            (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f);
+        CHECK(pixel(62,120)[0]>100 && pixel(64,120)[0]==60);
+    }
+
     puts("side marks ok");
     return 0;
 }

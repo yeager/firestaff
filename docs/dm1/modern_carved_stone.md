@@ -122,9 +122,21 @@ square in the same camera. A teleporter field (F0113) stands where the view
 ray enters an open, visible teleporter (F0172). It is drawn over creatures in
 front of it, and it falls back to standard range in HDR like the effects.
 
+Doors there carry their D1 panel (F0111) with its ornament (F0109) or, when
+broken, its hole. A rising door hangs from the lintel and the halves of a
+sliding door stand at the jambs, one quarter for each state. A solid door has
+a leaf in the scene. A grate, an energy door or a broken door has none and is
+painted over the finished view, so a creature behind it is not barred. A door
+seen from its side stays a corridor (F0172).
+
+A stair square there is solid, and the faces along its axis carry the D1C
+front bitmap (F0104) in the color of the stone. An alcove ahead shows its
+things in the zone of view wall D1C (F0115, C2548). Like the source, an
+alcove in a side wall shows none.
+
 Capture an effect with `dm1_modern_dungeon_capture`: a case name with
 `spell80_1` or `burst00_2` holds the hexadecimal type and the distance. `throw2000_1` throws the thing
-with that value.
+with that value. `door2` puts every door of the map in state 2.
 
 Objects in alcoves use the same models as on the floor. ReDMCSB
 `DUNVIEW.C` F0115 draws them through zones C2548 to C2568, with view cell 4

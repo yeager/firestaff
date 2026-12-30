@@ -10,7 +10,7 @@
 enum { WIDTH=712, HEIGHT=200, VIEW_Y=33, PAGE_W=224, PAGE_H=136,
        CELL=4, GRID_W=WIDTH/CELL, GRID_H=HEIGHT/CELL };
 /* The material numbers of stone in the alpha channel. */
-enum { WALL=0, FLOOR=1 };
+enum { WALL=0, FLOOR=1, LEAF=2 };
 #define WALL_DEPTH 1.8125f
 #define HORIZON 37.1f
 
@@ -139,7 +139,15 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
             uint8_t *out=rgba+at*4u;
             if(out[3])continue;
             const float sy=((y+0.5f)/scale-VIEW_Y-HORIZON)*ratio+HORIZON;
-            const Sample s=sample(page,color,bright,sx,sy);
+            Sample s=sample(page,color,bright,sx,sy);
+            /* Smooth the dither of a page in stone colors. */
+            if(sx>=1.0f && sy>=1.0f && sx<PAGE_W-1 && sy<PAGE_H-1 &&
+               page[(int)sy*PAGE_W+(int)sx]<16u)for(int i=0;i<4;i++){
+                const Sample more=sample(page,color,bright,sx+(i&1?0.9f:-0.9f),sy+(i&2?0.6f:-0.6f));
+                s.cover+=more.cover;
+                for(int c=0;c<3;c++)s.color[c]+=more.color[c];
+                if(i==3){s.cover/=5.0f;for(int c=0;c<3;c++)s.color[c]/=5.0f;}
+            }
             const float shade=s.cover<0.98f?sample(page,color,bright,sx-1.6f,sy-1.8f).cover:0.0f;
             if(s.cover<=0.0f && s.dark<=0.0f && s.light<=0.0f && shade<=0.0f)continue;
             const float light=light_at(x,y,scale);
@@ -156,6 +164,64 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
                 if(cover>0.0f)
                     v+=(light*relief*s.color[c]/s.cover-v)*cover;
                 out[c]=(uint8_t)(v>255.0f?255.0f:v);
+            }
+            if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
+        }
+    }
+}
+
+void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
+    const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
+    const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
+    uint16_t *linear,float gain)
+{
+    /* The opening that door_geometry in dm1_modern_gl.c leaves. */
+    static const float jamb=0.12f,top=0.04f,width=0.76f,height=0.96f;
+    float color[32][3],bright[32]={0};
+    if(!rgba || !columns || !doors || !pages || !palette || scale<1 || first<0 ||
+       last>WIDTH*scale || first>=last)return;
+    for(int i=0;i<32;i++)for(int c=0;c<3;c++)color[i][c]=palette[i][c];
+    if(!light_of_stone(rgba,scale,first,last,columns,WALL))return;
+    for(int x=first;x<last;x++){
+        const Dm1ModernSideColumn *column=&columns[x];
+        if(column->page<0 || !(column->depth>0.1f))continue;
+        const Dm1ModernSideDoor *door=&doors[column->page];
+        const uint8_t *page=pages[column->page];
+        const float gone=1.0f-door->closed;
+        float u=(column->along-jamb)/width,bottom=1.0f;
+        if(u<0.0f || u>1.0f)continue;
+        if(door->vertical)bottom=door->closed;
+        else if(u<0.5f){u+=0.5f*gone;if(u>0.5f)continue;}
+        else{u-=0.5f*gone;if(u<0.5f)continue;}
+        /* One square is 111 lines high at the depth of the wall ahead. */
+        const float unit=111.0f*WALL_DEPTH/column->depth;
+        const float high=VIEW_Y+HORIZON+(9.0f-HORIZON)*WALL_DEPTH/column->depth+top*unit;
+        const float lines=height*unit;
+        int from=(int)floorf(high*scale),to=(int)ceilf((high+bottom*lines)*scale);
+        if(from<0)from=0;
+        if(to>HEIGHT*scale)to=HEIGHT*scale;
+        for(int y=from;y<to;y++){
+            const size_t at=(size_t)y*WIDTH*scale+x;
+            uint8_t *out=rgba+at*4u;
+            if(out[3]!=LEAF && !(door->seeThrough && out[3]<=LEAF))continue;
+            const float v=((y+0.5f)/scale-high)/lines;
+            if(v<0.0f || v>=bottom)continue;
+            const float px=u*96.0f,py=(door->vertical?v+gone:v)*88.0f;
+            /* Four taps soften the pixel steps of the panel. */
+            Sample s={0};
+            for(int i=0;i<4;i++){
+                const Sample tap=sample(page,color,bright,px+(i&1?0.55f:-0.55f),py+(i&2?0.55f:-0.55f));
+                s.cover+=0.25f*tap.cover;
+                for(int c=0;c<3;c++)s.color[c]+=0.25f*tap.color[c];
+            }
+            const float cover=ramp(0.25f,0.75f,s.cover);
+            if(cover<=0.0f)continue;
+            const float above=sample(page,color,bright,px-0.8f,py-0.9f).cover;
+            const float relief=1.0f+0.28f*(1.0f-ramp(0.2f,0.9f,above));
+            const float light=0.85f*light_at(x,y,scale);
+            for(int c=0;c<3;c++){
+                const float lit=out[c]+(light*relief*s.color[c]/s.cover-out[c])*cover;
+                out[c]=(uint8_t)(lit>255.0f?255.0f:lit);
             }
             if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
         }
