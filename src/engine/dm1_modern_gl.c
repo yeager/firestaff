@@ -137,6 +137,7 @@ typedef struct GlState {
  GLuint flaskUnderlay;
  GLuint shadowFbo,shadowCube,shadowProgram;
  int meshShadows,shadowUnavailable;
+ GLuint plainProgram,stoneProgram; /* program is one of these two. */
  int supersample;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
@@ -354,7 +355,6 @@ static const char shadow_fragment_shader[]=
  "in vec3 relative;void main(){gl_FragDepth=length(relative)/64.0;}\n";
 
 static const char fragment_shader[]=
- "#version 330 core\n"
  "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in vec2 vUv; in float vDepth;\n"
  "in vec3 vPreviousPosition; in vec3 vModelPosition; in vec3 vEmission; in float vTint; flat in float vSpriteLayer;\n"
  "layout(location=0) out vec4 hdrColor; layout(location=1) out uint materialId;\n"
@@ -393,7 +393,14 @@ static const char fragment_shader[]=
   * layer. Sharing that array leaves one of the 16 guaranteed texture
   * units for the stone maps. */
  "vec4 meshDetailAt(vec2 uv){return textureLod(albedoMaps,vec3(uv*0.25,float(textureSize(albedoMaps,0).z-1)),0.0);}\n"
- "uniform sampler2DArray stoneMaps; uniform int stoneMapsReady; uniform vec4 stoneLamp;\n"
+ "uniform sampler2DArray stoneMaps; uniform vec4 stoneLamp;\n"
+ /* Scenes without carved stone use a program without its code. Software
+  * renderers would otherwise pay for both on every pixel. */
+ "#ifdef CARVED_STONE\n"
+ "uniform int stoneMapsReady;\n"
+ "#else\n"
+ "const int stoneMapsReady=0;\n"
+ "#endif\n"
 #include "dm1_modern_stone_shade_gl.inc"
  "float skinHash(ivec2 p){uint h=uint(p.x)*0x8da6b343u ^ uint(p.y)*0xd8163841u;\n"
  " h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;\n"
@@ -545,6 +552,7 @@ static const char fragment_shader[]=
  /* Material codes from m11_dm1_modern_progressive.c. A floor pit is part of
   * the carved floor, and its shaft follows the view ray. */
  " bool fixture=false;float fixtureSlope=0.0;\n"
+ "#ifdef CARVED_STONE\n"
  " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)){\n"
  /* Smooth outlines. Neighbours vote on the material of each output pixel,
   * so a diagonal edge does not follow the squares of the source page. */
@@ -564,6 +572,7 @@ static const char fragment_shader[]=
  "  else if(ornamentSample.a>0.5&&beside!=0){ornamentSample=vec4(0);bevel=255.0;sourceMaterial=beside==1?0.0:beside==2?1.0:7.0;\n"
  "   sourceColor=beside==1?sourceWallColor:beside==2?sourceFloorColor:sourceCeilingColor;}\n"
  "  else fixture=ornamentSample.a>0.5&&bevel>=200.0;}\n"
+ "#endif\n"
  " float fixtureKind=fixture?floor((bevel-200.0)/4.0):-1.0;\n"
  " if(fixtureKind==3.0){ornamentSample=vec4(0);sourceMaterial=1.0;sourceColor=sourceFloorColor;n=vec3(0,1,0);bevel=255.0;}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,viewHeight-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
@@ -576,6 +585,7 @@ static const char fragment_shader[]=
  "  (sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0);\n"
  " StonePlace place;vec2 stoneUv=vec2(0);float stoneLayer=0.0,stoneTop=1.0,stoneOpen=1.0,stoneFade=0.0;\n"
  " vec4 stoneSkin=vec4(0),stoneForm=vec4(0);\n"
+ "#ifdef CARVED_STONE\n"
  " if(carved){sourceFloor=false;\n"
  "  int kind=stoneMapsReady==2?-1:sourceMaterial==0.0?0:sourceMaterial==1.0?1:2;\n"
  "  place=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),kind);\n"
@@ -605,9 +615,11 @@ static const char fragment_shader[]=
  "   vec4 form=textureGrad(stoneMaps,vec3(at,7.0),place.gx.yx*5.0,place.gy.yx*5.0);\n"
  "   stoneForm.xy+=(form.yx*2.0-1.0)*0.5*close;stoneOpen*=mix(1.0,form.w,0.5*close);\n"
  "   stoneSkin.rgb*=mix(vec3(1),clamp(skin.rgb/0.80,0.5,1.3),0.6*close);}}\n"
+ "#endif\n"
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
  " bool framed=stoneMapsReady!=0&&sourceFramePaint==1&&vSpriteLayer<0.0&&ornamentSample.a>0.5;\n"
+ "#ifdef CARVED_STONE\n"
  " if(framed){vec2 at=(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)-stoneView.xy)/stoneView.z;\n"
  "  vec2 side=vec2(-cameraForward.y,cameraForward.x);float z=stoneBack+(fixture?mod(bevel,4.0)-0.2:0.8);z=max(z,1.0);\n"
  "  vec2 ground=cameraXZ+cameraForward*(z-stoneBack)+side*(at.x*z/stoneFocal);\n"
@@ -634,6 +646,7 @@ static const char fragment_shader[]=
  "  else if(fixtureKind==2.0){float shine=clamp(paint,0.0,1.0);stoneForm=vec4(0,0,0.42,1);ornamentSample.rgb=mix(vec3(shine),ornamentSample.rgb,0.8)*0.9;}\n"
  "  else if(!fixture&&(bevel<144.0||top-low>0.15)){stoneForm=vec4(0,0,0.5,1);ornamentSample.rgb=pow(ornamentSample.rgb,vec3(0.8));}\n"
  "  else{if(fixture)stoneForm.y+=clamp(1.6*fixtureSlope,-0.6,0.6);ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}}\n"
+ "#endif\n"
  " if(!carved&&!sourceFloor&&sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
  "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
  " vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
@@ -851,10 +864,12 @@ static const char fragment_shader[]=
  " vec3 l=normalize(lightDirection);vec3 keyColor=lightColor;\n"
  /* Floor items in a carved room take the carried light of the stone around
   * them. The fixed world key left metal black whenever the party faced it. */
+ "#ifdef CARVED_STONE\n"
  " if(stoneMapsReady!=0&&sourceMaterial==13.0){\n"
  "  vec2 ground=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
  "  vec3 toLamp=vec3(ground.x,0.62,ground.y)-vWorldPosition;float reach=length(toLamp);l=toLamp/reach;\n"
  "  keyColor=vec3(1.0,0.74,0.48)*mix(1.25,0.7,smoothstep(0.8,3.5,reach));}\n"
+ "#endif\n"
  " vec3 h=normalize(v+l);\n"
  " float rough=clamp(sourceFloor?sourceFloorRoughness:roughMap.r,0.04,1.0);\n"
  " rough=clamp(rough+stoneFinish,0.04,1.0);if(carved||framed)rough=stoneForm.z;\n"
@@ -994,6 +1009,7 @@ static const char fragment_shader[]=
  " linear+=vEmission+transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor*room,fog);\n"
 #include "dm1_modern_atmosphere_gl.inc"
  " shaded+=sunlightScatter(clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35))*lightColor*room;\n"
+ "#ifdef CARVED_STONE\n"
  " if(carved||framed){\n"
  /* The party carries one warm light. The active palette bank already holds
   * the torch and magic light of ReDMCSB PANEL.C F0337, so it alone sets
@@ -1021,7 +1037,9 @@ static const char fragment_shader[]=
  "  vec3 toLamp=vec3(ground.x,stoneLamp.z,ground.y)-vec3(vWorldPosition.x,vWorldPosition.y*0.71-0.16,vWorldPosition.z);\n"
  "  float reach=length(toLamp),haze=exp(-max(reach-0.5,0.0)*0.16);\n"
  "  shaded=3.0*base*(vec3(1.0,0.60,0.29)*stoneLamp.w/(reach*reach+0.22)*(max(dot(n,toLamp/reach),0.0)+0.10)+vec3(0.060,0.068,0.085))*haze*roomScale;}\n"
- " else if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0){\n"
+ "else\n"
+ "#endif\n"
+ " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0){\n"
  "  shaded*=sourceStaticHdrScale*sourceDetail;\n"
  "  if(sourceLuminance>=0.0){float y=pow(sourceLuminance,2.2);\n"
  "   float a=2.51-2.43*y,b=0.03-0.59*y;\n"
@@ -1373,12 +1391,12 @@ static const char *temporal_fragment_shader=
  " resolvedMaterial=material;\n"
  "}\n";
 
-static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
+static GLuint compile_shader_with(GlApi *g,GLenum kind,const char *prefix,const char *text){
  GLint ok=0;
  char message[1024];
  GLuint shader=g->CreateShader(kind);
  if(!shader)return 0;
- g->ShaderSource(shader,1,&text,NULL);
+ {const char *parts[2]={prefix,text};g->ShaderSource(shader,2,parts,NULL);}
  g->CompileShader(shader);
  g->GetShaderiv(shader,GL_COMPILE_STATUS,&ok);
  if(!ok){
@@ -1387,6 +1405,32 @@ static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
   g->DeleteShader(shader);return 0;
  }
  return shader;
+}
+
+static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
+ return compile_shader_with(g,kind,"",text);
+}
+
+static GLuint scene_program(GlApi *g,int stone){
+ GLuint program=0,vertex=compile_shader(g,GL_VERTEX_SHADER,vertex_shader);
+ GLuint fragment=compile_shader_with(g,GL_FRAGMENT_SHADER,stone?
+     "#version 330 core\n#define CARVED_STONE 1\n":"#version 330 core\n",fragment_shader);
+ GLint linked=0;
+ if(vertex&&fragment&&(program=g->CreateProgram())){
+  g->AttachShader(program,vertex);
+  g->AttachShader(program,fragment);
+  g->LinkProgram(program);
+  g->GetProgramiv(program,GL_LINK_STATUS,&linked);
+  if(!linked){
+   char message[1024];
+   g->GetProgramInfoLog(program,sizeof(message),NULL,message);
+   SDL_SetError("DM1 modern GLSL link: %s",message);
+   g->DeleteProgram(program);program=0;
+  }
+ }
+ if(vertex)g->DeleteShader(vertex);
+ if(fragment)g->DeleteShader(fragment);
+ return program;
 }
 
 static GLuint make_texture(GlApi *g,int width,int height,GLint internal,
@@ -1523,7 +1567,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->temporalFbo[1])state->gl.DeleteFramebuffers(1,&state->temporalFbo[1]);
  if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
  if(state->vbo)state->gl.DeleteBuffers(1,&state->vbo);
- if(state->program)state->gl.DeleteProgram(state->program);
+ if(state->plainProgram)state->gl.DeleteProgram(state->plainProgram);
+ if(state->stoneProgram)state->gl.DeleteProgram(state->stoneProgram);
  if(state->presentProgram)state->gl.DeleteProgram(state->presentProgram);
  if(state->temporalProgram)state->gl.DeleteProgram(state->temporalProgram);
  if(state->reflectionProgram)state->gl.DeleteProgram(state->reflectionProgram);
@@ -1546,25 +1591,8 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  backend->state=s;s->width=width;s->height=height;
  s->ownerContext=SDL_GL_GetCurrentContext();
  if(!load_api(&s->gl))goto fail;
- vertex=compile_shader(&s->gl,GL_VERTEX_SHADER,vertex_shader);
- fragment=compile_shader(&s->gl,GL_FRAGMENT_SHADER,fragment_shader);
- if(!vertex||!fragment){
-  if(vertex)s->gl.DeleteShader(vertex);
-  if(fragment)s->gl.DeleteShader(fragment);
-  goto fail;
- }
- s->program=s->gl.CreateProgram();
- s->gl.AttachShader(s->program,vertex);
- s->gl.AttachShader(s->program,fragment);
- s->gl.LinkProgram(s->program);
- s->gl.GetProgramiv(s->program,GL_LINK_STATUS,&linked);
- s->gl.DeleteShader(vertex);s->gl.DeleteShader(fragment);
- if(!linked){
-  char message[1024];
-  s->gl.GetProgramInfoLog(s->program,sizeof(message),NULL,message);
-  SDL_SetError("DM1 modern GLSL link: %s",message);
-  goto fail;
- }
+ s->program=s->plainProgram=scene_program(&s->gl,0);
+ if(!s->program)goto fail;
  vertex=compile_shader(&s->gl,GL_VERTEX_SHADER,present_vertex_shader);
  fragment=compile_shader(&s->gl,GL_FRAGMENT_SHADER,present_fragment_shader);
  if(!vertex||!fragment){
@@ -3367,6 +3395,12 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ClearBufferfv(GL_COLOR,3,clearGeometry);
  g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
  g->Enable(GL_DEPTH_TEST);g->DepthFunc(GL_LESS);g->Disable(GL_CULL_FACE);
+ state->program=state->plainProgram;
+ if(stone_maps_active(state,scene)){
+  if(!state->stoneProgram)state->stoneProgram=scene_program(g,1);
+  if(!state->stoneProgram)goto finish;
+  state->program=state->stoneProgram;
+ }
  g->UseProgram(state->program);
  uniform2(g,state->program,"cameraXZ",camera->x,camera->z);
  uniform2(g,state->program,"cameraForward",cosf(camera->yawRadians),sinf(camera->yawRadians));
