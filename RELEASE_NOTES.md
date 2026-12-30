@@ -2,7 +2,7 @@
 
 - In DM1 Modern, weapons lying on the floor are now detailed 3D models with realistic wood, metal and stone.
 
-- Dungeon Master II gameplay now follows the original rules in many more places. Creatures turn, throw, cast, steal and get through doors; torches burn down; pits and teleporters that open under you take effect; and spell costs, item teleporters, collisions and several wall mechanisms are corrected. These changes come from source comparison and have not been checked against the original game.
+- Dungeon Master II gameplay now follows the original rules in many more places. Creatures turn, throw, cast, steal and get through doors, and their blows and missiles now hurt the party; wall traps shoot; torches burn down; pits and teleporters that open under you take effect; and spell costs, item teleporters, collisions and several wall mechanisms are corrected. The changes follow the reconstructed source. Combat, missiles and wall traps were also run in original DOS saved games, but not compared side by side with the original program.
 
 - The Ambient Sound setting now plays your own looping WAV files in every presentation except Original. Put `underground.wav`, `combat.wav` (DM1 only) or `quiet.wav` (while resting in DM1, CSB or DM2) in `~/.firestaff/ambient`. It is off by default, and Firestaff includes no ambient audio.
 

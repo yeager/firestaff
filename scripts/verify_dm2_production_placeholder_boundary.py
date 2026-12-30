@@ -307,9 +307,9 @@ def verify(repo: Path) -> list[str]:
             "((unsigned int)raw >> 5) != 2u",
             "if (action == 2)",
             "action = (raw & 0x08) != 0 ? 1 : 0;",
-            "if (action == 0 && !dm2_runtime_advance_tiles_time_is_noop(",
+            "if (action == 0)",
             "dm2_runtime_actuate_floor_mecha_timer(",
-            "dm2_runtime_advance_tiles_time_is_noop(",
+            "dm2_runtime_advance_tiles_time(rt, dungeon, map, x, y);",
             "dm2_v1_dungeon_set_tile_raw(dungeon, map, x, y, raw)",
         )
         for guard in required_pitfall_guards:

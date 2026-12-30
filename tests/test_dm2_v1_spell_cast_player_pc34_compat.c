@@ -19,6 +19,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Power runes are 0x60 (Lo, 1) to 0x65 (Mon, 6); 0x66 and up are tail runes. */
+#define TEST_POWER_MON 0x65
+
 static int g_checks;
 static int g_failures;
 static DM2_V1_DropRng g_rng;
@@ -124,11 +127,11 @@ static void test_lookup_fixed_and_extended(void)
 {
     DM2_V1_RuntimeSpellTable table;
     DM2_V1_ExtendedSpellsReceipt ext;
-    const uint8_t light[] = {DM2_RUNE_YA, DM2_RUNE_FUL, 0};
-    const uint8_t fireball[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
+    const uint8_t light[] = {TEST_POWER_MON, DM2_RUNE_FUL, 0};
+    const uint8_t fireball[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
     const uint8_t extended_custom[] = {DM2_RUNE_FUL, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_NETA, 0};
     const uint8_t extended_zok[] = {DM2_RUNE_FUL, DM2_RUNE_ZO, DM2_RUNE_KATH, DM2_RUNE_RA, 0};
-    const uint8_t unknown[] = {DM2_RUNE_YA, DM2_RUNE_OH, DM2_RUNE_OH, DM2_RUNE_OH, 0};
+    const uint8_t unknown[] = {TEST_POWER_MON, DM2_RUNE_OH, DM2_RUNE_OH, DM2_RUNE_OH, 0};
     int idx;
 
     build_extended_receipt(&ext);
@@ -161,22 +164,22 @@ static void test_cast_success_branches(void)
     DM2_V1_RuntimeSpellTable table;
     DM2_V1_ExtendedSpellsReceipt ext;
     DM2_V1_SpellCastPlayerReceipt r;
-    const uint8_t light[] = {DM2_RUNE_YA, DM2_RUNE_FUL, 0};
-    const uint8_t long_light[] = {DM2_RUNE_YA, DM2_RUNE_OH, DM2_RUNE_IR,
+    const uint8_t light[] = {TEST_POWER_MON, DM2_RUNE_FUL, 0};
+    const uint8_t long_light[] = {TEST_POWER_MON, DM2_RUNE_OH, DM2_RUNE_IR,
                                   DM2_RUNE_RA, 0};
-    /* Fixed table stores DES IR SAR as the tail; YA is the live power rune. */
-    const uint8_t darkness[] = {DM2_RUNE_YA, DM2_RUNE_DES, DM2_RUNE_IR,
+    /* Fixed table stores DES IR SAR as the tail; Mon is the live power rune. */
+    const uint8_t darkness[] = {TEST_POWER_MON, DM2_RUNE_DES, DM2_RUNE_IR,
                                 DM2_RUNE_SAR, 0};
-    const uint8_t invisibility[] = {DM2_RUNE_YA, DM2_RUNE_OH,
+    const uint8_t invisibility[] = {TEST_POWER_MON, DM2_RUNE_OH,
                                     DM2_RUNE_EW, DM2_RUNE_SAR, 0};
-    const uint8_t fireball[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
-    const uint8_t str_potion[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_KU, 0};
-    const uint8_t attack_minion[] = {DM2_RUNE_YA, DM2_RUNE_ZO, DM2_RUNE_EW, DM2_RUNE_KU, 0};
-    const uint8_t reflector[] = {DM2_RUNE_YA, DM2_RUNE_ZO, DM2_RUNE_BRO, DM2_RUNE_ROS, 0};
-    const uint8_t poison_cloud[] = {DM2_RUNE_YA, DM2_RUNE_OH, DM2_RUNE_VEN, 0};
-    const uint8_t aura_speed[] = {DM2_RUNE_YA, DM2_RUNE_OH, DM2_RUNE_IR,
+    const uint8_t fireball[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
+    const uint8_t str_potion[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_KU, 0};
+    const uint8_t attack_minion[] = {TEST_POWER_MON, DM2_RUNE_ZO, DM2_RUNE_EW, DM2_RUNE_KU, 0};
+    const uint8_t reflector[] = {TEST_POWER_MON, DM2_RUNE_ZO, DM2_RUNE_BRO, DM2_RUNE_ROS, 0};
+    const uint8_t poison_cloud[] = {TEST_POWER_MON, DM2_RUNE_OH, DM2_RUNE_VEN, 0};
+    const uint8_t aura_speed[] = {TEST_POWER_MON, DM2_RUNE_OH, DM2_RUNE_IR,
                                   DM2_RUNE_ROS, 0};
-    const uint8_t open_door[] = {DM2_RUNE_YA, DM2_RUNE_ZO, 0};
+    const uint8_t open_door[] = {TEST_POWER_MON, DM2_RUNE_ZO, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
@@ -195,7 +198,7 @@ static void test_cast_success_branches(void)
     expect_true(r.timer_kind == DM2_V1_SPELL_TIMER_LIGHT,
                 "Light requests a light timer");
     expect_true(r.timer_duration > 0, "Light has positive duration");
-    /* YA is power 6: 28 * 9 + 1 = 253, step 31 (c_light.cpp:596-646). */
+    /* Mon is power 6: 28 * 9 + 1 = 253, step 31 (c_light.cpp:596-646). */
     expect_true(r.timer_duration == ((31 - 3) << 7) + 2000 &&
                     r.timer_value_a == -8,
                 "Light uses the source step and delay");
@@ -327,8 +330,8 @@ static void test_cast_failure_paths(void)
     DM2_V1_RuntimeSpellTable table;
     DM2_V1_ExtendedSpellsReceipt ext;
     DM2_V1_SpellCastPlayerReceipt r;
-    const uint8_t fireball[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
-    const uint8_t str_potion[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_KU, 0};
+    const uint8_t fireball[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
+    const uint8_t str_potion[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_KU, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
@@ -378,8 +381,8 @@ static void test_resource_spending(void)
     DM2_V1_RuntimeSpellTable table;
     DM2_V1_ExtendedSpellsReceipt ext;
     DM2_V1_SpellCastPlayerReceipt r;
-    const uint8_t fireball[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
-    const uint8_t light[] = {DM2_RUNE_YA, DM2_RUNE_FUL, 0};
+    const uint8_t fireball[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
+    const uint8_t light[] = {TEST_POWER_MON, DM2_RUNE_FUL, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
@@ -439,7 +442,7 @@ static void test_apply_success_light(void)
     DM2_ChampionRecord champ;
     DM2_V1_SourceTimerQueue queue;
     DM2_V1_SourceTimer t;
-    const uint8_t light[] = {DM2_RUNE_YA, DM2_RUNE_FUL, 0};
+    const uint8_t light[] = {TEST_POWER_MON, DM2_RUNE_FUL, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
@@ -489,7 +492,7 @@ static void test_apply_fireball_remains_atomic_without_db14_owner(void)
     DM2_V1_SpellCastApplyReceipt a;
     DM2_ChampionRecord champ;
     DM2_V1_SourceTimerQueue queue;
-    const uint8_t fireball[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
+    const uint8_t fireball[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
@@ -623,7 +626,7 @@ static void test_apply_success_potion(void)
     DM2_ChampionRecord champ;
     DM2_LeaderPossession flask;
     DM2_V1_SourceTimerQueue queue;
-    const uint8_t str_potion[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_KU, 0};
+    const uint8_t str_potion[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_KU, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
@@ -651,7 +654,7 @@ static void test_apply_failure_skill(void)
     DM2_V1_SpellCastApplyReceipt a;
     DM2_ChampionRecord champ;
     DM2_V1_SourceTimerQueue queue;
-    const uint8_t fireball[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
+    const uint8_t fireball[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_IR, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
@@ -680,7 +683,7 @@ static void test_apply_failure_flask(void)
     DM2_V1_SpellCastPlayerReceipt r;
     DM2_V1_SpellCastApplyReceipt a;
     DM2_ChampionRecord champ;
-    const uint8_t str_potion[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_KU, 0};
+    const uint8_t str_potion[] = {TEST_POWER_MON, DM2_RUNE_FUL, DM2_RUNE_BRO, DM2_RUNE_KU, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
@@ -706,7 +709,7 @@ static void test_apply_no_queue(void)
     DM2_V1_SpellCastPlayerReceipt r;
     DM2_V1_SpellCastApplyReceipt a;
     DM2_ChampionRecord champ;
-    const uint8_t light[] = {DM2_RUNE_YA, DM2_RUNE_FUL, 0};
+    const uint8_t light[] = {TEST_POWER_MON, DM2_RUNE_FUL, 0};
 
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);

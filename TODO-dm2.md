@@ -19,8 +19,9 @@ establish identical assets.
 
 ## Remaining work after the 2026-12 audit
 
-The rules below were implemented from SKProject source without original
-media. Check each against a real dungeon before claiming parity.
+These rules were implemented from SKProject source. `DONE-dm2.md` lists which
+ones have also run in original DOS saves. No output has been compared with the
+original executable, so none of this establishes parity.
 
 - Creature thinking covers approach, melee, push, steal, thrown items,
   spells, door buttons and door bashing. Still missing from
@@ -30,10 +31,16 @@ media. Check each against a real dungeon before claiming parity.
   0x29-0x2E), wall switches (0x2F-0x31), ladders (0x35-0x3A), transforming
   (0x3B, 0x3C), exploding and summoning (0x3D-0x40), and the
   `DECIDE_NEXT_XACT` handlers 56-91 (`SKWINSPX/src/v4/skcrture.cpp`).
-- Missiles do not cross or act on door tiles, even open ones:
-  `dm2_runtime_missile_is_plain_passage` admits floor, pit and stairs only.
-  Port the `ttDoor` case of `skcore.cpp:12397-12460`, which also lets Zo open
-  doors and spells destroy them.
+- Missiles do not trigger wall actuators or drop items into alcoves
+  (`ATTACK_WALL`), push and pull spells (0x89, 0x8A) move nothing, items that
+  hit a creature do not end up in its possession, multi-tile creatures are hit
+  on their own tile only, and items do not land on static furniture.
+- Party spells against real doors, creatures opening doors, creatures falling
+  into pits, stealing and torch burning have not been run in an original level.
+- The second missile of a paired wall shooter loses w6 >> 12 energy per step
+  as in `SKULLWIN/c_tim_proc.cpp:1810` and SPX v4 `skevent.cpp`.
+  `SKWINDOS/dm2byg.cpp:2841` passes the direction instead. Settle this against
+  the DOS executable.
 - Creature missiles start in a cell chosen without the champions' position
   bits.
 - Extended GDAT spell definitions still use the fixed spell table.

@@ -410,6 +410,46 @@ static void test_cap_not_at_party_door(void)
     printf("  PASS: cap_not_at_party_door\n");
 }
 
+/* skcrture.cpp:4272-4277: one champion, two with byte@9 bit 5, and only
+ * flag 0x08 creatures reach the whole party. The callback gets the thinking
+ * creature's record handle. */
+static int g_attack_calls;
+static uint16_t g_attack_record;
+static int16_t cap_count_attacks(void *ctx, uint16_t record, int16_t hero)
+{
+    (void)ctx; (void)hero;
+    ++g_attack_calls;
+    g_attack_record = record;
+    return 1;
+}
+
+static void test_cap_attack_count(void)
+{
+    static const struct { uint8_t flags, b9; int calls; } rows[] = {
+        {0x00, 0x00, 1}, {0x00, 0x20, 2}, {0x08, 0x00, 2}, {0x18, 0x00, 1}
+    };
+    g_player_at_pos = 0;
+    g_find_hero_result = 0;
+    g_vector_dir = 0;
+    g_rand16_val = 0;
+    for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); ++i) {
+        DM2_V1_CreatureAttacksPartyCallbacks cb = make_cap_cb();
+        DM2_V1_CreatureAttacksPartyState st = make_cap_state();
+        DM2_V1_CreatureAttacksPartyReceipt r;
+        uint8_t ai[36] = {0};
+        ai[0] = rows[i].flags;
+        ai[9] = rows[i].b9;
+        st.ai_spec = ai;
+        st.creature_record = 0x1007;
+        cb.creature_attacks_player = cap_count_attacks;
+        g_attack_calls = 0;
+        dm2_v1_creature_attacks_party_full(&st, &cb, NULL, &r);
+        assert(g_attack_calls == rows[i].calls);
+        assert(g_attack_record == 0x1007);
+    }
+    printf("  PASS: cap_attack_count\n");
+}
+
 static void test_cap_push_heavy(void)
 {
     DM2_V1_CreatureAttacksPartyCallbacks cb = make_cap_cb();
@@ -606,6 +646,7 @@ int main(void)
     test_cap_same_tile_attacks_hero();
     test_cap_no_alive_heroes();
     test_cap_not_at_party_door();
+    test_cap_attack_count();
     test_cap_push_heavy();
     test_cap_push_light_randdir_zero();
     test_cap_direction_mismatch_with_flag();

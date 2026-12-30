@@ -71304,6 +71304,24 @@ set_tests_properties(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media PROPE
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE3_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave3.bak"
     LABELS "tier2;dm2;dos;resume;spell;fireball;creature;real-media;in-memory;strengthened-fixture")
 
+add_executable(test_dm2_v1_dos_creature_attacks_party_real_media
+    tests/test_dm2_v1_dos_creature_attacks_party_real_media.c)
+target_include_directories(test_dm2_v1_dos_creature_attacks_party_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_creature_attacks_party_real_media PRIVATE
+    firestaff_dm2)
+if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(test_dm2_v1_dos_creature_attacks_party_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_creature_attacks_party_real_media
+    COMMAND test_dm2_v1_dos_creature_attacks_party_real_media)
+set_tests_properties(test_dm2_v1_dos_creature_attacks_party_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE0_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave0.dat"
+    LABELS "tier2;dm2;dos;resume;combat;creature;real-media;in-memory")
+
 add_executable(test_dm2_v1_dos_sksave_archive_resume_real_media
     tests/test_dm2_v1_dos_sksave_archive_resume_real_media.c)
 target_include_directories(test_dm2_v1_dos_sksave_archive_resume_real_media PRIVATE

@@ -2013,9 +2013,24 @@ int dm2_v1_skproject_append_record_to(
         int steps = 0;
         int max_steps = 0;
 
-        if (first < 0 || first == (int)DM2_THING_END_MARKER) {
+        if (first < 0) {
             receipt.blocked_invalid_tile = 1;
             goto reject;
+        }
+        /* The source gives up the ground slot with its last record
+         * (skrecord.cpp CUT_RECORD_FROM). Host cuts that keep the slot leave
+         * an end marker in it, so the slot is empty and can be reused. */
+        if (first == (int)DM2_THING_END_MARKER) {
+            if (dm2_v1_dungeon_set_first_thing(d, level, x, y,
+                                               record_to_append) != 0) {
+                receipt.blocked_invalid_tile = 1;
+                goto reject;
+            }
+            receipt.parent_previous_link = DM2_THING_END_MARKER;
+            receipt.parent_new_link = record_to_append;
+            receipt.valid = 1;
+            *out = receipt;
+            return 1;
         }
         for (int type = 0; type < DM2_THING_TYPE_COUNT; ++type)
             max_steps += d->thing_type_counts[type] +

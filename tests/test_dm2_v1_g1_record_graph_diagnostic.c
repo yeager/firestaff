@@ -349,6 +349,35 @@ static int verify_real_wall_shooter(DM2_V1_DungeonData *d)
             if (timer->type == 0x1eu &&
                 (timer->value_b & 0x1fu) == expected_x &&
                 ((timer->value_b >> 5) & 0x1fu) == expected_y) {
+                /* SKULLWIN/c_tim_proc.cpp:1786-1798: the missile travels the
+                 * way the wall faces and starts in one of the quarters next
+                 * to that wall, which is also its place in the tile list. */
+                const int cell = ((uint16_t)timer->value_a >> 14) & 3;
+                int link = dm2_v1_dungeon_get_first_thing(
+                    d, map, expected_x, expected_y);
+                const uint8_t *missile = dm2_v1_record_pool_address(
+                    &pools, timer->value_a);
+                int budget = 0;
+                while (link >= 0 && link != (int)DM2_THING_END_MARKER &&
+                       (uint16_t)link != (uint16_t)timer->value_a &&
+                       budget++ < 64) {
+                    int16_t next;
+                    if (!dm2_v1_record_pool_next_link(&pools, (int16_t)link,
+                                                      &next)) break;
+                    link = (uint16_t)next;
+                }
+                if (!missile ||
+                    (missile[6] | (missile[7] << 8)) !=
+                        queue.source_indices[i] ||
+                    ((timer->value_b >> 10) & 3u) != (unsigned)direction ||
+                    (cell != ((direction + 2) & 3) &&
+                     cell != ((direction + 3) & 3)) ||
+                    (uint16_t)link != (uint16_t)timer->value_a) {
+                    dm2_v1_record_pool_set_free(&pools);
+                    fputs("FAIL: retail shooter missile does not leave its wall\n",
+                          stderr);
+                    return 0;
+                }
                 matched = 1;
                 break;
             }

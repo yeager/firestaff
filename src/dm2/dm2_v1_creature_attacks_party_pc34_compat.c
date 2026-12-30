@@ -86,13 +86,13 @@ int dm2_v1_creature_attacks_party_full(
             return 1;
         }
 
-        /* c_creature.cpp:1105-1123 — determine attack count */
+        /* c_creature.cpp:1105-1123, skcrture.cpp:4272-4277 — determine the
+         * attack count. jz_test8 is true when the tested bit is clear, so
+         * only flag 0x08 creatures (ghosts) strike more than two heroes. */
         int16_t attack_count;
-        if (state->ai_spec && (state->ai_spec[0] & 0x8) != 0) {
-            if (state->ai_spec && (state->ai_spec[9] & 0x20) != 0)
-                attack_count = 1;
-            else
-                attack_count = 2;
+        if (!state->ai_spec || (state->ai_spec[0] & 0x8) == 0) {
+            attack_count = state->ai_spec &&
+                (state->ai_spec[9] & 0x20) != 0 ? 2 : 1;
         } else {
             if (spec_flag == 0)
                 attack_count = state->heros_in_party;
@@ -185,7 +185,7 @@ int dm2_v1_creature_attacks_party_full(
             attacked_any = 1;
             if (cb->creature_attacks_player) {
                 int16_t damage = cb->creature_attacks_player(ctx,
-                    state->spx_word_0e, hero_idx);
+                    state->creature_record, hero_idx);
                 int16_t damage_plus_1 = (int16_t)(damage + 1);
                 if (hero_idx >= 0 && hero_idx < 4) {
                     if (damage_plus_1 > (int16_t)receipt->hero_b_29[hero_idx]) {
@@ -249,33 +249,20 @@ int dm2_v1_creature_attacks_party_full(
         return 1;
     }
 
-    if (cb->get_creature_weight) {
-        int16_t weight = cb->get_creature_weight(ctx, state->creature_record);
-        weight &= 0xFFFF;
-        if (weight > 0x64) {
-            if (cb->rand_full) {
-                int16_t rval = cb->rand_full(ctx);
-                if ((rval & 0xF) != 0) {
-                    receipt->result = 0;
-                    return 1;
-                }
-            }
-        }
-    }
-
-    /* c_creature.cpp:1298-1305 — push party in random direction */
-    if (cb->randdir) {
-        int16_t push_dir = cb->randdir(ctx);
-        if (push_dir == 0) {
-            receipt->result = 0;
-            return 1;
-        }
-        if (cb->push_party) {
-            cb->push_party(ctx, state->party_x, state->party_y,
-                           direction, 0xFE);
-            receipt->pushed = 1;
-            receipt->push_dir = direction;
-        }
+    /* c_creature.cpp:1285-1304, skcrture.cpp:4339-4343: a creature heavier
+     * than 100 pushes unless RAND & 15 is zero; that case and every lighter
+     * creature push three times out of four. */
+    int push = 0;
+    if (cb->get_creature_weight &&
+        (uint16_t)cb->get_creature_weight(ctx, state->creature_record) > 0x64u &&
+        cb->rand_full)
+        push = (cb->rand_full(ctx) & 0xF) != 0;
+    if (!push && cb->randdir)
+        push = cb->randdir(ctx) != 0;
+    if (push && cb->push_party) {
+        cb->push_party(ctx, state->party_x, state->party_y, direction, 0xFE);
+        receipt->pushed = 1;
+        receipt->push_dir = direction;
     }
 
     receipt->result = 0;

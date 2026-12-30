@@ -475,6 +475,8 @@ struct DM2_V1_RuntimeState {
     int16_t source_push_pull_execution_level;
     int16_t source_push_pull_execution_command;
     DM2_V1_PushPullPending source_push_pull_pending;
+    /* World direction + 1 of a creature's push (command 0x26), or 0. */
+    int source_creature_push;
     DM2_V1_WeatherTimerReceipt last_weather_timer_receipt;
     /* DM2-003: DM2-owned source-order timer queue + dispatcher receipt.
      * Every DM2 timer routes through dm2_v1_proceed_timers
@@ -621,6 +623,7 @@ static void dm2_runtime_cancel_pending_on_party_map_change(
         rt->source_push_pull_pending.map != destination_map)
         memset(&rt->source_push_pull_pending, 0,
                sizeof(rt->source_push_pull_pending));
+    if (rt) rt->source_creature_push = 0;
 }
 
 typedef struct {
@@ -6095,7 +6098,7 @@ static int dm2_runtime_spell_create_missile(
     DM2_V1_SourceTimerQueue queue_before;
     uint8_t *raw_before = NULL;
     DM2_V1_SourceTimer timer;
-    int16_t head, record_handle;
+    int16_t head, record_handle, tile_handle;
     int tile_raw;
     uint8_t *record;
     int map, x, y, dir, timer_step, damage, kinetic_energy, effect;
@@ -6167,6 +6170,11 @@ static int dm2_runtime_spell_create_missile(
     record[4] = (uint8_t)damage;
     record[5] = (uint8_t)kinetic_energy;
     dm2_runtime_record_wr16(rt, record + 6, 0u);
+    /* SHOOT_CHAMPION_MISSILE (skchamp.cpp:990-1012): the front quarter on the
+     * champion's own side. */
+    tile_handle = (int16_t)(((uint16_t)record_handle & 0x3fffu) |
+        ((uint16_t)(((((hero->partypos - dir + 1) & 2) >> 1) + dir) & 3)
+         << 14));
     tile_raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
     head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
     /* Mac/Amiga byte-square maps can retain the source object flag while
@@ -6176,19 +6184,19 @@ static int dm2_runtime_spell_create_missile(
      * genuinely unmarked cell takes APPEND_RECORD_TO's empty-tile route. */
     if (head < 0 && (tile_raw < 0 || (tile_raw & 0x10) == 0)) {
         if (dm2_v1_dungeon_insert_first_thing_empty_tile(
-                dungeon, map, x, y, (uint16_t)record_handle) != 0) {
+                dungeon, map, x, y, (uint16_t)tile_handle) != 0) {
             if (out_failure_stage) *out_failure_stage = 6;
             goto missile_cast_rollback;
         }
     } else if (head < 0) {
         if (dm2_v1_dungeon_set_first_thing(
-                dungeon, map, x, y, (uint16_t)record_handle) != 0) {
+                dungeon, map, x, y, (uint16_t)tile_handle) != 0) {
             if (out_failure_stage) *out_failure_stage = 6;
             goto missile_cast_rollback;
         }
     } else {
         if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
-                                               record_handle)) {
+                                               tile_handle)) {
             if (out_failure_stage) *out_failure_stage = 5;
             goto missile_cast_rollback;
         }
@@ -6201,9 +6209,11 @@ static int dm2_runtime_spell_create_missile(
     memset(&timer, 0, sizeof(timer));
     timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
         ((rt->tick_count + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
-    timer.type = 0x1eu;
+    /* SHOOT_ITEM queues the 0x1d launch step, which skips the collision pass
+     * on the caster's own tile. */
+    timer.type = 0x1du;
     timer.actor = 0u;
-    timer.value_a = record_handle;
+    timer.value_a = tile_handle;
     timer.value_b = (int16_t)((x & 0x1f) | ((y & 0x1f) << 5) |
                               ((dir & 3) << 10) | ((timer_step & 0xf) << 12));
     if (!dm2_runtime_publish_missile_timer(rt, dungeon, record,
@@ -7267,6 +7277,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
      * previous party/map, even when it reuses this runtime instance. */
     memset(&rt->source_push_pull_pending, 0,
            sizeof(rt->source_push_pull_pending));
+    rt->source_creature_push = 0;
     rt->source_party = candidate->party;
     memcpy(rt->source_pending_hero_damage, candidate->source_pending_hero_damage,
            sizeof(rt->source_pending_hero_damage));
@@ -9755,6 +9766,9 @@ static int dm2_runtime_source_path_passable(
 static int dm2_runtime_attack_door(DM2_V1_RuntimeState *rt,
                                    DM2_V1_DungeonData *dungeon, int map,
                                    int x, int y, int power);
+static int dm2_runtime_ccm_find_possession(
+    DM2_RuntimeCcmGoalContext *goal, uint16_t creature_type,
+    uint8_t capability, uint16_t *out_item);
 
 /* Which of the AIDefinition word@16 methods can get this creature past the
  * door at (x, y).  _19f0_0d10 with ww 0 (skcrture.cpp:6658-6922), limited to
@@ -10026,17 +10040,34 @@ static int16_t dm2_runtime_ccm_find_hero_at(void *context,
 {
     DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
     DM2_V1_GameState *game;
+    uint8_t order[4];
+    int dir;
     if (!goal || !goal->runtime || !goal->runtime->source_party_valid ||
         filter != 0xff)
         return -1;
     game = goal->runtime->boot && goal->runtime->boot->dm2_state
         ? (DM2_V1_GameState *)goal->runtime->boot->dm2_state : NULL;
-    if (!game || x != (uint16_t)game->party_x || y != (uint16_t)game->party_y)
+    if (!game || abs((int16_t)x - game->party_x) +
+                 abs((int16_t)y - game->party_y) > 1)
         return -1;
-    for (int i = 0; i < goal->runtime->source_party.heros_in_party &&
-                    i < DM2_MAX_HEROES; ++i) {
-        if (goal->runtime->source_party.hero[i].curHP > 0)
-            return (int16_t)i;
+    /* _2c1d_028c with 0xff (skcore.cpp) asks _075f_1bc2 for the four party
+     * positions seen from (x, y): the near pair and then the far pair of
+     * _4976_00dc, each swapped by its own RAND01. */
+    dir = dm2_runtime_ccm_vector_dir(context, (int16_t)game->party_x,
+                                     (int16_t)game->party_y, (int16_t)x,
+                                     (int16_t)y);
+    for (int i = 0; i < 4; ++i) order[i] = (uint8_t)((dir + i) & 3);
+    for (int i = 0; i < 4; i += 2) {
+        if (dm2_runtime_ccm_randbit(context)) {
+            const uint8_t swap = order[i];
+            order[i] = order[i + 1];
+            order[i + 1] = swap;
+        }
+    }
+    for (int i = 0; i < 4; ++i) {
+        const int16_t hero = dm2_runtime_ccm_get_player_at_position(
+            context, order[i]);
+        if (hero >= 0) return hero;
     }
     return -1;
 }
@@ -10487,6 +10518,31 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
         ? receipt.damage_dealt : 0;
 }
 
+static int16_t dm2_runtime_ccm_creature_weight(void *context, uint16_t record)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    const DM2_AIDefinition *spec = NULL;
+    const uint8_t *data = goal && goal->runtime
+        ? dm2_v1_record_pool_address(&goal->runtime->record_pools,
+                                     (int16_t)record) : NULL;
+    return data && dm2_v1_creature_ai_spec_def((int)data[4], &spec) && spec
+        ? (int16_t)spec->Weight : 0;
+}
+
+/* _12b4_0d75 (skcrture.cpp:1493-1555) moves the party with PERFORM_MOVE. The
+ * creature is still thinking here, so the step waits for the end of the timer
+ * pass of the same tick. */
+static void dm2_runtime_ccm_push_party(void *context, int16_t x, int16_t y,
+                                       int16_t direction, int force)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    (void)x;
+    (void)y;
+    (void)force;
+    if (goal && goal->runtime)
+        goal->runtime->source_creature_push = (direction & 3) + 1;
+}
+
 static int32_t dm2_runtime_ccm_attack_party(
     DM2_RuntimeCcmGoalContext *goal, uint8_t *slot, uint8_t command,
     uint16_t creature_type)
@@ -10497,7 +10553,6 @@ static int32_t dm2_runtime_ccm_attack_party(
     DM2_V1_CreatureAttacksPartyState state;
     DM2_V1_CreatureAttacksPartyCallbacks callbacks;
     DM2_V1_CreatureAttacksPartyReceipt receipt;
-    int distance;
     if (!goal || !slot || !goal->runtime ||
         (command != 0x08u && command != 0x26u) ||
         !goal->runtime->source_party_valid || !goal->runtime->boot ||
@@ -10508,8 +10563,8 @@ static int32_t dm2_runtime_ccm_attack_party(
     record = dm2_v1_record_pool_address(&goal->runtime->record_pools,
                                         goal->record_handle);
     if (!dungeon || !record || goal->map != game->current_level) return 1;
-    distance = abs(goal->x - game->party_x) + abs(goal->y - game->party_y);
-    if (!dm2_v1_creature_attacks_party((int)creature_type, distance)) return 1;
+    if (abs(goal->x - game->party_x) + abs(goal->y - game->party_y) > 1)
+        return 1;
     /* SKW_CREATURE_ATTACKS_PARTY sets longv1d26a4 on the close-attack path. */
     goal->runtime->source_experience_window_tick =
         (uint32_t)goal->runtime->tick_count;
@@ -10545,10 +10600,21 @@ static int32_t dm2_runtime_ccm_attack_party(
     callbacks.get_player_at_position = dm2_runtime_ccm_get_player_at_position;
     callbacks.find_hero_at = dm2_runtime_ccm_find_hero_at;
     callbacks.creature_attacks_player = dm2_runtime_ccm_creature_attacks_player;
+    callbacks.get_creature_weight = dm2_runtime_ccm_creature_weight;
+    callbacks.push_party = dm2_runtime_ccm_push_party;
     memset(&receipt, 0, sizeof(receipt));
     if (!dm2_v1_creature_attacks_party_full(&state, &callbacks, goal,
                                             &receipt) || receipt.fail_closed)
         return 1;
+    if (slot[0x1c] == 4u && receipt.attacked)
+        slot[0x1c] = receipt.creature_b_1c;
+    /* skcrture.cpp:4317-4321: remember the hardest blow and its side. */
+    for (int i = 0; i < DM2_MAX_HEROES; ++i) {
+        DM2_V1_Hero *hero = &goal->runtime->source_party.hero[i];
+        if (receipt.hero_b_29[i] <= (uint8_t)hero->b_29) continue;
+        hero->b_29 = (int8_t)receipt.hero_b_29[i];
+        hero->b_28 = (int8_t)receipt.hero_b_28[i];
+    }
     /* CREATURE_ATTACKS_PARTY returns 0 for an executed attack and 1 when the
      * party is out of reach (skcrture.cpp:4238-4346). PROCEED_CCM ORs the value into the
      * sequence control byte, so it must not be inverted. */
@@ -10617,7 +10683,7 @@ static int dm2_runtime_ccm_select_attack(DM2_RuntimeCcmGoalContext *goal,
     const uint8_t *record = dm2_v1_record_pool_address(&rt->record_pools,
                                                        goal->record_handle);
     int distance, dir, side, position, since, window, bits;
-    uint16_t attacks, pick;
+    uint16_t attacks, pick, ammunition;
 
     if (!game || !record || goal->map != game->current_level ||
         !dm2_v1_creature_ai_spec_def((int)creature_type, &ai) || !ai ||
@@ -10626,6 +10692,12 @@ static int dm2_runtime_ccm_select_attack(DM2_RuntimeCcmGoalContext *goal,
     if (goal->x != game->party_x && goal->y != game->party_y) return 0;
     distance = abs(goal->x - game->party_x) + abs(goal->y - game->party_y);
     attacks = ai->AttacksSpells;
+    /* PROCEED_XACT_75 (skcrture.cpp:3107-3110) offers the throw only to a
+     * creature that carries something to throw.  Its strategy rows
+     * (KSK37FC.h, mask 0x0FF8) name GDAT item mask 3. */
+    if ((attacks & 8u) != 0u && dm2_runtime_ccm_find_possession(
+            goal, creature_type, 3u, &ammunition) != 1)
+        attacks &= (uint16_t)~8u;
     if (distance > 1) attacks &= 0x0ff8u;
     if (distance == 0 || attacks == 0u || (ai->w20 >> 12) < distance)
         return 0;
@@ -10690,7 +10762,10 @@ static int dm2_runtime_ccm_select_attack(DM2_RuntimeCcmGoalContext *goal,
         slot[0x1a] = DM2_CCM_STEAL_FROM_CHAMPION;
         slot[0x1e] = 0x0bu;
         return 1;
-    case 0x0008u: slot[0x1a] = side ? 0x0fu : 0x0eu; return 1;
+    case 0x0008u:
+        slot[0x1a] = side ? 0x0fu : 0x0eu;
+        slot[0x1e] = 3u;
+        return 1;
     case 0x0010u: slot[0x1e] = 0x80u; break; /* fireball */
     case 0x0020u: slot[0x1e] = 0x83u; break; /* dispell */
     case 0x0040u: slot[0x1e] = 0x82u; break; /* lightning */
@@ -13788,6 +13863,36 @@ static void dm2_runtime_finish_actuator_event(
     if (event->the_end_triggered != 0) rt->source_game_ended = 1;
 }
 
+/* The dungeon image keeps a copy of every record that has a slot in it.
+ * Copy the live records of one tile list there after an owner that only knows
+ * the pools has changed them. */
+static void dm2_runtime_copy_tile_chain_to_image(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    int map, int x, int y)
+{
+    int16_t cursor, next;
+    int budget = 4096;
+    if (map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map])
+        return;
+    cursor = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    while (cursor != DM2_V1_RECORD_HANDLE_END &&
+           cursor != DM2_V1_RECORD_HANDLE_NULL && budget-- > 0) {
+        const int pool = dm2_v1_record_handle_pool(cursor);
+        const uint8_t *record =
+            dm2_v1_record_pool_address(&rt->record_pools, cursor);
+        int size = 0;
+        uint8_t *image = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)cursor, NULL, NULL, &size);
+        if (!record) return;
+        if (image && size == rt->record_pools.pools[pool].record_size)
+            memcpy(image, record, (size_t)size);
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, cursor, &next))
+            return;
+        cursor = next;
+    }
+}
+
 static int dm2_runtime_actuate_wall_mecha_timer(
     void *user, const DM2_V1_SourceTimer *timer,
     uint16_t source_index __attribute__((unused)),
@@ -13920,6 +14025,17 @@ static int dm2_runtime_actuate_wall_mecha_timer(
     if (!event.valid || event.fail_closed != 0 ||
         creature_killer_ctx.failed || generator_ctx.failed) {
         goto wall_mecha_reject;
+    }
+    if (event.shooter_invoked) {
+        /* c_tim_proc.cpp:1783-1810 puts the missiles on the tile in front. */
+        static const int shot_dx[4] = {0, 1, 0, -1};
+        static const int shot_dy[4] = {-1, 0, 1, 0};
+        DM2_V1_DungeonData *dungeon =
+            (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+        dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
+        dm2_runtime_copy_tile_chain_to_image(
+            rt, dungeon, map, x + shot_dx[direction & 3],
+            y + shot_dy[direction & 3]);
     }
     dm2_runtime_finish_actuator_event(rt, map, x, y, &event);
     if (event.ornate_light_check_requested && game &&
@@ -15452,8 +15568,8 @@ static int dm2_runtime_process_cloud_timer(
     cloud_word = (uint16_t)pool_record[2] |
         ((uint16_t)pool_record[3] << 8);
     cloud_type = (uint8_t)(cloud_word & 0x7fu);
-    if ((cloud_type >= 8u && cloud_type != 0x0eu &&
-         cloud_type != 0x28u &&
+    /* c_cloud.cpp:595-745: subtypes 8..0x27 do no damage and are cut. */
+    if ((cloud_type > 0x28u &&
          cloud_type != 0x64u && cloud_type != 0x65u))
         goto cloud_runtime_reject;
     /* A newly allocated DB15 pool slot can reuse an index still mapped by
@@ -15749,7 +15865,8 @@ static int dm2_runtime_process_cloud_timer(
         }
     }
 
-    if ((cloud_word & 0x7fu) == 0x65u || cloud_type == 0x0eu) {
+    if ((cloud_word & 0x7fu) == 0x65u ||
+        (cloud_type >= 8u && cloud_type < 0x28u)) {
         cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, map, x, y);
         for (steps = 0; cursor >= 0 &&
@@ -16615,17 +16732,25 @@ static int dm2_runtime_missile_is_plain_passage(
     int raw;
     int tile_type;
 
-    if (!dungeon || !dm2_v1_dungeon_c_map_is_tile_passage(
-            dungeon, map, x, y))
+    if (!dungeon || x < 0 || y < 0 || map < 0 ||
+        map >= dungeon->level_count || x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map])
         return 0;
     raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
     if (raw < 0) return 0;
-    /* SKWIN DME.h:877-885: only FLOOR/PIT/STAIRS are admitted here.
-     * DOOR, TELEPORTER, TRICK_WALL and MAP_EXIT each enter a different
-     * c_move/c_moverec owner and must not be treated as a plain step. */
+    if (dungeon->square_bytes != 1 &&
+        !dm2_v1_dungeon_c_map_is_tile_passage(dungeon, map, x, y))
+        return 0;
+    /* sktimprc.cpp:595-660: a missile enters any door tile, open or not, and
+     * the door is checked when it crosses the middle of that tile. An open
+     * teleporter and MAP_EXIT have their own owners. */
     tile_type = dungeon->square_bytes == 1
         ? (((unsigned int)raw >> 5) & 0x7)
         : (raw & 0x1f);
+    if (dungeon->square_bytes == 1 &&
+        (tile_type == 4 || (tile_type == 6 && (raw & 5) != 0) ||
+         (tile_type == 5 && (raw & 8) == 0)))
+        return 1;
     return tile_type >= 1 && tile_type <= 3;
 }
 
@@ -17084,6 +17209,366 @@ static int dm2_runtime_find_creature_tile(
  * creature outcomes remain fail-closed; all mutations are rolled back if the
  * continuation timer cannot be queued.
  */
+/* One creature hit through ATTACK_CREATURE(0x200d, 100, amount), with the
+ * think timer the source leaves running.  Returns 0 when the AI owner is
+ * unknown and the caller must roll back. */
+static int dm2_runtime_missile_attack_creature(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map,
+    int16_t creature, int x, int y, int amount,
+    DM2_V1_CaiiAttackReceipt *attack, int *completed)
+{
+    memset(attack, 0, sizeof(*attack));
+    *completed = 1;
+    if (amount <= 0) return 1;
+    *completed = dm2_v1_caii_attack_creature(
+        &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
+        &rt->session_rng, map, (unsigned long)rt->tick_count, creature,
+        x, y, x, y, 0x200du, 100, amount, attack);
+    return *completed || !attack->ai_flags_unknown;
+}
+
+static void dm2_runtime_missile_reschedule_creature(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map,
+    int16_t creature, DM2_V1_CaiiAttackReceipt *attack)
+{
+    DM2_V1_CreatureScheduleReceipt schedule;
+    int x = -1, y = -1;
+    if (!attack->hp_applied || attack->rescheduled) return;
+    memset(&schedule, 0, sizeof(schedule));
+    if (dm2_runtime_find_creature_tile(&rt->record_pools, dungeon, map,
+                                       creature, &x, &y) &&
+        dm2_v1_caii_schedule_creature_at(
+            &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue, map,
+            (unsigned long)rt->tick_count, x, y, &schedule) &&
+        schedule.valid)
+        attack->rescheduled = 1;
+}
+
+/* PROJECTILE_GET_IMPACT_ATTACK for a live DB14. */
+static int dm2_runtime_missile_impact(
+    DM2_V1_RuntimeState *rt, const uint8_t *record, int energy_step,
+    DM2_V1_ImpactAttackReceipt *impact)
+{
+    DM2_V1_ImpactAttackRequest request;
+    memset(&request, 0, sizeof(request));
+    memset(impact, 0, sizeof(*impact));
+    request.recordLink = dm2_runtime_missile_rd16(&rt->record_pools,
+                                                  record + 2);
+    request.dbType = (request.recordLink & 0x3c00) >> 10;
+    request.missileEnergyRemaining = record[4];
+    request.missileEnergyRemaining2 = record[5];
+    request.missilePowerNibble = energy_step;
+    request.queryWord = dm2_runtime_projectile_query_word;
+    request.queryWeight = dm2_runtime_projectile_query_weight;
+    request.randMask = dm2_runtime_projectile_rand_mask;
+    request.userdata = rt;
+    return dm2_v1_DM2_move_075f_06bd_projectile_get_impact_attack(
+               &request, impact) && impact->valid;
+}
+
+/* CREATE_CLOUD (SKULLWIN/c_cloud.cpp:127-505) for the spells and bombs a
+ * missile carries.  Fireball and lightning strike the cell at once; the
+ * other clouds act when their 0x19 timer runs.  The caller owns rollback.
+ * cell is the quarter, or 0xff for the centre. */
+static int dm2_runtime_missile_cloud(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
+    int y, uint16_t effect, int strength, int cell)
+{
+    const int party_here = map == rt->dungeon_level &&
+        x == dm2_v1_runtime_get_party_x() && y == dm2_v1_runtime_get_party_y();
+    DM2_V1_SourceTimer timer;
+    int16_t handle, head;
+    uint8_t *record;
+
+    handle = dm2_v1_record_pool_alloc_new_record(&rt->record_pools, 15u);
+    if (handle < 0) return 1; /* the source gives up without a cloud */
+    record = dm2_v1_record_pool_address_mut(&rt->record_pools, handle);
+    if (!record || rt->record_pools.pools[15].record_size < 4) return 0;
+    record[0] = 0xfeu;
+    record[1] = 0xffu;
+    record[2] = (uint8_t)((effect & 0x7fu) | (cell == 0xff ? 0x80u : 0u));
+    record[3] = (uint8_t)strength;
+    if (cell != 0xff)
+        handle = (int16_t)(((uint16_t)handle & 0x3fffu) |
+                           ((uint16_t)(cell & 3) << 14));
+    head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (head == DM2_V1_RECORD_HANDLE_NULL) {
+        if (dm2_v1_dungeon_insert_first_thing_empty_tile(
+                dungeon, map, x, y, (uint16_t)handle) != 0)
+            return 0;
+    } else if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
+                                                  handle) ||
+               dm2_v1_dungeon_set_first_thing(dungeon, map, x, y,
+                                              (uint16_t)head) != 0) {
+        return 0;
+    }
+    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
+    if (rt->sound_queue_ready) {
+        DM2_V1_SoundQueueEnv env = rt->sound_env;
+        DM2_V1_SoundQueueReceipt sound;
+        int volume = strength / 2 + 0x80;
+        if (party_here || volume > 0xff) volume = 0xff;
+        env.current_map = (int16_t)map;
+        env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
+        env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
+        env.facing = (uint16_t)rt->view_dir;
+        env.gametick = (int32_t)rt->tick_count;
+        memset(&sound, 0, sizeof(sound));
+        (void)dm2_v1_sound_queue_noise_gen2(
+            &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe,
+            (int8_t)(effect & 0x7fu), (int16_t)x, (int16_t)y, 1, 0x6c,
+            (int16_t)volume, &env, &sound);
+    }
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
+        (((uint32_t)rt->tick_count + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+    timer.type = DM2_V1_TIMER_PROCESS_CLOUD;
+    timer.value_a = (int16_t)((x & 0xff) | ((y & 0xff) << 8));
+    timer.value_b = handle;
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL,
+                                              NULL) != DM2_V1_SOURCE_TIMER_OK)
+        return 0;
+
+    if (effect == 0xff80u || effect == 0xff82u) {
+        int blast = strength / 2 + 1;
+        int16_t creature;
+        blast += dm2_v1_drops_rand16(&rt->session_rng, (uint16_t)blast) + 1;
+        if (effect == 0xff82u) blast >>= 1;
+        if (blast > 0 && party_here && rt->source_party_valid) {
+            DM2_V1_HeroAttackPartyCallbacks party;
+            memset(&party, 0, sizeof(party));
+            party.hero_count = rt->source_party.heros_in_party;
+            party.wound_player = dm2_runtime_cloud_wound_party;
+            party.rand16 = dm2_runtime_cloud_rand16;
+            party.max16 = dm2_runtime_cloud_max16_ctx;
+            (void)dm2_v1_hero_attack_party((int16_t)blast, 0x3f, 1, &party,
+                                           rt);
+        }
+        creature = dm2_v1_get_creature_at(&rt->record_pools, dungeon, map,
+                                          x, y);
+        if (blast > 0 && creature != DM2_V1_RECORD_HANDLE_NULL &&
+            rt->caii_ready && rt->caii.valid && rt->caii.slots) {
+            const uint8_t *data = dm2_v1_record_pool_address(
+                &rt->record_pools, creature);
+            const DM2_AIDefinition *ai = NULL;
+            DM2_V1_CaiiAttackReceipt attack;
+            int resist, completed;
+            if (!data || !dm2_v1_creature_ai_spec_def((int)data[4], &ai) ||
+                !ai)
+                return 0;
+            if ((ai->w24 & 0x1000u) != 0u && effect != 0xff80u) {
+                blast >>= 2;
+                if (blast < 1) blast = 1;
+            }
+            resist = (ai->w24 >> 4) & 0xf;
+            if (resist != 0xf) {
+                if ((ai->w0AIFlags & 0x20u) != 0u) blast >>= 2;
+                blast -= dm2_v1_drops_rand16(&rt->session_rng,
+                                             (uint16_t)(2 * resist + 1));
+                if (!dm2_runtime_missile_attack_creature(
+                        rt, dungeon, map, creature, x, y, blast, &attack,
+                        &completed))
+                    return 0;
+                dm2_runtime_missile_reschedule_creature(rt, dungeon, map,
+                                                        creature, &attack);
+            }
+        }
+    } else if (effect == 0xff84u || effect == 0xff8du) {
+        const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+        const int16_t link = (int16_t)dm2_v1_dungeon_get_first_thing(
+            dungeon, map, x, y);
+        const uint8_t *door;
+        if (raw >= 0 && ((raw >> 5) & 7) == 4 && (raw & 7) != 5 &&
+            dm2_v1_record_handle_pool(link) == 0 &&
+            (door = dm2_v1_record_pool_address(&rt->record_pools, link))) {
+            const uint16_t word = dm2_runtime_missile_rd16(
+                &rt->record_pools, door + 2);
+            DM2_V1_InvokeMessageReceipt message;
+            /* Door bit 6 is the button, bit 13 lets Zo work without one. */
+            if ((word & 0x2040u) != 0u)
+                (void)dm2_v1_invoke_message(
+                    &rt->timer_queue, map, x, y, 0,
+                    effect == 0xff84u ? 2 : 0, (uint32_t)rt->tick_count + 1u,
+                    &message);
+        }
+    }
+    return 1;
+}
+
+/* The tail of 075f_0af9 (skmove.cpp:1857-1955) and DELETE_MISSILE_RECORD: a
+ * spell or bomb becomes a cloud on (hit_x, hit_y) unless it merely ran out of
+ * energy, any other object lands there, and the DB14 record is freed.  The
+ * caller owns rollback. */
+static int dm2_runtime_missile_finish(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
+    int y, int16_t missile, int hit_x, int hit_y, int cell, int explode)
+{
+    uint8_t *record = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                     missile);
+    uint8_t *raw;
+    uint16_t object;
+    int kind, strength;
+    if (!record) return 0;
+    object = dm2_runtime_missile_rd16(&rt->record_pools, record + 2);
+    strength = record[4];
+    kind = (object >> 10) & 0xf;
+    if (!dm2_runtime_missile_move_pool_between_tiles(
+            &rt->record_pools, dungeon, map, x, y, map, x, y, missile,
+            missile))
+        return 0;
+    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
+    if (kind == 8 && explode) {
+        uint8_t *potion = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                         (int16_t)object);
+        const uint16_t word = potion
+            ? dm2_runtime_missile_rd16(&rt->record_pools, potion + 2) : 0u;
+        const int type = (word >> 8) & 0x7f;
+        if (potion && (type == 0x03 || type == 0x13)) {
+            strength = word & 0xff;
+            dm2_runtime_missile_wr16(&rt->record_pools, potion, 0xffffu);
+            object = type == 0x03 ? 0xff87u : 0xff80u;
+            kind = 15;
+        }
+    }
+    if (kind == 15) {
+        if (object == 0xff86u) strength >>= 2;
+        if (object == 0xff82u) strength >>= 1;
+        if (explode && object != 0xff81u &&
+            (strength != 0 || (object != 0xff86u && object != 0xff82u)) &&
+            !dm2_runtime_missile_cloud(
+                rt, dungeon, map, hit_x, hit_y, object, strength,
+                object == 0xff87u || object == 0xff84u || object == 0xff8du
+                    ? 0xff : cell))
+            return 0;
+    } else {
+        DM2_V1_MoveRecordToReceipt move;
+        memset(&move, 0, sizeof(move));
+        if (!dm2_v1_move_record_to(
+                &rt->record_pools, dungeon, &rt->timer_queue,
+                (int16_t)((object & 0x3fffu) |
+                          ((uint16_t)(cell & 3) << 14)),
+                -2, 0, (int16_t)hit_x, (int16_t)hit_y, (int16_t)(cell & 3),
+                map, (uint32_t)rt->tick_count, &move) ||
+            !move.valid || move.fail_closed)
+            return 0;
+    }
+    record = dm2_v1_record_pool_address_mut(&rt->record_pools, missile);
+    if (!record) return 0;
+    record[0] = 0xffu;
+    record[1] = 0xffu;
+    raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)missile, NULL, NULL, NULL);
+    if (raw) {
+        raw[0] = 0xffu;
+        raw[1] = 0xffu;
+    }
+    return 1;
+}
+
+/* The party case of 075f_0af9 (skmove.cpp:1396-1462).  Returns 0 when no
+ * living champion stands in the missile's quarter. */
+static int dm2_runtime_missile_hit_champion(
+    DM2_V1_RuntimeState *rt, const uint8_t *record, int energy_step,
+    int cell, int direction)
+{
+    DM2_RuntimeCcmGoalContext goal;
+    DM2_V1_ImpactAttackReceipt impact;
+    int hero, type, poison;
+    memset(&goal, 0, sizeof(goal));
+    goal.runtime = rt;
+    hero = dm2_runtime_ccm_get_player_at_position(&goal, (uint8_t)cell);
+    if (hero < 0) return 0;
+    if (!dm2_runtime_missile_impact(rt, record, energy_step, &impact) ||
+        impact.impactAttack <= 0)
+        return 1;
+    poison = impact.poisonAttackDamage;
+    if (dm2_runtime_missile_rd16(&rt->record_pools, record + 2) == 0xff86u)
+        poison *= 2;
+    type = impact.attackType;
+    /* The source compares with direction + 2 before masking, so only the
+     * first two directions can match. */
+    if ((rt->source_party.hero[hero].absdir & 3) == direction + 2)
+        type |= 0x8000;
+    if (dm2_runtime_apply_source_wound(rt, hero, (int16_t)impact.impactAttack,
+                                       12u, (int16_t)(uint16_t)type) != 0 &&
+        poison != 0 && dm2_v1_drops_rand16(&rt->session_rng, 8u) != 0u)
+        dm2_runtime_ccm_poison(&goal, (int16_t)hero, (int16_t)poison);
+    return 1;
+}
+
+/* The door case of 075f_0af9 (skmove.cpp:1537-1620), reached while a missile
+ * crosses the middle of a door tile.  Returns 0 when it flies on. */
+static int dm2_runtime_missile_hit_door(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
+    int y, const uint8_t *record, int energy_step)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
+    const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    const int16_t link = (int16_t)dm2_v1_dungeon_get_first_thing(
+        dungeon, map, x, y);
+    const uint16_t object = dm2_runtime_missile_rd16(&rt->record_pools,
+                                                     record + 2);
+    const uint8_t *door;
+    DM2_V1_SkprojectRebirthAltarReceipt altar;
+    DM2_V1_GdatWordQueryReceipt opening;
+    DM2_V1_ImpactAttackReceipt impact;
+    int power;
+    if (raw < 0 || ((raw >> 5) & 7) != 4) return 0;
+    if ((raw & 7) != 5 && (object == 0xff84u || object == 0xff8du)) return 1;
+    if ((raw & 7) == 5 || (raw & 7) <= 1) return 0;
+    if (dm2_v1_record_handle_pool(link) != 0 || !loader ||
+        !(door = dm2_v1_record_pool_address(&rt->record_pools, link)))
+        return 1;
+    memset(&altar, 0, sizeof(altar));
+    memset(&opening, 0, sizeof(opening));
+    (void)dm2_v1_skproject_is_rebirth_altar(
+        door[2], dungeon->map_header_byte2[map],
+        dungeon->map_header_byte3[map], dungeon->map_header_word_e[map],
+        &altar);
+    /* GDAT door word 0x10 marks a grating; QUERY_0CEE_3275 reads it. */
+    if (altar.valid && dm2_v1_query_0cee_3275_receipt(
+            loader, altar.altar_value & 0xff, &opening) && opening.value != 0) {
+        if (((object >> 10) & 0xf) == 15) {
+            if (object >= 0xff83u) return 0;
+        } else {
+            const int roll = dm2_runtime_projectile_rand_mask(0x7f, rt);
+            if (record[5] > roll &&
+                (dm2_runtime_projectile_query_word(object, 0, rt) & 2) != 0)
+                return 0;
+        }
+    }
+    if (!dm2_runtime_missile_impact(rt, record, energy_step, &impact))
+        return 1;
+    power = impact.impactAttack + 1;
+    power += dm2_v1_drops_rand16(&rt->session_rng, (uint16_t)power);
+    (void)dm2_runtime_attack_door(rt, dungeon, map, x, y, power);
+    return 1;
+}
+
+static int dm2_runtime_missile_blocked_ahead(
+    const DM2_V1_DungeonData *dungeon, int map, int x, int y, int dir)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    const int nx = x + dx[dir & 3];
+    const int ny = y + dy[dir & 3];
+    int here, raw;
+    /* sktimprc.cpp:595-660: walls, closed trick walls, and a second stair
+     * tile straight after a stair stop a missile. */
+    if (dungeon->square_bytes != 1) return 0;
+    if (nx < 0 || ny < 0 || nx >= dungeon->level_widths[map] ||
+        ny >= dungeon->level_heights[map]) return 1;
+    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, nx, ny);
+    here = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    if (raw < 0) return 1;
+    switch ((raw >> 5) & 7) {
+    case 0: return 1;
+    case 3: return here >= 0 && ((here >> 5) & 7) == 3;
+    case 6: return (raw & 5) == 0;
+    default: return 0;
+    }
+}
+
 /* DM2_STEP_MISSILE stores the slot returned by DM2_QUEUE_TIMER in
  * DB14 word 6 (SKULLWIN/c_tim_proc.cpp:895-899). Other source work can
  * allocate a timer after the old one is deleted, so the slot may change. */
@@ -17133,6 +17618,8 @@ static int dm2_runtime_step_missile_timer(
     int move_dir;
     int record_direction;
     int reflector_ahead = 0;
+    int front_quarter;
+    int obstacle = 0; /* 1 champion, 2 door, 3 wall */
     int next_x, next_y;
     int cloned = 0;
     int caii_cloned = 0;
@@ -17169,8 +17656,11 @@ static int dm2_runtime_step_missile_timer(
      * timer direction before any teleporter adjustment below. */
     move_dir = (int)((packed_b >> 10) & 0x3u);
     record_direction = (int)(((uint16_t)missile >> 14) & 0x3u);
-    if (record_direction == move_dir ||
-        record_direction == ((move_dir + 1) & 3)) {
+    /* sktimprc.cpp:566-590: only a missile in one of the two quarters facing
+     * its travel direction leaves the tile; otherwise it crosses the tile. */
+    front_quarter = record_direction == move_dir ||
+        record_direction == ((move_dir + 1) & 3);
+    if (front_quarter) {
         static const int missile_dx[4] = {0, 1, 0, -1};
         static const int missile_dy[4] = {-1, 0, 1, 0};
         int probe_x = x + missile_dx[move_dir];
@@ -17191,6 +17681,61 @@ static int dm2_runtime_step_missile_timer(
             source_index)) {
         goto missile_reject;
     }
+    if (timer->type == 0x1eu && map == rt->dungeon_level &&
+        x == dm2_v1_runtime_get_party_x() &&
+        y == dm2_v1_runtime_get_party_y()) {
+        DM2_RuntimeCcmGoalContext goal;
+        memset(&goal, 0, sizeof(goal));
+        goal.runtime = rt;
+        if (dm2_runtime_ccm_get_player_at_position(
+                &goal, (uint8_t)record_direction) >= 0)
+            obstacle = 1;
+    }
+    if (!obstacle && front_quarter && !reflector_ahead &&
+        dm2_runtime_missile_blocked_ahead(dungeon, map, x, y, move_dir))
+        obstacle = 3;
+    if (!obstacle && !front_quarter && dungeon->square_bytes == 1 &&
+        ((dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) >> 5) & 7) == 4)
+        obstacle = 2;
+    if (obstacle) {
+        DM2_V1_DropRng rng_before = rt->session_rng;
+        const int cell = record_direction;
+        int hit = 1;
+        if (!dm2_v1_record_pool_set_clone(&pool_backup, &rt->record_pools))
+            goto missile_reject;
+        cloned = 1;
+        queue_backup = rt->timer_queue;
+        if (!dungeon->raw_data || dungeon->raw_size <= 0 ||
+            !(raw_backup = (uint8_t *)malloc((size_t)dungeon->raw_size)))
+            goto missile_rollback;
+        memcpy(raw_backup, dungeon->raw_data, (size_t)dungeon->raw_size);
+        if (rt->caii_ready && rt->caii.slots && rt->caii.capacity > 0) {
+            caii_backup_bytes = rt->caii.capacity * DM2_V1_CAII_SLOT_SIZE;
+            caii_backup = (uint8_t *)malloc((size_t)caii_backup_bytes);
+            if (!caii_backup) goto missile_rollback;
+            memcpy(caii_backup, rt->caii.slots, (size_t)caii_backup_bytes);
+            caii_cloned = 1;
+        }
+        rng_backup = rng_before;
+        rng_cloned = 1;
+        if (obstacle == 1)
+            hit = dm2_runtime_missile_hit_champion(
+                rt, record, (int)energy_step, cell, move_dir);
+        else if (obstacle == 2)
+            hit = dm2_runtime_missile_hit_door(
+                rt, dungeon, map, x, y, record, (int)energy_step);
+        if (hit && !dm2_runtime_missile_finish(
+                rt, dungeon, map, x, y, missile, x, y, cell, 1))
+            goto missile_rollback;
+        dm2_v1_record_pool_set_free(&pool_backup);
+        memset(&pool_backup, 0, sizeof(pool_backup));
+        free(raw_backup);
+        free(caii_backup);
+        if (hit) return 1;
+        raw_backup = NULL;
+        caii_backup = NULL;
+        cloned = caii_cloned = rng_cloned = 0;
+    }
     /* SKWINDOS/dm2bye.cpp:3652-3695: a new 0x1D missile skips its
      * launch-cell collision pass; its first movement still runs below. */
     creature = timer->type == 0x1du ? DM2_V1_RECORD_HANDLE_NULL :
@@ -17201,7 +17746,7 @@ static int dm2_runtime_step_missile_timer(
      * enter the same ATTACK_CREATURE owner when the next cell contains a
      * DB4 creature. */
     if (creature == DM2_V1_RECORD_HANDLE_NULL && timer->type != 0x1du &&
-        !reflector_ahead) {
+        front_quarter && !reflector_ahead) {
         static const int missile_dx[4] = { 0, 1, 0, -1 };
         static const int missile_dy[4] = { -1, 0, 1, 0 };
         int next_dir = (int)((packed_b >> 10) & 0x3u);
@@ -17231,7 +17776,20 @@ static int dm2_runtime_step_missile_timer(
         if (!creature_record || !flags_fn ||
             flags_fn((int)creature_record[4], &ai_flags) != 1)
             goto missile_requeue;
-        if ((ai_flags & (DM2_AIFLAG_ABSORBS_MISSILE |
+        /* skcore.cpp:12494-12511: objects fly over low furniture, and nothing
+         * stops at a static object without a collision class. */
+        if ((ai_flags & DM2_AIFLAG_STATIC) != 0u) {
+            const DM2_AIDefinition *fixed = NULL;
+            const uint16_t object = dm2_runtime_missile_rd16(
+                &rt->record_pools, record + 2);
+            if (((ai_flags >> 6) & 3u) > 1u ||
+                (dm2_v1_creature_ai_spec_def((int)creature_record[4],
+                                             &fixed) && fixed &&
+                 (fixed->w30 & 0x0100u) != 0u && object < 0xff80u))
+                nonmaterial_pass_through = 1;
+        }
+        if (!nonmaterial_pass_through &&
+            (ai_flags & (DM2_AIFLAG_ABSORBS_MISSILE |
                          DM2_AIFLAG_REFLECTOR)) == 0u) {
             /* NONMATERIAL passes through the creature-side moverec path;
              * its map continuation is still unbound.  The w30
@@ -17243,7 +17801,6 @@ static int dm2_runtime_step_missile_timer(
             else {
             DM2_V1_CaiiAttackReceipt attack_receipt;
             DM2_V1_CaiiAttackReceipt impact_attack_receipt;
-            DM2_V1_ImpactAttackRequest impact_request;
             DM2_V1_ImpactAttackReceipt impact_receipt;
             int attack_completed;
             int impact_attack_completed = 1;
@@ -17278,21 +17835,23 @@ static int dm2_runtime_step_missile_timer(
             raw_backup = malloc((size_t)dungeon->raw_size);
             if (!raw_backup) goto missile_rollback;
             memcpy(raw_backup, dungeon->raw_data, (size_t)dungeon->raw_size);
-            memset(&impact_request, 0, sizeof(impact_request));
-            impact_request.recordLink = dm2_runtime_missile_rd16(
-                &rt->record_pools, record + 2);
-            impact_request.dbType = (impact_request.recordLink & 0x3c00) >> 10;
-            impact_request.missileEnergyRemaining = record[4];
-            impact_request.missileEnergyRemaining2 = record[5];
-            impact_request.missilePowerNibble = (int)energy_step;
-            impact_request.queryWord = dm2_runtime_projectile_query_word;
-            impact_request.queryWeight = dm2_runtime_projectile_query_weight;
-            impact_request.randMask = dm2_runtime_projectile_rand_mask;
-            impact_request.userdata = rt;
-            memset(&impact_receipt, 0, sizeof(impact_receipt));
-            if (!dm2_v1_DM2_move_075f_06bd_projectile_get_impact_attack(
-                    &impact_request, &impact_receipt) || !impact_receipt.valid)
+            if (!dm2_runtime_missile_impact(rt, record, (int)energy_step,
+                                            &impact_receipt))
                 goto missile_rollback;
+            /* skmove.cpp:1738-1765: the blow is scaled by 64 / ArmorClass, and
+             * all but fire is quartered by resistance bit 0x1000. */
+            {
+                const DM2_AIDefinition *armor = NULL;
+                int attack = impact_receipt.impactAttack;
+                if (dm2_v1_creature_ai_spec_def((int)creature_record[4],
+                                                &armor) &&
+                    armor && armor->ArmorClass != 0)
+                    attack = (attack << 6) / armor->ArmorClass;
+                if (armor && (armor->w24 & 0x1000u) != 0u &&
+                    impact_receipt.attackType != 1)
+                    attack >>= 2;
+                impact_receipt.impactAttack = attack;
+            }
             if (impact_receipt.impactAttack > 0) {
                 /* c_move.cpp:1738-1770: MOVE_075F applies the projectile
                  * attack as 0x200D/100 before STEP_MISSILE's later 0x2006
@@ -17315,24 +17874,8 @@ static int dm2_runtime_step_missile_timer(
                     receipt ? receipt->game_tick : (unsigned long)rt->tick_count,
                     creature, impact_x, impact_y, impact_x, impact_y,
                     0x2006u, 0, 0, &attack_receipt);
-            if (impact_attack_receipt.hp_applied &&
-                !impact_attack_receipt.rescheduled) {
-                int creature_x = -1;
-                int creature_y = -1;
-                DM2_V1_CreatureScheduleReceipt schedule;
-                memset(&schedule, 0, sizeof(schedule));
-                if (dm2_runtime_find_creature_tile(
-                        &rt->record_pools, dungeon, map, creature,
-                        &creature_x, &creature_y) &&
-                    dm2_v1_caii_schedule_creature_at(
-                        &rt->record_pools, dungeon, &rt->caii,
-                        &rt->timer_queue, map,
-                        (unsigned long)rt->tick_count,
-                        creature_x, creature_y, &schedule) &&
-                    schedule.valid) {
-                    impact_attack_receipt.rescheduled = 1;
-                }
-            }
+            dm2_runtime_missile_reschedule_creature(
+                rt, dungeon, map, creature, &impact_attack_receipt);
             memset(&g_dm2_last_missile_impact, 0,
                    sizeof(g_dm2_last_missile_impact));
             g_dm2_last_missile_impact.valid = 1;
@@ -17351,7 +17894,8 @@ static int dm2_runtime_step_missile_timer(
                 impact_attack_receipt.hp_word_after;
             g_dm2_last_missile_impact.damage_rescheduled =
                 impact_attack_receipt.rescheduled;
-            g_dm2_last_missile_impact.missile_record = missile;
+            g_dm2_last_missile_impact.missile_record =
+                (int16_t)((uint16_t)missile & 0x3fffu);
             g_dm2_last_missile_impact.creature_record = creature;
             g_dm2_last_missile_impact.creature_type =
                 attack_receipt.creature_type;
@@ -17361,15 +17905,10 @@ static int dm2_runtime_step_missile_timer(
              * committed here. */
             if (!attack_completed && attack_receipt.ai_flags_unknown)
                 goto missile_rollback;
-            if (!dm2_v1_record_pool_cut_from_tile(
-                    &rt->record_pools, dungeon, map, x, y, missile))
+            if (!dm2_runtime_missile_finish(
+                    rt, dungeon, map, x, y, missile, impact_x, impact_y,
+                    record_direction, 1))
                 goto missile_rollback;
-            record = dm2_v1_record_pool_address_mut(&rt->record_pools, missile);
-            if (!record) goto missile_rollback;
-            record[0] = 0xffu; record[1] = 0xffu;
-            if (dungeon_record) {
-                dungeon_record[0] = 0xffu; dungeon_record[1] = 0xffu;
-            }
             g_dm2_last_missile_impact.missile_consumed = 1;
             g_dm2_last_missile_impact.sequence =
                 ++g_dm2_missile_impact_sequence;
@@ -17421,16 +17960,9 @@ static int dm2_runtime_step_missile_timer(
 
     record_energy = record[4];
     if (timer->type != 0x1du && (uint16_t)record_energy <= energy_step) {
-        if (!dm2_runtime_missile_move_pool_between_tiles(
-                &rt->record_pools, dungeon, map, x, y,
-                map, x, y, missile, missile))
+        if (!dm2_runtime_missile_finish(rt, dungeon, map, x, y, missile,
+                                        x, y, record_direction, 0))
             goto missile_rollback;
-        record = dm2_v1_record_pool_address_mut(&rt->record_pools, missile);
-        if (!record) goto missile_rollback;
-        record[0] = 0xffu; record[1] = 0xffu;
-        if (dungeon_record) {
-            dungeon_record[0] = 0xffu; dungeon_record[1] = 0xffu;
-        }
     } else {
         /* 0x1D only changes the continuation type to 0x1E. Source energy
          * loss begins when that continuation runs on the following tick. */
@@ -17479,6 +18011,22 @@ static int dm2_runtime_step_missile_timer(
                     move_dir = (old_direction + 2) & 3;
                     next_x = x;
                     next_y = y;
+                } else if (!front_quarter) {
+                    /* sktimprc.cpp:737-765: cross to the facing quarter. */
+                    record_direction = ((move_dir & 1) !=
+                                        (record_direction & 1))
+                        ? (record_direction + 1) & 3
+                        : (record_direction + 3) & 3;
+                    teleporter_missile = (int16_t)(
+                        ((uint16_t)missile & 0x3fffu) |
+                        ((uint16_t)record_direction << 14));
+                    if (!dm2_runtime_missile_reorient_on_tile(
+                            &rt->record_pools, dungeon, map, x, y,
+                            missile, teleporter_missile))
+                        goto missile_rollback;
+                    missile = teleporter_missile;
+                    next_x = x;
+                    next_y = y;
                 } else {
                 if (next_x >= 0 && next_y >= 0 &&
                     next_x < dungeon->level_widths[map] &&
@@ -17520,7 +18068,11 @@ static int dm2_runtime_step_missile_timer(
                            candidate_y < dungeon->level_heights[map] &&
                            dm2_runtime_missile_is_plain_passage(
                                dungeon, map, candidate_x, candidate_y) &&
+                           /* The launch step makes no hit of its own
+                            * (sktimprc.cpp:483): it moves in with the
+                            * creature and the next step strikes it. */
                            (nonmaterial_pass_through ||
+                            timer->type == 0x1du ||
                             dm2_v1_get_creature_at(
                                 &rt->record_pools, dungeon, map,
                                 candidate_x, candidate_y) ==
@@ -17705,6 +18257,7 @@ static void dm2_runtime_repeat_hand_commands(DM2_V1_RuntimeState *rt)
  */
 static void dm2_runtime_update_mana_tick(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_tick_pending_push_pull(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_cure_potion_poison(DM2_V1_RuntimeState *rt,
                                            int hero_index, int16_t amount);
 
@@ -18300,6 +18853,7 @@ void dm2_v1_runtime_tick(void) {
      * timer processing before reentering PERFORM_MOVE. */
     if (!rt->source_sleeping)
         dm2_runtime_tick_pending_push_pull(rt);
+    dm2_runtime_tick_creature_push(rt);
 
     /* SKWINDOS/dm2byf.cpp::SKW_2759_12e6 and
      * SKWINSPX/src/v5/startend.cpp::DM2_2759_12e6 run after the event loop
@@ -26565,7 +27119,8 @@ int dm2_v1_runtime_live_missile_timer_receipt(
     for (size_t i = 0u; i < rt->timer_queue.count; ++i) {
         const DM2_V1_SourceTimer *timer = &rt->timer_queue.timers[i];
         if (rt->timer_queue.source_indices[i] != timer_index ||
-            (uint16_t)timer->value_a != (uint16_t)missile_record_handle ||
+            (((uint16_t)timer->value_a ^ (uint16_t)missile_record_handle) &
+             0x3fffu) != 0u ||
             (timer->type != 0x1du && timer->type != 0x1eu)) {
             continue;
         }
@@ -27856,6 +28411,24 @@ static int dm2_runtime_bump_hero(const DM2_V1_RuntimeState *rt, int dir,
     return -1;
 }
 
+static void dm2_runtime_bump_noise(DM2_V1_RuntimeState *rt, int hero,
+                                   int x, int y)
+{
+    DM2_V1_SoundQueueEnv env;
+    DM2_V1_SoundQueueReceipt sound;
+    if (!rt->sound_queue_ready) return;
+    env = rt->sound_env;
+    env.current_map = (int16_t)rt->dungeon_level;
+    env.facing = (uint16_t)rt->view_dir;
+    env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
+    env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
+    env.gametick = (int32_t)rt->tick_count;
+    (void)dm2_v1_sound_queue_noise_gen2(
+        &rt->sound_queue, 0x16, (int8_t)0x8a, (int8_t)0xfe,
+        rt->source_party.hero[hero].herotype, (int16_t)x,
+        (int16_t)y, 1, 0x64, 0xc8, &env, &sound);
+}
+
 /* _12b4_023f (skcore.cpp:6190-6212): walking into something solid costs the
  * one or two champions in front one point on body mask 0x18. */
 static void dm2_runtime_bump_party(DM2_V1_RuntimeState *rt, int dir,
@@ -27868,23 +28441,37 @@ static void dm2_runtime_bump_party(DM2_V1_RuntimeState *rt, int dir,
     heroes[1] = dm2_runtime_bump_hero(rt, dir, (dir + 3) & 3);
     if (heroes[1] == heroes[0]) heroes[1] = -1;
     for (int i = 0; i < 2; ++i) {
-        DM2_V1_SoundQueueEnv env;
-        DM2_V1_SoundQueueReceipt sound;
-        if (heroes[i] < 0 ||
-            dm2_runtime_apply_source_wound(rt, heroes[i], 1, 0x0018u, 2) == 0 ||
-            !rt->sound_queue_ready)
-            continue;
-        env = rt->sound_env;
-        env.current_map = (int16_t)rt->dungeon_level;
-        env.facing = (uint16_t)rt->view_dir;
-        env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
-        env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
-        env.gametick = (int32_t)rt->tick_count;
-        (void)dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, 0x16, (int8_t)0x8a, (int8_t)0xfe,
-            rt->source_party.hero[heroes[i]].herotype, (int16_t)x,
-            (int16_t)y, 1, 0x64, 0xc8, &env, &sound);
+        if (heroes[i] >= 0 &&
+            dm2_runtime_apply_source_wound(rt, heroes[i], 1, 0x0018u, 2) != 0)
+            dm2_runtime_bump_noise(rt, heroes[i], x, y);
     }
+}
+
+static int dm2_runtime_move_internal(int dir, int commit_facing,
+                                     int source_reentry,
+                                     int precomputed_walk_delay,
+                                     const int16_t *precomputed_weights);
+
+/* The party half of _12b4_0d75 (skcrture.cpp:1531-1554): each living champion
+ * notices the shove one time in four, and the party moves if anyone does. */
+static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
+{
+    int dir, x, y, felt = 0;
+    if (!rt || !rt->source_creature_push) return;
+    dir = rt->source_creature_push - 1;
+    rt->source_creature_push = 0;
+    if (!rt->source_party_valid || !rt->boot || !rt->boot->dm2_state) return;
+    x = dm2_v1_runtime_get_party_x();
+    y = dm2_v1_runtime_get_party_y();
+    for (int i = 0; i < rt->source_party.heros_in_party &&
+                    i < DM2_MAX_HEROES; ++i) {
+        if (rt->source_party.hero[i].curHP == 0 ||
+            dm2_v1_drops_randdir(&rt->session_rng) != 0u)
+            continue;
+        dm2_runtime_bump_noise(rt, i, x, y);
+        ++felt;
+    }
+    if (felt) (void)dm2_runtime_move_internal(dir, 0, 1, 0, NULL);
 }
 
 /* ATTACK_DOOR on a closed door with the given power.  Returns 1 when the door
@@ -30678,6 +31265,63 @@ static int dm2_runtime_creature_mask_query(void *context,
     return 1;
 }
 
+/* CREATURE_CAN_HANDLE_ITEM_IN (skcrture.cpp:2125-2150) over the creature's
+ * possessions.  Returns 1 with the first item its GDAT mask `capability`
+ * admits, 0 when there is none, -1 on a broken chain. */
+static int dm2_runtime_ccm_find_possession(
+    DM2_RuntimeCcmGoalContext *goal, uint16_t creature_type,
+    uint8_t capability, uint16_t *out_item)
+{
+    DM2_V1_RuntimeState *rt = goal->runtime;
+    DM2_V1_CreatureCanHandleState mask_state;
+    DM2_V1_CreatureCanHandleCallbacks mask_callbacks;
+    DM2_RuntimeCreatureMaskContext mask_context;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
+    const uint8_t *creature_record = dm2_v1_record_pool_address(
+        &rt->record_pools, goal->record_handle);
+    int16_t link;
+
+    if (!loader || !creature_record) return -1;
+    memset(&mask_context, 0, sizeof(mask_context));
+    mask_context.goal = goal;
+    mask_context.loader = loader;
+    mask_context.creature_type = (uint8_t)creature_type;
+    mask_context.mask_variant = dm2_runtime_record_rd16(
+        rt, creature_record + 8);
+    memset(&mask_callbacks, 0, sizeof(mask_callbacks));
+    mask_callbacks.is_moneybox = dm2_runtime_creature_mask_is_moneybox;
+    mask_callbacks.moneybox_is_closed =
+        dm2_runtime_creature_mask_moneybox_closed;
+    mask_callbacks.get_mask_item_index =
+        dm2_runtime_creature_mask_item_index;
+    mask_callbacks.query_item_mask = dm2_runtime_creature_mask_query;
+
+    link = (int16_t)dm2_runtime_record_rd16(rt, creature_record + 2);
+    for (int hop = 0; hop < 512; ++hop) {
+        uint16_t word = (uint16_t)link;
+        uint8_t db_type;
+        if (word == 0xfffeu || word == 0xffffu) return 0;
+        db_type = (uint8_t)((word >> 10) & 0x0fu);
+        if (db_type == 3u || db_type == 4u ||
+            (db_type >= 5u && db_type <= 10u)) {
+            memset(&mask_state, 0, sizeof(mask_state));
+            mask_state.item_record = word;
+            mask_state.capability = capability;
+            mask_state.creature_type = (uint8_t)creature_type;
+            mask_state.mask_variant = mask_context.mask_variant;
+            mask_state.source_variant = 5u;
+            if (dm2_v1_creature_can_handle_it_source_state(
+                    &mask_state, &mask_callbacks, &mask_context)) {
+                *out_item = word;
+                return 1;
+            }
+        }
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, word, &link) ||
+            (uint16_t)link == word) return -1;
+    }
+    return -1;
+}
+
 /* SKProject v5 c_creature.cpp/bcreatur.cpp + bitem.cpp: remove the first
  * mask-admitted possession, roll source damage, publish its DB14 record at
  * the creature timer tile, and queue the matching 0x1d timer as one runtime
@@ -30689,9 +31333,6 @@ static int dm2_runtime_ccm_creature_launch(
     DM2_V1_RuntimeState *rt;
     DM2_V1_DungeonData *dungeon;
     const DM2_V1_AssetLoader *loader;
-    DM2_V1_CreatureCanHandleState mask_state;
-    DM2_V1_CreatureCanHandleCallbacks mask_callbacks;
-    DM2_RuntimeCreatureMaskContext mask_context;
     DM2_V1_RecordPoolSet pools_before;
     DM2_V1_SourceTimerQueue queue_before;
     DM2_V1_SoundQueueState sound_before;
@@ -30707,7 +31348,6 @@ static int dm2_runtime_ccm_creature_launch(
     uint16_t possession;
     int16_t new_head;
     int16_t damage;
-    int16_t link;
     int16_t missile_handle;
     int tile_raw;
     int16_t tile_head;
@@ -30734,48 +31374,14 @@ static int dm2_runtime_ccm_creature_launch(
         !dm2_v1_creature_ai_spec_def((int)creature_type, &ai) || !ai)
         return -1;
 
-    memset(&mask_context, 0, sizeof(mask_context));
-    mask_context.goal = goal;
-    mask_context.loader = loader;
-    mask_context.creature_type = (uint8_t)creature_type;
-    mask_context.mask_variant = dm2_runtime_record_rd16(
-        rt, creature_record + 8);
-    memset(&mask_callbacks, 0, sizeof(mask_callbacks));
-    mask_callbacks.is_moneybox = dm2_runtime_creature_mask_is_moneybox;
-    mask_callbacks.moneybox_is_closed =
-        dm2_runtime_creature_mask_moneybox_closed;
-    mask_callbacks.get_mask_item_index =
-        dm2_runtime_creature_mask_item_index;
-    mask_callbacks.query_item_mask = dm2_runtime_creature_mask_query;
-
     possession = dm2_runtime_record_rd16(rt, creature_record + 2);
-    link = (int16_t)possession;
     if (spell != 0u) {
         item = spell;
         found = 1;
-    }
-    for (int hop = 0; !found && hop < 512; ++hop) {
-        uint16_t word = (uint16_t)link;
-        uint8_t db_type;
-        if (word == 0xfffeu || word == 0xffffu) break;
-        db_type = (uint8_t)((word >> 10) & 0x0fu);
-        if (db_type == 3u || db_type == 4u ||
-            (db_type >= 5u && db_type <= 10u)) {
-            memset(&mask_state, 0, sizeof(mask_state));
-            mask_state.item_record = word;
-            mask_state.capability = slot[0x1e];
-            mask_state.creature_type = (uint8_t)creature_type;
-            mask_state.mask_variant = mask_context.mask_variant;
-            mask_state.source_variant = 5u;
-            if (dm2_v1_creature_can_handle_it_source_state(
-                    &mask_state, &mask_callbacks, &mask_context)) {
-                item = word;
-                found = 1;
-                break;
-            }
-        }
-        if (!dm2_v1_record_pool_next_link(&rt->record_pools, word, &link) ||
-            (uint16_t)link == word) return -1;
+    } else {
+        found = dm2_runtime_ccm_find_possession(goal, creature_type,
+                                                slot[0x1e], &item);
+        if (found < 0) return -1;
     }
     /* c_creature.cpp returns success when no possession matches. */
     if (!found) return 1;
@@ -33337,6 +33943,7 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
     dm2_v1_runtime_cancel_push_pull();
     memset(&g_dm2_runtime.source_push_pull_pending, 0,
            sizeof(g_dm2_runtime.source_push_pull_pending));
+    g_dm2_runtime.source_creature_push = 0;
     g_dm2_runtime.leader_hand_object = 0u;
     memset(g_dm2_runtime.champion_inventory_objects, 0,
            sizeof(g_dm2_runtime.champion_inventory_objects));

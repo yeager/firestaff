@@ -62,7 +62,8 @@ static int run_case(uint8_t initial_energy)
     }
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     stage=2;
-    dm2_v1_runtime_set_position(34,4,8,0);
+    /* Beside the creature, so that it stays where it is. */
+    dm2_v1_runtime_set_position(34,4,4,1);
     timer.ticks_and_map=(34u<<24)|(uint32_t)(dm2_v1_runtime_get_tick_count()+1);
     timer.type=0x1d;timer.value_a=handle;
     REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1003,&creature_before));
@@ -100,8 +101,11 @@ static int run_case(uint8_t initial_energy)
             (uint16_t)dm2_v1_dungeon_get_first_thing(dungeon,34,5,5) ==
                 (uint16_t)DM2_V1_RECORD_HANDLE_END);
     } else {
+        /* It entered in the near quarter, so this step only crosses the
+         * tile (sktimprc.cpp:566-590 and 737-765). */
         REQUIRE(after.valid && after.timer_type==0x1e &&
-            after.map_index==34 && after.map_x==5 && after.map_y==6 &&
+            after.map_index==34 && after.map_x==5 && after.map_y==5 &&
+            (((after.value>>14)&3)==2 || ((after.value>>14)&3)==3) &&
             dm2_v1_record_pool_address(pools,(int16_t)after.value)[4]==1 &&
             dm2_v1_record_pool_address(pools,(int16_t)after.value)[5]==1);
     }

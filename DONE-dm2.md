@@ -1,8 +1,13 @@
 ## 2026-12 gameplay audit
 
 These follow SKProject source (`SKWINSPX/src/v4`, checked against `SKULLWIN`
-and `SKWINDOS` where they differ). They were compared with source only; no
-original media was available. `TODO-dm2.md` lists what remains.
+and `SKWINDOS` where they differ). `TODO-dm2.md` lists what remains.
+
+Items marked (DOS) have also run in the original DOS English dungeon, loaded
+from its SKSAVE0-3 saves. The creature checks changed the type of one saved
+creature and watched the party's health and position; the trap checks fired
+each wall shooter with the party in front of it. Everything else was compared
+with source only. Nothing was compared with the original executable.
 
 - Party movement uses `IS_TILE_BLOCKED` for doors, trick walls and pits.
   Running into walls, doors and heavy creatures hurts, and doors can break.
@@ -11,6 +16,15 @@ original media was available. `TODO-dm2.md` lists what remains.
 - Creatures keep thinking when no action fits, turn step by step, obey their
   own tile mask, attack at range, cast, steal, press door buttons and bash
   doors. They regenerate or decay by AIDefinition byte@3.
+- (DOS) Creature melee hurts and pushes the party. Creature spells and thrown
+  items travel by tile quarters, hit champions, doors and walls, and explode
+  or drop there. Attack counts and the push rule follow `skcrture.cpp`.
+  Covered by `dm2_v1_dos_creature_attacks_party_real_media`.
+- (DOS) Wall shooters send their missiles away from the wall. Before this the
+  missiles got the wrong direction and timer link and never moved. Covered by
+  `dm2_v1_g1_record_graph_diagnostic_real_media`.
+- (DOS) Champions can die on a tile that holds an explosion, and creatures can
+  enter a tile whose last item has been removed.
 - Torches burn down, champions die on every platform, and food and drink work
   on all recognised editions except Mega CD.
 - Pits and teleporters that open under the party, creatures or items move

@@ -46,7 +46,6 @@ static void dm2_cast_player_light_payload(
     if (!out_duration || !out_value_a) return;
     if (intensity < 32) intensity = 32;
     if (intensity > 256) intensity = 256;
-    if (intensity > 256) intensity = 256;
     step = intensity / 8;
     if (step < 8) step = 8;
     r2 = step - 8;

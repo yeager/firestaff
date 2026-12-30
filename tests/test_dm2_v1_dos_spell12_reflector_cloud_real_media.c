@@ -13,13 +13,17 @@
 
 static int cast_cloud(int hero, DM2_V1_RuntimeSpellCastReceipt *receipt)
 {
-    const uint8_t runes[] = {DM2_RUNE_YA, DM2_RUNE_ZO,
+    const uint8_t runes[] = {0x60 /* Lo, power 1 */, DM2_RUNE_ZO,
                              DM2_RUNE_BRO, DM2_RUNE_ROS};
     int hand = dm2_v1_runtime_activate_action_hand(hero, 0) ? 0 :
         (dm2_v1_runtime_activate_action_hand(hero, 1) ? 1 : -1);
     if (hand < 0) return 0;
-    if (!dm2_v1_runtime_set_spell_runes(hero, runes, 4) ||
-        !dm2_v1_runtime_cast_spell_player(hero, hand, receipt)) return 0;
+    /* An untrained champion misses many casts; every try draws again. */
+    for (int attempt = 0; attempt < 500; ++attempt) {
+        if (!dm2_v1_runtime_set_spell_runes(hero, runes, 4) ||
+            !dm2_v1_runtime_cast_spell_player(hero, hand, receipt)) return 0;
+        if (receipt->cast.cast_success) break;
+    }
     return
         receipt->valid && receipt->applied && receipt->cast.cast_success &&
         receipt->cast.spell_index == 12 &&
@@ -263,7 +267,7 @@ int main(int argc, char **argv)
         return ok ? 0 : 1;
     }
     {
-        int strength = receipt.cast.cast_power;
+        int strength = receipt.cast.effect_strength;
         int ticks;
         if (strength < 2) strength = 2;
         if (strength > 255) strength = 255;

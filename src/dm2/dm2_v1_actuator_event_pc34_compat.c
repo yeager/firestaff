@@ -1425,6 +1425,8 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
         uint8_t *missile = db14 >= 0
             ? dm2_v1_record_pool_address_mut(pools, db14) : NULL;
         int16_t head;
+        int16_t tile_handle;
+        uint16_t timer_slot = 0;
         int tile_raw;
         DM2_V1_SourceTimer follow;
         if (db14 < 0) {
@@ -1462,20 +1464,25 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
         missile[4] = (uint8_t)low;
         missile[5] = 100u;
         shooter_wr16(pools, missile + 6, 0u);
+        /* SKULLWIN/c_item.cpp:1050-1115: the quarter the missile starts in is
+         * kept in the direction bits of its record link, in the tile list and
+         * in the timer alike. */
+        tile_handle = (int16_t)(((uint16_t)db14 & 0x3fffu) |
+                                ((uint16_t)projectile_dir << 14));
         tile_raw = dm2_v1_dungeon_get_tile_raw(
             dungeon, map, launch_x, launch_y);
         head = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, map, launch_x, launch_y);
         if (head < 0 && (tile_raw < 0 || (tile_raw & 0x10) == 0)) {
             if (dm2_v1_dungeon_insert_first_thing_empty_tile(
-                    dungeon, map, launch_x, launch_y, (uint16_t)db14) != 0)
+                    dungeon, map, launch_x, launch_y, (uint16_t)tile_handle) != 0)
                 return 0;
         } else if (head < 0) {
             if (dm2_v1_dungeon_set_first_thing(
-                    dungeon, map, launch_x, launch_y, (uint16_t)db14) != 0)
+                    dungeon, map, launch_x, launch_y, (uint16_t)tile_handle) != 0)
                 return 0;
         } else {
-            if (!dm2_v1_record_pool_append_to_list(pools, &head, db14) ||
+            if (!dm2_v1_record_pool_append_to_list(pools, &head, tile_handle) ||
                 dm2_v1_dungeon_set_first_thing(
                     dungeon, map, launch_x, launch_y, (uint16_t)head) != 0)
                 return 0;
@@ -1484,13 +1491,18 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
         follow.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
             ((game_tick + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
         follow.type = 0x1eu;
-        follow.value_a = (int16_t)(((uint16_t)db14 & 0x3fffu) |
-                                   ((uint16_t)projectile_dir << 14));
+        follow.value_a = tile_handle;
+        /* c_tim_proc.cpp:1786-1810 passes the side the actuator faces as the
+         * travel direction of both missiles, and w6 >> 12 as their loss of
+         * energy per step. */
         follow.value_b = (int16_t)((launch_x & 0x1f) |
-            ((launch_y & 0x1f) << 5) | ((projectile_dir & 3) << 10) |
-            (((i == 0 ? high : dir) & 0xf) << 12));
-        if (dm2_v1_source_timer_enqueue_allocated(queue, &follow, NULL, NULL) !=
+            ((launch_y & 0x1f) << 5) | ((dir & 3) << 10) |
+            ((high & 0xf) << 12));
+        if (dm2_v1_source_timer_enqueue_allocated(queue, &follow, &timer_slot,
+                                                  NULL) !=
             DM2_V1_SOURCE_TIMER_OK) return 0;
+        /* c_item.cpp:1115: DB14 w6 names the timer that carries it. */
+        shooter_wr16(pools, missile + 6, timer_slot);
         ++receipt->projectiles_created;
         ++receipt->continuation_timers_queued;
     }

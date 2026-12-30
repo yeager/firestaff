@@ -8,6 +8,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The source fails some casts at random; every try draws again. */
+static int cast_runes(const uint8_t *runes, int count,
+                      DM2_V1_RuntimeSpellCastReceipt *cast)
+{
+    for (int attempt = 0; attempt < 500; ++attempt) {
+        if (!dm2_v1_runtime_set_spell_runes(3, runes, count) ||
+            !dm2_v1_runtime_cast_spell_player(3, 0, cast)) return 0;
+        if (cast->cast.cast_success) return 1;
+    }
+    return 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
@@ -20,9 +32,9 @@ int main(void)
     const DM2_V1_DungeonData *dungeon = NULL;
     const DM2_V1_RecordPoolSet *pools = NULL;
     const DM2_V1_AssetLoader *loader = NULL;
-    const uint8_t reflector_runes[] = {DM2_RUNE_YA, DM2_RUNE_ZO,
+    const uint8_t reflector_runes[] = {0x60 /* Lo, power 1 */, DM2_RUNE_ZO,
                                        DM2_RUNE_BRO, DM2_RUNE_ROS};
-    const uint8_t fireball_runes[] = {DM2_RUNE_YA, DM2_RUNE_FUL, DM2_RUNE_IR};
+    const uint8_t fireball_runes[] = {0x60 /* Lo, power 1 */, DM2_RUNE_FUL, DM2_RUNE_IR};
     int ok = 0, stage = 0, expected_handle;
     uint8_t energy_before = 0u;
 #define REQUIRE(expr) do { if (!(expr)) goto done; } while (0)
@@ -42,16 +54,14 @@ int main(void)
     stage = 1;
     dm2_v1_runtime_set_position(34, 5, 4, 0);
     REQUIRE(dm2_v1_runtime_activate_action_hand(3, 0) &&
-            dm2_v1_runtime_set_spell_runes(3, reflector_runes, 4) &&
-            dm2_v1_runtime_cast_spell_player(3, 0, &cloud) &&
+            cast_runes(reflector_runes, 4, &cloud) &&
             cloud.applied && cloud.cast.cast_success && cloud.cast.spell_index == 12);
     stage = 2;
     dm2_v1_runtime_set_position(34, 5, 5, 0);
     REQUIRE(dm2_v1_runtime_get_party_x() == 5 &&
             dm2_v1_runtime_get_party_y() == 5 &&
             dm2_v1_runtime_creature_record_receipt(0x1003, &creature_before) &&
-            dm2_v1_runtime_set_spell_runes(3, fireball_runes, 3) &&
-            dm2_v1_runtime_cast_spell_player(3, 0, &fireball) &&
+            cast_runes(fireball_runes, 3, &fireball) &&
             fireball.applied && fireball.cast.cast_success &&
             fireball.cast.spell_index == 16 &&
             dm2_v1_runtime_live_missile_timer_receipt(fireball.missile_record, &before) &&
@@ -108,10 +118,11 @@ int main(void)
             if ((uint16_t)cursor == (uint16_t)expected_handle) found = 1;
             cursor = next;
         }
+        /* The 0x1D launch step costs no energy (sktimprc.cpp:543-585). */
         REQUIRE(found && cursor == DM2_V1_RECORD_HANDLE_END &&
             energy_before > (before.action_word >> 12) &&
             dm2_v1_record_pool_address(pools, (int16_t)expected_handle)[4] ==
-                energy_before - (before.action_word >> 12));
+                energy_before);
     }
     {
         DM2_V1_SourceTimer timers[DM2_V1_SOURCE_TIMER_MAX];
@@ -141,7 +152,10 @@ int main(void)
     dm2_v1_runtime_set_position(34, 5, 7, 0);
     dm2_v1_runtime_tick();
     {
-        int next_dir = (((uint16_t)expected_handle >> 14) + 1) & 3;
+        /* sktimprc.cpp:737-765: the quarter turns towards the far side. */
+        int old_dir = ((uint16_t)expected_handle >> 14) & 3;
+        int next_dir = (((before.direction + 2) & 1) != (old_dir & 1))
+            ? (old_dir + 1) & 3 : (old_dir + 3) & 3;
         int next_handle = (expected_handle & 0x3fff) | (next_dir << 14);
         int contains = 0;
         memset(&after, 0, sizeof(after));
@@ -153,7 +167,7 @@ int main(void)
                     34, 5, 6, (int16_t)next_handle, &contains) && contains &&
                 dm2_v1_record_pool_address(pools,
                     (int16_t)next_handle)[4] ==
-                    energy_before - 2 * (before.action_word >> 12));
+                    energy_before - (before.action_word >> 12));
     }
     ok = 1;
 done:

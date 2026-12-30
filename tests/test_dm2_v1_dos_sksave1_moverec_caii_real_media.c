@@ -9,6 +9,20 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int think_due_next_tick(void)
+{
+    static DM2_V1_SourceTimer timers[DM2_V1_SOURCE_TIMER_MAX];
+    static uint16_t slots[DM2_V1_SOURCE_TIMER_MAX];
+    const uint32_t next = (uint32_t)dm2_v1_runtime_get_tick_count() + 1u;
+    const size_t count = dm2_v1_runtime_copy_source_timers(
+        timers, slots, DM2_V1_SOURCE_TIMER_MAX);
+    for (size_t i = 0; i < count; ++i)
+        if ((timers[i].type == 0x21u || timers[i].type == 0x22u) &&
+            dm2_v1_source_timer_tick(&timers[i]) <= next)
+            return 1;
+    return 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
@@ -51,6 +65,14 @@ int main(void)
             dm2_v1_runtime_get_source_rng_seed(&rng_before),
             "saved DB4 retains active CAII slot");
     dm2_v1_runtime_set_position(3, 1, 1, 0);
+    /* Creature thinking draws from the same random stream. Wait for a tick
+     * without any, so that only the move can change it. */
+    for (int wait = 0; wait < 200 && think_due_next_tick(); ++wait)
+        dm2_v1_runtime_tick();
+    REQUIRE(!think_due_next_tick() &&
+            dm2_v1_runtime_creature_record_receipt(0x1000, &before) &&
+            dm2_v1_runtime_get_source_rng_seed(&rng_before),
+            "tick without creature thinking");
     timer.ticks_and_map = (3u << 24) |
         (((uint32_t)dm2_v1_runtime_get_tick_count() + 1u) &
          DM2_V1_SOURCE_TIMER_TICK_MASK);
@@ -71,7 +93,9 @@ int main(void)
             movement.record_handle == 0x1000 &&
             movement.from_map == 3 && movement.from_x == 8 &&
             movement.from_y == 11 && movement.to_map == 3 &&
-            movement.to_x == 8 && movement.to_y == 10 &&
+            movement.to_x == 8 && movement.to_y == 10,
+            "source move receipt");
+    REQUIRE(
             dm2_v1_runtime_get_source_rng_seed(&rng_after) &&
             rng_after == rng_before,
             "source move receipt or session RNG changed");
