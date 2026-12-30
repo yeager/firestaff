@@ -161,7 +161,7 @@ static double item_level(float *hdr,int turn)
 /* Stairs, wood, metal and pits redrawn from marked source pixels. */
 static int check_fixtures(float *hdr)
 {
-    enum { STONE=201,WOOD=205,METAL=209,PIT=213 };
+    enum { STONE=201,WOOD=205,METAL=209,PIT=213,GLOW=217,FITTING=220 };
     static uint8_t page[224*136],paint[224*136*4],code[224*136];
     static float depth[N],normal[N*3],velocity[N*2];
     static uint16_t ids[N];
@@ -180,10 +180,14 @@ static int check_fixtures(float *hdr)
         if(y>=20&&y<60&&x>=y+20&&x<y+32)mark=WOOD;
         if(y>=20&&y<60&&x>=100&&x<140)mark=STONE;
         if(y>=20&&y<60&&x>=150&&x<190)mark=METAL;
+        if(y>=20&&y<60&&x>=196&&x<216)mark=FITTING;
+        if(y>=20&&y<60&&x>=4&&x<24)mark=GLOW;
         if(y>=95&&y<115&&x>=60&&x<164)mark=PIT;
         if(!mark)continue;
         page[i]=0;code[i]=(uint8_t)mark;paint[i*4+3]=255;
         memset(paint+i*4,mark==PIT?0:mark==STONE&&y<40?40:110,3);
+        if(mark==FITTING){paint[i*4]=paint[i*4+2]=10;}
+        if(mark==GLOW){paint[i*4]=255;paint[i*4+1]=182;paint[i*4+2]=0;}
     }
     scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
     scene.sourceFramePaint=1;scene.sourceWallOrnamentsRgba=paint;scene.sourceWallBevel=code;
@@ -205,6 +209,16 @@ static int check_fixtures(float *hdr)
     if(!(wood[0]/wood[2]>1.5*stone[0]/stone[2])){fputs("wood looks like stone\n",stderr);return 32;}
     /* The broad light and dark of the source page must survive. */
     if(!(upper<0.6*lower)){fputs("stone lost its shape\n",stderr);return 33;}
+    /* A fitting keeps its color. An energy door gives light of its own. */
+    double fitting[3]={0},glow=0,metal=0;
+    for(int y=24*S;y<56*S;y++)for(int x=0;x<12*S;x++){
+        for(int c=0;c<3;c++)fitting[c]+=hdr[(y*W+x+200*S)*3+c];
+        glow+=hdr[(y*W+x+8*S)*3];metal+=hdr[(y*W+x+164*S)*3];
+    }
+    printf("fixtures: fitting green to red %.1f, glow to metal %.1f\n",
+           fitting[1]/fitting[0],glow/metal);
+    if(!(fitting[1]>2*fitting[0]&&fitting[1]>2*fitting[2])){fputs("fitting lost its color\n",stderr);return 38;}
+    if(!(glow>1.5*metal)){fputs("energy door does not glow\n",stderr);return 39;}
     /* On a 45 degree edge the rail must not step in blocks of S pixels.
      * Material 12 marks the redrawn pixels. */
     int least=W,most=-W;

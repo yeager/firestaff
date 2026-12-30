@@ -1,11 +1,10 @@
 ## Modern carved stone
 
 Measure the [carved stone](docs/dm1/modern_carved_stone.md) on real
-graphics cards at 3840 × 2160 and 32:9. Model metal doors, wall fittings
-and stairs in the side views. At 1280 × 800 and below, views with creature
-groups that the progressive presenter cannot bind still use the older
-walls. Larger windows show those groups as original pixels. Consider
-sharing the stone with CSB Modern.
+graphics cards at 3840 × 2160 and 32:9. Model wall fittings and stairs in
+the side views. Teleporter sparks and items without a model keep original
+pixels. Check creature motion in live play on a real graphics card.
+Consider sharing the stone with CSB Modern.
 
 ## Source audit follow-up (2026-12-30)
 

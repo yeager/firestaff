@@ -65,8 +65,16 @@ progressive presenter sorts these pixels into materials:
 
 The shader lets neighbouring source pixels vote on the material of each
 output pixel. Diagonal edges therefore do not follow the source squares.
-Doors made of metal and grates keep their own renderer or original
-pixels. Colored parts of door buttons keep the original pixels, so they
+
+Metal doors, grates and wall fittings take their relief from the light
+and dark of the original drawing. PC34 paints distant metal darker, which
+would add to the falloff of the torch. These doors therefore get one
+common middle tone, and fittings gain some light with distance. Floor
+plates without a color of their own become stone slabs. The strokes of an
+energy door glow in the color of the active palette, and the space between
+them stays open.
+
+Colored parts of door buttons keep the original pixels, so they
 stay easy to see. Invisible pits stay hidden, also in the side views.
 The CPU renderer keeps the original pixels for all of these.
 
@@ -90,8 +98,22 @@ floor. Every Modern renderer uses this step, also translated text.
 
 The source-owned presenter now also draws views without creatures at
 1280 × 800 and below. The full presenter showed plain walls for some
-stairs and a solid door for some grates. Views with creatures stay with
-the full presenter at this size, because it can model more groups.
+stairs and a solid door for some grates. Views with creatures follow the
+same path in every window size.
+
+## Creatures
+
+The strict binder accepts creatures only in reviewed poses. When it finds
+none in a carved view, a general binder places every creature sprite of
+the view: the floor contact comes from the foot of the sprite, the
+distance from its square, and the direction from the group. Pixels of a
+door, frame or stair behind a creature do not cut the model. Floor items
+beside creatures use their models as well.
+
+A clock moves breathing and blows between game steps. The loop then
+presents about 30 times a second while a model is visible. If a frame
+costs more than 28 ms, it waits five seconds before it tries again. Tests and scripted runs follow
+the game steps only. `FIRESTAFF_DM1_MODERN_MOTION=0` turns it off.
 
 ## Checks
 
@@ -99,7 +121,7 @@ the full presenter at this size, because it can model more groups.
 the palette response and an exact return to the shared materials. It also
 checks the side views for gaps, black floor specks, the floor edge and an
 open pit. It draws marked stone, wood, metal and pit pixels and checks
-their color, the smooth outline and the shaft. The CPU renderer draws side views without the stone.
+their color, the smooth outline, the shaft and the glow. The CPU renderer draws side views without the stone.
 `dm1_modern_dungeon_capture` saves views through the game's presenter:
 
     dm1_modern_dungeon_capture ARCHIVE OUTPUT 1280 800 wall:2:1:7:1:60

@@ -5341,10 +5341,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             int scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
             /* A fixed scaling mode can multiply the texture size again.
              * Never select a larger canvas if it would clip the HUD. */
-            /* At the base scale, creature groups that only the full
-             * presenter can model stay with it. */
-            if ((scale>4 || (M11_Dm1ModernCarvedStoneRequested() &&
-                             !M11_GameView_GetDm1CreatureDrawCount())) &&
+            if ((scale>4 || M11_Dm1ModernCarvedStoneRequested()) &&
                 M11_Render_ComputeActivePresentationRect(
                     ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)==M11_RENDER_OK &&
                 x>=0 && y>=0 && w<=dw && h<=dh) {
@@ -22515,6 +22512,18 @@ native_end_return_to_menu:
                     m11_draw_game_frame_for_loop(&gameView, o->debug,
                         &perfLoopDrawMs, &perfLoopDrawCount);
                 gameFrameNeedsPresent = 1;
+            }
+            /* Creature meshes move between source ticks. Present the same
+             * source frame again about 30 times a second. If one takes so
+             * long that input would suffer, wait five seconds. */
+            static Uint64 motionNext;
+            const Uint64 motionNow = SDL_GetTicks();
+            M11_Dm1ModernSetMotionClock(scriptCursor && *scriptCursor ? 0 : motionNow);
+            if (!gameFrameNeedsPresent && motionNow >= motionNext &&
+                M11_Dm1ModernMotionVisible()) {
+                (void)m11_present_game_frame(&gameView, NULL);
+                const Uint64 motionCost = SDL_GetTicks() - motionNow;
+                motionNext = motionNow + (motionCost > 28 ? 5000 : 33);
             }
             if (gameFrameNeedsPresent) {
                 const Uint64 perfRenderStart = o->debug

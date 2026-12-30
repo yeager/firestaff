@@ -9,6 +9,10 @@
 
 - In DM1 Modern, stairs and distant door frames are now carved stone, open pits are deep stone shafts, and wooden doors and handrails show real wood grain. All of them keep their original shape and follow the torchlight. This needs a graphics card with OpenGL support.
 
+- In DM1 Modern, metal doors, grates, energy doors, switches, levers, alcoves and other wall fittings are now smooth, detailed and lit by the torch, and pressure plates are stone slabs. This needs a graphics card with OpenGL support.
+
+- In DM1 Modern, creature groups that used to appear as original pixels or in front of the old walls are now 3D models in the carved dungeon, in every window size. They also breathe and strike smoothly between game steps when the computer is fast enough. Set `FIRESTAFF_DM1_MODERN_MOTION=0` to turn the extra motion off.
+
 - In DM1 Modern, windows of 1280 × 800 and smaller no longer lose some stairs or show a solid door in place of a grate, and wooden doors no longer stand on a dark slab.
 
 - In DM1 Modern, weapons lying on the floor are now detailed 3D models with realistic wood, metal and stone. Wands, which the original cannot draw at a distance, are now visible too.
