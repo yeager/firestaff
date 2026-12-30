@@ -3171,6 +3171,19 @@ int csb_v1_runtime_cast_magic_map_pc34(
 int csb_v1_runtime_action_light_f0407_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index);
 
+/* F0405 on the native action-hand object. Returns 0 for an invalid champion. */
+int csb_v1_runtime_action_decrement_charges_f0405_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
+
+/* F0407 C011: native FreezeLifeTicks, magical box removal and F0405. */
+int csb_v1_runtime_action_freeze_life_f0407_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
+
+/* F0401 for War Cry, Blow Horn, Calm, Brandish and Confuse. Returns 1
+ * when the live group in front of the champion starts to flee. */
+int csb_v1_runtime_action_frighten_f0401_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int action_index);
+
 /* Select the source G0497 base XP before the action-specific F0407 branch. */
 int csb_v1_runtime_action_base_xp_pc34(
     CSB_V1_VariantId variant, int action_index, int default_xp);

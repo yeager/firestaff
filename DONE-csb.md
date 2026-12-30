@@ -24917,3 +24917,25 @@ motion dispatch checks pass. Both local F31 editions decode the four
 Demon views identically, and Bob strict scene evaluation passes.
 See [the rigging notes](docs/csb/MODERN_CREATURE_RIGGING.md#c22-demon)
 for the scope of the checks and remaining visual work.
+
+## CSB native action ownership (2026-12-30)
+
+Six F0407 action routes now change the live CSB runtime instead of M11's
+one-time DM1-shaped snapshot, or follow a source branch they missed:
+
+- C011 Freeze Life sets PARTY.FreezeLifeTicks and consumes the magical box.
+- F0401 (War Cry, Blow Horn, Calm, Brandish, Confuse) reads and changes the
+  live group, uses G0349 and stops an attack through F0182/F0180.
+- F0405 spends the native object's charge for every action.
+- M11_GameView_GetSkillLevel uses the native F0303 for CSB, which corrects
+  the mana cost of Fireball, Dispell, Lightning, Spit and Invoke items.
+- Amiga and ST F20E/F20J store the F0383 compacted list at F0389. The Amiga
+  painter and the pointer route share it, as F31 and ST 2.x already did.
+- F0402/F0231 receive the action-hand icon. The Vorpal Blade reaches
+  non-material creatures and is halved against material ones. Diamond Edge
+  and Hardcleave reduce the defense roll.
+
+`csb_v1_f0407_native_action_owner` covers these routes with synthetic
+records. Diamond Edge and Hardcleave have no focused check. The comparison
+used ReDMCSB Release 2 (Atari ST), and natural play with original media
+remains open.

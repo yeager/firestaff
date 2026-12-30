@@ -7808,10 +7808,10 @@ done:
 }
 
 
-/* F31 uses the compiled G0489/G0496 tables. F0383 always admits row
- * zero, then compacts the optional rows after F0382 and F0303. Snapshot
- * that result at F0389 so drawing and pointer dispatch share G0713. */
-static int m11_csb_fmtowns_build_action_list_f0383(
+/* F31, Amiga and F20E/F20J use the compiled G0489/G0496 tables. F0383
+ * always admits row zero, then compacts the optional rows after F0382 and
+ * F0303. Snapshot that result at F0389 so drawing and pointer dispatch share G0713. */
+static int m11_csb_compiled_build_action_list_f0383(
     const CSB_V1_BootProfile *profile, int actor, unsigned int set,
     DM1_V1_ActionListPc34 *list, DM1_V1_ActionListBuildReceiptPc34 *receipt)
 {
@@ -16231,9 +16231,15 @@ int m11_csb_draw_amiga_active_action_menu(
     set = hand == THING_NONE ? 2 :
         csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
     memset(&list, 0, sizeof(list));
-    if (set <= 0 || !m11_csb_fmtowns_build_action_list_f0383(
-            profile, actor, (unsigned)set, &list, &receipt) ||
-        receipt.actionCount < 1 || receipt.actionCount > 3) return 0;
+    memset(&receipt, 0, sizeof(receipt));
+    /* Paint the F0389 snapshot that the pointer route also reads. */
+    if (state->dm1ActingActionListOwnerOrdinal == (unsigned int)(actor + 1) &&
+        state->dm1ActingActionCount >= 1 && state->dm1ActingActionCount <= 3) {
+        list = state->dm1ActingActionList;
+        receipt.actionCount = state->dm1ActingActionCount;
+    } else if (set <= 0 || !m11_csb_compiled_build_action_list_f0383(
+            profile, actor, (unsigned)set, &list, &receipt)) return 0;
+    if (receipt.actionCount < 1 || receipt.actionCount > 3) return 0;
     panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 10u);
     if (!panel || !panel->pixels || panel->width != 87 || panel->height != 45)
         return 0;
@@ -34260,6 +34266,13 @@ int M11_GameView_GetSkillLevel(const M11_GameViewState* state,
     champion = &state->world.party.champions[championIndex];
     if (!champion->present) return -1;
     if (skillIndex < 0 || skillIndex >= DM1_TOTAL_SKILL_COUNT) return -1;
+
+    /* The CSB runtime owns F0303 state; lifecycle.skills20 is never
+     * filled for CSB. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile)
+        return csb_v1_runtime_get_champion_skill_level(
+            &((const CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+            championIndex, skillIndex);
 
     lifecycleChampion = &state->world.lifecycle.champions[championIndex];
     memset(&skillState, 0, sizeof(skillState));
@@ -81841,8 +81854,6 @@ static int m11_csb_is_atari_st_action_owner(const M11_GameViewState *state)
 
 int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) {
     unsigned int setIdx;
-    unsigned char csb_action_indices[3];
-    const CSB_V1_BootProfile *csb_profile;
     if (!state) return 0;
     /* MENU.C F0390:751-754 clears G0506 while the party rests. */
     if (m11_action_menu_resting_f0390(state)) {
@@ -81874,7 +81885,7 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
         hand = champion->Slots[CSB_V1_SLOT_ACTION_HAND];
         set = hand == THING_NONE ? 2 :
             csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
-        if (set <= 0 || !m11_csb_fmtowns_build_action_list_f0383(
+        if (set <= 0 || !m11_csb_compiled_build_action_list_f0383(
                 profile, championIndex, (unsigned int)set, &list, &receipt)) return 0;
         /* MENU.C F0389 sets G0506 and ACTION_HAND after F0383. The
          * source tick and F0388 consume the native owner as well as M11. */
@@ -81927,17 +81938,18 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
     setIdx = m11_resolve_action_set_for_champion(state, championIndex);
     if (setIdx == 0) return 0;
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
-        csb_profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
-        /* ReDMCSB MENU.C F0389 dereferences G0489 before it publishes
-         * G0506. Without CSB's source-owned record, do not open a menu that
-         * could later inherit a DM1 row. */
-        if (!csb_v1_runtime_action_set_indices_g0489(
-                csb_profile ? &csb_profile->runtime : NULL,
-                setIdx, csb_action_indices)) {
-            return 0;
-        }
-    }
-    if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+        DM1_V1_ActionListPc34 list = state->dm1ActingActionList;
+        DM1_V1_ActionListBuildReceiptPc34 receipt;
+        /* MENU.C F0389 runs F0383 before it publishes G0506. The painter
+         * and C113..C115 dispatch share this compacted list, so a row
+         * hidden by charge or skill never shifts the actions below it. */
+        if (!m11_csb_compiled_build_action_list_f0383(
+                (const CSB_V1_BootProfile *)state->csbBootProfile,
+                championIndex, setIdx, &list, &receipt)) return 0;
+        state->dm1ActingActionList = list;
+        state->dm1ActingActionCount = receipt.actionCount;
+        state->dm1ActingActionListOwnerOrdinal = (unsigned int)(championIndex + 1);
+    } else {
         DM1_V1_ActionListPc34 list = state->dm1ActingActionList;
         DM1_V1_ActionListBuildReceiptPc34 receipt;
         int nativeMenuBox[4];
@@ -81947,9 +81959,6 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
         state->dm1ActingActionList = list;
         state->dm1ActingActionCount = receipt.actionCount;
         state->dm1ActingActionListOwnerOrdinal = (unsigned int)(championIndex + 1);
-    } else {
-        state->dm1ActingActionListOwnerOrdinal = 0;
-        state->dm1ActingActionCount = 0;
     }
     /* DM1 stores an ORDINAL (1-based), matching G0506. */
     state->actingChampionOrdinal = (unsigned int)(championIndex + 1);
@@ -81988,7 +81997,6 @@ void M11_GameView_ClearActingChampion(M11_GameViewState* state) {
 int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
                                         unsigned char outIndices[3]) {
     int idx;
-    unsigned int setIdx;
     const CSB_V1_BootProfile *csb_profile;
     if (!state || !outIndices) return 0;
     if (m11_action_menu_resting_f0390(state)) return 0;
@@ -82025,13 +82033,6 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
     if (idx >= state->world.party.championCount ||
         !state->world.party.champions[idx].present ||
         state->world.party.champions[idx].hp.current == 0) return 0;
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
-        setIdx = m11_resolve_action_set_for_champion(state, idx);
-        if (setIdx == 0 || setIdx >= 44) return 0;
-        csb_profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
-        return csb_v1_runtime_action_set_indices_g0489(
-            csb_profile ? &csb_profile->runtime : NULL, setIdx, outIndices);
-    }
     /* MENU.C F0389/F0383 owns this snapshot. Both the actual painter and
      * C113..C115 pointer dispatch consume it; never expose the raw set. */
     if (state->dm1ActingActionListOwnerOrdinal != state->actingChampionOrdinal ||
@@ -84736,8 +84737,15 @@ static void m11_decrement_action_hand_charges_f0405(M11_GameViewState* state,
     unsigned char* raw;
     unsigned short bits;
 
-    if (!state || !state->world.things) return;
+    if (!state) return;
     if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return;
+    /* The CSB runtime owns the charge word. The decoded M11 copy below
+     * follows it for readers of the snapshot. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile)
+        (void)csb_v1_runtime_action_decrement_charges_f0405_pc34(
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+            championIndex);
+    if (!state->world.things) return;
     champion = &state->world.party.champions[championIndex];
     thing = champion->inventory[CHAMPION_SLOT_ACTION_HAND];
     if (thing == THING_NONE || thing == THING_ENDOFLIST) return;
@@ -84992,7 +85000,18 @@ static int m11_perform_f0401_frighten_action(M11_GameViewState* state,
     int randomDraw;
     int activeIndex = -1;
 
-    if (!state || !state->world.things || !state->world.things->groups) return 0;
+    if (!state) return 0;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *csbProfile =
+            (CSB_V1_BootProfile *)state->csbBootProfile;
+        int frightened;
+        if (!csbProfile) return 0;
+        frightened = csb_v1_runtime_action_frighten_f0401_pc34(
+            &csbProfile->runtime, championIndex, actionIndex);
+        (void)m11_sync_csb_champion_progress(state, championIndex);
+        return frightened;
+    }
+    if (!state->world.things || !state->world.things->groups) return 0;
 
     groupThing = m11_find_group_on_square(&state->world, mapIndex, mapX, mapY);
     if (groupThing == THING_NONE || groupThing == THING_ENDOFLIST) {
@@ -87509,6 +87528,22 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             DM1_ActionFreezeLifeObjectInputPc34 freezeIn;
             DM1_ActionFreezeLifeObjectPlanPc34 freezePlan;
             int32_t prev = state->world.freezeLifeTicks;
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+                CSB_V1_BootProfile *profile =
+                    (CSB_V1_BootProfile *)state->csbBootProfile;
+                int ticks;
+                if (!profile) return 0;
+                prev = profile->runtime.party_state.FreezeLifeTicks;
+                if (!csb_v1_runtime_action_freeze_life_f0407_pc34(
+                        &profile->runtime, championIndex)) return 0;
+                ticks = profile->runtime.party_state.FreezeLifeTicks;
+                m11_sync_csb_state_from_boot_profile(state, profile);
+                m11_log_event(state, M11_COLOR_LIGHT_BLUE,
+                              "T%u: %s FREEZES TIME (%d TICKS)",
+                              (unsigned int)state->world.gameTick,
+                              champName, ticks - prev);
+                return 1;
+            }
             if (!m11_build_freeze_life_object_input_f0407(
                     state, champ, (int)prev, &freezeIn)) {
                 return 0;

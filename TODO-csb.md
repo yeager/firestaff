@@ -1,3 +1,17 @@
+## CSB native action review
+
+Check Freeze Life, the frighten actions, item charges, item spell mana, the
+Amiga action menu and the special weapons in natural play with original
+media. Controlled coverage is in `csb_v1_f0407_native_action_owner`.
+
+Smaller deviations found by reading the code and still open:
+
+- ST 2.0 launcher projectiles should keep their energy (BUG0_21). The
+  runtime uses the ST 2.1 sensor value for every edition.
+- The ST 2.1 end-game sensor delay (CHANGE8_02) is computed and dropped.
+- Invoke draws its energy and spell from M11's stream instead of G0349.
+- A melee attack on an indestructible closed door skips the F0312 draw.
+
 ## CSB Modern C01 live motion
 
 Inspect the skirt contact, fold intersections and transition between

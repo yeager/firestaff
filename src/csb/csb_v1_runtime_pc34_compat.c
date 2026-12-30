@@ -26051,6 +26051,123 @@ static void csb_v1_runtime_decrement_action_hand_charges(
     }
 }
 
+int csb_v1_runtime_action_decrement_charges_f0405_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    if (!profile || !profile->party_state_valid || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS) return 0;
+    csb_v1_runtime_decrement_action_hand_charges(
+        profile, &profile->party_state.Champions[champion_index]);
+    return 1;
+}
+
+/* MENU.C F0407 C011: a blue or green magical box adds 30 or 125 ticks
+ * and is consumed through F0300. Any other object adds 70 ticks and
+ * spends a charge through F0405. PARTY.FreezeLifeTicks is capped at 200. */
+int csb_v1_runtime_action_freeze_life_f0407_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    DM1_ActionFreezeLifeInputPc34 in;
+    DM1_ActionFreezeLifePlanPc34 plan;
+    uint8_t *record = NULL;
+    uint16_t thing;
+    int type = -1, size = 0;
+    if (!profile || !profile->party_state_valid || !profile->dungeon_handle ||
+        champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS) return 0;
+    thing = profile->party_state.Champions[champion_index]
+        .Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (thing != THING_NONE && thing != THING_ENDOFLIST)
+        record = csb_v1_runtime_mutable_thing_record(
+            profile->dungeon_handle, thing, &type, &size);
+    memset(&in, 0, sizeof(in));
+    in.currentFreezeLifeTicks = profile->party_state.FreezeLifeTicks;
+    in.actionHandJunkType = record && type == THING_TYPE_JUNK && size >= 4
+        ? (int)(csb_v1_runtime_read_u16(record + 2) & 0x7fu) : -1;
+    if (!dm1_v1_action_freeze_life_plan_f0407_pc34(&in, &plan) || !plan.valid)
+        return 0;
+    if (plan.consumesActionHandObject) {
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                profile, champion_index, CSB_V1_SLOT_ACTION_HAND, THING_NONE))
+            return 0;
+        csb_v1_runtime_write_u16(record, THING_NONE);
+    } else if (plan.decrementsActionHandCharges) {
+        csb_v1_runtime_decrement_action_hand_charges(
+            profile, &profile->party_state.Champions[champion_index]);
+    }
+    profile->party_state.FreezeLifeTicks = plan.newFreezeLifeTicks;
+    return 1;
+}
+
+/* MENU.C F0401 on the group in front of the acting champion. The fear
+ * roll uses G0349, and Influence experience is awarded either way. */
+int csb_v1_runtime_action_frighten_f0401_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int action_index)
+{
+    const struct CreatureBehaviorProfile_Compat *creature;
+    CSB_V1_F0175GroupThingReceiptPc34 receipt;
+    CSB_V1_RuntimeActiveGroupState *active;
+    DM1_ActionFrightInputPc34 in;
+    DM1_ActionFrightPlanPc34 plan;
+    uint8_t *group;
+    uint16_t flags;
+    int dx = 0, dy = 0, x, y, type = -1, size = 0, range;
+    if (!profile || !profile->party_state_valid || !profile->dungeon_handle ||
+        !profile->csbwin_random_seed_valid || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS) return 0;
+    csb_v1_runtime_projectile_step(
+        profile->party_state.Champions[champion_index].Direction & 3, &dx, &dy);
+    x = profile->party_x + dx;
+    y = profile->party_y + dy;
+    if (!csb_v1_runtime_f0175_group_thing_receipt_pc34(
+            profile->dungeon_handle, profile->current_level, x, y, &receipt))
+        return 0;
+    group = csb_v1_runtime_mutable_thing_record(
+        profile->dungeon_handle, receipt.group_thing, &type, &size);
+    if (!group || type != THING_TYPE_GROUP || size < 16) return 0;
+    creature = CREATURE_GetProfile_Compat(group[4]);
+    if (!creature) return 0;
+    memset(&in, 0, sizeof(in));
+    in.actionIndex = action_index;
+    in.influenceSkillLevel = csb_v1_runtime_get_champion_skill_level(
+        profile, champion_index, 14);
+    if (in.influenceSkillLevel < 0) return 0;
+    range = dm1_v1_action_fright_random_range_f0401_pc34(
+        action_index, in.influenceSkillLevel);
+    if (range <= 0) return 0;
+    in.fearResistance = DM1_FEAR_RESISTANCE(creature->properties);
+    in.randomDraw = csb_v1_runtime_main_random_mod(profile, range);
+    in.movementTicks = csb_v1_runtime_creature_movement_ticks(profile, group[4]);
+    if (!dm1_v1_action_fright_plan_f0401_pc34(&in, &plan) || !plan.valid)
+        return 0;
+    if (plan.frightened) {
+        flags = csb_v1_runtime_read_u16(group + 14);
+        active = csb_v1_runtime_active_group_state_for(
+            profile, receipt.group_thing, profile->current_level, x, y, 1);
+        if ((flags & 15u) == 6u) {
+            /* F0182 stops the attack and F0180 queues C37 one tick ahead. */
+            if (active)
+                for (int i = 0; i < 4; ++i) active->aspect[i] &= 0x7fu;
+            csb_v1_runtime_delete_group_events_at_square(
+                profile, profile->current_level, x, y);
+            (void)csb_v1_runtime_schedule_c37_group_event(
+                profile, profile->current_level, x, y, group[4], 1);
+        }
+        csb_v1_runtime_write_u16(group + 14, (uint16_t)((flags & 0xfff0u) | 5u));
+        if (active)
+            active->delay_fleeing_from_target = (uint8_t)plan.fleeDelayTicks;
+        csb_v1_runtime_write_f0190_flee_delay_to_item16(
+            profile, receipt.group_thing, profile->current_level, x, y,
+            plan.fleeDelayTicks);
+    }
+    (void)csb_v1_runtime_add_skill_experience_pc34(
+        profile, champion_index, 14, plan.influenceExperience);
+    return plan.frightened;
+}
+
 /* MENU.C F0407:1607-1612, F0404:1135-1140 and F0405.
  * C70 owns the two-step decay. Charges belong to the native object. */
 int csb_v1_runtime_action_light_f0407_pc34(
@@ -27134,6 +27251,7 @@ static int csb_v1_runtime_target_group_creature_index(
 
 static void csb_v1_runtime_build_melee_weapon_profile(
     int action_index,
+    int action_icon,
     uint16_t action_thing,
     const CSB_V1_RuntimeWeaponInfoPc34 *runtime_info,
     struct WeaponProfile_Compat *out)
@@ -27154,7 +27272,10 @@ static void csb_v1_runtime_build_melee_weapon_profile(
     out->weaponStrength = runtime_info ? (int)runtime_info->strength : 0;
     out->kineticEnergy = runtime_info ? (int)runtime_info->kinetic_energy : 0;
     out->hitProbability = hit_probability;
-    if (action_index == DM1_ACTION_DISRUPT) {
+    /* MENU.C F0402: the Vorpal Blade and DISRUPT reach non-material
+     * creatures. */
+    if (action_icon == COMBAT_ICON_VORPAL_BLADE ||
+        action_index == DM1_ACTION_DISRUPT) {
         out->hitProbability |= 0x8000;
     }
     out->damageFactor = damage_factor;
@@ -27367,13 +27488,24 @@ int csb_v1_runtime_perform_melee_action(
         memset(&attacker, 0, sizeof(attacker));
         attacker.championIndex = champion_index;
         attacker.currentHealth = champion->CurrentHealth;
+        /* F0231 reads the action-hand icon for the Vorpal Blade, Diamond
+         * Edge and Hardcleave branches. */
+        attacker.actionHandIcon =
+            action_thing != THING_NONE && action_thing != THING_ENDOFLIST
+                ? csb_v1_runtime_object_icon_index(profile, action_thing) : -1;
+        csb_v1_runtime_build_melee_weapon_profile(
+            action_index,
+            attacker.actionHandIcon,
+            action_thing,
+            runtime_weapon_ptr,
+            &weapon);
         /* F0231 calls F0311 before the hit roll, after the material and
          * dexterity-255 guards. The source uses load, stamina and three
          * draws from the same G0349 stream as the subsequent attack. */
         if (profile->variant_id != CSB_V1_VARIANT_UNKNOWN &&
             defender.dexterity != 255 &&
             (!(defender.attributes & 0x0040) ||
-             (dm1_v1_graphic560_action_hit_probability_get_pc34(action_index) & 0x8000))) {
+             (weapon.hitProbability & 0x8000))) {
             attacker.dexterity = csb_v1_runtime_champion_dexterity_pc34_compat(
                 profile, champion_index, &rng);
         } else {
@@ -27409,12 +27541,6 @@ int csb_v1_runtime_perform_melee_action(
         if (attacker.skillLevelAction < 0) return 0;
         csb_v1_runtime_fill_luck_snapshot(profile, champion, &attacker);
         attacker.wounds = champion->Wounds;
-        csb_v1_runtime_build_melee_weapon_profile(
-            action_index,
-            action_thing,
-            runtime_weapon_ptr,
-            &weapon);
-
         strength_context.profile = profile;
         strength_context.champion_index = champion_index;
         strength_context.champion = champion;

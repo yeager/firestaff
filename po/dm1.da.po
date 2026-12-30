@@ -2458,11 +2458,11 @@ msgid "GAME FROZEN"
 msgstr "SPILLET ER FRYSET"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:109309
+#: src/engine/m11_game_view.c:109344
 msgid "RESTART THIS GAME"
 msgstr "GENSTART DETTE SPIL"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:109310
+#: src/engine/m11_game_view.c:109345
 msgid "QUIT GAME"
 msgstr "AFSLUT SPILLET"
