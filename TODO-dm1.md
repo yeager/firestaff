@@ -8592,7 +8592,7 @@ overlap and occlusion. Rounded source-derived volumes remain approximations.
 The chest, selected flasks, food, gems, coins, scroll, waterskin, compass,
 rope, magical box and jewel amulets have source-bound models. Modern inventory
 renders supported non-weapon identities. Floor weapons have models.
-Replace the solid flames on the complete Firestaff and check mirrored
+Animate the flames on the complete Firestaff and check mirrored
 weapons and OpenGL. Verify
 live overlaps with walls and creatures.
 Champion status-hand slots now support verified inventory models.

@@ -23,6 +23,8 @@ MAX_VERTICES, MAX_TRIANGLES = 4096, 5461
 #   column = left + sx*x + shear*z, row = top + slope*x + sin*depth*z - cos*sx*y
 # flip points the +Z end of the source to the left.
 # top uses the top view of the source and thick scales its height.
+# swell moves the surface out along its normals, in native pixels.
+# tint multiplies the linear colour.
 # mirror swaps near and far. bend lists row offsets along the long axis, from -0.5 at the left end.
 WEAPONS = {
     510: dict(size=(64, 4), flip=0, fit=(62.79, 1.113, 31.75, 3.87, 0.125, 0.01)),
@@ -34,13 +36,15 @@ WEAPONS = {
     516: dict(size=(26, 9), flip=1, fit=(25.98, 0.887, 14.35, 7.2, 0.294, -0.25)),
     520: dict(size=(64, 14), flip=1, fit=(63.74, 0.925, 33.96, 14.33, 0.281, -0.07)),
     529: dict(size=(73, 9), flip=1, fit=(71.62, 0.859, 36.56, 8.16, 0.138, 0.0)),
-    530: dict(size=(22, 3), flip=1, fit=(21.93, 0.325, 11.21, 1.89, 0.15, -0.01)),
+    530: dict(size=(22, 3), flip=1, fit=(21.93, 0.325, 11.21, 1.89, 0.15, -0.01), swell=0.25,
+              tint=(3.2, 1.7, 0.8)),
     531: dict(size=(49, 4), flip=1, fit=(47.86, 1.169, 24.45, 3.65, 0.225, 0.005)),
     532: dict(size=(77, 16), flip=1, fit=(77, 1.0, 38.5, 16.0, 0.0, 0.0),
               bend=((-0.5, 8), (0.05, 0), (0.5, 0))),
     534: dict(size=(61, 7), flip=1, fit=(58.5, 0.8, 30.0, 7.0, 0.05, -0.066)),
     536: dict(size=(24, 8), flip=1, fit=(24.2, 1.075, 11.06, 8.01, -0.15, -0.048)),
-    537: dict(size=(6, 3), flip=1, fit=(5.34, 0.55, 2.76, 1.69, 0.575, -0.07), top=1),
+    537: dict(size=(6, 3), flip=1, fit=(5.34, 0.55, 2.76, 1.69, 0.575, -0.07), top=1,
+              swell=0.35),
     538: dict(size=(71, 9), flip=1, fit=(70.98, 0.869, 36.03, 8.1, 0.113, 0.01)),
     541: dict(size=(80, 15), flip=1, fit=(80.09, 1.0, 37.92, 15.01, -0.294, 0.025)),
     542: dict(size=(64, 10), flip=1, fit=(62.65, 1.206, 33.07, 11.22, 0.275, -0.05)),
@@ -201,31 +205,45 @@ def bend(t, spec):
 
 
 def add_flames(p, normal, color, rm, faces, span, row):
-    """Append curved tongues of fire along the rod. They lean up and away."""
-    rng = np.random.default_rng(581)
-    rings, sides = 6, 6
+    """Append licking tongues of fire along the rod. They lean up and away.
+
+    The metalness of a flame vertex holds its heat, 0 at the red tip to 2
+    at the yellow root.
+    """
+    rng = np.random.default_rng(7)
+    rings, sides = 9, 7
     lean = np.array([0.0, 0.62, -0.62])
     out = [p], [normal], [color], [rm], [faces]
     count = len(p)
-    for k, x in enumerate(np.linspace(*span, 11)):
-        length = rng.uniform(3.5, 11.5) * (0.75 if k in (0, 10) else 1)
-        width, sway = rng.uniform(1.3, 2.4), rng.uniform(-3, 3)
-        base = np.array([x, 0.5, row + rng.uniform(-0.8, 0.8)])
+    tall = [3.5, 6.5, 4.5, 8.5, 6.0, 11.0, 7.0, 9.5, 5.0, 7.0, 3.5, 1.4, 1.2, 1.3]
+    tongues = 11
+    for k, length in enumerate(tall):
+        ember = k >= tongues
+        x = span[0] + (span[1] - span[0]) * ((k + 0.5) / tongues if not ember else rng.random())
+        x += rng.uniform(-0.5, 0.5)
+        base = np.array([x, 0.4, row + rng.uniform(-0.6, 0.6)])
+        if ember:
+            base += lean * rng.uniform(8, 12)
+        width = 0.35 if ember else 0.8 + 0.12 * length
+        drift, phase = rng.uniform(-2.2, 2.2), rng.uniform(0, 6.3)
+        centres = []
+        for i in range(rings + 1):
+            t = i / rings
+            curl = 0.16 * length * t * np.sin(phase + 5.0 * t)
+            centres.append(base + lean * length * t + [drift * t * t + curl, 0, 0])
         for i in range(rings):
             t = i / rings
-            centre = base + lean * length * t + [sway * np.sin(2.6 * t), 0, 0]
-            r = width * (1 - t) ** 0.8 * (0.75 + 0.9 * t)
+            r = width * (0.72 + 1.5 * t) * (1 - t) ** 1.25
             a = 2 * np.pi * np.arange(sides) / sides
-            ring = np.stack([np.cos(a), 0.7 * np.sin(a), 0.7 * np.sin(a)], 1)
-            out[0].append(centre + r * ring)
+            ring = np.stack([np.cos(a), 0.55 * np.sin(a), 0.55 * np.sin(a)], 1)
+            out[0].append(centres[i] + r * ring)
             out[1].append(unit(ring + 0.3 * lean))
-            fire = (1 - t) * np.array([0.95, 0.38, 0.03]) + t * np.array([0.60, 0.02, 0.0])
-            out[2].append(np.tile(fire, (sides, 1)))
-            out[3].append(np.tile([0.9, 0.0], (sides, 1)))
-        out[0].append((base + lean * length + [sway * 0.5, 0, 0])[None])
+            heat = 0 if ember or t > 0.62 else 1 if t > 0.3 else 2
+            out[3].append(np.tile([1.0, heat / 255], (sides, 1)))
+        out[0].append(centres[rings][None])
         out[1].append(unit(lean)[None])
-        out[2].append(np.array([[0.7, 0.04, 0.01]]))
-        out[3].append(np.array([[0.9, 0.0]]))
+        out[3].append(np.array([[1.0, 0.0]]))
+        out[2].append(np.tile([0.05, 0.01, 0.0], (rings * sides + 1, 1)))
         ring = np.arange(sides)
         after = (ring + 1) % sides
         for i in range(rings - 1):
@@ -252,12 +270,16 @@ def write(path, graphic, baked, source):
     normal[:, 0] -= tilt * normal[:, 2]
     normal = unit(normal)
     color, rm, faces = baked["color"], np.stack([baked["rough"], baked["metal"]], 1), baked["faces"]
+    if "swell" in spec:
+        p += spec["swell"] * normal
     if spec.get("mirror"):
         faces = faces[:, ::-1]
     solid = len(p)
     if spec.get("pale_string"):
         green = color[:, 1] > color[:, 0]
         color[green] = color[green].max(1, keepdims=True) * [2.2, 2.0, 1.6]
+    if "tint" in spec:
+        color = color * spec["tint"]
     if "flames" in spec:
         p, normal, color, rm, faces = add_flames(
             p, normal, color, rm, faces, np.array(spec["flames"]) - left, np.median(p[:, 2]))

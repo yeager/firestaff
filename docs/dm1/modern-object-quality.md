@@ -69,8 +69,8 @@ All 46 floor weapons share 27 [Tripo models](tripo-item-import.md#textured-floor
 one per PC34 graphic. The [weapon import](../../src/engine/dm1_modern_weapons.c)
 unpacks them. Inventory and hand icons stay original, as do weapons on the
 party's own square. Checks place each identity on PC34 map 0 at two
-distances. The Wand has no visible row at either, so its visual criteria
-stay open. Mirrored weapons and OpenGL output were not reviewed.
+distances. The original Wand has no visible row at either. Modern draws its
+model there anyway, so a wand on the floor can be found. Mirrored weapons and OpenGL output were not reviewed.
 
 The G number is the object's primary floor graphic. It does not substitute
 for the individual inventory icon, flipped view or alcove pose. The

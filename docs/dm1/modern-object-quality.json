@@ -25,11 +25,11 @@
         "evidence": "Open band with a set stone."
       },
       "reference": {
-        "score": 9,
-        "evidence": "PC34 G537. The gold band follows the source. The dark stone is too small to see and the band is thinner. The fitted outline overlaps the native graphic by 65% (intersection over union)."
+        "score": 10,
+        "evidence": "PC34 G537. The gold ring follows the source and is wide enough to read. The dark stone stays small. The fitted outline overlaps the native graphic by 62% (intersection over union)."
       },
       "photorealism": {
-        "score": 7,
+        "score": 8,
         "evidence": "Baked colour, roughness and relief read as real materials at game size. Fine texture is lost close up and only one light setup was reviewed."
       }
     },
@@ -762,7 +762,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "4998 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -777,16 +777,16 @@
         "evidence": "PC34 G0237/G0209 matches G530 for Thing bindings 5/35 floor, 5/36 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": null,
-        "evidence": "No rendered close-up review of small features or seams."
+        "score": 10,
+        "evidence": "Ringed grip, collars and a set tip."
       },
       "reference": {
-        "score": null,
-        "evidence": "No visual comparison to the PC34 G530 object or its inventory art."
+        "score": 9,
+        "evidence": "PC34 G530. The brown rod follows the source colours. The source is a single row that disappears when scaled down, so the comparison uses its full size. The rod is thicker and its red tip is not in the source. The fitted outline overlaps the native graphic by 57% (intersection over union)."
       },
       "photorealism": {
-        "score": null,
-        "evidence": "Lighting and material realism have no visual review."
+        "score": 7,
+        "evidence": "Wood and metal read correctly up close. The rod is only a few pixels thick and nearly black in the far view."
       }
     },
     "geometry_owner": "object-05-35-floor"
@@ -942,7 +942,7 @@
     "criteria": {
       "geometry": {
         "score": 12,
-        "evidence": "5124 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+        "evidence": "5364 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
       },
       "materials": {
         "score": 9,
@@ -957,16 +957,16 @@
         "evidence": "PC34 G0237/G0209 matches G581 for Thing bindings 5/45 floor. Authoring inputs were not rebuilt."
       },
       "detail": {
-        "score": 13,
-        "evidence": "Bands, fins, collar, claw, gem and separate flames. The flames are solid and static."
+        "score": 14,
+        "evidence": "Bands, fins, collar, claw and gem. Eleven tapering flame tongues with embers."
       },
       "reference": {
-        "score": 9,
-        "evidence": "PC34 G581. The green shaft, gold collar, fire and pale gem follow the source. The flames are more orange and the gem greyer. The fitted outline overlaps the native graphic by 62% (intersection over union)."
+        "score": 10,
+        "evidence": "PC34 G581. The green shaft, gold collar, fire and pale gem follow the source. The flames are more orange and the gem greyer. The fitted outline overlaps the native graphic by 66% (intersection over union)."
       },
       "photorealism": {
-        "score": 6,
-        "evidence": "The staff reads as real materials at game size. The flames look like solid cones."
+        "score": 8,
+        "evidence": "The staff reads as real materials and the fire glows from yellow roots to red tips. The flames do not move."
       }
     },
     "geometry_owner": "object-05-45-floor"

@@ -2639,6 +2639,21 @@ static int progressive_single_near_item(const M11_GameViewState *view)
     return progressive_bare_item_floor(view,&r,3);
 }
 
+/* G530 has opaque pixels in its middle row only. F0129 skips that row at
+ * D1 and D2, so the original shows no wand there. Only accept a drawing
+ * that is empty for this reason, not one covered by a later writer. */
+static int progressive_lost_wand(const M11_GameViewState *view,unsigned ordinal)
+{
+    static uint8_t rgba[22*3*4];
+    M11_Dm1FloorItemHostPresentationReceipt item;
+    unsigned w=0,h=0;
+    if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,
+           ordinal,&item,rgba,sizeof(rgba),&w,&h) || !item.valid ||
+       item.graphicsId!=530 || item.sourceZone!=2500 || w*h*4u>sizeof(rgba))return 0;
+    for(unsigned i=0;i<w*h;i++)if(rgba[4*i+3])return 0;
+    return 1;
+}
+
 /* Bind only reviewed floor meshes. The final source writer page
  * protects overlapping creatures, other items and unrepresented objects. */
 static int progressive_bind_items(const M11_GameViewState *view,
@@ -2677,7 +2692,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         int visible=0,forward;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
             if(writers[i]==ordinal+1u){visible=1;break;}
-        if(!visible)continue;
+        if(!visible && (oituOnly || stripSide || !progressive_lost_wand(view,ordinal)))continue;
         if(used>=sizeof(arena) ||
            !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
               (M11_GameViewState *)view,ordinal,&item,arena+used,

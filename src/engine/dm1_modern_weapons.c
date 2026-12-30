@@ -13,7 +13,8 @@
 #define SCAN_GAIN 1.35f
 
 /* Positions are 1/256 native pixels. Colour holds the square root of the
- * linear value. Vertices from Gnnn_SOLID on are flames. */
+ * linear value. Vertices from Gnnn_SOLID on are flames,
+ * and their metalness holds the heat. */
 typedef struct {
     int16_t position[3];
     int8_t normal[3];
@@ -97,9 +98,10 @@ static int weapon_index(unsigned subtype)
 
 static int unpack_scan(const WeaponScan *scan,WeaponModel *out)
 {
-    /* The second material lights the flames around the complete Firestaff. */
-    static const DM1ModernCreatureMaterial finishes[2]={
-        {{1,1,1},0.6f,0,{0}},{{1,1,1},0.6f,0,{0.34f,0.050f,0.003f}}
+    /* Heat 0 to 2 lights the flames around the complete Firestaff. */
+    static const DM1ModernCreatureMaterial finishes[4]={
+        {{1,1,1},0.6f,0,{0}},{{1,1,1},0.6f,0,{0.40f,0.030f,0.002f}},
+        {{1,1,1},0.6f,0,{0.85f,0.190f,0.010f}},{{1,1,1},0.6f,0,{1.30f,0.620f,0.090f}}
     };
     DM1ModernCreatureMesh *mesh=calloc(1,sizeof(*mesh));
     DM1ModernCreatureSurface *surfaces=calloc(scan->vertexCount,sizeof(*surfaces));
@@ -120,20 +122,22 @@ static int unpack_scan(const WeaponScan *scan,WeaponModel *out)
         DM1ModernCreatureSurface *s=surfaces+i;
         /* Polished flats facing the lamp would wash out black steel. */
         s->roughness=0.5f+0.5f*v->roughness/255.0f;
-        s->metallic=SCAN_METAL*v->metallic/255.0f;
+        int flame=i>=scan->solid;
+        if(flame&&v->metallic>2)goto fail;
+        s->metallic=flame?0:SCAN_METAL*v->metallic/255.0f;
         for(int c=0;c<3;c++){
-            float shade=v->color[c]/255.0f,gain=i<scan->solid?SCAN_GAIN:1.0f;
+            float shade=v->color[c]/255.0f,gain=flame?1.0f:SCAN_GAIN;
             s->baseColor[c]=fminf(0.90f,fmaxf(0.010f,gain*shade*shade));
             s->normal[c]=n[c]/length;
         }
         mesh->vertices[i]=(DM1ModernCreatureVertex){x,y*1.8f/rise,z,
-            s->normal[0],s->normal[1],s->normal[2],0,0,s->roughness,i>=scan->solid};
+            s->normal[0],s->normal[1],s->normal[2],0,0,s->roughness,(uint8_t)(flame?1+v->metallic:0)};
     }
     memcpy(mesh->indices,scan->indices,scan->indexCount*sizeof(*scan->indices));
     mesh->vertexCount=scan->vertexCount;
     mesh->indexCount=scan->indexCount;
     /* A separate corner table selects the baked surface normals. */
-    out->asset=(DM1ModernItemImport){mesh,finishes,surfaces,scan->indices,2,scan->vertexCount};
+    out->asset=(DM1ModernItemImport){mesh,finishes,surfaces,scan->indices,4,scan->vertexCount};
     if(!dm1_modern_item_import_valid(&out->asset))goto fail;
     out->mesh=mesh;
     out->diameter=2.0f*radius;

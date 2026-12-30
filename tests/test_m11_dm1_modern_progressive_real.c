@@ -9117,8 +9117,6 @@ static int weapon_floor_check(M11_GameViewState *s,const char *archive,
         t->weapons[0].next=THING_ENDOFLIST;raw[0]=0xfe;raw[1]=0xff;
         unsigned models=0,low=100;
         for(int n=0;n<46;n++){
-            /* One horizontal row of the wands falls between the scaled rows. */
-            if(n==35||n==36)continue;
             t->weapons[0].type=(unsigned char)n;raw[2]=(uint8_t)((type&0x80)|n);
             M11_GameView_Draw(s,indexed,320,200);
             creatures=items=0;
@@ -9148,6 +9146,20 @@ static int weapon_floor_check(M11_GameViewState *s,const char *archive,
                     for(int k=0;k<3;k++)change+=abs(rgba[p+k]-bare[p+k]);
                     colored++;covered+=change>4;
                 }
+            }
+            if(n==35||n==36){
+                /* The wands' only opaque row falls between the scaled rows,
+                 * so the original shows nothing. The model must still show. */
+                if(opaque)return 0;
+                for(unsigned y=0;y<4*h;y++)for(unsigned x=0;x<4*w;x++){
+                    size_t p=4u*((size_t)(r.destinationY*4+y)*1280+r.destinationX*4+x);
+                    int change=0;
+                    for(int k=0;k<3;k++)change+=abs(rgba[p+k]-bare[p+k]);
+                    covered+=change>12;
+                }
+                printf("PC34 wand %d view %d pixels=%u\n",n,v,covered);
+                if(covered<2*w)return 0;
+                continue;
             }
             if(!colored)return 0;
             unsigned part=100*covered/colored;
