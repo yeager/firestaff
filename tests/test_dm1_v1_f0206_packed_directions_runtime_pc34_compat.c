@@ -913,6 +913,9 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
     reaction.fireAtTick = 201;
     reaction.mapY = 0;
     reaction.aux2 = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    /* GROUP.C:2164-2170 lets a group turn back to the square it came from
+     * in one draw of four only. This seed allows it. */
+    world.masterRng.seed = 1;
     /* Native EVENT.C.Ticks is zero, independent of its absolute deadline. */
     reaction.aux3 = 0;
     reaction.aux4 = 0x100;

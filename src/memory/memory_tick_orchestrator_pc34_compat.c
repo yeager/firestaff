@@ -5554,8 +5554,9 @@ int F0890d_ORCH_PublishPartyScentReceipt_Compat(
     for (index = 0; index < sourceScents->count; ++index) {
         const DM1_V1_NeedsScentPc34Compat* scent = &sourceScents->entries[index];
         const struct DungeonMapDesc_Compat* map;
-        if (scent->strength == 0 ||
-            scent->mapIndex >= world->dungeon->header.mapCount) {
+        /* Strength 0 is normal: F0267:782 appends with 0, and F0317:1509
+         * reads the trail forwards while it writes strengths backwards. */
+        if (scent->mapIndex >= world->dungeon->header.mapCount) {
             return 0;
         }
         map = &world->dungeon->maps[scent->mapIndex];

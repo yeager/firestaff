@@ -56,11 +56,10 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 3. Export a game started from the menu as an original PC 3.4 save.
    `DM1_SaveGamePC34` refuses its 467-slot event list. Playing, saving and
    loading in Firestaff do not need it.
-4. Diagnose the failing checks nearest play: ten things from a Red Dragon
-   (`m11_creature_fixed_possession`), Fluxcage clean-up at the fusion
-   (`dm1_f0446_native_cleanup_m11`), the party scent at a step
-   (`m11_dm1_f0249_party_context`) and quitting from the title
-   (`dm1_v1_pc34_native_cli_boot`).
+4. Diagnose quitting from the title (`dm1_v1_pc34_native_cli_boot`) and the
+   import of original Amiga saves (`test_dm1_v1_amiga_graphics_dat`,
+   `real_save_primary_amiga_m11_*`). `dm1_v1_f0206_packed_directions_runtime`
+   stops at an F0219 check on the older event list.
 5. Audit ENDGAME.C and the drawing code against the PC 3.4 source.
 
 ## Source audit follow-up (2026-12-30)

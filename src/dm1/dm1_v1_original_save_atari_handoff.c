@@ -719,8 +719,7 @@ int dm1_v1_original_save_atari_f0435_materialize_party_bytes(
         scent->mapY = (uint16_t)((packed_location >> 5u) & 0x1fu);
         scent->mapIndex = (uint16_t)((packed_location >> 10u) & 0x3fu);
         scent->strength = info[62u + champion];
-        if (scent->strength == 0u ||
-            scent->mapIndex >= in_out_world->dungeon->header.mapCount) {
+        if (scent->mapIndex >= in_out_world->dungeon->header.mapCount) {
             return DM1_V1_ATARI_SAVE_ERR_COUNTS;
         }
         map = &in_out_world->dungeon->maps[scent->mapIndex];

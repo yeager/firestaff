@@ -24,6 +24,10 @@ unsigned short G2157_;
 unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
 
+/* DUNGEON.C F0166:2104 keeps three junk records for champion bones, so ten
+ * steaks need more than twelve. */
+enum { JUNK_SLOTS = 16 };
+
 static int g_pass = 0;
 static int g_fail = 0;
 
@@ -57,11 +61,11 @@ static void seed_drop_state(M11_GameViewState* state,
                             struct DungeonThings_Compat* things,
                             struct DungeonWeapon_Compat weapons[8],
                             struct DungeonArmour_Compat armours[8],
-                            struct DungeonJunk_Compat junks[12],
+                            struct DungeonJunk_Compat junks[JUNK_SLOTS],
                             unsigned short squareFirstThings[1],
                             unsigned char weaponRaw[8][4],
                             unsigned char armourRaw[8][4],
-                            unsigned char junkRaw[12][4]) {
+                            unsigned char junkRaw[JUNK_SLOTS][4]) {
     /* Cases run sequentially and retain only one live fixture. Keep column
      * storage alive through each probe without introducing heap ownership. */
     static unsigned short columns[2];
@@ -74,10 +78,10 @@ static void seed_drop_state(M11_GameViewState* state,
     memset(things, 0, sizeof(*things));
     memset(weapons, 0, sizeof(struct DungeonWeapon_Compat) * 8);
     memset(armours, 0, sizeof(struct DungeonArmour_Compat) * 8);
-    memset(junks, 0, sizeof(struct DungeonJunk_Compat) * 12);
+    memset(junks, 0, sizeof(struct DungeonJunk_Compat) * JUNK_SLOTS);
     memset(weaponRaw, 0, 8 * 4);
     memset(armourRaw, 0, 8 * 4);
-    memset(junkRaw, 0, 12 * 4);
+    memset(junkRaw, 0, JUNK_SLOTS * 4);
 
     maps[0].width = 1;
     maps[0].height = 1;
@@ -97,22 +101,22 @@ static void seed_drop_state(M11_GameViewState* state,
         weapons[i].next = THING_NONE;
         armours[i].next = THING_NONE;
     }
-    for (i = 0; i < 12; ++i) {
+    for (i = 0; i < JUNK_SLOTS; ++i) {
         junks[i].next = THING_NONE;
     }
     mark_raw_unused(&weaponRaw[0][0], 8);
     mark_raw_unused(&armourRaw[0][0], 8);
-    mark_raw_unused(&junkRaw[0][0], 12);
+    mark_raw_unused(&junkRaw[0][0], JUNK_SLOTS);
 
     things->weapons = weapons;
     things->weaponCount = 8;
     things->armours = armours;
     things->armourCount = 8;
     things->junks = junks;
-    things->junkCount = 12;
+    things->junkCount = JUNK_SLOTS;
     things->thingCounts[THING_TYPE_WEAPON] = 8;
     things->thingCounts[THING_TYPE_ARMOUR] = 8;
-    things->thingCounts[THING_TYPE_JUNK] = 12;
+    things->thingCounts[THING_TYPE_JUNK] = JUNK_SLOTS;
     things->rawThingData[THING_TYPE_WEAPON] = &weaponRaw[0][0];
     things->rawThingData[THING_TYPE_ARMOUR] = &armourRaw[0][0];
     things->rawThingData[THING_TYPE_JUNK] = &junkRaw[0][0];
@@ -207,11 +211,11 @@ static void test_red_dragon_steaks_materialize_as_junk(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     unsigned short squareFirstThings[1];
     unsigned char weaponRaw[8][4];
     unsigned char armourRaw[8][4];
-    unsigned char junkRaw[12][4];
+    unsigned char junkRaw[JUNK_SLOTS][4];
     unsigned short thing;
     int i;
 
@@ -255,11 +259,11 @@ static void test_animated_armour_materializes_cursed_armour_and_weapons(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     unsigned short squareFirstThings[1];
     unsigned char weaponRaw[8][4];
     unsigned char armourRaw[8][4];
-    unsigned char junkRaw[12][4];
+    unsigned char junkRaw[JUNK_SLOTS][4];
 
     seed_drop_state(&state, &dungeon, maps, tiles, mapTiles, &things,
                     weapons, armours, junks, squareFirstThings,
@@ -287,12 +291,12 @@ static void test_fixed_drops_use_compact_square_first_things(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     unsigned short squareFirstThings[1];
     unsigned short columns[1] = {0};
     unsigned char weaponRaw[8][4];
     unsigned char armourRaw[8][4];
-    unsigned char junkRaw[12][4];
+    unsigned char junkRaw[JUNK_SLOTS][4];
 
     seed_drop_state(&state, &dungeon, maps, tiles, mapTiles, &things,
                     weapons, armours, junks, squareFirstThings,
@@ -325,17 +329,17 @@ static void test_fixed_drops_do_not_append_when_pool_exhausted(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     unsigned short squareFirstThings[1];
     unsigned char weaponRaw[8][4];
     unsigned char armourRaw[8][4];
-    unsigned char junkRaw[12][4];
+    unsigned char junkRaw[JUNK_SLOTS][4];
     int i;
 
     seed_drop_state(&state, &dungeon, maps, tiles, mapTiles, &things,
                     weapons, armours, junks, squareFirstThings,
                     weaponRaw, armourRaw, junkRaw);
-    for (i = 0; i < 12; ++i) {
+    for (i = 0; i < JUNK_SLOTS; ++i) {
         junks[i].next = THING_ENDOFLIST;
         junkRaw[i][0] = 0xFEu;
         junkRaw[i][1] = 0xFFu;
@@ -385,12 +389,12 @@ static void test_dead_group_runtime_materializes_and_removes_group(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     struct DungeonGroup_Compat groups[1];
     unsigned short squareFirstThings[1];
     unsigned char weaponRaw[8][4];
     unsigned char armourRaw[8][4];
-    unsigned char junkRaw[12][4];
+    unsigned char junkRaw[JUNK_SLOTS][4];
     unsigned char groupRaw[1][16];
     unsigned short groupThing = (unsigned short)(THING_TYPE_GROUP << 10);
     unsigned short thing;
@@ -460,12 +464,12 @@ static void test_dead_trolin_inserts_fixed_drop_into_existing_object_chain(void)
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     struct DungeonGroup_Compat groups[1];
     unsigned short squareFirstThings[1];
     unsigned char weaponRaw[8][4];
     unsigned char armourRaw[8][4];
-    unsigned char junkRaw[12][4];
+    unsigned char junkRaw[JUNK_SLOTS][4];
     unsigned char groupRaw[1][16];
     unsigned short groupThing = (unsigned short)(THING_TYPE_GROUP << 10);
     unsigned short existingFloorJunk =
@@ -544,12 +548,12 @@ static void test_dead_mummy_preserves_carried_tail_and_floor_chain(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     struct DungeonGroup_Compat groups[1];
     unsigned short squareFirstThings[1];
     unsigned char weaponRaw[8][4];
     unsigned char armourRaw[8][4];
-    unsigned char junkRaw[12][4];
+    unsigned char junkRaw[JUNK_SLOTS][4];
     unsigned char groupRaw[1][16];
     unsigned short groupThing = (unsigned short)(THING_TYPE_GROUP << 10);
     unsigned short existingFloorJunk =
@@ -612,8 +616,9 @@ static void test_dead_mummy_preserves_carried_tail_and_floor_chain(void) {
                 "carried head links to original carried tail");
     ASSERT_EQ(raw_next_for_thing(&things, carriedTail), THING_ENDOFLIST,
               "last carried object terminates floor chain");
-    ASSERT_EQ(groups[0].slot, THING_ENDOFLIST,
-              "dead mummy carried slot chain is consumed");
+    /* F0188 and F0189 leave GROUP.Slot of the freed record as it was. */
+    ASSERT_EQ(groups[0].slot, carriedHead,
+              "dead mummy record keeps its old Slot like the source");
     ASSERT_EQ(groups[0].next, THING_NONE,
               "dead mummy group slot is returned to source unused pool");
 }
@@ -627,12 +632,12 @@ static void test_killed_all_rejects_drifted_c04_or_wrong_source_square(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     struct DungeonGroup_Compat groups[1];
     unsigned short squareFirstThings[2];
     unsigned char weaponRaw[8][4];
     unsigned char armourRaw[8][4];
-    unsigned char junkRaw[12][4];
+    unsigned char junkRaw[JUNK_SLOTS][4];
     unsigned char groupRaw[1][16];
     unsigned short groupThing = (unsigned short)(THING_TYPE_GROUP << 10);
 
@@ -694,9 +699,9 @@ static void test_worm_exhausted_pool_rng(void) {
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[8];
     struct DungeonArmour_Compat armours[8];
-    struct DungeonJunk_Compat junks[12];
+    struct DungeonJunk_Compat junks[JUNK_SLOTS];
     unsigned short squareFirstThings[1];
-    unsigned char weaponRaw[8][4], armourRaw[8][4], junkRaw[12][4];
+    unsigned char weaponRaw[8][4], armourRaw[8][4], junkRaw[JUNK_SLOTS][4];
     int capacity, source, i;
     /* Source-shaped RAM fixture, not captured original gameplay. F0186
      * skips cell RNG when F0166 cannot reserve the next junk record. */
@@ -706,7 +711,7 @@ static void test_worm_exhausted_pool_rng(void) {
         int cell = source ? 255 : 2;
         seed_drop_state(&state, &dungeon, maps, tiles, mapTiles, &things,
             weapons, armours, junks, squareFirstThings, weaponRaw, armourRaw, junkRaw);
-        for (i = capacity; i < 12; ++i) {
+        for (i = capacity; i < JUNK_SLOTS; ++i) {
             junks[i].next = THING_ENDOFLIST;
             junkRaw[i][0] = 0xFE;
             junkRaw[i][1] = 0xFF;

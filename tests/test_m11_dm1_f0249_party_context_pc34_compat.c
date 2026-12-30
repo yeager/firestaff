@@ -1,6 +1,10 @@
 /* MOVESENS.C F0267:764-817: real native C08 transport must commit the
  * frontend-owned scent/last-move state before F0276 and the next C37.
- * Synthetic raw owners exercise the public M11 idle API, not a test hook. */
+ * Synthetic raw owners exercise the public M11 idle API, not a test hook.
+ *
+ * CHAMPION.C F0317:1501-1519 walks the trail forwards but writes the
+ * strengths backwards, so the 24 for a new square lands at the mirrored
+ * index and the new entry itself usually keeps strength 0. */
 #include "m11_game_view.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -140,7 +144,8 @@ static int transport(int held, int groupEvent)
     ok &= expect(actual.state.lastPartyMovementTick==100 && actual.state.championScents.count==2 &&
                  actual.state.championScents.entries[1].mapX==4 &&
                  actual.state.championScents.entries[1].mapY==2 &&
-                 actual.state.championScents.entries[1].strength==24,
+                 actual.state.championScents.entries[0].strength==80 &&
+                 actual.state.championScents.entries[1].strength==0,
                  "F0267 commits frontend scent and last-move owners at input T");
     ok &= expect(actual.state.world.pc34PartyScentReceiptValid &&
                  actual.state.world.pc34PartyScentReceipt.count==2 &&
@@ -198,7 +203,7 @@ static int full_ring_and_rotation(void)
                  full.state.championScents.entries[0].strength==30 &&
                  full.state.championScents.entries[23].mapX==4 &&
                  full.state.championScents.entries[23].mapY==2 &&
-                 full.state.championScents.entries[23].strength==24,
+                 full.state.championScents.entries[23].strength==0,
                  "native full ring deletes oldest, adds elapsed source strength, appends and updates Footprints");
     rotation.teleporter[0].targetMapX=0; rotation.teleporter[0].rotation=1;
     word(rotation.rawTeleporter+2,(2<<5)|(1<<10)|(3<<13)|(1<<15));
@@ -232,7 +237,7 @@ static int normal_step_turn_and_decay(void)
                  step.state.championScents.entries[0].strength==30 &&
                  step.state.championScents.entries[1].mapX==1 &&
                  step.state.championScents.entries[1].mapY==2 &&
-                 step.state.championScents.entries[1].strength==24 &&
+                 step.state.championScents.entries[1].strength==0 &&
                  step.state.world.pc34PartyScentReceipt.count==2 &&
                  step.state.world.pc34PartyScentReceipt.entries[1].mapX==1,
                  "public normal F0366 step commits the same F0267 trail owner before End");
@@ -325,7 +330,7 @@ static int normal_teleporter_hops(int returnsToSource)
         ok &= expect(f.state.lastPartyMovementTick==100 && f.state.championScents.count==2 &&
                      f.state.championScents.entries[0].strength==30 &&
                      f.state.championScents.entries[1].mapX==4 &&
-                     f.state.championScents.entries[1].strength==24,
+                     f.state.championScents.entries[1].strength==0,
                      "two-hop movement records one final spatial scent, not intermediate teleporter stops");
     M11_Audio_Shutdown(&f.state.audioState);
     return ok;
@@ -392,15 +397,15 @@ static int map_entry_scents(int stairs)
     if(stairs==1)
         ok &= expect(f.state.lastDm1V1MovementPipelineResult.core.stairTransitionApplied &&
                      f.state.championScents.count==2 &&
-                     f.state.championScents.entries[0].strength==20 &&
+                     f.state.championScents.entries[0].strength==24 &&
                      f.state.championScents.entries[1].mapIndex==1 &&
                      f.state.championScents.entries[1].mapX==1 &&
                      f.state.championScents.entries[1].mapY==2 &&
-                     f.state.championScents.entries[1].strength==24,
+                     f.state.championScents.entries[1].strength==0,
                      "stairs have exactly one final-map entry scent and no fabricated old-XY strength update");
     else
         ok &= expect(f.state.championScents.count==3 &&
-                     f.state.championScents.entries[0].strength==30 &&
+                     f.state.championScents.entries[0].strength==24 &&
                      f.state.championScents.entries[1].mapIndex==1 &&
                      f.state.championScents.entries[2].mapIndex==1 &&
                      f.state.championScents.entries[1].mapX==4 &&
@@ -408,7 +413,7 @@ static int map_entry_scents(int stairs)
                      f.state.championScents.entries[1].mapY==2 &&
                      f.state.championScents.entries[2].mapY==2 &&
                      f.state.championScents.entries[1].strength==24 &&
-                     f.state.championScents.entries[2].strength==24,
+                     f.state.championScents.entries[2].strength==0,
                      "cross-map TP owns its spatial scent then a second F0003 entry scent");
     if(stairs==2) {
         int buzz=0, floor=0;
@@ -456,10 +461,10 @@ static int step_off_stairs(void)
     (void)M11_GameView_HandleInput(&f.state,M12_MENU_INPUT_UP);
     ok=expect(f.state.lastDm1V1MovementPipelineResult.core.sourceStairsWalkOffSkipped &&
               f.state.championScents.count==2 &&
-              f.state.championScents.entries[0].strength==20 &&
+              f.state.championScents.entries[0].strength==24 &&
               f.state.championScents.entries[1].mapX==1 &&
               f.state.championScents.entries[1].mapY==2 &&
-              f.state.championScents.entries[1].strength==24,
+              f.state.championScents.entries[1].strength==0,
               "stepping off stairs uses source(-1,0), never boosts the old stairs XY scent");
     M11_Audio_Shutdown(&f.state.audioState);
     return ok;

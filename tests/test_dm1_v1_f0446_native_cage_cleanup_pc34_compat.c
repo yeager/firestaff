@@ -83,6 +83,10 @@ static int setup(int predecessor)
     f.c14.next=THING_ENDOFLIST;f.c14.slot=0xff80;f.c14.kineticEnergy=40;f.c14.attack=12;
     word(f.rawC14,THING_ENDOFLIST);word(f.rawC14+2,0xff80);f.rawC14[4]=40;f.rawC14[5]=12;
     CHECK(append(4,0,0,2,1),"real compact Chaos owner");
+    /* A group on the party's level is always active (F0145, F0147). */
+    f.view.world.creatureAICount=1;f.view.world.creatureAI[0].reserved0=0;
+    f.view.world.creatureAI[0].groupMapIndex=0;f.view.world.creatureAI[0].groupMapX=2;
+    f.view.world.creatureAI[0].groupMapY=1;f.view.world.creatureAI[0].groupCells=0xff;
     if(predecessor)CHECK(append(14,0,0,2,1),"C14 source predecessor of later cages");
     for(int n=0;n<2;n++){f.weapons[n].next=THING_ENDOFLIST;f.weapons[n].type=30;word(f.rawWeapons+n*4,THING_ENDOFLIST);f.rawWeapons[n*4+2]=30;}
     CHECK(append(5,0,0,2,2),"ordinary predecessor");
@@ -180,6 +184,14 @@ static int m11_case(void)
           dm1_v1_f0446_source_program_admitted_pc34("f934d97e43e1ba6e5159839acbcd0611")&&
           !dm1_v1_f0446_source_program_admitted_pc34("unadmitted"),"explicit I34E/I34M admission only");
     CHECK(M11_GameView_TriggerNonMeleeActionByIndex(&f.view,0,DM1_ACTION_FUSE),"actual active M11 FUSE path");
+    /* ENDGAME.C:819 draws one F0445 frame before :853 removes the cages.
+     * F0445 needs a presented frame and its wait before the next step. */
+    for(int frame=0;frame<40&&f.view.dm1Pc34F0446Step<1;frame++){
+        static unsigned char screen[320*200];
+        M11_GameView_Draw(&f.view,screen,320,200);
+        (void)M11_GameView_AdvanceDm1Pc34EndgameClockMs(&f.view,60);
+    }
+    CHECK(f.view.dm1Pc34F0446Step==1&&f.view.dm1Pc34F0446Phase>0,"first F0445 frame ends and step 1 begins");
     /* Baseline runtime-only cleanup leaves these real native C050 owners.
      * Candidate F0446 may genuinely reuse freed C15 for its later bursts;
      * require no native C050, not impossible post-sequence Next=NONE. */

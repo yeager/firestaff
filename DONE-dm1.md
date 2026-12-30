@@ -125,6 +125,10 @@ records the source comparison and the remaining gaps.
   what it carried (MOVESENS.C F0267:813). It was left half removed before,
   which could stop the game for good some minutes later.
 - Loading, saving and busy fights cost less time per step.
+- Creatures follow the party's scent trail again (GROUP.C F0201:1447). The whole
+  trail was thrown away as soon as one step had strength 0, which is normal in
+  the original (MOVESENS.C F0267:782, CHAMPION.C F0317:1501-1519). Atari ST
+  saves with such a trail also load.
 - An event that cannot be carried out no longer stops the game for good. The
   game goes back to a copy from the last few seconds, says so in the message
   area and plays on. The copies are kept in memory, not on disk.
