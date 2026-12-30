@@ -11,7 +11,8 @@ static inline int csb_v22_actor_texture_size_valid(int width, int height)
     return (width >= 1 && width <= 160 && height >= 1 && height <= 112) ||
            (width == 32 && height == 123) ||
            (width == 576 && height == 384) ||
-           (width == 1152 && height == 768);
+           (width == 1152 && height == 768) ||
+           (width == 2048 && height == 2048);
 }
 
 /* Estimate tangent-space normals and roughness from one source actor aspect. */

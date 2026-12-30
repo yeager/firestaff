@@ -35,6 +35,8 @@
 #include "csb_v22_shared_creature.h"
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_item_lod.h"
+#include "csb_v22_gl_sculpt.h"
+#include "dm1_modern_creature_skin.h"
 #include "csb_v22_shared_gem.h"
 #include "csb_v22_shared_food.h"
 #include "csb_v22_shared_potion.h"
@@ -396,6 +398,9 @@ typedef struct CSB_V22_GLViewportState {
     float *motion_world[CSB_V22_GL_MAX_ACTORS];
     size_t motion_capacity[CSB_V22_GL_MAX_ACTORS];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
+    CSB_V22_Sculpt sculpts[27];
+    uint64_t sculpt_texture_id[27];
+    float *sculpt_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
     uint8_t tripo_rgba[CSB_V22_SKELETON_SURFACE_BYTES];
@@ -511,7 +516,9 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot) {
         free(state->tripo_world[slot]);
         free(state->motion_world[slot]);
+        free(state->sculpt_world[slot]);
     }
+    for (slot = 0; slot < 27; ++slot) csb_v22_sculpt_free(&state->sculpts[slot]);
     if (state->creature_aspects)
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             free(state->creature_aspects[slot]);
@@ -2429,6 +2436,85 @@ static int viewport_animate_creature(CSB_V22_GLViewportState *state, int slot,
     return 1;
 }
 
+static float viewport_linear(float s)
+{
+    return s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+}
+
+/* A Vexirk's cast lights nearby geometry in the source yellow. Reuse the
+ * bounded point-light visibility budget. */
+static void viewport_cast_light(CSB_V22_GLActorDraw *draw,
+                                const uint8_t active_palette_rgb6[16][3],
+                                float x, float z)
+{
+    draw->torch_light_position[0] = x;
+    draw->torch_light_position[1] = 0.58f;
+    draw->torch_light_position[2] = z;
+    for (int c = 0; c < 3; ++c)
+        draw->torch_light_color[c] =
+            viewport_linear(active_palette_rgb6[11][c] / 63.0f);
+    draw->torch_light_intensity = draw->torch_light_color[0] ||
+        draw->torch_light_color[1] || draw->torch_light_color[2] ? 0.30f : 0.0f;
+}
+
+/* Put a jointed body in the slot. Returns 0 when the creature has none, and
+ * -1 on failure. */
+static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
+    CSB_V22_GLActorDraw *draw, const CSB_V22_SceneThing *group, int member,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3], float x, float z)
+{
+    const int type = group->creature_type;
+    const uint32_t key = csb_v22_scene_creature_key(group->handle, member);
+    const int direction = (group->active_directions >> (member * 2)) & 3;
+    float white = 0.0f;
+    CSB_V22_Sculpt *sculpt;
+    CSB_V22_SculptPlace place;
+    CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
+    if (type > 26 || !csb_v22_sculpt_load(sculpt = &state->sculpts[type], type))
+        return 0;
+    if (!state->sculpt_texture_id[type]) {
+        if (++state->next_texture_id == 0) return -1;
+        state->sculpt_texture_id[type] = state->next_texture_id;
+    }
+    if (!state->sculpt_world[slot])
+        state->sculpt_world[slot] = malloc((size_t)DM1_MODERN_SCULPT_MAX_INDICES *
+                                           8u * sizeof(float));
+    place.x = x;
+    place.z = z;
+    place.square_x = (float)group->lateral;
+    place.square_z = -(float)group->depth;
+    place.lift = type == 3 || type == 17 ? 0.26f : 0.0f;
+    place.delta = (runtime->party_dir - direction + 4) & 3;
+    place.packed = group->active_cells != 0xffu && group->creature_count > 1;
+    if (!state->sculpt_world[slot] ||
+        !csb_v22_sculpt_build(sculpt, &place,
+            csb_v22_sculpt_phase(runtime->tick_count, key),
+            csb_v22_sculpt_strike(key, group->active_aspects[member] & 0x80u),
+            state->sculpt_world[slot], (size_t)DM1_MODERN_SCULPT_MAX_INDICES * 8u))
+        return -1;
+    packet->vertex_count = (int)sculpt->body.indexCount;
+    packet->extended_vertices = state->sculpt_world[slot];
+    packet->extended_shape_id = 0;
+    draw->packet = packet;
+    draw->rgba = sculpt->color;
+    draw->detail_rgba = sculpt->detail;
+    draw->rgba_size = draw->detail_size = DM1_MODERN_SKIN_BYTES;
+    draw->width = draw->height = DM1_MODERN_SKIN_SIZE;
+    draw->texture_id = state->sculpt_texture_id[type];
+    draw->deformation_id = UINT64_C(0x5343554c50540000) + (uint64_t)type;
+    draw->sculpt_skin = 1;
+    /* VIDEODRV.C G8151 dims white, color 15, with the light level. Cyan,
+     * color 4, keeps its brightness in all six rows. */
+    for (int c = 0; c < 3; ++c)
+        white = fmaxf(white, (float)active_palette_rgb6[15][c] / 63.0f);
+    draw->sculpt_light = viewport_linear(white);
+    draw->actor_key = key;
+    draw->dof_subject = 1;
+    draw->body_shadow_subject = 1;
+    return 1;
+}
+
 static int prepare_scene_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
@@ -2450,6 +2536,7 @@ static int prepare_scene_actors(
          (!things || !csb_v22_scene_things_resolve_active_groups_pc34(
              runtime, things, &resolved)))) return -1;
     memset(draws, 0, CSB_V22_GL_MAX_ACTORS * sizeof(draws[0]));
+    csb_v22_sculpt_begin_scene();
     graphics = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
     graphics_size = profile->fmtowns_graphics_bytes
@@ -3851,6 +3938,21 @@ static int prepare_scene_actors(
                 }
             }
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            if (csb_v22_sculpt_file(group->creature_type) >= 0) {
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z)) return -1;
+                int placed = viewport_sculpt_creature(state, count, &draws[count],
+                    group, member, runtime, active_palette_rgb6, actor_x, actor_z);
+                if (placed < 0) return -1;
+                if (placed) {
+                    if (group->creature_type == 14 &&
+                        (group->active_aspects[member] & 0x80u))
+                        viewport_cast_light(&draws[count], active_palette_rgb6,
+                                            actor_x, actor_z);
+                    ++count;
+                    continue;
+                }
+            }
             if (csb_v22_shared_creature_index(group->creature_type) >= 0) {
                 int direction = (group->active_directions >> (member * 2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
@@ -4330,21 +4432,8 @@ static int prepare_scene_actors(
                     draws[count].emissive_bands = 1u << 3;
                     draws[count].emissive_strength = 2.4f;
                     draws[count].emissive_core = 0.55f;
-                    /* The cast lights nearby geometry in the source yellow.
-                     * Reuse the bounded point-light visibility budget. */
-                    draws[count].torch_light_position[0] = actor_x;
-                    draws[count].torch_light_position[1] = 0.58f;
-                    draws[count].torch_light_position[2] = actor_z;
-                    draws[count].torch_light_intensity = 0.30f;
-                    for (int c = 0; c < 3; ++c) {
-                        float s = active_palette_rgb6[11][c] / 63.0f;
-                        draws[count].torch_light_color[c] = s <= 0.04045f
-                            ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
-                    }
-                    if (!draws[count].torch_light_color[0] &&
-                        !draws[count].torch_light_color[1] &&
-                        !draws[count].torch_light_color[2])
-                        draws[count].torch_light_intensity = 0.0f;
+                    viewport_cast_light(&draws[count], active_palette_rgb6,
+                                        actor_x, actor_z);
                 }
                 if (group->creature_type == 7) {
                     static const float cosine[4] = {-1, 0, 1, 0};

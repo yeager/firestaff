@@ -16,6 +16,7 @@
 - In DM1 Modern, teleporters now shimmer with soft points of light, energy doors glow with smooth strokes, and objects that still use original graphics have smooth outlines and shading. This needs a graphics card with OpenGL support.
 
 - In DM1 Modern, the monsters are new, detailed 3D models with realistic skin, bone, cloth and metal. They walk and strike with their whole body and stand on the stone floor in the torchlight. The Black Flame is real fire and the Materializer is glowing plasma. This needs a graphics card with OpenGL support. Set `FIRESTAFF_CREATURE_SKINS=` (empty) for the previous models.
+- In Chaos Strikes Back for FM Towns, Modern mode on Linux now shows the same new monsters for the 18 creatures that both games share. They darken with the dungeon and move smoothly between game steps.
 
 - Theron native input routing keeps keyboard direction and mouse-button chords available over the HUD. Queued mouse chords are cancelled when the displayed world frame becomes stale.
 - Theron Modern supports presentation sizes up to 4096x2160 and ultrawide output up to 7680x2160 (32:9). The original raster is scaled to the selected aspect. Physical display and GPU limits still apply.

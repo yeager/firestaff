@@ -8,7 +8,7 @@
     (CSB_V22_MUMMY_MESH_MAX_QUADS * 6)
 
 /* Authored high-detail actors may borrow a larger, caller-owned buffer. */
-#define CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES 24300
+#define CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES 72000
 
 typedef struct CSB_V22_ActorPacket {
     float vertices[CSB_V22_ACTOR_PACKET_MAX_VERTICES *

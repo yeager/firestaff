@@ -85,6 +85,11 @@ typedef struct CSB_V22_GLActorDraw {
     uint64_t deformation_id;
     /* Project subtle timber grain onto the chest's nonmetallic surfaces. */
     int chest_wood;
+    /* A jointed body from csb_v22_gl_sculpt.h. detail_rgba holds two slopes,
+     * occlusion and roughness, and albedo alpha carries the glow. */
+    int sculpt_skin;
+    /* Linear brightness of the live palette. The maps are full daylight. */
+    float sculpt_light;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains

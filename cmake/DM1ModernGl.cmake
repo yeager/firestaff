@@ -170,16 +170,27 @@ endif()
 
 find_package(OpenGL QUIET)
 if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
+    # The FM Towns CSB scene draws the same jointed bodies.
+    add_library(firestaff_modern_creature_body STATIC
+        src/engine/dm1_modern_creature_skin.c
+        src/engine/dm1_modern_creature_sculpt.c)
+    target_compile_definitions(firestaff_modern_creature_body PRIVATE
+        FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_include_directories(firestaff_modern_creature_body PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(firestaff_modern_creature_body PUBLIC SDL3::SDL3)
+    if(NOT MSVC)
+        target_link_libraries(firestaff_modern_creature_body PUBLIC m)
+    endif()
     add_library(firestaff_dm1_modern_gl STATIC
         src/engine/dm1_modern_gl.c
-        src/engine/dm1_modern_creature_skin.c
-        src/engine/dm1_modern_creature_sculpt.c
         src/engine/dm1_modern_gl_adapter.c)
     target_compile_definitions(firestaff_dm1_modern_gl PRIVATE
         FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_include_directories(firestaff_dm1_modern_gl PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(firestaff_dm1_modern_gl PUBLIC SDL3::SDL3 firestaff_mummy_mesh)
+    target_link_libraries(firestaff_dm1_modern_gl PUBLIC SDL3::SDL3 firestaff_mummy_mesh
+        firestaff_modern_creature_body)
     target_link_libraries(firestaff PRIVATE firestaff_dm1_modern_gl)
     target_compile_definitions(firestaff PRIVATE FIRESTAFF_DM1_MODERN_GL_AVAILABLE=1)
 

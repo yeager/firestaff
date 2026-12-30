@@ -124,6 +124,7 @@
 #if defined(FIRESTAFF_CSB_V22_GL)
 #include "m11_csb_v22_present.h"
 #include "m11_csb_v22_wide.h"
+#include "csb_v22_gl_sculpt.h"
 #endif
 #include "csb_native_rest_pointer.h"
 #include "m11_csb_amiga_credits_input.h"
@@ -22537,9 +22538,16 @@ native_end_return_to_menu:
              * long that input would suffer, wait five seconds. */
             static Uint64 motionNext;
             const Uint64 motionNow = SDL_GetTicks();
+            int motionVisible;
             M11_Dm1ModernSetMotionClock(scriptCursor && *scriptCursor ? 0 : motionNow);
-            if (!gameFrameNeedsPresent && motionNow >= motionNext &&
-                M11_Dm1ModernMotionVisible()) {
+            motionVisible = M11_Dm1ModernMotionVisible();
+#if defined(FIRESTAFF_CSB_V22_GL)
+            csb_v22_sculpt_set_clock(scriptCursor && *scriptCursor ? 0 : motionNow);
+            if (gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                gameView.presentationMode == M12_PRESENTATION_V22_MODERN)
+                motionVisible |= csb_v22_sculpt_moving();
+#endif
+            if (!gameFrameNeedsPresent && motionNow >= motionNext && motionVisible) {
                 (void)m11_present_game_frame(&gameView, NULL);
                 const Uint64 motionCost = SDL_GetTicks() - motionNow;
                 motionNext = motionNow + (motionCost > 28 ? 5000 : 33);

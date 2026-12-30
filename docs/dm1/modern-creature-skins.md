@@ -75,6 +75,22 @@ the renderer [marches through them](../../src/engine/dm1_modern_creature_volume_
 as glowing volumes after the opaque scene. Elsewhere they use the shared
 mesh.
 
+## Chaos Strikes Back
+
+The FM Towns Modern scene has its own renderer, which draws the same bodies
+through [csb_v22_gl_sculpt.c](../../src/csb_gpu/csb_v22_gl_sculpt.c). It
+places them by the C3200 cell of each member, on a scale where the 82-pixel
+Mummy graphic is 0.9 squares high. A body never passes the ceiling, its head
+stays on its own side of the wall it faces, and four in one square stand
+closer. The brightness follows white in the live palette, since G8151 keeps
+the dungeon's light level there.
+
+Eighteen creatures are the same in both games and share one body. CSB
+replaced nine others in DUNGEON.C G0243. Six of them read their files under
+40 plus their type: 41 Slime Devil, 43 Flying Eye, 44 Hellhound, 56 Ant Man,
+57 Muncher and 62 Viper Demon. While a file is missing, the older mesh stays.
+Rive, Black Flame and Zytaz have no solid body and keep their older look.
+
 ## Scores
 
 Claude scored the bodies on 2026-12-30 from turnaround sheets and game

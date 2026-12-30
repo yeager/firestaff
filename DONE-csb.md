@@ -1,3 +1,13 @@
+## CSB Modern: jointed creature bodies
+
+The FM Towns Modern scene now draws the DM1 Modern bodies for the 18
+creatures that both games share. See
+[the notes](docs/dm1/modern-creature-skins.md#chaos-strikes-back). Checked
+in captures of the original English `MINI.DAT` in all four headings, all six
+light rows, in full squares and during strikes. `csb_v22_gl_sculpt` tests
+placement, `csb_v22_wide_creature_gl_original` dispatches all 27 types.
+Rendered in software only, and not yet played on a real graphics card.
+
 ## CSB party death and reloading the startup save
 
 The game froze when the last champion died. It now follows ENDGAME.C F0444 on

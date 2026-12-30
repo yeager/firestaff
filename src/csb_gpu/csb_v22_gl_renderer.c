@@ -243,7 +243,7 @@ static const char scene_fragment_source[] =
     "#else\nuniform int source_mask,actor_detail_mips;\n#endif\n"
     "uniform int floor_normal_filter,ceiling_normal_filter;\n"
     "uniform float material_metallic,emissive_strength,emissive_core; uniform int metallic_bands,emissive_bands;\n"
-    "#ifdef CSB_STRUCTURE\nconst int chest_wood=0;\n#else\nuniform int chest_wood;\n#endif\n"
+    "#ifdef CSB_STRUCTURE\nconst int chest_wood=0,sculpt_skin=0;const float sculpt_light=1.0;\n#else\nuniform int chest_wood,sculpt_skin;uniform float sculpt_light;\n#endif\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering,source_specular_light,source_fog_light;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
@@ -512,6 +512,10 @@ static const char scene_fragment_source[] =
     "metal=(metallic_bands & (1<<band))!=0?0.9:0.0;}"
     "int emission_band=clamp(int(uv.x*4.0),0,3);"
     "float emission=(emissive_bands & (1<<emission_band))!=0?emissive_strength:0.0;"
+    "if(sculpt_skin!=0){vec2 s=detail.rg*2.0-254.0/255.0;ao=detail.b;"
+    "albedo*=sculpt_light;normal_length=1.0;"
+    "emission=clamp(2.0-2.0*source.a,0.0,1.0)*1.6/max(sculpt_light,0.1);"
+    "detail.rgb=vec3(s,sqrt(max(0.04,1.0-dot(s,s))))*0.5+0.5;}"
     "vec2 map_p=horizontal_map_uv(world_pos,horizontal_map_pose);"
     "vec2 map_gx=dFdx(map_p),map_gy=dFdy(map_p);bool map_active=false;"
     /* Front frame relief follows the wall material with its own source UV and
@@ -2589,6 +2593,22 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     }
     if (!chosen) return 0;
     chosen->valid = 0;
+    if (actor->sculpt_skin) {
+        /* The pages are complete and named, so they need neither a border
+         * nor a second copy for comparison. */
+        const GLuint names[2] = {chosen->id, chosen->detail_id};
+        for (int page = 0; page < 2; ++page) {
+            glBindTexture(GL_TEXTURE_2D, names[page]);
+            glTexImage2D(GL_TEXTURE_2D, 0, page ? GL_RGBA8 : GL_SRGB8_ALPHA8,
+                         actor->width, actor->height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         page ? actor->detail_rgba : actor->rgba);
+            glGenerateMipmap(GL_TEXTURE_2D);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+            if (glGetError() != GL_NO_ERROR) return 0;
+        }
+        chosen->has_provided_detail = chosen->mipmapped = 1;
+        goto ready;
+    }
     scratch = (uint8_t *)malloc(bytes * 2);
     if (!scratch) return 0;
     copy = (uint8_t *)realloc(chosen->rgba, bytes);
@@ -2635,6 +2655,7 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     if (glGetError() != GL_NO_ERROR) goto failed;
     memcpy(chosen->rgba, actor->rgba, bytes);
     free(scratch);
+ready:
     chosen->width = actor->width;
     chosen->height = actor->height;
     chosen->texture_id = actor->texture_id;
@@ -3392,6 +3413,8 @@ static int draw_internal(
         if (!actor->packet || !actor->rgba || !isfinite(actor->metallic) ||
             actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 15u ||
             (actor->chest_wood != 0 && actor->chest_wood != 1) ||
+            (actor->sculpt_skin && (!actor->detail_rgba || !actor->texture_id ||
+                !(actor->sculpt_light >= 0.0f && actor->sculpt_light <= 1.0f))) ||
             actor->emissive_bands > 15u || !isfinite(actor->emissive_strength) ||
             actor->emissive_strength < 0 || actor->emissive_strength > 16 ||
             !isfinite(actor->emissive_core) || actor->emissive_core < 0 ||
@@ -3699,6 +3722,10 @@ static int draw_internal(
                                    sizeof(actor->metallic_bands));
             signature = hash_bytes(signature, &actor->chest_wood,
                                    sizeof(actor->chest_wood));
+            signature = hash_bytes(signature, &actor->sculpt_skin,
+                                   sizeof(actor->sculpt_skin));
+            signature = hash_bytes(signature, &actor->sculpt_light,
+                                   sizeof(actor->sculpt_light));
             signature = hash_bytes(signature, &actor->emissive_bands,
                                    sizeof(actor->emissive_bands));
             signature = hash_bytes(signature, &actor->emissive_core,
@@ -3903,6 +3930,7 @@ static int draw_internal(
     glUniform1ui(glGetUniformLocation(program, "receiver_key_bits"), 0);
     glUniform1i(glGetUniformLocation(program, "rock_surface"), 0);
     glUniform1i(glGetUniformLocation(program, "chest_wood"), 0);
+    glUniform1i(glGetUniformLocation(program, "sculpt_skin"), 0);
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, planar_pass ? 0 : state->planar_color);
     glUniform1i(glGetUniformLocation(program, "planar_map"), 9);
@@ -4222,6 +4250,11 @@ static int draw_internal(
                     actor->rock_surface);
         glUniform1i(glGetUniformLocation(state->scene_program, "chest_wood"),
                     actor->chest_wood);
+        glUniform1i(glGetUniformLocation(state->scene_program, "sculpt_skin"),
+                    actor->sculpt_skin);
+        if (actor->sculpt_skin)
+            glUniform1f(glGetUniformLocation(state->scene_program, "sculpt_light"),
+                        actor->sculpt_light);
         if (actor->rock_surface) {
             glUniform2fv(glGetUniformLocation(state->scene_program, "rock_origin"),
                          1, actor->rock_origin);
@@ -4324,6 +4357,7 @@ static int draw_internal(
     glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "rock_surface"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "chest_wood"), 0);
+    glUniform1i(glGetUniformLocation(state->scene_program, "sculpt_skin"), 0);
     /* The F0133 field is a transparent overlay above the scene. The
      * Modern plane is depth-tested after opaque actors and never writes
      * depth. Mirrored passes omit it to avoid unsupported transparency. */

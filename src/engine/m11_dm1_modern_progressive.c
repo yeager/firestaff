@@ -3376,10 +3376,13 @@ static int progressive_bind_any_creatures(const M11_GameViewState *view,
         }
         int forward=(draw.sourceMapX-view->world.party.mapX)*dx[direction]+
                     (draw.sourceMapY-view->world.party.mapY)*dy[direction];
-        if(!visible || forward<1 || forward>5 ||
-           !dm1_v1_dungeon_get_group_directions_f0147_pc34(things,view->world.creatureAI,
+        if(!visible || forward<1 || forward>5)continue;
+        /* F0147 has no answer while the group on the party's map is not in
+         * the active list. The sprite then shows its stored direction. */
+        if(!dm1_v1_dungeon_get_group_directions_f0147_pc34(things,view->world.creatureAI,
                view->world.creatureAICount,view->world.partyMapIndex,
-               view->world.party.mapIndex,(int)index,&directions))continue;
+               view->world.party.mapIndex,(int)index,&directions))
+            directions=(things->groups[index].direction&3u)*0x55u;
         const struct CreatureAIState_Compat *single=things->groups[index].count?NULL:
             m11_dm1_pc34_single_active(view,draw.groupThing,draw.sourceMapIndex,
                                        draw.sourceMapX,draw.sourceMapY);
@@ -3404,9 +3407,10 @@ static int progressive_bind_any_creatures(const M11_GameViewState *view,
          * and 1 are the far half of the square after F0115 turns them. */
         float depth=(float)forward;
         if(things->groups[index].count &&
-           dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
-               view->world.creatureAICount,view->world.partyMapIndex,
-               view->world.party.mapIndex,(int)index,&cells))
+           (dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
+                view->world.creatureAICount,view->world.partyMapIndex,
+                view->world.party.mapIndex,(int)index,&cells) ||
+            (cells=things->groups[index].cells)!=0xffu))
             depth+=((((cells>>(draw.creatureOrdinal*2))&3u)+4u-(unsigned)direction)&3u)<2u?0.25f:-0.25f;
         if(count==1){
             /* Zero means that no reviewed ceiling fit exists. */
