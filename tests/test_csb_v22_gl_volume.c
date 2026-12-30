@@ -73,8 +73,9 @@ int main(void)
     glEnable(GL_BLEND);
     glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ZERO);
     CHECK(csb_v22_gl_volume_programs(programs));
-    for (kind = 0; kind < 3; ++kind) {
-        CSB_V22_GLVolume volume = {{0, 0, 0}, 0.9f, kind, 2.0f, 0.0f, 1.0f};
+    for (kind = 0; kind < 4; ++kind) {
+        CSB_V22_GLVolume volume = {{0, 0, 0}, 0.9f, kind, 2.0f, 0.0f, 1.0f,
+                                   0.55f, {0.02f, -0.40f}};
         int touched[2] = {0, 0}, dark = 0, bright = 0, differs = 0, moved = 0;
         for (int blow = 0; blow < 2; ++blow) {
             float *out = blow ? other : color;
@@ -94,9 +95,12 @@ int main(void)
         }
         printf("kind %d: %d and %d texels, %d dark, %d bright\n", kind,
                touched[0], touched[1], dark, bright);
-        CHECK(touched[0] > SIZE * SIZE / 60 && touched[1] > SIZE * SIZE / 12);
+        /* Without a blow there is no fire in the jaws. */
+        if (kind == CSB_V22_VOLUME_BREATH) CHECK(touched[0] == 0);
+        else CHECK(touched[0] > SIZE * SIZE / 60);
+        CHECK( touched[1] > SIZE * SIZE / 12);
         CHECK(touched[1] < SIZE * SIZE * 3 / 4);
-        CHECK(dark > SIZE * SIZE / 40 && bright > 30);
+        CHECK((dark > SIZE * SIZE / 40 || kind == CSB_V22_VOLUME_BREATH) && bright > 30);
         for (int i = 0; i < SIZE * SIZE * 4; ++i) differs += color[i] != other[i];
         CHECK(differs > 1000);
         volume.seconds += 0.5f;
@@ -107,8 +111,8 @@ int main(void)
     /* The nearer one covers the farther one in either order. */
     {
         CSB_V22_GLVolume pair[2] = {
-            {{0, 0, 0}, 0.9f, CSB_V22_VOLUME_SHROUD, 2.0f, 1.0f, 1.0f},
-            {{0.1f, 0, -0.5f}, 0.9f, CSB_V22_VOLUME_FLAME, 3.0f, 1.0f, 1.0f}}, swap;
+            {{0, 0, 0}, 0.9f, CSB_V22_VOLUME_SHROUD, 2.0f, 1.0f, 1.0f, 0, {0, 0}},
+            {{0.1f, 0, -0.5f}, 0.9f, CSB_V22_VOLUME_FLAME, 3.0f, 1.0f, 1.0f, 0, {0, 0}}}, swap;
         draw(programs, pair, 2, color);
         swap = pair[0]; pair[0] = pair[1]; pair[1] = swap;
         draw(programs, pair, 2, other);

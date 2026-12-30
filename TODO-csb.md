@@ -1,8 +1,8 @@
 ## CSB Modern creature bodies
 
-Rive, Black Flame and Zytaz do not light the walls near them. The
-Hellhound does not breathe fire when it strikes. Play-test the bodies on a
-real graphics card. The Modern 3D scene exists on Linux only.
+Rive, Black Flame, Zytaz and the Hellhound's fire do not light the walls
+near them. Play-test the bodies on a real graphics card. The Modern 3D
+scene exists on Linux only.
 
 ## CSB native action review
 

@@ -98,7 +98,8 @@ The Flying Eye and the Muncher hang in the air.
 Black Flame, Zytaz and Rive have no solid body. They are
 [drawn in light](../../src/csb_gpu/csb_v22_gl_volume.c) over the opaque
 scene: the fire of DM1, a cloak of dust about a burning eye, and a flicker
-over the floor that tears open when it strikes. They cast no shadow, light
+over the floor that tears open when it strikes. The Hellhound breathes fire
+the same way in its strike. They cast no shadow, light
 no walls and are missing from floor reflections.
 
 ## Scores
@@ -143,7 +144,7 @@ covers the shared meshes and uses another scale.
 | Grey Lord | 21 | 20 | 15 | 20 | 76 | Not placed in the original dungeon, seen only in tests |
 | Slime Devil (CSB) | 21 | 20 | 16 | 20 | 77 | Tiny eyes, the foot does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
-| Hellhound (CSB) | 21 | 18 | 17 | 18 | 74 | Does not breathe fire in the strike |
+| Hellhound (CSB) | 21 | 18 | 17 | 20 | 76 | Fur reads as skin on the flanks |
 | Ant Man (CSB) | 20 | 20 | 17 | 18 | 75 | Shell looks a little like armour |
 | Muncher (CSB) | 21 | 21 | 17 | 20 | 79 | Armpits stretch in the strike |
 | Viper Demon (CSB) | 22 | 21 | 17 | 21 | 81 | The coil does not slither |

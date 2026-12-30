@@ -2549,6 +2549,43 @@ static void viewport_volume_creature(CSB_V22_GLVolume *volume,
     if (volume->kind == CSB_V22_VOLUME_FLAME) volume->strength = 0.5f;
 }
 
+/* G599 breathes fire. It starts just under the tip of the nose, the point
+ * furthest ahead in the upper part of the body. */
+static void viewport_hellhound_breath(CSB_V22_GLViewportState *state, int slot,
+    const CSB_V22_SceneThing *group, int member,
+    const CSB_V1_RuntimeProfile *runtime)
+{
+    const uint32_t key = csb_v22_scene_creature_key(group->handle, member);
+    const int direction = (group->active_directions >> (member * 2)) & 3;
+    const int delta = (runtime->party_dir - direction + 4) & 3;
+    const CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
+    const float *nose = NULL, ahead_x = delta == 3 ? 1.0f : delta == 1 ? -1.0f : 0.0f;
+    CSB_V22_GLVolume *volume = &state->volumes[state->volume_count];
+    if (state->volume_count >= CSB_V22_GL_MAX_VOLUMES) return;
+    memset(volume, 0, sizeof(*volume));
+    volume->attack = csb_v22_sculpt_strike(key, group->active_aspects[member] & 0x80u);
+    /* From behind the body hides it. */
+    if (delta == 0 || volume->attack < 0.36f || !viewport_volumes_enabled()) return;
+    for (int i = 0; i < packet->vertex_count; ++i) {
+        const float *v = packet->extended_vertices +
+                         (size_t)i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        if (v[1] > 0.38f && (!nose || (delta == 2 ? v[2] > nose[2]
+                                       : ahead_x * v[0] > ahead_x * nose[0])))
+            nose = v;
+    }
+    if (!nose) return;
+    ++state->volume_count;
+    volume->kind = CSB_V22_VOLUME_BREATH;
+    volume->height = 1.0f;
+    volume->mouth = nose[1] - 0.045f;
+    volume->strength = 1.0f;
+    volume->seconds = csb_v22_sculpt_seconds(runtime->tick_count, key);
+    volume->foot[0] = nose[0] - 0.05f * ahead_x;
+    volume->foot[2] = nose[2] - (delta == 2 ? 0.20f : 0.0f);
+    volume->aim[0] = delta == 3 ? 0.42f : delta == 1 ? -0.42f : 0.02f;
+    volume->aim[1] = delta == 2 ? -0.40f : -0.16f;
+}
+
 static int prepare_scene_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
@@ -3989,6 +4026,9 @@ static int prepare_scene_actors(
                     group, member, runtime, active_palette_rgb6, actor_x, actor_z);
                 if (placed < 0) return -1;
                 if (placed) {
+                    if (group->creature_type == 4)
+                        viewport_hellhound_breath(state, count, group, member,
+                                                  runtime);
                     if (group->creature_type == 14 &&
                         (group->active_aspects[member] & 0x80u))
                         viewport_cast_light(&draws[count], active_palette_rgb6,

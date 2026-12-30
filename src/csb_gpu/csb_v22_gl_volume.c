@@ -27,7 +27,7 @@ static const char vertex_source[] =
  * tear with a white-hot edge, in a broken red outline with yellow sparks. */
 static const char rift_source[] =
     "#version 330 core\n"
-    "in vec2 local;out vec4 color;uniform float seconds,attack,level;uniform int kind;\n"
+    "in vec2 local;out vec4 color;uniform float seconds,attack,level;uniform int kind;uniform vec3 jaws;\n"
     DM1_MODERN_VOLUME_NOISE
     "float spark(vec2 p,vec2 size){return exp(-dot(p/size,p/size));}\n"
     "float layers(vec3 p){return 0.52*noise(p)+0.30*noise(p*2.03+7.1)+0.18*noise(p*4.1+3.7);}\n"
@@ -61,7 +61,22 @@ static const char rift_source[] =
     "light+=vec3(1.0,0.34,0.06)*1.3*sin(3.1416*life)*exp(-dot(local-at,local-at)/0.000022);}\n"
     " float fade=smoothstep(0.50,0.45,abs(local.x))*smoothstep(1.10,1.04,local.y);"
     " color=vec4(light*fade,cover*fade)*level;}\n"
-    "void main(){if(kind==1){shroud();return;}float t=seconds,open=smoothstep(0.05,0.9,attack),cover=0.0;vec3 light=vec3(0);\n"
+    /* A jet that widens from the jaws, white at its root and sooty at its end. */
+    "void breath(){float t=seconds,far=length(jaws.yz),push=smoothstep(0.35,1.0,attack);vec2 p=local-vec2(0.0,jaws.x),way=jaws.yz/far;"
+    "float along=dot(p,way)/(far*max(push,0.05)),across=dot(p,vec2(-way.y,way.x));"
+    "float curl=layers(vec3(across*13.0,along*4.5-t*4.6,t*0.9)),lick=layers(vec3(across*26.0+3.0,along*9.0-t*7.5,t*1.4));"
+    "across+=(curl-0.5)*0.13*along;"
+    "float wide=0.022+0.20*pow(clamp(along,0.0,1.0),0.75)*min(1.0,far*2.6);"
+    "float d=1.0-abs(across)/wide+(lick-0.5)*1.5*clamp(along*1.6,0.0,1.0)-smoothstep(0.55,1.12,along+0.5*(0.5-curl))*1.7;"
+    "d*=smoothstep(-0.05,0.03,along);float heat=smoothstep(0.0,0.75,d)*(1.35-0.95*clamp(along,0.0,1.0))*(0.55+0.9*lick);"
+    "vec3 light=vec3(1.0,0.16,0.02)*1.1*heat+vec3(1.0,0.58,0.12)*1.9*heat*heat+vec3(0.9,0.85,0.6)*1.6*pow(heat,5.0);"
+    "float cover=smoothstep(0.0,0.35,d)*(0.55+0.35*along);"
+    "light+=vec3(1.0,0.22,0.03)*0.16*exp(-pow(across/(wide*1.9),2.0))*smoothstep(-0.10,0.05,along)*smoothstep(1.35,0.7,along);"
+    "for(int i=0;i<14;i++){float run=t*(1.1+hash(ivec3(i,1,6)))+hash(ivec3(i,2,6)),life=fract(run);int turn=int(floor(run));"
+    "vec2 at=vec2(life*1.25,(hash(ivec3(i,turn,7))-0.5)*0.5*life);vec2 q=vec2(along,across)-at;q.x*=far;"
+    "light+=vec3(1.0,0.45,0.08)*2.0*(1.0-life)*exp(-dot(q,q)/0.00003);}"
+    "float fade=push*smoothstep(0.50,0.45,abs(local.x))*smoothstep(1.10,1.04,local.y);color=vec4(light*level,cover)*fade;}\n"
+    "void main(){if(kind==1){shroud();return;}if(kind==3){breath();return;}float t=seconds,open=smoothstep(0.05,0.9,attack),cover=0.0;vec3 light=vec3(0);\n"
     " for(int i=0;i<26;i++){float k=float(i),life=fract(t*0.9+hash(ivec3(i,3,1)));"
     "int turn=int(floor(t*0.9+hash(ivec3(i,3,1))));"
     "vec2 at=vec2(hash(ivec3(i,turn,5))-0.5,0.0)*vec2(0.86,1.0);"
@@ -191,6 +206,7 @@ void csb_v22_gl_volume_draw(const unsigned int programs[2],
         glUniform1f(AT("seconds"), v->seconds);
         glUniform1f(AT("attack"), v->attack);
         glUniform1f(AT("level"), v->strength);
+        glUniform3f(AT("jaws"), v->mouth, v->aim[0], v->aim[1]);
 #undef AT
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }

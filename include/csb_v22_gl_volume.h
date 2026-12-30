@@ -5,7 +5,8 @@
 enum {
     CSB_V22_VOLUME_FLAME, /* Black Flame, shared with DM1. */
     CSB_V22_VOLUME_SHROUD, /* Zytaz: a cloak of dust about a burning eye. */
-    CSB_V22_VOLUME_RIFT   /* Rive: a shimmer that tears open. */
+    CSB_V22_VOLUME_RIFT,  /* Rive: a shimmer that tears open. */
+    CSB_V22_VOLUME_BREATH /* Fire from a Hellhound's jaws. */
 };
 
 typedef struct CSB_V22_GLVolume {
@@ -15,11 +16,14 @@ typedef struct CSB_V22_GLVolume {
     float seconds;  /* Running time. */
     float attack;   /* 0 at rest to 1 in the blow. */
     float strength; /* Faint side view of Zytaz. */
+    /* Breath only: height of the jaws, and the way across and down the view
+     * that the fire blows, all in body heights. */
+    float mouth, aim[2];
 } CSB_V22_GLVolume;
 
 #define CSB_V22_GL_MAX_VOLUMES 32
 
-/* Volume of a CSB creature type, or -1. */
+/* Volume that replaces a CSB creature type, or -1. */
 int csb_v22_gl_volume_kind(int creature_type);
 /* Returns 0 on failure. Needs a current OpenGL 3.3 core context. */
 int csb_v22_gl_volume_programs(unsigned int programs[2]);
