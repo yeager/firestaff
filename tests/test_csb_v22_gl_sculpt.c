@@ -80,7 +80,7 @@ int main(void)
         CHECK(!sculpt.color && !sculpt.tried);
     }
     type = -1;
-    CHECK(bodies >= 18);
+    CHECK(bodies == 24);
 
     /* Without a clock the tick alone decides the pose. */
     CHECK(csb_v22_sculpt_phase(3, 7) == csb_v22_sculpt_phase(32, 7));

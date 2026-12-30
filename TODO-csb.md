@@ -1,8 +1,7 @@
 ## CSB Modern creature bodies
 
-Bodies for Slime Devil, Flying Eye, Hellhound, Ant Man, Muncher and Viper
-Demon are ordered but not made. Rive, Black Flame and Zytaz need a volume
-like DM1's fire and plasma. Play-test the bodies on a real graphics card.
+Rive, Black Flame and Zytaz need a volume like DM1's fire and plasma. The
+Hellhound does not breathe fire when it strikes. Play-test the bodies on a real graphics card.
 The Modern 3D scene exists on Linux only.
 
 ## CSB native action review

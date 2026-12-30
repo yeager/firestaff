@@ -7,11 +7,12 @@ to the blow."""
 import numpy as np
 
 import dm1_creature_rigs_beasts as beasts
+import dm1_creature_rigs_csb as csb
 import dm1_creature_rigs_robed as robed
 from dm1_creature_poses import attitude, biped, biped_pose, blend, gait, nowhere, pitch, stance
 from dm1_joints import turn
 
-RIGS = {**beasts.RIGS, **robed.RIGS}
+RIGS = {**beasts.RIGS, **robed.RIGS, **csb.RIGS}
 
 # Mummy: Tripo text-to-model, bare skin dried to a matt finish.
 MUMMY = dict(

@@ -1,7 +1,8 @@
 ## CSB Modern: jointed creature bodies
 
 The FM Towns Modern scene now draws the DM1 Modern bodies for the 18
-creatures that both games share. See
+creatures that both games share, and new bodies for Slime Devil, Flying Eye,
+Hellhound, Ant Man, Muncher and Viper Demon. See
 [the notes](docs/dm1/modern-creature-skins.md#chaos-strikes-back). Checked
 in captures of the original English `MINI.DAT` in all four headings, all six
 light rows, in full squares and during strikes. `csb_v22_gl_sculpt` tests

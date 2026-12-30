@@ -1,9 +1,9 @@
 # Jointed creature bodies
 
-The OpenGL renderer gives detailed DM1 creatures a body of their own from
-`assets-v2/creatures/skins`: about 20,000 triangles, a skeleton, looping
-walk and strike clips, and 2048 × 2048 maps. Creatures without a body, the
-CPU renderer and CSB Modern keep the shared mesh.
+The OpenGL renderers of DM1 Modern and CSB Modern give detailed creatures a
+body of their own from `assets-v2/creatures/skins`: about 20,000 triangles,
+a skeleton, looping walk and strike clips, and 2048 × 2048 maps. Creatures
+without a body and the CPU renderer keep the shared mesh.
 
 | File | Content |
 | --- | --- |
@@ -12,7 +12,8 @@ CPU renderer and CSB Modern keep the shared mesh.
 | `NN_slope.jpg` | Tangent slope along u, then along v below it |
 | `NN_masks.jpg` | Roughness, ambient occlusion and glow stacked at half size |
 
-`NN` is the PC34 creature type. The [map loader](../../src/engine/dm1_modern_creature_skin.c)
+`NN` is the PC34 creature type, or 40 plus the type for the
+[creatures only CSB has](#chaos-strikes-back). The [map loader](../../src/engine/dm1_modern_creature_skin.c)
 looks below `share/firestaff/creatures/skins`, then in the source tree. The
 [body loader](../../src/engine/dm1_modern_creature_sculpt.c) rejects damaged
 files, and the renderer then uses the shared mesh. Set
@@ -30,8 +31,9 @@ original graphic, tracing or render of one was sent to Tripo. The models
 are modern interpretations and do not match the original outlines. The
 source files stay outside Git. Their SHA-256 values are in the rig lists
 ([shared start](../../tools/dm1_creature_rigs.py),
-[beasts](../../tools/dm1_creature_rigs_beasts.py) and
-[humanoids](../../tools/dm1_creature_rigs_robed.py)), with joints,
+[beasts](../../tools/dm1_creature_rigs_beasts.py),
+[humanoids](../../tools/dm1_creature_rigs_robed.py) and
+[CSB creatures](../../tools/dm1_creature_rigs_csb.py)), with joints,
 proportions, colour grading and motion. Claude wrote the descriptions,
 rigs and motion.
 
@@ -49,6 +51,8 @@ read.
 python3 tools/prepare_dm1_creature.py "$glb" "$prepared" --turn -90 --triangles 23000
 python3 tools/export_dm1_creature.py 10 "$prepared" assets-v2/creatures/skins
 ```
+
+The Hellhound stood askew in its source file and needs `--turn -104`.
 
 [Prepare](../../tools/prepare_dm1_creature.py) welds and reduces the model.
 [Export](../../tools/export_dm1_creature.py) binds the
@@ -88,7 +92,8 @@ the dungeon's light level there.
 Eighteen creatures are the same in both games and share one body. CSB
 replaced nine others in DUNGEON.C G0243. Six of them read their files under
 40 plus their type: 41 Slime Devil, 43 Flying Eye, 44 Hellhound, 56 Ant Man,
-57 Muncher and 62 Viper Demon. While a file is missing, the older mesh stays.
+57 Muncher and 62 Viper Demon. Without the file the older mesh is drawn.
+The Flying Eye and the Muncher hang in the air.
 Rive, Black Flame and Zytaz have no solid body and keep their older look.
 
 ## Scores
@@ -131,6 +136,12 @@ covers the shared meshes and uses another scale.
 | Red Dragon | 22 | 21 | 17 | 21 | 81 | Tail mostly hidden in front views |
 | Lord Order | 20 | 20 | 15 | 19 | 74 | Not placed in the original dungeon, seen only in tests |
 | Grey Lord | 21 | 20 | 15 | 20 | 76 | Not placed in the original dungeon, seen only in tests |
+| Slime Devil (CSB) | 21 | 20 | 16 | 20 | 77 | Tiny eyes, the foot does not creep |
+| Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
+| Hellhound (CSB) | 21 | 18 | 17 | 18 | 74 | Does not breathe fire in the strike |
+| Ant Man (CSB) | 20 | 20 | 17 | 18 | 75 | Shell looks a little like armour |
+| Muncher (CSB) | 21 | 21 | 17 | 20 | 79 | Armpits stretch in the strike |
+| Viper Demon (CSB) | 22 | 21 | 17 | 21 | 81 | The coil does not slither |
 
 The [Black Flame and Materializer](#fire-and-plasma) are not scored. They
 have no body, and still images say little about them.
