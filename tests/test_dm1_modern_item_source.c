@@ -448,6 +448,13 @@ int main(void)
   const unsigned folded[]={6,8,11,21,22},foldedIcons[]={83,84,85,74,90};
   const DM1ModernItemImport *skirt=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,6);
   if(!skirt||skirt->rest==base->rest)return 1;
+  for(unsigned n=0;n<2;n++){
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.graphicsId=523;r.assetWidth=64;r.assetHeight=16;r.sourceZone=2500;p.height=16;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,variants[n],2);
+   if(!p.sourceItemMesh||p.height!=10||dm1_modern_item_pose(&p)!=skirt)return 1;
+  }
   for(unsigned n=0;n<sizeof(folded)/sizeof(folded[0]);n++){
    unsigned v=folded[n];
    armour[0].type=raw[2]=v;
@@ -540,7 +547,10 @@ int main(void)
    r.graphicsId=518;r.assetWidth=59;r.assetHeight=21;r.sourceMirrored=mirror;
    r.sourceZone=2500;r.sourceZoneRow=8;p.height=14;p.width=39;
    unsigned v=variants[n];
+   /* The shirts lie folded like the leggings with the same graphic. */
+   int shirt=v==32||v==34||v==54;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+   v=v==34?35:shirt?33:v;
    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
       dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v)||
       fabsf(p.y-0.5f*p.height+7.0f)>0.001f||p.previousY!=p.y)return 1;
@@ -551,7 +561,18 @@ int main(void)
     float height=v==37?14.0f*0.64f:14.0f*1.02f;
     if(fabsf(p.width-width)>0.001f||fabsf(p.height-height)>0.001f)return 1;
    }
-   if(n<2)continue;
+   if(shirt){
+    v=variants[n];
+    r.sourceZoneRow=7;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(!p.sourceItemMesh)return 1;
+    if(v==54)continue;
+    /* An alcove keeps the upright display model. */
+    r.sourceZone=2548;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+    if(dm1_modern_item_pose(&p)!=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v))return 1;
+    continue;
+   }
    r.sourceZoneRow=7;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
    if(p.sourceItemMesh)return 1;
@@ -753,6 +774,13 @@ int main(void)
   if(dm1_modern_item_identity(&things,jerkin,522,&type,&sub))return 1;
   const DM1ModernItemImport *pants=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,17);
   if(!pants||pants->rest==asset->rest)return 1;
+  {
+   M11_Dm1FloorItemHostPresentationReceipt r={0};
+   Dm1ModernPrimitive p={0};
+   r.graphicsId=522;r.assetWidth=64;r.assetHeight=16;r.sourceZone=2500;p.height=16;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,16,2);
+   if(!p.sourceItemMesh||p.height!=10||dm1_modern_item_pose(&p)!=pants)return 1;
+  }
   const unsigned folded[]={0,1,2,17},icons[]={80,81,82,88};
   for(unsigned n=0;n<sizeof(folded)/sizeof(folded[0]);n++){
    unsigned v=folded[n];

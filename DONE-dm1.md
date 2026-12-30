@@ -1,3 +1,10 @@
+## Worn surfaces for plain DM1 items
+
+Armour, helmets, shields, boots, keys, coins and tools with flat colours get
+[baked wear](src/engine/dm1_modern_weathering.c) in Modern mode. Jerkins, robes
+and mail shirts lie folded on the floor. The [object review](docs/dm1/modern-object-visual-review.md#worn-metal-and-leather)
+records the new scores.
+
 ## Modern floor weapon models
 
 All 46 DM1 weapons have [floor models](src/engine/dm1_modern_weapons.c) in

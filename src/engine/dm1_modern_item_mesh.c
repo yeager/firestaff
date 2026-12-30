@@ -70,6 +70,19 @@ int dm1_modern_leg_plate_icon(unsigned subtype)
     return subtype==40?93:subtype==45?94:subtype==50?95:subtype==55?142:-1;
 }
 
+/* DUNGEON.C G0237 gives several garments one floor graphic. The display
+ * models hang upright, so on the floor use the folded model that was made for
+ * the same graphic: G522 for the Leather Jerkin, G523 for the Robe and Fine
+ * Robe, and G518 for the mail shirts and Flamebain. */
+unsigned dm1_modern_folded_twin(int graphic,unsigned subtype)
+{
+    if(graphic==522&&subtype==16u)return 1u;
+    if(graphic==523&&(subtype==5u||subtype==7u))return 6u;
+    if(graphic==518&&(subtype==32u||subtype==54u))return 33u;
+    if(graphic==518&&subtype==34u)return 35u;
+    return subtype;
+}
+
 void dm1_modern_fit_floor_leg_plate(Dm1ModernPrimitive *p)
 {
     /* DUNVIEW.C F0115:4929, C2500. G521 has 53 visible columns.
@@ -151,4 +164,15 @@ const DM1ModernItemImport *dm1_modern_item_pose(const Dm1ModernPrimitive *p)
     if(p->sourceItemType==THING_TYPE_ARMOUR&&p->sourceItemSubtype==41)
         return p->sourceItemMesh?dm1_modern_item_import_checked(THING_TYPE_ARMOUR,41):NULL;
     return dm1_modern_floor_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
+}
+
+/* The fits use the authored geometry. Only the renderers draw the worn
+ * copy, which keeps its extent. */
+const DM1ModernItemImport *dm1_modern_item_drawn_pose(const Dm1ModernPrimitive *p)
+{
+    const DM1ModernItemImport *asset=dm1_modern_item_pose(p);
+    if(!asset||p->sourceWallRing)return asset;
+    int floor=p->sourceItemGreavesFloor||(p->sourceItemType==THING_TYPE_JUNK&&
+        asset!=dm1_modern_item_import_checked(p->sourceItemType,p->sourceItemSubtype));
+    return dm1_modern_worn_item(p->sourceItemType,p->sourceItemSubtype,floor,asset);
 }

@@ -72,6 +72,16 @@ party's own square. Checks place each identity on PC34 map 0 at two
 distances. The original Wand has no visible row at either. Modern draws its
 model there anyway, so a wand on the floor can be found. Mirrored weapons and OpenGL output were not reviewed.
 
+The [wear pass](../../src/engine/dm1_modern_weathering.c) redraws the plain
+metal and leather items when a renderer first needs them. It splits their
+triangles, rounds coarse steel and bakes stains, dents, worn edges and grime
+into the corners. Fits and picking use the authored mesh. The audit measures
+the drawn copy.
+
+On the floor, the Leather Jerkin, Robe, Fine Robe, both mail shirts and
+Flamebain use the folded model made for the same graphic. Their upright
+models remain in the inventory and alcoves.
+
 The G number is the object's primary floor graphic. It does not substitute
 for the individual inventory icon, flipped view or alcove pose. The
 [static pose lookup](../../src/engine/dm1_modern_item_mesh.c) selects the

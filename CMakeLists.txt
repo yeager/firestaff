@@ -84073,6 +84073,7 @@ add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_box.c
     src/engine/dm1_modern_bob_floor_items.c
     src/engine/dm1_modern_weapons.c
+    src/engine/dm1_modern_weathering.c
     src/engine/dm1_modern_amulet.c
     src/engine/dm1_modern_boots.c
     src/engine/dm1_modern_leather_jerkin.c

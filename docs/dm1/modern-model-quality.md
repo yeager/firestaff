@@ -119,47 +119,47 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-09-floor Folded blue garment | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
 | object-06-10-floor Silk shirt | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-13-floor Elven garment | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
-| object-06-15-display Elven boots | object | 12 | 9 | 8 | 8 | 9 | 10 | 3 | 59 |
-| object-06-16-display Leather jerkin | object | 12 | 9 | 8 | 8 | 7 | 8 | 3 | 55 |
-| object-06-18-display Suede boots | object | 12 | 9 | 8 | 8 | 13 | 11 | 5 | 66 |
+| object-06-15-display Elven boots | object | 12 | 9 | 8 | 8 | 10 | 10 | 4 | 61 |
+| object-06-16-display Leather jerkin | object | 12 | 9 | 8 | 8 | 9 | 8 | 5 | 59 |
+| object-06-18-display Suede boots | object | 12 | 9 | 8 | 8 | 13 | 11 | 6 | 67 |
 | object-06-23-display Jeweled crown | object | 12 | 9 | 8 | 8 | 12 | 10 | 4 | 63 |
-| object-06-25-display Open helmet | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
-| object-06-28-display Round shield | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
-| object-06-30-display Wide shield | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
+| object-06-25-display Open helmet | object | 12 | 9 | 8 | 8 | 12 | 11 | 7 | 67 |
+| object-06-28-display Round shield | object | 12 | 9 | 8 | 8 | 12 | 10 | 6 | 65 |
+| object-06-30-display Wide shield | object | 12 | 9 | 8 | 8 | 12 | 10 | 6 | 65 |
 | object-06-32-display Mail aketon | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-06-33-floor Mail leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
 | object-06-34-display Mithral aketon | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-06-35-floor Mithral leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
 | object-06-37-floor Hosen | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
-| object-06-38-display Closed helmet | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
-| object-06-39-display Torso plate | object | 12 | 9 | 8 | 8 | 8 | 8 | 3 | 56 |
+| object-06-38-display Closed helmet | object | 12 | 9 | 8 | 8 | 11 | 9 | 7 | 64 |
+| object-06-39-display Torso plate | object | 12 | 9 | 8 | 8 | 9 | 7 | 6 | 59 |
 | object-06-40-floor Leg plate | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
-| object-06-41-display Foot plate, display | object | 12 | 9 | 8 | 8 | 10 | 10 | 5 | 62 |
-| object-06-41-floor Foot plate | object | 12 | 9 | 8 | 8 | 9 | 9 | 3 | 58 |
-| object-06-44-display Lyte cuirass | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
-| object-06-46-display Lyte greaves, display | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
-| object-06-46-floor Lyte greaves, floor | object | 12 | 9 | 8 | 8 | 9 | 10 | 3 | 59 |
-| object-06-49-display Darc cuirass | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
-| object-06-51-display Darc greaves, display | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
-| object-06-51-floor Darc greaves, floor | object | 12 | 9 | 8 | 8 | 9 | 9 | 3 | 58 |
-| object-06-56-display Boots of Speed | object | 12 | 9 | 8 | 8 | 10 | 10 | 4 | 61 |
-| object-06-57-display Golden halter | object | 12 | 9 | 8 | 8 | 10 | 8 | 3 | 58 |
+| object-06-41-display Foot plate, display | object | 12 | 9 | 8 | 8 | 11 | 10 | 6 | 64 |
+| object-06-41-floor Foot plate | object | 12 | 9 | 8 | 8 | 11 | 9 | 7 | 64 |
+| object-06-44-display Lyte cuirass | object | 12 | 9 | 8 | 8 | 9 | 8 | 6 | 60 |
+| object-06-46-display Lyte greaves, display | object | 12 | 9 | 8 | 8 | 9 | 9 | 6 | 61 |
+| object-06-46-floor Lyte greaves, floor | object | 12 | 9 | 8 | 8 | 11 | 10 | 7 | 65 |
+| object-06-49-display Darc cuirass | object | 12 | 9 | 8 | 8 | 9 | 8 | 6 | 60 |
+| object-06-51-display Darc greaves, display | object | 12 | 9 | 8 | 8 | 9 | 9 | 6 | 61 |
+| object-06-51-floor Darc greaves, floor | object | 12 | 9 | 8 | 8 | 11 | 9 | 7 | 64 |
+| object-06-56-display Boots of Speed | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |
+| object-06-57-display Golden halter | object | 12 | 9 | 8 | 8 | 10 | 8 | 5 | 60 |
 | object-07-00-display Scroll | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |
 | object-08-00-display Green potion | object | 12 | 9 | 8 | 8 | 7 | 11 | 3 | 58 |
 | object-08-06-display Blue flask | object | 12 | 9 | 8 | 8 | 9 | 11 | 4 | 61 |
 | object-08-16-display Red potion | object | 12 | 9 | 8 | 8 | 7 | 11 | 3 | 58 |
 | object-08-20-display Empty flask | object | 12 | 9 | 8 | 8 | 9 | 10 | 3 | 59 |
 | object-09-00-display Chest | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
-| object-10-00-display Compass | object | 12 | 9 | 8 | 8 | 11 | 7 | 4 | 59 |
+| object-10-00-display Compass | object | 12 | 9 | 8 | 8 | 11 | 7 | 5 | 60 |
 | object-10-01-display Waterskin | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
 | object-10-02-display Amulet | object | 12 | 9 | 8 | 8 | 12 | 9 | 4 | 62 |
 | object-10-04-floor Ashes | object | 12 | 9 | 8 | 8 | 10 | 12 | 4 | 63 |
 | object-10-05-floor Bones | object | 12 | 9 | 8 | 8 | 15 | 11 | 5 | 68 |
-| object-10-06-display SAR coin | object | 12 | 9 | 8 | 8 | 7 | 8 | 3 | 55 |
-| object-10-07-display Silver coin | object | 12 | 9 | 8 | 8 | 7 | 9 | 3 | 56 |
-| object-10-08-display Gold coin | object | 12 | 9 | 8 | 8 | 7 | 9 | 3 | 56 |
-| object-10-09-floor Pale key | object | 12 | 9 | 8 | 8 | 8 | 11 | 3 | 59 |
-| object-10-17-floor Gold key | object | 12 | 9 | 8 | 8 | 8 | 9 | 3 | 57 |
+| object-10-06-display SAR coin | object | 12 | 9 | 8 | 8 | 8 | 8 | 5 | 58 |
+| object-10-07-display Silver coin | object | 12 | 9 | 8 | 8 | 8 | 9 | 5 | 59 |
+| object-10-08-display Gold coin | object | 12 | 9 | 8 | 8 | 8 | 9 | 5 | 59 |
+| object-10-09-floor Pale key | object | 12 | 9 | 8 | 8 | 9 | 11 | 5 | 62 |
+| object-10-17-floor Gold key | object | 12 | 9 | 8 | 8 | 9 | 9 | 5 | 60 |
 | object-10-25-display Boulder | object | 12 | 9 | 8 | 8 | 12 | 13 | 6 | 68 |
 | object-10-26-display Blue gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
 | object-10-26-floor Blue gem, floor | object | 12 | 9 | 8 | 8 | 10 | 11 | 3 | 61 |
@@ -170,7 +170,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-29-display Apple | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
 | object-10-30-display Corn | object | 12 | 9 | 8 | 8 | 11 | 9 | 4 | 61 |
 | object-10-31-display Bread | object | 12 | 7 | 8 | 8 | 11 | 9 | 5 | 60 |
-| object-10-32-display Cheese | object | 12 | 9 | 8 | 8 | 7 | 8 | 3 | 55 |
+| object-10-32-display Cheese | object | 12 | 9 | 8 | 8 | 8 | 8 | 5 | 58 |
 | object-10-33-display Screamer slice | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-34-display Worm round | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-35-display Drumstick | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
@@ -185,14 +185,14 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-43-display Green magic box, display | object | 12 | 9 | 8 | 8 | 11 | 8 | 4 | 60 |
 | object-10-43-floor Green magic box, floor | object | 12 | 9 | 8 | 8 | 11 | 12 | 4 | 64 |
 | object-10-44-display Mirror of Dawn, face | object | 12 | 6 | 8 | 8 | 13 | 12 | 5 | 64 |
-| object-10-44-floor Mirror of Dawn, back | object | 12 | 9 | 8 | 8 | 9 | 11 | 4 | 61 |
+| object-10-44-floor Mirror of Dawn, back | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
 | object-10-45-display Rope, display | object | 12 | 9 | 8 | 8 | 10 | 8 | 3 | 58 |
 | object-10-45-floor Rope, floor | object | 12 | 9 | 8 | 8 | 13 | 11 | 5 | 66 |
 | object-10-46-floor Rabbit's foot | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-10-47-display Corbamite | object | 12 | 9 | 8 | 8 | 10 | 10 | 2 | 59 |
 | object-10-48-floor Choker | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-10-49-floor Lock Picks | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
-| object-10-50-floor Magnifier | object | 12 | 9 | 8 | 8 | 10 | 10 | 3 | 60 |
+| object-10-50-floor Magnifier | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |
 
 ## Evidence
 

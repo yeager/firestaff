@@ -261,6 +261,9 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     const M11_Dm1FloorItemHostPresentationReceipt *item,
     unsigned type,unsigned subtype,int direction)
 {
+    int fold=type==THING_TYPE_ARMOUR&&item->sourceZone==2500;
+    int shirt=fold&&(subtype==32u||subtype==34u||subtype==54u);
+    if(fold)subtype=dm1_modern_folded_twin(item->graphicsId,subtype);
     /* ReDMCSB DUNVIEW.C F0115 draws front graphics for all four cells.
      * Keep the full receipt for visibility and source-writer validation. */
     p->sourceItemMesh=1u;
@@ -460,7 +463,7 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         return;
     }
     if(type==THING_TYPE_ARMOUR&&dm1_modern_floor_mail_icon(subtype)>=0){
-        if(item->sourceZone!=2500||item->sourceZoneRow!=8||item->graphicsId!=518||
+        if(item->sourceZone!=2500||(item->sourceZoneRow!=8&&!shirt)||item->graphicsId!=518||
            item->assetWidth!=59||item->assetHeight!=21){
             p->sourceItemMesh=0;
             return;

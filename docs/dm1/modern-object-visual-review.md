@@ -144,6 +144,13 @@ and 4–5 partial material or structural plausibility. Full credit requires
 credible response under different lights. The diagnostic previews
 cannot establish that result or serve as game screenshots.
 
+## Worn metal and leather
+
+Claude Opus 5.6 compared the items with and without the wear pass on the
+floor of PC34 map 0 at two distances, and in the inventory at 4×. One light
+setup was used in each place. The three torso plates still stand upright on
+the floor, unlike G519.
+
 ## Floor weapons
 
 Claude Opus 5.6 fitted the Tripo weapon models and compared them with the

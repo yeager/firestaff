@@ -44,7 +44,7 @@
   "object-06-04-display": {
     "detail": {
       "score": 13,
-      "evidence": "The paired shafts return inside the cuffs. The CPU render resolves the turned tops, ankle creases and raised sole edges."
+      "evidence": "The paired shafts return inside the cuffs. The CPU render resolves the turned tops, ankle creases and raised sole edges. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 11,
@@ -52,7 +52,7 @@
     },
     "photorealism": {
       "score": 6,
-      "evidence": "Hollow shafts and curved insteps catch light. Identical smooth uppers lack scuffs and grain."
+      "evidence": "Hollow shafts and curved insteps catch light. Identical smooth uppers lack scuffs and grain. Fine grain, darker creases and worn edges replace the flat colour."
     }
   },
   "object-06-05-display": {
@@ -141,44 +141,44 @@
   },
   "object-06-15-display": {
     "detail": {
-      "score": 9,
-      "evidence": "Cuff rings, angled straps and dark sole."
+      "score": 10,
+      "evidence": "Cuff rings, angled straps and dark sole. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 10,
       "evidence": "PC34 G556, base icon 119. Green boots agree, bright cuff is an interpretation."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Solid cuff tops and smooth shafts lack leather folds."
+      "score": 4,
+      "evidence": "Fine grain, darker creases and worn edges replace the flat colour. The shafts are still smooth tubes on thick soles."
     }
   },
   "object-06-16-display": {
     "detail": {
-      "score": 7,
-      "evidence": "Zigzag edging and central raised panel."
+      "score": 9,
+      "evidence": "Zigzag edging and central raised panel. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 8,
       "evidence": "PC34 G522, base icon 72. Brown body matches but seams differ from the icon."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Broad flat reverse lacks leather grain."
+      "score": 5,
+      "evidence": "Fine grain, darker creases and worn edges replace the flat colour. The panel is still broad and flat."
     }
   },
   "object-06-18-display": {
     "detail": {
       "score": 13,
-      "evidence": "Recessed cuffs, a rear seam, folded ankles and a raised welt replace the flat instep stripes."
+      "evidence": "Recessed cuffs, a rear seam, folded ankles and a raised welt replace the flat instep stripes. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 11,
       "evidence": "PC34 G528, icon 113. Red-brown uppers and dark soles agree with the icon. The floor pose is more symmetrical than G528."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "The continuous vamp and dark lining help the form. The matte upper lacks visible suede fibres."
+      "score": 6,
+      "evidence": "Fine grain, darker creases and worn edges replace the flat colour. Folds are few."
     }
   },
   "object-06-23-display": {
@@ -197,44 +197,44 @@
   },
   "object-06-25-display": {
     "detail": {
-      "score": 11,
-      "evidence": "Riveted rim, crown ridge and hanging straps."
+      "score": 12,
+      "evidence": "Riveted rim, crown ridge and hanging straps. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 11,
       "evidence": "PC34 G508, base icon 96. Silver dome and brown straps follow the floor."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Faceted dome and flat straps lack dents and thickness variation."
+      "score": 7,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The skull is smooth instead of faceted."
     }
   },
   "object-06-28-display": {
     "detail": {
-      "score": 11,
-      "evidence": "Separate boards, rim pins and raised grip."
+      "score": 12,
+      "evidence": "Separate boards, rim pins and raised grip. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 10,
       "evidence": "PC34 G553, base icon 105. Wooden centre matches floor, icon is mostly silver."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Even planks lack grain and wear."
+      "score": 6,
+      "evidence": "The rim reads as worn steel and the boards have slight colour variation."
     }
   },
   "object-06-30-display": {
     "detail": {
-      "score": 11,
-      "evidence": "Board divisions, fasteners and narrow grip."
+      "score": 12,
+      "evidence": "Board divisions, fasteners and narrow grip. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 10,
       "evidence": "PC34 G509, base icon 108. Brown planks and silver rim agree, outline is less elongated."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Smooth metal rim and plain wood read as simplified."
+      "score": 6,
+      "evidence": "The rim reads as worn steel and the boards have slight colour variation."
     }
   },
   "object-06-32-display": {
@@ -309,30 +309,30 @@
   },
   "object-06-38-display": {
     "detail": {
-      "score": 10,
-      "evidence": "Vent slots, visor studs and raised rim."
+      "score": 11,
+      "evidence": "Vent slots, visor studs and raised rim. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 9,
       "evidence": "PC34 G551, base icon 100. Rounded headpiece agrees, eye gap reads weakly."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Large smooth cap lacks worked metal variation."
+      "score": 7,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The outline stays simple."
     }
   },
   "object-06-39-display": {
     "detail": {
-      "score": 8,
-      "evidence": "Shoulder discs and breast relief."
+      "score": 9,
+      "evidence": "Shoulder discs and breast relief. Baked wear follows the edges and creases."
     },
     "reference": {
-      "score": 8,
-      "evidence": "PC34 G519, base icon 77. Pale plate cues match the icon but the arm cutouts are faint."
+      "score": 7,
+      "evidence": "PC34 G519, base icon 77. Pale plate cues match the icon but the arm cutouts are faint. On the floor the model still stands upright, unlike the lying plate of G519."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Thin backing and rounded pads look assembled."
+      "score": 6,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The simple oval panels remain."
     }
   },
   "object-06-40-floor": {
@@ -351,142 +351,142 @@
   },
   "object-06-41-display": {
     "detail": {
-      "score": 10,
-      "evidence": "Rounded knee caps, projecting rims, tapered shin plates and outward ankle bends are readable. Fine seams, fasteners and articulated foot plates are indistinct."
+      "score": 11,
+      "evidence": "Rounded knee caps, projecting rims, tapered shin plates and outward ankle bends are readable. Fine seams, fasteners and articulated foot plates are indistinct. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 10,
       "evidence": "PC34 G045 icon 116. Paired steel shafts, central gap and outward feet agree. The feet are narrower and smoother, losing the original dark ankle breaks and segmented highlights."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "Bright curved highlights and shaded steel suggest polished metal. Uniform smooth surfaces and continuous tubular ankles weaken the impression of fitted, articulated armour."
+      "score": 6,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate."
     }
   },
   "object-06-41-floor": {
     "detail": {
-      "score": 9,
-      "evidence": "Raised bands, toe plates and brown inserts."
+      "score": 11,
+      "evidence": "Raised bands, toe plates and brown inserts. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 9,
       "evidence": "PC34 G555, base icon 116. Grey pair agrees, the main boot shape reads weakly."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Angular caps and abrupt strap intersections."
+      "score": 7,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The caps are smooth instead of faceted. The straps stay plain."
     }
   },
   "object-06-44-display": {
     "detail": {
-      "score": 8,
-      "evidence": "Bright centre and shoulder relief."
+      "score": 9,
+      "evidence": "Bright centre and shoulder relief. Baked wear follows the edges and creases."
     },
     "reference": {
-      "score": 9,
-      "evidence": "PC34 G519, base icon 78. Light armour colour agrees, collar is shallow."
+      "score": 8,
+      "evidence": "PC34 G519, base icon 78. Light armour colour agrees, collar is shallow. On the floor the model still stands upright, unlike the lying plate of G519."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Simple oval panels offer little plate articulation."
+      "score": 6,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The simple oval panels remain."
     }
   },
   "object-06-46-display": {
     "detail": {
-      "score": 8,
-      "evidence": "Paired shafts, bands and domed ends."
+      "score": 9,
+      "evidence": "Paired shafts, bands and domed ends. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 9,
       "evidence": "PC34 G555, base icon 117. Bright pair retained, icon has sharper bends."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Tubular shells lack open articulated joints."
+      "score": 6,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The shells still lack open joints."
     }
   },
   "object-06-46-floor": {
     "detail": {
-      "score": 9,
-      "evidence": "Pale raised rims and leather tabs."
+      "score": 11,
+      "evidence": "Pale raised rims and leather tabs. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 10,
       "evidence": "PC34 G555, base icon 117. Splayed bright pair matches floor cues."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Abrupt strap joins and angular plate ends."
+      "score": 7,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The caps are smooth instead of faceted. The straps stay plain."
     }
   },
   "object-06-49-display": {
     "detail": {
-      "score": 8,
-      "evidence": "Dark raised panel and rounded shoulders."
+      "score": 9,
+      "evidence": "Dark raised panel and rounded shoulders. Baked wear follows the edges and creases."
     },
     "reference": {
-      "score": 9,
-      "evidence": "PC34 G519, base icon 79. Dark torso matches the icon more than the shared pale floor."
+      "score": 8,
+      "evidence": "PC34 G519, base icon 79. Dark torso matches the icon more than the shared pale floor. On the floor the model still stands upright, unlike the lying plate of G519."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Flat broad plate lacks worked edges."
+      "score": 6,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The simple oval panels remain."
     }
   },
   "object-06-51-display": {
     "detail": {
-      "score": 8,
-      "evidence": "Darker shafts and contrasting top rims."
+      "score": 9,
+      "evidence": "Darker shafts and contrasting top rims. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 9,
       "evidence": "PC34 G555, base icon 118. Dark paired forms follow the icon, bends are muted."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Uniform dark tubes lack layered metal overlap."
+      "score": 6,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The shells still lack open joints."
     }
   },
   "object-06-51-floor": {
     "detail": {
-      "score": 9,
-      "evidence": "Dark caps, raised rims and brown tabs."
+      "score": 11,
+      "evidence": "Dark caps, raised rims and brown tabs. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 9,
       "evidence": "PC34 G555, base icon 118. Icon darkness survives despite the shared bright floor."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Rigid caps and short straps have little relief."
+      "score": 7,
+      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The caps are smooth instead of faceted. The straps stay plain."
     }
   },
   "object-06-56-display": {
     "detail": {
-      "score": 10,
-      "evidence": "White upper, gold cuff and instep straps."
+      "score": 11,
+      "evidence": "White upper, gold cuff and instep straps. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 10,
       "evidence": "PC34 G580, base icon 194. White and gold boots match, wing-like side shapes are weak."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Solid openings and rigid ankles limit realism."
+      "score": 5,
+      "evidence": "Fine grain, darker creases and worn edges replace the flat colour. The shafts are still smooth tubes on thick soles."
     }
   },
   "object-06-57-display": {
     "detail": {
       "score": 10,
-      "evidence": "Gold bands and twin red mounts."
+      "evidence": "Gold bands and twin red mounts. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 8,
       "evidence": "PC34 G583, base icon 196. Paired gold forms match, red tips dominate the icon design."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Stiff straps and pointed fittings look rigid."
+      "score": 5,
+      "evidence": "The gold is uneven and darker in the chain. The band is still stiff."
     }
   },
   "object-07-00-display": {
@@ -576,15 +576,15 @@
   "object-10-00-display": {
     "detail": {
       "score": 11,
-      "evidence": "Dial marks, centre pivot and two-tone needle."
+      "evidence": "Dial marks, centre pivot and two-tone needle. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 7,
       "evidence": "PC34 G533, base icon 0. Needle and dial read, brass body differs from the blue rim."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Faceted case lacks glass depth."
+      "score": 5,
+      "evidence": "The brass is worn at the edges. The dial lacks glass depth."
     }
   },
   "object-10-01-display": {
@@ -617,72 +617,72 @@
   },
   "object-10-06-display": {
     "detail": {
-      "score": 7,
-      "evidence": "Raised concentric rim and recessed face."
+      "score": 8,
+      "evidence": "Raised concentric rim and recessed face. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 8,
       "evidence": "PC34 G503, base icon 125. Disc matches but copper tint and missing icon emblem differ."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Smooth blank face lacks stamping and edge wear."
+      "score": 5,
+      "evidence": "The rim is worn bright and the face is uneven. The icon engraving is still missing."
     }
   },
   "object-10-07-display": {
     "detail": {
-      "score": 7,
-      "evidence": "Recessed face and pale rim."
+      "score": 8,
+      "evidence": "Recessed face and pale rim. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 9,
       "evidence": "PC34 G582, base icon 126. Silver disc matches, icon engraving is absent."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Uniform pale finish lacks scratches and mint relief."
+      "score": 5,
+      "evidence": "The rim is worn bright and the face is uneven. The icon engraving is still missing."
     }
   },
   "object-10-08-display": {
     "detail": {
-      "score": 7,
-      "evidence": "Two concentric borders and beveled edge."
+      "score": 8,
+      "evidence": "Two concentric borders and beveled edge. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 9,
       "evidence": "PC34 G503, base icon 127. Gold disc matches, central icon pattern missing."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Unbroken smooth face lacks metallic surface detail."
+      "score": 5,
+      "evidence": "The rim is worn bright and the face is uneven. The icon engraving is still missing."
     }
   },
   "object-10-09-floor": {
     "detail": {
-      "score": 8,
-      "evidence": "Open ring, tapered shaft and stepped bit."
+      "score": 9,
+      "evidence": "Open ring, tapered shaft and stepped bit. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 11,
       "evidence": "PC34 G517, base icon 176. Pale shaft and two teeth agree with the icon."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Square edges and broad smooth faces lack tooling marks."
+      "score": 5,
+      "evidence": "The metal is brighter and slightly uneven. At 13 pixels little wear is visible."
     }
   },
   "object-10-17-floor": {
     "detail": {
-      "score": 8,
-      "evidence": "Gold ring, recessed centre and stepped teeth."
+      "score": 9,
+      "evidence": "Gold ring, recessed centre and stepped teeth. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 9,
       "evidence": "PC34 G561, base icon 184. Gold bit matches, icon has a square bow."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Large cylindrical bow and sharp shaft edges look simplified."
+      "score": 5,
+      "evidence": "The metal is brighter and slightly uneven. At 13 pixels little wear is visible."
     }
   },
   "object-10-25-display": {
@@ -785,16 +785,16 @@
   },
   "object-10-32-display": {
     "detail": {
-      "score": 7,
-      "evidence": "Rounded wheel and contrasting wax face."
+      "score": 8,
+      "evidence": "Rounded wheel and contrasting wax face. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 8,
       "evidence": "PC34 G525, base icon 171. Red and gold match the floor, no cut wedge visible."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Smooth wax and cheese lack pores."
+      "score": 5,
+      "evidence": "The rind is mottled and the wax keeps a soft highlight. The cut faces lack pores."
     }
   },
   "object-10-33-display": {
@@ -995,16 +995,16 @@
   },
   "object-10-44-floor": {
     "detail": {
-      "score": 9,
-      "evidence": "Blue rim, shaped neck and cyan handle stripe."
+      "score": 10,
+      "evidence": "Blue rim, shaped neck and cyan handle stripe. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 11,
       "evidence": "PC34 G563, base icon 134. Blue floor silhouette and highlight stripe agree."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Smooth frame has little surface variation."
+      "score": 5,
+      "evidence": "The enamel has slight unevenness and reflections. One colour dominates."
     }
   },
   "object-10-45-display": {
@@ -1065,16 +1065,16 @@
   },
   "object-10-50-floor": {
     "detail": {
-      "score": 10,
-      "evidence": "Raised bezel, stepped handle and blue lens stripe."
+      "score": 11,
+      "evidence": "Raised bezel, stepped handle and blue lens stripe. Baked wear follows the edges and creases."
     },
     "reference": {
       "score": 10,
       "evidence": "PC34 G577, base icon 193. Grey handle and blue lens agree, rim appears thick."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "Painted highlight lacks optical magnification."
+      "score": 5,
+      "evidence": "The handle reads as worn metal and the lens stays polished. The highlight is still painted."
     }
   },
   "object-00-00-wall": {

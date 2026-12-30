@@ -32,7 +32,10 @@ static int degenerate(const DM1ModernCreatureMesh *m, unsigned i)
     return y*w == z*v && z*u == x*w && x*v == y*u;
 }
 
-static void measure(const DM1ModernItemImport *asset, unsigned id)
+/* Measure the surface the renderers draw. Its geometry owner is the
+ * authored mesh, which several finishes can share. */
+static void measure(const DM1ModernItemImport *asset, const DM1ModernItemImport *authored,
+                    unsigned id)
 {
     const DM1ModernCreatureMesh *m = asset->rest;
     unsigned bad_normals = 0, collapsed = 0, unused = 0;
@@ -65,7 +68,7 @@ static void measure(const DM1ModernItemImport *asset, unsigned id)
     int volume = hi[0] > lo[0] && hi[1] > lo[1] && hi[2] > lo[2];
     unsigned geometry = id;
     for (unsigned i = 0; i < id; ++i)
-        if (seen[i]->rest == m) { geometry = i; break; }
+        if (seen[i]->rest == authored->rest) { geometry = i; break; }
     printf("{\"asset\":%u,\"geometry\":%u,\"vertices\":%u,\"faces\":%u,"
            "\"unused\":%u,\"collapsed\":%u,\"extent\":%d,\"bad_normals\":%u,"
            "\"colors\":%d,\"response\":%d,\"tint_changes\":%d,\"finish_changes\":%d}\n",
@@ -114,8 +117,8 @@ static int stable(const DM1ModernItemImport *asset, Dm1ModernPrimitive p)
     return 1;
 }
 
-static void record(Dm1ModernPrimitive p, const char *role, unsigned graphic,
-                   const DM1ModernItemImport *asset)
+static void record(Dm1ModernPrimitive p, unsigned subtype, const char *role,
+                   unsigned graphic, const DM1ModernItemImport *asset)
 {
     if (!asset) return;
     if (!dm1_modern_item_import_valid(asset) || count >= MAX_BINDINGS) {
@@ -126,11 +129,14 @@ static void record(Dm1ModernPrimitive p, const char *role, unsigned graphic,
     while (id < count && seen[id] != asset) ++id;
     if (id == count) {
         seen[count++] = asset;
-        measure(asset, id);
+        const DM1ModernItemImport *drawn = dm1_modern_item_pose(&p) == asset ?
+            dm1_modern_item_drawn_pose(&p) :
+            dm1_modern_worn_item(p.sourceItemType, p.sourceItemSubtype, 0, asset);
+        measure(drawn, asset, id);
     }
     printf("{\"binding\":%u,\"type\":%u,\"subtype\":%u,\"role\":\"%s\","
            "\"graphic\":%u,\"resolved\":%d,\"stable\":%d}\n",
-           id, (unsigned)p.sourceItemType, (unsigned)p.sourceItemSubtype, role, graphic,
+           id, (unsigned)p.sourceItemType, subtype, role, graphic,
            dm1_modern_item_pose(&p) == asset, stable(asset, p));
 }
 
@@ -148,13 +154,15 @@ int main(void)
             p.sourceItemSubtype = s;
             p.sourceItemDisplayTilt = 1;
             const DM1ModernItemImport *display = dm1_modern_item_import_checked(t,s);
-            record(p, "display", graphic, display);
+            record(p, s, "display", graphic, display);
+            if (t == THING_TYPE_ARMOUR)
+                p.sourceItemSubtype = dm1_modern_folded_twin((int)graphic, s);
             p.sourceItemDisplayTilt = t == THING_TYPE_ARMOUR && s == 3 ?
                 DM1_MODERN_SANDAL_FLOOR_TILT :
                 (t == THING_TYPE_JUNK && dm1_modern_floor_find_icon(s) >= 0);
             p.sourceItemGreavesFloor = t == THING_TYPE_ARMOUR && (s == 41 || s == 46 || s == 51);
             const DM1ModernItemImport *floor = dm1_modern_item_pose(&p);
-            record(p, "floor", graphic, floor);
+            record(p, s, "floor", graphic, floor);
             if (!display && !floor)
                 printf("{\"missing\":[%u,%u,%u]}\n", t,s,graphic);
         }
@@ -167,6 +175,6 @@ int main(void)
     ring.materialId = 12;
     if (dm1_modern_item_pose(&ring)) return 1;
     ring.sourceVisibility.rgba8 = mask;
-    record(ring, "wall", 272, dm1_modern_item_pose(&ring));
+    record(ring, 0, "wall", 272, dm1_modern_item_pose(&ring));
     return ferror(stdout) ? 1 : 0;
 }
