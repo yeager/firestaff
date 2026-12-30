@@ -169,7 +169,7 @@ typedef struct CSB_V22_GLState {
     float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
     GLuint field_sampler;
-    GLuint volume_programs[2];
+    GLuint volume_programs[3];
     CSB_V22_GLVolume volumes[CSB_V22_GL_MAX_VOLUMES];
     int volume_count;
     GLuint shared_maps[3];
@@ -1508,7 +1508,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->bloom_resolve_program) glDeleteProgram(state->bloom_resolve_program);
     if (state->contact_program) glDeleteProgram(state->contact_program);
     if (state->focus_program) glDeleteProgram(state->focus_program);
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < 3; ++i)
         if (state->volume_programs[i]) glDeleteProgram(state->volume_programs[i]);
     if (state->previous_position_vbo) glDeleteBuffers(1, &state->previous_position_vbo);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
@@ -3723,6 +3723,25 @@ static int draw_internal(
         if (!actor->actor_key) keyed = 0;
     }
     /* The camera key also needs body bounds without local flames. */
+    /* A burning spell lights the dungeon around it, like a torch. */
+    int volume_lights = 0;
+    for (i = 0; i < state->volume_count; ++i) {
+        const CSB_V22_GLVolume *volume = &state->volumes[i];
+        if (!(volume->light > 0.0f) || torch_light_count >= CSB_V22_TORCH_MASK_LIGHTS)
+            continue;
+        float *light = &torch_lights[torch_light_count * 4];
+        light[0] = volume->foot[0];
+        light[1] = volume->foot[1] + 0.5f * volume->height;
+        light[2] = volume->foot[2];
+        light[3] = fminf(volume->light, 4.0f);
+        /* Paler than the spell itself, or stone and moss lose their colors. */
+        for (int c = 0; c < 3; ++c)
+            torch_colors[torch_light_count * 3 + c] =
+                volume->kind == CSB_V22_VOLUME_FIRE ? volume->color[c]
+                                                    : 0.4f + 0.6f * volume->color[c];
+        ++torch_light_count;
+        ++volume_lights;
+    }
     if (torch_light_count || ((state->torch_actor_shadows || state->key_actor_shadows) && actor_count)) {
         if (state->torch_actor_shadows || state->key_actor_shadows) {
             for (i = 0; i < actor_count; ++i) {
@@ -3888,6 +3907,8 @@ static int draw_internal(
         signature = hash_bytes(signature, &actor_count,
                                sizeof(actor_count));
         signature = hash_bytes(signature, &decal_count, sizeof(decal_count));
+        /* Its light comes and goes at once. */
+        signature = hash_bytes(signature, &volume_lights, sizeof(volume_lights));
         for (int d = 0; d < decal_count; ++d) {
             signature = hash_bytes(signature, decals[d].world, sizeof(*decals[d].world));
             signature = hash_bytes(signature, &decals[d].width, sizeof(decals[d].width));

@@ -53,8 +53,38 @@ The output holds original graphics. Keep it out of Git. Software OpenGL (Mesa)
 draws a thin line on the floor in some views because of its anisotropic
 filter.
 
+## Spells and explosions
+
+Spells in flight and explosions are fire, lightning, magic, slime and clouds,
+with the looks of DM1 Modern. Both games share the original bitmaps (DUNVIEW.C
+F0115), which still give the color of each spell. They are drawn as volumes in
+`src/csb_gpu/csb_v22_gl_volume.c`, sized by the kinetic energy or attack as in
+F0115.
+
+- Fire, lightning, magic and spell explosions light the stone around them,
+  up to 1.5 squares away. Slime, poison and smoke give no light.
+- An explosion on the party's own square surrounds the eye. The original fills
+  the whole view with a pattern there (F0115:6025-6054). The middle stays open
+  so that the dungeon can be seen.
+- These views used to fall back to the original pixels: an explosion on the
+  party's own square, a lightning bolt in flight, and spells over stairs, pits
+  and doors.
+- `FIRESTAFF_CREATURE_SKINS=` (empty) turns off all volumes, also these.
+
+`csb_modern_dungeon_capture` can add one to a view: `NAME:LEVEL:X:Y:DIR:PALETTE:s80:1`
+is a fireball one step ahead and `e0:0` is a fire explosion around the party.
+
+## Thrown objects and crowded halls
+
+An object without a flight model of its own (armour, potions, chests and some
+weapons) is drawn in flight with its floor model, lifted and tipped toward the
+viewer. It used to turn the whole view back to the original pixels.
+
+The scene has room for 32 creatures and objects. In a hall with more, such as
+level 8 at 20,18, the farthest ones are left out.
+
 ## Known gaps
 
-- Spells and explosions still use their original bitmaps.
-- One view of 100 is refused and shows the original pixels: level 8, square
-  20,18.
+- The stone has only been checked with software OpenGL, not on a graphics card.
+- Rebirth effects (explosion types 100 and 101) on an open square still show
+  the original pixels.

@@ -348,13 +348,17 @@ int main(int argc, char **argv)
         printf("F31%s wall special %d: %zu changed pixels, CPU/shared equal\n",
             argv[4],specials[j],pixels);
     }
-    /* Global zero is an unreadable plaque without a selected text Thing.
-     * Keep its existing rejection until its source raster is implemented. */
+    /* Global zero is the unreadable plaque. Without a text Thing the
+     * whole plaque hangs there, since F0107 has no lines to cut it by. */
     dungeon.raw_data[ornament_offset]=0;
-    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
-            projection,shared,sizeof(shared),W*4,&quads) ||
-        csb_v22_gl_viewport_draw_wide_contents_shared(
-            &viewport,&profile,runtime,palette,projection,&shared_quads)) FAIL();
+    {
+        size_t pixels=0;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+        for (size_t i=0;i<sizeof(plain);i+=4)
+            pixels+=memcmp(plain+i,decorated+i,3)!=0;
+        if (pixels<20) FAIL();
+    }
     dungeon.raw_data[target]=2;
     dungeon.raw_data[ornament_offset]=4;
     /* A player can stand inside an imaginary fake wall. It must not

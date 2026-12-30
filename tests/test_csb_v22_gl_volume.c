@@ -14,7 +14,7 @@ enum { SIZE = 160 };
 
 static float color[SIZE * SIZE * 4], other[SIZE * SIZE * 4], motion[SIZE * SIZE * 4];
 
-static void draw(const unsigned int programs[2], const CSB_V22_GLVolume *volumes,
+static void draw(const unsigned int programs[3], const CSB_V22_GLVolume *volumes,
                  int count, float *out)
 {
     /* Looks along -z from two squares away, x and y in [-0.6, 0.6] at z 0. */
@@ -37,7 +37,7 @@ static void draw(const unsigned int programs[2], const CSB_V22_GLVolume *volumes
 int main(void)
 {
     static const GLenum targets[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
-    unsigned int programs[2];
+    unsigned int programs[3];
     GLuint fbo, vao, texture[2], depth;
     SDL_Window *window;
     SDL_GLContext context;
@@ -108,6 +108,36 @@ int main(void)
         for (int i = 0; i < SIZE * SIZE * 4; ++i) moved += color[i] != other[i];
         CHECK(moved > 1000);
     }
+    /* Spells in flight and explosions, in a pale blue of their own. */
+    for (kind = CSB_V22_VOLUME_FIRE; kind <= CSB_V22_VOLUME_SMOKE; ++kind)
+        for (int burst = 0; burst < 2; ++burst) {
+            CSB_V22_GLVolume volume = {{0, 0, 0}, 1.0f, kind, 2.0f, (float)burst,
+                1.0f, 0, {0, 0}, {0.2f, 0.4f, 1.0f}, 1.0f};
+            int touched = 0, red = 0, blue = 0, corner = 0, differs = 0;
+            draw(programs, &volume, 1, color);
+            for (int i = 0; i < SIZE * SIZE; ++i) {
+                const float *p = color + 4 * i;
+                const float dx = (float)(i % SIZE) - 80.0f, dy = (float)(i / SIZE) - 80.0f;
+                CHECK(isfinite(p[0]) && isfinite(p[1]) && isfinite(p[2]));
+                touched += p[3] == 0.0f;
+                red += p[0] > p[2] + 0.1f;
+                blue += p[2] > p[0] + 0.1f;
+                /* The square that carries it never shows. */
+                corner += dx * dx + dy * dy > 78.0f * 78.0f &&
+                          (fabsf(p[0] - 0.4f) > 0.002f || fabsf(p[2] - 0.4f) > 0.002f);
+            }
+            printf("kind %d burst %d: %d texels, %d red, %d blue\n",
+                   kind, burst, touched, red, blue);
+            CHECK(touched > SIZE * SIZE / 8 && corner == 0);
+            if (kind == CSB_V22_VOLUME_FIRE) CHECK(red > 800 && blue == 0);
+            else if (kind < CSB_V22_VOLUME_SLIME) CHECK(blue > 400 && red == 0);
+            /* The lamp shines warm on its wet skin. */
+            else if (kind == CSB_V22_VOLUME_SLIME) CHECK(blue > 400 && red < blue / 8);
+            volume.seconds += 0.5f;
+            draw(programs, &volume, 1, other);
+            for (int i = 0; i < SIZE * SIZE * 4; ++i) differs += color[i] != other[i];
+            CHECK(differs > 1000);
+        }
     /* The nearer one covers the farther one in either order. */
     {
         CSB_V22_GLVolume pair[2] = {

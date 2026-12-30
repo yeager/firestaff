@@ -167,9 +167,9 @@ int main(int argc, char **argv)
         printf("F31%s carried C14 slot %04x: %zu changed pixels, CPU/shared equal\n",
             argv[4],slots[t],pixels);
     }
-    write16(dungeon.raw_data+record+14,0); /* unadmitted junk subtype */
+    write16(dungeon.raw_data+record+14,0); /* a compass flies with its floor model */
     write16(dungeon.raw_data+record+2,10u<<10);
-    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
     write16(dungeon.raw_data+record+14,9);
     /* F0115 resolves a carried weapon's direction through the queued
@@ -204,8 +204,8 @@ int main(int argc, char **argv)
             if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
         }
     }
-    event->type=0; /* stale direction must fail closed */
-    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+    event->type=0; /* without a direction it keeps its floor pose */
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
     printf("F31%s C14 blade/club/arrow/dart/star headings: CPU/shared equal\n",argv[4]);
     /* An extra panoramic lane is projected through the same depth buffer. */

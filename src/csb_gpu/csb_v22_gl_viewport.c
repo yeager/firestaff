@@ -402,6 +402,7 @@ typedef struct CSB_V22_GLViewportState {
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_Sculpt sculpts[27];
     CSB_V22_GLVolume volumes[CSB_V22_GL_MAX_VOLUMES];
+    int actors_full;
     int volume_count;
     uint64_t sculpt_texture_id[27];
     CSB_V22_Scan scans[86][CSB_V22_SCAN_TONES]; /* F0115 graphics 498 to 583. */
@@ -2659,6 +2660,129 @@ static void viewport_hellhound_breath(CSB_V22_GLViewportState *state, int slot,
     volume->aim[1] = delta == 2 ? -0.40f : -0.16f;
 }
 
+/* A spell in flight (burst 0), an explosion (1) or one around the eye (2),
+ * drawn as in DM1 Modern. Both games share
+ * the original bitmaps, and the color comes from them. foot is below the
+ * middle of the effect. */
+static int viewport_spell_volume(CSB_V22_GLViewportState *state, int kind,
+    const CSB_V22_ViewportCreatureAspect *aspect, uint32_t key, int burst,
+    float x, float y, float z, float size, const CSB_V1_RuntimeProfile *runtime)
+{
+    CSB_V22_GLVolume *volume = &state->volumes[state->volume_count];
+    double sum[3] = {0.0, 0.0, 0.0}, weights = 0.0;
+    float strongest = 1.0f;
+    if (!viewport_volumes_enabled() || state->volume_count >= CSB_V22_GL_MAX_VOLUMES)
+        return 0;
+    ++state->volume_count;
+    memset(volume, 0, sizeof(*volume));
+    for (size_t i = 0; aspect && i < (size_t)aspect->width * aspect->height; ++i) {
+        const uint8_t *c = aspect->rgba + i * 4u;
+        double weight = c[3] ? 1.0 + c[0] + c[1] + c[2] : 0.0;
+        for (int k = 0; k < 3; ++k) sum[k] += weight * c[k];
+        weights += weight;
+    }
+    for (int k = 0; k < 3; ++k) {
+        volume->color[k] = weights > 0.0 ? (float)(sum[k] / weights) : 200.0f;
+        strongest = fmaxf(strongest, volume->color[k]);
+    }
+    if (kind == CSB_V22_VOLUME_FIRE) {
+        static const float fire[3] = {1.0f, 0.30f, 0.055f};
+        memcpy(volume->color, fire, sizeof(fire));
+    } else if (kind >= CSB_V22_VOLUME_POISON) {
+        /* The dark palettes leave these bitmaps almost black. */
+        static const float cloud[2][3] = {{0.14f, 0.34f, 0.042f}, {0.23f, 0.21f, 0.18f}};
+        const float shade = strongest < 90.0f ? 0.35f :
+            strongest > 210.0f ? 0.82f : strongest / 255.0f;
+        for (int k = 0; k < 3; ++k)
+            volume->color[k] = cloud[kind == CSB_V22_VOLUME_SMOKE][k] * (0.3f + shade);
+    } else {
+        /* What gives light does not follow the light of the room. */
+        const float target = kind <= CSB_V22_VOLUME_SPARKS
+            ? 1.0f : fminf(1.0f, strongest * 1.15f / 255.0f);
+        for (int k = 0; k < 3; ++k)
+            volume->color[k] = viewport_linear(volume->color[k] * target / strongest);
+    }
+    volume->kind = kind;
+    volume->attack = (float)burst;
+    volume->strength = 1.0f;
+    volume->seconds = csb_v22_sculpt_seconds(runtime->tick_count, key);
+    volume->height = size;
+    volume->foot[0] = x;
+    volume->foot[1] = y - 0.5f * size;
+    volume->foot[2] = z;
+    if (kind <= CSB_V22_VOLUME_SPARKS)
+        volume->light = (kind == CSB_V22_VOLUME_FIRE ? 1.5f : 0.6f) *
+            (burst ? 1.5f : 1.0f) *
+            (0.93f + 0.07f * sinf(volume->seconds * 23.0f));
+    return 1;
+}
+
+/* The F31 source image of an explosion and its shallow silhouette. */
+static CSB_V22_ViewportCreatureAspect *explosion_aspect_image(
+    CSB_V22_GLViewportState *state, const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette[256][3], int aspect)
+{
+    CSB_V22_ViewportCreatureAspect *cached =
+        aspect < 0 ? NULL : aspect_for_slot(state, 240 + aspect);
+    int width, height;
+    if (!cached || cached->valid) return cached;
+    if (!csb_v22_fmtowns_explosion_aspect_build(
+            graphics, graphics_size, palette, aspect,
+            cached->rgba, sizeof(cached->rgba), &width, &height) ||
+        !csb_v22_mummy_mesh_build(
+            cached->rgba, (size_t)width * height * 4u,
+            width, height, &cached->mesh)) return NULL;
+    /* It is an M614 C15 overlay. V2.2 lifts it around the eye line and
+     * scales it relative to the 82-pixel Mummy source. */
+    for (int quad = 0; quad < cached->mesh.quad_count; ++quad)
+        for (int vertex = 0; vertex < 4; ++vertex) {
+            CSB_V22_MummyMeshVertex *point =
+                &cached->mesh.quads[quad].vertices[vertex];
+            const float scale = (float)height / 82.0f;
+            point->x *= scale;
+            point->y = point->y * scale + 0.5f - 0.45f * scale;
+            point->z *= scale;
+        }
+    cached->width = width;
+    cached->height = height;
+    cached->valid = 1;
+    return cached;
+}
+
+static int viewport_explosion_kind(int aspect)
+{
+    return aspect == 0 ? CSB_V22_VOLUME_FIRE : aspect == 1 ? CSB_V22_VOLUME_SPARKS :
+        aspect == 2 ? CSB_V22_VOLUME_POISON : CSB_V22_VOLUME_SMOKE;
+}
+
+static int viewport_actors_full(CSB_V22_GLViewportState *state, int count)
+{
+    if (count < CSB_V22_GL_MAX_ACTORS) return 0;
+    state->actors_full = 1;
+    return 1;
+}
+
+/* A thrown object without a model of its own for the flight keeps the one it
+ * has on the floor, tipped toward the viewer at the height of a throw. */
+static void viewport_lift_thrown(CSB_V22_GLViewportState *state, int from, int to)
+{
+    for (; from < to; ++from) {
+        CSB_V22_ActorPacket *packet = &state->actor_packets[from];
+        float *vertices = packet->extended_vertices
+            ? (float *)packet->extended_vertices : packet->vertices;
+        float low[2] = {1e9f, 1e9f}, high[2] = {-1e9f, -1e9f};
+        for (int i = 0; i < packet->vertex_count; ++i)
+            for (int k = 0; k < 2; ++k) {
+                low[k] = fminf(low[k], vertices[i * 8 + 1 + k]);
+                high[k] = fmaxf(high[k], vertices[i * 8 + 1 + k]);
+            }
+        const float y = 0.5f * (low[0] + high[0]), z = 0.5f * (low[1] + high[1]);
+        for (int i = 0; i < packet->vertex_count; ++i) vertices[i * 8 + 1] -= y;
+        for (int i = 0; i < packet->vertex_count; ++i) vertices[i * 8 + 2] -= z;
+        transform_object_vertices(vertices, packet->vertex_count, 1, 0.0f, z);
+    }
+}
+
 static int prepare_scene_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
@@ -2673,7 +2797,7 @@ static int prepare_scene_actors(
     size_t graphics_size;
     int pile_ordinals[CSB_V22_SCENE_SNAPSHOT_CELLS][4] = {{0}};
     int wide_pile_ordinals[CSB_V22_WIDE_MAX_CELLS][4] = {{0}};
-    int item, count = 0;
+    int item, count = 0, thrown_from = CSB_V22_GL_MAX_ACTORS;
     if (!state || !profile || !runtime || !draws ||
         (wide ? (!cells || wide->count < 0 ||
                  wide->count > CSB_V22_WIDE_MAX_THINGS) :
@@ -2682,6 +2806,7 @@ static int prepare_scene_actors(
     memset(draws, 0, CSB_V22_GL_MAX_ACTORS * sizeof(draws[0]));
     csb_v22_sculpt_begin_scene();
     state->volume_count = 0;
+    state->actors_full = 0;
     graphics = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
     graphics_size = profile->fmtowns_graphics_bytes
@@ -2743,6 +2868,9 @@ static int prepare_scene_actors(
         const CSB_V22_SceneThing *group = wide ? &wide->items[item] :
                                                 &resolved.items[item];
         int member;
+        viewport_lift_thrown(state, thrown_from, count);
+        thrown_from = group->type >= 5 && group->type <= 10 &&
+                      group->projectile_slot != 0xffffu ? count : CSB_V22_GL_MAX_ACTORS;
         if (group->type >= 5 && group->type <= 10) {
             int native_graphic, slot;
             CSB_V22_ViewportCreatureAspect *cached;
@@ -2804,7 +2932,7 @@ static int prepare_scene_actors(
                     actor_z += (float)shift_y * 0.025f;
                 }
             }
-            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            if (viewport_actors_full(state, count)) return -1;
             /* A lit torch keeps the mesh that carries its flame. */
             if (group->type != 5 || group->object_subtype != 2 ||
                 !torch_source_lit(runtime, group->handle)) {
@@ -3346,7 +3474,7 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, &visible, &actor_x, &actor_z))
                     return -1;
                 if (!visible) continue;
-                if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+                if (viewport_actors_full(state, count)) return -1;
                 if (object.thing_type != 5 || object.subtype_index != 2 ||
                     !torch_source_lit(runtime, group->projectile_slot)) {
                     const int scanned = viewport_scan_object(state, count, &draws[count],
@@ -3710,7 +3838,7 @@ static int prepare_scene_actors(
                         group,runtime,runtime->party_dir,&graphic,&flags);
                 if (!image_ok ||
                     graphic < 454 || graphic >= 482 || flags < 0 || flags > 3 ||
-                    count >= CSB_V22_GL_MAX_ACTORS) return -1;
+                    viewport_actors_full(state, count)) return -1;
                 {
                     CSB_V1_RuntimeObjectOverlayInfo weapon;
                     int direction;
@@ -3849,9 +3977,11 @@ static int prepare_scene_actors(
                 group->projectile_slot == 0xff86u ||
                 group->projectile_slot == 0xff87u ? 247 : -1;
             if (group->projectile_slot == 0xff82u) {
+                /* The volume takes only its color from the image. */
                 if (!csb_v22_scene_lightning_image_pc34(
                         group, runtime, runtime->party_dir,
-                        &image_delta, &flip_horizontal)) return -1;
+                        &image_delta, &flip_horizontal) &&
+                    !viewport_volumes_enabled()) return -1;
                 aspect_slot = 248 + image_delta * 2 + flip_horizontal;
             }
             if (aspect_slot < 0) return -1;
@@ -3865,7 +3995,7 @@ static int prepare_scene_actors(
                     group, runtime->party_dir, &visible,
                     &actor_x, &actor_z)) return -1;
             if (!visible) continue;
-            if (count >= CSB_V22_GL_MAX_ACTORS ||
+            if (viewport_actors_full(state, count) ||
                 !(cached = aspect_for_slot(state, aspect_slot))) return -1;
             if (!cached->valid) {
                 if (!(group->projectile_slot == 0xff82u ?
@@ -3912,6 +4042,19 @@ static int prepare_scene_actors(
                 cached->height = height;
                 cached->valid = 1;
             }
+            if (viewport_spell_volume(state,
+                    group->projectile_slot == 0xff80u ? CSB_V22_VOLUME_FIRE :
+                    group->projectile_slot == 0xff82u ? CSB_V22_VOLUME_BOLT :
+                    group->projectile_slot == 0xff81u ? CSB_V22_VOLUME_SLIME :
+                                                        CSB_V22_VOLUME_MAGIC,
+                    cached, group->handle, 0, actor_x, 0.5f, actor_z,
+                    (group->projectile_slot == 0xff80u ||
+                     group->projectile_slot == 0xff81u ? 1.6f : 2.3f) *
+                    (float)cached->height / 82.0f *
+                    (float)(group->projectile_kinetic_energy < 95u ? 96u :
+                        (unsigned)group->projectile_kinetic_energy + 1u) / 256.0f,
+                    runtime))
+                continue;
             if (!csb_v22_actor_packet_from_mummy(
                     &cached->mesh, actor_x, actor_z,
                     &state->actor_packets[count])) return -1;
@@ -3947,7 +4090,7 @@ static int prepare_scene_actors(
         if (group->type == 15) {
             CSB_V22_ViewportCreatureAspect *cached;
             float actor_x, actor_z;
-            int visible, aspect, width, height;
+            int visible, aspect;
             /* ReDMCSB DUNVIEW.C F0115:6025-6054 uses M636's source
              * explosion-pattern bitmap at D0C, not M614's image. */
             int wide_scale=0, wide_depth=-1;
@@ -3971,33 +4114,20 @@ static int prepare_scene_actors(
              * fire/spell/poison/smoke image. Other families need their
              * own source palette and timing rules before admission. */
             aspect = f31_explosion_aspect(group->explosion_type);
-            if (aspect < 0 || count >= CSB_V22_GL_MAX_ACTORS ||
-                !(cached = aspect_for_slot(state, 240 + aspect))) return -1;
-            if (!cached->valid) {
-                int quad, vertex;
-                if (!csb_v22_fmtowns_explosion_aspect_build(
-                        graphics, graphics_size, palette, aspect,
-                        cached->rgba, sizeof(cached->rgba),
-                        &width, &height) ||
-                    !csb_v22_mummy_mesh_build(
-                        cached->rgba, (size_t)width * height * 4u,
-                        width, height, &cached->mesh)) return -1;
-                /* The F31 source image is an M614 C15 overlay. V2.2 lifts
-                 * its shallow silhouette around the eye line while
-                 * scaling it relative to the 82-pixel Mummy source. */
-                for (quad = 0; quad < cached->mesh.quad_count; ++quad)
-                    for (vertex = 0; vertex < 4; ++vertex) {
-                        CSB_V22_MummyMeshVertex *point =
-                            &cached->mesh.quads[quad].vertices[vertex];
-                        float scale = (float)height / 82.0f;
-                        point->x *= scale;
-                        point->y = point->y * scale +
-                            0.5f - 0.45f * scale;
-                        point->z *= scale;
-                    }
-                cached->width = width;
-                cached->height = height;
-                cached->valid = 1;
+            if (viewport_actors_full(state, count) ||
+                !(cached = explosion_aspect_image(state, graphics, graphics_size,
+                      palette, aspect))) return -1;
+            {
+                const int depth = wide ? (wide_depth < 2 ? 1 : wide_depth) :
+                    group->view_square <= 5 ? 1 : group->view_square <= 10 ? 2 : 3;
+                const float base = depth == 1 ? 32.0f : depth == 2 ? 21.0f : 14.0f;
+                const int scale = wide ? wide_scale
+                                       : csb_v22_scene_explosion_scale_pc34(group);
+                if (viewport_spell_volume(state, viewport_explosion_kind(aspect),
+                        cached, group->handle, 1, actor_x, 0.5f, actor_z,
+                        1.6f * (float)cached->height / 82.0f * (float)scale / base,
+                        runtime))
+                    continue;
             }
             if (!csb_v22_actor_packet_from_mummy(
                     &cached->mesh, actor_x, actor_z,
@@ -4118,7 +4248,7 @@ static int prepare_scene_actors(
                     group, member, runtime, zytaz_offset, actor_x, actor_z);
                 continue;
             }
-            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            if (viewport_actors_full(state, count)) return -1;
             if (csb_v22_sculpt_file(group->creature_type) >= 0) {
                 if (!viewport_creature_position(group, runtime->party_dir, member,
                         wide, cells, item, &actor_x, &actor_z)) return -1;
@@ -5264,6 +5394,7 @@ static int prepare_scene_actors(
             ++count;
         }
     }
+    viewport_lift_thrown(state, thrown_from, count);
     return count;
 }
 
@@ -6181,6 +6312,8 @@ static int draw_wide_contents_internal(
         /* Wall Things are handled by F0107/F0115 above. Ordinary walls
          * return without a Thing pass; groups are never drawn in alcoves. */
         CSB_V22_WideThings floor_things = {0};
+        CSB_V22_SceneThing near_effects[4];
+        int near_count = 0;
         for (int i = 0; i < scene->things.count; ++i) {
             const CSB_V22_SceneThing *thing = &scene->things.items[i];
             if (thing->type == 15 && thing->explosion_type == 50u) continue;
@@ -6191,16 +6324,27 @@ static int draw_wide_contents_internal(
              * field zone. G2034 still admits creature groups at D4.
              * Keep the original chain for simulation and other poses. */
             if (scene->cells.cells[ci].depth == 4 && thing->type != 4) continue;
+            /* F0115:6025-6054 fills the view with an explosion on the
+             * party's own square. It surrounds the eye here. */
+            if (thing->type == 15 && scene->cells.cells[ci].depth == 0 &&
+                scene->cells.cells[ci].lateral == 0 && viewport_volumes_enabled()) {
+                if (f31_explosion_aspect(thing->explosion_type) >= 0 &&
+                    near_count < (int)(sizeof(near_effects) / sizeof(near_effects[0])))
+                    near_effects[near_count++] = *thing;
+                continue;
+            }
             int raw = scene->cells.cells[ci].raw_square;
             if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4))) continue;
             if (thing->type == 15) {
                 /* F0115 ordinary fire, spell, poison and smoke use the
                  * source-scaled C15 aspect. D0C has a separate pattern.
-                 * Keep special terrain and other C15 families unadmitted. */
+                 * A flat bitmap would cut through special terrain, so only
+                 * the volumes are admitted there. */
                 int type=raw>>5;
                 CSB_V22_WideEffectPlacement placement;
                 if (scene->cells.cells[ci].depth>3 ||
-                    !(type==1 || type==5 || (type==6 && (raw&4))) ||
+                    !(viewport_volumes_enabled() || type==1 || type==5 ||
+                      (type==6 && (raw&4))) ||
                     f31_explosion_aspect(thing->explosion_type)<0 ||
                     !csb_v22_wide_effect_placement(&scene->things,i,&scene->cells,
                         runtime->party_dir,&placement)) return 0;
@@ -6213,7 +6357,8 @@ static int draw_wide_contents_internal(
                 CSB_V22_WideEffectPlacement placement;
                 CSB_V1_RuntimeObjectOverlayInfo object;
                 int fixed = slot==0xff80 || slot==0xff83 || slot==0xff84 ||
-                    slot==0xff81 || slot==0xff86 || slot==0xff87;
+                    slot==0xff81 || slot==0xff86 || slot==0xff87 ||
+                    (slot==0xff82 && viewport_volumes_enabled());
                 int carried=0;
                 if (!fixed && csb_v22_scene_projectile_object_pc34(
                         thing,runtime,&object)) {
@@ -6279,8 +6424,24 @@ static int draw_wide_contents_internal(
                                     graphic>=468 && graphic<=470);
                     }
                 }
+                /* Everything else can be thrown too (F0305). */
+                if (!fixed && !carried && slot != 0xfffe && slot != 0xffff &&
+                    csb_v1_runtime_object_overlay_info(runtime, slot, &object) &&
+                    object.thing_type >= 5 && object.thing_type <= 10 &&
+                    object.subtype_index >= 0 && object.subtype_index < 128) {
+                    CSB_V22_SceneThing *thrown =
+                        &floor_things.items[floor_things.count];
+                    *thrown = *thing;
+                    thrown->handle = (uint16_t)slot;
+                    thrown->type = (uint8_t)object.thing_type;
+                    thrown->object_subtype = thrown->type == 9
+                        ? 0u : (uint8_t)object.subtype_index;
+                    floor_things.cell_indices[floor_things.count++] = ci;
+                    continue;
+                }
                 if (scene->cells.cells[ci].depth>3 ||
-                    !(type==1 || type==5 || (type==6 && (raw&4))) ||
+                    !(carried || viewport_volumes_enabled() || type==1 || type==5 ||
+                      (type==6 && (raw&4))) ||
                     !(fixed || carried) ||
                     !csb_v22_wide_effect_placement(&scene->things,i,&scene->cells,
                         runtime->party_dir,&placement)) return 0;
@@ -6292,6 +6453,39 @@ static int draw_wide_contents_internal(
         state->volume_count = 0;
         count = floor_things.count ? prepare_scene_actors(state, profile, runtime,
             active_palette_rgb6, NULL, &floor_things, &scene->cells, draws) : 0;
+        /* A crowded hall can hold more than the scene has room for. Leave
+         * out the farthest Things instead of refusing the whole view. */
+        while (count < 0 && state->actors_full && floor_things.count > 1) {
+            int farthest = 0, reach = -1;
+            for (int i = 0; i < floor_things.count; ++i) {
+                const CSB_V22_WideCell *cell =
+                    &scene->cells.cells[floor_things.cell_indices[i]];
+                const int distance = cell->depth * cell->depth +
+                                     cell->lateral * cell->lateral;
+                if (distance < reach) continue;
+                reach = distance;
+                farthest = i;
+            }
+            --floor_things.count;
+            for (int i = farthest; i < floor_things.count; ++i) {
+                floor_things.items[i] = floor_things.items[i + 1];
+                floor_things.cell_indices[i] = floor_things.cell_indices[i + 1];
+            }
+            count = prepare_scene_actors(state, profile, runtime,
+                active_palette_rgb6, NULL, &floor_things, &scene->cells, draws);
+        }
+        for (int i = 0; count >= 0 && i < near_count; ++i) {
+            uint8_t colors[256][3] = {{0}};
+            float eye[3] = {0.0f, 0.5f, 0.0f};
+            memcpy(colors, active_palette_rgb6, sizeof(state->actor_palette_rgb6));
+            (void)csb_v22_projection_eye(view_projection, eye);
+            (void)viewport_spell_volume(state, viewport_explosion_kind(
+                f31_explosion_aspect(near_effects[i].explosion_type)),
+                explosion_aspect_image(state, graphics, graphics_size, colors,
+                    f31_explosion_aspect(near_effects[i].explosion_type)),
+                near_effects[i].handle, 2, eye[0], eye[1], eye[2] - 0.60f,
+                1.15f, runtime);
+        }
         if (count < 0 ||
             !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,
                 light_floor[runtime->dungeon_view_palette_index] / light_floor[0]) ||

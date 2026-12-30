@@ -10432,8 +10432,10 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_effect_data_dir}/GRAPHICS.DAT"
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
                     "${_edition}")
+                # It measures the grey source materials, not the carved stone.
                 set_tests_properties(csb_v22_wide_door_button_gl_original_${_edition}
-                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
+                    ENVIRONMENT "FIRESTAFF_CSB_MODERN_STONE=0")
             endforeach()
             add_executable(test_csb_v22_wide_projectile_gl_original
                 tests/test_csb_v22_wide_projectile_gl_original.c)
@@ -11006,7 +11008,8 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
                     "${_edition}")
                 set_tests_properties(csb_v22_wide_creature_gl_original_${_edition}
-                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
+                    ENVIRONMENT "FIRESTAFF_CSB_MODERN_STONE=0")
                 add_test(NAME csb_v22_wide_gl_original_${_edition}
                     COMMAND test_csb_v22_wide_gl_original
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT"
@@ -11021,7 +11024,8 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CHTW${_edition}.EXP"
                     "${_edition}")
                 set_tests_properties(csb_v22_wide_viewport_shared_gl_original_${_edition}
-                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+                    PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120
+                    ENVIRONMENT "FIRESTAFF_CSB_MODERN_STONE=0")
                 add_test(NAME csb_v22_wide_shared_gl_original_${_edition}
                     COMMAND test_csb_v22_wide_shared_gl
                     "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_data_dir}/DUNGEON.DAT"

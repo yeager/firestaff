@@ -1,4 +1,4 @@
-/* Capture CSB Modern views of the original FM Towns dungeon->
+/* Capture CSB Modern views of the original FM Towns dungeon.
  * The output holds original graphics. Keep it out of Git. */
 #include <SDL3/SDL.h>
 #include "csb_v1_boot.h"
@@ -11,6 +11,48 @@
 #include <stdlib.h>
 #include <string.h>
 
+static unsigned read16(const uint8_t *p){return p[0]|((unsigned)p[1]<<8);}
+static void write16(uint8_t *p,unsigned v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
+
+/* Put a spell in flight (0x80 to 0x87) or an explosion (type 0 to 40) on a
+ * square, in the spare record at the end of raw_data. */
+static int add_effect(CSB_V1_DungeonData *d,int record,int level,int x,int y,
+                      int spell,int what)
+{
+    const int type=spell?14:15;
+    int column=x,columns=0,square=d->level_offsets[level]+x*d->level_heights[level]+y;
+    for(int l=0;l<level;l++)column+=d->level_widths[l];
+    for(int l=0;l<d->level_count;l++)columns+=d->level_widths[l];
+    uint8_t *counts=d->raw_data+44+d->level_count*16;
+    int index=(int)read16(counts+column*2);
+    for(int row=0;row<y;row++)
+        index+=(d->raw_data[square-y+row]&0x10)!=0;
+    uint8_t *first=d->raw_data+d->square_first_thing_base;
+    uint8_t *link=first+index*2;
+    /* Last on the square, as F0163 links it. A door must stay first. */
+    if(d->raw_data[square]&0x10){
+        while(read16(link)!=0xfffeu){
+            const uint8_t *thing=csb_v1_dungeon_get_thing_record(d,
+                (uint16_t)read16(link),NULL,NULL,NULL);
+            if(!thing)return 0;
+            link=d->raw_data+(thing-d->raw_data);
+        }
+    }else{
+        memmove(first+index*2+2,first+index*2,
+                (size_t)(d->square_first_thing_count-index-1)*2u);
+        for(int c=column+1;c<columns;c++)write16(counts+c*2,read16(counts+c*2)+1u);
+        d->raw_data[square]|=0x10;
+    }
+    write16(link,(unsigned)type<<10);
+    d->thing_data_bases[type]=record;
+    d->thing_type_counts[type]=1;
+    write16(d->raw_data+record,0xfffeu);
+    write16(d->raw_data+record+2,spell?(what>0xff?0u:0xff00u)|(unsigned)what:0xc080u|(unsigned)what);
+    write16(d->raw_data+record+4,0x80c0u);
+    write16(d->raw_data+record+6,0xffffu);
+    return 1;
+}
+
 int main(int argc,char **argv)
 {
     CSB_V1_BootStartupLaunch_PC34 launch={0};
@@ -22,7 +64,9 @@ int main(int argc,char **argv)
     int failed=0;
     if(argc<6 || !receipt || !startup){
         fprintf(stderr,"Usage: %s FMTOWNS_ISO_DIR OUTPUT_DIR WIDTH HEIGHT "
-                "NAME:LEVEL:X:Y:DIR:PALETTE...\n"
+                "NAME:LEVEL:X:Y:DIR:PALETTE[:s|e:HEX:STEPS]...\n"
+                "s80 is a fireball in flight, e0 its explosion, STEPS ahead.\n"
+                "s1400 is the first weapon record in flight.\n"
                 "Add 'map' as a case to print the open squares.\n",argv[0]);
         return 2;
     }
@@ -38,7 +82,12 @@ int main(int argc,char **argv)
         return 1;
     }
     CSB_V1_RuntimeProfile *runtime=&launch.profile->runtime;
-    const CSB_V1_DungeonData *dungeon=runtime->dungeon_handle;
+    CSB_V1_DungeonData *dungeon=runtime->dungeon_handle;
+    const int spare=dungeon->raw_size;
+    uint8_t *grown=realloc(dungeon->raw_data,(size_t)spare+16u);
+    uint8_t *saved=malloc((size_t)spare+16u);
+    if(!grown || !saved)return 1;
+    dungeon->raw_data=grown;dungeon->raw_size=spare+16;
     const uint8_t *executable=launch.profile->fmtowns_executable_bytes;
     const size_t executableSize=launch.profile->fmtowns_executable_size;
     if(!SDL_Init(SDL_INIT_VIDEO))return 1;
@@ -53,7 +102,9 @@ int main(int argc,char **argv)
     if(!context || !pixels || !csb_v22_source_projection(width,height,projection))return 1;
     for(int i=5;i<argc;i++){
         char name[64],path[1024];
-        int level,x,y,direction,light,quads=0;
+        int level,x,y,direction,light,quads=0,steps=0;
+        unsigned what=0;
+        char effect=0;
         if(!strcmp(argv[i],"map")){
             for(int l=0;l<dungeon->level_count;l++){
                 printf("level %d\n",l);
@@ -66,7 +117,8 @@ int main(int argc,char **argv)
             }
             continue;
         }
-        if(sscanf(argv[i],"%63[^:]:%d:%d:%d:%d:%d",name,&level,&x,&y,&direction,&light)!=6 ||
+        if(sscanf(argv[i],"%63[^:]:%d:%d:%d:%d:%d:%c%x:%d",name,&level,&x,&y,&direction,&light,
+                  &effect,&what,&steps)<6 ||
            level<0 || level>=dungeon->level_count || x<0 || y<0 ||
            x>=dungeon->level_widths[level] || y>=dungeon->level_heights[level]){
             fprintf(stderr,"Bad case %s\n",argv[i]);failed=1;continue;
@@ -81,12 +133,29 @@ int main(int argc,char **argv)
         }
         runtime->party_x=x;runtime->party_y=y;
         runtime->party_dir=direction&3;runtime->dungeon_view_palette_index=light;
+        const int bases[2]={dungeon->thing_data_bases[14],dungeon->thing_data_bases[15]};
+        const int counts[2]={dungeon->thing_type_counts[14],dungeon->thing_type_counts[15]};
+        memcpy(saved,dungeon->raw_data,(size_t)spare+16u);
+        if(effect){
+            static const int ahead[4][2]={{0,-1},{1,0},{0,1},{-1,0}};
+            const int ex=x+ahead[direction&3][0]*steps,ey=y+ahead[direction&3][1]*steps;
+            if(ex<0 || ey<0 || ex>=dungeon->level_widths[level] ||
+               ey>=dungeon->level_heights[level] ||
+               !add_effect(dungeon,spare,level,ex,ey,effect=='s',(int)what))
+                fprintf(stderr,"%s: effect not added\n",name);
+        }
         csb_v22_gl_viewport_close(&viewport);
         const Uint64 start=SDL_GetTicksNS();
-        if(!csb_v22_fmtowns_base_palette_rgb6(executable,executableSize,light,palette) ||
-           !csb_v22_gl_viewport_open_scaled(&viewport,width,height,1.0f,launch.profile,palette) ||
-           !csb_v22_gl_viewport_draw_wide_contents(&viewport,launch.profile,runtime,palette,
-               projection,pixels,bytes,width*4,&quads)){
+        const int drawn=csb_v22_fmtowns_base_palette_rgb6(executable,executableSize,light,palette) &&
+            csb_v22_gl_viewport_open_scaled(&viewport,width,height,1.0f,launch.profile,palette) &&
+            csb_v22_gl_viewport_draw_wide_contents(&viewport,launch.profile,runtime,palette,
+               projection,pixels,bytes,width*4,&quads);
+        memcpy(dungeon->raw_data,saved,(size_t)spare+16u);
+        for(int k=0;k<2;k++){
+            dungeon->thing_data_bases[14+k]=bases[k];
+            dungeon->thing_type_counts[14+k]=counts[k];
+        }
+        if(!drawn){
             fflush(stdout);fprintf(stderr,"%s: not drawn\n",name);failed=1;continue;
         }
         SDL_Surface *shot=SDL_CreateSurfaceFrom(width,height,SDL_PIXELFORMAT_RGBA32,pixels,width*4);
@@ -99,7 +168,7 @@ int main(int argc,char **argv)
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    free(pixels);free(receipt);free(startup);
+    free(saved);free(pixels);free(receipt);free(startup);
     csb_v1_boot_startup_launch_cleanup_pc34(&launch);
     return failed;
 }

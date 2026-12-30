@@ -103,6 +103,66 @@ static const char rift_source[] =
     " float fade=smoothstep(0.50,0.44,abs(local.x))*smoothstep(1.10,1.04,local.y);"
     " color=vec4(light*level*fade,cover*fade);}\n";
 
+/* Spells and explosions (DUNVIEW.C F0115), with the looks of DM1 Modern. The
+ * source bitmap gives the color. power is 1 for an explosion and 2 for one
+ * around the eye. */
+static const char spell_source[] =
+    "#version 330 core\n"
+    "in vec2 local;out vec4 color;uniform float seconds,power,level;uniform int kind;uniform vec3 tint;\n"
+    DM1_MODERN_VOLUME_NOISE
+    "float layers(vec3 p){return 0.52*noise(p)+0.30*noise(p*2.03+7.1)+0.18*noise(p*4.1+3.7);}\n"
+    /* A jagged line from the middle, turned by a. x is the distance to it
+     * and y the way along it. */
+    "vec2 streak(vec2 p,float a,float seed){float c=cos(a),s=sin(a);vec2 q=vec2(c*p.x+s*p.y,c*p.y-s*p.x);"
+    "float bend=(noise(vec3(q.x*9.0,seed,seed*3.1))-0.5)*0.30+(noise(vec3(q.x*27.0,seed+5.0,seed))-0.5)*0.12;"
+    "return vec2(abs(q.y-bend*smoothstep(0.0,0.16,q.x)),q.x);}\n"
+    "void main(){float t=seconds,attack=min(power,1.0),around=max(power-1.0,0.0);vec2 p=(local-vec2(0.0,0.5))*2.0;float r=length(p);vec2 way=p/max(r,0.001);"
+    "vec3 light=vec3(0.0);float cover=0.0;\n"
+    " if(kind==4){"
+    /* Fire: a white-hot middle in rolling flames, with soot in a blast. */
+    "float roll=layers(vec3(p*mix(3.4,2.3,attack)-vec2(0.0,t*2.6),t*1.5)),lick=layers(vec3(way*2.6,r*2.4-t*3.4));"
+    "float edge=mix(0.62,0.80,attack)+(lick-0.5)*0.75+0.16*p.y*(1.0-attack),d=1.0-r/max(edge,0.05)-around*0.72*exp(-r*r*7.0);"
+    "float heat=smoothstep(0.0,0.62,d+(roll-0.5)*0.85);"
+    "light=vec3(1.0,0.13,0.012)*1.5*heat+vec3(1.0,0.50,0.08)*2.6*heat*heat*heat+vec3(0.9,0.8,0.5)*2.2*pow(heat,9.0);"
+    "float soot=attack*smoothstep(0.44,0.62,roll)*smoothstep(0.0,0.25,d);light*=1.0-0.72*soot;"
+    "cover=max(smoothstep(0.0,0.30,d)*0.86,0.0);"
+    "light+=vec3(1.0,0.20,0.03)*(0.30-0.22*around)*exp(-r*r*3.4);"
+    "for(int i=0;i<16;i++){float run=t*(0.9+hash(ivec3(i,1,6)))+hash(ivec3(i,2,6)),life=fract(run);int turn=int(floor(run));"
+    "float a=6.2832*hash(ivec3(i,turn,7));vec2 q=p-vec2(cos(a),sin(a))*(0.25+0.65*life)-vec2(0.0,0.14*life);"
+    "light+=vec3(1.0,0.42,0.07)*2.4*(1.0-life)*exp(-dot(q,q)/(0.00035*(1.0-0.93*around)));}\n"
+    " }else if(kind==5){"
+    /* Lightning: branches that jump several times a second. */
+    "float beat=floor(t*13.0),flash=0.65+0.35*hash(ivec3(int(beat),3,9));"
+    "for(int i=0;i<7;i++){float seed=hash(ivec3(i,int(beat),11))*50.0,a=6.2832*(float(i)+0.8*hash(ivec3(i,int(beat),4)))/7.0;"
+    "vec2 s=streak(p,a,seed);float far=0.55+0.42*hash(ivec3(i,int(beat),5)),on=smoothstep(-0.02,0.03,s.y)*smoothstep(far,far*0.6,s.y);"
+    "float wide=0.013*(1.15-s.y);light+=on*(vec3(0.85,0.92,1.0)*3.4*exp(-pow(s.x/wide,2.0))+tint*0.85*exp(-s.x/0.055));}"
+    "light=light*flash+vec3(0.8,0.9,1.0)*2.2*exp(-r*r/0.012)+tint*0.55*exp(-r*r*5.0);cover=0.0;\n"
+    " }else if(kind==6||kind==7){"
+    /* Magic: a bright heart with wisps, or the sparks of a finished spell. */
+    "float curl=layers(vec3(p*3.2+vec2(sin(t*0.9),cos(t*0.8)),t*1.3));"
+    "float body=mix(0.60,0.86,attack)*(0.72+0.6*curl),veil=smoothstep(body,body*0.25,r);"
+    "light=tint*(veil*curl*mix(2.0,0.75,attack)+0.40*exp(-r*r*4.0))*(1.0-0.55*around);"
+    "light+=(1.0-0.85*attack)*mix(tint,vec3(1.0),0.7)*3.0*exp(-r*r/0.020);"
+    "int count=kind==7?40:14;for(int i=0;i<count;i++){float run=t*(0.8+0.8*hash(ivec3(i,1,8)))+hash(ivec3(i,2,8)),life=fract(run);int turn=int(floor(run));"
+    "float a=6.2832*hash(ivec3(i,turn,3));vec2 q=p-vec2(cos(a),sin(a))*(0.12+0.80*life*sqrt(hash(ivec3(i,turn,4))));"
+    "float size=(0.00022+0.0006*hash(ivec3(i,turn,5)))*(1.0-0.93*around);"
+    "light+=mix(tint,vec3(1.0),0.55)*2.8*sin(3.1416*life)*exp(-dot(q,q)/size);}\n"
+    " }else if(kind==8){"
+    /* Slime: a wet lump that wobbles. */
+    "float skin=0.56+0.13*noise(vec3(way*1.9,t*1.8))+0.06*noise(vec3(way*5.0,t*2.6)),z2=1.0-r*r/(skin*skin);"
+    "cover=smoothstep(0.0,0.06,z2)*0.96;float z=sqrt(max(z2,0.0));"
+    "vec3 n=normalize(vec3(p/skin,z)+0.5*(vec3(layers(vec3(p*5.0,t*0.7)),layers(vec3(p*5.0+9.0,t*0.7)),0.5)-0.5));"
+    "vec3 lamp=normalize(vec3(0.35,0.55,0.75));float lit=max(dot(n,lamp),0.0),shine=pow(max(dot(n,normalize(lamp+vec3(0,0,1))),0.0),60.0);"
+    "light=cover*(tint*vec3(1.0,0.86,0.62)*(0.05+0.42*lit+0.10*pow(1.0-z,2.0))+vec3(1.0,0.8,0.55)*0.85*shine);\n"
+    " }else{"
+    /* Poison and smoke: thick slow clouds in the torch light. */
+    "float puff=layers(vec3(p*2.4+vec2(0.15*sin(t*0.5),-t*0.28),t*0.33)),fine=layers(vec3(p*6.0-vec2(0.0,t*0.5),t*0.5+4.0));"
+    "float body=1.0-r/0.92+(puff-0.5)*1.7+(fine-0.5)*0.5;cover=smoothstep(0.05,0.85,body)*(kind==9?0.80:0.88);"
+    "float up=layers(vec3((p+vec2(0.10,0.13))*2.4+vec2(0.15*sin(t*0.5),-t*0.28),t*0.33)),shade=clamp(0.42+2.6*(puff-up),0.06,1.0);"
+    "light=cover*tint*vec3(1.0,0.84,0.62)*(0.22+1.15*shade)*(0.65+0.7*fine);"
+    "if(kind==9)light+=tint*0.10*cover*pow(fine,2.0);}\n"
+    " float fade=smoothstep(1.0,0.80,r);color=vec4(light*level*fade,cover*fade);}\n";
+
 /* The temporal pass must not carry an old flame along with the wall. */
 static const char motion_line[] =
     "layout(location=1) out vec4 motion;\n";
@@ -167,17 +227,20 @@ static GLuint link(const char *fragment_source)
     return program;
 }
 
-int csb_v22_gl_volume_programs(unsigned int programs[2])
+int csb_v22_gl_volume_programs(unsigned int programs[3])
 {
     programs[0] = link(volume_fragment_shader);
     programs[1] = programs[0] ? link(rift_source) : 0;
-    if (programs[1]) return 1;
-    if (programs[0]) glDeleteProgram(programs[0]);
-    programs[0] = 0;
+    programs[2] = programs[1] ? link(spell_source) : 0;
+    if (programs[2]) return 1;
+    for (int i = 0; i < 2; ++i) {
+        if (programs[i]) glDeleteProgram(programs[i]);
+        programs[i] = 0;
+    }
     return 0;
 }
 
-void csb_v22_gl_volume_draw(const unsigned int programs[2],
+void csb_v22_gl_volume_draw(const unsigned int programs[3],
                             const CSB_V22_GLVolume *volumes, int count,
                             const float view_projection[16], const float jitter[2])
 {
@@ -192,7 +255,8 @@ void csb_v22_gl_volume_draw(const unsigned int programs[2],
     }
     for (int i = 0; i < count; ++i) {
         const CSB_V22_GLVolume *v = &volumes[order[i]];
-        const GLuint program = programs[v->kind != CSB_V22_VOLUME_FLAME];
+        const GLuint program = programs[v->kind >= CSB_V22_VOLUME_FIRE ? 2 :
+                                        v->kind != CSB_V22_VOLUME_FLAME];
 #define AT(name) glGetUniformLocation(program, name)
         glUseProgram(program);
         glUniformMatrix4fv(AT("view_projection"), 1, GL_FALSE, view_projection);
@@ -205,8 +269,10 @@ void csb_v22_gl_volume_draw(const unsigned int programs[2],
         glUniform1i(AT("spriteMaps"), 15);
         glUniform1f(AT("seconds"), v->seconds);
         glUniform1f(AT("attack"), v->attack);
+        glUniform1f(AT("power"), v->attack);
         glUniform1f(AT("level"), v->strength);
         glUniform3f(AT("jaws"), v->mouth, v->aim[0], v->aim[1]);
+        glUniform3fv(AT("tint"), 1, v->color);
 #undef AT
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
