@@ -14,11 +14,10 @@ priority first. The faults that stopped the route are fixed, see
    and its next step, "make new adventure", has to be found in the save list.
 3. Atari ST and Amiga share one quicksave file. A save in the main dungeon
    replaces the prison save.
-4. A creature group that teleports to an occupied square waits before it is
-   rotated. MOVESENS.C F0262 rotates it first.
-5. Atari ST: F0436's palette fade on the victory page, see below.
-6. The failing real-media tests below. Decide for each one if the game or the
-   expectation is wrong.
+4. Atari ST: F0436's palette fade on the victory page, see below.
+5. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
+   TELEPORTPARTY script that puts the party on a creature. Only custom
+   dungeons can reach it.
 
 ## CSB Modern creature bodies
 
@@ -43,23 +42,12 @@ probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
 - Party death: compare the F0444 pages with an original or emulator capture.
   Amiga 3.3/3.5 has the restart box from `F1011` untested on original media.
 
-## CSB real-media tests that fail on main
+## CSB real-media tests that need missing media
 
-Run with original media on 2026-12-30, these fail both on 45220394 and on
-07e5a9c8. The causes are not diagnosed. Some expectations look outdated:
-several boot scripts expect `levelLoaded=0` during the title, and the Atari
-viewport moved from x 48 to x 0.
-
-- `csb_v1_atari_st_m12_m11_real_media_handoff` (22 checks),
-  `csb_v1_amiga31_m12_m11_real_media_handoff` and the 3.3 variant
-  (11 checks each, including the C411 entrance fade and the F0128 field).
-- `csb_v1_m11_prison_runtime_hud_pc34` and its V2.0 and V2.1 variants.
-- `csb_v1_atari_stx_native_cli_boot`, the other Atari archive and hard-disk
-  boot tests, and the Amiga menu boot tests, which stop at the entrance.
-- `csb_atari_live_resurrect_original_frame` and
-  `csb_atari_entrance_original_frame` against Hatari captures.
-
-The F31 archive tests need the 429 MB ZIP and have not been run here.
+`csb_v1_fmtowns_archive_launch_real` and its Japanese variant need the 429 MB
+FM Towns ZIP, and `return_to_menu_rescans_csb_atari_only_real_media` needs the
+Atari ST collection as 7z. They have not been run here. The other start, menu
+and picture tests pass with original media, see `DONE-csb.md`.
 
 ## CSB Modern carved stone
 
@@ -3516,8 +3504,8 @@ The Atari ST ANIM.C final-VBlank handoff enters the F0441/F0439 Prison
 entrance wait page. The renderer decodes GRAPHICS.DAT C004/C002/C003, draws
 F0797's C255/F0128 aperture, and maps Enter Dungeon to COMMAND.C G0445's C200
 rectangle. C004 decodes to 320x200 and both C002/C003 to 128x161 in the
-installed ST 2.x package. Resume remains unavailable without an admitted Atari
-save loader.
+installed ST 2.x package. C201 (Resume) loads the quicksave, see
+`DONE-csb.md`.
 
 `ENTRANCE.C:F0438/F0807` and `COORD.C` specify G2349=2 pixels per opening
 composition and wait two 50 Hz VBlanks before publishing each composite.

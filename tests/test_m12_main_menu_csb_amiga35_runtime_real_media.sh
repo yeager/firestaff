@@ -45,7 +45,7 @@ env -u FIRESTAFF_DATA -u FIRESTAFF_ORIGINALS_DIR -u FIRESTAFF_EXIT_AFTER_LAUNCH 
     HOME="$home" XDG_CONFIG_HOME="$home" APPDATA="$home" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$app" --debug --verbose --width 1920 --height 1080 --data-dir "$menu_data" \
-        --script 'wait-scan-complete,wait20,click:1190:262,wait20,click:934:405,wait20,click:1458:405,wait20,click:520:442,wait20,key:left,wait20,click:960:892,wait1200,enter' \
+        --script 'wait-scan-complete,wait20,click:996:262,wait20,click:934:405,wait20,click:1458:405,wait20,click:520:442,wait20,key:left,wait20,click:960:892,wait1200,enter' \
         --duration 45000 >"$log" 2>&1
 
 expected_source="$menu_data/csb/$(basename "$archive")::ChaosStrikesBack_Disk1of2 GameDisk_English.raw::Graphics.DAT"

@@ -78,17 +78,18 @@ static void test_f0245_generator_source_order(void)
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.dungeon_seed = 0xC5B10006u;
-    /* F0064 measures source distance from the party coordinates. Bind
-     * this one-square fixture's listener instead of init's unrelated5,5.
-     * The source party remains empty, so it cannot block generation. */
-    profile.party_x = profile.party_y = 0;
+    /* F0064 measures source distance from the party coordinates, so the
+     * listener stands next to the generator. MOVESENS.C F0267:831 compares
+     * coordinates only: even an empty party blocks its own square. */
+    profile.party_x = 1;
+    profile.party_y = 0;
 
     CHECK(tick_event(&profile, DM1_EVENT_CORRIDOR),
           "F0245 consumes a real-format C006 corridor event");
     if ((get_le16(raw, 70) & 0x007fu) != 0u ||
-        get_le16(raw, 66) != (unsigned short)(4u << 10) ||
+        get_le16(raw, 68) != (unsigned short)(4u << 10) ||
         profile.audio_runtime.lastPlayedSoundIndex != CSB_V1_SOUND_BUZZ ||
-        profile.audio_runtime.totalRequests != 1u ||
+        profile.audio_runtime.totalRequests != 2u ||
         profile.timeline_queue.eventCount != 2)
         printf("  DIAG: type=%u head=%04x groupNext=%04x sound=%d requests=%u events=%d tick=%u\n",
             get_le16(raw,70)&0x7fu,get_le16(raw,66),get_le16(raw,76),
@@ -96,10 +97,13 @@ static void test_f0245_generator_source_order(void)
             (unsigned)profile.audio_runtime.totalRequests,
             profile.timeline_queue.eventCount,(unsigned)profile.game_time);
     CHECK((get_le16(raw, 70) & 0x007fu) == 0u &&
-              get_le16(raw, 66) == (unsigned short)(4u << 10) &&
+              /* F0163 appends the group after the sensor. */
+              get_le16(raw, 66) == (unsigned short)(3u << 10) &&
+              get_le16(raw, 68) == (unsigned short)(4u << 10) &&
               profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
               profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ &&
-              profile.audio_runtime.totalRequests == 1u &&
+              /* F0185's own buzz, then the sensor's Audible flag. */
+              profile.audio_runtime.totalRequests == 2u &&
               profile.timeline_queue.eventCount == 2,
           "F0245 orders F0185 materialization, audible buzz, then C006/C65 lifecycle");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&

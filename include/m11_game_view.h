@@ -1930,6 +1930,9 @@ typedef struct M11_GameViewState {
     int csbFmtownsResumeDialogActive;
     /* F31 F0441: C436 waits 20 VBlanks before F0435, without F0438. */
     int csbFmtownsResumePending;
+    /* Atari ST/Amiga F0441: VBlanks left of F0022_MAIN_Delay(20) after
+     * the entrance's Resume button, before F0435 loads the saved game. */
+    int csbEntranceResumeDelay;
     uint8_t csbFmtownsDungeonPaletteRgb6[6][16][3];
     /* F31 G8183 dungeon registers belong to the game session. LIGHT3
      * omits register 0x17, so its value survives source palette changes. */

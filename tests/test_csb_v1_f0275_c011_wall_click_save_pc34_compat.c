@@ -118,6 +118,7 @@ static void make_fixture(CSB_V1_RuntimeProfile *profile,
     profile->dungeon_seed = 0xC5B11C01u;
     profile->party_state_valid = 1;
     profile->party_state.ChampionCount = 1;
+    profile->leader_index = 0; /* F0275 ignores wall clicks without a leader. */
     profile->party_state.Champions[0].CurrentHealth = 100;
     profile->party_state.LeaderHandThing = (unsigned short)(5u << 10);
     profile->csbwin_gameblock2_summary_valid = 1;
@@ -226,6 +227,7 @@ static void test_c017_preserves_head_sensor(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.dungeon_handle = &dungeon;
     profile.party_state_valid = 1;
+    profile.leader_index = 0; /* F0275 ignores wall clicks without a leader. */
     profile.party_state.LeaderHandThing = (unsigned short)(5u << 10);
     profile.csbwin_gameblock2_summary_valid = 1;
     profile.csbwin_object_in_hand = profile.party_state.LeaderHandThing;
@@ -283,6 +285,7 @@ static void test_later_c004_uses_hand_filled_by_storage_sensor(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.dungeon_handle = &dungeon;
     profile.party_state_valid = 1;
+    profile.leader_index = 0; /* F0275 ignores wall clicks without a leader. */
     profile.party_state.LeaderHandThing = 0xffffu;
     profile.csbwin_gameblock2_summary_valid = 1;
     profile.csbwin_object_in_hand = 0xffffu;

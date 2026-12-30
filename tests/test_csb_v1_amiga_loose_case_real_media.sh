@@ -39,7 +39,7 @@ run_cli() {
     HOME="$scratch/$label-home" FIRESTAFF_CONFIG_PATH="$scratch/$label-home/config.toml" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" --width 320 --height 200 --game csb --platform amiga \
         --data-dir "$scratch/media" --debug --boot-probe --boot-probe-frames 800 \
-        --script 'wait700,click:100:100,key:enter,up' --boot-probe-expect-runtime \
+        --script 'wait700,click:100:100,wait:60,key:enter,up' --boot-probe-expect-runtime \
         --boot-probe-expect-startup-active 0 --boot-probe-expect-level-loaded 1 \
         --boot-probe-expect-runtime-tick-min 1 > "$scratch/$label.log" 2>&1
 }
@@ -58,7 +58,7 @@ HOME="$scratch/menu-home" FIRESTAFF_CONFIG_PATH="$scratch/menu-home/config.toml"
 FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$scratch/menu.json" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" --menu --game csb --platform amiga \
     --data-dir "$scratch/media" --width 320 --height 200 \
-    --script 'enter,enter,enter,wait:1000,click:100:100,key:enter,up' --duration 30000 \
+    --script 'enter,enter,enter,wait:1000,click:100:100,wait:60,key:enter,up' --duration 30000 \
     > "$scratch/menu.log" 2>&1
 python3 - "$scratch/menu.json" <<'PY'
 import json, sys

@@ -48327,7 +48327,44 @@ static int m11_csb_load_save_path(M11_GameViewState *state, const char *path)
              (unsigned int)game_time,
              path);
     m11_csb_set_restart_save(state, path);
+    if (state->csbState.startup_entrance_active) {
+        /* ENTRANCE.C F0441 skips F0438's doors for a saved game, and
+         * GAMELOOP follows F0435 directly. */
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        state->csbEntranceResumeDelay = 0;
+        state->csbState.startup_entrance_opening_active = 0;
+        state->csbState.startup_entrance_opening_step = 0;
+        state->csbState.startup_entrance_opening_delay_ticks = 0;
+        state->csbState.startup_entrance_active = 0;
+        state->csbState.startup_entrance_dismissed = 1;
+        profile->runtime.state = CSB_STATE_GAME;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN)
+            state->csbAtariStRuntimeHandoffComplete = 1;
+    }
     return 1;
+}
+
+/* COMMAND.C G0445 maps the entrance's Resume button. F0441 plays C01, waits
+ * 20 VBlanks and calls F0435. Without a saved game the click does nothing:
+ * the original's prompt for a save disk has no counterpart here. */
+static M11_GameInputResult m11_csb_begin_entrance_resume(M11_GameViewState *state)
+{
+    char path[M11_GAME_VIEW_PATH_CAPACITY];
+    FILE *save;
+    if (!M11_GameView_GetQuickSavePath(state, path, sizeof(path)) ||
+        !(save = fopen(path, "rb"))) {
+        m11_set_status(state, "LOAD", "NO SAVED GAME");
+        return M11_GAME_INPUT_IGNORED;
+    }
+    fclose(save);
+    if (m11_csb_is_amiga_profile((const CSB_V1_BootProfile *)state->csbBootProfile))
+        m11_csb_emit_amiga_entrance_sound(state, CSB_V1_SOUND_SWITCH);
+    else
+        m11_audio_emit_source_sound_with_volume(
+            state, CSB_V1_SOUND_SWITCH, 127, M11_AUDIO_MARKER_NONE);
+    state->csbEntranceResumeDelay = 20;
+    return M11_GAME_INPUT_REDRAW;
 }
 
 int M11_GameView_QuickLoad(M11_GameViewState* state) {
@@ -49678,6 +49715,13 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 }
                 return M11_GAME_INPUT_REDRAW;
             }
+            if (state->csbEntranceResumeDelay > 0) {
+                /* A failed F0435 leaves the entrance waiting, as F0441's
+                 * loop in STARTUP2.C does. */
+                if (--state->csbEntranceResumeDelay == 0)
+                    (void)M11_GameView_QuickLoad(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
             if (state->csbState.startup_entrance_credits_active) {
                 if (state->csbAtariStCreditsKeyPending) {
                     state->csbAtariStCreditsKeyPending = 0;
@@ -49720,7 +49764,12 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                     state->csbState.startup_entrance_dismissed = 1;
                     /* ReDMCSB STARTUP2.C:1444-1451 enters F0435 after
                      * F0441 returns. The verified game-disk profile already
-                     * owns that dungeon; admit its first live F0128 frame. */
+                     * owns that dungeon; admit its first live F0128 frame.
+                     * Loading the prison resets the program state, so name
+                     * the game again. */
+                    if (state->csbBootProfile)
+                        ((CSB_V1_BootProfile *)state->csbBootProfile)
+                            ->runtime.state = CSB_STATE_GAME;
                     state->csbAtariStRuntimeHandoffComplete = 1;
                 }
             }
@@ -49762,6 +49811,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbEntranceResumeDelay > 0) {
+                if (--state->csbEntranceResumeDelay == 0)
+                    (void)M11_GameView_QuickLoad(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
             /* ReDMCSB ENTRANCE.C F0438 waits two VBlanks between each of
              * the 63 C002/C003 door composites on A31/A35. M11's native
              * scheduler is millisecond based, so carry the sub-frame debt
@@ -56475,7 +56529,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
-            if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE)
+            if (state->csbAtariStTitleEntranceFadePhase != M11_CSB_ST_FADE_NONE ||
+                state->csbEntranceResumeDelay > 0)
                 return M11_GAME_INPUT_IGNORED;
             if (m11_csb_atari_st_credits_entering(
                     state->csbEntranceCreditsFadePhase,
@@ -56546,6 +56601,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
             if (!state->csbState.startup_entrance_opening_active &&
+                state->csbEntranceResumeDelay == 0 &&
                 input == M12_MENU_INPUT_ACCEPT) {
                 /* COMMAND.C G2195 binds C200 to Return (0x4400) on
                  * A31/A35. Space has no entrance command. Native
@@ -60907,6 +60963,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 state->csbEntranceCreditsFadeStep = 0;
                 return M11_GAME_INPUT_REDRAW;
             }
+            if (state->csbEntranceResumeDelay > 0)
+                return M11_GAME_INPUT_IGNORED;
+            /* Item 561 binds C201, load a saved game, to 244..298/76..93. */
+            if (!state->csbState.startup_entrance_opening_active &&
+                (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+                x >= 244 && x <= 298 && y >= 76 && y <= 93)
+                return m11_csb_begin_entrance_resume(state);
             /* Atari GRAPHICS.DAT item 561 binds C202 to M567. */
             if (!state->csbState.startup_entrance_opening_active &&
                 (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
@@ -60920,9 +60983,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             if (!state->csbState.startup_entrance_opening_active &&
                 (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
                 x >= 244 && x <= 298 && y >= 45 && y <= 58) {
-                /* ReDMCSB COMMAND.C G0445 maps C200 to 244..298/45..58.
-                 * The Atari Resume row stays inert without an admitted
-                 * original MINI.DAT loader. */
+                /* ReDMCSB COMMAND.C G0445 maps C200 to 244..298/45..58. */
                 m11_audio_emit_source_sound_with_volume(
                     state, CSB_V1_SOUND_SWITCH, 127, M11_AUDIO_MARKER_NONE);
                 state->csbState.startup_entrance_opening_active = 1;
@@ -60952,14 +61013,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             state->csbState.startup_entrance_active) {
             CsbTouchClickZonePc34Compat entrance_zone;
             if (!state->csbState.startup_entrance_opening_active &&
+                state->csbEntranceResumeDelay == 0 &&
                 CSB_TOUCHCLICK_Compat_HitTestInView(
                     CSB_TOUCH_CLICK_VIEW_ENTRANCE_PC34_COMPAT, x, y,
                     (unsigned int)buttonMask, &entrance_zone)) {
                 /* ReDMCSB COMMAND.C G0445 / F0358 maps the native Amiga
-                 * C407 and C411 zones to C200 (Enter) and M567 (Credits).
-                 * C409 (Resume) is deliberately not treated as New Game:
-                 * F0441 reaches F0435 for it and needs an authenticated
-                 * original save corpus before it may mutate this runtime. */
+                 * C407, C409 and C411 zones to C200 (Enter), M566 (Resume)
+                 * and M567 (Credits). */
                 /* COMMAND.C G0445 includes C216/C434 for A35M
                  * (MEDIA731), unlike A31 and A35E. The original C696
                  * records C433/C434 define 50x15 at (243,110).
@@ -60973,6 +61033,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     state->csbEntranceCreditsFadeStep = 0;
                     return M11_GAME_INPUT_REDRAW;
                 }
+                if (entrance_zone.commandId == 202u)
+                    return m11_csb_begin_entrance_resume(state);
                 if (entrance_zone.commandId == 200u) {
                     /* ENTRANCE.C:932-935 (MEDIA746 A31/A35) starts C01
                      * through F0709 at G3077 {64,64} before its delay. */
@@ -61323,7 +61385,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return state->inventoryPanelActive
                     ? M11_GAME_INPUT_IGNORED : M11_GAME_INPUT_REDRAW;
             }
-            if (profile->runtime.leader_index >= 0)
+            /* GRAPHICS.DAT item 561, G0448: C083 covers 0..319/33..199, so
+             * the icon grid above it takes no right click. */
+            if (y >= 33 && profile->runtime.leader_index >= 0)
                 return m11_toggle_champion_inventory(state, profile->runtime.leader_index);
             return M11_GAME_INPUT_IGNORED;
         }

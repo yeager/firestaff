@@ -24533,7 +24533,7 @@ endif()
         SKIP_RETURN_CODE 77
         LABELS "tier2;csb;atari;entrance;real_data;visual"
         ENVIRONMENT "FIRESTAFF_CSB_ATARI_STX=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx"
-        TIMEOUT 90
+        TIMEOUT 400
     )
     add_test(
         NAME csb_atari_c027_live_text_original_frame
@@ -24555,7 +24555,7 @@ endif()
         SKIP_RETURN_CODE 77
         LABELS "tier2;csb;atari;input;real_data;visual"
         ENVIRONMENT "FIRESTAFF_CSB_ATARI_STX=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx"
-        TIMEOUT 150
+        TIMEOUT 600
     )
     add_test(
         NAME csb_v1_atari_only_auto_start

@@ -81,19 +81,29 @@ def main() -> int:
     # Hatari's original STX grab0008, grab0011 and grab0013 cover three
     # distinct C015 scroll surfaces after the second entrance step.
     # ReDMCSB TEXT.C F0045 waits on the 50 Hz interrupt while they move.
-    for duration, expected in (
-            (8230, EXPECTED_ENTRANCE_SCROLL_EARLY_SHA256),
-            (8300, EXPECTED_ENTRANCE_SCROLL_STAGE_SHA256),
-            (8370, EXPECTED_ENTRANCE_SCROLL_LATE_SHA256)):
-        scrolling_text = capture_live(
-            executable, media, scratch,
-            "wait-csb-entrance,click:753:153,wait-game-runtime,up,wait20,up,wait20",
-            duration=duration, required_state="party=9,2,0 dir=2 champions=0")
-        digest = region_sha256(scrolling_text, 0, 172, 320, 200)
-        if digest != expected:
-            raise AssertionError(
-                f"live entrance C015 scroll {duration} ms RGB hash "
-                f"{digest} != Hatari {expected}")
+    # The scroll runs on wall time and each surface lasts only a few frames,
+    # so the exact exit time that shows it depends on the host. Sample the
+    # scroll until all three have been seen.
+    wanted = {
+        EXPECTED_ENTRANCE_SCROLL_EARLY_SHA256: "early",
+        EXPECTED_ENTRANCE_SCROLL_STAGE_SHA256: "middle",
+        EXPECTED_ENTRANCE_SCROLL_LATE_SHA256: "late",
+    }
+    for duration in range(8130, 8700, 20):
+        try:
+            scrolling_text = capture_live(
+                executable, media, scratch,
+                "wait-csb-entrance,click:753:153,wait-game-runtime,up,wait20,up,wait20",
+                duration=duration, required_state="party=9,2,0 dir=2 champions=0")
+        except AssertionError:
+            continue  # The second step has not finished yet on this host.
+        wanted.pop(region_sha256(scrolling_text, 0, 172, 320, 200), None)
+        if not wanted:
+            break
+    if wanted:
+        raise AssertionError(
+            "live entrance C015 scroll never showed the Hatari surface(s): " +
+            ", ".join(wanted.values()))
     entrance_text = capture_live(
         executable, media, scratch,
         "wait-csb-entrance,click:753:153,wait-game-runtime,up,wait20,up,wait20",

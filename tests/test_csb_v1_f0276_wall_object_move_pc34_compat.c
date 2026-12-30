@@ -77,7 +77,9 @@ static void make_loaded_chain(CSB_V1_DungeonData *dungeon,
     put_le16(raw, 72, 0xfffeu);
     put_le16(raw, 74,
              (unsigned short)((sensor_data << 7) | (sensor_type & 0x7f)));
-    put_le16(raw, 76, (unsigned short)(DM1_EFFECT_SET << 3));
+    /* A one-tick Remote.Value keeps the F0268 event in the queue:
+     * F0261 runs an event without delay in the same tick. */
+    put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 7)));
     put_le16(raw, 78, sensor_target(0, 0, 3));
     put_le16(raw, 80, 0xfffeu);
     /* G0237[23+27=50] maps Arrow subtype27 to F0032 object Type51. */
@@ -163,7 +165,8 @@ int main(void)
           "C003 OnceOnly writes before its three-tick F0272/F0268 delay");
 
     make_loaded_chain(&dungeon, raw, 1, 1, 0);
-    put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 6)));
+    put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 6) |
+                                        (1u << 7)));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
@@ -189,7 +192,8 @@ int main(void)
     }
 
     make_loaded_chain(&dungeon, raw, 1, 1, 0);
-    put_le16(raw, 76, (unsigned short)((DM1_EFFECT_HOLD << 3) | (1u << 5)));
+    put_le16(raw, 76, (unsigned short)((DM1_EFFECT_HOLD << 3) | (1u << 5) |
+                                        (1u << 7)));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
@@ -200,7 +204,8 @@ int main(void)
           "C001 AddThing xor Revert maps HOLD arrival to F0268 CLEAR");
 
     make_loaded_chain(&dungeon, raw, 1, 2, 51);
-    put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 2)));
+    put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 2) |
+                                        (1u << 7)));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;

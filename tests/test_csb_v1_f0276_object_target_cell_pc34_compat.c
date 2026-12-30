@@ -79,7 +79,9 @@ int main(void)
     put_le16(raw, 72, 0xfffeu);
     put_le16(raw, 74,
              (unsigned short)((27u << 7) | DM1_SENSOR_FLOOR_OBJECT));
-    put_le16(raw, 76, (unsigned short)(DM1_EFFECT_SET << 3));
+    /* A one-tick Remote.Value keeps the F0268 event in the queue:
+     * F0261 runs an event without delay in the same tick. */
+    put_le16(raw, 76, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 7)));
     put_le16(raw, 78, sensor_target(0, 0, 3));
     put_le16(raw, 80, 0xfffeu);
     put_le16(raw, 82, 7u /* C05 weapon subtype maps to G0237 object type 27 */);

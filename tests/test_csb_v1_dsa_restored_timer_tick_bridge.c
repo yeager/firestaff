@@ -86,7 +86,8 @@ static void check_altar_bones_edition_ownership(void)
         event.c_effect = 1;
         check(dm1v1_event_add(&p.timeline_queue, &event) >= 0 &&
                   csb_v1_runtime_tick_v1(&p) == 1 &&
-                  raw[62] == 0xfe && raw[63] == 0xff &&
+                  /* F0164 releases the emptied square's first-Thing slot. */
+                  raw[62] == 0xff && raw[63] == 0xff && raw[80] == 0x20 &&
                   raw[100] == ((variants[i] == CSB_V1_VARIANT_ST20_EN ||
                                    variants[i] == CSB_V1_VARIANT_ST_F20E ||
                                    variants[i] == CSB_V1_VARIANT_ST_F20J) ? 0xfe : 0xff) &&
@@ -1573,20 +1574,25 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x80u,
           "restored terminal door timer closes its exact source byte-map door");
 
     raw[80] = 0x81u;
+    profile.csbwin_timers[0].function = 1u; /* released by the last expiry */
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x81u,
           "stale terminal door identity cannot fall through to generic animation");
 
     raw[80] = 0x82u; /* A later closing step would need source requeue. */
+    profile.csbwin_timers[0].function = 1u; /* released by the last expiry */
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x81u &&
               profile.csbwin_timers[0].time == profile.game_time &&
@@ -1609,6 +1615,7 @@ int main(void)
     profile.csbwin_timers[0].ubyte9 = 0u;
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
+    restore_single_timer_fixture(&profile);
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x81u &&
               profile.csbwin_timers[0].function == 1u &&

@@ -50,7 +50,7 @@ title_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
 }
 case "$title_output" in
     # TITLE.C F0437 reads C001 from the selected game disk.
-    *sourceId=csb*assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=csb-title-*startupAnimation=csb-title*titleReady=0*levelLoaded=0*) ;;
+    *sourceId=csb*assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=csb-title-*startupAnimation=csb-title*titleReady=0*levelLoaded=1*) ;;
     *)
         echo "FAIL: native CSB Atari ST media did not reach its source title"
         printf '%s\n' "$title_output" >&2
@@ -118,13 +118,13 @@ with open(screenshots[0], "rb") as image:
         b, g, r = rows[storage_y][offset:offset + 3]
         return (r, g, b)
 
-    # The Atari viewport is (48,33)..(271,168). This upper-left strip is
+    # The Atari viewport is (0,33)..(223,168). This upper-left strip is
     # outside both F0128 and the verified C232 HUD; it must be clear after
     # the title and entrance handoff.
     background = pixel(0, 0)
-    if any(pixel(x, y) != background for y in range(33) for x in range(48)):
+    if any(pixel(x, y) != background for y in range(33) for x in range(224, 320)):
         raise SystemExit("FAIL: Atari title pixels leaked outside the runtime viewport")
-    viewport_colors = {pixel(x, y) for y in range(33, 169) for x in range(48, 272)}
+    viewport_colors = {pixel(x, y) for y in range(33, 169) for x in range(224)}
     if len(viewport_colors) < 4:
         raise SystemExit("FAIL: Atari runtime viewport was not drawn in the screenshot")
 print("PASS: Atari handoff clears the retained title outside the original viewport")
@@ -374,6 +374,7 @@ PY
     # each source cooldown and require at least one damaging PUNCH against
     # the same authentic C04. At 960x600, the 320x200 source icon
     # C089 at (243,100) and action row C082 at (243,90) scale by 3.
+    # Strike back at once: left alone for 500 ticks the group kills champion 0.
     punch_retries=""
     for attempt in 1 2 3 4 5 6; do
         punch_retries="$punch_retries,wait:32,click:729:300,wait:32,click:729:270"
@@ -381,7 +382,7 @@ PY
     campaign_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --debug --width 960 --height 600 --game csb --platform atari-st \
         --data-dir "$archive_path" --boot-probe --boot-probe-frames 2 \
-        --script "$atari_two_champion_route,wait:32,strafe-left,wait:32,down,wait:32,down,wait:32,strafe-left,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-right,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,click:504:243,wait:64,up,wait:32,up,wait:32,strafe-right,click:729:300,wait:32,click:729:270,wait:32,wait:500$punch_retries" \
+        --script "$atari_two_champion_route,wait:32,strafe-left,wait:32,down,wait:32,down,wait:32,strafe-left,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-right,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,up,wait:32,up,wait:32,up,wait:32,click:504:243,wait:64,up,wait:32,up,wait:32,strafe-right,click:729:300,wait:32,click:729:270,wait:32$punch_retries" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$campaign_output" >&2

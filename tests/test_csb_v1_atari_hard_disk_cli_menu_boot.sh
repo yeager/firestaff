@@ -97,7 +97,7 @@ for required in \
     'variant=csb-st20-21-en' \
     'phase=csb-title-' \
     'startupAnimation=csb-title' \
-    'titleReady=0 levelLoaded=0'; do
+    'titleReady=0 levelLoaded=1'; do
     if ! grep -Fq "$required" "$direct_log"; then
         printf 'FAIL: authentic CSB Atari hard-disk CLI route is missing %s\n' \
             "$required" >&2

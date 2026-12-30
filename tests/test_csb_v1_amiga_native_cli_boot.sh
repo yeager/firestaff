@@ -148,7 +148,7 @@ case "$mode" in v1) expected_mode=0;; v21) expected_mode=2;; esac
 runtime_output="$(SDL_VIDEODRIVER=dummy "$firestaff_cli" \
     --presentation-mode "$mode" \
     --width 320 --height 200 --game csb --data-dir "$data_dir" --platform amiga --boot-probe \
-    --boot-probe-frames 800 --script 'wait700,click:100:100,key:enter,up' \
+    --boot-probe-frames 800 --script 'wait700,click:100:100,wait:60,key:enter,up' \
     --boot-probe-expect-runtime --boot-probe-expect-startup-active 0 \
     --boot-probe-expect-level-loaded 1 \
     --boot-probe-expect-runtime-tick-min 1 2>&1)" || {
@@ -191,7 +191,7 @@ probe_runtime_input() {
     expected_party="$2"
     input_output="$(SDL_VIDEODRIVER=dummy "$firestaff_cli" \
         --width 320 --height 200 --game csb --data-dir "$data_dir" --platform amiga --boot-probe \
-        --boot-probe-frames 800 --script "click:100:100,key:enter,$input" \
+        --boot-probe-frames 800 --script "click:100:100,wait:60,key:enter,$input" \
         --boot-probe-expect-runtime --boot-probe-expect-startup-active 0 \
         --boot-probe-expect-level-loaded 1 \
         --boot-probe-expect-runtime-tick-min 1 2>&1)" || {
@@ -241,7 +241,7 @@ menu_output="$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy "$firestaff_cli" \
     --width 320 --height 200 \
     --menu --game csb --data-dir "$data_dir" --platform amiga \
-    --script 'enter,enter,enter,wait:1000,click:100:100,key:enter,up' \
+    --script 'enter,enter,enter,wait:1000,click:100:100,wait:60,key:enter,up' \
     --duration 30000 2>&1)" || {
     printf '%s\n' "$menu_output" >&2
     exit 1
@@ -287,7 +287,7 @@ if [ -f "$auto_archive" ]; then
         SDL_VIDEODRIVER=dummy "$firestaff_cli" \
         --width 320 --height 200 --menu --game csb \
         --data-dir "$auto_archive" \
-        --script 'enter,enter,enter,wait:1000,click:100:100,key:enter,up' \
+        --script 'enter,enter,enter,wait:1000,click:100:100,wait:60,key:enter,up' \
         --duration 30000 2>&1)" || {
         printf '%s\n' "$auto_output" >&2
         exit 1

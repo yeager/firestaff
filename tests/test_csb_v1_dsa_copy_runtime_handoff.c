@@ -2921,8 +2921,10 @@ static void test_move_runtime_cell_owner(void)
               core.valid && core.requires_runtime_owner &&
               csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
                   &profile, &runner, &action, NULL, 0, NULL) == 1 &&
-              raw[66] == 0xfeu && raw[67] == 0xffu &&
-              raw[68] == 0x00u && raw[69] == 0xd4u,
+              /* F0164 closes the emptied source square's slot. */
+              raw[64] == 0x00u && raw[65] == 0x10u &&
+              raw[66] == 0x00u && raw[67] == 0xd4u &&
+              raw[68] == 0xffu && raw[69] == 0xffu,
           "STKOP_Move commits a loaded PC3.4 cell object with the requested position");
 }
 

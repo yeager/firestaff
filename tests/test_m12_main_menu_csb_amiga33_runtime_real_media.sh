@@ -39,7 +39,7 @@ mkdir -p "$home"
 # The only installed game media is the original A33 Amiga package. Let the
 # production no-game picker discover it, identify the shared 3.1/3.3
 # multilingual family, and complete the native language/startup handoff.
-navigation='wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,click:250:50,wait240,click:100:100,wait10,key:enter,up'
+navigation='wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,click:250:50,wait240,click:100:100,wait60,key:enter,up'
 env -u FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS \
     -u FIRESTAFF_ORIGINALS_DIR -u FIRESTAFF_EXIT_AFTER_LAUNCH \
     FIRESTAFF_DATA="$menu_data" \

@@ -78,11 +78,8 @@ int main(void)
               get_le16(raw, 68) == (unsigned short)(3u << 10) &&
               get_le16(raw, 72) == group_thing,
           "C04 is relinked after the loaded C007 sensor prefix");
-    CHECK(profile.timeline_queue.eventCount == 1 &&
-              profile.timeline_queue.events[0].type == DM1_EVENT_FAKEWALL &&
-              profile.timeline_queue.events[0].b_mapX == 2 &&
-              profile.timeline_queue.events[0].b_mapY == 0 &&
-              profile.timeline_queue.events[0].c_effect == DM1_EFFECT_SET,
-          "C007 group addition publishes the ReDMCSB F0272/F0268 event");
+    /* F0261 drains the undelayed F0268 event in the same tick. */
+    CHECK(profile.timeline_queue.eventCount == 0 && (raw[6] & 0x04u) != 0u,
+          "C007 group addition opens the F0272/F0268 target in the same tick");
     return failed ? 1 : 0;
 }

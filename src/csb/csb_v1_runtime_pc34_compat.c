@@ -8717,6 +8717,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         int square_type;
         int scope = 0;
         int self_target = 0;
+        int target_occupied = 0;
         int thing_type = -1;
         int thing_size = 0;
         int creature_type;
@@ -8919,21 +8920,12 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 !door || type != THING_TYPE_DOOR || size < 4 ||
                 csb_v1_runtime_read_u16(door) != THING_ENDOFLIST) break;
         }
-        if (!self_target && csb_v1_runtime_group_destination_has_party_or_group(
+        target_occupied = !self_target &&
+            csb_v1_runtime_group_destination_has_party_or_group(
                 profile,
                 teleporter.target_map_index,
                 teleporter.target_map_x,
-                teleporter.target_map_y)) {
-            csb_v1_runtime_schedule_move_group_event(
-                profile,
-                group_thing,
-                teleporter.target_map_index,
-                teleporter.target_map_x,
-                teleporter.target_map_y,
-                teleporter.audible);
-            if (out_move_deferred) *out_move_deferred = 1;
-            break;
-        }
+                teleporter.target_map_y);
         group_record = csb_v1_runtime_mutable_thing_record(
             dungeon,
             group_thing,
@@ -9046,7 +9038,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 break;
             }
         }
-        if (!self_target && !csb_v1_runtime_move_group_thing_to_square(
+        if (!self_target && !target_occupied && !csb_v1_runtime_move_group_thing_to_square(
                 profile, dungeon,
                 group_thing,
                 current_map_index,
@@ -9078,6 +9070,20 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
         flags = (uint16_t)((flags & ~(uint16_t)(0x03u << 8)) |
                            (uint16_t)((result.directions_packed & 0x03u) << 8));
         csb_v1_runtime_write_u16(group_record + 14, flags);
+        if (target_occupied) {
+            /* MOVESENS.C F0267:524 rotates through F0262 before :843-858
+             * finds the party or another group on the target. The waiting
+             * C60/C61 only places the group, so rotate it here, once. */
+            csb_v1_runtime_schedule_move_group_event(
+                profile,
+                group_thing,
+                teleporter.target_map_index,
+                teleporter.target_map_x,
+                teleporter.target_map_y,
+                teleporter.audible);
+            if (out_move_deferred) *out_move_deferred = 1;
+            break;
+        }
         if (self_target) break;
         *inout_map_index = teleporter.target_map_index;
         *inout_map_x = teleporter.target_map_x;
@@ -21352,16 +21358,15 @@ int csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
         csb_v1_runtime_object_modifiers_pc34(profile, c, slot, item, factor);
         c->Load = (uint16_t)(c->Load + factor * weight);
         c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
-        /* CHAMPION.C F0300 marks PANEL on action-hand chest/scroll
-         * removal for any champion. F0301 requires G0423's selected
-         * champion for the corresponding addition. VIEWPORT remains
-         * selected-only in both functions. */
-        if (profile->csbwin_inventory_champion_ordinal == champion_index + 1)
+        /* CHAMPION.C F0300:538-575 and F0301:636-638 mark VIEWPORT, and
+         * PANEL for an action-hand chest or scroll, only while G0423
+         * selects this champion's inventory. */
+        if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
             c->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
-        if (slot == CSB_V1_SLOT_ACTION_HAND &&
-            (icon == 144 || (icon >= 30 && icon <= 31)) &&
-            (!pass || profile->csbwin_inventory_champion_ordinal == champion_index + 1))
-            c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+            if (slot == CSB_V1_SLOT_ACTION_HAND &&
+                (icon == 144 || (icon >= 30 && icon <= 31)))
+                c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+        }
         if (slot == CSB_V1_SLOT_ACTION_HAND) {
             c->Attributes |= 0x8000u;
             /* CHAMPION.C F0300/F0301 call F0388 when the changed
@@ -24591,12 +24596,13 @@ static void csb_v1_runtime_finish_throw_f0300_pc34(
      * selected-inventory redraw flags also apply to throws. The cursor
      * route uses a temporary slot and never calls this helper. */
     champion->Attributes |= 0x8000u; /* MASK0x8000_ACTION_HAND */
-    if (profile->csbwin_inventory_champion_ordinal == champion_index + 1)
+    if (profile->csbwin_inventory_champion_ordinal == champion_index + 1) {
         champion->Attributes |= 0x4000u; /* MASK0x4000_VIEWPORT */
-    /* F0300 marks PANEL for an action-hand chest or scroll even when
-     * another champion owns the inventory viewport. */
-    if (icon == 144 || (icon >= 30 && icon <= 31))
-        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+        /* CHAMPION.C F0300:557-575 marks PANEL for an action-hand chest or
+         * scroll only when this champion's inventory is open. */
+        if (icon == 144 || (icon >= 30 && icon <= 31))
+            champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_PANEL;
+    }
     if (profile->acting_champion_ordinal == champion_index + 1) {
         profile->acting_champion_ordinal = 0;
         profile->f0388_clear_acting_pending = 1;

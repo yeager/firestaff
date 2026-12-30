@@ -70,6 +70,13 @@
 #define TEST_MKDIR(path) _mkdir(path)
 #define TEST_PATH_SEP "\\"
 #define TEST_GETPID() _getpid()
+static int launcher_test_setenv(const char *name, const char *value, int overwrite)
+{
+    (void)overwrite;
+    return _putenv_s(name, value);
+}
+#define setenv launcher_test_setenv
+#define unsetenv(name) (void)_putenv_s((name), "")
 #else
 #include <sys/stat.h>
 #include <unistd.h>
@@ -2154,6 +2161,9 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                     !view->csbState.startup_entrance_opening_active &&
                     !view->csbState.startup_entrance_credits_active,
                 "Amiga C409 Resume stays closed without an authenticated save");
+    /* F0439 ignores the mouse until the entrance has faded in. */
+    for (int tick = 0; tick < 30; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
     expect_true(M11_GameView_HandlePointerButton(
                     view, 250, 190, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW &&
@@ -2301,6 +2311,12 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
         expect_true(mismatches == 0,
                     "Amiga F0438 first composite uses native two-pixel shift and source coordinates");
     }
+    /* The first composite above and its C03 cue share VBlank 0. */
+    expect_true(view->audioState.csbAmigaRuntimeSoundAccepted &&
+                    view->audioState.csbAmigaRuntimeSoundPeriod == 79 &&
+                    view->audioState.csbAmigaRuntimeSoundHash != 0u &&
+                    view->audioState.csbAmigaRuntimeSoundSourceVolume == 64,
+                "Amiga F0438 plays authenticated C03 with the first door step");
     view->audioState.csbAmigaRuntimeSoundAccepted = 0;
     while (view->csbState.startup_entrance_active && ticks++ < 128) {
         (void)M11_GameView_AdvanceIdleTick(view);
@@ -2325,14 +2341,14 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                             mismatches == 0,
                         "Amiga F0438 clips each native door independently late in opening");
         }
-        if (ticks == 1 || ticks == 41) {
+        if (ticks == 40) {
             expect_true(view->audioState.csbAmigaRuntimeSoundAccepted &&
                             view->audioState.csbAmigaRuntimeSoundPeriod == 79 &&
                             view->audioState.csbAmigaRuntimeSoundHash != 0u &&
                             view->audioState.csbAmigaRuntimeSoundSourceVolume == 64,
-                        "Amiga F0438 plays authenticated C03 at 0 and 40 VBlanks");
+                        "Amiga F0438 repeats authenticated C03 after 40 VBlanks");
             view->audioState.csbAmigaRuntimeSoundAccepted = 0;
-        } else if (ticks == 40) {
+        } else if (ticks == 39) {
             expect_true(!view->audioState.csbAmigaRuntimeSoundAccepted,
                         "Amiga F0438 does not repeat C03 before 40 VBlanks");
         }
@@ -3141,6 +3157,15 @@ static void expect_amiga_f0104_original_pit_material(
                                 csb_v1_dungeon_get_square_type(
                                     dungeon, level, left_wall_x,
                                     left_wall_y) == 0) continue;
+                            /* So can the D2 wall in front of an outermost cell. */
+                            if ((side == 2 || side == -2) &&
+                                (csb_v1_dungeon_f0150_get_relative_location_pc34(
+                                     direction, depth - 1, side / 2,
+                                     view_x, view_y,
+                                     &left_wall_x, &left_wall_y) != 0 ||
+                                 csb_v1_dungeon_get_square_type(
+                                     dungeon, level, left_wall_x,
+                                     left_wall_y) != 1)) continue;
                             target_level = level;
                             party_x = view_x;
                             party_y = view_y;
@@ -3865,9 +3890,11 @@ static void expect_amiga_inventory_pointer_transactions(M11_GameViewState *view)
         }
         if (!native_hit) {
             int before_music = M11_GameView_GetMusicEnabled(view);
-            view->inventoryPanelActive = 1;
             view->candidateMirrorPanelActive = 0;
             view->candidateMirrorRenameActive = 0;
+            if (!view->inventoryPanelActive)
+                (void)M11_GameView_HandlePointerButton(
+                    view, 43, 10, DM1_V1_MOUSE_MASK_LEFT_PC34);
             M11_GameInputResult result = M11_GameView_HandlePointerButton(
                 view, 169, 36, DM1_V1_MOUSE_MASK_LEFT_PC34);
             expect_true(result == M11_GAME_INPUT_IGNORED &&
@@ -4702,25 +4729,34 @@ static void expect_atari_first_mirror_from_fresh_start(
                         view->world.party.activeChampionIndex == 0 &&
                         profile->runtime.party_state.LeaderIndex == 0,
                     "Atari F2 selects second inventory while first remains leader");
-        /* COMMAND.C G0447/G0448 omit secondary entries for S20/S21.
-         * G0449 C011 closes C017 anywhere on the screen. */
+        /* GRAPHICS.DAT item 561 of ST 2.0/2.1 holds these secondary entries:
+         * G0447 C007..C010 at y=0..28 up to x=273, G0448 C083 at
+         * 0..319/33..199 and G0449 C011 over the whole screen. */
         expect_true(M11_GameView_HandlePointerButton(
                         view, 100, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                         M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
                     "Atari right-click closes the selected inventory");
         expect_true(M11_GameView_HandlePointerButton(
-                        view, 100, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
-                        M11_GAME_INPUT_IGNORED && !view->inventoryPanelActive &&
-                        profile->runtime.party_state.LeaderIndex == 0,
-                    "Atari movement status has no right-click command");
-        expect_true(M11_GameView_HandlePointerButton(
                         view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                         M11_GAME_INPUT_IGNORED && !view->inventoryPanelActive,
                     "Atari movement icon grid ignores right-click");
         expect_true(M11_GameView_HandlePointerButton(
+                        view, 100, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_REDRAW && view->inventoryPanelActive &&
+                        view->dm1InventoryChampionOrdinal == 2 &&
+                        profile->runtime.party_state.LeaderIndex == 0,
+                    "Atari right-click C008 opens the second inventory");
+        expect_true(M11_GameView_HandlePointerButton(
                         view, 100, 80, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
-                        M11_GAME_INPUT_IGNORED && !view->inventoryPanelActive,
-                    "Atari movement viewport ignores right-click");
+                        M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive &&
+                        M11_GameView_HandlePointerButton(
+                            view, 100, 80, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_REDRAW && view->inventoryPanelActive &&
+                        view->dm1InventoryChampionOrdinal == 1 &&
+                        M11_GameView_HandlePointerButton(
+                            view, 100, 80, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                        M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
+                    "Atari right-click C083 toggles the leader's inventory");
         (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_CHAMPION_2_INVENTORY);
         expect_true(M11_GameView_HandlePointerButton(
                         view, 310, 12, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
@@ -5009,8 +5045,8 @@ static void expect_native_live_mirror_and_command_handoff(
                             view, 43, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                         M11_GAME_INPUT_REDRAW && !view->inventoryPanelActive,
                     "Amiga C007 bar opens and closes C017 through native G0447 geometry");
-        /* COMMAND.C G0447's A31/A35 C125 literal is x=274..299/y=0..13,
-         * not the PC34 C113 zone. Exercise its real F0070 durable
+        /* C696 C113/C115 of the A31M/A35 media are 19x14 cells at x=281 and
+         * x=301, not the PC34 C113 zone. Exercise its real F0070 durable
          * GAMEBLOCK transaction on this source-loaded native profile. */
         profile->runtime.party_state.PartyDirection = 0;
         profile->runtime.party_state.Champions[0].Cell = 0;
@@ -5018,7 +5054,7 @@ static void expect_native_live_mirror_and_command_handoff(
         profile->runtime.party_state.Champions[0].Attributes = 0;
         view->csbAmigaHeldChampionIconOrdinal = 0;
         expect_true(M11_GameView_HandlePointerButton(
-                        view, 280, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        view, 290, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                         M11_GAME_INPUT_REDRAW &&
                         view->csbAmigaHeldChampionIconOrdinal == 1 &&
                         profile->runtime.party_state.Champions[0].Cell == 0,
@@ -6958,6 +6994,7 @@ static void expect_atari_mini_random_wall_ornament(
                 "Atari original MINI F0172 ordinal zero clears the random alcove");
 }
 
+extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
 static void expect_atari_mini_object_view(
     M11_GameViewState *view, const char *data_dir, const char *label,
     int level, int map_x, int map_y, int party_x, int party_y,
@@ -7075,9 +7112,13 @@ static void expect_atari_mini_object_view(
             }
         }
         memset(with_object, 0, sizeof(with_object));
-        if (source_contract)
+        if (source_contract) {
+            /* The receipt belongs to the source frame; a host repaint of
+             * the cached page clears it. */
+            M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
             M11_GameView_Draw(view, with_object, 320, 200);
-        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+        }
         source_contract = receipt.valid && receipt.floorItemLane &&
             receipt.graphicsId == graphic_id &&
             receipt.assetWidth == native->width &&
@@ -7147,7 +7188,7 @@ static void expect_atari_mini_object_view(
                         (unsigned int)(y - top) * ystep) >> 16;
                     for (int x = left; x <= right; ++x) {
                         int native_x = source_x + x - left;
-                        const unsigned int screen_x = (unsigned int)(48 + x);
+                        const unsigned int screen_x = (unsigned int)x;
                         const unsigned int screen_y = (unsigned int)(33 + y);
                         unsigned int sx;
                         uint8_t color;
@@ -7171,11 +7212,14 @@ static void expect_atari_mini_object_view(
         if (source_contract && csb_dungeon_move_thing_default(
                 thing_id, map_x, map_y, -1, -1) == 0) {
             memset(without_object, 0, sizeof(without_object));
+            M11_GameView_TestPrepareCsbAtariSourceFrame(view);
             M11_GameView_Draw(view, without_object, 320, 200);
             for (int y = 0; y < receipt.destinationH; ++y)
                 for (int x = 0; x < receipt.destinationW; ++x) {
+                    /* The receipt names the working page, whose viewport
+                     * starts at x=48; the screen has it at x=0. */
                     const size_t pixel = (size_t)(receipt.destinationY + y) *
-                        320u + (size_t)(receipt.destinationX + x);
+                        320u + (size_t)(receipt.destinationX - 48 + x);
                     if (with_object[pixel] != without_object[pixel])
                         ++changed_pixels;
                 }
@@ -7202,7 +7246,6 @@ static void expect_atari_mini_object_view(
  * Atari MINI dungeon and GRAPHICS.DAT. Select an original corridor with
  * three adjacent corridor squares. Change only its square byte, preserving
  * the original Thing chain. */
-extern void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *);
 extern int M11_GameView_TestPresentCsbAtariCachedViewport(
     M11_GameViewState *, unsigned char *);
 
@@ -7481,7 +7524,7 @@ static void expect_atari_mini_teleporter_field(
         if (cached && memcmp(cached, view->csbAtariStSourceViewport,
                              sizeof(view->csbAtariStSourceViewport))) retained = 0;
         for (int y = 33; y < 169; ++y)
-            for (int x = 48; x < 272; ++x) {
+            for (int x = 0; x < 224; ++x) {
                 if ((layout_valid &&
                      ((x >= layout.magic_box.x1 && x <= layout.magic_box.x2 &&
                        y >= layout.magic_box.y1 && y <= layout.magic_box.y2) ||
@@ -7489,7 +7532,7 @@ static void expect_atari_mini_teleporter_field(
                        y >= layout.movement_box.y1 && y <= layout.movement_box.y2))) ||
                     (y >= 77 && y <= 121 && x >= 224) ||
                     (y >= 98 && y < 98 + M11_FONT_CHAR_VISIBLE_H &&
-                     x >= 141 && x < 141 + 7 * 6)) continue;
+                     x >= 93 && x < 93 + 7 * 6)) continue;
                 if (repaint[y * 320 + x] != 0u) cleared = 0;
             }
         if (!view->originalFontAvailable) wake = 0;
@@ -7499,7 +7542,7 @@ static void expect_atari_mini_teleporter_field(
                     unsigned char expected = M11_Font_GetPixel(&view->originalFont,
                         (unsigned char)label[c] * M11_FONT_CHAR_CELL_WIDTH +
                         M11_FONT_X_OFFSET + col, row) ? 4u : 0u;
-                    if (repaint[(98 + row) * 320 + 141 + c * 6 + col] != expected) wake = 0;
+                    if (repaint[(98 + row) * 320 + 93 + c * 6 + col] != expected) wake = 0;
                 }
         expect_true(profile->runtime.csbwin_random_seed == frame_seed && retained,
                     "Atari resting retains the source cache without RNG");
@@ -7530,7 +7573,7 @@ static void expect_atari_mini_teleporter_field(
     profile->runtime.csbwin_random_seed_valid = old_seed_valid;
     view->csbAtariStSourceViewportValid = 0;
     for (int y = 33 + 25; y <= 33 + 75; ++y)
-        for (int x = 48 + 74; x <= 48 + 149; ++x)
+        for (int x = 74; x <= 149; ++x)
             changed += visible[y * 320 + x] != invisible[y * 320 + x];
     dungeon->raw_data[offset] = original;
     profile->runtime.dungeon_handle = old_dungeon;
@@ -7898,7 +7941,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
             memset(d2_without, 0, sizeof(d2_without));
             M11_GameView_Draw(view, d2_without, 320, 200);
             for (int row = 33; row < 169; ++row)
-                for (int col = 48; col < 272; ++col)
+                for (int col = 0; col < 224; ++col)
                     if (d2_with[row * 320 + col] !=
                         d2_without[row * 320 + col]) ++d2_changed;
             profile->runtime.party_x = 15;
@@ -8091,7 +8134,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
             alcove_receipt.destinationX >= 0 && alcove_receipt.destinationY >= 0 &&
             alcove_receipt.destinationX + alcove_receipt.destinationW <= 224 &&
             alcove_receipt.destinationY + alcove_receipt.destinationH <= 136 &&
-            alcove_receipt.destinationX + 48 + alcove_receipt.destinationW <= 320 &&
+            alcove_receipt.destinationX + alcove_receipt.destinationW <= 320 &&
             alcove_receipt.destinationY + 33 + alcove_receipt.destinationH <= 200) {
             csb_v1_dungeon_set_current(candidate);
             csb_v1_dungeon_set_current_level(7);
@@ -8110,7 +8153,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                 for (x = 0; x < alcove_receipt.destinationW; ++x) {
                     const size_t index =
                         (size_t)(alcove_receipt.destinationY + 33 + y) * 320u +
-                        (size_t)(alcove_receipt.destinationX + 48 + x);
+                        (size_t)(alcove_receipt.destinationX + x);
                     if (alcove_with[index] != alcove_without[index]) ++changed;
                 }
             }
@@ -8227,7 +8270,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                             (unsigned int)(y - top) * ystep) >> 16;
                         for (int x = left; x <= right; ++x) {
                             int native_x = source_x + x - left;
-                            const unsigned int screen_x = (unsigned int)(48 + x);
+                            const unsigned int screen_x = (unsigned int)x;
                             const unsigned int screen_y = (unsigned int)(33 + y);
                             unsigned int sx;
                             uint8_t color;
@@ -8812,7 +8855,8 @@ static void expect_atari_native_inventory_borders(M11_GameViewState *view)
             int wounded = which == 0 ? scenario != 0 : scenario == 2;
             const M11_AssetSlot *asset = M11_AssetLoader_Load(
                 &view->assetLoader, wounded ? 34u : 33u);
-            int x = which == 0 ? 103 : 59;
+            /* Item 561 boxes: mouth 56..71, eye 12..27; border one outside. */
+            int x = which == 0 ? 55 : 11;
             if (!asset || !asset->loaded || !asset->pixels ||
                 asset->width != 32 || asset->height != 18) {
                 ++mismatches;
@@ -8907,9 +8951,10 @@ static void expect_atari_native_idle_action_area(M11_GameViewState *view)
                 M11_GameView_Draw(view, frame, 320, 200);
                 for (int y = 86; y <= 120; ++y)
                     for (int x = 233; x <= 252; ++x) {
-                        /* F0456 hatches the whole action area during rest,
-                         * after the individual F0386 cells. */
-                        int hatch = mode == 2 ? (((x ^ y) & 1) == 0) : ((x ^ y) & 1);
+                        /* F0456 hatches the whole action area again during
+                         * rest. VIDEO.S F135 takes its phase from the
+                         * screen row, so both passes hit the same pixels. */
+                        int hatch = (x ^ y) & 1;
                         unsigned char expected = hatch ?
                             0 : idle[y * 320 + x];
                         bad += frame[y * 320 + x] != expected;
@@ -9029,6 +9074,10 @@ static void expect_atari_native_acting_status_hand(M11_GameViewState *view)
         free(frame);
         return;
     }
+    /* CHAMDRAW.C F0291:558-559: the 18x18 frame starts one pixel up and left
+     * of the 16x16 slot box. */
+    --rect.x;
+    --rect.y;
     saved = profile->runtime.party_state.Champions[0];
     old_acting = profile->runtime.acting_champion_ordinal;
     old_acting_view = view->actingChampionOrdinal;
@@ -10331,10 +10380,12 @@ static void expect_atari_native_door_ornament(M11_GameViewState *view)
     profile->runtime.party_y = 3;
     profile->runtime.party_dir = 0;
     memset(with_ornament, 0, sizeof(with_ornament));
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
     M11_GameView_Draw(view, with_ornament, 320, 200);
     original_byte = record[2];
     ((uint8_t *)record)[2] = (uint8_t)(original_byte & ~0x1eu);
     memset(without_ornament, 0, sizeof(without_ornament));
+    M11_GameView_TestPrepareCsbAtariSourceFrame(view);
     M11_GameView_Draw(view, without_ornament, 320, 200);
     ((uint8_t *)record)[2] = original_byte;
     /* F0111 flips the ornamented animated panel first, then applies C16
@@ -10348,7 +10399,8 @@ static void expect_atari_native_door_ornament(M11_GameViewState *view)
         int old_seed_valid = profile->runtime.csbwin_random_seed_valid;
         unsigned old_eye = profile->runtime.party_state.Event73CountThievesEye;
         uint8_t eye_pixels[96u * 88u];
-        unsigned tested = 0u, mismatches = 0u;
+        unsigned tested = 0u, mismatches = 0u, door_pixels = 0u;
+        static unsigned char open_frame[320 * 200];
         int ready = eye && eye->pixels && eye->width == 96u && eye->height == 88u &&
             csb_v1_csbwin_viewport_layout_022e_read_graphics_dat(
                 profile->graphics_path, &layout) &&
@@ -10356,7 +10408,8 @@ static void expect_atari_native_door_ornament(M11_GameViewState *view)
                 &layout, CSB_V1_CSBWIN_DOOR_PANEL_F1, 4u, 1,
                 &projection, &unused) && projection &&
             projection->x2 - projection->x1 + 1 == 96 &&
-            projection->y2 - projection->y1 + 1 == 88 &&
+            /* DATA.C D1C door frame shows 86 of the bitmap's 88 rows. */
+            projection->y2 - projection->y1 + 1 == 86 &&
             projection->source_x == 0u && projection->source_y == 0u;
         expect_true(ready, "Atari native D1C eye has source geometry");
         if (ready) {
@@ -10364,23 +10417,35 @@ static void expect_atari_native_door_ornament(M11_GameViewState *view)
             memcpy(eye_pixels, eye->pixels, sizeof(eye_pixels));
             profile->runtime.party_state.Event73CountThievesEye = 1u;
             profile->runtime.csbwin_random_seed_valid = 1;
+            /* G0302 is a mask: C09 keeps the door, C10 cuts a hole
+             * (DUNVIEW.C F0109/F0111). Behind the hole stands whatever an
+             * open door shows. */
+            dungeon->raw_data[square_offset] = (uint8_t)(original_square & ~7u);
+            M11_GameView_TestPrepareCsbAtariSourceFrame(view);
+            memset(open_frame, 0, sizeof(open_frame));
+            M11_GameView_Draw(view, open_frame, 320, 200);
+            dungeon->raw_data[square_offset] =
+                (uint8_t)((original_square & ~7u) | 4u);
             for (unsigned seed = 0u; seed < 8u; ++seed) {
                 profile->runtime.csbwin_random_seed = seed;
                 memset(with_ornament, 0, sizeof(with_ornament));
+                M11_GameView_TestPrepareCsbAtariSourceFrame(view);
                 M11_GameView_Draw(view, with_ornament, 320, 200);
-                for (unsigned y = 0u; y < 88u; ++y) {
+                for (unsigned y = 0u; y < 86u; ++y) {
                     for (unsigned x = 0u; x < 96u; ++x) {
-                        uint8_t color = eye_pixels[y * 96u + x];
-                        if (color == 9u || color == 10u) continue;
-                        ++tested;
-                        if (with_ornament[(33u + projection->y1 + y) * 320u +
-                                          48u + projection->x1 + x] != color)
+                        const size_t at = (33u + projection->y1 + y) * 320u +
+                            projection->x1 + x;
+                        const int hole = eye_pixels[y * 96u + x] == 10u;
+                        tested += hole;
+                        if (hole && with_ornament[at] != open_frame[at])
                             ++mismatches;
+                        if (!hole && with_ornament[at] != open_frame[at])
+                            ++door_pixels;
                     }
                 }
             }
-            expect_true(tested > 0u && mismatches == 0u,
-                        "Atari F0111 applies the D1C eye after animated flips");
+            expect_true(tested > 0u && door_pixels > 0u && mismatches == 0u,
+                        "Atari F0111 cuts the D1C eye hole after animated flips");
         }
         profile->runtime.csbwin_random_seed = old_seed;
         profile->runtime.csbwin_random_seed_valid = old_seed_valid;
@@ -10388,7 +10453,7 @@ static void expect_atari_native_door_ornament(M11_GameViewState *view)
     }
     dungeon->raw_data[square_offset] = original_square;
     for (int y = 33; y < 169; ++y)
-        for (int x = 48; x < 272; ++x)
+        for (int x = 0; x < 224; ++x)
             if (with_ornament[y * 320 + x] != without_ornament[y * 320 + x])
                 ++changed;
     expect_true(changed > 0u, "Atari original F0109 door ornament reaches the live viewport");
@@ -10397,6 +10462,49 @@ static void expect_atari_native_door_ornament(M11_GameViewState *view)
     profile->runtime.party_y = old_y;
     profile->runtime.party_dir = old_dir;
     view->inventoryPanelActive = old_inventory;
+}
+
+/* GRAPHICS.DAT item 561 binds C201 to 244..298/76..93. STARTUP2.C F0441 plays
+ * C01, waits 20 VBlanks, skips the doors and lets F0435 load the game. */
+static void expect_atari_entrance_resume(M11_GameViewState *view)
+{
+    static const char save_path[] = "csb-st-entrance-resume-test.sav";
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    int saved_x, saved_y, ticks;
+
+    setenv("FIRESTAFF_QUICKSAVE_PATH", save_path, 1);
+    saved_x = profile->runtime.party_x;
+    saved_y = profile->runtime.party_y;
+    if (!M11_GameView_QuickSave(view)) {
+        expect_true(0, "Atari entrance resume fixture writes a saved game");
+    } else {
+        view->csbState.startup_entrance_active = 1;
+        view->csbState.startup_entrance_dismissed = 0;
+        profile->runtime.party_x = saved_x + 1;
+        profile->runtime.party_y = saved_y + 1;
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 270, 83, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        M11_GAME_INPUT_REDRAW &&
+                        view->csbEntranceResumeDelay == 20 &&
+                        !view->csbState.startup_entrance_opening_active,
+                    "Atari Resume starts F0022's delay without opening the doors");
+        expect_true(M11_GameView_HandlePointerButton(
+                        view, 270, 51, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        M11_GAME_INPUT_IGNORED,
+                    "Atari entrance takes no second command after Resume");
+        for (ticks = 0; ticks < 19; ++ticks)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        expect_true(view->csbState.startup_entrance_active,
+                    "Atari entrance waits 20 VBlanks before F0435");
+        (void)M11_GameView_AdvanceIdleTick(view);
+        expect_true(!view->csbState.startup_entrance_active &&
+                        view->csbState.startup_entrance_dismissed &&
+                        profile->runtime.party_x == saved_x &&
+                        profile->runtime.party_y == saved_y,
+                    "Atari Resume returns the party to the saved square");
+    }
+    remove(save_path);
+    unsetenv("FIRESTAFF_QUICKSAVE_PATH");
 }
 
 static void run_real_atari_st_launcher_handoffs_if_available(void) {
@@ -10674,14 +10782,15 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             const M11_AssetSlot *right =
                 M11_AssetLoader_Load(&view.assetLoader, 3u);
             /* DATA.C G0007/G0008 start at 0..100 and 109..231.
-             * ENTRANCE.C pre-shifts C002 by four pixels in bitmap [1]
+             * STARTND2.C pre-shifts C002 by four pixels in bitmap [1]
              * and places C003 at x=4 in bitmap [5]. F0438 reads [1]
-             * at x=0 and [5] at x=4 on its first iteration. */
+             * at x=0 and [5] at x=4 on its first iteration, and moves G0008
+             * only after that blit: C003 pixel 0 lands on x=109. */
             expect_true(frame_matches_asset_slot_rect(
                             framebuffer, left, 4, 0, 0, 30, 97, 161),
                         "Atari ST F0438 first step blits C002's source-owned crop");
             expect_true(frame_matches_asset_slot_rect(
-                            framebuffer, right, 0, 0, 113, 30, 119, 161),
+                            framebuffer, right, 0, 0, 109, 30, 123, 161),
                         "Atari ST F0438 first step shifts and crops C003 at G0008");
         }
         for (tick = 0; tick < 130; ++tick) {
@@ -10697,7 +10806,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         runtime_hud_pixels_visible =
             count_nonzero_pixels(framebuffer, sizeof(framebuffer)) > 0;
         runtime_viewport_pixels_visible =
-            count_nonzero_region(framebuffer, 320, 48, 33, 224, 136) > 0;
+            count_nonzero_region(framebuffer, 320, 0, 33, 224, 136) > 0;
         expect_true(runtime_hud_pixels_visible,
                     "Atari ST C232 HUD material reaches the first FTLCODE frame");
         expect_true(runtime_viewport_pixels_visible,
@@ -10715,6 +10824,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                     "Atari ST runtime retains M12's resolved presentation mode");
         if (requested == M12_PRESENTATION_V1_ORIGINAL) {
             expect_atari_first_mirror_from_fresh_start(&view);
+            expect_atari_entrance_resume(&view);
             expect_atari_native_door_ornament(&view);
             expect_atari_native_food_panel(&view);
             expect_atari_native_formation(&view);
@@ -11407,6 +11517,9 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                 M11_GameView_HandlePointerButton(&view, 243, 110, 1) ==
                     M11_GAME_INPUT_IGNORED,
                 "A35M entrance quit rejects outside and non-left clicks");
+    /* F0439 ignores the mouse until the entrance has faded in. */
+    for (int tick = 0; tick < 30; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(&view);
     expect_true(M11_GameView_HandlePointerButton(&view, 243, 110, 2) ==
                     M11_GAME_INPUT_RETURN_TO_MENU &&
                 M11_GameView_HandlePointerButton(&view, 292, 124, 2) ==

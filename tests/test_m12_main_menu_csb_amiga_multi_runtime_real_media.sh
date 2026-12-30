@@ -47,7 +47,7 @@ esac
 # to its authenticated multilingual edition, then choose the requested
 # language in the original APPB selector. The isolated root exposes only the
 # original Amiga software archive. Source click zones in APPB are 320x200.
-navigation="wait-scan-complete,wait20,click:1190:262,wait20,click:934:405,wait20,click:1458:405,wait20,click:520:442,wait20,click:960:892,wait:1000,$language_click,key:enter,up"
+navigation="wait-scan-complete,wait20,click:996:262,wait20,click:934:405,wait20,click:1458:405,wait20,click:520:442,wait20,click:960:892,wait:1000,$language_click,key:enter,up"
 env -u FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS \
     -u FIRESTAFF_ORIGINALS_DIR -u FIRESTAFF_EXIT_AFTER_LAUNCH \
     FIRESTAFF_DATA="$menu_data" \

@@ -1,3 +1,32 @@
+## CSB start, menu and picture tests with original media
+
+Found by going through the tests that failed on main:
+
+- Atari ST and Amiga: Resume on the entrance screen did nothing. It now plays
+  the switch and loads the quicksave (ENTRANCE.C F0441 C201). Without a
+  quicksave it stays on the entrance.
+- Atari ST: a right click above the viewport opened the leader's inventory.
+  Item 561's C083 starts at y 33.
+- A chest or scroll in the action hand no longer marks the panel for redraw
+  while that champion's inventory is closed (F0300/F0301).
+- A creature group whose teleporter target is taken by the party or another
+  group is rotated before it waits (MOVESENS.C F0267:524, F0262).
+- `--script` understands `wait-csb-entrance` and `wait-game-runtime` in
+  `--boot-probe` runs too.
+
+The other failures were old expectations: the viewport 48 pixels to the right,
+`levelLoaded=0` during the title, launcher clicks from the three-column grid,
+and time limits shorter than the test.
+
+Original STX media against Hatari captures: the entrance, its doors, the
+first steps, the champion mirrors, the scrolling text and its expiry, the
+candidate panel, Resurrect, the inventory (without the randomly started food
+and water bars) and the pause screen have the same pixels
+(`csb_atari_entrance_original_frame`,
+`csb_atari_live_resurrect_original_frame`). A scripted ST game also recruits
+two champions, opens the button door, takes the stairs and hits a creature
+(`csb_v1_atari_stx_native_cli_boot`). All of this is headless.
+
 ## CSB from New Game to the ending
 
 Faults that stopped a complete game, found with the original media:
@@ -29,8 +58,8 @@ Faults that stopped a complete game, found with the original media:
   graphics.
 
 What was checked, always with the original files in a headless probe that uses
-the same input calls as keys and mouse. Nothing was played by hand, and no
-emulator was compared:
+the same input calls as keys and mouse. Nothing was played by hand, and this
+route was not compared with an emulator:
 
 - Recruit four champions, save, load, start the main adventure and save there:
   Atari ST 2.0 and 2.1, Amiga 3.1, 3.3 and 3.5, FM Towns English and Japanese.

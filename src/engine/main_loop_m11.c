@@ -15341,6 +15341,45 @@ static int m11_script_wait_frames(const char* token, size_t len) {
     return (int)value;
 }
 
+/* F0441 owns input only after the entrance and credits fades. The page may be
+ * active while F0436 still rejects clicks. */
+static int m11_csb_entrance_takes_input(const M11_GameViewState* gameView) {
+    return gameView->active &&
+           gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+           gameView->csbState.startup_entrance_active &&
+           !gameView->csbState.startup_title_active &&
+           !gameView->csbState.startup_entrance_opening_active &&
+           !gameView->csbState.startup_entrance_credits_active &&
+           gameView->csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_NONE &&
+           gameView->csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_NONE;
+}
+
+/* "wait-csb-entrance" and "wait-game-runtime" in a boot-probe script. */
+static int m11_boot_probe_wait_token(const char* token, size_t len) {
+    if (len == strlen("wait-csb-entrance") &&
+        strncmp(token, "wait-csb-entrance", len) == 0) return 1;
+    if (len == strlen("wait-game-runtime") &&
+        strncmp(token, "wait-game-runtime", len) == 0) return 2;
+    return 0;
+}
+
+static int m11_boot_probe_wait(M11_GameViewState* gameView, int kind) {
+    enum { FRAME_LIMIT = 20000 };
+    int frames;
+    for (frames = 0; frames < FRAME_LIMIT; ++frames) {
+        M11_BootProbeReceipt receipt;
+        if (kind == 1) {
+            if (m11_csb_entrance_takes_input(gameView)) break;
+        } else {
+            memset(&receipt, 0, sizeof(receipt));
+            if (M11_GameView_GetBootProbeReceipt(gameView, &receipt) &&
+                receipt.levelLoaded && !receipt.startupActive) break;
+        }
+        m11_phase_a_advance_boot_probe_frames(gameView, 1);
+    }
+    return frames;
+}
+
 static int m11_phase_a_apply_boot_probe_script(M11_GameViewState* gameView,
                                                const char* script,
                                                int framesAfterInput,
@@ -15367,6 +15406,11 @@ static int m11_phase_a_apply_boot_probe_script(M11_GameViewState* gameView,
         if (waitFrames >= 0) {
             m11_phase_a_advance_boot_probe_frames(gameView, waitFrames);
             waited += waitFrames;
+            continue;
+        }
+        if (m11_boot_probe_wait_token(token, tokenLen)) {
+            waited += m11_boot_probe_wait(
+                gameView, m11_boot_probe_wait_token(token, tokenLen));
             continue;
         }
         if (m11_apply_boot_probe_event_token(gameView, token, tokenLen, &result)) {
@@ -17032,6 +17076,7 @@ int M11_BootProbeScript_Validate(const char* script,
             break;
         }
         if (m11_script_wait_frames(token, tokenLen) >= 0 ||
+            m11_boot_probe_wait_token(token, tokenLen) ||
             m11_script_event_token_is_valid(token, tokenLen) ||
             m11_map_script_token(token, tokenLen) != M12_MENU_INPUT_NONE) {
             recognized = 1;
@@ -21895,15 +21940,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
         }
         if (scriptWaitForRuntime == 2) {
-            /* F0441 owns input only after the entrance and credits fades.
-             * The page may be active while F0436 still rejects clicks. */
-            if (gameView.active && gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-                gameView.csbState.startup_entrance_active &&
-                !gameView.csbState.startup_title_active &&
-                !gameView.csbState.startup_entrance_opening_active &&
-                !gameView.csbState.startup_entrance_credits_active &&
-                gameView.csbAtariStTitleEntranceFadePhase == M11_CSB_ST_FADE_NONE &&
-                gameView.csbEntranceCreditsFadePhase == M11_CSB_ST_FADE_NONE) {
+            if (m11_csb_entrance_takes_input(&gameView)) {
                 scriptWaitForRuntime = 0;
                 if (o->debug) fprintf(stderr, "firestaff: autotest csb-entrance-ready\n");
             }

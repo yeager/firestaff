@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
           "authentic Amiga 3.5 media remains matched in the pointer session");
     CHECK(state.view == M12_MENU_VIEW_MAIN,
           "authentic CSB data opens a fresh pointer-selection session at main menu");
-    CHECK(M12_ModernMenu_HandlePointer(&state, 1190, 262, 1, NULL) == 1 &&
+    CHECK(M12_ModernMenu_HandlePointer(&state, 996, 262, 1, NULL) == 1 &&
               state.view == M12_MENU_VIEW_GAME_OPTIONS &&
               state.gameCardFlowStage == 0 &&
               state.activatedIndex == entryIndex,

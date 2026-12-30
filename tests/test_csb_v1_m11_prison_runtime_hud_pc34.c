@@ -215,7 +215,7 @@ static int check_atari_st_inventory_values(const M11_GameViewState *view,
     for (field = 0; field < 3; ++field) {
         char current[16], maximum[16];
         const char *texts[4];
-        const int xs[4] = {53, 103, 121, 127};
+        const int xs[4] = {5, 55, 73, 79};
         snprintf(current, sizeof(current), "%3d", values[field] % 1000);
         snprintf(maximum, sizeof(maximum), "%3d", maximums[field] % 1000);
         texts[0] = labels[field]; texts[1] = current;
@@ -266,25 +266,25 @@ static int check_atari_st_inventory_champion_identity(
     if (!champion->present || champion->hp.current == 0u) return 0;
     format_hud_name(champion->name, name);
     format_hud_title(champion->title, title);
-    title_x = 51 + (int)(6u * strlen(name));
+    title_x = 3 + (int)(6u * strlen(name));
     if (title[0] && title[0] != ',' && title[0] != ';' && title[0] != '-')
         title_x += 6;
     right = title[0] ? title_x + (int)(6u * strlen(title)) :
-                       51 + (int)(6u * strlen(name));
-    if (right > 272) right = 272;
+                       3 + (int)(6u * strlen(name));
+    if (right > 224) right = 224;
     memcpy(expected, framebuffer, sizeof(expected));
     draw_atari_f0040_text(&view->originalFont, expected,
-                          51, 36, name, color, 12);
+                          3, 36, name, color, 12);
     if (title[0]) {
         draw_atari_f0040_text(&view->originalFont, expected,
                               title_x, 36, title, color, 12);
     }
     for (row = 36; row < 44; ++row) {
-        if (memcmp(expected + (size_t)row * 320u + 51u,
-                   framebuffer + (size_t)row * 320u + 51u,
-                   (size_t)(right - 51)) != 0) return 0;
+        if (memcmp(expected + (size_t)row * 320u + 3u,
+                   framebuffer + (size_t)row * 320u + 3u,
+                   (size_t)(right - 3)) != 0) return 0;
     }
-    return right > 51;
+    return right > 3;
 }
 
 /* F0292 draws the complete C008 surface for a dead champion, then prints
@@ -988,10 +988,10 @@ static int check_atari_st_c017_inventory_viewport(
     }
     matches = 1;
     for (row = 0; row < height; ++row) {
-        if (memcmp(framebuffer + (size_t)(33 + row) * 320u + 48u,
+        if (memcmp(framebuffer + (size_t)(33 + row) * 320u,
                    expected + (size_t)row * 224u, 224u) != 0) {
             for (int col = 0; col < 224; ++col) {
-                unsigned char actual = framebuffer[(33 + row) * 320 + 48 + col];
+                unsigned char actual = framebuffer[(33 + row) * 320 + col];
                 unsigned char wanted = expected[row * 224 + col];
                 if (actual != wanted) {
                     fprintf(stderr, "C017 mismatch at %d,%d: %u != %u\n",
@@ -1117,7 +1117,7 @@ static int check_atari_natural_floor_route(M11_GameViewState *view,
         if (keep_object) return 1;
         relative = (((hand >> 14) & 3) - facing) & 3;
         if (relative != 2 && relative != 3) return 0;
-        drop_x = 48 + (relative == 2 ? 145 : 75);
+        drop_x = relative == 2 ? 145 : 75;
         drop_y = 135;
         (void)M11_GameView_HandlePointer(view, drop_x, drop_y, 1);
         (void)M11_GameView_HandlePointerButtonRelease(
@@ -1303,9 +1303,9 @@ static void check_atari_floor_drop(const M11_GameLaunchSpec *spec)
     if (!found) goto done;
     CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&view, grabbed),
           "M11 receives the original floor object");
-    (void)M11_GameView_HandlePointer(&view, 48 + click_x[cell], click_y[cell], 1);
+    (void)M11_GameView_HandlePointer(&view, click_x[cell], click_y[cell], 1);
     (void)M11_GameView_HandlePointerButtonRelease(
-        &view, 48 + click_x[cell], click_y[cell], DM1_V1_MOUSE_MASK_LEFT_PC34);
+        &view, click_x[cell], click_y[cell], DM1_V1_MOUSE_MASK_LEFT_PC34);
     CHECK(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view) == THING_NONE &&
               runtime->party_state.LeaderHandThing == THING_NONE,
           "Atari pile click releases the leader hand");
@@ -1772,7 +1772,7 @@ int main(void)
         memset(framebuffer, 0, sizeof(framebuffer));
         M11_GameView_Draw(&view, framebuffer, 320, 200);
         for (y = 33; y < 169; ++y) {
-            for (x = 48; x < 272; ++x) {
+            for (x = 0; x < 224; ++x) {
                 if (framebuffer[y * 320 + x] != 0u) ++viewport_nonblack;
             }
         }
@@ -1878,10 +1878,10 @@ int main(void)
                           profile->graphics_path, &view, framebuffer),
                       "Atari F0345 covers overlapping F0290 maximum values");
                 CHECK(bar_width >= 0 &&
-                          framebuffer[(33 + 69) * 320 + 48 + 113] == bar_color &&
-                          framebuffer[(33 + 92) * 320 + 48 + 113] == water_bar_color &&
-                          framebuffer[(33 + 69) * 320 + 48 + 113 + bar_width + 1] == 12u &&
-                          framebuffer[(33 + 92) * 320 + 48 + 113 + water_bar_width + 1] == 12u,
+                          framebuffer[(33 + 69) * 320 + 113] == bar_color &&
+                          framebuffer[(33 + 92) * 320 + 113] == water_bar_color &&
+                          framebuffer[(33 + 69) * 320 + 113 + bar_width + 1] == 12u &&
+                          framebuffer[(33 + 92) * 320 + 113 + water_bar_width + 1] == 12u,
                       "stock CSBWin mouth frame uses Viewport.cpp food/water bar geometry");
                 memset(&label_receipt, 0, sizeof(label_receipt));
                 CHECK(profile && csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
@@ -1904,7 +1904,7 @@ int main(void)
                     CHECK(label_pixel >= 0 &&
                               framebuffer[(33 + layout.food_label_box.y1 +
                                            label_pixel / label_width) * 320 +
-                                          48 + layout.food_label_box.x1 +
+                                          layout.food_label_box.x1 +
                                           label_pixel % label_width] ==
                                   food_label[label_pixel],
                           "stock CSBWin mouth frame copies C030 at C232's decoded destination");
@@ -1942,7 +1942,7 @@ int main(void)
                         CHECK(poison_pixel >= 0 &&
                                   framebuffer[(33 + layout.poison_box.y1 +
                                                poison_pixel / poison_width) * 320 +
-                                              48 + layout.poison_box.x1 +
+                                              layout.poison_box.x1 +
                                               poison_pixel % poison_width] ==
                                       poison_label[poison_pixel],
                               "CSBWin poisonCount route copies C032 at C232's decoded destination");
@@ -2175,7 +2175,7 @@ int main(void)
             memset(framebuffer, 0, sizeof(framebuffer));
             M11_GameView_Draw(&view, framebuffer, 320, 200);
             for (y = 33; y < 169; ++y) {
-                for (x = 48; x < 272; ++x) {
+                for (x = 0; x < 224; ++x) {
                     if (framebuffer[y * 320 + x] != 0u) {
                         ++viewport_nonblack;
                     }
@@ -2250,16 +2250,16 @@ int main(void)
                     for (int px = 0; px < 320; ++px) {
                         if (base_frame[py * 320 + px] ==
                             mouth_frame[py * 320 + px]) continue;
-                        if (px >= 104 && px < 120 && py >= 46 && py < 62)
+                        if (px >= 56 && px < 72 && py >= 46 && py < 62)
                             ++mouth_changes;
                         else
                             ++outside_changes;
                     }
                 }
                 CHECK(mouth_changes > 0u && outside_changes == 0u,
-                      "Atari F0349 C206 mouth frame draws only at ReDMCSB screen (104,46)");
+                      "Atari F0349 C206 mouth frame draws only at ReDMCSB screen (56,46)");
                 if (mouth_changes > 0u && outside_changes == 0u)
-                    puts("PASS: authentic Atari C232 draws F0349 C206 at (104,46)");
+                    puts("PASS: authentic Atari C232 draws F0349 C206 at (56,46)");
             }
             {
                 CSB_V1_CSBWinLayout0232 layout;
@@ -2364,7 +2364,7 @@ int main(void)
                               "Atari inventory accepts controlled original-record placement");
                         (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
                         (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_CHAMPION_1_INVENTORY);
-                        px = 48 + layout.icon_display[8 + slot].pixel_x + 7;
+                        px = layout.icon_display[8 + slot].pixel_x + 7;
                         py = 33 + layout.icon_display[8 + slot].pixel_y + 7;
                         CHECK(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view) == THING_NONE,
                               "original Atari inventory roundtrip starts with an empty hand");
@@ -2423,7 +2423,7 @@ int main(void)
                         if (slot >= 13) {
                             int destination = 13 + ((slot - 13 + 1) % 17);
                             int targetHost = csb_v1_runtime_m11_inventory_slot_for_csb_slot_pc34(destination);
-                            int tx = 48 + layout.icon_display[8 + destination].pixel_x + 7;
+                            int tx = layout.icon_display[8 + destination].pixel_x + 7;
                             int ty = 33 + layout.icon_display[8 + destination].pixel_y + 7;
                             CHECK(csb_v1_runtime_write_inventory_slot_from_boot_profile_pc34(
                                       view.csbBootProfile, 0, slot, original),
@@ -2514,7 +2514,7 @@ int main(void)
                                      * viewport wherever C025 has key 8. Test
                                      * preservation, not a fabricated fill. */
                                     for (int cy = 0; cy < 136; ++cy)
-                                        memcpy(expectedPanel + cy * 224, beforeChest + (33 + cy) * 320 + 48, 224);
+                                        memcpy(expectedPanel + cy * 224, beforeChest + (33 + cy) * 320, 224);
                                     for (int cy = 0; cy < ph; ++cy) for (int cx = 0; cx < pw; ++cx)
                                         if (panel[cy * pw + cx] != 8u)
                                             expectedPanel[(52 + cy) * 224 + 80 + cx] = panel[cy * pw + cx];
@@ -2566,8 +2566,8 @@ int main(void)
                                     /* beforeChest already contains the native F0290
                                      * text. F0333 overlays C025 after that text. */
                                     for (int cy = 0; cy < ph; ++cy) for (int cx = 0; cx < pw; ++cx) {
-                                        int sx = 128 + cx, sy = 85 + cy;
-                                        CHECK(framebuffer[sy * 320 + sx] == expectedPanel[(sy - 33) * 224 + sx - 48],
+                                        int sx = 80 + cx, sy = 85 + cy;
+                                        CHECK(framebuffer[sy * 320 + sx] == expectedPanel[(sy - 33) * 224 + sx],
                                               "Atari chest background matches original C025 pixels");
                                         ++checked;
                                     }
@@ -2578,9 +2578,9 @@ int main(void)
                                 if (failures) { M11_GameView_Shutdown(&view); return 1; }
                             }
                             for (int position = 0; position < count; ++position) {
-                                (void)M11_GameView_HandlePointer(&view, 48 + left[position] + 8, top[position] + 8, 1);
+                                (void)M11_GameView_HandlePointer(&view, left[position] + 8, top[position] + 8, 1);
                                 (void)M11_GameView_HandlePointerButtonRelease(&view,
-                                    48 + left[position] + 8, top[position] + 8, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                                    left[position] + 8, top[position] + 8, DM1_V1_MOUSE_MASK_LEFT_PC34);
                                 CHECK(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view) == residents[position],
                                       "Atari chest click picks up its original resident");
                                 DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(&view);
@@ -2985,7 +2985,7 @@ int main(void)
         memset(framebuffer, 0, sizeof(framebuffer));
         M11_GameView_Draw(&view, framebuffer, 320, 200);
         for (y = 33; y < 169; ++y) {
-            for (x = 48; x < 272; ++x) {
+            for (x = 0; x < 224; ++x) {
                 if (framebuffer[y * 320 + x] != 0u) {
                     ++viewport_nonblack;
                 }
@@ -3383,10 +3383,10 @@ int main(void)
             view.resting = 1;
             M11_GameView_Draw(&view, framebuffer, 320, 200);
             draw_atari_f0040_text(&view.originalFont, expected,
-                                 48 + 93, 33 + 69 - 4, "WAKE UP", 4, 0);
+                                 93, 33 + 69 - 4, "WAKE UP", 4, 0);
             for (y = 33; y < 169; ++y)
-                /* The C232 HUD overlaps the rightmost viewport columns. */
-                for (x = 48; x < 233; ++x)
+                /* The native viewport is 0..223; the HUD starts at 224. */
+                for (x = 0; x < 224; ++x)
                     if (framebuffer[y * 320 + x] != expected[y * 320 + x]) {
                         if (matches) fprintf(stderr, "Wake mismatch %d,%d: %u != %u\n",
                             x, y, framebuffer[y * 320 + x], expected[y * 320 + x]);

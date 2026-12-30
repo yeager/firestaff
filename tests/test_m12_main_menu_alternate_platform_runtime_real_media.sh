@@ -63,7 +63,12 @@ case "$route" in
         game_input='wait30,enter,wait60,enter'
         ;;
     csb-atari-st)
-        selected_game=csb; game_down=1; platform_down=2
+        # The picker starts on the first platform with media. That is FM Towns
+        # when its archive is present, otherwise Amiga.
+        selected_game=csb; game_down=1; platform_down=1
+        if [[ -f "$data_root/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip" ]]; then
+            platform_down=2
+        fi
         selected_archive=$csb_atari; edition='re:st20-21(-hd)?-en'; platform='Atari ST'
         width=960; height=600; duration=120000
         game_input='wait-csb-entrance,click:813:156,wait-game-runtime'

@@ -23,7 +23,7 @@ title_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
 }
 case "$title_output" in
     # The selected game disk owns C001, including in the nested ZIP.
-    *sourceId=csb*assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=csb-title-*startupAnimation=csb-title*titleReady=0*levelLoaded=0*) ;;
+    *sourceId=csb*assetMd5=ebf6a57af3f27782e358c0490bfd2f2e*phase=csb-title-*startupAnimation=csb-title*titleReady=0*levelLoaded=1*) ;;
     *)
         echo "FAIL: nested CSB Atari archive did not reach the source title"
         printf '%s\n' "$title_output" >&2

@@ -829,7 +829,7 @@ int main(void)
         plan.source_scale_32 != 7 || plan.draw_byte_width != 7 ||
         plan.draw_width_pixels != 14 || plan.draw_height != 3 ||
         plan.palette_change_index != 1 || plan.flip_vertical ||
-        plan.flip_horizontal) {
+        !plan.flip_horizontal) { /* DUNVIEW.C:5767, M017_NEXT */
         fprintf(stderr, "authentic C03/D2L energy-scaled projectile plan mismatch\n");
         return 7;
     }

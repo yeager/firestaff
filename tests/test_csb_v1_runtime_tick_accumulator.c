@@ -21592,11 +21592,11 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
         test_put_le16(deferred_raw, 124, 0xffffu);
         test_put_le16(deferred_raw, 128, 0xfffeu);
         deferred_raw[132] = 2u;
-        deferred_raw[133] = 0xffu;
+        deferred_raw[133] = 0u; /* one quarter-square creature in cell 0 */
         test_put_le16(deferred_raw, 134, 40u);
         test_put_le16(deferred_raw, 142, 5u);
         test_put_le16(deferred_raw, 144, 0xfffeu);
-        test_put_le16(deferred_raw, 146, 0x2042u);
+        test_put_le16(deferred_raw, 146, 0x2442u); /* relative rotation 1 */
         test_put_le16(deferred_raw, 148, (uint16_t)(2u | (2u << 5)));
         memset(&deferred_event, 0, sizeof(deferred_event));
         deferred_event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -21621,6 +21621,11 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
                   &deferred_dungeon, 1, target_x, target_y) ==
                   teleporter_thing,
               "deferred C60 unlinks the C04 from its teleporter square");
+        /* MOVESENS.C F0267:524 calls F0262 before it finds the party on the
+         * destination, so the waiting C04 is already rotated. */
+        CHECK(deferred_raw[133] == 1u &&
+                  ((test_get_le16(deferred_raw, 142) >> 8) & 3u) == 1u,
+              "deferred destination rotates the group's cell and facing once");
     }
 }
 

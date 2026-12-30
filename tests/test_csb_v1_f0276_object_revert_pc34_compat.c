@@ -92,7 +92,9 @@ int main(void)
     put_le16(raw, 80, (unsigned short)(1u << 10));
     put_le16(raw, 82,
              (unsigned short)((27u << 7) | DM1_SENSOR_FLOOR_OBJECT));
-    put_le16(raw, 84, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 5)));
+    /* A one-tick Remote.Value would leave a wrong event in the queue. */
+    put_le16(raw, 84, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 5) |
+                                        (1u << 7)));
     put_le16(raw, 86, sensor_target(0, 0, 0));
     put_le16(raw, 88, 0xfffeu);
     put_le16(raw, 90, 7u /* C05 weapon subtype maps to G0237 object type 27 */);
@@ -129,10 +131,11 @@ int main(void)
               get_le16(raw, 80) == (unsigned short)(1u << 10) &&
               get_le16(raw, 68) == (unsigned short)(5u << 10),
           "C004 source chain remains while the object reaches the C05 target");
-    CHECK(profile.timeline_queue.eventCount == 1 &&
-              profile.timeline_queue.events[0].type == DM1_EVENT_FAKEWALL &&
-              profile.timeline_queue.events[0].c_effect == DM1_EFFECT_SET,
-          "C004 Revert suppresses add and triggers the source-unlink SET");
+    /* F0215:258 passes CM2 as the source square, so F0267 resolves the
+     * teleporter first and runs F0276 only on the final square. */
+    CHECK(profile.timeline_queue.eventCount == 0 &&
+              raw[square_offset(0, 0)] == (unsigned char)(6u << 5),
+          "C004 on the teleporter square never sees the landing object");
 
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;

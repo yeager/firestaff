@@ -120,10 +120,10 @@ int main(void)
           "C49 impact consumes the projectile");
     CHECK((get_le16(raw, 74) & 0x007fu) == 0u,
           "triggered C004 OnceOnly sensor is disabled through F0272");
-    CHECK(profile.timeline_queue.eventCount == 1 &&
-              profile.timeline_queue.events[0].type == DM1_EVENT_FAKEWALL &&
-              profile.timeline_queue.events[0].c_effect == DM1_EFFECT_SET,
-          "OnceOnly C004 still publishes its first remote square event");
+    /* F0261 drains the undelayed F0268 event in the same tick. */
+    CHECK(profile.timeline_queue.eventCount == 0 &&
+              (raw[square_offset(0, 0)] & 0x04u) != 0u,
+          "OnceOnly C004 still opens its remote square, in the same tick");
 
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;

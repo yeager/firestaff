@@ -434,12 +434,12 @@ if [[ ${FIRESTAFF_PICKER_PRIORITY_POINTER_ONLY:-0} == 1 ]]; then
         ln -s "$csb_amiga_archive" \
             "$csb_amiga_pointer_root/csb/$(basename "$csb_amiga_archive")"
         run_game_picker_case csb "$csb_amiga_archive" \
-            'wait-scan-complete,wait20,click:1190:262,wait20,click:934:405,wait20,click:450:405' \
+            'wait-scan-complete,wait20,click:996:262,wait20,click:934:405,wait20,click:450:405' \
             're:amiga(31-en|31-multi|35-en|35-multi)' mouse Amiga \
             "$csb_amiga_pointer_root" csb-amiga-pointer resolved
     fi
     run_game_picker_case csb "$csb_atari_archive" \
-        'wait-scan-complete,wait20,click:1190:262,wait20,click:1458:405,wait20,click:450:405' \
+        'wait-scan-complete,wait20,click:996:262,wait20,click:1458:405,wait20,click:450:405' \
         st20-21-en mouse 'Atari ST' "$archive_data_root" \
         csb-atari-pointer resolved
     run_game_picker_case dm2 "$dm2_amiga_archive" \
@@ -486,7 +486,7 @@ if [[ ${FIRESTAFF_PICKER_PRIORITY_SCAN_EARLY_ONLY:-0} == 1 ]]; then
         'click:700:262,click:934:405,wait-scan-complete,wait20,click:934:405,wait20,click:450:405' \
         pc34-en PC dm1-pc-scan-early
     run_early_scan_case csb "$csb_atari_archive" \
-        'click:1190:262,click:1458:405,wait-scan-complete,wait20,click:1458:405,wait20,click:450:405' \
+        'click:996:262,click:1458:405,wait-scan-complete,wait20,click:1458:405,wait20,click:450:405' \
         st20-21-en 'Atari ST' csb-atari-scan-early
     run_early_scan_case dm2 "$dm2_amiga_archive" \
         'click:1680:262,click:1458:405,wait-scan-complete,wait20,click:1458:405,wait20,click:450:405' \
