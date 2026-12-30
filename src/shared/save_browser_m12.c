@@ -10,6 +10,7 @@
  */
 
 #include "save_browser_m12.h"
+#include "csb_v1_new_adventure_pc34_compat.h"
 #include "csb_v1_csbwin_save_loader_boundary_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
@@ -965,6 +966,8 @@ static int try_parse_csb_runtime_entry(M12_SaveBrowserEntry* entry) {
     memset(&party, 0, sizeof(party));
     (void)csb_v1_runtime_get_party_state(&runtime, &party);
     entry->valid = 1;
+    entry->csbNewAdventureReady =
+        csb_v1_new_adventure_source_ready_pc34(entry->fullPath);
     entry->mapLevel = runtime.current_level;
     entry->championCount = runtime.champion_count;
     if (entry->championCount <= 0 && party.ChampionCount > 0) {

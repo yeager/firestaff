@@ -1,3 +1,57 @@
+## CSB from New Game to the ending
+
+Faults that stopped a complete game, found with the original media:
+
+- Atari ST and Amiga: after a few quick movement keys the party never moved
+  or turned again. F0380 was only called when a key arrived, so moves typed
+  during the cooldown filled F0361's queue and later keys were refused. The
+  queue now runs on every game tick, as in GAMELOOP.C F0002, and changing the
+  input list empties it (F0357).
+- Atari ST and Amiga: a game begun with New Game could not be saved, since
+  there was no loaded save to write into (LOADSAVE.C F0433).
+- The recruited party could not leave the prison. "Make new adventure"
+  (CEDTINCI.C F7090) is now offered in the save list for Atari ST and Amiga,
+  and by `--csb-new-adventure <save>`. FM Towns refused parties that carried
+  anything; the original keeps their objects.
+- FM Towns: the Japanese game could not save when the shared slot held an
+  English game. Each language then uses its own folder.
+- Atari ST: objects in wall alcoves, the Corbum pieces too, were drawn 48
+  pixels right and 33 down of where they could be clicked.
+- Amiga: nothing could be put into an alcove, the altar of Vi included.
+- Wall switches answered in one fixed box. They now answer where the ornament
+  is drawn (CLIKVIEW.C F0372/F0377).
+- A blocked creature group stopped the game clock, and creatures stopped
+  after a level change (GROUP.C F0184, F0180, F0209).
+- After loading a save, FM Towns had no spell panel, and Atari ST and Amiga
+  lost the first rune click.
+- Atari ST did not name the object in the hand (OBJECT.C F0034).
+- Amiga: party panel, recruiting panel and marching order used the wrong
+  graphics.
+
+What was checked, always with the original files in a headless probe that uses
+the same input calls as keys and mouse. Nothing was played by hand, and no
+emulator was compared:
+
+- Recruit four champions, save, load, start the main adventure and save there:
+  Atari ST 2.0 and 2.1, Amiga 3.1, 3.3 and 3.5, FM Towns English and Japanese.
+  The probe put the party in front of three of the four mirrors.
+- 20,000 random steps with 28 saves and loads on Atari ST 2.1, Amiga 3.1 and
+  FM Towns in both languages, with very high health and the party moved to a
+  random place every 400 steps: no freeze.
+- The Corbum pieces can be taken by click and put back on every edition. The
+  ending starts after throwing all four at the end area. The probe moved the
+  party and the pieces there. A route search on the original maps finds a way
+  to all of them, if pits and doors are opened by their switches.
+- A dead champion comes back from the altar of Vi on every edition. The probe
+  killed the champion; bones and altar were clicked.
+- Every game sound is the same recording as in Dungeon Master (Atari ST 1.2,
+  Amiga 3.6, FM Towns), so the shared sound handling fits. FM Towns stores
+  CSB's with the sign bit flipped. Of the graphics, 633 of 731 are identical
+  between Amiga DM 3.6 and CSB 3.1.
+
+Tests: `csb_v1_native_save_container`,
+`csb_v1_new_game_save_and_adventure_st_real` and `_amiga_real`.
+
 ## CSB Modern: jointed creature bodies
 
 The FM Towns Modern scene now draws the DM1 Modern bodies for the 18

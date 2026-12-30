@@ -50,6 +50,9 @@ typedef struct CSB_V1_F31InventorySlotRectangle {
     int height;
 } CSB_V1_F31InventorySlotRectangle;
 
+int csb_v1_media720_f0281_rename_origin(
+    const uint8_t *layout, size_t size, int be, int title,
+    int *out_x, int *out_y);
 int csb_v1_fmtowns_f0281_rename_origin(
     const uint8_t *layout, size_t size, int title, int *out_x, int *out_y);
 
@@ -430,12 +433,22 @@ typedef struct CSB_V1_FmtownsFountainReceipt {
     const CSB_V1_DungeonData *dungeon;
     int level, party_x, party_y, party_dir;
     int x, y, width, height, valid;
+    /* One-based global ordinal of whatever ornament F0107 drew at D1C with
+     * this box (G2210[C05]); 0 without one. `valid` marks only a fountain. */
+    int ornament_ordinal;
 } CSB_V1_FmtownsFountainReceipt;
 
 void csb_v1_fmtowns_fountain_receipt_capture(
     CSB_V1_FmtownsFountainReceipt *out, const void *owner,
     const CSB_V1_RuntimeProfile *runtime, int coordinate_set, int view_wall_index,
     int source_width, int source_height, int max_height, int x, int y);
+/* F0377 with F0798: the drawn D1C ornament under this point. Returns its
+ * one-based global ordinal, -1 beside the ornament, or 0 when the receipt has
+ * no ornament for the current party position. */
+int csb_v1_media720_wall_ornament_hit(
+    const CSB_V1_FmtownsFountainReceipt *receipt, const void *owner,
+    const CSB_V1_RuntimeProfile *runtime, int x, int y);
+
 int csb_v1_fmtowns_fountain_receipt_contains(
     const CSB_V1_FmtownsFountainReceipt *receipt, const void *owner,
     const CSB_V1_RuntimeProfile *runtime, int x, int y);

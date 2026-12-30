@@ -525,6 +525,7 @@ firestaff --game <dm1|csb|dm2|nexus|theron>
           --dm1-fmtowns-ja
           --csb-fmtowns-ja
           --csb-utility-disk
+          --csb-new-adventure <save>
           --scan-data
           --enable-external-archive-tools
           --fullscreen
@@ -628,6 +629,12 @@ end-to-end verification. The latest regional boundaries are recorded in the
 [native launch status](docs/theron-native-launch.md).
 
 ### CSB utility and hint modes
+
+New Game in Chaos Strikes Back starts in the prison, where you recruit the
+party. Save there, then take the party to the main dungeon. For Atari ST and
+Amiga, choose the save in the launcher's save list and press Action, or run
+`firestaff --csb-new-adventure <save> --data-dir <path>`. This does not
+change the prison save, but your next quicksave replaces it. For FM Towns, use **Make New Adventure** on its Utility Disk, below.
 
 `--csb-utility-disk` opens the separately preserved FM Towns C06 Utility Disk
 after the normal verified CSB F31 boot; it implies `--game csb --platform

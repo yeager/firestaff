@@ -695,6 +695,7 @@ typedef struct M12_StartupMenuState {
     int csbImportDm1LaunchRequested;
     char csbImportDm1SavePath[256];
     int csbImportDm1ConfirmActive;
+    int csbNewAdventureConfirmActive; /* the confirmed save is a prison party */
     char csbImportDm1ConfirmPath[256];
     char csbImportDm1ConfirmFilename[128];
     M12_MenuView saveBrowserReturnView;

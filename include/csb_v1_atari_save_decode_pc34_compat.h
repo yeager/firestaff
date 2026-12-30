@@ -54,6 +54,8 @@ typedef struct {
     uint16_t word11714;
     size_t initial_word_bytes;    /* 0, or DMWeb's ignored 0x5223/0xDEAD */
     uint16_t initial_word_magic;  /* 0xDEAD Amiga AU2, 0x5223 X68000 */
+    uint16_t platform;            /* DEFS.H: 1 Atari ST, 3 Amiga */
+    uint16_t dungeon_id;          /* DEFS.H: 12 prison, 13 main game */
     size_t character_data_bytes;  /* 3328 Atari, 1408 Amiga/X68000 */
     size_t character_record_bytes;/* 800 Atari, 320 Amiga/X68000 */
     size_t portrait_data_bytes;   /* 4 native 32x29 bitmaps for Amiga/X68000 */
@@ -137,6 +139,18 @@ int csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
     const CSB_V1_PartyState *party,
     uint8_t *out_bytes, size_t out_size,
     CSB_V1_AtariSaveInfo *out_info);
+
+/* Build an empty native container (no party, groups or events) around the
+ * given dungeon, for F0433 after New Game. dungeon_id is 12 for the prison and
+ * 13 for the main game (DEFS.H). The caller frees *out_bytes. */
+int csb_v1_atari_save_create_pc34_compat(
+    const CSB_V1_DungeonData *dungeon, int amiga, uint16_t dungeon_id,
+    uint16_t group_capacity, uint16_t event_capacity, uint32_t game_id,
+    uint8_t **out_bytes, size_t *out_size);
+
+/* Give a new-adventure save its source game's header identity (F7090). */
+int csb_v1_atari_save_adopt_identity_pc34_compat(
+    uint8_t *bytes, size_t size, const uint8_t *source, size_t source_size);
 
 const char *csb_v1_atari_save_decode_source_evidence_pc34_compat(void);
 

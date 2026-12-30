@@ -153,6 +153,52 @@ static void run_offparty_retry(int audible)
           "F0252 and F0267 reject prioritized sound on the off-party map");
 }
 
+/* A group that cannot arrive waits in C60 without an ACTIVE_GROUP. The slot
+ * used to survive, and F0194/F0195 then failed at the next map change. */
+static void run_blocked_retry_releases_active_group(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_Event_V1 event;
+    unsigned char raw[112];
+    const unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
+
+    make_dungeon(&dungeon, raw, sizeof(raw));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = 1;
+    profile.party_y = 0;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].MaximumHealth = 100;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = group;
+    profile.active_group_state[0].cells = 0xffu;
+    profile.active_group_state[0].directions = 0x00aau;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_MOVE_GROUP_SILENT;
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.b_mapX = 1;
+    event.c_cell = (unsigned char)(group & 0xffu);
+    event.c_effect = (unsigned char)(group >> 8);
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1,
+          "blocked C60 timer dispatches");
+    CHECK(get_le16(raw, 64) == THING_ENDOFLIST &&
+              get_le16(raw, 66) == THING_ENDOFLIST,
+          "the blocked group waits outside the map");
+    CHECK(profile.active_group_state_count == 0u &&
+              !profile.active_group_state[0].valid,
+          "F0184 releases the ACTIVE_GROUP of the waiting group");
+    CHECK((get_le16(raw, 86) & 0x0300u) == 0x0200u,
+          "F0184 writes the live facing back to the group");
+    CHECK(csb_v1_runtime_f0194_remove_all_active_groups_pc34(&profile) >= 0,
+          "the next map change can run F0194");
+}
+
 int main(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -161,6 +207,7 @@ int main(void)
     unsigned char raw[112];
     const unsigned short group = (unsigned short)(THING_TYPE_GROUP << 10);
 
+    run_blocked_retry_releases_active_group();
     run_retry(0);
     run_retry(1);
     run_offparty_retry(0);

@@ -660,20 +660,27 @@ int csb_v1_media720_f0635_amiga_panel_anchor(
            (int64_t)*y + h <= 136;
 }
 
-int csb_v1_fmtowns_f0281_rename_origin(
-    const uint8_t *layout, size_t size, int title, int *out_x, int *out_y)
+int csb_v1_media720_f0281_rename_origin(
+    const uint8_t *layout, size_t size, int be, int title, int *out_x, int *out_y)
 {
     CSB_V1_LayoutRecordView panel, zone;
     if (!out_x || !out_y ||
-        !layout_record(layout, size, 0, 101u, &panel) ||
+        !layout_record(layout, size, be, 101u, &panel) ||
         panel.type != 0u || panel.parent != 100u ||
-        !layout_record(layout, size, 0, title ? 575u : 574u, &zone) ||
+        !layout_record(layout, size, be, title ? 575u : 574u, &zone) ||
         zone.type != 4u || zone.parent != 101u) return 0;
     /* F0636 resolves the one-pixel margin of the bottom-left anchor.
      * C101 is centered in the 224x136 viewport. */
     *out_x = panel.data1 - ((144 + 1) >> 1) + zone.data1;
     *out_y = panel.data2 - ((73 + 1) >> 1) + zone.data2;
     return *out_x >= 0 && *out_x < 224 && *out_y >= 0 && *out_y < 136;
+}
+
+int csb_v1_fmtowns_f0281_rename_origin(
+    const uint8_t *layout, size_t size, int title, int *out_x, int *out_y)
+{
+    return csb_v1_media720_f0281_rename_origin(layout, size, 0, title,
+                                               out_x, out_y);
 }
 
 int csb_v1_fmtowns_f0281_rename_command_at_point(
@@ -1571,8 +1578,7 @@ void csb_v1_fmtowns_fountain_receipt_capture(
      * index plus one after applying sensor overrides. */
     ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
         (void *)runtime, map_x, map_y, view_wall_index, &lines);
-    if (ordinal != 36 ||
-        coordinate_set != dm1_v1_wall_ornament_coord_set_index_pc34(35)) return;
+    if (ordinal <= 0) return;
     out->owner = owner;
     out->dungeon = runtime->dungeon_handle;
     out->level = runtime->current_level;
@@ -1585,7 +1591,23 @@ void csb_v1_fmtowns_fountain_receipt_capture(
     out->width = source_width;
     out->height = max_height > 0 && max_height < source_height
         ? max_height : source_height;
-    out->valid = 1;
+    out->ornament_ordinal = ordinal;
+    out->valid = ordinal == 36 &&
+        coordinate_set == dm1_v1_wall_ornament_coord_set_index_pc34(35);
+}
+
+int csb_v1_media720_wall_ornament_hit(
+    const CSB_V1_FmtownsFountainReceipt *r, const void *owner,
+    const CSB_V1_RuntimeProfile *runtime, int x, int y)
+{
+    if (!r || !owner || !runtime || r->ornament_ordinal <= 0 ||
+        r->owner != owner || r->dungeon != runtime->dungeon_handle ||
+        r->level != runtime->current_level || r->party_x != runtime->party_x ||
+        r->party_y != runtime->party_y || r->party_dir != runtime->party_dir)
+        return 0;
+    return x >= 0 && x < 224 && y >= 0 && y < 136 &&
+        x >= r->x && x < r->x + r->width &&
+        y >= r->y && y < r->y + r->height ? r->ornament_ordinal : -1;
 }
 
 int csb_v1_fmtowns_fountain_receipt_contains(

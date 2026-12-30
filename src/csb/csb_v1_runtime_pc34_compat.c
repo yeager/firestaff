@@ -420,50 +420,27 @@ static int csb_v1_runtime_is_native_original_slot_path(const char *path)
     return 0;
 }
 
-int csb_v1_runtime_write_original_atari_save_to_path(
+/* Patch the live world into `source`, a native container owned by the caller,
+ * and publish it at destination_path. */
+static int csb_v1_runtime_write_native_container(
     const CSB_V1_RuntimeProfile *profile,
-    const char *source_path,
-    const char *destination_path)
+    const CSB_V1_DungeonData *dungeon,
+    const CSB_V1_NativeGroupTable *native_groups,
+    const struct DM1_EventQueue_V1 *queue,
+    const uint8_t *source, size_t size, const char *destination_path)
 {
     CSB_V1_AtariSaveGameBlock2Patch patch;
     CSB_V1_PartyState saved_party;
-    uint8_t *source = NULL;
     uint8_t *output = NULL;
     uint8_t *group_output = NULL;
     CSB_V1_DungeonData dungeon_clone;
     CSB_V1_NativeGroupTable groups;
-    size_t size = 0u;
     char temporary_path[1024];
     char backup_path[1024];
     FILE *fp = NULL;
     int backup_created = 0;
     int result = -1;
 
-    /* LOADSAVE.C F0433 first rotates the exact selected source slot and
-     * then writes its replacement (lines 1477-1478).  A caller must not be
-     * able to swap in a different, independently valid Atari/Amiga
-     * MINI.DAT after F0435 has admitted the live campaign: that would splice
-     * the current party into another dungeon/timer universe.  Bind the
-     * writer to the same authenticated pathname and byte identity retained
-     * by the successful native resume handoff. */
-    if (!profile || !source_path || !source_path[0] || !destination_path ||
-        !destination_path[0] ||
-        !csb_v1_runtime_original_atari_save_source_path(profile) ||
-        strcmp(source_path,
-               csb_v1_runtime_original_atari_save_source_path(profile)) != 0 ||
-        !csb_v1_runtime_original_atari_save_source_current(profile) ||
-        /* F0433 only writes CSBGAME slots.  MINI.DAT/MINIF.DAT/MINIG.DAT
-         * remain read-only campaign input across Atari/Amiga Utility media. */
-        csb_v1_runtime_is_original_campaign_mini_path(destination_path) ||
-        !profile->party_state_valid || !profile->native_groups_valid ||
-        !profile->dungeon_handle ||
-        profile->current_level < 0 || profile->party_x < 0 ||
-        profile->party_y < 0 || profile->party_dir < 0 ||
-        profile->party_dir > 3 ||
-        !csb_v1_runtime_read_original_atari_save_file(source_path, &source,
-                                                       &size)) {
-        return -1;
-    }
     output = (uint8_t *)malloc(size);
     {
         int temporary_length = snprintf(temporary_path,
@@ -473,26 +450,24 @@ int csb_v1_runtime_write_original_atari_save_to_path(
         if (!output || temporary_length < 0 ||
             (size_t)temporary_length >= sizeof(temporary_path)) {
             free(output);
-            free(source);
             return -1;
         }
     }
     /* F0433 serializes active groups as ITEM16 and stores their slot
      * numbers in C04. Convert only a private raw dungeon copy, so a failed
      * save cannot change live cells or active-group ownership. */
-    dungeon_clone = *profile->dungeon_handle;
+    dungeon_clone = *dungeon;
     dungeon_clone.raw_data = (uint8_t *)malloc((size_t)dungeon_clone.raw_size);
     group_output = (uint8_t *)malloc(size);
     if (!dungeon_clone.raw_data || !group_output) {
         free(dungeon_clone.raw_data);
         free(group_output);
         free(output);
-        free(source);
         return -1;
     }
-    memcpy(dungeon_clone.raw_data, profile->dungeon_handle->raw_data,
+    memcpy(dungeon_clone.raw_data, dungeon->raw_data,
            (size_t)dungeon_clone.raw_size);
-    if (csb_v1_native_groups_capture_pc34(&profile->native_groups,
+    if (csb_v1_native_groups_capture_pc34(native_groups,
             profile->active_group_state, CSB_V1_RUNTIME_ACTIVE_GROUP_CAP,
             profile->current_level, &groups) != 0 ||
         groups.count != profile->active_group_state_count ||
@@ -503,7 +478,6 @@ int csb_v1_runtime_write_original_atari_save_to_path(
         free(dungeon_clone.raw_data);
         free(group_output);
         free(output);
-        free(source);
         return -1;
     }
     memset(&patch, 0, sizeof(patch));
@@ -531,13 +505,12 @@ int csb_v1_runtime_write_original_atari_save_to_path(
             group_output, size, &patch, &saved_party, output, size, NULL) !=
         CSB_V1_ATARI_SAVE_OK ||
         csb_v1_atari_save_patch_timeline_pc34_compat(
-            output, size, &profile->timeline_queue) != CSB_V1_ATARI_SAVE_OK ||
+            output, size, queue) != CSB_V1_ATARI_SAVE_OK ||
         csb_v1_atari_save_patch_dungeon_pc34_compat(
             output, size, &dungeon_clone) != CSB_V1_ATARI_SAVE_OK) {
         free(dungeon_clone.raw_data);
         free(group_output);
         free(output);
-        free(source);
         return -1;
     }
     free(dungeon_clone.raw_data);
@@ -563,7 +536,6 @@ int csb_v1_runtime_write_original_atari_save_to_path(
                 if (rename(destination_path, backup_path) != 0) {
                     remove(temporary_path);
                     free(output);
-                    free(source);
                     return -1;
                 }
                 backup_created = 1;
@@ -579,7 +551,137 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     if (fp) fclose(fp);
     if (result != 0) remove(temporary_path);
     free(output);
+    return result;
+}
+
+int csb_v1_runtime_write_original_atari_save_to_path(
+    const CSB_V1_RuntimeProfile *profile,
+    const char *source_path,
+    const char *destination_path)
+{
+    uint8_t *source = NULL;
+    size_t size = 0u;
+    int result;
+
+    /* LOADSAVE.C F0433 first rotates the exact selected source slot and
+     * then writes its replacement (lines 1477-1478).  A caller must not be
+     * able to swap in a different, independently valid Atari/Amiga
+     * MINI.DAT after F0435 has admitted the live campaign: that would splice
+     * the current party into another dungeon/timer universe.  Bind the
+     * writer to the same authenticated pathname and byte identity retained
+     * by the successful native resume handoff. */
+    if (!profile || !source_path || !source_path[0] || !destination_path ||
+        !destination_path[0] ||
+        !csb_v1_runtime_original_atari_save_source_path(profile) ||
+        strcmp(source_path,
+               csb_v1_runtime_original_atari_save_source_path(profile)) != 0 ||
+        !csb_v1_runtime_original_atari_save_source_current(profile) ||
+        /* F0433 only writes CSBGAME slots.  MINI.DAT/MINIF.DAT/MINIG.DAT
+         * remain read-only campaign input across Atari/Amiga Utility media. */
+        csb_v1_runtime_is_original_campaign_mini_path(destination_path) ||
+        !profile->party_state_valid || !profile->native_groups_valid ||
+        !profile->dungeon_handle ||
+        profile->current_level < 0 || profile->party_x < 0 ||
+        profile->party_y < 0 || profile->party_dir < 0 ||
+        profile->party_dir > 3 ||
+        !csb_v1_runtime_read_original_atari_save_file(source_path, &source,
+                                                       &size)) {
+        return -1;
+    }
+    result = csb_v1_runtime_write_native_container(
+        profile, profile->dungeon_handle, &profile->native_groups,
+        &profile->timeline_queue, source, size, destination_path);
     free(source);
+    return result;
+}
+
+/* LOADSAVE.C F0434:2040-2062: a new game owns 100 events plus one per C04
+ * group, C14 projectile and C15 explosion, counted after the pools grow. */
+static int csb_v1_runtime_new_game_event_capacity(
+    const CSB_V1_DungeonData *dungeon)
+{
+    return 100 + dungeon->thing_type_counts[THING_TYPE_GROUP] +
+        dungeon->thing_type_counts[14] + dungeon->thing_type_counts[15];
+}
+
+int csb_v1_runtime_write_new_game_original_save_to_path(
+    const CSB_V1_RuntimeProfile *profile, const char *destination_path)
+{
+    struct DM1_EventQueue_V1 *queue;
+    CSB_V1_NativeGroupTable groups;
+    CSB_V1_DungeonData dungeon;
+    uint8_t *source = NULL;
+    size_t size = 0u;
+    int amiga, capacity, i, previous = -1, result = -1;
+
+    if (!profile || !destination_path || !destination_path[0] ||
+        csb_v1_runtime_original_atari_save_source_path(profile) ||
+        csb_v1_runtime_is_original_campaign_mini_path(destination_path) ||
+        !profile->party_state_valid || !profile->dungeon_handle ||
+        !profile->dungeon_handle->raw_data ||
+        profile->dungeon_handle->new_game_sft_reserved != 2 ||
+        profile->current_level < 0 || profile->party_x < 0 ||
+        profile->party_y < 0 || profile->party_dir < 0 ||
+        profile->party_dir > 3) return -1;
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_ST20_EN:
+    case CSB_V1_VARIANT_ST21_EN:
+        amiga = 0;
+        break;
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        amiga = 1;
+        break;
+    default:
+        return -1;
+    }
+    /* A checksum word may follow DUNGEON.DAT's raw map data. F0434 consumes
+     * it and F0433 writes its own. */
+    dungeon = *profile->dungeon_handle;
+    i = dungeon.raw_map_data_base +
+        (dungeon.raw_data[2] | (dungeon.raw_data[3] << 8));
+    if (i < dungeon.raw_size) dungeon.raw_size = i;
+
+    queue = (struct DM1_EventQueue_V1 *)malloc(sizeof(*queue));
+    if (!queue) return -1;
+    *queue = profile->timeline_queue;
+    capacity = csb_v1_runtime_new_game_event_capacity(&dungeon);
+    for (i = capacity; i < queue->maxEvents; ++i)
+        if (queue->events[i].type != DM1_EVENT_NONE) capacity = i + 1;
+    if (capacity > DM1_EVENT_MAX_COUNT) goto done;
+    /* F0651 (Amiga) or F0238's lowest-free scan (Atari ST) own the free
+     * entries of the array that the file declares. */
+    queue->maxEvents = capacity;
+    queue->orderingPolicy = amiga ? DM1_EVENT_ORDER_PC34_MEDIA707
+                                  : DM1_EVENT_ORDER_MEDIA203_STRICT;
+    queue->pc34FreeListValid = amiga;
+    queue->firstUnusedIndex = amiga ? DM1_EVENT_FREE_SLOT_END : (unsigned int)capacity;
+    for (i = 0; i < capacity; ++i) {
+        queue->pc34FreeNext[i] = DM1_EVENT_FREE_SLOT_END;
+        if (queue->events[i].type != DM1_EVENT_NONE) continue;
+        if (previous < 0) queue->firstUnusedIndex = i;
+        else queue->pc34FreeNext[previous] = (uint16_t)i;
+        previous = i;
+    }
+    memset(&groups, 0, sizeof(groups));
+    /* GROUP.C F0196: 60 active groups, 110 from Amiga 3.3 on. */
+    groups.capacity = profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+        profile->active_group_state_count > 60u ? 110u : 60u;
+    /* G0525 GameID: a random long chosen when the dungeon was started. */
+    if (csb_v1_atari_save_create_pc34_compat(
+            &dungeon, amiga, 12u, groups.capacity, (uint16_t)capacity,
+            csb_v1_runtime_fnv1a32((const uint8_t *)profile->party_state.Champions,
+                                   sizeof(profile->party_state.Champions)) ^
+                profile->game_time ^ (uint32_t)time(NULL),
+            &source, &size) == CSB_V1_ATARI_SAVE_OK)
+        result = csb_v1_runtime_write_native_container(
+            profile, &dungeon, &groups, queue, source, size, destination_path);
+done:
+    free(source);
+    free(queue);
     return result;
 }
 
@@ -2568,16 +2670,20 @@ int csb_v1_runtime_load_game_from_path(CSB_V1_RuntimeProfile *profile,
         }
     }
 
+    /* A complete Atari ST container also passes CSBWin's legacy layout. Only
+     * the native decoder checks every F0433 checksum up to the last byte, so
+     * a file it accepts is an original save and must keep that identity: the
+     * next save would otherwise be refused. */
+    if (csb_v1_runtime_try_load_original_atari_save_file(profile, path) ==
+        CSB_V1_LOAD_OK) {
+        return CSB_V1_LOAD_OK;
+    }
+
     /* CSBWin GAMEBLOCK1 is also 512 bytes, so the older Firestaff-native
     * header probe can produce a misleading positive before the CSBWin body
      * sections are considered. Try the authenticated CSBWin resume body
      * before falling through to native slots and roster paths. */
     if (csb_v1_runtime_apply_csbwin_resume_file(profile, path, 0u) == 0) {
-        return CSB_V1_LOAD_OK;
-    }
-
-    if (csb_v1_runtime_try_load_original_atari_save_file(profile, path) ==
-        CSB_V1_LOAD_OK) {
         return CSB_V1_LOAD_OK;
     }
 
@@ -7321,6 +7427,72 @@ static uint32_t csb_v1_runtime_update_creature_aspect_source(
 /* ReDMCSB GROUP.C F0208:1820-1834 orders the next C37 behavior deadline
  * against F0179's next group-aspect deadline.  The C7 approach branch uses
  * this after it has decided the next movement time. */
+static const uint8_t *csb_v1_runtime_linked_group_record_pc34(
+    const CSB_V1_DungeonData *dungeon, uint16_t group_thing, int map_index,
+    int map_x, int map_y, int *out_size);
+
+/* GROUP1.C F0180 for a group on another map than the party's. */
+static void csb_v1_runtime_f0180_start_wandering_off_party_map(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    uint8_t *group_record, int map_index, int map_x, int map_y)
+{
+    struct DM1_Event_V1 event;
+    uint16_t flags;
+    int size = 0;
+
+    if (!profile->dungeon_handle ||
+        (profile->dungeon_handle->square_bytes == 1 &&
+         !csb_v1_runtime_linked_group_record_pc34(
+             profile->dungeon_handle, group_thing, map_index, map_x, map_y,
+             &size))) {
+        return; /* The group waits in C60/C61 or is gone. */
+    }
+    flags = csb_v1_runtime_read_u16(group_record + 14);
+    if ((flags & 0x000fu) >= 4u)
+        csb_v1_runtime_write_u16(group_record + 14,
+                                 (uint16_t)(flags & ~0x000fu));
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(map_index, profile->game_time + 1u);
+    event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    event.priority = (uint8_t)(255 - csb_v1_runtime_creature_movement_ticks(
+        profile, (int)group_record[4]));
+    event.b_mapX = (uint8_t)map_x;
+    event.b_mapY = (uint8_t)map_y;
+    (void)dm1v1_event_add(&profile->timeline_queue, &event);
+}
+
+static void csb_v1_runtime_f0184_release_active_group(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing);
+static void csb_v1_runtime_delete_group_events_at_square(
+    CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y);
+
+/* MOVE.C F0267 result for F0209: 1 when the moved group left the party map
+ * or now waits in C60/C61. F0267 has then done the F0181, F0184 and F0180
+ * work, and F0209 returns without scheduling anything itself. */
+static int csb_v1_runtime_f0209_moved_group_left(
+    CSB_V1_RuntimeProfile *profile, const struct DM1_DispatchRecord_V1 *record,
+    uint16_t group_thing, uint8_t *group_record, int map_index, int map_x,
+    int map_y)
+{
+    int size = 0;
+
+    if (!profile->dungeon_handle || !group_record) return 0;
+    if (map_index == profile->current_level &&
+        (profile->dungeon_handle->square_bytes != 1 ||
+         csb_v1_runtime_linked_group_record_pc34(
+             profile->dungeon_handle, group_thing, map_index, map_x, map_y,
+             &size))) {
+        return 0;
+    }
+    csb_v1_runtime_delete_group_events_at_square(
+        profile, record->mapIndex, record->mapX, record->mapY);
+    csb_v1_runtime_f0184_release_active_group(profile, group_thing);
+    if (map_index != profile->current_level)
+        csb_v1_runtime_f0180_start_wandering_off_party_map(
+            profile, group_thing, group_record, map_index, map_x, map_y);
+    return 1;
+}
+
 static void csb_v1_runtime_schedule_c7_f0208_event(
     CSB_V1_RuntimeProfile *profile,
     int map_index,
@@ -7357,7 +7529,14 @@ static void csb_v1_runtime_schedule_c7_f0208_event(
         active_group = csb_v1_runtime_active_group_state_for_thing(
             profile, group_thing);
     }
-    if (!active_group) return;
+    if (!active_group) {
+        /* MOVE.C F0267: a group that left the party map has no ACTIVE_GROUP.
+         * F0180 starts it wandering there and F0209 returns at once. */
+        if (map_index != profile->current_level)
+            csb_v1_runtime_f0180_start_wandering_off_party_map(
+                profile, group_thing, group_record, map_index, map_x, map_y);
+        return;
+    }
 
     /* GROUP.C's C32 C6 call indexes Aspect[-1]. The byte-packed source
      * layout aliases that byte to HomeMapY, so preserve the literal bit test. */
@@ -8142,6 +8321,9 @@ static int csb_v1_runtime_group_destination_has_party_or_group(
         map_y);
 }
 
+static void csb_v1_runtime_f0184_release_active_group(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing);
+
 static void csb_v1_runtime_schedule_move_group_event(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
@@ -8197,6 +8379,13 @@ static void csb_v1_runtime_schedule_move_group_event(
     event.c_effect = (uint8_t)((group_thing >> 8) & 0xFFu);
     if (dm1v1_event_add(&profile->timeline_queue, &event) >= 0 &&
         retry_receipt.source_map_index >= 0) {
+        /* MOVESENS.C F0267 also calls F0181 for the source square and, on
+         * the party map, F0184 before F0265. An active slot left behind
+         * makes F0194 and F0195 fail at the next party map change. */
+        csb_v1_runtime_delete_group_events_at_square(
+            profile, retry_receipt.source_map_index,
+            retry_receipt.source_map_x, retry_receipt.source_map_y);
+        csb_v1_runtime_f0184_release_active_group(profile, group_thing);
         /* MOVESENS.C F0267 removes the C04 from its source list before the
          * C60/C61 event owns the deferred placement.  Leaving it linked
          * lets gameplay and the retry both own the same creature. */
@@ -9863,6 +10052,11 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
             if (!group_alive) return;
             thing_record = csb_v1_runtime_mutable_thing_record(
                 dungeon, group_thing, &thing_type, &thing_size);
+            if (csb_v1_runtime_f0209_moved_group_left(
+                    profile, record, group_thing, thing_record,
+                    moved_map_index, moved_map_x, moved_map_y)) {
+                return;
+            }
             if (thing_record && thing_type == 4 && thing_size >= 16) {
                 csb_v1_runtime_set_active_group_direction_group(
                     profile, group_thing, thing_record,
@@ -10155,6 +10349,11 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
+                    if (csb_v1_runtime_f0209_moved_group_left(
+                            profile, record, group_thing, thing_record,
+                            moved_map, moved_x, moved_y)) {
+                        return;
+                    }
                     if (!thing_record || thing_type != 4 || thing_size < 16) {
                         return;
                     }
@@ -10559,6 +10758,11 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
+                    if (csb_v1_runtime_f0209_moved_group_left(
+                            profile, record, group_thing, thing_record,
+                            w_map, wander_x, wander_y)) {
+                        return;
+                    }
                     if (thing_record && thing_type == 4 && thing_size >= 16) {
                         csb_v1_runtime_set_active_group_direction_group(
                             profile, group_thing, thing_record,
@@ -10624,6 +10828,11 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     if (!group_alive) return;
                     thing_record = csb_v1_runtime_mutable_thing_record(
                         dungeon, group_thing, &thing_type, &thing_size);
+                    if (csb_v1_runtime_f0209_moved_group_left(
+                            profile, record, group_thing, thing_record,
+                            flee_map_index, flee_x, flee_y)) {
+                        return;
+                    }
                     if (thing_record && thing_type == 4 && thing_size >= 16) {
                         csb_v1_runtime_set_active_group_direction_group(
                             profile, group_thing, thing_record,
@@ -10914,6 +11123,11 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         if (!group_alive) return;
                         thing_record = csb_v1_runtime_mutable_thing_record(
                             dungeon, group_thing, &thing_type, &thing_size);
+                        if (csb_v1_runtime_f0209_moved_group_left(
+                                profile, record, group_thing, thing_record,
+                                target_map_index, target_x, target_y)) {
+                            return;
+                        }
                         if (thing_record && thing_type == 4 &&
                             thing_size >= 16) {
                             if (consequence_moves == 0) {
@@ -11015,6 +11229,11 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                             group_thing,
                             &thing_type,
                             &thing_size);
+                        if (csb_v1_runtime_f0209_moved_group_left(
+                                profile, record, group_thing, thing_record,
+                                target_map_index, target_x, target_y)) {
+                            return;
+                        }
                         if (thing_record && thing_type == 4 &&
                             thing_size >= 16) {
                             if (consequence_moves == 0) {
@@ -14524,6 +14743,9 @@ static void csb_v1_runtime_clear_active_group_state(
             map_x,
             map_y,
             0);
+    /* A C04 has one ACTIVE_GROUP, which F0184 finds through the group and
+     * not through its square. A teleporter or pit may have moved it. */
+    if (!state) state = csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
     if (!state) return;
     memset(state, 0, sizeof(*state));
     if (profile->active_group_state_count > 0u) {
@@ -14555,6 +14777,37 @@ csb_v1_runtime_active_group_state_for_thing(
     return NULL;
 }
 
+static const uint8_t *csb_v1_runtime_linked_group_record_pc34(
+    const CSB_V1_DungeonData *dungeon, uint16_t group_thing, int map_index,
+    int map_x, int map_y, int *out_size);
+
+/* GROUP1.C F0184: the C04 keeps its live cells and facing, and behaviors
+ * from C4 on become C0. */
+static void csb_v1_runtime_f0184_release_active_group(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing)
+{
+    CSB_V1_RuntimeActiveGroupState *active =
+        csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
+    uint8_t *record;
+    int type = -1, size = 0;
+    if (!active) return;
+    record = csb_v1_runtime_mutable_thing_record(
+        profile->dungeon_handle, group_thing, &type, &size);
+    if (active->map_index == profile->current_level && record &&
+        type == THING_TYPE_GROUP && size >= 16 &&
+        csb_v1_runtime_read_u16(record) != THING_NONE) {
+        uint16_t flags = csb_v1_runtime_read_u16(record + 14);
+        record[5] = active->cells;
+        flags = (uint16_t)((flags & ~(uint16_t)(3u << 8)) |
+                           (uint16_t)((active->directions & 3u) << 8));
+        if ((flags & 0x000fu) >= 4u) flags &= (uint16_t)~0x000fu;
+        csb_v1_runtime_write_u16(record + 14, flags);
+    }
+    csb_v1_runtime_clear_active_group_state(
+        profile, group_thing, active->map_index, active->map_x,
+        active->map_y);
+}
+
 static void csb_v1_runtime_sync_active_group_state_from_record(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
@@ -14571,11 +14824,22 @@ static void csb_v1_runtime_sync_active_group_state_from_record(
     int direction;
     uint8_t cells;
     int existed;
+    int linked_size = 0;
 
     /* ReDMCSB GROUP.C F0183/F0184/F0200 keeps active-group Cells,
      * Directions, Aspect[4], GroupThingIndex, Prior/Home map coordinates,
      * and LastMoveTime beside the raw C04 group record. */
     if (!profile || !group_record) return;
+    /* Only groups standing on the party map own an ACTIVE_GROUP. A group
+     * that left the map, waits in C60/C61 or was deleted has none. */
+    if (level != profile->current_level ||
+        (profile->dungeon_handle && profile->dungeon_handle->square_bytes == 1 &&
+         !csb_v1_runtime_linked_group_record_pc34(
+             profile->dungeon_handle, group_thing, level, map_x, map_y,
+             &linked_size))) {
+        csb_v1_runtime_f0184_release_active_group(profile, group_thing);
+        return;
+    }
     flags = csb_v1_runtime_read_u16(group_record + 14);
     direction = (int)((flags >> 8) & 0x03u);
     cells = group_record[5];
@@ -14619,7 +14883,7 @@ static void csb_v1_runtime_sync_active_group_state_from_record(
     }
     state->cells = cells;
     state->directions = directions;
-    if (moved) {
+    if (moved && existed) {
         state->last_move_time = profile->game_time;
     } else if (!existed) {
         /* GROUP.C F0183 initializes LastMoveTime to GameTime - 127, including

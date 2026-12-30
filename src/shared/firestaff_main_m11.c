@@ -10,6 +10,7 @@
 #include "asset_status_m12.h"
 #include "menu_startup_m12.h"
 #include "asset_find_by_hash.h"
+#include "csb_v1_new_adventure_pc34_compat.h"
 #include "firestaff_game_data_fingerprint.h"
 #include "firestaff_version.h"
 #include "fs_portable_compat.h"
@@ -29,6 +30,7 @@
 #include <string.h>
 #include <errno.h>
 #include <limits.h>
+#include <time.h>
 
 /* IMG3 global state required by the GRAPHICS.DAT image decompressor */
 unsigned short G2157_;
@@ -73,7 +75,8 @@ static void usage(FILE* out, const char* prog, int developer) {
                 "  --save <path>                  Load a save for direct launch\n"
                 "  --fm-towns | --amiga           Select a matching edition\n"
                 "  --dm1-fmtowns-ja | --csb-fmtowns-ja\n"
-                "  --csb-utility-disk | --csb-hint-oracle\n\n"
+                "  --csb-utility-disk | --csb-hint-oracle\n"
+                "  --csb-new-adventure <save>     Take a CSB prison party to the main game\n\n"
                 "Display and sound\n"
                 "  --width <px> --height <px>     Set window size\n"
                 "  --scale-mode <1x|2x|3x|4x|fit|stretch>\n"
@@ -113,6 +116,7 @@ static void usage(FILE* out, const char* prog, int developer) {
             "  --save <path>       Resume a validated save for --game\n"
             "  --csb-hint-oracle   Open Atari R1 CSB Utility Disk Hint Oracle (requires --data-dir; optional --save MINI.DAT)\n"
             "  --csb-utility-disk  Open the verified FM Towns CSB C06 Utility Disk\n"
+            "  --csb-new-adventure <save>  Take an Atari ST or Amiga CSB prison party into the main dungeon (needs MINI.DAT from the Utility Disk below --data-dir)\n"
             "  --dm2-english-companion <path>  Hash-verified PC-English GRAPHICS.DAT for DM2 FM Towns\n"
             "  --scan-data         Recursively scan asset directory by hash and exit\n"
             "  --scan-game-data    Alias for --scan-data\n"
@@ -777,7 +781,7 @@ static int is_value_option(const char* value) {
         "--theron-vram-snapshot", "--theron-vce-snapshot",
         "--theron-vdc-state", "--theron-vdc-sat", "--theron-vdc-io",
         "--boot-probe-expect-phase", "--boot-probe-expect-party",
-        "--boot-probe-expect-asset-md5", "--save",
+        "--boot-probe-expect-asset-md5", "--save", "--csb-new-adventure",
         "--boot-probe-expect-startup-animation",
         "--dm2-english-companion", "--ra-user", "--ra-token"
     };
@@ -904,6 +908,7 @@ int main(int argc, char** argv) {
     int verbose = 0;
     int debug = 0;
     int debugFullRedraw = 0;
+    const char *csbNewAdventureSource = NULL;
     int platformOverrideSpecified = 0;
     int theronAuthenticatedFallback = 0;
     int enableExternalArchiveTools = 0;
@@ -1267,6 +1272,12 @@ int main(int argc, char** argv) {
             opts.savePath = argv[++i];
             continue;
         }
+        if (strcmp(a, "--csb-new-adventure") == 0 && i + 1 < argc) {
+            csbNewAdventureSource = argv[++i];
+            opts.gameId = "csb";
+            opts.directLaunch = 1;
+            continue;
+        }
         if (strcmp(a, "--dm2-english-companion") == 0 && i + 1 < argc) {
             opts.dm2EnglishCompanionPath = argv[++i];
             continue;
@@ -1530,6 +1541,41 @@ int main(int argc, char** argv) {
     }
     if (opts.csbFmtownsUtilityDisk) {
         opts.architectureOverride = M12_ARCH_FM_TOWNS;
+    }
+    if (csbNewAdventureSource) {
+        static char newAdventurePath[1024];
+        int platform =
+            csb_v1_new_adventure_save_platform_pc34(csbNewAdventureSource);
+        CSB_V1_NewAdventureResult result = CSB_V1_NEW_ADVENTURE_ERR_WRITE;
+        if (!opts.dataDir || !opts.dataDir[0]) {
+            fprintf(stderr,
+                    "firestaff: --csb-new-adventure requires --data-dir\n");
+            return 2;
+        }
+        if (csb_v1_new_adventure_destination_pc34(
+                csbNewAdventureSource, newAdventurePath,
+                sizeof(newAdventurePath)))
+            result = csb_v1_new_adventure_create_file_pc34(
+                opts.dataDir, csbNewAdventureSource, newAdventurePath, 0,
+                (uint32_t)time(NULL));
+        if (result != CSB_V1_NEW_ADVENTURE_OK) {
+            fprintf(stderr, "firestaff: --csb-new-adventure failed: %s\n",
+                    result == CSB_V1_NEW_ADVENTURE_ERR_SOURCE
+                        ? "not an Atari ST or Amiga CSB save with a party"
+                    : result == CSB_V1_NEW_ADVENTURE_ERR_NOT_PRISON
+                        ? "this party has already left the prison"
+                    : result == CSB_V1_NEW_ADVENTURE_ERR_NO_MINI
+                        ? "no original MINI.DAT found below --data-dir"
+                        : "the new save could not be written");
+            return 3;
+        }
+        fprintf(stdout, "CSB NEW ADVENTURE: %s\n", newAdventurePath);
+        opts.savePath = newAdventurePath;
+        if (!platformOverrideSpecified) {
+            opts.architectureOverride = platform == 1 ? M12_ARCH_ATARI_ST
+                                                      : M12_ARCH_AMIGA;
+            platformOverrideSpecified = 1;
+        }
     }
     if (opts.savePath && !opts.csbHintOracle && !opts.gameId) {
         fprintf(stderr, "firestaff: --save requires --game <id>\n");

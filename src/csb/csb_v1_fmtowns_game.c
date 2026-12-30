@@ -2077,11 +2077,12 @@ static uint8_t csb_v1_fmtowns_adventure_random(void *context)
     return (uint8_t)csb_v1_fmtowns_game_next_source_random_word((uint32_t *)context);
 }
 
-static void csb_v1_fmtowns_adventure_empty_slot(
+/* F7090 (CEDTINCI.C:206) runs F7020 on the source game, after F7088
+ * (CEDTINCR.C:93) has copied its champions. The modifiers of carried objects
+ * thus leave the loaded source party only; the new party keeps them. */
+static void csb_v1_fmtowns_adventure_keep_modifier(
     void *context, uint16_t champion, uint16_t slot, uint16_t thing)
 {
-    /* The admission gate below permits only empty slots, for which
-     * F7020 has no object modifier to remove. */
     (void)context; (void)champion; (void)slot; (void)thing;
 }
 
@@ -2103,7 +2104,7 @@ int csb_v1_fmtowns_game_make_new_adventure_pc34(
     uint32_t random_state;
     char stage[1024], backup[1024];
     FILE *file = NULL;
-    int staged = 0, saved = 0, i, j, stage_length;
+    int staged = 0, saved = 0, stage_length;
     if (!profile || !game_receipt || !party || !portraits || !save_path ||
         !profile->runtime.csbwin_random_seed_valid ||
         !csb_v1_fmtowns_utility_champion_names_unique(party) ||
@@ -2116,14 +2117,6 @@ int csb_v1_fmtowns_game_make_new_adventure_pc34(
         !csb_v1_fmtowns_game_original_backup_path(save_path, backup, sizeof(backup))) return 0;
     stage_length = snprintf(stage, sizeof(stage), "%s.firestaff-adventure", save_path);
     if (stage_length < 0 || (size_t)stage_length >= sizeof(stage)) return 0;
-    /* F7020/F7019 gives no modifier for a type-0 text thing.
-     * The original F31J prison save has 0x00ff in slot 29; F7090
-     * clears it just like an empty slot. Reject all other nonempty
-     * slots until object-modifier ownership is available. */
-    for (i = 0; i < party->ChampionCount; ++i)
-        for (j = 0; j < CSB_V1_SLOT_COUNT; ++j)
-            if (party->Champions[i].Slots[j] != 0xffffu &&
-                !(j == 29 && party->Champions[i].Slots[j] == 0x00ffu)) return 0;
     if (!(file = fopen(save_path, "rb"))) return 0;
     if (fread(source_header, 1u, sizeof(source_header), file) != sizeof(source_header)) {
         fclose(file); return 0;
@@ -2149,7 +2142,7 @@ int csb_v1_fmtowns_game_make_new_adventure_pc34(
     if (!redmcsb_f7090_make_new_adventure_pc34(
             &unused_source, receipt.platform, &unused_destination, &platform, &useless,
             party, destination, (uint16_t)party->ChampionCount,
-            csb_v1_fmtowns_adventure_random, csb_v1_fmtowns_adventure_empty_slot,
+            csb_v1_fmtowns_adventure_random, csb_v1_fmtowns_adventure_keep_modifier,
             &random_state) ||
         csb_v1_runtime_set_party_state(&private_profile->runtime, destination) != 0)
         goto done;
@@ -2486,6 +2479,24 @@ static int csb_v1_fmtowns_game_startup_mini_header_open(
         header + CSB_V1_FMTOWNS_SAVE_HEADER_DUNGEON_ID_OFFSET);
     receipt->startup_mini_header_verified = 1;
     return csb_v1_fmtowns_game_startup_mini_save_parts_open(receipt, header);
+}
+
+int csb_v1_fmtowns_game_save_language_pc34(const char *path, int *out_language)
+{
+    unsigned char header[CSB_V1_FMTOWNS_SAVE_HEADER_BYTES];
+    unsigned int platform;
+
+    if (!path || !out_language ||
+        !csb_v1_fmtowns_game_read_span(path, 0u, header, sizeof(header)) ||
+        !redmcsb_f7061_is_read_save_header_successful_pc34(
+            header, sizeof(header), CSB_V1_FMTOWNS_CSB_HEADER_KEY_WORD_INDEX))
+        return 0;
+    platform = csb_v1_fmtowns_game_read_le16(
+        header + CSB_V1_FMTOWNS_SAVE_HEADER_PLATFORM_OFFSET);
+    if (platform != 7u && platform != 8u) return 0;
+    *out_language = platform == 8u ? CSB_FMTOWNS_SWITCH_JAPANESE
+                                   : CSB_FMTOWNS_SWITCH_ENGLISH;
+    return 1;
 }
 
 int csb_v1_fmtowns_game_user_save_open(

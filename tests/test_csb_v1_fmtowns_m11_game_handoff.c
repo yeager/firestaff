@@ -4733,27 +4733,19 @@ static void check_f31_utility_loaded_world(M11_GameViewState *view,
          * selected champions, and F7052 replaces only the selected slot. */
         {
             CSB_V1_FmtownsStartupState *mini = calloc(1u, sizeof(*mini));
-            size_t source_size = 0u, rejected_size = 0u;
-            uint8_t *source_bytes = load_file(path, &source_size), *rejected_bytes;
+            size_t source_size = 0u;
+            uint8_t *source_bytes = load_file(path, &source_size);
             uint16_t old_slot = party->Champions[0].Slots[0];
             int ready = mini && source_bytes && csb_v1_fmtowns_game_load_startup_state(
                 &view->csbFmtownsGameHandoffReceipt, mini);
             CHECK(ready, "F7090 loads original MINI destination and source slot");
             if (ready) {
                 party->Champions[0].Slots[0] = 0x1000u;
-                CHECK(!csb_v1_fmtowns_game_make_new_adventure_pc34(profile,
-                    &view->csbFmtownsGameHandoffReceipt, party, portraits, path),
-                    "F7090 rejects equipment without a modifier owner");
-                party->Champions[0].Slots[0] = old_slot;
-                rejected_bytes = load_file(path, &rejected_size);
-                CHECK(rejected_bytes && rejected_size == source_size &&
-                    memcmp(rejected_bytes, source_bytes, source_size) == 0,
-                    "F7090 rejected transfer preserves source slot");
-                free(rejected_bytes);
                 csb_v1_fmtowns_game_startup_state_free(after);
                 CHECK(csb_v1_fmtowns_game_make_new_adventure_pc34(profile,
                     &view->csbFmtownsGameHandoffReceipt, party, portraits, path),
-                    "F7090 writes new adventure from original MINI");
+                    "F7090 writes new adventure for a party that carries objects");
+                party->Champions[0].Slots[0] = old_slot;
                 memset(&receipt, 0, sizeof(receipt));
                 loaded = csb_v1_fmtowns_game_user_save_open(profile,
                     &view->csbFmtownsGameHandoffReceipt, path, &receipt) &&

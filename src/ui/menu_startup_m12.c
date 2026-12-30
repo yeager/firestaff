@@ -23,6 +23,7 @@
 #include "csb_v1_save_load_pc34_compat.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
+#include "csb_v1_new_adventure_pc34_compat.h"
 #include "csb_f31_3d_launch_gate.h"
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v22_modern_assets_pc34.h"
@@ -2383,6 +2384,7 @@ static void m12_show_missing_game_data_file_popup(M12_StartupMenuState* state,
     state->csbImportDm1LaunchRequested = 0;
     state->csbImportDm1SavePath[0] = '\0';
     state->csbImportDm1ConfirmActive = 0;
+    state->csbNewAdventureConfirmActive = 0;
     state->csbImportDm1ConfirmPath[0] = '\0';
     state->csbImportDm1ConfirmFilename[0] = '\0';
     m12_set_buffered_message(state, line1, line2, line3);
@@ -3395,6 +3397,20 @@ static int m12_save_browser_select_first_game(M12_StartupMenuState* state,
                         ? state->saveBrowser.selectedIndex - 7
                         : 0;
             }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The newest CSB prison party is the usual one to take to the main game. */
+static int m12_save_browser_select_csb_prison_party(
+    M12_StartupMenuState* state) {
+    int i;
+    for (i = 0; i < state->saveBrowser.entryCount; ++i) {
+        if (state->saveBrowser.entries[i].csbNewAdventureReady) {
+            state->saveBrowser.selectedIndex = i;
+            state->saveBrowser.scrollOffset = i > 7 ? i - 7 : 0;
             return 1;
         }
     }
@@ -4538,6 +4554,7 @@ static void m12_probe_quick_resume(M12_StartupMenuState* state) {
     state->csbImportDm1LaunchRequested = 0;
     state->csbImportDm1SavePath[0] = '\0';
     state->csbImportDm1ConfirmActive = 0;
+    state->csbNewAdventureConfirmActive = 0;
     state->csbImportDm1ConfirmPath[0] = '\0';
     state->csbImportDm1ConfirmFilename[0] = '\0';
 
@@ -5964,6 +5981,7 @@ void M12_StartupMenu_InitWithOptions(M12_StartupMenuState* state,
     state->csbImportDm1LaunchRequested = 0;
     state->csbImportDm1SavePath[0] = '\0';
     state->csbImportDm1ConfirmActive = 0;
+    state->csbNewAdventureConfirmActive = 0;
     state->csbImportDm1ConfirmPath[0] = '\0';
     state->csbImportDm1ConfirmFilename[0] = '\0';
     state->activatedIndex = -1;
@@ -7439,7 +7457,8 @@ static int m12_main_action_csb_utility_import(M12_StartupMenuState* state) {
     if (M12_StartupMenu_OpenSaveBrowser(state) != 0) {
         return 1;
     }
-    if (!m12_save_browser_select_first_game(state, "dm1")) {
+    if (!m12_save_browser_select_csb_prison_party(state) &&
+        !m12_save_browser_select_first_game(state, "dm1")) {
         M12_MenuView returnView = state->saveBrowserReturnView;
         m12_enter_message_view(state);
         if (returnView == M12_MENU_VIEW_MAIN ||
@@ -7846,6 +7865,25 @@ static void m12_return_from_message_view(M12_StartupMenuState* state) {
     m12_clear_message_view(state);
 }
 
+/* An Atari ST save needs the Atari ST game and an Amiga save the Amiga one:
+ * the two containers differ. Switch editions when that game is installed. */
+static void m12_select_csb_edition_for_save(M12_StartupMenuState* state,
+                                            int gameSlot, const char* path) {
+    int platform = csb_v1_new_adventure_save_platform_pc34(path);
+    int architecture = platform == 1 ? M12_ARCH_ATARI_ST
+                     : platform == 3 ? M12_ARCH_AMIGA : M12_ARCH_AUTO;
+    int version;
+    if (architecture == M12_ARCH_AUTO ||
+        state->gameOptions[gameSlot].architectureIndex == architecture) {
+        return;
+    }
+    version = M12_AssetStatus_FindFirstMatchedVersionForArchitecture(
+        &state->assetStatus, "csb", architecture);
+    if (version < 0) return;
+    state->gameOptions[gameSlot].architectureIndex = architecture;
+    state->gameOptions[gameSlot].versionIndex = version;
+}
+
 static void m12_save_browser_request_launch(M12_StartupMenuState* state) {
     const M12_SaveBrowserEntry* entry;
     int gameSlot;
@@ -7872,6 +7910,8 @@ static void m12_save_browser_request_launch(M12_StartupMenuState* state) {
     pmode = m12_clamp_index(state->gameOptions[gameSlot].presentationModeIndex,
                             M12_PRESENTATION_MODE_COUNT);
     state->activatedIndex = entryIndex;
+    if (strcmp(entry->gameId, "csb") == 0)
+        m12_select_csb_edition_for_save(state, gameSlot, entry->fullPath);
     m12_normalize_game_version_index(state, gameSlot, 0);
     m12_enforce_mode_constraints(&state->gameOptions[gameSlot], pmode);
     snprintf(state->quickResumeGameId, sizeof(state->quickResumeGameId),
@@ -7888,6 +7928,70 @@ static void m12_save_browser_request_launch(M12_StartupMenuState* state) {
                              m12_text(state, M12_TEXT_ESC_RETURNS_TO_MENU));
 }
 
+/* CSB Utility Disk "Make New Adventure" (CEDTINCI.C F7090): write the prison
+ * party into the main dungeon from the user's own MINI.DAT and resume it. */
+static void m12_save_browser_commit_csb_new_adventure(
+    M12_StartupMenuState* state) {
+    char source[sizeof(state->csbImportDm1ConfirmPath)];
+    char destination[1024];
+    const char* problem;
+    int gameSlot = m12_game_slot_from_id("csb");
+    int entryIndex = m12_entry_index_for_game_id(state, "csb");
+    const char* language;
+    CSB_V1_NewAdventureResult result;
+
+    snprintf(source, sizeof(source), "%s", state->csbImportDm1ConfirmPath);
+    state->csbImportDm1ConfirmActive = 0;
+    state->csbNewAdventureConfirmActive = 0;
+    state->csbImportDm1ConfirmPath[0] = '\0';
+    state->csbImportDm1ConfirmFilename[0] = '\0';
+    if (gameSlot < 0 || gameSlot >= M12_CONFIG_GAME_COUNT || entryIndex < 0 ||
+        !state->entries[entryIndex].available) {
+        m12_show_missing_game_data_popup(state, "csb");
+        return;
+    }
+    language = g_languages[m12_clamp_index(
+        state->gameOptions[gameSlot].languageIndex, M12_UI_LANGUAGE_COUNT)];
+    result = csb_v1_new_adventure_destination_pc34(
+                 source, destination, sizeof(destination)) &&
+             strlen(destination) < sizeof(state->quickResumeSavePath)
+        ? csb_v1_new_adventure_create_file_pc34(
+              M12_AssetStatus_GetDataDir(&state->assetStatus), source,
+              destination, strcmp(language, "FR") == 0 ? 1
+                         : strcmp(language, "DE") == 0 ? 2 : 0,
+              (uint32_t)time(NULL))
+        : CSB_V1_NEW_ADVENTURE_ERR_WRITE;
+    if (result != CSB_V1_NEW_ADVENTURE_OK) {
+        problem = result == CSB_V1_NEW_ADVENTURE_ERR_NO_MINI
+            ? m12_tr(state, "MINI.DAT FROM THE UTILITY DISK REQUIRED")
+            : m12_tr(state, "THE SAVE COULD NOT BE CONVERTED");
+        m12_enter_message_view(state);
+        m12_set_buffered_message(state,
+                                 m12_tr(state, "MAIN ADVENTURE NOT STARTED"),
+                                 problem,
+                                 m12_text(state, M12_TEXT_ESC_RETURNS_TO_MENU));
+        return;
+    }
+    state->activatedIndex = entryIndex;
+    m12_select_csb_edition_for_save(state, gameSlot, destination);
+    m12_normalize_game_version_index(state, gameSlot, 0);
+    m12_enforce_mode_constraints(
+        &state->gameOptions[gameSlot],
+        m12_clamp_index(state->gameOptions[gameSlot].presentationModeIndex,
+                        M12_PRESENTATION_MODE_COUNT));
+    snprintf(state->quickResumeGameId, sizeof(state->quickResumeGameId),
+             "%s", "csb");
+    snprintf(state->quickResumeSavePath, sizeof(state->quickResumeSavePath),
+             "%s", destination);
+    state->quickResumeAvailable = 1;
+    state->quickResumeLaunchRequested = 1;
+    state->launchRequested = 1;
+    m12_enter_message_view(state);
+    m12_set_buffered_message(state, m12_tr(state, "LOADING SAVE"),
+                             "firestaff-csb-adventure.sav",
+                             m12_text(state, M12_TEXT_ESC_RETURNS_TO_MENU));
+}
+
 static void m12_save_browser_commit_csb_import(M12_StartupMenuState* state) {
     int csbGameSlot;
     int csbEntryIndex;
@@ -7898,6 +8002,10 @@ static void m12_save_browser_commit_csb_import(M12_StartupMenuState* state) {
     }
     if (!state->csbImportDm1ConfirmActive ||
         state->csbImportDm1ConfirmPath[0] == '\0') {
+        return;
+    }
+    if (state->csbNewAdventureConfirmActive) {
+        m12_save_browser_commit_csb_new_adventure(state);
         return;
     }
     csbGameSlot = m12_game_slot_from_id("csb");
@@ -7919,6 +8027,7 @@ static void m12_save_browser_commit_csb_import(M12_StartupMenuState* state) {
              state->csbImportDm1ConfirmPath);
     state->csbImportDm1LaunchRequested = 1;
     state->csbImportDm1ConfirmActive = 0;
+    state->csbNewAdventureConfirmActive = 0;
     state->csbImportDm1ConfirmPath[0] = '\0';
     state->csbImportDm1ConfirmFilename[0] = '\0';
     state->quickResumeLaunchRequested = 0;
@@ -7938,7 +8047,8 @@ static void m12_save_browser_request_csb_import(M12_StartupMenuState* state) {
         return;
     }
     entry = M12_SaveBrowser_GetSelected(&state->saveBrowser);
-    if (!entry || !entry->valid || strcmp(entry->gameId, "dm1") != 0) {
+    if (!entry || !entry->valid ||
+        (strcmp(entry->gameId, "dm1") != 0 && !entry->csbNewAdventureReady)) {
         (void)M12_SaveBrowser_HandleInput(&state->saveBrowser, 7);
         return;
     }
@@ -7957,15 +8067,20 @@ static void m12_save_browser_request_csb_import(M12_StartupMenuState* state) {
              "%s",
              entry->filename);
     state->csbImportDm1ConfirmActive = 1;
+    state->csbNewAdventureConfirmActive = entry->csbNewAdventureReady;
     state->csbImportDm1LaunchRequested = 0;
     state->csbImportDm1SavePath[0] = '\0';
     state->quickResumeLaunchRequested = 0;
     state->launchRequested = 0;
     m12_enter_message_view(state);
     m12_set_buffered_message(state,
-                             m12_tr(state, "IMPORT DM1 PARTY TO CSB?"),
+                             entry->csbNewAdventureReady
+                                 ? m12_tr(state, "START THE MAIN ADVENTURE WITH THIS PARTY?")
+                                 : m12_tr(state, "IMPORT DM1 PARTY TO CSB?"),
                              entry->filename,
-                             m12_tr(state, "ENTER IMPORTS / ESC CANCELS"));
+                             entry->csbNewAdventureReady
+                                 ? m12_tr(state, "ENTER STARTS / ESC CANCELS")
+                                 : m12_tr(state, "ENTER IMPORTS / ESC CANCELS"));
 }
 
 const char* M12_StartupMenu_SaveBrowserFooterText(
@@ -7982,6 +8097,10 @@ const char* M12_StartupMenu_SaveBrowserFooterText(
     if (strcmp(entry->gameId, "dm1") == 0) {
         return m12_tr(state,
                       "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS");
+    }
+    if (entry->csbNewAdventureReady) {
+        return m12_tr(state,
+                      "ENTER LOAD   ACTION STARTS MAIN ADVENTURE   ESC SETTINGS");
     }
     return m12_tr(state, "ENTER LOAD   ESC SETTINGS");
 }
@@ -8021,6 +8140,7 @@ static void m12_startup_menu_handle_input(M12_StartupMenuState* state,
                 m12_save_browser_commit_csb_import(state);
             } else if (input == M12_MENU_INPUT_BACK) {
                 state->csbImportDm1ConfirmActive = 0;
+                state->csbNewAdventureConfirmActive = 0;
                 state->csbImportDm1ConfirmPath[0] = '\0';
                 state->csbImportDm1ConfirmFilename[0] = '\0';
                 state->csbImportDm1LaunchRequested = 0;

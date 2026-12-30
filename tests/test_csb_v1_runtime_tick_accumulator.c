@@ -14828,9 +14828,10 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
           "C37 teleported group falls to the next map");
     CHECK(test_get_le16(raw, 158) >= 18u && test_get_le16(raw, 158) <= 23u,
           "C37 teleported group receives F0191 fall damage");
-    /* Shared LCG seed after nine draws from 0x12345678, including F0228 and the
-     * F0191 fall roll. The source stream must survive the transition. */
-    CHECK(profile.csbwin_random_seed == UINT32_C(0xe3bb57cb),
+    /* Shared LCG seed after three draws from 0x12345678, including F0228 and the
+     * F0191 fall roll. GROUP.C F0209 line 2175 returns as soon as F0267
+     * reports that the group left the map, so no aspect or delay is drawn. */
+    CHECK(profile.csbwin_random_seed == UINT32_C(0x890bc7d5),
           "C37 teleported group retains the F0191 random stream");
 
     } else {
@@ -15159,12 +15160,9 @@ static void test_c37_group_stair_transition(void)
           "the stair-exiting group retains its authentic C04 record");
     CHECK(count_queued_c37_at(&profile, 1, 0, 2) > 0,
           "the group C37/aspect chain follows the lower-map stairs exit");
-    CHECK(profile.active_group_state_count == 1 &&
-              profile.active_group_state[0].group_thing == stair_exit_group &&
-              profile.active_group_state[0].map_index == 1 &&
-              profile.active_group_state[0].map_x == 0 &&
-              profile.active_group_state[0].map_y == 2,
-          "the active-group receipt follows the rotated stair exit Thing");
+    /* MOVE.C F0267 calls F0184 when a group leaves the party map. */
+    CHECK(profile.active_group_state_count == 0,
+          "the group that left the party map has no ACTIVE_GROUP");
 }
 
 static void test_explosion_c25_persistent_smoke_requeues_until_depleted(void)

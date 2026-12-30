@@ -122,6 +122,31 @@ static void check_reload_of_startup_slot(M11_GameViewState *view)
               runtime->party_state.Champions[0].CurrentHealth == health,
           "F9 restores the slot the game was started from");
 
+    /* PANEL.C F0352: eight VBlanks after the eye is clicked, the game goes
+     * on. A resumed Atari game used to have no VBlank clock and stopped. */
+    (void)M11_GameView_HandlePointerButton(view, 55, 10,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34);
+    (void)M11_GameView_AdvanceIdleTick(view);
+    (void)M11_GameView_HandlePointerButtonRelease(view, 55, 10,
+                                                  DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(view->inventoryPanelActive, "the inventory opens");
+    CHECK(M11_GameView_HandlePointerButton(view, 20, 49,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW,
+          "the eye takes the click");
+    for (int i = 0; i < 12; ++i) {
+        (void)M11_GameView_AdvanceIdleTick(view);
+        (void)M11_GameView_AdvanceCsbNativeGameplayVBlankMs(view, 20u);
+    }
+    (void)M11_GameView_HandlePointerButtonRelease(view, 20, 49,
+                                                  DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(!M11_GameView_Dm1SourceEyeDelayPending(view),
+          "the eye delay ends in a resumed game");
+    (void)M11_GameView_HandlePointerButton(view, 55, 10,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34);
+    (void)M11_GameView_AdvanceIdleTick(view);
+    (void)M11_GameView_HandlePointerButtonRelease(view, 55, 10,
+                                                  DM1_V1_MOUSE_MASK_LEFT_PC34);
+
     /* ENDGAME.C F0444: the restart button loads that slot again. */
     for (int i = 0; i < count; ++i) {
         runtime->party_state.Champions[i].CurrentHealth = 1;

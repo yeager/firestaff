@@ -1,3 +1,25 @@
+## CSB from New Game to the ending: order of work
+
+Found while walking the whole route with the original media, highest
+priority first. The faults that stopped the route are fixed, see
+`DONE-csb.md` ("CSB from New Game to the ending").
+
+1. Nobody has played the whole game by hand. The steps have been run one by
+   one in a headless probe with real input calls: recruiting, saving, the main
+   adventure, long random walks, alcoves, the altar and the ending. Between
+   the steps the probe moved the party. Play it through in a window, on at
+   least one edition, and compare with an original or an emulator.
+2. A Dungeon Master party still starts in the prison (`MINI.DAT`). The
+   original utility disk sends it there too, but the launcher does not say so,
+   and its next step, "make new adventure", has to be found in the save list.
+3. Atari ST and Amiga share one quicksave file. A save in the main dungeon
+   replaces the prison save.
+4. A creature group that teleports to an occupied square waits before it is
+   rotated. MOVESENS.C F0262 rotates it first.
+5. Atari ST: F0436's palette fade on the victory page, see below.
+6. The failing real-media tests below. Decide for each one if the game or the
+   expectation is wrong.
+
 ## CSB Modern creature bodies
 
 Rive, Black Flame, Zytaz and the Hellhound's fire do not light the walls
@@ -16,7 +38,8 @@ probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
 
 - Atari ST: F0436's palette fade before and after the F0444 champion page is
   not drawn. Compare the page with an original or emulator capture.
-- Atari ST in Modern mode: check that the champion page is shown.
+- Modern mode builds the same death and victory pages as Original on Atari ST,
+  Amiga and FM Towns. Look at them once in a real window.
 - Party death: compare the F0444 pages with an original or emulator capture.
   Amiga 3.3/3.5 has the restart box from `F1011` untested on original media.
 

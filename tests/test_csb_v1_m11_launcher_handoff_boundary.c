@@ -4073,7 +4073,7 @@ static void expect_amiga_native_action_icons(M11_GameViewState *view)
                 int sx = 233 + x, sy = 86 + y;
                 if (x >= 2 && x < 18 && y >= 10 && y < 26) {
                     unsigned char source = atlas[(y - 10) * 256 + 144 + x - 2];
-                    pixel = source == 11u ? 4u : 0u;
+                    pixel = source == 12u ? 4u : 0u;
                 }
                 if (disabled && ((sx ^ sy) & 1) == 0) pixel = 0;
                 /* The native Amiga middle scanline band uses palette bank 1. */

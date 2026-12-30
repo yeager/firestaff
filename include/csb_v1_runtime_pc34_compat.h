@@ -3410,6 +3410,11 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     const CSB_V1_RuntimeProfile *profile,
     const char *source_path,
     const char *destination_path);
+
+/* Write the first native save of an Atari ST or Amiga game that began with
+ * New Game (LOADSAVE.C F0433). Fails when the game was resumed from a save. */
+int csb_v1_runtime_write_new_game_original_save_to_path(
+    const CSB_V1_RuntimeProfile *profile, const char *destination_path);
 /* The source path is published only after a native Atari/Amiga save has
  * passed the complete decoder and reached the runtime.  `current` re-reads
  * it and rejects any later drift before a write can use it as a template. */

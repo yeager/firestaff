@@ -47,6 +47,7 @@ typedef struct {
     uint32_t dm1PC34PartEnvelopePayloadBytes;   /* total save-part payload bytes */
     uint32_t dm1PC34RoundtripBytes;             /* exported PC34 byte count */
     uint32_t dm1PC34RoundtripGameTime;          /* original save game tick */
+    int  csbNewAdventureReady;                  /* ST/Amiga prison party for MINI.DAT */
     time_t fileModTime;                         /* file modification time */
     long   fileSize;                            /* file size in bytes     */
 } M12_SaveBrowserEntry;

@@ -567,6 +567,10 @@ int csb_v1_fmtowns_game_apply_startup_state(
 int csb_v1_fmtowns_game_apply_startup_state_private(
     CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime);
 
+/* 1 when the file has a valid FM Towns CSB save header; *out_language then
+ * tells which edition wrote it (platform 7 English, 8 Japanese). */
+int csb_v1_fmtowns_game_save_language_pc34(const char *path, int *out_language);
+
 /* F0435 user-save admission and state transfer.  The file has no expected
  * retail hash: each real save differs.  All five native checksums, format,
  * platform, dungeon identity, exact part extent and portrait extent must

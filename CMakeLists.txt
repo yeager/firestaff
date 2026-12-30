@@ -24370,6 +24370,37 @@ endif()
         COMMAND test_csb_v1_m11_f0435_f9_reload
     )
 
+    # New Game to a saved game, and the prison party into the main dungeon.
+    add_executable(test_csb_v1_new_game_save_and_adventure
+        tests/test_csb_v1_new_game_save_and_adventure.c
+    )
+    target_include_directories(test_csb_v1_new_game_save_and_adventure PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_csb_v1_new_game_save_and_adventure
+        PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    if(NOT MSVC)
+        target_compile_options(test_csb_v1_new_game_save_and_adventure PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME csb_v1_native_save_container
+        COMMAND test_csb_v1_new_game_save_and_adventure)
+    foreach(csb_platform st amiga)
+        if(csb_platform STREQUAL "st")
+            set(csb_media "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx")
+        else()
+            set(csb_media "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip")
+        endif()
+        set(csb_home "${CMAKE_CURRENT_BINARY_DIR}/csb-new-game-${csb_platform}")
+        file(MAKE_DIRECTORY "${csb_home}")
+        add_test(NAME csb_v1_new_game_save_and_adventure_${csb_platform}_real
+            COMMAND test_csb_v1_new_game_save_and_adventure
+                ${csb_platform} "${csb_media}" "${FIRESTAFF_WORKSPACE_DATA_DIR}")
+        set_tests_properties(csb_v1_new_game_save_and_adventure_${csb_platform}_real PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 300
+            ENVIRONMENT "HOME=${csb_home};XDG_DATA_HOME=${csb_home};XDG_CONFIG_HOME=${csb_home};SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;FIRESTAFF_AUDIO_ENABLE_SDL=0"
+            LABELS "tier2;csb;save;runtime;real_data;skip_safe")
+    endforeach()
+
     add_executable(test_csb_v1_m11_utility_capture_admission
         tests/test_csb_v1_m11_utility_capture_admission.c
     )

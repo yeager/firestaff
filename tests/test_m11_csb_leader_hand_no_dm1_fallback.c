@@ -418,9 +418,9 @@ static void check_amiga_inventory_slot_frames(void)
     memset(frame, 0xee, sizeof(frame));
     check(m11_csb_draw_amiga_inventory_slots(view, profile, frame, 320, 200),
           "draw native Amiga inventory slots");
-    /* F0291 leaves the frame untouched for an occupied non-acting slot. */
-    check(frame[(33 + 5 - 1) * 320 + 5 - 1] == 0xee,
-          "occupied normal hand does not draw an empty-slot frame");
+    /* CHAMDRAW.C F0291 gives slots 0..5 their normal box when occupied too. */
+    check(frame[(33 + 5 - 1) * 320 + 5 - 1] == 7,
+          "occupied normal hand keeps its normal slot frame");
     check(frame[(33 + 5 - 1) * 320 + 26 - 1] == 9,
           "acting hand draws C035 even when empty");
     check(frame[(33 + 5 - 1) * 320 + 47 - 1] == 8,

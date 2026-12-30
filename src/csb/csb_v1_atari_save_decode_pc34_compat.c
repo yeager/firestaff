@@ -32,6 +32,13 @@ enum {
     CSB_BLOCK2_CHARACTER_CHECKSUM_WORD = 46,
     CSB_BLOCK2_TIMER_CHECKSUM_WORD = 47,
     CSB_BLOCK2_TIMER_QUEUE_CHECKSUM_WORD = 48,
+    CSB_BLOCK2_FORMAT_WORD = 22,
+    CSB_BLOCK2_SAVE_AND_PLAY_WORD = 25,
+    CSB_BLOCK2_GAME_ID_WORD = 26,
+    CSB_BLOCK2_PLATFORM_WORD = 60,
+    CSB_BLOCK2_DUNGEON_ID_WORD = 61,
+    CSB_PLATFORM_ATARI_ST = 1,
+    CSB_PLATFORM_AMIGA = 3,
     CSB_BLOCK3_TIMER_COUNT_WORD = 12,
     CSB_BLOCK3_FIRST_UNUSED_TIMER_WORD = 13,
     CSB_BLOCK3_ITEM16_COUNT_WORD = 15,
@@ -200,6 +207,7 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
     size_t character_bytes;
     size_t character_record_bytes;
     size_t portrait_bytes;
+    int compact;
     uint16_t key;
     uint16_t checksum;
 
@@ -207,18 +215,6 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
     memset(out_info, 0, sizeof(*out_info));
     initial_bytes = csb_initial_word_bytes(bytes, size);
     initial_magic = initial_bytes ? read_be16(bytes) : 0u;
-    character_bytes = initial_bytes ? CSB_COMPACT_CHARACTER_BYTES
-                                    : CSB_CHARACTER_BYTES;
-    character_record_bytes = initial_bytes ? CSB_COMPACT_CHARACTER_RECORD_BYTES
-                                           : CSB_CHARACTER_RECORD_BYTES;
-    /* ReDMCSB LOADSAVE.C F0435:2800-2816 reads four native 32x29 portrait
-     * bitmaps after the encrypted party/events/timeline sections for Amiga
-     * and X68000 saves. Width 32 aligns to 16-pixel Amiga or 2-pixel X68000
-     * rows alike, yielding 16 bytes x 29 rows per portrait. */
-    portrait_bytes = initial_bytes
-        ? CSB_SOURCE_PORTRAIT_COUNT * CSB_SOURCE_PORTRAIT_STRIDE_BYTES *
-              CSB_SOURCE_PORTRAIT_HEIGHT
-        : 0u;
     if (size < initial_bytes + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES +
                    CSB_BLOCK3_BYTES) {
         return CSB_V1_ATARI_SAVE_ERR_TRUNCATED;
@@ -236,6 +232,24 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
             return CSB_V1_ATARI_SAVE_ERR_BLOCK2_CHECKSUM;
         }
     }
+
+    /* The Amiga Utility Disk's first English release writes MINI.DAT without
+     * any initial word. The header's Platform (LOADSAVE.C F0433:1607) tells
+     * its compact 320-byte champions from the Atari ST's 800-byte ones. */
+    compact = initial_bytes != 0u ||
+        block2[CSB_BLOCK2_PLATFORM_WORD] == CSB_PLATFORM_AMIGA;
+    character_bytes = compact ? CSB_COMPACT_CHARACTER_BYTES
+                                    : CSB_CHARACTER_BYTES;
+    character_record_bytes = compact ? CSB_COMPACT_CHARACTER_RECORD_BYTES
+                                           : CSB_CHARACTER_RECORD_BYTES;
+    /* ReDMCSB LOADSAVE.C F0435:2800-2816 reads four native 32x29 portrait
+     * bitmaps after the encrypted party/events/timeline sections for Amiga
+     * and X68000 saves. Width 32 aligns to 16-pixel Amiga or 2-pixel X68000
+     * rows alike, yielding 16 bytes x 29 rows per portrait. */
+    portrait_bytes = compact
+        ? CSB_SOURCE_PORTRAIT_COUNT * CSB_SOURCE_PORTRAIT_STRIDE_BYTES *
+              CSB_SOURCE_PORTRAIT_HEIGHT
+        : 0u;
 
     checksum = decrypt_words(bytes + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES,
                              CSB_BLOCK3_BYTES,
@@ -298,6 +312,8 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
     out_info->word11714 = block3[22];
     out_info->initial_word_bytes = initial_bytes;
     out_info->initial_word_magic = initial_magic;
+    out_info->platform = block2[CSB_BLOCK2_PLATFORM_WORD];
+    out_info->dungeon_id = block2[CSB_BLOCK2_DUNGEON_ID_WORD];
     out_info->character_data_bytes = character_bytes;
     out_info->character_record_bytes = character_record_bytes;
     out_info->portrait_data_bytes = portrait_bytes;
@@ -626,7 +642,9 @@ int csb_v1_atari_save_decode_party_pc34_compat(
             csb_v1_amiga_portrait_from_st(
                 source + CSB_CHARACTER_PORTRAIT_OFFSET, champion->Portrait);
     }
-    if (info.initial_word_magic == 0xdeadu) {
+    if (info.portrait_data_bytes &&
+            (info.initial_word_magic == 0xdeadu ||
+             info.platform == CSB_PLATFORM_AMIGA)) {
         const uint8_t *portraits = bytes + info.dungeon_offset -
             info.initial_word_bytes - info.portrait_data_bytes;
         /* F0435 reads four ST-planar portraits, then F0516 converts the
@@ -925,7 +943,9 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
         block2[CSB_BLOCK2_CHARACTER_CHECKSUM_WORD] = encrypt_words(
             character_words, info.character_data_bytes,
             block2[CSB_BLOCK2_CHARACTER_KEY_WORD], out_bytes + character_offset);
-        if (info.initial_word_magic == 0xdeadu) {
+        if (info.portrait_data_bytes &&
+            (info.initial_word_magic == 0xdeadu ||
+             info.platform == CSB_PLATFORM_AMIGA)) {
             size_t portrait_offset = info.dungeon_offset - info.portrait_data_bytes;
             /* F0433 converts active Amiga portraits before writing all four
              * raw portrait blocks. Keep inactive blocks byte-exact. */
@@ -986,4 +1006,144 @@ int csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
     if (!party) return CSB_V1_ATARI_SAVE_ERR_NULL;
     return csb_v1_atari_save_patch_gameblock2_internal(
         bytes, size, patch, party, out_bytes, out_size, out_info);
+}
+
+/* ReDMCSB LOADSAVE.C F0433:1550-1720 writes a save of a game that was never
+ * loaded from one (New Game). SAVE_HEADER holds 128 noise words whose last
+ * word solves the header checksum, then keys, checksums and identity words.
+ * F0196 leaves every active group record free (0xFFFF). The caller patches
+ * party, groups, events and the live dungeon into the returned container. */
+int csb_v1_atari_save_create_pc34_compat(
+    const CSB_V1_DungeonData *dungeon, int amiga, uint16_t dungeon_id,
+    uint16_t group_capacity, uint16_t event_capacity, uint32_t game_id,
+    uint8_t **out_bytes, size_t *out_size)
+{
+    enum { HEADERS = CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES + CSB_BLOCK3_BYTES };
+    static const int k_part_keys[5] = {
+        CSB_BLOCK2_BLOCK3_KEY_WORD, CSB_BLOCK2_ITEM16_KEY_WORD,
+        CSB_BLOCK2_CHARACTER_KEY_WORD, CSB_BLOCK2_TIMER_KEY_WORD,
+        CSB_BLOCK2_TIMER_QUEUE_KEY_WORD };
+    CSB_V1_AtariSaveInfo info;
+    uint16_t block2[CSB_BLOCK2_BYTES / 2u] = { 0 };
+    uint16_t sum = 0u, *plain = NULL;
+    uint32_t noise = game_id ? game_id : 1u;
+    size_t part_bytes[5], base, offset, total, i, part;
+    uint8_t *bytes;
+
+    if (!dungeon || !out_bytes || !out_size) return CSB_V1_ATARI_SAVE_ERR_NULL;
+    *out_bytes = NULL;
+    *out_size = 0u;
+    if (dungeon->raw_size < 2 || group_capacity == 0u ||
+        group_capacity > 1024u || event_capacity == 0u ||
+        event_capacity > DM1_EVENT_MAX_COUNT) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    base = amiga ? 2u : 0u;
+    part_bytes[0] = CSB_BLOCK3_BYTES;
+    part_bytes[1] = (size_t)group_capacity * CSB_ITEM16_BYTES;
+    part_bytes[2] = amiga ? CSB_COMPACT_CHARACTER_BYTES : CSB_CHARACTER_BYTES;
+    part_bytes[3] = (size_t)event_capacity * CSB_TIMER_BYTES;
+    part_bytes[4] = (size_t)event_capacity * CSB_TIMER_QUEUE_BYTES;
+    total = base + HEADERS + part_bytes[1] + part_bytes[2] + part_bytes[3] +
+        part_bytes[4] + (size_t)dungeon->raw_size + 2u;
+    if (amiga) total += (size_t)CSB_SOURCE_PORTRAIT_COUNT *
+        CSB_SOURCE_PORTRAIT_STRIDE_BYTES * CSB_SOURCE_PORTRAIT_HEIGHT;
+    bytes = (uint8_t *)calloc(1u, total);
+    plain = (uint16_t *)malloc(65536u);
+    if (!bytes || !plain) {
+        free(bytes);
+        free(plain);
+        return CSB_V1_ATARI_SAVE_ERR_TRUNCATED;
+    }
+    if (amiga) write_be16(bytes, 0xdeadu);
+#define CSB_SAVE_NOISE() (noise = noise * 1103515245u + 12345u, \
+                          (uint16_t)(noise >> 16))
+    for (i = 0u; i < CSB_BLOCK1_BYTES; i += 2u)
+        write_be16(bytes + base + i, CSB_SAVE_NOISE());
+    block2[CSB_BLOCK2_FORMAT_WORD] = amiga ? 0x0105u : 0x0102u; /* Useless 1, FormatID 5 or 2. */
+    block2[CSB_BLOCK2_SAVE_AND_PLAY_WORD] = 1u; /* SaveAndPlayChoice. */
+    block2[CSB_BLOCK2_GAME_ID_WORD] = (uint16_t)(game_id >> 16);
+    block2[CSB_BLOCK2_GAME_ID_WORD + 1] = (uint16_t)game_id;
+    block2[CSB_BLOCK2_PLATFORM_WORD] =
+        amiga ? CSB_PLATFORM_AMIGA : CSB_PLATFORM_ATARI_ST;
+    block2[CSB_BLOCK2_DUNGEON_ID_WORD] = dungeon_id;
+    offset = base + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES;
+    for (part = 0u; part < 5u; ++part) {
+        uint16_t key = CSB_SAVE_NOISE();
+        memset(plain, 0, part_bytes[part]);
+        if (part == 0u) {
+            plain[4] = 0xffffu;             /* Empty leader hand. */
+            plain[10] = plain[11] = 0xffffu;
+            plain[CSB_BLOCK3_FIRST_UNUSED_TIMER_WORD] = 0u;
+            plain[CSB_BLOCK3_TIMER_CAPACITY_WORD] = event_capacity;
+            plain[CSB_BLOCK3_ITEM16_CAPACITY_WORD] = group_capacity;
+        } else if (part == 1u) {
+            for (i = 0u; i < group_capacity; ++i) plain[i * 8u] = 0xffffu;
+        }
+        block2[k_part_keys[part]] = key;
+        block2[CSB_BLOCK2_BLOCK3_CHECKSUM_WORD + part] =
+            encrypt_words(plain, part_bytes[part], key, bytes + offset);
+        offset += part_bytes[part];
+    }
+#undef CSB_SAVE_NOISE
+    free(plain);
+    for (i = 0u; i < CSB_BLOCK2_BYTES / 2u; ++i)
+        sum = (uint16_t)(sum + block2[i]);
+    (void)encrypt_words(block2, CSB_BLOCK2_BYTES,
+        read_be16(bytes + base + CSB_BLOCK1_BLOCK2_KEY_OFFSET),
+        bytes + base + CSB_BLOCK1_BYTES);
+    write_be16(bytes + base + CSB_BLOCK1_BYTES - 2u, 0u);
+    write_be16(bytes + base + CSB_BLOCK1_BYTES - 2u,
+               (uint16_t)(block1_checksum(bytes + base) ^ sum));
+    if (csb_v1_atari_save_decode_pc34_compat(bytes, total, &info) !=
+            CSB_V1_ATARI_SAVE_OK ||
+        info.dungeon_size != (size_t)dungeon->raw_size + 2u ||
+        !csb_v1_dungeon_encode_be_tail_pc34_compat(
+            dungeon, bytes + info.dungeon_offset, info.dungeon_size)) {
+        free(bytes);
+        return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    }
+    *out_bytes = bytes;
+    *out_size = total;
+    return CSB_V1_ATARI_SAVE_OK;
+}
+
+/* CEDTINCI.C F7090:128-134 (both saves in the CSB header format). */
+int csb_v1_atari_save_adopt_identity_pc34_compat(
+    uint8_t *bytes, size_t size, const uint8_t *source, size_t source_size)
+{
+    CSB_V1_AtariSaveInfo info, source_info;
+    uint16_t block2[CSB_BLOCK2_BYTES / 2u], from[CSB_BLOCK2_BYTES / 2u];
+    uint16_t sum = 0u, key;
+    uint32_t game_id;
+    uint8_t *base;
+    size_t i;
+
+    if (!bytes || !source) return CSB_V1_ATARI_SAVE_ERR_NULL;
+    if (csb_v1_atari_save_decode_pc34_compat(bytes, size, &info) !=
+            CSB_V1_ATARI_SAVE_OK ||
+        csb_v1_atari_save_decode_pc34_compat(source, source_size,
+                                             &source_info) !=
+            CSB_V1_ATARI_SAVE_OK || info.platform != source_info.platform)
+        return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    base = bytes + info.initial_word_bytes;
+    source += source_info.initial_word_bytes;
+    key = read_be16(base + CSB_BLOCK1_BLOCK2_KEY_OFFSET);
+    (void)decrypt_words(base + CSB_BLOCK1_BYTES, CSB_BLOCK2_BYTES, key, block2);
+    (void)decrypt_words(source + CSB_BLOCK1_BYTES, CSB_BLOCK2_BYTES,
+                        read_be16(source + CSB_BLOCK1_BLOCK2_KEY_OFFSET), from);
+    /* Header bytes [256,296), then GameID + 1 and Useless 2. */
+    memcpy(block2, from, 40u);
+    game_id = (((uint32_t)from[CSB_BLOCK2_GAME_ID_WORD] << 16) |
+               from[CSB_BLOCK2_GAME_ID_WORD + 1]) + 1u;
+    block2[CSB_BLOCK2_GAME_ID_WORD] = (uint16_t)(game_id >> 16);
+    block2[CSB_BLOCK2_GAME_ID_WORD + 1] = (uint16_t)game_id;
+    if (info.platform == CSB_PLATFORM_AMIGA)
+        block2[CSB_BLOCK2_FORMAT_WORD] = (uint16_t)(
+            0x0200u | (block2[CSB_BLOCK2_FORMAT_WORD] & 0xffu));
+    for (i = 0u; i < CSB_BLOCK2_BYTES / 2u; ++i)
+        sum = (uint16_t)(sum + block2[i]);
+    (void)encrypt_words(block2, CSB_BLOCK2_BYTES, key, base + CSB_BLOCK1_BYTES);
+    write_be16(base + CSB_BLOCK1_BYTES - 2u, 0u);
+    write_be16(base + CSB_BLOCK1_BYTES - 2u,
+               (uint16_t)(block1_checksum(base) ^ sum));
+    return csb_v1_atari_save_decode_pc34_compat(bytes, size, &info);
 }
