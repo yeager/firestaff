@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- CSB Modern now has the carved stone and warm torchlight of DM1 Modern on walls, floors, ceilings, stairs and pits. Doors are oak, energy doors and teleporters shine softly, and wall ornaments have smooth outlines. Set `FIRESTAFF_CSB_MODERN_STONE=0` for the previous look. This needs a graphics card with OpenGL support.
+- CSB Modern no longer returns to the original pixels while you carry an object, or when a wall text is visible to the side or far away. The carried object has smooth outlines.
+- In CSB Modern, hidden pits are a stone lid with a faint crack. They covered the whole square in orange before.
+
 - In DM1 for PC, every spell is now visible in flight. Lightning, slime, poison and door-opening spells were invisible, and so was every spell to the left of the party. This applies to Original and Modern.
 
 - In DM1 Modern, spells and explosions are now fire, light and smoke that move and light up the stone around them. Spells in flight did not appear at all before.

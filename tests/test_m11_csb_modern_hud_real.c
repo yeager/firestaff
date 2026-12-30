@@ -10,6 +10,7 @@
 #include "render_sdl_m11.h"
 
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,6 +94,73 @@ static int page(const char *name, int whole, int wide, int smooth)
     return smooth ? changed > 100 && error < 10.0 : !changed;
 }
 
+/* A carried object lies above the picture and changes nothing else in it. */
+static int carried(void)
+{
+    static const int at[2][2] = {{ 112, 90 }, { 60, 12 }};
+    /* The recruited champion has empty hands: use the first weapon. */
+    const unsigned short thing = (unsigned short)(THING_TYPE_WEAPON << 10);
+    int w, h, w2, h2, ok = 1;
+    for (int i = 0; i < 2; ++i) {
+        view.pointerPositionKnown = 1;
+        view.pointerX = at[i][0]; view.pointerY = at[i][1];
+        uint8_t *kept = NULL;
+        for (int carry = 0; carry < 2; ++carry) {
+            view.leaderHandObjectPresent = carry;
+            view.leaderHandThing = carry ? thing : THING_NONE;
+            view.leaderHandIconIndex = 39; /* A sword. */
+            M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+            if (carry) M11_GameView_DrawLeaderHandCursor(&view,
+                M11_Render_GetFramebuffer(), 320, 200);
+            Uint64 start = SDL_GetTicks();
+            (void)M11_MainLoop_TestPresentDm1ModernGameFrame(&view, at[i][0], at[i][1]);
+            const uint8_t *rgba = M11_Render_GetPresentedRGBA(carry ? &w2 : &w, carry ? &h2 : &h);
+            if (!rgba) return 0;
+            if (!carry) {
+                kept = malloc((size_t)w * h * 4u);
+                if (!kept) return 0;
+                memcpy(kept, rgba, (size_t)w * h * 4u);
+                continue;
+            }
+            capture(i ? "carried-hud" : "carried-world", rgba, w2, h2);
+            /* The sword changes a compact area. Temporal antialiasing also
+             * moves a few edge pixels between any two frames. */
+            double sx = 0, sy = 0;
+            int inside = 0, outside = 0, side = 18 * h2 / 200;
+            static int column[8192], row[8192];
+            memset(column, 0, sizeof(column));
+            memset(row, 0, sizeof(row));
+            ok &= w == w2 && h == h2;
+            for (int pass = 0; pass < 2 && ok; ++pass) {
+                for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+                    const uint8_t *a = rgba + ((size_t)y * w + x) * 4u;
+                    const uint8_t *b = kept + ((size_t)y * w + x) * 4u;
+                    if (abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2]) <= 180) continue;
+                    if (!pass) { ++column[x]; ++row[y]; ++inside; }
+                    else if (fabs(x - sx) > side / 2 || fabs(y - sy) > side / 2) ++outside;
+                }
+                /* The medians find the sword in spite of scattered pixels. */
+                if (!pass) {
+                    int half = 0, x = 0, y = 0;
+                    while (x < w - 1 && (half += column[x]) * 2 < inside) ++x;
+                    half = 0;
+                    while (y < h - 1 && (half += row[y]) * 2 < inside) ++y;
+                    sx = x; sy = y;
+                }
+            }
+            printf("carried object at %d,%d: %dx%d then %dx%d, %d changed pixels around "
+                "%.0f,%.0f and %d elsewhere, %u ms\n", at[i][0], at[i][1], w, h, w2, h2,
+                inside - outside, sx, sy, outside, (unsigned)(SDL_GetTicks() - start));
+            ok &= inside - outside > side * side / 20 && outside < (inside - outside) / 4;
+        }
+        free(kept);
+    }
+    view.leaderHandObjectPresent = 0;
+    view.leaderHandThing = THING_NONE;
+    view.leaderHandIconIndex = -1;
+    return ok;
+}
+
 static int left(int x, int y)
 {
     return M11_GameView_HandlePointerButton(&view, x, y, 2) == M11_GAME_INPUT_REDRAW;
@@ -160,6 +228,7 @@ int main(int argc, char **argv)
          profile->runtime.party_state.ChampionCount == 1);
     /* The 3D view needs OpenGL. Without it the indexed page is presented. */
     STEP(page("party", 0, getenv("FIRESTAFF_CSB_WIDE_MODERN") != NULL, 1));
+    STEP(carried());
     /* Draw C017 as after F0435. The F0807 receipt that the entrance route
      * needs for this page is not complete in this harness. */
     ((CSB_V1_StartupRuntimeAssetSession_PC34 *)

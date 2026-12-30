@@ -51,6 +51,18 @@ int main(void)
     memset(kinds,0,sizeof(kinds));
     draw();
     for(int i=0;i<W*H*4;i++)if(canvas[i]!=40){fputs("scene changed\n",stderr);return 1;}
+    /* CSB Modern enlarges single bitmaps with the same shapes. */
+    static uint8_t icon[16*16*4],large[16*S*16*S*4];
+    for(int i=0;i<256;i++){icon[i*4]=200;icon[i*4+3]=i%16<=i/16?255:0;}
+    if(dm1_modern_soft_bitmap(icon,225,16,S,large) || !dm1_modern_soft_bitmap(icon,16,16,S,large))return 1;
+    least=W;most=-W;
+    for(int y=4*S;y<12*S;y++){
+        int x=16*S-1;
+        while(x>0 && large[(y*16*S+x)*4+3]<128)x--;
+        if(x-y<least)least=x-y;
+        if(x-y>most)most=x-y;
+    }
+    if(most-least>2 || large[(15*S*16*S+S)*4]!=200){fputs("bitmap\n",stderr);bad=1;}
     if(!bad)puts("soft pixels: ok");
     return bad;
 }

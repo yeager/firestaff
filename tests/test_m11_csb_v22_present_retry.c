@@ -15,6 +15,22 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *v, const CSB_V1_BootProfile *p,
     const uint8_t b[16][3], const uint8_t *i, int d)
 { (void)v; (void)p; (void)r; (void)a; (void)b; (void)i; (void)d; return 0; }
 void M11_CsbV22Wide_Close(void) {}
+/* A carried object is lifted off the page and drawn over the 3D view. */
+static int suspends, cursor_there, cursors;
+void M11_CsbV22Wide_Suspend(void) { ++suspends; }
+void M11_CsbV22Wide_SetCursor(const uint8_t icon[18*18], int left, int top, int x, int y)
+{ (void)left; (void)top; (void)x; (void)y; cursors += icon != NULL; }
+int M11_GameView_CsbModernCursor(const M11_GameViewState *v,
+    const uint8_t indexed[320*200], uint8_t restored[320*200], uint8_t icon[18*18],
+    int *left, int *top)
+{
+    (void)v;
+    if (!cursor_there) return 0;
+    memcpy(restored, indexed, 320*200);
+    memset(icon, 0xff, 18*18);
+    *left = *top = 100;
+    return 1;
+}
 int M11_CsbModernDrawHud(const uint8_t *indexed, const uint8_t palette[256][3],
     int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba)
 {
@@ -145,7 +161,7 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
     presenter->runtime = runtime;
     presenter->graphics = profile->fmtowns_graphics_bytes;
     presenter->executable = profile->fmtowns_executable_bytes;
-    static uint8_t page_pixel[4];
+    static uint8_t page_pixel[1280 * 800 * 4];
     presenter->bridge.page_rgba = page_pixel;
     return allow_open == 1;
 }
@@ -202,9 +218,10 @@ int main(void)
     CHECK_OVERLAY(v1FoodWaterPanelActive);
     CHECK_OVERLAY(v1ObjectDescriptionPanelActive);
     CHECK_OVERLAY(v1ChampionStatsPanelActive);
-    CHECK_OVERLAY(leaderHandObjectPresent);
     CHECK_OVERLAY(dm1HeldChampionIconOrdinal);
 #undef CHECK_OVERLAY
+    /* The GPU scene waits for the panel to close. */
+    CHECK(suspends == 22);
     profile->runtime.csbwin_party_sleeping=1;
     CHECK(!M11_CsbV22Present_Draw(view,page) && attempts==0);
     profile->runtime.csbwin_party_sleeping=0;
@@ -220,6 +237,12 @@ int main(void)
     allow_open = 1;
     CHECK(M11_CsbV22Present_Draw(view, page) && attempts == 5 &&
           presents == 1 && presented_width == 1280);
+    view->leaderHandObjectPresent = cursor_there = 1;
+    CHECK(M11_CsbV22Present_Draw(view, page) && attempts == 6 &&
+          presents == 2 && cursors == 1);
+    view->leaderHandObjectPresent = cursor_there = 0;
+    attempts = 5;
+    presents = 1;
     view->presentationWidth = 320;
     view->presentationHeight = 200;
     CHECK(M11_CsbV22Present_Draw(view, page) && attempts == 6 && last_scale == 3 &&

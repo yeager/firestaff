@@ -1,5 +1,6 @@
 #include "dm2_v1_scroll_text_format.h"
 #include "firestaff_amg_decode.h"
+#include "m11_csb_modern_cursor.h"
 #include "m11_csb_atari_st_title.h"
 #include "csb_native_rest_pointer.h"
 #include "csb_native_freeze_pointer.h"
@@ -90089,6 +90090,25 @@ int M11_GameView_CsbAtariCursorReady(const M11_GameViewState* state)
     return 1;
 }
 
+/* The last cursor written over a CSB Modern page: the carried object, or the
+ * Atari ST arrow or hand. Modern draws the dungeon in 3D over the page, so it
+ * lifts the cursor off and puts it back on top. */
+static struct {
+    const M11_GameViewState *owner;
+    int x,y;
+    uint8_t before[18*18],after[18*18];
+} s_csbModernCursor;
+
+static int m11_csb_modern_cursor_begin(const M11_GameViewState *s,int x,int y,int w,int h)
+{
+    if (s->sourceKind!=M11_GAME_SOURCE_CSB_BOOT ||
+        s->presentationMode!=M12_PRESENTATION_V22_MODERN || w!=320 || h!=200) return 0;
+    s_csbModernCursor.owner=s;
+    s_csbModernCursor.x=x;s_csbModernCursor.y=y;
+    memset(s_csbModernCursor.after,M11_CSB_CURSOR_CLEAR,sizeof(s_csbModernCursor.after));
+    return 1;
+}
+
 static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
                                    unsigned char *fb, int w, int h)
 {
@@ -90131,11 +90151,17 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
     }
     if (type == CSB_ST_CURSOR_OBJECT) return 0;
     pixels = type == CSB_ST_CURSOR_HAND ? s_csb_st_cursor.hand : s_csb_st_cursor.arrow;
+    const int record = m11_csb_modern_cursor_begin(s, x, y, w, h);
     for (int row = 0; row < 16; ++row) for (int column = 0; column < 16; ++column) {
         int dx = x + column, dy = y + row;
         unsigned char color = pixels[row * 16 + column];
-        if (color != 12 && dx >= 0 && dx < w && dy >= 0 && dy < h)
+        if (color != 12 && dx >= 0 && dx < w && dy >= 0 && dy < h) {
+            if (record) {
+                s_csbModernCursor.before[row*18+column] = fb[dy*w+dx];
+                s_csbModernCursor.after[row*18+column] = color;
+            }
             fb[dy*w+dx] = color;
+        }
     }
     return 1;
 }
@@ -90150,6 +90176,30 @@ static struct {
     uint8_t before[18*18],after[18*18],written[18*18];
 } s_dm1ModernCursor;
 
+int M11_GameView_CsbModernCursor(const M11_GameViewState *state,
+    const uint8_t indexed[320*200],uint8_t restored[320*200],uint8_t icon[18*18],
+    int *left,int *top)
+{
+    int found=0;
+    if(!state||!indexed||!restored||!icon||!left||!top||
+       s_csbModernCursor.owner!=state||!state->pointerPositionKnown||
+       abs(s_csbModernCursor.x-state->pointerX)>8||
+       abs(s_csbModernCursor.y-state->pointerY)>8)return 0;
+    memcpy(restored,indexed,320u*200u);
+    memcpy(icon,s_csbModernCursor.after,sizeof(s_csbModernCursor.after));
+    for(int y=0;y<18;y++)for(int x=0;x<18;x++){
+        const int at=y*18+x,dx=s_csbModernCursor.x+x,dy=s_csbModernCursor.y+y;
+        if(icon[at]==M11_CSB_CURSOR_CLEAR||dx<0||dx>=320||dy<0||dy>=200)continue;
+        /* A later overlay may cover a part. Without any part it is not there. */
+        if(indexed[dy*320+dx]!=icon[at])continue;
+        restored[dy*320+dx]=s_csbModernCursor.before[at];
+        ++found;
+    }
+    if(!found)return 0;
+    *left=s_csbModernCursor.x;*top=s_csbModernCursor.y;
+    return 1;
+}
+
 void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,
@@ -90160,6 +90210,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
     uint8_t pointerBitmap[REDMCSB_F0702_POINTER_BITMAP_BYTES_PC34];
     int iconIndex;
     memset(&s_dm1ModernCursor,0,sizeof(s_dm1ModernCursor));
+    s_csbModernCursor.owner=NULL;
     if (M11_GameView_Dm1SourcePointerHidden(state)) return;
     if (m11_draw_csb_f31_cursor(state, framebuffer, framebufferWidth,
                                 framebufferHeight)) return;
@@ -90242,6 +90293,8 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
             }
         }
     }
+    (void)m11_csb_modern_cursor_begin(state,state->pointerX-8,state->pointerY-8,
+        framebufferWidth,framebufferHeight);
     {
         int y;
         for (y = 0; y < REDMCSB_F0702_POINTER_HEIGHT_PC34; ++y) {
@@ -90256,6 +90309,12 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                  * the cursor bitmap's top-left. */
                 const int dstX = state->pointerX - 8 + x;
                 const int dstY = state->pointerY - 8 + y;
+                if (s_csbModernCursor.owner==state &&
+                    pixel!=REDMCSB_F0702_TRANSPARENT_COLOR_PC34) {
+                    s_csbModernCursor.after[y*18+x]=(uint8_t)(pixel & M11_FB_INDEX_MASK);
+                    if(dstX>=0&&dstX<framebufferWidth&&dstY>=0&&dstY<framebufferHeight)
+                        s_csbModernCursor.before[y*18+x]=framebuffer[dstY*framebufferWidth+dstX];
+                }
                 if (pixel == REDMCSB_F0702_TRANSPARENT_COLOR_PC34 ||
                     dstX < 0 || dstX >= framebufferWidth ||
                     dstY < 0 || dstY >= framebufferHeight) {

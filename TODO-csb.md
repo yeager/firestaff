@@ -38,6 +38,14 @@ viewport moved from x 48 to x 0.
 
 The F31 archive tests need the 429 MB ZIP and have not been run here.
 
+## CSB Modern carved stone
+
+See [docs/csb/MODERN_CARVED_STONE.md](docs/csb/MODERN_CARVED_STONE.md).
+
+- Draw spells and explosions as fire, light and smoke, as in DM1 Modern.
+- Find out why the view on level 8 at 20,18 is refused.
+- Check the stone on a real graphics card at 4K. Only software OpenGL was used.
+
 ## CSB Modern C01 live motion
 
 Inspect the skirt contact, fold intersections and transition between

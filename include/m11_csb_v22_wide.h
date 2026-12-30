@@ -8,6 +8,12 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
     const uint8_t *indices, int discontinuity);
 void M11_CsbV22Wide_Close(void);
+/* Stop presenting but keep the GPU scene for the next supported frame. */
+void M11_CsbV22Wide_Suspend(void);
+/* The cursor for the next draw: 18 x 18 color indices, its corner and the
+ * pointer in source coordinates. NULL removes it. The caller owns the icon. */
+void M11_CsbV22Wide_SetCursor(const uint8_t icon[18*18], int left, int top,
+                              int pointer_x, int pointer_y);
 /* -1 means no wide frame is active, 0 means no source target. */
 int M11_CsbV22Wide_MapPointer(int x, int y, int *source_x, int *source_y);
 #endif

@@ -18,6 +18,7 @@
 #include "csb_v22_torch_wall_mask.h"
 #include "csb_v22_focus_budget.h"
 #include "csb_v22_shadow_cull.h"
+#include "csb_v22_soft_texture.h"
 
 #include <math.h>
 
@@ -38,7 +39,7 @@ _Static_assert(CSB_V22_GL_MAX_ACTORS == 32,
 #include <string.h>
 
 #define CSB_V22_ENV_CACHE_SLOTS 4
-#define CSB_V22_HOST_TEXTURE_UNITS 10
+#define CSB_V22_HOST_TEXTURE_UNITS 11
 
 typedef struct CSB_V22_GLHostBindings {
     GLint program, vao, array_buffer, uniform_buffer, active_texture;
@@ -95,7 +96,7 @@ typedef struct CSB_V22_GLActorTexture {
     GLuint id, detail_id;
     uint8_t *rgba, *provided_detail;
     int width, height;
-    int has_provided_detail, mipmapped;
+    int has_provided_detail, mipmapped, soft;
     uint64_t texture_id;
     uint64_t used_at;
     int valid;
@@ -175,6 +176,7 @@ typedef struct CSB_V22_GLState {
     GLfloat shared_rects[11][4];
     int shared_ready;
     int shared_resolution;
+    GLuint stone_maps;
     float shared_anisotropy;
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
@@ -422,6 +424,7 @@ static const char scene_fragment_source[] =
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
 #include "csb_v22_uv_jacobian_glsl.inc"
 #include "csb_v22_wall_parallax_glsl.inc"
+#include "csb_v22_carved_stone_glsl.inc"
     "\n#ifdef CSB_STRUCTURE\n#define rock_surface 0\n#endif\n"
     "void main(){\n"
     /* Sample the unwrapped coordinates so the implicit derivatives remain
@@ -432,7 +435,7 @@ static const char scene_fragment_source[] =
     /* F0113 draws G076 and F0115 draws G077 at their source square.
      * Modern fields are emissive, but traverse the same medium as the
      * surrounding scene. Preserve source coverage and attenuate only RGB. */
-    "vec3 field_light=field.rgb*1.35;"
+    "\n#ifdef CSB_STONE\nvec3 field_light=field.rgb*2.6;\n#else\nvec3 field_light=field.rgb*1.35;\n#endif\n"
     "if(atmosphere_density>0.0){"
     "float transmission=atmospheric_transmission(atmosphere_density,"
     "length(scene_eye-world_pos));"
@@ -448,6 +451,11 @@ static const char scene_fragment_source[] =
      * mask and avoid decals, actors, doors and reflected passes. */
     "vec2 wall_ux=dFdx(uv),wall_uy=dFdy(uv);"
     "vec3 wall_px=dFdx(world_pos),wall_py=dFdy(world_pos);"
+    "\n#ifdef CSB_STONE\n"
+    "int stone_kind=stone_surface(uv,wall_px,wall_py);"
+    "if(stone_kind>=0){carved_stone(uv,stone_kind,wall_px,wall_py);return;}"
+    "if(source_mask!=0&&decal_mode==0&&planar_pass==0&&energy_door(uv))return;"
+    "\n#endif\n"
     "if(shared_enabled!=0&&source_mask!=0&&decal_mode==0&&planar_pass==0&&"
     "abs(world_normal.y)<0.05){vec4 wr=shared_rects[2];"
     "if(all(greaterThanEqual(uv,wr.xy))&&all(lessThanEqual(uv,wr.zw)))"
@@ -537,7 +545,13 @@ static const char scene_fragment_source[] =
     "riveted_material(uv,rr,uv_dx,uv_dy,albedo,detail);metal=0.64;}"
     "else if(source_mask!=0&&decal_mode==0&&all(greaterThanEqual(uv,tr.xy))&&"
     "all(lessThanEqual(uv,tr.zw))){"
-    "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;}"
+    "timber_material(uv,tr,uv_dx,uv_dy,albedo,detail);metal=0.0;\n"
+    /* The source palette has one red for wood. The carved dungeon takes
+     * most of its hue from old oak, so that it does not look painted. */
+    "#ifdef CSB_STONE\n"
+    "albedo=mix(albedo,dot(albedo,vec3(0.30,0.59,0.11))*vec3(1.42,0.95,0.60),0.72);\n"
+    "#endif\n"
+    "}"
     "else if(shared_enabled==0&&source_mask!=0&&decal_mode==0){"
     /* Source-only rendering has no world-space stone map. Never
      * relight the projected G078/G079 using their unrelated tiled
@@ -717,7 +731,8 @@ static const char scene_fragment_source[] =
     "rough=filtered_roughness(rough,normal_length);\n"
     "if(planar_pass!=0 && world_pos.y<=planar_height+0.001) discard;"
     "vec3 eye=scene_eye;if(planar_pass!=0)eye.y=2.0*planar_height-eye.y;"
-    "vec3 light_delta=vec3(0.0,0.5,0.0)-world_pos;"
+    "\n#ifdef CSB_STONE\nvec3 light_delta=stone_lamp-world_pos;"
+    "\n#else\nvec3 light_delta=vec3(0.0,0.5,0.0)-world_pos;\n#endif\n"
     "vec3 v=normalize(eye-world_pos);"
     "vec3 l=normalize(light_delta);"
     "vec3 h=normalize(l+v);\n"
@@ -749,6 +764,7 @@ static const char scene_fragment_source[] =
     "key_visibility=body_visibility(vec3(0.0,0.5,0.0),world_pos,bits,0.045);}"
     "float diffuse_response=rough_diffuse(n,v,l,rough,rough_diffuse_strength);"
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi*diffuse_response+spec*source_specular_light)*nl*intensity*pit_direct*key_visibility;\n"
+    "#ifdef CSB_STONE\nradiance*=stone_key*source_fog_light;\n#endif\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
     /* G248/G439 retain a bright painted iron grid in the source light
      * row. Approximate its diffuse fill while preserving metalness,
@@ -840,6 +856,7 @@ static const char scene_fragment_source[] =
     "(neutral_wall||neutral_floor||neutral_ceiling)){"
     "env_d=source_masonry_indirect(source.rgb,env_d);"
     "env_s=source_masonry_indirect(source.rgb,env_s);}"
+    "\n#ifdef CSB_STONE\nenv_d=stone_ambient(env_d);env_s=stone_ambient(env_s);\n#endif\n"
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
     "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
     /* Pit visibility is already applied to the reflection separately. */
@@ -848,6 +865,8 @@ static const char scene_fragment_source[] =
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
     "env_f*env_s*source_specular_light*env_visibility*"
     "(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
+    /* Creatures, items and fittings stand in the same torch light as the stone. */
+    "\n#ifdef CSB_STONE\nif(source_mask==0)radiance*=vec3(0.80,0.66,0.51)*(decal_mode!=0?0.80:1.0);\n#endif\n"
     "float facing=max(dot(n,v),0.0);float core=emissive_core*facing*facing;"
     "radiance+=mix(albedo,vec3(1.0,0.88,0.62),core)*emission;\n"
     /* G86 is a monochrome stone track in F31. Restrain the warm indirect
@@ -878,6 +897,8 @@ static const char scene_fragment_source[] =
     "radiance=mix(radiance,vec3(luminance),0.35*haze);"
     "vec3 env_fog=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;"
     "vec3 fog_light=mix(env_fog,vec3(0.10,0.16,0.23),0.7)*source_fog_light;"
+    "\n#ifdef CSB_STONE\nfog_light=stone_dark;"
+    "transmission*=stone_far(distance_to_eye);\n#endif\n"
     "vec3 scattered=torch_inscatter(eye,world_pos,distance_to_eye,pit_shaft);"
     "radiance=mix(fog_light,radiance,transmission)+scattered;"
     "bool ripple_pixel=false;"
@@ -1130,6 +1151,20 @@ static GLuint link_defined_program(const char *vertex, const char *fragment,
     return program;
 }
 
+/* The wall block must match its C layout. The zero-torch variant may
+ * optimize it away entirely. Returns zero when the program is unusable. */
+static int bind_wall_block(GLuint program, int optional)
+{
+    GLuint block = program ? glGetUniformBlockIndex(program, "WallData") : GL_INVALID_INDEX;
+    GLint size = 0;
+    if (!program) return 0;
+    if (block == GL_INVALID_INDEX) return optional;
+    glGetActiveUniformBlockiv(program, block, GL_UNIFORM_BLOCK_DATA_SIZE, &size);
+    if (size != (GLint)sizeof(CSB_V22_WallUBO)) return 0;
+    glUniformBlockBinding(program, block, 0);
+    return 1;
+}
+
 /* Read only the bounded, generated 2048px study. Smaller uploads reduce
  * the cost of the three mipmapped texture arrays. */
 static SDL_Surface *shared_map_surface(const char *directory, const char *name,
@@ -1279,6 +1314,136 @@ cleanup:
     return ok;
 }
 
+static const char stone_bake_source[] =
+    "#version 330 core\n"
+#include "../engine/dm1_modern_stone_gl.inc"
+    ;
+
+/* Carve the wall, floor, ceiling and close-up rock on the GPU, with the
+ * shader of DM1 Modern. The first pass writes the raw height fields and the
+ * second derives pigment, slopes, roughness and occlusion from them. Bands
+ * keep each draw below the time limit some drivers put on one command. */
+static GLuint bake_stone(CSB_V22_GLState *state, int side)
+{
+    enum { KINDS = 4, BANDS = 16 };
+    static const GLenum targets[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    GLuint maps = 0, raw = 0, fbo = 0, program = link_program(display_vertex_source, stone_bake_source);
+    GLfloat anisotropy = 1.0f;
+    int ok = 0;
+    if (!program) return 0;
+    glGenTextures(1, &maps);
+    glGenTextures(1, &raw);
+    glGenFramebuffers(1, &fbo);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, raw);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA16F, side, side, 2, 0, GL_RGBA, GL_FLOAT, NULL);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, maps);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, side, side, 2 * KINDS, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glDrawBuffers(2, targets);
+    glBindVertexArray(state->vao);
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "raw"), 0);
+    glUniform1i(glGetUniformLocation(program, "side"), side);
+    for (int kind = 0; kind < KINDS; ++kind) {
+        glUniform1i(glGetUniformLocation(program, "kind"), kind);
+        for (int pass = 0; pass < 2; ++pass) {
+            glBindTexture(GL_TEXTURE_2D_ARRAY, pass ? raw : 0);
+            for (int i = 0; i < 2; ++i)
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, targets[i],
+                    pass ? maps : raw, 0, pass ? 2 * kind + i : i);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) goto done;
+            glUniform1i(glGetUniformLocation(program, "derive"), pass);
+            for (int band = 0; band < BANDS; ++band) {
+                glViewport(0, side * band / BANDS, side, side / BANDS);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            if (!pass) {
+                glBindTexture(GL_TEXTURE_2D_ARRAY, raw);
+                glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+            }
+        }
+    }
+    glBindTexture(GL_TEXTURE_2D_ARRAY, maps);
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    if (SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") ||
+        SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic")) {
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &anisotropy);
+        if (anisotropy > 1.0f)
+            glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+                            anisotropy < 8.0f ? anisotropy : 8.0f);
+    }
+    ok = glGetError() == GL_NO_ERROR;
+done:
+    glDeleteFramebuffers(1, &fbo);
+    glDeleteTextures(1, &raw);
+    glDeleteProgram(program);
+    if (!ok) glDeleteTextures(1, &maps);
+    return ok ? maps : 0;
+}
+
+int csb_v22_gl_renderer_set_carved_stone(CSB_V22_GLRenderer *renderer, int side)
+{
+    CSB_V22_GLState *state;
+    CSB_V22_GLHostBindings host;
+    GLuint maps = 0, programs[3] = {0};
+    static const GLenum switches[] = {GL_DEPTH_TEST, GL_BLEND, GL_CULL_FACE, GL_SCISSOR_TEST};
+    GLboolean enabled[4];
+    GLint draw_fbo, read_fbo, area[4];
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) || state->stone_maps ||
+        side < 256 || side > 4096 || (side & (side - 1))) return 0;
+    while (glGetError() != GL_NO_ERROR) {}
+    capture_host_bindings(&host);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+    glGetIntegerv(GL_VIEWPORT, area);
+    for (int i = 0; i < 4; ++i) {
+        enabled[i] = glIsEnabled(switches[i]);
+        glDisable(switches[i]);
+    }
+    maps = bake_stone(state, side);
+    if (maps) {
+        programs[0] = link_defined_program(scene_vertex_source, scene_fragment_source,
+                                           "#define CSB_STONE\n");
+        programs[1] = link_defined_program(scene_vertex_source, scene_fragment_source,
+                                           "#define CSB_STONE\n#define CSB_STRUCTURE\n");
+        programs[2] = link_defined_program(scene_vertex_source, scene_fragment_source,
+            "#define CSB_STONE\n#define CSB_STRUCTURE\n#define CSB_NO_TORCHES\n");
+    }
+    for (int i = 1; i < 3; ++i)
+        if (programs[i] && !bind_wall_block(programs[i], i == 2)) {
+            glDeleteProgram(programs[i]);
+            programs[i] = 0;
+        }
+    if (bind_wall_block(programs[0], 0)) {
+        glDeleteProgram(state->scene_program);
+        if (state->structure_program) glDeleteProgram(state->structure_program);
+        if (state->no_torch_structure_program) glDeleteProgram(state->no_torch_structure_program);
+        state->scene_program = programs[0];
+        state->structure_program = programs[1];
+        state->no_torch_structure_program = programs[1] ? programs[2] : 0;
+        if (!programs[1] && programs[2]) glDeleteProgram(programs[2]);
+        state->stone_maps = maps;
+        state->history_valid = 0;
+    } else {
+        for (int i = 0; i < 3; ++i)
+            if (programs[i]) glDeleteProgram(programs[i]);
+        if (maps) glDeleteTextures(1, &maps);
+    }
+    for (int i = 0; i < 4; ++i)
+        if (enabled[i]) glEnable(switches[i]);
+    glViewport(area[0], area[1], area[2], area[3]);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+    restore_host_bindings(&host);
+    return state->stone_maps != 0;
+}
+
 int csb_v22_gl_renderer_load_shared_dungeon(
     CSB_V22_GLRenderer *renderer, const char *directory,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT])
@@ -1363,6 +1528,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->brdf_lut) glDeleteTextures(1, &state->brdf_lut);
     if (state->field_sampler) glDeleteSamplers(1, &state->field_sampler);
     glDeleteTextures(3, state->shared_maps);
+    if (state->stone_maps) glDeleteTextures(1, &state->stone_maps);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
         free(state->actor_textures[i].rgba);
         free(state->actor_textures[i].provided_detail);
@@ -2583,17 +2749,20 @@ int csb_v22_gl_renderer_set_ceiling_normal_filter(
 
 static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                       const CSB_V22_GLActorDraw *actor,
-                                      GLuint *detail_id)
+                                      int soft, GLuint *detail_id)
 {
     CSB_V22_GLActorTexture *chosen = NULL;
     uint8_t *scratch, *detail, *filtered, *copy;
     size_t bytes = (size_t)actor->width * actor->height * 4u;
-    int slot;
+    int slot, scale = 1;
+    /* The carved dungeon does not show the pixels of ornaments and fields.
+     * Large bitmaps are Modern artwork already. */
+    if (!state->stone_maps || actor->width > 160) soft = CSB_V22_SOFT_NONE;
     if (!detail_id || !csb_v22_actor_texture_size_valid(actor->width, actor->height)) return 0;
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot) {
         CSB_V22_GLActorTexture *entry = &state->actor_textures[slot];
         if (entry->valid && entry->width == actor->width &&
-            entry->height == actor->height &&
+            entry->height == actor->height && entry->soft == soft &&
             entry->has_provided_detail == (actor->detail_rgba != NULL) &&
             (actor->texture_id
                 ? entry->texture_id == actor->texture_id
@@ -2642,16 +2811,21 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                            actor->width, actor->height,
                                            detail, bytes)) goto failed;
     chosen->has_provided_detail = actor->detail_rgba != NULL;
-    chosen->mipmapped = actor->width > 160;
+    chosen->mipmapped = actor->width > 160 || soft;
     memcpy(filtered, actor->rgba, bytes);
     if (!csb_v22_actor_detail_extend_border(
             filtered, bytes, actor->width, actor->height,
             detail, bytes)) goto failed;
+    uint8_t *smooth = soft ? csb_v22_soft_texture(filtered, actor->width,
+                                                  actor->height, soft) : NULL;
+    if (soft && !smooth) goto failed;
+    if (smooth) scale = CSB_V22_SOFT_SCALE;
     glBindTexture(GL_TEXTURE_2D, chosen->id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
-                 actor->width, actor->height, 0, GL_RGBA,
-                 GL_UNSIGNED_BYTE, filtered);
-    if (actor->width > 160) {
+                 actor->width * scale, actor->height * scale, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, smooth ? smooth : filtered);
+    free(smooth);
+    if (actor->width > 160 || scale > 1) {
         glGenerateMipmap(GL_TEXTURE_2D);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     } else {
@@ -2675,6 +2849,7 @@ ready:
     chosen->width = actor->width;
     chosen->height = actor->height;
     chosen->texture_id = actor->texture_id;
+    chosen->soft = soft;
     chosen->used_at = ++state->actor_texture_epoch;
     chosen->valid = 1;
     ++state->actor_texture_uploads;
@@ -3033,6 +3208,33 @@ static int scene_vertices_match(const CSB_V22_GLState *state,
         !memcmp(state->scene_vertices, packet->vertices, bytes);
 }
 
+/* The carved stone shader needs to know where a stair step begins. The
+ * length of the normal carries it: 2 at the lower or near edge, 3 at the
+ * other one. Every other surface keeps a unit normal. */
+static float *mark_stair_steps(const CSB_V22_Submission *packet)
+{
+    enum { N = CSB_V22_DRAW_VERTEX_FLOATS };
+    float *copy = NULL;
+    for (int i = 0; i + 6 <= packet->vertex_count; i += 6) {
+        const float *a = packet->vertices + i * N, *c = a + 2 * N;
+        const int riser = a[6] == 0.0f && a[1] == a[N + 1] && a[1] >= 0.0f &&
+            c[1] - a[1] > 0.02f && c[1] - a[1] < 0.45f;
+        const int tread = a[6] == 1.0f && a[1] > 0.02f && a[1] < 0.99f;
+        if (!riser && !tread) continue;
+        if (!copy) {
+            const size_t bytes = (size_t)packet->vertex_count * N * sizeof(float);
+            if (!(copy = (float *)malloc(bytes))) return NULL;
+            memcpy(copy, packet->vertices, bytes);
+        }
+        for (int v = 0; v < 6; ++v) {
+            float *out = copy + (i + v) * N;
+            const float length = v == 2 || v == 4 || v == 5 ? 3.0f : 2.0f;
+            for (int k = 5; k < 8; ++k) out[k] *= length;
+        }
+    }
+    return copy;
+}
+
 static void upload_scene_vertices(CSB_V22_GLState *state,
                                   const CSB_V22_Submission *packet, int matches,
                                   uint64_t vertex_hash)
@@ -3041,7 +3243,10 @@ static void upload_scene_vertices(CSB_V22_GLState *state,
         CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float);
     if (matches) return;
     glBindBuffer(GL_ARRAY_BUFFER, state->scene_vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)bytes, packet->vertices, GL_STATIC_DRAW);
+    float *steps = state->stone_maps ? mark_stair_steps(packet) : NULL;
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)bytes, steps ? steps : packet->vertices,
+                 GL_STATIC_DRAW);
+    free(steps);
     ++state->scene_uploads;
     if (state->scene_vertex_bytes != bytes || !state->scene_vertices) {
         float *copy = (float *)realloc(state->scene_vertices, bytes);
@@ -3195,6 +3400,8 @@ static const float native_ra[4] = {
  * panels receive relief. The source plane alone casts the shadow. */
 static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *packet)
 {
+    /* The carved dungeon draws the rays of a Ra door as light. */
+    const int light = state->stone_maps != 0;
     const float *grate = state->shared_ready ? state->shared_rects[3] : native_grate;
     const float *timber = state->shared_ready ? state->shared_rects[5] : native_timber;
     const float *ra = state->shared_ready ? state->shared_rects[7] : native_ra;
@@ -3213,6 +3420,7 @@ static void draw_door_relief(CSB_V22_GLState *state, const CSB_V22_Submission *p
          * texel coordinates and reversing winding for a single flip. */
         const int flip_x = a[3] > c[3], flip_y = a[4] > c[4];
         if (a[3] == ra[flip_x ? 2 : 0] && a[4] == ra[flip_y ? 3 : 1]) {
+            if (light) continue;
             rect = ra;
             points = ra_points;
             faces = ra_faces;
@@ -4020,6 +4228,11 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(program, "shared_color"), 5);
     glUniform1i(glGetUniformLocation(program, "shared_normal"), 6);
     glUniform1i(glGetUniformLocation(program, "shared_orm"), 7);
+    if (state->stone_maps) {
+        glActiveTexture(GL_TEXTURE10);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, state->stone_maps);
+        glUniform1i(glGetUniformLocation(program, "stoneMaps"), 10);
+    }
     glUniform1i(glGetUniformLocation(program, "shared_enabled"),
                 state->shared_ready);
     glUniform1f(glGetUniformLocation(program, "shared_anisotropy"),
@@ -4217,7 +4430,7 @@ static int draw_internal(
             glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"),
                         image.width > 160);
             glActiveTexture(GL_TEXTURE0);
-            texture = actor_texture_for_draw(state, &image, &detail);
+            texture = actor_texture_for_draw(state, &image, CSB_V22_SOFT_CUTOUT, &detail);
             if (!texture) { decal_failed = 1; break; }
             glBindTexture(GL_TEXTURE_2D, texture);
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, detail);
@@ -4296,7 +4509,7 @@ static int draw_internal(
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);
-        actor_texture = actor_texture_for_draw(state, actor, &actor_detail);
+        actor_texture = actor_texture_for_draw(state, actor, CSB_V22_SOFT_NONE, &actor_detail);
         if (!actor_texture) {
             state->history_valid = 0;
             state->jitter_index = 0;
@@ -4384,10 +4597,10 @@ static int draw_internal(
         image.rgba=field_rgba; image.rgba_size=CSB_V22_TELEPORTER_RGBA_BYTES;
         image.width=image.height=32;
         glActiveTexture(GL_TEXTURE0);
-        texture=actor_texture_for_draw(state,&image,&detail);
+        texture=actor_texture_for_draw(state,&image,CSB_V22_SOFT_GLOW,&detail);
         if (flux_rgba) {
             image.rgba=flux_rgba;
-            flux_texture=actor_texture_for_draw(state,&image,&detail);
+            flux_texture=actor_texture_for_draw(state,&image,CSB_V22_SOFT_GLOW,&detail);
         }
         if (!texture || (flux_rgba && !flux_texture) ||
             !prepare_field_texture(state, texture) ||

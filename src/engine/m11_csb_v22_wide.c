@@ -1,4 +1,5 @@
 #include "m11_csb_v22_wide.h"
+#include "m11_csb_modern_cursor.h"
 #include "m11_csb_modern_hud.h"
 #include "csb_v22_wide_present.h"
 #include "csb_v22_gl_viewport.h"
@@ -10,6 +11,7 @@
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
@@ -94,6 +96,65 @@ static const CSB_V22_HudPage *hud_page(const uint8_t *indices,
     return page.rgba ? &page : NULL;
 }
 
+/* The cursor above the world and the HUD. */
+static const uint8_t *s_icon;
+static int s_icon_x, s_icon_y, s_icon_dx, s_icon_dy;
+static struct { const uint8_t *image; int side, left, top; } s_cursor;
+
+void M11_CsbV22Wide_SetCursor(const uint8_t icon[18*18], int left, int top,
+                              int pointer_x, int pointer_y)
+{
+    s_icon=icon; s_icon_x=pointer_x; s_icon_y=pointer_y;
+    s_icon_dx=pointer_x-left; s_icon_dy=pointer_y-top;
+}
+
+/* Place the icon at the host pointer. Without one, use the center of the
+ * source pixel the game holds. The HUD and the world have different scales. */
+static void place_cursor(const CSB_V22_WideHud *hud, const uint8_t palette[256][3],
+                         int window_width, int window_height)
+{
+    const int w=hud->width, h=hud->height;
+    int scale=(h+100)/200;
+    scale=scale<1?1:scale>M11_CSB_CURSOR_MAX_SCALE?M11_CSB_CURSOR_MAX_SCALE:scale;
+    const int side=18*scale;
+    const double x=s_icon_x+0.5, y=s_icon_y+0.5;
+    double at_x=w*0.5+(x-112.0)*h/136.0, at_y=(y-hud->source[0].height)*h/136.0;
+    float mouse_x, mouse_y;
+    int source_x, source_y;
+    s_cursor.image=NULL;
+    if (!s_icon || !(s_cursor.image=M11_CsbModernCursorImage(s_icon,palette,scale))) return;
+    for (int i=0;i<3;++i) {
+        const CSB_V22_HudRect *s=&hud->source[i], *d=&hud->destination[i];
+        if (x<s->x || x>=s->x+s->width || y<s->y || y>=s->y+s->height) continue;
+        at_x=d->x+(x-s->x)*d->width/s->width;
+        at_y=d->y+(y-s->y)*d->height/s->height;
+    }
+    SDL_GetMouseState(&mouse_x,&mouse_y);
+    if (M11_CsbV22Wide_MapPointer((int)mouse_x,(int)mouse_y,&source_x,&source_y)==1 &&
+        abs(source_x-s_icon_x)<=1 && abs(source_y-s_icon_y)<=1) {
+        at_x=(double)mouse_x*w/window_width;
+        at_y=(double)mouse_y*h/window_height;
+    }
+    s_cursor.side=side;
+    s_cursor.left=(int)floor(at_x-(s_icon_dx+0.5)/18.0*side+0.5);
+    s_cursor.top=(int)floor(at_y-(s_icon_dy+0.5)/18.0*side+0.5);
+}
+
+/* The texture lives for one frame. SDL keeps it until the draw is flushed. */
+static int draw_cursor(SDL_Renderer *renderer)
+{
+    const SDL_FRect at={(float)s_cursor.left,(float)s_cursor.top,
+                        (float)s_cursor.side,(float)s_cursor.side};
+    if (!s_cursor.image) return 1;
+    SDL_Texture *texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,
+        SDL_TEXTUREACCESS_STATIC,s_cursor.side,s_cursor.side);
+    int ok=texture && SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_BLEND) &&
+        SDL_UpdateTexture(texture,NULL,s_cursor.image,s_cursor.side*4) &&
+        SDL_RenderTexture(renderer,texture,NULL,&at) && SDL_FlushRenderer(renderer);
+    if (texture) SDL_DestroyTexture(texture);
+    return ok;
+}
+
 static int draw_hdr(const M11_GameViewState *view,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
@@ -174,13 +235,19 @@ static int draw_hdr(const M11_GameViewState *view,
     }
     int half_presented=0;
     const CSB_V22_HudPage *page=hud_page(indices,palette,&frame.hud);
+    int ww=w,wh=h,dw,dh;
+    (void)M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh);
+    place_cursor(&frame.hud,palette,ww,wh);
     /* Wall time is the fallback when GPU queries are unavailable. */
     double ms = start ? (double)(SDL_GetTicksNS()-start)/1000000.0 : 0.0;
     if (half_ready) {
-        half_presented=(page ? csb_v22_wide_hud_composite_page_hdr_half(&frame.hud,page,
+        const int drawn=(page ? csb_v22_wide_hud_composite_page_hdr_half(&frame.hud,page,
                 s_wide.hdr_half_pixels,s_wide.hdr_count) :
             csb_v22_wide_hud_composite_hdr_half(&frame.hud,indices,palette,
-                s_wide.hdr_half_pixels,s_wide.hdr_count)) &&
+                s_wide.hdr_half_pixels,s_wide.hdr_count));
+        if (drawn) M11_CsbModernCursorBlendHdrHalf(s_cursor.image,s_cursor.side,
+            s_cursor.left,s_cursor.top,s_wide.hdr_half_pixels,w,h,(size_t)w*4u);
+        half_presented=drawn &&
             M11_Render_PresentCsbHdrFullHalf(s_wide.hdr_half_pixels,w,h);
     }
     if (!half_presented) {
@@ -192,12 +259,15 @@ static int draw_hdr(const M11_GameViewState *view,
             return 0;
         if (start) ms=(double)(SDL_GetTicksNS()-start)/1000000.0;
     }
-    if (!half_presented &&
-        (!(page ? csb_v22_wide_hud_composite_page_hdr(&frame.hud,page,
+    if (!half_presented) {
+        if (!(page ? csb_v22_wide_hud_composite_page_hdr(&frame.hud,page,
                 s_wide.hdr_pixels,s_wide.hdr_count) :
             csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
-                s_wide.hdr_pixels,s_wide.hdr_count)) ||
-         !M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h))) return 0;
+                s_wide.hdr_pixels,s_wide.hdr_count))) return 0;
+        M11_CsbModernCursorBlendHdr(s_cursor.image,s_cursor.side,s_cursor.left,s_cursor.top,
+            s_wide.hdr_pixels,w,h,(size_t)w*4u);
+        if (!M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h)) return 0;
+    }
     int have_ms=start!=0;
     if (s_wide.hdr_gpu_timing) {
         have_ms=csb_v22_gl_session_take_wide_gpu_ms(&s_wide.hdr_session,&ms);
@@ -278,7 +348,10 @@ static int capture(void *context, uint8_t *pixels, size_t size, int stride)
 static int capture_page(void *context, uint8_t *pixels, size_t size, int stride)
 {
     (void)context;
-    return csb_v22_wide_present_capture(&s_wide.presenter,pixels,size,stride);
+    if (!csb_v22_wide_present_capture(&s_wide.presenter,pixels,size,stride)) return 0;
+    M11_CsbModernCursorBlend(s_cursor.image,s_cursor.side,s_cursor.left,s_cursor.top,
+        pixels,s_wide.width,s_wide.height,(size_t)stride);
+    return 1;
 }
 
 static int render_percent(void)
@@ -341,7 +414,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     if (!M11_CsbV22Wide_Requested() || !view || !profile || !runtime ||
         !palette || !viewport_palette || !indices || view->graphicsPopupActive ||
         view->dialogOverlayActive || view->inventoryPanelActive ||
-        view->leaderHandObjectPresent || !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&w,&h))
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&w,&h))
         goto fail;
     csb_v1_boot_viewport_origin_pc34(profile,&ox,&oy);
     if ((s_wide.viewport.state || s_wide.hdr_session.state) && (s_wide.width!=w || s_wide.height!=h ||
@@ -399,13 +472,24 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         !csb_v22_gl_viewport_set_fluxcages_suppressed(&s_wide.viewport,
             view->endgameDoNotDrawFluxcages)) goto fail;
     s_wide.palette=viewport_palette;
+    place_cursor(&frame.hud,palette,ww,wh);
     if (!csb_v22_wide_present_page(&s_wide.presenter,renderer,&frame,indices,palette,
                                hud_page(indices,palette,&frame.hud),produce,capture,&s_wide) ||
+        !draw_cursor(renderer) ||
         !M11_Render_PresentWideSharedGL(w,h,capture_page,&s_wide)) goto fail;
     s_wide.accepted=1;
     return 1;
 fail:
-    if (s_wide.hdr_session.state || s_wide.hdr_pixels || !s_wide.width) {
+    M11_CsbV22Wide_Suspend();
+    return 0;
+}
+
+void M11_CsbV22Wide_Suspend(void)
+{
+    if (s_wide.hdr_session.state) {
+        if (s_wide.hdr_active) M11_Render_ReleaseCsbHdr();
+        s_wide.hdr_active=0;
+    } else if (!s_wide.width) {
         M11_CsbV22Wide_Close();
     } else {
         /* Retain the sized GPU owner for a later supported scene. Drop
@@ -416,7 +500,6 @@ fail:
         s_wide.texture=0;
         s_wide.accepted=0;
     }
-    return 0;
 }
 
 int M11_CsbV22Wide_MapPointer(int x, int y, int *source_x, int *source_y)

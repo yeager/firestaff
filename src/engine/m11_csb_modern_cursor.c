@@ -1,0 +1,93 @@
+#include "m11_csb_modern_cursor.h"
+#include "csb_v22_half.h"
+#include "dm1_modern_soft_pixels.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { SIDE = M11_CSB_CURSOR_SIDE };
+
+const uint8_t *M11_CsbModernCursorImage(const uint8_t pixels[SIDE * SIDE],
+    const uint8_t palette[256][3], int scale)
+{
+    static uint8_t *image, last[SIDE * SIDE], colors[256][3];
+    static int last_scale;
+    uint8_t rgba[SIDE * SIDE][4];
+    if (!pixels || !palette || scale < 1 || scale > M11_CSB_CURSOR_MAX_SCALE) return NULL;
+    if (image && last_scale == scale && !memcmp(last, pixels, sizeof(last)) &&
+        !memcmp(colors, palette, sizeof(colors))) return image;
+    uint8_t *next = realloc(image, (size_t)SIDE * SIDE * scale * scale * 4u);
+    if (!next) return NULL;
+    image = next;
+    last_scale = 0;
+    for (int i = 0; i < SIDE * SIDE; ++i) {
+        const uint8_t *c = palette[pixels[i]];
+        for (int k = 0; k < 3; ++k) rgba[i][k] = (uint8_t)(c[k] << 2 | c[k] >> 4);
+        rgba[i][3] = pixels[i] == M11_CSB_CURSOR_CLEAR ? 0 : 255;
+    }
+    if (!dm1_modern_soft_bitmap(rgba[0], SIDE, SIDE, scale, image)) return NULL;
+    last_scale = scale;
+    memcpy(last, pixels, sizeof(last));
+    memcpy(colors, palette, sizeof(colors));
+    return image;
+}
+
+/* Cut the image to the picture. Returns zero when nothing remains. */
+static int cut(int side, int left, int top, int width, int height,
+               int *x0, int *y0, int *x1, int *y1)
+{
+    *x0 = left < 0 ? -left : 0;
+    *y0 = top < 0 ? -top : 0;
+    *x1 = left > width - side ? width - left : side;
+    *y1 = top > height - side ? height - top : side;
+    return *x1 > *x0 && *y1 > *y0;
+}
+
+static float linear(uint8_t value)
+{
+    const float s = value / 255.0f;
+    return s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+}
+
+void M11_CsbModernCursorBlend(const uint8_t *image, int side, int left, int top,
+    uint8_t *rgba, int width, int height, size_t stride)
+{
+    int x0, y0, x1, y1;
+    if (!image || !rgba || !cut(side, left, top, width, height, &x0, &y0, &x1, &y1)) return;
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {
+        const uint8_t *s = image + ((size_t)y * side + x) * 4u;
+        uint8_t *d = rgba + (size_t)(top + y) * stride + (size_t)(left + x) * 4u;
+        for (int c = 0; c < 3; ++c)
+            d[c] = (uint8_t)((s[c] * s[3] + d[c] * (255 - s[3]) + 127) / 255);
+    }
+}
+
+void M11_CsbModernCursorBlendHdr(const uint8_t *image, int side, int left, int top,
+    float *rgba, int width, int height, size_t stride)
+{
+    int x0, y0, x1, y1;
+    if (!image || !rgba || !cut(side, left, top, width, height, &x0, &y0, &x1, &y1)) return;
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {
+        const uint8_t *s = image + ((size_t)y * side + x) * 4u;
+        float *d = rgba + (size_t)(top + y) * stride + (size_t)(left + x) * 4u;
+        const float a = s[3] / 255.0f;
+        if (s[3]) for (int c = 0; c < 3; ++c) d[c] += (linear(s[c]) - d[c]) * a;
+    }
+}
+
+void M11_CsbModernCursorBlendHdrHalf(const uint8_t *image, int side, int left, int top,
+    uint16_t *rgba, int width, int height, size_t stride)
+{
+    int x0, y0, x1, y1;
+    if (!image || !rgba || !cut(side, left, top, width, height, &x0, &y0, &x1, &y1)) return;
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {
+        const uint8_t *s = image + ((size_t)y * side + x) * 4u;
+        uint16_t *d = rgba + (size_t)(top + y) * stride + (size_t)(left + x) * 4u;
+        const float a = s[3] / 255.0f;
+        if (s[3]) for (int c = 0; c < 3; ++c) {
+            const float below = csb_v22_half_to_float(d[c]);
+            d[c] = csb_v22_float_to_half(below + (linear(s[c]) - below) * a);
+        }
+    }
+}

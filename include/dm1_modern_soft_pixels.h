@@ -16,4 +16,10 @@ enum { DM1_SOFT_NONE=0, DM1_SOFT_SHAPE=1, DM1_SOFT_SPARK=2, DM1_SOFT_GLOW=3 };
 int dm1_modern_soft_pixels_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *kinds,const uint8_t (*colors)[3]);
 
+/* Enlarge one bitmap of at most 224 x 136 the same way, for CSB Modern and
+ * anything else that needs a texture. Pixels with alpha below 128 are empty.
+ * The output is width*scale by height*scale RGBA8 with a smooth outline in
+ * alpha. Returns zero without writing on invalid arguments. */
+int dm1_modern_soft_bitmap(const uint8_t *rgba,int width,int height,int scale,uint8_t *output);
+
 #endif

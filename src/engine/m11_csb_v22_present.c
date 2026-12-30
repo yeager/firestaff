@@ -1,5 +1,6 @@
 #include "m11_csb_v22_present.h"
 #include "m11_csb_loss.h"
+#include "m11_csb_modern_cursor.h"
 #include "m11_csb_v22_wide.h"
 #include "m11_csb_modern_hud.h"
 #include "csb_v22_gl_frame_bridge.h"
@@ -165,7 +166,7 @@ static int source_overlay_active(const M11_GameViewState *view,
         view->v1EyePressActive || view->dm1EyeDelayPending ||
         view->dm1PressingMouth || view->dm1PressingClosedWall ||
         view->v1FoodWaterPanelActive || view->v1ObjectDescriptionPanelActive ||
-        view->v1ChampionStatsPanelActive || view->leaderHandObjectPresent ||
+        view->v1ChampionStatsPanelActive ||
         view->dm1HeldChampionIconOrdinal || (map && map->valid);
 }
 
@@ -178,6 +179,29 @@ static void smooth_page_hud(const CSB_V1_BootProfile *profile,
     csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
     (void)M11_CsbModernDrawHud(indexed, palette, ox, oy, 1, scale,
                                s_csb_v22_presenter.bridge.page_rgba);
+}
+
+/* Put the cursor back above the 3D view and the HUD. */
+static void draw_held_page(const uint8_t *icon, int left, int top,
+    uint8_t palette[256][3], int scale)
+{
+    const int side = 18 * scale;
+    if (icon) M11_CsbModernCursorBlend(
+        M11_CsbModernCursorImage(icon, (const uint8_t (*)[3])palette, scale), side,
+        left * scale, top * scale,
+        s_csb_v22_presenter.bridge.page_rgba, 320 * scale, 200 * scale,
+        (size_t)320 * scale * 4u);
+}
+
+static int draw_held_hdr(const uint8_t *icon, int left, int top,
+    uint8_t palette[256][3], int scale)
+{
+    const int side = 18 * scale;
+    if (icon) M11_CsbModernCursorBlendHdr(
+        M11_CsbModernCursorImage(icon, (const uint8_t (*)[3])palette, scale), side,
+        left * scale, top * scale,
+        s_hdr_pixels, 224 * scale, 136 * scale, (size_t)224 * scale * 4u);
+    return 1;
 }
 
 int M11_CsbV22Present_Draw(const M11_GameViewState *view,
@@ -202,13 +226,27 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         view->csbState.startup_entrance_credits_active ||
         view->csbState.startup_import_utility_state ||
         view->csbFmtownsStoryActive || view->csbFmtownsSwooshActive ||
-        source_overlay_active(view,profile) ||
         view->csbFmtownsEndingActive || view->csbFmtownsResumeDialogActive ||
         view->csbLossPhase > M11_CSB_LOSS_SCREAM ||
         view->csbFmtownsUtilityJapaneseActive) {
         M11_CsbV22Present_Close();
         return 0;
     }
+    /* A panel or an open menu covers the dungeon for a moment. Keep the GPU
+     * scene, because opening it again compiles shaders and carves stone. */
+    if (source_overlay_active(view,profile)) {
+        M11_CsbV22Wide_Suspend();
+        s_csb_v22_last_pose_valid = 0;
+        return 0;
+    }
+    static uint8_t restored[320 * 200], icon[18 * 18];
+    const uint8_t *held = NULL;
+    int held_x = 0, held_y = 0;
+    if (M11_GameView_CsbModernCursor(view, indexed, restored, icon, &held_x, &held_y)) {
+        indexed = restored;
+        held = icon;
+    }
+    M11_CsbV22Wide_SetCursor(held, held_x, held_y, view->pointerX, view->pointerY);
     runtime = &profile->runtime;
     if (!runtime->dungeon_handle || !M11_Render_CopyIndexedPaletteRgb6(page_palette)) {
         M11_CsbV22Present_Close();
@@ -268,7 +306,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
          * presenter. Avoid reopening a second shared session each frame. */
     } else {
         M11_CsbV22Wide_Close();
-        if (!s_hdr_headroom && draw_shared(profile, runtime, page_palette, view->csbFmtownsDungeonRegistersRgb6,
+        if (!s_hdr_headroom && !held && draw_shared(profile, runtime, page_palette, view->csbFmtownsDungeonRegistersRgb6,
                         indexed, scale, discontinuity || !s_csb_v22_was_shared,
                         view->endgameDoNotDrawFluxcages)) {
             s_csb_v22_was_shared = 1;
@@ -301,6 +339,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         return 0;
     }
     smooth_page_hud(profile, indexed, (const uint8_t (*)[3])page_palette, scale);
+    draw_held_page(held, held_x, held_y, page_palette, scale);
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
     if (s_hdr_headroom && s_hdr_session == s_csb_v22_presenter.bridge.session.state) {
@@ -317,6 +356,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
         if (count <= s_hdr_capacity && ox >= 0 && oy >= 0 &&
             csb_v22_gl_session_read_hdr(&s_csb_v22_presenter.bridge.session, s_hdr_pixels, count) &&
+            draw_held_hdr(held, held_x - ox, held_y - oy, page_palette, scale) &&
             M11_Render_PresentCsbHdr(s_csb_v22_presenter.bridge.page_rgba,
                 320 * scale, 200 * scale, s_hdr_pixels, 224 * scale, 136 * scale,
                 ox * scale, oy * scale)) goto presented;
@@ -330,6 +370,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
                 (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
                 indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0, &quads)) return 0;
         smooth_page_hud(profile, indexed, (const uint8_t (*)[3])page_palette, scale);
+        draw_held_page(held, held_x, held_y, page_palette, scale);
     }
     if (M11_Render_PresentRGBA(s_csb_v22_presenter.bridge.page_rgba, 320 * scale, 200 * scale) != M11_RENDER_OK) {
         s_csb_v22_last_pose_valid = 0;

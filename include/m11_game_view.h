@@ -3979,6 +3979,12 @@ int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
 int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
     const uint8_t *indexed,uint8_t *restored,int *left,int *top,int *width,int *height,
     unsigned *type,unsigned *subtype);
+/* Lift the cursor off a CSB Modern page: the carried object, or the Atari ST
+ * arrow or hand. Reports its 18x18 icon, with M11_CSB_CURSOR_CLEAR for empty
+ * pixels, and its corner. Fails without a cursor or when an overlay hid it. */
+int M11_GameView_CsbModernCursor(const M11_GameViewState *state,
+    const uint8_t indexed[320*200],uint8_t restored[320*200],uint8_t icon[18*18],
+    int *left,int *top);
 /* Current PC34 champion inventory slot with an intact 16x16 icon in the
  * supplied 320x200 indexed frame. Coordinates are absolute source pixels. */
 int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,

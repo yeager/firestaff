@@ -2249,6 +2249,15 @@ int csb_v22_gl_viewport_open_scaled(
             SDL_LogWarn(SDL_LOG_CATEGORY_RENDER,
                         "Could not load CSB shared PBR maps; using source materials.");
     }
+    {
+        const char *stone = getenv("FIRESTAFF_CSB_MODERN_STONE");
+        const int large = height >= 1200;
+        if ((!stone || strcmp(stone, "0") != 0) &&
+            !(large && csb_v22_gl_renderer_set_carved_stone(&state->renderer, 2048)) &&
+            !csb_v22_gl_renderer_set_carved_stone(&state->renderer, 1024))
+            SDL_LogWarn(SDL_LOG_CATEGORY_RENDER,
+                        "Could not carve the CSB stone; using the earlier materials.");
+    }
     memcpy(state->material_cache[0].palette_rgb6, active_palette_rgb6,
            sizeof(state->material_cache[0].palette_rgb6));
     state->material_cache[0].graphics = profile->fmtowns_graphics_bytes
@@ -5469,8 +5478,9 @@ static int prepare_wide_wall_decals(
                 runtime->dungeon_handle, runtime->current_level, nx, ny);
             if (raw < 0) return -1;
             if ((raw >> 5) == 0 || ((raw >> 5) == 6 && !(raw & 4))) continue;
+            int lines = 0, text_width = 0, text_height = 0;
             ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
-                (void *)runtime, cell->map_x, cell->map_y, slot, NULL);
+                (void *)runtime, cell->map_x, cell->map_y, slot, &lines);
             if (ordinal < 0) {
                 /* F0107 renders readable text only on D1C's front face.
                  * Side plaques and Japanese glyphs requiring an external
@@ -5555,7 +5565,12 @@ static int prepare_wide_wall_decals(
             }
             if (!ordinal) continue;
             global = ordinal - 1;
-            if (global < 1 || global >= 60) return -1;
+            if (global < 0 || global >= 60) return -1;
+            /* Text on a side or distant wall is the unreadable plaque.
+             * F0107 cuts it below the last line of its text (G0204). */
+            if (global == 0 && lines > 0 && lines < 4 &&
+                !csb_v1_unreadable_inscription_shift(slot, lines, 1,
+                    &text_width, &text_height)) text_height = 0;
             int graphic = 259 + 2 * global +
                 (face == CSB_V22_WALL_ORNAMENT_FRONT);
             if (count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics ||
@@ -5600,7 +5615,7 @@ static int prepare_wide_wall_decals(
             int width = state->wall_width[count], height = state->wall_height[count];
             if (!csb_v22_wall_ornament_world_build(profile->fmtowns_layout696_bytes,
                     profile->fmtowns_layout696_size, f31_wall_coordinate_sets[global],
-                    cell, face, width, height, 0, &state->wall_world[count]) ||
+                    cell, face, width, height, text_height, &state->wall_world[count]) ||
                 state->wall_world[count].source_slot != slot ||
                 !csb_v22_wall_ornament_clip(&state->wall_world[count], cell, face,
                     &state->wall_clips[count])) return -1;

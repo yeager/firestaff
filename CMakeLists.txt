@@ -9722,6 +9722,7 @@ set(M11_SOURCES
     src/engine/dm1_modern_soft_pixels.c
     src/engine/dm1_modern_effects.c
     src/engine/dm1_modern_side_marks.c
+    src/engine/m11_csb_modern_cursor.c
     src/engine/m11_csb_modern_hud.c
     src/engine/hardware_debug_m11.c
     src/shared/firestaff_nexus_mednafen.c
@@ -10185,6 +10186,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         # The F31 source scene stays isolated until M11 can admit the 3D
         # presentation. Build the owned SDL/OpenGL bridge independently.
         add_library(firestaff_csb_v22_gpu STATIC EXCLUDE_FROM_ALL
+            src/engine/dm1_modern_soft_pixels.c
             src/csb/csb_v22_shared_creature.c
             src/csb_gpu/csb_v22_gl_chest.c
             src/csb_gpu/csb_v22_gl_amulet.c
@@ -10525,6 +10527,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 set_tests_properties(csb_v22_wide_alcove_viewport_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
             endforeach()
+            add_executable(test_csb_v22_carved_stone_gl
+                tests/test_csb_v22_carved_stone_gl.c)
+            target_link_libraries(test_csb_v22_carved_stone_gl PRIVATE firestaff_csb_v22_gpu)
+            add_test(NAME csb_v22_carved_stone_gl COMMAND test_csb_v22_carved_stone_gl)
+            set_tests_properties(csb_v22_carved_stone_gl PROPERTIES SKIP_RETURN_CODE 77)
             add_executable(test_csb_v22_wall_scene_decal_gl
                 tests/test_csb_v22_wall_scene_decal_gl.c
                 src/csb/csb_v22_wall_ornament_world.c)
@@ -11100,6 +11107,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_libraries(firestaff_m11 PRIVATE firestaff_csb_v22_gpu
             firestaff_csb_v22_wide_present)
         target_compile_definitions(firestaff_m11 PRIVATE FIRESTAFF_CSB_V22_GL=1)
+        # Manual captures of the original campaign for visual review.
+        add_executable(csb_modern_dungeon_capture EXCLUDE_FROM_ALL
+            probes/csb_modern_dungeon_capture.c)
+        target_link_libraries(csb_modern_dungeon_capture PRIVATE
+            firestaff_m11 firestaff_csb_v22_gpu)
         # Live wide opt-in and source-framed fallback with original media.
         if(BUILD_TESTING)
             add_executable(test_m11_csb_v22_wide_original
@@ -84907,7 +84919,11 @@ endif()
 
 if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu)
     add_executable(test_m11_csb_v22_present_retry
-        tests/test_m11_csb_v22_present_retry.c src/engine/m11_csb_v22_present.c)
+        tests/test_m11_csb_v22_present_retry.c src/engine/m11_csb_v22_present.c
+        src/engine/m11_csb_modern_cursor.c src/engine/dm1_modern_soft_pixels.c)
+    if(NOT MSVC)
+        target_link_libraries(test_m11_csb_v22_present_retry PRIVATE m)
+    endif()
     target_include_directories(test_m11_csb_v22_present_retry PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME m11_csb_v22_present_retry COMMAND test_m11_csb_v22_present_retry)

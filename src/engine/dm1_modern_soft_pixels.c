@@ -219,3 +219,29 @@ int dm1_modern_soft_pixels_draw(uint8_t *canvas,int stride,int scale,
     }
     return drawn;
 }
+
+int dm1_modern_soft_bitmap(const uint8_t *rgba,int width,int height,int scale,uint8_t *output)
+{
+    if(!rgba || !output || width<1 || width>WIDTH || height<1 || height>HEIGHT ||
+       scale<1 || scale>MAX_SCALE)return 0;
+    uint8_t *kinds=calloc(CELLS,4u);
+    Sample *cell=malloc((size_t)scale*scale*sizeof(*cell));
+    if(!kinds || !cell){free(kinds);free(cell);return 0;}
+    uint8_t (*colors)[3]=(uint8_t (*)[3])(kinds+CELLS);
+    /* A bitmap that touches the edge of the view would continue beyond it. */
+    const int left=(WIDTH-width)/2,top=(HEIGHT-height)/2;
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+        const uint8_t *in=rgba+((size_t)y*width+x)*4u;
+        const int at=(top+y)*WIDTH+left+x;
+        if(in[3]>=128u)kinds[at]=DM1_SOFT_SHAPE;
+        memcpy(colors[at],in,3);
+    }
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+        draw_cell(left+x,top+y,scale,kinds,(const uint8_t (*)[3])colors,cell);
+        for(int py=0;py<scale;py++)
+            memcpy(output+((size_t)(y*scale+py)*width+x)*scale*4u,cell+(size_t)py*scale,
+                (size_t)scale*4u);
+    }
+    free(kinds);free(cell);
+    return 1;
+}
