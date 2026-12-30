@@ -181,6 +181,17 @@ waterskin is bent by the import tool because Tripo made it straight. All mail
 and the Hosen show the same rolled mail, as G518 does. The Hosen lose their
 earlier stocking model on the floor.
 
+## Scanned floor clothes, flasks, shields and other objects
+
+Claude Opus 5.6 posed 21 Tripo models after 26 PC34 floor graphics and
+reviewed them in the OpenGL view of one corridor, unmirrored. They score
+61–72. The folded garments score slightly lower than the earlier models because
+the coloured trims are gone. They were kept because the cloth looks more real.
+The Bones face the way G540 does, but the skull is smaller. The foot plates
+slope the other way. The flask bellies are opaque. An item partly hidden by the
+centre wall in D1R or D2R is drawn with the G555 wall projection, so it no
+longer vanishes. Its torch shadow then falls below the item.
+
 ## Foot Plate display
 
 Astra 6.3 compared the [paired Bob greaves](../../tools/csb_models/plate_greaves.pipe),

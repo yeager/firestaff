@@ -53,7 +53,6 @@ MANIFEST = """\
 6 6 floor 523 Folded robe skirt
 6 7 display 523 Fine robe
 6 9 floor 568 Folded blue garment
-6 10 floor 523 Silk shirt
 6 13 floor 506 Elven garment
 6 15 display 556 Elven boots
 6 15 floor 556 Elven boots, floor
@@ -61,9 +60,13 @@ MANIFEST = """\
 6 18 display 528 Suede boots
 6 18 floor 528 Suede boots, floor
 6 23 display 552 Jeweled crown
+6 23 floor 552 Crown of Nerra, floor
 6 25 display 508 Open helmet
+6 25 floor 508 Bezerker Helm, floor
 6 28 display 553 Round shield
+6 28 floor 553 Small shield, floor
 6 30 display 509 Wide shield
+6 30 floor 509 Large shield, floor
 6 32 display 518 Mail aketon
 6 33 floor 518 Mail leggings
 6 34 display 518 Mithral aketon
@@ -77,27 +80,37 @@ MANIFEST = """\
 6 41 floor 555 Foot plate
 6 44 display 519 Lyte cuirass
 6 44 floor 519 Lyte cuirass, floor
+6 45 floor 521 Lyte poleyn, floor
 6 46 display 555 Lyte greaves, display
 6 46 floor 555 Lyte greaves, floor
+6 47 floor 509 Lyte shield, floor
 6 49 display 519 Darc cuirass
 6 49 floor 519 Darc cuirass, floor
+6 50 floor 521 Darc poleyn, floor
 6 51 display 555 Darc greaves, display
 6 51 floor 555 Darc greaves, floor
+6 52 floor 509 Darc shield, floor
 6 56 display 580 Boots of Speed
 6 56 floor 580 Boots of Speed, floor
 6 57 display 583 Golden halter
+6 57 floor 583 Halter, floor
 7 0 display 500 Scroll
+7 0 floor 500 Scroll, floor
 8 0 display 566 Green potion
+8 0 floor 566 Green potion, floor
 8 6 display 501 Blue flask
+8 6 floor 501 Blue flask, floor
 8 16 display 567 Red potion
+8 16 floor 567 Red potion, floor
 8 20 display 579 Empty flask
+8 20 floor 579 Empty flask, floor
 9 0 display 498 Chest
 10 0 display 533 Compass
-10 4 floor 539 Ashes
-10 5 floor 540 Bones
 10 1 display 505 Waterskin
 10 1 floor 505 Waterskin, floor
 10 2 display 514 Amulet
+10 4 floor 539 Ashes
+10 5 floor 540 Bones
 10 6 display 503 SAR coin
 10 7 display 582 Silver coin
 10 8 display 503 Gold coin
@@ -118,10 +131,13 @@ MANIFEST = """\
 10 31 floor 524 Bread, floor
 10 32 display 525 Cheese
 10 33 display 570 Screamer slice
+10 33 floor 570 Screamer Slice, floor
 10 34 display 569 Worm round
+10 34 floor 569 Worm Round, floor
 10 35 display 504 Drumstick
 10 35 floor 504 Drumstick, floor
 10 36 display 565 Dragon steak
+10 36 floor 565 Dragon Steak, floor
 10 39 display 557 Moonstone, display
 10 39 floor 557 Moonstone, folded
 10 40 display 558 Hellion
@@ -137,6 +153,7 @@ MANIFEST = """\
 10 45 floor 571 Rope, floor
 10 46 floor 572 Rabbit's foot
 10 47 display 573 Corbamite
+10 47 floor 573 Corbamite, floor
 10 48 floor 574 Choker
 10 49 floor 576 Lock Picks
 10 50 floor 577 Magnifier
@@ -211,7 +228,7 @@ def build(lines):
     expected_missing = set()
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
     if (missing != expected_missing or len(covered) != 180 or missing & covered or
-            len(by_binding) != 267 or len({a["geometry"] for a in assets.values()}) != 104):
+            len(by_binding) != 267 or len({a["geometry"] for a in assets.values()}) != 122):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

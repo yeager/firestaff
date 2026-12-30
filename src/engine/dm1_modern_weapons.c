@@ -60,6 +60,32 @@ typedef struct {
 #include "dm1_modern_junk_g524.inc"
 #include "dm1_modern_junk_g526.inc"
 #include "dm1_modern_junk_g527.inc"
+#include "dm1_modern_scroll_g500.inc"
+#include "dm1_modern_potion_g501.inc"
+#include "dm1_modern_potion_g566.inc"
+#include "dm1_modern_potion_g567.inc"
+#include "dm1_modern_potion_g579.inc"
+#include "dm1_modern_armour_g506.inc"
+#include "dm1_modern_armour_g508.inc"
+#include "dm1_modern_armour_g509.inc"
+#include "dm1_modern_armour_g553.inc"
+#include "dm1_modern_armour_g521.inc"
+#include "dm1_modern_armour_g522.inc"
+#include "dm1_modern_armour_g523.inc"
+#include "dm1_modern_armour_g552.inc"
+#include "dm1_modern_armour_g554.inc"
+#include "dm1_modern_armour_g555.inc"
+#include "dm1_modern_armour_g568.inc"
+#include "dm1_modern_armour_g583.inc"
+#include "dm1_modern_junk_g540.inc"
+#include "dm1_modern_junk_g578.inc"
+#include "dm1_modern_junk_g562.inc"
+#include "dm1_modern_junk_g563.inc"
+#include "dm1_modern_junk_g571.inc"
+#include "dm1_modern_junk_g573.inc"
+#include "dm1_modern_junk_g570.inc"
+#include "dm1_modern_junk_g569.inc"
+#include "dm1_modern_junk_g565.inc"
 
 typedef struct {
     unsigned graphic,width,height;
@@ -93,7 +119,44 @@ static const FloorScan floor_scans[]={
     {THING_TYPE_ARMOUR,37,SCAN(518,59,21),1.0f},{THING_TYPE_ARMOUR,56,SCAN(580,48,28),1.0f},
     {THING_TYPE_JUNK,1,SCAN(505,40,13),1.0f},{THING_TYPE_JUNK,29,SCAN(526,19,13),1.0f},
     {THING_TYPE_JUNK,30,SCAN(527,27,10),1.0f},{THING_TYPE_JUNK,31,SCAN(524,27,16),1.0f},
-    {THING_TYPE_JUNK,35,SCAN(504,32,11),1.0f}
+    {THING_TYPE_JUNK,35,SCAN(504,32,11),1.0f},
+    {THING_TYPE_SCROLL,0,SCAN(500,39,8),1.0f},{THING_TYPE_POTION,6,SCAN(501,16,18),1.0f},
+    {THING_TYPE_POTION,7,SCAN(501,16,18),1.0f},{THING_TYPE_POTION,8,SCAN(501,16,18),1.0f},
+    {THING_TYPE_POTION,9,SCAN(501,16,18),1.0f},{THING_TYPE_POTION,10,SCAN(501,16,18),1.0f},
+    {THING_TYPE_POTION,11,SCAN(501,16,18),1.0f},{THING_TYPE_POTION,12,SCAN(501,16,18),1.0f},
+    {THING_TYPE_POTION,13,SCAN(501,16,18),1.0f},{THING_TYPE_POTION,14,SCAN(501,16,18),1.0f},
+    {THING_TYPE_POTION,15,SCAN(501,16,18),1.0f},{THING_TYPE_POTION,0,SCAN(566,16,18),1.0f},
+    {THING_TYPE_POTION,1,SCAN(566,16,18),1.0f},{THING_TYPE_POTION,2,SCAN(566,16,18),1.0f},
+    {THING_TYPE_POTION,3,SCAN(566,16,18),1.0f},{THING_TYPE_POTION,4,SCAN(566,16,18),1.0f},
+    {THING_TYPE_POTION,5,SCAN(566,16,18),1.0f},{THING_TYPE_POTION,16,SCAN(567,16,17),1.0f},
+    {THING_TYPE_POTION,17,SCAN(567,16,17),1.0f},{THING_TYPE_POTION,18,SCAN(567,16,17),1.0f},
+    {THING_TYPE_POTION,19,SCAN(567,16,17),1.0f},{THING_TYPE_POTION,20,SCAN(579,16,18),1.0f},
+    {THING_TYPE_ARMOUR,13,SCAN(506,64,16),1.0f},{THING_TYPE_ARMOUR,14,SCAN(506,64,16),1.0f},
+    {THING_TYPE_ARMOUR,25,SCAN(508,32,20),1.0f},{THING_TYPE_ARMOUR,26,SCAN(508,32,20),1.0f},
+    {THING_TYPE_ARMOUR,27,SCAN(508,32,20),1.0f},{THING_TYPE_ARMOUR,36,SCAN(508,32,20),1.0f},
+    {THING_TYPE_ARMOUR,30,SCAN(509,70,20),1.0f},{THING_TYPE_ARMOUR,42,SCAN(509,70,20),1.0f},
+    {THING_TYPE_ARMOUR,47,SCAN(509,70,20),1.2f},{THING_TYPE_ARMOUR,52,SCAN(509,70,20),0.6f},
+    {THING_TYPE_ARMOUR,28,SCAN(553,57,23),1.0f},{THING_TYPE_ARMOUR,29,SCAN(553,57,23),1.0f},
+    {THING_TYPE_ARMOUR,31,SCAN(553,57,23),1.0f},{THING_TYPE_ARMOUR,40,SCAN(521,55,26),1.0f},
+    {THING_TYPE_ARMOUR,45,SCAN(521,55,26),1.45f},{THING_TYPE_ARMOUR,50,SCAN(521,55,26),0.42f},
+    {THING_TYPE_ARMOUR,55,SCAN(521,55,26),1.0f},{THING_TYPE_ARMOUR,0,SCAN(522,64,16),1.0f},
+    {THING_TYPE_ARMOUR,1,SCAN(522,64,16),1.0f},{THING_TYPE_ARMOUR,2,SCAN(522,64,16),1.0f},
+    {THING_TYPE_ARMOUR,16,SCAN(522,64,16),1.0f},{THING_TYPE_ARMOUR,17,SCAN(522,64,16),1.0f},
+    {THING_TYPE_ARMOUR,5,SCAN(523,64,16),1.0f},{THING_TYPE_ARMOUR,6,SCAN(523,64,16),1.0f},
+    {THING_TYPE_ARMOUR,7,SCAN(523,64,16),1.0f},{THING_TYPE_ARMOUR,8,SCAN(523,64,16),1.0f},
+    {THING_TYPE_ARMOUR,10,SCAN(523,64,16),1.0f},{THING_TYPE_ARMOUR,11,SCAN(523,64,16),1.0f},
+    {THING_TYPE_ARMOUR,21,SCAN(523,64,16),1.0f},{THING_TYPE_ARMOUR,22,SCAN(523,64,16),1.0f},
+    {THING_TYPE_ARMOUR,23,SCAN(552,23,14),1.0f},{THING_TYPE_ARMOUR,24,SCAN(552,23,14),1.0f},
+    {THING_TYPE_ARMOUR,3,SCAN(554,44,16),1.0f},{THING_TYPE_ARMOUR,41,SCAN(555,64,25),1.0f},
+    {THING_TYPE_ARMOUR,46,SCAN(555,64,25),1.45f},{THING_TYPE_ARMOUR,51,SCAN(555,64,25),0.42f},
+    {THING_TYPE_ARMOUR,9,SCAN(568,61,18),1.0f},{THING_TYPE_ARMOUR,12,SCAN(568,61,18),1.0f},
+    {THING_TYPE_ARMOUR,19,SCAN(568,61,18),1.0f},{THING_TYPE_ARMOUR,20,SCAN(568,61,18),1.0f},
+    {THING_TYPE_ARMOUR,57,SCAN(583,55,17),1.0f},{THING_TYPE_JUNK,5,SCAN(540,80,20),1.0f},
+    {THING_TYPE_JUNK,52,SCAN(540,80,20),1.0f},{THING_TYPE_JUNK,42,SCAN(578,15,13),1.0f},
+    {THING_TYPE_JUNK,43,SCAN(562,15,13),1.0f},{THING_TYPE_JUNK,44,SCAN(563,30,13),1.0f},
+    {THING_TYPE_JUNK,45,SCAN(571,32,15),1.0f},{THING_TYPE_JUNK,47,SCAN(573,16,15),1.0f},
+    {THING_TYPE_JUNK,51,SCAN(573,16,15),1.0f},{THING_TYPE_JUNK,33,SCAN(570,21,24),1.0f},
+    {THING_TYPE_JUNK,34,SCAN(569,30,23),1.0f},{THING_TYPE_JUNK,36,SCAN(565,25,10),1.0f}
 };
 #undef SCAN
 enum { FLOOR_SCANS=sizeof(floor_scans)/sizeof(floor_scans[0]) };
@@ -128,8 +191,13 @@ static int weapon_index(unsigned subtype)
 
 static int unpack_scan(const WeaponScan *scan,float tone,WeaponModel *out)
 {
-    /* Heat 0 to 2 lights the flames around the complete Firestaff. */
-    static const DM1ModernCreatureMaterial finishes[4]={
+    /* Heat 0 to 2 lights the flames around the complete Firestaff.
+     * dm1_modern_item_glass draws the flask roles 0 and 2 as clear glass.
+     * Role 1 is their opaque stopper. */
+    enum { FINISHES=DM1_MODERN_CREATURE_MATERIALS, STOPPER=1, NECK=2 };
+    static const DM1ModernCreatureMaterial plain[FINISHES]={
+        {{1,1,1},0.6f,0,{0}},{{1,1,1},0.6f,0,{0}},{{1,1,1},0.6f,0,{0}},{{1,1,1},0.6f,0,{0}}
+    },finishes[FINISHES]={
         {{1,1,1},0.6f,0,{0}},{{1,1,1},0.6f,0,{0.40f,0.030f,0.002f}},
         {{1,1,1},0.6f,0,{0.85f,0.190f,0.010f}},{{1,1,1},0.6f,0,{1.30f,0.620f,0.090f}}
     };
@@ -160,14 +228,19 @@ static int unpack_scan(const WeaponScan *scan,float tone,WeaponModel *out)
             s->baseColor[c]=fminf(0.90f,fmaxf(0.010f,gain*shade*shade));
             s->normal[c]=n[c]/length;
         }
+        int role=0;
+        if(scan->graphic==501u||scan->graphic==579u)
+            role=y>0.86f*rise?STOPPER:y>0.60f*rise?NECK:0;
         mesh->vertices[i]=(DM1ModernCreatureVertex){x,y*1.8f/rise,z,
-            s->normal[0],s->normal[1],s->normal[2],0,0,s->roughness,(uint8_t)(flame?1+v->metallic:0)};
+            s->normal[0],s->normal[1],s->normal[2],0,0,s->roughness,
+            (uint8_t)(flame?1+v->metallic:role)};
     }
     memcpy(mesh->indices,scan->indices,scan->indexCount*sizeof(*scan->indices));
     mesh->vertexCount=scan->vertexCount;
     mesh->indexCount=scan->indexCount;
     /* A separate corner table selects the baked surface normals. */
-    out->asset=(DM1ModernItemImport){mesh,finishes,surfaces,scan->indices,4,scan->vertexCount};
+    out->asset=(DM1ModernItemImport){mesh,scan->solid<scan->vertexCount?finishes:plain,surfaces,
+        scan->indices,FINISHES,scan->vertexCount};
     if(!dm1_modern_item_import_valid(&out->asset))goto fail;
     out->mesh=mesh;
     out->diameter=2.0f*radius;

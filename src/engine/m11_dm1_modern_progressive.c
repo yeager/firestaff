@@ -3252,8 +3252,9 @@ static int progressive_bind_any_creatures(const M11_GameViewState *view,
 /* ReDMCSB DUNVIEW.C F0128:8517-8533 draws D2R/D1R before the
  * I34E/I34M centre walls (F0792 at 7300 and 7834). A C2500 side
  * rectangle can remain partly visible even though
- * a world ray reaches the centre wall first. For the verified G555
- * far cells, require every missing opaque write to be a final wall pixel.
+ * a world ray reaches the centre wall first. For the older G555 fit and
+ * the scanned floor items in the far cells, require every missing opaque
+ * write to be a final wall pixel.
  * Return -1 to keep the original sprite when the overlap is ambiguous. */
 static int progressive_greaves_wall(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,const struct DungeonMapDesc_Compat *map,
@@ -3581,7 +3582,9 @@ static int progressive_bind_items(const M11_GameViewState *view,
             }
         }
         if(left)primitive.sourceMaskX=0;
-        if(primitive.sourceItemGreavesFloor && !initial && !oituOnly && progressive_single_item()){
+        if((primitive.sourceItemGreavesFloor ||
+            primitive.sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT) &&
+           !initial && !oituOnly && progressive_single_item()){
             int wall=progressive_greaves_wall(view,dungeon,map,camera,scene->sourceSurfaceOwner,
                 writers,&item,&primitive,forward,dx[(direction+1)&3],dy[(direction+1)&3]);
             if(wall<0)continue;

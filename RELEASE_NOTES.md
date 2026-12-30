@@ -23,6 +23,7 @@
 - In DM1 Modern, plain armour, helmets, shields, boots, keys and coins now show worn metal and leather. Jerkins, robes and mail shirts lie folded on the floor as in the original.
 - In DM1 Modern, torso plates, closed helmets, leather, suede and elven boots now lie on the floor in the same pose as the original graphics, as detailed 3D models.
 - In DM1 Modern, waterskins, bread, apples, corn, drumsticks, folded mail and the Boots of Speed on the floor are now detailed 3D models in the pose of the original graphics.
+- In DM1 Modern, clothes, shields, crowns, sandals, leg and foot plates, potions, scrolls, bones, boxes, rope and the remaining food on the floor are now detailed 3D models in the pose of the original graphics. Items lying beside a wall no longer disappear.
 
 - Dungeon Master II creatures now behave like in the PC DOS version. They find their way around obstacles, keep their distance, guard a place, dodge missiles and steal items you carry, and mortally wounded creatures no longer survive with one hit point.
 

@@ -66,7 +66,10 @@ WEAPONS = {
 #   yaw, pitch and roll in degrees, the scale of the turned axes, left and top.
 # A pair of boots places the same boot twice. part picks one boot of the pair.
 # leather and sole set the mean linear colour of the brown and grey parts,
-# leaf scales the colour of green ones.
+# leaf scales the colour of green ones. cloth colours the pale parts (all
+# with whole), up to the share level of the height for the liquid in a flask. steel scales grey metal,
+# polish scales its roughness and sets its metalness.
+# mirror swaps the source left and right.
 POSED = {
     507: dict(size=(74, 24), part="right", poses=(
         (204.7, -50.47, 117.88, 55.33, 52.33, 41.83, 22.56, 14.4),
@@ -103,6 +106,72 @@ POSED = {
     580: dict(size=(48, 28), poses=(
         (131.28, 6.6, -30.74, 30.39, 27.83, 32.71, 16.77, 19.53),
         (131.28, 6.6, -30.74, 30.39, 27.83, 32.71, 32.77, 19.53))),
+    500: dict(size=(39, 8), poses=(
+        (92.1, 8.08, 1.33, 35.72, 40.65, 46.18, 19.09, 4.79),)),
+    501: dict(size=(16, 18), poses=(
+        (171.46, -11.12, -0.44, 19.02, 21.77, 16.71, 6.1, 15.8),),
+        cloth=(0.010, 0.026, 0.38), level=0.60, cork=0.86),
+    506: dict(size=(64, 16), poses=(
+        (64.01, -3.15, 0.72, 60.34, 31.15, 23.08, 35.18, 7.74),),
+        cloth=(0.022, 0.085, 0.020), whole=1),
+    508: dict(size=(32, 20), poses=(
+        (253.35, -5.64, 0.17, 34.99, 29.94, 21.18, 13.67, 18.18),),
+        steel=1.8, polish=(0.66, 0.55)),
+    509: dict(size=(70, 20), poses=(
+        (-1.59, -2.1, 27.14, 59.29, 51.82, 49.88, 39.1, 16.61),)),
+    521: dict(size=(55, 26), poses=(
+        (190.53, 1.46, 1.23, 51.39, 43.75, 65.9, 25.05, 17.81),),
+        steel=0.65, polish=(0.66, 0.55)),
+    522: dict(size=(64, 16), poses=(
+        (218.18, -0.74, -0.96, 54.69, 28.95, 15.12, 32.26, 9.96),)),
+    523: dict(size=(64, 16), poses=(
+        (79.79, -3.18, -2.01, 59.71, 32.76, 23.17, 31.61, 7.84),)),
+    540: dict(size=(80, 20), poses=(
+        (89.44, -11.0, 1.54, 84.61, 80.5, 75.65, 37.35, 12.18),)),
+    552: dict(size=(23, 14), poses=(
+        (269.75, -18.68, -1.65, 21.79, 14.03, 15.1, 10.54, 10.02),)),
+    553: dict(size=(57, 23), poses=(
+        (21.94, 24.79, 81.54, 55.78, 46.06, 38.16, 53.12, 1.75),)),
+    554: dict(size=(44, 16), poses=(
+        (190.89, -4.09, -1.03, 24.76, 21.34, 18.53, 11.21, 3.98),
+        (124.38, 1.93, -3.5, 23.46, 20.56, 18.7, 37.34, 6.71)),
+        part="left"),
+    555: dict(size=(64, 25), poses=(
+        (134.61, -0.39, -5.89, 55.36, 39.8, 39.8, 37.13, 16.74),),
+        steel=1.6, polish=(0.66, 0.55), mirror=1),
+    562: dict(size=(15, 13), poses=(
+        (260.14, -3.65, 2.92, 11.54, 10.33, 9.39, 6.9, 9.8),),
+        cloth=(0.018, 0.12, 0.022)),
+    563: dict(size=(30, 13), poses=(
+        (236.15, 1.63, 4.22, 33.5, 29.66, 23.07, 15.08, 6.89),),
+        cloth=(0.018, 0.040, 0.24), whole=1),
+    565: dict(size=(25, 10), poses=(
+        (80.81, 2.61, 12.62, 19.79, 16.12, 14.37, 11.23, 5.72),)),
+    566: dict(size=(16, 18), poses=(
+        (77.58, -8.75, -1.08, 15.64, 21.58, 12.96, 6.17, 15.93),),
+        cloth=(0.006, 0.17, 0.010), level=0.72),
+    567: dict(size=(16, 17), poses=(
+        (77.58, -8.75, -1.08, 15.64, 21.58, 12.96, 6.17, 14.93),),
+        cloth=(0.31, 0.007, 0.005), level=0.72),
+    568: dict(size=(61, 18), poses=(
+        (67.9, -4.53, 1.17, 58.09, 35.34, 25.16, 32.78, 10.11),),
+        cloth=(0.018, 0.036, 0.15), whole=1),
+    569: dict(size=(30, 23), poses=(
+        (306.83, -0.84, -1.08, 27.27, 23.53, 21.99, 13.68, 16.17),)),
+    570: dict(size=(21, 24), poses=(
+        (314.41, -2.1, -7.49, 32.77, 27.66, 24.72, 9.17, 19.22),),
+        steel=2.2, mirror=1),
+    571: dict(size=(32, 15), poses=(
+        (119.3, -3.14, 7.4, 38.4, 43.03, 18.94, 14.27, 8.61),)),
+    573: dict(size=(16, 15), poses=(
+        (230.37, 1.47, -3.84, 15.02, 14.5, 14.21, 9.07, 12.36),)),
+    578: dict(size=(15, 13), poses=(
+        (260.12, -4.12, 3.14, 11.6, 10.14, 9.3, 6.75, 9.86),),
+        cloth=(0.016, 0.085, 0.15)),
+    579: dict(size=(16, 18), poses=(
+        (-12.6, -9.26, -0.7, 19.14, 22.19, 17.15, 6.12, 15.74),), cork=0.86),
+    583: dict(size=(55, 17), poses=(
+        (-75.42, 0.15, 6.45, 50.49, 49.77, 33.08, 30.32, 5.4),)),
 }
 COMPONENTS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
@@ -239,12 +308,33 @@ def one_boot(src, part):
         size = weld.max() + 1
         graph = coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), (size, size))
         label = connected_components(graph, False)[1][weld[:, 0]]
-        keep = label == min(np.unique(label), key=lambda k: p[faces[label == k]][:, :, 2].mean())
+        side = max if part == "left" else min
+        keep = label == side(np.unique(label), key=lambda k: p[faces[label == k]][:, :, 2].mean())
     return {**src, "faces": faces[keep]}
 
 
-def dye(color, spec):
+CORK = (0.17, 0.072, 0.028)
+
+
+def dye(baked, spec):
     """Give the leather and the grey sole their native colours, keeping the baked wear."""
+    color = baked["color"]
+    if "cloth" in spec or "steel" in spec or "cork" in spec:
+        value = color.max(1)
+        grey = value - color.min(1) < (1.1 if "whole" in spec else 0.30) * value
+        if "steel" in spec:
+            return np.where(grey[:, None], color * spec["steel"], color)
+        height = baked["points"][:, 1]
+        full = height < height.min() + spec.get("level", 1.0) * np.ptp(height)
+        if "cork" in spec:
+            # The neck glass keeps its colour. Only the stopper above it is brown.
+            top = height > height.min() + spec["cork"] * np.ptp(height)
+            color = np.where(top[:, None], np.outer(value / value[top].mean(), CORK), color)
+            grey = grey & ~top
+        if "cloth" not in spec:
+            return color
+        shade = np.outer(value / value[grey].mean(), spec["cloth"])
+        return np.where((grey & (full | ("level" not in spec)))[:, None], shade, color)
     if "leaf" in spec:
         # Brighten the green upper towards the native palette. Keep the brown sole.
         green = color[:, 1] > color[:, 0]
@@ -399,13 +489,22 @@ def write(path, graphic, baked, source):
     if "poses" in spec:
         if "arch" in spec:
             baked = arch(baked, spec)
+        if "mirror" in spec:
+            baked = {**baked, **{k: baked[k] * [1, 1, -1]
+                                 for k in ("points", "normal", "face_normal")}}
         p, normal, faces = pose(baked, spec)
         left = top = 0
         copies = len(spec["poses"])
         # The renderer has no light occlusion, so darken the hollow insides here.
         light = openness(baked["points"], baked["faces"], baked["face_normal"])[:, None]
-        color = np.tile(dye(baked["color"], spec) * light ** 1.5, (copies, 1))
-        rm = np.stack([1 - (1 - baked["rough"]) * light[:, 0], baked["metal"] * light[:, 0]], 1)
+        color = np.tile(dye(baked, spec) * light ** 1.5, (copies, 1))
+        rough, metal = baked["rough"], baked["metal"]
+        if "polish" in spec:
+            value = baked["color"].max(1)
+            grey = value - baked["color"].min(1) < 0.30 * value
+            rough = np.where(grey, rough * spec["polish"][0], rough)
+            metal = np.where(grey, spec["polish"][1], metal)
+        rm = np.stack([1 - (1 - rough) * light[:, 0], metal * light[:, 0]], 1)
         rm = np.tile(rm, (copies, 1))
     else:
         p, left, top = place(baked["points"], spec)

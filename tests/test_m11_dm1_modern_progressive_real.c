@@ -10093,8 +10093,8 @@ int main(void)
         unsigned count,w,h,scale;
         int colorTop,colorBottom,minColorPixels;
     } itemPoses[]={
-        {7,30,20,2,567,2,16,17,21,0,15,700},
-        {11,27,11,2,566,1,16,18,21,1,16,700},
+        {7,30,20,2,567,2,16,17,21,0,15,560},
+        {11,27,11,2,566,1,16,18,21,1,16,350},
         {2,27,8,2,526,1,19,13,27,1,12,1400},
         {2,26,19,1,525,1,29,15,21,0,14,800}
     };
@@ -10292,7 +10292,8 @@ int main(void)
             if(y<8 && 3*rgb[0]>4*rgb[1] && 2*rgb[0]>3*rgb[2] && rgb[0]>30)cap++;
         }
         printf("PC34 G%d blue=%u grey=%u stopper=%u shadow=%u\n",graphic,blue,grey,cap,shadow);
-        if(shadow!=10 || cap<80 || (empty?(blue>10 || grey<500):blue<900))goto done;
+        /* The scanned flask has a slim neck and a small cork. */
+        if(shadow!=10 || cap<15 || (empty?(blue>10 || grey<120):blue<800))goto done;
         if(!empty){
             /* The D3L3 field is outside F0128. A field in D2C must
              * still keep this exact item on the original path. */
@@ -10603,7 +10604,7 @@ int main(void)
                 foot+=rgba[at];
                 gap+=rgba[at-48*4];
             }
-            if(flask!=173 || tint<90 || !foot || gap-foot<12*28*4)goto done;
+            if(flask!=173 || tint<70 || !foot || gap-foot<12*28*4)goto done;
             if(!west){
                 M11_Dm1FloorItemHostPresentationReceipt helm;
                 unsigned w,h,hidden=0;

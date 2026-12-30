@@ -126,7 +126,7 @@ int main(void)
  }
  /* Shared Bob finds only replace the verified D1C floor lane. */
  {
-  static const unsigned rows[][4]={{4,539,48,14},{5,540,80,20},{52,540,80,20},
+  static const unsigned rows[][4]={{4,539,48,14},
                                    {48,574,15,9},{49,576,15,8}};
   for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
    M11_Dm1FloorItemHostPresentationReceipt r={0};
@@ -255,8 +255,9 @@ int main(void)
    r.sourceMirrored=mirror;p.width=44;p.height=16;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,3,d);
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-      p.sourceItemDisplayTilt!=DM1_MODERN_SANDAL_FLOOR_TILT||dm1_modern_item_pose(&p)!=pair||
-      p.previousY!=p.y||fabsf(p.height-5.94f)>0.001f)return 1;
+      p.sourceItemDisplayTilt!=DM1_MODERN_SCAN_FLOOR_TILT||
+      dm1_modern_item_pose(&p)!=dm1_modern_floor_scan_import(THING_TYPE_ARMOUR,3)||
+      p.previousY!=p.y)return 1;
    p.sourceItemDisplayTilt=1;
    if(dm1_modern_item_pose(&p)!=icon)return 1;
    r.sourceZone=2900;
@@ -649,12 +650,9 @@ int main(void)
     p.width=36;p.height=17;
     dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
     if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-       p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=base||
-       p.y!=p.previousY||fabsf(p.y-0.5f*p.height+8.5f)>0.001f)return 1;
-    r.sourceZoneRow=5;
-    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
-    if(p.sourceItemMesh)return 1;
-    r.sourceZoneRow=8;r.assetWidth=54;
+       p.sourceItemGreavesFloor||p.y!=p.previousY||
+       dm1_modern_item_pose(&p)!=dm1_modern_floor_scan_import(THING_TYPE_ARMOUR,v))return 1;
+    r.assetWidth=54;
     dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
     if(p.sourceItemMesh)return 1;
     r.assetWidth=55;r.sourceZone=2548;
@@ -701,19 +699,15 @@ int main(void)
    p.width=42;p.height=16;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
-      !p.sourceItemGreavesFloor||!dm1_modern_item_pose(&p)||
-      dm1_modern_item_pose(&p)->rest==base->rest||
+      p.sourceItemGreavesFloor||
+      dm1_modern_item_pose(&p)!=dm1_modern_floor_scan_import(THING_TYPE_ARMOUR,v)||
       p.x!=p.previousX||p.z!=p.previousZ||p.y!=p.previousY)return 1;
-   if(v==41&&dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,41))return 1;
    r.sourceZone=2548;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
    if(p.sourceItemGreavesFloor||dm1_modern_item_pose(&p)!=(v==41?NULL:dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v))||
       (v==41&&p.sourceItemMesh))return 1;
-   r.sourceZone=2500;r.destinationW=41;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
-   if(p.sourceItemGreavesFloor||(v==41&&p.sourceItemMesh))return 1;
    if(v==41){
-    r.destinationW=42;r.assetHeight=24;
+    r.sourceZone=2500;r.assetHeight=24;
     dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
     if(p.sourceItemMesh||dm1_modern_item_pose(&p))return 1;
    }
@@ -757,8 +751,27 @@ int main(void)
    {6,4,507,74,24},{6,15,556,48,25},{6,18,528,74,24},{6,39,519,59,25},{6,44,519,59,25},
    {6,49,519,59,25},{6,38,551,34,20},{6,43,551,34,20},{6,48,551,34,20},{6,53,551,34,20},
    {6,33,518,59,21},{6,35,518,59,21},{6,37,518,59,21},{6,56,580,48,28},{10,1,505,40,13},
-   {10,29,526,19,13},{10,30,527,27,10},{10,31,524,27,16},{10,35,504,32,11}};
-  if(dm1_modern_floor_scan_import(THING_TYPE_JUNK,32)||dm1_modern_floor_scan_import(THING_TYPE_ARMOUR,41))return 1;
+   {10,29,526,19,13},{10,30,527,27,10},{10,31,524,27,16},{10,35,504,32,11},
+   {7,0,500,39,8},{8,6,501,16,18},{8,7,501,16,18},{8,8,501,16,18},
+   {8,9,501,16,18},{8,10,501,16,18},{8,11,501,16,18},{8,12,501,16,18},
+   {8,13,501,16,18},{8,14,501,16,18},{8,15,501,16,18},{8,0,566,16,18},
+   {8,1,566,16,18},{8,2,566,16,18},{8,3,566,16,18},{8,4,566,16,18},
+   {8,5,566,16,18},{8,16,567,16,17},{8,17,567,16,17},{8,18,567,16,17},
+   {8,19,567,16,17},{8,20,579,16,18},{6,13,506,64,16},{6,14,506,64,16},
+   {6,25,508,32,20},{6,26,508,32,20},{6,27,508,32,20},{6,36,508,32,20},
+   {6,30,509,70,20},{6,42,509,70,20},{6,47,509,70,20},{6,52,509,70,20},
+   {6,28,553,57,23},{6,29,553,57,23},{6,31,553,57,23},{6,40,521,55,26},
+   {6,45,521,55,26},{6,50,521,55,26},{6,55,521,55,26},{6,0,522,64,16},
+   {6,1,522,64,16},{6,2,522,64,16},{6,16,522,64,16},{6,17,522,64,16},
+   {6,5,523,64,16},{6,6,523,64,16},{6,7,523,64,16},{6,8,523,64,16},
+   {6,10,523,64,16},{6,11,523,64,16},{6,21,523,64,16},{6,22,523,64,16},
+   {6,23,552,23,14},{6,24,552,23,14},{6,3,554,44,16},{6,41,555,64,25},
+   {6,46,555,64,25},{6,51,555,64,25},{6,9,568,61,18},{6,12,568,61,18},
+   {6,19,568,61,18},{6,20,568,61,18},{6,57,583,55,17},{10,5,540,80,20},
+   {10,52,540,80,20},{10,42,578,15,13},{10,43,562,15,13},{10,44,563,30,13},
+   {10,45,571,32,15},{10,47,573,16,15},{10,51,573,16,15},{10,33,570,21,24},
+   {10,34,569,30,23},{10,36,565,25,10}};
+  if(dm1_modern_floor_scan_import(THING_TYPE_JUNK,32)||dm1_modern_floor_scan_import(THING_TYPE_JUNK,0))return 1;
   for(unsigned n=0;n<sizeof(scans)/sizeof(scans[0]);n++)for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
    unsigned t=scans[n].type,v=scans[n].subtype;
    const DM1ModernItemImport *scan=dm1_modern_floor_scan_import(t,v);
@@ -776,7 +789,8 @@ int main(void)
    r.sourceZone=2900;
    p.width=(float)r.assetWidth;p.height=(float)r.assetHeight;
    dm1_modern_bind_floor_mesh(&p,&r,t,v,d);
-   if(p.sourceItemDisplayTilt||(p.sourceItemMesh&&dm1_modern_item_pose(&p)!=display))return 1;
+   if(p.sourceItemDisplayTilt||(p.sourceItemMesh&&dm1_modern_item_pose(&p)!=display&&
+      dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(t,v)))return 1;
   }
  }
  /* G522 is shared with capes and trousers. Only C06 row 16
@@ -1162,15 +1176,11 @@ int main(void)
   for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
    M11_Dm1FloorItemHostPresentationReceipt r={0};
    Dm1ModernPrimitive p={0};
-   static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
    r.sourceZone=2500;r.graphicsId=graphic;r.assetWidth=15;r.assetHeight=13;r.sourceMirrored=mirror;
    r.destinationX=89;r.destinationY=99;r.drawSequence=3;
    p.width=15;p.height=13;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,v,d);
-   float side=mirror?0.9f:-0.9f;
-   if(!p.sourceItemMesh||p.width!=15||fabsf(p.height-11.4f)>0.0001f||
-      p.x!=side*rightX[d]||p.z!=side*rightZ[d]||
-      fabsf(p.y-0.35f)>0.0001f||
+   if(!p.sourceItemMesh||dm1_modern_item_pose(&p)!=dm1_modern_floor_scan_import(THING_TYPE_JUNK,v)||
       p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
       p.sourceItemMirror!=mirror||p.sourceMaskX!=89||p.sourceMaskY!=99||
       p.creatureDrawSequence!=3||p.sourceItemFacing!=((d+2)&3))return 1;

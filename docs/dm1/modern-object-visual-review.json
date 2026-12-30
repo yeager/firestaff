@@ -1,16 +1,16 @@
 {
   "object-06-01-floor": {
     "detail": {
-      "score": 12,
-      "evidence": "Fold creases, sleeve opening and grey trim."
+      "score": 10,
+      "evidence": "Folds, two armholes and stitched edges."
     },
     "reference": {
-      "score": 10,
-      "evidence": "PC34 G522, base icon 81. Low brown heap matches the floor, no icon markings."
+      "score": 11,
+      "evidence": "PC34 G522. The low brown heap with a dark armhole at the right follows the source. The leather is stretched to the wide outline. The fitted outline overlaps the native graphic by 85% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "Soft drape reads well but hide lacks grain."
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. The folds look stretched. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-03-display": {
@@ -29,16 +29,16 @@
   },
   "object-06-03-floor": {
     "detail": {
-      "score": 11,
-      "evidence": "Rounded footbeds, several loops and loose ties."
+      "score": 13,
+      "evidence": "Soles, straps and buckled ankle loops."
     },
     "reference": {
       "score": 11,
-      "evidence": "PC34 G554, base icon 112. Splayed pair and trailing straps agree."
+      "evidence": "PC34 G554. Two brown sandals, one towards each side, follow the source. The straps are smaller. Each sandal overlaps its half of the native graphic by 74–78% (intersection over union)."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Thick straps look inflated."
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Both sandals are copies of one model. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-04-display": {
@@ -85,16 +85,16 @@
   },
   "object-06-06-floor": {
     "detail": {
-      "score": 12,
-      "evidence": "Turquoise piping, turned hems and deep folds."
+      "score": 10,
+      "evidence": "Many folds and a frayed hem."
     },
     "reference": {
-      "score": 12,
-      "evidence": "PC34 G523, base icon 83. White folded mass and blue border match."
+      "score": 10,
+      "evidence": "PC34 G523. The low white heap follows the source outline. The blue trim is missing. The fitted outline overlaps the native graphic by 87% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "Cloth has volume but little weave."
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. The cloth is flattened, so the folds look like strips. The Silk Shirt shares it. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-07-display": {
@@ -113,44 +113,30 @@
   },
   "object-06-09-floor": {
     "detail": {
-      "score": 12,
-      "evidence": "Winding trim, small studs and rolled sleeve."
-    },
-    "reference": {
-      "score": 12,
-      "evidence": "PC34 G568, base icon 69. Blue and cyan folds agree with the floor."
-    },
-    "photorealism": {
-      "score": 5,
-      "evidence": "Strong contour but uniform sheen suggests rubber."
-    }
-  },
-  "object-06-10-floor": {
-    "detail": {
-      "score": 11,
-      "evidence": "Turned ends, open hem and bright edging."
+      "score": 10,
+      "evidence": "Many folds and a frayed hem."
     },
     "reference": {
       "score": 11,
-      "evidence": "PC34 G523, base icon 70. White floor outline agrees, green icon collar absent."
+      "evidence": "PC34 G568. The low blue heap follows the source outline and colour. The fitted outline overlaps the native graphic by 83% (intersection over union)."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Soft broad folds lack fine silk highlights."
+      "score": 6,
+      "evidence": "Surface and relief read as real materials at game size. One flat dye covers the cloth and the folds look like strips. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-13-floor": {
     "detail": {
-      "score": 13,
-      "evidence": "Studs, yellow stitches and inset piping."
+      "score": 10,
+      "evidence": "Many folds and a frayed hem."
     },
     "reference": {
-      "score": 12,
-      "evidence": "PC34 G506, base icon 71. Green folds and accent marks identify the garment."
+      "score": 10,
+      "evidence": "PC34 G506. The low green heap follows the source outline. The brown and gold trim is missing. The fitted outline overlaps the native graphic by 83% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "Raised trim appears thick relative to fabric."
+      "score": 6,
+      "evidence": "Surface and relief read as real materials at game size. One flat dye covers the cloth and the folds look like strips. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-15-display": {
@@ -393,16 +379,16 @@
   },
   "object-06-40-floor": {
     "detail": {
-      "score": 13,
-      "evidence": "Fluting, rolled cuffs, studs and leather loop."
+      "score": 12,
+      "evidence": "Jointed knees, rolled edges and straps."
     },
     "reference": {
-      "score": 12,
-      "evidence": "PC34 G521, base icon 93. Crossed bright plates and brown loop match."
+      "score": 11,
+      "evidence": "PC34 G521. The crossed grey plates and brown straps follow the source. The straps are small. The fitted outline overlaps the native graphic by 77% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "Metal feels substantial but the finish is uniform."
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. The smooth steel looks slightly like clay. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-41-display": {
@@ -421,16 +407,16 @@
   },
   "object-06-41-floor": {
     "detail": {
-      "score": 11,
-      "evidence": "Raised bands, toe plates and brown inserts. Baked wear follows the edges and creases."
+      "score": 12,
+      "evidence": "Hollow shin guards, jointed shoe and straps."
     },
     "reference": {
-      "score": 9,
-      "evidence": "PC34 G555, base icon 116. Grey pair agrees, the main boot shape reads weakly."
+      "score": 8,
+      "evidence": "PC34 G555. A long shin guard with the toe at the left follows the source. It slopes the other way and the second one points at the viewer. The fitted outline overlaps the native graphic by 50% (intersection over union)."
     },
     "photorealism": {
-      "score": 7,
-      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The caps are smooth instead of faceted. The straps stay plain."
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-44-display": {
@@ -477,16 +463,16 @@
   },
   "object-06-46-floor": {
     "detail": {
-      "score": 11,
-      "evidence": "Pale raised rims and leather tabs. Baked wear follows the edges and creases."
+      "score": 12,
+      "evidence": "Hollow shin guards, jointed shoe and straps."
     },
     "reference": {
-      "score": 10,
-      "evidence": "PC34 G555, base icon 117. Splayed bright pair matches floor cues."
+      "score": 8,
+      "evidence": "PC34 G555. As the Foot Plate, brighter. The fitted outline overlaps the native graphic by 50% (intersection over union)."
     },
     "photorealism": {
-      "score": 7,
-      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The caps are smooth instead of faceted. The straps stay plain."
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-49-display": {
@@ -533,16 +519,16 @@
   },
   "object-06-51-floor": {
     "detail": {
-      "score": 11,
-      "evidence": "Dark caps, raised rims and brown tabs. Baked wear follows the edges and creases."
+      "score": 12,
+      "evidence": "Hollow shin guards, jointed shoe and straps."
     },
     "reference": {
-      "score": 9,
-      "evidence": "PC34 G555, base icon 118. Icon darkness survives despite the shared bright floor."
+      "score": 8,
+      "evidence": "PC34 G555. As the Foot Plate, darker. The fitted outline overlaps the native graphic by 50% (intersection over union)."
     },
     "photorealism": {
-      "score": 7,
-      "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The caps are smooth instead of faceted. The straps stay plain."
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-06-56-display": {
@@ -1024,15 +1010,15 @@
   "object-10-42-floor": {
     "detail": {
       "score": 11,
-      "evidence": "Raised white cross, lid seam and dark handle."
+      "evidence": "Lid seam, iron edges, clasp and chipped paint."
     },
     "reference": {
-      "score": 11,
-      "evidence": "PC34 G578, base icon 132. Cyan front and blue lid match the floor, clasp is angled."
+      "score": 10,
+      "evidence": "PC34 G578. The cyan box with a darker side follows the source. The white cross is missing. The fitted outline overlaps the native graphic by 94% (intersection over union)."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Uniform box panels and tubular clasp look molded."
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-10-43-display": {
@@ -1052,15 +1038,15 @@
   "object-10-43-floor": {
     "detail": {
       "score": 11,
-      "evidence": "Brown arch handle, yellow fastener and lid gap."
+      "evidence": "Lid seam, iron edges, clasp and chipped paint."
     },
     "reference": {
-      "score": 12,
-      "evidence": "PC34 G562, base icon 133. Green front and gold closure agree, handle is darker."
+      "score": 11,
+      "evidence": "PC34 G562. The green box with a gold clasp follows the source. The front reads dark under the lamp. The fitted outline overlaps the native graphic by 94% (intersection over union)."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Strong joins but plain panels lack wear."
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-10-44-display": {
@@ -1080,15 +1066,15 @@
   "object-10-44-floor": {
     "detail": {
       "score": 10,
-      "evidence": "Blue rim, shaped neck and cyan handle stripe. Baked wear follows the edges and creases."
+      "evidence": "Raised rim and shaped handle."
     },
     "reference": {
-      "score": 11,
-      "evidence": "PC34 G563, base icon 134. Blue floor silhouette and highlight stripe agree."
+      "score": 12,
+      "evidence": "PC34 G563. The blue oval back and slim handle follow the source. The fitted outline overlaps the native graphic by 76% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "The enamel has slight unevenness and reflections. One colour dominates."
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-10-45-display": {
@@ -1108,15 +1094,15 @@
   "object-10-45-floor": {
     "detail": {
       "score": 13,
-      "evidence": "Intertwined strands, loose ends and overlapping loops."
+      "evidence": "Twisted strands in separate loops."
     },
     "reference": {
-      "score": 11,
-      "evidence": "PC34 G571, base icon 136. Brown coil follows floor art, loops stand high."
+      "score": 12,
+      "evidence": "PC34 G571. The brown coil follows the source. The loose end lies at the back. The fitted outline overlaps the native graphic by 83% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "Twist relief helps but strands are uniformly smooth."
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-10-46-floor": {
@@ -1192,15 +1178,15 @@
   "object-10-05-floor": {
     "detail": {
       "score": 15,
-      "evidence": "Separate rib arches, spine, broken pelvis, long bones, skull and jaw."
+      "evidence": "Separate ribs, spine, pelvis, hands, feet and skull."
     },
     "reference": {
-      "score": 11,
-      "evidence": "Both subtypes reproduce the G540 arrangement at 70.8% mask overlap. Rib spacing and skull proportions differ."
+      "score": 10,
+      "evidence": "PC34 G540. A skeleton on its side with the skull at the right follows the source. The skull is much smaller than in the source. The fitted outline overlaps the native graphic by 54% (intersection over union)."
     },
     "photorealism": {
-      "score": 5,
-      "evidence": "Overlapping bones give convincing depth. Faceted shafts and a simplified skull remain visible."
+      "score": 10,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   },
   "object-10-48-floor": {
@@ -1733,6 +1719,258 @@
     "photorealism": {
       "score": 9,
       "evidence": "Skin and bone read as real at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-25-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Centre band, rivets, fur trim and nose guard."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G508. The pointed steel cap, centre band and brown fur follow the source. The nose guard is hidden from most angles and the fur reads dark. The fitted outline overlaps the native graphic by 82% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. The fur looks like a dark rim at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-30-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Planks, riveted rim and fitting."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G509. The long brown shield with a grey rim and a square fitting follows the source. The source is narrower at the right. The fitted outline overlaps the native graphic by 91% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-47-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Planks, riveted rim and fitting."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G509. The same shield as the Large Shield, slightly brighter. The source uses one graphic for both. The fitted outline overlaps the native graphic by 91% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-52-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Planks, riveted rim and fitting."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G509. The same shield as the Large Shield, darker. The source uses one graphic for both. The fitted outline overlaps the native graphic by 91% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-28-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Planks, riveted rim, brackets and boss."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G553. The round brown shield with a wide grey rim and two brackets follows the source. The centre boss is not in the source. The fitted outline overlaps the native graphic by 98% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-45-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Jointed knees, rolled edges and straps."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G521. The same plates as the Leg Plate, brighter. The fitted outline overlaps the native graphic by 77% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. The smooth steel looks slightly like clay. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-50-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Jointed knees, rolled edges and straps."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G521. The same plates as the Leg Plate, darker. The fitted outline overlaps the native graphic by 77% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. The smooth steel looks slightly like clay. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-23-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Arches, band with stones and creased velvet."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G552. The gold band and arches over a red cap follow the source. The blue stone is hard to see. The fitted outline overlaps the native graphic by 92% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. The crown is flattened to fit the low outline. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-06-57-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Cups, stones, link and separate chain straps."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G583. Two gold cups with chains follow the source. The red tips are barely visible. The fitted outline overlaps the native graphic by 61% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Thin chains flicker at a distance. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-07-00-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Roller knobs, frayed paper and a tie."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G500. The pale roll with brown ends follows the source. It shows one roller where the source shows two. The fitted outline overlaps the native graphic by 89% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-08-00-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Lip, cork and round belly."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G566. The green round flask with a pale lip follows the source. The cork is not in the source. The fitted outline overlaps the native graphic by 85% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. The glass is opaque and looks glazed. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-08-06-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Thin clear neck and brown cork over a coloured belly."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G501. The blue belly, pale neck and brown cork follow the source. The fitted outline overlaps the native graphic by 77% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. The belly is opaque and looks glazed. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-08-16-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Lip, cork and round belly."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G567. The red round flask with a pale lip follows the source. The cork is not in the source. The fitted outline overlaps the native graphic by 85% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 7,
+      "evidence": "Surface and relief read as real materials at game size. The glass is opaque and looks glazed. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-08-20-floor": {
+    "detail": {
+      "score": 10,
+      "evidence": "Thin neck and cork."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G579. The flask shape and brown cork follow the source. The source glass is clear and this one is white. The fitted outline overlaps the native graphic by 55% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 6,
+      "evidence": "Surface and relief read as real materials at game size. The belly still looks like porcelain in the OpenGL renderer. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-10-33-floor": {
+    "detail": {
+      "score": 11,
+      "evidence": "Skin edge and porous flesh."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G570. The slice with the cut face at the left and a green skin at the right follows the source. The cut face reads grey under the lamp. The fitted outline overlaps the native graphic by 96% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-10-34-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Bone, spices and wrinkled skin."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G569. The round cut with a green top, grey centre and red side follows the source. The green leans to yellow. The fitted outline overlaps the native graphic by 96% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-10-36-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Marbling, fat rim and bone."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G565. The red meat with a pale fat rim follows the source. The meat is paler. The fitted outline overlaps the native graphic by 86% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+    }
+  },
+  "object-10-47-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Crackled facets and crystal flecks."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G573. The red stone with yellow flecks follows the source. The blue rays are missing. The fitted outline overlaps the native graphic by 91% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Surface and relief read as real materials at game size. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
     }
   }
 }

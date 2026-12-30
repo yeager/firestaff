@@ -597,3 +597,68 @@ touching grey metal and rope.
 The overlap leaves out the cast shadows of the native graphics. It was measured
 on a 1,500-triangle version during fitting. Claude Opus 5.6 fitted and reviewed
 the models. The cheese for G525 was rejected after review.
+
+## Textured floor clothes, flasks, shields and other objects
+
+The same table holds 26 more floor graphics made from 21 Tripo models. Tripo
+made these from text descriptions alone, one attempt each. `cloth` dyes grey
+cloth and glass, `cork` paints a flask stopper, `steel` and `polish` give plate
+armour a metal finish, `mirror` flips a model and `part` keeps one half of a
+pair. The boxes, flasks and garments share a source and differ in colour. The
+flask roles in `dm1_modern_weapons.c` keep the necks clear.
+
+| Graphic | Object | Source | Outline overlap |
+| --- | --- | --- | ---: |
+| G500 | Scroll | `parchment-scroll` | 89% |
+| G501 | Blue flask | `tall-flask` | 77% |
+| G506 | Elven garments | `folded-cloth` | 83% |
+| G508 | Bezerker Helm | `fur-helmet` | 82% |
+| G509 | Large shields | `wide-shield` | 91% |
+| G521 | Leg plates | `leg-plates` | 77% |
+| G522 | Folded hides | `folded-hide` | 85% |
+| G523 | White garments | `folded-cloth` | 87% |
+| G540 | Bones | `bone-heap` | 54% |
+| G552 | Crowns | `jewel-crown` | 92% |
+| G553 | Small shields | `round-shield` | 98% |
+| G554 | Sandals | `sandals` | 78% and 74% |
+| G555 | Foot plates | `foot-plates` | 50% |
+| G562 | Green magic box | `jewel-box` | 94% |
+| G563 | Mirror of Dawn | `hand-mirror` | 76% |
+| G565 | Dragon Steak | `raw-steak` | 86% |
+| G566 | Green potions | `round-flask` | 85% |
+| G567 | Red potions | `round-flask` | 85% |
+| G568 | Blue garments | `folded-cloth` | 83% |
+| G569 | Worm Round | `worm-slice` | 96% |
+| G570 | Screamer Slice | `fungus-slice` | 96% |
+| G571 | Rope | `rope-coil` | 83% |
+| G573 | Corbamite | `ember-stone` | 91% |
+| G578 | Blue magic box | `jewel-box` | 94% |
+| G579 | Empty flask | `tall-flask` | 55% |
+| G583 | Halter | `gold-halter` | 61% |
+
+| Source | Source triangles | Plain GLB SHA256 |
+| --- | ---: | --- |
+| `folded-cloth` | 49,200 | `823e7c46ade19ca3afd81585f867a2eab7f280e32ff02b66f8df64048c0b5706` |
+| `folded-hide` | 47,888 | `70a32b48cf0286e3dbf510334014585dca6bb4537764ce4b21db86d3e805f294` |
+| `fur-helmet` | 48,798 | `ca48869fffc2c077218108512ae70f610594cca4a76b28846d856babc7808939` |
+| `wide-shield` | 49,622 | `81fab0e2adbcdacb7d71e562e7ab18b83802b00c3b8caebbe3206122349fe1cf` |
+| `round-shield` | 48,056 | `3c7a5b5804b2d0e159d44b9bf13527bb79f5a739f5dfebea2144f192cf1a8b46` |
+| `leg-plates` | 48,420 | `31501f34d8c425a1db0c03e8fb204bf0ec1657ddef3c5f5acc285a51d567fb9b` |
+| `foot-plates` | 48,172 | `4050c307a49aaa4d659e73b91dc37bbf5ef5ce0b508860983ff4986ebf25b340` |
+| `sandals` | 48,700 | `bd2984d38135f49fad88af39042758457ab0b17da443f745760ae08758b1a7b5` |
+| `bone-heap` | 48,934 | `f3fd85a444c999fb7911f6a3e7b3675322bd3a06699c2a7f059974d6a7db272e` |
+| `gold-halter` | 49,840 | `1c6f92595eea7cf303ed71566464fda457ef97c5a87097f3a23df41ec3e4c012` |
+| `jewel-crown` | 49,588 | `5f57539eb3bed7ca6321141cfa464214ad3775817eb9e111beeb7f608dce9810` |
+| `round-flask` | 47,808 | `e1687befb7ba014d47f6fc9c74dbdf96ac4ebe3be7619fd2e6c78eff6ab0ecfb` |
+| `tall-flask` | 49,672 | `171a72505c0c64d895a3426b00dcdfd0f560d66d29cd966086a24448d82ac8cb` |
+| `worm-slice` | 48,236 | `ac0a22b86c2cb53e1a66a7d208718343ad4bb900f6a6be721d63c89bb573c817` |
+| `fungus-slice` | 49,364 | `9e22e8f219e3f5b4600cbeb7f6f28b0c5570bf5256cd6042f236707042c19063` |
+| `raw-steak` | 49,020 | `2a5c0f53d6e58e3b766e82d15c36ccab575b11ad64fab0a917c37475e9b358c1` |
+| `rope-coil` | 46,986 | `3c050eecd83ad7e99d60c41a8bfde8925208034a201ff8b34b6b88511d2aabd0` |
+| `jewel-box` | 42,496 | `5ed6f0a1e8fc0ea4419643df15fddf1a6c240b41b465983a8f2fe1692642f6c7` |
+| `hand-mirror` | 49,666 | `f020783096349e7fc8288c4f5b12cc1fbaa187ce27e70d518f4842cc167ab96c` |
+| `ember-stone` | 49,976 | `05a906f7c4bee6aa2078b03cb6d0f6080bf17008596072b85c276d805826cf89` |
+| `parchment-scroll` | 48,382 | `9f4085b5b838b912eda2be4b5b929c3b94d765aa71e626704b4b5bcb408ec656` |
+
+The overlap was measured on a 1,500-triangle version during fitting. Claude
+Opus 5.6 fitted and reviewed the models. The GLB files are not in Git.

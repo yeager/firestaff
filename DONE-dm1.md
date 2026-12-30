@@ -14292,6 +14292,15 @@ hover above their torch shadow in the OpenGL renderer. The
 [review](docs/dm1/modern-object-visual-review.md#scanned-floor-food-waterskin-mail-and-boots-of-speed)
 lists scores and gaps.
 
+## Modern scanned floor clothes, flasks, shields and other objects
+
+Garments, shields, the Bezerker Helm, crowns, sandals, leg and foot plates,
+the halter, flasks, scrolls, bones, boxes, the mirror, rope, corbamite and the
+remaining food have Tripo models posed after 26 PC34 floor graphics. A single
+scanned item beside the centre wall no longer vanishes. The
+[review](docs/dm1/modern-object-visual-review.md#scanned-floor-clothes-flasks-shields-and-other-objects)
+lists scores and gaps.
+
 ## Modern scanned floor armour
 
 Torso plates, closed helmets and the leather, suede and elven boots have

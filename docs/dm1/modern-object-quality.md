@@ -5,8 +5,8 @@ import returned by the native object catalog, including
 floor-only models, display variants and the masked G272 wall ring.
 Measurements include the revised G570 Screamer Slice, G569 Worm Round
 and G565 Dragon Steak. A model here is a mesh plus its material and
-corner data. There are **124
-imports using 104 rest-mesh buffers**. Shared geometry does not necessarily
+corner data. There are **141
+imports using 122 rest-mesh buffers**. Shared geometry does not necessarily
 mean shared appearance. For example, the three gems share one floor cut and
 a separate [inventory cut](modern-object-visual-review.md#gem-display-revision) with three finishes. The `geometry_owner` field identifies the first catalog
 entry sharing the same native rest buffer. A display role records catalog
