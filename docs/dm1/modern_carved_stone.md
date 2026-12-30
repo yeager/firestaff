@@ -17,6 +17,9 @@ fails, the game tries 1024 and then keeps the previous materials.
 `dm1_modern_stone_shade_gl.inc` traces the height, so joints and pits
 have depth and cast short shadows. The effect fades with distance and at
 flat viewing angles.
+It reads one mip level between the two axes of the pixel footprint, with
+ten steps for depth and six for shadow. Lights that the torch replaces are
+skipped on stone.
 
 ## Camera
 

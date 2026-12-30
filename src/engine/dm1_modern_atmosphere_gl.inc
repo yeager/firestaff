@@ -3,7 +3,7 @@
  /* The authored water mirror is an intermediate pass. Use the
   * first water hit once for the surface and reflected radiance. */
  " vec3 airIncoming=vec3(0);float airOpacity=0.0;\n"
- " if(planarPass==0&&atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
+ " if(!torchOnly&&planarPass==0&&atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
  " vec3 eye=vec3(cameraXZ.x,0,cameraXZ.y),ray=vWorldPosition-eye;\n"
  " float path=length(ray),k=clamp(atmosphereHeightFalloff,0.0,4.0);\n"
  " float dh=k*clamp(ray.y,-0.5,1.0);\n"
