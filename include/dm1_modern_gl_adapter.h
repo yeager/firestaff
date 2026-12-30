@@ -48,6 +48,8 @@ int dm1_modern_gl_adapter_lateral(void *adapter,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
     uint8_t *rgba,float exposure);
 void dm1_modern_gl_adapter_destroy(Dm1ModernGlAdapter *adapter);
+/* Frames that reused the kept dungeon, for tests. */
+uint64_t dm1_modern_gl_adapter_still_frames(const Dm1ModernGlAdapter *adapter);
 
 #ifdef __cplusplus
 }

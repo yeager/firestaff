@@ -9,7 +9,9 @@ fittings and floor marks behind them.
 
 Side views skip hidden columns and expensive redraws at rest. [FSR 1](docs/dm1/modern_display_scaling.md#fsr-1)
 is an optional Scaling filter that lets the scene shrink to 4×. The same page has
-the first frame times with active side views.
+the first frame times with active side views. While the party stands still,
+the renderer [keeps the finished dungeon](docs/dm1/modern_display_scaling.md#kept-dungeon)
+and redraws only creatures, items and their shadows.
 
 ## Modern carved stone and torchlight
 

@@ -117,6 +117,7 @@ static int open_window(int w,int h,int aspect)
  * as FIRESTAFF_SIDE_FILL_TIMING=3840x2160, limits the run to that size.
  * FIRESTAFF_SIDE_FILL_POSE=map,x,z,direction times one still view, for
  * example one with creatures, instead of a turning party, and
+ * FIRESTAFF_SIDE_FILL_LIGHT=99 lights that view, with creature shadows.
  * FIRESTAFF_SIDE_FILL_STAGES=1 also prints the mean time of each step. */
 static int timing(const char *only)
 {
@@ -146,6 +147,7 @@ static int timing(const char *only)
         place(map,column,row,direction);
         /* The active creature list still belongs to the loaded map. */
         if(pose)view.world.partyMapIndex=loadedMap;
+        if(getenv("FIRESTAFF_SIDE_FILL_LIGHT"))view.world.magic.magicalLightAmount=atoi(getenv("FIRESTAFF_SIDE_FILL_LIGHT"));
         double total=0,worst=0;
         int count=0,warm=adaptive?60:6;
         if(warm>frames*2)warm=frames*2;

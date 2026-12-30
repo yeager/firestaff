@@ -62,6 +62,8 @@
 
 - Scaling Filter has a new choice, FSR 1, for DM1 Modern. It was faster at 1920×1080 on the one computer measured, but slower at 4K. The dungeon view may then be drawn smaller when the graphics card falls behind, and is enlarged with sharp, smooth edges. The HUD is unaffected. Other games and modes treat it as Linear.
 
+- DM1 Modern no longer redraws walls, floor and ceiling in every frame while the party stands still. Only creatures, items and their shadows are redrawn. Set `FIRESTAFF_DM1_MODERN_KEEP_STILL=0` to turn this off.
+
 - DM1 Modern draws the 21:9 and 32:9 side views with much less work, and no longer stops to redraw them at full detail when that would freeze the picture.
 
 - UI SCALE 150 and 200 now also enlarge Firestaff's own in-game text, such as the F10 panel, timer and return dialogs, notices, FPS counter and achievement messages. Original mode and the original games' own text are unchanged.

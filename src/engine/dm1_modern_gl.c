@@ -104,6 +104,7 @@ typedef struct GlApi {
  GlDisableProc *Disable;
  GlDepthFuncProc *DepthFunc;
  GlDrawArraysProc *DrawArrays;
+ void (APIENTRY *DrawElements)(GLenum,GLsizei,GLenum,const void *);
  GlViewportProc *Scissor;
  void (APIENTRY *Finish)(void);
 } GlApi;
@@ -128,6 +129,12 @@ typedef struct SourceTextureCache {
  uint8_t pixels[224u*(136u+DM1_MODERN_SOURCE_MAX_SCALE)*4u];
 } SourceTextureCache;
 
+/* One kept picture of the dungeon, see dm1_modern_still_gl.inc. */
+typedef struct StillView {
+ GLuint fbo,color,normal,material,depth;
+ uint64_t base,key,used;
+} StillView;
+
 enum { SKIN_SLOTS=4,SKIN_TINT=-30 };
 typedef struct GlState {
  GlApi gl;
@@ -145,6 +152,14 @@ typedef struct GlState {
  GLuint flaskUnderlay;
  GLuint shadowFbo,shadowCube,shadowProgram;
  int meshShadows,shadowUnavailable;
+ StillView still[8];
+ GLuint stillProgram;
+ GlVertex *listData;
+ uint32_t *listIndex;
+ int listCapacity;
+ GLuint ibo;
+ uint64_t stillBase,stillFrames;
+ int keepStill,stillFailed,meshShadowsDrawn;
  GLuint volumeProgram,plainProgram,stoneProgram; /* program is one of these two. */
  int supersample;
  int contactApplied;
@@ -243,7 +258,7 @@ LOAD(DrawBuffers,"glDrawBuffers");LOAD(BlendFunc,"glBlendFunc");LOAD(DepthMask,"
  LOAD(GetError,"glGetError");
  LOAD(PixelStorei,"glPixelStorei");
  LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
- LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");
+ LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");LOAD(DrawElements,"glDrawElements");
  LOAD(Scissor,"glScissor");LOAD(Finish,"glFinish");
 #undef LOAD
  return 1;
@@ -334,6 +349,28 @@ static void integrate_brdf(float nv,float rough,float out[2]){
  }
 }
 
+/* Both the scene and the kept dungeon of dm1_modern_still_gl.inc use these. */
+#define DM1_MODERN_MESH_VISIBILITY \
+ "float meshVisibility(vec3 d,float distanceToLight){\n" \
+ " float ref=(distanceToLight-0.003-0.002*distanceToLight)/64.0;\n" \
+ " float center=texture(meshDepth,vec4(d,ref));\n" \
+ " float radius=clamp(pointShadowSoftness*0.35,0.0,0.02);\n" \
+ " if(radius==0.0)return center;\n" \
+ " vec3 u=normalize(cross(d,abs(d.y)<0.95?vec3(0,1,0):vec3(1,0,0)))*radius;\n" \
+ " vec3 w=cross(d,u);\n" \
+ " return (center*2.0+texture(meshDepth,vec4(d+u,ref))+texture(meshDepth,vec4(d-u,ref))\n" \
+ "  +texture(meshDepth,vec4(d+w,ref))+texture(meshDepth,vec4(d-w,ref)))/6.0;}\n"
+/* Match previous_pixel's near-plane policy. Keep invalid history
+ * outside the viewport with a finite RG16F value, even on a half turn. */
+#define DM1_MODERN_MOTION_VELOCITY \
+ " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n" \
+ " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n" \
+ " if(prevF<=0.01){motionVelocity=vec2(65504.0);return;}\n" \
+ " vec2 prevPixel=vec2(0.5+prevR/(2.0*prevF*tanHalf),\n" \
+ " 0.5+vPreviousPosition.y*aspect/(2.0*prevF*tanHalf))*viewportSize;\n" \
+ " prevPixel+=previousJitter;\n" \
+ " motionVelocity=clamp(gl_FragCoord.xy-prevPixel,-65504.0,65504.0);\n"
+
 static const char vertex_shader[]=
  "#version 330 core\n"
  "layout(location=0) in vec3 position; layout(location=1) in vec3 surfaceNormal;\n"
@@ -347,6 +384,7 @@ static const char vertex_shader[]=
  "uniform int planarPass;uniform float planarHeight;\n"
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
  "out vec3 vPreviousPosition; out vec3 vModelPosition; out vec3 vEmission; out float vTint; flat out float vSpriteLayer;\n"
+ "invariant gl_Position;\n"
  "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
  " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
  " float projectedY=planarPass!=0?2.0*planarHeight-position.y:position.y;\n"
@@ -455,15 +493,7 @@ static const char fragment_shader[]=
  "  float d=(2.0+1.0/0.75)*pow(max(0.0001,1.0-nh*nh),0.5/0.75)/(2.0*3.14159265);\n"
  "  return 0.12*d/(4.0*max(nl+nv-nl*nv,0.05));}\n"
  /* Weighted comparison filtering around the light-to-receiver direction. */
- "float meshVisibility(vec3 d,float distanceToLight){\n"
- " float ref=(distanceToLight-0.003-0.002*distanceToLight)/64.0;\n"
- " float center=texture(meshDepth,vec4(d,ref));\n"
- " float radius=clamp(pointShadowSoftness*0.35,0.0,0.02);\n"
- " if(radius==0.0)return center;\n"
- " vec3 u=normalize(cross(d,abs(d.y)<0.95?vec3(0,1,0):vec3(1,0,0)))*radius;\n"
- " vec3 w=cross(d,u);\n"
- " return (center*2.0+texture(meshDepth,vec4(d+u,ref))+texture(meshDepth,vec4(d-u,ref))\n"
- "  +texture(meshDepth,vec4(d+w,ref))+texture(meshDepth,vec4(d-w,ref)))/6.0;}\n"
+ DM1_MODERN_MESH_VISIBILITY
  /* Keep nearest ownership while reconstructing pigment within that owner. */
  "int sourceOwner(vec4 t){return int(t.r*255.0+0.5)&3;}\n"
  "vec4 smoothSource(sampler2D image,vec2 at,int owner,bool ornament,bool bevel){\n"
@@ -1162,15 +1192,8 @@ static const char fragment_shader[]=
  "   vec4 tap=texelFetch(sampleColor,origin+ivec2(x,y),0);\n"
  "   if(tap.a==float(materialId)){sum+=tap.rgb;count+=1.0;}}\n"
  "  if(count>0.0)hdrColor.rgb=sum/count;}\n"
- " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
- " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
- /* Match previous_pixel's near-plane policy. Keep invalid history
-  * outside the viewport with a finite RG16F value, even on a half turn. */
- " if(prevF<=0.01){motionVelocity=vec2(65504.0);return;}\n"
- " vec2 prevPixel=vec2(0.5+prevR/(2.0*prevF*tanHalf),\n"
- " 0.5+vPreviousPosition.y*aspect/(2.0*prevF*tanHalf))*viewportSize;\n"
- " prevPixel+=previousJitter;\n"
- " motionVelocity=clamp(gl_FragCoord.xy-prevPixel,-65504.0,65504.0); }\n";
+ DM1_MODERN_MOTION_VELOCITY
+ "}\n";
 
 static const char *present_vertex_shader=
  "#version 330 core\n"
@@ -1576,6 +1599,8 @@ static void make_mesh_detail(uint8_t *tile,int side){
 }
 
 static void fsr_release(GlState *s);
+static void still_free_targets(GlState *s);
+static void still_forget(GlState *s);
 /* Return the slot that holds the maps of a creature type, loading them on
  * first sight, or -1 to keep the baked vertex colours. The least recently
  * drawn creature makes room, but never one that is part of this frame. */
@@ -1625,7 +1650,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  for(int i=0;i<DM1_MODERN_PRIMITIVE_CAPACITY;i++){
   free(state->creatureVolumes[i]);
  }
- free(state->mummyAnatomy);
+ free(state->mummyAnatomy);free(state->listData);free(state->listIndex);
  for(int i=0;i<DM1_MODERN_CREATURE_TYPES;i++){
   dm1_modern_creature_sculpt_free(&state->sculpts[i]);
  }
@@ -1635,6 +1660,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   free(state);backend->state=NULL;return;
  }
  if(state->gl.DeleteTextures){
+  if(state->gl.DeleteFramebuffers)still_free_targets(state);
   if(state->shadowCube)state->gl.DeleteTextures(1,&state->shadowCube);
   if(state->sampleColor)state->gl.DeleteTextures(1,&state->sampleColor);
   if(state->flaskUnderlay)state->gl.DeleteTextures(1,&state->flaskUnderlay);
@@ -1671,6 +1697,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  }
  if(state->shadowFbo)state->gl.DeleteFramebuffers(1,&state->shadowFbo);
  if(state->shadowProgram)state->gl.DeleteProgram(state->shadowProgram);
+ if(state->stillProgram)state->gl.DeleteProgram(state->stillProgram);
  if(state->sampleFbo)state->gl.DeleteFramebuffers(1,&state->sampleFbo);
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
@@ -1681,6 +1708,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->temporalFbo[1])state->gl.DeleteFramebuffers(1,&state->temporalFbo[1]);
  if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
  if(state->vbo)state->gl.DeleteBuffers(1,&state->vbo);
+ if(state->ibo)state->gl.DeleteBuffers(1,&state->ibo);
  if(state->plainProgram)state->gl.DeleteProgram(state->plainProgram);
  if(state->stoneProgram)state->gl.DeleteProgram(state->stoneProgram);
  if(state->volumeProgram)state->gl.DeleteProgram(state->volumeProgram);
@@ -1727,7 +1755,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.DeleteShader(vertex);s->gl.DeleteShader(fragment);
  if(!linked)goto fail;
  s->gl.GenVertexArrays(1,&s->vao);
- s->gl.GenBuffers(1,&s->vbo);
+ s->gl.GenBuffers(1,&s->vbo);s->gl.GenBuffers(1,&s->ibo);
  s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY*2,1,
                                      GL_RGBA32F,GL_RGBA,GL_FLOAT);
  if(!allocate_viewport_targets(s,width,height))goto fail;
@@ -1745,7 +1773,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->panelPreview);
  s->gl.GenTextures(1,&s->sourceSurface);
  s->gl.GenTextures(1,&s->sourceOrnaments);
- if(!s->contactGroundTexture||!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
+ if(!s->contactGroundTexture||!s->vao||!s->vbo||!s->ibo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||
     !s->environment||!s->brdfLut||!s->pointShadow||
     !s->panelPreview||!s->sourceSurface||!s->sourceOrnaments)goto fail;
@@ -1762,6 +1790,7 @@ fail:
  * cache in the owner context when dynamic resolution changes. */
 static void release_viewport_targets(GlState *s){
  GlApi *g=&s->gl;
+ still_free_targets(s);
  GLuint textures[]={s->hdr,s->presentTexture,s->displayHdr,s->material,s->normal,s->velocity,s->depth,
                     s->sampleColor,s->sampleDepth,s->contactTexture,s->reflectionTrace,s->reflectionTexture,
                     s->planarColor,s->planarDepth,
@@ -1912,6 +1941,7 @@ int dm1_modern_gl_set_stone_maps(Dm1ModernGl *backend,int side){
  s=(GlState *)backend->state;g=&s->gl;
  if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
  if(side==s->stoneSide)return 1;
+ still_forget(s);
  if(!side){
   g->DeleteTextures(1,&s->stoneMaps);
   s->stoneMaps=0;s->stoneSide=0;
@@ -2041,6 +2071,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  if(!backend||!backend->state||!scene||!SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
+ still_forget(state);
  if(scene->primitiveCount<0||
     scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
  for(int i=0;i<scene->primitiveCount;i++)
@@ -2196,12 +2227,15 @@ typedef struct MeshCaster {
  float reach; /* Moves the caster along the camera rays onto the floor. */
 } MeshCaster;
 
+/* Every range below counts indices, three for each triangle. */
 typedef struct VertexList {
  GlVertex *data;
+ uint32_t *index;
+ int vertexCount;
  int count;
- int capacity;
+ int capacity; /* Of both arrays. */
  int panelOverlayStart,panelOverlayCount;
- int flaskStart;
+ int flaskStart,primitiveStart;
  Dm1ModernFlaskRect flask;
  MeshCaster casters[DM1_MODERN_PRIMITIVE_CAPACITY];
  int casterCount;
@@ -2222,11 +2256,14 @@ static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
  return v;
 }
 
+static void emit(VertexList *list,GlVertex v){
+ list->index[list->count++]=(uint32_t)list->vertexCount;
+ list->data[list->vertexCount++]=v;
+}
+
 static int quad(VertexList *list,GlVertex a,GlVertex b,GlVertex c,GlVertex d){
  if(list->count+6>list->capacity)return 0;
- list->data[list->count++]=a;list->data[list->count++]=b;
- list->data[list->count++]=c;list->data[list->count++]=a;
- list->data[list->count++]=c;list->data[list->count++]=d;
+ emit(list,a);emit(list,b);emit(list,c);emit(list,a);emit(list,c);emit(list,d);
  return 1;
 }
 
@@ -2302,7 +2339,7 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
      b->srcY+b->height>panelH)return 0;
   if(!door_quad(list,scene,x,z,axis,sign,material,left,right,bottom,top,
                 1.0f,0.001f))return 0;
-  v=&list->data[list->count-6];
+  v=&list->data[list->vertexCount-6];
   v[0].u=v[3].u=v[5].u=screenU0;
   v[1].u=v[2].u=v[4].u=screenU1;
   v[0].v=v[1].v=v[3].v=v1;
@@ -2393,7 +2430,7 @@ static int append_swamp_slime(const Dm1ModernScene *scene,
   v.previousX=p->previousX+previousRightX*localX+previousForwardX*localZ;
   v.previousY=p->previousY+localY;
   v.previousZ=p->previousZ+previousRightZ*localX+previousForwardZ*localZ;
-  list->data[list->count++]=v;
+  emit(list,v);
  }
  return 1;
 }
@@ -2508,7 +2545,7 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
     v.previousX=p->previousX+oldRightX*side+oldForwardX*depth;
     v.previousY=p->previousY+height;
     v.previousZ=p->previousZ+oldRightZ*side+oldForwardZ*depth;
-    list->data[list->count++]=v;
+    emit(list,v);
    }
   }
  }
@@ -2625,11 +2662,12 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
  p=&placed;
  int ok=0,moved=p->hasPreviousCreaturePose&&p->previousCreatureFacing<=3u&&
      p->previousCreatureWidth>0.0f&&p->previousCreatureHeight>0.0f;
- if(body->indexCount>(unsigned)(list->capacity-list->count))return 0;
+ if(body->indexCount>(unsigned)(list->capacity-list->count)||
+    body->vertexCount>(unsigned)(list->capacity-list->vertexCount))return 0;
  float (*now)[6]=malloc(2u*(size_t)body->vertexCount*sizeof(*now));
- GlVertex *vertices=malloc((size_t)body->vertexCount*sizeof(*vertices));
+ GlVertex *vertices=list->data+list->vertexCount;
  float (*before)[6]=now?now+body->vertexCount:NULL;
- if(!now||!vertices||
+ if(!now||
     !dm1_modern_creature_sculpt_pose(body,p->creaturePhase,p->creatureAttack,now))goto done;
  if(moved)moved=dm1_modern_creature_sculpt_pose(body,p->previousCreaturePhase,
                                                 p->previousCreatureAttack,before);
@@ -2655,10 +2693,12 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
   v.previousX=position[0];v.previousY=position[1];v.previousZ=position[2];
   vertices[i]=v;
  }
- for(unsigned i=0;i<body->indexCount;i++)list->data[list->count++]=vertices[body->indices[i]];
+ for(unsigned i=0;i<body->indexCount;i++)
+  list->index[list->count++]=(uint32_t)list->vertexCount+body->indices[i];
+ list->vertexCount+=(int)body->vertexCount;
  ok=1;
 done:
- free(now);free(vertices);
+ free(now);
  return ok;
 }
 
@@ -2847,7 +2887,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
     triangle[k].u*=DM1_MODERN_COUATL_UV_GAIN;
     triangle[k].v*=DM1_MODERN_COUATL_UV_GAIN;
    }
-   list->data[list->count++]=triangle[k];
+   emit(list,triangle[k]);
   }
  }
  ok=1;
@@ -2864,7 +2904,7 @@ static float caster_reach(const VertexList *list,int start,
                           const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera){
  float ground[4],low=0;
  if(!p->sourceItemMesh||!dm1_contact_ground_footprint(p,camera,ground))return 1;
- for(int i=start;i<list->count;i++)low=fminf(low,list->data[i].y);
+ for(int i=start;i<list->vertexCount;i++)low=fminf(low,list->data[i].y);
  return low<-0.125f&&low>-0.5f?-0.5f/low:1;
 }
 
@@ -2872,15 +2912,16 @@ static float caster_reach(const VertexList *list,int start,
  * least the nearest absolute coordinate on both other axes. Bound the
  * actual posed triangles so wings, weapons and strike poses remain valid. */
 static void add_caster(const GlState *s,const Dm1ModernScene *scene,
-                       VertexList *list,int start,const Dm1ModernPrimitive *primitive,
+                       VertexList *list,int start,int firstVertex,
+                       const Dm1ModernPrimitive *primitive,
                        const Dm1ModernCamera *camera){
  float lo[3]={64,64,64},hi[3]={-64,-64,-64};
  float nearAxis=0.05f,distance2=0,reach;
  unsigned faces=0;
  if(!s->meshShadows||s->shadowUnavailable||start>=list->count||
     !(scene->pointLightIntensity>0)||!(scene->pointLightRadius>0))return;
- reach=caster_reach(list,start,primitive,camera);
- for(int i=start;i<list->count;i++){
+ reach=caster_reach(list,firstVertex,primitive,camera);
+ for(int i=firstVertex;i<list->vertexCount;i++){
   const GlVertex *v=&list->data[i];
   const float p[3]={camera->x+(v->x-camera->x)*reach,v->y*reach,
                     camera->z+(v->z-camera->z)*reach};
@@ -2916,7 +2957,7 @@ static int build_primitives(const Dm1ModernScene *scene,
  if(scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
  for(i=0;i<scene->primitiveCount;i++){
   const Dm1ModernPrimitive *p=&scene->primitives[i];
-  int start=list->count;
+  int start=list->count,firstVertex=list->vertexCount;
   float halfWidth=p->width*0.5f,halfHeight=p->height*0.5f;
   float nx=-forwardX,nz=-forwardZ;
   GlVertex a,b,c,d;
@@ -2929,19 +2970,19 @@ static int build_primitives(const Dm1ModernScene *scene,
    if(creature_volume(p)>=0&&stone_maps_active(state,scene))continue;
    if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
       !append_creature_mesh(scene,camera,p,layer,list,state))return 0;
-   add_caster(state,scene,list,start,p,camera);
+   add_caster(state,scene,list,start,firstVertex,p,camera);
    continue;
   }
   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
    if(!append_swamp_slime(scene,camera,p,list))return 0;
-   add_caster(state,scene,list,start,p,camera);
+   add_caster(state,scene,list,start,firstVertex,p,camera);
    continue;
   }
   if(p->sourceMummyExtrusion||p->sourceCreatureVolume){
    if(p->kind!=DM1_MODERN_CREATURE||
       (!p->sourceCreatureVolume&&p->sourceCreatureType!=10u)||
       !append_source_mummy_mesh(scene,camera,p,layer,list,state))return 0;
-   add_caster(state,scene,list,start,p,camera);
+   add_caster(state,scene,list,start,firstVertex,p,camera);
    continue;
   }
 #define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \
@@ -3162,6 +3203,7 @@ static int build_vertices(const Dm1ModernScene *scene,
        V(0,end,0.5f,limit,0,0,-1),V(0,begin,0.5f,limit,0,0,-1)))return 0;
  }
 #undef V
+ list->primitiveStart=list->count;
  return build_primitives(scene,camera,list,state);
 }
 
@@ -3305,6 +3347,14 @@ void dm1_modern_gl_set_mesh_shadows(Dm1ModernGl *backend,int enabled){
  }
 }
 
+void dm1_modern_gl_set_keep_still(Dm1ModernGl *backend,int enabled){
+ if(backend&&backend->state)((GlState *)backend->state)->keepStill=enabled!=0;
+}
+
+uint64_t dm1_modern_gl_still_frames(const Dm1ModernGl *backend){
+ return backend&&backend->state?((const GlState *)backend->state)->stillFrames:0;
+}
+
 enum { MESH_SHADOW_SIDE=256 };
 static int ensure_shadow_cube(GlState *s){
  GlApi *g=&s->gl;
@@ -3347,6 +3397,11 @@ static int ensure_shadow_cube(GlState *s){
  return 1;
 }
 
+/* Draw a range of the frame's index list. */
+static void draw_triangles(const GlApi *g,int start,int count){
+ g->DrawElements(GL_TRIANGLES,count,GL_UNSIGNED_INT,(const void *)((size_t)start*sizeof(uint32_t)));
+}
+
 /* The caster pass reuses the already uploaded, posed vertex buffer. Grid
  * blockers remain in the radial shadow map. Exclude billboard rectangles. */
 static void render_mesh_shadows(GlState *s,const VertexList *list,
@@ -3371,7 +3426,7 @@ static void render_mesh_shadows(GlState *s,const VertexList *list,
      float grounding[3]={camera->x,camera->z,caster->reach};
      if(!(caster->faces&(1u<<face)))continue;
      uniform3(g,s->shadowProgram,"grounding",grounding);
-     g->DrawArrays(GL_TRIANGLES,caster->start,caster->count);
+     draw_triangles(g,caster->start,caster->count);
     }
    }
    active=1;
@@ -3383,6 +3438,7 @@ static void render_mesh_shadows(GlState *s,const VertexList *list,
  g->BindTexture(GL_TEXTURE_CUBE_MAP,active?s->shadowCube:0);
  uniform_integer(g,s->program,"meshDepth",13);
  uniform_integer(g,s->program,"meshShadows",active);
+ s->meshShadowsDrawn=active;
 }
 
 /* Charge finished graphics work to the step that submitted it. */
@@ -3439,6 +3495,8 @@ static void read_screen(GlState *s,GLenum type,int pixelBytes,void *pixels){
  g->PixelStorei(GL_PACK_ROW_LENGTH,0);
 }
 
+#include "dm1_modern_still_gl.inc"
+
 static void draw_geometry(GlState *state,const VertexList *list,int factor){
  GlApi *g=&state->gl;
  if(list->flask.w){
@@ -3448,21 +3506,21 @@ static void draw_geometry(GlState *state,const VertexList *list,int factor){
   int x=r->x*factor,y=(state->height-r->y-r->h)*factor;
   int w=r->w*factor,h=r->h*factor;
   const GLfloat box[4]={x,y,w,h};
-  g->DrawArrays(GL_TRIANGLES,0,list->flaskStart);
+  draw_triangles(g,0,list->flaskStart);
   g->ActiveTexture(GL_TEXTURE0+14);
   g->BindTexture(GL_TEXTURE_2D,state->flaskUnderlay);
   g->ReadBuffer(GL_COLOR_ATTACHMENT0);
   g->CopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,x,y,w,h);
   GLint location=g->GetUniformLocation(state->program,"flaskRect");
   g->Uniform4fv(location,1,box);
-  g->DrawArrays(GL_TRIANGLES,list->flaskStart,list->count-list->flaskStart);
+  draw_triangles(g,list->flaskStart,list->count-list->flaskStart);
   const GLfloat empty[4]={0};
   g->Uniform4fv(location,1,empty);
   g->ActiveTexture(GL_TEXTURE0+12);
- }else g->DrawArrays(GL_TRIANGLES,0,list->count);
+ }else draw_triangles(g,0,list->count);
  if(list->panelOverlayCount>0){
   g->DepthFunc(GL_ALWAYS);
-  g->DrawArrays(GL_TRIANGLES,list->panelOverlayStart,list->panelOverlayCount);
+  draw_triangles(g,list->panelOverlayStart,list->panelOverlayCount);
   g->DepthFunc(GL_LESS);
  }
 }
@@ -3518,7 +3576,7 @@ static int render_planar_water(GlState *s,const Dm1ModernScene *scene,
  uniform_integer(g,s->program,"sourceOrnamentActive",0);
  uniform_integer(g,s->program,"sourceLuminanceActive",0);
  uniform_integer(g,s->program,"samplePass",0);
- g->DrawArrays(GL_TRIANGLES,0,list->count);
+ draw_triangles(g,0,list->count);
  uniform_integer(g,s->program,"planarPass",0);
  uniform1(g,s->program,"viewHeight",0.0f);
  g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
@@ -3634,8 +3692,15 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
    * indices before building the frame, including repeated food items. */
   list.capacity+=(int)mesh->indexCount;
  }
- list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
- if(!list.data)return 0;
+ /* Keep the storage between frames. Fresh pages cost more than filling them. */
+ if(state->listCapacity<list.capacity){
+  free(state->listData);free(state->listIndex);
+  state->listData=malloc((size_t)list.capacity*sizeof(*list.data));
+  state->listIndex=malloc((size_t)list.capacity*sizeof(*list.index));
+  state->listCapacity=state->listData&&state->listIndex?list.capacity:0;
+  if(!state->listCapacity)return 0;
+ }
+ list.data=state->listData;list.index=state->listIndex;
  gl_stage(state,"gl setup");
  if(!build_vertices(scene,camera,&list,state))goto finish;
  gl_stage(state,"vertices");
@@ -3863,7 +3928,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE0+10);g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
  g->ActiveTexture(GL_TEXTURE0+11);g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
- g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
+ g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.vertexCount*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
+ g->BindBuffer(GL_ELEMENT_ARRAY_BUFFER,state->ibo);
+ g->BufferData(GL_ELEMENT_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(*list.index),list.index,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);
  g->EnableVertexAttribArray(1);g->VertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(3*sizeof(float)));
  g->EnableVertexAttribArray(2);g->VertexAttribPointer(2,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(6*sizeof(float)));
@@ -3882,7 +3949,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"planarHeight",-0.5f);
  uniform1(g,state->program,"viewHeight",0.0f);
  uniform1(g,state->program,"waterTime",isfinite(scene->waterTimeSeconds)?scene->waterTimeSeconds:0.0f);
- if(render_planar_water(state,scene,&list)){
+ const int planar=render_planar_water(state,scene,&list);
+ if(planar){
   uniform_integer(g,state->program,"planarReady",1);
   uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
   uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
@@ -3911,6 +3979,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  if(state->supersample)stone_view(state,camera,1);
  uniform_integer(g,state->program,"samplePass",state->supersample);
+ const StillView *still=planar?NULL:still_view(state,scene,camera,&list);
+ if(still)still_restore(state,still,scene,camera,&list);
+ gl_stage(state,"kept stone");
  hidden_columns_depth(state,0.0f);
  draw_geometry(state,&list,1);
  hidden_columns_depth(state,1.0f);
@@ -3927,7 +3998,6 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
 finish:
- free(list.data);
  return result;
 }
 

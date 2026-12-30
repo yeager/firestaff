@@ -84624,6 +84624,12 @@ if(BUILD_TESTING)
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
         add_test(NAME dm1_modern_carved_stone_gl COMMAND test_dm1_modern_carved_stone_gl)
         set_tests_properties(dm1_modern_carved_stone_gl PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(test_dm1_modern_still_gl
+            tests/test_dm1_modern_still_gl.c src/engine/dm1_modern_scene.c)
+        target_link_libraries(test_dm1_modern_still_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_still_gl COMMAND test_dm1_modern_still_gl)
+        set_tests_properties(dm1_modern_still_gl PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     add_executable(test_dm1_modern_creature_render
         tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)

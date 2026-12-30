@@ -25,6 +25,12 @@ int dm1_modern_gl_set_supersampling(Dm1ModernGl *backend,int factor);
 /* Let posed mesh triangles cast point-light shadows onto static surfaces.
  * Off for standalone backends. Grid and contact shadows remain independent. */
 void dm1_modern_gl_set_mesh_shadows(Dm1ModernGl *backend,int enabled);
+/* Reuse the finished walls, floor, ceiling and doors of source-owned views
+ * while the party stands still. Off by default in the backend and on in
+ * the game's adapter. The picture is the same either way. */
+void dm1_modern_gl_set_keep_still(Dm1ModernGl *backend,int enabled);
+/* Frames that reused a kept dungeon, for tests. */
+uint64_t dm1_modern_gl_still_frames(const Dm1ModernGl *backend);
 /* Carve high-resolution wall, floor and ceiling stone for the built-in
  * materials. Side is a power of two from 256 to 4096 texels per 1.5 cells,
  * or 0 for the base maps (default). Requires the owner context. Failure

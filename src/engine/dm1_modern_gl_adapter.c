@@ -50,6 +50,8 @@ static AdapterState *create_state(int width,int height){
     if(!dm1_modern_gl_create(&state->backend,width,height))goto fail;
     dm1_modern_gl_set_mesh_shadows(&state->backend,
         SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_MESH_SHADOWS",true));
+    dm1_modern_gl_set_keep_still(&state->backend,
+        SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_KEEP_STILL",true));
     state->width=width;state->height=height;
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,oldMajor);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,oldMinor);
@@ -86,6 +88,11 @@ void dm1_modern_gl_adapter_destroy(Dm1ModernGlAdapter *adapter){
     if(state->context)SDL_GL_DestroyContext(state->context);
     if(state->window)SDL_DestroyWindow(state->window);
     free(state);
+}
+
+uint64_t dm1_modern_gl_adapter_still_frames(const Dm1ModernGlAdapter *adapter){
+    return adapter&&adapter->state?
+        dm1_modern_gl_still_frames(&((const AdapterState *)adapter->state)->backend):0;
 }
 
 int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,

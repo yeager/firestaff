@@ -81,12 +81,55 @@ average of 27 to 46. Repeated runs differ by up to about 60%.
 
 FSR 1 was slower than nearest expansion at 3840×2160 and 7680×2160 in all four sets.
 It uploads the scene, filters the 2688×1632 viewport twice and reads it back,
-which may cost more than the smaller scene saves. The stages were not timed.
+which costs more than the smaller scene saves (see the stage times below).
 
 A still view of three Mummies (`FIRESTAFF_SIDE_FILL_POSE=1,28,20,3`) took
 96–108 ms adaptive at 3840×2160, against 56–66 ms for a still view of a nearby
 wall (`0,0,5,2`). At 1920×1080 the figures were 67–72 and 36–40 ms. The views also
 differ in what else they show, and a game was using the GPU.
+
+`FIRESTAFF_SIDE_FILL_STAGES=1` prints the time of each step. A build of the
+same commit with equivalent timers gave these means on the same busy machine,
+in milliseconds over two runs. The timers wait for the GPU after each step.
+
+| Step | 1920×1080, wall | 1920×1080, Mummies | 3840×2160 full, Mummies |
+|---|---:|---:|---:|
+| Scene draw | 13 | 31–32 | 102–105 |
+| Contact shadows, reflections, temporal filter | 6–7 | 10 | 39–44 |
+| Tone map | 4 | 6 | 20–22 |
+| Readback, edges, HUD, composition, upload | 9 | 11 | 29–46 |
+| Scene binding | 3 | 4 | 3–4 |
+| Vertices and their upload | 1–2 | 13–14 | 9–14 |
+| Whole frame | 38–39 | 76–78 | 203–237 |
+
+The 1920×1080 columns use adaptive scale. The FSR 1 step takes 21–27 ms at
+3840×2160 and 5–8 ms at 1920×1080. These figures predate the kept dungeon.
+
+## Kept dungeon
+
+Most of the scene draw is carved stone. In a software OpenGL run of the Mummy
+view, removing the Mummies only shortened it from about 950 to 790 ms, so an
+open corridor is what costs time there, not the creatures.
+
+`dm1_modern_still_gl.inc` therefore keeps the finished walls, floor, ceiling
+and doors while the party stands still. Each of the eight steps of the temporal
+jitter has its own color, normal, material and depth targets, at most 256 MB
+together. At 2688×1632 only two of the eight steps fit. A later frame copies the
+matching pixels back before the ordinary scene pass, and the strict depth test
+skips the stone behind them. Creatures, items and stone under a mesh shadow
+are still drawn in full.
+
+A key over the scene without its primitives and water clock, the camera, the
+dungeon's vertices and the source pages decides whether a kept picture is
+valid. The first frame after a step or turn is drawn as before. Side views,
+planar water and supersampling do not use it. Set
+`FIRESTAFF_DM1_MODERN_KEEP_STILL=0` to turn it off.
+
+`dm1_modern_still_gl` compares every frame with a complete draw. All pixels are
+equal without a party light. With one, up to 16 of 487,424 pixels differed on
+the edge of a mesh shadow. On software OpenGL the scene draw of the Mummy view
+fell from about 830 to 190 ms, or from 900 to 370 ms with a party light. It has not
+been timed on a graphics card.
 
 ## Fixed-scale temporal resolve on RadeonSI
 
