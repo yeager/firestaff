@@ -1,5 +1,6 @@
 #include "dm1_modern_source_edges.h"
 #include "dm1_modern_item_mesh.h"
+#include "dm1_modern_stage.h"
 #include "dm1_modern_gl.h"
 #include "dm1_modern_door_bitmap.h"
 #include "csb_v22_mummy_mesh.h"
@@ -104,6 +105,7 @@ typedef struct GlApi {
  GlDepthFuncProc *DepthFunc;
  GlDrawArraysProc *DrawArrays;
  GlViewportProc *Scissor;
+ void (APIENTRY *Finish)(void);
 } GlApi;
 
 typedef struct GlVertex {
@@ -242,7 +244,7 @@ LOAD(DrawBuffers,"glDrawBuffers");LOAD(BlendFunc,"glBlendFunc");LOAD(DepthMask,"
  LOAD(PixelStorei,"glPixelStorei");
  LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
  LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");
- LOAD(Scissor,"glScissor");
+ LOAD(Scissor,"glScissor");LOAD(Finish,"glFinish");
 #undef LOAD
  return 1;
 }
@@ -3383,6 +3385,17 @@ static void render_mesh_shadows(GlState *s,const VertexList *list,
  uniform_integer(g,s->program,"meshShadows",active);
 }
 
+/* Charge finished graphics work to the step that submitted it. */
+static void gl_stage(const GlState *s,const char *name){
+ if(!dm1_modern_stage_enabled)return;
+ s->gl.Finish();
+ dm1_modern_stage_add(name);
+}
+
+void dm1_modern_gl_stage(const Dm1ModernGl *backend,const char *name){
+ if(backend&&backend->state)gl_stage((const GlState *)backend->state,name);
+}
+
 /* The original canvas covers the middle of a side view, and narrower
  * displays crop its outer edges. Set the depth of those columns. */
 static void hidden_columns_depth(GlState *s,float depth){
@@ -3623,7 +3636,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;
+ gl_stage(state,"gl setup");
  if(!build_vertices(scene,camera,&list,state))goto finish;
+ gl_stage(state,"vertices");
  if(list.flask.w && !state->flaskUnderlay){
   int side=20*DM1_MODERN_SOURCE_MAX_SCALE*2;
   g->ActiveTexture(GL_TEXTURE0+14);
@@ -3631,6 +3646,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   if(!state->flaskUnderlay)goto finish;
  }
  if(scene->primitiveCount>0)upload_sprites(state,scene);
+ gl_stage(state,"sprites");
  if(scene->sourceSurfaceOwner){
   g->ActiveTexture(GL_TEXTURE0+10);
   g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
@@ -3857,7 +3873,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->EnableVertexAttribArray(8);g->VertexAttribPointer(8,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(22*sizeof(float)));
+ gl_stage(state,"uniforms and vertex upload");
  render_mesh_shadows(state,&list,scene,camera);
+ gl_stage(state,"mesh shadows");
  uniform_integer(g,state->program,"planarColorMap",15);
  uniform_integer(g,state->program,"planarPass",0);
  uniform_integer(g,state->program,"planarReady",0);
@@ -3896,7 +3914,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  hidden_columns_depth(state,0.0f);
  draw_geometry(state,&list,1);
  hidden_columns_depth(state,1.0f);
+ gl_stage(state,"scene draw");
  if(!draw_volumes(state,scene,camera))goto finish;
+ gl_stage(state,"volume flames");
  result=!readback||!readback->materialId||readback_frame(state,readback);
  if(result&&readback&&readback->hdrRgb)
   result=dm1_modern_contact_shadows(scene,camera,readback);
@@ -4028,6 +4048,7 @@ int dm1_modern_gl_present_dof_dual(Dm1ModernGl *backend,uint8_t *rgba8,
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
  g->BindVertexArray(s->vao);
  draw_screen(s,1);
+ gl_stage(s,"tone map and bloom");
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
  g->PixelStorei(GL_PACK_ALIGNMENT,1);
  read_screen(s,GL_UNSIGNED_BYTE,4,raw);
@@ -4039,6 +4060,7 @@ int dm1_modern_gl_present_dof_dual(Dm1ModernGl *backend,uint8_t *rgba8,
   g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,0,0);
   output->valid=g->GetError()==GL_NO_ERROR;
  }
+ gl_stage(s,"readback");
  /* Carry final material IDs in the private SDR readback. Resolved
   * edge pixels also select the SDR sample on the optional HDR page. */
  if(edges){
@@ -4064,7 +4086,7 @@ int dm1_modern_gl_present_dof_dual(Dm1ModernGl *backend,uint8_t *rgba8,
   memcpy(rgba8+(size_t)y*strideBytes,
          raw+(size_t)(s->height-1-y)*s->width*4,(size_t)s->width*4);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
- free(raw);return 1;
+ free(raw);dm1_modern_stage("edges and flip");return 1;
 }
 
 int dm1_modern_gl_present_dof_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,

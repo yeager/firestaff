@@ -14,6 +14,7 @@
 #include "m11_render_rgba_tiles.h"
 #include "csb_v22_half.h"
 #include "dm1_modern_lateral_layout.h"
+#include "dm1_modern_stage.h"
 #include "m11_rgba_overlay.h"
 #include "firestaff_version.h"
 #include <stdio.h>
@@ -3591,6 +3592,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
         }
     }
     m11_compute_present_rect(&destX, &destY, &destW, &destH);
+    dm1_modern_stage("present setup");
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 #if SDL_VERSION_ATLEAST(3, 4, 0)
@@ -3618,6 +3620,7 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
             return M11_RENDER_ERR_TEXTURE;
         }
     }
+    dm1_modern_stage("texture upload");
     if (!SDL_RenderClear(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }

@@ -198,5 +198,6 @@ int dm1_modern_gl_fsr(Dm1ModernGl *backend,const uint8_t *rgba,int width,int hei
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
  g->ReadPixels(0,0,outputWidth,outputHeight,GL_RGBA,GL_UNSIGNED_BYTE,output);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ dm1_modern_stage("FSR 1");
  return g->GetError()==GL_NO_ERROR;
 }

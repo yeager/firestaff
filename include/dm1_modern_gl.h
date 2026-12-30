@@ -113,6 +113,8 @@ int dm1_modern_gl_present_scene_rgba8(Dm1ModernGl *backend,
                                        const Dm1ModernCamera *camera,
                                        uint8_t *rgba8,int strideBytes,
                                        float exposure,float contactAoStrength);
+/* Wait for the graphics card and charge the time, see dm1_modern_stage.h. */
+void dm1_modern_gl_stage(const Dm1ModernGl *backend,const char *name);
 /* FSR 1 for a finished sRGB image with the top row first. mask holds
  * maskWidth x maskHeight bytes: only samples where it equals 1 belong to
  * the scene. Others stay nearest and never bleed into the result. The

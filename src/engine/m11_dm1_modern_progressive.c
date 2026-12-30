@@ -28,6 +28,7 @@
 #include "dm1_modern_scene_default.h"
 #include "dm1_modern_dynamic_scale.h"
 #include "dm1_modern_lateral_layout.h"
+#include "dm1_modern_stage.h"
 #include "menu_startup_m12.h"
 #include "render_sdl_m11.h"
 
@@ -5588,6 +5589,7 @@ static int progressive_compose(const M11_GameViewState *view,
         dm1_modern_dof_configure(&fx,&scene,&camera,getenv("FIRESTAFF_DM1_MODERN_DOF"));
         dm1_modern_dof_smooth_focus(&fx,&focusHistory,(uint64_t)SDL_GetTicks(),temporalCut);
     }
+    dm1_modern_stage("scene binding");
     /* GPU presentation consumes its own attachments. Avoid synchronously
      * reading back a full material page unless the backend requires it. */
     if(dm1_modern_gpu_requested(view->presentationMode,
@@ -5708,7 +5710,9 @@ static int progressive_compose(const M11_GameViewState *view,
             }
         }
     }
+    dm1_modern_stage("door panel");
     if(!M11_Dm1ModernDrawHud(indexed,rgba,scale,1))return 0;
+    dm1_modern_stage("HUD");
     if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")))
         (void)progressive_inventory(view,indexed,rgba,scale,NULL,NULL,NULL,NULL);
     const int repeat=scale/2;
@@ -5767,6 +5771,7 @@ static int progressive_compose(const M11_GameViewState *view,
             soft|=softKinds[i]!=DM1_SOFT_NONE;
         }
     }
+    dm1_modern_stage("source pixels");
     /* Upscale scene pixels only. The HUD, native sprites, door panels and
      * the HDR plane keep their own samples. */
     const uint8_t *full=NULL;
@@ -5865,6 +5870,7 @@ static int progressive_compose(const M11_GameViewState *view,
             sx=end;
         }
     }
+    dm1_modern_stage("compose");
     /* Preserve native ornament samples unless the authenticated mesh
      * actually won at the same scene sample used for canvas scaling. */
     if(patch.ids && !doorSliceCount && (patch.valid || frame.materialId)){
@@ -5947,7 +5953,9 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     memcpy(scene.solid,lateralSolid,sizeof(lateralSolid));
     memcpy(scene.sourceClass,lateralClass,sizeof(lateralClass));
+    dm1_modern_stage("cursor and ornaments");
     (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,1.0f);
+    dm1_modern_stage("side views");
     return 1;
 }
 

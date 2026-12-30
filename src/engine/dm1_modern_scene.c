@@ -11,14 +11,52 @@
 #include "dm1_modern_atmosphere.h"
 #include "dm1_modern_skin_detail.h"
 #include "dm1_modern_caban.h"
+#include "dm1_modern_stage.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <stdatomic.h>
 #include <string.h>
+#include <time.h>
 #ifdef FIRESTAFF_DM1_PARALLEL_SCENE
 #include <SDL3/SDL.h>
 #endif
+
+int dm1_modern_stage_enabled;
+static struct {const char *name;double ms;int marks;} stageRows[48];
+static double stageLast;
+
+static double stage_now(void)
+{
+ struct timespec now;
+ timespec_get(&now,TIME_UTC);
+ return now.tv_sec*1e3+now.tv_nsec*1e-6;
+}
+
+void dm1_modern_stage_reset(int enabled)
+{
+ memset(stageRows,0,sizeof(stageRows));
+ dm1_modern_stage_enabled=enabled;
+ stageLast=stage_now();
+}
+
+void dm1_modern_stage_add(const char *name)
+{
+ double now=stage_now();
+ for(unsigned i=0;i<sizeof(stageRows)/sizeof(stageRows[0]);i++)
+  if(!stageRows[i].name||!strcmp(stageRows[i].name,name)){
+   stageRows[i].name=name;stageRows[i].ms+=now-stageLast;stageRows[i].marks++;
+   break;
+  }
+ stageLast=now;
+}
+
+const char *dm1_modern_stage_get(int index,double *milliseconds,int *marks)
+{
+ if(index<0||index>=(int)(sizeof(stageRows)/sizeof(stageRows[0]))||!stageRows[index].name)return NULL;
+ *milliseconds=stageRows[index].ms;*marks=stageRows[index].marks;
+ return stageRows[index].name;
+}
 
 int dm1_modern_creature_focus(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,float *distance,int *verifiedEye)

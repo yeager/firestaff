@@ -1,5 +1,6 @@
 #include "dm1_modern_gl_adapter.h"
 #include "dm1_modern_gl.h"
+#include "dm1_modern_stage.h"
 
 #include <SDL3/SDL.h>
 #include <stdlib.h>
@@ -193,13 +194,16 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  dm1_modern_gl_set_motion_blur_quality(&state->backend,post->motionBlurQuality);
  if(contacts&&!dm1_modern_gl_apply_contacts_hdr(&state->backend,scene,camera))
   goto finish;
+ dm1_modern_gl_stage(&state->backend,"contact shadows");
  /* Optional screen-space floor reflections retain environment lighting if
   * depth or targets are unavailable. The UI is composited after this pass. */
  if(SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_SSR",true))
   (void)dm1_modern_gl_apply_reflections_hdr(&state->backend,scene,camera,0.65f);
+ dm1_modern_gl_stage(&state->backend,"reflections");
  if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
  else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
   goto finish;
+ dm1_modern_gl_stage(&state->backend,"temporal filter");
  ok=dm1_modern_gl_present_dof_dual(&state->backend,rgba8,strideBytes,
                        exposure,post->bloomStrength,post->bloomThreshold,
                        post->motionBlurStrength,post->contactAoStrength,

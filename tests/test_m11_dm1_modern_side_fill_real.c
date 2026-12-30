@@ -11,6 +11,7 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "render_sdl_m11.h"
+#include "dm1_modern_stage.h"
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
@@ -115,7 +116,8 @@ static int open_window(int w,int h,int aspect)
  * scaling filter. A size in the variable, such
  * as FIRESTAFF_SIDE_FILL_TIMING=3840x2160, limits the run to that size.
  * FIRESTAFF_SIDE_FILL_POSE=map,x,z,direction times one still view, for
- * example one with creatures, instead of a turning party. */
+ * example one with creatures, instead of a turning party, and
+ * FIRESTAFF_SIDE_FILL_STAGES=1 also prints the mean time of each step. */
 static int timing(const char *only)
 {
     static const int sizes[][3]={{1920,1080,M11_DISPLAY_ASPECT_16_9},
@@ -152,9 +154,13 @@ static int timing(const char *only)
              * and the others only animate, as in play. */
             if(!pose)view.world.party.direction=(n>>3)&3;
             if(!palette())return 0;
+            if(n==warm)dm1_modern_stage_reset(getenv("FIRESTAFF_SIDE_FILL_STAGES")!=NULL);
+            dm1_modern_stage("between frames");
             Uint64 start=SDL_GetTicksNS();
             M11_GameView_Draw(&view,M11_Render_GetFramebuffer(),320,200);
+            dm1_modern_stage("original frame");
             if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100))return 0;
+            dm1_modern_stage("SDL present");
             double ms=(double)(SDL_GetTicksNS()-start)*1e-6;
             if(n<warm)continue;
             total+=ms;count++;
@@ -162,6 +168,12 @@ static int timing(const char *only)
         }
         printf("timing %s %s mean %.1f ms worst %.1f ms over %d frames\n",name,
                adaptive==2?"fsr":adaptive?"adaptive":"full",total/count,worst,count);
+        double step;
+        int marks;
+        const char *stage;
+        for(int k=0;(stage=dm1_modern_stage_get(k,&step,&marks));k++)
+            printf("  step %-28s %7.2f ms x%.2f\n",stage,step/count,(double)marks/count);
+        dm1_modern_stage_reset(0);
         fflush(stdout);
         const char *dump=getenv("FIRESTAFF_SIDE_FILL_DUMP");
         SDL_Surface *last=dump?SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL):NULL;
