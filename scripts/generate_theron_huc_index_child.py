@@ -8,6 +8,7 @@ or pcrecomp installation.
 import argparse
 import hashlib
 from pathlib import Path
+from theron_huc_emit import emit_stack
 
 MD5 = "62a39bbf43415c9739c41c2481080a49"
 BASE = 0x51c5
@@ -66,26 +67,11 @@ def emit(code):
         size = sizes[op]
         lines.append(f"    case 0x{BASE+off:04x}u:")
         n = 0
-        if op in (0x48, 0xda):
-            reg = "a" if op == 0x48 else "x"
-            lines += [
-                f"        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),c.{reg})) return false;",
-                "        --c.sp;",
-            ]
-            n = 3
-        elif op == 0x20:
-            target = code[off+1] | code[off+2] << 8
-            if target != 0x5142:
-                raise ValueError("unexpected builder call")
-            raw = BASE + off + 2
-            lines += [
-                f"        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),0x{raw>>8:02x}u)) return false;",
-                "        --c.sp;",
-                f"        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),0x{raw&255:02x}u)) return false;",
-                "        --c.sp;",
-                f"        c.pc=0x{target:04x}u;",
-            ]
-            n = 7
+        operand = (code[off+1] | code[off+2] << 8) if op == 0x20 else 0
+        stack = emit_stack(op, BASE+off, operand, 0x5142)
+        if stack is not None:
+            statements, n = stack
+            lines.extend("        "+line for line in statements)
         elif op in (0xfa, 0x7a):
             reg = "x" if op == 0xfa else "y"
             lines += ["        ++c.sp;",
@@ -99,15 +85,6 @@ def emit(code):
                 f"            !theron_v1_scene_cold_bus_read(b,0x{0x2000|((zp+1)&255):04x}u,&hi) ||",
                 "            !theron_v1_scene_cold_bus_read(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a)) return false;",
                 "        nz(&c,c.a);",
-            ]
-            n = 7
-        elif op == 0x60:
-            lines += [
-                "        ++c.sp;",
-                "        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&lo)) return false;",
-                "        ++c.sp;",
-                "        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&hi)) return false;",
-                "        c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);",
             ]
             n = 7
         if op not in (0x20, 0x60):

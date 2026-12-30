@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Theron native input routing keeps keyboard direction and mouse-button chords available over the HUD. Queued mouse chords are cancelled when the displayed world frame becomes stale.
+- Theron Modern supports presentation sizes up to 4096x2160 and ultrawide output up to 7680x2160 (32:9). The original raster is scaled to the selected aspect. Physical display and GPU limits still apply.
+
 - In DM1 Modern, texts carved into the wall ahead are readable again, and pressure plates and other floor marks no longer vanish or fade. This works with and without a graphics card.
 
 - DM1 Modern now draws the dungeon in rough carved stone lit by warm torchlight, with deep joints and shadows. Walls follow the original layout, and torches and light spells still control the brightness. Original mode is unchanged. Set `FIRESTAFF_DM1_MODERN_STONE=0` for the previous look.

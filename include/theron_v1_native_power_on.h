@@ -26,6 +26,9 @@ typedef struct {
     TheronV1AdpcmDma adpcm_bus;
     Theron_V1_AdpcmDevice adpcm_device;
     bool bound,handed_off;
+    /* Tracks only bytes established by live bus writes from reset onward.
+     * The owner stays alive through stage-two handoff. */
+    TheronV1ColdMemoryValidity validity;
 } TheronV1NativePowerOn;
 bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *,
     const TheronV1SceneColdBusStorage *,TheronV1CdDrive *,

@@ -52,6 +52,25 @@ bool theron_v1_startup_b985_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappe
     const TheronV1ColdCpu *,unsigned);
 bool theron_v1_startup_b985_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 /* JP $4E2C direct-bank callee through its mapper return. */
+bool theron_v1_startup_loaded_row_return(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *,bool,bool);
+bool theron_v1_startup_loaded_row_suffix(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *,bool,bool);
+bool theron_v1_startup_loaded_row_tii_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,bool,bool);
+bool theron_v1_startup_loaded_row_tii_begin(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,unsigned,bool,bool);
+bool theron_v1_startup_loaded_row_prefix(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *,bool,bool);
+bool theron_v1_startup_loaded_rect_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *,bool,bool);
+bool theron_v1_startup_loaded_bitmap_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,bool,bool);
+bool theron_v1_startup_loaded_bitmap_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *,bool,bool);
+bool theron_v1_startup_loaded_restore_begin(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,unsigned,bool,bool);
+bool theron_v1_startup_loaded_5981_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *,bool,bool);
+bool theron_v1_startup_loaded_b920_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,bool,bool);
+bool theron_v1_startup_loaded_b920_begin(TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,unsigned,bool,bool);
+bool theron_v1_startup_loaded_b920_call(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *,bool,bool);
+bool theron_v1_startup_loaded_4e2c_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *,bool jp,bool alternate);
 bool theron_v1_startup_4e2c_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
 /* US $4E31 direct-bank callee, through its mapper return and branch. */
@@ -171,4 +190,19 @@ bool theron_v1_startup_da8b_tii(TheronV1NativeLoadedTia *,TheronV1SceneColdMappe
 bool theron_v1_startup_da99_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_startup_bacf_owns(TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_startup_bacf_step(TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
+/* Loaded $D9FB/$DA0E inline caller and its initial helper prefix. */
+bool theron_v1_startup_loaded_5d50_prefix_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+/* Loaded helper's descending memory transfer. The caller clocks the
+ * indivisible instruction and arbitrates IRQ only after DONE. */
+bool theron_v1_startup_loaded_slot_tdd_begin(TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned);
+bool theron_v1_startup_loaded_5d50_tdd_begin(TheronV1NativeLoadedTia *,
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *,unsigned,bool jp);
+TheronV1NativeTiaResult theron_v1_startup_loaded_5d50_tdd_step(
+    TheronV1NativeLoadedTia *,TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,
+    TheronV1HostAudioClockBridge *,uint64_t,bool jp);
+/* Resume the loaded $D9FB/$DA0E caller after the inline helper. */
+bool theron_v1_startup_loaded_5d50_tail_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *,bool jp);
 #endif

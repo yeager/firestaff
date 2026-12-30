@@ -3,12 +3,14 @@
 #include "theron_v1_startup_low_us_product.h"
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_startup_bounds.h"
 #include "theron_v1_startup_bram_list.h"
 #include "theron_v1_startup_bram_menu.h"
 #include "theron_v1_startup_bram_render.h"
 #include "theron_v1_startup_bram_select.h"
 #include "theron_v1_startup_nested_glyph.h"
 #include "theron_v1_native_save_manager.h"
+#include "theron_v1_native_startup_bounds.h"
 #include "theron_v1_startup_slot.h"
 #include "theron_v1_startup_cf3a.h"
 #include "theron_v1_startup_cf91.h"
@@ -9091,8 +9093,11 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
                 (t->cpu.pc==0xcdabu && t->dst==0x2072u) ||
                 (t->cpu.pc==0xcdbeu && t->dst==0x207au))) ||
               (t->cpu.pc==0xcd6eu && b->mpr[3]==0x77u && b->mpr[4]==0x78u &&
-               b->mpr[5]==0x70u && b->mpr[6]==0x69u && t->src==0x6d35u &&
-               t->dst==0x2082u && t->len==8u && t->cpu.a==0x6du && t->cpu.x==0x35u) ||
+               b->mpr[6]==0x69u && t->dst==0x2082u && t->len==8u &&
+               ((b->mpr[5]==0x70u && t->src==0x6d35u &&
+                 t->cpu.a==0x6du && t->cpu.x==0x35u) ||
+                (b->mpr[5]==0x69u && t->src>=0x6000u && t->src<=0x7ff8u &&
+                 t->src==((unsigned)t->cpu.a<<8|t->cpu.x)))) ||
               (t->cpu.pc==0xd01au && b->mpr[6]==0x69u && t->src>=0xd000u &&
                (unsigned)t->src+t->len<=0xe000u && t->dst==0x272cu && t->len==0x71u)) ||
             t->dst<0x2000u || (unsigned)t->dst+t->len>0x4000u)) ||
@@ -19713,12 +19718,13 @@ static TheronV1LoadedEntryResult loaded_startup_target_check(
  * stack. The outer far frame belongs to the $6A startup target. */
 static bool loaded_startup_cf02_frame(TheronV1SceneColdMappedBus *b,bool jp)
 {
-    uint8_t v;
-    return dir_frame(b,0xf1u,0,jp?0x4621u:0x4627u) &&
+    uint8_t v; uint16_t outer;
+    return theron_v1_native_startup_outer_raw(b,jp,&outer) &&
+        dir_frame(b,0xf1u,0,outer) &&
         theron_v1_scene_cold_bus_read(b,0x21f4u,&v) && v==0x6au &&
         dir_frame(b,0xf1u,3,jp?0xcc0du:0xcc20u) &&
         dir_frame(b,0xf1u,5,jp?0x4577u:0x457du) &&
-        dir_frame(b,0xf1u,7,jp?0x4621u:0x4627u) &&
+        dir_frame(b,0xf1u,7,outer) &&
         theron_v1_scene_cold_bus_read(b,0x21fbu,&v) && v==0x69u &&
         dir_frame(b,0xf1u,10,jp?0x4204u:0x4207u) &&
         dir_frame(b,0xf1u,12,0x403fu);
@@ -19863,6 +19869,34 @@ static TheronV1LoadedEntryResult loaded_startup_cf02(
         }
     }
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
+TheronV1LoadedEntryResult theron_v1_native_loaded_startup_cf02_step(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+    uint8_t op; uint16_t outer;
+    if(!b || !b->bound || !cpu || !cycles || b->mpr[6]!=0x6du ||
+       !theron_v1_native_startup_outer_raw(b,jp,&outer) ||
+       !theron_v1_scene_cold_bus_read(b,cpu->pc,&op) ||
+       op==0xc3u || op==0x73u || op==0xe3u || op==0xf3u || op==0xd3u)
+        return THERON_LOADED_ENTRY_INVALID;
+    if(outer==0x4624u) {
+        /* This dungeon relocates the bank-$68 helper and wrapper by three.
+         * Own the initial JSR only until its relocated helper is bound. */
+        uint32_t hash=UINT32_C(2166136261); uint8_t v;
+        if(cpu->pc!=0xcf02u || cpu->sp!=0xf1u || (cpu->p&0x28u) ||
+           !loaded_startup_cf02_frame(b,jp)) return THERON_LOADED_ENTRY_INVALID;
+        for(unsigned i=0;i<48u;i++) {
+            if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0xcf02u+i),&v))
+                return THERON_LOADED_ENTRY_INVALID;
+            hash=(hash^v)*UINT32_C(16777619);
+        }
+        if(hash!=UINT32_C(0x1ad8063e)) return THERON_LOADED_ENTRY_INVALID;
+        TheronV1ColdCpu c=*cpu;
+        if(!push(b,&c,0xcfu) || !push(b,&c,0x04u)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x453du; *cpu=c; *cycles=7; return THERON_LOADED_ENTRY_STEP;
+    }
+    return loaded_startup_cf02(b,cpu,cycles,jp);
 }
 
 /* Selected $CE07/$CE1A gateway selects $6B:$C7C6/$C7D4.
@@ -20199,7 +20233,7 @@ static TheronV1LoadedEntryResult loaded_startup_target_continue(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
     uint16_t base=jp?0xcbbau:0xcbcdu;
-    const uint8_t code[]={
+    uint8_t code[]={
         0xa5,0xbb,0x9d,jp?0x3f:0x40,0x29,0x20,jp?0xdd:0xe3,0x45,0xe4,0x94,
         0xa6,0x40,0xa4,0x41,0x20,jp?0x34:0x39,0x50,0xa5,0x36,0xc9,0xfe,
         0xd0,0x04,0xa5,0x37,0xc9,0xff,0xf0,0x0c,0x20,jp?0x0c:0x11,0x51,
@@ -20216,9 +20250,8 @@ static TheronV1LoadedEntryResult loaded_startup_target_continue(
     if (!cycles || (cpu->p&0x28u) || cpu->sp!=0xf6u ||
         !loaded_startup_target_frame(b,jp) || !dir_frame(b,cpu->sp,0,jp?0x4577u:0x457du))
         return THERON_LOADED_ENTRY_INVALID;
-    for (unsigned i=0;i<sizeof code;i++)
-        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+i),&v) || v!=code[i])
-            return THERON_LOADED_ENTRY_INVALID;
+    if (!theron_v1_native_startup_target_code_bind(b,cpu,jp,code,sizeof code))
+        return THERON_LOADED_ENTRY_INVALID;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch(off) {
@@ -22564,6 +22597,14 @@ static TheronV1LoadedEntryResult loaded_startup_first_product(
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    /* The loaded startup target can call the live bounds routine. Its
+     * complete outer frame distinguishes it from other $42xx owners. */
+    if (b && cpu) for (unsigned region=0;region<2;region++) {
+        bool jp=region!=0;
+        if (theron_v1_native_startup_bounds_live_owns(b,cpu,jp))
+            return theron_v1_native_startup_bounds_live_step(b,cpu,jp,cycles) ?
+                THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    }
     /* Do not let a malformed recursive stream fall through to an
      * unrelated owner of the same indexed helper. */
     if (b && cpu && b->mpr[2]==0x80 && b->mpr[3]==0x68 &&

@@ -79,7 +79,8 @@ bool theron_v1_scene_cold_bus_read(TheronV1SceneColdMappedBus *bus,
     }
     else if (bank>=0x68u && bank<=0x87u) {
         unsigned index=physical-0x68u*8192u;
-        if (bus->validity && !known(bus->validity->cd_known,index)) return false;
+        if (bus->validity && !bus->cd_power_initialized &&
+            !known(bus->validity->cd_known,index)) return false;
         *value=bus->storage.cd_ram[index];
     }
     else if (bank==0xf7u)

@@ -18,6 +18,7 @@ TheronV1SaveBootResult theron_v1_native_save_boot_step(
 /* Validate the post-save JSR frame's raw return address and its original
  * caller bytes. This is separate from the cold startup PSG caller. */
 bool theron_v1_native_save_boot_psg_caller(TheronV1SceneColdMappedBus *,uint16_t raw);
+/* Qualify both the $E04E read and $E054 cleanup delete caller. */
 bool theron_v1_native_save_boot_bm_caller(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *);
 /* Validate the post-BM TII before handing it to the clocked transfer owner. */

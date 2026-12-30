@@ -95,9 +95,14 @@ and gameplay parity remain under development.
 | Button II + left / right | Q / E, Home / End, keypad 4 / 6 |
 
 The left and right mouse buttons supply I and II. When a direction is held,
-mouse buttons combine with that direction. Native source actions depend on
-the selected cursor target and current game mode. The legacy G/P/I/U
-shortcuts have no verified direct physical-pad equivalents.
+mouse buttons combine with that direction. A direction chord can be repeated
+while the button remains held. Overlapping keyboard directions are retained
+until the corresponding physical pad reads consume them. A stale world frame
+cancels queued pointer clicks. Stationary mouse steering can resume when the
+frame becomes current, while a blocked click requires release and a new press.
+Keyboard steering retains priority. Native source actions depend on the
+selected cursor target and current game mode. The legacy G/P/I/U shortcuts
+have no verified direct physical-pad equivalents.
 
 ## Earlier startup and dungeon routes
 

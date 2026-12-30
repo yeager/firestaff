@@ -37,6 +37,11 @@ bool theron_v1_native_game_abi_power_init(TheronV1NativePowerOn *p,
         p->line.display->status || p->line.display->irq_asserted ||
         (p->line.timer && (p->line.timer->enabled || p->line.timer->irq_pending)) ||
         phase>=THERON_MASTER_TICKS_PER_LINE || mask>7u) return false;
+    /* This projection is only legal before power-on has established any
+     * RAM. Never discard tracked live writes or replace another owner. */
+    static const TheronV1ColdMemoryValidity empty={0};
+    if (p->bus.validity!=&p->validity ||
+        memcmp(&p->validity,&empty,sizeof empty)) return false;
     uint32_t base;
     if (!track02_base(p->line.cd,&base)) return false;
     bool jp=!strcmp(receipt->track02_md5,THERON_TRACK02_MD5_JP_BIN) ||
@@ -45,8 +50,13 @@ bool theron_v1_native_game_abi_power_init(TheronV1NativePowerOn *p,
     /* $4002 captures report VDC display counters 221 (US) and 228 (JP).
      * The latched geometry must be rebuilt after programming the registers. */
     unsigned counter=jp ? 228u : 221u;
-    if (!theron_v1_native_game_abi_init(&p->bus,&p->cpu,valid,profile))
+    /* Direct $4002 projection supplies its own validity owner. The
+     * reset/handoff path never enters this function. */
+    p->bus.validity=NULL;
+    if (!theron_v1_native_game_abi_init(&p->bus,&p->cpu,valid,profile)) {
+        if (!p->bus.validity) p->bus.validity=&p->validity;
         return false;
+    }
     for (unsigned i=0;i<3;i++)
         if (!theron_v1_scene_cold_bus_write(&p->bus,(uint16_t)(0x2274u+i),
             (uint8_t)(base>>(16u-8u*i)))) return false;

@@ -1,4 +1,5 @@
 #include "theron_v1_native_power_on.h"
+#include <string.h>
 
 static uint8_t live_irq_status(const TheronV1NativePowerOn *o,uint8_t fallback)
 {
@@ -111,6 +112,9 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
         !theron_v1_host_line_clock_bind(&o->line,display,control,0,0,scan,context) ||
         !theron_v1_host_line_clock_attach_cd(&o->line,cd) ||
         !theron_v1_host_audio_clock_bind(&o->audio,&o->line,audio)) return false;
+    /* The reset prefix establishes RAM through mapped writes. Preserve
+     * those facts when the same storage is handed to stage two. */
+    o->bus.validity=&o->validity;
     theron_v1_adpcm_init(&o->adpcm_device);
     if (!theron_v1_adpcm_dma_bind(&o->adpcm_bus,&o->adpcm_device,&o->adpcm_dma,audio->rate) ||
         !theron_v1_host_line_clock_attach_adpcm_dma(&o->line,&o->adpcm_bus)) return false;
@@ -118,6 +122,11 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
     if (!theron_v1_native_reset_timed_bind(&o->reset,&o->bus,&o->cpu,&o->audio,
         THERON_CPU_CLOCK_LOW)) return false;
     audio->clocked=&o->adpcm_bus;
+    /* Match the PCE Fast CD power-on model (Mednafen HuC_Power):
+     * banks $68-$87 are cleared at power, before any CPU writes.
+     * This is a hardware initialization policy, not game data. */
+    memset(o->bus.storage.cd_ram,0,THERON_COLD_BUS_CD_BYTES);
+    o->bus.cd_power_initialized=true;
     o->bound=true; return true;
 }
 

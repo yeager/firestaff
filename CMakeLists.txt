@@ -77145,6 +77145,33 @@ if(BUILD_TESTING AND THERON_SOURCES)
         set_tests_properties(theron_v1_native_save_boot_${region} PROPERTIES
             LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     endforeach()
+    add_executable(test_theron_loaded_far tests/test_theron_loaded_far.c)
+    target_link_libraries(test_theron_loaded_far PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_loaded_far PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_loaded_far PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_loaded_far COMMAND test_theron_loaded_far)
+    set_tests_properties(theron_loaded_far PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_startup_bounds_live tests/test_theron_v1_native_startup_bounds_live.c)
+    target_link_libraries(test_theron_v1_native_startup_bounds_live PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_startup_bounds_live PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_startup_bounds_live PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_startup_bounds_live COMMAND test_theron_v1_native_startup_bounds_live)
+    set_tests_properties(theron_v1_native_startup_bounds_live PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_save_restore_gate tests/test_theron_v1_native_save_restore_gate.c)
+    target_link_libraries(test_theron_v1_native_save_restore_gate PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_save_restore_gate PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_save_restore_gate PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_save_restore_gate COMMAND test_theron_v1_native_save_restore_gate)
+    set_tests_properties(theron_v1_native_save_restore_gate PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_save_manager tests/test_theron_v1_native_save_manager.c)
     target_link_libraries(test_theron_v1_native_save_manager PRIVATE firestaff_theron)
     if(MSVC)
@@ -77457,6 +77484,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
             --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
         set_tests_properties(theron_v1_native_power_cold_${region} PROPERTIES
             ENVIRONMENT "THERON_TEST_POWER_COLD=1"
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+        add_test(NAME theron_v1_native_power_direct_cold_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_power_on>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_power_direct_cold_${region} PROPERTIES
+            ENVIRONMENT "THERON_TEST_POWER_COLD=1;THERON_TEST_POWER_AUTO_RUN=1"
             LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     endforeach()
     add_executable(test_theron_v1_native_game_irq_return tests/test_theron_v1_native_game_irq_return.c)
@@ -77987,6 +78021,15 @@ if(BUILD_TESTING AND THERON_SOURCES)
     else()
         target_compile_options(test_theron_v1_syscard_cdda_transaction PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
+    add_executable(test_theron_v1_native_pointer_chord_region tests/test_theron_v1_native_pointer_chord_region.c)
+    target_link_libraries(test_theron_v1_native_pointer_chord_region PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_pointer_chord_region PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_pointer_chord_region PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_native_pointer_chord_region COMMAND test_theron_v1_native_pointer_chord_region)
+    set_tests_properties(theron_v1_native_pointer_chord_region PROPERTIES LABELS "theron;input")
     add_executable(test_theron_v1_native_frontend tests/test_theron_v1_native_frontend.c)
     target_link_libraries(test_theron_v1_native_frontend PRIVATE firestaff_theron)
     if(MSVC)
@@ -83743,6 +83786,12 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_Interpreter_FOUND)
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt_us.py")
     set_tests_properties(theron_v1_native_motion_receipt_us PROPERTIES
         LABELS "theron;real_data;input;motion" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_native_motion_receipt_us_pair COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
+        "THERON_US_PAIR_NATIVE_REPLAY=$<TARGET_FILE:test_theron_v1_native_zip_stage>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt_us_pair.py")
+    set_tests_properties(theron_v1_native_motion_receipt_us_pair PROPERTIES
+        LABELS "theron;real_data;input;motion;provenance" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_native_motion_receipt_jp_pair COMMAND "${CMAKE_COMMAND}" -E env
         "THERON_MOTION_NATIVE_PROBE=$<TARGET_FILE:test_theron_v1_native_motion_receipt>"
         "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_native_motion_receipt_jp_pair.py")

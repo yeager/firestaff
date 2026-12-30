@@ -298,8 +298,17 @@ class ReceiptTests(unittest.TestCase):
         }
 
     def test_complete_receipts(self):
-        for mode in ("control", "move", "replay"):
+        for mode in ("control", "move"):
             self.assertTrue(replay.valid_receipt(self.receipt(mode), mode))
+
+    def test_us_copy_is_not_directional_motion_proof(self):
+        # Even a successful copy and matching physical reads do not show
+        # that UP caused a move. US paired evidence is not yet available.
+        receipt = self.receipt("replay")
+        self.assertFalse(replay.valid_receipt(receipt, "replay"))
+        receipt["us_motion"]["copies"] = 2
+        receipt["probe"]["position_changes"] = 2
+        self.assertFalse(replay.valid_receipt(receipt, "replay"))
 
     def test_incomplete_receipts(self):
         for field, value in (("frames", 4399), ("result", 3)):

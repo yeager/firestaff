@@ -14,6 +14,17 @@ typedef struct {
     bool active, inner, startup;
 } TheronV1NativeMainInit;
 
+/* The US IRQ can return into an actor already owned by the initializer.
+ * In that case the initializer retains its nested trampoline state. */
+static inline bool theron_v1_native_main_init_owns_irq_actor(
+    bool active,const TheronV1NativeMainInitSource *source,
+    const TheronV1NativeMainInit *state,uint16_t pc,uint8_t mpr6)
+{
+    return active && source && state && source->wrapper_pc==0x45e3u &&
+        state->active && !state->inner && state->target==0xd342u &&
+        pc==0xd342u && mpr6==0x6du;
+}
+
 typedef enum {
     THERON_MAIN_INIT_INVALID=-1,
     THERON_MAIN_INIT_STEP,
@@ -31,6 +42,9 @@ bool theron_v1_native_main_visibility_step(const TheronV1NativeMainInitSource *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_native_main_init_read(const uint8_t *,size_t,const char *,
     TheronV1NativeMainInitSource *);
+/* Qualified $D9EF extent-copy frame. The transfer is clocked by the caller. */
+bool theron_v1_native_main_init_us_extent_tii_owns(
+    const TheronV1NativeMainInit *,TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 /* One source instruction. The caller advances clock and samples interrupts.
  * PALETTE and FAR_CHILD leave live JSR frames. Resume only after the actual
  * callee returns to its source continuation. RETURN means the outer RTS ran. */

@@ -11,6 +11,7 @@ mapper owner. IRQ arbitration and clock advancement remain with the caller.
 import argparse
 import hashlib
 from pathlib import Path
+from theron_huc_emit import emit_stack
 
 MD5 = "62a39bbf43415c9739c41c2481080a49"
 BASE = 0xc9c5
@@ -83,7 +84,12 @@ def emit(code):
         addr=0x2000|arg
         ins=[]
         n=2
-        if op==0x64:
+        operand = (arg | code[off+2]<<8) if op==0x20 else 0
+        stack = emit_stack(op, BASE+off, operand, 0x44e7, "l", "h")
+        if stack is not None:
+            ins,n = stack
+            pushed += 1 if op==0x48 else 0
+        elif op==0x64:
             ins=[f'if (!theron_v1_scene_cold_bus_write(b,0x{addr:04x}u,0)) return false;'];n=4
         elif op==0x98:
             ins=['c.a=c.y; nz(&c,c.a);']
@@ -95,9 +101,6 @@ def emit(code):
                  'v=(uint8_t)((v<<1)|l);',
                  f'if (!theron_v1_scene_cold_bus_write(b,0x{addr:04x}u,v)) return false;',
                  'nz(&c,v);'];n=6
-        elif op==0x48:
-            ins=['if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),c.a)) return false;',
-                 '--c.sp;'];n=3;pushed+=1
         elif op==0x18:
             ins=['c.p&=(uint8_t)~1u;']
         elif op==0x69:
@@ -116,21 +119,6 @@ def emit(code):
         elif op==0xa5:
             ins=[f'if (!theron_v1_scene_cold_bus_read(b,0x{addr:04x}u,&c.a)) return false;',
                  'nz(&c,c.a);'];n=4
-        elif op==0x20:
-            target=arg|(code[off+2]<<8)
-            if target!=0x44e7:
-                raise ValueError("unexpected external call")
-            raw=BASE+off+2
-            ins=[f'if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),0x{raw>>8:02x}u)) return false;',
-                 '--c.sp;',
-                 f'if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),0x{raw&255:02x}u)) return false;',
-                 '--c.sp;',f'c.pc=0x{target:04x}u;'];n=7
-        elif op==0x60:
-            ins=['++c.sp;',
-                 'if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&l)) return false;',
-                 '++c.sp;',
-                 'if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&h)) return false;',
-                 'c.pc=(uint16_t)((l|((unsigned)h<<8))+1u);'];n=7
         lines.append(f'    case 0x{BASE+off:04x}u:')
         lines.extend('        '+line for line in ins)
         if op not in (0x20,0x60):

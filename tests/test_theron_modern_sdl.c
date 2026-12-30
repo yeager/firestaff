@@ -83,6 +83,19 @@ static int present(const Theron_V1_Viewport *vp, const uint32_t *pixels, int wid
     }
     printf("Modern SDL %dx%d %s, %u mismatches\n",width,height,aspect==M11_DISPLAY_ASPECT_32_9?"32:9":aspect==M11_DISPLAY_ASPECT_21_9?"21:9":aspect==M11_DISPLAY_ASPECT_16_10?"16:10":"16:9",mismatches);
     if (surface) SDL_DestroySurface(surface);
+    /* A 32:9 canvas in a 16:9 window must keep pointer coordinates aligned
+     * with the letterboxed image after a resize. Dummy video caches sizes. */
+    if (ok && aspect==M11_DISPLAY_ASPECT_32_9 && width==7680 && height==2160 &&
+        SDL_GetCurrentVideoDriver() && strcmp(SDL_GetCurrentVideoDriver(),"dummy")==0) {
+        int fx=-1,fy=-1;
+        if (M11_Render_HandleResize(1920,1080)!=M11_RENDER_OK ||
+            !M11_Render_MapWindowToFramebuffer(960,540,&fx,&fy) ||
+            fx!=3840 || fy!=1080 ||
+            !M11_Render_MapWindowToFramebuffer(1919,809,&fx,&fy) ||
+            fx!=7676 || fy!=2156 ||
+            M11_Render_MapWindowToFramebuffer(960,269,&fx,&fy) ||
+            M11_Render_MapWindowToFramebuffer(960,810,&fx,&fy)) ok=0;
+    }
     M11_Render_Shutdown();
     return !ok || mismatches!=0;
 }

@@ -1790,6 +1790,37 @@ int main(int argc,char **argv)
             stop=4500u;
         }
         bool motion_baseline=false,motion_copy=false,motion_bad=false;
+        /* Optional paired US witness. The private cold PCE Fast pair
+         * establishes level 02, facing 01, and the 02,03 -> 03,03 commit.
+         * This gate checks live native ownership, never injects guest RAM. */
+        const char *us_pair=getenv("FIRESTAFF_THERON_WORLD_VERIFY_US_PAIR");
+        bool us_pair_move=us_pair && !strcmp(us_pair,"move");
+        bool us_pair_baseline=false,us_pair_bad=false;
+        unsigned us_pair_copies=0;
+        if (us_pair) {
+            bool plan_ok=scripted && !jp && stimulus==3505u &&
+                (us_pair_move || !strcmp(us_pair,"control")) &&
+                getenv("FIRESTAFF_THERON_WORLD_VERIFY_REPLAY") &&
+                !motion && !getenv("FIRESTAFF_THERON_WORLD_VERIFY_US_MOTION");
+            for (unsigned f=0;plan_ok && f<=3600u;f++) {
+                uint8_t expected=0;
+                if (f>=240u && f<480u) expected=THERON_PAD_RUN;
+                if ((f>=660u && f<900u) || (f>=1020u && f<1260u))
+                    expected=THERON_PAD_I;
+                for (unsigned n=0;n<16;n++)
+                    if (f>=1500u+120u*n && f<1560u+120u*n) expected=THERON_PAD_I;
+                if (f>=3480u && f<3570u) expected|=THERON_PAD_II;
+                if (us_pair_move && f>=3510u && f<3570u) expected|=THERON_PAD_UP;
+                if (world_replay_held(&replay,f)!=expected) plan_ok=false;
+            }
+            if (!plan_ok || replay.end>3570u) {
+                fprintf(stderr,"WORLD US pair requires the authenticated cold US plan\n");
+                theron_v1_native_frontend_close(s);
+                free(font_card); free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
+                return 1;
+            }
+            stop=3600u;
+        }
         bool us_copy_bad=false;
         unsigned us_copies=0;
         bool us_motion=getenv("FIRESTAFF_THERON_WORLD_VERIFY_US_MOTION")!=NULL;
@@ -2150,6 +2181,22 @@ int main(int argc,char **argv)
                 }
             }
             result=theron_v1_native_frontend_step(s,200);
+            if (us_pair && frames>=3505u && (ram[0x40]!=x || ram[0x41]!=y)) {
+                const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
+                size_t bank=(0x6eu-0x68u)*8192u;
+                bool owned=us_pair_move && us_pair_baseline && valid && !snap.irq_active &&
+                    snap.cpu.pc==0xc1fcu && snap.cpu.sp==0xebu &&
+                    snap.mpr[0]==0xffu && snap.mpr[1]==0xf8u &&
+                    snap.mpr[2]==0x68u && snap.mpr[3]==0x74u &&
+                    snap.mpr[4]==0x79u && snap.mpr[5]==0x70u &&
+                    snap.mpr[6]==0x6eu && snap.mpr[7]==0u &&
+                    !memcmp(cd+bank+0x1fcu,copy,sizeof copy) &&
+                    ram[0x31]==2u && ram[0x3f]==1u &&
+                    x==2u && y==3u && ram[0x40]==3u && ram[0x41]==3u &&
+                    ram[0xb4]==3u && ram[0xb5]==3u;
+                if (!owned || us_pair_copies) us_pair_bad=true;
+                else ++us_pair_copies;
+            }
             if (us_motion && frames>=stimulus &&
                 (ram[0x40]!=x || ram[0x41]!=y)) {
                 const uint8_t copy[]={0x73,0xb4,0x20,0x40,0x20,0x02,0x00};
@@ -2264,6 +2311,9 @@ int main(int argc,char **argv)
             }
             if (result==THERON_FRONTEND_FRAME) {
                 ++frames;
+                if (us_pair && frames==3505u)
+                    us_pair_baseline=ram[0x31]==2u && ram[0x3f]==1u &&
+                        ram[0x40]==2u && ram[0x41]==3u;
                 if (motion && frames==4399u) {
                     const uint8_t pose[]={2,3,0,3};
                     motion_baseline=ram[0x40]==2u && ram[0x41]==3u &&
@@ -2316,6 +2366,12 @@ int main(int argc,char **argv)
             "bank-qualified-boundaries=%u%u%u%u%u%u position-changes=%u\n",
             world_probe,frames,result,theron_v1_native_frontend_pc(s),
             seen[0],seen[1],seen[2],seen[3],seen[4],seen[5],position_changes);
+        if (trace_chain && jp) {
+            fprintf(stderr,"WORLD JP live-scene pc=%04x 20be=%02x,%02x "
+                "20c0=%02x,%02x,%02x 209e=%02x\n",
+                theron_v1_native_frontend_pc(s),ram[0xbe],ram[0xbf],
+                ram[0xc0],ram[0xc1],ram[0xc2],ram[0x9e]);
+        }
         if (trace_chain && !jp) {
             fprintf(stderr,"WORLD US live-scene pc=%04x 2928=%02x 2923=%02x "
                 "2e7b=%02x 2ebb=%02x 2e3b=%02x\n",
@@ -2397,6 +2453,17 @@ int main(int argc,char **argv)
                 motion,motion_baseline,motion_copy,motion_store[0],motion_store[1],
                 motion_store[2],motion_store[3],motion_bad,ram[0x40],ram[0x41],
                 ram[0x7ee],ram[0x7ef],ram[0x7f0],ram[0x7f1],matched);
+            ok=ok && matched;
+        }
+        if (us_pair) {
+            bool matched=frames==3600u && us_pair_baseline && !us_pair_bad &&
+                us_pair_copies==(us_pair_move ? 1u : 0u) &&
+                ram[0x31]==2u && ram[0x3f]==1u &&
+                ram[0x40]==(us_pair_move ? 3u : 2u) && ram[0x41]==3u;
+            fprintf(stderr,"WORLD us-pair=%s baseline=%u copies=%u bad=%u "
+                "level=%02x facing=%02x final=%02x,%02x matched=%u\n",
+                us_pair,us_pair_baseline,us_pair_copies,us_pair_bad,
+                ram[0x31],ram[0x3f],ram[0x40],ram[0x41],matched);
             ok=ok && matched;
         }
         if (us_motion) {

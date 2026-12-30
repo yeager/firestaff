@@ -17,6 +17,48 @@ static inline bool jr150_mapped_frame(TheronV1SceneColdMappedBus *b,const Theron
 {
  if(!b || !c) return false;
  if(jr149_frame(b)) return true;
+ /* The live $32C0 row reaches the same $CD0C/$CD10 mapper pair.
+  * The first call changes MPR3 from $78 to $77, the second changes
+  * MPR4 from $79 to $78. The saved row pointer remains on the stack.
+  * Keep the two return words paired with their instruction phases. */
+ if(b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
+    b->mpr[5]==0x69u && b->mpr[6]==0x69u && b->mpr[7]==0 &&
+    jb29_code(b,0x21efu,(const uint8_t[]){0x9b,0xcb,0xc0,0x32},4) &&
+    jb29_code(b,0x21f3u,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},13)) {
+  bool first=b->mpr[3]==0x78u && b->mpr[4]==0x79u;
+  bool middle=b->mpr[3]==0x77u && b->mpr[4]==0x79u;
+  bool second=b->mpr[3]==0x77u && b->mpr[4]==0x78u;
+  bool ret0=jb29_code(b,0x21edu,(const uint8_t[]){0x0e,0xcd},2);
+  bool ret1=jb29_code(b,0x21edu,(const uint8_t[]){0x12,0xcd},2);
+  bool mapper=false;
+  unsigned off=0;
+  if(c->pc>=0x44e7u && c->pc<=0x44f0u && ret0) {
+   mapper=true; off=c->pc-0x44e7u;
+   if(!(off<=5u ? first : middle)) return false;
+  } else if(c->pc>=0x44f1u && c->pc<=0x44fau && ret1) {
+   mapper=true; off=c->pc-0x44f1u;
+   if(!(off<=5u ? middle : second)) return false;
+  }
+  if(mapper) {
+   /* Only instruction boundaries in the original mapper are valid. */
+   uint8_t sp;
+   switch(off) {
+   case 0: sp=0xec; break;
+   case 1: sp=0xeb; break;
+   case 2: case 3: case 5: case 7: sp=0xea; break;
+   case 8: sp=0xeb; break;
+   case 9: sp=0xec; break;
+   default: return false;
+   }
+   return c->sp==sp;
+  }
+  if(c->sp==0xeeu && ((middle && ret0 &&
+      (c->pc==0xcd0fu || c->pc==0xcd10u)) ||
+      (second && ret1 && (c->pc==0xcd13u || c->pc==0xcd15u ||
+       c->pc==0xcd17u || c->pc==0xcd19u || c->pc==0xcd1au ||
+       c->pc==0xcd1cu || c->pc==0xcd1eu || c->pc==0xcd23u ||
+       c->pc==0xcd24u)))) return true;
+ }
  if(!b->bound || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
     (b->mpr[4]!=0x78 && b->mpr[4]!=0x79) || b->mpr[6]!=0x69 || b->mpr[7]!=0 ||
     !jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb},2) ||
@@ -60,15 +102,34 @@ static inline bool jr150_add(TheronV1ColdCpu *c,uint8_t v)
  c->p=(uint8_t)((c->p&~0x41u)|(sum>255u?1u:0u)|((~(old^v)&(old^c->a)&0x80u)?0x40u:0u));
  jb29_nz(c,c->a); return true;
 }
-/* $CD6E is TII $6D35,$2082,$0008, with the source operand
- * written by $CD68/$CD6B. The mapping is the original $77/$78 pair. */
+/* $CD6E is TII with the source operand written by $CD68/$CD6B.
+ * Admit only the established source and mapper combinations. */
 static inline bool jr150_tii_source(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
- return c && c->pc==0xcd6eu && c->sp==0xedu && !(c->p&0x28u) &&
-  c->a==0x6du && c->x==0x35u && jr149_frame(b) &&
-  b->mpr[3]==0x77u && b->mpr[4]==0x78u && b->mpr[5]==0x70u &&
-  jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb},2) &&
-  jb29_code(b,0xcd6e,(const uint8_t[]){0x73,0x35,0x6d,0x82,0x20,8,0},7);
+ if(!c || c->pc!=0xcd6eu || c->sp!=0xedu || (c->p&0x28u) ||
+    !jr149_frame(b) || b->mpr[3]!=0x77u || b->mpr[4]!=0x78u ||
+    !jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb},2)) return false;
+ uint16_t src=(uint16_t)(((unsigned)c->a<<8)|c->x);
+ bool original=b->mpr[5]==0x70u && src==0x6d35u;
+ /* $CC7D resolves the saved pointer using the pre-transfer Y.
+  * Restrict all eight source bytes to the mapped $77 bank. */
+ uint8_t lo,hi;
+ bool alternate=b->mpr[5]==0x69u && src>=0x6000u && src<=0x7ff8u &&
+  (jb29_code(b,0x21f1,(const uint8_t[]){0x80,0x2d},2) ||
+   jb29_code(b,0x21f1,(const uint8_t[]){0x40,0x2f},2) ||
+   jb29_code(b,0x21f1,(const uint8_t[]){0x00,0x31},2)) &&
+  jb29_read(b,0x20be,&lo) && jb29_read(b,0x20bf,&hi) &&
+  src==(uint16_t)((lo|((unsigned)hi<<8))+(uint8_t)(c->y-8u));
+ return (original || alternate) &&
+  jb29_code(b,0xcd6e,(const uint8_t[]){0x73,(uint8_t)src,(uint8_t)(src>>8),0x82,0x20,8,0},7);
+}
+/* The timed transfer can yield while the CPU is inside TII. Revalidate
+ * the saved instruction and source on each resume. */
+static inline bool jr150_tii_resume(TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *saved, uint16_t src, uint16_t dst, unsigned len, unsigned mode)
+{
+ return mode==3u && dst==0x2082u && len==8u && jr150_tii_source(b,saved) &&
+  src==(uint16_t)(((unsigned)saved->a<<8)|saved->x);
 }
 static inline bool jr150_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {

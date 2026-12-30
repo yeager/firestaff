@@ -11,7 +11,11 @@ static inline bool jr237_frame(TheronV1SceneColdMappedBus *b,const TheronV1ColdC
     b->mpr[3]==0x78 && (b->mpr[4]==0x78 || b->mpr[4]==0x79)) ||
    (b->mpr[3]==0x78 && b->mpr[4]==0x79 &&
     ((c->pc>=0xc567 && c->pc<=0xc5a4) ||
-     (c->pc>=0xcb85 && c->pc<=0xcb99) || (c->pc>=0xcbed && c->pc<=0xcbf8)))) &&
+     (c->pc>=0xcb85 && c->pc<=0xcb99) || (c->pc>=0xcbed && c->pc<=0xcbf8) ||
+     (c->pc>=0xcb9c && c->pc<=0xcbd4 &&
+      jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4)) ||
+     (c->pc>=0xcbd7 && c->pc<=0xcbe8 &&
+      jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0x00,0x31},4))))) &&
   b->mpr[5]==0x69 &&
   b->mpr[6]==0x69 && b->mpr[7]==0 &&
   jb29_code(b,0x21f3,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},13) &&
@@ -190,7 +194,11 @@ static inline bool jr237_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu
  }
  switch(c.pc) {
  case 0xcb9c:
-  if(c.sp!=0xf0 || !jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b},2) ||
+  if(c.sp!=0xf0 ||
+     !(jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b},2) ||
+       (jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x80,0x2d},4) ||
+        jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x40,0x2f},4) ||
+        jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4))) ||
      !jb29_read(b,0x27a4,&c.a)) return false;
   jb29_nz(&c,c.a); c.pc+=3; n=5; break;
  case 0xcb9f: ++c.a; jb29_nz(&c,c.a); ++c.pc; n=2; break;
@@ -198,9 +206,9 @@ static inline bool jr237_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu
  case 0xcba2: if(!jb29_write(b,0x27a4,c.a)) return false; c.pc+=3; n=5; break;
  case 0xcba5: c.pc=(c.p&2u)?0xcba7:0xcbae; n=(c.p&2u)?2:4; break;
  /* $CBA7 is clocked as TII by the timed owner. */
- case 0xcbae: case 0xcbaf:
+ case 0xcbae: case 0xcbb0:
   if(c.pc==0xcbae) { if(!jb29_read(b,0x20c4,&v) || !jb29_write(b,0x20c4,(uint8_t)(v-1u))) return false;
-   jb29_nz(&c,(uint8_t)(v-1u)); ++c.pc; n=6; }
+   jb29_nz(&c,(uint8_t)(v-1u)); c.pc+=2; n=6; }
   else { c.pc=(c.p&2u)?0xcbb2:0xcb99; n=(c.p&2u)?2:4; } break;
  case 0xcbd4:
   if(c.sp!=0xf0 || !jb29_push(b,&c,0xcb) || !jb29_push(b,&c,0xd6)) return false;

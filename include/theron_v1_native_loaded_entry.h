@@ -45,6 +45,9 @@ typedef enum {
  * $FFF5 is the verified System Card 3 vector-bank byte for this boot ABI. */
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *cycles);
+/* Loaded $CF02 prefix. The block transfer and later calls remain external. */
+TheronV1LoadedEntryResult theron_v1_native_loaded_startup_cf02_step(
+    TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *,bool jp);
 /* Shared bank-one MSF conversion. The cold selector owns the caller and
  * must clock each returned instruction. */
 TheronV1LoadedEntryResult theron_v1_native_syscard_msf_step(

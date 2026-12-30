@@ -9,6 +9,77 @@ import sys
 import tempfile
 
 
+def check_modern_ultrawide(binary, region, root, home):
+    """Launch with persisted Theron settings. Run sequentially to bound memory."""
+    home.mkdir()
+    config = home / "startup-menu.toml"
+    # Persisted enum indices from menu_startup_m12.h. This is the 32:9
+    # 2160-line mode, not a CLI override or a synthetic game state.
+    config.write_text('presentation_mode_index = 3\n'
+                      'graphics_index = 3\n'
+                      'presentation_mode = "v2.2-modern"\n'
+                      'game_4_aspect_ratio = 4\n'
+                      'game_4_resolution = 12\n')
+    env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / "data"),
+               XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"),
+               FIRESTAFF_CONFIG_PATH=str(config), SDL_VIDEODRIVER="dummy",
+               SDL_AUDIODRIVER="dummy")
+    command = [binary, "--debug", "--game", "theron", "--theron-native", region,
+               "--data-dir", str(root), "--save", str(home / "probe.bram"),
+               "--duration", "1"]
+    try:
+        run = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=60, check=False)
+    except subprocess.TimeoutExpired:
+        print(f"FAIL: {region} Modern 32:9 launch timed out", file=sys.stderr)
+        return False
+    handoff = ("presentation phase=game-handoff game=theron requested=v22 "
+               "resolved=v22 framebuffer=7680x2160")
+    clock = re.search(r"firestaff: theron-native-clock frame=1 master=([0-9]+)", run.stdout)
+    if (run.returncode or handoff not in run.stdout or not clock or
+            int(clock.group(1)) == 0 or "theron-native-session active=1" not in run.stdout or
+            "native session stopped" in run.stdout):
+        print(run.stdout[-8000:], file=sys.stderr)
+        print(f"FAIL: {region} Modern 32:9 launch, exit={run.returncode}", file=sys.stderr)
+        return False
+    print(f"PASS: {region} persisted Modern 7680x2160 native launch")
+    return True
+
+
+def check_default_discovery(binary, region, archive, home):
+    """Discover original media under the standard user data directory."""
+    if os.name == "nt":
+        return True  # Creating symlinks may require elevated privileges.
+    home.mkdir()
+    data = home / ".firestaff" / "data" / "theron"
+    data.mkdir(parents=True)
+    leaf = ("Dungeon-Master-Therons-Quest_TurboGrafx-CD_JA_Rev-1.zip"
+            if region == "jp" else "Dungeon-Master-Therons-Quest_TurboGrafx-CD_EN.zip")
+    (data / leaf).symlink_to(Path(archive).absolute())
+    env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home / "data"),
+               XDG_CONFIG_HOME=str(home / "config"), XDG_CACHE_HOME=str(home / "cache"),
+               SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    for key in ("FIRESTAFF_DATA", "FIRESTAFF_CONFIG_PATH",
+                "FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON"):
+        env.pop(key, None)
+    try:
+        run = subprocess.run([binary, "--debug", "--game", "theron", "--duration", "2"],
+                             env=env, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, timeout=60, check=False)
+    except subprocess.TimeoutExpired:
+        print(f"FAIL: {region} default discovery timed out", file=sys.stderr)
+        return False
+    clock = re.search(r"firestaff: theron-native-clock frame=1 master=([0-9]+)", run.stdout)
+    if (run.returncode or "theron-native-session active=1" not in run.stdout or
+            "launch phase=game-handoff mode=direct game=theron" not in run.stdout or
+            not clock or int(clock.group(1)) == 0 or "native session stopped" in run.stdout):
+        print(run.stdout[-8000:], file=sys.stderr)
+        print(f"FAIL: {region} default discovery, exit={run.returncode}", file=sys.stderr)
+        return False
+    print(f"PASS: {region} default user data discovery and direct native launch")
+    return True
+
+
 def main():
     if len(sys.argv) != 2:
         return 2
@@ -143,6 +214,13 @@ def main():
                 return 1
             print("PASS: invalid explicit CCD subchannel rejected")
         for region, root in roots:
+            archive = os.environ.get(f"FIRESTAFF_THERON_{region.upper()}_ZIP")
+            if archive and not check_default_discovery(sys.argv[1], region, archive,
+                                                        Path(tmp) / (region + "-discovery")):
+                return 1
+            if not check_modern_ultrawide(sys.argv[1], region, root,
+                                          Path(tmp) / (region + "-modern")):
+                return 1
             for debug in (False, True):
                 home = Path(tmp) / (region + ("-debug" if debug else "-plain"))
                 home.mkdir()

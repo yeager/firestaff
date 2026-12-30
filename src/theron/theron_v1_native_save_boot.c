@@ -45,7 +45,7 @@ bool theron_v1_native_save_boot_psg_caller(TheronV1SceneColdMappedBus *b,uint16_
 bool theron_v1_native_save_boot_bm_caller(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *cpu)
 {
-    if(!b || !b->bound || !cpu || cpu->pc!=0xe04e || cpu->sp!=0xf9 ||
+    if(!b || !b->bound || !cpu || (cpu->pc!=0xe04e && cpu->pc!=0xe054) || cpu->sp!=0xf9 ||
        (cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
        b->mpr[2]<0x68 || b->mpr[2]>0x87 || b->mpr[6]!=0x6d || b->mpr[7]!=0)
         return false;
@@ -54,12 +54,16 @@ bool theron_v1_native_save_boot_bm_caller(TheronV1SceneColdMappedBus *b,
     uint16_t base=slot==-1 ? 0x4019 : 0x4015;
     uint16_t wrapper=slot==-1 ? 0x40e1 : 0x40dd;
     uint16_t target=slot==-1 ? 0x4141 : 0x413d;
+    bool deleting=cpu->pc==0xe054u;
     const uint8_t call[]={0x20,0x4e,0xe0,0xc9,0x00,0xf0,0x0d};
+    const uint8_t cleanup[]={0xa9,slot==-1 ? 0xaa : 0xa6,0x85,0xf8,
+        0xa9,0x41,0x85,0xf9,0x20,0x54,0xe0,0x38,0x60};
     const uint8_t wrap[]={0x20,(uint8_t)target,0x41,0xb0,0x01,0x60};
     if(!bytes(b,base+50u,(const uint8_t[]){0x20,(uint8_t)wrapper,0x40},3) ||
-       !bytes(b,wrapper,wrap,sizeof wrap) || !bytes(b,target+32u,call,sizeof call))
+       !bytes(b,wrapper,wrap,sizeof wrap) || !bytes(b,target+32u,call,sizeof call) ||
+       (deleting && !bytes(b,target+39u,cleanup,sizeof cleanup)))
         return false;
-    const uint16_t raw[]={target+34u,wrapper+2u,base+52u};
+    const uint16_t raw[]={target+(deleting ? 49u : 34u),wrapper+2u,base+52u};
     for(unsigned i=0;i<3;i++) {
         uint8_t lo,hi;
         if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x21fau+2u*i),&lo) ||
@@ -77,9 +81,9 @@ bool theron_v1_native_save_boot_bm_caller(TheronV1SceneColdMappedBus *b,
         seed[17]=region ? 0x99 : 0x93;
         if(!bytes(b,target,seed,sizeof seed)) continue;
         for(unsigned i=0;i<8;i++) {
-            uint8_t v;
+            uint8_t v,expected=deleting && i<2u ? (i ? 0x41u : cleanup[1]) : seed[4u*i+1u];
             if(!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x20f8u+i),&v) ||
-               v!=seed[4u*i+1u]) return false;
+               v!=expected) return false;
         }
         return true;
     }
@@ -404,10 +408,67 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
     uint16_t target=slot==-1 ? 0x4141u : 0x413du;
     uint16_t wrapper=slot==-1 ? 0x40e1u : 0x40ddu;
     const uint8_t wrap_code[]={0x20,(uint8_t)target,0x41,0xb0,0x01,0x60};
-    if(c.pc>=wrapper && c.pc<=wrapper+5u) {
+    /* The failed read returns through BCS to the original menu
+     * reinitialization. $E069 sets the VDC increment mode for A=$01. */
+    if(c.pc==0xe069u || (c.pc>=0xe267u && c.pc<=0xe291u)) {
+        uint8_t lo,hi,v;
+        const uint8_t caller[]={0xa9,0x01,0x20,0x69,0xe0};
+        const uint8_t vector[]={0x4c,0x67,0xe2};
+        const uint8_t body[]={0x29,0x07,0x0a,0x0a,0x0a,0x0a,0xa8,
+            0xa9,0x8f,0x80,0x05,0x29,0x8f,0xa8,0xa9,0x70,0x2d,0x42,
+            0x22,0x8d,0x42,0x22,0x98,0x0d,0x42,0x22,0x8d,0x42,0x22,
+            0xa9,0x09,0x85,0xf7,0x8d,0x00,0x00,0xad,0x42,0x22,
+            0x8d,0x02,0x00,0x60};
+        if(c.sp!=0xfbu || !bytes(b,wrapper+6u,caller,sizeof caller) ||
+           !R(0x21fc,lo) || !R(0x21fd,hi) ||
+           (uint16_t)(lo|((unsigned)hi<<8))!=wrapper+10u ||
+           !R(0x21fe,lo) || !R(0x21ff,hi) ||
+           (uint16_t)(lo|((unsigned)hi<<8))!=base+52u ||
+           (b->storage.system_rom && (memcmp(b->storage.system_rom+0x69,vector,sizeof vector) ||
+            memcmp(b->storage.system_rom+0x267,body,sizeof body)))) return false;
+        switch(c.pc) {
+        case 0xe069: c.pc=0xe267; n=4; break;
+        case 0xe267: c.a&=7u; nz(&c); c.pc=0xe269; n=2; break;
+        case 0xe269: case 0xe26a: case 0xe26b: case 0xe26c:
+            c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a<<=1;
+            nz(&c); ++c.pc; n=2; break;
+        case 0xe26d: c.y=c.a; nz(&c); ++c.pc; n=2; break;
+        case 0xe26e: c.a=0x8f; nz(&c); c.pc=0xe270; n=2; break;
+        case 0xe270: c.pc=0xe277; n=4; break;
+        case 0xe277: if(!R(0x2242,v)) return false;
+            c.a&=v; nz(&c); c.pc=0xe27a; n=5; break;
+        case 0xe27a: case 0xe281:
+            if(!W(0x2242,c.a)) return false;
+            c.pc=c.pc==0xe27a ? 0xe27d : 0xe284; n=5; break;
+        case 0xe27d: c.a=c.y; nz(&c); ++c.pc; n=2; break;
+        case 0xe27e: if(!R(0x2242,v)) return false;
+            c.a|=v; nz(&c); c.pc=0xe281; n=5; break;
+        case 0xe284: c.a=9; nz(&c); c.pc=0xe286; n=2; break;
+        case 0xe286: if(!W(0x20f7,c.a)) return false; c.pc=0xe288; n=4; break;
+        case 0xe288: if(!W(0,c.a)) return false; c.pc=0xe28b; n=6; break;
+        case 0xe28b: if(!R(0x2242,c.a)) return false;
+            nz(&c); c.pc=0xe28e; n=5; break;
+        case 0xe28e: if(!W(2,c.a)) return false; c.pc=0xe291; n=6; break;
+        case 0xe291: c.sp=0xfdu; c.pc=wrapper+11u; n=7; break;
+        default: return false;
+        }
+        *cpu=c; *cycles=n; return true;
+    }
+    if(c.pc>=wrapper && c.pc<=wrapper+10u) {
         uint8_t lo,hi;
         if(!bytes(b,wrapper,wrap_code,sizeof wrap_code)) return false;
-        if(c.pc==wrapper) {
+        if(c.pc==wrapper+6u || c.pc==wrapper+8u) {
+            const uint8_t mode[]={0xa9,0x01,0x20,0x69,0xe0};
+            if(c.sp!=0xfdu || !bytes(b,wrapper+6u,mode,sizeof mode) ||
+               !R(0x21fe,lo) || !R(0x21ff,hi) ||
+               (uint16_t)(lo|((unsigned)hi<<8))!=base+52u) return false;
+            if(c.pc==wrapper+6u) { c.a=1; nz(&c); c.pc+=2; n=2; }
+            else {
+                uint16_t raw=wrapper+10u;
+                if(!W(0x21fd,(uint8_t)(raw>>8)) || !W(0x21fc,(uint8_t)raw)) return false;
+                c.sp=0xfbu; c.pc=0xe069; n=7;
+            }
+        } else if(c.pc==wrapper) {
             if(c.sp!=0xfdu || !R(0x21fe,lo) || !R(0x21ff,hi) ||
                (uint16_t)(lo|((unsigned)hi<<8))!=base+52u) return false;
             uint16_t raw=wrapper+2u;
@@ -444,6 +505,13 @@ bool theron_v1_native_save_boot_post_step(TheronV1SceneColdMappedBus *b,
             case 41: if(!W(0x20f8,c.a)) return false; c.pc+=2; n=4; break;
             case 43: c.a=0x41; nz(&c); c.pc+=2; n=2; break;
             case 45: if(!W(0x20f9,c.a)) return false; c.pc+=2; n=4; break;
+            case 47: {
+                uint16_t raw=target+49u;
+                if(!W(0x21fb,(uint8_t)(raw>>8)) || !W(0x21fa,(uint8_t)raw)) return false;
+                c.sp=0xf9u; c.pc=0xe054u; n=7; break;
+            }
+            case 50: c.p|=1u; ++c.pc; n=2; break;
+            case 51: c.sp=0xfdu; c.pc=wrapper+3u; n=7; break;
             case 52: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
             case 53: c.sp=0xfdu; c.pc=wrapper+3u; n=7; break;
             default: return false;

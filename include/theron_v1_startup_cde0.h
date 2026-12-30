@@ -8,7 +8,14 @@
  * the $5D50/$5D52 call are handed to their respective owners. */
 bool theron_v1_startup_cde0_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);
-/* Instructions following the $AF02 or $6DE0/$6DEE far return.
+/* The $4526/$4529/$452C wait called by $CDE0/$CDEE. Each step is
+ * clocked by the caller, including repeated reads and IRQ arbitration. */
+bool theron_v1_startup_cde0_wait_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles,bool jp);
+ /* Validate the $CDEE/$CDFC caller's live $5D50/$5D52 far frame. */
+bool theron_v1_startup_cde0_next_frame(TheronV1SceneColdMappedBus *,
+    const TheronV1ColdCpu *,bool jp);
+ /* Instructions following the $AF02 or $6DE0/$6DEE far return.
  * Stops before the next far call ($CC18/$CC2B) or its common continuation. */
 bool theron_v1_startup_cde0_caller_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles,bool jp);

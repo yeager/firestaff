@@ -225,11 +225,11 @@ def valid_receipt(receipt, mode):
             or observed & required != required):
         return False
     if mode == "replay":
-        changes = probe.get("position_changes")
-        motion = receipt.get("us_motion", {})
-        return (isinstance(changes, int) and changes > 0 and
-                isinstance(motion, dict) and motion.get("copies") == changes and
-                motion.get("bad") is False and motion.get("matched") is True)
+        # The US observer authenticates the coordinate-copy instruction but
+        # has no paired no-UP control or source-proven directional effect.
+        # A copy can occur without the requested movement. Keep its diagnostic
+        # receipt, and do not admit it as proof of interactive movement.
+        return False
     if probe.get("bank_qualified_boundaries") != "111111":
         return False
     if receipt.get("motion") != {"mode": mode, "matched": True}:

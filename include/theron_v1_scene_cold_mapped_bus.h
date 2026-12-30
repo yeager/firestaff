@@ -40,6 +40,9 @@ typedef struct {
     TheronV1SceneColdBusStorage storage;
     uint8_t mpr[8];
     bool backup_enabled, bound;
+    /* CD power-on establishes zero backing, independently of live writes.
+     * The validity bitmap still records subsequent writes individually. */
+    bool cd_power_initialized;
     TheronV1ColdMemoryValidity *validity;
     const TheronV1JpFontAsset *jp_font;
     /* Optional host-owned snapshot, updated when the backup latch closes. */

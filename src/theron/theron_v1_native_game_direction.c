@@ -311,7 +311,17 @@ bool theron_v1_native_game_direction_begin_post(TheronV1NativeGameDirection *o,
         (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW) ||
         h->cpu.pc!=(s->jp?0x4728u:0x472eu) || (h->cpu.p&0x2cu)!=4u ||
         h->bus.mpr[0]!=0xffu || h->bus.mpr[1]!=0xf8u || h->bus.mpr[2]!=0x68u ||
-        h->bus.mpr[6]!=0x6du) return false;
+        (h->bus.mpr[6]!=0x6du &&
+         (s->jp || h->bus.mpr[6]!=0x69u || h->bus.mpr[3]<0x68u ||
+          h->bus.mpr[3]>0x87u))) return false;
+    /* The US idle joy path may interrupt the scene owner with bank $69.
+     * The IRQ saves MPR6 then MPR3 immediately after its JSR frame. */
+    if (h->bus.mpr[6]==0x69u) {
+        uint8_t saved6,saved3;
+        if (!read8(&h->bus,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+3u)),&saved6) ||
+            !read8(&h->bus,(uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+4u)),&saved3) ||
+            saved6!=0x69u || saved3!=h->bus.mpr[3]) return false;
+    }
     uint16_t raw;
     if (!stack_return(&h->bus,&h->cpu,&raw) || raw!=(s->jp?0x434eu:0x4351u) ||
         !source_instruction(&h->bus,(uint16_t)(raw-2u),0x20u,

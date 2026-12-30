@@ -96,7 +96,21 @@ int main(int argc,char **argv)
     assert(m2 && m19 && theron_v1_cd_drive_bind_disc(&drive,m2,m19,&toc));
     TheronV1NativePowerOn *owner=calloc(1,sizeof *owner); assert(owner);
     assert(!theron_v1_native_power_on_bind(owner,&storage,NULL,&display,&vce,&control,&audio,scan,NULL));
+    memset(cd,0xa5,262144); /* Detect power-on clear of caller backing. */
     assert(theron_v1_native_power_on_bind(owner,&storage,&drive,&display,&vce,&control,&audio,scan,NULL));
+    /* Backing storage alone does not establish a source byte. */
+    uint8_t unknown, saved_mpr=owner->bus.mpr[1];
+    assert(owner->bus.validity==&owner->validity);
+    assert(owner->bus.cd_power_initialized);
+    for (unsigned i=0;i<262144u;i++) assert(cd[i]==0);
+    uint8_t power_bank=owner->bus.mpr[4],power_value=0xff;
+    assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,4,0x69));
+    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x8b85,&power_value) && !power_value);
+    assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,4,power_bank));
+    assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,1,0xf8));
+    assert(!theron_v1_scene_cold_bus_read(&owner->bus,0x2926,&unknown));
+    assert(!theron_v1_scene_cold_bus_read(&owner->bus,0x2e20,&unknown));
+    assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,1,saved_mpr));
     TheronV1HucTimer timer;
     theron_v1_huc_timer_init(&timer);
     assert(theron_v1_native_power_on_attach_timer(owner,&timer));
@@ -119,6 +133,11 @@ int main(int argc,char **argv)
     pad->select=0; pad->read_index=0;
     assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,0,original_mpr));
     if (getenv("THERON_TEST_POWER_HANDOFF")) {
+        /* An original bootstrap byte verifies live CD writes survive handoff. */
+        uint8_t saved_bank=owner->bus.mpr[4],written=p->scene_cold_bootstrap.bytes[0];
+        assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,4,0x69));
+        assert(theron_v1_scene_cold_bus_write(&owner->bus,0x8b85,written));
+        assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,4,saved_bank));
         /* Supply the authenticated loaded boundary to test peripheral ownership
          * across the handoff independently of the boot sequence. */
         const uint8_t mapping[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x84,0};
@@ -138,7 +157,11 @@ int main(int argc,char **argv)
         assert(out->runtime.line.timer==&timer &&
             out->runtime.line.adpcm_dma==&owner->adpcm_bus);
         TheronV1SceneColdMappedBus *bus=&out->runtime.host.bus;
-        uint8_t v=0;
+        uint8_t v=0, bank=bus->mpr[4];
+        assert(bus->cd_power_initialized);
+        assert(theron_v1_scene_cold_bus_set_mpr(bus,4,0x69));
+        assert(theron_v1_scene_cold_bus_read(bus,0x8b85,&v) && v==written);
+        assert(theron_v1_scene_cold_bus_set_mpr(bus,4,bank));
         assert(theron_v1_scene_cold_bus_write(bus,0x1402,5));
         assert(theron_v1_scene_cold_bus_read(bus,0x1402,&v) && v==5);
         assert(theron_v1_scene_cold_bus_write(bus,0x180b,2));
@@ -191,8 +214,14 @@ int main(int argc,char **argv)
             assert(!theron_v1_native_power_machine_enable_direct_start(&machine));
         }
         unsigned frames=0;
-        bool palette_return=false, irq_restore=false, sent_run=false;
+        bool palette_return=false, irq_restore=false, sent_run=false, reset_clear_seen=false;
         for (unsigned j=0;;j++) {
+            if (owner->cpu.pc==0xcb22u) {
+                uint8_t counter,tile;
+                assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2926,&counter) && !counter);
+                assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2e20,&tile) && !tile);
+                reset_clear_seen=true;
+            }
             palette_return |= owner->cpu.pc==0xe578 || owner->cpu.pc==0xe5d6;
             irq_restore |= owner->cpu.pc==0xe8e2;
             if (j==4999999) {
@@ -233,7 +262,7 @@ int main(int argc,char **argv)
             }
             TheronV1PowerMachineResult mr=theron_v1_native_power_machine_step(&machine,200);
             if (mr==THERON_POWER_MACHINE_BOUNDARY) {
-                assert(frames>0 && palette_return && irq_restore);
+                assert(frames>0 && palette_return && irq_restore && reset_clear_seen);
                 {
                     assert(!getenv("THERON_TEST_POWER_UI_IRQ"));
                     uint8_t flag=0;
@@ -274,6 +303,9 @@ int main(int argc,char **argv)
                     assert(!machine.splash_opaque.a_unknown && !machine.splash_opaque.nz_unknown);
                     assert(vdc->unavailable_words>=0x1000u);
                     if (!getenv("THERON_TEST_POWER_SELECT")) {
+                        uint8_t counter_before,tile_before,counter_after,tile_after;
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2926,&counter_before));
+                        assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2e20,&tile_before));
                         p->scene_cold_bootstrap.bytes[1234]^=1u;
                         assert(!theron_v1_native_boot_bridge_open_power(&machine,p));
                         assert(!owner->handed_off);
@@ -283,6 +315,11 @@ int main(int argc,char **argv)
                         assert(bridge);
                         TheronV1NativeColdStage2 *out=theron_v1_native_boot_bridge_stage(bridge);
                         assert(owner->handed_off && out->runtime.host.cpu.pc==0x4002);
+                        assert(out->runtime.host.bus.validity==&owner->validity);
+                        assert(theron_v1_scene_cold_bus_read(&out->runtime.host.bus,0x2926,&counter_after) &&
+                            counter_after==counter_before);
+                        assert(theron_v1_scene_cold_bus_read(&out->runtime.host.bus,0x2e20,&tile_after) &&
+                            tile_after==tile_before);
                         assert(out->runtime.line.master.elapsed_master==drive.now);
                         assert(theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
                         bool frame=false;

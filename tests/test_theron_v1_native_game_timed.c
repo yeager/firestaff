@@ -1,3 +1,5 @@
+#include "theron_v1_startup_slot.h"
+#include "theron_v1_startup_cf3a.h"
 #include "theron_v1_native_game_command.h"
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_system_irq1_dispatch.h"
@@ -196,6 +198,834 @@ static void check_jp_db_callers(TheronV1SceneColdMappedBus *bus,
     }
 }
 
+/* Project a particular original dungeon's CD bank for the timed far-call
+ * test. The CPU/frame below is a controlled caller fixture, not a save. */
+static void far_project(TheronV1SceneColdMappedBus *bus,const uint8_t *track,
+    size_t n,bool jp,bool iso,unsigned dungeon,unsigned bank,uint16_t pc,
+    size_t length,unsigned page)
+{
+    uint8_t saved=bus->mpr[page];
+    bus->mpr[page]=(uint8_t)bank;
+    size_t user=(jp?0x81800u:0x82000u)+dungeon*128u*2048u+
+        (bank-0x68u)*8192u+(pc&8191u);
+    for(size_t i=0;i<length;i++) {
+        size_t u=user+i;
+        size_t raw=iso?u-(jp?224u:225u)*2048u:u/2048u*2352u+16u+u%2048u;
+        assert(raw<n);
+        assert(theron_v1_scene_cold_bus_write(bus,
+            (uint16_t)(page*8192u+(pc&8191u)+i),track[raw]));
+    }
+    bus->mpr[page]=saved;
+}
+typedef struct { unsigned samples; bool irq; } FarIrqProbe;
+static bool far_irq_probe(void *context,uint8_t p,TheronV1CpuIrqSample *sample)
+{
+    FarIrqProbe *probe=context;
+    ++probe->samples;
+    *sample=(TheronV1CpuIrqSample){p,probe->irq?1u:0u,probe->irq?1u:0u};
+    return true;
+}
+static void far_mix(TheronV1AdpcmSchedule *audio)
+{
+    int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+    while(audio->pending) assert(theron_v1_adpcm_schedule_mix(audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+}
+static void far_near_frame(TheronV1ColdStage2Timed *timed)
+{
+    TheronV1HostLineClock *line=timed->audio->line;
+    unsigned limit=(*line->vce_control&4u)?263u:262u;
+    unsigned count=0;
+    while(line->display->scan.line!=limit-1u) {
+        assert(++count<=limit);
+        uint64_t used=0, ticks=THERON_MASTER_TICKS_PER_LINE-line->master.phase;
+        TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+            timed->audio,ticks,1,&used);
+        assert(used==ticks);
+        if(r==THERON_V1_CLOCK_BRIDGE_FRAME)
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        else assert(r==THERON_V1_CLOCK_BRIDGE_ADVANCED);
+        far_mix(timed->audio->audio);
+    }
+    uint64_t used=0, ticks=1355u-line->master.phase;
+    assert(theron_v1_host_audio_clock_advance(timed->audio,ticks,1,&used)==
+        THERON_V1_CLOCK_BRIDGE_ADVANCED && used==ticks);
+    far_mix(timed->audio->audio);
+}
+static void check_loaded_far_timed(TheronV1ColdStage2Timed *timed,
+    TheronV1SceneColdHost *host,const uint8_t *track,size_t n,bool jp,bool iso)
+{
+    TheronV1SceneColdMappedBus *bus=&host->bus;
+    for(unsigned variant=0;variant<2;variant++) for(unsigned which=0;which<2;which++)
+    for(unsigned waitcase=0;waitcase<(which?2u:1u);waitcase++)
+    for(unsigned tablezero=0;tablezero<(waitcase?2u:1u);tablezero++) {
+        unsigned dungeon=variant?(jp?6u:2u):0u;
+        far_project(bus,track,n,jp,iso,dungeon,0x68,0x4200,0x430,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x6a,jp?0xcbbau:0xcbcdu,128,6);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,0x4036,1,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x4529:0x4526):0x452c,12,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x5d53:0x5d50):0x5d52,6,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x6a,jp?0xd9fb:0xda0e,44,6);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x5b9a:0x5b97):0x5b99,12,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x5ba6:0x5ba3):0x5ba5,7,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x4e2f:0x4e2c):0x4e31,90,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x48ab:0x48a8):0x48ae,8,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x70,jp?0xb920:0xb9a3,38,5);
+        far_project(bus,track,n,jp,iso,dungeon,0x70,jp?0xb985:0xba08,12,5);
+        far_project(bus,track,n,jp,iso,dungeon,0x70,jp?0xb8c3:0xb946,28,5);
+        far_project(bus,track,n,jp,iso,dungeon,0x70,jp?0xb8df:0xb962,65,5);
+        far_project(bus,track,n,jp,iso,dungeon,0x70,jp?0xb946:0xb9c9,2,5);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x4845:0x4842):0x4848,256,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x5984:0x5981):0x5983,34,2);
+        far_project(bus,track,n,jp,iso,dungeon,0x6d,0xcf02,48,6);
+        far_project(bus,track,n,jp,iso,dungeon,0x6b,jp?0xcde0:0xcdee,55,6);
+        far_project(bus,track,n,jp,iso,dungeon,0x6b,jp?0xcc77:0xcc85,40,6);
+        far_project(bus,track,n,jp,iso,dungeon,0x68,
+            jp?(variant?0x453d:0x453a):0x4540,62,2);
+        bus->mpr[0]=0xff; bus->mpr[1]=0xf8; bus->mpr[2]=0x68;
+        bus->mpr[3]=0x69; bus->mpr[6]=0x6a; bus->mpr[7]=0;
+        assert(theron_v1_scene_cold_bus_write(bus,0x2000,0x68));
+        assert(theron_v1_scene_cold_bus_write(bus,0x4036,jp?0x4a:0x50));
+        const uint8_t outer[]={jp?0x77:0x7d,0x45,jp?(variant?0x24:0x21):0x27,
+            0x46,0x69,jp?0x04:0x07,0x42,0x3f,0x40};
+        for(unsigned j=0;j<sizeof outer;j++)
+            assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(0x21f7u+j),outer[j]));
+        host->cpu=(TheronV1ColdCpu){.pc=(uint16_t)((jp?0xcc09u:0xcc1cu)+7u*which),
+            .sp=0xf6,.p=0,.a=0x5a,.x=0x34,.y=0x21};
+        TheronV1NativeGameTimed game;
+        FarIrqProbe probe={.irq=true};
+        assert(theron_v1_native_game_timed_bind(&game,timed,far_irq_probe,&probe,0));
+        far_near_frame(timed);
+        uint64_t start=timed->audio->line->master.elapsed_master;
+        TheronV1ColdCpu original=host->cpu;
+        uint16_t vector=0;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==
+            THERON_NATIVE_GAME_TIMED_IRQ_OTHER && vector==0xfff6);
+        assert(!memcmp(&host->cpu,&original,sizeof original) &&
+            timed->audio->line->master.elapsed_master==start && !game.loaded_far.active);
+        probe.irq=false;
+        /* Insufficient line budget must reject before the JSR or stack writes. */
+        TheronV1NativeGameTimed rejected=game;
+        assert(theron_v1_native_game_timed_step(&rejected,THERON_CPU_CLOCK_HIGH,0,&vector)==
+            THERON_NATIVE_GAME_TIMED_FAILED);
+        assert(!memcmp(&host->cpu,&original,sizeof original) &&
+            timed->audio->line->master.elapsed_master==start && !rejected.loaded_far.active);
+        unsigned samples=probe.samples;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==
+            THERON_NATIVE_GAME_TIMED_FRAME);
+        uint16_t wrapper=jp?(variant?0x45e0u:0x45ddu):0x45e3u;
+        assert(host->cpu.pc==wrapper && host->cpu.sp==0xf4 &&
+            game.loaded_far.active && timed->pending_master>0 && probe.samples==samples+1);
+        assert(theron_v1_cold_stage2_timed_next_frame(timed));
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==
+            THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==wrapper && !timed->pending_master &&
+            timed->audio->line->master.elapsed_master==start+21 &&
+            probe.samples==samples+1);
+        far_mix(timed->audio->audio);
+        unsigned cycles=7;
+        for(unsigned steps=0;game.loaded_far.active && steps<100;steps++) {
+            uint16_t canonical=(uint16_t)(host->cpu.pc-wrapper+(jp?0x45ddu:0x45e3u));
+            unsigned c=theron_v1_startup_far_entry_cycles_p(canonical,jp,host->cpu.p);
+            assert(c); cycles+=c;
+            TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+                &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+            far_mix(timed->audio->audio);
+        }
+        assert(!game.loaded_far.active && host->cpu.sp==0xf1);
+        assert(host->cpu.pc==(which?(jp?0xcde0u:0xcdeeu):0xcf02u));
+        assert(bus->mpr[6]==(which?0x6bu:0x6du));
+        assert(timed->audio->line->master.elapsed_master==start+cycles*3u);
+        /* The first callee enters its original helper. The second callee
+         * follows the authentic zero-slot branch back through the wrapper. */
+        assert(game.loaded_callee==(which?2u:1u));
+        if(!which) {
+            uint8_t saved;
+            assert(theron_v1_scene_cold_bus_read(bus,0x21f9,&saved));
+            assert(theron_v1_scene_cold_bus_write(bus,0x21f9,(uint8_t)(saved^1u)));
+            TheronV1NativeGameTimed rejected=game;
+            assert(theron_v1_native_game_timed_step(&rejected,THERON_CPU_CLOCK_HIGH,8,&vector)==
+                THERON_NATIVE_GAME_TIMED_FAILED);
+            assert(theron_v1_scene_cold_bus_write(bus,0x21f9,saved));
+            TheronV1NativeGameTimedResult cr=theron_v1_native_game_timed_step(
+                &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            if(cr!=THERON_NATIVE_GAME_TIMED_STEP)
+                fprintf(stderr,"first fail jp=%d variant=%u pc=%04x sp=%02x result=%d\n",
+                    jp,variant,host->cpu.pc,host->cpu.sp,cr);
+            assert(cr==THERON_NATIVE_GAME_TIMED_STEP);
+            assert(host->cpu.pc==(jp?(variant?0x453d:0x453a):0x4540) && host->cpu.sp==0xef);
+        } else if(waitcase) {
+            assert(theron_v1_scene_cold_bus_write(bus,jp?0x2e1c:0x2e1d,1));
+            assert(theron_v1_scene_cold_bus_write(bus,0x2922,0));
+            assert(theron_v1_scene_cold_bus_write(bus,0x2925,0));
+            assert(theron_v1_scene_cold_bus_write(bus,0x28b7,0x37));
+            uint64_t before=timed->audio->line->master.elapsed_master;
+            static const unsigned clocks[]={5,2,7,7,7};
+            for(unsigned k=0;k<5;k++) {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+            }
+            unsigned sum=0; for(unsigned k=0;k<5;k++) sum+=clocks[k];
+            uint16_t wait=jp?(variant?0x4529:0x4526):0x452c;
+            assert(host->cpu.pc==wait && host->cpu.sp==0xef);
+            assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+            /* PHP, CLI, LDA, CMP, BEQ. The unchanged value loops. */
+            static const unsigned wc[]={3,2,5,5,4,5,2,4,7};
+            before=timed->audio->line->master.elapsed_master;
+            sum=0;
+            for(unsigned k=0;k<9;k++) {
+                if(k==5) {
+                    assert(host->cpu.pc==wait+5u);
+                    assert(theron_v1_scene_cold_bus_write(bus,0x28b7,0x38));
+                }
+                if(k==2) {
+                    TheronV1ColdCpu interrupted=host->cpu;
+                    uint64_t clock=timed->audio->line->master.elapsed_master;
+                    probe.irq=true;
+                    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                        ==THERON_NATIVE_GAME_TIMED_IRQ_OTHER && vector==0xfff6u);
+                    assert(!memcmp(&interrupted,&host->cpu,sizeof interrupted) &&
+                        timed->audio->line->master.elapsed_master==clock);
+                    probe.irq=false;
+                    uint8_t saved;
+                    assert(theron_v1_scene_cold_bus_read(bus,0x21f0,&saved));
+                    assert(theron_v1_scene_cold_bus_write(bus,0x21f0,(uint8_t)(saved^1u)));
+                    TheronV1NativeGameTimed rejected=game;
+                    assert(theron_v1_native_game_timed_step(&rejected,THERON_CPU_CLOCK_HIGH,8,&vector)
+                        ==THERON_NATIVE_GAME_TIMED_FAILED);
+                    assert(theron_v1_scene_cold_bus_write(bus,0x21f0,saved));
+                }
+                TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(rr!=THERON_NATIVE_GAME_TIMED_STEP)
+                    fprintf(stderr,"wait fail jp=%d v=%u k=%u pc=%04x sp=%02x p=%02x rr=%d\n",
+                        jp,variant,k,host->cpu.pc,host->cpu.sp,host->cpu.p,rr);
+                assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                sum+=wc[k]; far_mix(timed->audio->audio);
+            }
+            assert(host->cpu.pc==(jp?0xcdeeu:0xcdfcu) && host->cpu.sp==0xf1);
+            assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+            assert(theron_v1_scene_cold_bus_write(bus,jp?0x296f:0x2970,0));
+            /* Resume $CDEE/$CDFC, including the $5BA3/$5BA5 child. */
+            for(unsigned k=0;k<9;k++) {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+            }
+            assert(host->cpu.pc==(jp?(variant?0x5d53:0x5d50):0x5d52) &&
+                host->cpu.sp==0xef && bus->mpr[6]==0x6b);
+            /* The far callee must reject a damaged enclosing frame. */
+            uint8_t saved;
+            assert(theron_v1_scene_cold_bus_read(bus,0x21f2,&saved));
+            assert(theron_v1_scene_cold_bus_write(bus,0x21f2,(uint8_t)(saved^1u)));
+            TheronV1NativeGameTimed rejected=game;
+            assert(theron_v1_native_game_timed_step(&rejected,THERON_CPU_CLOCK_HIGH,8,&vector)
+                ==THERON_NATIVE_GAME_TIMED_FAILED);
+            assert(theron_v1_scene_cold_bus_write(bus,0x21f2,saved));
+            before=timed->audio->line->master.elapsed_master;
+            sum=0;
+            for(unsigned k=0;game.loaded_callee!=6u && k<100u;k++) {
+                unsigned n=game.loaded_callee==2u?7u:
+                    theron_v1_startup_far_entry_cycles_p((uint16_t)(host->cpu.pc-wrapper+
+                        (jp?0x45ddu:0x45e3u)),jp,host->cpu.p);
+                assert(n); sum+=n;
+                TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(rr!=THERON_NATIVE_GAME_TIMED_STEP)
+                    fprintf(stderr,"5d fail jp=%d v=%u k=%u pc=%04x sp=%02x phase=%u result=%d\n",
+                        jp,variant,k,host->cpu.pc,host->cpu.sp,game.loaded_callee,rr);
+                assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+            }
+            assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+            assert(game.loaded_callee==6u && host->cpu.pc==(jp?0xd9fbu:0xda0eu) &&
+                bus->mpr[6]==0x6a);
+            assert(theron_v1_scene_cold_bus_write(bus,0x20d6,variant?254u:0u));
+            before=timed->audio->line->master.elapsed_master;
+            uint8_t original_a=host->cpu.a, original_y=host->cpu.y;
+            static const unsigned helper_clocks[]={7,4,4,4,2,2,4,4,2,4,2,3,2,3,
+                4,3,4,3,2,7,5,2,4,4,2,2,5,5,5};
+            uint16_t helper=jp?(variant?0x453du:0x453au):0x4540u;
+            sum=0;
+            for(unsigned k=0;k<sizeof helper_clocks/sizeof helper_clocks[0];k++) {
+                if(k==1u || host->cpu.pc==helper+27u) {
+                    uint16_t address=k==1u?0x21edu:0x21e7u;
+                    uint8_t saved;
+                    assert(theron_v1_scene_cold_bus_read(bus,address,&saved));
+                    assert(theron_v1_scene_cold_bus_write(bus,address,(uint8_t)(saved^1u)));
+                    TheronV1NativeGameTimed rejected=game;
+                    assert(theron_v1_native_game_timed_step(&rejected,THERON_CPU_CLOCK_HIGH,8,&vector)
+                        ==THERON_NATIVE_GAME_TIMED_FAILED);
+                    assert(theron_v1_scene_cold_bus_write(bus,address,saved));
+                }
+                TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(rr!=THERON_NATIVE_GAME_TIMED_STEP)
+                    fprintf(stderr,"helper fail jp=%d v=%u k=%u pc=%04x sp=%02x result=%d\n",
+                        jp,variant,k,host->cpu.pc,host->cpu.sp,rr);
+                assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                sum+=helper_clocks[k]; far_mix(timed->audio->audio);
+            }
+            assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+            uint8_t saved_a,saved_y,descriptor,length;
+            assert(theron_v1_scene_cold_bus_read(bus,0x20d8,&saved_a) && saved_a==original_a);
+            assert(theron_v1_scene_cold_bus_read(bus,0x20d9,&saved_y) && saved_y==original_y);
+            assert(theron_v1_scene_cold_bus_read(bus,0x20d4,&descriptor) &&
+                descriptor==(uint8_t)((jp?0xfdu:0x10u)+1u));
+            assert(theron_v1_scene_cold_bus_read(bus,helper+0x35u,&length) && length==(variant?1u:2u));
+            assert(theron_v1_scene_cold_bus_read(bus,helper+0x37u,&length) && length==3u);
+            assert(theron_v1_scene_cold_bus_read(bus,variant?0x2301u:0x2303u,&length) && length==3u);
+            assert(host->cpu.pc==helper+50u);
+            /* Seed the controlled transfer source with the authentic target's
+             * first three bytes, in reverse address order. */
+            uint16_t target=jp?0xd9fbu:0xda0eu;
+            uint8_t expected[3];
+            for(unsigned k=0;k<3;k++) {
+                assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(target+k),&expected[k]));
+                assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(0x20bbu-k),expected[k]));
+            }
+            far_near_frame(timed);
+            before=timed->audio->line->master.elapsed_master;
+            TheronV1NativeGameTimedResult tr=theron_v1_native_game_timed_step(
+                &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+            assert(tr==THERON_NATIVE_GAME_TIMED_FRAME && game.scene_tii.active);
+            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+            unsigned samples_before=probe.samples;
+            probe.irq=true;
+            uint8_t operand;
+            assert(theron_v1_scene_cold_bus_read(bus,helper+0x35u,&operand));
+            assert(theron_v1_scene_cold_bus_write(bus,helper+0x35u,(uint8_t)(operand^1u)));
+            TheronV1NativeGameTimed tdd_rejected=game;
+            assert(theron_v1_native_game_timed_step(&tdd_rejected,THERON_CPU_CLOCK_HIGH,8,&vector)
+                ==THERON_NATIVE_GAME_TIMED_FAILED);
+            assert(theron_v1_scene_cold_bus_write(bus,helper+0x35u,operand));
+            for(unsigned k=0;game.scene_tii.active && k<10;k++) {
+                tr=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                assert(tr==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+            }
+            probe.irq=false;
+            assert(!game.scene_tii.active && probe.samples==samples_before);
+            assert(host->cpu.pc==helper+57u &&
+                timed->audio->line->master.elapsed_master==before+(17u+6u*3u)*3u);
+            for(unsigned k=0;k<3;k++)
+                assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)((variant?0x2301u:0x2302u)-k),&length) &&
+                    length==expected[k]);
+            for(unsigned k=0;k<3;k++) {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+            }
+            assert(host->cpu.pc==target+4u && host->cpu.a==original_a &&
+                host->cpu.y==original_y);
+            /* Exercise both outcomes of the child comparison and the
+             * subsequent table branch with controlled RAM inputs. */
+            assert(theron_v1_scene_cold_bus_write(bus,
+                (uint16_t)((jp?0x296fu:0x2970u)+host->cpu.x),0x10));
+            assert(theron_v1_scene_cold_bus_write(bus,0x20db,
+                (uint8_t)(host->cpu.x+(variant?2u:1u))));
+            assert(theron_v1_scene_cold_bus_write(bus,
+                (uint16_t)((jp?0x2977u:0x2978u)+host->cpu.x),tablezero?0u:1u));
+            assert(theron_v1_scene_cold_bus_write(bus,
+                (uint16_t)((jp?0x297bu:0x297cu)+host->cpu.x),0));
+            before=timed->audio->line->master.elapsed_master;
+            static const unsigned tail_clocks[]={4,5,4,4,4,7,2,2,2,4};
+            uint16_t child=jp?(variant?0x5b9au:0x5b97u):0x5b99u;
+            sum=0;
+            for(unsigned k=0;k<11;k++) {
+                if(k==0u || k==6u) {
+                    uint16_t address=k==0u?0x21e9u:0x21e7u;
+                    uint8_t saved;
+                    assert(theron_v1_scene_cold_bus_read(bus,address,&saved));
+                    assert(theron_v1_scene_cold_bus_write(bus,address,(uint8_t)(saved^1u)));
+                    TheronV1NativeGameTimed damaged=game;
+                    assert(theron_v1_native_game_timed_step(&damaged,THERON_CPU_CLOCK_HIGH,8,&vector)
+                        ==THERON_NATIVE_GAME_TIMED_FAILED);
+                    assert(theron_v1_scene_cold_bus_write(bus,address,saved));
+                }
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                sum+=k==10u?(variant?4u:2u):tail_clocks[k];
+                far_mix(timed->audio->audio);
+            }
+            assert(host->cpu.pc==child+(variant?10u:7u));
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                ==THERON_NATIVE_GAME_TIMED_STEP);
+            sum+=2; far_mix(timed->audio->audio);
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                ==THERON_NATIVE_GAME_TIMED_STEP);
+            sum+=7; far_mix(timed->audio->audio);
+            for(unsigned k=0;k<8;k++) {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                static const unsigned more[]={4,4,2,2,4,5,5,2};
+                sum+=(k==7u && tablezero)?4u:more[k]; far_mix(timed->audio->audio);
+            }
+            if(!tablezero) {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                sum+=2; far_mix(timed->audio->audio);
+            }
+            assert(host->cpu.pc==(uint16_t)(target+(tablezero?73u:39u)));
+            assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+            if(tablezero) {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_UNSUPPORTED);
+            } else {
+                before=timed->audio->line->master.elapsed_master;
+                sum=0;
+                for(unsigned k=0;game.loaded_callee!=8u && k<100u;k++) {
+                    unsigned n=game.loaded_callee==6u?7u:
+                        theron_v1_startup_far_entry_cycles_p((uint16_t)(host->cpu.pc-wrapper+
+                            (jp?0x45ddu:0x45e3u)),jp,host->cpu.p);
+                    assert(n); sum+=n;
+                    TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                        &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr!=THERON_NATIVE_GAME_TIMED_STEP)
+                        fprintf(stderr,"next far fail jp=%d v=%u k=%u pc=%04x phase=%u result=%d\n",
+                            jp,variant,k,host->cpu.pc,game.loaded_callee,rr);
+                    assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    far_mix(timed->audio->audio);
+                }
+                assert(game.loaded_callee==8u && bus->mpr[6]==0x6a &&
+                    host->cpu.pc==(jp?(variant?0x4e2fu:0x4e2cu):0x4e31u));
+                assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                uint8_t saved;
+                assert(theron_v1_scene_cold_bus_read(bus,0x21e4,&saved));
+                assert(theron_v1_scene_cold_bus_write(bus,0x21e4,(uint8_t)(saved^1u)));
+                TheronV1NativeGameTimed rejected=game;
+                assert(theron_v1_native_game_timed_step(&rejected,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_FAILED);
+                assert(theron_v1_scene_cold_bus_write(bus,0x21e4,saved));
+                static const unsigned clocks[]={4,4,2,2,2,4,2,7,3,3,2,4,5,4,4,7};
+                uint16_t base=jp?(variant?0x4e2fu:0x4e2cu):0x4e31u;
+                uint16_t mapper=jp?(variant?0x4508u:0x4505u):0x450bu;
+                before=timed->audio->line->master.elapsed_master;
+                sum=0;
+                for(unsigned k=0;k<sizeof clocks/sizeof clocks[0];k++) {
+                    if(k==8u) {
+                        assert(host->cpu.pc==mapper && host->cpu.sp==0xe1);
+                        uint8_t raw;
+                        assert(theron_v1_scene_cold_bus_read(bus,0x21e2,&raw));
+                        assert(theron_v1_scene_cold_bus_write(bus,0x21e2,(uint8_t)(raw^1u)));
+                        TheronV1NativeGameTimed bad=game;
+                        assert(theron_v1_native_game_timed_step(&bad,THERON_CPU_CLOCK_HIGH,8,&vector)
+                            ==THERON_NATIVE_GAME_TIMED_FAILED);
+                        assert(theron_v1_scene_cold_bus_write(bus,0x21e2,raw));
+                    }
+                    TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                        &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr!=THERON_NATIVE_GAME_TIMED_STEP)
+                        fprintf(stderr,"4e fail jp=%d v=%u k=%u pc=%04x sp=%02x result=%d\n",
+                            jp,variant,k,host->cpu.pc,host->cpu.sp,rr);
+                    assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    sum+=clocks[k]; far_mix(timed->audio->audio);
+                }
+                assert(host->cpu.pc==base+15u && host->cpu.sp==0xe3 && bus->mpr[6]==0x69);
+                assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                uint8_t original_y;
+                assert(theron_v1_scene_cold_bus_read(bus,0x208a,&original_y));
+                /* Exercise the distinct original CPY/BNE branches without
+                 * modifying the live timed CPU or executing their callees. */
+                for(unsigned y=0;y<5;y++) {
+                    assert(theron_v1_scene_cold_bus_write(bus,0x208a,(uint8_t)y));
+                    TheronV1ColdCpu probe_cpu=host->cpu;
+                    static const unsigned exits[]={19,33,77,89,114};
+                    static const unsigned steps[]={2,4,6,8,8};
+                    for(unsigned k=0;k<steps[y];k++) {
+                        unsigned clocks_out=0;
+                        assert(theron_v1_startup_loaded_4e2c_step(bus,&probe_cpu,
+                            &clocks_out,jp,jp && variant));
+                        assert(clocks_out>0 && clocks_out<=4);
+                    }
+                    assert(probe_cpu.pc==base+exits[y] && probe_cpu.y==y && probe_cpu.sp==0xe3u);
+                }
+                assert(theron_v1_scene_cold_bus_write(bus,0x208a,original_y));
+                uint8_t op;
+                assert(theron_v1_scene_cold_bus_read(bus,base+17u,&op));
+                assert(theron_v1_scene_cold_bus_write(bus,base+17u,(uint8_t)(op^1u)));
+                TheronV1ColdCpu probe_cpu=host->cpu;
+                unsigned clocks_out=0;
+                assert(!theron_v1_startup_loaded_4e2c_step(bus,&probe_cpu,&clocks_out,jp,jp && variant));
+                assert(theron_v1_scene_cold_bus_write(bus,base+17u,op));
+                static const unsigned dispatch_clocks[]={4,4,2,2,7,2,7,3,3,2,4,5,4,4,7,4};
+                before=timed->audio->line->master.elapsed_master; sum=0;
+                for(unsigned k=0;k<sizeof dispatch_clocks/sizeof dispatch_clocks[0];k++) {
+                    if(k==4u) assert(host->cpu.pc==base+33u && host->cpu.y==1u);
+                    TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                        &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr!=THERON_NATIVE_GAME_TIMED_STEP)
+                        fprintf(stderr,"dispatch fail jp=%d v=%u k=%u pc=%04x sp=%02x result=%d\n",
+                            jp,variant,k,host->cpu.pc,host->cpu.sp,rr);
+                    assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    sum+=dispatch_clocks[k]; far_mix(timed->audio->audio);
+                }
+                assert(host->cpu.pc==(jp?0xb920u:0xb9a3u) && host->cpu.sp==0xe1u && bus->mpr[5]==0x70u);
+                assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                TheronV1ColdCpu at_transfer=host->cpu;
+                uint64_t at_clock=timed->audio->line->master.elapsed_master;
+                probe.irq=true;
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_IRQ_OTHER && vector==0xfff6u);
+                assert(!memcmp(&at_transfer,&host->cpu,sizeof at_transfer) &&
+                    !game.scene_tii.active && timed->audio->line->master.elapsed_master==at_clock);
+                probe.irq=false;
+                uint8_t bytes[21];
+                for(unsigned j=0;j<21;j++)
+                    assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x20a7u+j),&bytes[j]));
+                uint8_t framebyte;
+                assert(theron_v1_scene_cold_bus_read(bus,0x21e2,&framebyte));
+                assert(theron_v1_scene_cold_bus_write(bus,0x21e2,(uint8_t)(framebyte^1u)));
+                TheronV1NativeGameTimed bad=game;
+                assert(theron_v1_native_game_timed_step(&bad,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_FAILED);
+                assert(theron_v1_scene_cold_bus_write(bus,0x21e2,framebyte));
+                before=timed->audio->line->master.elapsed_master;
+                for(unsigned k=0;host->cpu.pc!=(jp?0xb927u:0xb9aau) && k<100;k++) {
+                    TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                        &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr==THERON_NATIVE_GAME_TIMED_FRAME)
+                        assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                    else {
+                        if(rr!=THERON_NATIVE_GAME_TIMED_STEP) fprintf(stderr,
+                            "b920 fail jp=%d v=%u k=%u pc=%04x sp=%02x active=%d phase=%u result=%d\n",
+                            jp,variant,k,host->cpu.pc,host->cpu.sp,game.scene_tii.active,game.scene_tii.phase,rr);
+                        assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    }
+                    far_mix(timed->audio->audio);
+                }
+                assert(host->cpu.pc==(jp?0xb927u:0xb9aau) && !game.scene_tii.active &&
+                    host->cpu.sp==0xe1u && bus->mpr[6]==0x69u);
+                assert(timed->audio->line->master.elapsed_master==before+143u*3u);
+                for(unsigned j=0;j<21;j++) {
+                    uint8_t v=0;
+                    assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)((jp?0x2f2cu:0x2f09u)+j),&v) && v==bytes[j]);
+                }
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+                assert(host->cpu.pc==(jp?(variant?0x5984u:0x5981u):0x5983u) && host->cpu.sp==0xdfu);
+                assert(timed->audio->line->master.elapsed_master==before+150u*3u);
+                uint8_t returnbyte;
+                assert(theron_v1_scene_cold_bus_read(bus,0x21e0,&returnbyte));
+                assert(theron_v1_scene_cold_bus_write(bus,0x21e0,(uint8_t)(returnbyte^1u)));
+                TheronV1NativeGameTimed corrupt=game;
+                assert(theron_v1_native_game_timed_step(&corrupt,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_FAILED);
+                assert(theron_v1_scene_cold_bus_write(bus,0x21e0,returnbyte));
+                static const unsigned inline_clocks[]={4,4,2,4,4,4,4,4,4,4,4,4,3,3,2,7,2,2,7,2,7};
+                before=timed->audio->line->master.elapsed_master; sum=0;
+                for(unsigned k=0;k<sizeof inline_clocks/sizeof inline_clocks[0];k++) {
+                    TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                        &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr!=THERON_NATIVE_GAME_TIMED_STEP) fprintf(stderr,
+                        "5981 fail jp=%d v=%u k=%u pc=%04x sp=%02x result=%d\n",
+                        jp,variant,k,host->cpu.pc,host->cpu.sp,rr);
+                    assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    sum+=inline_clocks[k]; far_mix(timed->audio->audio);
+                }
+                assert(host->cpu.pc==(jp?0xb92au:0xb9adu) && host->cpu.sp==0xe1u);
+                assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                /* Corrupt a source opcode, then restore it before the live
+                 * authentic descriptor path. */
+                uint16_t branch=(uint16_t)(jp?0xb937u:0xb9bau);
+                uint8_t opcode;
+                assert(theron_v1_scene_cold_bus_read(bus,branch,&opcode) && opcode==0xf0u);
+                assert(theron_v1_scene_cold_bus_write(bus,branch,(uint8_t)(opcode^1u)));
+                TheronV1NativeGameTimed damaged=game;
+                assert(theron_v1_native_game_timed_step(&damaged,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_FAILED);
+                assert(theron_v1_scene_cold_bus_write(bus,branch,opcode));
+                static const unsigned body_clocks[]={4,4,2,7,4,2,7,2,4,2,7,2,4,2,7};
+                before=timed->audio->line->master.elapsed_master; sum=0;
+                for(unsigned k=0;k<sizeof body_clocks/sizeof body_clocks[0];k++) {
+                    TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                        &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr!=THERON_NATIVE_GAME_TIMED_STEP) fprintf(stderr,
+                        "body fail jp=%d v=%u k=%u pc=%04x sp=%02x result=%d\n",
+                        jp,variant,k,host->cpu.pc,host->cpu.sp,rr);
+                    assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    sum+=body_clocks[k]; far_mix(timed->audio->audio);
+                }
+                assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                assert(host->cpu.pc==(jp?0xb8c3u:0xb946u) && host->cpu.sp==0xdfu);
+                uint8_t slot,tablebyte;
+                uint16_t child=jp?0xb8c3u:0xb946u;
+                uint16_t table=jp?(variant?0x4845u:0x4842u):0x4848u;
+                assert(theron_v1_scene_cold_bus_read(bus,child,&opcode) && opcode==0xa5);
+                assert(theron_v1_scene_cold_bus_write(bus,child,(uint8_t)(opcode^1u)));
+                damaged=game;
+                assert(theron_v1_native_game_timed_step(&damaged,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_FAILED);
+                assert(theron_v1_scene_cold_bus_write(bus,child,opcode));
+                assert(theron_v1_scene_cold_bus_read(bus,0x21e0,&opcode));
+                assert(theron_v1_scene_cold_bus_write(bus,0x21e0,(uint8_t)(opcode^1u)));
+                damaged=game;
+                assert(theron_v1_native_game_timed_step(&damaged,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_FAILED);
+                assert(theron_v1_scene_cold_bus_write(bus,0x21e0,opcode));
+                assert(theron_v1_scene_cold_bus_read(bus,0x2007,&slot));
+                uint8_t index=(uint8_t)(slot<<3), acc=0, bits=0;
+                assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(table+index),&tablebyte));
+                acc=tablebyte;
+                for(unsigned j=0;j<4;j++) {
+                    unsigned carry=acc>>7; acc<<=1;
+                    bits=(uint8_t)((bits<<1)|carry);
+                }
+                static const unsigned rect_clocks[]={4,2,2,2,4,2,5,4,2,6,2,6,2,6,2,6,4,7};
+                before=timed->audio->line->master.elapsed_master; sum=0;
+                for(unsigned k=0;k<sizeof rect_clocks/sizeof rect_clocks[0];k++) {
+                    TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                        &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr!=THERON_NATIVE_GAME_TIMED_STEP) fprintf(stderr,
+                        "rect fail jp=%d v=%u k=%u pc=%04x sp=%02x result=%d\n",
+                        jp,variant,k,host->cpu.pc,host->cpu.sp,rr);
+                    assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    sum+=rect_clocks[k]; far_mix(timed->audio->audio);
+                }
+                assert(host->cpu.pc==(jp?0xb946u:0xb9c9u) && host->cpu.sp==0xe1u);
+                assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                assert(theron_v1_scene_cold_bus_read(bus,0x20b2,&opcode) && opcode==acc);
+                assert(theron_v1_scene_cold_bus_read(bus,0x20b3,&opcode) && opcode==bits);
+                static const unsigned row_clocks[]={8,4,5,4,5,4,4,2,2,2,2,2,8};
+                uint8_t rowcount;
+                assert(theron_v1_scene_cold_bus_read(bus,0x20ba,&rowcount));
+                bool empty_row=(rowcount>>3)==0u;
+                before=timed->audio->line->master.elapsed_master; sum=0;
+                for(unsigned k=0;k<(empty_row?12u:13u);k++) {
+                    if(k==1u) {
+                        uint8_t raw;
+                        assert(theron_v1_scene_cold_bus_read(bus,0x21e0,&raw));
+                        assert(theron_v1_scene_cold_bus_write(bus,0x21e0,(uint8_t)(raw^1u)));
+                        damaged=game;
+                        assert(theron_v1_native_game_timed_step(&damaged,THERON_CPU_CLOCK_HIGH,8,&vector)
+                            ==THERON_NATIVE_GAME_TIMED_FAILED);
+                        assert(theron_v1_scene_cold_bus_write(bus,0x21e0,raw));
+                    }
+                    TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                        &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr!=THERON_NATIVE_GAME_TIMED_STEP) fprintf(stderr,
+                        "row fail jp=%d v=%u k=%u pc=%04x sp=%02x result=%d\n",
+                        jp,variant,k,host->cpu.pc,host->cpu.sp,rr);
+                    assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    sum+=(empty_row && k==11u)?4u:row_clocks[k]; far_mix(timed->audio->audio);
+                }
+                assert(host->cpu.pc==(empty_row?(jp?0xb8f8u:0xb97bu):(jp?0xb8a9u:0xb92cu)) &&
+                    host->cpu.sp==(empty_row?0xdfu:0xddu));
+                assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                if(empty_row) {
+                    uint8_t src[2], op;
+                    for(unsigned k=0;k<2;k++)
+                        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x20aau+k),&src[k]));
+                    uint16_t at=jp?0xb8f8u:0xb97bu;
+                    assert(theron_v1_scene_cold_bus_read(bus,at,&op) && op==0x73u);
+                    assert(theron_v1_scene_cold_bus_write(bus,at,(uint8_t)(op^1u)));
+                    damaged=game;
+                    assert(theron_v1_native_game_timed_step(&damaged,THERON_CPU_CLOCK_HIGH,8,&vector)
+                        ==THERON_NATIVE_GAME_TIMED_FAILED);
+                    assert(theron_v1_scene_cold_bus_write(bus,at,op));
+                    before=timed->audio->line->master.elapsed_master;
+                    for(unsigned k=0;host->cpu.pc==at && k<12;k++) {
+                        TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                        if(rr==THERON_NATIVE_GAME_TIMED_FRAME)
+                            assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                        else assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                        far_mix(timed->audio->audio);
+                    }
+                    assert(host->cpu.pc==at+7u && host->cpu.sp==0xdfu && !game.scene_tii.active);
+                    assert(timed->audio->line->master.elapsed_master==before+29u*3u);
+                    for(unsigned k=0;k<2;k++) {
+                        uint8_t value;
+                        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x20b4u+k),&value) &&
+                            value==src[k]);
+                    }
+                    uint8_t vertical;
+                    assert(theron_v1_scene_cold_bus_read(bus,0x20bb,&vertical));
+                    bool skip=vertical<8u;
+                    static const unsigned clocks[]={4,2,2,2,2,2,8};
+                    before=timed->audio->line->master.elapsed_master; sum=0;
+                    for(unsigned k=0;k<(skip?6u:7u);k++) {
+                        TheronV1NativeGameTimedResult rr=theron_v1_native_game_timed_step(
+                            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                        assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                        sum+=(skip && k==5u)?4u:clocks[k]; far_mix(timed->audio->audio);
+                    }
+                    assert(host->cpu.pc==(skip?(jp?0xb913u:0xb996u):(jp?0xb8b7u:0xb93au)));
+                    assert(host->cpu.sp==(skip?0xdfu:0xddu));
+                    assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                    if(skip) {
+                        uint8_t x,y,value;
+                        assert(theron_v1_scene_cold_bus_read(bus,0x20ba,&x));
+                        assert(theron_v1_scene_cold_bus_read(bus,0x20bb,&y));
+                        static const unsigned masks[]={4,2,4,4,2,4,7};
+                        before=timed->audio->line->master.elapsed_master; sum=0;
+                        for(unsigned k=0;k<sizeof masks/sizeof masks[0];k++) {
+                            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                                ==THERON_NATIVE_GAME_TIMED_STEP);
+                            sum+=masks[k]; far_mix(timed->audio->audio);
+                        }
+                        assert(host->cpu.pc==(jp?0xb948u:0xb9cbu) && host->cpu.sp==0xe1u);
+                        assert(timed->audio->line->master.elapsed_master==before+sum*3u);
+                        assert(theron_v1_scene_cold_bus_read(bus,0x20ba,&value) && value==(x&7u));
+                        assert(theron_v1_scene_cold_bus_read(bus,0x20bb,&value) && value==(y&7u));
+                    }
+                }
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_UNSUPPORTED);
+            }
+        } else {
+            assert(theron_v1_scene_cold_bus_write(bus,jp?0x2e1c:0x2e1d,0));
+            uint64_t before=timed->audio->line->master.elapsed_master;
+            for(unsigned step=0;step<8;step++) {
+                TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(r!=THERON_NATIVE_GAME_TIMED_STEP && r!=THERON_NATIVE_GAME_TIMED_FRAME)
+                    fprintf(stderr,"callee fail jp=%d v=%u step=%u pc=%04x sp=%02x phase=%u result=%d\n",
+                        jp,variant,step,host->cpu.pc,host->cpu.sp,game.loaded_callee,r);
+                assert(r==THERON_NATIVE_GAME_TIMED_STEP || r==THERON_NATIVE_GAME_TIMED_FRAME);
+                if(r==THERON_NATIVE_GAME_TIMED_FRAME)
+                    assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                if(timed->pending_master) {
+                    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==
+                        THERON_NATIVE_GAME_TIMED_STEP);
+                }
+                far_mix(timed->audio->audio);
+            }
+            assert(game.loaded_callee==4u && host->cpu.sp==0xf6 && bus->mpr[6]==0x6a);
+            assert(host->cpu.pc==(jp?0xcc15:0xcc28));
+            assert(timed->audio->line->master.elapsed_master==before+40u*3u);
+            assert(theron_v1_scene_cold_bus_write(bus,0x20da,1));
+            for(unsigned step=0;step<2;step++) {
+                TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+                    &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                if(r!=THERON_NATIVE_GAME_TIMED_STEP)
+                    fprintf(stderr,"caller fail jp=%d v=%u step=%u pc=%04x sp=%02x p=%02x mpr6=%02x result=%d\n",
+                        jp,variant,step,host->cpu.pc,host->cpu.sp,host->cpu.p,bus->mpr[6],r);
+                assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+            }
+            assert(host->cpu.pc==(jp?0xcc18:0xcc2b));
+            /* The third call must retain the paired caller, mapping and
+             * source bytes. Its target remains a separate ownership boundary. */
+            TheronV1StartupFarSource checked;
+            assert(theron_v1_startup_far_loaded_bind(bus,&host->cpu,jp,&checked));
+            uint8_t saved;
+            assert(theron_v1_scene_cold_bus_read(bus,host->cpu.pc+4u,&saved));
+            assert(theron_v1_scene_cold_bus_write(bus,host->cpu.pc+4u,saved^1u));
+            assert(!theron_v1_startup_far_loaded_bind(bus,&host->cpu,jp,&checked));
+            assert(theron_v1_scene_cold_bus_write(bus,host->cpu.pc+4u,saved));
+            uint64_t third_start=timed->audio->line->master.elapsed_master;
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                ==THERON_NATIVE_GAME_TIMED_STEP);
+            assert(game.loaded_callee==4u && host->cpu.pc==checked.wrapper_pc &&
+                game.loaded_far.active && host->cpu.sp==0xf4u);
+            assert(timed->audio->line->master.elapsed_master==third_start+7u*3u);
+            unsigned third_cycles=7u;
+            do {
+                unsigned n=game.loaded_far.active ?
+                    theron_v1_startup_far_entry_cycles_p((uint16_t)(host->cpu.pc-
+                        checked.wrapper_pc+(jp?0x45ddu:0x45e3u)),jp,host->cpu.p) : 7u;
+                assert(n); third_cycles+=n;
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+            } while(game.loaded_far.active);
+            assert(game.loaded_callee==10u && host->cpu.pc==(jp?0xcc77u:0xcc85u) &&
+                host->cpu.sp==0xf1u && bus->mpr[6]==0x6bu);
+            assert(timed->audio->line->master.elapsed_master==third_start+third_cycles*3u);
+            bool alternate=checked.wrapper_pc==0x45e0u;
+            assert(theron_v1_startup_loaded_slot_frame(bus,jp,alternate));
+            assert(!theron_v1_startup_loaded_slot_frame(bus,jp,!alternate));
+            const uint16_t frame_bytes[]={0x21f2,0x21f5,0x21f7,0x21f9,0x21fb};
+            for(unsigned k=0;k<sizeof frame_bytes/sizeof frame_bytes[0];k++) {
+                uint8_t v;
+                assert(theron_v1_scene_cold_bus_read(bus,frame_bytes[k],&v));
+                assert(theron_v1_scene_cold_bus_write(bus,frame_bytes[k],v^1u));
+                assert(!theron_v1_startup_loaded_slot_frame(bus,jp,alternate));
+                assert(theron_v1_scene_cold_bus_write(bus,frame_bytes[k],v));
+            }
+            uint64_t slot_start=timed->audio->line->master.elapsed_master;
+            assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                ==THERON_NATIVE_GAME_TIMED_STEP);
+            far_mix(timed->audio->audio);
+            assert(host->cpu.pc==(alternate?0x453du:jp?0x453au:0x4540u) && host->cpu.sp==0xefu);
+            assert(timed->audio->line->master.elapsed_master==slot_start+7u*3u);
+            if(alternate) {
+                unsigned steps=0;
+                while(host->cpu.pc!=0x456fu) {
+                    assert(++steps<40u);
+                    assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                        ==THERON_NATIVE_GAME_TIMED_STEP);
+                    far_mix(timed->audio->audio);
+                }
+                uint16_t dst; unsigned len;
+                assert(theron_v1_startup_loaded_slot_tdd_code(bus,&host->cpu,&dst,&len));
+                assert(len==4u);
+                uint8_t expected[32],op;
+                for(unsigned i=0;i<len;i++)
+                    assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x20bbu-i),&expected[i]));
+                const uint16_t corrupt[]={0x456f,0x4572,0x4573,0x4574,0x4575,0x20d6,0x21f2,0x21f4,0x21f5};
+                for(unsigned i=0;i<sizeof corrupt/sizeof corrupt[0];i++) {
+                    assert(theron_v1_scene_cold_bus_read(bus,corrupt[i],&op));
+                    assert(theron_v1_scene_cold_bus_write(bus,corrupt[i],op^1u));
+                    assert(!theron_v1_startup_loaded_slot_tdd_code(bus,&host->cpu,&dst,&len));
+                    assert(theron_v1_scene_cold_bus_write(bus,corrupt[i],op));
+                }
+                assert(theron_v1_startup_loaded_slot_tdd_code(bus,&host->cpu,&dst,&len));
+                TheronV1ColdCpu before=host->cpu;
+                uint64_t start=timed->audio->line->master.elapsed_master;
+                steps=0;
+                do {
+                    assert(++steps<10u);
+                    int rr=theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector);
+                    if(rr==THERON_NATIVE_GAME_TIMED_FRAME) {
+                        assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                    } else assert(rr==THERON_NATIVE_GAME_TIMED_STEP);
+                    if(game.scene_tii.active && game.scene_tii.phase==1u &&
+                       game.scene_tii.index==0u) {
+                        uint16_t saved=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u));
+                        assert(theron_v1_scene_cold_bus_read(bus,saved,&op));
+                        assert(theron_v1_scene_cold_bus_write(bus,saved,op^1u));
+                        uint64_t clock_before=timed->audio->line->master.elapsed_master;
+                        assert(theron_v1_startup_loaded_5d50_tdd_step(&game.scene_tii,bus,
+                            &host->cpu,timed->audio,8,true)==THERON_NATIVE_TIA_ERROR);
+                        assert(timed->audio->line->master.elapsed_master==clock_before);
+                        assert(theron_v1_scene_cold_bus_write(bus,saved,op));
+                    }
+                    far_mix(timed->audio->audio);
+                } while(host->cpu.pc==0x456fu);
+                assert(host->cpu.pc==0x4576u && host->cpu.sp==before.sp &&
+                    host->cpu.a==before.a && host->cpu.x==before.x &&
+                    host->cpu.y==before.y && host->cpu.p==before.p);
+                assert(timed->audio->line->master.elapsed_master==start+(17u+6u*len)*3u);
+                for(unsigned i=0;i<len;i++) {
+                    assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(dst-i),&op));
+                    assert(op==expected[i]);
+                }
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                far_mix(timed->audio->audio);
+                assert(host->cpu.pc==0x4578u);
+            } else {
+                assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)
+                    ==THERON_NATIVE_GAME_TIMED_STEP);
+                assert(host->cpu.pc==(jp?0x453cu:0x4542u));
+                assert(timed->audio->line->master.elapsed_master==slot_start+11u*3u);
+            }
+        }
+    }
+}
+
 int main(int argc,char **argv)
 {
     assert(argc==6);
@@ -230,12 +1060,23 @@ int main(int argc,char **argv)
         &control,&audio,scan,NULL));
     assert(theron_v1_host_physical_pad_publish(&power->pad,8,true));
     TheronV1ColdMemoryValidity *valid=malloc(sizeof *valid); assert(valid);
+    /* Direct projection must reject a power owner with live RAM writes.
+     * The copied tracker keeps this negative probe isolated. */
+    TheronV1NativePowerOn *dirty=malloc(sizeof *dirty); assert(dirty);
+    *dirty=*power;
+    dirty->bus.validity=&dirty->validity;
+    dirty->bus.mpr[1]=0xf8u;
+    assert(theron_v1_scene_cold_bus_write(&dirty->bus,0x2926u,ram[0x926]));
+    assert(!theron_v1_native_game_abi_power_init(dirty,valid,profile,0,0));
+    assert(dirty->bus.validity==&dirty->validity && dirty->cpu.pc==0xe0f3u);
+    free(dirty);
     assert(!theron_v1_native_game_abi_power_init(power,valid,profile,1365,0));
     assert(!theron_v1_native_game_abi_power_init(power,valid,profile,0,8));
     /* Paired $4002 captures report 6/102 high-speed CPU ticks
      * into the line (US/JP), with all IRQs enabled and none pending. */
     bool jp=theron_v1_cd_media_region(m2)==1;
     assert(theron_v1_native_game_abi_power_init(power,valid,profile,jp ? 306u : 18u,0));
+    assert(power->bus.validity==valid);
     /* Paired upstream $4002 captures used a held RUN sample.
      * These inputs describe this capture timeline only. */
     TheronV1NativeGameEntryIo io={jp ? 0x57 : 0x58,jp ? 0x57 : 0x58,{8,0,0,0,0}};
@@ -3970,7 +4811,9 @@ int main(int argc,char **argv)
         /* The negative index skips the row loop. The saved $457D return
          * enters the reverse helper, which restores the scratch pair. */
         /* Two rows, with both paired slots marked empty. */
-        const uint8_t slot_offsets[]={6,2,4,0};
+        /* $5B8F computes Y=4*A+X. The two rows use X=1,0,
+         * and the paired calls use A=1,0. */
+        const uint8_t slot_offsets[]={5,1,4,0};
         for(unsigned i=0;i<sizeof slot_offsets;i++) {
           assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2c0cu+slot_offsets[i]),0xff));
           assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2c84u+slot_offsets[i]),0xff));
@@ -4026,8 +4869,8 @@ int main(int argc,char **argv)
           const uint8_t frame[]={0xaf,0xc2,0x7d,0x45,0x27,0x46,0x69,0xa6,0x40};
           for(unsigned i=0;i<sizeof frame;i++)
             assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2100u|(uint8_t)(0xf9u+i)),frame[i]));
-          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2c12,second?0xff:0));
-          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2c8a,second?0x1c:0xff));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2c11,second?0xff:0));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2c89,second?0x1c:0xff));
           assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
           inline_state=(TheronV1NativeMainInit){.active=true,.target=0xc29a,.saved_mpr=0x69};
           host->cpu=(TheronV1ColdCpu){.pc=0x5b62,.sp=0xf8,.x=1};
@@ -4190,6 +5033,7 @@ int main(int argc,char **argv)
 
     }
     if(jp) check_jp_db_callers(&host->bus,t2,n2,iso);
+    check_loaded_far_timed(timed,host,t2,n2,jp,iso);
     free(valid);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(stage); free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);

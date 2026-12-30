@@ -58,7 +58,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
     if(!s || s->tag!=UINT32_C(0x46524152) || !c || !mpr || mpr[2]!=0x68u ||
        (c->core.p&0x20u) || !b || !b->peek || !b->read || !b->write)
         return THERON_START_FRET_INVALID;
-    uint16_t base=s->jp?0x4622u:0x4628u, caller=s->jp?0x41e2u:0x41e5u;
+    uint16_t base=s->wrapper_pc==0x45e0u?0x4625u:s->jp?0x4622u:0x4628u, caller=s->jp?0x41e2u:0x41e5u;
     unsigned off=(uint16_t)(c->core.pc-base);
     if(off!=0 && off!=2 && off!=3 && off!=5 && off!=7) return THERON_START_FRET_INVALID;
     /* The live selected coordinate restores its enclosing $6A bank.
@@ -609,7 +609,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             return THERON_START_FRET_INVALID;
     } else if (deep) {
         uint16_t trampoline=s->jp?0x4577u:0x457du;
-        uint16_t outer=s->jp?0x4621u:0x4627u;
+        uint16_t outer=s->wrapper_pc==0x45e0u?0x4624u:s->jp?0x4621u:0x4627u;
         uint16_t resumed=s->jp?0x4204u:0x4207u;
         if (saved!=0x6cu || !pair(b,sp,depth+2u,0xd569u) ||
             !pair(b,sp,depth+4u,trampoline) ||
@@ -645,7 +645,7 @@ TheronV1StartupFarReturn theron_v1_startup_far_return_step(
             return THERON_START_FRET_INVALID;
     } else if (nested) {
         uint16_t trampoline=s->jp?0x4577u:0x457du;
-        uint16_t outer=s->jp?0x4621u:0x4627u;
+        uint16_t outer=s->wrapper_pc==0x45e0u?0x4624u:s->jp?0x4621u:0x4627u;
         uint16_t resumed=s->jp?0x4204u:0x4207u;
         if (saved!=0x6au || (off<=2 && b->peek(b->context,stack(sp,1))!=saved) ||
             !pair(b,sp,depth+2u,trampoline) ||

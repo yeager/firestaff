@@ -8,6 +8,9 @@
 #include "theron_v1_track02.h"
 #include "theron_v1_cd_drive.h"
 #include "theron_v1_native_save_boot.h"
+#include "theron_v1_syscard_bm_read_empty.h"
+#include "theron_v1_native_bm_coordinator.h"
+#include "theron_v1_native_bram_file.h"
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_syscard_cd_context.h"
 #include "theron_v1_syscard_cd_init.h"
@@ -21,6 +24,65 @@ static uint8_t ram[8192],cd[THERON_COLD_BUS_CD_BYTES],backup[2048];
 static uint8_t rom[THERON_COLD_BUS_ROM_BYTES];
 static bool have_rom;
 typedef struct { unsigned count[6],vdc[4]; } PostIo;
+static unsigned status_reads;
+static bool delete_read(void *ctx,uint32_t a,uint8_t *v)
+{
+    (void)ctx;
+    if(a==0x1fe000u) { *v=status_reads++==1u ? 0u : 0x20u; return true; }
+    if(a==0x1ff803u) { *v=0; return true; }
+    return false;
+}
+static bool delete_write(void *ctx,uint32_t a,uint8_t v)
+{ (void)ctx; (void)a; (void)v; return true; }
+static bool delete_speed(void *ctx,bool high) { (void)ctx; (void)high; return true; }
+static bool delete_scan(void *ctx,TheronV1HostScanEvent e,unsigned line,int event)
+{ (void)ctx; (void)e; (void)line; (void)event; return true; }
+static void delete_service(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)
+{
+    const char *path=getenv("FIRESTAFF_THERON_BRAM_RESTART_US");
+    assert(path);
+    bool exists=false;
+    assert(theron_v1_native_bram_load(path,backup,&exists) && exists);
+    assert(theron_v1_native_bram_game_valid(backup));
+    Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(vdc);
+    theron_v1_vdc_device_init(vdc);
+    TheronV1VdcDisplayClock video={0}; TheronV1HostLineClock line={0};
+    TheronV1AdpcmSchedule audio={0}; TheronV1HostAudioClockBridge clock={0};
+    uint8_t control=0;
+    assert(theron_v1_vdc_display_frame_begin(&video,vdc));
+    assert(theron_v1_host_line_clock_bind(&line,&video,&control,0,0,delete_scan,NULL));
+    assert(theron_v1_adpcm_schedule_init(&audio,44100));
+    assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
+    b->storage.read_other=delete_read; b->storage.write_other=delete_write;
+    TheronV1SceneColdHost host={.bus=*b,.cpu=*c,.bound=true};
+    TheronV1ColdStage2Timed stage={.host=&host,.audio=&clock,.bound=true,.service_wait=true};
+    TheronV1NativeBmCoordinator coord={0};
+    assert(theron_v1_native_bm_begin(&coord,&stage,true,THERON_CPU_CLOCK_HIGH));
+    TheronV1NativeBmResult result=THERON_NATIVE_BM_STEP;
+    TheronV1CpuIrqSample idle={0};
+    unsigned steps=0;
+    while ((result==THERON_NATIVE_BM_STEP || result==THERON_NATIVE_BM_FRAME) && steps++<200000) {
+        if(result==THERON_NATIVE_BM_FRAME) assert(theron_v1_host_audio_clock_next_frame(&clock));
+        result=theron_v1_native_bm_step(&coord,idle,delete_speed,NULL,20);
+        int16_t mix[THERON_V1_ADPCM_MIX_MAX*2u];
+        while(audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,mix,THERON_V1_ADPCM_MIX_MAX));
+    }
+    if(result!=THERON_NATIVE_BM_WAIT)
+        fprintf(stderr,"delete result=%d pc=%04x sp=%02x steps=%u\\n",result,host.cpu.pc,host.cpu.sp,steps);
+    assert(result==THERON_NATIVE_BM_WAIT);
+    status_reads=0;
+    TheronV1BmReadResult q;
+    do { q=theron_v1_syscard_bm_read_empty_poll(&stage.bm_read,&host.cpu); }
+    while(q==THERON_BM_READ_HIGH || q==THERON_BM_READ_LOW);
+    assert(q==THERON_BM_READ_RETURNED && host.cpu.a==0 && !host.bus.backup_enabled);
+    assert(backup[6]==0x10 && backup[7]==0x80 && !backup[16] && !backup[17]);
+    *b=host.bus; *c=host.cpu;
+    free(vdc);
+}
+static bool prefix_read(void *ctx,uint32_t addr,uint8_t *value)
+{ (void)ctx; (void)addr; (void)value; return false; }
+static bool prefix_write(void *ctx,uint32_t addr,uint8_t value)
+{ (void)ctx; (void)addr; (void)value; return false; }
 static bool post_io(void *context,uint32_t physical,uint8_t value)
 {
     PostIo *io=context;
@@ -140,6 +202,54 @@ static void run(const char *path,unsigned slot,bool jp)
         uint8_t old=ram[0x1fa+i]; ram[0x1fa+i]^=1u;
         assert(!theron_v1_native_save_boot_bm_caller(&bus,&c)); ram[0x1fa+i]=old;
     }
+    /* A missing record takes the source's BM_DELETE cleanup path.
+     * Check the live JSR frame, then resume after the BIOS return. */
+    TheronV1ColdCpu read_call=c;
+    uint8_t read_ram[8192]; memcpy(read_ram,ram,sizeof ram);
+    c.pc=target+35u; c.sp=0xfb; c.a=1;
+    for(unsigned i=0;i<7u;i++)
+        assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles));
+    assert(c.pc==0xe054u && c.sp==0xf9u && ncycles==7u &&
+           ram[0xf8]==(slot==6 ? 0xaa : 0xa6) && ram[0xf9]==0x41 &&
+           ram[0x1fa]==(uint8_t)(target+49u) && ram[0x1fb]==0x41);
+    assert(theron_v1_native_save_boot_bm_caller(&bus,&c));
+    bus.storage.read_other=prefix_read; bus.storage.write_other=prefix_write;
+    TheronV1BmPrefix prefix={0};
+    assert(theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&c,true,THERON_CPU_CLOCK_HIGH));
+    prefix=(TheronV1BmPrefix){0};
+    assert(!theron_v1_syscard_bm_prefix_begin(&prefix,&bus,&c,false,THERON_CPU_CLOCK_HIGH));
+    bus.storage.read_other=NULL; bus.storage.write_other=NULL;
+    ram[0x1fa]^=1u;
+    assert(!theron_v1_native_save_boot_bm_caller(&bus,&c));
+    ram[0x1fa]^=1u;
+    ram[0xf8]^=1u;
+    assert(!theron_v1_native_save_boot_bm_caller(&bus,&c));
+    ram[0xf8]^=1u;
+    TheronV1SceneColdMappedBus before_delete=bus;
+    uint8_t before_delete_ram[8192]; memcpy(before_delete_ram,ram,sizeof ram);
+    if(getenv("FIRESTAFF_THERON_BRAM_RESTART_US")) {
+        delete_service(&bus,&c);
+        assert(c.pc==target+50u && c.sp==0xfb);
+    }
+    bus=before_delete; memcpy(ram,before_delete_ram,sizeof ram);
+    c.pc=target+50u; c.sp=0xfb;
+    assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) && (c.p&1u));
+    assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) &&
+           c.pc==wrapper+3u && c.sp==0xfd);
+    assert(theron_v1_native_save_boot_post_step(&bus,&c,&ncycles) &&
+           c.pc==wrapper+6u);
+    bus.storage.read_other=delete_read; bus.storage.write_other=delete_write;
+    ram[0x242]=0x53;
+    unsigned mode_steps=0;
+    while(c.pc!=wrapper+11u && mode_steps++<30u) {
+        uint16_t pc=c.pc;
+        bool ok=theron_v1_native_save_boot_post_step(&bus,&c,&ncycles);
+        if(!ok) fprintf(stderr,"mode failed pc=%04x sp=%02x slot=%u\\n",pc,c.sp,slot);
+        assert(ok && ncycles);
+    }
+    assert(c.pc==wrapper+11u && c.sp==0xfdu && ram[0x242]==0x13u &&
+           ram[0xf7]==9u);
+    memcpy(ram,read_ram,sizeof ram); c=read_call;
     /* Simulate the BIOS returning to the real inner JSR frame. */
     c.pc=target+35u; c.sp=0xfb; c.a=0;
     for(unsigned i=0;i<6u;i++)

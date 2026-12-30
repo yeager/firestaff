@@ -1,5 +1,7 @@
 # Theron current priorities
 
+- Resolve the source-qualified JP and US native scene continuations and verify a causal movement against the original media. The paired US reference proves movement in the original; native gameplay has yet to reach that boundary.
+
 - Continue the strict native cold replay from the latest verified JP and US
   boundaries. Record the program counter, frame and position changes in each
   verification cycle.
@@ -4369,3 +4371,124 @@ movement and save/reload.
 The strict JP replay reaches $C477 and US reaches the $5039 scene-reference
 entry. Both report zero position changes. Continue these paths and verify
 input-driven movement and persistent save/reload end to end.
+
+## Native cold restore continuation
+
+Integrate the source-qualified save restore gate and bounded copy loops
+with the game-driven cold Continue path. Own the remaining copy and caller
+continuation, then verify
+persistent save and reload in a fresh native session for both regions.
+The focused gate test does not demonstrate a playable restored session.
+
+## Loaded restore continuation
+
+The post-bounds far handoff now has a timed source-qualified owner.
+Continue the loaded callee beyond the bounded prefix and resolve block
+transfers, external waits and the third far call. Verify a cold game-driven
+Continue and persistent reload.
+
+## Regional scene continuation
+
+Continue the JP path from the latest strict replay and the US path after
+the $DD3F far call. Verify full native dungeon movement and cold save/reload.
+
+## Loaded far callee
+
+Continue the source-qualified loaded gateway after the $4E2C/$4E2F/$4E31
+prologue and own its remaining branches and calls.
+Verify game-driven cold Continue and persistent reload in a fresh session.
+
+## Loaded gateway and regional scene
+
+Continue the loaded helper after $B8C3/$B946 and the US scene path
+after $DC15. Continue the loaded bitmap after $B946/$B9C9. Verify the
+complete cold Continue and native movement and
+save/reload using original media.
+
+## US visibility continuation
+
+Continue the native caller after the qualified $DC63 frontier.
+Verify the enclosing game-driven path with original media and retain the
+strict movement and cold-restore checks.
+
+The US visibility continuation reaches $DA0E through $DC63. Continue
+the enclosing game-driven path with original media.
+
+Continue the JP native path after the $CD48 row continuation and verify
+movement in the strict game-driven replay.
+
+Continue the US $DA1E call reached from the $DBE8 loop.
+
+Continue the JP row path after $CD79 and the loaded restore callee after
+the third far dispatch. Verify a fresh native save and game-driven
+movement with original media.
+
+Continue the US paths after the $5B99 predicate. Verify the JP tile continuation with strict replay.
+
+Qualify the shifted JP seventh restore block transfer. Verify a fresh native save and game-driven movement.
+
+Continue the US paths after $DA29/$DA6E.
+
+Continue the JP path after the qualified $CB9C return.
+
+Continue the shifted JP restore after $456F and verify native movement.
+
+Continue the US branches after $DA29/$DA6E and the JP mapper continuation.
+Verify actual movement with the strict native replay.
+
+Continue the remaining US nested owners after $D6AF.
+
+Continue the shifted JP restore after $456F and verify a fresh native
+save. Verify the source-derived $C589 frame in strict replay.
+
+Continue the JP path after the qualified $CBF9 plane guard.
+
+Verify the full native frontend path with reset-owned RAM validity and
+continue the remaining game-driven movement and cold restore checks.
+
+Continue the remaining US nested owners at $5D99/$D6AF and the
+source-selected far calls. Verify strict game-driven movement.
+
+Continue the US $D6C4 predicate and other nested owners. Verify the
+native cold frontend with the live RAM validity tracker.
+
+Resolve the cold $42AB mapped CD RAM read using original-source or
+captured evidence. Continue strict native replay without inventing RAM.
+The US $D75D/$D78C continuation remains open.
+
+Continue the US $D75D/$D78C follow-up through its separate drawing
+and query calls, and verify reachability from a native cold session.
+
+Verify the $CC90 callback from a cold native JP session and continue
+the remaining tile cursor paths where the original data permits.
+
+Continue the remaining US pair-query child paths and verify the
+draw-follow path from a cold native session.
+
+Verify cold native replay beyond the CD power-on boundary and verify
+the JP $CB9C continuation from a game-driven session.
+
+Verify the US $D7A8 transfer from a cold session and continue its
+separately owned downstream calls.
+
+Resolve the strict original-ZIP JP $44EE and US $D98A frontiers and
+the separate US $5CCE child boundary. Verify cold game-driven movement
+and save/reload.
+
+Continue the US $59BB child from the $D98A/$D9A0 path and verify
+the original-ZIP replay through game-driven movement.
+
+Continue the US $D9EF transfer after the product helper and verify
+the original-ZIP replay through game-driven movement.
+
+Continue the save failure wrapper after wrapper+11, then verify cold
+save and reload with original media.
+
+Continue the US $5ABF call after the $D9EF transfer and verify
+game-driven movement with the paired native replay.
+
+Continue $CD87 from the source-qualified US $D3C7 branch, then repeat
+the paired cold movement verification.
+
+Continue the JP $44EE variant after $CD24 and verify the original-ZIP
+cold replay. The US $D3C7 zero branch also needs $CD87.

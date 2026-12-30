@@ -1,4 +1,5 @@
 #include "theron_v1_startup_cde0.h"
+#include "theron_v1_native_startup_bounds.h"
 #include "theron_v1_native_game_command.h"
 
 static bool rd(TheronV1SceneColdMappedBus *b,uint16_t a,uint8_t *v)
@@ -14,6 +15,8 @@ static uint16_t stack(uint8_t sp,unsigned off)
 static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,bool jp)
 {
  uint8_t root_sp=(uint8_t)(sp+off);
+ uint16_t outer=jp?0x4621u:0x4627u,live;
+ if(root_sp==0xf1u && theron_v1_native_startup_outer_raw(b,jp,&live)) outer=live;
  bool legacy=root_sp==0xf1u && word(b,stack(sp,off+4u),jp?0xcc14u:0xcc27u);
  bool selected=root_sp==0xedu && b->mpr[3]>=0x68u && b->mpr[3]<=0x87u &&
     word(b,stack(sp,off+4u),jp?0xd85cu:0xd86fu);
@@ -29,10 +32,10 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,bool jp)
    word(b,stack(sp,off+15u),jp?0x4204u:0x4207u) &&
    word(b,stack(sp,off+17u),0x403fu);
  }
- return legacy && word(b,stack(sp,off+1u),jp?0x4621u:0x4627u) &&
+ return legacy && word(b,stack(sp,off+1u),outer) &&
   byte(b,stack(sp,off+3u),0x6au) &&
   word(b,stack(sp,off+6u),jp?0x4577u:0x457du) &&
-  word(b,stack(sp,off+8u),jp?0x4621u:0x4627u) &&
+  word(b,stack(sp,off+8u),outer) &&
   byte(b,stack(sp,off+10u),0x69u) &&
   word(b,stack(sp,off+11u),jp?0x4204u:0x4207u) &&
   word(b,stack(sp,off+13u),0x403fu);
@@ -66,8 +69,10 @@ bool theron_v1_startup_cde0_step(TheronV1SceneColdMappedBus *b,
      b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
      b->mpr[6]!=0x6b || b->mpr[7]!=0 || !byte(b,0x4036,jp?0x4a:0x50))
   return false;
- uint16_t base=jp?0xcde0u:0xcdeeu, child=jp?0x5ba3u:0x5ba5u;
- uint16_t wait=jp?0x4526u:0x452cu, next=jp?0x5d50u:0x5d52u;
+ uint16_t outer=0; bool alternate=theron_v1_native_startup_outer_raw(b,jp,&outer) && outer==0x4624u;
+ uint16_t base=jp?0xcde0u:0xcdeeu, child=alternate?0x5ba6u:jp?0x5ba3u:0x5ba5u;
+ uint16_t wait=alternate?0x4529u:jp?0x4526u:0x452cu,
+          next=alternate?0x5d53u:jp?0x5d50u:0x5d52u;
  uint8_t slot=jp?0x1cu:0x1du, count=jp?0x1eu:0x1fu;
  const uint8_t code[]={
   0xad,slot,0x2e,0xf0,0x31,0xee,0x22,0x29,0xee,0x25,0x29,
@@ -134,19 +139,97 @@ bool theron_v1_startup_cde0_step(TheronV1SceneColdMappedBus *b,
  *cpu=c; *cycles=n; return true;
 }
 
+/* The VBlank wait is a real polling loop. The enclosing $6B frame and
+ * the JSR at $CDF0/$CDFE must remain live throughout the saved-P lifetime. */
+bool theron_v1_startup_cde0_wait_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
+{
+ if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+     b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
+     b->mpr[6]!=0x6b || b->mpr[7]!=0 || !byte(b,0x4036,jp?0x4a:0x50))
+  return false;
+ uint16_t outer=0;
+ bool alternate=theron_v1_native_startup_outer_raw(b,jp,&outer) && outer==0x4624u;
+ uint16_t base=alternate?0x4529u:jp?0x4526u:0x452cu;
+ uint16_t caller=jp?0xcde0u:0xcdeeu;
+ static const uint8_t code[]={0x08,0x58,0xad,0xb7,0x28,0xcd,0xb7,0x28,0xf0,0xfb,0x28,0x60};
+ unsigned off=(uint16_t)(cpu->pc-base);
+ if (off!=0u && off!=1u && off!=2u && off!=5u && off!=8u && off!=10u && off!=11u)
+  return false;
+ bool saved=off!=0u && off!=11u;
+ if (!frame(b,cpu->sp,saved?3u:2u,jp) ||
+     !word(b,stack(cpu->sp,saved?2u:1u),(uint16_t)(caller+13u))) return false;
+ uint8_t v;
+ if (saved && (!rd(b,stack(cpu->sp,1u),&v) || !(v&0x10u) || (v&0x20u)))
+  return false;
+ if (!byte(b,(uint16_t)(caller+11u),0x20) ||
+     !word(b,(uint16_t)(caller+12u),base)) return false;
+ for (unsigned i=0;i<sizeof code;i++)
+  if (!byte(b,(uint16_t)(base+i),code[i])) return false;
+ TheronV1ColdCpu c=*cpu; unsigned n;
+ switch(off) {
+ case 0:
+  if (!push(b,&c,(uint8_t)(c.p|0x10u))) return false;
+  ++c.pc; n=3; break;
+ case 1: c.p&=(uint8_t)~4u; ++c.pc; n=2; break;
+ case 2:
+  if (!rd(b,0x28b7,&c.a)) return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 5:
+  if (!rd(b,0x28b7,&v)) return false;
+  cmp(&c,v); c.pc+=3; n=5; break;
+ case 8:
+  if (c.p&2u) { c.pc=(uint16_t)(base+5u); n=4; }
+  else { c.pc+=2; n=2; } break;
+ case 10:
+  ++c.sp; if (!rd(b,stack(c.sp,0),&c.p)) return false;
+  ++c.pc; n=4; break;
+ case 11: if (!rts(b,&c)) return false; n=7; break;
+ default: return false;
+ }
+ *cpu=c; *cycles=n; return true;
+}
+
+/* The next inline far call retains the $6B child and its enclosing
+ * $6A caller. The JP alternate wrapper relocates the call by three bytes. */
+bool theron_v1_startup_cde0_next_frame(TheronV1SceneColdMappedBus *b,
+    const TheronV1ColdCpu *c,bool jp)
+{
+ if (!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
+     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[6]!=0x6b ||
+     b->mpr[7]!=0 || !byte(b,0x4036,jp?0x4a:0x50) ||
+     c->sp!=0xefu || !frame(b,c->sp,2u,jp)) return false;
+ uint16_t outer=0;
+ bool alternate=theron_v1_native_startup_outer_raw(b,jp,&outer) && outer==0x4624u;
+ uint16_t base=alternate?0x5d53u:jp?0x5d50u:0x5d52u;
+ uint16_t wrapper=alternate?0x45e0u:jp?0x45ddu:0x45e3u;
+ const uint8_t call[]={0x20,(uint8_t)wrapper,(uint8_t)(wrapper>>8),
+  jp?0xfb:0x0e,jp?0x59:0x5a,0x60};
+ if(c->pc!=base || !word(b,stack(c->sp,1u),jp?0xcdfcu:0xce0au) ||
+    !byte(b,(uint16_t)((jp?0xcde0u:0xcdeeu)+26u),0x20) ||
+    !word(b,(uint16_t)((jp?0xcde0u:0xcdeeu)+27u),base)) return false;
+ for(unsigned i=0;i<sizeof call;i++)
+  if(!byte(b,(uint16_t)(base+i),call[i])) return false;
+ return true;
+}
+
 bool theron_v1_startup_cde0_caller_step(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool jp)
 {
+ uint16_t outer;
+ if(!theron_v1_native_startup_outer_raw(b,jp,&outer)) return false;
  if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
      b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 ||
      b->mpr[6]!=0x6a || b->mpr[7]!=0 || cpu->sp!=0xf6 ||
      !byte(b,0x4036,jp?0x4a:0x50) ||
      !word(b,stack(cpu->sp,1),jp?0x4577:0x457d) ||
-     !word(b,stack(cpu->sp,3),jp?0x4621:0x4627) ||
+     !word(b,stack(cpu->sp,3),outer) ||
      !byte(b,stack(cpu->sp,5),0x69) ||
      !word(b,stack(cpu->sp,6),jp?0x4204:0x4207) ||
      !word(b,stack(cpu->sp,8),0x403f)) return false;
- uint16_t base=jp?0xcc09u:0xcc1cu, trampoline=jp?0x45ddu:0x45e3u;
+ uint16_t base=jp?0xcc09u:0xcc1cu;
+ bool alternate=outer==0x4624u;
+ uint16_t trampoline=alternate?0x45e0u:jp?0x45ddu:0x45e3u;
  const uint8_t code[]={0x20,(uint8_t)trampoline,(uint8_t)(trampoline>>8),0x02,0xaf,
   0x80,0x0d,0x20,(uint8_t)trampoline,(uint8_t)(trampoline>>8),jp?0xe0:0xee,0x6d,
   0xa6,0xda,0xca,0x20,(uint8_t)trampoline,(uint8_t)(trampoline>>8),jp?0x77:0x85,0x6c,0xa6,0x40};
@@ -155,8 +238,8 @@ bool theron_v1_startup_cde0_caller_step(TheronV1SceneColdMappedBus *b,
  /* After the third far return the caller restores X/Y, computes the
   * two-bit slot, and reaches the source-owned $50AF/$50B4 call. */
  const uint8_t tail[]={0xa6,0x40,0xa4,0x41,0xa5,0x3f,0x18,0x69,0x02,
-  0x29,0x03,0x85,0xb8,0xa5,0x3f,0x20,jp?0xaf:0xb4,0x50,
-  0x20,jp?0x34:0x39,0x50};
+  0x29,0x03,0x85,0xb8,0xa5,0x3f,0x20,alternate?0xb2:jp?0xaf:0xb4,0x50,
+  0x20,alternate?0x37:jp?0x34:0x39,0x50};
  if ((uint16_t)(cpu->pc-base)>=20u)
   for (unsigned i=0;i<sizeof tail;i++)
    if (!byte(b,(uint16_t)(base+20u+i),tail[i])) return false;
@@ -182,7 +265,8 @@ bool theron_v1_startup_cde0_caller_step(TheronV1SceneColdMappedBus *b,
   bool reference=(uint16_t)(c.pc-base)==38u;
   uint16_t raw=(uint16_t)(c.pc+2u);
   if (!push(b,&c,(uint8_t)(raw>>8)) || !push(b,&c,(uint8_t)raw)) return false;
-  c.pc=reference?(jp?0x5034u:0x5039u):(jp?0x50afu:0x50b4u); n=7; break;
+  c.pc=reference?(alternate?0x5037u:jp?0x5034u:0x5039u):
+      (alternate?0x50b2u:jp?0x50afu:0x50b4u); n=7; break;
  }
  case 5: c.pc=(uint16_t)(c.pc+2u+0x0du); n=4; break;
  case 12:

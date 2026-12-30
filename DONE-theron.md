@@ -1,3 +1,11 @@
+## 2026-12-30 — Native input and scene ownership
+
+Host-side regression tests cover keyboard and mouse chords over the HUD, stale-frame cancellation, and separate physical pad reads. Source-qualified tests cover the US initializer ownership and actor branch, and the JP recurring coordinate frame. Full native gameplay remains unverified.
+
+## 2026-12-30 — Modern resolution verification
+
+Verified the shared launcher and graphics settings through 4K and 32:9, including 7680x2160. SDL software readback checks the original raster, and native debug launch tests cover the saved selection. Physical display and GPU behavior remain unverified.
+
 ## 2026-12-29 — Modern output and native scene ownership
 
 Theron Modern offers 21:9 and 32:9 presentation up to 2160 pixels in height.
@@ -17582,3 +17590,232 @@ Native Debug, the focused source checks and Modern geometry tests passed
 on trv2. The 7680 × 2160 presentation rectangle and pointer mapping pass
 the selector test. The strict replay remains partial at JP $C477 and US
 $5039.
+
+## Native restore gate
+
+The bounded restore gate qualifies the original JP and US runtime
+addresses, caller bytes, stack frame and bank mapping. The real-media
+test checks all seven dungeon copies and rejects corrupted context.
+All three bounded copy loops and the RTS are checked against original
+code and controlled original BRAM input. The enclosing cold Continue
+remains unintegrated. A separate loaded-entry and game-timed dispatch
+now owns individual bounds instructions for the proven outer frame.
+
+## Loaded far trampoline
+
+The loaded target selects the matching original wrapper and saved
+return frame, including the seventh JP variant. The timed far
+trampoline stops at the callee and retains state across clock steps.
+The original-media test covers both calls in all seven JP and US
+dungeon copies. The timed game path also routes the qualified callee
+prefix and far return, with remaining calls and transfers bounded out.
+
+## Regional scene continuation
+
+The JP $2F40 return accepts the second source-observed mapper value for its
+qualified frame. The US signed geometry and clip owners reach the next far
+call at $DD3F. Focused original-media tests cover the nested return frames.
+
+## Loaded polling and far call
+
+The timed loaded path owns the $4526 polling helper and the following
+regional far trampoline. Original-media tests cover the paired frames,
+cycle counts and interrupt interruption. The callee prefix also owns
+the nested helper and short TDD transfer through the return. The following
+regional target and nested bit helper are also bounded through their next
+call or branch. The loaded gateway prologue and nested mapper are clocked
+with their regional frames. US runtime checks authenticate each active block.
+
+## Loaded gateway and regional scene
+
+The loaded gateway dispatch, regional helper and bitmap body reach
+$B8C3/$B946 with source-qualified frames and clocking. The zero branch
+is source-derived and lacks a verified reachable original-media route. The US scene path reaches
+$DC16 after the signed geometry and mask updates. The nested helper
+uses the original instruction boundaries. The loaded rectangle
+decoder also returns through the regional table. Focused original-media tests
+exercise the visibility owners and reject corrupted active blocks.
+
+## Standard data discovery
+
+The JP and US native launch checks discover original archives under
+`~/.firestaff/data/theron` and enter the native session without the Run menu.
+
+## US visibility difference helper
+
+The native US scene owner now verifies the original far-call bytes,
+three-byte difference helper and nested return frame through $DC1B.
+Focused tests using original media and controlled RAM states cover comparison outcomes and invalid context.
+
+## US visibility caller continuation
+
+The bounded US owner now follows $DC1B through $DC62 and checks the
+separate direct helper returns. The focused test uses original media and controlled RAM states to cover the
+branch paths and corrupted nested return.
+
+## JP row continuation
+
+The bounded JP row owner now qualifies the observed $CD48 frame and
+executes the following rotation. The focused original-media test passes.
+
+## US indexed visibility loop
+
+The bounded $6A:$DBE8 loop now qualifies the original code, far return
+and saved index. Focused tests cover its empty and nonempty paths.
+
+## JP row and loaded restore continuations
+
+The JP row pointer is qualified through the transfer and plane guards.
+The loaded path dispatches the third authenticated far call. Focused
+original-media tests cover both regional restore handoffs and JP rows.
+
+## US indexed helper and JP tile entry
+
+The bounded $DA0E helper now owns the $4540 copy and loop entry through
+$DA1E. The JP continuation test reaches $C6C3 through the selected transfers.
+
+## Loaded restore slot handoff
+
+The timed loaded path now validates the exact paired slot frame and source
+mapping. Regional original-media tests exercise the handoff and reject
+mixed frames. The shifted JP transfer remains a separate frontier.
+
+## US predicate continuation
+
+The bounded $DA1E call now owns the $5B99 predicate and its return.
+Focused tests cover the original code with controlled RAM and reject
+corrupted frames and code.
+
+## JP selected return frame
+
+The $CB9C owner now accepts the observed $3100 pointer under its qualified
+mapping. The focused original-media test covers the frame and rejection.
+
+## Shifted JP restore helper
+
+The $453D prefix now validates its source-derived operands and clock
+through $456F. Regional original-media tests check the handoff.
+
+## Regional branch continuations
+
+The US bit-test and index branches and the JP $44EE callback frame have
+focused original-media coverage with controlled state and rejection tests.
+
+## US branch continuation
+
+The bounded $DAF1 paths now qualify their original instructions and
+frames through the next owner boundaries. Focused tests pass.
+
+## Shifted restore transfer
+
+The timed shifted JP helper owns the $456F transfer with source and
+stack checks. A focused original-media test verifies its duration and
+bytes. The JP $C589 guard also covers the source-derived $3100 frame.
+
+## JP plane frame
+
+The $CBF9 guard now accepts the observed $3100 frame under its exact
+mapping. A focused original-media test checks the continuation.
+
+## Native power RAM validity
+
+The power owner retains the mapped write-validity state through stage-two
+handoff. Original-media cold tests verify reset-established bytes and
+reject reads before those writes occur.
+
+## US extent and predicate owners
+
+The bounded $D974 and $D6A1/$DB77 paths now qualify their original
+instructions and nested frames. Focused JP/US tests pass with original
+media and controlled branch states.
+
+## Direct ABI compatibility and US extent loop
+
+Direct projection rejects a power owner with live writes. The bounded
+$D6AF path checks the original inline copy and extent loop. Focused
+regional tests cover the supported paths.
+
+## Regional bounds and callback coverage
+
+Focused original-media tests cover the US $D70A/$D717 bounds paths and
+the JP $CCAC callback with controlled state and rejection checks.
+
+## US draw-follow continuation
+
+The bounded $D75D/$D78C owner checks original instructions, mapping,
+stack and branch state. Focused tests cover the source-derived branches
+with original media. Cold gameplay reachability remains unverified.
+
+## JP zero-descriptor callback
+
+The bounded $CC90 path checks the original JP callback, nested return
+frames and mapping. Focused original-media tests cover the source-derived
+branches and reject corrupt frames. Cold reachability remains unverified.
+
+## US pair-query continuation
+
+The $D75D bounded owner connects the existing query and decode
+children with original caller-frame checks. Focused original-media
+tests cover the decode through $D760. Cold reachability remains open.
+
+## CD power initialization and JP cursor continuation
+
+The cold power owner initializes CD RAM according to the PCE Fast
+power model and retains live writes across stage handoff. An original
+JP reference trace confirms the previously unowned $8B85 read.
+Focused tests cover power initialization and original-ROM JP cursor
+branches. Physical RAM initialization and cold cursor reachability
+remain unverified.
+
+## US draw transfer
+
+The bounded $D7A8 owner checks the original helper, mapping and
+self-modifying instructions. Focused original-media tests pass.
+Cold gameplay reachability remains unverified.
+
+## US draw child handoff
+
+The bounded $D7DE call checks the original $5CCE prefix and preserves
+the return to $D7E1. Focused original-media tests pass for JP and US.
+A legacy-CUE diagnostic stopped at $E018 without a qualified subchannel.
+Original-ZIP strict replay advanced to JP $44EE and US $D98A.
+Gameplay remains unverified.
+
+## US draw helper
+
+The bounded $D98A/$D9A0 path covers the original $D9D7 helper
+through its $59BB call. Focused original-media tests cover both
+caller frames and reject corrupted returns. Cold gameplay remains
+unverified.
+
+## US draw product helper
+
+The bounded $59BB helper checks the $D98A/$D9A0 caller frames and
+executes the original product path through $5A44. Focused original-media
+tests cover both callers and reject corrupt frames. Cold movement remains
+unverified.
+
+## Cold save failure continuation
+
+The bounded save boot owner validates the original BM_READ failure
+path and BM_DELETE caller before handing off. Original-media tests
+cover the entry, timed delete on a private authentic BRAM copy, and
+wrapper VDC restoration through wrapper+11. Cold reload remains unverified.
+
+## US draw transfer continuation
+
+The bounded $D9EF owner covers the original TII and post-copy
+instructions up to $5ABF. Focused original-media JP/US tests pass.
+Cold gameplay remains unverified.
+
+## US paired movement branch
+
+The $D3C7 owner now covers the original load, branch and jump with
+nested caller checks. Focused JP/US tests pass. The previous native
+control passed, while the move stopped before a position commit.
+
+## JP row mapper variant
+
+The bounded $44EE mapper accepts the source-qualified $32C0 row
+pointer and checks both mapper calls. Focused JP original-media
+tests and sanitizer checks pass. Cold gameplay remains unverified.

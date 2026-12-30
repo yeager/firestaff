@@ -23,13 +23,42 @@ static inline bool jr149_frame(TheronV1SceneColdMappedBus *b)
     jb29_code(b,0xcce4,(const uint8_t[]){0x20,0x38,0xcc,0x8e,0xee,0xcc},6))) &&
   b->mpr[6]==0x69 && b->mpr[7]==0 &&
   (jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b,0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},15) ||
-   (((b->mpr[3]==0x78 && b->mpr[4]==0x79) ||
+   (((b->mpr[5]==0x69 && b->mpr[3]==0x78 && b->mpr[4]==0x78 &&
+       (jb29_code(b,0x21ed,(const uint8_t[]){0x9f,0xcc,0x9b,0xcb,0x80,0x2d},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0xa3,0xcc,0x9b,0xcb,0x80,0x2d},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x9f,0xcc,0x9b,0xcb,0x40,0x2f},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0xa3,0xcc,0x9b,0xcb,0x40,0x2f},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x9f,0xcc,0x9b,0xcb,0x00,0x31},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0xa3,0xcc,0x9b,0xcb,0x00,0x31},6))) ||
+      (b->mpr[5]==0x69 && b->mpr[3]==0x77 && b->mpr[4]==0x79 &&
+       (jb29_code(b,0x21ed,(const uint8_t[]){0x0e,0xcd,0x9b,0xcb,0x80,0x2d},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x12,0xcd,0x9b,0xcb,0x80,0x2d},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x0e,0xcd,0x9b,0xcb,0x40,0x2f},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x12,0xcd,0x9b,0xcb,0x40,0x2f},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x0e,0xcd,0x9b,0xcb,0x00,0x31},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x12,0xcd,0x9b,0xcb,0x00,0x31},6))) ||
+      (b->mpr[5]==0x69 && b->mpr[3]==0x77 && b->mpr[4]==0x78 &&
+       (jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x80,0x2d},4) ||
+        jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x40,0x2f},4) ||
+        jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x12,0xcd,0x9b,0xcb,0x40,0x2f},6) ||
+        jb29_code(b,0x21ed,(const uint8_t[]){0x12,0xcd,0x9b,0xcb,0x00,0x31},6))) ||
+      (b->mpr[3]==0x78 && b->mpr[4]==0x79) ||
      (b->mpr[5]==0x72 && b->mpr[3]==0x77 &&
       (b->mpr[4]==0x78 || b->mpr[4]==0x79) &&
       (jb29_code(b,0x21ed,(const uint8_t[]){0x0e,0xcd},2) ||
        jb29_code(b,0x21ed,(const uint8_t[]){0x12,0xcd},2) ||
        (b->mpr[4]==0x78 && jb29_code(b,0x21ee,(const uint8_t[]){0,0x9b,0xcb},3))))) &&
     jb29_code(b,0x21f3,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},13)));
+}
+/* The mapped $CCF8 return has the $2F40 row pointer saved below it. */
+static inline bool jr149_c589_frame(TheronV1SceneColdMappedBus *b)
+{
+ return b && b->mpr[3]==0x78u && b->mpr[4]==0x79u && b->mpr[5]==0x69u &&
+  (jb29_code(b,0x21ec,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0x40,0x2f,
+   0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},20) ||
+   jb29_code(b,0x21ec,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0x00,0x31,
+   0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},20));
 }
 static inline bool jr149_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -96,12 +125,37 @@ static inline bool jr149_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu
    c.pc=take?(c.pc==0xcca8u?0xcd0au:0xcc90u):(uint16_t)(c.pc+2u);
    n=take?4:2; break;
   }
+  /* A zero descriptor calls $CBF9 before continuing at $C721. */
+  case 0xcc90: case 0xcc91: case 0xcc93: case 0xcc95: case 0xcc98:
+   if(c.sp!=0xee ||
+    !((b->mpr[3]==0x77 && b->mpr[4]==0x78) ||
+      (c.pc==0xcc98 && b->mpr[3]==0x78 && b->mpr[4]==0x79)) || b->mpr[5]!=0x69 ||
+    !jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4) ||
+    !jb29_code(b,0xcc90,(const uint8_t[]){0xc8,0x84,0x20,0xa9,1,0x20,0xf9,0xcb,0x4c,0x21,0xc7},11))
+    return false;
+   if(c.pc==0xcc90) { ++c.y; jb29_nz(&c,c.y); ++c.pc; n=2; }
+   else if(c.pc==0xcc91) { if(!jb29_write(b,0x2020,c.y)) return false; c.pc+=2; n=4; }
+   else if(c.pc==0xcc93) { c.a=1; jb29_nz(&c,c.a); c.pc+=2; n=2; }
+   else if(c.pc==0xcc95) {
+    if(!jb29_push(b,&c,0xcc) || !jb29_push(b,&c,0x97)) return false;
+    c.pc=0xcbf9; n=7;
+   } else { c.pc=0xc721; n=4; }
+   break;
   case 0xccaa: if(!jb29_read(b,0x2020,&c.y)) return false; jb29_nz(&c,c.y); c.pc+=2; n=4; break;
-  case 0xccac:
-   if(!jb29_read(b,0x20a0,&lo) || !jb29_read(b,0x20a1,&hi) ||
-    !jb29_read(b,(uint16_t)((lo|((unsigned)hi<<8))+c.y),&c.a) ||
-    (c.a!=0xc0 && !(b->mpr[3]==0x78 && b->mpr[4]==0x79))) return false;
+  case 0xccac: {
+   if(!jb29_read(b,0x20a0,&lo) || !jb29_read(b,0x20a1,&hi)) return false;
+   uint16_t address=(uint16_t)((lo|((unsigned)hi<<8))+c.y);
+   unsigned bank=b->mpr[address>>13];
+   /* The alternate row resolves a live descriptor through mapped memory.
+    * Keep hardware banks outside this owner's read scope. */
+   if(!(bank<0x40u || (bank>=0x68u && bank<=0x87u) ||
+        (bank>=0xf8u && bank<=0xfbu))) return false;
+   bool row3100=b->mpr[3]==0x77 && b->mpr[4]==0x78 && b->mpr[5]==0x69 &&
+    jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4);
+   if(!jb29_read(b,address,&c.a) ||
+    (c.a!=0xc0 && !row3100 && !(b->mpr[3]==0x78 && b->mpr[4]==0x79))) return false;
    jb29_nz(&c,c.a); c.pc+=2; n=7; break;
+  }
   case 0xccb0: if(!jb29_write(b,0x209e,c.a)) return false; c.pc+=2; n=4; break;
   case 0xccb2: ++c.y; jb29_nz(&c,c.y); ++c.pc; n=2; break;
   case 0xccb3: c.a=0; jb29_nz(&c,c.a); ++c.pc; n=2; break;
@@ -146,7 +200,32 @@ static inline bool jr149_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu
   case 0xc587:
    c.p=(uint8_t)((c.p&~1u)|(c.y>=0xc8u)); jb29_nz(&c,(uint8_t)(c.y-0xc8u));
    c.pc+=2; n=2; break;
-  case 0xc589: if(c.p&1u) return false; c.pc=0xc596; n=4; break;
+  case 0xc589:
+   if(c.p&1u) {
+    if(c.sp!=0xebu || !jr149_c589_frame(b)) return false;
+    c.pc=0xc58b; n=2;
+   } else { c.pc=0xc596; n=4; }
+   break;
+  case 0xc58b: case 0xc58c: case 0xc58d: case 0xc58e:
+  case 0xc590: case 0xc592: case 0xc594:
+   if(c.sp!=0xebu || !jr149_c589_frame(b)) return false;
+   switch(c.pc) {
+   case 0xc58b: c.p&=(uint8_t)~1u; ++c.pc; n=2; break;
+   case 0xc58c: c.a=c.y; jb29_nz(&c,c.a); ++c.pc; n=2; break;
+   case 0xc58d: c.y=0; jb29_nz(&c,c.y); ++c.pc; n=2; break;
+   case 0xc58e:
+    if(!jb29_read(b,0x20a0,&v)) return false;
+    jblookup_adc(&c,v); c.pc+=2; n=4; break;
+   case 0xc590:
+    if(!jb29_write(b,0x20a0,c.a)) return false;
+    c.pc+=2; n=4; break;
+   case 0xc592: c.pc=(c.p&1u)?0xc594:0xc596; n=(c.p&1u)?2:4; break;
+   case 0xc594:
+    if(!jb29_read(b,0x20a1,&v) || !jb29_write(b,0x20a1,(uint8_t)(v+1u))) return false;
+    jb29_nz(&c,(uint8_t)(v+1u)); c.pc+=2; n=6; break;
+   default: return false;
+   }
+   break;
   case 0xc596:
    if(!jr149_pop(b,&c,&lo) || !jr149_pop(b,&c,&hi) || lo!=0xf8 || hi!=0xcc) return false;
    c.pc=0xccf9; n=7; break;
