@@ -6087,10 +6087,11 @@ int F0899_ORCH_ApplySourcePitHop_Compat(void* opaque,
 
 static int orch_f0267_party_environment_compat(
     struct GameWorld_Compat* world, int sourceMapIndex, int sourceX, int sourceY,
+    int ropeDescent,
     struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
 {
     struct PostMoveResolution_Compat postMove;
-    DM1PitHopSourceContext_Compat pit = {world, result, context, 0};
+    DM1PitHopSourceContext_Compat pit = {world, result, context, ropeDescent};
     int nativePit = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     int sourceDirection = world->party.direction;
 
@@ -6147,7 +6148,10 @@ static int orch_f0267_party_environment_compat(
         for (int championIndex = 0;
              championIndex < CHAMPION_MAX_PARTY;
              ++championIndex) {
-            int damage = nativePit ? 0 : postMove.championFallDamage[championIndex];
+            /* Compact timelines have no per-hop G0402 receipt: a rope
+             * descent keeps their existing no-fall-damage handling. */
+            int damage = nativePit || ropeDescent
+                ? 0 : postMove.championFallDamage[championIndex];
             if (damage > 0 &&
                 world->party.champions[championIndex].present &&
                 world->party.champions[championIndex].hp.current > 0) {
@@ -6318,7 +6322,7 @@ static int orch_dispatch_square_state_event_compat(
                 world->party.mapX == ev->mapX &&
                 world->party.mapY == ev->mapY) {
                 if (!orch_f0267_party_environment_compat(world,
-                        ev->mapIndex, ev->mapX, ev->mapY, result, context))
+                        ev->mapIndex, ev->mapX, ev->mapY, 0, result, context))
                     return 0;
             }
             /* ReDMCSB TIMELINE.C F0249 moves C04 before it snapshots the
@@ -26114,12 +26118,34 @@ int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
      * resolve environment/rotation/audio before scent and destination F0276. */
     {
         int committed = orch_f0267_party_environment_compat(world,
-            world->partyMapIndex, -1, 0, result, context);
+            world->partyMapIndex, -1, 0, 0, result, context);
         /* GAMELOOP:62 clears G0327 unconditionally after entry F0267;
          * only a later F0261 request owns another pre-timeline handoff. */
         world->newPartyMapIndex = -1;
         return committed;
     }
+}
+
+/* MENU.C F0407:1548-1561 sets G0402 and submits the party's own square to
+ * F0267. Departure sensors, scent and destination group/floor ownership run
+ * here; a map change stays pending for GAMELOOP.C:58-63 (F0003, then the
+ * PARTY(-1,0) entry) at the end of the same input phase. */
+int F0887_ORCH_MovePartyByRopeWithContext_Compat(
+    struct GameWorld_Compat* world, int destinationMapIndex,
+    int destinationX, int destinationY,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
+{
+    int sourceMapIndex, sourceX, sourceY;
+    if (!world || !result || !world->dungeon || !world->things ||
+        world->partyMapIndex != world->party.mapIndex) return 0;
+    sourceMapIndex = world->party.mapIndex;
+    sourceX = world->party.mapX;
+    sourceY = world->party.mapY;
+    world->party.mapIndex = destinationMapIndex;
+    world->party.mapX = destinationX;
+    world->party.mapY = destinationY;
+    return orch_f0267_party_environment_compat(world,
+        sourceMapIndex, sourceX, sourceY, 1, result, context);
 }
 
 int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(

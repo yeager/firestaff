@@ -16483,6 +16483,15 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;inventory;death;skip-safe")
 
+    add_executable(test_m11_dm1_pc34_source_side_effects_real
+        tests/test_m11_dm1_pc34_source_side_effects_real.c)
+    target_link_libraries(test_m11_dm1_pc34_source_side_effects_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_source_side_effects_real COMMAND test_m11_dm1_pc34_source_side_effects_real)
+    set_tests_properties(m11_dm1_pc34_source_side_effects_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 300
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;source-audit;skip-safe")
+
     add_executable(test_dm1_pc34_native_end_player_m11_rejection
         tests/test_dm1_pc34_native_end_player_m11_rejection.c)
     target_link_libraries(test_dm1_pc34_native_end_player_m11_rejection PRIVATE firestaff_m11)
@@ -75158,6 +75167,20 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
     set_tests_properties(m11_dm1_native_giggler_inventory_pc34_compat PROPERTIES TIMEOUT 60
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;native;timeline;combat;synthetic;source-runtime")
+endif()
+
+# Status hands, drop key, rope descent, illusory wall and floor pickup.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_source_side_effects_pc34_compat tests/test_m11_dm1_source_side_effects_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_source_side_effects_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    target_include_directories(test_m11_dm1_source_side_effects_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_source_side_effects_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME m11_dm1_source_side_effects_pc34_compat COMMAND test_m11_dm1_source_side_effects_pc34_compat)
+    set_tests_properties(m11_dm1_source_side_effects_pc34_compat PROPERTIES TIMEOUT 60
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;inventory;movement;synthetic;source-runtime")
 endif()
 
 # Genuine theft of a weapon and nonzero-index container, then paid F0190 death.

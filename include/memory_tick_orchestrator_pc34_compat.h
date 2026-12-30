@@ -1011,6 +1011,11 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     const DM1RuntimeContext_Compat* context);
 /* After a genuine F0003 handoff: full source(-1,0) F0267 environment,
  * scent callback and destination addition, then GAMELOOP:62 request clearing. */
+/* MENU.C F0407 CLIMB DOWN: F0267 with G0402 set, from the live party square. */
+int F0887_ORCH_MovePartyByRopeWithContext_Compat(
+    struct GameWorld_Compat* world, int destinationMapIndex,
+    int destinationX, int destinationY,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context);
 int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
     struct GameWorld_Compat* world, struct TickResult_Compat* result,
     const DM1RuntimeContext_Compat* context);

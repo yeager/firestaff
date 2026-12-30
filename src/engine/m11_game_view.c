@@ -33794,6 +33794,8 @@ static int m11_dm1_source_equipment_preflight(const M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short incoming, unsigned short outgoing);
 static void m11_dm1_source_equipment_delta(M11_GameViewState* state,
     int champion, int sourceSlot, unsigned short thing, int factor);
+static void m11_dm1_source_slot_exchanged(M11_GameViewState* state,
+    int champion, int sourceSlot, unsigned short outgoing, unsigned short incoming);
 /* Private F0267 core only: death cleanup must never re-enter StopWaiting. */
 static int m11_drop_detached_thing_to_square(M11_GameViewState* state,
     unsigned short thing, int mapX, int mapY);
@@ -34583,6 +34585,7 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
     struct ChampionState_Compat* champ;
     unsigned short item = THING_NONE;
     int dropSlot = -1;
+    int dropSourceSlot;
     int slot;
     char itemName[48];
     char champName[16];
@@ -34680,7 +34683,23 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
     }
 
     item = champ->inventory[dropSlot];
+    /* CHAMPION.C F0318:1546 and F0302 both remove possessions through F0300,
+     * so the host drop key must not leave their modifiers behind. */
+    for (dropSourceSlot = 29; dropSourceSlot >= 0; --dropSourceSlot)
+        if (dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(
+                dropSourceSlot + 8) == dropSlot) break;
+    if (dropSourceSlot < 0 ||
+        !m11_dm1_source_equipment_preflight(state,
+            state->world.party.activeChampionIndex, dropSourceSlot,
+            THING_NONE, item)) {
+        m11_set_status(state, "DROP", "CHAIN ERROR");
+        return 0;
+    }
+    if (item == state->v1OpenChestThing)
+        DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
     champ->inventory[dropSlot] = THING_NONE;
+    m11_dm1_source_slot_exchanged(state, state->world.party.activeChampionIndex,
+                                  dropSourceSlot, item, THING_NONE);
     {
         unsigned short beforeHead = m11_square_chain_head(
             &state->world, state->world.party.mapIndex,
@@ -34696,6 +34715,9 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
                                        beforeHead, 0);
             /* Restore if chain operation fails */
             champ->inventory[dropSlot] = item;
+            m11_dm1_source_slot_exchanged(state,
+                state->world.party.activeChampionIndex, dropSourceSlot,
+                THING_NONE, item);
             m11_set_status(state, "DROP", "CHAIN ERROR");
             return 0;
         }
@@ -52988,6 +53010,28 @@ static void m11_dm1_source_equipment_delta(M11_GameViewState* state,
     }
 }
 
+/* The effects every DM1 slot exchange shares, whichever control caused it:
+ * CHAMPION.C F0302:704-709 removes the old object's modifiers, then adds the
+ * new one's. F0300:544-546 and F0301:623-625 close the attack menu when its
+ * owner's action hand changes. Call after the slot write is accepted. */
+static void m11_dm1_source_slot_exchanged(M11_GameViewState* state,
+    int champion, int sourceSlot, unsigned short outgoing, unsigned short incoming)
+{
+    if (!m11_is_dm1_source_kind(state->sourceKind)) return;
+    m11_dm1_source_equipment_delta(state, champion, sourceSlot, outgoing, -1);
+    m11_dm1_source_equipment_delta(state, champion, sourceSlot, incoming, 1);
+    if (sourceSlot == 1 &&
+        state->actingChampionOrdinal == (unsigned int)(champion + 1))
+        M11_GameView_ClearActingChampion(state);
+    if (outgoing != THING_NONE && outgoing != THING_ENDOFLIST &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == outgoing &&
+        m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) {
+        /* F0300 may close a scroll or extinguish a torch; refresh the
+         * outgoing mouse-hand icon after those activation changes. */
+        (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, outgoing);
+    }
+}
+
 static int m11_v1_open_chest_valid(const M11_GameViewState*);
 
 /* Source F0300/F0299 owner for synchronous native F0193. The service
@@ -66487,6 +66531,20 @@ static int m11_c080_grab_rendered_pile_target(M11_GameViewState* state,
             screenY >= target->y + target->h) {
             continue;
         }
+        if (target->mapX != state->world.party.mapX ||
+            target->mapY != state->world.party.mapY) {
+            /* CLIKVIEW.C F0373:99-116 leaves a front-square object alone
+             * while a non-levitating creature stands on its cell. */
+            M11_ViewportCell cell;
+            memset(&cell, 0, sizeof(cell));
+            cell.valid = 1;
+            cell.mapX = target->mapX;
+            cell.mapY = target->mapY;
+            if (m11_c080_front_item_blocked_by_creature(state, &cell,
+                    (int)((THING_GET_CELL(target->thing) -
+                           (unsigned int)state->world.party.direction) & 3u)))
+                return 0;
+        }
         if (!m11_unlink_thing_from_square(&state->world,
                                           target->mapIndex,
                                           target->mapX, target->mapY,
@@ -66515,6 +66573,33 @@ static int m11_c080_grab_rendered_pile_target(M11_GameViewState* state,
         return 1;
     }
     return 0;
+}
+
+/* Test seam: click one floor object as though it were the only sprite the
+ * last frame painted. The painted list itself needs original graphics. */
+int M11_GameView_ProbeDm1RenderedPileGrab(M11_GameViewState* state,
+    unsigned short thing, int mapX, int mapY)
+{
+    M11_Dm1RenderedPileTarget saved = s_m11_dm1_rendered_pile_targets[0];
+    int savedCount = s_m11_dm1_rendered_pile_target_count;
+    M11_Dm1RenderedPileTarget only;
+    int grabbed;
+    if (!state) return 0;
+    memset(&only, 0, sizeof(only));
+    only.valid = 1;
+    only.thing = thing;
+    only.mapIndex = state->world.party.mapIndex;
+    only.mapX = mapX;
+    only.mapY = mapY;
+    only.x = M11_VIEWPORT_X;
+    only.y = M11_VIEWPORT_Y;
+    only.w = only.h = 1;
+    s_m11_dm1_rendered_pile_targets[0] = only;
+    s_m11_dm1_rendered_pile_target_count = 1;
+    grabbed = m11_c080_grab_rendered_pile_target(state, 0, 0);
+    s_m11_dm1_rendered_pile_targets[0] = saved;
+    s_m11_dm1_rendered_pile_target_count = savedCount;
+    return grabbed;
 }
 
 /* Drop the leader hand object onto a floor cell or alcove.
@@ -67439,7 +67524,11 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         unsigned char square;
         if(m11_get_square_byte(&state->world,state->world.party.mapIndex,
             frontCell.mapX,frontCell.mapY,&square)&&
-           (square>>5)==DUNGEON_ELEMENT_FAKEWALL && !(square&4))facingWall=1;
+           (square>>5)==DUNGEON_ELEMENT_FAKEWALL && !(square&4) &&
+           /* CLIKVIEW.C F0377:404,452-456: a closed imaginary wall is open
+            * space for a held object, so F0375 and drop cells 2/3 apply. */
+           !((square&1) && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)!=THING_NONE))
+            facingWall=1;
     }
     alcoveItemHit = facingAlcove && m11_dm1_alcove_item_hit_test(state, x, y);
 
@@ -81391,6 +81480,10 @@ static int m11_process_v1_status_hand_slot_box_click(M11_GameViewState* state,
         (slotThing == THING_NONE || slotThing == THING_ENDOFLIST)) {
         return 0;
     }
+    if (state->dm1IigsActive)
+        return m11_iigs_exchange_slot(state, championIndex, slotBoxIndex & 1);
+    if (!m11_dm1_source_equipment_preflight(state, championIndex,
+            slotBoxIndex & 1, leaderThing, slotThing)) return 0;
     if (leaderThing != THING_NONE && leaderThing != THING_ENDOFLIST) {
         unsigned int allowedSlots =
             m11_allowed_slots_for_state_thing(state, leaderThing);
@@ -81432,6 +81525,10 @@ static int m11_process_v1_status_hand_slot_box_click(M11_GameViewState* state,
             return 0;
         }
     }
+    /* F0302 owns both the status and inventory boxes: the same F0300/F0301
+     * effects apply to C020..C027 as to the open inventory's hands. */
+    m11_dm1_source_slot_exchanged(state, championIndex, slotBoxIndex & 1,
+                                  slotThing, leaderThing);
     m11_refresh_hash(state);
     return 1;
 }
@@ -88144,11 +88241,10 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
 static int m11_perform_climb_down_f0407(M11_GameViewState* state,
                                         int* outCancelDisable) {
     struct MovementResult_Compat move;
-    struct PartyState_Compat movedParty;
-    struct PostMoveResolution_Compat postMove;
-    DM1PitHopSourceContext_Compat pitContext;
-    DM1RuntimeContext_Compat pitRuntime;
+    struct TickResult_Compat moveResult;
+    DM1RuntimeContext_Compat runtimeContext;
     int nativePit;
+    int sourceMapIndex;
     unsigned char frontSquare;
     int dx;
     int dy;
@@ -88201,37 +88297,42 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
         return climbPlan.performed;
     }
 
-    movedParty = state->world.party;
-    movedParty.mapX = move.newMapX;
-    movedParty.mapY = move.newMapY;
-    movedParty.direction = move.newDirection;
-    movedParty.mapIndex = move.newMapIndex;
-    memset(&postMove, 0, sizeof(postMove));
+    sourceMapIndex = state->world.party.mapIndex;
     nativePit = F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline);
-    memset(&pitContext, 0, sizeof(pitContext));
-    if (nativePit) {
-        m11_source_runtime_context(state, &pitRuntime);
-        pitContext.world = &state->world;
-        pitContext.result = &state->lastTickResult;
-        pitContext.runtimeContext = &pitRuntime;
-        pitContext.ropePending = 1;
+    m11_source_runtime_context(state, &runtimeContext);
+    memset(&moveResult, 0, sizeof(moveResult));
+    /* MENU.C F0407:1560 enters F0267 itself: departure and arrival sensors,
+     * scent and the landing square's group belong to that shared owner. A
+     * new level stays in newPartyMapIndex, so the End of this input phase
+     * runs F0003 and the map entry before the timeline (GAMELOOP.C:58-63). */
+    if (!F0887_ORCH_MovePartyByRopeWithContext_Compat(&state->world,
+            move.newMapIndex, move.newMapX, move.newMapY,
+            &moveResult, &runtimeContext)) {
+        if (nativePit) state->world.pc34NativeTimelineFault = 1;
+        return 0;
     }
-    if (!F0704_MOVEMENT_ResolvePostMoveEnvironmentWithPitEffect_Compat(
-        state->world.dungeon, state->world.things, &movedParty,
-        state->world.gameTick, nativePit ? F0899_ORCH_ApplySourcePitHop_Compat : NULL,
-        &pitContext, &postMove)) return 0;
-
-    state->world.party.mapX = postMove.finalMapX;
-    state->world.party.mapY = postMove.finalMapY;
-    (void)F0284_CHAMPION_SetPartyDirection_Compat(
-        &state->world.party, postMove.finalDirection);
-    state->world.party.mapIndex = postMove.finalMapIndex;
-    state->world.partyMapIndex = postMove.finalMapIndex;
-    state->world.newPartyMapIndex = -1;
+    /* The action tail reuses lastTickResult for its End receipts. Consume
+     * the command's own sounds and sensor receipts here, once. */
+    m11_process_emissions_only(state, &moveResult);
+    if (m11_native_command_failed(state, "ACTION")) return 0;
     if (m11_is_dm1_source_kind(state->sourceKind) &&
-        movedParty.mapIndex != postMove.finalMapIndex)
+        sourceMapIndex != state->world.party.mapIndex) {
         m11_dm1_wire_current_map_alcove_list(state,
-                                             postMove.finalMapIndex);
+                                             state->world.party.mapIndex);
+        /* NEWMAP.C F0003 selects the destination map's soundtrack. */
+        if (state->dm1MusicSourceBound) {
+            DM1_V1_F0740F0743MusicReceiptPc34 musicReceipt;
+            (void)dm1_v1_f0742_set_map_track_pc34(
+                &state->dm1MusicSource, &state->dm1MusicState,
+                state->world.party.mapIndex, &musicReceipt);
+        }
+        if (state->dm1FmtownsStartupReceiptValid) {
+            int cdTrack = dm1_v1_fmtowns_cd_track_for_map(
+                state->world.party.mapIndex);
+            if (cdTrack > 0 && cdTrack != state->dm1FmtownsCddaCurrentTrack)
+                m11_dm1_dispatch_fmtowns_cdda(state, cdTrack);
+        }
+    }
     /* Legacy worlds keep the prior stamina handling. Native F0267 applies
      * rope cost on the first pit hop inside F0899. */
     for (i = 0; !nativePit && i < state->world.party.championCount &&
@@ -91139,14 +91240,8 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
         }
         /* CHAMPION.C F0302:704-709: remove old modifier, then add new.
          * Commit only after the existing slot/hand rollback checks pass. */
-        m11_dm1_source_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, slotThing, -1);
-        m11_dm1_source_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, leaderThing, 1);
-        if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND && slotThing != THING_NONE &&
-            slotThing != THING_ENDOFLIST) {
-            /* F0300 may close a scroll or extinguish a torch; refresh the
-             * outgoing mouse-hand icon after those activation changes. */
-            (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, slotThing);
-        }
+        m11_dm1_source_slot_exchanged(state, championIndex, sourceSlotBoxIndex - 8,
+                                      slotThing, leaderThing);
         if (championSlot == CHAMPION_SLOT_ACTION_HAND) {
             m11_refresh_v1_action_hand_chest_panel(state, championIndex, slotThing, leaderThing);
         }
@@ -91166,10 +91261,8 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
             state, championIndex, championSlot, slotThing);
         return 0;
     }
-    m11_dm1_source_equipment_delta(state, championIndex, sourceSlotBoxIndex - 8, slotThing, -1);
-    if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) {
-        (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, slotThing);
-    }
+    m11_dm1_source_slot_exchanged(state, championIndex, sourceSlotBoxIndex - 8,
+                                  slotThing, THING_NONE);
     if (championSlot == CHAMPION_SLOT_ACTION_HAND) {
         m11_refresh_v1_action_hand_chest_panel(state, championIndex, slotThing, THING_NONE);
     }

@@ -1,3 +1,30 @@
+## Source audit follow-up (2026-12-30)
+
+- The host stairs key (`m11_try_stairs_transition`) runs F0003 but not the
+  F0267 sensor passes that walking into stairs performs.
+- MOVESENS.C F0275 updates the leader hand between wall sensors in one cell.
+  F0726 evaluates all of them with the hand from before the click. Check
+  whether an original square depends on it.
+- Sensor capacity is 8 per square; the source has no limit. Count the
+  original dungeon's largest square.
+- GROUP.C AI, PROJEXPL.C, REVIVE.C and ENDGAME.C were not audited.
+
+## DM1 real-media tests that fail on main
+
+Run with original media in a cloud container on 2026-12-30, these fail on
+07e5a9c8. The causes are not diagnosed; some may come from the container.
+
+- `m11_dm1_real_alcove_item_runtime_pc34` and `_fmtowns`.
+- PC34 host tests: `source_projectile_host`, `wall_dynamic_host`,
+  `multi_projectile_host`, `source_creature_host`,
+  `action_magic_projectile_real`, `object_teleporter_real`,
+  `idle_rest_regen_real` and `action_menu_eligibility_real`.
+- PC34 campaign tests: `campaign_first_key_real`,
+  `level10_snake_entry_real`, `level10_snake_combat_real`,
+  `campaign_level9_to_snake_real`, `campaign_level11_main_exit_real`.
+- The Amiga 2.0 and Atari ST (English, German, French) name, floor drop and
+  leader death tests, and most of their archive boot tests.
+
 ## Modern model quality
 
 Raise the [103 assessed model scores](docs/dm1/modern-model-quality.md)

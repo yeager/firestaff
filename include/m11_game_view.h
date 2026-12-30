@@ -3089,6 +3089,9 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
  *
  * Ref: ReDMCSB MENU.C F0407_MENUS_IsActionPerformed. */
 int M11_GameView_GetProjectileCount(const M11_GameViewState* state);
+/* Runs CLIKVIEW.C F0373 for one floor object treated as the painted pile top. */
+int M11_GameView_ProbeDm1RenderedPileGrab(M11_GameViewState* state,
+    unsigned short thing, int mapX, int mapY);
 int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                               int championIndex,
                                               int actionIndex);

@@ -4,6 +4,26 @@ All 46 DM1 weapons have [floor models](src/engine/dm1_modern_weapons.c) in
 Modern mode. They share 27 [baked Tripo models](docs/dm1/tripo-item-import.md#textured-floor-weapons). The [object review](docs/dm1/modern-object-visual-review.md#floor-weapons)
 records the source comparison and the remaining gaps.
 
+## DM1 side effects of slot, rope and viewport controls
+
+- 2026-12-30: The status boxes' hands and the drop key now share the
+  inventory's CHAMPION.C F0299-F0302 effects: modifiers, torches, scrolls
+  and the open attack menu. Moving a staff between routes no longer leaves
+  maximum mana too high or too low.
+- CLIMB DOWN enters MOVESENS.C F0267 itself. Departure and arrival sensors,
+  scent, the landing square's group and the F0003 map entry now run, so
+  creatures on the new level wake up. F0330 stamps the departure map while
+  that entry is pending.
+- A held object can be thrown or dropped through a closed illusory wall
+  (CLIKVIEW.C F0377:404,452-512). A painted floor object under a
+  non-levitating creature stays put (F0373:99-116).
+- `m11_dm1_source_side_effects_pc34_compat` covers these with constructed
+  data. `m11_dm1_pc34_source_side_effects_real` repeats them in the original
+  PC34 English dungeon: a staff, six pits, four fake walls (one illusory)
+  and a floor item under a creature on map 1. The same test fails on
+  07e5a9c8. It places the party and items by hand, so it is not
+  natural-play evidence.
+
 ## Modern model quality audit
 
 The [quality report](docs/dm1/modern-model-quality.md) scores all 27

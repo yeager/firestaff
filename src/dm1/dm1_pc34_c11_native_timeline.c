@@ -114,7 +114,11 @@ static int c11_native_world_valid(const struct GameWorld_Compat *world)
            world->gameTick <= C11_TIME_MASK &&
            world->timeline.nowTick == world->gameTick &&
            world->party.mapIndex >= 0 && world->party.mapIndex <= 255 &&
-           world->partyMapIndex == world->party.mapIndex;
+           world->partyMapIndex >= 0 && world->partyMapIndex <= 255 &&
+           /* MENU.C F0407's tail runs F0330 after CLIMB DOWN's F0267 but
+            * before GAMELOOP.C:58-63 enters the pending map (G0327). */
+           (world->partyMapIndex == world->party.mapIndex ||
+            world->newPartyMapIndex == world->party.mapIndex);
 }
 
 static int c11_commit(
@@ -163,7 +167,8 @@ int DM1_PC34_C11_Schedule(
             &staged, previous.physicalSlot, NULL, NULL)) return 0;
 
     memset(&source, 0, sizeof(source));
-    source.map_time = DM1_MAP_TIME_MAKE(world->party.mapIndex, target);
+    /* F0330:2250 stamps G0309, still the departure map during a handoff. */
+    source.map_time = DM1_MAP_TIME_MAKE(world->partyMapIndex, target);
     source.type = C11_SOURCE_TYPE;
     source.priority = (unsigned char)championIndex;
     source.b_mapX = 0; /* F0330 initializes B.SlotOrdinal to zero. */
@@ -171,7 +176,7 @@ int DM1_PC34_C11_Schedule(
     memset(&payload, 0, sizeof(payload));
     payload.kind = TIMELINE_EVENT_ENABLE_CHAMPION_ACTION;
     payload.fireAtTick = target;
-    payload.mapIndex = world->party.mapIndex;
+    payload.mapIndex = world->partyMapIndex;
     payload.aux0 = C11_SOURCE_TYPE;
     payload.aux1 = 0;
     payload.aux2 = C11_SOURCE_TYPE;
