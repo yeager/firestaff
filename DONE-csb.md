@@ -7,6 +7,8 @@ Hellhound, Ant Man, Muncher and Viper Demon. See
 in captures of the original English `MINI.DAT` in all four headings, all six
 light rows, in full squares and during strikes. `csb_v22_gl_sculpt` tests
 placement, `csb_v22_wide_creature_gl_original` dispatches all 27 types.
+Black Flame, Zytaz and Rive are drawn as fire, dust and a rift of light in
+`csb_v22_gl_volume.c`, tested by `csb_v22_gl_volume`.
 Rendered in software only, and not yet played on a real graphics card.
 
 ## CSB party death and reloading the startup save

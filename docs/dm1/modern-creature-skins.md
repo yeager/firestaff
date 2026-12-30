@@ -94,7 +94,12 @@ replaced nine others in DUNGEON.C G0243. Six of them read their files under
 40 plus their type: 41 Slime Devil, 43 Flying Eye, 44 Hellhound, 56 Ant Man,
 57 Muncher and 62 Viper Demon. Without the file the older mesh is drawn.
 The Flying Eye and the Muncher hang in the air.
-Rive, Black Flame and Zytaz have no solid body and keep their older look.
+
+Black Flame, Zytaz and Rive have no solid body. They are
+[drawn in light](../../src/csb_gpu/csb_v22_gl_volume.c) over the opaque
+scene: the fire of DM1, a cloak of dust about a burning eye, and a flicker
+over the floor that tears open when it strikes. They cast no shadow, light
+no walls and are missing from floor reflections.
 
 ## Scores
 

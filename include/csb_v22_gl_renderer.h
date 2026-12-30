@@ -17,6 +17,8 @@ struct CSB_V22_GLRenderer;
 /* Borrowed display texture. Enable only in a context-sharing session. */
 unsigned int csb_v22_gl_renderer_shared_output(struct CSB_V22_GLRenderer *renderer, int enabled);
 
+struct CSB_V22_GLVolume;
+
 typedef struct CSB_V22_GLRenderer {
     void *state;
 } CSB_V22_GLRenderer;
@@ -96,6 +98,11 @@ typedef struct CSB_V22_GLActorDraw {
  * without an eight-actor cap. Keep draw capacity separate from the
  * smaller per-frame lighting and shadow budgets. */
 #define CSB_V22_GL_MAX_ACTORS 32
+
+/* Fire, embers and rifts for the next draw, blended over the opaque scene.
+ * The renderer copies them. The list is empty again after that draw. */
+void csb_v22_gl_renderer_set_volumes(CSB_V22_GLRenderer *renderer,
+                                     const struct CSB_V22_GLVolume *volumes, int count);
 
 /* Requires a current OpenGL 3.3 core context. Owns only GPU resources and a
  * bounded readback buffer; the caller owns source media and game state. */

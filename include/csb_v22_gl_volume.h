@@ -1,0 +1,32 @@
+#ifndef FIRESTAFF_CSB_V22_GL_VOLUME_H
+#define FIRESTAFF_CSB_V22_GL_VOLUME_H
+
+/* Creatures without a solid surface in the FM Towns Modern scene. */
+enum {
+    CSB_V22_VOLUME_FLAME, /* Black Flame, shared with DM1. */
+    CSB_V22_VOLUME_SHROUD, /* Zytaz: a cloak of dust about a burning eye. */
+    CSB_V22_VOLUME_RIFT   /* Rive: a shimmer that tears open. */
+};
+
+typedef struct CSB_V22_GLVolume {
+    float foot[3];  /* Scene position on the floor. */
+    float height;   /* Squares. */
+    int kind;
+    float seconds;  /* Running time. */
+    float attack;   /* 0 at rest to 1 in the blow. */
+    float strength; /* Faint side view of Zytaz. */
+} CSB_V22_GLVolume;
+
+#define CSB_V22_GL_MAX_VOLUMES 32
+
+/* Volume of a CSB creature type, or -1. */
+int csb_v22_gl_volume_kind(int creature_type);
+/* Returns 0 on failure. Needs a current OpenGL 3.3 core context. */
+int csb_v22_gl_volume_programs(unsigned int programs[2]);
+/* Blends into colour attachment 0 and clears attachment 1's validity. The
+ * caller keeps the depth test on and restores its program and blending. */
+void csb_v22_gl_volume_draw(const unsigned int programs[2],
+                            const CSB_V22_GLVolume *volumes, int count,
+                            const float view_projection[16], const float jitter[2]);
+
+#endif

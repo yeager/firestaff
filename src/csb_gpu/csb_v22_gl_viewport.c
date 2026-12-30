@@ -36,6 +36,7 @@
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_item_lod.h"
 #include "csb_v22_gl_sculpt.h"
+#include "csb_v22_gl_volume.h"
 #include "dm1_modern_creature_skin.h"
 #include "csb_v22_shared_gem.h"
 #include "csb_v22_shared_food.h"
@@ -399,6 +400,8 @@ typedef struct CSB_V22_GLViewportState {
     size_t motion_capacity[CSB_V22_GL_MAX_ACTORS];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_Sculpt sculpts[27];
+    CSB_V22_GLVolume volumes[CSB_V22_GL_MAX_VOLUMES];
+    int volume_count;
     uint64_t sculpt_texture_id[27];
     float *sculpt_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
@@ -2515,6 +2518,37 @@ static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
     return 1;
 }
 
+/* The switch that turns the jointed bodies off also brings back these older
+ * looks. */
+static int viewport_volumes_enabled(void)
+{
+    const char *skins = getenv("FIRESTAFF_CREATURE_SKINS");
+    return !skins || skins[0];
+}
+
+/* The heights are those of the front graphics G608, G617 and G647, on the
+ * scale of csb_v22_gl_sculpt.c. */
+static void viewport_volume_creature(CSB_V22_GLVolume *volume,
+    const CSB_V22_SceneThing *group, int member,
+    const CSB_V1_RuntimeProfile *runtime, int zytaz_offset, float x, float z)
+{
+    static const float pixels[3] = {84.0f, 82.0f, 85.0f};
+    const uint32_t key = csb_v22_scene_creature_key(group->handle, member);
+    memset(volume, 0, sizeof(*volume));
+    volume->kind = csb_v22_gl_volume_kind(group->creature_type);
+    volume->foot[0] = x;
+    volume->foot[2] = z;
+    volume->height = pixels[volume->kind] * 0.9f / 82.0f;
+    volume->seconds = csb_v22_sculpt_seconds(runtime->tick_count, key);
+    volume->attack = csb_v22_sculpt_strike(key,
+        (group->active_aspects[member] & 0x80u) &&
+        (volume->kind != CSB_V22_VOLUME_SHROUD || zytaz_offset == 3));
+    /* G648 shows the side of a Zytaz as a fainter cloud. */
+    volume->strength = zytaz_offset == 1 ? 0.5f : 1.0f;
+    /* This scene is exposed brighter than DM1's. Keep the flame black. */
+    if (volume->kind == CSB_V22_VOLUME_FLAME) volume->strength = 0.5f;
+}
+
 static int prepare_scene_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
@@ -2537,6 +2571,7 @@ static int prepare_scene_actors(
              runtime, things, &resolved)))) return -1;
     memset(draws, 0, CSB_V22_GL_MAX_ACTORS * sizeof(draws[0]));
     csb_v22_sculpt_begin_scene();
+    state->volume_count = 0;
     graphics = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
     graphics_size = profile->fmtowns_graphics_bytes
@@ -3936,6 +3971,15 @@ static int prepare_scene_actors(
                     }
                     continue;
                 }
+            }
+            if (csb_v22_gl_volume_kind(group->creature_type) >= 0 &&
+                viewport_volumes_enabled()) {
+                if (state->volume_count >= CSB_V22_GL_MAX_VOLUMES) continue;
+                if (!viewport_creature_position(group, runtime->party_dir, member,
+                        wide, cells, item, &actor_x, &actor_z)) return -1;
+                viewport_volume_creature(&state->volumes[state->volume_count++],
+                    group, member, runtime, zytaz_offset, actor_x, actor_z);
+                continue;
             }
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (csb_v22_sculpt_file(group->creature_type) >= 0) {
@@ -6099,6 +6143,7 @@ static int draw_wide_contents_internal(
             floor_things.items[floor_things.count] = *thing;
             floor_things.cell_indices[floor_things.count++] = ci;
         }
+        state->volume_count = 0;
         count = floor_things.count ? prepare_scene_actors(state, profile, runtime,
             active_palette_rgb6, NULL, &floor_things, &scene->cells, draws) : 0;
         if (count < 0 ||
@@ -6113,6 +6158,8 @@ static int draw_wide_contents_internal(
                 runtime->party_x,runtime->party_y,runtime->party_dir) ||
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
                 state->hdr_active ? runtime->party_dir : 0)) return 0;
+        csb_v22_gl_renderer_set_volumes(&state->renderer, state->volumes,
+                                        state->volume_count);
         if (texture) {
             unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_field_layers(
                 &state->renderer, &scene->packet, draws, count, decals,
@@ -6313,6 +6360,7 @@ int csb_v22_gl_viewport_draw(
         --drawable_things.count;
         --item;
     }
+    state->volume_count = 0;
     actor_count = drawable_things.count ? prepare_scene_actors(
         state, profile, runtime, active_palette_rgb6, &drawable_things,
         NULL, NULL, actor_draws) : 0;
@@ -7003,6 +7051,8 @@ int csb_v22_gl_viewport_draw(
         d2c_fluxcage || d2_side_teleporter || d2_side_fluxcage ||
         d3_teleporter || d3_fluxcage || d2_outer_teleporters))
         return reject_frame(state);
+    csb_v22_gl_renderer_set_volumes(&state->renderer, state->volumes,
+                                    state->volume_count);
     if (!(actor_count ? csb_v22_gl_renderer_draw_with_actors(
               &state->renderer, &packet, actor_draws, actor_count,
               view_projection, output_rgba, output_size, output_stride)

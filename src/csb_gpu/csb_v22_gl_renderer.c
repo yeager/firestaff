@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include "csb_v22_gl_renderer.h"
+#include "csb_v22_gl_volume.h"
 #include "csb_v22_horizontal_source_mean.h"
 #include "csb_v22_actor_detail.h"
 #include "csb_v22_brdf_lut.h"
@@ -167,6 +168,9 @@ typedef struct CSB_V22_GLState {
     float *indexed_vertices;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
     GLuint field_sampler;
+    GLuint volume_programs[2];
+    CSB_V22_GLVolume volumes[CSB_V22_GL_MAX_VOLUMES];
+    int volume_count;
     GLuint shared_maps[3];
     GLfloat shared_rects[11][4];
     int shared_ready;
@@ -1315,6 +1319,16 @@ void csb_v22_gl_renderer_unload_shared_dungeon(CSB_V22_GLRenderer *renderer)
     state->history_valid = 0;
 }
 
+void csb_v22_gl_renderer_set_volumes(CSB_V22_GLRenderer *renderer,
+                                     const CSB_V22_GLVolume *volumes, int count)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || (count > 0 && !volumes)) return;
+    state->volume_count = count < 0 ? 0 : count > CSB_V22_GL_MAX_VOLUMES
+        ? CSB_V22_GL_MAX_VOLUMES : count;
+    memcpy(state->volumes, volumes, (size_t)state->volume_count * sizeof(*volumes));
+}
+
 void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
 {
     CSB_V22_GLState *state;
@@ -1329,6 +1343,8 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->bloom_resolve_program) glDeleteProgram(state->bloom_resolve_program);
     if (state->contact_program) glDeleteProgram(state->contact_program);
     if (state->focus_program) glDeleteProgram(state->focus_program);
+    for (int i = 0; i < 2; ++i)
+        if (state->volume_programs[i]) glDeleteProgram(state->volume_programs[i]);
     if (state->previous_position_vbo) glDeleteBuffers(1, &state->previous_position_vbo);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
         free(state->previous_positions[i]);
@@ -4429,7 +4445,30 @@ static int draw_internal(
             glBlendFuncSeparate((GLenum)src_rgb,(GLenum)dst_rgb,(GLenum)src_a,(GLenum)dst_a);
         }
     }
+    if (!planar_pass && state->volume_count &&
+        (state->volume_programs[0] ||
+         csb_v22_gl_volume_programs(state->volume_programs))) {
+        GLint src_rgb, dst_rgb, src_a, dst_a;
+        glGetIntegerv(GL_BLEND_SRC_RGB, &src_rgb);
+        glGetIntegerv(GL_BLEND_DST_RGB, &dst_rgb);
+        glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a);
+        glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
+        glEnable(GL_BLEND);
+        /* Premultiplied light. The alpha rule matches the teleporter field. */
+        glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ZERO);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_CULL_FACE);
+        csb_v22_gl_volume_draw(state->volume_programs, state->volumes,
+                               state->volume_count, view_projection, jitter);
+        glEnable(GL_CULL_FACE);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+        glBlendFuncSeparate((GLenum)src_rgb, (GLenum)dst_rgb,
+                            (GLenum)src_a, (GLenum)dst_a);
+        glUseProgram(state->scene_program);
+    }
     } /* mirrored and normal scene passes */
+    state->volume_count = 0;
     if (state->temporal_aa && !seed_history) {
         glBindFramebuffer(GL_FRAMEBUFFER, state->temporal_fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,

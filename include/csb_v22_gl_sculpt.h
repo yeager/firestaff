@@ -47,6 +47,8 @@ int csb_v22_sculpt_moving(void);
 void csb_v22_sculpt_begin_scene(void);
 /* Walk phase in radians and eased strike for one group member. */
 float csb_v22_sculpt_phase(uint32_t tick, uint32_t key);
+/* Running time for fire, which has no loop. */
+float csb_v22_sculpt_seconds(uint32_t tick, uint32_t key);
 float csb_v22_sculpt_strike(uint32_t key, int attacking);
 
 #endif

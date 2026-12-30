@@ -25,6 +25,13 @@ float csb_v22_sculpt_phase(uint32_t tick, uint32_t key)
     return (float)(6.283185307 * fmod(turn + 0.23 * (double)(key & 63u), 1.0));
 }
 
+float csb_v22_sculpt_seconds(uint32_t tick, uint32_t key)
+{
+    const uint64_t now = s_clock ? s_clock : (uint64_t)tick * 166u;
+    s_bodies = 1;
+    return (float)(now % 3600000u) * 0.001f + 3.7f * (float)(key & 63u);
+}
+
 /* Ease the strike in over 250 ms and out over 350 ms, as in DM1. */
 float csb_v22_sculpt_strike(uint32_t key, int attacking)
 {
