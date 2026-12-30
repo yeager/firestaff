@@ -110,6 +110,12 @@ typedef struct GlApi {
  void (APIENTRY *DrawElements)(GLenum,GLsizei,GLenum,const void *);
  GlViewportProc *Scissor;
  void (APIENTRY *Finish)(void);
+ void (APIENTRY *PolygonOffset)(GLfloat,GLfloat);
+ PFNGLGENQUERIESPROC GenQueries;
+ PFNGLDELETEQUERIESPROC DeleteQueries;
+ PFNGLBEGINQUERYPROC BeginQuery;
+ PFNGLENDQUERYPROC EndQuery;
+ PFNGLGETQUERYOBJECTUIVPROC GetQueryObjectuiv;
 } GlApi;
 
 typedef struct GlVertex {
@@ -264,6 +270,10 @@ LOAD(DrawBuffers,"glDrawBuffers");LOAD(BlendFunc,"glBlendFunc");LOAD(DepthMask,"
  LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
  LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");LOAD(DrawElements,"glDrawElements");
  LOAD(Scissor,"glScissor");LOAD(Finish,"glFinish");
+ LOAD(PolygonOffset,"glPolygonOffset");
+ LOAD(GenQueries,"glGenQueries");LOAD(DeleteQueries,"glDeleteQueries");
+ LOAD(BeginQuery,"glBeginQuery");LOAD(EndQuery,"glEndQuery");
+ LOAD(GetQueryObjectuiv,"glGetQueryObjectuiv");
 #undef LOAD
  return 1;
 }
@@ -4119,6 +4129,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  const StillView *still=planar?NULL:still_view(state,scene,camera,&list);
  if(still)still_restore(state,still,scene,camera,&list);
  gl_stage(state,"kept stone");
+ if(still)still_measure(state,&list);
  hidden_columns_depth(state,0.0f);
  draw_geometry(state,&list,1);
  hidden_columns_depth(state,1.0f);

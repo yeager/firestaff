@@ -4,7 +4,9 @@
  * they only change when the party moves, the light changes or a door opens.
  * Draw them once into their own targets, one per step of the temporal
  * jitter. Later frames copy those pixels back before the ordinary scene
- * pass, whose strict depth test then skips the stone behind them.
+ * pass, whose strict depth test then skips the stone behind them. The copy
+ * lies a hair nearer than the stone, because graphics cards need not give
+ * two programs exactly the same depth.
  *
  * The scene pass itself is unchanged. It still draws every creature and
  * item, and every pixel that the copy leaves open: stone under a moving
@@ -25,9 +27,9 @@ static const char still_fragment_shader[]=
  "uniform vec2 previousCameraXZ,previousCameraForward,viewportSize,previousJitter;\n"
  DM1_MODERN_MESH_VISIBILITY
  "void main(){ivec2 p=ivec2(gl_FragCoord.xy);\n"
- " if(abs(gl_FragCoord.z-texelFetch(stillDepth,p,0).r)>0.0000005)discard;\n"
+ " if(abs(gl_FragCoord.z-texelFetch(stillDepth,p,0).r)>0.00001)discard;\n"
  " if(meshShadows!=0){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
- "  if(far>0.0001&&far<64.0&&meshVisibility(d/far,far)<1.0)discard;}\n"
+ "  if(far>0.0001&&far<64.0&&meshVisibility(d/far,far)<0.999)discard;}\n"
  " hdrColor=texelFetch(stillColor,p,0);worldNormal=texelFetch(stillNormal,p,0);\n"
  " materialId=texelFetch(stillMaterial,p,0).r;\n"
  DM1_MODERN_MOTION_VELOCITY
@@ -188,7 +190,9 @@ static void still_restore(GlState *s,const StillView *v,const Dm1ModernScene *sc
   g->ActiveTexture(GL_TEXTURE0+units[i]);g->BindTexture(GL_TEXTURE_2D,textures[i]);
   uniform_integer(g,program,names[i],units[i]);
  }
+ g->Enable(GL_POLYGON_OFFSET_FILL);g->PolygonOffset(0.0f,-8.0f);
  draw_triangles(g,0,list->primitiveStart);
+ g->Disable(GL_POLYGON_OFFSET_FILL);
  s->stillFrames++;
  for(int i=0;i<4;i++){
   g->ActiveTexture(GL_TEXTURE0+units[i]);
@@ -196,4 +200,22 @@ static void still_restore(GlState *s,const StillView *v,const Dm1ModernScene *sc
  }
  g->ActiveTexture(GL_TEXTURE0+12);
  g->UseProgram(s->program);
+}
+
+/* With the step timers on, draw the open stone as a step of its own. The
+ * count tells whether the copy left pixels open or the card spends time on
+ * covered ones. The scene pass then finds this stone already drawn. */
+static void still_measure(GlState *s,const VertexList *list){
+ GlApi *g=&s->gl;
+ GLuint query=0,open=0;
+ if(!dm1_modern_stage_enabled)return;
+ g->GenQueries(1,&query);
+ g->BeginQuery(GL_SAMPLES_PASSED,query);
+ draw_triangles(g,0,list->primitiveStart);
+ g->EndQuery(GL_SAMPLES_PASSED);
+ g->GetQueryObjectuiv(query,GL_QUERY_RESULT,&open);
+ g->DeleteQueries(1,&query);
+ gl_stage(s,"open stone");
+ if(s->skinFrame%16u==0)
+  SDL_Log("kept dungeon: %u of %d pixels left open",open,s->width*s->height);
 }
