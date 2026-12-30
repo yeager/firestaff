@@ -96,6 +96,39 @@ static int covered(const SDL_Surface *s,int left,int right)
     return total?100*lit/total:0;
 }
 
+/* Closed doors in the lanes beside the party (ReDMCSB DUNVIEW.C F0111). They
+ * have no ornament, and once were not drawn at all. */
+static int side_doors(void)
+{
+    /* Map, x, y, direction, the panel's zone and the least of its pixels. */
+    static const int door[][9]={
+        {0,4,10,1,  0,18, 32,86,900},   /* A grate at D1L. */
+        {0,2,12,2,164,23, 60,59,1800},  /* Wood at D2R, beside a wall. */
+        {0,2,11,2,151,29, 43,38,1500},  /* The same door at D3R. */
+        {1,2,16,1, 30,29, 43,38,400}};  /* A grate at D3L. */
+    static uint8_t owner[224*136];
+    int good=1;
+    for(unsigned i=0;i<sizeof(door)/sizeof(door[0]);i++){
+        const int *d=door[i];
+        int inside=0,outside=0;
+        place(d[0],d[1],d[2],d[3]);
+        SDL_Surface *shown=frame();
+        SDL_DestroySurface(shown);
+        if(!shown || !M11_GameView_CopyDm1ModernProgressiveDoorOwners(&view,owner,sizeof(owner)))
+            memset(owner,0,sizeof(owner));
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(owner[y*224+x]){
+            const int in=x>=d[4] && x<d[4]+d[6] && y>=d[5] && y<d[5]+d[7];
+            inside+=in;outside+=!in;
+        }
+        if(inside<d[8] || outside){
+            fprintf(stderr,"side door map=%d x=%d y=%d dir=%d: %d pixels, %d outside\n",
+                    d[0],d[1],d[2],d[3],inside,outside);
+            good=0;
+        }
+    }
+    return good;
+}
+
 static int same_canvas(const SDL_Surface *a,const SDL_Surface *b,int x,int w)
 {
     for(int y=0;y<a->h;y++)
@@ -216,6 +249,7 @@ int main(void)
     if(!open_window(W,H,M11_DISPLAY_ASPECT_32_9))return 1;
     backend(1);
     if(dump)view.world.magic.magicalLightAmount=99; /* Lit pictures for review. */
+    const int doors=side_doors();
     int poses=0,filled=0,failed=0,changed=0,compared=0,strict=0,at=0;
     for(int m=0;m<view.world.dungeon->header.mapCount;m++){
         const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[m];
@@ -269,5 +303,5 @@ int main(void)
     backend(0);
     M11_Render_Shutdown();
     M11_GameView_Shutdown(&view);
-    return poses && filled==poses && !changed && !failed ? 0 : 1;
+    return doors && poses && filled==poses && !changed && !failed ? 0 : 1;
 }

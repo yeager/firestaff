@@ -85,6 +85,62 @@ static void expect_blit(const char* name,
     expect_int("blit.height", blits[blitIndex].height, height);
 }
 
+static void expect_zone(int forward, int side, int state, int vertical,
+                        int w, int h, int count, const int want[2][6])
+{
+    DM1_SideDoorRenderPlanPc34 plan;
+    DM1_SideDoorBlitPc34 blits[2];
+    int i;
+    expect_int("zone.plan", dm1_v1_side_door_render_plan_for_rel_pc34(forward, side, &plan), 1);
+    expect_int("zone.count", dm1_v1_side_door_zone_blits_pc34(&plan, state, vertical, w, h, blits), count);
+    for (i = 0; i < count; ++i) {
+        expect_int("zone.srcX", blits[i].srcX, want[i][0]);
+        expect_int("zone.srcY", blits[i].srcY, want[i][1]);
+        expect_int("zone.dstX", blits[i].dstX, want[i][2]);
+        expect_int("zone.dstY", blits[i].dstY, want[i][3]);
+        expect_int("zone.width", blits[i].width, want[i][4]);
+        expect_int("zone.height", blits[i].height, want[i][5]);
+    }
+}
+
+/* C3700..C3809 of the original layout, resolved with tools/resolve_dm1_zone.py. */
+static void check_zones(void)
+{
+    static const int d3l[2][6] = {{1, 0, 30, 29, 43, 38}};
+    static const int d3r_half[2][6] = {{9, 0, 150, 29, 13, 38}, {22, 0, 186, 29, 8, 38}};
+    static const int d2l[2][6] = {{4, 0, 0, 24, 60, 59}};
+    static const int d2r_up[2][6] = {{0, 29, 164, 23, 60, 32}};
+    static const int d1l[2][6] = {{64, 0, 0, 18, 32, 86}};
+    static const int d1r_half[2][6] = {{11, 0, 192, 17, 32, 87}};
+    int forward, side, state, vertical, i;
+    expect_zone(3, -1, 4, 1, 44, 38, 1, d3l);
+    expect_zone(3, 1, 2, 0, 44, 38, 2, d3r_half);
+    expect_zone(2, -1, 5, 0, 64, 61, 1, d2l);
+    expect_zone(2, 1, 2, 1, 64, 61, 1, d2r_up);
+    expect_zone(1, -1, 4, 0, 96, 88, 1, d1l);
+    expect_zone(1, 1, 3, 0, 96, 88, 1, d1r_half);
+    expect_zone(3, -1, 4, 1, 48, 41, -1, d3l);
+    /* Every piece stays inside its bitmap and the viewport. */
+    for (forward = 1; forward <= 3; ++forward)
+        for (side = -2; side <= 2; ++side)
+            for (state = 1; state <= 5; ++state)
+                for (vertical = 0; vertical < 2; ++vertical) {
+                    static const int w[4] = {0, 96, 64, 44}, h[4] = {0, 88, 61, 38};
+                    DM1_SideDoorRenderPlanPc34 plan;
+                    DM1_SideDoorBlitPc34 b[2];
+                    int count, bad = 0;
+                    if (!dm1_v1_side_door_render_plan_for_rel_pc34(forward, side, &plan)) continue;
+                    count = dm1_v1_side_door_zone_blits_pc34(&plan, state, vertical,
+                                                             w[forward], h[forward], b);
+                    for (i = 0; i < count; ++i)
+                        bad |= b[i].srcX < 0 || b[i].srcY < 0 || b[i].width <= 0 ||
+                            b[i].height <= 0 || b[i].srcX + b[i].width > w[forward] ||
+                            b[i].srcY + b[i].height > h[forward] || b[i].dstX < 0 ||
+                            b[i].dstX + b[i].width > 224;
+                    expect_int("zone.inside", count > 0 && !bad, 1);
+                }
+}
+
 int main(void)
 {
     DM1_SideDoorRenderPlanPc34 plan;
@@ -92,6 +148,7 @@ int main(void)
     DM1_SideDoorF0111CompositionPc34 composition;
     int i;
 
+    check_zones();
     expect_int("plan.count", dm1_v1_side_door_render_plan_count_pc34(), 8);
     expect_plan("plan.d3l2", 0, 3, -2, 2, 246, 35, 0, 28, 9, 38, 0);
     expect_plan("plan.d3l", 2, 3, -1, 2, 246, 1, 30, 29, 43, 38, 2);

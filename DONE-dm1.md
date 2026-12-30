@@ -1,3 +1,11 @@
+## Doors in the lanes beside the party
+
+Closed doors without an ornament are drawn at D1L, D1R, D2L and D2R again, and
+all doors at D3L and D3R (F0111). `dm1_v1_side_door_zone_blits_pc34` places them
+by the layout zones C3700 to C3809 of GRAPHICS.DAT. The panels at D2L and at D1L
+and D1R moved by a few pixels to the original places.
+`test_m11_dm1_modern_side_fill_real` checks four of them on the original maps.
+
 ## DM1 and CSB Modern doors and footprints beside the view
 
 The [wide side views](docs/dm1/DM1_MODERN_ULTRAWIDE.md) of DM1 Modern show door

@@ -222,6 +222,83 @@ int dm1_v1_side_door_panel_blits_for_draw_pc34(
     return 1;
 }
 
+/* Layout zones C3700..C3809 (M622..M632) of the PC34 GRAPHICS.DAT. Each door
+ * has a type 9 parent of the size below. Closed doors are type 1 children,
+ * rising ones type 4, and the halves of a sideways door types 2 and 1.
+ * ReDMCSB DUNVIEW.C F0111:4307-4332, COORD.C F0635:2052-2412. The tables
+ * G0179..G0187 describe the larger D3 bitmap of the older versions. */
+int dm1_v1_side_door_zone_blits_pc34(
+    const DM1_SideDoorRenderPlanPc34* plan,
+    int doorState,
+    int doorVertical,
+    int bitmapWidth,
+    int bitmapHeight,
+    DM1_SideDoorBlitPc34 outBlits[2])
+{
+    static const struct {
+        int width, height, parentHeight, rise[3], first[3], second[3];
+    } kDepth[3] = {
+        {96, 88, 87, {22, 44, 66}, {12, 24, 36}, {84, 72, 60}},
+        {64, 61, 59, {16, 31, 46}, { 8, 16, 24}, {56, 48, 40}},
+        {44, 38, 40, {10, 20, 30}, { 6, 12, 18}, {42, 36, 30}}
+    };
+    static const struct {
+        int forward, side, x, y, closedX, closedY;
+    } kDoor[] = {
+        {3, -2, -35, 28,  0, 0}, {3, 2, 210, 28, 0, 0},
+        {3, -1,  30, 29, -1, 0}, {3, 1, 150, 29, 1, 0},
+        {2, -1,  -4, 24,  0, 0}, {2, 1, 164, 23, 0, 0},
+        {1, -1, -64, 17,  0, 1}, {1, 1, 192, 17, 0, 1}
+    };
+    int door, count, parts, i;
+    if (!plan || !outBlits || plan->depthIndex < 0 || plan->depthIndex > 2 ||
+        doorState < 1 || doorState > 5 ||
+        bitmapWidth != kDepth[plan->depthIndex].width ||
+        bitmapHeight != kDepth[plan->depthIndex].height) return -1;
+    for (door = 0; door < (int)(sizeof(kDoor) / sizeof(kDoor[0])); ++door)
+        if (kDoor[door].forward == plan->relForward &&
+            kDoor[door].side == plan->relSide) break;
+    if (door == (int)(sizeof(kDoor) / sizeof(kDoor[0]))) return -1;
+    parts = doorState < 4 && !doorVertical ? 2 : 1;
+    for (i = count = 0; i < parts; ++i) {
+        const int parent = kDoor[door].x;
+        const int half = bitmapWidth / 2;
+        int x = parent, y = kDoor[door].y;
+        int srcX = 0, srcY = 0, width = bitmapWidth, height = bitmapHeight;
+        if (doorState >= 4) {
+            x += kDoor[door].closedX;
+            y += kDoor[door].closedY;
+        } else if (doorVertical) {
+            height = kDepth[plan->depthIndex].rise[doorState - 1] + 1;
+            srcY = bitmapHeight - height;
+        } else if (i == 0) {
+            width = kDepth[plan->depthIndex].first[doorState - 1] + 1;
+            srcX = half - width;
+        } else {
+            x += kDepth[plan->depthIndex].second[doorState - 1];
+            srcX = half;
+            width = half;
+        }
+        /* The parent, as wide as the bitmap, and the viewport clip it. */
+        if (y + height > kDoor[door].y + kDepth[plan->depthIndex].parentHeight)
+            height = kDoor[door].y + kDepth[plan->depthIndex].parentHeight - y;
+        if (x < parent) { srcX += parent - x; width -= parent - x; x = parent; }
+        if (x + width > parent + bitmapWidth) width = parent + bitmapWidth - x;
+        if (x < 0) { srcX -= x; width += x; x = 0; }
+        if (x + width > 224) width = 224 - x;
+        if (width <= 0) continue;
+        outBlits[count] = plan->panel;
+        outBlits[count].srcX = srcX;
+        outBlits[count].srcY = srcY;
+        outBlits[count].dstX = x;
+        outBlits[count].dstY = y;
+        outBlits[count].width = width;
+        outBlits[count].height = height;
+        ++count;
+    }
+    return count;
+}
+
 int dm1_v1_side_door_f0111_composition_pc34(
     const DM1_SideDoorRenderPlanPc34* plan,
     int doorState,

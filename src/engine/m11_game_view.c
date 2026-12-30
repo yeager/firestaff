@@ -77046,11 +77046,23 @@ static int m11_draw_dm1_side_door_composite(
         F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 4);
     if (!dm1_v1_side_door_f0111_composition_pc34(
             plan, cell->doorState, cell->doorVertical,
-            cell->doorOrnamentOrdinal, doorSet, random4,
+            /* A cell without an ornament holds -1. */
+            cell->doorOrnamentOrdinal > 0 ? cell->doorOrnamentOrdinal : 0,
+            doorSet, random4,
             &composition, resolvedBlits) ||
         composition.panelCount != panelCount ||
         composition.random4Consumed != (doorSet == 3)) {
         return 0;
+    }
+    {
+        DM1_SideDoorBlitPc34 zones[2];
+        int count = dm1_v1_side_door_zone_blits_pc34(plan, cell->doorState,
+            cell->doorVertical, (int)panelSlot->width,
+            (int)panelSlot->height, zones);
+        if (count >= 0) {
+            memcpy(resolvedBlits, zones, sizeof(resolvedBlits));
+            panelCount = count;
+        }
     }
     flipMask = composition.flipMask;
     if (!dm1_v1_f0111_flip_composite_pc34(pixels,

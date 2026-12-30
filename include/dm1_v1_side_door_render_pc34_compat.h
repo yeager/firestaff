@@ -79,6 +79,17 @@ int dm1_v1_side_door_panel_blits_for_draw_pc34(
     int doorState,
     int doorVertical,
     DM1_SideDoorBlitPc34 outBlits[2]);
+
+/* The panel pieces of a side door as the PC34 layout zones place them. Returns
+ * their count, or -1 if the bitmap does not have the size of a PC34 door. */
+int dm1_v1_side_door_zone_blits_pc34(
+    const DM1_SideDoorRenderPlanPc34* plan,
+    int doorState,
+    int doorVertical,
+    int bitmapWidth,
+    int bitmapHeight,
+    DM1_SideDoorBlitPc34 outBlits[2]);
+
 int dm1_v1_side_door_original_material_receipt_pc34(
     int relForward,
     int relSide,
