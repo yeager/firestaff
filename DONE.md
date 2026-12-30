@@ -14,7 +14,14 @@ tests still create their own.
 
 On Linux with Mesa's software OpenGL the batch passes in 24 s with the same
 output as the 19 separate tests, and a fault injected for one coin type fails
-only the coin test. The macOS time is not measured yet.
+only the coin test.
+
+The first hosted run, 52844944064, took 23 minutes in all, against 115 to 179.
+`cmake-build (macos-15)` took 15.5 minutes and `modern-gl-macos` 23, of which
+the batch ran for 20. In the batch, set-up took 0.2 s and the first test, with
+two frames, 152 s. A separate coin process in run 52806750771 had needed 819 s
+for set-up and 180 s for its first frame. Why set-up was so slow there is not
+known.
 
 ## 2026-12-29 — Ambient sound playback
 
