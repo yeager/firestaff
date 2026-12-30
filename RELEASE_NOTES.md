@@ -4,6 +4,10 @@
 
 - Dungeon Master II gameplay now follows the original rules in many more places. Creatures turn, throw, cast, steal and get through doors, and their blows and missiles now hurt the party; wall traps shoot; torches burn down; pits and teleporters that open under you take effect; and spell costs, item teleporters, collisions and several wall mechanisms are corrected. The changes follow the reconstructed source. Combat, missiles and wall traps were also run in original DOS saved games, but not compared side by side with the original program.
 
+- DM1 and CSB Modern now draw the original HUD, inventory, text, icons and portraits with smooth edges up to 4K. The layout is unchanged. Disabled controls appear dimmed instead of dotted. Original mode is unchanged.
+
+- In DM1 Modern, the resurrect and reincarnate choice is no longer hidden behind the dungeon wall.
+
 - The Ambient Sound setting now plays your own looping WAV files in every presentation except Original. Put `underground.wav`, `combat.wav` (DM1 only) or `quiet.wav` (while resting in DM1, CSB or DM2) in `~/.firestaff/ambient`. It is off by default, and Firestaff includes no ambient audio.
 
 - UI SCALE 150 and 200 now also enlarge Firestaff's own in-game text, such as the F10 panel, timer and return dialogs, notices, FPS counter and achievement messages. Original mode and the original games' own text are unchanged.

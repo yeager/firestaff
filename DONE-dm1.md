@@ -24,6 +24,17 @@ records the source comparison and the remaining gaps.
   07e5a9c8. It places the party and items by hand, so it is not
   natural-play evidence.
 
+## Modern smooth HUD
+
+DM1 Modern enlarges the original HUD page with reconstructed contours
+instead of repeating a 2x EPX image. The arrangement, text and colors come
+from the source page. F0136's disabled checkerboard is shown as a dimmed
+box. Pages over the viewport, including F0351's resurrect and reincarnate
+panel, bypass the 3D scene that previously covered them. Original PC34
+pages pass at 1280x800 and 3840x2160 with the CPU scene. Original mode
+retains exact palette colors. See
+[display scaling](docs/dm1/modern_display_scaling.md#smooth-hud).
+
 ## Modern model quality audit
 
 The [quality report](docs/dm1/modern-model-quality.md) scores all 27

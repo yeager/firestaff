@@ -43,6 +43,27 @@ int csb_v22_wide_hud_composite(const CSB_V22_WideHud *layout,
                                int source_stride, uint8_t *destination,
                                size_t destination_size, int destination_stride);
 
+/* An enlarged source page, 320*scale by 200*scale tightly packed sRGB RGBA8.
+ * Its strips sit where the source page's strips sit, so layout and pointer
+ * mapping do not depend on it. Destination pixels take the page pixel at
+ * their center. Borrowed by every function that accepts it. */
+typedef struct CSB_V22_HudPage {
+    const uint8_t *rgba;
+    int scale; /* 2..16 */
+} CSB_V22_HudPage;
+
+/* Page scale at least as fine as the display, 2..16. */
+int csb_v22_wide_hud_page_scale(int height);
+
+int csb_v22_wide_hud_composite_page(const CSB_V22_WideHud *layout,
+    const CSB_V22_HudPage *page, uint8_t *destination,
+    size_t destination_size, int destination_stride);
+/* Linear Rec.709 variants. Counts are in components, as below. */
+int csb_v22_wide_hud_composite_page_hdr(const CSB_V22_WideHud *layout,
+    const CSB_V22_HudPage *page, float *rgba, size_t count);
+int csb_v22_wide_hud_composite_page_hdr_half(const CSB_V22_WideHud *layout,
+    const CSB_V22_HudPage *page, uint16_t *rgba, size_t count);
+
 /* Overlay the indexed HUD onto a top-down linear Rec.709 float RGBA world.
  * Palette components are original six-bit sRGB values. Count is in floats. */
 int csb_v22_wide_hud_composite_hdr(const CSB_V22_WideHud *layout,

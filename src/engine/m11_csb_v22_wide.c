@@ -1,4 +1,5 @@
 #include "m11_csb_v22_wide.h"
+#include "m11_csb_modern_hud.h"
 #include "csb_v22_wide_present.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_gl_session.h"
@@ -80,6 +81,19 @@ void M11_CsbV22Wide_Close(void)
     memset(&s_wide,0,sizeof(s_wide));
 }
 
+/* The smoothed page for the current display height. */
+static const CSB_V22_HudPage *hud_page(const uint8_t *indices,
+    const uint8_t palette[256][3], const CSB_V22_WideHud *hud)
+{
+    static CSB_V22_HudPage page;
+    M11_HudRect strips[3];
+    for (int i=0;i<3;++i) strips[i]=(M11_HudRect){hud->source[i].x,hud->source[i].y,
+        hud->source[i].width,hud->source[i].height};
+    page.scale=csb_v22_wide_hud_page_scale(hud->height);
+    page.rgba=M11_CsbModernHudStrips(indices,palette,hud->source[0].height,strips,page.scale);
+    return page.rgba ? &page : NULL;
+}
+
 static int draw_hdr(const M11_GameViewState *view,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
@@ -159,11 +173,14 @@ static int draw_hdr(const M11_GameViewState *view,
                 s_wide.hdr_half_pixels,s_wide.hdr_count);
     }
     int half_presented=0;
+    const CSB_V22_HudPage *page=hud_page(indices,palette,&frame.hud);
     /* Wall time is the fallback when GPU queries are unavailable. */
     double ms = start ? (double)(SDL_GetTicksNS()-start)/1000000.0 : 0.0;
     if (half_ready) {
-        half_presented=csb_v22_wide_hud_composite_hdr_half(&frame.hud,indices,palette,
-                s_wide.hdr_half_pixels,s_wide.hdr_count) &&
+        half_presented=(page ? csb_v22_wide_hud_composite_page_hdr_half(&frame.hud,page,
+                s_wide.hdr_half_pixels,s_wide.hdr_count) :
+            csb_v22_wide_hud_composite_hdr_half(&frame.hud,indices,palette,
+                s_wide.hdr_half_pixels,s_wide.hdr_count)) &&
             M11_Render_PresentCsbHdrFullHalf(s_wide.hdr_half_pixels,w,h);
     }
     if (!half_presented) {
@@ -176,8 +193,10 @@ static int draw_hdr(const M11_GameViewState *view,
         if (start) ms=(double)(SDL_GetTicksNS()-start)/1000000.0;
     }
     if (!half_presented &&
-        (!csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
-            s_wide.hdr_pixels,s_wide.hdr_count) ||
+        (!(page ? csb_v22_wide_hud_composite_page_hdr(&frame.hud,page,
+                s_wide.hdr_pixels,s_wide.hdr_count) :
+            csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
+                s_wide.hdr_pixels,s_wide.hdr_count)) ||
          !M11_Render_PresentCsbHdrFull(s_wide.hdr_pixels,w,h))) return 0;
     int have_ms=start!=0;
     if (s_wide.hdr_gpu_timing) {
@@ -380,8 +399,8 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         !csb_v22_gl_viewport_set_fluxcages_suppressed(&s_wide.viewport,
             view->endgameDoNotDrawFluxcages)) goto fail;
     s_wide.palette=viewport_palette;
-    if (!csb_v22_wide_present(&s_wide.presenter,renderer,&frame,indices,palette,
-                               produce,capture,&s_wide) ||
+    if (!csb_v22_wide_present_page(&s_wide.presenter,renderer,&frame,indices,palette,
+                               hud_page(indices,palette,&frame.hud),produce,capture,&s_wide) ||
         !M11_Render_PresentWideSharedGL(w,h,capture_page,&s_wide)) goto fail;
     s_wide.accepted=1;
     return 1;

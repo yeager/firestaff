@@ -88,6 +88,9 @@ int main(int argc, char **argv)
     M11_GameViewState *view=calloc(1,sizeof(*view));
     uint8_t page[320*200], palette[256][3];
     int result=1,w=0,h=0,x,y;
+    /* check_capture() recovers source pixels. test_csb_v22_wide_sdl covers
+     * the smoothed page's sampling. */
+    if (SDL_setenv_unsafe("FIRESTAFF_MODERN_HUD_SMOOTH","0",1)!=0) return 1;
     if (argc!=3 || !view) return 1;
     {
         char path[4096];

@@ -9718,6 +9718,8 @@ set(M11_SOURCES
     src/engine/main_loop_m11.c
     src/engine/dm1_modern_scene.c
     src/engine/m11_dm1_modern_progressive.c
+    src/engine/m11_modern_hud_scaler.c
+    src/engine/m11_csb_modern_hud.c
     src/engine/hardware_debug_m11.c
     src/shared/firestaff_nexus_mednafen.c
     src/shared/firestaff_x68k_hdm.c
@@ -11093,6 +11095,26 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     ENVIRONMENT "FIRESTAFF_CSB_WIDE_MODERN=1;SDL_VIDEODRIVER=offscreen"
                     SKIP_RETURN_CODE 77 TIMEOUT 120)
             endforeach()
+        endif()
+        if(BUILD_TESTING)
+            add_executable(test_m11_csb_modern_hud_real tests/test_m11_csb_modern_hud_real.c)
+            target_include_directories(test_m11_csb_modern_hud_real PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/include)
+            target_link_libraries(test_m11_csb_modern_hud_real PRIVATE firestaff_m11)
+            foreach(_edition IN ITEMS en ja)
+                add_test(NAME m11_csb_modern_hud_real_${_edition}
+                    COMMAND test_m11_csb_modern_hud_real
+                    "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso" "${_edition}")
+                set_tests_properties(m11_csb_modern_hud_real_${_edition} PROPERTIES
+                    ENVIRONMENT "FIRESTAFF_CSB_WIDE_MODERN=1;SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy"
+                    SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
+            add_test(NAME m11_csb_modern_hud_4k_real_en
+                COMMAND test_m11_csb_modern_hud_real
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso" en 3840 2160)
+            set_tests_properties(m11_csb_modern_hud_4k_real_en PROPERTIES
+                ENVIRONMENT "FIRESTAFF_CSB_WIDE_MODERN=1;SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy"
+                SKIP_RETURN_CODE 77 TIMEOUT 120 RESOURCE_LOCK csb_wide_4k)
         endif()
         # Capture the M11 presentation boundary without opening a game window.
         # The probe uses original F31 media supplied explicitly at runtime.
@@ -16345,6 +16367,21 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;dos;pc34;real-media;original;render;skip-safe")
 
+    add_executable(test_m11_modern_hud_scaler
+        tests/test_m11_modern_hud_scaler.c src/engine/m11_modern_hud_scaler.c)
+    target_include_directories(test_m11_modern_hud_scaler PRIVATE include)
+    if(UNIX)
+        target_link_libraries(test_m11_modern_hud_scaler PRIVATE m)
+    endif()
+    add_test(NAME m11_modern_hud_scaler COMMAND test_m11_modern_hud_scaler)
+    add_executable(test_m11_dm1_modern_hud_real tests/test_m11_dm1_modern_hud_real.c)
+    target_link_libraries(test_m11_dm1_modern_hud_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_modern_hud_real COMMAND test_m11_dm1_modern_hud_real)
+    add_test(NAME m11_dm1_modern_hud_4k_real COMMAND test_m11_dm1_modern_hud_real 3840 2160)
+    set_tests_properties(m11_dm1_modern_hud_real m11_dm1_modern_hud_4k_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen"
+        LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
     add_executable(test_m11_dm1_modern_progressive_real
         tests/test_m11_dm1_modern_progressive_real.c)
     target_link_libraries(test_m11_dm1_modern_progressive_real PRIVATE firestaff_m11)

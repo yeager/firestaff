@@ -1,0 +1,450 @@
+#include "m11_modern_hud_scaler.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef FIRESTAFF_DM1_PARALLEL_SCENE
+#include <SDL3/SDL.h>
+#include <stdatomic.h>
+#endif
+
+/* Contour reconstruction for indexed artwork. Each color in a 5x5 source
+ * neighbourhood is treated as a coverage field, reconstructed with a
+ * quadratic B-spline. The strongest group of similar colors owns a sample.
+ * Distinct colors therefore meet along smooth, sharp contours, while the
+ * close shades used for modelling blend into each other. Colors that are
+ * locally rare get a small advantage, which keeps one-pixel diagonal lines
+ * and lettering connected. */
+
+enum { RADIUS = 2, SIDE = 2 * RADIUS + 1, TAPS = SIDE * SIDE, GRID = 4,
+       RARITY_STEPS = 256 };
+enum { CELL_STALE, CELL_PENDING, CELL_READY };
+
+/* Luma-weighted RGB distances between "same surface" and "separate shape". */
+static const float SIMILAR = 15.0f, DISTINCT = 75.0f;
+static const float RARITY_EXPONENT = -0.3f, RARITY_FLOOR = 0.05f;
+
+static float spline(float x)
+{
+    x = fabsf(x);
+    if (x < 0.5f) return 0.75f - x * x;
+    return x < 1.5f ? 0.5f * (1.5f - x) * (1.5f - x) : 0.0f;
+}
+
+static float similarity(const uint8_t *a, const uint8_t *b)
+{
+    float r = (float)a[0] - b[0], g = (float)a[1] - b[1], c = (float)a[2] - b[2];
+    float d = (sqrtf(0.30f * r * r + 0.59f * g * g + 0.11f * c * c) - SIMILAR) /
+        (DISTINCT - SIMILAR);
+    if (d <= 0.0f) return 1.0f;
+    return d >= 1.0f ? 0.0f : 1.0f - d * d * (3.0f - 2.0f * d);
+}
+
+/* Sample positions lie on a grid of quarter output pixels. Both kernels are
+ * separable, so each position along an axis has two rows of taps: local
+ * coverage, then the wider coverage that measures how rare a color is. The
+ * rarity curve follows the table. */
+static size_t weight_count(int scale)
+{
+    return ((size_t)scale * GRID + 1u) * 2u * SIDE + RARITY_STEPS + 1u;
+}
+
+static void build_weights(float *out, int scale)
+{
+    const int n = scale * GRID;
+    for (int u = 0; u <= n; ++u, out += 2 * SIDE) for (int i = 0; i < SIDE; ++i) {
+        float x = (float)(i - RADIUS) - ((float)u / (float)n - 0.5f);
+        out[i] = spline(x);
+        out[SIDE + i] = 0.6f * spline(x * 0.6f);
+    }
+    for (int i = 0; i <= RARITY_STEPS; ++i)
+        out[i] = powf(RARITY_FLOOR + (float)i / RARITY_STEPS, RARITY_EXPONENT);
+}
+
+static int inside(const M11_HudRect *r, int x, int y)
+{
+    return x >= r->x && y >= r->y && x < r->x + r->width && y < r->y + r->height;
+}
+
+static int region(const M11_ModernHudScaler *s, int x, int y)
+{
+    if (s->partitioned && inside(&s->partition, x, y)) return 1;
+    for (int i = 0; i < 3; ++i) if (inside(&s->strips[i], x, y)) return 2 + i;
+    return 0;
+}
+
+static void fill_cell(uint8_t *out, size_t stride, int scale, const uint8_t *rgb)
+{
+    for (int x = 0; x < scale; ++x) {
+        memcpy(out + x * 4, rgb, 3u);
+        out[x * 4 + 3] = 255u;
+    }
+    for (int y = 1; y < scale; ++y) memcpy(out + (size_t)y * stride, out, (size_t)scale * 4u);
+}
+
+typedef struct Cell {
+    const uint8_t (*palette)[3];
+    const float *weights, *rarity;
+    const uint8_t *tap, *color;
+    const float (*match)[TAPS];
+    int colors;
+} Cell;
+
+/* Coverage of each color, summed over one column of taps at a sample row. */
+typedef struct CellRow { float local[SIDE][TAPS], wide[SIDE][TAPS]; } CellRow;
+
+static void sum_row(const Cell *cell, int v, CellRow *row)
+{
+    const float *w = cell->weights + (size_t)v * 2u * SIDE;
+    for (int i = 0; i < SIDE; ++i) {
+        for (int c = 0; c < cell->colors; ++c) row->local[i][c] = row->wide[i][c] = 0.0f;
+        for (int j = 0; j < SIDE; ++j) {
+            const int c = cell->tap[j * SIDE + i];
+            row->local[i][c] += w[j];
+            row->wide[i][c] += w[SIDE + j];
+        }
+    }
+}
+
+/* Add one sample to sum. Returns how clearly its color group won, from 0 on
+ * a contour to 1 where no distinct color competes. */
+static float sample_cell(const Cell *cell, const CellRow *row, int u, float sum[3])
+{
+    const float *w = cell->weights + (size_t)u * 2u * SIDE;
+    const int colors = cell->colors;
+    float local[TAPS], wide[TAPS], score[TAPS], mix[3] = {0.0f, 0.0f, 0.0f};
+    float total = 0.0f, rival = 0.0f, top = 0.0f;
+    int best = 0;
+    for (int c = 0; c < colors; ++c) local[c] = wide[c] = 0.0f;
+    for (int i = 0; i < SIDE; ++i) for (int c = 0; c < colors; ++c) {
+        local[c] += w[i] * row->local[i][c];
+        wide[c] += w[SIDE + i] * row->wide[i][c];
+    }
+    for (int c = 0; c < colors; ++c) {
+        int step = (int)(wide[c] * RARITY_STEPS + 0.5f);
+        local[c] *= cell->rarity[step > RARITY_STEPS ? RARITY_STEPS : step];
+    }
+    for (int a = 0; a < colors; ++a) {
+        score[a] = 0.0f;
+        for (int b = 0; b < colors; ++b) score[a] += local[b] * cell->match[a][b];
+        if (score[a] > top) { top = score[a]; best = a; }
+    }
+    for (int c = 0; c < colors; ++c) {
+        float share = local[c] * cell->match[best][c];
+        const uint8_t *rgb = cell->palette[cell->color[c]];
+        if (cell->match[best][c] < 0.9f && score[c] > rival) rival = score[c];
+        share *= share;
+        total += share;
+        for (int k = 0; k < 3; ++k) mix[k] += share * rgb[k];
+    }
+    for (int k = 0; k < 3; ++k) sum[k] += mix[k] / total;
+    return 1.0f - rival / top;
+}
+
+static void draw_cell(const M11_ModernHudScaler *s, int x, int y)
+{
+    const int scale = s->scale;
+    const size_t stride = (size_t)s->width * (size_t)scale * 4u;
+    uint8_t *out = s->rgba + (size_t)y * (size_t)scale * stride + (size_t)x * (size_t)scale * 4u;
+    const uint8_t center = s->source[(size_t)y * (size_t)s->width + (size_t)x];
+    const int home = region(s, x, y);
+    uint8_t color[TAPS], tap[TAPS];
+    float match[TAPS][TAPS];
+    int colors = 0;
+    for (int j = -RADIUS, k = 0; j <= RADIUS; ++j) for (int i = -RADIUS; i <= RADIUS; ++i, ++k) {
+        int sx = x + i, sy = y + j, c;
+        uint8_t value = center;
+        if (sx < 0) sx = 0;
+        if (sy < 0) sy = 0;
+        if (sx >= s->width) sx = s->width - 1;
+        if (sy >= s->height) sy = s->height - 1;
+        if (region(s, sx, sy) == home)
+            value = s->source[(size_t)sy * (size_t)s->width + (size_t)sx];
+        for (c = 0; c < colors; ++c)
+            if (color[c] == value || !memcmp(s->palette[color[c]], s->palette[value], 3u)) break;
+        if (c == colors) color[colors++] = value;
+        tap[k] = (uint8_t)c;
+    }
+    if (colors == 1) {
+        fill_cell(out, stride, scale, s->palette[center]);
+        return;
+    }
+    for (int a = 0; a < colors; ++a) for (int b = 0; b <= a; ++b)
+        match[a][b] = match[b][a] = similarity(s->palette[color[a]], s->palette[color[b]]);
+    const Cell cell = {s->palette, s->weights,
+        s->weights + ((size_t)scale * GRID + 1u) * 2u * SIDE, tap, color, match, colors};
+    /* One sample at the pixel center settles interiors. Near a contour the
+     * runner-up is close, and only there are more samples worth their cost. */
+    const float contour = 2.0f / (float)scale;
+    for (int py = 0; py < scale; ++py) {
+        CellRow middle, split[2];
+        int divided = 0;
+        sum_row(&cell, py * GRID + GRID / 2, &middle);
+        for (int px = 0; px < scale; ++px) {
+            uint8_t *p = out + (size_t)py * stride + (size_t)px * 4u;
+            float sum[3] = {0.0f, 0.0f, 0.0f};
+            const int u = px * GRID;
+            float samples = 1.0f;
+            if (sample_cell(&cell, &middle, u + GRID / 2, sum) < contour) {
+                if (!divided) {
+                    sum_row(&cell, py * GRID + 1, &split[0]);
+                    sum_row(&cell, py * GRID + 3, &split[1]);
+                    divided = 1;
+                }
+                sum[0] = sum[1] = sum[2] = 0.0f;
+                samples = 4.0f;
+                for (int k = 0; k < 4; ++k)
+                    (void)sample_cell(&cell, &split[k >> 1], u + 1 + 2 * (k & 1), sum);
+            }
+            for (int k = 0; k < 3; ++k) p[k] = (uint8_t)(sum[k] / samples + 0.5f);
+            p[3] = 255u;
+        }
+    }
+}
+
+void m11_modern_hud_scaler_destroy(M11_ModernHudScaler *scaler)
+{
+    if (!scaler) return;
+    free(scaler->source);
+    free(scaler->rgba);
+    free(scaler->weights);
+    memset(scaler, 0, sizeof(*scaler));
+}
+
+static int prepare(M11_ModernHudScaler *s, int width, int height, int scale,
+                   const M11_HudRect *partition)
+{
+    const M11_HudRect none = {0, 0, 0, 0};
+    const M11_HudRect rect = partition ? *partition : none;
+    const size_t cells = (size_t)width * (size_t)height;
+    if (!s->rgba || s->width != width || s->height != height || s->scale != scale) {
+        M11_HudRect strips[3];
+        memcpy(strips, s->strips, sizeof(strips));
+        m11_modern_hud_scaler_destroy(s);
+        memcpy(s->strips, strips, sizeof(strips));
+        s->source = calloc(cells, 2u);
+        s->rgba = malloc(cells * (size_t)scale * (size_t)scale * 4u);
+        s->weights = malloc(weight_count(scale) * sizeof(*s->weights));
+        if (!s->source || !s->rgba || !s->weights) {
+            m11_modern_hud_scaler_destroy(s);
+            return 0;
+        }
+        s->width = width;
+        s->height = height;
+        s->scale = scale;
+        build_weights(s->weights, scale);
+    } else if (s->partitioned != (partition != NULL) ||
+               memcmp(&s->partition, &rect, sizeof(rect)) != 0) {
+        memset(s->source + cells, 0, cells);
+    }
+    s->partitioned = partition != NULL;
+    s->partition = rect;
+    return 1;
+}
+
+void m11_modern_hud_scaler_set_strips(M11_ModernHudScaler *s, const M11_HudRect strips[3])
+{
+    static const M11_HudRect none[3];
+    if (!s) return;
+    if (!strips) strips = none;
+    if (!memcmp(s->strips, strips, sizeof(s->strips))) return;
+    memcpy(s->strips, strips, sizeof(s->strips));
+    if (s->source) {
+        const size_t cells = (size_t)s->width * (size_t)s->height;
+        memset(s->source + cells, 0, cells);
+    }
+}
+
+/* Cells write disjoint output and read only the shared page and tables. */
+static void draw_rows(const M11_ModernHudScaler *s, int first, int end)
+{
+    uint8_t *ready = s->source + (size_t)s->width * (size_t)s->height;
+    for (int y = first; y < end; ++y) for (int x = 0; x < s->width; ++x) {
+        uint8_t *state = ready + (size_t)y * (size_t)s->width + (size_t)x;
+        if (*state != CELL_PENDING) continue;
+        draw_cell(s, x, y);
+        *state = CELL_READY;
+    }
+}
+
+#ifdef FIRESTAFF_DM1_PARALLEL_SCENE
+enum { BAND_ROWS = 4, MAX_WORKERS = 8, PARALLEL_CELLS = 2000 };
+
+typedef struct RowQueue {
+    const M11_ModernHudScaler *scaler;
+    atomic_int next;
+} RowQueue;
+
+static int SDLCALL draw_worker(void *argument)
+{
+    RowQueue *queue = argument;
+    const int height = queue->scaler->height;
+    for (;;) {
+        int first = atomic_fetch_add(&queue->next, BAND_ROWS);
+        if (first >= height) return 0;
+        draw_rows(queue->scaler, first,
+                  first + BAND_ROWS < height ? first + BAND_ROWS : height);
+    }
+}
+#endif
+
+static void draw_pending(const M11_ModernHudScaler *s)
+{
+#ifdef FIRESTAFF_DM1_PARALLEL_SCENE
+    /* Opening the inventory replaces most of the page at once. Ordinary
+     * frames change a few cells and never start a thread. */
+    int workers = SDL_GetNumLogicalCPUCores();
+    if (workers > MAX_WORKERS) workers = MAX_WORKERS;
+    if (workers > 1 && s->rendered >= PARALLEL_CELLS) {
+        SDL_Thread *threads[MAX_WORKERS] = {0};
+        RowQueue queue = {.scaler = s};
+        atomic_init(&queue.next, 0);
+        for (int i = 1; i < workers; ++i)
+            threads[i] = SDL_CreateThread(draw_worker, "Modern HUD", &queue);
+        (void)draw_worker(&queue);
+        for (int i = 1; i < workers; ++i)
+            if (threads[i]) SDL_WaitThread(threads[i], NULL);
+        return;
+    }
+#endif
+    draw_rows(s, 0, s->height);
+}
+
+int m11_modern_hud_scaler_draw(M11_ModernHudScaler *s,
+    const uint8_t *indexed, int width, int height,
+    const uint8_t palette[256][3], const M11_HudRect *partition,
+    int skipPartition, int scale, uint8_t *rgba, size_t stride)
+{
+    uint8_t recolored[256];
+    if (!s || !indexed || !palette || width <= 0 || height <= 0 ||
+        width > 1024 || height > 1024 ||
+        scale < M11_HUD_SCALE_MIN || scale > M11_HUD_SCALE_MAX ||
+        (rgba && stride < (size_t)width * (size_t)scale * 4u) ||
+        (partition && (partition->x < 0 || partition->y < 0 ||
+            partition->width <= 0 || partition->height <= 0 ||
+            partition->width > width - partition->x ||
+            partition->height > height - partition->y)) ||
+        !prepare(s, width, height, scale, partition)) return 0;
+    uint8_t *ready = s->source + (size_t)width * (size_t)height;
+    const int skip = partition && skipPartition;
+    for (int i = 0; i < 256; ++i)
+        recolored[i] = (uint8_t)(memcmp(s->palette[i], palette[i], 3u) != 0);
+    memcpy(s->palette, palette, sizeof(s->palette));
+    /* A changed source pixel invalidates every cell that samples it. */
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        size_t at = (size_t)y * (size_t)width + (size_t)x;
+        if (skip && inside(partition, x, y)) { ready[at] = CELL_STALE; continue; }
+        if (s->source[at] == indexed[at] && !recolored[indexed[at]]) continue;
+        s->source[at] = indexed[at];
+        for (int j = y - RADIUS; j <= y + RADIUS; ++j) for (int i = x - RADIUS; i <= x + RADIUS; ++i)
+            if (i >= 0 && j >= 0 && i < width && j < height)
+                ready[(size_t)j * (size_t)width + (size_t)i] = CELL_STALE;
+    }
+    s->rendered = 0;
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        size_t at = (size_t)y * (size_t)width + (size_t)x;
+        if (ready[at] == CELL_READY || (skip && inside(partition, x, y))) continue;
+        ready[at] = CELL_PENDING;
+        ++s->rendered;
+    }
+    draw_pending(s);
+    if (!rgba) return 1;
+    const size_t row = (size_t)width * (size_t)scale * 4u;
+    for (int y = 0; y < height * scale; ++y) {
+        const uint8_t *from = s->rgba + (size_t)y * row;
+        uint8_t *to = rgba + (size_t)y * stride;
+        if (skip && y >= partition->y * scale &&
+            y < (partition->y + partition->height) * scale) {
+            size_t left = (size_t)partition->x * (size_t)scale * 4u;
+            size_t right = left + (size_t)partition->width * (size_t)scale * 4u;
+            memcpy(to, from, left);
+            memcpy(to + right, from + right, row - right);
+        } else memcpy(to, from, row);
+    }
+    return 1;
+}
+
+/* BLITFILL.C F0136 greys out a disabled control box by forcing every pixel
+ * with an even x^y to black. Enlarged, that checker is the most visible
+ * pixel pattern in the HUD. Show the same box filled in at reduced
+ * brightness. An enabled box always has colored pixels of both parities, so
+ * the page itself says which boxes are disabled. */
+static void fill_hatched(uint8_t *page,uint8_t palette[256][3],int japanese)
+{
+    /* COORD.C C009 movement, C013 spells and C011 actions, then the same
+     * boxes on the Japanese FM Towns page. */
+    static const M11_HudRect layouts[2][3]={
+        {{233,124,87,45},{233,42,87,33},{233,77,87,45}},
+        {{233,159,87,41},{233,50,87,33},{233,85,87,72}}};
+    const M11_HudRect *boxes=layouts[japanese!=0];
+    int dimmed[256];
+    uint8_t used[256]={0},black[256];
+    for(int i=0;i<320*200;i++)used[page[i]]=1;
+    for(int i=0;i<256;i++){
+        dimmed[i]=-1;
+        black[i]=!palette[i][0] && !palette[i][1] && !palette[i][2];
+    }
+    int spare=255;
+    for(unsigned b=0;b<3;b++){
+        const M11_HudRect *r=&boxes[b];
+        const int right=r->x+r->width-1,bottom=r->y+r->height-1;
+        unsigned lit=0;
+        int hatched=1;
+        for(int y=r->y;y<=bottom && hatched;y++)for(int x=r->x;x<=right;x++){
+            if(black[page[y*320+x]])continue;
+            if((x^y)&1)lit++;
+            else{hatched=0;break;}
+        }
+        if(!hatched || lit<64)continue;
+        /* Untouched pixels only ever read untouched neighbours, so the box
+         * can be rebuilt in place, then dimmed. */
+        for(int y=r->y;y<=bottom;y++)for(int x=r->x;x<=right;x++){
+            if((x^y)&1)continue;
+            uint8_t *p=page+y*320+x;
+            const int l=x>r->x?p[-1]:-1,q=x<right?p[1]:-1;
+            const int u=y>r->y?p[-320]:-1,d=y<bottom?p[320]:-1;
+            if(l>=0 && l==q && !black[l])*p=(uint8_t)l;
+            else if(u>=0 && u==d && !black[u])*p=(uint8_t)u;
+            else{
+                /* A frame along the box edge lacks one outside neighbour. */
+                const int h=l>=0?l:q,v=u>=0?u:d;
+                if((l<0 || q<0) && (u<0 || d<0) && h==v && !black[h])*p=(uint8_t)h;
+            }
+        }
+        for(int y=r->y;y<=bottom;y++)for(int x=r->x;x<=right;x++){
+            uint8_t *p=page+y*320+x;
+            const uint8_t color=*p;
+            if(black[color])continue;
+            if(dimmed[color]<0){
+                while(spare>=0 && used[spare])spare--;
+                if(spare<0)continue;
+                for(int c=0;c<3;c++)palette[spare][c]=(uint8_t)(palette[color][c]*3u/5u);
+                used[spare]=1;
+                dimmed[color]=spare;
+            }
+            *p=(uint8_t)dimmed[color];
+        }
+    }
+}
+
+int m11_modern_hud_draw_page(M11_ModernHudScaler *scaler,
+    const uint8_t *indexed, const uint8_t palette[256][3],
+    int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba)
+{
+    static uint8_t page[320 * 200];
+    uint8_t colors[256][3];
+    const M11_HudRect viewport = {viewportX, viewportY, 224, 136};
+    if (!indexed || !palette || scale < M11_HUD_SCALE_MIN) return 0;
+    memcpy(page, indexed, sizeof(page));
+    memcpy(colors, palette, sizeof(colors));
+    fill_hatched(page, colors, viewportY == 31);
+    return m11_modern_hud_scaler_draw(scaler, page, 320, 200,
+        (const uint8_t (*)[3])colors, &viewport, skipViewport, scale, rgba,
+        (size_t)320 * (size_t)scale * 4u);
+}
+
+int m11_modern_hud_smooth_enabled(void)
+{
+    const char *value = getenv("FIRESTAFF_MODERN_HUD_SMOOTH");
+    return !value || strcmp(value, "0") != 0;
+}

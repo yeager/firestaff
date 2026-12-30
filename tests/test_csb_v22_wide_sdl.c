@@ -34,7 +34,7 @@ int main(int argc, char **argv)
     CSB_V22_WideSDL *state = calloc(1, sizeof(*state));
     CSB_V22_WideHud hud;
     uint8_t indices[320*200], palette[256][3] = {{0}};
-    uint8_t hud_rgba[320*200*4], *expected = NULL, *captured = NULL;
+    uint8_t hud_rgba[320*200*4], *expected = NULL, *captured = NULL, *big = NULL;
     World world = {NULL, width, height, 0};
     GLuint texture = 0;
     size_t bytes = (size_t)width*height*4;
@@ -134,6 +134,55 @@ int main(int argc, char **argv)
     surface=SDL_RenderReadPixels(renderer,NULL);
     CHECK(surface && (converted=SDL_ConvertSurface(surface,SDL_PIXELFORMAT_RGBA32)) &&
           ((uint8_t *)converted->pixels)[0]==170);
+    {
+        /* An enlarged page: GPU output, capture and the CPU compositor
+         * show the same pixels, and the source page can return. */
+        CSB_V22_HudPage page={NULL,csb_v22_wide_hud_page_scale(height)};
+        const int pw=320*page.scale, ph=200*page.scale;
+        int differs=0;
+        CHECK(page.scale==(height==2160 ? 11 : 3));
+        big=malloc((size_t)pw*ph*4u);
+        CHECK(big);
+        for (int y=0;y<ph;++y) for (int x=0;x<pw;++x) {
+            uint8_t *p=big+((size_t)y*pw+x)*4u;
+            p[0]=(uint8_t)x; p[1]=(uint8_t)y; p[2]=(uint8_t)((x>>8)*16+(y>>8)); p[3]=255;
+        }
+        page.rgba=big;
+        CHECK(csb_v22_wide_sdl_compose_page(state,renderer,texture,&hud,indices,palette,
+                                            &page,capture,&world));
+        SDL_DestroySurface(converted); converted=NULL;
+        SDL_DestroySurface(surface);
+        surface=SDL_RenderReadPixels(renderer,NULL);
+        CHECK(surface && (converted=SDL_ConvertSurface(surface,SDL_PIXELFORMAT_RGBA32)));
+        memcpy(expected,world.pixels,bytes);
+        CHECK(csb_v22_wide_hud_composite_page(&hud,&page,expected,bytes,width*4));
+        for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
+            const uint8_t *e=expected+((size_t)y*width+x)*4;
+            int sx,sy;
+            const uint8_t *g=(uint8_t *)converted->pixels+(size_t)y*converted->pitch+x*4;
+            if (memcmp(g,e,4)) {
+                /* GPU interpolation is not exact this close to a boundary.
+                 * It may only reach the neighbouring page pixel. */
+                ++differs;
+                CHECK(abs((g[0]+(g[2]/16)*256)-(e[0]+(e[2]/16)*256))<=1 &&
+                      abs((g[1]+(g[2]%16)*256)-(e[1]+(e[2]%16)*256))<=1);
+            }
+            /* The strips stay over the source pixels the pointer selects. */
+            if (csb_v22_wide_hud_hit(&hud,x,y,&sx,&sy)) {
+                int px=e[0]+(e[2]/16)*256, py=e[1]+(e[2]%16)*256;
+                CHECK(abs(px-sx*page.scale)<=page.scale && abs(py-sy*page.scale)<=page.scale);
+            }
+        }
+        fprintf(stderr,"Enlarged page mismatches: %d\n",differs);
+        CHECK((int64_t)differs*1000<(int64_t)width*height);
+        CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4) &&
+              !memcmp(captured,expected,bytes));
+        page.scale=17;
+        CHECK(!csb_v22_wide_sdl_compose_page(state,renderer,texture,&hud,indices,palette,
+                                             &page,capture,&world));
+        CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
+        CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4) && captured[0]==170);
+    }
     palette[1][0]=64;
     CHECK(!csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
     palette[1][0]=42;
@@ -150,6 +199,6 @@ fail:
     if (renderer) SDL_DestroyRenderer(renderer);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
-    free(captured); free(expected); free(world.pixels); free(state);
+    free(big); free(captured); free(expected); free(world.pixels); free(state);
     return result;
 }

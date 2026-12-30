@@ -38,6 +38,14 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,
     uint64_t *creatureMask,uint64_t *itemMask,int *panelBound);
 
+/* Enlarge the 320 x 200 source page by an even scale of at least 2 into a
+ * tightly packed RGBA canvas. The HUD keeps its original arrangement. With
+ * skipViewport the 224 x 136 dungeon aperture is left untouched. */
+int M11_Dm1ModernDrawHud(const uint8_t *indexed,uint8_t *rgba,int scale,int skipViewport);
+/* Enlarge a complete page that has no Modern scene. Pass dungeonView when
+ * the aperture shows the dungeon instead of an inventory or menu panel. */
+int M11_Dm1ModernDrawPage(const uint8_t *indexed,uint8_t *rgba,int scale,int dungeonView);
+
 /* Discard display history when another presenter takes over. */
 void M11_Dm1ModernProgressiveResetTemporal(void);
 /* Prefer progressive composition when a supported leader-hand cursor is intact. */
@@ -53,7 +61,7 @@ int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
 /* Compose a partial Modern frame after full scene admission fails. The
  * caller supplies the same indexed frame drawn by the game. The output is
  * 1280 x 800 RGBA. Unsupported pixels use ownership-constrained EPX.
- * The HUD retains its standard EPX presentation.
+ * The HUD keeps its source layout with smoothed contours.
  * Returns zero without publishing when the source frame cannot be bound. */
 int M11_Dm1ModernProgressiveCompose(const M11_GameViewState *view,
     const uint8_t *indexed, uint8_t *rgba, size_t capacity);

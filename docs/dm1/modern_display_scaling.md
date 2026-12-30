@@ -166,6 +166,31 @@ can reach 7832×2200 on OpenGL. The CPU path stays within 2848×800.
 SDL fits the outer bands to the drawable. The middle of this image never replaces
 the central canvas or receives pointer input.
 
+## Smooth HUD
+
+`m11_modern_hud_scaler.c` treats each color in a 5×5 neighborhood of the
+original page as a coverage field, reconstructed with a quadratic B-spline.
+The strongest group of similar colors owns each output pixel. Distinct
+colors meet at sharp contours and close shades blend. Flat areas keep their
+exact palette color. No artwork is added or replaced. The dungeon viewport
+and the HUD do not affect each other.
+
+BLITFILL.C F0136 draws a disabled control box as a checkerboard. Modern
+shows the same box filled in at 60% brightness.
+
+DM1 uses the smooth HUD in the dungeon view, inventory and dialogs. Pages
+that cover the viewport, such as the resurrect and reincarnate choice, are
+presented whole instead of behind the 3D scene. CSB uses the same
+enlargement in the FM Towns 3D views, inventory and dialogs, and for the
+HUD of other editions in Modern. Original mode does not use it. Set
+`FIRESTAFF_MODERN_HUD_SMOOTH=0` to restore the earlier enlargement.
+
+`m11_dm1_modern_hud_real` and `m11_csb_modern_hud_real_en` present original
+pages at 1280×800 and 3840×2160. They check that every source pixel is
+shown at its original place, that the pointer maps back to it and that
+Original mode contains only source colors. These checks cover the CPU
+scene in DM1 and software OpenGL in CSB, not a physical 4K display.
+
 ## Central GPU resolution
 
 The host checks the fitted rectangle in drawable pixels and selects the
@@ -173,8 +198,10 @@ smallest supported even scale from 4× through 12× that covers it. The
 large progressive renderer requires a working GPU backend. It retains
 the original 224×136 ownership page and 320×200 control coordinates.
 Mouse, touch and source-to-window mapping use the canvas actually sent
-to SDL. The HUD repeats the 2× EPX image. It has no additional source
-detail at higher scales.
+to SDL. The HUD is enlarged directly to the canvas scale. Its contours are
+reconstructed from the original page, so text, icons, frames and portraits
+have smooth edges while every element keeps its position and size. See
+[Smooth HUD](#smooth-hud).
 
 | Offscreen drawable | Initial scene target | SDL canvas | Fitted center |
 | --- | --- | --- | --- |

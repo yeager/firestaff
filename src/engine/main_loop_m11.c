@@ -24,6 +24,7 @@
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
 #include "m11_dm1_modern_progressive.h"
+#include "m11_modern_hud_scaler.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_dynamic_scale.h"
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
@@ -116,6 +117,8 @@
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
+#include "m11_csb_modern_hud.h"
+#include "csb_v22_wide_hud.h"
 #if defined(FIRESTAFF_CSB_V22_GL)
 #include "m11_csb_v22_present.h"
 #include "m11_csb_v22_wide.h"
@@ -1722,6 +1725,21 @@ static void m11_game_input_extent(const M11_GameViewState *view,int *w,int *h)
             *h=height;
         }
     }
+    /* CSB's framed Modern pages are uploaded at an integer multiple of the
+     * source page. The wide view has its own pointer map. */
+    if(view->presentationMode==M12_PRESENTATION_V22_MODERN &&
+       view->sourceKind==M11_GAME_SOURCE_CSB_BOOT){
+        int width,height;
+#if defined(FIRESTAFF_CSB_V22_GL)
+        int x,y;
+        if(M11_CsbV22Wide_MapPointer(0,0,&x,&y)>=0)return;
+#endif
+        if(M11_Render_GetContentSize(&width,&height) &&
+           width%320==0 && width>=640 && width<=320*16 && height==width/320*200){
+            *w=width;
+            *h=height;
+        }
+    }
 }
 
 static int m11_map_window_pointer_to_game_source(
@@ -2414,8 +2432,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* The progressive presenter owns the supported 3D leader-hand cursor. */
     if(!allowNativeCursor&&M11_Dm1ModernProgressiveCursorRequested(view,indexed))return 0;
     enum { S = 4, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
-           OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S,
-           BASE_W = M11_FB_WIDTH * 2, BASE_H = M11_FB_HEIGHT * 2 };
+           OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
     static float scratch[W * H * 3];
     static float historyHdr[W * H * 3], historyDepth[W * H];
@@ -2474,7 +2491,6 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static size_t sourceProjectileOffsets[M11_DM1_PROJECTILE_DRAW_MAX];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static uint8_t hdrOwnership[224 * 136];
-    static uint8_t baseComposed[BASE_W * BASE_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
     static int previousPuddle;
@@ -4961,14 +4977,9 @@ ownership_verified:
     if (scene.sourceWallBevel)
         M11_GameView_ResolveDm1ModernWallFittingEdges(view, sourceStaticOwnership,
             frame.materialId, viewport, S);
-    if (!M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
-                                         baseComposed, BASE_W * 4)) return 0;
-    /* The source-owned interface keeps its EPX presentation. The scene
-     * occupies its native 896 by 544 render target without image upscaling. */
-    for (int py = 0; py < OUT_H; ++py)
-        for (int px = 0; px < OUT_W; ++px)
-            memcpy(composed + ((size_t)py * OUT_W + px) * 4,
-                   baseComposed + ((size_t)(py / 2) * BASE_W + px / 2) * 4, 4);
+    /* The source-owned interface keeps its arrangement. The scene occupies
+     * its native 896 by 544 render target without image upscaling. */
+    if (!M11_Dm1ModernDrawHud(indexed, composed, S, 1)) return 0;
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
@@ -5104,6 +5115,109 @@ static void m11_shutdown_csb_v22_and_render(void)
 }
 #endif
 
+/* These pages replace or cover the dungeon aperture. The scene presenters
+ * bind the dungeon behind them and would draw walls over the controls, as
+ * they did with F0351's resurrect and reincarnate panel. */
+static int m11_dm1_panel_covers_viewport(const M11_GameViewState *view)
+{
+    return view->candidateMirrorPanelActive || view->dialogOverlayActive ||
+        view->returnToMenuConfirmActive || view->mapOverlayActive ||
+        view->graphicsPopupActive || view->resting ||
+        view->sessionTimerForcedPauseDialogActive;
+}
+
+/* Inventory without reviewed item models, dialogs, rest and unsupported views
+ * have no Modern scene. Their page still belongs to Modern mode, so enlarge it
+ * with the same HUD treatment. Ending pages keep their presenter. */
+static int m11_present_dm1_modern_page(const M11_GameViewState *view,
+                                       const unsigned char *indexed)
+{
+    int ww,wh,dw,dh,x,y,w,h,scale=4,result;
+    if (!view || view->presentationMode!=M12_PRESENTATION_V22_MODERN ||
+        strcmp(view->sourceId,"dm1") || !view->active ||
+        view->partyDead || view->gameWon || !m11_modern_hud_smooth_enabled() ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    if (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK)
+        scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
+    /* A fixed scaling mode may enlarge the canvas again. Never crop it. */
+    if (scale>4 && (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)!=M11_RENDER_OK ||
+            x<0 || y<0 || w>dw || h>dh)) scale=4;
+    uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
+    if (!rgba || !M11_Dm1ModernDrawPage(indexed,rgba,scale,
+            !view->inventoryPanelActive && !m11_dm1_panel_covers_viewport(view))) return 0;
+    const int filter=M11_Render_GetScaleFilter();
+    M11_Render_SetV2PresentationActive(0);
+    M11_Render_SetModernPresentationActive(1);
+    if (filter!=M11_SCALE_FILTER_LINEAR)
+        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+    result=M11_Render_PresentRGBA(rgba,320*scale,200*scale);
+    if (filter!=M11_SCALE_FILTER_LINEAR)
+        (void)M11_Render_SetScaleFilter(filter);
+    return result==M11_RENDER_OK;
+}
+
+/* CSB inventory, dialogs and views without a 3D scene. Title, entrance,
+ * story, utility and ending pages keep their own presentation. */
+static int m11_present_csb_modern_page(const M11_GameViewState *view,
+                                       const unsigned char *indexed)
+{
+    uint8_t palette[256][3];
+    int ww,wh,dw,dh,x,y,w,h,ox,oy,scale=4,result;
+    if (!view || view->presentationMode!=M12_PRESENTATION_V22_MODERN ||
+        view->sourceKind!=M11_GAME_SOURCE_CSB_BOOT || !view->active ||
+        !view->csbBootProfile || view->partyDead || view->gameWon ||
+        view->csbState.startup_title_active || view->csbState.startup_entrance_active ||
+        view->csbState.startup_entrance_opening_active ||
+        view->csbState.startup_entrance_credits_active ||
+        view->csbState.startup_import_utility_state ||
+        view->csbFmtownsStoryActive || view->csbFmtownsSwooshActive ||
+        view->csbFmtownsEndingActive || view->csbFmtownsResumeDialogActive ||
+        view->csbFmtownsUtilityJapaneseActive ||
+        !m11_modern_hud_smooth_enabled() ||
+        !M11_Render_CopyIndexedPaletteRgb6(palette) ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    if (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK)
+        scale=csb_v22_wide_hud_page_scale(h);
+    /* A fixed scaling mode may enlarge the canvas again. Never crop it. */
+    if (scale>4 && (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)!=M11_RENDER_OK ||
+            x<0 || y<0 || w>dw || h>dh)) scale=4;
+    csb_v1_boot_viewport_origin_pc34(
+        (const CSB_V1_BootProfile *)view->csbBootProfile,&ox,&oy);
+    const int dungeon=!view->inventoryPanelActive && !m11_dm1_panel_covers_viewport(view);
+    uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
+    if (!rgba || !M11_CsbModernDrawHud(indexed,(const uint8_t (*)[3])palette,
+            ox,oy,dungeon,scale,rgba)) return 0;
+    if (dungeon) {
+        /* The unsmoothed source view, as the indexed presenter shows it. */
+        const size_t stride=(size_t)320*scale*4u;
+        for (int row=oy; row<oy+136; ++row) {
+            uint8_t *first=rgba+(size_t)row*scale*stride+(size_t)ox*scale*4u, *to=first;
+            for (int column=ox; column<ox+224; ++column) {
+                const uint8_t *color=palette[indexed[row*320+column]];
+                for (int k=0; k<scale; ++k,to+=4) {
+                    for (int c=0; c<3; ++c) to[c]=(uint8_t)((color[c]<<2)|(color[c]>>4));
+                    to[3]=255;
+                }
+            }
+            for (int k=1; k<scale; ++k)
+                memcpy(first+(size_t)k*stride,first,(size_t)224*scale*4u);
+        }
+    }
+    const int filter=M11_Render_GetScaleFilter();
+    M11_Render_SetV2PresentationActive(0);
+    M11_Render_SetModernPresentationActive(1);
+    if (filter!=M11_SCALE_FILTER_LINEAR)
+        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+    result=M11_Render_PresentRGBA(rgba,320*scale,200*scale);
+    if (filter!=M11_SCALE_FILTER_LINEAR)
+        (void)M11_Render_SetScaleFilter(filter);
+    return result==M11_RENDER_OK;
+}
+
 static int m11_present_game_frame(const M11_GameViewState* gameView,
                                   const unsigned char** outPresentedFrame) {
     static unsigned char dm2_mac_movie_rgba[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
@@ -5156,6 +5270,17 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         return 1;
     }
 #endif
+    if (gameView && specialPalette < 0 && m11_dm1_panel_covers_viewport(gameView) &&
+        m11_present_dm1_modern_page(gameView, presented_frame)) {
+        M11_Dm1ModernProgressiveResetTemporal();
+        M11_Dm1ModernInvalidateFullTemporal();
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
+    }
+    if (specialPalette < 0 && m11_present_csb_modern_page(gameView, presented_frame)) {
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
+    }
     static Dm1ModernDynamicScale resolution;
     /* On large drawables, render the source-owned Modern scene at a higher
      * internal scale. Keep the established presenter as the failure fallback. */
@@ -5237,6 +5362,11 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
        m11_present_dm1_modern_scene(gameView,presented_frame,1)){
         M11_Dm1ModernProgressiveResetTemporal();
         if(outPresentedFrame)*outPresentedFrame=presented_frame;
+        return 1;
+    }
+    if (specialPalette < 0 && m11_present_dm1_modern_page(gameView, presented_frame)) {
+        M11_Dm1ModernProgressiveResetTemporal();
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
     }
     /* A source-bound scene already contains the native HUD. Render it from

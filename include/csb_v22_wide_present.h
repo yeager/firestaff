@@ -45,6 +45,14 @@ int csb_v22_wide_present(CSB_V22_WidePresenter *presenter, SDL_Renderer *rendere
     const uint8_t palette[256][3], CSB_V22_WideProduce produce,
     CSB_V22_WideCapture capture, void *context);
 
+/* Optionally draw the HUD from an enlarged page, borrowed until the next
+ * present call or reset. See csb_v22_wide_sdl_compose_page. */
+int csb_v22_wide_present_page(CSB_V22_WidePresenter *presenter, SDL_Renderer *renderer,
+    const CSB_V22_WideFrame *frame, const uint8_t indices[320*200],
+    const uint8_t palette[256][3],
+    const CSB_V22_HudPage *page, CSB_V22_WideProduce produce,
+    CSB_V22_WideCapture capture, void *context);
+
 void csb_v22_wide_present_reset(CSB_V22_WidePresenter *presenter);
 int csb_v22_wide_present_capture(CSB_V22_WidePresenter *presenter,
                                   uint8_t *pixels, size_t size, int stride);

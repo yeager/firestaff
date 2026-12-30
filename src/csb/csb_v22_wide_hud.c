@@ -229,3 +229,121 @@ int csb_v22_wide_hud_composite_hdr_half(const CSB_V22_WideHud *layout,
     }
     return 1;
 }
+
+int csb_v22_wide_hud_page_scale(int height)
+{
+    int scale = (height + 199) / 200;
+    return scale < 2 ? 2 : scale > 16 ? 16 : scale;
+}
+
+static int valid_page(const CSB_V22_HudPage *page)
+{
+    return page && page->rgba && page->scale >= 2 && page->scale <= 16;
+}
+
+/* Page coordinate under a destination pixel center. Centers fall on multiples
+ * of 1/(2*destination). A bias of half that step keeps every one of them as
+ * far as possible from a boundary, so the GPU sampler agrees. */
+static int page_coordinate(int position, int source, int extent, int scale, int destination)
+{
+    return source * scale + (int)(((2 * (int64_t)position + 1) * extent * scale * 2 + 1) /
+        (4 * (int64_t)destination));
+}
+
+typedef void (*WritePixels)(void *output, size_t offset, const uint8_t *row,
+                            const int *columns, int count, const void *table);
+
+static void write_rgba(void *output, size_t offset, const uint8_t *row,
+                       const int *columns, int count, const void *table)
+{
+    uint8_t *to = (uint8_t *)output + offset;
+    (void)table;
+    for (int x = 0; x < count; ++x)
+        memcpy(to + (size_t)x * 4u, row + (size_t)columns[x] * 4u, 4);
+}
+
+static void write_float(void *output, size_t offset, const uint8_t *row,
+                        const int *columns, int count, const void *table)
+{
+    float *to = (float *)output + offset;
+    const float *linear = table;
+    for (int x = 0; x < count; ++x, to += 4) {
+        const uint8_t *from = row + (size_t)columns[x] * 4u;
+        for (int c = 0; c < 3; ++c) to[c] = linear[from[c]];
+        to[3] = 1.0f;
+    }
+}
+
+static void write_half(void *output, size_t offset, const uint8_t *row,
+                       const int *columns, int count, const void *table)
+{
+    uint16_t *to = (uint16_t *)output + offset;
+    const uint16_t *linear = table;
+    for (int x = 0; x < count; ++x, to += 4) {
+        const uint8_t *from = row + (size_t)columns[x] * 4u;
+        for (int c = 0; c < 3; ++c) to[c] = linear[from[c]];
+        to[3] = 0x3c00u;
+    }
+}
+
+static void composite_page(const CSB_V22_WideHud *layout, const CSB_V22_HudPage *page,
+    void *output, size_t stride, WritePixels write, const void *table)
+{
+    int columns[16384];
+    for (int i = 0; i < 3; ++i) {
+        const CSB_V22_HudRect *d = &layout->destination[i], *s = &layout->source[i];
+        for (int x = 0; x < d->width; ++x)
+            columns[x] = page_coordinate(x, s->x, s->width, page->scale, d->width);
+        for (int y = 0; y < d->height; ++y) {
+            int row = page_coordinate(y, s->y, s->height, page->scale, d->height);
+            write(output, (size_t)(d->y + y) * stride + (size_t)d->x * 4u,
+                  page->rgba + (size_t)row * 320u * (size_t)page->scale * 4u,
+                  columns, d->width, table);
+        }
+    }
+}
+
+int csb_v22_wide_hud_composite_page(const CSB_V22_WideHud *layout,
+    const CSB_V22_HudPage *page, uint8_t *destination,
+    size_t destination_size, int destination_stride)
+{
+    if (!valid_page(page) || !destination || !valid_layout(layout) ||
+        !has_rows(destination_size, destination_stride, layout->height,
+                  (size_t)layout->width * 4u)) return 0;
+    composite_page(layout, page, destination, (size_t)destination_stride, write_rgba, NULL);
+    return 1;
+}
+
+static int valid_hdr_page(const CSB_V22_WideHud *layout, const CSB_V22_HudPage *page,
+                          const void *rgba, size_t count)
+{
+    return valid_page(page) && rgba && valid_layout(layout) &&
+        (size_t)layout->width <= SIZE_MAX / (size_t)layout->height / 4u &&
+        count >= (size_t)layout->width * (size_t)layout->height * 4u;
+}
+
+static float linear_component(int value)
+{
+    float s = (float)value / 255.0f;
+    return s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f);
+}
+
+int csb_v22_wide_hud_composite_page_hdr(const CSB_V22_WideHud *layout,
+    const CSB_V22_HudPage *page, float *rgba, size_t count)
+{
+    float linear[256];
+    if (!valid_hdr_page(layout, page, rgba, count)) return 0;
+    for (int i = 0; i < 256; ++i) linear[i] = linear_component(i);
+    composite_page(layout, page, rgba, (size_t)layout->width * 4u, write_float, linear);
+    return 1;
+}
+
+int csb_v22_wide_hud_composite_page_hdr_half(const CSB_V22_WideHud *layout,
+    const CSB_V22_HudPage *page, uint16_t *rgba, size_t count)
+{
+    uint16_t linear[256];
+    if (!valid_hdr_page(layout, page, rgba, count)) return 0;
+    for (int i = 0; i < 256; ++i) linear[i] = csb_v22_float_to_half(linear_component(i));
+    composite_page(layout, page, rgba, (size_t)layout->width * 4u, write_half, linear);
+    return 1;
+}

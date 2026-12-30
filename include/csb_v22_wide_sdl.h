@@ -18,6 +18,7 @@ typedef struct CSB_V22_WideSDL {
     uint8_t hud_rgba[320 * 200 * 4];
     uint8_t hud_indices[320 * 200], hud_palette[256][3];
     int hud_valid, hud_viewport_y;
+    CSB_V22_HudPage page; /* Zero for the source page itself. */
     CSB_V22_WideCapture capture;
     void *context;
 } CSB_V22_WideSDL;
@@ -37,6 +38,14 @@ int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
     unsigned int world_texture, const CSB_V22_WideHud *layout,
     const uint8_t indices[320 * 200], const uint8_t palette[256][3],
     CSB_V22_WideCapture capture, void *context);
+
+/* As above, but draw the HUD from an enlarged page made from the same
+ * indices and palette. The page must stay unchanged until the next compose
+ * call or reset. A null page draws the source page. */
+int csb_v22_wide_sdl_compose_page(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
+    unsigned int world_texture, const CSB_V22_WideHud *layout,
+    const uint8_t indices[320 * 200], const uint8_t palette[256][3],
+    const CSB_V22_HudPage *page, CSB_V22_WideCapture capture, void *context);
 
 /* Read the last composed world on demand and overlay the saved source HUD.
  * Output dimensions are layout.width by layout.height, top-left RGBA8.

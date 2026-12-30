@@ -1,5 +1,6 @@
 #include "m11_csb_v22_present.h"
 #include "m11_csb_v22_wide.h"
+#include "m11_csb_modern_hud.h"
 #include "csb_v22_gl_frame_bridge.h"
 #include "csb_v1_magic_map_presentation_pc34_compat.h"
 #include "render_sdl_m11.h"
@@ -167,6 +168,17 @@ static int source_overlay_active(const M11_GameViewState *view,
         view->dm1HeldChampionIconOrdinal || (map && map->valid);
 }
 
+/* Replace the bridge's repeated HUD pixels. The dungeon aperture is kept.
+ * A declined page leaves the original pixels in place. */
+static void smooth_page_hud(const CSB_V1_BootProfile *profile,
+    const uint8_t *indexed, const uint8_t palette[256][3], int scale)
+{
+    int ox, oy;
+    csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
+    (void)M11_CsbModernDrawHud(indexed, palette, ox, oy, 1, scale,
+                               s_csb_v22_presenter.bridge.page_rgba);
+}
+
 int M11_CsbV22Present_Draw(const M11_GameViewState *view,
                            const unsigned char *indexed)
 {
@@ -286,6 +298,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         s_csb_v22_last_pose_valid = 0;
         return 0;
     }
+    smooth_page_hud(profile, indexed, (const uint8_t (*)[3])page_palette, scale);
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
     if (s_hdr_headroom && s_hdr_session == s_csb_v22_presenter.bridge.session.state) {
@@ -314,6 +327,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
                 view->endgameDoNotDrawFluxcages, profile, runtime,
                 (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
                 indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0, &quads)) return 0;
+        smooth_page_hud(profile, indexed, (const uint8_t (*)[3])page_palette, scale);
     }
     if (M11_Render_PresentRGBA(s_csb_v22_presenter.bridge.page_rgba, 320 * scale, 200 * scale) != M11_RENDER_OK) {
         s_csb_v22_last_pose_valid = 0;

@@ -1851,6 +1851,9 @@ static int probe_wall_dynamic(M11_GameViewState *s)
 
 int main(void)
 {
+    /* These checks compare HUD bytes with the EPX expansion.
+     * test_m11_dm1_modern_hud_real covers the smoothed HUD. */
+    if (setenv("FIRESTAFF_MODERN_HUD_SMOOTH", "0", 1) != 0) return 1;
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");struct stat st;
     if(!archive||stat(archive,&st)){puts("SKIP authentic PC34 archive missing");return 77;}
     static M11_GameViewState s;int result=1,index=-1,gx,gy;

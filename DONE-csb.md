@@ -20,6 +20,16 @@ missed the mouth. It uses the source position (56,46) and passes again. The
 Amiga HEAL check expected M11 and the runtime to disagree on the skill
 level; it now requires the native level.
 
+## CSB Modern smooth HUD
+
+The wide view's three HUD strips and the framed FM Towns pages use the same
+contour reconstruction as DM1 Modern, up to 16 times the source size.
+Strips shown apart do not blend into each other. The SDL compositor,
+screenshots and HDR composition share one enlarged page. Original F31E
+candidate, party and inventory pages pass at 1280x800 and 3840x2160 with
+software OpenGL. The inventory check sets the F0435 resume state itself.
+Framed pages map the pointer from their actual canvas size.
+
 ## CSB Modern C24 attack tongue shading
 
 The existing F31E Tsugaru frame 5 and Modern pose 3 in the private

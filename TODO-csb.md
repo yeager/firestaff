@@ -5055,6 +5055,18 @@ Connect the standalone wide visible packets to GPU submission. Add Thing
 admission and screen-space HUD composition before enabling a wider
 aperture in the runtime.
 
+## CSB Modern smooth HUD verification
+
+Check the smooth HUD with original F31J media, HDR output and a physical
+4K display. The available F31J MINI.DAT was rejected at launch.
+
+## F31 inventory after a new game
+
+In the presenter test, opening the inventory after New Game and one
+recruited champion drew a blank page in every presentation mode. The
+F0807 terminal receipt check rejected C017. Confirm in normal play and fix
+the receipt or the check.
+
 ## CSB Modern full-display HUD integration
 
 Connect the wide HUD layout to the wide world renderer and route HUD

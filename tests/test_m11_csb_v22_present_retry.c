@@ -1,4 +1,5 @@
 #include "m11_csb_v22_present.h"
+#include "m11_csb_modern_hud.h"
 #include "csb_v22_gl_frame_bridge.h"
 #include "csb_v1_magic_map_presentation_pc34_compat.h"
 #include "render_sdl_m11.h"
@@ -14,6 +15,14 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *v, const CSB_V1_BootProfile *p,
     const uint8_t b[16][3], const uint8_t *i, int d)
 { (void)v; (void)p; (void)r; (void)a; (void)b; (void)i; (void)d; return 0; }
 void M11_CsbV22Wide_Close(void) {}
+int M11_CsbModernDrawHud(const uint8_t *indexed, const uint8_t palette[256][3],
+    int viewportX, int viewportY, int skipViewport, int scale, uint8_t *rgba)
+{
+    (void)indexed; (void)palette; (void)viewportX; (void)viewportY;
+    (void)skipViewport; (void)scale; (void)rgba;
+    return 0;
+}
+
 static int attempts, allow_open, presents, last_scale, presented_width;
 
 /* Mock the SDL host and GPU owner to exercise presentation transitions.

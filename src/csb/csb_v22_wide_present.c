@@ -49,6 +49,15 @@ int csb_v22_wide_present(CSB_V22_WidePresenter *presenter, SDL_Renderer *rendere
     const uint8_t palette[256][3], CSB_V22_WideProduce produce,
     CSB_V22_WideCapture capture, void *context)
 {
+    return csb_v22_wide_present_page(presenter, renderer, frame, indices, palette,
+                                     NULL, produce, capture, context);
+}
+
+int csb_v22_wide_present_page(CSB_V22_WidePresenter *presenter, SDL_Renderer *renderer,
+    const CSB_V22_WideFrame *frame, const uint8_t indices[320*200],
+    const uint8_t palette[256][3], const CSB_V22_HudPage *page,
+    CSB_V22_WideProduce produce, CSB_V22_WideCapture capture, void *context)
+{
     unsigned int texture;
     if (!presenter) return 0;
     if (!renderer || !indices || !palette || !produce || !capture ||
@@ -67,8 +76,8 @@ int csb_v22_wide_present(CSB_V22_WidePresenter *presenter, SDL_Renderer *rendere
     presenter->active = 0;
     if (!SDL_FlushRenderer(renderer)) goto fail;
     texture = produce(context, frame);
-    if (!texture || !csb_v22_wide_sdl_compose(&presenter->compositor, renderer,
-            texture, &frame->hud, indices, palette, capture, context)) goto fail;
+    if (!texture || !csb_v22_wide_sdl_compose_page(&presenter->compositor, renderer,
+            texture, &frame->hud, indices, palette, page, capture, context)) goto fail;
     presenter->frame = *frame;
     presenter->context = context;
     presenter->active = 1;

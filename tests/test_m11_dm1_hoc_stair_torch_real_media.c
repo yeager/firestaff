@@ -133,6 +133,9 @@ static int verify_pc34_hoc_modern_torch(M11_GameViewState *state,
             indexed, 320, 200, classic, W * 4) ||
         !M11_GameView_CopyDm1ModernStaticOwnership(state, sourceOwner,
             sizeof(sourceOwner))) goto done;
+    /* The checks compare HUD bytes with the EPX expansion.
+     * test_m11_dm1_modern_hud_real covers the smoothed HUD. */
+    setenv("FIRESTAFF_MODERN_HUD_SMOOTH", "0", 1);
     setenv("FIRESTAFF_DM1_MODERN_TAA", "0", 1);
     setenv("FIRESTAFF_DM1_MODERN_EXPOSURE", "0", 1);
     setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT", "0", 1);

@@ -9335,6 +9335,9 @@ static int status_hand_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *r
 
 int main(void)
 {
+    /* These checks compare HUD bytes with the EPX expansion.
+     * test_m11_dm1_modern_hud_real covers the smoothed HUD. */
+    if (setenv("FIRESTAFF_MODERN_HUD_SMOOTH", "0", 1) != 0) return 1;
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     if(M11_Dm1ModernLateralScaleForHeight(0)!=1 ||
        M11_Dm1ModernLateralScaleForHeight(200)!=1 ||

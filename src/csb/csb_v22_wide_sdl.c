@@ -73,12 +73,23 @@ int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
     const uint8_t indices[320 * 200], const uint8_t palette[256][3],
     CSB_V22_WideCapture capture, void *context)
 {
+    return csb_v22_wide_sdl_compose_page(state, renderer, world_texture, layout,
+        indices, palette, NULL, capture, context);
+}
+
+int csb_v22_wide_sdl_compose_page(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
+    unsigned int world_texture, const CSB_V22_WideHud *layout,
+    const uint8_t indices[320 * 200], const uint8_t palette[256][3],
+    const CSB_V22_HudPage *page, CSB_V22_WideCapture capture, void *context)
+{
+    const int scale = page ? page->scale : 1;
     CSB_V22_WideHud expected;
     SDL_FRect full;
     if (!state) return 0;
     state->capture = NULL;
     state->context = NULL;
     if (!renderer || !world_texture || !layout || !indices || !palette || !capture ||
+        (page && (!page->rgba || scale < 2 || scale > 16)) ||
         !csb_v22_wide_hud_layout(layout->width, layout->height,
                                  layout->source[0].height, &expected) ||
         memcmp(layout, &expected, sizeof(expected)) ||
@@ -97,9 +108,15 @@ int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
         if (!state->world) return 0;
         state->world_name = world_texture;
     }
+    if (state->hud && scale != (state->page.rgba ? state->page.scale : 1)) {
+        SDL_DestroyTexture(state->hud);
+        state->hud = NULL;
+    }
+    state->page = page ? *page : (CSB_V22_HudPage){0};
     if (!state->hud) {
         state->hud = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
-                                       SDL_TEXTUREACCESS_STREAMING, 320, 200);
+                                       SDL_TEXTUREACCESS_STREAMING,
+                                       320 * scale, 200 * scale);
         if (!state->hud || !SDL_SetTextureBlendMode(state->hud, SDL_BLENDMODE_NONE) ||
             !SDL_SetTextureScaleMode(state->hud, SDL_SCALEMODE_NEAREST)) {
             if (state->hud) SDL_DestroyTexture(state->hud);
@@ -120,7 +137,17 @@ int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
             }
             state->hud_rgba[i*4+3] = 255;
         }
-        if (!SDL_UpdateTexture(state->hud, NULL, state->hud_rgba, 320*4)) return 0;
+        if (page) {
+            /* The viewport part is never sampled. Upload the strips only. */
+            const int stride = 320 * scale * 4;
+            for (int i=0; i<3; ++i) {
+                const CSB_V22_HudRect *s = &layout->source[i];
+                const SDL_Rect strip = {s->x*scale, s->y*scale,
+                                        s->width*scale, s->height*scale};
+                if (!SDL_UpdateTexture(state->hud, &strip, page->rgba +
+                        (size_t)strip.y*stride + (size_t)strip.x*4u, stride)) return 0;
+            }
+        } else if (!SDL_UpdateTexture(state->hud, NULL, state->hud_rgba, 320*4)) return 0;
         memcpy(state->hud_indices, indices, sizeof(state->hud_indices));
         memcpy(state->hud_palette, palette, sizeof(state->hud_palette));
         state->hud_viewport_y = layout->source[0].height;
@@ -138,6 +165,13 @@ int csb_v22_wide_sdl_compose(CSB_V22_WideSDL *state, SDL_Renderer *renderer,
         float v0 = ((float)s->y - (float)s->height/(2.0f*d->height) + 0.0001f)/200.0f;
         float u1 = u0 + (float)s->width/320.0f;
         float v1 = v0 + (float)s->height/200.0f;
+        if (page) {
+            /* Pixel centers, with page_coordinate()'s boundary bias. */
+            u0 = ((float)(s->x*scale) + 0.25f/d->width)/(320.0f*scale);
+            v0 = ((float)(s->y*scale) + 0.25f/d->height)/(200.0f*scale);
+            u1 = u0 + (float)s->width/320.0f;
+            v1 = v0 + (float)s->height/200.0f;
+        }
         const SDL_FColor white = {1,1,1,1};
         SDL_Vertex vertices[4] = {
             {{(float)d->x,(float)d->y},white,{u0,v0}},
@@ -165,6 +199,9 @@ int csb_v22_wide_sdl_capture(CSB_V22_WideSDL *state, uint8_t *pixels,
         (state->layout.height > 1 &&
          (size - row) / (size_t)(state->layout.height - 1) < (size_t)stride)) return 0;
     if (!state->capture(state->context, pixels, size, stride)) return 0;
+    if (state->page.rgba)
+        return csb_v22_wide_hud_composite_page(&state->layout, &state->page,
+                                               pixels, size, stride);
     return csb_v22_wide_hud_composite(&state->layout, state->hud_rgba,
         sizeof(state->hud_rgba), 320*4, pixels, size, stride);
 }

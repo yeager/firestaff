@@ -1,5 +1,6 @@
 #include "dm1_modern_source_edges.h"
 #include "m11_dm1_modern_progressive.h"
+#include "m11_modern_hud_scaler.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_vexirk_palette.h"
@@ -3051,8 +3052,8 @@ done:
     return result;
 }
 
-/* Inventory and dungeon share the same EPX base and source coordinate map. */
-static int progressive_hud(const uint8_t *indexed,uint8_t *rgba,int scale,int skipViewport)
+/* EPX enlargement, kept as the opt-out and the allocation fallback. */
+static int hud_epx(const uint8_t *indexed,uint8_t *rgba,int scale,int skipViewport)
 {
     static uint8_t base[BASE_W*BASE_H*4];
     if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,BASE_W*4))return 0;
@@ -3068,6 +3069,34 @@ static int progressive_hud(const uint8_t *indexed,uint8_t *rgba,int scale,int sk
             row+(size_t)first*repeat*4u,(size_t)(BASE_W-first)*repeat*4u);
     }
     return 1;
+}
+
+/* Inventory and dungeon share the same enlargement and source coordinate
+ * map. The page's own pixels decide every contour, so the original HUD
+ * layout, text and state are unchanged. */
+int M11_Dm1ModernDrawHud(const uint8_t *indexed,uint8_t *rgba,int scale,int skipViewport)
+{
+    static M11_ModernHudScaler scaler;
+    uint8_t entries[256],colors[256*4],palette[256][3];
+    if(!indexed || !rgba || scale<2 || scale%2)return 0;
+    if(m11_modern_hud_smooth_enabled()){
+        /* Resolve colors exactly as the indexed presenters do. */
+        for(int i=0;i<256;i++)entries[i]=(uint8_t)i;
+        if(!M11_Render_ExpandIndexedRGBA(entries,256,1,colors,sizeof(colors)))return 0;
+        for(int i=0;i<256;i++)memcpy(palette[i],colors+i*4,3u);
+        if(m11_modern_hud_draw_page(&scaler,indexed,(const uint8_t (*)[3])palette,
+               0,VIEW_Y,skipViewport,scale,rgba))return 1;
+    }
+    return hud_epx(indexed,rgba,scale,skipViewport);
+}
+
+/* A page the Modern scene could not bind still gets the smoothed HUD. A
+ * dungeon view changes on every step, so it keeps the cheaper EPX image. */
+int M11_Dm1ModernDrawPage(const uint8_t *indexed,uint8_t *rgba,int scale,int dungeonView)
+{
+    if(!indexed || !rgba || scale<2 || scale%2)return 0;
+    if(!dungeonView)return M11_Dm1ModernDrawHud(indexed,rgba,scale,0);
+    return hud_epx(indexed,rgba,scale,0) && M11_Dm1ModernDrawHud(indexed,rgba,scale,1);
 }
 
 /* Static imports use the same material-13 rasterizer as floor items. Cache
@@ -3291,7 +3320,7 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
         const InventoryModel *model=inventory_model(type,sub,
             (unsigned)view->world.party.direction&3u,scene,storage,ids,viewport);
         if(!model)continue;
-        if(!drawn&&view->inventoryPanelActive&&!progressive_hud(indexed,rgba,scale,0))return 0;
+        if(!drawn&&view->inventoryPanelActive&&!M11_Dm1ModernDrawHud(indexed,rgba,scale,0))return 0;
         drawn++;
         int w=(r-l+1)*scale,h=(b-t+1)*scale;
         for(int y=0;y<16*scale;y++)for(int x=0;x<16*scale;x++){
@@ -3770,7 +3799,7 @@ static int progressive_compose(const M11_GameViewState *view,
         int ok=progressive_inventory(view,indexed,rgba,scale,&scene,storage,ids,viewport);
         /* A pack containing only the leader-hand object still needs the
          * native HUD under its rendered cursor. */
-        if(!ok&&cursorModel)ok=progressive_hud(indexed,rgba,scale,0);
+        if(!ok&&cursorModel)ok=M11_Dm1ModernDrawHud(indexed,rgba,scale,0);
         if(ok)M11_Dm1ModernInvalidateFullTemporal();
         if(ok&&cursorModel)progressive_cursor(cursorModel,rgba,scale,
             cursorLeft,cursorTop,cursorWidth,cursorHeight,glints);
@@ -4249,7 +4278,7 @@ static int progressive_compose(const M11_GameViewState *view,
             }
         }
     }
-    if(!progressive_hud(indexed,rgba,scale,1))return 0;
+    if(!M11_Dm1ModernDrawHud(indexed,rgba,scale,1))return 0;
     if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")))
         (void)progressive_inventory(view,indexed,rgba,scale,NULL,NULL,NULL,NULL);
     const int repeat=scale/2;
