@@ -42,8 +42,8 @@ Original game data is not included.
 %doc README.md
 %{_bindir}/firestaff
 %{_bindir}/firestaff_artpack_studio
-%{_datadir}/firestaff/scripts/firestaff_artpack_studio.py
-%{_datadir}/firestaff/scripts/firestaff_studio_preferences.py
+# Scripts, licenses, creature skins and the CSB light and stone maps.
+%{_datadir}/firestaff/
 %{_mandir}/man1/firestaff.1*
 
 %changelog

@@ -1,10 +1,8 @@
-#define GL_GLEXT_PROTOTYPES
+#include "csb_v22_gl_api.h"
 #include "csb_v22_gl_volume.h"
 
 #include "dm1_modern_creature_volume_shader.h"
 
-#include <GL/gl.h>
-#include <GL/glext.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -229,7 +227,7 @@ static GLuint link(const char *fragment_source)
 
 int csb_v22_gl_volume_programs(unsigned int programs[3])
 {
-    programs[0] = link(volume_fragment_shader);
+    programs[0] = csb_v22_gl_api_load() ? link(volume_fragment_shader) : 0;
     programs[1] = programs[0] ? link(rift_source) : 0;
     programs[2] = programs[1] ? link(spell_source) : 0;
     if (programs[2]) return 1;

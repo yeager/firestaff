@@ -6,13 +6,13 @@
 #include "csb_v22_gl_session.h"
 #include "csb_v22_dynamic_scale.h"
 #include "csb_v22_gpu_timer.h"
+#include "csb_v22_gl_api.h"
 #include "render_sdl_m11.h"
 
-#define GL_GLEXT_PROTOTYPES
-#include <GL/gl.h>
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -155,7 +155,39 @@ static int draw_cursor(SDL_Renderer *renderer)
     return ok;
 }
 
-static int draw_hdr(const M11_GameViewState *view,
+/* Present an SDR picture through SDL's own texture upload. This serves
+ * renderers without a shared OpenGL context: Direct3D, Metal and Vulkan. */
+static int present_bytes(const CSB_V22_WideFrame *frame, const CSB_V22_HudPage *page,
+    const uint8_t *indices, const uint8_t palette[256][3], int w, int h)
+{
+    static uint8_t source[320*200*4];
+    const size_t size=(size_t)w*(size_t)h*4u;
+    CSB_V22_HudRect rects[CSB_V22_HUD_MAX_WORLD_RECTS];
+    uint8_t *pixels=M11_Render_AcquireRGBA(w,h);
+    int n=0;
+    if (!pixels || !csb_v22_wide_hud_world_rects(&frame->hud,rects,
+            CSB_V22_HUD_MAX_WORLD_RECTS,&n) ||
+        !csb_v22_gl_session_read_wide_spans(&s_wide.hdr_session,pixels,size,rects,n))
+        return 0;
+    if (page) {
+        if (!csb_v22_wide_hud_composite_page(&frame->hud,page,pixels,size,w*4)) return 0;
+    } else {
+        for (int i=0;i<320*200;++i) {
+            const uint8_t *rgb=palette[indices[i]];
+            for (int c=0;c<3;++c) source[i*4+c]=(uint8_t)((rgb[c]<<2)|(rgb[c]>>4));
+            source[i*4+3]=255;
+        }
+        if (!csb_v22_wide_hud_composite(&frame->hud,source,sizeof(source),320*4,
+                pixels,size,w*4)) return 0;
+    }
+    M11_CsbModernCursorBlend(s_cursor.image,s_cursor.side,s_cursor.left,s_cursor.top,
+        pixels,w,h,(size_t)w*4u);
+    return M11_Render_PresentRGBA(pixels,w,h)==M11_RENDER_OK;
+}
+
+/* Draw in a private context and hand the pixels to SDL. A zero headroom
+ * selects 8-bit SDR, otherwise linear HDR. */
+static int draw_private(const M11_GameViewState *view,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
     const uint8_t *indices, int w, int h, int ox, int oy, int percent,
@@ -172,7 +204,7 @@ static int draw_hdr(const M11_GameViewState *view,
         csb_v22_dynamic_scale_init(&s_wide.dynamic, adaptive);
         /* Prefer the native RGBA16F render target representation. The
          * float path remains available if readback or SDL rejects it. */
-        s_wide.hdr_half_pixels=malloc(count*sizeof(uint16_t));
+        if (headroom>0.0f) s_wide.hdr_half_pixels=malloc(count*sizeof(uint16_t));
         s_wide.hdr_half_failed=!s_wide.hdr_half_pixels;
         s_wide.hdr_count=count;
         if (adaptive) s_wide.dynamic.level=csb_v22_dynamic_scale_initial_level(w,h);
@@ -210,7 +242,7 @@ static int draw_hdr(const M11_GameViewState *view,
         !csb_v22_gl_session_draw_wide(&s_wide.hdr_session,profile,runtime,
             viewport_palette,frame.projection,&quads)) return 0;
     int half_ready=0;
-    if (!s_wide.hdr_half_failed) {
+    if (headroom>0.0f && !s_wide.hdr_half_failed) {
         /* At 4K the HUD covers a substantial part of a 16:9 frame.
          * Its pixels are replaced below, so avoid reading them from GL.
          * Wide layouts with a small HUD fraction retain one full read. */
@@ -250,7 +282,9 @@ static int draw_hdr(const M11_GameViewState *view,
         half_presented=drawn &&
             M11_Render_PresentCsbHdrFullHalf(s_wide.hdr_half_pixels,w,h);
     }
-    if (!half_presented) {
+    if (headroom<=0.0f) {
+        if (!present_bytes(&frame,page,indices,palette,w,h)) return 0;
+    } else if (!half_presented) {
         s_wide.hdr_half_failed=1;
         if (!s_wide.hdr_pixels)
             s_wide.hdr_pixels=malloc(s_wide.hdr_count*sizeof(float));
@@ -258,8 +292,6 @@ static int draw_hdr(const M11_GameViewState *view,
             !csb_v22_gl_session_read_hdr(&s_wide.hdr_session,s_wide.hdr_pixels,s_wide.hdr_count))
             return 0;
         if (start) ms=(double)(SDL_GetTicksNS()-start)/1000000.0;
-    }
-    if (!half_presented) {
         if (!(page ? csb_v22_wide_hud_composite_page_hdr(&frame.hud,page,
                 s_wide.hdr_pixels,s_wide.hdr_count) :
             csb_v22_wide_hud_composite_hdr(&frame.hud,indices,palette,
@@ -404,6 +436,21 @@ static int adaptive_percent(void)
 }
 
 int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
+/* SDL's renderer when it draws with OpenGL 3.3 or later. SDL uses a 2.1
+ * context on macOS, which cannot run the scene shaders. */
+static SDL_Renderer *shared_renderer(void)
+{
+    SDL_Renderer *renderer;
+    const char *version;
+    int major=0,minor=0;
+    if (!M11_Render_BeginSharedGL() ||
+        !(renderer=M11_Render_GetSharedSDLRenderer()) || !csb_v22_gl_api_load() ||
+        !(version=(const char *)glGetString(GL_VERSION)) ||
+        sscanf(version,"%d.%d",&major,&minor)!=2 ||
+        major<3 || (major==3 && minor<3)) return NULL;
+    return renderer;
+}
+
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
     const uint8_t *indices, int discontinuity)
@@ -426,7 +473,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     float headroom=M11_Render_CsbHdrHeadroom();
     if (headroom>1.0f) {
         if (s_wide.viewport.state) M11_CsbV22Wide_Close();
-        if (draw_hdr(view,profile,runtime,palette,viewport_palette,indices,w,h,ox,oy,
+        if (draw_private(view,profile,runtime,palette,viewport_palette,indices,w,h,ox,oy,
                 percent,discontinuity,headroom,adaptive)) {
             s_wide.adaptive_requested=adaptive;
             return 1;
@@ -435,8 +482,16 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         return 0;
     }
     if (s_wide.hdr_session.state || s_wide.hdr_pixels) M11_CsbV22Wide_Close();
-    if (!M11_Render_BeginSharedGL() ||
-        !(renderer=M11_Render_GetSharedSDLRenderer())) goto fail;
+    if (!(renderer=shared_renderer())) {
+        if (s_wide.viewport.state) M11_CsbV22Wide_Close();
+        if (draw_private(view,profile,runtime,palette,viewport_palette,indices,w,h,ox,oy,
+                percent,discontinuity,0.0f,adaptive)) {
+            s_wide.adaptive_requested=adaptive;
+            return 1;
+        }
+        M11_CsbV22Wide_Close();
+        return 0;
+    }
     if (!s_wide.viewport.state) {
         float initial_scale=percent/100.0f;
         csb_v22_dynamic_scale_init(&s_wide.dynamic,adaptive);

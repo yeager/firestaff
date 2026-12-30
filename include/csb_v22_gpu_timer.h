@@ -3,11 +3,14 @@
 
 /* Desktop GL 3.3 timer queries belong to the current context. Never wait
  * for a result. The caller must destroy the ring in its owning context. */
+#ifndef FIRESTAFF_CSB_V22_GL_API_H
+/* Callers without the entry point table link the system library. */
 #ifndef GL_GLEXT_PROTOTYPES
 #define GL_GLEXT_PROTOTYPES
 #endif
 #include <GL/gl.h>
 #include <GL/glext.h>
+#endif
 #include <stdio.h>
 #include <string.h>
 

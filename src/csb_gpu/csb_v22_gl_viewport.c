@@ -87,21 +87,24 @@
 #define CSB_V22_FLOOR_DECAL_PIXELS (224u * 136u)
 
 /* Find installed resources relative to the executable, then the source tree
- * in developer builds. An explicit empty environment override disables
- * the bundle for diagnostics. */
+ * in developer builds. A Linux package keeps share/ beside bin/. A Windows
+ * folder and a macOS application bundle keep it beside the program or in
+ * Resources. An explicit empty environment override disables the bundle for
+ * diagnostics. */
 static const char *csb_bundle_path(
     const char *override_name, const char *relative, const char *sentinel,
     char *path, size_t capacity)
 {
     const char *override = getenv(override_name);
     const char *base;
+    static const char *const places[] = {"../share", "share"};
     char file[2048];
     int n;
     FILE *stream;
     if (override) return override[0] ? override : NULL;
     base = SDL_GetBasePath();
-    if (base) {
-        n = snprintf(path, capacity, "%s../share/firestaff/csb/%s", base, relative);
+    for (size_t i = 0; base && i < sizeof(places) / sizeof(places[0]); ++i) {
+        n = snprintf(path, capacity, "%s%s/firestaff/csb/%s", base, places[i], relative);
         if (n > 0 && (size_t)n < capacity &&
             (n = snprintf(file, sizeof(file), "%s%s", path, sentinel)) > 0 &&
             (size_t)n < sizeof(file) && (stream = fopen(file, "rb")) != NULL) {

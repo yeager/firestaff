@@ -77,6 +77,9 @@ int csb_v22_gl_session_read_hdr_half(CSB_V22_GLSession *session, uint16_t *rgba,
  * failed read may have written some spans, so the caller must replace them. */
 int csb_v22_gl_session_read_hdr_half_spans(CSB_V22_GLSession *session,
     uint16_t *rgba, size_t count, const CSB_V22_HudRect *rects, int rect_count);
+/* The same read of an SDR picture from draw_wide, as sRGB RGBA8. */
+int csb_v22_gl_session_read_wide_spans(CSB_V22_GLSession *session,
+    uint8_t *rgba, size_t size, const CSB_V22_HudRect *rects, int rect_count);
 /* Private-context panoramic rendering. Call read_hdr after a successful draw
  * when HDR output is enabled. Both operations restore the caller's context. */
 int csb_v22_gl_session_open_scaled(CSB_V22_GLSession *session, int width, int height,

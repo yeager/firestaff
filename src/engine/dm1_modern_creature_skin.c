@@ -19,7 +19,8 @@ static int skin_file(const char *directory,int type,const char *map,char *path,s
  return 1;
 }
 
-/* Installed files come first, then the source tree in developer builds.
+/* Installed files come first, beside bin/ on Linux and beside the program on
+ * Windows and macOS, then the source tree in developer builds.
  * An empty FIRESTAFF_CREATURE_SKINS turns the maps off for diagnostics. */
 int dm1_modern_creature_skin_directory(int type,char *directory,size_t size){
  char path[2048];
@@ -31,8 +32,8 @@ int dm1_modern_creature_skin_directory(int type,char *directory,size_t size){
   return n>0&&(size_t)n<size&&skin_file(directory,type,"surface",path,sizeof(path));
  }
  base=SDL_GetBasePath();
- if(base){
-  n=snprintf(directory,size,"%s../share/firestaff/creatures/skins",base);
+ for(int i=0;base&&i<2;i++){
+  n=snprintf(directory,size,"%s%sshare/firestaff/creatures/skins",base,i?"":"../");
   if(n>0&&(size_t)n<size&&skin_file(directory,type,"surface",path,sizeof(path)))return 1;
  }
 #ifdef FIRESTAFF_SOURCE_DIR

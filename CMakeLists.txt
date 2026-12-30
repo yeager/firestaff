@@ -10180,9 +10180,18 @@ endif()
 if(CSB_V2_SOURCES)
     target_link_libraries(firestaff_m11 PUBLIC firestaff_csb_v2)
 endif()
-if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    find_package(OpenGL QUIET)
-    if(OpenGL_FOUND)
+if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|Windows)$")
+    # The renderer takes its OpenGL 3.3 entry points from SDL, so only the
+    # tests and benchmarks that call OpenGL themselves need a GL library.
+    # Those run on Linux, where Mesa renders them at a usable speed.
+    set(_csb_v22_gl_tests OFF)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(OpenGL QUIET)
+        if(OpenGL_FOUND)
+            set(_csb_v22_gl_tests ON)
+        endif()
+    endif()
+    if(TARGET SDL3::SDL3)
         # The F31 source scene stays isolated until M11 can admit the 3D
         # presentation. Build the owned SDL/OpenGL bridge independently.
         add_library(firestaff_csb_v22_gpu STATIC EXCLUDE_FROM_ALL
@@ -10220,6 +10229,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb/csb_v22_wall_ubo.c
             src/csb/csb_v22_wall_contact.c
             src/csb/csb_v22_wide_door_decor.c
+            src/csb_gpu/csb_v22_gl_api.c
             src/csb_gpu/csb_v22_gl_renderer.c
             src/csb_gpu/csb_v22_gl_sculpt.c
             src/csb_gpu/csb_v22_gl_scan.c
@@ -10233,14 +10243,19 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(firestaff_csb_v22_gpu PUBLIC
             firestaff_csb_v2 firestaff_m10 firestaff_dm1_modern_creature_mesh
-            firestaff_modern_creature_body SDL3::SDL3 OpenGL::GL m)
-        target_compile_options(firestaff_csb_v22_gpu PRIVATE
-            -Wall -Wextra -O2)
+            firestaff_modern_creature_body SDL3::SDL3)
+        if(NOT MSVC)
+            target_link_libraries(firestaff_csb_v22_gpu PUBLIC m)
+            target_compile_options(firestaff_csb_v22_gpu PRIVATE
+                -Wall -Wextra -O2)
+        endif()
         # Standalone texture pass for future CSB presenters.
         add_library(firestaff_csb_v22_gl_upscale STATIC EXCLUDE_FROM_ALL
             src/csb_gpu/csb_v22_gl_upscale.c)
         target_include_directories(firestaff_csb_v22_gl_upscale PUBLIC include)
-        target_link_libraries(firestaff_csb_v22_gl_upscale PUBLIC OpenGL::GL)
+        target_link_libraries(firestaff_csb_v22_gl_upscale PUBLIC SDL3::SDL3)
+        # The upscale pass and the scene share one entry point table.
+        target_link_libraries(firestaff_csb_v22_gl_upscale PUBLIC firestaff_csb_v22_gpu)
         # CSB wide compositor and opt-in live presenter.
         add_library(firestaff_csb_v22_wide_sdl STATIC EXCLUDE_FROM_ALL
             src/csb/csb_v22_wide_sdl.c)
@@ -10250,7 +10265,10 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb/csb_v22_wide_present.c)
         target_include_directories(firestaff_csb_v22_wide_present PUBLIC include)
         target_link_libraries(firestaff_csb_v22_wide_present PUBLIC
-            firestaff_csb_v22_wide_sdl m)
+            firestaff_csb_v22_wide_sdl)
+        if(_csb_v22_gl_tests)
+            # Tests and benchmarks of the renderer use the system library.
+            target_link_libraries(firestaff_csb_v22_gpu INTERFACE OpenGL::GL)
         # Manual performance probe, excluded from normal builds and CTest.
         add_executable(bench_csb_v22_wide_viewport_gl_original EXCLUDE_FROM_ALL
             tests/bench_csb_v22_wide_viewport_gl_original.c)
@@ -10260,6 +10278,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             tests/bench_csb_v22_fmtowns_scene_gl_original.c)
         target_link_libraries(bench_csb_v22_fmtowns_scene_gl_original PRIVATE
             firestaff_csb_v22_gpu firestaff_zip_extract)
+        endif()
         if(BUILD_TESTING)
             add_executable(test_csb_v22_corbum tests/test_csb_v22_corbum.c)
             target_link_libraries(test_csb_v22_corbum PRIVATE firestaff_csb_v22_gpu)
@@ -11143,7 +11162,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     SKIP_RETURN_CODE 77 TIMEOUT 120)
             endforeach()
         endif()
-        if(BUILD_TESTING)
+        if(BUILD_TESTING AND _csb_v22_gl_tests)
             add_executable(test_m11_csb_modern_hud_real tests/test_m11_csb_modern_hud_real.c)
             target_include_directories(test_m11_csb_modern_hud_real PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -85109,7 +85128,7 @@ if(BUILD_TESTING AND TARGET SDL3::SDL3)
     set_tests_properties(dm1_modern_hdr10_gpu PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
-if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu)
+if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu AND _csb_v22_gl_tests)
     add_executable(test_csb_v22_shared_pbr_gl tests/test_csb_v22_shared_pbr_gl.c)
     target_link_libraries(test_csb_v22_shared_pbr_gl PRIVATE firestaff_csb_v22_gpu)
     add_test(NAME csb_v22_shared_pbr_gl COMMAND test_csb_v22_shared_pbr_gl

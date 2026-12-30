@@ -1,12 +1,10 @@
 #include "csb_v22_gl_session.h"
+#include "csb_v22_gl_api.h"
 #include "csb_v22_dynamic_scale.h"
 #include "csb_v22_gpu_timer.h"
 #include "csb_v22_render_extent.h"
 
 #include <SDL3/SDL.h>
-#define GL_GLEXT_PROTOTYPES
-#include <GL/gl.h>
-#include <GL/glext.h>
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -101,15 +99,19 @@ int csb_v22_gl_session_read_hdr_half(CSB_V22_GLSession *session, uint16_t *rgba,
     return ok;
 }
 
-int csb_v22_gl_session_read_hdr_half_spans(CSB_V22_GLSession *session,
-    uint16_t *rgba, size_t count, const CSB_V22_HudRect *rects, int rect_count)
+/* Count is in components of the given type: 16-bit float or 8-bit. */
+static int read_wide_spans(CSB_V22_GLSession *session, void *output,
+    size_t count, const CSB_V22_HudRect *rects, int rect_count, GLenum type)
 {
+    const size_t pixel=type==GL_HALF_FLOAT ? 4u*sizeof(uint16_t) : 4u;
+    uint8_t *rgba=output;
     CSB_V22_GLSessionState *state = session ? session->state : NULL;
     SDL_Window *window;
     SDL_GLContext context;
     GLint fbo, buffer, alignment, row_length, skip_rows, skip_pixels, swap_bytes;
     int ok=0;
-    if (!state || state->shared_context || state->hdr_headroom<=0.0f ||
+    if (!state || state->shared_context ||
+        (state->hdr_headroom>0.0f)!=(type==GL_HALF_FLOAT) ||
         !state->wide_texture || !rgba || !rects || rect_count<1 ||
         rect_count>CSB_V22_HUD_MAX_WORLD_RECTS ||
         count<(size_t)state->width*state->height*4u) return 0;
@@ -143,8 +145,8 @@ int csb_v22_gl_session_read_hdr_half_spans(CSB_V22_GLSession *session,
             ok=1;
             for (int i=0;i<rect_count;++i) {
                 const CSB_V22_HudRect *r=&rects[i];
-                glReadPixels(r->x,r->y,r->width,r->height,GL_RGBA,GL_HALF_FLOAT,
-                    rgba+((size_t)r->y*state->width+r->x)*4u);
+                glReadPixels(r->x,r->y,r->width,r->height,GL_RGBA,type,
+                    rgba+((size_t)r->y*state->width+r->x)*pixel);
                 if (glGetError()!=GL_NO_ERROR) { ok=0; break; }
             }
         }
@@ -158,6 +160,18 @@ int csb_v22_gl_session_read_hdr_half_spans(CSB_V22_GLSession *session,
     glBindBuffer(GL_PIXEL_PACK_BUFFER,(GLuint)buffer);
     if (!restore_context(window,context,state->window)) return 0;
     return ok;
+}
+
+int csb_v22_gl_session_read_hdr_half_spans(CSB_V22_GLSession *session,
+    uint16_t *rgba, size_t count, const CSB_V22_HudRect *rects, int rect_count)
+{
+    return read_wide_spans(session,rgba,count,rects,rect_count,GL_HALF_FLOAT);
+}
+
+int csb_v22_gl_session_read_wide_spans(CSB_V22_GLSession *session,
+    uint8_t *rgba, size_t size, const CSB_V22_HudRect *rects, int rect_count)
+{
+    return read_wide_spans(session,rgba,size,rects,rect_count,GL_UNSIGNED_BYTE);
 }
 
 int csb_v22_gl_session_draw_wide(CSB_V22_GLSession *session,
@@ -326,6 +340,7 @@ static int session_open_scaled(
     (void)SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, profile_mask);
     opened = state->context &&
         SDL_GL_MakeCurrent(state->window, state->context) &&
+        csb_v22_gl_api_load() &&
         (scene_scale > 0.0f
             ? csb_v22_gl_viewport_open_scaled(&state->viewport, width, height,
                   scene_scale, profile, active_palette_rgb6)

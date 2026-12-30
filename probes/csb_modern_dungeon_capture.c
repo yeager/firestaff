@@ -172,3 +172,8 @@ int main(int argc,char **argv)
     csb_v1_boot_startup_launch_cleanup_pc34(&launch);
     return failed;
 }
+#if SDL_VERSION_ATLEAST(3,4,0)
+#else
+        snprintf(path,sizeof(path),"%s/%s.bmp",argv[2],name);
+        if(!shot || !SDL_SaveBMP(shot,path))failed=1;
+#endif

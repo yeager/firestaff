@@ -1,6 +1,4 @@
-#define GL_GLEXT_PROTOTYPES
-#include <GL/gl.h>
-#include <GL/glext.h>
+#include "csb_v22_gl_api.h"
 #include "csb_v22_gl_upscale.h"
 
 #include <stdlib.h>
@@ -117,7 +115,8 @@ int csb_v22_gl_upscale_open(CSB_V22_GLUpscale *pass)
     UpscaleState *s;
     GLuint vs=0,fs=0;
     GLint ok=0;
-    if (!pass || pass->state || !(s=calloc(1,sizeof(*s)))) return 0;
+    if (!pass || pass->state || !csb_v22_gl_api_load() ||
+        !(s=calloc(1,sizeof(*s)))) return 0;
     vs=compile_shader(GL_VERTEX_SHADER,vertex_source);
     fs=compile_shader(GL_FRAGMENT_SHADER,fragment_source);
     if (!vs || !fs || !(s->program=glCreateProgram())) goto fail;

@@ -1,8 +1,6 @@
 /* CSB V2.2 source-scene GPU viewport. It must run in a dedicated current
  * OpenGL 3.3 context; M11's classic SDL renderer owns its own context. */
-#define GL_GLEXT_PROTOTYPES
-#include <GL/gl.h>
-#include <GL/glext.h>
+#include "csb_v22_gl_api.h"
 #include <SDL3/SDL.h>
 
 #include "csb_v22_gl_renderer.h"
@@ -20,6 +18,13 @@
 #include "csb_v22_shadow_cull.h"
 #include "csb_v22_soft_texture.h"
 
+/* SDL_LoadPNG needs SDL 3.4. The packaged builds also use SDL 3.2. */
+#define STBI_ONLY_PNG
+#define STBI_NO_HDR
+#define STBI_NO_LINEAR
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#include "../../third_party/stb/stb_image.h"
 #include <math.h>
 
 _Static_assert(CSB_V22_WIDE_MAX_WALLS == 372, "Update the wall shader bound");
@@ -1177,6 +1182,8 @@ static SDL_Surface *shared_map_surface(const char *directory, const char *name,
     FILE *file;
     long length;
     SDL_Surface *source, *scaled;
+    stbi_uc *pixels;
+    int width, height, components;
     int n = snprintf(path, sizeof(path), "%s/%s_%s.png", directory, name, channel);
     if (n < 0 || (size_t)n >= sizeof(path) || !(file = fopen(path, "rb")))
         return NULL;
@@ -1190,16 +1197,20 @@ static SDL_Surface *shared_map_surface(const char *directory, const char *name,
     if (memcmp(header, "\x89PNG\r\n\x1a\n", 8) ||
         memcmp(header + 12, "IHDR", 4) ||
         memcmp(header + 16, "\0\0\x08\0\0\0\x08\0", 8)) return NULL;
-    source = SDL_LoadPNG(path);
-    if (!source) return NULL;
+    pixels = stbi_load(path, &width, &height, &components, 4);
+    if (!pixels) return NULL;
+    /* The surface borrows the pixels, so they are freed after it. */
+    source = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, pixels, width * 4);
     scaled = SDL_CreateSurface(resolution, resolution, SDL_PIXELFORMAT_RGBA32);
-    if (!scaled || !SDL_SetSurfaceBlendMode(source, SDL_BLENDMODE_NONE) ||
+    if (!source || !scaled || !SDL_SetSurfaceBlendMode(source, SDL_BLENDMODE_NONE) ||
         !SDL_BlitSurfaceScaled(source, NULL, scaled, NULL, SDL_SCALEMODE_LINEAR)) {
         SDL_DestroySurface(scaled);
         SDL_DestroySurface(source);
+        stbi_image_free(pixels);
         return NULL;
     }
     SDL_DestroySurface(source);
+    stbi_image_free(pixels);
     return scaled;
 }
 
@@ -1618,7 +1629,8 @@ int csb_v22_gl_renderer_create_scaled(
     GLint max_texture_size = 0;
     const uint8_t empty_actor[4] = {0,0,0,0};
     const uint8_t flat_detail[4] = {128,128,255,230};
-    if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
+    if (!renderer || renderer->state || !csb_v22_gl_api_load() ||
+        !glGetString(GL_VERSION) ||
         !csb_v22_render_extent_valid(width, height) ||
         !isfinite(scene_scale) || scene_scale < 0.5f || scene_scale > 1.0f ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
