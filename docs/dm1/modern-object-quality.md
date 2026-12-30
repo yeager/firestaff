@@ -65,15 +65,12 @@ the lower right. The controlled 4× backpack mask matched 1,019 of
 The test picks up Thing 0x28b5 from a status hand and returns it
 after checking the F0702 pointer and shadow. G572 keeps its floor fit.
 
-Of the 46 floor weapons, 43 reuse the CSB V2.2 weapon geometry, whose source
-graphics match the PC34 set. The [weapon import](../../src/engine/dm1_modern_weapons.c)
-fits each model to its G510–G581 graphic, smooths its edges and adds grain
-and wear to the vertex colours. The Torch, Morning Star and Conduit differ
-between the two games and use [Tripo models](tripo-item-import.md#textured-floor-weapons).
-Inventory and hand icons stay original, as do weapons on the party's own square. Checks
-place each identity on PC34 map 0 at two distances. The Wand has no visible
-row at either, so its visual criteria stay open. Mirrored weapons, piles
-of several weapons and OpenGL output were not reviewed.
+All 46 floor weapons share 27 [Tripo models](tripo-item-import.md#textured-floor-weapons),
+one per PC34 graphic. The [weapon import](../../src/engine/dm1_modern_weapons.c)
+unpacks them. Inventory and hand icons stay original, as do weapons on the
+party's own square. Checks place each identity on PC34 map 0 at two
+distances. The Wand has no visible row at either, so its visual criteria
+stay open. Mirrored weapons and OpenGL output were not reviewed.
 
 The G number is the object's primary floor graphic. It does not substitute
 for the individual inventory icon, flipped view or alcove pose. The

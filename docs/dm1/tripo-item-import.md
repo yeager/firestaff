@@ -506,16 +506,48 @@ The tool reduces the model to 5,000 triangles. It then averages nearby
 samples of the detailed surface into each vertex: base colour, roughness,
 metalness and the normal with the normal map applied. Its table fits each
 model to the native G5xx rectangle, so the output holds native pixels. The
-side view of the source faces up on the floor.
+side view of the source faces up on the floor, except for the Eye of Time
+and Crossbow, which show their top view. The table can also flatten a model,
+mirror it or bend its long axis. Use `--triangles 4400` for G581, because
+the tool adds its flames.
 
 | Graphic | Weapon | Source triangles | Plain GLB SHA256 | Outline overlap |
 | --- | --- | ---: | --- | ---: |
+| G510 | Staff | 20,886 | `8dd2799d1616a2a9bf6ed09ff58af5e3ae4283f93bb09efd10f0ae7ae7902b35` | 96% |
+| G511 | Sword | 23,992 | `d720259a740205ec98907949d36668fd3d52c23616fc9222a1a3337651107d44` | 81% |
+| G512 | Axe | 18,816 | `2ca207e6f30de9122e69ca1eacb38c2e3b79b5263fca767c895190dfb2cfeb0c` | 83% |
+| G513 | Bow | 38,652 | `d0b2248c976b4f74171f5ea670d5daa315a6b8997f52a0c2f1167ee3c68a038c` | 50% |
+| G515 | Arrow | 55,822 | `18bea0b9abfbee621c2490d7c5764959f490f90cd3c28059add338a4cfbbf073` | 71% |
+| G516 | Dagger | 12,838 | `6cf8e038a8ee85cd93e2e2b0d4ae5ccf469bef948be6ecb26e789a728e75dc38` | 70% |
+| G520 | Mace | 48,668 | `beb8f8b24ca586d230b1c496007649316b545a2c6bfd7d986eb272483e852302` | 67% |
+| G529 | Sceptre of Lyf | 42,284 | `4560187fbc062fae9e0e9fcfc07534fc0efe488dc34b96d20d7d542b8b5c90eb` | 72% |
+| G530 | Wand | 21,708 | `7c91edc005d711ef777975bbc845f191fe3523b7a6772a42365448bcee38afbc` | 80% |
+| G531 | Dragon Spit | 17,230 | `864ddcccdf38a7f4903c6717e59bd3bf0f926ae7df88676fc42148c9b03289ba` | 87% |
 | G532 | Morning Star | 92,732 | `8b520cf0e07770b37977faf528ba0aa189b8a632c7d33133112c4a7eecbd373e` | 51% |
 | G534 | Torch | 30,016 | `165d91d8a57504b8cf4f4a61ce99406e4b19af18c1ab7d9800e2b8c532a7b393` | 75% |
-| G550 | Conduit | 50,774 | `7f9813f4d0cb7ebe3d71333eccb5087b4781c2ff252487355ee609462e30e1f2` | 66% |
+| G536 | Flamitt | 83,906 | `f37ea160ee95bac388729b2ab19705b58f162a42031ac0d8b0b887d2d68d81e8` | 79% |
+| G537 | Eye of Time | 18,376 | `881a2be58e4c70196d3a1a77e0d06671639817cc95667e0735d1eb180408b709` | 65% |
+| G538 | Firestaff | 61,240 | `9b071720feea873ed219456f6b69a539dfa36326dfde755ea1a196e321007fc1` | 56% |
+| G541 | Vorpal Blade | 18,624 | `fd99b645195d99eb754cec15972b8b97bffdce252942510f5a1033a671b250db` | 53% |
+| G542 | Club | 10,438 | `915e706c16b23d5dbfc16ffe11445703c84d7ae61643a77366187c3f4a0cc631` | 86% |
+| G543 | Stone Club | 62,790 | `9cf99a27260b4d0b458a20b87d4b5cba974f9fdedb7d00dff8274cec3b87b56b` | 88% |
+| G544 | Crossbow | 19,378 | `7f447dcd8b81e670e5a690dc4caee6c0701cf1c1f1ff5b4d84bd7978494451e3` | 70% |
+| G545 | Slayer | 75,732 | `e027bf41d62f66718c22e62bf5164f9ee21fc1bc4ad7c31490c82708e3d18e2c` | 65% |
+| G546 | Rock | 189,316 | `a1a7d23ceba17fcfa01e2291a6e0ed9def8cea80e93fe376d2c2e7c94c18018e` | 92% |
+| G547 | Poison Dart | 589,102 | `b63ea61bc9ed791fa69816e8c83be0b8485f1e051651f7aa94909c47d89541f0` | 85% |
+| G548 | Throwing Star | 52,690 | `3253b1454e748e0ebb764a826467374eb2fdac9a6e4a00cf0da35c4eac3066a1` | 71% |
+| G549 | Stick | 16,762 | `3a689513dfead06432eff2042eac92bc1ce2bea0ee88f4594195db458edd56f3` | 55% |
+| G550 | The Conduit | 50,774 | `7f9813f4d0cb7ebe3d71333eccb5087b4781c2ff252487355ee609462e30e1f2` | 66% |
+| G564 | Horn of Fear | 22,770 | `26dea51d2bcc2457546c77697a3d2a99adf59b3df7a9e2fea4a46cc61a14a429` | 75% |
+| G581 | Complete Firestaff | 55,998 | `6f8defbfa7356be3395ac494722d7383a204a67be5a74eee38cbf2987b80b7a4` | 62% |
 
-Tripo made the models with HD v3.5 from rendered reference pictures. No
-original graphics were uploaded. Claude rendered the references,
-and Claude Opus 5.6 fitted and reviewed the models. The Morning Star chain hangs in one
-curve where the original has an S, its spikes have small knobs, and the
-Conduit gem carries painted highlights.
+Tripo made the models with HD v3.5 from rendered reference pictures, one
+attempt each. No original graphics were uploaded. Claude rendered the
+references, and Claude Opus 5.6 fitted and reviewed the models. The GLB
+files are not in Git.
+
+- The Sword came out far too thick, so its height is cut to a quarter.
+- The Bow is flattened and its greenish string recoloured.
+- Tripo made two rods for Dragon Spit. Only one is used.
+- The Horn of Fear is mirrored so that it arches like the original.
+- The Morning Star chain hangs in one curve where the original has an S.

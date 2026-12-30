@@ -22,12 +22,39 @@ MAX_VERTICES, MAX_TRIANGLES = 4096, 5461
 # Graphic: name, native size, then the fit
 #   column = left + sx*x + shear*z, row = top + slope*x + sin*depth*z - cos*sx*y
 # flip points the +Z end of the source to the left.
-# bend lists row offsets along the long axis, from -0.5 at the left end.
+# top uses the top view of the source and thick scales its height.
+# mirror swaps near and far. bend lists row offsets along the long axis, from -0.5 at the left end.
 WEAPONS = {
+    510: dict(size=(64, 4), flip=0, fit=(62.79, 1.113, 31.75, 3.87, 0.125, 0.01)),
+    511: dict(size=(72, 8), flip=1, fit=(70.5, 1.02, 36.0, 7.3, -0.8, -0.005), thick=0.25),
+    512: dict(size=(64, 17), flip=1, fit=(60.7, 1.305, 29.36, 16.82, -0.5, 0.0)),
+    513: dict(size=(80, 17), flip=1,
+              fit=(79.5, 0.36, 40.0, 8.8, 0.188, -0.185), thick=0.4, pale_string=1),
+    515: dict(size=(46, 5), flip=1, fit=(45.72, 1.0, 23.63, 4.34, 0.25, 0.0)),
+    516: dict(size=(26, 9), flip=1, fit=(25.98, 0.887, 14.35, 7.2, 0.294, -0.25)),
+    520: dict(size=(64, 14), flip=1, fit=(63.74, 0.925, 33.96, 14.33, 0.281, -0.07)),
+    529: dict(size=(73, 9), flip=1, fit=(71.62, 0.859, 36.56, 8.16, 0.138, 0.0)),
+    530: dict(size=(22, 3), flip=1, fit=(21.93, 0.325, 11.21, 1.89, 0.15, -0.01)),
+    531: dict(size=(49, 4), flip=1, fit=(47.86, 1.169, 24.45, 3.65, 0.225, 0.005)),
     532: dict(size=(77, 16), flip=1, fit=(77, 1.0, 38.5, 16.0, 0.0, 0.0),
               bend=((-0.5, 8), (0.05, 0), (0.5, 0))),
     534: dict(size=(61, 7), flip=1, fit=(58.5, 0.8, 30.0, 7.0, 0.05, -0.066)),
+    536: dict(size=(24, 8), flip=1, fit=(24.2, 1.075, 11.06, 8.01, -0.15, -0.048)),
+    537: dict(size=(6, 3), flip=1, fit=(5.34, 0.55, 2.76, 1.69, 0.575, -0.07), top=1),
+    538: dict(size=(71, 9), flip=1, fit=(70.98, 0.869, 36.03, 8.1, 0.113, 0.01)),
+    541: dict(size=(80, 15), flip=1, fit=(80.09, 1.0, 37.92, 15.01, -0.294, 0.025)),
+    542: dict(size=(64, 10), flip=1, fit=(62.65, 1.206, 33.07, 11.22, 0.275, -0.05)),
+    543: dict(size=(63, 19), flip=1, fit=(63.42, 0.63, 29.8, 16.07, -0.197, 0.172)),
+    544: dict(size=(73, 25), flip=1, fit=(66.58, 0.737, 36.21, 22.2, -0.994, 0.08), top=1),
+    545: dict(size=(47, 7), flip=1, fit=(46.56, 0.7, 24.08, 5.24, 0.237, 0.015)),
+    546: dict(size=(13, 7), flip=1, fit=(10.05, 1.0, 5.66, 5.75, 0.2, -0.22)),
+    547: dict(size=(32, 5), flip=1, fit=(24.8, 0.812, 14.45, 4.03, -0.063, 0.01)),
+    548: dict(size=(15, 9), flip=1, fit=(14.26, 0.906, 6.95, 9.71, -0.013, -0.065)),
+    549: dict(size=(60, 11), flip=1, fit=(57.74, 0.681, 28.16, 9.57, -0.194, -0.11)),
     550: dict(size=(64, 14), flip=1, fit=(62.2, 0.99, 32.0, 11.0, -0.044, -0.1)),
+    564: dict(size=(32, 14), flip=1, fit=(25.66, 1.3, 11.92, -1.45, 0.4, -0.6), mirror=1),
+    581: dict(size=(73, 13), flip=1,
+              fit=(72.49, 1.038, 35.4, 12.74, -0.225, 0.01), flames=(43, 65)),
 }
 COMPONENTS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
@@ -151,21 +178,64 @@ def bake(src, triangles, neighbours=10):
                 color=color[near].mean(1), rough=rough[near].mean(1), metal=metal[near].mean(1))
 
 
-def lay_down(v, flip):
-    """Turn the side view up and point the long axis along the columns."""
-    s = -1.0 if flip else 1.0
-    return np.stack([s * v[:, 2], -s * v[:, 0], -v[:, 1]], 1)
+def lay_down(v, spec):
+    """Turn the side or top view up, with the long axis along the columns."""
+    s = -1.0 if spec["flip"] else 1.0
+    thick = spec.get("thick", 1.0)
+    if spec.get("top"):
+        return np.stack([s * v[:, 2], thick * v[:, 1], -s * v[:, 0]], 1)
+    # A mirrored model needs its faces reversed, see write().
+    away = 1.0 if spec.get("mirror") else -1.0
+    return np.stack([s * v[:, 2], -s * thick * v[:, 0], away * v[:, 1]], 1)
 
 
 def place(points, spec):
     sx, depth, left, top, shear, slope = spec["fit"]
-    v = lay_down(points, spec["flip"])
+    v = lay_down(points, spec)
     z = depth * sx * v[:, 2] + (slope * sx * v[:, 0] + bend(v[:, 0], spec)) / SIN
     return np.stack([sx * v[:, 0] + shear * sx * v[:, 2], sx * v[:, 1], z], 1), left, top
 
 
 def bend(t, spec):
     return np.interp(t, *zip(*spec["bend"])) if "bend" in spec else np.zeros_like(t)
+
+
+def add_flames(p, normal, color, rm, faces, span, row):
+    """Append curved tongues of fire along the rod. They lean up and away."""
+    rng = np.random.default_rng(581)
+    rings, sides = 6, 6
+    lean = np.array([0.0, 0.62, -0.62])
+    out = [p], [normal], [color], [rm], [faces]
+    count = len(p)
+    for k, x in enumerate(np.linspace(*span, 11)):
+        length = rng.uniform(3.5, 11.5) * (0.75 if k in (0, 10) else 1)
+        width, sway = rng.uniform(1.3, 2.4), rng.uniform(-3, 3)
+        base = np.array([x, 0.5, row + rng.uniform(-0.8, 0.8)])
+        for i in range(rings):
+            t = i / rings
+            centre = base + lean * length * t + [sway * np.sin(2.6 * t), 0, 0]
+            r = width * (1 - t) ** 0.8 * (0.75 + 0.9 * t)
+            a = 2 * np.pi * np.arange(sides) / sides
+            ring = np.stack([np.cos(a), 0.7 * np.sin(a), 0.7 * np.sin(a)], 1)
+            out[0].append(centre + r * ring)
+            out[1].append(unit(ring + 0.3 * lean))
+            fire = (1 - t) * np.array([0.95, 0.38, 0.03]) + t * np.array([0.60, 0.02, 0.0])
+            out[2].append(np.tile(fire, (sides, 1)))
+            out[3].append(np.tile([0.9, 0.0], (sides, 1)))
+        out[0].append((base + lean * length + [sway * 0.5, 0, 0])[None])
+        out[1].append(unit(lean)[None])
+        out[2].append(np.array([[0.7, 0.04, 0.01]]))
+        out[3].append(np.array([[0.9, 0.0]]))
+        ring = np.arange(sides)
+        after = (ring + 1) % sides
+        for i in range(rings - 1):
+            a, b = count + i * sides, count + (i + 1) * sides
+            out[4].append(np.stack([a + ring, b + ring, a + after], 1))
+            out[4].append(np.stack([a + after, b + ring, b + after], 1))
+        a = count + (rings - 1) * sides
+        out[4].append(np.stack([a + ring, np.full(sides, count + rings * sides), a + after], 1))
+        count += rings * sides + 1
+    return [np.vstack(part) for part in out]
 
 
 def write(path, graphic, baked, source):
@@ -177,26 +247,41 @@ def write(path, graphic, baked, source):
     straight = {**spec, "bend": ((-1, 0), (1, 0))}
     linear = place(np.vstack([np.zeros(3), np.eye(3)]), straight)[0]
     normal = baked["normal"] @ np.linalg.inv(linear[1:] - linear[0]).T
-    t = lay_down(baked["points"], spec["flip"])[:, 0]
+    t = lay_down(baked["points"], spec)[:, 0]
     tilt = (bend(t + 0.01, spec) - bend(t - 0.01, spec)) / (0.02 * spec["fit"][0] * SIN)
     normal[:, 0] -= tilt * normal[:, 2]
     normal = unit(normal)
+    color, rm, faces = baked["color"], np.stack([baked["rough"], baked["metal"]], 1), baked["faces"]
+    if spec.get("mirror"):
+        faces = faces[:, ::-1]
+    solid = len(p)
+    if spec.get("pale_string"):
+        green = color[:, 1] > color[:, 0]
+        color[green] = color[green].max(1, keepdims=True) * [2.2, 2.0, 1.6]
+    if "flames" in spec:
+        p, normal, color, rm, faces = add_flames(
+            p, normal, color, rm, faces, np.array(spec["flames"]) - left, np.median(p[:, 2]))
+    if len(p) > MAX_VERTICES or len(faces) > MAX_TRIANGLES:
+        raise SystemExit("Too many vertices or triangles")
     low = p[:, 1].min()
     rise = p[:, 1].max() - low
     p[:, 0] += left - width / 2
     p[:, 1] -= low
     p[:, 2] += (top - height / 2 - COS * (low + rise / 2)) / SIN
     stored = np.clip(np.round(p * 256), -32768, 32767).astype(int)
-    shade = np.clip(np.round(255 * np.sqrt(np.clip(baked["color"], 0, 1))), 0, 255).astype(int)
-    rm = np.clip(np.round(255 * np.stack([baked["rough"], baked["metal"]], 1)), 0, 255).astype(int)
+    # Rounding can flatten a sliver. Drop it.
+    edge = stored[faces]
+    faces = faces[np.any(np.cross(edge[:, 1] - edge[:, 0], edge[:, 2] - edge[:, 0]) != 0, axis=1)]
+    shade = np.clip(np.round(255 * np.sqrt(np.clip(color, 0, 1))), 0, 255).astype(int)
+    rm = np.clip(np.round(255 * rm), 0, 255).astype(int)
     n = np.round(127 * normal).astype(int)
     rows = np.hstack([stored, n, shade, rm])
     lines = [f"/* Generated by tools/import_dm1_weapon_glb.py from {source}. */",
              f"static const WeaponVertex G{graphic}_vertices[]={{"]
     lines += ["{" + ",".join(map(str, r)) + "}," for r in rows]
     lines += ["};", f"static const uint16_t G{graphic}_indices[]={{"]
-    lines += [",".join(map(str, f)) + "," for f in baked["faces"]]
-    lines += ["};", ""]
+    lines += [",".join(map(str, f)) + "," for f in faces]
+    lines += ["};", f"enum {{ G{graphic}_SOLID={solid} }};", ""]
     path.write_text("\n".join(lines), encoding="ascii")
 
 

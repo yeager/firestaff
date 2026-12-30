@@ -7505,3 +7505,4 @@ static const uint16_t G550_indices[]={
 840,1553,891,
 891,1553,1189,
 };
+enum { G550_SOLID=2502 };

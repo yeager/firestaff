@@ -1,6 +1,6 @@
 # Unreleased development notes
 
-- In DM1 Modern, weapons lying on the floor are now 3D models with wood grain, worn metal and rough stone.
+- In DM1 Modern, weapons lying on the floor are now detailed 3D models with realistic wood, metal and stone.
 
 - The Ambient Sound setting now plays your own looping WAV files in every presentation except Original. Put `underground.wav`, `combat.wav` (DM1 only) or `quiet.wav` (while resting in DM1, CSB or DM2) in `~/.firestaff/ambient`. It is off by default, and Firestaff includes no ambient audio.
 

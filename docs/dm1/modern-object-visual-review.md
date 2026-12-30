@@ -146,19 +146,13 @@ cannot establish that result or serve as game screenshots.
 
 ## Floor weapons
 
-Claude Opus 5.6 adapted the CSB weapon models and compared them with the
+Claude Opus 5.6 fitted the Tripo weapon models and compared them with the
 PC34 graphics in the native CPU view. Each weapon was placed on the floor of
 map 0 at two distances and cropped at 4× beside the original viewport.
 Overlap figures compare the fitted model outline with the opaque pixels of
-the native graphic at its own size. The best matches are the long, simple
-shapes. The Firestaff, Bow and Slayer are lowest because the original
-breaks up thin parts. Surfaces are vertex coloured, so grain and wear look
-soft up close and do not reach the photorealistic target. One light setup
-was used.
-
-The Torch, Morning Star and Conduit are reduced Tripo models with shading
-baked from their textures. They read as real materials at game size and
-score highest for photorealism.
+the native graphic at its own size. Shading is baked into the vertices, so
+fine texture is lost close up. The far view is dark because the room light
+hardly reaches the items there. One light setup was used.
 
 ## Foot Plate display
 

@@ -7462,3 +7462,4 @@ static const uint16_t G532_indices[]={
 1311,1352,1302,
 1311,1302,1338,
 };
+enum { G532_SOLID=2459 };

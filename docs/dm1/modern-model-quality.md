@@ -82,33 +82,33 @@ identities and procedural scene paths outside the import catalogue.
 | creature-25 Lord Order | creature | 10 | 8 | 7 | 7 | 11 | 13 | 4 | 60 |
 | creature-26 Grey Lord | creature | 10 | 8 | 7 | 7 | 11 | 12 | 4 | 59 |
 | object-00-00-wall Wall ring | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
-| object-05-00-floor Eye of Time | object | 12 | 9 | 8 | 8 | 9 | 9 | 4 | 59 |
+| object-05-00-floor Eye of Time | object | 12 | 9 | 8 | 8 | 10 | 9 | 7 | 63 |
 | object-05-02-floor Torch | object | 12 | 9 | 8 | 8 | 13 | 11 | 9 | 70 |
-| object-05-03-floor Flamitt | object | 12 | 9 | 8 | 8 | 9 | 9 | 4 | 59 |
-| object-05-04-floor Staff | object | 12 | 9 | 8 | 8 | 9 | 10 | 5 | 61 |
-| object-05-05-floor Sword | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
-| object-05-07-floor Firestaff | object | 12 | 9 | 8 | 8 | 10 | 8 | 4 | 59 |
-| object-05-08-floor Dagger | object | 12 | 9 | 8 | 8 | 11 | 9 | 5 | 62 |
-| object-05-16-floor Vorpal Blade | object | 12 | 9 | 8 | 8 | 11 | 9 | 5 | 62 |
-| object-05-18-floor Axe | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |
-| object-05-20-floor Mace | object | 12 | 9 | 8 | 8 | 11 | 9 | 5 | 62 |
+| object-05-03-floor Flamitt | object | 12 | 9 | 8 | 8 | 15 | 10 | 9 | 71 |
+| object-05-04-floor Staff | object | 12 | 9 | 8 | 8 | 11 | 12 | 9 | 69 |
+| object-05-05-floor Sword | object | 12 | 9 | 8 | 8 | 13 | 10 | 8 | 68 |
+| object-05-07-floor Firestaff | object | 12 | 9 | 8 | 8 | 14 | 9 | 8 | 68 |
+| object-05-08-floor Dagger | object | 12 | 9 | 8 | 8 | 13 | 10 | 9 | 69 |
+| object-05-16-floor Vorpal Blade | object | 12 | 9 | 8 | 8 | 13 | 10 | 9 | 69 |
+| object-05-18-floor Axe | object | 12 | 9 | 8 | 8 | 14 | 10 | 8 | 69 |
+| object-05-20-floor Mace | object | 12 | 9 | 8 | 8 | 14 | 10 | 9 | 70 |
 | object-05-22-floor Morning Star | object | 12 | 9 | 8 | 8 | 14 | 9 | 9 | 69 |
-| object-05-23-floor Club | object | 12 | 9 | 8 | 8 | 11 | 9 | 6 | 63 |
-| object-05-24-floor Stone Club | object | 12 | 9 | 8 | 8 | 11 | 10 | 6 | 64 |
-| object-05-25-floor Bow | object | 12 | 9 | 8 | 8 | 11 | 9 | 5 | 62 |
-| object-05-26-floor Crossbow | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
-| object-05-27-floor Arrow | object | 12 | 9 | 8 | 8 | 10 | 10 | 4 | 61 |
-| object-05-28-floor Slayer | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
-| object-05-30-floor Rock | object | 12 | 9 | 8 | 8 | 8 | 9 | 5 | 59 |
-| object-05-31-floor Poison Dart | object | 12 | 9 | 8 | 8 | 10 | 9 | 3 | 59 |
-| object-05-32-floor Throwing Star | object | 12 | 9 | 8 | 8 | 10 | 8 | 5 | 60 |
-| object-05-33-floor Stick | object | 12 | 9 | 8 | 8 | 7 | 9 | 4 | 57 |
+| object-05-23-floor Club | object | 12 | 9 | 8 | 8 | 12 | 11 | 9 | 69 |
+| object-05-24-floor Stone Club | object | 12 | 9 | 8 | 8 | 12 | 12 | 9 | 70 |
+| object-05-25-floor Bow | object | 12 | 9 | 8 | 8 | 12 | 10 | 8 | 67 |
+| object-05-26-floor Crossbow | object | 12 | 9 | 8 | 8 | 14 | 11 | 9 | 71 |
+| object-05-27-floor Arrow | object | 12 | 9 | 8 | 8 | 12 | 11 | 8 | 68 |
+| object-05-28-floor Slayer | object | 12 | 9 | 8 | 8 | 12 | 11 | 8 | 68 |
+| object-05-30-floor Rock | object | 12 | 9 | 8 | 8 | 8 | 10 | 9 | 64 |
+| object-05-31-floor Poison Dart | object | 12 | 9 | 8 | 8 | 12 | 11 | 8 | 68 |
+| object-05-32-floor Throwing Star | object | 12 | 9 | 8 | 8 | 11 | 9 | 8 | 65 |
+| object-05-33-floor Stick | object | 12 | 9 | 8 | 8 | 11 | 10 | 10 | 68 |
 | object-05-35-floor Wand | object | 12 | 9 | 8 | 8 | — | — | — | 37–87 |
-| object-05-40-floor The Conduit | object | 12 | 9 | 8 | 8 | 14 | 11 | 9 | 71 |
-| object-05-41-floor Dragon Spit | object | 12 | 9 | 8 | 8 | 10 | 8 | 4 | 59 |
-| object-05-42-floor Sceptre of Lyf | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
-| object-05-43-floor Horn of Fear | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |
-| object-05-45-floor Complete Firestaff | object | 12 | 9 | 8 | 8 | 12 | 9 | 3 | 61 |
+| object-05-40-floor The Conduit | object | 12 | 9 | 8 | 8 | 14 | 11 | 8 | 70 |
+| object-05-41-floor Dragon Spit | object | 12 | 9 | 8 | 8 | 13 | 10 | 8 | 68 |
+| object-05-42-floor Sceptre of Lyf | object | 12 | 9 | 8 | 8 | 15 | 11 | 9 | 72 |
+| object-05-43-floor Horn of Fear | object | 12 | 9 | 8 | 8 | 13 | 11 | 10 | 71 |
+| object-05-45-floor Complete Firestaff | object | 12 | 9 | 8 | 8 | 13 | 9 | 6 | 65 |
 | object-06-01-floor Folded hide | object | 12 | 9 | 8 | 8 | 12 | 10 | 5 | 64 |
 | object-06-03-display Sandals, display | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
 | object-06-03-floor Sandals, splayed | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |

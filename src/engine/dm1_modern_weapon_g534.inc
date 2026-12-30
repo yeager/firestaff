@@ -7495,3 +7495,4 @@ static const uint16_t G534_indices[]={
 213,309,252,
 213,252,202,
 };
+enum { G534_SOLID=2492 };

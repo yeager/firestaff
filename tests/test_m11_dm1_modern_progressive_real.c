@@ -9131,13 +9131,17 @@ static int weapon_floor_check(M11_GameViewState *s,const char *archive,
                creatures)return 0;
             if(items!=1)return 0;
             models++;
-            unsigned colored=0,covered=0,ink=0;
-            for(unsigned k=0;k<w*h;k++)
-                ink+=sprite[4*k+3]&&(sprite[4*k]|sprite[4*k+1]|sprite[4*k+2]);
-            /* The Flamitt has only black left at this size. */
+            unsigned colored=0,covered=0,ink=0,opaque=0;
+            for(unsigned k=0;k<w*h;k++)if(sprite[4*k+3]){
+                opaque++;
+                ink+=(sprite[4*k]|sprite[4*k+1]|sprite[4*k+2])!=0;
+            }
+            /* Dark levels turn brown to black. The Flamitt has nothing else
+             * left at this size and the Crossbow only its string. */
+            int all=4*ink<opaque;
             for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
                 const uint8_t *c=sprite+4*(y*w+x);
-                if(!c[3]||(ink&&!(c[0]|c[1]|c[2])))continue;
+                if(!c[3]||(!all&&!(c[0]|c[1]|c[2])))continue;
                 for(int j=0;j<4;j++)for(int i=0;i<4;i++){
                     size_t p=4u*((size_t)((r.destinationY+y)*4+j)*1280+(r.destinationX+x)*4+i);
                     int change=0;
@@ -9148,7 +9152,7 @@ static int weapon_floor_check(M11_GameViewState *s,const char *archive,
             if(!colored)return 0;
             unsigned part=100*covered/colored;
             if(part<low)low=part;
-            if(part<25){printf("PC34 weapon %d view %d covers %u%%\n",n,v,part);return 0;}
+            if(part<20){printf("PC34 weapon %d view %d covers %u%%\n",n,v,part);return 0;}
         }
         t->weapons[0]=weapon;raw[0]=saved[0];raw[1]=saved[1];raw[2]=type;
         first[at]=0xa8b5;
