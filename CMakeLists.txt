@@ -84666,9 +84666,10 @@ if(BUILD_TESTING)
         add_test(NAME dm1_modern_creature_render_gl COMMAND test_dm1_modern_creature_render_gl)
         set_tests_properties(dm1_modern_creature_render_gl PROPERTIES SKIP_RETURN_CODE 77)
         if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-            # Software OpenGL on contended macOS runners exceeded 300 s
-            # in the full pose sweep. Preserve coverage with a bounded limit.
-            set_tests_properties(dm1_modern_creature_render_gl PROPERTIES TIMEOUT 1200)
+            # Apple's software OpenGL takes 627 to 1200 s for the full pose
+            # sweep, depending on the hosted runner. The CPU half takes 11 s.
+            # Preserve coverage with a bounded limit.
+            set_tests_properties(dm1_modern_creature_render_gl PROPERTIES TIMEOUT 2400)
         endif()
     endif()
 endif()
