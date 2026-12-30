@@ -1,8 +1,16 @@
 # Unreleased development notes
 
+- In DM1 for PC, every spell is now visible in flight. Lightning, slime, poison and door-opening spells were invisible, and so was every spell to the left of the party. This applies to Original and Modern.
+
+- In DM1 Modern, spells and explosions are now fire, light and smoke that move and light up the stone around them. Spells in flight did not appear at all before.
+
+- In DM1 for PC, arrows and other thrown things now fly at the size and height of the original game, and are cut off correctly at the edge of the view.
+
+- In DM1 for PC, explosions now have their original shape and size instead of a solid block. An explosion on the party's own square fills the view.
+
 - In DM1 for PC, objects in wall alcoves now rest on the shelf at the size and place of the original game. Some hung in mid-air, and most were too large. This applies to Original and Modern.
 
-- In DM1 Modern, objects in wall alcoves are now 3D models.
+- In DM1 Modern, objects in wall alcoves are now 3D models, and so are thrown objects in flight. Arrows and other weapons in flight keep their original shape with smooth outlines.
 
 - In DM1 Modern, teleporters now shimmer with soft points of light, energy doors glow with smooth strokes, and objects that still use original graphics have smooth outlines and shading. This needs a graphics card with OpenGL support.
 

@@ -307,6 +307,13 @@ typedef struct DM1_ExplosionSpriteBlitPlan {
     int draw_h;
 } DM1_ExplosionSpriteBlitPlan;
 
+/* Give a plan the PC 3.4 size, center and transparent color.
+ * viewDepth 1..4 counts squares ahead, and 0 is the party's own row. */
+int dm1_v1_explosion_source_size_pc34(DM1_ExplosionSpriteBlitPlan *plan,
+                                      int attack, int viewDepth,
+                                      int centerX, int centerY,
+                                      int spriteW, int spriteH);
+
 int dm1_v1_explosion_sprite_blit_plan(DM1_ExplosionSpriteBlitPlan *out_plan,
                                       int aspect,
                                       int graphicIndex,

@@ -1,6 +1,7 @@
 #ifndef FIRESTAFF_M11_GAME_VIEW_H
 #define FIRESTAFF_M11_GAME_VIEW_H
 
+#include "dm1_modern_effects.h"
 #include "csb_v1_inscription_presentation.h"
 #include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_pc34_c72_native_timeline.h"
@@ -3924,6 +3925,21 @@ int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
  * colors identify them or give off light, so no torch tone applies. */
 int M11_GameView_CopyDm1ModernNativeColors(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* Spells in flight and explosions of the last frame. Owners holds the number
+ * of the effect at each view pixel, from 1, or 0. Colors holds its color. */
+typedef struct {
+    int count;
+    uint8_t kinds[DM1_MODERN_EFFECT_MAX+1]; /* Dm1ModernEffectKind. */
+    uint8_t draws[DM1_MODERN_EFFECT_MAX+1]; /* Projectile draw of a thing. */
+    uint8_t owners[224*136],colors[224*136];
+} M11_Dm1ModernEffects;
+/* Take the effects out of a 320 x 200 frame and out of the records of the
+ * view, so the scene behind them can be drawn. Clean gets the frame without
+ * them. Thrown things come along if things is set. Returns their number. After a result above 0, call Return with the
+ * same effects before the next frame. */
+int M11_GameView_LiftDm1ModernEffects(const M11_GameViewState *state,
+    const uint8_t *frame,uint8_t *clean,int things,M11_Dm1ModernEffects *out);
+void M11_GameView_ReturnDm1ModernEffects(const M11_Dm1ModernEffects *effects);
 /* Final lintel and jamb writers of the door ahead in any door state. Zero
  * where the panel, an item or a creature covers them. */
 int M11_GameView_CopyDm1ModernProgressiveDoorSurround(

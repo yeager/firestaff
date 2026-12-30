@@ -9720,6 +9720,7 @@ set(M11_SOURCES
     src/engine/m11_dm1_modern_progressive.c
     src/engine/m11_modern_hud_scaler.c
     src/engine/dm1_modern_soft_pixels.c
+    src/engine/dm1_modern_effects.c
     src/engine/m11_csb_modern_hud.c
     src/engine/hardware_debug_m11.c
     src/shared/firestaff_nexus_mednafen.c
@@ -16447,6 +16448,15 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;projectile;controlled-approach;skip-safe")
+
+    add_executable(test_m11_dm1_pc34_spell_flight_real
+        tests/test_m11_dm1_pc34_spell_flight_real.c)
+    target_link_libraries(test_m11_dm1_pc34_spell_flight_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_spell_flight_real COMMAND test_m11_dm1_pc34_spell_flight_real)
+    set_tests_properties(m11_dm1_pc34_spell_flight_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;projectile;skip-safe")
 
     add_executable(test_m11_dm1_pc34_object_teleporter_real
         tests/test_m11_dm1_pc34_object_teleporter_real.c)
@@ -84229,6 +84239,12 @@ if(NOT MSVC)
     target_link_libraries(test_dm1_modern_soft_pixels PRIVATE m)
 endif()
 add_test(NAME dm1_modern_soft_pixels COMMAND test_dm1_modern_soft_pixels)
+add_executable(test_dm1_modern_effects
+    tests/test_dm1_modern_effects.c src/engine/dm1_modern_effects.c)
+if(NOT MSVC)
+    target_link_libraries(test_dm1_modern_effects PRIVATE m)
+endif()
+add_test(NAME dm1_modern_effects COMMAND test_dm1_modern_effects)
 add_executable(test_dm1_modern_skinning tests/test_dm1_modern_skinning.c)
 target_link_libraries(test_dm1_modern_skinning PRIVATE
     firestaff_dm1_modern_creature_mesh)

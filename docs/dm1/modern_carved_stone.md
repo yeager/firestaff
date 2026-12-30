@@ -95,6 +95,25 @@ become points of light in their original places and colors. The strokes of an
 energy door shine in the color of the active palette, and the space between
 them stays open. This step runs only with the carved stone.
 
+## Spells and explosions
+
+`M11_GameView_LiftDm1ModernEffects` takes the bitmaps of spells in flight and
+explosions out of the frame and out of the records of the view. The scene
+behind them is then drawn as if they were not there. `dm1_modern_effects.c`
+draws flames, bolts, slime, poison and smoke in the places of the original
+pixels, and their light falls on the scene. Sparks of a spell explosion keep
+their shape and shine through the soft pixels. All of this runs on the
+processor, in every Modern renderer that starts from the source page. An
+explosion on the party's own square fills the view, as in F0115.
+
+Thrown things come out of the frame in the same way with the carved stone.
+Each then uses the model of its floor graphic at the C2900 anchor. Weapons
+have their own flight bitmaps (G454 to G481), which keep a smooth outline.
+
+Capture an effect with `dm1_modern_dungeon_capture`: a case name with
+`spell80_1` or `burst00_2` holds the hexadecimal type and the distance. `throw2000_1` throws the thing
+with that value.
+
 Objects in alcoves use the same models as on the floor. ReDMCSB
 `DUNVIEW.C` F0115 draws them through zones C2548 to C2568, with view cell 4
 and the scale G2030[2 × depth − 2].

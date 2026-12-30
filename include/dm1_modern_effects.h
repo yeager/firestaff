@@ -1,0 +1,30 @@
+#ifndef FIRESTAFF_DM1_MODERN_EFFECTS_H
+#define FIRESTAFF_DM1_MODERN_EFFECTS_H
+
+#include <stdint.h>
+
+/* What a spell in flight or an explosion looks like in Modern. */
+typedef enum {
+    DM1_EFFECT_FIRE=1,  /* Fireball and fire explosion. */
+    DM1_EFFECT_BOLT,    /* Lightning bolt. */
+    DM1_EFFECT_MAGIC,   /* Other spells and their explosions. */
+    DM1_EFFECT_SPARKS,  /* Spell explosion. The caller draws its sparks. */
+    DM1_EFFECT_SLIME,   /* A dense body without light of its own. */
+    DM1_EFFECT_POISON,
+    DM1_EFFECT_SMOKE,
+    DM1_EFFECT_THING    /* A thrown object. The caller draws it. */
+} Dm1ModernEffectKind;
+
+enum { DM1_MODERN_EFFECT_MAX=48 };
+
+/* Draw fire, light and smoke where the original drew the bitmaps of spells
+ * and explosions (ReDMCSB DUNVIEW.C F0115). The canvas holds the finished
+ * scene of the 224 x 136 view, scaled up, with 4 bytes per pixel. Owners
+ * holds the number of the effect at each source pixel, from 1, or 0. Kinds
+ * is indexed by that number. Colors holds RGB for each source pixel. The
+ * light of an effect also falls on the scene around it. */
+void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
+    const uint8_t *owners,const uint8_t *kinds,int count,
+    const uint8_t (*colors)[3],float seconds);
+
+#endif

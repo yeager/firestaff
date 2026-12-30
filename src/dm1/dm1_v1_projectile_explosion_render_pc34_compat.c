@@ -729,6 +729,31 @@ int dm1_v1_explosion_sprite_blit_plan(DM1_ExplosionSpriteBlitPlan *out_plan,
     return 1;
 }
 
+int dm1_v1_explosion_source_size_pc34(DM1_ExplosionSpriteBlitPlan *plan,
+                                      int attack, int viewDepth,
+                                      int centerX, int centerY,
+                                      int spriteW, int spriteH)
+{
+    /* DUNVIEW.C F0115:6129: max(48, Attack + 1) * G0216[depth] >> 8, even.
+     * F0114:4514-4539 bounds the scale to 4..32 and M078 rounds each side.
+     * C10_COLOR_FLESH is the transparent color of F0791. */
+    int strength = attack + 1 > 48 ? attack + 1 : 48;
+    int scale;
+    if (!plan || spriteW <= 0 || spriteH <= 0 || viewDepth < 0 ||
+        viewDepth > 4) return 0;
+    scale = (strength * dm1_v1_explosion_base_scale(
+                 viewDepth > 0 ? viewDepth - 1 : 0) >> 8) & ~1;
+    if (scale < 4) scale = 4;
+    if (scale > 32) scale = 32;
+    plan->transparent_color = 10;
+    plan->base_scale_percent = plan->scale_percent = scale * 100 / 32;
+    plan->draw_w = (spriteW * scale + (scale >> 1)) >> 5;
+    plan->draw_h = (spriteH * scale + (scale >> 1)) >> 5;
+    /* COORD.C F0635 type 0 rounds the half size up. */
+    plan->draw_x = centerX - (plan->draw_w + 1) / 2;
+    plan->draw_y = centerY - (plan->draw_h + 1) / 2;
+    return 1;
+}
 
 /* ── Draw order verification ─────────────────────────────────────── */
 

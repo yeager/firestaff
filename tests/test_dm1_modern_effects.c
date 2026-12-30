@@ -1,0 +1,80 @@
+/* Spells and explosions become fire, light and smoke over the scene. */
+#include "dm1_modern_effects.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+enum { WIDTH=224, HEIGHT=136, TOP=12 };
+static uint8_t canvas[WIDTH*TOP*HEIGHT*TOP*4],owners[WIDTH*HEIGHT],colors[WIDTH*HEIGHT][3];
+
+static double draw(int scale,int kind,float seconds)
+{
+    uint8_t kinds[2]={0,(uint8_t)kind};
+    struct timespec a,b;
+    memset(canvas,40,sizeof(canvas));
+    timespec_get(&a,TIME_UTC);
+    dm1_modern_effects_draw(canvas,WIDTH*scale*4,scale,owners,kinds,1,
+                            (const uint8_t (*)[3])colors,seconds);
+    timespec_get(&b,TIME_UTC);
+    return (double)(b.tv_sec-a.tv_sec)*1e3+(double)(b.tv_nsec-a.tv_nsec)*1e-6;
+}
+
+static const uint8_t *at(int scale,int x,int y)
+{
+    return canvas+((size_t)(y*scale+scale/2)*WIDTH*scale+x*scale+scale/2)*4;
+}
+
+static void disc(int cx,int cy,int radius)
+{
+    memset(owners,0,sizeof(owners));
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){
+        if((x-cx)*(x-cx)+(y-cy)*(y-cy)<=radius*radius)owners[y*WIDTH+x]=1;
+        colors[y*WIDTH+x][0]=20;colors[y*WIDTH+x][1]=170;colors[y*WIDTH+x][2]=180;
+    }
+}
+
+int main(int argc,char **argv)
+{
+    static uint8_t first[WIDTH*4*HEIGHT*4*4];
+    int bad=0;
+    /* A fireball is bright, and red light reaches the stone near it. */
+    disc(100,60,9);
+    draw(4,DM1_EFFECT_FIRE,1.0f);
+    const uint8_t *core=at(4,100,60),*near=at(4,118,60),*far=at(4,220,130);
+    if(core[0]<200 || near[0]<60 || near[0]<=near[2] || far[0]>48){
+        fprintf(stderr,"fire: %d near %d,%d far %d\n",core[0],near[0],near[2],far[0]);bad=1;
+    }
+    memcpy(first,canvas,sizeof(first));
+    draw(4,DM1_EFFECT_FIRE,1.0f);
+    if(memcmp(first,canvas,sizeof(first))){fputs("not repeatable\n",stderr);bad=1;}
+    draw(4,DM1_EFFECT_FIRE,1.2f);
+    if(!memcmp(first,canvas,sizeof(first))){fputs("the flame stands still\n",stderr);bad=1;}
+    /* Magic keeps the color of its bitmap. Poison gives no light. */
+    draw(4,DM1_EFFECT_MAGIC,1.0f);
+    near=at(4,113,60);
+    if(near[2]<=near[0] || near[2]<=42){fputs("magic light\n",stderr);bad=1;}
+    draw(4,DM1_EFFECT_POISON,1.0f);
+    near=at(4,130,60);
+    if(at(4,100,60)[1]<=at(4,100,60)[2] || near[0]!=40){fputs("poison\n",stderr);bad=1;}
+    /* The caller draws sparks, so only their light appears. */
+    draw(4,DM1_EFFECT_SPARKS,1.0f);
+    if(at(4,100,60)[2]<=at(4,100,60)[0]){fputs("sparks\n",stderr);bad=1;}
+    /* An effect at the corner stays inside the canvas at every scale. */
+    disc(0,0,30);
+    for(int scale=1;scale<=TOP;scale++)draw(scale,DM1_EFFECT_FIRE,2.0f);
+    memset(owners,0,sizeof(owners));
+    draw(4,DM1_EFFECT_FIRE,1.0f);
+    for(size_t i=0;i<sizeof(first);i++)if(canvas[i]!=40){fputs("scene changed\n",stderr);return 1;}
+    if(argc>1){
+        for(int scale=4;scale<=TOP;scale+=4){
+            double t[2];
+            disc(100,60,9);t[0]=draw(scale,DM1_EFFECT_FIRE,1.0f);
+            memset(owners,1,sizeof(owners));t[1]=draw(scale,DM1_EFFECT_FIRE,1.0f);
+            printf("scale %d: fireball %.1f ms, whole view %.1f ms\n",scale,t[0],t[1]);
+        }
+    }
+    if(!bad)puts("effects: ok");
+    return bad;
+}

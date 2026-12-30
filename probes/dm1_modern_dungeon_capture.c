@@ -86,26 +86,56 @@ int main(int argc,char **argv)
             }
         }
         /* "spell80" flies a projectile and "burst00" shows an explosion of
-         * that hexadecimal type, one square ahead. A final digit after "d"
-         * gives another distance, as in "spell80d2". */
+         * that hexadecimal type, one square ahead. A final digit after "_"
+         * gives another distance, as in "spell80_2". */
         {
             static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
             const char *spell=strstr(name,"spell"),*burst=strstr(name,"burst");
-            const char *far=(spell||burst)?strrchr(name,'d'):NULL;
+            const char *far=(spell||burst)?strrchr(name,'_'):NULL;
             int ahead=far && far[1]>='0' && far[1]<='3' && !far[2]?far[1]-'0':1,slot;
             struct TimelineEvent_Compat event;
             memset(&view.world.projectiles,0,sizeof(view.world.projectiles));
             memset(&view.world.explosions,0,sizeof(view.world.explosions));
-            if(spell){
+            if(spell && spell[5] && spell[6]){
+                /* Letters after the type: r right half of the square, w and e
+                 * the lanes beside the party, o opens the squares for it. */
+                const char hex[3]={spell[5],spell[6],0},*how=spell+7;
+                int lane=strchr(how,'w')?-1:strchr(how,'e')?1:0,right=strchr(how,'r')!=NULL;
+                const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
                 struct ProjectileCreateInput_Compat in={0};
+                for(int f=1;strchr(how,'o') && f<=ahead;f++)for(int side=lane<0?-1:0;side<=(lane>0);side++){
+                    int px=x+dx[dir&3]*f-dy[dir&3]*side,py=y+dy[dir&3]*f+dx[dir&3]*side;
+                    if(px>=0 && py>=0 && px<m->width && py<m->height)
+                        view.world.dungeon->tiles[map].squareData[px*m->height+py]=0x20;
+                }
                 in.category=PROJECTILE_CATEGORY_MAGICAL;
-                in.subtype=(int)strtol(spell+5,NULL,16)&255;
+                in.subtype=(int)strtol(hex,NULL,16)&255;
                 in.ownerKind=PROJECTILE_OWNER_CHAMPION;
-                in.mapIndex=map;in.mapX=x+dx[dir&3]*ahead;in.mapY=y+dy[dir&3]*ahead;
-                in.cell=dir&3;in.direction=dir&3;
+                in.mapIndex=map;in.mapX=x+dx[dir&3]*ahead-dy[dir&3]*lane;
+                in.mapY=y+dy[dir&3]*ahead+dx[dir&3]*lane;
+                /* The third square shows only its front cells. */
+                in.cell=(dir+(ahead==3?(right?2:3):right))&3;in.direction=dir&3;
                 in.kineticEnergy=200;in.attack=100;in.stepEnergy=5;
                 in.associatedThing=0xFF00|in.subtype;
-                (void)F0810_PROJECTILE_Create_Compat(&in,&view.world.projectiles,&slot,&event);
+                if(!F0212_ORCH_CreateSourceProjectile_Compat(&view.world,&in,&slot))
+                    fprintf(stderr,"%s: no projectile\n",name);
+            }
+            /* "throw0006_1" throws the thing with that hexadecimal value. */
+            const char *thrown=strstr(name,"throw");
+            if(thrown){
+                const int thing=(int)strtol(thrown+5,NULL,16)&0xFFFF;
+                const char *mark=strrchr(thrown,'_');
+                struct ProjectileCreateInput_Compat in={0};
+                ahead=mark && mark[1]>='0' && mark[1]<='3'?mark[1]-'0':1;
+                in.category=PROJECTILE_CATEGORY_KINETIC;
+                in.subtype=PROJECTILE_SUBTYPE_KINETIC_ARROW;
+                in.ownerKind=PROJECTILE_OWNER_CHAMPION;
+                in.mapIndex=map;in.mapX=x+dx[dir&3]*ahead;in.mapY=y+dy[dir&3]*ahead;
+                in.cell=(dir+(ahead==3?3:0))&3;in.direction=dir&3;
+                in.kineticEnergy=100;in.attack=50;in.stepEnergy=5;
+                in.associatedThing=thing;
+                if(!F0212_ORCH_CreateSourceProjectile_Compat(&view.world,&in,&slot))
+                    fprintf(stderr,"%s: no projectile\n",name);
             }
             if(burst){
                 struct ExplosionCreateInput_Compat in={0};

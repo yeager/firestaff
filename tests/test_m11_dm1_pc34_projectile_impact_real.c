@@ -1399,20 +1399,22 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
                 if(dx>=0&&dx<224&&dy>=0&&dy<136)
                     sourceMask[(size_t)dy*224u+(size_t)dx]=1u;
             }
+        fprintf(stderr,"FLOOR_MULTI_DRAW ordinal=%u copied=%d slot=%d gfx=%d rect=%d,%d %dx%d source=%d:%d,%d opaque=%u hash=%08x\n",
+            ordinal,copied,r.sourceProjectileSlot,r.graphicsId,
+            r.destinationX,r.destinationY,r.destinationW,r.destinationH,
+            r.sourceMapIndex,r.sourceMapX,r.sourceMapY,opaque,hash);
         if(!copied||r.sourceProjectileSlot!=(int)ordinal||
            !r.drawSequence||r.drawSequence<=lastDrawSequence||
            r.sourceMapIndex!=1||r.sourceMapY!=5||
            r.sourceMapX!=(ordinal==0u?8:7)||
            r.graphicsId!=(ordinal==0u?455:458)||
-           r.destinationX!=(ordinal==0u?72:56)||r.destinationY!=75||
-           width!=(ordinal==0u?22u:20u)||height!=11u||
-           opaque!=(ordinal==0u?87u:85u)||
-           hash!=(ordinal==0u?0x53944ed6u:0x14346414u))return 0;
+           /* G0215[2] shrinks the farther Arrow; both end on row 47. */
+           r.destinationX!=(ordinal==0u?76:56)||
+           r.destinationY!=(ordinal==0u?74:70)||
+           width!=(ordinal==0u?14u:20u)||height!=(ordinal==0u?7u:11u)||
+           opaque!=(ordinal==0u?34u:85u)||
+           hash!=(ordinal==0u?0xc1753a69u:0x14346414u))return 0;
         lastDrawSequence=r.drawSequence;
-        fprintf(stderr,"FLOOR_MULTI_DRAW ordinal=%u copied=%d slot=%d gfx=%d rect=%d,%d %dx%d source=%d:%d,%d opaque=%u hash=%08x\n",
-            ordinal,copied,r.sourceProjectileSlot,r.graphicsId,
-            r.destinationX,r.destinationY,r.destinationW,r.destinationH,
-            r.sourceMapIndex,r.sourceMapX,r.sourceMapY,opaque,hash);
     }
     if(count!=2u||M11_GameView_GetDm1ProjectileDrawOverflow()||
        s->world.gameTick!=13u||s->world.projectiles.count!=2||
@@ -2724,9 +2726,12 @@ far_done:
         M11_GameView_Draw(&s,frame,320,200); M11_GameView_GetDm1ProjectileHostPresentationReceipt(&r);
         int copied=M11_GameView_CopyDm1ProjectileProjectedRgba(&s,rgba,sizeof(rgba),&w,&h);
         if(copied)for(unsigned int i=0;i<w*h*4u;i++)hash=(hash^rgba[i])*16777619u;
+        fprintf(stderr,"Arrow in flight G%d %d,%d %dx%d asset %dx%d scale=%d flips=%d row=%d hash=%08x\n",
+                r.graphicsId,r.destinationX,r.destinationY,r.destinationW,r.destinationH,
+                r.assetWidth,r.assetHeight,r.scaleUnits,r.flipFlags,r.sourceZoneRow,hash);
         REQUIRE(r.valid&&r.projectileLane&&r.sourceMapIndex==1&&r.sourceMapX==11&&
                 r.sourceMapY==5&&r.sourceProjectileSlot==index&&r.graphicsId==455&&
-                r.destinationX==55&&r.destinationY==75&&r.destinationW==22&&
+                r.destinationX==55&&r.destinationY==70&&r.destinationW==22&&
                 r.destinationH==11&&copied&&w==22&&h==11&&hash==0x53944ed6u,
                 "original Arrow G455 projected presentation identity and pixels");
         {
@@ -2967,7 +2972,7 @@ far_done:
                 REQUIRE(follow.valid&&follow.projectileLane&&follow.sourceMapIndex==1&&
                     follow.sourceMapX==10&&follow.sourceMapY==5&&
                     follow.sourceProjectileSlot==index&&follow.graphicsId==455&&
-                    follow.destinationX==65&&follow.destinationY==75&&
+                    follow.destinationX==65&&follow.destinationY==70&&
                     follow.destinationW==22&&follow.destinationH==11&&
                     follow.objectMaterial==0&&follow.transparentColor==10&&
                     follow.flipFlags==1&&copied&&fw==22&&fh==11&&

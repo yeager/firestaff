@@ -1234,6 +1234,22 @@ static void test_explosion_sprite_blit_plan(void) {
                                                 0, 0, 3, 64, 1,
                                                 0, 0, 100, 70, 40, 20),
               0, "invalid graphic rejected");
+
+    /* DUNVIEW.C F0114/F0115: a strong fireball one square ahead, a weak
+     * one, and one far away. */
+    ASSERT_EQ(dm1_v1_explosion_source_size_pc34(&plan, 200, 1, 112, 57,
+                                                145, 111), 1, "source size");
+    ASSERT_EQ(plan.transparent_color, 10, "source size C10 key");
+    ASSERT_EQ(plan.draw_w * 1000 + plan.draw_h, 109083, "scale 24");
+    ASSERT_EQ(plan.draw_x * 1000 + plan.draw_y, 57015, "centered");
+    ASSERT_EQ(dm1_v1_explosion_source_size_pc34(&plan, 0, 1, 112, 57,
+                                                145, 111), 1, "weak size");
+    ASSERT_EQ(plan.draw_w * 1000 + plan.draw_h, 27020, "scale 6");
+    ASSERT_EQ(dm1_v1_explosion_source_size_pc34(&plan, 255, 3, 112, 47,
+                                                145, 111), 1, "far size");
+    ASSERT_EQ(plan.draw_w * 1000 + plan.draw_h, 63048, "scale 14");
+    ASSERT_EQ(dm1_v1_explosion_source_size_pc34(&plan, 255, 5, 112, 47,
+                                                145, 111), 0, "too far");
 }
 
 

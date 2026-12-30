@@ -2782,7 +2782,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             sourceProjectile.objectMaterial == 0 &&
             sourceProjectile.graphicsId == 455 &&
             sourceProjectile.destinationX == (nextFrame ? 65 : 55) &&
-            sourceProjectile.destinationY == 75 &&
+            sourceProjectile.destinationY == 70 &&
             sourceProjectile.destinationW == 22 &&
             sourceProjectile.destinationH == 11 &&
             sourceProjectile.transparentColor == 10 &&

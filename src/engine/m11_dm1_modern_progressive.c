@@ -21,6 +21,7 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_marks.h"
+#include "dm1_modern_effects.h"
 #include "dm1_modern_soft_pixels.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_scene_default.h"
@@ -3656,6 +3657,85 @@ fail:
  * anchor. A throw has neither a C2500 pickup zone nor floor support.
  * Only admit a single centre or right-lane Silk Shirt with a complete
  * pre-blit backdrop and an exact final opaque writer mask. */
+/* Spells, explosions and thrown things lifted from the frame drawn now. */
+static M11_Dm1ModernEffects s_effects;
+
+/* Thrown things use the model of the same graphic on the floor. ReDMCSB
+ * DUNVIEW.C F0115:5896-5900 draws them with the object raster, G2030 scale
+ * and G2031 palette, at the C2900 anchor and without a pile shift. */
+static void progressive_bind_thrown(const M11_GameViewState *view,
+    const Dm1ModernCamera *camera,Dm1ModernScene *scene)
+{
+    enum { MOST=4 };
+    static uint8_t pixels[MOST][SOURCE_W*SOURCE_H*4],all[SOURCE_W*SOURCE_H*4];
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    const int direction=view->world.party.direction&3;
+    int used=0;
+    if(!view->world.things)return;
+    memset(all,255,sizeof(all));
+    for(int n=1;n<=s_effects.count && used<MOST;n++)if(s_effects.kinds[n]==DM1_EFFECT_THING){
+        M11_Dm1ProjectileHostPresentationReceipt r;
+        unsigned width,height,type,subtype;
+        int zx,zy;
+        if(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba((M11_GameViewState *)view,
+               s_effects.draws[n],&r,pixels[used],sizeof(pixels[used]),&width,&height) ||
+           !r.objectMaterial || r.sourceProjectileSlot<0 ||
+           r.sourceProjectileSlot>=PROJECTILE_LIST_CAPACITY || r.scaleUnits<1)continue;
+        const struct ProjectileInstance_Compat *shot=
+            &view->world.projectiles.entries[r.sourceProjectileSlot];
+        const unsigned short thing=(unsigned short)shot->reserved1;
+        const int cell=(shot->cell-direction)&3;
+        const int mx=r.sourceMapX-view->world.party.mapX,my=r.sourceMapY-view->world.party.mapY;
+        const int forward=mx*dx[direction]+my*dy[direction];
+        if(forward<0 || forward>3 ||
+           !dm1_modern_item_identity(view->world.things,thing,r.graphicsId,&type,&subtype) ||
+           !dm1_modern_floor_item_import_checked(type,subtype) ||
+           !dm1_viewport_3d_c2900_projectile_raw_zone_point(r.sourceZoneRow,cell,&zx,&zy))continue;
+        const int scaleIndex=forward?2*forward-1-(cell>>1):-1;
+        const int full=(r.assetWidth*r.scaleUnits+(r.scaleUnits>>1))>>5;
+        const int leftCut=r.destinationX-(zx-((full+1)>>1)),rightCut=full-leftCut-(int)width;
+        if(leftCut<0 || rightCut<0)continue;
+        M11_Dm1FloorItemHostPresentationReceipt item={0};
+        item.valid=item.floorItemLane=1;
+        item.drawSequence=r.drawSequence;
+        item.sourceThing=thing;
+        item.sourceMapIndex=r.sourceMapIndex;
+        item.sourceMapX=r.sourceMapX;item.sourceMapY=r.sourceMapY;
+        item.sourceCell=shot->cell;
+        item.graphicsId=r.graphicsId;
+        item.transparentColor=r.transparentColor;
+        item.sourceZone=2500;item.sourceZoneRow=8;
+        item.sourceScaleIndex=scaleIndex;
+        item.sourcePaletteIndex=(scaleIndex+1)>>1;
+        item.sourceScaleUnits=r.scaleUnits;
+        item.sourceMirrored=!!r.flipFlags;
+        item.destinationX=r.destinationX-leftCut;item.destinationY=r.destinationY;
+        item.destinationW=full;item.destinationH=(int)height;
+        item.assetWidth=r.assetWidth;item.assetHeight=r.assetHeight;
+        Dm1ModernTexture texture={pixels[used],(int)width,(int)height,(int)width*4};
+        Dm1ModernPrimitive p;
+        /* The front cells of a square lie nearer than its back cells. */
+        const float depth=forward?forward+(cell<2?0.25f:-0.25f):0.5f;
+        if(!dm1_modern_source_creature_from_pc34_rect(camera,depth,r.destinationX,
+               r.destinationY,(int)width,(int)height,0,&texture,&p))continue;
+        if(leftCut || rightCut){
+            const float unit=p.width/width,shift=0.5f*unit*(rightCut-leftCut);
+            p.width+=unit*(leftCut+rightCut);
+            p.x+=shift*dx[(direction+1)&3];p.z+=shift*dy[(direction+1)&3];
+            p.previousX=p.x;p.previousZ=p.z;
+        }
+        p.kind=DM1_MODERN_ITEM;p.materialId=13;
+        dm1_modern_bind_floor_mesh(&p,&item,type,subtype,direction);
+        if(!p.sourceItemMesh)continue;
+        if(item.sourcePaletteIndex==2)
+            dm1_modern_apply_floor_palette(&p,&item,M11_GameView_GetDungeonPaletteIndex(view));
+        p.sourceVisibility=(Dm1ModernTexture){all,SOURCE_W,SOURCE_H,SOURCE_W*4};
+        if(!dm1_modern_scene_add_primitive(scene,&p))continue;
+        s_effects.draws[n]=255u;
+        used++;
+    }
+}
+
 static int progressive_bind_shirt_flight(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,Dm1ModernScene *scene,const uint8_t *indexed,
     const uint8_t palette[256][3],const uint8_t *writers,uint8_t *mask)
@@ -4740,6 +4820,7 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
     return taken;
 }
 
+
 static int progressive_compose(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,int sceneScale,uint64_t *drawMask,
     uint64_t *itemMask,int *panelBound,int live)
@@ -4987,6 +5068,10 @@ static int progressive_compose(const M11_GameViewState *view,
         anyItems=itemMeshes!=0;
         greavesWall=0;
     }
+    /* Thrown things fly in front of the scene that is already bound. */
+    const int thrownFrom=scene.primitiveCount;
+    if(live && s_effects.count)progressive_bind_thrown(view,&camera,&scene);
+    const int thrownTo=scene.primitiveCount;
     int allItems=itemMeshes && itemMeshes==M11_GameView_GetDm1FloorItemDrawCount() &&
         !M11_GameView_GetDm1CreatureDrawCount() && !M11_GameView_GetDm1CreatureDrawOverflow();
     if(!allItems)scene.sourceFlaskStack=0;
@@ -5087,7 +5172,7 @@ static int progressive_compose(const M11_GameViewState *view,
         memset(floorPlates,0,sizeof(floorPlates));
     for(int p=0;p<scene.primitiveCount;p++){
         Dm1ModernPrimitive *primitive=&scene.primitives[p];
-        if(flight || !primitive->sourceVisibility.rgba8)continue;
+        if(flight || (p>=thrownFrom && p<thrownTo) || !primitive->sourceVisibility.rgba8)continue;
         uint8_t *mask=(uint8_t *)primitive->sourceVisibility.rgba8;
         /* F0115 draws G580 and the D2 side helmet before the D0 wall.
          * Geometry may extend onto floor but never over the nearer wall. */
@@ -5458,7 +5543,7 @@ static int progressive_compose(const M11_GameViewState *view,
      * original pixels. Door panels keep their own path. */
     static uint8_t softKinds[SOURCE_W*SOURCE_H],softColors[SOURCE_W*SOURCE_H][3];
     int soft=0;
-    if(live && gpuPresented && scene.carvedStone && !doorPresented)
+    if(live && gpuPresented && scene.carvedStone && !doorPresented){
         for(int i=0;i<SOURCE_W*SOURCE_H;i++){
             softKinds[i]=sourceKind[i]?DM1_SOFT_NONE:energyPixels[i]?DM1_SOFT_GLOW:
                 nativeColors[i]==2u?DM1_SOFT_SPARK:DM1_SOFT_SHAPE;
@@ -5466,6 +5551,7 @@ static int progressive_compose(const M11_GameViewState *view,
                 indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W],3u);
             soft|=softKinds[i]!=DM1_SOFT_NONE;
         }
+    }
     /* Upscale scene pixels only. The HUD, native sprites, door panels and
      * the HDR plane keep their own samples. */
     const uint8_t *full=NULL;
@@ -5583,6 +5669,35 @@ static int progressive_compose(const M11_GameViewState *view,
     }
     if(soft)(void)dm1_modern_soft_pixels_draw(rgba+(size_t)VIEW_Y*SCALE*OUT_W*4u,
         OUT_W*4,SCALE,softKinds,(const uint8_t (*)[3])softColors);
+    if(s_effects.count && live){
+        static uint8_t effectColors[SOURCE_W*SOURCE_H][3];
+        uint8_t *view0=rgba+(size_t)VIEW_Y*SCALE*OUT_W*4u;
+        int sparks=0;
+        memset(softKinds,DM1_SOFT_NONE,sizeof(softKinds));
+        for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+            const unsigned number=s_effects.owners[i],kind=s_effects.kinds[number];
+            if(!number)continue;
+            memcpy(effectColors[i],nativePalette+s_effects.colors[i],3u);
+            if(kind==DM1_EFFECT_THING){
+                softKinds[i]=s_effects.draws[number]==255u?DM1_SOFT_NONE:DM1_SOFT_SHAPE;
+                memcpy(softColors[i],effectColors[i],3u);
+                sparks|=softKinds[i]!=DM1_SOFT_NONE;
+                continue;
+            }
+            /* Sparks shine in full color. Their dark outline is not light. */
+            unsigned strongest=1;
+            for(int c=0;c<3;c++)if(effectColors[i][c]>strongest)strongest=effectColors[i][c];
+            if(kind!=DM1_EFFECT_SPARKS || strongest<60u)continue;
+            softKinds[i]=DM1_SOFT_GLOW;
+            for(int c=0;c<3;c++)softColors[i][c]=(uint8_t)(effectColors[i][c]*255u/strongest);
+            sparks=1;
+        }
+        dm1_modern_effects_draw(view0,OUT_W*4,SCALE,
+            s_effects.owners,s_effects.kinds,s_effects.count,
+            (const uint8_t (*)[3])effectColors,(float)fmod(SDL_GetTicks()*0.001,600.0));
+        if(sparks)(void)dm1_modern_soft_pixels_draw(view0,OUT_W*4,SCALE,softKinds,
+            (const uint8_t (*)[3])softColors);
+    }
     {
         static uint8_t markPage[SOURCE_W*SOURCE_H];
         if(M11_GameView_CopyDm1ModernMarks(view,indexed+VIEW_Y*320,320,markPage,sizeof(markPage))){
@@ -5638,8 +5753,15 @@ int M11_Dm1ModernProgressiveCursorRequested(const M11_GameViewState *view,const 
 int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int canvasScale,int sceneScale)
 {
+    static uint8_t clean[320*200];
     s_motion_meshes=0;
+    /* Draw the scene behind spells and explosions first. */
+    s_effects.count=0;
+    if(M11_GameView_LiftDm1ModernEffects(view,indexed,clean,M11_Dm1ModernCarvedStoneRequested() &&
+           dm1_modern_backend_can_present(),&s_effects))indexed=clean;
     int ok=progressive_compose(view,indexed,rgba,capacity,canvasScale,sceneScale,NULL,NULL,NULL,1);
+    M11_GameView_ReturnDm1ModernEffects(&s_effects);
+    s_effects.count=0;
     if(!ok)M11_Dm1ModernProgressiveResetTemporal();
     return ok;
 }

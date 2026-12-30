@@ -16,6 +16,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "dm1_modern_effects.h"
 #include "dm1_modern_marks.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene_default.h"
@@ -1162,6 +1163,7 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                          int usesF0791Blit,
                                          int projectileAspectIndex,
                                          int kineticEnergy);
+static int m11_dm1_pc34_layout_active(const M11_GameViewState* state);
 static int m11_draw_explosion_sprite(const M11_GameViewState* state,
                                      unsigned char* framebuffer,
                                      int framebufferWidth,
@@ -63622,8 +63624,8 @@ static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
     const struct DungeonThings_Compat *things = world->things;
     int i = live->slotIndex;
     if (s_m11_dm1_projectile_draws.owner != state ||
-        (live->reserved1 != DM1_PROJECTILE_THING_FIREBALL &&
-         live->reserved1 != DM1_PROJECTILE_THING_HARM_NON_MATERIAL) ||
+        live->reserved1 < DM1_PROJECTILE_THING_FIREBALL ||
+        live->reserved1 > DM1_PROJECTILE_THING_POISON_CLOUD ||
         live->projectileSubtype != (live->reserved1 & 255) ||
         !live->reserved3 || i < 0 || i >= PROJECTILE_LIST_CAPACITY ||
         i >= world->projectiles.count || live != &world->projectiles.entries[i] ||
@@ -63632,20 +63634,17 @@ static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
         !things || !things->rawThingData[THING_TYPE_PROJECTILE] ||
         things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
         !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, i)) return 0;
-    /* DUNVIEW.C F0115:5668-5686, D1R:7691 (0x0041), D2R:7211 (0x4312).
-     * C2930 centres at x=236. Even G482 at full energy starts at x=227
-     * (G0215[3]=18), so cell 2 never reaches the 224-pixel viewport. */
+    /* DUNVIEW.C F0115:5668-5686. Every square with a G2028 row can show a
+     * projectile. The party square has no front cells and the third row
+     * shows only its front cells. The raster clips what leaves the view. */
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     int facing = world->party.direction & 3;
     int x = live->mapX - world->party.mapX, y = live->mapY - world->party.mapY;
     int forward = x * dx[facing] + y * dy[facing];
     int side = y * dx[facing] - x * dy[facing];
     int cell = (live->cell - facing) & 3;
-    if (forward < 0 || forward > 3 || side < 0 || side > 1) return 0;
-    if (forward == 0 && (side || cell >= 2)) return 0;
-    if (forward == 3 && cell < 2) return 0;
-    if (side && forward == 1 && cell != 0 && cell != 3) return 0;
-    if (side && forward == 2 && cell == 2) return 0;
+    if (dm1_viewport_3d_f0115_c2500_c2900_row(forward, side) < 0) return 0;
+    if ((forward == 0 && cell >= 2) || (forward == 3 && cell < 2)) return 0;
     const struct DungeonProjectile_Compat *owner = &things->projectiles[i];
     if (owner->slot != live->reserved1 || owner->kineticEnergy != live->kineticEnergy ||
         owner->attack != live->attack) return 0;
@@ -64100,8 +64099,8 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
     s_m11_dm1_projectile_draws.draws[ordinal].object = THING_NONE;
     if (slot >= 0 && slot < PROJECTILE_LIST_CAPACITY) {
         const struct ProjectileInstance_Compat *live = &state->world.projectiles.entries[slot];
-        if (live->reserved1 == DM1_PROJECTILE_THING_FIREBALL ||
-            live->reserved1 == DM1_PROJECTILE_THING_HARM_NON_MATERIAL) {
+        if (live->reserved1 >= DM1_PROJECTILE_THING_FIREBALL &&
+            live->reserved1 <= DM1_PROJECTILE_THING_POISON_CLOUD) {
             s_m11_dm1_projectile_draws.draws[ordinal].spell = (unsigned short)live->reserved1;
         } else if (s_m11_dm1_projectile_host_presentation_receipt.objectMaterial) {
             s_m11_dm1_projectile_draws.draws[ordinal].object = (unsigned short)live->reserved1;
@@ -64118,20 +64117,130 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
     s_m11_dm1_projectile_draws.used += bytes;
 }
 
-/* ReDMCSB DUNVIEW.C:372-373,1557,4807. Only the registered centre and
- * right-hand C2900 rows are admitted by the current spell path. */
+/* Spells in flight and explosions of this frame. Modern draws them as fire,
+ * light and smoke over the scene behind them. Each pixel keeps its color, so
+ * a later writer such as a door or a creature retires it, and what the view
+ * and its records held below it. */
+enum { M11_DM1_EFFECT_PAGES = 10 };
+static struct {
+    const M11_GameViewState *owner;
+    int count;
+    uint8_t kinds[DM1_MODERN_EFFECT_MAX+1],draws[DM1_MODERN_EFFECT_MAX+1];
+    uint8_t owners[M11_VIEWPORT_W*M11_VIEWPORT_H];
+    uint8_t colors[M11_VIEWPORT_W*M11_VIEWPORT_H];
+    uint8_t before[M11_VIEWPORT_W*M11_VIEWPORT_H]; /* 255 where written. */
+    uint8_t color[M11_VIEWPORT_W*M11_VIEWPORT_H];  /* The view before it. */
+    uint8_t saved[M11_DM1_EFFECT_PAGES][M11_VIEWPORT_W*M11_VIEWPORT_H];
+    uint8_t under[M11_DM1_EFFECT_PAGES][M11_VIEWPORT_W*M11_VIEWPORT_H];
+    uint8_t underColor[M11_VIEWPORT_W*M11_VIEWPORT_H];
+} s_m11_dm1_modern_effects;
+
+/* The records of the view that a later writer clears. */
+static uint8_t *m11_dm1_modern_effect_record(int page)
+{
+    uint8_t *const pages[M11_DM1_EFFECT_PAGES] = {
+        s_m11_dm1_modern_static_ownership.pixels,
+        s_m11_dm1_modern_wall_ornaments.pixels,
+        s_m11_dm1_progressive_door_pixels, s_m11_dm1_progressive_overlay_pixels,
+        s_m11_dm1_progressive_fixture_pixels, s_m11_dm1_progressive_floor_ornaments,
+        s_m11_dm1_inscription_pixels, s_m11_dm1_progressive_creature_pixels,
+        s_m11_dm1_progressive_item_pixels, s_m11_dm1_creature_background_index };
+    return pages[page];
+}
+
+/* The first view pixel in the whole frame or in a page of the view alone. */
+static const unsigned char *m11_dm1_modern_effect_page(
+    const unsigned char *frame,int stride,int height)
+{
+    if(!frame || stride<M11_VIEWPORT_W || height<M11_VIEWPORT_H)return NULL;
+    if(height==M11_VIEWPORT_H)return frame;
+    return height<M11_VIEWPORT_Y+M11_VIEWPORT_H?NULL:frame+M11_VIEWPORT_Y*stride+M11_VIEWPORT_X;
+}
+
+static int m11_dm1_modern_effect_begin(const M11_GameViewState *state,
+    const unsigned char *frame,int stride,int height)
+{
+    const unsigned char *page=m11_dm1_modern_effect_page(frame,stride,height);
+    if(!page || s_m11_dm1_modern_effects.owner!=state ||
+       s_m11_dm1_modern_effects.count>=DM1_MODERN_EFFECT_MAX)return 0;
+    for(int y=0;y<M11_VIEWPORT_H;y++)
+        memcpy(s_m11_dm1_modern_effects.before+y*M11_VIEWPORT_W,
+               page+y*stride,M11_VIEWPORT_W);
+    memcpy(s_m11_dm1_modern_effects.color,s_m11_dm1_modern_effects.before,
+           sizeof(s_m11_dm1_modern_effects.color));
+    for(int i=0;i<M11_DM1_EFFECT_PAGES;i++)
+        memcpy(s_m11_dm1_modern_effects.saved[i],m11_dm1_modern_effect_record(i),
+               sizeof(s_m11_dm1_modern_effects.saved[i]));
+    return 1;
+}
+
+/* A pixel that the effect wrote in the color that was already there. */
+static void m11_dm1_modern_effect_pixel(int x,int y)
+{
+    s_m11_dm1_modern_effects.before[y*M11_VIEWPORT_W+x]=255u;
+}
+
+static void m11_dm1_modern_effect_end(const unsigned char *frame,int stride,
+    int height,int kind)
+{
+    const unsigned char *page=m11_dm1_modern_effect_page(frame,stride,height);
+    const int number=s_m11_dm1_modern_effects.count+1;
+    int changed=0;
+    for(int y=0;y<M11_VIEWPORT_H;y++)for(int x=0;x<M11_VIEWPORT_W;x++){
+        const int at=y*M11_VIEWPORT_W+x;
+        const uint8_t color=page[y*stride+x];
+        int written=color!=s_m11_dm1_modern_effects.before[at];
+        for(int i=0;i<M11_DM1_EFFECT_PAGES && !written;i++)
+            written=m11_dm1_modern_effect_record(i)[at]!=s_m11_dm1_modern_effects.saved[i][at];
+        if(!written)continue;
+        /* What an earlier effect still covers stays the scene below. */
+        if(!s_m11_dm1_modern_effects.owners[at] ||
+           s_m11_dm1_modern_effects.colors[at]!=s_m11_dm1_modern_effects.color[at]){
+            for(int i=0;i<M11_DM1_EFFECT_PAGES;i++)
+                s_m11_dm1_modern_effects.under[i][at]=s_m11_dm1_modern_effects.saved[i][at];
+            s_m11_dm1_modern_effects.underColor[at]=s_m11_dm1_modern_effects.color[at];
+        }
+        s_m11_dm1_modern_effects.owners[at]=(uint8_t)number;
+        s_m11_dm1_modern_effects.colors[at]=color;
+        changed=1;
+    }
+    if(!changed)return;
+    s_m11_dm1_modern_effects.kinds[number]=(uint8_t)kind;
+    s_m11_dm1_modern_effects.draws[number]=(uint8_t)s_m11_dm1_projectile_draws.count;
+    s_m11_dm1_modern_effects.count=number;
+}
+
+/* The bitmaps of G0210 aspects 3 and 10 to 13 (DUNGEON.C F0142). */
+static int m11_dm1_modern_spell_kind(int graphic)
+{
+    switch(graphic){
+        case 463: case 464: return DM1_EFFECT_BOLT;
+        case 482: return DM1_EFFECT_FIRE;
+        case 483: return DM1_EFFECT_MAGIC;
+        case 484: return DM1_EFFECT_SLIME;
+        case 485: return DM1_EFFECT_POISON;
+        default: return 0;
+    }
+}
+
+/* ReDMCSB DUNVIEW.C:372-373,1557,4807. Physical depth of each C2900 row:
+ * D3C D3L D3R D3L2 D3R2, D2C D2L D2R, D1C D1L D1R and the party square. */
 static int m11_pc34_projectile_depth(int row)
 {
-    static const signed char depths[] = {3, -1, 3, -1, -1, 2, -1, 2, 1, -1, 1, 0};
+    static const signed char depths[] = {3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1, 0};
     return (unsigned)row < sizeof(depths) ? depths[row] : -1;
 }
+
+/* Set when F0791 would clip a projectile away completely. Such a draw is
+ * complete without pixels; it is not a missing bitmap. */
+static int s_m11_dm1_projectile_offscreen;
 
 /* G2027 physical depth and G2028 C2900 row are distinct. Spells and
  * objects share F0675/F0791 sampling, with separate scale and palette
  * selection in DUNVIEW.C F0115. Preserve this exact raster for Modern. */
 static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
-    int row, int cell, int scale, int mirror, const uint8_t *palette,
+    int row, int cell, int scale, int flips, const uint8_t *palette,
     DM1_ProjectileSpriteBlitPlan *plan)
 {
     int zx, zy;
@@ -64140,20 +64249,32 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     /* F0675 uses M078 on the native pixel dimensions. C696 type 7
      * anchors the last row, centred with half width rounded up
      * (COORD.C:2355-2357). F0791 then clips the resulting bitmap. */
-    int width = ((int)slot->width * scale + (scale >> 1)) >> 5;
-    int h = ((int)slot->height * scale + (scale >> 1)) >> 5;
-    int x = zx - ((width + 1) >> 1), y = M11_VIEWPORT_Y + zy - h + 1;
-    if (x < 0 || x >= M11_VIEWPORT_W || y < M11_VIEWPORT_Y || width < 1 ||
-        h < 1 || h > M11_VIEWPORT_H || y + h > M11_VIEWPORT_Y + M11_VIEWPORT_H)
+    int fullW = ((int)slot->width * scale + (scale >> 1)) >> 5;
+    int fullH = ((int)slot->height * scale + (scale >> 1)) >> 5;
+    int fullX = zx - ((fullW + 1) >> 1), fullY = zy - fullH + 1;
+    static uint8_t bitmap[320 * 200];
+    if (fullW < 1 || fullH < 1 || fullW > (int)sizeof(bitmap) / fullH) return 0;
+    int x = fullX < 0 ? 0 : fullX, top = fullY < 0 ? 0 : fullY;
+    int width = (fullX + fullW > M11_VIEWPORT_W ? M11_VIEWPORT_W : fullX + fullW) - x;
+    int h = (fullY + fullH > M11_VIEWPORT_H ? M11_VIEWPORT_H : fullY + fullH) - top;
+    int y = M11_VIEWPORT_Y + top;
+    if (width < 1 || h < 1) {
+        s_m11_dm1_projectile_offscreen = 1;
         return 0;
-    if (x + width > M11_VIEWPORT_W) width = M11_VIEWPORT_W - x;
+    }
     uint8_t *pixels = s_m11_dm1_projectile_projected.indexed;
     s_m11_dm1_projectile_projected.owner = NULL;
-    memset(pixels, 255, (size_t)width * h);
+    memset(bitmap, 255, (size_t)fullW * fullH);
     if (!dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
-            pixels, width, h, width, 0, 0, width, h, slot->pixels,
+            bitmap, fullW, fullH, fullW, 0, 0, fullW, fullH, slot->pixels,
             slot->width, slot->height, slot->width, 0, 0, scale, scale,
-            10, mirror, palette)) return 0;
+            10, flips & 1, palette)) return 0;
+    /* F0674/F0675 flip the derived bitmap before F0791 clips it. */
+    for (int v = 0; v < h; ++v) {
+        int from = top - fullY + v;
+        if (flips & 2) from = fullH - 1 - from;
+        memcpy(pixels + v * width, bitmap + from * fullW + x - fullX, (size_t)width);
+    }
     /* F0115:5896-5900 returns to the object raster for the C2900
      * shirt. Keep its actual opaque writes out of room lighting. The
      * later wall, door and ornament blits clear this overlay in source
@@ -64175,6 +64296,10 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
                 s_m11_dm1_progressive_overlay_pixels[at] = M11_DM1_THROWN_SHIRT;
             }
         }
+        /* Modern keeps these pixels in front of its walls and floor. */
+        m11_dm1_modern_effect_pixel(x + u, y + v - M11_VIEWPORT_Y);
+        if (!shirt) m11_dm1_modern_static_object_pixel(
+            state, x + u, y + v - M11_VIEWPORT_Y);
         frame[(y + v) * stride + x + u] = color;
     }
     s_m11_dm1_projectile_projected.owner = state;
@@ -64185,7 +64310,7 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     plan->draw_w = width;
     plan->draw_h = h;
     plan->scale_units = scale;
-    plan->flip_flags = mirror;
+    plan->flip_flags = flips;
     return 1;
 }
 
@@ -64195,19 +64320,26 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
  * for other materials and editions. */
 static int m11_draw_pc34_spell(const M11_GameViewState *state,
     const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
-    int row, int cell, int energy, DM1_ProjectileSpriteBlitPlan *plan)
+    int row, int cell, int aspect, int flips, int energy,
+    DM1_ProjectileSpriteBlitPlan *plan)
 {
     int depth = m11_pc34_projectile_depth(row);
     if (depth < 0 || (unsigned)cell > 3u || (unsigned)energy > 255u) return 0;
+    if ((!depth && cell >= 2) || (depth == 3 && cell < 2)) {
+        s_m11_dm1_projectile_offscreen = 1;
+        return 0;
+    }
     int scale = dm1_v1_projectile_scale_units(depth, cell);
-    scale = scale * (energy < 95 ? 96 : energy + 1) >> 8;
-    if (scale < 2) scale = 2;
+    if (dm1_v1_projectile_aspect_graphic_info(aspect) & 0x0100u) {
+        scale = scale * (energy < 95 ? 96 : energy + 1) >> 8;
+        if (scale < 2) scale = 2;
+    }
     /* STARTUP2.C:827-830 and DUNVIEW.C:5863 bind G0214 for scale
      * indices 4 and 5. F0129 uses centred 6.6 sampling. */
     int scaleIndex = 2 * depth - (cell >> 1);
     const uint8_t *palette = (scaleIndex >> 1) == 2 ? DM1_FloorOrnPalette_D2 : NULL;
     return m11_draw_pc34_projectile_raster(state, slot, frame, stride, height,
-        row, cell, scale, 0, palette, plan);
+        row, cell, scale, flips, palette, plan);
 }
 
 static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
@@ -64241,11 +64373,11 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) return 0;
     if (!csb_local && s_m11_dm1_projectile_draws.owner == state &&
-        ((gfxIndex == 482 && projectileAspectIndex == DM1_PROJ_ASPECT_FIREBALL) ||
-         (gfxIndex == 483 && projectileAspectIndex == DM1_PROJ_ASPECT_DEFAULT))) {
-        if (flipFlags || !m11_draw_pc34_spell(state, slot, framebuffer,
+        projectileAspectIndex >= 0 &&
+        projectileAspectIndex < DM1_PROJECTILE_ASPECT_COUNT) {
+        if (!m11_draw_pc34_spell(state, slot, framebuffer,
                 framebufferWidth, framebufferHeight, sourceZoneRow, relativeCell,
-                kineticEnergy, &plan)) return 0;
+                projectileAspectIndex, flipFlags, kineticEnergy, &plan)) return 0;
         effectiveTransparentColor = 10;
         goto record_projectile;
     }
@@ -64384,12 +64516,14 @@ static int m11_draw_thrown_object_projectile_sprite(
      * 64-pixel G523 reaches into D2R even from C2930 at x=236. */
     if (s_m11_dm1_projectile_draws.owner == state &&
         m11_dm1_english_input_identity(state) && depth >= 0 &&
-        (viewLane == 0 || (viewLane == 1 && gfxIndex == 523)) &&
         dm1_viewport_3d_f0115_c2500_c2900_row(depth, viewLane) == sourceZoneRow) {
         /* DUNVIEW.C:5896-5900 returns to the object path at T0115015.
          * G2030/G2031 use physical depth and the near/far half-cell
          * (:5005-5040, STARTUP2.C:781-783), without a pile shift. */
-        if ((!depth && relativeCell >= 2) || (depth == 3 && relativeCell < 2)) return 0;
+        if ((!depth && relativeCell >= 2) || (depth == 3 && relativeCell < 2)) {
+            s_m11_dm1_projectile_offscreen = 1;
+            return 0;
+        }
         int index = depth ? 2 * depth - 1 - (relativeCell >> 1) : -1;
         int scale = depth ? dm1_viewport_3d_object_source_scale_units(index) : 32;
         int paletteIndex = (index + 1) >> 1;
@@ -64458,7 +64592,7 @@ static int m11_draw_viewport_projectile_sprite(
         &s_m11_dm1_f0115_c2900_capture_request;
     const M11_AssetSlot* slot;
     unsigned int materialFNV1a;
-    int rendered;
+    int rendered, counted = 0;
 
     if (!cell) {
         return 0;
@@ -64470,7 +64604,13 @@ static int m11_draw_viewport_projectile_sprite(
          * C2900 order. Count before material resolution: a missing original
          * M613 or F0142/G0209/M612 surface must clear this frame's receipt. */
         capture->requestedMaterialCount++;
+        counted = 1;
     }
+    s_m11_dm1_projectile_offscreen = 0;
+    const int effectKind = cell->firstProjectileUsesObjectMaterial ? DM1_EFFECT_THING :
+        m11_dm1_modern_spell_kind(cell->firstProjectileGfxIndex);
+    const int effect = effectKind && m11_dm1_modern_effect_begin(
+        state, framebuffer, framebufferWidth, framebufferHeight);
     if (cell->firstProjectileUsesObjectMaterial && m11_is_dm1_media009(state)) {
         /* MEDIA009 F0115:5893-5900 re-enters the native object raster
          * with G0218 set0 X, fixed Y47 and no floor pile/pickup effects. */
@@ -64493,6 +64633,9 @@ static int m11_draw_viewport_projectile_sprite(
             cell->firstProjectileObjectAspectIndex,
             cell->firstProjectileKineticEnergy);
     }
+    if (rendered && effect)
+        m11_dm1_modern_effect_end(framebuffer, framebufferWidth,
+            framebufferHeight, effectKind);
     if (rendered && m11_is_dm1_source_kind(state->sourceKind)) {
         s_m11_dm1_projectile_host_presentation_receipt.sourceMapIndex =
             state->world.party.mapIndex;
@@ -64504,7 +64647,9 @@ static int m11_draw_viewport_projectile_sprite(
     if (state && m11_is_dm1_source_kind(state->sourceKind) &&
         s_m11_dm1_projectile_draws.owner == state) {
         if (rendered) m11_dm1_record_projectile_draw(state);
-        else s_m11_dm1_projectile_draws.overflow = 1;
+        else if (!s_m11_dm1_projectile_offscreen)
+            s_m11_dm1_projectile_draws.overflow = 1;
+        else if (counted) capture->requestedMaterialCount--;
     }
     if (!rendered || capture->owner != state ||
         capture->runtimeTick != state->world.gameTick ||
@@ -64743,6 +64888,16 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
         plan.draw_w = w;
         plan.draw_h = h;
     }
+    /* A pane centers the C3014 or C3031 anchor of the explosion. The I34E
+     * blit uses C10 (MEDIA525). The F0682 receipt below only checks the
+     * bitmap, under its fixed color. */
+    const int sourceExplosion = nativeScale <= 0 &&
+        m11_is_dm1_source_kind(state->sourceKind) &&
+        m11_dm1_pc34_layout_active(state);
+    if (sourceExplosion &&
+        !dm1_v1_explosion_source_size_pc34(&plan, attack, depthIndex,
+            x + w / 2, y + h / 2, (int)slot->width, (int)slot->height))
+        return 0;
     /* CSB explosion blit records carry the F0791 material decision from the
      * CSB viewport layer.  Without this gate, M11 can accidentally apply a
      * CSB source-zone transparent color to ordinary DM1 explosion draws. */
@@ -64759,7 +64914,7 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
     }
     if (m11_is_dm1_source_kind(state->sourceKind) &&
         !m11_dm1_v1_f0682_transparent_material_ready(
-            state, slot, effectiveTransparentColor,
+            state, slot, sourceExplosion ? 0 : effectiveTransparentColor,
             plan.is_smoke ? dm1_v1_f0663_smoke_palette_changes_pc34() : NULL,
             plan.is_smoke ? DM1_V1_F0663_PALETTE_COUNT_PC34 : 0)) {
         return 0;
@@ -64797,10 +64952,18 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
                 plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
                 effectiveTransparentColor, NULL, nativeFlip);
         }
-        M11_AssetLoader_BlitScaled(
-            slot, framebuffer, framebufferWidth, framebufferHeight,
-            plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
-            effectiveTransparentColor);
+        /* F0115:5952 flips the bitmap at random. The shared random state
+         * belongs to the game, so the tick decides here. */
+        if (sourceExplosion && (state->world.gameTick & 1u))
+            M11_AssetLoader_BlitScaledMirror(
+                slot, framebuffer, framebufferWidth, framebufferHeight,
+                plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
+                effectiveTransparentColor);
+        else
+            M11_AssetLoader_BlitScaled(
+                slot, framebuffer, framebufferWidth, framebufferHeight,
+                plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
+                effectiveTransparentColor);
     }
     return 1;
 }
@@ -64840,6 +65003,35 @@ static int m11_draw_explosion_sprite(const M11_GameViewState* state,
  * small/medium/large pattern bitmaps, then composites it through the D0C
  * explosion mask. Firestaff has the authentic PC34 bitmap family already;
  * consume that family here rather than falling through to the D1+ material. */
+/* An explosion on the party's own square fills the whole viewport.
+ * DUNVIEW.C F0115:6032-6074 passes M636 to F0133 with 87 + M004(4) as the
+ * last 16-pixel unit and M003(64) as the first. The random state belongs
+ * to the game, so the tick picks both here. */
+static int m11_fill_d0c_explosion_pattern(const M11_GameViewState* state,
+    const M11_AssetSlot* slot, unsigned char* framebuffer, int stride,
+    const unsigned char* palette)
+{
+    unsigned char page[M11_VIEWPORT_W * M11_VIEWPORT_H];
+    const unsigned tick = (unsigned)state->world.gameTick * 2654435761u;
+    const int track = m11_dm1_modern_general_static_capture(state) &&
+        s_m11_dm1_modern_static_ownership.owner == state;
+    memset(page, 0xff, sizeof(page));
+    if (csb_v1_atari_f0133_fill_indexed_box(slot->pixels, (int)slot->width,
+            (int)slot->height, 87 + (int)(tick >> 30),
+            (int)((tick >> 20) & 63u), page, M11_VIEWPORT_W, 0, 0,
+            M11_VIEWPORT_W, M11_VIEWPORT_H, 10, palette) < 0) return 0;
+    for (int y = 0; y < M11_VIEWPORT_H; ++y)
+        for (int x = 0; x < M11_VIEWPORT_W; ++x) {
+            const unsigned char pixel = page[y * M11_VIEWPORT_W + x];
+            if (pixel == 0xffu) continue;
+            framebuffer[(M11_VIEWPORT_Y + y) * stride + M11_VIEWPORT_X + x] =
+                pixel;
+            m11_dm1_modern_effect_pixel(x, y);
+            if (track) m11_dm1_modern_static_object_pixel(state, x, y);
+        }
+    return 1;
+}
+
 static int m11_draw_d0c_explosion_pattern(const M11_GameViewState* state,
                                           unsigned char* framebuffer,
                                           int framebufferWidth,
@@ -64876,6 +65068,10 @@ static int m11_draw_d0c_explosion_pattern(const M11_GameViewState* state,
         slot->width == 0 || slot->height == 0) {
         return 0;
     }
+    const int fills = m11_is_dm1_source_kind(state->sourceKind) &&
+        m11_dm1_pc34_layout_active(state) &&
+        framebufferWidth >= M11_VIEWPORT_X + M11_VIEWPORT_W &&
+        framebufferHeight >= M11_VIEWPORT_Y + M11_VIEWPORT_H;
     if (dm1_v1_explosion_is_smoke(explosionType)) {
         DM1_V1_F0663SmokeSurfaceReceiptPc34 smokeMaterial;
         memset(&smokeMaterial, 0, sizeof(smokeMaterial));
@@ -64885,6 +65081,9 @@ static int m11_draw_d0c_explosion_pattern(const M11_GameViewState* state,
                 state, slot, graphicIndex, &smokeMaterial)) {
             return 0;
         }
+        if (fills)
+            return m11_fill_d0c_explosion_pattern(state, slot, framebuffer,
+                framebufferWidth, dm1_v1_f0663_smoke_palette_changes_pc34());
         M11_AssetLoader_BlitScaledReplace(
             slot, framebuffer, framebufferWidth, framebufferHeight,
             x, y, w, h, M11_DM1_PC34_COLOR_FLESH,
@@ -64892,6 +65091,9 @@ static int m11_draw_d0c_explosion_pattern(const M11_GameViewState* state,
             smokeMaterial.replacementDestinationA,
             smokeMaterial.replacementSourceB,
             smokeMaterial.replacementDestinationB);
+    } else if (fills) {
+        return m11_fill_d0c_explosion_pattern(state, slot, framebuffer,
+            framebufferWidth, NULL);
     } else {
         M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
                                    framebufferHeight, x, y, w, h,
@@ -64943,6 +65145,11 @@ static int m11_draw_explosion_material(unsigned char* framebuffer,
          * an earlier final-capture receipt. */
         capture->requestedMaterialCount++;
     }
+    static const uint8_t effectKinds[] = {DM1_EFFECT_FIRE, DM1_EFFECT_SPARKS,
+        DM1_EFFECT_POISON, DM1_EFFECT_SMOKE};
+    const int effectAspect = dm1_v1_explosion_type_to_aspect(expType);
+    const int effect = effectAspect >= 0 && effectAspect <= DM1_EXPLOSION_ASPECT_SMOKE &&
+        m11_dm1_modern_effect_begin(g_drawState, framebuffer, framebufferWidth, framebufferHeight);
     if (isD0c) {
         /* ReDMCSB DUNVIEW.C F0115:6038-6074 has a separate M636 pattern
          * route for D0C.  A missing pattern is no-draw: falling through to
@@ -64958,6 +65165,9 @@ static int m11_draw_explosion_material(unsigned char* framebuffer,
         graphicIndex = dm1_v1_explosion_aspect_to_graphic(
             dm1_v1_explosion_type_to_aspect(expType));
     }
+    if (rendered && effect)
+        m11_dm1_modern_effect_end(framebuffer, framebufferWidth,
+            framebufferHeight, effectKinds[effectAspect]);
     if (!rendered || capture->owner != g_drawState ||
         capture->runtimeTick != g_drawState->world.gameTick ||
         capture->requestedMaterialCount <= 0 || graphicIndex < 0) {
@@ -107321,6 +107531,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns
             ? state : NULL;
+    s_m11_dm1_modern_effects.owner = s_m11_dm1_projectile_draws.owner;
+    s_m11_dm1_modern_effects.count = 0;
+    memset(s_m11_dm1_modern_effects.owners, 0,
+           sizeof(s_m11_dm1_modern_effects.owners));
     s_m11_dm1_projectile_draws.mapIndex = state->world.party.mapIndex;
     s_m11_dm1_projectile_draws.partyX = state->world.party.mapX;
     s_m11_dm1_projectile_draws.partyY = state->world.party.mapY;
@@ -111329,6 +111543,51 @@ int M11_GameView_CopyDm1ModernNativeColors(
         if(tag>=M11_DM1_FIELD_UNDERLAY)pixels[i]=2;
     }
     return 1;
+}
+
+static void m11_dm1_modern_effects_exchange(const uint8_t *owners)
+{
+    for(int i=0;i<M11_DM1_EFFECT_PAGES;i++){
+        uint8_t *record=m11_dm1_modern_effect_record(i);
+        for(int at=0;at<M11_VIEWPORT_W*M11_VIEWPORT_H;at++)if(owners[at]){
+            uint8_t value=record[at];
+            record[at]=s_m11_dm1_modern_effects.under[i][at];
+            s_m11_dm1_modern_effects.under[i][at]=value;
+        }
+    }
+}
+
+int M11_GameView_LiftDm1ModernEffects(const M11_GameViewState *state,
+    const uint8_t *frame,uint8_t *clean,int things,M11_Dm1ModernEffects *out)
+{
+    int lifted=0;
+    if(!state || !frame || !clean || !out ||
+       s_m11_dm1_modern_effects.owner!=state || !s_m11_dm1_modern_effects.count ||
+       !m11_dm1_modern_static_page_current(state))return 0;
+    memcpy(clean,frame,320u*200u);
+    for(int at=0;at<M11_VIEWPORT_W*M11_VIEWPORT_H;at++){
+        const int pixel=(at/M11_VIEWPORT_W+M11_VIEWPORT_Y)*320+at%M11_VIEWPORT_W;
+        /* The presented page may add a palette bank to the 16 colors. */
+        const uint8_t bank=(uint8_t)(frame[pixel]^s_m11_dm1_modern_effects.colors[at]);
+        out->owners[at]=0;
+        out->colors[at]=frame[pixel];
+        const uint8_t number=s_m11_dm1_modern_effects.owners[at];
+        if(!number || (bank&15u) ||
+           (!things && s_m11_dm1_modern_effects.kinds[number]==DM1_EFFECT_THING))continue;
+        out->owners[at]=number;
+        lifted=1;
+        clean[pixel]=s_m11_dm1_modern_effects.underColor[at]^bank;
+    }
+    if(!lifted)return 0;
+    memcpy(out->kinds,s_m11_dm1_modern_effects.kinds,sizeof(out->kinds));
+    memcpy(out->draws,s_m11_dm1_modern_effects.draws,sizeof(out->draws));
+    m11_dm1_modern_effects_exchange(out->owners);
+    return out->count=s_m11_dm1_modern_effects.count;
+}
+
+void M11_GameView_ReturnDm1ModernEffects(const M11_Dm1ModernEffects *effects)
+{
+    if(effects && effects->count)m11_dm1_modern_effects_exchange(effects->owners);
 }
 
 int M11_GameView_CopyDm1ModernProgressiveDoorSurround(
