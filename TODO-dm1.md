@@ -9,9 +9,7 @@ play on a real graphics card. Consider sharing the stone with CSB Modern.
 
 The [creature bodies](docs/dm1/modern-creature-skins.md) need a play test on
 a real graphics card, including memory use of their maps and motion between
-game steps. Make the ghost and the wasp's wings translucent. Remodel the
-Demon's tentacle, the Rock Pile's eye and sixth arm and the Ruster's fourth
-tail blade. The CPU renderer still uses the shared meshes.
+game steps. The CPU renderer still uses the shared meshes.
 
 ## Progressive presenter test on original media
 

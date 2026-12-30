@@ -72,6 +72,32 @@ The Red Dragon and the Magenta Worm are longer than a square. From the side
 they slide away from the walls and are drawn a little shorter. Two worms in
 one square then lie at different depths.
 
+## Thin cloth and wings
+
+The Ghost and the wings of the Giant Wasp let the dungeon through. Their
+faces come last in the mesh file, and the renderer blends them over the
+finished scene. They are clearest where they face the camera and denser
+toward the edges. The Ghost also dissolves toward its hem. Thin surfaces
+cast no shadow. Neither creature exists in Chaos Strikes Back.
+
+## Corrected anatomy
+
+Three source models missed a part that identifies the creature. Claude
+corrected their prepared meshes with
+[edit_dm1_creature.py](../../tools/edit_dm1_creature.py), run between
+preparation and export:
+
+```bash
+python3 tools/edit_dm1_creature.py 22 "$prepared" "$edited"
+python3 tools/export_dm1_creature.py 22 "$edited" assets-v2/creatures/skins
+```
+
+- The Ruster's tail fan has a fourth blade, copied from its upper one.
+- The Rock Pile has a sixth arm, copied from its middle one, and a larger
+  amber eye that stands clear of the stones.
+- The Demon's arms end in smooth tentacles instead of hands. Their skin is
+  painted from its own forearms.
+
 ## Fire and plasma
 
 The Black Flame and the Materializer have no solid surface. In stone rooms
@@ -122,10 +148,10 @@ covers the shared meshes and uses another scale.
 | Giggler | 19 | 19 | 17 | 18 | 73 | Thin arms, soft fur |
 | Wizard Eye | 22 | 21 | 16 | 22 | 81 | One loop on the back has no eye |
 | Pain Rat | 18 | 18 | 16 | 17 | 69 | Rod-like whiskers |
-| Ruster | 19 | 20 | 16 | 18 | 73 | Tail fan has three blades |
+| Ruster | 21 | 20 | 16 | 19 | 76 | Lowest fan blade stands off the hub in profile |
 | Screamer | 21 | 20 | 14 | 19 | 74 | Little motion |
-| Rock Pile | 16 | 19 | 14 | 15 | 64 | Five arms, hidden eye |
-| Ghost | 21 | 19 | 17 | 20 | 77 | Opaque cloth |
+| Rock Pile | 20 | 19 | 14 | 19 | 72 | The stones stay stiff |
+| Ghost | 21 | 21 | 17 | 21 | 80 | Faint in front of dark halls |
 | Stone Golem | 20 | 21 | 17 | 18 | 76 | Human face |
 | Mummy | 20 | 20 | 17 | 20 | 77 | Bare skin a little glossy |
 | Skeleton | 21 | 21 | 18 | 21 | 81 | Shield arm moves stiffly |
@@ -133,11 +159,11 @@ covers the shared meshes and uses another scale.
 | Vexirk | 21 | 20 | 15 | 20 | 76 | Sleeves cover the hood in the strike |
 | Magenta Worm | 22 | 21 | 17 | 21 | 81 | Coil shape hides the crawl |
 | Trolin | 19 | 19 | 17 | 19 | 74 | Club and hand form one stiff piece |
-| Giant Wasp | 19 | 18 | 16 | 19 | 72 | Opaque wings, added rear legs |
+| Giant Wasp | 19 | 20 | 16 | 19 | 74 | Added rear legs |
 | Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
 | Water Elemental | 20 | 20 | 14 | 18 | 72 | Surface does not flow |
 | Oitu | 20 | 19 | 16 | 20 | 75 | Hind claws hover slightly |
-| Demon | 20 | 19 | 17 | 18 | 74 | Claw in place of the tentacle |
+| Demon | 21 | 20 | 17 | 21 | 79 | Tentacles of a pair cross each other |
 | Lord Chaos | 21 | 20 | 15 | 21 | 77 | Cloak stretches in the strike |
 | Red Dragon | 22 | 21 | 17 | 21 | 81 | Tail mostly hidden in front views |
 | Lord Order | 20 | 20 | 15 | 19 | 74 | Not placed in the original dungeon, seen only in tests |

@@ -584,6 +584,7 @@ def wasp_strike(u):
 
 RIGS[17] = dict(
     name="Giant Wasp",
+    thin=(("Wing.L", "Wing.R", "Aft.L", "Aft.R"), 0.20),
     sha256="de6fe4113a8b42e5fb1f33bcd6c9250e7c3e93520564e033e80292f48d76028a",
     joints=wasp_joints(),
     limits=wasp_limits(),
@@ -656,12 +657,13 @@ ROCK_ARMS = [
     [(0.08, 1.05, 0.22), (-0.08, 1.33, 0.44), (-0.19, 1.62, 0.55), (0.05, 1.77, 0.86)],
     [(0.33, 0.85, 0.30), (0.55, 1.00, 0.52), (0.68, 1.25, 0.66), (0.76, 1.50, 0.94)],
     [(0.40, 0.56, 0.34), (0.64, 0.64, 0.52), (0.78, 0.82, 0.66), (0.87, 1.00, 0.94)],
+    [(0.25, 0.87, 0.12), (0.44, 1.12, 0.29), (0.57, 1.38, 0.37), (0.42, 1.51, 0.71)],  # added by edit_dm1_creature.py
 ]
 
 
 def rock_pose(t, heap=(0, 0, 0), surge=0.0, whip=0.0, maw=0.0, wild=1.0):
     pose = {"shift": {"Heap": (0, 0, surge)}, "Heap": attitude(*heap), "Maw": pitch(float(maw))}
-    for i in range(5):
+    for i in range(len(ROCK_ARMS)):
         for k in range(3):
             pose[f"Arm{i}{k}"] = attitude(
                 whip * (0.5, 0.8, 0.7)[k] + wild * 10 * wave(2 * t + 0.21 * i - 0.15 * k),
@@ -673,7 +675,7 @@ def rock_pose(t, heap=(0, 0, 0), surge=0.0, whip=0.0, maw=0.0, wild=1.0):
 
 def rock_limits():
     keep = {"Heap": lambda p: (p[:, 2] < 0.5) | (p[:, 1] < 0.6), "Maw": lambda p: (np.abs(p[:, 0] - 0.04) < 0.24) & (p[:, 2] > 0.20) & (p[:, 1] < 0.84) & (p[:, 1] > 0.27)}
-    keep.update({f"Arm{i}{k}": lambda p: (p[:, 2] > 0.26) & (p[:, 1] > 0.52) for i in range(5) for k in range(3)})
+    keep.update({f"Arm{i}{k}": lambda p: (p[:, 2] > 0.26) & (p[:, 1] > 0.52) for i in range(len(ROCK_ARMS)) for k in range(3)})
     return keep
 
 

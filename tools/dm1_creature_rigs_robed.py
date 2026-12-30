@@ -169,6 +169,7 @@ def ghost_walk(t):
 
 RIGS[8] = dict(
     name="Ghost",
+    thin=("all", 0.24),
     sha256="413b2334ff794c39aca93bc069d86ed278495a9ac54ac4b7c987b83ca3907dd8",
     joints=ghost_joints(),
     limits=ghost_limits(),
@@ -471,9 +472,9 @@ DEMON = {
     "neck": (0, 1.50, 0.15),
     "shoulder": (0.38, 1.40, -0.08),
     "elbow": (0.60, 1.08, -0.08),
-    "wrist": (0.80, 0.84, 0.10),
-    "palm": (0.86, 0.66, 0.18),
-    "tips": (0.76, 0.50, 0.20),
+    "wrist": (0.80, 0.89, 0.09),
+    "palm": (0.88, 0.70, 0.16),
+    "tips": (0.885, 0.54, 0.195),
     "hip.L": (0.20, 0.84, -0.16),
     "hip.R": (-0.20, 0.84, -0.16),
     "knee.L": (0.38, 0.54, -0.05),
@@ -485,13 +486,27 @@ DEMON = {
 }
 
 
+# Each arm ends in a tentacle, see edit_dm1_creature.py. Wrist and Fingers carry its thick upper part.
+DEMON_COIL = [(0.885, 0.54, 0.195), (0.865, 0.41, 0.27), (0.83, 0.33, 0.44), (0.805, 0.38, 0.62), (0.795, 0.58, 0.60)]
+
+
+def demon_pose(s, coil=(0, 0), sway=(0, 0), ripple=None):
+    """coil bends each tentacle joint up and in, sway bends it aside. ripple(k, side) adds to coil."""
+    pose = biped_pose(DEMON, s, (0.35, 0, 1))
+    for i, (side, out) in enumerate((("L", 1), ("R", -1))):
+        for k in range(-1, 4):
+            more = ripple(k, i) if ripple else 0
+            name = f"Coil{side}{k}" if k >= 0 else f"Fingers.{side}"
+            pose[name] = attitude(-float(coil[i]) - more, 0, out * float(sway[i]))
+    return pose
+
+
 def demon_walk(t):
-    """A prowl with rolling shoulders, claws hanging open and the head thrust out."""
+    """A prowl with rolling shoulders, tentacles trailing and the head thrust out."""
     left, right = gait(t, 0.17, 0.10)
     s, c = np.sin(2 * np.pi * t), np.cos(2 * np.pi * t)
     d = np.cos(4 * np.pi * t)
-    return biped_pose(
-        DEMON,
+    return demon_pose(
         stance(
             drop=0.03 + 0.016 * d,
             shift=(-0.02 * c, 0),
@@ -506,13 +521,15 @@ def demon_walk(t):
             toes=(left[1], right[1]),
             splay=(-18, 0),
         ),
+        sway=(6 * s, 6 * s),
+        ripple=lambda k, i: 11 * wave(2 * t + 0.5 * i - 0.14 * k) + 5 * wave(t + 0.3 * i),
     )
 
 
 DEMON_READY = stance(
     drop=0.08, shift=(0, -0.08), hips=(-8, 0, 0), chest=(-16, 0, 0), head=(14, 0, 0), curl=(0, 0), splay=(-18, 0),
-    left_arm=((0.80, 0.45, 0.05), (0.35, 0.90, 0.25), (-0.1, 0.70, 0.70)),
-    right_arm=((-0.80, 0.45, 0.05), (-0.35, 0.90, 0.25), (0.1, 0.70, 0.70)),
+    left_arm=((0.80, -0.05, 0.10), (0.35, 0.30, 0.70), (0.10, 0.20, 0.90)),
+    right_arm=((-0.80, 0.0, 0.10), (-0.35, 0.40, 0.70), (-0.10, 0.30, 0.90)),
     left_foot=(0, 0, 0.22), right_foot=(0, 0, -0.12), toes=(0, 0),
 )
 DEMON_BLOW = stance(
@@ -538,13 +555,20 @@ def side_limits(centre, arm_edge, leg_top, trunk_floor, shoulder_top, tool=nowhe
     return keep
 
 
+def demon_limits(arm_edge, *rest):
+    keep = side_limits(0, arm_edge, *rest)
+    coil = {f"Coil{s}{k}": keep[f"Fingers.{s}"] for s in "LR" for k in range(4)}
+    return keep | coil
+
+
 RIGS[22] = dict(
     name="Demon",
     sha256="85c3994cb8aa5bbf0651563f007a54af60b7ba3a234f7abf4e6e201a75b6bbf8",
-    joints=biped(DEMON, dict(pelvis=0.22, spine=0.24, chest=0.26, head=0.17, upper=0.13, fore=0.11, hand=0.10, thigh=0.16, shin=0.12, foot=0.11)),
-    limits=side_limits(0, ([0.42, 0.46, 0.8, 1.0, 1.2, 1.4], [5, 0.52, 0.52, 0.46, 0.38, 0.32]), 0.95, 0.66, 1.62),
+    joints=biped(DEMON, dict(pelvis=0.22, spine=0.24, chest=0.26, head=0.17, upper=0.13, fore=0.11, hand=0.10, thigh=0.16, shin=0.12, foot=0.11))
+    + [j for i, side in ((1, "L"), (-1, "R")) for j in chain(f"Coil{side}", f"Fingers.{side}", [(i * x, y, z) for x, y, z in DEMON_COIL], 0.09)],
+    limits=demon_limits(([0.2, 0.46, 0.8, 1.0, 1.2, 1.4], [0.70, 0.52, 0.52, 0.46, 0.38, 0.32]), 0.95, 0.66, 1.62),
     walk=demon_walk,
-    strike=lambda u: biped_pose(DEMON, between_two(DEMON_READY, DEMON_BLOW)(u), (0.35, 0, 1)),
+    strike=lambda u: demon_pose(between_two(DEMON_READY, DEMON_BLOW)(u), **between_two(dict(coil=(24, 24), sway=(0, 0)), dict(coil=(-22, -16), sway=(6, 6)))(u)),
     span=87 / 64 / 1.8,
     frame=64,
 )

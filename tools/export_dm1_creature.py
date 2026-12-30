@@ -59,15 +59,23 @@ def main():
     weight = np.floor(share * 255).astype(int)
     weight[:, 0] += 255 - weight.sum(1)
     order[weight == 0] = 0
+    # Thin surfaces come last, so that the renderer can blend them over the rest.
+    thin, opacity = spec.get("thin", ((), 1.0))
+    if thin:
+        part = np.isin(rig.W.argmax(1), [rig.names.index(n) for n in (rig.names if thin == "all" else thin)])[faces].all(1)
+        ordered = np.argsort(part, kind="stable")
+        faces, uv = faces[ordered], uv.reshape(-1, 3, 2)[ordered].reshape(-1, 2)
     beats = spec.get("frames", WALK)
     walk = [spec["walk"](i / beats) for i in range(beats)]
     strike = [spec["strike"](i / (STRIKE - 1)) for i in range(STRIKE)]
     m = frames(rig, walk + strike, spec.get("scale", 1.0), spec.get("planted", True), spec.get("offset", (0, 0, 0)))
     vertex, index = corners(points, normals(points, faces), faces, uv, order, weight)
     head = struct.pack(
-        "<4s6I2f", b"DMSC", 1, len(vertex), len(index), len(rig.names), beats, STRIKE, spec["span"],
+        "<4s6I2f", b"DMSC", 2 if thin else 1, len(vertex), len(index), len(rig.names), beats, STRIKE, spec["span"],
         spec.get("frame", 0)
     )
+    if thin:
+        head += struct.pack("<If", 3 * int((~part).sum()), opacity)
     body = head + vertex.tobytes() + index.tobytes() + m.tobytes()
     (skins / f"{creature:02d}_body.mesh").write_bytes(body)
     print(spec["name"], len(vertex), "vertices", len(index) // 3, "triangles", len(body), "bytes")

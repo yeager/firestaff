@@ -9,7 +9,9 @@ view [jambs, a lintel and a button](docs/csb/MODERN_CARVED_STONE.md#shader).
 The OpenGL renderer draws 25 DM1 creature types with [jointed bodies](docs/dm1/modern-creature-skins.md)
 made from written descriptions, with looping walks and strikes. The Black
 Flame and the Materializer are glowing volumes. Bodies cover the wall
-fittings and floor marks behind them.
+fittings and floor marks behind them. The Ghost and the Giant Wasp's wings
+are translucent, the Demon strikes with tentacles, the Rock Pile shows its
+eye and six arms, and the Ruster's tail fan has four blades.
 
 ## DM1 Modern speed at 4K and ultrawide
 

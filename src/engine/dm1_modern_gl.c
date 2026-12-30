@@ -80,6 +80,9 @@ typedef struct GlApi {
  PFNGLDRAWBUFFERSPROC DrawBuffers;
  void (APIENTRY *BlendFunc)(GLenum,GLenum);
  void (APIENTRY *DepthMask)(GLboolean);
+ void (APIENTRY *EnableIndexed)(GLenum,GLuint);
+ void (APIENTRY *DisableIndexed)(GLenum,GLuint);
+ void (APIENTRY *ColorMaskIndexed)(GLuint,GLboolean,GLboolean,GLboolean,GLboolean);
  PFNGLCHECKFRAMEBUFFERSTATUSPROC CheckFramebufferStatus;
  PFNGLDELETEFRAMEBUFFERSPROC DeleteFramebuffers;
  GlGenTexturesProc *GenTextures;
@@ -245,6 +248,7 @@ static int load_api(GlApi *g){
  LOAD(GenFramebuffers,"glGenFramebuffers");LOAD(BindFramebuffer,"glBindFramebuffer");
  LOAD(FramebufferTexture2D,"glFramebufferTexture2D");LOAD(FramebufferTextureLayer,"glFramebufferTextureLayer");
 LOAD(DrawBuffers,"glDrawBuffers");LOAD(BlendFunc,"glBlendFunc");LOAD(DepthMask,"glDepthMask");
+ LOAD(EnableIndexed,"glEnablei");LOAD(DisableIndexed,"glDisablei");LOAD(ColorMaskIndexed,"glColorMaski");
  LOAD(CheckFramebufferStatus,"glCheckFramebufferStatus");
  LOAD(DeleteFramebuffers,"glDeleteFramebuffers");
  LOAD(GenTextures,"glGenTextures");LOAD(BindTexture,"glBindTexture");
@@ -507,7 +511,7 @@ static const char fragment_shader[]=
  "  if(!ornament&&owner==2)v.r=float(int(v.r*255.0+0.5)>>2)/255.0;\n"
  "  sum+=w*v;wsum+=w;}\n"
  " return floor(clamp(sum/max(wsum,0.00001),0.0,1.0)*255.0+0.5)/255.0;}\n"
- "uniform vec4 flaskRect; uniform sampler2D flaskUnderlay;\n"
+ "uniform float veilOpacity; uniform vec4 flaskRect; uniform sampler2D flaskUnderlay;\n"
  "uniform int samplePass; uniform sampler2D sampleColor;\n"
  "ivec2 sourcePixel(){ivec2 pixel=ivec2(gl_FragCoord.xy);\n"
  " pixel.y=int(viewportSize.y)-1-pixel.y;return pixel/max(1,int(viewportSize.x)/224);}\n"
@@ -1208,7 +1212,10 @@ static const char fragment_shader[]=
  "  for(int y=0;y<2;y++)for(int x=0;x<2;x++){\n"
  "   vec4 tap=texelFetch(sampleColor,origin+ivec2(x,y),0);\n"
  "   if(tap.a==float(materialId)){sum+=tap.rgb;count+=1.0;}}\n"
- "  if(count>0.0)hdrColor.rgb=sum/count;}\n"
+ "  if(count>0.0)hdrColor.rgb=sum/count;if(veilOpacity>0.0){hdrColor.a=count>0.0?1.0:0.5;return;}}\n"
+ /* Thin cloth and wings are clearest where they face the camera. */
+ " if(veilOpacity>0.0){float edge=1.0-abs(dot(n,normalize(v)));\n"
+ "  hdrColor.a=vProperties.x*max(mix(veilOpacity,0.9,edge*edge*edge),skinRelief.a);return;}\n"
  DM1_MODERN_MOTION_VELOCITY
  "}\n";
 
@@ -2255,6 +2262,12 @@ typedef struct MeshCaster {
 } MeshCaster;
 
 /* Every range below counts indices, three for each triangle. */
+/* Triangles that let the scene behind them through. */
+typedef struct Veil {
+ int start,count;
+ float opacity;
+} Veil;
+
 typedef struct VertexList {
  GlVertex *data;
  uint32_t *index;
@@ -2266,6 +2279,8 @@ typedef struct VertexList {
  Dm1ModernFlaskRect flask;
  MeshCaster casters[DM1_MODERN_PRIMITIVE_CAPACITY];
  int casterCount;
+ Veil veils[DM1_MODERN_PRIMITIVE_CAPACITY];
+ int veilCount;
 } VertexList;
 
 static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
@@ -2754,7 +2769,7 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
   GlVertex v=vertex(scene,p->materialId,position[0],position[1],position[2],
                     normal[0],normal[1],normal[2]);
   v.r=v.g=v.b=0.0f;v.emissiveR=v.emissiveG=v.emissiveB=0.0f;
-  v.roughness=0.8f;v.metallic=0.0f;
+  v.roughness=dm1_modern_creature_sculpt_fade(body,body->vertices[i].position[1]);v.metallic=0.0f;
   v.u=body->vertices[i].uv[0];v.v=body->vertices[i].uv[1];
   v.spriteLayer=layer;v.tint=(float)(SKIN_TINT-skin);
   v.modelX=0.0f;v.modelY=0.0f;v.modelZ=(float)(224+256*136);
@@ -2767,6 +2782,9 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
   v.previousX=position[0];v.previousY=position[1];v.previousZ=position[2];
   vertices[i]=v;
  }
+ if(body->solid<body->indexCount)
+  list->veils[list->veilCount++]=(Veil){list->count+(int)body->solid,
+                                         (int)(body->indexCount-body->solid),body->opacity};
  for(unsigned i=0;i<body->indexCount;i++)
   list->index[list->count++]=(uint32_t)list->vertexCount+body->indices[i];
  list->vertexCount+=(int)body->vertexCount;
@@ -3015,7 +3033,11 @@ static void add_caster(const GlState *s,const Dm1ModernScene *scene,
   if(hi[axis]>=nearAxis)faces|=1u<<(2*axis);
   if(-lo[axis]>=nearAxis)faces|=2u<<(2*axis);
  }
- if(faces)list->casters[list->casterCount++]=(MeshCaster){start,list->count-start,faces,reach};
+ /* Thin surfaces leave no shadow. */
+ int solid=list->count-start;
+ if(list->veilCount&&list->veils[list->veilCount-1].start>=start)
+  solid=list->veils[list->veilCount-1].start-start;
+ if(faces&&solid>0)list->casters[list->casterCount++]=(MeshCaster){start,solid,faces,reach};
 }
 
 #include "dm1_modern_creature_volume_gl.inc"
@@ -3571,6 +3593,44 @@ static void read_screen(GlState *s,GLenum type,int pixelBytes,void *pixels){
 
 #include "dm1_modern_still_gl.inc"
 
+/* The solid triangles of a range. Veils lie in list order. */
+static void draw_solid(GlApi *g,const VertexList *list,int start,int count){
+ const int end=start+count;
+ for(int i=0;i<list->veilCount;i++){
+  const Veil *v=&list->veils[i];
+  if(v->start<start||v->start>=end)continue;
+  if(v->start>start)draw_triangles(g,start,v->start-start);
+  start=v->start+v->count;
+ }
+ if(end>start)draw_triangles(g,start,end-start);
+}
+
+/* Blend each veil over the finished scene. The first pass sets its depth,
+ * identity and motion, so that only the nearest layer of cloth shows. */
+static void draw_veils(GlState *s,const VertexList *list,int factor){
+ GlApi *g=&s->gl;
+ if(!list->veilCount)return;
+ const GLint location=g->GetUniformLocation(s->program,"veilOpacity");
+ const GLenum targets[4]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,
+                          GL_COLOR_ATTACHMENT2,GL_COLOR_ATTACHMENT3};
+ const int all=factor==2?1:4; /* The HD pass has colour alone. */
+ g->BlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ for(int i=0;i<list->veilCount;i++){
+  const Veil *v=&list->veils[i];
+  g->ColorMaskIndexed(0,GL_FALSE,GL_FALSE,GL_FALSE,GL_TRUE);
+  draw_triangles(g,v->start,v->count);
+  g->ColorMaskIndexed(0,GL_TRUE,GL_TRUE,GL_TRUE,GL_FALSE);
+  g->DrawBuffers(1,targets);
+  g->EnableIndexed(GL_BLEND,0);g->DepthFunc(GL_EQUAL);
+  g->Uniform1f(location,fmaxf(0.01f,v->opacity));
+  draw_triangles(g,v->start,v->count);
+  g->Uniform1f(location,0.0f);
+  g->DisableIndexed(GL_BLEND,0);g->DepthFunc(GL_LESS);
+  g->DrawBuffers(all,targets);
+  g->ColorMaskIndexed(0,GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+ }
+}
+
 static void draw_geometry(GlState *state,const VertexList *list,int factor){
  GlApi *g=&state->gl;
  if(list->flask.w){
@@ -3580,18 +3640,19 @@ static void draw_geometry(GlState *state,const VertexList *list,int factor){
   int x=r->x*factor,y=(state->height-r->y-r->h)*factor;
   int w=r->w*factor,h=r->h*factor;
   const GLfloat box[4]={x,y,w,h};
-  draw_triangles(g,0,list->flaskStart);
+  draw_solid(g,list,0,list->flaskStart);
   g->ActiveTexture(GL_TEXTURE0+14);
   g->BindTexture(GL_TEXTURE_2D,state->flaskUnderlay);
   g->ReadBuffer(GL_COLOR_ATTACHMENT0);
   g->CopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,x,y,w,h);
   GLint location=g->GetUniformLocation(state->program,"flaskRect");
   g->Uniform4fv(location,1,box);
-  draw_triangles(g,list->flaskStart,list->count-list->flaskStart);
+  draw_solid(g,list,list->flaskStart,list->count-list->flaskStart);
   const GLfloat empty[4]={0};
   g->Uniform4fv(location,1,empty);
   g->ActiveTexture(GL_TEXTURE0+12);
- }else draw_triangles(g,0,list->count);
+ }else draw_solid(g,list,0,list->count);
+ draw_veils(state,list,factor);
  if(list->panelOverlayCount>0){
   g->DepthFunc(GL_ALWAYS);
   draw_triangles(g,list->panelOverlayStart,list->panelOverlayCount);

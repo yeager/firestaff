@@ -13,7 +13,7 @@
 enum { TYPE = 97, VERTICES = 3, JOINTS = 2, WALK = 4, STRIKE = 3,
        HEAD = 36, VERTEX = 40, FACES = HEAD + VERTICES * VERTEX, FRAMES = FACES + 6,
        SIZE = FRAMES + (WALK + STRIKE) * JOINTS * 48 };
-static unsigned char body[SIZE + 1];
+static unsigned char body[SIZE + 9];
 static const char *directory;
 
 static void put_word(unsigned char *p, unsigned value)
@@ -31,7 +31,7 @@ static void put_number(unsigned char *p, float value)
 /* Joint 0 rests. Joint 1 slides by its frame number, or 10 + strike frame. */
 static void make_body(void)
 {
-    static const unsigned head[6] = { DM1_MODERN_SCULPT_VERSION, VERTICES, 3, JOINTS, WALK, STRIKE };
+    static const unsigned head[6] = { 1, VERTICES, 3, JOINTS, WALK, STRIKE };
     static const unsigned char weight[VERTICES][2] = { { 255, 0 }, { 0, 255 }, { 127, 128 } };
     memset(body, 0, sizeof(body));
     memcpy(body, "DMSC", 4);
@@ -78,6 +78,16 @@ static int refused(size_t size)
     return !loaded && empty;
 }
 
+/* Version 2 tells which indices belong to thin surfaces. */
+static void make_thin(unsigned solid, float opacity)
+{
+    make_body();
+    memmove(body + HEAD + 8, body + HEAD, SIZE - HEAD);
+    put_word(body + 4, 2);
+    put_word(body + HEAD, solid);
+    put_number(body + HEAD + 4, opacity);
+}
+
 static int near(float a, float b) { return fabsf(a - b) < 1e-4f; }
 
 int main(int argc, char **argv)
@@ -96,6 +106,7 @@ int main(int argc, char **argv)
     make_body();
     CHECK(load(SIZE, &s));
     CHECK(s.vertexCount == VERTICES && s.indexCount == 3 && s.jointCount == JOINTS);
+    CHECK(s.solid == 3 && near(s.opacity, 1) && near(dm1_modern_creature_sculpt_fade(&s, 0), 1));
     CHECK(near(s.span, 0.7f) && near(s.frame, 64.0f));
     CHECK(dm1_modern_creature_sculpt_pose(&s, 0, 0, out));
     CHECK(near(out[0][0], 0) && near(out[1][0], 1) && near(out[2][0], 2));
@@ -132,6 +143,21 @@ int main(int argc, char **argv)
     put_number(body + FRAMES, INFINITY); CHECK(refused(SIZE));
     CHECK(load(SIZE, &s));
     dm1_modern_creature_sculpt_free(&s);
+
+    make_thin(0, 0.25f);
+    CHECK(load(SIZE + 8, &s) && s.solid == 0 && near(s.opacity, 0.25f));
+    CHECK(s.vertexCount == VERTICES && near(s.vertices[2].position[0], 2));
+    CHECK(near(dm1_modern_creature_sculpt_fade(&s, 0), 0) &&
+          near(dm1_modern_creature_sculpt_fade(&s, 1), 1));
+    dm1_modern_creature_sculpt_free(&s);
+    make_thin(3, 1); CHECK(load(SIZE + 8, &s) && s.solid == 3);
+    dm1_modern_creature_sculpt_free(&s);
+    make_thin(0, 0.25f); CHECK(refused(SIZE));
+    make_thin(0, 0.25f); CHECK(refused(HEAD + 4));
+    make_thin(2, 0.25f); CHECK(refused(SIZE + 8));
+    make_thin(6, 0.25f); CHECK(refused(SIZE + 8));
+    make_thin(0, 1.5f); CHECK(refused(SIZE + 8));
+    make_thin(0, NAN); CHECK(refused(SIZE + 8));
     puts("dm1_modern_creature_sculpt: PASS");
     return 0;
 }

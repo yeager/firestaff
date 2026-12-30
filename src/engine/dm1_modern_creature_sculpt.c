@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { HEADER=36, VERTEX=40 };
+enum { HEADER=36,THIN=8, VERTEX=40 };
 
 static uint32_t word(const uint8_t *p){
  return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
@@ -26,7 +26,8 @@ void dm1_modern_creature_sculpt_free(DM1ModernCreatureSculpt *s){
 }
 
 static int decode(DM1ModernCreatureSculpt *s,const uint8_t *p,size_t size){
- if(size<HEADER||memcmp(p,"DMSC",4)||word(p+4)!=DM1_MODERN_SCULPT_VERSION)return 0;
+ size_t header=HEADER;
+ if(size<HEADER||memcmp(p,"DMSC",4)||!word(p+4)||word(p+4)>DM1_MODERN_SCULPT_VERSION)return 0;
  s->vertexCount=word(p+8);s->indexCount=word(p+12);s->jointCount=word(p+16);
  s->walkFrames=word(p+20);s->strikeFrames=word(p+24);s->span=number(p+28);s->frame=number(p+32);
  if(!s->vertexCount||s->vertexCount>65535u||!s->indexCount||s->indexCount%3u||
@@ -34,13 +35,20 @@ static int decode(DM1ModernCreatureSculpt *s,const uint8_t *p,size_t size){
     s->jointCount>DM1_MODERN_SCULPT_MAX_JOINTS||!s->walkFrames||s->walkFrames>64u||
     s->strikeFrames<2u||s->strikeFrames>64u||!isfinite(s->span)||s->span<=0.0f||
     !isfinite(s->frame)||s->frame<0.0f)return 0;
+ s->solid=s->indexCount;s->opacity=1.0f;
+ if(word(p+4)>1u){
+  header+=THIN;
+  if(size<header)return 0;
+  s->solid=word(p+HEADER);s->opacity=number(p+HEADER+4);
+  if(s->solid>s->indexCount||s->solid%3u||!(s->opacity>=0.0f&&s->opacity<=1.0f))return 0;
+ }
  size_t floats=(size_t)(s->walkFrames+s->strikeFrames)*s->jointCount*12u;
- if(size!=HEADER+(size_t)s->vertexCount*VERTEX+(size_t)s->indexCount*2u+floats*4u)return 0;
+ if(size!=header+(size_t)s->vertexCount*VERTEX+(size_t)s->indexCount*2u+floats*4u)return 0;
  s->vertices=malloc(s->vertexCount*sizeof(*s->vertices));
  s->indices=malloc(s->indexCount*sizeof(*s->indices));
  s->frames=malloc(floats*sizeof(*s->frames));
  if(!s->vertices||!s->indices||!s->frames)return 0;
- p+=HEADER;
+ p+=header;
  for(unsigned i=0;i<s->vertexCount;i++,p+=VERTEX){
   DM1ModernSculptVertex *v=s->vertices+i;
   unsigned total=0;
@@ -67,6 +75,12 @@ static int decode(DM1ModernCreatureSculpt *s,const uint8_t *p,size_t size){
   if(!isfinite(s->frames[i]))return 0;
  }
  return 1;
+}
+
+float dm1_modern_creature_sculpt_fade(const DM1ModernCreatureSculpt *s,float y){
+ if(!s||s->solid)return 1.0f;
+ float t=fminf(1.0f,fmaxf(0.0f,(y-0.10f)/0.65f));
+ return t*t*(3.0f-2.0f*t);
 }
 
 static int measure(DM1ModernCreatureSculpt *s){
