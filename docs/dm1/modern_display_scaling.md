@@ -2,9 +2,10 @@
 
 ## Display setup
 
-Select Modern for DM1 in the launcher. Select `32:9` as the display aspect
+Select Modern for DM1, CSB or DM2 in the launcher. The 21:9 and 32:9
+choices are available in Modern mode only. For DM1, select `32:9` as the display aspect
 to enable the extended world view on widescreen and ultrawide displays,
-including 16:9 and 21:9. The launcher's **Resolution** row offers
+including 16:9 and 21:9. `21:9` limits them to that width. The launcher's **Resolution** row offers
 `3840x2160` followed by `3840x1080`, `5120x1440` and `7680x2160`.
 Resolution is saved separately for each game. Earlier saved selections
 retain their original indices.
@@ -23,8 +24,8 @@ GPU that support that drawable size. Window and drawable sizes can differ
 on HiDPI systems.
 
 The central HUD and controls retain their original proportions. Modern
-renders additional world views in the side bands where the scene is
-supported, and retains the fitted central view otherwise. GPU scene scale
+continues the dungeon in the [side bands](DM1_MODERN_ULTRAWIDE.md#side-views)
+at every position. GPU scene scale
 can adapt to frame time. Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to
 disable adaptive scaling for the central scene.
 
@@ -151,8 +152,14 @@ than the small frame-time difference.
 The Modern DM1 canvas retains its authored proportions when the 32:9
 preference is selected. Rendering and pointer mapping use the same fitted
 central rectangle, including on high-density displays. The saved display
-preference remains unchanged. Original mode and other games retain their
-existing presentation policy.
+preference remains unchanged. Original mode, Nexus and Theron's Quest retain
+their existing presentation policy.
+
+DM2, and CSB editions without a Modern scene renderer, show their original
+frame enlarged when Modern is selected. The frame gets the largest 8:5 surface
+inside the selected resolution and is centred on 21:9 and 32:9 displays, so
+the HUD is never stretched. Pointer mapping uses the same surface. Title and
+entrance pages follow the same rule. These paths have no side views.
 
 On a drawable at least 32:9, the presenter can fill the side bands with
 world-space wall, floor and ceiling shading. The central 320×200 source canvas

@@ -42494,6 +42494,21 @@ int M11_GameView_ApplyDm1StartupRuntimeHandoff(
     return 1;
 }
 
+static void m11_note_modern_fallback(M11_GameViewState *state, int requested)
+{
+    state->modernPresentationFallback =
+        requested == M12_PRESENTATION_V22_MODERN &&
+        state->presentationMode == M12_PRESENTATION_V21_UPSCALED &&
+        (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
+         state->sourceKind == M11_GAME_SOURCE_DM2_BOOT);
+}
+
+int M11_GameView_ModernChosen(const M11_GameViewState *state)
+{
+    return state && (state->presentationMode == M12_PRESENTATION_V22_MODERN ||
+                     state->modernPresentationFallback);
+}
+
 int M11_GameView_OpenSelectedMenuEntry(M11_GameViewState* state,
                                        const M12_StartupMenuState* menuState) {
     const M12_MenuEntry* entry;
@@ -42911,6 +42926,8 @@ int M11_GameView_OpenSelectedMenuEntry(M11_GameViewState* state,
         /* Per-game startup reinitializes the view, so seed the timer only
          * after successful startup has established the live session. */
         if (ok) M11_GameView_InitFromMenuSessionTimer(state, menuState);
+        if (ok) m11_note_modern_fallback(state, hasLaunchIntent
+            ? intent.requestedPresentationMode : M12_PRESENTATION_V1_ORIGINAL);
         if (ok && !state->dm1IigsActive && entry->gameId && strcmp(entry->gameId, "dm1") == 0) {
             (void)m11_apply_dm1_startup_launch_path_receipt(
                 state,
@@ -54705,12 +54722,20 @@ static int m11_graphics_popup_apply_mode(M11_GameViewState* state, int mode) {
         }
     }
     state->presentationMode = resolved;
+    m11_note_modern_fallback(state, mode);
     m11_set_status(state, "GRAPHICS", m11_graphics_popup_mode_name(resolved));
     return 1;
 }
 
 static int m11_graphics_popup_toggle_user_mode(int presentationMode) {
     return (presentationMode + 1) % M12_PRESENTATION_MODE_COUNT;
+}
+
+/* The mode that decides which sizes F10 may offer. */
+static int m11_graphics_popup_size_mode(const M11_GameViewState *state)
+{
+    return M11_GameView_ModernChosen(state) ? M12_PRESENTATION_V22_MODERN
+                                           : state->presentationMode;
 }
 
 static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
@@ -54734,7 +54759,7 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
                     m11_graphics_popup_toggle_user_mode(state->presentationMode))) return 0;
                 config.graphicsIndex = state->presentationMode;
                 config.gameResolution[slot] = M12_Resolution_ForGame(
-                    config.gameResolution[slot], slot, state->presentationMode);
+                    config.gameResolution[slot], slot, m11_graphics_popup_size_mode(state));
                 M12_Resolution_Dimensions(config.gameResolution[slot],
                                           &state->presentationWidth,
                                           &state->presentationHeight);
@@ -54744,8 +54769,7 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
             case 3:
                 config.gameAspectRatio[slot] = M12_CycleAspect(
                     config.gameAspectRatio[slot], delta,
-                    state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
-                    state->presentationMode == M12_PRESENTATION_V22_MODERN);
+                    M12_AllowsWideOutput(slot, m11_graphics_popup_size_mode(state)));
                 (void)M11_Render_SetDisplayAspectMode(
                     m11_graphics_popup_display_aspect(config.gameAspectRatio[slot]));
                 break;
@@ -54757,7 +54781,7 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
                 break;
             case 7:
                 config.gameResolution[slot] = M12_CycleResolution(
-                    config.gameResolution[slot], delta, slot, state->presentationMode);
+                    config.gameResolution[slot], delta, slot, m11_graphics_popup_size_mode(state));
                 M12_Resolution_Dimensions(config.gameResolution[slot], &state->presentationWidth, &state->presentationHeight);
                 break;
             case 8: config.windowModeIndex = m11_graphics_popup_cycle(config.windowModeIndex, delta, 3); (void)M11_Render_SetWindowMode(config.windowModeIndex); break;
@@ -104407,7 +104431,8 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
                      * to the persisted preference. */
                     if (w <= 0 || h <= 0) {
                         M12_Resolution_Dimensions(M12_Resolution_ForGame(
-                            config.gameResolution[slot], slot, state->presentationMode),
+                            config.gameResolution[slot], slot,
+                            m11_graphics_popup_size_mode(state)),
                             &w, &h);
                     }
                     snprintf(value, sizeof(value), "%dX%d", w, h);

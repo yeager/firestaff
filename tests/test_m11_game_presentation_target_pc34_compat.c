@@ -74,9 +74,11 @@
  * parity claim.
  */
 
+#include "m11_game_view.h"
 #include "main_loop_m11.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 static int g_failures = 0;
 static int g_passes = 0;
@@ -452,6 +454,48 @@ static void test_three_way_present_path_matrix(void) {
     }
 }
 
+/* The HUD must never be stretched when Modern runs at 4K, 21:9 or 32:9,
+ * also where Modern falls back to the enlarged original frame. */
+static void test_modern_keeps_source_proportions(void) {
+    static const int sizes[][4] = {
+        {3840,2160,3456,2160},{3440,1440,2304,1440},{5120,1440,2304,1440},
+        {7680,2160,3456,2160},{1280,960,1280,800},{640,400,640,400}};
+    static const M11_GameSourceKind kinds[] = {
+        M11_GAME_SOURCE_BUILTIN_CATALOG, M11_GAME_SOURCE_CSB_BOOT,
+        M11_GAME_SOURCE_DM2_BOOT};
+    M11_GameViewState *view = calloc(1, sizeof(*view));
+    int w, h;
+    if (!view) { ++g_failures; return; }
+    for (unsigned i = 0; i < sizeof(sizes)/sizeof(sizes[0]); ++i) {
+        view->presentationWidth = sizes[i][0];
+        view->presentationHeight = sizes[i][1];
+        for (unsigned k = 0; k < sizeof(kinds)/sizeof(kinds[0]); ++k) {
+            view->sourceKind = kinds[k];
+            view->presentationMode = M12_PRESENTATION_V22_MODERN;
+            view->modernPresentationFallback = 0;
+            (void)M11_GameView_PresentationTargetForView(view, &w, &h);
+            CHECK_INT("Modern width", w, sizes[i][2]);
+            CHECK_INT("Modern height", h, sizes[i][3]);
+            view->presentationMode = M12_PRESENTATION_V21_UPSCALED;
+            view->modernPresentationFallback = 1;
+            (void)M11_GameView_PresentationTargetForView(view, &w, &h);
+            CHECK_INT("Modern fallback width", w, sizes[i][2]);
+            CHECK_INT("Modern fallback height", h, sizes[i][3]);
+            /* V2.1 chosen by the player keeps the full selection. */
+            view->modernPresentationFallback = 0;
+            (void)M11_GameView_PresentationTargetForView(view, &w, &h);
+            CHECK_INT("V2.1 width", w, sizes[i][0]);
+            CHECK_INT("V2.1 height", h, sizes[i][1]);
+        }
+        view->sourceKind = M11_GAME_SOURCE_THERON_TRACK02;
+        view->presentationMode = M12_PRESENTATION_V22_MODERN;
+        (void)M11_GameView_PresentationTargetForView(view, &w, &h);
+        CHECK_INT("Theron width", w, sizes[i][0]);
+        CHECK_INT("Theron height", h, sizes[i][1]);
+    }
+    free(view);
+}
+
 int main(void) {
     printf("=== M11 launcher→game presentation geometry regression ===\n");
     printf("Source: ReDMCSB COMMAND.C:1379-1449 F0358 / 1641-1660 F0359,\n");
@@ -468,6 +512,7 @@ int main(void) {
     test_deterministic_geometry();
     test_null_out_pointer_safety();
     test_three_way_present_path_matrix();
+    test_modern_keeps_source_proportions();
 
     printf("\nresult=%s\n", g_failures == 0 ? "PASS" : "FAIL");
     printf("summary=pass=%d fail=%d\n", g_passes, g_failures);

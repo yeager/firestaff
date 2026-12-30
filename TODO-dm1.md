@@ -247,6 +247,13 @@ shifts for the near pickup targets and side lanes. Check the Hall
 corridor text and nearby mirror payload before showing a landed shirt in 3D.
 Review kinetic scaling for other materials and CSB.
 
+## Modern side views
+
+Add wall and floor ornaments, wall fittings, teleporter fields and
+projectiles to the 21:9 and 32:9 side views, and draw partly open doors
+at their real height. Give both floors the same stone pattern. Measure frame times on a physical 4K and 32:9
+display. Add an optional FSR 1 pass only if those times are too high.
+
 ## Modern 32:9 side creatures
 
 Compare surface detail during movement at higher side resolutions.

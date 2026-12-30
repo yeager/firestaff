@@ -1708,13 +1708,44 @@ int M11_ResolveGameScaleFilterForPresentation(int presentationMode,
     return requestedScaleFilter;
 }
 
+/* Modern keeps the original HUD's proportions (ReDMCSB COORD.C zones on a
+ * 320x200 screen): the original frame gets the largest 16:10 surface inside
+ * the selected size, never a stretched one. Other modes are unchanged. */
+static int m11_keeps_modern_proportions(const M11_GameViewState *view)
+{
+    return M11_GameView_ModernChosen(view) &&
+        (view->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
+         view->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
+         view->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON ||
+         view->sourceKind == M11_GAME_SOURCE_CSB_BOOT ||
+         view->sourceKind == M11_GAME_SOURCE_DM2_BOOT);
+}
+
+static void m11_presentation_size(const M11_GameViewState *view,int *w,int *h)
+{
+    *w=view ? view->presentationWidth : 0;
+    *h=view ? view->presentationHeight : 0;
+    if(!m11_keeps_modern_proportions(view) || *w<=0 || *h<=0) return;
+    if(*w*M11_FB_HEIGHT>*h*M11_FB_WIDTH) *w=*h*M11_FB_WIDTH/M11_FB_HEIGHT;
+    else *h=*w*M11_FB_HEIGHT/M11_FB_WIDTH;
+}
+
+int M11_GameView_PresentationTargetForView(const M11_GameViewState *view,
+                                           int *outW,int *outH)
+{
+    int w,h;
+    m11_presentation_size(view,&w,&h);
+    M11_Render_SetDm1ModernCanvasFit(m11_keeps_modern_proportions(view));
+    return M11_GameView_PresentationTarget(view ? view->presentationMode :
+        M12_PRESENTATION_V1_ORIGINAL,w,h,outW,outH);
+}
+
 /* SDL maps window input into the last uploaded texture. DM1 Modern can
  * choose a different canvas after a resize or a GPU fallback. ReDMCSB
  * COMMAND.C F0358/F0359 still consume the 320x200 source coordinates. */
 static void m11_game_input_extent(const M11_GameViewState *view,int *w,int *h)
 {
-    *w=view->presentationWidth;
-    *h=view->presentationHeight;
+    m11_presentation_size(view,w,h);
     if(view->presentationMode==M12_PRESENTATION_V22_MODERN &&
        !strcmp(view->sourceId,"dm1")){
         int width,height;
@@ -5231,14 +5262,11 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     int targetW = M11_FB_WIDTH;
     int targetH = M11_FB_HEIGHT;
 
-    /* DM1's authored Modern canvas retains its proportions on 32:9.
-     * Other game renderers and original presentation keep their own policy. */
+    /* The Modern HUD of DM1, CSB and DM2 retains its proportions on 21:9
+     * and 32:9. DM1 adds side views and CSB has its own wide presenter.
+     * Other games and original presentation keep their own policy. */
     M11_Render_ClearDm1Lateral();
-    M11_Render_SetDm1ModernCanvasFit(gameView &&
-        gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
-        (gameView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
-         gameView->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
-         gameView->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON));
+    M11_Render_SetDm1ModernCanvasFit(m11_keeps_modern_proportions(gameView));
 
     /* Restore source/game presentation before the first runtime frame after
      * a launcher click. */
@@ -5618,9 +5646,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         const uint8_t *native=specialPalette < 0 ? M11_GameView_TheronNativeRaster(
             gameView,presented_frame,&nativeW,&nativeH) : NULL;
         if (native) {
-            (void)M11_GameView_PresentationTarget(gameView->presentationMode,
-                gameView->presentationWidth,gameView->presentationHeight,
-                &targetW,&targetH);
+            (void)M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH);
             result=M11_Render_PresentIndexedToResolution(native,nativeW,nativeH,
                                                         targetW,targetH);
             if (restoreFilter) M11_Render_SetScaleFilter(requestedFilter);
@@ -5632,12 +5658,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     if (specialPalette >= 0) {
         if (gameView &&
             gameView->presentationMode == M12_PRESENTATION_V21_UPSCALED) {
-            (void)M11_GameView_PresentationTarget(
-                gameView->presentationMode,
-                gameView->presentationWidth,
-                gameView->presentationHeight,
-                &targetW,
-                &targetH);
+            (void)M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH);
             result = M11_Render_PresentEpxIndexedToResolutionWithSpecialPalette(
                 presented_frame, M11_FB_WIDTH, M11_FB_HEIGHT,
                 targetW, targetH, specialPalette);
@@ -5649,12 +5670,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             }
             return result == M11_RENDER_OK;
         }
-        if (M11_GameView_PresentationTarget(
-                gameView ? gameView->presentationMode : M12_PRESENTATION_V1_ORIGINAL,
-                gameView ? gameView->presentationWidth : 0,
-                gameView ? gameView->presentationHeight : 0,
-                &targetW,
-                &targetH)) {
+        if (M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH)) {
             result = M11_Render_PresentIndexedToResolutionWithSpecialPalette(
                 presented_frame,
                 M11_FB_WIDTH,
@@ -5686,11 +5702,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                 (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
             }
         }
-        (void)M11_GameView_PresentationTarget(gameView->presentationMode,
-                                               gameView->presentationWidth,
-                                               gameView->presentationHeight,
-                                               &targetW,
-                                               &targetH);
+        (void)M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH);
         result = M11_Render_PresentEpxIndexedToResolutionAtScale(
             presented_frame, M11_FB_WIDTH, M11_FB_HEIGHT, targetW, targetH,
             epxScale);
@@ -5715,11 +5727,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         }
         return result == M11_RENDER_OK;
     }
-    if (M11_GameView_PresentationTarget(gameView ? gameView->presentationMode : M12_PRESENTATION_V1_ORIGINAL,
-                                         gameView ? gameView->presentationWidth : 0,
-                                         gameView ? gameView->presentationHeight : 0,
-                                         &targetW,
-                                         &targetH)) {
+    if (M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH)) {
         result = M11_Render_PresentIndexedToResolution(presented_frame,
                                                        M11_FB_WIDTH,
                                                        M11_FB_HEIGHT,
@@ -8231,21 +8239,11 @@ static int m11_present_dm1_startup_special_palette(
     M11_Render_SetModernPresentationActive(
         gameView->presentationMode != M12_PRESENTATION_V1_ORIGINAL);
     if (gameView->presentationMode == M12_PRESENTATION_V21_UPSCALED) {
-        (void)M11_GameView_PresentationTarget(
-            gameView->presentationMode,
-            gameView->presentationWidth,
-            gameView->presentationHeight,
-            &targetW,
-            &targetH);
+        (void)M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH);
         result = M11_Render_PresentEpxIndexedToResolutionWithSpecialPalette(
             framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT,
             targetW, targetH, specialPalette);
-    } else if (M11_GameView_PresentationTarget(
-                   gameView->presentationMode,
-                   gameView->presentationWidth,
-                   gameView->presentationHeight,
-                   &targetW,
-                   &targetH)) {
+    } else if (M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH)) {
         result = M11_Render_PresentIndexedToResolutionWithSpecialPalette(
             framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT,
             targetW, targetH, specialPalette);
@@ -8268,20 +8266,10 @@ static int m11_present_dm1_startup_base_palette(
     M11_Render_SetModernPresentationActive(
         gameView->presentationMode != M12_PRESENTATION_V1_ORIGINAL);
     if (gameView->presentationMode == M12_PRESENTATION_V21_UPSCALED) {
-        (void)M11_GameView_PresentationTarget(
-            gameView->presentationMode,
-            gameView->presentationWidth,
-            gameView->presentationHeight,
-            &targetW,
-            &targetH);
+        (void)M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH);
         result = M11_Render_PresentEpxIndexedToResolution(
             framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT, targetW, targetH);
-    } else if (M11_GameView_PresentationTarget(
-            gameView->presentationMode,
-            gameView->presentationWidth,
-            gameView->presentationHeight,
-            &targetW,
-            &targetH)) {
+    } else if (M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH)) {
         result = M11_Render_PresentIndexedToResolution(
             framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT, targetW, targetH);
     } else {
@@ -10088,16 +10076,10 @@ static int m11_dm1_amiga_present_entrance_palette(
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
     if (gameView->presentationMode == M12_PRESENTATION_V21_UPSCALED) {
-        (void)M11_GameView_PresentationTarget(
-            gameView->presentationMode, gameView->presentationWidth,
-            gameView->presentationHeight, &targetW, &targetH);
+        (void)M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH);
         result = M11_Render_PresentEpxIndexedToResolution(
             framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT, targetW, targetH);
-    } else if (M11_GameView_PresentationTarget(
-                   gameView->presentationMode,
-                   gameView->presentationWidth,
-                   gameView->presentationHeight,
-                   &targetW, &targetH)) {
+    } else if (M11_GameView_PresentationTargetForView(gameView, &targetW, &targetH)) {
         result = M11_Render_PresentIndexedToResolution(
             framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT, targetW, targetH);
     } else {
@@ -14002,6 +13984,14 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
     (void)M11_Render_SetDisplayAspectMode(m11_game_display_aspect(
         menuState->gameOptions[m11_game_option_slot(
             launchEntry ? launchEntry->gameId : NULL)].aspectRatio));
+    /* The title and entrance frames of Modern keep their proportions on
+     * 21:9 and 32:9 too, before the first game frame takes over. */
+    M11_Render_SetDm1ModernCanvasFit(launchEntry && launchEntry->gameId &&
+        (!strcmp(launchEntry->gameId,"dm1") ||
+         !strcmp(launchEntry->gameId,"csb") ||
+         !strcmp(launchEntry->gameId,"dm2")) &&
+        menuState->gameOptions[m11_game_option_slot(launchEntry->gameId)]
+            .presentationModeIndex==M12_PRESENTATION_V22_MODERN);
     /* Nexus follows the same in-process native launch path as every other
      * game. Its runtime retains the real-asset admission gates; M11 must not
      * substitute an external emulator process. */

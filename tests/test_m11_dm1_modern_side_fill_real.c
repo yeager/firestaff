@@ -1,0 +1,237 @@
+/* Original PC34 maps through the real DM1 Modern presenter on a wide
+ * drawable. Every sampled pose must fill both bands and leave the
+ * original canvas between them untouched.
+ *
+ * Optional: FIRESTAFF_SIDE_FILL_STRIDE=1 visits every corridor square,
+ * FIRESTAFF_SIDE_FILL_DUMP=<dir> writes PNG images and
+ * FIRESTAFF_SIDE_FILL_TIMING=1 prints frame times instead. */
+#include "main_loop_m11.h"
+#include "m11_dm1_modern_progressive.h"
+#include "menu_startup_m12.h"
+#include "memory_dungeon_dat_pc34_compat.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "render_sdl_m11.h"
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+#include "dm1_modern_backend_registry.h"
+#include "dm1_modern_gl_adapter.h"
+#endif
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static M11_GameViewState view;
+
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+static Dm1ModernGlAdapter central,side;
+static int render_central(void *user,const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
+    uint64_t revision,Dm1ModernFrame *frame)
+{
+    Dm1ModernGlAdapter *adapter=(Dm1ModernGlAdapter *)user;
+    int ww,wh;
+    M11_Render_GetWindowAndDrawableSize(&ww,&wh,&adapter->drawableWidth,&adapter->drawableHeight);
+    return dm1_modern_gl_adapter_render(adapter,scene,camera,revision,frame);
+}
+static int present_central(void *user,const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
+    uint8_t *rgba,int stride,float exposure,const Dm1ModernPostFx *post,float history,int cut)
+{
+    return dm1_modern_gl_adapter_present((Dm1ModernGlAdapter *)user,scene,camera,rgba,stride,
+                                          exposure,post,history,cut);
+}
+static void backend(int enable)
+{
+    dm1_modern_backend_register(enable?render_central:NULL,&central);
+    dm1_modern_backend_register_materials(enable?render_central:NULL,&central);
+    dm1_modern_backend_register_present_only(enable?render_central:NULL,&central);
+    dm1_modern_backend_register_present(enable?present_central:NULL,&central);
+    dm1_modern_backend_register_lateral(enable?dm1_modern_gl_adapter_lateral_hdr:NULL,&side);
+    if(!enable){
+        dm1_modern_gl_adapter_destroy(&central);
+        dm1_modern_gl_adapter_destroy(&side);
+    }
+}
+#else
+static void backend(int enable){(void)enable;}
+#endif
+
+static int palette(void)
+{
+    uint8_t rgb6[256][3];
+    return dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+            M11_GameView_GetDungeonPaletteIndex(&view),
+            &view.world.dungeon->maps[view.world.party.mapIndex],rgb6) &&
+        M11_Render_SetIndexedPaletteRgb6(rgb6)==M11_RENDER_OK;
+}
+
+static void place(int map,int x,int z,int direction)
+{
+    view.world.party.mapIndex=view.world.newPartyMapIndex=view.world.partyMapIndex=map;
+    view.world.party.mapX=x;view.world.party.mapY=z;view.world.party.direction=direction;
+}
+
+static SDL_Surface *frame(void)
+{
+    if(!palette())return NULL;
+    M11_GameView_Draw(&view,M11_Render_GetFramebuffer(),320,200);
+    if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100))return NULL;
+    SDL_Surface *raw=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
+    if(!raw)return NULL;
+    SDL_Surface *rgba=SDL_ConvertSurface(raw,SDL_PIXELFORMAT_RGBA32);
+    SDL_DestroySurface(raw);
+    return rgba;
+}
+
+/* Percentage of nonblack samples between two columns. */
+static int covered(const SDL_Surface *s,int left,int right)
+{
+    int lit=0,total=0;
+    for(int y=0;y<s->h;y+=3){
+        const uint8_t *row=(const uint8_t *)s->pixels+(size_t)y*(size_t)s->pitch;
+        for(int x=left;x<right;x+=3,total++)
+            lit+=row[x*4]||row[x*4+1]||row[x*4+2];
+    }
+    return total?100*lit/total:0;
+}
+
+static int same_canvas(const SDL_Surface *a,const SDL_Surface *b,int x,int w)
+{
+    for(int y=0;y<a->h;y++)
+        if(memcmp((const uint8_t *)a->pixels+(size_t)y*(size_t)a->pitch+x*4,
+                  (const uint8_t *)b->pixels+(size_t)y*(size_t)b->pitch+x*4,(size_t)w*4u))return 0;
+    return 1;
+}
+
+static int open_window(int w,int h,int aspect)
+{
+    M11_Render_Shutdown();
+    return M11_Render_Init(w,h,M11_SCALE_FIT)==M11_RENDER_OK &&
+        M11_Render_SetDisplayAspectMode(aspect)==M11_RENDER_OK;
+}
+
+/* The player's defaults: temporal filter on, scene scale adapting to the
+ * frame time. "full" holds the largest scale. A size in the variable, such
+ * as FIRESTAFF_SIDE_FILL_TIMING=3840x2160, limits the run to that size. */
+static int timing(const char *only)
+{
+    static const int sizes[][3]={{1920,1080,M11_DISPLAY_ASPECT_16_9},
+        {3840,2160,M11_DISPLAY_ASPECT_16_9},{3440,1440,M11_DISPLAY_ASPECT_21_9},
+        {3840,1080,M11_DISPLAY_ASPECT_32_9},{5120,1440,M11_DISPLAY_ASPECT_32_9},
+        {7680,2160,M11_DISPLAY_ASPECT_32_9}};
+    const char *framesText=getenv("FIRESTAFF_SIDE_FILL_FRAMES");
+    int frames=framesText?atoi(framesText):40;
+    if(frames<1)frames=1;
+    for(unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);i++)for(int adaptive=0;adaptive<2;adaptive++){
+        char name[32];
+        snprintf(name,sizeof(name),"%dx%d",sizes[i][0],sizes[i][1]);
+        if(strcmp(only,"1") && strcmp(only,name))continue;
+        if(!open_window(sizes[i][0],sizes[i][1],sizes[i][2]))return 0;
+        SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE",adaptive?"1":"0",1);
+        backend(1);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(!i || strcmp(only,"1"))printf("video driver %s\n",SDL_GetCurrentVideoDriver());
+#endif
+        place(0,0,5,2);
+        double total=0,worst=0;
+        int count=0,warm=adaptive?60:6;
+        if(warm>frames*2)warm=frames*2;
+        for(int n=0;n<warm+frames;n++){
+            /* Turn every eighth frame, so that some frames rebuild the bands
+             * and the others only animate, as in play. */
+            view.world.party.direction=(n>>3)&3;
+            if(!palette())return 0;
+            Uint64 start=SDL_GetTicksNS();
+            M11_GameView_Draw(&view,M11_Render_GetFramebuffer(),320,200);
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100))return 0;
+            double ms=(double)(SDL_GetTicksNS()-start)*1e-6;
+            if(n<warm)continue;
+            total+=ms;count++;
+            if(ms>worst)worst=ms;
+        }
+        printf("timing %s %s mean %.1f ms worst %.1f ms over %d frames\n",name,
+               adaptive?"adaptive":"full",total/count,worst,count);
+        fflush(stdout);
+        backend(0);
+    }
+    return 1;
+}
+
+int main(void)
+{
+    const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
+    const char *dump=getenv("FIRESTAFF_SIDE_FILL_DUMP");
+    const char *strideText=getenv("FIRESTAFF_SIDE_FILL_STRIDE");
+    int stride=strideText?atoi(strideText):61;
+    SDL_IOStream *probe=archive?SDL_IOFromFile(archive,"rb"):NULL;
+    if(!probe)return 77;
+    SDL_CloseIO(probe);
+    if(stride<1)stride=1;
+    /* The bands belong to one frame. Disable the temporal filter so two
+     * draws of one pose can be compared byte for byte. */
+    const char *time=getenv("FIRESTAFF_SIDE_FILL_TIMING");
+    SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_TAA",time?"1":"0",1);
+    SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE","0",1);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive) ||
+       strcmp(view.bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e"))return 1;
+    view.presentationMode=M12_PRESENTATION_V22_MODERN;
+    if(time)return timing(time)?0:1;
+
+    const int W=1280,H=360,canvasX=352,canvasW=576;
+    if(!open_window(W,H,M11_DISPLAY_ASPECT_32_9))return 1;
+    backend(1);
+    if(dump)view.world.magic.magicalLightAmount=99; /* Lit pictures for review. */
+    int poses=0,filled=0,failed=0,changed=0,compared=0,strict=0,at=0;
+    for(int m=0;m<view.world.dungeon->header.mapCount;m++){
+        const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[m];
+        int mapPoses=0,mapFilled=0;
+        for(int x=0;x<map->width;x++)for(int z=0;z<map->height;z++){
+            unsigned square=view.world.dungeon->tiles[m].squareData[x*map->height+z];
+            if(square>>5!=DUNGEON_ELEMENT_CORRIDOR)continue;
+            for(int direction=0;direction<4;direction++){
+                if(at++%stride)continue;
+                place(m,x,z,direction);
+                SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_SIDE_FILL","1",1);
+                SDL_Surface *wide=frame();
+                poses++;mapPoses++;
+                if(!wide){
+                    failed++;
+                    fprintf(stderr,"no frame map=%d x=%d z=%d dir=%d\n",m,x,z,direction);
+                    continue;
+                }
+                int left=covered(wide,0,canvasX-2),right=covered(wide,canvasX+canvasW+2,W);
+                int ok=left>=90 && right>=90;
+                filled+=ok;mapFilled+=ok;
+                if(!ok)fprintf(stderr,"bands map=%d x=%d z=%d dir=%d left=%d right=%d\n",
+                               m,x,z,direction,left,right);
+                if(dump && (poses%7==1 || !ok)){
+                    char path[512];
+                    snprintf(path,sizeof(path),"%s/%s-%02d-%02d-%02d-%d.png",dump,ok?"fill":"empty",
+                             m,x,z,direction);
+                    (void)SDL_SavePNG(wide,path);
+                }
+                if(poses%5==0){
+                    SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_SIDE_FILL","0",1);
+                    SDL_Surface *reference=frame();
+                    if(!reference)failed++;
+                    else{
+                        compared++;
+                        strict+=covered(reference,0,canvasX-2)>=90;
+                        if(!same_canvas(wide,reference,canvasX,canvasW)){
+                            changed++;
+                            fprintf(stderr,"canvas map=%d x=%d z=%d dir=%d\n",m,x,z,direction);
+                        }
+                        SDL_DestroySurface(reference);
+                    }
+                }
+                SDL_DestroySurface(wide);
+            }
+        }
+        printf("map %d: %d of %d poses with both bands\n",m,mapFilled,mapPoses);
+    }
+    printf("side fill: %d of %d poses, strict walk %d of %d compared, canvas changed %d, failed %d\n",
+           filled,poses,strict,compared,changed,failed);
+    backend(0);
+    M11_Render_Shutdown();
+    M11_GameView_Shutdown(&view);
+    return poses && filled==poses && !changed && !failed ? 0 : 1;
+}

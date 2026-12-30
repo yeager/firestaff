@@ -24,7 +24,12 @@ int main(void)
                 assert(csb_v22_wide_pointer_route_window(&f.hud,&f.world,
                     w/2,h/2,w/4,h/4,f.projection,&hit)==CSB_V22_POINTER_WORLD);
                 assert(csb_v22_wide_pointer_route_window(&f.hud,&f.world,
-                    w/2,h/2,w/2-1,0,f.projection,&hit)==CSB_V22_POINTER_HUD);
+                    w/2,h/2,w/4+h/4,0,f.projection,&hit)==CSB_V22_POINTER_HUD);
+                /* The HUD never spreads out to the edges of a wide output. */
+                assert(f.hud.destination[0].x==(w-f.hud.destination[0].width-
+                                                f.hud.destination[2].width)/2);
+                assert(f.hud.destination[2].x==f.hud.destination[0].x+
+                                               f.hud.destination[0].width);
             }
     saved=f;
     assert(!csb_v22_wide_frame_build(8193,3000,0,31,100,&f));

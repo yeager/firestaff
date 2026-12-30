@@ -70,11 +70,13 @@ static void check_size(int width, int height, int viewport_y)
     }
     /* Full display HUD wins even outside a smaller world viewport. */
     world = (CSB_V22_PickViewport){10, 10, width/2, height/2};
-    assert(csb_v22_wide_pointer_route(&hud, &world, width-1, hud.destination[2].height-1,
+    assert(csb_v22_wide_pointer_route(&hud, &world,
+        hud.destination[2].x+hud.destination[2].width-1, hud.destination[2].height-1,
                                       projection, &hit) == CSB_V22_POINTER_HUD);
-    assert(csb_v22_wide_pointer_route(&hud, &world, hud.destination[1].width-1,
+    assert(csb_v22_wide_pointer_route(&hud, &world,
+        hud.destination[1].x+hud.destination[1].width-1,
                                       height-1, projection, &hit) == CSB_V22_POINTER_HUD);
-    if (hud.source[0].height == 33 && width > hud.destination[1].width)
+    if (hud.destination[1].x > 0)
         assert(csb_v22_wide_pointer_route(&hud, &world, width-1, height-1,
                                           projection, &hit) == CSB_V22_POINTER_OUTSIDE);
     assert(csb_v22_wide_pointer_route(&hud, &world, 0, hud.destination[0].height,
@@ -114,7 +116,7 @@ int main(void)
                                              projection,&hit) == CSB_V22_POINTER_INVALID);
     assert(!memcmp(&hit,&direct,sizeof(hit)));
     assert(csb_v22_wide_pointer_route_window(&hud,&world,1920,1080,1919,1079,
-                                             projection,&hit) == CSB_V22_POINTER_HUD);
+                                             projection,&hit) == CSB_V22_POINTER_WORLD);
     assert(hit.pixel_x == 3839 && hit.pixel_y == 2159);
     return 0;
 }

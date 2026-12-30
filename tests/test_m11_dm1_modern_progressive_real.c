@@ -9351,6 +9351,9 @@ int main(void)
      * test_m11_dm1_modern_hud_real covers the smoothed HUD. */
     if (setenv("FIRESTAFF_MODERN_HUD_SMOOTH", "0", 1) != 0) return 1;
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
+    /* These poses compare the reviewed side-ray walk with the source.
+     * test_m11_dm1_modern_side_fill_real covers the filled bands. */
+    if(!modern_test_setting("FIRESTAFF_DM1_MODERN_SIDE_FILL","0"))return 1;
     if(M11_Dm1ModernLateralScaleForHeight(0)!=1 ||
        M11_Dm1ModernLateralScaleForHeight(200)!=1 ||
        M11_Dm1ModernLateralScaleForHeight(201)!=2 ||

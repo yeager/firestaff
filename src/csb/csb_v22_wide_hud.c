@@ -14,7 +14,7 @@ int csb_v22_wide_hud_layout(int width, int height, int viewport_y,
                             CSB_V22_WideHud *output)
 {
     CSB_V22_WideHud next;
-    int right, left, top, bottom;
+    int right, left, top, bottom, origin;
     if (!output || width < 1 || height < 1 || width > 16384 || height > 16384 ||
         (int64_t)width * 5 < (int64_t)height * 8 ||
         (int64_t)width * 9 > (int64_t)height * 32 ||
@@ -25,6 +25,9 @@ int csb_v22_wide_hud_layout(int width, int height, int viewport_y,
     bottom = scaled(viewport_y + 136, height);
     if (right < 1 || left < 1 || top < 1 || bottom >= height ||
         left > width - right) return 0;
+    /* Keep the original 320x200 HUD together in the middle of the output.
+     * Only the world continues into the space on both sides. */
+    origin = (width - left - right) / 2;
     memset(&next, 0, sizeof(next));
     next.width = width; next.height = height;
     /* ReDMCSB COORD.C F0635 and DRAWVIEW.C F0097 place the
@@ -32,16 +35,15 @@ int csb_v22_wide_hud_layout(int width, int height, int viewport_y,
     next.source[0] = (CSB_V22_HudRect){0, 0, 224, viewport_y};
     /* F31E controls end at row 168. Keep the four blank rows and
      * F0696's 320-wide C015 together so a word spanning column 224
-     * cannot split when the controls move to the right edge. F31J
-     * has a 224-wide C015 and independent controls beside it. */
+     * stays in one strip. F31J has a 224-wide C015 and independent controls beside it. */
     const int full_message = viewport_y == 33;
     next.source[1] = (CSB_V22_HudRect){0, viewport_y + 136, full_message ? 320 : 224,
                                       200 - viewport_y - 136};
     next.source[2] = (CSB_V22_HudRect){224, 0, 96, full_message ? viewport_y + 136 : 200};
-    next.destination[0] = (CSB_V22_HudRect){0, 0, left, top};
-    next.destination[1] = (CSB_V22_HudRect){0, bottom, full_message ? left + right : left,
+    next.destination[0] = (CSB_V22_HudRect){origin, 0, left, top};
+    next.destination[1] = (CSB_V22_HudRect){origin, bottom, full_message ? left + right : left,
                                            height - bottom};
-    next.destination[2] = (CSB_V22_HudRect){width - right, 0, right,
+    next.destination[2] = (CSB_V22_HudRect){origin + left, 0, right,
                                            full_message ? bottom : height};
     *output = next;
     return 1;

@@ -37,7 +37,7 @@ int main(int argc,char **argv)
     assert(M12_CycleResolution(M12_RES_3840x2160,1,theron,modern)==M12_RES_4096x2160);
     assert(M12_CycleResolution(M12_RES_4096x2160,-1,theron,modern)==M12_RES_3840x2160);
     assert(M12_CycleResolution(M12_RES_4096x2160,1,theron,modern)==M12_RES_3840x1080);
-    assert(M12_Resolution_ForGame(M12_RES_4096x2160,0,modern)==M12_RES_3840x2160);
+    assert(M12_Resolution_ForGame(M12_RES_4096x2160,0,modern)==M12_RES_4096x2160);
     assert(M12_CycleResolution(M12_RES_3840x1080,1,theron,modern)==M12_RES_5120x1440);
     assert(M12_CycleResolution(M12_RES_5120x1440,1,theron,modern)==M12_RES_7680x2160);
     assert(M12_CycleResolution(M12_RES_7680x2160,1,theron,modern)==M12_RES_2560x1080);
@@ -46,12 +46,25 @@ int main(int argc,char **argv)
     assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,modern)==M12_RES_7680x2160);
     assert(M12_Resolution_ForGame(M12_RES_5120x2160,theron,modern)==M12_RES_5120x2160);
     assert(M12_CycleResolution(M12_RES_3840x1600,1,theron,modern)==M12_RES_5120x2160);
-    assert(M12_CycleResolution(M12_RES_3840x2160,1,0,modern)==M12_RES_320x200);
+    assert(M12_CycleResolution(M12_RES_3840x2160,1,0,modern)==M12_RES_4096x2160);
+    /* DM1, CSB and DM2 Modern keep their HUD at 21:9 and 32:9 as well. */
+    const int wideGames[]={M12_GAME_SELECT_DM1,M12_GAME_SELECT_CSB,
+                           M12_GAME_SELECT_DM2,M12_GAME_SELECT_THERON};
+    for (unsigned i=0;i<sizeof wideGames/sizeof wideGames[0];i++) {
+        assert(M12_AllowsWideOutput(wideGames[i],modern));
+        assert(M12_Resolution_ForGame(M12_RES_5120x1440,wideGames[i],modern)==M12_RES_5120x1440);
+        assert(M12_Resolution_ForGame(M12_RES_7680x2160,wideGames[i],modern)==M12_RES_7680x2160);
+        for (int mode=0;mode<M12_PRESENTATION_MODE_COUNT;mode++)
+            assert(mode==modern || !M12_AllowsWideOutput(wideGames[i],mode));
+    }
+    assert(!M12_AllowsWideOutput(M12_GAME_SELECT_NEXUS,modern));
+    assert(!strcmp(M12_Resolution_Label(M12_RES_3840x2160),"3840x2160"));
+    assert(!strcmp(M12_AspectRatio_Label(M12_ASPECT_21_9),"21:9"));
     assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,M12_PRESENTATION_V21_UPSCALED)==M12_RES_3840x2160);
-    /* Persisted IDs and legacy cycles remain unchanged outside Theron Modern. */
+    /* Persisted IDs and legacy cycles remain unchanged without a wide presenter. */
     for (int game=0;game<M12_GAME_SELECT_COUNT;game++) {
         for (int mode=0;mode<M12_PRESENTATION_MODE_COUNT;mode++) {
-            if (game==theron && mode==modern) continue;
+            if (M12_AllowsWideOutput(game,mode)) continue;
             for (int r=0;r<=M12_RES_3840x2160;r++) {
                 assert(M12_CycleResolution(r,1,game,mode)==(r+1)%(M12_RES_3840x2160+1));
                 assert(M12_CycleResolution(r,-1,game,mode)==

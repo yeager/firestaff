@@ -624,11 +624,11 @@ int M12_PresentationMode_AllowsResolutionChoice(int presentationMode) {
            presentationMode == M12_PRESENTATION_V22_MODERN;
 }
 
-int M12_CycleAspect(int aspect, int delta, int allowTheronWide) {
+int M12_CycleAspect(int aspect, int delta, int allowWide) {
     /* Keep the persisted 32:9 index and cycle 21:9 before it. */
     static const int wideOrder[] = { M12_ASPECT_ORIGINAL, M12_ASPECT_4_3,
         M12_ASPECT_16_9, M12_ASPECT_16_10, M12_ASPECT_21_9, M12_ASPECT_32_9 };
-    if (!allowTheronWide) {
+    if (!allowWide) {
         if (aspect < 0 || aspect >= M12_ASPECT_21_9) aspect = M12_ASPECT_ORIGINAL;
         return m12_cycle_index(aspect, delta, M12_ASPECT_21_9);
     }
@@ -637,11 +637,18 @@ int M12_CycleAspect(int aspect, int delta, int allowTheronWide) {
     return wideOrder[m12_cycle_index(index,delta,M12_ASPECT_COUNT)];
 }
 
+/* 21:9, 32:9 and DCI 4K targets need a Modern presenter that keeps the
+ * HUD proportions. Nexus has no authenticated Modern presenter. */
+int M12_AllowsWideOutput(int gameSlot, int presentationMode) {
+    return presentationMode == M12_PRESENTATION_V22_MODERN &&
+           (gameSlot == M12_GAME_SELECT_DM1 || gameSlot == M12_GAME_SELECT_CSB ||
+            gameSlot == M12_GAME_SELECT_DM2 || gameSlot == M12_GAME_SELECT_THERON);
+}
+
 /* Preserve stored IDs. Modern supports 2160-pixel height at up to 32:9. */
 int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode) {
     resolution = m12_clamp_index(resolution, M12_RES_COUNT);
-    if (gameSlot != M12_GAME_SELECT_THERON ||
-        presentationMode != M12_PRESENTATION_V22_MODERN) {
+    if (!M12_AllowsWideOutput(gameSlot, presentationMode)) {
         return resolution >= M12_RES_3840x1080 ? M12_RES_3840x2160 : resolution;
     }
     if (g_resolutionSizes[resolution].height > 2160 ||
@@ -654,7 +661,7 @@ int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode) {
 
 int M12_CycleResolution(int resolution, int delta, int gameSlot, int presentationMode) {
     resolution = M12_Resolution_ForGame(resolution, gameSlot, presentationMode);
-    if (gameSlot == M12_GAME_SELECT_THERON && presentationMode == M12_PRESENTATION_V22_MODERN) {
+    if (M12_AllowsWideOutput(gameSlot, presentationMode)) {
         /* Cycle DCI 4K after UHD without changing persisted resolution IDs. */
         static const int order[] = {
             M12_RES_320x200, M12_RES_640x400, M12_RES_800x600, M12_RES_1024x768,
@@ -679,6 +686,14 @@ int M12_CycleResolution(int resolution, int delta, int gameSlot, int presentatio
         resolution = m12_cycle_index(resolution, delta, M12_RES_COUNT);
     } while (M12_Resolution_ForGame(resolution, gameSlot, presentationMode) != resolution);
     return resolution;
+}
+
+const char* M12_AspectRatio_Label(int aspect) {
+    return g_aspectRatios[m12_clamp_index(aspect, M12_ASPECT_COUNT)];
+}
+
+const char* M12_Resolution_Label(int resolution) {
+    return g_resolutionSizes[m12_clamp_index(resolution, M12_RES_COUNT)].label;
 }
 
 int M12_Resolution_Dimensions(int resolution, int* outWidth, int* outHeight) {
@@ -860,8 +875,7 @@ static void m12_cycle_game_opt_with_mode(M12_GameOptions* opts, int row, int del
             break;
         case M12_GAME_OPT_ROW_ASPECT:
             opts->aspectRatio = M12_CycleAspect(opts->aspectRatio, delta,
-                gameSlot == M12_GAME_SELECT_THERON &&
-                opts->presentationModeIndex == M12_PRESENTATION_V22_MODERN);
+                M12_AllowsWideOutput(gameSlot, opts->presentationModeIndex));
             break;
         case M12_GAME_OPT_ROW_RESOLUTION:
             opts->resolution = M12_CycleResolution(opts->resolution, delta, gameSlot,
@@ -15841,6 +15855,7 @@ M12_LaunchIntent M12_StartupMenu_GetLaunchIntent(const M12_StartupMenuState* sta
     }
     intent.versionId = version ? version->versionId : NULL;
     intent.presentationMode = pmode;
+    intent.requestedPresentationMode = gate.requestedPresentationMode;
     intent.rendererBackend = M12_StartupMenu_GetRendererBackend(state);
     intent.rendererBackendAvailable = M12_StartupMenu_RendererBackendAvailable(intent.rendererBackend);
     intent.options = state->gameOptions[gi];
@@ -15888,7 +15903,7 @@ M12_LaunchIntent M12_StartupMenu_GetLaunchIntent(const M12_StartupMenuState* sta
         intent.options.resolution = M12_RES_640x400;
     }
     intent.options.resolution = M12_Resolution_ForGame(intent.options.resolution,
-        gi, pmode);
+        gi, gate.requestedPresentationMode);
     M12_Resolution_Dimensions(intent.options.resolution,
                               &intent.resolutionWidth,
                               &intent.resolutionHeight);

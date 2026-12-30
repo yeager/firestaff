@@ -722,6 +722,354 @@ static uint64_t lateral_mesh_hash(uint64_t hash,const Dm1ModernPrimitive *mesh,
     return hash;
 }
 
+/* The strict walk above withholds both bands whenever a side ray meets
+ * anything outside its reviewed list. FIRESTAFF_DM1_MODERN_SIDE_FILL=0
+ * keeps that behaviour for the source comparisons. The default draws the
+ * dungeon around the original viewport from the same map data instead.
+ * Wall and floor ornaments, projectiles and Things without a Modern model
+ * are left out of the bands. */
+static int lateral_fill_requested(void)
+{
+    const char *value=getenv("FIRESTAFF_DM1_MODERN_SIDE_FILL");
+    return !value || strcmp(value,"0");
+}
+
+enum { LATERAL_FILL_MESHES=48 };
+
+typedef struct LateralFill {
+    int count;
+    Dm1ModernPrimitive mesh[LATERAL_FILL_MESHES];
+    uint32_t seen[DM1_MODERN_GRID_SIZE]; /* One bit per x in each z row. */
+    uint32_t open[DM1_MODERN_GRID_SIZE]; /* Fake walls that are open now. */
+} LateralFill;
+
+/* The central mesh uses the same world camera. Reusing it in the bands
+ * continues a creature or item that crosses the viewport edge. Its writer
+ * mask only describes the central 224x136 page. */
+static void lateral_fill_add(LateralFill *fill,const Dm1ModernPrimitive *source)
+{
+    if(fill->count>=LATERAL_FILL_MESHES || !(source->width>0.0f) || !(source->height>0.0f) ||
+       !isfinite(source->x) || !isfinite(source->y) || !isfinite(source->z))return;
+    Dm1ModernPrimitive p=*source;
+    p.sprite=(Dm1ModernTexture){0};p.sourceVisibility=(Dm1ModernTexture){0};
+    p.sourceMummyExtrusion=p.sourceCreatureVolume=0;
+    p.hasPreviousCreaturePose=0;
+    p.previousX=p.x;p.previousY=p.y;p.previousZ=p.z;
+    fill->mesh[fill->count++]=p;
+}
+
+static float lateral_depth(const Dm1ModernCamera *camera,float fx,float fz,float x,float z)
+{
+    return (x-camera->x)*fx+(z-camera->z)*fz;
+}
+
+/* ReDMCSB GROUP.C F0145/F0147 supplies the cell and direction of each
+ * member. DUNVIEW.C F0115:5314-5379 selects its image. Size the model from
+ * the D1 image and stand it on the world floor, or at the height of its
+ * G0224 coordinate set if it levitates (MOVESENS.C F0264). */
+static void lateral_fill_group(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    const struct DungeonMapDesc_Compat *map,unsigned short thing,int x,int z,
+    float fx,float fz,float focal,LateralFill *fill)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    int index=THING_GET_INDEX(thing),mapIndex=view->world.party.mapIndex;
+    int party=view->world.party.direction&3;
+    unsigned cells,directions;
+    unsigned short attributes=0;
+    if(!things->groups || index>=things->groupCount)return;
+    int type=things->groups[index].creatureType,members=1+(things->groups[index].count&3);
+    if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
+          view->world.creatureAICount,view->world.partyMapIndex,mapIndex,index,&cells))
+        cells=things->groups[index].cells;
+    if(!dm1_v1_dungeon_get_group_directions_f0147_pc34(things,view->world.creatureAI,
+          view->world.creatureAICount,view->world.partyMapIndex,mapIndex,index,&directions))
+        directions=(things->groups[index].direction&3u)*0x55u;
+    if(!dm1_v1_dungeon_get_creature_attributes_f0144_pc34(things,thing,&attributes))attributes=0;
+    const struct CreatureAIState_Compat *active=NULL;
+    for(int i=0;i<view->world.creatureAICount && i<GAMEWORLD_CREATURE_AI_CAPACITY;i++)
+        if(view->world.creatureAI[i].reserved0==index &&
+           view->world.creatureAI[i].groupMapIndex==mapIndex)active=&view->world.creatureAI[i];
+    for(int i=0;i<members;i++){
+        int facing=(int)((directions>>(2*i))&3u),mirror=0;
+        int attacking=active && (active->aspect[i]&0x80);
+        unsigned short w,h;
+        unsigned graphic=M11_GameView_GetCreatureSpriteForView(type,0,facing,party,attacking,&mirror);
+        if(!graphic || !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h) ||
+           w<8 || w>224 || h<8 || h>136)continue;
+        float ox=0.0f,oz=0.0f;
+        if(cells!=0xffu){
+            unsigned cell=(cells>>(2*i))&3u;
+            ox=cell==1||cell==2?0.25f:-0.25f;
+            oz=cell<2?-0.25f:0.25f;
+            /* DEFS.H C1 half-square creatures fill two cells along
+             * their own heading. */
+            if((attributes&3u)==DM1_CREATURE_SIZE_HALF){
+                if(facing&1)ox=0.0f;
+                else oz=0.0f;
+            }
+        }
+        Dm1ModernPrimitive p={0};
+        p.kind=DM1_MODERN_CREATURE;p.materialId=6;
+        p.sourceCreatureMesh=1;p.sourceCreatureType=(uint8_t)type;
+        p.x=x+0.5f+ox;p.z=z+0.5f+oz;
+        if(lateral_depth(camera,fx,fz,p.x,p.z)<0.5f)continue;
+        p.width=w/focal;p.height=h/focal;
+        p.y=-0.5f+p.height*0.5f;
+        int zx,ground,base;
+        if(F0264_DM1_MOVE_IsLevitating_Compat(THING_TYPE_GROUP,attributes) &&
+           M11_GameView_GetC3200CreatureZonePoint(0,0,1,0,&zx,&ground) &&
+           M11_GameView_GetC3200CreatureZonePoint(M11_GameView_GetCreatureCoordinateSet(type),
+                                                  0,1,0,&zx,&base) && base<ground)
+            p.y+=fminf((ground-base)/focal,fmaxf(0.0f,0.98f-p.height));
+        int drawn=dm1_modern_creature_draw_facing(type,facing,party,0,(int)graphic,mirror);
+        p.sourceCreatureFacing=(uint8_t)(drawn>=0?drawn:facing);
+        p.creaturePhase=(float)(view->world.gameTick%4096u)*0.22f+(float)(thing&15u)*0.37f+(float)i;
+        p.creatureAttack=attacking?1.0f:0.0f;
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        draw.valid=1;draw.creatureType=type;draw.groupThing=thing;
+        draw.sourceMapIndex=mapIndex;draw.sourceMapX=x;draw.sourceMapY=z;
+        draw.graphicsId=(int)graphic;draw.mirrored=mirror;
+        draw.destinationW=draw.assetWidth=w;draw.destinationH=draw.assetHeight=h;
+        /* Pick the front, profile or rear form as the central pass does. */
+        if(type==5)p.sourceOituProfileMirror=(uint8_t)(mirror || graphic==602);
+        else if(type==2)p.sourceOituProfileMirror=(uint8_t)(((p.sourceCreatureFacing+4-party)&3)<2);
+        else if(type==3)p.creatureAttack=(float)dm1_modern_wizard_eye_pose(0,(int)graphic);
+        else if(type==DM1_CREATURE_WATER_ELEMENTAL || m11_dm1_pc34_front_only(type))
+            m11_dm1_pc34_front_pose(&p,&draw,party);
+        else if(type==DM1_CREATURE_PAIN_RAT)m11_dm1_pc34_pain_rat_pose(&p,&draw);
+        else if(type==14){
+            p.creatureAttack=(float)m11_dm1_pc34_vexirk_cast((int)graphic);
+            progressive_vexirk_palette(view,map,0,(int)graphic,&p);
+        }
+        else if(type==19)p.creatureAttack=(float)dm1_modern_materializer_cast((int)graphic);
+        else if(type==DM1_CREATURE_STONE_GOLEM)m11_dm1_pc34_golem_pose(&p,&draw,0.0f);
+        else if(type==DM1_CREATURE_SKELETON)m11_dm1_pc34_skeleton_pose(&p,&draw);
+        else if(type==DM1_CREATURE_MUMMY)m11_dm1_pc34_mummy_pose(&p,&draw);
+        else if(type==DM1_CREATURE_COUATL)m11_dm1_pc34_couatl_pose(&p,&draw);
+        else if(type==DM1_CREATURE_TROLIN)m11_dm1_pc34_trolin_pose(&p,&draw);
+        else if(type==DM1_CREATURE_ANIMATED_ARMOUR)m11_dm1_pc34_armour_pose(&p,&draw);
+        lateral_fill_add(fill,&p);
+    }
+}
+
+/* DUNVIEW.C F0115:4854-4933 draws every floor object with one front
+ * image, in the quarter of its own cell. */
+static void lateral_fill_item(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,int pile,float fx,float fz,float focal,LateralFill *fill)
+{
+    const struct DungeonThings_Compat *things=view->world.things;
+    Dm1ModernPrimitive p={0};
+    if(!lateral_floor_model(view,thing,focal,&p)){
+        unsigned type,subtype;
+        unsigned short w,h;
+        int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
+        if(raw<0)return;
+        unsigned graphic=dm1_item_sprite_index(THING_GET_TYPE(thing),raw);
+        if(!dm1_modern_item_identity(things,thing,graphic,&type,&subtype) ||
+           !dm1_modern_floor_item_import_checked(type,subtype) ||
+           !M11_AssetLoader_QuerySize(&view->assetLoader,graphic,&w,&h) ||
+           !w || !h || w>96 || h>64)return;
+        p=(Dm1ModernPrimitive){0};
+        p.kind=DM1_MODERN_ITEM;p.materialId=13;
+        p.sourceItemMesh=1;p.sourceItemType=(uint8_t)type;
+        p.sourceItemSubtype=(uint8_t)subtype;
+        p.sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
+        p.width=w/focal;p.height=h/focal;
+    }
+    unsigned cell=THING_GET_CELL(thing);
+    /* Keep the parts of a pile apart like the F0115 pile shifts. */
+    static const float shift[5][2]={{0,0},{0.06f,0.04f},{-0.06f,0.05f},{0.05f,-0.05f},{-0.05f,-0.04f}};
+    p.x=x+((cell==1||cell==2)?0.75f:0.25f)+shift[pile%5][0];
+    p.z=z+(cell<2?0.25f:0.75f)+shift[pile%5][1];
+    if(lateral_depth(camera,fx,fz,p.x,p.z)<0.5f)return;
+    p.y=-0.5f+p.height*0.5f;
+    lateral_fill_add(fill,&p);
+}
+
+/* A Thing in the central draw list is only covered when its model
+ * is among the central primitives. The source rectangles compress side
+ * lanes, so compare the distance along the view and allow a wide offset. */
+static int lateral_fill_covered(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
+    int creature,int type,int subtype,int x,int z,float fx,float fz)
+{
+    float dx=x+0.5f-camera->x,dz=z+0.5f-camera->z;
+    float depth=dx*fx+dz*fz,side=dz*fx-dx*fz;
+    for(int i=0;i<scene->primitiveCount && i<DM1_MODERN_PRIMITIVE_CAPACITY;i++){
+        const Dm1ModernPrimitive *p=&scene->primitives[i];
+        if(creature?(!p->sourceCreatureMesh || p->sourceCreatureType!=type):
+           (!p->sourceItemMesh || p->sourceItemType!=type || p->sourceItemSubtype!=subtype))continue;
+        float px=p->x-camera->x,pz=p->z-camera->z;
+        if(fabsf(px*fx+pz*fz-depth)<=0.6f && fabsf(pz*fx-px*fz-side)<=0.9f)return 1;
+    }
+    return 0;
+}
+
+/* Walk the visible squares of both bands on the source map. Things the
+ * central view already drew come from its own list, never from here. */
+static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,LateralFill *fill)
+{
+    memset(fill,0,sizeof(*fill));
+    const struct DungeonDatState_Compat *d=view->world.dungeon;
+    const struct DungeonThings_Compat *things=view->world.things;
+    int mapIndex=view->world.party.mapIndex;
+    if(!d || !d->loaded || !d->maps || !d->tiles || !things ||
+       mapIndex<0 || mapIndex>=d->header.mapCount)return 0;
+    const struct DungeonMapDesc_Compat *map=&d->maps[mapIndex];
+    const unsigned char *tiles=d->tiles[mapIndex].squareData;
+    if(!tiles || map->width<1 || map->height<1 || map->width>DM1_MODERN_GRID_SIZE ||
+       map->height>DM1_MODERN_GRID_SIZE || !isfinite(camera->x) || !isfinite(camera->z) ||
+       camera->x<0 || camera->z<0 || camera->x>=map->width || camera->z>=map->height ||
+       !isfinite(camera->yawRadians) || !isfinite(camera->fieldOfViewRadians) ||
+       camera->fieldOfViewRadians<=0.1f || camera->fieldOfViewRadians>=3.0f)return 0;
+    float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    for(int x=0;x<map->width;x++)for(int z=0;z<map->height;z++){
+        /* PC34 DUNGEON.C F0172:2651-2664. An open fake wall is a corridor. */
+        unsigned char square=tiles[x*map->height+z];
+        if((square&DUNGEON_SQUARE_MASK_TYPE)>>5==DUNGEON_ELEMENT_FAKEWALL &&
+           !DM1_V1_Viewport_SquareIsWallLikePc34Compat(square))fill->open[z]|=1u<<x;
+    }
+    for(int px=0;px<LATERAL_W;px++){
+        if(px>=LATERAL_CENTER_X && px<LATERAL_CENTER_X+320)continue;
+        float slope=((float)px+0.5f-LATERAL_VIEW_CENTER)/focal;
+        float dx=fx-fz*slope,dz=fz+fx*slope;
+        int x=(int)floorf(camera->x),z=(int)floorf(camera->z);
+        int sx=dx<0?-1:1,sz=dz<0?-1:1;
+        float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
+        float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
+        float edgeX=(sx>0?x+1.0f-camera->x:camera->x-x)*deltaX;
+        float edgeZ=(sz>0?z+1.0f-camera->z:camera->z-z)*deltaZ;
+        for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
+            if(x<0 || z<0 || x>=map->width || z>=map->height)break;
+            if(step && scene->solid[z][x] && !(fill->open[z]>>x&1u) &&
+               scene->sourceClass[z][x]!=4)break;
+            fill->seen[z]|=1u<<x;
+            if(edgeX<edgeZ){x+=sx;edgeX+=deltaX;}
+            else {z+=sz;edgeZ+=deltaZ;}
+        }
+    }
+    static uint8_t scratch[SOURCE_W*SOURCE_H*4];
+    unsigned short drawn[2*M11_DM1_CREATURE_DRAW_MAX];
+    unsigned drawnCount=0;
+    /* A list that belongs to another frame yields no receipts. */
+    for(unsigned n=0;n<M11_DM1_CREATURE_DRAW_MAX;n++){
+        M11_Dm1CreatureHostPresentationReceipt draw;
+        M11_Dm1FloorItemHostPresentationReceipt item;
+        unsigned w,h;
+        if(n<M11_GameView_GetDm1CreatureDrawCount() &&
+           M11_GameView_CopyDm1CreatureDrawProjectedRgba((M11_GameViewState *)view,n,&draw,
+               scratch,sizeof(scratch),&w,&h))drawn[drawnCount++]=draw.groupThing;
+        if(n<M11_GameView_GetDm1FloorItemDrawCount() &&
+           M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,n,&item,
+               scratch,sizeof(scratch),&w,&h))drawn[drawnCount++]=item.sourceThing;
+    }
+    for(int i=0;i<scene->primitiveCount && i<DM1_MODERN_PRIMITIVE_CAPACITY;i++){
+        const Dm1ModernPrimitive *p=&scene->primitives[i];
+        if((p->kind==DM1_MODERN_CREATURE && p->sourceCreatureMesh && p->materialId==6) ||
+           (p->kind==DM1_MODERN_ITEM && p->sourceItemMesh && p->materialId==13))
+            lateral_fill_add(fill,p);
+    }
+    /* Nearest squares first, so the bound only drops distant Things. */
+    int cx=(int)camera->x,cz=(int)camera->z;
+    for(int ring=0;ring<DM1_MODERN_GRID_SIZE;ring++)
+    for(int z=cz-ring;z<=cz+ring;z++)for(int x=cx-ring;x<=cx+ring;x++){
+        if((abs(x-cx)!=ring && abs(z-cz)!=ring) || x<0 || z<0 ||
+           x>=map->width || z>=map->height || !(fill->seen[z]>>x&1u))continue;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+        int pile[4]={0};
+        for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            int type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing),central=0;
+            for(unsigned n=0;n<drawnCount && !central;n++)central=drawn[n]==thing;
+            if(type==THING_TYPE_GROUP){
+                if(things->groups && index<things->groupCount &&
+                   !(central && lateral_fill_covered(scene,camera,1,
+                       things->groups[index].creatureType,0,x,z,fx,fz)))
+                    lateral_fill_group(view,camera,map,thing,x,z,fx,fz,focal,fill);
+            }else if(type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK){
+                int raw=dm1_v1_dungeon_get_object_subtype_pc34(things,thing);
+                if(!(central && lateral_fill_covered(scene,camera,0,type,raw,x,z,fx,fz)))
+                    lateral_fill_item(view,camera,thing,x,z,pile[THING_GET_CELL(thing)]++,
+                                      fx,fz,focal,fill);
+            }
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+    }
+    return 1;
+}
+
+static uint64_t lateral_fill_hash(uint64_t hash,const Dm1ModernScene *scene,const LateralFill *fill)
+{
+    hash=lateral_hash(hash,&fill->count,sizeof(fill->count));
+    hash=lateral_hash(hash,fill->open,sizeof(fill->open));
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(scene->sourceClass[z][x]==4){
+            uint8_t door[4]={(uint8_t)x,(uint8_t)z,scene->sourceDoor[z][x].present,
+                             scene->sourceDoor[z][x].rawSquare};
+            hash=lateral_hash(hash,door,sizeof(door));
+        }
+#define MESH_FIELD(field) hash=lateral_hash(hash,&p->field,sizeof(p->field))
+    for(int i=0;i<fill->count;i++){
+        const Dm1ModernPrimitive *p=&fill->mesh[i];
+        MESH_FIELD(kind);MESH_FIELD(x);MESH_FIELD(y);MESH_FIELD(z);
+        MESH_FIELD(width);MESH_FIELD(height);MESH_FIELD(sourceCreatureType);
+        MESH_FIELD(sourceCreatureFacing);MESH_FIELD(sourceOituProfileMirror);
+        MESH_FIELD(creaturePhase);MESH_FIELD(creatureAttack);
+        MESH_FIELD(sourceCouatlForm);MESH_FIELD(sourceTrolinForm);
+        MESH_FIELD(sourceArmourForm);MESH_FIELD(sourceSkeletonForm);
+        MESH_FIELD(sourceGolemForm);MESH_FIELD(sourceMaterializerForm);
+        MESH_FIELD(sourceVexirkPaletteValid);MESH_FIELD(sourceVexirkRobeRgb6);
+        MESH_FIELD(sourceItemType);MESH_FIELD(sourceItemSubtype);
+        MESH_FIELD(sourceItemFacing);MESH_FIELD(sourceItemMirror);
+        MESH_FIELD(sourceItemDisplayTilt);MESH_FIELD(sourceItemGreavesFloor);
+        MESH_FIELD(sourceItemNeutralLoss);
+    }
+#undef MESH_FIELD
+    return hash;
+}
+
+/* The central ceiling takes its light from the source picture (G79 through
+ * ReDMCSB DUNVIEW.C F0098), which has no pixels in the bands. Carry the mean
+ * light of its near rows over, so both ceilings are equally bright. */
+static float lateral_fill_ceiling(const Dm1ModernScene *scene)
+{
+    const uint8_t *owner=scene->sourceSurfaceOwner;
+    const uint8_t *luma=scene->sourceSurfaceLuminance?scene->sourceSurfaceLuminance:
+        scene->sourcePlaneLuminance;
+    float reference=dm1_modern_ceiling_reference(scene),sum=0.0f;
+    int stride=scene->sourceSurfaceOwnerStride,count=0;
+    if(!scene->sourceCeilingLight || !owner || !luma || stride<SOURCE_W ||
+       !(reference>0.0f))return scene->sourceCeilingBounce;
+    for(int y=0;y<16;y++)for(int x=0;x<SOURCE_W;x++)if(owner[y*stride+x]==3){
+        sum+=scene->srgbToLinear[luma[y*stride+x]];
+        count++;
+    }
+    if(!count)return scene->sourceCeilingBounce;
+    /* The scene is tone mapped afterwards. Undo that curve first, as the
+     * central ceiling does in dm1_modern_gl.c. */
+    float y=sum/(float)count,a=2.51f-2.43f*y,b=0.03f-0.59f*y;
+    return (-b+sqrtf(b*b+4.0f*a*0.14f*y))/(2.0f*a)/reference;
+}
+
+/* dm1_modern_scene_prepare_lateral drops the central door art together
+ * with its screen masks. The state and orientation are map data and keep
+ * a door seen from the side open to view (DUNGEON.C F0172:2698-2703). */
+static void lateral_fill_terrain(const Dm1ModernScene *scene,const LateralFill *fill,
+    Dm1ModernScene *workspace)
+{
+    workspace->lateralWorld=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+        if(scene->sourceClass[z][x]==4){
+            workspace->sourceDoor[z][x].present=scene->sourceDoor[z][x].present;
+            workspace->sourceDoor[z][x].rawSquare=scene->sourceDoor[z][x].rawSquare;
+        }
+        if(fill->open[z]>>x&1u){
+            workspace->solid[z][x]=0;
+            workspace->sourceClass[z][x]=1;
+        }
+    }
+}
+
 /* A negative result means the source view itself is unsupported. Never
  * hide a rejected side ray by sampling it again at lower resolution. */
 static int lateral_queue_at(const M11_GameViewState *view,
@@ -739,7 +1087,10 @@ static int lateral_queue_at(const M11_GameViewState *view,
     static int valid;
     Dm1ModernCamera side;
     Dm1ModernPrimitive mesh[2]={0};
-    if(!lateral_source_visible_at(view,camera,scale,mesh,scene,drawable))return -1;
+    static LateralFill fill;
+    int filled=lateral_fill_requested();
+    if(filled?!lateral_fill_collect(view,scene,camera,&fill):
+       !lateral_source_visible_at(view,camera,scale,mesh,scene,drawable))return -1;
     uint64_t hash=UINT64_C(1469598103934665603);
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
@@ -761,6 +1112,13 @@ static int lateral_queue_at(const M11_GameViewState *view,
     int meshCount;
     uint64_t base=hash;
     hash=lateral_mesh_hash(base,mesh,&meshCount);
+    float ceiling=0.0f;
+    if(filled){
+        meshCount=fill.count;
+        ceiling=lateral_fill_ceiling(scene);
+        hash=lateral_fill_hash(hash,scene,&fill);
+        hash=lateral_hash(hash,&ceiling,sizeof(ceiling));
+    }
     int linearOutput=M11_Render_Dm1HDRAvailable();
     int adaptive=!linearOutput && scale>DM1_LATERAL_CPU_MAX_SCALE && gpuRequested &&
         dm1_modern_source_feature_requested(view->presentationMode,
@@ -775,8 +1133,8 @@ static int lateral_queue_at(const M11_GameViewState *view,
              * Thing or an unsupported tile through a narrow opening. */
             Dm1ModernPrimitive reduced[2]={0};
             int count;
-            if(!lateral_source_visible_at(view,camera,target,reduced,scene,drawable) ||
-               lateral_mesh_hash(base,reduced,&count)!=hash || count!=meshCount)return -1;
+            if(!filled && (!lateral_source_visible_at(view,camera,target,reduced,scene,drawable) ||
+               lateral_mesh_hash(base,reduced,&count)!=hash || count!=meshCount))return -1;
             scale=target;
         }
     }else timing=(Dm1ModernLateralScale){0};
@@ -808,14 +1166,28 @@ static int lateral_queue_at(const M11_GameViewState *view,
         Dm1ModernCamera wide;
         if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
             LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return -1;
+        const Dm1ModernPrimitive *meshes=filled?fill.mesh:mesh;
+        if(filled){
+            lateral_fill_terrain(scene,&fill,&workspace);
+            workspace.sourceCeilingBounce=ceiling;
+            /* The central owner page gives G79 pixels material 7. */
+            if(scene->sourceCeilingLight)workspace.ceilingMaterialId=7;
+        }
         for(int i=0;i<meshCount;i++)
-            if(!dm1_modern_scene_add_primitive(&workspace,&mesh[i]))return -1;
+            if(!dm1_modern_scene_add_primitive(&workspace,&meshes[i]))return -1;
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
         Uint64 start=adaptive?SDL_GetTicksNS():0;
         int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,
                                                           rgba,exposure,linear);
+        if(gpuRequested && !gpu && filled && meshCount){
+            /* Prefer bare terrain to an empty band if a model fails. */
+            workspace.primitiveCount=0;
+            gpu=dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,
+                                           rgba,exposure,linear);
+            if(!gpu)workspace.primitiveCount=meshCount;
+        }
         if(gpu && adaptive)
             dm1_modern_lateral_record(&timing,(SDL_GetTicksNS()-start)*1e-6);
         if(!gpu){
@@ -833,10 +1205,15 @@ static int lateral_queue_at(const M11_GameViewState *view,
             /* Tonemapping also visits the unused center. Initialize its HDR
              * samples before rendering only the side columns. */
             memset(hdr,0,pixels*3u*sizeof(float));
-            int rendered=meshCount?
+            int rendered=filled?
+                dm1_modern_scene_render(&workspace,&wide,&frame):meshCount?
                 dm1_modern_scene_render(&workspace,&wide,&frame):
                 dm1_modern_scene_render_lateral_at(scene,&side,&frame,
                     LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace);
+            if(!rendered && filled && meshCount){
+                workspace.primitiveCount=0;
+                rendered=dm1_modern_scene_render(&workspace,&wide,&frame);
+            }
             if(!rendered ||
                !dm1_modern_tonemap_rgba8(&frame,rgba,width*4,exposure))return 0;
             cpuRgb=frame.hdrRgb;

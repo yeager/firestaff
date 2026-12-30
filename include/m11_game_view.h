@@ -879,6 +879,9 @@ typedef struct M11_GameViewState {
     char bootAssetMd5[M11_BOOT_RECEIPT_MD5_CAPACITY];
     M11_GameSourceKind sourceKind;
     int presentationMode;
+    /* Modern was chosen, but this edition has no Modern scene renderer and
+     * presents its original frame enlarged (V2.1). DM2 and most CSB sets. */
+    int modernPresentationFallback;
     DM1_V22_RealArtRuntimeGate_PC34 dm1ModernRealArtGate;
     int presentationWidth;
     int presentationHeight;
@@ -2358,6 +2361,9 @@ typedef struct M11_GameViewState {
     unsigned short dm1Pc34F0446ChaosThing; /* F0446 retains the GROUP handle. */
     M11_Pc34MovementBar dm1Pc34MovementBar[CHAMPION_MAX_PARTY];
 } M11_GameViewState;
+
+/* Modern is the player's chosen mode, also when it runs as the fallback. */
+int M11_GameView_ModernChosen(const M11_GameViewState *state);
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for
  * a fresh source driver character. Both queries are source-state read only. */

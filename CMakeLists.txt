@@ -16394,6 +16394,17 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen"
         LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
 
+    # Both 32:9 bands around the original Modern canvas on every PC34 map.
+    add_executable(test_m11_dm1_modern_side_fill_real
+        tests/test_m11_dm1_modern_side_fill_real.c)
+    target_link_libraries(test_m11_dm1_modern_side_fill_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_modern_side_fill_real
+        COMMAND test_m11_dm1_modern_side_fill_real)
+    set_tests_properties(m11_dm1_modern_side_fill_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 240
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+
     add_executable(test_m11_dm1_pc34_projectile_impact_real
         tests/test_m11_dm1_pc34_projectile_impact_real.c)
     target_link_libraries(test_m11_dm1_pc34_projectile_impact_real PRIVATE firestaff_m11)
@@ -84055,6 +84066,16 @@ if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl AND
     set_tests_properties(m11_dm1_modern_progressive_gpu_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 240 RESOURCE_LOCK "dm1_modern_gl"
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;FIRESTAFF_PROGRESSIVE_TEST_GPU=1;FIRESTAFF_DM1_MODERN_GPU=1"
+        LABELS "dm1;dos;pc34;real-media;modern;gpu;render;skip-safe")
+    target_link_libraries(test_m11_dm1_modern_side_fill_real PRIVATE
+        firestaff_dm1_modern_gl SDL3::SDL3)
+    target_compile_definitions(test_m11_dm1_modern_side_fill_real PRIVATE
+        FIRESTAFF_PROGRESSIVE_GL_TEST=1)
+    add_test(NAME m11_dm1_modern_side_fill_gpu_real
+        COMMAND test_m11_dm1_modern_side_fill_real)
+    set_tests_properties(m11_dm1_modern_side_fill_gpu_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 240 RESOURCE_LOCK "dm1_modern_gl"
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_MODERN_GPU=1"
         LABELS "dm1;dos;pc34;real-media;modern;gpu;render;skip-safe")
 endif()
 

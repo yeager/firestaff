@@ -32,6 +32,12 @@ with source only. Nothing was compared with the original executable.
 - Actuators: percentage relay, item generator, creature direction, ladder
   text pair, single-start tick generator, and The End.
 
+## Undistorted Modern output at 4K, 21:9 and 32:9
+
+DM2 Modern keeps the original 8:5 proportions at every selected size, from
+the title page to the game screen. It has no side views because DM2 has no
+Modern scene renderer yet.
+
 ## Experimental world-space DM2 doors
 
 The opt-in `FIRESTAFF_DM2_V2_GPU_WORLD_DOORS=1` path binds complete

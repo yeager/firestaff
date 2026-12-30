@@ -70,14 +70,18 @@ static void check_layout(int vy)
     assert(!csb_v22_wide_hud_hit(&layout, 100, vy, &sx, &sy));
     assert(sx == -1 && sy == -1);
     assert(csb_v22_wide_hud_layout(3840, 1080, vy, &wide));
-    assert(wide.destination[2].x + wide.destination[2].width == 3840);
-    int last = vy == 33 ? 1727 : 3839;
+    /* The 1728-pixel HUD stays together, centred between the side views. */
+    assert(wide.destination[0].x == 1056 && wide.destination[1].x == 1056);
+    assert(wide.destination[2].x == 1056 + wide.destination[0].width);
+    assert(wide.destination[2].x + wide.destination[2].width == 2784);
+    int last = 2783;
     assert(csb_v22_wide_hud_hit(&wide, last, 1079, &sx, &sy));
     assert(sx == 319 && sy == 199);
-    if (vy == 33) assert(!csb_v22_wide_hud_hit(&wide, 3839, 1079, &sx, &sy));
+    assert(!csb_v22_wide_hud_hit(&wide, 3839, 1079, &sx, &sy));
+    assert(!csb_v22_wide_hud_hit(&wide, 1055, 0, &sx, &sy));
     assert(!csb_v22_wide_hud_hit(&wide, 2000, 500, &sx, &sy));
     assert(csb_v22_wide_hud_layout(3840, 2160, vy, &uhd));
-    assert(uhd.destination[2].x + uhd.destination[2].width == 3840);
+    assert(uhd.destination[2].x + uhd.destination[2].width == 3648);
     unchanged = layout;
     assert(!csb_v22_wide_hud_layout(3841, 1080, vy, &layout));
     assert(!memcmp(&layout, &unchanged, sizeof(layout)));
@@ -93,18 +97,19 @@ static void check_message_rows(void)
     assert(csb_v22_wide_hud_layout(720, 400, 33, &layout));
     for (int y = 338; y < 400; ++y) {
         for (int x = 0; x < 640; ++x) {
-            assert(csb_v22_wide_hud_hit(&layout, x, y, &sx, &sy));
+            assert(csb_v22_wide_hud_hit(&layout, x + 40, y, &sx, &sy));
             assert(sx == x / 2 && sy == y / 2);
         }
-        assert(!csb_v22_wide_hud_hit(&layout, 640, y, &sx, &sy));
+        assert(!csb_v22_wide_hud_hit(&layout, 39, y, &sx, &sy));
+        assert(!csb_v22_wide_hud_hit(&layout, 680, y, &sx, &sy));
     }
-    assert(csb_v22_wide_hud_hit(&layout, 719, 337, &sx, &sy));
+    assert(csb_v22_wide_hud_hit(&layout, 679, 337, &sx, &sy));
     assert(sx == 319 && sy == 168);
     assert(csb_v22_wide_hud_layout(720, 400, 31, &layout));
-    assert(csb_v22_wide_hud_hit(&layout, 447, 399, &sx, &sy));
+    assert(csb_v22_wide_hud_hit(&layout, 487, 399, &sx, &sy));
     assert(sx == 223 && sy == 199);
-    assert(!csb_v22_wide_hud_hit(&layout, 448, 399, &sx, &sy));
-    assert(csb_v22_wide_hud_hit(&layout, 528, 399, &sx, &sy));
+    assert(!csb_v22_wide_hud_hit(&layout, 680, 399, &sx, &sy));
+    assert(csb_v22_wide_hud_hit(&layout, 488, 399, &sx, &sy));
     assert(sx == 224 && sy == 199);
 }
 

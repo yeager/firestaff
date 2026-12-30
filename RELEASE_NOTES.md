@@ -9,6 +9,14 @@
 
 - In DM1 Modern, the resurrect and reincarnate choice is no longer hidden behind the dungeon wall.
 
+- Modern mode in Dungeon Master, Chaos Strikes Back and Dungeon Master II can now be set to 21:9 and 32:9 output, up to 7680×2160, as well as 4K. The original HUD keeps its layout and proportions, and the launcher shows the size you picked.
+
+- In DM1 Modern, the dungeon now continues on both sides of the original view at 21:9 and 32:9 wherever you stand. The sides used to go black in more than half of all positions.
+
+- In Chaos Strikes Back Modern (FM Towns edition), the original HUD now stays in one piece in the middle of a 21:9 or 32:9 screen. Its party strip and right column used to move out to the screen edges.
+
+- Dungeon Master II Modern, and Chaos Strikes Back editions without 3D, no longer stretch the picture and HUD on wide screens or at 4K.
+
 - The Ambient Sound setting now plays your own looping WAV files in every presentation except Original. Put `underground.wav`, `combat.wav` (DM1 only) or `quiet.wav` (while resting in DM1, CSB or DM2) in `~/.firestaff/ambient`. It is off by default, and Firestaff includes no ambient audio.
 
 - UI SCALE 150 and 200 now also enlarge Firestaff's own in-game text, such as the F10 panel, timer and return dialogs, notices, FPS counter and achievement messages. Original mode and the original games' own text are unchanged.

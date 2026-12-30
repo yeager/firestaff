@@ -1,10 +1,12 @@
 #include "render_sdl_m11.h"
+#include "dm1_modern_lateral_layout.h"
 #include "touch_click_zone_matrix_pc34_compat.h"
 
 #include <SDL3/SDL.h>
 #include "../src/engine/m11_dm1_hdr_display.h"
 #include "../src/engine/m11_dm1_pq_gpu.h"
 #include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -119,6 +121,23 @@ static void check_modern_ultrawide_policy(void)
     CHECK(M11_Render_MapPointToDrawableFramebuffer(
         1055, 0, 3840, 1080, 7680, 2160, 1280, 800,
         scale, integer, aspect, &fx, &fy) == 0);
+    /* 21:9 keeps the HUD proportions too. The side views fill the rest. */
+    M11_Render_ResolvePresentationPolicy(1, M11_DISPLAY_ASPECT_21_9,
+        M11_SCALE_2X, 1, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_CONTENT && scale == M11_SCALE_FIT && integer == 0);
+    M11_Render_ResolvePresentationPolicy(0, M11_DISPLAY_ASPECT_21_9,
+        M11_SCALE_2X, 1, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_21_9 && scale == M11_SCALE_2X && integer == 1);
+    {
+        Dm1LateralLayout side;
+        /* A 32:9 drawable with 21:9 selected stops at 2520 pixels. */
+        CHECK(dm1_modern_lateral_layout_ratio(3840, 1080, 1056, 0, 1728, 1080,
+            712 * 6, 1200, 196 * 6, 516 * 6, 21, 9, &side));
+        CHECK(fabsf(side.destination[0].x - 660.0f) < 1.0f);
+        CHECK(fabsf(side.destination[1].x + side.destination[1].w - 3180.0f) < 1.0f);
+        CHECK(!dm1_modern_lateral_layout_ratio(3840, 1080, 1056, 0, 1728, 1080,
+            712 * 6, 1200, 196 * 6, 516 * 6, 33, 9, &side));
+    }
     /* Original mode and other user selections retain their existing policy. */
     M11_Render_ResolvePresentationPolicy(0, M11_DISPLAY_ASPECT_32_9,
         M11_SCALE_2X, 1, &aspect, &scale, &integer);

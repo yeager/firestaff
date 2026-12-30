@@ -30,6 +30,14 @@ candidate, party and inventory pages pass at 1280x800 and 3840x2160 with
 software OpenGL. The inventory check sets the F0435 resume state itself.
 Framed pages map the pointer from their actual canvas size.
 
+## Original HUD layout on ultrawide Modern displays
+
+The CSB Modern HUD keeps its original 320×200 arrangement in the middle of
+21:9 and 32:9 outputs. The party strip and right column no longer move to
+the screen edges, and the world continues on both sides. Editions without
+the 3D renderer show an undistorted, centred frame. See
+[wide composition](docs/CSB_MODERN_WIDE_COMPOSITION.md).
+
 ## CSB Modern C24 attack tongue shading
 
 The existing F31E Tsugaru frame 5 and Modern pose 3 in the private

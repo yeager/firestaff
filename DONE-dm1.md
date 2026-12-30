@@ -357,6 +357,14 @@ side bands. Original PC34 map 1 tests cover independent facing, movement,
 wall and member occlusion, stale owners and the unchanged centre.
 See [side-band coverage](docs/dm1/DM1_MODERN_ULTRAWIDE.md#standing-screamers-in-the-side-bands).
 
+## Side views at every DM1 position
+
+The 21:9 and 32:9 side bands no longer go black when a door, item,
+creature, pit or stairs comes into view. They show terrain and every Thing
+with a Modern model around the unchanged original canvas. The strict walk
+remains available for source comparisons. See
+[side views](docs/dm1/DM1_MODERN_ULTRAWIDE.md#side-views).
+
 ## Launcher resolution choices for 32:9 displays
 
 The per-game selector now includes 3840×1080, 5120×1440 and 7680×2160.

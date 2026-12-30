@@ -119,21 +119,22 @@ int main(int argc, char **argv)
         CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
         CHECK(state->hud_viewport_y==31);
     }
+    const size_t hud_at=(size_t)hud.destination[0].x*4u;
     /* A changed index and then a palette-only change must both invalidate
      * the cached page, including its deferred capture. */
     indices[0]=1;
     CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
     CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4));
-    CHECK(captured[0]==(uint8_t)((palette[1][0]<<2)|(palette[1][0]>>4)));
+    CHECK(captured[hud_at]==(uint8_t)((palette[1][0]<<2)|(palette[1][0]>>4)));
     palette[1][0]=42;
     CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
-    CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4) && captured[0]==170);
+    CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4) && captured[hud_at]==170);
     SDL_DestroySurface(converted);
     SDL_DestroySurface(surface);
     converted=NULL;
     surface=SDL_RenderReadPixels(renderer,NULL);
     CHECK(surface && (converted=SDL_ConvertSurface(surface,SDL_PIXELFORMAT_RGBA32)) &&
-          ((uint8_t *)converted->pixels)[0]==170);
+          ((uint8_t *)converted->pixels)[hud_at]==170);
     {
         /* An enlarged page: GPU output, capture and the CPU compositor
          * show the same pixels, and the source page can return. */
@@ -181,7 +182,7 @@ int main(int argc, char **argv)
         CHECK(!csb_v22_wide_sdl_compose_page(state,renderer,texture,&hud,indices,palette,
                                              &page,capture,&world));
         CHECK(csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));
-        CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4) && captured[0]==170);
+        CHECK(csb_v22_wide_sdl_capture(state,captured,bytes,width*4) && captured[hud_at]==170);
     }
     palette[1][0]=64;
     CHECK(!csb_v22_wide_sdl_compose(state,renderer,texture,&hud,indices,palette,capture,&world));

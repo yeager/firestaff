@@ -25,24 +25,26 @@ static int check_capture(int width, int height, int viewport_y,
     const uint8_t *pixels=M11_Render_GetPresentedRGBA(&w,&h);
     uint8_t first[3]={0};
     if (!pixels || w!=width || h!=height) return 0;
-    for (int y=0;y<height;++y) for (int x=0;x<width;++x) {
-        int sx,sy;
-        const uint8_t *p=pixels+((size_t)y*width+x)*4u;
-        if (x>=width-right && (viewport_y==31 || y<bottom)) {
-            sx=224+(int)((int64_t)(x-(width-right))*96/right);
+    /* The complete HUD keeps its 320x200 arrangement in the middle. */
+    int origin=(width-left-right)/2;
+    for (int y=0;y<height;++y) for (int column=0;column<width;++column) {
+        int sx,sy,x=column-origin,inside=x>=0 && x<left+right;
+        const uint8_t *p=pixels+((size_t)y*width+column)*4u;
+        if (inside && x>=left && (viewport_y==31 || y<bottom)) {
+            sx=224+(int)((int64_t)(x-left)*96/right);
             sy=(int)((int64_t)y*(viewport_y==33 ? viewport_y+136 : 200) /
                      (viewport_y==33 ? bottom : height));
-        } else if (x<left && y<top) {
+        } else if (inside && x<left && y<top) {
             sx=(int)((int64_t)x*224/left);
             sy=(int)((int64_t)y*viewport_y/top);
-        } else if (y>=bottom && x<(viewport_y==33 ? left+right : left)) {
+        } else if (inside && y>=bottom && x<(viewport_y==33 ? left+right : left)) {
             int sw=viewport_y==33 ? 320 : 224;
             int dw=viewport_y==33 ? left+right : left;
             sx=(int)((int64_t)x*sw/dw);
             sy=viewport_y+136+(int)((int64_t)(y-bottom)*(200-viewport_y-136)/(height-bottom));
         } else {
-            if (x>=left && x<width-right && y>=top && y<bottom &&
-                x%(width/64)==0 && y%(height/64)==0) {
+            if ((!inside || origin<width/64) && y>=top && y<bottom &&
+                column%(width/64)==0 && y%(height/64)==0) {
                 if (!samples) memcpy(first,p,3);
                 else if (memcmp(first,p,3)) ++varied;
                 ++samples;
@@ -54,7 +56,7 @@ static int check_capture(int width, int height, int viewport_y,
             uint8_t v=palette[index][c];
             if (p[c]!=(uint8_t)((v<<2)|(v>>4))) {
                 fprintf(stderr,"HUD mismatch at %d,%d channel %d: %u != %u\n",
-                        x,y,c,p[c],(unsigned)((v<<2)|(v>>4)));
+                        column,y,c,p[c],(unsigned)((v<<2)|(v>>4)));
                 return 0;
             }
         }
@@ -65,7 +67,7 @@ static int check_capture(int width, int height, int viewport_y,
     return samples>10 && varied>5 && M11_Render_GetPresentedRGBA(NULL,NULL)==pixels;
 }
 
-/* Sample only the world between the source HUD strips. */
+/* Sample only the world inside the source viewport. */
 static double world_brightness(int width, int height, int viewport_y)
 {
     int w=0,h=0,n=0;
@@ -74,7 +76,7 @@ static double world_brightness(int width, int height, int viewport_y)
     if (!pixels || w!=width || h!=height) return -1.0;
     int left=(224*height+100)/200, right=(96*height+100)/200;
     int top=(viewport_y*height+100)/200, bottom=((viewport_y+136)*height+100)/200;
-    for (int y=top;y<bottom;y+=4) for (int x=left;x<width-right;x+=4) {
+    for (int y=top;y<bottom;y+=4) for (int x=(width-left-right)/2;x<(width+left-right)/2;x+=4) {
         const uint8_t *p=pixels+((size_t)y*width+x)*4u;
         sum+=(unsigned)p[0]+p[1]+p[2];
         ++n;
@@ -160,7 +162,9 @@ int main(int argc, char **argv)
         d->map_random_floor_ornament_count[level]=0;
     }
     CHECK(M11_CsbV22Present_Draw(view,page));
-    CHECK(M11_CsbV22Wide_MapPointer(0,0,&x,&y)==1);
+    CHECK(M11_CsbV22Wide_MapPointer(352,0,&x,&y)==1 && x==0 && y==0);
+    CHECK(M11_CsbV22Wide_MapPointer(927,0,&x,&y)==1 && x==319 && y==0);
+    CHECK(M11_CsbV22Wide_MapPointer(0,0,&x,&y)==0);
     CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
     CHECK(M11_CsbV22Wide_MapPointer(300,180,&x,&y)==0);
     CHECK(M11_Render_GetPresentedRGBA(&w,&h) && w==1280 && h==360);

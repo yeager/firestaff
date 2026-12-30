@@ -196,6 +196,9 @@ typedef struct Dm1ModernScene {
     int sourceSmoothSurfaces;
     /* Stop rays at the grid edge when an open source boundary is reached. */
     int worldBoundaryWalls;
+    /* Side-band target that also draws every modelled Thing in view, not
+     * only the individually reviewed placements. Set by the 32:9 presenter. */
+    uint8_t lateralWorld;
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];
@@ -421,9 +424,20 @@ static inline int dm1_modern_lateral_mesh(const Dm1ModernScene *scene,
     const Dm1ModernPrimitive *p, int width, int height)
 {
     if(!scene->worldBoundaryWalls || scene->sourceSurfaceOwner ||
-       scene->primitiveCount<1 || scene->primitiveCount>2 ||
        height<200 || height>200*DM1_LATERAL_GPU_MAX_SCALE ||
        height%200 || width!=712*(height/200))return 0;
+    if(scene->lateralWorld){
+        /* Each mesh is independent here. Screen-space masks belong to the
+         * central viewport and must already have been removed. */
+        if(p->sourceMummyExtrusion || p->sourceCreatureVolume ||
+           p->sprite.rgba8 || p->sourceVisibility.rgba8)return 0;
+        if(p->kind==DM1_MODERN_ITEM)
+            return p->materialId==13 && p->sourceItemMesh &&
+                !p->sourceCreatureMesh && p->sourceItemFacing<=3;
+        return p->kind==DM1_MODERN_CREATURE && p->materialId==6 &&
+            p->sourceCreatureMesh && !p->sourceItemMesh && p->sourceCreatureFacing<=3;
+    }
+    if(scene->primitiveCount<1 || scene->primitiveCount>2)return 0;
     if(scene->primitiveCount==2){
         /* The reviewed Vexirk and Screamer pairs occupy the NE and
          * NW quarters of one square. Require matching creature types. */

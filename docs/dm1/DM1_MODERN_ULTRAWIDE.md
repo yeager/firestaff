@@ -1,5 +1,30 @@
 # Modern DM1 ultrawide presentation
 
+## Side views
+
+DM1 Modern fills the space beside the original canvas at 21:9 and 32:9.
+The canvas, its HUD and the pointer mapping stay as they are. The bands
+continue the central camera and show walls, floors, pits, stairs, doors,
+open fake walls, and every creature and floor item that has a Modern
+model. Creatures take their cell and direction from ReDMCSB F0145 and
+F0147, and their pose from the F0115 image selection. Levitating
+creatures use the height of their G0224 coordinate set.
+
+The bands leave out wall and floor ornaments, wall fittings, footprints,
+projectiles, teleporter fields and items without a Modern model. Their
+ceiling takes its brightness from the central picture. Their floor uses the
+world stone texture, so its joints do not line up with the central floor,
+whose relief comes from the original floor graphic. Doors
+show a closed wooden leaf at every partly open state. The source has no
+image beyond the 224-pixel viewport, so none of this can be compared with
+an original frame.
+
+`FIRESTAFF_DM1_MODERN_SIDE_FILL=0` restores the earlier strict walk. It
+draws the bands only when everything in them is on the reviewed list
+described below, and it remains the reference for the source comparisons.
+`test_m11_dm1_modern_side_fill_real` checks the filled bands on all maps.
+The sections below describe the strict walk.
+
 ## Coverage limits
 
 A bounded PC34 source census before invisible Hall record support checked four

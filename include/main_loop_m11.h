@@ -354,6 +354,12 @@ int M11_GameView_PresentationTarget(int presentationMode,
                                     int* outW,
                                     int* outH);
 
+/* The same target for a live view. Modern in DM1, CSB and DM2 keeps the
+   original 320x200 proportions: it gets the largest 8:5 surface inside the
+   selected resolution. Every other mode and game uses the full selection. */
+int M11_GameView_PresentationTargetForView(const struct M11_GameViewState *view,
+                                           int *outW, int *outH);
+
 /* Source-locked entrance wait policy: interactive builds must not auto-enter
    after launcher handoff; only headless/autotest runs may use a timeout. */
 int M11_Entrance_ShouldAutoEnterForTimeout(int allowHeadlessTimeout,

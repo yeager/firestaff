@@ -185,7 +185,10 @@ int main(int argc, char **argv)
                                   produce_world,capture_world,&capture) || capture.calls ||
             csb_v22_wide_present_route_window(compositor,W,H,W/2,H/2,&hit)!=
                 CSB_V22_POINTER_WORLD ||
-            csb_v22_wide_present_route_window(compositor,W,H,0,0,&hit)!=
+            hud.destination[0].x<=0 ||
+            csb_v22_wide_present_route_window(compositor,W,H,hud.destination[0].x,0,&hit)!=
+                CSB_V22_POINTER_HUD ||
+            csb_v22_wide_present_route_window(compositor,W,H,0,0,&hit)==
                 CSB_V22_POINTER_HUD) FAIL();
         texture=compositor->compositor.world_name;
         if (!texture || !glIsTexture(texture)) FAIL();

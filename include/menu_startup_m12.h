@@ -404,6 +404,9 @@ typedef struct {
     int theronLaterRouteCandidateBound;
     Theron_V1Track02LaterRouteCandidateCampaignIndex theronLaterRouteCandidateIndex;
     int theronLaterRouteCandidateIndexBound;
+    /* The mode the player chose. It stays V2.2 Modern when presentationMode
+     * falls back to V2.1 because the edition has no Modern scene renderer. */
+    int requestedPresentationMode;
 } M12_LaunchIntent;
 
 typedef struct {
@@ -903,7 +906,11 @@ int M12_PresentationMode_AllowsResolutionChoice(int presentationMode);
 int M12_Resolution_Dimensions(int resolution, int* outWidth, int* outHeight);
 int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode);
 int M12_CycleResolution(int resolution, int delta, int gameSlot, int presentationMode);
-int M12_CycleAspect(int aspect, int delta, int allowTheronWide);
+int M12_CycleAspect(int aspect, int delta, int allowWide);
+/* True when the game's Modern mode accepts 21:9, 32:9 and DCI 4K targets. */
+int M12_AllowsWideOutput(int gameSlot, int presentationMode);
+const char* M12_AspectRatio_Label(int aspect);
+const char* M12_Resolution_Label(int resolution);
 int M12_StartupMenu_GetRendererBackend(const M12_StartupMenuState* state);
 const char* M12_StartupMenu_GetRendererBackendLabel(const M12_StartupMenuState* state);
 const char* M12_StartupMenu_GetRendererBackendStatusLabel(const M12_StartupMenuState* state);

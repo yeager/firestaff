@@ -806,7 +806,8 @@ void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
 {
     /* Fit the authored canvas without stretching the HUD. The separate
      * Modern side pass fills the available width when it can be verified. */
-    if (modern && selectedAspect == M11_DISPLAY_ASPECT_32_9) {
+    if (modern && (selectedAspect == M11_DISPLAY_ASPECT_32_9 ||
+                   selectedAspect == M11_DISPLAY_ASPECT_21_9)) {
         selectedAspect = M11_DISPLAY_ASPECT_CONTENT;
         selectedScale = M11_SCALE_FIT;
         integerScaling = 0;
@@ -2275,7 +2276,8 @@ int M11_Render_Dm1LateralRequested(void)
 {
     int ww,wh,dw,dh;
     if (!g_state.initialised || !g_state.dm1_modern_canvas_fit ||
-        g_state.displayAspectMode != M11_DISPLAY_ASPECT_32_9 ||
+        (g_state.displayAspectMode != M11_DISPLAY_ASPECT_32_9 &&
+         g_state.displayAspectMode != M11_DISPLAY_ASPECT_21_9) ||
         g_state.presentationFillWindow || g_state.presentationFitWindow ||
         !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
     return dm1_modern_lateral_drawable(dw,dh);
@@ -2458,8 +2460,9 @@ static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH,
     if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
         (t->dw && (dw!=t->dw || dh!=t->dh || centerX!=t->x || centerY!=t->y ||
                    centerW!=t->w || centerH!=t->h)) ||
-        !dm1_modern_lateral_layout(dw,dh,centerX,centerY,centerW,centerH,
-            g_state.dm1LateralW,g_state.dm1LateralH,left,right,&layout)) return 1;
+        !dm1_modern_lateral_layout_ratio(dw,dh,centerX,centerY,centerW,centerH,
+            g_state.dm1LateralW,g_state.dm1LateralH,left,right,
+            g_state.displayAspectMode == M11_DISPLAY_ASPECT_21_9 ? 21 : 32,9,&layout)) return 1;
     for (int i=0;i<2;i++) {
         Dm1LateralRect s=layout.source[i],d=layout.destination[i];
         src=(SDL_FRect){s.x,s.y,s.w,s.h};
@@ -3490,8 +3493,9 @@ static int m11_present_pq(SDL_Rect rect,int w,int h)
             !M11_Render_Dm1LateralRequested() ||
             (t->dw && (dw!=t->dw || dh!=t->dh || rect.x!=t->x || rect.y!=t->y ||
                        rect.w!=t->w || rect.h!=t->h)) ||
-            !dm1_modern_lateral_layout(dw,dh,rect.x,rect.y,rect.w,rect.h,side->width,
-                side->height,left,left+g_state.dm1LateralCenterW,&layout)) return 0;
+            !dm1_modern_lateral_layout_ratio(dw,dh,rect.x,rect.y,rect.w,rect.h,side->width,
+                side->height,left,left+g_state.dm1LateralCenterW,
+                g_state.displayAspectMode == M11_DISPLAY_ASPECT_21_9 ? 21 : 32,9,&layout)) return 0;
     }
     float white=m11_pq_white(SDL_GetWindowProperties(g_state.window));
     if (!white) return 0;

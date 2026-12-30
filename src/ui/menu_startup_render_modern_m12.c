@@ -2519,8 +2519,6 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
     draw_panel(c, panelX, panelY, panelW, panelH,
                rgb(14, 16, 36), COLOR_PANEL_EDGE(), 18);
 
-    static const char* aspects[] = {"ORIGINAL", "4:3", "16:9", "16:10", "32:9"};
-    static const char* res[] = {"320X200", "640X400", "800X600", "1024X768", "1280X960"};
     static const char* speeds[] = {"SLOWER", "NORMAL", "FASTER"};
     static const char* renderer[] = {"AUTO", "SOFTWARE", "SDL", "OPENGL", "VULKAN"};
     static const char* windows[] = {"WINDOWED", "MAXIMIZED", "FULLSCREEN"};
@@ -2546,12 +2544,6 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
     int speedIdx = opts->gameSpeed;
     if (speedIdx < 0) speedIdx = 0;
     if (speedIdx > 2) speedIdx = 2;
-    int aspIdx = opts->aspectRatio;
-    if (aspIdx < 0) aspIdx = 0;
-    if (aspIdx > 4) aspIdx = 4;
-    int resIdx = opts->resolution;
-    if (resIdx < 0) resIdx = 0;
-    if (resIdx > 4) resIdx = 4;
     int rendererIdx = state->settings.rendererBackendIndex;
     if (rendererIdx < 0) rendererIdx = 0;
     if (rendererIdx > 4) rendererIdx = 4;
@@ -2627,9 +2619,9 @@ static void draw_game_options_view(M12_ModernCanvas* c, const M12_StartupMenuSta
                        state->settings.quickResumeEnabled ? "ON" : "OFF", 0, 0);
 
         y0 += tileH + tileGap;
-        draw_info_tile(c, state, x0 + 0 * (tileW + tileGap), y0, tileW, tileH, "ASPECT", aspects[aspIdx],
+        draw_info_tile(c, state, x0 + 0 * (tileW + tileGap), y0, tileW, tileH, "ASPECT", M12_AspectRatio_Label(opts->aspectRatio),
                        sel == M12_GAME_OPT_ROW_ASPECT, isV1);
-        draw_info_tile(c, state, x0 + 1 * (tileW + tileGap), y0, tileW, tileH, "RESOLUTION", res[resIdx],
+        draw_info_tile(c, state, x0 + 1 * (tileW + tileGap), y0, tileW, tileH, "RESOLUTION", M12_Resolution_Label(opts->resolution),
                        sel == M12_GAME_OPT_ROW_RESOLUTION, isV1);
         draw_info_tile(c, state, x0 + 2 * (tileW + tileGap), y0, tileW, tileH, "RENDERER", renderer[rendererIdx],
                        0, 0);
