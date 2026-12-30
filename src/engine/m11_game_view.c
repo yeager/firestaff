@@ -21482,6 +21482,11 @@ static int m11_csb_complete_door_runtime_handoff(M11_GameViewState *state)
             return 0;
         }
         m11_sync_csb_state_from_boot_profile(state, profile);
+        /* F0435 takes G0526 from DUNGEON.DAT's header (C12). MINI.DAT's C13
+         * belongs to the saved adventure and picks the wrong F0743 music. */
+        state->csbFmtownsGameDungeonId = CSB_FMTOWNS_DUNGEON_ID_PRISON;
+        state->csbFmtownsGameMusicSelectedTrack = -1;
+        state->csbFmtownsGameMusicPending = 0;
     }
     session = (CSB_V1_StartupRuntimeAssetSession_PC34 *)
         state->csbStartupRuntimeAssetSession;
@@ -22847,13 +22852,13 @@ static int m11_csb_fmtowns_utility_draw_portrait_pixel(
         source_y >= (int)CSB_FMTOWNS_PORTRAIT_HEIGHT) return 0;
     champion = state->csbFmtownsUtilitySelectedChampion;
     if (champion >= state->csbFmtownsUtilityParty.ChampionCount ||
-        !csb_v1_fmtowns_portrait_decode_planar(
+        !csb_v1_fmtowns_portrait_decode_packed(
             state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, chunky, sizeof(chunky))) {
         return 0;
     }
     /* ReDMCSB CEDT006.C F7037/F7044: retain one source-format undo copy,
-     * change the selected indexed pixel, then return through F7252. */
+     * change the selected indexed pixel, then store it back packed. */
     if (update_undo) {
         memcpy(state->csbFmtownsUtilityUndoPortrait,
                state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
@@ -22867,7 +22872,7 @@ static int m11_csb_fmtowns_utility_draw_portrait_pixel(
         if (!csb_v1_fmtowns_utility_palette_color(color, &color)) return 0;
         chunky[(size_t)source_y * CSB_FMTOWNS_PORTRAIT_WIDTH + source_x] = color;
     }
-    if (!csb_v1_fmtowns_portrait_encode_planar(
+    if (!csb_v1_fmtowns_portrait_encode_packed(
             chunky, sizeof(chunky),
             state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES)) return 0;
@@ -22898,7 +22903,7 @@ static int m11_csb_fmtowns_utility_flood_fill_portrait(
         source_y < 0 || source_y >= 29) return 0;
     champion = state->csbFmtownsUtilitySelectedChampion;
     if (champion >= state->csbFmtownsUtilityParty.ChampionCount ||
-        !csb_v1_fmtowns_portrait_decode_planar(
+        !csb_v1_fmtowns_portrait_decode_packed(
             state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, chunky, sizeof(chunky))) {
         return 0;
@@ -22947,7 +22952,7 @@ static int m11_csb_fmtowns_utility_flood_fill_portrait(
             stack_y[stack_count++] = ny[neighbor];
         }
     }
-    if (!csb_v1_fmtowns_portrait_encode_planar(
+    if (!csb_v1_fmtowns_portrait_encode_packed(
             chunky, sizeof(chunky),
             state->csbFmtownsUtilityPortraitReceipt.source_bytes[champion],
             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES)) return 0;

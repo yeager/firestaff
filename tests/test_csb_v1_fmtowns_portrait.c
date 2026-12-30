@@ -40,6 +40,34 @@ static void test_f31_planar_decode(void) {
            "F31 portrait preserves F7251 plane and pixel-pair order");
 }
 
+static void test_f31_packed_save_layout(void) {
+    uint8_t planar[CSB_FMTOWNS_PORTRAIT_DATA_SIZE] = {0};
+    uint8_t packed[CSB_FMTOWNS_PORTRAIT_DATA_SIZE];
+    uint8_t back[CSB_FMTOWNS_PORTRAIT_DATA_SIZE];
+    uint8_t pixels[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+
+    /* The same picture as above: colours 5 and 10 in the first two pixels.
+     * F7251's packed output, which saved games use, is one byte 0xA5. */
+    planar[0] = 0x80u;
+    planar[2] = 0x40u;
+    planar[4] = 0x80u;
+    planar[6] = 0x40u;
+    ASSERT(csb_v1_fmtowns_portrait_planar_to_packed(planar, packed) == 1 &&
+               packed[0] == 0xa5u && packed[1] == 0u,
+           "F31 saved portrait packs the left pixel in the low nibble");
+    ASSERT(csb_v1_fmtowns_portrait_decode_packed(packed, sizeof(packed), pixels,
+                                                 sizeof(pixels)) == 1 &&
+               pixels[0] == 5u && pixels[1] == 10u && pixels[2] == 0u,
+           "F31 saved portrait decodes to the same pixels");
+    ASSERT(csb_v1_fmtowns_portrait_packed_to_planar(packed, back) == 1 &&
+               memcmp(back, planar, sizeof(planar)) == 0,
+           "F31 saved portrait converts back to the CMP planes");
+    pixels[3] = 16u;
+    ASSERT(csb_v1_fmtowns_portrait_encode_packed(pixels, sizeof(pixels), packed,
+                                                 sizeof(packed)) == 0,
+           "F31 saved portrait rejects colours outside the palette");
+}
+
 static void test_f31_c06_header_gate(void) {
     uint8_t data[CSB_FMTOWNS_PORTRAIT_FILE_SIZE];
 
@@ -129,6 +157,7 @@ int main(void) {
     int real_portrait_result;
     test_probe_null();
     test_f31_planar_decode();
+    test_f31_packed_save_layout();
     test_f31_c06_header_gate();
     real_portrait_result = test_real_portraits();
     if (real_portrait_result == 77) return g_fail > 0 ? 1 : 77;

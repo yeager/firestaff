@@ -272,8 +272,9 @@ typedef struct CSB_V1_FmtownsUserSaveReceipt {
 } CSB_V1_FmtownsUserSaveReceipt;
 
 /* Four raw external F31 portraits immediately follow F0435's five verified
- * MINI.DAT save parts.  CEDT019.C F2124 converts these original planar bytes
- * before CEDT006.C draws them; no party-model portrait is a substitute. */
+ * MINI.DAT save parts.  They are packed 4bpp rows with the left pixel in the low
+ * nibble, unlike the planar .CMP payload; no party-model portrait is a
+ * substitute. */
 typedef struct CSB_V1_FmtownsStartupPortraitReceipt {
     int valid;
     CSB_V1_FmtownsSwitchLanguage language;

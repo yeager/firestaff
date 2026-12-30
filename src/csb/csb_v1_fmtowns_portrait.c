@@ -109,6 +109,63 @@ int csb_v1_fmtowns_portrait_encode_planar(const uint8_t *indexed_pixels,
     return 1;
 }
 
+int csb_v1_fmtowns_portrait_decode_packed(const uint8_t *packed_bytes,
+                                           size_t packed_size,
+                                           uint8_t *indexed_pixels,
+                                           size_t pixel_capacity) {
+    size_t i;
+
+    if (!packed_bytes || packed_size != CSB_FMTOWNS_PORTRAIT_DATA_SIZE ||
+        !indexed_pixels ||
+        pixel_capacity < CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT) return 0;
+    for (i = 0u; i < CSB_FMTOWNS_PORTRAIT_DATA_SIZE; ++i) {
+        indexed_pixels[i * 2u] = packed_bytes[i] & 15u;
+        indexed_pixels[i * 2u + 1u] = packed_bytes[i] >> 4;
+    }
+    return 1;
+}
+
+int csb_v1_fmtowns_portrait_encode_packed(const uint8_t *indexed_pixels,
+                                           size_t pixel_count,
+                                           uint8_t *packed_bytes,
+                                           size_t packed_capacity) {
+    size_t i;
+
+    if (!indexed_pixels || pixel_count != CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT ||
+        !packed_bytes || packed_capacity < CSB_FMTOWNS_PORTRAIT_DATA_SIZE)
+        return 0;
+    for (i = 0u; i < CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT; ++i)
+        if (indexed_pixels[i] > 15u) return 0;
+    for (i = 0u; i < CSB_FMTOWNS_PORTRAIT_DATA_SIZE; ++i)
+        packed_bytes[i] = (uint8_t)(indexed_pixels[i * 2u] |
+                                    (indexed_pixels[i * 2u + 1u] << 4));
+    return 1;
+}
+
+int csb_v1_fmtowns_portrait_planar_to_packed(const uint8_t *planar_bytes,
+                                              uint8_t *packed_bytes) {
+    uint8_t pixels[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+
+    return csb_v1_fmtowns_portrait_decode_planar(
+               planar_bytes, CSB_FMTOWNS_PORTRAIT_DATA_SIZE, pixels,
+               sizeof(pixels)) &&
+           csb_v1_fmtowns_portrait_encode_packed(
+               pixels, sizeof(pixels), packed_bytes,
+               CSB_FMTOWNS_PORTRAIT_DATA_SIZE);
+}
+
+int csb_v1_fmtowns_portrait_packed_to_planar(const uint8_t *packed_bytes,
+                                              uint8_t *planar_bytes) {
+    uint8_t pixels[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+
+    return csb_v1_fmtowns_portrait_decode_packed(
+               packed_bytes, CSB_FMTOWNS_PORTRAIT_DATA_SIZE, pixels,
+               sizeof(pixels)) &&
+           csb_v1_fmtowns_portrait_encode_planar(
+               pixels, sizeof(pixels), planar_bytes,
+               CSB_FMTOWNS_PORTRAIT_DATA_SIZE);
+}
+
 int csb_v1_fmtowns_portrait_decode(const uint8_t *data, size_t size,
                                     uint8_t *indexed_pixels,
                                     size_t pixel_capacity,

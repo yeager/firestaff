@@ -611,7 +611,7 @@ int csb_v1_fmtowns_utility_draw_japanese_editor_roster(
         if (!japanese[i])
             for (at = 0u; at < name_sizes[i]; ++at)
                 if (name[at] >= 0x20u + C06_FONT_GLYPHS) return 0;
-        if (name_sizes[i] == 8u || !csb_v1_fmtowns_portrait_decode_planar(
+        if (name_sizes[i] == 8u || !csb_v1_fmtowns_portrait_decode_packed(
                 portraits->source_bytes[i], CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                 decoded[i], sizeof(decoded[i]))) return 0;
     }
@@ -663,7 +663,7 @@ int csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
             CSB_V1_FMTOWNS_UTILITY_MIRROR_BITMAP_BYTES, 48u, 41u,
             mirror, sizeof(mirror), &decoded) || !decoded.valid ||
         decoded.stream_bytes_consumed != CSB_V1_FMTOWNS_UTILITY_MIRROR_BITMAP_BYTES ||
-        !csb_v1_fmtowns_portrait_decode_planar(portraits->source_bytes[selected_index],
+        !csb_v1_fmtowns_portrait_decode_packed(portraits->source_bytes[selected_index],
             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait, sizeof(portrait)))
         return 0;
     /* F7040 uses G2276's 44x41 destination box with a 48-wide source.
@@ -1549,7 +1549,7 @@ int csb_v1_fmtowns_utility_render_editor(
                                     48u, 41u, mirror, sizeof(mirror), &decoded) ||
         !decoded.valid || decoded.stream_bytes_consumed !=
                          CSB_V1_FMTOWNS_UTILITY_MIRROR_BITMAP_BYTES ||
-        !csb_v1_fmtowns_portrait_decode_planar(
+        !csb_v1_fmtowns_portrait_decode_packed(
             portraits->source_bytes[selected_champion_index],
             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, selected_portrait,
             sizeof(selected_portrait)))
@@ -1563,7 +1563,7 @@ int csb_v1_fmtowns_utility_render_editor(
     }
     source_filled_box((C06_Box){157, 252, 60, 146}, 3, C03_DARK_BROWN, C00_BLACK, pixels);
     for (index = 0u; index < champion_count; ++index) {
-        if (!csb_v1_fmtowns_portrait_decode_planar(portraits->source_bytes[index],
+        if (!csb_v1_fmtowns_portrait_decode_packed(portraits->source_bytes[index],
                                                    CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                                                    portrait, sizeof(portrait))) return 0;
         fill(name_boxes[index], C01_DARK_GRAY, pixels);

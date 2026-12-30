@@ -1459,6 +1459,14 @@ static int f31_check_japanese_live_inventory_origin(M11_GameViewState *view)
     return shifted_differences > 0;
 }
 
+/* Saves pack portraits; .CMP records keep bit planes (PORTRAIT.C F7251). */
+static int f31_packed_matches_cmp(const uint8_t *packed, const uint8_t *planar)
+{
+    uint8_t converted[CSB_FMTOWNS_PORTRAIT_DATA_SIZE];
+    return csb_v1_fmtowns_portrait_planar_to_packed(planar, converted) &&
+        memcmp(converted, packed, sizeof(converted)) == 0;
+}
+
 static int f31_check_inventory_status_portrait(M11_GameViewState *view)
 {
     CSB_V1_FmtownsStartupPortraitReceipt portraits;
@@ -1469,7 +1477,7 @@ static int f31_check_inventory_status_portrait(M11_GameViewState *view)
             &view->csbFmtownsGameHandoffReceipt, &portraits)) return 0;
     owner = view->dm1InventoryChampionOrdinal - 1;
     if (owner < 0 || owner >= view->world.party.championCount || owner >= 4 ||
-        !csb_v1_fmtowns_portrait_decode_planar(portraits.source_bytes[owner],
+        !csb_v1_fmtowns_portrait_decode_packed(portraits.source_bytes[owner],
             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait, sizeof(portrait)))
         return 0;
     memset(pixels, 0, sizeof(pixels));
@@ -1525,7 +1533,7 @@ static int f31_check_invisible_inventory_portrait(M11_GameViewState *view)
     if (owner < 0 || owner >= view->world.party.championCount || owner >= 4 ||
         !csb_v1_media720_f0354_portrait_origin(profile->fmtowns_layout696_bytes,
             profile->fmtowns_layout696_size, 0, owner, &left, &top) ||
-        !csb_v1_fmtowns_portrait_decode_planar(portraits.source_bytes[owner],
+        !csb_v1_fmtowns_portrait_decode_packed(portraits.source_bytes[owner],
             CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait, sizeof(portrait)))
         return 0;
     previous = profile->runtime.csbwin_character_tail_invisible;
@@ -4580,6 +4588,60 @@ static void check_f31_private_startup(M11_GameViewState *view)
 /* Focused original-media route. This bypasses unrelated Utility, audio and
  * save-corpus fixtures in the larger handoff test. */
 #ifndef _WIN32
+/* A party recruited after New Game lives in DUNGEON.DAT, whose size differs
+ * from MINI.DAT. LOADSAVE.C F0433 must still save it, and F0435 restore it. */
+static void check_f31_new_game_save(M11_GameViewState *view,
+                                    CSB_V1_BootProfile *profile)
+{
+    char dir[] = "csb-new-game-save-XXXXXX", path[256], backup[256];
+    CSB_V1_FmtownsUserSaveReceipt receipt;
+    CSB_V1_Champion champion = profile->runtime.party_state.Champions[0];
+    const int level = profile->runtime.current_level;
+    const int x = profile->runtime.party_x, y = profile->runtime.party_y;
+    const int raw_size = profile->runtime.dungeon_handle->raw_size;
+    int ready;
+    if (!mkdtemp(dir)) {
+        CHECK(0, "F31 new-game save directory");
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/CSBGAME.DAT", dir);
+    snprintf(backup, sizeof(backup), "%s/CSBGAME.BAK", dir);
+    CHECK(profile->runtime.timeline_queue.maxEvents ==
+              100 + profile->runtime.dungeon_handle->thing_type_counts[4] +
+                  profile->runtime.dungeon_handle->thing_type_counts[14] +
+                  profile->runtime.dungeon_handle->thing_type_counts[15],
+          "F31 F0434 sizes the new-game event pool from the dungeon");
+    ready = test_set_env("FIRESTAFF_QUICKSAVE_PATH", path) &&
+        M11_GameView_QuickSave(view);
+    CHECK(ready, "F31 F0433 saves the party recruited after New Game");
+    if (ready) {
+        memset(&receipt, 0, sizeof(receipt));
+        CHECK(csb_v1_fmtowns_game_user_save_open(profile,
+                  &view->csbFmtownsGameHandoffReceipt, path, &receipt) &&
+                  receipt.dungeon_id == 12u,
+              "F31 new-game save keeps the prison dungeon ID");
+        profile->runtime.party_x = 0;
+        profile->runtime.party_state.Champions[0].CurrentHealth = 1;
+        ready = M11_GameView_QuickLoad(view);
+        CHECK(ready && profile->runtime.current_level == level &&
+                  profile->runtime.party_x == x &&
+                  profile->runtime.party_y == y &&
+                  profile->runtime.dungeon_handle->raw_size == raw_size &&
+                  profile->runtime.party_state.ChampionCount == 1 &&
+                  strcmp(profile->runtime.party_state.Champions[0].Name,
+                         champion.Name) == 0 &&
+                  profile->runtime.party_state.Champions[0].CurrentHealth ==
+                      champion.CurrentHealth,
+              "F31 F0435 restores the new-game party, position and dungeon");
+        CHECK(M11_GameView_QuickSave(view),
+              "F31 restored new-game party saves again");
+    }
+    (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
+    remove(path);
+    remove(backup);
+    rmdir(dir);
+}
+
 /* Use a private copy of an authentic F31 save. The source is intentionally
  * different from MINI.DAT so a template substitution cannot pass. */
 static void check_f31_utility_loaded_world(M11_GameViewState *view,
@@ -4975,6 +5037,7 @@ static int test_f31_new_game_route(void)
               "F31 recruited party crosses the portcullis and enters the stairs");
     }
 #ifndef _WIN32
+    check_f31_new_game_save(view, profile);
     check_f31_utility_loaded_world(view, profile);
 #endif
     ready = test_set_env("FIRESTAFF_QUICKSAVE_PATH",
@@ -6051,12 +6114,12 @@ int main(int argc, char **argv)
                 memset(&restored, 0, sizeof(restored));
                 CHECK(csb_v1_fmtowns_game_load_user_save_portraits(
                           &user_save, &saved_portraits) &&
-                          csb_v1_fmtowns_portrait_decode_planar(
+                          csb_v1_fmtowns_portrait_decode_packed(
                               saved_portraits.source_bytes[0],
                               CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                               saved_pixels, sizeof(saved_pixels)) &&
                           saved_pixels[0] == 10u && saved_pixels[1] == 3u,
-                      "F31 F0433 writes live portrait pixels in native planes");
+                      "F31 F0433 writes live portrait pixels in the packed save layout");
                 CHECK(csb_v1_fmtowns_game_load_user_save_state(&user_save, &restored) &&
                           restored.party.Champions[0].Portrait[0] == 0xa3u,
                       "F31 F0435 restores the live portrait in runtime pixel order");
@@ -6218,16 +6281,29 @@ int main(int argc, char **argv)
                   (language == CSB_FMTOWNS_SWITCH_ENGLISH ? 0x748ce10fu :
                                                            0x4facab0bu),
           "F31 MINI.DAT preserves the four original C06 portrait payloads");
-    CHECK(csb_v1_fmtowns_portrait_decode_planar(
+    CHECK(csb_v1_fmtowns_portrait_decode_packed(
               mini_portraits.source_bytes[0],
               CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait_pixels,
               sizeof(portrait_pixels)) &&
-              csb_v1_fmtowns_portrait_encode_planar(
+              csb_v1_fmtowns_portrait_encode_packed(
                   portrait_pixels, sizeof(portrait_pixels), portrait_roundtrip,
                   sizeof(portrait_roundtrip)) &&
               memcmp(mini_portraits.source_bytes[0], portrait_roundtrip,
                      sizeof(portrait_roundtrip)) == 0,
-          "F31 C06 portrait F7251/F7252 conversion preserves real MINI bytes");
+          "F31 C06 packed portrait conversion preserves real MINI bytes");
+    {
+        /* MINI.DAT's HALK is grey, black, red and gold. Reading the packed
+         * bytes as bit planes scatters every palette colour over him. */
+        size_t wrong = 0u, gold = 0u;
+        for (size_t i = 0u; i < sizeof(portrait_pixels); ++i) {
+            const uint8_t c = portrait_pixels[i];
+            if (c == 4u || c == 6u || c == 7u || c == 11u || c == 14u || c == 15u)
+                ++wrong;
+            if (c == 9u) ++gold;
+        }
+        CHECK(wrong == 0u && gold > 20u,
+              "F31 MINI.DAT portrait decodes to HALK's own colours");
+    }
     memset(&mini_state, 0, sizeof(mini_state));
     CHECK(csb_v1_fmtowns_game_load_startup_state(&direct_handoff, &mini_state) &&
               mini_state.valid && mini_state.game_time ==
@@ -6245,7 +6321,7 @@ int main(int argc, char **argv)
     if (mini_state.valid) {
         int portraits_match = 1;
         for (size_t owner = 0; owner < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT; ++owner) {
-            if (!csb_v1_fmtowns_portrait_decode_planar(
+            if (!csb_v1_fmtowns_portrait_decode_packed(
                     mini_portraits.source_bytes[owner],
                     CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                     portrait_pixels, sizeof(portrait_pixels))) {
@@ -6259,7 +6335,7 @@ int main(int argc, char **argv)
                     portraits_match = 0;
             }
         }
-        CHECK(portraits_match, "F31 F0435 converts all four native planar portraits");
+        CHECK(portraits_match, "F31 F0435 converts all four native packed portraits");
     }
     if (mini_state.valid && mini_state.dungeon.raw_data &&
         direct_handoff.startup_mini_dungeon_tail_size > 0u) {
@@ -6395,7 +6471,7 @@ int main(int argc, char **argv)
                 CHECK(pixels && csb_v1_fmtowns_utility_draw_japanese_editor_roster(
                           &utility_handoff, &utility_font, &roster_party, &mini_portraits,
                           0u, pixels, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS) &&
-                          csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],
+                          csb_v1_fmtowns_portrait_decode_packed(mini_portraits.source_bytes[0],
                               CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait_pixels,
                               sizeof(portrait_pixels)) &&
                           pixels[28u * 640u + 22u] == portrait_pixels[0] &&
@@ -6453,7 +6529,7 @@ int main(int argc, char **argv)
                 }
             }
             if (pixels) memset(pixels, 0xaa, CSB_V1_FMTOWNS_UTILITY_JAPANESE_SCREEN_PIXELS);
-            CHECK(csb_v1_fmtowns_portrait_decode_planar(mini_portraits.source_bytes[0],
+            CHECK(csb_v1_fmtowns_portrait_decode_packed(mini_portraits.source_bytes[0],
                       CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait_pixels,
                       sizeof(portrait_pixels)) &&
                       pixels && csb_v1_fmtowns_utility_draw_japanese_selected_portrait(
@@ -7048,9 +7124,8 @@ int main(int argc, char **argv)
                                      copied_catalog.entries[load_index].portrait.name) == 0 &&
                               strcmp(loaded_party.Champions[0].Title,
                                      copied_catalog.entries[load_index].portrait.title) == 0 &&
-                              memcmp(loaded_portraits.source_bytes[0],
-                                     load_file + CSB_FMTOWNS_PORTRAIT_HEADER_SIZE,
-                                     CSB_FMTOWNS_PORTRAIT_DATA_SIZE) == 0,
+                              f31_packed_matches_cmp(loaded_portraits.source_bytes[0],
+                                     load_file + CSB_FMTOWNS_PORTRAIT_HEADER_SIZE),
                           "F7002 imports only the selected authentic CMP record");
                 }
                 uint8_t before[CSB_FMTOWNS_PORTRAIT_FILE_SIZE];
@@ -7077,9 +7152,8 @@ int main(int argc, char **argv)
                                      copied_party.Champions[0].Title,
                                      strlen(copied_party.Champions[0].Title)) == 0 &&
                               after[24u + strlen(copied_party.Champions[0].Title)] == 0 &&
-                              memcmp(after + payload_offset,
-                                     copied_portraits.source_bytes[0],
-                                     CSB_FMTOWNS_PORTRAIT_DATA_SIZE) == 0,
+                              f31_packed_matches_cmp(copied_portraits.source_bytes[0],
+                                     after + payload_offset),
                           "F7001 preserves CMP identity fields and writes live title plus planar payload");
                 }
                 /* F7000 writes the selected champion to its dynamic drive
@@ -7125,9 +7199,8 @@ int main(int argc, char **argv)
                               memcmp(saved_record + 24u,
                                      copied_party.Champions[0].Title,
                                      strlen(copied_party.Champions[0].Title)) == 0 &&
-                              memcmp(saved_record + payload_offset,
-                                     copied_portraits.source_bytes[0],
-                                     CSB_FMTOWNS_PORTRAIT_DATA_SIZE) == 0,
+                              f31_packed_matches_cmp(copied_portraits.source_bytes[0],
+                                     saved_record + payload_offset),
                           "F7000 preserves source header and writes live selected CMP fields");
                     {
                         char renamed_path[FSP_PATH_MAX] = {0};
@@ -7430,11 +7503,11 @@ int main(int argc, char **argv)
             multi_champion_party.ChampionCount = 4;
             memset(selected_portrait, 0, sizeof(selected_portrait));
             memset(following_portrait, 0, sizeof(following_portrait));
-            CHECK(csb_v1_fmtowns_portrait_decode_planar(
+            CHECK(csb_v1_fmtowns_portrait_decode_packed(
                       mini_portraits.source_bytes[2],
                       CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                       selected_portrait, sizeof(selected_portrait)) &&
-                      csb_v1_fmtowns_portrait_decode_planar(
+                      csb_v1_fmtowns_portrait_decode_packed(
                           mini_portraits.source_bytes[3],
                           CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                           following_portrait, sizeof(following_portrait)),
@@ -7481,7 +7554,7 @@ int main(int argc, char **argv)
                 view.csbFmtownsUtilityParty = mini_party;
                 view.csbFmtownsUtilityPortraitReceipt = mini_portraits;
                 view.csbFmtownsUtilitySelectedChampion = 0u;
-                CHECK(csb_v1_fmtowns_portrait_decode_planar(
+                CHECK(csb_v1_fmtowns_portrait_decode_packed(
                           mini_portraits.source_bytes[0],
                           CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                           decoded, sizeof(decoded)), "F31E source palette portrait decodes");
@@ -7497,7 +7570,7 @@ int main(int argc, char **argv)
                     result = M11_GameView_HandlePointerButton(
                         &view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
-                              csb_v1_fmtowns_portrait_decode_planar(
+                              csb_v1_fmtowns_portrait_decode_packed(
                                   view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
                                   CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                                   decoded, sizeof(decoded)) && decoded[sample] == 2u,
@@ -7506,7 +7579,7 @@ int main(int argc, char **argv)
                     result = M11_GameView_HandlePointerButton(
                         &view, x, y, DM1_V1_MOUSE_MASK_RIGHT_PC34);
                     CHECK(result == M11_GAME_INPUT_REDRAW &&
-                              csb_v1_fmtowns_portrait_decode_planar(
+                              csb_v1_fmtowns_portrait_decode_packed(
                                   view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
                                   CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
                                   decoded, sizeof(decoded)) && decoded[sample] == 2u,
@@ -7985,7 +8058,7 @@ int main(int argc, char **argv)
         memcpy(utility_portrait_before,
                view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
                sizeof(utility_portrait_before));
-        CHECK(csb_v1_fmtowns_portrait_decode_planar(
+        CHECK(csb_v1_fmtowns_portrait_decode_packed(
                   utility_portrait_before, sizeof(utility_portrait_before),
                   portrait_pixels, sizeof(portrait_pixels)),
               "F31E C06 flood-fill source portrait decodes from actual MINI.DAT");
@@ -8440,14 +8513,14 @@ int main(int argc, char **argv)
                 result = M11_GameView_HandlePointerButton(
                     &view, 314, 120, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 CHECK(result == M11_GAME_INPUT_REDRAW &&
-                          csb_v1_fmtowns_portrait_decode_planar(
+                          csb_v1_fmtowns_portrait_decode_packed(
                               view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
                               CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, decoded, sizeof(decoded)) &&
                           decoded[0] == 2u,
                       "F31J portrait input uses the source swatch mapping");
                 result = M11_GameView_HandlePointerMove(&view, 320, 120);
                 CHECK(result == M11_GAME_INPUT_REDRAW &&
-                          csb_v1_fmtowns_portrait_decode_planar(
+                          csb_v1_fmtowns_portrait_decode_packed(
                               view.csbFmtownsUtilityPortraitReceipt.source_bytes[0],
                               CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, decoded, sizeof(decoded)) &&
                           decoded[1] == 2u &&

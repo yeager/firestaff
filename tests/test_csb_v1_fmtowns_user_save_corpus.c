@@ -206,7 +206,7 @@ done:
                   csb_v1_fmtowns_game_load_user_save_portraits(&saved, &after) &&
                   memcmp(before.source_bytes, after.source_bytes,
                          sizeof(before.source_bytes)) == 0,
-              "F31 save preserves all four native portrait planes");
+              "F31 save preserves all four native portraits");
     }
     record = csb_v1_dungeon_get_thing_record(&decoded.dungeon, thing, &type, NULL, &size);
     CHECK((int16_t)(decoded.active_groups[i][0] |

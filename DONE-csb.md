@@ -1,3 +1,26 @@
+## CSB FM Towns saves after New Game, and saved portraits
+
+A party recruited after New Game could not be saved. Firestaff kept its own
+512-event capacity instead of the original pool, and it wrote the save around
+the `MINI.DAT` dungeon, whose size differs from `DUNGEON.DAT`. The pool now
+follows LOADSAVE.C F0434: 100 plus the C04, C14 and C15 thing counts. The
+original English `MINI.DAT` stores 436, which is 100+226+60+50. The save keeps
+dungeon ID 12. The two bytes after the English `DUNGEON.DAT` body are left out
+of the save; they are taken to be its checksum, which is an inference from
+their position. The leader, the magic caster and the object in the leader's
+hand are now stored and restored, with the object's weight (F0433, F0435).
+
+Portraits in F31 saves are packed 4 bits per pixel with the left pixel in the
+low nibble. Only the `.CMP` portrait files are planar. Firestaff read both as
+planar, so HALK in `MINI.DAT` was garbled. FM Towns saves written by earlier
+Firestaff versions hold recruits' portraits in the wrong layout, so those
+pictures look garbled after loading.
+
+Checked with the original English and Japanese files: recruit, save, move,
+load, save again, open the slot in the Utility Disk, make a new adventure and
+load it. `test_csb_v1_fmtowns_m11_game_handoff --new-game-only` covers the
+save and load. No save was tried in the original game or in an emulator.
+
 ## CSB G0489 minimum skill levels
 
 Twelve compiled action sets had lost the minimum skill level next to the

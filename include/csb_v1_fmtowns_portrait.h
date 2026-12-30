@@ -61,22 +61,37 @@ int csb_v1_fmtowns_portrait_decode(const uint8_t *data, size_t size,
                                     size_t pixel_capacity,
                                     CSB_V1_FmtownsPortraitReceipt *receipt);
 
-/* Decode the exact 464-byte planar portrait payload used by F31 MINI.DAT.
- * MINI.DAT has no .CMP header, so callers must not manufacture one merely to
- * reuse the file decoder.  This is the F7251 conversion shared by PORTRAIT.C
- * and CEDT019.C, operating directly on source-owned bytes. */
+/* Decode the 464-byte planar payload of a .CMP record (PORTRAIT.C F7251).
+ * Portraits inside MINI.DAT and CSBGAME.DAT are packed, not planar; use
+ * csb_v1_fmtowns_portrait_decode_packed for those. */
 int csb_v1_fmtowns_portrait_decode_planar(const uint8_t *planar_bytes,
                                            size_t planar_size,
                                            uint8_t *indexed_pixels,
                                            size_t pixel_capacity);
 
-/* Inverse F7252 conversion for an already admitted F31 portrait buffer.
- * It emits the exact 464-byte Atari-ST planar representation expected by the
- * C06 save and .CMP paths; callers supply the source-indexed colours. */
+/* Inverse F7252 conversion. It emits the 464-byte Atari ST planar payload of
+ * a .CMP record; callers supply the source-indexed colours. */
 int csb_v1_fmtowns_portrait_encode_planar(const uint8_t *indexed_pixels,
                                            size_t pixel_count,
                                            uint8_t *planar_bytes,
                                            size_t planar_capacity);
+
+/* Saved F31 games (MINI.DAT, CSBGAME.DAT) store each 32x29 portrait as F7251's
+ * output: two pixels per byte with the left pixel in the low nibble. */
+int csb_v1_fmtowns_portrait_decode_packed(const uint8_t *packed_bytes,
+                                           size_t packed_size,
+                                           uint8_t *indexed_pixels,
+                                           size_t pixel_capacity);
+int csb_v1_fmtowns_portrait_encode_packed(const uint8_t *indexed_pixels,
+                                           size_t pixel_count,
+                                           uint8_t *packed_bytes,
+                                           size_t packed_capacity);
+
+/* Convert one 464-byte portrait between the .CMP and saved-game layouts. */
+int csb_v1_fmtowns_portrait_planar_to_packed(const uint8_t *planar_bytes,
+                                              uint8_t *packed_bytes);
+int csb_v1_fmtowns_portrait_packed_to_planar(const uint8_t *packed_bytes,
+                                              uint8_t *planar_bytes);
 
 #ifdef __cplusplus
 }
