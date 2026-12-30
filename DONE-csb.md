@@ -27,6 +27,11 @@ and water bars) and the pause screen have the same pixels
 two champions, opens the button door, takes the stairs and hits a creature
 (`csb_v1_atari_stx_native_cli_boot`). All of this is headless.
 
+## Modern stairs and alcoves in 3D
+
+CSB Modern shows [the stairs and alcoves of DM1 Modern](docs/csb/MODERN_CARVED_STONE.md#shader)
+with real depth, in the main view and the side views.
+
 ## CSB from New Game to the ending
 
 Faults that stopped a complete game, found with the original media:

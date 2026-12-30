@@ -158,9 +158,20 @@ static int prepare(
         reused=was_cached && geometry_cache_matches(cache,workspace,runtime,
             width,height,rects,doors,vertical,sets);
     }
-    if (!reused && !csb_v22_wide_mesh_build(&workspace->cells, runtime->current_level,
-            runtime->party_dir, csb_v22_door_vertical_from_dungeon,
-            read_door_set, runtime->dungeon_handle, &workspace->mesh)) return 0;
+    if (!reused) {
+        CSB_V22_WideCells cells=workspace->cells;
+        /* The party keeps the rails of the stairs it stands on. Both flights
+         * show the ones of G121, which have the form of the shader's rails. */
+        for (int i=0; cache && cache->stair_rooms && i<cells.count; ++i) {
+            CSB_V22_WideCell *cell=&cells.cells[i];
+            if ((cell->raw_square>>5)!=3 || cell->depth>3) continue;
+            if (cell->depth || cell->lateral) cell->raw_square=0;
+            else cell->raw_square&=~4;
+        }
+        if (!csb_v22_wide_mesh_build(&cells, runtime->current_level,
+                runtime->party_dir, csb_v22_door_vertical_from_dungeon,
+                read_door_set, runtime->dungeon_handle, &workspace->mesh)) return 0;
+    }
     if (!reused && full) fit_center_panels(workspace, runtime->party_dir, doors);
     if ((!reused && !(full ? csb_v22_wide_draw_packet_build(&workspace->mesh, rects,
                      &workspace->packet) :

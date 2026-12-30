@@ -59,6 +59,9 @@ typedef struct CSB_V22_WideGeometryCache {
     CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
     int door_pose[4];
     uint8_t door_flip[3], door_state[3];
+    /* Set by the caller, once. Stairs ahead become closed walls, because the
+     * carved stone shader builds the flight behind them. */
+    int stair_rooms;
 } CSB_V22_WideGeometryCache;
 
 int csb_v22_wide_scene_prepare_frame_cached(

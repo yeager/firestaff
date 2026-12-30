@@ -118,6 +118,33 @@ int main(void)
         NEED(joint < 0.8 * red);
     }
 
+    /* Alcoves and stairs lie behind the face of one square of the wall. */
+    for (int kind = 1; kind <= 5; ++kind) {
+        const float place[1][4] = {{0, -3, 2, (float)kind}}, wrong[1][4] = {{0, -3, 0, (float)kind}};
+        const float w = projection[11] * -2.5f + projection[15];
+        const int half = (int)(projection[0] * 0.5f / w * W / 2);
+        double open = 0, before = 0;
+        int stray = 0, same = 0;
+        NEED(csb_v22_gl_renderer_set_stone_rooms(&renderer, place, 1));
+        NEED(draw(&renderer, NULL, other));
+        for (int y = top + 2; y < bottom - 2; ++y) for (int x = 0; x < W; ++x) {
+            const int at = (y * W + x) * 4, off = abs(x - W / 2);
+            if (off > half + 2) stray += abs(other[at] - stone[at]) > 2;
+            if (off < half / 3 && y > top + (bottom - top) * 45 / 100 &&
+                y < top + (bottom - top) * 65 / 100) {
+                open += other[at]; before += stone[at];
+            }
+        }
+        NEED(csb_v22_gl_renderer_set_stone_rooms(&renderer, wrong, 1));
+        NEED(draw(&renderer, NULL, other));
+        for (int i = 0; i < W * H * 4; ++i) same += abs(other[i] - stone[i]) > 2;
+        printf("room %d: %.2f of the light of the wall, %d stray, %d on the wrong side\n",
+               kind, open / before, stray, same);
+        NEED(open < 0.9 * before && !stray && !same);
+    }
+    NEED(!csb_v22_gl_renderer_set_stone_rooms(&renderer, NULL, 1));
+    NEED(csb_v22_gl_renderer_set_stone_rooms(&renderer, NULL, 0));
+
     /* A hidden pit is stone with a broken line, and not its own bitmap. */
     room(1, 0);
     NEED(draw(&renderer, NULL, other));

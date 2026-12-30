@@ -14,9 +14,13 @@ asks for stone with `csb_v22_gl_renderer_set_carved_stone`. CSB has real 3D
 geometry, so the relief works in map coordinates and needs no stone camera.
 The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
 
-- **Stairs.** Each riser is one row of blocks. It is dark at its foot and worn
-  bright at its nose. The renderer passes the place on a step in the length of
-  the normal, 2 at the lower edge and 3 at the upper one.
+- **Stairs and alcoves.** The shader follows the view ray behind the wall, into
+  [the same niches and stairs as in DM1 Modern](../dm1/modern_carved_stone.md#stairs-and-alcoves-with-real-depth).
+  The viewport passes the wall faces that have one (G0192 for alcoves, F0172
+  for stairs). It then leaves out the alcove decal, and the mesh shows a closed
+  wall in place of a stair square. Things on a shelf stay in the plane of the
+  wall, at their C2548 place. While the party stands on stairs, the mesh keeps
+  the rails of G121. Without the stone, the older stair mesh remains.
 - **Hidden pits.** F0124 draws an invisible pit with its own bitmap. That
   bitmap used to cover the whole square in one flat color. It is now a stone
   lid with a broken line around it.

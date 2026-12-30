@@ -123,6 +123,8 @@ typedef struct CSB_V22_GLState {
     int horizontal_source_flip;
     int floor_normal_filter, ceiling_normal_filter;
     int horizontal_map_x, horizontal_map_y, horizontal_map_direction;
+    float stone_rooms[CSB_V22_GL_MAX_STONE_ROOMS][4];
+    int stone_room_count;
     float ceiling_source_mean[3], floor_source_mean[3];
     /* The F31 detail atlas normally uses fixed source-row gradients.
      * Keep an exact upload receipt so palette transitions can retain it. */
@@ -2288,6 +2290,21 @@ int csb_v22_gl_renderer_set_horizontal_source_flip(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_stone_rooms(CSB_V22_GLRenderer *renderer,
+                                        const float (*rooms)[4], int count)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || count < 0 || count > CSB_V22_GL_MAX_STONE_ROOMS || (count && !rooms)) return 0;
+    if (state->stone_room_count != count ||
+        (count && memcmp(state->stone_rooms, rooms, (size_t)count * sizeof(*rooms)))) {
+        state->stone_room_count = count;
+        if (count) memcpy(state->stone_rooms, rooms, (size_t)count * sizeof(*rooms));
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return 1;
+}
+
 int csb_v22_gl_renderer_set_horizontal_map_pose(
     CSB_V22_GLRenderer *renderer, int map_x, int map_y, int direction)
 {
@@ -4201,6 +4218,11 @@ static int draw_internal(
                            1, GL_FALSE, horizontal_projection);
     glUniform1i(glGetUniformLocation(program, "horizontal_source_flip"),
                 state->horizontal_source_flip);
+    glUniform1i(glGetUniformLocation(program, "stone_room_count"),
+                state->stone_maps ? state->stone_room_count : 0);
+    if (state->stone_maps && state->stone_room_count)
+        glUniform4fv(glGetUniformLocation(program, "stone_rooms"),
+                     state->stone_room_count, &state->stone_rooms[0][0]);
     glUniform3f(glGetUniformLocation(program, "horizontal_map_pose"),
                 (float)state->horizontal_map_x, (float)state->horizontal_map_y,
                 (float)state->horizontal_map_direction);

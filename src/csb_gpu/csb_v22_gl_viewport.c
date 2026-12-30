@@ -414,6 +414,8 @@ typedef struct CSB_V22_GLViewportState {
         float x, y, z, scale; /* Bottom centre on the wall plane. */
     } alcove_scans[CSB_V22_GL_MAX_ACTORS];
     int alcove_scan_count;
+    float stone_rooms[CSB_V22_GL_MAX_STONE_ROOMS][4];
+    int stone_room_count;
     int carved_stone;
     int torch_fire[CSB_V22_GL_MAX_ACTORS]; /* 1 + the volume of a burning torch. */
     float *sculpt_world[CSB_V22_GL_MAX_ACTORS];
@@ -5867,11 +5869,22 @@ static int prepare_wide_wall_decals(
                 !csb_v22_wall_ornament_clip(&state->wall_world[count], cell, face,
                     &state->wall_clips[count])) return -1;
             if (!state->wall_clips[count].count) continue;
-            draws[count].world = &state->wall_world[count];
-            draws[count].rgba = state->wall_rgba[count];
-            draws[count].rgba_size = (size_t)width * height * 4u;
-            draws[count].width = width; draws[count].height = height;
-            ++count;
+            /* The carved stone opens alcoves behind the wall itself. */
+            if (state->carved_stone && global >= 1 && global <= 3 &&
+                state->stone_room_count < CSB_V22_GL_MAX_STONE_ROOMS) {
+                float *room = state->stone_rooms[state->stone_room_count++];
+                room[0] = (float)cell->lateral;
+                room[1] = (float)-cell->depth;
+                room[2] = face == CSB_V22_WALL_ORNAMENT_FRONT ? 2.0f :
+                          face == CSB_V22_WALL_ORNAMENT_RIGHT ? 1.0f : 3.0f;
+                room[3] = (float)global;
+            } else {
+                draws[count].world = &state->wall_world[count];
+                draws[count].rgba = state->wall_rgba[count];
+                draws[count].rgba_size = (size_t)width * height * 4u;
+                draws[count].width = width; draws[count].height = height;
+                ++count;
+            }
             /* F0107 returns alcove only to the front-wall caller. F0115
              * then traverses C05..C10 on the cell opposite the view direction.
              * Side-wall calls ignore the return value. */
@@ -6398,6 +6411,7 @@ static int draw_wide_contents_internal(
     if (!material) return 0;
     if (!state->wide_scene)
         state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
+    state->wide_geometry_cache.stair_rooms = state->carved_stone;
     if (!state->wide_scene || !csb_v22_wide_scene_prepare_frame_cached(runtime,
             state->width, state->height, material->rects,
             state->wide_scene, runtime->dungeon_handle == profile->runtime.dungeon_handle
@@ -6434,6 +6448,21 @@ static int draw_wide_contents_internal(
             state->fluxcage_texture_valid=1;
         }
         state->alcove_scan_count = 0;
+        state->stone_room_count = 0;
+        /* F0172 opens a flight of stairs along the axis of its square. */
+        for (int i = 0; state->carved_stone && i < scene->cells.count &&
+             state->stone_room_count < CSB_V22_GL_MAX_STONE_ROOMS; ++i) {
+            const CSB_V22_WideCell *cell = &scene->cells.cells[i];
+            const int across = ((cell->raw_square >> 3) & 1) == (runtime->party_dir & 1);
+            if ((cell->raw_square >> 5) != 3 || cell->depth > 3 ||
+                (!cell->depth && !across) ||
+                (across && !cell->lateral)) continue;
+            float *room = state->stone_rooms[state->stone_room_count++];
+            room[0] = (float)cell->lateral;
+            room[1] = (float)-cell->depth;
+            room[2] = !across ? 2.0f : cell->lateral < 0 ? 1.0f : 3.0f;
+            room[3] = cell->raw_square & 4 ? 4.0f : 5.0f;
+        }
         wall_count = prepare_wide_wall_decals(state, runtime, profile,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals);
         if (wall_count < 0) return 0;
@@ -6630,6 +6659,8 @@ static int draw_wide_contents_internal(
             !csb_v22_gl_renderer_set_horizontal_source_flip(&state->renderer,
                 csb_v22_source_horizontal_flip(runtime->party_x, runtime->party_y,
                                                runtime->party_dir)) ||
+            !csb_v22_gl_renderer_set_stone_rooms(&state->renderer,
+                (const float (*)[4])state->stone_rooms, state->stone_room_count) ||
             !csb_v22_gl_renderer_set_horizontal_map_pose(&state->renderer,
                 runtime->party_x,runtime->party_y,runtime->party_dir) ||
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
