@@ -84077,6 +84077,11 @@ if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl AND
         SKIP_RETURN_CODE 77 TIMEOUT 240 RESOURCE_LOCK "dm1_modern_gl"
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_MODERN_GPU=1"
         LABELS "dm1;dos;pc34;real-media;modern;gpu;render;skip-safe")
+    # Manual captures of the dungeon through the game's own presenter.
+    add_executable(dm1_modern_dungeon_capture EXCLUDE_FROM_ALL
+        probes/dm1_modern_dungeon_capture.c)
+    target_link_libraries(dm1_modern_dungeon_capture PRIVATE
+        firestaff_m11 firestaff_dm1_modern_gl SDL3::SDL3)
 endif()
 
 
@@ -84455,6 +84460,12 @@ if(BUILD_TESTING)
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
         add_test(NAME dm1_modern_smooth_surfaces_gl COMMAND test_dm1_modern_smooth_surfaces_gl)
         set_tests_properties(dm1_modern_smooth_surfaces_gl PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(test_dm1_modern_carved_stone_gl
+            tests/test_dm1_modern_carved_stone_gl.c src/engine/dm1_modern_scene.c)
+        target_link_libraries(test_dm1_modern_carved_stone_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_carved_stone_gl COMMAND test_dm1_modern_carved_stone_gl)
+        set_tests_properties(dm1_modern_carved_stone_gl PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     add_executable(test_dm1_modern_creature_render
         tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)

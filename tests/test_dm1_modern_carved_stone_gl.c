@@ -1,0 +1,247 @@
+/* Carved stone on a synthetic PC34 D1C wall. Uses no original media. */
+#include "dm1_modern_gl_adapter.h"
+
+#include <SDL3/SDL.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { S=4,W=224*S,H=136*S,N=W*H };
+/* ReDMCSB DUNVIEW.C G0163 D1C frame. */
+enum { LEFT=32,RIGHT=191,TOP=9,BOTTOM=119 };
+
+static Dm1ModernGlAdapter adapter;
+static Dm1ModernScene scene;
+static uint8_t owner[224*136];
+
+static int draw(float *hdr)
+{
+    static float depth[N],normal[N*3],velocity[N*2];
+    static uint16_t ids[N];
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
+    camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
+    camera.fieldOfViewRadians=1.1f;
+    return dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame);
+}
+
+/* Mean light of one source row within the wall. */
+static double row_level(const float *hdr,int row,double rgb[3])
+{
+    double sum=0;
+    if(rgb)rgb[0]=rgb[1]=rgb[2]=0;
+    for(int y=row*S;y<(row+1)*S;y++)for(int x=LEFT*S;x<(RIGHT+1)*S;x++)for(int c=0;c<3;c++){
+        double v=hdr[(y*W+x)*3+c];
+        if(!isfinite(v) || v<0)return -1;
+        sum+=v;if(rgb)rgb[c]+=v;
+    }
+    return sum/(3.0*S*S*(RIGHT+1-LEFT));
+}
+
+/* The 32:9 bands have no source page. Look east along the left wall of a
+ * room that touches the west edge of the map. */
+enum { BW=712*2,BH=200*2,BL=196*2,BR=BL+320*2,FLOOR=1 };
+static float bandDepth[BW*BH]; /* Cleared pixels keep the far limit of 64 cells. */
+static int bands(float *hdr,uint16_t *ids,uint8_t *shown,float x0,int pit)
+{
+    static Dm1ModernScene work;
+    static float normal[BW*BH*3],velocity[BW*BH*2];
+    Dm1ModernCamera camera={0},wide;
+    Dm1ModernFrame frame={BW,BH,hdr,bandDepth,normal,velocity,ids};
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+        int open=x<7&&z>=5&&z<=10;
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!open,0))return 0;
+    }
+    if(pit)scene.sourceClass[7][4]=2;
+    camera.x=camera.previousX=x0;camera.z=camera.previousZ=5.5f;
+    camera.fieldOfViewRadians=1.1f;camera.jitterY=camera.previousJitterY=2.0f;
+    return dm1_modern_scene_prepare_lateral(&scene,&camera,BW,BL,224*2,&work,&wide) &&
+        dm1_modern_gl_adapter_render(&adapter,&work,&wide,1,&frame) &&
+        (!shown || dm1_modern_gl_adapter_lateral(&adapter,&work,&wide,1,BW,BH,shown,4.0f));
+}
+
+static int check_bands(void)
+{
+    float *flat=calloc(BW*BH*3,sizeof(float)),*deep=calloc(BW*BH*3,sizeof(float));
+    uint8_t *shown=calloc(BW*BH,4);
+    uint16_t *ids=calloc(BW*BH,sizeof(*ids)),*pitIds=calloc(BW*BH,sizeof(*ids));
+    int result=0,black=0,floors=0,opened=0,empty=0;
+    if(!flat||!deep||!ids||!pitIds||!shown)return 20;
+    /* No square lies behind the party at the map edge. */
+    if(!bands(flat,ids,NULL,0.5f,0))result=21;
+    for(int y=0;!result&&y<BH;y++)for(int x=0;x<BW;x++)
+        if((x<BL||x>=BR)&&bandDepth[y*BW+x]>60.0f)empty++;
+    if(!result&&(!bands(flat,ids,shown,2.5f,0)||!bands(deep,pitIds,NULL,2.5f,1)))result=21;
+    for(int y=0;!result&&y<BH;y++)for(int x=0;x<BW;x++){
+        int i=y*BW+x;
+        if(x>=BL&&x<BR)continue;
+        if(bandDepth[i]>60.0f)empty++;
+        if(ids[i]==FLOOR){
+            floors++;
+            /* Floor reflections must not turn lit stone black. */
+            if(flat[i*3]>0.002f && !(shown[i*4]|shown[i*4+1]|shown[i*4+2]))black++;
+            if(pitIds[i]!=FLOOR)opened++;
+        }
+    }
+    printf("bands: %d empty, %d of %d floor pixels black, %d open into the pit\n",
+           empty,black,floors,opened);
+    if(!result&&empty)result=22;
+    if(!result&&(!floors||black))result=23;
+    if(!result&&opened<200)result=24;
+    /* The far wall of the room lies 5.8125 cells from the stone camera: ReDMCSB DUNVIEW.C G0163 focal length 290. Its floor edge at
+     * that depth is row 37.1+0.518*290/5.8125 below the viewport top. */
+    if(!result){
+        int x=BR+4,edge=0;
+        for(int y=33*2+80;y<BH&&!edge;y++)if(ids[y*BW+x]==FLOOR)edge=y;
+        double want=(33+37.1+0.518*290/5.8125)*2;
+        printf("bands: floor starts at row %d, expected %.1f\n",edge,want);
+        if(fabs(edge-want)>4)result=25;
+    }
+    free(flat);free(deep);free(ids);free(pitIds);free(shown);
+    return result;
+}
+
+/* Stairs and pits must not open a gap in the carved floor around them. */
+static int floor_gaps(float *hdr,unsigned kind)
+{
+    static uint8_t page[224*136];
+    static float depth[N],normal[N*3],velocity[N*2];
+    static uint16_t ids[N];
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
+    int gaps=0;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=5&&x<=8&&z==5),0))return -1;
+    scene.sourceClass[5][7]=(uint8_t)kind;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++)page[y*224+x]=y<70?1:2;
+    scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+    camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
+    camera.fieldOfViewRadians=1.1f;
+    if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return -1;
+    /* Cleared pixels keep the far limit of 64 cells. */
+    for(int i=0;i<N;i++)if(depth[i]>60.0f)gaps++;
+    return gaps;
+}
+
+/* Mean light of a staff on the floor, turned with the party so only the light differs. */
+static double item_level(float *hdr,int turn)
+{
+    const float yaw=(float)turn*1.570796327f;
+    static float depth[N],normal[N*3],velocity[N*2];
+    static uint16_t ids[N];
+    static uint8_t clear[4]={0,0,0,0};
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
+    Dm1ModernPrimitive item={0};
+    double sum=0;
+    int count=0;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=2&&x<=8&&z>=2&&z<=8),0))return -1;
+    camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
+    camera.yawRadians=camera.previousYawRadians=yaw;camera.fieldOfViewRadians=1.1f;
+    item.kind=DM1_MODERN_ITEM;item.materialId=13u;
+    item.x=item.previousX=5.5f+1.4f*cosf(yaw);item.z=item.previousZ=5.5f+1.4f*sinf(yaw);
+    item.y=item.previousY=-0.5f;item.width=0.8f;item.height=0.1f;
+    item.sprite=(Dm1ModernTexture){clear,1,1,4};
+    item.sourceItemFacing=(uint8_t)((turn+1)&3);item.sourceMaskY=33;item.sourceItemMesh=1;item.sourceItemType=5;item.sourceItemSubtype=29;
+    if(!dm1_modern_scene_add_primitive(&scene,&item)||
+       !dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return -1;
+    for(int i=0;i<N;i++)if(ids[i]==13u){sum+=hdr[i*3]+hdr[i*3+1]+hdr[i*3+2];count++;}
+    return count?sum/(3.0*count):-1;
+}
+
+int main(void)
+{
+    float *base=calloc(N*3,sizeof(float)),*carved=calloc(N*3,sizeof(float));
+    float *again=calloc(N*3,sizeof(float));
+    if(!base||!carved||!again)return 1;
+    if(!SDL_Init(SDL_INIT_VIDEO)){
+        SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
+        if(!SDL_Init(SDL_INIT_VIDEO))return 77;
+    }
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=3&&x<=5&&z==5),0))return 2;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++)
+        owner[y*224+x]=x>=LEFT&&x<=RIGHT&&y>=TOP&&y<=BOTTOM?1:y<40?3:2;
+    scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
+    if(!draw(base)){
+        if(adapter.unavailable)return 77;
+        return 3;
+    }
+    scene.carvedStone=1;
+    if(!draw(carved)){fputs("carved render failed\n",stderr);return 4;}
+    if(!memcmp(base,carved,N*3*sizeof(float))){fputs("carving changed nothing\n",stderr);return 5;}
+
+    /* PC34 walls have four courses. Three joints must stay on their rows. */
+    double courses=0,rgb[3],sum[3]={0};
+    for(int k=0;k<4;k++){
+        double level=row_level(carved,TOP+(2*k+1)*(BOTTOM+1-TOP)/8,rgb);
+        if(level<=0)return 6;
+        courses+=level/4;
+        for(int c=0;c<3;c++)sum[c]+=rgb[c];
+    }
+    for(int k=1;k<4;k++){
+        double joint=1e9;
+        for(int d=-5;d<=5;d++){
+            double level=row_level(carved,TOP+k*(BOTTOM+1-TOP)/4+d,NULL);
+            if(level<0)return 7;
+            if(level<joint)joint=level;
+        }
+        printf("joint %d: %.3f of the course level\n",k,joint/courses);
+        if(joint>0.75*courses){fputs("course joint missing\n",stderr);return 8;}
+    }
+    /* The party torch is warm, and stronger near the top right. */
+    if(sum[0]<1.5*sum[2]){fputs("torch is not warm\n",stderr);return 9;}
+    double near=0,far=0;
+    for(int y=0;y<30*S;y++)for(int x=0;x<40*S;x++){
+        near+=carved[(((TOP+2)*S+y)*W+(RIGHT-42)*S+x)*3];
+        far+=carved[(((BOTTOM-32)*S+y)*W+(LEFT+2)*S+x)*3];
+    }
+    if(near<1.2*far){fputs("torch has no falloff\n",stderr);return 10;}
+
+    /* F0337 selects a darker palette bank. The stone must follow it. */
+    scene.sourceRoomWhite=scene.sourceRoomWhite/2;
+    if(!draw(again))return 11;
+    if(row_level(again,64,NULL)>0.5*row_level(carved,64,NULL)){
+        fputs("stone ignores the palette light\n",stderr);return 12;}
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=3&&x<=5&&z==5),0))return 13;
+    scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
+    /* Without the request the shared materials return exactly. */
+    if(!draw(again))return 14;
+    if(memcmp(base,again,N*3*sizeof(float))){fputs("shared materials changed\n",stderr);return 15;}
+    /* The carried light must reach items whichever way the party faces. */
+    double least=1e9,most=0;
+    for(int k=0;k<4;k++){
+        double level=item_level(again,k);
+        if(level<=0)return 16;
+        if(level<least)least=level;
+        if(level>most)most=level;
+    }
+    printf("floor item: darkest facing has %.2f of the brightest\n",least/most);
+    if(least<0.6*most){fputs("floor item ignores the torch\n",stderr);return 17;}
+    for(unsigned kind=2;kind<=3;kind++){
+        int gaps=floor_gaps(again,kind);
+        printf("%s: %d pixels without a surface\n",kind==2?"pit":"stairs",gaps);
+        if(gaps){fputs("the floor has a gap\n",stderr);return 18;}
+    }
+    int side=check_bands();
+    if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
+    dm1_modern_gl_adapter_destroy(&adapter);
+    free(base);free(carved);free(again);
+    SDL_Quit();
+    puts("carved stone: ok");
+    return 0;
+}

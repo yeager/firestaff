@@ -460,6 +460,105 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
     }
 }
 
+/* The carved stone uses the camera of dm1_modern_stone_shade_gl.inc:
+ * 1.3125 cells behind the party, 290 source pixels focal length. */
+#define STONE_BACK 1.3125f
+#define STONE_FOCAL 290.0f
+
+/* That camera can see squares that no physical side ray crosses. Accept
+ * only plain walls and corridors without a Thing or footprints there. */
+static int lateral_stone_visible(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    const Dm1ModernScene *scene,const struct DungeonMapDesc_Compat *map,
+    const unsigned char *tiles,int scale,float fx,float fz,
+    uint8_t seen[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE])
+{
+    int mapIndex=view->world.party.mapIndex;
+    for(int px=0;px<LATERAL_W*scale;px++){
+        if(px>=LATERAL_CENTER_X*scale && px<(LATERAL_CENTER_X+320)*scale)continue;
+        float column=((float)px+0.5f)/(float)scale-LATERAL_VIEW_CENTER;
+        float slope=column/STONE_FOCAL,dx=fx-fz*slope,dz=fz+fx*slope;
+        float at=fminf((STONE_BACK-0.5f)*1.001f,0.4995f/fabsf(slope));
+        float px0=camera->x-fx*STONE_BACK+dx*at,pz0=camera->z-fz*STONE_BACK+dz*at;
+        int x=(int)floorf(px0),z=(int)floorf(pz0),sx=dx<0?-1:1,sz=dz<0?-1:1;
+        float deltaX=1.0f/fmaxf(fabsf(dx),0.000001f),deltaZ=1.0f/fmaxf(fabsf(dz),0.000001f);
+        float edgeX=(sx>0?x+1.0f-px0:px0-x)*deltaX,edgeZ=(sz>0?z+1.0f-pz0:pz0-z)*deltaZ;
+        for(int step=0;step<=24;step++){
+            /* The shader does not test the first square. It belongs to
+             * the party or lies behind it, outside the picture. */
+            if(step){
+                if(x<0||z<0||x>=map->width||z>=map->height)break;
+                if(!seen[z][x]){
+                    unsigned char square=tiles[x*map->height+z];
+                    unsigned element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+                    unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                        view->world.dungeon,view->world.things,mapIndex,x,z);
+                    if((element!=DUNGEON_ELEMENT_WALL && element!=DUNGEON_ELEMENT_CORRIDOR) ||
+                       (element==DUNGEON_ELEMENT_CORRIDOR &&
+                        ((thing!=THING_NONE && thing!=THING_ENDOFLIST) ||
+                         !lateral_no_footprints(view,x,z,square))) ||
+                       !!scene->solid[z][x]!=(element==DUNGEON_ELEMENT_WALL))return 0;
+                    seen[z][x]=1;
+                }
+                if(scene->solid[z][x])break;
+            }
+            if(edgeX<edgeZ){x+=sx;edgeX+=deltaX;}
+            else {z+=sz;edgeZ+=deltaZ;}
+        }
+    }
+    return 1;
+}
+
+/* Move a side mesh to the place where the physical camera shows it as the
+ * stone camera would. Its native size applies at one cell distance. */
+static int lateral_stone_mesh(const Dm1ModernCamera *camera,Dm1ModernPrimitive *p,int whole)
+{
+    float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    float dx=p->x-camera->x,dz=p->z-camera->z;
+    float side=dz*fx-dx*fz,z=dx*fx+dz*fz+STONE_BACK;
+    if(z<STONE_BACK+0.5f)return 0;
+    float depth=z*focal/STONE_FOCAL,size=(1.0f+STONE_BACK)*focal/STONE_FOCAL;
+    float center=LATERAL_VIEW_CENTER+side*STONE_FOCAL/z;
+    float extent=0.75f*p->width*size*STONE_FOCAL/z;
+    /* The strict walk never cuts a mesh at the edge of the source canvas. */
+    if(whole && center+extent>=LATERAL_CENTER_X && center-extent<=LATERAL_CENTER_X+320)return 0;
+    float lift=p->y+0.5f,floorY=(68.0f-37.1f)*z/STONE_FOCAL-0.518f;
+    p->x=p->previousX=camera->x+fx*depth-fz*side;
+    p->z=p->previousZ=camera->z+fz*depth+fx*side;
+    p->y=p->previousY=floorY+lift*size;
+    p->width*=size;p->height*=size;
+    p->hasPreviousCreaturePose=0;
+    return 1;
+}
+
+/* A central mesh already matches the source picture. Move it along its own
+ * sight lines to the depth where the stone camera sees that square. */
+static int lateral_stone_central(const Dm1ModernCamera *camera,Dm1ModernPrimitive *p)
+{
+    float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    float dx=p->x-camera->x,dz=p->z-camera->z,depth=dx*fx+dz*fz;
+    if(depth<0.1f)return 0;
+    float size=(depth+STONE_BACK)*focal/(STONE_FOCAL*depth);
+    p->x=p->previousX=camera->x+dx*size;
+    p->z=p->previousZ=camera->z+dz*size;
+    p->y*=size;p->previousY=p->y;
+    p->width*=size;p->height*=size;
+    p->hasPreviousCreaturePose=0;
+    return 1;
+}
+
+/* The stone camera stands in the square behind the party. Open it, so
+ * that the walls on both sides of the camera are drawn. */
+static void lateral_stone_open(const Dm1ModernCamera *camera,Dm1ModernScene *workspace)
+{
+    int x=(int)floorf(camera->x-cosf(camera->yawRadians));
+    int z=(int)floorf(camera->z-sinf(camera->yawRadians));
+    if(x<0 || z<0 || x>=DM1_MODERN_GRID_SIZE || z>=DM1_MODERN_GRID_SIZE)return;
+    workspace->solid[z][x]=0;
+    workspace->sourceClass[z][x]=1;
+}
+
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
  * wall fitting, one closed fake wall, unmarked floor sensors,
  * invisible Hall records or bare terrain (two teleporters or four
@@ -479,6 +578,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
     LateralSensor sensors[3];
     int sensorCount=0;
     LateralSensor fitting={0,0,THING_NONE};
+    uint8_t seen[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE]={{0}};
     if(!view||!camera)return 0;
     const struct DungeonDatState_Compat *d=view->world.dungeon;
     const struct DungeonThings_Compat *things=view->world.things;
@@ -521,6 +621,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             int index=x*map->height+z;
             unsigned char square=tiles[index];
             unsigned element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            seen[z][x]=1;
             if(element==DUNGEON_ELEMENT_FAKEWALL){
                 /* PC34 DUNGEON.C F0172:2651-2664 jumps to line 2566
                  * after the random ornament selection. Even an imaginary
@@ -638,6 +739,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
         }
     }
+    if(scene && scene->carvedStone &&
+       !lateral_stone_visible(view,camera,scene,map,tiles,scale,fx,fz,seen))return 0;
     if(recordCount)return !wallMismatch && fitting.thing==THING_NONE && !sensorCount &&
         found==THING_NONE && !pitCount && fakeWall<0 && portals[0]<0;
     if(fitting.thing!=THING_NONE && sensorCount){
@@ -738,6 +841,7 @@ enum { LATERAL_FILL_MESHES=48 };
 
 typedef struct LateralFill {
     int count;
+    int central; /* The first meshes come from the central view. */
     Dm1ModernPrimitive mesh[LATERAL_FILL_MESHES];
     uint32_t seen[DM1_MODERN_GRID_SIZE]; /* One bit per x in each z row. */
     uint32_t open[DM1_MODERN_GRID_SIZE]; /* Fake walls that are open now. */
@@ -932,14 +1036,19 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
     }
     for(int px=0;px<LATERAL_W;px++){
         if(px>=LATERAL_CENTER_X && px<LATERAL_CENTER_X+320)continue;
-        float slope=((float)px+0.5f-LATERAL_VIEW_CENTER)/focal;
-        float dx=fx-fz*slope,dz=fz+fx*slope;
-        int x=(int)floorf(camera->x),z=(int)floorf(camera->z);
+        /* Walk the same rays as the camera that draws the bands. */
+        float slope=((float)px+0.5f-LATERAL_VIEW_CENTER)/(scene->carvedStone?STONE_FOCAL:focal);
+        float dx=fx-fz*slope,dz=fz+fx*slope,ox=camera->x,oz=camera->z;
+        if(scene->carvedStone){
+            float at=fminf((STONE_BACK-0.5f)*1.001f,0.4995f/fabsf(slope));
+            ox+=dx*at-fx*STONE_BACK;oz+=dz*at-fz*STONE_BACK;
+        }
+        int x=(int)floorf(ox),z=(int)floorf(oz);
         int sx=dx<0?-1:1,sz=dz<0?-1:1;
         float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
         float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
-        float edgeX=(sx>0?x+1.0f-camera->x:camera->x-x)*deltaX;
-        float edgeZ=(sz>0?z+1.0f-camera->z:camera->z-z)*deltaZ;
+        float edgeX=(sx>0?x+1.0f-ox:ox-x)*deltaX;
+        float edgeZ=(sz>0?z+1.0f-oz:oz-z)*deltaZ;
         for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
             if(x<0 || z<0 || x>=map->width || z>=map->height)break;
             if(step && scene->solid[z][x] && !(fill->open[z]>>x&1u) &&
@@ -970,6 +1079,7 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
            (p->kind==DM1_MODERN_ITEM && p->sourceItemMesh && p->materialId==13))
             lateral_fill_add(fill,p);
     }
+    fill->central=fill->count;
     /* Nearest squares first, so the bound only drops distant Things. */
     int cx=(int)camera->x,cz=(int)camera->z;
     for(int ring=0;ring<DM1_MODERN_GRID_SIZE;ring++)
@@ -1001,6 +1111,7 @@ static int lateral_fill_collect(const M11_GameViewState *view,const Dm1ModernSce
 static uint64_t lateral_fill_hash(uint64_t hash,const Dm1ModernScene *scene,const LateralFill *fill)
 {
     hash=lateral_hash(hash,&fill->count,sizeof(fill->count));
+    hash=lateral_hash(hash,&fill->central,sizeof(fill->central));
     hash=lateral_hash(hash,fill->open,sizeof(fill->open));
     for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
         if(scene->sourceClass[z][x]==4){
@@ -1070,6 +1181,9 @@ static void lateral_fill_terrain(const Dm1ModernScene *scene,const LateralFill *
     }
 }
 
+/* The CPU renderer has no stone camera. Draw its bands without the stone. */
+enum { LATERAL_NEEDS_PLAIN=-2 };
+
 /* A negative result means the source view itself is unsupported. Never
  * hide a rejected side ray by sampling it again at lower resolution. */
 static int lateral_queue_at(const M11_GameViewState *view,
@@ -1095,6 +1209,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
     HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
+    HASH_FIELD(carvedStone);
     HASH_FIELD(creatureMeshDetailStrength);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
@@ -1173,8 +1288,22 @@ static int lateral_queue_at(const M11_GameViewState *view,
             /* The central owner page gives G79 pixels material 7. */
             if(scene->sourceCeilingLight)workspace.ceilingMaterialId=7;
         }
-        for(int i=0;i<meshCount;i++)
-            if(!dm1_modern_scene_add_primitive(&workspace,&meshes[i]))return -1;
+        if(scene->carvedStone)lateral_stone_open(&side,&workspace);
+        int placedCount=0;
+        for(int i=0;i<meshCount;i++){
+            Dm1ModernPrimitive placed=meshes[i];
+            if(scene->carvedStone){
+                if(filled && i<fill.central){
+                    if(!lateral_stone_central(&side,&placed))continue;
+                }else if(!lateral_stone_mesh(&side,&placed,!filled)){
+                    if(filled)continue;
+                    return -1;
+                }
+            }
+            if(!dm1_modern_scene_add_primitive(&workspace,&placed))return -1;
+            placedCount++;
+        }
+        meshCount=placedCount;
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
@@ -1193,6 +1322,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
         if(!gpu){
             *limit=scale;
             if(scale>DM1_LATERAL_CPU_MAX_SCALE)goto smaller;
+            if(scene->carvedStone)return LATERAL_NEEDS_PLAIN;
             if(pixels>storagePixels){
                 float *next=(float *)malloc(pixels*9u*sizeof(float));
                 uint16_t *nextIds=(uint16_t *)malloc(pixels*sizeof(*ids));
@@ -1259,8 +1389,14 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
      * both ray grids even when CPU fallback last rendered a smaller one. */
     if(hdr || previousHdr || requestedScale!=scale)requestedScale=workingScale=scale;
     previousHdr=hdr;
+    static Dm1ModernScene plain;
+    if(scene->carvedStone && !gpuRequested){plain=*scene;plain.carvedStone=0;scene=&plain;}
     for(;;){
         int result=lateral_queue_at(view,scene,camera,exposure,&workingScale,gpuRequested,drawable);
+        if(result==LATERAL_NEEDS_PLAIN){
+            plain=*scene;plain.carvedStone=0;scene=&plain;gpuRequested=0;
+            continue;
+        }
         if(result || workingScale<=DM1_LATERAL_CPU_MAX_SCALE)return result>0;
         workingScale=dm1_modern_lateral_lower(workingScale);
     }
@@ -4104,6 +4240,22 @@ void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
+int M11_Dm1ModernCarvedStoneRequested(void)
+{
+    const char *stone=getenv("FIRESTAFF_DM1_MODERN_STONE");
+    return !stone || strcmp(stone,"0")!=0;
+}
+
+/* Party torch color for samples that bypass the scene light. */
+static void progressive_torch_tone(uint8_t color[4])
+{
+    static const unsigned gain[3]={252u,210u,160u}; /* Out of 256. */
+    for(int c=0;c<3;c++){
+        unsigned value=color[c]*gain[c]>>8;
+        color[c]=(uint8_t)(value>255u?255u:value);
+    }
+}
+
 static int progressive_compose(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,int sceneScale,uint64_t *drawMask,
     uint64_t *itemMask,int *panelBound,int live)
@@ -4240,6 +4392,7 @@ static int progressive_compose(const M11_GameViewState *view,
        view->world.party.mapY<0 || view->world.party.mapY>=map->height) return 0;
     dm1_modern_scene_init(&scene);
     scene.sourceSmoothSurfaces=1;
+    scene.carvedStone=live && M11_Dm1ModernCarvedStoneRequested();
     scene.primitiveContactShadowStrength=0.6f;
     scene.creatureMeshDetailStrength=0.8f;
     if(!light->attempted){
@@ -4477,6 +4630,15 @@ static int progressive_compose(const M11_GameViewState *view,
             view,frameOwners,sizeof(frameOwners));
     int openFrame=occupiedGrate || M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
         view,frameOwners,sizeof(frameOwners));
+    /* Carved views model the surround of a closed door as well. */
+    int surround=!openFrame && scene.carvedStone && !scene.sourceWallOrnamentsRgba &&
+        M11_GameView_CopyDm1ModernProgressiveDoorSurround(view,frameOwners,sizeof(frameOwners));
+    if(surround){
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(frameOwners[i] && (owner[i] ||
+            (16u|(frameOwners[i]&15u))!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]))
+            frameOwners[i]=0;
+        openFrame=1;
+    }
     if(openFrame){
         openFrame=havePigment;
         memset(framePaint,0,sizeof(framePaint));
@@ -4514,6 +4676,17 @@ static int progressive_compose(const M11_GameViewState *view,
        scene.sourceDoor[grateY][grateX].rawSquare==grate &&
        !dm1_modern_source_door_side(&scene,grateX,grateY,direction&1))
         scene.solid[grateY][grateX]=0;
+    /* PC34 pixels show every door panel and pit in the source view. The
+     * box and the floor hole of the physical camera would stand beside
+     * them. The lateral view gets its boxes back below. */
+    static uint8_t lateralSolid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    static uint8_t lateralClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    memcpy(lateralSolid,scene.solid,sizeof(lateralSolid));
+    memcpy(lateralClass,scene.sourceClass,sizeof(lateralClass));
+    if(scene.carvedStone)for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+        if(scene.sourceClass[z][x]==4u)scene.solid[z][x]=0;
+        if(scene.sourceClass[z][x]==2u)scene.sourceClass[z][x]=5u;
+    }
     uint64_t ownership=UINT64_C(1469598103934665603);
     int taa=0,temporalCut=1;
     if(live){
@@ -4682,9 +4855,16 @@ static int progressive_compose(const M11_GameViewState *view,
         epxMask=runEnd;
     }
     progressive_source_epx(sourceEpx,epxMask,indexed);
-    uint32_t packedPalette[256];
+    static uint8_t nativeColors[SOURCE_W*SOURCE_H];
+    if(!M11_GameView_CopyDm1ModernNativeColors(view,nativeColors,sizeof(nativeColors)))
+        memset(nativeColors,0,sizeof(nativeColors));
+    uint32_t packedPalette[256],nativePalette[256];
     for(int i=0;i<256;i++){
         uint8_t color[4]={palette[i][0],palette[i][1],palette[i][2],255u};
+        memcpy(&nativePalette[i],color,sizeof(color));
+        /* Doors, stairs, pits and creatures that have no model yet share
+         * the warm light. Items and field sparks keep their colors. */
+        if(scene.carvedStone && gpuPresented)progressive_torch_tone(color);
         memcpy(&packedPalette[i],color,sizeof(color));
     }
     for(int y=0;y<SOURCE_H;y++){
@@ -4760,7 +4940,10 @@ static int progressive_compose(const M11_GameViewState *view,
                     size_t pos=row+(unsigned)x*SCALE+(unsigned)k;
                     size_t offset=(size_t)(x-sx)*SCALE+(unsigned)k;
                     uint8_t *out=pixel+offset*4u;
-                    if(ids[pos]==15u)memcpy(out,doorViewport+pos*4u,4u);
+                    if(ids[pos]==15u){
+                        memcpy(out,doorViewport+pos*4u,4u);
+                        if(scene.carvedStone && gpuPresented)progressive_torch_tone(out);
+                    }
                     else if(owner[sourceRow+(unsigned)x] ||
                        (creatureWriters[sourceRow+(unsigned)x] &&
                         creatureBound[creatureWriters[sourceRow+(unsigned)x]-1u]) ||
@@ -4768,14 +4951,17 @@ static int progressive_compose(const M11_GameViewState *view,
                         itemBound[itemWriters[sourceRow+(unsigned)x]-1u]))
                         memcpy(out,sceneRow+(pos-row)*4u,4u);
                     else{
-                        uint32_t color=packedPalette[epx[x*2+(k>=repeat)]];
+                        uint32_t color=(nativeColors[sourceRow+(unsigned)x]?
+                            nativePalette:packedPalette)[epx[x*2+(k>=repeat)]];
                         memcpy(out,&color,4u);
                     }
                 }
             }else{
                 for(int x=sx;x<end;x++){
-                    uint32_t left=packedPalette[epx[x*2]];
-                    uint32_t right=packedPalette[epx[x*2+1]];
+                    const uint32_t *colors=nativeColors[sourceRow+(unsigned)x]?
+                        nativePalette:packedPalette;
+                    uint32_t left=colors[epx[x*2]];
+                    uint32_t right=colors[epx[x*2+1]];
                     for(int k=0;k<repeat;k++){
                         memcpy(dst+((size_t)x*SCALE+k)*4u,&left,4u);
                         memcpy(dst+((size_t)x*SCALE+repeat+k)*4u,&right,4u);
@@ -4822,6 +5008,8 @@ static int progressive_compose(const M11_GameViewState *view,
         /* Give the fixed full presenter a chance to supply linear data. */
         if(!queued && scale>4)return 0;
     }
+    memcpy(scene.solid,lateralSolid,sizeof(lateralSolid));
+    memcpy(scene.sourceClass,lateralClass,sizeof(lateralClass));
     (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,1.0f);
     return 1;
 }

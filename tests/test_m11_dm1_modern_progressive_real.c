@@ -9822,7 +9822,10 @@ int main(void)
     }
     /* The entrance walk alternates the orientation of G78/G79 and switches
      * between full and progressive presentation. Repeat the four poses
-     * through the host presenter on the actual PC34 floor set. */
+     * through the host presenter on the actual PC34 floor set. The tones
+     * belong to the shared materials. dm1_modern_carved_stone_gl checks
+     * the carved stone that replaces them by default. */
+    setenv("FIRESTAFF_DM1_MODERN_STONE","0",1);
     {
         static uint8_t first[224*136],planes[224*136],marks[224*136];
         view.world.party.mapIndex=view.world.newPartyMapIndex=0;
@@ -9942,6 +9945,7 @@ int main(void)
             }
         }
     }
+    unsetenv("FIRESTAFF_DM1_MODERN_STONE");
     /* DUNVIEW.C:3913-3928 draws C346 then C026. The Hall mirror backing
      * alone lost 571 changed pixels when Chani was drawn over it. */
     {

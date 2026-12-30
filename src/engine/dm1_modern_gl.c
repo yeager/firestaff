@@ -73,6 +73,7 @@ typedef struct GlApi {
  PFNGLGENFRAMEBUFFERSPROC GenFramebuffers;
  PFNGLBINDFRAMEBUFFERPROC BindFramebuffer;
  PFNGLFRAMEBUFFERTEXTURE2DPROC FramebufferTexture2D;
+ PFNGLFRAMEBUFFERTEXTURELAYERPROC FramebufferTextureLayer;
  PFNGLDRAWBUFFERSPROC DrawBuffers;
  PFNGLCHECKFRAMEBUFFERSTATUSPROC CheckFramebufferStatus;
  PFNGLDELETEFRAMEBUFFERSPROC DeleteFramebuffers;
@@ -140,8 +141,9 @@ typedef struct GlState {
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
  int edgeTags;
+ int stoneSide;
  int sourceDetailEnabled,temporalDetailEnabled,temporalReflectionEnabled;
- GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface,sourceOrnaments;
+ GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,stoneMaps,panelPreview,sourceSurface,sourceOrnaments;
  SourceTextureCache sourceSurfaceCache,sourceOrnamentCache;
  int panelPreviewReady;
  uint64_t panelPreviewHash;
@@ -204,7 +206,8 @@ static int load_api(GlApi *g){
  LOAD(EnableVertexAttribArray,"glEnableVertexAttribArray");
  LOAD(VertexAttribPointer,"glVertexAttribPointer");
  LOAD(GenFramebuffers,"glGenFramebuffers");LOAD(BindFramebuffer,"glBindFramebuffer");
- LOAD(FramebufferTexture2D,"glFramebufferTexture2D");LOAD(DrawBuffers,"glDrawBuffers");
+ LOAD(FramebufferTexture2D,"glFramebufferTexture2D");LOAD(FramebufferTextureLayer,"glFramebufferTextureLayer");
+LOAD(DrawBuffers,"glDrawBuffers");
  LOAD(CheckFramebufferStatus,"glCheckFramebufferStatus");
  LOAD(DeleteFramebuffers,"glDeleteFramebuffers");
  LOAD(GenTextures,"glGenTextures");LOAD(BindTexture,"glBindTexture");
@@ -317,13 +320,18 @@ static const char vertex_shader[]=
  "layout(location=7) in vec3 modelPosition;\n"
  "layout(location=8) in vec3 emission;\n"
  "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
- "uniform vec2 jitterClip;\n"
+ "uniform vec2 jitterClip; uniform vec4 stoneWarp;\n"
  "uniform int planarPass;uniform float planarHeight;\n"
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
  "out vec3 vPreviousPosition; out vec3 vModelPosition; out vec3 vEmission; out float vTint; flat out float vSpriteLayer;\n"
  "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
  " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
  " float projectedY=planarPass!=0?2.0*planarHeight-position.y:position.y;\n"
+ /* Side bands with carved stone: show the dungeon from the stone camera
+  * of dm1_modern_stone_shade_gl.inc. Items and creatures are already
+  * placed for it. Clip distances stay those of the physical camera. */
+ " if(stoneWarp.x>0.0&&properties.z!=6.0&&properties.z!=13.0){float z=f+stoneWarp.y,t=position.y+0.5;\n"
+ "  f=z*stoneWarp.x;projectedY=mix(z*stoneWarp.z-0.518,z*stoneWarp.w+0.1965,t);}\n"
  " gl_Position=vec4(right/tanHalf+jitterClip.x*f,projectedY*aspect/tanHalf+jitterClip.y*f,\n"
  " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
  " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f;\n"
@@ -366,7 +374,7 @@ static const char fragment_shader[]=
  "uniform samplerCubeShadow meshDepth; uniform int meshShadows;\n"
  "uniform sampler2DArray spriteMaps;\n"
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
- "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
+ "uniform float meshDetailStrength;\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive,sourceStoneLight;\n"
  "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask,stoneFinishMask; uniform float sourceFloorRoughness;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
@@ -380,6 +388,12 @@ static const char fragment_shader[]=
  "uniform int planarPass,planarReady;uniform float planarHeight,viewHeight,waterTime;\n"
  "uniform vec2 puddleOrigin;uniform sampler2D planarColorMap;uniform vec4 planarRows[32];\n"
  "uniform int metallicMapMask;\n"
+ /* The 64 x 64 detail tile repeats four times across the last albedo
+  * layer. Sharing that array leaves one of the 16 guaranteed texture
+  * units for the stone maps. */
+ "vec4 meshDetailAt(vec2 uv){return textureLod(albedoMaps,vec3(uv*0.25,float(textureSize(albedoMaps,0).z-1)),0.0);}\n"
+ "uniform sampler2DArray stoneMaps; uniform int stoneMapsReady; uniform vec4 stoneLamp;\n"
+#include "dm1_modern_stone_shade_gl.inc"
  "float skinHash(ivec2 p){uint h=uint(p.x)*0x8da6b343u ^ uint(p.y)*0xd8163841u;\n"
  " h^=h>>16;h*=0x7feb352du;h^=h>>15;h*=0x846ca68bu;h^=h>>16;\n"
  " return float(h&0x00ffffffu)*(1.0/16777215.0);}\n"
@@ -390,7 +404,7 @@ static const char fragment_shader[]=
  " slope=12.0*u*(1.0-u)*vec2(mix(b-a,d-c,f.y),hi-lo);\n"
  " return 2.0*mix(lo,hi,f.y)-1.0;}\n"
  " vec4 cabanPixel(ivec2 p){return texelFetch(albedoMaps,\n"
- "  ivec3((p&ivec2(127))+ivec2(128,0),textureSize(albedoMaps,0).z-1),0);}\n"
+ "  ivec3((p&ivec2(127))+ivec2(128,0),textureSize(albedoMaps,0).z-2),0);}\n"
  " vec4 cabanSample(vec2 uv){vec2 at=uv*vec2(1024,512)-0.5,f=fract(at);\n"
  "  ivec2 p=ivec2(floor(at));vec4 a=cabanPixel(p),b=cabanPixel(p+ivec2(1,0));\n"
  "  vec4 c=cabanPixel(p+ivec2(0,1)),d=cabanPixel(p+ivec2(1,1));\n"
@@ -531,13 +545,66 @@ static const char fragment_shader[]=
  " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
  " if(vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)&&(stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv*=0.5;\n"
  " vec2 scanUV=uv; sourceFloor=sourceFloor&&sourceMaterial==1.0;\n"
- " if(!sourceFloor&&sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
+ /* Carved stone. Without a source page the lateral view decides from
+  * the grid which surface each pixel shows. */
+ " bool carved=stoneMapsReady!=0&&vSpriteLayer== -1.0&&ornamentSample.a<=0.5&&\n"
+ "  (sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0);\n"
+ " StonePlace place;vec2 stoneUv=vec2(0);float stoneLayer=0.0,stoneTop=1.0,stoneOpen=1.0,stoneFade=0.0;\n"
+ " vec4 stoneSkin=vec4(0),stoneForm=vec4(0);\n"
+ " if(carved){sourceFloor=false;\n"
+ "  int kind=stoneMapsReady==2?-1:sourceMaterial==0.0?0:sourceMaterial==1.0?1:2;\n"
+ "  place=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),kind);\n"
+ "  if(kind<0){\n"
+ /* Door frames stand in front of the walls that the grid gives. */
+ "   float height=vWorldPosition.y+0.5;vec3 side=abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0);\n"
+ "   vec2 at=vec2(dot(vWorldPosition,side),height*0.75)/stoneTile,gx=dFdx(at),gy=dFdy(at);\n"
+ "   float z=vDepth*tan(0.55)*stoneFocal/112.0;\n"
+ "   bool slab=abs(fract(dot(vWorldPosition,abs(n)))-0.5)<0.25;\n"
+ "   if(slab&&abs(n.y)<0.5&&z<place.far-0.2){place.kind=0;place.far=z;place.n=n;place.t=side;place.b=vec3(0,1,0);\n"
+ "    place.at=vec3(vWorldPosition.x,mix(stoneGround,stoneRoof,height),vWorldPosition.z);place.uv=at;place.gx=gx;place.gy=gy;}\n"
+ "   else if(place.kind==1)stonePit(place);\n"
+ "   sourceMaterial=place.kind==0?0.0:place.kind==1?1.0:7.0;\n"
+ "   sourceColor=place.kind==0?sourceWallColor:place.kind==1?sourceFloorColor:sourceCeilingColor;}\n"
+ "  n=place.n;stoneLayer=float(place.kind*2);stoneFade=1.0-smoothstep(4.0,8.0,place.far);\n"
+ "  vec3 toward=-normalize(place.ray);\n"
+ "  vec2 into=-vec2(dot(toward,place.t),dot(toward,place.b))*(stoneDepth/stoneTile*stoneFade*smoothstep(0.08,0.34,dot(toward,n)))/max(dot(toward,n),0.16);\n"
+ "  stoneUv=stoneTrace(place.uv,into,stoneLayer,place.gx,place.gy,stoneTop);\n"
+ "  stoneSkin=textureGrad(stoneMaps,vec3(stoneUv,stoneLayer),place.gx,place.gy);\n"
+ "  stoneForm=textureGrad(stoneMaps,vec3(stoneUv,stoneLayer+1.0),place.gx,place.gy);\n"
+ "  stoneForm.xy=stoneForm.xy*2.0-1.0;stoneOpen=stoneForm.w;\n"
+ /* Close surfaces add the plain rock at a finer scale. */
+ "  float close=1.0-smoothstep(1.4,3.4,place.far);\n"
+ "  if(close>0.0){vec2 at=stoneUv.yx*5.0+vec2(0.37,0.11);\n"
+ "   vec4 skin=textureGrad(stoneMaps,vec3(at,6.0),place.gx.yx*5.0,place.gy.yx*5.0);\n"
+ "   vec4 form=textureGrad(stoneMaps,vec3(at,7.0),place.gx.yx*5.0,place.gy.yx*5.0);\n"
+ "   stoneForm.xy+=(form.yx*2.0-1.0)*0.5*close;stoneOpen*=mix(1.0,form.w,0.5*close);\n"
+ "   stoneSkin.rgb*=mix(vec3(1),clamp(skin.rgb/0.80,0.5,1.3),0.6*close);}}\n"
+ /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
+  * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
+ " bool framed=stoneMapsReady!=0&&sourceFramePaint==1&&vSpriteLayer<0.0&&ornamentSample.a>0.5;\n"
+ " if(framed){vec2 at=(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)-stoneView.xy)/stoneView.z;\n"
+ "  vec2 side=vec2(-cameraForward.y,cameraForward.x);float z=stoneBack+0.8;\n"
+ "  vec2 ground=cameraXZ+cameraForward*(z-stoneBack)+side*(at.x*z/stoneFocal);\n"
+ "  place.kind=3;place.far=z;place.at=vec3(ground.x,(stoneFootRow-at.y)*z/stoneFocal,ground.y);\n"
+ "  place.n=vec3(-cameraForward.x,0,-cameraForward.y);place.t=vec3(side.x,0,side.y);place.b=vec3(0,1,0);\n"
+ "  place.ray=vec3(cameraForward.x,0,cameraForward.y)+place.t*at.x/stoneFocal+vec3(0,(stoneFootRow-at.y)/stoneFocal,0);\n"
+ "  place.uv=vec2(at.x,-at.y)*z/stoneFocal*1.6;place.gx=vec2(z/(stoneFocal*stoneView.z)*1.6,0);place.gy=place.gx.yx;\n"
+ "  stoneSkin=textureGrad(stoneMaps,vec3(place.uv,6.0),place.gx,place.gy);\n"
+ "  stoneForm=textureGrad(stoneMaps,vec3(place.uv,7.0),place.gx,place.gy);\n"
+ "  stoneForm.xy=stoneForm.xy*2.0-1.0;stoneOpen=stoneForm.w;\n"
+ "  if(bevel>=144.0)sourceColor=sourceWallColor;\n"
+ "  float top=max(ornamentSample.r,max(ornamentSample.g,ornamentSample.b)),low=min(ornamentSample.r,min(ornamentSample.g,ornamentSample.b));\n"
+ "  float paint=dot(ornamentSample.rgb,vec3(0.2126,0.7152,0.0722));\n"
+ "  if(bevel<144.0||top-low>0.15){stoneForm=vec4(0,0,0.5,1);ornamentSample.rgb=pow(ornamentSample.rgb,vec3(0.8));}\n"
+ "  else ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}\n"
+ " if(!carved&&!sourceFloor&&sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
  "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
  " vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
  " if(ornamentSample.a>0.5)albedoSample=ornamentSample;\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
+ " if(carved)albedoSample=vec4(stoneSkin.rgb,1);\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
  " bool rat=vTint> -5.4&&vTint< -4.8;\n"
  " bool linen=vTint> -3.25&&vTint< -2.75;\n"
@@ -556,7 +623,7 @@ static const char fragment_shader[]=
  "  mapNormal=vec3(floorSlope+grain.xy*0.80,1.0);albedo=vec3(max(0.20,0.76+grain.z*0.90-0.020*joint));}\n"
  " bool masonry=sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&sourceMaterial==0.0&&abs(n.y)<0.5&&(stoneFinishMask&1)!=0;\n"
  " float stoneFinish=0.0;\n"
- " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<6.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
+ " if(!carved&&sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<6.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
  "  vec3 grain=texture(roughnessMaps,vec3(uv*2.0,layer)).gba-vec3(0.5);\n"
  "  float fade=1.0-smoothstep(2.0,6.0,vDepth);\n"
  "  mapNormal.xy+=grain.xy*1.3*fade;albedo*=1.0+grain.z*1.5*fade;\n"
@@ -595,9 +662,9 @@ static const char fragment_shader[]=
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
  " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
  " vec3 w=abs(n);w/=max(w.x+w.y+w.z,0.0001);\n"
- " detail=texture(meshDetailMap,vModelPosition.yz*12.0).rgb*w.x+\n"
- " texture(meshDetailMap,vModelPosition.xz*12.0).rgb*w.y+\n"
- " texture(meshDetailMap,vModelPosition.xy*12.0).rgb*w.z;\n"
+ " detail=meshDetailAt(vModelPosition.yz*12.0).rgb*w.x+\n"
+ " meshDetailAt(vModelPosition.xz*12.0).rgb*w.y+\n"
+ " meshDetailAt(vModelPosition.xy*12.0).rgb*w.z;\n"
  " mapNormal=normalize(vec3((detail.rg*2.0-1.0)*meshDetailStrength*0.25,1.0));}\n"
  /* Use posed UVs for skin, shells, bark and scales.
   * Match the primary slopes and secondary colour in screamer_detail. */
@@ -663,8 +730,8 @@ static const char fragment_shader[]=
  "    surfaceVariation=0.26*sa*cb+0.11*sin(2.0*a+b)+0.28*(pebble*pebble-0.26);}\n"
  "  else if(!tree){\n"
  "   vec2 q=vUv*12.0,stepUv=vec2(1.0/64.0,0);\n"
- "   dx=texture(meshDetailMap,q+stepUv).a-texture(meshDetailMap,q-stepUv).a;\n"
- "   dy=texture(meshDetailMap,q+stepUv.yx).a-texture(meshDetailMap,q-stepUv.yx).a;\n"
+ "   dx=meshDetailAt(q+stepUv).a-meshDetailAt(q-stepUv).a;\n"
+ "   dy=meshDetailAt(q+stepUv.yx).a-meshDetailAt(q-stepUv.yx).a;\n"
  "  }else if(vTint< -9.5){\n"
  "   float a=vUv.x*6.28318530718;\n"
  "   float warp=sin(a*9.0+vUv.y*13.0);\n"
@@ -726,7 +793,7 @@ static const char fragment_shader[]=
  "  float b=skinNoise(vUv*153.0+vec2(17,31),db);\n"
  "  float c=skinNoise(vUv*23.0+vec2(9,4),dc);\n"
  "  vec2 facePalm=textureLod(albedoMaps,vec3(clamp(vUv,0.004,0.996)*0.5,\n"
- "    float(textureSize(albedoMaps,0).z-1)),0.0).rg;\n"
+ "    float(textureSize(albedoMaps,0).z-2)),0.0).rg;\n"
  "  skinTone=(vTint< -22.25?facePalm.g:facePalm.r)*255.0/128.0;\n"
  "  skinVariation=0.35*a+0.15*b+0.30*c;vec2 slope=0.018*da+0.008*db;\n"
  "  skinGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
@@ -743,14 +810,22 @@ static const char fragment_shader[]=
  " n=normalize(n+vec3(n.z*slope.x,slope.y,-n.x*slope.x));}\n"
  " else if(bevel==255.0){vec3 bitangent=masonry?vec3(0,1,0):cross(n,tangent);\n"
  "  n=normalize(tangent*mapNormal.x+bitangent*mapNormal.y+n*mapNormal.z);}\n"
- " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
+ " if(carved||framed)n=normalize(place.t*stoneForm.x+place.b*stoneForm.y+place.n*sqrt(max(0.04,1.0-dot(stoneForm.xy,stoneForm.xy))));\n"
+ " vec3 l=normalize(lightDirection);vec3 keyColor=lightColor;\n"
+ /* Floor items in a carved room take the carried light of the stone around
+  * them. The fixed world key left metal black whenever the party faced it. */
+ " if(stoneMapsReady!=0&&sourceMaterial==13.0){\n"
+ "  vec2 ground=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
+ "  vec3 toLamp=vec3(ground.x,0.62,ground.y)-vWorldPosition;float reach=length(toLamp);l=toLamp/reach;\n"
+ "  keyColor=vec3(1.0,0.74,0.48)*mix(1.25,0.7,smoothstep(0.8,3.5,reach));}\n"
+ " vec3 h=normalize(v+l);\n"
  " float rough=clamp(sourceFloor?sourceFloorRoughness:roughMap.r,0.04,1.0);\n"
- " rough=clamp(rough+stoneFinish,0.04,1.0);\n"
+ " rough=clamp(rough+stoneFinish,0.04,1.0);if(carved||framed)rough=stoneForm.z;\n"
  " if(meshDetail){\n"
  " float detail=texture(roughnessMaps,vec3(vUv*8.0,4.0)).r;\n"
  " rough=clamp(rough*(1.0+meshDetailStrength*(detail-0.82)/0.82),0.04,1.0);}\n"
  " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"
- " float normalVariance=max(0.0,1.0-dot(mapNormal,mapNormal));\n"
+ " float normalVariance=carved||framed?0.0:max(0.0,1.0-dot(mapNormal,mapNormal));\n"
  " rough=pow(clamp(pow(rough,4.0)+normalVariance*0.25,0.00000256,1.0),0.25);\n"
  " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
  " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
@@ -776,7 +851,7 @@ static const char fragment_shader[]=
  /* Match screamer_detail in the CPU renderer. */
  " if(streaks||(vTint< -7.5&&vTint> -11.5&&sourceMesh)){\n"
  "  if(meshDetailStrength>0.0&&vDepth<3.8){\n"
- "   float variation=(tree||streaks)?surfaceVariation:texture(meshDetailMap,vUv*12.0).a*(255.0/128.0)-1.0;\n"
+ "   float variation=(tree||streaks)?surfaceVariation:meshDetailAt(vUv*12.0).a*(255.0/128.0)-1.0;\n"
  "   float detailGain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth));\n"
  "   float gain=detailGain*variation;base*=1.0+gain;\n"
  "   if(fleck>0.0)base=mix(base,vTint< -9.5?vec3(0.11):vec3(0,0.70,0.70),detailGain*fleck);\n"
@@ -794,7 +869,7 @@ static const char fragment_shader[]=
  "    rough=clamp(rough+gain*(0.14*cut-pigment),0.04,1.0);}\n"
  "   base*=brightness;}}\n"
  " else if(vTint< -2.5&&sourceMesh){\n"
- "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-2)));\n"
+ "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-3)));\n"
  "  float contrast=(vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0;\n"
  "  if(rat&&vTint< -5.1)contrast=1.0;\n"
  "  if(linen){float f=fract(vModelPosition.z);\n"
@@ -814,7 +889,7 @@ static const char fragment_shader[]=
  "   float luma=sourceSmoothSurfaces==1?smoothSource(sourceSurfaceMap,at,2,false,true).b:floorSample.b;\n"
  "   float y=pow(luma,2.2),a=2.51-2.43*y,b=0.03-0.59*y;\n"
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
- "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*roomScale*(max(l.y,0.0)*lightIntensity*lightColor*canopyVisibility(vWorldPosition)/3.14159265+environmentColor*0.55);\n"
+ "   vec3 floorDiffuse=sourceFloorColor*sourceStaticHdrScale*roomScale*(max(normalize(lightDirection).y,0.0)*lightIntensity*lightColor*canopyVisibility(vWorldPosition)/3.14159265+environmentColor*0.55);\n"
  "   incoming=mix(vec3(min(target,1.0)),floorDiffuse,0.4);}\n"
  "   float pass=0.96*(1.0-pow(1.0-clamp(dot(normalize(vNormal),v),0.0,1.0),5.0));\n"
  "   float transmission=0.69*pass*pass*pass*pass;\n"
@@ -825,13 +900,13 @@ static const char fragment_shader[]=
  " vec3 f0=mix(vec3(waterSurface?0.02:0.04),base,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
  " float directPower=lightIntensity*canopyVisibility(vWorldPosition);if(sunReady!=0)directPower*=sunSurface(vWorldPosition);\n"
- " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*directPower*nl;\n"
- " if(silk)linear+=base*(silkDiffuse(dot(n,l))-nl)*lightColor*directPower/3.14159265;\n"
+ " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*keyColor*directPower*nl;\n"
+ " if(silk)linear+=base*(silkDiffuse(dot(n,l))-nl)*keyColor*directPower/3.14159265;\n"
  " bool wool=abs(vTint+13.25)<0.01;\n"
- " if(wool)linear+=base*woolSheen(nl,nv,nh)*lightColor*directPower*nl;\n"
+ " if(wool)linear+=base*woolSheen(nl,nv,nh)*keyColor*directPower*nl;\n"
  " bool skin=vTint< -21.5;vec3 scatter=vec3(0.35,0.12,0.06);\n"
  " if(skin){float wrap=max(0.0,(dot(n,l)+0.25)/1.25)-nl;\n"
- "  linear+=base*scatter*wrap*lightColor*directPower/3.14159265;}\n"
+ "  linear+=base*scatter*wrap*keyColor*directPower/3.14159265;}\n"
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(longitude(reflectDir.xz),acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
  " vec2 diffuseUv=vec2(longitude(n.xz),acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
@@ -842,7 +917,7 @@ static const char fragment_shader[]=
  " float room=(sourceMaterial==0.0||sourceMaterial==1.0||vTint< -1.5||vSpriteLayer< -1.5||\n"
  "  (sourceMaterial==12.0&&sourceFramePaint==1)||(sourceMaterial==7.0&&sourceCeilingReference==0.0))?roomScale:1.0;\n"
  " linear*=room;\n"
- " if(sourceMaterial==7.0)linear+=base*max(sourceCeilingBounce,0.0);\n"
+ " if(sourceMaterial==7.0&&!carved)linear+=base*max(sourceCeilingBounce,0.0);\n"
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
  " if(pointIntensity>0.0&&pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
@@ -882,7 +957,34 @@ static const char fragment_shader[]=
  " linear+=vEmission+transmitted; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor*room,fog);\n"
 #include "dm1_modern_atmosphere_gl.inc"
  " shaded+=sunlightScatter(clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35))*lightColor*room;\n"
- " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0){\n"
+ " if(carved||framed){\n"
+ /* The party carries one warm light. The active palette bank already holds
+  * the torch and magic light of ReDMCSB PANEL.C F0337, so it alone sets
+  * the strength. A faint cool fill keeps the far corridor readable. */
+ "  vec2 side=vec2(-cameraForward.y,cameraForward.x);\n"
+ "  vec2 ground=cameraXZ+cameraForward*stoneLamp.x+side*stoneLamp.y;\n"
+ "  vec3 toLamp=vec3(ground.x,stoneLamp.z,ground.y)-place.at;float reach=length(toLamp);toLamp/=reach;\n"
+ "  vec3 eye=-normalize(place.ray),mid=normalize(eye+toLamp);\n"
+ "  float facing=max(dot(n,toLamp),0.0),seen=1.0;\n"
+ "  if(meshShadows!=0&&pointIntensity>0.0){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
+ "   if(far>0.001&&far<16.0)seen=mix(0.25,1.0,meshVisibility(d/far,far));}\n"
+ "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,0.12+0.88*stoneShadow(stoneUv,stoneTop,\n"
+ "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,place.gx,place.gy),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"
+ "  float level=stoneLamp.w/(reach*reach+0.22);\n"
+ "  float gloss=pow(max(dot(n,mid),0.0),2.0/(rough*rough*rough*rough))*(0.5/(rough*rough*rough*rough)+0.25)*0.04;\n"
+ "  vec3 warm=vec3(1.0,0.60,0.29)*level,cool=vec3(0.060,0.068,0.085);\n"
+ "  shaded=base*warm*seen*(facing*mix(0.55,1.0,stoneOpen)+0.10*stoneOpen)+warm*seen*facing*gloss;\n"
+ "  shaded+=base*(cool+warm*0.05)*stoneOpen*(0.75+0.25*n.y);\n"
+ "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16);\n"
+ "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,place.far));\n"
+ "  shaded*=roomScale;}\n"
+ /* A door leaf in a side band takes the same light. Its tint is dark. */
+ " else if(stoneMapsReady==2&&sourceMaterial==2.0){\n"
+ "  vec2 ground=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
+ "  vec3 toLamp=vec3(ground.x,stoneLamp.z,ground.y)-vec3(vWorldPosition.x,vWorldPosition.y*0.71-0.16,vWorldPosition.z);\n"
+ "  float reach=length(toLamp),haze=exp(-max(reach-0.5,0.0)*0.16);\n"
+ "  shaded=3.0*base*(vec3(1.0,0.60,0.29)*stoneLamp.w/(reach*reach+0.22)*(max(dot(n,toLamp/reach),0.0)+0.10)+vec3(0.060,0.068,0.085))*haze*roomScale;}\n"
+ " else if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0){\n"
  "  shaded*=sourceStaticHdrScale*sourceDetail;\n"
  "  if(sourceLuminance>=0.0){float y=pow(sourceLuminance,2.2);\n"
  "   float a=2.51-2.43*y,b=0.03-0.59*y;\n"
@@ -902,7 +1004,7 @@ static const char fragment_shader[]=
  "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6); }\n"
- " if(sourceWallLuminance!=0&&ornamentSample.a>0.5&&sourceMaterial==12.0){\n"
+ " if(sourceWallLuminance!=0&&!framed&&ornamentSample.a>0.5&&sourceMaterial==12.0){\n"
  "  float displayY=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
  "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
  "  float a=2.51-2.43*y,b=0.03-0.59*y;\n"
@@ -924,6 +1026,9 @@ static const char fragment_shader[]=
  "    float fresnel=0.02+0.98*pow(1.0-max(dot(v,n),0.0),5.0);\n"
  "    shaded=mix(shaded,reflected,clamp(fresnel,0.02,0.98));}}\n"
  " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
+ /* The floor reflection pass first removes environment light that the
+  * carved stone never receives. Full roughness keeps it out. */
+ " if(carved)hdrColor.a=1.0;\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
  "  detailMeta=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
@@ -1296,12 +1401,11 @@ static unsigned detail_hash(int x,int y){
  value^=value>>13;value*=1274126177u;return value^(value>>16);
 }
 
-static GLuint make_mesh_detail(GlApi *g){
+static void make_mesh_detail(uint8_t *tile,int side){
  enum { SIZE=64 };
  _Static_assert(SIZE==DM1_MODERN_DRAGON_SCALE_SIZE,"Dragon detail texture mismatch");
  float height[SIZE*SIZE];
  uint8_t rgba[SIZE*SIZE*4];
- GLuint texture=0;
  int x,y;
  for(y=0;y<SIZE;y++)for(x=0;x<SIZE;x++){
   float center=(detail_hash(x,y)&255u)/255.0f;
@@ -1318,15 +1422,8 @@ static GLuint make_mesh_detail(GlApi *g){
   rgba[index+2]=(uint8_t)fmaxf(0.0f,fminf(255.0f,128.0f+(height[y*SIZE+x]-0.5f)*180.0f));
   rgba[index+3]=dm1_modern_dragon_scales[y*SIZE+x];
  }
- g->GenTextures(1,&texture);
- if(!texture)return 0;
- g->BindTexture(GL_TEXTURE_2D,texture);
- g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,SIZE,SIZE,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);
- g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
- g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
- g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
- g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
- return texture;
+ for(y=0;y<side;y++)for(x=0;x<side;x++)
+  memcpy(tile+((size_t)y*side+x)*4,rgba+((y%SIZE)*SIZE+x%SIZE)*4,4);
 }
 
 void dm1_modern_gl_destroy(Dm1ModernGl *backend){
@@ -1372,7 +1469,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->brdfLut)state->gl.DeleteTextures(1,&state->brdfLut);
   if(state->pointShadow)state->gl.DeleteTextures(1,&state->pointShadow);
   if(state->spriteArray)state->gl.DeleteTextures(1,&state->spriteArray);
-  if(state->meshDetail)state->gl.DeleteTextures(1,&state->meshDetail);
+  if(state->stoneMaps)state->gl.DeleteTextures(1,&state->stoneMaps);
   if(state->panelPreview)state->gl.DeleteTextures(1,&state->panelPreview);
  if(state->sourceSurface)state->gl.DeleteTextures(1,&state->sourceSurface);
  if(state->sourceOrnaments)state->gl.DeleteTextures(1,&state->sourceOrnaments);
@@ -1398,6 +1495,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
 }
 
 static int allocate_viewport_targets(GlState *s,int width,int height);
+static GLuint reflection_program(GlApi *g,const char *fragmentSource);
+static void uniform_integer(const GlApi *g,GLuint program,const char *name,int value);
 
 int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  GlState *s;
@@ -1448,12 +1547,11 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY*2,1,
                                      GL_RGBA32F,GL_RGBA,GL_FLOAT);
  if(!allocate_viewport_targets(s,width,height))goto fail;
- s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+2,DM1_MODERN_SURFACE_TILE_SIZE);
+ s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY+3,DM1_MODERN_SURFACE_TILE_SIZE);
  s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  material_anisotropy_init(s);
  s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,256);
- s->meshDetail=make_mesh_detail(&s->gl);
  s->gl.BindTexture(GL_TEXTURE_2D_ARRAY,s->spriteArray);
  s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
  s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
@@ -1465,7 +1563,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->sourceSurface);
  s->gl.GenTextures(1,&s->sourceOrnaments);
  if(!s->contactGroundTexture||!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
-    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
+    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||
     !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
     !s->panelPreview||!s->sourceSurface||!s->sourceOrnaments)goto fail;
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
@@ -1600,6 +1698,146 @@ static int source_viewport(const GlState *s){
  return dm1_modern_source_pixel_scale(s->width,s->height)!=0;
 }
 
+static const char stone_bake_shader[]=
+ "#version 330 core\n"
+#include "dm1_modern_stone_gl.inc"
+ ;
+
+enum { STONE_KINDS=4, STONE_BANDS=16 };
+
+/* Draw one tile in bands. A single large draw could exceed the time limit
+ * that some drivers put on one command. */
+static void stone_bands(GlApi *g,int side){
+ for(int i=0;i<STONE_BANDS;i++){
+  g->Viewport(0,side*i/STONE_BANDS,side,side/STONE_BANDS);
+  g->DrawArrays(GL_TRIANGLES,0,3);
+ }
+}
+
+/* Carve the wall, floor, ceiling and close-up rock on the GPU. Each kind
+ * takes two layers: pigment with height, then slopes, roughness and
+ * occlusion. The first pass writes the raw height fields and the second
+ * derives everything else from them. */
+int dm1_modern_gl_set_stone_maps(Dm1ModernGl *backend,int side){
+ GlState *s;
+ GlApi *g;
+ GLuint maps=0,raw=0,fbo=0,program=0;
+ const GLenum targets[2]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1};
+ int ok=0;
+ if(!backend||!backend->state||side<0||side>4096||(side&(side-1))||
+    (side&&side<256)||!SDL_GL_GetCurrentContext())return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
+ if(side==s->stoneSide)return 1;
+ if(!side){
+  g->DeleteTextures(1,&s->stoneMaps);
+  s->stoneMaps=0;s->stoneSide=0;
+  return 1;
+ }
+ while(g->GetError()!=GL_NO_ERROR){}
+ program=reflection_program(g,stone_bake_shader);
+ if(!program)goto done;
+ g->GenTextures(1,&maps);g->GenTextures(1,&raw);g->GenFramebuffers(1,&fbo);
+ if(!maps||!raw||!fbo)goto done;
+ g->ActiveTexture(GL_TEXTURE0);
+ g->BindTexture(GL_TEXTURE_2D_ARRAY,raw);
+ g->TexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA16F,side,side,2,0,GL_RGBA,GL_FLOAT,NULL);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ g->BindTexture(GL_TEXTURE_2D_ARRAY,maps);
+ g->TexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,side,side,2*STONE_KINDS,0,
+               GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+ g->BindFramebuffer(GL_FRAMEBUFFER,fbo);
+ g->DrawBuffers(2,targets);
+ g->Disable(GL_DEPTH_TEST);
+ g->BindVertexArray(s->vao);
+ g->UseProgram(program);
+ uniform_integer(g,program,"raw",0);
+ uniform_integer(g,program,"side",side);
+ for(int kind=0;kind<STONE_KINDS;kind++){
+  uniform_integer(g,program,"kind",kind);
+  for(int pass=0;pass<2;pass++){
+   GLuint target=pass?maps:raw;
+   g->BindTexture(GL_TEXTURE_2D_ARRAY,pass?raw:0);
+   for(int i=0;i<2;i++)g->FramebufferTextureLayer(GL_FRAMEBUFFER,targets[i],
+       target,0,pass?2*kind+i:i);
+   if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto done;
+   uniform_integer(g,program,"derive",pass);
+   stone_bands(g,side);
+   if(!pass){
+    g->BindTexture(GL_TEXTURE_2D_ARRAY,raw);
+    g->GenerateMipmap(GL_TEXTURE_2D_ARRAY);
+   }
+  }
+ }
+ g->BindTexture(GL_TEXTURE_2D_ARRAY,maps);
+ g->GenerateMipmap(GL_TEXTURE_2D_ARRAY);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ if(s->materialAnisotropy>1.0f)
+  s->textureParameterf(GL_TEXTURE_2D_ARRAY,0x84fe,s->materialAnisotropy);
+ ok=g->GetError()==GL_NO_ERROR;
+done:
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ g->UseProgram(0);
+ g->BindTexture(GL_TEXTURE_2D_ARRAY,0);
+ if(fbo)g->DeleteFramebuffers(1,&fbo);
+ if(raw)g->DeleteTextures(1,&raw);
+ if(program)g->DeleteProgram(program);
+ if(ok){
+  if(s->stoneMaps)g->DeleteTextures(1,&s->stoneMaps);
+  s->stoneMaps=maps;s->stoneSide=side;
+ }else if(maps)g->DeleteTextures(1,&maps);
+ return ok;
+}
+
+/* The carved stone replaces the built-in tiles only. Custom maps and source
+ * detail studies keep their own surfaces. */
+static int stone_maps_active(const GlState *s,const Dm1ModernScene *scene){
+ return s->stoneMaps&&scene->carvedStone&&scene->sourceSmoothSurfaces&&!scene->sourceSurfaceDetail&&
+     scene->materials[0].albedo.rgba8==scene->proceduralAlbedo[0]&&
+     scene->materials[1].albedo.rgba8==scene->proceduralAlbedo[1]&&
+     scene->materials[7].albedo.rgba8==scene->proceduralAlbedo[0];
+}
+
+/* The bands beside the source view have no source page. */
+static int stone_side_view(const GlState *s,const Dm1ModernScene *scene){
+ return stone_maps_active(s,scene)&&!scene->sourceSurfaceOwner&&scene->worldBoundaryWalls;
+}
+
+static void stone_view(const GlState *s,const Dm1ModernCamera *camera,int samples){
+ /* Source pixels are measured from the middle column and the top row of
+  * the 224 x 136 view. Lateral images carry their offset in the jitter. */
+ float scale=s->width*tanf(1.10f*0.5f)/(224.0f*tanf(camera->fieldOfViewRadians*0.5f));
+ float value[4]={(0.5f*s->width+camera->jitterX)*samples,
+     (0.5f*s->height+camera->jitterY-68.0f*scale)*samples,scale*samples,0.0f};
+ s->gl.Uniform4fv(s->gl.GetUniformLocation(s->program,"stoneView"),1,value);
+}
+
+static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm1ModernCamera *camera){
+ const GlApi *g=&s->gl;
+ float cells[DM1_MODERN_GRID_SIZE][4]={{0}},pits[DM1_MODERN_GRID_SIZE][4]={{0}},warp[4]={0};
+ /* Ahead, right, height above the eye and strength of the party's light. */
+ float lamp[4]={0.10f,0.26f,0.06f,0.65f};
+ /* A door square shows its own panel and frame. The stone continues to
+  * the walls behind it. */
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+  if(scene->solid[z][x]&&scene->sourceClass[z][x]!=4)cells[z][x/8]+=(float)(1<<(x%8));
+ uniform_integer(g,s->program,"stoneMapsReady",!stone_maps_active(s,scene)?0:
+     scene->sourceSurfaceOwner?1:scene->worldBoundaryWalls?2:0);
+ if(stone_side_view(s,scene)){
+  float focal=112.0f/tanf(1.10f*0.5f);
+  warp[0]=focal/290.0f;warp[1]=1.3125f;warp[2]=(68.0f-37.1f)/290.0f;warp[3]=(68.0f-40.4f)/290.0f;
+  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+   if(!scene->solid[z][x]&&scene->sourceClass[z][x]==2)pits[z][x/8]+=(float)(1<<(x%8));
+ }
+ g->Uniform4fv(g->GetUniformLocation(s->program,"stoneWarp"),1,warp);
+ g->Uniform4fv(g->GetUniformLocation(s->program,"stonePits"),DM1_MODERN_GRID_SIZE,&pits[0][0]);
+ g->Uniform4fv(g->GetUniformLocation(s->program,"stoneCells"),DM1_MODERN_GRID_SIZE,&cells[0][0]);
+ g->Uniform4fv(g->GetUniformLocation(s->program,"stoneLamp"),1,lamp);
+ stone_view(s,camera,1);
+}
+
 int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
                                     const Dm1ModernScene *scene){
  GlState *state;
@@ -1690,6 +1928,9 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
     pixel[3]=(uint8_t)(caban>>24);
    }
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY+1,
+                    SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
+   make_mesh_detail(surface,SIDE);
+   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY+2,
                     SIDE,SIDE,1,GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
   /* Filter material detail over its screen footprint to prevent distant
@@ -2473,6 +2714,10 @@ static int build_vertices(const Dm1ModernScene *scene,
  const int westEast=fabsf(fx)>=fabsf(fz);
  const int alongX=axial && fabsf(fx)>0.5f;
  const int reverse=axial && (alongX?fx:fz)<0.0f;
+ const int flat=stone_side_view(state,scene);
+ /* The stone shader traces its own floor. A raised stair floor has no riser
+  * and would leave the clear color in front of the step. */
+ const int level=stone_maps_active(state,scene);
 #define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
  for(int row=0;row<DM1_MODERN_GRID_SIZE;row++)for(int col=0;col<DM1_MODERN_GRID_SIZE;col++){
   int depth=reverse?DM1_MODERN_GRID_SIZE-1-row:row;
@@ -2522,8 +2767,9 @@ static int build_vertices(const Dm1ModernScene *scene,
    unsigned floorId=scene->floorMaterialId,ceilingId=scene->ceilingMaterialId;
    if(floorId>=DM1_MODERN_MATERIAL_CAPACITY)floorId=0;
    if(ceilingId>=DM1_MODERN_MATERIAL_CAPACITY)ceilingId=0;
-   if(scene->sourceClass[z][x]==2)bottom=-1.25f;
-   if(scene->sourceClass[z][x]==3 &&
+   /* The stone shader follows its own rays down a pit. */
+   if(!level && scene->sourceClass[z][x]==2)bottom=-1.25f;
+   if(!level && scene->sourceClass[z][x]==3 &&
       !dm1_modern_source_beyond_d3(scene,camera->x,camera->z,x,z))bottom=-0.36f;
    if(!quad(list,V(floorId,left,bottom,front,0,1,0),
       V(floorId,left,bottom,back,0,1,0),V(floorId,right,bottom,back,0,1,0),
@@ -2537,18 +2783,26 @@ static int build_vertices(const Dm1ModernScene *scene,
   * adjacent boundary square is a corridor. The CPU source-page compositor
   * can shade that wall even when the ray leaves the grid. Supply the same
   * boundary to the GL depth pass for source-backed views. */
+ if(flat){
+  /* Give the stone shader every pixel that the grid leaves empty. */
+  float x=camera->x+fx*40.0f,z=camera->z+fz*40.0f,rx=-fz*80.0f,rz=fx*80.0f;
+  if(!quad(list,V(0,x-rx,-60.0f,z-rz,-fx,0,-fz),V(0,x+rx,-60.0f,z+rz,-fx,0,-fz),
+     V(0,x+rx,60.0f,z+rz,-fx,0,-fz),V(0,x-rx,60.0f,z-rz,-fx,0,-fz)))return 0;
+ }
+ /* The stone camera stands behind the party. The grid edge at its back
+  * must not cover the view. */
  if(scene->sourceSurfaceOwner||scene->worldBoundaryWalls)for(int edge=0;edge<DM1_MODERN_GRID_SIZE;edge++){
   float end=edge+1.0f, begin=(float)edge, limit=(float)DM1_MODERN_GRID_SIZE;
-  if(dm1_modern_open_boundary_cell(scene,0,edge,westEast)&&
+  if(!(flat&&fx>0.5f)&&dm1_modern_open_boundary_cell(scene,0,edge,westEast)&&
      !quad(list,V(0,0,-0.5f,begin,1,0,0),V(0,0,-0.5f,end,1,0,0),
        V(0,0,0.5f,end,1,0,0),V(0,0,0.5f,begin,1,0,0)))return 0;
-  if(dm1_modern_open_boundary_cell(scene,DM1_MODERN_GRID_SIZE-1,edge,westEast)&&
+  if(!(flat&&fx<-0.5f)&&dm1_modern_open_boundary_cell(scene,DM1_MODERN_GRID_SIZE-1,edge,westEast)&&
      !quad(list,V(0,limit,-0.5f,end,-1,0,0),V(0,limit,-0.5f,begin,-1,0,0),
        V(0,limit,0.5f,begin,-1,0,0),V(0,limit,0.5f,end,-1,0,0)))return 0;
-  if(dm1_modern_open_boundary_cell(scene,edge,0,westEast)&&
+  if(!(flat&&fz>0.5f)&&dm1_modern_open_boundary_cell(scene,edge,0,westEast)&&
      !quad(list,V(0,end,-0.5f,0,0,0,1),V(0,begin,-0.5f,0,0,0,1),
        V(0,begin,0.5f,0,0,0,1),V(0,end,0.5f,0,0,0,1)))return 0;
-  if(dm1_modern_open_boundary_cell(scene,edge,DM1_MODERN_GRID_SIZE-1,westEast)&&
+  if(!(flat&&fz<-0.5f)&&dm1_modern_open_boundary_cell(scene,edge,DM1_MODERN_GRID_SIZE-1,westEast)&&
      !quad(list,V(0,begin,-0.5f,limit,0,0,-1),V(0,end,-0.5f,limit,0,0,-1),
        V(0,end,0.5f,limit,0,0,-1),V(0,begin,0.5f,limit,0,0,-1)))return 0;
  }
@@ -2560,7 +2814,7 @@ static void uniform1(GlApi *g,GLuint program,const char *name,float value){
  GLint location=g->GetUniformLocation(program,name);
  if(location>=0)g->Uniform1f(location,value);
 }
-static void uniform_integer(GlApi *g,GLuint program,const char *name,int value){
+static void uniform_integer(const GlApi *g,GLuint program,const char *name,int value){
  GLint location=g->GetUniformLocation(program,name);
  if(location>=0)g->Uniform1i(location,value);
 }
@@ -3142,7 +3396,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceFramePaint",scene->sourceFramePaint);
  uniform1(g,state->program,"roomScale",roomScale);
  uniform1(g,state->program,"sourceStaticHdrScale",scene->sourceStaticHdrScale);
- uniform_integer(g,state->program,"meshDetailMap",7);
+ uniform_integer(g,state->program,"stoneMaps",7);
+ stone_uniforms(state,scene,camera);
  uniform1(g,state->program,"meshDetailStrength",
           fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));
  uniform1(g,state->program,"environmentMaxLod",(float)(state->environmentLevels-1));
@@ -3169,7 +3424,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
  g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
- g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D,state->meshDetail);
+ g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->stoneMaps);
  g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
  g->ActiveTexture(GL_TEXTURE9);g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
  g->ActiveTexture(GL_TEXTURE0+10);g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
@@ -3212,12 +3467,14 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
   uniform2(g,state->program,"viewportSize",2.0f*state->width,2.0f*state->height);
   uniform_integer(g,state->program,"samplePass",2);
+  stone_view(state,camera,2);
   draw_geometry(state,&list,2);
   g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
   g->Viewport(0,0,state->width,state->height);
   uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
   g->BindTexture(GL_TEXTURE_2D,state->sampleColor);
  }
+ if(state->supersample)stone_view(state,camera,1);
  uniform_integer(g,state->program,"samplePass",state->supersample);
  draw_geometry(state,&list,1);
  result=!readback||!readback->materialId||readback_frame(state,readback);

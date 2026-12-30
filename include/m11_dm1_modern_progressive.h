@@ -53,6 +53,9 @@ int M11_Dm1ModernProgressiveCursorRequested(const M11_GameViewState *view,const 
 /* Invalidate full-scene history when the progressive presenter takes over. */
 void M11_Dm1ModernInvalidateFullTemporal(void);
 
+/* Carved stone and torchlight in the game's own Modern view. Set
+ * FIRESTAFF_DM1_MODERN_STONE=0 for the previous materials. */
+int M11_Dm1ModernCarvedStoneRequested(void);
 /* The host may lower only the present-only GPU scene. The canvas and
  * its HUD, source pixels and panel overlay always use canvasScale. */
 int M11_Dm1ModernProgressiveComposeForDisplay(const M11_GameViewState *view,

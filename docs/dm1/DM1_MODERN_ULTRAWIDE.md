@@ -11,13 +11,17 @@ F0147, and their pose from the F0115 image selection. Levitating
 creatures use the height of their G0224 coordinate set.
 
 The bands leave out wall and floor ornaments, wall fittings, footprints,
-projectiles, teleporter fields and items without a Modern model. Their
-ceiling takes its brightness from the central picture. Their floor uses the
-world stone texture, so its joints do not line up with the central floor,
-whose relief comes from the original floor graphic. Doors
+projectiles, teleporter fields and items without a Modern model. Doors
 show a closed wooden leaf at every partly open state. The source has no
 image beyond the 224-pixel viewport, so none of this can be compared with
 an original frame.
+
+[Carved stone](modern_carved_stone.md) uses one camera for the main view
+and the bands, so blocks and joints continue across the edge. Stairs in
+the bands look like a level passage. With the older materials, the band
+ceiling takes its brightness from the central picture. The band floor uses
+the world stone texture, so its joints do not line up with the central
+floor, whose relief comes from the original floor graphic.
 
 `FIRESTAFF_DM1_MODERN_SIDE_FILL=0` restores the earlier strict walk. It
 draws the bands only when everything in them is on the reviewed list

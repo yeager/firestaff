@@ -11,7 +11,7 @@ typedef struct AdapterState {
     Dm1ModernGl backend;
     const Dm1ModernScene *uploadedScene;
     uint64_t uploadedRevision;
-    int width,height,requestedSamples;
+    int width,height,requestedSamples,carvedStone;
 } AdapterState;
 
 typedef struct PreviousContext {
@@ -136,6 +136,17 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
             (void)dm1_modern_gl_set_supersampling(&state->backend,samples);
             state->requestedSamples=samples;
         }
+    }
+    int carved=scene->carvedStone!=0;
+    if(carved!=state->carvedStone){
+        /* A tile covers 1.5 cells. Large displays resolve a finer one.
+         * A failed attempt keeps the base maps and is not repeated. */
+        int fine=adapter->drawableHeight>=1200 || frame->height>=1200;
+        if(!dm1_modern_gl_set_stone_maps(&state->backend,
+               carved?(fine?2048:1024):0) && carved && fine)
+            (void)dm1_modern_gl_set_stone_maps(&state->backend,1024);
+        dm1_modern_gl_temporal_reset(&state->backend);
+        state->carvedStone=carved;
     }
     if(state->uploadedScene!=scene||state->uploadedRevision!=materialRevision){
         dm1_modern_gl_temporal_reset(&state->backend);

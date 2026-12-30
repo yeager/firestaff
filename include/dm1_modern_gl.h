@@ -25,6 +25,11 @@ int dm1_modern_gl_set_supersampling(Dm1ModernGl *backend,int factor);
 /* Let posed mesh triangles cast point-light shadows onto static surfaces.
  * Off for standalone backends. Grid and contact shadows remain independent. */
 void dm1_modern_gl_set_mesh_shadows(Dm1ModernGl *backend,int enabled);
+/* Carve high-resolution wall, floor and ceiling stone for the built-in
+ * materials. Side is a power of two from 256 to 4096 texels per 1.5 cells,
+ * or 0 for the base maps (default). Requires the owner context. Failure
+ * keeps the previous maps. */
+int dm1_modern_gl_set_stone_maps(Dm1ModernGl *backend,int side);
 /* Call after reviewed scene textures or HDR environment change. The first
  * render uploads automatically if this was not called yet. */
 int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,

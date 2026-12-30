@@ -1,3 +1,8 @@
+## Modern carved stone and torchlight
+
+DM1 Modern walls, floors and ceilings use [carved stone](docs/dm1/modern_carved_stone.md)
+that follows the PC34 wall frames, with one warm party light.
+
 ## Worn surfaces for plain DM1 items
 
 Armour, helmets, shields, boots, keys, coins and tools with flat colours get

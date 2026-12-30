@@ -1,0 +1,80 @@
+# Carved stone and torchlight
+
+DM1 Modern draws the dungeon walls, floor and ceiling as rough stone
+blocks lit by one warm light at the party. Original mode, the CPU
+renderer and direct renderer tests do not use this path. Set
+`FIRESTAFF_DM1_MODERN_STONE=0` for the previous materials.
+
+## Stone
+
+`dm1_modern_stone_gl.inc` holds a shader that creates the stone when the
+game starts. It uses no image files. It writes pigment, height, slope,
+roughness and enclosed shade for walls, floor, ceiling and plain rock.
+A tile covers 1.5 cells and measures 1024 pixels, or 2048 when the window
+or the rendered image is at least 1200 pixels high. If the larger size
+fails, the game tries 1024 and then keeps the previous materials.
+
+`dm1_modern_stone_shade_gl.inc` traces the height, so joints and pits
+have depth and cast short shadows. The effect fades with distance and at
+flat viewing angles.
+
+## Camera
+
+The PC34 graphics do not match a camera in the middle of the party's
+cell. The D1C, D2C and D3C frames in ReDMCSB `DUNVIEW.C` G0163 are 160,
+104 and 76 pixels wide. They fit a camera 1.3125 cells behind the party
+with a focal length of 290 source pixels. The stone uses this camera, so
+every wall keeps four courses and its corners meet the source outlines.
+The shader follows each column through the map to find its wall.
+Creatures, items and mesh shadows keep the existing camera.
+
+The [side views](DM1_MODERN_ULTRAWIDE.md) at 21:9 and 32:9 use the stone
+camera for everything they show. Walls, door frames, door leaves,
+creatures and items therefore share one perspective with the main view.
+Open pits show a stone shaft that fades with depth. Stairs in a side view
+look like a level passage. `FIRESTAFF_DM1_MODERN_SIDE_FILL=0` restores
+the strict visibility check, which then follows both cameras. A strict
+side view stays black if either camera can see something unsupported.
+
+The main view keeps the floor level under stairs and pits. The older
+surfaces raise the floor of a stair square without a riser, which left
+the clear color in front of the step.
+
+## Light
+
+The light stands 0.10 cells ahead of the party, 0.26 to the right and
+0.06 above eye level. The active palette sets its strength, because the
+palette already includes the torch and magic light of ReDMCSB `PANEL.C`
+F0337. A faint cool light keeps distant walls readable.
+Models of floor items take their main light from the same place. A fixed
+world direction left wood and metal black when the party faced that light.
+
+The frame of a door directly ahead is dressed stone with the original
+joints. Door panels, stairs, pits and distant door frames are still
+original pixels. They get a warm tone to match. Floor items without a
+model and teleporter sparks keep their original colors.
+
+The screen-space floor reflections skip the stone. They first remove
+environment light, which the stone never receives, and left black specks
+on side view floors that looked toward the south-east of the map.
+
+## Window size
+
+The source-owned presenter now also draws views without creatures at
+1280 × 800 and below. The full presenter showed plain walls for some
+stairs and a solid door for some grates. Views with creatures stay with
+the full presenter at this size, because it can model more groups.
+
+## Checks
+
+`dm1_modern_carved_stone_gl` checks the course rows, the warm falloff,
+the palette response and an exact return to the shared materials. It also
+checks the side views for gaps, black floor specks, the floor edge and an
+open pit. The CPU renderer draws side views without the stone.
+`dm1_modern_dungeon_capture` saves views through the game's presenter:
+
+    dm1_modern_dungeon_capture ARCHIVE OUTPUT 1280 800 wall:2:1:7:1:60
+
+Its images contain original game graphics. Keep them outside Git.
+Speed was measured with a software renderer only. Frame times on real
+graphics cards are unknown.

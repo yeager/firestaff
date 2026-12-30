@@ -2458,6 +2458,9 @@ static void m11_dm1_modern_wall_ring(const M11_GameViewState *view,
     (void)dm1_modern_scene_add_primitive(scene, &p);
 }
 
+/* Set by the game's own frame. Direct probes keep the shared materials. */
+static int s_dm1_carved_stone;
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed, int allowNativeCursor) {
     /* The progressive presenter owns the supported 3D leader-hand cursor. */
@@ -3424,6 +3427,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     dm1_modern_scene_init(&scene);
     scene.sourceSmoothSurfaces =
         view->presentationMode == M12_PRESENTATION_V22_MODERN;
+    scene.carvedStone = scene.sourceSmoothSurfaces && s_dm1_carved_stone;
     /* Modern scene primitives cast a subtle floor contact shadow on both
      * backends. Classic presentation remains unchanged. */
     scene.primitiveContactShadowStrength = 0.6f;
@@ -5311,7 +5315,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     }
     static Dm1ModernDynamicScale resolution;
     /* On large drawables, render the source-owned Modern scene at a higher
-     * internal scale. Keep the established presenter as the failure fallback. */
+     * internal scale. Carved stone needs its owner page at every size. Keep the established presenter as the failure fallback. */
     if (gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
         !strcmp(gameView->sourceId, "dm1") &&
         dm1_modern_gpu_requested(gameView->presentationMode,
@@ -5324,7 +5328,11 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             int scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
             /* A fixed scaling mode can multiply the texture size again.
              * Never select a larger canvas if it would clip the HUD. */
-            if (scale>4 && M11_Render_ComputeActivePresentationRect(
+            /* At the base scale, creature groups that only the full
+             * presenter can model stay with it. */
+            if ((scale>4 || (M11_Dm1ModernCarvedStoneRequested() &&
+                             !M11_GameView_GetDm1CreatureDrawCount())) &&
+                M11_Render_ComputeActivePresentationRect(
                     ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)==M11_RENDER_OK &&
                 x>=0 && y>=0 && w<=dw && h<=dh) {
                 uint8_t *largeRgba=M11_Render_AcquireRGBA(320*scale,200*scale);
@@ -5362,7 +5370,10 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         }
     }
     resolution=(Dm1ModernDynamicScale){0};
-    if (m11_present_dm1_modern_scene(gameView, presented_frame, 0)) {
+    s_dm1_carved_stone = M11_Dm1ModernCarvedStoneRequested();
+    int fullScene = m11_present_dm1_modern_scene(gameView, presented_frame, 0);
+    s_dm1_carved_stone = 0;
+    if (fullScene) {
         M11_Dm1ModernProgressiveResetTemporal();
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;

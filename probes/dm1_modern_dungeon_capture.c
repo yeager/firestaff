@@ -1,0 +1,107 @@
+/* Capture a DM1 Modern dungeon view through the game's own presenter.
+ *
+ * Usage: dm1_modern_dungeon_capture ARCHIVE OUTPUT_DIR WIDTH HEIGHT CASE...
+ * CASE is NAME:MAP:X:Y:DIR:LIGHT with DIR 0 north, 1 east, 2 south, 3 west
+ * and LIGHT 0..100 as magical light. WIDTHxHEIGHT is the display size.
+ * NAME starting with "cpu" uses the CPU renderer, "base" the shared stone
+ * maps without carving and "orig" the Original presentation.
+ *
+ * This places the party. It proves neither movement nor reachability.
+ * Outputs contain derived game imagery. Keep them outside Git. */
+#include "dm1_modern_backend_registry.h"
+#include "dm1_modern_gl_adapter.h"
+#include "m11_game_view.h"
+#include "main_loop_m11.h"
+#include "render_sdl_m11.h"
+
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static Dm1ModernGlAdapter center,side;
+
+static int render(void *user,const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
+                  uint64_t revision,Dm1ModernFrame *frame)
+{
+    Dm1ModernGlAdapter *adapter=user;
+    int w,h;
+    M11_Render_GetWindowAndDrawableSize(&w,&h,&adapter->drawableWidth,&adapter->drawableHeight);
+    return dm1_modern_gl_adapter_render(adapter,scene,camera,revision,frame);
+}
+
+static int present(void *user,const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
+                   uint8_t *rgba,int stride,float exposure,const Dm1ModernPostFx *post,
+                   float history,int cut)
+{
+    return dm1_modern_gl_adapter_present(user,scene,camera,rgba,stride,exposure,post,history,cut);
+}
+
+static void backends(int enabled)
+{
+    dm1_modern_backend_register(enabled?render:NULL,enabled?&center:NULL);
+    dm1_modern_backend_register_materials(enabled?render:NULL,enabled?&center:NULL);
+    dm1_modern_backend_register_present_only(enabled?render:NULL,enabled?&center:NULL);
+    dm1_modern_backend_register_present(enabled?present:NULL,enabled?&center:NULL);
+    dm1_modern_backend_register_lateral(enabled?dm1_modern_gl_adapter_lateral_hdr:NULL,
+                                        enabled?&side:NULL);
+}
+
+int main(int argc,char **argv)
+{
+    static M11_GameViewState view;
+    uint8_t palette[256][3];
+    int width,height,failed=0;
+    if(argc<6){
+        fprintf(stderr,"Usage: %s ARCHIVE OUTPUT_DIR WIDTH HEIGHT NAME:MAP:X:Y:DIR:LIGHT...\n",argv[0]);
+        return 2;
+    }
+    width=atoi(argv[3]);height=atoi(argv[4]);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,argv[1])){fprintf(stderr,"Original media rejected\n");return 1;}
+    if(M11_Render_Init(width,height,M11_SCALE_FIT)!=M11_RENDER_OK)return 1;
+    if(width*9>=height*21)(void)M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9);
+    view.presentationMode=M12_PRESENTATION_V22_MODERN;
+    view.presentationWidth=1280;view.presentationHeight=800;
+    for(int i=5;i<argc;i++){
+        char name[64],path[1024];
+        int map,x,y,dir,light;
+        if(sscanf(argv[i],"%63[^:]:%d:%d:%d:%d:%d",name,&map,&x,&y,&dir,&light)!=6 ||
+           map<0 || map>=view.world.dungeon->header.mapCount){
+            fprintf(stderr,"Bad case %s\n",argv[i]);failed=1;continue;
+        }
+        view.world.party.mapIndex=view.world.newPartyMapIndex=map;
+        view.world.party.mapX=x;view.world.party.mapY=y;view.world.party.direction=dir&3;
+        view.world.magic.magicalLightAmount=light;
+        view.presentationMode=strncmp(name,"orig",4)?M12_PRESENTATION_V22_MODERN:
+                                                    M12_PRESENTATION_V1_ORIGINAL;
+        SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_STONE",strncmp(name,"base",4)?"1":"0",1);
+        backends(strncmp(name,"cpu",3)!=0 && strncmp(name,"orig",4)!=0);
+        if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+               M11_GameView_GetDungeonPaletteIndex(&view),
+               &view.world.dungeon->maps[map],palette) ||
+           M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK)return 1;
+        Uint64 start=0;
+        int shown=0;
+        /* Several frames settle temporal history and focus. */
+        for(int frame=0;frame<(strncmp(name,"cpu",3)?10:1);frame++){
+            if(frame==1)start=SDL_GetTicksNS();
+            M11_GameView_Draw(&view,M11_Render_GetFramebuffer(),320,200);
+            if(!strncmp(name,"orig",4))shown=M11_Render_Present()==M11_RENDER_OK;
+            else shown=M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100);
+        }
+        SDL_Surface *shot=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
+        snprintf(path,sizeof(path),"%s/%s.png",argv[2],name);
+        if(!shown || !shot || !SDL_SavePNG(shot,path)){
+            fprintf(stderr,"%s: presented=%d %s\n",name,shown,SDL_GetError());failed=1;
+        }else printf("%s: light=%d %dx%d %.1f ms/frame\n",name,M11_GameView_GetLightLevel(&view),
+                     shot->w,shot->h,start?(SDL_GetTicksNS()-start)/9e6:0.0);
+        SDL_DestroySurface(shot);
+    }
+    backends(0);
+    dm1_modern_gl_adapter_destroy(&center);
+    dm1_modern_gl_adapter_destroy(&side);
+    M11_Render_Shutdown();
+    M11_GameView_Shutdown(&view);
+    return failed;
+}

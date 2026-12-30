@@ -1,3 +1,11 @@
+## Modern carved stone
+
+Measure the [carved stone](docs/dm1/modern_carved_stone.md) on real
+graphics cards at 3840 × 2160 and 32:9. Model door panels, distant door
+frames, stairs and pits, which are still original pixels with a warm tone.
+Add stairs to the 21:9 and 32:9 side views. Consider sharing the stone
+with CSB Modern.
+
 ## Source audit follow-up (2026-12-30)
 
 - The host stairs key (`m11_try_stairs_transition`) runs F0003 but not the

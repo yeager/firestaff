@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- DM1 Modern now draws the dungeon in rough carved stone lit by warm torchlight, with deep joints and shadows. Walls follow the original layout, and torches and light spells still control the brightness. Original mode is unchanged. Set `FIRESTAFF_DM1_MODERN_STONE=0` for the previous look.
+
+- In DM1 Modern, windows of 1280 × 800 and smaller no longer lose some stairs or show a solid door in place of a grate, and wooden doors no longer stand on a dark slab.
+
 - In DM1 Modern, weapons lying on the floor are now detailed 3D models with realistic wood, metal and stone. Wands, which the original cannot draw at a distance, are now visible too.
 - In DM1 Modern, plain armour, helmets, shields, boots, keys and coins now show worn metal and leather. Jerkins, robes and mail shirts lie folded on the floor as in the original.
 - In DM1 Modern, torso plates, closed helmets, leather, suede and elven boots now lie on the floor in the same pose as the original graphics, as detailed 3D models.

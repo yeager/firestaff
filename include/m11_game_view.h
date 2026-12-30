@@ -3915,6 +3915,14 @@ int M11_GameView_CopyDm1ModernFieldBackground(
  * transparent holes and later unrelated draws. */
 int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* Nonzero for floor items, thrown items and F0113 field sparks. Their
+ * colors identify them or give off light, so no torch tone applies. */
+int M11_GameView_CopyDm1ModernNativeColors(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* Final lintel and jamb writers of the door ahead in any door state. Zero
+ * where the panel, an item or a creature covers them. */
+int M11_GameView_CopyDm1ModernProgressiveDoorSurround(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* The same frame tags for a quarter-closed G248 grate over an
  * authenticated D1C Mummy. The panel retains its own F0111 writers. */
 int M11_GameView_CopyDm1ModernProgressiveOccupiedGrateFrame(

@@ -200,6 +200,9 @@ typedef struct Dm1ModernScene {
     /* Side-band target that also draws every modelled Thing in view, not
      * only the individually reviewed placements. Set by the 32:9 presenter. */
     uint8_t lateralWorld;
+    /* The game's own Modern view asks the GPU for carved stone and a party
+     * torch. The CPU reference and direct callers ignore it. */
+    uint8_t carvedStone;
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];

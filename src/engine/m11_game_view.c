@@ -75163,12 +75163,12 @@ static int m11_draw_dm1_center_door_material_receipt(
          * C727. F0118/F0121 mirror their right frame likewise. The right
          * frame is the final frame blit; panel flip remains independent. */
         int frameFlip = nativePc34 && i == receipt->frameCount - 1;
-        /* Keep the same jambs while a quarter-closed G248 grate
-         * hits a centred occupant. Later panel and creature writes
-         * remove only the frame tags they cover. */
+        /* The jambs stay the same in every door state. Later panel and
+         * creature writes remove only the frame tags they cover. Readers
+         * select the door states that they support. */
         int openFrame = nativePc34 && s_m11_dm1_modern_static_ownership.owner == state &&
             receipt->depthIndex == 0 &&
-            (receipt->doorState == 0 || receipt->doorState == 1) && i < receipt->frameCount;
+            i < receipt->frameCount;
         if (!m11_draw_dm1_zone_blit_tracked(
                 state, framebuffer, fbW, fbH, &blit, 10,
                 i >= receipt->frameCount ? receipt->panelFlipMask :
@@ -110750,6 +110750,40 @@ int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(
        !m11_dm1_modern_static_page_current(state) ||
        s_m11_dm1_progressive_item_invalid)return 0;
     return m11_dm1_copy_progressive_frame_tags(pixels);
+}
+
+int M11_GameView_CopyDm1ModernNativeColors(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state))return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        uint8_t tag=s_m11_dm1_progressive_overlay_pixels[i];
+        pixels[i]=s_m11_dm1_progressive_item_pixels[i] || tag>=M11_DM1_FIELD_UNDERLAY ||
+            tag==M11_DM1_ITEM_FIELD_4 || tag==M11_DM1_ITEM_FIELD_14 ||
+            tag==M11_DM1_THROWN_SHIRT;
+    }
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveDoorSurround(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    /* ReDMCSB DUNVIEW.C F0124:7887-7892 draws the same G091 lintel and G087
+     * jambs whatever the door state. Later writers keep their pixels. */
+    const M11_Dm1DoorHostPresentationReceipt *r=&s_m11_dm1_door_host_presentation_receipt;
+    if(!state || !pixels || capacity<224u*136u || !r->valid || r->depthIndex ||
+       r->frameCount!=3 || r->blitCount!=3 ||
+       r->graphicsId[0]!=91 || r->graphicsId[1]!=87 || r->graphicsId[2]!=87 ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    (void)m11_dm1_copy_progressive_frame_tags(pixels);
+    for(size_t i=0;i<224u*136u;i++)
+        if(s_m11_dm1_progressive_door_pixels[i] || s_m11_dm1_progressive_item_pixels[i] ||
+           s_m11_dm1_progressive_creature_pixels[i])pixels[i]=0;
+    return 1;
 }
 
 int M11_GameView_CopyDm1ModernProgressiveProjectileOwners(

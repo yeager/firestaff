@@ -1,5 +1,9 @@
 # Modern dungeon stone grain
 
+The live DM1 view now uses [carved stone](modern_carved_stone.md) instead.
+This page describes the shared materials of the CPU renderer and of
+`FIRESTAFF_DM1_MODERN_STONE=0`.
+
 The dungeon uses the [Rock 01 scan](https://polyhaven.com/a/rock_01) from
 Poly Haven under [CC0](https://polyhaven.com/license). The original
 palette, masonry joints and source-owned boundaries remain intact.
