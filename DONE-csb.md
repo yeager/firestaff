@@ -1,3 +1,25 @@
+## CSB G0489 minimum skill levels
+
+Twelve compiled action sets had lost the minimum skill level next to the
+0x80 charge flag, so a novice with a charged item on Amiga or FM Towns was
+offered actions such as FIREBALL (level 7). ReDMCSB MENU.C:90-136 has the
+levels. The corrected 264-byte table is present unchanged in the original
+CHTWE.EXP and CHTWJ.EXP, and every row from set 5 on is in the Amiga 3.3
+KAOS.FTL. Atari ST 2.0/2.1 reads C560 and was not affected.
+
+A one-off probe held every usable object of the original `MINI.DAT`
+dungeons in the action hand, at the lowest and at a high skill level, and
+compared the menu with G0489. All 320 menus matched on Amiga 3.1 and F31E and
+all 316 on Atari ST 2.1. The magical boxes added 30 and 125 ticks, charges
+and mana were spent once, 111 of 149 groups could be frightened, and
+DISRUPT with the Vorpal Blade hurt all 15 non-material groups. The probe
+placed the party and items by hand, so it is not natural-play evidence.
+
+`csb_v1_atari_f0349_mouth_route` clicked at the former x 48 viewport and
+missed the mouth. It uses the source position (56,46) and passes again. The
+Amiga HEAL check expected M11 and the runtime to disagree on the skill
+level; it now requires the native level.
+
 ## CSB Modern C24 attack tongue shading
 
 The existing F31E Tsugaru frame 5 and Modern pose 3 in the private

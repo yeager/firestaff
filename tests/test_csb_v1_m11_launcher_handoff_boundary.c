@@ -1107,7 +1107,7 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
 }
 
 /* F0407 C036 uses F0303(C13_HEAL) on the native CSB champion.
- * Deliberately diverge the legacy presentation XP to expose a DM1 query. */
+ * Clear the DM1-shaped lifecycle XP so that a query that reads it fails. */
 static void expect_amiga_native_heal_skill(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
@@ -1116,7 +1116,7 @@ static void expect_amiga_native_heal_skill(M11_GameViewState *view)
     struct ChampionState_Compat *ui;
     DM1_ActionHealInputPc34 input;
     DM1_ActionHealPlanPc34 plan;
-    int caster, skill, legacy;
+    int caster, skill;
     if (!profile) { expect_true(0, "CSB HEAL requires native party"); return; }
     runtime = &profile->runtime;
     for (int tick = 0; tick < 256; ++tick) {
@@ -1142,8 +1142,8 @@ static void expect_amiga_native_heal_skill(M11_GameViewState *view)
     view->world.lifecycle.champions[caster].skills20[2].experience = 0;
     view->world.lifecycle.champions[caster].skills20[2].temporaryExperience = 0;
     skill = csb_v1_runtime_get_champion_skill_level(runtime, caster, 13);
-    legacy = M11_GameView_GetSkillLevel(view, caster, 13);
-    expect_true(skill > 1 && skill != legacy, "CSB HEAL fixture separates native and DM1 skill");
+    expect_true(skill > 1 && M11_GameView_GetSkillLevel(view, caster, 13) == skill,
+                "CSB HEAL skill query reads the native champion");
     native->MaximumHealth = 100; native->CurrentHealth = 50;
     native->CurrentMana = 20;
     ui->hp.maximum = 100; ui->hp.current = 50; ui->mana.current = 20;

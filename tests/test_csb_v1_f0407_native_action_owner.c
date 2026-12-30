@@ -242,6 +242,13 @@ static void check_menu(void)
               rows[0] == 37 && rows[1] == 33 && rows[2] == 36,
               "a charged Wand offers all three actions");
         teardown();
+        /* G0489 gives SPELLSHIELD level 2 and HEAL level 3. */
+        setup(variants[i], THING_TYPE_WEAPON, WAND | 1u << 10, GHOST, 0);
+        check(M11_GameView_SetActingChampion(view, 0) &&
+              M11_GameView_GetActingActionIndices(view, rows) &&
+              rows[0] == 37 && rows[1] == 255 && rows[2] == 255,
+              "a novice with a charged Wand only gets CALM");
+        teardown();
     }
 }
 

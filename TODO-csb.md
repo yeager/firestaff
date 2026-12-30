@@ -1,8 +1,10 @@
 ## CSB native action review
 
 Check Freeze Life, the frighten actions, item charges, item spell mana, the
-Amiga action menu and the special weapons in natural play with original
-media. Controlled coverage is in `csb_v1_f0407_native_action_owner`.
+Amiga action menu and the special weapons in natural play. Controlled
+coverage is in `csb_v1_f0407_native_action_owner`. On 2026-12-30 a one-off
+probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
+`MINI.DAT` dungeons; see `DONE-csb.md`.
 
 Smaller deviations found by reading the code and still open:
 
@@ -11,6 +13,24 @@ Smaller deviations found by reading the code and still open:
 - The ST 2.1 end-game sensor delay (CHANGE8_02) is computed and dropped.
 - Invoke draws its energy and spell from M11's stream instead of G0349.
 - A melee attack on an indestructible closed door skips the F0312 draw.
+
+## CSB real-media tests that fail on main
+
+Run with original media on 2026-12-30, these fail both on 45220394 and on
+07e5a9c8. The causes are not diagnosed. Some expectations look outdated:
+several boot scripts expect `levelLoaded=0` during the title, and the Atari
+viewport moved from x 48 to x 0.
+
+- `csb_v1_atari_st_m12_m11_real_media_handoff` (22 checks),
+  `csb_v1_amiga31_m12_m11_real_media_handoff` and the 3.3 variant
+  (11 checks each, including the C411 entrance fade and the F0128 field).
+- `csb_v1_m11_prison_runtime_hud_pc34` and its V2.0 and V2.1 variants.
+- `csb_v1_atari_stx_native_cli_boot`, the other Atari archive and hard-disk
+  boot tests, and the Amiga menu boot tests, which stop at the entrance.
+- `csb_atari_live_resurrect_original_frame` and
+  `csb_atari_entrance_original_frame` against Hatari captures.
+
+The F31 archive tests need the 429 MB ZIP and have not been run here.
 
 ## CSB Modern C01 live motion
 
