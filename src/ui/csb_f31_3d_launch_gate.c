@@ -3,6 +3,12 @@
 
 #include <string.h>
 
+/* Editions whose original pictures csb_v22_scene_source.c can use. */
+static const char *const editions[] = {
+    "fmtowns-en", "fmtowns-ja", "amiga31-en", "amiga31-multi", "amiga35-en",
+    "amiga35-multi", "st20-21-en", "st20-21-hd-en"
+};
+
 /* Match GetLaunchIntent's explicit architecture and AUTO selection.
  * ReDMCSB DUNVIEW.C F0128:2750-2814 owns the live F31 viewport. */
 int csb_f31_3d_launch_available(const M12_AssetStatus *status,
@@ -22,7 +28,8 @@ int csb_f31_3d_launch_available(const M12_AssetStatus *status,
             ? M12_AssetStatus_GetVersion(status, "csb", (size_t)selected_version)
             : NULL;
     }
-    return version && version->matched && version->versionId &&
-        (strcmp(version->versionId, "fmtowns-en") == 0 ||
-         strcmp(version->versionId, "fmtowns-ja") == 0);
+    if (!version || !version->matched || !version->versionId) return 0;
+    for (size_t i = 0; i < sizeof(editions) / sizeof(editions[0]); ++i)
+        if (!strcmp(version->versionId, editions[i])) return 1;
+    return 0;
 }

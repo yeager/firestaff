@@ -1,5 +1,7 @@
 /* CSB-only read-only adapter for the source scene and the isolated GL view. */
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_scene_source.h"
+#include "csb_v1_atari_st_wall_ornament_data.h"
 
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_source_projection.h"
@@ -95,9 +97,9 @@ static const char *csb_bundle_path(
     const char *override_name, const char *relative, const char *sentinel,
     char *path, size_t capacity)
 {
+    static const char *const places[] = {"../share", "share"};
     const char *override = getenv(override_name);
     const char *base;
-    static const char *const places[] = {"../share", "share"};
     char file[2048];
     int n;
     FILE *stream;
@@ -2109,15 +2111,14 @@ static int prewarm_source_light_rows(
     uint8_t palette[256][3];
     float environment[CSB_V22_ENV_FLOATS];
     int light;
-    if (!profile->fmtowns_executable_bytes ||
-        !profile->fmtowns_executable_size) return 1;
+    if (csb_v22_scene_variant_fmtowns((int)profile->variant_id) &&
+        (!profile->fmtowns_executable_bytes ||
+         !profile->fmtowns_executable_size)) return 1;
     /* ReDMCSB VIDEODRV.C G8151..G8156 contains four original dungeon
      * light rows. Prepare them before the first live frame only when
      * the session begins on the exact source row zero. F0093 register
      * replacements remain dynamic and use the ordinary cache path. */
-    if (!csb_v22_fmtowns_base_palette_rgb6(
-            profile->fmtowns_executable_bytes,
-            profile->fmtowns_executable_size, 0, palette)) return 0;
+    if (!csb_v22_scene_base_palette_rgb6(profile, 0, palette)) return 0;
     if (memcmp(palette, active_palette_rgb6,
                sizeof(state->material_cache[0].palette_rgb6)) != 0)
         return 1;
@@ -2125,9 +2126,7 @@ static int prewarm_source_light_rows(
          ++light) {
         CSB_V22_ViewportMaterialCacheEntry *entry =
             &state->material_cache[light];
-        if (!csb_v22_fmtowns_base_palette_rgb6(
-                profile->fmtowns_executable_bytes,
-                profile->fmtowns_executable_size, light, palette) ||
+        if (!csb_v22_scene_base_palette_rgb6(profile, light, palette) ||
             !csb_v22_live_material_build_f31(profile,
                 (const uint8_t (*)[3])palette, &entry->material) ||
             !viewport_environment(state, entry->material, environment) ||
@@ -2276,10 +2275,8 @@ int csb_v22_gl_viewport_open_scaled(
     }
     memcpy(state->material_cache[0].palette_rgb6, active_palette_rgb6,
            sizeof(state->material_cache[0].palette_rgb6));
-    state->material_cache[0].graphics = profile->fmtowns_graphics_bytes
-        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
-    state->material_cache[0].graphics_size = profile->fmtowns_graphics_bytes
-        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    state->material_cache[0].graphics = csb_v22_scene_graphics(
+        profile, &state->material_cache[0].graphics_size);
     if (!prewarm_source_light_rows(state, profile, active_palette_rgb6)) {
         csb_v22_gl_viewport_close(viewport);
         return 0;
@@ -2919,10 +2916,7 @@ static int prepare_scene_actors(
     state->volume_count = 0;
     memset(state->torch_fire, 0, sizeof(state->torch_fire));
     state->actors_full = 0;
-    graphics = profile->fmtowns_graphics_bytes
-        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
-    graphics_size = profile->fmtowns_graphics_bytes
-        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    graphics = csb_v22_scene_graphics(profile, &graphics_size);
     if (!graphics) return -1;
     if (!state->actor_cache_valid ||
         state->actor_graphics != graphics ||
@@ -5575,7 +5569,7 @@ static int prepare_wide_floor_decals(
             CSB_V1_FmtownsItemDecodeReceipt receipt;
             if (!present) continue;
             if (count >= CSB_V22_GL_MAX_FLOOR_DECALS || !graphics ||
-                !profile->fmtowns_layout696_bytes) return -1;
+                !csb_v22_scene_layout(profile)) return -1;
             if (state->floor_graphic[count] != graphic) {
                 /* A failed decode must invalidate the previous cache key. */
                 state->floor_graphic[count] = 0;
@@ -5605,10 +5599,10 @@ static int prepare_wide_floor_decals(
             }
             int width = state->floor_width[count], height = state->floor_height[count];
             int placed = pass ? csb_v22_floor_footprints_world_build(
-                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                csb_v22_scene_layout(profile), csb_v22_scene_layout_size(profile),
                 &footprints, cell, width, height, &state->floor_world[count]) :
-                csb_v22_floor_ornament_world_build(profile->fmtowns_layout696_bytes,
-                profile->fmtowns_layout696_size, &ornament, cell, width, height,
+                csb_v22_floor_ornament_world_build(csb_v22_scene_layout(profile),
+                csb_v22_scene_layout_size(profile), &ornament, cell, width, height,
                 &state->floor_world[count]);
             if (!placed) return -1;
             draws[count].world = &state->floor_world[count];
@@ -5631,6 +5625,14 @@ static const uint8_t f31_wall_coordinate_sets[60] = {
     0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,1,1,1,1,1,
     4,4,4,5,0,0,1,0,0,0,2,0,0,0,0,2,6,6,6,6
 };
+
+/* The Atari ST has its own G0194, for the zones that
+ * csb_v22_scene_source_atari.c makes from its G0205. */
+static int wall_coordinate_set(const CSB_V1_BootProfile *profile, int global)
+{
+    return csb_v22_scene_variant_atari((int)profile->variant_id)
+        ? csb_atari_st_g0194[global] : f31_wall_coordinate_sets[global];
+}
 
 static int wide_wall_slot(const CSB_V22_WideCell *cell, CSB_V22_WallOrnamentFace face)
 {
@@ -5662,12 +5664,12 @@ static int wide_wall_portrait(
     if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size, 26,
             atlas, sizeof(atlas), &receipt) ||
         receipt.width != 256 || receipt.height != 87 ||
-        !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
-            profile->fmtowns_layout696_size, zone, width, height, 0, 0,
+        !csb_v1_media720_f0635_object_origin(csb_v22_scene_layout(profile),
+            csb_v22_scene_layout_size(profile), zone, width, height, 0, 0,
             &x0, &y0)) return 0;
     memset(viewport, 0xff, sizeof(viewport));
-    if (!csb_v1_fmtowns_f0107_wall_portrait_blit(profile->fmtowns_layout696_bytes,
-            profile->fmtowns_layout696_size, portrait, atlas, 256, 87, 256,
+    if (!csb_v1_fmtowns_f0107_wall_portrait_blit(csb_v22_scene_layout(profile),
+            csb_v22_scene_layout_size(profile), portrait, atlas, 256, 87, 256,
             viewport, 224, 136, 224)) return 0;
     for (int y = 0; y < height; ++y) {
         if (y0 + y < 0 || y0 + y >= 136) continue;
@@ -5746,14 +5748,16 @@ static int prepare_wide_wall_decals(
                     runtime != &profile->runtime ||
                     count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics) return -1;
                 if (state->inscription_font_variant != (int)profile->variant_id) {
-                    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+                    /* Only F31J prints Japanese. The other editions share
+                     * the M648 picture alphabet of F31E. */
+                    if (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) {
                         if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                                 258, state->inscription_font, sizeof(state->inscription_font),
                                 &font_receipt) || font_receipt.height != 8) return -1;
                         state->inscription_font_width = font_receipt.width;
                         state->inscription_font_size = (size_t)font_receipt.width * 8u;
                         state->inscription_plaque_width = 0;
-                    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+                    } else {
                         if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                                 260, indices, sizeof(indices), &font_receipt)) return -1;
                         state->inscription_plaque_width = font_receipt.width;
@@ -5763,7 +5767,7 @@ static int prepare_wide_wall_decals(
                             font_receipt.stream_byte_count != 768u) return -1;
                         state->inscription_font_size = 768u;
                         state->inscription_font_width = 0;
-                    } else return -1;
+                    }
                     state->inscription_font_variant = (int)profile->variant_id;
                 }
                 if (!csb_v22_inscription_world_build(profile, cell,
@@ -5826,7 +5830,7 @@ static int prepare_wide_wall_decals(
             int graphic = 259 + 2 * global +
                 (face == CSB_V22_WALL_ORNAMENT_FRONT);
             if (count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics ||
-                !profile->fmtowns_layout696_bytes) return -1;
+                !csb_v22_scene_layout(profile)) return -1;
             /* Wide lanes reuse slot 14. Only D1C has the live sensor.
              * Keep the portrait ordinal above the native graphic bits so
              * a consumed sensor invalidates even an unchanged frame. */
@@ -5857,7 +5861,7 @@ static int prepare_wide_wall_decals(
                 }
                 if (portrait >= 0 && !wide_wall_portrait(profile, palette,
                         graphics, graphics_size, portrait,
-                        1004 + 15 * f31_wall_coordinate_sets[global] + slot,
+                        1004 + 15 * wall_coordinate_set(profile, global) + slot,
                         receipt.width, receipt.height, state->wall_rgba[count]))
                     return -1;
                 state->wall_graphic[count] = cache_key;
@@ -5865,8 +5869,8 @@ static int prepare_wide_wall_decals(
                 state->wall_height[count] = receipt.height;
             }
             int width = state->wall_width[count], height = state->wall_height[count];
-            if (!csb_v22_wall_ornament_world_build(profile->fmtowns_layout696_bytes,
-                    profile->fmtowns_layout696_size, f31_wall_coordinate_sets[global],
+            if (!csb_v22_wall_ornament_world_build(csb_v22_scene_layout(profile),
+                    csb_v22_scene_layout_size(profile), wall_coordinate_set(profile, global),
                     cell, face, width, height, text_height, &state->wall_world[count]) ||
                 state->wall_world[count].source_slot != slot ||
                 !csb_v22_wall_ornament_clip(&state->wall_world[count], cell, face,
@@ -5935,8 +5939,8 @@ static int prepare_wide_wall_decals(
                     }
                     width = state->wall_width[count];
                     height = state->wall_height[count];
-                    if (!csb_v22_wide_alcove_object_build(profile->fmtowns_layout696_bytes,
-                            profile->fmtowns_layout696_size, cell, thing,
+                    if (!csb_v22_wide_alcove_object_build(csb_v22_scene_layout(profile),
+                            csb_v22_scene_layout_size(profile), cell, thing,
                             runtime->party_dir, slot, pile++, width, height, &object) ||
                         !csb_v22_wall_ornament_clip(&object.world, cell, face,
                             &state->wall_clips[count])) return -1;
@@ -5997,13 +6001,13 @@ static int append_wide_d1_door_ornaments(
             ((cell->raw_square>>3)&1)==(runtime->party_dir&1)) continue;
         /* A corridor needs no door graphics or C696 layout. Validate
          * these only after admitting a front-door candidate. */
-        if (!d || !graphics || !profile->fmtowns_layout696_bytes) return -1;
+        if (!d || !graphics || !csb_v22_scene_layout(profile)) return -1;
         if (door_state==3 && csb_v22_door_vertical_from_dungeon(runtime->dungeon_handle,
                 runtime->current_level,cell->map_x,cell->map_y)!=1) continue;
         CSB_V22_WideDoorDecor decor;
         if (!csb_v22_wide_door_decor_build(d,&scene->cells,i,runtime->current_level,
-                graphics,graphics_size,profile->fmtowns_layout696_bytes,
-                profile->fmtowns_layout696_size,&decor)) return -1;
+                graphics,graphics_size,csb_v22_scene_layout(profile),
+                csb_v22_scene_layout_size(profile),&decor)) return -1;
         /* G441 is the source grille verified against the F31 D1C view.
          * Other ornaments require their own native palette validation. */
         if (!decor.ornament.present || decor.ornament.graphic_index!=441) continue;
@@ -6057,8 +6061,8 @@ static int append_wide_d1_door_ornaments(
         /* C3790 is the D1C panel origin. Project the native bitmap
          * coordinates onto the front face, just ahead of board relief. */
         int px,py;
-        if (!csb_v22_wide_door_d1_panel_origin(profile->fmtowns_layout696_bytes,
-                profile->fmtowns_layout696_size,&px,&py)) return -1;
+        if (!csb_v22_wide_door_d1_panel_origin(csb_v22_scene_layout(profile),
+                csb_v22_scene_layout_size(profile),&px,&py)) return -1;
         const float z=-(float)cell->depth+0.038f;
         const float q=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
         for (int v=0;v<4;++v) {
@@ -6151,8 +6155,8 @@ static int append_wide_front_frame_part(
         state->wall_graphic[count]=cache_key;
         state->wall_width[count]=width; state->wall_height[count]=height;
     }
-    if (!csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
-            profile->fmtowns_layout696_size,zone,width,height,0,0,&sx,&sy)) return -1;
+    if (!csb_v1_media720_f0635_object_origin(csb_v22_scene_layout(profile),
+            csb_v22_scene_layout_size(profile),zone,width,height,0,0,&sx,&sy)) return -1;
     CSB_V22_WallOrnamentWorld *world=&state->wall_world[count];
     CSB_V22_WallClippedOrnament *clip=&state->wall_clips[count];
     memset(world,0,sizeof(*world)); memset(clip,0,sizeof(*clip));
@@ -6205,7 +6209,7 @@ static int append_wide_front_door_frames(
         if (cell->depth==0 && cell->lateral==0 && (cell->raw_square>>5)==4 &&
             ((cell->raw_square>>3)&1)==(runtime->party_dir&1)) {
             if (runtime->csbwin_character_tail_see_thru_walls ||
-                !profile->fmtowns_layout696_bytes || runtime->current_level<0 ||
+                !csb_v22_scene_layout(profile) || runtime->current_level<0 ||
                 runtime->current_level>=d->level_count) return -1;
             int set=d->map_wall_set[runtime->current_level];
             if (set<0 || set>15) return -1;
@@ -6234,7 +6238,7 @@ static int append_wide_front_door_frames(
         if (thing<0 || thing>=0xfffe) return -1;
         record=csb_v1_dungeon_get_thing_record(d,(uint16_t)thing,&type,NULL,&bytes);
         if (!record || type!=0 || bytes<4) return -1;
-        if (!profile->fmtowns_layout696_bytes ||
+        if (!csb_v22_scene_layout(profile) ||
             runtime->current_level < 0 || runtime->current_level >= d->level_count)
             return -1;
         int wall_set=d->map_wall_set[runtime->current_level];
@@ -6283,9 +6287,9 @@ static int append_wide_front_door_frames(
         int height=depth==1 ? 9 : depth==2 ? 6 : 4;
         int zone=depth==3 && lateral==1 ? 1950 : 1954-depth;
         int cache_key=depth==1 ? 453 : depth*10000+453;
-        if (!profile->fmtowns_layout696_bytes || count>=CSB_V22_GL_MAX_WALL_DECALS ||
-            !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
-                profile->fmtowns_layout696_size,zone,width,height,0,0,&sx,&sy)) return -1;
+        if (!csb_v22_scene_layout(profile) || count>=CSB_V22_GL_MAX_WALL_DECALS ||
+            !csb_v1_media720_f0635_object_origin(csb_v22_scene_layout(profile),
+                csb_v22_scene_layout_size(profile),zone,width,height,0,0,&sx,&sy)) return -1;
         if (state->wall_graphic[count]!=cache_key) {
             /* F31 G0199 (DUNVIEW.C:1043) is a direct nibble map. */
             static const uint8_t d2_palette[16]={0,12,1,3,4,3,6,7,5,9,10,11,0,2,14,13};
@@ -6438,10 +6442,7 @@ static int draw_wide_contents_internal(
     level = runtime->current_level;
     if (level < 0 || level >= runtime->dungeon_handle->level_count ||
         runtime->dungeon_view_palette_index >= 6) return 0;
-    graphics = profile->fmtowns_graphics_bytes
-        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
-    graphics_size = profile->fmtowns_graphics_bytes
-        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    graphics = csb_v22_scene_graphics(profile, &graphics_size);
     material = viewport_refresh_material(state, profile, active_palette_rgb6,
                                         graphics, graphics_size);
     if (!material) return 0;
@@ -6793,7 +6794,7 @@ int csb_v22_gl_viewport_draw(
         return reject_frame(state);
     /* ReDMCSB DUNVIEW.C F0121:7880-7902 draws the frame and F0110
      * button separately. Keep these layers at both aspect ratios. */
-    if (profile->fmtowns_layout696_bytes) {
+    if (csb_v22_scene_layout(profile)) {
         unsigned int texture=0;
         if (draw_wide_contents_internal(viewport,profile,runtime,active_palette_rgb6,
                 view_projection,output_rgba,output_size,output_stride,out_quads,
@@ -6911,10 +6912,7 @@ int csb_v22_gl_viewport_draw(
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 changes active color registers;
      * F0128:2750-2814 draws the current source square view. Do not retain
      * a previous packet across either palette or party-pose changes. */
-    graphics = profile->fmtowns_graphics_bytes
-        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
-    graphics_size = profile->fmtowns_graphics_bytes
-        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    graphics = csb_v22_scene_graphics(profile, &graphics_size);
     /* F0127:8294-8308 draws the visible, open D0C teleporter after
      * F0115 and its fluxcage field. F0172 hides closed teleporters. */
     d0c_teleporter = snapshot.cells[0].square_type == 5 &&

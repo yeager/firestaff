@@ -1,18 +1,19 @@
 #include "m11_csb_v22_wide.h"
+#include "csb_v22_scene_source.h"
 #include "m11_csb_modern_cursor.h"
 #include "m11_csb_modern_hud.h"
 #include "csb_v22_wide_present.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_gl_session.h"
 #include "csb_v22_dynamic_scale.h"
-#include "csb_v22_gpu_timer.h"
 #include "csb_v22_gl_api.h"
+#include "csb_v22_gpu_timer.h"
 #include "render_sdl_m11.h"
 
 #include <SDL3/SDL.h>
 #include <math.h>
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -223,7 +224,7 @@ static int draw_private(const M11_GameViewState *view,
             csb_v22_gl_session_enable_wide_gpu_timer(&s_wide.hdr_session);
         s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
         s_wide.profile=profile; s_wide.runtime=runtime;
-        s_wide.graphics=profile->fmtowns_graphics_bytes;
+        s_wide.graphics=csb_v22_scene_graphics(profile, NULL);
         s_wide.executable=profile->fmtowns_executable_bytes;
     }
     if (!csb_v22_wide_frame_build(w,h,ox,oy,adaptive ?
@@ -435,7 +436,6 @@ static int adaptive_percent(void)
     return percentages[s_wide.dynamic.level];
 }
 
-int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
 /* SDL's renderer when it draws with OpenGL 3.3 or later. SDL uses a 2.1
  * context on macOS, which cannot run the scene shaders. */
 static SDL_Renderer *shared_renderer(void)
@@ -451,6 +451,7 @@ static SDL_Renderer *shared_renderer(void)
     return renderer;
 }
 
+int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
     const uint8_t *indices, int discontinuity)
@@ -466,7 +467,7 @@ static SDL_Renderer *shared_renderer(void)
     csb_v1_boot_viewport_origin_pc34(profile,&ox,&oy);
     if ((s_wide.viewport.state || s_wide.hdr_session.state) && (s_wide.width!=w || s_wide.height!=h ||
         s_wide.profile!=profile || s_wide.runtime!=runtime ||
-        s_wide.graphics!=profile->fmtowns_graphics_bytes ||
+        s_wide.graphics!=csb_v22_scene_graphics(profile, NULL) ||
         s_wide.executable!=profile->fmtowns_executable_bytes ||
         s_wide.percent!=percent || s_wide.adaptive_requested!=adaptive))
         M11_CsbV22Wide_Close();
@@ -481,7 +482,6 @@ static SDL_Renderer *shared_renderer(void)
         M11_CsbV22Wide_Close();
         return 0;
     }
-    if (s_wide.hdr_session.state || s_wide.hdr_pixels) M11_CsbV22Wide_Close();
     if (!(renderer=shared_renderer())) {
         if (s_wide.viewport.state) M11_CsbV22Wide_Close();
         if (draw_private(view,profile,runtime,palette,viewport_palette,indices,w,h,ox,oy,
@@ -492,6 +492,7 @@ static SDL_Renderer *shared_renderer(void)
         M11_CsbV22Wide_Close();
         return 0;
     }
+    if (s_wide.hdr_session.state || s_wide.hdr_pixels) M11_CsbV22Wide_Close();
     if (!s_wide.viewport.state) {
         float initial_scale=percent/100.0f;
         csb_v22_dynamic_scale_init(&s_wide.dynamic,adaptive);
@@ -516,7 +517,7 @@ static SDL_Renderer *shared_renderer(void)
             !csb_v22_gl_viewport_set_motion_blur(&s_wide.viewport,0.15f)) goto fail;
         s_wide.width=w; s_wide.height=h; s_wide.percent=percent;
         s_wide.profile=profile; s_wide.runtime=runtime;
-        s_wide.graphics=profile->fmtowns_graphics_bytes;
+        s_wide.graphics=csb_v22_scene_graphics(profile, NULL);
         s_wide.executable=profile->fmtowns_executable_bytes;
         s_wide.adaptive_requested=adaptive;
     }

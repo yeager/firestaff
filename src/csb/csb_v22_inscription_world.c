@@ -1,4 +1,5 @@
 #include "csb_v22_inscription_world.h"
+#include "csb_v22_scene_source.h"
 #include "csb_v22_source_projection.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 
@@ -15,9 +16,8 @@ int csb_v22_inscription_world_build(
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
     int x,y,raw,ax[4],ay[4],left=224,top=136,right=0,bottom=0;
-    if (!profile || !cell || !font || !output || !profile->fmtowns_layout696_bytes ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+    if (!profile || !cell || !font || !output || !csb_v22_scene_layout(profile) ||
+        !csb_v22_scene_variant_supported((int)profile->variant_id) ||
         cell->depth != 1 || cell->lateral < -16 || cell->lateral > 16)
         return 0;
     runtime=&profile->runtime;
@@ -34,8 +34,8 @@ int csb_v22_inscription_world_build(
         ((raw>>5) != 0 && !((raw>>5)==6 && !(raw&4)))) return 0;
     if (!csb_v1_wall_aspect_inscription_receipt(runtime,x,y,
             DM1_V1_VIEW_WALL_D1C_FRONT_PC34,&receipt) ||
-        !csb_v1_inscription_media720_f0635_lines(profile->fmtowns_layout696_bytes,
-            profile->fmtowns_layout696_size,0,ax,ay)) return 0;
+        !csb_v1_inscription_media720_f0635_lines(csb_v22_scene_layout(profile),
+            csb_v22_scene_layout_size(profile),0,ax,ay)) return 0;
     memset(&next,CSB_V22_INSCRIPTION_CLEAR,sizeof(next));
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         char text[256];

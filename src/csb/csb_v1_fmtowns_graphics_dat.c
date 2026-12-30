@@ -167,6 +167,14 @@ int csb_v1_fmtowns_graphics_probe(const uint8_t *data, size_t size) {
            size <= CSB_FMTOWNS_GRAPHICS_MAX_SIZE;
 }
 
+/* The file size identifies an original. Reading an item needs only the
+ * container, which the 3D scene also builds from other editions' files. */
+static int container_readable(const uint8_t *data, size_t size) {
+    return size >= 4u + CSB_FMTOWNS_GRAPHICS_ITEM_COUNT * 8u &&
+           rd16le(data) == CSB_FMTOWNS_GRAPHICS_CONTAINER_WORD &&
+           rd16le(data + 2) == CSB_FMTOWNS_GRAPHICS_ITEM_COUNT;
+}
+
 int csb_v1_fmtowns_graphics_receipt(const uint8_t *data, size_t size,
                                     CSB_V1_FmtownsGraphicsReceipt *out) {
     uint16_t count;
@@ -317,7 +325,7 @@ int csb_v1_fmtowns_graphics_decode_item(
     uint16_t i;
 
     if (receipt) memset(receipt, 0, sizeof(*receipt));
-    if (!data || !indexed_pixels || !csb_v1_fmtowns_graphics_probe(data, size)) {
+    if (!data || !indexed_pixels || !container_readable(data, size)) {
         return 0;
     }
     count = rd16le(data + 2);
@@ -363,7 +371,7 @@ int csb_v1_fmtowns_graphics_copy_raw_item(
     uint16_t index;
 
     if (receipt) memset(receipt, 0, sizeof(*receipt));
-    if (!data || !raw_bytes || !csb_v1_fmtowns_graphics_probe(data, size)) {
+    if (!data || !raw_bytes || !container_readable(data, size)) {
         return 0;
     }
     count = rd16le(data + 2u);

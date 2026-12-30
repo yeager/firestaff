@@ -47,6 +47,7 @@ enum {
 #include "dm1_v1_fmtowns_hud_layout.h"
 #include "soundtrack_selector_m11.h"
 #include "csb_v22_modern_assets_pc34.h"
+#include "csb_v22_scene_source.h"
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v2_presentation_mode_pc34.h"
 #include "theron_v1_track02_loader_output_record_admission.h"
@@ -26515,8 +26516,7 @@ static int m11_csb_apply_boot_runtime_receipt(
      * edition has been authenticated, regardless of remembered art packs. */
 #ifdef FIRESTAFF_CSB_V22_GL
     csb_v2_presentation_mode_set_modern_3d_available(
-        receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-        receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
+        csb_v22_scene_variant_supported((int)receipt->profile->variant_id));
 #else
     csb_v2_presentation_mode_set_modern_3d_available(0);
 #endif

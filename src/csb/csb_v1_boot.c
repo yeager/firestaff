@@ -1,6 +1,7 @@
 #include "csb_v1_amiga_english_programs.h"
 #include "csb_v1_amiga_spell_table.h"
 #include "csb_v1_boot.h"
+#include "csb_v22_scene_source.h"
 #include "csb_v1_f0169_native.h"
 #include "firestaff_x68k_media_receipt.h"
 #include "csb_v1_startup_session_contract_pc34_compat.h"
@@ -119,6 +120,12 @@ static void csb_v1_boot_free_native_media(CSB_V1_BootProfile *profile)
     if (!profile) return;
     free(profile->media_graphics_bytes);
     free(profile->media_dungeon_bytes);
+    if (profile->scene_source) {
+        free(profile->scene_source->graphics);
+        free(profile->scene_source->layout);
+        free(profile->scene_source);
+        profile->scene_source = NULL;
+    }
     profile->media_graphics_bytes = NULL;
     profile->media_graphics_size = 0u;
     profile->media_dungeon_bytes = NULL;

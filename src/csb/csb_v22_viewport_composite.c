@@ -1,4 +1,5 @@
 #include "csb_v22_viewport_composite.h"
+#include "csb_v22_scene_source.h"
 #include "csb_v22_resolution.h"
 
 #include <string.h>
@@ -13,8 +14,7 @@ int csb_v22_viewport_composite_rgba(
     int scale, origin_x, origin_y, row;
     size_t view_row, frame_row;
     if (!profile || !viewport_rgba || !frame_rgba ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        !csb_v22_scene_variant_supported((int)profile->variant_id) ||
         frame_width < 320 || frame_width > 320 * CSB_V22_MAX_PAGE_SCALE ||
         frame_width % 320 || frame_height < 200 ||
         frame_height != frame_width / 320 * 200)

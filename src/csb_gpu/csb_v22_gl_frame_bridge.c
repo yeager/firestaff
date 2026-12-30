@@ -1,4 +1,5 @@
 #include "csb_v22_gl_frame_bridge.h"
+#include "csb_v22_scene_source.h"
 #include "csb_v22_viewport_composite.h"
 #include "csb_v22_source_projection.h"
 
@@ -38,8 +39,7 @@ int csb_v22_gl_frame_bridge_open(
     if (!bridge || bridge->session.state || bridge->viewport_rgba ||
         bridge->page_rgba || bridge->source_indices ||
         scale < 1 || scale > CSB_V22_MAX_PAGE_SCALE || !profile || !active_palette_rgb6 ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA))
+        !csb_v22_scene_variant_supported((int)profile->variant_id))
         return 0;
     width = 224 * scale;
     height = 136 * scale;
@@ -76,8 +76,7 @@ int csb_v22_gl_frame_bridge_draw_indexed(
     width = 320 * scale;
     height = 200 * scale;
     if (!profile || !runtime ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        !csb_v22_scene_variant_supported((int)profile->variant_id) ||
         !buffer_has_rows(output_size, output_stride, height,
                          (size_t)width * 4u)) return 0;
     csb_v1_boot_viewport_origin_pc34(profile, &origin_x, &origin_y);
@@ -167,8 +166,7 @@ int csb_v22_gl_frame_bridge_draw(
     /* ReDMCSB COORD.C F0635 C696 C007 is 224x136; F31E/F31J
      * place it on the scaled 320x200 source page. Reject an invalid
      * destination before drawing, so no temporal GPU frame is consumed. */
-    if ((profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+    if (!csb_v22_scene_variant_supported((int)profile->variant_id) ||
         !buffer_has_rows(frame_size, frame_stride, frame_height,
                          (size_t)frame_width * 4u))
         return 0;
@@ -231,15 +229,14 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
      * unsupported editions and rejected source scenes. */
     if (!modern_enabled || !profile || !runtime || scale < 1 || scale > CSB_V22_MAX_PAGE_SCALE ||
         runtime->variant_id != profile->variant_id ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) {
+        !csb_v22_scene_variant_supported((int)profile->variant_id)) {
         csb_v22_gl_presenter_close(presenter);
         return 0;
     }
     if (presenter->bridge.session.state &&
         (presenter->profile != profile || presenter->runtime != runtime ||
          presenter->variant != profile->variant_id ||
-         presenter->graphics != profile->fmtowns_graphics_bytes ||
+         presenter->graphics != csb_v22_scene_graphics(profile, NULL) ||
          presenter->executable != profile->fmtowns_executable_bytes ||
          presenter->bridge.scale != scale))
         csb_v22_gl_presenter_close(presenter);
@@ -256,7 +253,7 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
         presenter->profile = profile;
         presenter->runtime = runtime;
         presenter->variant = profile->variant_id;
-        presenter->graphics = profile->fmtowns_graphics_bytes;
+        presenter->graphics = csb_v22_scene_graphics(profile, NULL);
         presenter->executable = profile->fmtowns_executable_bytes;
     }
     if (discontinuity &&

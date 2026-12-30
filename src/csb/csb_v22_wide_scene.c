@@ -1,4 +1,5 @@
 #include "csb_v22_wide_scene.h"
+#include "csb_v22_scene_source.h"
 #include "csb_v22_door_source.h"
 #include "csb_v1_boot.h"
 #include "csb_v22_source_projection.h"
@@ -144,8 +145,7 @@ static int prepare(
     workspace->valid = 0;
     workspace->unresolved_groups = 0;
     if (!runtime || !rects || !runtime->dungeon_handle ||
-        (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        !csb_v22_scene_variant_supported((int)runtime->variant_id) ||
         runtime->current_level < 0 ||
         runtime->current_level >= runtime->dungeon_handle->level_count ||
         width <= 0 || height <= 0 || (int64_t)width * 5 < (int64_t)height * 8 ||

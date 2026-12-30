@@ -1,4 +1,5 @@
 #include "csb_v22_wide_floor_footprints.h"
+#include "csb_v22_scene_source.h"
 
 static int source_slot(int depth, int lateral)
 {
@@ -23,8 +24,7 @@ int csb_v22_wide_floor_footprints_build(
     const CSB_V22_WideCell *cell;
     int x, y, raw, slot, offset;
     if (!profile || !cells || !output ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        !csb_v22_scene_variant_supported((int)profile->variant_id) ||
         cells->count < 1 || cells->count > CSB_V22_WIDE_MAX_CELLS ||
         index < 0 || index >= cells->count) return 0;
     runtime = &profile->runtime;

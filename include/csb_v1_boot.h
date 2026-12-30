@@ -99,6 +99,8 @@ typedef struct CSB_V1_BootProfile {
     size_t media_graphics_size;
     uint8_t *media_dungeon_bytes;
     size_t media_dungeon_size;
+    /* The same pictures repacked for the Modern 3D scene, on first use. */
+    struct CSB_V22_SceneSource *scene_source;
 
     /* FM Towns packed media is owned by the original CD image.  These
      * buffers are bounded runtime views of CDATA/CJDATA members; they are

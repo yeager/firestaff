@@ -1,9 +1,9 @@
-/* Capture CSB Modern views of the original FM Towns dungeon.
+/* Capture CSB Modern views of the original dungeon.
  * The output holds original graphics. Keep it out of Git. */
 #include <SDL3/SDL.h>
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
-#include "csb_v22_fmtowns_material.h"
+#include "csb_v22_scene_source.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_source_projection.h"
 
@@ -63,8 +63,10 @@ int main(int argc,char **argv)
     float projection[16];
     int failed=0;
     if(argc<6 || !receipt || !startup){
-        fprintf(stderr,"Usage: %s FMTOWNS_ISO_DIR OUTPUT_DIR WIDTH HEIGHT "
+        fprintf(stderr,"Usage: %s [EDITION=]MEDIA_DIR OUTPUT_DIR WIDTH HEIGHT "
                 "NAME:LEVEL:X:Y:DIR:PALETTE[:s|e:HEX:STEPS]...\n"
+                "EDITION is fmtowns-en (default), fmtowns-prison, fmtowns-ja, amiga31-en, amiga31-multi,\n"
+                "amiga35-en, amiga35-multi or st.\n"
                 "s80 is a fireball in flight, e0 its explosion, STEPS ahead.\n"
                 "s1400 is the first weapon record in flight.\n"
                 "Add 'map' as a case to print the open squares.\n",argv[0]);
@@ -73,14 +75,45 @@ int main(int argc,char **argv)
     const int width=atoi(argv[3]),height=atoi(argv[4]);
     /* MINI.DAT holds the campaign as a saved game. DUNGEON.DAT is only
      * the prison, so load the campaign as the game does for "resume". */
-    if(!csb_v1_boot_startup_launch_alloc_with_variant_pc34(argv[1],NULL,NULL,NULL,NULL,
-           CSB_V1_VARIANT_FMTOWNS_EN,&launch) || !launch.profile ||
-       !csb_v1_fmtowns_game_handoff_open(launch.profile,CSB_FMTOWNS_SWITCH_ENGLISH,receipt) ||
-       !csb_v1_fmtowns_game_load_startup_state(receipt,startup) ||
-       !csb_v1_fmtowns_game_apply_startup_state(startup,&launch.profile->runtime)){
+    static const struct {const char *name;CSB_V1_VariantId variant;} editions[]={
+        {"fmtowns-prison=",CSB_V1_VARIANT_FMTOWNS_EN},
+        {"fmtowns-en=",CSB_V1_VARIANT_FMTOWNS_EN},{"fmtowns-ja=",CSB_V1_VARIANT_FMTOWNS_JA},
+        {"amiga31-en=",CSB_V1_VARIANT_AMIGA31_EN},{"amiga31-multi=",CSB_V1_VARIANT_AMIGA31_MULTI},
+        {"amiga35-en=",CSB_V1_VARIANT_AMIGA35_EN},{"amiga35-multi=",CSB_V1_VARIANT_AMIGA35_MULTI},
+        {"st=",CSB_V1_VARIANT_ST21_EN}};
+    CSB_V1_VariantId variant=CSB_V1_VARIANT_FMTOWNS_EN;
+    const char *media=argv[1];
+    for(size_t i=0;i<sizeof(editions)/sizeof(editions[0]);i++)
+        if(!strncmp(media,editions[i].name,strlen(editions[i].name))){
+            variant=editions[i].variant;media+=strlen(editions[i].name);break;
+        }
+    const int towns=csb_v22_scene_variant_fmtowns((int)variant) &&
+        strncmp(argv[1],"fmtowns-prison=",15)!=0;
+    if(!csb_v1_boot_startup_launch_alloc_with_variant_pc34(media,NULL,NULL,NULL,NULL,
+           variant,&launch) || !launch.profile ||
+       !csb_v22_scene_source_prepare(launch.profile)){
         fprintf(stderr,"Original media rejected\n");
         return 1;
     }
+    /* The other editions keep the campaign on their utility disk, so they
+     * show the prison of DUNGEON.DAT. With FIRESTAFF_CSB_CAPTURE_CAMPAIGN
+     * set to the FM Towns files, they show that campaign with their own
+     * pictures, so that the editions can be compared view by view. */
+    const char *borrowed=towns?NULL:SDL_getenv("FIRESTAFF_CSB_CAPTURE_CAMPAIGN");
+    CSB_V1_BootStartupLaunch_PC34 campaign={0};
+    if(borrowed && !csb_v1_boot_startup_launch_alloc_with_variant_pc34(borrowed,NULL,NULL,NULL,
+           NULL,CSB_V1_VARIANT_FMTOWNS_EN,&campaign)){
+        fprintf(stderr,"Original campaign rejected\n");
+        return 1;
+    }
+    if((towns || borrowed) && (!csb_v1_fmtowns_game_handoff_open(
+           borrowed?campaign.profile:launch.profile,CSB_FMTOWNS_SWITCH_ENGLISH,receipt) ||
+       !csb_v1_fmtowns_game_load_startup_state(receipt,startup) ||
+       !csb_v1_fmtowns_game_apply_startup_state(startup,&launch.profile->runtime))){
+        fprintf(stderr,"Original media rejected\n");
+        return 1;
+    }
+    printf("variant %d\n",(int)launch.profile->variant_id);
     CSB_V1_RuntimeProfile *runtime=&launch.profile->runtime;
     CSB_V1_DungeonData *dungeon=runtime->dungeon_handle;
     const int spare=dungeon->raw_size;
@@ -88,8 +121,6 @@ int main(int argc,char **argv)
     uint8_t *saved=malloc((size_t)spare+16u);
     if(!grown || !saved)return 1;
     dungeon->raw_data=grown;dungeon->raw_size=spare+16;
-    const uint8_t *executable=launch.profile->fmtowns_executable_bytes;
-    const size_t executableSize=launch.profile->fmtowns_executable_size;
     if(!SDL_Init(SDL_INIT_VIDEO))return 1;
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3);
@@ -146,7 +177,7 @@ int main(int argc,char **argv)
         }
         csb_v22_gl_viewport_close(&viewport);
         const Uint64 start=SDL_GetTicksNS();
-        const int drawn=csb_v22_fmtowns_base_palette_rgb6(executable,executableSize,light,palette) &&
+        const int drawn=csb_v22_scene_base_palette_rgb6(launch.profile,light,palette) &&
             csb_v22_gl_viewport_open_scaled(&viewport,width,height,1.0f,launch.profile,palette) &&
             csb_v22_gl_viewport_draw_wide_contents(&viewport,launch.profile,runtime,palette,
                projection,pixels,bytes,width*4,&quads);
@@ -159,8 +190,13 @@ int main(int argc,char **argv)
             fflush(stdout);fprintf(stderr,"%s: not drawn\n",name);failed=1;continue;
         }
         SDL_Surface *shot=SDL_CreateSurfaceFrom(width,height,SDL_PIXELFORMAT_RGBA32,pixels,width*4);
+#if SDL_VERSION_ATLEAST(3,4,0)
         snprintf(path,sizeof(path),"%s/%s.png",argv[2],name);
         if(!shot || !SDL_SavePNG(shot,path))failed=1;
+#else
+        snprintf(path,sizeof(path),"%s/%s.bmp",argv[2],name);
+        if(!shot || !SDL_SaveBMP(shot,path))failed=1;
+#endif
         else printf("%s: %d quads, %.0f ms\n",name,quads,(SDL_GetTicksNS()-start)/1e6);
         SDL_DestroySurface(shot);
     }
@@ -172,8 +208,3 @@ int main(int argc,char **argv)
     csb_v1_boot_startup_launch_cleanup_pc34(&launch);
     return failed;
 }
-#if SDL_VERSION_ATLEAST(3,4,0)
-#else
-        snprintf(path,sizeof(path),"%s/%s.bmp",argv[2],name);
-        if(!shot || !SDL_SaveBMP(shot,path))failed=1;
-#endif

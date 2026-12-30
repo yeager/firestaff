@@ -1,4 +1,5 @@
 #include "m11_csb_v22_present.h"
+#include "csb_v22_scene_source.h"
 #include "m11_csb_loss.h"
 #include "m11_csb_modern_cursor.h"
 #include "m11_csb_v22_wide.h"
@@ -86,7 +87,7 @@ static int draw_shared(const CSB_V1_BootProfile *profile,
             if (palette[i][c] > 63) return 0;
     if (s_shared.session.state &&
         (s_shared.profile != profile || s_shared.runtime != runtime ||
-         s_shared.graphics != profile->fmtowns_graphics_bytes ||
+         s_shared.graphics != csb_v22_scene_graphics(profile, NULL) ||
          s_shared.executable != profile->fmtowns_executable_bytes ||
          s_shared.scale != scale)) close_shared();
     if (s_shared.session.state &&
@@ -102,7 +103,7 @@ static int draw_shared(const CSB_V1_BootProfile *profile,
         }
         s_shared.profile = profile;
         s_shared.runtime = runtime;
-        s_shared.graphics = profile->fmtowns_graphics_bytes;
+        s_shared.graphics = csb_v22_scene_graphics(profile, NULL);
         s_shared.executable = profile->fmtowns_executable_bytes;
         s_shared.scale = scale;
     }
@@ -204,10 +205,31 @@ static int draw_held_hdr(const uint8_t *icon, int left, int top,
     return 1;
 }
 
+/* The colors of the page and of the dungeon aperture in it. FM Towns keeps
+ * the dungeon registers apart. The Amiga (EXEC.C F0508) and the Atari ST
+ * (BASE.C, timer B) change registers part way down the screen, which the
+ * page stores as a bank number in the high nibble of each pixel. */
+static int page_palettes(const M11_GameViewState *view, const CSB_V1_BootProfile *profile,
+    const uint8_t *indexed, uint8_t page[256][3], uint8_t viewport[16][3])
+{
+    int ox, oy, bank;
+    if (csb_v22_scene_variant_fmtowns((int)profile->variant_id)) {
+        memcpy(viewport, view->csbFmtownsDungeonRegistersRgb6, 16 * 3);
+        return M11_Render_CopyIndexedPaletteRgb6(page);
+    }
+    /* The displayed RGB8 is exact for 3-bit and 4-bit registers. */
+    if (!M11_Render_CopyIndexedPaletteRgb8(page)) return 0;
+    for (int i = 0; i < 256; ++i) for (int c = 0; c < 3; ++c) page[i][c] >>= 2;
+    csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
+    bank = indexed[(oy + 68) * M11_FB_WIDTH + ox + 112] >> 4;
+    memcpy(viewport, page[bank * 16], 16 * 3);
+    return 1;
+}
+
 int M11_CsbV22Present_Draw(const M11_GameViewState *view,
                            const unsigned char *indexed)
 {
-    uint8_t page_palette[256][3];
+    uint8_t page_palette[256][3], viewport_palette[16][3];
     const CSB_V1_BootProfile *profile;
     const CSB_V1_RuntimeProfile *runtime;
     int discontinuity, quads, scale;
@@ -218,9 +240,10 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     if (!view || !view->active || !indexed || view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
         view->presentationMode != M12_PRESENTATION_V22_MODERN ||
         !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile) ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
-        !view->csbFmtownsDungeonPalettesValid ||
+        !csb_v22_scene_variant_supported((int)profile->variant_id) ||
+        (csb_v22_scene_variant_fmtowns((int)profile->variant_id) &&
+         !view->csbFmtownsDungeonPalettesValid) ||
+        !csb_v22_scene_source_prepare((CSB_V1_BootProfile *)view->csbBootProfile) ||
         view->csbState.startup_title_active || view->csbState.startup_entrance_active ||
         view->csbState.startup_entrance_opening_active ||
         view->csbState.startup_entrance_credits_active ||
@@ -228,6 +251,10 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         view->csbFmtownsStoryActive || view->csbFmtownsSwooshActive ||
         view->csbFmtownsEndingActive || view->csbFmtownsResumeDialogActive ||
         view->csbLossPhase > M11_CSB_LOSS_SCREAM ||
+        view->csbAmigaEndaActive || view->csbAmigaAppbSelectionActive ||
+        view->csbEntranceCreditsFadePhase || view->csbAtariStTitleEntranceFadePhase ||
+        (csb_v22_scene_variant_atari((int)profile->variant_id) &&
+         !view->csbAtariStRuntimeHandoffComplete) ||
         view->csbFmtownsUtilityJapaneseActive) {
         M11_CsbV22Present_Close();
         return 0;
@@ -248,7 +275,8 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     }
     M11_CsbV22Wide_SetCursor(held, held_x, held_y, view->pointerX, view->pointerY);
     runtime = &profile->runtime;
-    if (!runtime->dungeon_handle || !M11_Render_CopyIndexedPaletteRgb6(page_palette)) {
+    if (!runtime->dungeon_handle || !page_palettes(view, profile, indexed,
+            page_palette, viewport_palette)) {
         M11_CsbV22Present_Close();
         return 0;
     }
@@ -274,7 +302,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     if (s_csb_v22_presenter.bridge.session.state &&
         (s_csb_v22_presenter.profile != profile ||
          s_csb_v22_presenter.runtime != runtime ||
-         s_csb_v22_presenter.graphics != profile->fmtowns_graphics_bytes ||
+         s_csb_v22_presenter.graphics != csb_v22_scene_graphics(profile, NULL) ||
          s_csb_v22_presenter.executable != profile->fmtowns_executable_bytes ||
          s_csb_v22_presenter.bridge.scale != scale))
         M11_Render_ReleaseCsbHdr();
@@ -285,7 +313,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     if (s_csb_v22_presenter.bridge.session.state &&
         s_csb_v22_presenter.profile == profile &&
         s_csb_v22_presenter.runtime == runtime &&
-        s_csb_v22_presenter.graphics == profile->fmtowns_graphics_bytes &&
+        s_csb_v22_presenter.graphics == csb_v22_scene_graphics(profile, NULL) &&
         s_csb_v22_presenter.executable == profile->fmtowns_executable_bytes &&
         s_csb_v22_presenter.bridge.scale == scale && hdr_headroom != s_hdr_headroom) {
         if (csb_v22_gl_session_set_hdr_output(&s_csb_v22_presenter.bridge.session, hdr_headroom)) {
@@ -297,7 +325,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     if (M11_CsbV22Wide_Requested()) {
         close_shared();
         if (M11_CsbV22Wide_Draw(view,profile,runtime,
-                (const uint8_t (*)[3])page_palette,view->csbFmtownsDungeonRegistersRgb6,
+                (const uint8_t (*)[3])page_palette,viewport_palette,
                 indexed,discontinuity || !s_csb_v22_was_shared)) {
             s_csb_v22_was_shared = 1;
             goto presented;
@@ -306,7 +334,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
          * presenter. Avoid reopening a second shared session each frame. */
     } else {
         M11_CsbV22Wide_Close();
-        if (!s_hdr_headroom && !held && draw_shared(profile, runtime, page_palette, view->csbFmtownsDungeonRegistersRgb6,
+        if (!s_hdr_headroom && !held && draw_shared(profile, runtime, page_palette, viewport_palette,
                         indexed, scale, discontinuity || !s_csb_v22_was_shared,
                         view->endgameDoNotDrawFluxcages)) {
             s_csb_v22_was_shared = 1;
@@ -318,7 +346,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     if (!csb_v22_gl_presenter_draw_with_endgame_flag(
             &s_csb_v22_presenter, 1, scale, discontinuity,
             view->endgameDoNotDrawFluxcages, profile, runtime,
-            (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
+            (const uint8_t (*)[3])page_palette, viewport_palette,
             indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0,
             &quads) &&
         !(s_hdr_headroom && s_hdr_session == s_csb_v22_presenter.bridge.session.state &&
@@ -327,7 +355,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
           csb_v22_gl_presenter_draw_with_endgame_flag(
             &s_csb_v22_presenter, 1, scale, 1,
             view->endgameDoNotDrawFluxcages, profile, runtime,
-            (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
+            (const uint8_t (*)[3])page_palette, viewport_palette,
             indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0, &quads))) {
         /* A rejected scene with an open session can be retried on the next
          * source frame. Only suppress repeated context creation failures. */
@@ -367,7 +395,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         if (!csb_v22_gl_presenter_draw_with_endgame_flag(
                 &s_csb_v22_presenter, 1, scale, 1,
                 view->endgameDoNotDrawFluxcages, profile, runtime,
-                (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
+                (const uint8_t (*)[3])page_palette, viewport_palette,
                 indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0, &quads)) return 0;
         smooth_page_hud(profile, indexed, (const uint8_t (*)[3])page_palette, scale);
         draw_held_page(held, held_x, held_y, page_palette, scale);

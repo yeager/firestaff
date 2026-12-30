@@ -1,4 +1,5 @@
 #include "csb_v22_wide_floor_ornament.h"
+#include "csb_v22_scene_source.h"
 #include "csb_v1_inscription_presentation.h"
 
 static int source_slot(int depth, int lateral)
@@ -25,8 +26,7 @@ int csb_v22_wide_floor_ornament_build(
     const CSB_V22_WideCell *cell;
     int x, y, raw, ordinal, slot, global, offset, level;
     if (!profile || !cells || !output ||
-        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
-         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        !csb_v22_scene_variant_supported((int)profile->variant_id) ||
         cells->count < 1 || cells->count > CSB_V22_WIDE_MAX_CELLS ||
         cell_index < 0 || cell_index >= cells->count) return 0;
     runtime = &profile->runtime;
@@ -73,9 +73,9 @@ int csb_v22_wide_floor_ornament_origin(
     int bitmap_width, int bitmap_height, int *out_x, int *out_y)
 {
     if (!profile || !ornament || !ornament->present ||
-        !profile->fmtowns_layout696_bytes) return 0;
+        !csb_v22_scene_layout(profile)) return 0;
     return csb_v1_fmtowns_media720_floor_ornament_layout_origin(
-        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+        csb_v22_scene_layout(profile), csb_v22_scene_layout_size(profile),
         ornament->graphic_index, ornament->zone_index, bitmap_width, bitmap_height,
         out_x, out_y);
 }

@@ -72,7 +72,6 @@ int csb_v22_fmtowns_material_from_graphics(
     size_t count;
     if (!graphics || !palette_rgb6 || !output || !out_width || !out_height ||
         (int)surface < 0 || (int)surface >= (int)(sizeof(items) / sizeof(items[0])) ||
-        !csb_v1_fmtowns_graphics_probe(graphics, graphics_size) ||
         !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
                                               items[surface], indexed,
                                               sizeof(indexed), &receipt))
