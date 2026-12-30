@@ -108,8 +108,18 @@ with source only. Nothing was compared with the original executable.
 ## Undistorted Modern output at 4K, 21:9 and 32:9
 
 DM2 Modern keeps the original 8:5 proportions at every selected size, from
-the title page to the game screen. It has no side views because DM2 has no
-Modern scene renderer yet.
+the title page to the game screen. It has no side views.
+
+## Modern dungeon view in 3D
+
+DM2 Modern draws walls, floors, ceilings, stairs, pits and alcoves as geometry
+with one torch, and places the pictures of the V1 renderer at the depth of
+their square. Masonry, caves, hedges with grass and the battlements have
+their own look. Light and color follow the game. Covered by `dm2_modern_gl`
+and `dm2_modern_original_unchanged_real_media`. Original frames with the
+recorder off and on were the same on every open square and direction of 44
+maps of the DOS English edition, except for the random teleporter sparks.
+See [DM2 Modern dungeon view](docs/dm2/dm2_modern_view.md).
 
 ## Experimental world-space DM2 doors
 

@@ -162,6 +162,7 @@ enum {
 #include "csb_v2_runtime.h"
 #include "csb_v2_smooth_movement.h"
 #include "dm2_v1_boot.h"
+#include "dm2_modern_tap.h"
 #include "dm2_v1_amiga_music.h"
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_boot_startup_view_model.h"
@@ -42530,12 +42531,13 @@ static int m11_start_with_menu_newgame_policy(
         state->presentationMode = spec->presentationMode;
         state->presentationWidth = spec->presentationWidth;
         state->presentationHeight = spec->presentationHeight;
-        if (state->presentationMode == M12_PRESENTATION_V22_MODERN) {
-            /* The legacy V22 cache is explicitly no-draw until it has an
-             * end-to-end real-material consumer.  Even a complete external
-             * pack must not silently turn into generated or placeholder
-             * surfaces, so route this request through the verified V2.1
-             * indexed EPX presentation for now. */
+        if (state->presentationMode == M12_PRESENTATION_V22_MODERN &&
+            !dm2_modern_available()) {
+            /* Modern draws the dungeon with the host's 3D renderer
+             * (m11_dm2_modern.c). A build without one shows the verified
+             * V2.1 indexed EPX presentation. The legacy V22 cache stays
+             * no-draw: a complete external pack must not silently turn
+             * into generated or placeholder surfaces. */
             state->presentationMode = M12_PRESENTATION_V21_UPSCALED;
         }
         if (!dm2_v1_boot_startup_launch_alloc_with_language(
@@ -111950,6 +111952,8 @@ void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {
+    dm2_modern_tap_arm(state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+                       state->presentationMode == M12_PRESENTATION_V22_MODERN);
     if (m11_theron_campaign_in_shell(state)) {
         /* The scenes are a separate RGBA page, see
          * M11_GameView_GetTheronCampaignFrame. */

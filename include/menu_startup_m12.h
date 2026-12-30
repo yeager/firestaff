@@ -929,6 +929,8 @@ int M12_StartupMenu_GetBootReadiness(const M12_StartupMenuState* state,
 int M12_StartupMenu_SetDM1HoCPresentedCaptureReceipt(
     M12_StartupMenuState* state,
     const M12_DM1HoCPresentedCaptureReceipt* receipt);
+/* The host installed the 3D renderer that DM2's Modern mode needs. */
+void M12_StartupMenu_SetDm2ModernAvailable(int available);
 int M12_StartupMenu_GetLaunchGate(const M12_StartupMenuState* state,
                                   int entryIndex,
                                   M12_StartupLaunchGate* outGate);

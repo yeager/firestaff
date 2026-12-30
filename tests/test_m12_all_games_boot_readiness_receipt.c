@@ -517,6 +517,14 @@ int main(void) {
         }
         if (!expect(M12_StartupMenu_GetLaunchGate(&state, i, &gate) == 1,
                     "V2.2 launch gate should build for every game")) return 1;
+        if (strcmp(expected[i].gameId, "theron") == 0) {
+            /* Theron presents its own raster in Modern and needs no art. */
+            if (!expect(gate.presentationReady == 1 && gate.canLaunch == 1 &&
+                            gate.resolvedPresentationMode == M12_PRESENTATION_V22_MODERN &&
+                            gate.presentationFallback == 0,
+                        "Theron keeps Modern")) return 1;
+            continue;
+        }
         if (!expect(gate.presentationReady == 1 && gate.canLaunch == 1 &&
                         gate.requestedPresentationMode == M12_PRESENTATION_V22_MODERN &&
                         gate.resolvedPresentationMode == M12_PRESENTATION_V21_UPSCALED &&
@@ -528,6 +536,17 @@ int main(void) {
                         intent.options.presentationModeIndex ==
                             M12_PRESENTATION_V21_UPSCALED,
                     "every game launch intent must carry the resolved V2.1 fallback")) return 1;
+        if (strcmp(expected[i].gameId, "dm2") == 0) {
+            /* DM2 only needs the host's 3D renderer. */
+            M12_StartupMenu_SetDm2ModernAvailable(1);
+            (void)M12_StartupMenu_GetLaunchGate(&state, i, &gate);
+            intent = M12_StartupMenu_GetLaunchIntent(&state);
+            M12_StartupMenu_SetDm2ModernAvailable(0);
+            if (!expect(gate.presentationReady == 1 && gate.presentationFallback == 0 &&
+                            gate.resolvedPresentationMode == M12_PRESENTATION_V22_MODERN &&
+                            intent.presentationMode == M12_PRESENTATION_V22_MODERN,
+                        "DM2 keeps Modern when the host can draw it in 3D")) return 1;
+        }
     }
 
     puts("ok: all game launcher boot-readiness receipts expose full-start progress and labels");

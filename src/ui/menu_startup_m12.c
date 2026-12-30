@@ -11151,6 +11151,13 @@ static void m12_boot_readiness_use_m11_title_handoff(
 }
 
 static int m12_dm1_modern_admitted(const M12_StartupMenuState *state, int gameIndex);
+static int s_m12Dm2ModernAvailable;
+
+void M12_StartupMenu_SetDm2ModernAvailable(int available)
+{
+    s_m12Dm2ModernAvailable = available != 0;
+}
+
 int M12_StartupMenu_GetLaunchGate(
     const M12_StartupMenuState* state,
     int entryIndex,
@@ -11207,9 +11214,13 @@ int M12_StartupMenu_GetLaunchGate(
             /* The native frontend presents the authenticated VDC raster
              * through the host resolution and scale-filter pipeline. */
             modernArtAdmitted = 1;
+        } else if (entry->gameId && strcmp(entry->gameId, "dm2") == 0) {
+            /* The 3D view is drawn from the game's own map and pictures, so
+             * it only needs a host renderer. */
+            modernArtAdmitted = s_m12Dm2ModernAvailable;
         } else {
-            /* DM2 and Nexus's current V2.2 paths have no admitted
-             * game-owned finished-real art pack. */
+            /* Nexus's current V2.2 path has no admitted game-owned
+             * finished-real art pack. */
             modernArtAdmitted = 0;
         }
         if (!modernArtAdmitted) {

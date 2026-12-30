@@ -121,6 +121,7 @@
 #include "csb_v1_boot.h"
 #include "m11_csb_loss.h"
 #include "m11_csb_modern_hud.h"
+#include "m11_dm2_modern.h"
 #include "csb_v22_wide_hud.h"
 #if defined(FIRESTAFF_CSB_V22_GL)
 #include "m11_csb_v22_present.h"
@@ -1777,10 +1778,11 @@ static void m11_game_input_extent(const M11_GameViewState *view,int *w,int *h)
             *h=height;
         }
     }
-    /* CSB's framed Modern pages are uploaded at an integer multiple of the
+    /* CSB's framed and DM2's Modern pages are uploaded at an integer multiple of the
      * source page. The wide view has its own pointer map. */
     if(view->presentationMode==M12_PRESENTATION_V22_MODERN &&
-       view->sourceKind==M11_GAME_SOURCE_CSB_BOOT){
+       (view->sourceKind==M11_GAME_SOURCE_CSB_BOOT ||
+        view->sourceKind==M11_GAME_SOURCE_DM2_BOOT)){
         int width,height;
 #if defined(FIRESTAFF_CSB_V22_GL)
         int x,y;
@@ -5293,6 +5295,39 @@ static int m11_present_csb_modern_page(const M11_GameViewState *view,
     return result==M11_RENDER_OK;
 }
 
+/* DM2 game pages. Movies, title and menu keep their own presentation. */
+static int m11_present_dm2_modern_page(const M11_GameViewState *view,
+                                       const unsigned char *indexed)
+{
+    uint8_t palette[256][3];
+    int ww,wh,dw,dh,x,y,w,h,scale=4,result;
+    if (!view || view->presentationMode!=M12_PRESENTATION_V22_MODERN ||
+        view->sourceKind!=M11_GAME_SOURCE_DM2_BOOT || !view->active ||
+        !view->dm2LastRuntimeFrameAccepted || view->dm2MacMovieActive ||
+        view->dm2DosMveIntroActive || !m11_modern_hud_smooth_enabled() ||
+        !M11_Render_CopyIndexedPaletteRgb6(palette) ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    if (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK)
+        scale=csb_v22_wide_hud_page_scale(h);
+    /* A fixed scaling mode may enlarge the canvas again. Never crop it. */
+    if (scale>4 && (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)!=M11_RENDER_OK ||
+            x<0 || y<0 || w>dw || h>dh)) scale=4;
+    uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
+    if (!rgba || !M11_Dm2Modern_DrawPage(view,indexed,
+            (const uint8_t (*)[3])palette,scale,rgba)) return 0;
+    const int filter=M11_Render_GetScaleFilter();
+    M11_Render_SetV2PresentationActive(0);
+    M11_Render_SetModernPresentationActive(1);
+    if (filter!=M11_SCALE_FILTER_LINEAR)
+        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+    result=M11_Render_PresentRGBA(rgba,320*scale,200*scale);
+    if (filter!=M11_SCALE_FILTER_LINEAR)
+        (void)M11_Render_SetScaleFilter(filter);
+    return result==M11_RENDER_OK;
+}
+
 static int m11_present_game_frame(const M11_GameViewState* gameView,
                                   const unsigned char** outPresentedFrame) {
     static unsigned char dm2_mac_movie_rgba[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
@@ -5419,6 +5454,10 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         return 1;
     }
     if (specialPalette < 0 && m11_present_csb_modern_page(gameView, presented_frame)) {
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
+    }
+    if (specialPalette < 0 && m11_present_dm2_modern_page(gameView, presented_frame)) {
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
     }

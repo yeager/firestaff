@@ -23,6 +23,7 @@
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
+#include "m11_dm2_modern.h"
 #endif
 
 #include <stdio.h>
@@ -1595,9 +1596,14 @@ int main(int argc, char** argv) {
     dm1_modern_backend_register_present(present_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_upscale(dm1_modern_gl_adapter_upscale,&dm1ModernGlAdapter);
     dm1_modern_backend_register_lateral(dm1_modern_gl_adapter_lateral_hdr,&dm1LateralGlAdapter);
+    M11_Dm2Modern_SetRenderer(dm2_modern_gl_render);
+    M12_StartupMenu_SetDm2ModernAvailable(1);
 #endif
     int rc = M11_PhaseA_Run(&opts);
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
+    M12_StartupMenu_SetDm2ModernAvailable(0);
+    M11_Dm2Modern_SetRenderer(NULL);
+    dm2_modern_gl_close();
     dm1_modern_backend_register_lateral(NULL,NULL);
     dm1_modern_gl_adapter_destroy(&dm1LateralGlAdapter);
     dm1_modern_backend_register_upscale(NULL,NULL);

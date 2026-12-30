@@ -6207,10 +6207,17 @@ focused synthetic pixel test does not establish full visual parity.
 
 ## Modern lighting and camera
 
-DM2 Modern still uses the fallback presentation. Integrate the lighting,
-PBR, planar water, atmospheric depth and camera focus paths only after
-source-owned scene geometry is available. The experimental GPU preview
-does not establish playable Modern coverage. See
+DM2 Modern draws the dungeon in 3D, see
+[DM2 Modern dungeon view](docs/dm2/dm2_modern_view.md). Open:
+
+- 3D models for creatures, items and doors. They are flat or solid pictures.
+- Side views at 21:9 and 32:9.
+- The coping and the carved brackets on the battlements (GRAPHICSSET 4).
+- Smooth steps and turns between squares.
+- A comparison on the other editions than DOS English, and on macOS and
+  Windows graphics drivers.
+
+The experimental GPU preview is a separate path and stays opt-in. See
 [Modern lighting](docs/design/MODERN_3D_LIGHTING.md).
 
 Verify DM2 interface transitions on natural sensor-bearing floors, including

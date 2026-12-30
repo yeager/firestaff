@@ -188,7 +188,8 @@ find_package(OpenGL QUIET)
 if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     add_library(firestaff_dm1_modern_gl STATIC
         src/engine/dm1_modern_gl.c
-        src/engine/dm1_modern_gl_adapter.c)
+        src/engine/dm1_modern_gl_adapter.c
+        src/engine/dm2_modern_gl.c)
     target_compile_definitions(firestaff_dm1_modern_gl PRIVATE
         FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_include_directories(firestaff_dm1_modern_gl PUBLIC
@@ -210,6 +211,14 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         add_test(NAME dm1_modern_mesh_shadows COMMAND test_dm1_modern_mesh_shadows)
         set_tests_properties(dm1_modern_mesh_shadows PROPERTIES
             LABELS "dm1;modern;gpu;geometry" SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen")
+
+        add_executable(test_dm2_modern_gl tests/test_dm2_modern_gl.c)
+        target_link_libraries(test_dm2_modern_gl PRIVATE
+            firestaff_dm1_modern_gl SDL3::SDL3)
+        add_test(NAME dm2_modern_gl COMMAND test_dm2_modern_gl)
+        set_tests_properties(dm2_modern_gl PROPERTIES
+            LABELS "dm2;modern;gpu" SKIP_RETURN_CODE 77
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen")
 
         add_executable(test_dm1_modern_shadow_softness

@@ -1,0 +1,116 @@
+/* The DM2 Modern renderer on a small made-up corridor. No original media. */
+#include "dm2_modern_scene.h"
+
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { W = 896, H = 544 };
+static uint8_t image[W * H * 4], other[W * H * 4];
+static int failures;
+
+static void check(int ok, const char *what)
+{
+    if (!ok) {
+        fprintf(stderr, "FAIL: %s\n", what);
+        ++failures;
+    }
+}
+
+static double mean(const uint8_t *rgba, int x, int y, int w, int h, int channel)
+{
+    double sum = 0;
+    for (int row = y; row < y + h; ++row)
+        for (int column = x; column < x + w; ++column)
+            sum += rgba[(row * W + column) * 4 + channel];
+    return sum / (w * h);
+}
+
+static void open_square(DM2_ModernScene *scene, int ahead, int side)
+{
+    scene->cells[ahead + DM2_SCENE_BEHIND][side + DM2_SCENE_ASIDE] = DM2_SCENE_OPEN;
+}
+
+int main(int argc, char **argv)
+{
+    static DM2_ModernScene scene;
+    static uint8_t red[16 * 16 * 4];
+    DM2_ModernQuad *quad = &scene.quads[0];
+    if (!SDL_Init(SDL_INIT_VIDEO)) return 77;
+    scene.width = W;
+    scene.height = H;
+    scene.party_x = 7;
+    scene.party_y = 12;
+    /* A corridor of three squares that ends in a wall, with a side way. */
+    for (int ahead = -DM2_SCENE_BEHIND; ahead <= 2; ++ahead) open_square(&scene, ahead, 0);
+    open_square(&scene, 1, 1);
+    open_square(&scene, 1, 2);
+    for (int i = 0; i < 3; ++i) scene.wall[i] = scene.floor[i] = scene.ceiling[i] = 1.0f;
+    scene.light = 1.0f;
+    if (argc > 2) scene.style = atoi(argv[2]);
+    if (argc > 3) { /* the colors of Skullkeep and of the caves */
+        const float a[3] = {1.06f, 1.0f, 0.77f}, b[3] = {1.8f, 0.77f, 0.33f};
+        for (int i = 0; i < 3; ++i)
+            scene.wall[i] = scene.floor[i] = scene.ceiling[i] = scene.style == 1 ? b[i] : a[i];
+        if (scene.style == 2) {
+            const float leaf[3] = { 0.75f, 1.15f, 0.55f };
+            for (int i = 0; i < 3; ++i) scene.wall[i] = scene.floor[i] = leaf[i];
+            scene.sky = 1;
+            scene.day = 0.5f;
+            scene.top = DM2_SCENE_ROOF;
+        }
+        scene.light = 0.6f;
+        scene.cells[1 + DM2_SCENE_BEHIND][2 + DM2_SCENE_ASIDE] = 0;
+        scene.cells[1 + DM2_SCENE_BEHIND][1 + DM2_SCENE_ASIDE] = DM2_SCENE_OPEN | DM2_SCENE_STAIRS | DM2_SCENE_STAIRS_UP | 3 << DM2_SCENE_ENTRANCE_SHIFT;
+        scene.cells[1 + DM2_SCENE_BEHIND][DM2_SCENE_ASIDE] |= DM2_SCENE_PIT | DM2_SCENE_HOLE;
+    }
+    if (!dm2_modern_gl_render(&scene, image, W * 4)) {
+        fprintf(stderr, "SKIP: no OpenGL 3.3\n");
+        SDL_Quit();
+        return 77;
+    }
+    if (argc > 1) {
+        SDL_Surface *s = SDL_CreateSurfaceFrom(W, H, SDL_PIXELFORMAT_RGBA32, image, W * 4);
+        SDL_SavePNG(s, argv[1]);
+        SDL_DestroySurface(s);
+    }
+    check(mean(image, 0, 0, W, H, 0) > 20, "the corridor is lit");
+    check(mean(image, 0, 0, W, H, 0) > mean(image, 0, 0, W, H, 2), "the light is warm");
+    check(mean(image, 0, 200, 60, 200, 0) > mean(image, 420, 130, 60, 60, 0),
+          "near walls are brighter than far ones");
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          !memcmp(image, other, sizeof(image)), "a still view is repeated exactly");
+    /* A picture in front of the end wall shows, one behind it does not. */
+    for (size_t i = 0; i < sizeof(red); i += 4) { red[i] = 255; red[i + 3] = 255; }
+    scene.quad_count = 1;
+    *quad = (DM2_ModernQuad){ .x = 100, .y = 30, .w = 24, .h = 24, .z = 1.5f,
+        .key = 1, .rgba = red, .texture_w = 16, .texture_h = 16 };
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          mean(other, 420, 140, 60, 50, 0) > 250 &&
+          mean(other, 420, 140, 60, 50, 1) < 2, "a near picture is visible");
+    quad->z = 3.5f;
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          !memcmp(image, other, sizeof(image)), "a wall hides what is behind it");
+    /* A solid door is wider than its picture on the side that faces the eye. */
+    quad->x = 150; quad->y = 45; quad->z = 0.8f;
+    check(dm2_modern_gl_render(&scene, other, W * 4), "a flat picture");
+    memcpy(image, other, sizeof(image));
+    quad->thick = 0.2f;
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          mean(other, 590, 184, 8, 80, 1) < mean(image, 590, 184, 8, 80, 1),
+          "the edge of a door shows");
+    /* An alcove changes the end wall, and only there. */
+    scene.quad_count = 0;
+    check(dm2_modern_gl_render(&scene, image, W * 4), "a plain end wall");
+    scene.niche_count = 1;
+    scene.niches[0] = (DM2_ModernNiche){ 2 + DM2_SCENE_BEHIND, DM2_SCENE_ASIDE, 0, 0,
+                                         0.28f, -0.33f, 0.016f };
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          memcmp(image, other, sizeof(image)) != 0, "an alcove is carved");
+    check(!memcmp(image, other, 80 * W * 4), "the roof is as before");
+    dm2_modern_gl_close();
+    SDL_Quit();
+    if (!failures) puts("DM2 Modern renderer: ok");
+    return failures != 0;
+}

@@ -9718,6 +9718,7 @@ set(M11_SOURCES
     src/engine/dm1_modern_side_marks.c
     src/engine/m11_csb_modern_cursor.c
     src/engine/m11_csb_modern_hud.c
+    src/engine/m11_dm2_modern.c
     src/engine/hardware_debug_m11.c
     src/shared/firestaff_nexus_mednafen.c
     src/shared/firestaff_x68k_hdm.c
@@ -84417,6 +84418,24 @@ if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl AND
         probes/dm1_modern_dungeon_capture.c)
     target_link_libraries(dm1_modern_dungeon_capture PRIVATE
         firestaff_m11 firestaff_dm1_modern_gl SDL3::SDL3)
+    add_executable(dm2_modern_dungeon_capture
+        probes/dm2_modern_dungeon_capture.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_compile_definitions(dm2_modern_dungeon_capture PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(dm2_modern_dungeon_capture PRIVATE
+        firestaff_dm1_modern_gl firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
+    if(BUILD_TESTING)
+        # The same frames in Original with the picture recorder off and on,
+        # and a 3D view of one square.
+        add_test(NAME dm2_modern_original_unchanged_real_media
+            COMMAND dm2_modern_dungeon_capture
+                "${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+                "-" 640 400 same=7:7 view:7:21:8:3)
+        set_tests_properties(dm2_modern_original_unchanged_real_media PROPERTIES
+            LABELS "dm2;modern;real-media" SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
+    endif()
 endif()
 
 
