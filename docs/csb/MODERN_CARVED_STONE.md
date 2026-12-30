@@ -21,6 +21,11 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
   wall in place of a stair square. Things on a shelf stay in the plane of the
   wall, at their C2548 place. While the party stands on stairs, the mesh keeps
   the rails of G121. Without the stone, the older stair mesh remains.
+- **Doors beside the view.** The source draws no jambs or button for D1L/R and
+  D2L/R (F0110, F0119 to F0123), and nothing further out. The panorama shows
+  these doors whole, so they get the jambs, the lintel and the button of the
+  nearest door (C726, C727, C733 and C1953) at the plane of the panel. D3L and
+  D3R keep their own zones. Buttons are metal and never stone.
 - **Hidden pits.** F0124 draws an invisible pit with its own bitmap. That
   bitmap used to cover the whole square in one flat color. It is now a stone
   lid with a broken line around it.

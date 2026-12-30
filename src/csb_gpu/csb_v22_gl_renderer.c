@@ -4471,9 +4471,12 @@ static int draw_internal(
             glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"),
                         frame_vertices ? (d >= decal_count &&
                             wall_decals[d-decal_count].world->source_graphic == 86 &&
-                            wall_decals[d-decal_count].world->zone_index == 728 ? 3 : 2) : 1);
+                            wall_decals[d-decal_count].world->zone_index == 728 ? 3 :
+                            masonry ? 2 : 4) : 1);
             glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
                         masonry && state->shared_ready);
+            glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"),
+                        state->stone_maps && frame_vertices && !masonry ? 0.35f : 0.0f);
             glUniform3fv(glGetUniformLocation(state->scene_program, "decal_normal"), 1, normal);
             glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"),
                         image.width > 160);

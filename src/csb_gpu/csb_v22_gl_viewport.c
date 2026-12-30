@@ -6082,13 +6082,37 @@ static int append_wide_d1_door_ornaments(
     return count;
 }
 
+/* The frame of the door ahead stands at the near side of its square, where
+ * the walls beside it close the gap. Beside the view it stands at the panel
+ * and ends at the sides of the square. */
+static float wide_frame_z(int depth, int shift)
+{
+    return shift ? 0.045f-(float)depth : 0.5005f-(float)depth;
+}
+
+static float wide_frame_x(float x, int shift)
+{
+    return shift ? fmaxf(-0.499f,fminf(0.499f,x))+(float)shift : x;
+}
+
+static float wide_frame_u(int sx, int width, float w, int right)
+{
+    const float scale=w/80.0f;
+    const float x=((float)(sx+(right?width:0))-112.0f)*scale;
+    const float u=(wide_frame_x(x,1)-1.0f-((float)sx-112.0f)*scale)/((float)width*scale);
+    return fmaxf(0.0f,fminf(1.0f,u));
+}
+
 /* F31 F0118/F0121/F0124 paint front-door frames at the C696
  * depth-specific zones. F0095 loads the wall-set jambs and tops;
- * F1000 mirrors the left jamb for the right side. */
+ * F1000 mirrors the left jamb for the right side. Shift moves the part
+ * that many squares to the right, and away is the depth it stands at. */
 static int append_wide_front_frame_part(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const uint8_t palette[16][3], const uint8_t *graphics, size_t graphics_size,
-    int graphic, int zone, int mirror, int depth, CSB_V22_GLWallDecal *draws, int count)
+    int graphic, int zone, int mirror, int depth, int away, int shift,
+    CSB_V22_GLWallDecal *draws,
+    int count)
 {
     uint8_t indices[CSB_V22_FLOOR_DECAL_PIXELS];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
@@ -6132,21 +6156,21 @@ static int append_wide_front_frame_part(
     world->source_slot=14; world->zone_index=zone; world->source_graphic=graphic;
     world->width=width; world->height=height; world->normal[2]=1;
     clip->count=4; clip->normal[2]=1;
-    const float z=0.5f-(float)depth+0.0005f;
-    const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
+    const float z=wide_frame_z(away,shift);
+    const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*wide_frame_z(depth,shift);
     for (int v=0;v<4;++v) {
         int right=v==1 || v==2, bottom=v>=2;
         float nx=2.0f*(float)(sx+(right?width:0))/224.0f-1.0f;
         float ny=1.0f-2.0f*(float)(sy+(bottom?height:0))/136.0f;
-        world->position[v][0]=nx*w/(160.0f/224.0f);
+        world->position[v][0]=wide_frame_x(nx*w/(160.0f/224.0f),shift);
         world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
             (ny-CSB_V22_PROJECTION_HORIZON)*w/(111.0f/136.0f);
         world->position[v][2]=z;
-        world->uv[v][0]=(float)right; world->uv[v][1]=(float)bottom;
-        world->q[v]=w;
+        world->uv[v][0]=shift ? wide_frame_u(sx,width,w,right) : (float)right; world->uv[v][1]=(float)bottom;
+        world->q[v]=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
         memcpy(clip->vertex[v].position,world->position[v],sizeof(world->position[v]));
         memcpy(clip->vertex[v].uv,world->uv[v],sizeof(world->uv[v]));
-        clip->vertex[v].q=w;
+        clip->vertex[v].q=world->q[v];
     }
     draws[count].world=world; draws[count].rgba=state->wall_rgba[count];
     draws[count].rgba_size=(size_t)width*height*4u;
@@ -6183,14 +6207,21 @@ static int append_wide_front_door_frames(
             int set=d->map_wall_set[runtime->current_level];
             if (set<0 || set>15) return -1;
             count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                              86+40*set,728,0,0,draws,count);
+                                              86+40*set,728,0,0,0,0,draws,count);
             if (count<0) return -1;
             continue;
         }
         /* F0116..F0124 have distinct lateral zones only for the
          * immediate left and right lanes. */
-        if (cell->depth<1 || cell->depth>3 || cell->lateral< -1 ||
-            cell->lateral>1) continue;
+        if (cell->depth<1 || cell->depth>3) continue;
+        /* The panorama shows whole doors beside the view, where the source
+         * draws no jambs or button. With the carved stone they get those of
+         * the nearest door. */
+        const int extra=state->carved_stone && cell->lateral!=0 && (cell->depth<3 ||
+            cell->lateral< -1 || cell->lateral>1);
+        const int shift=extra ? cell->lateral : 0;
+        if (!extra && (cell->lateral< -1 || cell->lateral>1)) continue;
+        if (extra && count+8>CSB_V22_GL_MAX_WALL_DECALS) continue;
         raw=cell->raw_square;
         /* F0172 chooses C17_DOOR_FRONT when orientation differs
          * from the direction parity. Side doors have no F0110 call. */
@@ -6206,14 +6237,16 @@ static int append_wide_front_door_frames(
         int wall_set=d->map_wall_set[runtime->current_level];
         if (wall_set<0 || wall_set>15) return -1;
         int first=86+40*wall_set;
-        int lateral=cell->lateral, depth=cell->depth;
+        int lateral=extra ? 0 : cell->lateral, depth=extra ? 1 : cell->depth;
+        /* The bitmaps of the nearest door serve every extra one. */
+        const int away=cell->depth;
         if (depth<3) {
             /* F0122/F0123 and F0119/F0120 use separate top slices
              * from the same native D1/D2 top bitmap. */
             count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
                                              first+(depth==1 ? 5 : 6),
                                              (depth==1 ? 733 : 730)+lateral,
-                                             0,depth,draws,count);
+                                             0,depth,away,shift,draws,count);
             if (count<0) return -1;
         }
         if (depth==3 && lateral!=0) {
@@ -6221,27 +6254,26 @@ static int append_wide_front_door_frames(
              * F0116/F0117 draw both jamb slices for the lateral views. */
             int left_zone=lateral<0 ? 718 : 720;
             count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                             first+4,left_zone,0,depth,draws,count);
+                                             first+4,left_zone,0,depth,away,shift,draws,count);
             if (count<0) return -1;
             count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                             first+4,left_zone+1,1,depth,draws,count);
+                                             first+4,left_zone+1,1,depth,away,shift,draws,count);
             if (count<0) return -1;
         } else if (lateral==0) {
             count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
                                              first+depth,depth==1 ? 726 :
-                                             depth==2 ? 724 : 722,0,depth,draws,count);
+                                             depth==2 ? 724 : 722,0,depth,away,shift,draws,count);
             if (count<0) return -1;
             count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
                                              first+depth,depth==1 ? 727 :
-                                             depth==2 ? 725 : 723,1,depth,draws,count);
+                                             depth==2 ? 725 : 723,1,depth,away,shift,draws,count);
             if (count<0) return -1;
         }
         /* F0110:4159-4210 uses native G453 at D1 and F0675
          * C21_SCALE_ with G0199 at D2. F0129 uses 6.6 centered
          * sampling (BLTSHRNK.C:1129-1143,150-196). C1952/C1953
          * independently anchor the resulting bitmap. */
-        /* Only D3R has a lateral F0110 call (F0117). D1L/R,
-         * D2L/R and D3L draw no button in the source. */
+        /* Only D3R has a lateral F0110 call (F0117). */
         if (!(record[2]&0x40) || (lateral!=0 && !(depth==3 && lateral==1)))
             continue;
         int width=depth==1 ? 8 : depth==2 ? 5 : 4;
@@ -6291,21 +6323,22 @@ static int append_wide_front_door_frames(
         world->width=width; world->height=height; world->normal[2]=1;
         clip->count=4; clip->normal[2]=1;
         /* Mount on the near face of the frame, ahead of the recessed panel. */
-        const float z=0.5f-(float)depth+0.002f;
-        const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
+        const float z=wide_frame_z(away,shift)+0.0015f;
+        const float w=CSB_V22_PROJECTION_A-
+            CSB_V22_PROJECTION_B*(z+(float)(away-depth));
         for (int v=0;v<4;++v) {
             int right=v==1 || v==2, bottom=v>=2;
             float nx=2.0f*(float)(sx+(right?width:0))/224.0f-1.0f;
             float ny=1.0f-2.0f*(float)(sy+(bottom?height:0))/136.0f;
-            world->position[v][0]=nx*w/(160.0f/224.0f);
+            world->position[v][0]=wide_frame_x(nx*w/(160.0f/224.0f),shift);
             world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
                 (ny-CSB_V22_PROJECTION_HORIZON)*w/(111.0f/136.0f);
             world->position[v][2]=z;
-            world->uv[v][0]=(float)right; world->uv[v][1]=(float)bottom;
-            world->q[v]=w;
+            world->uv[v][0]=shift ? wide_frame_u(sx,width,w,right) : (float)right; world->uv[v][1]=(float)bottom;
+            world->q[v]=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
             memcpy(clip->vertex[v].position,world->position[v],sizeof(world->position[v]));
             memcpy(clip->vertex[v].uv,world->uv[v],sizeof(world->uv[v]));
-            clip->vertex[v].q=w;
+            clip->vertex[v].q=world->q[v];
         }
         draws[count].world=world; draws[count].rgba=state->wall_rgba[count];
         draws[count].rgba_size=(size_t)width*height*4u;
@@ -6411,7 +6444,7 @@ static int draw_wide_contents_internal(
     if (!material) return 0;
     if (!state->wide_scene)
         state->wide_scene = (CSB_V22_WideScene *)malloc(sizeof(*state->wide_scene));
-    state->wide_geometry_cache.stair_rooms = state->carved_stone;
+    state->wide_geometry_cache.carved_stone = state->carved_stone;
     if (!state->wide_scene || !csb_v22_wide_scene_prepare_frame_cached(runtime,
             state->width, state->height, material->rects,
             state->wide_scene, runtime->dungeon_handle == profile->runtime.dungeon_handle

@@ -12,9 +12,10 @@ creatures use the height of their G0224 coordinate set.
 
 With the carved stone the bands also show wall fittings, alcoves, wall
 texts, mirrors, spells, explosions, thrown things, floor ornaments,
-teleporter fields, stairs and objects in alcoves. They leave out footprints and items
-without a Modern model. Doors
-show their own D1 panel at the height or width of their state. The source has no
+the magic footprints (F0108), teleporter fields, stairs and objects in
+alcoves. They leave out items without a Modern model. Doors show their own D1
+panel at the height or width of their state, and their button on the right jamb
+(F0110). In the lanes to the left the near wall hides that jamb. The source has no
 image beyond the 224-pixel viewport, so none of this can be compared with
 an original frame.
 

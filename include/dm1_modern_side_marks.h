@@ -22,11 +22,15 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
     const uint8_t (*palette)[3],uint16_t *linear,float gain);
 
 /* How a door stands. Closed is 0.25 for each quarter, or 1. */
-typedef struct { float closed; uint8_t vertical,seeThrough; } Dm1ModernSideDoor;
+typedef struct { float closed; uint8_t vertical,seeThrough,button; } Dm1ModernSideDoor;
+
+/* The place of the button bitmap (F0110) in the page of its door. */
+enum { DM1_MODERN_BUTTON_X=120, DM1_MODERN_BUTTON_W=16, DM1_MODERN_BUTTON_H=19 };
 
 /* Paint door panels (F0111) in the same way. Along runs over the door square,
  * and each page holds a panel as 88 rows of 96 pixels. Solid panels cover the
- * leaf that is already drawn. A grate or a hole lets the view behind through. */
+ * leaf that is already drawn. A grate or a hole lets the view behind through.
+ * A button goes on the right jamb, whether the door is open or not. */
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],

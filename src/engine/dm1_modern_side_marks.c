@@ -75,7 +75,10 @@ static int light_of_stone(const uint8_t *rgba,int scale,int first,int last,
     for(int gx=0;gx<GRID_W;gx++){
         int near=0;
         for(int i=-2;i<=2;i++)near|=gx+i>=0 && gx+i<GRID_W && used[gx+i];
-        if(!near || gx*cell+cell>last || gx*cell<first)continue;
+        if(!near || gx*cell+cell>last || gx*cell<first){
+            for(int gy=0;gy<GRID_H;gy++)level[gy][gx]=-1.0f;
+            continue;
+        }
         if(gx<left)left=gx;
         right=gx;
         for(int gy=0;gy<GRID_H;gy++){
@@ -90,7 +93,29 @@ static int light_of_stone(const uint8_t *rgba,int scale,int first,int last,
             level[gy][gx]=count?sum/count:-1.0f;
         }
     }
-    return right>=left;
+    if(right<left)return 0;
+    /* A wide door or plate hides the stone behind it. Let the light around
+     * it grow inward one cell at a time. */
+    for(int again=1,round=0;again && round<GRID_H;round++){
+        static float grown[GRID_H][GRID_W];
+        again=0;
+        for(int gy=0;gy<GRID_H;gy++)for(int gx=left;gx<=right;gx++){
+            float sum=0.0f;
+            int count=0;
+            grown[gy][gx]=level[gy][gx];
+            if(level[gy][gx]>=0.0f)continue;
+            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+                if(gy+j<0 || gy+j>=GRID_H || gx+i<left || gx+i>right ||
+                   level[gy+j][gx+i]<0.0f)continue;
+                sum+=level[gy+j][gx+i];
+                count++;
+            }
+            if(count){grown[gy][gx]=sum/count;again=1;}
+        }
+        for(int gy=0;gy<GRID_H;gy++)
+            memcpy(&level[gy][left],&grown[gy][left],sizeof(float)*(size_t)(right-left+1));
+    }
+    return 1;
 }
 
 /* The mean of the grid cells around that hold stone. */
@@ -170,6 +195,39 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
     }
 }
 
+/* One column of a button on the right jamb. In the D1 view it reaches from
+ * 0.23 to 0.45 of the height of the panel (DUNVIEW.C G0208, C315). */
+static void button_column(uint8_t *rgba,int scale,int x,float jamb,float high,float lines,
+    const uint8_t *page,const float (*color)[3],const float *bright,uint16_t *linear,float gain)
+{
+    static const float edge=0.06f,top=0.23f,tall=0.19f;
+    const float px=(jamb-edge)/(1.0f-2.0f*edge)*DM1_MODERN_BUTTON_W;
+    int from=(int)floorf((high+(top-0.02f)*lines)*scale);
+    int to=(int)ceilf((high+(top+tall+0.05f)*lines)*scale);
+    if(from<0)from=0;
+    if(to>HEIGHT*scale)to=HEIGHT*scale;
+    for(int y=from;y<to;y++){
+        const size_t at=(size_t)y*WIDTH*scale+x;
+        uint8_t *out=rgba+at*4u;
+        if(out[3]!=WALL)continue;
+        const float py=(((y+0.5f)/scale-high)/lines-top)/tall*DM1_MODERN_BUTTON_H;
+        const float left=DM1_MODERN_BUTTON_X+px;
+        const Sample s=sample(page,color,bright,left,py);
+        const float cover=ramp(0.25f,0.75f,s.cover);
+        const float shade=ramp(0.1f,1.0f,sample(page,color,bright,left-1.2f,py-1.8f).cover);
+        if(cover<=0.0f && shade<=0.0f)continue;
+        const float light=light_at(x,y,scale);
+        const float above=sample(page,color,bright,left-0.6f,py-0.9f).cover;
+        const float relief=1.0f+0.35f*(1.0f-ramp(0.2f,0.9f,above));
+        for(int c=0;c<3;c++){
+            float v=out[c]*(1.0f-0.6f*shade*(1.0f-cover));
+            if(cover>0.0f)v+=(light*relief*s.color[c]/s.cover-v)*cover;
+            out[c]=(uint8_t)(v>255.0f?255.0f:v);
+        }
+        if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
+    }
+}
+
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
@@ -189,14 +247,17 @@ void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
         const uint8_t *page=pages[column->page];
         const float gone=1.0f-door->closed;
         float u=(column->along-jamb)/width,bottom=1.0f;
-        if(u<0.0f || u>1.0f)continue;
-        if(door->vertical)bottom=door->closed;
-        else if(u<0.5f){u+=0.5f*gone;if(u>0.5f)continue;}
-        else{u-=0.5f*gone;if(u<0.5f)continue;}
         /* One square is 111 lines high at the depth of the wall ahead. */
         const float unit=111.0f*WALL_DEPTH/column->depth;
         const float high=VIEW_Y+HORIZON+(9.0f-HORIZON)*WALL_DEPTH/column->depth+top*unit;
         const float lines=height*unit;
+        if(u>1.0f && door->button)button_column(rgba,scale,x,
+            (column->along-jamb-width)/(1.0f-jamb-width),high,lines,page,
+            (const float (*)[3])color,bright,linear,gain);
+        if(u<0.0f || u>1.0f || door->closed<=0.0f)continue;
+        if(door->vertical)bottom=door->closed;
+        else if(u<0.5f){u+=0.5f*gone;if(u>0.5f)continue;}
+        else{u-=0.5f*gone;if(u<0.5f)continue;}
         int from=(int)floorf(high*scale),to=(int)ceilf((high+bottom*lines)*scale);
         if(from<0)from=0;
         if(to>HEIGHT*scale)to=HEIGHT*scale;

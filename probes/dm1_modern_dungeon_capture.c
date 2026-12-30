@@ -5,7 +5,8 @@
  * and LIGHT 0..100 as magical light. WIDTHxHEIGHT is the display size.
  * NAME starting with "cpu" uses the CPU renderer, "base" the shared stone
  * maps without carving and "orig" the Original presentation. A name
- * starting with "half" shows the door ahead half open.
+ * starting with "half" shows the door ahead half open. "prints" anywhere in
+ * the name shows footprints ahead.
  *
  * This places the party. It proves neither movement nor reachability.
  * Outputs contain derived game imagery. Keep them outside Git. */
@@ -91,6 +92,26 @@ int main(int argc,char **argv)
             unsigned char *squares=view.world.dungeon->tiles[map].squareData;
             for(int n=0;n<m->width*m->height;n++)
                 if(squares[n]>>5==4)squares[n]=(unsigned char)((squares[n]&~7u)|(unsigned)(name[4]-'0'));
+        }
+        /* "prints" lets the party have walked over the open squares ahead,
+         * as the magic footprints show them (DUNGEON.C F0172:2716). */
+        view.championScents.count=0;
+        view.world.magic.firstScentIndex=view.world.magic.lastScentIndex=0;
+        if(strstr(name,"prints")){
+            static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+            const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
+            DM1_V1_NeedsScentListPc34Compat *scents=&view.championScents;
+            for(int n=0;n<5*13;n++){
+                const int f=n/13,lane=n%13-6;
+                const int px=x+dx[dir&3]*f-dy[dir&3]*lane,py=y+dy[dir&3]*f+dx[dir&3]*lane;
+                if(px<0 || py<0 || px>=m->width || py>=m->height || (f==0 && lane>-2 && lane<2) ||
+                   view.world.dungeon->tiles[map].squareData[px*m->height+py]>>5==0 ||
+                   scents->count>=DM1_V1_NEEDS_SCENT_CAPACITY)continue;
+                scents->entries[scents->count++]=(DM1_V1_NeedsScentPc34Compat){
+                    (uint16_t)px,(uint16_t)py,(uint16_t)map,40};
+            }
+            view.world.magic.scentCount=scents->count;
+            view.world.magic.lastScentIndex=scents->count;
         }
         /* "spell80" flies a projectile and "burst00" shows an explosion of
          * that hexadecimal type, one square ahead. A final digit after "_"

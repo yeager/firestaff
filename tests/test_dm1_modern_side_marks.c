@@ -142,6 +142,32 @@ int main(void)
         CHECK(pixel(62,120)[0]>100 && pixel(64,120)[0]==60);
     }
 
+    /* A button stands on the right jamb of an open door as well, and the
+     * middle of a wide panel takes the light of the stone around it. */
+    {
+        const Dm1ModernSideDoor door={0.0f,1,0,1};
+        for(int y=0;y<DM1_MODERN_BUTTON_H;y++)for(int x=0;x<DM1_MODERN_BUTTON_W;x++)
+            pages[0][y*224+DM1_MODERN_BUTTON_X+x]=17;
+        clear();
+        dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&door,
+            (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,linear,1.0f);
+        int red=0;
+        for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++)if(pixel(x,y)[0]>100){
+            red++;
+            CHECK(x>140*SCALE && x<160*SCALE && y>60*SCALE && y<100*SCALE);
+        }
+        CHECK(red>200*SCALE*SCALE && red<450*SCALE*SCALE);
+
+        const Dm1ModernSideDoor closed={1.0f,1,0,0};
+        for(int y=0;y<88;y++)for(int x=0;x<96;x++)pages[0][y*224+x]=17;
+        clear();
+        for(int y=0;y<HEIGHT;y++)for(int x=20*SCALE;x<141*SCALE;x++)pixel(x,y)[3]=2;
+        dm1_modern_side_doors_draw(canvas,SCALE,0,196*SCALE,columns,&closed,
+            (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f);
+        const int edge=pixel(26*SCALE,90*SCALE)[0],middle=pixel(80*SCALE,90*SCALE)[0];
+        CHECK(middle>100 && middle-edge<4 && edge-middle<4);
+    }
+
     puts("side marks ok");
     return 0;
 }

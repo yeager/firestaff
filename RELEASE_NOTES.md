@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- The 21:9 and 32:9 side views in DM1 Modern now show door buttons and the magic footprints, and wide doors there no longer have a darker patch in the middle.
+- Doors beside the view in CSB Modern now have stone jambs, a lintel and their button. Door buttons are red metal again; the carved stone had covered them.
 - Stairs and alcoves in DM1 Modern are now real 3D, in the main view and in the 21:9 and 32:9 side views. Stairs have steps, walls and wooden handrails that lead up or down into the dark. Alcoves are deep niches with a shelf, and the torches of the Vi altar light its niche. This needs a graphics card with OpenGL support.
 - CSB Modern has the same 3D stairs and alcoves as DM1 Modern, also in the side views. They replace its older stairs and the flat alcove pictures.
 - Objects in alcoves in the side views of DM1 Modern now rest on the shelf. They hung too high.

@@ -13,9 +13,11 @@
 "const float stone_height=0.7145,stone_power=0.65,stone_gain=0.95;\n"
 "vec3 stone_ambient(vec3 light){return dot(light,vec3(0.3,0.5,0.2))*vec3(0.75,0.60,0.46)*source_fog_light;}\n"
 "float stone_far(float d){return exp(-max(d-1.8,0.0)*0.16);}\n"
-/* 0 wall, 1 floor, 2 ceiling, 3 dressed frame, 4 hidden pit, -1 for everything else. */
+/* 0 wall, 1 floor, 2 ceiling, 3 dressed frame, 4 hidden pit, -1 for everything else.
+ * Decal mode 4 is the metal of a door button. */
 "int stone_surface(vec2 uv,vec3 px,vec3 py){"
 "if(planar_pass!=0)return -1;"
+"if(decal_mode==4)return -1;"
 "if(decal_mode>=2)return 3;"
 "if(source_mask==0||decal_mode!=0)return -1;"
 /* Only the hidden pit of F0124 lies on the floor with its own bitmap. */

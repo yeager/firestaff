@@ -3,6 +3,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v22_source_projection.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 static int read_square(void *context, int level, int x, int y)
@@ -61,7 +62,7 @@ static int geometry_cache_matches(const CSB_V22_WideGeometryCache *cache,
  * the back, edges and moving leaves before building the shadow packet.
  * Keep the floor and ceiling contacts of the world-space panel. */
 static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
-                              const CSB_V1_F31DoorFrame *doors)
+                              const CSB_V1_F31DoorFrame *doors, int carved_stone)
 {
     static const float widths[] = {
         155 - (44 + 25), 141 - (65 + 18), 132 - (82 + 10)
@@ -95,12 +96,18 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
             continue;
         const CSB_V22_WideCell *cell = &scene->cells.cells[quad->source_square];
         if ((cell->raw_square >> 5) != 4 ||
-            cell->depth < 1 || cell->depth > 3 || cell->lateral != 0 ||
+            cell->depth < 1 || cell->depth > 3 ||
             ((cell->raw_square >> 3) & 1) == (direction & 1)) continue;
+        /* Doors beside the view get the jambs of the nearest door, and so
+         * its width. D3L and D3R have their own (F0116, F0117). */
+        const int beside = cell->lateral != 0;
+        if (beside && (!carved_stone ||
+                       (cell->depth == 3 && abs(cell->lateral) == 1))) continue;
         /* Use the near face of give_door_panels_depth, even for the back. */
-        const float z = 0.02f - (float)cell->depth;
+        const int depth = beside ? 1 : cell->depth;
+        const float z = 0.02f - (float)depth;
         const float w = CSB_V22_PROJECTION_A - CSB_V22_PROJECTION_B*z;
-        const float scale = widths[cell->depth - 1] * (2.0f*w / 160.0f);
+        const float scale = widths[depth - 1] * (2.0f*w / 160.0f);
         /* F0111 reflects the full bitmap before clipping. Mapping the
          * cropped coordinates back into that bitmap preserves this order. */
         const int state = cell->raw_square & 7;
@@ -108,7 +115,9 @@ static void fit_center_panels(CSB_V22_WideScene *scene, int direction,
             doors->state[cell->depth - 1] == state ? doors->flip[cell->depth - 1] : 0;
         for (int v = 0; v < 4; ++v) {
             CSB_V22_MeshVertex *vertex = &quad->vertices[v];
-            vertex->x *= scale;
+            vertex->x = (vertex->x - (float)cell->lateral) * scale +
+                (float)cell->lateral;
+            if (beside) continue;
             if (visible_height[cell->depth] > 0) {
                 if (vertex->y < 1) vertex->y = 1 - visible_height[cell->depth];
                 else vertex->v = top_v[cell->depth];
@@ -162,7 +171,7 @@ static int prepare(
         CSB_V22_WideCells cells=workspace->cells;
         /* The party keeps the rails of the stairs it stands on. Both flights
          * show the ones of G121, which have the form of the shader's rails. */
-        for (int i=0; cache && cache->stair_rooms && i<cells.count; ++i) {
+        for (int i=0; cache && cache->carved_stone && i<cells.count; ++i) {
             CSB_V22_WideCell *cell=&cells.cells[i];
             if ((cell->raw_square>>5)!=3 || cell->depth>3) continue;
             if (cell->depth || cell->lateral) cell->raw_square=0;
@@ -172,7 +181,8 @@ static int prepare(
                 runtime->party_dir, csb_v22_door_vertical_from_dungeon,
                 read_door_set, runtime->dungeon_handle, &workspace->mesh)) return 0;
     }
-    if (!reused && full) fit_center_panels(workspace, runtime->party_dir, doors);
+    if (!reused && full) fit_center_panels(workspace, runtime->party_dir, doors,
+                                              cache && cache->carved_stone);
     if ((!reused && !(full ? csb_v22_wide_draw_packet_build(&workspace->mesh, rects,
                      &workspace->packet) :
                  csb_v22_wide_visible_packet_build(&workspace->cells,

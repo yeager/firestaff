@@ -493,6 +493,50 @@ done:
     return ok;
 }
 
+/* With the carved stone every door beside the view has a red button (G453),
+ * and the right jamb it hangs on. The door is at (18,6), east of the party. */
+static int check_stone_doors(CSB_V1_BootProfile *profile, CSB_V1_RuntimeProfile *runtime,
+    CSB_V1_DungeonData *dungeon, const uint8_t palette[256][3], size_t off)
+{
+    static const int poses[][2]={{17,6},{17,5},{17,7},{16,5},{16,4}};
+    CSB_V22_GLViewport viewport={0};
+    float projection[16];
+    int quads=-1,ok=0;
+    for (int x=14;x<=17;++x) for (int y=3;y<=8;++y) {
+        uint8_t *square=dungeon->raw_data+dungeon->level_offsets[0]+
+            x*dungeon->level_heights[0]+y;
+        if (!(*square&0x10)) *square=0x20;
+    }
+    if (!csb_v22_source_projection(W,H,projection) ||
+        !csb_v22_gl_viewport_open(&viewport,W,H,profile,palette)) goto done;
+    for (size_t i=0;i<sizeof(poses)/sizeof(poses[0]);++i) {
+        int changed=0,red=0,lateral=6-poses[i][1];
+        runtime->party_x=poses[i][0]; runtime->party_y=poses[i][1];
+        dungeon->raw_data[off]|=0x40;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads)) goto done;
+        dungeon->raw_data[off]&=(uint8_t)~0x40;
+        const int drawn=csb_v22_gl_viewport_draw_wide_contents(&viewport,profile,runtime,
+            palette,projection,plain,sizeof(plain),W*4,&quads);
+        dungeon->raw_data[off]|=0x40;
+        if (!drawn) goto done;
+        for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+            const uint8_t *a=plain+4*(y*W+x),*b=decorated+4*(y*W+x);
+            if (abs(a[0]-b[0])+abs(a[1]-b[1])+abs(a[2]-b[2])<24) continue;
+            ++changed;
+            red+=b[0]>10 && b[0]>2*b[1] && b[0]>3*b[2];
+        }
+        printf("stone D%d lane %+d: button %d pixels, %d red\n",
+               18-poses[i][0],lateral,changed,red);
+        /* To the left the wall of the nearer square hides the right jamb. */
+        if (lateral>=0 ? changed<40 || changed>900 || red<5 : changed>900) goto done;
+    }
+    ok=1;
+done:
+    csb_v22_gl_viewport_close(&viewport);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     static CSB_V1_BootProfile profile;
@@ -507,7 +551,8 @@ int main(int argc, char **argv)
     float projection[16];
     int result=1,quads=-1,shared_quads=-1;
     unsigned texture;
-    if (argc!=5) return 1;
+    const int stone=argc==6 && !strcmp(argv[5],"stone");
+    if (argc!=5 && !stone) return 1;
     graphics=read_file(argv[2],&graphics_size);
     exe=read_file(argv[3],&exe_size);
     FILE *f=fopen(argv[1],"rb");
@@ -590,6 +635,11 @@ int main(int argc, char **argv)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE);
     window=SDL_CreateWindow("CSB wide door button",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
     if (!window || !(context=SDL_GL_CreateContext(window))) { result=77; FAIL(); }
+    if (stone) {
+        result=check_stone_doors(&profile,runtime,&dungeon,palette,off) ? 0 : 1;
+        if (result) FAIL();
+        goto done;
+    }
     if (!check_native_button(&profile,runtime,palette,off)) FAIL();
     if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,248,
             decoded,sizeof(decoded),&part) || part.width!=96 || part.height!=88 ||

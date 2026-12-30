@@ -1,3 +1,9 @@
+## DM1 and CSB Modern doors and footprints beside the view
+
+The [wide side views](docs/dm1/DM1_MODERN_ULTRAWIDE.md) of DM1 Modern show door
+buttons (F0110) and magic footprints (F0108). CSB Modern gives doors beside the
+view [jambs, a lintel and a button](docs/csb/MODERN_CARVED_STONE.md#shader).
+
 ## Modern jointed creature bodies
 
 The OpenGL renderer draws 25 DM1 creature types with [jointed bodies](docs/dm1/modern-creature-skins.md)

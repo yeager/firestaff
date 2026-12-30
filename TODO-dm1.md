@@ -331,8 +331,7 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern side views
 
-Add footprints and door buttons to the 21:9 and 32:9 side views. Give the
-rails that show while the party stands on stairs real depth. Keep
+Give the rails that show while the party stands on stairs real depth. Keep
 creatures there in front of a teleporter field and behind the bars of a door
 grate. Give both
 floors the same stone pattern. Time the

@@ -17,6 +17,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "dm1_modern_side_marks.h"
 #include "dm1_modern_effects.h"
 #include "dm1_modern_marks.h"
 #include "m11_dm1_single_pose.h"
@@ -112702,25 +112703,59 @@ unsigned M11_GameView_DrawDm1ModernFloorMark(const M11_GameViewState *state,
     M11_ViewportCell cell;
     int global=-1,drawn=0;
     if(!state || !state->assetsAvailable || !m11_dm1_pc_wall_ornaments(state) ||
-       !m11_sample_viewport_cell(state,forward,side,&cell) || !cell.valid ||
-       cell.floorOrnamentOrdinal<=0)return 0;
+       !m11_sample_viewport_cell(state,forward,side,&cell) || !cell.valid)return 0;
     const int map=state->world.party.mapIndex;
     if(map<0 || map>=32)return 0;
-    m11_ensure_ornament_cache((M11_GameViewState *)state,map);
-    if(!dm1_v1_ornament_cache_global_index_pc34(state->ornamentCacheLoaded[map]?1:0,
-           state->floorOrnamentIndices[map],16,cell.floorOrnamentOrdinal,&global))return 0;
-    if(!page)return 1u+(unsigned)global;
+    if(cell.floorOrnamentOrdinal>0){
+        m11_ensure_ornament_cache((M11_GameViewState *)state,map);
+        if(!dm1_v1_ornament_cache_global_index_pc34(state->ornamentCacheLoaded[map]?1:0,
+               state->floorOrnamentIndices[map],16,cell.floorOrnamentOrdinal,&global))global=-1;
+    }
+    /* F0108:4005-4008 adds the footprints (C15) after any other ornament and
+     * turns them with every step of the party. */
+    const int prints=m11_dm1_native_scent_window_owned(state) &&
+        dm1_v1_floor_footprints_visible_pc34(&state->championScents,map,
+            cell.mapX,cell.mapY,cell.square,
+            state->world.magic.firstScentIndex,state->world.magic.lastScentIndex);
+    const unsigned key=(unsigned)(1+global)|
+        (prints?0x100u<<(m11_dm1_use_flipped_walls(state)?1:0):0u);
+    if(!key || !page)return key;
     memset(canvas,255,sizeof(canvas));
     const void *owner=s_m11_dm1_modern_static_ownership.owner;
     s_m11_dm1_modern_static_ownership.owner=NULL;
-    m11_draw_dm1_pc34_native_floor_ornament(state,canvas,320,200,1,0,global,0);
+    if(global>=0)m11_draw_dm1_pc34_native_floor_ornament(state,canvas,320,200,1,0,global,0);
+    if(prints)m11_draw_dm1_pc34_native_floor_ornament(state,canvas,320,200,1,0,15,0);
     s_m11_dm1_modern_static_ownership.owner=owner;
     for(int y=0;y<M11_VIEWPORT_H;y++)for(int x=0;x<M11_VIEWPORT_W;x++){
         const uint8_t pixel=canvas[(M11_VIEWPORT_Y+y)*320+M11_VIEWPORT_X+x];
         page[y*M11_VIEWPORT_W+x]=pixel==255u?255u:(uint8_t)(16u|(pixel&15u));
         drawn|=pixel!=255u;
     }
-    return drawn?1u+(unsigned)global:0;
+    return drawn?key:0;
+}
+
+/* F0110 puts one button bitmap on the right side of the door frame. */
+int M11_GameView_DrawDm1ModernDoorButton(const M11_GameViewState *state,
+    int forward,int side,uint8_t *page)
+{
+    M11_ViewportCell cell;
+    if(!state || !state->assetsAvailable || !m11_dm1_pc_wall_ornaments(state) ||
+       !state->world.things || !state->world.things->doors ||
+       !m11_sample_viewport_cell(state,forward,side,&cell) || !cell.valid ||
+       cell.elementType!=DUNGEON_ELEMENT_DOOR || !cell.hasDoorThing)return 0;
+    const int door=THING_GET_INDEX(cell.firstThing);
+    if(door<0 || door>=state->world.things->doorCount ||
+       !state->world.things->doors[door].button)return 0;
+    const M11_AssetSlot *slot=M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+        m11_door_button_graphic_index_for_state(state));
+    if(!slot || !slot->loaded || !slot->pixels ||
+       slot->width!=DM1_MODERN_BUTTON_W || slot->height!=DM1_MODERN_BUTTON_H)return 0;
+    if(page)for(int y=0;y<DM1_MODERN_BUTTON_H;y++)for(int x=0;x<DM1_MODERN_BUTTON_W;x++){
+        const uint8_t pixel=slot->pixels[y*DM1_MODERN_BUTTON_W+x];
+        page[y*M11_VIEWPORT_W+DM1_MODERN_BUTTON_X+x]=
+            pixel==10u?255u:(uint8_t)(16u|(pixel&15u));
+    }
+    return 1;
 }
 
 /* F0111 composes the D1 panel from G0693, its ornament (F0109) and, for a

@@ -1349,7 +1349,8 @@ static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene 
                                direction==2?z+0.5f-oz:oz-z-0.5f);
             if(ahead>=far && ahead<=next){
                 const float across=direction&1?oz+dz*ahead-z:ox+dx*ahead-x;
-                if(state && hit->door<=0.0f){
+                /* An open door counts where its button can be. */
+                if((state || across<0.13f || across>0.87f) && hit->door<=0.0f){
                     hit->door=at+ahead;
                     hit->doorAlong=direction>=2?1.0f-across:across;
                     hit->doorX=x;hit->doorZ=z;
@@ -1401,9 +1402,11 @@ static void lateral_collect_door(const M11_GameViewState *view,
     const int state=view->world.dungeon->tiles[map].squareData[
         x*view->world.dungeon->maps[map].height+z]&7;
     Dm1ModernSideDoor *leaf=&faces->leaf[faces->doors];
+    leaf->button=(uint8_t)M11_GameView_DrawDm1ModernDoorButton(view,door.forward,door.side,NULL);
+    if(leaf->button)door.key|=0x80000000u;
     leaf->closed=state<4?0.25f*state:1.0f;
     leaf->vertical=(uint8_t)lateral_door_vertical(view,x,z);
-    leaf->seeThrough=(uint8_t)(door.key && seeThrough);
+    leaf->seeThrough=(uint8_t)seeThrough;
     faces->door[faces->doors++]=door;
 }
 
@@ -1504,9 +1507,13 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
     static uint8_t doorPages[SIDE_DOORS][SOURCE_W*SOURCE_H];
     static Dm1ModernSideColumn leaves[LATERAL_W*DM1_LATERAL_GPU_MAX_SCALE];
     int anyDoor=0;
-    for(int i=0;i<faces->doors;i++)if(faces->door[i].key)
-        anyDoor|=M11_GameView_DrawDm1ModernDoorPanel(view,faces->door[i].forward,
-            faces->door[i].side,doorPages[i],NULL)!=0;
+    for(int i=0;i<faces->doors;i++)if(faces->door[i].key){
+        const SideFace *door=&faces->door[i];
+        if(!M11_GameView_DrawDm1ModernDoorPanel(view,door->forward,door->side,doorPages[i],NULL))
+            memset(doorPages[i],255,sizeof(doorPages[i]));
+        M11_GameView_DrawDm1ModernDoorButton(view,door->forward,door->side,doorPages[i]);
+        anyDoor=1;
+    }
     const int first=outer*scale,last=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
     if((any || anyFloor || anyDoor) && scale<=DM1_LATERAL_GPU_MAX_SCALE &&
        dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
