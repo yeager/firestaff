@@ -13,6 +13,12 @@ the first frame times with active side views. While the party stands still,
 the renderer [keeps the finished dungeon](docs/dm1/modern_display_scaling.md#kept-dungeon)
 and redraws only creatures, items and their shadows.
 
+## Modern stairs and alcoves in 3D
+
+Stairs and alcoves have [real depth](docs/dm1/modern_carved_stone.md#stairs-and-alcoves-with-real-depth)
+in the main view and the side views. One shader file follows the view ray
+into them.
+
 ## Modern carved stone and torchlight
 
 DM1 Modern walls, floors and ceilings use [carved stone](docs/dm1/modern_carved_stone.md)

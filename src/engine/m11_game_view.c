@@ -112519,7 +112519,7 @@ static unsigned m11_dm1_modern_side_stairs(const M11_GameViewState *state,
        !dm1_v1_stairs_front_facing_pc34(cell.square,(state->world.party.direction+face)&3) ||
        !dm1_v1_stairs_render_plan_for_facing_pc34(1,0,1,&plan))return 0;
     const int up=dm1_v1_stairs_square_is_up_pc34(cell.square)!=0;
-    if(!page)return 0x20000u+(unsigned)up;
+    if(!page)return DM1_MODERN_FACE_STAIRS+(unsigned)up;
     const DM1_StairsBlitPc34 *source=up?&plan.upBlit:&plan.downBlit;
     M11_DM1ZoneBlit blit;
     blit.graphicIndex=source->graphicIndex;
@@ -112541,7 +112541,7 @@ static unsigned m11_dm1_modern_side_stairs(const M11_GameViewState *state,
         const uint8_t pixel=canvas[(M11_VIEWPORT_Y+from)*320+M11_VIEWPORT_X+x];
         if(pixel!=255u)page[y*M11_VIEWPORT_W+x]=(uint8_t)(pixel&15u);
     }
-    return 0x20000u+(unsigned)up;
+    return DM1_MODERN_FACE_STAIRS+(unsigned)up;
 }
 
 /* F0121/F0124 call F0115 for the things in an alcove ahead (C2548), in the
@@ -112553,6 +112553,9 @@ static unsigned m11_dm1_modern_side_alcove(const M11_GameViewState *state,
     if(!state->world.things || !m11_dm1_floor_item_material_allowed(cell,1))return 0;
     const M11_Dm1FloorItemHostPresentationReceipt receipt=
         s_m11_dm1_alcove_item_host_presentation_receipt;
+    /* The PC34 zone anchors apply to the state that is being drawn. */
+    const M11_GameViewState *drawState=g_drawState;
+    g_drawState=(void *)state;
     for(int i=0,order=0;i<cell->floorItemCount && i<M11_MAX_CELL_ITEMS;i++){
         const unsigned short thing=cell->floorItemThings[i];
         DM1_F0115AlcoveItemMaterialPlanPc34 material;
@@ -112571,6 +112574,7 @@ static unsigned m11_dm1_modern_side_alcove(const M11_GameViewState *state,
             material.source_zone,material.source_zone,material.transparent_color,1,
             M11_F0115_PRESENTATION_ALCOVE);
     }
+    g_drawState=(void *)drawState;
     s_m11_dm1_alcove_item_host_presentation_receipt=receipt;
     return key;
 }
@@ -112609,7 +112613,7 @@ unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
                 state->ornamentCacheLoaded[map]?1:0,state->wallOrnamentIndices[map],16,
                 cell.wallOrnamentOrdinal,&global))return 0;
     }
-    unsigned key=isText?0x10000u+(unsigned)cell.inscriptionTextIndex:1u+(unsigned)global;
+    unsigned key=isText?DM1_MODERN_FACE_TEXT+(unsigned)cell.inscriptionTextIndex:1u+(unsigned)global;
     /* The source shows the things of an alcove only in a wall ahead. */
     DM1_WallOrnamentHostMaterialReceiptPc34 fitting={0};
     const int alcove=!isText && face==0 && cell.floorItemCount>0 &&
@@ -112660,6 +112664,32 @@ unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
         const uint8_t pixel=canvas[(M11_VIEWPORT_Y+y)*320+M11_VIEWPORT_X+x];
         page[y*M11_VIEWPORT_W+x]=pixel==255u?255u:
             (uint8_t)(16u|(pixel&15u)|(isText?0x80u:0u));
+    }
+    return key;
+}
+
+unsigned M11_GameView_DrawDm1ModernAlcoveItems(const M11_GameViewState *state,
+    int forward,int side,int face,uint8_t *page)
+{
+    static unsigned char canvas[320*200];
+    M11_ViewportCell cell;
+    unsigned key=0;
+    if(!page)return 0;
+    memset(page,255,M11_VIEWPORT_W*M11_VIEWPORT_H);
+    if(!state || !state->assetsAvailable || face!=0 ||
+       !m11_sample_viewport_cell_for_wall_face(state,forward,side,face,&cell) ||
+       !cell.valid || !m11_viewport_cell_is_wall_like(&cell) || cell.floorItemCount<=0)return 0;
+    memset(canvas,255,sizeof(canvas));
+    const void *staticOwner=s_m11_dm1_modern_static_ownership.owner;
+    const void *wallOwner=s_m11_dm1_modern_wall_ornaments.owner;
+    s_m11_dm1_modern_static_ownership.owner=NULL;
+    s_m11_dm1_modern_wall_ornaments.owner=NULL;
+    key=m11_dm1_modern_side_alcove(state,&cell,canvas);
+    s_m11_dm1_modern_static_ownership.owner=staticOwner;
+    s_m11_dm1_modern_wall_ornaments.owner=wallOwner;
+    if(key)for(int y=0;y<M11_VIEWPORT_H;y++)for(int x=0;x<M11_VIEWPORT_W;x++){
+        const uint8_t pixel=canvas[(M11_VIEWPORT_Y+y)*320+M11_VIEWPORT_X+x];
+        if(pixel!=255u)page[y*M11_VIEWPORT_W+x]=(uint8_t)(16u|(pixel&15u));
     }
     return key;
 }

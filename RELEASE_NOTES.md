@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Stairs and alcoves in DM1 Modern are now real 3D, in the main view and in the 21:9 and 32:9 side views. Stairs have steps, walls and wooden handrails that lead up or down into the dark. Alcoves are deep niches with a shelf, and the torches of the Vi altar light its niche. This needs a graphics card with OpenGL support.
+- Objects in alcoves in the side views of DM1 Modern now rest on the shelf. They hung too high.
 - The 21:9 and 32:9 side views in DM1 Modern now show floor plates, grates, puddles and teleporters. Doors there have their own picture, stand as high or wide as they are open, and keep their frame when open or broken. Alcoves there hold their items, and stairs look like stairs.
 - CSB Modern now has the carved stone and warm torchlight of DM1 Modern on walls, floors, ceilings, stairs and pits. Doors are oak, energy doors and teleporters shine softly, and wall ornaments have smooth outlines. Set `FIRESTAFF_CSB_MODERN_STONE=0` for the previous look. This needs a graphics card with OpenGL support.
 - CSB Modern no longer returns to the original pixels while you carry an object, or when a wall text is visible to the side or far away. The carried object has smooth outlines.

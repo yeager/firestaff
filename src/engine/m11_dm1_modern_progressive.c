@@ -1432,6 +1432,47 @@ static void lateral_collect_faces(const M11_GameViewState *view,const Dm1ModernS
     }
 }
 
+/* The kind of niche or stairs that a wall face opens into, or 0
+ * (dm1_modern_room_gl.inc). */
+static int modern_room_kind(unsigned key)
+{
+    if(key>=DM1_MODERN_FACE_STAIRS)return key&1u?4:5;
+    if(key>=DM1_MODERN_FACE_TEXT)return 0;
+    const unsigned global=key&0xfffu;
+    return global>=2u && global<=4u?(int)global-1:0;
+}
+
+/* List the faces with real depth that the stone camera can see in the view
+ * and in the side bands. Columns gets the kind that each view column shows. */
+static void modern_collect_rooms(const M11_GameViewState *view,Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint8_t columns[SOURCE_W])
+{
+    static LateralFill none;
+    const int direction=view->world.party.direction&3;
+    scene->roomCount=0;
+    memset(columns,0,SOURCE_W);
+    for(int px=0;px<2*LATERAL_W;px++){
+        float depth,along;
+        SideFace hit;
+        if(!lateral_stone_ray(view,scene,camera,&none,1,0.5f*px+0.25f,&depth,&along,&hit))continue;
+        const int face=(direction+hit.face+2)&3;
+        int at=0;
+        while(at<scene->roomCount && (scene->room[at].x!=hit.x || scene->room[at].z!=hit.z ||
+              scene->room[at].face!=face))at++;
+        if(at==scene->roomCount){
+            const int kind=at<DM1_MODERN_ROOMS?modern_room_kind(M11_GameView_DrawDm1ModernWallFace(
+                view,hit.forward,hit.side,hit.face,NULL)):0;
+            if(!kind)continue;
+            scene->room[at].x=(uint8_t)hit.x;scene->room[at].z=(uint8_t)hit.z;
+            scene->room[at].face=(uint8_t)face;scene->room[at].kind=(uint8_t)kind;
+            scene->roomCount++;
+        }
+        /* The frames of the source differ from the camera by a few pixels. */
+        for(int x=px/2-LATERAL_CENTER_X-3;x<=px/2-LATERAL_CENTER_X+3;x++)
+            if(x>=0 && x<SOURCE_W)columns[x]=scene->room[at].kind;
+    }
+}
+
 /* Add the fittings to a finished band and make its pixels opaque. */
 static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const LateralFill *fill,const SideFaces *faces,
@@ -1442,8 +1483,12 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
     uint8_t palette[256][3];
     const int width=LATERAL_W*scale;
     int any=0;
+    const int rooms=scene->roomCount>0;
     for(int i=0;i<faces->count;i++)if(faces->face[i].key)
-        any|=M11_GameView_DrawDm1ModernWallFace(view,faces->face[i].forward,
+        any|=rooms && modern_room_kind(faces->face[i].key)?
+            M11_GameView_DrawDm1ModernAlcoveItems(view,faces->face[i].forward,
+                faces->face[i].side,faces->face[i].face,pages[i])!=0:
+            M11_GameView_DrawDm1ModernWallFace(view,faces->face[i].forward,
             faces->face[i].side,faces->face[i].face,pages[i])!=0;
     static uint8_t floorPages[SIDE_FLOORS][SOURCE_W*SOURCE_H];
     static Dm1ModernSideFloor floor;
@@ -1637,7 +1682,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
     HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
-    HASH_FIELD(carvedStone);
+    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);
     HASH_FIELD(creatureMeshDetailStrength);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
@@ -5026,7 +5071,8 @@ static void progressive_torch_tone(uint8_t color[4])
 /* Material codes in the bevel page. dm1_modern_gl.c reads them. The low two
  * bits hold the PC34 depth of the graphic, 0 to 3. */
 enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212,
-       FIXTURE_WALL=220, FIXTURE_FLOOR=221 };
+       FIXTURE_WALL=220, FIXTURE_FLOOR=221,
+       FIXTURE_ROOM=224 }; /* Stairs and alcoves with real depth. */
 
 static unsigned fixture_depth(unsigned graphic)
 {
@@ -5056,7 +5102,7 @@ static unsigned fixture_depth(unsigned graphic)
  * Returns the number of pixels taken over. */
 static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t *indexed,
     const uint8_t (*pigment)[3],const uint8_t *owner,const uint8_t *frame,int doorRow,
-    uint8_t *paint,uint8_t *bevel,uint8_t *glow)
+    const uint8_t *rooms,uint8_t *paint,uint8_t *bevel,uint8_t *glow)
 {
     static uint8_t graphic[SOURCE_W*SOURCE_H],door[SOURCE_W*SOURCE_H];
     static uint8_t kind[SOURCE_W*SOURCE_H],light[SOURCE_W*SOURCE_H];
@@ -5150,6 +5196,12 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
             bevel[i]=(uint8_t)(FIXTURE_METAL+doorDepth[x]);
             taken++;continue;
         }
+        /* The shader builds stairs. Those the party stands on keep the rails
+         * of the source (G0114, G0121 and G0125). */
+        if(rooms && !door[i] && g>=108u && g<=124u && g!=114u && g!=121u){
+            memset(paint+i*4,0,3u);paint[i*4+3]=255u;
+            bevel[i]=FIXTURE_ROOM;taken++;continue;
+        }
         /* Invisible pits (G058..G063) keep the hint that PC34 draws. */
         if(g>=58u && g<=63u)continue;
         depth=door[i]?doorDepth[x]:fixture_depth(g);
@@ -5212,6 +5264,10 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         int wall=art[i*4+3] && !owner[i],plate=marks[i] && marks[i]==color;
         if(paint[i*4+3] || frame[i] || (!wall && !plate))continue;
         const uint8_t *c=pigment[16u|(color&15u)];
+        if(wall && rooms && rooms[i%SOURCE_W] && rooms[i%SOURCE_W]<4u){
+            memset(paint+i*4,0,3u);paint[i*4+3]=255u;
+            bevel[i]=FIXTURE_ROOM;taken++;continue;
+        }
         for(int k=0;k<3;k++)paint[i*4+k]=(uint8_t)((c[k]*255u+31u)/63u);
         paint[i*4+3]=255u;
         bevel[i]=(uint8_t)(wall?FIXTURE_WALL:FIXTURE_FLOOR);
@@ -5699,8 +5755,11 @@ static int progressive_compose(const M11_GameViewState *view,
             memset(frameBevel,255,sizeof(frameBevel));
             memset(frameOwners,0,sizeof(frameOwners));
         }
+        static uint8_t roomColumns[SOURCE_W];
+        modern_collect_rooms(view,&scene,&camera,roomColumns);
         fixtures=progressive_fixture_paint(view,indexed,pigment,owner,frameOwners,
-                                           progressive_door_row(view,map,tiles),framePaint,frameBevel,energyPixels);
+                                           progressive_door_row(view,map,tiles),
+                                           roomColumns,framePaint,frameBevel,energyPixels);
         if(fixtures){
             scene.sourceFramePaint=1;
             scene.sourceWallOrnamentsRgba=framePaint;

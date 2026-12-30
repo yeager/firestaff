@@ -19,8 +19,9 @@ image beyond the 224-pixel viewport, so none of this can be compared with
 an original frame.
 
 [Carved stone](modern_carved_stone.md) uses one camera for the main view
-and the bands, so blocks and joints continue across the edge. Stairs in
-the bands look like a level passage. With the older materials, the band
+and the bands, so blocks and joints continue across the edge. Stairs and
+alcoves have [real depth](modern_carved_stone.md#stairs-and-alcoves-with-real-depth)
+in both. With the older materials, the band
 ceiling takes its brightness from the central picture. The band floor uses
 the world stone texture, so its joints do not line up with the central
 floor, whose relief comes from the original floor graphic.

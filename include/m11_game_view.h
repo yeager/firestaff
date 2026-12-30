@@ -3964,8 +3964,16 @@ void M11_GameView_ReturnDm1ModernEffects(const M11_Dm1ModernEffects *effects);
 /* Draw the fitting or text of a wall face into a 224 x 136 page, at its place
  * on the wall ahead. Face -1, 0 or 1 is seen while looking left, ahead or
  * right. A pixel holds its color, with bit 7 for text, or 255. Returns a
- * number that identifies the drawing, or 0. Page may be NULL. */
+ * number that identifies the drawing, or 0. Page may be NULL. The low 12 bits
+ * hold the global ornament index plus 1, unless the number is a text or a
+ * flight of stairs, where bit 0 is set for stairs up. */
+#define DM1_MODERN_FACE_TEXT 0x40000000u
+#define DM1_MODERN_FACE_STAIRS 0x80000000u
 unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
+    int forward,int side,int face,uint8_t *page);
+/* Draw only the things in the alcove of a wall face, for a niche with depth.
+ * Returns 0, and an empty page, if there are none. */
+unsigned M11_GameView_DrawDm1ModernAlcoveItems(const M11_GameViewState *state,
     int forward,int side,int face,uint8_t *page);
 /* Draw the floor ornament of a square into a page, as it lies on the square
  * straight ahead. The numbers and the result are as above. */

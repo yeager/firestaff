@@ -636,6 +636,7 @@ static const char fragment_shader[]=
  "  else fixture=ornamentSample.a>0.5&&bevel>=200.0;}\n"
  "#endif\n"
  " float fixtureKind=fixture?floor((bevel-200.0)/4.0):-1.0;\n"
+ " bool recess=fixtureKind==6.0;if(recess){ornamentSample=vec4(0);sourceMaterial=0.0;sourceColor=sourceWallColor;bevel=255.0;fixture=false;}\n"
  " if(fixtureKind==3.0){ornamentSample=vec4(0);sourceMaterial=1.0;sourceColor=sourceFloorColor;n=vec3(0,1,0);bevel=255.0;}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,viewHeight-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
@@ -652,31 +653,44 @@ static const char fragment_shader[]=
  "  int kind=stoneMapsReady==2?-1:sourceMaterial==0.0?0:sourceMaterial==1.0?1:2;\n"
  "  place=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),kind);\n"
  "  if(kind==1)stonePit(place);\n"
+ "  vec2 frag=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),lampAt=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
+ /* A niche or a flight of stairs decides for itself which pixels it covers. */
+ "  if(stoneRoomCount>0&&kind>=0){StonePlace inner=stonePlace(frag,-1);\n"
+ "   if(stoneRoom(inner,frag,lampAt,stoneLamp.z)||recess){place=inner;sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
+ "    sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}}\n"
  "  if(kind<0){\n"
+ "   stoneRoom(place,frag,lampAt,stoneLamp.z);\n"
  /* Door frames stand in front of the walls that the grid gives. */
  "   float height=vWorldPosition.y+0.5;vec3 side=abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0);\n"
  "   vec2 at=vec2(dot(vWorldPosition,side),height*0.75)/stoneTile,gx=dFdx(at),gy=dFdy(at);\n"
  "   float z=vDepth*tan(0.55)*stoneFocal/112.0;\n"
  "   bool slab=abs(fract(dot(vWorldPosition,abs(n)))-0.5)<0.25;\n"
- "   if(slab&&abs(n.y)<0.5&&z<place.far-0.2){place.kind=0;place.far=z;place.n=n;place.t=side;place.b=vec3(0,1,0);\n"
+ "   if(slab&&abs(n.y)<0.5&&z<place.far-0.2){roomPart=-1;place.kind=0;place.far=z;place.n=n;place.t=side;place.b=vec3(0,1,0);\n"
  "    place.at=vec3(vWorldPosition.x,mix(stoneGround,stoneRoof,height),vWorldPosition.z);place.uv=at;place.gx=gx;place.gy=gy;}\n"
  "   else if(place.kind==1)stonePit(place);\n"
- "   sourceMaterial=place.kind==0?0.0:place.kind==1?1.0:7.0;\n"
- "   sourceColor=place.kind==0?sourceWallColor:place.kind==1?sourceFloorColor:sourceCeilingColor;}\n"
- "  n=place.n;stoneLayer=float(place.kind*2);stoneFade=1.0-smoothstep(4.0,8.0,place.far);\n"
+ "   sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
+ "   sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}\n"
+ "  n=place.n;stoneLayer=float(place.kind*2);stoneFade=(roomPart>=3?0.0:1.0)*(1.0-smoothstep(4.0,8.0,place.far));\n"
  "  vec3 toward=-normalize(place.ray);\n"
  "  vec2 into=-vec2(dot(toward,place.t),dot(toward,place.b))*(stoneDepth/stoneTile*stoneFade*smoothstep(0.08,0.34,dot(toward,n)))/max(dot(toward,n),0.16);\n"
  "  stoneUv=stoneTrace(place.uv,into,stoneLayer,stoneLevel(place.gx,place.gy),stoneTop);\n"
  "  stoneSkin=textureGrad(stoneMaps,vec3(stoneUv,stoneLayer),place.gx,place.gy);\n"
  "  stoneForm=textureGrad(stoneMaps,vec3(stoneUv,stoneLayer+1.0),place.gx,place.gy);\n"
  "  stoneForm.xy=stoneForm.xy*2.0-1.0;stoneOpen=stoneForm.w;\n"
+ "  if(roomPart==3){\n"
+ "   vec2 slow=place.uv*vec2(0.5,0.12),fine=place.uv*vec2(3.8,0.2);float bend=textureGrad(stoneMaps,vec3(slow,6.0),place.gx*0.5,place.gy*0.5).a;\n"
+ "   vec4 fibre=textureGrad(stoneMaps,vec3(fine,6.0),place.gx*3.8,place.gy*3.8);float ring=0.5+0.5*sin(60.0*place.uv.x+34.0*bend);\n"
+ "   stoneSkin.rgb=mix(vec3(0.34,0.22,0.135),vec3(0.60,0.42,0.27),clamp(0.25+0.55*(1.0-ring*ring)+0.9*(fibre.a-0.5),0.0,1.0));\n"
+ "   stoneForm=vec4(0.0,0.0,0.62,1.0);}\n"
+ "  if(roomPart==7){stoneSkin.rgb=vec3(0.34,0.42,0.28);stoneForm=vec4(0.0,0.0,0.55,1.0);}\n"
  /* Close surfaces add the plain rock at a finer scale. */
  "  float close=1.0-smoothstep(1.4,3.4,place.far);\n"
- "  if(close>0.0){vec2 at=stoneUv.yx*5.0+vec2(0.37,0.11);\n"
+ "  if(close>0.0&&roomPart!=3&&roomPart<6){vec2 at=stoneUv.yx*5.0+vec2(0.37,0.11);\n"
  "   vec4 skin=textureGrad(stoneMaps,vec3(at,6.0),place.gx.yx*5.0,place.gy.yx*5.0);\n"
  "   vec4 form=textureGrad(stoneMaps,vec3(at,7.0),place.gx.yx*5.0,place.gy.yx*5.0);\n"
  "   stoneForm.xy+=(form.yx*2.0-1.0)*0.5*close;stoneOpen*=mix(1.0,form.w,0.5*close);\n"
- "   stoneSkin.rgb*=mix(vec3(1),clamp(skin.rgb/0.80,0.5,1.3),0.6*close);}}\n"
+ "   stoneSkin.rgb*=mix(vec3(1),clamp(skin.rgb/0.80,0.5,1.3),0.6*close);}\n"
+ "  if(roomPart>=0){stoneOpen*=roomHit.open;stoneSkin.rgb*=pow(max(roomHit.base,0.0),0.4545);}}\n"
  "#endif\n"
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
@@ -1116,6 +1130,7 @@ static const char fragment_shader[]=
  "   if(far>0.001&&far<16.0)seen=mix(0.25,1.0,meshVisibility(d/far,far));}\n"
  "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,0.12+0.88*stoneShadow(stoneUv,stoneTop,\n"
  "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,stoneLevel(place.gx,place.gy)),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"
+ "  if(roomPart>=0)seen*=roomLit(roomKind,roomHit.at,roomLamp);\n"
  "  float level=stoneLamp.w/(reach*reach+0.22);\n"
  "  float gloss=pow(max(dot(n,mid),0.0),2.0/(rough*rough*rough*rough))*(0.5/(rough*rough*rough*rough)+0.25)*0.04;\n"
  "  vec3 warm=vec3(1.0,0.60,0.29)*level,cool=vec3(0.060,0.068,0.085);\n"
@@ -1124,6 +1139,8 @@ static const char fragment_shader[]=
  "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16);\n"
  "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,place.far));\n"
  "  if(fixtureKind==5.0)shaded+=base*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
+ "  if(roomPart>=0)shaded+=base*roomHit.fire;\n"
+ "  if(roomPart==6)shaded=mix(vec3(0.62,0.36,0.07),vec3(0.50,0.11,0.01),smoothstep(0.25,0.95,roomHit.row));\n"
  "  shaded*=roomScale;}\n"
  /* A door leaf in a side band takes the same light. Its tint is dark. */
  " else if(stoneMapsReady==2&&sourceMaterial==2.0){\n"
@@ -2042,7 +2059,17 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
  /* A door square shows its own panel and frame. The stone continues to
   * the walls behind it. */
  for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
-  if(scene->solid[z][x]&&scene->sourceClass[z][x]!=4)cells[z][x/8]+=(float)(1<<(x%8));
+  if((scene->solid[z][x]&&scene->sourceClass[z][x]!=4)||(scene->roomCount&&scene->sourceClass[z][x]==3))
+   cells[z][x/8]+=(float)(1<<(x%8));
+ if(scene->roomCount>0){
+  float rooms[DM1_MODERN_ROOMS][4]={{0}};
+  for(int i=0;i<scene->roomCount&&i<DM1_MODERN_ROOMS;i++){
+   rooms[i][0]=scene->room[i].x;rooms[i][1]=scene->room[i].z;
+   rooms[i][2]=scene->room[i].face;rooms[i][3]=scene->room[i].kind;
+  }
+  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneRooms"),DM1_MODERN_ROOMS,&rooms[0][0]);
+ }
+ uniform_integer(g,s->program,"stoneRoomCount",scene->roomCount);
  uniform_integer(g,s->program,"stoneMapsReady",!stone_maps_active(s,scene)?0:
      scene->sourceSurfaceOwner?1:scene->worldBoundaryWalls?2:0);
  if(stone_side_view(s,scene)){

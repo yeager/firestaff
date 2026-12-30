@@ -34,8 +34,7 @@ Creatures, items and mesh shadows keep the existing camera.
 The [side views](DM1_MODERN_ULTRAWIDE.md) at 21:9 and 32:9 use the stone
 camera for everything they show. Walls, door frames, door leaves,
 creatures and items therefore share one perspective with the main view.
-Open pits show a stone shaft that fades with depth. Stairs in a side view
-look like a level passage. `FIRESTAFF_DM1_MODERN_SIDE_FILL=0` restores
+Open pits show a stone shaft that fades with depth. `FIRESTAFF_DM1_MODERN_SIDE_FILL=0` restores
 the strict visibility check, which then follows both cameras. A strict
 side view stays black if either camera can see something unsupported.
 
@@ -52,6 +51,29 @@ F0337. A faint cool light keeps distant walls readable.
 Models of floor items take their main light from the same place. A fixed
 world direction left wood and metal black when the party faced that light.
 
+## Stairs and alcoves with real depth
+
+`dm1_modern_room_gl.inc` continues the view ray behind a wall face, into a
+niche or a flight of stairs. It finds the step, wall, shelf or handrail that
+the ray meets, so these places change with the view and catch the light like
+the rest of the stone. The torch reaches only what it can see through the
+opening. The shape comes from the D1C graphics:
+
+- **Stairs** lie in the faces along the axis of their square (ReDMCSB
+  `DUNGEON.C` F0172, `DUNVIEW.C` F0104). Eight steps climb one square. The
+  flight down is less steep, or no step would show from the next square.
+- **Alcoves** are the three ornaments of G0192: square, Vi altar and arched.
+  The altar keeps its rune and its two torches, which light the niche.
+
+`modern_collect_rooms` follows every column of the stone camera and lists up
+to 48 such faces, for the main view and the side views together. In the main
+view, the source pixels of stairs and alcoves become plain stone (fixture code
+224), and the shader decides what each output pixel shows. The rails that PC34
+draws when the party stands on stairs (G0114, G0121 and G0125) are still
+redrawn from their pixels. Things in an alcove keep the place and size of
+F0115, so they stand in the plane of the wall. The CPU renderer shows the
+original stairs and alcoves.
+
 ## Stairs, pits, doors and frames
 
 The game view records which PC34 graphic drew each visible fixture pixel
@@ -59,7 +81,7 @@ The game view records which PC34 graphic drew each visible fixture pixel
 record, so creatures and items in front keep their own pixels. The
 progressive presenter sorts these pixels into materials:
 
-- Stairs and door frames become dressed stone. A mean along each row
+- Door frames become dressed stone. A mean along each row
   removes the speckles and keeps every step and joint.
 - Handrails and wooden doors become boards with fine grain. The knots and
   grain lines of the original door remain as smooth curves.
@@ -129,8 +151,8 @@ a leaf in the scene. A grate, an energy door or a broken door has none and is
 painted over the finished view, so a creature behind it is not barred. A door
 seen from its side stays a corridor (F0172).
 
-A stair square there is solid, and the faces along its axis carry the D1C
-front bitmap (F0104) in the color of the stone. An alcove ahead shows its
+A stair square there is solid, with its flight behind the faces along its
+axis. An alcove ahead shows its
 things in the zone of view wall D1C (F0115, C2548). Like the source, an
 alcove in a side wall shows none.
 
@@ -178,7 +200,9 @@ the game steps only. `FIRESTAFF_DM1_MODERN_MOTION=0` turns it off.
 the palette response and an exact return to the shared materials. It also
 checks the side views for gaps, black floor specks, the floor edge and an
 open pit. It draws marked stone, wood, metal and pit pixels and checks
-their color, the smooth outline and the shaft. The CPU renderer draws side views without the stone.
+their color, the smooth outline and the shaft. It opens every kind of alcove
+and stairs in a wall and checks the shadow inside, the edges of the steps and
+the untouched wall beside them. The CPU renderer draws side views without the stone.
 `dm1_modern_dungeon_capture` saves views through the game's presenter:
 
     dm1_modern_dungeon_capture ARCHIVE OUTPUT 1280 800 wall:2:1:7:1:60

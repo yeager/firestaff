@@ -237,6 +237,53 @@ static int check_fixtures(float *hdr)
     return 0;
 }
 
+/* Niches and stairs have real depth behind the wall ahead (F0104, F0107). */
+static int check_rooms(float *plain,float *hdr)
+{
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=3&&x<=5&&z==5),0))return 40;
+    scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
+    if(!draw(plain))return 41;
+    /* The party looks east, so the face of square 6,5 looks west. */
+    scene.roomCount=1;scene.room[0].x=6;scene.room[0].z=5;scene.room[0].face=3;
+    for(int kind=1;kind<=5;kind++){
+        scene.room[0].kind=(uint8_t)kind;
+        if(!draw(hdr))return 42;
+        double inside=0,before=0;
+        int stray=0,steps=0;
+        /* The wall beside the opening stays as it is. */
+        for(int y=(TOP+4)*S;y<(BOTTOM-4)*S;y++)for(int x=(LEFT+1)*S;x<(LEFT+7)*S;x++)
+            stray+=fabsf(hdr[(y*W+x)*3]-plain[(y*W+x)*3])>0.0001f;
+        for(int y=44*S;y<84*S;y++)for(int x=84*S;x<140*S;x++){
+            if(!isfinite(hdr[(y*W+x)*3]) || hdr[(y*W+x)*3]<0)return 43;
+            inside+=hdr[(y*W+x)*3];before+=plain[(y*W+x)*3];
+        }
+        /* Each step has a bright lip over a dark foot. */
+        int bright=0;
+        for(int y=20*S;y<(BOTTOM+1)*S;y++){
+            double line=0,around=0;
+            for(int x=90*S;x<134*S;x++){
+                line+=hdr[(y*W+x)*3];
+                for(int d=-5;d<=5;d++)around+=hdr[((y+d*S)*W+x)*3]/11;
+            }
+            if(!bright && line>1.15*around){bright=1;steps++;}
+            else if(bright && line<around)bright=0;
+        }
+        printf("room %d: %.2f of the light of the wall, %d stray pixels, %d edges\n",
+               kind,inside/before,stray,steps);
+        if(stray){fputs("the room changes the wall beside it\n",stderr);return 44;}
+        if(!(inside<0.85*before)){fputs("the room has no shadow\n",stderr);return 45;}
+        if(kind==4&&steps<12){fputs("the stairs have no steps\n",stderr);return 46;}
+    }
+    /* Another side of the square does not open this face. */
+    scene.room[0].face=0;
+    if(!draw(hdr))return 47;
+    if(memcmp(plain,hdr,N*3*sizeof(float))){fputs("a room opened the wrong face\n",stderr);return 48;}
+    return 0;
+}
+
 int main(void)
 {
     float *base=calloc(N*3,sizeof(float)),*carved=calloc(N*3,sizeof(float));
@@ -318,6 +365,8 @@ int main(void)
     }
     int marked=check_fixtures(again);
     if(marked)return marked;
+    int rooms=check_rooms(carved,again);
+    if(rooms)return rooms;
     int side=check_bands();
     if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
     dm1_modern_gl_adapter_destroy(&adapter);
