@@ -50,7 +50,7 @@ msgid "CHECK DUNGEON.DAT"
 msgstr "CHECK DUNGEON.DAT"
 
 #: src/engine/main_loop_m11.c:696 src/engine/main_loop_m11.c:14783
-#: src/engine/main_loop_m11.c:14806 src/ui/menu_startup_m12.c:1219
+#: src/engine/main_loop_m11.c:14806 src/ui/menu_startup_m12.c:1220
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC RETURNS TO MENU"
 
@@ -66,1796 +66,1820 @@ msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 
-#: src/ui/menu_startup_m12.c:327 src/ui/menu_startup_m12.c:6685
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6703
 msgid "ACCESSIBILITY"
 msgstr "AKADÁLYMENTESÍTÉS"
 
-#: src/ui/menu_startup_m12.c:327 src/ui/menu_startup_m12.c:6682
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6700
 msgid "AUDIO"
 msgstr "HANG"
 
-#: src/ui/menu_startup_m12.c:327
+#: src/ui/menu_startup_m12.c:328
 msgid "CONTROLS"
 msgstr "IRÁNYÍTÁS"
 
-#: src/ui/menu_startup_m12.c:327 src/ui/menu_startup_m12.c:2182
-#: src/ui/menu_startup_m12.c:2194
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:2183
+#: src/ui/menu_startup_m12.c:2195
 msgid "GAME"
 msgstr "JÁTÉK"
 
-#: src/ui/menu_startup_m12.c:327 src/ui/menu_startup_m12.c:6667
-#: src/ui/menu_startup_m12.c:11952
+#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6685
+#: src/ui/menu_startup_m12.c:12072
 msgid "GRAPHICS"
 msgstr "GRAFIKA"
 
-#: src/ui/menu_startup_m12.c:328 src/ui/menu_startup_m12.c:6688
+#: src/ui/menu_startup_m12.c:329 src/ui/menu_startup_m12.c:6706
 msgid "ONLINE"
 msgstr "ONLINE"
 
-#: src/ui/menu_startup_m12.c:341
+#: src/ui/menu_startup_m12.c:342
 msgid "Graphics Mode"
 msgstr "Grafikai mód"
 
-#: src/ui/menu_startup_m12.c:341 src/ui/menu_startup_m12.c:355
+#: src/ui/menu_startup_m12.c:342 src/ui/menu_startup_m12.c:356
 msgid "Original"
 msgstr "Eredeti"
 
-#: src/ui/menu_startup_m12.c:342
+#: src/ui/menu_startup_m12.c:343
 msgid "Game Version"
 msgstr "Játékverzió"
 
-#: src/ui/menu_startup_m12.c:342
+#: src/ui/menu_startup_m12.c:343
 msgid "V1"
 msgstr "V1"
 
-#: src/ui/menu_startup_m12.c:343
+#: src/ui/menu_startup_m12.c:344
 msgid "English"
 msgstr "Angol"
 
-#: src/ui/menu_startup_m12.c:343
+#: src/ui/menu_startup_m12.c:344
 msgid "Language"
 msgstr "Nyelv"
 
-#: src/ui/menu_startup_m12.c:344
+#: src/ui/menu_startup_m12.c:345
 msgid "Game Speed"
 msgstr "Játéksebesség"
 
-#: src/ui/menu_startup_m12.c:344
+#: src/ui/menu_startup_m12.c:345
 msgid "Normal"
 msgstr "Normál"
 
-#: src/ui/menu_startup_m12.c:345
+#: src/ui/menu_startup_m12.c:346
 msgid "Classic"
 msgstr "Klasszikus"
 
-#: src/ui/menu_startup_m12.c:345
+#: src/ui/menu_startup_m12.c:346
 msgid "Movement Mode"
 msgstr "Mozgás mód"
 
-#: src/ui/menu_startup_m12.c:346
+#: src/ui/menu_startup_m12.c:347
 msgid "Cheats"
 msgstr "Csalások"
 
-#: src/ui/menu_startup_m12.c:346
+#: src/ui/menu_startup_m12.c:347
 msgid "Off"
 msgstr "Ki"
 
-#: src/ui/menu_startup_m12.c:351
+#: src/ui/menu_startup_m12.c:352
 msgid "Maximized"
 msgstr "Teljes méretű"
 
-#: src/ui/menu_startup_m12.c:351
+#: src/ui/menu_startup_m12.c:352
 msgid "Window Mode"
 msgstr "Ablak mód"
 
-#: src/ui/menu_startup_m12.c:352
+#: src/ui/menu_startup_m12.c:353
 msgid "16:9"
 msgstr "16:9"
 
-#: src/ui/menu_startup_m12.c:352
+#: src/ui/menu_startup_m12.c:353
 msgid "Display Format"
 msgstr "Megjelenítési formátum"
 
-#: src/ui/menu_startup_m12.c:353 src/ui/menu_startup_m12.c:354
+#: src/ui/menu_startup_m12.c:354 src/ui/menu_startup_m12.c:355
 msgid "On"
 msgstr "Be"
 
-#: src/ui/menu_startup_m12.c:353
+#: src/ui/menu_startup_m12.c:354
 msgid "VSync"
 msgstr "VSync"
 
-#: src/ui/menu_startup_m12.c:354
+#: src/ui/menu_startup_m12.c:355
 msgid "Integer Scaling"
 msgstr "Egész számú méretezés"
 
-#: src/ui/menu_startup_m12.c:355
+#: src/ui/menu_startup_m12.c:356
 msgid "Viewport Style"
 msgstr "Nézet stílusa"
 
-#: src/ui/menu_startup_m12.c:356
+#: src/ui/menu_startup_m12.c:357
 msgid "Original VGA"
 msgstr "Eredeti VGA"
 
-#: src/ui/menu_startup_m12.c:356
+#: src/ui/menu_startup_m12.c:357
 msgid "Palette Mode"
 msgstr "Paletta mód"
 
-#: src/ui/menu_startup_m12.c:490 src/ui/menu_startup_m12.c:561
-#: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:570
-#: src/ui/menu_startup_m12.c:576
+#: src/ui/menu_startup_m12.c:491 src/ui/menu_startup_m12.c:562
+#: src/ui/menu_startup_m12.c:568 src/ui/menu_startup_m12.c:571
+#: src/ui/menu_startup_m12.c:577
 msgid "ORIGINAL"
 msgstr "ORIGINAL"
 
-#: src/ui/menu_startup_m12.c:534
+#: src/ui/menu_startup_m12.c:535
 msgid "DE"
 msgstr "DE"
 
-#: src/ui/menu_startup_m12.c:534
+#: src/ui/menu_startup_m12.c:535
 msgid "EN"
 msgstr "EN"
 
-#: src/ui/menu_startup_m12.c:534
+#: src/ui/menu_startup_m12.c:535
 msgid "FR"
 msgstr "FR"
 
-#: src/ui/menu_startup_m12.c:534
+#: src/ui/menu_startup_m12.c:535
 msgid "JA"
 msgstr "JA"
 
-#: src/ui/menu_startup_m12.c:534
+#: src/ui/menu_startup_m12.c:535
 msgid "SV"
 msgstr "SV"
 
-#: src/ui/menu_startup_m12.c:534
+#: src/ui/menu_startup_m12.c:535
 msgid "ZH"
 msgstr "ZH"
 
-#: src/ui/menu_startup_m12.c:535
+#: src/ui/menu_startup_m12.c:536
 msgid "CS"
 msgstr "CS"
 
-#: src/ui/menu_startup_m12.c:535
+#: src/ui/menu_startup_m12.c:536
 msgid "DA"
 msgstr "DA"
 
-#: src/ui/menu_startup_m12.c:535
+#: src/ui/menu_startup_m12.c:536
 msgid "ES"
 msgstr "ES"
 
-#: src/ui/menu_startup_m12.c:535
+#: src/ui/menu_startup_m12.c:536
 msgid "FI"
 msgstr "FI"
 
-#: src/ui/menu_startup_m12.c:535
+#: src/ui/menu_startup_m12.c:536
 msgid "HU"
 msgstr "HU"
 
-#: src/ui/menu_startup_m12.c:535
+#: src/ui/menu_startup_m12.c:536
 msgid "IT"
 msgstr "IT"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:537
 msgid "ID"
 msgstr "ID"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:537
 msgid "KO"
 msgstr "KO"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:537
 msgid "NL"
 msgstr "NL"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:537
 msgid "NO"
 msgstr "NO"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:537
 msgid "PL"
 msgstr "PL"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:537
 msgid "PT"
 msgstr "PT"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:537
 msgid "RU"
 msgstr "RU"
 
-#: src/ui/menu_startup_m12.c:536
+#: src/ui/menu_startup_m12.c:537
 msgid "TR"
 msgstr "TR"
 
-#: src/ui/menu_startup_m12.c:537 src/ui/menu_startup_m12.c:543
-#: src/ui/menu_startup_m12.c:565 src/ui/menu_startup_m12.c:568
-#: src/ui/menu_startup_m12.c:6132 src/ui/menu_startup_m12.c:6276
+#: src/ui/menu_startup_m12.c:538 src/ui/menu_startup_m12.c:544
+#: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:569
+#: src/ui/menu_startup_m12.c:6150 src/ui/menu_startup_m12.c:6294
 msgid "AUTO"
 msgstr "AUTO"
 
-#: src/ui/menu_startup_m12.c:540
+#: src/ui/menu_startup_m12.c:541
 msgid "DEUTSCH"
 msgstr "DEUTSCH"
 
-#: src/ui/menu_startup_m12.c:540
+#: src/ui/menu_startup_m12.c:541
 msgid "ENGLISH"
 msgstr "ENGLISH"
 
-#: src/ui/menu_startup_m12.c:540
+#: src/ui/menu_startup_m12.c:541
 msgid "FRANÇAIS"
 msgstr "FRANCAIS"
 
-#: src/ui/menu_startup_m12.c:540
+#: src/ui/menu_startup_m12.c:541
 msgid "SVENSKA"
 msgstr "SVENSKA"
 
-#: src/ui/menu_startup_m12.c:540
+#: src/ui/menu_startup_m12.c:541
 msgid "日本語"
 msgstr "日本語"
 
-#: src/ui/menu_startup_m12.c:540
+#: src/ui/menu_startup_m12.c:541
 msgid "简体中文"
 msgstr "简体中文"
 
-#: src/ui/menu_startup_m12.c:541
+#: src/ui/menu_startup_m12.c:542
 msgid "DANSK"
 msgstr "DANSK"
 
-#: src/ui/menu_startup_m12.c:541
+#: src/ui/menu_startup_m12.c:542
 msgid "ESPAÑOL"
 msgstr "ESPAÑOL"
 
-#: src/ui/menu_startup_m12.c:541
+#: src/ui/menu_startup_m12.c:542
 msgid "ITALIANO"
 msgstr "ITALIANO"
 
-#: src/ui/menu_startup_m12.c:541
+#: src/ui/menu_startup_m12.c:542
 msgid "MAGYAR"
 msgstr "MAGYAR"
 
-#: src/ui/menu_startup_m12.c:541
+#: src/ui/menu_startup_m12.c:542
 msgid "SUOMI"
 msgstr "SUOMI"
 
-#: src/ui/menu_startup_m12.c:541
+#: src/ui/menu_startup_m12.c:542
 msgid "ČEŠTINA"
 msgstr "ČEŠTINA"
 
-#: src/ui/menu_startup_m12.c:542
+#: src/ui/menu_startup_m12.c:543
 msgid "NEDERLANDS"
 msgstr "HOLLANDIA"
 
-#: src/ui/menu_startup_m12.c:542
+#: src/ui/menu_startup_m12.c:543
 msgid "NORSK BOKMÅL"
 msgstr "NORSK BOKMÅL"
 
-#: src/ui/menu_startup_m12.c:542
+#: src/ui/menu_startup_m12.c:543
 msgid "POLSKI"
 msgstr "POLSKI"
 
-#: src/ui/menu_startup_m12.c:542
+#: src/ui/menu_startup_m12.c:543
 msgid "PORTUGUÊS"
 msgstr "PORTUGUÊS"
 
-#: src/ui/menu_startup_m12.c:542
+#: src/ui/menu_startup_m12.c:543
 msgid "한국어"
 msgstr "한국어"
 
-#: src/ui/menu_startup_m12.c:543
+#: src/ui/menu_startup_m12.c:544
 msgid "BAHASA INDONESIA"
 msgstr "BAHASA INDONÉZIA"
 
-#: src/ui/menu_startup_m12.c:543
+#: src/ui/menu_startup_m12.c:544
 msgid "TÜRKÇE"
 msgstr "TÜRKÇE"
 
-#: src/ui/menu_startup_m12.c:543
+#: src/ui/menu_startup_m12.c:544
 msgid "РУССКИЙ"
 msgstr "РУССКИЙ"
 
-#: src/ui/menu_startup_m12.c:547 src/ui/menu_startup_m12.c:563
-#: src/ui/menu_startup_m12.c:569 src/ui/menu_startup_m12.c:571
-#: src/ui/menu_startup_m12.c:572 src/ui/menu_startup_m12.c:573
-#: src/ui/menu_startup_m12.c:6262 src/ui/menu_startup_m12.c:6367
+#: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
+#: src/ui/menu_startup_m12.c:570 src/ui/menu_startup_m12.c:572
+#: src/ui/menu_startup_m12.c:573 src/ui/menu_startup_m12.c:574
+#: src/ui/menu_startup_m12.c:6280 src/ui/menu_startup_m12.c:6385
 msgid "OFF"
 msgstr "OFF"
 
-#: src/ui/menu_startup_m12.c:547 src/ui/menu_startup_m12.c:563
+#: src/ui/menu_startup_m12.c:548 src/ui/menu_startup_m12.c:564
 #: src/ui/menu_startup_render_modern_m12.c:2647
 msgid "ON"
 msgstr "ON"
 
-#: src/ui/menu_startup_m12.c:548
+#: src/ui/menu_startup_m12.c:549
 msgid "FASTER"
 msgstr "FASTER"
 
-#: src/ui/menu_startup_m12.c:548
+#: src/ui/menu_startup_m12.c:549
 msgid "NORMAL"
 msgstr "NORMAL"
 
-#: src/ui/menu_startup_m12.c:548
+#: src/ui/menu_startup_m12.c:549
 msgid "SLOWER"
 msgstr "SLOWER"
 
-#: src/ui/menu_startup_m12.c:554
+#: src/ui/menu_startup_m12.c:555
 msgid "FIT"
 msgstr "ILLESZTÉS"
 
-#: src/ui/menu_startup_m12.c:554
+#: src/ui/menu_startup_m12.c:555
 msgid "FIT SMOOTH"
 msgstr "SIMA"
 
-#: src/ui/menu_startup_m12.c:564
+#: src/ui/menu_startup_m12.c:565
 msgid "LINEAR"
 msgstr "LINEÁRIS"
 
-#: src/ui/menu_startup_m12.c:564
+#: src/ui/menu_startup_m12.c:565
 msgid "NEAREST"
 msgstr "LEGKÖZELEBBI"
 
-#: src/ui/menu_startup_m12.c:565
+#: src/ui/menu_startup_m12.c:566
 msgid "OPENGL"
 msgstr "OPENGL"
 
-#: src/ui/menu_startup_m12.c:565
+#: src/ui/menu_startup_m12.c:566
 msgid "SDL"
 msgstr "SDL"
 
-#: src/ui/menu_startup_m12.c:565
+#: src/ui/menu_startup_m12.c:566
 msgid "SOFTWARE"
 msgstr "SOFTWARE"
 
-#: src/ui/menu_startup_m12.c:565
+#: src/ui/menu_startup_m12.c:566
 msgid "VULKAN"
 msgstr "VULKAN"
 
-#: src/ui/menu_startup_m12.c:566
+#: src/ui/menu_startup_m12.c:567
 msgid "AVAILABLE"
 msgstr "AVAILABLE"
 
-#: src/ui/menu_startup_m12.c:566 src/ui/menu_startup_m12.c:11977
-#: src/ui/menu_startup_m12.c:14161 src/ui/menu_startup_render_modern_m12.c:2240
+#: src/ui/menu_startup_m12.c:567 src/ui/menu_startup_m12.c:12097
+#: src/ui/menu_startup_m12.c:14281 src/ui/menu_startup_render_modern_m12.c:2240
 msgid "UNAVAILABLE"
 msgstr "UNAVAILABLE"
 
-#: src/ui/menu_startup_m12.c:567
+#: src/ui/menu_startup_m12.c:568
 msgid "EXPANDED"
 msgstr "KITERJESZTETT"
 
-#: src/ui/menu_startup_m12.c:567
+#: src/ui/menu_startup_m12.c:568
 msgid "WIDESCREEN"
 msgstr "SZÉLESVÁSZNÚ"
 
-#: src/ui/menu_startup_m12.c:568
+#: src/ui/menu_startup_m12.c:569
 msgid "GAMEPAD"
 msgstr "KONTROLLER"
 
-#: src/ui/menu_startup_m12.c:568
+#: src/ui/menu_startup_m12.c:569
 msgid "KEYBOARD+MOUSE"
 msgstr "BILLENTYŰZET+EGÉR"
 
-#: src/ui/menu_startup_m12.c:568
+#: src/ui/menu_startup_m12.c:569
 msgid "TOUCH"
 msgstr "ÉRINTÉS"
 
-#: src/ui/menu_startup_m12.c:569 src/ui/menu_startup_m12.c:572
+#: src/ui/menu_startup_m12.c:570 src/ui/menu_startup_m12.c:573
 msgid "FULL"
 msgstr "TELJES"
 
-#: src/ui/menu_startup_m12.c:569
+#: src/ui/menu_startup_m12.c:570
 msgid "LARGE"
 msgstr "NAGY"
 
-#: src/ui/menu_startup_m12.c:569
+#: src/ui/menu_startup_m12.c:570
 msgid "MINIMAL"
 msgstr "MINIMÁLIS"
 
-#: src/ui/menu_startup_m12.c:570
+#: src/ui/menu_startup_m12.c:571
 msgid "FAST"
 msgstr "GYORS"
 
-#: src/ui/menu_startup_m12.c:570
+#: src/ui/menu_startup_m12.c:571
 msgid "SMOOTH"
 msgstr "SIMA"
 
-#: src/ui/menu_startup_m12.c:571
+#: src/ui/menu_startup_m12.c:572
 msgid "COORDS"
 msgstr "KOORDINÁTÁK"
 
-#: src/ui/menu_startup_m12.c:571
+#: src/ui/menu_startup_m12.c:572
 msgid "DRAW ORDER"
 msgstr "RAJZOLÁSI SORREND"
 
-#: src/ui/menu_startup_m12.c:571
+#: src/ui/menu_startup_m12.c:572
 msgid "QUEUE"
 msgstr "SOR"
 
-#: src/ui/menu_startup_m12.c:572
+#: src/ui/menu_startup_m12.c:573
 msgid "QUICK"
 msgstr "GYORS"
 
-#: src/ui/menu_startup_m12.c:573
+#: src/ui/menu_startup_m12.c:574
 msgid "DEUT"
 msgstr "DEUT"
 
-#: src/ui/menu_startup_m12.c:573
+#: src/ui/menu_startup_m12.c:574
 msgid "PROT"
 msgstr "PROT"
 
-#: src/ui/menu_startup_m12.c:573
+#: src/ui/menu_startup_m12.c:574
 msgid "TRIT"
 msgstr "TRIT"
 
-#: src/ui/menu_startup_m12.c:574
+#: src/ui/menu_startup_m12.c:575
 msgid "AMIGA"
 msgstr "AMIGA"
 
-#: src/ui/menu_startup_m12.c:574
+#: src/ui/menu_startup_m12.c:575
 msgid "CGA"
 msgstr "CGA"
 
-#: src/ui/menu_startup_m12.c:574
+#: src/ui/menu_startup_m12.c:575
 msgid "CLASSIC"
 msgstr "KLASSZIKUS"
 
-#: src/ui/menu_startup_m12.c:574
+#: src/ui/menu_startup_m12.c:575
 msgid "DARK"
 msgstr "SÖTÉT"
 
-#: src/ui/menu_startup_m12.c:575
+#: src/ui/menu_startup_m12.c:576
 msgid "DUNGEON"
 msgstr "TÖMLÖC"
 
-#: src/ui/menu_startup_m12.c:575
+#: src/ui/menu_startup_m12.c:576
 msgid "STARS"
 msgstr "CSILLAGOK"
 
-#: src/ui/menu_startup_m12.c:575
+#: src/ui/menu_startup_m12.c:576
 msgid "STATIC"
 msgstr "STATIKUS"
 
-#: src/ui/menu_startup_m12.c:575
+#: src/ui/menu_startup_m12.c:576
 msgid "TORCH"
 msgstr "FÁKLYA"
 
-#: src/ui/menu_startup_m12.c:576
+#: src/ui/menu_startup_m12.c:577
 msgid "CUSTOM"
 msgstr "EGYÉNI"
 
-#: src/ui/menu_startup_m12.c:576
+#: src/ui/menu_startup_m12.c:577
 msgid "REMASTERED"
 msgstr "FELÚJÍTOTT"
 
-#: src/ui/menu_startup_m12.c:931 src/ui/menu_startup_m12.c:952
-#: src/ui/menu_startup_m12.c:11392 src/ui/menu_startup_m12.c:11835
+#: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:953
+#: src/ui/menu_startup_m12.c:11512 src/ui/menu_startup_m12.c:11955
 #: src/ui/menu_startup_render_modern_m12.c:1622
 #: src/ui/menu_startup_render_modern_m12.c:2911
 msgid "DUNGEON MASTER"
 msgstr "DUNGEON MASTER"
 
-#: src/ui/menu_startup_m12.c:932 src/ui/menu_startup_m12.c:962
-#: src/ui/menu_startup_m12.c:11394 src/ui/menu_startup_m12.c:11849
+#: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:963
+#: src/ui/menu_startup_m12.c:11514 src/ui/menu_startup_m12.c:11969
 #: src/ui/menu_startup_render_modern_m12.c:1624
 #: src/ui/menu_startup_render_modern_m12.c:2914
 msgid "CHAOS STRIKES BACK"
 msgstr "CHAOS STRIKES BACK"
 
-#: src/ui/menu_startup_m12.c:933 src/ui/menu_startup_m12.c:972
+#: src/ui/menu_startup_m12.c:934 src/ui/menu_startup_m12.c:973
 #: src/ui/menu_startup_render_modern_m12.c:1626
 msgid "DUNGEON MASTER II"
 msgstr "DUNGEON MASTER II"
 
-#: src/ui/menu_startup_m12.c:934
+#: src/ui/menu_startup_m12.c:935
 msgid "DUNGEON MASTER NEXUS"
 msgstr "DM NEXUS"
 
-#: src/ui/menu_startup_m12.c:936
+#: src/ui/menu_startup_m12.c:937
 msgid "THERON'S QUEST"
 msgstr "THERON'S QUEST"
 
-#: src/ui/menu_startup_m12.c:937
+#: src/ui/menu_startup_m12.c:938
 msgid "CSB UTILITY DISK (FM TOWNS)"
 msgstr "CSB UTILITY DISK (FM TOWNS)"
 
-#: src/ui/menu_startup_m12.c:938
+#: src/ui/menu_startup_m12.c:939
 msgid "CSB UTILITY DISK — HINT ORACLE"
 msgstr "CSB HASZNÁLATI LEMEZ – TIPP ORACLE"
 
-#: src/ui/menu_startup_m12.c:939 src/ui/menu_startup_m12.c:12933
-#: src/ui/menu_startup_m12.c:12936 src/ui/menu_startup_render_modern_m12.c:1996
+#: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:13053
+#: src/ui/menu_startup_m12.c:13056 src/ui/menu_startup_render_modern_m12.c:1996
 #: src/ui/menu_startup_render_modern_m12.c:2297
 msgid "MUSEUM OF LORE"
 msgstr "TUDÁSTÁR MÚZEUM"
 
-#: src/ui/menu_startup_m12.c:940 src/ui/menu_startup_m12.c:9694
-#: src/ui/menu_startup_m12.c:11588 src/ui/menu_startup_m12.c:12968
-#: src/ui/menu_startup_m12.c:12971 src/ui/menu_startup_m12.c:13118
+#: src/ui/menu_startup_m12.c:941 src/ui/menu_startup_m12.c:9814
+#: src/ui/menu_startup_m12.c:11708 src/ui/menu_startup_m12.c:13088
+#: src/ui/menu_startup_m12.c:13091 src/ui/menu_startup_m12.c:13238
 msgid "SETTINGS"
 msgstr "SETTINGS"
 
-#: src/ui/menu_startup_m12.c:953
+#: src/ui/menu_startup_m12.c:954
 msgid "THE ORIGINAL DUNGEON CRAWL"
 msgstr "AZ EREDETI TÖMLÖCJÁRÁS"
 
-#: src/ui/menu_startup_m12.c:955
+#: src/ui/menu_startup_m12.c:956
 msgid "1987 FTL GAMES"
 msgstr "1987 FTL GAMES"
 
-#: src/ui/menu_startup_m12.c:955
+#: src/ui/menu_startup_m12.c:956
 msgid "CHAMPIONS ENTER THE DUNGEON"
 msgstr "A BAJNOKOK BELÉPNEK A TÖMLÖCBE"
 
-#: src/ui/menu_startup_m12.c:955
+#: src/ui/menu_startup_m12.c:956
 msgid "FOUR PORTRAITS BECOME A PARTY"
 msgstr "NÉGY ARCKÉPBŐL LESZ EGY CSAPAT"
 
-#: src/ui/menu_startup_m12.c:955
+#: src/ui/menu_startup_m12.c:956
 msgid "REAL TIME PRESSURE DEFINES THE LEGEND"
 msgstr "A VALÓS IDEJŰ NYOMÁS FORMÁLJA A LEGENDÁT"
 
-#: src/ui/menu_startup_m12.c:955
+#: src/ui/menu_startup_m12.c:956
 msgid "THE FIRESTAFF IS THE CENTRAL RELIC"
 msgstr "A TŰZBOT A KÖZPONTI EREKLYE"
 
-#: src/ui/menu_startup_m12.c:956
+#: src/ui/menu_startup_m12.c:957
 msgid "KEY LORE THREADS"
 msgstr "KULCSFONTOSSÁGÚ TÖRTÉNETSZÁLAK"
 
-#: src/ui/menu_startup_m12.c:956
+#: src/ui/menu_startup_m12.c:957
 msgid "LORD CHAOS SHATTERS ORDER"
 msgstr "CHAOS ÚR SZÉTZÚZZA A RENDET"
 
-#: src/ui/menu_startup_m12.c:956
+#: src/ui/menu_startup_m12.c:957
 msgid "RA RETURNS AS MASTER OF BALANCE"
 msgstr "RA AZ EGYENSÚLY MESTEREKÉNT TÉR VISSZA"
 
-#: src/ui/menu_startup_m12.c:956
+#: src/ui/menu_startup_m12.c:957
 msgid "THE DUNGEON IS BOTH TEST AND PRISON"
 msgstr "A TÖMLÖC EGYSZERRE PRÓBATÉTEL ÉS BÖRTÖN"
 
-#: src/ui/menu_startup_m12.c:956
+#: src/ui/menu_startup_m12.c:957
 msgid "THE GREY LORD IS DIVIDED"
 msgstr "A SZÜRKE ÚR MEGOSZTOTT"
 
-#: src/ui/menu_startup_m12.c:957
+#: src/ui/menu_startup_m12.c:958
 msgid "FIRESTAFF RECORDS EVIDENCE NOT GUESSWORK"
 msgstr "A FIRESTAFF BIZONYÍTÉKOKAT RÖGZÍT, NEM TALÁLGATÁST"
 
-#: src/ui/menu_startup_m12.c:957
+#: src/ui/menu_startup_m12.c:958
 msgid "GRAPHICS DAT AND DUNGEON DAT ARE VERIFIED"
 msgstr "A GRAPHICS.DAT ÉS A DUNGEON.DAT ELLENŐRZÖTT"
 
-#: src/ui/menu_startup_m12.c:957
+#: src/ui/menu_startup_m12.c:958
 msgid "HASHED ORIGINAL DATA STAYS USER SUPPLIED"
 msgstr "A HASELT EREDETI ADATOKAT A FELHASZNÁLÓ ADJA MEG"
 
-#: src/ui/menu_startup_m12.c:957
+#: src/ui/menu_startup_m12.c:958
 msgid "PC AND ATARI ST LINEAGE MATTERS"
 msgstr "A PC ÉS ATARI ST EREDET SZÁMÍT"
 
-#: src/ui/menu_startup_m12.c:957
+#: src/ui/menu_startup_m12.c:958
 msgid "PRESERVATION NOTES"
 msgstr "MEGŐRZÉSI JEGYZETEK"
 
-#: src/ui/menu_startup_m12.c:963
+#: src/ui/menu_startup_m12.c:964
 msgid "THE CHAMPIONS RETURN"
 msgstr "A BAJNOKOK VISSZATÉRNEK"
 
-#: src/ui/menu_startup_m12.c:965
+#: src/ui/menu_startup_m12.c:966
 msgid "CSB REWARDS MAP MEMORY AND NERVE"
 msgstr "A CSB A TÉRKÉPMEMÓRIÁT ÉS AZ IDEGEKET JUTALMAZZA"
 
-#: src/ui/menu_startup_m12.c:965
+#: src/ui/menu_startup_m12.c:966
 msgid "DUNGEON MASTER SYSTEMS BECOME DENSER"
 msgstr "A DUNGEON MASTER RENDSZEREI SŰRŰBBÉ VÁLNAK"
 
-#: src/ui/menu_startup_m12.c:965
+#: src/ui/menu_startup_m12.c:966
 msgid "EXPANSION AND SEQUEL DESIGN"
 msgstr "BŐVÍTÉS ÉS FOLYTATÁS TERVEZÉSE"
 
-#: src/ui/menu_startup_m12.c:965
+#: src/ui/menu_startup_m12.c:966
 msgid "FOUR PATHS TEST MASTERY"
 msgstr "NÉGY ÖSVÉNY TESZTELI A MESTERSÉGET"
 
-#: src/ui/menu_startup_m12.c:965
+#: src/ui/menu_startup_m12.c:966
 msgid "THE CORBUM QUEST REPLACES SIMPLE DESCENT"
 msgstr "A CORBUM-KERESÉS VÁLTJA FEL AZ EGYSZERŰ LESZÁLLÁST"
 
-#: src/ui/menu_startup_m12.c:966
+#: src/ui/menu_startup_m12.c:967
 msgid "CHAOS STILL CASTS A LONG SHADOW"
 msgstr "A KÁOSZ ÁRNYÉKA MÉG MINDIG HOSSZAN VETŐDIK"
 
-#: src/ui/menu_startup_m12.c:966 src/ui/menu_startup_m12.c:976
+#: src/ui/menu_startup_m12.c:967 src/ui/menu_startup_m12.c:977
 msgid "LORE SHAPE"
 msgstr "A TÖRTÉNET FORMÁJA"
 
-#: src/ui/menu_startup_m12.c:966
+#: src/ui/menu_startup_m12.c:967
 msgid "RETURNING CHAMPIONS FACE A HARDER MAZE"
 msgstr "A VISSZATÉRŐ BAJNOKOKRA NEHEZEBB LABIRINTUS VÁR"
 
-#: src/ui/menu_startup_m12.c:966
+#: src/ui/menu_startup_m12.c:967
 msgid "THE PLAYER HUNTS CORBUM MATERIAL"
 msgstr "A JÁTÉKOS CORBUM-ANYAGOT VADÁSSZA"
 
-#: src/ui/menu_startup_m12.c:966
+#: src/ui/menu_startup_m12.c:967
 msgid "THE WORLD FEELS OLDER AND LESS SAFE"
 msgstr "A VILÁG ÖREGEBBNEK ÉS VESZÉLYESEBBNEK TŰNIK"
 
-#: src/ui/menu_startup_m12.c:967 src/ui/menu_startup_m12.c:977
+#: src/ui/menu_startup_m12.c:968 src/ui/menu_startup_m12.c:978
 msgid "ARCHIVE STATUS"
 msgstr "ARCHÍVUM ÁLLAPOTA"
 
-#: src/ui/menu_startup_m12.c:967
+#: src/ui/menu_startup_m12.c:968
 msgid "CSBGRAPH DAT AND CSB DAT ARE TRACKED"
 msgstr "A CSBGRAPH.DAT ÉS A CSB.DAT NYOMON KÖVETETT"
 
-#: src/ui/menu_startup_m12.c:967
+#: src/ui/menu_startup_m12.c:968
 msgid "LAUNCHER SHOWS READY ONLY WHEN MATCHED"
 msgstr "AZ INDÍTÓ CSAK EGYEZÉS ESETÉN JELZI, HOGY KÉSZ"
 
-#: src/ui/menu_startup_m12.c:967
+#: src/ui/menu_startup_m12.c:968
 msgid "MUSEUM CONTENT STAYS STATIC AND BOUNDED"
 msgstr "A MÚZEUM TARTALMA STATIKUS ÉS KORLÁTOZOTT MARAD"
 
-#: src/ui/menu_startup_m12.c:967
+#: src/ui/menu_startup_m12.c:968
 msgid "VERSION SLOTS USE HASH EVIDENCE"
 msgstr "A VERZIÓHELYEK HASH-BIZONYÍTÉKOT HASZNÁLNAK"
 
-#: src/ui/menu_startup_m12.c:973
+#: src/ui/menu_startup_m12.c:974
 msgid "THE LEGEND OUTSIDE THE FIRST DUNGEON"
 msgstr "A LEGENDA AZ ELSŐ TÖMLÖCÖN TÚL"
 
-#: src/ui/menu_startup_m12.c:975
+#: src/ui/menu_startup_m12.c:976
 msgid "DM2 KEEPS THE PARTY SURVIVAL CORE"
 msgstr "A DM2 MEGŐRZI A CSAPAT-TÚLÉLÉS MAGJÁT"
 
-#: src/ui/menu_startup_m12.c:975
+#: src/ui/menu_startup_m12.c:976
 msgid "MINIONS AND WEATHER CHANGE THE RHYTHM"
 msgstr "A SZOLGÁK ÉS AZ IDŐJÁRÁS MEGVÁLTOZTATJÁK A RITMUST"
 
-#: src/ui/menu_startup_m12.c:975
+#: src/ui/menu_startup_m12.c:976
 msgid "OUTDOOR AND SHOP SPACES EXPAND THE FORM"
 msgstr "A SZABADTÉRI ÉS BOLTI TEREK BŐVÍTIK A FORMÁT"
 
-#: src/ui/menu_startup_m12.c:975
+#: src/ui/menu_startup_m12.c:976
 msgid "THE SERIES MOVES BEYOND THE ORIGINAL MAZE"
 msgstr "A SOROZAT TÚLLÉP AZ EREDETI LABIRINTUSON"
 
-#: src/ui/menu_startup_m12.c:975
+#: src/ui/menu_startup_m12.c:976
 msgid "THE SKULLKEEP ERA"
 msgstr "A SKULLKEEP KORSZAK"
 
-#: src/ui/menu_startup_m12.c:976
+#: src/ui/menu_startup_m12.c:977
 msgid "TECHNOLOGY AND MAGIC SHARE THE STAGE"
 msgstr "A TECHNOLÓGIA ÉS A MÁGIA OSZTOZIK A SZÍNPADON"
 
-#: src/ui/menu_startup_m12.c:976
+#: src/ui/menu_startup_m12.c:977
 msgid "THE PLAYER ASSEMBLES AND SURVIVES"
 msgstr "A JÁTÉKOS ÖSSZEÁLL ÉS TÚLÉL"
 
-#: src/ui/menu_startup_m12.c:976
+#: src/ui/menu_startup_m12.c:977
 msgid "THE TONE IS STRANGER AND MORE MECHANICAL"
 msgstr "A HANGULAT FURCSÁBB ÉS GÉPIESEBB"
 
-#: src/ui/menu_startup_m12.c:976
+#: src/ui/menu_startup_m12.c:977
 msgid "THE WORLD IS BROADER THAN MOUNT ANAIAS"
 msgstr "A VILÁG TÁGABB, MINT AZ ANAIAS-HEGY"
 
-#: src/ui/menu_startup_m12.c:977
+#: src/ui/menu_startup_m12.c:978
 msgid "BINARY ASSETS REMAIN OUTSIDE THIS PASS"
 msgstr "A BINÁRIS ELEMEK KÍVÜL MARADNAK EZEN A KÖRÖN"
 
-#: src/ui/menu_startup_m12.c:977
+#: src/ui/menu_startup_m12.c:978
 msgid "CONTENT HERE IS A GUIDE NOT A DATA DUMP"
 msgstr "AZ ITTENI TARTALOM ÚTMUTATÓ, NEM ADATHALMAZ"
 
-#: src/ui/menu_startup_m12.c:977
+#: src/ui/menu_startup_m12.c:978
 msgid "DM2GRAPHICS DAT AND DM2DUNGEON DAT ARE TRACKED"
 msgstr "A DM2GRAPHICS.DAT ÉS A DM2DUNGEON.DAT NYOMON KÖVETETT"
 
-#: src/ui/menu_startup_m12.c:977
+#: src/ui/menu_startup_m12.c:978
 msgid "SUPPORTED VERSIONS CAN GROW OVER TIME"
 msgstr "A TÁMOGATOTT VERZIÓK SZÁMA IDŐVEL NŐHET"
 
-#: src/ui/menu_startup_m12.c:982
+#: src/ui/menu_startup_m12.c:983
 msgid "FIRESTAFF PROJECT"
 msgstr "FIRESTAFF PROJEKT"
 
-#: src/ui/menu_startup_m12.c:983
+#: src/ui/menu_startup_m12.c:984
 msgid "ABOUT AND CREDITS"
 msgstr "NÉVJEGY ÉS KÖZREMŰKÖDŐK"
 
-#: src/ui/menu_startup_m12.c:985
+#: src/ui/menu_startup_m12.c:986
 msgid "DETERMINISTIC MODULAR MUSEUM GRADE"
 msgstr "DETERMINISZTIKUS, MODULÁRIS, MÚZEUMI SZÍNVONALÚ"
 
-#: src/ui/menu_startup_m12.c:985
+#: src/ui/menu_startup_m12.c:986
 msgid "OPEN DUNGEON MASTER ENGINE"
 msgstr "NYÍLT DUNGEON MASTER MOTOR"
 
-#: src/ui/menu_startup_m12.c:985
+#: src/ui/menu_startup_m12.c:986
 msgid "ORIGINAL DATA IS VERIFIED NOT BUNDLED"
 msgstr "AZ EREDETI ADATOK ELLENŐRZÖTTEK, NEM MELLÉKELTEK"
 
-#: src/ui/menu_startup_m12.c:985
+#: src/ui/menu_startup_m12.c:986
 msgid "PROJECT PURPOSE"
 msgstr "A PROJEKT CÉLJA"
 
-#: src/ui/menu_startup_m12.c:985
+#: src/ui/menu_startup_m12.c:986
 msgid "V1 PRESERVES BASELINE BEHAVIOUR"
 msgstr "A V1 MEGŐRZI AZ ALAPVISELKEDÉST"
 
-#: src/ui/menu_startup_m12.c:986
+#: src/ui/menu_startup_m12.c:987
 msgid "CHRISTOPHE FONTANEL DOCUMENTED VITAL HISTORY"
 msgstr "CHRISTOPHE FONTANEL DOKUMENTÁLTA A LÉNYEGES TÖRTÉNETET"
 
-#: src/ui/menu_startup_m12.c:986 src/ui/menu_startup_m12.c:12950
-#: src/ui/menu_startup_m12.c:12953
+#: src/ui/menu_startup_m12.c:987 src/ui/menu_startup_m12.c:13070
+#: src/ui/menu_startup_m12.c:13073
 msgid "CREDITS"
 msgstr "KÖZREMŰKÖDŐK"
 
-#: src/ui/menu_startup_m12.c:986
+#: src/ui/menu_startup_m12.c:987
 msgid "DANIEL NYLANDER 2026 GITHUB.COM/YEAGER/FIRESTAFF"
 msgstr "DANIEL NYLANDER 2026 GITHUB.COM/YEAGER/FIRESTAFF"
 
-#: src/ui/menu_startup_m12.c:986
+#: src/ui/menu_startup_m12.c:987
 msgid "FTL GAMES AND SOFTWARE HEAVEN CREATED THE ORIGINALS"
 msgstr "AZ FTL GAMES ÉS A SOFTWARE HEAVEN HOZTA LÉTRE AZ EREDETIT"
 
-#: src/ui/menu_startup_m12.c:986
+#: src/ui/menu_startup_m12.c:987
 msgid "REDMCSB SKPROJECT SDL3 ZLIB DMWEB"
 msgstr "REDMCSB SKPROJECT SDL3 ZLIB DMWEB"
 
-#: src/ui/menu_startup_m12.c:987
+#: src/ui/menu_startup_m12.c:988
 msgid "NO CLAIM OF OFFICIAL AFFILIATION"
 msgstr "NEM ÁLLÍTUNK HIVATALOS KAPCSOLATOT"
 
-#: src/ui/menu_startup_m12.c:987
+#: src/ui/menu_startup_m12.c:988
 msgid "PROJECT BOUNDARIES"
 msgstr "A PROJEKT HATÁRAI"
 
-#: src/ui/menu_startup_m12.c:987
+#: src/ui/menu_startup_m12.c:988
 msgid "REGRESSION PROBES GUARD MENU STABILITY"
 msgstr "REGRESSZIÓS TESZTEK ŐRZIK A MENÜ STABILITÁSÁT"
 
-#: src/ui/menu_startup_m12.c:987
+#: src/ui/menu_startup_m12.c:988
 msgid "TRACKED TEXT STAYS ENGLISH IN THE REPO"
 msgstr "A NYOMON KÖVETETT SZÖVEG ANGOL MARAD A TÁROLÓBAN"
 
-#: src/ui/menu_startup_m12.c:987
+#: src/ui/menu_startup_m12.c:988
 msgid "USER SUPPLIED RETAIL DATA IS REQUIRED"
 msgstr "FELHASZNÁLÓ ÁLTAL BIZTOSÍTOTT KISKERESKEDELMI ADAT SZÜKSÉGES"
 
-#: src/ui/menu_startup_m12.c:992
+#: src/ui/menu_startup_m12.c:993
 msgid "TECHNICAL ARCHIVE"
 msgstr "MŰSZAKI ARCHÍVUM"
 
-#: src/ui/menu_startup_m12.c:993
+#: src/ui/menu_startup_m12.c:994
 msgid "SOURCE EVIDENCE AND VERIFICATION"
 msgstr "FORRÁSBIZONYÍTÉK ÉS ELLENŐRZÉS"
 
-#: src/ui/menu_startup_m12.c:995
+#: src/ui/menu_startup_m12.c:996
 msgid "EVIDENCE MODEL"
 msgstr "BIZONYÍTÉKI MODELL"
 
-#: src/ui/menu_startup_m12.c:995
+#: src/ui/menu_startup_m12.c:996
 msgid "KNOWN FILES ARE MATCHED BY HASH"
 msgstr "AZ ISMERT FÁJLOKAT HASH ALAPJÁN AZONOSÍTJUK"
 
-#: src/ui/menu_startup_m12.c:995
+#: src/ui/menu_startup_m12.c:996
 msgid "NO SILENT FALLBACK TO UNKNOWN ORIGINALS"
 msgstr "NINCS NÉMA VISSZAESÉS ISMERETLEN EREDETIKRE"
 
-#: src/ui/menu_startup_m12.c:995
+#: src/ui/menu_startup_m12.c:996
 msgid "RUNTIME PATHS REPORT MISSING DATA SAFELY"
 msgstr "A FUTÁSI ÚTVONALAK BIZTONSÁGOSAN JELZIK A HIÁNYZÓ ADATOT"
 
-#: src/ui/menu_startup_m12.c:995
+#: src/ui/menu_startup_m12.c:996
 msgid "VERSION MATRICES STAY EXPLICIT"
 msgstr "A VERZIÓMÁTRIXOK EGYÉRTELMŰEK MARADNAK"
 
-#: src/ui/menu_startup_m12.c:996
+#: src/ui/menu_startup_m12.c:997
 msgid "ESCAPE RETURNS BEFORE EXITING"
 msgstr "AZ ESC VISSZALÉP KILÉPÉS ELŐTT"
 
-#: src/ui/menu_startup_m12.c:996
+#: src/ui/menu_startup_m12.c:997
 msgid "KEYBOARD INPUT IS BOUNDED"
 msgstr "A BILLENTYŰZETBEVITEL KORLÁTOZOTT"
 
-#: src/ui/menu_startup_m12.c:996
+#: src/ui/menu_startup_m12.c:997
 msgid "MOUSE HITS ROUTE THROUGH SHARED STATE"
 msgstr "AZ EGÉRTALÁLATOK KÖZÖS ÁLLAPOTON KERESZTÜL FUTNAK"
 
-#: src/ui/menu_startup_m12.c:996
+#: src/ui/menu_startup_m12.c:997
 msgid "STARTUP MENU"
 msgstr "INDÍTÓMENÜ"
 
-#: src/ui/menu_startup_m12.c:996
+#: src/ui/menu_startup_m12.c:997
 msgid "UNKNOWN KEYS ARE NO OPS"
 msgstr "AZ ISMERETLEN BILLENTYŰK HATÁSTALANOK"
 
-#: src/ui/menu_startup_m12.c:997
+#: src/ui/menu_startup_m12.c:998
 msgid "ADD INTERVIEW AND TIMELINE SOURCES"
 msgstr "INTERJÚ- ÉS IDŐVONAL-FORRÁSOK HOZZÁADÁSA"
 
-#: src/ui/menu_startup_m12.c:997
+#: src/ui/menu_startup_m12.c:998
 msgid "ADD MANUAL EXCERPT REFERENCES"
 msgstr "KÉZIKÖNYVRÉSZLET-HIVATKOZÁSOK HOZZÁADÁSA"
 
-#: src/ui/menu_startup_m12.c:997
+#: src/ui/menu_startup_m12.c:998
 msgid "ADD SMALL CURATED SCREEN PANELS"
 msgstr "KIS, VÁLOGATOTT KÉPERNYŐPANELEK HOZZÁADÁSA"
 
-#: src/ui/menu_startup_m12.c:997
+#: src/ui/menu_startup_m12.c:998
 msgid "FUTURE MUSEUM WORK"
 msgstr "JÖVŐBELI MÚZEUMI MUNKA"
 
-#: src/ui/menu_startup_m12.c:997
+#: src/ui/menu_startup_m12.c:998
 msgid "KEEP LARGE ASSETS OUT UNTIL LICENSED"
 msgstr "A NAGY ELEMEK KIZÁRÁSA LICENC MEGSZERZÉSÉIG"
 
-#: src/ui/menu_startup_m12.c:1069
+#: src/ui/menu_startup_m12.c:1070
 msgid "FULLSCREEN"
 msgstr "FULLSCREEN"
 
-#: src/ui/menu_startup_m12.c:1069
+#: src/ui/menu_startup_m12.c:1070
 msgid "MAXIMIZED"
 msgstr "TELJES MÉRETŰ"
 
-#: src/ui/menu_startup_m12.c:1069
+#: src/ui/menu_startup_m12.c:1070
 msgid "WINDOWED"
 msgstr "WINDOWED"
 
-#: src/ui/menu_startup_m12.c:1202
+#: src/ui/menu_startup_m12.c:1203
 msgid "FRONTEND PREVIEW"
 msgstr "FRONTEND PREVIEW"
 
-#: src/ui/menu_startup_m12.c:1203
+#: src/ui/menu_startup_m12.c:1204
 msgid "SELECT A DESTINATION"
 msgstr "SELECT A DESTINATION"
 
-#: src/ui/menu_startup_m12.c:1205
+#: src/ui/menu_startup_m12.c:1206
 msgid "STATUS"
 msgstr "STATUS"
 
-#: src/ui/menu_startup_m12.c:1206
+#: src/ui/menu_startup_m12.c:1207
 msgid "LAUNCHER DESTINATIONS"
 msgstr "LAUNCHER DESTINATIONS"
 
-#: src/ui/menu_startup_m12.c:1207
+#: src/ui/menu_startup_m12.c:1208
 msgid "DATA DIR"
 msgstr "DATA DIR"
 
-#: src/ui/menu_startup_m12.c:1208
+#: src/ui/menu_startup_m12.c:1209
 msgid "UP/DOWN MOVE   ENTER OPEN   ESC EXIT"
 msgstr "UP/DOWN MOVE   ENTER OPEN   ESC EXIT"
 
-#: src/ui/menu_startup_m12.c:1209
+#: src/ui/menu_startup_m12.c:1210
 msgid "PERSISTED OPTIONS"
 msgstr "PERSISTED OPTIONS"
 
-#: src/ui/menu_startup_m12.c:1210 src/ui/menu_startup_m12.c:11950
-#: src/ui/menu_startup_m12.c:14173
+#: src/ui/menu_startup_m12.c:1211 src/ui/menu_startup_m12.c:12070
+#: src/ui/menu_startup_m12.c:14293
 msgid "LANGUAGE"
 msgstr "LANGUAGE"
 
-#: src/ui/menu_startup_m12.c:1211
+#: src/ui/menu_startup_m12.c:1212
 msgid "GRAPHICS MODE"
 msgstr "GRAPHICS MODE"
 
-#: src/ui/menu_startup_m12.c:1212
+#: src/ui/menu_startup_m12.c:1213
 msgid "RENDERER BACKEND"
 msgstr "RENDERER BACKEND"
 
-#: src/ui/menu_startup_m12.c:1213
+#: src/ui/menu_startup_m12.c:1214
 msgid "RENDERER BACKEND UNAVAILABLE"
 msgstr "RENDERER BACKEND UNAVAILABLE"
 
-#: src/ui/menu_startup_m12.c:1214
+#: src/ui/menu_startup_m12.c:1215
 msgid "WINDOW MODE"
 msgstr "WINDOW MODE"
 
-#: src/ui/menu_startup_m12.c:1215
+#: src/ui/menu_startup_m12.c:1216
 msgid "CHANGES SAVE IMMEDIATELY TO CONFIG"
 msgstr "CHANGES SAVE IMMEDIATELY TO CONFIG"
 
-#: src/ui/menu_startup_m12.c:1216 src/ui/menu_startup_m12.c:12283
-#: src/ui/menu_startup_m12.c:12326
+#: src/ui/menu_startup_m12.c:1217 src/ui/menu_startup_m12.c:12403
+#: src/ui/menu_startup_m12.c:12446
 msgid "LEFT/RIGHT CYCLE   ENTER ADVANCE   ESC BACK"
 msgstr "LEFT/RIGHT CYCLE   ENTER ADVANCE   ESC BACK"
 
-#: src/ui/menu_startup_m12.c:1217
+#: src/ui/menu_startup_m12.c:1218
 msgid "ENTER OR ESC RETURNS TO MENU"
 msgstr "ENTER OR ESC RETURNS TO MENU"
 
-#: src/ui/menu_startup_m12.c:1218
+#: src/ui/menu_startup_m12.c:1219
 msgid "READY TO LAUNCH"
 msgstr "READY TO LAUNCH"
 
-#: src/ui/menu_startup_m12.c:1220
+#: src/ui/menu_startup_m12.c:1221
 msgid "VALIDATOR SCAFFOLD ONLY"
 msgstr "VALIDATOR SCAFFOLD ONLY"
 
-#: src/ui/menu_startup_m12.c:1221
+#: src/ui/menu_startup_m12.c:1222
 msgid "ADD VERIFIED RETAIL HASHES"
 msgstr "ADD VERIFIED RETAIL HASHES"
 
-#: src/ui/menu_startup_m12.c:1222
+#: src/ui/menu_startup_m12.c:1223
 msgid "GAME DATA NOT FOUND"
 msgstr "GAME DATA NOT FOUND"
 
-#: src/ui/menu_startup_m12.c:1223
+#: src/ui/menu_startup_m12.c:1224
 msgid "CHECK FIRESTAFF DATA DIR"
 msgstr "CHECK FIRESTAFF DATA DIR"
 
-#: src/ui/menu_startup_m12.c:1224
+#: src/ui/menu_startup_m12.c:1225
 msgid "ORIGINAL FILES NOT FOUND"
 msgstr "EREDETI FÁJLOK NEM TALÁLHATÓK"
 
-#: src/ui/menu_startup_m12.c:1225
+#: src/ui/menu_startup_m12.c:1226
 msgid "COPY YOUR RETAIL GAME FILES INTO:"
 msgstr "MÁSOLD AZ EREDETI JÁTÉKFÁJLOKAT IDE:"
 
-#: src/ui/menu_startup_m12.c:1226
+#: src/ui/menu_startup_m12.c:1227
 msgid "ART SLOT READY"
 msgstr "ART SLOT READY"
 
-#: src/ui/menu_startup_m12.c:1227
+#: src/ui/menu_startup_m12.c:1228
 msgid "ART SLOT EMPTY"
 msgstr "ART SLOT EMPTY"
 
-#: src/ui/menu_startup_m12.c:1228
+#: src/ui/menu_startup_m12.c:1229
 msgid "DROP ART INTO SLOT"
 msgstr "DROP ART INTO SLOT"
 
-#: src/ui/menu_startup_m12.c:1229
+#: src/ui/menu_startup_m12.c:1230
 msgid "CARD ART ACTIVE"
 msgstr "CARD ART ACTIVE"
 
-#: src/ui/menu_startup_m12.c:1230
+#: src/ui/menu_startup_m12.c:1231
 msgid "CARD ART SLOT"
 msgstr "CARD ART SLOT"
 
-#: src/ui/menu_startup_m12.c:1231
+#: src/ui/menu_startup_m12.c:1232
 msgid "GAME DATA ARCHIVE NEEDS A TOOL"
 msgstr "GAME DATA ARCHIVE NEEDS A TOOL"
 
-#: src/ui/menu_startup_m12.c:1232
+#: src/ui/menu_startup_m12.c:1233
 #, c-format
 msgid "ARCHIVE: %s  INSTALL: %s"
 msgstr "ARCHIVE: %s  INSTALL: %s"
 
-#: src/ui/menu_startup_m12.c:1233
+#: src/ui/menu_startup_m12.c:1234
 msgid "INSTALL IT, THEN RESCAN GAME DATA"
 msgstr "INSTALL IT, THEN RESCAN GAME DATA"
 
-#: src/ui/menu_startup_m12.c:1234
+#: src/ui/menu_startup_m12.c:1235
 msgid "ARCHIVE SCANNING IS DISABLED"
 msgstr "ARCHIVE SCANNING IS DISABLED"
 
-#: src/ui/menu_startup_m12.c:1235
+#: src/ui/menu_startup_m12.c:1236
 #, c-format
 msgid "ARCHIVE: %s  OPTION: %s"
 msgstr "ARCHIVE: %s  OPTION: %s"
 
-#: src/ui/menu_startup_m12.c:1236
+#: src/ui/menu_startup_m12.c:1237
 msgid "RESTART WITH THE OPTION, THEN RESCAN GAME DATA"
 msgstr "RESTART WITH THE OPTION, THEN RESCAN GAME DATA"
 
-#: src/ui/menu_startup_m12.c:2184 src/ui/menu_startup_m12.c:10276
+#: src/ui/menu_startup_m12.c:2185 src/ui/menu_startup_m12.c:10396
 msgid "Dungeon Master"
 msgstr "Dungeon Master"
 
-#: src/ui/menu_startup_m12.c:2186 src/ui/menu_startup_m12.c:10276
+#: src/ui/menu_startup_m12.c:2187 src/ui/menu_startup_m12.c:10396
 msgid "Chaos Strikes Back"
 msgstr "Chaos Strikes Back"
 
-#: src/ui/menu_startup_m12.c:2189
+#: src/ui/menu_startup_m12.c:2190
 msgid "Dungeon Master II: The Legend of Skullkeep"
 msgstr "Dungeon Master II: The Legend of Skullkeep"
 
-#: src/ui/menu_startup_m12.c:2191
+#: src/ui/menu_startup_m12.c:2192
 msgid "Dungeon Master Nexus"
 msgstr "Dungeon Master Nexus"
 
-#: src/ui/menu_startup_m12.c:2193 src/ui/menu_startup_m12.c:10277
+#: src/ui/menu_startup_m12.c:2194 src/ui/menu_startup_m12.c:10397
 msgid "Theron's Quest"
 msgstr "Theron's Quest"
 
-#: src/ui/menu_startup_m12.c:2214 src/ui/menu_startup_m12.c:2995
-#: src/ui/menu_startup_m12.c:3104
+#: src/ui/menu_startup_m12.c:2215 src/ui/menu_startup_m12.c:2997
+#: src/ui/menu_startup_m12.c:3106
 msgid "STARTING"
 msgstr "INDÍTÁS"
 
-#: src/ui/menu_startup_m12.c:2216
+#: src/ui/menu_startup_m12.c:2217
 msgid "CHECKING CACHED RESUME PATHS"
 msgstr "ELLENŐRZÉS A GYORSÍTOTT FOLYTATÁSI ÚTVONALOKAT"
 
-#: src/ui/menu_startup_m12.c:2218
+#: src/ui/menu_startup_m12.c:2219
 msgid "CHECKING DIRECT LAUNCH PATH"
 msgstr "KÖZVETLEN INDÍTÁSI ÚTVONAL ELLENŐRZÉSE"
 
-#: src/ui/menu_startup_m12.c:2220
+#: src/ui/menu_startup_m12.c:2221
 msgid "CHECKING EXPLICIT FILE REQUEST"
 msgstr "KIFEJEZETT FÁJLKÉRÉS ELLENŐRZÉSE"
 
-#: src/ui/menu_startup_m12.c:2222
+#: src/ui/menu_startup_m12.c:2223
 msgid "BUILDING SEARCH ROOTS"
 msgstr "KERESÉSI GYÖKEREK ÉPÍTÉSE"
 
-#: src/ui/menu_startup_m12.c:2225 src/ui/menu_startup_m12.c:2227
-#: src/ui/menu_startup_m12.c:11112
+#: src/ui/menu_startup_m12.c:2226 src/ui/menu_startup_m12.c:2228
+#: src/ui/menu_startup_m12.c:11232
 msgid "CHECKING ORIGINAL FILE CANDIDATES"
 msgstr "AZ EREDETI IRÁNYELVEK ELLENŐRZÉSE"
 
-#: src/ui/menu_startup_m12.c:2234
+#: src/ui/menu_startup_m12.c:2235
 msgid "MATCHING GAME VERSIONS"
 msgstr "MEGFELELŐ JÁTÉKVERZIÓK"
 
-#: src/ui/menu_startup_m12.c:2236
+#: src/ui/menu_startup_m12.c:2237
 msgid "MATCHING REQUIRED FILES"
 msgstr "A SZÜKSÉGES FÁJLOK EGYEZTETÉSE"
 
-#: src/ui/menu_startup_m12.c:2238 src/ui/menu_startup_m12.c:2243
-#: src/ui/menu_startup_m12.c:2620 src/ui/menu_startup_m12.c:2735
-#: src/ui/menu_startup_m12.c:2994 src/ui/menu_startup_m12.c:3103
-#: src/ui/menu_startup_m12.c:11110 src/ui/menu_startup_m12.c:11120
-#: src/ui/menu_startup_m12.c:12274 src/ui/menu_startup_m12.c:12320
-#: src/ui/menu_startup_m12.c:15039
+#: src/ui/menu_startup_m12.c:2239 src/ui/menu_startup_m12.c:2244
+#: src/ui/menu_startup_m12.c:2622 src/ui/menu_startup_m12.c:2737
+#: src/ui/menu_startup_m12.c:2996 src/ui/menu_startup_m12.c:3105
+#: src/ui/menu_startup_m12.c:11230 src/ui/menu_startup_m12.c:11240
+#: src/ui/menu_startup_m12.c:12394 src/ui/menu_startup_m12.c:12440
+#: src/ui/menu_startup_m12.c:15159
 msgid "SCANNING GAME DATA"
 msgstr "JÁTÉKADATOK KERESÉSE"
 
-#: src/ui/menu_startup_m12.c:2240
+#: src/ui/menu_startup_m12.c:2241
 msgid "REFRESHING MEDIA METADATA"
 msgstr "MÉDIA METAADATOK FRISSÍTÉSE"
 
-#: src/ui/menu_startup_m12.c:2245
+#: src/ui/menu_startup_m12.c:2246
 msgid "SCAN COMPLETE"
 msgstr "VIZSGÁLAT BEFEJEZVE"
 
-#: src/ui/menu_startup_m12.c:2247 src/ui/menu_startup_m12.c:2904
-#: src/ui/menu_startup_m12.c:3131 src/ui/menu_startup_m12.c:14992
+#: src/ui/menu_startup_m12.c:2248 src/ui/menu_startup_m12.c:2906
+#: src/ui/menu_startup_m12.c:3133 src/ui/menu_startup_m12.c:15112
 msgid "DATA SCAN CANCELLED"
 msgstr "ADATKEZELÉS TÖRÖLVE"
 
-#: src/ui/menu_startup_m12.c:2287 src/ui/menu_startup_m12.c:3669
-#: src/ui/menu_startup_m12.c:6383 src/ui/menu_startup_m12.c:6623
+#: src/ui/menu_startup_m12.c:2288 src/ui/menu_startup_m12.c:3685
+#: src/ui/menu_startup_m12.c:6401 src/ui/menu_startup_m12.c:6641
 msgid "NOT SET"
 msgstr "NINCS BEÁLLÍTVA"
 
-#: src/ui/menu_startup_m12.c:2403
+#: src/ui/menu_startup_m12.c:2405
 msgid "COPY GAME FILES TO Documents/Firestaff/data USING A FILE MANAGER"
 msgstr "MÁSOLD A JÁTÉKFÁJLOKAT A Documents/Firestaff/data MAPPÁBA EGY FÁJLKEZELŐVEL"
 
-#: src/ui/menu_startup_m12.c:2405
+#: src/ui/menu_startup_m12.c:2407
 msgid "USE THE FILES APP TO COPY GAME FILES TO Firestaff/data IN THIS APP"
 msgstr "HASZNÁLD A FÁJLOK ALKALMAZÁST A JÁTÉKFÁJLOK MÁSOLÁSÁHOZ A Firestaff/data MAPPÁBA EBBEN AZ ALKALMAZÁSBAN"
 
-#: src/ui/menu_startup_m12.c:2407
+#: src/ui/menu_startup_m12.c:2409
 msgid "COPY ORIGINAL GAME FILES INTO THE DATA DIRECTORY"
 msgstr "MÁSOLD AZ EREDETI JÁTÉKFÁJLOKAT IDE:"
 
-#: src/ui/menu_startup_m12.c:2442
+#: src/ui/menu_startup_m12.c:2444
 msgid "NO GAME DATA FOUND"
 msgstr "NEM TALÁLHATÓ JÁTÉKADAT"
 
-#: src/ui/menu_startup_m12.c:2491 src/ui/menu_startup_m12.c:2825
+#: src/ui/menu_startup_m12.c:2493 src/ui/menu_startup_m12.c:2827
 #, c-format
 msgid "%d FOLDER REQUIRES ACCESS"
 msgstr "%d FOLDER REQUIRES ACCESS"
 
-#: src/ui/menu_startup_m12.c:2499 src/ui/menu_startup_m12.c:2832
+#: src/ui/menu_startup_m12.c:2501 src/ui/menu_startup_m12.c:2834
 msgid "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 msgstr "ALLOW ACCESS IN SYSTEM SETTINGS, THEN RESCAN"
 
-#: src/ui/menu_startup_m12.c:2529 src/ui/menu_startup_m12.c:11026
-#: src/ui/menu_startup_m12.c:11179
+#: src/ui/menu_startup_m12.c:2531 src/ui/menu_startup_m12.c:11146
+#: src/ui/menu_startup_m12.c:11299
 msgid "TITLE START AVAILABLE"
 msgstr "TITLE START AVAILABLE"
 
-#: src/ui/menu_startup_m12.c:2576
+#: src/ui/menu_startup_m12.c:2578
 msgid "DATA DIRECTORY UPDATED"
 msgstr "AZ ADATKÖNYVTÁR FRISSÍTVE"
 
-#: src/ui/menu_startup_m12.c:2577 src/ui/menu_startup_m12.c:3512
+#: src/ui/menu_startup_m12.c:2579 src/ui/menu_startup_m12.c:3528
 msgid "DATA DIRECTORY UNCHANGED"
 msgstr "ADATKÖNYV VÁLTOZTATVA"
 
-#: src/ui/menu_startup_m12.c:2734
+#: src/ui/menu_startup_m12.c:2736
 msgid "CANCELLING DATA SCAN"
 msgstr "ADATKEZELÉS TÖRLÉSE"
 
-#: src/ui/menu_startup_m12.c:2737
+#: src/ui/menu_startup_m12.c:2739
 msgid "WAITING FOR CURRENT FILE CHECK TO FINISH"
 msgstr "VÁRJA AZ AKTUÁLIS FÁJL ELLENŐRZÉSÉRE"
 
-#: src/ui/menu_startup_m12.c:2905 src/ui/menu_startup_m12.c:3134
-#: src/ui/menu_startup_m12.c:11122 src/ui/menu_startup_m12.c:14995
+#: src/ui/menu_startup_m12.c:2907 src/ui/menu_startup_m12.c:3136
+#: src/ui/menu_startup_m12.c:11242 src/ui/menu_startup_m12.c:15115
 msgid "GAME AVAILABILITY WAS NOT UPDATED"
 msgstr "A JÁTÉK ELÉRHETŐSÉGE NEM FRISSÍTVE"
 
-#: src/ui/menu_startup_m12.c:2946 src/ui/menu_startup_m12.c:3086
+#: src/ui/menu_startup_m12.c:2948 src/ui/menu_startup_m12.c:3088
 msgid "DATA DIRECTORY NOT FOUND"
 msgstr "JÁTÉKADATOK NEM TALÁLHATÓK"
 
-#: src/ui/menu_startup_m12.c:2947 src/ui/menu_startup_m12.c:3087
-#: src/ui/menu_startup_m12.c:3135 src/ui/menu_startup_m12.c:14996
+#: src/ui/menu_startup_m12.c:2949 src/ui/menu_startup_m12.c:3089
+#: src/ui/menu_startup_m12.c:3137 src/ui/menu_startup_m12.c:15116
 msgid "CHOOSE AN EXISTING FOLDER"
 msgstr "VÁLASSZON EGY MEGLÉVŐ MAPPÁT"
 
-#: src/ui/menu_startup_m12.c:3132 src/ui/menu_startup_m12.c:14993
+#: src/ui/menu_startup_m12.c:3134 src/ui/menu_startup_m12.c:15113
 msgid "DATA SCAN FAILED"
 msgstr "ADATKEZELÉS SIKERTELEN"
 
-#: src/ui/menu_startup_m12.c:3156
+#: src/ui/menu_startup_m12.c:3158
 msgid "SAVE MANIFEST EXPORTED"
 msgstr "SAVE MANIFEST EXPORTED"
 
-#: src/ui/menu_startup_m12.c:3157
+#: src/ui/menu_startup_m12.c:3159
 msgid "SAVE FILES ARE NOT COPIED"
 msgstr "A MENTÉSI FÁJLOK NEM MÁSOLÁSRA SZÁMÍTOTTAK"
 
-#: src/ui/menu_startup_m12.c:3161
+#: src/ui/menu_startup_m12.c:3163
 msgid "EXPORT FAILED"
 msgstr "EXPORT SIKERTELEN"
 
-#: src/ui/menu_startup_m12.c:3162
+#: src/ui/menu_startup_m12.c:3164
 msgid "CHECK YOUR SETTINGS FOLDER"
 msgstr "ELLENŐRIZZE A BEÁLLÍTÁSOK MAPPÁJÁT"
 
-#: src/ui/menu_startup_m12.c:3276 src/ui/menu_startup_m12.c:3415
+#: src/ui/menu_startup_m12.c:3278 src/ui/menu_startup_m12.c:3431
 msgid "DM1 PC34 SAVE EXPORTED"
 msgstr "DM1 PC34 SAVE EXPORTÁLT"
 
-#: src/ui/menu_startup_m12.c:3282 src/ui/menu_startup_m12.c:3422
+#: src/ui/menu_startup_m12.c:3284 src/ui/menu_startup_m12.c:3438
 msgid "PC34 EXPORT FAILED"
 msgstr "PC34 EXPORT SIKERTELEN"
 
-#: src/ui/menu_startup_m12.c:3283
+#: src/ui/menu_startup_m12.c:3285
 msgid "CHECK QUICK RESUME SAVE"
 msgstr "ELLENŐRIZZE A GYORS FOLYTATÁS MENTÉSÉT"
 
-#: src/ui/menu_startup_m12.c:3310 src/ui/menu_startup_m12.c:14463
+#: src/ui/menu_startup_m12.c:3312 src/ui/menu_startup_m12.c:14583
 msgid "NO SAVES FOUND"
 msgstr "NEM TALÁLHATÓ JÁTÉKADAT"
 
-#: src/ui/menu_startup_m12.c:3311
+#: src/ui/menu_startup_m12.c:3313
 msgid "SAVE A GAME FIRST"
 msgstr "ELŐSZÖR MENTESEN JÁTÉKOT"
 
-#: src/ui/menu_startup_m12.c:3423
+#: src/ui/menu_startup_m12.c:3439
 msgid "SELECT A VALID DM1 SAVE"
 msgstr "VÁLASSZON EGY ÉRVÉNYES DM1 MENTÉST"
 
-#: src/ui/menu_startup_m12.c:3450
+#: src/ui/menu_startup_m12.c:3466
 msgid "SAVE MANIFEST IMPORTED"
 msgstr "MANIFEST MENTÉSE IMPORTÁLT"
 
-#: src/ui/menu_startup_m12.c:3451
+#: src/ui/menu_startup_m12.c:3467
 msgid "QUICK RESUME PATH UPDATED"
 msgstr "GYORS FELÜLVIZSGÁLAT FRISSÍTVE"
 
-#: src/ui/menu_startup_m12.c:3456
+#: src/ui/menu_startup_m12.c:3472
 msgid "IMPORT FAILED"
 msgstr "IMPORTÁLÁS SIKERTELEN"
 
-#: src/ui/menu_startup_m12.c:3457
+#: src/ui/menu_startup_m12.c:3473
 msgid "EXPORT A SAVE MANIFEST FIRST"
 msgstr "ELŐSZÖR EXPORTÁLJA A MEGTAKARÍTÁSI NYILATKOZAT"
 
-#: src/ui/menu_startup_m12.c:3495
+#: src/ui/menu_startup_m12.c:3511
 msgid "CHOOSE GAME DATA FOLDER"
 msgstr "NEM TALÁLHATÓ JÁTÉKADAT"
 
-#: src/ui/menu_startup_m12.c:3496
+#: src/ui/menu_startup_m12.c:3512
 msgid "THE LAUNCHER WILL RESCAN AFTER SELECTION"
 msgstr "A KIVÁLASZTÁS UTÁN AZ INDÍTÓ ÚJRA LESZKEZELÉS"
 
-#: src/ui/menu_startup_m12.c:3668 src/ui/menu_startup_m12.c:6557
+#: src/ui/menu_startup_m12.c:3684 src/ui/menu_startup_m12.c:6575
 msgid "CUSTOM MUSIC"
 msgstr "EGYÉNI"
 
-#: src/ui/menu_startup_m12.c:3673 src/ui/menu_startup_m12.c:3682
-#: src/ui/menu_startup_m12.c:14698 src/ui/menu_startup_m12.c:14703
+#: src/ui/menu_startup_m12.c:3689 src/ui/menu_startup_m12.c:3698
+#: src/ui/menu_startup_m12.c:14818 src/ui/menu_startup_m12.c:14823
 msgid "CUSTOM MUSIC FOLDER UNCHANGED"
 msgstr "CUSTOM MUSIC FOLDER UNCHANGED"
 
-#: src/ui/menu_startup_m12.c:3674 src/ui/menu_startup_m12.c:3711
-#: src/ui/menu_startup_m12.c:3769
+#: src/ui/menu_startup_m12.c:3690 src/ui/menu_startup_m12.c:3727
+#: src/ui/menu_startup_m12.c:3785
 msgid "NATIVE FILE DIALOG DISABLED"
 msgstr "NATÍV FÁJL DIALÓGUS LETILTVA"
 
-#: src/ui/menu_startup_m12.c:3683 src/ui/menu_startup_m12.c:3719
-#: src/ui/menu_startup_m12.c:3777
+#: src/ui/menu_startup_m12.c:3699 src/ui/menu_startup_m12.c:3735
+#: src/ui/menu_startup_m12.c:3793
 msgid "NOT ENOUGH MEMORY"
 msgstr "NOT ENOUGH MEMORY"
 
-#: src/ui/menu_startup_m12.c:3705
+#: src/ui/menu_startup_m12.c:3721
 msgid "CHOOSE UNICODE FONT"
 msgstr "VÁLASSZON UNICODE BETŰTŰT"
 
-#: src/ui/menu_startup_m12.c:3706
+#: src/ui/menu_startup_m12.c:3722
 msgid "SELECT A BROAD TTF OR OTF FONT"
 msgstr "VÁLASSZON EGY SZÉLES TTF VAGY OTF BETŰTŰT"
 
-#: src/ui/menu_startup_m12.c:3710 src/ui/menu_startup_m12.c:3718
-#: src/ui/menu_startup_m12.c:14735
+#: src/ui/menu_startup_m12.c:3726 src/ui/menu_startup_m12.c:3734
+#: src/ui/menu_startup_m12.c:14855
 msgid "UNICODE FONT UNCHANGED"
 msgstr "A UNICODE BETŰTŰZÉS VÁLTOZTATVA"
 
-#: src/ui/menu_startup_m12.c:3763
+#: src/ui/menu_startup_m12.c:3779
 msgid "CHOOSE V2.2 ARTPACK"
 msgstr "VÁLASSZA V2.2 ARTPACK-OT"
 
-#: src/ui/menu_startup_m12.c:3764
+#: src/ui/menu_startup_m12.c:3780
 msgid "SELECT A .FSART FILE"
 msgstr "VÁLASSZ CÉLT"
 
-#: src/ui/menu_startup_m12.c:3768 src/ui/menu_startup_m12.c:3776
-#: src/ui/menu_startup_m12.c:14776
+#: src/ui/menu_startup_m12.c:3784 src/ui/menu_startup_m12.c:3792
+#: src/ui/menu_startup_m12.c:14896
 msgid "V2.2 ARTPACK UNCHANGED"
 msgstr "V2.2 ARTPACK VÁLTOZTATVA"
 
-#: src/ui/menu_startup_m12.c:6360
+#: src/ui/menu_startup_m12.c:6378
 msgid "NEEDS LOGIN"
 msgstr "BEJELENTKEZÉS SZÜKSÉGES"
 
-#: src/ui/menu_startup_m12.c:6362 src/ui/menu_startup_m12.c:12275
-#: src/ui/menu_startup_m12.c:12321
+#: src/ui/menu_startup_m12.c:6380 src/ui/menu_startup_m12.c:12395
+#: src/ui/menu_startup_m12.c:12441
 msgid "READY"
 msgstr "KÉSZ"
 
-#: src/ui/menu_startup_m12.c:6364
+#: src/ui/menu_startup_m12.c:6382
 msgid "BACKEND PENDING"
 msgstr "HÁTTÉR függőben"
 
-#: src/ui/menu_startup_m12.c:6389
+#: src/ui/menu_startup_m12.c:6407
 msgid "SET"
 msgstr "NYÚJTÁS"
 
-#: src/ui/menu_startup_m12.c:6406 src/ui/menu_startup_m12.c:6619
+#: src/ui/menu_startup_m12.c:6424 src/ui/menu_startup_m12.c:6637
 msgid "EDITING"
 msgstr "BEÁLLÍTÁSOK"
 
-#: src/ui/menu_startup_m12.c:6511
+#: src/ui/menu_startup_m12.c:6529
 msgid "SCALE"
 msgstr "SCALE"
 
-#: src/ui/menu_startup_m12.c:6512 src/ui/menu_startup_m12.c:14221
+#: src/ui/menu_startup_m12.c:6530 src/ui/menu_startup_m12.c:14341
 msgid "ASPECT RATIO"
 msgstr "ASPECT RATIO"
 
-#: src/ui/menu_startup_m12.c:6513
+#: src/ui/menu_startup_m12.c:6531
 msgid "PIXEL SNAP"
 msgstr "PIXEL SNAP"
 
-#: src/ui/menu_startup_m12.c:6514
+#: src/ui/menu_startup_m12.c:6532
 msgid "FILTER"
 msgstr "FILTER"
 
-#: src/ui/menu_startup_m12.c:6515
+#: src/ui/menu_startup_m12.c:6533
 msgid "VSYNC"
 msgstr "VSYNC"
 
-#: src/ui/menu_startup_m12.c:6516
+#: src/ui/menu_startup_m12.c:6534
 msgid "FPS OVERLAY"
 msgstr "FPS FEDÉS"
 
-#: src/ui/menu_startup_m12.c:6517
+#: src/ui/menu_startup_m12.c:6535
 msgid "VIEWPORT STYLE"
 msgstr "NÉZETI STÍLUS"
 
-#: src/ui/menu_startup_m12.c:6518
+#: src/ui/menu_startup_m12.c:6536
 msgid "INPUT MODE"
 msgstr "ABLAK MÓD"
 
-#: src/ui/menu_startup_m12.c:6520
+#: src/ui/menu_startup_m12.c:6538
 msgid "TOUCH CONTROLS"
 msgstr "IRÁNYÍTÁS"
 
-#: src/ui/menu_startup_m12.c:6521
+#: src/ui/menu_startup_m12.c:6539
 msgid "MOVEMENT MODE"
 msgstr "MOZGÁS ÜZEMMÓD"
 
-#: src/ui/menu_startup_m12.c:6522
+#: src/ui/menu_startup_m12.c:6540
 msgid "SMOOTH TURN PAN"
 msgstr "SIMA FORDULAT"
 
-#: src/ui/menu_startup_m12.c:6523
+#: src/ui/menu_startup_m12.c:6541
 msgid "DATA DIRECTORY"
 msgstr "ADATKÖNYVTÁR"
 
-#: src/ui/menu_startup_m12.c:6524
+#: src/ui/menu_startup_m12.c:6542
 msgid "ORIGINAL DATA"
 msgstr "EREDETI"
 
-#: src/ui/menu_startup_m12.c:6525
+#: src/ui/menu_startup_m12.c:6543
 msgid "DEBUG OVERLAY"
 msgstr "HIBAKERESÉS"
 
-#: src/ui/menu_startup_m12.c:6526
+#: src/ui/menu_startup_m12.c:6544
 msgid "DEVELOPER GATES"
 msgstr "FEJLESZTÉSI KAPU"
 
-#: src/ui/menu_startup_m12.c:6527
+#: src/ui/menu_startup_m12.c:6545
 msgid "MASTER VOLUME"
 msgstr "FELÚJÍTOTT"
 
-#: src/ui/menu_startup_m12.c:6528
+#: src/ui/menu_startup_m12.c:6546
 msgid "MUSIC VOLUME"
 msgstr "ZENE VOLUME"
 
-#: src/ui/menu_startup_m12.c:6529
+#: src/ui/menu_startup_m12.c:6547
 msgid "SFX VOLUME"
 msgstr "SFX VOLUME"
 
-#: src/ui/menu_startup_m12.c:6530
+#: src/ui/menu_startup_m12.c:6548
 msgid "MUTE AUDIO"
 msgstr "HANG"
 
-#: src/ui/menu_startup_m12.c:6531
+#: src/ui/menu_startup_m12.c:6549
 msgid "AUDIO DEVICE"
 msgstr "AUDIO ESZKÖZ"
 
-#: src/ui/menu_startup_m12.c:6532
+#: src/ui/menu_startup_m12.c:6550
 msgid "BRIGHTNESS"
 msgstr "FÉNYESSÉG"
 
-#: src/ui/menu_startup_m12.c:6533
+#: src/ui/menu_startup_m12.c:6551
 msgid "FONT SCALE"
 msgstr "MÉRETEZÉS"
 
-#: src/ui/menu_startup_m12.c:6534
+#: src/ui/menu_startup_m12.c:6552
 msgid "UNICODE FONT"
 msgstr "UNICODE FONT"
 
-#: src/ui/menu_startup_m12.c:6535
+#: src/ui/menu_startup_m12.c:6553
 msgid "HIGH CONTRAST"
 msgstr "NAGY KONTRASZT"
 
-#: src/ui/menu_startup_m12.c:6536
+#: src/ui/menu_startup_m12.c:6554
 msgid "COLORBLIND"
 msgstr "SZÍVAK"
 
-#: src/ui/menu_startup_m12.c:6537
+#: src/ui/menu_startup_m12.c:6555
 msgid "AUTO PAUSE"
 msgstr "AUTOMATIKUS SZÜNET"
 
-#: src/ui/menu_startup_m12.c:6538
+#: src/ui/menu_startup_m12.c:6556
 msgid "THEME"
 msgstr "TÉMA"
 
-#: src/ui/menu_startup_m12.c:6539
+#: src/ui/menu_startup_m12.c:6557
 msgid "BACKGROUND"
 msgstr "HÁTTÉR"
 
-#: src/ui/menu_startup_m12.c:6540
+#: src/ui/menu_startup_m12.c:6558
 msgid "QUICK RESUME"
 msgstr "GYORS FOLYTATÁS"
 
-#: src/ui/menu_startup_m12.c:6541
+#: src/ui/menu_startup_m12.c:6559
 msgid "V2.2 ARTPACK"
 msgstr "V2.2 ARTPACK"
 
-#: src/ui/menu_startup_m12.c:6542
+#: src/ui/menu_startup_m12.c:6560
 msgid "RETROACHIEVEMENTS"
 msgstr "VISSZAÁLLÍTÁSOK"
 
-#: src/ui/menu_startup_m12.c:6543
+#: src/ui/menu_startup_m12.c:6561
 msgid "RETROACHIEVEMENTS HARDCORE"
 msgstr "VISSZAÁLLÍTÁSOK KEMÉNY"
 
-#: src/ui/menu_startup_m12.c:6544
+#: src/ui/menu_startup_m12.c:6562
 msgid "RETROACHIEVEMENTS USER"
 msgstr "VISSZAÁLLÍTÁSOK FELHASZNÁLÓJA"
 
-#: src/ui/menu_startup_m12.c:6545
+#: src/ui/menu_startup_m12.c:6563
 msgid "RETROACHIEVEMENTS API TOKEN"
 msgstr "RETROACHIEVEMENTS API-TOKEN"
 
-#: src/ui/menu_startup_m12.c:6546
+#: src/ui/menu_startup_m12.c:6564
 msgid "RETROACHIEVEMENTS SERVER"
 msgstr "RETROACHIEVEMENTS SZERVER"
 
-#: src/ui/menu_startup_m12.c:6547 src/ui/menu_startup_m12.c:14418
+#: src/ui/menu_startup_m12.c:6565 src/ui/menu_startup_m12.c:14538
 msgid "SAVE BROWSER"
 msgstr "BÖNGÉSZŐ MENTÉSE"
 
-#: src/ui/menu_startup_m12.c:6548
+#: src/ui/menu_startup_m12.c:6566
 msgid "SESSION TIMER"
 msgstr "SESSION TIMER"
 
-#: src/ui/menu_startup_m12.c:6549
+#: src/ui/menu_startup_m12.c:6567
 msgid "MINIMAP"
 msgstr "MINIMÁLIS"
 
-#: src/ui/menu_startup_m12.c:6550
+#: src/ui/menu_startup_m12.c:6568
 msgid "AUTOMAP"
 msgstr "AUTOMATIKUS"
 
-#: src/ui/menu_startup_m12.c:6551
+#: src/ui/menu_startup_m12.c:6569
 msgid "COMBAT LOG"
 msgstr "HARCNAPLÓ"
 
-#: src/ui/menu_startup_m12.c:6552
+#: src/ui/menu_startup_m12.c:6570
 msgid "SOUNDTRACK"
 msgstr "SOUNDTRACK"
 
-#: src/ui/menu_startup_m12.c:6553
+#: src/ui/menu_startup_m12.c:6571
 msgid "AMBIENT SOUND"
 msgstr "JÁTÉKADATOK NEM TALÁLHATÓK"
 
-#: src/ui/menu_startup_m12.c:6554
+#: src/ui/menu_startup_m12.c:6572
 msgid "AMBIENT VOLUME"
 msgstr "ABIENT VOLUME"
 
-#: src/ui/menu_startup_m12.c:6555
+#: src/ui/menu_startup_m12.c:6573
 msgid "UI SCALE"
 msgstr "MÉRETEZÉS"
 
-#: src/ui/menu_startup_m12.c:6556
+#: src/ui/menu_startup_m12.c:6574
 msgid "UI FONT"
 msgstr "UI FONT"
 
-#: src/ui/menu_startup_m12.c:6558
+#: src/ui/menu_startup_m12.c:6576
 msgid "CUSTOM DUNGEONS"
 msgstr "TÖMLÖC"
 
-#: src/ui/menu_startup_m12.c:6559
+#: src/ui/menu_startup_m12.c:6577
 msgid "SCREENSHOTS"
 msgstr "KÉPERNYŐKÉPEK"
 
-#: src/ui/menu_startup_m12.c:6560
+#: src/ui/menu_startup_m12.c:6578
 msgid "ARTPACK"
 msgstr "ARTPACK"
 
-#: src/ui/menu_startup_m12.c:6561
+#: src/ui/menu_startup_m12.c:6579
 msgid "STREAMER MODE"
 msgstr "STREAMER MÓD"
 
-#: src/ui/menu_startup_m12.c:6565
+#: src/ui/menu_startup_m12.c:6583
 msgid "EXPORT DM1 PC34 SAVE"
 msgstr "EXPORT DM1 PC34 SAVE"
 
-#: src/ui/menu_startup_m12.c:6566
+#: src/ui/menu_startup_m12.c:6584
 msgid "EXPORT SAVE MANIFEST"
 msgstr "EXPORT SAVE MANIFEST"
 
-#: src/ui/menu_startup_m12.c:6567
+#: src/ui/menu_startup_m12.c:6585
 msgid "IMPORT SAVE MANIFEST"
 msgstr "IMPORTÁLÁS MENTÉSI KIJELENTÉS"
 
-#: src/ui/menu_startup_m12.c:6628
+#: src/ui/menu_startup_m12.c:6646
 msgid "OPEN..."
 msgstr "OPENGL"
 
-#: src/ui/menu_startup_m12.c:6646
+#: src/ui/menu_startup_m12.c:6664
 msgid "WRITE PC34..."
 msgstr "ÍRJ PC34-et..."
 
-#: src/ui/menu_startup_m12.c:6647
+#: src/ui/menu_startup_m12.c:6665
 msgid "WRITE..."
 msgstr "ÍRJ..."
 
-#: src/ui/menu_startup_m12.c:6648
+#: src/ui/menu_startup_m12.c:6666
 msgid "READ..."
 msgstr "OLVASSA..."
 
-#: src/ui/menu_startup_m12.c:6664
+#: src/ui/menu_startup_m12.c:6682
 msgid "GENERAL"
 msgstr "ÁLTALÁNOS"
 
-#: src/ui/menu_startup_m12.c:6670 src/ui/menu_startup_m12.c:14112
+#: src/ui/menu_startup_m12.c:6688 src/ui/menu_startup_m12.c:14232
 msgid "RENDERER"
 msgstr "RENDERER"
 
-#: src/ui/menu_startup_m12.c:6673
+#: src/ui/menu_startup_m12.c:6691
 msgid "INPUT"
 msgstr "BEMENET"
 
-#: src/ui/menu_startup_m12.c:6676
+#: src/ui/menu_startup_m12.c:6694
 msgid "DATA"
 msgstr "ADATKÖNYVTÁR"
 
-#: src/ui/menu_startup_m12.c:6679
+#: src/ui/menu_startup_m12.c:6697
 msgid "DEBUG"
 msgstr "DEBUG"
 
-#: src/ui/menu_startup_m12.c:6690
+#: src/ui/menu_startup_m12.c:6708
 msgid "APPEARANCE"
 msgstr "MEGJELENÉS"
 
-#: src/ui/menu_startup_m12.c:7228 src/ui/menu_startup_m12.c:7315
-#: src/ui/menu_startup_m12.c:12276 src/ui/menu_startup_m12.c:12322
+#: src/ui/menu_startup_m12.c:7246 src/ui/menu_startup_m12.c:7333
+#: src/ui/menu_startup_m12.c:12396 src/ui/menu_startup_m12.c:12442
 msgid "DATA FILES NOT FOUND"
 msgstr "EREDETI FÁJLOK NEM TALÁLHATÓK"
 
-#: src/ui/menu_startup_m12.c:7315
+#: src/ui/menu_startup_m12.c:7333
 msgid "ENTER FOR GAME MENU"
 msgstr "ENTER VAGY ESC VISSZA A MENÜBE"
 
-#: src/ui/menu_startup_m12.c:7316
+#: src/ui/menu_startup_m12.c:7334
 msgid "THIS GAME IS NOT SUPPORTED YET"
 msgstr "EZ A JÁTÉK MÉG NINCS TÁMOGATOTT"
 
-#: src/ui/menu_startup_m12.c:7453
+#: src/ui/menu_startup_m12.c:7472
 msgid "NO DM1 SAVES FOUND"
 msgstr "NEM TALÁLHATÓ JÁTÉKADAT"
 
-#: src/ui/menu_startup_m12.c:7454
+#: src/ui/menu_startup_m12.c:7473
 msgid "SAVE OR IMPORT DM1 FIRST"
 msgstr "ELŐSZÖR MENTSE VAGY IMPORTÁLJA a DM1-et"
 
-#: src/ui/menu_startup_m12.c:7886
+#: src/ui/menu_startup_m12.c:7926 src/ui/menu_startup_m12.c:7990
 msgid "LOADING SAVE"
 msgstr "BETÖLTÉS MENT"
 
-#: src/ui/menu_startup_m12.c:7928
+#: src/ui/menu_startup_m12.c:7966
+msgid "MINI.DAT FROM THE UTILITY DISK REQUIRED"
+msgstr "A SEGÉDLEMEZ MINI.DAT FÁJLJA SZÜKSÉGES"
+
+#: src/ui/menu_startup_m12.c:7967
+msgid "THE SAVE COULD NOT BE CONVERTED"
+msgstr "A MENTÉST NEM SIKERÜLT ÁTALAKÍTANI"
+
+#: src/ui/menu_startup_m12.c:7970
+msgid "MAIN ADVENTURE NOT STARTED"
+msgstr "A FŐ KALAND NEM INDULT EL"
+
+#: src/ui/menu_startup_m12.c:8037
 msgid "IMPORTING PARTY"
 msgstr "IMPORTÁLÓ FÉL"
 
-#: src/ui/menu_startup_m12.c:7966
+#: src/ui/menu_startup_m12.c:8078
+msgid "START THE MAIN ADVENTURE WITH THIS PARTY?"
+msgstr "INDULJON A FŐ KALAND EZZEL A CSAPATTAL?"
+
+#: src/ui/menu_startup_m12.c:8079
 msgid "IMPORT DM1 PARTY TO CSB?"
 msgstr "DM1 FÉL IMPORTÁLÁSA A CSB-RE?"
 
-#: src/ui/menu_startup_m12.c:7968
+#: src/ui/menu_startup_m12.c:8082
+msgid "ENTER STARTS / ESC CANCELS"
+msgstr "ENTER INDÍT / ESC MÉGSE"
+
+#: src/ui/menu_startup_m12.c:8083
 msgid "ENTER IMPORTS / ESC CANCELS"
 msgstr "ENTER IMPORTS / ESC TÖRLÉS"
 
-#: src/ui/menu_startup_m12.c:7980
+#: src/ui/menu_startup_m12.c:8095
 msgid "ESC SETTINGS"
 msgstr "BEÁLLÍTÁSOK"
 
-#: src/ui/menu_startup_m12.c:7984
+#: src/ui/menu_startup_m12.c:8099
 msgid "ENTER LOAD   ACTION IMPORTS TO CSB   SAVE EXPORTS PC34   ESC SETTINGS"
 msgstr "BETÖLTÉSI MŰVELET MEGADÁSA IMPORTÁLÁS CSB-RE MENTÉS EXPORTOK PC34 ESC BEÁLLÍTÁSOK"
 
-#: src/ui/menu_startup_m12.c:7986
+#: src/ui/menu_startup_m12.c:8103
+msgid "ENTER LOAD   ACTION STARTS MAIN ADVENTURE   ESC SETTINGS"
+msgstr "ENTER BETÖLTÉS   ACTION FŐ KALAND   ESC BEÁLLÍTÁSOK"
+
+#: src/ui/menu_startup_m12.c:8105
 msgid "ENTER LOAD   ESC SETTINGS"
 msgstr "ENTER VAGY ESC VISSZA A MENÜBE"
 
-#: src/ui/menu_startup_m12.c:9697
+#: src/ui/menu_startup_m12.c:9817
 msgid "SELECT TO VERIFY ORIGINAL DATA"
 msgstr "EREDETI"
 
-#: src/ui/menu_startup_m12.c:9708
+#: src/ui/menu_startup_m12.c:9828
 msgid "MISSING OR MISMATCHED"
 msgstr "HIÁNYZIK VAGY NEM EGYEZIK"
 
-#: src/ui/menu_startup_m12.c:10269
+#: src/ui/menu_startup_m12.c:10389
 msgid "Start or continue a game"
 msgstr "Játék indítása vagy folytatása"
 
-#: src/ui/menu_startup_m12.c:10270
+#: src/ui/menu_startup_m12.c:10390
 msgid "Display, video, audio and controls"
 msgstr "Kijelző, videó, hang és irányítás"
 
-#: src/ui/menu_startup_m12.c:10271
+#: src/ui/menu_startup_m12.c:10391
 msgid "Museum, bestiary, spell reference and more"
 msgstr "Múzeum, szörnytár, varázslat-referencia és több"
 
-#: src/ui/menu_startup_m12.c:10272
+#: src/ui/menu_startup_m12.c:10392
 msgid "Exit Firestaff"
 msgstr "Kilépés a Firestaffból"
 
-#: src/ui/menu_startup_m12.c:10277
+#: src/ui/menu_startup_m12.c:10397
 msgid "DM Nexus"
 msgstr "DM Nexus"
 
-#: src/ui/menu_startup_m12.c:10277
+#: src/ui/menu_startup_m12.c:10397
 msgid "Dungeon Master II"
 msgstr "Dungeon Master II"
 
-#: src/ui/menu_startup_m12.c:10286
+#: src/ui/menu_startup_m12.c:10406
 msgid "V1 / V2.0 / V2.1 / V2.2"
 msgstr "V1 / V2.0 / V2.1 / V2.2"
 
-#: src/ui/menu_startup_m12.c:10287 src/ui/menu_startup_m12.c:10288
+#: src/ui/menu_startup_m12.c:10407 src/ui/menu_startup_m12.c:10408
 msgid "V1 / V2"
 msgstr "V1 / V2"
 
-#: src/ui/menu_startup_m12.c:10289
+#: src/ui/menu_startup_m12.c:10409
 msgid "V1 / SATURN CAPTURE GATED"
 msgstr "V1 / SATURN RÖGZÍTÉS KORLÁTOZVA"
 
-#: src/ui/menu_startup_m12.c:10290
+#: src/ui/menu_startup_m12.c:10410
 msgid "V1 Only (Phase 1)"
 msgstr "Csak V1 (1. fázis)"
 
-#: src/ui/menu_startup_m12.c:10293 src/ui/menu_startup_m12.c:10294
-#: src/ui/menu_startup_m12.c:10295 src/ui/menu_startup_m12.c:10296
-#: src/ui/menu_startup_m12.c:10297
+#: src/ui/menu_startup_m12.c:10413 src/ui/menu_startup_m12.c:10414
+#: src/ui/menu_startup_m12.c:10415 src/ui/menu_startup_m12.c:10416
+#: src/ui/menu_startup_m12.c:10417
 msgid "No data files"
 msgstr "Nincsenek adatfájlok"
 
-#: src/ui/menu_startup_m12.c:11027
+#: src/ui/menu_startup_m12.c:11147
 msgid "MENU AND CAPTURE PROOFS NOT READY"
 msgstr "MENU AND CAPTURE PROOFS NOT READY"
 
-#: src/ui/menu_startup_m12.c:11028
+#: src/ui/menu_startup_m12.c:11148
 msgid "TITLE START"
 msgstr "TITLE START"
 
-#: src/ui/menu_startup_m12.c:11029
+#: src/ui/menu_startup_m12.c:11149
 msgid "VERIFIED SOURCE DATA"
 msgstr "VERIFIED SOURCE DATA"
 
-#: src/ui/menu_startup_m12.c:11183
+#: src/ui/menu_startup_m12.c:11303
 msgid "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 msgstr "VERIFIED TITLE START; MENU AND CAPTURE STILL GATED"
 
-#: src/ui/menu_startup_m12.c:11237
+#: src/ui/menu_startup_m12.c:11357
 msgid "New Game (Original)"
 msgstr "Új játék (eredeti)"
 
-#: src/ui/menu_startup_m12.c:11238
+#: src/ui/menu_startup_m12.c:11358
 msgid "New Game (Original + Filters)"
 msgstr "Új játék (eredeti + szűrők)"
 
-#: src/ui/menu_startup_m12.c:11239
+#: src/ui/menu_startup_m12.c:11359
 msgid "New Game (Original 10x Upscale)"
 msgstr "Új játék (eredeti 10x felskálázás)"
 
-#: src/ui/menu_startup_m12.c:11240
+#: src/ui/menu_startup_m12.c:11360
 msgid "Continue Saved Game"
 msgstr "Mentett játék folytatása"
 
-#: src/ui/menu_startup_m12.c:11241
+#: src/ui/menu_startup_m12.c:11361
 msgid "New Game (Modern Graphics)"
 msgstr "Új játék (modern grafika)"
 
-#: src/ui/menu_startup_m12.c:11249
+#: src/ui/menu_startup_m12.c:11369
 msgid "Museum of Lore"
 msgstr "Tudástár Múzeum"
 
-#: src/ui/menu_startup_m12.c:11250
+#: src/ui/menu_startup_m12.c:11370
 msgid "Manual / Docs"
 msgstr "Kézikönyv / dokumentáció"
 
-#: src/ui/menu_startup_m12.c:11251
+#: src/ui/menu_startup_m12.c:11371
 msgid "Bestiary"
 msgstr "Szörnytár"
 
-#: src/ui/menu_startup_m12.c:11252
+#: src/ui/menu_startup_m12.c:11372
 msgid "Spell Reference"
 msgstr "Varázslat-referencia"
 
-#: src/ui/menu_startup_m12.c:11253
+#: src/ui/menu_startup_m12.c:11373
 msgid "Map Viewer"
 msgstr "Térképnéző"
 
-#: src/ui/menu_startup_m12.c:11254
+#: src/ui/menu_startup_m12.c:11374
 msgid "Item Encyclopedia"
 msgstr "Tárgyenciklopédia"
 
-#: src/ui/menu_startup_m12.c:11255
+#: src/ui/menu_startup_m12.c:11375
 msgid "Changelog"
 msgstr "Változásnapló"
 
-#: src/ui/menu_startup_m12.c:11256
+#: src/ui/menu_startup_m12.c:11376
 msgid "Screenshot Gallery"
 msgstr "Képernyőkép-galéria"
 
-#: src/ui/menu_startup_m12.c:11285
+#: src/ui/menu_startup_m12.c:11405
 msgid "NO DATA SOURCE YET"
 msgstr "NINCS FORRÁS"
 
-#: src/ui/menu_startup_m12.c:11358
+#: src/ui/menu_startup_m12.c:11478
 msgid "Up/Down Navigate  |  Enter Select"
 msgstr "Fel/Le navigálás  |  Enter kiválasztás"
 
-#: src/ui/menu_startup_m12.c:11382
+#: src/ui/menu_startup_m12.c:11502
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Select"
 msgstr "Escape vissza  |  Fel/Le navigálás  |  Enter kiválasztás"
 
-#: src/ui/menu_startup_m12.c:11411
+#: src/ui/menu_startup_m12.c:11531
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Start"
 msgstr "Escape vissza  |  Fel/Le navigálás  |  Enter indítás"
 
-#: src/ui/menu_startup_m12.c:11435
+#: src/ui/menu_startup_m12.c:11555
 msgid "Escape Back  |  Up/Down Navigate  |  Enter Open"
 msgstr "Escape vissza  |  Fel/Le navigálás  |  Enter megnyitás"
 
-#: src/ui/menu_startup_m12.c:11579
+#: src/ui/menu_startup_m12.c:11699
 msgid "< > Switch tab   Up/Down Navigate   Enter Change"
 msgstr "< > lapváltás   Fel/Le navigálás   Enter módosítás"
 
-#: src/ui/menu_startup_m12.c:12238 src/ui/menu_startup_render_modern_m12.c:2450
+#: src/ui/menu_startup_m12.c:12358 src/ui/menu_startup_render_modern_m12.c:2450
 msgid "NO SUPPORTED NATIVE PLATFORM"
 msgstr "NINCS TÁMOGATOTT NATI PLATFORM"
 
-#: src/ui/menu_startup_m12.c:12239
+#: src/ui/menu_startup_m12.c:12359
 msgid "ESC BACK"
 msgstr "ESC BACK"
 
-#: src/ui/menu_startup_m12.c:12262 src/ui/menu_startup_m12.c:14098
+#: src/ui/menu_startup_m12.c:12382 src/ui/menu_startup_m12.c:14218
 msgid "V2.1 UPSCALED"
 msgstr "V2.1 UPSCALED"
 
-#: src/ui/menu_startup_m12.c:14085
+#: src/ui/menu_startup_m12.c:14205
 msgid "GAME OPTIONS"
 msgstr "JÁTÉKBEÁLLÍTÁSOK"
 
-#: src/ui/menu_startup_m12.c:14126
+#: src/ui/menu_startup_m12.c:14246
 msgid "ARCHITECTURE"
 msgstr "ARCHÍVUM ÁLLAPOTA"
 
-#: src/ui/menu_startup_m12.c:14139
+#: src/ui/menu_startup_m12.c:14259
 msgid "VERSION"
 msgstr "VERZIÓ"
 
-#: src/ui/menu_startup_m12.c:14160
+#: src/ui/menu_startup_m12.c:14280
 msgid "PATCH"
 msgstr "PATCH"
 
-#: src/ui/menu_startup_m12.c:14186
+#: src/ui/menu_startup_m12.c:14306
 msgid "CHEATS"
 msgstr "CHEATS"
 
-#: src/ui/menu_startup_m12.c:14199
+#: src/ui/menu_startup_m12.c:14319
 msgid "SPEED"
 msgstr "SPEED"
 
-#: src/ui/menu_startup_m12.c:14211
+#: src/ui/menu_startup_m12.c:14331
 msgid "ENABLE CHEATS TO UNLOCK SPEED / HOTKEYS"
 msgstr "KAPCSOLD BE A CSALÁSOKAT A SEBESSÉG / GYORSBILLENTYŰK FELOLDÁSÁHOZ"
 
-#: src/ui/menu_startup_m12.c:14233
+#: src/ui/menu_startup_m12.c:14353
 msgid "LOCKED BY V1 ORIGINAL MODE"
 msgstr "ZÁROLVA A V1 EREDETI MÓD ÁLTAL"
 
-#: src/ui/menu_startup_m12.c:14243
+#: src/ui/menu_startup_m12.c:14363
 msgid "RESOLUTION"
 msgstr "RESOLUTION"
 
-#: src/ui/menu_startup_m12.c:14258
+#: src/ui/menu_startup_m12.c:14378
 msgid "LOCKED BY V2.0 FILTERED MODE"
 msgstr "ZÁROLVA A V1 EREDETI MÓD ÁLTAL"
 
-#: src/ui/menu_startup_m12.c:14279
+#: src/ui/menu_startup_m12.c:14399
 msgid "> DATA FILES NOT FOUND"
 msgstr "EREDETI FÁJLOK NEM TALÁLHATÓK"
 
-#: src/ui/menu_startup_m12.c:14281
+#: src/ui/menu_startup_m12.c:14401
 msgid "> RENDERER UNAVAILABLE"
 msgstr "MEGJELENÍTŐ HÁTTÉR NEM ÉRHETŐ EL"
 
-#: src/ui/menu_startup_m12.c:14282
+#: src/ui/menu_startup_m12.c:14402
 msgid "> LAUNCH"
 msgstr "> INDÍTÁS"
 
-#: src/ui/menu_startup_m12.c:14295
+#: src/ui/menu_startup_m12.c:14415
 msgid "ESC: BACK  ARROWS: NAVIGATE  ENTER: SELECT"
 msgstr "ESC: VISSZA  NYILAK: NAVIGÁLÁS  ENTER: KIVÁLASZTÁS"
 
-#: src/ui/menu_startup_m12.c:14693
+#: src/ui/menu_startup_m12.c:14813
 msgid "CUSTOM MUSIC FOLDER SELECTED"
 msgstr "CUSTOM MUSIC FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14699
+#: src/ui/menu_startup_m12.c:14819
 msgid "NO FOLDER SELECTED"
 msgstr "NO FOLDER SELECTED"
 
-#: src/ui/menu_startup_m12.c:14704
+#: src/ui/menu_startup_m12.c:14824
 msgid "FOLDER MISSING OR PATH TOO LONG"
 msgstr "FOLDER MISSING OR PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14729
+#: src/ui/menu_startup_m12.c:14849
 msgid "UNICODE FONT SELECTED"
 msgstr "UNICODE BETŰTŰV KIVÁLASZTVA"
 
-#: src/ui/menu_startup_m12.c:14737 src/ui/menu_startup_m12.c:14778
+#: src/ui/menu_startup_m12.c:14857 src/ui/menu_startup_m12.c:14898
 msgid "NO FILE SELECTED"
 msgstr "NINCS FÁJL KIVÁLASZTVA"
 
-#: src/ui/menu_startup_m12.c:14738 src/ui/menu_startup_m12.c:14779
+#: src/ui/menu_startup_m12.c:14858 src/ui/menu_startup_m12.c:14899
 msgid "FILE PATH TOO LONG"
 msgstr "FILE PATH TOO LONG"
 
-#: src/ui/menu_startup_m12.c:14763
+#: src/ui/menu_startup_m12.c:14883
 msgid "V2.2 ARTPACK SELECTED"
 msgstr "V2.2 ARTPACK KIVÁLASZTOTT"
 
-#: src/ui/menu_startup_m12.c:14769
+#: src/ui/menu_startup_m12.c:14889
 msgid "V2.2 ARTPACK REJECTED"
 msgstr "V2.2 ARTPACK ELutasítva"
 

@@ -10850,10 +10850,12 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     csb_v22_golem_index_viewport_gl_original_${_edition}
                     PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
                 # These two inspect the indexed Golem and the source-fitted
-                # meshes, which remain when the jointed bodies are missing.
+                # meshes, which remain when the jointed bodies are missing,
+                # in the grey source materials.
                 set_tests_properties(csb_v22_modern_gl_original_${_edition}
                     csb_v22_golem_index_viewport_gl_original_${_edition}
-                    PROPERTIES ENVIRONMENT "FIRESTAFF_CREATURE_SKINS=")
+                    PROPERTIES ENVIRONMENT
+                    "FIRESTAFF_CREATURE_SKINS=;FIRESTAFF_CSB_MODERN_STONE=0")
             endforeach()
             add_executable(test_csb_v22_gl_sculpt tests/test_csb_v22_gl_sculpt.c)
             target_link_libraries(test_csb_v22_gl_sculpt PRIVATE firestaff_csb_v22_gpu)
