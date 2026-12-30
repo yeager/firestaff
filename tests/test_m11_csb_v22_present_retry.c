@@ -39,7 +39,7 @@ int M11_CsbModernDrawHud(const uint8_t *indexed, const uint8_t palette[256][3],
     return 0;
 }
 
-static int attempts, allow_open, presents, last_scale, presented_width;
+static int attempts, allow_open, presents, last_scale, presented_width, viewport_red;
 
 /* Mock the SDL host and GPU owner to exercise presentation transitions.
  * The original-media GL probe independently checks the real shared texture. */
@@ -124,6 +124,21 @@ int M11_Render_CopyIndexedPaletteRgb6(uint8_t out[256][3])
     return 1;
 }
 
+/* The pictures of each edition have their own tests. */
+static int scene_ready = 1;
+int csb_v22_scene_source_prepare(CSB_V1_BootProfile *p) { (void)p; return scene_ready; }
+const uint8_t *csb_v22_scene_graphics(const CSB_V1_BootProfile *p, size_t *size)
+{ if (size) *size = 0; return p->fmtowns_graphics_bytes; }
+/* Each bank of sixteen colors has its number as red. */
+int M11_Render_CopyIndexedPaletteRgb8(uint8_t out[256][3])
+{
+    for (int i = 0; i < 256; ++i) {
+        out[i][0] = (uint8_t)(i / 16 * 4);
+        out[i][1] = out[i][2] = 0;
+    }
+    return 1;
+}
+
 void M11_Render_SetV2PresentationActive(int active) { (void)active; }
 void M11_Render_SetModernPresentationActive(int active) { (void)active; }
 
@@ -150,7 +165,8 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
 {
     (void)enabled; (void)discontinuity; (void)suppress;
     last_scale = scale;
-    (void)profile; (void)runtime; (void)page_palette; (void)viewport_palette;
+    (void)profile; (void)runtime; (void)page_palette;
+    viewport_red = viewport_palette[0][0];
     (void)page; (void)page_size; (void)stride; (void)rgba;
     (void)rgba_size; (void)rgba_stride; (void)quads;
     ++attempts;
@@ -298,6 +314,26 @@ int main(void)
           hdr_reads == 2 && hdr_session_headroom == 0.0f &&
           presents == before_sdr + 1 && attempts == before_draw + 2);
     hdr_headroom = 0.0f;
+    M11_CsbV22Present_Close();
+    /* The Atari ST and Amiga take the bank under the middle of the view,
+     * and their start pages stay as they are. */
+    memset(page, 0x30, sizeof(page));
+    view->csbFmtownsDungeonPalettesValid = 0;
+    CHECK(!M11_CsbV22Present_Draw(view, page));
+    profile->variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    CHECK(M11_CsbV22Present_Draw(view, page) && viewport_red == 3);
+    view->csbAmigaAppbSelectionActive = 1;
+    CHECK(!M11_CsbV22Present_Draw(view, page));
+    view->csbAmigaAppbSelectionActive = 0;
+    profile->variant_id = CSB_V1_VARIANT_ST21_EN;
+    CHECK(!M11_CsbV22Present_Draw(view, page));
+    view->csbAtariStRuntimeHandoffComplete = 1;
+    CHECK(M11_CsbV22Present_Draw(view, page));
+    scene_ready = 0;
+    CHECK(!M11_CsbV22Present_Draw(view, page));
+    scene_ready = 1;
+    profile->variant_id = CSB_V1_VARIANT_REFERENCE_I34_EN;
+    CHECK(!M11_CsbV22Present_Draw(view, page));
     M11_CsbV22Present_Close();
     free(profile);
     free(view);

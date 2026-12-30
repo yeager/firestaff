@@ -39,12 +39,27 @@ int main(void)
     static M12_AssetStatus status;
     versions[0].versionId = "fmtowns-en";
     versions[1].versionId = "fmtowns-ja";
-    versions[2].versionId = "atari-st";
+    versions[2].versionId = "st20-21-en";
     versions[0].matched = versions[1].matched = versions[2].matched = 1;
     CHECK(csb_f31_3d_launch_available(&status, 1, M12_ARCH_FM_TOWNS));
     CHECK(csb_f31_3d_launch_available(&status, 2, M12_ARCH_AUTO));
-    CHECK(!csb_f31_3d_launch_available(&status, 2, M12_ARCH_ATARI_ST));
+    CHECK(csb_f31_3d_launch_available(&status, 2, M12_ARCH_ATARI_ST));
+    /* The gate names each edition whose pictures the 3D view can bind. */
+    {
+        static const char *const bound[] = {"amiga31-en", "amiga31-multi", "amiga35-en",
+            "amiga35-multi", "st20-21-hd-en"};
+        static const char *const unbound[] = {"atari-st", "pc34-reference", ""};
+        for (size_t i = 0; i < sizeof(bound) / sizeof(bound[0]); ++i) {
+            versions[2].versionId = bound[i];
+            CHECK(csb_f31_3d_launch_available(&status, 2, M12_ARCH_ATARI_ST));
+        }
+        for (size_t i = 0; i < sizeof(unbound) / sizeof(unbound[0]); ++i) {
+            versions[2].versionId = unbound[i];
+            CHECK(!csb_f31_3d_launch_available(&status, 2, M12_ARCH_ATARI_ST));
+        }
+    }
     CHECK(csb_f31_3d_launch_available(&status, 2, M12_ARCH_FM_TOWNS));
+    versions[2].versionId = "atari-st";
     versions[0].matched = versions[1].matched = 0;
     CHECK(!csb_f31_3d_launch_available(&status, 1, M12_ARCH_FM_TOWNS));
     CHECK(!csb_f31_3d_launch_available(NULL, 0, M12_ARCH_AUTO));

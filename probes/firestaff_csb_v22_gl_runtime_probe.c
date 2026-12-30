@@ -5145,7 +5145,8 @@ int main(int argc, char **argv)
         if (composed && bridged) {
             uint64_t bridge_open_start = SDL_GetPerformanceCounter();
             int saved_variant = profile->variant_id;
-            profile->variant_id = CSB_V1_VARIANT_ST20_EN;
+            /* Every known edition has a scene now, so refuse an unknown one. */
+            profile->variant_id = CSB_V1_VARIANT_UNKNOWN;
             composed = !csb_v22_gl_frame_bridge_open(
                 &bridge, 2, profile, initial_palette) &&
                 !bridge.session.state && !bridge.viewport_rgba &&

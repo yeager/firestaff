@@ -10280,6 +10280,20 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|Windows)$")
             firestaff_csb_v22_gpu firestaff_zip_extract)
         endif()
         if(BUILD_TESTING)
+            # Synthetic pictures, and one tiny context for the entry points.
+            add_executable(test_csb_v22_scene_source tests/test_csb_v22_scene_source.c)
+            target_link_libraries(test_csb_v22_scene_source PRIVATE firestaff_csb_v2)
+            add_test(NAME csb_v22_scene_source COMMAND test_csb_v22_scene_source)
+            add_executable(test_csb_v22_gl_api tests/test_csb_v22_gl_api.c)
+            target_link_libraries(test_csb_v22_gl_api PRIVATE firestaff_csb_v22_gpu)
+            # The software OpenGL of hosted macOS runners takes minutes to
+            # start each process, so the test is built there but not run.
+            if(NOT APPLE)
+                add_test(NAME csb_v22_gl_api COMMAND test_csb_v22_gl_api)
+                set_tests_properties(csb_v22_gl_api PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endif()
+        endif()
+        if(BUILD_TESTING AND _csb_v22_gl_tests)
             add_executable(test_csb_v22_corbum tests/test_csb_v22_corbum.c)
             target_link_libraries(test_csb_v22_corbum PRIVATE firestaff_csb_v22_gpu)
             add_test(NAME csb_v22_corbum COMMAND test_csb_v22_corbum)
@@ -11146,7 +11160,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|Windows)$")
         target_link_libraries(csb_modern_dungeon_capture PRIVATE
             firestaff_m11 firestaff_csb_v22_gpu)
         # Live wide opt-in and source-framed fallback with original media.
-        if(BUILD_TESTING)
+        if(BUILD_TESTING AND _csb_v22_gl_tests)
             add_executable(test_m11_csb_v22_wide_original
                 tests/test_m11_csb_v22_wide_original.c src/csb/csb_v1_boot.c)
             target_include_directories(test_m11_csb_v22_wide_original PRIVATE
@@ -11160,6 +11174,32 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin|Windows)$")
                 set_tests_properties(m11_csb_v22_wide_original_${_edition} PROPERTIES
                     ENVIRONMENT "FIRESTAFF_CSB_WIDE_MODERN=1;SDL_VIDEODRIVER=offscreen"
                     SKIP_RETURN_CODE 77 TIMEOUT 120)
+            endforeach()
+        endif()
+        if(BUILD_TESTING AND _csb_v22_gl_tests)
+            add_executable(test_m11_csb_v22_editions_real
+                tests/test_m11_csb_v22_editions_real.c)
+            target_include_directories(test_m11_csb_v22_editions_real PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/include)
+            target_link_libraries(test_m11_csb_v22_editions_real PRIVATE firestaff_m11)
+            # The game starts from the original files and shows the 3D view.
+            # The software renderer stands in for Direct3D and Metal, which
+            # share no OpenGL context with the scene.
+            set(_csb_st_media "Chaos Strikes Back.stx")
+            set(_csb_amiga33_media
+                "Chaos Strikes Back for Amiga version 3.3 English, French, German.zip")
+            set(_csb_amiga31_media "Chaos Strikes Back (FTL).zip")
+            foreach(_edition IN ITEMS st amiga33 amiga31)
+                foreach(_shape IN ITEMS 1280x360 1024x768)
+                    string(REPLACE "x" ";" _size "${_shape}")
+                    add_test(NAME m11_csb_v22_editions_${_edition}_${_shape}
+                        COMMAND test_m11_csb_v22_editions_real
+                        "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/${_csb_${_edition}_media}"
+                        "${_edition}" ${_size} software)
+                    set_tests_properties(m11_csb_v22_editions_${_edition}_${_shape} PROPERTIES
+                        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-editions"
+                        SKIP_RETURN_CODE 77 TIMEOUT 120 LABELS "csb;real_data;m11")
+                endforeach()
             endforeach()
         endif()
         if(BUILD_TESTING AND _csb_v22_gl_tests)
@@ -85018,7 +85058,8 @@ if(BUILD_TESTING)
     add_test(NAME csb_f31_3d_launch_gate COMMAND test_csb_f31_3d_launch_gate)
 endif()
 
-if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu)
+# The test uses setenv, which Windows lacks.
+if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu AND NOT WIN32)
     add_executable(test_m11_csb_v22_present_retry
         tests/test_m11_csb_v22_present_retry.c src/engine/m11_csb_v22_present.c
         src/engine/m11_csb_modern_cursor.c src/engine/dm1_modern_soft_pixels.c)
