@@ -6,8 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef DM1_ITEM_RENDER_GL
-#include "dm1_modern_gl.h"
-#include <SDL3/SDL.h>
+#include "dm1_modern_gl_test_host.h"
 #endif
 enum { W=448,H=272,N=W*H };
 #ifdef DM1_ITEM_MAIL_TEST
@@ -509,16 +508,7 @@ int main(void)
 {
  unsigned full,clipped,wall,fallback,smooth;
 #ifdef DM1_ITEM_RENDER_GL
- SDL_Window *window;SDL_GLContext context;
- if(!SDL_Init(SDL_INIT_VIDEO)){
-  SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
-  if(!SDL_Init(SDL_INIT_VIDEO))return 77;
- }
- if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
-    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
-    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))return 77;
- window=SDL_CreateWindow("Item mesh test",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
- if(!window||!(context=SDL_GL_CreateContext(window))||!dm1_modern_gl_create(&gl,W,H))return 77;
+ if(!dm1_modern_gl_test_open(&gl,"Item mesh test",W,H))return 77;
 #endif
 #if defined(DM1_ITEM_RED_POTION_TEST)
  {
@@ -1057,8 +1047,7 @@ int main(void)
     clipped>=full||!render(2,&wall)||wall||!render(3,&fallback)||
     !render(4,&smooth)||smooth!=full)return 1;
 #ifdef DM1_ITEM_RENDER_GL
- dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
- SDL_DestroyWindow(window);SDL_Quit();
+ dm1_modern_gl_test_close(&gl);
 #endif
  printf("Item mesh coverage %u, source-occluded %u\n",full,clipped);
  return 0;

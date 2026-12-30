@@ -16,6 +16,15 @@ pushes to `main` and on pull requests.
   on Ubuntu, macOS and Windows;
 - deterministic world-hash comparison across the build platforms.
 
+The macOS CPU/GL comparisons of Modern DM1 items and creatures run in their own
+job, `modern-gl-macos`, beside the macOS build. Apple's software OpenGL took
+773 s for the two frames of the scroll test, nearly all of it once per process,
+so `dm1_modern_item_batch_gl` runs the 19 item tests on one renderer. Each item
+also keeps its own `dm1_modern_*_render_gl` test for local use. To run chosen
+items from the batch, name them:
+`build/test_dm1_modern_item_batch_gl coin robe`. The Ubuntu job builds no
+Modern OpenGL tests, so the hosted OpenGL evidence comes from macOS only.
+
 On macOS, the local CTest inventory also includes
 `dm1_macos_real_data_boot`. It runs the production DM1 M11 boot probe against
 the authenticated corpus under `FIRESTAFF_DM1_MAC_DATA`, `FIRESTAFF_DATA`, or

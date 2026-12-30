@@ -1,5 +1,21 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-30 — One renderer for the macOS item comparisons
+
+The macOS CI job took 115 to 179 minutes, most of it in 19 item tests of 716 to
+1,026 s each. Two-frame tests cost about as much as tests with many frames, so
+the time was start-up in Apple's software OpenGL, repeated by every process.
+`dm1_modern_item_batch_gl` runs the same 19 sources, frames and checks on one
+renderer, as the game does. CI runs it and the creature comparison in a new
+`modern-gl-macos` job beside the build, which fails if either test is skipped.
+No check was removed. What the batch no longer covers is creating and
+destroying a renderer once per item; the creature, contact shadow and smoke
+tests still create their own.
+
+On Linux with Mesa's software OpenGL the batch passes in 24 s with the same
+output as the 19 separate tests, and a fault injected for one coin type fails
+only the coin test. The macOS time is not measured yet.
+
 ## 2026-12-29 — Ambient sound playback
 
 AMBIENT SOUND and AMBIENT VOLUME now control a looping SDL3 stream. The layer

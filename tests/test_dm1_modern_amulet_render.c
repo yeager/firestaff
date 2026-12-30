@@ -9,8 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef DM1_AMULET_RENDER_GL
-#include "dm1_modern_gl.h"
-#include <SDL3/SDL.h>
+#include "dm1_modern_gl_test_host.h"
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[448*272];
 #endif
@@ -106,18 +105,7 @@ int main(void)
  }
  if(slots!=3)return 3;
 #ifdef DM1_AMULET_RENDER_GL
- SDL_Window *window;SDL_GLContext context;
- if(!SDL_Init(SDL_INIT_VIDEO)){
-  SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
-  if(!SDL_Init(SDL_INIT_VIDEO))return 77;
- }
- if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
-    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
-    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))
-  return 77;
- window=SDL_CreateWindow("Amulet mesh test",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
- if(!window||!(context=SDL_GL_CreateContext(window))||
-    !dm1_modern_gl_create(&gl,W,H))return 77;
+ if(!dm1_modern_gl_test_open(&gl,"Amulet mesh test",W,H))return 77;
 #endif
  for(int mirror=0;mirror<2;mirror++){
   unsigned full=render(mirror,0,0,2),clip=render(mirror,1,0,2);
@@ -139,8 +127,7 @@ int main(void)
  if(!projected_footprint())return 9;
  if(render(0,0,1,2)<20)return 10;
 #ifdef DM1_AMULET_RENDER_GL
- dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
- SDL_DestroyWindow(window);SDL_Quit();
+ dm1_modern_gl_test_close(&gl);
 #endif
  puts("PASS DM1 G514 amulet, mirrored and clipped");
  return 0;

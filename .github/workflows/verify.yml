@@ -185,9 +185,8 @@ jobs:
     # Ubuntu and macOS compile every CMake target. Windows compiles the
     # shipping executable and portable probes, then runs them, so a stalled
     # MSYS2 test-target fan-out cannot mask the Windows product result.
-    # macOS renders the Modern tests in software: 115 to 179 minutes in all,
-    # and up to 1026 s for one item, depending on the hosted runner.
-    timeout-minutes: 300
+    # The slow macOS software OpenGL comparisons are in modern-gl-macos.
+    timeout-minutes: 90
     defaults:
       run:
         shell: ${{ matrix.shell }}
@@ -568,18 +567,14 @@ jobs:
         if: matrix.full_ctest
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
-          --timeout 60 -R '^(dm1_modern_creature_(mesh|catalog|render|render_gl|motion|bindings)|dm1_modern_(skinning|rig|model_quality|model_quality_unit|object_quality|object_quality_unit))$'
+          --timeout 60 -R '^(dm1_modern_creature_(mesh|catalog|render|motion|bindings)|dm1_modern_(skinning|rig|model_quality|model_quality_unit|object_quality|object_quality_unit))$'
 
       - name: Run Modern DM1 materials and item coverage
         if: matrix.full_ctest
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
           --parallel ${{ matrix.modern_test_parallel }} --timeout 1800
-          -R '^(dm1_v22_real_art_runtime_gate_pc34|m11_dm1_modern_progressive_real|dm1_modern_gl_smoke|dm1_modern_scene_default|dm1_modern_item_source|dm1_modern_boots|dm1_modern_contact_shadows|dm1_modern_(amulet|boulder|box|coin|compass|cuirass|greaves|halter|helmet|jerkin|jeweled_crown|key|mail|rabbit_foot|robe|rope|scroll|shield|waterskin)_render(_gl)?)$'
-
-      - name: Show where Modern OpenGL tests spend their time
-        if: matrix.full_ctest && !cancelled()
-        run: grep -a "GL timing" build/Testing/Temporary/LastTest.log || true
+          -R '^(dm1_v22_real_art_runtime_gate_pc34|m11_dm1_modern_progressive_real|dm1_modern_gl_smoke|dm1_modern_scene_default|dm1_modern_item_source|dm1_modern_boots|dm1_modern_contact_shadows|dm1_modern_(amulet|boulder|box|coin|compass|cuirass|greaves|halter|helmet|jerkin|jeweled_crown|key|mail|rabbit_foot|robe|rope|scroll|shield|waterskin)_render)$'
 
       - name: Run Modern DM1 atmosphere, focus and HDR checks
         if: matrix.full_ctest
@@ -668,6 +663,63 @@ jobs:
             exit 1
           fi
           echo "Audio probe: PASS ($PASSED/$TOTAL)"
+
+  # CPU/GL comparisons of every Modern DM1 item and creature. Apple's software
+  # OpenGL needs 12 minutes or more before a process has drawn its first item,
+  # so the items share one process, next to the creature poses. The job runs
+  # beside cmake-build and builds only these two programs.
+  modern-gl-macos:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install SDL3
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_REQUIRE_TAP_TRUST: '1'
+        run: |
+          for formula in sdl3 sdl3_ttf ninja ccache; do
+            brew list --formula "$formula" >/dev/null 2>&1 || brew install "$formula"
+          done
+
+      # Read the cache that cmake-build (macos-15) saves. Saving a second one
+      # would only take space from it.
+      - name: Restore C/C++ compilation cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-macOS-macos-15-${{ github.sha }}
+          restore-keys: |
+            ccache-macOS-macos-15-
+
+      - name: CMake configure
+        run: >-
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build Modern OpenGL comparisons
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+        run: >-
+          cmake --build build --parallel 3 --target
+          test_dm1_modern_item_batch_gl test_dm1_modern_creature_render_gl
+
+      - name: Run Modern OpenGL comparisons
+        run: |
+          set -o pipefail
+          ctest --test-dir build --output-on-failure --no-tests=error \
+            --parallel 2 --timeout 5400 \
+            -R '^dm1_modern_(item_batch_gl|creature_render_gl)$' 2>&1 | tee modern-gl.log
+          # Without an OpenGL context both tests skip, and ctest still passes.
+          if grep -q 'Skipped' modern-gl.log; then
+            echo "::error::A Modern OpenGL comparison was skipped"
+            exit 1
+          fi
+
+      - name: Show where Modern OpenGL tests spend their time
+        if: ${{ !cancelled() }}
+        run: grep -a "GL timing" build/Testing/Temporary/LastTest.log || true
 
   verify:
     strategy:

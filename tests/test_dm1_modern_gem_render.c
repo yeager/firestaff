@@ -7,8 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef DM1_GEM_RENDER_GL
-#include "dm1_modern_gl.h"
-#include <SDL3/SDL.h>
+#include "dm1_modern_gl_test_host.h"
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[448*272];
 #endif
@@ -62,18 +61,7 @@ int main(void)
 {
  static const unsigned graphics[]={502,559,560};
 #ifdef DM1_GEM_RENDER_GL
- SDL_Window *window;SDL_GLContext context;
- if(!SDL_Init(SDL_INIT_VIDEO)){
-  SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
-  if(!SDL_Init(SDL_INIT_VIDEO))return 77;
- }
- if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
-    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
-    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))
-  return 77;
- window=SDL_CreateWindow("Gem mesh test",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
- if(!window||!(context=SDL_GL_CreateContext(window))||
-    !dm1_modern_gl_create(&gl,W,H))return 77;
+ if(!dm1_modern_gl_test_open(&gl,"Gem mesh test",W,H))return 77;
 #endif
  struct DungeonThings_Compat things={0};
  struct DungeonJunk_Compat junk[1]={{0}};
@@ -119,8 +107,7 @@ int main(void)
   }
   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 6;
  }
- dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
- SDL_DestroyWindow(window);SDL_Quit();
+ dm1_modern_gl_test_close(&gl);
 #endif
  puts("PASS PC34 gem identities, volumetric coverage and later-writer occlusion");
  return 0;

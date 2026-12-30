@@ -8,8 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #ifdef DM1_COIN_RENDER_GL
-#include "dm1_modern_gl.h"
-#include <SDL3/SDL.h>
+#include "dm1_modern_gl_test_host.h"
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[448*272];
 /* Hosted macOS spends minutes here. Separate the set-up from each frame. */
@@ -117,19 +116,8 @@ int main(void){
  }
  if(slots!=7)return 3;
 #ifdef DM1_COIN_RENDER_GL
- SDL_Window *window;SDL_GLContext context;
- if(!SDL_Init(SDL_INIT_VIDEO)){
-  SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
-  if(!SDL_Init(SDL_INIT_VIDEO))return 77;
- }
- if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
-    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
-    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))
-  return 77;
- window=SDL_CreateWindow("Coin mesh test",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
  Uint64 start=SDL_GetTicks();
- if(!window||!(context=SDL_GL_CreateContext(window))||
-    !dm1_modern_gl_create(&gl,W,H))return 77;
+ if(!dm1_modern_gl_test_open(&gl,"Coin mesh test",W,H))return 77;
  printf("GL timing coin set-up: %llu ms\n",(unsigned long long)(SDL_GetTicks()-start));
 #endif
  unsigned full=render(0,6),clipped=render(1,6);
@@ -138,8 +126,7 @@ int main(void){
  if(full<20||!clipped||clipped>=full)return 4;
  if(!projected_footprint(6)||!projected_footprint(7))return 6;
 #ifdef DM1_COIN_RENDER_GL
- dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
- SDL_DestroyWindow(window);SDL_Quit();
+ dm1_modern_gl_test_close(&gl);
 #endif
  printf("PASS DM1 G503/G582 coins: %u visible, %u clipped pixels\n",full,clipped);
  return 0;

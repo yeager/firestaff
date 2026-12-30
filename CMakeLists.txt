@@ -84798,6 +84798,41 @@ if(BUILD_TESTING)
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
         add_test(NAME dm1_modern_red_potion_render_gl COMMAND test_dm1_modern_red_potion_render_gl)
         set_tests_properties(dm1_modern_red_potion_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+        # The same item tests in one process. Hosted macOS spends over ten
+        # minutes in Apple's software OpenGL before the first item mesh is
+        # drawn, so CI runs this instead of one process for each item.
+        add_executable(test_dm1_modern_item_batch_gl
+            tests/test_dm1_modern_item_batch_gl.c src/engine/dm1_modern_scene.c)
+        target_link_libraries(test_dm1_modern_item_batch_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh firestaff_m11 SDL3::SDL3)
+        # name, source stem, definition that selects the item or its GL half
+        foreach(_item IN ITEMS
+            scroll:scroll:DM1_SCROLL_RENDER_GL box:box:DM1_BOX_RENDER_GL
+            rabbit_foot:rabbit_foot:DM1_FOOT_RENDER_GL amulet:amulet:DM1_AMULET_RENDER_GL
+            rope:rope:DM1_ROPE_RENDER_GL compass:compass:DM1_COMPASS_RENDER_GL
+            coin:coin:DM1_COIN_RENDER_GL waterskin:waterskin:DM1_WATERSKIN_RENDER_GL
+            jerkin:item:DM1_ITEM_JERKIN_TEST cuirass:item:DM1_ITEM_CUIRASS_TEST
+            greaves:item:DM1_ITEM_GREAVES_TEST boulder:item:DM1_ITEM_BOULDER_TEST
+            jeweled_crown:item:DM1_ITEM_CROWN_TEST halter:item:DM1_ITEM_HALTER_TEST
+            robe:item:DM1_ITEM_ROBE_TEST mail:item:DM1_ITEM_MAIL_TEST
+            helmet:item:DM1_ITEM_HELMET_TEST shield:item:DM1_ITEM_SHIELD_TEST
+            key:item:DM1_ITEM_KEY_TEST)
+            string(REPLACE ":" ";" _item "${_item}")
+            list(GET _item 0 _name)
+            list(GET _item 1 _stem)
+            list(GET _item 2 _definition)
+            add_library(test_dm1_modern_${_name}_batch_gl OBJECT
+                tests/test_dm1_modern_${_stem}_render.c)
+            target_compile_definitions(test_dm1_modern_${_name}_batch_gl PRIVATE
+                DM1_GL_TEST_BATCH=1 DM1_ITEM_RENDER_GL=1 ${_definition}=1
+                main=dm1_gl_batch_${_name})
+            target_link_libraries(test_dm1_modern_${_name}_batch_gl PRIVATE
+                firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh firestaff_m11 SDL3::SDL3)
+            target_sources(test_dm1_modern_item_batch_gl PRIVATE
+                $<TARGET_OBJECTS:test_dm1_modern_${_name}_batch_gl>)
+        endforeach()
+        add_test(NAME dm1_modern_item_batch_gl COMMAND test_dm1_modern_item_batch_gl)
+        set_tests_properties(dm1_modern_item_batch_gl PROPERTIES SKIP_RETURN_CODE 77)
         add_executable(test_dm1_modern_creature_render_gl
             tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)
         target_compile_definitions(test_dm1_modern_creature_render_gl PRIVATE
@@ -84826,8 +84861,10 @@ if(BUILD_TESTING)
         if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
             # Apple's software OpenGL takes 627 to 1200 s for the full pose
             # sweep, depending on the hosted runner. The CPU half takes 11 s.
-            # Preserve coverage with a bounded limit.
-            set_tests_properties(dm1_modern_creature_render_gl PROPERTIES TIMEOUT 2400)
+            # CI runs it beside the item batch. Preserve coverage with a
+            # bounded limit.
+            set_tests_properties(dm1_modern_creature_render_gl
+                dm1_modern_item_batch_gl PROPERTIES TIMEOUT 5400)
         endif()
     endif()
 endif()
