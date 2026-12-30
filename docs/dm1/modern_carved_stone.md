@@ -73,20 +73,31 @@ Metal doors, grates and wall fittings take their relief from the light
 and dark of the original drawing. PC34 paints distant metal darker, which
 would add to the falloff of the torch. These doors therefore get one
 common middle tone, and fittings gain some light with distance. Floor
-plates without a color of their own become stone slabs. The strokes of an
-energy door glow in the color of the active palette, and the space between
-them stays open.
+plates without a color of their own become stone slabs.
 
 Colored parts of door buttons keep the original pixels, so they
 stay easy to see. Invisible pits stay hidden, also in the side views.
 The CPU renderer keeps the original pixels for all of these.
 
-The frame of a door directly ahead keeps the original joints. Floor items
-without a model and teleporter sparks keep their original colors.
+The frame of a door directly ahead keeps the original joints.
 
 The screen-space floor reflections skip the stone. They first remove
 environment light, which the stone never receives, and left black specks
 on side view floors that looked toward the south-east of the map.
+
+## Sparks, energy doors and remaining original pixels
+
+`dm1_modern_soft_pixels.c` draws every original pixel that no model or
+material replaces, after the scene and on the processor. Items and missiles
+get a smooth outline and their speckles melt together. The result is kept
+until the pixels change. Sparks of a teleporter (ReDMCSB `DUNVIEW.C` F0113)
+become points of light in their original places and colors. The strokes of an
+energy door shine in the color of the active palette, and the space between
+them stays open. This step runs only with the carved stone.
+
+Objects in alcoves use the same models as on the floor. ReDMCSB
+`DUNVIEW.C` F0115 draws them through zones C2548 to C2568, with view cell 4
+and the scale G2030[2 × depth − 2].
 
 ## Wall text and floor marks
 
@@ -124,7 +135,7 @@ the game steps only. `FIRESTAFF_DM1_MODERN_MOTION=0` turns it off.
 the palette response and an exact return to the shared materials. It also
 checks the side views for gaps, black floor specks, the floor edge and an
 open pit. It draws marked stone, wood, metal and pit pixels and checks
-their color, the smooth outline, the shaft and the glow. The CPU renderer draws side views without the stone.
+their color, the smooth outline and the shaft. The CPU renderer draws side views without the stone.
 `dm1_modern_dungeon_capture` saves views through the game's presenter:
 
     dm1_modern_dungeon_capture ARCHIVE OUTPUT 1280 800 wall:2:1:7:1:60

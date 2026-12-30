@@ -85,6 +85,36 @@ int main(int argc,char **argv)
                 if(*square>>5==4){*square=(unsigned char)((*square&~7u)|2u);break;}
             }
         }
+        /* "spell80" flies a projectile and "burst00" shows an explosion of
+         * that hexadecimal type, one square ahead. A final digit after "d"
+         * gives another distance, as in "spell80d2". */
+        {
+            static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+            const char *spell=strstr(name,"spell"),*burst=strstr(name,"burst");
+            const char *far=(spell||burst)?strrchr(name,'d'):NULL;
+            int ahead=far && far[1]>='0' && far[1]<='3' && !far[2]?far[1]-'0':1,slot;
+            struct TimelineEvent_Compat event;
+            memset(&view.world.projectiles,0,sizeof(view.world.projectiles));
+            memset(&view.world.explosions,0,sizeof(view.world.explosions));
+            if(spell){
+                struct ProjectileCreateInput_Compat in={0};
+                in.category=PROJECTILE_CATEGORY_MAGICAL;
+                in.subtype=(int)strtol(spell+5,NULL,16)&255;
+                in.ownerKind=PROJECTILE_OWNER_CHAMPION;
+                in.mapIndex=map;in.mapX=x+dx[dir&3]*ahead;in.mapY=y+dy[dir&3]*ahead;
+                in.cell=dir&3;in.direction=dir&3;
+                in.kineticEnergy=200;in.attack=100;in.stepEnergy=5;
+                in.associatedThing=0xFF00|in.subtype;
+                (void)F0810_PROJECTILE_Create_Compat(&in,&view.world.projectiles,&slot,&event);
+            }
+            if(burst){
+                struct ExplosionCreateInput_Compat in={0};
+                in.explosionType=(int)strtol(burst+5,NULL,16)&127;
+                in.attack=200;in.centered=1;in.cell=255;
+                in.mapIndex=map;in.mapX=x+dx[dir&3]*ahead;in.mapY=y+dy[dir&3]*ahead;
+                (void)F0821_EXPLOSION_Create_Compat(&in,&view.world.explosions,&slot,&event);
+            }
+        }
         view.presentationMode=strncmp(name,"orig",4)?M12_PRESENTATION_V22_MODERN:
                                                     M12_PRESENTATION_V1_ORIGINAL;
         SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_STONE",strncmp(name,"base",4)?"1":"0",1);

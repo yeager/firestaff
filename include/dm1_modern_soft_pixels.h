@@ -1,0 +1,19 @@
+#ifndef FIRESTAFF_DM1_MODERN_SOFT_PIXELS_H
+#define FIRESTAFF_DM1_MODERN_SOFT_PIXELS_H
+
+#include <stdint.h>
+
+/* Kinds of original pixels that no model or material replaces. */
+enum { DM1_SOFT_NONE=0, DM1_SOFT_SHAPE=1, DM1_SOFT_SPARK=2, DM1_SOFT_GLOW=3 };
+
+/* Draw the remaining original pixels of a 224 x 136 view over the Modern
+ * scene. Shapes such as items, missiles and buttons get smooth outlines.
+ * Sparks of a teleporter field (ReDMCSB DUNVIEW.C F0113) become points of
+ * light, and the strokes of an energy door shine. The canvas must already hold the scene below these pixels. It
+ * starts at the first view pixel and has the given bytes per row. Colors
+ * holds RGB for each source pixel. Returns the number of shape pixels that
+ * were computed again and not taken from the previous call. */
+int dm1_modern_soft_pixels_draw(uint8_t *canvas,int stride,int scale,
+    const uint8_t *kinds,const uint8_t (*colors)[3]);
+
+#endif

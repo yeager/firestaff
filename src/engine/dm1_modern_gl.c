@@ -580,7 +580,7 @@ static const char fragment_shader[]=
   * the carved floor, and its shaft follows the view ray. */
  " bool fixture=false;float fixtureSlope=0.0;\n"
  "#ifdef CARVED_STONE\n"
- " vec2 fixtureRise=vec2(0);vec3 glow=vec3(0);float glowSum=0.0;\n"
+ " vec2 fixtureRise=vec2(0);\n"
  " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)){\n"
  /* Smooth outlines. Neighbours vote on the material of each output pixel,
   * so a diagonal edge does not follow the squares of the source page. */
@@ -591,8 +591,7 @@ static const char fragment_shader[]=
  "   if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,ivec2(223,135))))continue;\n"
  "   vec2 d=vec2(p)-at;float w=exp(-1.1*dot(d,d));vec4 surface=texelFetch(sourceSurfaceMap,p,0),paint=texelFetch(sourceOrnamentMap,p,0);\n"
  "   float c=round(surface.a*255.0);int owner=sourceOwner(surface);\n"
- "   if(paint.a>0.5&&c>=216.0&&c<220.0){open+=0.0001;float g=exp(-1.9*dot(d,d));glow+=pow(paint.rgb,vec3(2.2))*g;glowSum+=g;}\n"
- "   else if(paint.a>0.5&&c>=200.0&&c<224.0){int k=c>=220.0?2:int(c-200.0)/4;votes[k]+=w;float s=k==2?exp(-3.0*dot(d,d)):w;tone[k]+=vec4(s*paint.rgb,s);\n"
+ "   if(paint.a>0.5&&c>=200.0&&c<224.0){int k=c>=220.0?2:int(c-200.0)/4;votes[k]+=w;float s=k==2?exp(-3.0*dot(d,d)):w;tone[k]+=vec4(s*paint.rgb,s);\n"
  "    if(k==2){float level=sqrt(dot(paint.rgb,vec3(0.2126,0.7152,0.0722)));rise+=w*vec4(d*level,d.x*d.x,1);mid+=w*vec3(d,level);}\n"
  "    lean[k]+=w*d.y;slope[k]+=w*d.y*paint.r;spread[k]+=w*d.y*d.y;if(w>best[k]){best[k]=w;code[k]=c;}}\n"
  "   else if(owner!=0||paint.a>0.5){open+=w;if(owner!=0&&w>most){most=w;beside=owner;}}}\n"
@@ -602,8 +601,7 @@ static const char fragment_shader[]=
  "   if(k==2)fixtureRise=(rise.xy-mid.xy*mid.z/rise.w)/max(rise.z,0.05);}\n"
  "  else if(ornamentSample.a>0.5&&beside!=0){ornamentSample=vec4(0);bevel=255.0;sourceMaterial=beside==1?0.0:beside==2?1.0:7.0;\n"
  "   sourceColor=beside==1?sourceWallColor:beside==2?sourceFloorColor:sourceCeilingColor;}\n"
- "  else fixture=ornamentSample.a>0.5&&bevel>=200.0&&(bevel<216.0||bevel>=220.0);\n"
- "  if(ornamentSample.a>0.5&&bevel>=216.0&&bevel<220.0){ornamentSample=vec4(0);bevel=255.0;}}\n"
+ "  else fixture=ornamentSample.a>0.5&&bevel>=200.0;}\n"
  "#endif\n"
  " float fixtureKind=fixture?floor((bevel-200.0)/4.0):-1.0;\n"
  " if(fixtureKind==3.0){ornamentSample=vec4(0);sourceMaterial=1.0;sourceColor=sourceFloorColor;n=vec3(0,1,0);bevel=255.0;}\n"
@@ -1144,9 +1142,6 @@ static const char fragment_shader[]=
  "    reflected=mix(reflected,airIncoming,airOpacity);\n"
  "    float fresnel=0.02+0.98*pow(1.0-max(dot(v,n),0.0),5.0);\n"
  "    shaded=mix(shaded,reflected,clamp(fresnel,0.02,0.98));}}\n"
- "#ifdef CARVED_STONE\n"
- " if(glowSum>0.0)shaded+=glow/glowSum*(0.75*smoothstep(0.35,0.9,glowSum)+0.10*min(glowSum,1.0));\n"
- "#endif\n"
  " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),rough);\n"
  /* The floor reflection pass first removes environment light that the
   * carved stone never receives. Full roughness keeps it out. */

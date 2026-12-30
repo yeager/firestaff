@@ -72619,13 +72619,25 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
         if (!material.coordinate_binding_ready) {
             continue;
         }
+        /* F0115:4807-4811 takes the view depth of the wall square. Its
+         * pile shift starts at 2, or 10 on an odd cell, and wraps to 2
+         * after 13. */
+        int pile = ii, depth = cell->relForward - 1;
+        if (m11_dm1_pc34_layout_active(state)) {
+            pile = (THING_GET_CELL(cell->floorItemThings[ii]) & 1) << 3;
+            for (int previous = 0; previous < ii; ++previous)
+                if (cell->floorItemCells[previous] == alcoveCellRelativeToParty)
+                    ++pile;
+            pile = 2 + pile % 12;
+            depth = cell->relForward;
+        }
         if (m11_draw_item_sprite_material(
             state, framebuffer, fbW, fbH,
             M11_VIEWPORT_X + material.clip_x,
             M11_VIEWPORT_Y + material.clip_y,
             material.clip_w, material.clip_h,
             cell->floorItemTypes[ii], sourceSubtype,
-            alcoveCellRelativeToParty, ii, cell->relForward - 1,
+            alcoveCellRelativeToParty, pile, depth,
             material.source_zone, material.source_zone,
             material.transparent_color, 1, M11_F0115_PRESENTATION_ALCOVE)) {
             /* Keep the C04 identity separate from floor admission.
@@ -72640,21 +72652,21 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                 item->sourceMapY = cell->mapY;
                 item->sourceCell = (int)THING_GET_CELL(item->sourceThing);
             }
-            /* F0121/F0124 presents G499 through C2548, separately
+            /* F0121/F0124 presents alcove objects through C2548, separately
              * from the C2500 floor lane (DUNVIEW.C F0115:4932-5078). */
-            if (m11_is_dm1_source_kind(state->sourceKind) &&
-                cell->floorItemTypes[ii] == THING_TYPE_CONTAINER &&
-                sourceSubtype == 0 &&
-                s_m11_dm1_alcove_item_host_presentation_receipt.valid &&
-                s_m11_dm1_alcove_item_host_presentation_receipt.graphicsId == 499 &&
+            const int modelled = m11_is_dm1_source_kind(state->sourceKind) &&
+                !m11_is_dm1_media009(state) && item->valid &&
+                (item->graphicsId == 499 ||
+                 m11_dm1_english_input_identity(state)) &&
+                (item->graphicsId != 499 ||
+                 (cell->floorItemTypes[ii] == THING_TYPE_CONTAINER &&
+                  sourceSubtype == 0));
+            if (modelled &&
                 s_m11_dm1_floor_item_draw_count < M11_DM1_FLOOR_ITEM_DRAW_MAX) {
                 item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
                 m11_dm1_record_progressive_item(state,item,s_m11_dm1_floor_item_draw_count);
                 s_m11_dm1_floor_item_draws[s_m11_dm1_floor_item_draw_count++] = *item;
-            } else if (m11_is_dm1_source_kind(state->sourceKind) &&
-                cell->floorItemTypes[ii] == THING_TYPE_CONTAINER && sourceSubtype == 0 &&
-                s_m11_dm1_alcove_item_host_presentation_receipt.valid &&
-                s_m11_dm1_alcove_item_host_presentation_receipt.graphicsId == 499 &&
+            } else if (modelled &&
                 s_m11_dm1_floor_item_draw_count >= M11_DM1_FLOOR_ITEM_DRAW_MAX) {
                 s_m11_dm1_progressive_item_invalid = 1;
             }
@@ -77012,6 +77024,14 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
     effectiveSourceZoneRow =
         csb_v1_viewport_runtime_object_source_zone_row(sourceZone,
                                                        sourceZoneRow);
+    /* C2548..C2568 overlap the C2500 row arithmetic above. The alcove
+     * zone itself selects the anchor, C04_VIEW_CELL_ALCOVE and the
+     * G2030[2 * depth - 2] scale (DUNVIEW.C F0115:5001-5075). */
+    const int pc34Alcove =
+        publishFloorItemHostReceipt == M11_F0115_PRESENTATION_ALCOVE &&
+        sourceZone >= 2548 && sourceZone < 2569 &&
+        m11_dm1_pc34_layout_active(state);
+    if (pc34Alcove) effectiveSourceZoneRow = sourceZone;
     if (!dm1_item_sprite_blit_plan(&plan, thingType, subtype,
                                    relativeCell, pileIndex, depthIndex,
                                    effectiveSourceZoneRow,
@@ -77033,6 +77053,17 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
             effectiveSourceZoneRow, relativeCell, NULL, NULL)) {
         plan.draw_x -= plan.draw_w & 1;
         ++plan.draw_y;
+    }
+    if (pc34Alcove) {
+        /* The same F0635 anchor. F0115 mirrors a view cell 4 object only
+         * on the right side squares (G2029 rows 2 and 5), and never the
+         * dedicated alcove image of the centre squares. */
+        const int row = (sourceZone - 2548) % 7;
+        const int aspect = dm1_item_aspect_index(thingType, subtype);
+        plan.draw_x -= plan.draw_w & 1;
+        ++plan.draw_y;
+        plan.use_mirror = (row == 2 || row == 5) && aspect >= 0 &&
+            (dm1_object_aspect_graphic_info(aspect) & 0x0011u) == 0x0001u;
     }
 
     if (csb_native_graphic >= 0 && state->csbBootProfile &&
@@ -77195,12 +77226,11 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
             framebuffer, fbW, fbH, plan.draw_x, plan.draw_y,
             plan.draw_w, plan.draw_h);
         presentation->destinationBeforeFNV1a = destinationBeforeFNV1a;
-        /* Capture the wall beneath the dedicated G499 alcove chest.
-         * Other alcove objects retain their original presentation. */
+        /* Capture the wall beneath an alcove object, so that a model
+         * can replace its sprite. */
         if (publishFloorItemHostReceipt == M11_F0115_PRESENTATION_ALCOVE &&
             m11_is_dm1_source_kind(state->sourceKind) &&
-            thingType == THING_TYPE_CONTAINER && subtype == 0 &&
-            gfxIdx == 499u && s_m11_dm1_modern_static_ownership.owner == state &&
+            !m11_is_dm1_media009(state) && s_m11_dm1_modern_static_ownership.owner == state &&
             s_m11_dm1_floor_item_draw_count < M11_DM1_FLOOR_ITEM_DRAW_MAX &&
             fbW >= 224 && fbH >= 169 &&
             m11_copy_dm1_floor_item_projected_indexed_receipt(presentation,
@@ -77230,11 +77260,11 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
          * the creature at :5627. Save only bare static pixels. A transparent
          * texel cannot qualify because the subsequent opaque writer page
          * must independently identify this exact item ordinal.
-         * F0791:3423 clips to the parent viewport. A D1L G554
-         * starts at -12 but still covers 25 columns of the floor. */
+         * F0791:3423 clips to the parent viewport. An item of the left
+         * lane can start outside it and still cover the floor. */
         if(presentation->floorItemLane && s_m11_dm1_modern_static_ownership.owner==state &&
            s_m11_dm1_floor_item_draw_count<M11_DM1_FLOOR_ITEM_DRAW_MAX &&
-           (plan.draw_x>=0 || (gfxIdx==554u && plan.draw_x>-plan.draw_w)) &&
+           plan.draw_x>-plan.draw_w &&
            plan.draw_y>=33 && plan.draw_x<224 && plan.draw_w<=224 &&
            plan.draw_y+plan.draw_h<=169 && fbW>=224 && fbH>=169){
             int left=plan.draw_x<0 ? 0 : plan.draw_x;
@@ -110815,7 +110845,7 @@ static int m11_copy_dm1_floor_item_projected_indexed_receipt(
     int y, x;
     if (!state || !pixels || !outWidth || !outHeight ||
         !outTransparentColor || !receipt->valid ||
-        (!receipt->floorItemLane && !(receipt->graphicsId==499 &&
+        (!receipt->floorItemLane && !(!m11_is_dm1_media009(state) &&
           receipt->sourceZone>=2548 && receipt->sourceZone<2569)) ||
         receipt->graphicsId < 0 || !m11_is_dm1_source_kind(state->sourceKind) ||
         receipt->transparentColor < 0 || receipt->transparentColor > 255 ||
@@ -111296,6 +111326,7 @@ int M11_GameView_CopyDm1ModernNativeColors(
         pixels[i]=s_m11_dm1_progressive_item_pixels[i] || tag>=M11_DM1_FIELD_UNDERLAY ||
             tag==M11_DM1_ITEM_FIELD_4 || tag==M11_DM1_ITEM_FIELD_14 ||
             tag==M11_DM1_THROWN_SHIRT;
+        if(tag>=M11_DM1_FIELD_UNDERLAY)pixels[i]=2;
     }
     return 1;
 }

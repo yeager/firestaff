@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- In DM1 for PC, objects in wall alcoves now rest on the shelf at the size and place of the original game. Some hung in mid-air, and most were too large. This applies to Original and Modern.
+
+- In DM1 Modern, objects in wall alcoves are now 3D models.
+
+- In DM1 Modern, teleporters now shimmer with soft points of light, energy doors glow with smooth strokes, and objects that still use original graphics have smooth outlines and shading. This needs a graphics card with OpenGL support.
+
 - In DM1 Modern, the monsters are new, detailed 3D models with realistic skin, bone, cloth and metal. They walk and strike with their whole body and stand on the stone floor in the torchlight. The Black Flame is real fire and the Materializer is glowing plasma. This needs a graphics card with OpenGL support. Set `FIRESTAFF_CREATURE_SKINS=` (empty) for the previous models.
 
 - Theron native input routing keeps keyboard direction and mouse-button chords available over the HUD. Queued mouse chords are cancelled when the displayed world frame becomes stale.

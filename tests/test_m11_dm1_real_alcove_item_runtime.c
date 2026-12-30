@@ -665,6 +665,27 @@ int main(void)
                             return 1;
                         }
 #endif
+#if defined(M11_DM1_REAL_MEDIA_PLATFORM_PC34)
+                        /* DUNVIEW.C F0115:5001-5075: G2030[2 * depth - 2]
+                         * and the C2548 anchor. Every D1C anchor stands on
+                         * the shelf, at row 88 or 92. */
+                        if (receipt.valid && !receipt.floorItemLane) {
+                            const int row = (receipt.sourceZone - 2548) % 7;
+                            const int bottom = receipt.destinationY - 33 +
+                                receipt.destinationH;
+                            if (receipt.sourceScaleUnits !=
+                                    (row == 6 ? 27 : row >= 3 ? 18 : 12) ||
+                                (row == 6 && (bottom < 80 || bottom > 100))) {
+                                fprintf(stderr,
+                                    "PC34 alcove object off the shelf: "
+                                    "zone=%d scale=%d bottom=%d\n",
+                                    receipt.sourceZone,
+                                    receipt.sourceScaleUnits, bottom);
+                                M11_GameView_Shutdown(&state);
+                                return 1;
+                            }
+                        }
+#endif
                     if (receipt.valid && !receipt.floorItemLane &&
                         sourceBlitMatches && receipt.transparentColor == 10 &&
                         receipt.destinationW > 0 &&

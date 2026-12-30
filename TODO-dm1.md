@@ -2,9 +2,9 @@
 
 Measure the [carved stone](docs/dm1/modern_carved_stone.md) on real
 graphics cards at 3840 × 2160 and 32:9. Model wall fittings and stairs in
-the side views. Teleporter sparks and items without a model keep original
-pixels. Check creature motion in live play on a real graphics card.
-Consider sharing the stone with CSB Modern.
+the side views. Some items at the edge of the view or under others keep
+their original pixels, with a smooth outline. Check creature motion in live
+play on a real graphics card. Consider sharing the stone with CSB Modern.
 
 ## Modern jointed creatures
 

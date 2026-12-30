@@ -21,6 +21,7 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_marks.h"
+#include "dm1_modern_soft_pixels.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_scene_default.h"
 #include "dm1_modern_dynamic_scale.h"
@@ -3458,7 +3459,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
     for(unsigned ordinal=0;ordinal<count;ordinal++){
         M11_Dm1FloorItemHostPresentationReceipt item;
         unsigned width=0,height=0,type,subtype;
-        int visible=0,forward;
+        int visible=0,forward,alcove=0;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
             if(writers[i]==ordinal+1u){visible=1;break;}
         if(!visible && (oituOnly || stripSide || !progressive_lost_wand(view,ordinal)))continue;
@@ -3467,13 +3468,14 @@ static int progressive_bind_items(const M11_GameViewState *view,
               (M11_GameViewState *)view,ordinal,&item,arena+used,
               (unsigned)(sizeof(arena)-used),&width,&height) ||
            !item.valid || (!item.floorItemLane &&
-            !(item.graphicsId==499 && item.sourceZone>=2548 && item.sourceZone<2569 &&
-              THING_GET_TYPE(item.sourceThing)==THING_TYPE_CONTAINER)) || !item.sourceThing ||
+            !((alcove=item.sourceZone>=2548 && item.sourceZone<2569)!=0 &&
+              (any || (item.graphicsId==499 &&
+                       THING_GET_TYPE(item.sourceThing)==THING_TYPE_CONTAINER)))) || !item.sourceThing ||
            item.sourceMapIndex!=view->world.party.mapIndex ||
            item.sourceMapX<0 || item.sourceMapX>=map->width ||
            item.sourceMapY<0 || item.sourceMapY>=map->height ||
            item.sourceCell!=(int)THING_GET_CELL(item.sourceThing) ||
-           (item.destinationX<0 && !(sandals && item.graphicsId==554 && item.destinationX==-12)) ||
+           (item.destinationX<0 && !any && !(sandals && item.graphicsId==554 && item.destinationX==-12)) ||
            item.destinationX>=SOURCE_W ||
            item.destinationY<VIEW_Y || item.destinationY>=VIEW_Y+SOURCE_H ||
            !width || !height || item.destinationW!=(int)width ||
@@ -3483,7 +3485,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* G580 projects past the right edge in the near right lane.
          * Verify the full sprite against the surviving F0115 writes. */
         int clipped=item.destinationX+(int)width-SOURCE_W;
-        if(clipped>0 && !(oituOnly && item.graphicsId==580) &&
+        if(clipped>0 && !any && !(oituOnly && item.graphicsId==580) &&
            !(sandals && item.graphicsId==554 && item.destinationX==198)){if(any)continue;goto fail;}
         /* F0127:8294 dispatches D0C after the other squares. F0115
          * uses G2028 row 11 and an unscaled image for the two cells
@@ -3512,7 +3514,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* Weapons under the party's own square keep their source graphics.
          * Only the reviewed near items below have a verified D0C fit. */
         if((THING_GET_TYPE(item.sourceThing)==THING_TYPE_WEAPON &&
-            (item.sourceZone!=2500 || (item.sourceMapX==view->world.party.mapX &&
+            ((item.sourceZone!=2500 && !alcove) || (item.sourceMapX==view->world.party.mapX &&
                                        item.sourceMapY==view->world.party.mapY))) ||
            !dm1_modern_item_identity(things,item.sourceThing,item.graphicsId,
                                      &type,&subtype) ||
@@ -3571,7 +3573,14 @@ static int progressive_bind_items(const M11_GameViewState *view,
         }
         primitive.kind=DM1_MODERN_ITEM;
         primitive.materialId=13;
-        dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
+        if(alcove && item.graphicsId!=499){
+            /* F0115 shows the same graphic in an alcove as on the floor.
+             * Only the zone differs, so the floor fits hold there too. */
+            M11_Dm1FloorItemHostPresentationReceipt shelf=item;
+            shelf.sourceZone=2500;
+            shelf.sourceZoneRow=8;
+            dm1_modern_bind_floor_mesh(&primitive,&shelf,type,subtype,direction);
+        }else dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
         if(sandals){
             if(!primitive.sourceItemMesh){if(any)continue;goto fail;}
             unsigned end=(unsigned)(left+texture.width);
@@ -4524,7 +4533,7 @@ static void progressive_torch_tone(uint8_t color[4])
 /* Material codes in the bevel page. dm1_modern_gl.c reads them. The low two
  * bits hold the PC34 depth of the graphic, 0 to 3. */
 enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212,
-       FIXTURE_GLOW=216, FIXTURE_WALL=220, FIXTURE_FLOOR=221 };
+       FIXTURE_WALL=220, FIXTURE_FLOOR=221 };
 
 static unsigned fixture_depth(unsigned graphic)
 {
@@ -4553,8 +4562,8 @@ static unsigned fixture_depth(unsigned graphic)
  * and dark. Their speckles and grain lines are pixel art and are removed.
  * Returns the number of pixels taken over. */
 static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t *indexed,
-    const uint8_t (*pigment)[3],const uint8_t (*palette)[3],const uint8_t *owner,const uint8_t *frame,int doorRow,
-    uint8_t *paint,uint8_t *bevel)
+    const uint8_t (*pigment)[3],const uint8_t *owner,const uint8_t *frame,int doorRow,
+    uint8_t *paint,uint8_t *bevel,uint8_t *glow)
 {
     static uint8_t graphic[SOURCE_W*SOURCE_H],door[SOURCE_W*SOURCE_H];
     static uint8_t kind[SOURCE_W*SOURCE_H],light[SOURCE_W*SOURCE_H];
@@ -4634,20 +4643,18 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         unsigned g=graphic[i],material=FIXTURE_STONE,depth,value;
         if(!kind[i])continue;
         if(door[i] && !woodDoor){
-            /* Grates and iron doors. The bright strokes of the energy door
-             * are light, and its black background is empty. */
+            /* Grates and iron doors. The strokes of the energy door are
+             * light, drawn after the scene. */
             const uint8_t *c=pigment[16u|(indexed[(y+VIEW_Y)*320+x]&15u)];
-            if(energy && kind[i]==4u)continue;
+            if(energy){glow[i]=kind[i]!=4u;continue;}
             /* The dark copies for distance would add to the torch falloff. */
             for(int k=0;k<3;k++){
                 unsigned v=(c[k]*255u+31u)/63u;
-                /* Color 11 is yellow in full light and orange below it. */
-                if(energy)v=palette[indexed[(y+VIEW_Y)*320+x]][k];
-                else v=v*iron/100u;
+                v=v*iron/100u;
                 paint[i*4+k]=(uint8_t)(v>255u?255u:v);
             }
             paint[i*4+3]=255u;
-            bevel[i]=(uint8_t)((energy?FIXTURE_GLOW:FIXTURE_METAL)+doorDepth[x]);
+            bevel[i]=(uint8_t)(FIXTURE_METAL+doorDepth[x]);
             taken++;continue;
         }
         /* Invisible pits (G058..G063) keep the hint that PC34 draws. */
@@ -5185,6 +5192,8 @@ static int progressive_compose(const M11_GameViewState *view,
     /* The GPU can redraw the remaining dungeon fixtures as well. The CPU
      * fallback removes them again and keeps the original pixels. */
     int fixtures=0;
+    static uint8_t energyPixels[SOURCE_W*SOURCE_H];
+    memset(energyPixels,0,sizeof(energyPixels));
     if(scene.carvedStone && (openFrame || !scene.sourceWallOrnamentsRgba) &&
        havePigment){
         if(!openFrame){
@@ -5192,8 +5201,8 @@ static int progressive_compose(const M11_GameViewState *view,
             memset(frameBevel,255,sizeof(frameBevel));
             memset(frameOwners,0,sizeof(frameOwners));
         }
-        fixtures=progressive_fixture_paint(view,indexed,pigment,(const uint8_t (*)[3])palette,owner,frameOwners,
-                                           progressive_door_row(view,map,tiles),framePaint,frameBevel);
+        fixtures=progressive_fixture_paint(view,indexed,pigment,owner,frameOwners,
+                                           progressive_door_row(view,map,tiles),framePaint,frameBevel,energyPixels);
         if(fixtures){
             scene.sourceFramePaint=1;
             scene.sourceWallOrnamentsRgba=framePaint;
@@ -5445,6 +5454,18 @@ static int progressive_compose(const M11_GameViewState *view,
                 sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);
         }
     }
+    /* The carved view shows the scene up to the soft edge of the remaining
+     * original pixels. Door panels keep their own path. */
+    static uint8_t softKinds[SOURCE_W*SOURCE_H],softColors[SOURCE_W*SOURCE_H][3];
+    int soft=0;
+    if(live && gpuPresented && scene.carvedStone && !doorPresented)
+        for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+            softKinds[i]=sourceKind[i]?DM1_SOFT_NONE:energyPixels[i]?DM1_SOFT_GLOW:
+                nativeColors[i]==2u?DM1_SOFT_SPARK:DM1_SOFT_SHAPE;
+            memcpy(softColors[i],(nativeColors[i] || energyPixels[i]?nativePalette:packedPalette)+
+                indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W],3u);
+            soft|=softKinds[i]!=DM1_SOFT_NONE;
+        }
     /* Upscale scene pixels only. The HUD, native sprites, door panels and
      * the HDR plane keep their own samples. */
     const uint8_t *full=NULL;
@@ -5501,7 +5522,7 @@ static int progressive_compose(const M11_GameViewState *view,
             size_t src=sourceRow+(unsigned)sx;
             uint8_t *pixel=dst+(size_t)sx*SCALE*4u;
             int end=runEnd[src];
-            if(sourceKind[src]==1u){
+            if(sourceKind[src]==1u || soft){
                 if(doubleScene)
                     progressive_double_run(pixel,sceneRow+(size_t)sx*sceneScale*4u,
                                            (end-sx)*sceneScale);
@@ -5560,6 +5581,8 @@ static int progressive_compose(const M11_GameViewState *view,
             }
         }
     }
+    if(soft)(void)dm1_modern_soft_pixels_draw(rgba+(size_t)VIEW_Y*SCALE*OUT_W*4u,
+        OUT_W*4,SCALE,softKinds,(const uint8_t (*)[3])softColors);
     {
         static uint8_t markPage[SOURCE_W*SOURCE_H];
         if(M11_GameView_CopyDm1ModernMarks(view,indexed+VIEW_Y*320,320,markPage,sizeof(markPage))){

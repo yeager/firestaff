@@ -1,0 +1,56 @@
+/* Original pixels without a model get smooth outlines over the scene. */
+#include "dm1_modern_soft_pixels.h"
+
+#include <stdio.h>
+#include <string.h>
+
+enum { S=6, W=224*S, H=136*S };
+static uint8_t canvas[W*H*4],kinds[224*136],colors[224*136][3];
+
+static int at(int x,int y,int c){return canvas[(y*W+x)*4+c];}
+
+static int draw(void)
+{
+    memset(canvas,40,sizeof(canvas));
+    return dm1_modern_soft_pixels_draw(canvas,W*4,S,kinds,(const uint8_t (*)[3])colors);
+}
+
+int main(void)
+{
+    int bad=0;
+    /* A block with one diagonal side, and speckles of a close color. */
+    for(int y=20;y<60;y++)for(int x=20;x<20+y;x++){
+        int i=y*224+x;
+        kinds[i]=DM1_SOFT_SHAPE;
+        memset(colors[i],(x+y)&1?120:140,3);
+    }
+    kinds[100*224+100]=DM1_SOFT_SPARK;colors[100*224+100][2]=255;
+    if(draw()<=0)return 1;
+    /* The diagonal must not step in blocks of S pixels. */
+    int least=W,most=-W;
+    for(int y=30*S;y<50*S;y++){
+        int x=y+24*S;
+        while(x>0 && at(x,y,0)<85)x--;
+        if(x-y<least)least=x-y;
+        if(x-y>most)most=x-y;
+    }
+    if(most-least>2){fprintf(stderr,"edge strays %d pixels\n",most-least);bad=1;}
+    int low=255,high=0;
+    for(int y=40*S;y<44*S;y++)for(int x=30*S;x<34*S;x++){
+        if(at(x,y,0)<low)low=at(x,y,0);
+        if(at(x,y,0)>high)high=at(x,y,0);
+    }
+    if(low<122 || high>138){fprintf(stderr,"speckles remain: %d..%d\n",low,high);bad=1;}
+    /* A spark adds light, fades out and leaves the rest of the scene. */
+    if(at(100*S+3,100*S+3,2)<200 || at(100*S+3,102*S+3,2)>at(100*S+3,101*S+3,2) ||
+       at(110*S,100*S,2)!=40 || at(200*S,10*S,0)!=40){fputs("spark\n",stderr);bad=1;}
+    /* The same page costs nothing, a changed one is drawn again. */
+    if(draw()!=0){fputs("no cache\n",stderr);bad=1;}
+    colors[40*224+30][0]=0;
+    if(draw()<=0){fputs("stale cache\n",stderr);bad=1;}
+    memset(kinds,0,sizeof(kinds));
+    draw();
+    for(int i=0;i<W*H*4;i++)if(canvas[i]!=40){fputs("scene changed\n",stderr);return 1;}
+    if(!bad)puts("soft pixels: ok");
+    return bad;
+}
