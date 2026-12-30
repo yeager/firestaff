@@ -205,9 +205,9 @@ int main(void)
                                m,x,z,direction,left,right);
                 if(dump && (poses%7==1 || !ok)){
                     char path[512];
-                    snprintf(path,sizeof(path),"%s/%s-%02d-%02d-%02d-%d.png",dump,ok?"fill":"empty",
+                    snprintf(path,sizeof(path),"%s/%s-%02d-%02d-%02d-%d.bmp",dump,ok?"fill":"empty",
                              m,x,z,direction);
-                    (void)SDL_SavePNG(wide,path);
+                    (void)SDL_SaveBMP(wide,path);
                 }
                 if(poses%5==0){
                     SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_SIDE_FILL","0",1);
