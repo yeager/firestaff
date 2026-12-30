@@ -67,8 +67,8 @@ after checking the F0702 pointer and shadow. G572 keeps its floor fit.
 
 All 46 floor weapons share 27 [Tripo models](tripo-item-import.md#textured-floor-weapons),
 one per PC34 graphic. The [weapon import](../../src/engine/dm1_modern_weapons.c)
-unpacks them. Inventory and hand icons stay original, as do weapons on the
-party's own square. Checks place each identity on PC34 map 0 at two
+unpacks them. Inventory and hand icons stay original. Weapons on the party's
+own square use the models in the OpenGL carved views only. Checks place each identity on PC34 map 0 at two
 distances. The original Wand has no visible row at either. Modern draws its
 model there anyway, so a wand on the floor can be found. Mirrored weapons and OpenGL output were not reviewed.
 

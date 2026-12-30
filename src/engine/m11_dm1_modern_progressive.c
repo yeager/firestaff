@@ -3724,11 +3724,12 @@ static int progressive_bind_items(const M11_GameViewState *view,
         if(oituOnly && !d0 && (!item.floorItemLane || item.sourceZone!=2500 ||
            THING_GET_TYPE(item.sourceThing)!=THING_TYPE_ARMOUR ||
            (item.graphicsId!=580 && item.graphicsId!=551)))continue;
-        /* Weapons under the party's own square keep their source graphics.
-         * Only the reviewed near items below have a verified D0C fit. */
+        /* Weapons on the party's own square keep their source graphics,
+         * except in carved views, which use the D0C fit above. */
         if((THING_GET_TYPE(item.sourceThing)==THING_TYPE_WEAPON &&
-            ((item.sourceZone!=2500 && !alcove) || (item.sourceMapX==view->world.party.mapX &&
-                                       item.sourceMapY==view->world.party.mapY))) ||
+            ((item.sourceZone!=2500 && !alcove) ||
+             (!any && item.sourceMapX==view->world.party.mapX &&
+              item.sourceMapY==view->world.party.mapY))) ||
            !dm1_modern_item_identity(things,item.sourceThing,item.graphicsId,
                                      &type,&subtype) ||
            !dm1_modern_floor_item_import_checked(type,subtype))continue;
@@ -3760,8 +3761,10 @@ static int progressive_bind_items(const M11_GameViewState *view,
         Dm1ModernPrimitive primitive;
         /* Project D0C at the front edge of the party square. Its centre
          * coincides with the camera. This keeps the native rectangle in
-         * front of D1. C2548 puts the alcove chest on the near wall face. */
-        float depth=d0?0.5f:(float)forward-(item.floorItemLane?0.0f:0.55f);
+         * front of D1. C2548 puts the alcove chest on the near wall face.
+         * A carved wall ahead stands at 0.5 and would cut a mesh there, so
+         * those views use the middle of the two front cells. */
+        float depth=d0?(any?0.3f:0.5f):(float)forward-(item.floorItemLane?0.0f:0.55f);
         int left=item.destinationX<0?-item.destinationX:0;
         /* F0791 advances the source pointer past the cropped columns
          * without changing the source row stride or projection. */
