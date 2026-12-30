@@ -2458,11 +2458,11 @@ msgid "GAME FROZEN"
 msgstr "ИГРА ЗАМОРОЖЕНА"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:109681
+#: src/engine/m11_game_view.c:110310
 msgid "RESTART THIS GAME"
 msgstr "ПЕРЕЗАПУСТИТЬ ЭТУ ИГРУ"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:109682
+#: src/engine/m11_game_view.c:110311
 msgid "QUIT GAME"
 msgstr "ВЫЙТИ ИЗ ИГРЫ"
