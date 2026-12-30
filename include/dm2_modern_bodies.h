@@ -1,0 +1,27 @@
+#ifndef FIRESTAFF_DM2_MODERN_BODIES_H
+#define FIRESTAFF_DM2_MODERN_BODIES_H
+
+#include "dm2_modern_scene.h"
+
+/* Turns the shared DM1 and CSB models into triangles of a DM2 view. */
+
+typedef struct DM2_ModernMeshVertex {
+    float at[3], normal[3], uv[2];
+    float color[3];       /* linear, for items */
+    float surface[3];     /* roughness, metal and glow, for items */
+} DM2_ModernMeshVertex;
+
+enum { DM2_BODY_FILES = 64 };
+
+/* 1 when the model can be drawn. It is loaded on the first call. */
+int dm2_modern_body_known(const DM2_ModernBody *body);
+/* The number of vertices, at most `capacity`, or zero. */
+int dm2_modern_body_build(const DM2_ModernBody *body, DM2_ModernMeshVertex *out,
+                          int capacity);
+/* The two skin pages of dm1_modern_creature_skin.h. */
+const uint8_t *dm2_modern_body_skin(int file);
+/* Frees the pages once they are on the graphics card. */
+void dm2_modern_body_drop_skin(int file);
+void dm2_modern_bodies_free(void);
+
+#endif

@@ -24,6 +24,7 @@
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
 #include "m11_dm2_modern.h"
+#include "dm2_modern_bodies.h"
 #endif
 
 #include <stdio.h>
@@ -1597,6 +1598,7 @@ int main(int argc, char** argv) {
     dm1_modern_backend_register_upscale(dm1_modern_gl_adapter_upscale,&dm1ModernGlAdapter);
     dm1_modern_backend_register_lateral(dm1_modern_gl_adapter_lateral_hdr,&dm1LateralGlAdapter);
     M11_Dm2Modern_SetRenderer(dm2_modern_gl_render);
+    M11_Dm2Modern_SetBodies(dm2_modern_body_known);
     M12_StartupMenu_SetDm2ModernAvailable(1);
 #endif
     int rc = M11_PhaseA_Run(&opts);

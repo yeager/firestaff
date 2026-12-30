@@ -11,6 +11,8 @@ the game, enlarged with smooth outlines. Original mode is not involved. Set
 | `src/dm2/dm2_modern_tap.inc` | Records every picture that the V1 renderer places, with its square |
 | `src/engine/m11_dm2_modern.c` | Makes a scene from the map and the recorded pictures |
 | `src/engine/dm2_modern_gl.c` | Draws the scene with OpenGL 3.3 in its own hidden context |
+| `src/engine/dm2_modern_fixtures.inc` | Builds pillars, furniture and trees |
+| `src/engine/dm2_modern_bodies.c` | Poses DM1's and CSB's creature and item models for this view |
 | `include/dm2_modern_stone_gl.inc` | Creates the stone, on top of the DM1 shader in `dm1_modern_stone_gl.inc` |
 | `m11_present_dm2_modern_page` | Presents the page, in `src/engine/main_loop_m11.c` |
 
@@ -38,14 +40,27 @@ its square is, and depth only decides what hides what.
   `skguivwp.cpp:2660-2679`). Pits, holes in the roof and the alcoves
   WALL_GFX 1 and 38 are cut out of the stone.
 - Doors and their posts are the recorded pictures with a solid edge.
-- Creatures, items, missiles, wall ornaments, sky and weather are the
-  recorded pictures at the depth of their square.
+- DM2 keeps pillars, tables, barrels, boulders, wells, fountains, fire bowls
+  and trees in the GDAT category CREATURES. The recorder keeps the category,
+  type, heading and 5x5 cell of each picture, and `dm2_modern_fixtures.inc`
+  builds the types that `dm2_modern_fixture_known` lists.
+- Creatures that DM1 or CSB has as well use those models, with a tint where
+  DM2 paints them in another color: types 12 (Golem), 16 (Ghost), 32
+  (Vexirk), 38 (Mummy), 65 (Skeleton) and 74 (Hellhound). The table is
+  `creature_twin`. They stand on their 5x5 cell, turn with the map heading and
+  strike while their CCM command is a blow, a throw or a spell.
+- Items that DM1 has as well use those models, as wide as DM2's own picture.
+  The table is `s_items`. They lie on the floor, in the alcove ahead and on
+  furniture.
+- Other creatures and items, missiles, wall ornaments, sky and weather are
+  the recorded pictures at the depth of their square.
 - Messages and the pointer are the pixels that differ between the finished
   frame and the recorded view.
 
 ## Tests and captures
 
-`dm2_modern_gl` draws a small made-up corridor.
+`dm2_modern_gl` draws a small made-up corridor with a table, flames, an item
+and a creature.
 `dm2_modern_original_unchanged_real_media` compares Original frames with the
 recorder off and on, and needs the DOS English archive.
 `dm2_modern_dungeon_capture` saves views through the game's own presenter:
@@ -59,6 +74,7 @@ Its output holds original graphics. Keep it out of Git.
 
 - Only the DOS English edition has been compared with Original.
 - There are no side views at 21:9 or 32:9.
-- Creatures and items are flat pictures.
+- About twenty creatures and the items that DM1 lacks, such as the shields and
+  the quiver, are flat pictures. So is everything in flight.
 - The machine in WALL_GFX 92 and the roots in 105 keep their picture.
 - The coping and the brackets on the battlements are missing.

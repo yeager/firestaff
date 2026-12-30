@@ -35,6 +35,14 @@ typedef struct DM2_ModernPicture {
     int8_t forward, side; /* square relative to the party */
     uint8_t flip;         /* bit 0 mirrors columns, bit 1 rows */
     uint8_t index;        /* WALL_GFX number of an alcove */
+    /* The GDAT image, when the source names one. 15 is CREATURES and 16 to
+     * 21 are the item categories. */
+    uint8_t category, type, field;
+    uint8_t heading;      /* creature: 0 away from the party, 1 right,
+                             2 towards it, 3 left */
+    uint8_t spot;         /* creature: cell of its 5x5 grid, 255 unknown */
+    uint8_t command;      /* creature: CCM command of its AI slot */
+    uint16_t object;      /* creature: record handle */
     int16_t x, y, w, h;   /* place in the 224x136 view */
     int16_t source_w, source_h;
     int16_t key;          /* transparent index, or -1 */

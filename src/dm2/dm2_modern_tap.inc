@@ -4,6 +4,8 @@ static struct {
     int armed, recording, partial;
     uint8_t kind, index;
     int8_t forward, side;
+    uint8_t category, type, field, heading, spot, command;
+    uint16_t object;
     DM2_ModernPictures *list;
 } s_modern_tap;
 
@@ -85,6 +87,29 @@ static void dm2_modern_tap_at(int kind, int forward, int side)
     s_modern_tap.forward = (int8_t)forward;
     s_modern_tap.side = (int8_t)side;
     s_modern_tap.index = 0;
+    s_modern_tap.category = 0;
+    s_modern_tap.heading = 2;
+    s_modern_tap.spot = 255;
+    s_modern_tap.command = 0;
+    s_modern_tap.object = 0;
+}
+
+/* The GDAT image that the next picture shows. Category 0 is unknown. */
+static void dm2_modern_tap_image(int category, int type, int field)
+{
+    s_modern_tap.category = (uint8_t)category;
+    s_modern_tap.type = (uint8_t)type;
+    s_modern_tap.field = (uint8_t)field;
+}
+
+static void dm2_modern_tap_creature(const DM2_V1_ViewportState *s,
+                                    const DM2_CreatureSprite *sprite)
+{
+    s_modern_tap.heading = (uint8_t)((sprite->direction - s->party_dir) & 3);
+    s_modern_tap.spot = sprite->source_occupancy_5x5_valid
+        ? sprite->source_occupancy_5x5 : 255;
+    s_modern_tap.command = sprite->source_command;
+    s_modern_tap.object = sprite->object_id;
 }
 
 /* SKWINDOS dm2data.cpp:804-813 table1d6ad0: the square of each view cell. */
@@ -131,6 +156,13 @@ static DM2_ModernPicture *dm2_modern_tap_new(void)
     p->forward = s_modern_tap.forward;
     p->side = s_modern_tap.side;
     p->index = s_modern_tap.index;
+    p->category = s_modern_tap.category;
+    p->type = s_modern_tap.type;
+    p->field = s_modern_tap.field;
+    p->heading = s_modern_tap.heading;
+    p->spot = s_modern_tap.spot;
+    p->command = s_modern_tap.command;
+    p->object = s_modern_tap.object;
     return p;
 }
 

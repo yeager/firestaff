@@ -2,6 +2,9 @@
  * window and context, like dm1_modern_gl_adapter.c, and shares the carved
  * stone of DM1 (docs/dm1/modern_carved_stone.md). */
 #include "dm2_modern_scene.h"
+#include "dm2_modern_bodies.h"
+#include "dm1_modern_creature_sculpt.h"
+#include "dm1_modern_creature_skin.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -61,6 +64,8 @@ typedef GLenum (APIENTRY Dm2Gl1ge)(void);
     F(PFNGLGENBUFFERSPROC, GenBuffers) F(PFNGLBINDBUFFERPROC, BindBuffer) \
     F(PFNGLBUFFERDATAPROC, BufferData) F(PFNGLDELETEBUFFERSPROC, DeleteBuffers) \
     F(PFNGLENABLEVERTEXATTRIBARRAYPROC, EnableVertexAttribArray) \
+    F(PFNGLDISABLEVERTEXATTRIBARRAYPROC, DisableVertexAttribArray) \
+    F(PFNGLUNIFORM2FPROC, Uniform2f) \
     F(PFNGLVERTEXATTRIBPOINTERPROC, VertexAttribPointer) \
     F(PFNGLGENFRAMEBUFFERSPROC, GenFramebuffers) \
     F(PFNGLBINDFRAMEBUFFERPROC, BindFramebuffer) \
@@ -86,6 +91,7 @@ typedef struct Dm2Vertex {
     float at[3], flat[3], normal[3], across[3], along[3];
     float uv[2], local[2], corners[4];
     float kind;
+    uint8_t paint[4]; /* half its own color, then 0 for none or 255 for metal */
 } Dm2Vertex;
 
 enum { DM2_STONE_SIDE = 1024, DM2_STONE_KINDS = 4, DM2_STONE_BANDS = 16,
@@ -102,7 +108,9 @@ static struct {
     SDL_GLContext context;
     int unavailable;
     Dm2Gl gl;
-    GLuint stone, stoneProgram, spriteProgram, vao, vbo;
+    GLuint stone, stoneProgram, spriteProgram, meshProgram, vao, vbo, meshVbo;
+    GLuint skins[DM2_BODY_FILES][2];
+    DM2_ModernMeshVertex *mesh;
     GLuint sampleFbo, sampleColor, sampleDepth, fbo, color;
     int width, height, style; /* style of the baked stone, plus one */
     uint32_t frame;
@@ -125,18 +133,34 @@ static const char s_bakeFragment[] =
 #include "dm2_modern_stone_gl.inc"
     ;
 
+/* Squares are numbered from the left and from two rows behind. */
+#define DM2_LIGHT_GLSL \
+    "bool open(ivec2 c){if(c.x<0||c.x>10||c.y<0||c.y>7)return false;\n" \
+    " return (grid[c.y]&(1<<c.x))!=0;}\n" \
+    "float seen(vec2 from,vec2 to){vec2 p=from+vec2(5.5,2.5),d=to-from;\n" \
+    " ivec2 c=ivec2(floor(p)),way=ivec2(d.x<0.0?-1:1,d.y<0.0?-1:1);\n" \
+    " vec2 inv=1.0/max(abs(d),vec2(0.00001));\n" \
+    " vec2 next=vec2(way.x>0?float(c.x+1)-p.x:p.x-float(c.x),\n" \
+    "  way.y>0?float(c.y+1)-p.y:p.y-float(c.y))*inv;\n" \
+    " for(int i=0;i<14;i++){if(min(next.x,next.y)>=1.0)return 1.0;\n" \
+    "  if(next.x<next.y){next.x+=inv.x;c.x+=way.x;}else{next.y+=inv.y;c.y+=way.y;}\n" \
+    "  if(!open(c))return 0.0;}\n" \
+    " return 1.0;}\n" \
+    "vec3 tone(vec3 c){c=c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14);return pow(clamp(c,0.0,1.0),vec3(1.0/2.2));}\n" \
+    "const vec3 zenith=vec3(0.80,0.92,1.10);\n"
+
 static const char s_stoneVertex[] =
     "#version 330 core\n"
     "layout(location=0) in vec3 at;layout(location=1) in vec3 normal;\n"
     "layout(location=2) in vec3 across;layout(location=3) in vec3 along;\n"
     "layout(location=4) in vec2 uv;layout(location=5) in vec2 local;\n"
     "layout(location=6) in vec4 corners;layout(location=7) in float kind;\n"
-    "layout(location=8) in vec3 level;\n"
+    "layout(location=8) in vec3 level;layout(location=9) in vec4 paint;\n"
     "uniform vec4 lens;uniform float eye;\n"
-    "out vec3 vAt,vLevel,vNormal;out vec2 vUv,vLocal;\n"
-    "flat out vec3 vAcross,vAlong;flat out vec4 vCorners;flat out int vKind;\n"
+    "out vec3 vAt,vLevel,vNormal,vAcross,vAlong;out vec2 vUv,vLocal;\n"
+    "flat out vec4 vCorners,vPaint;flat out int vKind;\n"
     "void main(){vAt=at;vLevel=level;vUv=uv;vLocal=local;vNormal=normal;vAcross=across;\n"
-    " vAlong=along;vCorners=corners;vKind=int(kind+0.5);\n"
+    " vAlong=along;vCorners=corners;vKind=int(kind+0.5);vPaint=paint;\n"
     " float z=at.z+eye;\n"
     /* lens: focal length, centre column, horizon row, near plane. */
     " gl_Position=vec4((lens.x*at.x+(lens.y-112.0)*z)/112.0,\n"
@@ -144,25 +168,14 @@ static const char s_stoneVertex[] =
 
 static const char s_stoneFragment[] =
     "#version 330 core\n"
-    "in vec3 vAt,vLevel,vNormal;in vec2 vUv,vLocal;\n"
-    "flat in vec3 vAcross,vAlong;flat in vec4 vCorners;flat in int vKind;\n"
+    "in vec3 vAt,vLevel,vNormal,vAcross,vAlong;in vec2 vUv,vLocal;\n"
+    "flat in vec4 vCorners,vPaint;flat in int vKind;\n"
     "out vec4 color;\n"
     "uniform sampler2DArray stoneMaps;uniform vec2 cameraXZ;\n"
     "uniform float eye,light,sky,hedge;uniform vec3 tint[3];uniform vec3 fog;\n"
     "uniform int grid[8];uniform vec4 blobs[16];uniform int blobCount;\n"
 #include "dm1_modern_stone_shade_gl.inc"
-    /* Squares are numbered from the left and from two rows behind. */
-    "bool open(ivec2 c){if(c.x<0||c.x>10||c.y<0||c.y>7)return false;\n"
-    " return (grid[c.y]&(1<<c.x))!=0;}\n"
-    "float seen(vec2 from,vec2 to){vec2 p=from+vec2(5.5,2.5),d=to-from;\n"
-    " ivec2 c=ivec2(floor(p)),way=ivec2(d.x<0.0?-1:1,d.y<0.0?-1:1);\n"
-    " vec2 inv=1.0/max(abs(d),vec2(0.00001));\n"
-    " vec2 next=vec2(way.x>0?float(c.x+1)-p.x:p.x-float(c.x),\n"
-    "  way.y>0?float(c.y+1)-p.y:p.y-float(c.y))*inv;\n"
-    " for(int i=0;i<14;i++){if(min(next.x,next.y)>=1.0)return 1.0;\n"
-    "  if(next.x<next.y){next.x+=inv.x;c.x+=way.x;}else{next.y+=inv.y;c.y+=way.y;}\n"
-    "  if(!open(c))return 0.0;}\n"
-    " return 1.0;}\n"
+    DM2_LIGHT_GLSL
     /* As stoneTrace, with more steps where the relief is close. */
     "vec2 trace(vec2 uv,vec2 into,float layer,float level,float far,out float top){\n"
     " int steps=far<1.8?28:far<3.0?16:9;float before=0.0,last=0.0;\n"
@@ -173,8 +186,6 @@ static const char s_stoneFragment[] =
     "  before=gap;last=d;}\n"
     " top=0.0;return uv+into;}\n"
     "float corner(float d,float solid){return 1.0-solid*0.55*exp(-d*7.0);}\n"
-    "vec3 tone(vec3 c){c=c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14);return pow(clamp(c,0.0,1.0),vec3(1.0/2.2));}\n"
-    "const vec3 zenith=vec3(0.80,0.92,1.10);\n"
     /* Leaves and blades: an outline, a rib and light that shines through. */
     "void foliage(){float x=abs(vLocal.x),y=vLocal.y,shape=vKind==5?sin(3.1416*pow(y,0.75)):1.0-y;\n"
     " if(x>shape)discard;float far=vAt.z+eye;vec3 n=normalize(vNormal),toward=normalize(vec3(0,0,-eye)-vAt);\n"
@@ -197,7 +208,8 @@ static const char s_stoneFragment[] =
     " float facing=dot(toward,level),fade=1.0-smoothstep(4.0,8.0,far),top;\n"
     " vec2 into=-vec2(dot(toward,side),dot(toward,up))*\n"
     "  (0.75*stoneDepth/stoneTile*fade*smoothstep(0.08,0.34,facing))/max(facing,0.16);\n"
-    " vec2 uv=vKind==4?at:trace(at,into,layer,stoneLevel(gx,gy),far,top);\n"
+    " bool metal=vPaint.a>0.9;\n"
+    " vec2 uv=vKind==4||metal?at:trace(at,into,layer,stoneLevel(gx,gy),far,top);\n"
     " vec4 skin=textureGrad(stoneMaps,vec3(uv,layer),gx,gy);\n"
     " vec4 form=textureGrad(stoneMaps,vec3(uv,layer+1.0),gx,gy);\n"
     " form.xy=form.xy*2.0-1.0;\n"
@@ -207,8 +219,10 @@ static const char s_stoneFragment[] =
     "  vec4 b=textureGrad(stoneMaps,vec3(q,7.0),gx.yx*5.0,gy.yx*5.0);\n"
     "  form.xy+=(b.yx*2.0-1.0)*0.5*close;form.w*=mix(1.0,b.w,0.5*close);\n"
     "  skin.rgb*=mix(vec3(1),clamp(a.rgb/0.80,0.5,1.3),0.6*close);}\n"
+    /* Metal and water are smoother than any stone. */
+    " if(metal){form.xy*=0.22;form.zw=vec2(0.3,mix(1.0,form.w,0.3));skin.rgb=mix(vec3(0.86),skin.rgb,0.35);}\n"
     " vec3 n=normalize(side*form.x+up*form.y+level*sqrt(max(0.05,1.0-dot(form.xy,form.xy))));\n"
-    " vec3 albedo=pow(skin.rgb,vec3(2.2))*(vKind==4?vec3(2.3,1.0,0.26):tint[vKind==3?0:vKind]*(vKind==3?1.25:hedge>0.0&&vKind==0?0.22:1.0));\n"
+    " vec3 albedo=pow(skin.rgb,vec3(2.2))*(vPaint.a>0.0?vPaint.rgb*2.0:vKind==4?vec3(2.3,1.0,0.26):tint[vKind==3?0:vKind]*(vKind==3?1.25:hedge>0.0&&vKind==0?0.22:1.0));\n"
     /* Dark where surfaces meet. */
     " float ao=corner(vLocal.x,vCorners.x)*corner(1.0-vLocal.x,vCorners.y)*\n"
     "  corner(vLocal.y,vCorners.z)*corner(1.0-vLocal.y,vCorners.w);\n"
@@ -225,9 +239,12 @@ static const char s_stoneFragment[] =
     " float falloff=1.0/(0.45+0.80*d2);\n"
     " vec3 h=normalize(l+toward);float rough=form.z,gloss=mix(60.0,8.0,rough);\n"
     " float spec=pow(max(dot(n,h),0.0),gloss)*(1.0-rough)*0.35;\n"
+    " vec3 shine=vec3(1);if(metal){shine=vPaint.rgb*2.0;spec=pow(max(dot(n,h),0.0),28.0)*3.0;\n"
+    /* Metal mirrors the lit floor and the dark above it. */
+    "  vec3 r=reflect(-toward,n);albedo*=0.35+0.9*smoothstep(0.35,-0.6,r.y);}\n"
     " float wrap=clamp((dot(n,l)+0.12)/1.12,0.0,1.0);\n"
     " vec3 fire=vec3(1.0,0.72,0.47)*0.80*light;\n"
-    " vec3 result=albedo*fire*wrap*lit*falloff+fire*spec*lit*falloff*0.4;\n"
+    " vec3 result=albedo*fire*wrap*lit*falloff+fire*shine*spec*lit*falloff*0.4;\n"
     /* Light that has bounced once, and a cold rest from nowhere. */
     " result+=albedo*fire*0.11*ao/(1.0+0.30*d2);\n"
     " result+=albedo*(vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
@@ -237,6 +254,57 @@ static const char s_stoneFragment[] =
     /* Shafts above and below fade into the dark. */
     " result*=exp(-7.0*max(0.0,max(vLevel.y-0.18,-0.50-vLevel.y)));\n"
     " float haze=1.0-exp(-max(far-2.0,0.0)*0.16);result=mix(result,fog,haze*0.6);\n"
+    " color=vec4(tone(result),1.0);}\n";
+
+/* Creatures and items stand in the same light as the stone. */
+static const char s_meshVertex[] =
+    "#version 330 core\n"
+    "layout(location=0) in vec3 at;layout(location=1) in vec3 normal;\n"
+    "layout(location=2) in vec2 uv;layout(location=3) in vec3 color;\n"
+    "layout(location=4) in vec3 surface;\n"
+    "uniform vec4 lens;uniform float eye;\n"
+    "out vec3 vAt,vNormal,vColor,vSurface;out vec2 vUv;\n"
+    "void main(){vAt=at;vNormal=normal;vUv=uv;vColor=color;vSurface=surface;\n"
+    " float z=at.z+eye;\n"
+    " gl_Position=vec4((lens.x*at.x+(lens.y-112.0)*z)/112.0,\n"
+    "  (lens.x*at.y-(lens.z-68.0)*z)/68.0,z-2.0*lens.w,z);}\n";
+
+static const char s_meshFragment[] =
+    "#version 330 core\n"
+    "in vec3 vAt,vNormal,vColor,vSurface;in vec2 vUv;out vec4 color;\n"
+    "uniform float eye,light,sky;uniform vec3 fog;uniform int grid[8],skinned;\n"
+    "uniform vec2 stand;uniform sampler2D skin,form;uniform vec3 tint,bounce;\n"
+    DM2_LIGHT_GLSL
+    "void main(){vec3 toward=normalize(vec3(0,0,-eye)-vAt),n=normalize(vNormal);\n"
+    " vec3 albedo=vColor;float rough=clamp(vSurface.x,0.08,1.0),metal=vSurface.y,glow=vSurface.z,ao=1.0;\n"
+    " if(skinned!=0){vec4 c=texture(skin,vUv),d=texture(form,vUv);if(c.a<0.02)discard;\n"
+    "  albedo=pow(c.rgb,vec3(2.2));rough=max(c.a,0.12);metal=0.0;ao=d.b;glow=d.a*1.6;\n"
+    "  vec3 px=dFdx(vAt),py=dFdy(vAt);vec2 ux=dFdx(vUv),uy=dFdy(vUv);\n"
+    "  float det=ux.x*uy.y-ux.y*uy.x;\n"
+    "  if(abs(det)>1e-14){vec3 t=(px*uy.y-py*ux.y)/det,b=(py*ux.x-px*uy.x)/det;t-=n*dot(n,t);\n"
+    "   if(dot(t,t)>1e-12){t=normalize(t);vec3 e=cross(n,t);if(dot(e,b)<0.0)e=-e;\n"
+    "    vec2 s=d.rg*2.0-254.0/255.0;n=normalize(t*s.x+e*s.y+n*sqrt(max(0.04,1.0-dot(s,s))));}}}\n"
+    " if(dot(n,toward)<0.0&&skinned==0)n=-n;\n"
+    " albedo*=tint;\n"
+    " vec3 lamp=vec3(0.16,0.02,0.10),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
+    /* The square where the body stands is lit or not as a whole. */
+    " float lit=0.0;for(int i=0;i<4;i++){float a=float(i)*1.5708+0.6;\n"
+    "  lit+=0.25*seen(lamp.xz+vec2(cos(a),sin(a))*0.05,mix(vAt.xz,stand,0.5));}\n"
+    " float falloff=1.0/(0.45+0.80*d2);vec3 h=normalize(l+toward);\n"
+    " float nl=max(dot(n,l),0.0),nv=max(dot(n,toward),0.05),nh=max(dot(n,h),0.0);\n"
+    " float a2=rough*rough;a2*=a2;float q=nh*nh*(a2-1.0)+1.0;\n"
+    " float k=0.5*rough*rough,shape=min(a2/(4.0*q*q),12.0)/((nl*(1.0-k)+k)*(nv*(1.0-k)+k)+0.02);\n"
+    " vec3 f0=mix(vec3(0.04),albedo,metal);\n"
+    " vec3 f=f0+(1.0-f0)*pow(1.0-max(dot(h,toward),0.0),5.0);\n"
+    " vec3 fire=vec3(1.0,0.72,0.47)*light;\n"
+    " float wrap=clamp((dot(n,l)+0.18)/1.18,0.0,1.0);\n"
+    " vec3 result=(albedo*(1.0-metal)*wrap*1.15+f*shape*nl*0.8)*fire*lit*falloff;\n"
+    " vec3 r=reflect(-toward,n);float floorward=smoothstep(0.5,-0.6,r.y);\n"
+    " vec3 around=albedo*(1.0-metal)+f0*mix(0.6,2.2,floorward)*(1.0-0.6*rough);\n"
+    " result+=around*bounce*fire*0.14*ao/(1.0+0.30*d2)*mix(0.7,1.2,n.y*0.5+0.5);\n"
+    " result+=around*(bounce*vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
+    " result*=mix(0.6,1.0,ao);result+=albedo*glow;\n"
+    " float far=vAt.z+eye,haze=1.0-exp(-max(far-2.0,0.0)*0.16);result=mix(result,fog,haze*0.6);\n"
     " color=vec4(tone(result),1.0);}\n";
 
 static const char s_spriteVertex[] =
@@ -249,8 +317,36 @@ static const char s_spriteVertex[] =
 
 static const char s_spriteFragment[] =
     "#version 330 core\n"
-    "in vec2 uv;out vec4 color;uniform sampler2D picture;uniform float relight,shade;\n"
-    "void main(){vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
+    "in vec2 uv;out vec4 color;uniform sampler2D picture;uniform float relight,shade,seconds;\n"
+    "uniform int effect;\n"
+    "float pick(vec2 p){p=fract(p*vec2(0.1031,0.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}\n"
+    "float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);\n"
+    " return mix(mix(pick(i),pick(i+vec2(1,0)),f.x),mix(pick(i+vec2(0,1)),pick(i+vec2(1,1)),f.x),f.y);}\n"
+    "float smoke(vec2 p){return 0.55*cloud(p)+0.30*cloud(p*2.1+7.3)+0.15*cloud(p*4.3+3.1);}\n"
+    /* Tongues that rise, bend and tear off. */
+    "vec4 flames(){float x=2.0*uv.x-1.0,y=1.0-uv.y;\n"
+    " x+=(smoke(vec2(3.0*uv.x+9.0,2.5*y-1.7*seconds))-0.5)*0.9*y;\n"
+    " float n=smoke(vec2(4.2*uv.x+31.0,2.4*y-2.6*seconds));\n"
+    " float heat=1.35*n+0.55-1.25*y-1.15*x*x;heat*=smoothstep(0.0,0.14,y)*smoothstep(1.0,0.62,abs(2.0*uv.x-1.0));\n"
+    " float a=smoothstep(0.18,0.42,heat);\n"
+    " vec3 c=mix(vec3(0.75,0.10,0.01),vec3(1.0,0.45,0.04),smoothstep(0.2,0.5,heat));\n"
+    " c=mix(c,vec3(1.0,0.85,0.30),smoothstep(0.45,0.80,heat));\n"
+    " c=mix(c,vec3(1.0,0.98,0.80),smoothstep(0.80,1.15,heat));\n"
+    " vec2 cell=vec2(uv.x*9.0+0.6*sin(3.0*y+seconds),y*7.0-1.9*seconds),q=fract(cell)-0.5;\n"
+    " float spark=pick(floor(cell))>0.86?smoothstep(0.12,0.02,length(q))*(1.0-y):0.0;\n"
+    " return vec4(mix(c,vec3(1.0,0.6,0.15),spark*(1.0-a)),max(a,spark));}\n"
+    /* Arcs of drops from the top of a spout. */
+    "vec4 spray(vec3 tone){float x=2.0*uv.x-1.0,y=1.0-uv.y,a=0.0;\n"
+    " for(int i=0;i<9;i++){float w=(float(i)-4.0)*0.21+0.03*sin(5.0*float(i));if(i==4)w=0.02;\n"
+    "  float t=clamp(x/w,0.0,1.4),high=0.42+0.50*fract(float(i)*0.37+0.2);\n"
+    "  float path=0.40+2.6*high*0.5*t-(1.3*high+0.40)*t*t;\n"
+    "  float thin=abs(y-path)/(1.0+abs((1.3*high-2.0*(1.3*high+0.40)*t)/w)*0.5);\n"
+    "  float drops=0.35+0.65*smoothstep(0.35,0.75,cloud(vec2(14.0*t-9.0*seconds,float(i)*7.0)));\n"
+    "  if(x/w>=0.0&&t<1.0&&path>0.0)a=max(a,smoothstep(0.016,0.003,thin)*drops*(1.0-0.45*t));}\n"
+    " return vec4(tone,a*0.8);}\n"
+    "void main(){if(effect!=0){color=effect==1?flames():spray(effect==2?vec3(0.55,0.80,0.98):vec3(0.55,0.02,0.02));\n"
+    " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
+    " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
     " c.rgb=mix(c.rgb,c.rgb*vec3(1.07,0.98,0.84),relight);\n"
     " color=vec4(c.rgb*shade,c.a);}\n";
@@ -452,7 +548,9 @@ static int open_context(void)
     g->GenBuffers(1, &s_dm2gl.vbo);
     s_dm2gl.stoneProgram = link_program(g, s_stoneVertex, s_stoneFragment);
     s_dm2gl.spriteProgram = link_program(g, s_spriteVertex, s_spriteFragment);
-    return s_dm2gl.stoneProgram && s_dm2gl.spriteProgram;
+    s_dm2gl.meshProgram = link_program(g, s_meshVertex, s_meshFragment);
+    g->GenBuffers(1, &s_dm2gl.meshVbo);
+    return s_dm2gl.stoneProgram && s_dm2gl.spriteProgram && s_dm2gl.meshProgram;
 }
 
 void dm2_modern_gl_close(void)
@@ -461,6 +559,8 @@ void dm2_modern_gl_close(void)
     SDL_GLContext context = SDL_GL_GetCurrentContext();
     if (context == s_dm2gl.context) { window = NULL; context = NULL; }
     free(s_dm2gl.vertices);
+    free(s_dm2gl.mesh);
+    dm2_modern_bodies_free();
     /* The context owns every object, so destroying it frees them all. */
     if (s_dm2gl.context) SDL_GL_DestroyContext(s_dm2gl.context);
     if (s_dm2gl.window) SDL_DestroyWindow(s_dm2gl.window);
@@ -640,6 +740,7 @@ static void put_vertex(const Dm2Frame *frame, const Dm2Face *face, float a, floa
     v->local[1] = b;
     memcpy(v->corners, face->corners, sizeof(v->corners));
     v->kind = (float)face->kind;
+    memset(v->paint, 0, sizeof(v->paint));
 }
 
 static void add_face(const Dm2Frame *frame, const Dm2Face *face)
@@ -1029,11 +1130,14 @@ static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const 
         add_leaves(frame, face, sqrtf(mx * mx + (mz + DM2_SCENE_EYE) * (mz + DM2_SCENE_EYE)));
 }
 
+#include "dm2_modern_fixtures.inc"
+
 /* What the geometry depends on. Turning a light on does not rebuild it. */
 typedef struct Dm2Plan {
     uint8_t cells[DM2_SCENE_ROWS][DM2_SCENE_COLUMNS];
     DM2_ModernNiche niches[DM2_SCENE_NICHE_MAX];
-    int x, y, direction, style, sky, niche_count;
+    DM2_ModernFixture fixtures[DM2_SCENE_FIXTURE_MAX];
+    int fixture_count, x, y, direction, style, sky, niche_count;
     float top;
 } Dm2Plan;
 
@@ -1050,6 +1154,8 @@ static int geometry_changed(const DM2_ModernScene *scene)
     now.sky = scene->sky;
     now.niche_count = scene->niche_count;
     memcpy(now.niches, scene->niches, sizeof(now.niches));
+    now.fixture_count = scene->fixture_count;
+    memcpy(now.fixtures, scene->fixtures, sizeof(now.fixtures));
     now.top = scene->top;
     if (s_dm2gl.count > 0 && !memcmp(&now, &last, sizeof(now))) return 0;
     last = now;
@@ -1115,6 +1221,8 @@ static int build_geometry(const DM2_ModernScene *scene)
             if (frame.cave && row >= DM2_SCENE_BEHIND - 1)
                 add_spikes(&frame, x + 0.5f, z + 0.5f, scene->sky);
         }
+    for (int i = 0; i < scene->fixture_count; ++i)
+        add_fixture(&frame, &scene->fixtures[i]);
     return s_dm2gl.failed ? 0 : s_dm2gl.count;
 }
 
@@ -1148,6 +1256,93 @@ static GLuint picture_texture(const DM2_ModernQuad *quad)
     return slot->name;
 }
 
+static void grid_rows(const DM2_ModernScene *scene, GLint grid[DM2_SCENE_ROWS])
+{
+    for (int row = 0; row < DM2_SCENE_ROWS; ++row) {
+        grid[row] = 0;
+        for (int column = 0; column < DM2_SCENE_COLUMNS; ++column)
+            grid[row] |= is_open(scene, row, column) << column;
+    }
+}
+
+static int bind_skin(int file)
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    GLuint *names = s_dm2gl.skins[file];
+    const uint8_t *pages = names[0] ? NULL : dm2_modern_body_skin(file);
+    if (!names[0] && !pages) return 0;
+    if (!names[0]) g->GenTextures(2, names);
+    for (int i = 0; i < 2; ++i) {
+        g->ActiveTexture((GLenum)(GL_TEXTURE0 + i));
+        g->BindTexture(GL_TEXTURE_2D, names[i]);
+        if (!pages) continue;
+        g->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        g->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, DM1_MODERN_SKIN_SIZE,
+            DM1_MODERN_SKIN_SIZE, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+            pages + (size_t)i * DM1_MODERN_SKIN_BYTES);
+        g->GenerateMipmap(GL_TEXTURE_2D);
+        g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        g->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
+    g->ActiveTexture(GL_TEXTURE0);
+    if (pages) dm2_modern_body_drop_skin(file);
+    return 1;
+}
+
+static void draw_bodies(const DM2_ModernScene *scene, const float lens[4])
+{
+    static const struct { int size; size_t at; } fields[] = {
+        { 3, offsetof(DM2_ModernMeshVertex, at) },
+        { 3, offsetof(DM2_ModernMeshVertex, normal) },
+        { 2, offsetof(DM2_ModernMeshVertex, uv) },
+        { 3, offsetof(DM2_ModernMeshVertex, color) },
+        { 3, offsetof(DM2_ModernMeshVertex, surface) } };
+    const Dm2Gl *g = &s_dm2gl.gl;
+    const GLuint program = s_dm2gl.meshProgram;
+    GLint grid[DM2_SCENE_ROWS];
+    static const float plain[3] = { 1, 1, 1 }; /* items carry theirs */
+    float bounce[3];
+    if (!scene->body_count) return;
+    if (!s_dm2gl.mesh)
+        s_dm2gl.mesh = malloc(DM1_MODERN_SCULPT_MAX_INDICES * sizeof(*s_dm2gl.mesh));
+    if (!s_dm2gl.mesh) return;
+    grid_rows(scene, grid);
+    g->BindBuffer(GL_ARRAY_BUFFER, s_dm2gl.meshVbo);
+    for (GLuint i = 0; i < 10; ++i) {
+        if (i >= SDL_arraysize(fields)) { g->DisableVertexAttribArray(i); continue; }
+        g->EnableVertexAttribArray(i);
+        g->VertexAttribPointer(i, fields[i].size, GL_FLOAT, GL_FALSE,
+            sizeof(DM2_ModernMeshVertex), (const void *)fields[i].at);
+    }
+    g->UseProgram(program);
+    g->Uniform4fv(uniform(program, "lens"), 1, lens);
+    g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
+    /* What moves stays visible in the dark. */
+    g->Uniform1f(uniform(program, "light"), 0.09f + 0.91f * scene->light);
+    g->Uniform1f(uniform(program, "sky"), scene->sky ? scene->day : 0.0f);
+    g->Uniform3fv(uniform(program, "fog"), 1, scene->fog);
+    /* Light that comes back from the walls and the floor. */
+    for (int i = 0; i < 3; ++i) bounce[i] = 0.4f + 0.3f * (scene->wall[i] + scene->floor[i]);
+    g->Uniform3fv(uniform(program, "bounce"), 1, bounce);
+    g->Uniform1iv(uniform(program, "grid"), DM2_SCENE_ROWS, grid);
+    g->Uniform1i(uniform(program, "skin"), 0);
+    g->Uniform1i(uniform(program, "form"), 1);
+    for (int i = 0; i < scene->body_count; ++i) {
+        const DM2_ModernBody *body = &scene->bodies[i];
+        int count;
+        if (!body->kind && (body->model < 0 || body->model >= DM2_BODY_FILES ||
+                            !bind_skin(body->model))) continue;
+        count = dm2_modern_body_build(body, s_dm2gl.mesh, DM1_MODERN_SCULPT_MAX_INDICES);
+        if (!count) continue;
+        g->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(*s_dm2gl.mesh)),
+                      s_dm2gl.mesh, GL_STREAM_DRAW);
+        g->Uniform1i(uniform(program, "skinned"), !body->kind);
+        g->Uniform3fv(uniform(program, "tint"), 1, body->kind ? plain : body->tint);
+        g->Uniform2f(uniform(program, "stand"), body->x, body->z);
+        g->DrawArrays(GL_TRIANGLES, 0, count);
+    }
+}
+
 static void draw_stone(const DM2_ModernScene *scene, const float lens[4], int count,
                        int changed)
 {
@@ -1156,7 +1351,7 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4], int co
         { 3, offsetof(Dm2Vertex, across) }, { 3, offsetof(Dm2Vertex, along) },
         { 2, offsetof(Dm2Vertex, uv) }, { 2, offsetof(Dm2Vertex, local) },
         { 4, offsetof(Dm2Vertex, corners) }, { 1, offsetof(Dm2Vertex, kind) },
-        { 3, offsetof(Dm2Vertex, flat) } };
+        { 3, offsetof(Dm2Vertex, flat) }, { 0, offsetof(Dm2Vertex, paint) } };
     const Dm2Gl *g = &s_dm2gl.gl;
     const GLuint program = s_dm2gl.stoneProgram;
     float tint[9];
@@ -1164,18 +1359,16 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4], int co
     memcpy(tint, scene->wall, sizeof(scene->wall));
     memcpy(tint + 3, scene->floor, sizeof(scene->floor));
     memcpy(tint + 6, scene->ceiling, sizeof(scene->ceiling));
-    for (int row = 0; row < DM2_SCENE_ROWS; ++row) {
-        grid[row] = 0;
-        for (int column = 0; column < DM2_SCENE_COLUMNS; ++column)
-            grid[row] |= is_open(scene, row, column) << column;
-    }
+    grid_rows(scene, grid);
     g->BindBuffer(GL_ARRAY_BUFFER, s_dm2gl.vbo);
     if (changed) g->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(Dm2Vertex)),
                   s_dm2gl.vertices, GL_DYNAMIC_DRAW);
     for (GLuint i = 0; i < SDL_arraysize(fields); ++i) {
         g->EnableVertexAttribArray(i);
-        g->VertexAttribPointer(i, fields[i].size, GL_FLOAT, GL_FALSE,
-                               sizeof(Dm2Vertex), (const void *)fields[i].at);
+        g->VertexAttribPointer(i, fields[i].size ? fields[i].size : 4,
+            fields[i].size ? GL_FLOAT : GL_UNSIGNED_BYTE,
+            fields[i].size ? GL_FALSE : GL_TRUE,
+            sizeof(Dm2Vertex), (const void *)fields[i].at);
     }
     g->UseProgram(program);
     g->BindTexture(GL_TEXTURE_2D_ARRAY, s_dm2gl.stone);
@@ -1208,7 +1401,9 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4])
     g->DepthMask(GL_FALSE);
     for (int i = 0; i < scene->quad_count; ++i) {
         const DM2_ModernQuad *quad = &scene->quads[i];
-        if (!picture_texture(quad)) continue;
+        if (!quad->effect && !picture_texture(quad)) continue;
+        g->Uniform1i(uniform(program, "effect"), quad->effect);
+        g->Uniform1f(uniform(program, "seconds"), scene->seconds + (float)i * 1.7f);
         g->Uniform1i(uniform(program, "flip"), quad->flip);
         g->Uniform1f(uniform(program, "relight"), quad->relight);
         /* A solid is a stack of its outline, seen a little smaller for
@@ -1223,6 +1418,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4])
             g->Uniform4fv(uniform(program, "place"), 1, place);
             g->Uniform1f(uniform(program, "z"), z);
             g->Uniform1f(uniform(program, "shade"),
+                quad->effect > 1 ? quad->relight :
                 slice ? 0.62f - 0.30f * (float)slice / SLICES : 1.0f);
             g->DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
@@ -1254,6 +1450,7 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
     g->ClearBufferfv(GL_COLOR, 0, clear);
     g->ClearBufferfv(GL_DEPTH, 0, &one);
     draw_stone(scene, lens, count, changed);
+    draw_bodies(scene, lens);
     draw_quads(scene, lens);
     g->BindFramebuffer(GL_READ_FRAMEBUFFER, s_dm2gl.sampleFbo);
     g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, s_dm2gl.fbo);

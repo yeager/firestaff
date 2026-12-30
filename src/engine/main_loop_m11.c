@@ -22813,6 +22813,10 @@ native_end_return_to_menu:
             int motionVisible;
             M11_Dm1ModernSetMotionClock(scriptCursor && *scriptCursor ? 0 : motionNow);
             motionVisible = M11_Dm1ModernMotionVisible();
+            M11_Dm2Modern_SetClock(scriptCursor && *scriptCursor ? 0 : motionNow);
+            if (gameView.sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+                gameView.presentationMode == M12_PRESENTATION_V22_MODERN)
+                motionVisible |= M11_Dm2Modern_Moving();
 #if defined(FIRESTAFF_CSB_V22_GL)
             csb_v22_sculpt_set_clock(scriptCursor && *scriptCursor ? 0 : motionNow);
             if (gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&

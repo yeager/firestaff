@@ -6210,7 +6210,12 @@ focused synthetic pixel test does not establish full visual parity.
 DM2 Modern draws the dungeon in 3D, see
 [DM2 Modern dungeon view](docs/dm2/dm2_modern_view.md). Open:
 
-- 3D models for creatures, items and doors. They are flat or solid pictures.
+- 3D models for the creatures that DM1 and CSB lack: GDAT types 0, 9, 13, 14,
+  15, 18, 23, 28/35, 29, 31, 34/67/68, 44, 56, 66/72 and 82. The spiked balls
+  27, 42, 43, 49, 52, 69, 76 and 87, the orb 48 and the machines 17, 41, 46,
+  47, 70 and 71 could be built without a sculpted model.
+- 3D models for the items that DM1 lacks: shields, helmets, the quiver,
+  carved staffs, mail, jewelry and gems. Items in flight are pictures.
 - Side views at 21:9 and 32:9.
 - The coping and the carved brackets on the battlements (GRAPHICSSET 4).
 - Smooth steps and turns between squares.

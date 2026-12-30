@@ -14,7 +14,9 @@ enum {
     DM2_SCENE_COLUMNS = 2 * DM2_SCENE_ASIDE + 1,
     DM2_SCENE_QUAD_MAX = 192,
     DM2_SCENE_BLOB_MAX = 16,
-    DM2_SCENE_NICHE_MAX = 12
+    DM2_SCENE_NICHE_MAX = 12,
+    DM2_SCENE_FIXTURE_MAX = 24,
+    DM2_SCENE_BODY_MAX = 64
 };
 
 /* The pinhole that fits DM2's own wall pictures. The eye is EYE squares
@@ -45,6 +47,7 @@ typedef struct DM2_ModernQuad {
     int texture_w, texture_h;
     float relight;        /* 0 keeps the painted colors */
     float thick;          /* depth of the solid behind the picture */
+    int effect;           /* 0 the picture, 1 flames, 2 water, 3 blood */
 } DM2_ModernQuad;
 
 /* An alcove in the wall of an open square. Side 0 is the far wall, 1 the
@@ -55,12 +58,42 @@ typedef struct DM2_ModernNiche {
     float half, low, high; /* half of the width, sill and lintel */
 } DM2_ModernNiche;
 
+/* A still object that is built as geometry. The type is its number in the
+ * GDAT category CREATURES, where DM2 keeps pillars and furniture. */
+typedef struct DM2_ModernFixture {
+    int type;
+    int heading;          /* map direction, 0 north to 3 west */
+    float x, z;           /* middle of its foot */
+} DM2_ModernFixture;
+
+/* A jointed creature or a loose item. */
+typedef struct DM2_ModernBody {
+    int kind;             /* 0 creature, 1 item */
+    int model;            /* creature: number of its files */
+    int item, subtype, graphic; /* item: DM1's type, subtype and graphic */
+    float x, y, z;        /* place of its foot; y is up from the eye */
+    float turn;           /* radians, 0 looks away from the party */
+    float size;           /* 1 is the size of the DM1 graphic */
+    float width;          /* item: source pixels of its width one square
+                             ahead, negative for the mirrored model */
+    float tint[3];        /* 1 keeps the colors of the model; a flask takes
+                             it as the linear color of its drink */
+    float phase, attack;  /* walk in radians, blow from 0 to 1 */
+} DM2_ModernBody;
+
+/* Returns zero for a type that keeps its picture. */
+int dm2_modern_fixture_known(int type);
+
 typedef struct DM2_ModernScene {
     int width, height;    /* output pixels */
     int party_x, party_y, direction;
     uint8_t cells[DM2_SCENE_ROWS][DM2_SCENE_COLUMNS];
     DM2_ModernNiche niches[DM2_SCENE_NICHE_MAX];
     int niche_count;
+    DM2_ModernFixture fixtures[DM2_SCENE_FIXTURE_MAX];
+    int fixture_count;
+    DM2_ModernBody bodies[DM2_SCENE_BODY_MAX];
+    int body_count;
     int style;            /* 0 masonry, 1 cave, 2 grass and hedges */
     int sky;              /* open air: no ceiling */
     float top;            /* height of the wall tops, up to the roof */
@@ -68,6 +101,8 @@ typedef struct DM2_ModernScene {
     float wall[3], floor[3], ceiling[3]; /* linear tint of the stone */
     float light;          /* 1 is a fresh torch */
     float fog[3];         /* linear color of the distance */
+    uint32_t generation;  /* counts the recorded frames */
+    float seconds;        /* clock of flames, water and creatures */
     DM2_ModernQuad quads[DM2_SCENE_QUAD_MAX]; /* far to near */
     int quad_count;
     float blobs[DM2_SCENE_BLOB_MAX][4]; /* x, z, radius, strength */
@@ -77,6 +112,9 @@ typedef struct DM2_ModernScene {
 /* Writes width x height RGBA8, top row first. Returns zero on failure. */
 typedef int (*DM2_ModernRender)(const DM2_ModernScene *scene, uint8_t *rgba,
                                 int stride);
+
+/* Whether the renderer has a model for a body. */
+typedef int (*DM2_ModernBodyKnown)(const DM2_ModernBody *body);
 
 int dm2_modern_gl_render(const DM2_ModernScene *scene, uint8_t *rgba,
                          int stride);

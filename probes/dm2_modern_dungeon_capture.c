@@ -17,6 +17,7 @@
 #include "m11_game_view.h"
 #include "dm2_modern_tap.h"
 #include "m11_dm2_modern.h"
+#include "dm2_modern_bodies.h"
 #include "main_loop_m11.h"
 #include "render_sdl_m11.h"
 #include "dm2_v1_boot.h"
@@ -84,9 +85,10 @@ static void find_pictures(M11_GameViewState *view,
             for (int i = 0; list && i < list->count; ++i) {
                 const DM2_ModernPicture *p = &list->pictures[i];
                 if (p->kind == kind && p->forward == 1 && !p->side)
-                    printf("find %d:%d:%d:%d set %d at %d,%d %dx%d index %d\n",
+                    printf("find %d:%d:%d:%d set %d at %d,%d %dx%d index %d "
+                           "image %u/%u/%u\n",
                            map, x, y, dir, list->graphicsset, p->x, p->y,
-                           p->w, p->h, p->index);
+                           p->w, p->h, p->index, p->category, p->type, p->field);
             }
         }
 }
@@ -154,6 +156,7 @@ int main(int argc, char **argv)
     spec.presentationMode = M12_PRESENTATION_V22_MODERN;
     spec.launcherOptionsBound = 1;
     M11_Dm2Modern_SetRenderer(dm2_modern_gl_render);
+    M11_Dm2Modern_SetBodies(dm2_modern_body_known);
     M11_GameView_Init(&view);
     if (M11_Render_Init(width, height, M11_SCALE_FIT) != M11_RENDER_OK) return 77;
     if (!M11_GameView_Start(&view, &spec)) {
@@ -243,6 +246,11 @@ int main(int argc, char **argv)
                 const DM2_ModernPicture *p = &list->pictures[n];
                 printf("  kind %d square %d,%d at %d,%d %dx%d index %d\n", p->kind,
                        p->forward, p->side, p->x, p->y, p->w, p->h, p->index);
+                if (p->category)
+                    printf("    image %d/%d/%02x of %dx%d flip %d heading %d "
+                           "spot %d command %02x object %04x\n", p->category,
+                           p->type, p->field, p->source_w, p->source_h, p->flip,
+                           p->heading, p->spot, p->command, p->object);
             }
         }
         shot = SDL_RenderReadPixels(M11_Render_GetRenderer(), NULL);

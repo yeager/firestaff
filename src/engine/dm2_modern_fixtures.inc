@@ -1,0 +1,477 @@
+/* Part of dm2_modern_gl.c: DM2's still "creatures" that are furniture. Each
+ * one is built from a few turned or displaced surfaces. Sizes are measured in
+ * the picture one square ahead, where a square is FOCAL / (1 + EYE) = 125
+ * pixels wide. */
+
+typedef void (*Dm2Shape)(const void *shape, float a, float b, float out[3]);
+
+/* A color of its own. NULL stands for the pigment of the walls. */
+typedef struct Dm2Paint { float color[3]; int metal; } Dm2Paint;
+
+static const Dm2Paint s_paintStone = { {1.12f, 1.22f, 1.08f}, 0 };
+static const Dm2Paint s_paintRock = { {1.55f, 0.76f, 0.30f}, 0 };
+static const Dm2Paint s_paintOak = { {1.85f, 1.05f, 0.45f}, 0 };
+static const Dm2Paint s_paintBark = { {0.95f, 0.72f, 0.46f}, 0 };
+static const Dm2Paint s_paintIron = { {0.34f, 0.34f, 0.36f}, 1 };
+static const Dm2Paint s_paintBronze = { {2.0f, 1.05f, 0.36f}, 1 };
+static const Dm2Paint s_paintWater = { {0.05f, 0.17f, 0.50f}, 1 };
+static const Dm2Paint s_paintBlood = { {0.55f, 0.02f, 0.02f}, 1 };
+
+/* A sheet over a and b from 0 to 1. The normal points away from `inside`.
+ * size is the sheet's extent in squares, for the grain of the stone. */
+static void add_patch(Dm2Shape shape, const void *arg, int across, int up, int kind,
+                      const float inside[3], const float size[2], const Dm2Paint *paint,
+                      float foot)
+{
+    static const int corner[6][2] = { {0,0}, {1,0}, {1,1}, {0,0}, {1,1}, {0,1} };
+    const float step = 0.004f;
+    Dm2Vertex *out = more_vertices(6 * across * up);
+    Dm2Vertex *grid;
+    if (!out) return;
+    grid = malloc((size_t)((across + 1) * (up + 1)) * sizeof(*grid));
+    if (!grid) { s_dm2gl.failed = 1; return; }
+    for (int j = 0; j <= up; ++j)
+        for (int i = 0; i <= across; ++i) {
+            const float a = (float)i / (float)across, b = (float)j / (float)up;
+            const float da = i < across ? step : -step, db = j < up ? step : -step;
+            Dm2Vertex *v = &grid[j * (across + 1) + i];
+            float more[3], away = 0;
+            memset(v, 0, sizeof(*v));
+            shape(arg, a, b, v->at);
+            memcpy(v->flat, v->at, sizeof(v->flat));
+            shape(arg, a + da, b, more);
+            for (int k = 0; k < 3; ++k) v->across[k] = (more[k] - v->at[k]) / da;
+            shape(arg, a, b + db, more);
+            for (int k = 0; k < 3; ++k) v->along[k] = (more[k] - v->at[k]) / db;
+            cross3(v->across, v->along, v->normal);
+            normalize3(v->normal);
+            normalize3(v->across);
+            normalize3(v->along);
+            for (int k = 0; k < 3; ++k) away += v->normal[k] * (v->at[k] - inside[k]);
+            if (away < 0) for (int k = 0; k < 3; ++k) v->normal[k] = -v->normal[k];
+            v->uv[0] = a * size[0] / (kind == 4 ? 1.0f : 1.5f);
+            v->uv[1] = b * size[1] / (kind == 4 ? 1.0f : 1.5f);
+            v->local[0] = 0.5f;
+            v->local[1] = b;
+            v->corners[2] = foot;
+            v->kind = (float)kind;
+            for (int k = 0; paint && k < 3; ++k)
+                v->paint[k] = (uint8_t)(255.0f * fminf(1.0f, 0.5f * paint->color[k]));
+            v->paint[3] = !paint ? 0 : paint->metal ? 255 : 128;
+        }
+    for (int j = 0; j < up; ++j)
+        for (int i = 0; i < across; ++i)
+            for (int k = 0; k < 6; ++k)
+                *out++ = grid[(j + corner[k][1]) * (across + 1) + i + corner[k][0]];
+    free(grid);
+}
+
+/* One band of a turned body, from (r0, y0) to (r1, y1). Rock is uneven by
+ * its place in the map, so it looks the same from every side. */
+typedef struct Dm2Band {
+    const Dm2Frame *frame;
+    float x, z, r0, y0, r1, y1, rough, from, to;
+} Dm2Band;
+
+static void band_point(const void *shape, float a, float b, float out[3])
+{
+    const Dm2Band *s = shape;
+    const float turn = 6.2831853f * (s->from + (s->to - s->from) * a);
+    /* Angles belong to the map as well. */
+    const float mx = cosf(turn), my = sinf(turn);
+    float r = s->r0 + (s->r1 - s->r0) * b;
+    const float y = s->y0 + (s->y1 - s->y0) * b;
+    if (s->rough > 0) {
+        const Dm2Frame *f = s->frame;
+        const float at[3] = { f->x + s->x * f->right[0] + s->z * f->ahead[0] + mx * r, y,
+                              f->y + s->x * f->right[1] + s->z * f->ahead[1] + my * r };
+        r *= 1.0f + s->rough * (noise3(at, 5.0f, 5.0f, 91) + 0.45f * noise3(at, 13.0f, 13.0f, 92));
+    }
+    out[0] = s->x + r * (mx * s->frame->right[0] + my * s->frame->right[1]);
+    out[1] = y;
+    out[2] = s->z + r * (mx * s->frame->ahead[0] + my * s->frame->ahead[1]);
+}
+
+/* profile holds pairs of radius and height above the floor. */
+static void add_turned(const Dm2Frame *frame, float x, float z, float base,
+                       const float (*profile)[2], int count, int sides, int kind,
+                       const Dm2Paint *paint, float rough)
+{
+    float wide = 0, done = 0;
+    for (int i = 0; i < count; ++i) wide = fmaxf(wide, profile[i][0]);
+    for (int i = 0; i + 1 < count; ++i) {
+        const int first = s_dm2gl.count;
+        const Dm2Band band = { frame, x, z, profile[i][0], base + profile[i][1],
+            profile[i + 1][0], base + profile[i + 1][1], rough, 0, 1 };
+        const float rise = band.y1 - band.y0;
+        const float inside[3] = { x, 0.5f * (band.y0 + band.y1) - 2.0f * (band.r0 - band.r1), z };
+        const float length = sqrtf(rise * rise + (band.r1 - band.r0) * (band.r1 - band.r0));
+        const int steps = 1 + (int)(length / (rough > 0 ? 0.025f : 0.12f));
+        add_patch(band_point, &band, sides, steps, kind, inside,
+                  (float[2]){ 6.2831853f * wide, length }, paint, i ? 0.0f : 0.8f);
+        /* The grain runs on from band to band. */
+        for (int n = first; n < s_dm2gl.count; ++n)
+            s_dm2gl.vertices[n].uv[1] += done / (kind == 4 ? 1.0f : 1.5f);
+        done += length;
+    }
+}
+
+/* A flat or curved bar between two points, with its own cross-section. */
+typedef struct Dm2Bar { float from[3], to[3], side[3], up[3], r0, r1; } Dm2Bar;
+
+static void bar_point(const void *shape, float a, float b, float out[3])
+{
+    const Dm2Bar *s = shape;
+    const float turn = 6.2831853f * b, r = s->r0 + (s->r1 - s->r0) * a;
+    for (int k = 0; k < 3; ++k)
+        out[k] = s->from[k] + (s->to[k] - s->from[k]) * a +
+            r * (cosf(turn) * s->side[k] + sinf(turn) * s->up[k]);
+}
+
+static void add_bar(const float from[3], const float to[3], float r0, float r1, int kind,
+                    const Dm2Paint *paint)
+{
+    Dm2Bar bar = { .r0 = r0, .r1 = r1 };
+    float along[3], length = 0, middle[3];
+    const float pole[3] = { 0.12f, 0.98f, 0.05f };
+    for (int k = 0; k < 3; ++k) {
+        bar.from[k] = from[k];
+        bar.to[k] = to[k];
+        along[k] = to[k] - from[k];
+        length += along[k] * along[k];
+        middle[k] = 0.5f * (from[k] + to[k]);
+    }
+    cross3(along, fabsf(along[1]) > 0.8f * sqrtf(length) ? (float[3]){ 1, 0, 0.1f } : pole,
+           bar.side);
+    normalize3(bar.side);
+    cross3(bar.side, along, bar.up);
+    normalize3(bar.up);
+    add_patch(bar_point, &bar, 4, 10, kind, middle,
+              (float[2]){ sqrtf(length), 6.2831853f * fmaxf(r0, r1) }, paint, 0);
+}
+
+/* A point beside a fixture, turned with the map. */
+static void beside(const Dm2Frame *frame, float x, float z, float mx, float my, float y,
+                   float out[3])
+{
+    out[0] = x + mx * frame->right[0] + my * frame->right[1];
+    out[1] = y;
+    out[2] = z + mx * frame->ahead[0] + my * frame->ahead[1];
+}
+
+/* A slab with an outline: straight sides and a round head. */
+typedef struct Dm2Slab {
+    const Dm2Frame *frame;
+    float x, z, base, half, tall, thick, cos_, sin_;
+    int face; /* 0 front, 1 back, 2 rim */
+} Dm2Slab;
+
+static void slab_point(const void *shape, float a, float b, float out[3])
+{
+    const Dm2Slab *s = shape;
+    float across, y, depth;
+    if (s->face < 2) {
+        const float head = sqrtf(fmaxf(0.0f, 1.0f - powf(fabsf(2 * a - 1), 2.6f)));
+        across = (2 * a - 1) * s->half;
+        y = b * (s->tall - 0.55f * s->half + 0.55f * s->half * head);
+        depth = (s->face ? 0.5f : -0.5f) * s->thick;
+    } else {
+        /* Up one side, over the head and down the other. */
+        const float t = 2 * a - 1;
+        const float head = sqrtf(fmaxf(0.0f, 1.0f - powf(fabsf(t) / 0.6f, 2.6f)));
+        across = s->half * fmaxf(-1.0f, fminf(1.0f, t / 0.6f));
+        y = fabsf(t) < 0.6f ? s->tall - 0.55f * s->half + 0.55f * s->half * head
+            : (s->tall - 0.55f * s->half) * (1 - fabsf(t)) / 0.4f;
+        depth = (b - 0.5f) * s->thick;
+    }
+    beside(s->frame, s->x, s->z, across * s->cos_ - depth * s->sin_,
+           across * s->sin_ + depth * s->cos_, s->base + y, out);
+}
+
+static void add_slab(const Dm2Frame *frame, float x, float z, float half, float tall,
+                     float thick, int way, const Dm2Paint *paint)
+{
+    static const float turn[4][2] = { {1, 0}, {0, 1}, {-1, 0}, {0, -1} };
+    Dm2Slab slab = { frame, x, z, -DM2_SCENE_GROUND, half, tall, thick,
+                     turn[way & 3][0], turn[way & 3][1], 0 };
+    const float inside[3] = { x, slab.base + 0.4f * tall, z };
+    for (slab.face = 0; slab.face < 3; ++slab.face)
+        add_patch(slab_point, &slab, 20, slab.face < 2 ? 4 : 1, 3, inside,
+                  slab.face < 2 ? (float[2]){ 2 * half, tall }
+                                : (float[2]){ 2 * tall, thick }, paint, slab.face < 2 ? 1.0f : 0);
+}
+
+static void add_table(const Dm2Frame *frame, float x, float z)
+{
+    static const float leg[][2] = { {0.19f, 0}, {0.20f, 0.018f}, {0.10f, 0.055f},
+        {0.070f, 0.08f}, {0.060f, 0.15f}, {0.085f, 0.27f}, {0.10f, 0.325f} };
+    static const float rim[][2] = { {0.395f, 0.318f}, {0.43f, 0.324f}, {0.435f, 0.350f},
+        {0.425f, 0.357f} };
+    enum { PLANKS = 7 };
+    const float base = -DM2_SCENE_GROUND;
+    add_turned(frame, x, z, base, leg, SDL_arraysize(leg), 24, 4, &s_paintOak, 0);
+    add_turned(frame, x, z, base, rim, SDL_arraysize(rim), 48, 4, &s_paintOak, 0);
+    /* The boards run along one axis of the map. */
+    for (int i = 0; i < PLANKS; ++i) {
+        enum { CUTS = 6 };
+        const float r = 0.426f, gap = 0.0016f;
+        const float lo = -r + 2 * r * (float)i / PLANKS + gap;
+        const float hi = -r + 2 * r * (float)(i + 1) / PLANKS - gap;
+        const float tone = 0.85f + 0.32f * hash3(i, 3, 7, 95);
+        Dm2Paint paint = s_paintOak;
+        for (int k = 0; k < 3; ++k) paint.color[k] *= tone;
+        for (int c = 0; c < CUTS; ++c) {
+            static const int spot[6][2] = { {0,0}, {1,0}, {1,1}, {0,0}, {1,1}, {0,1} };
+            Dm2Vertex *v = more_vertices(6);
+            if (!v) return;
+            for (int k = 0; k < 6; ++k, ++v) {
+                const float across = lo + (hi - lo) * (float)(c + spot[k][1]) / CUTS;
+                const float reach = sqrtf(fmaxf(0, r * r - across * across));
+                const float along = spot[k][0] ? reach : -reach;
+                memset(v, 0, sizeof(*v));
+                beside(frame, x, z, along, across, base + 0.358f, v->at);
+                memcpy(v->flat, v->at, sizeof(v->flat));
+                v->normal[1] = 1;
+                v->across[0] = frame->right[0]; v->across[2] = frame->ahead[0];
+                v->along[0] = frame->right[1]; v->along[2] = frame->ahead[1];
+                v->uv[0] = along + 2.3f * hash3(i, 5, 1, 96);
+                v->uv[1] = across + hash3(i, 5, 2, 97);
+                v->local[0] = v->local[1] = 0.5f;
+                v->kind = 4;
+                for (int n = 0; n < 3; ++n)
+                    v->paint[n] = (uint8_t)(255.0f * fminf(1.0f, 0.5f * paint.color[n]));
+                v->paint[3] = 128;
+            }
+        }
+    }
+}
+
+static void add_barrel(const Dm2Frame *frame, float x, float z)
+{
+    enum { STAVES = 14, RINGS = 12 };
+    const float base = -DM2_SCENE_GROUND, tall = 0.60f;
+    const float inside[3] = { x, base + 0.5f * tall, z };
+    for (int i = 0; i < STAVES; ++i) {
+        const float tone = 0.80f + 0.4f * hash3(i, 9, 2, 98);
+        Dm2Paint paint = s_paintOak;
+        for (int k = 0; k < 3; ++k) paint.color[k] *= tone * 0.82f;
+        for (int ring = 0; ring < RINGS; ++ring) {
+            const float t0 = (float)ring / RINGS, t1 = (float)(ring + 1) / RINGS;
+            const Dm2Band band = { frame, x, z,
+                0.225f + 0.24f * t0 * (1 - t0), base + tall * t0,
+                0.225f + 0.24f * t1 * (1 - t1), base + tall * t1, 0,
+                ((float)i + 0.02f) / STAVES, ((float)i + 0.98f) / STAVES };
+            const int first = s_dm2gl.count;
+            add_patch(band_point, &band, 2, 1, 4, inside, (float[2]){ 0.12f, 0.05f },
+                      &paint, ring ? 0.0f : 0.8f);
+            /* The grain runs up the stave. */
+            for (int n = first; n < s_dm2gl.count; ++n) {
+                Dm2Vertex *v = &s_dm2gl.vertices[n];
+                const float a = v->uv[0];
+                float swap[3];
+                v->uv[0] = v->at[1] + 3.1f * hash3(i, 9, 4, 99);
+                v->uv[1] = a + hash3(i, 9, 5, 99);
+                memcpy(swap, v->across, sizeof(swap));
+                memcpy(v->across, v->along, sizeof(swap));
+                memcpy(v->along, swap, sizeof(swap));
+            }
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        static const float heights[3] = { 0.075f, 0.29f, 0.505f };
+        const float y = heights[i], t = y / tall, s = (y + 0.045f) / tall;
+        const float r = 0.232f + 0.24f * t * (1 - t), q = 0.232f + 0.24f * s * (1 - s);
+        const float hoop[4][2] = { {r - 0.012f, y}, {r, y}, {q, y + 0.045f},
+                                   {q - 0.012f, y + 0.045f} };
+        add_turned(frame, x, z, base, hoop, 4, 32, 3, &s_paintIron, 0);
+    }
+    {
+        static const float head[][2] = { {0.225f, 0.60f}, {0.205f, 0.60f}, {0.200f, 0.575f},
+                                         {0.0f, 0.575f} };
+        add_turned(frame, x, z, base, head, SDL_arraysize(head), 28, 4, &s_paintOak, 0);
+    }
+}
+
+static void add_bowl_of_fire(const Dm2Frame *frame, float x, float z)
+{
+    static const float body[][2] = { {0.165f, 0}, {0.168f, 0.012f}, {0.10f, 0.04f},
+        {0.045f, 0.065f}, {0.026f, 0.09f}, {0.022f, 0.25f}, {0.034f, 0.275f},
+        {0.030f, 0.295f}, {0.085f, 0.345f}, {0.135f, 0.40f}, {0.165f, 0.465f},
+        {0.170f, 0.485f}, {0.155f, 0.485f}, {0.140f, 0.455f}, {0.0f, 0.43f} };
+    const float base = -DM2_SCENE_GROUND;
+    add_turned(frame, x, z, base, body, SDL_arraysize(body), 30, 3, &s_paintBronze, 0);
+    for (int i = 0; i < 4; ++i) {
+        const float mx = cosf(0.785f + 1.5708f * (float)i), my = sinf(0.785f + 1.5708f * (float)i);
+        float at[4][3];
+        beside(frame, x, z, 0.03f * mx, 0.03f * my, base + 0.28f, at[0]);
+        beside(frame, x, z, 0.13f * mx, 0.13f * my, base + 0.33f, at[1]);
+        beside(frame, x, z, 0.205f * mx, 0.205f * my, base + 0.445f, at[2]);
+        beside(frame, x, z, 0.165f * mx, 0.165f * my, base + 0.482f, at[3]);
+        for (int k = 0; k < 3; ++k) add_bar(at[k], at[k + 1], 0.011f, 0.011f, 3, &s_paintBronze);
+    }
+}
+
+/* A leafy tree: a trunk that forks twice and a cloud of leaves at the ends. */
+static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
+{
+    enum { BOUGHS = 7, TWIGS = 3 };
+    const float base = -DM2_SCENE_GROUND, fork = slender ? 0.30f : 0.34f;
+    const float thick = slender ? 0.038f : 0.075f;
+    const float distance = z + DM2_SCENE_EYE;
+    const int mx = (int)lroundf(frame->x + x * frame->right[0] + z * frame->ahead[0]);
+    const int my = (int)lroundf(frame->y + x * frame->right[1] + z * frame->ahead[1]);
+    const int leaves = distance < 2.6f ? 230 : distance < 3.7f ? 130 : 75;
+    const float grow = distance < 2.6f ? 1.0f : distance < 3.7f ? 1.3f : 1.7f;
+    const float trunk[][2] = { {2.1f * thick, 0}, {1.35f * thick, 0.05f}, {1.05f * thick, 0.13f},
+        {0.92f * thick, 0.24f}, {0.98f * thick, fork} };
+    add_turned(frame, x, z, base, trunk, SDL_arraysize(trunk), 18, 0, &s_paintBark, 0.22f);
+    for (int i = 0; i < BOUGHS; ++i) {
+        const float turn = 6.2831853f * ((float)i + 0.7f * hash3(mx, my, i, 101)) / BOUGHS;
+        const float out = (slender ? 0.20f : 0.24f) * (i ? 0.75f + 0.4f * hash3(mx, my, i, 102) : 0.1f);
+        const float up = fork + (i ? 0.14f + 0.20f * hash3(mx, my, i, 103) : 0.30f);
+        float root[3], tip[3];
+        beside(frame, x, z, 0.3f * thick * cosf(turn), 0.3f * thick * sinf(turn),
+               base + fork - 0.05f, root);
+        beside(frame, x, z, out * cosf(turn), out * sinf(turn), base + up, tip);
+        add_bar(root, tip, 0.55f * thick, 0.24f * thick, 0, &s_paintBark);
+        for (int j = 0; j < TWIGS; ++j) {
+            const int id = i * TWIGS + j;
+            const float spin = turn + 2.0f * (hash3(mx, my, id, 104) - 0.5f) + (float)(j - 1);
+            const float reach = 0.10f + 0.09f * hash3(mx, my, id, 105);
+            const float ball = (slender ? 0.085f : 0.125f) * (0.8f + 0.5f * hash3(mx, my, id, 106));
+            float end[3];
+            beside(frame, tip[0], tip[2], reach * cosf(spin), reach * sinf(spin),
+                   tip[1] + 0.03f + 0.10f * hash3(mx, my, id, 107), end);
+            add_bar(tip, end, 0.24f * thick, 0.09f * thick, 0, &s_paintBark);
+            if (s_dm2gl.count > DM2_VERTEX_LIMIT) return;
+            for (int n = 0; n < leaves; ++n) {
+                const int seed = id * 997 + n;
+                const float a = 6.2831853f * hash3(mx, my, seed, 111);
+                const float c = 2 * hash3(mx, my, seed, 112) - 1, r = sqrtf(1 - c * c);
+                const float far = cbrtf(hash3(mx, my, seed, 113));
+                const float size = (0.013f + 0.012f * hash3(mx, my, seed, 114)) * grow;
+                float way[3], at[3], u[3], v[3], normal[3];
+                beside(frame, 0, 0, r * cosf(a), r * sinf(a), c, way);
+                for (int k = 0; k < 3; ++k) {
+                    at[k] = end[k] + ball * far * way[k] * (k == 1 ? 0.75f : 1.0f);
+                    normal[k] = way[k] + (k == 1 ? 0.5f : 0.0f) +
+                        0.9f * (hash3(mx, my, seed, 115 + k) - 0.5f);
+                    v[k] = hash3(mx, my, seed, 118 + k) - 0.5f - (k == 1 ? 0.5f : 0.0f);
+                }
+                normalize3(normal);
+                cross3(normal, v, u);
+                normalize3(u);
+                cross3(u, normal, v);
+                for (int k = 0; k < 3; ++k) { u[k] *= 0.62f * size; v[k] *= 2.0f * size; }
+                add_card(at, u, v, normal, hash3(mx, my, seed, 121),
+                         (0.30f + 0.70f * far) * (0.72f + 0.28f * c), 5);
+            }
+        }
+    }
+}
+
+static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
+{
+    /* The heights of a pillar stretch to the ceiling. */
+    static const float drum[][2] = { {0.315f, 0}, {0.318f, 0.11f}, {0.300f, 0.125f},
+        {0.268f, 0.30f}, {0.262f, 0.305f}, {0.225f, 0.315f}, {0.225f, 0.335f},
+        {0.265f, 0.345f}, {0.272f, 0.36f}, {0.272f, 0.42f}, {0.245f, 0.445f},
+        {0.250f, 0.46f}, {0.300f, 0.59f}, {0.318f, 0.605f}, {0.318f, 0.72f} };
+    static const float pipe[][2] = { {0.158f, 0}, {0.158f, 0.035f}, {0.130f, 0.045f},
+        {0.130f, 0.235f}, {0.158f, 0.24f}, {0.158f, 0.27f}, {0.130f, 0.275f},
+        {0.130f, 0.455f}, {0.158f, 0.46f}, {0.158f, 0.49f}, {0.130f, 0.495f},
+        {0.130f, 0.66f}, {0.158f, 0.67f}, {0.158f, 0.72f} };
+    static const float bollard[][2] = { {0.30f, 0}, {0.315f, 0.04f}, {0.295f, 0.095f},
+        {0.20f, 0.13f}, {0.165f, 0.20f}, {0.185f, 0.27f}, {0.225f, 0.33f}, {0.235f, 0.36f},
+        {0.225f, 0.42f}, {0.235f, 0.425f}, {0.235f, 0.50f}, {0.16f, 0.56f}, {0.13f, 0.58f},
+        {0.155f, 0.60f}, {0.12f, 0.63f}, {0.0f, 0.64f} };
+    static const float cap[][2] = { {0.30f, 0}, {0.36f, 0.03f}, {0.36f, 0.055f},
+        {0.27f, 0.10f}, {0.255f, 0.105f}, {0.200f, 0.40f}, {0.25f, 0.42f}, {0.255f, 0.445f},
+        {0.19f, 0.50f}, {0.10f, 0.535f}, {0.0f, 0.545f} };
+    static const float root[][2] = { {0.46f, -0.02f}, {0.40f, 0.05f}, {0.30f, 0.13f},
+        {0.265f, 0.22f}, {0.26f, 0.32f}, {0.275f, 0.42f}, {0.32f, 0.54f}, {0.40f, 0.64f},
+        {0.50f, 0.74f} };
+    static const float boulder[][2] = { {0.26f, -0.02f}, {0.33f, 0.05f}, {0.365f, 0.16f},
+        {0.355f, 0.27f}, {0.31f, 0.38f}, {0.24f, 0.46f}, {0.13f, 0.515f}, {0.0f, 0.53f} };
+    static const float well[][2] = { {0.44f, 0}, {0.44f, 0.27f}, {0.43f, 0.30f},
+        {0.34f, 0.30f}, {0.33f, 0.28f}, {0.33f, 0.05f} };
+    static const float basin[][2] = { {0.44f, 0}, {0.44f, 0.11f}, {0.455f, 0.115f},
+        {0.455f, 0.145f}, {0.39f, 0.145f}, {0.385f, 0.10f} };
+    static const float inner[][2] = { {0.20f, 0.09f}, {0.215f, 0.18f}, {0.225f, 0.20f},
+        {0.18f, 0.20f}, {0.175f, 0.17f} };
+    static const float spout[][2] = { {0.035f, 0.15f}, {0.028f, 0.30f}, {0.036f, 0.32f},
+        {0.024f, 0.36f}, {0.030f, 0.42f}, {0.0f, 0.43f} };
+    const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;
+    switch (f->type) {
+    case 5: case 8:
+        add_turned(frame, x, z, base, drum, SDL_arraysize(drum), 40, 3, &s_paintStone, 0);
+        break;
+    case 39:
+        add_turned(frame, x, z, base, pipe, SDL_arraysize(pipe), 32, 3, &s_paintStone, 0);
+        break;
+    case 36:
+        add_turned(frame, x, z, base, bollard, SDL_arraysize(bollard), 40, 3, &s_paintStone, 0);
+        for (int i = 0; i < 6; ++i) {
+            const float turn = 1.0472f * (float)i;
+            float from[3], mid[3], to[3];
+            beside(frame, x, z, 0.20f * cosf(turn), 0.20f * sinf(turn), base + 0.46f, from);
+            beside(frame, x, z, 0.40f * cosf(turn), 0.40f * sinf(turn), base + 0.46f, mid);
+            beside(frame, x, z, 0.47f * cosf(turn), 0.47f * sinf(turn), base + 0.46f, to);
+            add_bar(from, mid, 0.036f, 0.034f, 4, &s_paintOak);
+            add_bar(mid, to, 0.034f, 0.004f, 4, &s_paintOak);
+        }
+        break;
+    case 85:
+        add_turned(frame, x, z, base, cap, SDL_arraysize(cap), 8, 3, &s_paintStone, 0);
+        break;
+    case 6:
+        if (frame->cave) add_turned(frame, x, z, base, root, SDL_arraysize(root), 64, 0, NULL, 0.24f);
+        else add_turned(frame, x, z, base, root, SDL_arraysize(root), 64, 3, &s_paintRock, 0.24f);
+        break;
+    case 7:
+        if (frame->cave) add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 0, NULL, 0.13f);
+        else add_turned(frame, x, z, base, boulder, SDL_arraysize(boulder), 64, 3, &s_paintRock, 0.13f);
+        break;
+    case 25: case 59: case 60:
+        add_table(frame, x, z);
+        break;
+    case 4: case 20:
+        add_tree(frame, x, z, f->type == 4);
+        break;
+    case 45:
+        add_barrel(frame, x, z);
+        break;
+    case 22:
+        add_bowl_of_fire(frame, x, z);
+        break;
+    case 77:
+        add_turned(frame, x, z, base, well, SDL_arraysize(well), 44, 3, &s_paintStone, 0.02f);
+        break;
+    case 19: case 37: {
+        const float pool[2][2] = { {0.386f, 0.118f}, {0.0f, 0.118f} };
+        const float upper[2][2] = { {0.176f, 0.185f}, {0.0f, 0.185f} };
+        const Dm2Paint *liquid = f->type == 19 ? &s_paintWater : &s_paintBlood;
+        add_turned(frame, x, z, base, basin, SDL_arraysize(basin), 44, 3, &s_paintStone, 0.01f);
+        add_turned(frame, x, z, base, inner, SDL_arraysize(inner), 36, 3, &s_paintStone, 0.01f);
+        add_turned(frame, x, z, base, pool, 2, 44, 3, liquid, 0);
+        add_turned(frame, x, z, base, upper, 2, 36, 3, liquid, 0);
+        add_turned(frame, x, z, base, spout, SDL_arraysize(spout), 14, 3, &s_paintBronze, 0);
+        break;
+    }
+    case 57: {
+        /* Two stones side by side, across the way they face. */
+        for (int side = -1; side <= 1; side += 2) {
+            static const float turn[4][2] = { {1, 0}, {0, 1}, {-1, 0}, {0, -1} };
+            float at[3];
+            const float across = 0.30f * (float)side, depth = 0.10f;
+            const int d = f->heading & 3;
+            beside(frame, x, z, across * turn[d][0] - depth * turn[d][1],
+                   across * turn[d][1] + depth * turn[d][0], 0, at);
+            add_slab(frame, at[0], at[2], 0.21f, 0.42f, 0.10f, d, &s_paintStone);
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}

@@ -8755,6 +8755,7 @@ static int dm2_v1_draw_source_image(
            sizeof(s->active_asset_palette16));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;
+    dm2_modern_tap_image(image->category, image->index, image->field);
     if (image->light_distance != 0u) {
         /* 256-colour pictures carry interface colours themselves. */
         uint8_t full[256];
@@ -8777,6 +8778,7 @@ static int dm2_v1_draw_source_image(
             colorkey_override >= 0 ? colorkey_override : key,
             image->mirror_flip,
             &s->gdat_material_palette_wall_consumed_count, full);
+        dm2_modern_tap_image(0, 0, 0);
         dm2_v1_asset_free_pixels((uint8_t *)pixels);
         return 1;
     }
@@ -8790,6 +8792,7 @@ static int dm2_v1_draw_source_image(
                 ? (int)s->gdat_scene_colorkey : DM2_COLOR_TRANSPARENT),
         image->mirror_flip,
         &s->gdat_material_palette_wall_consumed_count);
+    dm2_modern_tap_image(0, 0, 0);
     dm2_v1_asset_free_pixels((uint8_t *)pixels);
     return 1;
 }
@@ -10953,6 +10956,8 @@ static int dm2_v1_render_creature_row(DM2_V1_ViewportState *s,
     int drawn_asset = 0;
 
         dm2_modern_tap_map(s, DM2_MODERN_CREATURE, c->map_x, c->map_y);
+        if (c->creature_index >= 0 && c->creature_index < s->creature_count)
+            dm2_modern_tap_creature(s, &s->creatures[c->creature_index]);
         s->last_creature_render_valid = 1;
         s->last_creature_render = *c;
         s->last_creature_draw_order = i;
@@ -11255,6 +11260,8 @@ static void dm2_v1_render_item_row(DM2_V1_ViewportState *s,
          it->map_y == s->g1_scene_item_material_map_y);
 
         dm2_modern_tap_map(s, DM2_MODERN_ITEM, it->map_x, it->map_y);
+        dm2_modern_tap_image(it->item_category, it->item_type,
+                             it->source_gdat_field);
         if (it->source_picture_state == 2u) return;
         s->last_item_render_valid = 1;
         s->last_item_asset_blit_valid = 0;
@@ -11835,6 +11842,8 @@ void dm2_v1_render_creature_possession_items(DM2_V1_ViewportState *s)
         int drawn_asset = 0;
 
         dm2_modern_tap_map(s, DM2_MODERN_ITEM, it->map_x, it->map_y);
+        dm2_modern_tap_image(it->item_category, it->item_type,
+                             it->source_gdat_field);
         s->last_item_render_valid = 1;
         s->last_item_asset_blit_valid = 0;
         s->last_item_source_kind = 2;

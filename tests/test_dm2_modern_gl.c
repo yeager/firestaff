@@ -1,4 +1,5 @@
 /* The DM2 Modern renderer on a small made-up corridor. No original media. */
+#include "dm2_modern_bodies.h"
 #include "dm2_modern_scene.h"
 
 #include <SDL3/SDL.h>
@@ -109,6 +110,65 @@ int main(int argc, char **argv)
     check(dm2_modern_gl_render(&scene, other, W * 4) &&
           memcmp(image, other, sizeof(image)) != 0, "an alcove is carved");
     check(!memcmp(image, other, 80 * W * 4), "the roof is as before");
+    /* Furniture, flames, a creature and an item, each alone. */
+    scene.niche_count = 0;
+    scene.fixture_count = 1;
+    scene.fixtures[0] = (DM2_ModernFixture){ 25, 0, 0, 1.0f };
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          memcmp(image, other, sizeof(image)) != 0, "a table stands");
+    check(!memcmp(image, other, 80 * W * 4), "the table is below the roof");
+    scene.fixture_count = 0;
+    scene.quad_count = 1;
+    *quad = (DM2_ModernQuad){ .x = 100, .y = 40, .w = 24, .h = 40, .z = 1.0f,
+                              .effect = 1, .relight = 1 };
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          mean(other, 400, 160, 96, 160, 0) > mean(image, 400, 160, 96, 160, 0) + 5,
+          "flames shine");
+    scene.quad_count = 0;
+    {
+        static DM2_ModernBody creature = { .model = 10, .z = 1, .y = -DM2_SCENE_GROUND,
+            .turn = 3.14159f, .size = 1, .tint = { 1, 1, 1 } };
+        static DM2_ModernBody sword = { .kind = 1, .item = 5, .subtype = 5, .graphic = 511,
+            .z = 0.5f, .y = -DM2_SCENE_GROUND, .size = 1, .width = 82, .tint = { 1, 1, 1 } };
+        static DM2_ModernMeshVertex mesh[200000];
+        const DM2_ModernBody nobody = { .model = 63, .size = 1 };
+        const DM2_ModernBody nothing = { .kind = 1, .item = 5, .subtype = 5, .graphic = 9999 };
+        float low = 9, high = -9, mirrored;
+        int count;
+        check(!dm2_modern_body_known(&nobody) && !dm2_modern_body_known(&nothing),
+              "bodies without a model are refused");
+        check(dm2_modern_body_known(&sword), "the sword has a model");
+        count = dm2_modern_body_build(&sword, mesh, 200000);
+        for (int i = 0; i < count; ++i) {
+            if (mesh[i].at[0] < low) low = mesh[i].at[0];
+            if (mesh[i].at[0] > high) high = mesh[i].at[0];
+        }
+        check(count > 0 && high - low > 0.64f && high - low < 0.67f,
+              "an item is as wide as its picture");
+        mirrored = mesh[0].at[0];
+        sword.width = -82;
+        check(dm2_modern_body_build(&sword, mesh, 200000) == count &&
+              mesh[0].at[0] + mirrored < 0.001f && mesh[0].at[0] + mirrored > -0.001f,
+              "an item can be mirrored");
+        check(!dm2_modern_body_build(&sword, mesh, 3), "a short buffer is refused");
+        scene.body_count = 1;
+        scene.bodies[0] = sword;
+        check(dm2_modern_gl_render(&scene, other, W * 4) &&
+              memcmp(image, other, sizeof(image)) != 0, "an item is drawn");
+        check(dm2_modern_body_known(&creature), "the Mummy has a model");
+        scene.bodies[0] = creature;
+        check(dm2_modern_gl_render(&scene, other, W * 4) &&
+              memcmp(image, other, sizeof(image)) != 0, "a creature is drawn");
+        scene.bodies[0].phase = 1.5f;
+        check(dm2_modern_gl_render(&scene, image, W * 4) &&
+              memcmp(image, other, sizeof(image)) != 0, "it moves");
+        scene.bodies[0].z = 4.0f;
+        scene.body_count = 1;
+        check(dm2_modern_gl_render(&scene, other, W * 4), "a hidden creature");
+        scene.body_count = 0;
+        check(dm2_modern_gl_render(&scene, image, W * 4) &&
+              !memcmp(image, other, sizeof(image)), "a wall hides a creature");
+    }
     dm2_modern_gl_close();
     SDL_Quit();
     if (!failures) puts("DM2 Modern renderer: ok");

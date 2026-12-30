@@ -189,13 +189,14 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     add_library(firestaff_dm1_modern_gl STATIC
         src/engine/dm1_modern_gl.c
         src/engine/dm1_modern_gl_adapter.c
-        src/engine/dm2_modern_gl.c)
+        src/engine/dm2_modern_gl.c
+        src/engine/dm2_modern_bodies.c)
     target_compile_definitions(firestaff_dm1_modern_gl PRIVATE
         FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_include_directories(firestaff_dm1_modern_gl PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(firestaff_dm1_modern_gl PUBLIC SDL3::SDL3 firestaff_mummy_mesh
-        firestaff_modern_creature_body)
+        firestaff_modern_creature_body firestaff_dm1_modern_creature_mesh)
     target_link_libraries(firestaff PRIVATE firestaff_dm1_modern_gl)
     target_compile_definitions(firestaff PRIVATE FIRESTAFF_DM1_MODERN_GL_AVAILABLE=1)
 

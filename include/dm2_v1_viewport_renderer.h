@@ -1553,6 +1553,7 @@ typedef struct {
      * source-owned cursor words even on the F9 map-chip route; a live CAII
      * owner is still required before they may select a V5 frame. */
     uint8_t  source_info_slot;
+    uint8_t  source_command;   /* CCM command of the CAII slot, 0 without one */
     uint16_t source_animation_sequence;
     uint16_t source_animation_info;
     uint8_t  source_animation_0958_valid;

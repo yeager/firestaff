@@ -115,7 +115,9 @@ the title page to the game screen. It has no side views.
 DM2 Modern draws walls, floors, ceilings, stairs, pits and alcoves as geometry
 with one torch, and places the pictures of the V1 renderer at the depth of
 their square. Masonry, caves, hedges with grass and the battlements have
-their own look. Light and color follow the game. Covered by `dm2_modern_gl`
+their own look. Light and color follow the game. Pillars, furniture and trees
+are built as geometry. Six creatures and most items use the DM1 and CSB models
+with DM2's place, heading, size and colors. Covered by `dm2_modern_gl`
 and `dm2_modern_original_unchanged_real_media`. Original frames with the
 recorder off and on were the same on every open square and direction of 44
 maps of the DOS English edition, except for the random teleporter sparks.

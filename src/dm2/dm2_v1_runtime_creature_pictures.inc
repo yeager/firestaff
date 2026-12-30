@@ -285,6 +285,10 @@ static void dm2_runtime_populate_creatures(
                 sprite->screen_x = (int16_t)placement.screen_x;
                 sprite->screen_y = (int16_t)placement.screen_y;
             }
+            if (rt->caii_ready && rt->caii.valid && record[5] != 0xffu &&
+                record[5] < rt->caii.capacity)
+                sprite->source_command = rt->caii.slots[
+                    (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE + 0x1au];
             if (!found) continue;
             sprite->picture = picture;
             sprite->depth = (int16_t)(forward - 1);

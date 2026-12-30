@@ -26,13 +26,42 @@ typedef struct EnlargedPicture {
 } EnlargedPicture;
 
 static DM2_ModernRender s_render;
+static DM2_ModernBodyKnown s_known;
 static EnlargedPicture s_pictures[PICTURE_SLOTS];
 static uint32_t s_clock;
+static uint64_t s_milliseconds;
+static int s_moving;
 
 void M11_Dm2Modern_SetRenderer(DM2_ModernRender render)
 {
     s_render = render;
     dm2_modern_set_available(render != NULL);
+}
+
+int dm2_modern_fixture_known(int type)
+{
+    switch (type) {
+    case 4: case 5: case 6: case 7: case 8: case 19: case 20: case 22: case 25: case 36:
+    case 37: case 39: case 45: case 57: case 59: case 60: case 77: case 85:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+void M11_Dm2Modern_SetBodies(DM2_ModernBodyKnown known)
+{
+    s_known = known;
+}
+
+void M11_Dm2Modern_SetClock(uint64_t milliseconds)
+{
+    s_milliseconds = milliseconds;
+}
+
+int M11_Dm2Modern_Moving(void)
+{
+    return s_moving;
 }
 
 static float linear6(uint8_t v)
@@ -379,6 +408,281 @@ static void add_haze(DM2_ModernScene *scene, const DM2_ModernPicture *p,
     }
 }
 
+/* SKWIN QUERY_CREATURE_PICST places a creature by the 5x5 grid of its
+ * square. Row 0 is the far side, seen from the party. */
+static void creature_place(const DM2_ModernPicture *p, float *x, float *z)
+{
+    const int spot = p->spot < 25 ? p->spot : 12;
+    *x = (float)p->side + 0.2f * (float)(spot % 5 - 2);
+    *z = (float)p->forward - 0.2f * (float)(spot / 5 - 2);
+}
+
+static void add_blob(DM2_ModernScene *scene, float x, float z, float radius, float strength)
+{
+    float *blob;
+    if (scene->blob_count >= DM2_SCENE_BLOB_MAX) return;
+    blob = scene->blobs[scene->blob_count++];
+    blob[0] = x; blob[1] = z; blob[2] = radius; blob[3] = strength;
+}
+
+static void add_effect(DM2_ModernScene *scene, int effect, float x, float z,
+                       float low, float high, float wide, float shade)
+{
+    const float size = DM2_SCENE_FOCAL / (z + DM2_SCENE_EYE);
+    DM2_ModernQuad *quad;
+    if (z < -0.9f || scene->quad_count >= DM2_SCENE_QUAD_MAX) return;
+    quad = &scene->quads[scene->quad_count++];
+    memset(quad, 0, sizeof(*quad));
+    quad->x = DM2_SCENE_CENTER_X + (x - 0.5f * wide) * size;
+    quad->y = DM2_SCENE_HORIZON + (DM2_SCENE_GROUND - high) * size;
+    quad->w = wide * size;
+    quad->h = (high - low) * size;
+    quad->z = quad->order = z;
+    quad->effect = effect;
+    quad->relight = shade;
+}
+
+/* Pillars, tables and the like are built as geometry. */
+static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
+{
+    DM2_ModernFixture *f;
+    if (p->category != 15 || !dm2_modern_fixture_known(p->type)) return 0;
+    if (scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
+    f = &scene->fixtures[scene->fixture_count++];
+    f->type = p->type;
+    f->heading = (p->heading + scene->direction) & 3;
+    creature_place(p, &f->x, &f->z);
+    add_blob(scene, f->x, f->z, 0.36f, 0.7f);
+    if (p->type == 22) add_effect(scene, 1, f->x, f->z, 0.43f, 0.80f, 0.32f, 1.0f);
+    if (p->type == 19 || p->type == 37)
+        add_effect(scene, p->type == 19 ? 2 : 3, f->x, f->z, 0.13f, 0.72f, 0.78f, 0.7f);
+    return 1;
+}
+
+/* DM2 creatures that DM1 or CSB draws too. The file is the number in
+ * assets-v2/creatures/skins and the tint leads to DM2's colors. */
+typedef struct CreatureTwin {
+    uint8_t type, file, flames;
+    float size, lift, tint[3];
+} CreatureTwin;
+
+static const CreatureTwin *creature_twin(int type)
+{
+    static const CreatureTwin twins[] = {
+        { 12, 9, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },    /* stone giant, Golem */
+        { 16, 8, 0, 0.92f, 0.0f, {0.45f, 1.0f, 0.50f} }, /* green spectre, Ghost */
+        { 32, 14, 2, 1.12f, 0.04f, {1.0f, 1.15f, 1.35f} }, /* hooded mage, Vexirk */
+        { 38, 10, 1, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },   /* Mummy with burning feet */
+        { 65, 12, 0, 1.0f, 0.0f, {1.8f, 1.8f, 1.8f} },   /* Skeleton */
+        { 74, 44, 0, 1.0f, 0.0f, {1.6f, 1.6f, 1.7f} } }; /* wolf, Hellhound */
+    for (size_t i = 0; i < sizeof(twins) / sizeof(twins[0]); ++i)
+        if (twins[i].type == type) return &twins[i];
+    return NULL;
+}
+
+/* Ease a blow in over 250 ms and out over 350 ms, as in CSB. */
+static float strike(uint16_t object, int attacking)
+{
+    static struct { uint64_t seen; float value; uint16_t object; } strikes[32];
+    const float target = attacking ? 1.0f : 0.0f;
+    float elapsed;
+    int at = 0;
+    if (!s_milliseconds) return target;
+    for (int i = 0; i < 32; ++i) {
+        if (strikes[i].seen && strikes[i].object == object) { at = i; break; }
+        if (strikes[i].seen < strikes[at].seen) at = i;
+    }
+    if (strikes[at].object != object || s_milliseconds < strikes[at].seen ||
+        s_milliseconds - strikes[at].seen > 1000u) {
+        strikes[at].object = object;
+        strikes[at].value = 0;
+        strikes[at].seen = s_milliseconds;
+    }
+    elapsed = (float)(s_milliseconds - strikes[at].seen);
+    strikes[at].value = strikes[at].value < target
+        ? fminf(target, strikes[at].value + elapsed / 250.0f)
+        : fmaxf(target, strikes[at].value - elapsed / 350.0f);
+    strikes[at].seen = s_milliseconds;
+    return strikes[at].value;
+}
+
+static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
+{
+    DM2_ModernBody body = {0};
+    const CreatureTwin *twin = p->category == 15 ? creature_twin(p->type) : NULL;
+    const double seconds = s_milliseconds ? (double)(s_milliseconds % 4833000u) * 0.001
+                                          : (double)scene->generation * 0.166;
+    /* SKWIN CCM 08h and 26h are blows, 0Eh and 0Fh throw, 27h and 28h cast. */
+    const int hits = p->command == 0x08 || p->command == 0x26 || p->command == 0x0e ||
+        p->command == 0x0f || p->command == 0x27 || p->command == 0x28;
+    if (!twin || !s_known ||
+        square_solidity(scene, p) || scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
+    creature_place(p, &body.x, &body.z);
+    body.model = twin->file;
+    body.y = twin->lift - DM2_SCENE_GROUND;
+    body.turn = 1.5707963f * (float)p->heading;
+    body.size = twin->size;
+    memcpy(body.tint, twin->tint, sizeof(body.tint));
+    /* The walk repeats after 4.8 seconds. */
+    body.phase = (float)(6.283185307 * fmod(seconds / 4.833 + 0.23 * (double)(p->object & 63u), 1.0));
+    body.attack = strike(p->object, hits);
+    if (!s_known(&body)) return 0;
+    scene->bodies[scene->body_count++] = body;
+    add_blob(scene, body.x, body.z, 0.22f, 0.75f);
+    /* The Mummy's feet burn in front and the mage rides on a flame. */
+    if (twin->flames)
+        add_effect(scene, 1, body.x, body.z + (twin->flames == 1 ? -0.09f : 0.05f), -0.01f,
+                   twin->flames == 1 ? 0.17f : 0.22f, 0.36f, 1.0f);
+    return 1;
+}
+
+/* DM2 items that DM1 has a model of: GDAT category and types, then DM1's
+ * thing type, subtype and floor graphic. A flask's tint is its drink. The
+ * width is given where DM2's picture has a wide shadow beside the item. */
+typedef struct ItemTwin {
+    uint8_t category, first, last, item, subtype;
+    int8_t mirror;
+    int16_t graphic;
+    float tint[3];
+    uint8_t width;
+} ItemTwin;
+
+#define PLAIN {1.0f, 1.0f, 1.0f}
+static const ItemTwin s_items[] = {
+    { 16, 0, 1, 5, 0, 1, 537, PLAIN },    /* rings */
+    { 16, 2, 2, 5, 2, -1, 534, PLAIN },   /* torch */
+    { 16, 3, 3, 5, 3, 1, 536, PLAIN },    /* gauntlet */
+    { 16, 4, 4, 5, 4, 1, 510, PLAIN },    /* staff */
+    { 16, 5, 6, 5, 5, -1, 511, PLAIN },   /* swords */
+    { 16, 8, 8, 5, 8, 1, 516, PLAIN },    /* dagger */
+    { 16, 9, 14, 5, 5, -1, 511, PLAIN },
+    { 16, 15, 15, 5, 5, -1, 511, {0.35f, 0.50f, 1.6f} }, /* blue blade */
+    { 16, 16, 16, 5, 16, -1, 541, PLAIN }, /* waved blade */
+    { 16, 18, 18, 5, 18, -1, 512, PLAIN }, /* axes */
+    { 16, 19, 19, 5, 18, -1, 512, {1.5f, 0.6f, 0.6f} },
+    { 16, 20, 21, 5, 20, -1, 520, PLAIN }, /* maces */
+    { 16, 22, 22, 5, 22, -1, 532, PLAIN }, /* morning star */
+    { 16, 23, 23, 5, 23, -1, 542, PLAIN }, /* club */
+    { 16, 25, 25, 5, 25, 1, 513, PLAIN },  /* bow */
+    { 16, 26, 26, 5, 26, 1, 544, PLAIN },  /* crossbows */
+    { 16, 44, 44, 5, 26, 1, 544, PLAIN },
+    { 16, 27, 27, 5, 27, -1, 515, PLAIN }, /* arrow */
+    { 16, 28, 28, 5, 28, -1, 545, PLAIN }, /* slayer */
+    { 16, 30, 30, 5, 30, 1, 546, PLAIN, 12 },  /* rock */
+    { 16, 31, 31, 5, 31, -1, 547, {1.6f, 0.35f, 0.3f} }, /* dart */
+    { 16, 32, 32, 5, 32, 1, 548, PLAIN },  /* throwing star */
+    { 16, 33, 34, 5, 33, 1, 549, PLAIN },  /* sticks */
+    { 16, 45, 45, 5, 5, -1, 511, PLAIN },
+    { 17, 2, 2, 6, 9, 1, 568, PLAIN },     /* blue cloth */
+    { 17, 12, 12, 6, 9, 1, 568, {0.4f, 0.4f, 1.0f} },
+    { 17, 20, 20, 6, 9, 1, 568, {0.4f, 0.4f, 1.0f} },
+    { 17, 3, 3, 6, 3, 1, 554, PLAIN },     /* sandals */
+    { 17, 4, 4, 6, 4, 1, 507, PLAIN },     /* boots */
+    { 17, 18, 18, 6, 18, 1, 528, {0.55f, 0.55f, 0.6f} },
+    { 17, 5, 6, 6, 5, 1, 523, {0.06f, 0.06f, 0.07f} },   /* black cloth */
+    { 17, 7, 8, 6, 5, 1, 523, PLAIN },     /* white cloth */
+    { 17, 10, 10, 6, 5, 1, 523, PLAIN },
+    { 17, 13, 14, 6, 5, 1, 523, {0.75f, 0.04f, 0.04f} }, /* red cloth */
+    { 17, 16, 17, 6, 0, 1, 522, PLAIN },   /* brown cloth */
+    { 17, 38, 38, 6, 38, 1, 551, PLAIN },  /* plate armor */
+    { 17, 39, 39, 6, 39, 1, 519, PLAIN },
+    { 17, 49, 49, 6, 39, 1, 519, PLAIN },
+    { 17, 40, 40, 6, 40, 1, 521, PLAIN },
+    { 17, 50, 50, 6, 40, 1, 521, PLAIN },
+    { 17, 41, 41, 6, 41, 1, 555, PLAIN },
+    { 17, 53, 53, 6, 38, 1, 551, {1.1f, 0.07f, 0.05f} }, /* red plate */
+    { 17, 54, 54, 6, 39, 1, 519, {1.1f, 0.07f, 0.05f} },
+    { 17, 55, 55, 6, 40, 1, 521, {1.1f, 0.07f, 0.05f} },
+    { 17, 56, 56, 6, 41, 1, 555, {1.1f, 0.07f, 0.05f} },
+    { 18, 0, 0, 7, 0, 1, 500, PLAIN },     /* scroll */
+    { 19, 3, 3, 8, 0, 1, 566, {0.02f, 0.45f, 0.03f}, 11 },   /* flasks */
+    { 19, 6, 6, 8, 6, 1, 501, {0.02f, 0.45f, 0.03f}, 11 },
+    { 19, 7, 7, 8, 6, 1, 501, {0.55f, 0.02f, 0.02f}, 11 },
+    { 19, 8, 8, 8, 6, 1, 501, {0.03f, 0.45f, 0.50f}, 11 },
+    { 19, 9, 9, 8, 20, 1, 579, PLAIN, 11 },
+    { 19, 10, 10, 8, 6, 1, 501, {0.02f, 0.45f, 0.03f}, 11 },
+    { 19, 11, 11, 8, 6, 1, 501, {0.24f, 0.10f, 0.03f}, 11 },
+    { 19, 12, 12, 8, 6, 1, 501, {0.60f, 0.20f, 0.02f}, 11 },
+    { 19, 13, 13, 8, 6, 1, 501, {0.55f, 0.45f, 0.03f}, 11 },
+    { 19, 14, 14, 8, 6, 1, 501, {0.02f, 0.05f, 0.60f}, 11 },
+    { 19, 15, 15, 8, 6, 1, 501, {0.03f, 0.45f, 0.50f}, 11 },
+    { 19, 19, 19, 8, 16, 1, 567, {0.55f, 0.02f, 0.02f}, 11 },
+    { 19, 20, 20, 8, 20, 1, 579, PLAIN, 11 },
+    { 20, 0, 0, 9, 0, 1, 498, PLAIN, 41 },     /* chest */
+    { 21, 0, 0, 10, 5, 1, 540, PLAIN },    /* bones */
+    { 21, 52, 52, 10, 5, 1, 540, PLAIN },
+    { 21, 1, 1, 10, 1, 1, 505, PLAIN },    /* waterskin */
+    { 21, 5, 5, 10, 0, 1, 533, PLAIN },    /* compass */
+    { 21, 9, 16, 10, 9, 1, 517, PLAIN },   /* keys */
+    { 21, 17, 24, 10, 17, 1, 561, PLAIN },
+    { 21, 25, 25, 5, 30, 1, 546, PLAIN },  /* boulder */
+    { 21, 29, 29, 10, 29, 1, 526, PLAIN, 17 }, /* food */
+    { 21, 31, 31, 10, 31, 1, 524, PLAIN },
+    { 21, 32, 32, 10, 32, 1, 525, PLAIN, 25 },
+    { 21, 35, 35, 10, 35, -1, 504, PLAIN },
+    { 21, 36, 36, 10, 36, 1, 565, PLAIN },
+    { 21, 42, 42, 5, 5, -1, 511, PLAIN },
+    { 21, 43, 43, 10, 43, 1, 562, PLAIN }, /* green box */
+    { 21, 45, 45, 10, 45, 1, 571, PLAIN }  /* rope */
+};
+#undef PLAIN
+
+/* A loose item on the floor, in the alcove ahead or on a piece of furniture.
+ * Depth and height follow the row where DM2 put its foot. */
+static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
+                    const DM2_ModernQuad *place)
+{
+    DM2_ModernBody body = {0};
+    const ItemTwin *twin = NULL;
+    const float middle = (float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X;
+    const float foot = (float)(p->y + p->h) - DM2_SCENE_HORIZON;
+    int laid = 0, wide;
+    if (p->category < 16 || p->category > 21 || p->field > 1 || !s_known ||
+        scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
+    for (size_t i = 0; i < sizeof(s_items) / sizeof(s_items[0]) && !twin; ++i)
+        if (s_items[i].category == p->category && p->type >= s_items[i].first &&
+            p->type <= s_items[i].last) twin = &s_items[i];
+    if (!twin) return 0;
+    body.kind = 1;
+    body.item = twin->item;
+    body.subtype = twin->subtype;
+    body.graphic = twin->graphic;
+    body.size = 1;
+    wide = twin->width ? twin->width : p->source_w;
+    body.width = (float)((p->flip & 1 ? -twin->mirror : twin->mirror) * wide);
+    memcpy(body.tint, twin->tint, sizeof(body.tint));
+    body.z = place->z;
+    body.y = -DM2_SCENE_GROUND;
+    if (square_solidity(scene, p)) {
+        for (int i = 0; i < scene->niche_count && !laid; ++i) {
+            const DM2_ModernNiche *n = &scene->niches[i];
+            if (n->side || n->row != p->forward - 1 + DM2_SCENE_BEHIND ||
+                n->column != p->side + DM2_SCENE_ASIDE) continue;
+            body.z = (float)p->forward - 0.40f;
+            body.y = n->low;
+            laid = 1;
+        }
+        if (!laid) return 0;
+    } else if (p->kind == DM2_MODERN_CREATURE) {
+        for (int i = 0; i < scene->fixture_count && !laid; ++i) {
+            const DM2_ModernFixture *f = &scene->fixtures[i];
+            if (fabsf(f->x - (float)p->side) > 0.5f ||
+                fabsf(f->z - (float)p->forward) > 0.5f) continue;
+            body.z = f->z - 0.05f;
+            body.y = -foot * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+            laid = 1;
+        }
+        if (!laid) return 0;
+    }
+    if (body.z < -0.95f) return 0;
+    body.x = middle * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+    if (!s_known(&body)) return 0;
+    scene->bodies[scene->body_count++] = body;
+    if (!laid) add_blob(scene, body.x, body.z,
+                        0.42f * (float)wide / 125.4f + 0.02f, 0.6f);
+    return 1;
+}
+
 int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     const uint8_t palette[256][3], int scale, DM2_ModernScene *scene)
 {
@@ -412,6 +716,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     scene->party_x = x;
     scene->party_y = y;
     scene->direction = direction & 3;
+    scene->generation = list->generation;
     /* GRAPHICSSET 2 is the caves, 1 and 5 have hedges and grass, and 4 is
      * the battlements, whose parapet ends just below the eye. */
     scene->sky = dm2_v1_dungeon_is_outdoor(dungeon, map);
@@ -452,8 +757,12 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
             add_average(p->y + p->h / 2 < VIEW_H / 2 ? &ceiling : &floor, p, palette);
         planes += p->kind == DM2_MODERN_PLANE;
         if (p->kind == DM2_MODERN_ALCOVE && add_niche(scene, p)) continue;
+        if (p->kind == DM2_MODERN_CREATURE &&
+            (add_creature(scene, p) || add_fixture(scene, p))) continue;
         if (!place_picture(scene, p, i, &quad) ||
             scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
+        if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&
+            add_item(scene, p, &quad)) continue;
         image = picture_image(p, palette, palette_key, scale);
         if (!image) return 0;
         quad.x = p->x; quad.y = p->y; quad.w = p->w; quad.h = p->h;
@@ -481,6 +790,9 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         }
     }
     if (!planes) return 0;
+    s_moving = s_milliseconds != 0 && scene->body_count > 0;
+    for (int i = 0; s_milliseconds && i < scene->quad_count; ++i)
+        s_moving |= scene->quads[i].effect;
     qsort(scene->quads, (size_t)scene->quad_count, sizeof(scene->quads[0]), compare_quads);
     usual = pigments[list->graphicsset < 6 ? list->graphicsset : 3];
     brightness = stone_tint(&floor, usual[1], scene->floor);
@@ -492,6 +804,9 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
             scene->wall[i] = 0.4f * scene->wall[i] + 0.6f * usual[0][i];
             scene->floor[i] = 0.4f * scene->floor[i] + 0.6f * usual[1][i];
         }
+    scene->seconds = s_milliseconds
+        ? (float)(s_milliseconds % 3600000u) * 0.001f
+        : (float)(scene->generation % 36000u) * 0.1f;
     scene->light = brightness * 17.0f;
     if (scene->light > 0.75f) scene->light = 0.75f;
     if (scene->light < 0.05f) scene->light = 0.05f;
@@ -545,6 +860,7 @@ int M11_Dm2Modern_DrawPage(const M11_GameViewState *view,
     static DM2_ModernScene scene;
     const int stride = 320 * scale * 4;
     const char *setting = getenv("FIRESTAFF_DM2_MODERN_3D");
+    s_moving = 0;
     if (!view || !indexed || !palette || !rgba ||
         view->sourceKind != M11_GAME_SOURCE_DM2_BOOT) return 0;
     if (s_render && (!setting || strcmp(setting, "0") != 0) &&
