@@ -12,8 +12,6 @@
 static inline bool theron_native_keyboard_motion(int scancode, bool dungeon, uint8_t *bits)
 {
     if (!bits) return false;
-    /* Dedicated physical Run and Select remain available throughout play. */
-    if (scancode==SDL_SCANCODE_R || scancode==SDL_SCANCODE_TAB) return false;
     int action=M11_Input_ActionForScancode((SDL_Scancode)scancode);
     switch (action) {
     case M11_ACTION_MOVE_FORWARD: *bits=THERON_PAD_UP; return true;
@@ -65,7 +63,7 @@ static inline bool theron_native_keyboard_motion_for_device(
  * Other native button aliases remain available independently. */
 static inline bool theron_native_keyboard_button_i(int scancode, bool dungeon, uint8_t *bits)
 {
-    if (!bits || !dungeon || scancode==SDL_SCANCODE_R || scancode==SDL_SCANCODE_TAB) return false;
+    if (!bits || !dungeon) return false;
     int action=M11_Input_ActionForScancode((SDL_Scancode)scancode);
     if (action==M11_ACTION_ATTACK) { *bits=THERON_PAD_I; return true; }
     if (scancode==SDL_SCANCODE_SPACE) { *bits=0; return true; }

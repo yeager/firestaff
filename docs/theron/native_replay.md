@@ -86,13 +86,30 @@ The optional `theron_v1_lift_index_child` test checks regeneration and
 compares 256 CPU inputs with the corrected native owner. The actor's
 direct $55DA builder call has a separate stack-frame regression.
 
+## Main initialization and input
+
+The [native main initialization](../THERON_V1_NATIVE_MAIN_INIT.md) owners
+check the mapped source and caller state for each supported regional path.
+The JP row cleanup and US main-gate tests exercise bounded source operations.
+The regional title-click tests compare a short mouse make with the held Run
+mapping before gameplay handoff. Inventory tests exercise the native raster
+coordinates through both the frontend and SDL pointer paths.
+
+These focused checks do not replace strict replay. A replay that stops before
+the expected movement state remains a failed gameplay receipt.
+
+The native PSG mixer uses the integer master tick at or before each host
+sample. A register write on the following tick affects the next sample.
+The regional native frontend CDDA tests include a fractional sample-boundary
+regression alongside the authenticated handoff checks.
+
 ## Modern output
 
 Theron Modern uses the native VDC/VCE raster with the host presentation
 scaler. The launcher and in-game graphics panel offer 3840x2160 UHD and 4096x2160 DCI 4K,
 1920x1200, 2560x1600, 2560x1080, 3440x1440, 3840x1600 and
-32:9 output at 3840x1080 and 5120x1440. Modern is limited to the DCI 4K
-pixel count (4096x2160). Select 21:9 or 32:9 separately to
+32:9 output at 3840x1080, 5120x1440 and 7680x2160. Modern supports up to
+2160 pixels in height and 32:9. Select 21:9 or 32:9 separately to
 fit the image to an ultrawide viewport. The host scaler stretches the native
 raster to the selected aspect. The game camera retains its original field
 of view. The 3840x2160 output with 32:9 uses letterboxing. Pointer input is
@@ -207,3 +224,30 @@ frame after the $B69B continuation. The US path checks the $B82C
 inline callback and its saved return frame. These owners extend the
 bounded scene execution. Strict regional replay still stops later in
 the scene code and remains necessary for gameplay verification.
+
+The JP bounded scene path now covers the authenticated $B7B4 far
+descriptor for $6525/$15 and the $CC38 resolver continuation. Focused
+tests exercise the far mapping and the source-qualified TII path. The US
+path also covers the $407A wrapper return and the local $4089 counter
+loop through its far-call boundaries. These tests use controlled runtime
+state where necessary. Strict original-media replay remains required to
+verify the complete scene and interactive dungeon.
+
+When the renderer cannot allocate the requested texture, the indexed
+presentation path can upload bounded tiles. Linear filtering first scales the
+RGBA surface to the output rectangle. The SDL software tests compare the
+result with the normal presentation path using the authenticated dungeon state.
+Physical GPU sampling and performance remain unverified.
+
+The JP row owner accepts the $44EE mapper return with dynamic saved
+coordinates only when the observed bank and return frames match. The
+focused regression rejects altered frames and adjacent unverified banks.
+The US joypad owner can hand its no-direction POST to the authenticated
+caller continuation with the live IRQ stack frame intact. The direction
+regression checks idle and input-call paths and rejects a corrupt frame.
+These bounded transitions do not establish full movement parity.
+
+The JP $CD15 regression reads the live indirect operand from mapped
+memory and rejects unowned hardware addresses. The US resumed $D342
+call is qualified by its bank and saved frame before executing the
+existing far trampoline. Its target body remains separately owned.

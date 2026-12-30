@@ -9082,6 +9082,17 @@ TheronV1NativeTiaResult theron_v1_native_loaded_tia_step(
             b->mpr[2]!=0x68u || b->mpr[6]!=0x6du)) ||
         (t->mode==3u && (b->mpr[1]!=0xf8u ||
             !((t->src>=0x2000u && (unsigned)t->src+t->len<=0x4000u) ||
+              (b->mpr[3]==0x77u && b->mpr[5]==0x72u && b->mpr[6]==0x69u &&
+               t->len==8u && t->src==((unsigned)t->cpu.a<<8|t->cpu.x) &&
+               ((t->src>=0xa000u && t->src<=0xbff8u) ||
+                (t->cpu.pc==0xcdbeu && t->src>=0x6000u && t->src<=0x7ff8u)) &&
+               ((t->cpu.pc==0xcd85u && t->dst==0x2062u) ||
+                (t->cpu.pc==0xcd98u && t->dst==0x206au) ||
+                (t->cpu.pc==0xcdabu && t->dst==0x2072u) ||
+                (t->cpu.pc==0xcdbeu && t->dst==0x207au))) ||
+              (t->cpu.pc==0xcd6eu && b->mpr[3]==0x77u && b->mpr[4]==0x78u &&
+               b->mpr[5]==0x70u && b->mpr[6]==0x69u && t->src==0x6d35u &&
+               t->dst==0x2082u && t->len==8u && t->cpu.a==0x6du && t->cpu.x==0x35u) ||
               (t->cpu.pc==0xd01au && b->mpr[6]==0x69u && t->src>=0xd000u &&
                (unsigned)t->src+t->len<=0xe000u && t->dst==0x272cu && t->len==0x71u)) ||
             t->dst<0x2000u || (unsigned)t->dst+t->len>0x4000u)) ||

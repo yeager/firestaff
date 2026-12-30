@@ -1,4 +1,5 @@
 #include "theron_v1_native_scene_jp_row_mask_timed.h"
+#include "theron_v1_native_scene_tile_address.h"
 #include <assert.h>
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
@@ -19,6 +20,8 @@ int main(void)
  size_t offset=0;
  assert(theron_v1_track02_copy_raw_user_data_range(track,(size_t)length,md5,
      (0x81800u/2048u)*2352u+16u,sizeof cd,cd,sizeof cd,&offset)==THERON_TRACK02_SIGNAL_OK);
+ TheronV1NativeSceneTileAddressSource address;
+ assert(theron_v1_native_scene_tile_address_read(track,(size_t)length,md5,&address));
  free(track);
  TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=sizeof ram,
   .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=bram,.backup_size=sizeof bram};
@@ -97,6 +100,12 @@ int main(void)
   assert(ram[0x82+j]==(uint8_t)~mask[j]);
   for(unsigned k=0;k<4;k++) assert(ram[0x62+8*k+j]==expected[k][j]);
  }
+ /* The masked row enters the shared tile-address routine. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x72));
+ assert(jr152_tile_entry(&bus,&cpu));
+ ram[0x1f1]^=1; assert(!jr152_tile_entry(&bus,&cpu)); ram[0x1f1]^=1;
+ assert(theron_v1_native_scene_tile_address_step(&address,&bus,&cpu,&cycles)==THERON_NATIVE_TILE_ADDRESS_STEP);
+ assert(cpu.pc==0xc6c5 && cpu.a==1 && cycles==2);
  puts("PASS: qualified JP second row mask loop");
  return 0;
 }

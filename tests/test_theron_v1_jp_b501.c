@@ -4,7 +4,15 @@
 #include "theron_v1_native_scene_jp_bscan.h"
 #include "theron_v1_native_scene_jp_blookup.h"
 #include "theron_v1_native_scene_jp_b501.h"
+#include "theron_v1_native_scene_clip_descriptor.h"
+#include "theron_v1_native_scene_clip_bounds.h"
+#include "theron_v1_native_scene_draw_prefix.h"
+#include "theron_v1_native_scene_clip_finish.h"
+#include "theron_v1_native_scene_bitmap_setup.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_native_scene_far_call.h"
+#include "theron_v1_native_scene_clip_entry.h"
+#include "theron_v1_native_scene_clip_mapper.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -21,6 +29,22 @@ int main(void)
  uint8_t ram[8192]={0},cd[262144]={0},bram[2048]={0}; size_t off=0;
  assert(theron_v1_track02_copy_raw_user_data_range(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,
   (0x81800u/2048u)*2352u+16u,sizeof cd,cd,sizeof cd,&off)==THERON_TRACK02_SIGNAL_OK);
+ TheronV1NativeSceneFarCallSource far;
+ TheronV1NativeSceneClipEntrySource entry;
+ TheronV1NativeSceneClipMapperSource mapper;
+ assert(theron_v1_native_scene_far_call_read(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,&far));
+ assert(theron_v1_native_scene_clip_entry_read(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,&entry));
+ assert(theron_v1_native_scene_clip_mapper_read(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,&mapper));
+ TheronV1NativeSceneClipDescriptorSource clip_descriptor;
+ assert(theron_v1_native_scene_clip_descriptor_read(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,&clip_descriptor));
+ TheronV1NativeSceneClipBoundsSource clip_bounds;
+ assert(theron_v1_native_scene_clip_bounds_read(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,&clip_bounds));
+ TheronV1NativeSceneDrawPrefixSource draw_prefix;
+ assert(theron_v1_native_scene_draw_prefix_read(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,&draw_prefix));
+ TheronV1NativeSceneClipFinishSource clip_finish;
+ assert(theron_v1_native_scene_clip_finish_read(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,&clip_finish));
+ TheronV1NativeSceneBitmapSetupSource bitmap_setup;
+ assert(theron_v1_native_scene_bitmap_setup_read(track,(size_t)n,THERON_TRACK02_MD5_JP_BIN,&bitmap_setup));
  free(track);
  TheronV1SceneColdBusStorage st={.main_ram=ram,.main_size=sizeof ram,
   .cd_ram=cd,.cd_size=sizeof cd,.backup_ram=bram,.backup_size=sizeof bram};
@@ -275,6 +299,114 @@ int main(void)
   b.mpr[4]=0x00; assert(!theron_v1_native_scene_jp_b025_owns(&b,&c)); b.mpr[4]=0x7b;
  assert(theron_v1_native_scene_jp_b025_step(&b,&c,&cycles) && c.pc==0xb775 && c.sp==0xf7 && cycles==7);
  assert(jb775_step(&b,&c,&cycles) && c.pc==0xaf88 && c.sp==0xf5 && jb775_copy_frame(&b));
+ /* $B775's $AF88 callback enters the bank-$6F projection. */
+ const uint8_t db775[]={0x21,0x46,0x69,0x97,0xaf,0x77,0xb7,
+   0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1f1,db775,sizeof db775);
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,6,0x6f));
+ c=(TheronV1ColdCpu){.pc=0xdb42,.sp=0xf0,.p=0x12,.y=0xff};
+ assert(jbdb_frame(&b));
+ ram[0x1f6]^=1; assert(!jbdb_frame(&b)); ram[0x1f6]^=1;
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,4,0));
+ assert(!jbdb_frame(&b));
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,4,0x7b));
+ assert(jbdb_step(&b,&c,&cycles) && c.pc==0xdb43 && c.x==0 && cycles==2);
+ assert(jbdb_step(&b,&c,&cycles) && c.pc==0xdb45 && c.a==0x0c);
+ assert(jbdb_step(&b,&c,&cycles) && c.pc==0x44e7 && c.sp==0xee);
+ /* $B775 scans the $B783 inline list with the $A244 cursor. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,6,0x69));
+ c=(TheronV1ColdCpu){.pc=0xb781,.sp=0xf7,.p=0x03};
+ assert(jb775_step(&b,&c,&cycles) && c.pc==0xb02d && c.sp==0xf5);
+ assert(jbscan775_entry(&b));
+ ram[0x1f6]^=1; assert(!jbscan775_entry(&b)); ram[0x1f6]^=1;
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0x5981 && c.sp==0xf3);
+ /* Resume after the shared $5981 pointer-save routine. */
+ ram[0x1f6]=0x44; ram[0x1f7]=0xa2; ram[1]=0x83; ram[2]=0xb7;
+ c.pc=0xb030; c.sp=0xf5;
+ assert(jbscan775_frame(&b) && jbscan_frame(&b));
+ ram[0x1f6]^=1; assert(!jbscan_frame(&b)); ram[0x1f6]^=1;
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0xb033);
+ /* $B783's second selected record calls $B7B4 with the $6525/$15
+  * far descriptor. Scan the authentic list rather than inventing code. */
+ ram[1]=0x83; ram[2]=0xb7;
+ const uint8_t second_frame[]={0x44,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1f6,second_frame,sizeof second_frame);
+ ram[0x47]=0xf2; ram[0x48]=0;
+ c=(TheronV1ColdCpu){.pc=0xb030,.sp=0xf5,.p=0x03};
+ for(unsigned i=0;i<256 && c.pc!=0xb7b4;i++) assert(jbscan_step(&b,&c,&cycles));
+ assert(c.pc==0xb7b4 && c.sp==0xf2 && c.y==7 && jbscan775_second_return_frame(&b));
+ ram[0x1f5]^=1; assert(!jbscan775_second_return_frame(&b)); ram[0x1f5]^=1;
+ assert(theron_v1_scene_cold_bus_write(&b,0xb06b,0xa9));
+ assert(!jbscan775_second_return_frame(&b));
+ assert(theron_v1_scene_cold_bus_write(&b,0xb06b,0xb4));
+ b.mpr[4]^=1; assert(!jbscan775_second_return_frame(&b)); b.mpr[4]^=1;
+ TheronV1ColdCpu saved=c;
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0xc1df && c.sp==0xf0 && cycles==7);
+ assert(ram[0x1f1]==0xb6 && ram[0x1f2]==0xb7);
+ /* Resume at the far return boundary with the descriptor's mapped pair. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,3,0x7d));
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,4,0x7e));
+ c=saved; c.pc=0xb7bb;
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0xb06d && c.sp==0xf4 && cycles==7);
+ assert(jbscan_frame(&b));
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0xb06e && c.y==7 && c.sp==0xf5);
+ /* Execute the real far dispatcher and mapper for the selected $6525/$15
+  * descriptor. The source bytes come from the verified JP Track 02. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,3,0x74));
+ assert(theron_v1_scene_cold_bus_set_mpr(&b,4,0x7b));
+ ram[0]=0x68; ram[0x98]=0;
+ c=saved;
+ assert(jbscan_step(&b,&c,&cycles) && c.pc==0xc1df && c.sp==0xf0);
+ for(unsigned i=0;i<128 && c.pc!=0xc39e;i++) {
+  TheronV1NativeSceneFarCallResult r=theron_v1_native_scene_far_call_step(&far,&b,&c,&cycles);
+  assert(r==THERON_NATIVE_FAR_STEP || r==THERON_NATIVE_FAR_DESCRIPTOR);
+ }
+ assert(jbscan775_second_far_entry(&b,&c));
+ size_t target=(0x7du-0x68u)*8192u+0x525u;
+ cd[target]^=1; assert(!jbscan775_second_far_entry(&b,&c)); cd[target]^=1;
+ ram[0x1f1]^=1; assert(!jbscan775_second_far_entry(&b,&c)); ram[0x1f1]^=1;
+ for(unsigned i=0;i<128 && c.pc!=0xc240;i++) {
+  TheronV1NativeClipEntryResult r=theron_v1_native_scene_clip_entry_step(&entry,&b,&c,&cycles);
+  assert(r==THERON_NATIVE_CLIP_ENTRY_STEP || r==THERON_NATIVE_CLIP_ENTRY_MAPPER);
+ }
+ assert(c.pc==0xc240);
+ for(unsigned i=0;i<128 && c.pc!=0xc247;i++) {
+  TheronV1NativeClipMapperResult r=theron_v1_native_scene_clip_mapper_step(&mapper,&b,&c,&cycles);
+  assert(r==THERON_NATIVE_CLIP_MAPPER_STEP || r==THERON_NATIVE_CLIP_MAPPER_DONE);
+ }
+ assert(jbscan775_second_far_mapped(&b,&c));
+ cd[target+1]^=1; assert(!jbscan775_second_far_mapped(&b,&c)); cd[target+1]^=1;
+ b.mpr[4]^=1; assert(!jbscan775_second_far_mapped(&b,&c)); b.mpr[4]^=1;
+ ram[0x1ed]^=1; assert(!jbscan775_second_far_mapped(&b,&c)); ram[0x1ed]^=1;
+ /* Follow the mapped $6525 descriptor to its first bitmap row.
+  * Camera and viewport inputs select the visible branch. Code is from the
+  * verified track, and the test stops before any VDC or system ROM access. */
+ for(unsigned i=0;i<256 && c.pc!=0xc3a8;i++)
+  assert(theron_v1_native_scene_clip_descriptor_step(&clip_descriptor,&b,&c,&cycles)>=0);
+ assert(c.pc==0xc3a8);
+ r=0;
+ for(unsigned i=0;i<256 && r==0;i++)
+  r=theron_v1_native_scene_clip_bounds_step(&clip_bounds,&b,&c,&cycles);
+ assert(r==THERON_NATIVE_CLIP_BOUNDS_CONTINUE && c.pc==0xc3f8);
+ ram[0x71e]=0x7f; ram[0x71f]=0x7f;
+ ram[0x48]=4; ram[0x722]=0x23; ram[0x723]=0; ram[0x724]=0x2b;
+ r=0;
+ for(unsigned i=0;i<256 && r==0;i++)
+  r=theron_v1_native_scene_draw_prefix_step(&draw_prefix,&b,&c,&cycles);
+ assert(r==THERON_NATIVE_DRAW_PREFIX_CLIP_CALL);
+ r=0;
+ for(unsigned i=0;i<1000 && r==0;i++)
+  r=theron_v1_native_scene_clip_finish_step(&clip_finish,&b,&c,&cycles);
+ assert(r==THERON_NATIVE_CLIP_FINISH_DRAW && c.pc==0xc1e5);
+ for(unsigned i=0;i<32 && c.pc!=0xc515;i++) {
+  int fr=theron_v1_native_scene_far_call_step(&far,&b,&c,&cycles);
+  assert(fr==THERON_NATIVE_FAR_STEP || fr==THERON_NATIVE_FAR_DRAW);
+ }
+ assert(c.pc==0xc515 && c.sp==0xed && b.mpr[3]==0x7d && b.mpr[4]==0x7e);
+ r=0;
+ for(unsigned i=0;i<1000 && r==0;i++)
+  r=theron_v1_native_scene_bitmap_setup_step(&bitmap_setup,&b,&c,&cycles);
+ assert(r==THERON_NATIVE_BITMAP_SETUP_TILE && c.pc==0xc522);
  puts("PASS: authentic JP B501/B5CE row handoffs");
  return 0;
 }

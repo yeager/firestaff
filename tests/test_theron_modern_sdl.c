@@ -32,6 +32,14 @@ static int present(const Theron_V1_Viewport *vp, const uint32_t *pixels, int wid
             fx!=1920 || fy!=1080 ||
             M11_Render_MapWindowToFramebuffer(1920,100,&fx,&fy)) ok=0;
     }
+    if (ok && aspect==M11_DISPLAY_ASPECT_32_9 && width==7680 && height==2160) {
+        int fx=-1,fy=-1;
+        if (!M11_Render_MapWindowToFramebuffer(3840,1080,&fx,&fy) ||
+            fx!=3840 || fy!=1080 ||
+            !M11_Render_MapWindowToFramebuffer(7679,2159,&fx,&fy) ||
+            fx!=7679 || fy!=2159 ||
+            M11_Render_MapWindowToFramebuffer(7680,2160,&fx,&fy)) ok=0;
+    }
     SDL_Surface *surface=ok?SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL):NULL;
     unsigned mismatches=0;
     if (!surface || surface->w!=width || surface->h!=height) ok=0;
@@ -94,6 +102,8 @@ int main(int argc, char **argv)
         (width==3840 && height==2160) ||
         (width==3840 && height==1080 && aspect==M11_DISPLAY_ASPECT_32_9) ||
         (width==5120 && height==1440 && aspect==M11_DISPLAY_ASPECT_32_9) ||
+        (width==7680 && height==2160 && aspect==M11_DISPLAY_ASPECT_32_9) ||
+        (width==5120 && height==2160 && aspect==M11_DISPLAY_ASPECT_21_9) ||
         (width==3440 && height==1440 && aspect==M11_DISPLAY_ASPECT_21_9))) return 2;
     static Theron_V1_VdcDevice vdc;
     static TheronV1VcePalettePorts vce;

@@ -674,7 +674,43 @@ int main(int argc,char **argv)
         }
         c.mouse=false;
     }
+    bool title_click=getenv("FIRESTAFF_THERON_VERIFY_TITLE_CLICK")!=NULL;
+    if (title_click) c.mouse=false;
     TheronV1NativeFrontend *s=theron_v1_native_frontend_open(&c); assert(s);
+    if (title_click) {
+        unsigned steps=0;
+        while (!theron_v1_native_frontend_game_started(s) && steps++<50000000u) {
+            TheronV1NativeFrontendResult r=theron_v1_native_frontend_step(s,200);
+            assert(r!=THERON_FRONTEND_ERROR && r!=THERON_FRONTEND_BOUNDARY);
+            if (r==THERON_FRONTEND_FRAME || r==THERON_FRONTEND_AUDIO) {
+                int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
+                while (theron_v1_native_frontend_mix(s,samples,THERON_V1_ADPCM_MIX_MAX)) {}
+            }
+            if (r==THERON_FRONTEND_FRAME)
+                assert(theron_v1_native_frontend_next_frame(s));
+        }
+        assert(theron_v1_native_frontend_game_started(s));
+        assert(!theron_v1_native_frontend_gameplay_ready(s));
+        TheronV1ScenePhysicalPad *port=theron_v1_native_frontend_port(s);
+        assert(port);
+        port->select=0; port->read_index=0; port->held=0;
+        uint8_t value=0;
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,true));
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,false,true));
+        assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&value) && value==0x37);
+        assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&value) && value==0x3f);
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,true,true));
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,true,false,true));
+        assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&value) && value==0x3d);
+        assert(theron_v1_native_frontend_pointer_button(s,-1,-1,false,true,true));
+        assert(theron_v1_native_frontend_pointer_button(s,100,100,false,true,false));
+        assert(theron_v1_scene_physical_pad_read(port,0x1ff000u,&value) && value==0x3f);
+        theron_v1_native_frontend_close(s);
+        free(subchannel); free(font_card); free(vp.fb.data);
+        free(ram); free(cd); free(t2); free(t19);
+        puts("PASS: title click matches held pad mapping");
+        return 0;
+    }
     if (verify_recursive) {
         unsigned frames=0,steps=0;
         bool passed=false;
@@ -2280,6 +2316,12 @@ int main(int argc,char **argv)
             "bank-qualified-boundaries=%u%u%u%u%u%u position-changes=%u\n",
             world_probe,frames,result,theron_v1_native_frontend_pc(s),
             seen[0],seen[1],seen[2],seen[3],seen[4],seen[5],position_changes);
+        if (trace_chain && !jp) {
+            fprintf(stderr,"WORLD US live-scene pc=%04x 2928=%02x 2923=%02x "
+                "2e7b=%02x 2ebb=%02x 2e3b=%02x\n",
+                theron_v1_native_frontend_pc(s),ram[0x928],ram[0x923],
+                ram[0xe7b],ram[0xebb],ram[0xe3b]);
+        }
         if (trace_chain && !jp && (theron_v1_native_frontend_pc(s)==0xb00bu ||
             theron_v1_native_frontend_pc(s)==0xb0b0u ||
             theron_v1_native_frontend_pc(s)==0xb5cfu ||

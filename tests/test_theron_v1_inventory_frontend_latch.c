@@ -5,6 +5,7 @@
 #define theron_v1_native_boot_bridge_world_mode test_bridge_world
 #define theron_v1_native_boot_bridge_cursor test_bridge_cursor
 #define theron_v1_native_boot_bridge_pad test_bridge_pad
+#define theron_v1_native_boot_bridge_gameplay_ready test_bridge_gameplay_ready
 #include "../src/theron/theron_v1_native_frontend.c"
 #include <assert.h>
 #ifdef THERON_TEST_SDL_POINTER
@@ -16,15 +17,20 @@
 typedef struct {
     TheronV1SceneColdMappedBus bus;
     TheronV1ScenePhysicalPad port;
-    bool jp;
+    bool jp,world;
+    TheronV1HostPointerCursor cursor;
 } TestBridge;
 TheronV1ScenePhysicalPad *test_bridge_pad(TheronV1NativeBootBridge *b)
 { return &((TestBridge *)b)->port; }
 bool test_bridge_inventory(TheronV1NativeBootBridge *b,TheronV1HostInventoryView *v)
 { TestBridge *t=(TestBridge *)b; return theron_v1_host_inventory_read(&t->bus,t->jp,v); }
-bool test_bridge_world(const TheronV1NativeBootBridge *b) { (void)b; return false; }
+/* This fixture represents an already active dungeon, including inventory. */
+bool test_bridge_gameplay_ready(const TheronV1NativeBootBridge *b)
+{ return b!=NULL; }
+bool test_bridge_world(const TheronV1NativeBootBridge *b)
+{ return ((const TestBridge *)b)->world; }
 TheronV1HostPointerCursor test_bridge_cursor(const TheronV1NativeBootBridge *b)
-{ (void)b; return (TheronV1HostPointerCursor){0}; }
+{ return ((const TestBridge *)b)->cursor; }
 
 static uint8_t read_pad(TestBridge *t,TheronV1NativeFrontend *s,bool buttons,uint8_t held)
 {
@@ -165,8 +171,8 @@ int main(int argc,char **argv)
     /* Exercise the same SDL-window mapping and dispatch adapter as the
      * production event loop. The dummy window retains a letterbox.
      */
-    assert(SDL_SetHint("SDL_VIDEO_DRIVER","dummy"));
-    assert(SDL_SetHint("SDL_RENDER_DRIVER","software"));
+    assert(SDL_SetHintWithPriority("SDL_VIDEO_DRIVER","dummy",SDL_HINT_OVERRIDE));
+    assert(SDL_SetHintWithPriority("SDL_RENDER_DRIVER","software",SDL_HINT_OVERRIDE));
     assert(M11_Render_InitWithWindowMode(640,480,M11_SCALE_FIT,
         M11_WINDOW_MODE_WINDOWED)==M11_RENDER_OK);
     assert(M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_CONTENT)==M11_RENDER_OK);
@@ -230,6 +236,36 @@ int main(int argc,char **argv)
         ram[0xe3a+d]=(uint8_t)second.sprite_x;
         ram[0xe7a+d]=(uint8_t)second.sprite_y;
         assert(read_pad(&t,&modern,true,0)==THERON_PAD_I);
+    }
+    /* A 512-wide VDC mode has source rows that cannot be represented
+     * exactly by the 200-row compatibility canvas. The visible first
+     * world row must remain steerable at both modern aspect ratios. */
+    ram[0x90d]=0;
+    t.world=true;
+    t.cursor=(TheronV1HostPointerCursor){90,46,true};
+    v.native_projection.width=512; v.native_projection.height=232;
+    v.native_projection.x=0; v.native_projection.y=0;
+    v.native_projection.active_width=512; v.native_projection.active_height=224;
+    for (unsigned mode=0;mode<2;mode++) {
+        int target_h=mode?1080:2160;
+        int aspect=mode?M11_DISPLAY_ASPECT_32_9:M11_DISPLAY_ASPECT_16_9;
+        assert(M11_Render_SetDisplayAspectMode(aspect)==M11_RENDER_OK);
+        assert(M11_Render_PresentIndexedToResolution(frame,320,200,3840,target_h)==M11_RENDER_OK);
+        assert(M11_Render_ComputeDrawablePresentationRect(ww,wh,dw,dh,3840,target_h,
+            M11_SCALE_FIT,0,aspect,&rx,&ry,&rw,&rh)==M11_RENDER_OK);
+        int sx=(100*rw+511)/512, sy=(46*rh+231)/232;
+        TheronNativeSdlPoint p=theron_native_sdl_point(rx+sx,ry+sy);
+        assert(p.x*512/p.width==100 && p.y*232/p.height==46);
+        TheronV1NativeFrontend world={0};
+        world.bridge=(TheronV1NativeBootBridge *)&t; world.viewport=&v;
+        assert(theron_native_sdl_motion(&world,p,true));
+        assert(world.pointer_raster_x==100 && world.pointer_raster_y==46);
+        assert(read_pad(&t,&world,false,0)==THERON_PAD_RIGHT);
+        assert(theron_native_sdl_button(&world,p,false,true,true));
+        assert(theron_native_sdl_button(&world,p,false,false,true));
+        t.cursor.x=100;
+        assert(read_pad(&t,&world,true,0)==THERON_PAD_I);
+        t.cursor.x=90;
     }
     M11_Render_Shutdown();
 #endif

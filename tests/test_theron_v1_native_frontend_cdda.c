@@ -21,8 +21,31 @@ static uint8_t *load(const char *p,size_t *sz)
     uint8_t *b=malloc((size_t)n); assert(b && fread(b,1,(size_t)n,f)==(size_t)n);
     fclose(f); *sz=(size_t)n; return b;
 }
+/* At 48 kHz the first host frame is at master tick 447.443... .
+ * A DDA write at tick 448 belongs to the second frame, not the first.
+ * The DMA mixer and its frame_at() use the same rational sampling clock. */
+static void check_psg_sample_boundary(void)
+{
+    TheronV1NativeFrontend s={0};
+    PsgEvent events[1]={{448u,6u,0u}};
+    s.psg_events=events;
+    s.psg_count=1u;
+    theron_v1_psg_init(&s.psg);
+    assert(theron_v1_psg_write(&s.psg,0u,0u));
+    assert(theron_v1_psg_write(&s.psg,1u,0xffu));
+    assert(theron_v1_psg_write(&s.psg,5u,0xffu));
+    assert(theron_v1_psg_write(&s.psg,4u,0xdfu));
+    assert(theron_v1_psg_write(&s.psg,6u,31u));
+    assert(theron_v1_adpcm_schedule_init(&s.audio,48000u));
+    assert(theron_v1_adpcm_schedule_advance(&s.audio,1000u)==THERON_V1_ADPCM_ADVANCE_OK);
+    int16_t out[4]={0};
+    assert(theron_v1_native_frontend_mix(&s,out,2u)==2u);
+    assert(out[0]>0 && out[1]>0 && out[2]<0 && out[3]<0);
+    assert(s.psg_count==0u);
+}
 int main(int argc,char **argv)
 {
+    check_psg_sample_boundary();
     /* Arguments from run_theron_v1_cd_drive_test.py --kind handoff[-us]. */
     assert(argc==6);
     bool jp=!strcmp(argv[2],THERON_TRACK02_MD5_JP_BIN);

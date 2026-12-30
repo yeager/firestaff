@@ -298,6 +298,41 @@ static bool stack_return(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c,
     return true;
 }
 
+/* The joypad prefix can reach the caller without calling $D279.
+ * Authenticate the actual IRQ frame and the same caller bytes used by
+ * the direction-return path. entry_sp describes the hypothetical inner
+ * frame depth used by the shared caller owner, without pushing a frame. */
+bool theron_v1_native_game_direction_begin_post(TheronV1NativeGameDirection *o,
+    const TheronV1NativeGameDirectionSource *s,TheronV1SceneColdHost *h,
+    TheronV1HostAudioClockBridge *audio,TheronV1CpuClockSpeed speed)
+{
+    if (!o || !s || !s->ready || !h || !h->bound || !h->bus.bound ||
+        !audio || !audio->line || !audio->audio || audio->busy || audio->faulted ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW) ||
+        h->cpu.pc!=(s->jp?0x4728u:0x472eu) || (h->cpu.p&0x2cu)!=4u ||
+        h->bus.mpr[0]!=0xffu || h->bus.mpr[1]!=0xf8u || h->bus.mpr[2]!=0x68u ||
+        h->bus.mpr[6]!=0x6du) return false;
+    uint16_t raw;
+    if (!stack_return(&h->bus,&h->cpu,&raw) || raw!=(s->jp?0x434eu:0x4351u) ||
+        !source_instruction(&h->bus,(uint16_t)(raw-2u),0x20u,
+            s->jp?0x01u:0x07u,0x47u,3u)) return false;
+    uint32_t hash=UINT32_C(2166136261);
+    uint8_t v;
+    for (unsigned i=0;i<94u;i++) {
+        if (!read8(&h->bus,(uint16_t)((s->jp?0x4720u:0x4726u)+i),&v))
+            return false;
+        hash=hash_byte(hash,v);
+    }
+    if (hash!=(s->jp?UINT32_C(0x23ac58a3):UINT32_C(0x2e419367))) return false;
+    static const uint8_t mapper_code[]={0x08,0x48,0x18,0x65,0,0x53,0x40,0x68,0x28,0x60};
+    for (unsigned i=0;i<sizeof mapper_code;i++)
+        if (!read8(&h->bus,(uint16_t)((s->jp?0x4505u:0x450bu)+i),&v) ||
+            v!=mapper_code[i]) return false;
+    *o=(TheronV1NativeGameDirection){.host=h,.audio=audio,.speed=speed,.jp=s->jp,
+        .active=true,.caller_active=true,.mpr0=h->bus.mpr[0],.mpr1=h->bus.mpr[1],
+        .mpr2=h->bus.mpr[2],.mpr6=h->bus.mpr[6],.entry_sp=(uint8_t)(h->cpu.sp-2u)};
+    return true;
+}
 /* Resume the input consumer's RTS only for its authenticated IRQ caller.
  * The live stack and mapped JSR remain authoritative. */
 bool theron_v1_native_game_direction_continue_irq_return(TheronV1NativeGameDirection *o)

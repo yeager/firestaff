@@ -1,7 +1,7 @@
 ## 2026-12-29 — Modern output and native scene ownership
 
-Theron Modern offers 21:9 and 32:9 presentation with up to the DCI 4K
-pixel count. Choices include 3840x2160, 4096x2160, 3840x1080 and 5120x1440.
+Theron Modern offers 21:9 and 32:9 presentation up to 2160 pixels in height.
+Choices include 3840x2160, 4096x2160, 3840x1080, 5120x1440 and 7680x2160.
 SDL software readback of authentic raster data matches the expected pixels.
 The launcher and graphics panel use the same presentation settings. Modern
 fits the selected aspect even with global fixed scaling enabled. The native

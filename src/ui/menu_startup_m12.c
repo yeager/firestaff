@@ -637,17 +637,15 @@ int M12_CycleAspect(int aspect, int delta, int allowTheronWide) {
     return wideOrder[m12_cycle_index(index,delta,M12_ASPECT_COUNT)];
 }
 
-/* Preserve stored IDs while limiting Modern to DCI 4K pixel count and 32:9. */
+/* Preserve stored IDs. Modern supports 2160-pixel height at up to 32:9. */
 int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode) {
     resolution = m12_clamp_index(resolution, M12_RES_COUNT);
     if (gameSlot != M12_GAME_SELECT_THERON ||
         presentationMode != M12_PRESENTATION_V22_MODERN) {
         return resolution >= M12_RES_3840x1080 ? M12_RES_3840x2160 : resolution;
     }
-    if (resolution == M12_RES_7680x2160) return M12_RES_5120x1440;
-    if (resolution == M12_RES_5120x2160) return M12_RES_3840x1600;
     if (g_resolutionSizes[resolution].height > 2160 ||
-        g_resolutionSizes[resolution].width * g_resolutionSizes[resolution].height > 4096 * 2160 ||
+        g_resolutionSizes[resolution].width * g_resolutionSizes[resolution].height > 7680 * 2160 ||
         g_resolutionSizes[resolution].width * 9 > g_resolutionSizes[resolution].height * 32) {
         return M12_RES_3840x1080;
     }

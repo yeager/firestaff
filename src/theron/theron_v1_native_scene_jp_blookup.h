@@ -134,7 +134,10 @@ static inline bool jblookup_tail_step(TheronV1SceneColdMappedBus *b,TheronV1Cold
       (jblookup5ce_frame(b) && jb29_code(b,0x21f6,(const uint8_t[]){0x32,0xa2,0x27,0xb0},4)) ||
       (jblookup501_frame(b) && jb29_code(b,0x21f6,(const uint8_t[]){0x29,0xa2,0x27,0xb0},4)) ||
       (b->mpr[3]==0x79 && b->mpr[4]==0x7a && jb29_code(b,0x21f8,(const uint8_t[]){0x27,0xb0,0,0,0x29,0x42,0x76,0x40},8)) ||
-      (b->mpr[3]==0x78 && b->mpr[4]==0x79 && jb29_code(b,0x21f6,(const uint8_t[]){0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},10))) ||
+      (b->mpr[3]==0x78 && b->mpr[4]==0x79 && jb29_code(b,0x21f6,(const uint8_t[]){0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},10)) ||
+      (b->mpr[3]==0x77 && b->mpr[4]==0x78 &&
+       jb29_code(b,0xc1d0,(const uint8_t[]){0x20,0x5a,0xcb,0x68,0x53,0x20,0x20,0x17,0x59,0xad,0x2b,0x27,0x4c,0xa3,0x59},15) &&
+       jb29_code(b,0x21f6,(const uint8_t[]){0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},10))) ||
     b->mpr[5]!=0x70 || b->mpr[6]!=0x69 || !jb29_code(b,0x59a3,tail,sizeof tail))
   return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
@@ -458,16 +461,20 @@ static inline bool jblookup_plane_step(TheronV1SceneColdMappedBus *b,TheronV1Col
  static const uint8_t map[]={0x08,0x48,0x18,0x65,0x00,0x53,0x08,0x68,0x28,0x60,
   0x08,0x48,0x18,0x65,0x00,0x53,0x10,0x68,0x28,0x60};
  if(!b || !cpu || !cycles || (cpu->p&0x28u) || b->mpr[2]!=0x68 ||
-  b->mpr[5]!=0x70 || b->mpr[6]!=0x69 ||
-  !jb29_code(b,0x21f0,(const uint8_t[]){0x80,0xcb},2) ||
-  !jb29_code(b,0x21f3,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0},7) ||
+  b->mpr[6]!=0x69) return false;
+ bool row=b->mpr[5]==0x69 && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+  b->mpr[7]==0 && jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0xc0,0x2b,
+   0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},17) &&
+  jb29_code(b,0xcbd4,(const uint8_t[]){0x20,0xf9,0xcb,0x64,0x24},5);
+ if((!row && (b->mpr[5]!=0x70 || !jb29_code(b,0x21f0,(const uint8_t[]){0x80,0xcb},2) ||
+   !jb29_code(b,0x21f3,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0},7))) ||
   !jb29_code(b,0xcbf9,code,sizeof code) || !jb29_code(b,0x44e7,map,sizeof map)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,l,h;
- if(!jb29_read(b,0x21f2,&v) || !v || v>4) return false;
+ if(!row && (!jb29_read(b,0x21f2,&v) || !v || v>4)) return false;
  if(c.pc>=0x44e7u && c.pc<=0x44fau) {
   bool second=c.pc>=0x44f1u; unsigned off=c.pc-(second?0x44f1u:0x44e7u);
   unsigned extra=off==0?0:off==1?1:off==8?1:off==9?0:2;
-  if(c.sp!=(uint8_t)(0xedu-extra) || !jb29_code(b,0x21ee,
+  if(c.sp!=(uint8_t)((row?0xecu:0xedu)-extra) || !jb29_code(b,row?0x21ed:0x21ee,
     (const uint8_t[]){second?0x04:0x00,0xcc},2)) return false;
   switch(off) {
   case 0: if(!jb29_push(b,&c,(uint8_t)(c.p|0x10u))) return false; ++c.pc; n=3; break;
@@ -487,7 +494,7 @@ static inline bool jblookup_plane_step(TheronV1SceneColdMappedBus *b,TheronV1Col
   default: return false;
   }
  } else {
-  if(c.sp!=0xefu) return false;
+  if(c.sp!=(row?0xeeu:0xefu)) return false;
   switch(c.pc) {
   case 0xcbf9: c.x=c.a; jb29_nz(&c,c.x); ++c.pc; n=2; break;
   case 0xcbfa: c.pc=(c.p&2u)?0xcc37u:0xcbfcu; n=(c.p&2u)?4:2; break;
@@ -536,8 +543,8 @@ static inline bool jblookup_plane_step(TheronV1SceneColdMappedBus *b,TheronV1Col
   case 0xcc32: --c.x; jb29_nz(&c,c.x); ++c.pc; n=2; break;
   case 0xcc33: c.pc=(c.p&2u)?0xcc35u:0xcc07u; n=(c.p&2u)?2:4; break;
   case 0xcc35: if(!jb29_write(b,0x20c0,c.y)) return false; c.pc+=2; n=4; break;
-  case 0xcc37: if(!jb69_pop(b,&c,&l) || !jb69_pop(b,&c,&h) || l!=0x80 || h!=0xcb) return false;
-   c.pc=0xcb81; n=7; break;
+  case 0xcc37: if(!jb69_pop(b,&c,&l) || !jb69_pop(b,&c,&h) || l!=(row?0xd6:0x80) || h!=0xcb) return false;
+   c.pc=row?0xcbd7:0xcb81; n=7; break;
   default: return false;
   }
  }

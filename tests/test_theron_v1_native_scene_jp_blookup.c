@@ -120,5 +120,24 @@ int main(int argc,char **argv)
  for(unsigned i=0;i<10 && cpu.pc!=0xcc9b;i++) assert(jblookup_direct_step(&bus,&cpu,&cycles));
  assert(cpu.pc==0xcc9b && cpu.sp==0xee && ram[0x1ef]==0x9b &&
         ram[0x1f0]==0xcb && ram[0x1f1]==0x76 && ram[0x1f2]==0x42);
+ /* The alternate direct-row caller has $CBD6 at $21EF and two
+  * saved coordinates above the original caller frame. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x69));
+ const uint8_t alt[]={0xd6,0xcb,0xc0,0x2b,0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ef,alt,sizeof alt);
+ ram[0]=0x68; ram[0x9f]=0x10; ram[0xc1]=0x0f; ram[0xbe]=0; ram[0xbf]=0x6d;
+ cpu=(TheronV1ColdCpu){.pc=0xcbf9,.sp=0xee,.a=4,.p=0};
+ before=cpu; ram[0x1ef]^=1;
+ assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1ef]^=1;
+ for(unsigned i=0;i<2000 && cpu.pc!=0xcbd7;i++) {
+  if(!jblookup_plane_step(&bus,&cpu,&cycles)) {
+   fprintf(stderr,"plane pc=%04x sp=%02x p=%02x mpr=%02x/%02x/%02x\n",
+       cpu.pc,cpu.sp,cpu.p,bus.mpr[3],bus.mpr[4],bus.mpr[5]); return 1;
+  }
+ }
+ assert(cpu.pc==0xcbd7 && cpu.sp==0xf0 && bus.mpr[5]==0x69);
  puts("PASS: qualified JP sentinel lookup and predicate"); return 0;
 }

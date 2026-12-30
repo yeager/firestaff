@@ -11,6 +11,7 @@
  */
 
 #include "render_sdl_m11.h"
+#include "m11_render_rgba_tiles.h"
 #include "csb_v22_half.h"
 #include "dm1_modern_lateral_layout.h"
 #include "m11_rgba_overlay.h"
@@ -2702,6 +2703,7 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
     int uploadW;
     int uploadH;
     int cpuNearestPresent = 0;
+    int tiledPresent = 0;
     Uint64 stageStart;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     SDL_FRect sourceRect;
@@ -2744,7 +2746,20 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
         cpuNearestPresent = 1;
     }
     if (m11_recreate_texture_if_needed(uploadW, uploadH) != M11_RENDER_OK) {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        /* Upload the final drawable rectangle in 1:1 tiles. This avoids
+         * filtering seams on renderers with small maximum textures. */
+        if (destW <= 0 || destH <= 0) {
+            return M11_RENDER_ERR_TEXTURE;
+        }
+        /* recreate_texture already reserved the target-sized RGBA buffer. */
+        if (!g_state.presentBuffer ||
+            g_state.presentCapacity / 4u / (size_t)uploadH < (size_t)uploadW)
+            return M11_RENDER_ERR_TEXTURE;
+        tiledPresent = 1;
+#else
         return M11_RENDER_ERR_TEXTURE;
+#endif
     }
     g_state.shared_capture = NULL;
     g_state.csb_hdr_capture_pixels = NULL;
@@ -2786,7 +2801,7 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
     sourceRect.y = 0.0f;
     sourceRect.w = (float)uploadW;
     sourceRect.h = (float)uploadH;
-    {
+    if (!tiledPresent) {
         SDL_Rect updateRect;
         updateRect.x = 0;
         updateRect.y = 0;
@@ -2813,7 +2828,14 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
         destRect.w = (float)uploadW;
         destRect.h = (float)uploadH;
     }
-    if (!SDL_RenderTexture(g_state.renderer, g_state.texture, &sourceRect, &destRect)) {
+    if (tiledPresent) {
+        bool ok = g_state.scaleFilter == M11_SCALE_FILTER_LINEAR ?
+            m11_render_rgba_tiles_linear(g_state.renderer, g_state.presentBuffer,
+                uploadW, uploadH, destX, destY, destW, destH, 2048) :
+            m11_render_rgba_tiles(g_state.renderer, g_state.presentBuffer,
+                uploadW, uploadH, destX, destY, destW, destH, 2048);
+        if (!ok) return M11_RENDER_ERR_RENDERER;
+    } else if (!SDL_RenderTexture(g_state.renderer, g_state.texture, &sourceRect, &destRect)) {
         return M11_RENDER_ERR_RENDERER;
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,

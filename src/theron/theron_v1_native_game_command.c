@@ -8919,9 +8919,14 @@ bool theron_v1_native_pose_far_begin(TheronV1SceneColdMappedBus *b,
     bool slot_next=caller==(jp?0x5d4au:0x5d4cu);
     bool visibility=caller==(jp?0x5d91u:0x5d93u);
     bool postwait=caller==0xc51au || caller==0xc554u;
+    bool scene_resume=!jp && caller==0xd342u;
     const uint8_t slot_call[]={0x20,jp?0xdd:0xe3,0x45,0xcc,0xea,0x60};
     const uint8_t main_call[]={0x20,jp?0xdd:0xe3,0x45,0x1b,0xac};
-    if (visibility) {
+    if (scene_resume) {
+        if (b->mpr[6]!=0x6du || c->sp!=0xf8u ||
+            !bytes(b,caller,(const uint8_t[]){0x20,0xe3,0x45,0xcc,0x71,0xae,0x08,0x29},8) ||
+            !bytes(b,0x21fbu,(const uint8_t[]){0x27,0x46,0x69,0x02,0x41},5)) return false;
+    } else if (visibility) {
         if (b->mpr[6]!=0x6eu || !bytes(b,caller,
             (const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,0xc5,0xa9,0x60},6) ||
             !word(b,pose_stack(c->sp,3),jp?0x5337u:0x533cu) ||
@@ -8951,8 +8956,26 @@ bool theron_v1_native_pose_far_begin(TheronV1SceneColdMappedBus *b,
         (status && !word(b,pose_stack(c->sp,3),0xc714u))) return false;
     /* The main-loop target is in bank $6D, checked after the mapper runs. */
     *s=(TheronV1NativePoseFar){.caller=caller,.next_pc=c->pc,
-        .entry_sp=c->sp,.saved_mpr6=main?0x69:0x6e,.phase=1};
+        .entry_sp=c->sp,.saved_mpr6=scene_resume?0x6d:main?0x69:0x6e,.phase=1};
     return true;
+}
+bool theron_v1_native_scene_resume_far_begin(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,TheronV1NativePoseFar *far,unsigned *cycles)
+{
+    static const uint8_t call[]={0x20,0xe3,0x45,0xcc,0x71,0xae,0x08,0x29};
+    static const uint8_t frame[]={0x27,0x46,0x69,0x02,0x41};
+    if (!b || !b->bound || !cpu || !far || !cycles || far->phase ||
+        cpu->pc!=0xd342u || cpu->sp!=0xfau || (cpu->p&0x2cu)!=0 ||
+        b->mpr[0]!=0xffu || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
+        b->mpr[3]!=0x74u || b->mpr[4]!=0x79u || b->mpr[5]!=0x70u ||
+        b->mpr[6]!=0x6du || b->mpr[7]!=0u || !pose_far_code(b,false) ||
+        !bytes(b,0xd342u,call,sizeof call) || !bytes(b,0x21fbu,frame,sizeof frame))
+        return false;
+    TheronV1ColdCpu c=*cpu;
+    if (!push(b,&c,0xd3u) || !push(b,&c,0x44u)) return false;
+    c.pc=0x45e3u;
+    if (!theron_v1_native_pose_far_begin(b,&c,false,far)) return false;
+    *cpu=c; *cycles=7u; return true;
 }
 /* Enter the main loop's source-owned inline call. The $4064 JSR
  * remains on the stack below the far-call frame. */
@@ -9082,8 +9105,9 @@ bool theron_v1_native_pose_far_step(TheronV1SceneColdMappedBus *b,
     bool slot_io=s->caller==0xc4c0u;
     bool visibility=s->caller==(jp?0x5d91u:0x5d93u);
     bool postwait=s->caller==0xc51au || s->caller==0xc554u;
+    bool scene_resume=!jp && s->caller==0xd342u;
     uint8_t bank=slot_outer?0x6eu:visibility?0x6du:slot_io?0x6du:bounds?0x6bu:postwait?0x6eu:slot_next?0x6du:slot?0x6fu:main?0x6du:nested?0x6eu:pose?0x6au:0x6bu;
-    uint16_t target=slot_outer?0xc141u:visibility?0xc9c5u:slot_io?0xc0c2u:bounds?0xd11du:slot_child?(jp?0xcc77u:0xcc85u):postwait?0xd156u:slot_next?0xc23eu:slot?0xcaccu:main?0xcc1bu:nested?0xddb3u:pose?(jp?0xd8ecu:0xd8ffu):(jp?0xd121u:0xd12fu);
+    uint16_t target=scene_resume?0xd1ccu:slot_outer?0xc141u:visibility?0xc9c5u:slot_io?0xc0c2u:bounds?0xd11du:slot_child?(jp?0xcc77u:0xcc85u):postwait?0xd156u:slot_next?0xc23eu:slot?0xcaccu:main?0xcc1bu:nested?0xddb3u:pose?(jp?0xd8ecu:0xd8ffu):(jp?0xd121u:0xd12fu);
     if (slot_outer && s->phase==2u &&
         (b->mpr[6]!=0x6eu || s->saved_mpr6!=0x69u ||
          !bytes(b,jp?0x5d85u:0x5d87u,(const uint8_t[]){0x20,jp?0xdd:0xe3,0x45,0x41,0xc1,0x60},6) ||

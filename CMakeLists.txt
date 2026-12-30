@@ -5813,6 +5813,28 @@ if(NOT TARGET SDL3::SDL3 AND TARGET PkgConfig::SDL3)
     add_library(SDL3::SDL3 ALIAS PkgConfig::SDL3)
 endif()
 
+if(BUILD_TESTING)
+    add_executable(test_m11_render_rgba_tiles tests/test_m11_render_rgba_tiles.c)
+    target_link_libraries(test_m11_render_rgba_tiles PRIVATE SDL3::SDL3)
+    add_test(NAME m11_render_rgba_tiles COMMAND test_m11_render_rgba_tiles)
+    # The GNU linker wrapper simulates a renderer texture-size limit without
+    # adding test hooks to the production renderer.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        add_executable(test_m11_render_rgba_tiles_integration
+            tests/test_m11_render_rgba_tiles_integration.c)
+        target_link_libraries(test_m11_render_rgba_tiles_integration PRIVATE firestaff_m11)
+        target_link_options(test_m11_render_rgba_tiles_integration PRIVATE
+            "LINKER:--wrap=SDL_CreateTexture")
+        add_test(NAME m11_render_rgba_tiles_integration
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_render_rgba_tiles_integration.py
+                $<TARGET_FILE:test_m11_render_rgba_tiles_integration>)
+        set_tests_properties(m11_render_rgba_tiles_integration PROPERTIES
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software"
+            SKIP_RETURN_CODE 77)
+    endif()
+endif()
+
 # SDL3_ttf is required by desktop builds and their runtime packages. Mobile
 # builds keep the deterministic bitmap fallback because their toolchains do
 # not yet provide SDL3_ttf.
@@ -9328,6 +9350,10 @@ list(FILTER THERON_SOURCES EXCLUDE REGEX "theron_v1_track02_dungeon_descriptor\\
 list(FILTER THERON_SOURCES EXCLUDE REGEX "theron_v1_track02_champion_roster\\.c$")
 list(FILTER THERON_SOURCES EXCLUDE REGEX "theron_v1_track02_dungeon_text\\.c$")
 if(THERON_SOURCES)
+    if(NOT MSVC AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron/theron_v1_native_scene_main_init.c"
+            APPEND PROPERTY COMPILE_OPTIONS "-Werror=return-type")
+    endif()
     add_library(firestaff_theron STATIC ${THERON_SOURCES}
         src/theron/theron_v1_combat_runtime_source.c
         src/theron/theron_v1_track02_text_decode.c
@@ -77875,6 +77901,13 @@ if(BUILD_TESTING AND THERON_SOURCES)
         else()
             set(handoff_kind handoff)
         endif()
+        add_test(NAME theron_v1_native_title_click_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_title_click_${region} PROPERTIES
+            ENVIRONMENT "FIRESTAFF_THERON_VERIFY_TITLE_CLICK=1"
+            LABELS "theron;real_data;input" SKIP_RETURN_CODE 77)
         add_test(NAME theron_v1_native_frontend_cdda_${region} COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
             --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_frontend_cdda>"

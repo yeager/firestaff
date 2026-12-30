@@ -130,9 +130,11 @@ static void check_nested_c141(const uint8_t *media,size_t size,const char *md5,b
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
     TheronV1NativeMainInitSource source;
     assert(theron_v1_native_main_init_read(media,size,md5,&source));
-    TheronV1NativeMainInit state={.active=true,.saved_mpr=0x6b};
-    TheronV1ColdCpu cpu={.pc=0xc141,.sp=0xf0,.p=0,.x=0,.y=3};
-    ram[0x1f1]=jp ? 0x1f : 0x25; ram[0x1f2]=0x46;
+    TheronV1NativeMainInit state={.active=true,.saved_mpr=0x69};
+    TheronV1ColdCpu cpu={.pc=0xc141,.sp=0xf6,.p=0,.x=0,.y=3};
+    const uint8_t outer[]={jp?0x21:0x27,0x46,0x69,jp?0x89:0x8b,0x5d,
+                           jp?0x09:0x0c,0x42,0x3f,0x40};
+    memcpy(ram+0x1f7,outer,sizeof outer);
     ram[0x36]=ram[0x37]=0xff;
     unsigned cycles=0;
     bool helper=false,copy=false,callee=false;

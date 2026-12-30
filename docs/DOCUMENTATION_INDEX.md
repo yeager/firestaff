@@ -253,6 +253,7 @@ remain at the top of `docs/`.
 - [Latest versioned release summary](releases/RELEASE_3.0.390.md) — older summaries are grouped in the same directory; see the [current changelog](https://github.com/yeager/firestaff/blob/main/RELEASE_NOTES.md)
 - [DMWeb and Greatstone references](DMWEB_REFERENCE.md) — external provenance index
 - [Theron input controls](theron/theron_input.md) — native keyboard mappings, visible in-dungeon mouse movement panel, and Button I/II behavior
+- [Theron native main initialization](THERON_V1_NATIVE_MAIN_INIT.md) documents the source-qualified regional paths and verification limits.
 - [Theron real-data inventory](theron/THERON_REALDATA_INVENTORY.md) — Track 02/19 media identities, admitted source bindings, capture-provenance contract and placeholder boundaries
 - [Theron delayed-door target provenance guard (2026-12-03)](source-lock/theron-delayed-door-target-provenance-20261203.md) — authenticated target-ledger matching and repeated real-media regression evidence; retail actuator semantics remain open
 - [Theron JP skill-display memory trace, probe 18 (2026-12-03)](source-lock/theron-disassembly/theron-jp-skill-display-memory-trace-probe18-20261203.md) — joins selected `$D588/$D59F` fetches to a complete targeted BaseRAM read range; rank meaning and cold handoff remain open

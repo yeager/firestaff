@@ -389,8 +389,10 @@ static bool pointer_target_supported(const TheronV1NativeFrontend *s,int x,int y
     int w=v->native_projection.width ? v->native_projection.active_width : v->fb.w;
     int h=v->native_projection.width ? v->native_projection.active_height : v->fb.h;
     if (w<=0 || w>1024 || h<=0 || h>1024) return false;
-    int rx=x*w/320, ry=y*h/200;
-    return rx<222 && ry>=46 && ry<182;
+    /* The displayed raster may have more rows than the 320x200
+     * compatibility coordinates can represent. Use the exact source pixel. */
+    return raster_x>=0 && raster_x<w && raster_x<222 &&
+        raster_y>=46 && raster_y<h && raster_y<182;
 }
 
 static void block_pointer_target(TheronV1NativeFrontend *s)
@@ -670,7 +672,8 @@ static void pointer_framebuffer(TheronV1NativeFrontend *s,int fx,int fy,int fw,i
     if (s->pointer_world_down) {
         uint8_t down=(uint8_t)((left ? THERON_PAD_I : 0u) |
                               (right ? THERON_PAD_II : 0u));
-        bool same_target=x==s->pointer_x && y==s->pointer_y;
+        bool same_target=raster_x==s->pointer_raster_x &&
+            raster_y==s->pointer_raster_y;
         if (world_mode && !pointer_frame_stale(s))
             s->pointer_pending|=theron_v1_host_pointer_world_make(
                 s->pointer_world_down,
@@ -704,11 +707,10 @@ static void pointer_framebuffer(TheronV1NativeFrontend *s,int fx,int fy,int fw,i
     else if (s->pointer_button_mode==POINTER_BUTTON_BLOCKED &&
         !s->pointer_left && !s->pointer_right && !s->pointer_pending)
         s->pointer_button_mode=POINTER_BUTTON_IDLE;
-    bool moved=s->pointer_seen && (s->pointer_x!=x || s->pointer_y!=y ||
-        (inventory_mode && (s->pointer_raster_x!=raster_x || s->pointer_raster_y!=raster_y)));
-    bool changed=s->pointer_seen && (moved ||
-        s->pointer_left!=left || s->pointer_right!=right);
-    if (!s->pointer_seen && (left || right)) changed=true;
+    bool moved=s->pointer_seen && (s->pointer_raster_x!=raster_x ||
+        s->pointer_raster_y!=raster_y);
+    bool changed=!s->pointer_seen || moved ||
+        s->pointer_left!=left || s->pointer_right!=right;
     /* Record non-inventory makes too. Without this sentinel a short
      * direct click can be reinterpreted as inventory steering before the
      * first source pad read. Retain the latch until delivery or release.
@@ -750,9 +752,14 @@ static void pointer_framebuffer(TheronV1NativeFrontend *s,int fx,int fy,int fw,i
     s->pointer_left=left; s->pointer_right=right;
     if (!left && !right && !s->pointer_pending)
         s->pointer_inventory_mode=0;
-    if (changed) theron_v1_host_pointer_pad_event(&s->pointer,x,y,320,200,
-        left || (s->pointer_pending&THERON_PAD_I),
-        right || (s->pointer_pending&THERON_PAD_II));
+    if (changed && s->viewport) {
+        const Theron_V1_Viewport *v=s->viewport;
+        int w=v->native_projection.width ? v->native_projection.active_width : v->fb.w;
+        int h=v->native_projection.width ? v->native_projection.active_height : v->fb.h;
+        theron_v1_host_pointer_pad_event(&s->pointer,raster_x,raster_y,w,h,
+            left || (s->pointer_pending&THERON_PAD_I),
+            right || (s->pointer_pending&THERON_PAD_II));
+    }
 }
 
 void theron_v1_native_frontend_pointer(TheronV1NativeFrontend *s,int x,int y,
@@ -807,6 +814,14 @@ bool theron_v1_native_frontend_pointer_button_framebuffer(TheronV1NativeFrontend
         return true;
     }
     if (s->mouse) return false;
+    /* Before dungeon handoff the held SDL mouse maps left to Run.
+     * Preserve the same make when both edges arrive between host samples. */
+    if (!theron_v1_native_boot_bridge_gameplay_ready(s->bridge)) {
+        if (down && focused && x>=0 && x<width && y>=0 && y<height)
+            (void)theron_v1_native_frontend_key_press(s,
+                right ? THERON_PAD_II : THERON_PAD_RUN);
+        return true;
+    }
     if (s->pointer_detached && !focused) {
         pointer_framebuffer(s,-1,-1,width,height,false,false,false);
         return true;
@@ -869,7 +884,9 @@ size_t theron_v1_native_frontend_mix(TheronV1NativeFrontend *s,int16_t *out,size
         s->sample_fraction+=THERON_V1_MASTER_HZ_NUM;
         s->sample_tick+=s->sample_fraction/denominator;
         s->sample_fraction%=denominator;
-        uint64_t tick=s->sample_tick+(s->sample_fraction!=0);
+        /* A register write at the next integer master tick cannot affect
+         * a sample taken before that tick. Match the DMA sampling clock. */
+        uint64_t tick=s->sample_tick;
         while (s->psg_count && s->psg_events[s->psg_head].tick<=tick) {
             PsgEvent e=s->psg_events[s->psg_head];
             psg_advance_to(s,e.tick);

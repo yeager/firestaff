@@ -45,4 +45,14 @@ static inline bool jr152_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu
  }
  *cpu=c; *cycles=n; return true;
 }
+/* The direct masked row jumps into the shared tile address routine.
+ * Its caller retains the $CB9B row frame and the $72 tile bank. */
+static inline bool jr152_tile_entry(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
+{
+ return c && c->pc==0xc6c3u && c->sp==0xeeu && !(c->p&0x28u) &&
+  jr151_frame(b) && b->mpr[5]==0x72u &&
+  jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb},2) &&
+  jb29_code(b,0xcdf1,(const uint8_t[]){0x4c,0xc3,0xc6},3) &&
+  jb29_code(b,0xc6c3,(const uint8_t[]){0xa9,1,0x0f,0x27,2,0xa9,9,0x20,0xfb,0x44,0xa6,0x24,0xf0,0x1b},14);
+}
 #endif

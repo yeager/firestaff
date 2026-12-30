@@ -37,6 +37,15 @@ static bool read_io(void *c,uint32_t a,uint8_t *v)
 { (void)c; if (a<0x1fe000u || a>0x1fffffu) return false; *v=0; return true; }
 static bool write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; (void)v; return a>=0x1fe800u && a<0x1ff000u; }
+typedef struct { uint32_t address[8]; uint8_t value[8]; unsigned count; } UsActorVdcWrites;
+static bool us_actor_vdc_write(void *context,uint32_t address,uint8_t value)
+{
+    UsActorVdcWrites *writes=context;
+    if(!writes || writes->count>=8u || address<0x1fe000u || address>0x1fe003u) return false;
+    writes->address[writes->count]=address;
+    writes->value[writes->count++]=value;
+    return true;
+}
 static bool projection_write_io(void *c,uint32_t a,uint8_t v)
 { (void)c; (void)v; return a==0x1ff807u; }
 static bool sample_irq(void *context,uint8_t p,TheronV1CpuIrqSample *s)
@@ -132,6 +141,58 @@ static void check_us_bitfield_callers(TheronV1SceneColdMappedBus *bus,
             assert(theron_v1_scene_cold_bus_write(bus,addresses[k],original));
             assert(ub_us_bitfield_caller(bus));
         }
+    }
+}
+
+/* Check the two live mapper states against the original JP code. The
+ * cursor and patched trampoline are runtime values. */
+static void check_jp_db_callers(TheronV1SceneColdMappedBus *bus,
+    const uint8_t *track,size_t n,bool iso)
+{
+    static const struct { uint16_t outer, target; } cases[]={
+        {0xa242,0xb775},{0xa24b,0xb7ce}
+    };
+    static const uint8_t frame[]={0x21,0x46,0x69,0x97,0xaf,0,0,
+        0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+    memcpy(bus->mpr,(const uint8_t[]){0xff,0xf8,0x68,0x74,0x7a,0x70,0x6f,0},8);
+    project(bus,track,n,true,iso,0x68,0x44e7,10,2);
+    project(bus,track,n,true,iso,0x70,0xaf88,14,5);
+    project(bus,track,n,true,iso,0x70,0xb025,8,5);
+    for(unsigned i=0;i<2;i++) {
+        project(bus,track,n,true,iso,0x70,cases[i].outer,9,5);
+        project(bus,track,n,true,iso,0x70,cases[i].target,5,5);
+        assert(jb29_code(bus,cases[i].outer,(const uint8_t[]){0x20,0xe8,0xaf},3));
+        assert(jb29_code(bus,cases[i].target,(const uint8_t[]){0x20,0x88,0xaf,0xf0,7},5));
+    }
+    for(unsigned i=0;i<2;i++) {
+        uint16_t cursor=(uint16_t)(cases[i].target+2u);
+        for(unsigned k=0;k<sizeof frame;k++)
+            assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(0x21f1u+k),
+                k==5?(uint8_t)cursor:k==6?(uint8_t)(cursor>>8):frame[k]));
+        for(unsigned j=0;j<2;j++) {
+            assert(theron_v1_scene_cold_bus_write(bus,0xb026,(uint8_t)cases[j].target));
+            assert(theron_v1_scene_cold_bus_write(bus,0xb027,(uint8_t)(cases[j].target>>8)));
+            for(unsigned bank=0;bank<2;bank++) {
+                bus->mpr[3]=bank?0x79:0x74;
+                assert(jbdb_frame(bus)==(i==j));
+            }
+        }
+        assert(theron_v1_scene_cold_bus_write(bus,0xb026,(uint8_t)cases[i].target));
+        assert(theron_v1_scene_cold_bus_write(bus,0xb027,(uint8_t)(cases[i].target>>8)));
+        uint16_t spans[]={0x21f1,0xa242,0xb025,cases[i].target,0xaf88,0x44e7};
+        size_t lengths[]={15,9,8,5,14,10};
+        spans[1]=cases[i].outer;
+        for(unsigned span=0;span<sizeof spans/sizeof spans[0];span++)
+            for(unsigned k=0;k<lengths[span];k++) {
+                uint16_t a=(uint16_t)(spans[span]+k);
+                uint8_t v;
+                assert(theron_v1_scene_cold_bus_read(bus,a,&v));
+                assert(theron_v1_scene_cold_bus_write(bus,a,(uint8_t)(v^1u)));
+                assert(!jbdb_frame(bus));
+                assert(theron_v1_scene_cold_bus_write(bus,a,v));
+                assert(jbdb_frame(bus));
+            }
+        bus->mpr[3]=0x78; assert(!jbdb_frame(bus)); bus->mpr[3]=0x79;
     }
 }
 
@@ -882,6 +943,29 @@ int main(int argc,char **argv)
         if (host->cpu.pc==0xa097u) { main_reached=true; break; }
     }
     assert(main_reached && main_calls==3 && !game.scene_main_active && host->bus.mpr[5]==0x70);
+    if (!jp) {
+        /* $40FE is a far trampoline with an inline $B342 descriptor.
+         * The timed main owner must retain the live JSR frame for init. */
+        host->bus.mpr[2]=0x68; host->bus.mpr[6]=0x69;
+        project(&host->bus,t2,n2,false,iso,0x68,0x4089,sizeof main_gate.us_loop_tail,2);
+        project(&host->bus,t2,n2,false,iso,0x68,0x45e3,77,2);
+        host->cpu=(TheronV1ColdCpu){.pc=0x40fe,.sp=0xff,.p=3};
+        assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&main_samples,host->cpu.p));
+        assert(theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude));
+        assert(theron_v1_native_game_timed_enable_scene_main(&game,&main_gate));
+        assert(theron_v1_native_game_timed_enable_scene_init(&game,&init));
+        game.direction_source.jp=false; game.scene_main_active=true;
+        uint16_t vector=0;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,10000,&vector)==
+            THERON_NATIVE_GAME_TIMED_STEP);
+        assert(game.scene_init_active && !game.scene_main_active &&
+            !game.scene_main_waiting && game.scene_init_outer_pc==0x4103 &&
+            game.scene_init_outer_sp==0xff && host->cpu.pc==0x45e3 && host->cpu.sp==0xfd);
+        uint8_t lo,hi;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21fe,&lo) &&
+            theron_v1_scene_cold_bus_read(&host->bus,0x21ff,&hi) &&
+            lo==0x00 && hi==0x41);
+    }
     /* The main-loop palette call shares the initialization selector.
      * Exercise both the unchanged and changed direction paths. */
     for (unsigned changed=0;changed<2;changed++) {
@@ -3320,7 +3404,792 @@ int main(int argc,char **argv)
         assert(theron_v1_scene_cold_bus_read(&host->bus,0x271e,&cleanup_value) && cleanup_value==0xdf);
         assert(theron_v1_scene_cold_bus_read(&host->bus,0x279e,&cleanup_value) && cleanup_value==0xff);
 
+        TheronV1NativeMainInitSource tail_source={0};
+        assert(theron_v1_native_main_init_read(t2,n2,argv[2],&tail_source));
+        /* The US presentation tail is a local loop. */
+        project(&host->bus,t2,n2,false,false,0x6e,0xd5c7,90,6);
+        project(&host->bus,t2,n2,false,false,0x6e,0xd69a,6,6);
+        host->bus.mpr[6]=0x6e;
+        const uint8_t tail_frame[]={0x7d,0x45,0x27,0x46,0x69,0x7e,0x40};
+        for(unsigned i=0;i<sizeof tail_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f9u+i),tail_frame[i]));
+        TheronV1NativeMainInit tail_state={.active=true,.target=0xd5c7,.saved_mpr=0x69};
+        host->cpu=(TheronV1ColdCpu){.pc=0xd61e,.sp=0xf8,.p=2};
+        assert(theron_v1_native_main_init_step(&tail_source,&tail_state,&host->bus,&host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP &&
+          host->cpu.pc==0xd69a);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20bb,0xff));
+        assert(theron_v1_native_main_init_step(&tail_source,&tail_state,&host->bus,&host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP &&
+          host->cpu.pc==0xd69c);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x20bb,&cleanup_value) && cleanup_value==0);
+        assert(theron_v1_native_main_init_step(&tail_source,&tail_state,&host->bus,&host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP &&
+          host->cpu.pc==0xd5cd);
+        host->cpu.pc=0xd5d3;
+        assert(theron_v1_native_main_init_step(&tail_source,&tail_state,&host->bus,&host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP &&
+          host->cpu.pc==0xd69f);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f9,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&tail_state,&host->bus,&host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f9,0x7d));
+        assert(theron_v1_native_main_init_step(&tail_source,&tail_state,&host->bus,&host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP &&
+          host->cpu.pc==0x457e && host->cpu.sp==0xfa);
+
+        /* The $40AF descriptor selects bank $6B, $CE8B. */
+        project(&host->bus,t2,n2,false,false,0x6b,0xce8b,32,6);
+        project(&host->bus,t2,n2,false,false,0x6b,0xcf0f,27,6);
+        project(&host->bus,t2,n2,false,false,0x6b,0xceab,0x3e,6);
+        project(&host->bus,t2,n2,false,false,0x6b,0xcf0e,1,6);
+        project(&host->bus,t2,n2,false,false,0x68,0x45e3,77,2);
+        host->bus.mpr[6]=0x6b;
+        const uint8_t actor_frame[]={0x27,0x46,0x69,0xb3,0x40};
+        for(unsigned i=0;i<sizeof actor_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fbu+i),actor_frame[i]));
+        TheronV1NativeMainInit actor_state={.active=true,.target=0xce8b,.saved_mpr=0x69};
+        host->cpu=(TheronV1ColdCpu){.pc=0xce8b,.sp=0xfa,.p=3};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20da,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xce8d);
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xce8f);
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x4628);
+        for(unsigned i=0;i<4;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_RETURN &&
+          host->cpu.pc==0x40b4 && host->cpu.sp==0xff && host->bus.mpr[6]==0x69);
+        actor_state=(TheronV1NativeMainInit){.active=true,.target=0xce8b,.saved_mpr=0x69};
+        host->bus.mpr[6]=0x6b;
+        host->cpu=(TheronV1ColdCpu){.pc=0xce8b,.sp=0xfa,.p=3};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20da,1));
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xce90);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fb,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fb,0x27));
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xcf0f);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f9,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f9,0x92));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2e20,0));
+        for(unsigned i=0;i<6;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xce93 && host->cpu.sp==0xfa);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2dfb,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2dfa,0));
+        for(unsigned i=0;i<2;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xceab);
+        /* The actor list clears the unused slot, then returns through $CF0E. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2df4,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2960,0xff));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20da,1));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2e1f,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fb,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fb,0x27));
+        for(unsigned i=0;i<9;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xcf0e);
+        assert(theron_v1_native_main_init_step(&tail_source,&actor_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x4628);
+
+
+        /* $40FE's $D342 loop calls the $D1CC predicate through a
+         * second trampoline. The outer $4100 return remains live. */
+        project(&host->bus,t2,n2,false,false,0x6d,0xd342,0x21,6);
+        project(&host->bus,t2,n2,false,false,0x6b,0xd1cc,0x63,6);
+        project(&host->bus,t2,n2,false,false,0x6b,0xd22e,1,6);
+        project(&host->bus,t2,n2,false,false,0x68,0x45e3,77,2);
+        host->bus.mpr[6]=0x6d;
+        const uint8_t loop_frame[]={0x27,0x46,0x69,0x02,0x41};
+        for(unsigned i=0;i<sizeof loop_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fbu+i),loop_frame[i]));
+        TheronV1NativeMainInit loop_state={.active=true,.target=0xd342,.saved_mpr=0x69};
+        host->cpu=(TheronV1ColdCpu){.pc=0xd342,.sp=0xfa,.p=2};
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP &&
+          host->cpu.pc==0x45e3 && host->cpu.sp==0xf8 && loop_state.inner);
+        for(unsigned i=0;host->cpu.pc!=0xd1cc && i<100;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xd1cc && host->cpu.sp==0xf5 && host->bus.mpr[6]==0x6b);
+        /* Nonzero $2923 enters the mapped table path and preserves
+         * the predicate's saved A beneath the mapper frame. */
+        TheronV1ColdCpu before_loop=host->cpu;
+        TheronV1NativeMainInit before_state=loop_state;
+        uint8_t before_mpr3=host->bus.mpr[3];
+        project(&host->bus,t2,n2,false,false,0x68,0x44ed,10,2);
+        project(&host->bus,t2,n2,false,false,0x6b,0x7802,1,3);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2925,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x290d,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2df8,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2df7,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2928,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2923,2));
+        unsigned actor_mapped_steps=0;
+        while(host->cpu.pc!=0xd217u && actor_mapped_steps++<100u)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(actor_mapped_steps<100u && host->cpu.sp==0xf4u && host->bus.mpr[3]==0x6bu);
+        /* $D217 selects the $5D1B wait/dispatch routine through
+         * a third trampoline. Advance the VBlank counter after its load. */
+        project(&host->bus,t2,n2,false,false,0x68,0x5d1b,0x31,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x452c,12,2);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2927,0));
+        unsigned third_steps=0;
+        while(host->cpu.pc!=0x452eu && third_steps++<1000u)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(third_steps<1000u && host->bus.mpr[6]==0x6bu &&
+          loop_state.next_pc==0xd21cu);
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0x4531);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,1));
+        /* Exercise the alternate $FD dispatch, including the live
+         * $46A0 mapper and its caller's fourth-frame boundary. */
+        TheronV1ColdCpu before_dispatch=host->cpu;
+        TheronV1NativeMainInit dispatch_state=loop_state;
+        uint8_t dispatch_stack[16];
+        for(unsigned j=0;j<16u;++j)
+          assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(0x21e0u+j),&dispatch_stack[j]));
+        project(&host->bus,t2,n2,false,false,0x68,0x46a0,0x26,2);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2922,0));
+        host->cpu.pc=0x5d26; host->cpu.sp=0xee;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21ef,0xfd));
+        unsigned actor_dispatch_steps=0;
+        while(host->cpu.pc!=0x46bdu && actor_dispatch_steps++<100u)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(actor_dispatch_steps<100u && host->bus.mpr[3]==0x76u && host->cpu.sp==0xedu);
+        /* The fourth trampoline selects $D70C in bank $6D. Its TII
+         * patches the VDC transfer operand from the live coordinates. */
+        project(&host->bus,t2,n2,false,false,0x68,0x45e3,77,2);
+        project(&host->bus,t2,n2,false,false,0x6d,0xd70c,43,6);
+        unsigned nested_steps=0;
+        while(host->cpu.pc!=0xd70cu && nested_steps++<100u)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(nested_steps<100u && host->bus.mpr[6]==0x6d && host->cpu.sp==0xe8);
+        uint8_t frame_byte;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21e9,&frame_byte) && frame_byte==0x27);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e9,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21e9,frame_byte));
+        bool (*saved_write)(void *,uint32_t,uint8_t)=host->bus.storage.write_other;
+        void *saved_context=host->bus.storage.other_context;
+        UsActorVdcWrites writes={0};
+        host->bus.storage.write_other=us_actor_vdc_write;
+        host->bus.storage.other_context=&writes;
+        while(host->cpu.pc!=0x46c2u && nested_steps++<200u)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        host->bus.storage.write_other=saved_write; host->bus.storage.other_context=saved_context;
+        assert(nested_steps<200u && host->cpu.sp==0xed && host->bus.mpr[6]==0x6b &&
+          loop_state.target==0x5d1b && loop_state.next_pc==0xd21c && writes.count==6);
+        assert(writes.address[0]==0x1fe000u && writes.value[0]==0 &&
+          writes.address[1]==0x1fe002u && writes.address[2]==0x1fe003u &&
+          writes.address[3]==0x1fe000u && writes.value[3]==2 &&
+          writes.address[4]==0x1fe002u && writes.address[5]==0x1fe003u);
+        /* The mapper invoked from $46AD leaves MPR3 changed on return.
+         * Exercise the real $46C5 -> $5D37 -> $5D48 -> $5D4B handoff. */
+        TheronV1ColdCpu before_mapper_return=host->cpu;
+        TheronV1NativeMainInit before_mapper_state=loop_state;
+        uint8_t saved_2922,saved_2927;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2922,&saved_2922));
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2927,&saved_2927));
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x46c5);
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x5d37);
+        host->bus.mpr[3]=0x75;
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        host->bus.mpr[3]=0x76;
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x5d48 && eighth_cycles==4);
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x5d4b && eighth_cycles==7);
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x4628);
+        host->cpu=before_mapper_return; loop_state=before_mapper_state;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2922,saved_2922));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2927,saved_2927));
+        host->cpu=before_dispatch; loop_state=dispatch_state; host->bus.mpr[3]=0x6b;
+        for(unsigned j=0;j<16u;++j)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21e0u+j),dispatch_stack[j]));
+        while(host->cpu.pc!=0x5d3fu && third_steps++<1100u)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(third_steps<1100u && host->cpu.sp==0xeeu);
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_FAR_CHILD &&
+          host->cpu.pc==0x5dd5u && loop_state.external_resume_pc==0x5d42u);
+        host->cpu.pc=0x5d42; host->cpu.sp=0xee;
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_FAR_CHILD &&
+          host->cpu.pc==0x5dd5u && loop_state.external_resume_pc==0x5d48u);
+        /* Model the external service's RTS, then verify the far return. */
+        host->cpu.pc=0x5d48; host->cpu.sp=0xef;
+        while(host->cpu.pc!=0xd21cu && third_steps++<1200u)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(third_steps<1200u && host->cpu.sp==0xf4u &&
+          !loop_state.next_pc && loop_state.target==0xd1ccu);
+        host->cpu=before_loop; loop_state=before_state; host->bus.mpr[3]=before_mpr3;
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2928,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2923,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f6,0x27));
+        for(unsigned i=0;i<10;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&loop_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xd347 && host->cpu.sp==0xfa &&
+          host->bus.mpr[6]==0x6d && !loop_state.inner && loop_state.target==0xd342);
+        /* $40C2 selects the banked visibility scan. Preserve its exact
+         * caller frame and authenticate the scan from Track 02. */
+        project(&host->bus,t2,n2,false,false,0x6e,0xd8ef,0x3b,6);
+        project(&host->bus,t2,n2,false,false,0x68,0x45e3,77,2);
+        host->bus.mpr[6]=0x6e;
+        const uint8_t gate_frame[]={0x27,0x46,0x69,0xc6,0x40};
+        for(unsigned i=0;i<sizeof gate_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fbu+i),gate_frame[i]));
+        TheronV1NativeMainInit gate_state={.active=true,.target=0xd8ef,.saved_mpr=0x69};
+        host->cpu=(TheronV1ColdCpu){.pc=0xd8ef,.sp=0xfa,.p=3};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20da,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fe,0xb3));
+        assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fe,0xc6));
+        for(unsigned i=0;i<3;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0x4628);
+        for(unsigned i=0;i<4;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_RETURN &&
+          host->cpu.pc==0x40c7 && host->cpu.sp==0xff && host->bus.mpr[6]==0x69);
+        gate_state=(TheronV1NativeMainInit){.active=true,.target=0xd8ef,.saved_mpr=0x69};
+        host->bus.mpr[6]=0x6e;
+        host->cpu=(TheronV1ColdCpu){.pc=0xd8ef,.sp=0xfa,.p=3};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20da,1));
+        for(unsigned i=0;i<2;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xd8f4);
+        /* Slot 0 differs, slot 1 counts down, slot 2 enters the far call.
+         * These are controlled live RAM inputs to the authentic scan. */
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2d8f,4));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2040,0x11));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2041,0x22));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x203e,0x33));
+        for(unsigned x=0;x<3;x++) {
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2d93u+x),x?0x11:0));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2dabu+x),0x22));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2dc3u+x),0x33));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2ddbu+x),x==1?1:0));
+        }
+        uint8_t opcode;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0xd8f4,&opcode));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xd8f4,(uint8_t)(opcode^1u)));
+        assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0xd8f4,opcode));
+        unsigned scan_steps=0;
+        while(host->cpu.pc!=0xd91fu && scan_steps++<100u) {
+          uint16_t pc=host->cpu.pc;
+          assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+          if(pc==0xd911u) assert(eighth_cycles==7u);
+        }
+        assert(host->cpu.pc==0xd91fu && host->cpu.x==2u && host->cpu.sp==0xf9u);
+        uint8_t timer;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2ddc,&timer) && timer==0);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2ddd,&timer) && timer==0);
+        /* The nested far call is a separate owner. */
+        assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        host->cpu=(TheronV1ColdCpu){.pc=0xd8f4,.sp=0xfa};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2d8f,1));
+        for(unsigned i=0;i<5;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xd92au);
+        assert(theron_v1_native_main_init_step(&tail_source,&gate_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+
+        /* $40D7 scans four empty upload slots, restores MPR5 and
+         * returns. Nonempty slots need a separate uploader owner. */
+        project(&host->bus,t2,n2,false,false,0x6d,0xdb5f,60,6);
+        project(&host->bus,t2,n2,false,false,0x68,0x4501,10,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x45e3,77,2);
+        host->bus.mpr[5]=0x69; host->bus.mpr[6]=0x6d;
+        const uint8_t upload_frame[]={0x27,0x46,0x69,0xdb,0x40};
+        for(unsigned i=0;i<sizeof upload_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fbu+i),upload_frame[i]));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+        const uint8_t countdown[]={0,2,3,0xff};
+        for(unsigned i=0;i<4;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2931u+i),countdown[i]));
+        TheronV1NativeMainInit upload_state={.active=true,.target=0xdb5f,.saved_mpr=0x69};
+        host->cpu=(TheronV1ColdCpu){.pc=0xdb5f,.sp=0xfa,.p=3};
+        unsigned upload_steps=0;
+        while(host->cpu.pc!=0x4628u && upload_steps++<100u)
+          assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0x4628 && host->bus.mpr[5]==0x69);
+        for(unsigned i=0;i<4;i++) {
+          uint8_t slot;
+          assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(0x2931u+i),&slot) &&
+            slot==(countdown[i]?(uint8_t)(countdown[i]-1u):0u));
+        }
+        for(unsigned i=0;i<4;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_RETURN &&
+          host->cpu.pc==0x40dc && host->cpu.sp==0xff);
+        host->bus.mpr[5]=0x70; host->bus.mpr[6]=0x6d;
+        upload_state=(TheronV1NativeMainInit){.active=true,.target=0xdb5f,.saved_mpr=0x69};
+        host->cpu=(TheronV1ColdCpu){.pc=0xdb6f,.sp=0xf9,.p=0};
+        const uint8_t scan_frame[]={0x27,0x46,0x69,0xdb,0x40};
+        for(unsigned i=0;i<sizeof scan_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fbu+i),scan_frame[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0xdb6f,.sp=0xf9,.p=0,.a=1,.x=0};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fc,0));
+        assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fc,0x46));
+        for(unsigned i=0;i<3;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xdb75);
+        /* A slot reaching zero enters the two distinct inline calls.
+         * Project the original track bytes, including the offset table. */
+        project(&host->bus,t2,n2,false,false,0x6d,0xdb9b,4,6);
+        project(&host->bus,t2,n2,false,false,0x70,0xb9a3,10,5);
+        project(&host->bus,t2,n2,false,false,0x68,0x5983,32,2);
+        assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xdb77);
+        for(unsigned i=0;i<5;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xb9a3);
+        project(&host->bus,t2,n2,false,false,0x70,0xb9ad,28,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb946,28,5);
+        project(&host->bus,t2,n2,false,false,0x68,0x48a0,1,2);
+        project(&host->bus,t2,n2,false,false,0x70,0xb9c9,21,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb962,65,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb92c,26,5);
+        project(&host->bus,t2,n2,false,false,0x68,0x48a0,4,2);
+        project(&host->bus,t2,n2,false,false,0x70,0xba24,44,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xba14,16,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xba50,56,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xba88,69,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xb9de,42,5);
+        project(&host->bus,t2,n2,false,false,0x70,0xba08,12,5);
+        project(&host->bus,t2,n2,false,false,0x68,0x59a5,22,2);
+        /* Follow both real descriptor calls through the row and pixel
+         * routines, including pointer restoration. Block transfers are
+         * separately clocked by the timed owner. */
+        unsigned upload_loop_steps=0,transfers=0,call_count=0,pixel_count=0;
+        while(host->cpu.pc!=0xdb92u && upload_loop_steps++<1000000u) {
+          uint16_t pc=host->cpu.pc;
+          if(pc==0xb9a3u || pc==0xba08u) {
+            uint16_t src=pc==0xb9a3u?0x20a7u:0x2f09u;
+            uint16_t dst=pc==0xb9a3u?0x2f09u:0x20a7u;
+            for(unsigned j=0;j<21;j++) {
+              uint8_t v;
+              assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(src+j),&v));
+              assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(dst+j),v));
+            }
+            if(pc==0xb9a3u) ++call_count;
+            host->cpu.pc+=7; ++transfers;
+          } else if(pc==0xb97bu || pc==0xb98fu || pc==0xb9d5u) {
+            assert(theron_v1_native_main_init_us_upload_row_owns(&host->bus,&host->cpu));
+            uint16_t src=pc==0xb98fu?0x20b4u:0x20aau;
+            uint16_t dst=pc==0xb98fu?0x20aau:0x20b4u;
+            for(unsigned j=0;j<2;j++) {
+              uint8_t v;
+              assert(theron_v1_scene_cold_bus_read(&host->bus,(uint16_t)(src+j),&v));
+              assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(dst+j),v));
+            }
+            host->cpu.pc+=7; ++transfers;
+          } else if(pc==0xba3fu || pc==0xba48u || pc==0xba76u || pc==0xba7fu) {
+            assert(theron_v1_native_main_init_us_upload_pixel_owns(&host->bus,&host->cpu));
+            host->cpu.pc+=7; ++transfers; /* VDC transfer */
+          } else {
+            if(pc==0xba24u) {
+              uint8_t sp=host->cpu.sp;
+              assert(theron_v1_scene_cold_bus_write(&host->bus,
+                (uint16_t)(0x2100u|(uint8_t)(sp+1u)),0xde));
+              assert(!theron_v1_native_main_init_us_upload_pixel_owns(&host->bus,&host->cpu));
+              assert(theron_v1_scene_cold_bus_write(&host->bus,
+                (uint16_t)(0x2100u|(uint8_t)(sp+1u)),0xdd));
+              ++pixel_count;
+            }
+            if(pc==0x5983u) {
+              uint8_t sp=host->cpu.sp;
+              assert(theron_v1_scene_cold_bus_write(&host->bus,
+                (uint16_t)(0x2100u|(uint8_t)(sp+1u)),0xad));
+              assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+                &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+              assert(theron_v1_scene_cold_bus_write(&host->bus,
+                (uint16_t)(0x2100u|(uint8_t)(sp+1u)),0xac));
+            }
+            int r=theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+              &host->cpu,&eighth_cycles);
+            if(r!=THERON_MAIN_INIT_STEP) fprintf(stderr,"upload fail pc=%04x sp=%02x step=%u\n",
+              pc,host->cpu.sp,upload_loop_steps);
+            assert(r==THERON_MAIN_INIT_STEP);
+          }
+        }
+        assert(host->cpu.pc==0xdb92u && host->cpu.x==0u && call_count==2u &&
+          pixel_count>=2u && transfers>0u);
+        assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP &&
+          host->cpu.pc==0xdb93u && host->cpu.x==1u);
+
+        /* $40A2 invokes the $6A:$C29A inline copy. Follow the real
+         * $4540 helper until it returns to the overlapping $C29E opcode.
+         * The helper leaves its $457D return frame for the caller. */
+        /* Check both authenticated callers for every remaining slot.
+         * Corrupt the caller return and the saved slot independently. */
+        for(unsigned slot=1;slot<4;slot++) {
+          host->cpu=(TheronV1ColdCpu){.pc=0xdb75u,.sp=0xf9u,.p=2u,.x=(uint8_t)slot};
+          unsigned guard=0;
+          while(host->cpu.pc!=0xb9a3u && guard++<20u)
+            assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+              &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+          assert(host->cpu.pc==0xb9a3u);
+          for(unsigned caller=0;caller<2;caller++) {
+            host->cpu.pc=0xb9aau; /* Completed TIA. */
+            assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+              &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x5983u);
+            uint8_t sp=host->cpu.sp;
+            uint16_t retlo=(uint16_t)(0x2100u|(uint8_t)(sp+3u));
+            uint16_t savedslot=(uint16_t)(0x2100u|(uint8_t)(sp+5u));
+            uint8_t ret=(uint8_t)(caller?0x8bu:0x83u);
+            assert(theron_v1_scene_cold_bus_write(&host->bus,retlo,(uint8_t)(ret+1u)));
+            assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+              &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+            assert(theron_v1_scene_cold_bus_write(&host->bus,retlo,ret));
+            assert(theron_v1_scene_cold_bus_write(&host->bus,savedslot,(uint8_t)((slot+1u)%4u)));
+            assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+              &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+            assert(theron_v1_scene_cold_bus_write(&host->bus,savedslot,(uint8_t)slot));
+            guard=0;
+            while(host->cpu.pc!=0xb9c9u && guard++<100u)
+              assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+                &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+            assert(host->cpu.pc==0xb9c9u);
+            uint8_t first,second,lo,hi;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0xdb86u,&first) &&
+              theron_v1_scene_cold_bus_read(&host->bus,0xdb8eu,&second) &&
+              first==slot*6u && second==first &&
+              theron_v1_scene_cold_bus_read(&host->bus,0x2001u,&lo) &&
+              theron_v1_scene_cold_bus_read(&host->bus,0x2002u,&hi) &&
+              lo==ret && hi==0xdbu);
+            if(!caller) {
+              /* The intervening row/pixel return is covered by slot 0. */
+              host->cpu.sp=(uint8_t)(host->cpu.sp+2u);
+              host->cpu.pc=0xdb89u;
+              assert(theron_v1_native_main_init_step(&tail_source,&upload_state,&host->bus,
+                &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xb9a3u);
+            } else host->cpu.sp=(uint8_t)(host->cpu.sp+3u);
+          }
+        }
+
+        project(&host->bus,t2,n2,false,false,0x6a,0xc29a,6,6);
+        project(&host->bus,t2,n2,false,false,0x68,0x4540,62,2);
+        project(&host->bus,t2,n2,false,false,0x6a,0xc29e,40,6);
+        project(&host->bus,t2,n2,false,false,0x68,0x457e,39,2);
+        project(&host->bus,t2,n2,false,false,0x6a,0xc2c6,22,6);
+        project(&host->bus,t2,n2,false,false,0x68,0x5b62,56,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x5bc8,29,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x58c8,30,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x45e3,77,2);
+        host->bus.mpr[6]=0x6a;
+        const uint8_t inline_frame[]={0x27,0x46,0x69,0xa6,0x40};
+        for(unsigned i=0;i<sizeof inline_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fbu+i),inline_frame[i]));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20d6,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20da,2));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2dfa,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20bb,0x31));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x20ba,0x42));
+        TheronV1NativeMainInit inline_state={.active=true,.target=0xc29a,.saved_mpr=0x69};
+        host->cpu=(TheronV1ColdCpu){.pc=0xc29a,.sp=0xfa,.p=3,.a=0x55,.y=0x66};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fe,0xb3));
+        assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21fe,0xa6));
+        unsigned inline_steps=0;
+        while(host->cpu.pc!=0xc29eu && inline_steps++<100u) {
+          if(host->cpu.pc==0x4562u) {
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x20d6,0xfd));
+            assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+              &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x20d6,0));
+          }
+          uint16_t ipc=host->cpu.pc;
+          int ir=theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+            &host->cpu,&eighth_cycles);
+          if(ir!=THERON_MAIN_INIT_STEP) fprintf(stderr,"inline failure pc=%04x sp=%02x p=%02x a=%02x y=%02x\n",ipc,host->cpu.sp,host->cpu.p,host->cpu.a,host->cpu.y);
+          assert(ir==THERON_MAIN_INIT_STEP);
+        }
+        assert(host->cpu.pc==0xc29e && host->cpu.sp==0xf8 &&
+          host->cpu.a==0x55 && host->cpu.y==0x66);
+        uint8_t inline_byte;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2300,&inline_byte) && inline_byte==0x42);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2301,&inline_byte) && inline_byte==0x31);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x2302,&inline_byte) && inline_byte==2);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21f9,&inline_byte) && inline_byte==0x7d);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x21fa,&inline_byte) && inline_byte==0x45);
+        /* The negative index skips the row loop. The saved $457D return
+         * enters the reverse helper, which restores the scratch pair. */
+        /* Two rows, with both paired slots marked empty. */
+        const uint8_t slot_offsets[]={6,2,4,0};
+        for(unsigned i=0;i<sizeof slot_offsets;i++) {
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2c0cu+slot_offsets[i]),0xff));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2c84u+slot_offsets[i]),0xff));
+        }
+        unsigned slot_calls=0,query_calls=0;
+        inline_steps=0;
+        while(host->cpu.pc!=0x4628u && inline_steps++<1000u) {
+          if(host->cpu.pc==0x5b62u) ++slot_calls;
+          if(host->cpu.pc==0x5b64u) ++slot_calls;
+          if(host->cpu.pc==0xc2c6u) ++query_calls;
+
+          if(host->cpu.pc==0x5b76u) {
+            TheronV1ColdCpu saved=host->cpu;
+            host->cpu.p&=(uint8_t)~2u;
+            assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+              &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x5b7eu);
+            host->cpu=saved;
+          }
+          assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        }
+        assert(host->cpu.pc==0x4628 && host->cpu.sp==0xfc);
+        assert(slot_calls==6 && query_calls==4);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x20bb,&inline_byte) && inline_byte==0x31);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x20ba,&inline_byte) && inline_byte==0x42);
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x20d6,&inline_byte) && inline_byte==0);
+        for(unsigned i=0;i<4;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_RETURN &&
+          host->cpu.pc==0x40a7 && host->cpu.sp==0xff && host->bus.mpr[6]==0x69);
+
+        /* Nonempty paired slots follow the real $5BE6 wrapper and its
+         * $53F1/$5436 helpers. Exercise each slot independently. */
+        project(&host->bus,t2,n2,false,false,0x68,0x5be6,29,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x5c72,3,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x53f1,69,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x5436,43,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x5111,7,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x44ed,10,2);
+        project(&host->bus,t2,n2,false,false,0x75,0x7a00,0x600,3);
+        host->bus.mpr[6]=0x6a;
+        project(&host->bus,t2,n2,false,false,0x68,0x5c02,0x73,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x528c,0x80,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x5147,55,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x51ca,10,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x59bb,0x8a,2);
+        project(&host->bus,t2,n2,false,false,0x74,0x69b7,0x50,3);
+        project(&host->bus,t2,n2,false,false,0x6b,0x771c,0x100,3);
+        project(&host->bus,t2,n2,false,false,0x74,0x759a,1,3);
+        for(unsigned second=0;second<2;second++) {
+          const uint8_t frame[]={0xaf,0xc2,0x7d,0x45,0x27,0x46,0x69,0xa6,0x40};
+          for(unsigned i=0;i<sizeof frame;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2100u|(uint8_t)(0xf9u+i)),frame[i]));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2c12,second?0xff:0));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2c8a,second?0x1c:0xff));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+          inline_state=(TheronV1NativeMainInit){.active=true,.target=0xc29a,.saved_mpr=0x69};
+          host->cpu=(TheronV1ColdCpu){.pc=0x5b62,.sp=0xf8,.x=1};
+          unsigned visits=0,steps=0;
+          while(host->cpu.pc!=0x5b88u && host->cpu.pc!=0x5c21u && steps++<200u) {
+            uint16_t pc=host->cpu.pc;
+            if(pc==0x53f1u) {
+              ++visits;
+              uint8_t sp=host->cpu.sp;
+              uint16_t lo=(uint16_t)(0x2100u|(uint8_t)(sp+1u));
+              uint8_t original,opcode;
+              assert(theron_v1_scene_cold_bus_read(&host->bus,lo,&original));
+              assert(theron_v1_scene_cold_bus_write(&host->bus,lo,(uint8_t)(original+1u)));
+              assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+                &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+              assert(theron_v1_scene_cold_bus_write(&host->bus,lo,original));
+              assert(theron_v1_scene_cold_bus_read(&host->bus,0x53f1u,&opcode));
+              assert(theron_v1_scene_cold_bus_write(&host->bus,0x53f1u,(uint8_t)(opcode^1u)));
+              assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+                &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+              assert(theron_v1_scene_cold_bus_write(&host->bus,0x53f1u,opcode));
+            }
+            assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+              &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+            if(pc==0x5b7eu || pc==0x53f1u || pc==0x5bd4u || pc==0x5b82u || pc==0x5b85u)
+              assert(eighth_cycles==7u);
+            if(pc==0x44edu) assert(eighth_cycles==3u);
+          }
+          if(!second) assert(host->cpu.pc==0x5b88u && visits==2u);
+          else {
+            assert(host->cpu.pc==0x5c21u && visits==1u);
+            /* Exercise each distinct type-specific JSR with the live
+             * wrapper frame, using the authenticated helper and product code. */
+            TheronV1ColdCpu wrapper=host->cpu;
+            uint8_t saved_map=host->bus.mpr[3], saved_value;
+            assert(theron_v1_scene_cold_bus_read(&host->bus,0x208a,&saved_value));
+            const uint16_t sites[]={0x5c02,0x5c25,0x5c3f,0x5c6b};
+            const uint8_t values[]={4,0x0e,8,0xfa};
+            for(unsigned k=0;k<4;k++) {
+              host->cpu=wrapper; host->cpu.pc=sites[k]; host->cpu.a=values[k];
+              host->bus.mpr[3]=saved_map;
+              if(k==0u) {
+                /* Cursor $0022 selects the authenticated high-bit byte at
+                 * bank $74:$759A and exercises the mapper restore. */
+                assert(theron_v1_scene_cold_bus_write(&host->bus,0x2036,0x22));
+                assert(theron_v1_scene_cold_bus_write(&host->bus,0x2037,0));
+              }
+              unsigned count=0,products=0;
+              uint16_t done=(uint16_t)(sites[k]+3u);
+              while(host->cpu.pc!=done && count++<5000u) {
+                if(host->cpu.pc==0x59bbu) {
+                  ++products;
+                  uint16_t lo=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u));
+                  uint8_t old;
+                  assert(theron_v1_scene_cold_bus_read(&host->bus,lo,&old));
+                  assert(theron_v1_scene_cold_bus_write(&host->bus,lo,(uint8_t)(old^1u)));
+                  assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+                    &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+                  assert(theron_v1_scene_cold_bus_write(&host->bus,lo,old));
+                }
+                assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+                  &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+              }
+              assert(host->cpu.pc==done && products==1u);
+              if(k==0u) {
+                unsigned mapper_path=0;
+                uint8_t restored_map=0;
+                while(host->cpu.pc!=0x5b81u && count++<10000u) {
+                  if(host->cpu.pc==0x5c0au) ++mapper_path;
+                  uint16_t pc=host->cpu.pc;
+                  if(pc==0x5c07u) restored_map=host->bus.mpr[3];
+                  if(pc==0x5c1eu) assert(host->bus.mpr[3]==restored_map);
+                  assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+                    &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+                }
+                assert(host->cpu.pc==0x5b81u);
+                assert(mapper_path==1u);
+              }
+            }
+            host->cpu=wrapper; host->bus.mpr[3]=saved_map;
+            assert(theron_v1_scene_cold_bus_write(&host->bus,0x208a,saved_value));
+            unsigned type_steps=0;
+            while(host->cpu.pc!=0x5b81u && type_steps++<5000u)
+              assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+                &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+            assert(host->cpu.pc==0x5b81u);
+          }
+        }
+
+        /* The remaining decoder branches call three distinct packed readers.
+         * The cursor selects authentic Track 02 table bytes for each type. */
+        project(&host->bus,t2,n2,false,false,0x68,0x525e,0x2a,2);
+        project(&host->bus,t2,n2,false,false,0x74,0x6000,0x2000,3);
+        project(&host->bus,t2,n2,false,false,0x75,0x6000,0x2000,3);
+        const uint8_t types[]={9,10,5,6,8};
+        const uint16_t helpers[]={0x525e,0x5267,0x5267,0x5267,0x526f};
+        for(unsigned k=0;k<sizeof types;k++) {
+          const uint8_t frame[]={0xd6,0x5b,0xe8,0x5b,0x80,0x5b,1,0xaf,0xc2,
+            0x7d,0x45,0x27,0x46,0x69,0xa6,0x40};
+          for(unsigned i=0;i<sizeof frame;i++)
+            assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21e1u+i),frame[i]));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2036,0x22));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2037,(uint8_t)(types[k]<<2)));
+          assert(theron_v1_scene_cold_bus_write(&host->bus,0x2000,0x68));
+          host->bus.mpr[3]=0x74; host->bus.mpr[6]=0x6a;
+          inline_state=(TheronV1NativeMainInit){.active=true,.target=0xc29a,.saved_mpr=0x69};
+          host->cpu=(TheronV1ColdCpu){.pc=0x53f1,.sp=0xe0};
+          unsigned steps=0,helper_calls=0;
+          uint8_t expected=0;
+          while(host->cpu.pc!=0x5bd7u && steps++<5000u) {
+            uint16_t pc=host->cpu.pc;
+            if(pc==(uint16_t)(helpers[k]+5u)) {
+              uint8_t raw=host->cpu.a;
+              uint8_t part=types[k]==9?(uint8_t)((raw>>1)&3u):(uint8_t)(raw&0x7fu);
+              expected=(uint8_t)(part+(types[k]==9?1u:types[k]==10?0x7fu:
+                types[k]==5?0x17u:types[k]==6?0x45u:2u));
+            }
+            if(pc==helpers[k]) {
+              ++helper_calls;
+              uint16_t addr=(uint16_t)(0x2100u|(uint8_t)(host->cpu.sp+1u));
+              uint8_t old;
+              assert(theron_v1_scene_cold_bus_read(&host->bus,addr,&old));
+              assert(theron_v1_scene_cold_bus_write(&host->bus,addr,(uint8_t)(old^1u)));
+              assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+                &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+              assert(theron_v1_scene_cold_bus_write(&host->bus,addr,old));
+            }
+            assert(theron_v1_native_main_init_step(&tail_source,&inline_state,&host->bus,
+              &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+            if(pc==helpers[k]) assert(eighth_cycles==2u);
+          }
+          assert(host->cpu.pc==0x5bd7u && host->cpu.a==expected && helper_calls==1u);
+        }
+
+        /* The inline copier's reverse trampoline returns to the outer
+         * $45E3 wrapper, with the direct $407A frame still live. */
+        project(&host->bus,t2,n2,false,false,0x68,0x4540,101,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x45e3,77,2);
+        project(&host->bus,t2,n2,false,false,0x68,0x407a,5,2);
+        assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&main_samples,3));
+        game.scene_tile_helper=helper;
+        game.scene_init_source=tail_source;
+        game.scene_init_active=true;
+        game.scene_init_subphase=7;
+        game.scene_init_nested_sp=0xfa;
+        game.scene_init=(TheronV1NativeMainInit){.active=true,.target=0xd5c7,.saved_mpr=0x69};
+        host->bus.mpr[6]=0x6e;
+        const uint8_t direct_frame[]={0x27,0x46,0x69,0x7e,0x40};
+        for(unsigned i=0;i<sizeof direct_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21fbu+i),direct_frame[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0x45a4,.sp=0xfa,.p=3};
+        uint16_t direct_vector=0;
+        assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,UINT64_MAX,
+            &direct_vector)==THERON_NATIVE_GAME_TIMED_STEP);
+        assert(host->cpu.pc==0x4628 && host->cpu.sp==0xfc && game.scene_init_subphase==0);
+        for(unsigned i=0;i<5;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&game.scene_init,&host->bus,
+            &host->cpu,&eighth_cycles)!=THERON_MAIN_INIT_INVALID);
+        assert(host->cpu.pc==0x407f && host->cpu.sp==0xff && host->bus.mpr[6]==0x69);
+
     }
+    if(jp) check_jp_db_callers(&host->bus,t2,n2,iso);
     free(valid);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(stage); free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);

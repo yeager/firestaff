@@ -1,4 +1,4 @@
-#include "theron_v1_native_scene_jp_row_second_timed.h"
+#include "theron_v1_native_scene_jp_row_planes_timed.h"
 #include <assert.h>
 #include "theron_v1_track02.h"
 #include "theron_v1_dungeon_handoff.h"
@@ -53,6 +53,121 @@ int main(void)
  uint8_t lo,hi;
  assert(theron_v1_scene_cold_bus_read(&bus,0xcd6f,&lo) && lo==0x35);
  assert(theron_v1_scene_cold_bus_read(&bus,0xcd70,&hi) && hi==0x6d);
+ /* The preceding $CC38 copy leaves MPR5 at $72. The $CD0C/$CD10
+  * mapper calls then change MPR3 and MPR4 independently. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x78));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x79));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x72));
+ ram[0x1eb]=0x0f; ram[0x1ec]=0x10; ram[0x1ed]=0x0e; ram[0x1ee]=0xcd;
+ cpu=(TheronV1ColdCpu){.pc=0x44ee,.sp=0xea,.p=0,.a=0x77,.x=0x48,.y=0x0f};
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0x44ef);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0x44f0);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd0f && cpu.sp==0xee);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd10);
+ for(unsigned i=0;i<16 && cpu.pc!=0xcd13;i++) assert(jr150_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xcd13 && bus.mpr[3]==0x77 && bus.mpr[4]==0x78);
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x76));
+ assert(!jr149_frame(&bus));
+ /* $CD48 can skip the masked pass when $C2 bit 4 is clear. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x72));
+ ram[0xc2]=0; ram[0x1ee]=0;
+ cpu=(TheronV1ColdCpu){.pc=0xcd48,.sp=0xed,.p=3,.a=0,.x=0x48,.y=0xaf};
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd79 && cycles==8);
+ for(unsigned i=0;i<4;i++) assert(jr151_step(&bus,&cpu,&cycles) && cycles==8);
+ assert(cpu.pc==0xcdc5 && cpu.sp==0xed);
+ /* $CD51's set-bit path merges the selected eight-byte source. */
+ uint8_t expected[8];
+ for(unsigned i=0;i<8;i++) {
+  assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(0x6d35+i),&expected[i]));
+  ram[0x82+i]=0x55;
+ }
+ ram[0x9b]=1;
+ cpu=(TheronV1ColdCpu){.pc=0xcd51,.sp=0xed,.p=0,.a=0x6d,.x=0x35,.y=0xb7};
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd54 && cycles==6);
+ for(unsigned i=0;i<64 && cpu.pc!=0xcd75;i++) assert(jr150_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xcd75 && cpu.x==0xff && cpu.sp==0xed);
+ for(unsigned i=0;i<8;i++) assert(ram[0x82+i]==(uint8_t)(expected[i]|0x55));
+ assert(jb29_code(&bus,0xcd5f,(const uint8_t[]){0x35,0x6d},2));
+ /* The first mapper has restored MPR3 while MPR4 still holds $79.
+  * Saved coordinates vary with the live row. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x79));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x72));
+ const uint8_t live[]={0x0f,0x50,0x0e,0xcd,0x9b,0xcb,0x80,0x2d,
+  0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1eb,live,sizeof live);
+ cpu=(TheronV1ColdCpu){.pc=0x44ee,.sp=0xea,.p=0,.a=0x77,.x=0x74,.y=0x81};
+ before=cpu;
+ /* Only bank $72 is observed for this dynamic-coordinate transition. */
+ const uint8_t other_banks[]={0x71,0x73,0x74,0x75,0x76};
+ for(unsigned i=0;i<sizeof other_banks;i++) {
+  assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,other_banks[i]));
+  assert(!jr150_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ }
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x72));
+ ram[0x1ed]^=1;
+ assert(!jr150_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1ed]^=1; ram[0x1f3]^=1;
+ assert(!jr150_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f3]^=1;
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0x44ef && cpu.a==0x0f);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0x44f0);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd0f && cpu.sp==0xee);
+ /* $CD15 loads live indirect data. These are unit test inputs,
+  * not a captured runtime state. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x72));
+ ram[0xbe]=0x00; ram[0xbf]=0x22; ram[0xc0]=4;
+ ram[0x204]=0x37;
+ cpu=(TheronV1ColdCpu){.pc=0xcd13,.sp=0xee,.p=0};
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd15 && cpu.y==4 && cycles==4);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd17 && cpu.a==0x37 && cycles==7);
+ assert(jr150_step(&bus,&cpu,&cycles) && ram[0x9e]==0x37);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.y==5);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd1c);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd23);
+ ram[0xbf]=0; ram[0xbe]=0;
+ cpu=(TheronV1ColdCpu){.pc=0xcd15,.sp=0xee,.y=4};
+ before=cpu;
+ assert(!jr150_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0xbf]=0x22; ram[0x204]=0;
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.a==0 && (cpu.p&2u));
+ /* Exercise the alternate branches with controlled unit inputs. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ ram[0xc0]=0; ram[0xbe]=0; ram[0xbf]=0x22; ram[0x200]=0;
+ cpu=(TheronV1ColdCpu){.pc=0xcd13,.sp=0xee,.p=0};
+ for(unsigned i=0;i<8 && cpu.pc!=0xcd20;i++)
+  assert(jr150_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xcd20 && ram[0xc0]==1);
+ before=cpu;
+ assert(!jr150_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x9e]=0x20; ram[0x204]=0x40; ram[0x205]=0x81;
+ cpu=(TheronV1ColdCpu){.pc=0xcd24,.sp=0xee,.y=4,.p=0};
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd27 && cycles==6);
+ for(unsigned i=0;i<40 && cpu.pc!=0xcd44;i++) {
+  if(!jr150_step(&bus,&cpu,&cycles)) {
+   fprintf(stderr,"alternate failed pc=%04x sp=%02x mpr3=%02x\n",cpu.pc,cpu.sp,bus.mpr[3]); return 1;
+  }
+ }
+ assert(cpu.pc==0xcd44 && cpu.sp==0xeb && bus.mpr[3]==0x74);
+ assert(ram[0xbe]==0x81 && ram[0xbf]==0xa3);
+ before=cpu; cpu.sp--;
+ assert(!jr150_step(&bus,&cpu,&cycles)); cpu=before;
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x73));
+ assert(!jr150_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x72));
+ ram[0x1ea]^=1; before=cpu;
+ assert(!jr150_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1ea]^=1;
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd45 && cpu.y==0);
+ assert(jr150_step(&bus,&cpu,&cycles) && cpu.pc==0xcd47 && cpu.a==1);
+ /* $CD47 requires a separate continuation for the saved coordinates. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x75));
+ before=(TheronV1ColdCpu){.pc=0xcd44,.sp=0xeb,.p=0}; cpu=before;
+ assert(!jr150_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
  puts("PASS: qualified JP second row and resolved transfer source");
  return 0;
 }

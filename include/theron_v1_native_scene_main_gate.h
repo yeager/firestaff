@@ -11,6 +11,8 @@ typedef struct {
     uint8_t horizontal_draw[120], vertical_draw[55], horizontal_masks[16], vertical_masks[8], vertical_helper[69];
     uint16_t wait_pc, display_pc, mapper_pc;
     uint32_t tag;
+    uint8_t us_loop_tail[0x7a];
+    uint8_t us_after_upload[0x1a], us_4415[7], us_441c[0x48], us_4464[3], us_4467[8];
 } TheronV1NativeSceneMainSource;
 
 bool theron_v1_native_scene_main_read(const uint8_t *,size_t,const char *,

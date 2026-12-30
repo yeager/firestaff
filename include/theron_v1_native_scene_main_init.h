@@ -22,6 +22,11 @@ typedef enum {
     THERON_MAIN_INIT_RETURN
 } TheronV1NativeMainInitResult;
 
+/* Live $40D7 upload row frames. Transfer instructions are clocked separately. */
+bool theron_v1_native_main_init_us_upload_pixel_owns(
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
+bool theron_v1_native_main_init_us_upload_row_owns(
+    TheronV1SceneColdMappedBus *,const TheronV1ColdCpu *);
 bool theron_v1_native_main_visibility_step(const TheronV1NativeMainInitSource *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *,unsigned *);
 bool theron_v1_native_main_init_read(const uint8_t *,size_t,const char *,

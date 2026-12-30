@@ -2852,8 +2852,8 @@ native replay tests.
 
 ## Modern display output
 
-Modern offers up to the DCI 4K pixel count (4096 × 2160), including UHD
-3840 × 2160 and 32:9 at 3840 × 1080 or 5120 × 1440. Oversized stored
+Modern offers UHD 3840 × 2160, DCI 4096 × 2160 and 32:9 at
+3840 × 1080, 5120 × 1440 or 7680 × 2160. Oversized stored
 selections are normalized to a supported resolution. Actual output size
 depends on the window, drawable size, and available renderer capabilities.
 Pointer mapping uses the same presentation rectangle as the displayed frame.
@@ -2861,5 +2861,5 @@ Pointer mapping uses the same presentation rectangle as the displayed frame.
 Theron currently scales its source raster for the selected presentation.
 A wider selection does not reconstruct additional scene content outside
 the original viewport. SDL software rendering has been checked at
-4096 × 2160 and 5120 × 1440 using an authenticated Theron raster. Native gameplay
+4096 × 2160, 5120 × 1440 and 7680 × 2160 using an authenticated Theron raster. Native gameplay
 and physical GPU output still require end-to-end verification.

@@ -32,40 +32,41 @@ production remains a separate requirement.
 
 ## Modern presentation
 
-Modern exposes UHD 3840 × 2160 and the 32:9 aspect setting. The Theron
-native presentation scales the published indexed viewport to the selected
-output geometry. A 3840-pixel-wide 32:9 image is 3840 × 1080.
-
-Theron Modern limits output to 3840 × 2160. Oversized 32:9 selections
-map to 3840 × 1080.
+Modern offers UHD and DCI 4K up to 4096 × 2160 and aspect ratios up to
+32:9. The 32:9 selections include 3840 × 1080, 5120 × 1440 and 7680 × 2160.
+The selector limits height to 2160 pixels, aspect to 32:9 and pixel count
+to 7680 × 2160. Unsupported selections map to a supported resolution.
 
 The native frontend accepts Modern without a replacement-art pack. It uses
 the original VDC/VCE raster and the host presentation pipeline. Historical
 capture rendering retains its separate art-pack admission. The host scaler
 preserves source pixel indices and reuses expanded rows.
 
-The `theron_modern_selector` test checks saved 4K and 32:9 settings and
-Modern launch admission. Launch still requires authenticated game media.
+The `theron_modern_selector` test checks saved resolution settings, aspect
+selection and Modern launch admission. Launch still requires authenticated
+game media.
 
-The `theron_native_presentation_geometry` CTest checks the production
-presentation and inverse axis mapping at 3840 × 2160, 3840 × 1080,
-and 3440 × 1440. The geometry helper also accepts 7680 × 2160, which covers 32:9 with a
-2160-pixel height. It also checks padded source strides and clearing before a
-frame is ready. The SDL pointer adapter maps the configured content through the upload
-dimensions to the presented 320 × 200 page. The inventory SDL regression
-checks visible marker pixels through the window mapping, including letterbox
-rejection, UHD and 32:9 Modern output. The SDL adapter retains the sampled
-content coordinates for precise native raster hit testing. The direct framebuffer input API also retains its own precision
-tests. These tests do not establish full native gameplay or physical display
-behavior.
+The `theron_native_presentation_geometry` CTest checks presentation and
+inverse axis mapping at UHD, wide and ultrawide dimensions. The geometry
+helper also accepts 7680 × 2160, which covers 32:9 with a 2160-pixel height.
+The Modern selector applies its own output limit. The SDL pointer adapter
+maps the configured content through the upload dimensions to the presented
+320 × 200 page. The inventory SDL regression checks visible marker pixels
+through the window mapping, including letterbox rejection. These tests do
+not establish full native gameplay or physical display behavior.
 
 The `theron_modern_sdl` CTest renders the authenticated private dungeon
 state through the native VDC/VCE viewport and the SDL software presenter.
-It checks the center of every source pixel at 3840 × 2160 in 16:9
-and 32:9, at 3840 × 1080 in 32:9, and at
-3440 × 1440 in 21:9. The separate geometry helper is also tested at
-7680 × 2160 in 32:9.
-The 4K wide-aspect case also checks the letterbox bars. Set
-`FIRESTAFF_THERON_DUNGEON_STATE` to the pinned state
-used by the dungeon scanout test. The test skips when the state is absent.
-Physical GPU texture limits and display behavior still require hardware testing.
+It checks source pixel centers at UHD, DCI 4K, 3840 × 1080, 3440 × 1440
+5120 × 1440 and 7680 × 2160 with the applicable aspect settings. Set
+`FIRESTAFF_THERON_DUNGEON_STATE` to the pinned state used by the dungeon
+scanout test. The test skips when the state is absent. Physical GPU texture
+limits and display behavior still require hardware testing.
+
+When a renderer cannot create the requested texture, indexed presentation
+can upload the scaled output in bounded tiles. The tiles retain the
+presentation rectangle and avoid filtering across tile edges. Linear
+filtering uses an additional SDL-scaled surface before uploading the tiles.
+The tile tests compare output with SDL software presentation, including
+an authenticated Theron scanout. Hardware sampling and performance still
+need device testing.

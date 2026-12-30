@@ -1043,6 +1043,66 @@ static void check(const char *path,const char *md5)
             ram[0x1f1]^=1u;
         }
     }
+    /* The no-direction prefix reaches the same caller with only the
+     * IRQ's JSR frame. Exercise both idle return and a new input call. */
+    for (unsigned scenario=0;scenario<3;scenario++) {
+        memset(ram,0,8192);
+        ram[0]=0x68;
+        ram[0x1f1]=source.jp?0x4e:0x51; ram[0x1f2]=0x43;
+        ram[0x8b8]=scenario==1?0x12:0;
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,0x74));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6d));
+        host.cpu=(TheronV1ColdCpu){source.jp?0x4728u:0x472eu,1,0,0,0x15,0xf0};
+        TheronV1NativeGameDirection post={0};
+        if (scenario==2) {
+            ram[0x1f1]^=1u;
+            assert(!theron_v1_native_game_direction_begin_post(&post,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
+            continue;
+        }
+        assert(theron_v1_native_game_direction_begin_post(&post,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
+        TheronV1NativeGameDirectionResult r=THERON_GAME_DIRECTION_STEP;
+        for (unsigned i=0;r==THERON_GAME_DIRECTION_STEP;i++) {
+            assert(i<200);
+            r=theron_v1_native_game_direction_step(&post,10000);
+        }
+        assert(r==(scenario==1?THERON_GAME_DIRECTION_CALLER_CALL:THERON_GAME_DIRECTION_CALLER_RETURN));
+        if (scenario==0) {
+            assert(host.cpu.pc==(source.jp?0x477du:0x4783u) && host.cpu.sp==0xf0u);
+            assert(theron_v1_native_game_direction_continue_irq_return(&post));
+            assert(!theron_v1_native_game_direction_continue_irq_return(&post));
+            r=theron_v1_native_game_direction_step(&post,10000);
+            assert(r==THERON_GAME_DIRECTION_STEP);
+            r=theron_v1_native_game_direction_step(&post,10000);
+            assert(r==THERON_GAME_DIRECTION_IRQ_RETURN);
+            assert(host.cpu.pc==(source.jp?0x434fu:0x4352u) && host.cpu.sp==0xf2u);
+        }
+    }
+    /* The captured US IRQ restores $D342 with the outer scene frame.
+     * The far trampoline may reach $6B:$D1CC, whose body is separately owned. */
+    if (!source.jp) {
+        memset(ram,0,8192);
+        ram[0]=0x68;
+        const uint8_t frame[]={0x27,0x46,0x69,0x02,0x41};
+        memcpy(ram+0x1fb,frame,sizeof frame);
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,3,0x74));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,4,0x79));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,5,0x70));
+        assert(theron_v1_scene_cold_bus_set_mpr(&host.bus,6,0x6d));
+        host.cpu=(TheronV1ColdCpu){0xd342,0,1,0,0x02,0xfa};
+        TheronV1NativePoseFar far={0}; unsigned cycles=0;
+        ram[0x1fb]^=1u;
+        assert(!theron_v1_native_scene_resume_far_begin(&host.bus,&host.cpu,&far,&cycles));
+        ram[0x1fb]^=1u;
+        assert(theron_v1_native_scene_resume_far_begin(&host.bus,&host.cpu,&far,&cycles));
+        assert(cycles==7u && host.cpu.pc==0x45e3u && host.cpu.sp==0xf8u);
+        assert(far.caller==0xd342u && far.saved_mpr6==0x6du);
+        for (unsigned i=0;far.phase!=2u;i++) {
+            assert(i<100u);
+            assert(theron_v1_native_pose_far_step(&host.bus,&host.cpu,false,&far,&cycles));
+        }
+        assert(host.cpu.pc==0xd1ccu && host.bus.mpr[6]==0x6bu);
+        assert(!theron_v1_native_pose_target_step(&host.bus,&host.cpu,false,&far,&cycles));
+    }
     /* The $CC4D pending-input owner runs on the mapped original $6D
      * bank. The queue handoff keeps the JSR frame on the live stack. */
     for (unsigned scenario=0;scenario<5;scenario++) {

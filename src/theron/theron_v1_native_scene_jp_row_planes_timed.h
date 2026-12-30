@@ -5,9 +5,34 @@ static inline bool jr151_frame(TheronV1SceneColdMappedBus *b)
 {
  return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
   b->mpr[2]==0x68 && b->mpr[3]==0x77 && b->mpr[4]==0x78 &&
-  (b->mpr[5]==0x70 || (b->mpr[5]>=0x72 && b->mpr[5]<=0x75)) &&
+  (b->mpr[5]==0x69 || b->mpr[5]==0x70 || (b->mpr[5]>=0x72 && b->mpr[5]<=0x75)) &&
   b->mpr[6]==0x69 && b->mpr[7]==0 &&
   jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b,0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},15);
+}
+/* The four TII source operands are patched by $CD7F/$CD82 and
+ * the corresponding subsequent plane instructions. */
+static inline bool jr151_tii_source(TheronV1SceneColdMappedBus *b,
+ const TheronV1ColdCpu *c,uint16_t *src,uint16_t *dst)
+{
+ if(!c || !src || !dst || (c->p&0x28u) || c->sp!=0xedu ||
+    !jr151_frame(b) || b->mpr[5]!=0x72u) return false;
+ uint16_t d;
+ switch(c->pc) {
+ case 0xcd85: d=0x2062; break;
+ case 0xcd98: d=0x206a; break;
+ case 0xcdab: d=0x2072; break;
+ case 0xcdbe: d=0x207a; break;
+ default: return false;
+ }
+ uint8_t lo,hi;
+ if(!jb29_read(b,(uint16_t)(c->pc+1u),&lo) ||
+    !jb29_read(b,(uint16_t)(c->pc+2u),&hi)) return false;
+ uint16_t s=(uint16_t)(lo|((unsigned)hi<<8));
+ if(s!=(uint16_t)(((unsigned)c->a<<8)|c->x) ||
+    !((s>=0xa000u && s<=0xbff8u) || (c->pc==0xcdbeu && s>=0x6000u && s<=0x7ff8u && b->mpr[3]==0x77u)) ||
+    !jb29_code(b,c->pc,(const uint8_t[]){0x73,lo,hi,(uint8_t)d,(uint8_t)(d>>8),8,0},7))
+  return false;
+ *src=s; *dst=d; return true;
 }
 static inline bool jr151_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -100,7 +125,7 @@ static inline bool jr151_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu
  case 0xcd77: if(!jb29_write(b,0x209b,c.a)) return false; c.pc+=2; n=4; break;
  case 0xcd79: case 0xcd8c: case 0xcd9f: case 0xcdb2: {
   unsigned bit=c.pc==0xcd79?0:c.pc==0xcd8c?1:c.pc==0xcd9f?2:3;
-  if(!jb29_read(b,0x20c2,&v) || v!=0x1du) return false;
+  if(!jb29_read(b,0x20c2,&v)) return false;
   if(v&(1u<<bit)) { c.pc+=3; n=6; } else { c.pc+=19; n=8; }
   break;
  }

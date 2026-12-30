@@ -32,18 +32,20 @@ int main(int argc,char **argv)
     assert(M12_CycleResolution(M12_RES_1920x1080,1,theron,modern)==M12_RES_1920x1200);
     assert(M12_CycleResolution(M12_RES_2560x1440,1,theron,modern)==M12_RES_2560x1600);
     assert(M12_CycleResolution(M12_RES_3440x1440,1,theron,modern)==M12_RES_3840x1600);
-    assert(M12_CycleResolution(M12_RES_3840x1600,1,theron,modern)==M12_RES_320x200);
-    assert(M12_Resolution_ForGame(M12_RES_5120x2160,theron,modern)==M12_RES_3840x1600);
+    assert(M12_CycleResolution(M12_RES_5120x2160,1,theron,modern)==M12_RES_320x200);
+    assert(M12_Resolution_ForGame(M12_RES_5120x2160,theron,modern)==M12_RES_5120x2160);
     assert(M12_CycleResolution(M12_RES_3840x2160,1,theron,modern)==M12_RES_4096x2160);
     assert(M12_CycleResolution(M12_RES_4096x2160,-1,theron,modern)==M12_RES_3840x2160);
     assert(M12_CycleResolution(M12_RES_4096x2160,1,theron,modern)==M12_RES_3840x1080);
     assert(M12_Resolution_ForGame(M12_RES_4096x2160,0,modern)==M12_RES_3840x2160);
     assert(M12_CycleResolution(M12_RES_3840x1080,1,theron,modern)==M12_RES_5120x1440);
-    assert(M12_CycleResolution(M12_RES_5120x1440,1,theron,modern)==M12_RES_2560x1080);
+    assert(M12_CycleResolution(M12_RES_5120x1440,1,theron,modern)==M12_RES_7680x2160);
     assert(M12_CycleResolution(M12_RES_7680x2160,1,theron,modern)==M12_RES_2560x1080);
-    assert(M12_CycleResolution(M12_RES_2560x1080,-1,theron,modern)==M12_RES_5120x1440);
+    assert(M12_CycleResolution(M12_RES_2560x1080,-1,theron,modern)==M12_RES_7680x2160);
     assert(M12_Resolution_ForGame(M12_RES_5120x1440,theron,modern)==M12_RES_5120x1440);
-    assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,modern)==M12_RES_5120x1440);
+    assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,modern)==M12_RES_7680x2160);
+    assert(M12_Resolution_ForGame(M12_RES_5120x2160,theron,modern)==M12_RES_5120x2160);
+    assert(M12_CycleResolution(M12_RES_3840x1600,1,theron,modern)==M12_RES_5120x2160);
     assert(M12_CycleResolution(M12_RES_3840x2160,1,0,modern)==M12_RES_320x200);
     assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,M12_PRESENTATION_V21_UPSCALED)==M12_RES_3840x2160);
     /* Persisted IDs and legacy cycles remain unchanged outside Theron Modern. */
@@ -61,7 +63,7 @@ int main(int argc,char **argv)
     for (int i=0, r=0;i<M12_RES_COUNT*2;i++) {
         int rw=0,rh=0;
         r=M12_CycleResolution(r,1,theron,modern);
-        assert(M12_Resolution_Dimensions(r,&rw,&rh) && rw*rh<=4096*2160 && rh<=2160 && rw*9<=rh*32);
+        assert(M12_Resolution_Dimensions(r,&rw,&rh) && rw*rh<=7680*2160 && rh<=2160 && rw*9<=rh*32);
     }
     int w=0,h=0;
     assert(M12_Resolution_Dimensions(loaded.gameResolution[M12_GAME_SELECT_THERON],&w,&h));
@@ -74,6 +76,10 @@ int main(int argc,char **argv)
         assert(M12_Config_Load(&loaded,NULL));
         assert(loaded.gameResolution[theron]==extraResolutions[i]);
     }
+    config.gameResolution[M12_GAME_SELECT_THERON]=M12_RES_7680x2160;
+    assert(M12_Config_Save(&config));
+    assert(M12_Config_Load(&loaded,NULL));
+    assert(loaded.gameResolution[M12_GAME_SELECT_THERON]==M12_RES_7680x2160);
     config.gameResolution[M12_GAME_SELECT_THERON]=M12_RES_4096x2160;
     assert(M12_Config_Save(&config));
     assert(M12_Config_Load(&loaded,NULL));
@@ -159,7 +165,7 @@ int main(int argc,char **argv)
     assert(intent.resolutionWidth==3840 && intent.resolutionHeight==2160);
     state->gameOptions[theron].resolution=M12_RES_7680x2160;
     intent=M12_StartupMenu_GetLaunchIntent(state);
-    assert(intent.resolutionWidth==5120 && intent.resolutionHeight==1440);
+    assert(intent.resolutionWidth==7680 && intent.resolutionHeight==2160);
     assert(!intent.valid); /* No authenticated campaign media in this fixture. */
     /* Selecting Theron from the main menu must retain Modern through
      * the direct activation path, even if media admission blocks launch. */
@@ -194,8 +200,8 @@ int main(int argc,char **argv)
     view->graphicsPopupSelectedRow=7;
     assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_RIGHT)==M11_GAME_INPUT_REDRAW);
     assert(M12_Config_Load(&loaded,NULL));
-    assert(loaded.gameResolution[theron]==M12_RES_2560x1080);
-    assert(view->presentationWidth==2560 && view->presentationHeight==1080);
+    assert(loaded.gameResolution[theron]==M12_RES_7680x2160);
+    assert(view->presentationWidth==7680 && view->presentationHeight==2160);
     assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_LEFT)==M11_GAME_INPUT_REDRAW);
     assert(M12_Config_Load(&loaded,NULL));
     assert(loaded.gameResolution[theron]==M12_RES_5120x1440);

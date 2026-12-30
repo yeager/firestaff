@@ -114,6 +114,10 @@ bool theron_v1_native_pose_target_step(TheronV1SceneColdMappedBus *,
 /* Nested $5D97/$5D99 from the selected pose bitmap. */
 bool theron_v1_native_pose_nested_far_begin(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,bool,const TheronV1NativePoseFar *,TheronV1NativePoseFar *);
+/* Resume the observed US scene JSR after the IRQ restores $D342.
+ * Executes the JSR and retains its far frame. The target remains separate. */
+bool theron_v1_native_scene_resume_far_begin(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,TheronV1NativePoseFar *,unsigned *);
 bool theron_v1_native_pose_far_begin(TheronV1SceneColdMappedBus *,
     const TheronV1ColdCpu *,bool jp,TheronV1NativePoseFar *);
 /* Enter the $4064 main-loop call and retain its real outer frame.

@@ -25,6 +25,11 @@ bool theron_v1_native_game_direction_source(const uint8_t *,size_t,const char *,
 bool theron_v1_native_game_direction_begin(TheronV1NativeGameDirection *,
     const TheronV1NativeGameDirectionSource *,TheronV1SceneColdHost *,
     TheronV1HostAudioClockBridge *,TheronV1CpuClockSpeed);
+/* Transfer the no-direction joypad POST directly to the same caller
+ * continuation. The live IRQ JSR frame is still on the stack. */
+bool theron_v1_native_game_direction_begin_post(TheronV1NativeGameDirection *,
+    const TheronV1NativeGameDirectionSource *,TheronV1SceneColdHost *,
+    TheronV1HostAudioClockBridge *,TheronV1CpuClockSpeed);
 bool theron_v1_native_game_direction_continue_irq_return(TheronV1NativeGameDirection *);
 bool theron_v1_native_game_direction_continue_caller(TheronV1NativeGameDirection *);
 bool theron_v1_native_game_direction_continue_pending(TheronV1NativeGameDirection *);

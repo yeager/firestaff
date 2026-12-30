@@ -50,9 +50,9 @@ int main(void)
     assert(theron_native_keyboard_button_i(SDL_SCANCODE_KP_8,true,&rebound));
     assert(rebound==THERON_PAD_I);
     M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,0,SDL_SCANCODE_R);
-    check(SDL_SCANCODE_R,false,0);
+    check(SDL_SCANCODE_R,true,THERON_PAD_UP);
     M11_Input_SetBinding(M11_ACTION_MOVE_FORWARD,0,SDL_SCANCODE_TAB);
-    check(SDL_SCANCODE_TAB,false,0);
+    check(SDL_SCANCODE_TAB,true,THERON_PAD_UP);
     /* A former movement alias can be rebound to Attack. The movement
      * resolver must leave it for the Button I resolver in both SDL paths. */
     M11_Input_SetDefaults();
@@ -78,10 +78,19 @@ int main(void)
     assert(button==0);
     assert(!theron_native_keyboard_button_i(SDL_SCANCODE_J,false,&button));
     assert(!theron_native_keyboard_button_i(SDL_SCANCODE_RETURN,true,&button));
-    M11_Input_SetBinding(M11_ACTION_ATTACK,0,SDL_SCANCODE_R);
+    M11_Input_SetDefaults();
+    /* Default Run/Select fall through to the native control mapper.
+     * Explicit movement and Attack bindings take priority over those aliases. */
     assert(!theron_native_keyboard_button_i(SDL_SCANCODE_R,true,&button));
-    M11_Input_SetBinding(M11_ACTION_ATTACK,0,SDL_SCANCODE_TAB);
     assert(!theron_native_keyboard_button_i(SDL_SCANCODE_TAB,true,&button));
+    for (unsigned i=0;i<2;++i) {
+        SDL_Scancode key=i ? SDL_SCANCODE_TAB : SDL_SCANCODE_R;
+        M11_Input_SetBinding(M11_ACTION_ATTACK,0,key);
+        check(key,false,0);
+        assert(theron_native_keyboard_button_i(key,true,&button));
+        assert(button==THERON_PAD_I);
+        assert(!theron_native_keyboard_button_i(key,false,&button));
+    }
     check(SDL_SCANCODE_UNKNOWN,false,0);
     return 0;
 }
