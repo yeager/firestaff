@@ -36,6 +36,7 @@
  */
 
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_modern_tap.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_data_tables_pc34_compat.h"
 #include "dm2_v1_weather_gdat.h"
@@ -206,6 +207,8 @@ uint8_t dm2_v1_viewport_object_light_level(uint8_t base_light_level,
                      ((int)source->light_radius - distance_tiles) /
                      (int)source->light_radius);
 }
+
+#include "dm2_modern_tap.inc"
 
 int dm2_v1_viewport_g1_tile_class_to_square_type(uint8_t tile_class)
 {
@@ -5322,6 +5325,9 @@ static void dm2_v1_render_source_teleporter_square(
     uint32_t palette_hash, saved_hash, offset;
     int saved_ready, hw = 0, hh = 0, mw = 0, mh = 0;
     if (!dm2_v1_viewport_teleporter_source_for_square(square, &source)) return;
+    dm2_modern_tap_cell(DM2_MODERN_TELEPORTER,
+                        dm2_v1_viewport_skproject_cell_for_square(square));
+    dm2_modern_tap_mark();
     if (!s->asset_loader ||
         !dm2_v1_boot_query_blit_rect_from_loader(
             s->asset_loader, source.rect_id,
@@ -5639,6 +5645,7 @@ static int dm2_v1_render_towns_stair_with_doors(
     memcpy(s->active_asset_palette16, palette, sizeof(palette));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;
+    dm2_modern_tap_cell(DM2_MODERN_STAIRS, source_cell);
     {
     /* DRAW_DUNGEON_GRAPHIC darkens every such picture to the scene light. */
     uint8_t lit[256];
@@ -5727,6 +5734,7 @@ static int dm2_v1_render_source_pit(DM2_V1_ViewportState *s, int cell,
     memcpy(s->active_asset_palette16, palette, sizeof(palette));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;
+    dm2_modern_tap_cell(DM2_MODERN_PIT, cell);
     {
     uint8_t lit[256];
     dm2_v1_blit_scaled_material_bitmap_region_mapped(s, s->framebuffer, s->fb_stride,
@@ -5822,6 +5830,7 @@ static int dm2_v1_render_source_pit_roof(DM2_V1_ViewportState *s, int cell,
     memcpy(s->active_asset_palette16, palette, sizeof(palette));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;
+    dm2_modern_tap_cell(DM2_MODERN_PIT_ROOF, cell);
     {
     uint8_t lit[256];
     dm2_v1_blit_scaled_material_bitmap_region_mapped(s, s->framebuffer, s->fb_stride,
@@ -6341,6 +6350,13 @@ static void dm2_v1_blit_scaled_material_bitmap_region_mapped(
     }
     if (!s || !dst || !src || dst_stride <= 0 || dst_w <= 0 || dst_h <= 0 ||
         src_w <= 0 || src_h <= 0 || src_stride <= 0) return;
+    if (whole.w > 0) /* Modern has room for what the view cuts off. */
+        dm2_modern_tap_picture(s, dst, dst_x - whole.x, dst_y - whole.y, whole.w,
+            whole.h, src, 0, 0, whole_w, whole_h, src_stride, transparent_color,
+            flip_mirror, map);
+    else
+        dm2_modern_tap_picture(s, dst, dst_x, dst_y, dst_w, dst_h, src, src_x,
+            src_y, src_w, src_h, src_stride, transparent_color, flip_mirror, map);
     for (int y = 0; y < dst_h; ++y) {
         int fy = dst_y + y;
         int sy = whole.w > 0
@@ -7681,6 +7697,7 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
         DM2_SCENE_PLANE_CEILING = 1u << 1
     };
     if (!s || !s->framebuffer) return;
+    dm2_modern_tap_at(DM2_MODERN_PLANE, 0, 0);
     uint8_t *vp = s->framebuffer;
     int stride = s->fb_stride;
     const uint8_t *ceiling_pixels = NULL;
@@ -8417,6 +8434,7 @@ static void dm2_v1_render_walls_with_replay(DM2_V1_ViewportState *s,
 
     for (int i = 0; i < plan.panel_count; ++i) {
         const DM2_V1_WallPanelRender *panel = &plan.panels[i];
+        dm2_modern_tap_cell(DM2_MODERN_WALL, panel->skproject_cell);
         const uint8_t *wall_pixels = NULL;
         int wall_w = 0;
         int wall_h = 0;
@@ -8989,6 +9007,7 @@ static int dm2_v1_draw_indoor_live_missile_picst(
     s->active_asset_palette_ready = 1;
     {
     uint8_t lit[256];
+    dm2_modern_tap_at(DM2_MODERN_MISSILE, plan->y_distance, 0);
     dm2_v1_blit_scaled_material_bitmap_region_mapped(s, s->framebuffer,
         s->fb_stride, plan->destination.x, plan->destination.y,
         plan->destination.w, plan->destination.h, pixels, 0, 0,
@@ -9085,7 +9104,7 @@ static int dm2_v1_draw_shop_coin_row(
  * and is applied only when a source-owned material plan is bound.
  */
 
-static int dm2_v1_wall_ornament_source_pass(int view_square)
+static int dm2_v1_wall_ornament_cell(int view_square)
 {
     static const int outer_cells[DM2_V1_OUTER_WALL_ORNAMENT_COUNT] = {
         9, 10, 14, 14, 15, 15, 8, 4, 5, 7, 12, 13
@@ -9094,6 +9113,12 @@ static int dm2_v1_wall_ornament_source_pass(int view_square)
         ? dm2_v1_viewport_skproject_cell_for_square(view_square)
         : (view_square < DM2_V1_WALL_ORNAMENT_RENDER_MAX
             ? outer_cells[view_square - DM2_SQ_COUNT] : -1);
+    return cell;
+}
+
+static int dm2_v1_wall_ornament_source_pass(int view_square)
+{
+    const int cell = dm2_v1_wall_ornament_cell(view_square);
     return cell == 0 ? 20 :
         dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell);
 }
@@ -9166,6 +9191,8 @@ static void dm2_v1_render_wall_ornaments_with_replay(
             sq->wall_ornate_gfx_index == 0u) {
             continue;
         }
+        dm2_modern_tap_cell(DM2_MODERN_ORNAMENT,
+                            dm2_v1_wall_ornament_cell(i));
 
         /* SKWIN/SkWinCore.cpp::DRAW_WALL_ORNATE dispatches alcove type 2 to
          * _32cb_0f82_SHOP_GLASS instead of drawing the generic ornament. Its
@@ -9251,6 +9278,9 @@ static void dm2_v1_render_wall_ornaments_with_replay(
             }
         }
 
+        if (ornament && ornament->alcove_items_required)
+            dm2_modern_tap_alcove(dm2_v1_wall_ornament_cell(i),
+                                  sq->wall_ornate_gfx_index);
         gdat_index = dm2_v1_viewport_wall_gfx_map_chip_graphic_index(
             sq->wall_ornate_gfx_index);
         /* The runtime plan identifies both the source WALL_GFX material and
@@ -9473,6 +9503,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                 !ornament->alcove_items_complete)
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+            dm2_modern_tap_cell(DM2_MODERN_ITEM, dm2_v1_wall_ornament_cell(i));
             for (uint32_t j = 0; j < ornament->alcove_item_count; ++j) {
                 /* DM2_DRAW_ITEM passes color key 10 to QUERY_TEMP_PICST. */
                 if (!dm2_v1_draw_source_image(s, &ornament->alcove_items[j],
@@ -10052,6 +10083,7 @@ static void dm2_v1_render_doors_with_stair_capture(
         int destroyed_mask_drawn_asset = 0;
         int frame_drawn_asset = 0;
         int button_drawn_asset = 0;
+        dm2_modern_tap_cell(DM2_MODERN_DOOR, door->skproject_cell);
         const int player_tile_frames_first = door->source_pass == 20;
         const int center_frames_first = door->source_pass >= 0 &&
             (door->view_square == DM2_SQ_D0C || door->view_square == DM2_SQ_D1C ||
@@ -10097,6 +10129,7 @@ static void dm2_v1_render_doors_with_stair_capture(
             memcpy(s->active_asset_palette16, c->palette16, sizeof(s->active_asset_palette16));
             s->active_asset_palette_hash = c->palette_hash;
             s->active_asset_palette_ready = 1;
+            dm2_modern_tap_cell(DM2_MODERN_DOOR_FRAME, door->skproject_cell);
             dm2_v1_blit_door_capture_mapped(s, vp, stride, c->rect_x, c->rect_y,
                 c->rect_width, c->rect_height, c->pixels, c->source_x, c->source_y,
                 c->source_width, c->source_height, c->width, (int)s->gdat_scene_colorkey,
@@ -10104,6 +10137,7 @@ static void dm2_v1_render_doors_with_stair_capture(
                 door->source_pass < 0 ? 20 : door->source_pass,
                 c->direct_scene_palette && c->lit_palette256_hash
                     ? c->lit_palette256 : NULL);
+            dm2_modern_tap_cell(DM2_MODERN_DOOR, door->skproject_cell);
             ++door_asset_count;
             frame_drawn_asset = 1;
             materials[i][DM2_DOOR_MATERIAL_FRAME].consumed = 1;
@@ -10526,6 +10560,7 @@ static void dm2_v1_render_doors_with_stair_capture(
                                                           door_h,
                                                           door_stride,
                                                           &blit)) {
+                    dm2_modern_tap_cell(DM2_MODERN_DOOR_FRAME, door->skproject_cell);
                     dm2_v1_blit_door_capture(
                         s, vp,
                         stride,
@@ -10541,6 +10576,7 @@ static void dm2_v1_render_doors_with_stair_capture(
                         blit.src_stride,
                         blit.transparent_color, 0,
                         &s->gdat_material_palette_door_frame_consumed_count, replay, door->source_pass < 0 ? 20 : door->source_pass);
+                    dm2_modern_tap_cell(DM2_MODERN_DOOR, door->skproject_cell);
                     ++door_asset_count;
                     s->last_door_frame_asset_blit_valid = 1;
                     s->last_door_frame_asset_blit = blit;
@@ -10622,6 +10658,7 @@ static void dm2_v1_render_doors_with_stair_capture(
                        sizeof(s->active_asset_palette16));
                 s->active_asset_palette_hash = command->palette_hash;
                 s->active_asset_palette_ready = 1;
+                dm2_modern_tap_cell(DM2_MODERN_DOOR_FRAME, door->skproject_cell);
                 dm2_v1_blit_door_capture_mapped(
                     s, vp, stride, command->rect_x, command->rect_y,
                     command->rect_width, command->rect_height,
@@ -10633,6 +10670,7 @@ static void dm2_v1_render_doors_with_stair_capture(
                     door->source_pass < 0 ? 20 : door->source_pass,
                     command->direct_temp_palette && command->lit_palette256_hash
                         ? command->lit_palette256 : NULL);
+                dm2_modern_tap_cell(DM2_MODERN_DOOR, door->skproject_cell);
                 ++s->gdat_door_overlay_material_plan_consumed_count;
                 ++door_asset_count;
             }
@@ -10914,6 +10952,7 @@ static int dm2_v1_render_creature_row(DM2_V1_ViewportState *s,
     int stride = s->fb_stride;
     int drawn_asset = 0;
 
+        dm2_modern_tap_map(s, DM2_MODERN_CREATURE, c->map_x, c->map_y);
         s->last_creature_render_valid = 1;
         s->last_creature_render = *c;
         s->last_creature_draw_order = i;
@@ -11215,6 +11254,7 @@ static void dm2_v1_render_item_row(DM2_V1_ViewportState *s,
          it->map_x == s->g1_scene_item_material_map_x &&
          it->map_y == s->g1_scene_item_material_map_y);
 
+        dm2_modern_tap_map(s, DM2_MODERN_ITEM, it->map_x, it->map_y);
         if (it->source_picture_state == 2u) return;
         s->last_item_render_valid = 1;
         s->last_item_asset_blit_valid = 0;
@@ -11513,6 +11553,7 @@ static int dm2_v1_render_floor_picture(DM2_V1_ViewportState *s, int cell)
     memcpy(saved_palette, s->active_asset_palette16, sizeof(saved_palette));
     saved_hash = s->active_asset_palette_hash;
     saved_ready = s->active_asset_palette_ready;
+    dm2_modern_tap_cell(DM2_MODERN_FLOOR, cell);
     drawn |= dm2_v1_draw_source_image(s, &picture->behind, -1);
     for (int i = 0; i < picture->beyond_count; ++i)
         drawn |= dm2_v1_draw_source_image(s, &picture->beyond[i], -1);
@@ -11793,6 +11834,7 @@ void dm2_v1_render_creature_possession_items(DM2_V1_ViewportState *s)
         const DM2_V1_ItemRender *it = &plan.items[i];
         int drawn_asset = 0;
 
+        dm2_modern_tap_map(s, DM2_MODERN_ITEM, it->map_x, it->map_y);
         s->last_item_render_valid = 1;
         s->last_item_asset_blit_valid = 0;
         s->last_item_source_kind = 2;
@@ -11980,6 +12022,7 @@ void dm2_v1_render_projectiles(DM2_V1_ViewportState *s)
         const DM2_V1_ProjectileRender *p = &plan.projectiles[i];
         int drawn_asset = 0;
 
+        dm2_modern_tap_at(DM2_MODERN_MISSILE, p->depth, 0);
         s->last_projectile_render_valid = 1;
         s->last_projectile_asset_blit_valid = 0;
         s->last_projectile_draw_order = i;
@@ -15794,6 +15837,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
      *
      * Source: SKULL.ASM T560 (dungeon), SKULL.ASM T600 (outdoor) */
 
+    dm2_modern_tap_begin(s);
     if (s->is_outdoor) {
         typedef struct {
             const uint8_t *pixels;
@@ -15848,6 +15892,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
         DM2_V1_OutdoorSceneMaterial ground_material = { 0 };
         int sky_asset;
         int ground_asset;
+        dm2_modern_tap_at(DM2_MODERN_PLANE, 0, 0);
         /* T600 resolves each GRAPHICSSET IMG3 with its own local palette;
          * source-required outdoor frames must not borrow an interface palette. */
         if (s->source_materials_required) {
@@ -16169,6 +16214,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
          * (skguidrw.cpp:6446): everything outside that is behind the walls. */
         dm2_v1_render_floor_ceiling(s);
         s->environment_picture_draw_count = 0;
+        dm2_modern_tap_at(DM2_MODERN_ENVIRONMENT, 0, 0);
         for (int i = 0; i < s->environment_picture_count; ++i)
             s->environment_picture_draw_count += dm2_v1_draw_source_image(
                 s, &s->environment_pictures[i], -1);
@@ -16317,10 +16363,12 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
     /* The leader-hand item and all interface material are screen-owned.
      * They must not be written into gfxsys.bitmapptr before RECT_7 presents
      * the separate dungeon surface. */
+    dm2_modern_tap_at(DM2_MODERN_OTHER, 0, 0);
     if (s->render_dungeon_backbuffer_only) {
         /* Weather is a dungeon pass on both indoor and outdoor maps. */
         dm2_v1_render_weather_overlay(s);
         dm2_v1_render_source_rain(s);
+        dm2_modern_tap_end(s);
         s->dirty = 0;
         return;
     }
