@@ -2372,7 +2372,7 @@ static void test_process_wall_click_local_rotation_value(void) {
         F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
         CHECK(results.count == 1 && results.results[0].sensorIndex == 0,
               "C004 twice: one key opens one lock");
-        data[1] = make_sensor(2, 0, DM1_EFFECT_SET, 1, 0, 0, 0, 0, 1, 1, 0);
+        data[1] = make_sensor(2, 0, DM1_EFFECT_SET, 0, 0, 0, 0, 0, 1, 1, 0);
         F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
         CHECK(results.count == 1, "C004 then C002: the hand is empty by then");
         /* C013 takes one object, so the next C013 sees a full hand; with
