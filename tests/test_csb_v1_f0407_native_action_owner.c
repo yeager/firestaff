@@ -286,8 +286,90 @@ static void check_weapons(void)
           "the Vorpal Blade is halved against material creatures");
 }
 
+static unsigned source_random(uint32_t *seed)
+{
+    *seed = *seed * 0xbb40e62du + 11u; /* BASE.C F0027/F0028 */
+    return (*seed >> 8) & 0xffffu;
+}
+
+static void check_invoke(void)
+{
+    static const int subtypes[] = {
+        PROJECTILE_SUBTYPE_POISON_BOLT, PROJECTILE_SUBTYPE_POISON_CLOUD,
+        PROJECTILE_SUBTYPE_HARM_NON_MATERIAL, PROJECTILE_SUBTYPE_FIREBALL,
+        PROJECTILE_SUBTYPE_FIREBALL, PROJECTILE_SUBTYPE_FIREBALL
+    };
+    unsigned seen = 0;
+    for (int n = 0; n < 60; ++n) {
+        uint32_t seed = (uint32_t)n * 7919u + 1u, m11;
+        unsigned roll;
+        setup(CSB_V1_VARIANT_AMIGA35_EN, THING_TYPE_WEAPON, 5u << 10, GHOST,
+              500u << 13);
+        raw[MAP + 3 * 7 + 2] = 0x20;
+        boot->runtime.csbwin_random_seed = seed;
+        m11 = view->world.masterRng.seed;
+        (void)source_random(&seed); /* F0407 stamina, M005_RANDOM(2) */
+        (void)source_random(&seed); /* energy, M003_RANDOM(128) */
+        roll = source_random(&seed) % 6u;
+        check(M11_GameView_TriggerNonMeleeActionByIndex(view, 0, 27) == 1 &&
+              boot->runtime.projectiles.count == 1 &&
+              boot->runtime.projectiles.entries[0].projectileSubtype ==
+                  subtypes[roll],
+              "INVOKE picks its spell from G0349");
+        check(view->world.masterRng.seed == m11,
+              "INVOKE leaves M11's own stream alone");
+        seen |= 1u << roll;
+        teardown();
+    }
+    check(seen == 63u, "INVOKE reaches all six rolls");
+}
+
+static void check_closed_door(void)
+{
+    uint32_t after[2];
+    for (int breakable = 0; breakable < 2; ++breakable) {
+        CSB_V1_RuntimeMeleeActionResult result = {0};
+        setup(CSB_V1_VARIANT_ST21_EN, THING_TYPE_WEAPON, DIAMOND_EDGE, GHOST,
+              3000);
+        raw[MAP + 3 * 7 + 2] = 0x94; /* closed door */
+        put(raw + FIRST_THINGS, THING_TYPE_DOOR << 10);
+        dungeon->thing_data_bases[THING_TYPE_DOOR] = GROUP;
+        dungeon->thing_type_counts[THING_TYPE_DOOR] = 1;
+        dungeon->thing_type_counts[THING_TYPE_GROUP] = 0;
+        put(raw + GROUP + 2, breakable ? 0x0100u : 0u);
+        (void)csb_v1_runtime_perform_melee_action(&boot->runtime, 0, 13,
+                                                  &result);
+        check(result.hit_door, "the attack reaches the closed door");
+        check(breakable || !result.door_destroyed,
+              "an indestructible door stays closed");
+        after[breakable] = boot->runtime.csbwin_random_seed;
+        check(after[breakable] != 12345u, "F0312 draws for every closed door");
+        teardown();
+    }
+    check(after[0] == after[1], "F0312 draws before the door is tested");
+}
+
+static void check_endgame(void)
+{
+    setup(CSB_V1_VARIANT_ST21_EN, THING_TYPE_WEAPON, WAND, GHOST, 0);
+    boot->runtime.victory = 1;
+    boot->runtime.endgame_delay_vblanks = 2;
+    (void)M11_GameView_AdvanceIdleTick(view);
+    (void)M11_GameView_AdvanceIdleTick(view);
+    check(!view->gameWon, "the ending waits for the sensor's VBlanks");
+    (void)M11_GameView_AdvanceIdleTick(view);
+    check(view->gameWon, "the end-game sensor wins the game in the view");
+    check(M11_GameView_HandleInput(view, M12_MENU_INPUT_BACK) ==
+              M11_GAME_INPUT_RETURN_TO_MENU,
+          "the back key leaves the Atari ending");
+    teardown();
+}
+
 int main(void)
 {
+    check_invoke();
+    check_closed_door();
+    check_endgame();
     check_freeze_life();
     check_charges_and_mana();
     check_frighten();

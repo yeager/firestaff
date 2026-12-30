@@ -301,6 +301,17 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
         return 16u;
     }
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        !gameView->gameWon && gameView->csbBootProfile &&
+        ((const CSB_V1_BootProfile *)gameView->csbBootProfile)
+            ->runtime.victory) {
+        /* F0022 counts VBlanks before the ending opens. The Towns display
+         * runs at 60 Hz, the PAL releases at 50 Hz. */
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+        return profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+               profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 17u : 20u;
+    }
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         gameView->gameWon && !gameView->csbAmigaEndaFinished &&
         !gameView->csbAmigaEndaRejected && gameView->csbBootProfile) {
         const CSB_V1_BootProfile *profile =

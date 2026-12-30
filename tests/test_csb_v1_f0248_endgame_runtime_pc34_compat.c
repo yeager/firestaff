@@ -62,7 +62,8 @@ static int test_receipt_consumer(void)
     return 1;
 }
 
-static int test_runtime_consumer(void)
+static int test_runtime_consumer(CSB_V1_VariantId variant,
+                                 uint32_t expected_delay)
 {
     unsigned char raw[128];
     CSB_V1_DungeonData dungeon;
@@ -71,6 +72,7 @@ static int test_runtime_consumer(void)
 
     make_c018_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = variant;
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.state = CSB_STATE_DUNGEON;
@@ -84,6 +86,7 @@ static int test_runtime_consumer(void)
     if (csb_v1_runtime_add_timeline_event(&profile, &event) < 0 ||
         csb_v1_runtime_tick_v1(&profile) != 1 || !profile.victory ||
         profile.state != CSB_STATE_VICTORY || profile.game_over ||
+        profile.endgame_delay_vblanks != expected_delay ||
         csb_v1_runtime_tick_v1(&profile) != 0) {
         fputs("FAIL: C018 runtime did not promote the endgame receipt\n", stderr);
         return 0;
@@ -93,7 +96,9 @@ static int test_runtime_consumer(void)
 
 int main(void)
 {
-    if (!test_receipt_consumer() || !test_runtime_consumer()) return 1;
+    if (!test_receipt_consumer() ||
+        !test_runtime_consumer(CSB_V1_VARIANT_ST21_EN, 180u) ||
+        !test_runtime_consumer(CSB_V1_VARIANT_ST20_EN, 0u)) return 1;
     puts("ok: F0248 C018 consumes F0731 through ENDGAME.C runtime receipt");
     return 0;
 }

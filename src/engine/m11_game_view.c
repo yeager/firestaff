@@ -11666,6 +11666,89 @@ static int m11_csb_present_atari_st_credits(
     return 1;
 }
 
+/* STARTEND F0443: capitals use the scroll glyphs 1..26. */
+static void m11_csb_atari_st_endgame_text(
+    const M11_FontState *font, uint8_t *pixels, int x, int y,
+    uint8_t color, const char *text)
+{
+    for (; *text; ++text, x += 6) {
+        unsigned char ch = (unsigned char)*text;
+        if (ch >= 'A' && ch <= 'Z') ch = (unsigned char)(ch - 64);
+        csb_v1_atari_hud_draw_char(pixels, 320, font->bitmap, x, y - 4, ch,
+                                color, 12u);
+    }
+}
+
+/* STARTEND F0444 after G0302 (S20E/S21E): each champion gets the C208
+ * mirror, a portrait, name, title and permanent skill ranks on dark gray.
+ * The source then loops forever; only F0436's palette fade is omitted. */
+static int m11_csb_present_atari_st_victory(
+    M11_GameViewState *state, unsigned char *framebuffer)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    const uint8_t *mirror = NULL;
+    int mirror_width = 0, mirror_height = 0;
+    uint8_t rgb6[256][3];
+    if (!profile->runtime.party_state_valid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_LEGACY ||
+        !m11_csb_csbwin_hud_source_resolver(state, 208u, &mirror,
+                                            &mirror_width, &mirror_height) ||
+        !mirror || mirror_width != 64 || mirror_height != 43 ||
+        !m11_csb_atari_st_initial_palette_rgb6(profile, rgb6) ||
+        !m11_csb_atari_st_set_palette(rgb6)) return 0;
+    memset(framebuffer, 12, 320u * 200u);
+    for (int i = 0; i < profile->runtime.party_state.ChampionCount &&
+                    i < CSB_V1_MAX_CHAMPIONS; ++i) {
+        const CSB_V1_Champion *champion =
+            &profile->runtime.party_state.Champions[i];
+        DM1_V1_EndgameRectPc34 box;
+        char name[sizeof(champion->Name) + 1u], title[sizeof(champion->Title) + 1u];
+        int x, y = i * 48 + 14;
+        /* C562 G0015 on S21E: (11,7)-(74,49). PC34 has a narrower box. */
+        for (int row = 0; row < 43; ++row)
+            for (int col = 0; col < 64; ++col) {
+                uint8_t color = mirror[row * 64 + col];
+                if (color != 10u)
+                    framebuffer[(7 + i * 48 + row) * 320 + 11 + col] = color;
+            }
+        (void)dm1_v1_endgame_champion_portrait_rect_pc34(i, &box);
+        for (int row = 0; row < 29; ++row)
+            for (int col = 0; col < 32; ++col) {
+                uint8_t pair = champion->Portrait[row * 16 + col / 2];
+                uint8_t color = (col & 1) ? (pair & 15u) : (pair >> 4);
+                if (color != 1u)
+                    framebuffer[(box.y + row) * 320 + box.x + col] = color;
+            }
+        (void)snprintf(name, sizeof(name), "%.*s",
+                       (int)sizeof(champion->Name), (const char *)champion->Name);
+        (void)snprintf(title, sizeof(title), "%.*s",
+                       (int)sizeof(champion->Title), (const char *)champion->Title);
+        m11_csb_atari_st_endgame_text(&state->originalFont, framebuffer,
+                                      87, y, 9u, name);
+        x = 87 + 6 * (int)strlen(name);
+        if (title[0] != ',' && title[0] != ';' && title[0] != '-') x += 6;
+        m11_csb_atari_st_endgame_text(&state->originalFont, framebuffer,
+                                      x, y++, 9u, title);
+        for (int skill = 0; skill < 4; ++skill) {
+            char line[40];
+            /* F0303 masks 0x4000/0x8000: ignore object modifiers and temporary experience. */
+            int level = csb_v1_runtime_get_champion_skill_level(
+                &profile->runtime, i, skill | 0xc000);
+            if (level <= 1) continue;
+            if (level > 16) level = 16;
+            if (!CSB_ChampionPanel_FormatGameF0351Skill(level, skill, line,
+                                                        sizeof(line))) return 0;
+            y += 8;
+            m11_csb_atari_st_endgame_text(&state->originalFont, framebuffer,
+                                          105, y, 13u, line);
+        }
+    }
+    return 1;
+}
+
 /* ReDMCSB ENTRANCE.C F0439/F0807 MEDIA748 builds the Atari wait page from
  * C004, the F0797/F0128 aperture, and C002/C003 in C430/C431. The Atari ST
  * ANIM.C path has no PC34 startup asset session, so retain that source route
@@ -31366,6 +31449,7 @@ static int m11_native_phase_rejected(M11_GameViewState* state,
 static int m11_end_source_input_phase(M11_GameViewState* state);
 static M11_GameInputResult m11_advance_native_f0446_pc34(
     M11_GameViewState* state, uint32_t elapsedMs);
+static M11_GameInputResult m11_csb_enter_endgame(M11_GameViewState *state);
 
 static int m11_dm1_native_scent_window_owned(const M11_GameViewState* state);
 static void m11_publish_current_party_scents(M11_GameViewState* state);
@@ -48996,6 +49080,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             }
             return M11_GAME_INPUT_REDRAW;
         }
+        if (((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.victory &&
+            !state->gameWon)
+            return m11_csb_enter_endgame(state);
         /* Usually EMIT_GAME_WON enters this route immediately. Retain this
          * state-derived guard for a restored/captured F31 runtime whose
          * source game-won flag became visible at the M11 boundary first. */
@@ -56732,6 +56819,17 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         return M11_GAME_INPUT_IGNORED;
     }
 
+    if (state->gameWon && input == M12_MENU_INPUT_BACK &&
+        state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile) {
+        /* S20E/S21E F0444 stays on the champion page until the machine is
+         * reset. Let the host's back key leave it. */
+        const CSB_V1_VariantId variant =
+            ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id;
+        if (variant == CSB_V1_VARIANT_ST20_EN ||
+            variant == CSB_V1_VARIANT_ST21_EN)
+            return M11_GAME_INPUT_RETURN_TO_MENU;
+    }
     /* ENDGAME.C F0444 I34E: after F0446, present the champion screen and
      * discard/wait for any keyboard or mouse input (lines 405-429). Only
      * then start C3 and show THE END for 300 ticks before C005 credits.
@@ -84537,6 +84635,27 @@ static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
     return 1;
 }
 
+/* TIMELINE.C F0248 C018: the native runtime has set G0302. Wait F0022's
+ * VBlanks, then open the ending that the selected release owns. */
+static M11_GameInputResult m11_csb_enter_endgame(M11_GameViewState *state)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+    if (profile->runtime.endgame_delay_vblanks > 0u) {
+        --profile->runtime.endgame_delay_vblanks;
+        return M11_GAME_INPUT_IGNORED;
+    }
+    m11_sync_csb_state_from_boot_profile(state, profile);
+    state->gameWon = 1;
+    state->gameWonTick = profile->runtime.game_time;
+    state->endgameRestartAllowed = 0;
+    m11_set_status(state, "ENDGAME", "VICTORY!");
+    if (m11_csb_is_amiga_profile(profile))
+        (void)m11_csb_activate_amiga_ending(state);
+    else
+        (void)m11_csb_activate_fmtowns_ending(state);
+    return M11_GAME_INPUT_REDRAW;
+}
+
 static M11_GameInputResult m11_advance_native_f0446_pc34(
     M11_GameViewState* state, uint32_t elapsedMs) {
     if (state->dm1Pc34F0446Phase != 1 && state->dm1Pc34F0446Phase != 2)
@@ -88163,8 +88282,20 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
              * M003_RANDOM(128)+100 before the M002_RANDOM(6) projectile
              * family switch.  Preserve that RNG order so INVOKE stays
              * deterministic against the source command stream. */
-            energyRoll = F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 128);
-            roll = F0732_COMBAT_RngRandom_Compat(&state->world.masterRng, 6);
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+                CSB_V1_BootProfile *profile =
+                    (CSB_V1_BootProfile *)state->csbBootProfile;
+                if (!profile || !profile->runtime.csbwin_random_seed_valid)
+                    return 0;
+                energyRoll =
+                    csb_v1_runtime_main_random_mask(&profile->runtime, 127);
+                roll = csb_v1_runtime_main_random_mod(&profile->runtime, 6);
+            } else {
+                energyRoll = F0732_COMBAT_RngRandom_Compat(
+                    &state->world.masterRng, 128);
+                roll = F0732_COMBAT_RngRandom_Compat(
+                    &state->world.masterRng, 6);
+            }
             switch (roll) {
                 case 0:
                     subtypeName = "POISON BOLT";
@@ -109546,6 +109677,15 @@ void M11_GameView_Draw(M11_GameViewState* state,
     if(m11_dm1_loss_owner(state)) {
         m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
         return;
+    }
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->gameWon && state->csbBootProfile && framebuffer &&
+        framebufferWidth == 320 && framebufferHeight == 200) {
+        const CSB_V1_VariantId variant =
+            ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id;
+        if ((variant == CSB_V1_VARIANT_ST20_EN ||
+             variant == CSB_V1_VARIANT_ST21_EN) &&
+            m11_csb_present_atari_st_victory(state, framebuffer)) return;
     }
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbGameFrozen && state->csbBootProfile && framebuffer &&

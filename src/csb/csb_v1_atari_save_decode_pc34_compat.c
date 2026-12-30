@@ -14,6 +14,7 @@ enum {
     CSB_CHARACTER_BYTES = 3328,
     CSB_COMPACT_CHARACTER_BYTES = 1408,
     CSB_CHARACTER_RECORD_BYTES = 800,
+    CSB_CHARACTER_PORTRAIT_OFFSET = 336,
     CSB_COMPACT_CHARACTER_RECORD_BYTES = 320,
     CSB_SOURCE_PORTRAIT_COUNT = 4,
     CSB_SOURCE_PORTRAIT_STRIDE_BYTES = 16,
@@ -619,6 +620,11 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         champion->MagicMapFighterSpellCount = source[282u];
         champion->MagicMapPriestSpellDirectionOrdinal = source[283u];
         champion->MagicMapPriestLocationWord = read_be16(source + 284u);
+        /* DEFS.H: the 800-byte S20/S21 CHAMPION ends in its own ST-planar
+         * Portrait[464]. */
+        if (info.character_record_bytes == CSB_CHARACTER_RECORD_BYTES)
+            csb_v1_amiga_portrait_from_st(
+                source + CSB_CHARACTER_PORTRAIT_OFFSET, champion->Portrait);
     }
     if (info.initial_word_magic == 0xdeadu) {
         const uint8_t *portraits = bytes + info.dungeon_offset -
@@ -885,6 +891,11 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
             csb_v1_atari_save_write_owned_champion(
                 characters + i * info.character_record_bytes,
                 &party->Champions[i]);
+            if (info.character_record_bytes == CSB_CHARACTER_RECORD_BYTES)
+                csb_v1_amiga_portrait_to_st(
+                    party->Champions[i].Portrait,
+                    characters + i * info.character_record_bytes +
+                        CSB_CHARACTER_PORTRAIT_OFFSET);
         }
         write_be16(characters + 4u * info.character_record_bytes + 4u,
                    (uint16_t)party->ShieldDefense);

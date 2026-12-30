@@ -405,6 +405,38 @@ int main(void)
     if (!check_shield_roundtrip(bytes, size, &info, &party)) {
         csb_v1_dungeon_free(&dungeon); free(bytes); return 1;
     }
+    {
+        /* DEFS.H CHAMPION.Portrait is the last 464 bytes of the 800-byte
+         * record. It must load, and a changed one must survive a save. */
+        CSB_V1_PartyState restored;
+        uint8_t *patched = (uint8_t *)malloc(size);
+        size_t i, painted = 0u;
+        int ok = patched != NULL;
+        for (i = 0u; i < 464u; ++i)
+            painted += party.Champions[0].Portrait[i] != 0u;
+        memset(&patch, 0, sizeof(patch));
+        patch.game_time = info.game_time;
+        patch.random_seed = info.random_seed;
+        patch.leader_hand_thing = info.leader_hand_thing;
+        patch.party_x = info.party_x;
+        patch.party_y = info.party_y;
+        patch.party_direction = info.party_direction;
+        patch.party_map_index = info.party_map_index;
+        party.Champions[0].Portrait[200] ^= 0x35u;
+        ok = ok && painted > 200u &&
+            csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
+                bytes, size, &patch, &party, patched, size, NULL) ==
+                CSB_V1_ATARI_SAVE_OK &&
+            csb_v1_atari_save_decode_party_pc34_compat(
+                patched, size, &restored, NULL) == CSB_V1_ATARI_SAVE_OK &&
+            memcmp(restored.Champions[0].Portrait,
+                   party.Champions[0].Portrait, 464u) == 0;
+        free(patched);
+        if (!ok) {
+            fputs("FAIL: Atari champion portrait load and save\n", stderr);
+            csb_v1_dungeon_free(&dungeon); free(bytes); return 1;
+        }
+    }
     csb_v1_dungeon_free(&dungeon);
     free(bytes);
     puts("PASS: original Atari CSB MINI.DAT decrypts to its source dungeon");

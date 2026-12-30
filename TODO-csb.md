@@ -6,13 +6,13 @@ coverage is in `csb_v1_f0407_native_action_owner`. On 2026-12-30 a one-off
 probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
 `MINI.DAT` dungeons; see `DONE-csb.md`.
 
-Smaller deviations found by reading the code and still open:
+## CSB endings and party death
 
-- ST 2.0 launcher projectiles should keep their energy (BUG0_21). The
-  runtime uses the ST 2.1 sensor value for every edition.
-- The ST 2.1 end-game sensor delay (CHANGE8_02) is computed and dropped.
-- Invoke draws its energy and spell from M11's stream instead of G0349.
-- A melee attack on an indestructible closed door skips the F0312 draw.
+- Atari ST: F0436's palette fade before and after the F0444 champion page is
+  not drawn. Compare the page with an original or emulator capture.
+- Atari ST in Modern mode: check that the champion page is shown.
+- The death of the whole party has no F0444 presentation in CSB. See the
+  mirror recruit entry below.
 
 ## CSB real-media tests that fail on main
 

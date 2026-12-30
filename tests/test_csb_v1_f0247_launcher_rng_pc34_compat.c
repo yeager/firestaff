@@ -127,6 +127,15 @@ static void test_c008_consumes_one_bit_only_after_cell_match(void)
               profile.projectiles.entries[0].stepEnergy == 9 &&
               profile.projectiles.entries[0].attack == 100,
           "C008 decodes kinetic/step from high12 Multiple and ignores low4 reserved bits");
+
+    make_fixture(&profile, &dungeon, raw, before);
+    profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+    CHECK(queue_wall_event(&profile, 0) &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.projectiles.count == 1 &&
+              profile.projectiles.entries[0].kineticEnergy == 7 &&
+              profile.projectiles.entries[0].stepEnergy == 0,
+          "ST 2.0 launcher projectiles never lose energy (BUG0_21)");
 }
 
 int main(void)

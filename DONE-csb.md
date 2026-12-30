@@ -1,3 +1,26 @@
+## CSB endings, Atari portraits and four smaller deviations
+
+The C018 end-game sensor set the runtime's victory flag, but M11 never read
+it: the game froze at the end of CSB on every edition. M11 now opens
+ENDING.ANM on FM Towns and ENDA.DAT on Amiga, and draws the F0444 champion
+page on Atari ST (mirror box from the original C562, scroll font, permanent
+skill ranks). The sensor's delay is honoured except on ST 2.0, which has none
+(CHANGE8_02). It is 0 in the original dungeon.
+
+Champion portraits in Atari ST saves were never read or written, so they were
+black after loading. DEFS.H CHAMPION.Portrait is the last 464 bytes of the
+800-byte record.
+
+- ST 2.0 launcher projectiles keep their energy (TIMELINE.C F0247, BUG0_21).
+- INVOKE draws its energy and spell from G0349 after the F0407 stamina draw.
+- F0312 now draws for every closed door that is attacked, as an argument of
+  F0232, also when the door cannot break.
+
+Checked by firing the sensor in the original `MINI.DAT` dungeons of FM Towns
+(English and Japanese), Amiga and Atari ST 2.1. The sensor was triggered by an
+injected event, not by playing to the end. ST 2.0 has synthetic coverage only.
+`csb_v1_f0407_native_action_owner` covers INVOKE, the door and the ending.
+
 ## CSB FM Towns saves after New Game, and saved portraits
 
 A party recruited after New Game could not be saved. Firestaff kept its own

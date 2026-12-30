@@ -27178,10 +27178,9 @@ static int csb_v1_runtime_try_closed_door_melee(
         }
 
         door_word = csb_v1_runtime_read_u16(record + 2);
-        if ((door_word & 0x0100u) == 0u) {
-            return 1;
-        }
         door_type = (int)(door_word & 0x0001u);
+        /* F0312 is an argument of F0232, so its random draw precedes the
+         * MeleeDestructible test, also for doors that cannot break. */
         attack = csb_v1_runtime_f0312_action_hand_strength(
             profile,
             champion_index,
@@ -27194,7 +27193,8 @@ static int csb_v1_runtime_try_closed_door_melee(
          * record's MeleeDestructible bit, compares attack with the active
          * map door-set defense, and schedules C02 at GameTime+2 while the
          * closed square remains unchanged in the action tick. */
-        if (attack >= csb_v1_runtime_door_defense_pc34(
+        if ((door_word & 0x0100u) != 0u &&
+            attack >= csb_v1_runtime_door_defense_pc34(
                 dungeon,
                 profile->current_level,
                 door_type) &&
@@ -32292,6 +32292,10 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                         &endgame_receipt)) {
                     profile->victory = endgame_receipt.game_won;
                     profile->state = CSB_STATE_VICTORY;
+                    /* CHANGE8_02: S20E has no delay before F0444. */
+                    profile->endgame_delay_vblanks =
+                        profile->variant_id == CSB_V1_VARIANT_ST20_EN
+                            ? 0u : (uint32_t)endgame_receipt.delay_ticks;
                 }
             } else if ((csb_v1_runtime_wall_sensor_matches_dispatch(
                            record, (uint16_t)thing, sensor_type,
@@ -32460,7 +32464,12 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                         input.kineticEnergy = launch->kineticEnergy;
                         input.attack = launch->attack;
                         input.launcherStrength = launch->attack;
-                        input.stepEnergy = launch->stepEnergy;
+                        /* TIMELINE.C F0247: S20E passes 0 to F0212 and
+                         * ignores the sensor value (BUG0_21). S21E and the
+                         * later releases use it (CHANGE8_01). */
+                        input.stepEnergy =
+                            profile->variant_id == CSB_V1_VARIANT_ST20_EN
+                                ? 0 : launch->stepEnergy;
                         input.currentTick = (int)profile->game_time;
                         input.poisonAttack = (!is_square_object_launcher &&
                                               !is_new_object_launcher &&
@@ -33134,6 +33143,7 @@ void csb_v1_runtime_init(CSB_V1_RuntimeProfile *profile, const char *data_dir)
     profile->load_bonus_dungeon = 0;
     profile->paused    = 0;
     profile->victory   = 0;
+    profile->endgame_delay_vblanks = 0u;
     profile->game_over = 0;
 
     profile->game_ticks    = 0;

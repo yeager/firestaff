@@ -638,6 +638,8 @@ typedef struct {
     int                     load_bonus_dungeon; /* ReDMCSB G1147_B_LoadBonusDungeon */
     int                     paused;
     int                     victory;
+    /* F0022 VBlanks left before the C018 ending opens (CHANGE8_02). */
+    uint32_t                endgame_delay_vblanks;
     int                     game_over;
 
     /* ── Map indices (boot/profile handoff) ───── */
