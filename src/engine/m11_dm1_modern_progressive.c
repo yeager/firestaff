@@ -2638,7 +2638,7 @@ static int progressive_single_near_item(const M11_GameViewState *view)
     return progressive_bare_item_floor(view,&r,3);
 }
 
-/* Bind only reviewed non-weapon floor meshes. The final source writer page
+/* Bind only reviewed floor meshes. The final source writer page
  * protects overlapping creatures, other items and unrepresented objects. */
 static int progressive_bind_items(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
@@ -2723,8 +2723,11 @@ static int progressive_bind_items(const M11_GameViewState *view,
         if(oituOnly && !d0 && (!item.floorItemLane || item.sourceZone!=2500 ||
            THING_GET_TYPE(item.sourceThing)!=THING_TYPE_ARMOUR ||
            (item.graphicsId!=580 && item.graphicsId!=551)))continue;
-        /* Weapons deliberately retain their original presentation. */
-        if(THING_GET_TYPE(item.sourceThing)==THING_TYPE_WEAPON ||
+        /* Weapons under the party's own square keep their source graphics.
+         * Only the reviewed near items below have a verified D0C fit. */
+        if((THING_GET_TYPE(item.sourceThing)==THING_TYPE_WEAPON &&
+            (item.sourceZone!=2500 || (item.sourceMapX==view->world.party.mapX &&
+                                       item.sourceMapY==view->world.party.mapY))) ||
            !dm1_modern_item_identity(things,item.sourceThing,item.graphicsId,
                                      &type,&subtype) ||
            !dm1_modern_floor_item_import_checked(type,subtype))continue;
@@ -2802,7 +2805,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
         /* Keep the original writer when a floor-only item falls outside
          * its verified views or the receipt fails the fit checks. */
         if(!primitive.sourceItemMesh&&
-           ((type==THING_TYPE_JUNK&&(dm1_modern_floor_find_icon(subtype)>=0||
+           (type==THING_TYPE_WEAPON||
+            (type==THING_TYPE_JUNK&&(dm1_modern_floor_find_icon(subtype)>=0||
                                       (subtype>=39u&&subtype<=41u)||subtype==44u||subtype==46u||subtype==47u||subtype==50u||subtype==51u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||

@@ -5,8 +5,8 @@ import returned by the native object catalog, including
 floor-only models, display variants and the masked G272 wall ring.
 Measurements include the revised G570 Screamer Slice, G569 Worm Round
 and G565 Dragon Steak. A model here is a mesh plus its material and
-corner data. There are **85
-imports using 64 rest-mesh buffers**. Shared geometry does not necessarily
+corner data. There are **109
+imports using 88 rest-mesh buffers**. Shared geometry does not necessarily
 mean shared appearance. For example, the three gems share one floor cut and
 a separate [inventory cut](modern-object-visual-review.md#gem-display-revision) with three finishes. The `geometry_owner` field identifies the first catalog
 entry sharing the same native rest buffer. A display role records catalog
@@ -15,14 +15,14 @@ availability. It does not claim that every inventory slot uses a 3D model.
 ## Coverage and exclusions
 
 The [PC34 object mapping](../../src/dm1/dm1_v1_object_aspects_pc34.inc)
-uses ReDMCSB G0237 and G0209. Of 180 source identities, 134 have at least
+uses ReDMCSB G0237 and G0209. Of 180 source identities, 177 have at least
 one mesh. A single import can serve many identities. The probe resolves
-220 item roles plus the wall fixture. The following **46 source identities
+263 item roles plus the wall fixture. The following **three source identities
 have no catalog mesh** and do not receive model scores.
 
 | Thing type | Covered | Unmodeled subtypes |
 | --- | ---: | --- |
-| 5 Weapon | 0/46 | 0–45 |
+| 5 Weapon | 43/46 | 2 Torch, 22 Morning Star, 40 Conduit |
 | 6 Armour | 58/58 | None |
 | 7 Scroll | 1/1 | None |
 | 8 Potion | 21/21 | None |
@@ -65,6 +65,16 @@ the lower right. The controlled 4× backpack mask matched 1,019 of
 1,321 union samples (77.1%). The toes spread wider than the original.
 The test picks up Thing 0x28b5 from a status hand and returns it
 after checking the F0702 pointer and shadow. G572 keeps its floor fit.
+
+The 43 floor weapons reuse the CSB V2.2 weapon geometry, whose source
+graphics match the PC34 set. The [weapon import](../../src/engine/dm1_modern_weapons.c)
+fits each model to its G510–G581 graphic, smooths its edges and adds grain
+and wear to the vertex colours. Inventory and hand icons stay original. The
+Torch, Morning Star and Conduit differ between the two games and keep their
+original floor graphics, as do weapons on the party's own square. Checks
+place each identity on PC34 map 0 at two distances. The Wand has no visible
+row at either, so its visual criteria stay open. Mirrored weapons, piles
+of several weapons and OpenGL output were not reviewed.
 
 The G number is the object's primary floor graphic. It does not substitute
 for the individual inventory icon, flipped view or alcove pose. The
@@ -119,7 +129,8 @@ vertices move.
 Detail, reference fidelity and photorealism receive no automatic points.
 The [reviewed observations](modern-object-visual-review.md) cover three
 isolated projections for the initial 76 imports and a native D1C view for
-the four additional floor imports. Three new gem display imports also have
+the four additional floor imports. The [weapon review](modern-object-visual-review.md#floor-weapons) uses native
+floor views at two distances. Three new gem display imports also have
 matched host and PC34 icon comparisons. The
 [review file](modern-object-visual-review.json) maps object IDs to those
 criterion names and their reviewed score and evidence. A missing review

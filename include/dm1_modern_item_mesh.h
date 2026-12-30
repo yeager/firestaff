@@ -16,6 +16,9 @@ const DM1ModernItemImport *dm1_modern_rabbit_foot_import(void);
 const DM1ModernItemImport *dm1_modern_floor_gem(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_bezel_gem(void);
 const DM1ModernItemImport *dm1_modern_gem_icon(unsigned subtype);
+/* Floor weapons keep their inventory and hand icons indexed. */
+unsigned dm1_modern_weapon_graphic(unsigned subtype);
+const DM1ModernItemImport *dm1_modern_floor_weapon_import(unsigned subtype);
 #define DM1_MODERN_GEM_ICON_RISE 5.473296f
 #define DM1_MODERN_GEM_ICON_DIAMETER 10.289758f
 #define DM1_MODERN_RABBIT_FOOT_DIAMETER 13.343163f
@@ -166,6 +169,9 @@ static inline int dm1_modern_item_glass(unsigned type,unsigned subtype,unsigned 
 struct Dm1ModernPrimitive;
 struct M11_Dm1FloorItemHostPresentationReceipt;
 const DM1ModernItemImport *dm1_modern_item_pose(const struct Dm1ModernPrimitive *p);
+/* Returns 0 when the C2500 receipt does not match the reviewed graphic. */
+int dm1_modern_fit_floor_weapon(struct Dm1ModernPrimitive *p,unsigned graphic,
+    int zone,int width,int height,int mirrored);
 int dm1_modern_leg_plate_icon(unsigned subtype);
 void dm1_modern_fit_floor_leg_plate(struct Dm1ModernPrimitive *p);
 int dm1_modern_fit_floor_greaves(struct Dm1ModernPrimitive *p);

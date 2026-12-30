@@ -95,6 +95,7 @@ void dm1_modern_fit_floor_leg_plate(Dm1ModernPrimitive *p)
 
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype)
 {
+    if(type==THING_TYPE_WEAPON)return dm1_modern_floor_weapon_import(subtype);
     if(type==THING_TYPE_ARMOUR&&dm1_modern_floor_mail_icon(subtype)>=0)
         return dm1_modern_floor_mail_import(subtype);
     if(type==THING_TYPE_ARMOUR&&dm1_modern_blue_garment_icon(subtype)>=0)

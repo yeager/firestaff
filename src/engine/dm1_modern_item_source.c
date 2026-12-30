@@ -275,6 +275,11 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
+    if(type==THING_TYPE_WEAPON){
+        p->sourceItemMesh=(uint8_t)dm1_modern_fit_floor_weapon(p,(unsigned)item->graphicsId,
+            item->sourceZone,item->assetWidth,item->assetHeight,item->sourceMirrored);
+        return;
+    }
     /* DUNVIEW.C G0209:1481-1482,1487 and F0115:4922-4933. */
     if(type==THING_TYPE_JUNK&&((subtype>=39u&&subtype<=41u)||subtype==44u)){
         int moon=subtype==39u,mirror=subtype==44u;

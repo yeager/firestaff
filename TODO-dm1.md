@@ -322,7 +322,7 @@ the foreground averages 18 after burnout against 13 in PC34. Review
 the remaining brightness difference across more maps and moving lights.
 [Sidestepping the first Mummy](docs/dm1/modern_general_static_ownership.md#sidestepping-the-first-mummy)
 covers both turns and a melee hit beside G542. Check other approach
-directions and near stair edges. G542 still uses the original weapon pixels.
+directions and near stair edges.
 [Closing the grate](docs/dm1/modern_general_static_ownership.md#closing-the-grate-on-the-first-mummy)
 covers one centred Mummy in D1C. Check multi-member groups, side doors,
 other door states and more C15 effects. The separate D0C pattern pass
@@ -8564,8 +8564,10 @@ overlap and occlusion. Rounded source-derived volumes remain approximations.
 
 The chest, selected flasks, food, gems, coins, scroll, waterskin, compass,
 rope, magical box and jewel amulets have source-bound models. Modern inventory
-renders supported non-weapon identities. Extend coverage to remaining PC34
-type/subtype identities and verify live overlaps with walls and creatures.
+renders supported non-weapon identities. Floor weapons have models except the
+Torch, Morning Star and Conduit, which need their own. Give the weapons textured
+photorealistic surfaces and check mirrored weapons, piles and OpenGL. Verify
+live overlaps with walls and creatures.
 Champion status-hand slots now support verified inventory models.
 Other held-item presentation and full inventory coverage remain open.
 

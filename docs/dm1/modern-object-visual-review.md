@@ -1,8 +1,9 @@
 # DM1 object visual review
 
-The [85 visual assessments](modern-object-visual-review.json) cover the
+The [108 visual assessments](modern-object-visual-review.json) cover the
 initial 76 imports at `00e82bd1cd6`, four floor imports at `9a84c4c09ba`,
-three gem display variants, Foot Plate and the blue magical box displays. The item report combines these judgments
+three gem display variants, Foot Plate and the blue magical box displays,
+and 23 floor weapons. The item report combines these judgments
 with its separate technical checks. Each assessment covers the first
 registered type and subtype for the named mesh and pose. Shared meshes
 can serve several source identities.
@@ -142,6 +143,18 @@ scale and light response. Scores of 2–3 indicate obvious stylization
 and 4–5 partial material or structural plausibility. Full credit requires
 credible response under different lights. The diagnostic previews
 cannot establish that result or serve as game screenshots.
+
+## Floor weapons
+
+Claude Opus 5.6 adapted the CSB weapon models and compared them with the
+PC34 graphics in the native CPU view. Each weapon was placed on the floor of
+map 0 at two distances and cropped at 4× beside the original viewport.
+Overlap figures compare the fitted model outline with the opaque pixels of
+the native graphic at its own size. The best matches are the long, simple
+shapes. The Firestaff, Bow and Slayer are lowest because the original
+breaks up thin parts. Surfaces are vertex coloured, so grain and wear look
+soft up close and do not reach the photorealistic target. One light setup
+was used.
 
 ## Foot Plate display
 

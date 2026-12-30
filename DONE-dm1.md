@@ -1,3 +1,9 @@
+## Modern floor weapon models
+
+43 of the 46 DM1 weapons use [fitted CSB models](src/engine/dm1_modern_weapons.c)
+on the floor in Modern mode. The [object review](docs/dm1/modern-object-visual-review.md#floor-weapons)
+records the source comparison and the remaining gap to photorealism.
+
 ## Modern model quality audit
 
 The [quality report](docs/dm1/modern-model-quality.md) scores all 27

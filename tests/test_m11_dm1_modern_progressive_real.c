@@ -4369,8 +4369,8 @@ static int torch_approach(M11_GameViewState *s,uint8_t *indexed)
 }
 
 /* Let the first Mummy leave the grate. Chani sidesteps and turns
- * toward the weapon at (6,0). Both routes retain the original G542
- * pixels while the Mummy turns and attacks. No changes to the game. */
+ * toward the Club at (6,0). Both routes show the G542 mesh inside its
+ * own writer mask while the Mummy turns and attacks. No changes to the game. */
 static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
 {
     static uint8_t owner[224*136],actor[224*136],item[224*136];
@@ -4422,7 +4422,7 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
            (presentSuccess!=before+1 || observedMummyFacing!=(profile?0:west?1:3) ||
             observedMummyAttack!=(tick==499) || observedPreviousPoses!=(tick>480)))return 0;
 #endif
-        unsigned visible=0,cloth=0,weaponPixels=0,floorRed=0;
+        unsigned visible=0,cloth=0,weaponPixels=0,weaponMesh=0,floorRed=0;
         for(int k=0;k<224*136;k++){
             int u=k%224,v=k/224;
             if((owner[k]!=0)+(actor[k]!=0)+(item[k]!=0)!=1)return 0;
@@ -4437,7 +4437,7 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
             weaponPixels+=item[k]!=0;
             for(int y=0;y<4;y++)for(int x=0;x<4;x++){
                 const uint8_t *p=canvas+(((v+33)*4+y)*1280+u*4+x)*4;
-                if(item[k] && memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3))return 0;
+                weaponMesh+=item[k] && memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3);
                 /* D4L left an uncovered triangle. D6C darkened G78. */
                 if(tread && p[2]>p[0]+4)return 0;
                 if(panel)floorRed+=p[0];
@@ -4445,7 +4445,7 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
         }
         if(visible!=(profile?1635u:tick==499?2076u:1880u) || cloth<1000 ||
            weaponPixels!=(tick==499?(west?164u:278u):west?163u:profile?240u:275u) ||
-           (west && profile && floorRed<80u*4*7*16))return 0;
+           weaponMesh<12*weaponPixels || (west && profile && floorRed<80u*4*7*16))return 0;
         printf("PC34 sidestep west=%d tick=%u G%d cloth=%u weapon=%u floor=%u\n",
                west,tick,r.graphicsId,cloth,weaponPixels,floorRed/(4*7*16));
     }
@@ -9091,6 +9091,73 @@ static int gem_floor_check(M11_GameViewState *s,const char *archive,
     return 1;
 }
 
+/* DUNVIEW.C F0115 at C2500. Lay each weapon on the same verified floor
+ * square in turn. The mesh must cover the opaque source pixels that are
+ * not black, and stay close to the image. Black is mostly cast shadow. */
+static int weapon_floor_check(M11_GameViewState *s,const char *archive,
+                              uint8_t *indexed,uint8_t *rgba)
+{
+    static const int views[2][3]={{24,3,2},{24,5,0}};
+    static uint8_t bare[1280*800*4],sprite[224*136*4];
+    for(int v=0;v<2;v++){
+        if(!creature_approach(s,archive,indexed,2,views[v][0],views[v][1],views[v][2]))return 0;
+        struct DungeonThings_Compat *t=s->world.things;
+        unsigned short *first=t->squareFirstThings;
+        int at=-1;
+        for(int i=0;i<t->squareFirstThingCount&&at<0;i++)if(first[i]==0xa8b5)at=i;
+        if(at<0||t->weaponCount<1)return 0;
+        uint8_t *raw=t->rawThingData[THING_TYPE_WEAPON],saved[2]={raw[0],raw[1]};
+        struct DungeonWeapon_Compat weapon=t->weapons[0];
+        uint8_t type=raw[2];
+        first[at]=THING_ENDOFLIST;
+        M11_GameView_Draw(s,indexed,320,200);
+        uint64_t creatures=0,items=0;
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,bare,1280*800*4,&creatures,&items))return 0;
+        first[at]=(unsigned short)((0xa8b5&0xc000)|(THING_TYPE_WEAPON<<10));
+        t->weapons[0].next=THING_ENDOFLIST;raw[0]=0xfe;raw[1]=0xff;
+        unsigned models=0,low=100;
+        for(int n=0;n<46;n++){
+            /* One horizontal row of the wands falls between the scaled rows. */
+            if(n==35||n==36)continue;
+            t->weapons[0].type=(unsigned char)n;raw[2]=(uint8_t)((type&0x80)|n);
+            M11_GameView_Draw(s,indexed,320,200);
+            creatures=items=0;
+            M11_Dm1FloorItemHostPresentationReceipt r;
+            unsigned w,h;
+            if(M11_GameView_GetDm1FloorItemDrawCount()!=1||
+               !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h)||
+               r.graphicsId!=(int)dm1_modern_weapon_graphic((unsigned)n)||
+               !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
+               creatures)return 0;
+            if(n==2||n==22||n==40){if(items)return 0;continue;}
+            if(items!=1)return 0;
+            models++;
+            unsigned colored=0,covered=0,ink=0;
+            for(unsigned k=0;k<w*h;k++)
+                ink+=sprite[4*k+3]&&(sprite[4*k]|sprite[4*k+1]|sprite[4*k+2]);
+            /* The Flamitt has only black left at this size. */
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                const uint8_t *c=sprite+4*(y*w+x);
+                if(!c[3]||(ink&&!(c[0]|c[1]|c[2])))continue;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    size_t p=4u*((size_t)((r.destinationY+y)*4+j)*1280+(r.destinationX+x)*4+i);
+                    int change=0;
+                    for(int k=0;k<3;k++)change+=abs(rgba[p+k]-bare[p+k]);
+                    colored++;covered+=change>4;
+                }
+            }
+            if(!colored)return 0;
+            unsigned part=100*covered/colored;
+            if(part<low)low=part;
+            if(part<30){printf("PC34 weapon %d view %d covers %u%%\n",n,v,part);return 0;}
+        }
+        t->weapons[0]=weapon;raw[0]=saved[0];raw[1]=saved[1];raw[2]=type;
+        first[at]=0xa8b5;
+        printf("PC34 floor weapon view %d models=%u lowest cover=%u%%\n",v,models,low);
+    }
+    return 1;
+}
+
 /* F0291 status boxes 0..7 are distinct from the inventory hand slots.
  * Hold the same real apple in either hand opposite a weapon or floor-only key. */
 static int status_hand_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
@@ -11671,8 +11738,8 @@ int main(void)
         }
     }
     if(!fixed_room_light(0))goto done;
-    /* The three weapons retain their indexed artwork. G561, drawn
-     * third, is a floor key partially covered by the final weapon. */
+    /* The Arrow and Dagger have meshes. The Torch keeps its indexed
+     * artwork. G561, drawn third, is a key partly covered by the Torch. */
     view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
     view.world.party.mapX=7;view.world.party.mapY=5;view.world.party.direction=1;
     M11_GameView_Draw(&view,indexed,320,200);
@@ -11680,7 +11747,7 @@ int main(void)
         static const int graphics[]={515,516,561,534};
         static uint8_t sprite[224*136*4];
         uint64_t creatures=0,items=UINT64_MAX;
-        unsigned seen[4]={0},changed=0;
+        unsigned seen[4]={0},changed=0,weapon=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=presentSuccess;
 #endif
@@ -11722,20 +11789,22 @@ int main(void)
             for(int j=0;j<4;j++)for(int i=0;i<4;i++){
                 const uint8_t *pixel=rgba+(((y+33)*4+j)*M11_DM1_PROGRESSIVE_WIDTH+x*4+i)*4;
                 if(!memcmp(pixel,palette[expected_source(indexed,owner,x,y,i/2,j/2)],3))continue;
-                if(writer!=3)goto done;
-                changed++;
+                if(writer==4)goto done;
+                if(writer==3)changed++;else weapon++;
             }
         }
-        printf("PC34 weapons G515=%u G516=%u G534=%u protected, G561=%u changed=%u\n",
-               seen[0],seen[1],seen[3],seen[2],changed);
-        if(seen[0]!=33 || seen[1]!=38 || seen[2]!=5 || seen[3]!=165 || !changed)goto done;
+        printf("PC34 weapons G515=%u G516=%u mesh=%u G534=%u protected, G561=%u changed=%u\n",
+               seen[0],seen[1],weapon,seen[3],seen[2],changed);
+        if(seen[0]!=33 || seen[1]!=38 || seen[2]!=5 || seen[3]!=165 || !changed ||
+           weapon<12*(seen[0]+seen[1]))goto done;
     }
     M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;
     view.presentationMode=M12_PRESENTATION_V22_MODERN;
     if(!status_hand_check(&view,indexed,rgba)||
        !shared_floor_check(&view,archive,indexed,rgba)||
-       !gem_floor_check(&view,archive,indexed,rgba))goto done;
+       !gem_floor_check(&view,archive,indexed,rgba)||
+       !weapon_floor_check(&view,archive,indexed,rgba))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register_materials(NULL,NULL);
     dm1_modern_backend_register_present(NULL,NULL);

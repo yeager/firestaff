@@ -855,7 +855,7 @@ and projected writer order matched the baseline at 41f3282d1d8.
 The largest mean absolute RGB difference between CPU and OpenGL was
 1.78 levels. The east CPU frames also matched the baseline output
 byte for byte. This verifies native host input and rendering with
-the installed PC34 media. G542 remains an indexed weapon and this
+the installed PC34 media. G542 was an indexed weapon at the time and this
 route does not cover a party on a nearer stair.
 
 ### Closing the grate on the first Mummy

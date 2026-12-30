@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In DM1 Modern, weapons lying on the floor are now 3D models with wood grain, worn metal and rough stone. The Torch, Morning Star and Conduit keep their original graphics for now.
+
 - The Ambient Sound setting now plays your own looping WAV files in every presentation except Original. Put `underground.wav`, `combat.wav` (DM1 only) or `quiet.wav` (while resting in DM1, CSB or DM2) in `~/.firestaff/ambient`. It is off by default, and Firestaff includes no ambient audio.
 
 - UI SCALE 150 and 200 now also enlarge Firestaff's own in-game text, such as the F10 panel, timer and return dialogs, notices, FPS counter and achievement messages. Original mode and the original games' own text are unchanged.
