@@ -1,9 +1,9 @@
 # DM1 object visual review
 
-The [108 visual assessments](modern-object-visual-review.json) cover the
+The [111 visual assessments](modern-object-visual-review.json) cover the
 initial 76 imports at `00e82bd1cd6`, four floor imports at `9a84c4c09ba`,
 three gem display variants, Foot Plate and the blue magical box displays,
-and 23 floor weapons. The item report combines these judgments
+and 26 floor weapons. The item report combines these judgments
 with its separate technical checks. Each assessment covers the first
 registered type and subtype for the named mesh and pose. Shared meshes
 can serve several source identities.
@@ -155,6 +155,10 @@ shapes. The Firestaff, Bow and Slayer are lowest because the original
 breaks up thin parts. Surfaces are vertex coloured, so grain and wear look
 soft up close and do not reach the photorealistic target. One light setup
 was used.
+
+The Torch, Morning Star and Conduit are reduced Tripo models with shading
+baked from their textures. They read as real materials at game size and
+score highest for photorealism.
 
 ## Foot Plate display
 

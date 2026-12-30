@@ -36,6 +36,42 @@
     "geometry_owner": "object-05-00-floor"
   },
   {
+    "id": "object-05-02-floor",
+    "name": "Torch",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G534 for Thing bindings 5/2 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 13,
+        "evidence": "Wrapped cloth layers, a knotted haft and a cut end."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G534. The brown haft and dark wrapped head follow the source. The head is thicker. The fitted outline overlaps the native graphic by 75% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 9,
+        "evidence": "Baked colour, roughness and relief read as real wood and cloth at game size. Fine texture is lost close up and only one light setup was reviewed."
+      }
+    },
+    "geometry_owner": "object-05-02-floor"
+  },
+  {
     "id": "object-05-03-floor",
     "name": "Flamitt",
     "kind": "object",
@@ -322,6 +358,42 @@
       }
     },
     "geometry_owner": "object-05-20-floor"
+  },
+  {
+    "id": "object-05-22-floor",
+    "name": "Morning Star",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G532 for Thing bindings 5/22 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Separate chain links, cap, ball and spikes. The spikes end in small knobs."
+      },
+      "reference": {
+        "score": 9,
+        "evidence": "PC34 G532. The brown handle, dark chain and spiked black ball follow the source. The chain hangs in one curve where the source has an S. The fitted outline overlaps the native graphic by 51% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 9,
+        "evidence": "Baked colour, roughness and relief read as real iron and wood at game size. Fine texture is lost close up and only one light setup was reviewed."
+      }
+    },
+    "geometry_owner": "object-05-22-floor"
   },
   {
     "id": "object-05-23-floor",
@@ -718,6 +790,42 @@
       }
     },
     "geometry_owner": "object-05-35-floor"
+  },
+  {
+    "id": "object-05-40-floor",
+    "name": "The Conduit",
+    "kind": "object",
+    "criteria": {
+      "geometry": {
+        "score": 12,
+        "evidence": "5000 indexed triangles span all three axes. 0 unused vertices, 0 zero-area faces, 0 invalid corner normals. Visible completeness untested."
+      },
+      "materials": {
+        "score": 9,
+        "evidence": "RGB within 0–1, roughness and metallic within 0–1. Color varies, finish varies. Lighting response untested."
+      },
+      "motion": {
+        "score": 8,
+        "evidence": "1/1 pose lookups matched. 1/1 static transforms unchanged by creature gait and attack at four headings. Live placement untested."
+      },
+      "source": {
+        "score": 8,
+        "evidence": "PC34 G0237/G0209 matches G550 for Thing bindings 5/40 floor. Authoring inputs were not rebuilt."
+      },
+      "detail": {
+        "score": 14,
+        "evidence": "Twisted strands, collars, mount and gem are separate forms."
+      },
+      "reference": {
+        "score": 11,
+        "evidence": "PC34 G550. The twisted grey shaft, gold mount and blue gem follow the source. The gold is darker. The fitted outline overlaps the native graphic by 66% (intersection over union)."
+      },
+      "photorealism": {
+        "score": 9,
+        "evidence": "Baked colour, roughness and relief read as real steel and gold at game size. Fine texture is lost close up and only one light setup was reviewed. The gem has painted highlights."
+      }
+    },
+    "geometry_owner": "object-05-40-floor"
   },
   {
     "id": "object-05-41-floor",

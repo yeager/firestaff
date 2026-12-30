@@ -492,3 +492,30 @@ at 192×192 and fits each to the source icon's non-C12 bounds. Output
 slots span 64×64 at 4× and 192×192 at 12×. The 4× and 6× paths take
 four samples per output pixel. Larger scales use one cached sample.
 The source slot coordinates and mouse targets stay unchanged.
+
+## Textured floor weapons
+
+`tools/import_dm1_weapon_glb.py` turns a textured weapon GLB into a floor
+mesh. It needs numpy, scipy, Pillow and fast-simplification.
+
+```sh
+python3 tools/import_dm1_weapon_glb.py torch-plain.glb 534 src/engine/dm1_modern_weapon_g534.inc
+```
+
+The tool reduces the model to 5,000 triangles. It then averages nearby
+samples of the detailed surface into each vertex: base colour, roughness,
+metalness and the normal with the normal map applied. Its table fits each
+model to the native G5xx rectangle, so the output holds native pixels. The
+side view of the source faces up on the floor.
+
+| Graphic | Weapon | Source triangles | Plain GLB SHA256 | Outline overlap |
+| --- | --- | ---: | --- | ---: |
+| G532 | Morning Star | 92,732 | `8b520cf0e07770b37977faf528ba0aa189b8a632c7d33133112c4a7eecbd373e` | 51% |
+| G534 | Torch | 30,016 | `165d91d8a57504b8cf4f4a61ce99406e4b19af18c1ab7d9800e2b8c532a7b393` | 75% |
+| G550 | Conduit | 50,774 | `7f9813f4d0cb7ebe3d71333eccb5087b4781c2ff252487355ee609462e30e1f2` | 66% |
+
+Tripo made the models with HD v3.5 from rendered reference pictures. No
+original graphics were uploaded. Claude rendered the references,
+and Claude Opus 5.6 fitted and reviewed the models. The Morning Star chain hangs in one
+curve where the original has an S, its spikes have small knobs, and the
+Conduit gem carries painted highlights.

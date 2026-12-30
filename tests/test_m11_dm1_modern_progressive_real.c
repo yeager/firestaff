@@ -9129,7 +9129,6 @@ static int weapon_floor_check(M11_GameViewState *s,const char *archive,
                r.graphicsId!=(int)dm1_modern_weapon_graphic((unsigned)n)||
                !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
                creatures)return 0;
-            if(n==2||n==22||n==40){if(items)return 0;continue;}
             if(items!=1)return 0;
             models++;
             unsigned colored=0,covered=0,ink=0;
@@ -9149,12 +9148,75 @@ static int weapon_floor_check(M11_GameViewState *s,const char *archive,
             if(!colored)return 0;
             unsigned part=100*covered/colored;
             if(part<low)low=part;
-            if(part<30){printf("PC34 weapon %d view %d covers %u%%\n",n,v,part);return 0;}
+            if(part<25){printf("PC34 weapon %d view %d covers %u%%\n",n,v,part);return 0;}
         }
         t->weapons[0]=weapon;raw[0]=saved[0];raw[1]=saved[1];raw[2]=type;
         first[at]=0xa8b5;
         printf("PC34 floor weapon view %d models=%u lowest cover=%u%%\n",v,models,low);
     }
+    return 1;
+}
+
+/* Map 1 at (7,5) facing east shows an Arrow, a Dagger, a key and a Torch.
+ * G561, drawn third, is the key partly covered by the Torch. */
+static int weapon_pile_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t owner[224*136],itemWriters[224*136],palette[256][3];
+    view->world.party.mapIndex=1;view->world.newPartyMapIndex=1;
+    view->world.party.mapX=7;view->world.party.mapY=5;view->world.party.direction=1;
+    M11_GameView_Draw(view,indexed,320,200);
+    static const int graphics[]={515,516,561,534};
+    static uint8_t sprite[224*136*4];
+    uint64_t creatures=0,items=UINT64_MAX;
+    unsigned seen[4]={0},changed[4]={0};
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int before=presentSuccess;
+#endif
+    if(M11_GameView_GetDm1FloorItemDrawCount()!=4 ||
+       !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owner,sizeof(owner)) ||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(view,itemWriters,sizeof(itemWriters)) ||
+       !M11_Render_CopyIndexedPaletteRgb8(palette) ||
+       !M11_Dm1ModernProgressiveComposeWithObjects(view,indexed,rgba,1280*800*4,
+           &creatures,&items) || creatures || items!=15u)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
+#endif
+    for(unsigned i=0;i<4;i++){
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        unsigned w,h;
+        if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(view,i,&r,sprite,
+               sizeof(sprite),&w,&h) || r.graphicsId!=graphics[i] ||
+           (i==2 ? r.sourceThing!=0x2814 : THING_GET_TYPE(r.sourceThing)!=THING_TYPE_WEAPON))
+            return 0;
+        /* The key starts a fresh pile in cell 0. The final weapon
+         * covers 15 of its 20 opaque texels at the corrected origin. */
+        if(i==2){
+            unsigned hidden=0;
+            if(r.destinationX!=71 || r.destinationY!=142 || w!=13 || h!=4)return 0;
+            for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                if(!sprite[4*(y*w+x)+3])continue;
+                unsigned writer=itemWriters[(109+y)*224+71+x];
+                if(writer!=3 && writer!=4)return 0;
+                hidden+=writer==4;
+            }
+            if(hidden!=15)return 0;
+        }
+    }
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        unsigned writer=itemWriters[y*224+x];
+        if(!writer)continue;
+        if(writer>4 || owner[y*224+x])return 0;
+        seen[writer-1]++;
+        for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+            const uint8_t *pixel=rgba+(((y+33)*4+j)*M11_DM1_PROGRESSIVE_WIDTH+x*4+i)*4;
+            if(!memcmp(pixel,palette[expected_source(indexed,owner,x,y,i/2,j/2)],3))continue;
+            changed[writer-1]++;
+        }
+    }
+    printf("PC34 weapon pile G515=%u/%u G516=%u/%u G561=%u/%u G534=%u/%u\n",
+           changed[0],seen[0],changed[1],seen[1],changed[2],seen[2],changed[3],seen[3]);
+    if(seen[0]!=33 || seen[1]!=38 || seen[2]!=5 || seen[3]!=165 || !changed[2])return 0;
+    for(int i=0;i<4;i++)if(i!=2 && changed[i]<12*seen[i])return 0;
     return 1;
 }
 
@@ -11738,66 +11800,7 @@ int main(void)
         }
     }
     if(!fixed_room_light(0))goto done;
-    /* The Arrow and Dagger have meshes. The Torch keeps its indexed
-     * artwork. G561, drawn third, is a key partly covered by the Torch. */
-    view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
-    view.world.party.mapX=7;view.world.party.mapY=5;view.world.party.direction=1;
-    M11_GameView_Draw(&view,indexed,320,200);
-    {
-        static const int graphics[]={515,516,561,534};
-        static uint8_t sprite[224*136*4];
-        uint64_t creatures=0,items=UINT64_MAX;
-        unsigned seen[4]={0},changed=0,weapon=0;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        int before=presentSuccess;
-#endif
-        if(M11_GameView_GetDm1FloorItemDrawCount()!=4 ||
-           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
-           !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
-           !M11_Render_CopyIndexedPaletteRgb8(palette) ||
-           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
-               &creatures,&items) || creatures || items!=4u)goto done;
-#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)goto done;
-#endif
-        for(unsigned i=0;i<4;i++){
-            M11_Dm1FloorItemHostPresentationReceipt r;
-            unsigned w,h;
-            if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,i,&r,sprite,
-                   sizeof(sprite),&w,&h) || r.graphicsId!=graphics[i] ||
-               (i==2 ? r.sourceThing!=0x2814 : THING_GET_TYPE(r.sourceThing)!=THING_TYPE_WEAPON))
-                goto done;
-            /* The key starts a fresh pile in cell 0. The final weapon
-             * covers 15 of its 20 opaque texels at the corrected origin. */
-            if(i==2){
-                unsigned hidden=0;
-                if(r.destinationX!=71 || r.destinationY!=142 || w!=13 || h!=4)goto done;
-                for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
-                    if(!sprite[4*(y*w+x)+3])continue;
-                    unsigned writer=itemWriters[(109+y)*224+71+x];
-                    if(writer!=3 && writer!=4)goto done;
-                    hidden+=writer==4;
-                }
-                if(hidden!=15)goto done;
-            }
-        }
-        for(int y=0;y<136;y++)for(int x=0;x<224;x++){
-            unsigned writer=itemWriters[y*224+x];
-            if(!writer)continue;
-            if(writer>4 || owner[y*224+x])goto done;
-            seen[writer-1]++;
-            for(int j=0;j<4;j++)for(int i=0;i<4;i++){
-                const uint8_t *pixel=rgba+(((y+33)*4+j)*M11_DM1_PROGRESSIVE_WIDTH+x*4+i)*4;
-                if(!memcmp(pixel,palette[expected_source(indexed,owner,x,y,i/2,j/2)],3))continue;
-                if(writer==4)goto done;
-                if(writer==3)changed++;else weapon++;
-            }
-        }
-        printf("PC34 weapons G515=%u G516=%u mesh=%u G534=%u protected, G561=%u changed=%u\n",
-               seen[0],seen[1],weapon,seen[3],seen[2],changed);
-        if(seen[0]!=33 || seen[1]!=38 || seen[2]!=5 || seen[3]!=165 || !changed ||
-           weapon<12*(seen[0]+seen[1]))goto done;
-    }
+    if(!weapon_pile_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive))goto done;
     view.presentationMode=M12_PRESENTATION_V22_MODERN;

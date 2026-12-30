@@ -8564,9 +8564,8 @@ overlap and occlusion. Rounded source-derived volumes remain approximations.
 
 The chest, selected flasks, food, gems, coins, scroll, waterskin, compass,
 rope, magical box and jewel amulets have source-bound models. Modern inventory
-renders supported non-weapon identities. Floor weapons have models except the
-Torch, Morning Star and Conduit, which need their own. Give the weapons textured
-photorealistic surfaces and check mirrored weapons, piles and OpenGL. Verify
+renders supported non-weapon identities. Floor weapons have models. Replace
+the 24 fitted CSB weapon cuts with textured Tripo models and check mirrored weapons, piles and OpenGL. Verify
 live overlaps with walls and creatures.
 Champion status-hand slots now support verified inventory models.
 Other held-item presentation and full inventory coverage remain open.

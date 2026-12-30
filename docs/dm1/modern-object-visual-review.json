@@ -1510,5 +1510,47 @@
       "score": 3,
       "evidence": "Flat enamel, flights or flames look plastic."
     }
+  },
+  "object-05-02-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Wrapped cloth layers, a knotted haft and a cut end."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G534. The brown haft and dark wrapped head follow the source. The head is thicker. The fitted outline overlaps the native graphic by 75% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Baked colour, roughness and relief read as real wood and cloth at game size. Fine texture is lost close up and only one light setup was reviewed."
+    }
+  },
+  "object-05-22-floor": {
+    "detail": {
+      "score": 14,
+      "evidence": "Separate chain links, cap, ball and spikes. The spikes end in small knobs."
+    },
+    "reference": {
+      "score": 9,
+      "evidence": "PC34 G532. The brown handle, dark chain and spiked black ball follow the source. The chain hangs in one curve where the source has an S. The fitted outline overlaps the native graphic by 51% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Baked colour, roughness and relief read as real iron and wood at game size. Fine texture is lost close up and only one light setup was reviewed."
+    }
+  },
+  "object-05-40-floor": {
+    "detail": {
+      "score": 14,
+      "evidence": "Twisted strands, collars, mount and gem are separate forms."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G550. The twisted grey shaft, gold mount and blue gem follow the source. The gold is darker. The fitted outline overlaps the native graphic by 66% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 9,
+      "evidence": "Baked colour, roughness and relief read as real steel and gold at game size. Fine texture is lost close up and only one light setup was reviewed. The gem has painted highlights."
+    }
   }
 }

@@ -18,6 +18,7 @@ VISUAL_LIMITS = {"detail": 20, "reference": 15, "photorealism": 15}
 # A display model can have a different inventory icon from its floor aspect.
 MANIFEST = """\
 5 0 floor 537 Eye of Time
+5 2 floor 534 Torch
 5 3 floor 536 Flamitt
 5 4 floor 510 Staff
 5 5 floor 511 Sword
@@ -26,6 +27,7 @@ MANIFEST = """\
 5 16 floor 541 Vorpal Blade
 5 18 floor 512 Axe
 5 20 floor 520 Mace
+5 22 floor 532 Morning Star
 5 23 floor 542 Club
 5 24 floor 543 Stone Club
 5 25 floor 513 Bow
@@ -37,6 +39,7 @@ MANIFEST = """\
 5 32 floor 548 Throwing Star
 5 33 floor 549 Stick
 5 35 floor 530 Wand
+5 40 floor 550 The Conduit
 5 41 floor 531 Dragon Spit
 5 42 floor 529 Sceptre of Lyf
 5 43 floor 564 Horn of Fear
@@ -193,10 +196,10 @@ def build(lines):
             if row["asset"] in assets:
                 raise ValueError("Duplicate import")
             assets[row["asset"]] = row
-    expected_missing = {(5, 2), (5, 22), (5, 40)}  # Torch, Morning Star, Conduit
+    expected_missing = set()
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
-    if (missing != expected_missing or len(covered) != 177 or missing & covered or
-            len(by_binding) != 264 or len({a["geometry"] for a in assets.values()}) != 88):
+    if (missing != expected_missing or len(covered) != 180 or missing & covered or
+            len(by_binding) != 267 or len({a["geometry"] for a in assets.values()}) != 91):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

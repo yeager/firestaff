@@ -12,6 +12,9 @@
 
 enum { MAX_CORNERS=6300, FINE_CORNERS=12600, STRIPS=8, TEXTURE_W=128, TEXTURE_H=64 };
 
+/* Full metal turns black where the scene has nothing to reflect. */
+#define SCAN_METAL 0.55f
+
 /* The yellow collar of the Firestaff ends here, in CSB model units. */
 #define FLAME_X 4.5f
 
@@ -83,7 +86,32 @@ static const WeaponFit weapon_fits[]={
         1.010f,0.950f,36.289f,8.367f,0.025f,KEEP},
 };
 #undef KEEP
-enum { WEAPONS=sizeof(weapon_fits)/sizeof(weapon_fits[0]) };
+enum { FITTED=sizeof(weapon_fits)/sizeof(weapon_fits[0]) };
+
+/* Tripo models reduced and shaded by tools/import_dm1_weapon_glb.py.
+ * Positions are 1/256 native pixels, already fitted to the graphic. Colour
+ * holds the square root of the linear value. */
+typedef struct {
+    int16_t position[3];
+    int8_t normal[3];
+    uint8_t color[3],roughness,metallic;
+} WeaponVertex;
+#include "dm1_modern_weapon_g532.inc"
+#include "dm1_modern_weapon_g534.inc"
+#include "dm1_modern_weapon_g550.inc"
+typedef struct {
+    unsigned graphic,width,height;
+    const WeaponVertex *vertices;
+    const uint16_t *indices;
+    unsigned vertexCount,indexCount;
+} WeaponScan;
+#define SCAN(g,w,h) {g,w,h,G##g##_vertices,G##g##_indices, \
+    sizeof(G##g##_vertices)/sizeof(G##g##_vertices[0]),sizeof(G##g##_indices)/sizeof(G##g##_indices[0])}
+static const WeaponScan weapon_scans[]={
+    SCAN(532,77,16),SCAN(534,61,7),SCAN(550,64,14)
+};
+#undef SCAN
+enum { SCANNED=sizeof(weapon_scans)/sizeof(weapon_scans[0]),WEAPONS=FITTED+SCANNED };
 
 typedef struct {
     DM1ModernCreatureMesh *mesh;
@@ -92,13 +120,13 @@ typedef struct {
     unsigned char tried;
 } WeaponModel;
 
-/* The Morningstar (22), Torch (2) and Conduit (40) look different in the
- * two games. They keep their source graphics until DM1 has its own models. */
+/* Models follow the fitted CSB cuts, then the scans. The Morning Star (22),
+ * Torch (2) and Conduit (40) look different in the two games. */
 static int weapon_index(unsigned subtype)
 {
     unsigned graphic=dm1_modern_weapon_graphic(subtype);
     for(unsigned i=0;graphic&&i<WEAPONS;i++)
-        if(weapon_fits[i].graphic==graphic)return (int)i;
+        if((i<FITTED?weapon_fits[i].graphic:weapon_scans[i-FITTED].graphic)==graphic)return (int)i;
     return -1;
 }
 
@@ -430,6 +458,51 @@ done:
     return ok;
 }
 
+static int unpack_scan(const WeaponScan *scan,WeaponModel *out)
+{
+    static const DM1ModernCreatureMaterial finish={{1,1,1},0.6f,0,{0}};
+    DM1ModernCreatureMesh *mesh=calloc(1,sizeof(*mesh));
+    DM1ModernCreatureSurface *surfaces=calloc(scan->vertexCount,sizeof(*surfaces));
+    float radius=0,rise=0;
+    if(!mesh||!surfaces||scan->vertexCount>DM1_MODERN_CREATURE_MAX_VERTICES||
+       scan->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)goto fail;
+    for(unsigned i=0;i<scan->vertexCount;i++)
+        rise=fmaxf(rise,scan->vertices[i].position[1]/256.0f);
+    if(!(rise>0.1f))goto fail;
+    for(unsigned i=0;i<scan->vertexCount;i++){
+        const WeaponVertex *v=scan->vertices+i;
+        float x=v->position[0]/256.0f,y=v->position[1]/256.0f,z=v->position[2]/256.0f;
+        /* Heights are stored in units of 1.8 for the full rise. */
+        float n[3]={v->normal[0],v->normal[1]*rise/1.8f,v->normal[2]};
+        float length=sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
+        if(!(length>0)){n[1]=length=1;}
+        radius=fmaxf(radius,hypotf(x,z));
+        DM1ModernCreatureSurface *s=surfaces+i;
+        s->roughness=fmaxf(0.20f,v->roughness/255.0f);
+        s->metallic=SCAN_METAL*v->metallic/255.0f;
+        for(int c=0;c<3;c++){
+            float shade=v->color[c]/255.0f;
+            s->baseColor[c]=fminf(0.90f,fmaxf(0.010f,shade*shade));
+            s->normal[c]=n[c]/length;
+        }
+        mesh->vertices[i]=(DM1ModernCreatureVertex){x,y*1.8f/rise,z,
+            s->normal[0],s->normal[1],s->normal[2],0,0,s->roughness,0};
+    }
+    memcpy(mesh->indices,scan->indices,scan->indexCount*sizeof(*scan->indices));
+    mesh->vertexCount=scan->vertexCount;
+    mesh->indexCount=scan->indexCount;
+    /* A separate corner table selects the baked surface normals. */
+    out->asset=(DM1ModernItemImport){mesh,&finish,surfaces,scan->indices,1,scan->vertexCount};
+    if(!dm1_modern_item_import_valid(&out->asset))goto fail;
+    out->mesh=mesh;
+    out->diameter=2.0f*radius;
+    out->rise=rise;
+    return 1;
+fail:
+    free(mesh);free(surfaces);
+    return 0;
+}
+
 /* The render thread owns the catalog. Each model is built once and kept. */
 static const WeaponModel *weapon_model(unsigned subtype)
 {
@@ -439,7 +512,7 @@ static const WeaponModel *weapon_model(unsigned subtype)
     WeaponModel *model=models+i;
     if(!model->tried){
         model->tried=1;
-        (void)build_weapon(weapon_fits+i,model);
+        (void)(i<FITTED?build_weapon(weapon_fits+i,model):unpack_scan(weapon_scans+i-FITTED,model));
     }
     return model->mesh?model:NULL;
 }
@@ -458,9 +531,11 @@ int dm1_modern_fit_floor_weapon(Dm1ModernPrimitive *p,unsigned graphic,
 {
     const WeaponModel *model=weapon_model(p->sourceItemSubtype);
     int i=weapon_index(p->sourceItemSubtype);
-    if(!model||zone!=2500||graphic!=weapon_fits[i].graphic||
-       width!=(int)weapon_fits[i].width||height!=(int)weapon_fits[i].height||
-       !(p->width>0))return 0;
+    if(!model||zone!=2500||!(p->width>0))return 0;
+    int scan=i-FITTED;
+    if(graphic!=(scan<0?weapon_fits[i].graphic:weapon_scans[scan].graphic)||
+       width!=(int)(scan<0?weapon_fits[i].width:weapon_scans[scan].width)||
+       height!=(int)(scan<0?weapon_fits[i].height:weapon_scans[scan].height))return 0;
     float pixel=p->width/(float)width;
     p->width=model->diameter*pixel;
     p->height=model->rise*pixel;

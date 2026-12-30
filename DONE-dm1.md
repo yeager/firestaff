@@ -1,7 +1,8 @@
 ## Modern floor weapon models
 
-43 of the 46 DM1 weapons use [fitted CSB models](src/engine/dm1_modern_weapons.c)
-on the floor in Modern mode. The [object review](docs/dm1/modern-object-visual-review.md#floor-weapons)
+All 46 DM1 weapons have [floor models](src/engine/dm1_modern_weapons.c) in
+Modern mode. 43 are fitted CSB cuts. The Torch, Morning Star and Conduit
+are [baked Tripo models](docs/dm1/tripo-item-import.md#textured-floor-weapons). The [object review](docs/dm1/modern-object-visual-review.md#floor-weapons)
 records the source comparison and the remaining gap to photorealism.
 
 ## Modern model quality audit
