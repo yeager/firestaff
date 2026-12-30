@@ -19,6 +19,8 @@ const DM1ModernItemImport *dm1_modern_gem_icon(unsigned subtype);
 /* Floor weapons keep their inventory and hand icons indexed. */
 unsigned dm1_modern_weapon_graphic(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_floor_weapon_import(unsigned subtype);
+/* Scanned armour in the pose of its floor graphic. Displays keep their models. */
+const DM1ModernItemImport *dm1_modern_floor_armour_import(unsigned subtype);
 /* Copy of an authored item with split triangles and baked wear. Returns the
  * source itself for items without a reviewed finish. */
 const DM1ModernItemImport *dm1_modern_worn_item(unsigned type,unsigned subtype,
@@ -176,6 +178,8 @@ const DM1ModernItemImport *dm1_modern_item_pose(const struct Dm1ModernPrimitive 
 const DM1ModernItemImport *dm1_modern_item_drawn_pose(const struct Dm1ModernPrimitive *p);
 /* Returns 0 when the C2500 receipt does not match the reviewed graphic. */
 int dm1_modern_fit_floor_weapon(struct Dm1ModernPrimitive *p,unsigned graphic,
+    int zone,int width,int height,int mirrored);
+int dm1_modern_fit_floor_armour(struct Dm1ModernPrimitive *p,unsigned graphic,
     int zone,int width,int height,int mirrored);
 int dm1_modern_leg_plate_icon(unsigned subtype);
 void dm1_modern_fit_floor_leg_plate(struct Dm1ModernPrimitive *p);

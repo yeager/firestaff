@@ -14239,3 +14239,13 @@ to 71.9% near and from 63.8% to 72.1% far. Model scores rose from 53–54
 to 61 of 100. CPU and OpenGL gem and amulet checks passed. The amulet
 bezel keeps the earlier compact cut. The [review](docs/dm1/modern-object-visual-review.md#floor-gem-revision)
 lists the remaining gaps.
+
+## Modern scanned floor armour
+
+Torso plates, closed helmets and the leather, suede and elven boots have
+Tripo models posed after G519, G551, G507, G528 and G556. The torso plates
+keep their three finishes. Each boot has its own contact shadow, and the
+shadow follows the drawn edge. Alcoves and the inventory are unchanged.
+The Boots of Speed still use the earlier model. The
+[review](docs/dm1/modern-object-visual-review.md#scanned-floor-armour) lists
+the scores and gaps.

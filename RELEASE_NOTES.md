@@ -2,6 +2,7 @@
 
 - In DM1 Modern, weapons lying on the floor are now detailed 3D models with realistic wood, metal and stone. Wands, which the original cannot draw at a distance, are now visible too.
 - In DM1 Modern, plain armour, helmets, shields, boots, keys and coins now show worn metal and leather. Jerkins, robes and mail shirts lie folded on the floor as in the original.
+- In DM1 Modern, torso plates, closed helmets, leather, suede and elven boots now lie on the floor in the same pose as the original graphics, as detailed 3D models.
 
 - Dungeon Master II gameplay now follows the original rules in many more places. Creatures turn, throw, cast, steal and get through doors, and their blows and missiles now hurt the party; wall traps shoot; torches burn down; pits and teleporters that open under you take effect; and spell costs, item teleporters, collisions and several wall mechanisms are corrected. The changes follow the reconstructed source. Combat, missiles and wall traps were also run in original DOS saved games, but not compared side by side with the original program.
 

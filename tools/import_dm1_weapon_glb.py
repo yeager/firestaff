@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake a textured weapon GLB into a vertex-coloured DM1 Modern floor mesh.
+"""Bake a textured weapon or armour GLB into a vertex-coloured DM1 Modern floor mesh.
 
 The source lies along +Z with +Y up in its side view. PC34 draws floor
 weapons from the side, so the side view becomes the top of the model on
@@ -15,6 +15,8 @@ import struct
 import fast_simplification
 import numpy as np
 from PIL import Image
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 COS, SIN = 0.5735764, 0.8191520   # 55 degree floor pitch
@@ -59,6 +61,29 @@ WEAPONS = {
     564: dict(size=(32, 14), flip=1, fit=(25.66, 1.3, 11.92, -1.45, 0.4, -0.6), mirror=1),
     581: dict(size=(73, 13), flip=1,
               fit=(72.49, 1.038, 35.4, 12.74, -0.225, 0.01), flames=(43, 65)),
+}
+# Armour has no long axis to rely on, so each entry lists full poses:
+#   yaw, pitch and roll in degrees, the scale of the turned axes, left and top.
+# A pair of boots places the same boot twice. part picks one boot of the pair.
+# leather and sole set the mean linear colour of the brown and grey parts,
+# leaf scales the colour of green ones.
+ARMOUR = {
+    507: dict(size=(74, 24), part="right", poses=(
+        (204.7, -50.47, 117.88, 55.33, 52.33, 41.83, 22.56, 14.4),
+        (285.0, -5.0, 15.0, 49.69, 43.69, 42.19, 54.33, 11.05)),
+        leather=(0.030, 0.027, 0.025), sole=(0.17, 0.058, 0.018)),
+    519: dict(size=(59, 25), poses=(
+        (243.0, -30.0, -4.0, 56.15, 46.4, 43.4, 29.2, 21.09),)),
+    528: dict(size=(74, 24), part="right", poses=(
+        (204.7, -50.47, 117.88, 55.33, 52.33, 41.83, 22.56, 14.4),
+        (285.0, -5.0, 15.0, 49.69, 43.69, 42.19, 54.33, 11.05)),
+        leather=(0.24, 0.085, 0.026), sole=(0.030, 0.022, 0.017)),
+    551: dict(size=(34, 20), poses=(
+        (238.0, 18.0, -69.0, 31.25, 24.12, 23.37, 6.52, 10.18),)),
+    556: dict(size=(48, 25), part="near", poses=(
+        (300.0, -13.0, 3.0, 29.88, 29.88, 30.63, 9.47, 13.67),
+        (300.0, -13.0, 3.0, 29.88, 29.88, 30.63, 29.47, 13.67)),
+        leaf=(0.50, 1.55, 0.42)),
 }
 COMPONENTS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
@@ -178,8 +203,88 @@ def bake(src, triangles, neighbours=10):
     # Prefer samples on the same side of thin parts, nearest first.
     order = np.argsort((smooth[near] * normal[:, None]).sum(2) < 0.3, axis=1, kind="stable")
     near = np.take_along_axis(near, order, 1)[:, :neighbours]
-    return dict(points=points, faces=faces, normal=unit(mapped[near].mean(1)),
+    return dict(points=points, faces=faces, face_normal=normal, normal=unit(mapped[near].mean(1)),
                 color=color[near].mean(1), rough=rough[near].mean(1), metal=metal[near].mean(1))
+
+
+def one_boot(src, part):
+    """Keep one boot and centre it, so that both poses turn it in place."""
+    p, faces = src["points"], src["faces"]
+    if part == "near":
+        # The tops of this pair touch. Cut between the boots.
+        keep = p[faces][:, :, 0].mean(1) > 0
+    else:
+        _, weld = np.unique(np.round(p * 65536).astype(np.int64), axis=0, return_inverse=True)
+        weld = weld.reshape(-1)[faces]
+        edges = np.concatenate([weld[:, :2], weld[:, 1:]])
+        size = weld.max() + 1
+        graph = coo_matrix((np.ones(len(edges)), (edges[:, 0], edges[:, 1])), (size, size))
+        label = connected_components(graph, False)[1][weld[:, 0]]
+        keep = label == min(np.unique(label), key=lambda k: p[faces[label == k]][:, :, 2].mean())
+    return {**src, "faces": faces[keep]}
+
+
+def dye(color, spec):
+    """Give the leather and the grey sole their native colours, keeping the baked wear."""
+    if "leaf" in spec:
+        # Brighten the green upper towards the native palette. Keep the brown sole.
+        green = color[:, 1] > color[:, 0]
+        return np.where(green[:, None], color * spec["leaf"], color)
+    if "leather" not in spec:
+        return color
+    value = color.max(1)
+    grey = value - color.min(1) < 0.30 * value
+    out = np.empty_like(color)
+    for part, name in ((~grey, "leather"), (grey, "sole")):
+        out[part] = np.outer(value[part] / value[part].mean(), spec[name])
+    return out
+
+
+def openness(points, faces, normal, rays=48):
+    """Return the cosine-weighted share of each vertex's view that the mesh leaves open."""
+    rng = np.random.default_rng(5)
+    a, e1 = points[faces[:, 0]], points[faces[:, 1]] - points[faces[:, 0]]
+    e2 = points[faces[:, 2]] - points[faces[:, 0]]
+    reach = 0.8 * np.ptp(points, axis=0).max()
+    hidden = np.zeros(len(points))
+    start = points + 0.004 * reach * normal
+    for _ in range(rays):
+        way = unit(normal + unit(rng.normal(size=points.shape)))
+        for i in range(0, len(points), 256):
+            d, o = way[i:i + 256, None], start[i:i + 256, None]
+            h = np.cross(d, e2)
+            det = (e1 * h).sum(2)
+            det = np.where(np.abs(det) < 1e-12, 1e-12, det)
+            u = ((o - a) * h).sum(2) / det
+            q = np.cross(o - a, e1)
+            v = (d * q).sum(2) / det
+            t = (e2 * q).sum(2) / det
+            hidden[i:i + 256] += ((u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0) & (t < reach)).any(1)
+    return 1 - hidden / rays
+
+
+def turn(yaw, pitch, roll):
+    (cy, cp, cr), (sy, sp, sr) = (f(np.radians([yaw, pitch, roll])) for f in (np.cos, np.sin))
+    return (np.array([[cr, -sr, 0], [sr, cr, 0], [0, 0, 1]])
+            @ np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]])
+            @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]))
+
+
+def pose(baked, spec):
+    """Place every pose of an armour entry. Rows and columns start at zero."""
+    centre = (baked["points"].max(0) + baked["points"].min(0)) / 2 if "part" in spec else 0
+    points, normals, faces = [], [], []
+    for yaw, pitch, roll, sx, sy, sz, left, top in spec["poses"]:
+        matrix, scale = turn(yaw, pitch, roll), np.array([sx, sy, sz])
+        faces.append(baked["faces"] + len(points) * len(baked["points"]))
+        points.append((baked["points"] - centre) @ matrix.T * scale + [left, 0, top / SIN])
+        normals.append(unit(baked["normal"] @ matrix.T / scale))
+    # Each boot stands on the floor.
+    base = min(p[:, 1].min() for p in points)
+    for p in points:
+        drop = p[:, 1].min() - base
+        p -= [0, drop, drop * COS / SIN]
+    return np.vstack(points), np.vstack(normals), np.vstack(faces)
 
 
 def lay_down(v, spec):
@@ -257,19 +362,29 @@ def add_flames(p, normal, color, rm, faces, span, row):
 
 
 def write(path, graphic, baked, source):
-    spec = WEAPONS[graphic]
+    spec = {**WEAPONS, **ARMOUR}[graphic]
     width, height = spec["size"]
-    p, left, top = place(baked["points"], spec)
-    # Transform normals with the inverse transpose of the same linear map,
-    # then follow the local slope of the bend.
-    straight = {**spec, "bend": ((-1, 0), (1, 0))}
-    linear = place(np.vstack([np.zeros(3), np.eye(3)]), straight)[0]
-    normal = baked["normal"] @ np.linalg.inv(linear[1:] - linear[0]).T
-    t = lay_down(baked["points"], spec)[:, 0]
-    tilt = (bend(t + 0.01, spec) - bend(t - 0.01, spec)) / (0.02 * spec["fit"][0] * SIN)
-    normal[:, 0] -= tilt * normal[:, 2]
-    normal = unit(normal)
-    color, rm, faces = baked["color"], np.stack([baked["rough"], baked["metal"]], 1), baked["faces"]
+    if "poses" in spec:
+        p, normal, faces = pose(baked, spec)
+        left = top = 0
+        copies = len(spec["poses"])
+        # The renderer has no light occlusion, so darken the hollow insides here.
+        light = openness(baked["points"], baked["faces"], baked["face_normal"])[:, None]
+        color = np.tile(dye(baked["color"], spec) * light ** 1.5, (copies, 1))
+        rm = np.stack([1 - (1 - baked["rough"]) * light[:, 0], baked["metal"] * light[:, 0]], 1)
+        rm = np.tile(rm, (copies, 1))
+    else:
+        p, left, top = place(baked["points"], spec)
+        # Transform normals with the inverse transpose of the same linear map,
+        # then follow the local slope of the bend.
+        straight = {**spec, "bend": ((-1, 0), (1, 0))}
+        linear = place(np.vstack([np.zeros(3), np.eye(3)]), straight)[0]
+        normal = baked["normal"] @ np.linalg.inv(linear[1:] - linear[0]).T
+        t = lay_down(baked["points"], spec)[:, 0]
+        tilt = (bend(t + 0.01, spec) - bend(t - 0.01, spec)) / (0.02 * spec["fit"][0] * SIN)
+        normal[:, 0] -= tilt * normal[:, 2]
+        normal = unit(normal)
+        color, rm, faces = baked["color"], np.stack([baked["rough"], baked["metal"]], 1), baked["faces"]
     if "swell" in spec:
         p += spec["swell"] * normal
     if spec.get("mirror"):
@@ -310,11 +425,14 @@ def write(path, graphic, baked, source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("graphic", type=int, choices=sorted(WEAPONS))
+    parser.add_argument("graphic", type=int, choices=sorted({**WEAPONS, **ARMOUR}))
     parser.add_argument("output", type=Path)
     parser.add_argument("--triangles", type=int, default=5000)
     args = parser.parse_args()
-    baked = bake(load(args.source), args.triangles)
+    source, armour = load(args.source), ARMOUR.get(args.graphic, {})
+    if "part" in armour:
+        source = one_boot(source, armour["part"])
+    baked = bake(source, args.triangles // len(armour.get("poses", (0,))))
     write(args.output, args.graphic, baked, args.source.name)
     print(f"{len(baked['points'])} vertices, {len(baked['faces'])} triangles")
 

@@ -148,8 +148,8 @@ cannot establish that result or serve as game screenshots.
 
 Claude Opus 5.6 compared the items with and without the wear pass on the
 floor of PC34 map 0 at two distances, and in the inventory at 4×. One light
-setup was used in each place. The three torso plates still stand upright on
-the floor, unlike G519.
+setup was used in each place. The torso plates, closed helmets and three pairs
+of boots have their own floor models, reviewed below.
 
 ## Floor weapons
 
@@ -160,6 +160,15 @@ Overlap figures compare the fitted model outline with the opaque pixels of
 the native graphic at its own size. Shading is baked into the vertices, so
 fine texture is lost close up. The far view is dark because the room light
 hardly reaches the items there. One light setup was used.
+
+## Scanned floor armour
+
+Claude Opus 5.6 posed the Tripo armour and boots after the PC34 graphics
+and compared them in the native CPU view, at two distances on map 0 as for
+the weapons. Light reaching each vertex is baked into its colour, so the
+insides are dark. The models are only used on the open floor. Alcoves and
+the inventory keep the earlier models. Mirrored views, alcoves and OpenGL
+frames were not reviewed by eye.
 
 ## Foot Plate display
 

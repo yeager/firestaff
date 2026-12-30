@@ -554,3 +554,26 @@ files are not in Git.
 - Tripo made two rods for Dragon Spit. Only one is used.
 - The Horn of Fear is mirrored so that it arches like the original.
 - The Morning Star chain hangs in one curve where the original has an S.
+
+## Textured floor armour
+
+The same tool places armour from its `ARMOUR` table. Each entry turns the
+model with a yaw, pitch and roll, scales the turned axes and moves it onto
+the native graphic. A pair of boots uses one boot of the source twice, in the
+two poses of the graphic. The tool also casts rays from each vertex and
+darkens the parts that little light can reach, such as the insides of boots.
+
+```sh
+python3 tools/import_dm1_weapon_glb.py torso-plate-plain.glb 519 src/engine/dm1_modern_armour_g519.inc
+```
+
+| Graphic | Armour | Source triangles | Plain GLB SHA256 | Outline overlap |
+| --- | --- | ---: | --- | ---: |
+| G507, G528 | Leather and suede boots | 49,376 | `d4d5a449cf1b3bfc965a70724823909cf7f964739fd676898dfdb73a6c20f116` | 76% |
+| G519 | Torso plates | 47,746 | `3953a88f83bcfbfcde0455abee3a9fcf31cdd0a9621d70baf7751b3cf066c054` | 82% |
+| G551 | Closed helmets | 48,934 | `7de1d4a66d7a4dd5311d1a67dbad0a764e89d033be8a8c77f6536189e4f85a8a` | 85% |
+| G556 | Elven boots | 47,534 | `b3ba13519d132200adf3841076f550758fe5b749765781cef7d329dd8134f77d` | 86% |
+
+The overlap for G556 leaves out the cast shadow of the native graphic. Tripo
+made these models with HD v3.5 from rendered reference pictures, one attempt
+each. Claude Opus 5.6 fitted and reviewed them. The GLB files are not in Git.

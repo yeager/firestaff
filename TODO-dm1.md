@@ -8604,7 +8604,8 @@ weapons and OpenGL. Verify
 live overlaps with walls and creatures.
 Champion status-hand slots now support verified inventory models.
 Other held-item presentation and full inventory coverage remain open.
-The torso plates need a lying floor model for G519.
+The floor copies of the scanned boots could follow G507 and G528 more
+closely: the heel of the tipped boot points the other way.
 
 
 ## Modern authored mesh visibility

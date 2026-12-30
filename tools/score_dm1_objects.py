@@ -48,6 +48,7 @@ MANIFEST = """\
 6 3 display 554 Sandals, display
 6 3 floor 554 Sandals, splayed
 6 4 display 507 Leather boots
+6 4 floor 507 Leather boots, floor
 6 5 display 523 Robe
 6 6 floor 523 Folded robe skirt
 6 7 display 523 Fine robe
@@ -55,8 +56,10 @@ MANIFEST = """\
 6 10 floor 523 Silk shirt
 6 13 floor 506 Elven garment
 6 15 display 556 Elven boots
+6 15 floor 556 Elven boots, floor
 6 16 display 522 Leather jerkin
 6 18 display 528 Suede boots
+6 18 floor 528 Suede boots, floor
 6 23 display 552 Jeweled crown
 6 25 display 508 Open helmet
 6 28 display 553 Round shield
@@ -67,14 +70,18 @@ MANIFEST = """\
 6 35 floor 518 Mithral leggings
 6 37 floor 518 Hosen
 6 38 display 551 Closed helmet
+6 38 floor 551 Closed helmet, floor
 6 39 display 519 Torso plate
+6 39 floor 519 Torso plate, floor
 6 40 floor 521 Leg plate
 6 41 display 555 Foot plate, display
 6 41 floor 555 Foot plate
 6 44 display 519 Lyte cuirass
+6 44 floor 519 Lyte cuirass, floor
 6 46 display 555 Lyte greaves, display
 6 46 floor 555 Lyte greaves, floor
 6 49 display 519 Darc cuirass
+6 49 floor 519 Darc cuirass, floor
 6 51 display 555 Darc greaves, display
 6 51 floor 555 Darc greaves, floor
 6 56 display 580 Boots of Speed
@@ -199,7 +206,7 @@ def build(lines):
     expected_missing = set()
     covered = {(t, sub) for t, sub, role in by_binding if role != "wall"}
     if (missing != expected_missing or len(covered) != 180 or missing & covered or
-            len(by_binding) != 267 or len({a["geometry"] for a in assets.values()}) != 91):
+            len(by_binding) != 267 or len({a["geometry"] for a in assets.values()}) != 98):
         raise ValueError("Object coverage changed. Review the manifest and coverage notes.")
     records = []
     ids = {}

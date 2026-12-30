@@ -1,6 +1,7 @@
-/* DM1 floor weapons. ReDMCSB DUNGEON.C G0237:104-149 and DUNVIEW.C
- * G0209:1423-1508 select G510-G581 through F0115. Each graphic has a Tripo
- * model reduced, shaded and fitted by tools/import_dm1_weapon_glb.py. */
+/* DM1 floor weapons and scanned armour. ReDMCSB DUNGEON.C G0237:104-205
+ * and DUNVIEW.C G0209:1423-1508 select G507-G581 through F0115. Each graphic
+ * has a Tripo model reduced, shaded and fitted by
+ * tools/import_dm1_weapon_glb.py. */
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include <math.h>
@@ -47,6 +48,11 @@ typedef struct {
 #include "dm1_modern_weapon_g550.inc"
 #include "dm1_modern_weapon_g564.inc"
 #include "dm1_modern_weapon_g581.inc"
+#include "dm1_modern_armour_g507.inc"
+#include "dm1_modern_armour_g519.inc"
+#include "dm1_modern_armour_g528.inc"
+#include "dm1_modern_armour_g551.inc"
+#include "dm1_modern_armour_g556.inc"
 
 typedef struct {
     unsigned graphic,width,height;
@@ -66,7 +72,17 @@ static const WeaponScan weapon_scans[]={
     SCAN(546,13,7),SCAN(547,32,5),SCAN(548,15,9),SCAN(549,60,11),
     SCAN(550,64,14),SCAN(564,32,14),SCAN(581,73,13)
 };
+/* G0237 armour rows. The plain, Lyte and Darc torso plates share G519 and
+ * keep the finishes of their F0033 icons 77, 78 and 79. */
+typedef struct { unsigned subtype; WeaponScan scan; float gain; } ArmourScan;
+static const ArmourScan armour_scans[]={
+    {4,SCAN(507,74,24),1.0f},{15,SCAN(556,48,25),1.0f},{18,SCAN(528,74,24),1.0f},
+    {38,SCAN(551,34,20),1.0f},{43,SCAN(551,34,20),1.0f},
+    {48,SCAN(551,34,20),1.0f},{53,SCAN(551,34,20),1.0f},
+    {39,SCAN(519,59,25),1.0f},{44,SCAN(519,59,25),1.45f},{49,SCAN(519,59,25),0.42f}
+};
 #undef SCAN
+enum { ARMOURS=sizeof(armour_scans)/sizeof(armour_scans[0]) };
 enum { WEAPONS=sizeof(weapon_scans)/sizeof(weapon_scans[0]) };
 
 typedef struct {
@@ -96,7 +112,7 @@ static int weapon_index(unsigned subtype)
     return -1;
 }
 
-static int unpack_scan(const WeaponScan *scan,WeaponModel *out)
+static int unpack_scan(const WeaponScan *scan,float tone,WeaponModel *out)
 {
     /* Heat 0 to 2 lights the flames around the complete Firestaff. */
     static const DM1ModernCreatureMaterial finishes[4]={
@@ -126,7 +142,7 @@ static int unpack_scan(const WeaponScan *scan,WeaponModel *out)
         if(flame&&v->metallic>2)goto fail;
         s->metallic=flame?0:SCAN_METAL*v->metallic/255.0f;
         for(int c=0;c<3;c++){
-            float shade=v->color[c]/255.0f,gain=flame?1.0f:SCAN_GAIN;
+            float shade=v->color[c]/255.0f,gain=flame?1.0f:SCAN_GAIN*tone;
             s->baseColor[c]=fminf(0.90f,fmaxf(0.010f,gain*shade*shade));
             s->normal[c]=n[c]/length;
         }
@@ -157,7 +173,7 @@ static const WeaponModel *weapon_model(unsigned subtype)
     WeaponModel *model=models+i;
     if(!model->tried){
         model->tried=1;
-        (void)unpack_scan(weapon_scans+i,model);
+        (void)unpack_scan(weapon_scans+i,1.0f,model);
     }
     return model->mesh?model:NULL;
 }
@@ -168,21 +184,63 @@ const DM1ModernItemImport *dm1_modern_floor_weapon_import(unsigned subtype)
     return model?&model->asset:NULL;
 }
 
+static int armour_index(unsigned subtype)
+{
+    for(unsigned i=0;i<ARMOURS;i++)if(armour_scans[i].subtype==subtype)return (int)i;
+    return -1;
+}
+
+static const WeaponModel *armour_model(unsigned subtype)
+{
+    static WeaponModel models[ARMOURS];
+    int i=armour_index(subtype);
+    if(i<0)return NULL;
+    /* Rows with the same graphic and tone share one model. */
+    for(int j=0;j<i;j++)
+        if(armour_scans[j].scan.graphic==armour_scans[i].scan.graphic&&
+           armour_scans[j].gain==armour_scans[i].gain){i=j;break;}
+    WeaponModel *model=models+i;
+    if(!model->tried){
+        model->tried=1;
+        (void)unpack_scan(&armour_scans[i].scan,armour_scans[i].gain,model);
+    }
+    return model->mesh?model:NULL;
+}
+
+const DM1ModernItemImport *dm1_modern_floor_armour_import(unsigned subtype)
+{
+    const WeaponModel *model=armour_model(subtype);
+    return model?&model->asset:NULL;
+}
+
 /* F0115:4922-4933 draws the front graphic at C2500 for all four cells.
  * The mesh is centred on the source rectangle, so scale it by the
  * projected pixel and mirror it about the same axis. */
-int dm1_modern_fit_floor_weapon(Dm1ModernPrimitive *p,unsigned graphic,
-    int zone,int width,int height,int mirrored)
+static int fit_scan(Dm1ModernPrimitive *p,const WeaponModel *model,const WeaponScan *scan,
+    unsigned graphic,int zone,int width,int height,int mirrored,int tilt)
 {
-    const WeaponModel *model=weapon_model(p->sourceItemSubtype);
-    int i=weapon_index(p->sourceItemSubtype);
-    if(!model||zone!=2500||!(p->width>0))return 0;
-    const WeaponScan *scan=weapon_scans+i;
-    if(graphic!=scan->graphic||width!=(int)scan->width||height!=(int)scan->height)return 0;
+    if(!model||zone!=2500||!(p->width>0)||graphic!=scan->graphic||
+       width!=(int)scan->width||height!=(int)scan->height)return 0;
     float pixel=p->width/(float)width;
     p->width=model->diameter*pixel;
     p->height=model->rise*pixel;
-    p->sourceItemDisplayTilt=1;
+    p->sourceItemDisplayTilt=(uint8_t)tilt;
     p->sourceItemMirror=(uint8_t)!!mirrored;
     return 1;
+}
+
+int dm1_modern_fit_floor_weapon(Dm1ModernPrimitive *p,unsigned graphic,
+    int zone,int width,int height,int mirrored)
+{
+    int i=weapon_index(p->sourceItemSubtype);
+    return i>=0&&fit_scan(p,weapon_model(p->sourceItemSubtype),weapon_scans+i,
+        graphic,zone,width,height,mirrored,1);
+}
+
+int dm1_modern_fit_floor_armour(Dm1ModernPrimitive *p,unsigned graphic,
+    int zone,int width,int height,int mirrored)
+{
+    int i=armour_index(p->sourceItemSubtype);
+    return i>=0&&fit_scan(p,armour_model(p->sourceItemSubtype),&armour_scans[i].scan,
+        graphic,zone,width,height,mirrored,DM1_MODERN_SCAN_FLOOR_TILT);
 }

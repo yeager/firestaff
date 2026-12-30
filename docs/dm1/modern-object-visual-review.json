@@ -48,11 +48,25 @@
     },
     "reference": {
       "score": 11,
-      "evidence": "PC34 G507, icon 114. Charcoal leather and outward toes match the icon. The floor pair stays upright instead of tipping one boot over."
+      "evidence": "PC34 G507, icon 114. Charcoal leather and outward toes match the icon."
     },
     "photorealism": {
       "score": 6,
       "evidence": "Hollow shafts and curved insteps catch light. Identical smooth uppers lack scuffs and grain. Fine grain, darker creases and worn edges replace the flat colour."
+    }
+  },
+  "object-06-04-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Turned cuffs, ankle creases, a welt and a heeled sole. The same boot appears twice."
+    },
+    "reference": {
+      "score": 12,
+      "evidence": "PC34 G507. One boot lies on its side with its brown sole towards the viewer and one stands, like the source. The heel points the other way and the grey stitching is missing. The fitted outline overlaps the native graphic by 76% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Creased dark leather and a dark shaft read as real at game size. The leather is rather smooth."
     }
   },
   "object-06-05-display": {
@@ -153,6 +167,20 @@
       "evidence": "Fine grain, darker creases and worn edges replace the flat colour. The shafts are still smooth tubes on thick soles."
     }
   },
+  "object-06-15-floor": {
+    "detail": {
+      "score": 12,
+      "evidence": "Leaf-cut cuffs, crossed laces and a thin brown sole. The same boot appears twice."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G556. Pose, spacing, green uppers and brown soles follow the source. The toes are longer and more pointed. The fitted outline overlaps the native graphic by 86% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 7,
+      "evidence": "The cuffs and dark insides hold up at game size. The even, bright green looks dyed."
+    }
+  },
   "object-06-16-display": {
     "detail": {
       "score": 9,
@@ -174,11 +202,25 @@
     },
     "reference": {
       "score": 11,
-      "evidence": "PC34 G528, icon 113. Red-brown uppers and dark soles agree with the icon. The floor pose is more symmetrical than G528."
+      "evidence": "PC34 G528, icon 113. Red-brown uppers and dark soles agree with the icon."
     },
     "photorealism": {
       "score": 6,
       "evidence": "Fine grain, darker creases and worn edges replace the flat colour. Folds are few."
+    }
+  },
+  "object-06-18-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Turned cuffs, ankle creases, a welt and a heeled sole. The same boot appears twice."
+    },
+    "reference": {
+      "score": 11,
+      "evidence": "PC34 G528. The tipped and standing boots, brown uppers and dark soles follow the source. The brown is more orange and the heel points the other way. The fitted outline overlaps the native graphic by 76% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 7,
+      "evidence": "Creases and dark shafts read as real at game size. The orange cuffs look too clean."
     }
   },
   "object-06-23-display": {
@@ -321,6 +363,20 @@
       "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The outline stays simple."
     }
   },
+  "object-06-38-floor": {
+    "detail": {
+      "score": 14,
+      "evidence": "Ribbed skull, hinged visor, eye slit, breathing holes and a riveted neck ring."
+    },
+    "reference": {
+      "score": 13,
+      "evidence": "PC34 G551. The helmet lies with its crown to the right, and the slit and breathing holes fall where the source draws them. The neck ring is one flange instead of several lames. The fitted outline overlaps the native graphic by 85% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Baked roughness, folds in the plate and dark hollow insides read as real steel at game size. Fine texture is lost close up and only one light setup was reviewed."
+    }
+  },
   "object-06-39-display": {
     "detail": {
       "score": 9,
@@ -328,11 +384,25 @@
     },
     "reference": {
       "score": 7,
-      "evidence": "PC34 G519, base icon 77. Pale plate cues match the icon but the arm cutouts are faint. On the floor the model still stands upright, unlike the lying plate of G519."
+      "evidence": "PC34 G519, base icon 77. Pale plate cues match the icon but the arm cutouts are faint."
     },
     "photorealism": {
       "score": 6,
       "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The simple oval panels remain."
+    }
+  },
+  "object-06-39-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Riveted waist lames, rolled edges and open neck and arm holes with dark insides."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G519, icon 77. The plate lies on its side with the waist to the left like the source. Pale steel agrees. The chest is rounder and the arm hole is a closed ring where the source shows an open arch. The fitted outline overlaps the native graphic by 82% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Baked roughness, folds in the plate and dark hollow insides read as real steel at game size. Fine texture is lost close up and only one light setup was reviewed."
     }
   },
   "object-06-40-floor": {
@@ -384,11 +454,25 @@
     },
     "reference": {
       "score": 8,
-      "evidence": "PC34 G519, base icon 78. Light armour colour agrees, collar is shallow. On the floor the model still stands upright, unlike the lying plate of G519."
+      "evidence": "PC34 G519, base icon 78. Light armour colour agrees, collar is shallow."
     },
     "photorealism": {
       "score": 6,
       "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The simple oval panels remain."
+    }
+  },
+  "object-06-44-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Riveted waist lames, rolled edges and open neck and arm holes with dark insides."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G519, icon 78. The plate lies on its side with the waist to the left like the source. The brighter steel follows the icon. The chest is rounder and the arm hole is a closed ring where the source shows an open arch. The fitted outline overlaps the native graphic by 82% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Baked roughness, folds in the plate and dark hollow insides read as real steel at game size. Fine texture is lost close up and only one light setup was reviewed."
     }
   },
   "object-06-46-display": {
@@ -426,11 +510,25 @@
     },
     "reference": {
       "score": 8,
-      "evidence": "PC34 G519, base icon 79. Dark torso matches the icon more than the shared pale floor. On the floor the model still stands upright, unlike the lying plate of G519."
+      "evidence": "PC34 G519, base icon 79. Dark torso matches the icon more than the shared pale floor."
     },
     "photorealism": {
       "score": 6,
       "evidence": "Mottled steel, dents, bright worn edges and grime in the seams read as real plate. The simple oval panels remain."
+    }
+  },
+  "object-06-49-floor": {
+    "detail": {
+      "score": 13,
+      "evidence": "Riveted waist lames, rolled edges and open neck and arm holes with dark insides."
+    },
+    "reference": {
+      "score": 10,
+      "evidence": "PC34 G519, icon 79. The plate lies on its side with the waist to the left like the source. The darker steel follows the icon more than the shared pale floor graphic. The chest is rounder and the arm hole is a closed ring where the source shows an open arch. The fitted outline overlaps the native graphic by 82% (intersection over union)."
+    },
+    "photorealism": {
+      "score": 8,
+      "evidence": "Baked roughness, folds in the plate and dark hollow insides read as real steel at game size. Fine texture is lost close up and only one light setup was reviewed."
     }
   },
   "object-06-51-display": {

@@ -48,7 +48,7 @@ for each score in the assessment files.
 
 ## Assessments
 
-This report covers 27 creature meshes and 112 static object imports. 139 assessments have no pending criteria. 0 have earned 100 points.
+This report covers 27 creature meshes and 119 static object imports. 146 assessments have no pending criteria. 0 have earned 100 points.
 The [object inventory](modern-object-quality.md) lists unmodeled source
 identities and procedural scene paths outside the import catalogue.
 
@@ -113,6 +113,7 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-03-display Sandals, display | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
 | object-06-03-floor Sandals, splayed | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-04-display Leather boots | object | 12 | 9 | 8 | 8 | 13 | 11 | 6 | 67 |
+| object-06-04-floor Leather boots, floor | object | 12 | 9 | 8 | 8 | 13 | 12 | 8 | 70 |
 | object-06-05-display Robe | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
 | object-06-06-floor Folded robe skirt | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
 | object-06-07-display Fine robe | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
@@ -120,8 +121,10 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-10-floor Silk shirt | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-13-floor Elven garment | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-06-15-display Elven boots | object | 12 | 9 | 8 | 8 | 10 | 10 | 4 | 61 |
+| object-06-15-floor Elven boots, floor | object | 12 | 9 | 8 | 8 | 12 | 11 | 7 | 67 |
 | object-06-16-display Leather jerkin | object | 12 | 9 | 8 | 8 | 9 | 8 | 5 | 59 |
 | object-06-18-display Suede boots | object | 12 | 9 | 8 | 8 | 13 | 11 | 6 | 67 |
+| object-06-18-floor Suede boots, floor | object | 12 | 9 | 8 | 8 | 13 | 11 | 7 | 68 |
 | object-06-23-display Jeweled crown | object | 12 | 9 | 8 | 8 | 12 | 10 | 4 | 63 |
 | object-06-25-display Open helmet | object | 12 | 9 | 8 | 8 | 12 | 11 | 7 | 67 |
 | object-06-28-display Round shield | object | 12 | 9 | 8 | 8 | 12 | 10 | 6 | 65 |
@@ -132,14 +135,18 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-35-floor Mithral leggings | object | 12 | 9 | 8 | 8 | 10 | 9 | 4 | 60 |
 | object-06-37-floor Hosen | object | 12 | 9 | 8 | 8 | 12 | 9 | 5 | 63 |
 | object-06-38-display Closed helmet | object | 12 | 9 | 8 | 8 | 11 | 9 | 7 | 64 |
+| object-06-38-floor Closed helmet, floor | object | 12 | 9 | 8 | 8 | 14 | 13 | 8 | 72 |
 | object-06-39-display Torso plate | object | 12 | 9 | 8 | 8 | 9 | 7 | 6 | 59 |
+| object-06-39-floor Torso plate, floor | object | 12 | 9 | 8 | 8 | 13 | 10 | 8 | 68 |
 | object-06-40-floor Leg plate | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-06-41-display Foot plate, display | object | 12 | 9 | 8 | 8 | 11 | 10 | 6 | 64 |
 | object-06-41-floor Foot plate | object | 12 | 9 | 8 | 8 | 11 | 9 | 7 | 64 |
 | object-06-44-display Lyte cuirass | object | 12 | 9 | 8 | 8 | 9 | 8 | 6 | 60 |
+| object-06-44-floor Lyte cuirass, floor | object | 12 | 9 | 8 | 8 | 13 | 10 | 8 | 68 |
 | object-06-46-display Lyte greaves, display | object | 12 | 9 | 8 | 8 | 9 | 9 | 6 | 61 |
 | object-06-46-floor Lyte greaves, floor | object | 12 | 9 | 8 | 8 | 11 | 10 | 7 | 65 |
 | object-06-49-display Darc cuirass | object | 12 | 9 | 8 | 8 | 9 | 8 | 6 | 60 |
+| object-06-49-floor Darc cuirass, floor | object | 12 | 9 | 8 | 8 | 13 | 10 | 8 | 68 |
 | object-06-51-display Darc greaves, display | object | 12 | 9 | 8 | 8 | 9 | 9 | 6 | 61 |
 | object-06-51-floor Darc greaves, floor | object | 12 | 9 | 8 | 8 | 11 | 9 | 7 | 64 |
 | object-06-56-display Boots of Speed | object | 12 | 9 | 8 | 8 | 11 | 10 | 5 | 63 |

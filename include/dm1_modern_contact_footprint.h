@@ -45,6 +45,54 @@ static inline void dm1_contact_project(const Dm1ModernPrimitive *p,
     ground[3]=fminf(0.75f,((facing&1u)?rx:rz)*projection);
 }
 
+/* Scanned armour is pitched towards the viewer to match its floor graphic.
+ * Follow the camera ray through each low point of the drawn mesh to the
+ * floor, so the shadow meets the drawn edge. Boots are two equal halves of
+ * the vertex list and get a contact each. */
+static inline int dm1_contact_scanned_armour(const Dm1ModernPrimitive *p,
+    const Dm1ModernCamera *camera,const DM1ModernCreatureMesh *mesh,
+    float ground[4],float contacts[8])
+{
+    const Dm1ContactBounds empty={1.0e30f,-1.0e30f,1.0e30f,-1.0e30f};
+    Dm1ContactBounds stance=empty,part[2]={empty,empty};
+    float scale=dm1_creature_horizontal_scale(mesh,p->width);
+    int pair=p->sourceItemSubtype==4||p->sourceItemSubtype==15||p->sourceItemSubtype==18;
+    unsigned half=mesh->vertexCount/2u;
+    if(!isfinite(scale)||scale<=0.0f)return 0;
+    Dm1ModernPrimitive posed=*p;
+    posed.sourceCreatureFacing=p->sourceItemFacing;
+    float low[2]={0,0},pos[3],normal[3];
+    for(int pass=0;pass<2;pass++){
+        for(unsigned i=0;i<mesh->vertexCount;i++){
+            if(mesh->vertices[i].y>0.25f)continue;
+            int k=pair&&i>=half;
+            dm1_creature_transform(&posed,mesh->vertices+i,scale,pos,normal);
+            if(!pass){low[k]=fminf(low[k],pos[1]);continue;}
+            /* Points drawn higher up lie behind the resting edge. */
+            if(pos[1]>0.92f*low[k])continue;
+            /* Bring the soft shadow slightly forward to show below the edge. */
+            float reach=-0.46f/pos[1];
+            float x=camera->x+(pos[0]-camera->x)*reach,z=camera->z+(pos[2]-camera->z)*reach;
+            dm1_contact_include(&stance,x,z);
+            dm1_contact_include(part+k,x,z);
+        }
+        /* Match the horizon and depth limits of the upright models. */
+        for(int k=0;k<1+pair;k++)
+            if(!isfinite(low[k])||low[k]>=-0.125f||low[k]< -0.75f)return 0;
+    }
+    for(int k=0;k<(contacts?3:1);k++){
+        const Dm1ContactBounds *b=k?part+k-1:&stance;
+        float *out=k?contacts+(k-1)*4:ground;
+        if(b->minX>b->maxX)continue;
+        out[0]=(b->minX+b->maxX)*0.5f;out[1]=(b->minZ+b->maxZ)*0.5f;
+        out[2]=(b->maxX-b->minX)*0.75f;out[3]=(b->maxZ-b->minZ)*0.75f;
+        /* A level edge still rests on a strip with some depth. */
+        float least=0.4f*fmaxf(out[2],out[3]);
+        for(int c=2;c<4;c++)out[c]=fmaxf(0.035f,fminf(0.75f,fmaxf(out[c],least)));
+    }
+    return stance.minX<=stance.maxX;
+}
+
 /* contacts holds two (center X, center Z, radius X, radius Z) ellipses
  * in world space. A zero radius marks an unused entry in both renderers. */
 static inline int dm1_contact_ground_footprints(const Dm1ModernPrimitive *p,
@@ -62,6 +110,9 @@ static inline int dm1_contact_ground_footprints(const Dm1ModernPrimitive *p,
     if(p->sourceItemMesh){
         const DM1ModernCreatureImport *item=dm1_modern_item_pose(p);
         if(!item||p->sourceItemFacing>3u)return 0;
+        if(p->sourceItemType==THING_TYPE_ARMOUR&&
+           p->sourceItemDisplayTilt==DM1_MODERN_SCAN_FLOOR_TILT)
+            return dm1_contact_scanned_armour(p,camera,item->rest,ground,contacts);
         mesh=item->rest;facing=p->sourceItemFacing;
         scale=dm1_creature_horizontal_scale(mesh,p->width);
     }else if(p->sourceCreatureMesh){
