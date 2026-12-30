@@ -290,7 +290,24 @@ static int negative_native(int which)
  case 33:f.world.party.mapY=2;break;
  default:return 1;
  }
- if(native_read_only(DM1_NATIVE_GROUP_LOS_INVALID)){fprintf(stderr,"C30 negative case%d\n",which);return 1;}
+ /* GROUP.C F0209 never reads the priority back: the event may have been made
+  * for another group that has since left this square (case30). */
+ if(native_read_only(which==30?DM1_NATIVE_GROUP_LOS_VALID:DM1_NATIVE_GROUP_LOS_INVALID)){fprintf(stderr,"C30 negative case%d\n",which);return 1;}
+ return 0;
+}
+/* MOVESENS.C F0267:878-885 leaves the events of a square in place when a group
+ * walks on. GROUP.C F0209:1906-1916 gives them to the group that stands there
+ * when they fire; they must not stop the game. */
+static int inherited_event_dispatch(void)
+{
+ struct TickResult_Compat result={0};DM1RuntimeContext_Compat context=thud_context();
+ int physical=-1;
+ CHECK(!prepare_case(1,0));
+ CHECK(F0735_TIMELINE_NativePeek_Compat(&f.world.timeline,&physical,&admittedSource,&admittedPayload)&&admittedSource.type==30);
+ f.world.timeline.events[physical].aux0=1;f.world.timeline.events[physical].aux1=14;
+ CHECK(F0729a_TIMELINE_ValidateNativePC34_Compat(&f.world.timeline));
+ CHECK(F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&f.world,&result,&context)>=1);
+ CHECK(!f.world.pc34NativeTimelineFault);
  return 0;
 }
 static int actual_empty_source_ignore(void)
@@ -412,6 +429,7 @@ int main(void)
 #ifndef DM1_NATIVE_C30_ADMISSION_BASELINE_ONLY
  CHECK(!positive_native());
  for(int n=0;n<34;n++)CHECK(!negative_native(n));
+ CHECK(!inherited_event_dispatch());
  CHECK(!actual_empty_source_ignore());CHECK(!compact_legacy());CHECK(!read_only_input_variants());
  CHECK(!prefix65_native_helper());CHECK(!prefix65_original_c37_handler());
 #endif

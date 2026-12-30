@@ -31,6 +31,19 @@ All 46 DM1 weapons have [floor models](src/engine/dm1_modern_weapons.c) in
 Modern mode. They share 27 [baked Tripo models](docs/dm1/tripo-item-import.md#textured-floor-weapons). The [object review](docs/dm1/modern-object-visual-review.md#floor-weapons)
 records the source comparison and the remaining gaps.
 
+## DM1 saves the whole game
+
+- 2026-12-30: Save game, F5 and save-and-quit failed in every game started
+  from the menu. They now write a [complete save](include/memory_world_snapshot_pc34_compat.h):
+  party, creatures, doors, objects, missiles, timers and random numbers. The
+  previous save is kept as `.bak` and used if the new file is damaged. The
+  menu's Continue, the save list and RESTART THIS GAME after death read it.
+- A missile through an open door, and a creature stepping into a square where
+  another had just been hit, no longer stop the game for good. Several
+  explosions at once no longer slow it to a crawl.
+- Checked with the original files by saving and loading on all 14 levels, by
+  a random-play test and by saving, dying to a Mummy and restarting.
+
 ## DM1 creatures, projectiles and mirrors follow the PC 3.4 source
 
 - 2026-12-30: Creatures (GROUP.C F0202-F0209) animate while they wander,

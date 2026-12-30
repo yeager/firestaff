@@ -13967,6 +13967,12 @@ static int orch_schedule_projectile_door_impact_followup_compat(
                 world->dungeon->dm1SensorF0268PriorityByEffect,
                 &priority)) return 0;
         event.aux4 = priority;
+        /* PROJEXPL.C F0217:485-489 passes F0268 only the square, cell and
+         * effect. The projectile subtype is host data that the original
+         * event cannot hold; keeping it made the native queue refuse the
+         * event and stop the game when an Open Door spell hit a door. */
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+            event.aux2 = 0;
     }
     return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &event);
 }
@@ -23365,6 +23371,25 @@ set_behavior_attack:
     return orch_f0209_set_behavior_attack_compat(run);
 }
 
+/* An original event 29-41 names a square, not a group. GROUP.C F0209:1906-1916
+ * takes whichever group stands there when the event fires, and MOVESENS.C
+ * F0267:878-885 leaves the events of the source square in place when a group
+ * merely walks to the next square. A group that steps into that square before
+ * the event fires therefore inherits it. */
+static void orch_rebind_reaction_to_square_group_f0209_compat(
+    const struct GameWorld_Compat* world,
+    struct TimelineEvent_Compat* ev)
+{
+    int groupIndex = -1;
+    if (!world || !ev || !world->things || !world->things->groups ||
+        !orch_cmd_attack_find_group_on_square_compat(
+            world, ev->mapIndex, ev->mapX, ev->mapY, &groupIndex) ||
+        groupIndex < 0 || groupIndex >= world->things->groupCount ||
+        groupIndex == ev->aux0) return;
+    ev->aux0 = groupIndex;
+    ev->aux1 = world->things->groups[groupIndex].creatureType;
+}
+
 static int orch_handle_creature_reaction_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -26420,7 +26445,10 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             {
                 DM1_GroupLosDirectionAdmissionInputPc34 losInput;
                 DM1_GroupLosDirectionAdmissionReceiptPc34 losReceipt;
-                int activeIndex = orch_find_active_group_state_index_compat(
+                int activeIndex;
+
+                if (native) orch_rebind_reaction_to_square_group_f0209_compat(world, &ev);
+                activeIndex = orch_find_active_group_state_index_compat(
                     world, ev.aux0);
 
                 /* F0227/F0228 selects a group route for C29-C31 and C37.

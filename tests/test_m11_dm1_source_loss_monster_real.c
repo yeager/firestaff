@@ -7,6 +7,7 @@
 #include "dm1_v1_endgame_presentation_pc34_compat.h"
 #include "dm1_v1_sound_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
+#include "fs_portable_compat.h"
 static struct GameWorld_Compat lowHpBefore,lowHpExpected,deadWorld;
 #define LOSS_CHECK(c) do {if(!(c)){fprintf(stderr,"MONSTER_LOSS_FAIL line%d GT%u pose%d:%d,%d,d%d HP%u/%u dead%d/%d phase%d nativeFault%d\n", \
     __LINE__,view.world.gameTick,view.world.party.mapIndex,view.world.party.mapX,view.world.party.mapY,view.world.party.direction, \
@@ -244,8 +245,54 @@ static int present_actual_loss(void)
     puts("PASS actual monster F0320 loss -> authentic C006/C005 with headless Draw/present acknowledgements; no physical SDL/save-restart claim");
     return 1;
 }
-int main(void)
+/* The player's own way back: save from the disk dialog, die, wait for THE END,
+ * click RESTART THIS GAME and stand where the game was saved. */
+static struct{uint32_t tick,hash;int map,x,y,direction,hp[2];}atSave;
+static int save_before_loss(const char *path)
 {
+    (void)remove(path);
+    if(FSP_SetEnv("FIRESTAFF_QUICKSAVE_PATH",path,1))return 0;
+    if(M11_GameView_HandleInput(&view,M12_MENU_INPUT_SAVE_GAME)!=M11_GAME_INPUT_REDRAW||
+       !view.dialogOverlayActive)return 0;
+    if(M11_GameView_HandleInput(&view,M12_MENU_INPUT_ACCEPT)!=M11_GAME_INPUT_REDRAW||
+       view.dialogOverlayActive||!view.endgameRestartAllowed)return 0;
+    if(!F0891_ORCH_WorldHash_Compat(&view.world,&atSave.hash))return 0;
+    atSave.tick=view.world.gameTick;atSave.map=view.world.party.mapIndex;
+    atSave.x=view.world.party.mapX;atSave.y=view.world.party.mapY;
+    atSave.direction=view.world.party.direction;
+    for(int hero=0;hero<2;hero++)atSave.hp[hero]=view.world.party.champions[hero].hp.current;
+    return 1;
+}
+static int restart_after_loss(void)
+{
+    uint32_t hash=0;
+    dm1_test_clock_now+=4000;(void)M11_GameView_PollDm1SourceHoldClock(&view);
+    M11_GameView_Draw(&view,frame,320,200);
+    if(!M11_GameView_AcknowledgeDm1LossPresentation(&view))return 0;
+    dm1_test_clock_now+=4300;(void)M11_GameView_PollDm1SourceHoldClock(&view);
+    M11_GameView_Draw(&view,frame,320,200);
+    if(view.endgameF0444PresentationPhase!=-4||!M11_GameView_AcknowledgeDm1LossPresentation(&view))return 0;
+    (void)M11_GameView_HandlePointerButton(&view,160,150,DM1_V1_MOUSE_MASK_LEFT_PC34);
+    for(int i=0;i<4;i++)(void)M11_GameView_PollDm1SourceCommands(&view);
+    if(view.partyDead||view.world.partyDead||view.endgameF0444PresentationPhase||
+       !view.endgameRestartAllowed||view.world.gameTick!=atSave.tick||
+       !loss_pose(atSave.map,atSave.x,atSave.y,atSave.direction)||
+       !F0891_ORCH_WorldHash_Compat(&view.world,&hash)||hash!=atSave.hash)return 0;
+    for(int hero=0;hero<2;hero++)
+        if(view.world.party.champions[hero].hp.current!=atSave.hp[hero])return 0;
+    /* The game goes on and still takes commands. */
+    for(int i=0;i<30;i++){
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        if(view.world.pc34NativeTimelineFault||view.world.partyDead)return 0;
+    }
+    if(view.world.gameTick!=atSave.tick+30||!loss_input(M12_MENU_INPUT_TURN_LEFT)||
+       view.world.party.direction!=((atSave.direction+3)&3))return 0;
+    puts("PASS save, death by a real monster, RESTART THIS GAME and play on from the saved spot");
+    return 1;
+}
+int main(int argc,char **argv)
+{
+    const char *savePath=argc>1?argv[1]:NULL;
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");struct stat st;
     if(!archive||stat(archive,&st)){puts("SKIP authentic PC34 archive missing");return 77;}
     if(getenv("FIRESTAFF_TEST_DM1_NATIVE_BOOT")||getenv("FIRESTAFF_TEST_DM1_NATIVE_ASSISTED")||
@@ -326,6 +373,7 @@ int main(void)
         !view.endgameCalledWithTrue&&!view.endgameRestartAllowed&&
         !view.candidateMirrorPanelActive&&!view.dm1InventoryChampionOrdinal&&
         !view.dm1V1MovementPipeline.commandQueue.count&&!view.dm1V1MovementPipeline.commandQueue.pendingClickPresent);
+    LOSS_CHECK(!savePath||save_before_loss(savePath));
     memcpy(&lowHpBefore,&view.world,sizeof(lowHpBefore));memcpy(&lowHpExpected,&view.world,sizeof(lowHpExpected));
     for(int hero=0;hero<2;hero++)
         LOSS_CHECK(view.world.party.champions[hero].present&&view.world.party.champions[hero].hp.current>0);
@@ -362,7 +410,8 @@ int main(void)
     LOSS_CHECK(view.world.partyDead&&view.partyDead&&sawC38&&attacks&&damages>=2&&fatalMask==3&&deadEmissions==1&&
         !view.world.party.champions[0].hp.current&&!view.world.party.champions[1].hp.current&&
         view.endgameCalledWithTrue&&view.endgameF0444PresentationPhase==0&&view.endgameTheEndDelayRemainingTicks==240&&
-        !view.dm1Pc34F0446Phase&&!view.gameWon&&!view.world.gameWon&&!view.endgameRestartAllowed);
+        !view.dm1Pc34F0446Phase&&!view.gameWon&&!view.world.gameWon&&
+        view.endgameRestartAllowed==(savePath!=NULL));
     /* Read the existing actual audio sink; do not substitute aggregate
      * audioEventCount for a source identity or install a success callback.
      * m11_pc34_source_sound_request(C00) routes this to the real PC34 SND3
@@ -373,7 +422,7 @@ int main(void)
         view.audioState.initialized,view.audioState.lastSoundIndex,DM1_SND_SCREAM,view.dm1Pc34PendingSound.pendingSoundIndex);
     LOSS_CHECK(view.dm1Pc34SourceSoundBound&&view.dm1Pc34SourceSoundRuntime.user==&view&&
         view.dm1Pc34SourceSoundRuntime.request&&view.audioState.initialized&&view.audioState.lastSoundIndex==DM1_SND_SCREAM);
-    LOSS_CHECK(present_actual_loss());result=0;
+    LOSS_CHECK(savePath?restart_after_loss():present_actual_loss());result=0;
 done:
     M11_GameView_Shutdown(&view);if(menuInitialized)M12_StartupMenu_Destroy(&menu);return result;
 }

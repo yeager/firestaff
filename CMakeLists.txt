@@ -16552,6 +16552,24 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;source-audit;skip-safe")
 
+    # Random play on every level; saves and loads along the way.
+    add_executable(test_m11_dm1_pc34_soak_real
+        tests/test_m11_dm1_pc34_soak_real.c)
+    target_link_libraries(test_m11_dm1_pc34_soak_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_soak_real COMMAND test_m11_dm1_pc34_soak_real 1 400)
+    set_tests_properties(m11_dm1_pc34_soak_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 600
+        ENVIRONMENT "FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;save;soak;skip-safe")
+
+    add_executable(test_memory_world_snapshot_pc34_compat
+        tests/test_memory_world_snapshot_pc34_compat.c)
+    target_link_libraries(test_memory_world_snapshot_pc34_compat PRIVATE firestaff_m10)
+    add_test(NAME memory_world_snapshot_pc34_compat
+        COMMAND test_memory_world_snapshot_pc34_compat)
+    set_tests_properties(memory_world_snapshot_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;save;unit")
+
     add_executable(test_dm1_pc34_native_end_player_m11_rejection
         tests/test_dm1_pc34_native_end_player_m11_rejection.c)
     target_link_libraries(test_dm1_pc34_native_end_player_m11_rejection PRIVATE firestaff_m11)
@@ -75515,8 +75533,15 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
         COMMAND test_m11_dm1_source_loss_monster_real)
     set_tests_properties(m11_dm1_source_loss_monster_original_pc34 PROPERTIES
         TIMEOUT 120 SKIP_RETURN_CODE 77
-        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;source-loss;original-media;current-hp1-assist;headless;optional-real-media")
+    add_test(NAME m11_dm1_save_die_restart_original_pc34
+        COMMAND test_m11_dm1_source_loss_monster_real
+            "${CMAKE_CURRENT_BINARY_DIR}/dm1-save-die-restart.sav")
+    set_tests_properties(m11_dm1_save_die_restart_original_pc34 PROPERTIES
+        TIMEOUT 120 SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;save;source-loss;original-media;current-hp1-assist;headless;optional-real-media")
 endif()
 
 # DUNGEON.C F0165/F0166: real native C14 delete-first reclamation.

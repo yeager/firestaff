@@ -268,7 +268,19 @@ static int explored_cell_is_set(const M11_GameViewState *view, unsigned int cell
     return (view->exploredBits[cell / 32U] & (1U << (cell % 32U))) != 0;
 }
 
+/* A click is queued like the original's; the following polls carry it out. */
+static M11_GameInputResult click_and_run(M11_GameViewState *view, int x, int y,
+                                         int button)
+{
+    const M11_GameInputResult result =
+        M11_GameView_HandlePointerButton(view, x, y, button);
+    int i;
+    for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(view);
+    return result;
+}
+
 int main(void) {
+    int slot;
     const char* dataDir = getenv("FIRESTAFF_DM1_CANONICAL_DIR");
     char defaultDataDir[2048];
     char pc34Runtime[M12_ASSET_DATA_DIR_CAPACITY];
@@ -351,6 +363,17 @@ int main(void) {
     if (!expect(openChestThing != THING_NONE,
                 "authentic PC34 media should provide a decoded container reference")) return 1;
 
+    /* COMMAND.C F0380:2366-2369 saves only with a champion in the party. */
+    view.world.party.championCount = 1;
+    view.world.party.activeChampionIndex = 0;
+    view.world.party.champions[0].present = 1;
+    view.world.party.champions[0].hp.current = 50;
+    view.world.party.champions[0].hp.maximum = 50;
+    view.world.party.champions[0].stamina.current = 500;
+    view.world.party.champions[0].stamina.maximum = 500;
+    view.world.party.champions[0].food = 1500;
+    view.world.party.champions[0].water = 1500;
+
     /* COMMAND.C C140 reaches the native DM1 F0433 save route, whereas F9
      * below owns Firestaff's quicksave envelope. Exercise the actual visible
      * inventory SAVE hotspot (C140) so the button cannot regress into inert
@@ -360,16 +383,18 @@ int main(void) {
     m12_test_setenv("FIRESTAFF_QUICKSAVE_PATH", savePath);
     view.inventoryPanelActive = 1;
     view.dm1MusicOn = 1;
-    if (!expect(M11_GameView_HandlePointerButton(
+    if (!expect(click_and_run(
                     &view, 168, 36, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW && view.dm1MusicOn == 0,
                 "C141 visible music control should toggle live DM1 music")) return 1;
-    if (!expect(M11_GameView_HandlePointerButton(
+    if (!expect(click_and_run(
                     &view, 179, 35, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW,
                 "C140 visible save control should be consumed by live DM1")) return 1;
-    if (!expect(view.inventoryPanelActive == 0,
-                "C140 visible save control should leave inventory input route")) return 1;
+    /* LOADSAVE.C F0433:691/1778 keeps the inventory ordinal, so the open
+     * inventory is still there when the dialog closes. */
+    if (!expect(view.inventoryPanelActive == 1,
+                "C140 visible save control should keep the inventory open")) return 1;
     if (!expect(view.dialogOverlayActive,
                 "C140 visible save control should open the DM1 save-disk menu")) return 1;
     if (!expect(M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) ==
@@ -379,13 +404,17 @@ int main(void) {
                 "C140 visible save control should write a loadable DM1 save")) return 1;
 
     view.inventoryPanelActive = 1;
-    if (!expect(M11_GameView_HandlePointerButton(
+    if (!expect(click_and_run(
                     &view, 190, 35, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW && view.resting &&
                     view.world.partyIsResting && view.world.lifecycle.rest.isResting,
                 "C145 visible Zz control should start the complete rest state")) return 1;
+    /* The inventory cannot be used while the party sleeps. */
+    view.resting = 0;
+    view.world.partyIsResting = 0;
+    view.world.lifecycle.rest.isResting = 0;
     view.inventoryPanelActive = 1;
-    if (!expect(M11_GameView_HandlePointerButton(
+    if (!expect(click_and_run(
                     &view, 209, 35, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW && !view.inventoryPanelActive,
                 "C011 visible close control should dismiss inventory")) return 1;
@@ -403,7 +432,7 @@ int main(void) {
     view.world.partyIsResting = 0;
     view.world.lifecycle.rest.isResting = 0;
     view.inventoryPanelActive = 1;
-    if (!expect(M11_GameView_HandlePointerButton(
+    if (!expect(click_and_run(
                     &view, 179, 35, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW,
                 "C140 creates the default DM1 save directory")) return 1;
@@ -440,6 +469,21 @@ int main(void) {
                 "DM1 startup resume owner should accept Firestaff quicksave envelope")) return 1;
     if (!expect(M11_GameView_GetV1OpenChestThing(&view) == openChestThing,
                 "DM1 startup resume owner should restore quicksave sidecar state")) return 1;
+    /* The second save keeps the first as .bak, which stands in when the save
+     * itself is cut short or gone. */
+    if (!expect(M11_GameView_QuickSave(&view), "second quick save should succeed")) return 1;
+    {
+        FILE* damaged = fopen(savePath, "wb");
+        if (!expect(damaged != NULL && fwrite("FSM11QS2", 1u, 8u, damaged) == 8u &&
+                    fclose(damaged) == 0, "test should cut the save short")) return 1;
+    }
+    if (!expect(M11_GameView_LoadDm1SavePath(&view, savePath, NULL),
+                "a damaged save should fall back to its backup")) return 1;
+    if (!expect(remove(savePath) == 0 &&
+                M11_GameView_LoadDm1SavePath(&view, savePath, NULL),
+                "a missing save should fall back to its backup")) return 1;
+    if (!expect(M11_GameView_QuickSave(&view),
+                "saving again should restore the save itself")) return 1;
     mapIndex = view.world.party.mapIndex;
     mapX = view.world.party.mapX;
     mapY = view.world.party.mapY;
@@ -558,6 +602,10 @@ int main(void) {
      * Firestaff-native quicksave cannot accidentally satisfy this interop leg. */
     snprintf(savePath, sizeof(savePath), "%s/firestaff-dm1-pc34-runtime.sav", saveTemplate);
     m12_test_setenv("FIRESTAFF_QUICKSAVE_PATH", savePath);
+    /* The export now carries the live dungeon, and F0435 checks that every
+     * carried object exists in it. The hand-made fixture's objects do not. */
+    for (slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot)
+        originalResumed.world.party.champions[0].inventory[slot] = THING_NONE;
     if (!expect(M11_GameView_QuickSave(&originalResumed),
                 "M11 should quicksave a runtime resumed from original PC34")) return 1;
     snprintf(savePath, sizeof(savePath), "%s/firestaff-dm1-pc34-roundtrip.dat", saveTemplate);

@@ -22,6 +22,7 @@
 #include "memory_savegame_pc34_native_export_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
+#include "memory_world_snapshot_pc34_compat.h"
 #include "nexus_v1_save.h"
 #include "theron_v1_save_load.h"
 #include "theron_v1_srm_classifier.h"
@@ -1366,46 +1367,20 @@ static int try_parse_dm1_amiga_entry(M12_SaveBrowserEntry* entry) {
     return 1;
 }
 
-static int try_parse_dm1_native_entry(M12_SaveBrowserEntry* entry) {
-    struct GameWorld_Compat world;
-    struct DM1SaveHeader hdr;
-    FILE* fp;
-    unsigned char magic[8];
-    int rc;
+/* Fills in level, champions and label for a save that Firestaff wrote. */
+static void describe_dm1_native_party(M12_SaveBrowserEntry* entry,
+                                      const struct PartyState_Compat* party) {
     int i;
-    int offset;
+    int offset = 0;
     char nameBuf[16];
 
-    if (!entry || entry->expectedGameCode != SAVEGAME_PC34_GAME_CODE_DM1) {
-        return 0;
-    }
-    fp = fopen(entry->fullPath, "rb");
-    if (!fp) return 0;
-    if (fread(magic, 1, sizeof(magic), fp) != sizeof(magic)) {
-        fclose(fp);
-        return 0;
-    }
-    fclose(fp);
-    if (memcmp(magic, DM1_SAVE_MAGIC, sizeof(magic)) != 0) {
-        return 0;
-    }
-
-    memset(&world, 0, sizeof(world));
-    memset(&hdr, 0, sizeof(hdr));
-    rc = DM1_LoadGame(entry->fullPath, &world, &hdr);
-    if (rc != DM1_SAVE_OK) {
-        return 0;
-    }
-
     entry->valid = 1;
-    entry->mapLevel = world.party.mapIndex;
-    entry->championCount = world.party.championCount;
+    entry->mapLevel = party->mapIndex;
+    entry->championCount = party->championCount;
     entry->champions[0] = '\0';
-    offset = 0;
-    for (i = 0; i < world.party.championCount &&
-                i < CHAMPION_MAX_PARTY; ++i) {
-        if (!world.party.champions[i].present) continue;
-        format_champion_name(world.party.champions[i].name,
+    for (i = 0; i < party->championCount && i < CHAMPION_MAX_PARTY; ++i) {
+        if (!party->champions[i].present) continue;
+        format_champion_name(party->champions[i].name,
                              nameBuf, (int)sizeof(nameBuf));
         if (nameBuf[0] == '\0') continue;
         if (offset > 0) {
@@ -1430,6 +1405,46 @@ static int try_parse_dm1_native_entry(M12_SaveBrowserEntry* entry) {
         snprintf(entry->label, SAVE_BROWSER_LABEL_MAX,
                  "%s (Firestaff native save)", entry->gameId);
     }
+}
+
+static int try_parse_dm1_native_entry(M12_SaveBrowserEntry* entry) {
+    struct GameWorld_Compat world;
+    struct DM1SaveHeader hdr;
+    FILE* fp;
+    unsigned char magic[8];
+    int rc;
+
+    if (!entry || entry->expectedGameCode != SAVEGAME_PC34_GAME_CODE_DM1) {
+        return 0;
+    }
+    fp = fopen(entry->fullPath, "rb");
+    if (!fp) return 0;
+    if (fread(magic, 1, sizeof(magic), fp) != sizeof(magic)) {
+        fclose(fp);
+        return 0;
+    }
+    fclose(fp);
+    if (WorldSnapshot_IsSnapshot(magic, sizeof(magic))) {
+        struct PartyState_Compat party;
+        uint8_t* bytes = NULL;
+        size_t size = 0u;
+        rc = asset_read_path_alloc(entry->fullPath, &bytes, &size) &&
+            WorldSnapshot_ReadParty(bytes, size, &party) == WORLD_SNAPSHOT_OK;
+        free(bytes);
+        if (rc) describe_dm1_native_party(entry, &party);
+        return rc;
+    }
+    if (memcmp(magic, DM1_SAVE_MAGIC, sizeof(magic)) != 0) {
+        return 0;
+    }
+
+    memset(&world, 0, sizeof(world));
+    memset(&hdr, 0, sizeof(hdr));
+    rc = DM1_LoadGame(entry->fullPath, &world, &hdr);
+    if (rc != DM1_SAVE_OK) {
+        return 0;
+    }
+    describe_dm1_native_party(entry, &world.party);
     F0883_WORLD_Free_Compat(&world);
     (void)hdr;
     return 1;

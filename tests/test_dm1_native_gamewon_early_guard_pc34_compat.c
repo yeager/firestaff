@@ -256,8 +256,9 @@ static int winning_chaos_controls(void)
  CHECK(!probe(&variant,&actualSource,&actualPayload,DM1_NATIVE_GROUP_LOS_INVALID));
  variant.gameWon=1;source=actualSource;payload=actualPayload;payload.fireAtTick++;
  CHECK(!probe(&variant,&source,&payload,DM1_NATIVE_GROUP_LOS_INVALID));
+ /* Another group may have stepped in since the event got its priority. */
  payload=actualPayload;source.priority++;payload.aux4=(payload.aux4&~255)|source.priority;
- CHECK(!probe(&variant,&source,&payload,DM1_NATIVE_GROUP_LOS_INVALID));
+ CHECK(!probe(&variant,&source,&payload,DM1_NATIVE_GROUP_LOS_LEGIT_SOURCE_IGNORE));
  source=actualSource;payload=actualPayload;payload.aux1=22;
  CHECK(!probe(&variant,&source,&payload,DM1_NATIVE_GROUP_LOS_INVALID));
  /* Const typed/raw source identity variants; no runtime record is changed. */

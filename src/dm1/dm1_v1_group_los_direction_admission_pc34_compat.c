@@ -186,10 +186,11 @@ enum DM1NativeGroupLosAdmissionPc34
     if(group->next==THING_NONE||dm1_native_group_u16(raw)!=group->next||
        dm1_native_group_u16(raw+2)!=group->slot||raw[4]!=group->creatureType||
        e->aux1!=group->creatureType)return DM1_NATIVE_GROUP_LOS_INVALID;
-    /* GROUP.C F0209:1914 fixes reaction priority from source MovementTicks. */
+    /* GROUP.C F0209:1919 took the priority from the group that stood here when
+     * the event was made. Another group may have stepped in since then, and
+     * F0209 never reads the priority back, so it says nothing about this one. */
     if(!F0890d_ORCH_GetCreatureInfoForWorld_Compat(w,group->creatureType,&info)||
-       info.movementTicks<0||info.movementTicks>255||
-       source->priority!=255-info.movementTicks)return DM1_NATIVE_GROUP_LOS_INVALID;
+       info.movementTicks<0||info.movementTicks>255)return DM1_NATIVE_GROUP_LOS_INVALID;
     /* GROUP.C F0209:1946-1953 returns for a won archenemy BEFORE any
      * ACTIVE_GROUP dereference, flux reset, F0228 or RNG. This is a source
      * ignore, not missing native ownership to invent or silently repair. */

@@ -20,6 +20,27 @@ The strict binder keeps the cheese (G525) beside the four mummies as original
 pixels, and the test expects a model. The checks after it do not run. The
 same stop exists on 635380b1.
 
+## From New Game to the ending
+
+Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
+
+1. Get a scripted run from New Game to THE END on today's rules. The run of
+   2026-12-15 passed; creature behaviour has changed since. It now stops on
+   map 3 before the Teowand. It is an assisted test run, not a person playing.
+2. Play random hours on every level
+   (`test_m11_dm1_pc34_soak_real <seeds> <ticks>`) and repair every stop. A
+   rejected event stops the game for good: `pc34NativeTimelineFault`. Then
+   make such an event cost one event and a log line, never the whole game.
+3. Export a game started from the menu as an original PC 3.4 save.
+   `DM1_SaveGamePC34` refuses its 467-slot event list. Playing, saving and
+   loading in Firestaff do not need it.
+4. Diagnose the failing checks nearest play: ten things from a Red Dragon
+   (`m11_creature_fixed_possession`), Fluxcage clean-up at the fusion
+   (`dm1_f0446_native_cleanup_m11`), the party scent at a step
+   (`m11_dm1_f0249_party_context`) and quitting from the title
+   (`dm1_v1_pc34_native_cli_boot`).
+5. Audit ENDGAME.C and the drawing code against the PC 3.4 source.
+
 ## Source audit follow-up (2026-12-30)
 
 GROUP.C, PROJEXPL.C and REVIVE.C F0280-F0283 have been compared with the
@@ -66,9 +87,10 @@ Outdated expectations left to repair:
 
 Not diagnosed:
 
-- `m11_quick_resume_roundtrip` no longer crashes, but the inventory's SAVE
-  icon leaves the panel open.
 - `dm1_v1_original_save_c11_m11_runtime`.
+- Tests write the user's own settings file. A saved French edition then makes
+  `m11_dm1_source_loss_monster` and `m11_dm1_native_menu_newgame` fail; run
+  them with an empty `HOME`.
 - `dm1_v1_pc34_loose_startup_paths` and `conflicting_native_dungeon_rejected`:
   a folder with a second, renamed or invalid dungeon file still starts.
 - `m11_inventory_full_panel_runtime_source_lock` crashes, and
@@ -6404,19 +6426,9 @@ parity.
 
 Reviewed 2026-08-29. Only open work is listed here.
 
-- Deferred savegame gap: native quicksave does not serialize dungeon Thing
-  tables; dm1_v1_original_save_pc34_handoff_adopt_runtime_world reuses the
-  original dungeon when the loaded blob lacks one. A chest-0 pickup of 28f1
-  correctly leaves head 28f0 before serialization, but resume restores head
-  28f1 while the hand also retains 28f1. Preserve changed Thing ownership in
-  a future save-format repair; current chest interaction tests do not prove
-  full save/resume fidelity. This existing limitation is separate from the
-  corrected live G0425 slot persistence and same-slot release handling.
-
 - Extend DM1 chest shutdown and owner-transition evidence beyond the original
   PC3.4 corpus. The authentic PC34 object corpus now closes each chest through
   the normal inventory toggle and verifies its original resident chain.
-  Save/resume remains separately deferred.
 
 - Extend original-media inventory interaction verification to chest contents,
   scroll text/pixel equality and supported editions beyond PC3.4. Original

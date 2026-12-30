@@ -242,7 +242,8 @@ static int dm1wt_ghost(M11_GameViewState *s,unsigned char *fb,int goalX,int goal
 }
 static int dm1wt_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
 {
- for(int step=0;step<512&&!pose(s,3,x,y,d);step++) {
+ int waited=0;
+ for(int step=0;step<512+waited&&!pose(s,3,x,y,d);step++) {
   WT_REQUIRE(dm1wt_poison(s),"actual map3 progression retains source poison status and live champions");
   if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") && s->world.things->potions[21].type==10) {
    for(int h=0;h<3;h++)if(s->world.lifecycle.champions[h].poisonEventCount) {
@@ -267,7 +268,16 @@ static int dm1wt_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
     WT_REQUIRE(dm1g3_wasp_with_formation(s,fb,x,y,d,dm1wt_front_formation),"the genuinely returned original Wasp frontier uses its existing source-verified public combat or living disengagement");
     continue;
    }
-   WT_REQUIRE(0,"a distant Wasp is not evidence that the actual blocked corridor is a Ghost frontier");
+   /* Some creature in the corridor blocks the way for now. A player waits
+    * for it to walk on, unless it is the Ghost that has to be fought. */
+   if(locate_group(s,32,&gx,&gy,&cells)==3&&abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=2) {
+    WT_REQUIRE(s->world.things->groups[32].health[0]&&dm1wt_ghost(s,fb,x,y,d),"adjacent Ghost frontier uses genuine Des Ew");
+    continue;
+   }
+   if(!waited)for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&locate_group(s,gi,&gx,&gy,&cells)==3&&
+      abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=8)
+    fprintf(stderr,"actual corridor blocker C04%d type%d pose%d,%d HP%u tick%u\n",gi,s->world.things->groups[gi].creatureType,gx,gy,s->world.things->groups[gi].health[0],s->world.gameTick);
+   WT_REQUIRE(++waited<=400&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"the creature that blocks the corridor walks on within400 ordinary ticks");
   }
   else {
    fprintf(stderr,"actual Worm planner no unoccupied path goal%d,%d,d%d party%d,%d tick%u\n",x,y,d,s->world.party.mapX,s->world.party.mapY,s->world.gameTick);

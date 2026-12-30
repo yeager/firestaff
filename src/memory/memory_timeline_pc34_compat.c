@@ -415,10 +415,13 @@ int F0731_TIMELINE_NativeSlotLookup_Compat(
     struct DM1_Event_V1* outSourceEvent,
     struct TimelineEvent_Compat* outPayload)
 {
-    if (!timeline_native_queue_is_valid(queue) ||
+    /* An empty slot is 0 either way. Callers walk all 467 slots several
+     * times per tick, so settle that before validating the whole queue. */
+    if (!queue || !outSourceEvent || !outPayload ||
         physicalSlot < 0 || physicalSlot >= queue->capacity ||
-        !outSourceEvent || !outPayload ||
-        queue->nativePool.events[physicalSlot].type == DM1_EVENT_NONE) return 0;
+        physicalSlot >= TIMELINE_QUEUE_STORAGE_CAPACITY ||
+        queue->nativePool.events[physicalSlot].type == DM1_EVENT_NONE ||
+        !timeline_native_queue_is_valid(queue)) return 0;
     *outSourceEvent = queue->nativePool.events[physicalSlot];
     *outPayload = queue->events[physicalSlot];
     return 1;

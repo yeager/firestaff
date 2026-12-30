@@ -31,6 +31,7 @@ enum {
 #include "redmcsb_f0738_music_continue_pc34_compat.h"
 #include "dm1_pc34_c75_native_timeline.h"
 #include "dm1_pc34_c77_c79_native_timeline.h"
+#include "memory_world_snapshot_pc34_compat.h"
 #include "memory_graphics_dat_state_pc34_compat.h"
 #include "memory_graphics_dat_select_pc34_compat.h"
 #include "memory_graphics_dat_pc34_compat.h"
@@ -19379,6 +19380,24 @@ static int m11_load_quicksave_explored_bits(M11_GameViewState *state,
     return 1;
 }
 
+static void m11_capture_quicksave_v1_runtime(
+    const M11_GameViewState *state,
+    unsigned short openChestThing,
+    int openChestOpenedByEye,
+    DM1_V1_RuntimeSidecarPc34 *sidecar)
+{
+    memset(sidecar, 0, sizeof(*sidecar));
+    sidecar->leaderHandObjectPresent = state->leaderHandObjectPresent;
+    sidecar->leaderHandThing = state->leaderHandThing;
+    sidecar->openChestThing = openChestThing;
+    sidecar->openChestOpenedByEye = openChestOpenedByEye;
+    sidecar->candidateMirrorOrdinal = state->candidateMirrorOrdinal;
+    sidecar->candidateMirrorPartyIndex = state->candidateMirrorPartyIndex;
+    sidecar->candidateMirrorPanelActive = state->candidateMirrorPanelActive;
+    sidecar->inventoryPanelActive = state->inventoryPanelActive;
+    sidecar->lastPartyMovementTick = state->lastPartyMovementTick;
+}
+
 static int m11_write_quicksave_v1_runtime(const M11_GameViewState *state,
                                           const char *path,
                                           unsigned short openChestThing,
@@ -19389,24 +19408,44 @@ static int m11_write_quicksave_v1_runtime(const M11_GameViewState *state,
     if (!state || !path || !path[0]) {
         return 0;
     }
-    memset(&sidecar, 0, sizeof(sidecar));
-    sidecar.leaderHandObjectPresent = state->leaderHandObjectPresent;
-    sidecar.leaderHandThing = state->leaderHandThing;
-    sidecar.openChestThing = openChestThing;
-    sidecar.openChestOpenedByEye = openChestOpenedByEye;
-    sidecar.candidateMirrorOrdinal = state->candidateMirrorOrdinal;
-    sidecar.candidateMirrorPartyIndex = state->candidateMirrorPartyIndex;
-    sidecar.candidateMirrorPanelActive = state->candidateMirrorPanelActive;
-    sidecar.inventoryPanelActive = state->inventoryPanelActive;
-    sidecar.lastPartyMovementTick = state->lastPartyMovementTick;
+    m11_capture_quicksave_v1_runtime(state, openChestThing,
+                                     openChestOpenedByEye, &sidecar);
     return DM1_V1_RuntimeSidecar_WritePc34Compat(&sidecar, path);
+}
+
+static void m11_apply_quicksave_v1_runtime(
+    M11_GameViewState *state,
+    const DM1_V1_RuntimeSidecarPc34 *sidecar)
+{
+    DM1OriginalSavePC34HoCResumeState hocResume;
+
+    state->leaderHandObjectPresent = sidecar->leaderHandObjectPresent;
+    state->leaderHandThing = sidecar->leaderHandThing;
+    state->leaderHandIconIndex = -1;
+    state->leaderHandObjectName[0] = '\0';
+    state->v1OpenChestThing = sidecar->openChestThing;
+    state->v1OpenChestSlotsValid = 0;
+    state->v1OpenChestOpenedByEye = sidecar->openChestOpenedByEye;
+    memset(&hocResume, 0, sizeof(hocResume));
+    hocResume.candidate_mirror_ordinal = sidecar->candidateMirrorOrdinal;
+    hocResume.candidate_party_index = sidecar->candidateMirrorPartyIndex;
+    hocResume.candidate_panel_active = sidecar->candidateMirrorPanelActive;
+    hocResume.inventory_panel_active = sidecar->inventoryPanelActive;
+    dm1_v1_original_save_pc34_handoff_normalize_hoc_resume_state(
+        &state->world, &hocResume);
+    state->candidateMirrorOrdinal = hocResume.candidate_mirror_ordinal;
+    state->candidateMirrorPartyIndex = hocResume.candidate_party_index;
+    state->candidateMirrorPanelActive = hocResume.candidate_panel_active;
+    state->inventoryPanelActive = hocResume.inventory_panel_active;
+    state->lastPartyMovementTick = sidecar->lastPartyMovementTick;
+    state->candidateMirrorRenameActive = 0;
+    memset(&state->candidateMirrorRename, 0, sizeof(state->candidateMirrorRename));
 }
 
 static int m11_load_quicksave_v1_runtime(M11_GameViewState *state,
                                          const char *path)
 {
     DM1_V1_RuntimeSidecarPc34 sidecar;
-    DM1OriginalSavePC34HoCResumeState hocResume;
 
     if (!state || !path || !path[0]) {
         return 0;
@@ -19415,28 +19454,7 @@ static int m11_load_quicksave_v1_runtime(M11_GameViewState *state,
             path, state->world.gameTick, &sidecar)) {
         return 0;
     }
-
-    state->leaderHandObjectPresent = sidecar.leaderHandObjectPresent;
-    state->leaderHandThing = sidecar.leaderHandThing;
-    state->leaderHandIconIndex = -1;
-    state->leaderHandObjectName[0] = '\0';
-    state->v1OpenChestThing = sidecar.openChestThing;
-    state->v1OpenChestSlotsValid = 0;
-    state->v1OpenChestOpenedByEye = sidecar.openChestOpenedByEye;
-    memset(&hocResume, 0, sizeof(hocResume));
-    hocResume.candidate_mirror_ordinal = sidecar.candidateMirrorOrdinal;
-    hocResume.candidate_party_index = sidecar.candidateMirrorPartyIndex;
-    hocResume.candidate_panel_active = sidecar.candidateMirrorPanelActive;
-    hocResume.inventory_panel_active = sidecar.inventoryPanelActive;
-    dm1_v1_original_save_pc34_handoff_normalize_hoc_resume_state(
-        &state->world, &hocResume);
-    state->candidateMirrorOrdinal = hocResume.candidate_mirror_ordinal;
-    state->candidateMirrorPartyIndex = hocResume.candidate_party_index;
-    state->candidateMirrorPanelActive = hocResume.candidate_panel_active;
-    state->inventoryPanelActive = hocResume.inventory_panel_active;
-    state->lastPartyMovementTick = sidecar.lastPartyMovementTick;
-    state->candidateMirrorRenameActive = 0;
-    memset(&state->candidateMirrorRename, 0, sizeof(state->candidateMirrorRename));
+    m11_apply_quicksave_v1_runtime(state, &sidecar);
     return 1;
 }
 
@@ -28795,6 +28813,331 @@ static void m11_dispatch_due_dm1_rebirth(M11_GameViewState *state) {
         (void)DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(&state->world);
 }
 
+static int m11_path_is_readable(const char *path);
+static void m11_dm1_c13_visible_runtime_handoff_clear(
+    const M11_GameViewState* state);
+
+/* The host-side part of a DM1 game that lives beside the world: movement
+ * delays, action locks, spell symbols, scent trail and the leader's hand.
+ * Saved as named fields next to the world, so all of it belongs to one file.
+ * Fields may only be added at the end of this struct. */
+typedef struct {
+    uint32_t gameId;
+    int32_t resting;
+    int32_t partyDead;
+    int32_t championDeathHandledMask;
+    int32_t creatureBehaviorBootstrapped;
+    int32_t musicOn;
+    int32_t disabledMovementTicks;
+    int32_t projectileDisabledMovementTicks;
+    int32_t lastProjectileDisabledMovementDirection;
+    int32_t lastPartyMovementTime;
+} M11_Dm1SnapshotScalars;
+
+typedef struct {
+    M11_Dm1SnapshotScalars scalars;
+    DM1_V1_RuntimeSidecarPc34 runtime;
+    uint32_t exploredBits[M11_QUICKSAVE_EXPLORED_BITS_COUNT];
+    DM1_V1_NeedsScentListPc34Compat scents;
+    DM1_SpellCastingState spells;
+    struct RuneSequence_Compat spellBuffer;
+    DM1_V1_LiveActionEffectsPc34 liveActionEffects;
+    unsigned char actionDisabledTicks[CHAMPION_MAX_PARTY];
+    unsigned char actionDisabledIndex[CHAMPION_MAX_PARTY];
+    unsigned char actionEnableSlotOrdinal[CHAMPION_MAX_PARTY];
+    unsigned char pendingShootReadyHandRefill[CHAMPION_MAX_PARTY];
+} M11_Dm1SnapshotHost;
+
+enum { M11_DM1_SNAPSHOT_FIELD_COUNT = 11 };
+
+static void m11_dm1_snapshot_fields(M11_Dm1SnapshotHost *host,
+                                    WorldSnapshotField *fields)
+{
+#define M11_FIELD(index, member) do { \
+        fields[index].name = "host." #member; \
+        fields[index].data = &host->member; \
+        fields[index].size = (uint32_t)sizeof(host->member); \
+    } while (0)
+    M11_FIELD(0, scalars);
+    M11_FIELD(1, runtime);
+    M11_FIELD(2, exploredBits);
+    M11_FIELD(3, scents);
+    M11_FIELD(4, spells);
+    M11_FIELD(5, spellBuffer);
+    M11_FIELD(6, liveActionEffects);
+    M11_FIELD(7, actionDisabledTicks);
+    M11_FIELD(8, actionDisabledIndex);
+    M11_FIELD(9, actionEnableSlotOrdinal);
+    M11_FIELD(10, pendingShootReadyHandRefill);
+#undef M11_FIELD
+}
+
+static void m11_dm1_snapshot_capture_host(const M11_GameViewState *state,
+                                          unsigned short openChestThing,
+                                          int openChestOpenedByEye,
+                                          M11_Dm1SnapshotHost *host)
+{
+    memset(host, 0, sizeof(*host));
+    host->scalars.gameId = state->dm1GameID;
+    host->scalars.resting = state->resting;
+    host->scalars.partyDead = state->partyDead;
+    host->scalars.championDeathHandledMask = state->championDeathHandledMask;
+    host->scalars.creatureBehaviorBootstrapped =
+        state->creatureBehaviorBootstrapped;
+    host->scalars.musicOn = state->dm1MusicOn;
+    host->scalars.disabledMovementTicks =
+        state->dm1V1MovementPipeline.disabledMovementTicks;
+    host->scalars.projectileDisabledMovementTicks =
+        state->dm1V1MovementPipeline.projectileDisabledMovementTicks;
+    host->scalars.lastProjectileDisabledMovementDirection =
+        state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection;
+    host->scalars.lastPartyMovementTime =
+        (int32_t)state->dm1V1MovementPipeline.lastPartyMovementTime;
+    m11_capture_quicksave_v1_runtime(state, openChestThing,
+                                     openChestOpenedByEye, &host->runtime);
+    memcpy(host->exploredBits, state->exploredBits, sizeof(host->exploredBits));
+    host->scents = state->championScents;
+    host->spells = state->dm1SpellCasting;
+    host->spellBuffer = state->spellBuffer;
+    host->liveActionEffects = state->dm1LiveActionEffects;
+    memcpy(host->actionDisabledTicks, state->actionDisabledTicks,
+           sizeof(host->actionDisabledTicks));
+    memcpy(host->actionDisabledIndex, state->actionDisabledIndex,
+           sizeof(host->actionDisabledIndex));
+    memcpy(host->actionEnableSlotOrdinal, state->actionEnableSlotOrdinal,
+           sizeof(host->actionEnableSlotOrdinal));
+    memcpy(host->pendingShootReadyHandRefill,
+           state->pendingShootReadyHandRefill,
+           sizeof(host->pendingShootReadyHandRefill));
+}
+
+static void m11_dm1_snapshot_apply_host(M11_GameViewState *state,
+                                        const M11_Dm1SnapshotHost *host)
+{
+    struct Dm1V1MovementPipelinePc34Compat *movement =
+        &state->dm1V1MovementPipeline;
+
+    state->dm1GameID = host->scalars.gameId;
+    state->resting = host->scalars.resting;
+    state->partyDead = host->scalars.partyDead;
+    state->championDeathHandledMask =
+        (unsigned char)host->scalars.championDeathHandledMask;
+    state->creatureBehaviorBootstrapped =
+        host->scalars.creatureBehaviorBootstrapped;
+    DM1_V1_MovementPipeline_InitPc34Compat(movement);
+    movement->disabledMovementTicks = host->scalars.disabledMovementTicks;
+    movement->projectileDisabledMovementTicks =
+        host->scalars.projectileDisabledMovementTicks;
+    movement->lastProjectileDisabledMovementDirection =
+        host->scalars.lastProjectileDisabledMovementDirection;
+    movement->lastPartyMovementTime =
+        (uint32_t)host->scalars.lastPartyMovementTime;
+    movement->gameTick = state->world.gameTick;
+    memcpy(state->exploredBits, host->exploredBits, sizeof(state->exploredBits));
+    state->championScents = host->scents;
+    state->dm1SpellCasting = host->spells;
+    state->spellBuffer = host->spellBuffer;
+    state->dm1LiveActionEffects = host->liveActionEffects;
+    memcpy(state->actionDisabledTicks, host->actionDisabledTicks,
+           sizeof(state->actionDisabledTicks));
+    memcpy(state->actionDisabledIndex, host->actionDisabledIndex,
+           sizeof(state->actionDisabledIndex));
+    memcpy(state->actionEnableSlotOrdinal, host->actionEnableSlotOrdinal,
+           sizeof(state->actionEnableSlotOrdinal));
+    memcpy(state->pendingShootReadyHandRefill,
+           host->pendingShootReadyHandRefill,
+           sizeof(state->pendingShootReadyHandRefill));
+    m11_apply_quicksave_v1_runtime(state, &host->runtime);
+}
+
+static int m11_dm1_can_snapshot(const M11_GameViewState *state)
+{
+    return state && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+           state->world.dungeon && state->world.dungeon->tilesLoaded &&
+           state->world.things && state->world.things->loaded;
+}
+
+/* LOADSAVE.C F0433 writes a new file and keeps the previous save as the
+ * backup. A failed write must never cost the player the old save. */
+static int m11_dm1_write_snapshot(M11_GameViewState *state, const char *path)
+{
+    M11_Dm1SnapshotHost host;
+    WorldSnapshotField fields[M11_DM1_SNAPSHOT_FIELD_COUNT];
+    char temporary[M11_GAME_VIEW_PATH_CAPACITY + 8];
+    char backup[M11_GAME_VIEW_PATH_CAPACITY + 8];
+    unsigned char *bytes = NULL;
+    size_t size = 0u;
+    const unsigned short openChestThing = state->v1OpenChestThing;
+    const int openedByEye = state->v1OpenChestOpenedByEye;
+    FILE *file;
+    int written;
+    int result;
+
+    /* CHEST.C F0334:112-133 puts the panel's objects back in the chest. */
+    DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
+    m11_mark_explored(state);
+    m11_dm1_snapshot_capture_host(state, openChestThing, openedByEye, &host);
+    m11_dm1_snapshot_fields(&host, fields);
+    result = WorldSnapshot_Write(&state->world, fields,
+                                 M11_DM1_SNAPSHOT_FIELD_COUNT, &bytes, &size);
+    if (result != WORLD_SNAPSHOT_OK) {
+        m11_set_status(state, "SAVE", WorldSnapshot_ErrorString(result));
+        return 0;
+    }
+    if (snprintf(temporary, sizeof(temporary), "%s.tmp", path) >=
+            (int)sizeof(temporary) ||
+        snprintf(backup, sizeof(backup), "%s.bak", path) >=
+            (int)sizeof(backup)) {
+        free(bytes);
+        m11_set_status(state, "SAVE", "SAVE PATH TOO LONG");
+        return 0;
+    }
+    file = fopen(temporary, "wb");
+    if (!file) {
+        free(bytes);
+        m11_set_status(state, "SAVE", "OPEN FAILED");
+        return 0;
+    }
+    written = fwrite(bytes, 1u, size, file) == size;
+    free(bytes);
+    if (fclose(file) != 0) written = 0;
+    if (!written) {
+        (void)remove(temporary);
+        m11_set_status(state, "SAVE", "WRITE FAILED");
+        return 0;
+    }
+    if (m11_path_is_readable(path)) {
+        (void)remove(backup);
+        (void)rename(path, backup);
+        (void)remove(path);
+    }
+    if (rename(temporary, path) != 0) {
+        (void)rename(backup, path);
+        (void)remove(temporary);
+        m11_set_status(state, "SAVE", "WRITE FAILED");
+        return 0;
+    }
+    state->lastSaveTick = (uint32_t)state->world.gameTick;
+    /* LOADSAVE.C F0433:1709: a saved game may be restarted after death. */
+    if (m11_dm1_english_input_identity(state)) state->endgameRestartAllowed = 1;
+    M12_Config_SetLastSavePath(path);
+    return 1;
+}
+
+static int m11_dm1_file_is_snapshot(const char *path)
+{
+    unsigned char magic[8];
+    FILE *file = path && strstr(path, "::") == NULL ? fopen(path, "rb") : NULL;
+    const int complete = file &&
+        fread(magic, 1u, sizeof(magic), file) == sizeof(magic);
+    if (file) (void)fclose(file);
+    return complete && WorldSnapshot_IsSnapshot(magic, sizeof(magic));
+}
+
+/* requiredGameId: LOADSAVE.C F0435:2670-2678 only lets a restart after the
+ * end continue the same game. NULL accepts any game. */
+static int m11_dm1_load_snapshot_file(M11_GameViewState *state, const char *path,
+                                      const uint32_t *requiredGameId)
+{
+    M11_Dm1SnapshotHost host;
+    WorldSnapshotField fields[M11_DM1_SNAPSHOT_FIELD_COUNT];
+    struct GameWorld_Compat *loaded;
+    struct DM1SaveResumeRequest request;
+    struct DM1SaveResumeReceipt receipt;
+    uint8_t *bytes = NULL;
+    size_t size = 0u;
+    int result;
+
+    if (!m11_dm1_can_snapshot(state)) return 0;
+    if (!asset_read_path_alloc(path, &bytes, &size)) {
+        m11_set_status(state, "LOAD", "READ FAILED");
+        return 0;
+    }
+    loaded = (struct GameWorld_Compat *)calloc(1u, sizeof(*loaded));
+    if (!loaded) {
+        free(bytes);
+        m11_set_status(state, "LOAD", "OUT OF MEMORY");
+        return 0;
+    }
+    m11_dm1_snapshot_capture_host(state, THING_NONE, 0, &host);
+    m11_dm1_snapshot_fields(&host, fields);
+    result = WorldSnapshot_Read(bytes, size, &state->world, loaded, fields,
+                                M11_DM1_SNAPSHOT_FIELD_COUNT);
+    free(bytes);
+    if (result != WORLD_SNAPSHOT_OK) {
+        free(loaded);
+        m11_set_status(state, "LOAD", WorldSnapshot_ErrorString(result));
+        return 0;
+    }
+    memset(&request, 0, sizeof(request));
+    memset(&receipt, 0, sizeof(receipt));
+    request.sourceId = state->sourceId;
+    request.path = path;
+    request.gameTick = loaded->gameTick;
+    if ((requiredGameId &&
+         host.scalars.gameId != *requiredGameId) ||
+        !DM1_BuildSaveResumeReceipt(&request, &receipt) ||
+        !receipt.allowed || !receipt.loadSucceeded ||
+        !m11_adopt_dm1_world_keep_g0380_program_session(state, loaded)) {
+        F0883_WORLD_Free_Compat(loaded);
+        free(loaded);
+        m11_set_status(state, "LOAD", "SAVE ADOPTION FAILED");
+        return 0;
+    }
+    free(loaded);
+    receipt.musicOn = host.scalars.musicOn;
+    state->dm1ViewportRuntimeOrigin =
+        DM1_V1_VIEWPORT_RUNTIME_ORIGIN_QUICKSAVE_RESUME_PC34;
+    m11_dm1_c13_visible_runtime_handoff_clear(state);
+    m11_pc34_source_sound_reset(state);
+    memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+    memset(state->dm1Pc34MovementBar, 0, sizeof(state->dm1Pc34MovementBar));
+    M11_GameView_ClearActingChampion(state);
+    m11_dm1_snapshot_apply_host(state, &host);
+    m11_dm1_spell_sync_caster_to_legacy(state);
+    m11_refresh_hash(state);
+    if (!m11_apply_dm1_save_resume_receipt(state, &receipt)) return 0;
+    /* LOADSAVE.C F0435:2900: a loaded game may be restarted after death. */
+    if (m11_dm1_english_input_identity(state)) state->endgameRestartAllowed = 1;
+    return 1;
+}
+
+/* LOADSAVE.C F0433 keeps the previous save as DMGAME.BAK and F0435 reads it
+ * when DMGAME.DAT is missing. The same holds here for a damaged file. */
+static int m11_dm1_load_snapshot(M11_GameViewState *state, const char *path,
+                                 const uint32_t *requiredGameId)
+{
+    char backup[M11_GAME_VIEW_PATH_CAPACITY + 8];
+    if (m11_dm1_load_snapshot_file(state, path, requiredGameId)) return 1;
+    return m11_dm1_can_snapshot(state) &&
+           snprintf(backup, sizeof(backup), "%s.bak", path) <
+               (int)sizeof(backup) &&
+           m11_dm1_file_is_snapshot(backup) &&
+           m11_dm1_load_snapshot_file(state, backup, requiredGameId);
+}
+
+/* True if the save at path, or the backup that replaces a missing or broken
+ * file, is a complete Firestaff game. */
+static int m11_dm1_path_has_snapshot(const char *path)
+{
+    char backup[M11_GAME_VIEW_PATH_CAPACITY + 8];
+    unsigned char magic[8];
+    FILE *file;
+    if (m11_dm1_file_is_snapshot(path)) return 1;
+    if (!path || !path[0] || strstr(path, "::") != NULL ||
+        snprintf(backup, sizeof(backup), "%s.bak", path) >= (int)sizeof(backup) ||
+        !m11_dm1_file_is_snapshot(backup)) return 0;
+    file = fopen(path, "rb");
+    if (!file) return 1;
+    /* Another complete format may stand at path: never hide it. */
+    if (fread(magic, 1u, sizeof(magic), file) != sizeof(magic)) {
+        (void)fclose(file);
+        return 1;
+    }
+    (void)fclose(file);
+    return 0;
+}
+
 static void m11_discard_transient_dm1_action_effects_after_resume(
     M11_GameViewState* state)
 {
@@ -29083,9 +29426,10 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
         unsigned char magic[sizeof(g_m11_quicksave_magic)];
         int isQuickSave = quickSave &&
             fread(magic, 1U, sizeof(magic), quickSave) == sizeof(magic) &&
-            memcmp(magic, g_m11_quicksave_magic, sizeof(magic)) == 0;
+            (memcmp(magic, g_m11_quicksave_magic, sizeof(magic)) == 0 ||
+             WorldSnapshot_IsSnapshot(magic, sizeof(magic)));
         if (quickSave) fclose(quickSave);
-        if (isQuickSave) {
+        if (isQuickSave || m11_dm1_path_has_snapshot(path)) {
             return m11_game_view_load_quicksave_path(state, path);
         }
     }
@@ -29515,6 +29859,24 @@ int M11_GameView_ExportQuickSaveAsDM1PC34(const char* quickSavePath,
     if (!quickSavePath || quickSavePath[0] == '\0' ||
         !exportPath || exportPath[0] == '\0') {
         return 0;
+    }
+
+    if (m11_dm1_file_is_snapshot(quickSavePath)) {
+        uint8_t *bytes = NULL;
+        size_t size = 0u;
+        if (!asset_read_path_alloc(quickSavePath, &bytes, &size)) return 0;
+        memset(&loadedWorld, 0, sizeof(loadedWorld));
+        if (WorldSnapshot_Read(bytes, size, NULL, &loadedWorld, NULL, 0) ==
+                WORLD_SNAPSHOT_OK &&
+            F0891_ORCH_WorldHash_Compat(&loadedWorld, &loadedHash)) {
+            ok = DM1_SaveGamePC34(&loadedWorld, exportPath,
+                                  loadedHash ? loadedHash : 0x4D313151u) ==
+                 DM1_SAVE_OK;
+        }
+        F0883_WORLD_Free_Compat(&loadedWorld);
+        free(bytes);
+        if (!ok) remove(exportPath);
+        return ok;
     }
 
     file = fopen(quickSavePath, "rb");
@@ -47154,6 +47516,17 @@ int M11_GameView_QuickSave(M11_GameViewState* state) {
      * Firestaff keeps the explored-cell presentation state in a sidecar so
      * quick-resume can restore reveal progress alongside the source-locked
      * world blob. */
+    if (m11_dm1_can_snapshot(state)) {
+        if (!m11_dm1_write_snapshot(state, path)) return 0;
+        m11_set_status(state, "SAVE", "QUICKSAVE WRITTEN");
+        snprintf(state->inspectTitle, sizeof(state->inspectTitle),
+                 "SAVE SLOT READY");
+        snprintf(state->inspectDetail, sizeof(state->inspectDetail),
+                 "F9 RESTORES TICK %u FROM %s",
+                 (unsigned int)state->world.gameTick, path);
+        return 1;
+    }
+    /* A state without a dungeon keeps the older world-only envelope. */
     savedOpenChestThing = state->v1OpenChestThing;
     savedOpenChestOpenedByEye = state->v1OpenChestOpenedByEye;
     /* CHEST.C F0334:112-133 materializes G0425 into the container chain.
@@ -47260,6 +47633,9 @@ static int m11_game_view_load_quicksave_path(M11_GameViewState* state,
         return 0;
     }
 
+    if (m11_dm1_path_has_snapshot(path)) {
+        return m11_dm1_load_snapshot(state, path, NULL);
+    }
     file = fopen(path, "rb");
     if (!file) {
         m11_set_status(state, "LOAD", "NO QUICKSAVE FOUND");
@@ -55115,12 +55491,14 @@ static M11_GameInputResult m11_dm1_write_save_disk(M11_GameViewState* state,
         m11_set_status(state, "SAVE", "SAVE DIRECTORY UNAVAILABLE");
         return M11_GAME_INPUT_REDRAW;
     }
-    /* ReDMCSB F0433 writes the selected physical disk in PC34 format.  The
-     * old call here used Firestaff's private quicksave envelope, which made
-     * the in-game SAVE GAME / QUIT GAME dialog produce a file that DOS DM
-     * could not consume.  Keep F9's host quicksave separate, but make the
-     * source DM1 disk dialog an actual PC34 writer. */
-    if (state->sourceId[0] != '\0' && strcmp(state->sourceId, "dm1") == 0) {
+    /* LOADSAVE.C F0433 saves the party, the timeline and the live dungeon.
+     * The snapshot holds all of it; the PC34 exporter does not yet accept the
+     * native timeline of a normal game, so it stays a separate export from
+     * the launcher and never decides whether the player can save. */
+    if (m11_dm1_can_snapshot(state)) {
+        if (!m11_dm1_write_snapshot(state, savePath)) return M11_GAME_INPUT_REDRAW;
+        saveResult = DM1_SAVE_OK;
+    } else if (state->sourceId[0] != '\0' && strcmp(state->sourceId, "dm1") == 0) {
         saveResult = DM1_SaveGamePC34(&state->world, savePath,
                                       state->dm1GameID);
     } else {
@@ -55284,6 +55662,9 @@ static int m11_save_before_return_to_menu(M11_GameViewState* state)
         !dm1_v1_save_prepare_parent_directory_pc34(savePath)) {
         m11_set_status(state, "SAVE", "SAVE DIRECTORY UNAVAILABLE");
         return 0;
+    }
+    if (m11_dm1_can_snapshot(state)) {
+        return m11_dm1_write_snapshot(state, savePath);
     }
     saveResult = (state->sourceId[0] != '\0' &&
                   strcmp(state->sourceId, "dm1") == 0)
@@ -59641,6 +60022,10 @@ static int m11_dm1_loss_load_saved_game(M11_GameViewState *state)
     char path[M11_GAME_VIEW_PATH_CAPACITY],backup[M11_GAME_VIEW_PATH_CAPACITY];
     uint8_t *bytes=NULL;size_t size=0;
     if(!M11_GameView_GetQuickSavePath(state,path,sizeof(path)))return 0;
+    if(m11_dm1_path_has_snapshot(path)) {
+        const uint32_t gameId=state->dm1GameID;
+        return m11_dm1_load_snapshot(state,path,&gameId);
+    }
     const char *selected=path;
     if(!asset_read_path_alloc(path,&bytes,&size)) {
         int n=snprintf(backup,sizeof(backup),"%s.bak",path);

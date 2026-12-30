@@ -34,6 +34,7 @@
 #include "dm2_v1_save_load.h"
 #include "dm2_v1_startup_menu.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
+#include "memory_world_snapshot_pc34_compat.h"
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_save.h"
 #include "render_sdl_m11.h"
@@ -3822,6 +3823,29 @@ static int m12_is_valid_dm1_firestaff_quicksave_path(const char* path) {
     return fileSize == (long)(M12_QUICKSAVE_HEADER_SIZE + blobSize);
 }
 
+/* The complete save that the running game writes, or its backup when
+ * the file itself is missing or damaged. */
+static int m12_is_valid_dm1_snapshot_path(const char* path) {
+    struct PartyState_Compat party;
+    char backup[M12_ASSET_DATA_DIR_CAPACITY + 8];
+    uint8_t* bytes = NULL;
+    size_t size = 0u;
+    int valid;
+
+    if (!path || path[0] == '\0') return 0;
+    valid = asset_read_path_alloc(path, &bytes, &size) &&
+        WorldSnapshot_ReadParty(bytes, size, &party) == WORLD_SNAPSHOT_OK;
+    free(bytes);
+    if (valid) return 1;
+    bytes = NULL;
+    valid = snprintf(backup, sizeof(backup), "%s.bak", path) <
+            (int)sizeof(backup) &&
+        asset_read_path_alloc(backup, &bytes, &size) &&
+        WorldSnapshot_ReadParty(bytes, size, &party) == WORLD_SNAPSHOT_OK;
+    free(bytes);
+    return valid;
+}
+
 static int m12_is_valid_dm1_quicksave_path(const char* path) {
     struct GameWorld_Compat world;
     struct DM1SaveHeader header;
@@ -3830,7 +3854,8 @@ static int m12_is_valid_dm1_quicksave_path(const char* path) {
     size_t virtualByteCount = 0u;
     int rc;
 
-    if (m12_is_valid_dm1_firestaff_quicksave_path(path)) {
+    if (m12_is_valid_dm1_firestaff_quicksave_path(path) ||
+        m12_is_valid_dm1_snapshot_path(path)) {
         return 1;
     }
     if (!path || path[0] == '\0') {
