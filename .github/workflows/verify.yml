@@ -185,8 +185,9 @@ jobs:
     # Ubuntu and macOS compile every CMake target. Windows compiles the
     # shipping executable and portable probes, then runs them, so a stalled
     # MSYS2 test-target fan-out cannot mask the Windows product result.
-    # macOS full-source builds and software-rendered Modern tests can exceed an hour.
-    timeout-minutes: 180
+    # macOS renders the Modern tests in software: 115 to 179 minutes in all,
+    # and up to 1026 s for one item, depending on the hosted runner.
+    timeout-minutes: 300
     defaults:
       run:
         shell: ${{ matrix.shell }}
@@ -573,7 +574,7 @@ jobs:
         if: matrix.full_ctest
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
-          --parallel ${{ matrix.modern_test_parallel }} --timeout 1200
+          --parallel ${{ matrix.modern_test_parallel }} --timeout 1800
           -R '^(dm1_v22_real_art_runtime_gate_pc34|m11_dm1_modern_progressive_real|dm1_modern_gl_smoke|dm1_modern_scene_default|dm1_modern_item_source|dm1_modern_boots|dm1_modern_contact_shadows|dm1_modern_(amulet|boulder|box|coin|compass|cuirass|greaves|halter|helmet|jerkin|jeweled_crown|key|mail|rabbit_foot|robe|rope|scroll|shield|waterskin)_render(_gl)?)$'
 
       - name: Show where Modern OpenGL tests spend their time
