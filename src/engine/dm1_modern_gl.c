@@ -342,8 +342,9 @@ static const char vertex_shader[]=
 static const char shadow_vertex_shader[]=
  "#version 330 core\n"
  "layout(location=0) in vec3 position; uniform vec3 light; uniform int face;\n"
- "out vec3 relative;\n"
- "void main(){vec3 p=position-light;relative=p;\n"
+ "uniform vec3 grounding; out vec3 relative;\n"
+ "void main(){vec3 eye=vec3(grounding.x,0.0,grounding.y);\n"
+ " vec3 p=eye+(position-eye)*grounding.z-light;relative=p;\n"
  " vec3 q=face==0?vec3(-p.z,-p.y,p.x):face==1?vec3(p.z,-p.y,-p.x):\n"
  "  face==2?vec3(p.x,p.z,p.y):face==3?vec3(p.x,-p.z,-p.y):\n"
  "  face==4?vec3(p.x,-p.y,p.z):vec3(-p.x,-p.y,-p.z);\n"
@@ -2009,6 +2010,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
 typedef struct MeshCaster {
  int start,count;
  unsigned faces;
+ float reach; /* Moves the caster along the camera rays onto the floor. */
 } MeshCaster;
 
 typedef struct VertexList {
@@ -2519,19 +2521,34 @@ done:
  return ok;
 }
 
+/* PC34 rectangles place a floor object by its drawn edge, which can lie above
+ * the world floor. Its shadow then falls apart from it. Scaling the caster
+ * about the camera keeps its outline and rests the lowest point on the floor.
+ * Creatures keep their place, since some of them fly. */
+static float caster_reach(const VertexList *list,int start,
+                          const Dm1ModernPrimitive *p,const Dm1ModernCamera *camera){
+ float ground[4],low=0;
+ if(!p->sourceItemMesh||!dm1_contact_ground_footprint(p,camera,ground))return 1;
+ for(int i=start;i<list->count;i++)low=fminf(low,list->data[i].y);
+ return low<-0.125f&&low>-0.5f?-0.5f/low:1;
+}
+
 /* A face may only contain a point if its signed major axis reaches at
  * least the nearest absolute coordinate on both other axes. Bound the
  * actual posed triangles so wings, weapons and strike poses remain valid. */
 static void add_caster(const GlState *s,const Dm1ModernScene *scene,
-                       VertexList *list,int start){
+                       VertexList *list,int start,const Dm1ModernPrimitive *primitive,
+                       const Dm1ModernCamera *camera){
  float lo[3]={64,64,64},hi[3]={-64,-64,-64};
- float nearAxis=0.05f,distance2=0;
+ float nearAxis=0.05f,distance2=0,reach;
  unsigned faces=0;
  if(!s->meshShadows||s->shadowUnavailable||start>=list->count||
     !(scene->pointLightIntensity>0)||!(scene->pointLightRadius>0))return;
+ reach=caster_reach(list,start,primitive,camera);
  for(int i=start;i<list->count;i++){
   const GlVertex *v=&list->data[i];
-  const float p[3]={v->x,v->y,v->z};
+  const float p[3]={camera->x+(v->x-camera->x)*reach,v->y*reach,
+                    camera->z+(v->z-camera->z)*reach};
   for(int axis=0;axis<3;axis++){
    float d=p[axis]-scene->pointLightPosition[axis];
    if(d<lo[axis])lo[axis]=d;
@@ -2548,7 +2565,7 @@ static void add_caster(const GlState *s,const Dm1ModernScene *scene,
   if(hi[axis]>=nearAxis)faces|=1u<<(2*axis);
   if(-lo[axis]>=nearAxis)faces|=2u<<(2*axis);
  }
- if(faces)list->casters[list->casterCount++]=(MeshCaster){start,list->count-start,faces};
+ if(faces)list->casters[list->casterCount++]=(MeshCaster){start,list->count-start,faces,reach};
 }
 
 static int build_primitives(const Dm1ModernScene *scene,
@@ -2574,19 +2591,19 @@ static int build_primitives(const Dm1ModernScene *scene,
    layer=p->sourceVisibility.rgba8?(float)i:-1.0f;
    if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
       !append_creature_mesh(scene,camera,p,layer,list,state))return 0;
-   add_caster(state,scene,list,start);
+   add_caster(state,scene,list,start,p,camera);
    continue;
   }
   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
    if(!append_swamp_slime(scene,camera,p,list))return 0;
-   add_caster(state,scene,list,start);
+   add_caster(state,scene,list,start,p,camera);
    continue;
   }
   if(p->sourceMummyExtrusion||p->sourceCreatureVolume){
    if(p->kind!=DM1_MODERN_CREATURE||
       (!p->sourceCreatureVolume&&p->sourceCreatureType!=10u)||
       !append_source_mummy_mesh(scene,camera,p,layer,list,state))return 0;
-   add_caster(state,scene,list,start);
+   add_caster(state,scene,list,start,p,camera);
    continue;
   }
 #define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \
@@ -2995,7 +3012,7 @@ static int ensure_shadow_cube(GlState *s){
 /* The caster pass reuses the already uploaded, posed vertex buffer. Grid
  * blockers remain in the radial shadow map. Exclude billboard rectangles. */
 static void render_mesh_shadows(GlState *s,const VertexList *list,
-                                const Dm1ModernScene *scene){
+                                const Dm1ModernScene *scene,const Dm1ModernCamera *camera){
  GlApi *g=&s->gl;
  int active=0;
  g->ActiveTexture(GL_TEXTURE0+13);
@@ -3013,7 +3030,10 @@ static void render_mesh_shadows(GlState *s,const VertexList *list,
     uniform_integer(g,s->shadowProgram,"face",face);
     for(int i=0;i<list->casterCount;i++){
      const MeshCaster *caster=&list->casters[i];
-     if(caster->faces&(1u<<face))g->DrawArrays(GL_TRIANGLES,caster->start,caster->count);
+     float grounding[3]={camera->x,camera->z,caster->reach};
+     if(!(caster->faces&(1u<<face)))continue;
+     uniform3(g,s->shadowProgram,"grounding",grounding);
+     g->DrawArrays(GL_TRIANGLES,caster->start,caster->count);
     }
    }
    active=1;
@@ -3440,7 +3460,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->EnableVertexAttribArray(8);g->VertexAttribPointer(8,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(22*sizeof(float)));
- render_mesh_shadows(state,&list,scene);
+ render_mesh_shadows(state,&list,scene,camera);
  uniform_integer(g,state->program,"planarColorMap",15);
  uniform_integer(g,state->program,"planarPass",0);
  uniform_integer(g,state->program,"planarReady",0);

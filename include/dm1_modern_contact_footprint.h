@@ -71,7 +71,7 @@ static inline int dm1_contact_scanned_armour(const Dm1ModernPrimitive *p,
             /* Points drawn higher up lie behind the resting edge. */
             if(pos[1]>0.92f*low[k])continue;
             /* Bring the soft shadow slightly forward to show below the edge. */
-            float reach=-0.46f/pos[1];
+            float reach=-0.45f/pos[1];
             float x=camera->x+(pos[0]-camera->x)*reach,z=camera->z+(pos[2]-camera->z)*reach;
             dm1_contact_include(&stance,x,z);
             dm1_contact_include(part+k,x,z);
@@ -85,9 +85,9 @@ static inline int dm1_contact_scanned_armour(const Dm1ModernPrimitive *p,
         float *out=k?contacts+(k-1)*4:ground;
         if(b->minX>b->maxX)continue;
         out[0]=(b->minX+b->maxX)*0.5f;out[1]=(b->minZ+b->maxZ)*0.5f;
-        out[2]=(b->maxX-b->minX)*0.75f;out[3]=(b->maxZ-b->minZ)*0.75f;
+        out[2]=(b->maxX-b->minX)*0.95f;out[3]=(b->maxZ-b->minZ)*0.95f;
         /* A level edge still rests on a strip with some depth. */
-        float least=0.4f*fmaxf(out[2],out[3]);
+        float least=0.55f*fmaxf(out[2],out[3]);
         for(int c=2;c<4;c++)out[c]=fmaxf(0.035f,fminf(0.75f,fmaxf(out[c],least)));
     }
     return stance.minX<=stance.maxX;

@@ -112,6 +112,22 @@ int main(void){
  scene.primitives[0].y=-0.3f;
  assert(dm1_modern_gl_set_supersampling(&gl,2));
  assert(shadow_pixels(NULL)>10);
+ /* An item drawn above the floor must still darken the floor along its
+  * lower edge, not a detached patch closer to the viewer. */
+ scene.pointLightPosition[0]=5.6f;scene.pointLightPosition[1]=0.15f;
+ scene.pointLightPosition[2]=5.5f;
+ scene.primitives[0].width=0.3f;scene.primitives[0].height=0.2f;
+ scene.primitives[0].y=-0.2f;
+ assert(shadow_pixels(NULL)>10);
+ {
+  int itemLow=0,shadowLow=0;
+  for(int i=0;i<N;i++){
+   if(ids[0][i]==13&&i/W>itemLow)itemLow=i/W;
+   if(hdr[0][i*3]-hdr[1][i*3]>0.00001f&&i/W>shadowLow)shadowLow=i/W;
+  }
+  printf("Raised item: lower edge %d, shadow edge %d\n",itemLow,shadowLow);
+  assert(itemLow>0&&shadowLow<=itemLow+4);
+ }
  scene.pointLightIntensity=0;
  assert(shadow_pixels(NULL)==0);
  scene.pointLightIntensity=6.0f;
