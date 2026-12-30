@@ -111557,6 +111557,243 @@ static void m11_dm1_modern_effects_exchange(const uint8_t *owners)
     }
 }
 
+/* Draw the fitting or the text of any wall face at the size and place that it
+ * has on the wall ahead (view wall D1C). Neither the frame nor the records of
+ * the view change. */
+unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
+    int forward,int side,int face,uint8_t *page)
+{
+    static unsigned char canvas[320*200];
+    M11_ViewportCell cell;
+    if(!state || !state->assetsAvailable || face<-1 || face>1 ||
+       !m11_dm1_pc_wall_ornaments(state) ||
+       !m11_sample_viewport_cell_for_wall_face(state,forward,side,face,&cell) ||
+       !cell.valid || !m11_viewport_cell_is_wall_like(&cell))return 0;
+    const int map=state->world.party.mapIndex;
+    int global=0;
+    DM1_V1_ViewportInscriptionReceiptPc34 text={0};
+    int isText=0;
+    if(cell.championPortraitOrdinal>=0)
+        /* DUNVIEW.C F0107 shows a mirror to the side without its portrait. */
+        global=DM1_V1_CHAMPION_MIRROR_BACKING_GLOBAL_ORNAMENT_PC34_COMPAT;
+    else{
+        if(cell.wallOrnamentOrdinal<=0 || map<0 || map>=32)return 0;
+        if(state->world.dungeon && cell.wallOrnamentOrdinal-1==
+               (int)state->world.dungeon->maps[map].wallOrnamentCount){
+            isText=dm1_v1_viewport_inscription_receipt_from_selected_wall_pc34(
+                state->world.things,cell.inscriptionTextIndex,
+                DM1_V1_INSCRIPTION_PROJECTION_D1C_FRONT_PC34,0,&text) &&
+                text.drawFrontMaterial;
+            if(!isText)return 0;
+        }else if(!dm1_v1_ornament_cache_global_index_pc34(
+                state->ornamentCacheLoaded[map]?1:0,state->wallOrnamentIndices[map],16,
+                cell.wallOrnamentOrdinal,&global))return 0;
+    }
+    const unsigned key=isText?0x10000u+(unsigned)cell.inscriptionTextIndex:1u+(unsigned)global;
+    if(!page)return key;
+    memset(canvas,255,sizeof(canvas));
+    const void *staticOwner=s_m11_dm1_modern_static_ownership.owner;
+    const void *wallOwner=s_m11_dm1_modern_wall_ornaments.owner;
+    s_m11_dm1_modern_static_ownership.owner=NULL;
+    s_m11_dm1_modern_wall_ornaments.owner=NULL;
+    int drawn=0;
+    if(isText){
+        const DM1_V1_InscriptionHostMaterialReceiptPc34 *material=&text.frontMaterial;
+        const M11_AssetSlot *font;
+        char key0[384];
+        if(m11_dm1_inscription_material_raster_ready(state,material,&font,NULL)){
+            const char *shown=m11_dm1_inscription_presentation_text(
+                state,material,key0,sizeof(key0));
+            drawn=shown && strcmp(shown,material->sourceText) &&
+                m11_draw_dm1_translated_inscription(font,shown,canvas,320,200);
+            for(int line=0;!drawn && line<DM1_V1_INSCRIPTION_MAX_LINES;line++){
+                if(material->lines[line].glyphCount>0)
+                    (void)m11_draw_dm1_inscription_glyph_line(state,font,material,line,
+                        canvas,320,200,M11_VIEWPORT_X,M11_VIEWPORT_Y);
+                if(material->lines[line].done)break;
+            }
+            drawn=1;
+        }
+    }else{
+        const M11_Dm1WallOrnamentHostPresentationReceipt receipt=
+            s_m11_dm1_wall_ornament_host_presentation_receipt;
+        const M11_Dm1ViewportInscriptionIndexedMaterial inscription=
+            s_m11_dm1_last_ornament_inscription_material;
+        const unsigned writes=s_m11_dm1_last_wall_ornament_opaque_writes;
+        DM1_WallOrnamentHostMaterialReceiptPc34 material;
+        drawn=m11_dm1_ornament_material(state,global,12,0,&material) &&
+            m11_draw_dm1_wall_ornament_host_material_receipt(state,canvas,320,200,&material);
+        s_m11_dm1_wall_ornament_host_presentation_receipt=receipt;
+        s_m11_dm1_last_ornament_inscription_material=inscription;
+        s_m11_dm1_last_wall_ornament_opaque_writes=writes;
+    }
+    s_m11_dm1_modern_static_ownership.owner=staticOwner;
+    s_m11_dm1_modern_wall_ornaments.owner=wallOwner;
+    if(!drawn)return 0;
+    for(int y=0;y<M11_VIEWPORT_H;y++)for(int x=0;x<M11_VIEWPORT_W;x++){
+        const uint8_t pixel=canvas[(M11_VIEWPORT_Y+y)*320+M11_VIEWPORT_X+x];
+        page[y*M11_VIEWPORT_W+x]=pixel==255u?255u:
+            (uint8_t)(16u|(pixel&15u)|(isText?0x80u:0u));
+    }
+    return key;
+}
+
+/* Put one bitmap into a side page. Nearer effects come later. */
+static void m11_dm1_modern_side_bitmap(M11_Dm1ModernEffects *out,int kind,
+    const M11_AssetSlot *slot,int flips,float left,float top,float width,float height,
+    float z,const float *depth)
+{
+    const int number=out->count+1;
+    int drawn=0;
+    if(number>DM1_MODERN_EFFECT_MAX || width<1.0f || height<1.0f)return;
+    int x0=(int)floorf(left),x1=(int)ceilf(left+width);
+    int y0=(int)floorf(top),y1=(int)ceilf(top+height);
+    if(x0<0)x0=0;
+    if(y0<0)y0=0;
+    if(x1>M11_VIEWPORT_W)x1=M11_VIEWPORT_W;
+    if(y1>M11_VIEWPORT_H)y1=M11_VIEWPORT_H;
+    for(int x=x0;x<x1;x++){
+        if(depth[x]<z)continue;
+        for(int y=y0;y<y1;y++){
+            const float u=(x+0.5f-left)/width,v=(y+0.5f-top)/height;
+            if(u<0.0f || v<0.0f || u>=1.0f || v>=1.0f)continue;
+            int sx=(int)(u*slot->width),sy=(int)(v*slot->height);
+            if(flips&1)sx=(int)slot->width-1-sx;
+            if(flips&2)sy=(int)slot->height-1-sy;
+            const uint8_t pixel=slot->pixels[sy*(int)slot->width+sx];
+            if(pixel==10u)continue;
+            out->owners[y*M11_VIEWPORT_W+x]=(uint8_t)number;
+            out->colors[y*M11_VIEWPORT_W+x]=(uint8_t)(16u|(pixel&15u));
+            drawn=1;
+        }
+    }
+    if(!drawn)return;
+    out->kinds[number]=(uint8_t)kind;
+    out->draws[number]=0;
+    out->count=number;
+}
+
+/* Spells, explosions and thrown things beside the original view. The source
+ * has no zones there, so its size and height at D1 (DUNVIEW.C F0115:5635-5900
+ * and 5915-6137) are carried over by perspective. */
+int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
+    const M11_Dm1ModernSideView *side,const float *depth,M11_Dm1ModernEffects *out)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    enum { MOST=PROJECTILE_LIST_CAPACITY+EXPLOSION_LIST_CAPACITY };
+    struct { float z,across; int index; } order[MOST];
+    int count=0;
+    if(!state || !side || !depth || !out)return 0;
+    out->count=0;
+    if(!state->assetsAvailable || !m11_is_dm1_source_kind(state->sourceKind) ||
+       !m11_dm1_pc_wall_ornaments(state))return 0;
+    memset(out->owners,0,sizeof(out->owners));
+    const struct GameWorld_Compat *world=&state->world;
+    const int facing=world->party.direction&3;
+    for(int i=0;i<MOST;i++){
+        int map,x,y,cell;
+        if(i<PROJECTILE_LIST_CAPACITY){
+            const struct ProjectileInstance_Compat *p=&world->projectiles.entries[i];
+            if(i>=world->projectiles.count || p->slotIndex!=i || !p->reserved3)continue;
+            map=p->mapIndex;x=p->mapX;y=p->mapY;cell=p->cell;
+        }else{
+            const struct ExplosionInstance_Compat *e=
+                &world->explosions.entries[i-PROJECTILE_LIST_CAPACITY];
+            if(i-PROJECTILE_LIST_CAPACITY>=world->explosions.count || e->slotIndex<0)continue;
+            map=e->mapIndex;x=e->mapX;y=e->mapY;cell=e->centered?4:e->cell;
+        }
+        if(map!=world->party.mapIndex)continue;
+        x-=world->party.mapX;y-=world->party.mapY;
+        float forward=(float)(x*dx[facing]+y*dy[facing]);
+        float across=(float)(y*dx[facing]-x*dy[facing]);
+        if((unsigned)cell<4u){
+            const int at=(cell-facing)&3;
+            forward+=at<2?0.25f:-0.25f;
+            across+=at==1 || at==2?0.25f:-0.25f;
+        }
+        const float z=forward+side->back;
+        if(z<0.5f)continue;
+        int n=count++;
+        for(;n>0 && order[n-1].z<z;n--)order[n]=order[n-1];
+        order[n].z=z;order[n].across=across;order[n].index=i;
+    }
+    for(int n=0;n<count;n++){
+        const int i=order[n].index;
+        const float z=order[n].z,center=side->center+order[n].across*side->focal/z;
+        if(i<PROJECTILE_LIST_CAPACITY){
+            const struct ProjectileInstance_Compat *p=&world->projectiles.entries[i];
+            const int cell=(p->cell-facing)&3;
+            DM1_ProjectileMaterialResolutionPc34 material;
+            int type=-1,subtype=-1,ordinal=0,flips=0,scale;
+            if(THING_GET_TYPE(p->reserved1)!=THING_TYPE_EXPLOSION &&
+               !m11_projectile_associated_thing_material(state,(unsigned short)p->reserved1,
+                   &type,&subtype,&ordinal))continue;
+            if(!dm1_v1_projectile_material_resolve_pc34(p->projectileSubtype,type,subtype,
+                   ordinal,&material) || !material.valid)continue;
+            if(material.uses_object_aspect)scale=dm1_viewport_3d_object_source_scale_units(0);
+            else{
+                if(!dm1_v1_projectile_orientation_pc34(material.aspect_index,
+                       (p->direction-facing)&3,cell,center<side->center?-1:1,
+                       p->mapX,p->mapY,&material.graphic_index,&flips))continue;
+                scale=dm1_v1_projectile_scale_units_for_energy(1,2,material.aspect_index,
+                    p->kineticEnergy);
+            }
+            const M11_AssetSlot *slot=M11_AssetLoader_Load(
+                (M11_AssetLoader *)&state->assetLoader,(unsigned)material.graphic_index);
+            if(!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)continue;
+            const int spell=material.uses_object_aspect?0:
+                m11_dm1_modern_spell_kind(material.graphic_index);
+            /* The near half of D1 lies 0.75 squares ahead. */
+            const float size=scale/32.0f*(0.75f+side->back)/z;
+            const float width=slot->width*size,height=slot->height*size;
+            m11_dm1_modern_side_bitmap(out,spell?spell:DM1_EFFECT_THING,slot,flips,
+                center-0.5f*width-side->left,48.0f-height,width,height,z,depth);
+        }else{
+            static const uint8_t kinds[]={DM1_EFFECT_FIRE,DM1_EFFECT_SPARKS,
+                DM1_EFFECT_POISON,DM1_EFFECT_SMOKE};
+            const struct ExplosionInstance_Compat *e=
+                &world->explosions.entries[i-PROJECTILE_LIST_CAPACITY];
+            const int aspect=dm1_v1_explosion_type_to_aspect(e->explosionType);
+            if(aspect<0 || aspect>DM1_EXPLOSION_ASPECT_SMOKE)continue;
+            const int here=e->mapX==world->party.mapX && e->mapY==world->party.mapY;
+            const M11_AssetSlot *slot=M11_AssetLoader_Load(
+                (M11_AssetLoader *)&state->assetLoader,(unsigned)(here?
+                    dm1_v1_explosion_pattern_graphic_index(e->explosionType,e->attack):
+                    dm1_v1_explosion_aspect_to_graphic(aspect)));
+            DM1_ExplosionSpriteBlitPlan plan;
+            if(!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)continue;
+            if(here){
+                /* F0115:6038-6074 fills the whole view around the party. */
+                const int number=out->count+1;
+                if(number>DM1_MODERN_EFFECT_MAX)continue;
+                for(int at=0;at<M11_VIEWPORT_W*M11_VIEWPORT_H;at++){
+                    const uint8_t pixel=slot->pixels[
+                        at/M11_VIEWPORT_W%slot->height*slot->width+at%M11_VIEWPORT_W%slot->width];
+                    if(pixel==10u)continue;
+                    out->owners[at]=(uint8_t)number;
+                    out->colors[at]=(uint8_t)(16u|(pixel&15u));
+                }
+                out->kinds[number]=kinds[aspect];
+                out->draws[number]=0;
+                out->count=number;
+                continue;
+            }
+            if(!dm1_v1_explosion_source_size_pc34(&plan,e->attack,1,0,0,
+                   (int)slot->width,(int)slot->height))continue;
+            const float size=(1.0f+side->back)/z;
+            /* C3014 pulls the lanes beside the party toward the middle. */
+            const float center1=order[n].across==1.0f || order[n].across==-1.0f?
+                side->center+0.85f*(center-side->center):center;
+            const float width=plan.draw_w*size,height=plan.draw_h*size;
+            m11_dm1_modern_side_bitmap(out,kinds[aspect],slot,0,
+                center1-0.5f*width-side->left,
+                side->horizon+(57.0f-side->horizon)*size-0.5f*height,
+                width,height,z,depth);
+        }
+    }
+    return out->count;
+}
+
 int M11_GameView_LiftDm1ModernEffects(const M11_GameViewState *state,
     const uint8_t *frame,uint8_t *clean,int things,M11_Dm1ModernEffects *out)
 {

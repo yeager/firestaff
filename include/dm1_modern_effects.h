@@ -22,9 +22,10 @@ enum { DM1_MODERN_EFFECT_MAX=48 };
  * scene of the 224 x 136 view, scaled up, with 4 bytes per pixel. Owners
  * holds the number of the effect at each source pixel, from 1, or 0. Kinds
  * is indexed by that number. Colors holds RGB for each source pixel. The
- * light of an effect also falls on the scene around it. */
+ * light of an effect also falls on the scene around it. Origin is the place of
+ * the first column, so that pages beside each other show the same flames. */
 void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *owners,const uint8_t *kinds,int count,
-    const uint8_t (*colors)[3],float seconds);
+    const uint8_t (*colors)[3],int origin,float seconds);
 
 #endif

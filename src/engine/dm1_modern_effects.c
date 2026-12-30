@@ -140,14 +140,14 @@ static void add_light(const uint8_t *owners,int number,int kind,const Extent *e,
     blur(glow,GLOW_W,GLOW_H,reach);
     for(int i=0;i<GLOW_W*GLOW_H;i++)if(glow[i]>power)power=glow[i];
     float strength=(kind==DM1_EFFECT_FIRE?1.9f:1.3f)*(fills_view(e)?0.7f:1.0f)*
-        (0.92f+0.16f*noise(seconds*9.0f,(float)number,0.5f));
+        (0.92f+0.16f*noise(seconds*9.0f,(float)kind,0.5f));
     for(int i=0;i<GLOW_W*GLOW_H;i++)for(int c=0;c<3;c++)
         light[c][i]+=glow[i]/power*strength*e->tint[c]/255.0f;
 }
 
 /* The body of one effect, drawn at up to four samples per source pixel. */
 static void draw_body(uint8_t *canvas,int stride,int scale,const uint8_t *owners,
-    int number,int kind,const Extent *e,float seconds)
+    int number,int kind,const Extent *e,int origin,float seconds)
 {
     static float body[CELLS],dome[CELLS],texture[2][WIDTH*FINE+2][4];
     const int wide=e->right-e->left+1,high=e->bottom-e->top+1,fills=fills_view(e);
@@ -161,7 +161,12 @@ static void draw_body(uint8_t *canvas,int stride,int scale,const uint8_t *owners
     if(most<=0.0f)return;
     /* A fire explosion is hottest in the middle and throws rays outward. */
     const int burst=kind==DM1_EFFECT_FIRE && size>24.0f && !fills;
-    const float midX=(e->left+e->right)*0.5f,midY=(e->top+e->bottom)*0.5f;
+    /* A burst that the page cuts off keeps its middle. Its bitmap is about
+     * 1.3 times as wide as high. */
+    float midX=(e->left+e->right)*0.5f;
+    const float midY=(e->top+e->bottom)*0.5f,half=0.66f*high;
+    if(e->left==0 && e->right<WIDTH-1 && midX>e->right-half)midX=e->right-half;
+    if(e->right==WIDTH-1 && e->left>0 && midX<e->left+half)midX=e->left+half;
     if(burst){
         float peak=0.0f;
         for(int i=0;i<CELLS;i++)dome[i]=owners[i]==number;
@@ -208,10 +213,10 @@ static void draw_body(uint8_t *canvas,int stride,int scale,const uint8_t *owners
                 float density=sample(body,sx,sy)/most;
                 t[0]=t[1]=t[2]=t[3]=0.0f;
                 if(density<0.03f)continue;
-                const float nx=sx*detail,ny=(sy*detail)+seconds*rise;
+                const float nx=(sx+origin)*detail,ny=(sy*detail)+seconds*rise;
                 /* On the party's own square the flames surround the view. */
-                float n=0.62f*noise(nx,ny,seconds*1.3f+number*7.0f)+
-                        0.38f*noise(nx*2.3f,ny*2.1f,seconds*2.1f+number*3.0f);
+                float n=0.62f*noise(nx,ny,seconds*1.3f+kind*7.0f)+
+                        0.38f*noise(nx*2.3f,ny*2.1f,seconds*2.1f+kind*3.0f);
                 if(burst){
                     const float dx=sx-midX,dy=sy-midY,far=sqrtf(dx*dx+dy*dy)+0.01f;
                     n=0.66f*n+0.34f*noise(4.0f*dx/far+40.0f,4.0f*dy/far+40.0f,
@@ -261,7 +266,7 @@ static void draw_body(uint8_t *canvas,int stride,int scale,const uint8_t *owners
 
 void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *owners,const uint8_t *kinds,int count,
-    const uint8_t (*colors)[3],float seconds)
+    const uint8_t (*colors)[3],int origin,float seconds)
 {
     static float light[3][GLOW_W*GLOW_H];
     Extent extents[DM1_MODERN_EFFECT_MAX+1];
@@ -311,5 +316,5 @@ void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     draw_light(canvas,stride,scale,light);
     for(int n=1;n<=count;n++)if(extents[n].pixels &&
         kinds[n]!=DM1_EFFECT_SPARKS && kinds[n]!=DM1_EFFECT_THING)
-        draw_body(canvas,stride,scale,owners,n,kinds[n],&extents[n],seconds);
+        draw_body(canvas,stride,scale,owners,n,kinds[n],&extents[n],origin,seconds);
 }

@@ -3554,8 +3554,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  state->skinFrame++;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
  state->reflectionApplied=0;state->geometryValid=0;
- state->edgeTags=scene->sourceSurfaceOwner&&state->width>=4*224&&
-     dm1_modern_source_stone_active(scene);
+ /* A side view keeps the material of each pixel for its wall fittings. */
+ state->edgeTags=scene->lateralWorld&&scene->carvedStone?2:
+     scene->sourceSurfaceOwner&&state->width>=4*224&&dm1_modern_source_stone_active(scene);
  state->sourceDetailEnabled=scene->sourceWallTemporal&&scene->sourceWallOrnamentsRgba&&
      scene->sourceSurfaceLuminance?3:scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
@@ -4011,9 +4012,9 @@ int dm1_modern_gl_present_dof_dual(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
  uniform2(g,s->presentProgram,"motionJitter",s->motionJitterX,s->motionJitterY);
  uniform_integer(g,s->presentProgram,"motionBlurQuality",s->motionBlurQuality);
- int edges=s->edgeTags&&s->sourceSurfaceCache.format==GL_RGBA&&
+ int edges=s->edgeTags==1&&s->sourceSurfaceCache.format==GL_RGBA&&
      s->sourceSurfaceCache.bytes>=224u*136u*4u;
- uniform_integer(g,s->presentProgram,"edgeTags",edges);
+ uniform_integer(g,s->presentProgram,"edgeTags",edges||s->edgeTags==2);
  uniform1(g,s->presentProgram,"dofFocusDistance",fmaxf(0.0f,focusDistance));
  uniform1(g,s->presentProgram,"dofAperture",fmaxf(0.0f,aperture));
  uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));

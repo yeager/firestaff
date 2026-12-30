@@ -110,6 +110,13 @@ Thrown things come out of the frame in the same way with the carved stone.
 Each then uses the model of its floor graphic at the C2900 anchor. Weapons
 have their own flight bitmaps (G454 to G481), which keep a smooth outline.
 
+The wide side views have no source pixels. `dm1_modern_side_marks.c` puts the
+bitmap of view wall D1C (F0107) on every wall face there, in perspective and
+in the light of the stone around it. `M11_GameView_CopyDm1ModernSideEffects`
+places spells, explosions and thrown things in the same camera, with the size
+and height that F0115 gives them at D1. Thrown things stay flat there. In HDR
+the side views fall back to standard range while an effect is visible.
+
 Capture an effect with `dm1_modern_dungeon_capture`: a case name with
 `spell80_1` or `burst00_2` holds the hexadecimal type and the distance. `throw2000_1` throws the thing
 with that value.

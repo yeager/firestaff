@@ -3,6 +3,7 @@
 - In DM1 for PC, every spell is now visible in flight. Lightning, slime, poison and door-opening spells were invisible, and so was every spell to the left of the party. This applies to Original and Modern.
 
 - In DM1 Modern, spells and explosions are now fire, light and smoke that move and light up the stone around them. Spells in flight did not appear at all before.
+- The wide side views of DM1 Modern (21:9 and 32:9) now show locks, levers, alcoves, mirrors and texts on the walls, and spells, explosions and thrown things in flight.
 
 - In DM1 for PC, arrows and other thrown things now fly at the size and height of the original game, and are cut off correctly at the edge of the view.
 

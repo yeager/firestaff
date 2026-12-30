@@ -9721,6 +9721,7 @@ set(M11_SOURCES
     src/engine/m11_modern_hud_scaler.c
     src/engine/dm1_modern_soft_pixels.c
     src/engine/dm1_modern_effects.c
+    src/engine/dm1_modern_side_marks.c
     src/engine/m11_csb_modern_hud.c
     src/engine/hardware_debug_m11.c
     src/shared/firestaff_nexus_mednafen.c
@@ -84245,6 +84246,12 @@ if(NOT MSVC)
     target_link_libraries(test_dm1_modern_effects PRIVATE m)
 endif()
 add_test(NAME dm1_modern_effects COMMAND test_dm1_modern_effects)
+add_executable(test_dm1_modern_side_marks
+    tests/test_dm1_modern_side_marks.c src/engine/dm1_modern_side_marks.c)
+if(NOT MSVC)
+    target_link_libraries(test_dm1_modern_side_marks PRIVATE m)
+endif()
+add_test(NAME dm1_modern_side_marks COMMAND test_dm1_modern_side_marks)
 add_executable(test_dm1_modern_skinning tests/test_dm1_modern_skinning.c)
 target_link_libraries(test_dm1_modern_skinning PRIVATE
     firestaff_dm1_modern_creature_mesh)

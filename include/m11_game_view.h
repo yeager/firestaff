@@ -3940,6 +3940,19 @@ typedef struct {
 int M11_GameView_LiftDm1ModernEffects(const M11_GameViewState *state,
     const uint8_t *frame,uint8_t *clean,int things,M11_Dm1ModernEffects *out);
 void M11_GameView_ReturnDm1ModernEffects(const M11_Dm1ModernEffects *effects);
+/* Draw the fitting or text of a wall face into a 224 x 136 page, at its place
+ * on the wall ahead. Face -1, 0 or 1 is seen while looking left, ahead or
+ * right. A pixel holds its color, with bit 7 for text, or 255. Returns a
+ * number that identifies the drawing, or 0. Page may be NULL. */
+unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
+    int forward,int side,int face,uint8_t *page);
+/* The camera of the wide side views. It stands back squares behind the
+ * party. Center is its middle column and left the first column of a page. */
+typedef struct { float back,focal,center,horizon,left; } M11_Dm1ModernSideView;
+/* Spells, explosions and thrown things in a 224 x 136 page beside the view.
+ * Depth holds the distance of the wall in each column. Returns their number. */
+int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
+    const M11_Dm1ModernSideView *side,const float *depth,M11_Dm1ModernEffects *out);
 /* Final lintel and jamb writers of the door ahead in any door state. Zero
  * where the panel, an item or a creature covers them. */
 int M11_GameView_CopyDm1ModernProgressiveDoorSurround(

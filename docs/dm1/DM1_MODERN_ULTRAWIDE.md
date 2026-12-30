@@ -10,8 +10,10 @@ model. Creatures take their cell and direction from ReDMCSB F0145 and
 F0147, and their pose from the F0115 image selection. Levitating
 creatures use the height of their G0224 coordinate set.
 
-The bands leave out wall and floor ornaments, wall fittings, footprints,
-projectiles, teleporter fields and items without a Modern model. Doors
+With the carved stone the bands also show wall fittings, alcoves, wall
+texts, mirrors, spells, explosions and thrown things. They leave out floor
+ornaments, footprints, teleporter fields, objects in alcoves and items
+without a Modern model. Doors
 show a closed wooden leaf at every partly open state. The source has no
 image beyond the 224-pixel viewport, so none of this can be compared with
 an original frame.

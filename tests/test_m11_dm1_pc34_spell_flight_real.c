@@ -53,6 +53,61 @@ static int start(const char *archive)
     return 0;
 }
 
+/* The wide side views draw what flies beside the original view, and the
+ * fitting of a wall there, without a change to the frame or its records. */
+static int check_side(const char *archive)
+{
+    static M11_Dm1ModernEffects effects;
+    static uint8_t page[224 * 136], before[224 * 136], after[224 * 136];
+    float open[224], shut[224];
+    for (int i = 0; i < 224; i++) { open[i] = 1.0e6f; shut[i] = 1.0f; }
+    /* The right band starts beyond the control panel. */
+    for (int side = -2; side <= 3; side += 5) {
+        const M11_Dm1ModernSideView band = {1.3125f, 290.0f, 308.0f, 37.1f, side < 0 ? 0.0f : 488.0f};
+        struct ProjectileCreateInput_Compat in = {0};
+        int slot = -1, left = 224, right = -1;
+        if (start(archive)) return 1;
+        in.category = PROJECTILE_CATEGORY_MAGICAL;
+        in.subtype = 0x80; in.ownerKind = PROJECTILE_OWNER_CHAMPION;
+        in.mapIndex = 1; in.mapX = X - side; in.mapY = Y + 2;
+        in.cell = 2; in.direction = 2; in.kineticEnergy = 200; in.attack = 100; in.stepEnergy = 5;
+        in.associatedThing = 0xFF80;
+        view.world.dungeon->tiles[1].squareData[
+            in.mapX * view.world.dungeon->maps[1].height + in.mapY] = 0x20;
+        REQUIRE(F0212_ORCH_CreateSourceProjectile_Compat(&view.world, &in, &slot), "side launch");
+        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, &effects) == 1 &&
+                effects.kinds[1] == DM1_EFFECT_FIRE, "side %d fireball", side);
+        for (int i = 0; i < 224 * 136; i++) if (effects.owners[i]) {
+            if (i % 224 < left) left = i % 224;
+            if (i % 224 > right) right = i % 224;
+        }
+        /* The far left cell of that lane, from the camera behind the party. */
+        const float at = 308.0f + (side - 0.25f) * 290.0f / 3.5625f - band.left;
+        REQUIRE(abs((left + right) / 2 - (int)at) <= 3, "side %d at %d..%d for %d", side, left, right, (int)at);
+        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, shut, &effects),
+                "a wall hides side %d", side);
+        M11_GameView_Shutdown(&view);
+    }
+    if (start(archive)) return 1;
+    view.world.party.mapX = 20; view.world.party.mapY = 25;
+    view.world.party.mapIndex = view.world.partyMapIndex = 10; view.world.party.direction = 1;
+    view.presentationMode = M12_PRESENTATION_V22_MODERN;
+    M11_GameView_Draw(&view, still, 320, 200);
+    REQUIRE(M11_GameView_CopyDm1ModernProgressiveOwnership(&view, before, sizeof(before)), "records");
+    const unsigned fitting = M11_GameView_DrawDm1ModernWallFace(&view, 1, -1, 0, page);
+    int pixels = 0, letters = 0;
+    for (int i = 0; i < 224 * 136; i++) pixels += page[i] != 255u && !(page[i] & 0x80u);
+    REQUIRE(fitting && fitting < 0x10000u && pixels > 100, "fitting %x with %d pixels", fitting, pixels);
+    REQUIRE(M11_GameView_DrawDm1ModernWallFace(&view, 1, -1, 0, NULL) == fitting, "same number");
+    const unsigned text = M11_GameView_DrawDm1ModernWallFace(&view, 1, 0, 0, page);
+    for (int i = 0; i < 224 * 136; i++) letters += page[i] != 255u && page[i] & 0x80u;
+    REQUIRE(text >= 0x10000u && letters > 100, "text %x with %d pixels", text, letters);
+    REQUIRE(M11_GameView_CopyDm1ModernProgressiveOwnership(&view, after, sizeof(after)) &&
+            !memcmp(before, after, sizeof(before)), "records after a wall face");
+    M11_GameView_Shutdown(&view);
+    return 0;
+}
+
 int main(void)
 {
     /* Open door shares the default spell bitmap; poison bolt and cloud share
@@ -118,6 +173,7 @@ int main(void)
         if (lift && check_lift(spells[s].kind)) return 1;
         M11_GameView_Shutdown(&view);
     }
+    if (check_side(archive)) return 1;
     printf("PASS %d spell positions drawn, %d outside the view\n", drawn, clipped);
     return 0;
 }

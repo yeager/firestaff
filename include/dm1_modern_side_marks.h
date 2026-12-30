@@ -1,0 +1,27 @@
+#ifndef FIRESTAFF_DM1_MODERN_SIDE_MARKS_H
+#define FIRESTAFF_DM1_MODERN_SIDE_MARKS_H
+
+#include <stdint.h>
+
+/* What one column of a wide side view shows. */
+typedef struct {
+    float depth;  /* Distance of the wall from the camera, in squares. */
+    float along;  /* Place on the wall face, 0 at its left edge, 1 at its right. */
+    int page;     /* Index of the drawing on that face, or -1. */
+} Dm1ModernSideColumn;
+
+/* Add wall fittings and texts (ReDMCSB DUNVIEW.C F0107) to the finished
+ * columns first to last - 1 of a side view with 712 x 200 source pixels.
+ * Each page holds the drawing at its place on the wall ahead: a palette index,
+ * with bit 7 for text, or 255. The alpha channel holds the material of each
+ * pixel, so creatures and items stay in front. A fitting takes the light of
+ * the stone around it. Linear may hold the same view as half floats with 4
+ * values per pixel. Gain is the linear value of white there. */
+void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
+    const Dm1ModernSideColumn *columns,const uint8_t (*pages)[224*136],
+    const uint8_t (*palette)[3],uint16_t *linear,float gain);
+
+/* Write one color of the 8-bit view into the half float view. */
+void dm1_modern_side_linear(uint16_t *out,const uint8_t *rgba,float gain);
+
+#endif

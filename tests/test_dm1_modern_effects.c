@@ -16,7 +16,7 @@ static double draw(int scale,int kind,float seconds)
     memset(canvas,40,sizeof(canvas));
     timespec_get(&a,TIME_UTC);
     dm1_modern_effects_draw(canvas,WIDTH*scale*4,scale,owners,kinds,1,
-                            (const uint8_t (*)[3])colors,seconds);
+                            (const uint8_t (*)[3])colors,0,seconds);
     timespec_get(&b,TIME_UTC);
     return (double)(b.tv_sec-a.tv_sec)*1e3+(double)(b.tv_nsec-a.tv_nsec)*1e-6;
 }
