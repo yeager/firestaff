@@ -113,7 +113,9 @@ static int open_window(int w,int h,int aspect)
 /* The player's defaults: temporal filter on, scene scale adapting to the
  * frame time. "full" holds the largest scale and "fsr" adapts with the FSR 1
  * scaling filter. A size in the variable, such
- * as FIRESTAFF_SIDE_FILL_TIMING=3840x2160, limits the run to that size. */
+ * as FIRESTAFF_SIDE_FILL_TIMING=3840x2160, limits the run to that size.
+ * FIRESTAFF_SIDE_FILL_POSE=map,x,z,direction times one still view, for
+ * example one with creatures, instead of a turning party. */
 static int timing(const char *only)
 {
     static const int sizes[][3]={{1920,1080,M11_DISPLAY_ASPECT_16_9},
@@ -135,14 +137,20 @@ static int timing(const char *only)
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(!i || strcmp(only,"1"))printf("video driver %s\n",SDL_GetCurrentVideoDriver());
 #endif
-        place(0,0,5,2);
+        int map=0,column=0,row=5,direction=2;
+        const char *pose=getenv("FIRESTAFF_SIDE_FILL_POSE");
+        if(pose && sscanf(pose,"%d,%d,%d,%d",&map,&column,&row,&direction)!=4)return 0;
+        int loadedMap=view.world.partyMapIndex;
+        place(map,column,row,direction);
+        /* The active creature list still belongs to the loaded map. */
+        if(pose)view.world.partyMapIndex=loadedMap;
         double total=0,worst=0;
         int count=0,warm=adaptive?60:6;
         if(warm>frames*2)warm=frames*2;
         for(int n=0;n<warm+frames;n++){
             /* Turn every eighth frame, so that some frames rebuild the bands
              * and the others only animate, as in play. */
-            view.world.party.direction=(n>>3)&3;
+            if(!pose)view.world.party.direction=(n>>3)&3;
             if(!palette())return 0;
             Uint64 start=SDL_GetTicksNS();
             M11_GameView_Draw(&view,M11_Render_GetFramebuffer(),320,200);

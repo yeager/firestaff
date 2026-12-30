@@ -43,7 +43,7 @@
 
 - The Ambient Sound setting now plays your own looping WAV files in every presentation except Original. Put `underground.wav`, `combat.wav` (DM1 only) or `quiet.wav` (while resting in DM1, CSB or DM2) in `~/.firestaff/ambient`. It is off by default, and Firestaff includes no ambient audio.
 
-- Scaling Filter has a new choice, FSR 1, for faster DM1 Modern at high resolutions. The dungeon view may then be drawn smaller when the graphics card falls behind, and is enlarged with sharp, smooth edges. The HUD is unaffected. Other games and modes treat it as Linear.
+- Scaling Filter has a new choice, FSR 1, for DM1 Modern. It was faster at 1920×1080 on the one computer measured, but slower at 4K. The dungeon view may then be drawn smaller when the graphics card falls behind, and is enlarged with sharp, smooth edges. The HUD is unaffected. Other games and modes treat it as Linear.
 
 - DM1 Modern draws the 21:9 and 32:9 side views with much less work, and no longer stops to redraw them at full detail when that would freeze the picture.
 
