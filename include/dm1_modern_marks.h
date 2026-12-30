@@ -14,6 +14,8 @@
 
 #define DM1_MODERN_MARK_TEXT 0x80u
 #define DM1_MODERN_MARK_FLOOR 0x40u
+/* This pixel keeps its value. The soft edge of a mark stops here. */
+#define DM1_MODERN_MARK_KEEP 0x20u
 #define DM1_MODERN_MARK_COLOR 0x1fu
 
 static inline float dm1_modern_mark_step(float low,float high,float x)
@@ -38,9 +40,10 @@ static inline void dm1_modern_draw_marks(uint8_t *rgba,int canvasWidth,int origi
     }
     for(int sy=0;sy<HEIGHT;sy++)for(int sx=0;sx<WIDTH;sx++){
         int near=0;
+        if(page[sy*WIDTH+sx]&DM1_MODERN_MARK_KEEP)continue;
         for(int j=-1;j<=1 && !near;j++)for(int i=-1;i<=1;i++)
             if(sx+i>=0 && sx+i<WIDTH && sy+j>=0 && sy+j<HEIGHT &&
-               page[(sy+j)*WIDTH+sx+i]){near=1;break;}
+               page[(sy+j)*WIDTH+sx+i]&(DM1_MODERN_MARK_TEXT|DM1_MODERN_MARK_FLOOR)){near=1;break;}
         if(!near)continue;
         for(int py=0;py<scale;py++)for(int px=0;px<scale;px++){
             if(ids){

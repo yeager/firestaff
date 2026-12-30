@@ -6,6 +6,13 @@ the side views. Teleporter sparks and items without a model keep original
 pixels. Check creature motion in live play on a real graphics card.
 Consider sharing the stone with CSB Modern.
 
+## Progressive presenter test on original media
+
+`test_m11_dm1_modern_progressive_real` stops at map 2, (28,11) facing west.
+The strict binder keeps the cheese (G525) beside the four mummies as original
+pixels, and the test expects a model. The checks after it do not run. The
+same stop exists on 635380b1.
+
 ## Source audit follow-up (2026-12-30)
 
 - The host stairs key (`m11_try_stairs_transition`) runs F0003 but not the

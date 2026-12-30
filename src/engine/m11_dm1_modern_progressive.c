@@ -5522,10 +5522,11 @@ static int progressive_compose(const M11_GameViewState *view,
         if(M11_GameView_CopyDm1ModernMarks(view,indexed+VIEW_Y*320,320,markPage,sizeof(markPage))){
             /* Marks that already show their original pixels stay as they are. */
             for(unsigned i=0;i<sizeof(markPage);i++)
-                if(!sourceKind[i] || (fixtures && framePaint[i*4u+3u] && frameBevel[i]==FIXTURE_FLOOR))
+                if(!sourceKind[i])markPage[i]=DM1_MODERN_MARK_KEEP;
+                else if(fixtures && framePaint[i*4u+3u] && frameBevel[i]==FIXTURE_FLOOR)
                     markPage[i]=0;
             dm1_modern_draw_marks(rgba,OUT_W,0,VIEW_Y*SCALE,SCALE,markPage,palette,NULL);
-            if(hdrOutput)for(unsigned i=0;i<sizeof(markPage);i++)if(markPage[i])sourceKind[i]=0;
+            if(hdrOutput)for(unsigned i=0;i<sizeof(markPage);i++)if(markPage[i]&~DM1_MODERN_MARK_KEEP)sourceKind[i]=0;
         }
     }
     if(drawMask)for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)

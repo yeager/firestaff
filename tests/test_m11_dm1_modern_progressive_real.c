@@ -9354,6 +9354,10 @@ int main(void)
     /* These poses compare the reviewed side-ray walk with the source.
      * test_m11_dm1_modern_side_fill_real covers the filled bands. */
     if(!modern_test_setting("FIRESTAFF_DM1_MODERN_SIDE_FILL","0"))return 1;
+    /* The carved stone also draws more creatures and items as models. Keep
+     * the strict drawing that these poses were reviewed with. Captures and
+     * dm1_modern_carved_stone_gl cover the carved view. */
+    if(!modern_test_setting("FIRESTAFF_DM1_MODERN_STONE","0"))return 1;
     if(M11_Dm1ModernLateralScaleForHeight(0)!=1 ||
        M11_Dm1ModernLateralScaleForHeight(200)!=1 ||
        M11_Dm1ModernLateralScaleForHeight(201)!=2 ||
@@ -9822,10 +9826,7 @@ int main(void)
     }
     /* The entrance walk alternates the orientation of G78/G79 and switches
      * between full and progressive presentation. Repeat the four poses
-     * through the host presenter on the actual PC34 floor set. The tones
-     * belong to the shared materials. dm1_modern_carved_stone_gl checks
-     * the carved stone that replaces them by default. */
-    setenv("FIRESTAFF_DM1_MODERN_STONE","0",1);
+     * through the host presenter on the actual PC34 floor set. */
     {
         static uint8_t first[224*136],planes[224*136],marks[224*136];
         view.world.party.mapIndex=view.world.newPartyMapIndex=0;
@@ -9945,7 +9946,6 @@ int main(void)
             }
         }
     }
-    unsetenv("FIRESTAFF_DM1_MODERN_STONE");
     /* DUNVIEW.C:3913-3928 draws C346 then C026. The Hall mirror backing
      * alone lost 571 changed pixels when Chani was drawn over it. */
     {
