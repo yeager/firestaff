@@ -123,7 +123,7 @@ static uint64_t still_view_key(const GlState *s,uint64_t base,const Dm1ModernCam
 static StillView *still_view(GlState *s,const Dm1ModernScene *scene,
                              const Dm1ModernCamera *camera,const VertexList *list){
  GlApi *g=&s->gl;
- const float black[4]={0},far=1.0f;
+ const float black[4]={0},farthest=1.0f;
  const GLuint none[4]={0};
  const size_t pixels=(size_t)s->width*s->height;
  int views=(int)(STILL_BYTES/(pixels*22u));
@@ -149,7 +149,7 @@ static StillView *still_view(GlState *s,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE0+12);g->BindTexture(GL_TEXTURE_2D,0);
  g->BindFramebuffer(GL_FRAMEBUFFER,oldest->fbo);
  g->ClearBufferfv(GL_COLOR,0,black);g->ClearBufferuiv(GL_COLOR,1,none);
- g->ClearBufferfv(GL_COLOR,2,black);g->ClearBufferfv(GL_DEPTH,0,&far);
+ g->ClearBufferfv(GL_COLOR,2,black);g->ClearBufferfv(GL_DEPTH,0,&farthest);
  uniform_integer(g,s->program,"samplePass",0);
  uniform_integer(g,s->program,"meshShadows",0);
  draw_triangles(g,0,list->primitiveStart);
