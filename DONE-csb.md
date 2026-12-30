@@ -1,3 +1,28 @@
+## CSB Modern in 3D on more platforms and editions
+
+The 3D view was built only on Linux with the OpenGL headers installed, and
+only for FM Towns. It now builds for Windows and macOS too, and shows the
+Atari ST and Amiga editions with their own pictures. How it works:
+[docs/csb/MODERN_3D_PLATFORMS.md](docs/csb/MODERN_3D_PLATFORMS.md).
+
+What was checked:
+
+- Windows: a MinGW cross build of the game links. Its capture tool ran under
+  Wine, and four views were pixel for pixel the same as on Linux.
+- macOS: only read and checked against Apple's limits. All 16 shaders pass
+  glslang, with at most 11 textures each (Apple allows 16). Not run.
+- Atari ST 2.1, Amiga 3.1 and Amiga 3.3, from the original disks: the game was
+  started through title, language page and entrance with real clicks. The 3D
+  view was shown at 1280x800, 1280x360 and 1024x768, also with a carried
+  sword, and every HUD pixel kept its color. SDL's software renderer stood in
+  for Direct3D and Metal (`m11_csb_v22_editions_*`).
+- The FM Towns campaign drawn with each edition's pictures. Amiga: 12 views, 8
+  identical to FM Towns, the others differ in small wall ornaments. Atari ST:
+  38 views compared by eye, doors, frames, ornaments, creatures, pits, stairs
+  and teleporters included.
+- F0169 picks random ornaments with 16-bit numbers on the Atari ST and Amiga,
+  so some walls there carry an ornament that FM Towns lacks.
+
 ## CSB start, menu and picture tests with original media
 
 Found by going through the tests that failed on main:

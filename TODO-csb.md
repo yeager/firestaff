@@ -22,8 +22,24 @@ priority first. The faults that stopped the route are fixed, see
 ## CSB Modern creature bodies
 
 Rive, Black Flame, Zytaz and the Hellhound's fire do not light the walls
-near them. Play-test the bodies on a real graphics card. The Modern 3D
-scene exists on Linux only.
+near them. Play-test the bodies on a real graphics card.
+
+## CSB Modern on Windows, macOS, Atari ST and Amiga
+
+See [docs/csb/MODERN_3D_PLATFORMS.md](docs/csb/MODERN_3D_PLATFORMS.md).
+
+- macOS: the code and shaders follow Apple's OpenGL 3.3 limits, but nobody has
+  run it on a Mac.
+- Windows: run it on a real Windows computer with a graphics card. So far a
+  cross build has run under Wine with software OpenGL.
+- Release packages carry neither the creature skins (60 MB) nor the shared PBR
+  maps (80 MB). Decide if they should; the program finds them in
+  `share/firestaff` beside it.
+- Amiga 3.5: start it with its own disks. Only its pictures' numbering is
+  shared with 3.1 and 3.3, which were run.
+- Atari ST and Amiga campaign: walk through it in the 3D view from a save. The
+  views were compared with the FM Towns campaign and each edition's pictures.
+- FM Towns Japanese on Windows and macOS uses the same code, not run there.
 
 ## CSB native action review
 
