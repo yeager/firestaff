@@ -329,10 +329,8 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern side views
 
-Give the rails that show while the party stands on stairs real depth. Keep
-creatures there in front of a teleporter field and behind the bars of a door
-grate. Give both
-floors the same stone pattern. Time the
+Keep creatures there in front of a teleporter field and behind the bars of a
+door grate. Give both floors the same stone pattern. Time the
 [kept dungeon](docs/dm1/modern_display_scaling.md#kept-dungeon) on a graphics
 card. Then shorten contact shadows, reflections and the temporal filter, and
 keep the scene on the GPU instead of reading it back, first for FSR 1 at

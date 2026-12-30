@@ -3,6 +3,7 @@
 The [wide side views](docs/dm1/DM1_MODERN_ULTRAWIDE.md) of DM1 Modern show door
 buttons (F0110) and magic footprints (F0108). CSB Modern gives doors beside the
 view [jambs, a lintel and a button](docs/csb/MODERN_CARVED_STONE.md#shader).
+The handrails around a party that stands on stairs have [real depth](docs/dm1/modern_carved_stone.md#stairs-and-alcoves-with-real-depth) in DM1 Modern.
 
 ## Modern jointed creature bodies
 

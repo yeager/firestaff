@@ -169,13 +169,12 @@ static int prepare(
     }
     if (!reused) {
         CSB_V22_WideCells cells=workspace->cells;
-        /* The party keeps the rails of the stairs it stands on. Both flights
-         * show the ones of G121, which have the form of the shader's rails. */
+        /* The party sees the rails of the stairs it stands on. */
         for (int i=0; cache && cache->carved_stone && i<cells.count; ++i) {
             CSB_V22_WideCell *cell=&cells.cells[i];
             if ((cell->raw_square>>5)!=3 || cell->depth>3) continue;
             if (cell->depth || cell->lateral) cell->raw_square=0;
-            else cell->raw_square&=~4;
+            else cell->raw_square|=CSB_V22_CARVED_STAIR;
         }
         if (!csb_v22_wide_mesh_build(&cells, runtime->current_level,
                 runtime->party_dir, csb_v22_door_vertical_from_dungeon,

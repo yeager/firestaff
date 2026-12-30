@@ -19,8 +19,9 @@ The light row of ReDMCSB PANEL.C F0337 still sets the brightness.
   The viewport passes the wall faces that have one (G0192 for alcoves, F0172
   for stairs). It then leaves out the alcove decal, and the mesh shows a closed
   wall in place of a stair square. Things on a shelf stay in the plane of the
-  wall, at their C2548 place. While the party stands on stairs, the mesh keeps
-  the rails of G121. Without the stone, the older stair mesh remains.
+  wall, at their C2548 place. While the party stands on stairs, the mesh
+  has rails that are level at the end of the flight and climb or drop behind
+  the party, in place of G114 and G121. Without the stone, the older stair mesh remains.
 - **Doors beside the view.** The source draws no jambs or button for D1L/R and
   D2L/R (F0110, F0119 to F0123), and nothing further out. The panorama shows
   these doors whole, so they get the jambs, the lintel and the button of the

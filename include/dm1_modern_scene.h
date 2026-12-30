@@ -216,6 +216,8 @@ typedef struct Dm1ModernScene {
     /* Wall faces with a niche or a flight of stairs behind them. Face 0 looks
      * north, 1 east, 2 south and 3 west. Kinds are in dm1_modern_room_gl.inc. */
     int roomCount;
+    /* The party stands on stairs up (1) or down (-1) and sees their rails. */
+    int stairRail;
     struct { uint8_t x,z,face,kind; } room[DM1_MODERN_ROOMS];
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];

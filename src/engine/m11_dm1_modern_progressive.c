@@ -1452,8 +1452,18 @@ static void modern_collect_rooms(const M11_GameViewState *view,Dm1ModernScene *s
 {
     static LateralFill none;
     const int direction=view->world.party.direction&3;
-    scene->roomCount=0;
+    const struct DungeonMapDesc_Compat *map=
+        &view->world.dungeon->maps[view->world.party.mapIndex];
+    const int cellX=(int)floorf(camera->x),cellZ=(int)floorf(camera->z);
+    scene->roomCount=scene->stairRail=0;
     memset(columns,0,SOURCE_W);
+    /* F0127 draws the rails of D0C when the party looks along the stairs. */
+    if(cellX>=0 && cellZ>=0 && cellX<map->width && cellZ<map->height){
+        const unsigned char square=view->world.dungeon->tiles[
+            view->world.party.mapIndex].squareData[cellX*map->height+cellZ];
+        if(square>>5==DUNGEON_ELEMENT_STAIRS && ((square>>3)&1)!=(direction&1))
+            scene->stairRail=square&4?1:-1;
+    }
     for(int px=0;px<2*LATERAL_W;px++){
         float depth,along;
         SideFace hit;
@@ -1689,7 +1699,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
     HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
-    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);
+    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);HASH_FIELD(stairRail);
     HASH_FIELD(creatureMeshDetailStrength);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
@@ -5203,9 +5213,8 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
             bevel[i]=(uint8_t)(FIXTURE_METAL+doorDepth[x]);
             taken++;continue;
         }
-        /* The shader builds stairs. Those the party stands on keep the rails
-         * of the source (G0114, G0121 and G0125). */
-        if(rooms && !door[i] && g>=108u && g<=124u && g!=114u && g!=121u){
+        /* The shader builds stairs, and the rails around the party. */
+        if(rooms && !door[i] && g>=108u && g<=125u){
             memset(paint+i*4,0,3u);paint[i*4+3]=255u;
             bevel[i]=FIXTURE_ROOM;taken++;continue;
         }

@@ -68,9 +68,10 @@ opening. The shape comes from the D1C graphics:
 `modern_collect_rooms` follows every column of the stone camera and lists up
 to 48 such faces, for the main view and the side views together. In the main
 view, the source pixels of stairs and alcoves become plain stone (fixture code
-224), and the shader decides what each output pixel shows. The rails that PC34
-draws when the party stands on stairs (G0114, G0121 and G0125) are still
-redrawn from their pixels. Things in an alcove keep the place and size of
+224), and the shader decides what each output pixel shows. When the
+party stands on stairs and looks out, `stoneRails` puts a handrail along each
+wall of its own square, in place of G0114, G0121 and G0125. It is level where
+the flight ends and climbs or drops behind the party. Things in an alcove keep the place and size of
 F0115, so they stand in the plane of the wall. The CPU renderer shows the
 original stairs and alcoves.
 

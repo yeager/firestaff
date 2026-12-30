@@ -281,6 +281,32 @@ static int check_rooms(float *plain,float *hdr)
     scene.room[0].face=0;
     if(!draw(hdr))return 47;
     if(memcmp(plain,hdr,N*3*sizeof(float))){fputs("a room opened the wrong face\n",stderr);return 48;}
+    /* The rails of the stairs under the party. They hang on the walls beside
+     * it, and climb or drop behind the knee. */
+    scene.roomCount=0;
+    double dropped=0;
+    for(int rail=-1;rail<=1;rail+=2){
+        scene.stairRail=rail;
+        if(!draw(hdr))return 49;
+        int middle=0,left=0,right=0,outer=0;
+        double row=0;
+        for(int y=0;y<136*S;y++)for(int x=0;x<224*S;x++){
+            const int i=(y*W+x)*3;
+            if(!isfinite(hdr[i]) || hdr[i]<0)return 50;
+            if(fabsf(hdr[i]-plain[i])<=0.0001f)continue;
+            if(x<45*S)left++;else if(x>=179*S)right++;else middle++;
+            if(x<6*S){outer++;row+=y;}
+        }
+        row/=S*(outer?outer:1);
+        printf("rail %+d: %d left, %d right, %d in the middle, row %.1f\n",
+               rail,left,right,middle,row);
+        if(rail<0)dropped=row;
+        if(middle || !outer || left<200*S*S || right<200*S*S ||
+           abs(left-right)*10>left || (rail>0 && row>dropped-8)){
+            fputs("the rails are wrong\n",stderr);return 51;
+        }
+    }
+    scene.stairRail=0;
     return 0;
 }
 

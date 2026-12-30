@@ -659,7 +659,7 @@ static const char fragment_shader[]=
  "  if(kind==1)stonePit(place);\n"
  "  vec2 frag=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),lampAt=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
  /* A niche or a flight of stairs decides for itself which pixels it covers. */
- "  if(stoneRoomCount>0&&kind>=0){StonePlace inner=stonePlace(frag,-1);\n"
+ "  if((stoneRoomCount>0||stoneRail!=0)&&kind>=0){StonePlace inner=stonePlace(frag,-1);\n"
  "   if(stoneRoom(inner,frag,lampAt,stoneLamp.z)||recess){place=inner;sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
  "    sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}}\n"
  "  if(kind<0){\n"
@@ -674,6 +674,7 @@ static const char fragment_shader[]=
  "   else if(place.kind==1)stonePit(place);\n"
  "   sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
  "   sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}\n"
+ "  if(stoneRails(place,frag,lampAt,stoneLamp.z)){sourceMaterial=0.0;sourceColor=sourceWallColor;}\n"
  "  n=place.n;stoneLayer=float(place.kind*2);stoneFade=(roomPart>=3?0.0:1.0)*(1.0-smoothstep(4.0,8.0,place.far));\n"
  "  vec3 toward=-normalize(place.ray);\n"
  "  vec2 into=-vec2(dot(toward,place.t),dot(toward,place.b))*(stoneDepth/stoneTile*stoneFade*smoothstep(0.08,0.34,dot(toward,n)))/max(dot(toward,n),0.16);\n"
@@ -2077,6 +2078,7 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
   g->Uniform4fv(g->GetUniformLocation(s->program,"stoneRooms"),DM1_MODERN_ROOMS,&rooms[0][0]);
  }
  uniform_integer(g,s->program,"stoneRoomCount",scene->roomCount);
+ uniform_integer(g,s->program,"stoneRail",scene->stairRail);
  uniform_integer(g,s->program,"stoneMapsReady",!stone_maps_active(s,scene)?0:
      scene->sourceSurfaceOwner?1:scene->worldBoundaryWalls?2:0);
  if(stone_side_view(s,scene)){

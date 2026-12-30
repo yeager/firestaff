@@ -220,6 +220,25 @@ static void add_down_landing(CSB_V22_SceneMesh *mesh, int square)
     }
 }
 
+/* The rails of the carved dungeon, as in DM1 Modern (stoneRails in
+ * dm1_modern_stone_shade_gl.inc). One is level where the flight ends. Behind
+ * the knee it climbs or drops, and the two beams share their end section. */
+static void add_carved_landing(CSB_V22_SceneMesh *mesh, int square, int up)
+{
+    const float floor[4][3] = {
+        {-0.5f,0,0.5f},{0.5f,0,0.5f},{0.5f,0,-0.5f},{-0.5f,0,-0.5f}
+    };
+    const float above[3] = {0,1,0};
+    add_quad(mesh, square, CSB_V22_MESH_FLOOR, above, floor);
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = side*0.473f;
+        const float front[3] = {x,0.40f,-0.32f}, knee[3] = {x,0.40f,0.05f};
+        const float back[3] = {x,0.40f + (up ? 0.95f : -0.95f)*0.90f,0.95f};
+        add_stair_timber(mesh, square, knee, front, 0.023f, 0.048f, 0);
+        add_stair_timber(mesh, square, back, knee, 0.023f, 0.048f, 0);
+    }
+}
+
 /* DUNVIEW.C F0124:7753-7762 selects C809 for the F31 D1C up stair.
  * Its G113 bitmap matches the controlled F31E view at (32,9). Fit the
  * six visible risers and the two sloping wall rails to that projection.
@@ -946,6 +965,10 @@ static int emit_cell(CSB_V22_SceneMesh *next, const CSB_V22_SnapshotCell *cell,
                 const float up[3] = {0,1,0};
                 add_quad(next, square, CSB_V22_MESH_FLOOR, up, floor);
                 map_last_floor_piece(next, left, near_z);
+            } else if (!side && cell->local.depth == 0 &&
+                       cell->local.lateral == 0 &&
+                       (cell->raw_square & 3) == CSB_V22_CARVED_STAIR) {
+                add_carved_landing(next, square, sign > 0);
             } else if (!side && sign > 0 && cell->local.depth == 0 &&
                 cell->local.lateral == 0) {
                 add_up_landing(next, square);

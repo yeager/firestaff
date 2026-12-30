@@ -10,6 +10,10 @@
 #define CSB_V22_CELL_MAX_QUADS (CSB_V22_CELL_BASE_MAX_QUADS + CSB_V22_STAIR_CELL_EXTRA_QUADS)
 #define CSB_V22_SCENE_MESH_MAX_QUADS (CSB_V22_SCENE_SNAPSHOT_CELLS * CSB_V22_CELL_BASE_MAX_QUADS)
 
+/* The low bits of a stair square are free. This value asks for the rails of
+ * the carved dungeon around the party. */
+#define CSB_V22_CARVED_STAIR 3
+
 typedef enum CSB_V22_MeshSurface {
     CSB_V22_MESH_WALL = 0,
     CSB_V22_MESH_FLOOR = 1,

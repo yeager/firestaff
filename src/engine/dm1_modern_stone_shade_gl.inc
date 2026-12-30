@@ -121,4 +121,30 @@
  " dx=(dx-s.ray*(dot(s.n,dx)/facing))*s.far;dy=(dy-s.ray*(dot(s.n,dy)/facing))*s.far;\n"
  " s.gx=vec2(dot(dx,along),dot(dx,upward))*scale;s.gy=vec2(dot(dy,along),dot(dy,upward))*scale;\n"
  " return true;}\n"
+ /* The party stands on stairs and looks out (F0127 D0C, G0114, G0121 and
+  * G0125). A handrail along each wall is level where the flight ends. Behind
+  * the knee it climbs with stairs up (1) or drops with stairs down (-1). */
+ "uniform int stoneRail;\n"
+ "bool stoneRails(inout StonePlace s,vec2 screen,vec2 lampGround,float lampHeight){\n"
+ " if(stoneRail==0||s.far<0.4)return false;\n"
+ " float row=(screen.y-stoneView.y)/stoneView.z,low=stoneRise(row,1.0),slope=-0.95*float(stoneRail),knee=1.24;\n"
+ " vec2 right=vec2(-cameraForward.y,cameraForward.x);\n"
+ " vec3 d=vec3(dot(s.ray.xz,right),2.0*(stoneRise(row,1.5)-low),1.0),o=vec3(0.5,low-d.y,0);\n"
+ " Room r;r.t=s.far;r.at=o;r.n=vec3(0,0,-1);r.part=-1;r.open=1.0;r.base=1.0;r.row=0.0;r.fire=vec3(0);float lean=0.0;\n"
+ " for(int side=0;side<2;side++){float x=side==0?0.035:0.925,was=r.t;\n"
+ "  roomRail(r,o,d,0.0,vec3(x,0.33,knee-0.03),vec3(x+0.04,0.435,1.66));if(r.t<was){was=r.t;lean=0.0;}\n"
+ "  float foot=slope*knee;roomRail(r,o,d,slope,vec3(x,0.33-foot,0.0),vec3(x+0.04,0.435-foot,knee));if(r.t<was){was=r.t;lean=slope;}\n"
+ /* Iron plates bolt the two timbers together. */
+ "  roomBall(r,o,d,vec3(x+(side==0?0.04:0.0),0.3825,knee),vec3(0.008,0.030,0.022),7);}\n"
+ " if(r.part<0)return false;\n"
+ " r.at=o+d*r.t;roomHit=r;roomPart=r.part;roomKind=0;roomLamp=vec3(0,0,-1);\n"
+ /* The lower half of a timber sees less light. */
+ " if(r.part==3)roomHit.open=0.55+0.45*smoothstep(0.33,0.40,r.at.y-lean*(r.at.z-knee));\n"
+ " vec2 at=vec2(r.at.y-lean*r.at.z,r.at.z)+vec2(r.at.x,0);\n"
+ " s.far=r.t;s.kind=3;s.at=vec3(cameraXZ.x,0,cameraXZ.y)+vec3(right.x,0,right.y)*(r.at.x-0.5)+vec3(cameraForward.x,0,cameraForward.y)*(r.at.z-stoneBack);\n"
+ " s.at.y=stoneGround+r.at.y*(stoneRoof-stoneGround);\n"
+ " s.n=normalize(vec3(right.x,0,right.y)*r.n.x+vec3(cameraForward.x,0,cameraForward.y)*r.n.z+vec3(0,r.n.y,0));\n"
+ " s.t=abs(s.n.y)>0.7?vec3(right.x,0,right.y):vec3(0,1,0);s.t=normalize(s.t-s.n*dot(s.t,s.n));s.b=cross(s.n,s.t);\n"
+ " float pixel=1.6*r.t/(stoneFocal*stoneView.z);s.uv=at*1.6;s.gx=vec2(0,pixel);s.gy=vec2(pixel,0);\n"
+ " return true;}\n"
  "#endif\n"

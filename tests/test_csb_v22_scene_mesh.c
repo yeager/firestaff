@@ -302,6 +302,37 @@ int main(void)
             assert(rails == (down ? 24 : 0));
         }
     }
+    /* The carved dungeon has a level and a sloping beam on each side. The
+     * sloping one climbs or drops behind the party, and nothing else of the
+     * flight is in the picture. */
+    for (int dir = 0; dir < 4; ++dir) {
+        snapshot.party_direction = dir;
+        for (int up = 0; up < 2; ++up) {
+            int rails = 0, steps = 0, floors = 0;
+            float level = 0, behind = 0, near_z = -9;
+            snapshot.cells[0].raw_square = 0x60 | ((dir & 1) ? 0 : 8) |
+                (up ? 4 : 0) | CSB_V22_CARVED_STAIR;
+            assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+            check_winding(&mesh);
+            for (int q = 0; q < mesh.quad_count; ++q) {
+                const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+                if (quad->source_square != 0) continue;
+                floors += quad->surface == CSB_V22_MESH_FLOOR;
+                steps += quad->surface == CSB_V22_MESH_STAIR_TREAD ||
+                    quad->surface == CSB_V22_MESH_STAIR_RISER;
+                if (quad->surface != CSB_V22_MESH_STAIR_TIMBER) continue;
+                rails++;
+                for (int v = 0; v < 4; ++v) {
+                    const CSB_V22_MeshVertex *p = &quad->vertices[v];
+                    if (p->z < -0.3f && p->y > level) level = p->y;
+                    if (p->z > near_z) { near_z = p->z; behind = p->y; }
+                }
+            }
+            assert(rails == 24 && steps == 0 && floors == 1);
+            assert(near_z > 0.9f && level > 0.4f && level < 0.5f);
+            assert(up ? behind > level + 0.5f : behind < level - 0.5f);
+        }
+    }
     /* F0125/F0126 mirror G125 at the near side edges. */
     {
         snapshot.party_direction = 1;

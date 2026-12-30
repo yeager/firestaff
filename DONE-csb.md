@@ -31,6 +31,8 @@ two champions, opens the button door, takes the stairs and hits a creature
 
 CSB Modern shows [the stairs and alcoves of DM1 Modern](docs/csb/MODERN_CARVED_STONE.md#shader)
 with real depth, in the main view and the side views.
+The handrails around a party that stands on stairs bend at the end of the
+flight and follow it up or down.
 
 ## CSB from New Game to the ending
 
