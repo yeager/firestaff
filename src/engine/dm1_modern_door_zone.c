@@ -68,9 +68,11 @@ int dm1_modern_door_pc34_zone_blits(int depthIndex, int doorState,
             bitmapWidth, bitmapWidth, bitmapHeight, &out[0]) ? 1 : -1;
     half = bitmapWidth / 2;
     if ((bitmapWidth & 1) ||
-        !door_zone_clip(facts, 2, facts->firstX[doorState-1], 0, half,
+        /* F0111:4320-4325 adds the half width to the source of zone +6,
+         * the right half. Zone +3 shows the end of the left half. */
+        !door_zone_clip(facts, 2, facts->firstX[doorState-1], 0, 0,
             half, bitmapWidth, bitmapHeight, &out[0]) ||
-        !door_zone_clip(facts, 1, facts->secondX[doorState-1], 0, 0,
+        !door_zone_clip(facts, 1, facts->secondX[doorState-1], 0, half,
             half, bitmapWidth, bitmapHeight, &out[1])) return -1;
     return 2;
 }

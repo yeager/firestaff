@@ -56,17 +56,21 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 3. Export a game started from the menu as an original PC 3.4 save.
    `DM1_SaveGamePC34` refuses its 467-slot event list. Playing, saving and
    loading in Firestaff do not need it.
-4. Diagnose quitting from the title (`dm1_v1_pc34_native_cli_boot`) and the
-   import of original Amiga saves (`test_dm1_v1_amiga_graphics_dat`,
-   `real_save_primary_amiga_m11_*`). `dm1_v1_f0206_packed_directions_runtime`
-   stops at an F0219 check on the older event list.
-5. Audit ENDGAME.C and the drawing code against the PC 3.4 source.
+4. Diagnose the import of original Amiga saves
+   (`test_dm1_v1_amiga_graphics_dat`, `real_save_primary_amiga_m11_*`).
+   `dm1_v1_f0206_packed_directions_runtime` stops at an F0219 check on the
+   older event list.
+5. Draw the original loss screen in Modern mode. It shows "GAME OVER" and
+   "LOAD SAVE OR ESC TO MENU" instead.
+6. Give the Amiga, Atari ST and FM Towns editions the PC 3.4 cell order for
+   creature groups, and Modern mode flight models in the left squares.
 
 ## Source audit follow-up (2026-12-30)
 
-GROUP.C, PROJEXPL.C and REVIVE.C F0280-F0283 have been compared with the
-PC 3.4 English source; the deviations found are fixed. ENDGAME.C and most
-drawing code have not been audited.
+GROUP.C, PROJEXPL.C, ENDGAME.C, REVIVE.C F0280-F0283 and the creature, door
+and missile parts of DUNVIEW.C have been compared with the PC 3.4 English
+source; the deviations found are fixed. Drawing of floor and wall ornaments
+has not been compared line by line.
 
 ## DM1 tests that still fail on main
 
@@ -91,10 +95,7 @@ Outdated expectations left to repair:
 - `creature_final_index_real`: same silhouettes, new hidden-pixel split.
 - Scripted walkthroughs that need a new recording:
   - `campaign_first_key`: Copper key and fountain, tick 4758.
-  - `campaign_level9_to_snake`: the party lacks the item for the fourth plate.
   - `campaign_level11_ruby_to_level13`: the walk to Skeleton lock 268.
-  - `campaign_level12_*` and `campaign_level13_entry`: the fight before the
-    Level 12 Topaz room.
   - `normal_map3_first_supply`: the party now kills Rockpile 29, which the
     end check expects alive.
   - `normal_map3_west_food`, `normal_prisoner_release`, `normal_door54`, the

@@ -41,8 +41,13 @@ static int dm1late_square_state_event_count(
 {
     int count = 0;
     if (!s) return -1;
-    for (int i = 0; i < s->world.timeline.count; ++i) {
+    /* The menu-started game keeps its events in fixed slots with gaps. */
+    int native = F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline);
+    int slots = native ? s->world.timeline.capacity : s->world.timeline.count;
+    for (int i = 0; i < slots; ++i) {
         const struct TimelineEvent_Compat *event = &s->world.timeline.events[i];
+        if (native && s->world.timeline.nativePool.events[i].type == DM1_EVENT_NONE)
+            continue;
         if (event->kind == TIMELINE_EVENT_SQUARE_STATE &&
             event->mapIndex == map && event->mapX == x && event->mapY == y &&
             event->aux1 == effect && event->fireAtTick == fireAtTick)
@@ -365,7 +370,7 @@ static int dm1_pc34_late_snake_real(
         }
     }
     int firstSnakeWest;
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE") &&
+    if (dm1fd_live_route_play() &&
         dm1m4_group(s, 9, 15, 12) >= 0) {
         /* The longer Arena history can bring the original Skeleton to the
          * entry stair. Snapshot drop ownership above before fighting it;
@@ -1330,7 +1335,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
              * real movement/combat to that square before facing north; the
              * directional teleporter input and exact landing remain below. */
             DM1_LATE_REQUIRE(s,
-                    (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")
+                    (dm1fd_live_route_play()
                         ? (dm1fd_walk_with_native_route_combat(s, fb, 10, 0, 7) &&
                            dm1fd_face_with_test_refill(s, 0))
                         : (dm1fd_face_with_test_refill(s, 0) &&
@@ -1368,7 +1373,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                         s, fb, 10, northBlocker) &&
                     dm1fd_face_with_test_refill(s, 0),
                     "native combat clears a creature on the first Clockwise pad");
-            int northResult = getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")
+            int northResult = dm1fd_live_route_play()
                 ? (dm1fd_walk_with_native_route_combat(s, fb, 10, 0, 1) &&
                    dm1fd_face_with_test_refill(s, 0))
                 : dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5);
@@ -1387,7 +1392,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                     DM1_LATE_WALK_TO(s, 10, 9, 0) &&
                     dm1fd_face_with_test_refill(s, 2),
                 "native campaign movement reaches the eastern Clockwise pad approach");
-            if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+            if (dm1fd_live_route_play()) {
                 /* A live group can block entry. Clearing it and taking the
                  * real step transfers immediately to9,7: the generic square
                  * walker may return0 because9,1 is not a stopping square. */
@@ -2014,7 +2019,9 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                 dm1cavern_owners(s, 0x2898) == 1,
                                                             "the original live Armour20 carries the unique original Emerald Key");
                                                         DM1_LATE_REQUIRE(s, dm1fd_pursue_group_with_test_refill(s, 11, 20) &&
-                                                                dm1fd_kill_group_with_native_melee(s, fb, 11, 20),
+                                                                /* Armour20 can block the way and fall during the pursuit. */
+                                                                (dm1fd_emerald_armour_lethal_melee_seen ||
+                                                                 dm1fd_kill_group_with_native_melee(s, fb, 11, 20)),
                                                             "ordinary movement and action UI defeat the Emerald Key Armour through native melee");
                                                     }
                                                     DM1_LATE_REQUIRE(s, dm1fd_emerald_armour_lethal_melee_seen &&

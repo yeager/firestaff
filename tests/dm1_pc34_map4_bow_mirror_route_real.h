@@ -57,10 +57,14 @@ static int dm1m4_reach_map3(M11_GameViewState *s,unsigned char *fb,int x,int y,i
    int blocker=-1,nearest=100000;
    for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&s->world.things->groups[gi].creatureType==15) {
     int gx,gy;if(locate_group(s,gi,&gx,&gy,NULL)!=3)continue;
-    int goalDistance=abs(gx-x)+abs(gy-y),partyDistance=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);
-    if(goalDistance<=1&&partyDistance<nearest){nearest=partyDistance;blocker=gi;}
+    int partyDistance=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);
+    if(partyDistance<nearest){nearest=partyDistance;blocker=gi;}
    }
-   if(blocker<0)return 0;
+   if(blocker<0) {
+    /* Some other creature is in the way: give it time to move on. */
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
+    continue;
+   }
    fprintf(stderr,"Map4 Bow route: live Worm C04#%d blocks map3 waypoint%d,%d; use native Worm encounter\n",blocker,x,y);
    if(!dm1wt_worm(s,fb,blocker,x,y,d))return 0;
   } else if(!dm1m3_walk_one(s,x,y,d,1))return 0;

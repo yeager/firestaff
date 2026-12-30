@@ -1279,7 +1279,7 @@ hoc_capture_dir=$(mktemp -d "$hoc_capture_root/dm1-hoc-c040.XXXXXX")
 hoc_inventory_capture_dir=$(mktemp -d "$hoc_capture_root/dm1-hoc-c007.XXXXXX")
 hoc_modern_capture_dir=$(mktemp -d "$hoc_capture_root/dm1-hoc-c040-modern.XXXXXX")
 hoc_v21_capture_dir=$(mktemp -d "$hoc_capture_root/dm1-v21-resolved.XXXXXX")
-hoc_v22_capture_dir=$(mktemp -d "$hoc_capture_root/dm1-v22-fallback.XXXXXX")
+hoc_v22_capture_dir=$(mktemp -d "$hoc_capture_root/dm1-v22-resolved.XXXXXX")
 cleanup_hoc_capture() {
     find "$hoc_capture_dir" -depth -delete
     find "$hoc_inventory_capture_dir" -depth -delete
@@ -1393,16 +1393,16 @@ if ! grep -Fq 'window=1920x1080' <<<"$hoc_modern_output" ||
     exit 1
 fi
 
-# A V2.2 CLI request must not escape DM1's post-load real-material gate. The
-# startup receipt used to restore the request after V2.2 was correctly
-# downgraded, which admitted the generated local art cache despite authentic
-# PC 3.4 graphics being available. Run both modes against the same original
-# media and require matching V2.1 output plus an explicit debug fallback.
+# V2.1 filters the original pixels and V2.2 is the Modern 3D renderer. Each
+# CLI request must reach its own renderer with the same original media, and
+# neither may silently show the other one's picture.
 for mode in v21 v22; do
     if [[ "$mode" == v21 ]]; then
         mode_capture_dir=$hoc_v21_capture_dir
+        mode_number=2
     else
         mode_capture_dir=$hoc_v22_capture_dir
+        mode_number=3
     fi
     mode_output=$(HOME="$movement_home" XDG_CONFIG_HOME="$movement_home" \
         APPDATA="$movement_home" FIRESTAFF_CONFIG_PATH="$movement_home/config.toml" \
@@ -1414,16 +1414,10 @@ for mode in v21 v22; do
         printf '%s\n' "$mode_output" >&2
         exit 1
     }
-    if ! grep -Fq "presentation phase=game-handoff game=dm1 requested=$mode resolved=v21 framebuffer=640x400" <<<"$mode_output" ||
-       ! grep -Fq 'presentationMode=2 presentation=640x400' <<<"$mode_output"; then
+    if ! grep -Fq "presentation phase=game-handoff game=dm1 requested=$mode resolved=$mode framebuffer=640x400" <<<"$mode_output" ||
+       ! grep -Fq "presentationMode=$mode_number presentation=640x400" <<<"$mode_output"; then
         printf '%s\n' "$mode_output" >&2
-        printf 'FAIL: authentic DM1 %s request did not resolve to the expected V2.1 renderer\n' "$mode" >&2
-        exit 1
-    fi
-    if [[ "$mode" == v22 ]] &&
-       ! grep -Fq 'requested=v22 resolved=v21 framebuffer=640x400 fallback=1' <<<"$mode_output"; then
-        printf '%s\n' "$mode_output" >&2
-        printf '%s\n' 'FAIL: DM1 V2.2 fallback was not reported by --debug' >&2
+        printf 'FAIL: authentic DM1 %s request did not resolve to its own renderer\n' "$mode" >&2
         exit 1
     fi
 done
@@ -1438,9 +1432,9 @@ for arg in sys.argv[1:]:
     if len(files) != 1:
         raise SystemExit(f"FAIL: expected one authentic presentation capture in {arg}")
     captures.append(hashlib.sha256(files[0].read_bytes()).hexdigest())
-if captures[0] != captures[1]:
-    raise SystemExit("FAIL: rejected DM1 V2.2 request changed the V2.1 presented frame")
-print("PASS: rejected DM1 V2.2 request matches authentic V2.1 output")
+if captures[0] == captures[1]:
+    raise SystemExit("FAIL: DM1 V2.2 presented the V2.1 frame")
+print("PASS: DM1 V2.1 and V2.2 requests each reach their own renderer")
 PY
 
 # Modern may change the target resolution but must not accidentally retain a

@@ -213,6 +213,10 @@ static int dm1_pc34_map3_first_gold_route_real(M11_GameViewState *s,unsigned cha
  G3_REQUIRE((dm1m3_square(s,14,30)&7)==0&&dm1cavern_face(s,2)&&
   dm1g3_sensor(s,107,0x0c6a,0x0001,0xb148,0xf440)&&dm1g3_sensor(s,106,0xfffe,0x0001,0xb040,0xf440),
   "the real separate gate is open before touching both exact original south-wall timed TP owners");
+ /* The gate stays open while the party stands on the plate. The Wasp may
+  * hover in the way out; a player waits until the two squares are free. */
+ for(int wait=0;wait<240&&(dm1m3_group(s,14,30)>=0||dm1m3_group(s,13,30)>=0);wait++)
+  G3_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"the party waits on the plate for a free way out");
  uint32_t click=s->world.gameTick;unsigned char cells[3],directions[3];for(int h=0;h<3;h++){cells[h]=s->world.party.champions[h].cell;directions[h]=s->world.party.champions[h].direction;}
  int waspOccupant=dm1m3_group(s,15,30)==25;
  unsigned short landingItems[16];int landingItemCount=0;

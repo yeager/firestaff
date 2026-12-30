@@ -595,7 +595,7 @@ int main(int argc, char** argv) {
                      "D1C wall ornament zone = (%d, %d, %d, %d) viewport "
                      "coords (DUNVIEW.C G0205 coordSet 5 / index 12)",
                      ornX, ornY, ornW, ornH);
-            CHECK(ornX == 80 && ornY == 29 && ornW == 64 && ornH == 43, msg);
+            CHECK(ornX == 88 && ornY == 29 && ornW == 48 && ornH == 43, msg);
         }
         {
             char msg[200];

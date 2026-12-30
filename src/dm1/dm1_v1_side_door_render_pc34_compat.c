@@ -1,11 +1,5 @@
 #include "dm1_v1_side_door_render_pc34_compat.h"
 
-#include "firestaff/dm1/v1/G0179_pc34_compat.h"
-#include "firestaff/dm1/v1/G0181_pc34_compat.h"
-#include "firestaff/dm1/v1/G0182_pc34_compat.h"
-#include "firestaff/dm1/v1/G0184_pc34_compat.h"
-#include "firestaff/dm1/v1/G0185_pc34_compat.h"
-#include "firestaff/dm1/v1/G0187_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 
 #include <string.h>
@@ -40,73 +34,6 @@ static const DM1_SideDoorRenderPlanPc34 s_sideDoorPlans[] = {
     {1,  1, 0, {DM1_GFX_DOOR_SET0_D1_PC34, 0,  0, 192, 18, 32, 86},
                {DM1_GFX_DOOR_FRAME_TOP_D1_PC34, 0, 0, 122, 14, 102, 4}, {0}, 1}
 };
-
-static int side_door_frame_get_pc34(
-    const DM1_SideDoorRenderPlanPc34* plan,
-    int frameIndex,
-    int valueIndex)
-{
-    if (!plan) {
-        return -1;
-    }
-    if (plan->relForward == 3 && plan->relSide == -1) {
-        return dm1_v1_g0179_get_pc34(frameIndex, valueIndex);
-    }
-    if (plan->relForward == 3 && plan->relSide == 1) {
-        return dm1_v1_g0181_get_pc34(frameIndex, valueIndex);
-    }
-    if (plan->relForward == 2 && plan->relSide == -1) {
-        return dm1_v1_g0182_get_pc34(frameIndex, valueIndex);
-    }
-    if (plan->relForward == 2 && plan->relSide == 1) {
-        return dm1_v1_g0184_get_pc34(frameIndex, valueIndex);
-    }
-    if (plan->relForward == 1 && plan->relSide == -1) {
-        return dm1_v1_g0185_get_pc34(frameIndex, valueIndex);
-    }
-    if (plan->relForward == 1 && plan->relSide == 1) {
-        return dm1_v1_g0187_get_pc34(frameIndex, valueIndex);
-    }
-    return -1;
-}
-
-static int side_door_frame_blit_pc34(
-    const DM1_SideDoorRenderPlanPc34* plan,
-    int frameIndex,
-    DM1_SideDoorBlitPc34* outBlit)
-{
-    int x1;
-    int x2;
-    int y1;
-    int y2;
-    int srcX;
-    int srcY;
-    if (!plan || !outBlit) {
-        return 0;
-    }
-    x1 = side_door_frame_get_pc34(plan, frameIndex, 0);
-    x2 = side_door_frame_get_pc34(plan, frameIndex, 1);
-    y1 = side_door_frame_get_pc34(plan, frameIndex, 2);
-    y2 = side_door_frame_get_pc34(plan, frameIndex, 3);
-    srcX = side_door_frame_get_pc34(plan, frameIndex, 6);
-    srcY = side_door_frame_get_pc34(plan, frameIndex, 7);
-    if (x1 < 0 || x2 < x1 || y1 < 0 || y2 < y1 ||
-        srcX < 0 || srcY < 0) {
-        return 0;
-    }
-    if (x1 == 0 && x2 == 0 && y1 == 0 && y2 == 0 &&
-        srcX == 0 && srcY == 0) {
-        return 0;
-    }
-    *outBlit = plan->panel;
-    outBlit->srcX = srcX;
-    outBlit->srcY = srcY;
-    outBlit->dstX = x1;
-    outBlit->dstY = y1;
-    outBlit->width = x2 - x1 + 1;
-    outBlit->height = y2 - y1 + 1;
-    return 1;
-}
 
 int dm1_v1_side_door_render_plan_count_pc34(void)
 {
@@ -151,28 +78,37 @@ int dm1_v1_side_door_panel_blits_for_cell_pc34(
     int doorVertical,
     DM1_SideDoorBlitPc34 outBlits[2])
 {
-    int frameIndex;
-    int count = 0;
-    if (!plan || !outBlits || doorState == 0) {
-        return 0;
+    /* GRAPHICS.DAT item 696: zone parents 129..137 and the offset of the
+     * closed zone (C3700, 3710, 3720, 3740, 3750, 3770, 3780, 3800). */
+    static const struct {
+        int relForward, relSide, parentX, parentY, closedX, closedY;
+    } zones[] = {
+        {3, -2, -35, 28, 0, 0}, {3, 2, 210, 28, 0, 0},
+        {3, -1, 30, 29, -1, 0}, {3, 1, 150, 29, 1, 0},
+        {2, -1, -4, 24, 0, 0},  {2, 1, 164, 23, 0, 0},
+        {1, -1, -64, 17, 0, 1}, {1, 1, 192, 17, 0, 1}
+    };
+    DM1_DoorZoneBlitPc34 blits[2];
+    size_t zone;
+    int count = 0, i;
+    if (!plan || !outBlits || doorState == 0) return 0;
+    for (zone = 0; zone < sizeof(zones) / sizeof(zones[0]); ++zone)
+        if (zones[zone].relForward == plan->relForward &&
+            zones[zone].relSide == plan->relSide)
+            count = dm1_v1_door_zone_blits_pc34(plan->depthIndex,
+                zones[zone].parentX, zones[zone].parentY,
+                zones[zone].closedX, zones[zone].closedY,
+                doorState, doorVertical, blits);
+    for (i = 0; i < count; ++i) {
+        outBlits[i].graphicIndex = plan->panel.graphicIndex;
+        outBlits[i].srcX = blits[i].srcX;
+        outBlits[i].srcY = blits[i].srcY;
+        outBlits[i].dstX = blits[i].dstX;
+        outBlits[i].dstY = blits[i].dstY;
+        outBlits[i].width = blits[i].width;
+        outBlits[i].height = blits[i].height;
     }
-    if (doorState >= 1 && doorState <= 3) {
-        int stateIndex = doorState - 1;
-        if (doorVertical) {
-            frameIndex = 1 + stateIndex;
-            return side_door_frame_blit_pc34(plan, frameIndex, &outBlits[0]) ? 1 : 0;
-        }
-        frameIndex = 4 + stateIndex;
-        if (side_door_frame_blit_pc34(plan, frameIndex, &outBlits[count])) {
-            ++count;
-        }
-        frameIndex = 7 + stateIndex;
-        if (side_door_frame_blit_pc34(plan, frameIndex, &outBlits[count])) {
-            ++count;
-        }
-        return count;
-    }
-    return side_door_frame_blit_pc34(plan, 0, &outBlits[0]) ? 1 : 0;
+    return count;
 }
 
 int dm1_v1_side_door_panel_blits_for_draw_pc34(
@@ -181,45 +117,8 @@ int dm1_v1_side_door_panel_blits_for_draw_pc34(
     int doorVertical,
     DM1_SideDoorBlitPc34 outBlits[2])
 {
-    int count = dm1_v1_side_door_panel_blits_for_cell_pc34(
-        plan,
-        doorState,
-        doorVertical,
-        outBlits);
-    if (count > 0) {
-        return count;
-    }
-    if (!plan || !outBlits || doorState == 0) {
-        return 0;
-    }
-    outBlits[0] = plan->panel;
-    if (doorState >= 1 && doorState <= 3) {
-        static const int kDoorOpenSrcY[3][4] = {
-            {0, 65, 43, 21},
-            {0, 44, 29, 14},
-            {0, 27, 17, 7}
-        };
-        static const int kDoorOpenHeight[3][4] = {
-            {0, 23, 45, 67},
-            {0, 17, 32, 47},
-            {0, 11, 21, 31}
-        };
-        outBlits[0].srcY = kDoorOpenSrcY[plan->depthIndex][doorState];
-        outBlits[0].height = kDoorOpenHeight[plan->depthIndex][doorState];
-        if (plan->depthIndex == 2) {
-            outBlits[0].dstY = (plan->relSide == -1 || plan->relSide == 1) ? 29 : 28;
-            if (plan->relSide == -1) {
-                outBlits[0].srcX = 0;
-                outBlits[0].dstX = 30;
-                outBlits[0].width = 44;
-            } else if (plan->relSide == 1) {
-                outBlits[0].srcX = 0;
-                outBlits[0].dstX = 150;
-                outBlits[0].width = 44;
-            }
-        }
-    }
-    return 1;
+    return dm1_v1_side_door_panel_blits_for_cell_pc34(plan, doorState,
+                                                      doorVertical, outBlits);
 }
 
 /* Layout zones C3700..C3809 (M622..M632) of the PC34 GRAPHICS.DAT. Each door

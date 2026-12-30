@@ -35,7 +35,7 @@
  *                                  {96, 127, 35, 63} blit
  *                                  destination, parented inside the
  *                                  C346 D1C wall-mirror frame
- *                                  (80, 29, 64, 43) per DUNVIEW.C
+ *                                  (88, 29, 48, 43) per DUNVIEW.C
  *                                  G0205 coordSet 5 / index 12.
  *
  * The slice is the dedicated approach_from_left route variant /
@@ -56,7 +56,7 @@
  *
  *   A. Engine helper surface -- at (9, 13) DIR_EAST the
  *      M11_GameView_GetD1CWallOrnamentZone helper still returns
- *      the source-locked wall box (80, 29, 64, 43) and the inner
+ *      the source-locked wall box (88, 29, 48, 43) and the inner
  *      portrait cutout is parented at (96, 35, 32, 29).  The
  *      portrait_rect_position is invariant across the
  *      approach_from_left slice, including at the (9, 13) DIR_EAST
@@ -111,7 +111,7 @@
  *   - DUNVIEW.C:8318-8618 F0128 far-to-near viewport redraw order
  *   - DUNVIEW.C G0205 G0205_aaauc_Graphic558_WallOrnamentCoordinateSets
  *     coordSet 5 / index 12 = C346 D1C wall-mirror frame at
- *     (80, 29, 64, 43)
+ *     (88, 29, 48, 43)
  *   - COORD.C:1748-1749 G2078_C32_PortraitWidth=32, G2079_C29=29
  *   - MOVESENS.C:1501-1503 sensorData flows to F0280 candidate
  *   - REVIVE.C F0280 materialize candidate from sensorData
@@ -197,9 +197,9 @@ enum {
     PORTRAIT_TRANSPARENT = 1,
     /* Source-locked wall box from DUNVIEW.C G0205 Graphic558
      * coordSet 5 / index 12 (C346 D1C champion-mirror route). */
-    WALLBOX_X = 80,
+    WALLBOX_X = 88,
     WALLBOX_Y = 29,
-    WALLBOX_W = 64,
+    WALLBOX_W = 48,
     WALLBOX_H = 43,
     /* Match thresholds.  At every (1, y) DIR_EAST corridor pose
      * the D1C cutout must not contain a C026 ordinal-17 portrait.
@@ -236,7 +236,7 @@ enum {
     /* D1C wall-mirror frame parented offset per DUNVIEW.C:3913-3928
      * and the C346 frame geometry in m11_draw_dm1_front_mirror_route
      * (src/engine/m11_game_view.c:14077). */
-    FRAME_PORTRAIT_OFFSET_X = 16,
+    FRAME_PORTRAIT_OFFSET_X = 8,
     FRAME_PORTRAIT_OFFSET_Y = 6,
     /* Cross-pose stability anchor: paint (7, 16) DIR_SOUTH (WUUF
      * ordinal 13) before re-entering (9, 13) DIR_EAST to prove the
@@ -359,7 +359,7 @@ static void render_at(M11_GameViewState* state,
  * front cell (10, 13) WEST wall carries a C127 sensor visible from
  * the corridor west side (sensorData=18 SONJA).  At this pose the
  * engine helper must still return the source-locked wall box
- * (80, 29, 64, 43) and the inner portrait cutout is parented at
+ * (88, 29, 48, 43) and the inner portrait cutout is parented at
  * (96, 35, 32, 29).  The portrait_rect_position is invariant
  * across the approach_from_left slice, so any drift in the
  * helper output would silently invalidate the pixel-match
@@ -395,7 +395,7 @@ static void check_engine_helpers(M11_GameViewState* state) {
              "D1C wall box H == %d (got %d)", WALLBOX_H, ornH);
     CHECK(ornH == WALLBOX_H, msg);
 
-    /* Inner portrait cutout = (ornX+16, ornY+6, 32, 29) = (96, 35, 32, 29). */
+    /* Inner portrait cutout = (ornX+8, ornY+6, 32, 29) = (96, 35, 32, 29). */
     snprintf(msg, sizeof(msg),
              "Inner portrait cutout X == 96 (got %d)",
              ornX + FRAME_PORTRAIT_OFFSET_X);
@@ -698,7 +698,7 @@ static void check_reentry_after_cross_pose(M11_GameViewState* state,
     CHECK(pctTarget < WRONG_ORDINAL_MATCH_PCT, msg);
 
     /* After the re-entry, the engine helper still returns the
-     * source-locked wall box (80, 29, 64, 43) at the same pose. */
+     * source-locked wall box (88, 29, 48, 43) at the same pose. */
     {
         int ornX = -1, ornY = -1, ornW = -1, ornH = -1;
         int rc = M11_GameView_GetD1CWallOrnamentZone(state, &ornX, &ornY,

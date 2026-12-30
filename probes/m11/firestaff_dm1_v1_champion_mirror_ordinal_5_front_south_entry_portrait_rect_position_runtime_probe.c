@@ -22,7 +22,7 @@
  * invariants that probe does NOT lock:
  *
  *   1) D1C wall-ornament zone containment (DUNVIEW.C G0205[5][12]).
- *      M11_GameView_GetD1CWallOrnamentZone returns (80, 29, 64, 43)
+ *      M11_GameView_GetD1CWallOrnamentZone returns (88, 29, 48, 43)
  *      viewport-relative (C346 wall-mirror frame).  The C026 portrait
  *      cutout (96, 35, 32, 29) viewport-relative must sit fully
  *      inside that frame box.  This is the D1C-frame containment
@@ -104,7 +104,7 @@
  *   - DUNVIEW.C:3913-3928 blits C026_GRAPHIC_CHAMPION_PORTRAITS
  *     (8 cols * 3 rows of 32x29 portraits, ordinals 0..23) into the
  *     C346 D1C wall-mirror frame at viewport (96, 35, 32, 29).
- *   - DUNVIEW.C G0205 coordSet 5 / index 12: (80, 29, 64, 43) — the
+ *   - DUNVIEW.C G0205 coordSet 5 / index 12: (88, 29, 48, 43) — the
  *     C346 wall-ornament destination that contains the portrait
  *     cutout.
  *   - DUNVIEW.C:525 G0109_auc_Graphic558_Box_ChampionPortraitOnWall =
@@ -167,9 +167,9 @@ enum {
     /* D1C wall-ornament zone (DUNVIEW.C G0205[5][12]): (80, 29, 64,
      * 43) viewport-local.  The portrait cutout (96, 35, 32, 29) sits
      * inside this frame. */
-    PROBE_D1C_X_VP = 80,
+    PROBE_D1C_X_VP = 88,
     PROBE_D1C_Y_VP = 29,
-    PROBE_D1C_W = 64,
+    PROBE_D1C_W = 48,
     PROBE_D1C_H = 43,
 
     /* The C127 sensor location for ordinal 5 in the real DM1 V1
@@ -505,7 +505,7 @@ int main(int argc, char** argv) {
     }
 
     /* ── Group C: D1C wall-ornament zone + portrait containment ───
-     * The D1C wall-ornament destination box is (80, 29, 64, 43)
+     * The D1C wall-ornament destination box is (88, 29, 48, 43)
      * viewport-relative (DUNVIEW.C G0205 coordSet 5 / index 12).
      * The C026 portrait cutout (96, 35, 32, 29) viewport-relative
      * must sit fully inside that frame.  Any future resize of the

@@ -3965,7 +3965,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     float sourceDepth =
                         (float)((x - view->world.party.mapX) * stepX[facing] +
                                 (z - view->world.party.mapY) * stepZ[facing]);
-                    if (trio.floorMarks) sourceDepth += (trio.backMembers >> slot) & 1u ? 0.25f : -0.25f;
+                    if (trio.floorMarks) sourceDepth += (trio.farMembers >> slot) & 1u ? 0.25f : -0.25f;
                     M11_Dm1VexirkMember member;
                     int vexirkPair = draw->creatureType == 14 ?
                         m11_dm1_pc34_vexirk_draw(view, draw, match, &member) : 0;

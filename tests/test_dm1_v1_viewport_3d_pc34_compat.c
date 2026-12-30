@@ -475,6 +475,10 @@ static void test_redmcsb_f0115_object_c2500_geometry(void)
                       0, 11, 1, &x, &y), 1);
         check_int("F0115.creature.c3200.cell.d0l.x", x, -33);
         check_int("F0115.creature.c3200.cell.d0l.y", y, 135);
+        /* The far left cell beside the party has no point in item 696. */
+        check_int("F0115.creature.c3200.raw.empty_point",
+                  dm1_viewport_3d_c3200_creature_raw_zone_point(
+                      0, 11, 4, 0, NULL, NULL), 0);
     }
 }
 
@@ -4608,7 +4612,8 @@ static void test_dm1_v1_viewport_3d_source_evidence_drift_regression(void)
      * CTest-time whole-file scan so future metadata-table growth cannot defeat
      * the regression. */
     static const struct { const char *rel; const char *token; const char *id; } needles[] = {
-        /* pass404: side-content/deferred-explosion center-blocker guards.
+        /* pass404: side-content/deferred-explosion routes. F0115 has no
+         * center-blocker test for contents: nearer squares paint over them.
          * Token tracks the live name: a8ff8d15b renamed the batch helper to
          * m11_draw_dm1_side_contents_at_depth when F0115 square order made
          * side contents draw per depth ahead of the matching center route. */
@@ -4618,9 +4623,6 @@ static void test_dm1_v1_viewport_3d_source_evidence_drift_regression(void)
         { "src/engine/m11_game_view.c",
           "blockingCenterDepth = m11_dm1_nearest_blocking_center_depth_index(cells);",
           "pass404.blocking_center_depth" },
-        { "src/engine/m11_game_view.c",
-          "if (blockingCenterDepth >= 0 && depth > blockingCenterDepth)",
-          "pass404.side_contents_blocker_gate" },
         /* pass404 side item draw: b2fa93c55 scoped DM1 HoC floor items to
          * the F0115 receipt route, replacing the generic item-sprite call. */
         { "src/engine/m11_game_view.c",

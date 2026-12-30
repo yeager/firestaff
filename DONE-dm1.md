@@ -100,6 +100,24 @@ All 46 DM1 weapons have [floor models](src/engine/dm1_modern_weapons.c) in
 Modern mode. They share 27 [baked Tripo models](docs/dm1/tripo-item-import.md#textured-floor-weapons). The [object review](docs/dm1/modern-object-visual-review.md#floor-weapons)
 records the source comparison and the remaining gaps.
 
+## DM1 draws each square as the original does
+
+- 2026-12-30: the PC 3.4 English view paints every square from far to near, as
+  DUNVIEW.C F0115 does, with no visibility test of its own. Creatures show
+  through the holes of a closed grille, each member of a group stands at the
+  point of its own cell, and an image that crosses the edge of the view is
+  cut instead of dropped. The [cell order](src/dm1/dm1_v1_f0115_creature_order_pc34_compat.c)
+  covers all 195 creature points in GRAPHICS.DAT item 696.
+- Plain gates and grilles to the left and right, and distant doors beside the
+  corridor, were never drawn. The two halves of a sideways door showed the
+  wrong part of the picture (F0111:4320-4325).
+- Fireballs and harm spells are drawn in every visible square, not only
+  straight ahead and to the right. A missile just beside the view is not
+  counted as a missing picture.
+- Checked on the original files by `m11_dm1_pc34_f0115_draw_real`. The Amiga,
+  Atari ST and FM Towns editions keep the older group plan, and Modern mode
+  has flight models for the centre and right only.
+
 ## DM1 saves the whole game
 
 - 2026-12-30: Save game, F5 and save-and-quit failed in every game started

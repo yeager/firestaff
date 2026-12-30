@@ -364,7 +364,7 @@ campaign_after_gem_door:
          * Tomb campaign verifies terrain here, then uses real movement and
          * combat for each throw approach below. All six original item/plate
          * owners and fresh fireball receipts remain mandatory. */
-        int terrainOnly = getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE") != NULL;
+        int terrainOnly = dm1fd_live_route_play();
         GEM_TO_RA_REQUIRE(dm1fd_plan_square(
                     s, 8,
                     fireballPlates[plate][0],
@@ -807,7 +807,7 @@ campaign_after_gem_door:
             find_floor_thing(s, 8, fifthPlateItem,
                 NULL, NULL),
         "ordinary movement crosses the spent fireball corridor with each authentic item still holding its own plate");
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+    if (dm1fd_live_route_play()) {
         int groupX = -1, groupY = -1;
         int groupMap = locate_group(s, 75, &groupX, &groupY, NULL);
         fprintf(stderr, "ARENA_CONTINUATION northwest group75 map%d at%d,%d HP%u\n",

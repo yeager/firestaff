@@ -15,8 +15,8 @@
  *   ReDMCSB DUNGEON.C:2573 maps M011_CELL(sensor) against party direction.
  *   ReDMCSB DUNGEON.C:2608-2612 stores C127 sensor data in G0289.
  *   ReDMCSB DUNVIEW.C:3913-3928 blits C026 into the D1C champion-portrait
- *     rectangle (96,35)-(127,63) parented at +16,+6 inside the C346 D1C
- *     wall-mirror frame (80,29,64,43).
+ *     rectangle (96,35)-(127,63) parented at +8,+6 inside the C346 D1C
+ *     wall-mirror frame (88, 29, 48, 43).
  *   ReDMCSB DUNVIEW.C:8318-8542 F0128 redraws the viewport from the
  *     current party pose, far-to-near.
  *   ReDMCSB MOVESENS.C:1501-1503 / REVIVE.C F0280 use the same C127
@@ -58,9 +58,9 @@ enum {
     PROBE_PORTRAIT_H = 29,
     PROBE_PORTRAIT_ORDINAL = 3,
     PROBE_PORTRAIT_TRANSPARENT = 1,
-    PROBE_FRAME_X = 80,
+    PROBE_FRAME_X = 88,
     PROBE_FRAME_Y = 29,
-    PROBE_FRAME_W = 64,
+    PROBE_FRAME_W = 48,
     PROBE_FRAME_H = 43
 };
 
@@ -270,16 +270,16 @@ int main(int argc, char** argv) {
         printf("  INFO: %s\n", msg);
     }
 
-    /* D1C wall-mirror frame must match the source-locked (80,29,64,43)
-     * and parent the portrait rectangle at +16,+6. */
+    /* D1C wall-mirror frame must match the source-locked (88, 29, 48, 43)
+     * and parent the portrait rectangle at +8,+6. */
     CHECK(M11_GameView_GetD1CWallOrnamentZone(&game, &ornX, &ornY, &ornW, &ornH) == 1,
           "D1C wall-mirror frame zone helper succeeds");
     (void)expect_int("D1C wall-mirror frame x", ornX, PROBE_FRAME_X);
     (void)expect_int("D1C wall-mirror frame y", ornY, PROBE_FRAME_Y);
     (void)expect_int("D1C wall-mirror frame width", ornW, PROBE_FRAME_W);
     (void)expect_int("D1C wall-mirror frame height", ornH, PROBE_FRAME_H);
-    CHECK(PROBE_PORTRAIT_VX == ornX + 16,
-          "D1C portrait rect x is frame x + 16 (96 == 80 + 16)");
+    CHECK(PROBE_PORTRAIT_VX == ornX + 8,
+          "D1C portrait rect x is frame x + 8 (96 == 88 + 8)");
     CHECK(PROBE_PORTRAIT_VY == ornY + 6,
           "D1C portrait rect y is frame y + 6 (35 == 29 + 6)");
     CHECK(PROBE_PORTRAIT_VX >= ornX &&

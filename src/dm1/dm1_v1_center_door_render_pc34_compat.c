@@ -2,9 +2,6 @@
 
 #include "memory_dungeon_dat_pc34_compat.h"
 
-#include "firestaff/dm1/v1/G0180_pc34_compat.h"
-#include "firestaff/dm1/v1/G0183_pc34_compat.h"
-#include "firestaff/dm1/v1/G0186_pc34_compat.h"
 
 #include <string.h>
 
@@ -49,22 +46,6 @@ static const DM1_CenterDoorRenderPlanPc34 s_centerDoorPlans[] = {
     }
 };
 
-static int center_door_frame_get_pc34(int depthIndex,
-                                      int frameIndex,
-                                      int valueIndex)
-{
-    switch (depthIndex) {
-        case 0:
-            return dm1_v1_g0186_get_pc34(frameIndex, valueIndex);
-        case 1:
-            return dm1_v1_g0183_get_pc34(frameIndex, valueIndex);
-        case 2:
-            return dm1_v1_g0180_get_pc34(frameIndex, valueIndex);
-        default:
-            return -1;
-    }
-}
-
 static int center_door_graphic_for_depth_pc34(int depthIndex)
 {
     if (depthIndex == 0) {
@@ -79,39 +60,77 @@ static int center_door_graphic_for_depth_pc34(int depthIndex)
     return -1;
 }
 
-static int center_door_frame_blit_pc34(int depthIndex,
-                                       int frameIndex,
-                                       DM1_CenterDoorBlitPc34* outBlit)
+/* GRAPHICS.DAT item 696, zones C3700..C3809. Every door owns ten zones on
+ * a parent rectangle: closed (type 1), three vertical steps (type 4, the
+ * last row), three steps for each half of a horizontal door (type 2, the
+ * last column of the left half, and type 1 for the right half). DUNVIEW.C
+ * F0111:4317-4334 selects them and COORD.C F0635 clips to the parent. The
+ * AMIGA/ST tables G0179..G0187 describe other bitmaps and do not apply. */
+int dm1_v1_door_zone_blits_pc34(
+    int depthIndex,
+    int parentX,
+    int parentY,
+    int closedX,
+    int closedY,
+    int doorState,
+    int doorVertical,
+    DM1_DoorZoneBlitPc34 outBlits[2])
 {
-    int x1;
-    int x2;
-    int y1;
-    int y2;
-    int srcX;
-    int srcY;
-    int graphic;
-    if (!outBlit) {
-        return 0;
+    static const struct {
+        int parentW, parentH, bitmapW, bitmapH;
+        int verticalRow[3], leftColumn[3], rightColumn[3];
+    } facts[3] = {
+        {96, 87, 96, 88, {22, 44, 66}, {12, 24, 36}, {84, 72, 60}},
+        {64, 59, 64, 61, {16, 31, 46}, {8, 16, 24}, {56, 48, 40}},
+        {44, 40, 44, 38, {10, 20, 30}, {6, 12, 18}, {42, 36, 30}}
+    };
+    int count = 0;
+    int halves;
+    int i;
+    if (!outBlits || depthIndex < 0 || depthIndex > 2 || doorState < 1 ||
+        doorState > 5) return 0;
+    halves = !doorVertical && doorState <= 3 ? 2 : 1;
+    for (i = 0; i < halves; ++i) {
+        const int half = facts[depthIndex].bitmapW / 2;
+        const int width = halves == 2 ? half : facts[depthIndex].bitmapW;
+        int x = closedX, y = closedY, srcX = 0, srcY = 0;
+        int right, bottom;
+        if (halves == 2) {
+            x = i ? facts[depthIndex].rightColumn[doorState - 1] :
+                facts[depthIndex].leftColumn[doorState - 1] - width + 1;
+            y = 0;
+            srcX = i ? half : 0;
+        } else if (doorState <= 3) {
+            x = 0;
+            y = facts[depthIndex].verticalRow[doorState - 1] -
+                facts[depthIndex].bitmapH + 1;
+        }
+        right = x + width;
+        bottom = y + facts[depthIndex].bitmapH;
+        x += parentX;
+        right += parentX;
+        y += parentY;
+        bottom += parentY;
+        if (right > parentX + facts[depthIndex].parentW)
+            right = parentX + facts[depthIndex].parentW;
+        if (right > 224) right = 224;
+        if (bottom > parentY + facts[depthIndex].parentH)
+            bottom = parentY + facts[depthIndex].parentH;
+        if (x < parentX) { srcX += parentX - x; x = parentX; }
+        if (x < 0) { srcX -= x; x = 0; }
+        if (y < parentY) { srcY += parentY - y; y = parentY; }
+        if (right <= x || bottom <= y) continue;
+        outBlits[count].graphicIndex =
+            center_door_graphic_for_depth_pc34(depthIndex);
+        outBlits[count].srcX = srcX;
+        outBlits[count].srcY = srcY;
+        outBlits[count].dstX = x;
+        outBlits[count].dstY = y;
+        outBlits[count].width = right - x;
+        outBlits[count].height = bottom - y;
+        ++count;
     }
-    graphic = center_door_graphic_for_depth_pc34(depthIndex);
-    x1 = center_door_frame_get_pc34(depthIndex, frameIndex, 0);
-    x2 = center_door_frame_get_pc34(depthIndex, frameIndex, 1);
-    y1 = center_door_frame_get_pc34(depthIndex, frameIndex, 2);
-    y2 = center_door_frame_get_pc34(depthIndex, frameIndex, 3);
-    srcX = center_door_frame_get_pc34(depthIndex, frameIndex, 6);
-    srcY = center_door_frame_get_pc34(depthIndex, frameIndex, 7);
-    if (graphic < 0 || x1 < 0 || x2 < x1 || y1 < 0 || y2 < y1 ||
-        srcX < 0 || srcY < 0) {
-        return 0;
-    }
-    outBlit->graphicIndex = graphic;
-    outBlit->srcX = srcX;
-    outBlit->srcY = srcY;
-    outBlit->dstX = x1;
-    outBlit->dstY = y1;
-    outBlit->width = x2 - x1 + 1;
-    outBlit->height = y2 - y1 + 1;
-    return 1;
+    return count;
 }
 
 int dm1_v1_center_door_render_plan_count_pc34(void)
@@ -150,48 +169,12 @@ int dm1_v1_center_door_panel_blits_for_cell_pc34(
     int doorVertical,
     DM1_CenterDoorBlitPc34 outBlits[2])
 {
-    DM1_CenterDoorRenderPlanPc34 plan;
-    if (!outBlits || doorState == 0 ||
-        !dm1_v1_center_door_render_plan_for_depth_pc34(depthIndex, &plan)) {
-        return 0;
-    }
-    if (!doorVertical && doorState >= 1 && doorState <= 3) {
-        int stateIndex = doorState - 1;
-        int leftFrame = 4 + stateIndex;
-        int rightFrame = 7 + stateIndex;
-        if (!center_door_frame_blit_pc34(depthIndex, leftFrame, &outBlits[0])) {
-            return 0;
-        }
-        if (!center_door_frame_blit_pc34(depthIndex, rightFrame, &outBlits[1])) {
-            return 0;
-        }
-        return 2;
-    }
-    if (doorState >= 1 && doorState <= 3) {
-        static const int kDoorOpenSrcY[3][4] = {
-            {0, 65, 43, 21},
-            {0, 44, 29, 14},
-            {0, 27, 17, 7}
-        };
-        static const int kDoorOpenHeight[3][4] = {
-            {0, 23, 45, 67},
-            {0, 17, 32, 47},
-            {0, 11, 21, 31}
-        };
-        outBlits[0] = plan.closedPanel;
-        outBlits[0].srcY = kDoorOpenSrcY[depthIndex][doorState];
-        if (depthIndex == 0) {
-            /* ReDMCSB: DUNVIEW.C F0111 lines 4289-4334 applies the D1C
-             * thieves-eye mask to the temporary D1C door bitmap before the
-             * partly-open F0102/F0791 clip.  The resulting D1C vertical panel
-             * blit is one pixel above the closed-panel anchor. */
-            outBlits[0].dstY -= 1;
-        }
-        outBlits[0].height = kDoorOpenHeight[depthIndex][doorState];
-        return 1;
-    }
-    outBlits[0] = plan.closedPanel;
-    return 1;
+    /* Zones C3790, C3760 and C3730 on parents 138, 135 and 132. */
+    static const int parents[3][3] = {{64, 15, 1}, {80, 24, 0}, {90, 29, 1}};
+    if (!outBlits || depthIndex < 0 || depthIndex > 2) return 0;
+    return dm1_v1_door_zone_blits_pc34(depthIndex,
+        parents[depthIndex][0], parents[depthIndex][1],
+        0, parents[depthIndex][2], doorState, doorVertical, outBlits);
 }
 
 int dm1_v1_door_panel_graphic_for_set_depth_pc34(

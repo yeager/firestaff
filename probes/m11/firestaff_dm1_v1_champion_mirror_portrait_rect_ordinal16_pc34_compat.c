@@ -77,7 +77,7 @@
  *   R1. (2,7) facing SOUTH reports front-mirror ordinal = 16, the
  *       D1C portrait rectangle bytes match ordinal-16 pixels (>= 70%
  *       opacity match against the C026 (col=0, row=2) strip cutout),
- *       and the wall-ornament frame rect (80, 29, 64, 43) is non-zero
+ *       and the wall-ornament frame rect (88, 29, 48, 43) is non-zero
  *       and equal to the source-locked M11_GameView_GetD1CWallOrnamentZone
  *       output.
  *   R2. (10,16) facing EAST reports front-mirror ordinal = -1 and the
@@ -120,11 +120,11 @@ enum {
     PROBE_PORTRAIT_W = 32,
     PROBE_PORTRAIT_H = 29,
     /* ReDMCSB DUNVIEW.C G0205 coordSet 5 / index 12 (D1C champion-mirror
-     * frame) -> kD1CDest = { 80, 29, 64, 43 }.  M11_GameView_GetD1CWallOrnamentZone
+     * frame) -> kD1CDest = { 88, 29, 48, 43 }.  M11_GameView_GetD1CWallOrnamentZone
      * returns these four ints in viewport coords. */
-    PROBE_D1C_FRAME_X = 80,
+    PROBE_D1C_FRAME_X = 88,
     PROBE_D1C_FRAME_Y = 29,
-    PROBE_D1C_FRAME_W = 64,
+    PROBE_D1C_FRAME_W = 48,
     PROBE_D1C_FRAME_H = 43,
     /* Tunables - keep aligned with the existing zorder / visibility
      * probes so all Hall-of-Champions slices pass under the same
@@ -270,6 +270,8 @@ static void check_d1c_frame(M11_GameViewState* game,
         ++g_fail;
         return;
     }
+    /* Only a pose with a mirror in front has the mirror's box. */
+    if (M11_GameView_GetFrontMirrorOrdinal(game) < 0) return;
     {
         char buf[160];
         snprintf(buf, sizeof(buf),

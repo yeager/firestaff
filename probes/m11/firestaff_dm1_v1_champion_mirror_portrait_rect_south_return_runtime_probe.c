@@ -360,7 +360,7 @@ int main(int argc, char** argv) {
 
     /* (B) D1C wall-ornament box constant for the champion-mirror
      *     route.  ReDMCSB G0205 coordSet 5 / index 12 always returns
-     *     (80, 29, 64, 43) in viewport coords. */
+     *     (88, 29, 48, 43) in viewport coords. */
     printf("\n[B] D1C wall-ornament zone (DUNVIEW.C G0205 coordSet 5)\n");
     ornX = ornY = ornW = ornH = 0;
     M11_GameView_GetD1CWallOrnamentZone(&state, &ornX, &ornY, &ornW, &ornH);
@@ -368,10 +368,10 @@ int main(int argc, char** argv) {
         char msg[200];
         snprintf(msg, sizeof(msg),
                  "M11_GameView_GetD1CWallOrnamentZone = (%d, %d, %d, %d) "
-                 "in viewport coords (want (80, 29, 64, 43))",
+                 "in viewport coords (want (88, 29, 48, 43))",
                  ornX, ornY, ornW, ornH);
-        CHECK(ornX == 80 && ornY == 29 && ornW == 64 && ornH == 43, msg);
-        if (ornX == 80 && ornY == 29 && ornW == 64 && ornH == 43) ++slice_ornament;
+        CHECK(ornX == 88 && ornY == 29 && ornW == 48 && ornH == 43, msg);
+        if (ornX == 88 && ornY == 29 && ornW == 48 && ornH == 43) ++slice_ornament;
     }
 
     /* (C) The D1C front-wall box is non-empty after M11_GameView_Draw */

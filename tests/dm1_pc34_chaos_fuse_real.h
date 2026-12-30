@@ -504,7 +504,13 @@ static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)
      * may schedule Danger when the third cage is placed, so no planned
      * square or earlier cage count survives into the next iteration. */
     int fused = 0;
-    for (int attempt = 0; attempt < 96 && !fused; ++attempt) {
+    uint32_t lastPlanTick = s->world.gameTick + 1u;
+    for (int attempt = 0; attempt < 1024 && !fused; ++attempt) {
+        /* No way to the missing side: wait for him to move or for a cage
+         * to expire, as a player must. */
+        if (s->world.gameTick == lastPlanTick && !dm1fd_test_refill_idle_tick(s))
+            return dm1cf_failed(s, __func__, __LINE__, "native wait for a new cage plan failed");
+        lastPlanTick = s->world.gameTick;
         if (!dm1cf_live_chaos(s, &chaosX, &chaosY) ||
             !dm1iron_party_alive(s) || !dm1cf_cage_ownership_valid(s))
             return dm1cf_failed(s, __func__, __LINE__, "live encounter ownership failed");

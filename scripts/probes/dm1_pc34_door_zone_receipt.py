@@ -122,16 +122,16 @@ def main():
                records[base + state + 7] != (1, parent, second_x[state], 0):
                 raise ValueError(f"C696 door family {base} state {state + 1} changed")
     expected = {
-        1: ((90, 29, 7, 38, 37, 0), (132, 29, 2, 38, 0, 0)),
-        2: ((90, 29, 13, 38, 31, 0), (126, 29, 8, 38, 0, 0)),
-        3: ((90, 29, 19, 38, 25, 0), (120, 29, 14, 38, 0, 0)),
+        1: ((90, 29, 7, 38, 15, 0), (132, 29, 2, 38, 22, 0)),
+        2: ((90, 29, 13, 38, 9, 0), (126, 29, 8, 38, 22, 0)),
+        3: ((90, 29, 19, 38, 3, 0), (120, 29, 14, 38, 22, 0)),
     }
     for state, pair in expected.items():
-        first = clipped_blit(records, 3730 + state + 3, 44, 38, 22, 22)
-        second = clipped_blit(records, 3730 + state + 6, 44, 38, 22)
+        first = clipped_blit(records, 3730 + state + 3, 44, 38, 22)
+        second = clipped_blit(records, 3730 + state + 6, 44, 38, 22, 22)
         if (first, second) != pair:
             raise ValueError(f"D3C split state {state} changed: {(first, second)}")
-        print(f"D3C split state {state}: right-half {first}; left-half {second}")
+        print(f"D3C split state {state}: left-half {first}; right-half {second}")
     for state, expected_height in ((1, 11), (2, 21), (3, 31)):
         vertical = clipped_blit(records, 3730 + state, 44, 38)
         if vertical != (90, 29, 44, expected_height, 0, 38 - expected_height):

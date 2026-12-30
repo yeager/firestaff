@@ -236,7 +236,9 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
 
  static const int goals[][3]={{5,23,3},{4,23,0},{4,18,3},{2,18,0}};
  for(unsigned k=0;k<sizeof(goals)/sizeof(goals[0]);k++) {
-  for(int n=0;n<128&&!pose(s,3,goals[k][0],goals[k][1],goals[k][2]);n++) {
+  /* A creature that follows the party's scent can hold the corridor for a
+   * while. Keep away from it until the way is free. */
+  for(int n=0;n<2000&&!pose(s,3,goals[k][0],goals[k][1],goals[k][2]);n++) {
    if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
    if(!dm1m3_walk_one(s,goals[k][0],goals[k][1],goals[k][2],0)) {
     /* Move away from the living blocker and replan each source edge.

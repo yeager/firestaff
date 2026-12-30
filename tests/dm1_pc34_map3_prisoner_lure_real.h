@@ -193,6 +193,11 @@ static int dm1prisoner_brew_one_vi(M11_GameViewState *s,unsigned char *fb,int sa
 {
     uint64_t phaseCursor;
     dm1prisoner_vi_initial_diagnostic(s,"before safe Vi brew guard");
+    /* The flask can still hold the dose brewed before Door58. */
+    if(s->world.things->potions[21].type==14&&dm1cavern_owners(s,0x2015)==1) {
+        dm1prisoner_vi_prepared=1;
+        return 1;
+    }
     PRISONER_VI_REQUIRE(!dm1prisoner_vi_prepared&&!dm1prisoner_vi_drunk&&pose(s,3,safeViX,3,1)&&
         dm1wt_nearest(s,safeViX,3)>=4&&dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s)&&
         s->world.things->potions[21].type==20&&dm1cavern_owners(s,0x2015)==1&&

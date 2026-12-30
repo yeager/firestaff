@@ -63,7 +63,7 @@
  * this slice proves (for ordinal 22 / GOTHMOG):
  *
  *   - the C346 frame's native edge profile is present at the
- *     destination box (80, 29, 64, 43) boundary — BROWN top edge,
+ *     destination box (88, 29, 48, 43) boundary — BROWN top edge,
  *     BLACK bottom/right edges, and a fully transparent TAN left
  *     column (skipped; the wall shows through) — so the frame is
  *     contained inside its destination;
@@ -74,7 +74,7 @@
  *     edges and the portrait cutout, and the TAN transparent key
  *     never leaks into the framebuffer;
  *
- *   - the C346 frame does not extend OUTSIDE the (80, 29, 64, 43)
+ *   - the C346 frame does not extend OUTSIDE the (88, 29, 48, 43)
  *     destination box - no BLACK border pixel appears above,
  *     below, left, or right of the frame;
  *
@@ -187,9 +187,9 @@ enum {
      * (DUNVIEW.C:1061 G0205 coordSet 5 / index 12).  This is the
      * outer destination of the C346 frame sprite; the C026
      * champion portrait sits inside it at (96, 35, 32, 29). */
-    D1C_FRAME_X = VIEWPORT_X + 80,
+    D1C_FRAME_X = VIEWPORT_X + 88,
     D1C_FRAME_Y = VIEWPORT_Y + 29,
-    D1C_FRAME_W = 64,
+    D1C_FRAME_W = 48,
     D1C_FRAME_H = 43,
     /* Native C346 raster profile after the kOrnD2Palette remap
      * (s_wallOrnamentPaletteD2: 5->3, 3->3, 15->13, 11->11, 4->4,
@@ -506,7 +506,7 @@ int main(int argc, char** argv) {
 
     /* Outer no-float: BLACK border pixels OUTSIDE the C346 frame
      * rectangle.  These should be zero on the immediate border
-     * (one pixel ring around (80, 29, 64, 43) framebuffer-
+     * (one pixel ring around (88, 29, 48, 43) framebuffer-
      * relative). */
     int blackAboveFrame;
     int blackBelowFrame;
@@ -665,7 +665,7 @@ int main(int argc, char** argv) {
     }
 
     /* Lock the D1C wall ornament zone (DUNVIEW.C G0205 coordSet 5
-     * / index 12).  The runtime must report (80, 29, 64, 43) for
+     * / index 12).  The runtime must report (88, 29, 48, 43) for
      * the C346 frame destination.  This is the C346 frame
      * rectangle, NOT the C026 portrait rectangle (which is
      * (96, 35, 32, 29) inside the frame). */
@@ -677,7 +677,7 @@ int main(int argc, char** argv) {
                  "D1C wall ornament zone = (%d, %d, %d, %d) viewport "
                  "coords (DUNVIEW.C G0205 coordSet 5 / index 12)",
                  ornX, ornY, ornW, ornH);
-        CHECK(ornX == 80 && ornY == 29 && ornW == 64 && ornH == 43, msg);
+        CHECK(ornX == 88 && ornY == 29 && ornW == 48 && ornH == 43, msg);
     }
     {
         char msg[200];
@@ -693,7 +693,7 @@ int main(int argc, char** argv) {
     }
 
     /* ----------------------------------------------------------------
-     * Group C - native C346 frame edge profile at (80, 29, 64, 43)
+     * Group C - native C346 frame edge profile at (88, 29, 48, 43)
      * ----------------------------------------------------------------
      * Render the framebuffer with no panel interaction and verify
      * the native C346 raster edge profile at the frame destination
@@ -712,7 +712,7 @@ int main(int argc, char** argv) {
      * expectations (BLACK outer ring + LIGHT_GRAY top/left + GRAY
      * bottom/right) — the engine has rendered the native C346
      * bitmap all along. */
-    printf("\n[Group C] native C346 frame edge profile at (80, 29, 64, 43)\n");
+    printf("\n[Group C] native C346 frame edge profile at (88, 29, 48, 43)\n");
 
     park_d1c_front_route(&state);
     state.world.party.championCount = initialCount;
@@ -962,7 +962,7 @@ int main(int argc, char** argv) {
      * (40+ warm pixels) still trips the gate. */
     printf("\n[Group F] C026 portrait sprite contained in (96, 35, 32, 29) - no warm leak into frame ring\n");
 
-    /* The C346 frame ring is (80, 29, 64, 43) MINUS the portrait
+    /* The C346 frame ring is (88, 29, 48, 43) MINUS the portrait
      * cutout (96, 35, 32, 29).  We sample four strips.  Sum the
      * warm pixels in the ring.  Expected: the native C346 baseline
      * of 19 warm pixels (the name-plate band), nothing more. */
@@ -1001,10 +1001,10 @@ int main(int argc, char** argv) {
     }
 
     /* ----------------------------------------------------------------
-     * Group G - C346 frame is contained in (80, 29, 64, 43): no
+     * Group G - C346 frame is contained in (88, 29, 48, 43): no
      * BLACK border pixel appears OUTSIDE the frame destination
      * box.  We sample 1-pixel rings on each side of the frame. */
-    printf("\n[Group G] C346 frame contained in (80, 29, 64, 43) - no BLACK outside the frame\n");
+    printf("\n[Group G] C346 frame contained in (88, 29, 48, 43) - no BLACK outside the frame\n");
 
     /* Above the frame: 1-pixel row at y=D1C_FRAME_Y-1, x range
      * matches the frame X.  Should NOT be BLACK.  Note: there
@@ -1085,7 +1085,7 @@ int main(int argc, char** argv) {
     memset(fbB, 0, sizeof(fbB));
     M11_GameView_Draw(&state, fbB, FB_W, FB_H);
 
-    /* The C346 frame rectangle (80, 29, 64, 43) must be byte-
+    /* The C346 frame rectangle (88, 29, 48, 43) must be byte-
      * identical (or near-identical, since the C026 portrait
      * sprite blit is also byte-deterministic for the same
      * pose) across two redraws.  L1 distance per pixel should

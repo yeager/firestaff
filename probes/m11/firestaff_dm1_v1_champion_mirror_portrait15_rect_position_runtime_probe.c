@@ -258,11 +258,11 @@ static void check_mophus_front_north_entry(M11_GameViewState* game,
 
     expect_true("D1C wall-mirror frame zone helper succeeds",
                 M11_GameView_GetD1CWallOrnamentZone(game, &ornX, &ornY, &ornW, &ornH) == 1);
-    expect_int("D1C wall-mirror frame x", ornX, 80);
+    expect_int("D1C wall-mirror frame x", ornX, 88);
     expect_int("D1C wall-mirror frame y", ornY, 29);
-    expect_int("D1C wall-mirror frame width", ornW, 64);
+    expect_int("D1C wall-mirror frame width", ornW, 48);
     expect_int("D1C wall-mirror frame height", ornH, 43);
-    expect_int("portrait rect x is frame x + 16", PROBE_PORTRAIT_VX, ornX + 16);
+    expect_int("portrait rect x is frame x + 8", PROBE_PORTRAIT_VX, ornX + 8);
     expect_int("portrait rect y is frame y + 6", PROBE_PORTRAIT_VY, ornY + 6);
     expect_true("portrait rect is contained by D1C wall-mirror frame",
                 PROBE_PORTRAIT_VX >= ornX &&

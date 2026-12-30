@@ -11,6 +11,7 @@
  *   DRAWVIEW.C  — F0097 (platform-specific viewport blit)
  */
 
+#include "dm1_v1_f0115_creature_order_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "vga_palette_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"

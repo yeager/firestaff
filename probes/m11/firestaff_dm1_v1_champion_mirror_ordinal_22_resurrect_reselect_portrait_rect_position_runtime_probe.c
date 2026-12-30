@@ -40,7 +40,7 @@
  * The slice locks the resurrect_reselect cycle:
  *
  *   1. Engine helper contract: M11_GameView_GetD1CWallOrnamentZone
- *      returns the source-locked wall box (80, 29, 64, 43) at the
+ *      returns the source-locked wall box (88, 29, 48, 43) at the
  *      (12,13) DIR_WEST pose, so the inner portrait cutout stays at
  *      (96, 35, 32, 29).
  *   2. Native route: the (12,13) DIR_WEST front C127 sensor
@@ -180,9 +180,9 @@ enum {
     PORTRAIT_TRANSPARENT = 1,
     /* Source-locked wall box from DUNVIEW.C G0205 Graphic558
      * coordSet 5 / index 12 (C346 D1C champion-mirror route). */
-    WALLBOX_X = 80,
+    WALLBOX_X = 88,
     WALLBOX_Y = 29,
-    WALLBOX_W = 64,
+    WALLBOX_W = 48,
     WALLBOX_H = 43,
     /* Resurrect/Reincarnate/Cancel panel graphic index in DM1 GRAPHICS.DAT.
      * Drawn only while candidateMirrorPanelActive is set.
@@ -379,22 +379,22 @@ static void check_engine_helpers(M11_GameViewState* state) {
     CHECK(rc == 1, msg);
 
     snprintf(msg, sizeof(msg),
-             "D1C wall box X == 80 (got %d)", ornX);
+             "D1C wall box X == 88 (got %d)", ornX);
     CHECK(ornX == WALLBOX_X, msg);
     snprintf(msg, sizeof(msg),
              "D1C wall box Y == 29 (got %d)", ornY);
     CHECK(ornY == WALLBOX_Y, msg);
     snprintf(msg, sizeof(msg),
-             "D1C wall box W == 64 (got %d)", ornW);
+             "D1C wall box W == 48 (got %d)", ornW);
     CHECK(ornW == WALLBOX_W, msg);
     snprintf(msg, sizeof(msg),
              "D1C wall box H == 43 (got %d)", ornH);
     CHECK(ornH == WALLBOX_H, msg);
 
-    /* Inner portrait cutout = (ornX+16, ornY+6, 32, 29) = (96, 35, 32, 29). */
+    /* Inner portrait cutout = (ornX+8, ornY+6, 32, 29) = (96, 35, 32, 29). */
     snprintf(msg, sizeof(msg),
-             "Inner portrait cutout X == 96 (got %d)", ornX + 16);
-    CHECK(ornX + 16 == 96, msg);
+             "Inner portrait cutout X == 96 (got %d)", ornX + 8);
+    CHECK(ornX + 8 == 96, msg);
     snprintf(msg, sizeof(msg),
              "Inner portrait cutout Y == 35 (got %d)", ornY + 6);
     CHECK(ornY + 6 == 35, msg);

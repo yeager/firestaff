@@ -481,9 +481,9 @@ int main(void)
         /* Independently derived from authenticated PC34 C696 item 696;
          * see scripts/probes/dm1_pc34_door_zone_receipt.py. */
         static const int expected[3][2][6] = {
-            {{90,29,7,38,37,0},{132,29,2,38,0,0}},
-            {{90,29,13,38,31,0},{126,29,8,38,0,0}},
-            {{90,29,19,38,25,0},{120,29,14,38,0,0}}
+            {{90,29,7,38,15,0},{132,29,2,38,22,0}},
+            {{90,29,13,38,9,0},{126,29,8,38,22,0}},
+            {{90,29,19,38,3,0},{120,29,14,38,22,0}}
         };
         Dm1ModernDoorZoneBlit clipped[2];
         for (int state = 1; state <= 3; ++state) {

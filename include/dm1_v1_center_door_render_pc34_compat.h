@@ -65,6 +65,20 @@ typedef struct DM1_CenterDoorOriginalMaterialReceiptPc34 {
     uint32_t sourcePixelsFNV1a[DM1_CENTER_DOOR_HOST_MATERIAL_MAX_BLITS];
 } DM1_CenterDoorOriginalMaterialReceiptPc34;
 
+typedef DM1_CenterDoorBlitPc34 DM1_DoorZoneBlitPc34;
+
+/* The one or two F0111 panel blits of a door with its zone parent at
+ * parentX, parentY and its closed bitmap at closedX, closedY inside it. */
+int dm1_v1_door_zone_blits_pc34(
+    int depthIndex,
+    int parentX,
+    int parentY,
+    int closedX,
+    int closedY,
+    int doorState,
+    int doorVertical,
+    DM1_DoorZoneBlitPc34 outBlits[2]);
+
 int dm1_v1_center_door_render_plan_count_pc34(void);
 
 int dm1_v1_center_door_render_plan_at_pc34(

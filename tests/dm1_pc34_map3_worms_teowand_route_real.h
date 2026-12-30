@@ -153,7 +153,18 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
   int x,y;unsigned cells;WT_REQUIRE(locate_group(s,gi,&x,&y,&cells)==3,"actual live Worm retains its native physical map3 owner");
   if(abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY)!=1) {
    int approach=0;for(int d=0;d<4&&!approach;d++){int ax=x-dx[d],ay=y-dy[d];if(ax>=0&&ay>=0&&ax<32&&ay<32&&dm1m3_walk_one(s,ax,ay,d,0))approach=dm1m3_walk_one(s,ax,ay,d,1);}
-   WT_REQUIRE(approach,"a genuinely unoccupied source-passable approach reaches the observed Worm frontier");continue;
+   /* Another live group can stand in the only way for a while: let the
+    * creatures move on. The turn limit still ends a hopeless wait. */
+   int other=-1;
+   for(int k=0;k<4&&!approach&&other<0;k++) {
+    int o=dm1m3_group(s,s->world.party.mapX+dx[k],s->world.party.mapY+dy[k]);
+    if(o>=0&&o!=gi&&s->world.things->groups[o].creatureType==15)other=o;
+   }
+   /* Another Worm stands beside the party and in the only way: it is the
+    * one to fight first. */
+   if(other>=0){WT_REQUIRE(dm1wt_worm(s,fb,other,goalX,goalY,goalDirection),"the Worm in the only way is fought first");continue;}
+   if(!approach)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the party waits for a free way to the observed Worm");
+   continue;
   }
   int d=x>s->world.party.mapX?1:x<s->world.party.mapX?3:y>s->world.party.mapY?2:0;
   WT_REQUIRE(dm1cavern_face(s,d)&&dm1wt_front_formation(s,fb),"actual turns and original F0070 pointer formation put the most resilient champion in front during Worm contact");
@@ -265,28 +276,22 @@ static int dm1wt_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
   }
   int chosen=-1;for(int gi=30;gi<=31&&chosen<0;gi++)if(s->world.things->groups[gi].health[0]){int gx,gy;unsigned cells;if(locate_group(s,gi,&gx,&gy,&cells)==3&&(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3||(gy==y&&y==s->world.party.mapY&&(gx-s->world.party.mapX)*(gx-x)<=0)))chosen=gi;}
   if(chosen>=0)WT_REQUIRE(dm1wt_lure_loop(s,fb,chosen,x,y,d),"actual Worm frontier resolves through source-correct ordinary combat or living disengagement");
-  else if(s->world.things->groups[25].health[0]) {
+  else {
    int gx,gy;unsigned cells;
-   if(locate_group(s,25,&gx,&gy,&cells)==3&&(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3||(gx==x&&gy==y))) {
+   if(s->world.things->groups[25].health[0]&&locate_group(s,25,&gx,&gy,&cells)==3&&(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=3||(gx==x&&gy==y))) {
     WT_REQUIRE(dm1g3_wasp_with_formation(s,fb,x,y,d,dm1wt_front_formation),"the genuinely returned original Wasp frontier uses its existing source-verified public combat or living disengagement");
     continue;
    }
    /* Some creature in the corridor blocks the way for now. A player waits
     * for it to walk on, unless it is the Ghost that has to be fought. */
-   if(locate_group(s,32,&gx,&gy,&cells)==3&&abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=2) {
-    WT_REQUIRE(s->world.things->groups[32].health[0]&&dm1wt_ghost(s,fb,x,y,d),"adjacent Ghost frontier uses genuine Des Ew");
+   if(s->world.things->groups[32].health[0]&&locate_group(s,32,&gx,&gy,&cells)==3&&abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=2) {
+    WT_REQUIRE(dm1wt_ghost(s,fb,x,y,d),"adjacent Ghost frontier uses genuine Des Ew");
     continue;
    }
    if(!waited)for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&locate_group(s,gi,&gx,&gy,&cells)==3&&
       abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=8)
     fprintf(stderr,"actual corridor blocker C04%d type%d pose%d,%d HP%u tick%u\n",gi,s->world.things->groups[gi].creatureType,gx,gy,s->world.things->groups[gi].health[0],s->world.gameTick);
    WT_REQUIRE(++waited<=400&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED,"the creature that blocks the corridor walks on within400 ordinary ticks");
-  }
-  else {
-   fprintf(stderr,"actual Worm planner no unoccupied path goal%d,%d,d%d party%d,%d tick%u\n",x,y,d,s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
-   for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]){int gx,gy;unsigned cells;if(locate_group(s,gi,&gx,&gy,&cells)==3)
-    fprintf(stderr,"actual Worm frontier C04%d type%d pose%d,%d count%d HP%u cells%02x owners%d\n",gi,s->world.things->groups[gi].creatureType,gx,gy,s->world.things->groups[gi].count+1,s->world.things->groups[gi].health[0],cells,key_owner_count(s,(unsigned short)(0x1000|gi)));}
-   WT_REQUIRE(s->world.things->groups[32].health[0]&&dm1wt_ghost(s,fb,x,y,d),"actual Ghost frontier uses genuine Des Ew or verified living disengagement; unsupported non-Worm blockers freeze for diagnosis");
   }
  }
  return pose(s,3,x,y,d);

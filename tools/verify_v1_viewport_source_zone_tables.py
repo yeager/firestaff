@@ -18,6 +18,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src/dm1/dm1_v1_viewport_3d_pc34_compat.c"
+CREATURE_ORDER_SRC = ROOT / "src/dm1/dm1_v1_f0115_creature_order_pc34_compat.c"
 ZONES = ROOT / "data/zones_h_reconstruction.json"
 RED = Path.home() / ".firestaff/data/firestaff-redmcsb-source/ReDMCSB_WIP20210206/Toolchains/Common/Source"
 CANON_GRAPHICS = Path.home() / ".firestaff/data/firestaff-original-games/DM/_canonical/dm1/GRAPHICS.DAT"
@@ -172,6 +173,14 @@ def main() -> int:
     # whole table must equal the 195 layout records in order.
     require_equal("C3200 creature rows", c3200_rows, c3200_source)
     ok.append(f"C3200 creature rows: all {len(c3200_rows)} anchors equal layout item 696 at {SRC.name}:{c3200_rows_line}")
+    c3200_source = zone_pairs(records, 3200, 195)
+    require_multiset_subset("C3200 center creature anchors", c3200_center, c3200_source)
+    ok.append(f"C3200 center creature anchors: {len(c3200_center)} code points are source C3200-family records at {SRC.name}:{c3200_center_line}")
+    # The complete table, one point per coordinate set, G2033 row and view cell.
+    order_text = CREATURE_ORDER_SRC.read_text(encoding="utf-8")
+    c3200_line, c3200_full = extract_array_pairs(order_text, "zones")
+    require_equal("C3200 creature anchors", c3200_full, c3200_source)
+    ok.append(f"C3200 creature anchors: {len(c3200_full)} records match layout-696 C3200..C3394 at {CREATURE_ORDER_SRC.name}:{c3200_line}")
 
     print("V1 viewport content zone table verification passed")
     print(f"- canonical GRAPHICS.DAT: {CANON_GRAPHICS} sha256={actual_sha}")

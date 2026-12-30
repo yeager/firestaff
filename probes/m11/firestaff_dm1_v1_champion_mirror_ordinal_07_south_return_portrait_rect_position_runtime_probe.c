@@ -30,7 +30,7 @@
  * focuses on the south_return route framing and adds:
  *
  *   - A D1C wall-ornament zone constant assertion (DUNVIEW.C G0205
- *     coordSet 5 / index 12: (80, 29, 64, 43) viewport-relative).
+ *     coordSet 5 / index 12: (88, 29, 48, 43) viewport-relative).
  *   - A strict best-ordinal sweep that picks the dominant ordinal in
  *     the (96, 35, 32, 29) portrait cutout and asserts it equals 7.
  *   - A re-blt invariant test that turns from the south-facing
@@ -49,7 +49,7 @@
  *
  *   (B) D1C wall-ornament box contract.
  *       M11_GameView_GetD1CWallOrnamentZone returns the source-locked
- *       D1C front-wall destination box at (80, 29, 64, 43) viewport
+ *       D1C front-wall destination box at (88, 29, 48, 43) viewport
  *       coords (DUNVIEW.C G0205 coordSet 5 / index 12).
  *
  *   (C) Portrait_rect_position contract.
@@ -331,9 +331,9 @@ int main(int argc, char** argv) {
     {
         char msg[160];
         snprintf(msg, sizeof(msg),
-                 "D1C box X = %d (want 80, source coordSet 5 / index 12)",
+                 "D1C box X = %d (want 88, source coordSet 5 / index 12)",
                  ornX);
-        CHECK(ornX == 80, msg);
+        CHECK(ornX == 88, msg);
     }
     {
         char msg[160];
@@ -345,9 +345,9 @@ int main(int argc, char** argv) {
     {
         char msg[160];
         snprintf(msg, sizeof(msg),
-                 "D1C box W = %d (want 64, source coordSet 5 / index 12)",
+                 "D1C box W = %d (want 48, source coordSet 5 / index 12)",
                  ornW);
-        CHECK(ornW == 64, msg);
+        CHECK(ornW == 48, msg);
     }
     {
         char msg[160];

@@ -155,9 +155,9 @@ int main(void)
     expect_plan("plan.d2r", 5, 2, 1, 1, 247, 0, 164, 23, 60, 59, 1);
     expect_plan("plan.d1r", 7, 1, 1, 0, 248, 0, 192, 18, 32, 86, 1);
 
-    expect_blit("d3l.closed.frame", 3, -1, 5, 1, 0, 0, 0, 24, 28, 48, 40);
-    expect_blit("d2l.vertical.opening", 2, -1, 2, 1, 0, 0, 30, 0, 24, 64, 31);
-    expect_blit("d1r.horizontal.left", 1, 1, 2, 0, 0, 24, 0, 192, 17, 24, 86);
+    expect_blit("d3l.closed.frame", 3, -1, 5, 1, 0, 1, 0, 30, 29, 43, 38);
+    expect_blit("d2l.vertical.opening", 2, -1, 2, 1, 0, 4, 29, 0, 24, 60, 32);
+    expect_blit("d1r.horizontal.left", 1, 1, 2, 0, 0, 23, 0, 192, 17, 25, 87);
     expect_blit("d3l2.fallback.opening", 3, -2, 2, 1, 0, 35, 17, 0, 28, 9, 21);
 
     expect_int("bad.index", dm1_v1_side_door_render_plan_at_pc34(8, &plan), 0);

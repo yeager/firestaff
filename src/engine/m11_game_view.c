@@ -310,6 +310,7 @@ static M11_GameInputResult m11_theron_campaign_advance(M11_GameViewState* state,
 #include "dm1_v1_actuator_execution_pc34_compat.h"
 #include "dm1_v1_collision_door_pc34_compat.h"
 #include "dm1_v1_combat_pc34_compat.h"
+#include "dm1_v1_f0115_creature_order_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_creature_sound_pc34_compat.h"
 #include "dm1_v1_text_message_pc34_compat.h"
@@ -65445,6 +65446,7 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     int row, int cell, int scale, int flips, const uint8_t *palette,
     DM1_ProjectileSpriteBlitPlan *plan)
 {
+    static uint8_t full[256 * 256];
     int zx, zy;
     if (!frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
         !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)) return 0;
@@ -65516,11 +65518,11 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     return 1;
 }
 
-/* ReDMCSB DUNVIEW.C:372-373,1557,4807,5713-5721. G2027 supplies
- * physical depth, while G2028 selects the C2900 row. BASE.C:1640-1649
- * takes the larger of 96 and energy+1. Keep the compatibility renderer
- * for other materials and editions. */
-static int m11_draw_pc34_spell(const M11_GameViewState *state,
+/* DUNVIEW.C:372-373,1557,5668-5721,5859-5867. G2027 supplies the
+ * physical depth, while G2028 selects the C2900 row. Only aspects with
+ * the 0x0100 flag also shrink with the kinetic energy: BASE.C:1640-1649
+ * takes the larger of 96 and energy+1. */
+static int m11_draw_pc34_projectile(const M11_GameViewState *state,
     const M11_AssetSlot *slot, unsigned char *frame, int stride, int height,
     int row, int cell, int aspect, int flips, int energy,
     DM1_ProjectileSpriteBlitPlan *plan)
@@ -65539,10 +65541,13 @@ static int m11_draw_pc34_spell(const M11_GameViewState *state,
     /* STARTUP2.C:827-830 and DUNVIEW.C:5863 bind G0214 for scale
      * indices 4 and 5. F0129 uses centred 6.6 sampling. */
     int scaleIndex = 2 * depth - (cell >> 1);
-    const uint8_t *palette = (scaleIndex >> 1) == 2 ? DM1_FloorOrnPalette_D2 : NULL;
+    const uint8_t *palette = scale != 32 && (scaleIndex >> 1) == 2 ?
+        DM1_FloorOrnPalette_D2 : NULL;
     return m11_draw_pc34_projectile_raster(state, slot, frame, stride, height,
         row, cell, scale, flips, palette, plan);
 }
+
+static int m11_dm1_pc34_layout_active(const M11_GameViewState* state);
 
 static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                          unsigned char* framebuffer,
@@ -65574,10 +65579,10 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
      * with dimensions but no pixel payload is not source material. */
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) return 0;
-    if (!csb_local && s_m11_dm1_projectile_draws.owner == state &&
+    if (!csb_local && sourceZoneRow >= 0 && m11_dm1_pc34_layout_active(state) &&
         projectileAspectIndex >= 0 &&
         projectileAspectIndex < DM1_PROJECTILE_ASPECT_COUNT) {
-        if (!m11_draw_pc34_spell(state, slot, framebuffer,
+        if (!m11_draw_pc34_projectile(state, slot, framebuffer,
                 framebufferWidth, framebufferHeight, sourceZoneRow, relativeCell,
                 projectileAspectIndex, flipFlags, kineticEnergy, &plan)) return 0;
         effectiveTransparentColor = 10;
@@ -65697,7 +65702,8 @@ static int m11_draw_thrown_object_projectile_sprite(
         slot->width == 0 || slot->height == 0 ||
         !dm1_v1_thrown_object_projectile_blit_plan_pc34(
             &plan, gfxIndex, objectAspectIndex, depthIndex, relativeCell,
-            viewLane, sourceZoneRow, csb_local ? 0 : M11_VIEWPORT_X,
+            (viewLane > 0) - (viewLane < 0), sourceZoneRow,
+            csb_local ? 0 : M11_VIEWPORT_X,
             csb_local ? 0 : M11_VIEWPORT_Y, M11_VIEWPORT_W,
             M11_VIEWPORT_H, (int)slot->width, (int)slot->height)) {
         return 0;
@@ -65716,9 +65722,7 @@ static int m11_draw_thrown_object_projectile_sprite(
     /* F0115:5668-5686,5896-5900. G2028 selects the side-specific
      * C2900 anchor, while G2027 keeps the same physical depth. The
      * 64-pixel G523 reaches into D2R even from C2930 at x=236. */
-    if (s_m11_dm1_projectile_draws.owner == state &&
-        m11_dm1_english_input_identity(state) && depth >= 0 &&
-        dm1_viewport_3d_f0115_c2500_c2900_row(depth, viewLane) == sourceZoneRow) {
+    if (depth >= 0 && !csb_local && m11_dm1_pc34_layout_active(state)) {
         /* DUNVIEW.C:5896-5900 returns to the object path at T0115015.
          * G2030/G2031 use physical depth and the near/far half-cell
          * (:5005-5040, STARTUP2.C:781-783), without a pile shift. */
@@ -70212,6 +70216,21 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
 static int m11_draw_dm1_f0115_creatures(
     const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
     const M11_ViewportCell* cell, int row, int cellOrder);
+static void m11_draw_dm1_pc34_f0115_square(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int fbW, int fbH, const M11_ViewportCell* cell, int cellOrder);
+
+/* DUNVIEW.C F0116-F0127 calls F0115 for every square that is not a wall. A
+ * closed or partly open door hides nothing by itself: F0111 paints the
+ * panel over the back half of the square, and a grille leaves holes. Only
+ * the diagnostic renderer, which has no draw order, needs an open square. */
+static int m11_dm1_f0115_square_admitted(const M11_ViewportCell* cell,
+                                         int sourceOrderedPass)
+{
+    if (!cell || !cell->valid) return 0;
+    return sourceOrderedPass ? !m11_viewport_cell_is_wall_like(cell)
+                             : m11_viewport_cell_is_open(cell);
+}
 static int m11_draw_dm1_fmtowns_center_items(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -70546,9 +70565,13 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
     int sourceZoneRow;
     int sourceOrderedPass = f0115CellOrder >= 0;
 
-    if (!cell || !m11_viewport_cell_is_open(cell) || faceW < 8 || faceH < 8) {
+    if (!m11_dm1_f0115_square_admitted(cell, sourceOrderedPass)) return;
+    if (sourceOrderedPass && m11_dm1_pc34_layout_active(g_drawState)) {
+        m11_draw_dm1_pc34_f0115_square(g_drawState, framebuffer,
+            framebufferWidth, framebufferHeight, cell, f0115CellOrder);
         return;
     }
+    if (faceW < 8 || faceH < 8) return;
 
     sourceZoneRow = dm1_viewport_3d_f0115_c2500_c2900_row(cell->relForward,
                                                           cell->relSide);
@@ -76052,33 +76075,18 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                                         int fbW,
                                         int fbH,
                                         int minVisibleForward,
-                                        int maxVisibleForwardLimit,
+                                        int maxVisibleForward,
                                         const M11_ViewportCell cells[3][3],
                                         int onlyRelSide,
                                         int onlyViewWallIndex) {
     int i;
-    int maxVisibleForward = 3;
     if (!state || !state->assetsAvailable) {
         return;
     }
     m11_dm1_note_viewport_inscription_frame(state);
-    /* ReDMCSB DUNVIEW.C F0128 draws wall/ornament work square-by-square
-     * from distant D3 toward near D1/D0.  Once a center wall-like square is
-     * encountered, deeper squares are not visible behind that occluder.  The
-     * earlier Firestaff pass drew every wall ornament after all wall panels,
-     * letting far ornaments paint through a nearer center wall. */
-    if (cells) {
-        int depth;
-        for (depth = 0; depth < 3; ++depth) {
-            if (m11_viewport_cell_is_wall_like(&cells[depth][1])) {
-                maxVisibleForward = depth + 1;
-                break;
-            }
-        }
-    }
-    if (maxVisibleForwardLimit > 0 && maxVisibleForwardLimit < maxVisibleForward) {
-        maxVisibleForward = maxVisibleForwardLimit;
-    }
+    (void)cells;
+    /* DUNVIEW.C F0128 visits every square from D3 to D1 and never asks
+     * whether a nearer one hides it: the nearer panel is painted later. */
     for (i = 0; i < dm1_v1_wall_ornament_view_spec_count_pc34(); ++i) {
         DM1_WallOrnamentViewSpecPc34 spec;
         M11_ViewportCell cell;
@@ -77293,23 +77301,6 @@ static void m11_draw_dm1_center_destroyed_door_masks(const M11_GameViewState* st
     }
 }
 
-static int m11_dm1_nearest_blocking_center_door_depth(
-    const M11_ViewportCell cells[3][3]) {
-    int d;
-    /* D1 is index 0 and owns the first occlusion boundary.  F0128 reaches
-     * D3 before D2 before D1, but a later far-to-near structural pass must
-     * retain the nearest closed center door: choosing D3 first lets a far
-     * button repaint through a closed D1/D2 panel.  This is the same
-     * nearest-bit rule as dm1_viewport_3d_nearest_blocking_center_door_depth_pc34(). */
-    for (d = 0; d < 3; ++d) {
-        const M11_ViewportCell* c = &cells[d][1];
-        if (c->valid && !m11_viewport_cell_is_open(c)) {
-            return d;
-        }
-    }
-    return -1;
-}
-
 /* ReDMCSB DEFS.H MEDIA720_A31E_A31M_A33M_A35E_A35M gives the Amiga
  * M634 door button its own record (453); PC media's C315 is not a portable
  * alias. DUNVIEW.C F0110 applies this one native button bitmap to every
@@ -77335,7 +77326,6 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
     const M11_AssetSlot* slot;
     const DM1_WallFrame* frame;
     int viewIndex;
-    int nearestBlock = m11_dm1_nearest_blocking_center_door_depth(cells);
     if (!state || !state->assetsAvailable) {
         return;
     }
@@ -77345,9 +77335,6 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
     /* F0110 is reached from each F0118/F0121/F0124 door-front route. */
     for (depth = 2; depth >= 0; --depth) {
         if (onlyDepth >= 0 && depth != onlyDepth) {
-            continue;
-        }
-        if (nearestBlock >= 0 && depth > nearestBlock) {
             continue;
         }
         cell = &cells[depth][1];
@@ -77662,7 +77649,7 @@ static void m11_draw_dm1_d3l2_d3r2_f0111_door_fronts(
             continue;
         }
         if (!cell.valid || cell.elementType != DUNGEON_ELEMENT_DOOR ||
-            m11_viewport_cell_is_open(&cell)) {
+            !cell.doorState) {
             continue;
         }
         if (!dm1_v1_viewport_d3l2_d3r2_f0111_door_front_pair_material_plan_pc34(
@@ -77757,9 +77744,9 @@ static void m11_draw_dm1_side_doors(M11_GameViewState* state,
         if (!cell.valid || cell.elementType != DUNGEON_ELEMENT_DOOR) {
             continue;
         }
-        if (m11_viewport_cell_is_open(&cell)) {
-            continue;
-        }
+        /* F0111:4229 returns only for C0_DOOR_STATE_OPEN. A destroyed door
+         * still has its panel, with the hole cut out by F0109. */
+        if (!cell.doorState) continue;
         panelCount = dm1_v1_side_door_panel_blits_for_draw_pc34(
             &plan,
             cell.doorState,
@@ -79834,6 +79821,110 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
     return 1;
 }
 
+/* Blits one selected creature bitmap that lies inside the viewport and
+ * records it for the Modern presenters. */
+static int m11_present_dm1_creature_bitmap(
+    const M11_GameViewState* state,
+    unsigned char* framebuffer, int fbW, int fbH,
+    const M11_AssetSlot* slot, int drawX, int drawY,
+    int transparentColor, int useMirror, const uint8_t palette[16],
+    int creatureType, unsigned short groupThing,
+    int sourceMapIndex, int sourceMapX, int sourceMapY,
+    int depthIndex, int graphicsId, int assetWidth, int creatureOrdinal)
+{
+    if (drawX < M11_VIEWPORT_X || drawY < M11_VIEWPORT_Y ||
+        drawX + (int)slot->width > M11_VIEWPORT_X + M11_VIEWPORT_W ||
+        drawY + (int)slot->height > M11_VIEWPORT_Y + M11_VIEWPORT_H) {
+        return 0;
+    }
+    if (s_m11_dm1_modern_static_ownership.owner == state)
+        for (int sy = 0; sy < (int)slot->height; ++sy)
+            for (int sx = 0; sx < (int)slot->width; ++sx) {
+                int sourceX = useMirror ? (int)slot->width - 1 - sx : sx;
+                unsigned char pixel = slot->pixels[
+                    (size_t)sy * slot->width + (size_t)sourceX];
+                if (pixel != (unsigned char)transparentColor) {
+                    /* ReDMCSB DUNVIEW.C F0115:5598-5627 draws the keyed
+                     * bitmap over the viewport. Retain the actual static
+                     * surface before its first opaque creature write.
+                     * Overlapping creatures share that original surface. */
+                    size_t at=(size_t)(drawY-M11_VIEWPORT_Y+sy)*224u+
+                              (unsigned)(drawX-M11_VIEWPORT_X+sx);
+                    if(!s_m11_dm1_progressive_creature_pixels[at]){
+                        unsigned item=s_m11_dm1_progressive_item_pixels[at];
+                        s_m11_dm1_creature_background_owner[at]=0;
+                        if(drawX+sx<fbW && drawY+sy<fbH &&
+                           (!item || s_m11_dm1_creature_background_item[at]==item) &&
+                           !s_m11_dm1_progressive_door_pixels[at] &&
+                           !s_m11_dm1_progressive_overlay_pixels[at]){
+                            s_m11_dm1_creature_background_owner[at]=
+                                s_m11_dm1_modern_static_ownership.pixels[at];
+                            if(!item){
+                                s_m11_dm1_creature_background_item[at]=0;
+                                s_m11_dm1_creature_background_index[at]=
+                                    framebuffer[(size_t)(drawY+sy)*fbW+drawX+sx];
+                            }
+                        }
+                    }
+                    m11_dm1_modern_static_object_pixel(state,
+                        drawX - M11_VIEWPORT_X + sx,
+                        drawY - M11_VIEWPORT_Y + sy);
+                }
+            }
+    m11_blit_creature_pc34_palette(slot, framebuffer, fbW, fbH,
+                                   drawX, drawY, (int)slot->width,
+                                   (int)slot->height, transparentColor,
+                                   useMirror, palette);
+    m11_capture_creature_projected_pc34(state, slot, (int)slot->width,
+        (int)slot->height, useMirror, transparentColor, palette);
+    if (s_m11_dm1_creature_wall_writers.owner == state)
+        for (int sy = 0; sy < (int)slot->height; ++sy)
+            for (int sx = 0; sx < (int)slot->width; ++sx)
+                if (s_m11_dm1_creature_projected.indexed[
+                        (size_t)sy * slot->width + (size_t)sx] != 255u)
+                    s_m11_dm1_creature_wall_writers.pixels[
+                        (size_t)(drawY - M11_VIEWPORT_Y + sy) * 224u +
+                        (size_t)(drawX - M11_VIEWPORT_X + sx)] = 2u;
+    if (m11_is_dm1_source_kind(state->sourceKind)) {
+        int row;
+        s_m11_dm1_creature_post_blit.owner = NULL;
+        for (row = 0; row < (int)slot->height; ++row)
+            memcpy(s_m11_dm1_creature_post_blit.indexed +
+                    row * (int)slot->width,
+                   framebuffer + (drawY + row) * fbW + drawX,
+                   (size_t)slot->width);
+        s_m11_dm1_creature_post_blit.width = slot->width;
+        s_m11_dm1_creature_post_blit.height = slot->height;
+        s_m11_dm1_creature_post_blit.owner = state;
+        s_m11_dm1_creature_overdraw_stage_count = 0;
+        s_m11_dm1_creature_overdraw_last_changed = 0;
+        s_m11_dm1_creature_host_presentation_receipt.valid = 1;
+        s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
+        s_m11_dm1_creature_host_presentation_receipt.creatureType = creatureType;
+        s_m11_dm1_creature_host_presentation_receipt.groupThing = groupThing;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapIndex = sourceMapIndex;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapX = sourceMapX;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapY = sourceMapY;
+        s_m11_dm1_creature_host_presentation_receipt.depthIndex =
+            depthIndex;
+        s_m11_dm1_creature_host_presentation_receipt.graphicsId = graphicsId;
+        s_m11_dm1_creature_host_presentation_receipt.transparentColor = transparentColor;
+        s_m11_dm1_creature_host_presentation_receipt.mirrored = useMirror;
+        s_m11_dm1_creature_host_presentation_receipt.destinationX = drawX;
+        s_m11_dm1_creature_host_presentation_receipt.destinationY = drawY;
+        s_m11_dm1_creature_host_presentation_receipt.destinationW = (int)slot->width;
+        s_m11_dm1_creature_host_presentation_receipt.destinationH = (int)slot->height;
+        s_m11_dm1_creature_host_presentation_receipt.assetWidth = assetWidth;
+        s_m11_dm1_creature_host_presentation_receipt.assetHeight = (int)slot->height;
+        s_m11_dm1_creature_host_presentation_receipt.paletteChecksum =
+            m11_creature_palette_checksum_pc34(palette);
+        s_m11_dm1_creature_host_presentation_receipt.creatureOrdinal =
+            creatureOrdinal;
+        m11_dm1_record_creature_draw(state);
+    }
+    return 1;
+}
+
 /* F0115 selects a perspective-specific C584+ bitmap, then uses G0224's
  * C3200 anchor as the bitmap's bottom centre.  The old M11 route treated
  * that anchor as a hint and scaled the original raster into a synthetic
@@ -80099,92 +80190,197 @@ static int m11_draw_creature_sprite_source_anchored(
         m11_dm1_lane_hides_bitmap(drawX, slot, transparentColor, useMirror)) {
         return 0;
     }
-    if (s_m11_dm1_modern_static_ownership.owner == state)
-        for (int sy = 0; sy < (int)slot->height; ++sy)
-            for (int sx = 0; sx < (int)slot->width; ++sx) {
-                int sourceX = useMirror ? (int)slot->width - 1 - sx : sx;
-                unsigned char pixel = slot->pixels[
-                    (size_t)sy * slot->width + (size_t)sourceX];
-                if (pixel != (unsigned char)transparentColor) {
-                    /* ReDMCSB DUNVIEW.C F0115:5598-5627 draws the keyed
-                     * bitmap over the viewport. Retain the actual static
-                     * surface before its first opaque creature write.
-                     * Overlapping creatures share that original surface. */
-                    size_t at=(size_t)(drawY-M11_VIEWPORT_Y+sy)*224u+
-                              (unsigned)(drawX-M11_VIEWPORT_X+sx);
-                    if(!s_m11_dm1_progressive_creature_pixels[at]){
-                        unsigned item=s_m11_dm1_progressive_item_pixels[at];
-                        s_m11_dm1_creature_background_owner[at]=0;
-                        if(drawX+sx<fbW && drawY+sy<fbH &&
-                           (!item || s_m11_dm1_creature_background_item[at]==item) &&
-                           !s_m11_dm1_progressive_door_pixels[at] &&
-                           !s_m11_dm1_progressive_overlay_pixels[at]){
-                            s_m11_dm1_creature_background_owner[at]=
-                                s_m11_dm1_modern_static_ownership.pixels[at];
-                            if(!item){
-                                s_m11_dm1_creature_background_item[at]=0;
-                                s_m11_dm1_creature_background_index[at]=
-                                    framebuffer[(size_t)(drawY+sy)*fbW+drawX+sx];
-                            }
-                        }
-                    }
-                    m11_dm1_modern_static_object_pixel(state,
-                        drawX - M11_VIEWPORT_X + sx,
-                        drawY - M11_VIEWPORT_Y + sy);
-                }
-            }
-    m11_blit_creature_pc34_palette(slot, framebuffer, fbW, fbH,
-                                   drawX, drawY, (int)slot->width,
-                                   (int)slot->height, transparentColor,
-                                   useMirror, palette);
-    m11_capture_creature_projected_pc34(state, slot, (int)slot->width,
-        (int)slot->height, useMirror, transparentColor, palette);
-    if (s_m11_dm1_creature_wall_writers.owner == state)
-        for (int sy = 0; sy < (int)slot->height; ++sy)
-            for (int sx = 0; sx < (int)slot->width; ++sx)
-                if (s_m11_dm1_creature_projected.indexed[
-                        (size_t)sy * slot->width + (size_t)sx] != 255u)
-                    s_m11_dm1_creature_wall_writers.pixels[
-                        (size_t)(drawY - M11_VIEWPORT_Y + sy) * 224u +
-                        (size_t)(drawX - M11_VIEWPORT_X + sx)] = 2u;
-    if (m11_is_dm1_source_kind(state->sourceKind)) {
-        int row;
-        s_m11_dm1_creature_post_blit.owner = NULL;
-        for (row = 0; row < (int)slot->height; ++row)
-            memcpy(s_m11_dm1_creature_post_blit.indexed +
-                    row * (int)slot->width,
-                   framebuffer + (drawY + row) * fbW + drawX,
-                   (size_t)slot->width);
-        s_m11_dm1_creature_post_blit.width = slot->width;
-        s_m11_dm1_creature_post_blit.height = slot->height;
-        s_m11_dm1_creature_post_blit.owner = state;
-        s_m11_dm1_creature_overdraw_stage_count = 0;
-        s_m11_dm1_creature_overdraw_last_changed = 0;
-        s_m11_dm1_creature_host_presentation_receipt.valid = 1;
-        s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
-        s_m11_dm1_creature_host_presentation_receipt.creatureType = creatureType;
-        s_m11_dm1_creature_host_presentation_receipt.groupThing = groupThing;
-        s_m11_dm1_creature_host_presentation_receipt.sourceMapIndex = sourceMapIndex;
-        s_m11_dm1_creature_host_presentation_receipt.sourceMapX = sourceMapX;
-        s_m11_dm1_creature_host_presentation_receipt.sourceMapY = sourceMapY;
-        s_m11_dm1_creature_host_presentation_receipt.depthIndex =
-            placement->source_depth_index;
-        s_m11_dm1_creature_host_presentation_receipt.graphicsId = (int)spriteIdx;
-        s_m11_dm1_creature_host_presentation_receipt.transparentColor = transparentColor;
-        s_m11_dm1_creature_host_presentation_receipt.mirrored = useMirror;
-        s_m11_dm1_creature_host_presentation_receipt.destinationX = drawX;
-        s_m11_dm1_creature_host_presentation_receipt.destinationY = drawY;
-        s_m11_dm1_creature_host_presentation_receipt.destinationW = (int)slot->width;
-        s_m11_dm1_creature_host_presentation_receipt.destinationH = (int)slot->height;
-        s_m11_dm1_creature_host_presentation_receipt.assetWidth = assetWidth;
-        s_m11_dm1_creature_host_presentation_receipt.assetHeight = (int)slot->height;
-        s_m11_dm1_creature_host_presentation_receipt.paletteChecksum =
-            m11_creature_palette_checksum_pc34(palette);
-        s_m11_dm1_creature_host_presentation_receipt.creatureOrdinal =
-            creatureOrdinal;
-        m11_dm1_record_creature_draw(state);
+    return m11_present_dm1_creature_bitmap(state, framebuffer, fbW, fbH, slot,
+        drawX, drawY, transparentColor, useMirror, palette, creatureType,
+        groupThing, sourceMapIndex, sourceMapX, sourceMapY,
+        placement->source_depth_index, (int)spriteIdx, assetWidth,
+        creatureOrdinal);
+}
+
+/* The live group on a viewed square. DUNGEON.C F0145/F0147:1264-1310 and
+ * DUNVIEW.C F0115:5220-5222 read the ACTIVE_GROUP on the party map and the
+ * GROUP record elsewhere. */
+static int m11_dm1_pc34_f0115_group(
+    const M11_GameViewState* state, unsigned short thing, int mapX, int mapY,
+    DM1_F0115CreatureGroupPc34* outGroup, uint8_t outAspect[4])
+{
+    const struct DungeonThings_Compat* things = state->world.things;
+    const struct DungeonGroup_Compat* group;
+    struct DM1CreatureInfo_Compat info;
+    int index = THING_GET_INDEX(thing);
+    int i;
+    if (THING_GET_TYPE(thing) != THING_TYPE_GROUP || !things ||
+        !things->groups || index >= things->groupCount) return 0;
+    group = &things->groups[index];
+    if (!m11_creature_source_info_i34((int)group->creatureType, &info))
+        return 0;
+    outGroup->size = info.attributes & DM1_ATTR_SIZE_MASK;
+    outGroup->lastMember = group->count & 3;
+    outGroup->cells = group->cells & 0xffu;
+    outGroup->directions = (group->direction & 3u) * 0x55u;
+    memset(outAspect, 0, 4);
+    if (state->world.partyMapIndex != state->world.party.mapIndex) return 1;
+    for (i = 0; i < state->world.creatureAICount &&
+                i < GAMEWORLD_CREATURE_AI_CAPACITY; ++i) {
+        const struct CreatureAIState_Compat* active = &state->world.creatureAI[i];
+        if (active->reserved0 != index ||
+            active->creatureType != (int)group->creatureType ||
+            active->groupMapIndex != state->world.party.mapIndex ||
+            active->groupMapX != mapX || active->groupMapY != mapY) continue;
+        outGroup->cells = (unsigned)active->groupCells & 0xffu;
+        if (i < state->world.pc34ActiveGroupSourceCount &&
+            state->world.pc34ActiveGroupSourceSlotValid[i] == 1)
+            outGroup->directions = state->world.pc34ActiveGroupDirections[i];
+        else
+            outGroup->directions = (active->groupDirection & 3u) * 0x55u;
+        memcpy(outAspect, active->aspect, 4);
+        break;
     }
     return 1;
+}
+
+/* DUNVIEW.C F0115:5299-5627 for one planned member. COORD.C F0635:2355-2358
+ * places a type 7 zone at x-(width+1)/2 with an inclusive bottom row, and
+ * F0791:3423-3433 clips the bitmap to the viewport. */
+static int m11_draw_dm1_pc34_creature_step(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int fbW, int fbH, const M11_ViewportCell* cell, int creatureType,
+    unsigned short thing, const DM1_F0115CreatureStepPc34* step, uint8_t aspect)
+{
+    static uint8_t scaled[256 * 200];
+    static uint8_t visible[M11_VIEWPORT_W * M11_VIEWPORT_H];
+    const int depth = cell->relForward > 1 ? cell->relForward - 1 : 0;
+    const int attacking = (aspect & DM1_CREATURE_ASPECT_IS_ATTACKING) != 0;
+    const int party = state->world.party.direction & 3;
+    const int transparent = dm1_creature_transparent_color(creatureType);
+    const int mirror = m11_dm1_pc34_pose_mirror(creatureType, step->facing,
+                                                aspect, party, depth);
+    const M11_AssetSlot* native;
+    const uint8_t* source;
+    M11_AssetSlot clipped;
+    uint8_t palette[16];
+    int x, y, w, h, left, top, x0, x1, y0, y1, row;
+    if (depth > 2 || !dm1_v1_f0115_creature_zone_pc34(
+            dm1_creature_coordinate_set(creatureType),
+            dm1_v1_f0115_creature_row_pc34(cell->relForward, cell->relSide),
+            step->viewCell, &x, &y)) return 0;
+    native = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
+        dm1_creature_native_sprite_for_view(creatureType, step->facing, party,
+                                            attacking));
+    if (!native || !native->loaded || !native->pixels || !native->width ||
+        !native->height || !m11_creature_palette_for_depth(
+            state, creatureType, depth, palette)) return 0;
+    source = native->pixels;
+    w = native->width;
+    h = native->height;
+    if (depth) {
+        /* F0115:5560-5606, F0675/M078. Scale the native bitmap: 21/32 at
+         * D2 and 14/32 at D3. */
+        const int scale = depth == 1 ? 21 : 14;
+        w = (w * scale + (scale >> 1)) >> 5;
+        h = (h * scale + (scale >> 1)) >> 5;
+        if (w < 1 || h < 1 || (size_t)w * h > sizeof(scaled) ||
+            dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+                scaled, w, h, w, 0, 0, w, h, source, native->width,
+                native->height, native->width, 0, 0, scale, scale, -1, 0,
+                NULL) != w * h ||
+            !state->world.dungeon ||
+            state->world.party.mapIndex >= state->world.dungeon->header.mapCount ||
+            !csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
+                &state->world.dungeon->maps[state->world.party.mapIndex], depth,
+                CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695, palette)) return 0;
+        source = scaled;
+    }
+    left = x - (w + 1) / 2 + dm1_viewport_3d_object_source_shift_value(
+        depth, dm1_creature_aspect_horizontal_offset(aspect));
+    top = y - h + 1 + dm1_viewport_3d_object_source_shift_value(
+        depth, dm1_creature_aspect_vertical_offset(aspect));
+    x0 = left < 0 ? 0 : left;
+    y0 = top < 0 ? 0 : top;
+    x1 = left + w > M11_VIEWPORT_W ? M11_VIEWPORT_W : left + w;
+    y1 = top + h > M11_VIEWPORT_H ? M11_VIEWPORT_H : top + h;
+    if (x0 >= x1 || y0 >= y1) return 0;
+    /* A mirrored bitmap loses the opposite end of its source rows. */
+    for (row = y0; row < y1; ++row)
+        memcpy(visible + (row - y0) * (x1 - x0),
+               source + (row - top) * w +
+                   (mirror ? left + w - x1 : x0 - left), (size_t)(x1 - x0));
+    clipped = *native;
+    clipped.width = (unsigned short)(x1 - x0);
+    clipped.height = (unsigned short)(y1 - y0);
+    clipped.pixels = visible;
+    return m11_present_dm1_creature_bitmap(state, framebuffer, fbW, fbH,
+        &clipped, M11_VIEWPORT_X + x0, M11_VIEWPORT_Y + y0, transparent,
+        mirror, palette, creatureType, thing, state->world.party.mapIndex,
+        cell->mapX, cell->mapY, depth,
+        (int)dm1_creature_sprite_for_view(creatureType, depth, step->facing,
+                                          party, attacking, NULL),
+        w, step->member);
+}
+
+/* DUNVIEW.C F0115:4819-5915 on PC 3.4: for each ordered cell the objects,
+ * then the creatures, then the projectiles. There is no visibility test.
+ * Nearer squares, walls and doors are simply painted later. */
+static void m11_draw_dm1_pc34_f0115_square(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int fbW, int fbH, const M11_ViewportCell* cell, int cellOrder)
+{
+    DM1_F0115CreatureStepPc34 steps[DM1_F0115_CREATURE_MAX_STEPS];
+    DM1_F0115CreatureGroupPc34 group;
+    uint8_t aspect[4] = {0};
+    const int row = dm1_viewport_3d_f0115_c2500_c2900_row(cell->relForward,
+                                                          cell->relSide);
+    const int items = row >= 0 && m11_dm1_floor_item_material_allowed(cell, 0);
+    const int projectiles = row >= 0 && cell->dm1MaterializationDecisionReady &&
+        cell->dm1MaterializationDecision.drawRuntimeProjectiles;
+    /* F0115:4840-4843 keeps the last group of the thing list. */
+    const int groupIndex = cell->creatureGroupCount - 1;
+    int stepCount = 0;
+    int position;
+    if (groupIndex >= 0 && m11_dm1_pc34_f0115_group(state,
+            cell->creatureGroupThings[groupIndex], cell->mapX, cell->mapY,
+            &group, aspect))
+        stepCount = dm1_v1_f0115_creature_steps_pc34(&group,
+            state->world.party.direction, cell->relForward, cell->relSide,
+            (unsigned)cellOrder, steps);
+    for (position = 0; position < 4; ++position) {
+        const int viewCell = dm1_v1_f0115_ordered_cell_pc34(
+            (unsigned)cellOrder, position);
+        int i;
+        if (viewCell < 0) break;
+        /* 4923 and 5672-5676: the near half of D0 and the far half of D3
+         * hold no visible objects or projectiles. */
+        const int inRange = !((cell->relForward == 0 && viewCell >= 2) ||
+                              (cell->relForward == 3 && viewCell < 2));
+        for (i = 0; items && inRange && i < cell->floorItemCount; ++i)
+            if (cell->floorItemTypes[i] >= 0 &&
+                cell->floorItemCells[i] == viewCell)
+                (void)m11_draw_dm1_f0115_floor_item_sprite(
+                    state, framebuffer, fbW, fbH, M11_VIEWPORT_X,
+                    M11_VIEWPORT_Y, M11_VIEWPORT_W, M11_VIEWPORT_H,
+                    cell->floorItemTypes[i], cell->floorItemSubtypes[i],
+                    viewCell, m11_dm1_pc34_floor_pile(state, cell, i),
+                    cell->relForward, row, cell->floorItemThings[i],
+                    cell->mapX, cell->mapY);
+        for (i = 0; i < stepCount; ++i)
+            if (steps[i].position == position)
+                (void)m11_draw_dm1_pc34_creature_step(
+                    state, framebuffer, fbW, fbH, cell,
+                    cell->creatureTypes[groupIndex],
+                    cell->creatureGroupThings[groupIndex], &steps[i],
+                    aspect[steps[i].member]);
+        for (i = 0; projectiles && inRange &&
+                    i < cell->renderableProjectileCount; ++i) {
+            M11_ViewportCell projectile;
+            if (m11_viewport_cell_projectile_sample(cell, i, &projectile) &&
+                projectile.firstProjectileCell == viewCell &&
+                m11_viewport_cell_has_renderable_projectile(&projectile))
+                (void)m11_draw_viewport_projectile_sprite(
+                    state, framebuffer, fbW, fbH, M11_VIEWPORT_X,
+                    M11_VIEWPORT_Y, M11_VIEWPORT_W, M11_VIEWPORT_H,
+                    &projectile, cell->relForward, row);
+        }
+    }
 }
 
 /* Draw the outer UI frame border using ceiling/floor panels from
@@ -80635,7 +80831,15 @@ static void m11_draw_dm1_side_contents_at_depth(
     inner = &frames[depth + 1];
     paneY = inner->y + 3;
     paneH = inner->h - 6;
-    if (blockingCenterDepth >= 0 && depth > blockingCenterDepth) {
+    if (sourceOrderedPass && m11_dm1_pc34_layout_active(state)) {
+        const M11_ViewportCell* square = &cells[depth][side < 0 ? 0 : 2];
+        if (m11_dm1_f0115_square_admitted(square, 1))
+            m11_draw_dm1_pc34_f0115_square(state, framebuffer,
+                framebufferWidth, framebufferHeight, square, f0115CellOrder);
+        return;
+    }
+    if (!sourceOrderedPass && blockingCenterDepth >= 0 &&
+        depth > blockingCenterDepth) {
             /* ReDMCSB DUNVIEW.C F0128 draws DnL/DnR before DnC.  Farther
              * side content is hidden by a nearer center blocker, but the
              * two side squares at the blocker's own depth are dispatched
@@ -80645,7 +80849,8 @@ static void m11_draw_dm1_side_contents_at_depth(
              * such as pressure plates. */
         return;
     }
-    if (!dm1_viewport_3d_center_line_clear_from_visibility_pc34(visibility,
+    if (!sourceOrderedPass &&
+        !dm1_viewport_3d_center_line_clear_from_visibility_pc34(visibility,
                                                                  depth)) {
         return;
     }
@@ -80657,7 +80862,7 @@ static void m11_draw_dm1_side_contents_at_depth(
             int sourceZoneRow = dm1_viewport_3d_f0115_c2500_c2900_row(cell->relForward, cell->relSide);
             int paneX;
             int paneW;
-            if (!cell->valid || !m11_viewport_cell_is_open(cell)) {
+            if (!m11_dm1_f0115_square_admitted(cell, sourceOrderedPass)) {
                 return;
             }
             /* F0128 draws far to near and lets a nearer side wall cover what
@@ -80821,11 +81026,16 @@ static void m11_draw_dm1_d3_outer_f0115_objects(
     int itemIndex;
 
     if (!state || !framebuffer || (relSide != -2 && relSide != 2) ||
-        !m11_sample_viewport_cell(state, 3, relSide, &cell) || !cell.valid ||
-        !m11_viewport_cell_is_open(&cell) ||
-        !m11_dm1_floor_item_material_allowed(&cell, 0)) {
+        !m11_sample_viewport_cell(state, 3, relSide, &cell) ||
+        !m11_dm1_f0115_square_admitted(&cell, 1)) {
         return;
     }
+    if (m11_dm1_pc34_layout_active(state)) {
+        m11_draw_dm1_pc34_f0115_square(state, framebuffer, framebufferWidth,
+            framebufferHeight, &cell, f0115CellOrder);
+        return;
+    }
+    if (!m11_dm1_floor_item_material_allowed(&cell, 0)) return;
     sourceZoneRow = dm1_viewport_3d_f0115_c2500_c2900_row(3, relSide);
     if (sourceZoneRow < 0) {
         return;
@@ -81311,8 +81521,14 @@ static void m11_draw_dm1_d0_side_f0115_creatures(
         framebufferWidth < M11_VIEWPORT_X + M11_VIEWPORT_W ||
         framebufferHeight < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
         (relSide != -1 && relSide != 1) ||
-        !m11_sample_viewport_cell(state, 0, relSide, &cell) || !cell.valid ||
-        !m11_viewport_cell_is_open(&cell) || cell.creatureGroupCount <= 0) {
+        !m11_sample_viewport_cell(state, 0, relSide, &cell) ||
+        !m11_dm1_f0115_square_admitted(&cell, 1) ||
+        cell.creatureGroupCount <= 0) {
+        return;
+    }
+    if (m11_dm1_pc34_layout_active(state)) {
+        m11_draw_dm1_pc34_f0115_square(state, framebuffer, framebufferWidth,
+            framebufferHeight, &cell, f0115CellOrder);
         return;
     }
     if (m11_draw_dm1_f0115_creatures(
@@ -81368,8 +81584,8 @@ static int m11_draw_dm1_d0_side_f0115_explosions(
         framebufferWidth < M11_VIEWPORT_X + M11_VIEWPORT_W ||
         framebufferHeight < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
         (relSide != -1 && relSide != 1) ||
-        !m11_sample_viewport_cell(state, 0, relSide, &cell) || !cell.valid ||
-        !m11_viewport_cell_is_open(&cell) ||
+        !m11_sample_viewport_cell(state, 0, relSide, &cell) ||
+        !m11_dm1_f0115_square_admitted(&cell, 1) ||
         !m11_viewport_cell_has_renderable_explosion(&cell)) {
         return 0;
     }
@@ -97992,8 +98208,6 @@ typedef struct M11_Dm1F0128DispatchContext {
     const DM1_ViewportLaneVisibilityReceiptPc34 *visibility;
     int executionPhase;
     int targetSquare;
-    int blockingCenterDepth;
-    int centerContentMask;
     int targetF0107Occurrence;
     int skipF0108;
     int preflightCount;
@@ -98003,41 +98217,6 @@ typedef struct M11_Dm1F0128DispatchContext {
     int thievesEyeRestoreStepCount;
     int d0SideThingFieldStepCount;
 } M11_Dm1F0128DispatchContext;
-
-/* ReDMCSB DUNVIEW.C F0124:7875,7907-7910,7937 runs F0115 after
- * the panel even while it moves. F0115:5244-5247 defers a single
- * centred creature to this second pass. The closed lane still blocks
- * the squares behind it. Only replay this occupant, never that lane. */
-static void m11_dm1_draw_quarter_door_occupant(const M11_Dm1F0128DispatchContext *dispatch)
-{
-    const M11_GameViewState *state = dispatch->state;
-    const M11_ViewportCell *cell = &dispatch->cells[0][1];
-    const M11_ViewRect *rect = &dispatch->frames[1];
-    DM1_CreatureDrawPlacement placement;
-    unsigned cells;
-    if (!cell->valid || cell->elementType != DUNGEON_ELEMENT_DOOR ||
-        cell->doorState != 1 || !cell->hasDoorThing || !cell->doorVertical ||
-        cell->creatureGroupCount != 1 || cell->creatureCountsPerGroup[0] != 1 ||
-        cell->creatureTypes[0] != 10 || !m11_dm1_pc34_layout_active(state) ||
-        !state->world.things || !state->world.things->groups ||
-        state->world.creatureAICount < 0 ||
-        state->world.creatureAICount > GAMEWORLD_CREATURE_AI_CAPACITY) return;
-    unsigned short thing = cell->creatureGroupThings[0];
-    int group = THING_GET_INDEX(thing);
-    if (THING_GET_TYPE(thing) != THING_TYPE_GROUP ||
-        group >= state->world.things->groupCount ||
-        !state->world.things->groups[group].health[0] ||
-        !dm1_v1_dungeon_get_group_cells_f0145_pc34(state->world.things,
-            state->world.creatureAI, state->world.creatureAICount,
-            state->world.partyMapIndex, state->world.party.mapIndex, group, &cells) ||
-        cells != 0xffu ||
-        !dm1_creature_center_draw_placement(cell->creatureTypes[0], 0,
-            rect->x, rect->y, rect->w, rect->h, 1, 0, 1, 0, &placement)) return;
-    (void)m11_draw_creature_sprite_source_anchored(state, dispatch->framebuffer,
-        dispatch->framebufferWidth, dispatch->framebufferHeight, &placement,
-        cell->creatureTypes[0], cell->creatureDirections[0], thing,
-        state->world.party.mapIndex, cell->mapX, cell->mapY, 0);
-}
 
 enum {
     M11_DM1_F0128_EXECUTE_ADMISSION_ONLY = 0,
@@ -98237,21 +98416,18 @@ static void m11_dm1_f0128_execute_source_step(
         }
         squareDepth = relForward - 1;
         if (relSide == 0) {
-            if ((dispatch->centerContentMask & (1 << squareDepth)) != 0) {
-                m11_draw_wall_contents(
-                    dispatch->framebuffer, dispatch->framebufferWidth,
-                    dispatch->framebufferHeight,
-                    &dispatch->frames[squareDepth + 1],
-                    &dispatch->cells[squareDepth][1], squareDepth,
-                    step->cellOrderWord);
-            }
+            m11_draw_wall_contents(
+                dispatch->framebuffer, dispatch->framebufferWidth,
+                dispatch->framebufferHeight,
+                &dispatch->frames[squareDepth + 1],
+                &dispatch->cells[squareDepth][1], squareDepth,
+                step->cellOrderWord);
         } else if (relSide == -1 || relSide == 1) {
             m11_draw_dm1_side_contents_at_depth(
                 dispatch->mutableState, dispatch->framebuffer,
                 dispatch->framebufferWidth, dispatch->framebufferHeight,
                 dispatch->frames, dispatch->cells, squareDepth, relSide,
-                dispatch->visibility, dispatch->blockingCenterDepth,
-                step->cellOrderWord);
+                dispatch->visibility, -1, step->cellOrderWord);
         } else if (relForward == 3 && (relSide == -2 || relSide == 2)) {
             m11_draw_dm1_d3_outer_f0115_objects(
                 dispatch->mutableState, dispatch->framebuffer,
@@ -98422,24 +98598,18 @@ static void m11_dm1_f0128_execute_source_step(
         case DM1_V1_F0128_STEP_F0115_MAIN:
         case DM1_V1_F0128_STEP_F0115_DOOR_PASS2:
             if (relSide == 0) {
-                if ((dispatch->centerContentMask & (1 << squareDepth)) != 0) {
-                    m11_draw_wall_contents(
-                        dispatch->framebuffer, dispatch->framebufferWidth,
-                        dispatch->framebufferHeight,
-                        &dispatch->frames[squareDepth + 1],
-                        &dispatch->cells[squareDepth][1], squareDepth,
-                        step->cellOrderWord);
-                } else if (!squareDepth && step->op == DM1_V1_F0128_STEP_F0115_DOOR_PASS2 &&
-                           step->cellOrderWord == DM1_V1_F0128_ORDER_DOORPASS2_FRONTLEFT_FRONTRIGHT) {
-                    m11_dm1_draw_quarter_door_occupant(dispatch);
-                }
+                m11_draw_wall_contents(
+                    dispatch->framebuffer, dispatch->framebufferWidth,
+                    dispatch->framebufferHeight,
+                    &dispatch->frames[squareDepth + 1],
+                    &dispatch->cells[squareDepth][1], squareDepth,
+                    step->cellOrderWord);
             } else if (relSide == -1 || relSide == 1) {
                 m11_draw_dm1_side_contents_at_depth(
                     dispatch->state, dispatch->framebuffer,
                     dispatch->framebufferWidth, dispatch->framebufferHeight,
                     dispatch->frames, dispatch->cells, squareDepth, relSide,
-                    dispatch->visibility, dispatch->blockingCenterDepth,
-                    step->cellOrderWord);
+                    dispatch->visibility, -1, step->cellOrderWord);
             } else if (relForward == 3 &&
                        (relSide == -2 || relSide == 2)) {
                 m11_draw_dm1_d3_outer_f0115_objects(
@@ -98651,9 +98821,7 @@ static int m11_dm1_f0128_dispatch_raster_phase(
     const M11_ViewRect *frames,
     const DM1_ViewportLaneVisibilityReceiptPc34 *visibility,
     int executionPhase,
-    int targetSquare,
-    int blockingCenterDepth,
-    int centerContentMask)
+    int targetSquare)
 {
     M11_Dm1F0128DispatchContext dispatch;
     int rejectedStep = -1;
@@ -98669,8 +98837,6 @@ static int m11_dm1_f0128_dispatch_raster_phase(
     dispatch.visibility = visibility;
     dispatch.executionPhase = executionPhase;
     dispatch.targetSquare = targetSquare;
-    dispatch.blockingCenterDepth = blockingCenterDepth;
-    dispatch.centerContentMask = centerContentMask;
     dispatch.skipF0108 = executionPhase == M11_DM1_F0128_EXECUTE_FOREGROUND &&
         m11_dm1_f0128_square_has_step(
             plan, targetSquare, DM1_V1_F0128_STEP_F0115_DOOR_PASS1);
@@ -98766,8 +98932,7 @@ static void m11_dm1_f0128_dispatch_wall_material_square(
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, plan, framebuffer, framebufferWidth, framebufferHeight,
         cells, NULL, visibility, M11_DM1_F0128_EXECUTE_WALL_MATERIAL,
-        square, visibility->nearest_blocking_center_depth_index,
-        visibility->center_visible_depth_mask);
+        square);
 }
 
 static void m11_dm1_f0128_dispatch_wall_ornament_square(
@@ -98782,7 +98947,7 @@ static void m11_dm1_f0128_dispatch_wall_ornament_square(
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, plan, framebuffer, framebufferWidth, framebufferHeight,
         cells, NULL, NULL, M11_DM1_F0128_EXECUTE_WALL_ORNAMENT,
-        square, -1, 0);
+        square);
 }
 
 static void m11_dm1_f0128_dispatch_pre_door_floor_ornament_square(
@@ -98802,7 +98967,7 @@ static void m11_dm1_f0128_dispatch_pre_door_floor_ornament_square(
         state, plan, framebuffer, framebufferWidth, framebufferHeight,
         cells, NULL, NULL,
         M11_DM1_F0128_EXECUTE_PRE_DOOR_FLOOR_ORNAMENT,
-        square, -1, 0);
+        square);
 }
 
 /* Dispatch only the source-visible foreground tail for one completed F0128
@@ -98819,14 +98984,12 @@ static void m11_dm1_f0128_dispatch_foreground_square(
     const M11_ViewportCell cells[3][3],
     const DM1_ViewportLaneVisibilityReceiptPc34 *visibility,
     const DM1_V1_F0128SchedulerPlanPc34 *plan,
-    int square,
-    int blockingCenterDepth,
-    int centerContentMask)
+    int square)
 {
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, plan, framebuffer, framebufferWidth, framebufferHeight,
         cells, frames, visibility, M11_DM1_F0128_EXECUTE_FOREGROUND,
-        square, blockingCenterDepth, centerContentMask);
+        square);
 }
 
 /* F0115's first door partition is not foreground material.  DUNVIEW.C
@@ -98846,14 +99009,12 @@ static void m11_dm1_f0128_dispatch_door_pass1_square(
     const M11_ViewportCell cells[3][3],
     const DM1_ViewportLaneVisibilityReceiptPc34 *visibility,
     const DM1_V1_F0128SchedulerPlanPc34 *plan,
-    int square,
-    int blockingCenterDepth,
-    int centerContentMask)
+    int square)
 {
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, plan, framebuffer, framebufferWidth, framebufferHeight,
         cells, frames, visibility, M11_DM1_F0128_EXECUTE_DOOR_PASS1,
-        square, blockingCenterDepth, centerContentMask);
+        square);
 }
 
 static void m11_dm1_f0128_dispatch_door_frame_square(
@@ -98868,7 +99029,7 @@ static void m11_dm1_f0128_dispatch_door_frame_square(
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, plan, framebuffer, framebufferWidth, framebufferHeight,
         cells, NULL, NULL, M11_DM1_F0128_EXECUTE_DOOR_FRAME,
-        square, -1, 0);
+        square);
 }
 
 static void m11_dm1_f0128_dispatch_door_button_square(
@@ -98883,7 +99044,7 @@ static void m11_dm1_f0128_dispatch_door_button_square(
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, plan, framebuffer, framebufferWidth, framebufferHeight,
         cells, NULL, NULL, M11_DM1_F0128_EXECUTE_DOOR_BUTTON,
-        square, -1, 0);
+        square);
 }
 
 /* Dispatch the current square's complete F0111 material transaction from
@@ -98901,7 +99062,7 @@ static void m11_dm1_f0128_dispatch_door_material_square(
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, plan, framebuffer, framebufferWidth, framebufferHeight,
         cells, NULL, NULL, M11_DM1_F0128_EXECUTE_DOOR_MATERIAL,
-        square, -1, 0);
+        square);
 }
 
 /* A temporary C255 render must not publish its geometry to the V2 cache. */
@@ -99156,9 +99317,6 @@ static void m11_draw_viewport(M11_GameViewState* state,
      * clipping zone; this only replaces the host batch order. */
     {
         int replayForward;
-        int blockingCenterDepth =
-            visibility.nearest_blocking_center_depth_index;
-        int centerContentMask = visibility.center_visible_depth_mask;
         for (replayForward = 3; replayForward >= 1; --replayForward) {
             static const int kSideReplayOrder[2] = { -1, 1 };
             static const int kOuterSideReplayOrder[2] = { -2, 2 };
@@ -99220,8 +99378,7 @@ static void m11_draw_viewport(M11_GameViewState* state,
                                 : DM1_V1_F0128_VIEW_SQUARE_D3R2)
                             : (relSide < 0
                                 ? DM1_V1_F0128_VIEW_SQUARE_D2L2
-                                : DM1_V1_F0128_VIEW_SQUARE_D2R2),
-                        blockingCenterDepth, centerContentMask);
+                                : DM1_V1_F0128_VIEW_SQUARE_D2R2));
                     if (replayForward == 3) {
                         m11_dm1_f0128_dispatch_door_frame_square(
                             state, framebuffer, framebufferWidth,
@@ -99242,8 +99399,7 @@ static void m11_draw_viewport(M11_GameViewState* state,
                             ? (relSide < 0 ? DM1_V1_F0128_VIEW_SQUARE_D3L2
                                            : DM1_V1_F0128_VIEW_SQUARE_D3R2)
                             : (relSide < 0 ? DM1_V1_F0128_VIEW_SQUARE_D2L2
-                                           : DM1_V1_F0128_VIEW_SQUARE_D2R2),
-                        blockingCenterDepth, centerContentMask);
+                                           : DM1_V1_F0128_VIEW_SQUARE_D2R2));
                 }
             }
             /* F0128 completes DnL's structural route before beginning DnR.
@@ -99297,8 +99453,7 @@ static void m11_draw_viewport(M11_GameViewState* state,
                             ? (relSide < 0 ? DM1_V1_F0128_VIEW_SQUARE_D2L
                                            : DM1_V1_F0128_VIEW_SQUARE_D2R)
                             : (relSide < 0 ? DM1_V1_F0128_VIEW_SQUARE_D1L
-                                           : DM1_V1_F0128_VIEW_SQUARE_D1R)),
-                    blockingCenterDepth, centerContentMask);
+                                           : DM1_V1_F0128_VIEW_SQUARE_D1R)));
                 m11_dm1_f0128_dispatch_door_frame_square(
                     state, framebuffer, framebufferWidth, framebufferHeight,
                     cells, &dm1F0128Plan,
@@ -99345,8 +99500,7 @@ static void m11_draw_viewport(M11_GameViewState* state,
                             ? (relSide < 0 ? DM1_V1_F0128_VIEW_SQUARE_D2L
                                            : DM1_V1_F0128_VIEW_SQUARE_D2R)
                             : (relSide < 0 ? DM1_V1_F0128_VIEW_SQUARE_D1L
-                                           : DM1_V1_F0128_VIEW_SQUARE_D1R)),
-                    blockingCenterDepth, centerContentMask);
+                                           : DM1_V1_F0128_VIEW_SQUARE_D1R)));
             }
             m11_dm1_f0128_dispatch_wall_material_square(
                 state, framebuffer, framebufferWidth, framebufferHeight,
@@ -99371,8 +99525,7 @@ static void m11_draw_viewport(M11_GameViewState* state,
                 frames, cells, &visibility, &dm1F0128Plan,
                 replayForward == 3 ? DM1_V1_F0128_VIEW_SQUARE_D3C
                 : (replayForward == 2 ? DM1_V1_F0128_VIEW_SQUARE_D2C
-                                      : DM1_V1_F0128_VIEW_SQUARE_D1C),
-                blockingCenterDepth, centerContentMask);
+                                      : DM1_V1_F0128_VIEW_SQUARE_D1C));
             m11_dm1_f0128_dispatch_door_frame_square(
                 state, framebuffer, framebufferWidth, framebufferHeight,
                 cells, &dm1F0128Plan,
@@ -99404,8 +99557,7 @@ static void m11_draw_viewport(M11_GameViewState* state,
                     : DM1_V1_F0128_VIEW_SQUARE_D2C;
                 m11_dm1_f0128_dispatch_foreground_square(
                     state, framebuffer, framebufferWidth, framebufferHeight,
-                    frames, cells, &visibility, &dm1F0128Plan, centerSquare,
-                    blockingCenterDepth, centerContentMask);
+                    frames, cells, &visibility, &dm1F0128Plan, centerSquare);
             }
         }
     }
@@ -99418,16 +99570,14 @@ static void m11_draw_viewport(M11_GameViewState* state,
      * tail follows its own F0111/F0110 material. */
     m11_dm1_f0128_dispatch_foreground_square(
         state, framebuffer, framebufferWidth, framebufferHeight, frames,
-        cells, &visibility, &dm1F0128Plan, DM1_V1_F0128_VIEW_SQUARE_D1C,
-        visibility.nearest_blocking_center_depth_index,
-        visibility.center_visible_depth_mask);
+        cells, &visibility, &dm1F0128Plan, DM1_V1_F0128_VIEW_SQUARE_D1C);
     /* F0124's post-transaction Thieves Eye restore is a D1C square-tail
      * callback phase because wall routes have no F0115 token to own it. */
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, &dm1F0128Plan, framebuffer, framebufferWidth,
         framebufferHeight, cells, NULL, NULL,
         M11_DM1_F0128_EXECUTE_D1C_THIEVES_EYE_RESTORE,
-        DM1_V1_F0128_VIEW_SQUARE_D1C, -1, 0);
+        DM1_V1_F0128_VIEW_SQUARE_D1C);
     /* Every D3--D1 F0104 stairs step is callback-owned by its exact square.
      * There is deliberately no broad stairs fallback: an unauthenticated
      * plan returned before background composition above, so the old branch
@@ -99443,26 +99593,26 @@ static void m11_draw_viewport(M11_GameViewState* state,
         state, &dm1F0128Plan, framebuffer, framebufferWidth,
         framebufferHeight, cells, NULL, NULL,
         M11_DM1_F0128_EXECUTE_D0_BEFORE_THINGS,
-        DM1_V1_F0128_VIEW_SQUARE_D0L, -1, 0);
+        DM1_V1_F0128_VIEW_SQUARE_D0L);
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, &dm1F0128Plan, framebuffer, framebufferWidth,
         framebufferHeight, cells, NULL, NULL,
         M11_DM1_F0128_EXECUTE_D0_BEFORE_THINGS,
-        DM1_V1_F0128_VIEW_SQUARE_D0R, -1, 0);
+        DM1_V1_F0128_VIEW_SQUARE_D0R);
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, &dm1F0128Plan, framebuffer, framebufferWidth,
         framebufferHeight, cells, NULL, NULL,
         M11_DM1_F0128_EXECUTE_D0_BEFORE_THINGS,
-        DM1_V1_F0128_VIEW_SQUARE_D0C, -1, 0);
+        DM1_V1_F0128_VIEW_SQUARE_D0C);
     /* F0127's complete F0115 transaction precedes its F0113 field overlay. */
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, &dm1F0128Plan, framebuffer, framebufferWidth,
         framebufferHeight, cells, NULL, NULL,
-        M11_DM1_F0128_EXECUTE_D0C_THINGS, -1, -1, 0);
+        M11_DM1_F0128_EXECUTE_D0C_THINGS, -1);
     (void)m11_dm1_f0128_dispatch_raster_phase(
         state, &dm1F0128Plan, framebuffer, framebufferWidth,
         framebufferHeight, cells, NULL, NULL,
-        M11_DM1_F0128_EXECUTE_D0C_FIELD_AFTER_THINGS, -1, -1, 0);
+        M11_DM1_F0128_EXECUTE_D0C_FIELD_AFTER_THINGS, -1);
 
     /* The Firestaff procedural corridor/trapezoid renderer is not source
      * DRAWVIEW output.  DM1 and CSB already composed their original material

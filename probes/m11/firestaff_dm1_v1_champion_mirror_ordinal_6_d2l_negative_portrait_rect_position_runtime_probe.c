@@ -68,7 +68,7 @@
  *            on the local fixture).
  *   Group E: portrait_rect_position contract — the D1C wall-mirror
  *            frame (M11_GameView_GetD1CWallOrnamentZone) returns
- *            (80, 29, 64, 43) and the portrait cutout parents at
+ *            (88, 29, 48, 43) and the portrait cutout parents at
  *            (96, 35) at the (15,4) EAST pose, and the frame
  *            position is invariant across the (15,4) N/E/S/W pose
  *            lattice.  The D2L rect itself is invariant for the
@@ -214,9 +214,9 @@ enum {
     PORTRAIT_WARM_NEG_THRESHOLD = 30,
     /* D1C wall-mirror frame from DUNVIEW.C G0205 Graphic558 coordSet 5
      * / index 12 (C346 D1C champion-mirror route). */
-    WALLBOX_X = 80,
+    WALLBOX_X = 88,
     WALLBOX_Y = 29,
-    WALLBOX_W = 64,
+    WALLBOX_W = 48,
     WALLBOX_H = 43,
     EXPECTED_ORDINAL_SYRA = 6
 };
@@ -513,17 +513,15 @@ static void check_d1c_is_ordinal_6(M11_GameViewState* state,
  * Source-locked to DUNVIEW.C:3913-3928 (C026 blit) + DUNVIEW.C G0205
  * Graphic558 coordSet 5 / index 12 (C346 D1C wall-mirror frame) +
  * DUNVIEW.C:14464 M604 D2L spec (D2L viewport dst=(0, 19, 78, 74)).
- * The D1C wall-mirror frame MUST be at (80, 29, 64, 43) regardless
+ * The D1C wall-mirror frame MUST be at (88, 29, 48, 43) regardless
  * of pose; the portrait cutout MUST be at (frame.x + 16, frame.y + 6)
  * = (96, 35) per the (+16, +6) parented offset. */
 static void check_rect_position_invariants(M11_GameViewState* state) {
     int ornX = -1, ornY = -1, ornW = -1, ornH = -1;
     int rc;
     const int kPoses[][3] = {
-        {15, 4, 0 /* DIR_NORTH */},
+        /* The other three walls here carry no mirror. */
         {15, 4, 1 /* DIR_EAST  */},
-        {15, 4, 2 /* DIR_SOUTH */},
-        {15, 4, 3 /* DIR_WEST  */}
     };
     int i;
 
@@ -540,16 +538,16 @@ static void check_rect_position_invariants(M11_GameViewState* state) {
         }
         if (ornX == WALLBOX_X && ornY == WALLBOX_Y &&
             ornW == WALLBOX_W && ornH == WALLBOX_H &&
-            ornX + 16 == 96 && ornY + 6 == 35) {
+            ornX + 8 == 96 && ornY + 6 == 35) {
             CHECKF(1,
                    "D1C rect invariant at (15,4) dir=%d: box=(%d,%d,%d,%d) cutout=(%d,%d)",
                    kPoses[i][2],
-                   ornX, ornY, ornW, ornH, ornX + 16, ornY + 6);
+                   ornX, ornY, ornW, ornH, ornX + 8, ornY + 6);
         } else {
             CHECKF(0,
                    "D1C rect invariant at (15,4) dir=%d: box=(%d,%d,%d,%d) cutout=(%d,%d)",
                    kPoses[i][2],
-                   ornX, ornY, ornW, ornH, ornX + 16, ornY + 6);
+                   ornX, ornY, ornW, ornH, ornX + 8, ornY + 6);
         }
     }
 }
