@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In DM1 Modern, texts carved into the wall ahead are readable again, and pressure plates and other floor marks no longer vanish or fade. This works with and without a graphics card.
+
 - DM1 Modern now draws the dungeon in rough carved stone lit by warm torchlight, with deep joints and shadows. Walls follow the original layout, and torches and light spells still control the brightness. Original mode is unchanged. Set `FIRESTAFF_DM1_MODERN_STONE=0` for the previous look.
 
 - In DM1 Modern, stairs and distant door frames are now carved stone, open pits are deep stone shafts, and wooden doors and handrails show real wood grain. All of them keep their original shape and follow the torchlight. This needs a graphics card with OpenGL support.

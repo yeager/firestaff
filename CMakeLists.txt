@@ -84137,6 +84137,11 @@ add_executable(test_dm1_modern_creature_mesh tests/test_dm1_modern_creature_mesh
 target_link_libraries(test_dm1_modern_creature_mesh PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME dm1_modern_creature_mesh COMMAND test_dm1_modern_creature_mesh)
+add_executable(test_dm1_modern_marks tests/test_dm1_modern_marks.c)
+if(NOT MSVC)
+    target_link_libraries(test_dm1_modern_marks PRIVATE m)
+endif()
+add_test(NAME dm1_modern_marks COMMAND test_dm1_modern_marks)
 add_executable(test_dm1_modern_skinning tests/test_dm1_modern_skinning.c)
 target_link_libraries(test_dm1_modern_skinning PRIVATE
     firestaff_dm1_modern_creature_mesh)

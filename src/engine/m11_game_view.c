@@ -16,6 +16,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "dm1_modern_marks.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_scene_default.h"
 #include "dm1_v1_f0361_keyboard_pc34_compat.h"
@@ -2342,6 +2343,8 @@ static int s_m11_dm1_progressive_item_invalid;
  * ornament and the floor happen to use the same palette index. */
 static uint8_t s_m11_dm1_progressive_floor_ornaments[224u * 136u];
 static int s_m11_dm1_progressive_side_ordinal[3][2];
+/* F0107 text on the wall ahead, stored as color + 1. */
+static uint8_t s_m11_dm1_inscription_pixels[224u * 136u];
 
 
 static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y)
@@ -2354,6 +2357,7 @@ static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y
         s_m11_dm1_progressive_overlay_pixels[at]=0u;
         s_m11_dm1_progressive_fixture_pixels[at]=0u;
         s_m11_dm1_progressive_floor_ornaments[at]=0u;
+        s_m11_dm1_inscription_pixels[at]=0u;
         s_m11_dm1_progressive_creature_pixels[at]=0u;
         s_m11_dm1_progressive_item_pixels[at]=0u;
     }
@@ -69681,6 +69685,7 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         s_m11_dm1_progressive_item_invalid=0;
         memset(s_m11_dm1_progressive_floor_ornaments,0,
                sizeof(s_m11_dm1_progressive_floor_ornaments));
+        memset(s_m11_dm1_inscription_pixels,0,sizeof(s_m11_dm1_inscription_pixels));
         memset(s_m11_dm1_progressive_side_ordinal,0,sizeof(s_m11_dm1_progressive_side_ordinal));
         /* ReDMCSB DUNVIEW.C F0098:2962-3000, F0128:8333-8434.
          * Save the oriented G78/G79 pair before walls, marks or sprites.
@@ -73021,6 +73026,14 @@ static void m11_draw_dm1_front_wall_inscription_material(
                                                        fbW, fbH)) {
         return;
     }
+    /* The glyphs, also translated ones, are the change from here on. */
+    static uint8_t wallBefore[224u * 136u];
+    const int trackText = s_m11_dm1_modern_static_ownership.owner == state &&
+        fbW >= M11_VIEWPORT_X + 224 && fbH >= M11_VIEWPORT_Y + 136;
+    if (trackText)
+        for (int y = 0; y < 136; ++y)
+            memcpy(wallBefore + y * 224, framebuffer + (M11_VIEWPORT_Y + y) * fbW +
+                   M11_VIEWPORT_X, 224u);
     presentationText = m11_dm1_inscription_presentation_text(
         state, &material, translationKey, sizeof(translationKey));
     if (presentationText && strcmp(presentationText, material.sourceText) != 0 &&
@@ -73044,6 +73057,12 @@ static void m11_draw_dm1_front_wall_inscription_material(
             break;
         }
     }
+    if (trackText)
+        for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
+            uint8_t pixel = framebuffer[(M11_VIEWPORT_Y + y) * fbW + M11_VIEWPORT_X + x];
+            if (pixel != wallBefore[y * 224 + x])
+                s_m11_dm1_inscription_pixels[y * 224 + x] = (uint8_t)((pixel & 15u) + 1u);
+        }
     /* Publish only after the real M648 source slots were accepted and the
      * completed M10 receipt was consumed. F0107's other side/depth surfaces
      * belong to this same frame and retain their own receipt. */
@@ -110667,6 +110686,27 @@ int M11_GameView_CopyDm1ModernPlanes(
         indices[i]=0x10u|(s_m11_dm1_modern_static_ownership.planes[i]&15u);
     memcpy(marks,s_m11_dm1_progressive_floor_ornaments,224u*136u);
     return 1;
+}
+
+int M11_GameView_CopyDm1ModernMarks(const M11_GameViewState *state,
+    const unsigned char *indexed,int stride,uint8_t *page,size_t capacity)
+{
+    int found=0;
+    if(!state || !indexed || !page || capacity<224u*136u || stride<224 ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state))return 0;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        size_t at=(size_t)y*224u+(size_t)x;
+        unsigned color=indexed[(size_t)y*(size_t)stride+(size_t)x],kind=0;
+        /* A later draw without a record has changed the final color. */
+        if(s_m11_dm1_inscription_pixels[at] &&
+           color==(16u|(s_m11_dm1_inscription_pixels[at]-1u)))kind=DM1_MODERN_MARK_TEXT;
+        else if(s_m11_dm1_progressive_floor_ornaments[at] &&
+                color==s_m11_dm1_progressive_floor_ornaments[at])kind=DM1_MODERN_MARK_FLOOR;
+        page[at]=(uint8_t)(kind?kind|(color&DM1_MODERN_MARK_COLOR):0u);
+        found|=kind!=0u;
+    }
+    return found;
 }
 
 int M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(

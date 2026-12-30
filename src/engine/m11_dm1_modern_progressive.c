@@ -20,6 +20,7 @@
 #include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
+#include "dm1_modern_marks.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_scene_default.h"
 #include "dm1_modern_dynamic_scale.h"
@@ -5190,6 +5191,15 @@ static int progressive_compose(const M11_GameViewState *view,
                          (floorSensor.wallX+x)*SCALE+k;
                 memcpy(rgba+dst*4,viewport+src*4,4);
             }
+        }
+    }
+    {
+        static uint8_t markPage[SOURCE_W*SOURCE_H];
+        if(M11_GameView_CopyDm1ModernMarks(view,indexed+VIEW_Y*320,320,markPage,sizeof(markPage))){
+            /* Marks that already show their original pixels stay as they are. */
+            for(unsigned i=0;i<sizeof(markPage);i++)if(!sourceKind[i])markPage[i]=0;
+            dm1_modern_draw_marks(rgba,OUT_W,0,VIEW_Y*SCALE,SCALE,markPage,palette,NULL);
+            if(hdrOutput)for(unsigned i=0;i<sizeof(markPage);i++)if(markPage[i])sourceKind[i]=0;
         }
     }
     if(drawMask)for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)

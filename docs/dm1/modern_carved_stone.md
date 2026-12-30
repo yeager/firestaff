@@ -77,6 +77,15 @@ The screen-space floor reflections skip the stone. They first remove
 environment light, which the stone never receives, and left black specks
 on side view floors that looked toward the south-east of the map.
 
+## Wall text and floor marks
+
+ReDMCSB `DUNVIEW.C` F0107 writes text on the wall ahead, and F0108 writes
+pressure plates and other marks on the floor. The renderers draw those
+surfaces anew, so `dm1_modern_marks.h` adds the marks to the finished
+picture. The game view records the pixels. A later draw at the same place
+removes them. Text is cut into the wall, and plates take the light of the
+floor. Every Modern renderer uses this step, also translated text.
+
 ## Window size
 
 The source-owned presenter now also draws views without creatures at

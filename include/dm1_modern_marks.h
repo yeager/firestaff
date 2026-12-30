@@ -1,0 +1,88 @@
+#ifndef FIRESTAFF_DM1_MODERN_MARKS_H
+#define FIRESTAFF_DM1_MODERN_MARKS_H
+
+/* Wall inscriptions and floor marks on top of a finished Modern view.
+ *
+ * ReDMCSB DUNVIEW.C F0107 writes readable text on the wall ahead and F0108
+ * writes pressure plates and other floor marks. Both belong to a surface
+ * that the Modern renderers draw anew, so they must be added again. Text
+ * is cut into the surface below it. Marks take the light of the floor. */
+
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define DM1_MODERN_MARK_TEXT 0x80u
+#define DM1_MODERN_MARK_FLOOR 0x40u
+#define DM1_MODERN_MARK_COLOR 0x1fu
+
+static inline float dm1_modern_mark_step(float low,float high,float x)
+{
+    x=(x-low)/(high-low);
+    x=x<0.0f?0.0f:x>1.0f?1.0f:x;
+    return x*x*(3.0f-2.0f*x);
+}
+
+/* The page holds 224 x 136 source pixels. The view starts at originX and
+ * originY of the RGBA canvas and each source pixel covers scale squared.
+ * Optional material IDs cover the view only. They keep meshes in front. */
+static inline void dm1_modern_draw_marks(uint8_t *rgba,int canvasWidth,int originX,int originY,
+    int scale,const uint8_t *page,const uint8_t palette[256][3],const uint16_t *ids)
+{
+    enum { WIDTH=224, HEIGHT=136 };
+    float luma[32],most=1.0f;
+    if(!rgba || !page || !palette || scale<1)return;
+    for(int c=0;c<32;c++){
+        luma[c]=0.2126f*palette[c][0]+0.7152f*palette[c][1]+0.0722f*palette[c][2];
+        if(c>=16 && luma[c]>most)most=luma[c];
+    }
+    for(int sy=0;sy<HEIGHT;sy++)for(int sx=0;sx<WIDTH;sx++){
+        int near=0;
+        for(int j=-1;j<=1 && !near;j++)for(int i=-1;i<=1;i++)
+            if(sx+i>=0 && sx+i<WIDTH && sy+j>=0 && sy+j<HEIGHT &&
+               page[(sy+j)*WIDTH+sx+i]){near=1;break;}
+        if(!near)continue;
+        for(int py=0;py<scale;py++)for(int px=0;px<scale;px++){
+            if(ids){
+                unsigned id=ids[((size_t)sy*scale+py)*WIDTH*scale+sx*scale+px];
+                if(id!=0u && id!=1u)continue;
+            }
+            float x=(px+0.5f)/scale-0.5f,y=(py+0.5f)/scale-0.5f;
+            int left=x<0.0f?-1:0,top=y<0.0f?-1:0;
+            float fx=x-left,fy=y-top,dark=0.0f,light=0.0f,floor=0.0f,color[3]={0};
+            for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+                int ax=sx+left+i,ay=sy+top+j;
+                if(ax<0 || ay<0 || ax>=WIDTH || ay>=HEIGHT)continue;
+                unsigned mark=page[ay*WIDTH+ax],c=mark&DM1_MODERN_MARK_COLOR;
+                float w=(i?fx:1.0f-fx)*(j?fy:1.0f-fy);
+                if(mark&DM1_MODERN_MARK_TEXT){
+                    if(luma[c]>0.5f*most)light+=w;else dark+=w;
+                }else if(mark&DM1_MODERN_MARK_FLOOR){
+                    floor+=w;
+                    for(int k=0;k<3;k++)color[k]+=w*palette[c][k];
+                }
+            }
+            uint8_t *out=rgba+(((size_t)(originY+sy*scale+py))*canvasWidth+originX+sx*scale+px)*4u;
+            if(floor>0.0f){
+                float level=(0.2126f*out[0]+0.7152f*out[1]+0.0722f*out[2])/80.0f;
+                float cover=0.72f*dm1_modern_mark_step(0.25f,0.75f,floor);
+                level=level<0.18f?0.18f:level>1.3f?1.3f:level;
+                for(int k=0;k<3;k++){
+                    float v=out[k]*(1.0f-cover)+cover*level*color[k]/floor;
+                    out[k]=(uint8_t)(v>255.0f?255.0f:v);
+                }
+            }
+            if(dark>0.0f || light>0.0f){
+                float cut=1.0f-0.86f*dm1_modern_mark_step(0.15f,0.75f,dark);
+                float edge=0.55f*dm1_modern_mark_step(0.2f,0.9f,light);
+                for(int k=0;k<3;k++){
+                    float v=out[k]*cut;
+                    v+=edge*(1.6f*v+26.0f-v);
+                    out[k]=(uint8_t)(v>255.0f?255.0f:v);
+                }
+            }
+        }
+    }
+}
+
+#endif

@@ -24,6 +24,7 @@
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
 #include "m11_dm1_modern_progressive.h"
+#include "dm1_modern_marks.h"
 #include "m11_modern_hud_scaler.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_dynamic_scale.h"
@@ -5036,6 +5037,18 @@ ownership_verified:
             if (hdrOutput) hdrOwnership[at] = 0;
             for (int y = 0; y < S; ++y) for (int x = 0; x < S; ++x)
                 memcpy(composed + ((sy * S + Y + y) * OUT_W + sx * S + X + x) * 4, p, 4);
+        }
+    }
+    {
+        static uint8_t marks[224 * 136];
+        uint8_t palette[256][3];
+        if (M11_GameView_CopyDm1ModernMarks(view, indexed + 33 * M11_FB_WIDTH,
+                M11_FB_WIDTH, marks, sizeof(marks)) &&
+            M11_Render_CopyIndexedPaletteRgb8(palette)) {
+            dm1_modern_draw_marks(composed, OUT_W, X, Y, S, marks, palette,
+                                  frame.materialId);
+            if (hdrOutput)
+                for (int i = 0; i < 224 * 136; ++i) if (marks[i]) hdrOwnership[i] = 0;
         }
     }
     /* Keep surviving F0108 writers at their exact palette values. */

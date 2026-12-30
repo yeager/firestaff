@@ -3925,6 +3925,12 @@ int M11_GameView_CopyDm1ModernProgressiveDoorSurround(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* PC34 graphic number of each visible stair, pit or door frame pixel in the
  * 224x136 viewport, or zero. A door button rectangle reads 255. */
+/* Final F0107 text and F0108 floor mark pixels of the current view, coded
+ * for dm1_modern_marks.h. Indexed points at the first viewport pixel.
+ * Returns zero when there are none. */
+int M11_GameView_CopyDm1ModernMarks(const M11_GameViewState *state,
+    const unsigned char *indexed,int stride,uint8_t *page,size_t capacity);
+
 int M11_GameView_CopyDm1ModernProgressiveFixtures(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* The same frame tags for a quarter-closed G248 grate over an
