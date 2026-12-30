@@ -105,7 +105,7 @@ static void progressive_vexirk_palette(const M11_GameViewState *view,
     (void)dm1_modern_bind_vexirk_palette(p, rgb6, remap);
 }
 
-enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
+enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,LATERAL_MARGIN=12,
        LATERAL_VIEW_CENTER=308 };
 
 /* DUNVIEW.C G0219:1632–1635,1637,1641,1649. Each checked D1
@@ -1280,6 +1280,19 @@ static int lateral_queue_at(const M11_GameViewState *view,
         hash=lateral_fill_hash(hash,scene,&fill);
         hash=lateral_hash(hash,&ceiling,sizeof(ceiling));
     }
+    /* Skip the columns that the original canvas or the display edge hides.
+     * The margin serves bloom, contact shadows and linear filtering. */
+    int outer=0;
+    if(drawable){
+        Dm1LateralLayout layout;
+        int wide=M11_Render_GetDisplayAspectMode()==M11_DISPLAY_ASPECT_21_9?21:32;
+        if(dm1_modern_lateral_layout_ratio(drawable->dw,drawable->dh,drawable->x,drawable->y,
+               drawable->w,drawable->h,LATERAL_W,LATERAL_H,LATERAL_CENTER_X,
+               LATERAL_CENTER_X+320,wide,9,&layout))
+            outer=(int)layout.source[0].x-LATERAL_MARGIN;
+        if(outer<0)outer=0;
+    }
+    hash=lateral_hash(hash,&outer,sizeof(outer));
     int linearOutput=M11_Render_Dm1HDRAvailable();
     int adaptive=!linearOutput && scale>DM1_LATERAL_CPU_MAX_SCALE && gpuRequested &&
         dm1_modern_source_feature_requested(view->presentationMode,
@@ -1333,6 +1346,8 @@ static int lateral_queue_at(const M11_GameViewState *view,
             workspace.sourceCeilingBounce=ceiling;
             /* The central owner page gives G79 pixels material 7. */
             if(scene->sourceCeilingLight)workspace.ceilingMaterialId=7;
+            workspace.lateralOuter=(uint16_t)outer;
+            workspace.lateralInner=LATERAL_CENTER_X+LATERAL_MARGIN;
         }
         if(scene->carvedStone)lateral_stone_open(&side,&workspace);
         int placedCount=0;
@@ -4692,7 +4707,10 @@ static int progressive_compose(const M11_GameViewState *view,
     uint64_t *itemMask,int *panelBound,int live)
 {
     if(scale!=4 && scale!=6 && scale!=8 && scale!=10 && scale!=12)return 0;
-    if(sceneScale!=scale && (sceneScale<6 || sceneScale>scale || sceneScale%2 ||
+    /* FSR 1 may start from a smaller scene than nearest expansion. */
+    const int fsr=live && sceneScale<scale &&
+        M11_Render_GetScaleFilter()==M11_SCALE_FILTER_FSR && dm1_modern_backend_can_upscale();
+    if(sceneScale!=scale && (sceneScale<(fsr?4:6) || sceneScale>scale || sceneScale%2 ||
        !dm1_modern_backend_can_render_present_only()))return 0;
     if(!view || !indexed || !rgba || !view->world.dungeon ||
        !view->world.dungeon->loaded ||
@@ -5384,6 +5402,19 @@ static int progressive_compose(const M11_GameViewState *view,
                 sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);
         }
     }
+    /* Upscale scene pixels only. The HUD, native sprites, door panels and
+     * the HDR plane keep their own samples. */
+    const uint8_t *full=NULL;
+    if(fsr && gpuPresented && !fx.hdrOutput){
+        static uint8_t *upscaled;
+        static size_t upscaledCapacity;
+        uint8_t *next=progressive_reserve(upscaled,&upscaledCapacity,pixels,4u);
+        if(next){
+            upscaled=next;
+            if(dm1_modern_backend_upscale(viewport,SOURCE_W*sceneScale,SOURCE_H*sceneScale,
+                   sourceKind,SOURCE_W,SOURCE_H,upscaled,W,H))full=upscaled;
+        }
+    }
     /* Sample the nearest scene pixel at each output pixel center. Because
      * both scales are integral, no tap ever crosses a PC34 owner boundary.
      * Keep the original contiguous copies when running at full resolution. */
@@ -5392,20 +5423,22 @@ static int progressive_compose(const M11_GameViewState *view,
     int lastRow=-1;
     /* At 2:1, each scene sample covers exactly two canvas columns.
      * Door fallback samples the expanded row at individual canvas pixels. */
-    const int doubleScene=!doorPresented && scale==2*sceneScale;
-    if(sceneScale!=scale && !doubleScene)for(int x=0;x<W;x++)
+    const int doubleScene=!full && !doorPresented && scale==2*sceneScale;
+    if(!full && sceneScale!=scale && !doubleScene)for(int x=0;x<W;x++)
         sourceX[x]=(uint16_t)(((2*x+1)*sceneScale)/(2*SCALE));
     for(int y=0;y<H;y++){
         uint8_t *dst=rgba+(size_t)(y+VIEW_Y*SCALE)*OUT_W*4u;
         /* Adaptive scaling often repeats the complete output row. Ownership
          * and EPX are constant within these rows. Door overlays can vary at
          * canvas resolution, so keep their per-pixel composition unchanged. */
-        if(!doorPresented && dm1_modern_dynamic_scale_reuses_row(y,SCALE,sceneScale)){
+        if(!full && !doorPresented && dm1_modern_dynamic_scale_reuses_row(y,SCALE,sceneScale)){
             memcpy(dst,dst-(size_t)OUT_W*4u,(size_t)W*4u);
             continue;
         }
         const uint8_t *sceneRow;
-        if(doubleScene){
+        if(full){
+            sceneRow=full+(size_t)y*W*4u;
+        }else if(doubleScene){
             sceneRow=viewport+(size_t)(y/2)*SOURCE_W*sceneScale*4u;
         }else if(sceneScale!=scale){
             int sy=((2*y+1)*sceneScale)/(2*SCALE);

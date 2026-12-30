@@ -38,6 +38,10 @@
 
 - The Ambient Sound setting now plays your own looping WAV files in every presentation except Original. Put `underground.wav`, `combat.wav` (DM1 only) or `quiet.wav` (while resting in DM1, CSB or DM2) in `~/.firestaff/ambient`. It is off by default, and Firestaff includes no ambient audio.
 
+- Scaling Filter has a new choice, FSR 1, for faster DM1 Modern at high resolutions. The dungeon view may then be drawn smaller when the graphics card falls behind, and is enlarged with sharp, smooth edges. The HUD is unaffected. Other games and modes treat it as Linear.
+
+- DM1 Modern draws the 21:9 and 32:9 side views with much less work, and no longer stops to redraw them at full detail when that would freeze the picture.
+
 - UI SCALE 150 and 200 now also enlarge Firestaff's own in-game text, such as the F10 panel, timer and return dialogs, notices, FPS counter and achievement messages. Original mode and the original games' own text are unchanged.
 
 - In CSB Modern, the Red Dragon’s tongue appears darker inside its open mouth, making it easier to distinguish from the fangs.

@@ -113,6 +113,13 @@ int dm1_modern_gl_present_scene_rgba8(Dm1ModernGl *backend,
                                        const Dm1ModernCamera *camera,
                                        uint8_t *rgba8,int strideBytes,
                                        float exposure,float contactAoStrength);
+/* FSR 1 for a finished sRGB image with the top row first. mask holds
+ * maskWidth x maskHeight bytes: only samples where it equals 1 belong to
+ * the scene. Others stay nearest and never bleed into the result. The
+ * output is tightly packed RGBA. */
+int dm1_modern_gl_fsr(Dm1ModernGl *backend,const uint8_t *rgba,int width,int height,
+                      const uint8_t *mask,int maskWidth,int maskHeight,
+                      uint8_t *output,int outputWidth,int outputHeight);
 void dm1_modern_gl_destroy(Dm1ModernGl *backend);
 
 #ifdef __cplusplus

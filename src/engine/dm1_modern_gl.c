@@ -99,6 +99,7 @@ typedef struct GlApi {
  GlDisableProc *Disable;
  GlDepthFuncProc *DepthFunc;
  GlDrawArraysProc *DrawArrays;
+ GlViewportProc *Scissor;
 } GlApi;
 
 typedef struct GlVertex {
@@ -165,6 +166,11 @@ typedef struct GlState {
  float contactTanHalf,contactJitterX,contactJitterY;
  float motionJitterX,motionJitterY;
  int motionBlurQuality;
+ /* Side views: only [bandOuter,bandInner) and its mirror are visible. */
+ int bandOuter,bandInner;
+ /* Optional FSR 1 presentation, see dm1_modern_fsr_gl.inc. */
+ GLuint fsrProgram[2],fsrSource,fsrMask,fsrTarget[2],fsrFbo[2];
+ int fsrSourceW,fsrSourceH,fsrW,fsrH,fsrFailed;
 } GlState;
 
 static void upload_source_texture(GlApi *g,SourceTextureCache *cache,
@@ -223,6 +229,7 @@ LOAD(DrawBuffers,"glDrawBuffers");
  LOAD(PixelStorei,"glPixelStorei");
  LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
  LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");
+ LOAD(Scissor,"glScissor");
 #undef LOAD
  return 1;
 }
@@ -1528,6 +1535,8 @@ static void make_mesh_detail(uint8_t *tile,int side){
   memcpy(tile+((size_t)y*side+x)*4,rgba+((y%SIZE)*SIZE+x%SIZE)*4,4);
 }
 
+static void fsr_release(GlState *s);
+
 void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  GlState *state;
  if(!backend||!backend->state)return;
@@ -1594,6 +1603,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->temporalProgram)state->gl.DeleteProgram(state->temporalProgram);
  if(state->reflectionProgram)state->gl.DeleteProgram(state->reflectionProgram);
  if(state->reflectionCompositeProgram)state->gl.DeleteProgram(state->reflectionCompositeProgram);
+ fsr_release(state);
  free(state);backend->state=NULL;
 }
 
@@ -3136,6 +3146,49 @@ static void render_mesh_shadows(GlState *s,const VertexList *list,
  uniform_integer(g,s->program,"meshShadows",active);
 }
 
+/* The original canvas covers the middle of a side view, and narrower
+ * displays crop its outer edges. Set the depth of those columns. */
+static void hidden_columns_depth(GlState *s,float depth){
+ GlApi *g=&s->gl;
+ if(!s->bandInner)return;
+ g->Enable(GL_SCISSOR_TEST);
+ if(s->bandOuter){
+  g->Scissor(0,0,s->bandOuter,s->height);g->ClearBufferfv(GL_DEPTH,0,&depth);
+  g->Scissor(s->width-s->bandOuter,0,s->bandOuter,s->height);
+  g->ClearBufferfv(GL_DEPTH,0,&depth);
+ }
+ g->Scissor(s->bandInner,0,s->width-2*s->bandInner,s->height);
+ g->ClearBufferfv(GL_DEPTH,0,&depth);
+ g->Disable(GL_SCISSOR_TEST);
+}
+
+/* A full-screen pass over the visible columns. Neighbour samples may read
+ * a hidden column, so give those defined contents first. */
+static void draw_screen(GlState *s,int divisor){
+ GlApi *g=&s->gl;
+ if(!s->bandInner){g->DrawArrays(GL_TRIANGLES,0,3);return;}
+ const float black[4]={0,0,0,0};
+ int left=s->bandOuter/divisor,width=(s->bandInner-s->bandOuter+divisor-1)/divisor;
+ int height=(s->height+divisor-1)/divisor,full=(s->width+divisor-1)/divisor;
+ g->ClearBufferfv(GL_COLOR,0,black);
+ g->Enable(GL_SCISSOR_TEST);
+ g->Scissor(left,0,width,height);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->Scissor(full-left-width,0,width,height);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->Disable(GL_SCISSOR_TEST);
+}
+
+/* Read the visible columns into a full-width image. */
+static void read_screen(GlState *s,GLenum type,int pixelBytes,void *pixels){
+ GlApi *g=&s->gl;
+ if(!s->bandInner){g->ReadPixels(0,0,s->width,s->height,GL_RGBA,type,pixels);return;}
+ int width=s->bandInner-s->bandOuter,right=s->width-s->bandInner;
+ uint8_t *bytes=(uint8_t *)pixels;
+ g->PixelStorei(GL_PACK_ROW_LENGTH,s->width);
+ g->ReadPixels(s->bandOuter,0,width,s->height,GL_RGBA,type,bytes+(size_t)s->bandOuter*pixelBytes);
+ g->ReadPixels(right,0,width,s->height,GL_RGBA,type,bytes+(size_t)right*pixelBytes);
+ g->PixelStorei(GL_PACK_ROW_LENGTH,0);
+}
+
 static void draw_geometry(GlState *state,const VertexList *list,int factor){
  GlApi *g=&state->gl;
  if(list->flask.w){
@@ -3415,6 +3468,12 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  clearGeometry[3]=0.0f;
  g->ClearBufferfv(GL_COLOR,3,clearGeometry);
  g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
+ state->bandOuter=state->bandInner=0;
+ if(scene->lateralWorld && scene->lateralInner>scene->lateralOuter &&
+    state->height%200==0 && state->width==712*(state->height/200) && scene->lateralInner<356){
+  state->bandOuter=scene->lateralOuter*(state->height/200);
+  state->bandInner=scene->lateralInner*(state->height/200);
+ }
  g->Enable(GL_DEPTH_TEST);g->DepthFunc(GL_LESS);g->Disable(GL_CULL_FACE);
  state->program=state->plainProgram;
  if(stone_maps_active(state,scene)){
@@ -3591,7 +3650,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  if(state->supersample)stone_view(state,camera,1);
  uniform_integer(g,state->program,"samplePass",state->supersample);
+ hidden_columns_depth(state,0.0f);
  draw_geometry(state,&list,1);
+ hidden_columns_depth(state,1.0f);
  result=!readback||!readback->materialId||readback_frame(state,readback);
  if(result&&readback&&readback->hdrRgb)
   result=dm1_modern_contact_shadows(scene,camera,readback);
@@ -3655,7 +3716,7 @@ int dm1_modern_gl_present_dof_dual(Dm1ModernGl *backend,uint8_t *rgba8,
  s=(GlState *)backend->state;g=&s->gl;
  if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
  if(!s->rendered||strideBytes<s->width*4)return 0;
- raw=(uint8_t *)malloc((size_t)s->width*s->height*4);
+ raw=(uint8_t *)(s->bandInner?calloc((size_t)s->width*s->height,4):malloc((size_t)s->width*s->height*4));
  if(!raw)return 0;
  g->BindFramebuffer(GL_FRAMEBUFFER,s->presentFbo);
  int dual=output&&output->pixels&&output->width==s->width&&output->height==s->height&&
@@ -3722,13 +3783,13 @@ int dm1_modern_gl_present_dof_dual(Dm1ModernGl *backend,uint8_t *rgba8,
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->material);
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
  g->BindVertexArray(s->vao);
- g->DrawArrays(GL_TRIANGLES,0,3);
+ draw_screen(s,1);
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
  g->PixelStorei(GL_PACK_ALIGNMENT,1);
- g->ReadPixels(0,0,s->width,s->height,GL_RGBA,GL_UNSIGNED_BYTE,raw);
+ read_screen(s,GL_UNSIGNED_BYTE,4,raw);
  if(dual){
   g->ReadBuffer(GL_COLOR_ATTACHMENT1);
-  g->ReadPixels(0,0,s->width,s->height,GL_RGBA,GL_HALF_FLOAT,output->pixels);
+  read_screen(s,GL_HALF_FLOAT,8,output->pixels);
   g->ReadBuffer(GL_COLOR_ATTACHMENT0);
   g->DrawBuffers(1,buffers);
   g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,0,0);
@@ -4025,6 +4086,8 @@ static int reflection_target(GlState *s,int width,int height,GLuint *texture,GLu
  g->BindFramebuffer(GL_FRAMEBUFFER,0);return 1;
 }
 
+#include "dm1_modern_fsr_gl.inc"
+
 /* Screen-space hits are optional. Missing geometry, unsupported targets and
  * off-screen rays leave the original environment-lit HDR target intact. */
 int dm1_modern_gl_apply_reflections_hdr(Dm1ModernGl *backend,
@@ -4074,7 +4137,7 @@ int dm1_modern_gl_apply_reflections_hdr(Dm1ModernGl *backend,
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->material);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->environment);
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->brdfLut);
- g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->BindVertexArray(s->vao);draw_screen(s,2);
  g->BindFramebuffer(GL_FRAMEBUFFER,s->reflectionFbo);
  g->Viewport(0,0,s->width,s->height);g->UseProgram(s->reflectionCompositeProgram);
  uniform_integer(g,s->reflectionCompositeProgram,"hdrMap",0);
@@ -4084,7 +4147,7 @@ int dm1_modern_gl_apply_reflections_hdr(Dm1ModernGl *backend,
  uniform_integer(g,s->reflectionCompositeProgram,"traceMap",4);
  uniform_integer(g,s->reflectionCompositeProgram,"floorMaterial",scene->floorMaterialId);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->reflectionTrace);
- g->DrawArrays(GL_TRIANGLES,0,3);g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ draw_screen(s,1);g->BindFramebuffer(GL_FRAMEBUFFER,0);
  s->reflectionApplied=1;return 1;
 }
 
@@ -4128,7 +4191,7 @@ int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->material);
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
- g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->BindVertexArray(s->vao);draw_screen(s,1);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  s->contactCount=0;s->contactApplied=1;return 1;
 }

@@ -200,6 +200,10 @@ typedef struct Dm1ModernScene {
     /* Side-band target that also draws every modelled Thing in view, not
      * only the individually reviewed placements. Set by the 32:9 presenter. */
     uint8_t lateralWorld;
+    /* Visible source columns of a 712-column side view: the renderer may
+     * skip everything outside [lateralOuter,lateralInner) and its mirror
+     * image. Zero draws every column. */
+    uint16_t lateralOuter,lateralInner;
     /* The game's own Modern view asks the GPU for carved stone and a party
      * torch. The CPU reference and direct callers ignore it. */
     uint8_t carvedStone;

@@ -259,8 +259,9 @@ Review kinetic scaling for other materials and CSB.
 
 Add wall and floor ornaments, wall fittings, teleporter fields and
 projectiles to the 21:9 and 32:9 side views, and draw partly open doors
-at their real height. Give both floors the same stone pattern. Measure frame times on a physical 4K and 32:9
-display. Add an optional FSR 1 pass only if those times are too high.
+at their real height. Give both floors the same stone pattern. Measure frame times with
+FSR 1 on idle hardware and on a discrete graphics card, and reduce the cost of
+the carved stone shader at 4K. Consider FSR 1 for the side views and CSB Modern.
 
 ## Modern 32:9 side creatures
 

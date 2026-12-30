@@ -13,6 +13,8 @@ typedef struct Dm1ModernGlAdapter {
     int unavailable;
     /* Physical drawable dimensions. Zero keeps the base quality policy. */
     int drawableWidth,drawableHeight;
+    /* The image is upscaled afterwards, so do not supersample it. */
+    int upscaled;
 } Dm1ModernGlAdapter;
 
 /* Requires SDL video on the calling thread. Lazily owns a hidden GL context.
@@ -33,6 +35,10 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
                                   uint8_t *rgba8,int strideBytes,float exposure,
                                   const Dm1ModernPostFx *post,
                                   float historyWeight,int cameraCut);
+/* Upscale the image that adapter_present returned. */
+int dm1_modern_gl_adapter_upscale(void *adapter,const uint8_t *rgba,int width,int height,
+    const uint8_t *mask,int maskWidth,int maskHeight,
+    uint8_t *output,int outputWidth,int outputHeight);
 /* Render a world-only lateral image with an independent adapter/context.
  * Returns zero on failure so the caller can use the CPU reference. */
 int dm1_modern_gl_adapter_lateral_hdr(void *adapter,const Dm1ModernScene *scene,

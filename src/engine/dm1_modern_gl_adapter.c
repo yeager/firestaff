@@ -128,7 +128,7 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
      * Keep ownership, temporal buffers and readback at viewport resolution. */
     if((state->width==448&&state->height==272)||
        (state->width==896&&state->height==544)){
-        int large=adapter->drawableWidth>=1920&&adapter->drawableHeight>=1200;
+        int large=!adapter->upscaled&&adapter->drawableWidth>=1920&&adapter->drawableHeight>=1200;
         int samples=SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_SSAA",
                                       state->width==448||large)?2:1;
         if(samples!=state->requestedSamples){
@@ -209,6 +209,22 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  if(ok&&post->materialRegion)
   (void)dm1_modern_gl_read_material_region(&state->backend,post->materialRegion);
 finish:
+ restore_context(previous);
+ return ok;
+}
+
+int dm1_modern_gl_adapter_upscale(void *user,const uint8_t *rgba,int width,int height,
+    const uint8_t *mask,int maskWidth,int maskHeight,
+    uint8_t *output,int outputWidth,int outputHeight){
+ Dm1ModernGlAdapter *adapter=(Dm1ModernGlAdapter *)user;
+ AdapterState *state;
+ int ok;
+ if(!adapter||!adapter->state||adapter->unavailable)return 0;
+ state=(AdapterState *)adapter->state;
+ PreviousContext previous=previous_context();
+ ok=SDL_GL_MakeCurrent(state->window,state->context)&&
+    dm1_modern_gl_fsr(&state->backend,rgba,width,height,mask,maskWidth,maskHeight,
+                      output,outputWidth,outputHeight);
  restore_context(previous);
  return ok;
 }

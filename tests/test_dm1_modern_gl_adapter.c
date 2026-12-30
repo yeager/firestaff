@@ -210,6 +210,39 @@ int main(void){
         if(error/(N*3)>2.0||SDL_GL_GetCurrentContext()!=original||
            SDL_GL_GetCurrentWindow()!=window)return 8;
     }
+    /* FSR 1: flat areas stay exact, sharpening overshoots an edge only a
+     * little and pixels outside the mask neither change nor bleed. */
+    {
+        enum { MW=16,MH=8,IN=4,OUT=8,SW=MW*IN,SH=MH*IN,DW=MW*OUT,DH=MH*OUT };
+        static uint8_t in[SW*SH*4],out[DW*DH*4],mask[MW*MH];
+        int soft=0,low=255,high=0;
+        for(int y=0;y<MH;y++)for(int x=0;x<MW;x++)mask[y*MW+x]=x<12?1:2;
+        for(int y=0;y<SH;y++)for(int x=0;x<SW;x++){
+            uint8_t value=x>=12*IN?255:x+y/2>=24?200:40;
+            uint8_t pixel[4]={value,value,x>=12*IN?0:value,255};
+            memcpy(in+(y*SW+x)*4,pixel,4);
+        }
+        if(!dm1_modern_gl_adapter_upscale(&adapter,in,SW,SH,mask,MW,MH,out,DW,DH))return 130;
+        for(int y=0;y<DH;y++)for(int x=0;x<DW;x++){
+            const uint8_t *p=out+(y*DW+x)*4;
+            int column=x/2+(y/2)/2;
+            if(p[3]!=255)return 131;
+            if(x>=12*OUT){if(p[0]!=255||p[1]!=255||p[2]!=0)return 132;continue;}
+            if(p[0]!=p[1]||p[1]!=p[2])return 133;
+            if(p[0]<low)low=p[0];
+            if(p[0]>high)high=p[0];
+            if(column<20&&abs(p[0]-40)>1)return 134;
+            if(column>28&&abs(p[0]-200)>1)return 135;
+            soft+=p[0]>45&&p[0]<195;
+        }
+        /* The slanted edge is smoothed instead of copied in blocks. */
+        if(soft<DH/2)return 136;
+        if(dm1_modern_gl_adapter_upscale(&adapter,in,SW,SH,mask,MW,MH,out,SW-1,DH) ||
+           dm1_modern_gl_adapter_upscale(&adapter,in,SW,SH,mask,MW+1,MH,out,DW,DH) ||
+           SDL_GL_GetCurrentContext()!=original)return 137;
+        printf("FSR 1: %d softened edge pixels, range %d to %d\n",soft,low,high);
+        if(low<10||high>240)return 138;
+    }
     /* The viewport-only API cannot alter caller-owned HUD pixels. */
     {
         enum { OUT_W=W+32,OUT_H=H+32,OUT_N=OUT_W*OUT_H*4 };

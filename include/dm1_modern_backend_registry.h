@@ -51,6 +51,15 @@ int dm1_modern_backend_present(const Dm1ModernScene *scene,
                                 uint8_t *rgba8,int strideBytes,
                                 float exposure,const Dm1ModernPostFx *post,
                                 float historyWeight,int cameraCut);
+/* Optional spatial upscaler for the image that present returned. */
+typedef int (*Dm1ModernBackendUpscale)(void *user,const uint8_t *rgba,int width,int height,
+    const uint8_t *mask,int maskWidth,int maskHeight,
+    uint8_t *output,int outputWidth,int outputHeight);
+void dm1_modern_backend_register_upscale(Dm1ModernBackendUpscale callback,void *user);
+int dm1_modern_backend_can_upscale(void);
+int dm1_modern_backend_upscale(const uint8_t *rgba,int width,int height,
+    const uint8_t *mask,int maskWidth,int maskHeight,
+    uint8_t *output,int outputWidth,int outputHeight);
 int dm1_modern_backend_render(const Dm1ModernScene *scene,
                               const Dm1ModernCamera *camera,
                               uint64_t materialRevision,

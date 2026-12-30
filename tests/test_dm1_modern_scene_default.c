@@ -70,7 +70,15 @@ static int lateral_scale_check(void)
     /* Keep a full-size cache hit until the next real change. */
     if(state.moving!=4 || dm1_modern_lateral_begin(&state,11,100,50)!=11 ||
        dm1_modern_lateral_begin(&state,11,101,100)!=4)return 0;
+    /* A redraw that would freeze the game at rest is not worth it. */
     dm1_modern_lateral_record(&state,50);
+    for(int i=1;i<=20;i++)
+        if(dm1_modern_lateral_begin(&state,11,101,100+i*80)!=4)return 0;
+    if(dm1_modern_lateral_begin(&state,11,102,2000)!=4)return 0;
+    dm1_modern_lateral_record(&state,20); /* 80 ms at 8x, 45 ms at 6x */
+    for(int i=1;i<=20;i++)(void)dm1_modern_lateral_begin(&state,11,102,2000+i*80);
+    if(state.displayed!=6 || dm1_modern_lateral_begin(&state,11,101,100)!=4)return 0;
+    dm1_modern_lateral_record(&state,7);
     for(int i=1;i<=8;i++)
         if(dm1_modern_lateral_begin(&state,11,101,100+i*80)!=4)return 0;
     if(dm1_modern_lateral_begin(&state,11,101,750)!=11)return 0;
@@ -129,6 +137,14 @@ static int dynamic_scale_check(void)
     if(state.scene!=10)return 0;
     dm1_modern_dynamic_scale_record(&state,5.0);
     if(state.scene!=12)return 0;
+    /* FSR 1 may go down to 4x, and switching it starts over. */
+    if(dm1_modern_dynamic_scale_begin_at(&state,12,4)!=12)return 0;
+    for(int i=0;i<4*14+60;i++)dm1_modern_dynamic_scale_record(&state,50.0);
+    if(state.scene!=4 || dm1_modern_dynamic_scale_begin_at(&state,12,4)!=4 ||
+       dm1_modern_dynamic_scale_begin(&state,12)!=12)return 0;
+    if(dm1_modern_dynamic_scale_begin_at(&state,6,4)!=6)return 0;
+    for(int i=0;i<14;i++)dm1_modern_dynamic_scale_record(&state,50.0);
+    if(state.scene!=4)return 0;
     if(dm1_modern_dynamic_scale_begin(&state,8)!=8)return 0;
     for(int i=0;i<120;i++)dm1_modern_dynamic_scale_record(&state,5.0);
     if(state.scene!=8)return 0;

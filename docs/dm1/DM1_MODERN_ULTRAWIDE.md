@@ -583,7 +583,9 @@ Additional original-media controls start at four positions.
 The independent OpenGL adapter requests the smallest integer multiple of
 712 × 200 that covers the drawable height, up to 11×. It does not share
 the central viewport's temporal history. The middle of this side texture
-is never displayed.
+is never displayed. On the GPU, the renderer skips those columns and the ones
+beyond the display edge, apart from a margin of twelve source columns for bloom, contact
+shadows and filtering. At 21:9 that leaves roughly a quarter of the target.
 
 | Drawable | Center rectangle | Side target | Scale |
 | --- | --- | --- | --- |
@@ -618,15 +620,18 @@ less than 12 ms for the next size. Each reduced view must pass the source
 visibility check at both sizes with the same side meshes.
 
 An unchanged view keeps its cached image. After at least six repeats and
-650 ms without a change, the renderer refines a reduced image once to the
-highest working scale. Movement resumes at the previous moving scale.
+650 ms without a change, the renderer refines a reduced image once. It
+takes the highest working scale that it expects to redraw within 60 ms,
+judged by the latest redraw and the pixel count, and keeps the reduced
+image if there is none. Movement resumes at the previous moving scale.
 Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to disable adaptive scaling
 for both the side views and central scene. Allocation fallbacks still apply.
 
 In a controlled camera sweep on PC34 map 0 at 7680 × 2160, two 11× side
 draws measured 139 and 138 ms on the test host. Once the target settled
 at 4×, three draws measured 20, 19 and 17 ms. After a 675 ms pause the
-single 11× refinement took **267 ms**, which can cause a visible hitch.
+single 11× refinement took **267 ms**, a visible hitch. This predates the
+60 ms limit and the skipped columns.
 With adaptation disabled the same sweep stayed at 11×. These timings
 cover the side adapter including GPU readback, excluding the central
 scene and SDL upload. They do not predict frame rates on other hardware.

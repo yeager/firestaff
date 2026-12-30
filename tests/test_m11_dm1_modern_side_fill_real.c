@@ -3,7 +3,7 @@
  * original canvas between them untouched.
  *
  * Optional: FIRESTAFF_SIDE_FILL_STRIDE=1 visits every corridor square,
- * FIRESTAFF_SIDE_FILL_DUMP=<dir> writes PNG images and
+ * FIRESTAFF_SIDE_FILL_DUMP=<dir> writes images and
  * FIRESTAFF_SIDE_FILL_TIMING=1 prints frame times instead. */
 #include "main_loop_m11.h"
 #include "m11_dm1_modern_progressive.h"
@@ -30,6 +30,7 @@ static int render_central(void *user,const Dm1ModernScene *scene,const Dm1Modern
     Dm1ModernGlAdapter *adapter=(Dm1ModernGlAdapter *)user;
     int ww,wh;
     M11_Render_GetWindowAndDrawableSize(&ww,&wh,&adapter->drawableWidth,&adapter->drawableHeight);
+    adapter->upscaled=M11_Render_GetScaleFilter()==M11_SCALE_FILTER_FSR;
     return dm1_modern_gl_adapter_render(adapter,scene,camera,revision,frame);
 }
 static int present_central(void *user,const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
@@ -44,6 +45,7 @@ static void backend(int enable)
     dm1_modern_backend_register_materials(enable?render_central:NULL,&central);
     dm1_modern_backend_register_present_only(enable?render_central:NULL,&central);
     dm1_modern_backend_register_present(enable?present_central:NULL,&central);
+    dm1_modern_backend_register_upscale(enable?dm1_modern_gl_adapter_upscale:NULL,&central);
     dm1_modern_backend_register_lateral(enable?dm1_modern_gl_adapter_lateral_hdr:NULL,&side);
     if(!enable){
         dm1_modern_gl_adapter_destroy(&central);
@@ -109,7 +111,8 @@ static int open_window(int w,int h,int aspect)
 }
 
 /* The player's defaults: temporal filter on, scene scale adapting to the
- * frame time. "full" holds the largest scale. A size in the variable, such
+ * frame time. "full" holds the largest scale and "fsr" adapts with the FSR 1
+ * scaling filter. A size in the variable, such
  * as FIRESTAFF_SIDE_FILL_TIMING=3840x2160, limits the run to that size. */
 static int timing(const char *only)
 {
@@ -120,12 +123,14 @@ static int timing(const char *only)
     const char *framesText=getenv("FIRESTAFF_SIDE_FILL_FRAMES");
     int frames=framesText?atoi(framesText):40;
     if(frames<1)frames=1;
-    for(unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);i++)for(int adaptive=0;adaptive<2;adaptive++){
+    for(unsigned i=0;i<sizeof(sizes)/sizeof(sizes[0]);i++)for(int adaptive=0;adaptive<3;adaptive++){
         char name[32];
         snprintf(name,sizeof(name),"%dx%d",sizes[i][0],sizes[i][1]);
         if(strcmp(only,"1") && strcmp(only,name))continue;
         if(!open_window(sizes[i][0],sizes[i][1],sizes[i][2]))return 0;
         SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE",adaptive?"1":"0",1);
+        if(M11_Render_SetScaleFilter(adaptive==2?M11_SCALE_FILTER_FSR:M11_SCALE_FILTER_NEAREST)!=
+           M11_RENDER_OK)return 0;
         backend(1);
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(!i || strcmp(only,"1"))printf("video driver %s\n",SDL_GetCurrentVideoDriver());
@@ -148,8 +153,17 @@ static int timing(const char *only)
             if(ms>worst)worst=ms;
         }
         printf("timing %s %s mean %.1f ms worst %.1f ms over %d frames\n",name,
-               adaptive?"adaptive":"full",total/count,worst,count);
+               adaptive==2?"fsr":adaptive?"adaptive":"full",total/count,worst,count);
         fflush(stdout);
+        const char *dump=getenv("FIRESTAFF_SIDE_FILL_DUMP");
+        SDL_Surface *last=dump?SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL):NULL;
+        if(last){
+            char path[512];
+            snprintf(path,sizeof(path),"%s/%s-%s.bmp",dump,name,
+                     adaptive==2?"fsr":adaptive?"adaptive":"full");
+            (void)SDL_SaveBMP(last,path);
+            SDL_DestroySurface(last);
+        }
         backend(0);
     }
     return 1;

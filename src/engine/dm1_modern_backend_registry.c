@@ -87,3 +87,21 @@ int dm1_modern_backend_render_present_only(const Dm1ModernScene *scene,
     return registeredPresentOnly&&scene&&camera&&width>0&&height>0?
         registeredPresentOnly(registeredPresentOnlyUser,scene,camera,revision,&frame):0;
 }
+
+static Dm1ModernBackendUpscale registeredUpscale;
+static void *registeredUpscaleUser;
+
+void dm1_modern_backend_register_upscale(Dm1ModernBackendUpscale callback,void *user){
+    registeredUpscale=callback;
+    registeredUpscaleUser=callback?user:0;
+}
+
+int dm1_modern_backend_can_upscale(void){return registeredUpscale!=0;}
+
+int dm1_modern_backend_upscale(const uint8_t *rgba,int width,int height,
+    const uint8_t *mask,int maskWidth,int maskHeight,
+    uint8_t *output,int outputWidth,int outputHeight){
+    return registeredUpscale&&rgba&&mask&&output?
+        registeredUpscale(registeredUpscaleUser,rgba,width,height,mask,maskWidth,maskHeight,
+                          output,outputWidth,outputHeight):0;
+}

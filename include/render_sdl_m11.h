@@ -87,6 +87,8 @@ extern "C" {
 
 #define M11_SCALE_FILTER_NEAREST     0
 #define M11_SCALE_FILTER_LINEAR      1
+/* FSR 1 in the DM1 Modern renderer, linear everywhere else. */
+#define M11_SCALE_FILTER_FSR         2
 
 #define M11_VSYNC_OFF                0
 #define M11_VSYNC_ON                 1

@@ -1702,6 +1702,9 @@ int M11_ResolveGameScaleFilterForPresentation(int presentationMode,
         presentationMode == M12_PRESENTATION_V20_FILTERED) {
         return M11_SCALE_FILTER_NEAREST;
     }
+    /* FSR 1 runs in the DM1 Modern renderer. The final copy, and every
+     * picture without that renderer, is filtered linearly. */
+    if (requestedScaleFilter == M11_SCALE_FILTER_FSR) return M11_SCALE_FILTER_LINEAR;
     if (requestedScaleFilter != M11_SCALE_FILTER_NEAREST &&
         requestedScaleFilter != M11_SCALE_FILTER_LINEAR) {
         return M11_SCALE_FILTER_NEAREST;
@@ -5347,11 +5350,13 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
                 x>=0 && y>=0 && w<=dw && h<=dh) {
                 uint8_t *largeRgba=M11_Render_AcquireRGBA(320*scale,200*scale);
                 size_t needed=(size_t)(320*scale)*(200*scale)*4u;
-                int adaptive=scale>6 && !gameView->inventoryPanelActive &&
+                int fsr=requestedFilter==M11_SCALE_FILTER_FSR &&
+                    dm1_modern_backend_can_upscale() && !M11_Render_Dm1HDRAvailable();
+                int adaptive=scale>(fsr?4:6) && !gameView->inventoryPanelActive &&
                     dm1_modern_backend_can_render_present_only() &&
                     dm1_modern_source_feature_requested(gameView->presentationMode,
                         getenv("FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE"),NULL);
-                int sceneScale=adaptive?dm1_modern_dynamic_scale_begin(&resolution,scale):scale;
+                int sceneScale=adaptive?dm1_modern_dynamic_scale_begin_at(&resolution,scale,fsr?4:6):scale;
                 Uint64 start=adaptive?SDL_GetPerformanceCounter():0;
                 if (largeRgba &&
                     M11_Dm1ModernProgressiveComposeForDisplay(gameView,presented_frame,

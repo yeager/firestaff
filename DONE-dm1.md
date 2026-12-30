@@ -1,3 +1,9 @@
+## DM1 Modern speed at 4K and ultrawide
+
+Side views skip hidden columns and expensive redraws at rest. [FSR 1](docs/dm1/modern_display_scaling.md#fsr-1)
+is an optional Scaling filter that lets the scene shrink to 4×. The same page has
+the first frame times with active side views.
+
 ## Modern carved stone and torchlight
 
 DM1 Modern walls, floors and ceilings use [carved stone](docs/dm1/modern_carved_stone.md)

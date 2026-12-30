@@ -29,6 +29,42 @@ at every position. GPU scene scale
 can adapt to frame time. Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to
 disable adaptive scaling for the central scene.
 
+## FSR 1
+
+Set **Scaling filter** to `FSR 1` in the launcher or the F10 panel to upscale the
+DM1 Modern dungeon view with AMD FidelityFX Super Resolution 1.0. It is off by default
+and needs the OpenGL renderer. The adaptive scene can then shrink to 4×
+instead of 6×, also on canvases of 6×, and it skips supersampling at 4×.
+The larger steps between samples are filled by edge-adaptive upsampling and
+sharpening ([shader source](../../src/engine/dm1_modern_fsr_gl.inc)). At 12× a 4×
+scene is a threefold enlargement per axis, more than the twofold maximum
+that AMD recommends, so fine stone detail gets softer while the frame rate is low.
+
+FSR runs on the finished viewport and only uses pixels that the Modern
+scene owns. The HUD, native sprites, door panels and side views are not
+upscaled by it. With HDR output, and in every other game or presentation,
+the setting behaves as linear filtering. If the shaders or targets are
+unavailable, the nearest expansion remains.
+
+## Side view and 4K frame times, 2026-12-30
+
+`test_m11_dm1_modern_side_fill_real` with `FIRESTAFF_SIDE_FILL_TIMING=1`
+turns the party every eighth frame. Commit 257237a7 was measured twice on
+the integrated GPU of a Ryzen 9 9950X3D (Mesa 26.2.4, radeonsi) while other
+programs kept the machine busy. Ranges are the means of the two 40-frame runs.
+These figures predate FSR 1 and the skipped side columns.
+
+| Drawable | Full scale | Adaptive | Adaptive, no carved stone |
+|---|---:|---:|---:|
+| 1920×1080 | 37 ms | 38 ms | 28–29 ms |
+| 3840×2160 | 164–186 ms | 77–81 ms | 53–55 ms |
+| 3440×1440 | 160–163 ms | 133–164 ms | 50–54 ms |
+| 3840×1080 | 57–69 ms | 55–58 ms | 37–40 ms |
+| 5120×1440 | 157–161 ms | 85–134 ms | 41–52 ms |
+| 7680×2160 | 287–296 ms | 197–247 ms | 59–72 ms |
+
+Single frames took 0.2 to 1.3 seconds at the ultrawide sizes.
+
 ## Fixed-scale temporal resolve on RadeonSI
 
 The Modern GL temporal resolve now fetches four history samples at safe
@@ -247,7 +283,7 @@ on one host. The 3840×2160 case exceeded the 16.67 ms budget for 60 fps.
 
 Set `FIRESTAFF_DM1_MODERN_DYNAMIC_SCALE=0` to keep the full requested
 scene scale. By default, the large present-only GPU path starts at the
-requested scale and can step down by two to a minimum of 6×. The
+requested scale and can step down by two to a minimum of 6×, or 4× with [FSR 1](#fsr-1). The
 3840×2160 example above can render its scene at 2688×1632, 2240×1360,
 1792×1088 or 1344×816. The 3840×2400 canvas and fitted 3456×2160 center
 stay fixed. The 4× path has its own optional supersampling pass and

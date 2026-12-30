@@ -54787,7 +54787,7 @@ static int m11_graphics_popup_adjust(M11_GameViewState* state, int delta) {
                                           &state->presentationHeight);
                 break;
             case 1: config.scaleModeIndex = m11_graphics_popup_cycle(config.scaleModeIndex, delta, 6); (void)M11_Render_SetScaleMode(config.scaleModeIndex); break;
-            case 2: config.scalingFilterIndex = !config.scalingFilterIndex; (void)M11_Render_SetScaleFilter(config.scalingFilterIndex); break;
+            case 2: config.scalingFilterIndex = m11_graphics_popup_cycle(config.scalingFilterIndex, delta, 3); (void)M11_Render_SetScaleFilter(config.scalingFilterIndex); break;
             case 3:
                 config.gameAspectRatio[slot] = M12_CycleAspect(
                     config.gameAspectRatio[slot], delta,
@@ -104460,7 +104460,7 @@ void M11_GameView_DrawGraphicsPopup(const M11_GameViewState* state,
             switch (i) {
                 case 0: snprintf(value, sizeof(value), "%s", m11_graphics_popup_mode_name(state->presentationMode)); break;
                 case 1: snprintf(value, sizeof(value), "%s", m11_graphics_popup_fit_locked(state) ? "FIT (LOCKED)" : scaleNames[config.scaleModeIndex >= 0 && config.scaleModeIndex <= 5 ? config.scaleModeIndex : M11_SCALE_FIT]); break;
-                case 2: snprintf(value, sizeof(value), "%s", config.scalingFilterIndex ? "LINEAR" : "NEAREST"); break;
+                case 2: snprintf(value, sizeof(value), "%s", config.scalingFilterIndex == M11_SCALE_FILTER_FSR ? "FSR 1" : config.scalingFilterIndex ? "LINEAR" : "NEAREST"); break;
                 case 3: snprintf(value, sizeof(value), "%s", m11_graphics_popup_aspect_name(config.gameAspectRatio[slot])); break;
                 case 4: snprintf(value, sizeof(value), "%s", m11_graphics_popup_fit_locked(state) ? "OFF (LOCKED)" : config.integerScaling ? "ON" : "OFF"); break;
                 case 5: snprintf(value, sizeof(value), "%s", config.vsyncIndex ? "ON" : "OFF"); break;
