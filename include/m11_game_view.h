@@ -3946,6 +3946,10 @@ void M11_GameView_ReturnDm1ModernEffects(const M11_Dm1ModernEffects *effects);
  * number that identifies the drawing, or 0. Page may be NULL. */
 unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
     int forward,int side,int face,uint8_t *page);
+/* Draw the floor ornament of a square into a page, as it lies on the square
+ * straight ahead. The numbers and the result are as above. */
+unsigned M11_GameView_DrawDm1ModernFloorMark(const M11_GameViewState *state,
+    int forward,int side,uint8_t *page);
 /* The camera of the wide side views. It stands back squares behind the
  * party. Center is its middle column and left the first column of a page. */
 typedef struct { float back,focal,center,horizon,left; } M11_Dm1ModernSideView;

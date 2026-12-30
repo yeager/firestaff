@@ -328,8 +328,9 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern side views
 
-Add floor ornaments, teleporter fields and objects in alcoves to the 21:9
-and 32:9 side views, and draw partly open doors at their real height. Give both
+Add footprints and objects in alcoves to the 21:9 and 32:9 side views, keep
+creatures in front of a teleporter field there, and draw partly open doors at
+their real height. Give both
 floors the same stone pattern. Time the
 [kept dungeon](docs/dm1/modern_display_scaling.md#kept-dungeon) on a graphics
 card. Then shorten contact shadows, reflections and the temporal filter, and

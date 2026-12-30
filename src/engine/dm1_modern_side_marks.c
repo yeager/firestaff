@@ -9,6 +9,8 @@
  * distance of 1.8125 squares, and the horizon is at line 37.1. */
 enum { WIDTH=712, HEIGHT=200, VIEW_Y=33, PAGE_W=224, PAGE_H=136,
        CELL=4, GRID_W=WIDTH/CELL, GRID_H=HEIGHT/CELL };
+/* The material numbers of stone in the alpha channel. */
+enum { WALL=0, FLOOR=1 };
 #define WALL_DEPTH 1.8125f
 #define HORIZON 37.1f
 
@@ -58,26 +60,18 @@ static Sample sample(const uint8_t *page,const float (*color)[3],const float *br
     return s;
 }
 
-void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
-    const Dm1ModernSideColumn *columns,const uint8_t (*pages)[224*136],
-    const uint8_t (*palette)[3],uint16_t *linear,float gain)
+/* The light of the stone in coarse cells, without its joints and grain. */
+static float level[GRID_H][GRID_W];
+static int left,right;
+
+static int light_of_stone(const uint8_t *rgba,int scale,int first,int last,
+    const Dm1ModernSideColumn *columns,int tag)
 {
-    static float level[GRID_H][GRID_W];
     static uint8_t used[GRID_W];
-    float color[32][3],bright[32],most=1.0f;
-    if(!rgba || !columns || !pages || !palette || scale<1 || first<0 ||
-       last>WIDTH*scale || first>=last)return;
-    for(int i=0;i<32;i++){
-        for(int c=0;c<3;c++)color[i][c]=palette[i][c];
-        bright[i]=0.2126f*color[i][0]+0.7152f*color[i][1]+0.0722f*color[i][2];
-        if(i>=16 && bright[i]>most)most=bright[i];
-    }
-    for(int i=0;i<32;i++)bright[i]/=most;
-    /* The light of the stone, without its joints and grain. */
     const int cell=CELL*scale,step=scale>2?scale/2:1;
-    int left=GRID_W,right=-1;
+    left=GRID_W;right=-1;
     memset(used,0,sizeof(used));
-    for(int x=first;x<last;x++)if(columns[x].page>=0)used[x/cell]=1;
+    for(int x=first;x<last;x++)if(tag==FLOOR || columns[x].page>=0)used[x/cell]=1;
     for(int gx=0;gx<GRID_W;gx++){
         int near=0;
         for(int i=-2;i<=2;i++)near|=gx+i>=0 && gx+i<GRID_W && used[gx+i];
@@ -89,14 +83,48 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
             int count=0;
             for(int y=0;y<cell;y+=step)for(int x=0;x<cell;x+=step){
                 const uint8_t *p=rgba+((size_t)(gy*cell+y)*WIDTH*scale+gx*cell+x)*4u;
-                if(p[3])continue;
+                if(p[3]!=tag)continue;
                 sum+=0.2126f*p[0]+0.7152f*p[1]+0.0722f*p[2];
                 count++;
             }
             level[gy][gx]=count?sum/count:-1.0f;
         }
     }
-    if(right<left)return;
+    return right>=left;
+}
+
+/* The mean of the grid cells around that hold stone. */
+static float light_at(int x,int y,int scale)
+{
+    float light=0.0f,weight=0.0f;
+    const float gx=(x+0.5f)/(CELL*scale)-0.5f,gy=(y+0.5f)/(CELL*scale)-0.5f;
+    const int ix=(int)floorf(gx),iy=(int)floorf(gy);
+    for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){
+        const int cx=ix+i,cy=iy+j;
+        if(cx<left || cx>right || cy<0 || cy>=GRID_H || level[cy][cx]<0.0f)continue;
+        const float dx=(gx-cx)*0.5f,dy=(gy-cy)*0.5f;
+        const float w=(1.0f-dx*dx)*(1.0f-dy*dy)+0.01f;
+        light+=w*level[cy][cx];
+        weight+=w;
+    }
+    light=weight>0.0f?light/weight/60.0f:0.3f;
+    return light<0.10f?0.10f:light>1.25f?1.25f:light;
+}
+
+void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
+    const Dm1ModernSideColumn *columns,const uint8_t (*pages)[224*136],
+    const uint8_t (*palette)[3],uint16_t *linear,float gain)
+{
+    float color[32][3],bright[32],most=1.0f;
+    if(!rgba || !columns || !pages || !palette || scale<1 || first<0 ||
+       last>WIDTH*scale || first>=last)return;
+    for(int i=0;i<32;i++){
+        for(int c=0;c<3;c++)color[i][c]=palette[i][c];
+        bright[i]=0.2126f*color[i][0]+0.7152f*color[i][1]+0.0722f*color[i][2];
+        if(i>=16 && bright[i]>most)most=bright[i];
+    }
+    for(int i=0;i<32;i++)bright[i]/=most;
+    if(!light_of_stone(rgba,scale,first,last,columns,WALL))return;
     for(int x=first;x<last;x++){
         const Dm1ModernSideColumn *column=&columns[x];
         if(column->page<0 || !(column->depth>0.1f))continue;
@@ -114,20 +142,7 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
             const Sample s=sample(page,color,bright,sx,sy);
             const float shade=s.cover<0.98f?sample(page,color,bright,sx-1.6f,sy-1.8f).cover:0.0f;
             if(s.cover<=0.0f && s.dark<=0.0f && s.light<=0.0f && shade<=0.0f)continue;
-            /* The mean of the grid cells around that hold stone. */
-            float light=0.0f,weight=0.0f;
-            const float gx=(x+0.5f)/cell-0.5f,gy=(y+0.5f)/cell-0.5f;
-            const int ix=(int)floorf(gx),iy=(int)floorf(gy);
-            for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){
-                const int cx=ix+i,cy=iy+j;
-                if(cx<left || cx>right || cy<0 || cy>=GRID_H || level[cy][cx]<0.0f)continue;
-                const float dx=(gx-cx)*0.5f,dy=(gy-cy)*0.5f;
-                const float w=(1.0f-dx*dx)*(1.0f-dy*dy)+0.01f;
-                light+=w*level[cy][cx];
-                weight+=w;
-            }
-            light=weight>0.0f?light/weight/60.0f:0.3f;
-            light=light<0.10f?0.10f:light>1.25f?1.25f:light;
+            const float light=light_at(x,y,scale);
             const float cover=ramp(0.25f,0.75f,s.cover);
             const float shadow=1.0f-0.55f*ramp(0.1f,1.0f,shade)*(1.0f-cover);
             const float cut=1.0f-0.86f*ramp(0.15f,0.75f,s.dark);
@@ -143,6 +158,110 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
                 out[c]=(uint8_t)(v>255.0f?255.0f:v);
             }
             if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
+        }
+    }
+}
+
+void dm1_modern_side_floor_draw(uint8_t *rgba,int scale,int first,int last,
+    const Dm1ModernSideColumn *columns,const Dm1ModernSideFloor *floor,
+    const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
+    uint16_t *linear,float gain)
+{
+    /* The near edge of the square ahead lies at line 120 of the view. */
+    static const float drop=(120.0f-HORIZON)*WALL_DEPTH;
+    float color[32][3],bright[32]={0};
+    if(!rgba || !columns || !floor || !pages || !palette || scale<1 || first<0 ||
+       last>WIDTH*scale || first>=last || !(floor->focal>0.0f))return;
+    for(int i=0;i<32;i++)for(int c=0;c<3;c++)color[i][c]=palette[i][c];
+    if(!light_of_stone(rgba,scale,first,last,columns,FLOOR))return;
+    for(int y=(int)((VIEW_Y+HORIZON+8.0f)*scale);y<HEIGHT*scale;y++){
+        const float depth=drop/((y+0.5f)/scale-VIEW_Y-HORIZON);
+        const int forward=(int)floorf(depth-floor->back+0.5f);
+        if(forward<0 || forward>=DM1_SIDE_FLOOR_AHEAD)continue;
+        const float near=depth-(float)(forward-1);
+        const float sy=HORIZON+drop/near;
+        for(int x=first;x<last;x++){
+            const size_t at=(size_t)y*WIDTH*scale+x;
+            uint8_t *out=rgba+at*4u;
+            if(out[3]!=FLOOR || depth>columns[x].depth-0.01f)continue;
+            const float across=((x+0.5f)/scale-floor->center)*depth/floor->focal;
+            const int lane=(int)floorf(across+0.5f);
+            if(lane<-DM1_SIDE_FLOOR_LANES || lane>DM1_SIDE_FLOOR_LANES)continue;
+            const int page=floor->page[forward][lane+DM1_SIDE_FLOOR_LANES];
+            if(page<0)continue;
+            const Sample s=sample(pages[page],color,bright,
+                112.0f+(across-lane)*floor->focal/near,sy);
+            const float cover=ramp(0.25f,0.75f,s.cover);
+            if(cover<=0.0f)continue;
+            const float light=light_at(x,y,scale);
+            /* The grain of the stone shows through what lies flat on it. */
+            const float stone=(0.2126f*out[0]+0.7152f*out[1]+0.0722f*out[2])/(60.0f*light);
+            const float grain=0.55f+0.45f*(stone>1.6f?1.6f:stone);
+            for(int c=0;c<3;c++){
+                const float v=out[c]+(light*grain*s.color[c]/s.cover-out[c])*cover;
+                out[c]=(uint8_t)(v>255.0f?255.0f:v<0.0f?0.0f:v);
+            }
+            if(linear)dm1_modern_side_linear(linear+at*4u,out,gain);
+        }
+    }
+}
+
+static unsigned scatter(int x,int y,int z)
+{
+    unsigned h=(unsigned)x*374761393u+(unsigned)y*668265263u+(unsigned)z*1274126177u;
+    h=(h^(h>>13))*1103515245u;
+    return h^(h>>16);
+}
+
+/* The light of the spark in one cell. It comes and goes, each time at another
+ * place, but never leaves its cell. */
+static void spark(int iu,int iv,float u,float v,int layer,float seconds,float add[3])
+{
+    static const float reach=0.0784f;
+    const unsigned own=scatter(iu,iv,layer);
+    const float run=seconds*(1.4f+(own&255u)/200.0f)+(own>>8&255u)/255.0f;
+    const int turn=(int)run;
+    const unsigned h=scatter(iu,iv,turn*7+layer);
+    const float dx=u-0.28f-0.44f*(h&255u)/255.0f,dy=v-0.28f-0.44f*(h>>8&255u)/255.0f;
+    const float d2=dx*dx+dy*dy;
+    if(d2>=reach || (h>>18&3u)==0)return;
+    const float life=run-(float)turn,fall=1.0f-d2/reach,soft=fall*fall;
+    const float core=soft*soft*soft,glow=4.0f*life*(1.0f-life)*(0.4f*soft+core);
+    add[0]+=glow*(25.0f+90.0f*core);
+    add[1]+=glow*((h>>16&3u)==0?240.0f:108.0f);
+    add[2]+=glow*255.0f;
+}
+
+void dm1_modern_side_field_draw(uint8_t *rgba,int scale,int first,int last,
+    const Dm1ModernSideColumn *columns,float seconds)
+{
+    /* Two layers of cells of 6 pixels of the wall ahead. One has its rows and
+     * one its columns moved, so that no grid shows. */
+    enum { CELL_SIZE=6 };
+    if(!rgba || !columns || scale<1 || first<0 || last>WIDTH*scale)return;
+    for(int x=first;x<last;x++){
+        const Dm1ModernSideColumn *column=&columns[x];
+        if(column->page<0 || !(column->depth>0.1f))continue;
+        const float ratio=column->depth/WALL_DEPTH,u=160.0f*column->along/CELL_SIZE+1.0f;
+        const int iu=(int)u,layer=column->page*2;
+        const float shift=(scatter(iu,0,layer+1)&255u)/256.0f;
+        int top=(int)((VIEW_Y+HORIZON+(9.0f-HORIZON)/ratio)*scale);
+        int bottom=(int)((VIEW_Y+HORIZON+(120.0f-HORIZON)/ratio)*scale)+1;
+        if(top<0)top=0;
+        if(bottom>HEIGHT*scale)bottom=HEIGHT*scale;
+        for(int y=top;y<bottom;y++){
+            uint8_t *out=rgba+((size_t)y*WIDTH*scale+x)*4u;
+            const float v=(((y+0.5f)/scale-VIEW_Y-HORIZON)*ratio+HORIZON-9.0f)/CELL_SIZE+1.0f;
+            const int iv=(int)v;
+            const float moved=u+(scatter(iv,1,layer)&255u)/256.0f,down=v+shift;
+            /* A thin blue haze lies between them. */
+            float add[3]={0.0f,2.0f,8.0f};
+            spark((int)moved,iv,moved-(int)moved,v-iv,layer,seconds,add);
+            spark(iu,(int)down,u-iu,down-(int)down,layer+1,seconds,add);
+            for(int c=0;c<3;c++){
+                const float value=out[c]*0.92f+add[c];
+                out[c]=(uint8_t)(value>255.0f?255.0f:value);
+            }
         }
     }
 }

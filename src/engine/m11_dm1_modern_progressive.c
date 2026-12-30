@@ -1239,8 +1239,15 @@ static void progressive_torch_tone(uint8_t color[4]);
 
 /* The wall faces with a fitting or a text that the bands can show. */
 enum { SIDE_FACES=96 };
-typedef struct SideFace { int x,z,face,forward,side; unsigned key; } SideFace;
-typedef struct SideFaces { int count; SideFace face[SIDE_FACES]; } SideFaces;
+typedef struct SideFace {
+    int x,z,face,forward,side; unsigned key;
+    float field,fieldAlong; /* Where the ray enters a teleporter, or 0. */
+} SideFace;
+enum { SIDE_FLOORS=48 };
+typedef struct SideFaces {
+    int count; SideFace face[SIDE_FACES];
+    int floors; SideFace floor[SIDE_FLOORS]; /* Squares with a floor ornament. */
+} SideFaces;
 
 /* Follow the ray of one column of the stone camera to the first wall or
  * closed door. Returns 0 if no wall face is there. */
@@ -1263,6 +1270,7 @@ static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene 
     const float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
     float edgeX=(sx>0?x+1.0f-ox:ox-x)*deltaX,edgeZ=(sz>0?z+1.0f-oz:oz-z)*deltaZ,far=0.0f;
     *depth=1.0e6f;
+    hit->field=0.0f;
     for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
         const int outside=x<0 || z<0 || x>=width || z>=height;
         const int door=!outside && scene->sourceClass[z][x]==4;
@@ -1279,6 +1287,13 @@ static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene 
             hit->forward=px*stepX[direction]+pz*stepZ[direction];
             hit->side=pz*stepX[direction]-px*stepZ[direction];
             return hit->face<=1;
+        }
+        /* DUNGEON.C F0172 shows a teleporter that is open and visible. */
+        if(step && !outside && hit->field<=0.0f && (tiles[x*height+z]&0xecu)==0xacu){
+            hit->field=at+far;
+            hit->fieldAlong=alongX?(oz+dz*far-z)*(float)sx+(sx<0?1.0f:0.0f)
+                                  :(sz<0?ox+dx*far-x:1.0f-(ox+dx*far-x));
+            hit->x=x;hit->z=z;
         }
         const float next=fminf(edgeX,edgeZ);
         const int state=door?tiles[x*height+z]&7:0;
@@ -1314,6 +1329,13 @@ static void lateral_collect_faces(const M11_GameViewState *view,const Dm1ModernS
         hit.key=M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,NULL);
         faces->face[faces->count++]=hit;
     }
+    faces->floors=0;
+    for(int forward=0;forward<DM1_SIDE_FLOOR_AHEAD;forward++)
+    for(int side=-DM1_SIDE_FLOOR_LANES;side<=DM1_SIDE_FLOOR_LANES;side++){
+        const unsigned key=M11_GameView_DrawDm1ModernFloorMark(view,forward,side,NULL);
+        if(!key || faces->floors>=SIDE_FLOORS)continue;
+        faces->floor[faces->floors++]=(SideFace){0,0,0,forward,side,key,0.0f,0.0f};
+    }
 }
 
 /* Add the fittings to a finished band and make its pixels opaque. */
@@ -1329,8 +1351,19 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
     for(int i=0;i<faces->count;i++)if(faces->face[i].key)
         any|=M11_GameView_DrawDm1ModernWallFace(view,faces->face[i].forward,
             faces->face[i].side,faces->face[i].face,pages[i])!=0;
+    static uint8_t floorPages[SIDE_FLOORS][SOURCE_W*SOURCE_H];
+    static Dm1ModernSideFloor floor;
+    int anyFloor=0;
+    memset(floor.page,-1,sizeof(floor.page));
+    floor.center=LATERAL_VIEW_CENTER;floor.focal=STONE_FOCAL;floor.back=STONE_BACK;
+    for(int i=0;i<faces->floors;i++)
+        if(M11_GameView_DrawDm1ModernFloorMark(view,faces->floor[i].forward,
+               faces->floor[i].side,floorPages[i])){
+            floor.page[faces->floor[i].forward][faces->floor[i].side+DM1_SIDE_FLOOR_LANES]=(int8_t)i;
+            anyFloor=1;
+        }
     const int first=outer*scale,last=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
-    if(any && scale<=DM1_LATERAL_GPU_MAX_SCALE &&
+    if((any || anyFloor) && scale<=DM1_LATERAL_GPU_MAX_SCALE &&
        dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
            &view->world.dungeon->maps[view->world.party.mapIndex],palette)){
         for(int i=0;i<32;i++)for(int c=0;c<3;c++)palette[i][c]=(uint8_t)(palette[i][c]*255/63);
@@ -1351,9 +1384,13 @@ static void lateral_draw_faces(const M11_GameViewState *view,const Dm1ModernScen
         }
         uint16_t *half=linear?linear->pixels:NULL;
         const float gain=linear?linear->brightness*0.01f:1.0f;
-        dm1_modern_side_marks_draw(rgba,scale,first,last,columns,
+        for(int end=0;anyFloor && end<2;end++)
+            dm1_modern_side_floor_draw(rgba,scale,end?width-last:first,end?width-first:last,
+                columns,&floor,(const uint8_t (*)[SOURCE_W*SOURCE_H])floorPages,
+                (const uint8_t (*)[3])palette,half,gain);
+        if(any)dm1_modern_side_marks_draw(rgba,scale,first,last,columns,
             (const uint8_t (*)[SOURCE_W*SOURCE_H])pages,(const uint8_t (*)[3])palette,half,gain);
-        dm1_modern_side_marks_draw(rgba,scale,width-last,width-first,columns,
+        if(any)dm1_modern_side_marks_draw(rgba,scale,width-last,width-first,columns,
             (const uint8_t (*)[SOURCE_W*SOURCE_H])pages,(const uint8_t (*)[3])palette,half,gain);
     }
     for(int y=0;y<LATERAL_H*scale;y++){
@@ -1376,8 +1413,34 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
     const int stride=LATERAL_W*scale*4;
     uint8_t palette[256][3];
     int copied=0;
-    if(!view->world.projectiles.count && !view->world.explosions.count)return NULL;
-    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return NULL;
+    static Dm1ModernSideColumn fields[LATERAL_W*DM1_LATERAL_GPU_MAX_SCALE];
+    const int width=LATERAL_W*scale,band=(LATERAL_CENTER_X+LATERAL_MARGIN)*scale;
+    int anyField=0;
+    if(scale>DM1_LATERAL_GPU_MAX_SCALE)return NULL;
+    for(int x=0;x<width;x++){
+        float depth,along;
+        SideFace hit;
+        if(x==band)x=width-band;
+        (void)lateral_stone_ray(view,scene,camera,fill,(x+0.5f)/scale,&depth,&along,&hit);
+        fields[x].depth=hit.field;
+        fields[x].along=hit.fieldAlong;
+        fields[x].page=hit.field>0.0f?hit.x*64+hit.z:-1;
+        anyField|=hit.field>0.0f;
+    }
+    const float seconds=(float)fmod(SDL_GetTicks()*0.001,600.0);
+    if(anyField){
+        if(bytes>capacity){
+            uint8_t *next=(uint8_t *)realloc(copy,bytes);
+            if(!next)return NULL;
+            copy=next;capacity=bytes;
+        }
+        memcpy(copy,rgba,bytes);
+        copied=1;
+        dm1_modern_side_field_draw(copy,scale,0,band,fields,seconds);
+        dm1_modern_side_field_draw(copy,scale,width-band,width,fields,seconds);
+    }
+    if(!view->world.projectiles.count && !view->world.explosions.count)return copied?copy:NULL;
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return copied?copy:NULL;
     for(int end=0;end<2;end++){
         const int left=end?LATERAL_W-SOURCE_W:0;
         const M11_Dm1ModernSideView side={STONE_BACK,STONE_FOCAL,LATERAL_VIEW_CENTER,37.1f,
@@ -1416,7 +1479,7 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
         }
         uint8_t *page=copy+((size_t)VIEW_Y*scale*LATERAL_W*scale+left*scale)*4u;
         dm1_modern_effects_draw(page,stride,scale,effects.owners,effects.kinds,effects.count,
-            (const uint8_t (*)[3])colors,left,(float)fmod(SDL_GetTicks()*0.001,600.0));
+            (const uint8_t (*)[3])colors,left,seconds);
         if(soft)(void)dm1_modern_soft_pixels_draw(page,stride,scale,kinds,
             (const uint8_t (*)[3])softColors);
     }
@@ -1484,6 +1547,10 @@ static int lateral_queue_at(const M11_GameViewState *view,
             const int face[4]={faces.face[i].x,faces.face[i].z,faces.face[i].face,
                                (int)faces.face[i].key};
             hash=lateral_hash(hash,face,sizeof(face));
+        }
+        for(int i=0;i<faces.floors;i++){
+            const int mark[3]={faces.floor[i].forward,faces.floor[i].side,(int)faces.floor[i].key};
+            hash=lateral_hash(hash,mark,sizeof(mark));
         }
     }
     /* Skip the columns that the original canvas or the display edge hides.

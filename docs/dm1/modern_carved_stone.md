@@ -117,6 +117,11 @@ places spells, explosions and thrown things in the same camera, with the size
 and height that F0115 gives them at D1. Thrown things stay flat there. In HDR
 the side views fall back to standard range while an effect is visible.
 
+Floor ornaments there are the bitmap of view square D1C (F0108), laid on each
+square in the same camera. A teleporter field (F0113) stands where the view
+ray enters an open, visible teleporter (F0172). It is drawn over creatures in
+front of it, and it falls back to standard range in HDR like the effects.
+
 Capture an effect with `dm1_modern_dungeon_capture`: a case name with
 `spell80_1` or `burst00_2` holds the hexadecimal type and the distance. `throw2000_1` throws the thing
 with that value.

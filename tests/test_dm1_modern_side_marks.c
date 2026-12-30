@@ -63,6 +63,52 @@ int main(void)
     dm1_modern_side_marks_draw(canvas,SCALE,0,196*SCALE,columns,
         (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f);
     CHECK(pixel(160,186)[0]<20 && pixel(20,186)[0]==60);
+    /* A red plate on the square ahead of the lane to the left. */
+    static Dm1ModernSideFloor floor;
+    memset(pages,255,sizeof(pages));
+    for(int y=92;y<112;y++)for(int x=80;x<144;x++)pages[0][y*224+x]=17;
+    memset(floor.page,-1,sizeof(floor.page));
+    floor.center=356.0f;floor.focal=290.0f;floor.back=1.3125f;
+    floor.page[1][DM1_SIDE_FLOOR_LANES-1]=0;
+    clear();
+    for(int i=0;i<WIDTH*HEIGHT;i++)canvas[i*4+3]=1;
+    for(int x=0;x<WIDTH;x++)columns[x].depth=9.0f;
+    pixel(480,268)[3]=6;
+    dm1_modern_side_floor_draw(canvas,SCALE,0,WIDTH,columns,&floor,
+        (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,linear,1.0f);
+    int plate=0,outside=0;
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++)if(pixel(x,y)[1]<20){
+        plate++;
+        outside+=y<120*SCALE || x<120*SCALE || x>320*SCALE;
+    }
+    /* Its size stays that of the page. */
+    CHECK(plate>1000*SCALE*SCALE && plate<1600*SCALE*SCALE && !outside);
+    /* A wall before it, or another material, hides it. */
+    clear();
+    for(int i=0;i<WIDTH*HEIGHT;i++)canvas[i*4+3]=1;
+    for(int x=0;x<WIDTH;x++)columns[x].depth=1.5f;
+    dm1_modern_side_floor_draw(canvas,SCALE,0,WIDTH,columns,&floor,
+        (const uint8_t (*)[224*136])pages,(const uint8_t (*)[3])palette,NULL,1.0f);
+    for(int i=0;i<WIDTH*HEIGHT;i++)CHECK(canvas[i*4+1]==50);
+
+    /* A field stays between floor and ceiling and never stands still. */
+    static uint8_t before[sizeof(canvas)];
+    for(int x=0;x<WIDTH;x++)columns[x].page=-1;
+    for(int x=0;x<160*SCALE;x++){
+        columns[x].depth=1.8125f;columns[x].along=(x+0.5f)/(160*SCALE);columns[x].page=65;
+    }
+    clear();
+    dm1_modern_side_field_draw(canvas,SCALE,0,WIDTH,columns,3.0f);
+    memcpy(before,canvas,sizeof(canvas));
+    int blue=0;
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){
+        blue+=pixel(x,y)[2]>150;
+        if(x>=160*SCALE || y<41*SCALE || y>=155*SCALE)CHECK(pixel(x,y)[2]==40);
+    }
+    CHECK(blue>300 && blue<160*111*SCALE*SCALE/4);
+    clear();
+    dm1_modern_side_field_draw(canvas,SCALE,0,WIDTH,columns,3.4f);
+    CHECK(memcmp(before,canvas,sizeof(canvas)));
     puts("side marks ok");
     return 0;
 }

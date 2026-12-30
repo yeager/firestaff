@@ -11,8 +11,8 @@ F0147, and their pose from the F0115 image selection. Levitating
 creatures use the height of their G0224 coordinate set.
 
 With the carved stone the bands also show wall fittings, alcoves, wall
-texts, mirrors, spells, explosions and thrown things. They leave out floor
-ornaments, footprints, teleporter fields, objects in alcoves and items
+texts, mirrors, spells, explosions, thrown things, floor ornaments and
+teleporter fields. They leave out footprints, objects in alcoves and items
 without a Modern model. Doors
 show a closed wooden leaf at every partly open state. The source has no
 image beyond the 224-pixel viewport, so none of this can be compared with

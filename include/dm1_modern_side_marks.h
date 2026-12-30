@@ -21,6 +21,27 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const uint8_t (*pages)[224*136],
     const uint8_t (*palette)[3],uint16_t *linear,float gain);
 
+/* The squares with a floor ornament. Page is an index, or -1. Side 0 is the
+ * lane of the party and forward 0 its own square. */
+enum { DM1_SIDE_FLOOR_AHEAD=8, DM1_SIDE_FLOOR_LANES=12 };
+typedef struct {
+    int8_t page[DM1_SIDE_FLOOR_AHEAD][2*DM1_SIDE_FLOOR_LANES+1];
+    float center,focal,back; /* The camera: middle column, focal length and
+                              * squares behind the party. */
+} Dm1ModernSideFloor;
+
+/* Add floor ornaments (F0108) in the same way, up to the wall that columns
+ * give. Each page holds the ornament as it lies on the square ahead. */
+void dm1_modern_side_floor_draw(uint8_t *rgba,int scale,int first,int last,
+    const Dm1ModernSideColumn *columns,const Dm1ModernSideFloor *floor,
+    const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],
+    uint16_t *linear,float gain);
+
+/* Draw teleporter fields (F0113) into columns first to last - 1. Columns
+ * hold the place where each ray enters the field. Page -1 has none. */
+void dm1_modern_side_field_draw(uint8_t *rgba,int scale,int first,int last,
+    const Dm1ModernSideColumn *columns,float seconds);
+
 /* Write one color of the 8-bit view into the half float view. */
 void dm1_modern_side_linear(uint16_t *out,const uint8_t *rgba,float gain);
 

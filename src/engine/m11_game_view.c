@@ -112373,6 +112373,35 @@ unsigned M11_GameView_DrawDm1ModernWallFace(const M11_GameViewState *state,
     return key;
 }
 
+/* F0108 draws the ornament of view square D1C from its native bitmap. */
+unsigned M11_GameView_DrawDm1ModernFloorMark(const M11_GameViewState *state,
+    int forward,int side,uint8_t *page)
+{
+    static unsigned char canvas[320*200];
+    M11_ViewportCell cell;
+    int global=-1,drawn=0;
+    if(!state || !state->assetsAvailable || !m11_dm1_pc_wall_ornaments(state) ||
+       !m11_sample_viewport_cell(state,forward,side,&cell) || !cell.valid ||
+       cell.floorOrnamentOrdinal<=0)return 0;
+    const int map=state->world.party.mapIndex;
+    if(map<0 || map>=32)return 0;
+    m11_ensure_ornament_cache((M11_GameViewState *)state,map);
+    if(!dm1_v1_ornament_cache_global_index_pc34(state->ornamentCacheLoaded[map]?1:0,
+           state->floorOrnamentIndices[map],16,cell.floorOrnamentOrdinal,&global))return 0;
+    if(!page)return 1u+(unsigned)global;
+    memset(canvas,255,sizeof(canvas));
+    const void *owner=s_m11_dm1_modern_static_ownership.owner;
+    s_m11_dm1_modern_static_ownership.owner=NULL;
+    m11_draw_dm1_pc34_native_floor_ornament(state,canvas,320,200,1,0,global,0);
+    s_m11_dm1_modern_static_ownership.owner=owner;
+    for(int y=0;y<M11_VIEWPORT_H;y++)for(int x=0;x<M11_VIEWPORT_W;x++){
+        const uint8_t pixel=canvas[(M11_VIEWPORT_Y+y)*320+M11_VIEWPORT_X+x];
+        page[y*M11_VIEWPORT_W+x]=pixel==255u?255u:(uint8_t)(16u|(pixel&15u));
+        drawn|=pixel!=255u;
+    }
+    return drawn?1u+(unsigned)global:0;
+}
+
 /* Put one bitmap into a side page. Nearer effects come later. */
 static void m11_dm1_modern_side_bitmap(M11_Dm1ModernEffects *out,int kind,
     const M11_AssetSlot *slot,int flips,float left,float top,float width,float height,
