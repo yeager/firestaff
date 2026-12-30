@@ -185,7 +185,7 @@ earlier stocking model on the floor.
 
 Claude Opus 5.6 posed 21 Tripo models after 26 PC34 floor graphics and
 reviewed them in the OpenGL view of one corridor, unmirrored. They score
-61–72. The folded garments score slightly lower than the earlier models because
+62–72. The folded garments score slightly lower than the earlier models because
 the coloured trims are gone. They were kept because the cloth looks more real.
 The Bones face the way G540 does, but the skull is smaller. The foot plates
 slope the other way. The flask bellies are opaque. An item partly hidden by the
