@@ -407,6 +407,14 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t sculpt_texture_id[27];
     CSB_V22_Scan scans[86][CSB_V22_SCAN_TONES]; /* F0115 graphics 498 to 583. */
     float *scan_world[CSB_V22_GL_MAX_ACTORS];
+    /* Alcove objects of the current frame that a scanned model replaces. */
+    struct {
+        const CSB_V22_SceneThing *thing;
+        int graphic, mirror, layer;
+        float x, y, z, scale; /* Bottom centre on the wall plane. */
+    } alcove_scans[CSB_V22_GL_MAX_ACTORS];
+    int alcove_scan_count;
+    int carved_stone;
     float *sculpt_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -2253,7 +2261,8 @@ int csb_v22_gl_viewport_open_scaled(
     {
         const char *stone = getenv("FIRESTAFF_CSB_MODERN_STONE");
         const int large = height >= 1200;
-        if ((!stone || strcmp(stone, "0") != 0) &&
+        state->carved_stone = !stone || strcmp(stone, "0") != 0;
+        if (state->carved_stone &&
             !(large && csb_v22_gl_renderer_set_carved_stone(&state->renderer, 2048)) &&
             !csb_v22_gl_renderer_set_carved_stone(&state->renderer, 1024))
             SDL_LogWarn(SDL_LOG_CATEGORY_RENDER,
@@ -2535,6 +2544,14 @@ static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
     return 1;
 }
 
+static CSB_V22_Scan *native_scan(CSB_V22_GLViewportState *state,
+    const CSB_V22_SceneThing *thing, int native_graphic)
+{
+    const int index = native_graphic - 498;
+    return index < 0 || index >= 86 ? NULL : csb_v22_scan_tone(state->scans[index],
+        thing->type, thing->object_subtype, native_graphic);
+}
+
 /* Put the scanned model that DM1 Modern uses for the same floor graphic in the
  * slot. Returns 0 when there is none, and -1 on failure. */
 static int viewport_scan_object(CSB_V22_GLViewportState *state, int slot,
@@ -2590,6 +2607,42 @@ static int viewport_scan_object(CSB_V22_GLViewportState *state, int slot,
         white = fmaxf(white, (float)active_palette_rgb6[15][c] / 63.0f);
     draw->sculpt_light = viewport_linear(white);
     return 1;
+}
+
+/* Add the scanned models that lie on alcove shelves. The recess is part of the
+ * wall picture, so each model leans towards the party like an item in flight
+ * and is flattened to stand just in front of the wall. */
+static int append_alcove_scans(CSB_V22_GLViewportState *state,
+    const uint8_t active_palette_rgb6[16][3], CSB_V22_GLActorDraw *draws, int count)
+{
+    for (int i = 0; i < state->alcove_scan_count && count < CSB_V22_GL_MAX_ACTORS; ++i) {
+        const CSB_V22_SceneThing *thing = state->alcove_scans[i].thing;
+        CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+        const float scale = state->alcove_scans[i].scale / (0.9f / 82.0f);
+        float *world, bottom = 9.0f, back = 9.0f;
+        memset(&draws[count], 0, sizeof(draws[count]));
+        if (viewport_scan_object(state, count, &draws[count], thing->type,
+                thing->object_subtype, state->alcove_scans[i].graphic, 1,
+                state->alcove_scans[i].mirror, active_palette_rgb6, 0.0f, 0.0f) != 1)
+            return -1;
+        world = packet->extended_vertices ? state->scan_world[count] : packet->vertices;
+        for (int v = 0; v < packet->vertex_count; ++v) {
+            bottom = fminf(bottom, world[v * 8 + 1]);
+            back = fminf(back, world[v * 8 + 2]);
+        }
+        for (int v = 0; v < packet->vertex_count; ++v) {
+            float *at = world + v * 8;
+            at[0] = state->alcove_scans[i].x + scale * at[0];
+            /* The eye is above most shelves, which shortens the model. */
+            at[1] = state->alcove_scans[i].y + 1.2f * scale * (at[1] - bottom);
+            at[2] = state->alcove_scans[i].z + 0.02f +
+                0.02f * (float)state->alcove_scans[i].layer + 0.3f * scale * (at[2] - back);
+        }
+        packet->extended_shape_id ^= 0x40000000u;
+        draws[count].recessed = 1;
+        draws[count++].actor_key = (((uint32_t)thing->handle & 0x3fffu) << 2) | 1u;
+    }
+    return count;
 }
 
 /* The switch that turns the jointed bodies off also brings back these older
@@ -5809,6 +5862,23 @@ static int prepare_wide_wall_decals(
                         !csb_v22_wall_ornament_clip(&object.world, cell, face,
                             &state->wall_clips[count])) return -1;
                     if (!state->wall_clips[count].count) continue;
+                    if (state->carved_stone && (thing->type != 5 || thing->object_subtype != 2) &&
+                        native_scan(state, thing, native) &&
+                        plan.graphic == native &&
+                        state->alcove_scan_count < CSB_V22_GL_MAX_ACTORS) {
+                        const float (*corner)[3] = object.world.position;
+                        const int item = state->alcove_scan_count++;
+                        state->alcove_scans[item].thing = thing;
+                        state->alcove_scans[item].graphic = native;
+                        state->alcove_scans[item].mirror = object.mirror;
+                        state->alcove_scans[item].layer = pile - 1;
+                        state->alcove_scans[item].x = 0.5f * (corner[0][0] + corner[1][0]);
+                        state->alcove_scans[item].y = corner[2][1];
+                        state->alcove_scans[item].z = corner[2][2];
+                        state->alcove_scans[item].scale =
+                            (corner[1][0] - corner[0][0]) / (float)width;
+                        continue;
+                    }
                     state->wall_world[count] = object.world;
                     /* Draw objects in front of their plaque, in F0115 list
                      * order. Clip on the exact wall plane before biasing. */
@@ -6300,6 +6370,7 @@ static int draw_wide_contents_internal(
                     state->fluxcage_rgba)) return 0;
             state->fluxcage_texture_valid=1;
         }
+        state->alcove_scan_count = 0;
         wall_count = prepare_wide_wall_decals(state, runtime, profile,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals);
         if (wall_count < 0) return 0;
@@ -6474,6 +6545,8 @@ static int draw_wide_contents_internal(
             count = prepare_scene_actors(state, profile, runtime,
                 active_palette_rgb6, NULL, &floor_things, &scene->cells, draws);
         }
+        if (count >= 0)
+            count = append_alcove_scans(state, active_palette_rgb6, draws, count);
         for (int i = 0; count >= 0 && i < near_count; ++i) {
             uint8_t colors[256][3] = {{0}};
             float eye[3] = {0.0f, 0.5f, 0.0f};

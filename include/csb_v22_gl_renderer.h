@@ -92,6 +92,8 @@ typedef struct CSB_V22_GLActorDraw {
     int sculpt_skin;
     /* Linear brightness of the live palette. The maps are full daylight. */
     float sculpt_light;
+    /* Lies in a wall alcove, so it casts no shadow on the wall below. */
+    int recessed;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains

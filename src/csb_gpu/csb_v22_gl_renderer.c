@@ -3746,7 +3746,8 @@ static int draw_internal(
         if (state->torch_actor_shadows || state->key_actor_shadows) {
             for (i = 0; i < actor_count; ++i) {
                 float bounds[5];
-                if (csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
+                if (!actors[i].recessed &&
+                    csb_v22_actor_shadow_bounds(actors[i].packet, bounds)) {
                     /* Coincident proxies obscure the same part of a flame.
                      * Counting them twice would darken the penumbra. */
                     int j;

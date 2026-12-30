@@ -10,7 +10,12 @@ selects its adjacent alcove graphic.
 The wide path projects these source images onto the front wall plane,
 clips them to that wall and orders them in the source list order.
 The depth bias separates the image layers from the wall. Extra lateral
-cells use the nearest source lane. This is a planar presentation of the
+cells use the nearest source lane. Objects with a scanned DM1 model
+(`csb_v22_gl_scan.c`) are drawn as that model at the same zone and width,
+leaning towards the party and flattened just in front of the wall. They cast
+no shadow, not even on the shelf. A lit or unlit torch, the chest and other
+graphics without a scan stay planar, and so does everything with
+`FIRESTAFF_CSB_MODERN_STONE=0`. The rest is a planar presentation of the
 source image, with an approximate shelf depth, and does not provide
 individually modeled 3D objects. Alcove projectiles and explosions
 remain unsupported and cause a fallback. Groups are not drawn by

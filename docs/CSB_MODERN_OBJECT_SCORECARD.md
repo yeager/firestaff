@@ -31,9 +31,9 @@ which builder a specific dungeon record selects or how it looks in play.
 
 Chaos Strikes Back draws the same native floor graphics as Dungeon Master.
 65 of the 86 graphics (498 to 583) now use DM1 Modern's scanned models, on
-the floor and in flight. `csb_v22_gl_scan.c` paints the vertex colours into
+the floor, in flight and on alcove shelves. `csb_v22_gl_scan.c` paints the vertex colours into
 one small page for each model. The packets measured here remain for the
-other 21 graphics, the lit torch, objects in wall alcoves and thrown weapons
+other 21 graphics, the lit torch and thrown weapons
 whose graphic depends on the direction of flight.
 
 The [DM1 scores](dm1/modern-object-quality.md) (62 to 72 of 100) belong to
