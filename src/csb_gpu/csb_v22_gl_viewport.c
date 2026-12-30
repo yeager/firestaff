@@ -35,6 +35,7 @@
 #include "csb_v22_shared_creature.h"
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_item_lod.h"
+#include "csb_v22_gl_scan.h"
 #include "csb_v22_gl_sculpt.h"
 #include "csb_v22_gl_volume.h"
 #include "dm1_modern_creature_skin.h"
@@ -403,6 +404,8 @@ typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLVolume volumes[CSB_V22_GL_MAX_VOLUMES];
     int volume_count;
     uint64_t sculpt_texture_id[27];
+    CSB_V22_Scan scans[86][CSB_V22_SCAN_TONES]; /* F0115 graphics 498 to 583. */
+    float *scan_world[CSB_V22_GL_MAX_ACTORS];
     float *sculpt_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -520,8 +523,12 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->tripo_world[slot]);
         free(state->motion_world[slot]);
         free(state->sculpt_world[slot]);
+        free(state->scan_world[slot]);
     }
     for (slot = 0; slot < 27; ++slot) csb_v22_sculpt_free(&state->sculpts[slot]);
+    for (slot = 0; slot < 86; ++slot) 
+        for (int tone = 0; tone < CSB_V22_SCAN_TONES; ++tone)
+            csb_v22_scan_free(&state->scans[slot][tone]);
     if (state->creature_aspects)
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             free(state->creature_aspects[slot]);
@@ -2518,6 +2525,63 @@ static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
     return 1;
 }
 
+/* Put the scanned model that DM1 Modern uses for the same floor graphic in the
+ * slot. Returns 0 when there is none, and -1 on failure. */
+static int viewport_scan_object(CSB_V22_GLViewportState *state, int slot,
+    CSB_V22_GLActorDraw *draw, int type, int subtype, int native_graphic,
+    int flying, int mirror, const uint8_t active_palette_rgb6[16][3], float x, float z)
+{
+    const int index = native_graphic - 498;
+    CSB_V22_ActorPacket *packet = &state->actor_packets[slot];
+    float white = 0.0f, *world;
+    CSB_V22_Scan *scan;
+    if (index < 0 || index >= 86 ||
+        !(scan = csb_v22_scan_tone(state->scans[index], type, subtype, native_graphic)))
+        return 0;
+    if (!scan->texture_id) {
+        if (++state->next_texture_id == 0) return -1;
+        scan->texture_id = state->next_texture_id;
+    }
+    world = packet->vertices;
+    if (scan->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) {
+        if (!state->scan_world[slot])
+            state->scan_world[slot] = malloc((size_t)CSB_V22_SCAN_MAX_VERTICES *
+                                             8u * sizeof(float));
+        world = state->scan_world[slot];
+        if (!world || scan->vertex_count > CSB_V22_SCAN_MAX_VERTICES) return -1;
+    }
+    memcpy(world, scan->vertices, (size_t)scan->vertex_count * 8u * sizeof(float));
+    if (mirror) csb_v22_scan_mirror(world, scan->vertex_count);
+    if (flying)
+        for (int i = 0; i < scan->vertex_count; ++i) {
+            /* The pose below tilts the item towards the party, so most of the
+             * depth that a lying item needs is too much here. */
+            float *v = world + i * 8;
+            v[1] -= 0.5f * scan->height;
+            v[2] *= 0.7f;
+            v[7] /= 0.7f;
+            const float length = sqrtf(v[5] * v[5] + v[6] * v[6] + v[7] * v[7]);
+            for (int k = 5; k < 8; ++k) v[k] /= length;
+        }
+    transform_object_vertices(world, scan->vertex_count, flying, x, z);
+    packet->vertex_count = scan->vertex_count;
+    packet->extended_vertices = world == packet->vertices ? NULL : world;
+    packet->extended_shape_id = UINT32_C(0x5343414e) + (uint32_t)index * 4u +
+        (uint32_t)!!flying + 2u * (uint32_t)!!mirror;
+    draw->packet = packet;
+    draw->rgba = scan->color;
+    draw->detail_rgba = scan->detail;
+    draw->rgba_size = draw->detail_size = CSB_V22_SCAN_TEXTURE_BYTES;
+    draw->width = draw->height = CSB_V22_SCAN_TEXTURE_SIZE;
+    draw->texture_id = scan->texture_id;
+    draw->metallic_bands = scan->metallic_bands;
+    draw->sculpt_skin = 1;
+    for (int c = 0; c < 3; ++c)
+        white = fmaxf(white, (float)active_palette_rgb6[15][c] / 63.0f);
+    draw->sculpt_light = viewport_linear(white);
+    return 1;
+}
+
 /* The switch that turns the jointed bodies off also brings back these older
  * looks. */
 static int viewport_volumes_enabled(void)
@@ -2732,6 +2796,20 @@ static int prepare_scene_actors(
                 }
             }
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            /* A lit torch keeps the mesh that carries its flame. */
+            if (group->type != 5 || group->object_subtype != 2 ||
+                !torch_source_lit(runtime, group->handle)) {
+                const int scanned = viewport_scan_object(state, count, &draws[count],
+                    group->type, group->object_subtype, native_graphic, 0, mirror,
+                    active_palette_rgb6, actor_x, actor_z);
+                if (scanned < 0) return -1;
+                if (scanned) {
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+            }
             if (group->type == 10 &&
                 is_amulet(group->object_subtype, native_graphic)) {
                 if (!prepare_amulet_or_skin(state, 0, 0, 0, actor_x, actor_z,
@@ -3260,6 +3338,19 @@ static int prepare_scene_actors(
                     return -1;
                 if (!visible) continue;
                 if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+                if (object.thing_type != 5 || object.subtype_index != 2 ||
+                    !torch_source_lit(runtime, group->projectile_slot)) {
+                    const int scanned = viewport_scan_object(state, count, &draws[count],
+                        object.thing_type, object.subtype_index, native_graphic, 1, 0,
+                        active_palette_rgb6, actor_x, actor_z);
+                    if (scanned < 0) return -1;
+                    if (scanned) {
+                        draws[count].actor_key =
+                            (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                        ++count;
+                        continue;
+                    }
+                }
                 if ((object.thing_type == 10 && is_key_aspect(
                          object.subtype_index, native_graphic)) ||
                     (object.thing_type == 7 && object.subtype_index == 0 &&

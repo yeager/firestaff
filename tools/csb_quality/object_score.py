@@ -19,7 +19,7 @@ def inventory():
     """Flag new viewport build calls until classified, including function pointers."""
     names = set(re.findall(r"\bcsb_v22_(\w+)_build\b", VIEWPORT.read_text()))
     names -= {"bob_creature", "creature_volume_mesh", "shared_creature",
-              "shared_skeleton", "mummy_mesh", "tripo_golem", "draw_packet",
+              "shared_skeleton", "sculpt", "mummy_mesh", "tripo_golem", "draw_packet",
               "source_environment", "wide_alcove_object", "wide_door_decor",
               "wide_fields", "wide_floor_footprints", "wide_floor_ornament",
               "floor_footprints_world", "floor_ornament_world", "inscription_world",

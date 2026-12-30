@@ -10220,6 +10220,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb/csb_v22_wide_door_decor.c
             src/csb_gpu/csb_v22_gl_renderer.c
             src/csb_gpu/csb_v22_gl_sculpt.c
+            src/csb_gpu/csb_v22_gl_scan.c
             src/csb_gpu/csb_v22_gl_volume.c
             src/csb_gpu/csb_v22_gl_viewport.c
             src/csb_gpu/csb_v22_gl_session.c
@@ -10848,6 +10849,9 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             add_executable(test_csb_v22_gl_sculpt tests/test_csb_v22_gl_sculpt.c)
             target_link_libraries(test_csb_v22_gl_sculpt PRIVATE firestaff_csb_v22_gpu)
             add_test(NAME csb_v22_gl_sculpt COMMAND test_csb_v22_gl_sculpt)
+            add_executable(test_csb_v22_gl_scan tests/test_csb_v22_gl_scan.c)
+            target_link_libraries(test_csb_v22_gl_scan PRIVATE firestaff_csb_v22_gpu)
+            add_test(NAME csb_v22_gl_scan COMMAND test_csb_v22_gl_scan)
             add_executable(test_csb_v22_gl_volume tests/test_csb_v22_gl_volume.c)
             target_link_libraries(test_csb_v22_gl_volume PRIVATE firestaff_csb_v22_gpu)
             add_test(NAME csb_v22_gl_volume COMMAND test_csb_v22_gl_volume)

@@ -332,3 +332,23 @@ int dm1_modern_fit_floor_scan(Dm1ModernPrimitive *p,unsigned graphic,
     return i>=0&&fit_scan(p,floor_scan_model(p->sourceItemType,p->sourceItemSubtype),&floor_scans[i].scan,
         graphic,zone,width,height,mirrored,DM1_MODERN_SCAN_FLOOR_TILT);
 }
+
+const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
+    unsigned subtype,unsigned graphic,float *yScale)
+{
+    const WeaponModel *model=NULL;
+    if(type==THING_TYPE_WEAPON){
+        if(dm1_modern_weapon_graphic(subtype)==graphic)model=weapon_model(subtype);
+        for(unsigned i=0;!model&&i<46u;i++)
+            if(dm1_modern_weapon_graphic(i)==graphic)model=weapon_model(i);
+    }else{
+        int i=floor_scan_index(type,subtype);
+        if(i>=0&&floor_scans[i].scan.graphic==graphic)model=floor_scan_model(type,subtype);
+        for(i=0;!model&&i<(int)FLOOR_SCANS;i++)
+            if(floor_scans[i].type==type&&floor_scans[i].scan.graphic==graphic)
+                model=floor_scan_model(type,floor_scans[i].subtype);
+    }
+    if(!model)return NULL;
+    if(yScale)*yScale=model->rise/1.8f;
+    return &model->asset;
+}

@@ -181,6 +181,11 @@ int dm1_modern_fit_floor_weapon(struct Dm1ModernPrimitive *p,unsigned graphic,
     int zone,int width,int height,int mirrored);
 int dm1_modern_fit_floor_scan(struct Dm1ModernPrimitive *p,unsigned graphic,
     int zone,int width,int height,int mirrored);
+/* The scanned model of a floor graphic. CSB draws the same graphics, so a row
+ * with the same type and graphic serves a subtype without its own row. x and
+ * z are pixels of the graphic. Multiply y by *yScale for pixels. */
+const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
+    unsigned subtype,unsigned graphic,float *yScale);
 int dm1_modern_leg_plate_icon(unsigned subtype);
 void dm1_modern_fit_floor_leg_plate(struct Dm1ModernPrimitive *p);
 int dm1_modern_fit_floor_greaves(struct Dm1ModernPrimitive *p);
