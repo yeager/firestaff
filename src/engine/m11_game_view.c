@@ -32496,39 +32496,24 @@ static int m11_try_stairs_transition(M11_GameViewState* state) {
         return 0;
     }
 
-    {
-        struct PartyState_Compat before = state->world.party;
+    if (m11_is_dm1_source_kind(state->sourceKind)) {
+        /* CLIKMENU.C F0365:167-170: turning on a stairs square is the
+         * source's way to take the stairs without walking onto them. Use
+         * it for the host key, so F0364's F0267 departure and arrival,
+         * F0003, the music change and the input clock all run. */
+        if (!m11_apply_dm1_v1_pipeline_tick(
+                state, M12_MENU_INPUT_TURN_LEFT, "STAIRS")) {
+            return 0;
+        }
+        if (state->world.party.mapIndex != stairs.toMapIndex) return 1;
+    } else {
         state->world.party.mapIndex = stairs.toMapIndex;
         state->world.party.mapX = stairs.newMapX;
         state->world.party.mapY = stairs.newMapY;
-        /* CLIKMENU.C F0364:135-139 calls F0284 with F0155's exit
-         * direction, rotating every present champion's cell and facing. */
         (void)F0284_CHAMPION_SetPartyDirection_Compat(
             &state->world.party, stairs.newDirection);
-        if (m11_is_dm1_source_kind(state->sourceKind)) {
-            memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-            if (!F0003_WORLD_TransitionPartyMapWithResult_Compat(
-                    &state->world, stairs.toMapIndex, &state->lastTickResult)) {
-                state->world.party = before;
-                return 0;
-            }
-            M11_GameView_ProcessTickEmissions(state);
-        }
-        if (m11_is_dm1_source_kind(state->sourceKind))
-            m11_dm1_wire_current_map_alcove_list(state, stairs.toMapIndex);
     }
 
-    if (state->dm1MusicSourceBound) {
-        DM1_V1_F0740F0743MusicReceiptPc34 musicReceipt;
-        (void)dm1_v1_f0742_set_map_track_pc34(
-            &state->dm1MusicSource, &state->dm1MusicState,
-            stairs.toMapIndex, &musicReceipt);
-    }
-    if (state->dm1FmtownsStartupReceiptValid) {
-        int cdTrack = dm1_v1_fmtowns_cd_track_for_map(stairs.toMapIndex);
-        if (cdTrack > 0 && cdTrack != state->dm1FmtownsCddaCurrentTrack)
-            m11_dm1_dispatch_fmtowns_cdda(state, cdTrack);
-    }
     memset(state->exploredBits, 0, sizeof(state->exploredBits));
     m11_mark_explored(state);
     m11_refresh_hash(state);
@@ -49793,7 +49778,12 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
         if(state->world.gameTick==before && !m11_native_input_blocked(state) &&
            !state->v1FoodCommandPending && !M11_GameView_IsPaused(state) &&
            !M11_GameView_Dm1OriginalFrozen(state))
-            (void)m11_apply_tick(state,CMD_NONE,"WAIT");
+        {
+            /* The world moved, so publish it even when the dequeued command
+             * itself had nothing to do. */
+            if(m11_apply_tick(state,CMD_NONE,"WAIT")&&result==M11_GAME_INPUT_IGNORED)
+                result=M11_GAME_INPUT_REDRAW;
+        }
     } else result = m11_advance_idle_tick_unchecked(state);
     m11_release_dm1_wall_if_front_changed(state);
     if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
@@ -52905,10 +52895,10 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
     /* The visible C040/C026 route is frame-bound at selection time. A later
      * world tick must not reuse its material through the inventory overlay. */
     (void)m11_dm1_hoc_publish_runtime_frame_admission(state);
-    if (previousPartyCount == 0) {
-        /* ReDMCSB REVIVE.C:837-840 seeds G0362_l_LastPartyMovementTime
-         * when the first champion joins from a mirror. */
-        state->lastPartyMovementTick = state->world.gameTick;
+    if (previousPartyCount > 0) {
+        /* REVIVE.C F0280:284-286: opening a later mirror closes the acting
+         * champion's action menu; it does not come back with C162. */
+        M11_GameView_ClearActingChampion(state);
     }
     if (sourceRecordFromFrontText) {
         m11_format_champion_name(sourceRecord.name, mirrorName,
@@ -53772,6 +53762,9 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
      * confirmations retain the existing leader and party order. */
     if (state->world.party.championCount == 1) {
         state->world.party.activeChampionIndex = 0;
+        /* F0282:837-838 starts G0362 when C160/C161 accepts the first
+         * champion, not when the mirror opens. */
+        state->lastPartyMovementTick = state->world.gameTick;
     }
     if (firstSensorIndex >= 0 &&
         !m11_disable_front_mirror_sensor_owner(state, firstSensorIndex)) {
@@ -53939,9 +53932,8 @@ static int m11_finish_candidate_rename_if_accepted(M11_GameViewState* state) {
     }
     if (m11_candidate_rename_name_duplicates_existing_party(state,
                                                            championIndex)) {
-        state->candidateMirrorRename.returned = 0;
-        state->candidateMirrorRename.okAccepted = 0;
-        state->candidateMirrorRename.duplicateNameRejectedCount++;
+        dm1_v1_resurrection_rename_ui_gate_reject_duplicate_pc34(
+            &state->candidateMirrorRename);
         m11_set_status(state, "RENAME", "NAME IN USE");
         m11_set_inspect_readout(state, "REINCARNATE",
                                 "CHOOSE A DIFFERENT NAME");
@@ -54141,6 +54133,8 @@ int M11_GameView_CancelMirrorCandidate(M11_GameViewState* state) {
         }
         if (state->world.party.championCount <= 0) {
             state->world.party.activeChampionIndex = -1;
+            /* REVIVE.C F0282:751-754 also calls F0394(CM1_CHAMPION_NONE). */
+            if (!m11_source_is_csb(state)) state->spellPanelOpen = 0;
         }
     }
     state->candidateMirrorRenameActive = 0;
@@ -59391,25 +59385,9 @@ static M11_GameInputResult m11_dispatch_source_action_parent(M11_GameViewState *
 {
         ActionAreaRoutePc34Compat sourceRoute;
 
-        /* F0389's champion icon remains a valid selection while another
-         * champion's action menu is open.  Those icon cells overlap the
-         * action rows, so give only a different champion's icon priority;
-         * the current champion keeps the row/gap ownership below. */
-        /* F31 COMMAND.C F0359 C111 -> F0371 uses G0452 exclusively
-         * while G0506 is set. G0453's icon list belongs to the else
-         * branch, even where an icon cell overlaps a visible action row. */
-        const int csb_fmtowns = m11_source_is_csb(state) &&
-            m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile);
-        if (!csb_fmtowns && state->actingChampionOrdinal != 0 &&
-            action_area_routes_GetTouchMatrixInvariant() &&
-            m11_resolve_action_icon_pointer(state, x, y, &sourceRoute) &&
-            state->actingChampionOrdinal !=
-                (unsigned int)(sourceRoute.championIndex + 1) &&
-            M11_GameView_SetActingChampion(state,
-                                           sourceRoute.championIndex)) {
-            return M11_GAME_INPUT_REDRAW;
-        }
-
+        /* CLIKMENU.C F0371:529-586 looks up G0452's action rows only while
+         * a champion's action menu is open. G0453's icon cells belong to
+         * the else branch, even where a hidden cell overlaps a row. */
         /* When in action-menu mode, clicks on the three action
          * rows drive F0391_MENUS_DidClickTriggerAction: the
          * chosen action is resolved against the ActionList, the
@@ -67217,6 +67195,7 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                 }
                 if (sensCount > 0) {
                     struct WallSensorContext_Compat ctx;
+                    int cellTypes[64];
                     struct SensorTriggerResultList_Compat trigResults;
                     memset(&ctx, 0, sizeof(ctx));
                     ctx.mapX = frontCell.mapX;
@@ -67242,7 +67221,7 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                         int sqSafety = 0;
                         ctx.squareHasObject = 0;
                         ctx.squareObjectType = -1;
-                        ctx.cellHasStorageObjectOfType = 0;
+                        ctx.cellObjectTypes = cellTypes;
                         while (sqThing != THING_ENDOFLIST && sqThing != THING_NONE &&
                                sqSafety++ < 64) {
                             int sqType = THING_GET_TYPE(sqThing);
@@ -67252,24 +67231,14 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                                 ctx.squareHasObject = 1;
                                 if (ctx.squareObjectType < 0)
                                     ctx.squareObjectType = sqObjectType;
-                                /* ReDMCSB MOVESENS.C F0273:1222-1226 and
-                                 * F0275:1464-1473: C013 storage only sees the
+                                /* MOVESENS.C F0273:1222-1226 and F0275:
+                                 * 1464-1473: C013 storage only sees the
                                  * clicked cell. C016's first-object context
                                  * above intentionally remains whole-square. */
-                                {
-                                    int si2;
-                                    for (si2 = 0; si2 < sensCount; ++si2) {
-                                        if (sensorsOnSq[si2].found &&
-                                            sensorsOnSq[si2].cell == ctx.cell &&
-                                            (int)THING_GET_CELL(sqThing) == ctx.cell &&
-                                            sensorsOnSq[si2].sensorType ==
-                                                DM1_SENSOR_WALL_SINGLE_OBJECT_STORAGE_ROTATE &&
-                                            (int)sensorsOnSq[si2].sensorData ==
-                                                sqObjectType) {
-                                            ctx.cellHasStorageObjectOfType = 1;
-                                        }
-                                    }
-                                }
+                                if ((int)THING_GET_CELL(sqThing) == ctx.cell &&
+                                    ctx.cellObjectTypeCount < 64)
+                                    cellTypes[ctx.cellObjectTypeCount++] =
+                                        sqObjectType;
                             }
                             sqThing = m11_raw_next_thing(state->world.things, sqThing);
                         }

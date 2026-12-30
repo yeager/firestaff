@@ -20,6 +20,9 @@ static int click(M11_GameViewState *s,int x,int y)
     M11_GameView_Draw(s,frame,320,200);
     int r=M11_GameView_HandlePointerButton(s,x,y,M11_DM1_MOUSE_MASK_LEFT);
     (void)M11_GameView_HandlePointerButtonRelease(s,x,y,M11_DM1_MOUSE_MASK_LEFT);
+    /* The host loop polls the source command queue between clicks. */
+    for(int poll=0;poll<8&&s->dm1V1MovementPipeline.commandQueue.count;poll++)
+        (void)M11_GameView_PollDm1SourceCommands(s);
     return r!=M11_GAME_INPUT_IGNORED;
 }
 /* Compare actual native output against the selected M653 glyph owner,

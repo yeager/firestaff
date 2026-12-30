@@ -225,7 +225,14 @@ static int check_legacy_object_transfers(M11_GameViewState *state)
                             state->world.party.activeChampionIndex = 0;
                             state->dm1InventoryChampionOrdinal = 2;
                             /* Same inventory owner, different leader. Compare
-                             * C017 viewport only, excluding leader HUD markers. */
+                             * C017 viewport only, excluding leader HUD markers.
+                             * CHAMDRAW.C F0292:851-875 also prints the C553
+                             * name line yellow (11) for the leader and gold (9)
+                             * otherwise, so those two are equal on that line. */
+                            for (int pixel = 33 * 320; pixel < 43 * 320; ++pixel) {
+                                if (selected[pixel] == 11) selected[pixel] = 9;
+                                if (baseline[pixel] == 11) baseline[pixel] = 9;
+                            }
                             for (int row = 33; row < 169; ++row) {
                                 if (memcmp(selected + row * 320, baseline + row * 320, 224)) {
                                     fprintf(stderr, "FAIL: inventory owner raster row=%d\n", row);

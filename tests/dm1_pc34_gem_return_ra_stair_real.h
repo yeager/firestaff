@@ -504,13 +504,9 @@ campaign_after_gem_door:
                 "native time continues while awaiting the second plate item and its new fireball");
         }
     } else {
-        for (int tick = 0; tick < 16; ++tick)
-            (void)dm1fd_test_refill_idle_tick(s);
-        secondPlateLanded = find_floor_thing(
-            s, 8, secondPlateItem,
-            &secondPlateX, &secondPlateY);
-        for (int tick = 0; tick < 16 &&
-             !secondPlateFireballReceipt; ++tick) {
+        /* The plate's fireball crosses the row in about twelve ticks, so
+         * watch every tick from the throw on. */
+        for (int tick = 0; tick < 32; ++tick) {
             for (int slot = 0;
                  slot < PROJECTILE_LIST_CAPACITY; ++slot)
                 if (s->world.projectiles.entries[slot].reserved3 &&
@@ -521,9 +517,11 @@ campaign_after_gem_door:
                         s->world.projectiles.entries[slot].launchedAtTick >=
                             (int)secondThrowTick;
                 }
-            if (!sawSecondPlateFireball)
-                (void)dm1fd_test_refill_idle_tick(s);
+            (void)dm1fd_test_refill_idle_tick(s);
         }
+        secondPlateLanded = find_floor_thing(
+            s, 8, secondPlateItem,
+            &secondPlateX, &secondPlateY);
     }
     fprintf(stderr,
         "LEVEL9_FIREBALL secondPlate found%d at%d,%d owners%d saw%d new%d pos%d,%d,d%d\n",

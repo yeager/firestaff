@@ -215,7 +215,9 @@ int main(int argc, char **argv) {
         }
         for (int i = 0; i < 35; ++i) {
             int index = expected[i];
-            int playable = index >= 0 && index != 1 && index != 12 && index != 16;
+            /* Records 1, 12 and 16 end one sample short. The audio backend
+             * plays their authenticated prefix instead of dropping them. */
+            int playable = index >= 0;
             int markers = state->audioState.playedMarkerCount;
             int queued = state->audioState.csbAtariStSoundQueuedCount;
             if (M11_Audio_Dm1AtariSoundIndex(i) != index ||

@@ -75241,6 +75241,16 @@ if(BUILD_TESTING)
         TIMEOUT 60 LABELS "dm1;pc34;native;timeline;combat;synthetic;source-runtime")
 endif()
 
+# Group, projectile and explosion rules from the 2026-12-30 source comparison.
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_group_projectile_rules_pc34_compat tests/test_dm1_native_group_projectile_rules_pc34_compat.c)
+    target_link_libraries(test_dm1_native_group_projectile_rules_pc34_compat PRIVATE firestaff_m10)
+    target_include_directories(test_dm1_native_group_projectile_rules_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    add_test(NAME dm1_native_group_projectile_rules_pc34_compat COMMAND test_dm1_native_group_projectile_rules_pc34_compat)
+    set_tests_properties(dm1_native_group_projectile_rules_pc34_compat PROPERTIES
+        TIMEOUT 60 LABELS "dm1;pc34;native;timeline;synthetic;source-runtime")
+endif()
+
 # Public M11 inputs into real F0300 equipment/inventory owner during native C38.
 if(BUILD_TESTING AND TARGET firestaff_m11)
     add_executable(test_m11_dm1_native_giggler_inventory_pc34_compat tests/test_m11_dm1_native_giggler_inventory_pc34_compat.c)

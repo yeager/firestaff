@@ -208,7 +208,7 @@ static int exercise_real_f0110_button_pixels(
 {
     int mapIndex;
     const M11_AssetSlot *button;
-    const DM1_WallFrame *frame = dm1_v1_viewport_get_door_button_frame_pc34(
+    const DM1_WallFrame *frame = dm1_v1_viewport_get_native_pc34_door_button_frame(
         1, DM1_VIEW_DOOR_BUTTON_D1C);
 
     if (!state || !state->world.dungeon || !state->world.things || !frame) {
@@ -281,13 +281,12 @@ static int exercise_real_f0110_button_pixels(
                                                   FRAMEBUFFER_WIDTH,
                                                   FRAMEBUFFER_HEIGHT);
                                 state->world.things->doors[doorIndex].button = 1;
-                                for (dy = 0; dy < 9; ++dy) {
+                                for (dy = 0; dy < (int)button->height; ++dy) {
                                     int dx;
                                     for (dx = 0; dx < 16; ++dx) {
-                                        /* F0110 D1C consumes the native
-                                         * 16x19 graphic through a 16x9
-                                         * F0791 zone: it clips rows 9..18,
-                                         * it does not shrink the bitmap. */
+                                        /* F0110 D1C blits the whole native
+                                         * 16x19 graphic, centered by zone C1953
+                                         * (DUNVIEW.C:4210). */
                                         const unsigned char source =
                                             button->pixels[dy * (int)button->width + dx];
                                         const int px = frame->left_x + dx;
@@ -350,12 +349,14 @@ static int exercise_real_f0129_button_pixels(
     /* Hand-expanded from the PC34 F0720/F0721 6.6 accumulator for the
      * authenticated 16x19 C080 source. These fixed sequences keep the
      * expected pixels independent from the production sampling formula. */
-    static const unsigned char d2cSourceX[12] = {
-        0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15
+    static const unsigned char d2cSourceX[10] = {
+        0, 2, 3, 5, 7, 8, 10, 11, 13, 15
     };
-    static const unsigned char d2cSourceY[6] = {1, 4, 7, 11, 14, 17};
-    static const unsigned char d3cSourceX[6] = {1, 3, 6, 9, 11, 14};
-    static const unsigned char d3cSourceY[4] = {2, 7, 11, 16};
+    static const unsigned char d2cSourceY[12] = {
+        0, 2, 3, 5, 7, 8, 10, 11, 13, 14, 16, 18
+    };
+    static const unsigned char d3cSourceX[7] = {1, 3, 5, 7, 10, 12, 14};
+    static const unsigned char d3cSourceY[8] = {1, 3, 5, 8, 10, 13, 15, 17};
     const struct DungeonMapDesc_Compat *map;
     const M11_AssetSlot *button;
     const DM1_WallFrame *frame;
@@ -370,14 +371,14 @@ static int exercise_real_f0129_button_pixels(
         state->world.dungeon->header.mapCount <= 0) return 0;
     map = &state->world.dungeon->maps[0];
     button = M11_AssetLoader_Load(&state->assetLoader, 315u);
-    frame = dm1_v1_viewport_get_door_button_frame_pc34(1, viewIndex);
+    frame = dm1_v1_viewport_get_native_pc34_door_button_frame(1, viewIndex);
     paletteMap = dm1_v1_viewport_get_door_button_palette_remap_pc34(viewIndex);
     expectedSourceX = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C
         ? d2cSourceX : d3cSourceX;
     expectedSourceY = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C
         ? d2cSourceY : d3cSourceY;
-    expectedWidth = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C ? 12 : 6;
-    expectedHeight = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C ? 6 : 4;
+    expectedWidth = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C ? 10 : 7;
+    expectedHeight = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C ? 12 : 8;
     if (!button || !button->loaded || !button->pixels ||
         button->width != 16u || button->height != 19u || !frame ||
         !paletteMap || forwardDistance < 1 || forwardDistance > 2 ||

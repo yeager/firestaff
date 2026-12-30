@@ -325,27 +325,30 @@ static int resolve_quarter_square_melee_cell_adjustment(
     int primaryDir;
     int currentCell;
     int candidateCell;
+    int cellFree = 0;
     int centered;
 
     if (!ctx || !activeGroup || !rng || !result) return 0;
     if (DM1_ATTACK_RANGE(ctx->creatureInfo.ranges) != 1) return 0;
-    if (ctx->creatureSize != DM1_SIZE_QUARTER_SQUARE) return 0;
-    if (activeGroup->cells == 0xFF) return 0;
 
     attrs = ctx->creatureInfo.attributes;
-    primaryDir = ctx->currentGroupPrimaryDirToParty & 3;
-    currentCell = packed_group_cell(activeGroup->cells, creatureIndex);
-    if (currentCell == primaryDir || currentCell == ((primaryDir + 1) & 3)) {
-        return 0;
-    }
-
     /* GROUP.C:2388-2393: attack-any back-row creatures get a 3/4 chance
-     * to keep attacking from the back row instead of shifting cells. */
+     * to keep attacking from the back row instead of shifting cells. The
+     * number is drawn before the size and cell tests. */
     if ((attrs & DM1_ATTR_PREFER_BACK_ROW) != 0) {
         if (F0732_COMBAT_RngRandom_Compat(rng, 4) != 0 &&
             (attrs & DM1_ATTR_ATTACK_ANY_CHAMPION) != 0) {
             return 0;
         }
+    }
+
+    if (ctx->creatureSize != DM1_SIZE_QUARTER_SQUARE) return 0;
+    if (activeGroup->cells == 0xFF) return 0;
+
+    primaryDir = ctx->currentGroupPrimaryDirToParty & 3;
+    currentCell = packed_group_cell(activeGroup->cells, creatureIndex);
+    if (currentCell == primaryDir || currentCell == ((primaryDir + 1) & 3)) {
+        return 0;
     }
 
     centered = 0;
@@ -359,15 +362,18 @@ static int resolve_quarter_square_melee_cell_adjustment(
         } else {
             candidateCell = (currentCell + 1) & 3;
         }
-        if (!packed_group_cell_is_occupied(activeGroup->cells,
-                                           ctx->creatureCount,
-                                           creatureIndex,
-                                           candidateCell) ||
-            (F0732_COMBAT_RngRandom_Compat(rng, 2) != 0 &&
-             !packed_group_cell_is_occupied(activeGroup->cells,
-                                            ctx->creatureCount,
-                                            creatureIndex,
-                                            (candidateCell + 2) & 3))) {
+        /* GROUP.C:2402-2407: the opposite cell replaces an occupied first
+         * choice half of the time, and only a free cell is written. */
+        cellFree = !packed_group_cell_is_occupied(
+            activeGroup->cells, ctx->creatureCount, creatureIndex,
+            candidateCell);
+        if (!cellFree && F0732_COMBAT_RngRandom_Compat(rng, 2) != 0) {
+            candidateCell = (candidateCell + 2) & 3;
+            cellFree = !packed_group_cell_is_occupied(
+                activeGroup->cells, ctx->creatureCount, creatureIndex,
+                candidateCell);
+        }
+        if (cellFree) {
             activeGroup->cells = packed_group_cell_update(
                 activeGroup->cells, creatureIndex, candidateCell);
         }
@@ -377,7 +383,7 @@ static int resolve_quarter_square_melee_cell_adjustment(
     result->newBehavior = DM1_BEHAVIOR_ATTACK;
     result->meleeCellAdjustment = 1;
     result->updatedGroupCells = activeGroup->cells;
-    result->adjustedCreatureCell = centered ? -1 :
+    result->adjustedCreatureCell = centered || !cellFree ? -1 :
         packed_group_cell(activeGroup->cells, creatureIndex);
     result->nextEventType = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 + creatureIndex;
     result->nextEventDelayTicks = max_val(1, (ctx->creatureInfo.movementTicks >> 1) +
@@ -827,7 +833,9 @@ static int dm1_group_movement_possible_observer(
      * owner supplies the decoded raw DUNGEON bits; this pure layer never
      * promotes an absent or unsupported square into a clear one. */
     if (!facts->inBounds || facts->isWall || facts->isStairs ||
-        (facts->isOpenPit && !(allowImaginaryPitsAndFakeWalls && facts->isImaginaryPit)) ||
+        (facts->isOpenPit &&
+         !(ctx->creatureInfo.attributes & DM1_ATTR_LEVITATION) &&
+         !(allowImaginaryPitsAndFakeWalls && facts->isImaginaryPit)) ||
         (facts->isFakeWall && !facts->isOpenFakeWall &&
          !(allowImaginaryPitsAndFakeWalls && facts->isImaginaryFakeWall))) {
         if (outBlockedByWall) *outBlockedByWall = 1;
@@ -875,6 +883,19 @@ int F0811_DM1_GROUP_IsMovementPossible_Compat(
     int* outBlockedByGroup)
 {
     return dm1_group_movement_possible_observer(ctx, direction, allowImaginaryPitsAndFakeWalls, outBlockedByWall, outBlockedByDoor, outBlockedByParty, outBlockedByGroup, NULL);
+}
+
+int F0811b_DM1_GROUP_IsMovementPossibleWithObserver_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    int direction,
+    int allowImaginaryPitsAndFakeWalls,
+    int* outBlockedByParty,
+    const DM1GroupMovementObserver_Compat* movementObserver)
+{
+    int wall, door, group;
+    return dm1_group_movement_possible_observer(ctx, direction,
+        allowImaginaryPitsAndFakeWalls, &wall, &door, outBlockedByParty,
+        &group, movementObserver);
 }
 
 /* =========================================================================
@@ -1865,6 +1886,102 @@ wander:
     return 1;
 }
 
+/* GROUP.C F0209:2415 enters F0207 here. Plans the attack or theft of one
+ * creature that has already passed the range, facing and cell tests. */
+int F0810d_DM1_GROUP_PlanCreatureAttack_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    struct DM1ActiveGroup_Compat* activeGroup,
+    int creatureIndex,
+    struct RngState_Compat* rng,
+    struct DM1BehaviorResult_Compat* result)
+{
+    const int eventType =
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 + creatureIndex;
+
+    if (!ctx || !activeGroup || !rng || !result) return 0;
+    struct DM1CreatureProjectileAttack_Compat projectile;
+    if (ctx->creatureType == DM1_CREATURE_TYPE_GIGGLER) {
+        if(ctx->f0193I34EProgramAdmitted==1){
+            /* ACTION_ATTACK is the real F0207 action token:
+             * its owner branches to F0193, never F0230.
+             * Defer ALL legacy F0822 and continuation RNG. */
+            result->actionKind=DM1_ACTION_ATTACK;
+            result->attackIsProjectile=0;
+            result->newBehavior=DM1_BEHAVIOR_ATTACK;
+            result->nextEventType=eventType;
+            result->nextEventDelayTicks=0;
+            result->deferF0193Continuation=1;
+            return 1;
+        }
+        struct DM1GigglerStealResult_Compat steal;
+        F0822_DM1_GIGGLER_ResolveStealAttempt_Compat(
+            ctx->targetChampionDexterity,
+            ctx->targetChampionOccupiedSlotMask,
+            ctx->targetChampionLuckyAttemptMask,
+            rng, &steal);
+        result->actionKind = DM1_ACTION_STEAL;
+        result->attackIsProjectile = 0;
+        result->newBehavior = steal.newBehavior;
+        result->stealSlotIndex = steal.stealSlotIndex;
+        result->stolenSlotMask = steal.stolenSlotMask;
+        result->stolenCount = steal.stolenCount;
+        result->gigglerInitialStealCounter =
+            steal.initialCounter;
+        result->gigglerFleeDelayTicks = steal.fleeDelayTicks;
+        if (steal.shouldFlee) {
+            activeGroup->delayFleeingFromTarget =
+                steal.fleeDelayTicks;
+            result->nextEventType =
+                DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+            result->nextEventDelayTicks =
+                steal.fleeDelayTicks;
+        } else {
+            result->nextEventType = eventType;
+            result->nextEventDelayTicks =
+                DM1_NEXT_BEHAVIOR_TICKS(
+                    ctx->creatureInfo.animationTicks) +
+                F0732_COMBAT_RngRandom_Compat(rng, 2);
+            if (result->nextEventDelayTicks < 1)
+                result->nextEventDelayTicks = 1;
+        }
+        return 1;
+    }
+    if (ctx->f0193I34EProgramAdmitted == 1) {
+        /* Admitted native English F0207 owns target-cell,
+         * projectile/melee choice and continuation RNG. */
+        result->actionKind = DM1_ACTION_ATTACK;
+        result->attackIsProjectile = 0;
+        result->newBehavior = DM1_BEHAVIOR_ATTACK;
+        result->nextEventType = eventType;
+        result->nextEventDelayTicks = 0;
+        result->deferF0193Continuation = 2;
+        return 1;
+    }
+    F0823_DM1_GROUP_ResolveProjectileAttack_Compat(
+        ctx, activeGroup, creatureIndex, rng, &projectile);
+    result->actionKind = DM1_ACTION_ATTACK;
+    result->attackIsProjectile = projectile.shouldLaunch;
+    if (projectile.shouldLaunch) {
+        result->attackTargetCell = projectile.targetCell;
+        result->projectileThing = projectile.projectileThing;
+        result->projectileKineticEnergy = projectile.kineticEnergy;
+        result->projectileAttack = projectile.attack;
+        result->projectileStepEnergy = projectile.stepEnergy;
+        result->projectileDirection = projectile.direction;
+        result->projectileUseSpellSoundFallback =
+            projectile.useSpellSoundFallback;
+    }
+    result->newBehavior = DM1_BEHAVIOR_ATTACK;
+    result->nextEventType = eventType;
+    result->nextEventDelayTicks =
+        DM1_NEXT_BEHAVIOR_TICKS(
+            ctx->creatureInfo.animationTicks) +
+        F0732_COMBAT_RngRandom_Compat(rng, 2);
+    if (result->nextEventDelayTicks < 1)
+        result->nextEventDelayTicks = 1;
+    return 1;
+}
+
 int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     struct DM1ActiveGroup_Compat* activeGroup,
@@ -2491,87 +2608,8 @@ int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
                         return 1;
                     }
 
-                    struct DM1CreatureProjectileAttack_Compat projectile;
-                    if (ctx->creatureType == DM1_CREATURE_TYPE_GIGGLER) {
-                        if(ctx->f0193I34EProgramAdmitted==1){
-                            /* ACTION_ATTACK is the real F0207 action token:
-                             * its owner branches to F0193, never F0230.
-                             * Defer ALL legacy F0822 and continuation RNG. */
-                            result->actionKind=DM1_ACTION_ATTACK;
-                            result->attackIsProjectile=0;
-                            result->newBehavior=DM1_BEHAVIOR_ATTACK;
-                            result->nextEventType=eventType;
-                            result->nextEventDelayTicks=0;
-                            result->deferF0193Continuation=1;
-                            return 1;
-                        }
-                        struct DM1GigglerStealResult_Compat steal;
-                        F0822_DM1_GIGGLER_ResolveStealAttempt_Compat(
-                            ctx->targetChampionDexterity,
-                            ctx->targetChampionOccupiedSlotMask,
-                            ctx->targetChampionLuckyAttemptMask,
-                            rng, &steal);
-                        result->actionKind = DM1_ACTION_STEAL;
-                        result->attackIsProjectile = 0;
-                        result->newBehavior = steal.newBehavior;
-                        result->stealSlotIndex = steal.stealSlotIndex;
-                        result->stolenSlotMask = steal.stolenSlotMask;
-                        result->stolenCount = steal.stolenCount;
-                        result->gigglerInitialStealCounter =
-                            steal.initialCounter;
-                        result->gigglerFleeDelayTicks = steal.fleeDelayTicks;
-                        if (steal.shouldFlee) {
-                            activeGroup->delayFleeingFromTarget =
-                                steal.fleeDelayTicks;
-                            result->nextEventType =
-                                DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
-                            result->nextEventDelayTicks =
-                                steal.fleeDelayTicks;
-                        } else {
-                            result->nextEventType = eventType;
-                            result->nextEventDelayTicks =
-                                DM1_NEXT_BEHAVIOR_TICKS(
-                                    ctx->creatureInfo.animationTicks) +
-                                F0732_COMBAT_RngRandom_Compat(rng, 2);
-                            if (result->nextEventDelayTicks < 1)
-                                result->nextEventDelayTicks = 1;
-                        }
-                        return 1;
-                    }
-                    if (ctx->f0193I34EProgramAdmitted == 1) {
-                        /* Admitted native English F0207 owns target-cell,
-                         * projectile/melee choice and continuation RNG. */
-                        result->actionKind = DM1_ACTION_ATTACK;
-                        result->attackIsProjectile = 0;
-                        result->newBehavior = DM1_BEHAVIOR_ATTACK;
-                        result->nextEventType = eventType;
-                        result->nextEventDelayTicks = 0;
-                        result->deferF0193Continuation = 2;
-                        return 1;
-                    }
-                    F0823_DM1_GROUP_ResolveProjectileAttack_Compat(
-                        ctx, activeGroup, creatureIndex, rng, &projectile);
-                    result->actionKind = DM1_ACTION_ATTACK;
-                    result->attackIsProjectile = projectile.shouldLaunch;
-                    if (projectile.shouldLaunch) {
-                        result->attackTargetCell = projectile.targetCell;
-                        result->projectileThing = projectile.projectileThing;
-                        result->projectileKineticEnergy = projectile.kineticEnergy;
-                        result->projectileAttack = projectile.attack;
-                        result->projectileStepEnergy = projectile.stepEnergy;
-                        result->projectileDirection = projectile.direction;
-                        result->projectileUseSpellSoundFallback =
-                            projectile.useSpellSoundFallback;
-                    }
-                    result->newBehavior = DM1_BEHAVIOR_ATTACK;
-                    result->nextEventType = eventType;
-                    result->nextEventDelayTicks =
-                        DM1_NEXT_BEHAVIOR_TICKS(
-                            ctx->creatureInfo.animationTicks) +
-                        F0732_COMBAT_RngRandom_Compat(rng, 2);
-                    if (result->nextEventDelayTicks < 1)
-                        result->nextEventDelayTicks = 1;
-                    return 1;
+                    return F0810d_DM1_GROUP_PlanCreatureAttack_Compat(
+                        ctx, activeGroup, creatureIndex, rng, result);
                 }
             }
 

@@ -2150,8 +2150,20 @@ static void run_orch_magical_wall_nonzero_adjusted_explosion_case(
     assert(world.timeline.events[0].aux0 == 0);
     assert(world.timeline.events[0].aux1 == expectedExplosionType);
     assert(world.timeline.events[0].aux2 == expectedAttack);
-    for (i = 0; i < result.emissionCount; ++i) {
-        assert(result.emissions[i].kind != EMIT_SOUND_REQUEST);
+    {
+        /* PROJEXPL.C F0213:151-157: a spell burst on a wall is heard once.
+         * Fireball, slime and lightning use an explosion sound, the rest
+         * the spell sound. */
+        const int expectedSound = expectedExplosionType >= C003_EXPLOSION_HARM_NON_MATERIAL
+            ? DM1_SND_SPELL : expectedAttack > 80
+            ? DM1_SND_STRONG_EXPLOSION : DM1_SND_WEAK_EXPLOSION;
+        int heard = 0;
+        for (i = 0; i < result.emissionCount; ++i) {
+            if (result.emissions[i].kind != EMIT_SOUND_REQUEST) continue;
+            assert(result.emissions[i].payload[0] == expectedSound);
+            ++heard;
+        }
+        assert(heard == 1);
     }
 
     memset(&input, 0, sizeof(input));
@@ -5390,8 +5402,12 @@ static void check_orch_explosion_group_damage(int zeroRoll) {
     memset(&result, 0, sizeof(result));
     assert(F0884_ORCH_AdvanceOneTick_Compat(&world, &input, &result) == ORCH_OK);
     assert(world.explosions.count == 0);
-    assert(world.timeline.count == 0);
+    /* PROJEXPL.C F0220:855-857: a group that survives the cloud reacts to
+     * the danger on its square. */
+    assert(world.timeline.count == (zeroRoll ? 1 : 0));
     if (zeroRoll) {
+        assert(world.timeline.events[0].kind == TIMELINE_EVENT_CREATURE_REACTION);
+        assert(world.timeline.events[0].aux2 == DM1_EVENT_REACTION_DANGER_ON_SQUARE);
         /* Swamp slime resistance 14, seed 11: cloud AoE, F0192 and
          * F0191 consume three draws. F0192 yields 1, F0191 yields 0. */
         assert(world.masterRng.seed == 1190727812u);

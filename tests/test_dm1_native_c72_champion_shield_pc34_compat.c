@@ -105,6 +105,7 @@ static int inventory(M11_GameViewState* view,int hero)
  int x,y,w,h;RT_CHECK(M11_GameView_GetV1StatusNameZone(hero,&x,&y,&w,&h));
  int clicked=M11_GameView_HandlePointerButton(view,x+w/2,y+h/2,M11_DM1_MOUSE_MASK_RIGHT);
  (void)M11_GameView_HandlePointerButtonRelease(view,x+w/2,y+h/2,M11_DM1_MOUSE_MASK_RIGHT);
+ for(int q=0;q<8;q++)(void)M11_GameView_PollDm1SourceCommands(view);
  return clicked!=M11_GAME_INPUT_IGNORED&&view->inventoryPanelActive&&view->dm1InventoryChampionOrdinal==hero+1;
 }
 /* Owned synthetic four-sample PCM in the same valid resident-bank shape as
@@ -156,6 +157,7 @@ static int paid_mouth(int ordinal,int oldDefense,int failMode)
  UI_REQUIRE(inventory(&view,0)&&M11_GameView_GetV1InventorySourceSlotBoxZone(9,&x,&y,&w,&h));
  UI_REQUIRE(M11_GameView_HandlePointerButton(&view,x+w/2,33+y+h/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED);
  (void)M11_GameView_HandlePointerButtonRelease(&view,x+w/2,33+y+h/2,M11_DM1_MOUSE_MASK_LEFT);
+ for(int q=0;q<8;q++)(void)M11_GameView_PollDm1SourceCommands(&view);
  UI_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view)==flask&&
   view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]==THING_NONE&&inventory(&view,1));
  if(failMode==1) {
@@ -181,6 +183,7 @@ static int paid_mouth(int ordinal,int oldDefense,int failMode)
   ok=1;goto done;
  }
  (void)M11_GameView_HandlePointerButtonRelease(&view,64,54,M11_DM1_MOUSE_MASK_LEFT);
+ for(int q=0;q<8;q++)(void)M11_GameView_PollDm1SourceCommands(&view);
  fprintf(stderr,"C72 actual mouth clicked%d type%d power%d rawPower%d oldPower%d flag%d held%04x shield%d expected%d seq%u mask%u sound%d rng%u/%u icons%u/%u statdiff%d\n",clicked,potion.type,potion.power,raw[2],beforeRaw[2],potion.doNotDiscard,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view),view.world.lifecycle.champions[1].shieldDefense,expected,view.dm1C72StatusRedraw.sequence,view.dm1C72StatusRedraw.championMask,view.audioState.lastSoundIndex,rng.seed,view.world.masterRng.seed,view.dm1C71IconBoundMask,view.dm1C71IconInvisibleMask,memcmp(statistics,view.world.party.champions[1].attributes,sizeof(statistics)));
  UI_REQUIRE(clicked!=M11_GAME_INPUT_IGNORED&&!view.world.pc34NativeTimelineFault&&
   potion.type==20&&(raw[3]&127)==20&&raw[2]==beforeRaw[2]&&

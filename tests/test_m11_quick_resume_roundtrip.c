@@ -277,10 +277,10 @@ int main(void) {
     int pc34Index;
     char saveTemplate[] = "/tmp/firestaff-m11-resume-XXXXXX";
     char savePath[512];
-    M11_GameViewState view;
-    M11_GameViewState resumed;
-    M11_GameViewState originalResumed;
-    M11_GameViewState roundtripLoaded;
+    static M11_GameViewState view;
+    static M11_GameViewState resumed;
+    static M11_GameViewState originalResumed;
+    static M11_GameViewState roundtripLoaded;
     M11_GameLaunchSpec spec;
     DM1OriginalSaveClassifyResult exportedPc34;
     int mapIndex, mapX, mapY, direction;

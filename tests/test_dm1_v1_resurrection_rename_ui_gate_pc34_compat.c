@@ -103,6 +103,41 @@ static void test_name_gate_and_ok(void)
                   "REVIVE.C F0281:464");
 }
 
+static void test_title_space_and_duplicate_name(void)
+{
+    DM1_V1_ResurrectionRenameUiGatePc34Compat state;
+    const char *typed = "bob  \r .";
+
+    dm1_v1_resurrection_rename_ui_gate_init_pc34(
+        &state, DM1_V1_RESURRECTION_RENAME_UI_COMMAND_REINCARNATE_PC34_COMPAT);
+    for (; *typed; ++typed) {
+        (void)dm1_v1_resurrection_rename_ui_gate_apply_ascii_pc34(&state,
+                                                                  *typed);
+    }
+    CHECK_REDMCSB(strcmp(state.title, ".") == 0 &&
+                      state.rejectedLeadingSpaceCount == 1,
+                  "REVIVE.C F0281:682 leading title space ignored");
+    dm1_v1_resurrection_rename_ui_gate_init_pc34(
+        &state, DM1_V1_RESURRECTION_RENAME_UI_COMMAND_REINCARNATE_PC34_COMPAT);
+    for (typed = "bob  "; *typed; ++typed) {
+        (void)dm1_v1_resurrection_rename_ui_gate_apply_ascii_pc34(&state,
+                                                                  *typed);
+    }
+    CHECK_REDMCSB(dm1_v1_resurrection_rename_ui_gate_apply_command_pc34(
+                      &state,
+                      DM1_V1_RESURRECTION_RENAME_UI_COMMAND_OK_PC34_COMPAT) == 1 &&
+                      strcmp(state.name, "BOB") == 0,
+                  "REVIVE.C F0281:624-629");
+    dm1_v1_resurrection_rename_ui_gate_reject_duplicate_pc34(&state);
+    CHECK_REDMCSB(strcmp(state.name, "BOB  ") == 0 &&
+                      state.characterIndex == 5 && !state.okAccepted &&
+                      !state.returned && state.duplicateNameRejectedCount == 1,
+                  "REVIVE.C F0281:630-640 duplicate restores typed name");
+    CHECK_REDMCSB(dm1_v1_resurrection_rename_ui_gate_apply_ascii_pc34(
+                      &state, 'x') == 1 && strcmp(state.name, "BOB  X") == 0,
+                  "REVIVE.C F0281:690 typing continues at the cursor");
+}
+
 static void test_name_to_title_and_backspace(void)
 {
     DM1_V1_ResurrectionRenameUiGatePc34Compat state;
@@ -293,6 +328,7 @@ int main(void)
 {
     test_panel_command_gate();
     test_name_gate_and_ok();
+    test_title_space_and_duplicate_name();
     test_name_to_title_and_backspace();
     test_title_specials_and_full_limit();
     test_host_input_decisions();

@@ -46,9 +46,10 @@ static int preflight(void* user,const struct GameWorld_Compat* world,int champio
     struct Service* s=user;s->calls++;
     if(champion!=0||world!=&f.world||s->calls!=1){s->bad=1;return 0;}
     struct Oracle prefix={0};prefix.seed=s->beforeC38;
-    /* Source F0228 direction, F0209 RANDOM16, centered F0207 target2.
+    /* Source F0228 direction, lone-creature cell word (GROUP.C:2360),
+     * F0209 RANDOM16, centered F0207 target2.
      * Giggler ATTR4510 has ATTACK_ANY: target champion RANDOM4. */
-    literal_random(&prefix,2);literal_random(&prefix,16);literal_random(&prefix,2);literal_random(&prefix,4);
+    literal_random(&prefix,2);literal_random(&prefix,65536);literal_random(&prefix,16);literal_random(&prefix,2);literal_random(&prefix,4);
     if(prefix.seed!=world->masterRng.seed){s->bad=1;return 0;}
     s->expected.seed=world->masterRng.seed;
     s->expected.luck=s->initialLuck;s->expected.luckMin=s->initialMin;s->expected.luckMax=s->initialMax;
@@ -140,7 +141,10 @@ static int actual_c38_theft(uint32_t coldSeed,int requiredThefts,int initialLuck
     unsigned continuationCoin=literal_random(&final,2);
     /* Original G0243 Giggler AnimationTicks0222: attack aspect nibble2,
      * next behavior nibble2. F0208 stores the earliest and exact delta. */
-    uint32_t aspectTime=102u+2u+aspectCoin,behaviorTime=102u+2u+continuationCoin;
+    /* GROUP.C:2461 adds the popped C38's own Ticks to the aspect time. They
+     * are C37's aspect deadline 101+2+coin less its C38 time 102. */
+    uint32_t incomingTicks=1u+((coldPrefix.seed>>8)&1u);
+    uint32_t aspectTime=102u+2u+aspectCoin+incomingTicks,behaviorTime=102u+2u+continuationCoin;
     int nextType=aspectTime<behaviorTime?33:38;
     uint32_t nextTime=aspectTime<behaviorTime?aspectTime:behaviorTime;
     unsigned nextTicks=aspectTime<behaviorTime?behaviorTime-aspectTime:aspectTime-behaviorTime;
@@ -156,7 +160,7 @@ static int actual_c38_theft(uint32_t coldSeed,int requiredThefts,int initialLuck
         /* Literal source vector, declared before any engine execution:
          * exact negative bytes FD/FF at actual F0300 boundaries. */
         RT_CHECK(service.expected.removalLuck[0]==-3&&service.expected.removalLuck[1]==-1&&
-            service.expected.luck==3&&service.expected.seed==UINT32_C(0x314c1436));
+            service.expected.luck==5&&service.expected.seed==UINT32_C(0xca8efafe));
     }
     RT_CHECK(f.world.masterRng.seed==final.seed&&hero->hp.current==200&&
         f.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_PARRY].experience==parryBefore&&
@@ -269,7 +273,7 @@ static int actual_c38_service_failure(int missing)
     unsigned char beforeAspect=f.world.creatureAI[0].aspect[0];
     int32_t parryBefore=f.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_PARRY].experience;
     struct Oracle prefix={0};prefix.seed=service.beforeC38;
-    literal_random(&prefix,2);literal_random(&prefix,16);literal_random(&prefix,2);literal_random(&prefix,4);
+    literal_random(&prefix,2);literal_random(&prefix,65536);literal_random(&prefix,16);literal_random(&prefix,2);literal_random(&prefix,4);
     if(!missing){
         RT_CHECK(literal_first_removal(&prefix)&&prefix.stolen==1&&prefix.sequence[0]==0&&
             prefix.luck==0&&!prefix.flee&&prefix.delay==0);
@@ -308,9 +312,9 @@ static int actual_c38_service_failure(int missing)
 
 int main(void)
 {
-    /* Two predeclared edge vectors, not seeds selected after execution. */
-    if(!actual_c38_theft(0,2,0,0,0)||!actual_c38_theft(2,0,0,0,0)||
-       !actual_c38_theft(0,2,-5,-10,50))return 1;
+    /* Seeds come from the literal model above, not from engine results. */
+    if(!actual_c38_theft(0,2,0,0,0)||!actual_c38_theft(22,0,0,0,0)||
+       !actual_c38_theft(8,2,-5,-10,50))return 1;
     if(!actual_c38_service_failure(1)||!actual_c38_service_failure(0))return 1;
     puts("PASS genuine native C38 F0193 hand theft and Lucky no-theft");return 0;
 }

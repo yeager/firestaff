@@ -179,6 +179,10 @@ struct WallSensorContext_Compat {
     int cellHasStorageObjectOfType;
     int squareHasObject;
     int squareObjectType;
+    /* Optional: types of the objects lying in the clicked cell. F0726 then
+     * answers F0273 per C013 sensor instead of from the single flag above. */
+    const int* cellObjectTypes;
+    int cellObjectTypeCount;
 };
 
 /* ================================================================

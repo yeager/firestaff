@@ -34,6 +34,12 @@ static inline void rt_group_raw(ResidentTpFixture *f,int i)
     for(int c=0;c<4;c++)rt_word(r+6+c*2,g->health[c]);
     rt_word(r+14,(g->behavior&15)|((g->count&3)<<5)|((g->direction&3)<<8)|((g->doNotDiscard&1)<<10));
 }
+/* GROUP.C F0183:434-435: on the party map a C04's raw Cells byte holds its
+ * ACTIVE_GROUP index; the formation itself is in ACTIVE_GROUP.Cells. */
+static inline void rt_group_raw_active(ResidentTpFixture *f,int i)
+{
+    rt_group_raw(f,i);f->rawGroups[16*i+5]=(unsigned char)f->world.pc34ActiveGroupSourceSlot[i];
+}
 static inline int rt_init(ResidentTpFixture *f,int narrowMap1)
 {
     memset(f,0,sizeof(*f));RT_CHECK(F0881_WORLD_InitDefault_Compat(&f->world,0xF0206u));

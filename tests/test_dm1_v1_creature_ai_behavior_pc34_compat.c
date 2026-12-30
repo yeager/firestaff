@@ -1579,6 +1579,41 @@ static void test_quarter_square_melee_cell_adjusts_before_attack(void) {
 }
 
 /* =========================================================
+ *  Test 19b: GROUP.C F0209:2402-2407 never puts two creatures in one cell
+ * ========================================================= */
+static void test_melee_cell_adjust_uses_only_free_cells(void) {
+    int moved = 0;
+    int stayed = 0;
+    int shared = 0;
+
+    for (uint32_t seed = 0; seed < 64; ++seed) {
+        struct DM1GroupBehaviorContext_Compat ctx = make_default_ctx();
+        struct DM1ActiveGroup_Compat ag = make_default_ag();
+        struct RngState_Compat rng = make_rng(seed * 2654435761u + 1u);
+        struct DM1BehaviorResult_Compat result;
+
+        ctx.groupBehavior = DM1_BEHAVIOR_ATTACK;
+        ctx.eventType = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 + 1;
+        ctx.creatureSize = DM1_SIZE_QUARTER_SQUARE;
+        ctx.creatureCount = 1;
+        ctx.creatureInfo.ranges = 0x1003;
+        ctx.creatureInfo.movementTicks = 20;
+        ctx.currentGroupPrimaryDirToParty = 0; /* front cells 0 and 1 */
+        ctx.distanceToVisibleParty = 1;
+        ctx.currentGroupDistanceToParty = 1;
+        ag.cells = 0x0C; /* creature 0 in cell 0, creature 1 in cell 3 */
+        if (!F0810_DM1_GROUP_DispatchBehavior_Compat(&ctx, &ag, &rng, &result) ||
+            result.actionKind != DM1_ACTION_ADJUST_CELL) continue;
+        if (ag.cells == 0x08 && result.adjustedCreatureCell == 2) ++moved;
+        else if (ag.cells == 0x0C && result.adjustedCreatureCell == -1) ++stayed;
+        else ++shared;
+    }
+    EXPECT_EQ(shared, 0, "melee_adjust_free: no creature enters an occupied cell");
+    EXPECT_EQ(moved > 0, 1, "melee_adjust_free: opposite free cell is used");
+    EXPECT_EQ(stayed > 0, 1, "melee_adjust_free: creature can also stay put");
+}
+
+/* =========================================================
  *  Test 20: Attack-any back-row creature may bypass melee shuffle
  * ========================================================= */
 static void test_attack_any_back_row_bypasses_cell_adjust(void) {
@@ -2366,6 +2401,7 @@ int main(void) {
     test_giggler_steal_luck_stops_before_backpack_random();
     test_giggler_attack_dispatch_steals();
     test_quarter_square_melee_cell_adjusts_before_attack();
+    test_melee_cell_adjust_uses_only_free_cells();
     test_attack_any_back_row_bypasses_cell_adjust();
     test_fixed_possessions_animated_armour_are_cursed();
     test_fixed_possessions_pool_rng_order();

@@ -454,7 +454,7 @@ struct DM1BehaviorResult_Compat {
     int projectileUseSpellSoundFallback;
     int meleeCellAdjustment;   /* 1 when F0209 deferred melee to shift cells */
     int updatedGroupCells;     /* activeGroup->cells after source cell update */
-    int adjustedCreatureCell;  /* new cell, or -1 when centered */
+    int adjustedCreatureCell;  /* new cell, -1 when centered or not moved */
     int archenemyDoubleMove;   /* GROUP.C F0204 two-square archenemy move */
 };
 
@@ -893,6 +893,20 @@ typedef struct DM1GroupMovementObserver_Compat {
     void *user;
     void (*fluxcageHit)(void *user,int mapIndex,int mapX,int mapY,int direction);
 } DM1GroupMovementObserver_Compat;
+int F0810d_DM1_GROUP_PlanCreatureAttack_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    struct DM1ActiveGroup_Compat* activeGroup,
+    int creatureIndex,
+    struct RngState_Compat* rng,
+    struct DM1BehaviorResult_Compat* result);
+
+int F0811b_DM1_GROUP_IsMovementPossibleWithObserver_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    int direction,
+    int allowImaginaryPitsAndFakeWalls,
+    int* outBlockedByParty,
+    const DM1GroupMovementObserver_Compat* movementObserver);
+
 int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
     const struct DM1GroupBehaviorContext_Compat *ctx,
     struct DM1ActiveGroup_Compat *activeGroup,struct RngState_Compat *rng,

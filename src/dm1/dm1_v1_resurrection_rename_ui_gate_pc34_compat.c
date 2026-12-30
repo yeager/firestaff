@@ -59,10 +59,8 @@ static int append_char(
           ch == '.' || ch == ',' || ch == ';' || ch == ':' || ch == ' ')) {
         return 0;
     }
-    if (state->fieldMode ==
-            DM1_V1_RESURRECTION_RENAME_UI_FIELD_NAME_PC34_COMPAT &&
-        ch == ' ' &&
-        state->characterIndex == 0) {
+    /* REVIVE.C F0281:682 rejects a leading space in name and title alike. */
+    if (ch == ' ' && state->characterIndex == 0) {
         state->rejectedLeadingSpaceCount++;
         return 0;
     }
@@ -160,6 +158,7 @@ static int handle_ok(
         state->characterIndex <= 0) {
         return 0;
     }
+    memcpy(state->untrimmedName, state->name, sizeof(state->untrimmedName));
     len = (int)strlen(state->name);
     while (len > 0 && state->name[len - 1] == ' ') {
         state->name[--len] = '\0';
@@ -170,6 +169,21 @@ static int handle_ok(
     state->returned = 1;
     state->okAccepted = 1;
     return 1;
+}
+
+/* REVIVE.C F0281:624-640: a name already used in the party puts back the
+ * untrimmed text, so the cursor index still matches the edited string. */
+void
+dm1_v1_resurrection_rename_ui_gate_reject_duplicate_pc34(
+    DM1_V1_ResurrectionRenameUiGatePc34Compat *state)
+{
+    if (!state || !state->okAccepted) {
+        return;
+    }
+    memcpy(state->name, state->untrimmedName, sizeof(state->name));
+    state->returned = 0;
+    state->okAccepted = 0;
+    state->duplicateNameRejectedCount++;
 }
 
 void

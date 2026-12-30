@@ -1137,6 +1137,41 @@ int F0725_SENSOR_ProcessFloorSquare_Compat(
     return 1;
 }
 
+/* MOVESENS.C F0275 changes G0415, L0761 and the cell's object list as each
+ * sensor triggers (1468-1475, 1527-1536), so a later sensor in the same
+ * click sees the new hand. Results stay deferred here: replay the earlier
+ * transfers into this sensor's context instead. C016 leaves L0761 stale,
+ * but it only runs as the last sensor of its cell. */
+static void f0275_apply_earlier_transfers(
+    const struct SensorTriggerResultList_Compat* earlier,
+    const struct DungeonSensor_Compat* sensor,
+    struct WallSensorContext_Compat* ctx)
+{
+    int type = (int)sensor->sensorData;
+    int stored = ctx->cellHasStorageObjectOfType != 0;
+    int i;
+
+    if (ctx->cellObjectTypes) {
+        stored = 0;
+        for (i = 0; i < ctx->cellObjectTypeCount; ++i)
+            stored += ctx->cellObjectTypes[i] == type;
+    }
+    for (i = 0; i < earlier->count; ++i) {
+        const struct SensorTriggerResult_Compat* result = &earlier->results[i];
+        if (result->leaderHandObjectRemoved) {
+            ctx->leaderEmptyHanded = 1;
+            ctx->leaderHandObjectType = -1;
+        }
+        if (result->leaderHandObjectReceived) {
+            ctx->leaderEmptyHanded = 0;
+            ctx->leaderHandObjectType = result->leaderHandObjectTypeReceived;
+        }
+        if (result->wallStorageObjectType == type)
+            stored += result->wallStorageObjectStored - result->wallStorageObjectTaken;
+    }
+    ctx->cellHasStorageObjectOfType = stored > 0;
+}
+
 /* ================================================================
  *  F0726 — Process wall click on a square
  *  Source: F0275_SENSOR_IsTriggeredByClickOnWall outer loop
@@ -1183,6 +1218,7 @@ int F0726_SENSOR_ProcessWallClick_Compat(
 
         /* Build local context with remaining same-cell count. */
         localCtx = *ctx;
+        f0275_apply_earlier_transfers(outList, &sensorData[sIdx], &localCtx);
         localCtx.cell = sensors[i].cell & 3;
         if (remainingByCell[localCtx.cell] > 0) {
             remainingByCell[localCtx.cell]--;

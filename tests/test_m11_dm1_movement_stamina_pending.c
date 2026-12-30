@@ -7,6 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Stamina debt 2 >> 1 is one point. CLIKMENU.C F0366:294 adds the bump:
+ * F0321 scales attack 1 of type C2_ATTACK_SELF by (130 - defense) / 64,
+ * which is two points without armour. */
+enum { BLOCKED_STEP_DAMAGE = 3 };
+
 static int run_case(int existingPhysicalDamage)
 {
     static M11_GameViewState view;
@@ -62,7 +67,7 @@ static int run_case(int existingPhysicalDamage)
     (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP);
     if (!view.lastDm1V1MovementPipelineResult.core.movementBlocked ||
         champ->stamina.current != 0 || champ->hp.current != 100 ||
-        view.world.pendingChampionCombat[0].damageApplied != 1 + 4 * existingPhysicalDamage ||
+        view.world.pendingChampionCombat[0].damageApplied != BLOCKED_STEP_DAMAGE + 4 * existingPhysicalDamage ||
         (!!(view.world.pendingChampionCombatTargetReceipt[0] & 0x200)) == existingPhysicalDamage) {
         fprintf(stderr, "FAIL physical=%d blocked=%d hp=%u pending=%d receipt=%x\n",
             existingPhysicalDamage, view.lastDm1V1MovementPipelineResult.core.movementBlocked,
@@ -71,7 +76,7 @@ static int run_case(int existingPhysicalDamage)
         ok = 0;
     }
     F0889_ORCH_ApplyPendingDamage_Compat(&view.world, &result);
-    if (champ->hp.current != 99 - 4 * existingPhysicalDamage ||
+    if (champ->hp.current != 100 - BLOCKED_STEP_DAMAGE - 4 * existingPhysicalDamage ||
         view.world.pendingChampionCombat[0].damageApplied != 0) ok = 0;
     M11_Audio_Shutdown(&view.audioState);
     return ok;

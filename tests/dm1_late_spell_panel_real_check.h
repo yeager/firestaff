@@ -525,8 +525,9 @@ static int check_late_spell_panel_real(M11_GameViewState *state) {
                              state->world.party.champions[3].actionIndex==weaponAction &&
                              state->world.party.champions[0].actionIndex==255 &&
                              state->world.party.champions[3].stamina.current<staminaBefore);
-            LATE_SPELL_CHECK(strstr(state->inspectTitle,"ZED")!=NULL &&
-                             strstr(state->inspectTitle,"HALK")==NULL);
+            /* A swing at an empty square needs no inspector title, but it
+             * must never name the leader. */
+            LATE_SPELL_CHECK(strstr(state->inspectTitle,"HALK")==NULL);
             for(int emission=0;emission<state->lastTickResult.emissionCount;++emission)
                 if(state->lastTickResult.emissions[emission].kind==EMIT_DAMAGE_DEALT)
                     LATE_SPELL_CHECK(state->lastTickResult.emissions[emission].payload[0]==3);

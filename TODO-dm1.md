@@ -15,30 +15,65 @@ same stop exists on 635380b1.
 
 ## Source audit follow-up (2026-12-30)
 
-- The host stairs key (`m11_try_stairs_transition`) runs F0003 but not the
-  F0267 sensor passes that walking into stairs performs.
-- MOVESENS.C F0275 updates the leader hand between wall sensors in one cell.
-  F0726 evaluates all of them with the hand from before the click. Check
-  whether an original square depends on it.
-- Sensor capacity is 8 per square; the source has no limit. Count the
-  original dungeon's largest square.
-- GROUP.C AI, PROJEXPL.C, REVIVE.C and ENDGAME.C were not audited.
+GROUP.C, PROJEXPL.C and REVIVE.C F0280-F0283 have been compared with the
+PC 3.4 English source; the deviations found are fixed. ENDGAME.C and most
+drawing code have not been audited.
 
-## DM1 real-media tests that fail on main
+## DM1 tests that still fail on main
 
-Run with original media in a cloud container on 2026-12-30, these fail on
-07e5a9c8. The causes are not diagnosed; some may come from the container.
+Run in a cloud container on 2026-12-30 with original PC34, Amiga and Atari
+media. `~/.firestaff/data/dm1` must point at the zip folder. No known game
+fault is behind the first two groups; the third is not diagnosed.
 
-- `m11_dm1_real_alcove_item_runtime_pc34` and `_fmtowns`.
-- PC34 host tests: `source_projectile_host`, `wall_dynamic_host`,
-  `multi_projectile_host`, `source_creature_host`,
-  `action_magic_projectile_real`, `object_teleporter_real`,
-  `idle_rest_regen_real` and `action_menu_eligibility_real`.
-- PC34 campaign tests: `campaign_first_key_real`,
-  `level10_snake_entry_real`, `level10_snake_combat_real`,
-  `campaign_level9_to_snake_real`, `campaign_level11_main_exit_real`.
-- The Amiga 2.0 and Atari ST (English, German, French) name, floor drop and
-  leader death tests, and most of their archive boot tests.
+Setup, not Firestaff:
+
+- FM Towns, STX and full retail manifest tests need media that was absent.
+- The `m12_main_menu_dm1-*` routes and `dm1_motion_present_diagnostics`
+  need the whole DM1/CSB/DM2 collection and a real display.
+
+Outdated expectations left to repair:
+
+- Modern picture hosts and probes measured with the older 448x272 view:
+  `source_projectile_host`, `wall_dynamic_host`, `multi_projectile_host`,
+  `source_creature_host`, `source_fireball_host`, `static_entrance_probe`
+  and the `t447`, `first_monster_modern` and `public_projectile` probes.
+- `mummy_legal_retreat_audit` and `next_mummy_frame_audit`: the party now
+  faces a wall that hides the Mummy at that point of the scripted route.
+- `creature_final_index_real`: same silhouettes, new hidden-pixel split.
+- Scripted walkthroughs that need a new recording:
+  - `campaign_first_key`: Copper key and fountain, tick 4758.
+  - `campaign_level9_to_snake`: the party lacks the item for the fourth plate.
+  - `campaign_level11_ruby_to_level13`: the walk to Skeleton lock 268.
+  - `campaign_level12_*` and `campaign_level13_entry`: the fight before the
+    Level 12 Topaz room.
+  - `normal_map3_first_supply`: the party now kills Rockpile 29, which the
+    end check expects alive.
+  - `normal_map3_west_food`, `normal_prisoner_release`, `normal_door54`, the
+    `natural_*` routes and `level9_campaign_*`: exact checks at the timed
+    entrance, the Worms and the Ghost before the map 3 Teowand.
+  - Native-boot routes (`native_map3_west_food`, `normal_map3_teowand`,
+    `normal_map7_cheese`, `normal_map8_arrival`, `short_native_map12`): a
+    champion dies in the Mummy fight before the first map 2 stairs.
+- `m11_rest_runtime_source_lock` measures F0331 on a synthetic world. The
+  original dungeon check `idle_rest_regen_real` passes.
+
+Not diagnosed:
+
+- `m11_quick_resume_roundtrip` no longer crashes, but the inventory's SAVE
+  icon leaves the panel open.
+- `dm1_v1_original_save_c11_m11_runtime`.
+- `dm1_v1_pc34_loose_startup_paths` and `conflicting_native_dungeon_rejected`:
+  a folder with a second, renamed or invalid dungeon file still starts.
+- `m11_inventory_full_panel_runtime_source_lock` crashes, and
+  `m11_action_stamina_runtime_source_lock` finds SONG.DAT where its fixture
+  expects none.
+- Many `pass5xx`-`pass9xx` source locks need a ReDMCSB folder or search for
+  code text that has moved.
+- `dm1_v1_projectile_source_peer_no_collision` and
+  `dm1_v1_explosion_group_carried_drop_sensor` on the compact timeline.
+- `m11_dm1_hoc_c127_resurrect_reincarnate_full`,
+  `hoc_rendered_mirror_click_route`, `hoc_runtime_frame_admission_consumption`
+  and `non_hoc_inscription_host_presentation_receipt`.
 
 ## Modern model quality
 

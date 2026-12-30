@@ -377,6 +377,19 @@ static int verify_hoc_plate_changes_indexed_view(M11_GameViewState* state,
                 plan.blit.graphicIndex, expectedGraphicIndex);
         return 0;
     }
+    {
+        /* PC34 F0108 places the whole native bitmap by its C1502 zone; the
+         * fixed G0206 rectangle above is the older MEDIA009 path. */
+        const M11_AssetSlot* art = M11_AssetLoader_Load(
+            &state->assetLoader, (unsigned int)expectedGraphicIndex);
+        if (!art || !art->loaded ||
+            !dm1_v1_floor_ornament_native_plan_pc34(
+                relativeForward, 0, globalOrnamentIndex,
+                art->width, art->height, 0, &plan)) {
+            fputs("HoC plate native source zone unavailable\n", stderr);
+            return 0;
+        }
+    }
     things = state->world.things;
     if (!things || !things->sensors) {
         fputs("plate sensor table missing\n", stderr);
@@ -428,7 +441,7 @@ static int verify_hoc_plate_changes_indexed_view(M11_GameViewState* state,
             fputs("PC34 indexed presentation palette is unavailable\n", stderr);
             return 0;
         }
-        for (y = 33; y < 168; ++y) for (x = 48; x < 272; ++x) {
+        for (y = 33; y < 169; ++y) for (x = 0; x < 224; ++x) {
             size_t at = (size_t)y * 320u + (size_t)x;
             if (rendered[at] != framebuffer[at]) {
                 unsigned int rgbDelta = 0;
@@ -3618,6 +3631,11 @@ int main(void)
         for (tick = 0; tick < 1500 &&
              state.world.party.champions[0].hp.current >= initialChampionHp &&
              !state.partyDead && !state.world.partyDead; ++tick)
+            audited_idle_tick(&state, &eventAudit);
+        /* CHAMPION.C F0320 asks for the cry one tick later, so let that
+         * tick run before checking that it was played. */
+        for (tick = 0; tick < 2 && eventAudit.championHurtC20Queued &&
+             !eventAudit.championHurtC20Played && !state.partyDead; ++tick)
             audited_idle_tick(&state, &eventAudit);
         if (!diagnosticProbe &&
             state.world.party.champions[0].hp.current < initialChampionHp &&

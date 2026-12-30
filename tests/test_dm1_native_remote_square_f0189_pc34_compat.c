@@ -1,5 +1,5 @@
 /* Constructed public63e source inputs, not original-media/native boot.
- * EN-PC34 keeps its registered F0268 priority-zero profile policy. */
+ * EN-PC34 gives a clear effect priority 3 (MOVESENS.C F0268:1020-1029). */
 #define main remote_square_existing_birth_main
 #include "test_dm1_native_projectile_birth_pc34_compat.c"
 #undef main
@@ -18,7 +18,7 @@ static int remote_fixture(int native,int full,int burst)
  struct ProjectileCreateInput_Compat launch;int slot;
  CHECK(init_fixture(full?(burst?3:2):8,3));
  CHECK(DM1_V1_SensorEditionPolicy_ResolveGraphicsMd5_Compat("fa6b1aa29e191418713bf2cda93d962e",&policy));
- CHECK(policy.f0268PriorityByEffect==0); /* actual registered EN-PC profile policy */
+ CHECK(policy.f0268PriorityByEffect==1); /* MOVESENS.C F0268:1020-1029 I34E: clear 3, toggle 2, set 1 */
  f.dungeon.dm1SensorEditionPolicyBound=1;
  f.dungeon.dm1SensorFloorC005PartyTypeFix=policy.floorC005PartyTypeFix;
  f.dungeon.dm1SensorFloorC009Supported=policy.floorC009Supported;
@@ -118,8 +118,8 @@ static int remote_case(int native,int full)
    else payload=f.world.timeline.events[n];
    if(payload.kind!=TIMELINE_EVENT_SQUARE_STATE||payload.aux0!=DM1_EVENT_CORRIDOR)continue;
    CHECK(payload.fireAtTick==115&&payload.mapIndex==0&&payload.mapX==0&&payload.mapY==1&&
-    payload.cell==0&&payload.aux1==DM1_EFFECT_CLEAR&&payload.aux4==0);
-   if(native)CHECK(source.type==DM1_EVENT_CORRIDOR&&source.map_time==115&&source.priority==0&&
+    payload.cell==0&&payload.aux1==DM1_EFFECT_CLEAR&&payload.aux4==3);
+   if(native)CHECK(source.type==DM1_EVENT_CORRIDOR&&source.map_time==115&&source.priority==3&&
     source.b_mapX==0&&source.b_mapY==1&&source.c_cell==0&&source.c_effect==DM1_EFFECT_CLEAR);
    count++;
   }

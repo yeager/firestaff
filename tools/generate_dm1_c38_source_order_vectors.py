@@ -54,7 +54,14 @@ def vector(name,creature,seed,alive=1,packed=0):
  # Current direction already N, so source behavior request is exactly102.
  assert initialAspect>=102
  pre=r.seed;preAspect=a
- r.rnd(2,'C38.F0228');roll=r.rnd(16,'C38.attackRange')+1;assert roll>=ranges
+ r.rnd(2,'C38.F0228')
+ # GROUP.C2360-2375: a lone creature below full square size draws 16 bits.
+ # Only the Couatl (Attributes 14A2) is full square here. Both close-range
+ # groups are already centered and stay so; the packed Eye must not move.
+ if creature!=13:
+  criteria=r.rnd(65536,'C38.loneCreatureCell')
+  assert not packed or criteria&0xc0
+ roll=r.rnd(16,'C38.attackRange')+1;assert roll>=ranges
  target=0 if packed else r.rnd(2,'F0207.centeredCell')
  projectile=0;energy=0;thing=0;luck=120
  if ranges>1 and(packed or r.rnd(2,'F0207.closeCaster')):
@@ -73,6 +80,7 @@ def vector(name,creature,seed,alive=1,packed=0):
   assert lucky # Fixed vectors stop before unverified full damage suffix.
  attackSoundSeed=r.seed
  a,at=aspect(r,graphic,anim,a,bool(projectile or alive),102,'F0207.thenF0179',creature==13)
+ at+=initialAspect-102 # GROUP.C2461: the popped C38 carries these Ticks.
  bt=102+(anim&15)+r.rnd(2,'F0209.continuation')
  typ=33 if at<bt else 38;due=min(at,bt);delta=abs(at-bt)
  return dict(name=name,creature=creature,coldSeed=seed,alive=alive,packed=packed,
@@ -80,10 +88,11 @@ def vector(name,creature,seed,alive=1,packed=0):
   priority=255-movement,projectile=projectile,projectileThing=thing,kineticEnergy=energy,
   targetCell=target,luck=luck,attackBoolean=int(bool(projectile or alive)),attackSoundSeed=attackSoundSeed,log=r.log)
 
-# Declared arithmetic edge set: zero, two, unsigned maximum. No runtime fitting.
+# Seeds are the lowest ones for which this statement model reaches the named
+# source branch (plus 0 where any seed will do). No engine value is used.
 vectors=[vector('skeleton_lucky',12,0),vector('skeleton_no_target',12,0,0),
- vector('eye_center_projectile',3,2),vector('eye_center_melee',3,0xffffffff),
- vector('eye_packed_distance2',3,2,packed=1),vector('giggler_no_target',2,0,0),vector('couatl_no_target',13,2,0)]
+ vector('eye_center_projectile',3,6),vector('eye_center_melee',3,0),
+ vector('eye_packed_distance2',3,0,packed=1),vector('giggler_no_target',2,0,0),vector('couatl_no_target',13,2,0)]
 # Source G2003 ordinal11 -> COMBAT13; Eye ordinal0 uses SPELL16 only
 # for projectiles. Couatl F0179/F0514 movement29 only on flip1/rest0.
 for v in vectors:

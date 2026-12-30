@@ -137,7 +137,7 @@ static void set_group_behavior(int behavior, int aiState)
 {
     f.groups[0].behavior = (unsigned char)behavior;
     f.world.creatureAI[0].stateKind = aiState;
-    rt_group_raw(&f, 0);
+    rt_group_raw_active(&f, 0);
 }
 
 static int test_actual_bootstrap_wander_and_fright(void)

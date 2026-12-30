@@ -24,6 +24,30 @@ All 46 DM1 weapons have [floor models](src/engine/dm1_modern_weapons.c) in
 Modern mode. They share 27 [baked Tripo models](docs/dm1/tripo-item-import.md#textured-floor-weapons). The [object review](docs/dm1/modern-object-visual-review.md#floor-weapons)
 records the source comparison and the remaining gaps.
 
+## DM1 creatures, projectiles and mirrors follow the PC 3.4 source
+
+- 2026-12-30: Creatures (GROUP.C F0202-F0209) animate while they wander,
+  notice the party sooner, attack when they bump into it, turn on delayed
+  moves and react to being hit by a missile. Ghosts pass closed doors,
+  levitating creatures cross pits, tall creatures need a high enough door,
+  and Lord Chaos can move two squares. Lone creatures centre and dodge.
+  A creature that changes corner before a melee attack only takes a free one
+  (F0209); two could share a corner, where missiles missed them.
+- Projectiles (PROJEXPL.C): half-square creatures are hit where they stand,
+  impacts make their explosion and thud sounds, flight continues through
+  chained teleporters, and defence 255 takes no damage. Poison clouds alarm
+  survivors, and Harm Non Material only hurts a Zytaz that is attacking.
+- Mirrors (REVIVE.C): the first champion starts the movement clock, opening
+  a mirror closes the attack menu, cancelling closes the spell area, and a
+  title cannot start with a space.
+- The stairs key runs the same sensors as walking, and several wall sensors
+  in one cell see the hand as each of them leaves it (F0275).
+- With an attack menu open, clicking the right part of an attack no longer
+  opens another champion's menu (CLIKMENU.C F0371).
+- Checked against the original PC34 dungeon by
+  `m11_dm1_pc34_source_side_effects_real` and by the new
+  `dm1_native_group_projectile_rules`. About 40 outdated tests were repaired.
+
 ## DM1 side effects of slot, rope and viewport controls
 
 - 2026-12-30: The status boxes' hands and the drop key now share the

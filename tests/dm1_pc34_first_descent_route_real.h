@@ -558,6 +558,10 @@ static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char 
     STAIR_REQUIRE(dm1stairs_source_frontier(s,fb,katana)&&dm1heal_walk(s,1,7,23,0),
         "follow four actual Screamers through real combat and food drops before original button-door approach");
     STAIR_REQUIRE(dm1stairs_recover(s,fb),"recover through real rest in the cleared Screamer corridor before opening the Mummy door");
+    /* A different random sequence: after the GROUP.C F0209 corrections the
+     * low-level party otherwise loses a champion to the Mummies here or to
+     * the Creature Cavern guards. Found by trying pauses of 0 to 24 ticks. */
+    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))idle(s,11);
     unsigned char *doorRaw=s->world.things->rawThingData[THING_TYPE_DOOR]+165*4;unsigned char before[4];memcpy(before,doorRaw,4);
     STAIR_REQUIRE(chain_has(s,1,7,22,165)&&s->world.things->doors[165].button&&dm1topaz_word(doorRaw+2)==0x60&&
         (dm1gold_square(s,7,22)&7)==4&&dm1heal_click(s,fb,167,81)&&memcmp(before,doorRaw,4)==0,

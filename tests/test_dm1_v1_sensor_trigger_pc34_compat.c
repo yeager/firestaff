@@ -2359,6 +2359,41 @@ static void test_process_wall_click_local_rotation_value(void) {
           results.rotationEffect == DM1_EFFECT_TOGGLE,
           "C011 reverted predicate: different object schedules implicit TOGGLE");
 
+    /* F0275 changes the hand as it goes: a key eaten by the first C004 is
+     * gone for the second, and C002 then sees an empty hand. */
+    {
+        int types[2] = { 40, 41 };
+        for (int i = 0; i < 2; ++i) {
+            sensors[i].found = 1; sensors[i].sensorIndex = i; sensors[i].cell = 2;
+        }
+        ctx.leaderEmptyHanded = 0; ctx.leaderHandObjectType = 197;
+        data[0] = make_sensor(4, 197, DM1_EFFECT_SET, 0, 0, 0, 0, 0, 1, 1, 0);
+        data[1] = data[0];
+        F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
+        CHECK(results.count == 1 && results.results[0].sensorIndex == 0,
+              "C004 twice: one key opens one lock");
+        data[1] = make_sensor(2, 0, DM1_EFFECT_SET, 1, 0, 0, 0, 0, 1, 1, 0);
+        F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
+        CHECK(results.count == 1, "C004 then C002: the hand is empty by then");
+        /* C013 takes one object, so the next C013 sees a full hand; with
+         * the same type it puts the object back. */
+        ctx.leaderEmptyHanded = 1; ctx.leaderHandObjectType = -1;
+        ctx.cellObjectTypes = types; ctx.cellObjectTypeCount = 2;
+        data[0] = make_sensor(13, 40, DM1_EFFECT_SET, 0, 0, 0, 0, 0, 1, 1, 0);
+        data[1] = make_sensor(13, 41, DM1_EFFECT_SET, 0, 0, 0, 0, 0, 1, 1, 0);
+        F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
+        CHECK(results.count == 1 && results.results[0].wallStorageObjectTaken,
+              "C013 twice: only one object fits in the hand");
+        data[1] = data[0];
+        F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
+        CHECK(results.count == 2 && results.results[1].wallStorageObjectStored,
+              "C013 twice, same type: the second stores it again");
+        ctx.cellObjectTypes = NULL; ctx.cellObjectTypeCount = 0;
+        ctx.leaderEmptyHanded = 0; ctx.leaderHandObjectType = 196;
+        memset(sensors, 0, sizeof(sensors));
+        sensors[0].found = 1; sensors[0].cell = 2;
+    }
+
     /* C012 schedules its implicit toggle only for an initially empty hand.
      * HOLD can still yield a triggered CLEAR with a held object. */
     data[0] = make_sensor(12, 0, DM1_EFFECT_HOLD,

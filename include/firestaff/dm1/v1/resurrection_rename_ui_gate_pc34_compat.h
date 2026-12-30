@@ -54,6 +54,8 @@ typedef struct DM1_V1_ResurrectionRenameUiGatePc34Compat {
     int duplicateNameRejectedCount;
     char name[DM1_V1_RESURRECTION_RENAME_UI_NAME_MAX_PC34_COMPAT + 1];
     char title[DM1_V1_RESURRECTION_RENAME_UI_TITLE_MAX_PC34_COMPAT + 1];
+    /* F0281 L0821 backup: the name as typed, before OK trimmed it. */
+    char untrimmedName[DM1_V1_RESURRECTION_RENAME_UI_NAME_MAX_PC34_COMPAT + 1];
 } DM1_V1_ResurrectionRenameUiGatePc34Compat;
 
 typedef struct DM1_V1_ResurrectionRenameUiHostKeyDecisionPc34Compat {
@@ -74,6 +76,10 @@ void
 dm1_v1_resurrection_rename_ui_gate_init_pc34(
     DM1_V1_ResurrectionRenameUiGatePc34Compat *state,
     int panel_command);
+
+void
+dm1_v1_resurrection_rename_ui_gate_reject_duplicate_pc34(
+    DM1_V1_ResurrectionRenameUiGatePc34Compat *state);
 
 int
 dm1_v1_resurrection_rename_ui_gate_apply_ascii_pc34(

@@ -55,7 +55,7 @@ static int prepare_queued_move(int grace, int destination,
     RT_CHECK(f.world.timeline.count == 0);
     RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 8));
     f.groups[0].creatureType = CREATURE_TYPE_TROLIN;
-    rt_group_raw(&f, 0);
+    rt_group_raw_active(&f, 0);
     f.world.creatureAI[0].creatureType = CREATURE_TYPE_TROLIN;
     f.maps[0].allowedCreatureTypes[0] = CREATURE_TYPE_TROLIN;
 
@@ -230,7 +230,7 @@ static int run_queued_move_with_full_c15_pool(void)
     RT_CHECK(rt_init(&f, 0));
     RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 8));
     f.groups[0].creatureType = CREATURE_TYPE_TROLIN;
-    rt_group_raw(&f, 0);
+    rt_group_raw_active(&f, 0);
     f.world.creatureAI[0].creatureType = CREATURE_TYPE_TROLIN;
     f.maps[0].allowedCreatureTypes[0] = CREATURE_TYPE_TROLIN;
     f.world.party.championCount = 2;

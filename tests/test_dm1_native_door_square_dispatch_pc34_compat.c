@@ -370,7 +370,7 @@ static int test_c00_vertical_independent_of_square_ns(void)
         f.groups[0].creatureType = DM1_CREATURE_TYPE_ROCKPILE;
         f.world.creatureAI[0].creatureType = DM1_CREATURE_TYPE_ROCKPILE;
         f.maps[0].allowedCreatureTypes[0] = DM1_CREATURE_TYPE_ROCKPILE;
-        rt_group_raw(&f, 0);
+        rt_group_raw_active(&f, 0);
         RT_CHECK(F0890d_ORCH_GetCreatureInfoForWorld_Compat(&f.world, f.groups[0].creatureType, &info) &&
                  !(info.attributes & 0x0040) && ((info.attributes >> 7) & 3) == 2);
         sourceDoor.vertical = vertical;

@@ -3,6 +3,7 @@
  * effect of the ReDMCSB function they stand for.
  *   CHAMPION.C F0299-F0302 (status hands, inventory, drop key, attack menu)
  *   MENU.C F0407:1548-1561 + MOVESENS.C F0267 + GAMELOOP.C:58-63 (rope)
+ *   CLIKMENU.C F0364/F0365 (stairs key)
  *   CLIKVIEW.C F0377:404,452-512 (illusory wall), F0373:99-116 (pickup) */
 #include "m11_game_view.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
@@ -152,6 +153,36 @@ static int rope(int creatureOnLanding)
     }
     return 1;
 }
+/* CLIKMENU.C F0365:167-170: turning on stairs takes them. The host stairs
+ * key must leave the same world as that source command. */
+static int stairs(M12_MenuInput input,struct PartyState_Compat *party,
+    unsigned *tick,int *scents,uint32_t *hash)
+{
+    RT_CHECK(start());
+    f.squares[0][1*3+1]=DUNGEON_ELEMENT_STAIRS<<5;
+    f.squares[1][1*3+1]=(DUNGEON_ELEMENT_STAIRS<<5)|4;
+    f.squares[1][2*3+2]|=DUNGEON_SQUARE_MASK_THING_LIST;
+    f.heads[0]=THING_TYPE_GROUP<<10;
+    RT_CHECK(M11_GameView_HandleInput(&view,input)==M11_GAME_INPUT_REDRAW);
+    RT_CHECK(!view.world.pc34NativeTimelineFault);
+    RT_CHECK(view.world.party.mapIndex==1&&view.world.partyMapIndex==1&&
+             view.world.newPartyMapIndex==-1&&view.world.creatureAICount==1);
+    *party=view.world.party;*tick=view.world.gameTick;
+    *scents=(int)view.world.pc34PartyScentReceiptFingerprint;*hash=0;
+    RT_CHECK(F0891_ORCH_WorldHash_Compat(&view.world,hash));
+    return 1;
+}
+static int stairs_key(void)
+{
+    struct PartyState_Compat key,turn;
+    unsigned keyTick,turnTick;int keyScents,turnScents;uint32_t keyHash,turnHash;
+    memset(&key,0,sizeof(key));memset(&turn,0,sizeof(turn));
+    RT_CHECK(stairs(M12_MENU_INPUT_USE_STAIRS,&key,&keyTick,&keyScents,&keyHash));
+    RT_CHECK(stairs(M12_MENU_INPUT_TURN_LEFT,&turn,&turnTick,&turnScents,&turnHash));
+    RT_CHECK(keyTick==turnTick&&keyScents==turnScents&&keyHash==turnHash);
+    RT_CHECK(key.direction==turn.direction&&key.mapX==turn.mapX&&key.mapY==turn.mapY);
+    return 1;
+}
 static int illusory_wall(int imaginary)
 {
     RT_CHECK(start()&&hold(TORCH));
@@ -191,10 +222,11 @@ int main(void)
     ok&=status_hands();ok&=drop_key();
     ok&=rope(0);ok&=rope(1);
     nativeTimeline=0;ok&=rope(0);ok&=rope(1);nativeTimeline=1;
+    ok&=stairs_key();
     ok&=illusory_wall(1);ok&=illusory_wall(0);
     ok&=pickup(0,0);ok&=pickup(1,0);ok&=pickup(1,1);
     M11_Audio_Shutdown(&view.audioState);
     if(!ok)return 1;
-    puts("PASS DM1 status hands, drop key, rope descent, illusory wall and pickup keep source effects");
+    puts("PASS DM1 status hands, drop key, rope descent, stairs key, illusory wall and pickup keep source effects");
     return 0;
 }

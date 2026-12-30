@@ -13,6 +13,7 @@ static int click(int x,int y,int button)
 {
  int result=M11_GameView_HandlePointerButton(&view,x,y,button);
  (void)M11_GameView_HandlePointerButtonRelease(&view,x,y,button);
+ for(int q=0;q<8;q++)(void)M11_GameView_PollDm1SourceCommands(&view);
  return result!=M11_GAME_INPUT_IGNORED;
 }
 static int inventory(int hero)

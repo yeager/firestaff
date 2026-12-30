@@ -1353,6 +1353,22 @@ static int dm1fd_kill_group_with_native_fireball(M11_GameViewState *s,
     }
     return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
+/* GROUP.C F0209 keeps a frightened group moving while its fear counts down,
+ * so a fast one outruns the party. Hold the position until the group comes
+ * back within reach or dies, for instance from a poison cloud. */
+static int dm1fd_hold_until_group_in_reach(M11_GameViewState *s, int map,
+                                           int groupIndex)
+{
+    for (int hold = 0; hold < 1024; ++hold) {
+        int gx = -1, gy = -1;
+        if (!s->world.things->groups[groupIndex].health[0]) return 1;
+        if (locate_group(s, groupIndex, &gx, &gy, NULL) != map) return 0;
+        if (abs(gx - s->world.party.mapX) +
+            abs(gy - s->world.party.mapY) == 1) return 1;
+        if (!dm1fd_test_refill_idle_tick(s)) return 0;
+    }
+    return 0;
+}
 static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
                                                      unsigned char *fb,
                                                      int map, int groupIndex)
@@ -1373,8 +1389,14 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
                 !s->dm1V1MovementPipeline.projectileDisabledMovementTicks) break;
             if (!dm1fd_test_refill_idle_tick(s)) return 0;
         }
+        /* The group acted during the wait, and poison can have killed it. */
+        if (!group->health[0]) break;
+        if (locate_group(s, groupIndex, &gx, &gy, NULL) != map) return 0;
         if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1 &&
-            !dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) return 0;
+            !dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) {
+            if (!dm1fd_hold_until_group_in_reach(s, map, groupIndex)) return 0;
+            if (!group->health[0]) break;
+        }
         if (locate_group(s, groupIndex, &gx, &gy, NULL) != map ||
             abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1)
             return 0;
@@ -1449,7 +1471,8 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
         int gx = -1, gy = -1;
         if (locate_group(s, groupIndex, &gx, &gy, NULL) != map) return 0;
         if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
-            if (!dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) return 0;
+            if (!dm1fd_pursue_group_with_test_refill(s, map, groupIndex) &&
+                !dm1fd_hold_until_group_in_reach(s, map, groupIndex)) return 0;
             continue;
         }
         int direction = gx > s->world.party.mapX ? 1 :
@@ -2296,6 +2319,12 @@ int main(void)
                 if (state.world.party.championCount > 1) {
                     int slot = 1;
                     unsigned short offhand = state.world.party.champions[slot].inventory[CHAMPION_SLOT_ACTION_HAND];
+                    /* CLIKMENU.C F0371:529-576 reads only the action rows
+                     * while a menu is open, so pass before the next icon. */
+                    REQUIRE(M11_GameView_GetV1ActionPassZone(&ax,&ay,&aw,&ah) &&
+                            click(&state,ax+aw/2,ay+ah/2) &&
+                            !M11_GameView_GetActingActionIndices(&state,actions),
+                            "PASS closes HALK's weapon menu");
                     REQUIRE(M11_GameView_GetV1ActionIconCellZone(slot,&ax,&ay,&aw,&ah) &&
                             click(&state,ax+aw/2,ay+ah/2) &&
                             M11_GameView_GetActingActionIndices(&state,actions),
@@ -3257,6 +3286,11 @@ int main(void)
         state.world.party.mapX = 4;
         state.world.party.mapY = 11;
         state.world.party.direction = 3;
+        /* F0003 loads the new party map on the next tick. */
+        state.world.newPartyMapIndex = 9;
+        idle(&state, 1);
+        REQUIRE(state.world.partyMapIndex == 9 && state.world.newPartyMapIndex == -1,
+                "native map handoff before the isolated Skeleton fight");
         for (int h = 2; h < 3; ++h) {
             F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
             state.world.party.champions[h].present = 1;
@@ -3577,11 +3611,19 @@ int main(void)
         }
         state.world.party.championCount = 3;
         for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
-            int map = locate_group(&state, gi, NULL, NULL, NULL);
+            int gx, gy;
+            int map = locate_group(&state, gi, &gx, &gy, NULL);
+            /* A group with no health left still blocks its square, so take
+             * the groups off the two maps. */
             if (map == 8 || map == 9)
-                for (int h = 0; h < 4; ++h)
-                    state.world.things->groups[gi].health[h] = 0;
+                REQUIRE(F0189_ORCH_DeleteGroup_Compat(&state.world, map, gx, gy,
+                                                      &state.lastTickResult),
+                        "test-only hostile clear removes the original group");
         }
+        state.world.newPartyMapIndex = 8;
+        idle(&state, 1);
+        REQUIRE(state.world.partyMapIndex == 8 && state.world.newPartyMapIndex == -1,
+                "native map handoff before the Snake stair");
         REQUIRE(input(&state, M12_MENU_INPUT_UP) && state.world.party.mapIndex == 9 &&
                 state.world.party.mapX == 16 && state.world.party.mapY == 12 &&
                 state.world.party.direction == 3,

@@ -5149,6 +5149,36 @@ static int orch_cmd_attack_first_living_creature_compat(
     return -1;
 }
 
+static int orch_find_active_group_state_index_compat(
+    const struct GameWorld_Compat* world, int groupIndex);
+
+/* DUNGEON.C F0147: GROUP.Direction is only the stored direction of a group
+ * away from the party map. On the party map a creature's live facing is in
+ * ACTIVE_GROUP.Directions, and GROUP.C F0176:90-93 needs it to tell which
+ * two cells a half-square creature covers. */
+static int orch_group_live_directions_f0147_compat(
+    const struct GameWorld_Compat* world, int groupIndex, int mapIndex)
+{
+    int activeIndex;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        mapIndex == world->partyMapIndex) {
+        activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+        if (activeIndex >= 0 && activeIndex < world->pc34ActiveGroupSourceCount)
+            return world->pc34ActiveGroupDirections[activeIndex];
+    }
+    return world->things->groups[groupIndex].direction;
+}
+
+static int orch_group_creature_index_for_cell_f0176_compat(
+    const struct GameWorld_Compat* world,
+    const struct DungeonGroup_Compat* group, int mapIndex, int cell)
+{
+    struct DungeonGroup_Compat live = *group;
+    live.direction = (unsigned char)(orch_group_live_directions_f0147_compat(
+        world, (int)(group - world->things->groups), mapIndex) & 3);
+    return dm1_v1_group_creature_index_for_cell_pc34(&live, cell);
+}
+
 static int orch_cmd_attack_f0177_creature_slot_compat(
     struct GameWorld_Compat* world,
     int championIndex,
@@ -5170,7 +5200,8 @@ static int orch_cmd_attack_f0177_creature_slot_compat(
     memset(&plan, 0, sizeof(plan));
     in.groupCount = (int)group->count;
     in.groupCells = (int)group->cells;
-    in.groupDirection = (int)group->direction;
+    in.groupDirection = orch_group_live_directions_f0147_compat(
+        world, groupIndex, world->partyMapIndex) & 3;
     in.creatureSize = 0;
     {
         const struct CreatureBehaviorProfile_Compat* profile =
@@ -5789,10 +5820,12 @@ static int orch_f0200_view_square_blocked_callback_compat(
         context->world, context->mapIndex, mapX, mapY);
 }
 
-int F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
+/* F0200: creatureIndex -1 tests the whole group, 0 to 3 one creature. */
+static int orch_f0200_visible_distance_compat(
     struct GameWorld_Compat* world,
     const struct DM1GroupBehaviorContext_Compat* context,
-    const struct DM1ActiveGroup_Compat* activeGroup)
+    const struct DM1ActiveGroup_Compat* activeGroup,
+    int creatureIndex)
 {
     struct DM1GroupBehaviorContext_Compat sourceContext;
     struct OrchF0200ViewRouteContext_Compat routeContext;
@@ -5819,7 +5852,7 @@ int F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
     }
     uint32_t visibilityRngBefore=world->masterRng.seed;
     int visible=F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
-        &sourceContext,activeGroup,-1,&world->masterRng,&distance);
+        &sourceContext,activeGroup,creatureIndex,&world->masterRng,&distance);
     if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeDispatchActive) {
         DM1_PC34_C71VisibilityReceipt* observed=&world->pc34C71Visibility;
         observed->sequence++;observed->sourceTick=world->gameTick;
@@ -5832,6 +5865,14 @@ int F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
         observed->invisibilityCount=world->magic.event71CountInvisibility;
     }
     return visible?distance:0;
+}
+
+int F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
+    struct GameWorld_Compat* world,
+    const struct DM1GroupBehaviorContext_Compat* context,
+    const struct DM1ActiveGroup_Compat* activeGroup)
+{
+    return orch_f0200_visible_distance_compat(world, context, activeGroup, -1);
 }
 
 static int orch_cmd_attack_find_door_on_square_compat(
@@ -8282,7 +8323,7 @@ static int orch_build_group_movement_facts_compat(
     outFacts->isWall = squareType == DUNGEON_ELEMENT_WALL;
     outFacts->isStairs = squareType == DUNGEON_ELEMENT_STAIRS;
     outFacts->isOpenPit = squareType == DUNGEON_ELEMENT_PIT &&
-        (square & 0x08u) && !(square & 0x01u);
+        (square & 0x08u);
     outFacts->isImaginaryPit = squareType == DUNGEON_ELEMENT_PIT &&
         (square & 0x01u);
     outFacts->isFakeWall = squareType == DUNGEON_ELEMENT_FAKEWALL;
@@ -11821,6 +11862,7 @@ static int orch_group_set_creature_cell_compat(
 }
 
 static void orch_build_group_projectile_impact_cells_compat(
+    const struct GameWorld_Compat* world, int mapIndex,
     const struct DungeonGroup_Compat* group,
     unsigned char ordinalInCell[4])
 {
@@ -11829,7 +11871,8 @@ static void orch_build_group_projectile_impact_cells_compat(
     memset(ordinalInCell, 0, 4);
     if (!group) return;
     for (i = 0; i < 4; ++i) {
-        int index = dm1_v1_group_creature_index_for_cell_pc34(group, i);
+        int index = orch_group_creature_index_for_cell_f0176_compat(
+            world, group, mapIndex, i);
         if (index >= 0) ordinalInCell[i] = (unsigned char)(index + 1);
     }
 }
@@ -11838,6 +11881,7 @@ static void orch_build_group_projectile_impact_cells_compat(
  * not F0176's current creature ordinal. F0217:524 re-reads the occupant
  * after each earlier impact may have compacted the group through F0190. */
 static void orch_build_source_group_projectile_impact_cells_compat(
+    const struct GameWorld_Compat* world, int mapIndex,
     const struct DungeonGroup_Compat* group,
     unsigned char ordinalInCell[4])
 {
@@ -11846,7 +11890,8 @@ static void orch_build_source_group_projectile_impact_cells_compat(
     memset(ordinalInCell, 0, 4);
     if (!group) return;
     for (cell = 0; cell < 4; ++cell)
-        if (dm1_v1_group_creature_index_for_cell_pc34(group, cell) >= 0)
+        if (orch_group_creature_index_for_cell_f0176_compat(
+                world, group, mapIndex, cell) >= 0)
             ordinalInCell[cell] = (unsigned char)(cell + 1);
 }
 
@@ -12373,9 +12418,11 @@ static int orch_apply_f0266_group_projectile_precheck_compat(
     group = &world->things->groups[groupIndex];
     if (runtimeContext && runtimeContext->projectileSourceProfileBound &&
         world->things->loaded && world->things->rawThingData[THING_TYPE_PROJECTILE])
-        orch_build_source_group_projectile_impact_cells_compat(group, sourceOrdinalInCell);
+        orch_build_source_group_projectile_impact_cells_compat(
+            world, sourceMapIndex, group, sourceOrdinalInCell);
     else
-        orch_build_group_projectile_impact_cells_compat(group, sourceOrdinalInCell);
+        orch_build_group_projectile_impact_cells_compat(
+            world, sourceMapIndex, group, sourceOrdinalInCell);
     checkDestination = F0709_MOVEMENT_BuildIntermediaryProjectileImpactCells_Compat(
         sourceMapX, sourceMapY, destinationMapX, destinationMapY,
         sourceOrdinalInCell, destinationOrdinalInCell, intermediaryOrdinalInCell);
@@ -12460,7 +12507,8 @@ static int orch_build_projectile_digest_compat(
             unsigned char cells[4];
             const struct DungeonGroup_Compat* group = &world->things->groups[groupIndex];
             const struct CreatureBehaviorProfile_Compat* profile = F0890e_ORCH_GetCreatureProfileForWorld_Compat(world, group->creatureType);
-            orch_build_group_projectile_impact_cells_compat(group, cells);
+            orch_build_group_projectile_impact_cells_compat(
+                world, projectile->mapIndex, group, cells);
             creatureType = group->creatureType;
             nonMaterial = profile && (profile->attributes & CREATURE_ATTR_MASK_NON_MATERIAL);
             hitGroup = cells[projectile->cell & 3] &&
@@ -12641,19 +12689,28 @@ static int orch_build_projectile_digest_compat(
         DM1_V1_TeleporterDefPc34 rotationTeleporter;
         const struct DungeonMapDesc_Compat* targetMap;
 
-        if ((projectile->direction == projectile->cell ||
-             ((projectile->direction + 1) & 3) == projectile->cell) &&
-            orch_find_teleporter_on_square_compat(
-                world, projectile->mapIndex, destX, destY, &teleporter) &&
-            teleporter.scope != 1 &&
-            teleporter.targetMapIndex < world->dungeon->header.mapCount) {
+        int chain, onSelf = 0, flightDirection = projectile->direction;
+        unsigned char chainSquare = destSquare;
+
+        landingCell = ((projectile->direction & 1) == (projectile->cell & 1))
+            ? ((projectile->cell - 1) & 3) : ((projectile->cell + 1) & 3);
+        if (projectile->direction == projectile->cell ||
+            ((projectile->direction + 1) & 3) == projectile->cell)
+        /* F0267:472-537 follows a chain of open teleporters in one move,
+         * at most 99 of them, and stops at one that targets itself. */
+        for (chain = 99; chain > 0 && !onSelf; --chain) {
+            if (((chainSquare & DUNGEON_SQUARE_MASK_TYPE) >> 5) !=
+                    DUNGEON_ELEMENT_TELEPORTER || !(chainSquare & 0x08) ||
+                !orch_find_teleporter_on_square_compat(
+                    world, out->destMapIndex, out->destMapX, out->destMapY, &teleporter) ||
+                teleporter.scope == 1 ||
+                teleporter.targetMapIndex >= world->dungeon->header.mapCount) break;
             targetMap = &world->dungeon->maps[teleporter.targetMapIndex];
             if (teleporter.targetMapX < targetMap->width &&
                 teleporter.targetMapY < targetMap->height) {
-                landingCell = ((projectile->direction & 1) ==
-                               (projectile->cell & 1))
-                    ? ((projectile->cell - 1) & 3)
-                    : ((projectile->cell + 1) & 3);
+                onSelf = teleporter.targetMapIndex == out->destMapIndex &&
+                    teleporter.targetMapX == out->destMapX &&
+                    teleporter.targetMapY == out->destMapY;
                 memset(&rotationTeleporter, 0, sizeof(rotationTeleporter));
                 rotationTeleporter.destFacing = (int)teleporter.rotation;
                 rotationTeleporter.absoluteRotation =
@@ -12661,17 +12718,22 @@ static int orch_build_projectile_digest_compat(
                 if (!DM1_V1_ApplyTeleporterRotationF0267Pc34Compat(
                         DM1_V1_TELEPORTER_ROTATE_THING_PROJECTILE_PC34,
                         projectile->mapX, &rotationTeleporter,
-                        projectile->direction, landingCell,
+                        flightDirection, landingCell,
                         &rotatedDirection, &rotatedCell)) {
                     return 0;
                 }
+                flightDirection = rotatedDirection;
+                landingCell = rotatedCell;
                 out->destMapIndex = teleporter.targetMapIndex;
                 out->destMapX = teleporter.targetMapX;
                 out->destMapY = teleporter.targetMapY;
                 out->destTeleporterNewDirection =
                     PROJECTILE_TELEPORTER_DIRECTION_CELL(
                         rotatedDirection, rotatedCell);
-            }
+                if (!orch_read_square_byte_compat(world->dungeon,
+                        out->destMapIndex, out->destMapX, out->destMapY,
+                        &chainSquare)) return 0;
+            } else break;
         }
     }
     return 1;
@@ -13698,14 +13760,27 @@ static int orch_create_explosion_with_fallback_compat(
     return 0;
 }
 
+/* PROJEXPL.C F0213:151-157: fireball, slime and lightning request the
+ * strong or weak explosion sound, every other explosion except smoke the
+ * spell sound. */
+static int orch_explosion_sound_f0213_compat(int explosionType, int attack)
+{
+    if (explosionType < C003_EXPLOSION_HARM_NON_MATERIAL)
+        return attack > 80 ? DM1_SND_STRONG_EXPLOSION : DM1_SND_WEAK_EXPLOSION;
+    return explosionType == C040_EXPLOSION_SMOKE ? DM1_SND_NONE : DM1_SND_SPELL;
+}
+
 static int orch_materialize_projectile_tick_explosion_with_target_compat(
     struct GameWorld_Compat* world,
     const struct ProjectileInstance_Compat* projectile,
     int projectileIndex,
     const struct ProjectileTickResult_Compat* tickResult,
-    const struct OrchExplosionBurstTarget_Compat* burstTarget)
+    const struct OrchExplosionBurstTarget_Compat* burstTarget,
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct ExplosionCreateInput_Compat explosionIn;
+    struct OrchFuseHnmSoundPc34 sound;
     int c15Cell;
     int sourceOwnedPotion;
 
@@ -13730,9 +13805,19 @@ static int orch_materialize_projectile_tick_explosion_with_target_compat(
         c15Cell = explosionIn.centered ? 0 : explosionIn.cell;
     }
 
+    memset(&sound, 0, sizeof(sound));
+    sound.world = world;
+    sound.map = explosionIn.mapIndex;
+    sound.x = explosionIn.mapX;
+    sound.y = explosionIn.mapY;
+    sound.soundIndex = orch_explosion_sound_f0213_compat(
+        explosionIn.explosionType, explosionIn.attack);
+    sound.result = result;
+    sound.context = runtimeContext;
     if (world->things && world->things->loaded) {
         return orch_create_source_explosion_prelink_compat(
-            world, &explosionIn, c15Cell, NULL, NULL, burstTarget);
+            world, &explosionIn, c15Cell,
+            orch_fuse_hnm_prelink_sound_pc34, &sound, burstTarget);
     }
     {
         struct TimelineEvent_Compat advanceEvent;
@@ -13742,6 +13827,7 @@ static int orch_materialize_projectile_tick_explosion_with_target_compat(
                 &advanceEvent)) {
             return 0;
         }
+        (void)orch_fuse_hnm_prelink_sound_pc34(&sound);
         return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &advanceEvent);
     }
 }
@@ -13750,10 +13836,13 @@ static int orch_materialize_projectile_tick_explosion_compat(
     struct GameWorld_Compat* world,
     const struct ProjectileInstance_Compat* projectile,
     int projectileIndex,
-    const struct ProjectileTickResult_Compat* tickResult)
+    const struct ProjectileTickResult_Compat* tickResult,
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     return orch_materialize_projectile_tick_explosion_with_target_compat(
-        world, projectile, projectileIndex, tickResult, NULL);
+        world, projectile, projectileIndex, tickResult, NULL,
+        result, runtimeContext);
 }
 
 static void orch_sync_live_projectile_c14_f0219_compat(
@@ -14011,7 +14100,8 @@ static int orch_process_native_f0266_impact_compat(
     native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     if (native && (!runtimeContext->projectileSourceProfileBound ||
         runtimeContext->projectileSourceProfile != DM1_F0216_SOURCE_PC34)) return -1;
-    creatureIndex = dm1_v1_group_creature_index_for_cell_pc34(group, sourceCell);
+    creatureIndex = orch_group_creature_index_for_cell_f0176_compat(
+        world, group, world->partyMapIndex, sourceCell);
     if (creatureIndex < 0) return 0; /* F0217:524: this cell is now empty. */
     c14 = &world->things->projectiles[projectileIndex];
     if (native) {
@@ -14094,7 +14184,8 @@ static int orch_process_native_f0266_impact_compat(
     if (impact.emittedExplosion) {
         const struct OrchExplosionBurstTarget_Compat target = {groupMapX, groupMapY};
         (void)orch_materialize_projectile_tick_explosion_with_target_compat(
-            world, &source.impact, projectileIndex, &impact, &target);
+            world, &source.impact, projectileIndex, &impact, &target,
+            result, runtimeContext);
         if(native&&world->pc34NativeTimelineFault)goto queued_failure;
     }
     /* PROJEXPL.C F0217:559-600: physical/Slime impacts request a thud;
@@ -14354,8 +14445,24 @@ static int orch_handle_projectile_move_event_compat(
         }
         if (tickResult.emittedExplosion) {
             (void)orch_materialize_projectile_tick_explosion_compat(
-                world, impactProjectile, projectileIndex, &tickResult);
+                world, impactProjectile, projectileIndex, &tickResult,
+                result, runtimeContext);
             if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
+        }
+        if (sourceBound &&
+            (tickResult.resultKind == PROJECTILE_RESULT_HIT_CHAMPION ||
+             tickResult.resultKind == PROJECTILE_RESULT_HIT_CREATURE) &&
+            !(projectile->projectileCategory == PROJECTILE_CATEGORY_MAGICAL &&
+              projectile->projectileSubtype != PROJECTILE_SUBTYPE_SLIME) &&
+            !(projectile->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) {
+            /* PROJEXPL.C F0217:586-600 is reached from the creature and
+             * champion branches too: an object or slime that hits flesh is
+             * heard, not only one that hits a wall or a door. */
+            int sound = THING_GET_TYPE((unsigned short)projectile->reserved1) ==
+                THING_TYPE_WEAPON ? DM1_SND_METALLIC_THUD : DM1_SND_WOODEN_THUD;
+            if (!F0064_ORCH_RequestSourceSoundWithContext_Compat(
+                    world, sound, 1, projectile->mapIndex, projectile->mapX,
+                    projectile->mapY, result, runtimeContext)) return 0;
         }
         if (tickResult.resultKind == PROJECTILE_RESULT_HIT_WALL &&
             tickResult.emittedSoundRequest) {
@@ -14404,7 +14511,8 @@ static int orch_handle_projectile_move_event_compat(
                         PROJECTILE_RESULT_HIT_OTHER_PROJECTILE,
                         world->gameTick, &world->masterRng, &peerImpact)) {
                     (void)orch_materialize_projectile_tick_explosion_compat(
-                        world, other, otherIndex, &peerImpact);
+                        world, other, otherIndex, &peerImpact,
+                        result, runtimeContext);
                     if (peerImpact.emittedSoundRequest) {
                         emit(result, EMIT_SOUND_REQUEST,
                              peerImpact.emittedSoundCode,
@@ -14788,6 +14896,7 @@ static int orch_apply_projectile_group_action_compat(
     struct TickResult_Compat* result)
 {
     struct DungeonGroup_Compat* group;
+    struct DungeonGroup_Compat liveGroup;
     struct CombatantCreatureSnapshot_Compat creatureSnapshot;
     int groupIndex = -1;
     int creatureIndex;
@@ -14797,7 +14906,8 @@ static int orch_apply_projectile_group_action_compat(
     int associatedThingMovedToGroup = 0;
     int creatureAttributes = 0;
     int associatedWeaponType = -1;
-    DM1_ProjectileCreatureActionPlanPc34 actionPlan;
+    int immune = 0;
+    DM1_ProjectileCreatureActionPlanPc34 actionPlan, dealtPlan;
     DM1_ProjectileCreatureActionApplyPlanPc34 applyPlan;
     DM1_ProjectileCreatureImpactAftermathPc34 aftermath;
     DM1_MeleeF0231AftermathInputPc34 f0231AftermathIn;
@@ -14824,8 +14934,11 @@ static int orch_apply_projectile_group_action_compat(
         if (profile) creatureAttributes = profile->attributes;
     }
     memset(&actionPlan, 0, sizeof(actionPlan));
+    liveGroup = *group;
+    liveGroup.direction = (unsigned char)(orch_group_live_directions_f0147_compat(
+        world, groupIndex, action->targetMapIndex) & 3);
     if (!dm1_v1_projectile_creature_action_plan_pc34(
-            projectile, action, group, creatureAttributes, &actionPlan) ||
+            projectile, action, &liveGroup, creatureAttributes, &actionPlan) ||
         !actionPlan.handled) {
         return 0;
     }
@@ -14856,8 +14969,17 @@ static int orch_apply_projectile_group_action_compat(
         }
     }
 
+    {
+        /* GROUP.C F0190:828: a creature with Defense 255 (Lord Chaos) takes
+         * no damage. F0217:536 still sends him the hit reaction. */
+        struct DM1CreatureInfo_Compat info;
+        immune = F0890d_ORCH_GetCreatureInfoForWorld_Compat(
+            world, originalCreatureType, &info) && info.defense == 255;
+    }
+    dealtPlan = actionPlan;
+    if (immune) dealtPlan.damageApplied = 0;
     if (!dm1_v1_projectile_creature_action_apply_pc34(
-            &actionPlan, group, &applyPlan) ||
+            &dealtPlan, group, &applyPlan) ||
         !applyPlan.handled) {
         return 0;
     }
@@ -15275,6 +15397,14 @@ static int orch_apply_door_group_damage_f0191_compat(
     struct GameWorld_Compat* world, int groupIndex, int mapIndex,
     int mapX, int mapY, int attack, int* outKilledAll,
     struct TickResult_Compat* result);
+static int orch_apply_group_damage_f0191_compat(
+    struct GameWorld_Compat* world, int groupIndex, int mapIndex,
+    int mapX, int mapY, int attack, int onlyAttackingZytaz,
+    int* outKilledAll, struct TickResult_Compat* result);
+static int orch_apply_c25_group_damage_f0220_compat(
+    struct GameWorld_Compat* world, int explosionType,
+    const struct CombatAction_Compat* action,
+    struct TickResult_Compat* result);
 static int orch_apply_explosion_group_action_compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
@@ -15414,8 +15544,9 @@ static int orch_handle_explosion_advance_event_compat(
             world, &tickResult.outActionParty, result, context);
     }
     if (tickResult.emittedCombatActionGroupCount > 0) {
-        (void)orch_apply_explosion_group_action_compat(
-            world, &tickResult.outActionGroup, result);
+        if (!orch_apply_c25_group_damage_f0220_compat(
+                world, explosion->explosionType, &tickResult.outActionGroup,
+                result) && nativeC25 && world->pc34NativeTimelineFault) return 0;
         if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
     }
 
@@ -15593,6 +15724,39 @@ static int orch_apply_explosion_group_action_compat(
     return applyPlan.handled && applyPlan.appliedCount > 0;
 }
 
+/* PROJEXPL.C F0220:832-866, the two group branches of an explosion event
+ * that are more than a plain F0191. Only Zytaz that are attacking take harm
+ * from Harm Non Material on the party map, each with its own draws, and a
+ * group that survives a poison cloud reacts to the danger on its square. */
+static int orch_apply_c25_group_damage_f0220_compat(
+    struct GameWorld_Compat* world, int explosionType,
+    const struct CombatAction_Compat* action,
+    struct TickResult_Compat* result)
+{
+    int groupIndex = -1, killedAll = 0;
+    if (!world || !world->things || !world->things->groups ||
+        !world->things->rawThingData[THING_TYPE_GROUP] ||
+        !orch_cmd_attack_find_group_on_square_compat(
+            world, action->targetMapIndex, action->targetMapX,
+            action->targetMapY, &groupIndex) ||
+        groupIndex < 0 || groupIndex >= world->things->groupCount)
+        return orch_apply_explosion_group_action_compat(world, action, result);
+    if (explosionType == C003_EXPLOSION_HARM_NON_MATERIAL &&
+        world->things->groups[groupIndex].creatureType == 19 &&
+        action->targetMapIndex == world->partyMapIndex)
+        return orch_apply_group_damage_f0191_compat(world, groupIndex,
+            action->targetMapIndex, action->targetMapX, action->targetMapY,
+            action->rawAttackValue, 1, NULL, result);
+    if (!orch_apply_door_group_damage_f0191_compat(world, groupIndex,
+            action->targetMapIndex, action->targetMapX, action->targetMapY,
+            action->rawAttackValue, &killedAll, result)) return 0;
+    if (explosionType == C007_EXPLOSION_POISON_CLOUD && !killedAll)
+        orch_schedule_group_reaction_compat(world, groupIndex,
+            &world->things->groups[groupIndex], action,
+            DM1_CM3_REACTION_DANGER_ON_SQUARE);
+    return 1;
+}
+
 /* ReDMCSB TIMELINE.C F0241:761-770 calls CHAMPION.C F0324 directly when
  * a closing door catches the party.  The F0324/F0321 owner is shared with
  * party-square explosions because its fanout and mutation contract is the
@@ -15617,13 +15781,14 @@ static int orch_apply_door_party_damage_f0324_compat(
  * randomized independently for each creature before the F0190/F0738 slot
  * mutation; descending traversal is required because a killed slot compacts
  * the remaining group entries. */
-static int orch_apply_door_group_damage_f0191_compat(
+static int orch_apply_group_damage_f0191_compat(
     struct GameWorld_Compat* world,
     int groupIndex,
     int mapIndex,
     int mapX,
     int mapY,
     int attack,
+    int onlyAttackingZytaz,
     int* outKilledAll,
     struct TickResult_Compat* result)
 {
@@ -15633,6 +15798,7 @@ static int orch_apply_door_group_damage_f0191_compat(
     int baseAttack;
     int rngModulus;
     int creatureIndex;
+    int activeZytaz = -1;
     int outcome = COMBAT_OUTCOME_KILLED_NO_CREATURES;
     int killedAll = 0;
 
@@ -15646,18 +15812,31 @@ static int orch_apply_door_group_damage_f0191_compat(
             (int)group->creatureType, &creatureInfo)) {
         return 0;
     }
-    baseAttack = attack - ((attack >> 3) + 1);
-    rngModulus = ((attack >> 3) + 1) << 1;
+    if (onlyAttackingZytaz) {
+        /* PROJEXPL.C F0220:835-841 */
+        baseAttack = attack - (attack >> 3);
+        rngModulus = ((attack >> 3) << 1) + 1;
+        activeZytaz = orch_find_active_group_state_index_compat(world, groupIndex);
+        if (activeZytaz < 0) return 1;
+    } else {
+        baseAttack = attack - ((attack >> 3) + 1);
+        rngModulus = ((attack >> 3) + 1) << 1;
+    }
     for (creatureIndex = (int)group->count;
          creatureIndex >= 0 && creatureIndex < 4;
          --creatureIndex) {
         DM1_MeleeF0190GroupDamageApplyPlanPc34 damageApplyPlan;
+        if (onlyAttackingZytaz &&
+            !(world->creatureAI[activeZytaz].aspect[creatureIndex] & 0x80)) continue;
         memset(&damage, 0, sizeof(damage));
         damage.damageApplied = baseAttack +
             F0732_COMBAT_RngRandom_Compat(&world->masterRng, rngModulus);
+        if (onlyAttackingZytaz)
+            damage.damageApplied += F0732_COMBAT_RngRandom_Compat(&world->masterRng, 4);
         /* F0191 may produce zero for attack 1. The source still consumes
          * this draw, but a living creature takes no damage. */
         if (damage.damageApplied == 0) continue;
+        if (creatureInfo.defense == 255) continue; /* F0190:828 Lord Chaos */
         memset(&damageApplyPlan, 0, sizeof(damageApplyPlan));
         if (!dm1_v1_melee_apply_group_damage_plan_f0190_pc34(
                 &damage, group, creatureIndex, &damageApplyPlan) ||
@@ -15753,10 +15932,16 @@ static int orch_apply_door_group_damage_f0191_compat(
     }
     orch_publish_damage_group_raw_pc34_compat(world, groupIndex);
     if (outKilledAll) *outKilledAll = killedAll;
-    (void)mapIndex;
-    (void)mapX;
-    (void)mapY;
     return 1;
+}
+
+static int orch_apply_door_group_damage_f0191_compat(
+    struct GameWorld_Compat* world, int groupIndex, int mapIndex,
+    int mapX, int mapY, int attack, int* outKilledAll,
+    struct TickResult_Compat* result)
+{
+    return orch_apply_group_damage_f0191_compat(world, groupIndex, mapIndex,
+        mapX, mapY, attack, 0, outKilledAll, result);
 }
 
 
@@ -20703,11 +20888,21 @@ static int orch_reaction_group_special_destination_f0267_compat(
         mapX,mapY,1,info,result,context);
 }
 
-static int orch_apply_creature_tick_group_move_f0267_compat(
+/* GROUP.C F0209:2280-2284: Lord Chaos teleports two squares through the same
+ * F0267 call. The ordinary plan always moves one square. */
+static void orch_extend_group_move_plan_f0204_compat(
+    DM1_V1_OrdinaryGroupMovePlanPc34* plan, int direction, int stepCount)
+{
+    if (stepCount != 2) return;
+    plan->destinationMapX += direction == 1 ? 1 : direction == 3 ? -1 : 0;
+    plan->destinationMapY += direction == 2 ? 1 : direction == 0 ? -1 : 0;
+}
+
+static int orch_apply_group_move_steps_f0267_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     struct TickResult_Compat* result,
-    int selectedMoveDirection,
+    int selectedMoveDirection, int moveStepCount,
     int sourceOwnsContinuation, const DM1RuntimeContext_Compat* runtimeContext)
 {
     int soundCursor = 0;
@@ -20751,6 +20946,7 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         !movePlan.valid) {
         return 0;
     }
+    orch_extend_group_move_plan_f0204_compat(&movePlan, direction, moveStepCount);
     destMapX = movePlan.destinationMapX;
     destMapY = movePlan.destinationMapY;
 
@@ -20786,6 +20982,7 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         !movePlan.valid) {
         return 0;
     }
+    orch_extend_group_move_plan_f0204_compat(&movePlan, direction, moveStepCount);
     if (movePlan.route != DM1_V1_GROUP_MOVE_ROUTE_RETRY_PC34) {
         if (!orch_apply_f0266_group_projectile_precheck_compat(
                 world, groupIndex, ev->mapIndex, ev->mapX, ev->mapY,
@@ -20799,6 +20996,7 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
             !movePlan.valid) {
             return 0;
         }
+        orch_extend_group_move_plan_f0204_compat(&movePlan, direction, moveStepCount);
         if (killedByProjectile) return ORCH_REACTION_MOVE_SOURCE_RETURN;
         {
             int special = orch_reaction_group_special_destination_f0267_compat(
@@ -20901,6 +21099,15 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
     nextEvent.mapX = applyPlan.nextEventMapX;
     nextEvent.mapY = applyPlan.nextEventMapY;
     return orch_schedule_group_wander_with_c14_indices_compat(world, &nextEvent);
+}
+
+static int orch_apply_creature_tick_group_move_f0267_compat(
+    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
+    struct TickResult_Compat* result, int selectedMoveDirection,
+    int sourceOwnsContinuation, const DM1RuntimeContext_Compat* runtimeContext)
+{
+    return orch_apply_group_move_steps_f0267_compat(world, ev, result,
+        selectedMoveDirection, 1, sourceOwnsContinuation, runtimeContext);
 }
 
 static int orch_handle_creature_tick_group_move_compat(
@@ -21444,159 +21651,6 @@ static int orch_f0209_begin_attack_compat(
     orch_write_group_raw_for_map_pc34_compat(world, staged.groupThingIndex);
     orch_emit_f0179_sounds_compat(world, ev, result, &sounds);
     return 1;
-}
-
-/* GROUP.C F0209:2024-2049/T0209058:2154-2199. This capability is
- * native non-Chaos WANDER/APPROACH, RANDOM4==0, basic wall/stairs/corridor
- * terrain, reaching party blocking before any legal move. Other valid
- * branches retain their old route; no map/type/seed-specific admission. */
-struct OrchCm2BlockedFactsPc34 {
-    /* -1 unsupported, 0 blocked terrain/group, 1 legal, 2 party blocked. */
-    int direction[4];
-};
-static void orch_cm2_blocked_facts_pc34(const struct GameWorld_Compat* world,
-    const struct DM1GroupBehaviorContext_Compat* ctx,
-    struct OrchCm2BlockedFactsPc34* facts)
-{
-    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
-    const struct DungeonMapDesc_Compat* map=&world->dungeon->maps[ctx->currentMapIndex];
-    for(int dir=0;dir<4;dir++) {
-        struct DM1GroupMovementFacts_Compat loaded;
-        unsigned char square;
-        int x=ctx->currentGroupMapX+dx[dir],y=ctx->currentGroupMapY+dy[dir],element;
-        facts->direction[dir]=-1;
-        if(x<0||y<0||x>=map->width||y>=map->height) { facts->direction[dir]=0;continue; }
-        if(!orch_read_square_byte_compat(world->dungeon,ctx->currentMapIndex,x,y,&square))continue;
-        element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
-        if(element==DUNGEON_ELEMENT_WALL||element==DUNGEON_ELEMENT_STAIRS) {
-            facts->direction[dir]=0;continue;
-        }
-        /* Pit (including levitation), fakewall, door and teleporter policy
-         * are not inferred from the older approximate loaded facts. */
-        if(element!=DUNGEON_ELEMENT_CORRIDOR)continue;
-        /* F0202:1536 checks party before door/group floor-list lookup. */
-        if(ctx->currentMapIndex==world->partyMapIndex&&x==world->party.mapX&&y==world->party.mapY) {
-            facts->direction[dir]=2;continue;
-        }
-        if(!orch_build_group_movement_facts_compat(world,ctx->currentMapIndex,x,y,&loaded)||
-           !loaded.available||!loaded.inBounds)continue;
-        facts->direction[dir]=loaded.occupiedByGroup?0:1;
-    }
-}
-static int orch_cm2_blocked_select_pc34(const struct DM1GroupBehaviorContext_Compat* ctx,
-    const struct DM1ActiveGroup_Compat* active,const struct OrchCm2BlockedFactsPc34* facts,
-    struct RngState_Compat* rng)
-{
-    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
-    int start,dir,testedKnown=0;
-    if(ctx->eventType!=DM1_EVENT_REACTION_HIT_BY_PROJECTILE||ctx->isArchenemy||
-       (ctx->groupBehavior!=DM1_BEHAVIOR_WANDER&&ctx->groupBehavior!=DM1_BEHAVIOR_APPROACH)||
-       ctx->creatureInfo.attackTicks==255||ctx->creatureInfo.movementTicks==255)return 0;
-    /* GROUP.C F0179:265-285 Couatl nonattack-flip sound is issued inside
-     * aspect RNG, before the final timer draw. The pure receipt API cannot
-     * represent that callback point; retain this valid branch's old route. */
-    if(ctx->creatureType==CREATURE_TYPE_COUATL&&(ctx->creatureInfo.graphicInfo&0x0004))return 0;
-    if(F0732_COMBAT_RngRandom_Compat(rng,4)!=0)return 0;
-    start=dir=F0732_COMBAT_RngRandom_Compat(rng,4);
-    do {
-        int x=ctx->currentGroupMapX+dx[dir],y=ctx->currentGroupMapY+dy[dir];
-        /* Source prior-square condition short-circuits the RANDOM4. */
-        if(x!=active->priorMapX||y!=active->priorMapY||F0732_COMBAT_RngRandom_Compat(rng,4)==0) {
-            if(facts->direction[dir]<0||facts->direction[dir]==1)return 0;
-            /* F0202:1486 resets G0390 when actually called. */
-            testedKnown=1;
-            if(facts->direction[dir]==2)return 1;
-        } else if(!testedKnown) {
-            /* T0209058:2190 reads persistent G0390 even when this prior
-             * gate skips F0202. World has no authoritative initial G0390;
-             * do not invent false or enter the new source slice. */
-            return 0;
-        }
-        dir=(dir+1)&3;
-    } while(dir!=start);
-    return 0;
-}
-
-/* GROUP.C T0209044:2108-2128 source-order native continuation. Queue
- * failures are fatal at that call, retaining prior cleanup/behavior/RNG/
- * ACTIVE changes and earlier creature events. No retry or World rollback. */
-static int orch_cm2_blocked_attack_pc34(struct GameWorld_Compat* world,
-    const struct TimelineEvent_Compat* ev,struct DungeonGroup_Compat* group,
-    struct CreatureAIState_Compat* ai,int activeIndex,
-    const struct DM1GroupBehaviorContext_Compat* ctx,struct DM1ActiveGroup_Compat* active,
-    const struct OrchCm2BlockedFactsPc34* facts,struct TickResult_Compat* result,
-    const DM1RuntimeContext_Compat* runtimeContext)
-{
-    struct TimelineQueue_Compat cleaned=world->timeline;
-    unsigned char* raw=world->things->rawThingData[4]+16*active->groupThingIndex;
-    int sourceSlot=world->pc34ActiveGroupSourceSlot[activeIndex];
-    if(!orch_cm2_blocked_select_pc34(ctx,active,facts,&world->masterRng))goto failed;
-    /* Source flags tested/blocking are local to this source search; only
-     * party blocking reaches here. No actual F0267 move has happened. */
-    {
-        int expected=0,deleted;
-        for(int p=0;p<cleaned.capacity;p++) {
-            const struct DM1_Event_V1* old=&cleaned.nativePool.events[p];
-            if(old->type>=29&&old->type<=41&&DM1_MAP_TIME_MAP(old->map_time)==ev->mapIndex&&
-               old->b_mapX==ev->mapX&&old->b_mapY==ev->mapY)++expected;
-        }
-        deleted=F0739_TIMELINE_NativeDeleteGroupEventsF0181_Compat(
-            &cleaned,ev->mapIndex,ev->mapX,ev->mapY);
-        if(deleted!=expected||!orch_commit_group_timeline_c14_indices_compat(world,&cleaned))goto failed;
-    }
-    active->targetMapX=ctx->partyMapX;active->targetMapY=ctx->partyMapY;
-    ai->lastSeenPartyMapX=ctx->partyMapX;ai->lastSeenPartyMapY=ctx->partyMapY;
-    ai->stateKind=AI_STATE_ATTACK;group->behavior=DM1_BEHAVIOR_ATTACK;
-    /* Source GROUP.Behavior only: preserve ACTIVE index byte5, stored
-     * GROUP.Direction and every other source C04 bit/field. */
-    w_u16(raw+14,(uint16_t)((r_u16(raw+14)&0xfff0u)|DM1_BEHAVIOR_ATTACK));
-    for(int i=group->count;i>=0;i--) {
-        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
-        struct DM1GroupAddEventPlan_Compat plan;
-        struct TimelineEvent_Compat next;
-        uint32_t time=world->gameTick+1u;
-        if(((active->directions>>(i*2))&3)!=ctx->currentGroupPrimaryDirToParty&&
-           !(i&&F0732_COMBAT_RngRandom_Compat(&world->masterRng,2))) {
-            if(!orch_f0205_set_direction_with_source_owner_compat(active,
-                ctx->currentGroupPrimaryDirToParty,i,ctx->creatureSize,group->count,
-                &world->masterRng,sourceSlot,world->gameTick,
-                &world->pc34F0205LastHalfPairOwnerValid,&world->pc34F0205LastHalfPairOwnerSlot,
-                &world->pc34F0205LastHalfPairOwnerTick))goto failed;
-            /* F0205 has committed its ACTIVE turn before delay RNG. */
-            world->pc34ActiveGroupDirections[activeIndex]=(unsigned char)active->directions;
-            ai->groupDirection=active->directions&3;
-            time=world->gameTick+F0732_COMBAT_RngRandom_Compat(&world->masterRng,4)+2u;
-        }
-        {
-            int delay=(ctx->creatureInfo.attackTicks>>1)+F0732_COMBAT_RngRandom_Compat(&world->masterRng,4);
-            if(delay>ctx->eventTicks)delay=ctx->eventTicks;
-            time+=(uint32_t)delay;
-        }
-        if(!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(active,group,&ctx->creatureInfo,
-            i,0,world->gameTick,&world->masterRng,&aspect)||!aspect.valid)goto failed;
-        orch_write_group_aspects_compat(ai,active);
-        if(aspect.emitted_sound_count<0||aspect.emitted_sound_count>
-            (int)(sizeof(aspect.emitted_sound_indices)/sizeof(aspect.emitted_sound_indices[0])))goto failed;
-        /* Supported nonattacking F0179 branches emit no sound; keep any
-         * actual receipt request before F0208/F0238, never a generic cue. */
-        for(int n=0;n<aspect.emitted_sound_count;n++) {
-            int sound=aspect.emitted_sound_indices[n];
-            if(sound==DM1_SND_MOVE_COUATL_WASP&&(world->partyIsResting||world->lifecycle.rest.isResting))continue;
-            if(!F0064_ORCH_RequestSourceSoundWithContext_Compat(world,sound,1,
-                ev->mapIndex,ev->mapX,ev->mapY,result,runtimeContext))goto failed;
-        }
-        if(!F0208_DM1_GROUP_BuildAddEventPlan_Compat(DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0+i,
-            time,aspect.next_update_time,&plan)||!plan.valid)goto failed;
-        memset(&next,0,sizeof(next));next.kind=TIMELINE_EVENT_CREATURE_REACTION;
-        next.fireAtTick=plan.mapTime;next.mapIndex=ev->mapIndex;next.mapX=ev->mapX;next.mapY=ev->mapY;
-        next.aux0=active->groupThingIndex;next.aux1=group->creatureType;next.aux2=plan.eventType;
-        next.aux3=plan.ticks;next.aux4=0x100|TIMELINE_AUX4_SOURCE_PRIORITY_VALID|
-            (255-ctx->creatureInfo.movementTicks);
-        if(!orch_schedule_group_wander_with_c14_indices_compat(world,&next))goto failed;
-    }
-    return 1;
-failed:
-    world->pc34NativeTimelineFault=1;return 0;
 }
 
 static void orch_emit_f0207_attack_sound_compat(
@@ -22682,6 +22736,635 @@ done:
     return admitted;
 }
 
+/* F0202:1500 and 1524-1550 depend on the moving creature: levitation over
+ * open pits, wariness at creature teleporters, height and materiality at
+ * doors. The square snapshot itself is shared by every creature. */
+static void orch_refine_group_movement_facts_f0202_compat(
+    const struct GameWorld_Compat* world,
+    const struct DM1CreatureInfo_Compat* info,
+    int mapIndex, int mapX, int mapY,
+    struct DM1GroupMovementFacts_Compat* facts)
+{
+    unsigned char square;
+    int type;
+    if (!facts->available ||
+        !orch_read_square_byte_compat(world->dungeon, mapIndex, mapX, mapY, &square)) return;
+    type = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+    if (type == DUNGEON_ELEMENT_DOOR) {
+        unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+            world->dungeon, world->things, mapIndex, mapX, mapY);
+        int vertical = 0;
+        if (thing != THING_NONE && thing != THING_ENDOFLIST &&
+            THING_GET_TYPE(thing) == THING_TYPE_DOOR && world->things->doors &&
+            THING_GET_INDEX(thing) < world->things->doorCount)
+            vertical = world->things->doors[THING_GET_INDEX(thing)].vertical;
+        facts->doorBlocksCreature = !F0708_MOVEMENT_IsSquarePassableForCreature_Compat(
+            world->dungeon, mapIndex, mapX, mapY, info->attributes, vertical, 0);
+    } else if (type == DUNGEON_ELEMENT_TELEPORTER && (square & 0x08u) &&
+               ((info->properties >> 12) & 15) >= 10) {
+        struct DungeonTeleporter_Compat teleporter;
+        int allowed;
+        if (orch_find_teleporter_on_square_compat(world, mapIndex, mapX, mapY, &teleporter) &&
+            (teleporter.scope & 1) &&
+            orch_g0380_allows_map_compat(world, teleporter.targetMapIndex, &allowed))
+            facts->teleporterBlocksCreature = !allowed;
+    }
+}
+
+/* One party-map run of GROUP.C F0209 for events 29, 30 and 37 to 41. */
+struct OrchF0209Run_Compat {
+    struct GameWorld_Compat* world;
+    const struct TimelineEvent_Compat* ev;
+    struct TickResult_Compat* result;
+    const DM1RuntimeContext_Compat* runtimeContext;
+    struct DM1GroupBehaviorContext_Compat* ctx;
+    struct DM1ActiveGroup_Compat* active;
+    struct DungeonGroup_Compat* group;
+    struct CreatureAIState_Compat* ai;
+    int activeIndex;
+    int behavior;          /* GROUP.Behavior */
+    int tested[4];         /* G0384 */
+    int blockedByParty;    /* G0390 */
+    struct OrchF0202FluxObserver_Compat flux;
+};
+
+static void orch_f0209_publish_compat(struct OrchF0209Run_Compat* run)
+{
+    struct GameWorld_Compat* world = run->world;
+    run->ai->fearCounter = run->active->delayFleeingFromTarget & 0xff;
+    run->ai->lastSeenPartyMapX = run->active->targetMapX;
+    run->ai->lastSeenPartyMapY = run->active->targetMapY;
+    run->ai->stateKind = run->behavior == DM1_BEHAVIOR_ATTACK ? AI_STATE_ATTACK :
+        run->behavior == DM1_BEHAVIOR_APPROACH ? AI_STATE_APPROACH :
+        run->behavior == DM1_BEHAVIOR_FLEE ? AI_STATE_FLEE : AI_STATE_WANDER;
+    orch_write_group_aspects_compat(run->ai, run->active);
+    run->group->behavior = (unsigned char)run->behavior;
+    run->group->cells = (unsigned char)run->active->cells;
+    run->ai->groupCells = run->group->cells;
+    orch_write_group_raw_for_map_pc34_compat(world, run->ev->aux0);
+}
+
+/* F0267 and F0218 can kill creatures and compact the group. Returns 0 when
+ * the group no longer exists on the party map. */
+static int orch_f0209_reload_compat(struct OrchF0209Run_Compat* run)
+{
+    struct GameWorld_Compat* world = run->world;
+    run->activeIndex = orch_find_active_group_state_index_compat(world, run->ev->aux0);
+    if (run->activeIndex < 0 ||
+        world->things->groups[run->ev->aux0].next == THING_NONE) return 0;
+    run->group = &world->things->groups[run->ev->aux0];
+    run->ai = &world->creatureAI[run->activeIndex];
+    run->active->cells = run->group->cells;
+    run->active->directions = world->pc34ActiveGroupDirections[run->activeIndex];
+    orch_read_group_aspects_compat(run->active, run->ai);
+    return 1;
+}
+
+static int orch_f0209_movement_possible_compat(
+    struct OrchF0209Run_Compat* run, int direction, int allowImaginary)
+{
+    DM1GroupMovementObserver_Compat observer = {
+        &run->flux, orch_f0202_party_flux_hit_compat };
+    run->tested[direction] = 1;
+    return F0811b_DM1_GROUP_IsMovementPossibleWithObserver_Compat(
+        run->ctx, direction, allowImaginary, &run->blockedByParty, &observer);
+}
+
+static int orch_f0209_any_untested_movement_compat(struct OrchF0209Run_Compat* run)
+{
+    for (int direction = 0; direction < 4; ++direction)
+        if (!run->tested[direction] &&
+            orch_f0209_movement_possible_compat(run, direction, 0)) return 1;
+    return 0;
+}
+
+/* F0204: the second square is tested, never the first. */
+static int orch_f0209_double_movement_possible_compat(
+    struct OrchF0209Run_Compat* run, int direction)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    struct DM1GroupBehaviorContext_Compat second;
+    DM1GroupMovementObserver_Compat observer = {
+        &run->flux, orch_f0202_party_flux_hit_compat };
+    if (run->world->pc34F0202FluxCages[direction]) return 0;
+    second = *run->ctx;
+    second.currentGroupMapX += dx[direction];
+    second.currentGroupMapY += dy[direction];
+    second.groupMovementFacts[direction] = run->ctx->archenemySecondStepMovementFacts[direction];
+    run->tested[direction] = 1;
+    return F0811b_DM1_GROUP_IsMovementPossibleWithObserver_Compat(
+        &second, direction, 0, &run->blockedByParty, &observer);
+}
+
+static int orch_f0209_visible_distance_compat(
+    struct OrchF0209Run_Compat* run, int creatureIndex)
+{
+    int distance = orch_f0200_visible_distance_compat(
+        run->world, run->ctx, run->active, creatureIndex);
+    run->ctx->distanceToVisibleParty = distance;
+    return distance;
+}
+
+static int orch_f0209_aspect_time_compat(struct OrchF0209Run_Compat* run,
+    int creatureIndex, int isAttacking, uint32_t* outTime)
+{
+    struct OrchF0179SourceSoundOwner_Compat source = {
+        run->world, run->ev, run->result, run->runtimeContext };
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+    if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
+            run->active, run->group, &run->ctx->creatureInfo, creatureIndex,
+            isAttacking, run->world->gameTick, &run->world->masterRng, &aspect,
+            orch_f0179_source_sound_sink_compat, &source) || !aspect.valid) return 0;
+    *outTime = aspect.next_update_time;
+    return 1;
+}
+
+/* F0218 on the group's own square with its current cells.
+ * 0 failed, 1 whole group killed, 2 some killed, 3 nothing killed. */
+static int orch_f0209_impacts_f0218_compat(struct OrchF0209Run_Compat* run)
+{
+    unsigned char ordinals[4];
+    int killedAll = 0, countBefore = run->group->count;
+    const struct TimelineEvent_Compat* ev = run->ev;
+    orch_f0209_publish_compat(run);
+    if (run->runtimeContext && run->runtimeContext->projectileSourceProfileBound &&
+        run->world->things->loaded && run->world->things->rawThingData[THING_TYPE_PROJECTILE])
+        orch_build_source_group_projectile_impact_cells_compat(
+        run->world, ev->mapIndex, run->group, ordinals);
+    else orch_build_group_projectile_impact_cells_compat(
+        run->world, ev->mapIndex, run->group, ordinals);
+    if (!orch_process_group_projectile_impacts_on_square_compat(
+            run->world, run->group, ev->mapIndex, ev->mapX, ev->mapY, ordinals,
+            ev->mapX, ev->mapY, 0, &killedAll, run->result, run->runtimeContext)) return 0;
+    if (killedAll || !orch_f0209_reload_compat(run)) return 1;
+    run->ctx->creatureCount = run->group->count;
+    return run->group->count == countBefore ? 3 : 2;
+}
+
+static int orch_f0209_cell_is_occupied_compat(
+    const struct OrchF0209Run_Compat* run, int cell)
+{
+    for (int i = run->group->count; i >= 0; --i)
+        if (((run->active->cells >> (i * 2)) & 3) == cell) return 1;
+    return 0;
+}
+
+/* GROUP.C F0209 T0209044:2107-2129. The source changes the group before it
+ * adds each creature's event, and a full timeline is a fatal error there, so
+ * a failed insertion keeps what was already done and raises the fault. */
+static int orch_f0209_set_behavior_attack_compat(struct OrchF0209Run_Compat* run)
+{
+    struct GameWorld_Compat* world = run->world;
+    const struct TimelineEvent_Compat* ev = run->ev;
+    struct DM1ActiveGroup_Compat* active = run->active;
+    const struct DM1CreatureInfo_Compat* info = &run->ctx->creatureInfo;
+    struct RngState_Compat* rng = &world->masterRng;
+    const int direction = run->ctx->currentGroupPrimaryDirToParty;
+
+    if (ev->aux2 == DM1_EVENT_REACTION_HIT_BY_PROJECTILE &&
+        !orch_delete_group_reaction_events_f0181_compat(
+            world, ev->mapIndex, ev->mapX, ev->mapY)) goto failed;
+    active->targetMapX = run->ctx->partyMapX;
+    active->targetMapY = run->ctx->partyMapY;
+    run->behavior = DM1_BEHAVIOR_ATTACK;
+    orch_f0209_publish_compat(run);
+    for (int i = run->group->count; i >= 0; --i) {
+        struct DM1BehaviorReactionApplyPlan_Compat plan;
+        uint32_t aspectTime;
+        memset(&plan, 0, sizeof(plan));
+        plan.nextEventFireAtTick = world->gameTick + 1u;
+        if (((active->directions >> (i * 2)) & 3) != direction &&
+            !(i && F0732_COMBAT_RngRandom_Compat(rng, 2))) {
+            if (!orch_apply_f0205_active_creature_direction_compat(world, run->ai,
+                    run->group, active, direction, i, run->ctx->creatureSize)) goto failed;
+            if (run->activeIndex < world->pc34ActiveGroupSourceCount)
+                world->pc34ActiveGroupDirections[run->activeIndex] =
+                    (unsigned char)active->directions;
+            plan.nextEventFireAtTick = world->gameTick + 2u +
+                (uint32_t)F0732_COMBAT_RngRandom_Compat(rng, 4);
+        }
+        if (ev->aux2 < DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
+            int delay = (info->attackTicks >> 1) + F0732_COMBAT_RngRandom_Compat(rng, 4);
+            plan.nextEventFireAtTick += (uint32_t)(delay < run->ctx->eventTicks
+                ? delay : run->ctx->eventTicks);
+        }
+        if (!orch_f0209_aspect_time_compat(run, i, 0, &aspectTime)) goto failed;
+        orch_write_group_aspects_compat(run->ai, active);
+        plan.shouldScheduleNextEvent = 1;
+        plan.nextEventMapIndex = ev->mapIndex;
+        plan.nextEventMapX = ev->mapX;
+        plan.nextEventMapY = ev->mapY;
+        plan.nextEventGroupIndex = ev->aux0;
+        plan.nextEventCreatureType = run->group->creatureType;
+        plan.nextEventType = DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 + i;
+        {
+            struct DM1ActiveGroup_Compat aspects = *active;
+            struct RngState_Compat drawn = *rng;
+            if (!orch_f0209_insert_next_event_f0238_compat(
+                    world, &plan, active, run->ai, run->group, aspectTime)) {
+                *active = aspects;
+                *rng = drawn;
+                goto failed;
+            }
+        }
+    }
+    return 1;
+failed:
+    world->pc34NativeTimelineFault = 1;
+    return 0;
+}
+
+/* ReDMCSB GROUP.C F0209:1990-2465 (MEDIA720, PC 3.4 English) for the events
+ * that move, turn or attack. Statement and random-number order follow the
+ * source, so read the two side by side. Aspect events 32 to 36 and the
+ * party-adjacent reaction 31 stay with the caller. */
+static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    struct GameWorld_Compat* world = run->world;
+    const struct TimelineEvent_Compat* ev = run->ev;
+    struct DM1GroupBehaviorContext_Compat* ctx = run->ctx;
+    struct DM1ActiveGroup_Compat* active = run->active;
+    struct RngState_Compat* rng = &world->masterRng;
+    const struct DM1CreatureInfo_Compat* info = &ctx->creatureInfo;
+    const int eventType = ev->aux2;
+    const int isReaction = eventType < DM1_EVENT_UPDATE_ASPECT_GROUP;
+    const int distanceX = abs(ev->mapX - ctx->partyMapX);
+    const int distanceY = abs(ev->mapY - ctx->partyMapY);
+    const int attackRange = DM1_ATTACK_RANGE(info->ranges);
+    const int size = ctx->creatureSize;
+    struct DM1BehaviorReactionApplyPlan_Compat plan;
+    int movementTicks = info->movementTicks == 255 ? 100 : info->movementTicks;
+    int ticksSinceLastMove = ctx->ticksSinceLastMove;
+    int visible = 0, found = 0, allowImaginary = 1, approachAfterReaction = 0;
+    int direction = 0, primary = 0, secondary = 0, steps = 1;
+    int nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    int nextX = ev->mapX, nextY = ev->mapY;
+    int creatureIndex, targetX, targetY, reference;
+    uint32_t nextTime = world->gameTick, aspectTime = 0;
+
+    if (eventType == DM1_EVENT_REACTION_HIT_BY_PROJECTILE) {
+        if (run->behavior == DM1_BEHAVIOR_ATTACK ||
+            run->behavior == DM1_BEHAVIOR_FLEE) return 1;
+        if (F0732_COMBAT_RngRandom_Compat(rng, 4)) {
+            visible = orch_f0209_visible_distance_compat(run, -1);
+            if (!visible) goto set_direction_group;
+            if (F0732_COMBAT_RngRandom_Compat(rng, 4)) return 1;
+        }
+    }
+    if (isReaction) {
+        approachAfterReaction = run->behavior == DM1_BEHAVIOR_ATTACK;
+        goto move_in_random_direction;
+    }
+    if (ctx->eventTicks) aspectTime = world->gameTick;
+
+    if (eventType == DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
+        if (run->behavior == DM1_BEHAVIOR_WANDER ||
+            run->behavior == DM1_BEHAVIOR_USELESS2 ||
+            run->behavior == DM1_BEHAVIOR_USELESS3) {
+            struct DM1GroupSmellDirectionPlan_Compat smell;
+            visible = orch_f0209_visible_distance_compat(run, -1);
+            if (visible) {
+                if (visible <= attackRange && info->attackTicks != 255 &&
+                    (!distanceX || !distanceY)) goto set_behavior_attack;
+                run->behavior = DM1_BEHAVIOR_APPROACH;
+                active->targetMapX = ctx->partyMapX;
+                active->targetMapY = ctx->partyMapY;
+                ++nextTime;
+                goto set_event_37;
+            }
+            memset(&smell, 0, sizeof(smell));
+            if (F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(world, ctx, &smell) &&
+                smell.valid && smell.directionOrdinal > 0 &&
+                (smell.usedDirectPartyRoute || smell.usedStoredScent)) {
+                primary = smell.directionOrdinal - 1;
+                secondary = smell.secondaryDirection & 3;
+                allowImaginary = 0;
+                goto single_square_move;
+            }
+            if (!F0732_COMBAT_RngRandom_Compat(rng, 2)) goto after_move;
+            goto move_in_random_direction;
+        }
+        if (run->behavior == DM1_BEHAVIOR_APPROACH) {
+            visible = orch_f0209_visible_distance_compat(run, -1);
+            if (!visible) goto walk_toward_target;
+            if (visible <= attackRange && info->attackTicks != 255 &&
+                (!distanceX || !distanceY)) goto set_behavior_attack;
+            goto run_toward_party;
+        }
+        if (run->behavior == DM1_BEHAVIOR_FLEE) goto flee_from_target;
+        goto schedule_behavior; /* C6 on event 37 only draws the delay. */
+    }
+
+    /* Events 38 to 41. */
+    creatureIndex = eventType - DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
+    if (run->behavior == DM1_BEHAVIOR_FLEE) {
+        if (run->group->count && !F0182_DM1_GROUP_StopAttacking_Compat(
+                world, active, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
+        goto flee_from_target;
+    }
+    nextType = eventType;
+    if (active->aspect[creatureIndex] & 0x80) {
+        if (!orch_f0209_aspect_time_compat(run, creatureIndex, 0, &aspectTime)) return 0;
+        nextTime += (uint32_t)(info->attackTicks +
+            F0732_COMBAT_RngRandom_Compat(rng, 4) - 1);
+        if (info->attackTicks > 15)
+            nextTime += (uint32_t)(F0732_COMBAT_RngRandom_Compat(rng, 8) - 2);
+        goto add_event;
+    }
+    if (creatureIndex > (int)run->group->count) return 1;
+    primary = ctx->currentGroupPrimaryDirToParty;
+    visible = orch_f0209_visible_distance_compat(run, creatureIndex);
+    if (visible) {
+        active->targetMapX = ctx->partyMapX;
+        active->targetMapY = ctx->partyMapY;
+    }
+    if (!run->group->count && size != DM1_SIZE_FULL_SQUARE) {
+        int criteria = F0732_COMBAT_RngRandom_Compat(rng, 65536);
+        if (!(criteria & 0x00c0)) {
+            if (active->cells != DM1_SINGLE_CENTERED_CREATURE_CELL) {
+                if (criteria & 0x0038)
+                    active->cells = DM1_SINGLE_CENTERED_CREATURE_CELL;
+                else criteria = ((active->cells & 3) + ((criteria & 1) ? 1 : -1)) & 3;
+            }
+            if (!(criteria & 0x0038) && visible != 1 && size == DM1_SIZE_QUARTER_SQUARE) {
+                int outcome = orch_f0209_impacts_f0218_compat(run);
+                if (outcome < 2) return outcome;
+                active->cells = criteria & 3;
+            }
+        }
+    }
+    if (visible && ((info->attributes & DM1_ATTR_SIDE_ATTACK) ||
+            ((active->directions >> (creatureIndex * 2)) & 3) == primary)) {
+        if (visible <= attackRange &&
+            (!distanceX || !distanceY ||
+             (attackRange > 1 && !F0732_COMBAT_RngRandom_Compat(rng, 8))) &&
+            attackRange <= F0732_COMBAT_RngRandom_Compat(rng, 16) + 1) {
+            struct DM1BehaviorResult_Compat attack;
+            int attacking = 0, cell;
+            if (attackRange == 1 &&
+                !((info->attributes & DM1_ATTR_PREFER_BACK_ROW) &&
+                  F0732_COMBAT_RngRandom_Compat(rng, 4) &&
+                  (info->attributes & DM1_ATTR_ATTACK_ANY_CHAMPION)) &&
+                size == DM1_SIZE_QUARTER_SQUARE &&
+                active->cells != DM1_SINGLE_CENTERED_CREATURE_CELL &&
+                (cell = (active->cells >> (creatureIndex * 2)) & 3) != primary &&
+                cell != ((primary + 1) & 3)) {
+                if (!run->group->count && F0732_COMBAT_RngRandom_Compat(rng, 2)) {
+                    active->cells = DM1_SINGLE_CENTERED_CREATURE_CELL;
+                } else {
+                    cell = (cell + ((primary & 1) == (cell & 1) ? -1 : 1)) & 3;
+                    if (!orch_f0209_cell_is_occupied_compat(run, cell) ||
+                        (F0732_COMBAT_RngRandom_Compat(rng, 2) &&
+                         !orch_f0209_cell_is_occupied_compat(run, cell = (cell + 2) & 3))) {
+                        int outcome = orch_f0209_impacts_f0218_compat(run);
+                        if (outcome < 2) return outcome;
+                        if (outcome == 3)
+                            active->cells = (active->cells & ~(3 << (creatureIndex * 2))) |
+                                (cell << (creatureIndex * 2));
+                    }
+                }
+                {
+                    int delay = (info->movementTicks >> 1) +
+                        F0732_COMBAT_RngRandom_Compat(rng, 2);
+                    nextTime += (uint32_t)(delay < 1 ? 1 : delay);
+                }
+                goto update_aspect;
+            }
+            memset(&attack, 0, sizeof(attack));
+            attack.newBehavior = run->behavior;
+            if (!F0810d_DM1_GROUP_PlanCreatureAttack_Compat(
+                    ctx, active, creatureIndex, rng, &attack)) return 0;
+            orch_f0209_publish_compat(run);
+            if (!orch_apply_f0207_creature_attack_compat(world, ev, run->group, ctx,
+                    active, &attack, run->result, run->runtimeContext, &attacking)) return 0;
+            if (!attack.deferF0193Continuation)
+                attacking = attack.actionKind == DM1_ACTION_ATTACK;
+            run->behavior = attack.newBehavior;
+            if (!orch_f0209_aspect_time_compat(run, creatureIndex, attacking, &aspectTime))
+                return 0;
+            if (attack.deferF0193Continuation) {
+                nextTime += (uint32_t)(DM1_NEXT_BEHAVIOR_TICKS(info->animationTicks) +
+                    F0732_COMBAT_RngRandom_Compat(rng, 2));
+            } else {
+                nextTime += (uint32_t)attack.nextEventDelayTicks;
+                nextType = attack.nextEventType;
+            }
+            goto add_event;
+        }
+        run->behavior = DM1_BEHAVIOR_APPROACH;
+        if (run->group->count && !F0182_DM1_GROUP_StopAttacking_Compat(
+                world, active, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
+        nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        goto run_toward_party;
+    }
+    if (orch_f0209_visible_distance_compat(run, -1)) {
+        active->targetMapX = ctx->partyMapX;
+        active->targetMapY = ctx->partyMapY;
+        if (!orch_apply_f0205_active_creature_direction_compat(world, run->ai,
+                run->group, active, primary, creatureIndex, size)) return 0;
+        if (run->activeIndex < world->pc34ActiveGroupSourceCount)
+            world->pc34ActiveGroupDirections[run->activeIndex] =
+                (unsigned char)active->directions;
+        nextTime += 2u;
+        aspectTime = nextTime;
+        goto add_event;
+    }
+    run->behavior = DM1_BEHAVIOR_APPROACH;
+    if (run->group->count && !F0182_DM1_GROUP_StopAttacking_Compat(
+            world, active, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
+    nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    goto walk_toward_target;
+
+run_toward_party:
+    movementTicks = (movementTicks + 1) >> 1;
+    targetX = active->targetMapX = ctx->partyMapX;
+    targetY = active->targetMapY = ctx->partyMapY;
+    goto move_toward_target;
+
+walk_toward_target:
+    targetX = active->targetMapX;
+    targetY = active->targetMapY;
+    if (ev->mapX == targetX && ev->mapY == targetY) {
+        run->behavior = DM1_BEHAVIOR_WANDER;
+        goto set_direction_group;
+    }
+
+move_toward_target:
+    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+            ev->mapX, ev->mapY, targetX, targetY, rng, &primary, &secondary)) return 0;
+    goto single_square_move;
+
+flee_from_target:
+    nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    visible = orch_f0209_visible_distance_compat(run, -1);
+    if (visible) {
+        active->targetMapX = ctx->partyMapX;
+        active->targetMapY = ctx->partyMapY;
+    } else {
+        /* DelayFleeingFromTarget is an unsigned byte and wraps at zero. */
+        active->delayFleeingFromTarget = (active->delayFleeingFromTarget - 1) & 0xff;
+        if (!active->delayFleeingFromTarget) {
+            run->behavior = DM1_BEHAVIOR_WANDER;
+            goto set_direction_group;
+        }
+        if (F0732_COMBAT_RngRandom_Compat(rng, 2)) {
+            if (!orch_f0209_any_untested_movement_compat(run) &&
+                distanceX + distanceY <= 1) {
+                run->behavior = DM1_BEHAVIOR_WANDER;
+                goto set_direction_group;
+            }
+            targetX = active->homeMapX;
+            targetY = active->homeMapY;
+            goto move_toward_target;
+        }
+    }
+    if (!F0228_DM1_GROUP_GetDirectionsWhereDestinationIsVisibleFromSource_Compat(
+            ev->mapX, ev->mapY, active->targetMapX, active->targetMapY,
+            rng, &primary, &secondary)) return 0;
+    primary = (primary + 2) & 3;
+    secondary = (secondary + 2) & 3;
+    movementTicks -= movementTicks >> 2;
+
+single_square_move:
+    if (orch_f0209_movement_possible_compat(run, direction = primary, allowImaginary) ||
+        orch_f0209_movement_possible_compat(run, direction = secondary,
+            allowImaginary && F0732_COMBAT_RngRandom_Compat(rng, 2)) ||
+        orch_f0209_movement_possible_compat(run, direction = (secondary + 2) & 3, 0) ||
+        (!F0732_COMBAT_RngRandom_Compat(rng, 4) &&
+         orch_f0209_movement_possible_compat(run, direction = (primary + 2) & 3, 0)))
+        goto move_group;
+    if (!ctx->isArchenemy) goto face_primary;
+
+double_square_move:
+    (void)orch_f0209_any_untested_movement_compat(run);
+    if (orch_f0209_double_movement_possible_compat(run, direction = primary) ||
+        orch_f0209_double_movement_possible_compat(run, direction = secondary) ||
+        (world->pc34F0202FluxCageCount &&
+         orch_f0209_double_movement_possible_compat(run, direction = (secondary + 2) & 3)) ||
+        (world->pc34F0202FluxCageCount >= 2 &&
+         orch_f0209_double_movement_possible_compat(run, direction = (primary + 2) & 3))) {
+        steps = 2;
+        if (!F0064_ORCH_RequestSourceSoundWithContext_Compat(world, DM1_SND_BUZZ, 1,
+                ev->mapIndex, ev->mapX + 2 * dx[direction], ev->mapY + 2 * dy[direction],
+                run->result, run->runtimeContext)) return 0;
+        goto move_group;
+    }
+
+face_primary:
+    if (run->flux.failed) return 0;
+    if (!orch_apply_f0206_active_group_directions_compat(world, run->ai, run->group,
+            active, run->activeIndex, primary, size)) return 0;
+    goto schedule_behavior;
+
+move_in_random_direction:
+    direction = reference = F0732_COMBAT_RngRandom_Compat(rng, 4);
+    do {
+        if ((active->priorMapX != ev->mapX + dx[direction] ||
+             active->priorMapY != ev->mapY + dy[direction] ||
+             !F0732_COMBAT_RngRandom_Compat(rng, 4)) &&
+            orch_f0209_movement_possible_compat(run, direction, 0)) goto move_group;
+        if (run->blockedByParty) {
+            /* Only behaviors 0, 6 and 7 reach this loop, so the source's
+             * extra tests for a fleeing group never apply. */
+            if (eventType != DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
+                info->attackTicks != 255) goto set_behavior_attack;
+            active->targetMapX = ctx->partyMapX;
+            active->targetMapY = ctx->partyMapY;
+        }
+    } while ((direction = (direction + 1) & 3) != reference);
+    goto after_move;
+
+move_group:
+    if (run->flux.failed) return 0;
+    {
+        int remaining = (movementTicks >> 1) - ticksSinceLastMove;
+        found = remaining <= 0;
+        if (found) {
+            int outcome;
+            orch_f0209_publish_compat(run);
+            outcome = orch_apply_group_move_steps_f0267_compat(
+                world, ev, run->result, direction, steps, 1, run->runtimeContext);
+            if (outcome == ORCH_REACTION_MOVE_REJECTED) return 0;
+            if (outcome == ORCH_REACTION_MOVE_SOURCE_RETURN) return 1;
+            if (!orch_f0209_reload_compat(run)) return 1;
+            nextX = run->ai->groupMapX;
+            nextY = run->ai->groupMapY;
+            if (outcome == ORCH_REACTION_MOVE_LOCAL)
+                run->ai->lastSeenPartyTick = (int)world->gameTick;
+        } else {
+            movementTicks = remaining;
+            ticksSinceLastMove = -1;
+        }
+    }
+
+after_move:
+    if (run->flux.failed) return 0;
+    if (!found && ticksSinceLastMove != -1 && ctx->isArchenemy &&
+        (eventType == DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
+         !F0732_COMBAT_RngRandom_Compat(rng, 4))) {
+        primary = F0732_COMBAT_RngRandom_Compat(rng, 4);
+        secondary = (primary + 1) & 3;
+        goto double_square_move;
+    }
+    if (!(found || ((!F0732_COMBAT_RngRandom_Compat(rng, 4) ||
+                     visible <= DM1_SMELL_RANGE(info->ranges)) &&
+                    eventType != DM1_EVENT_REACTION_DANGER_ON_SQUARE)))
+        goto after_direction;
+
+set_direction_group:
+    if (!found && ticksSinceLastMove >= 0)
+        direction = F0732_COMBAT_RngRandom_Compat(rng, 4);
+    if (!orch_apply_f0206_active_group_directions_compat(world, run->ai, run->group,
+            active, run->activeIndex, direction, size)) return 0;
+
+after_direction:
+    if (isReaction) {
+        if (!found) {
+            orch_f0209_publish_compat(run);
+            return 1;
+        }
+        if (approachAfterReaction) run->behavior = DM1_BEHAVIOR_APPROACH;
+        if (!F0182_DM1_GROUP_StopAttacking_Compat(
+                world, active, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
+    }
+
+schedule_behavior:
+    {
+        int delay = F0732_COMBAT_RngRandom_Compat(rng, 4) + movementTicks - 1;
+        nextTime += (uint32_t)(delay < 1 ? 1 : delay);
+    }
+
+set_event_37:
+    nextType = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+
+update_aspect:
+    if (!aspectTime &&
+        !orch_f0209_aspect_time_compat(run, -1, 0, &aspectTime)) return 0;
+
+add_event:
+    if (isReaction) nextTime += (uint32_t)ctx->eventTicks;
+    else aspectTime += (uint32_t)ctx->eventTicks;
+    if (run->flux.failed) return 0;
+    orch_f0209_publish_compat(run);
+    memset(&plan, 0, sizeof(plan));
+    plan.shouldScheduleNextEvent = 1;
+    plan.nextEventFireAtTick = nextTime;
+    plan.nextEventMapIndex = ev->mapIndex;
+    plan.nextEventMapX = nextX;
+    plan.nextEventMapY = nextY;
+    plan.nextEventGroupIndex = ev->aux0;
+    plan.nextEventCreatureType = run->group->creatureType;
+    plan.nextEventType = nextType;
+    return orch_f0209_insert_next_event_f0238_compat(
+        world, &plan, active, run->ai, run->group, aspectTime);
+
+set_behavior_attack:
+    return orch_f0209_set_behavior_attack_compat(run);
+}
+
 static int orch_handle_creature_reaction_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -22823,37 +23506,6 @@ static int orch_handle_creature_reaction_event_compat(
     /* The visibility observation belongs to this actual popped source EVENT.
      * Populate its type before F0200, rather than after the visibility call. */
     ctx.eventType = ev->aux2;
-    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
-       ctx.eventType==DM1_EVENT_REACTION_HIT_BY_PROJECTILE&&!ctx.isArchenemy&&
-       (ctx.groupBehavior==DM1_BEHAVIOR_WANDER||ctx.groupBehavior==DM1_BEHAVIOR_APPROACH)) {
-        struct OrchCm2BlockedFactsPc34 blockedFacts;
-        struct RngState_Compat preview=world->masterRng;
-        orch_cm2_blocked_facts_pc34(world,&ctx,&blockedFacts);
-        if(orch_cm2_blocked_select_pc34(&ctx,&activeGroup,&blockedFacts,&preview)) {
-            /* Selection mutates only a copied RNG/local facts. Real owner
-             * repeats source decisions; no preview state is installed. */
-            ctx.eventTicks=(ev->aux4&0x100)?(ev->aux3&0xff):(int)ev->fireAtTick;
-            return orch_cm2_blocked_attack_pc34(world,ev,group,ai,activeIndex,
-                &ctx,&activeGroup,&blockedFacts,result,runtimeContext);
-        }
-    }
-    ctx.distanceToVisibleParty =
-        F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
-            world, &ctx, &activeGroup);
-    /* GROUP.C:2145-2147 is the only F0201 call: hidden C37 WANDER.
-     * Reaction, aspect, ATTACK, APPROACH and FLEE must not sample scent. */
-    if (ev->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
-        ctx.groupBehavior == DM1_BEHAVIOR_WANDER && ctx.distanceToVisibleParty == 0) {
-        struct DM1GroupSmellDirectionPlan_Compat smellPlan;
-
-        memset(&smellPlan, 0, sizeof(smellPlan));
-        if (F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(
-                world, &ctx, &smellPlan) && smellPlan.valid &&
-            (smellPlan.usedDirectPartyRoute || smellPlan.usedStoredScent)) {
-            ctx.smelledPartyDirectionOrdinal = smellPlan.directionOrdinal;
-            ctx.smelledPartySecondaryDirection = smellPlan.secondaryDirection;
-        }
-    }
     {
         static const int directionDeltaX[4] = { 0, 1, 0, -1 };
         static const int directionDeltaY[4] = { -1, 0, 1, 0 };
@@ -22874,11 +23526,17 @@ static int orch_handle_creature_reaction_event_compat(
                  * source-order tested-direction write. */
                 continue;
             }
-            (void)orch_build_group_movement_facts_compat(
-                world, ev->mapIndex,
-                destX + directionDeltaX[direction],
-                destY + directionDeltaY[direction],
-                &ctx.archenemySecondStepMovementFacts[direction]);
+            orch_refine_group_movement_facts_f0202_compat(world, &ctx.creatureInfo,
+                ev->mapIndex, destX, destY, &ctx.groupMovementFacts[direction]);
+            if (orch_build_group_movement_facts_compat(
+                    world, ev->mapIndex,
+                    destX + directionDeltaX[direction],
+                    destY + directionDeltaY[direction],
+                    &ctx.archenemySecondStepMovementFacts[direction]))
+                orch_refine_group_movement_facts_f0202_compat(world, &ctx.creatureInfo,
+                    ev->mapIndex, destX + directionDeltaX[direction],
+                    destY + directionDeltaY[direction],
+                    &ctx.archenemySecondStepMovementFacts[direction]);
         }
     }
     ctx.ticksSinceLastMove = (int)world->gameTick - ai->lastSeenPartyTick;
@@ -22894,6 +23552,47 @@ static int orch_handle_creature_reaction_event_compat(
      * only the low byte participates in GROUP.C F0209 time arithmetic. */
     ctx.eventTicks = (ev->aux4 & 0x100) ? (ev->aux3 & 0xff) : (int)ev->fireAtTick;
 
+    ctx.f0193I34EProgramAdmitted=F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+        runtimeContext&&runtimeContext->f0230I34EProgramAdmitted==1;
+    /* The native timeline runs F0209 itself. Compact timelines (synthetic
+     * worlds and CSB) keep the older decision-then-apply path below. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        (ev->aux2 == DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
+         ev->aux2 == DM1_EVENT_REACTION_HIT_BY_PROJECTILE ||
+         ev->aux2 >= DM1_EVENT_UPDATE_BEHAVIOR_GROUP)) {
+        struct OrchF0209Run_Compat run;
+        memset(&run, 0, sizeof(run));
+        run.world = world;
+        run.ev = ev;
+        run.result = result;
+        run.runtimeContext = runtimeContext;
+        run.ctx = &ctx;
+        run.active = &activeGroup;
+        run.group = group;
+        run.ai = ai;
+        run.activeIndex = activeIndex;
+        run.behavior = ctx.groupBehavior;
+        run.flux.world = world;
+        return orch_f0209_party_event_compat(&run);
+    }
+
+    ctx.distanceToVisibleParty =
+        F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
+            world, &ctx, &activeGroup);
+    /* GROUP.C:2145-2147 is the only F0201 call: hidden C37 WANDER.
+     * Reaction, aspect, ATTACK, APPROACH and FLEE must not sample scent. */
+    if (ev->aux2 == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+        ctx.groupBehavior == DM1_BEHAVIOR_WANDER && ctx.distanceToVisibleParty == 0) {
+        struct DM1GroupSmellDirectionPlan_Compat smellPlan;
+
+        memset(&smellPlan, 0, sizeof(smellPlan));
+        if (F0890e_ORCH_BuildGroupSmellDirectionPlan_Compat(
+                world, &ctx, &smellPlan) && smellPlan.valid &&
+            (smellPlan.usedDirectPartyRoute || smellPlan.usedStoredScent)) {
+            ctx.smelledPartyDirectionOrdinal = smellPlan.directionOrdinal;
+            ctx.smelledPartySecondaryDirection = smellPlan.secondaryDirection;
+        }
+    }
     cellsBeforeBehavior = activeGroup.cells;
     creatureCountBeforeBehavior = (int)group->count;
 
@@ -22958,8 +23657,6 @@ static int orch_handle_creature_reaction_event_compat(
     /* F0810 owns source RNG decisions, but an unpublishable attack-entry
      * fanout must leave the input event retryable as if its decision had not
      * started. */
-    ctx.f0193I34EProgramAdmitted=F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
-        runtimeContext&&runtimeContext->f0230I34EProgramAdmitted==1;
     rngBeforeBehavior = world->masterRng;
     {
         struct OrchF0202FluxObserver_Compat state={world,0};
@@ -23198,9 +23895,11 @@ static int orch_handle_creature_reaction_event_compat(
             group->cells = (unsigned char)(cellsBeforeBehavior & 0xff);
             if (runtimeContext && runtimeContext->projectileSourceProfileBound &&
                 world->things->loaded && world->things->rawThingData[THING_TYPE_PROJECTILE])
-                orch_build_source_group_projectile_impact_cells_compat(group, ordinalInCell);
+                orch_build_source_group_projectile_impact_cells_compat(
+                    world, ev->mapIndex, group, ordinalInCell);
             else
-                orch_build_group_projectile_impact_cells_compat(group, ordinalInCell);
+                orch_build_group_projectile_impact_cells_compat(
+                    world, ev->mapIndex, group, ordinalInCell);
             if (!orch_process_group_projectile_impacts_on_square_compat(
                     world, group, ev->mapIndex, ev->mapX, ev->mapY,
                     ordinalInCell, ev->mapX, ev->mapY, 0,

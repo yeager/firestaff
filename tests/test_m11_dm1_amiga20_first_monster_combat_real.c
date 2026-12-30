@@ -380,8 +380,9 @@ int main(void)
      * the per-creature C38 event with its native turn delay; GROUP.C:2335ff
      * handles that later event and only then attempts the actual attack.
      * Confirm the C37 transition first, then wait for an attack emission that
-     * also reduces champion HP. Do not treat scheduling C38 as damage. */
-    for (i = 0; i < 64 &&
+     * also reduces champion HP. Do not treat scheduling C38 as damage.
+     * Leave room for several C37 thinking steps before it notices. */
+    for (i = 0; i < 256 &&
                 game.world.lifecycle.lastCreatureAttackTime == attackBefore;
          ++i)
         (void)M11_GameView_AdvanceIdleTick(&game);

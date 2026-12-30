@@ -38,7 +38,10 @@ int main(int argc, char** argv)
         (argc == 2 && strcmp(argv[1], "burst-fixed-teleport") == 0);
     int burstFixed = burstFixedEmpty || burstFixedOne || burstFixedTeleport ||
         (argc == 2 && strcmp(argv[1], "burst-fixed") == 0);
-    int foodCapacity = burstFixedEmpty ? 0 : ((burstFixedOne || burstFixedSensor) ? 1 : 6);
+    /* DUNGEON.C F0166:2107-2109 keeps the last three JUNK things for the
+     * bones of dead champions, so four records leave one for food. */
+    int foodCapacity = burstFixedEmpty ? 0 : ((burstFixedOne || burstFixedSensor) ? 4 : 6);
+    int foodUsable = foodCapacity > 3 ? foodCapacity - 3 : 0;
     int burstCompact = argc == 2 && strcmp(argv[1], "burst-compact") == 0;
     int burstAll = burstCompact || burstFixed || burstDrop || burstSlotSensor ||
         (argc == 2 && strcmp(argv[1], "burst-all") == 0);
@@ -338,8 +341,8 @@ int main(int argc, char** argv)
                     ++allocated;
                 }
                 if (burstFixedReject || burstFixedNoRaw) CHECK(allocated == 0);
-                else if (foodCapacity < 2) CHECK(allocated == foodCapacity);
-                else CHECK(allocated >= 2 && allocated <= foodCapacity);
+                else if (foodUsable < 2) CHECK(allocated == foodUsable);
+                else CHECK(allocated >= 2 && allocated <= foodUsable);
                 CHECK(things.junkCount == foodCapacity);
                 CHECK(things.thingCounts[THING_TYPE_JUNK] == foodCapacity);
                 for (i = foodCapacity; i < 6; ++i) {
@@ -637,6 +640,9 @@ int main(int argc, char** argv)
         return 0;
     }
     if (partyFirst || partyLanding) {
+        /* F0321 only adds pending damage; F0320 applies it once per tick. */
+        CHECK(world.party.champions[0].hp.current == 1000);
+        F0889_ORCH_ApplyPendingDamage_Compat(&world, &result);
         CHECK(world.party.champions[0].hp.current < 1000);
         CHECK(group.health[0] == 1000 && group.slot == THING_ENDOFLIST);
         CHECK(c14[0].next == THING_NONE && readword(rawC14) == THING_NONE);

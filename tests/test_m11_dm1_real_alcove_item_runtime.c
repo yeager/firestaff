@@ -458,6 +458,46 @@ static int count_real_alcove_item_squares(M11_GameViewState *state, int mapIndex
     return count;
 }
 
+#if defined(M11_DM1_REAL_MEDIA_PLATFORM_PC34)
+static void press(M11_GameViewState *state, unsigned char *pixels, int x, int y)
+{
+    M11_GameView_Draw(state, pixels, 320, 200);
+    (void)M11_GameView_HandlePointerButton(state, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButtonRelease(state, x, y, M11_DM1_MOUSE_MASK_LEFT);
+}
+
+static int recruit_first_mirror_champion(M11_GameViewState *state,
+                                         unsigned char *pixels)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    const struct DungeonMapDesc_Compat *map = &state->world.dungeon->maps[0];
+    for (int x = 0; x < (int)map->width; ++x)
+        for (int y = 0; y < (int)map->height; ++y) {
+            unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                state->world.dungeon, state->world.things, 0, x, y);
+            for (int guard = 0; guard < 64 && thing != THING_NONE &&
+                 thing != THING_ENDOFLIST; ++guard) {
+                if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR &&
+                    state->world.things->sensors[THING_GET_INDEX(thing)]
+                        .sensorType == 127) {
+                    const int cell = THING_GET_CELL(thing);
+                    state->world.party.mapIndex = 0;
+                    state->world.party.mapX = x + dx[cell];
+                    state->world.party.mapY = y + dy[cell];
+                    state->world.party.direction = (cell + 2) & 3;
+                    press(state, pixels, 112, 83);
+                    press(state, pixels, 130, 115);
+                    if (state->world.party.championCount == 1 &&
+                        !state->candidateMirrorPanelActive) return 1;
+                }
+                thing = F0512_DUNGEON_GetThingNext_Compat(
+                    state->world.things, thing);
+            }
+        }
+    return 0;
+}
+#endif
+
 int main(void)
 {
     const char *dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
@@ -509,11 +549,21 @@ int main(void)
     }
 #endif
     state.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+#if defined(M11_DM1_REAL_MEDIA_PLATFORM_PC34)
+    /* The source input phase that ends a pickup needs a whole champion, so
+     * recruit one from an original mirror. */
+    if (!recruit_first_mirror_champion(&state, framebuffer)) {
+        fputs("original mirror champion could not be recruited\n", stderr);
+        M11_GameView_Shutdown(&state);
+        return 1;
+    }
+#else
     state.world.party.championCount = 1;
     state.world.party.activeChampionIndex = 0;
     state.world.party.champions[0].present = 1;
     state.world.party.champions[0].hp.current = 100;
     state.world.party.champions[0].hp.maximum = 100;
+#endif
 
     for (mapIndex = 0;
          mapIndex < (int)state.world.dungeon->header.mapCount;
@@ -532,6 +582,8 @@ int main(void)
                     state.world.party.mapY = y;
                     state.world.party.direction = direction;
                     ++state.world.gameTick;
+                    if (F0729_TIMELINE_IsNativePC34_Compat(&state.world.timeline))
+                        (void)F0724_TIMELINE_Tick_Compat(&state.world.timeline, 1u);
                     memset(framebuffer, 0, sizeof(framebuffer));
                     M11_GameView_Draw(&state, framebuffer,
                                       kFramebufferWidth, kFramebufferHeight);
@@ -795,6 +847,8 @@ int main(void)
         state.world.party.mapY = floorFallbackY;
         state.world.party.direction = floorFallbackDirection;
         ++state.world.gameTick;
+        if (F0729_TIMELINE_IsNativePC34_Compat(&state.world.timeline))
+            (void)F0724_TIMELINE_Tick_Compat(&state.world.timeline, 1u);
         memset(framebuffer, 0, sizeof(framebuffer));
         M11_GameView_Draw(&state, framebuffer,
                           kFramebufferWidth, kFramebufferHeight);

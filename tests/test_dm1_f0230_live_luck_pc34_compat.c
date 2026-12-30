@@ -131,9 +131,11 @@ static int genuine_c38(uint32_t coldSeed,int current,int minimum,int maximum,int
     RT_CHECK(c38==1);
     struct Literal model={coldSeed,0};for(int n=0;n<11;++n)random_literal(&model,1);
     RT_CHECK(model.seed==f.world.masterRng.seed);
-    /* Original GROUP2415-2423: direction/attack-roll/centered target,
-     * then F0286 direction. Continuation is AFTER F0230 and F0179. */
-    random_literal(&model,2);random_literal(&model,16);
+    /* GROUP.C:2360 draws one word for a lone creature's cell before the
+     * attack; bits 6-7 set leave it centered. Then GROUP2415-2423: attack
+     * roll/centered target and F0286 direction. Continuation is AFTER F0230
+     * and F0179. */
+    random_literal(&model,2);RT_CHECK(random_literal(&model,65536)&0xc0);random_literal(&model,16);
     random_literal(&model,2);random_literal(&model,2);
     int dex=(int)random_literal(&model,8);dex=dex<2?2:dex;
     int high=100-(int)random_literal(&model,8),low=1+(int)random_literal(&model,8);
@@ -173,10 +175,14 @@ static int genuine_c38(uint32_t coldSeed,int current,int minimum,int maximum,int
     } /* Non-Lucky damage suffix is not a claimed complete damage oracle. */
     return 1;
 }
+/* The draw before the attack roll: one LCG step before seeds 0 and
+ * UINT32_MAX, so the literal rolls and expected Luck stay the same. */
+#define PRIOR_ZERO UINT32_C(0x779225E9)
+#define PRIOR_MAX UINT32_C(0x0E13CC44)
 int main(void)
 {
-    if(!genuine_c38(0,-5,-10,50,-5)||!genuine_c38(0,0,0,0,0)||!genuine_c38(0,70,10,100,70)||
-       !genuine_c38(UINT32_MAX,-5,-10,50,-3)||!genuine_c38(UINT32_MAX,70,10,100,68)||
+    if(!genuine_c38(PRIOR_ZERO,-5,-10,50,-5)||!genuine_c38(PRIOR_ZERO,0,0,0,0)||!genuine_c38(PRIOR_ZERO,70,10,100,70)||
+       !genuine_c38(PRIOR_MAX,-5,-10,50,-3)||!genuine_c38(PRIOR_MAX,70,10,100,68)||
        !api_bounds()||!api_positive_early_skip_and_legacy())return 1;
     puts("PASS admitted English F0230 live signed Luck and exact source bounds");return 0;
 }

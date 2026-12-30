@@ -144,6 +144,40 @@ static int rope(void)
     REQUIRE(tried > 1, "original pits");
     return 1;
 }
+/* The stairs key leaves the same world as turning on the stairs
+ * (CLIKMENU.C F0365:167-170), at every original stairs square. */
+static int stairs_key(void)
+{
+    int checked = 0;
+    REQUIRE(start(), "game");
+    for (int m = 0; m < s.world.dungeon->header.mapCount; ++m)
+        for (int x = 0; x < s.world.dungeon->maps[m].width; ++x)
+            for (int y = 0; y < s.world.dungeon->maps[m].height; ++y) {
+                struct PartyState_Compat party[2];
+                uint32_t hash[2] = {0, 0};
+                if ((square(m, x, y) >> 5) != DUNGEON_ELEMENT_STAIRS || checked >= 4) continue;
+                for (int turn = 0; turn < 2; ++turn) {
+                    if (!start()) return 0;
+                    REQUIRE(pose(m, x, y, 0), "stand on the stairs");
+                    REQUIRE(M11_GameView_HandleInput(&s, turn ? M12_MENU_INPUT_TURN_LEFT
+                        : M12_MENU_INPUT_USE_STAIRS) == M11_GAME_INPUT_REDRAW, "stairs input");
+                    party[turn] = s.world.party;
+                    REQUIRE(s.world.party.mapIndex != m && !s.world.pc34NativeTimelineFault &&
+                        s.world.partyMapIndex == s.world.party.mapIndex, "changed level");
+                    REQUIRE(F0891_ORCH_WorldHash_Compat(&s.world, &hash[turn]), "hash");
+                }
+                printf("stairs map %d (%d,%d) to map %d (%d,%d)\n", m, x, y,
+                    party[0].mapIndex, party[0].mapX, party[0].mapY);
+                REQUIRE(hash[0] == hash[1] && party[0].mapX == party[1].mapX &&
+                    party[0].mapY == party[1].mapY && party[0].direction == party[1].direction,
+                    "same world as turning");
+                ++checked;
+                x = s.world.dungeon->maps[m].width; /* next level */
+                break;
+            }
+    REQUIRE(checked > 1, "original stairs");
+    return 1;
+}
 static int illusory_wall(void)
 {
     int tried = 0;
@@ -224,6 +258,51 @@ static int pickup(int underCreature)
     }
     REQUIRE(0, "original single ground creature with open floor before it");
 }
+/* REVIVE.C F0280/F0282 around the original champion mirrors: the movement
+ * clock starts on acceptance, C162 leaves an empty party without a caster and
+ * a second mirror closes the acting champion's menu. */
+static int mirrors(void)
+{
+    unsigned int clock;
+    int second = 0;
+    M11_GameView_Shutdown(&s);
+    M11_GameView_Init(&s);
+    REQUIRE(M11_GameView_StartDm1(&s, archive), "startup");
+    REQUIRE(pose(0, 14, 6, 2), "face Boris");
+    for (int i = 0; i < 6; ++i) (void)M11_GameView_AdvanceIdleTick(&s);
+    clock = s.lastPartyMovementTick;
+    REQUIRE(clock != s.world.gameTick, "time has passed");
+    click(112, 83);
+    REQUIRE(s.candidateMirrorPanelActive && s.lastPartyMovementTick == clock,
+        "opening a mirror keeps the movement clock");
+    REQUIRE(M11_GameView_CancelMirrorCandidate(&s) && !s.world.party.championCount &&
+        s.world.party.activeChampionIndex == -1 && !s.spellPanelOpen &&
+        s.lastPartyMovementTick == clock, "cancel leaves no leader or caster");
+    click(112, 83);
+    for (int i = 0; i < 3; ++i) (void)M11_GameView_AdvanceIdleTick(&s);
+    click(130, 115);
+    REQUIRE(s.world.party.championCount == 1 && !s.candidateMirrorPanelActive &&
+        s.lastPartyMovementTick + 1 >= s.world.gameTick, "acceptance starts the clock");
+    for (int x = 1; x < s.world.dungeon->maps[0].width && !second; ++x)
+        for (int y = 1; y < s.world.dungeon->maps[0].height && !second; ++y)
+            for (int d = 0; d < 4 && !second; ++d) {
+                if ((square(0, x, y) >> 5) != DUNGEON_ELEMENT_CORRIDOR || (x == 14 && y == 6) ||
+                    (square(0, x + dx[d], y + dy[d]) >> 5) != DUNGEON_ELEMENT_WALL ||
+                    !pose(0, x, y, d)) continue;
+                M11_GameView_Draw(&s, frame, 320, 200);
+                REQUIRE(M11_GameView_SetActingChampion(&s, 0) && s.actingChampionOrdinal == 1,
+                    "Boris acts");
+                if (!M11_GameView_SelectFrontMirrorCandidate(&s)) continue;
+                second = 1;
+                printf("second mirror (%d,%d) direction %d\n", x, y, d);
+            }
+    REQUIRE(second && s.world.party.championCount == 2 && !s.actingChampionOrdinal,
+        "the second mirror closes the action menu");
+    REQUIRE(M11_GameView_CancelMirrorCandidate(&s) && s.world.party.championCount == 1 &&
+        !s.actingChampionOrdinal && s.world.party.activeChampionIndex == 0 &&
+        s.spellPanelOpen, "cancel keeps leader and caster, menu stays closed");
+    return 1;
+}
 int main(void)
 {
     struct stat st;
@@ -231,10 +310,11 @@ int main(void)
     archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     if (!archive || stat(archive, &st)) return 77;
     M11_GameView_Init(&s);
-    ok &= staff(); ok &= rope(); ok &= illusory_wall();
+    ok &= staff(); ok &= rope(); ok &= stairs_key(); ok &= illusory_wall();
     ok &= pickup(1); ok &= pickup(0);
+    ok &= mirrors();
     M11_GameView_Shutdown(&s);
     if (!ok) return 1;
-    puts("PASS original PC34 dungeon: staff, rope, illusory wall and creature pickup");
+    puts("PASS original PC34 dungeon: staff, rope, stairs key, illusory wall, creature pickup and mirrors");
     return 0;
 }
