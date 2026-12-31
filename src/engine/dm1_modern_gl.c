@@ -642,7 +642,7 @@ static const char fragment_shader[]=
   * the carved floor, and its shaft follows the view ray. */
  " bool fixture=false;float fixtureSlope=0.0;\n"
  "#ifdef CARVED_STONE\n"
- " float fixtureHeight=0.0,fixtureHalo=0.0;vec2 fixtureRise=vec2(0);\n"
+ " bool portrait=false;float fixtureHeight=0.0,fixtureHalo=0.0;vec2 fixtureRise=vec2(0);\n"
  " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  /* Only pixels near a painted fitting can change. */
  " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)&&\n"
@@ -651,14 +651,14 @@ static const char fragment_shader[]=
   * so a diagonal edge does not follow the squares of the source page. */
  "  vec2 at=voteAt;\n"
  "  ivec2 base=ivec2(floor(at));vec4 votes=vec4(0),tone[4],best=vec4(0),code=vec4(0);float open=0.0,most=0.0;int beside=0;vec4 rise=vec4(0);vec3 mid=vec3(0);float height=0.0,halo=0.0;\n"
- "  vec4 slope=vec4(0),lean=vec4(0),spread=vec4(0.0001),hue[4];for(int k=0;k<4;k++)tone[k]=hue[k]=vec4(0);\n"
+ "  vec4 slope=vec4(0),lean=vec4(0),spread=vec4(0.0001),hue[7];for(int k=0;k<4;k++)tone[k]=vec4(0);for(int h=0;h<7;h++)hue[h]=vec4(0);\n"
  "  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=base+ivec2(i,j);\n"
  "   if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,ivec2(223,135))))continue;\n"
  "   vec2 d=vec2(p)-at;float w=exp(-1.1*dot(d,d));vec4 surface=texelFetch(sourceSurfaceMap,p,0),paint=texelFetch(sourceOrnamentMap,p,0);\n"
  "   float c=round(surface.a*255.0);int owner=sourceOwner(surface);\n"
  "   if(paint.a>0.5&&c>=200.0&&c<224.0){int k=c>=220.0?2:int(c-200.0)/4;votes[k]+=w;float s=k==2?exp(-3.0*dot(d,d)):w;tone[k]+=vec4(s*paint.rgb,s);\n"
  "    if(c==223.0){halo+=w*paint.b;paint.b=0.0;}\n"
- "    if(k==2)for(int h=0;h<4;h++)if(hue[h].a==0.0||distance(hue[h].rgb,paint.rgb)<0.02){hue[h]=vec4(paint.rgb,hue[h].a+w);break;}\n"
+ "    if(k==2)for(int h=0;h<7;h++)if(hue[h].a==0.0||distance(hue[h].rgb,paint.rgb)<0.02){hue[h]=vec4(paint.rgb,hue[h].a+w);break;}\n"
  "    if(k==2){float level=c==223.0?paint.a*2.0-1.0:sqrt(dot(paint.rgb,vec3(0.2126,0.7152,0.0722)));height+=w*level;rise+=w*vec4(d*level,d.x*d.x,1);mid+=w*vec3(d,level);}\n"
  "    lean[k]+=w*d.y;slope[k]+=w*d.y*paint.r;spread[k]+=w*d.y*d.y;if(w>best[k]){best[k]=w;code[k]=c;}}\n"
  "   else if(owner!=0||paint.a>0.5){open+=w;if(owner!=0&&w>most){most=w;beside=owner;}}}\n"
@@ -667,7 +667,10 @@ static const char fragment_shader[]=
  "   fixtureSlope=(slope[k]-lean[k]*ornamentSample.r)/spread[k];\n"
  /* The same vote between the colors of a fitting. Their edges become smooth
   * curves too, instead of the squares of the source page. */
- "   if(k==2){vec4 sum=vec4(0);for(int h=0;h<4;h++){float share=pow(hue[h].a/votes[2],5.0);sum+=share*vec4(hue[h].rgb,1.0);}ornamentSample.rgb=sum.rgb/sum.a;}\n"
+  /* DUNVIEW.C F0107 puts the champion in a box of 32 by 29 pixels on the
+  * mirror ahead. Faces need softer shades than locks do. */
+ "   portrait=bevel==222.0&&votes[2]>0.0&&all(greaterThan(voteAt,vec2(95.0,34.0)))&&all(lessThan(voteAt,vec2(128.0,64.0)));\n"
+ "   if(k==2){vec4 sum=vec4(0);for(int h=0;h<7;h++){float share=pow(hue[h].a/votes[2],portrait?2.6:5.0);sum+=share*vec4(hue[h].rgb,1.0);}ornamentSample.rgb=sum.rgb/sum.a;}\n"
  "   if(k==2){fixtureHeight=height/rise.w;fixtureHalo=halo/rise.w;}\n"
  "   if(k==2)fixtureRise=(rise.xy-mid.xy*mid.z/rise.w)/max(rise.z,0.05);}\n"
  "  else if(ornamentSample.a>0.5&&beside!=0){ornamentSample=vec4(0);bevel=255.0;sourceMaterial=beside==1?0.0:beside==2?1.0:7.0;\n"
@@ -774,6 +777,7 @@ static const char fragment_shader[]=
  "  else if(fixtureKind==2.0||fixtureKind==5.0){vec2 p=vec2(at.x,-at.y)*z/stoneFocal*2.6,gx=vec2(z/(stoneFocal*stoneView.z)*2.6,0);\n"
  /* Metal and painted fittings: relief from the drawing, fine pits. */
  "   vec4 skin=textureGrad(stoneMaps,vec3(p,6.0),gx,gx.yx),form=textureGrad(stoneMaps,vec3(p,7.0),gx,gx.yx);\n"
+ "   if(portrait){skin.r=0.80;form=vec4(0.5,0.5,0.5,1.0);fixtureRise*=0.35;}\n"
  "   vec2 lift=clamp(-1.5*vec2(fixtureRise.x,-fixtureRise.y),-0.62,0.62);\n"
  "   stoneForm=vec4(lift+(form.xy*2.0-1.0)*0.30,0.40+0.12*form.w,clamp(0.35+1.6*paint,0.35,1.0));\n"
  /* The palette has a pure brown and a pure yellow. In warm light they turn
@@ -783,6 +787,10 @@ static const char fragment_shader[]=
  "    float timber=dull*smoothstep(0.20,0.32,share)*(1.0-smoothstep(0.60,0.75,share)),gold=dull*smoothstep(0.70,0.90,share)*(1.0-smoothstep(1.1,1.3,share));\n"
  "    ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.76,0.52,0.31)*(1.0+0.8*clamp(z-1.9,0.0,0.9)-0.5*clamp(z-2.8,0.0,1.0)),timber),top*vec3(0.98,0.76,0.40),gold);\n"
  "    stoneForm.z=mix(mix(stoneForm.z,0.62,timber),0.36,gold);\n"
+ /* The palette of a portrait has one red and one yellow, for lips, cloth,
+  * hair and skin alike. Calmer paints suit a face by torchlight. */
+ "    if(portrait){float red=(1.0-smoothstep(0.15,0.35,share))*dull*smoothstep(0.3,0.6,top);\n"
+ "     ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.52,0.115,0.075),red),top*vec3(0.88,0.62,0.36),dull*smoothstep(0.55,0.68,share)*(1.0-smoothstep(1.1,1.3,share)));stoneForm.z=0.55;}\n"
  /* Red shades a brown or yellow plate and its keyhole: use dark bronze there.
   * Other red stays red, as in the portraits of the Hall of Champions. */
  "    if(bevel!=222.0&&share<0.15&&dull>0.9&&top>0.25){float plates=0.0;for(int k=0;k<8;k++){vec2 way=vec2(cos(float(k)*0.7854),sin(float(k)*0.7854))*(k%2==0?2.0:3.5);\n"
@@ -810,7 +818,7 @@ static const char fragment_shader[]=
  "    fixtureGloss=mix(2.0,mix(3.0,6.0,blue),wet);fixtureWet=blue;fixtureStone=1.0;}\n"
  "   else\n"
  /* Plates in the floor without a color of their own are stone slabs. */
- "   if(top-low<=0.2*top){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
+ "   if(top-low<=0.2*top&&!portrait){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
  /* Gray fittings on a wall are of the same stone, with some iron among
   * them. The gray of the plain walls and floors is 0.71. */
  "    vec3 stone=textureLod(stoneMaps,vec3(place.uv,plate?2.0:0.0),12.0).rgb*mix(1.0,skin.r/0.80,plate?0.7:1.0);\n"

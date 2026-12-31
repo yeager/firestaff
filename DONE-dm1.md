@@ -1,3 +1,11 @@
+## Champion portraits in DM1 Modern's mirrors
+
+The 24 portraits in the Hall of Champions no longer show the squares of the
+source page. The shader follows up to seven colors around a pixel instead of
+four, blends them more softly inside the portrait box of DUNVIEW.C F0107, keeps
+the stone grain off the glass there, and paints the one red and the one yellow
+of the palette calmer. Checked by drawing all 24 mirrors.
+
 ## Slime, puddles and grates on the floor in DM1 Modern
 
 The colored floor marks were flat green, blue and orange. The shader now reads
