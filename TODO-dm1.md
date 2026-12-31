@@ -62,9 +62,10 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    (`test_dm1_v1_amiga_graphics_dat`, `real_save_primary_amiga_m11_*`).
    `dm1_v1_f0206_packed_directions_runtime` stops at an F0219 check on the
    older event list.
-5. Check resumed original PC 3.4 saves that were made with missiles, spells,
-   poison or moving doors under way. Saves made during fights on the first
-   levels already follow the original tick by tick (see DONE-dm1.md).
+5. Check resumed original PC 3.4 saves that were made while a door moves or
+   an explosion burns, and with a shield on one champion. Saves made in
+   fights and with spells under way already follow the original tick by tick
+   (see DONE-dm1.md).
 6. Give the Amiga, Atari ST and FM Towns editions the PC 3.4 cell order for
    creature groups, and Modern mode flight models in the left squares.
 7. Show the Thieves Eye's hole through walls in Modern mode, and compare the

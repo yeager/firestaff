@@ -6786,7 +6786,8 @@ static void test_resumed_game_uses_the_saved_event_pool(void)
               DM1_EVENT_LIGHT, 0, 4, 0, 0, 0) &&
           rewrite_fixture_event(
               bytes, written, 2, DM1_MAP_TIME_MAKE(0, 123490u),
-              DM1_EVENT_LIGHT, 0, 6, 0, 0, 0),
+              /* F0404 leaves C as it was on the stack. */
+              DM1_EVENT_LIGHT, 0, 6, 0, 0xd8, 0x2b),
           "resume fixture has two C70 events and a C30 on an empty square");
     CHECK(dm1_v1_original_save_pc34_handoff_load_world_from_bytes(
               bytes, (size_t)written, &world, NULL, &report) ==

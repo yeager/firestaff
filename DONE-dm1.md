@@ -71,6 +71,8 @@ wounds and every creature on the level.
   array has holes (GROUP.C F0184), which the import now skips.
 - An event for a creature group that is gone no longer refuses the save
   (GROUP.C F0209:1911-1914).
+- Light, invisibility and shields under way no longer send the game back to
+  Firestaff's own event list, whose order differs.
 - The scent trail comes back. The export writes its two indexes where the
   original keeps them.
 - A dead champion keeps the wounds (CHAMPION.C F0319 leaves them).

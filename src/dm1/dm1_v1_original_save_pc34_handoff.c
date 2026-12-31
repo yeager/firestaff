@@ -7238,6 +7238,21 @@ int dm1_v1_original_save_pc34_use_event_pool(
             source->type == DM1_EVENT_HIDE_DAMAGE_RECEIVED) {
             /* These two never use Location; its saved bytes are leftovers. */
             payload->mapX = payload->mapY = payload->cell = 0;
+            if (source->type == DM1_EVENT_LIGHT) {
+                payload->aux2 = source->priority;
+                payload->aux3 = read_u16_le(&source->c_cell);
+            }
+        } else if (source->type == DM1_EVENT_INVISIBILITY ||
+                   source->type == DM1_EVENT_CHAMPION_SHIELD ||
+                   source->type == DM1_EVENT_THIEVES_EYE ||
+                   source->type == DM1_EVENT_PARTY_SHIELD) {
+            /* MENU.C F0412 leaves the parts of the EVENT that these do not
+             * use as they were on the stack. The native list keeps them. */
+            if (source->type == DM1_EVENT_INVISIBILITY ||
+                source->type == DM1_EVENT_THIEVES_EYE)
+                payload->aux1 = read_u16_le(&source->b_mapX);
+            payload->aux3 = read_u16_le(&source->c_cell);
+            payload->aux4 = source->priority;
         } else if (source->type == DM1_EVENT_PLAY_SOUND) {
             int priority = -1;
             const int raw = payload->aux0;
