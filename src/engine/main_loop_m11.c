@@ -5296,6 +5296,25 @@ static int m11_present_csb_modern_page(const M11_GameViewState *view,
 }
 
 /* DM2 game pages. Movies, title and menu keep their own presentation. */
+/* Fills the space beside the DM2 page on 21:9 and 32:9. */
+static void m11_queue_dm2_modern_sides(int scale)
+{
+    static uint8_t *pixels;
+    static int pixelScale;
+    uint64_t revision;
+    if (!M11_Render_Dm1LateralRequested()) return;
+    if (scale > 4) scale = 4;
+    if (pixelScale != scale) {
+        uint8_t *next = realloc(pixels, (size_t)(712 * scale) * (size_t)(200 * scale) * 4u);
+        if (!next) return;
+        pixels = next;
+        pixelScale = scale;
+    }
+    if (M11_Dm2Modern_DrawSides(scale, pixels, &revision))
+        (void)M11_Render_QueueDm1LateralRGBA(pixels, 712 * scale, 200 * scale,
+                                             196 * scale, 320 * scale, revision);
+}
+
 static int m11_present_dm2_modern_page(const M11_GameViewState *view,
                                        const unsigned char *indexed)
 {
@@ -5315,8 +5334,13 @@ static int m11_present_dm2_modern_page(const M11_GameViewState *view,
             ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)!=M11_RENDER_OK ||
             x<0 || y<0 || w>dw || h>dh)) scale=4;
     uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
-    if (!rgba || !M11_Dm2Modern_DrawPage(view,indexed,
-            (const uint8_t (*)[3])palette,scale,rgba)) return 0;
+    int drawn;
+    /* This takes effect with the next frame of the game. */
+    M11_Dm2Modern_SetSides(!M11_Render_Dm1LateralRequested() ? 0 :
+        M11_Render_GetDisplayAspectMode()==M11_DISPLAY_ASPECT_32_9 ? 4 : 3);
+    if (!rgba || !(drawn=M11_Dm2Modern_DrawPage(view,indexed,
+            (const uint8_t (*)[3])palette,scale,rgba))) return 0;
+    if (drawn==2) m11_queue_dm2_modern_sides(scale);
     const int filter=M11_Render_GetScaleFilter();
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(1);
@@ -5342,7 +5366,8 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     int targetH = M11_FB_HEIGHT;
 
     /* The Modern HUD of DM1, CSB and DM2 retains its proportions on 21:9
-     * and 32:9. DM1 adds side views and CSB has its own wide presenter.
+     * and 32:9. DM1 and DM2 add side views and CSB has its own wide
+     * presenter.
      * Other games and original presentation keep their own policy. */
     M11_Render_ClearDm1Lateral();
     M11_Render_SetDm1ModernCanvasFit(m11_keeps_modern_proportions(gameView));

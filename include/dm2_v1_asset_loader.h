@@ -169,6 +169,8 @@ typedef struct DM2_V1_AssetLoader {
     uint8_t        ent1_ep_present[7];
     uint8_t        ent1_ep_lengths[7];
     uint16_t       ent1_entry_stride;
+    /* Sorted (cls1, cls2, cls3, cls4, place in entries), or NULL. */
+    uint64_t      *entry_keys;
 } DM2_V1_AssetLoader;
 
 #ifndef DM2_V1_GDAT_IMAGE_METADATA_DEFINED

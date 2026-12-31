@@ -6216,7 +6216,7 @@ DM2 Modern draws the dungeon in 3D, see
   47, 70 and 71 could be built without a sculpted model.
 - 3D models for the items that DM1 lacks: shields, helmets, the quiver,
   carved staffs, mail, jewelry and gems. Items in flight are pictures.
-- Side views at 21:9 and 32:9.
+- The speed of the side views at 21:9 and 32:9 on a real graphics card.
 - The coping and the carved brackets on the battlements (GRAPHICSSET 4).
 - Smooth steps and turns between squares.
 - A comparison on the other editions than DOS English, and on macOS and

@@ -9,7 +9,7 @@
  * unless the tap is armed, and it never changes a V1 pixel. */
 
 enum { DM2_MODERN_VIEW_W = 224, DM2_MODERN_VIEW_H = 136,
-       DM2_MODERN_PICTURE_MAX = 192 };
+       DM2_MODERN_PICTURE_MAX = 192, DM2_MODERN_SIDE_MAX = 4 };
 
 typedef enum DM2_ModernPictureKind {
     DM2_MODERN_OTHER = 0, /* weather and the like: no square */
@@ -71,5 +71,16 @@ int dm2_modern_available(void);
 void dm2_modern_tap_arm(int armed);
 /* NULL while disarmed or before the first complete frame. */
 const DM2_ModernPictures *dm2_modern_tap_pictures(void);
+
+/* The side views of a wide window show squares that the V1 view leaves out.
+ * With `squares` set, the runtime first draws the view of a party that many
+ * squares to each side, into a page that nobody sees, and the pictures of
+ * each such view get a list of their own. Negative numbers are to the left. */
+void dm2_modern_tap_set_sides(int squares);
+const DM2_ModernPictures *dm2_modern_tap_pictures_beside(int aside);
+/* For the runtime: starts a frame and returns the number of squares, and
+ * selects the list for the next view. */
+int dm2_modern_tap_sides(void);
+int dm2_modern_tap_beside(int aside);
 
 #endif

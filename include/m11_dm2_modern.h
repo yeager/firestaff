@@ -18,6 +18,14 @@ int M11_Dm2Modern_DrawPage(const M11_GameViewState *view,
     const uint8_t *indexed, const uint8_t palette[256][3], int scale,
     uint8_t *rgba);
 
+/* The side views of a wide window. SetSides comes before the frame is drawn
+ * and takes the number of squares to record on each side, or 0.
+ * DrawSides follows a DrawPage that returned 2. It draws 712*scale by
+ * 200*scale pixels around the page, of which the middle 320*scale columns
+ * stay black, and leaves `rgba` alone when nothing changed there. */
+void M11_Dm2Modern_SetSides(int squares);
+int M11_Dm2Modern_DrawSides(int scale, uint8_t *rgba, uint64_t *revision);
+
 /* Creatures, flames and water move by this clock. Zero makes them follow the
  * frames instead, for repeatable captures. */
 void M11_Dm2Modern_SetClock(uint64_t milliseconds);

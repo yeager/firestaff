@@ -14,6 +14,7 @@ the game, enlarged with smooth outlines. Original mode is not involved. Set
 | `src/engine/dm2_modern_fixtures.inc` | Builds pillars, furniture and trees |
 | `src/engine/dm2_modern_bodies.c` | Poses DM1's and CSB's creature and item models for this view |
 | `include/dm2_modern_stone_gl.inc` | Creates the stone, on top of the DM1 shader in `dm1_modern_stone_gl.inc` |
+| `src/dm2/dm2_v1_runtime_modern_sides.inc` | Records what stands beside the view, for wide windows |
 | `m11_present_dm2_modern_page` | Presents the page, in `src/engine/main_loop_m11.c` |
 
 The recorder is armed only while a DM2 game shows Modern. When it is not
@@ -57,12 +58,33 @@ its square is, and depth only decides what hides what.
 - Messages and the pointer are the pixels that differ between the finished
   frame and the recorded view.
 
+## Side views at 21:9 and 32:9
+
+With the display aspect 21:9 or 32:9 the dungeon goes on beside the 320x200
+page, which keeps its size and place. The same scene is drawn a second time
+with the same camera, for columns -196 to 516 of the page. The page itself is
+left out. `FIRESTAFF_DM2_MODERN_SIDES=0` turns the sides off.
+
+The V1 view leaves out most squares beside the party. Before each frame the
+runtime therefore draws the view of a party up to four squares to the left and
+right into a page that nobody sees, and the recorder keeps a list for each.
+Creatures, items, doors and wall pictures come from the view that stands
+straight behind their square, and pictures on a side wall from the way beside
+it. `choose_views` picks the list. A picture on a side wall or on the floor is
+drawn in perspective from the place where it was recorded. The sky and the
+landscape are mirrored beside the view.
+
+The frame of the party follows last, so click areas, plans and traces are its
+own. The random numbers are put back after each extra view. The source has no
+picture outside the 224 columns, so the sides cannot be compared with Original.
+
 ## Tests and captures
 
 `dm2_modern_gl` draws a small made-up corridor with a table, flames, an item
 and a creature.
 `dm2_modern_original_unchanged_real_media` compares Original frames with the
-recorder off and on, and needs the DOS English archive.
+recorder and its side views off and on, and needs the DOS English archive.
+A display of 1920x540 or 2520x1080 shows the side views.
 `dm2_modern_dungeon_capture` saves views through the game's own presenter:
 
     SDL_VIDEODRIVER=offscreen dm2_modern_dungeon_capture ARCHIVE OUT 1280 800 \
@@ -73,7 +95,8 @@ Its output holds original graphics. Keep it out of Git.
 ## Limits
 
 - Only the DOS English edition has been compared with Original.
-- There are no side views at 21:9 or 32:9.
+- Something in a square that no recorded view shows is missing in the sides.
+  That can happen behind corners more than three squares away.
 - About twenty creatures and the items that DM1 lacks, such as the shields and
   the quiver, are flat pictures. So is everything in flight.
 - The machine in WALL_GFX 92 and the roots in 105 keep their picture.

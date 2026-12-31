@@ -9,6 +9,7 @@
  * "click=X:Y:MASK" presses a mouse button on the 320x200 page, where MASK 1
  * is right and 2 left,
  * "find=KIND:FIRST:LAST" lists where a kind of picture is seen, and
+ * "time=MAP:X:Y:DIR" measures how long the recording takes, and
  * "same=FIRST:LAST" checks that recording leaves Original frames unchanged.
  * Returns 77 without the archive or OpenGL.
  *
@@ -113,6 +114,9 @@ static int compare_frames(M11_GameViewState *view,
                 view->presentationMode = i == 1 ? M12_PRESENTATION_V22_MODERN
                                                 : M12_PRESENTATION_V1_ORIGINAL;
                 M11_GameView_Draw(view, frames[i], 320, 200);
+                /* Once more with the views beside the party. */
+                M11_Dm2Modern_SetSides(i == 1 ? DM2_MODERN_SIDE_MAX : 0);
+                if (i == 1) M11_GameView_Draw(view, frames[i], 320, 200);
             }
             if (memcmp(frames[0], frames[2], sizeof(frames[0]))) ++random;
             else if (!memcmp(frames[0], frames[1], sizeof(frames[0]))) ++same;
@@ -159,6 +163,10 @@ int main(int argc, char **argv)
     M11_Dm2Modern_SetBodies(dm2_modern_body_known);
     M11_GameView_Init(&view);
     if (M11_Render_Init(width, height, M11_SCALE_FIT) != M11_RENDER_OK) return 77;
+    /* A wide display shows the side views. */
+    if (width * 9 >= height * 20)
+        (void)M11_Render_SetDisplayAspectMode(width * 9 >= height * 28
+            ? M11_DISPLAY_ASPECT_32_9 : M11_DISPLAY_ASPECT_21_9);
     if (!M11_GameView_Start(&view, &spec)) {
         fprintf(stderr, "Original media rejected\n");
         return 1;
@@ -194,6 +202,19 @@ int main(int argc, char **argv)
             int first = 0, last = 99;
             (void)sscanf(argv[i] + 5, "%d:%d", &first, &last);
             if (!compare_frames(&view, dungeon, first, last)) failed = 1;
+            continue;
+        }
+        /* The time of 100 draws of one view, without and with the sides. */
+        if (sscanf(argv[i], "time=%d:%d:%d:%d", &map, &x, &y, &dir) == 4) {
+            view.presentationMode = M12_PRESENTATION_V22_MODERN;
+            dm2_v1_runtime_set_position(map, x, y, dir);
+            for (int sides = 0; sides <= DM2_MODERN_SIDE_MAX; sides += 2) {
+                const Uint64 start = SDL_GetTicksNS();
+                M11_Dm2Modern_SetSides(sides);
+                for (int n = 0; n < 100; ++n) M11_GameView_Draw(&view, frame, 320, 200);
+                printf("sides %d: %.2f ms\n", sides,
+                       (double)(SDL_GetTicksNS() - start) * 1e-8);
+            }
             continue;
         }
         if (!strcmp(argv[i], "list")) {

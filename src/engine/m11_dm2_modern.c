@@ -16,7 +16,7 @@
 #include <string.h>
 
 enum { VIEW_X = 0, VIEW_Y = 40, VIEW_W = DM2_MODERN_VIEW_W,
-       VIEW_H = DM2_MODERN_VIEW_H, PICTURE_SLOTS = 224 };
+       VIEW_H = DM2_MODERN_VIEW_H, PICTURE_SLOTS = 384, NOBODY = 100 };
 
 typedef struct EnlargedPicture {
     uint64_t key;
@@ -31,6 +31,9 @@ static EnlargedPicture s_pictures[PICTURE_SLOTS];
 static uint32_t s_clock;
 static uint64_t s_milliseconds;
 static int s_moving;
+static int s_sides; /* squares beside the view that are shown */
+static int8_t s_nicheOwner[DM2_SCENE_NICHE_MAX];
+static DM2_ModernScene s_scene;
 
 void M11_Dm2Modern_SetRenderer(DM2_ModernRender render)
 {
@@ -248,7 +251,17 @@ static void add_stairs(const DM2_V1_DungeonData *dungeon, int map,
 
 /* Carves the alcove of a picture into its wall. Returns zero for one that
  * keeps its picture: a machine or the roots of a hedge. */
-static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p)
+/* Whether a wall picture lies on the wall beside the way, not across it. */
+static int on_side_wall(const DM2_ModernPicture *p)
+{
+    const float f = (float)p->forward, s = (float)p->side;
+    const float middle = (float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X;
+    const float front = DM2_SCENE_FOCAL * s / (f - 0.5f + DM2_SCENE_EYE);
+    const float beside = DM2_SCENE_FOCAL * (s - (s > 0 ? 0.5f : -0.5f)) / (f + DM2_SCENE_EYE);
+    return p->side && fabsf(middle - front) > fabsf(middle - beside);
+}
+
+static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int aside)
 {
     /* WALL_GFX 1 is Skullkeep's cut alcove and 38 the hole in a cave wall.
      * Both frames are measured one square ahead, where a square is
@@ -258,27 +271,25 @@ static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         { 0, 0, 0, 1, 0.200f, -0.265f, 0.000f } };
     const DM2_ModernNiche *shape = p->index == 1 ? &shapes[0]
                                  : p->index == 38 ? &shapes[1] : NULL;
-    const float f = (float)p->forward, s = (float)p->side;
-    const float middle = (float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X;
-    const float front = DM2_SCENE_FOCAL * s / (f - 0.5f + DM2_SCENE_EYE);
-    const float beside = p->side ? DM2_SCENE_FOCAL * (s - (s > 0 ? 0.5f : -0.5f)) /
-        (f + DM2_SCENE_EYE) : 1000.0f;
     DM2_ModernNiche niche;
     if (!shape) return 0;
     niche = *shape;
-    if (fabsf(middle - front) <= fabsf(middle - beside)) {
+    if (!on_side_wall(p)) {
         niche.row = (int8_t)(p->forward - 1 + DM2_SCENE_BEHIND);
-        niche.column = (int8_t)(p->side + DM2_SCENE_ASIDE);
+        niche.column = (int8_t)(p->side + aside + DM2_SCENE_ASIDE);
         niche.side = 0;
     } else {
         niche.row = (int8_t)(p->forward + DM2_SCENE_BEHIND);
-        niche.column = (int8_t)(p->side + (p->side > 0 ? -1 : 1) + DM2_SCENE_ASIDE);
+        niche.column = (int8_t)(p->side + aside + (p->side > 0 ? -1 : 1) + DM2_SCENE_ASIDE);
         niche.side = p->side > 0 ? 1 : 3;
     }
     for (int i = 0; i < scene->niche_count; ++i)
-        /* A second picture in the same alcove is a grille or a web. */
-        if (!memcmp(&scene->niches[i], &niche, sizeof(niche))) return 0;
+        /* A second picture in the same alcove is a grille or a web, unless
+         * it comes from a view beside the one that carved it. */
+        if (!memcmp(&scene->niches[i], &niche, sizeof(niche)))
+            return s_nicheOwner[i] != aside;
     if (scene->niche_count >= DM2_SCENE_NICHE_MAX) return 0;
+    s_nicheOwner[scene->niche_count] = (int8_t)aside;
     scene->niches[scene->niche_count++] = niche;
     return 1;
 }
@@ -549,52 +560,52 @@ typedef struct ItemTwin {
 
 #define PLAIN {1.0f, 1.0f, 1.0f}
 static const ItemTwin s_items[] = {
-    { 16, 0, 1, 5, 0, 1, 537, PLAIN },    /* rings */
-    { 16, 2, 2, 5, 2, -1, 534, PLAIN },   /* torch */
-    { 16, 3, 3, 5, 3, 1, 536, PLAIN },    /* gauntlet */
-    { 16, 4, 4, 5, 4, 1, 510, PLAIN },    /* staff */
-    { 16, 5, 6, 5, 5, -1, 511, PLAIN },   /* swords */
-    { 16, 8, 8, 5, 8, 1, 516, PLAIN },    /* dagger */
-    { 16, 9, 14, 5, 5, -1, 511, PLAIN },
-    { 16, 15, 15, 5, 5, -1, 511, {0.35f, 0.50f, 1.6f} }, /* blue blade */
-    { 16, 16, 16, 5, 16, -1, 541, PLAIN }, /* waved blade */
-    { 16, 18, 18, 5, 18, -1, 512, PLAIN }, /* axes */
-    { 16, 19, 19, 5, 18, -1, 512, {1.5f, 0.6f, 0.6f} },
-    { 16, 20, 21, 5, 20, -1, 520, PLAIN }, /* maces */
-    { 16, 22, 22, 5, 22, -1, 532, PLAIN }, /* morning star */
-    { 16, 23, 23, 5, 23, -1, 542, PLAIN }, /* club */
-    { 16, 25, 25, 5, 25, 1, 513, PLAIN },  /* bow */
-    { 16, 26, 26, 5, 26, 1, 544, PLAIN },  /* crossbows */
-    { 16, 44, 44, 5, 26, 1, 544, PLAIN },
-    { 16, 27, 27, 5, 27, -1, 515, PLAIN }, /* arrow */
-    { 16, 28, 28, 5, 28, -1, 545, PLAIN }, /* slayer */
+    { 16, 0, 1, 5, 0, 1, 537, PLAIN, 0 },    /* rings */
+    { 16, 2, 2, 5, 2, -1, 534, PLAIN, 0 },   /* torch */
+    { 16, 3, 3, 5, 3, 1, 536, PLAIN, 0 },    /* gauntlet */
+    { 16, 4, 4, 5, 4, 1, 510, PLAIN, 0 },    /* staff */
+    { 16, 5, 6, 5, 5, -1, 511, PLAIN, 0 },   /* swords */
+    { 16, 8, 8, 5, 8, 1, 516, PLAIN, 0 },    /* dagger */
+    { 16, 9, 14, 5, 5, -1, 511, PLAIN, 0 },
+    { 16, 15, 15, 5, 5, -1, 511, {0.35f, 0.50f, 1.6f}, 0 }, /* blue blade */
+    { 16, 16, 16, 5, 16, -1, 541, PLAIN, 0 }, /* waved blade */
+    { 16, 18, 18, 5, 18, -1, 512, PLAIN, 0 }, /* axes */
+    { 16, 19, 19, 5, 18, -1, 512, {1.5f, 0.6f, 0.6f}, 0 },
+    { 16, 20, 21, 5, 20, -1, 520, PLAIN, 0 }, /* maces */
+    { 16, 22, 22, 5, 22, -1, 532, PLAIN, 0 }, /* morning star */
+    { 16, 23, 23, 5, 23, -1, 542, PLAIN, 0 }, /* club */
+    { 16, 25, 25, 5, 25, 1, 513, PLAIN, 0 },  /* bow */
+    { 16, 26, 26, 5, 26, 1, 544, PLAIN, 0 },  /* crossbows */
+    { 16, 44, 44, 5, 26, 1, 544, PLAIN, 0 },
+    { 16, 27, 27, 5, 27, -1, 515, PLAIN, 0 }, /* arrow */
+    { 16, 28, 28, 5, 28, -1, 545, PLAIN, 0 }, /* slayer */
     { 16, 30, 30, 5, 30, 1, 546, PLAIN, 12 },  /* rock */
-    { 16, 31, 31, 5, 31, -1, 547, {1.6f, 0.35f, 0.3f} }, /* dart */
-    { 16, 32, 32, 5, 32, 1, 548, PLAIN },  /* throwing star */
-    { 16, 33, 34, 5, 33, 1, 549, PLAIN },  /* sticks */
-    { 16, 45, 45, 5, 5, -1, 511, PLAIN },
-    { 17, 2, 2, 6, 9, 1, 568, PLAIN },     /* blue cloth */
-    { 17, 12, 12, 6, 9, 1, 568, {0.4f, 0.4f, 1.0f} },
-    { 17, 20, 20, 6, 9, 1, 568, {0.4f, 0.4f, 1.0f} },
-    { 17, 3, 3, 6, 3, 1, 554, PLAIN },     /* sandals */
-    { 17, 4, 4, 6, 4, 1, 507, PLAIN },     /* boots */
-    { 17, 18, 18, 6, 18, 1, 528, {0.55f, 0.55f, 0.6f} },
-    { 17, 5, 6, 6, 5, 1, 523, {0.06f, 0.06f, 0.07f} },   /* black cloth */
-    { 17, 7, 8, 6, 5, 1, 523, PLAIN },     /* white cloth */
-    { 17, 10, 10, 6, 5, 1, 523, PLAIN },
-    { 17, 13, 14, 6, 5, 1, 523, {0.75f, 0.04f, 0.04f} }, /* red cloth */
-    { 17, 16, 17, 6, 0, 1, 522, PLAIN },   /* brown cloth */
-    { 17, 38, 38, 6, 38, 1, 551, PLAIN },  /* plate armor */
-    { 17, 39, 39, 6, 39, 1, 519, PLAIN },
-    { 17, 49, 49, 6, 39, 1, 519, PLAIN },
-    { 17, 40, 40, 6, 40, 1, 521, PLAIN },
-    { 17, 50, 50, 6, 40, 1, 521, PLAIN },
-    { 17, 41, 41, 6, 41, 1, 555, PLAIN },
-    { 17, 53, 53, 6, 38, 1, 551, {1.1f, 0.07f, 0.05f} }, /* red plate */
-    { 17, 54, 54, 6, 39, 1, 519, {1.1f, 0.07f, 0.05f} },
-    { 17, 55, 55, 6, 40, 1, 521, {1.1f, 0.07f, 0.05f} },
-    { 17, 56, 56, 6, 41, 1, 555, {1.1f, 0.07f, 0.05f} },
-    { 18, 0, 0, 7, 0, 1, 500, PLAIN },     /* scroll */
+    { 16, 31, 31, 5, 31, -1, 547, {1.6f, 0.35f, 0.3f}, 0 }, /* dart */
+    { 16, 32, 32, 5, 32, 1, 548, PLAIN, 0 },  /* throwing star */
+    { 16, 33, 34, 5, 33, 1, 549, PLAIN, 0 },  /* sticks */
+    { 16, 45, 45, 5, 5, -1, 511, PLAIN, 0 },
+    { 17, 2, 2, 6, 9, 1, 568, PLAIN, 0 },     /* blue cloth */
+    { 17, 12, 12, 6, 9, 1, 568, {0.4f, 0.4f, 1.0f}, 0 },
+    { 17, 20, 20, 6, 9, 1, 568, {0.4f, 0.4f, 1.0f}, 0 },
+    { 17, 3, 3, 6, 3, 1, 554, PLAIN, 0 },     /* sandals */
+    { 17, 4, 4, 6, 4, 1, 507, PLAIN, 0 },     /* boots */
+    { 17, 18, 18, 6, 18, 1, 528, {0.55f, 0.55f, 0.6f}, 0 },
+    { 17, 5, 6, 6, 5, 1, 523, {0.06f, 0.06f, 0.07f}, 0 },   /* black cloth */
+    { 17, 7, 8, 6, 5, 1, 523, PLAIN, 0 },     /* white cloth */
+    { 17, 10, 10, 6, 5, 1, 523, PLAIN, 0 },
+    { 17, 13, 14, 6, 5, 1, 523, {0.75f, 0.04f, 0.04f}, 0 }, /* red cloth */
+    { 17, 16, 17, 6, 0, 1, 522, PLAIN, 0 },   /* brown cloth */
+    { 17, 38, 38, 6, 38, 1, 551, PLAIN, 0 },  /* plate armor */
+    { 17, 39, 39, 6, 39, 1, 519, PLAIN, 0 },
+    { 17, 49, 49, 6, 39, 1, 519, PLAIN, 0 },
+    { 17, 40, 40, 6, 40, 1, 521, PLAIN, 0 },
+    { 17, 50, 50, 6, 40, 1, 521, PLAIN, 0 },
+    { 17, 41, 41, 6, 41, 1, 555, PLAIN, 0 },
+    { 17, 53, 53, 6, 38, 1, 551, {1.1f, 0.07f, 0.05f}, 0 }, /* red plate */
+    { 17, 54, 54, 6, 39, 1, 519, {1.1f, 0.07f, 0.05f}, 0 },
+    { 17, 55, 55, 6, 40, 1, 521, {1.1f, 0.07f, 0.05f}, 0 },
+    { 17, 56, 56, 6, 41, 1, 555, {1.1f, 0.07f, 0.05f}, 0 },
+    { 18, 0, 0, 7, 0, 1, 500, PLAIN, 0 },     /* scroll */
     { 19, 3, 3, 8, 0, 1, 566, {0.02f, 0.45f, 0.03f}, 11 },   /* flasks */
     { 19, 6, 6, 8, 6, 1, 501, {0.02f, 0.45f, 0.03f}, 11 },
     { 19, 7, 7, 8, 6, 1, 501, {0.55f, 0.02f, 0.02f}, 11 },
@@ -609,28 +620,28 @@ static const ItemTwin s_items[] = {
     { 19, 19, 19, 8, 16, 1, 567, {0.55f, 0.02f, 0.02f}, 11 },
     { 19, 20, 20, 8, 20, 1, 579, PLAIN, 11 },
     { 20, 0, 0, 9, 0, 1, 498, PLAIN, 41 },     /* chest */
-    { 21, 0, 0, 10, 5, 1, 540, PLAIN },    /* bones */
-    { 21, 52, 52, 10, 5, 1, 540, PLAIN },
-    { 21, 1, 1, 10, 1, 1, 505, PLAIN },    /* waterskin */
-    { 21, 5, 5, 10, 0, 1, 533, PLAIN },    /* compass */
-    { 21, 9, 16, 10, 9, 1, 517, PLAIN },   /* keys */
-    { 21, 17, 24, 10, 17, 1, 561, PLAIN },
-    { 21, 25, 25, 5, 30, 1, 546, PLAIN },  /* boulder */
+    { 21, 0, 0, 10, 5, 1, 540, PLAIN, 0 },    /* bones */
+    { 21, 52, 52, 10, 5, 1, 540, PLAIN, 0 },
+    { 21, 1, 1, 10, 1, 1, 505, PLAIN, 0 },    /* waterskin */
+    { 21, 5, 5, 10, 0, 1, 533, PLAIN, 0 },    /* compass */
+    { 21, 9, 16, 10, 9, 1, 517, PLAIN, 0 },   /* keys */
+    { 21, 17, 24, 10, 17, 1, 561, PLAIN, 0 },
+    { 21, 25, 25, 5, 30, 1, 546, PLAIN, 0 },  /* boulder */
     { 21, 29, 29, 10, 29, 1, 526, PLAIN, 17 }, /* food */
-    { 21, 31, 31, 10, 31, 1, 524, PLAIN },
+    { 21, 31, 31, 10, 31, 1, 524, PLAIN, 0 },
     { 21, 32, 32, 10, 32, 1, 525, PLAIN, 25 },
-    { 21, 35, 35, 10, 35, -1, 504, PLAIN },
-    { 21, 36, 36, 10, 36, 1, 565, PLAIN },
-    { 21, 42, 42, 5, 5, -1, 511, PLAIN },
-    { 21, 43, 43, 10, 43, 1, 562, PLAIN }, /* green box */
-    { 21, 45, 45, 10, 45, 1, 571, PLAIN }  /* rope */
+    { 21, 35, 35, 10, 35, -1, 504, PLAIN, 0 },
+    { 21, 36, 36, 10, 36, 1, 565, PLAIN, 0 },
+    { 21, 42, 42, 5, 5, -1, 511, PLAIN, 0 },
+    { 21, 43, 43, 10, 43, 1, 562, PLAIN, 0 }, /* green box */
+    { 21, 45, 45, 10, 45, 1, 571, PLAIN, 0 }  /* rope */
 };
 #undef PLAIN
 
 /* A loose item on the floor, in the alcove ahead or on a piece of furniture.
  * Depth and height follow the row where DM2 put its foot. */
 static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
-                    const DM2_ModernQuad *place)
+                    const DM2_ModernQuad *place, int aside)
 {
     DM2_ModernBody body = {0};
     const ItemTwin *twin = NULL;
@@ -675,11 +686,169 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         if (!laid) return 0;
     }
     if (body.z < -0.95f) return 0;
-    body.x = middle * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+    body.x = middle * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL + (float)aside;
     if (!s_known(&body)) return 0;
     scene->bodies[scene->body_count++] = body;
     if (!laid) add_blob(scene, body.x, body.z,
                         0.42f * (float)wide / 125.4f + 0.02f, 0.6f);
+    return 1;
+}
+
+/* A square beside the party can be in several of the recorded views. Each
+ * kind of picture there is taken from one of them. */
+static int8_t s_owner[DM2_SCENE_ROWS][DM2_SCENE_COLUMNS][DM2_MODERN_TELEPORTER + 2];
+
+static int8_t *owner_of(const DM2_ModernPicture *p, int aside)
+{
+    const int row = p->forward + DM2_SCENE_BEHIND;
+    const int column = p->side + aside + DM2_SCENE_ASIDE;
+    const int beside = (p->kind == DM2_MODERN_ORNAMENT || p->kind == DM2_MODERN_ALCOVE) &&
+        on_side_wall(p);
+    if (row < 0 || row >= DM2_SCENE_ROWS || column < 0 || column >= DM2_SCENE_COLUMNS)
+        return NULL;
+    return &s_owner[row][column][beside ? DM2_MODERN_TELEPORTER + 1 : p->kind];
+}
+
+static const DM2_ModernPictures *view_beside(int aside)
+{
+    return aside ? dm2_modern_tap_pictures_beside(aside) : dm2_modern_tap_pictures();
+}
+
+/* A square looks most complete from straight behind it, and the wall beside
+ * a way from that way. Take any other view when that one has nothing. */
+static void choose_views(void)
+{
+    memset(s_owner, NOBODY, sizeof(s_owner));
+    for (int round = 0; round < 2; ++round)
+        for (int step = 0; step <= 2 * s_sides; ++step) {
+            const int aside = step & 1 ? (step + 1) / 2 : -step / 2;
+            const DM2_ModernPictures *list = view_beside(aside);
+            for (int i = 0; list && i < list->count; ++i) {
+                const DM2_ModernPicture *p = &list->pictures[i];
+                const int square = p->side + aside;
+                const int beside = on_side_wall(p) && (p->kind == DM2_MODERN_ORNAMENT ||
+                                                       p->kind == DM2_MODERN_ALCOVE);
+                int8_t *owner = owner_of(p, aside);
+                if (!owner || *owner != NOBODY) continue;
+                /* The party's own way is known, also where it is empty. */
+                if (!square && aside) continue;
+                /* Nobody sees the wall that turns away. */
+                if (beside && (square > 0) != (p->side > 0)) continue;
+                if (!round && aside != square - (beside ? (square > 0) - (square < 0) : 0))
+                    continue;
+                *owner = (int8_t)aside;
+            }
+        }
+}
+
+/* The sky, the landscape and the rain go on beside the view as reflections. */
+static void spread_out(DM2_ModernScene *scene, const DM2_ModernQuad *quad)
+{
+    if (!s_sides) return;
+    if (quad->w < 200) {
+        /* A tower that the edge of the view cuts gets its other half. */
+        if (quad->x > 0 || quad->order < 0 ||
+            scene->quad_count >= DM2_SCENE_QUAD_MAX) return;
+        scene->quads[scene->quad_count] = *quad;
+        scene->quads[scene->quad_count].x -= quad->w;
+        scene->quads[scene->quad_count++].flip ^= 1;
+        return;
+    }
+    for (int up = 0; up < 3; ++up)
+        for (int over = -1; over <= 2; ++over) {
+            DM2_ModernQuad *copy;
+            if ((!up && !over) || (up == 1 && quad->y > 1) ||
+                (up == 2 && quad->order > 0) ||
+                scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
+            copy = &scene->quads[scene->quad_count++];
+            *copy = *quad;
+            copy->x += (float)over * quad->w;
+            /* Stretched, because the sky is dark where it meets the walls. */
+            if (up == 1) { copy->h *= 1.5f; copy->y -= copy->h; }
+            if (up == 2) copy->y += quad->h;
+            copy->flip ^= (over & 1) | (up ? 2 : 0);
+        }
+}
+
+/* Adds what one recorded view shows. Views beside the party's own give only
+ * the squares that choose_views left to them. */
+static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256][3],
+                    uint64_t palette_key, int scale)
+{
+    const DM2_ModernPictures *list = view_beside(aside), *own = dm2_modern_tap_pictures();
+    /* As place_picture: how far rock and leaves stand out. */
+    const float out = scene->style == 2 ? 0.20f : scene->style ? 0.14f : 0.02f;
+    if (!list || list->map != own->map || list->direction != own->direction) return 1;
+    for (int i = 0; i < list->count; ++i) {
+        DM2_ModernPicture moved = list->pictures[i];
+        const DM2_ModernPicture *p = &moved;
+        const int8_t *owner = owner_of(p, aside);
+        const int beside = on_side_wall(p);
+        DM2_ModernQuad quad = {0};
+        const EnlargedPicture *image;
+        const int distant = p->kind == DM2_MODERN_PLANE || p->kind == DM2_MODERN_OTHER ||
+            p->kind == DM2_MODERN_ENVIRONMENT;
+        if (distant && aside) continue;
+        if (p->kind == DM2_MODERN_ALCOVE && p->pixels && add_niche(scene, p, aside)) continue;
+        moved.side = (int8_t)(p->side + aside);
+        if (p->pixels && (p->kind == DM2_MODERN_PIT || p->kind == DM2_MODERN_PIT_ROOF) &&
+            square_solidity(scene, p) == 0)
+            scene->cells[p->forward + DM2_SCENE_BEHIND][p->side + DM2_SCENE_ASIDE] |=
+                p->kind == DM2_MODERN_PIT ? DM2_SCENE_PIT : DM2_SCENE_HOLE;
+        if (s_sides && p->kind == DM2_MODERN_MISSILE) {
+            /* Its square is not recorded, so go by its place. */
+            const float x = ((float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X) *
+                ((float)p->forward + DM2_SCENE_EYE) / DM2_SCENE_FOCAL;
+            if (fabsf(x) > 0.5f && dm2_modern_tap_pictures_beside(aside + (x > 0 ? 1 : -1)))
+                continue;
+            if (aside && fabsf(x) > 0.5f) continue;
+        } else if (s_sides && !distant && (!owner || *owner != aside)) continue;
+        if (p->kind == DM2_MODERN_TELEPORTER) add_haze(scene, p, own->generation);
+        if (!p->pixels) continue;
+        if (p->kind == DM2_MODERN_CREATURE &&
+            (add_creature(scene, p) || add_fixture(scene, p))) continue;
+        if (!place_picture(scene, p, i, &quad) ||
+            scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
+        if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&
+            add_item(scene, p, &quad, aside)) continue;
+        image = picture_image(p, palette, palette_key, scale);
+        if (!image) return 0;
+        quad.x = p->x; quad.y = p->y; quad.w = p->w; quad.h = p->h;
+        quad.flip = p->flip;
+        quad.key = image->key;
+        quad.rgba = image->rgba;
+        quad.texture_w = image->w;
+        quad.texture_h = image->h;
+        quad.relight = p->kind == DM2_MODERN_ENVIRONMENT || scene->sky ||
+            p->kind == DM2_MODERN_OTHER ? 0.0f : 1.0f;
+        /* Doors and their posts are solid. A small picture is the button. */
+        quad.thick = p->kind == DM2_MODERN_DOOR &&
+            (float)p->w * (quad.z + DM2_SCENE_EYE) > 60.0f ? 0.055f
+                   : p->kind == DM2_MODERN_DOOR_FRAME ? 0.13f : 0.0f;
+        if (aside) {
+            quad.aside = (float)aside;
+            if (p->kind == DM2_MODERN_FLOOR) {
+                quad.lies = DM2_QUAD_FLOOR;
+                quad.z = 0.985f;
+            } else if (beside && (p->kind == DM2_MODERN_ORNAMENT ||
+                                  p->kind == DM2_MODERN_ALCOVE)) {
+                quad.lies = DM2_QUAD_WALL;
+                quad.plane = (float)p->side - (p->side > 0 ? 0.5f : -0.5f);
+                quad.z = 1.0f - out / fmaxf(fabsf(quad.plane), 0.5f);
+            } else
+                quad.x += (float)aside * DM2_SCENE_FOCAL / (quad.z + DM2_SCENE_EYE);
+        }
+        scene->quads[scene->quad_count++] = quad;
+        if (distant) spread_out(scene, &quad);
+        if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&
+            quad.z > (float)p->forward - 0.5f) {
+            const float depth = quad.z + DM2_SCENE_EYE;
+            add_blob(scene, (quad.x + 0.5f * quad.w - DM2_SCENE_CENTER_X) * depth /
+                     DM2_SCENE_FOCAL, quad.z,
+                     0.45f * quad.w * depth / DM2_SCENE_FOCAL + 0.02f,
+                     p->kind == DM2_MODERN_CREATURE ? 0.75f : 0.6f);
+        }
+    }
     return 1;
 }
 
@@ -713,6 +882,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     memset(scene, 0, sizeof(*scene));
     scene->width = VIEW_W * scale;
     scene->height = VIEW_H * scale;
+    scene->reach = s_sides ? (float)(320 - VIEW_W) + DM2_SCENE_CENTER_X + DM2_SCENE_SIDE : 0.0f;
     scene->party_x = x;
     scene->party_y = y;
     scene->direction = direction & 3;
@@ -742,52 +912,16 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         scene->cells[row][DM2_SCENE_ASIDE] = DM2_SCENE_OPEN;
     ++s_clock;
     palette_key = palette_hash(palette);
+    choose_views();
+    for (int aside = -s_sides; aside <= s_sides; ++aside)
+        if (!add_view(scene, aside, palette, palette_key, scale)) return 0;
     for (int i = 0; i < list->count; ++i) {
         const DM2_ModernPicture *p = &list->pictures[i];
-        DM2_ModernQuad quad = {0};
-        const EnlargedPicture *image;
-        if (p->kind == DM2_MODERN_TELEPORTER) add_haze(scene, p, list->generation);
         if (!p->pixels) continue;
-        if ((p->kind == DM2_MODERN_PIT || p->kind == DM2_MODERN_PIT_ROOF) &&
-            square_solidity(scene, p) == 0)
-            scene->cells[p->forward + DM2_SCENE_BEHIND][p->side + DM2_SCENE_ASIDE] |=
-                p->kind == DM2_MODERN_PIT ? DM2_SCENE_PIT : DM2_SCENE_HOLE;
         if (p->kind == DM2_MODERN_WALL) add_average(&wall, p, palette);
         if (p->kind == DM2_MODERN_PLANE)
             add_average(p->y + p->h / 2 < VIEW_H / 2 ? &ceiling : &floor, p, palette);
         planes += p->kind == DM2_MODERN_PLANE;
-        if (p->kind == DM2_MODERN_ALCOVE && add_niche(scene, p)) continue;
-        if (p->kind == DM2_MODERN_CREATURE &&
-            (add_creature(scene, p) || add_fixture(scene, p))) continue;
-        if (!place_picture(scene, p, i, &quad) ||
-            scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
-        if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&
-            add_item(scene, p, &quad)) continue;
-        image = picture_image(p, palette, palette_key, scale);
-        if (!image) return 0;
-        quad.x = p->x; quad.y = p->y; quad.w = p->w; quad.h = p->h;
-        quad.flip = p->flip;
-        quad.key = image->key;
-        quad.rgba = image->rgba;
-        quad.texture_w = image->w;
-        quad.texture_h = image->h;
-        quad.relight = p->kind == DM2_MODERN_ENVIRONMENT || scene->sky ||
-            p->kind == DM2_MODERN_OTHER ? 0.0f : 1.0f;
-        /* Doors and their posts are solid. A small picture is the button. */
-        quad.thick = p->kind == DM2_MODERN_DOOR &&
-            (float)p->w * (quad.z + DM2_SCENE_EYE) > 60.0f ? 0.055f
-                   : p->kind == DM2_MODERN_DOOR_FRAME ? 0.13f : 0.0f;
-        scene->quads[scene->quad_count++] = quad;
-        if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&
-            scene->blob_count < DM2_SCENE_BLOB_MAX && quad.z > (float)p->forward - 0.5f) {
-            const float depth = quad.z + DM2_SCENE_EYE;
-            float *blob = scene->blobs[scene->blob_count++];
-            blob[0] = ((float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X) *
-                depth / DM2_SCENE_FOCAL;
-            blob[1] = quad.z;
-            blob[2] = 0.45f * (float)p->w * depth / DM2_SCENE_FOCAL + 0.02f;
-            blob[3] = p->kind == DM2_MODERN_CREATURE ? 0.75f : 0.6f;
-        }
     }
     if (!planes) return 0;
     s_moving = s_milliseconds != 0 && scene->body_count > 0;
@@ -857,7 +991,6 @@ int M11_Dm2Modern_DrawPage(const M11_GameViewState *view,
     const uint8_t *indexed, const uint8_t palette[256][3], int scale,
     uint8_t *rgba)
 {
-    static DM2_ModernScene scene;
     const int stride = 320 * scale * 4;
     const char *setting = getenv("FIRESTAFF_DM2_MODERN_3D");
     s_moving = 0;
@@ -865,11 +998,81 @@ int M11_Dm2Modern_DrawPage(const M11_GameViewState *view,
         view->sourceKind != M11_GAME_SOURCE_DM2_BOOT) return 0;
     if (s_render && (!setting || strcmp(setting, "0") != 0) &&
         view->dm2LastRuntimeFrameAccepted &&
-        M11_Dm2Modern_BuildScene(view, palette, scale, &scene) &&
+        M11_Dm2Modern_BuildScene(view, palette, scale, &s_scene) &&
         M11_CsbModernDrawHud(indexed, palette, VIEW_X, VIEW_Y, 1, scale, rgba) &&
-        s_render(&scene, rgba + (size_t)(VIEW_Y * scale) * (size_t)stride +
+        s_render(&s_scene, rgba + (size_t)(VIEW_Y * scale) * (size_t)stride +
                      (size_t)(VIEW_X * scale) * 4u, stride) &&
         draw_overlay(dm2_modern_tap_pictures(), indexed, palette, scale, rgba))
         return 2;
     return M11_CsbModernDrawHud(indexed, palette, VIEW_X, VIEW_Y, 0, scale, rgba);
+}
+
+void M11_Dm2Modern_SetSides(int squares)
+{
+    const char *setting = getenv("FIRESTAFF_DM2_MODERN_SIDES");
+    if (!s_render || (setting && !strcmp(setting, "0"))) squares = 0;
+    dm2_modern_tap_set_sides(squares);
+    s_sides = squares < DM2_MODERN_SIDE_MAX ? squares : DM2_MODERN_SIDE_MAX;
+}
+
+static uint64_t mix(uint64_t hash, const void *data, size_t size)
+{
+    const uint8_t *from = data;
+    for (size_t i = 0; i < size; ++i) hash = (hash ^ from[i]) * 1099511628211ull;
+    return hash;
+}
+
+/* Whether something of this width can be seen outside the 320 columns. */
+static int seen_beside(float x, float z, float half)
+{
+    const float size = DM2_SCENE_FOCAL / fmaxf(z + DM2_SCENE_EYE, 0.3f);
+    return DM2_SCENE_CENTER_X + (x - half) * size < 0 ||
+        DM2_SCENE_CENTER_X + (x + half) * size > 320;
+}
+
+int M11_Dm2Modern_DrawSides(int scale, uint8_t *rgba, uint64_t *revision)
+{
+    static uint64_t last;
+    static const uint8_t *owner;
+    static DM2_ModernScene scene;
+    uint64_t hash = 14695981039346656037ull;
+    int bodies = 0;
+    if (!s_sides || !s_render || !rgba || !revision || scale < 1) return 0;
+    scene = s_scene;
+    /* Nothing is drawn again for a creature that only the view shows. */
+    for (int i = 0; i < scene.body_count; ++i)
+        if (seen_beside(scene.bodies[i].x, scene.bodies[i].z, 0.6f))
+            scene.bodies[bodies++] = scene.bodies[i];
+    memset(scene.bodies + bodies, 0,
+           (size_t)(DM2_SCENE_BODY_MAX - bodies) * sizeof(scene.bodies[0]));
+    scene.body_count = bodies;
+    scene.width = (int)(320.0f + 2.0f * DM2_SCENE_SIDE) * scale;
+    scene.height = 200 * scale;
+    scene.frame[0] = -DM2_SCENE_SIDE - (float)VIEW_X;
+    scene.frame[1] = -(float)VIEW_Y;
+    scene.frame[2] = 320.0f + 2.0f * DM2_SCENE_SIDE;
+    scene.frame[3] = 200.0f;
+    scene.gap[0] = -(float)VIEW_X;
+    scene.gap[1] = 320.0f - (float)VIEW_X;
+    {
+        const float clock = scene.seconds;
+        const uint32_t generation = scene.generation;
+        int moving = 0;
+        for (int i = 0; i < scene.quad_count; ++i) {
+            const DM2_ModernQuad *q = &scene.quads[i];
+            moving |= q->effect && (q->x < 0 || q->x + q->w > 320);
+        }
+        if (!moving) scene.seconds = 0;
+        scene.generation = 0;
+        hash = mix(hash, &scene, sizeof(scene));
+        scene.seconds = clock;
+        scene.generation = generation;
+    }
+    if (hash != last || owner != rgba) {
+        if (!s_render(&scene, rgba, scene.width * 4)) return 0;
+        last = hash;
+        owner = rgba;
+    }
+    *revision = hash;
+    return 1;
 }

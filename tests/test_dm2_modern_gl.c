@@ -169,6 +169,50 @@ int main(int argc, char **argv)
         check(dm2_modern_gl_render(&scene, image, W * 4) &&
               !memcmp(image, other, sizeof(image)), "a wall hides a creature");
     }
+    /* The sides of a wide window continue the view without a step. */
+    {
+        enum { SW = 712 * 4, SH = 200 * 4 };
+        uint8_t *sides = malloc((size_t)SW * SH * 4u);
+        double step = 0, grain = 0;
+        if (!sides) return 1;
+        scene.reach = 404;
+        open_square(&scene, 0, -1);
+        open_square(&scene, 1, -1);
+        open_square(&scene, 1, -2);
+        scene.quad_count = 1;
+        *quad = (DM2_ModernQuad){ .x = -30, .y = 40, .w = 24, .h = 24, .z = 1.0f,
+            .key = 1, .rgba = red, .texture_w = 16, .texture_h = 16 };
+        check(dm2_modern_gl_render(&scene, image, W * 4), "the view of a wide scene");
+        scene.width = SW;
+        scene.height = SH;
+        scene.frame[0] = -196; scene.frame[1] = -40;
+        scene.frame[2] = 712; scene.frame[3] = 200;
+        scene.gap[1] = 320;
+        check(dm2_modern_gl_render(&scene, sides, SW * 4), "the sides");
+        for (int row = 0; row < H; ++row)
+            for (int c = 0; c < 3; ++c) {
+                const int out = sides[((row + 160) * SW + 196 * 4 - 1) * 4 + c];
+                step += abs(out - image[row * W * 4 + c]);
+                grain += abs(image[row * W * 4 + 4 + c] - image[row * W * 4 + c]);
+            }
+        /* No larger than between two columns of the view itself. */
+        check(step < grain * 1.5 + H, "the left side meets the view");
+        check(sides[((160 + 200) * SW + (196 - 18) * 4) * 4] > 250,
+              "a picture beside the view is visible");
+        check(!sides[(400 * SW + 1000) * 4], "the page is left out");
+        check(sides[(700 * SW + 2400) * 4] > 5, "the right side is drawn");
+        /* The same picture, painted for an eye one square to the left. */
+        quad->x += 290.0f / 1.8125f;
+        quad->lies = DM2_QUAD_FLOOR;
+        quad->aside = -1;
+        quad->y = 80;
+        quad->z = 0.985f;
+        check(dm2_modern_gl_render(&scene, sides, SW * 4), "a picture on the floor");
+        quad->lies = DM2_QUAD_WALL;
+        quad->plane = -1.5f;
+        check(dm2_modern_gl_render(&scene, sides, SW * 4), "a picture on a side wall");
+        free(sides);
+    }
     dm2_modern_gl_close();
     SDL_Quit();
     if (!failures) puts("DM2 Modern renderer: ok");

@@ -22279,6 +22279,8 @@ static void dm2_runtime_bind_action_panel(DM2_V1_RuntimeState *rt,
     dm2_v1_viewport_set_action_panel(viewport, &panel);
 }
 
+#include "dm2_v1_runtime_modern_sides.inc"
+
 int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                                   uint8_t *framebuffer, int fb_stride,
                                   int view_w, int view_h) {
@@ -22364,6 +22366,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_last_render_failure_stage = 1;
         return -1;
     }
+    dm2_runtime_record_modern_sides(rt, party_dir, party_x, party_y);
 
     /* SKProject DM2_GAME_LOAD reaches DRAW_DUNGEON only after the original
      * dungeon and graphics owners have both mounted.  A direct caller with

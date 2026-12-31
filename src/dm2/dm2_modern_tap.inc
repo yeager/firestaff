@@ -6,12 +6,13 @@ static struct {
     int8_t forward, side;
     uint8_t category, type, field, heading, spot, command;
     uint16_t object;
-    DM2_ModernPictures *list;
+    DM2_ModernPictures *list; /* the one that is being recorded */
+    DM2_ModernPictures *lists[2 * DM2_MODERN_SIDE_MAX + 1];
+    int sides;
 } s_modern_tap;
 
-static void dm2_modern_tap_clear(void)
+static void dm2_modern_tap_clear(DM2_ModernPictures *list)
 {
-    DM2_ModernPictures *list = s_modern_tap.list;
     if (!list) return;
     for (int i = 0; i < list->count; ++i) free(list->pictures[i].pixels);
     list->count = 0;
@@ -30,16 +31,45 @@ int dm2_modern_available(void)
     return s_modern_available;
 }
 
+int dm2_modern_tap_beside(int aside)
+{
+    DM2_ModernPictures **list;
+    if (aside < -DM2_MODERN_SIDE_MAX || aside > DM2_MODERN_SIDE_MAX) return 0;
+    list = &s_modern_tap.lists[aside + DM2_MODERN_SIDE_MAX];
+    if (!*list) *list = calloc(1, sizeof(**list));
+    if (!*list) return 0;
+    s_modern_tap.list = *list;
+    return 1;
+}
+
+void dm2_modern_tap_set_sides(int squares)
+{
+    if (squares < 0) squares = 0;
+    if (squares > DM2_MODERN_SIDE_MAX) squares = DM2_MODERN_SIDE_MAX;
+    s_modern_tap.sides = s_modern_tap.armed ? squares : 0;
+}
+
+int dm2_modern_tap_sides(void)
+{
+    /* What stood there in the last frame is not shown again. */
+    for (int i = 0; i < 2 * DM2_MODERN_SIDE_MAX + 1; ++i)
+        if (i != DM2_MODERN_SIDE_MAX) dm2_modern_tap_clear(s_modern_tap.lists[i]);
+    return s_modern_tap.sides;
+}
+
 void dm2_modern_tap_arm(int armed)
 {
     if (s_modern_tap.armed == (armed != 0)) return;
     if (armed) {
-        s_modern_tap.list = calloc(1, sizeof(*s_modern_tap.list));
-        if (!s_modern_tap.list) return;
+        if (!dm2_modern_tap_beside(0)) return;
     } else {
-        dm2_modern_tap_clear();
-        free(s_modern_tap.list);
+        for (int i = 0; i < 2 * DM2_MODERN_SIDE_MAX + 1; ++i) {
+            dm2_modern_tap_clear(s_modern_tap.lists[i]);
+            free(s_modern_tap.lists[i]);
+            s_modern_tap.lists[i] = NULL;
+        }
         s_modern_tap.list = NULL;
+        s_modern_tap.sides = 0;
         s_modern_tap.recording = 0;
     }
     s_modern_tap.armed = armed != 0;
@@ -47,15 +77,22 @@ void dm2_modern_tap_arm(int armed)
 
 const DM2_ModernPictures *dm2_modern_tap_pictures(void)
 {
-    return s_modern_tap.list && s_modern_tap.list->complete
-        ? s_modern_tap.list : NULL;
+    return dm2_modern_tap_pictures_beside(0);
+}
+
+const DM2_ModernPictures *dm2_modern_tap_pictures_beside(int aside)
+{
+    const DM2_ModernPictures *list =
+        aside < -DM2_MODERN_SIDE_MAX || aside > DM2_MODERN_SIDE_MAX ? NULL
+        : s_modern_tap.lists[aside + DM2_MODERN_SIDE_MAX];
+    return list && list->complete ? list : NULL;
 }
 
 static void dm2_modern_tap_begin(const DM2_V1_ViewportState *s)
 {
     DM2_ModernPictures *list = s_modern_tap.list;
     if (!list) return;
-    dm2_modern_tap_clear();
+    dm2_modern_tap_clear(list);
     ++list->generation;
     list->map = s->dungeon_level;
     list->x = s->party_x;

@@ -343,7 +343,7 @@ static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
             beside(frame, tip[0], tip[2], reach * cosf(spin), reach * sinf(spin),
                    tip[1] + 0.03f + 0.10f * hash3(mx, my, id, 107), end);
             add_bar(tip, end, 0.24f * thick, 0.09f * thick, 0, &s_paintBark);
-            if (s_dm2gl.count > DM2_VERTEX_LIMIT) return;
+            if (s_dm2gl.count > s_dm2gl.limit) return;
             for (int n = 0; n < leaves; ++n) {
                 const int seed = id * 997 + n;
                 const float a = 6.2831853f * hash3(mx, my, seed, 111);

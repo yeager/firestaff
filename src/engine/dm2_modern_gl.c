@@ -36,7 +36,7 @@ typedef GLenum (APIENTRY Dm2Gl1ge)(void);
     F(Dm2Gl1eei *, TexParameteri) F(Dm2Gl1ei *, PixelStorei) \
     F(Dm2Gl1e *, Enable) F(Dm2Gl1e *, Disable) F(Dm2Gl1e *, DepthFunc) \
     F(Dm2Gl1ee *, BlendFunc) F(Dm2Gl1b *, DepthMask) \
-    F(Dm2Gl1vp *, Viewport) F(Dm2Gl1da *, DrawArrays) \
+    F(Dm2Gl1vp *, Viewport) F(Dm2Gl1vp *, Scissor) F(Dm2Gl1da *, DrawArrays) \
     F(Dm2Gl1rp *, ReadPixels) F(Dm2Gl1ge *, GetError) \
     F(PFNGLACTIVETEXTUREPROC, ActiveTexture) \
     F(PFNGLTEXIMAGE3DPROC, TexImage3D) \
@@ -95,7 +95,7 @@ typedef struct Dm2Vertex {
 } Dm2Vertex;
 
 enum { DM2_STONE_SIDE = 1024, DM2_STONE_KINDS = 4, DM2_STONE_BANDS = 16,
-       DM2_TEXTURES = 160, DM2_VERTEX_LIMIT = 500000 };
+       DM2_TEXTURES = 384, DM2_VERTEX_LIMIT = 500000 };
 
 typedef struct Dm2Texture {
     GLuint name;
@@ -112,11 +112,14 @@ static struct {
     GLuint skins[DM2_BODY_FILES][2];
     DM2_ModernMeshVertex *mesh;
     GLuint sampleFbo, sampleColor, sampleDepth, fbo, color;
-    int width, height, style; /* style of the baked stone, plus one */
+    int width, height;
+    /* The targets of the other picture, the view or its sides. */
+    struct { GLuint names[5]; int size[2], sides; } spare;
+    int style; /* style of the baked stone, plus one */
     uint32_t frame;
     Dm2Texture textures[DM2_TEXTURES];
     Dm2Vertex *vertices;
-    int count, capacity, failed;
+    int count, capacity, limit, failed;
 } s_dm2gl;
 
 /* ---- Shaders ---- */
@@ -135,14 +138,14 @@ static const char s_bakeFragment[] =
 
 /* Squares are numbered from the left and from two rows behind. */
 #define DM2_LIGHT_GLSL \
-    "bool open(ivec2 c){if(c.x<0||c.x>10||c.y<0||c.y>7)return false;\n" \
+    "bool open(ivec2 c){if(c.x<0||c.x>20||c.y<0||c.y>7)return false;\n" \
     " return (grid[c.y]&(1<<c.x))!=0;}\n" \
-    "float seen(vec2 from,vec2 to){vec2 p=from+vec2(5.5,2.5),d=to-from;\n" \
+    "float seen(vec2 from,vec2 to){vec2 p=from+vec2(10.5,2.5),d=to-from;\n" \
     " ivec2 c=ivec2(floor(p)),way=ivec2(d.x<0.0?-1:1,d.y<0.0?-1:1);\n" \
     " vec2 inv=1.0/max(abs(d),vec2(0.00001));\n" \
     " vec2 next=vec2(way.x>0?float(c.x+1)-p.x:p.x-float(c.x),\n" \
     "  way.y>0?float(c.y+1)-p.y:p.y-float(c.y))*inv;\n" \
-    " for(int i=0;i<14;i++){if(min(next.x,next.y)>=1.0)return 1.0;\n" \
+    " for(int i=0;i<28;i++){if(min(next.x,next.y)>=1.0)return 1.0;\n" \
     "  if(next.x<next.y){next.x+=inv.x;c.x+=way.x;}else{next.y+=inv.y;c.y+=way.y;}\n" \
     "  if(!open(c))return 0.0;}\n" \
     " return 1.0;}\n" \
@@ -156,15 +159,15 @@ static const char s_stoneVertex[] =
     "layout(location=4) in vec2 uv;layout(location=5) in vec2 local;\n"
     "layout(location=6) in vec4 corners;layout(location=7) in float kind;\n"
     "layout(location=8) in vec3 level;layout(location=9) in vec4 paint;\n"
-    "uniform vec4 lens;uniform float eye;\n"
+    "uniform vec4 lens,frame;uniform float eye;\n"
     "out vec3 vAt,vLevel,vNormal,vAcross,vAlong;out vec2 vUv,vLocal;\n"
     "flat out vec4 vCorners,vPaint;flat out int vKind;\n"
     "void main(){vAt=at;vLevel=level;vUv=uv;vLocal=local;vNormal=normal;vAcross=across;\n"
     " vAlong=along;vCorners=corners;vKind=int(kind+0.5);vPaint=paint;\n"
     " float z=at.z+eye;\n"
     /* lens: focal length, centre column, horizon row, near plane. */
-    " gl_Position=vec4((lens.x*at.x+(lens.y-112.0)*z)/112.0,\n"
-    "  (lens.x*at.y-(lens.z-68.0)*z)/68.0,z-2.0*lens.w,z);}\n";
+    " gl_Position=vec4((lens.x*at.x+(lens.y-frame.x)*z)/frame.z,\n"
+    "  (lens.x*at.y-(lens.z-frame.y)*z)/frame.w,z-2.0*lens.w,z);}\n";
 
 static const char s_stoneFragment[] =
     "#version 330 core\n"
@@ -173,7 +176,7 @@ static const char s_stoneFragment[] =
     "out vec4 color;\n"
     "uniform sampler2DArray stoneMaps;uniform vec2 cameraXZ;\n"
     "uniform float eye,light,sky,hedge;uniform vec3 tint[3];uniform vec3 fog;\n"
-    "uniform int grid[8];uniform vec4 blobs[16];uniform int blobCount;\n"
+    "uniform int grid[8];uniform vec4 blobs[48];uniform int blobCount;\n"
 #include "dm1_modern_stone_shade_gl.inc"
     DM2_LIGHT_GLSL
     /* As stoneTrace, with more steps where the relief is close. */
@@ -262,12 +265,12 @@ static const char s_meshVertex[] =
     "layout(location=0) in vec3 at;layout(location=1) in vec3 normal;\n"
     "layout(location=2) in vec2 uv;layout(location=3) in vec3 color;\n"
     "layout(location=4) in vec3 surface;\n"
-    "uniform vec4 lens;uniform float eye;\n"
+    "uniform vec4 lens,frame;uniform float eye;\n"
     "out vec3 vAt,vNormal,vColor,vSurface;out vec2 vUv;\n"
     "void main(){vAt=at;vNormal=normal;vUv=uv;vColor=color;vSurface=surface;\n"
     " float z=at.z+eye;\n"
-    " gl_Position=vec4((lens.x*at.x+(lens.y-112.0)*z)/112.0,\n"
-    "  (lens.x*at.y-(lens.z-68.0)*z)/68.0,z-2.0*lens.w,z);}\n";
+    " gl_Position=vec4((lens.x*at.x+(lens.y-frame.x)*z)/frame.z,\n"
+    "  (lens.x*at.y-(lens.z-frame.y)*z)/frame.w,z-2.0*lens.w,z);}\n";
 
 static const char s_meshFragment[] =
     "#version 330 core\n"
@@ -309,15 +312,23 @@ static const char s_meshFragment[] =
 
 static const char s_spriteVertex[] =
     "#version 330 core\n"
-    "uniform vec4 place;uniform vec4 lens;uniform float z,eye;uniform int flip;out vec2 uv;\n"
-    "void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1);uv=p;\n"
+    "uniform vec4 place,lens,frame;uniform float z,eye;uniform int flip,lies;uniform vec2 side;\n"
+    "noperspective out vec2 uv;\n"
+    "void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1);\n"
+    /* 24 strips follow the perspective of a picture that lies down. */
+    " if(lies==1)p=vec2(float(gl_VertexID>>1)/24.0,gl_VertexID&1);\n"
+    " if(lies==2)p=vec2(gl_VertexID&1,float(gl_VertexID>>1)/24.0);uv=p;\n"
     " if((flip&1)!=0)uv.x=1.0-uv.x;if((flip&2)!=0)uv.y=1.0-uv.y;\n"
     " vec2 at=place.xy+place.zw*p;float w=max(z+eye,lens.w*1.01);\n"
-    " gl_Position=vec4((at.x/112.0-1.0)*w,(1.0-at.y/68.0)*w,w-2.0*lens.w,w);}\n";
+    /* side: how far right the eye of the picture was, and its wall. */
+    " if(lies==1)w=clamp(lens.x*(side.y-side.x)/(at.x-lens.y),lens.w*1.01,60.0);\n"
+    " if(lies==2)w=clamp(lens.x*0.518/max(at.y-lens.z,0.01),lens.w*1.01,60.0);\n"
+    " if(lies!=0)at.x+=lens.x*side.x/w;\n"
+    " gl_Position=vec4((at.x-frame.x)/frame.z*w,(frame.y-at.y)/frame.w*w,w*(lies==0?1.0:0.99)-2.0*lens.w,w);}\n";
 
 static const char s_spriteFragment[] =
     "#version 330 core\n"
-    "in vec2 uv;out vec4 color;uniform sampler2D picture;uniform float relight,shade,seconds;\n"
+    "noperspective in vec2 uv;out vec4 color;uniform sampler2D picture;uniform float relight,shade,seconds;\n"
     "uniform int effect;\n"
     "float pick(vec2 p){p=fract(p*vec2(0.1031,0.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}\n"
     "float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);\n"
@@ -498,9 +509,26 @@ static GLuint buffer(GLenum format, int samples, int width, int height, GLenum a
     return name;
 }
 
-static int make_targets(int width, int height)
+static int make_targets(int width, int height, int sides)
 {
     const Dm2Gl *g = &s_dm2gl.gl;
+    if (s_dm2gl.spare.sides == sides) {
+        /* The view and its sides take turns. Keep both sets. */
+        GLuint *own[5] = { &s_dm2gl.sampleFbo, &s_dm2gl.sampleColor,
+                           &s_dm2gl.sampleDepth, &s_dm2gl.fbo, &s_dm2gl.color };
+        int *size[2] = { &s_dm2gl.width, &s_dm2gl.height };
+        for (int i = 0; i < 5; ++i) {
+            const GLuint name = *own[i];
+            *own[i] = s_dm2gl.spare.names[i];
+            s_dm2gl.spare.names[i] = name;
+        }
+        for (int i = 0; i < 2; ++i) {
+            const int value = *size[i];
+            *size[i] = s_dm2gl.spare.size[i];
+            s_dm2gl.spare.size[i] = value;
+        }
+        s_dm2gl.spare.sides = !sides;
+    }
     if (s_dm2gl.width == width && s_dm2gl.height == height) return 1;
     drop_targets();
     g->GenFramebuffers(1, &s_dm2gl.fbo);
@@ -548,6 +576,7 @@ static int open_context(void)
     g->GenBuffers(1, &s_dm2gl.vbo);
     s_dm2gl.stoneProgram = link_program(g, s_stoneVertex, s_stoneFragment);
     s_dm2gl.spriteProgram = link_program(g, s_spriteVertex, s_spriteFragment);
+    s_dm2gl.spare.sides = 1;
     s_dm2gl.meshProgram = link_program(g, s_meshVertex, s_meshFragment);
     g->GenBuffers(1, &s_dm2gl.meshVbo);
     return s_dm2gl.stoneProgram && s_dm2gl.spriteProgram && s_dm2gl.meshProgram;
@@ -746,9 +775,9 @@ static void put_vertex(const Dm2Frame *frame, const Dm2Face *face, float a, floa
 static void add_face(const Dm2Frame *frame, const Dm2Face *face)
 {
     static const uint8_t spots[6][2] = { {0,0}, {1,0}, {1,1}, {0,0}, {1,1}, {0,1} };
-    const int steps = !frame->cave ? 1 : s_dm2gl.count > DM2_VERTEX_LIMIT / 2 ? 6 : 14;
+    const int steps = !frame->cave ? 1 : s_dm2gl.count > s_dm2gl.limit / 2 ? 6 : 14;
     Dm2Vertex grid[15][15], *v;
-    if (s_dm2gl.count > DM2_VERTEX_LIMIT) return;
+    if (s_dm2gl.count > s_dm2gl.limit) return;
     v = more_vertices(6 * steps * steps);
     if (!v) return;
     for (int j = 0; j <= steps; ++j)
@@ -987,7 +1016,7 @@ static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distanc
     const int turned = ux + uy < 0;
     const int count = distance < 2.2f ? 2600 : distance < 3.6f ? 1500 : 800;
     const float grow = distance < 2.2f ? 1.0f : distance < 3.6f ? 1.25f : 1.6f;
-    if (s_dm2gl.count > DM2_VERTEX_LIMIT) return;
+    if (s_dm2gl.count > s_dm2gl.limit) return;
     for (int i = 0; i < count; ++i) {
         float a = hash3(mx, my, i, 71) * 1.12f - 0.06f, b = hash3(mx, my, i, 72);
         const float out = hash3(mx, my, i, 73), turn = (hash3(mx, my, i, 74) - 0.5f) * 2.4f;
@@ -1022,7 +1051,7 @@ static void add_grass(const Dm2Frame *frame, float x, float z)
     const int mx = (int)lroundf(frame->x + x * frame->right[0] + z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + x * frame->right[1] + z * frame->ahead[1]);
     const int count = distance < 2.0f ? 3200 : distance < 3.0f ? 2200 : distance < 4.2f ? 1000 : 0;
-    if (s_dm2gl.count > DM2_VERTEX_LIMIT) return;
+    if (s_dm2gl.count > s_dm2gl.limit) return;
     for (int i = 0; i < count; ++i) {
         const float wx = hash3(mx, my, i, 81) - 0.5f, wy = hash3(mx, my, i, 82) - 0.5f;
         const float tall = (0.022f + 0.040f * hash3(mx, my, i, 83)) *
@@ -1058,9 +1087,9 @@ static void add_part(const Dm2Frame *frame, const Dm2Face *wall, float a, float 
 
 /* A wall with an alcove: eight pieces around the opening and a box in it. */
 static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
-                      const DM2_ModernNiche *niche)
+                      const DM2_ModernNiche *niche, int shallow)
 {
-    const float deep = niche->kind ? 0.38f : 0.34f;
+    const float deep = shallow ? 0.21f : niche->kind ? 0.38f : 0.34f;
     const float across[4] = { 0, 0.5f - niche->half, 0.5f + niche->half, 1 };
     const float height = wall->v[1];
     const float up[4] = { 0, (niche->low - wall->corner[1]) / height,
@@ -1124,9 +1153,20 @@ static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const 
     for (int i = 0; i < scene->niche_count; ++i)
         if (scene->niches[i].row == row && scene->niches[i].column == column &&
             scene->niches[i].side == side) niche = &scene->niches[i];
-    if (niche) add_niche(frame, face, niche);
+    if (niche) {
+        /* Alcoves on two sides of one block must not meet inside it. */
+        static const int8_t down[4] = { 1, 0, -1, 0 }, over[4] = { 0, 1, 0, -1 };
+        int shallow = 0;
+        for (int i = 0; i < scene->niche_count; ++i) {
+            const DM2_ModernNiche *other = &scene->niches[i];
+            shallow |= other->side != side &&
+                other->row + down[other->side] == row + down[side] &&
+                other->column + over[other->side] == column + over[side];
+        }
+        add_niche(frame, face, niche, shallow);
+    }
     else add_face(frame, face);
-    if (scene->style == 2 && mz > -0.8f)
+    if (scene->style == 2 && mz > (scene->reach > DM2_SCENE_CENTER_X ? -1.3f : -0.8f))
         add_leaves(frame, face, sqrtf(mx * mx + (mz + DM2_SCENE_EYE) * (mz + DM2_SCENE_EYE)));
 }
 
@@ -1138,7 +1178,7 @@ typedef struct Dm2Plan {
     DM2_ModernNiche niches[DM2_SCENE_NICHE_MAX];
     DM2_ModernFixture fixtures[DM2_SCENE_FIXTURE_MAX];
     int fixture_count, x, y, direction, style, sky, niche_count;
-    float top;
+    float top, reach;
 } Dm2Plan;
 
 static int geometry_changed(const DM2_ModernScene *scene)
@@ -1157,16 +1197,18 @@ static int geometry_changed(const DM2_ModernScene *scene)
     now.fixture_count = scene->fixture_count;
     memcpy(now.fixtures, scene->fixtures, sizeof(now.fixtures));
     now.top = scene->top;
+    now.reach = scene->reach;
     if (s_dm2gl.count > 0 && !memcmp(&now, &last, sizeof(now))) return 0;
     last = now;
     return 1;
 }
 
 /* Leaves and rock are costly, so skip squares beside the picture. */
-static int in_view(float x, float z)
+static int in_view(const DM2_ModernScene *scene, float x, float z)
 {
     const float reach = z + 0.5f + DM2_SCENE_EYE;
-    return fabsf(x) - 0.5f < reach * DM2_SCENE_CENTER_X / DM2_SCENE_FOCAL + 0.15f;
+    const float wide = scene->reach > 0 ? scene->reach : DM2_SCENE_CENTER_X;
+    return fabsf(x) - 0.5f < reach * wide / DM2_SCENE_FOCAL + 0.15f;
 }
 
 static int build_geometry(const DM2_ModernScene *scene)
@@ -1177,6 +1219,8 @@ static int build_geometry(const DM2_ModernScene *scene)
     Dm2Frame frame;
     s_dm2gl.count = 0;
     s_dm2gl.failed = 0;
+    s_dm2gl.limit = scene->reach > DM2_SCENE_CENTER_X ? DM2_VERTEX_LIMIT * 9 / 5
+                                                      : DM2_VERTEX_LIMIT;
     world_axes(scene->direction, frame.right, frame.ahead);
     frame.x = (float)(scene->party_x & 63);
     frame.y = (float)(scene->party_y & 63);
@@ -1189,7 +1233,7 @@ static int build_geometry(const DM2_ModernScene *scene)
             const float right = (float)!joins(scene, row, column, 1);
             const float near = (float)!joins(scene, row, column, 2);
             const float far = (float)!joins(scene, row, column, 0);
-            if (!is_open(scene, row, column) || !in_view(x + 0.5f, z + 0.5f)) continue;
+            if (!is_open(scene, row, column) || !in_view(scene, x + 0.5f, z + 0.5f)) continue;
             if (scene->cells[row][column] & DM2_SCENE_STAIRS) {
                 add_stairs(&frame, x + 0.5f, z + 0.5f,
                     (scene->cells[row][column] >> DM2_SCENE_ENTRANCE_SHIFT) & 3,
@@ -1289,7 +1333,8 @@ static int bind_skin(int file)
     return 1;
 }
 
-static void draw_bodies(const DM2_ModernScene *scene, const float lens[4])
+static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
+                        const float frame[4])
 {
     static const struct { int size; size_t at; } fields[] = {
         { 3, offsetof(DM2_ModernMeshVertex, at) },
@@ -1316,6 +1361,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4])
     }
     g->UseProgram(program);
     g->Uniform4fv(uniform(program, "lens"), 1, lens);
+    g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
     /* What moves stays visible in the dark. */
     g->Uniform1f(uniform(program, "light"), 0.09f + 0.91f * scene->light);
@@ -1343,8 +1389,8 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4])
     }
 }
 
-static void draw_stone(const DM2_ModernScene *scene, const float lens[4], int count,
-                       int changed)
+static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
+                       const float frame[4], int count, int changed)
 {
     static const struct { int size; size_t at; } fields[] = {
         { 3, offsetof(Dm2Vertex, at) }, { 3, offsetof(Dm2Vertex, normal) },
@@ -1374,6 +1420,7 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4], int co
     g->BindTexture(GL_TEXTURE_2D_ARRAY, s_dm2gl.stone);
     g->Uniform1i(uniform(program, "stoneMaps"), 0);
     g->Uniform4fv(uniform(program, "lens"), 1, lens);
+    g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
     g->Uniform1f(uniform(program, "light"), scene->light);
     g->Uniform1f(uniform(program, "hedge"), scene->style == 2 ? 1.0f : 0.0f);
@@ -1387,7 +1434,8 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4], int co
     g->DrawArrays(GL_TRIANGLES, 0, count);
 }
 
-static void draw_quads(const DM2_ModernScene *scene, const float lens[4])
+static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
+                       const float frame[4])
 {
     enum { SLICES = 14 };
     const Dm2Gl *g = &s_dm2gl.gl;
@@ -1395,6 +1443,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4])
     g->UseProgram(program);
     g->Uniform1i(uniform(program, "picture"), 0);
     g->Uniform4fv(uniform(program, "lens"), 1, lens);
+    g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
     g->Enable(GL_BLEND);
     g->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -1405,6 +1454,8 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4])
         g->Uniform1i(uniform(program, "effect"), quad->effect);
         g->Uniform1f(uniform(program, "seconds"), scene->seconds + (float)i * 1.7f);
         g->Uniform1i(uniform(program, "flip"), quad->flip);
+        g->Uniform1i(uniform(program, "lies"), quad->lies);
+        g->Uniform2f(uniform(program, "side"), quad->aside, quad->plane);
         g->Uniform1f(uniform(program, "relight"), quad->relight);
         /* A solid is a stack of its outline, seen a little smaller for
          * each step away from the eye. The cut edges are darker. */
@@ -1420,7 +1471,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4])
             g->Uniform1f(uniform(program, "shade"),
                 quad->effect > 1 ? quad->relight :
                 slice ? 0.62f - 0.30f * (float)slice / SLICES : 1.0f);
-            g->DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+            g->DrawArrays(GL_TRIANGLE_STRIP, 0, quad->lies ? 50 : 4);
         }
     }
     g->DepthMask(GL_TRUE);
@@ -1433,12 +1484,17 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
     const float lens[4] = { DM2_SCENE_FOCAL, DM2_SCENE_CENTER_X,
                             DM2_SCENE_HORIZON, 0.25f };
     const float clear[4] = { 0, 0, 0, 1 }, one = 1.0f;
+    const float *f = scene->frame;
+    /* The middle and half the size of the picture. */
+    const float frame[4] = { f[2] > 0 ? f[0] + 0.5f * f[2] : 112.0f,
+        f[2] > 0 ? f[1] + 0.5f * f[3] : 68.0f, f[2] > 0 ? 0.5f * f[2] : 112.0f,
+        f[2] > 0 ? 0.5f * f[3] : 68.0f };
     const int width = scene->width, height = scene->height;
     const int changed = geometry_changed(scene);
     const int count = changed ? build_geometry(scene) : s_dm2gl.count;
     ++s_dm2gl.frame;
     if (count < 1) return 0;
-    if (!bake_stone(scene->style) || !make_targets(width, height)) return 0;
+    if (!bake_stone(scene->style) || !make_targets(width, height, scene->gap[1] > scene->gap[0])) return 0;
     g->BindFramebuffer(GL_FRAMEBUFFER, s_dm2gl.sampleFbo);
     g->Viewport(0, 0, width, height);
     g->ActiveTexture(GL_TEXTURE0);
@@ -1449,9 +1505,20 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
     g->DepthFunc(GL_LEQUAL);
     g->ClearBufferfv(GL_COLOR, 0, clear);
     g->ClearBufferfv(GL_DEPTH, 0, &one);
-    draw_stone(scene, lens, count, changed);
-    draw_bodies(scene, lens);
-    draw_quads(scene, lens);
+    if (scene->gap[1] > scene->gap[0]) g->Enable(GL_SCISSOR_TEST);
+    for (int part = 0; part < (scene->gap[1] > scene->gap[0] ? 2 : 1); ++part) {
+        if (scene->gap[1] > scene->gap[0]) {
+            /* A little overlap for the filter at the seam. */
+            const float scale = (float)width / (2.0f * frame[2]), left = frame[0] - frame[2];
+            const int near = (int)((scene->gap[0] - left + 1.0f) * scale);
+            const int far = (int)((scene->gap[1] - left - 1.0f) * scale);
+            g->Scissor(part ? far : 0, 0, part ? width - far : near, height);
+        }
+        draw_stone(scene, lens, frame, count, changed && !part);
+        draw_bodies(scene, lens, frame);
+        draw_quads(scene, lens, frame);
+    }
+    g->Disable(GL_SCISSOR_TEST);
     g->BindFramebuffer(GL_READ_FRAMEBUFFER, s_dm2gl.sampleFbo);
     g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, s_dm2gl.fbo);
     g->BlitFramebuffer(0, 0, width, height, 0, 0, width, height,

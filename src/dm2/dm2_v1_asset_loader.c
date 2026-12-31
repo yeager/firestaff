@@ -190,6 +190,18 @@ static int dm2_gdat_parse_raw_table(DM2_V1_AssetLoader *loader,
     return 0;
 }
 
+static uint64_t dm2_gdat_entry_key(int category, int index, int type, int field)
+{
+    return ((uint64_t)category << 40) | ((uint64_t)index << 32) |
+        ((uint64_t)type << 24) | ((uint64_t)field << 16);
+}
+
+static int dm2_gdat_compare_keys(const void *a, const void *b)
+{
+    const uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return x < y ? -1 : x > y;
+}
+
 static int dm2_gdat_parse_ent1(DM2_V1_AssetLoader *loader) {
     const uint8_t *ent;
     const uint8_t *entry_base;
@@ -300,6 +312,16 @@ static int dm2_gdat_parse_ent1(DM2_V1_AssetLoader *loader) {
             loader->category_entry_counts[cls1]++;
         }
     }
+    /* A frame asks for hundreds of entries, so look them up by halving. */
+    loader->entry_keys = malloc(entry_count * sizeof(*loader->entry_keys));
+    if (loader->entry_keys) {
+        for (e = 0; e < entry_count; ++e)
+            loader->entry_keys[e] = dm2_gdat_entry_key(
+                loader->entries[e].cls1, loader->entries[e].cls2,
+                loader->entries[e].cls3, loader->entries[e].cls4) | e;
+        qsort(loader->entry_keys, entry_count, sizeof(*loader->entry_keys),
+              dm2_gdat_compare_keys);
+    }
     return 0;
 }
 
@@ -397,6 +419,23 @@ static const DM2_V1_GdatEntry *dm2_gdat_find_entry(
         field < 0 || field > 0xff ||
         type < 0 || type > 0xff) {
         return NULL;
+    }
+    if (loader->entry_keys) {
+        /* The first of equal entries, as the search below. */
+        const uint64_t key = dm2_gdat_entry_key(category, index, type, field);
+        uint32_t low = 0u, high = loader->entry_count;
+        while (low < high) {
+            const uint32_t middle = (low + high) / 2u;
+            if (loader->entry_keys[middle] < key) low = middle + 1u;
+            else high = middle;
+        }
+        if (low == loader->entry_count ||
+            (loader->entry_keys[low] & ~(uint64_t)0xffffu) != key) return NULL;
+        i = (uint16_t)(loader->entry_keys[low] & 0xffffu);
+        if (dm2_gdat_entry_key(loader->entries[i].cls1, loader->entries[i].cls2,
+                               loader->entries[i].cls3, loader->entries[i].cls4) == key)
+            return &loader->entries[i];
+        /* The table was changed after it was sorted: search it in order. */
     }
     for (i = 0; i < loader->entry_count; ++i) {
         const DM2_V1_GdatEntry *entry = &loader->entries[i];
@@ -5242,6 +5281,7 @@ void dm2_v1_asset_loader_free(DM2_V1_AssetLoader *loader) {
     free(loader->raw_offsets);
     free(loader->raw_sizes);
     free(loader->entries);
+    free(loader->entry_keys);
     /* data is not owned by loader (referenced), so don't free it */
     loader->data = NULL;
     loader->data_size = 0;
@@ -5252,6 +5292,7 @@ void dm2_v1_asset_loader_free(DM2_V1_AssetLoader *loader) {
     loader->raw_offsets = NULL;
     loader->raw_sizes = NULL;
     loader->entries = NULL;
+    loader->entry_keys = NULL;
     loader->entry_count = 0;
     memset(loader->category_entry_counts, 0, sizeof(loader->category_entry_counts));
 }

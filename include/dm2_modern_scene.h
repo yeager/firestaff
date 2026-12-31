@@ -10,13 +10,13 @@ enum {
     DM2_SCENE_AHEAD = 6,  /* squares 0..5 in front of the party */
     DM2_SCENE_BEHIND = 2, /* rows behind it, for light and near walls */
     DM2_SCENE_ROWS = DM2_SCENE_AHEAD + DM2_SCENE_BEHIND,
-    DM2_SCENE_ASIDE = 5,
+    DM2_SCENE_ASIDE = 10, /* enough for the side views at 32:9 */
     DM2_SCENE_COLUMNS = 2 * DM2_SCENE_ASIDE + 1,
-    DM2_SCENE_QUAD_MAX = 192,
-    DM2_SCENE_BLOB_MAX = 16,
-    DM2_SCENE_NICHE_MAX = 12,
-    DM2_SCENE_FIXTURE_MAX = 24,
-    DM2_SCENE_BODY_MAX = 64
+    DM2_SCENE_QUAD_MAX = 640,
+    DM2_SCENE_BLOB_MAX = 48,
+    DM2_SCENE_NICHE_MAX = 24,
+    DM2_SCENE_FIXTURE_MAX = 64,
+    DM2_SCENE_BODY_MAX = 160
 };
 
 /* The pinhole that fits DM2's own wall pictures. The eye is EYE squares
@@ -25,6 +25,9 @@ enum {
 #define DM2_SCENE_FOCAL 290.0f
 #define DM2_SCENE_CENTER_X 112.0f
 #define DM2_SCENE_HORIZON 38.5f
+/* The part of the picture plane beside the view, in source pixels. A 32:9
+ * window shows 196 beyond each edge of the 320x200 page. */
+#define DM2_SCENE_SIDE 196.0f
 #define DM2_SCENE_ROOF 0.1965f
 #define DM2_SCENE_GROUND 0.518f
 
@@ -36,7 +39,11 @@ enum { DM2_SCENE_SOLID = 0, DM2_SCENE_OPEN = 1, DM2_SCENE_PIT = 2,
         * 0 is far, 1 right, 2 near and 3 left. */
        DM2_SCENE_ENTRANCE_SHIFT = 5 };
 
-/* A picture facing the eye. */
+/* How a picture lies in its square. FACING turns to the eye. The others are
+ * painted for an eye `aside` squares to the right of the party's, on the side
+ * wall at x = `plane` or on the floor. */
+enum { DM2_QUAD_FACING = 0, DM2_QUAD_WALL, DM2_QUAD_FLOOR };
+
 typedef struct DM2_ModernQuad {
     float x, y, w, h;     /* place in the 224x136 view */
     float z;              /* depth in front of the party, for hiding */
@@ -47,6 +54,8 @@ typedef struct DM2_ModernQuad {
     int texture_w, texture_h;
     float relight;        /* 0 keeps the painted colors */
     float thick;          /* depth of the solid behind the picture */
+    int lies;             /* DM2_QUAD_FACING, _WALL or _FLOOR */
+    float aside, plane;
     int effect;           /* 0 the picture, 1 flames, 2 water, 3 blood */
 } DM2_ModernQuad;
 
@@ -86,6 +95,11 @@ int dm2_modern_fixture_known(int type);
 
 typedef struct DM2_ModernScene {
     int width, height;    /* output pixels */
+    float frame[4];       /* left, top, width and height of the picture in
+                             source pixels; all 0 is the 224x136 view */
+    float reach;          /* source pixels from the middle column that some
+                             frame of this scene shows; 0 is the view */
+    float gap[2];         /* columns from gap[0] to gap[1] are not needed */
     int party_x, party_y, direction;
     uint8_t cells[DM2_SCENE_ROWS][DM2_SCENE_COLUMNS];
     DM2_ModernNiche niches[DM2_SCENE_NICHE_MAX];

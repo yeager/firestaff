@@ -108,7 +108,8 @@ with source only. Nothing was compared with the original executable.
 ## Undistorted Modern output at 4K, 21:9 and 32:9
 
 DM2 Modern keeps the original 8:5 proportions at every selected size, from
-the title page to the game screen. It has no side views.
+the title page to the game screen. On 21:9 and 32:9 the 3D dungeon goes on
+beside the page, with its creatures, items, doors and wall pictures.
 
 ## Modern dungeon view in 3D
 
