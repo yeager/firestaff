@@ -77,9 +77,9 @@ MUMMY_BLOW = stance(
     hips=(9, -8, 0),
     chest=(30, -10, 0),
     head=(-14, 4, -5),
-    left_arm=((0.26, -0.18, 1.0), (-0.16, 0.02, 1.0), (-0.10, -0.35, 0.95)),
-    right_arm=((-0.24, -0.02, 1.0), (0.14, 0.10, 1.0), (0.10, -0.30, 0.95)),
-    curl=(42, 42),
+    left_arm=((0.66, 0.10, 0.70), (0.05, 0.62, 0.78), (-0.12, 0.05, 1.0)),
+    right_arm=((-0.62, 0.24, 0.68), (-0.04, 0.72, 0.68), (0.12, 0.10, 1.0)),
+    curl=(30, 30),
     left_foot=(0, 0, 0.27),
     right_foot=(0, 0, -0.20),
     toes=(0, 30),
@@ -136,7 +136,7 @@ RIGS[10] = dict(
     sha256="901d7d5defa72e94724fb4640bfd6d4dc2c05da1e6402e3308d17a475465df18",
     joints=mummy_joints(),
     limits=mummy_limits(),
-    walk=lambda t: hang(mummy_walk(t), 0.12 * np.sin(4 * np.pi * t)),
+    walk=lambda t: hang(mummy_walk(t), 0.30 * np.sin(4 * np.pi * t)),
     strike=lambda u: hang(
         biped_pose(MUMMY, blend([(0, MUMMY_READY), (0.45, MUMMY_READY), (1, MUMMY_BLOW)], u)),
         -0.45 * np.sin(np.pi * u),
@@ -175,7 +175,7 @@ GOLEM = {
 
 
 def golem_walk(t):
-    """A heavy tread. The body rolls over each planted foot, the club stays ready."""
+    """A heavy tread with the club upright and both forearms before the chest, as in the original."""
     left, right = gait(t, 0.13, 0.07)
     s, c = np.sin(2 * np.pi * t), np.cos(2 * np.pi * t)
     d = np.cos(4 * np.pi * t)
@@ -187,8 +187,8 @@ def golem_walk(t):
             hips=(4, 6 * s, -3 * c),
             chest=(9 + 2 * d, -9 * s, 4 * c),
             head=(-2, 4 * s, -2 * c),
-            left_arm=((0.52, -0.84, 0.10 - 0.28 * s), (0.26, -0.80, 0.52 - 0.22 * s), (0.06, -0.8, 0.6)),
-            right_arm=((-0.55, -0.80, 0.02 + 0.12 * s), (-0.22, -0.08, 1), (-0.22, 0.74 + 0.05 * d, 0.62)),
+            left_arm=((0.55, -0.80, 0.24 - 0.10 * s), (-0.55, 0.12, 0.80 - 0.06 * s), (-0.80, 0.10, 0.55)),
+            right_arm=((-0.55, -0.80, 0.16 + 0.10 * s), (0.10, 0.20, 0.95), (-0.46, 0.72 + 0.04 * d, -0.46)),
             curl=(8, 0),
             left_foot=left[0],
             right_foot=right[0],

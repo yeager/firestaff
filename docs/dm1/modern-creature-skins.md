@@ -143,6 +143,14 @@ mesh and the rig:
 - The Red Dragon, the Pain Rat, the Couatl and the Hellhound have a lower jaw that
   opens in the bite (`add_jaw`). The Couatl has new fangs, since the old ones were
   one piece with its lower lip.
+- The Demon, the Giggler and the Viper Demon open their mouths in the strike too.
+  The Demon curls its tentacles up beside its head, clear of its neighbour.
+- The Screamer's trunk is two thirds thicker, about half as wide as the cap.
+- The Stone Golem walks with its club upright at its shoulder and both forearms before
+  the chest.
+- The Mummy strikes with raised arms that leave its face free. The Oitu rears up
+  with open claws, and the Ruster lifts its beak and feelers.
+- Lord Chaos's and Lord Order's cloaks swing more in the walk.
 
 ## Fire and plasma
 
@@ -215,15 +223,15 @@ covers the shared meshes and uses another scale.
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Giant Scorpion | 20 | 21 | 16 | 20 | 77 | Legs slide slightly in the walk |
 | Swamp Slime | 19 | 20 | 18 | 20 | 77 | The crown still has a skirt like a mushroom |
-| Giggler | 20 | 21 | 17 | 19 | 77 | Looks more comical than sly |
+| Giggler | 20 | 21 | 18 | 19 | 78 | Looks more comical than sly |
 | Wizard Eye | 22 | 21 | 17 | 23 | 83 | One loop on the back has no eye |
 | Pain Rat | 19 | 22 | 17 | 20 | 78 | The outline still has coarse tufts |
-| Ruster | 21 | 20 | 16 | 19 | 76 | Lowest fan blade stands off the hub in profile |
-| Screamer | 21 | 20 | 17 | 19 | 77 | The roots never move |
+| Ruster | 21 | 20 | 18 | 19 | 78 | Lowest fan blade stands off the hub in profile |
+| Screamer | 22 | 20 | 17 | 19 | 78 | The roots never move |
 | Rock Pile | 20 | 19 | 19 | 23 | 81 | Red roots of the arms show between the resting stones |
 | Ghost | 21 | 21 | 17 | 21 | 80 | Faint in front of dark halls |
-| Stone Golem | 20 | 22 | 17 | 18 | 77 | Human face |
-| Mummy | 20 | 21 | 17 | 20 | 78 | Loose strips barely swing |
+| Stone Golem | 21 | 22 | 18 | 18 | 79 | Human face |
+| Mummy | 20 | 21 | 18 | 20 | 79 | Loose strips swing as one piece |
 | Skeleton | 21 | 21 | 18 | 21 | 81 | Shield arm moves stiffly |
 | Couatl | 22 | 21 | 18 | 22 | 83 | Feathers do not fold |
 | Vexirk | 21 | 20 | 17 | 21 | 79 | The robe hides every step |
@@ -232,18 +240,18 @@ covers the shared meshes and uses another scale.
 | Giant Wasp | 19 | 21 | 16 | 19 | 75 | Added rear legs |
 | Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
 | Water Elemental | 20 | 22 | 19 | 21 | 82 | The scene behind is not refracted |
-| Oitu | 20 | 20 | 17 | 20 | 77 | Short steps for such long legs |
-| Demon | 21 | 20 | 17 | 21 | 79 | Tentacles of a pair cross each other |
-| Lord Chaos | 21 | 20 | 15 | 21 | 77 | Cloak stretches in the strike |
+| Oitu | 20 | 20 | 18 | 20 | 78 | Short steps for such long legs |
+| Demon | 21 | 20 | 19 | 21 | 81 | Tentacle tips are dark in the strike |
+| Lord Chaos | 21 | 20 | 17 | 21 | 79 | Cloak stretches in the strike |
 | Red Dragon | 22 | 21 | 18 | 22 | 83 | Tail mostly hidden in front views |
-| Lord Order | 20 | 22 | 15 | 19 | 76 | Not placed in the original dungeon, seen only in tests |
+| Lord Order | 20 | 22 | 16 | 19 | 77 | Not placed in the original dungeon, seen only in tests |
 | Grey Lord | 21 | 20 | 16 | 20 | 77 | Not placed in the original dungeon, seen only in tests |
 | Slime Devil (CSB) | 21 | 20 | 16 | 20 | 77 | Tiny eyes, the foot does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
 | Hellhound (CSB) | 21 | 21 | 18 | 20 | 80 | Only the mane has loose fur |
 | Ant Man (CSB) | 20 | 21 | 17 | 19 | 77 | Club and hand form one stiff piece |
 | Muncher (CSB) | 21 | 21 | 17 | 20 | 79 | Armpits stretch in the strike |
-| Viper Demon (CSB) | 22 | 21 | 17 | 21 | 81 | The coil does not slither |
+| Viper Demon (CSB) | 22 | 21 | 18 | 21 | 82 | The coil does not slither |
 
 The [Black Flame and Materializer](#fire-and-plasma) are not scored. They
 have no body, and still images say little about them.

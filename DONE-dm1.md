@@ -263,7 +263,7 @@ are translucent, the Demon strikes with tentacles, the Rock Pile shows its
 eye and six arms, and the Ruster's tail fan has four blades. The Water
 Elemental is translucent in DM1 and CSB, and waves run over it, the Swamp
 Slime and the Screamer. Poses follow Original: the Rock Pile hides as a heap,
-the Water Elemental rises from a pool, the Wizard Eye has eyelids, and four
+the Water Elemental rises from a pool, the Wizard Eye has eyelids, and seven
 creatures have jaws that open.
 
 ## DM1 Modern speed at 4K and ultrawide

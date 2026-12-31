@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from dm1_creature_poses import attitude, between_two, biped, biped_pose, chain, gait, nowhere, pitch, stance
+from dm1_creature_poses import add_jaw, attitude, between_two, biped, biped_pose, chain, gait, nowhere, pitch, stance
 from dm1_joints import turn
 
 RIGS = {}
@@ -265,6 +265,13 @@ RIGS[2] = dict(
     span=48 / 48 / 1.8,
     frame=48,
 )
+# The chin is fur all the way down, so the jaw is a flap of it below the grin.
+RIGS[2] = add_jaw(
+    RIGS[2], "Head", (0, 1.27, 0.08), (0, 1.12, 0.24),
+    line=[(0.12, 1.29), (0.19, 1.285), (0.30, 1.285)],
+    inside=lambda p: (p[:, 1] > 1.02) & (p[:, 1] > 1.20 + 1.2 * np.maximum(0, np.abs(p[:, 0]) - 0.10)) | (p[:, 1] > 1.02) & (np.abs(p[:, 0]) < 0.13),
+    walk=lambda t: 5 + 5 * wave(8 * t), strike=(4, 30), reach=0.25,
+)
 
 
 # Vexirk: Tripo text-to-model.
@@ -321,7 +328,7 @@ RIGS[23] = dict(
     joints=robed(CHAOS, {**ROBE, "pelvis": 0.16, "spine": 0.15, "chest": 0.16, "head": 0.13, "fore": 0.16}),
     limits=sleeve_limits(([0.3, 0.7, 0.9, 1.1, 1.4], [0.26, 0.21, 0.19, 0.17, 0.18]), 0.45, 1.42),
     relax=16,
-    walk=lambda t: robed_walk(t, lean=2, stride=3, sway=2, arms=4),
+    walk=lambda t: robed_walk(t, lean=4, stride=8, sway=4, arms=9),
     strike=lambda u: robed_pose(
         **between_two(
             dict(chest=(-7, 0, 0), left=(4, 34), right=(4, 34), left_fore=(14, 14), right_fore=(14, 14), head=(-8, 0, 0)),
@@ -354,9 +361,9 @@ RIGS[25] = dict(
     joints=robed(ORDER, ROBE),
     limits=sleeve_limits(([0, 2], [2, 2])),
     relax=8,
-    walk=lambda t: robed_walk(t, lean=1, stride=4, sway=1.5),
+    walk=lambda t: robed_walk(t, lean=1, stride=6, sway=2.5),
     strike=lambda u: robed_pose(
-        **between_two(dict(chest=(-6, 0, 0), head=(-6, 0, 0)), dict(chest=(9, 0, 0), head=(10, 0, 0)))(u)
+        **between_two(dict(chest=(-7, 0, 0), head=(-8, 0, 0)), dict(chest=(17, -8, 0), head=(-4, 4, 0), shift=(0, 0, 0.14)))(u)
     ),
     span=93 / 64 / 1.8,
     frame=64,
@@ -535,8 +542,8 @@ DEMON_READY = stance(
 )
 DEMON_BLOW = stance(
     drop=0.12, shift=(0, 0.16), hips=(12, 0, 0), chest=(20, 0, 0), head=(-24, 0, 6), curl=(0, 0), splay=(-18, 0),
-    left_arm=((0.60, -0.25, 0.80), (-0.10, -0.25, 1.0), (-0.40, -0.55, 0.80)),
-    right_arm=((-0.60, -0.40, 0.70), (0.10, -0.45, 0.90), (0.35, -0.65, 0.70)),
+    left_arm=((0.52, -0.72, 0.46), (0.0, 0.0, 1.0), (-0.05, 0.50, 0.85)),
+    right_arm=((-0.52, -0.76, 0.46), (0.0, -0.12, 1.0), (0.05, 0.38, 0.90)),
     left_foot=(0, 0, 0.42), right_foot=(0, 0, -0.10), toes=(0, 22),
 )
 
@@ -569,9 +576,15 @@ RIGS[22] = dict(
     + [j for i, side in ((1, "L"), (-1, "R")) for j in chain(f"Coil{side}", f"Fingers.{side}", [(i * x, y, z) for x, y, z in DEMON_COIL], 0.09)],
     limits=demon_limits(([0.2, 0.46, 0.8, 1.0, 1.2, 1.4], [0.70, 0.52, 0.52, 0.46, 0.38, 0.32]), 0.95, 0.66, 1.62),
     walk=demon_walk,
-    strike=lambda u: demon_pose(between_two(DEMON_READY, DEMON_BLOW)(u), **between_two(dict(coil=(24, 24), sway=(0, 0)), dict(coil=(-22, -16), sway=(6, 6)))(u)),
+    strike=lambda u: demon_pose(between_two(DEMON_READY, DEMON_BLOW)(u), **between_two(dict(coil=(24, 24), sway=(0, 0)), dict(coil=(26, 20), sway=(-8, -8)))(u)),
     span=87 / 64 / 1.8,
     frame=64,
+)
+RIGS[22] = add_jaw(
+    RIGS[22], "Head", (0, 1.38, 0.35), (0, 1.29, 0.46),
+    line=[(0.34, 1.375), (0.39, 1.365), (0.43, 1.31), (0.52, 1.302)],
+    inside=lambda p: (p[:, 1] > 1.20) & (np.abs(p[:, 0]) < 0.12),
+    walk=lambda t: -9 + 4 * wave(2 * t), strike=(-12, 16), reach=0.2,
 )
 
 

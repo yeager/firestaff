@@ -685,6 +685,16 @@ def ramp(x):
     return x * x * (3 - 2 * x)
 
 
+def screamer(model):
+    """A stout trunk under the cap, as thick as the original's. The source had a thin, twisted one."""
+    p = model.p
+    x, z, y = p[:, 0], p[:, 2] + 0.07, p[:, 1]
+    r = np.hypot(x, z)
+    wide = np.interp(r, [0, 0.27, 0.70, 9], [0, 0.45, 0.72, 9]) / np.maximum(r, 1e-6)
+    wide = 1 + (np.where(r < 0.70, wide, 1) - 1) * ramp((y - 0.10) / 0.35) * ramp((1.30 - y) / 0.2)
+    p[:, 0], p[:, 2] = x * wide, z * wide - 0.07
+
+
 def horse_head(model):
     """DM2: a larger head, held high, with a lighter face. It used to sink between the collars."""
 
@@ -803,7 +813,7 @@ def barbarian(model):
 
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
-    0: scorpion, 1: swamp_slime, 2: giggler, 3: wizard_eye, 4: rat, 5: ruster, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 16: trolin,
+    0: scorpion, 1: swamp_slime, 2: giggler, 3: wizard_eye, 4: rat, 5: ruster, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 16: trolin,
     17: wasp, 20: water, 21: oitu, 22: demon, 25: lord_order, 44: hound, 56: ant_man,
     109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 182: lion_man,
 }

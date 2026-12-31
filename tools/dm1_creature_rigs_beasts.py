@@ -410,11 +410,11 @@ def ruster_strike(u):
             feet=dict(FL=(0, 0.05, 0.02), FR=(0, 0, 0), HL=(0, 0, 0), HR=(0, 0, 0)), tail=[(4, 0)] * 6,
         ),
         dict(
-            rump=(5, 0, 0), chest=(3, 0, 0), neck=(4, 0, 0), head=(-8, 0, 0), shift=(0, 0.02, 0.16),
+            rump=(-7, 0, 0), chest=(-10, 0, 0), neck=(-16, 0, 0), head=(-16, 0, 0), shift=(0, 0.05, 0.16),
             feet=dict(FL=(0, 0, 0.16), FR=(0, 0, 0.12), HL=(0, 0, 0.06), HR=(0, 0, 0.0)), tail=[(18, 0)] * 6,
         ),
     )(u)
-    v = float(between_two(dict(a=-15), dict(a=62))(u)["a"])
+    v = float(between_two(dict(a=-15), dict(a=78))(u)["a"])
     return feelers(s, (v, v), 4)
 
 
@@ -482,7 +482,7 @@ def oitu_walk(t):
 
 
 OITU_READY = dict(body=(-14, 0, 0), head=(-18, 0, 0), beak=-30, claws=(-40, 14), shift=(0, -0.05, -0.14), left=(0, 0.35, 0.15), right=(0, 0, 0))
-OITU_BLOW = dict(body=(20, 0, 0), head=(6, 0, 0), beak=-26, claws=(-30, -12), shift=(0, -0.10, 0.22), left=(0.04, 0, 0.26), right=(0, 0, 0.05))
+OITU_BLOW = dict(body=(-12, 0, 0), head=(-6, 0, 0), beak=14, claws=(-62, 34), shift=(0, 0.10, 0.20), left=(0.06, 0, 0.24), right=(-0.06, 0, 0.18))
 
 
 def oitu_strike(u):
@@ -804,8 +804,8 @@ RIGS[6] = dict(
     ],
     limits=dict(
         Root=lambda p: p[:, 1] < 0.62,
-        Stem=lambda p: (np.hypot(p[:, 0], p[:, 2] + 0.07) < 0.42) & (p[:, 1] < 1.12),
-        Cap=lambda p: p[:, 1] > np.interp(np.hypot(p[:, 0], p[:, 2] + 0.07), [0.2, 0.32], [0.98, 0.70]),
+        Stem=lambda p: (np.hypot(p[:, 0], p[:, 2] + 0.07) < 0.50) & (p[:, 1] < 1.12),
+        Cap=lambda p: p[:, 1] > np.interp(np.hypot(p[:, 0], p[:, 2] + 0.07), [0.36, 0.44], [0.98, 0.70]),
     ),
     relax=6,
     walk=lambda t: screamer_pose(
@@ -815,8 +815,8 @@ RIGS[6] = dict(
     strike=lambda u: screamer_pose(
         0,
         **between_two(
-            dict(stem=(-10, 0, 0), cap=(-20, 0, 0), lift=-0.06),
-            dict(stem=(13, 0, 3), cap=(22, 0, 4), lift=0.08),
+            dict(stem=(-8, 0, 0), cap=(-15, 0, 0), lift=-0.06),
+            dict(stem=(9, 0, 3), cap=(12, 0, 4), lift=0.03),
         )(u),
     ),
     span=0.53,
