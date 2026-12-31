@@ -46,8 +46,9 @@ its square is, and depth only decides what hides what.
   and trees in the GDAT category CREATURES. The recorder keeps the category,
   type, heading and 5x5 cell of each picture, and `dm2_modern_fixtures.inc`
   builds the types that `dm2_modern_fixture_known` lists.
-- Ladders, climbing poles, iron fences, torches, pipes, hatches, levers, the
-  wall fountain and curtains are built on their wall, by WALL_GFX number.
+- Ladders, climbing poles, iron fences, torches, the fireplace, pipes, valves,
+  signposts, hatches, levers, the wall fountain and curtains are built on
+  their wall, by WALL_GFX number.
   `dm2_modern_wall_fixture_known` lists them. Their measures are pixels of the
   picture one square ahead. A window or machine keeps its picture in a frame.
 - Creatures that DM1 or CSB has as well use those models, with a tint where

@@ -6217,8 +6217,8 @@ DM2 Modern draws the dungeon in 3D, see
 - 3D models for the items that DM1 lacks: shields, helmets, the quiver,
   carved staffs, mail, jewelry and gems. Items in flight are pictures.
 - The rarer wall pictures as geometry: the shop machines (WALL_GFX 76, 77,
-  131, 132), the valve pipes (78, 84), signposts, the fireplace, banners and
-  the statues. They are flat pictures.
+  131, 132), banners, the obelisk (117) and the statues. They are flat
+  pictures.
 - The speed of the side views at 21:9 and 32:9 on a real graphics card.
 - The coping and the carved brackets on the battlements (GRAPHICSSET 4).
 - Smooth steps and turns between squares.

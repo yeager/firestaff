@@ -119,10 +119,11 @@ int main(int argc, char **argv)
           memcmp(image, other, sizeof(image)) != 0, "a table stands");
     check(!memcmp(image, other, 80 * W * 4), "the table is below the roof");
     /* Everything built on a wall, on each of the three walls in view. */
-    for (int i = 0; i < 26; ++i) {
+    for (int i = 0; i < 34; ++i) {
         /* The numbers of dm2_modern_wall_fixture_known. */
-        static const int types[26] = { 4, 8, 12, 15, 25, 27, 33, 35, 44, 53, 55, 58, 60, 61,
-                                       62, 64, 67, 71, 74, 75, 80, 86, 87, 99, 100, 122 };
+        static const int types[34] = { 4, 8, 12, 15, 25, 27, 33, 35, 44, 51, 53, 55,
+                                       56, 58, 59, 60, 61, 62, 64, 67, 71, 74, 75, 78,
+                                       80, 84, 86, 87, 89, 90, 99, 100, 122, 127 };
         const int type = types[i];
         for (int wall = 1; wall <= 3; ++wall) {
             scene.fixtures[0] = (DM2_ModernFixture){ type, 0,

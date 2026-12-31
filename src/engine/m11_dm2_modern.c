@@ -501,10 +501,11 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 /* Whether a wall picture is built (1), or gets built parts around it (2). */
 int dm2_modern_wall_fixture_known(int type)
 {
-    static const uint8_t built[] = { 4, 8, 12, 15, 25, 33, 35, 44, 58, 60, 61, 62, 64, 67, 71, 74,
-                                     75, 86, 87, 99, 100, 122 };
+    static const uint8_t built[] = { 4, 8, 12, 15, 25, 33, 35, 44, 56, 58, 59, 60, 61, 62, 64, 67,
+                                     71, 74, 75, 78, 84, 86, 87, 99, 100, 122 };
     for (size_t i = 0; i < sizeof(built); ++i) if (built[i] == type) return 1;
-    return type == 27 || type == 53 || type == 55 || type == 80 ? 2 : 0;
+    return type == 27 || type == 51 || type == 53 || type == 55 || type == 80 || type == 89 ||
+        type == 90 || type == 127 ? 2 : 0;
 }
 
 /* Ladders, fences, pipes and the like stand out from their wall. */
@@ -522,10 +523,12 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     f->x = (float)p->side - (!beside ? 0.0f : p->side > 0 ? 0.5f : -0.5f);
     f->z = (float)p->forward - (beside ? 0.0f : 0.5f);
     f->out = out;
-    if (p->type == 25) {
-        const float away = out + 0.075f;
+    if (p->type == 25 || p->type == 56) {
+        const float away = out + (p->type == 25 ? 0.075f : 0.06f);
+        const int hearth = p->type == 56;
         add_effect(scene, 1, f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0),
-                   f->z - (f->wall == 1 ? away : 0), 0.385f, 0.60f, 0.17f, 1.0f);
+                   f->z - (f->wall == 1 ? away : 0), hearth ? 0.035f : 0.385f,
+                   hearth ? 0.33f : 0.60f, hearth ? 0.34f : 0.17f, 1.0f);
     }
     return known == 1;
 }

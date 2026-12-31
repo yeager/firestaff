@@ -4,7 +4,7 @@
  * the floor is at row 121, and as the distance out from the wall in pixels. */
 
 static const Dm2Paint s_paintSteel = { {1.7f, 1.7f, 1.6f}, 1 };
-static const Dm2Paint s_paintPlate = { {1.05f, 1.02f, 0.88f}, 1 };
+static const Dm2Paint s_paintPlate = { {1.5f, 1.46f, 1.28f}, 1 };
 static const Dm2Paint s_paintGray = { {1.9f, 1.9f, 1.7f}, 0 };
 static const Dm2Paint s_paintRust = { {1.7f, 0.62f, 0.18f}, 0 };
 static const Dm2Paint s_paintBrass = { {1.9f, 1.25f, 0.40f}, 1 };
@@ -247,6 +247,104 @@ static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float f
     }
 }
 
+/* A pole of iron and wood without the heap of earth. */
+static void wall_iron_pole(const DM2_ModernFixture *f)
+{
+    wall_bar(f, 111, 121, 8, 111, 42, 8, 3.2f, 3.0f, 4, &s_paintOak);
+    for (int i = 0; i < 5; ++i) {
+        const float y = 51.0f + 14.0f * (float)i;
+        wall_bar(f, 111, y - 3, 8, 111, y + 3, 8, 4.8f, 4.8f, 3, &s_paintPlate);
+        if (i & 1) continue;
+        wall_bar(f, 90, y, 11, 132, y, 11, 2.7f, 2.7f, 4, &s_paintOak);
+        wall_bar(f, 107, y, 11, 115, y, 11, 3.6f, 3.6f, 3, &s_paintPlate);
+    }
+}
+
+/* The pole and the straps of a signpost. The board keeps its picture. */
+static void wall_signpost(const DM2_ModernFixture *f)
+{
+    static const float bend[][2] = { {144, 121}, {144, 38}, {142, 31}, {137, 27.5f},
+                                     {130, 26.5f}, {76, 26.5f} };
+    for (int i = 0; i + 1 < (int)SDL_arraysize(bend); ++i)
+        wall_bar(f, bend[i][0], bend[i][1], 3, bend[i + 1][0], bend[i + 1][1], 3, 2.2f, 2.2f, 4,
+                 &s_paintOak);
+    for (int i = 0; i < 2; ++i) {
+        const float x = i ? 121.0f : 89.0f;
+        wall_bar(f, x, 24, 3, x, 36, 3, 1.5f, 1.5f, 3, &s_paintSteel);
+        wall_bar(f, x - 2, 26.5f, 3, x + 2, 26.5f, 3, 3.1f, 3.1f, 3, &s_paintSteel);
+    }
+}
+
+/* A dressed stone mantel around burning logs. */
+static void wall_fireplace(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint marble = { {1.15f, 1.18f, 1.15f}, 0 };
+    static const Dm2Paint soot = { {0.05f, 0.045f, 0.04f}, 0 };
+    static const Dm2Paint ember = { {0.75f, 0.20f, 0.05f}, 0 };
+    wall_box(f, 78, 60, 143, 121, 1, &soot);
+    wall_box(f, 61, 57, 80, 121, 17, &marble);
+    wall_box(f, 141, 57, 160, 121, 17, &marble);
+    wall_box(f, 61, 56, 160, 68, 16, &marble);
+    wall_box(f, 57, 46, 164, 57, 22, &marble);
+    wall_box(f, 58, 116, 65, 121, 19, &marble);
+    wall_box(f, 156, 116, 163, 121, 19, &marble);
+    for (int i = 0; i < 4; ++i) {
+        const float lean = i & 1 ? 2.5f : -2.0f, out = i < 2 ? 5.0f + 6.0f * (float)i : 8.0f;
+        const float y = i < 2 ? 115.0f : 108.0f - 6.0f * (float)(i - 2);
+        const float half = i < 2 ? 25.0f : 20.0f - 4.0f * (float)(i - 2);
+        wall_bar(f, 111 - half, y + lean, out, 111 + half, y - lean, out + 2, 3.6f, 3.2f, 4,
+                 i == 1 ? &s_paintBark : &ember);
+    }
+    for (int i = 0; i < 7; ++i) {
+        const float x = 84.0f + 9.0f * (float)i;
+        wall_bar(f, x, 121, 15, x, 108, 15, 0.9f, 0.9f, 3, &s_paintIron);
+    }
+    wall_bar(f, 81, 110, 15, 140, 110, 15, 1.1f, 1.1f, 3, &s_paintIron);
+}
+
+/* A hand wheel in front of a pipe. */
+static void wall_wheel(const DM2_ModernFixture *f, float x, float y)
+{
+    enum { PARTS = 12 };
+    for (int i = 0; i < PARTS; ++i) {
+        const float a = 6.2831853f * (float)i / PARTS, b = 6.2831853f * (float)(i + 1) / PARTS;
+        wall_bar(f, x + 14 * cosf(a), y + 13 * sinf(a), 15, x + 14 * cosf(b), y + 13 * sinf(b),
+                 15, 1.9f, 1.9f, 3, &s_paintPlate);
+        if (i % 3 == 0)
+            wall_bar(f, x, y, 15, x + 14 * cosf(a), y + 13 * sinf(a), 15, 1.6f, 1.4f, 3,
+                     &s_paintPlate);
+    }
+    wall_bar(f, x, y, 4, x, y, 17, 3.0f, 3.0f, 3, &s_paintSteel);
+}
+
+/* The valve below the ceiling: whole with its glass, or broken in two. */
+static void wall_valve(const Dm2Frame *frame, const DM2_ModernFixture *f, int whole)
+{
+    static const Dm2Paint glass = { {0.05f, 0.09f, 0.95f}, 1 };
+    static const float bell[][2] = { {0.045f, 0.80f}, {0.045f, 0.70f}, {0.060f, 0.695f},
+        {0.060f, 0.665f}, {0.080f, 0.63f}, {0.098f, 0.58f}, {0.103f, 0.52f}, {0.090f, 0.51f} };
+    static const float jar[][2] = { {0.080f, 0.51f}, {0.080f, 0.385f} };
+    static const float foot[][2] = { {0.092f, 0.395f}, {0.096f, 0.375f}, {0.075f, 0.35f},
+        {0.050f, 0.34f}, {0.050f, 0.20f}, {0.062f, 0.195f}, {0.062f, 0.165f}, {0.050f, 0.16f},
+        {0.050f, -0.01f} };
+    static const float stump[][2] = { {0.036f, 0.27f}, {0.046f, 0.27f}, {0.046f, 0.05f},
+        {0.060f, 0.045f}, {0.060f, -0.01f} };
+    const float base = -DM2_SCENE_GROUND;
+    float at[3];
+    wall_at(f, 112, 60, 3, at);
+    add_turned(frame, at[0], at[2], base, bell, SDL_arraysize(bell), 24, 3, &s_paintPlate, 0);
+    if (whole) {
+        add_turned(frame, at[0], at[2], base, jar, 2, 24, 3, &glass, 0);
+        for (int i = 0; i < 3; ++i) {
+            const float x = 99.0f + 13.0f * (float)i, out = i == 1 ? 16.5f : 7.0f;
+            wall_bar(f, x, 39, out, x, 60, out, 1.5f, 1.5f, 3, &s_paintPlate);
+        }
+        add_turned(frame, at[0], at[2], base, foot, SDL_arraysize(foot), 24, 3, &s_paintPlate, 0);
+    } else
+        add_turned(frame, at[0], at[2], base, stump, SDL_arraysize(stump), 24, 3, &s_paintPlate, 0);
+    wall_wheel(f, 112, whole ? 76.0f : 101.0f);
+}
+
 static void wall_diamond(const DM2_ModernFixture *f, float x, float y)
 {
     static const float plate[][2] = { {1, 0}, {1, 2.2f}, {0.88f, 3.2f}, {0, 3.2f} };
@@ -322,6 +420,18 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_pipe(f, 32, 73);
         wall_pipe(f, 147, 192);
         wall_frame(f, 73, 21, 147, 106);
+        break;
+    case 51: case 89: case 90: case 127:
+        wall_signpost(f);
+        break;
+    case 56:
+        wall_fireplace(f);
+        break;
+    case 59:
+        wall_iron_pole(f);
+        break;
+    case 78: case 84:
+        wall_valve(frame, f, f->type == 84);
         break;
     case 58:
         wall_climbing_pole(frame, f, 2, 18);
