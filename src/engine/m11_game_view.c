@@ -65397,13 +65397,13 @@ static void m11_dm1_lane_window(const M11_GameViewState *state, int forward, int
     s_m11_dm1_lane_left = 0;
     s_m11_dm1_lane_right = M11_VIEWPORT_W;
     if (!state || !side || !m11_dm1_pc34_layout_active(state)) return;
-    for (int near = 1; near < forward && near < 3; ++near) {
+    for (int ring = 1; ring < forward && ring < 3; ++ring) {
         M11_ViewportCell wall;
-        if (!m11_sample_viewport_cell(state, near, side < 0 ? -1 : 1, &wall) ||
+        if (!m11_sample_viewport_cell(state, ring, side < 0 ? -1 : 1, &wall) ||
             !wall.valid || wall.elementType != DUNGEON_ELEMENT_WALL) continue;
         /* Layout 696: C713/C714 are 60 columns wide. C710/C711 are 78 wide,
          * and their bitmap is solid in the outer 73. */
-        int width = near == 1 ? 60 : 73;
+        int width = ring == 1 ? 60 : 73;
         if (side < 0) s_m11_dm1_lane_left = width;
         else s_m11_dm1_lane_right = M11_VIEWPORT_W - width;
         return;
