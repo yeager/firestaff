@@ -3421,6 +3421,8 @@ int dm1_modern_gl_read_material_region(Dm1ModernGl *backend,Dm1ModernMaterialReg
  g->PixelStorei(GL_PACK_SKIP_PIXELS,0);
  g->ReadBuffer(GL_COLOR_ATTACHMENT1);
  g->ReadPixels(region->x,s->height-region->y-h,w,h,GL_RED_INTEGER,GL_UNSIGNED_SHORT,region->ids);
+ if(region->depth)
+  g->ReadPixels(region->x,s->height-region->y-h,w,h,GL_DEPTH_COMPONENT,GL_FLOAT,region->depth);
  g->BindFramebuffer(GL_READ_FRAMEBUFFER,0);
  if(g->GetError()!=GL_NO_ERROR)return 0;
  for(int y=0;y<h/2;y++){
@@ -3428,6 +3430,14 @@ int dm1_modern_gl_read_material_region(Dm1ModernGl *backend,Dm1ModernMaterialReg
   for(int x=0;x<w;x++){
    uint16_t tmp=a[x];a[x]=b[x];b[x]=tmp;
   }
+ }
+ if(region->depth){
+  for(int y=0;y<h/2;y++){
+   float *a=region->depth+(size_t)y*w,*b=region->depth+(size_t)(h-1-y)*w;
+   for(int x=0;x<w;x++){float tmp=a[x];a[x]=b[x];b[x]=tmp;}
+  }
+  /* The same planes as in readback_frame. */
+  for(size_t i=0;i<(size_t)w*h;i++)region->depth[i]=3.2f/(64.0f-region->depth[i]*63.95f);
  }
  region->valid=1;
  return 1;

@@ -191,6 +191,43 @@ int main(void)
             ++failed;
         }
     }
+    /* An explosion on the square of an Oitu (1) and one behind it (2). Without
+     * the explosion, Modern gets back the view that it covered. */
+    for (int away = 1; away <= 2; ++away) {
+        static M11_Dm1ModernEffects effects;
+        static uint8_t before[320 * 200], clean[320 * 200];
+        struct ExplosionInstance_Compat *effect = &view.world.explosions.entries[0];
+        int wrong = 0, shown = 0, behind = 0, count;
+        view.world.party.mapIndex = view.world.newPartyMapIndex =
+            view.world.partyMapIndex = 11;
+        view.world.party.mapX = 22;
+        view.world.party.mapY = 11;
+        view.world.party.direction = 2;
+        view.presentationMode = M12_PRESENTATION_V22_MODERN;
+        memset(&view.world.explosions, 0, sizeof(view.world.explosions));
+        M11_GameView_Draw(&view, before, 320, 200);
+        view.world.explosions.count = 1;
+        effect->reserved0 = effect->centered = effect->maxFrames = 1;
+        effect->mapIndex = 11;
+        effect->mapX = 22;
+        effect->mapY = 11 + away;
+        effect->cell = 255;
+        effect->attack = 200;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        count = M11_GameView_LiftDm1ModernEffects(&view, frame, clean, 1, &effects);
+        for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
+            wrong += clean[(y + 33) * 320 + x] != before[(y + 33) * 320 + x];
+            shown += effects.owners[y * 224 + x] != 0;
+            behind += effects.behind[y * 224 + x] != 0;
+        }
+        M11_GameView_ReturnDm1ModernEffects(&effects);
+        if (count != 1 || wrong || !shown || (behind != 0) != (away == 2) ||
+            M11_GameView_GetDm1CreatureEffectsBehind(0) != away - 1) {
+            printf("FAIL: explosion at %d: %d effects, %d wrong, %d shown, %d behind\n",
+                   away, count, wrong, shown, behind);
+            ++failed;
+        }
+    }
     M11_GameView_Shutdown(&view);
     printf("%zu side creature views, %d failed\n",
            sizeof(cases) / sizeof(cases[0]), failed);

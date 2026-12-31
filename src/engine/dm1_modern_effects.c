@@ -78,6 +78,20 @@ static float sample(const float *page,float x,float y)
     return a+(b-a)*fy;
 }
 
+int dm1_modern_effect_hidden(const Dm1ModernEffectCover *cover,int number,float x,float y)
+{
+    int hidden=0;
+    if(!cover || !cover->order || number<1)return 0;
+    x=x*cover->scale-cover->x;
+    y=y*cover->scale-cover->y;
+    if(x<0.5f || y<0.5f || x>=cover->width-0.5f || y>=cover->height-0.5f)return 0;
+    /* Four samples around the place soften the outline. */
+    for(int i=0;i<4;i++)
+        hidden+=cover->order[(size_t)(y+(i&2?0.49f:-0.49f))*cover->width+
+                             (size_t)(x+(i&1?0.49f:-0.49f))]>=number;
+    return hidden;
+}
+
 /* Add the light of the effects to the scene around them. */
 static void draw_light(uint8_t *canvas,int stride,int scale,int above,int below,
     float light[3][GLOW_W*GLOW_H])
@@ -336,10 +350,12 @@ static float cage_light(float u,float v,const float eye[2],float back,
 
 /* One effect as a glowing or thick volume in the place of its bitmap. The
  * pixels that the original shows of the bitmap also bound the volume, so a
- * nearer wall, door or creature keeps hiding its part. */
+ * nearer wall, door or creature keeps hiding its part. Cover does that for a
+ * creature with a 3D model, whose outline differs from its bitmap. */
 static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owners,
     int number,int kind,const Extent *e,
-    float middle,int above,int below,float seconds,const Dm1ModernCage *cage)
+    float middle,int above,int below,float seconds,const Dm1ModernCage *cage,
+    const Dm1ModernEffectCover *cover)
 {
     static float shown[CELLS];
     static uint8_t encode[1025];
@@ -440,13 +456,19 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
         uint8_t *out=canvas+(ptrdiff_t)y*stride+(size_t)left*scale*4u;
         const int32_t step=65536*fine/scale;
         int32_t u=step/2+32768;
+        const float coverY=(y+0.5f)/scale;
+        const int covered=cover && coverY*cover->scale>=cover->y &&
+            coverY*cover->scale<cover->y+cover->height;
         for(int x=0;x<(right-left)*scale;x++,out+=4,u+=step){
             const int32_t *a=line[u>>16],fx=(u>>8)&255;
             if(!(a[0]|a[1]|a[2]|a[3]|a[4]|a[5]|a[6]|a[7]))continue;
-            const int32_t keep=65536-(a[3]*(256-fx)+a[7]*fx);
+            const int32_t open=covered?4-dm1_modern_effect_hidden(cover,number,
+                left+(x+0.5f)/scale,coverY):4;
+            if(!open)continue;
+            const int32_t keep=65536-(a[3]*(256-fx)+a[7]*fx)/4*open;
             for(int c=0;c<3;c++){
                 /* Light screens over what still shows of the scene. */
-                const int32_t add=a[c]*(256-fx)+a[c+4]*fx;
+                const int32_t add=(a[c]*(256-fx)+a[c+4]*fx)/4*open;
                 const int32_t behind=(out[c]*keep+32768)>>16;
                 out[c]=(uint8_t)(behind+(((255-behind)*add+32768)>>16));
             }
@@ -457,7 +479,7 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
 void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *owners,const uint8_t *kinds,int count,
     const uint8_t (*colors)[3],float middle,int above,int below,float seconds,
-    const Dm1ModernCage *cages)
+    const Dm1ModernCage *cages,const Dm1ModernEffectCover *cover)
 {
     static float light[3][GLOW_W*GLOW_H];
     Extent extents[DM1_MODERN_EFFECT_MAX+1];
@@ -515,5 +537,5 @@ void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
         kinds[n]!=DM1_EFFECT_SPARKS && kinds[n]!=DM1_EFFECT_THING &&
         (kinds[n]!=DM1_EFFECT_CAGE || cages))
         draw_volume(canvas,stride,scale,owners,n,kinds[n],&extents[n],middle,
-            above,below,seconds,kinds[n]==DM1_EFFECT_CAGE?&cages[n]:NULL);
+            above,below,seconds,kinds[n]==DM1_EFFECT_CAGE?&cages[n]:NULL,cover);
 }

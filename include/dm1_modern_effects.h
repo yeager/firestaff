@@ -22,6 +22,14 @@ enum { DM1_MODERN_EFFECT_MAX=48 };
  * can reach outside the page. */
 typedef struct { float left,top,width,height; } Dm1ModernCage;
 
+/* The pixels of 3D models, for effects behind them. Order holds the number of
+ * the last effect that lies behind the model at each pixel, or 0. X, y, width
+ * and height give its part of the view, in pixels of the scale. */
+typedef struct {
+    const uint8_t *order;
+    int scale,x,y,width,height;
+} Dm1ModernEffectCover;
+
 /* Draw fire, light and smoke where the original drew the bitmaps of spells
  * and explosions (ReDMCSB DUNVIEW.C F0115). The canvas holds the finished
  * scene of the 224 x 136 view, scaled up, with 4 bytes per pixel. Owners
@@ -30,10 +38,15 @@ typedef struct { float left,top,width,height; } Dm1ModernCage;
  * light of an effect also falls on the scene around it. Middle is the
  * column where the party looks, which can lie outside a page beside the view.
  * Above and below are the source rows that the canvas has outside the page.
- * Cages is indexed like kinds and only needed for DM1_EFFECT_CAGE. */
+ * Cages is indexed like kinds and only needed for DM1_EFFECT_CAGE. Cover can
+ * be NULL. */
 void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *owners,const uint8_t *kinds,int count,
     const uint8_t (*colors)[3],float middle,int above,int below,float seconds,
-    const Dm1ModernCage *cages);
+    const Dm1ModernCage *cages,const Dm1ModernEffectCover *cover);
+
+/* How much of effect number the models hide at a place in source pixels of the
+ * view, from 0 to 4. */
+int dm1_modern_effect_hidden(const Dm1ModernEffectCover *cover,int number,float x,float y);
 
 #endif

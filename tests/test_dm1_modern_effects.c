@@ -19,7 +19,7 @@ static double draw(int scale,int kind,float seconds)
     memset(canvas,40,sizeof(canvas));
     timespec_get(&a,TIME_UTC);
     dm1_modern_effects_draw(canvas,WIDTH*scale*4,scale,owners,kinds,1,
-                            (const uint8_t (*)[3])colors,112.0f,0,0,seconds,cages);
+                            (const uint8_t (*)[3])colors,112.0f,0,0,seconds,cages,NULL);
     timespec_get(&b,TIME_UTC);
     return (double)(b.tv_sec-a.tv_sec)*1e3+(double)(b.tv_nsec-a.tv_nsec)*1e-6;
 }
@@ -67,6 +67,28 @@ int main(int argc,char **argv)
     /* An effect at the corner stays inside the canvas at every scale. */
     disc(0,0,30);
     for(int scale=1;scale<=TOP;scale++)draw(scale,DM1_EFFECT_FIRE,2.0f);
+    /* A model hides the effects behind it at its own outline, not those that
+     * the game drew after it. */
+    {
+        static uint8_t order[40*40*4];
+        const uint8_t kinds[3]={0,DM1_EFFECT_SMOKE,DM1_EFFECT_MAGIC};
+        const Dm1ModernEffectCover cover={order,2,160,80,80,80};
+        int inside[2]={0},outside=0;
+        memset(owners,0,sizeof(owners));
+        for(int y=30;y<90;y++)for(int x=70;x<150;x++)owners[y*WIDTH+x]=1;
+        memset(order,1,sizeof(order));
+        for(int pass=0;pass<2;pass++){
+            if(pass)for(int i=0;i<WIDTH*HEIGHT;i++)owners[i]*=2;
+            memset(canvas,40,sizeof(canvas));
+            dm1_modern_effects_draw(canvas,WIDTH*4*4,4,owners,kinds,2,
+                                    (const uint8_t (*)[3])colors,112.0f,0,0,1.0f,NULL,&cover);
+            for(int y=45;y<75;y++)for(int x=85;x<115;x++)inside[pass]+=at(4,x,y)[1]!=40;
+            if(!pass)for(int y=45;y<75;y++)for(int x=122;x<135;x++)outside+=at(4,x,y)[1]!=40;
+        }
+        if(inside[0] || !inside[1] || !outside){
+            fprintf(stderr,"cover: %d %d %d\n",inside[0],inside[1],outside);bad=1;
+        }
+    }
     /* An explosion around the eye also fills the rows above and below a page
      * beside the view, and only those that the caller names. */
     {
@@ -75,7 +97,7 @@ int main(int argc,char **argv)
         memset(owners,1,sizeof(owners));
         memset(canvas,40,sizeof(canvas));
         dm1_modern_effects_draw(canvas+20*WIDTH*4,WIDTH*4,1,owners,kinds,1,
-                                (const uint8_t (*)[3])colors,-150.0f,16,12,1.0f,NULL);
+                                (const uint8_t (*)[3])colors,-150.0f,16,12,1.0f,NULL,NULL);
         for(int y=0;y<HEIGHT+40;y++)for(int i=0;i<WIDTH*4;i++)
             changed[y<4?0:y<20?1:y<HEIGHT+20?2:y<HEIGHT+32?1:3]+=canvas[y*WIDTH*4+i]!=40;
         if(changed[0] || !changed[1] || !changed[2] || changed[3]){

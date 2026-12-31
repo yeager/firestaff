@@ -14573,3 +14573,16 @@ Modern draws a lattice in the near and the far face of the square instead
 `m11_dm1_side_creatures_real` checks the opening at D0, D1 and D2 on the
 original files, and `dm1_modern_effects` the lattice. The picture was not
 compared with an emulator capture of the original.
+
+## Creature models hide the effects behind them
+
+DM1 Modern cut spells, explosions and the Fluxcage along the original bitmap of
+a nearer creature. Holes showed around its legs and light over its body. The
+pixels of the 3D model decide now (`progressive_cover_request`), in the order of
+F0115. Two creatures with a spell between them are told apart by distance.
+
+An explosion on the square of a creature also left red or gray flecks around the
+model. Explosions are drawn on an empty page first, so the record of the view
+below them was empty, and a check from the Fluxcage work took a cleared creature
+record for a new writer. `dm1_modern_effects` and `m11_dm1_side_creatures_real`
+check both.

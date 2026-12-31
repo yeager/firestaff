@@ -2258,6 +2258,7 @@ static struct {
     struct {
         M11_Dm1CreatureHostPresentationReceipt receipt;
         unsigned int offset, width, height;
+        int effectsBehind;
     } draws[M11_DM1_CREATURE_DRAW_MAX];
     unsigned char indexed[M11_DM1_CREATURE_DRAW_ARENA_BYTES];
     unsigned char finalIndexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
@@ -65661,6 +65662,9 @@ static struct {
     uint8_t underColor[M11_VIEWPORT_W*M11_VIEWPORT_H];
     uint8_t things[3][M11_VIEWPORT_W*M11_VIEWPORT_H]; /* Records after it. */
     Dm1ModernCage cages[DM1_MODERN_EFFECT_MAX+1];
+    /* The view below an empty page (255) that gets the explosions first. */
+    const unsigned char *below;
+    int belowStride;
 } s_m11_dm1_modern_effects;
 
 /* The records of the view that a later writer clears. */
@@ -65701,6 +65705,11 @@ static int m11_dm1_modern_effect_begin(const M11_GameViewState *state,
                page+y*stride,M11_VIEWPORT_W);
     memcpy(s_m11_dm1_modern_effects.color,s_m11_dm1_modern_effects.before,
            sizeof(s_m11_dm1_modern_effects.color));
+    if(s_m11_dm1_modern_effects.below)
+        for(int at=0;at<M11_VIEWPORT_W*M11_VIEWPORT_H;at++)
+            if(s_m11_dm1_modern_effects.color[at]==255u)
+                s_m11_dm1_modern_effects.color[at]=s_m11_dm1_modern_effects.below[
+                    at/M11_VIEWPORT_W*s_m11_dm1_modern_effects.belowStride+at%M11_VIEWPORT_W];
     for(int i=0;i<M11_DM1_EFFECT_PAGES;i++)
         memcpy(s_m11_dm1_modern_effects.saved[i],m11_dm1_modern_effect_record(i),
                sizeof(s_m11_dm1_modern_effects.saved[i]));
@@ -80223,6 +80232,8 @@ static void m11_dm1_record_creature_draw(const M11_GameViewState* state)
         s_m11_dm1_creature_host_presentation_receipt;
     s_m11_dm1_creature_draws.draws[ordinal].offset =
         s_m11_dm1_creature_draws.used;
+    s_m11_dm1_creature_draws.draws[ordinal].effectsBehind =
+        s_m11_dm1_modern_effects.owner == state ? s_m11_dm1_modern_effects.count : 0;
     s_m11_dm1_creature_draws.draws[ordinal].width = width;
     s_m11_dm1_creature_draws.draws[ordinal].height = height;
     memcpy(s_m11_dm1_creature_draws.indexed + s_m11_dm1_creature_draws.used,
@@ -80284,6 +80295,16 @@ static void m11_dm1_forget_covered_creatures(const M11_GameViewState* state)
         if (s_m11_dm1_progressive_creature_pixels[at] <= count)
             s_m11_dm1_progressive_creature_pixels[at] =
                 next[s_m11_dm1_progressive_creature_pixels[at]];
+        /* The records that a spell or an explosion keeps count them too. */
+        if (s_m11_dm1_modern_effects.owner == state &&
+            s_m11_dm1_modern_effects.owners[at]) {
+            if (s_m11_dm1_modern_effects.under[7][at] <= count)
+                s_m11_dm1_modern_effects.under[7][at] =
+                    next[s_m11_dm1_modern_effects.under[7][at]];
+            if (s_m11_dm1_modern_effects.things[1][at] <= count)
+                s_m11_dm1_modern_effects.things[1][at] =
+                    next[s_m11_dm1_modern_effects.things[1][at]];
+        }
         if (!order || order > count) continue;
         for (unsigned i = 1; i <= order; ++i) before += next[i] != 0;
         s_m11_dm1_modern_static_ownership.wall[at] =
@@ -82438,6 +82459,9 @@ static int m11_draw_dm1_f0115_explosions_for_square(
         s_m11_dm1_modern_static_ownership.owner == state;
     if (trackWriters) {
         memset(viewport, 0xff, sizeof(viewport));
+        s_m11_dm1_modern_effects.below =
+            framebuffer + M11_VIEWPORT_Y * framebufferWidth + M11_VIEWPORT_X;
+        s_m11_dm1_modern_effects.belowStride = framebufferWidth;
     } else for (int y = 0; y < M11_VIEWPORT_H; ++y) {
         memcpy(viewport + y * M11_VIEWPORT_W,
                framebuffer + (M11_VIEWPORT_Y + y) * framebufferWidth +
@@ -82473,6 +82497,7 @@ static int m11_draw_dm1_f0115_explosions_for_square(
             M11_VIEWPORT_W, M11_VIEWPORT_H, &material,
             spec->view_depth, 0);
     }
+    s_m11_dm1_modern_effects.below = NULL;
     if (rendered > 0) {
         for (int y = 0; y < M11_VIEWPORT_H; ++y) {
             if (trackWriters) {
@@ -115021,14 +115046,27 @@ int M11_GameView_LiftDm1ModernEffects(const M11_GameViewState *state,
         const int pixel=(at/M11_VIEWPORT_W+M11_VIEWPORT_Y)*320+at%M11_VIEWPORT_W;
         /* The presented page may add a palette bank to the 16 colors. */
         const uint8_t bank=(uint8_t)(frame[pixel]^s_m11_dm1_modern_effects.colors[at]);
-        out->owners[at]=0;
+        out->owners[at]=out->behind[at]=0;
         out->colors[at]=frame[pixel];
         const uint8_t number=s_m11_dm1_modern_effects.owners[at];
+        const uint8_t creature=s_m11_dm1_progressive_creature_pixels[at];
+        if(number && things && creature && creature!=s_m11_dm1_modern_effects.things[1][at] &&
+           s_m11_dm1_modern_effects.things[0][at]==m11_dm1_modern_effect_record(2)[at] &&
+           s_m11_dm1_modern_effects.things[2][at]==m11_dm1_modern_effect_record(8)[at]){
+            out->behind[at]=number;
+            out->colors[at]=(uint8_t)((frame[pixel]&0xf0u)|(s_m11_dm1_modern_effects.colors[at]&15u));
+            lifted=1;
+            continue;
+        }
         if(!number || (bank&15u) ||
            (!things && s_m11_dm1_modern_effects.kinds[number]==DM1_EFFECT_THING))continue;
         int covered=0;
-        for(int i=0;i<3;i++)covered|=s_m11_dm1_modern_effects.things[i][at]!=
-            m11_dm1_modern_effect_record(s_m11_dm1_modern_effect_things[i])[at];
+        /* A later pass clears the record of a creature below an explosion.
+         * That is no new writer. */
+        for(int i=0;i<3;i++){
+            const uint8_t now=m11_dm1_modern_effect_record(s_m11_dm1_modern_effect_things[i])[at];
+            covered|=now && now!=s_m11_dm1_modern_effects.things[i][at];
+        }
         if(covered)continue;
         out->owners[at]=number;
         lifted=1;
@@ -115503,6 +115541,12 @@ void M11_GameView_GetDm1CreatureHostPresentationReceipt(
 unsigned int M11_GameView_GetDm1CreatureDrawCount(void)
 {
     return s_m11_dm1_creature_draws.count;
+}
+
+int M11_GameView_GetDm1CreatureEffectsBehind(unsigned int ordinal)
+{
+    return ordinal<s_m11_dm1_creature_draws.count?
+        s_m11_dm1_creature_draws.draws[ordinal].effectsBehind:0;
 }
 
 int M11_GameView_GetDm1CreatureDrawOverflow(void)

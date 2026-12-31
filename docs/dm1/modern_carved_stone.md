@@ -187,6 +187,11 @@ whole opening of F0113. `Dm1ModernCage` names the near face of its square, from
 which the lattices of the near and the far face follow. A creature drawn over
 an effect keeps the bare surface below the effect as its background.
 
+The 3D model of a creature hides the effects behind it. `Dm1ModernMaterialRegion`
+returns the materials and distances of its pixels, and `Dm1ModernEffectCover`
+turns them into the number of the last effect that F0115 drew before that
+creature. Without these pixels its original bitmap sets the outline.
+
 ## Wall text and floor marks
 
 ReDMCSB `DUNVIEW.C` F0107 writes text on the wall ahead, and F0108 writes

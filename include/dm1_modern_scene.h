@@ -514,6 +514,7 @@ typedef struct Dm1ModernMaterialRegion {
     uint16_t *ids;
     size_t capacity; /* Number of uint16_t samples. */
     int valid;
+    float *depth;    /* Optional distances, as many as ids. */
 } Dm1ModernMaterialRegion;
 
 /* Optional second presentation attachment. The renderer owns the pixels.

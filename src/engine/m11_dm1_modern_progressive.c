@@ -1758,7 +1758,7 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
         uint8_t *page=copy+((size_t)VIEW_Y*scale*LATERAL_W*scale+left*scale)*4u;
         dm1_modern_effects_draw(page,stride,scale,effects.owners,effects.kinds,effects.count,
             (const uint8_t (*)[3])colors,LATERAL_VIEW_CENTER-(float)left,
-            VIEW_Y,LATERAL_H-VIEW_Y-SOURCE_H,seconds,effects.cages);
+            VIEW_Y,LATERAL_H-VIEW_Y-SOURCE_H,seconds,effects.cages,NULL);
         if(soft)(void)dm1_modern_soft_pixels_draw(page,stride,scale,kinds,
             (const uint8_t (*)[3])softColors);
     }
@@ -4248,6 +4248,102 @@ fail:
 /* Spells, explosions and thrown things lifted from the frame drawn now. */
 static M11_Dm1ModernEffects s_effects;
 
+/* The creature models that stand in front of effects, and where they are. */
+typedef struct {
+    struct { float depth; uint8_t behind; } model[M11_DM1_CREATURE_DRAW_MAX];
+    int count,hides;
+    Dm1ModernMaterialRegion region;
+} ProgressiveEffectCover;
+
+/* Ask for the pixels of the models. Returns 0 if no effect is behind one or
+ * if a model has no known draw. */
+static int progressive_cover_request(ProgressiveEffectCover *cover,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,const uint8_t *bound,const ProgressiveFloorSensor *floorSensor,
+    int general,int creatures,int scale)
+{
+    static uint16_t *ids;
+    static float *depths;
+    static size_t capacity;
+    const float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    const float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    float left=SOURCE_W,right=0.0f,top=SOURCE_H,bottom=0.0f;
+    unsigned next=0;
+    memset(cover,0,sizeof(*cover));
+    if(creatures<1 || creatures>(int)M11_DM1_CREATURE_DRAW_MAX || creatures>scene->primitiveCount)return 0;
+    for(int i=0;i<creatures;i++){
+        const Dm1ModernPrimitive *p=&scene->primitives[i];
+        const float dx=p->x-camera->x,dz=p->z-camera->z,depth=dx*fx+dz*fz;
+        /* Both binders add the models in draw order. */
+        while(next<M11_DM1_CREATURE_DRAW_MAX && !bound[next])next++;
+        const unsigned ordinal=general?floorSensor->drawOf[i]:next++;
+        if(p->kind!=DM1_MODERN_CREATURE || p->materialId!=6 || depth<0.1f ||
+           ordinal>=M11_DM1_CREATURE_DRAW_MAX)return 0;
+        cover->model[i].depth=depth;
+        cover->model[i].behind=(uint8_t)M11_GameView_GetDm1CreatureEffectsBehind(ordinal);
+        cover->count=i+1;
+        if(!cover->model[i].behind)continue;
+        cover->hides=1;
+        /* A pose may reach outside the picture of the original. */
+        const float unit=focal/depth,x=0.5f*SOURCE_W+(dz*fx-dx*fz)*unit;
+        const float y=0.5f*SOURCE_H-p->y*unit;
+        const float wide=0.8f*p->width*unit+4.0f,high=0.8f*p->height*unit+4.0f;
+        left=fminf(left,x-wide);right=fmaxf(right,x+wide);
+        top=fminf(top,y-high);bottom=fmaxf(bottom,y+high);
+    }
+    if(!cover->hides)return 0;
+    const int x0=left>0.0f?(int)left:0,y0=top>0.0f?(int)top:0;
+    const int x1=right<SOURCE_W?(int)ceilf(right):SOURCE_W;
+    const int y1=bottom<SOURCE_H?(int)ceilf(bottom):SOURCE_H;
+    if(x1<=x0 || y1<=y0)return 0;
+    const size_t need=(size_t)(x1-x0)*(y1-y0)*scale*scale;
+    if(need>capacity){
+        uint16_t *nextIds=(uint16_t *)realloc(ids,need*sizeof(*ids));
+        if(nextIds)ids=nextIds;
+        float *nextDepths=(float *)realloc(depths,need*sizeof(*depths));
+        if(nextDepths)depths=nextDepths;
+        if(!nextIds || !nextDepths)return 0;
+        capacity=need;
+    }
+    cover->region=(Dm1ModernMaterialRegion){x0*scale,y0*scale,(x1-x0)*scale,(y1-y0)*scale,
+                                            ids,capacity,0,depths};
+    return 1;
+}
+
+/* Turn the pixels into the order of the effects. Two creatures with a spell
+ * between them are told apart by their distance. The numbers take the place
+ * of the material pixels. */
+static const Dm1ModernEffectCover *progressive_cover_ready(ProgressiveEffectCover *cover,int scale)
+{
+    static Dm1ModernEffectCover ready;
+    const Dm1ModernMaterialRegion *r=&cover->region;
+    if(!cover->hides || !r->valid)return NULL;
+    uint8_t *order=(uint8_t *)r->ids;
+    const size_t pixels=(size_t)r->width*r->height;
+    for(size_t i=0;i<pixels;i++){
+        uint8_t behind=0;
+        if(r->ids[i]==6u){
+            float nearest=1e9f;
+            for(int j=0;j<cover->count;j++){
+                const float away=fabsf(r->depth[i]-cover->model[j].depth);
+                if(away<nearest){nearest=away;behind=cover->model[j].behind;}
+            }
+        }
+        order[i]=behind;
+    }
+    ready=(Dm1ModernEffectCover){order,scale,r->x,r->y,r->width,r->height};
+    return &ready;
+}
+
+/* Whether the models hide most of a source pixel of an effect. */
+static int progressive_cover_hides(const Dm1ModernEffectCover *cover,unsigned number,int at)
+{
+    int hidden=0;
+    if(!cover)return 0;
+    for(int i=0;i<4;i++)hidden+=dm1_modern_effect_hidden(cover,(int)number,
+        at%SOURCE_W+(i&1?0.75f:0.25f),at/SOURCE_W+(i&2?0.75f:0.25f));
+    return hidden>8;
+}
+
 /* Thrown things use the model of the same graphic on the floor. ReDMCSB
  * DUNVIEW.C F0115:5896-5900 draws them with the object raster, G2030 scale
  * and G2031 palette, at the C2900 anchor and without a pile shift. */
@@ -5837,12 +5933,13 @@ static int progressive_compose(const M11_GameViewState *view,
      * Let the mesh pass through the surviving G358 holes in the old
      * silhouette. The final depth test below preserves all visible EPX. */
     Dm1ModernMaterialRegion patch={0};
+    ProgressiveEffectCover cover={0};
     if(floorSensor.mummyWall && creatures==1 && scene.primitiveCount==1 &&
        scene.primitives[0].sourceCreatureMesh && scene.primitives[0].sourceVisibility.rgba8){
         uint8_t *mask=(uint8_t *)scene.primitives[0].sourceVisibility.rgba8;
         static uint16_t samples[G358_WIDTH*G358_HEIGHT*12*12];
         patch=(Dm1ModernMaterialRegion){floorSensor.wallX*sceneScale,floorSensor.wallY*sceneScale,
-            G358_WIDTH*sceneScale,G358_HEIGHT*sceneScale,samples,sizeof(samples)/sizeof(*samples),0};
+            G358_WIDTH*sceneScale,G358_HEIGHT*sceneScale,samples,sizeof(samples)/sizeof(*samples),0,NULL};
         for(int y=0;y<G358_HEIGHT;y++)for(int x=0;x<G358_WIDTH;x++)
             if(floorSensor.wallPixels[y*G358_WIDTH+x])
                 mask[((floorSensor.wallY+y)*SOURCE_W+floorSensor.wallX+x)*4+3]=255;
@@ -6015,6 +6112,9 @@ static int progressive_compose(const M11_GameViewState *view,
         int rendered=0;
         if(dm1_modern_backend_can_render_present_only()){
             if(patch.ids)fx.materialRegion=&patch;
+            else if(live && s_effects.count && progressive_cover_request(&cover,&scene,&camera,
+                        creatureBound,&floorSensor,general,creatures,sceneScale))
+                fx.materialRegion=&cover.region;
             rendered=dm1_modern_backend_render_present_only(&scene,&camera,materialRevision,
                 SOURCE_W*sceneScale,SOURCE_H*sceneScale);
         }else if(dm1_modern_backend_can_render_materials()){
@@ -6310,14 +6410,24 @@ static int progressive_compose(const M11_GameViewState *view,
     if(soft)(void)dm1_modern_soft_pixels_draw(rgba+(size_t)VIEW_Y*SCALE*OUT_W*4u,
         OUT_W*4,SCALE,softKinds,(const uint8_t (*)[3])softColors);
     if(s_effects.count && live){
-        static uint8_t effectColors[SOURCE_W*SOURCE_H][3];
+        static uint8_t effectColors[SOURCE_W*SOURCE_H][3],effectOwners[SOURCE_W*SOURCE_H];
         uint8_t *view0=rgba+(size_t)VIEW_Y*SCALE*OUT_W*4u;
         int sparks=0;
+        const Dm1ModernEffectCover *models=progressive_cover_ready(&cover,sceneScale);
+        /* An effect goes on behind the bitmap of a creature. Its model then
+         * hides what it really covers. */
+        if(models)for(int i=0;i<SOURCE_W*SOURCE_H;i++)
+            if(s_effects.behind[i] && creatureWriters[i] && creatureBound[creatureWriters[i]-1u])
+                effectOwners[i]=s_effects.behind[i];
+            else effectOwners[i]=s_effects.owners[i];
+        else memcpy(effectOwners,s_effects.owners,sizeof(effectOwners));
         memset(softKinds,DM1_SOFT_NONE,sizeof(softKinds));
         for(int i=0;i<SOURCE_W*SOURCE_H;i++){
-            const unsigned number=s_effects.owners[i],kind=s_effects.kinds[number];
+            const unsigned number=effectOwners[i],kind=s_effects.kinds[number];
             if(!number)continue;
             memcpy(effectColors[i],nativePalette+s_effects.colors[i],3u);
+            if((kind==DM1_EFFECT_THING || kind==DM1_EFFECT_SPARKS) &&
+               progressive_cover_hides(models,number,i))continue;
             if(kind==DM1_EFFECT_THING){
                 softKinds[i]=s_effects.draws[number]==255u?DM1_SOFT_NONE:DM1_SOFT_SHAPE;
                 memcpy(softColors[i],effectColors[i],3u);
@@ -6333,9 +6443,9 @@ static int progressive_compose(const M11_GameViewState *view,
             sparks=1;
         }
         dm1_modern_effects_draw(view0,OUT_W*4,SCALE,
-            s_effects.owners,s_effects.kinds,s_effects.count,
+            effectOwners,s_effects.kinds,s_effects.count,
             (const uint8_t (*)[3])effectColors,LATERAL_VIEW_CENTER-(float)LATERAL_CENTER_X,0,0,(float)fmod(SDL_GetTicks()*0.001,600.0),
-            s_effects.cages);
+            s_effects.cages,models);
         if(sparks)(void)dm1_modern_soft_pixels_draw(view0,OUT_W*4,SCALE,softKinds,
             (const uint8_t (*)[3])softColors);
     }
