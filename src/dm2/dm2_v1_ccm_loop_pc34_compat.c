@@ -393,7 +393,8 @@ int dm2_v1_ccm_message_loop(
                 } else if (b1a == 7) {
                     dir = (int)((uint16_t)facing) + 1;
                 }
-                if (dir >= 0) {
+                /* c_ai.cpp:5472 masks first: north minus one is west. */
+                if (b1a <= 7) {
                     dir &= 3;
                     slot[0x1d] = (uint8_t)dir;
                     receipt->dir_written = dir;

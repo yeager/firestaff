@@ -3029,7 +3029,8 @@ static int mind_goal_stands(DM2_Mind *m)
     m->goals[0].reach = 0;
     m->map = gmap;
     if (mind_inside(m, gx, gy) &&
-        mind_find_way(m, gx, gy, 0, 1, m->goals, path) == 0 &&
+        /* DM2_1c9a_38a8 (c_1c9a.cpp:9808) asks with mode 2: no step counts. */
+        mind_find_way(m, gx, gy, 2, 1, m->goals, path) == 0 &&
         m->goals[0].steps == 0) {
         left = memory->left;
         if (left == 0) {
@@ -3701,8 +3702,9 @@ static int mind_do_step(DM2_Mind *m, int code)
                               0xff, 0);
             if (row->more == 0u) break;
         }
+        /* c_ai.cpp:1596 asks with mode 3: only walls are in the way. */
         return m->goal_count > 0 &&
-                mind_find_way(m, m->x, m->y, 0, m->goal_count, m->goals,
+                mind_find_way(m, m->x, m->y, 3, m->goal_count, m->goals,
                               path) >= 0 ? DM2_MIND_YES : DM2_MIND_NO;
     }
     case 85: { /* face the party */

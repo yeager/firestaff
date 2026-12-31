@@ -442,6 +442,24 @@ int main(void)
               rc.walk_50cb_calls == 0 && queue.timers[0].type == 0x22,
           "(i) sequence-end GAF; loop_result 0 re-arms 0x22");
 
+    /* ── (i2) mode 6 from north turns to west ───────────────────── */
+    dm2_v1_source_timer_queue_init(&queue);
+    reset_slot(&caii, 0);
+    slot0[0x17] = 0x06;
+    adj[0] = 0; adj[1] = -1;
+    anim = NULL;
+    v1e0584 = -1;
+    wr16(set.pools[4].bytes + 0xe, 0x0000);
+    timer = make_timer(0x22, (3u << 24) | 1000u);
+    memset(&rc, 0, sizeof(rc));
+    CHECK(dm2_v1_ccm_message_loop(&set, &caii, &queue, &loader, &rng,
+                                  rec_handle(0), &timer, 7, adj, &anim,
+                                  &v1e0584, 0, 3, 0, 0, 0, 0, 1000,
+                                  NULL, NULL, NULL, NULL, NULL, NULL, &rc) == 1 &&
+              rc.dir_written == 3 && slot0[0x1d] == 3,
+          "(i2) mode 6 wrote ((0 - 1) & 3) (c_ai.cpp:5472)");
+    wr16(set.pools[4].bytes + 0xe, 0x0200);
+
     /* ── (j) proceed_ccm callback dispatches the handler ────────── */
     dm2_v1_source_timer_queue_init(&queue);
     reset_slot(&caii, 0);

@@ -1,3 +1,17 @@
+## Three last differences in how creatures think (2026-12)
+
+- A creature that faces north turns to west when its blow asks for a left turn
+  (`c_ai.cpp:5437-5478`); it stayed north.
+- A creature checks its remembered target without counting steps, mode 2 of
+  the way search (`c_1c9a.cpp:9808`), and so forgets it when the DOS game does.
+- The question "is there a way to an errand" counts only walls as obstacles,
+  mode 3 (`c_ai.cpp:1596`).
+
+The first two were found by, and now agree with, recordings of the running DOS
+program. The third was read in the source only. With them a diagnostic version
+agreed tick by tick in 227 of 239 recordings; the other twelve were faulty
+recordings. The committed version has not been measured side by side yet.
+
 ## The view of a waiting step (2026-12)
 
 A step forward or back waits half the walk delay. Until then the original draws
