@@ -373,8 +373,9 @@ static void test_dos_and_spx_text_usage(void)
     result = dm2_v1_skproject_find_ladder_around_source(
         &fixture.dungeon, &fixture.pools, &fixture.assets, 0, 1, 1, -1,
         DM2_V1_SKPROJECT_LADDER_SOURCE_DOS, &receipt);
-    CHECK(result == -1 && receipt.valid && !receipt.found,
-          "DOS rejects usage-6 wall text as a ladder marker");
+    CHECK(result == 0 && receipt.valid && receipt.found &&
+              receipt.matched_text_ornament,
+          "DOS accepts usage-6 text when GDAT marks an upward ladder");
 
     result = dm2_v1_skproject_find_ladder_around_source(
         &fixture.dungeon, &fixture.pools, &fixture.assets, 0, 1, 1, -1,

@@ -41,7 +41,10 @@ differences are item 11. Most important first:
    (0x05), putting down, taking and trading items (0x0B-0x0D, 0x15, 0x16,
    0x19, 0x29-0x2E), wall switches (0x2F-0x31), ladders (0x35-0x3A),
    transforming (0x3B, 0x3C) and summoning (0x3E-0x40).
-5. Creatures wounded by a blow do not cry out (AI flag 0x8000).
+5. The corrections listed in `DONE-dm2.md`, "Combat, missiles and sound
+   against the DOS source", come from differences found in side by side runs
+   and in the source. The corrected version has not been measured side by side,
+   and nobody has listened to the new sound reach.
 6. Presentation: pressed-state pictures of some panels, the jitter of the
    speed aura, the enchantment aura, rain seen through the hole of a gate and
    items lying beyond a gate are not drawn. Side ornaments take clicks in a

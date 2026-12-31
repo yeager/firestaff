@@ -397,6 +397,8 @@ int dm2_v1_sound_queue_noise_gen1(DM2_V1_SoundQueueState *state,
         DM2_V1_SoundSfx *target;
         uint16_t target_count;
 
+        const int16_t own_x = x, own_y = y; /* vw_14 and vw_0c */
+
         /* c_sfx.cpp:177-182: cross-map origin adjustment. */
         if (delay_mode > 0) {
             x = (int16_t)(x + env->map_origin_dx);
@@ -470,7 +472,7 @@ int dm2_v1_sound_queue_noise_gen1(DM2_V1_SoundQueueState *state,
                     if (out_receipt) *out_receipt = receipt;
                     return 0;
                 }
-                occ = env->occlusion_probe(env->occlusion_ctx, x, y);
+                occ = env->occlusion_probe(env->occlusion_ctx, own_x, own_y);
                 if (occ < 0) {
                     receipt.rejected_occlusion_blocked = 1;
                     if (out_receipt) *out_receipt = receipt;

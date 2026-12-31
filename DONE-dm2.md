@@ -1,3 +1,37 @@
+## Combat, missiles and sound against the DOS source (2026-12)
+
+Differences 12-38 of the side by side comparison with the DOS program, read
+against SKULLWIN and corrected. Checked with the DM2 unit tests, the village
+playthrough test in all four editions, and 3,000 idle ticks on maps 0, 5, 9,
+25 and 38. The corrected version has not been run side by side yet.
+
+- Damage to champions: ability shift, 16-bit luck, vitality in the wound
+  defense, wounded body parts and poison follow the source, and the random
+  numbers are drawn in its order.
+- Every type 2 sound row of the GDAT is registered. A sound reaches as far as
+  the source lets it, with its delay and volume (`c_sfx.cpp`).
+- Creatures cry out when they are wounded.
+- Floor texts with use 0x13 and 0x16 bring a dead creature back after a random
+  time and use 0x17 makes a noise (`c_tim_proc.cpp`). The timer holds the
+  creature's kind in the high byte of its value, as in the four original DOS
+  saves, which hold such timers. They were ignored before.
+- A creature that arrives on an occupied square pushes the one standing there
+  aside, or waits five ticks if it cannot.
+- Fixtures such as fountains and altars run their first animation step when a
+  message reaches them, on any level.
+- Wall texts with use 6 and 7 mark ladders in every edition. A text without a
+  GDAT word marks a ladder down.
+- Floating is read from bit 2 of AI word 10. Such creatures and flying items
+  do not trigger floor plates. An item removed from play releases the plate it
+  lay on, and plates left behind act before plates stepped on.
+- Missiles lose energy before the door and wall checks. Their damage uses the
+  high half of the energy byte and the final maximum of `c_move.cpp:2072-2084`;
+  poison bolts poison with full energy.
+- Area spells hurt the second creature on a square by half and work on other
+  levels than the party's.
+- Creatures that may enter the party's square do, and pushing a creature uses
+  the strength of all living champions against its weight.
+
 ## Creature rules measured against the DOS original (2026-12)
 
 The DOS program and Firestaff were run side by side from one saved game with

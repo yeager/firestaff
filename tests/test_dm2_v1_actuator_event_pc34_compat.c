@@ -584,6 +584,53 @@ static void test_creature_direction_reports_target(void)
     printf("  PASS: creature_direction_reports_target\n");
 }
 
+/* Floor texts 0x13/0x16 bring a creature back, 0x17 makes a noise
+ * (SKULLWIN/c_tim_proc.cpp:3400-3470); none of them changes visibility. */
+static void test_floor_text_effects(void)
+{
+    static const struct { unsigned use, visible; uint32_t base; } wait[] = {
+        {0x13, 0, 0x200}, {0x13, 1, 0x800}, {0x16, 0, 0x2000},
+        {0x16, 1, 0x4000}};
+    DispatchFixture f;
+    DM2_V1_ActuatorEventReceipt receipt;
+    for (size_t i = 0; i < sizeof(wait) / sizeof(wait[0]); ++i) {
+        const uint16_t w2 = (uint16_t)((wait[i].use << 11) | (0x41u << 3) |
+                                       2u | wait[i].visible);
+        dispatch_fixture(&f, 1u << 5, 0, 0);
+        f.pools.pools[2] = f.pools.pools[3];
+        f.pools.pools[2].record_size = 4;
+        f.raw[33] = 2u << 2; /* the tile's thing is text 0 */
+        f.record[2] = (uint8_t)w2;
+        f.record[3] = (uint8_t)(w2 >> 8);
+        for (int action = 1; action >= 0; --action) {
+            memset(&receipt, 0, sizeof(receipt));
+            assert(dm2_v1_actuate_floor_mecha(
+                &f.pools, &f.dungeon, NULL, NULL, &f.queue, 0, 0, 0,
+                action, 0, 100u, NULL, NULL, NULL, NULL, NULL, NULL,
+                &f.rng, &receipt));
+            assert(f.queue.count == (action == 0 ? 1u : 0u));
+        }
+        {
+            const DM2_V1_SourceTimer *timer = &f.queue.timers[0];
+            const uint32_t due = timer->ticks_and_map & 0xffffffu;
+            assert(timer->type == 0x5e);
+            assert((uint16_t)timer->value_b == 0x4100u);
+            assert(due >= 100u + wait[i].base &&
+                   due < 100u + 3u * wait[i].base);
+        }
+        assert((f.record[2] & 1u) == wait[i].visible);
+    }
+    f.record[2] = (uint8_t)((0x21u << 3) | 2u);
+    f.record[3] = (uint8_t)(((0x17u << 11) | (0x21u << 3)) >> 8);
+    memset(&receipt, 0, sizeof(receipt));
+    assert(dm2_v1_actuate_floor_mecha(
+        &f.pools, &f.dungeon, NULL, NULL, &f.queue, 0, 0, 0,
+        DM2_ACTMSG_OPEN_SET, 0, 100u, NULL, NULL, NULL, NULL, NULL, NULL,
+        &f.rng, &receipt));
+    assert(receipt.text_noise_count == 1 && receipt.text_noise[0] == 0x21);
+    printf("  PASS: floor_text_effects\n");
+}
+
 int main(void)
 {
     printf("test_dm2_v1_actuator_event_pc34_compat:\n");
@@ -602,6 +649,7 @@ int main(void)
     test_tick_generator_starts_once();
     test_finite_relay_chance();
     test_creature_direction_reports_target();
+    test_floor_text_effects();
     printf("All actuator event tests passed.\n");
     return 0;
 }

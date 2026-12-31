@@ -99,7 +99,8 @@ int32_t dm2_v1_hero_get_adj_ability2_raw(
         hero, abi, DM2_CUR, rand16_value));
     if (w < 16)
         return (uint16_t)input / 8;
-    return dm2_atimesb_rshiftc(input, 7, w);
+    /* util.cpp:85: DM2_ATIMESB_RSHIFTC takes the shift second. */
+    return dm2_atimesb_rshiftc(input, w, 7);
 }
 
 /* skproject c_hero::get_stamina_adj (c_hero.cpp:110) */
@@ -154,7 +155,7 @@ int dm2_v1_hero_use_luck_raw(
 
     int16_t adj = dm2_v1_hero_get_adj_ability1_raw(
         hero, DM2_ABILITY_LUCK, DM2_CUR, rand16_luck_aura);
-    int result = ((int32_t)(rand24_luck_roll % (uint32_t)(2 * adj)) >
+    int result = ((int32_t)((rand24_luck_roll & 0xffffu) % (uint32_t)(2 * adj)) >
                   (int32_t)input) ? 1 : 0;
 
     int16_t w2 = dm2_between_value(10, 220,

@@ -90,7 +90,7 @@ static int dm2_runtime_x_teleport(void *context)
         env.party_y = (int16_t)gs->party_y;
         env.gametick = (int32_t)rt->tick_count;
         memset(&sound, 0, sizeof(sound));
-        (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x0a,
+        (void)dm2_runtime_noise_gen2(&rt->sound_queue, 0x0a,
             (int8_t)0x88, (int8_t)0xfe, (int8_t)graphic, env.party_x,
             env.party_y, 1, 0x8c, 0x80, &env, &sound);
     }

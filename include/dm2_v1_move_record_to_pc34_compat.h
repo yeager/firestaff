@@ -69,7 +69,9 @@ typedef struct {
 enum {
     DM2_V1_MOVE_TRIGGER_REMOVED = 0,
     DM2_V1_MOVE_TRIGGER_ADDING = 1,
-    DM2_V1_MOVE_TRIGGER_ADDED = 2
+    DM2_V1_MOVE_TRIGGER_ADDED = 2,
+    /* Taken off the map for good; works the plates even for a floating one. */
+    DM2_V1_MOVE_TRIGGER_GONE = 3
 };
 typedef void (*DM2_V1_MoveRecordTrigger)(void *context,
     DM2_V1_RecordPoolSet *pool_set, DM2_V1_DungeonData *dungeon,

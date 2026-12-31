@@ -515,6 +515,8 @@ struct DM2_V1_RuntimeState {
     DM2_V1_PushPullPending source_push_pull_pending;
     /* World direction + 1 of a creature's push (command 0x26), or 0. */
     int source_creature_push;
+    int source_creature_push_force; /* 0xfe and more always moves it */
+    int pushed_step_dir, pushed_step_wait; /* a shove that waits its ticks */
     DM2_V1_WeatherTimerReceipt last_weather_timer_receipt;
     /* DM2-003: DM2-owned source-order timer queue + dispatcher receipt.
      * Every DM2 timer routes through dm2_v1_proceed_timers
@@ -664,7 +666,7 @@ static void dm2_runtime_cancel_pending_on_party_map_change(
         rt->source_push_pull_pending.map != destination_map)
         memset(&rt->source_push_pull_pending, 0,
                sizeof(rt->source_push_pull_pending));
-    if (rt) rt->source_creature_push = 0;
+    if (rt) rt->source_creature_push = rt->pushed_step_wait = 0;
 }
 
 typedef struct {
@@ -802,6 +804,15 @@ static int32_t __attribute__((unused)) dm2_runtime_mac_key_can_handle(
 }
 
 static DM2_V1_RuntimeState g_dm2_runtime;
+/* dm2_v1_runtime_sound_reach.inc */
+static int dm2_runtime_noise_gen1(DM2_V1_SoundQueueState *state, int8_t cls1,
+    int8_t cls2, int8_t cls3, int16_t priority, int16_t volume, int16_t x,
+    int16_t y, int16_t delay, const DM2_V1_SoundQueueEnv *env,
+    DM2_V1_SoundQueueReceipt *receipt);
+static int dm2_runtime_noise_gen2(DM2_V1_SoundQueueState *state, int8_t cls1,
+    int8_t cls2, int8_t cls3, int8_t cls_alt, int16_t x, int16_t y,
+    int16_t delay, int16_t priority, int16_t volume,
+    const DM2_V1_SoundQueueEnv *env, DM2_V1_SoundQueueReceipt *receipt);
 static const DM2_V1_GameLoadRuntimeSessionCandidate *dm2_runtime_map_candidate(
     const DM2_V1_RuntimeState *rt);
 
@@ -5200,7 +5211,7 @@ static int dm2_runtime_spell_create_cloud(
      * volume 0x6c and party-map final argument 0xff. */
     /* SKWINDOS/dm2bye.cpp:628-629 does not gate APPEND_RECORD_TO on
      * QUEUE_NOISE_GEN2. Missing sound entries must not cancel the cloud. */
-    (void)dm2_v1_sound_queue_noise_gen2(
+    (void)dm2_runtime_noise_gen2(
         &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe,
         (int8_t)(record[2] & 0x7f), (int16_t)x, (int16_t)y,
         1, 0x6c, 0xff, &sound_env, &sound_receipt);
@@ -6743,6 +6754,7 @@ typedef struct {
     const DM2_V1_CaiiSourceOwner *ai_source;
     const DM2_V1_AssetLoader *assets;
     DM2_V1_SkprojectCreatureAISpec spec;
+    int map;
     int failed;
 } DM2_RuntimeFloorCreatureQuery;
 
@@ -6753,11 +6765,11 @@ static int32_t dm2_runtime_floor_creature_at(int16_t x, int16_t y, void *user)
     const DM2_V1_DungeonData *dungeon = rt && rt->boot
         ? (const DM2_V1_DungeonData *)rt->boot->dungeon_data : NULL;
     if (!rt || !dungeon || x < 0 || y < 0 ||
-        rt->dungeon_level < 0 || rt->dungeon_level >= dungeon->level_count ||
-        x >= dungeon->level_widths[rt->dungeon_level] ||
-        y >= dungeon->level_heights[rt->dungeon_level]) return -1;
+        query->map < 0 || query->map >= dungeon->level_count ||
+        x >= dungeon->level_widths[query->map] ||
+        y >= dungeon->level_heights[query->map]) return -1;
     return dm2_v1_get_creature_at(&rt->record_pools, dungeon,
-                                   rt->dungeon_level, x, y);
+                                   query->map, x, y);
 }
 
 static const uint8_t *dm2_runtime_floor_creature_record(
@@ -6856,13 +6868,14 @@ static int dm2_runtime_near_creature_query(
 
 /* DM2_query_1c9a_03cf on the party's map: 1 when the scan was complete. */
 static int dm2_runtime_near_creature(
-    DM2_V1_RuntimeState *rt, int x, int y, uint16_t direction,
+    DM2_V1_RuntimeState *rt, int map, int x, int y, uint16_t direction,
     uint32_t *out_handle, DM2_RuntimeFloorCreatureQuery *query)
 {
     DM2_V1_SkprojectQuery1c9a03cfReceipt receipt;
     int16_t qx = (int16_t)x, qy = (int16_t)y;
     *out_handle = 0xffffu;
     if (!dm2_runtime_near_creature_query(rt, query)) return 0;
+    query->map = map;
     /* DOS/SPX use the adjacent data-segment rows after table1d62b0.
      * The Macintosh program's own adjacent bytes are not known; it gets the
      * same rows, so that a creature in the way is found there too. */
@@ -6896,7 +6909,7 @@ int dm2_v1_runtime_floor_item_creature_blocks_click(
         map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
         x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map])
         return 0;
-    if (!dm2_runtime_near_creature(rt, x, y, direction, &handle, &query))
+    if (!dm2_runtime_near_creature(rt, map, x, y, direction, &handle, &query))
         return 0;
     if (handle == 0xffffu) return 1;
     record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)handle);
@@ -9335,7 +9348,8 @@ static int dm2_runtime_viewport_randbit(void *context)
 
 static int16_t dm2_runtime_ccm_rand_full(void *context)
 {
-    return dm2_runtime_ccm_rand16(context, 0x7fffu);
+    /* DM2_RAND: the callers use the low word only. */
+    return (int16_t)(uint16_t)dm2_runtime_ccm_rand_raw(context);
 }
 
 static int16_t dm2_runtime_ccm_min16(int16_t a, int16_t b)
@@ -9565,8 +9579,10 @@ static int16_t dm2_runtime_wound_defense(void *context, int slot, int used)
             shield += ((armor + strength) * weights[slot]) >> ((hand != slot ? 1 : 0) + 4);
         }
     }
-    int dex = dm2_runtime_wound_ability(w, DM2_ABILITY_DEXTERITY);
-    int defense = dm2_runtime_wound_random16(w, (uint16_t)(dex / 8 + 1));
+    /* c_hero.cpp:1434: ability 4. */
+    int vitality = dm2_runtime_wound_ability(w, DM2_ABILITY_VITALITY);
+    int defense = dm2_runtime_wound_random16(w,
+        (uint16_t)(vitality / 8 + 1));
     if (used) defense >>= 1;
     if (hero->ench_aura == 2) defense += hero->ench_power;
     defense += hero->handdefenseclass[0] + hero->handdefenseclass[1] + shield;
@@ -9753,7 +9769,7 @@ static void dm2_runtime_ccm_noise(void *context, int16_t index, uint8_t type,
     env.gametick = (int32_t)rt->tick_count;
     /* Argument order of SKWINDOS/src/c_sfx.cpp:337: sound, default hero,
      * hero type. */
-    (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x16, (int8_t)0x82,
+    (void)dm2_runtime_noise_gen2(&rt->sound_queue, 0x16, (int8_t)0x82,
         (int8_t)0xfe, (int8_t)type, x, y, 2, 0x69, 0xc8, &env, &receipt);
 }
 
@@ -9862,9 +9878,10 @@ static void dm2_runtime_ccm_push_party(void *context, int16_t x, int16_t y,
     DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
     (void)x;
     (void)y;
-    (void)force;
-    if (goal && goal->runtime)
+    if (goal && goal->runtime) {
         goal->runtime->source_creature_push = (direction & 3) + 1;
+        goal->runtime->source_creature_push_force = force;
+    }
 }
 
 static int32_t dm2_runtime_ccm_attack_party(
@@ -10300,6 +10317,7 @@ static int32_t dm2_runtime_ccm_door_command(
 #include "dm2_v1_runtime_wall_signs.inc"
 #include "dm2_v1_runtime_flying_items.inc"
 #include "dm2_v1_runtime_creature_mind.inc"
+#include "dm2_v1_runtime_sound_reach.inc"
 
 /* c_creature.cpp WALK_NOW owner.  The source handler schedules the
  * MOVE_RECORD_TO path; it does not authorize a host-side position write.
@@ -10569,53 +10587,61 @@ static int dm2_runtime_party_watches(DM2_V1_RuntimeState *rt,
     return dir == (gs->party_dir & 3);
 }
 
-static int dm2_runtime_apply_pending_creature_damage(
-    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
-    int map, int x, int y, int16_t creature_record)
+/* A hurt creature may cry out (c_creature.cpp:241-320): only kinds with
+ * strategy flag 0x8000, one time in eight, or more often after a blow that
+ * takes more than 3 % of its full or 5 % of its present health. */
+static void dm2_runtime_creature_cry(DM2_V1_RuntimeState *rt,
+                                     const uint8_t *record,
+                                     const DM2_AIDefinition *ai,
+                                     unsigned wound, unsigned health,
+                                     int map, int x, int y)
 {
-    uint8_t *record;
+    uint16_t flags = 0u;
+    DM2_V1_SoundQueueEnv env;
+    DM2_V1_SoundQueueReceipt sound;
+    int voice;
+    if ((ai->w0AIFlags & 1u) != 0u ||
+        !dm2_v1_ccm_strategy_flags((int)record[4], &flags) ||
+        (flags & 0x8000u) == 0u)
+        return;
+    if ((dm2_v1_drops_rand24(&rt->session_rng) & 7u) != 0u) {
+        if (wound <= 3u * ai->BaseHP / 100u && wound <= 5u * health / 100u)
+            return;
+        if (((dm2_runtime_record_rd16(rt, record + 10) & 8u) == 0u ||
+             dm2_v1_drops_randbit(&rt->session_rng) == 0u) &&
+            dm2_v1_drops_randdir(&rt->session_rng) != 0u)
+            return;
+    }
+    voice = 9 + (int)dm2_v1_drops_randbit(&rt->session_rng);
+    if (!rt->sound_queue_ready) return;
+    env = rt->sound_env;
+    env.current_map = (int16_t)map;
+    env.gametick = (int32_t)rt->tick_count;
+    memset(&sound, 0, sizeof(sound));
+    (void)dm2_runtime_noise_gen1(&rt->sound_queue, 0x0f, (int8_t)record[4],
+                                 (int8_t)voice, 0x46, 0x80, (int16_t)x,
+                                 (int16_t)y, 1, &env, &sound);
+}
+
+/* WOUND_CREATURE (c_creature.cpp:165-325).  Returns 0 when nothing was done,
+ * 1 while the record is still there and 2 when it has been removed. */
+static int dm2_runtime_wound_creature(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    int map, int x, int y, int16_t creature_record, uint16_t pending)
+{
+    uint8_t *record = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                     creature_record);
     uint8_t *slot;
     const DM2_AIDefinition *ai = NULL;
     DM2_V1_GameState *game;
-    uint16_t pending;
     uint16_t hp;
 
-    if (!rt || !dungeon || !rt->record_pools_valid || !rt->caii_ready ||
-        !rt->caii.valid || dm2_v1_record_handle_pool(creature_record) != 4)
-        return 0;
-    record = dm2_v1_record_pool_address_mut(&rt->record_pools,
-                                             creature_record);
-    if (!record || record[5] == 0xffu || record[5] >= rt->caii.capacity)
-        return 0;
-    if (!dm2_v1_creature_ai_spec_def((int)record[4], &ai) || !ai)
+    if (!record || record[5] == 0xffu || record[5] >= rt->caii.capacity ||
+        !dm2_v1_creature_ai_spec_def((int)record[4], &ai) || !ai)
         return 0;
     slot = rt->caii.slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
-    pending = (uint16_t)(slot[0x14] | ((uint16_t)slot[0x15] << 8));
-    /* THINK_CREATURE (SKWINSPX v4 skcrture.cpp:5341-5361): AIDefinition
-     * byte@3 is a period in units of four ticks.  Positive creatures regain
-     * one hit point per period up to BaseHP, negative ones wither.  CAII
-     * byte@6 remembers the last accounted period. */
-    if (ai->b3 != 0) {
-        const int period = ai->b3 < 0 ? -(int)ai->b3 : (int)ai->b3;
-        const uint8_t now = (uint8_t)((uint32_t)rt->tick_count >> 2);
-        const int elapsed = (uint8_t)(now - slot[6]);
-        const int steps = elapsed / period;
-        if (steps > 0) {
-            if (ai->b3 < 0) {
-                pending = (uint16_t)(pending + steps);
-            } else {
-                hp = dm2_runtime_missile_rd16(&rt->record_pools, record + 6);
-                if (hp != 0u && hp < ai->BaseHP)
-                    dm2_runtime_record_wr16(rt, record + 6,
-                                            (uint16_t)(hp + steps));
-            }
-            slot[6] = (uint8_t)(now - elapsed % period);
-        }
-    }
     /* c_creature.cpp:176-177 — byte@2 == 0xff has no woundable defense. */
     if (ai->ArmorClass == 0xffu)
-        return 1;
-    if (pending == 0u)
         return 1;
     /* Preserve the last meaningful source damage receipt across the many
      * think timers that have no pending ATTACK_CREATURE amount. */
@@ -10652,6 +10678,7 @@ static int dm2_runtime_apply_pending_creature_damage(
     }
 
     if (pending < hp) {
+        dm2_runtime_creature_cry(rt, record, ai, pending, hp, map, x, y);
         dm2_runtime_record_wr16(rt, record + 6,
                                 (uint16_t)(hp - pending));
         g_dm2_last_creature_damage.hp_after = (int)(hp - pending);
@@ -10739,6 +10766,53 @@ static int dm2_runtime_apply_pending_creature_damage(
     return 2;
 }
 
+static int dm2_runtime_apply_pending_creature_damage(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    int map, int x, int y, int16_t creature_record)
+{
+    uint8_t *record;
+    uint8_t *slot;
+    const DM2_AIDefinition *ai = NULL;
+    uint16_t pending;
+    uint16_t hp;
+
+    if (!rt || !dungeon || !rt->record_pools_valid || !rt->caii_ready ||
+        !rt->caii.valid || dm2_v1_record_handle_pool(creature_record) != 4)
+        return 0;
+    record = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                             creature_record);
+    if (!record || record[5] == 0xffu || record[5] >= rt->caii.capacity)
+        return 0;
+    if (!dm2_v1_creature_ai_spec_def((int)record[4], &ai) || !ai)
+        return 0;
+    slot = rt->caii.slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
+    pending = (uint16_t)(slot[0x14] | ((uint16_t)slot[0x15] << 8));
+    /* THINK_CREATURE (SKWINSPX v4 skcrture.cpp:5341-5361): AIDefinition
+     * byte@3 is a period in units of four ticks.  Positive creatures regain
+     * one hit point per period up to BaseHP, negative ones wither.  CAII
+     * byte@6 remembers the last accounted period. */
+    if (ai->b3 != 0) {
+        const int period = ai->b3 < 0 ? -(int)ai->b3 : (int)ai->b3;
+        const uint8_t now = (uint8_t)((uint32_t)rt->tick_count >> 2);
+        const int elapsed = (uint8_t)(now - slot[6]);
+        const int steps = elapsed / period;
+        if (steps > 0) {
+            if (ai->b3 < 0) {
+                pending = (uint16_t)(pending + steps);
+            } else {
+                hp = dm2_runtime_missile_rd16(&rt->record_pools, record + 6);
+                if (hp != 0u && hp < ai->BaseHP)
+                    dm2_runtime_record_wr16(rt, record + 6,
+                                            (uint16_t)(hp + steps));
+            }
+            slot[6] = (uint8_t)(now - elapsed % period);
+        }
+    }
+    if (pending == 0u) return 1;
+    return dm2_runtime_wound_creature(rt, dungeon, map, x, y, creature_record,
+                                      pending);
+}
+
 /*
  * dm2_runtime_think_body — creature AI body with CCM loop invocation.
  * Source: c_ai.cpp:5649-5999 DM2_THINK_CREATURE.
@@ -10749,6 +10823,69 @@ static int dm2_runtime_apply_pending_creature_damage(
  * incomplete CCM handoff consumes the dispatched timer without mutation;
  * re-queuing a creature from its coordinate alone would invent source state.
  */
+/* Start (DM2_ai_13e4_0806) or stop (DM2_ai_13e4_071b) the picture cycle of a
+ * creature that is really a fixture, SKULLWIN/c_ai.cpp:5786-6045.  Record word
+ * 8 is the first picture; word 10 holds the length in bits 0-5, the phase in
+ * bits 6-11 and the state in bits 13-15.  A cycle that is not at its end gets
+ * a timer for the tick where it is. */
+static void dm2_runtime_fixture_animation(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int16_t handle,
+    int map, int x, int y, int run, uint8_t timer_type)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
+    uint8_t *record = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                     handle);
+    uint8_t *slot;
+    const uint8_t *pictures;
+    size_t size = 0u;
+    uint16_t state, phase, ai_flags = 0u;
+    unsigned length = 1u, rest;
+    if (!loader || !record || record[5] == 0xffu || !rt->caii_ready ||
+        (int)record[5] >= rt->caii.capacity ||
+        !dm2_v1_creature_ai_spec_flags((int)record[4], &ai_flags) ||
+        (ai_flags & 1u) == 0u)
+        return;
+    slot = rt->caii.slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
+    state = dm2_runtime_record_rd16(rt, record + 10);
+    phase = (uint16_t)(state & 0x0fc0u);
+    if (run ? ((state & 0xe000u) == 0x8000u && (state & 0x3fu) > 1u)
+            : ((state & 0xe03fu) == 0x8001u))
+        return;
+    pictures = dm2_v1_query_gdat_entry_data_ptr(
+        loader, DM2_GDAT_CATEGORY_CREATURES, record[4],
+        DM2_GDAT_ENTRY_TYPE_RAW7, DM2_GDAT_CREATURE_ANIM_INFO_SEQUENCE, &size);
+    for (size_t at = (size_t)dm2_runtime_record_rd16(rt, record + 8) * 4u;
+         pictures && at + 1u < size && (pictures[at + 1u] & 0xf0u) != 0u;
+         at += 4u)
+        ++length;
+    rest = (unsigned)(((uint32_t)phase + (uint32_t)rt->tick_count) % length);
+    if (rest == 0u)
+        state = (uint16_t)(phase | 0x8000u | (run ? length : 1u));
+    else
+        state = (uint16_t)(phase | length | (run ? 0xa000u : 0xc000u));
+    dm2_runtime_record_wr16(rt, record + 10, state);
+    if (rest != 0u) {
+        DM2_V1_CaiiDeleteTimerReceipt gone;
+        DM2_V1_SourceTimer timer;
+        uint16_t ticket = 0xffffu;
+        memset(&gone, 0, sizeof(gone));
+        (void)dm2_v1_caii_delete_timer(&rt->record_pools, &rt->caii,
+                                       &rt->timer_queue, handle, &gone);
+        memset(&timer, 0, sizeof(timer));
+        timer.ticks_and_map = ((uint32_t)map << 24) |
+            (((uint32_t)rt->tick_count + length - rest) &
+             DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = timer_type;
+        timer.actor = record[4];
+        timer.value_a = (int16_t)(uint16_t)((unsigned)x | ((unsigned)y << 8));
+        (void)dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer,
+                                                    &ticket, NULL);
+        slot[2] = (uint8_t)ticket;
+        slot[3] = (uint8_t)(ticket >> 8);
+    }
+    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
+}
+
 static int dm2_runtime_think_body(
     void *context,
     int16_t creature_record,
@@ -10775,6 +10912,9 @@ static int dm2_runtime_think_body(
                 (size_t)thinker[5] * DM2_V1_CAII_SLOT_SIZE;
             own[2] = own[3] = 0xffu;
             if (timer->type == 0x22u) {
+                /* v1e056e (c_ai.cpp:5885-5888): what it did until now. */
+                g_dm2_mind_start_command =
+                    own[0x1a] == 0xffu ? 0 : (int)own[0x1a];
                 memset(own + 0x18, 0, 10u);
                 own[0x1a] = 0xffu;
             }
@@ -10788,6 +10928,37 @@ static int dm2_runtime_think_body(
         return 0;
     if (damage_result == 2)
         return 1;
+
+    /* A fixture has no thoughts: the timer ends the picture cycle that plate
+     * 0x3a started or stopped, and without a new timer the slot is given back
+     * (c_ai.cpp:5756-5777). */
+    if (rt->caii_ready && rt->record_pools_valid) {
+        uint8_t *fixture = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                          creature_record);
+        uint16_t ai_flags = 0u;
+        if (fixture && fixture[5] != 0xffu &&
+            (int)fixture[5] < rt->caii.capacity &&
+            dm2_v1_creature_ai_spec_flags((int)fixture[4], &ai_flags) &&
+            (ai_flags & 1u) != 0u) {
+            DM2_V1_DungeonData *dungeon =
+                (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+            const uint16_t state = dm2_runtime_record_rd16(rt, fixture + 10);
+            const uint8_t *own = rt->caii.slots +
+                (size_t)fixture[5] * DM2_V1_CAII_SLOT_SIZE;
+            if ((state & 0x6000u) != 0u)
+                dm2_runtime_fixture_animation(
+                    rt, dungeon, creature_record, map, x, y,
+                    (state & 0x4000u) == 0u, timer->type);
+            if (own[2] == 0xffu && own[3] == 0xffu) {
+                DM2_V1_CaiiFreeReceipt freed;
+                memset(&freed, 0, sizeof(freed));
+                (void)dm2_v1_caii_free_slot(&rt->record_pools, dungeon,
+                                            &rt->caii, &rt->timer_queue,
+                                            fixture[5], &freed);
+            }
+            return 1;
+        }
+    }
 
     loader = rt->boot ? dm2_v1_boot_asset_loader(rt->boot) : NULL;
 
@@ -11212,9 +11383,6 @@ static int dm2_runtime_moverec_move_between_maps(
     destination_pool_head = (int16_t)dm2_v1_dungeon_get_first_thing(
         dungeon, destination_map, destination_x, destination_y);
     destination_raw_head = destination_pool_head;
-    dm2_v1_move_record_notify(&rt->record_pools, dungeon, &rt->timer_queue,
-        DM2_V1_MOVE_TRIGGER_ADDING, (uint16_t)record_handle, destination_map,
-        destination_x, destination_y, rt->tick_count);
     if (!dm2_v1_record_pool_cut_from_list(
             &rt->record_pools, &source_pool_head, record_handle) ||
         !dm2_v1_skproject_cut_record_from(
@@ -11226,8 +11394,17 @@ static int dm2_runtime_moverec_move_between_maps(
             (uint16_t)source_pool_head) != 0 ||
         dm2_v1_dungeon_set_first_thing(
             dungeon, source_map, source_x, source_y,
-            (uint16_t)source_raw_head) != 0 ||
-        !dm2_v1_record_pool_append_to_list(
+            (uint16_t)source_raw_head) != 0)
+        return 0;
+    /* The tile it leaves answers before the tile it enters
+     * (c_moverec.cpp:639-682, :935-967). */
+    dm2_v1_move_record_notify(&rt->record_pools, dungeon, &rt->timer_queue,
+        DM2_V1_MOVE_TRIGGER_REMOVED, (uint16_t)record_handle, source_map,
+        source_x, source_y, rt->tick_count);
+    dm2_v1_move_record_notify(&rt->record_pools, dungeon, &rt->timer_queue,
+        DM2_V1_MOVE_TRIGGER_ADDING, (uint16_t)record_handle, destination_map,
+        destination_x, destination_y, rt->tick_count);
+    if (!dm2_v1_record_pool_append_to_list(
             &rt->record_pools, &destination_pool_head, record_handle) ||
         !dm2_v1_skproject_append_record_to(
             dungeon, (uint16_t)record_handle,
@@ -11243,9 +11420,6 @@ static int dm2_runtime_moverec_move_between_maps(
     dm2_v1_move_record_notify(&rt->record_pools, dungeon, &rt->timer_queue,
         DM2_V1_MOVE_TRIGGER_ADDED, (uint16_t)record_handle, destination_map,
         destination_x, destination_y, rt->tick_count);
-    dm2_v1_move_record_notify(&rt->record_pools, dungeon, &rt->timer_queue,
-        DM2_V1_MOVE_TRIGGER_REMOVED, (uint16_t)record_handle, source_map,
-        source_x, source_y, rt->tick_count);
     return 1;
 }
 
@@ -11649,7 +11823,7 @@ static int dm2_runtime_process_moverec_timer(
      * MOVE_RECORD_TO receipts, so accepted 0x3C timers stay silent. */
     if (timer->type == 0x3du) {
         /* DM2_QUEUE_NOISE_GEN1 returns nothing: no sound, no veto. */
-        (void)dm2_v1_sound_queue_noise_gen1(
+        (void)dm2_runtime_noise_gen1(
             &rt->sound_queue, 3, 0, (int8_t)0x89, 0x61, 0x80,
             (int16_t)x, (int16_t)y, 1, &sound_env, &sound_receipt);
     }
@@ -11837,16 +12011,46 @@ rotate_rollback:
     return 0;
 }
 
-/*
- * dm2_runtime_alloc_new_creature_timer — runtime owner for c_tim 0x5E.
- *
- * This is the source-shaped direct free-slot path from c_tim_proc.cpp:
- * xA/yA are the spawn tile, B is the creature type, health uses multiplier
- * seven, direction follows RANDDIR/CALC_VECTOR_DIR, and the new DB4 is
- * appended before CAII/0a48 initialisation.  The runtime deliberately does
- * not open the source recycler, cross-map placement or a missing AI/GDAT
- * owner.
- */
+typedef struct {
+    DM2_V1_RuntimeState *runtime;
+    int map;
+    int spx_v4;
+    int failed;
+} DM2_RuntimeFloorCreatureGeneratorContext;
+
+static int16_t dm2_runtime_floor_generator_allocate(
+    void *context, uint16_t creature_type, uint16_t health_multiplier,
+    uint16_t direction, uint16_t x, uint16_t y);
+
+static int dm2_runtime_make_room(DM2_V1_RuntimeState *rt,
+                                 DM2_V1_DungeonData *dungeon, int map, int x,
+                                 int y, unsigned type);
+
+/* ALLOC_NEW_CREATURE with multiplier 7, as timer 0x5E and the arrival texts
+ * use it (SKULLWIN/c_tim_proc.cpp:4253-4283, c_loadlevel.cpp:1217-1222). It
+ * returns 0 when somebody is in the way and cannot be moved. */
+static int dm2_runtime_new_creature_on_tile(DM2_V1_RuntimeState *rt,
+                                             int map, int x, int y,
+                                             unsigned type, unsigned direction)
+{
+    DM2_RuntimeFloorCreatureGeneratorContext generator;
+    if (!dm2_runtime_make_room(rt, (DM2_V1_DungeonData *)rt->boot->dungeon_data,
+                               map, x, y, type))
+        return 0;
+    memset(&generator, 0, sizeof(generator));
+    generator.runtime = rt;
+    generator.map = map;
+    generator.spx_v4 = rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA;
+    (void)dm2_runtime_floor_generator_allocate(
+        &generator, (uint16_t)type, 7u, (uint16_t)(direction & 3u),
+        (uint16_t)x, (uint16_t)y);
+    return 1;
+}
+
+/* dm2_runtime_alloc_new_creature_timer: timer 0x5E, the return of a creature
+ * (c_tim_proc.cpp:4253-4283).  A is the tile and the high byte of B the
+ * creature type.  It faces the party, or a random way one time in four.  The
+ * timer is spent also when there is no room for the creature. */
 static int dm2_runtime_alloc_new_creature_timer(
     void *user,
     const DM2_V1_SourceTimer *timer,
@@ -11854,238 +12058,46 @@ static int dm2_runtime_alloc_new_creature_timer(
     DM2_V1_ProceedTimersReceipt *receipt)
 {
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)user;
-    const DM2_V1_GameLoadRuntimeSessionCandidate *source;
-    const DM2_AIDefinition *ai = NULL;
-    const DM2_V1_AssetLoader *asset_loader = NULL;
-    DM2_V1_DungeonData *dungeon = NULL;
-    DM2_V1_SourceTimerQueue queue_backup;
-    DM2_V1_RecordPoolSet pool_backup;
-    DM2_V1_SoundQueueState sound_backup;
-    DM2_V1_SoundQueueState sound_state;
-    DM2_V1_SoundQueueEnv sound_env;
-    DM2_V1_SoundQueueReceipt sound_receipt;
-    DM2_V1_CaiiMoverecActivationReceipt caii_receipt;
-    DM2_V1_CreatureSomethingReceipt something;
-    DM2_V1_DropRng rng_backup;
-    uint8_t *dungeon_backup = NULL;
-    uint8_t *caii_backup = NULL;
-    uint8_t *record;
-    const uint8_t *animation = NULL;
-    int16_t adj[2] = {0, 0};
-    int16_t record_handle;
-    int16_t head;
-    int map;
-    int x;
-    int y;
-    int type;
-    int dir;
-    int dx;
-    int dy;
-    int adx;
-    int ady;
-    int base_hp;
-    int hp;
-    int queue_backup_ready = 0;
-    int sound_backup_ready = 0;
-    size_t caii_bytes;
+    const DM2_V1_DungeonData *dungeon;
+    int map, x, y, dir;
 
     (void)source_index;
-    if (receipt) receipt->handler_rejected_count++;
-    memset(&pool_backup, 0, sizeof(pool_backup));
-    memset(&sound_backup, 0, sizeof(sound_backup));
-    memset(&sound_state, 0, sizeof(sound_state));
-    memset(&sound_receipt, 0, sizeof(sound_receipt));
-    memset(&caii_receipt, 0, sizeof(caii_receipt));
-    memset(&something, 0, sizeof(something));
-
-    if (!rt || !timer) return 0;
-    rng_backup = rt->session_rng;
-
-    source = rt->game_load_candidate;
-    dungeon = rt->boot ? (DM2_V1_DungeonData *)rt->boot->dungeon_data : NULL;
-    asset_loader = source && source->asset_loader
-        ? source->asset_loader
-        : (rt->boot ? dm2_v1_boot_asset_loader(rt->boot) : NULL);
-    if (!rt->boot || !dungeon || !rt->record_pools_valid ||
-        !rt->caii_ready || !rt->sound_queue_ready || timer->type != 0x5eu ||
-        !asset_loader ||
-        (source && source->asset_loader &&
-         !dm2_v1_caii_source_owner_ai_spec_def(
-             &source->caii_source, (int)(uint8_t)timer->value_b, &ai)) ||
-        (!ai && !dm2_v1_creature_ai_spec_def(
-            (int)(uint8_t)timer->value_b, &ai)) ||
-        !ai || ai->BaseHP == 0u) {
-        goto alloc_creature_rollback;
+    if (!rt || !timer || timer->type != 0x5eu || !rt->boot ||
+        !(dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !rt->record_pools_valid || !rt->caii_ready || !rt->sound_queue_ready) {
+        if (receipt) receipt->handler_rejected_count++;
+        return 0;
     }
     map = (int)((timer->ticks_and_map >> 24) & 0xffu);
-    x = (int)(int8_t)(timer->value_a & 0xff);
-    y = (int)(int8_t)((timer->value_a >> 8) & 0xff);
-    type = (int)(uint8_t)timer->value_b;
-    if (map != rt->dungeon_level || map < 0 || map >= dungeon->level_count ||
-        x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
-        y >= dungeon->level_heights[map]) {
-        goto alloc_creature_rollback;
-    }
-    /* ALLOC_NEW_CREATURE places a new DB4 on the requested cell.  A live
-     * creature already rooted there is a source collision; reject before the
-     * RNG, pool clone or any CAII/timer mutation can become observable. */
-    if (dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, x, y) !=
-        DM2_V1_RECORD_HANDLE_NULL)
-        goto alloc_creature_rollback;
-    if (map == rt->dungeon_level &&
-        x == dm2_v1_runtime_get_party_x() &&
-        y == dm2_v1_runtime_get_party_y())
-        goto alloc_creature_rollback;
-
-    queue_backup = rt->timer_queue;
-    queue_backup_ready = 1;
-    caii_bytes = (size_t)rt->caii.capacity * DM2_V1_CAII_SLOT_SIZE;
-    if (!dm2_v1_record_pool_set_clone(&pool_backup, &rt->record_pools) ||
-        dungeon->raw_size <= 0 || !dungeon->raw_data ||
-        !(dungeon_backup = (uint8_t *)malloc((size_t)dungeon->raw_size)) ||
-        (caii_bytes != 0u &&
-         !(caii_backup = (uint8_t *)malloc(caii_bytes)))) {
-        goto alloc_creature_rollback;
-    }
-    memcpy(dungeon_backup, dungeon->raw_data, (size_t)dungeon->raw_size);
-    if (caii_bytes != 0u) memcpy(caii_backup, rt->caii.slots, caii_bytes);
-    sound_backup = rt->sound_queue;
-    sound_backup_ready = 1;
-
-    /* c_tim_proc.cpp:4253-4268 — RANDDIR, then vector direction. */
+    x = (int)(uint8_t)(timer->value_a & 0xff);
+    y = (int)(uint8_t)((timer->value_a >> 8) & 0xff);
+    if (map >= dungeon->level_count || x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map])
+        return 1;
     dir = (int)dm2_v1_drops_randdir(&rt->session_rng);
     if (dir == 0) {
         dir = (int)dm2_v1_drops_randdir(&rt->session_rng);
     } else {
-        dx = x - dm2_v1_runtime_get_party_x();
-        dy = y - dm2_v1_runtime_get_party_y();
-        adx = dx < 0 ? -dx : dx;
-        ady = dy < 0 ? -dy : dy;
+        const int dx = x - dm2_v1_runtime_get_party_x();
+        const int dy = y - dm2_v1_runtime_get_party_y();
+        int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
         if (adx == ady) {
             if (dm2_v1_drops_randbit(&rt->session_rng) == 0u) ++ady;
             else ++adx;
         }
         dir = adx >= ady ? (dx <= 0 ? 1 : 3) : (dy <= 0 ? 2 : 0);
     }
-    dir &= 3;
-    /* The multiplier is 7; DOS adds one (c_dballoc.cpp:1229), v4 does not
-     * (skcrture.cpp:5605-5607). */
-    base_hp = ((rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA ? 7 : 8) *
-               (int)ai->BaseHP) >> 3;
-    hp = base_hp + (int)dm2_v1_drops_rand16(
-        &rt->session_rng, (uint16_t)((base_hp >> 3) + 1));
-    if (hp <= 0 || hp > 0xffff) goto alloc_creature_rollback;
-
-    record_handle = dm2_v1_record_pool_alloc_new_record(
-        &rt->record_pools, 4u);
-    record = dm2_v1_record_pool_address_mut(&rt->record_pools,
-                                             record_handle);
-    if (record_handle < 0 || !record ||
-        rt->record_pools.pools[4].record_size < 16) {
-        /* Source recycler is deliberately not inferred from a failed slot. */
-        goto alloc_creature_rollback;
+    if (!dm2_runtime_new_creature_on_tile(
+            rt, map, x, y, ((uint16_t)timer->value_b >> 8) & 0xffu,
+            (unsigned)dir)) {
+        /* MOVE_RECORD_TO tries again five ticks later (:365-387). */
+        DM2_V1_SourceTimer again = *timer;
+        again.ticks_and_map = ((uint32_t)map << 24) |
+            (((uint32_t)rt->tick_count + 5u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        (void)dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &again,
+                                                    NULL, NULL);
     }
-    record[2] = 0xfeu; record[3] = 0xffu;
-    record[4] = (uint8_t)type;
-    record[5] = 0xffu;
-    record[6] = (uint8_t)hp; record[7] = (uint8_t)(hp >> 8);
-    record[8] = 0xffu; record[9] = 0xffu;
-    record[10] = 0u; record[11] = 0u;
-    record[12] = 0u; record[13] = 0u;
-    record[14] = 0u;
-    record[15] = (uint8_t)dir;
-    head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
-    if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
-                                           record_handle) ||
-        dm2_v1_dungeon_set_first_thing(dungeon, map, x, y,
-                                       (uint16_t)head) != 0) {
-        goto alloc_creature_rollback;
-    }
-    if (!dm2_v1_caii_moverec_activation(
-            &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
-            map, (unsigned long)rt->tick_count, record_handle, x, y,
-            &caii_receipt) || !caii_receipt.valid) {
-        goto alloc_creature_rollback;
-    }
-    if (record[5] != 0xffu && (int)record[5] < rt->caii.capacity) {
-        uint8_t *slot = rt->caii.slots +
-            (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
-        adj[0] = (int16_t)((uint16_t)slot[8] | ((uint16_t)slot[9] << 8));
-        adj[1] = (int16_t)((uint16_t)slot[10] | ((uint16_t)slot[11] << 8));
-    }
-    if (dm2_v1_creature_something_1c9a_0a48_with_ai_spec(
-            &rt->record_pools, &rt->caii, asset_loader, ai,
-            &rt->session_rng, record_handle, adj, &animation, map,
-            rt->dungeon_level, 0, 0, -1, x, y,
-            (unsigned long)rt->tick_count, &something) < 0 ||
-        !something.valid) {
-        goto alloc_creature_rollback;
-    }
-    if (record[5] != 0xffu && (int)record[5] < rt->caii.capacity) {
-        uint8_t *slot = rt->caii.slots +
-            (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
-        slot[8] = (uint8_t)adj[0];
-        slot[9] = (uint8_t)((uint16_t)adj[0] >> 8);
-        slot[10] = (uint8_t)adj[1];
-        slot[11] = (uint8_t)((uint16_t)adj[1] >> 8);
-    }
-    /* c_dballoc.cpp:1242 */
-    record[8] = 0u; record[9] = 0u;
-    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
-    if (something.noise_would_queue) {
-        dm2_v1_sound_queue_state_init(&sound_state, 0u);
-        if (!dm2_v1_sound_queue_bind_entries(
-                &sound_state, rt->source_sound_entries,
-                rt->sound_queue.ssound_count,
-                rt->sound_queue.ssound_capacity)) {
-            goto alloc_creature_rollback;
-        }
-        sound_state.positional_count = rt->sound_queue.positional_count;
-        sound_state.immediate_count = rt->sound_queue.immediate_count;
-        sound_state.sound_enabled = rt->sound_queue.sound_enabled;
-        sound_state.master_sfx_volume = rt->sound_queue.master_sfx_volume;
-        memcpy(sound_state.positional, rt->sound_queue.positional,
-               sizeof(sound_state.positional));
-        memcpy(sound_state.immediate, rt->sound_queue.immediate,
-               sizeof(sound_state.immediate));
-        memcpy(sound_state.delayed, rt->sound_queue.delayed,
-               sizeof(sound_state.delayed));
-        memcpy(sound_state.sample_slots, rt->sound_queue.sample_slots,
-               sizeof(sound_state.sample_slots));
-        sound_env = rt->sound_env;
-        sound_env.current_map = (int16_t)map;
-        sound_env.gametick = rt->tick_count;
-        /* A creature without this sound still appears. */
-        (void)dm2_v1_sound_queue_noise_gen1(
-            &sound_state, 0x0f, (int8_t)type,
-            (int8_t)something.noise_index, 0x46, 0x80,
-            (int16_t)x, (int16_t)y, 1, &sound_env, &sound_receipt);
-        rt->sound_queue = sound_state;
-    }
-
-    dm2_v1_record_pool_set_free(&pool_backup);
-    free(dungeon_backup);
-    free(caii_backup);
-    if (receipt && receipt->handler_rejected_count > 0)
-        receipt->handler_rejected_count--;
     return 1;
-
-alloc_creature_rollback:
-    if (queue_backup_ready) rt->timer_queue = queue_backup;
-    if (caii_backup && rt->caii.slots)
-        memcpy(rt->caii.slots, caii_backup, caii_bytes);
-    if (dungeon_backup && dungeon && dungeon->raw_data)
-        memcpy(dungeon->raw_data, dungeon_backup, (size_t)dungeon->raw_size);
-    if (pool_backup.valid) {
-        dm2_v1_record_pool_set_free(&rt->record_pools);
-        rt->record_pools = pool_backup;
-        memset(&pool_backup, 0, sizeof(pool_backup));
-    }
-    if (sound_backup_ready) rt->sound_queue = sound_backup;
-    rt->session_rng = rng_backup;
-    free(dungeon_backup);
-    free(caii_backup);
-    return 0;
 }
 
 /*
@@ -12257,7 +12269,7 @@ static int dm2_runtime_queue_door_collision_noise(
     env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
     env.gametick = (int32_t)game_tick;
     memset(&sound, 0, sizeof(sound));
-    if (!dm2_v1_sound_queue_noise_gen2(
+    if (!dm2_runtime_noise_gen2(
             &rt->sound_queue, (int8_t)cls1, (int8_t)cls2, (int8_t)cls3,
             (int8_t)cls_alt, (int16_t)x, (int16_t)y, 1, (int16_t)volume,
             (int16_t)delay, &env, &sound) || !sound.valid)
@@ -12265,22 +12277,6 @@ static int dm2_runtime_queue_door_collision_noise(
          * missing sample, a full queue, a wall in between or the same sound
          * twice on one square is just not heard.  The event goes on. */
         return 1;
-    if (sound.timer_queue_pending) {
-        DM2_V1_SourceTimer timer;
-        memset(&timer, 0, sizeof(timer));
-        timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-            ((uint32_t)sound.timer_mticks & DM2_V1_SOURCE_TIMER_TICK_MASK);
-        timer.type = sound.timer_type;
-        timer.actor = sound.timer_actor;
-        timer.value_a = (uint16_t)sound.timer_a;
-        /* SKULLWIN/c_sfx.cpp:326-330 calls DM2_QUEUE_TIMER for a
-         * separate sound owner. The triggering timer may already have
-         * released its slot, which this sound is allowed to reuse. */
-        if (dm2_v1_source_timer_enqueue_allocated(
-                &rt->timer_queue, &timer, NULL, NULL) !=
-            DM2_V1_SOURCE_TIMER_OK)
-            return 0;
-    }
     return 1;
 }
 
@@ -13018,7 +13014,7 @@ static void dm2_runtime_queue_ornate_activation_sound(
         /* SKWINDOS/dm2bya.cpp:4402 passes (category, 0x88, 0xfe,
          * decoration) and GDAT field 0x88 plus one as delay. The
          * source order after x/y is delay, priority, volume. */
-        queued_result = dm2_v1_sound_queue_noise_gen2(
+        queued_result = dm2_runtime_noise_gen2(
             &rt->sound_queue, (int8_t)category, (int8_t)0x88,
             (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y,
             (int16_t)sound_row, 0x8c, 0x80, &env, &sound);
@@ -13030,26 +13026,10 @@ static void dm2_runtime_queue_ornate_activation_sound(
             return;
         rt->last_ornate_sound.queue_valid = 1;
         rt->last_ornate_sound.queued_positional = sound.queued_positional;
-        rt->last_ornate_sound.timer_pending = sound.timer_queue_pending;
+        rt->last_ornate_sound.timer_pending =
+            sound.timer_queue_pending || sound.timer_queued;
         rt->last_ornate_sound.play_requested = sound.play_sound_requested;
-        if (sound.timer_queue_pending) {
-            DM2_V1_SourceTimer timer;
-            memset(&timer, 0, sizeof(timer));
-            timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-                ((uint32_t)sound.timer_mticks & DM2_V1_SOURCE_TIMER_TICK_MASK);
-            timer.type = sound.timer_type;
-            timer.actor = sound.timer_actor;
-            timer.value_a = sound.timer_a;
-            if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL) !=
-                DM2_V1_SOURCE_TIMER_OK) {
-                rt->sound_queue = sound_before;
-                rt->timer_queue = timers_before;
-                rt->last_ornate_sound.queue_valid = 0;
-                rt->last_ornate_sound.queued_positional = 0;
-                rt->last_ornate_sound.timer_pending = 0;
-                rt->last_ornate_sound.play_requested = 0;
-                return;
-            }
+        if (sound.timer_queued) {
             rt->last_ornate_sound.timer_enqueued = 1;
         } else if (sound.play_sound_requested &&
                    sound.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
@@ -13122,7 +13102,7 @@ static void dm2_runtime_queue_ornate_activation_sound(
             env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
             env.gametick = (int32_t)game_tick;
             memset(&sound, 0, sizeof(sound));
-            (void)dm2_v1_sound_queue_noise_gen2(
+            (void)dm2_runtime_noise_gen2(
                 &rt->sound_queue, (int8_t)category, (int8_t)0x88,
                 (int8_t)0xfe, (int8_t)decoration, noise_x, noise_y,
                 1, (int16_t)0x8c, (int16_t)0x80, &env, &sound);
@@ -13230,16 +13210,6 @@ static void dm2_runtime_creature_killer_attack(
     }
 }
 
-typedef struct {
-    DM2_V1_RuntimeState *runtime;
-    int map;
-    int spx_v4;
-    int failed;
-} DM2_RuntimeFloorCreatureGeneratorContext;
-
-static int16_t dm2_runtime_floor_generator_allocate(
-    void *context, uint16_t creature_type, uint16_t health_multiplier,
-    uint16_t direction, uint16_t x, uint16_t y);
 static int dm2_runtime_floor_generator_noise(
     void *context, int map, int x, int y, uint32_t game_tick);
 static int dm2_runtime_wall_generator_noise(
@@ -13355,6 +13325,26 @@ static void dm2_runtime_finish_actuator_event(
         if (creature != DM2_V1_RECORD_HANDLE_NULL)
             dm2_runtime_turn_creature(rt, dungeon, creature,
                                       event->creature_turn[i].direction);
+    }
+    for (int i = 0; i < event->fixture_animation_count; ++i) {
+        const int16_t creature = dm2_v1_get_creature_at(
+            &rt->record_pools, dungeon, map, x, y);
+        if (creature != DM2_V1_RECORD_HANDLE_NULL)
+            dm2_runtime_fixture_animation(rt, dungeon, creature, map, x, y,
+                                          event->fixture_animation_run[i],
+                                          0x21u);
+    }
+    for (int i = 0; i < event->text_noise_count && rt->sound_queue_ready; ++i) {
+        /* DM2_QUEUE_NOISE_GEN1(3, map + 1, n, 0x73, 0xc8, x, y, 1) */
+        DM2_V1_SoundQueueEnv env = rt->sound_env;
+        DM2_V1_SoundQueueReceipt sound;
+        env.current_map = (int16_t)map;
+        env.gametick = (int32_t)rt->tick_count;
+        memset(&sound, 0, sizeof(sound));
+        (void)dm2_runtime_noise_gen1(
+            &rt->sound_queue, 0x03, (int8_t)(map + 1),
+            (int8_t)event->text_noise[i], 0x73, (int8_t)0xc8,
+            (int16_t)x, (int16_t)y, 1, &env, &sound);
     }
     /* Actuator 0x12 ends the game (SKULLWIN/c_tim_proc.cpp:2212-2220). */
     if (event->the_end_triggered != 0) rt->source_game_ended = 1;
@@ -13958,7 +13948,14 @@ static int dm2_runtime_record_tile_destination(
         if (!creature || !dm2_v1_creature_ai_spec_flags((int)creature[4],
                                                         &ai_flags))
             return 0;
-        floating = (ai_flags & 0x20u) != 0u;
+        {
+            /* DM2_IS_CREATURE_FLOATING: AI word 10 bit 2
+             * (c_querydb.cpp:2699). */
+            const DM2_AIDefinition *flyer = NULL;
+            floating = dm2_v1_creature_ai_spec_def((int)creature[4],
+                                                   &flyer) &&
+                flyer && (flyer->w10 & 4u) != 0u;
+        }
         if (rt->caii_ready && creature[5] != 0xffu &&
             (int)creature[5] < rt->caii.capacity) {
             /* a creature in the middle of a jump passes over a pit */
@@ -14737,7 +14734,7 @@ static int dm2_runtime_resurrection_timer(void *user,
         sound_env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
         sound_env.gametick = (int32_t)phase_game_tick;
         memset(&sound_receipt, 0, sizeof(sound_receipt));
-        (void)dm2_v1_sound_queue_noise_gen2(
+        (void)dm2_runtime_noise_gen2(
             &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe, 0x64,
             (int16_t)x, (int16_t)y, 1, 0x6c,
             (map == rt->dungeon_level &&
@@ -15187,7 +15184,7 @@ static int dm2_runtime_process_cloud_timer(
                 env.gametick = receipt ? (int32_t)receipt->game_tick
                                        : (int32_t)rt->tick_count;
                 memset(&sound, 0, sizeof(sound));
-                (void)dm2_v1_sound_queue_noise_gen2(
+                (void)dm2_runtime_noise_gen2(
                     &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe, 0x64,
                     (int16_t)x, (int16_t)y, 1, 0x6c, 0xc8, &env, &sound);
             }
@@ -15910,7 +15907,7 @@ static int dm2_runtime_ornate_noise_timer(
     sound_env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
     sound_env.gametick = (int32_t)rt->tick_count;
     memset(&sound_receipt, 0, sizeof(sound_receipt));
-    (void)dm2_v1_sound_queue_noise_gen2(
+    (void)dm2_runtime_noise_gen2(
         &rt->sound_queue, (int8_t)category, (int8_t)0x88,
         (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y,
         1, (int16_t)0x8c, (int16_t)0x80, &sound_env, &sound_receipt);
@@ -15972,16 +15969,18 @@ static int dm2_runtime_process_sound_timer(void *user,
         int16_t sx = (int16_t)slot->barr_04[4];
         int16_t sy = (int16_t)slot->barr_04[5];
 
-        if (slot_map == rt->sound_env.current_map ||
-            slot_map == rt->sound_env.gate_map_a ||
-            slot_map == rt->sound_env.gate_map_b) {
+        {
+            /* The slot's map becomes the current one; GEN1 decides whether
+             * it can be heard there. */
+            DM2_V1_SoundQueueEnv env = rt->sound_env;
             DM2_V1_SoundQueueReceipt snd_rc;
-            dm2_v1_sound_queue_noise_gen1(
+            env.current_map = slot_map;
+            env.gametick = (int32_t)rt->tick_count;
+            (void)dm2_runtime_noise_gen1(
                 &rt->sound_queue,
                 cls1, cls2, cls3,
                 slot->w_0a, slot->w_0c,
-                sx, sy, 1,
-                &rt->sound_env, &snd_rc);
+                sx, sy, 1, &env, &snd_rc);
         }
     }
 
@@ -16192,8 +16191,8 @@ static int dm2_runtime_move_record_between_tiles(
                                           DM2_V1_RECORD_HANDLE_END);
     }
     if (same_tile) return 1;
-    /* A flying missile moves with MOVE_RECORD_TO (SKULLWIN/c_tim_proc.cpp:771),
-     * so it works the floor plates it leaves and enters. */
+    /* A walking creature works the plates it leaves and enters; the trigger
+     * itself passes over whatever floats. */
     dm2_v1_move_record_notify(pools, dungeon, &g_dm2_runtime.timer_queue,
         DM2_V1_MOVE_TRIGGER_REMOVED, (uint16_t)missile, source_map, source_x,
         source_y, g_dm2_runtime.tick_count);
@@ -16375,7 +16374,11 @@ static void dm2_runtime_missile_reschedule_creature(
 {
     DM2_V1_CreatureScheduleReceipt schedule;
     int x = -1, y = -1;
-    if (!attack->hp_applied || attack->rescheduled) return;
+    /* ATTACK_CREATURE leaves the timer alone when the blow is less than the
+     * creature's health or it is dying already (c_creature.cpp:641-646). */
+    if (!attack->hp_applied || attack->rescheduled ||
+        attack->below_threshold || attack->dying_mode)
+        return;
     memset(&schedule, 0, sizeof(schedule));
     if (dm2_runtime_find_creature_tile(&rt->record_pools, dungeon, map,
                                        creature, &x, &y) &&
@@ -16386,9 +16389,98 @@ static void dm2_runtime_missile_reschedule_creature(
         attack->rescheduled = 1;
 }
 
+/* The think timer follows a creature that others have moved
+ * (c_moverec.cpp:960-984). */
+static void dm2_runtime_creature_moved(DM2_V1_RuntimeState *rt,
+                                       DM2_V1_DungeonData *dungeon, int map,
+                                       int x, int y, int16_t creature)
+{
+    DM2_V1_CaiiMoverecActivationReceipt activation;
+    if (!rt->caii_ready) return;
+    memset(&activation, 0, sizeof(activation));
+    (void)dm2_v1_caii_moverec_activation(
+        &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue, map,
+        (unsigned long)rt->tick_count, creature, x, y, &activation);
+}
+
+/* MOVE_RECORD_TO for a creature that arrives where somebody stands already
+ * (c_moverec.cpp:760-967 with TRY_PUSH_OBJECT_TO :25-140): the one that is
+ * there is hurt and pushed to a free neighbour in a random order.  Returns 0
+ * while the tile stays taken. */
+static int dm2_runtime_make_room(DM2_V1_RuntimeState *rt,
+                                 DM2_V1_DungeonData *dungeon, int map, int x,
+                                 int y, unsigned type)
+{
+    static const uint8_t order[4][4] = { /* table1d6a64 */
+        {0, 2, 1, 3}, {1, 0, 2, 3}, {2, 3, 0, 1}, {3, 1, 2, 0}};
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    const int16_t there = dm2_v1_get_creature_at(&rt->record_pools, dungeon,
+                                                 map, x, y);
+    const uint8_t *record = DM2_V1_RECORD_HANDLE_IS_NONE(there) ? NULL
+        : dm2_v1_record_pool_address(&rt->record_pools, there);
+    const DM2_AIDefinition *comer = dm2_v1_creature_ai_spec((int)type);
+    const DM2_AIDefinition *ai = record
+        ? dm2_v1_creature_ai_spec((int)record[4]) : NULL;
+    const int party = map == rt->dungeon_level &&
+        x == dm2_v1_runtime_get_party_x() &&
+        y == dm2_v1_runtime_get_party_y() &&
+        !(comer && (comer->w0AIFlags & 0x8000u) != 0u);
+    const uint8_t *row;
+    if (!comer || (!party && !ai)) return 1;
+    if (!party && (ai->w0AIFlags & 1u) != 0u && ai->Weight > 0xfdu) return 0;
+    row = order[dm2_v1_drops_randdir(&rt->session_rng) & 3u];
+    for (int i = 0; i < 4; ++i) {
+        const int dir = (row[i] + (party ? rt->view_dir : 0)) & 3;
+        const int nx = x + dx[dir], ny = y + dy[dir];
+        int raw, kind, wound;
+        if (nx < 0 || ny < 0 || nx >= dungeon->level_widths[map] ||
+            ny >= dungeon->level_heights[map]) continue;
+        raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, nx, ny);
+        kind = raw < 0 ? 0 : raw >> 5;
+        if (kind == 0 || kind == 3 || kind == 7 ||
+            (kind == 4 && (raw & 7) > 1 && (raw & 7) != 5) ||
+            (kind == 6 && (raw & 4) == 0) ||
+            (!party && (kind == 2 || kind == 5)) ||
+            dm2_v1_get_creature_at(&rt->record_pools, dungeon, map, nx, ny) !=
+                DM2_V1_RECORD_HANDLE_NULL) continue;
+        if (party) {
+            DM2_V1_HeroAttackPartyCallbacks hurt;
+            if (!rt->source_party_valid) return 0;
+            wound = comer->Weight / 8 +
+                dm2_v1_drops_rand16(&rt->session_rng, 10u);
+            memset(&hurt, 0, sizeof(hurt));
+            hurt.hero_count = rt->source_party.heros_in_party;
+            hurt.wound_player = dm2_runtime_cloud_wound_party;
+            hurt.rand16 = dm2_runtime_cloud_rand16;
+            hurt.max16 = dm2_runtime_cloud_max16_ctx;
+            (void)dm2_v1_hero_attack_party((int16_t)wound, 4, 2, &hurt, rt);
+            /* The party moves at the end of this tick. */
+            rt->source_creature_push = dir + 1;
+            rt->source_creature_push_force = 0xfe;
+            return 0;
+        }
+        wound = comer->Weight >> 2;
+        wound += dm2_v1_drops_rand16(&rt->session_rng,
+                                     (uint16_t)(wound / 2 + 1));
+        if (rt->caii_ready && wound > 0) {
+            DM2_V1_CaiiAttackReceipt attack;
+            int completed;
+            (void)dm2_runtime_missile_attack_creature(
+                rt, dungeon, map, there, x, y, wound, &attack, &completed);
+        }
+        if (!dm2_runtime_move_record_between_tiles(
+                &rt->record_pools, dungeon, map, x, y, map, nx, ny, there,
+                there))
+            return 0;
+        dm2_runtime_creature_moved(rt, dungeon, map, nx, ny, there);
+        return 1;
+    }
+    return 0;
+}
+
 /* PROJECTILE_GET_IMPACT_ATTACK for a live DB14. */
 static int dm2_runtime_missile_impact(
-    DM2_V1_RuntimeState *rt, const uint8_t *record, int energy_step,
+    DM2_V1_RuntimeState *rt, const uint8_t *record,
     DM2_V1_ImpactAttackReceipt *impact)
 {
     DM2_V1_ImpactAttackRequest request;
@@ -16399,7 +16491,6 @@ static int dm2_runtime_missile_impact(
     request.dbType = (request.recordLink & 0x3c00) >> 10;
     request.missileEnergyRemaining = record[4];
     request.missileEnergyRemaining2 = record[5];
-    request.missilePowerNibble = energy_step;
     request.queryWord = dm2_runtime_projectile_query_word;
     request.queryWeight = dm2_runtime_projectile_query_weight;
     request.randMask = dm2_runtime_projectile_rand_mask;
@@ -16450,6 +16541,45 @@ static void dm2_runtime_cloud_trigger_floor(
     }
 }
 
+static int dm2_runtime_creature_untouchable(DM2_V1_RuntimeState *rt,
+                                            const uint8_t *record,
+                                            const DM2_AIDefinition *ai);
+static int16_t dm2_runtime_missile_creature_at(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
+    int y, int quarter, int *out_x, int *out_y);
+
+/* What a fireball or lightning does to one creature (c_cloud.cpp:361-405). */
+static int dm2_runtime_blast_creature(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map,
+    int16_t creature, int x, int y, uint16_t effect, int blast)
+{
+    const uint8_t *data = DM2_V1_RECORD_HANDLE_IS_NONE(creature) ? NULL
+        : dm2_v1_record_pool_address(&rt->record_pools, creature);
+    const DM2_AIDefinition *ai = NULL;
+    DM2_V1_CaiiAttackReceipt attack;
+    int resist, completed;
+    if (!data || !rt->caii_ready || !rt->caii.valid || !rt->caii.slots ||
+        !dm2_v1_creature_ai_spec_def((int)data[4], &ai) || !ai ||
+        dm2_runtime_creature_untouchable(rt, data, ai))
+        return 1;
+    if ((ai->w24 & 0x1000u) != 0u && effect != 0xff80u) {
+        blast >>= 2;
+        if (blast < 1) blast = 1;
+    }
+    resist = (ai->w24 >> 4) & 0xf;
+    if (resist == 0xf) return 1;
+    if ((ai->w0AIFlags & 0x20u) != 0u) blast >>= 2;
+    blast -= dm2_v1_drops_rand16(&rt->session_rng,
+                                 (uint16_t)(2 * resist + 1));
+    if (blast <= 0) return 1;
+    if (!dm2_runtime_missile_attack_creature(rt, dungeon, map, creature, x, y,
+                                             blast, &attack, &completed))
+        return 0;
+    dm2_runtime_missile_reschedule_creature(rt, dungeon, map, creature,
+                                            &attack);
+    return 1;
+}
+
 /* CREATE_CLOUD (SKULLWIN/c_cloud.cpp:127-505) for the spells and bombs a
  * missile carries.  Fireball and lightning strike the cell at once; the
  * other clouds act when their 0x19 timer runs.  The caller owns rollback.
@@ -16498,14 +16628,17 @@ static int dm2_runtime_missile_cloud(
         env.facing = (uint16_t)rt->view_dir;
         env.gametick = (int32_t)rt->tick_count;
         memset(&sound, 0, sizeof(sound));
-        (void)dm2_v1_sound_queue_noise_gen2(
+        (void)dm2_runtime_noise_gen2(
             &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe,
             (int8_t)(effect & 0x7fu), (int16_t)x, (int16_t)y, 1, 0x6c,
             (int16_t)volume, &env, &sound);
     }
     memset(&timer, 0, sizeof(timer));
     timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-        (((uint32_t)rt->tick_count + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        (((uint32_t)rt->tick_count +
+          (effect == 0xffe4u ? 5u
+               : effect == 0xff8eu ? (uint32_t)(strength / 2) : 1u)) &
+         DM2_V1_SOURCE_TIMER_TICK_MASK);
     timer.type = DM2_V1_TIMER_PROCESS_CLOUD;
     timer.value_a = (int16_t)((x & 0xff) | ((y & 0xff) << 8));
     timer.value_b = handle;
@@ -16513,11 +16646,13 @@ static int dm2_runtime_missile_cloud(
                                               NULL) != DM2_V1_SOURCE_TIMER_OK)
         return 0;
 
-    if (effect == 0xff80u || effect == 0xff82u) {
-        int blast = strength / 2 + 1;
+    if (effect == 0xff80u || effect == 0xff82u || effect == 0xffb0u ||
+        effect == 0xffb1u) {
+        int blast = strength / 2 + 1, full, near_x = x, near_y = y;
         int16_t creature;
         blast += dm2_v1_drops_rand16(&rt->session_rng, (uint16_t)blast) + 1;
-        if (effect == 0xff82u) blast >>= 1;
+        full = blast;
+        if (effect == 0xff82u || effect == 0xffb1u) blast >>= 1;
         if (blast > 0 && party_here && rt->source_party_valid) {
             DM2_V1_HeroAttackPartyCallbacks party;
             memset(&party, 0, sizeof(party));
@@ -16530,32 +16665,18 @@ static int dm2_runtime_missile_cloud(
         }
         creature = dm2_v1_get_creature_at(&rt->record_pools, dungeon, map,
                                           x, y);
-        if (blast > 0 && creature != DM2_V1_RECORD_HANDLE_NULL &&
-            rt->caii_ready && rt->caii.valid && rt->caii.slots) {
-            const uint8_t *data = dm2_v1_record_pool_address(
-                &rt->record_pools, creature);
-            const DM2_AIDefinition *ai = NULL;
-            DM2_V1_CaiiAttackReceipt attack;
-            int resist, completed;
-            if (!data || !dm2_v1_creature_ai_spec_def((int)data[4], &ai) ||
-                !ai)
+        if (blast > 0) {
+            if (!dm2_runtime_blast_creature(rt, dungeon, map, creature, x, y,
+                                            effect, blast))
                 return 0;
-            if ((ai->w24 & 0x1000u) != 0u && effect != 0xff80u) {
-                blast >>= 2;
-                if (blast < 1) blast = 1;
-            }
-            resist = (ai->w24 >> 4) & 0xf;
-            if (resist != 0xf) {
-                if ((ai->w0AIFlags & 0x20u) != 0u) blast >>= 2;
-                blast -= dm2_v1_drops_rand16(&rt->session_rng,
-                                             (uint16_t)(2 * resist + 1));
-                if (!dm2_runtime_missile_attack_creature(
-                        rt, dungeon, map, creature, x, y, blast, &attack,
-                        &completed))
-                    return 0;
-                dm2_runtime_missile_reschedule_creature(rt, dungeon, map,
-                                                        creature, &attack);
-            }
+            /* The creature that stands half in this quarter gets half. */
+            creature = dm2_runtime_missile_creature_at(
+                rt, dungeon, map, x, y, cell, &near_x, &near_y);
+            if (creature != DM2_V1_RECORD_HANDLE_NULL &&
+                (near_x != x || near_y != y) &&
+                !dm2_runtime_blast_creature(rt, dungeon, map, creature,
+                                            near_x, near_y, effect, full >> 1))
+                return 0;
         }
     } else if (effect == 0xff84u || effect == 0xff8du) {
         const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
@@ -16677,7 +16798,7 @@ static int dm2_runtime_missile_finish(
 /* The party case of 075f_0af9 (skmove.cpp:1396-1462).  Returns 0 when no
  * living champion stands in the missile's quarter. */
 static int dm2_runtime_missile_hit_champion(
-    DM2_V1_RuntimeState *rt, const uint8_t *record, int energy_step,
+    DM2_V1_RuntimeState *rt, const uint8_t *record,
     int cell, int direction)
 {
     DM2_RuntimeCcmGoalContext goal;
@@ -16687,7 +16808,7 @@ static int dm2_runtime_missile_hit_champion(
     goal.runtime = rt;
     hero = dm2_runtime_ccm_get_player_at_position(&goal, (uint8_t)cell);
     if (hero < 0) return 0;
-    if (!dm2_runtime_missile_impact(rt, record, energy_step, &impact) ||
+    if (!dm2_runtime_missile_impact(rt, record, &impact) ||
         impact.impactAttack <= 0)
         return 1;
     poison = impact.poisonAttackDamage;
@@ -16709,7 +16830,7 @@ static int dm2_runtime_missile_hit_champion(
  * crosses the middle of a door tile.  Returns 0 when it flies on. */
 static int dm2_runtime_missile_hit_door(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
-    int y, const uint8_t *record, int energy_step)
+    int y, const uint8_t *record)
 {
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
     const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
@@ -16746,7 +16867,7 @@ static int dm2_runtime_missile_hit_door(
                 return 0;
         }
     }
-    if (!dm2_runtime_missile_impact(rt, record, energy_step, &impact))
+    if (!dm2_runtime_missile_impact(rt, record, &impact))
         return 1;
     power = impact.impactAttack + 1;
     power += dm2_v1_drops_rand16(&rt->session_rng, (uint16_t)power);
@@ -16815,11 +16936,11 @@ static int16_t dm2_runtime_missile_creature_at(
     int16_t creature;
     *out_x = x;
     *out_y = y;
-    if (map == rt->dungeon_level) {
+    {
         DM2_RuntimeFloorCreatureQuery query = {0};
         uint32_t found = 0xffffu;
-        if (dm2_runtime_near_creature(rt, x, y, (uint16_t)quarter, &found,
-                                      &query)) {
+        if (dm2_runtime_near_creature(rt, map, x, y, (uint16_t)quarter,
+                                      &found, &query)) {
             creature = (int16_t)(uint16_t)found;
             if (DM2_V1_RECORD_HANDLE_IS_NONE(creature))
                 return DM2_V1_RECORD_HANDLE_NULL;
@@ -16931,13 +17052,16 @@ static void dm2_runtime_missile_shove(
                 &rt->record_pools, dungeon, &rt->timer_queue, creature,
                 (int16_t)x, (int16_t)y, (int16_t)to_x, (int16_t)to_y, -1, map,
                 (uint32_t)rt->tick_count, &move) && move.valid) {
+            dm2_runtime_creature_moved(rt, dungeon, map, to_x, to_y, creature);
             dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
             dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, to_x, to_y);
         }
     }
     if (map == rt->dungeon_level && x == dm2_v1_runtime_get_party_x() &&
-        y == dm2_v1_runtime_get_party_y())
+        y == dm2_v1_runtime_get_party_y()) {
         rt->source_creature_push = (dir & 3) + 1;
+        rt->source_creature_push_force = force;
+    }
 }
 
 static int dm2_runtime_wall_is_alcove(DM2_V1_RuntimeState *rt,
@@ -17026,7 +17150,7 @@ static int dm2_runtime_step_missile_timer(
     int map, start_map, x, y, size_dungeon = 0;
     int16_t missile;
     uint16_t packed_b, energy_step;
-    uint8_t record_energy;
+    int spent = 0;
     int move_dir;
     int record_direction;
     int reflector_ahead = 0;
@@ -17174,14 +17298,9 @@ static int dm2_runtime_step_missile_timer(
         if (dm2_runtime_ccm_get_player_at_position(
                 &goal, (uint8_t)record_direction) >= 0 &&
             dm2_runtime_missile_hit_champion(
-                rt, record, (int)energy_step, record_direction, move_dir))
+                rt, record, record_direction, move_dir))
             struck = 1;
     }
-    if (!struck && !front_quarter && dungeon->square_bytes == 1 &&
-        ((dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) >> 5) & 7) == 4 &&
-        dm2_runtime_missile_hit_door(rt, dungeon, map, x, y, record,
-                                     (int)energy_step))
-        struck = 1;
     /* 075f_0af9 (SKULLWIN/c_move.cpp:1635-1838): the creature on the missile's
      * own tile. A new 0x1D missile has not left its launch tile yet and strikes
      * nothing (SKWINDOS/dm2bye.cpp:3652-3695). */
@@ -17222,8 +17341,7 @@ static int dm2_runtime_step_missile_timer(
                 land_cell = ((move_dir & 1) != (record_direction & 1))
                     ? (record_direction + 1) & 3 : (record_direction + 3) & 3;
             }
-            if (!dm2_runtime_missile_impact(rt, record, (int)energy_step,
-                                            &impact))
+            if (!dm2_runtime_missile_impact(rt, record, &impact))
                 goto missile_rollback;
             memset(&attack, 0, sizeof(attack));
             blow = ai->ArmorClass != 0
@@ -17287,7 +17405,26 @@ static int dm2_runtime_step_missile_timer(
                 ++g_dm2_missile_impact_sequence;
         }
     }
-    if (!struck && front_quarter && !reflector_ahead &&
+    /* The step costs its energy before the door and the wall ahead are met,
+     * and a missile without any left just drops (c_tim_proc.cpp:552-585).  A
+     * new 0x1D missile only becomes 0x1E. */
+    if (!struck && timer->type != 0x1du) {
+        spent = (uint16_t)record[4] <= energy_step;
+        if (!spent) {
+            record[4] = (uint8_t)(record[4] - (uint8_t)energy_step);
+            record[5] = record[5] >= (uint8_t)energy_step
+                ? (uint8_t)(record[5] - (uint8_t)energy_step) : 0u;
+            if (dungeon_record) {
+                dungeon_record[4] = record[4];
+                dungeon_record[5] = record[5];
+            }
+        }
+    }
+    if (!struck && !spent && !front_quarter && dungeon->square_bytes == 1 &&
+        ((dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) >> 5) & 7) == 4 &&
+        dm2_runtime_missile_hit_door(rt, dungeon, map, x, y, record))
+        struck = 1;
+    if (!struck && !spent && front_quarter && !reflector_ahead &&
         dm2_runtime_missile_blocked_ahead(dungeon, map, x, y, move_dir)) {
         static const int wall_dx[4] = {0, 1, 0, -1};
         static const int wall_dy[4] = {-1, 0, 1, 0};
@@ -17321,25 +17458,13 @@ static int dm2_runtime_step_missile_timer(
         return 1;
     }
 
-    record_energy = record[4];
-    if (timer->type != 0x1du && (uint16_t)record_energy <= energy_step) {
+    if (spent) {
         if (!dm2_runtime_missile_finish(rt, dungeon, map, x, y, missile,
                                         record_direction, x, y,
                                         record_direction,
                                         DM2_V1_RECORD_HANDLE_NULL, 0))
             goto missile_rollback;
     } else {
-        /* 0x1D only changes the continuation type to 0x1E. Source energy
-         * loss begins when that continuation runs on the following tick. */
-        if (timer->type != 0x1du) {
-            record[4] = (uint8_t)(record[4] - (uint8_t)energy_step);
-            record[5] = record[5] >= (uint8_t)energy_step
-                ? (uint8_t)(record[5] - (uint8_t)energy_step) : 0u;
-            if (dungeon_record) {
-                dungeon_record[4] = record[4];
-                dungeon_record[5] = record[5];
-            }
-        }
         {
             /* c_tim_proc.cpp:568-753: after the energy write, a normal
              * passage advances the DB14 record to the direction-selected
@@ -17469,11 +17594,12 @@ static int dm2_runtime_step_missile_timer(
             continuation.ticks_and_map =
                 ((uint32_t)(map & 0xff) << 24) |
                 ((tick + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
-            if (!dm2_runtime_requeue_missile(rt, dungeon, missile, &continuation))
-                goto missile_rollback;
+            /* The creatures ahead are warned first. */
             if (next_x != x || next_y != y || map != start_map)
                 dm2_runtime_missile_warn_ahead(rt, dungeon, map, next_x,
                                                next_y, move_dir);
+            if (!dm2_runtime_requeue_missile(rt, dungeon, missile, &continuation))
+                goto missile_rollback;
         }
     }
     dm2_v1_record_pool_set_free(&pool_backup);
@@ -24972,7 +25098,7 @@ int dm2_v1_runtime_press_door_button(int target_index)
         env.current_map = (int16_t)map;
         env.gametick = rt->tick_count;
         memset(&sound, 0, sizeof(sound));
-        (void)dm2_v1_sound_queue_noise_gen1(&rt->sound_queue, 3, 0,
+        (void)dm2_runtime_noise_gen1(&rt->sound_queue, 3, 0,
             (int8_t)0x88, 0x8c, 0x80, (int16_t)game->party_x,
             (int16_t)game->party_y, 1, &env, &sound);
     }
@@ -25563,7 +25689,7 @@ static void dm2_runtime_queue_wall_switch_sound(
             env.current_map = (int16_t)rt->dungeon_level;
             env.gametick = rt->tick_count;
             memset(&sound, 0, sizeof(sound));
-            (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
+            (void)dm2_runtime_noise_gen2(&rt->sound_queue,
                 9, (int8_t)0x88, (int8_t)0xfe, (int8_t)wall_index,
                 (int16_t)game->party_x, (int16_t)game->party_y,
                 1, 0x8c, 0x80, &env, &sound);
@@ -27839,7 +27965,7 @@ static void dm2_runtime_bump_noise(DM2_V1_RuntimeState *rt, int hero,
     env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
     env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
     env.gametick = (int32_t)rt->tick_count;
-    (void)dm2_v1_sound_queue_noise_gen2(
+    (void)dm2_runtime_noise_gen2(
         &rt->sound_queue, 0x16, (int8_t)0x8a, (int8_t)0xfe,
         rt->source_party.hero[hero].herotype, (int16_t)x,
         (int16_t)y, 1, 0x64, 0xc8, &env, &sound);
@@ -27887,22 +28013,41 @@ static int dm2_runtime_stair_direction(DM2_V1_DungeonData *dungeon, int map,
  * notices the shove one time in four, and the party moves if anyone does. */
 static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
 {
-    int dir, x, y, felt = 0;
-    if (!rt || !rt->source_creature_push) return;
+    int dir, force, x, y, delay = 0, alive = 0, load = 0;
+    int16_t weight[DM2_MAX_HEROES] = {0, 0, 0, 0};
+    if (!rt) return;
+    /* A shove that had to wait for the party's pace. */
+    if (rt->pushed_step_wait > 0 && --rt->pushed_step_wait == 0 &&
+        !rt->source_creature_push)
+        (void)dm2_runtime_move_internal(rt->pushed_step_dir, 0, 1, 0, NULL);
+    if (!rt->source_creature_push) return;
     dir = rt->source_creature_push - 1;
+    force = rt->source_creature_push_force;
     rt->source_creature_push = 0;
     if (!rt->source_party_valid || !rt->boot || !rt->boot->dm2_state) return;
     x = dm2_v1_runtime_get_party_x();
     y = dm2_v1_runtime_get_party_y();
+    /* c_move.cpp:745-800: every living champion grunts and the party moves,
+     * unless a weaker push than 0xfe meets a heavy party. */
     for (int i = 0; i < rt->source_party.heros_in_party &&
                     i < DM2_MAX_HEROES; ++i) {
-        if (rt->source_party.hero[i].curHP == 0 ||
-            dm2_v1_drops_randdir(&rt->session_rng) != 0u)
-            continue;
+        if (rt->source_party.hero[i].curHP == 0) continue;
         dm2_runtime_bump_noise(rt, i, x, y);
-        ++felt;
+        load += rt->source_party.hero[i].weight / 10;
+        ++alive;
     }
-    if (felt) (void)dm2_runtime_move_internal(dir, 0, 1, 0, NULL);
+    if (alive == 0 || (force < 0xfe && force <= load / alive + 40)) return;
+    /* PERFORM_MOVE lets a step forward or back wait half the walk delay
+     * (c_move.cpp:264-300). */
+    if (((dir - rt->source_party.absdir) & 1) == 0 &&
+        rt->source_movement_valid &&
+        dm2_runtime_source_party_walk_delay(rt, &delay, weight) && delay > 1) {
+        rt->pushed_step_dir = dir;
+        rt->pushed_step_wait = delay / 2;
+        return;
+    }
+    (void)dm2_runtime_move_internal(dir, 0, 1, delay,
+                                    delay > 0 ? weight : NULL);
 }
 
 /* ATTACK_DOOR on a closed door with the given power; fire asks door bit 7
@@ -28611,7 +28756,7 @@ static void dm2_runtime_push_pull_failed_lift_noise(
     env.party_y = (int16_t)y;
     env.gametick = (int32_t)rt->tick_count;
     memset(&sound, 0, sizeof(sound));
-    if (!dm2_v1_sound_queue_noise_gen2(
+    if (!dm2_runtime_noise_gen2(
             &rt->sound_queue, 0x16, (int8_t)0x82, (int8_t)0xfe,
             rt->source_party.hero[hero_index].herotype,
             (int16_t)x, (int16_t)y, 1, 0x69, 0xc8, &env, &sound) ||
@@ -28622,23 +28767,6 @@ static void dm2_runtime_push_pull_failed_lift_noise(
             memcpy(sound_before.ssound_entries, entries_before, entries_size);
         free(entries_before);
         return;
-    }
-    if (sound.timer_queue_pending) {
-        DM2_V1_SourceTimer timer;
-        memset(&timer, 0, sizeof(timer));
-        timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-            ((uint32_t)sound.timer_mticks & DM2_V1_SOURCE_TIMER_TICK_MASK);
-        timer.type = sound.timer_type;
-        timer.actor = sound.timer_actor;
-        timer.value_a = (uint16_t)sound.timer_a;
-        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL) !=
-            DM2_V1_SOURCE_TIMER_OK) {
-            rt->sound_queue = sound_before;
-            rt->timer_queue = timers_before;
-            if (entries_before && sound_before.ssound_entries)
-                memcpy(sound_before.ssound_entries, entries_before,
-                       entries_size);
-        }
     }
     free(entries_before);
 }
@@ -29815,7 +29943,7 @@ static void dm2_runtime_request_mouth_sound(
     memset(&queued, 0, sizeof(queued));
     /* SKWINDOS/dm2byf.cpp:7239: both food and water request this
      * immediate hero-type sound after the item transaction succeeds. */
-    if (dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
+    if (dm2_runtime_noise_gen2(&rt->sound_queue,
             0x16,
             rt->boot && dm2_v1_boot_uses_pc_interface(rt->boot)
                 ? (int8_t)hero->herotype : (int8_t)0x83,
@@ -30948,7 +31076,7 @@ static int dm2_runtime_ccm_creature_launch(
         sound_env.current_map = (int16_t)goal->map;
         sound_env.gametick = rt->tick_count;
         memset(&sound_receipt, 0, sizeof(sound_receipt));
-        (void)dm2_v1_sound_queue_noise_gen2(
+        (void)dm2_runtime_noise_gen2(
             &rt->sound_queue, (int8_t)item_cls1, (int8_t)0x86,
             (int8_t)0xfe, (int8_t)item_cls2, (int16_t)goal->x,
             (int16_t)goal->y, 1, 0x6e, 0x80,
@@ -31056,16 +31184,14 @@ static int dm2_runtime_ccm_creature_cast(
         goal, slot, creature_type, (uint16_t)(0xff00u | slot[0x1e]), power,
         step);
     if (result != 0) return 1;
-    /* AIDefinition byte@9 bit 4: the spell costs the caster hit points.  The
-     * amount goes through the pending-damage word that the next
-     * THINK_CREATURE hands to WOUND_CREATURE. */
+    /* AIDefinition byte@9 bit 4: the spell costs the caster hit points
+     * at once (c_creature.cpp:1957-1966). */
     if ((ai->b9x & 0x10u) != 0u) {
-        uint32_t pending = (uint32_t)slot[0x14] | ((uint32_t)slot[0x15] << 8);
-        pending += (uint32_t)(power >> 1) +
+        const uint32_t wound = (uint32_t)(power >> 1) +
             (dm2_runtime_ccm_randbit(goal) != 0 ? 1u : 0u);
-        if (pending > 0x7fffu) pending = 0x7fffu;
-        slot[0x14] = (uint8_t)(pending & 0xffu);
-        slot[0x15] = (uint8_t)(pending >> 8);
+        (void)dm2_runtime_wound_creature(
+            rt, (DM2_V1_DungeonData *)rt->boot->dungeon_data, goal->map,
+            goal->x, goal->y, goal->record_handle, (uint16_t)wound);
     }
     return 0;
 }
@@ -31330,7 +31456,7 @@ static void dm2_runtime_ccm_merchandise_queue_noise(
     env.current_map = (int16_t)merch->goal->map;
     env.gametick = rt->tick_count;
     memset(&receipt, 0, sizeof(receipt));
-    (void)dm2_v1_sound_queue_noise_gen2(
+    (void)dm2_runtime_noise_gen2(
         &rt->sound_queue, (int8_t)cls1, (int8_t)0x85,
         (int8_t)0xfe, (int8_t)cls2,
         (int16_t)merch->goal->table_x, (int16_t)merch->goal->table_y,
@@ -33341,7 +33467,7 @@ int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value)
             env.facing = (uint16_t)rt->view_dir;
             memset(&queued, 0, sizeof(queued));
             rt->source_sound_option_queued = -1;
-            if (dm2_v1_sound_queue_noise_gen1(&rt->sound_queue, 3,
+            if (dm2_runtime_noise_gen1(&rt->sound_queue, 3,
                     0, (int8_t)0x8b, 0x6c, 0xc8, env.party_x,
                     env.party_y, 0, &env, &queued) &&
                 queued.play_sound_requested &&
@@ -33549,6 +33675,7 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
     memset(&g_dm2_runtime.source_push_pull_pending, 0,
            sizeof(g_dm2_runtime.source_push_pull_pending));
     g_dm2_runtime.source_creature_push = 0;
+    g_dm2_runtime.pushed_step_wait = 0;
     g_dm2_runtime.leader_hand_object = 0u;
     memset(g_dm2_runtime.champion_inventory_objects, 0,
            sizeof(g_dm2_runtime.champion_inventory_objects));
@@ -36776,7 +36903,7 @@ static int16_t dm2_runtime_floor_generator_allocate(
         sound_env.current_map = (int16_t)generator->map;
         sound_env.gametick = (int32_t)generator->runtime->tick_count;
         memset(&sound_receipt, 0, sizeof(sound_receipt));
-        (void)dm2_v1_sound_queue_noise_gen1(
+        (void)dm2_runtime_noise_gen1(
             &generator->runtime->sound_queue, 0x0f,
             (int8_t)record[4], (int8_t)something.noise_index,
             0x46, 0x80, (int16_t)x, (int16_t)y, 1,
@@ -36806,7 +36933,7 @@ static int dm2_runtime_floor_generator_noise(
     memset(&sound, 0, sizeof(sound));
     /* skdefine.h::SOUND_STD_TELEPORT_MESSAGE is 0x02. The queue rejects
      * normal map-gate/missing-sample cases as best-effort source audio. */
-    return dm2_v1_sound_queue_noise_gen1(
+    return dm2_runtime_noise_gen1(
         &rt->sound_queue, 0x03, 0x00, 0x02, 0x61, 0x80,
         (int16_t)x, (int16_t)y, 1, &env, &sound);
 }
@@ -36827,7 +36954,7 @@ static int dm2_runtime_wall_generator_noise(
     env.current_map = (int16_t)map;
     env.gametick = (int32_t)game_tick;
     memset(&sound, 0, sizeof(sound));
-    return dm2_v1_sound_queue_noise_gen1(
+    return dm2_runtime_noise_gen1(
         &rt->sound_queue, 0x03, 0x00, (int8_t)0x89, 0x61, 0x80,
         (int16_t)x, (int16_t)y, 1, &env, &sound);
 }

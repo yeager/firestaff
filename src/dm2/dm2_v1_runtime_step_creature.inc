@@ -131,7 +131,8 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
         return solid ? DM2_STEP_BUMP : DM2_STEP_STOP;
     }
     /* Somebody on the way in from a square next to it. */
-    if (dm2_runtime_near_creature(rt, x, y, 0xffu, &near_creature, &query) &&
+    if (dm2_runtime_near_creature(rt, map, x, y, 0xffu, &near_creature,
+                                  &query) &&
         near_creature != 0xffffu &&
         (record = dm2_v1_record_pool_address(&rt->record_pools,
                                              (int16_t)near_creature)) &&

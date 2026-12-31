@@ -5,7 +5,7 @@
 #include <string.h>
 
 /* c_creature.cpp uses table1d26f8 for wound type selection */
-const uint8_t dm2_v1_table1d26f8[3] = { 0x01, 0x02, 0x04 };
+const uint8_t dm2_v1_table1d26f8[4] = { 0x20, 0x10, 0x08, 0x04 };
 
 int32_t dm2_v1_creature_attacks_player_receipt(
     const DM2_V1_CreatureAttacksPlayerState *state,
@@ -126,7 +126,8 @@ int32_t dm2_v1_creature_attacks_player_receipt(
     {
         int16_t r1 = cb->rand_fn(ctx);
         int16_t r2 = r1;
-        int16_t masked = (int16_t)((r1 ^ (r1 >> 8)) & 0x70);
+        /* The source moves the draw to a byte register before it masks. */
+        int16_t masked = (int16_t)(r1 & 0x70);
         int use_default = 0;
 
         if (masked == 0) {
@@ -136,22 +137,22 @@ int32_t dm2_v1_creature_attacks_player_receipt(
             if (spec_1a == 0) {
                 use_default = 1;
             } else {
-                int16_t r2_masked = (int16_t)((r2 ^ (r2 >> 8)) & 0xF);
+                int16_t r2_masked = (int16_t)(r2 & 0xF);
                 if (r2_masked == 0) r2_masked = 1;
                 int16_t idx = 0;
                 for (;;) {
                     if (idx >= 3) break;
                     int16_t nibble = (int16_t)(spec_1a & 0xF);
                     if (r2_masked <= nibble) break;
-                    spec_1a >>= 4;
+                    spec_1a = (int16_t)((uint16_t)spec_1a >> 4);
                     idx++;
                 }
-                wound_type = (int16_t)dm2_v1_table1d26f8[idx < 3 ? idx : 2];
+                wound_type = (int16_t)dm2_v1_table1d26f8[idx];
             }
         }
 
         if (use_default) {
-            wound_type = (int16_t)((r2 ^ (r2 >> 8)) & 0x1) + 1;
+            wound_type = (int16_t)((r2 & 0x1) + 1);
         }
     }
 

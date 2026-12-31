@@ -14,18 +14,12 @@ static void dm2_runtime_level_text(DM2_V1_RuntimeState *rt,
                                    int y, uint8_t *record)
 {
     const uint16_t w2 = dm2_runtime_record_rd16(rt, record + 2);
-    DM2_V1_SourceTimer timer;
-    DM2_V1_ProceedTimersReceipt receipt;
     /* The visible bit marks a creature that has been made already. */
     if ((w2 & 7u) != 2u || (w2 >> 11) != DM2_TEXT_USE_ARRIVAL_CREATURE) return;
-    memset(&timer, 0, sizeof(timer));
-    memset(&receipt, 0, sizeof(receipt));
-    timer.type = 0x5eu; /* the timer that makes a creature the same way */
-    timer.ticks_and_map = ((uint32_t)map << 24) |
-        (rt->tick_count & DM2_V1_SOURCE_TIMER_TICK_MASK);
-    timer.value_a = (int16_t)(x | (y << 8));
-    timer.value_b = (int16_t)((w2 >> 3) & 0xffu);
-    if (!dm2_runtime_alloc_new_creature_timer(rt, &timer, 0, &receipt)) return;
+    if (!dm2_runtime_new_creature_on_tile(
+            rt, map, x, y, (w2 >> 3) & 0xffu,
+            dm2_v1_drops_randdir(&rt->session_rng)))
+        return;
     dm2_runtime_record_wr16(rt, record + 2, (uint16_t)(w2 | 1u));
     (void)dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
 }
@@ -94,5 +88,8 @@ static void dm2_runtime_level_arrival(DM2_V1_RuntimeState *rt)
     rt->entered_level_plus_one = map + 1;
     if (left >= 0 && left < dungeon->level_count)
         dm2_runtime_level_actuators(rt, dungeon, left, 0);
+    /* LOAD_LOCALLEVEL_DYN updates the weather once more on a new level
+     * (c_loadlevel.cpp:1079). */
+    if (left >= 0) (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
     dm2_runtime_level_actuators(rt, dungeon, map, 1);
 }

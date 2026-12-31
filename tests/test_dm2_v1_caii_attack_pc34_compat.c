@@ -180,6 +180,13 @@ static int activate(DM2_V1_RecordPoolSet *set, DM2_V1_DungeonData *dungeon,
                                          x, y, alloc);
 }
 
+static int word1_33(int creature_type, uint16_t *value)
+{
+    (void)creature_type;
+    *value = 33u;
+    return 1;
+}
+
 int main(void)
 {
     static uint8_t raw[RAW_SIZE];
@@ -267,7 +274,8 @@ int main(void)
           "vl_18 == 0 without a slot takes the source early return");
 
     /* ── (f) full completion: bit0-set creature, alloc through the
-     * gate, HP add, champion bit set, reschedule issued ────────────── */
+     * gate, HP add, reschedule issued.  A fixture draws no reaction
+     * (c_creature.cpp:393) ─────────────────────────────────────────── */
     reset_world(&set, &caii, &queue);
     rng.random = 0;
     memset(&rc, 0, sizeof(rc));
@@ -278,17 +286,16 @@ int main(void)
               rc.alloc_performed == 1 &&
               rc.hp_word_after == 10 &&
               rc.aggro_evaluated == 0 &&
-              rc.reaction_roll == 0 &&
-              rc.reaction_success == 1 &&
-              rc.champion_bit_set == 1 &&
+              rc.reaction_success == 0 &&
+              rc.champion_bit_set == 0 &&
               rc.final_rg1 == 0 &&
               rc.rescheduled == 1 &&
               rc.timer_ticket != 0u,
           "type-12 attack completes end-to-end");
     rec0 = set.pools[4].bytes;
-    CHECK(rd16(rec0 + 0xa) == 0x0004u,
-          "champion bit (1 << 2) OR-ed into record word@0xa");
-    CHECK(rd16(rec0 + 0xa) == 0x0004u && queue.count == 1,
+    CHECK(rd16(rec0 + 0xa) == 0u,
+          "a fixture remembers no champion in record word@0xa");
+    CHECK(queue.count == 1,
           "think timer re-queued after the attack");
 
     /* ── (g) aggro high band + closed c_ai gate: stream stays
@@ -317,7 +324,7 @@ int main(void)
      * and DM2_ai_13e4_0360 (argl0 == 0) writes slot byte@0x17 ──────── */
     reset_world(&set, &caii, &queue);
     rng.random = 0; /* draws: survival bit 0, entry bit 1, RANDDIR 2,
-                     * reaction r16 60 */
+                     */
     memset(&rc, 0, sizeof(rc));
     CHECK(dm2_v1_caii_attack_creature(&set, &dungeon, &caii, &queue, &rng,
                                       0, 400ul, rec_handle(0), 0, 0, 2, 0,
@@ -333,14 +340,13 @@ int main(void)
               rc.ai_turn_facing == 0 &&
               rc.ai_turn_dir == 7 &&
               rc.ai_turn_applied == 1 &&
-              rc.reaction_roll == 60 &&
               rc.reaction_success == 0 &&
               rc.completed == 1,
           "bound c_ai turn block turns the creature toward the attack");
     rec0 = set.pools[4].bytes;
     slot = caii.slots + (size_t)rec0[5] * DM2_V1_CAII_SLOT_SIZE;
     CHECK(rd16(rec0 + 0xa) == 0u,
-          "reaction roll 60 >= strength 50 leaves word@0xa untouched");
+          "no reaction roll leaves word@0xa untouched");
     CHECK(slot[0x17] == 7u,
           "slot byte@0x17 holds the bound turn direction (c_ai.cpp:5946)");
 
@@ -442,49 +448,52 @@ int main(void)
 
     /* ── (m) champion bit cleared when vol bit 0x8000 is set ────────── */
     reset_world(&set, &caii, &queue);
-    CHECK(activate(&set, &dungeon, &caii, &queue, 0, 0, 0, &alloc) == 1,
-          "type-12 creature pre-activated for the clear path");
-    rec0 = set.pools[4].bytes;
-    wr16(rec0 + 0xa, (int16_t)0x0006); /* bits 1+2 preset */
+    CHECK(activate(&set, &dungeon, &caii, &queue, 1, 0, 1, &alloc) == 1,
+          "type-7 creature pre-activated for the clear path");
+    rec1 = set.pools[4].bytes + 16;
+    wr16(rec1 + 0xa, (int16_t)0x0006); /* bits 1+2 preset */
     rng.random = 0;
     memset(&rc, 0, sizeof(rc));
     CHECK(dm2_v1_caii_attack_creature(&set, &dungeon, &caii, &queue, &rng,
-                                      0, 950ul, rec_handle(0), 0, 0, 0, 0,
+                                      0, 950ul, rec_handle(1), 0, 1, 0, 1,
                                       0x8001, 50, 5, &rc) == 1 &&
               rc.champion_bit_cleared == 1 &&
               rc.champion_bit_set == 0 &&
-              rd16(rec0 + 0xa) == 0x0004u,
+              rd16(rec1 + 0xa) == 0x0004u,
           "vw_20 set: champion bit AND-ed out of record word@0xa");
 
     /* ── (n) table1d613a chain reaches rg1 = 1 via & 2 ─────────────── */
     reset_world(&set, &caii, &queue);
-    CHECK(activate(&set, &dungeon, &caii, &queue, 0, 0, 0, &alloc) == 1,
-          "type-12 creature pre-activated for the chain path");
+    CHECK(activate(&set, &dungeon, &caii, &queue, 1, 0, 1, &alloc) == 1,
+          "type-7 creature pre-activated for the chain path");
     slot = caii.slots + (size_t)alloc.slot_index * DM2_V1_CAII_SLOT_SIZE;
     slot[0x1a] = 0x0eu; /* table1d613a[0x0e] = 0x12: & 0x10 and & 2 */
-    rec0 = set.pools[4].bytes;
-    wr16(rec0 + 0xa, 0x0004); /* aggro bit preset: keeps rg7 == 0 so the
+    rec1 = set.pools[4].bytes + 16;
+    wr16(rec1 + 0xa, 0x0004); /* aggro bit preset: keeps rg7 == 0 so the
                                * c_ai gate stay out of this probe */
     rng.random = 0;
     memset(&rc, 0, sizeof(rc));
+    dm2_v1_caii_set_gdat_word1_fn(word1_33);
     CHECK(dm2_v1_caii_attack_creature(&set, &dungeon, &caii, &queue, &rng,
-                                      0, 980ul, rec_handle(0), 0, 0, 0, 0,
-                                      0x0000, 50, 5, &rc) == 1 &&
+                                      0, 980ul, rec_handle(1), 0, 1, 0, 1,
+                                      0x0006, 50, 5, &rc) == 1 &&
               rc.final_rg1 == 1 &&
               rc.completed == 1,
           "t613a & 0x10 -> w1 33 -> t6 & 0x410 -> t613a & 2 -> rg1 = 1");
+    dm2_v1_caii_set_gdat_word1_fn(dm2_v1_creature_gdat_word1);
 
     /* ── (o) mode byte beyond the proven table span fails closed ────── */
     reset_world(&set, &caii, &queue);
-    CHECK(activate(&set, &dungeon, &caii, &queue, 0, 0, 0, &alloc) == 1,
-          "type-12 creature pre-activated for the span guard");
+    CHECK(activate(&set, &dungeon, &caii, &queue, 1, 0, 1, &alloc) == 1,
+          "type-7 creature pre-activated for the span guard");
     slot = caii.slots + (size_t)alloc.slot_index * DM2_V1_CAII_SLOT_SIZE;
     slot[0x1a] = 0x60u; /* > 0x55: outside table1d613a's proven span */
+    wr16(set.pools[4].bytes + 16 + 0xa, 0x0004);
     rng.random = 0;
     memset(&rc, 0, sizeof(rc));
     CHECK(dm2_v1_caii_attack_creature(&set, &dungeon, &caii, &queue, &rng,
-                                      0, 990ul, rec_handle(0), 0, 0, 0, 0,
-                                      0x0000, 50, 5, &rc) == 0 &&
+                                      0, 990ul, rec_handle(1), 0, 1, 0, 1,
+                                      0x0006, 50, 5, &rc) == 0 &&
               rc.hp_applied == 1 &&
               rc.mode_b1a_out_of_span == 1 &&
               rc.rescheduled == 0,
@@ -504,14 +513,12 @@ int main(void)
               rc.ai_turn_vector_dir == -1 &&
               rc.ai_turn_dir == -1 &&
               rc.ai_turn_applied == 0 &&
-              rc.reaction_roll == 34 &&
-              rc.reaction_success == 1 &&
-              rc.champion_bit_set == 1 &&
+              rc.champion_bit_set == 0 &&
               rc.completed == 1,
           "entry flip 0 skips the turn, stream stays aligned");
     rec0 = set.pools[4].bytes;
-    CHECK(rd16(rec0 + 0xa) == 0x0002u,
-          "champion bit (1 << 1) OR-ed after the aligned reaction roll");
+    CHECK(rd16(rec0 + 0xa) == 0u,
+          "a fixture remembers no champion after the skipped turn either");
 
     /* ── (q) skip00248 reversal: RANDDIR 0 reverses the vector before
      * the final dance (seed 23: survival 0, entry 1, RANDDIR 0) ────── */
@@ -526,7 +533,6 @@ int main(void)
               rc.ai_turn_vector_dir == 1 &&
               rc.ai_turn_dir == 6 &&
               rc.ai_turn_applied == 1 &&
-              rc.reaction_roll == 40 &&
               rc.completed == 1,
           "skip00248 reversal path lands on relative turn 6");
 

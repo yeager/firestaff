@@ -33,7 +33,6 @@ typedef struct {
     int dbType;
     int missileEnergyRemaining;
     int missileEnergyRemaining2;
-    int missilePowerNibble;
     DM2_V1_ImpactAttackWordCallback queryWord;
     DM2_V1_ImpactAttackWeightCallback queryWeight;
     DM2_V1_ImpactAttackRandCallback randMask;

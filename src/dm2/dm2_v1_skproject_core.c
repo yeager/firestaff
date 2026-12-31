@@ -12374,16 +12374,17 @@ int dm2_v1_skproject_find_ladder_around_with_roots(
             } else if (type == DM2_DB_TEXT &&
                        (word2 & 0x0006u) == 0x0002u &&
                        (((word2 >> 11) & 0x001fu) == 7u ||
-                        (source_version !=
-                             DM2_V1_SKPROJECT_LADDER_SOURCE_DOS &&
-                         ((word2 >> 11) & 0x001fu) == 6u))) {
+                        ((word2 >> 11) & 0x001fu) == 6u)) {
                 uint16_t ladder_up = 0u;
                 uint16_t ornament = (uint16_t)((word2 >> 3) & 0x00ffu);
+                /* An ornament without the word is a ladder down. */
                 if (asset_loader && asset_loader->loaded &&
                     dm2_v1_query_gdat_entry_data_index(
                         asset_loader, DM2_GDAT_CATEGORY_WALL_GFX,
                         ornament, DM2_GDAT_ENTRY_TYPE_WORD_VALUE,
-                        0x11, &ladder_up) == 1 &&
+                        0x11, &ladder_up) != 1)
+                    ladder_up = 0u;
+                if (asset_loader && asset_loader->loaded &&
                     ((isupper == -1 && ladder_up != 0u) ||
                      (isupper == 1 && ladder_up == 0u))) {
                     receipt.found = 1;

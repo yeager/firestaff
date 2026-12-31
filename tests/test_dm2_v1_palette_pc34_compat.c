@@ -106,8 +106,9 @@ static void test_convert_driver_palette(void)
 
 static void test_expand_6to8(void)
 {
-    int8_t pal6[3] = {0, 0x3F, 0x20};
-    uint8_t pal8[3];
+    /* The function always expands a whole palette. */
+    int8_t pal6[DM2_V1_PAL_SIZE] = {0, 0x3F, 0x20};
+    uint8_t pal8[DM2_V1_PAL_SIZE];
 
     dm2_v1_expand_palette_6to8(pal6, pal8);
 

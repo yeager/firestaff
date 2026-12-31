@@ -1593,40 +1593,6 @@ static uint32_t dm2_v1_game_load_owner_hash_bytes(const uint8_t *bytes,
     return hash;
 }
 
-static int dm2_v1_game_load_owner_dyn4_has_raw_selection(
-    const DM2_V1_GdatDyn4MaterializedSelection *selections,
-    uint16_t selection_count, uint16_t raw_index)
-{
-    uint16_t selector;
-
-    if (!selections || selection_count == 0u) return 0;
-    for (selector = 0u; selector < selection_count; ++selector) {
-        const DM2_V1_GdatDyn4MaterializedSelection *selection =
-            &selections[selector];
-        uint16_t block;
-        if (!selection->valid || !selection->raw_indices) return 0;
-        for (block = 0u; block < selection->block_count; ++block) {
-            if (selection->raw_indices[block] == raw_index) return 1;
-        }
-    }
-    return 0;
-}
-
-static int dm2_v1_game_load_owner_dyn4_matches_selector(
-    const DM2_V1_GdatEntry *entry, uint32_t selector)
-{
-    const uint8_t category = (uint8_t)(selector >> 24);
-    const uint8_t index = (uint8_t)(selector >> 16);
-    const uint8_t type = (uint8_t)(selector >> 8);
-    const uint8_t field = (uint8_t)selector;
-
-    if (!entry) return 0;
-    return (category == 0xffu || entry->cls1 == category) &&
-           (index == 0xffu || entry->cls2 == index) &&
-           (type == 0xffu || entry->cls3 == type) &&
-           (field == 0xffu || entry->cls4 == field);
-}
-
 void dm2_v1_game_load_sound_owner_free(
     DM2_V1_GameLoadSoundOwner *sound)
 {
@@ -1872,27 +1838,33 @@ int dm2_v1_game_load_sound_owner_materialize_from_dyn4(
     if (!candidate.queue_entries || !candidate.sample_bindings) goto fail;
 
     /* This is the second DM2_LOAD_DYN4 descriptor pass.  It calls SOUND9 in
-     * GDAT table order and permits only rows whose raw block was marked and
-     * materialised by one of the real selectors. */
-    for (selector = 0u; selector < selector_count; ++selector) {
+     * GDAT table order.  With enough memory (v1e13fe[0] != 0) the original
+     * marks every missile, weapon, ornament, door and creature
+     * (SKULLWIN c_loadlevel.cpp:246-320, 795-951): the table of the DOS
+     * program held 289 of the 292 rows in play, 192 of them for creatures.
+     * The other rows belong to maps, scenes and champions that are not there
+     * and are never asked for, so all rows are entered once. */
+    {
         uint16_t ordinal;
-        const uint32_t selector_id = selector_ids[selector];
-        if (selector_id == 0u) goto fail;
         for (ordinal = 0u; ordinal < loader->entry_count; ++ordinal) {
             const DM2_V1_GdatEntry *entry = &loader->entries[ordinal];
-            uint16_t raw_index;
             uint16_t existing;
 
+            DM2_V1_GdatSoundEntryReceipt source;
+            size_t raw_size = 0u;
+
             if (entry->cls3 != DM2_GDAT_ENTRY_TYPE_SOUND ||
-                (!fmtowns && !dm2_v1_game_load_owner_dyn4_matches_selector(entry,
-                                                               selector_id)) ||
                 (!fmtowns && (entry->data_index & 0x8000u) != 0u)) {
                 continue;
             }
-            raw_index = fmtowns ? (uint16_t)(entry->data_index & 0x7fffu) :
-                                  entry->data_index;
-            if (!fmtowns && !dm2_v1_game_load_owner_dyn4_has_raw_selection(
-                    selections, selector_count, raw_index)) {
+            /* A row without a readable sample stays out. */
+            memset(&source, 0, sizeof(source));
+            if (!dm2_v1_gdat_sound_entry_receipt(loader, entry->cls1,
+                    entry->cls2, entry->cls4, 0, 0, &source) ||
+                !source.accepted ||
+                !dm2_v1_load_gdat_raw_data(loader, source.raw_index,
+                                           &raw_size) ||
+                raw_size != source.raw_length || raw_size > UINT16_MAX) {
                 continue;
             }
             for (existing = 0u; existing < candidate.queue_entry_count;
@@ -1933,9 +1905,7 @@ int dm2_v1_game_load_sound_owner_materialize_from_dyn4(
         memset(&source, 0, sizeof(source));
         if (!dm2_v1_gdat_sound_entry_receipt(loader, (uint8_t)entry->b_02,
                 (uint8_t)entry->b_03, (uint8_t)entry->b_04, 0, 0,
-                &source) || !source.accepted ||
-            (!fmtowns && !dm2_v1_game_load_owner_dyn4_has_raw_selection(
-                selections, selector_count, source.raw_index))) {
+                &source) || !source.accepted) {
             goto fail;
         }
         for (binding = 0u; binding < candidate.sample_binding_count;

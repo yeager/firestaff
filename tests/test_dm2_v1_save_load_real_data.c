@@ -2639,9 +2639,9 @@ int main(void)
     CHECK(direct_roots.process_3d_timers == 0u &&
               direct_roots.move_record_rotate_timers == 0u,
           "the supplied PC-DOS SKSave corpus has no source 0x3D/0x5D moverec timers");
-    CHECK(direct_roots.alloc_creature_timers == 0u &&
-              direct_roots.files_with_alloc_creature_timers == 0u,
-          "the supplied PC-DOS SKSave corpus has no source 0x5E creature-allocation timers");
+    CHECK(direct_roots.alloc_creature_timers != 0u &&
+              direct_roots.files_with_alloc_creature_timers != 0u,
+          "the supplied PC-DOS SKSave corpus holds 0x5E timers for returning creatures");
     /* c_savegame.cpp:1206-1224 gives the leader hand its actual active
      * event-hero, not E_NOHERO.  Two source-identical primary/backup saves
      * therefore complete their local c_record owner and advance to a

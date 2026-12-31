@@ -57,7 +57,6 @@ static DM2_V1_ImpactAttackRequest base_request(Fixture* fixture)
     request.dbType = 1;
     request.missileEnergyRemaining = 40;
     request.missileEnergyRemaining2 = 64;
-    request.missilePowerNibble = 5;
     request.queryWord = query_word;
     request.queryWeight = query_weight;
     request.randMask = rand_mask;
@@ -127,6 +126,23 @@ static void test_lightning(void)
            "lightning route computes shifted impact attack");
 }
 
+/* c_move.cpp:2072-2084: energy byte 5 lifts a strong hit. */
+static void test_strong_hit(void)
+{
+    Fixture f = {0, 0, 0, {2, 3, 0, 0, 0, 0, 0, 0}, 0};
+    DM2_V1_ImpactAttackRequest request = base_request(&f);
+    DM2_V1_ImpactAttackReceipt receipt;
+    request.dbType = 0x0F;
+    request.recordLink = DM2_V1_OBJECT_EFFECT_LIGHTNING;
+    request.missileEnergyRemaining = 240;
+    request.missileEnergyRemaining2 = 240;
+    expect(dm2_v1_DM2_move_075f_06bd_projectile_get_impact_attack(
+               &request, &receipt),
+           "strong lightning route succeeds");
+    /* ((2 + 3 + 10) * 16 + 240 + 240) / 16 + 1 = 46; 2 * (46 - (32 - 30)) */
+    expect(receipt.impactAttack == 88, "strong lightning takes the maximum");
+}
+
 static void test_poison_bolt_and_unsupported(void)
 {
     Fixture f = {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}, 0};
@@ -141,8 +157,8 @@ static void test_poison_bolt_and_unsupported(void)
     expect(receipt.kind == DM2_V1_IMPACT_ATTACK_KIND_POISON_BOLT,
            "poison bolt route kind");
     expect(receipt.attackType == 5, "poison bolt attack type");
-    expect(receipt.poisonAttackDamage == 24, "poison bolt poison damage");
-    expect(receipt.impactAttack == 4, "poison bolt impact attack");
+    expect(receipt.poisonAttackDamage == 48, "poison bolt poison damage");
+    expect(receipt.impactAttack == 7, "poison bolt impact attack");
 
     request.recordLink = DM2_V1_OBJECT_EFFECT_DISPELL;
     expect(dm2_v1_DM2_move_075f_06bd_projectile_get_impact_attack(
@@ -158,6 +174,7 @@ int main(void)
     test_item_throw_strength();
     test_poison_blob();
     test_lightning();
+    test_strong_hit();
     test_poison_bolt_and_unsupported();
     expect(dm2_v1_DM2_move_075f_06bd_source_evidence()[0] != '\0',
            "source evidence exists");

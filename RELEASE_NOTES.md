@@ -8,6 +8,8 @@
 - In DM1 Modern, a monster beside a wall straight ahead is visible, and monsters one square to the side stand where Original draws them.
 - Walls that have opened by magic are open in DM1 Modern, so the stairs or rooms behind them show. Pits in the ceiling show again too.
 - In DM1 Modern, floor plates have the color of the floor, light patches above and below locks, gems and coin slots are gone, the lion fountain is made of stone, and niches seen through a force field door have depth.
+- Creatures you have killed in Dungeon Master II can return after a while, as in the original. This also works in saved games written by the original DOS program.
+- Combat in Dungeon Master II follows the original's rules for luck, armor, wounds, poison, thrown items, arrows and spells. Creatures cry out when hurt, and sounds are heard from as far away as in the original.
 - DM1 on Atari ST and Amiga shows the champions' status boxes, bars, party icons and damage pictures again, fireballs and thrown items fly in a new game, and the original's own screens appear when the party dies. An original Amiga save brings its portraits.
 - In DM1 the spell area no longer goes black after a spell cast while an attack menu is open.
 - Steps and turns glide in DM2 Modern instead of jumping from picture to picture. The game reacts as quickly as before. Set `FIRESTAFF_DM2_MODERN_GLIDE=0` to turn it off. Alcoves right beside the party are real openings too.

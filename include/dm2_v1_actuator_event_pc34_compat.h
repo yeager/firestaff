@@ -367,6 +367,13 @@ typedef struct {
     int creature_turn_count;
     struct { uint8_t x, y, direction; }
         creature_turn[DM2_V1_ACTUATOR_DEFERRED_MAX];
+    /* Floor 0x3a runs (1) or stops (0) the fixture on the plate's tile. */
+    int fixture_animation_count;
+    uint8_t fixture_animation_run[DM2_V1_ACTUATOR_DEFERRED_MAX];
+    /* Floor text use 0x17: sound numbers of map entry N+1 to play here. */
+    int text_noise_count;
+    uint8_t text_noise[DM2_V1_ACTUATOR_DEFERRED_MAX];
+    int text_creature_timers;
     int door_bit13_toggled;
     int the_end_triggered;
     int unknown_type_skipped;

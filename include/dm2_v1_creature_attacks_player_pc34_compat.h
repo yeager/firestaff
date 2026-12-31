@@ -51,8 +51,8 @@ typedef struct {
     int woke_up;
 } DM2_V1_CreatureAttacksPlayerReceipt;
 
-/* table1d26f8: wound type lookup (3 entries) */
-extern const uint8_t dm2_v1_table1d26f8[3];
+/* table1d26f8: feet, legs, torso, head (SKULLWIN dm2data.cpp:459) */
+extern const uint8_t dm2_v1_table1d26f8[4];
 
 int32_t dm2_v1_creature_attacks_player_receipt(
     const DM2_V1_CreatureAttacksPlayerState *state,

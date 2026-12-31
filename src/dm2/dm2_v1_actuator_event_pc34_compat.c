@@ -1296,6 +1296,52 @@ static int dm2_v1_actuate_mecha_text(DM2_V1_RecordPoolSet *pool_set,
     return 1;
 }
 
+/* Floor texts that do something instead of showing a message
+ * (SKULLWIN/c_tim_proc.cpp:3400-3470, message action 0): 0x13 and 0x16 bring
+ * a creature back after a random wait, four or two times as long when the
+ * text is marked visible; 0x17 makes a noise.  DM2_RAND()'s low word is
+ * masked with one less than the doubled wait. */
+#define DM2_FLOOR_TEXT_CREATURE_SOON 0x13u
+#define DM2_FLOOR_TEXT_CREATURE_LATE 0x16u
+#define DM2_FLOOR_TEXT_NOISE 0x17u
+
+static int dm2_v1_floor_text_effect(WallMechaCtx *ctx, const uint8_t *record)
+{
+    const DM2_V1_RecordPoolSet *pool_set = ctx->pool_set;
+    const uint16_t w2 = dm2_actu_w2(record);
+    const unsigned use = (unsigned)(w2 >> 11);
+    if ((w2 & 4u) != 0u || (use != DM2_FLOOR_TEXT_CREATURE_SOON &&
+                            use != DM2_FLOOR_TEXT_CREATURE_LATE &&
+                            use != DM2_FLOOR_TEXT_NOISE))
+        return 0;
+    if (ctx->action_type != 0) return 1;
+    if (use == DM2_FLOOR_TEXT_NOISE) {
+        if (ctx->receipt->text_noise_count < DM2_V1_ACTUATOR_DEFERRED_MAX)
+            ctx->receipt->text_noise[ctx->receipt->text_noise_count++] =
+                (uint8_t)(w2 >> 3);
+        return 1;
+    }
+    if (ctx->queue && ctx->rng) {
+        DM2_V1_SourceTimer timer;
+        uint32_t wait = use == DM2_FLOOR_TEXT_CREATURE_SOON ? 0x200u : 0x2000u;
+        if ((w2 & 1u) != 0u)
+            wait *= use == DM2_FLOOR_TEXT_CREATURE_SOON ? 4u : 2u;
+        wait += (2u * wait - 1u) & 0xffffu &
+                dm2_v1_drops_rand24(ctx->rng);
+        memset(&timer, 0, sizeof(timer));
+        timer.ticks_and_map = ((uint32_t)ctx->map << 24) |
+            ((ctx->game_tick + wait) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = 0x5eu;
+        timer.value_a = (int16_t)(uint16_t)(
+            (unsigned)(ctx->x & 0xff) | ((unsigned)(ctx->y & 0xff) << 8));
+        timer.value_b = (int16_t)(uint16_t)(((w2 >> 3) & 0xffu) << 8);
+        (void)dm2_v1_source_timer_enqueue_allocated(ctx->queue, &timer,
+                                                    NULL, NULL);
+        ctx->receipt->text_creature_timers++;
+    }
+    return 1;
+}
+
 static void shooter_wr16(const DM2_V1_RecordPoolSet *pools,
                          uint8_t *p, uint16_t value)
 {
@@ -2263,7 +2309,9 @@ static int floor_mecha_visitor(void *context,
 
     /* Text records: toggle visibility (skevent.cpp:2085-2102) */
     if (db_type == DM2_DB_TEXT) {
-        int changed = dm2_v1_actuate_mecha_text(
+        int changed;
+        if (record && dm2_v1_floor_text_effect(ctx, record)) return 0;
+        changed = dm2_v1_actuate_mecha_text(
             ctx->pool_set,
             dm2_v1_record_pool_address_mut(ctx->pool_set, handle),
             ctx->action_type, 1);
@@ -2431,6 +2479,10 @@ static int floor_mecha_visitor(void *context,
                 ctx->pool_set, (const DM2_V1_DungeonData *)ctx->dungeon,
                 ctx->caii, ctx->queue, ctx->map, (unsigned long)ctx->game_tick,
                 ctx->x, ctx->y, &anim);
+            /* The owner starts or stops the fixture after the walk. */
+            if (r->fixture_animation_count < DM2_V1_ACTUATOR_DEFERRED_MAX)
+                r->fixture_animation_run[r->fixture_animation_count++] =
+                    ctx->action_type == 0;
         } else {
             r->fail_closed++;
         }

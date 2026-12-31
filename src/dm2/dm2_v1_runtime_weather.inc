@@ -62,12 +62,12 @@ static void dm2_runtime_weather_noise(DM2_V1_RuntimeState *rt, int gen2,
     env.gametick = (int32_t)rt->tick_count;
     memset(&sound, 0, sizeof(sound));
     if (gen2)
-        (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
+        (void)dm2_runtime_noise_gen2(&rt->sound_queue,
             (int8_t)category, (int8_t)field, (int8_t)0xfe, (int8_t)index,
             (int16_t)x, (int16_t)y, (int16_t)delay, (int16_t)volume,
             (int16_t)range, &env, &sound);
     else
-        (void)dm2_v1_sound_queue_noise_gen1(&rt->sound_queue,
+        (void)dm2_runtime_noise_gen1(&rt->sound_queue,
             (int8_t)category, (int8_t)index, (int8_t)field, (int16_t)volume,
             (int16_t)range, (int16_t)x, (int16_t)y, (int16_t)delay, &env,
             &sound);

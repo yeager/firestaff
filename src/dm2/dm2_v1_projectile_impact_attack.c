@@ -16,7 +16,10 @@ static int dm2_v1_clamp_nonnegative(int value)
 static int dm2_v1_rand_mask(const DM2_V1_ImpactAttackRequest* request, int mask)
 {
     if (request && request->randMask) {
-        return request->randMask(mask, request->userdata) & mask;
+        /* 0..mask; the source also draws RAND16(n) for an n that is no power
+         * of two, where masking would drop values. */
+        const int value = request->randMask(mask, request->userdata);
+        return value >= 0 && value <= mask ? value : value & mask;
     }
     return 0;
 }
@@ -67,7 +70,7 @@ int dm2_v1_DM2_move_075f_06bd_projectile_get_impact_attack(
     out->energyRemaining2 = energy2;
 
     if (recordType != DM2_V1_DB_CLOUD) {
-        int power = (request->missilePowerNibble & 0x0F) + 3;
+        int power = ((energy2 & 0xFF) >> 4) + 3;
         damage = dm2_v1_query_word(request,
                                    DM2_V1_GDAT_ITEM_WEAPON_THROW_STRENGTH);
         out->kind = DM2_V1_IMPACT_ATTACK_KIND_ITEM;
@@ -94,7 +97,7 @@ int dm2_v1_DM2_move_075f_06bd_projectile_get_impact_attack(
             }
         }
         out->sourceUsesRand = 1;
-        damage += dm2_v1_rand_mask(request, 0x01);
+        damage += dm2_v1_rand_mask(request, 0x03);
         out->itemWeight = dm2_v1_query_weight(request);
         out->sourceUsesItemWeight = 1;
         damage += out->itemWeight;
@@ -120,8 +123,8 @@ int dm2_v1_DM2_move_075f_06bd_projectile_get_impact_attack(
             out->impactAttack = 0;
             return 1;
         }
-        out->poisonAttackDamage = energy >> 1;
-        out->impactAttack = (energy >> 4) + 1;
+        out->poisonAttackDamage = energy;
+        out->impactAttack = (energy >> 3) + 1;
         return 1;
     } else {
         damage = dm2_v1_rand_mask(request, 0x0F) +
@@ -138,7 +141,12 @@ int dm2_v1_DM2_move_075f_06bd_projectile_get_impact_attack(
 
     damage = ((damage + energy) >> 4) + 1;
     damage += dm2_v1_rand_mask(request, (damage >> 1)) +
-              dm2_v1_rand_mask(request, 0x01);
+              dm2_v1_rand_mask(request, 0x03);
+    {
+        /* c_move.cpp:2072-2084: the second energy byte lifts a strong hit. */
+        const int strong = 2 * (damage - (0x20 - ((energy2 & 0xFF) >> 3)));
+        if (strong > damage) damage = strong;
+    }
     if (damage > energy * 2) {
         damage = energy * 2;
     }

@@ -193,7 +193,7 @@ static void check_dm2_all_required_missing_popup(void) {
     CHECK(intent.versionId && strcmp(intent.versionId, kDm2VersionId) == 0);
 }
 
-static void check_dm2_required_complete_launches_without_optional_marker(void) {
+static void check_dm2_required_complete_opens_cards_without_optional_marker(void) {
     M12_StartupMenuState state;
     M12_LaunchIntent intent;
     const M12_AssetRequiredFileStatus* graphics;
@@ -211,14 +211,12 @@ static void check_dm2_required_complete_launches_without_optional_marker(void) {
     CHECK(dungeon && dungeon->matched == 1);
 
     M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_ACCEPT);
-    CHECK(state.launchRequested == 1);
+    /* A complete game opens its platform cards; the cards start it. */
+    CHECK(state.launchRequested == 0);
     CHECK(state.quickResumeLaunchRequested == 0);
-    CHECK(state.view == M12_MENU_VIEW_MAIN);
+    CHECK(state.view == M12_MENU_VIEW_GAME_OPTIONS);
     CHECK(state.messageIsMissingGameData == 0);
     CHECK(state.messageGameId[0] == '\0');
-    CHECK(state.messageLine1 && strcmp(state.messageLine1, "") == 0);
-    CHECK(state.messageLine2 && strcmp(state.messageLine2, "") == 0);
-    CHECK(state.messageLine3 && strcmp(state.messageLine3, "") == 0);
 
     intent = M12_StartupMenu_GetLaunchIntent(&state);
     CHECK(intent.valid == 1);
@@ -255,7 +253,7 @@ int main(void) {
     check_dm2_all_required_missing_popup();
     check_dm2_missing_required_popup(0, 1, "GRAPHICS.DAT", "DUNGEON.DAT");
     check_dm2_missing_required_popup(1, 0, "DUNGEON.DAT", "GRAPHICS.DAT");
-    check_dm2_required_complete_launches_without_optional_marker();
+    check_dm2_required_complete_opens_cards_without_optional_marker();
 
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);

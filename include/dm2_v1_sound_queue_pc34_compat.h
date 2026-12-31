@@ -111,7 +111,8 @@ int dm2_v1_sound_queue_bind_entries(DM2_V1_SoundQueueState *state,
 /* Explicit replacements for the ddat globals DM2_QUEUE_NOISE_GEN1 reads.
  * occlusion_probe is the R_1FB7D stand-in (c_sfx.cpp:88-135): it must return
  * the source's occlusion distance, or a negative value when the target is
- * inaudible.  NULL probe => occlusion unavailable (fail-closed when the
+ * inaudible.  x and y are those of current_map, before the map origins are
+ * added.  NULL probe => occlusion unavailable (fail-closed when the
  * manhattan distance exceeds 1). */
 typedef struct {
     int16_t current_map;       /* ddat.v1d3248 */
@@ -145,6 +146,7 @@ typedef struct {
     int play_sound_requested;  /* argw3 == 0: DM2_PLAY_SOUND(1, entry) */
     int delayed_slot_reserved;
     int timer_queue_pending;   /* type 0x15 timer NOT queued by this module */
+    int timer_queued;          /* set by a caller that queued that timer */
     int occlusion_scaled;
     uint16_t queue_index;
     uint16_t delayed_slot_index;

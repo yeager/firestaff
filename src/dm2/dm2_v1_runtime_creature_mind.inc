@@ -142,6 +142,7 @@ typedef struct {
 
 static DM2_MindMemory g_dm2_mind_memory[256];
 static uint16_t g_dm2_mind_shift = 1u; /* v1d62ec */
+static int g_dm2_mind_start_command; /* v1e056e */
 
 static int dm2_runtime_record_tile_destination(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int16_t record,
@@ -152,7 +153,7 @@ static int dm2_runtime_build_locate_map_descriptors(
     int source_map, int source_x, int source_y,
     DM2_V1_SkprojectMapDescriptor maps[DM2_V1_MAX_LEVELS]);
 static int dm2_runtime_missile_impact(
-    DM2_V1_RuntimeState *rt, const uint8_t *record, int energy_step,
+    DM2_V1_RuntimeState *rt, const uint8_t *record,
     DM2_V1_ImpactAttackReceipt *impact);
 static void dm2_runtime_copy_tile_chain_to_image(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
@@ -592,9 +593,21 @@ static int mind_hero_at(DM2_Mind *m, int x, int y, int rank)
     if (rank == 0xff)
         return dm2_runtime_ccm_find_hero_at(m->goal, (uint16_t)x,
                                             (uint16_t)y, 0xff);
-    dir = mind_vector(m, m->game->party_x, m->game->party_y, x, y);
-    return dm2_runtime_ccm_get_player_at_position(
-        m->goal, (uint8_t)((dir + rank) & 3));
+    dir = mind_vector(m, m->game->party_x, m->game->party_y, x, y) & 3;
+    {
+        /* The first living champion from there on: table1d26d0 as 2c1d_028c
+         * and 075f_1bc2 read it (c_move.cpp:2860-2950). */
+        static const uint8_t order[8][4] = {
+            {0, 1, 3, 2}, {1, 0, 2, 3}, {1, 2, 0, 3}, {2, 1, 3, 0},
+            {3, 2, 0, 1}, {2, 3, 1, 0}, {0, 3, 1, 2}, {3, 0, 2, 1}};
+        const int row = 2 * dir + (((rank + !(dir & 1)) >> 1) & 1);
+        for (int i = 0; i < 4; ++i) {
+            const int hero = dm2_runtime_ccm_get_player_at_position(
+                m->goal, order[row][i]);
+            if (hero >= 0) return hero;
+        }
+    }
+    return -1;
 }
 
 static int mind_go(DM2_Mind *m, int mode, int x, int y, int tx, int ty,
@@ -914,9 +927,7 @@ static int mind_missile_coming(DM2_Mind *m, int x, int y)
                             (at & 0x3fffu))
                         continue;
                     if ((int)((word >> 10) & 3u) == ((dir + 2) & 3) &&
-                        dm2_runtime_missile_impact(m->rt, record,
-                                                   (int)(word >> 12),
-                                                   &impact) &&
+                        dm2_runtime_missile_impact(m->rt, record, &impact) &&
                         impact.impactAttack != 0)
                         return 1;
                     break;
@@ -1116,7 +1127,7 @@ static int mind_go_inner(DM2_Mind *m, int mode, int x, int y, int tx, int ty,
             if (dm2_v1_skproject_find_ladder_around_source(
                     m->dungeon, &m->rt->record_pools, m->loader, m->map, x, y,
                     dir == 4 ? -1 : 1, DM2_V1_SKPROJECT_LADDER_SOURCE_DOS,
-                    &found) && found.found) {
+                    &found) >= 0 && found.found) {
                 face = found.direction & 3;
                 command = dir == 4 ? 0x39 : 0x3a;
                 rule = 0x100;
@@ -1205,7 +1216,7 @@ static int mind_go_inner(DM2_Mind *m, int mode, int x, int y, int tx, int ty,
                 int energy = 0;
                 const int flight = mind_missile_dir(m, at, &energy);
                 if (flight >= 0 && flight != (dir == 6 ? face : dir) &&
-                    dm2_runtime_missile_impact(m->rt, mind_at(m, at), energy,
+                    dm2_runtime_missile_impact(m->rt, mind_at(m, at),
                                                &impact) &&
                     impact.impactAttack != 0)
                     goto done;
@@ -2266,11 +2277,14 @@ next:
                 m->blocked_jump = 0;
                 node = mind_node(maps, m->map, tx, ty);
                 seen = node->distance != 0;
-                if (seen && at.dir < 4) {
+                /* 0xff is closed from one side only: ask the goals again from
+                 * this side (FIND_WALK_PATH). */
+                closed = seen && node->distance == 0xffu && at.dir < 4;
+                if (seen && at.dir < 4 && !closed) {
                     at.dir = (at.dir + turn) & 3;
                     continue;
                 }
-                if (mind_go(m, mode, node_x, node_y, tx, ty, at.dir)) {
+                if (!closed && mind_go(m, mode, node_x, node_y, tx, ty, at.dir)) {
                     at.via_map = -1;
                     if (m->cache_map != m->map) {
                         if (at.dir < 4) at.via_map = m->map;
@@ -3883,7 +3897,7 @@ static int mind_open(DM2_Mind *m, DM2_RuntimeCcmGoalContext *goal,
     m->x = goal->x;
     m->y = goal->y;
     m->home = m->map = goal->map;
-    m->start_command = slot[0x1a];
+    m->start_command = g_dm2_mind_start_command;
     m->moves = m->ai->w10;
     if (slot[0x1a] == 0x05u && (slot[0x1f] == 1u || slot[0x1f] == 2u))
         m->moves &= 0x7fffu;
@@ -4104,7 +4118,7 @@ static void mind_noise(DM2_Mind *m, int category, int index, int sound,
     if (!m->rt->sound_queue_ready) return;
     mind_noise_env(m, &env);
     memset(&receipt, 0, sizeof(receipt));
-    (void)dm2_v1_sound_queue_noise_gen1(
+    (void)dm2_runtime_noise_gen1(
         &m->rt->sound_queue, (uint8_t)category, (uint8_t)index,
         (int8_t)sound, (int16_t)volume, (int16_t)range, (int16_t)x,
         (int16_t)y, 1, &env, &receipt);
@@ -4128,7 +4142,7 @@ static void mind_item_noise(DM2_Mind *m, uint16_t item, int x, int y)
         return;
     mind_noise_env(m, &env);
     memset(&receipt, 0, sizeof(receipt));
-    (void)dm2_v1_sound_queue_noise_gen2(
+    (void)dm2_runtime_noise_gen2(
         &m->rt->sound_queue, (int8_t)cls1, (int8_t)0x85, (int8_t)0xfe,
         (int8_t)cls2, (int16_t)x, (int16_t)y, 1, 0x3a, 0x80, &env, &receipt);
 }
@@ -4214,7 +4228,10 @@ static int mind_move_to(DM2_Mind *m, int map, int x, int y)
         const int occupied = dm2_v1_get_creature_at(
             &rt->record_pools, m->dungeon, map, x, y) !=
             DM2_V1_RECORD_HANDLE_NULL ||
-            (map == m->game->current_level && x == m->game->party_x &&
+            /* A creature with flag 0x8000 shares the party's tile
+             * (c_moverec.cpp:775). */
+            ((m->ai->w0AIFlags & 0x8000u) == 0u &&
+             map == m->game->current_level && x == m->game->party_x &&
              y == m->game->party_y);
         if (occupied) return 0;
         ++rt->dynamic_move_queue_admissions;

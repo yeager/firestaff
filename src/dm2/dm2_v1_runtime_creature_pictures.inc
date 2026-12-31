@@ -207,6 +207,25 @@ static int dm2_runtime_creature_picture(
     return 1;
 }
 
+/* The picture marks every living creature it shows with bit 1 of record word
+ * 10; the creature's next thoughts read and clear it (c_gui_vp.cpp:4209). */
+static void dm2_runtime_creature_seen(DM2_V1_RuntimeState *rt, int16_t handle)
+{
+    uint8_t *record = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                     handle);
+    uint8_t *raw;
+    uint16_t ai_flags = 0u;
+    if (!record || !dm2_v1_creature_ai_spec_flags((int)record[4], &ai_flags) ||
+        (ai_flags & 1u) != 0u)
+        return;
+    dm2_runtime_record_wr16(rt, record + 10, (uint16_t)(
+        dm2_runtime_record_rd16(rt, record + 10) | 2u));
+    raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        (DM2_V1_DungeonData *)rt->boot->dungeon_data, (uint16_t)handle, NULL,
+        NULL, NULL);
+    if (raw) memcpy(raw + 10, record + 10, 2u);
+}
+
 /* DM2_DRAW_STATIC_OBJECT draws the creature of every view cell up to three
  * tiles ahead, indoors and outdoors alike. DM2_DRAW_DUNGEON_TILES draws those
  * four tiles ahead (cells 16..20) itself, on open squares and in doorways
@@ -265,6 +284,7 @@ static void dm2_runtime_populate_creatures(
                                                       handle))) continue;
             found = dm2_runtime_creature_picture(rt, loader, handle, cell,
                 forward, party_dir, &picture, &pos, &loaded);
+            if (found) dm2_runtime_creature_seen(rt, handle);
             if (found && !picture.valid) continue; /* outside its rectangle */
             for (int i = 0; receipt->valid && receipt->map == rt->dungeon_level &&
                      i < receipt->material_count; ++i)

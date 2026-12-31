@@ -140,7 +140,9 @@ int dm2_v1_move_record_to(
                 receipt->fail_closed = 1;
             } else {
                 dm2_v1_move_record_notify(pool_set, dungeon, queue,
-                    DM2_V1_MOVE_TRIGGER_REMOVED, (uint16_t)record_handle,
+                    receipt->is_to_nowhere ? DM2_V1_MOVE_TRIGGER_GONE
+                                           : DM2_V1_MOVE_TRIGGER_REMOVED,
+                    (uint16_t)record_handle,
                     current_map, from_x, from_y, game_tick);
             }
         } else {

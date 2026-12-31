@@ -107,7 +107,7 @@ static void dm2_runtime_item_noise(DM2_V1_RuntimeState *rt, uint16_t item,
     env.party_y = (int16_t)game->party_y;
     env.gametick = rt->tick_count;
     memset(&receipt, 0, sizeof(receipt));
-    (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
+    (void)dm2_runtime_noise_gen2(&rt->sound_queue,
         (int8_t)dm2_runtime_attack_cls1(rt, (int16_t)item), (int8_t)sound,
         (int8_t)0xfe, (int8_t)dm2_runtime_attack_cls2(rt, (int16_t)item),
         env.party_x, env.party_y, 1, (int16_t)priority, (int16_t)volume, &env,
@@ -391,11 +391,11 @@ static void dm2_runtime_command_noise(DM2_V1_RuntimeState *rt, int at_creature,
     env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
     env.gametick = (int32_t)rt->tick_count;
     if (at_creature)
-        (void)dm2_v1_sound_queue_noise_gen1(&rt->sound_queue, (int8_t)cls1,
+        (void)dm2_runtime_noise_gen1(&rt->sound_queue, (int8_t)cls1,
             (int8_t)cls2, (int8_t)sound, (int16_t)volume, 0xc8, (int16_t)x,
             (int16_t)y, (int16_t)delay, &env, &receipt);
     else
-        (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, (int8_t)cls1,
+        (void)dm2_runtime_noise_gen2(&rt->sound_queue, (int8_t)cls1,
             (int8_t)sound, (int8_t)0xfe, (int8_t)cls2, (int16_t)x, (int16_t)y,
             (int16_t)delay, (int16_t)volume, 0xc8, &env, &receipt);
 }

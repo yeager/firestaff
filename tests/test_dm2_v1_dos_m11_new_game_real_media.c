@@ -2827,8 +2827,8 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
     /* A separate in-memory seed reaches the nonzero RAND16 admission path
      * in SKProject skmove.cpp:805-905 while retaining the saved DB4 world. */
     if (failed_lift_fixture) candidate->source_random_seed = 4u;
-    if (speed_aura_fixture)
-        candidate->source_random_seed = 1u;
+    else if (speed_aura_fixture) candidate->source_random_seed = 1u;
+    else candidate->source_random_seed = 5u; /* the weak party lifts it */
     for (int h = 0; h < party_count; ++h) {
         DM2_V1_Hero *hero = &candidate->party.hero[h];
         hero->ability[DM2_ABILITY_STRENGTH][0] = 0;

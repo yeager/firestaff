@@ -144,12 +144,12 @@ static void dm2_runtime_tile_noise(DM2_V1_RuntimeState *rt,
     env.gametick = t->tick;
     memset(&sound, 0, sizeof(sound));
     if (gen2)
-        (void)dm2_v1_sound_queue_noise_gen2(t->sounds,
+        (void)dm2_runtime_noise_gen2(t->sounds,
             (int8_t)category, (int8_t)field, (int8_t)0xfe, (int8_t)index,
             (int16_t)t->x, (int16_t)t->y, (int16_t)delay_mode,
             (int16_t)volume, (int16_t)distance, &env, &sound);
     else
-        (void)dm2_v1_sound_queue_noise_gen1(t->sounds,
+        (void)dm2_runtime_noise_gen1(t->sounds,
             (int8_t)category, (int8_t)index, (int8_t)field,
             (int16_t)volume, (int16_t)distance, (int16_t)t->x, (int16_t)t->y,
             (int16_t)delay_mode, &env, &sound);
@@ -212,6 +212,28 @@ static void dm2_runtime_tile_message_text(DM2_V1_RuntimeState *rt,
         out[0] = '\0';
 }
 
+/* IS_OBJECT_FLOATING (c_querydb.cpp:2698-2735): missiles, clouds, flying
+ * creatures and a creature in the middle of a jump. */
+static int dm2_runtime_record_floats(const DM2_V1_RuntimeState *rt,
+                                     uint16_t handle)
+{
+    const int db = dm2_v1_record_handle_pool((int16_t)handle);
+    const uint8_t *record, *slot;
+    const DM2_AIDefinition *ai = NULL;
+    if (db == 14 || db == 15) return 1;
+    if (db != 4 || !(record = dm2_v1_record_pool_address(
+                         &rt->record_pools, (int16_t)handle)))
+        return 0;
+    if (dm2_v1_creature_ai_spec_def((int)record[4], &ai) && ai &&
+        (ai->w10 & 4u) != 0u)
+        return 1;
+    if (!rt->caii_ready || !rt->caii.slots || record[5] == 0xffu ||
+        (int)record[5] >= rt->caii.capacity)
+        return 0;
+    slot = rt->caii.slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
+    return slot[0x1a] == 5u && (slot[0x1f] == 1u || slot[0x1f] == 2u);
+}
+
 /* First pass over the tile: which items and creatures are already there. */
 static void dm2_runtime_tile_trigger_scan(DM2_V1_RuntimeState *rt,
     DM2_RuntimeTileTrigger *t, DM2_V1_DungeonData *dungeon,
@@ -272,7 +294,7 @@ static void dm2_runtime_tile_trigger_scan(DM2_V1_RuntimeState *rt,
         } else if (t->wall_dir < 0 && db == 4) {
             uint16_t flags = 0u;
             if (dm2_v1_creature_ai_spec_flags((int)rec[4], &flags) &&
-                (flags & 0x20u) == 0u) {
+                !dm2_runtime_record_floats(rt, (uint16_t)cursor)) {
                 if ((flags & 1u) != 0u) {
                     int16_t held = (int16_t)dm2_runtime_record_rd16(rt, rec + 2);
                     for (int n = 0; n < 256 && held != DM2_V1_RECORD_HANDLE_END &&
@@ -545,6 +567,12 @@ static void dm2_runtime_move_record_trigger(void *context,
     if (!rt || g_dm2_move_trigger_off || pools != &rt->record_pools || !queue || !rt->boot ||
         dungeon != (DM2_V1_DungeonData *)rt->boot->dungeon_data ||
         db < 4 || db > 14)
+        return;
+    /* What floats is cut from and appended to tiles without a sound; only a
+     * record that leaves the map altogether tells its plate
+     * (c_moverec.cpp:639-682, :940-967). */
+    if (stage != DM2_V1_MOVE_TRIGGER_GONE &&
+        dm2_runtime_record_floats(rt, record))
         return;
     if (stage != DM2_V1_MOVE_TRIGGER_ADDED)
         dm2_runtime_tile_trigger_scan(rt, &g_dm2_move_trigger, dungeon, queue,

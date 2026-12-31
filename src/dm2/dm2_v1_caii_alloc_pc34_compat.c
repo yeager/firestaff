@@ -1178,12 +1178,14 @@ int dm2_v1_caii_attack_creature_context(
     }
   }
 
-  /* c_creature.cpp:539-543: vl_14 = strength > RAND16(100). */
+  /* c_creature.cpp:393,539-543: vl_14 = strength > RAND16(100), drawn only
+   * for a creature that can move and a blow with strength. */
   if (rng == NULL) {
     receipt->rng_unbound = 1;
     return 0;
   }
-  {
+  vl_14 = 0;
+  if (vl_18 == 0 && attack_strength > 0) {
     uint16_t draw = dm2_v1_caii_rand16(rng, 100);
     receipt->reaction_roll = (int)draw;
     vl_14 = attack_strength > (int)draw ? 1 : 0;
@@ -1217,7 +1219,7 @@ int dm2_v1_caii_attack_creature_context(
   } else if (vl_14 == 0) {
     rg1 = 0;
   } else {
-    int skip00254 = (vw_20 != 0) || ((vol & 0x40u) != 0u);
+    int skip00254 = (vw_20 != 0) || ((vol & 0x40u) == 0u);
     if (skip00254 != 0 && vl_10 == 0) {
       rg1 = 0;
     } else {
@@ -1578,9 +1580,8 @@ int dm2_v1_caii_animate_activation(
     return 0;
   }
 
-  /* DM2_GET_CREATURE_AT(x, y) over the session's current map (map 0),
-   * exactly like the module's other (x, y)-resolving slices. */
-  handle = dm2_v1_get_creature_at(pool_set, dungeon, 0, x, y);
+  /* DM2_GET_CREATURE_AT(x, y) on the map the timer belongs to. */
+  handle = dm2_v1_get_creature_at(pool_set, dungeon, map_id, x, y);
   if (handle == DM2_V1_RECORD_HANDLE_NULL) {
     receipt->creature_not_found = 1;
     return 0;
