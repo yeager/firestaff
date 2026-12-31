@@ -59,3 +59,4 @@ firestaff_dm1_pc34_corpus_*/
 /verification-screens/**/*.bmp
 /verification-screens/**/*.ppm
 /verification-screens/**/*.pcx
+__pycache__/
