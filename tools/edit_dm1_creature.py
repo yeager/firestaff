@@ -11,6 +11,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_cdt, gaussian_filter, map_coordinates
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 from dm1_joints import normals, turn, unit
@@ -53,6 +55,15 @@ class Model:
 
     def drop(self, faces):
         self.f, self.uv = self.f[~faces], self.uv[~faces]
+
+    def islands(self, chosen, least=40):
+        """The connected groups among the chosen faces, as face numbers, joined across map seams."""
+        _, spot = np.unique(np.round(self.p, 4), axis=0, return_inverse=True)
+        g, n = spot.ravel()[self.f[chosen]], spot.max() + 1
+        a, b = np.concatenate([g[:, 0], g[:, 1]]), np.concatenate([g[:, 1], g[:, 2]])
+        group = connected_components(coo_matrix((np.ones(len(a)), (a, b)), (n, n)), directed=False)[1][g[:, 0]]
+        faces = np.flatnonzero(chosen)
+        return [faces[group == k] for k, count in zip(*np.unique(group, return_counts=True)) if count >= least]
 
     def middle(self):
         return self.p[self.f].mean(1)
@@ -118,26 +129,6 @@ class Model:
         return tuple(cell * v for v in best[1:])
 
 
-def tube(path, radius, first, sides_of):
-    """Rings along a path. The first ring is given and the rest ease into circles."""
-    path = np.asarray(path, float)
-    along = np.gradient(path, axis=0)
-    along /= np.linalg.norm(along, axis=1)[:, None]
-    # carry the first ring's directions down the path without twist
-    spokes = first - path[0]
-    out = [first]
-    for i in range(1, len(path)):
-        a, b = along[i - 1], along[i]
-        v, c = np.cross(a, b), a @ b
-        spokes = spokes + np.cross(v, spokes) + np.cross(v, np.cross(v, spokes)) / (1 + c)
-        flat = spokes - np.outer(spokes @ b, b)
-        round_ = flat / np.linalg.norm(flat, axis=1)[:, None]
-        ease = min(1.0, i / sides_of)
-        size = np.linalg.norm(flat, axis=1) * radius[i] / radius[0]
-        out.append(path[i] + round_ * ((1 - ease) * size + ease * radius[i])[:, None])
-    return np.array(out)
-
-
 def spline(points, count):
     from scipy.interpolate import CubicSpline
 
@@ -146,145 +137,12 @@ def spline(points, count):
     return CubicSpline(s, points)(np.linspace(0, s[-1], count))
 
 
-def boundary(faces):
-    """Corner loops around the holes, longest first."""
-    edges = {}
-    have = {(a, b) for t in faces for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0]))}
-    for a, b in have:
-        if (b, a) not in have:
-            edges[b] = a
-    loops = []
-    while edges:
-        start = at = next(iter(edges))
-        loop = []
-        while at in edges:
-            loop.append(at)
-            at = edges.pop(at)
-        if at == start:
-            loops.append(loop)
-    return sorted(loops, key=len, reverse=True)
-
-
 ELBOW = (0.60, 1.10, -0.08)
 # Demon: smooth tentacles in place of the hands.
 TENTACLE = [
     (0.795, 0.90, 0.085), (0.850, 0.81, 0.135), (0.885, 0.68, 0.165), (0.885, 0.54, 0.195), (0.865, 0.41, 0.27),
     (0.840, 0.335, 0.40), (0.815, 0.335, 0.55), (0.800, 0.43, 0.66), (0.795, 0.55, 0.66), (0.795, 0.59, 0.57),
 ]
-
-
-def demon(model):
-    cut, axis = np.array(TENTACLE[0]), unit(np.subtract(TENTACLE[1], TENTACLE[0]))
-    mirror = np.array([-1, 1, 1])
-    for s in (1, -1):
-        side = np.array([s, 1, 1])
-        q = model.middle() * side
-        hand = ((q - cut) @ axis > 0) & (q[:, 0] > 0.60) & (q[:, 1] < 0.98)
-        model.drop(hand)
-    x0, y0, x1, y1 = model.free_patch(3.0)
-    print("  tentacle patch", x0, y0, x1, y1)
-    rings, w, h = 31, x1 - x0, y1 - y0
-    path = spline(TENTACLE, rings)
-    t = np.linspace(0, 1, rings)
-    baked = False
-    for s in (1, -1):
-        side = np.array([s, 1, 1])
-        near = (np.abs(model.p * side - cut) < 0.25).all(1)
-        loop = next(l for l in boundary(model.f) if near[l].all())
-        first = model.p[loop] * side
-        start = first.mean(0)
-        theta = wrist_angle(first - start)
-        loop = list(np.array(loop)[np.argsort(theta)])
-        theta, first = np.sort(theta), first[np.argsort(theta)]
-        first -= np.outer((first - first.mean(0)) @ axis, axis)
-        model.p[loop] = first * side
-        way = path + (start - path[0]) * (1 - t[:, None]) ** 2
-        girth = np.linalg.norm(first - start, axis=1).mean()
-        radius = girth * np.interp(t, [0, 0.10, 0.45, 0.8, 0.95, 1], [1, 0.97, 0.72, 0.36, 0.17, 0.05])
-        radius *= 1 + 0.035 * np.sin(t * 60) * np.interp(t, [0, 0.1, 0.9], [0, 1, 0.6])
-        ring = tube(way, radius, first, 7)
-        if not baked:
-            baked = True
-            bake_skin(model, (x0, y0, w, h), side, start, theta[0])
-        n = len(loop)
-        points = np.vstack([ring.reshape(-1, 3), way[-1:] + 0.012 * unit(way[-1] - way[-2])]) * side
-        u = (x0 + 3 + (w - 6) * (np.r_[theta, theta[0] + 2 * np.pi] - theta[0]) / (2 * np.pi)) / 2048
-        v = (y0 + 3 + (h - 6) * t) / 2048
-        f, uv = [], []
-        for i in range(rings - 1):
-            for k in range(n):
-                a, b, c, d = i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k
-                for tri, at in (((a, d, b), ((k, i), (k, i + 1), (k + 1, i))), ((b, d, c), ((k + 1, i), (k, i + 1), (k + 1, i + 1)))):
-                    f.append(tri)
-                    uv.append([(u[x], v[y]) for x, y in at])
-        for k in range(n):
-            f.append(((rings - 1) * n + k, rings * n, (rings - 1) * n + (k + 1) % n))
-            uv.append([(u[k], v[-1])] * 3)
-        f = np.array(f)
-        # Join the first ring to the arm, so the light and the joints run on.
-        base = len(model.p)
-        model.add(points, f, np.array(uv))
-        merge = np.arange(len(model.p))
-        merge[base:base + n] = loop
-        model.f = merge[model.f]
-        outward = normals(model.p, model.f)[base + 20 * n:base + 21 * n]
-        if ((points[20 * n:21 * n] - way[20] * side) * outward).sum() < 0:
-            fresh = slice(len(model.f) - len(f), None)
-            model.f[fresh], model.uv[fresh] = model.f[fresh][:, ::-1], model.uv[fresh][:, ::-1]
-
-
-def wrist_angle(spoke):
-    axis = unit(np.subtract(ELBOW, TENTACLE[0]))
-    across = unit(np.cross(axis, (0, 0, 1)))
-    return np.arctan2(spoke @ np.cross(axis, across), spoke @ across)
-
-
-def bake_skin(model, patch, side, start, seam):
-    """Paint the patch with the skin of the forearm above it, run back and forth."""
-    x0, y0, w, h = patch
-    q = model.middle() * side
-    elbow, wrist = np.array(ELBOW), start
-    arm = (q[:, 0] > 0.50) & (q[:, 1] < 1.16) & (q[:, 1] > 0.86)
-    points, at = model.cloud(arm)
-    points = points * side
-    axis = unit(elbow - wrist)
-    far = (points - wrist) @ axis
-    spoke = points - wrist - np.outer(far, axis)
-    turned = wrist_angle(spoke)
-    far, turned, at = np.tile(far, 3), np.concatenate([turned - 2 * np.pi, turned, turned + 2 * np.pi]), np.tile(at, (3, 1))
-    # 0.30 of forearm covers the patch in repeats that turn back on themselves
-    row, col = np.mgrid[0:h, 0:w]
-    grain = np.random.default_rng(3).normal(size=(h, w))
-    drift = gaussian_filter(grain, 24) * 24
-    walk = row / h * 1.10 + 0.02 * drift
-    along = 0.02 + 0.26 * np.abs((walk / 0.26 + 1) % 2 - 1)
-    around = seam + 2 * np.pi * np.clip((col - 3) / (w - 6), 0, 1) + 0.35 * np.sin(walk * 5.0) * np.clip(8 * row / h, 0, 1)
-    tree = cKDTree(np.c_[far, 0.09 * turned])
-    _, k = tree.query(np.c_[along.ravel(), 0.09 * around.ravel()])
-    fill = {n: model.sample(n, at[k]).reshape(h, w, 3) for n in MAPS}
-    fill = {n: gaussian_filter(m, (0.8, 0.8, 0)) for n, m in fill.items()}
-    # fine creases across the tentacle, darker toward the tip
-    down = row / h
-    crease = np.sin(down * h * 0.42 + 2.2 * gaussian_filter(grain, 10) * 10)
-    crease = np.clip(crease, 0, 1) ** 3 * (0.35 + 0.65 * np.clip(gaussian_filter(grain, 14) * 20 + 0.5, 0, 1))
-    crease *= np.clip(down * 9, 0, 1)
-    shade = (1 - 0.26 * crease) * np.interp(down, [0, 0.35, 1], [1, 0.92, 0.55])
-    light = fill["colour"].mean(2)
-    height = 0.8 * gaussian_filter(light, 1.0) - 0.05 * crease
-    slope_y, slope_x = np.gradient(gaussian_filter(height, 0.8))
-    n = np.dstack([-9 * slope_x, 9 * slope_y, np.ones_like(light)])
-    n /= np.linalg.norm(n, axis=2)[..., None]
-    fill["colour"] = fill["colour"] * shade[..., None]
-    fill["normal"] = 0.5 + 0.5 * n
-    fill["ao"] = np.repeat((1 - 0.25 * crease)[..., None], 3, 2)
-    for name, m in model.maps.items():
-        k = m.shape[0] / 2048
-        box = [int(v * k) for v in (x0, y0, w, h)]
-        piece = fill[name]
-        if k != 1:
-            byte = Image.fromarray((np.clip(piece, 0, 1) * 255).astype(np.uint8)).resize((box[2], box[3]), Image.BOX)
-            piece = np.asarray(byte).astype(np.float32) / 255
-        m[box[1]:box[1] + box[3], box[0]:box[0] + box[2]] = piece
 
 
 def ruster(model):
@@ -315,23 +173,6 @@ def swell_relief(model, sigma):
     """Blur the fine relief, so that light runs over a wet surface in broad patches."""
     m = model.maps["normal"]
     m[:] = gaussian_filter(m, (sigma, sigma, 0))
-
-
-def slim(model, chosen, share, limit):
-    """Thin the chosen rods: move each vertex toward the surface behind it."""
-    n = normals(model.p, model.f)
-    index = np.flatnonzero(chosen)
-    near = cKDTree(model.p[index])
-    move = np.zeros_like(model.p)
-    for i in index:
-        around = index[near.query_ball_point(model.p[i], limit)]
-        behind = around[n[around] @ n[i] < -0.2]
-        if len(behind):
-            depth = (model.p[i] - model.p[behind]) @ n[i]
-            depth = depth[depth > 0]
-            if len(depth):
-                move[i] = -n[i] * share * 0.5 * np.median(depth)
-    model.p += move
 
 
 def fur(model, where, flow, length=0.05, shade=0.16, relief=0.5):
@@ -475,24 +316,6 @@ def golem(model):
     model.maps["surface"][at] = 0.25 + 0.75 * np.maximum(model.maps["surface"][at], 0.72)
 
 
-def trolin(model):
-    """Leathery pores, old dirt and blue and green dapples on the pale, knotted hide."""
-    even = lambda p, tint: np.ones(len(p))
-    fur(model, even, lambda p: np.ones_like(p), length=0.005, shade=0.14, relief=0.7)
-    p, _, at = model.texels()
-    dirt = np.clip(0.30 + 0.28 * stains(p, 0.10, 0.03), 0, 0.85)
-    colour = model.maps["colour"][at] * (1 + dirt[:, None] * (np.array((0.52, 0.45, 0.36)) - 1))
-    # The hide is dappled: slate blue on the body, mossy green from the thighs down.
-    mark = np.clip(0.75 * stains(p * (1.0, 0.62, 1.0), 0.060, 0.022) + 0.05, 0, 1)
-    face = np.clip((np.linalg.norm(p - (0.0, 1.50, 0.45), axis=1) - 0.10) / 0.12, 0, 1)
-    club = np.clip((-0.53 - p[:, 0]) / 0.04, 0, 1) * np.clip((0.70 - p[:, 1]) / 0.04, 0, 1)
-    legs = np.clip((0.70 + 0.12 * stains(p, 0.15, 0.05) - p[:, 1]) / 0.2, 0, 1)[:, None]
-    light = colour.mean(1, keepdims=True)
-    tint = light * ((1 - legs) * (0.50, 0.82, 1.36) + legs * (0.66, 1.08, 0.56))
-    amount = (0.80 * mark * (0.35 + 0.65 * face) * (1 - club))[:, None]
-    model.maps["colour"][at] = colour * (1 - amount) + tint * amount
-
-
 def lord_order(model):
     """Woven cloth with a hem that has walked through the dungeon."""
     cloth = lambda p, tint: np.clip(4 * (tint.min(1) - 0.30), 0, 1)
@@ -503,9 +326,30 @@ def lord_order(model):
     model.maps["colour"][at] *= 1 + mud[:, None] * (np.array((0.42, 0.33, 0.24)) - 1)
 
 
+def swamp_slime(model):
+    """Let the ragged hem spread over the floor instead of hanging above it."""
+    model.p[:, 1] = np.interp(model.p[:, 1], (0, 0.06, 0.25, 2), (0, 0.022, 0.25, 2))
+
+
 def scorpion(model):
-    """Fine pits and grime in the shell."""
-    fur(model, lambda p, tint: np.ones(len(p)), lambda p: np.ones_like(p), length=0.004, shade=0.15, relief=0.55)
+    """A fourth pair of legs, copied from the front one. The source left only stubs there. The
+    old front pair turns outward to make room."""
+    m = model.middle()
+    legs = model.islands((np.abs(m[:, 0]) > 0.42) & (m[:, 2] < 0.95))
+    gone = np.zeros(len(model.f), bool)
+    for faces in legs:
+        q = model.p[np.unique(model.f[faces])]
+        if np.abs(q[:, 0]).max() < 1.1 or not 0.1 < q[:, 2].min() < 0.3:
+            continue
+        side = np.sign(q[0, 0])
+        hip = np.array((0.40 * side, 0.47, 0.24))
+        swing = lambda degrees, on: lambda p: (p - hip) @ turn((0, 1, 0), side * degrees).T + hip + (0, 0, on)
+        model.copy(faces, swing(5.7, 0.26))
+        model.copy(faces, swing(21.7, 0))
+        gone[faces] = True
+    gone = np.concatenate([gone, np.zeros(len(model.f) - len(gone), bool)])
+    print("  leg faces", gone.sum())
+    model.drop(gone)
 
 
 def mummy(model):
@@ -530,16 +374,34 @@ def oitu(model):
 
 
 def wasp(model):
-    """Hair on the thorax and a worn, pitted shell. The wings stay clean."""
-    hub = np.array((0.0, 1.28, 0.02))
-
-    def where(p, tint):
-        body = np.linalg.norm(p - hub, axis=1) < 0.30
-        return body * np.clip(3 - 9 * tint.max(1), 0, 1) * (np.abs(p[:, 0]) < 0.24)
-
-    fur(model, where, lambda p: (p - hub) * (1, 1, 0.3) + (0, -0.15, -0.1), length=0.07, shade=0.32, relief=0.9)
-    shell = lambda p, tint: (np.abs(p[:, 0]) < 0.20) * (p[:, 1] < 1.02) * 1.0
-    fur(model, shell, lambda p: np.ones_like(p), length=0.004, shade=0.13, relief=0.5)
+    """Six matching legs and even wings. The source has three legs on its left, one of them
+    under the chin, and two short ones on its right."""
+    m = model.middle()
+    thorax = (((m - (0, 1.27, 0.03)) / (0.17, 0.20, 0.24)) ** 2).sum(1) < 1
+    parts = model.islands(~thorax & (m[:, 2] > -0.10))
+    at = lambda faces: model.p[np.unique(model.f[faces])]
+    find = lambda test: next(faces for faces in parts if test(at(faces)))
+    chin = find(lambda q: len(q) < 900 and q[:, 2].min() > 0.18 and q[:, 1].max() < 1.2)
+    middle = find(lambda q: q[:, 0].max() < -0.1 and 0.75 < q[:, 1].min() < 0.9 and q[:, 1].max() < 1.3)
+    short = find(lambda q: q[:, 0].max() < 0 and q[:, 1].min() < 0.65)
+    hind = find(lambda q: q[:, 0].min() > 0 and q[:, 1].min() < 0.25)
+    spare = find(lambda q: q[:, 0].min() > 0 and 0.35 < q[:, 1].min() < 0.5)
+    wing = find(lambda q: q[:, 0].min() > 0 and q[:, 1].max() > 1.6)
+    high = find(lambda q: q[:, 0].max() < 0 and q[:, 1].max() > 1.6)
+    flip = np.array((-1, 1, 1))
+    root = np.array((0.0, 1.18, 0.22))
+    front = lambda p: (p - root) @ turn((0, 0, 1), 14).T + root + (0.11, 0.02, -0.02)
+    hip = np.array((0.05, 1.07, 0.05))
+    back = lambda p: (p - hip) @ turn((1, 0, 0), 28).T + hip + (0, 0.02, -0.02)
+    model.copy(chin, front)
+    model.copy(chin, lambda p: front(p) * flip, True)
+    model.copy(middle, lambda p: p * flip, True)
+    model.copy(hind, back)
+    model.copy(hind, lambda p: back(p) * flip, True)
+    model.copy(wing, lambda p: p * flip, True)
+    gone = np.zeros(len(model.f), bool)
+    gone[np.concatenate([chin, short, hind, spare, high])] = True
+    model.drop(gone)
 
 
 def ant_man(model):
@@ -547,95 +409,9 @@ def ant_man(model):
     fur(model, lambda p, tint: np.clip(4 * tint.max(1), 0.2, 1), lambda p: np.ones_like(p), length=0.004, shade=0.17, relief=0.55)
 
 
-def swamp_slime(model):
-    """A stout column of slime with a flat crown. Dark, wet mouths open around the crown."""
-    p = model.p
-    r = np.hypot(p[:, 0], p[:, 2])
-    y = p[:, 1].copy()
-    arms = (r > 0.225) & (y < 1.40) & (y > 0.54)
-    smooth(model, ~arms, 9)
-    swell_relief(model, 5)
-    r, y = np.hypot(p[:, 0], p[:, 2]), p[:, 1].copy()
-    # the stem, thicker and slightly waisted, and under the crown wide enough to carry it
-    stem = r * np.interp(y, [0, 0.12, 0.3, 0.55, 0.9, 1.1, 1.22, 1.34], [1.0, 1.12, 1.45, 1.65, 1.62, 1.75, 2.05, 2.4])
-    under = np.interp(r, [0, 0.2, 0.5, 0.6], [0, 0.42, 0.5, 0.6])
-    ease = np.clip((y - 1.28) / 0.08, 0, 1)
-    grown = np.where(arms, r + 0.05, (1 - ease) * stem + ease * under)
-    # the dome sinks to a flat top with upright sides
-    top = np.clip((y - 1.43) / 0.05, 0, 1) * ~arms
-    share = np.clip(r / 0.485, 0, 1)
-    rings = np.arange(0, 0.52, 0.03)
-    dome = np.array([y[~arms & (np.abs(r - ring) < 0.03)].max() for ring in rings])
-    below = np.interp(r, rings, np.maximum.accumulate(dome[::-1])[::-1]) - y  # keeps the lining under the skin
-    flat = 1.43 + 0.33 * (1 - share**6) - 0.8 * below
-    p[:, 1] = y + top * (flat - y)
-    size = np.maximum(r, 1e-6)
-    p[:, [0, 2]] *= ((1 - top) * grown + top * np.minimum(r * 1.03, 0.49))[:, None] / size[:, None]
-    mouths = [(np.sin(a), 1.575 + 0.02 * np.cos(3 * a), np.cos(a)) for a in 2 * np.pi * (np.arange(9) + 0.08) / 9]
-
-    def mouth(q):
-        """How far each point lies inside a mouth, from 0 at the lips to 1 in the middle."""
-        near = np.full(len(q), 9.0)
-        for x, h, z in mouths:
-            side = q[:, 0] * z - q[:, 2] * x
-            out = q[:, 0] * x + q[:, 2] * z
-            near = np.minimum(near, np.where(out > 0.2, np.hypot(side / 0.078, (q[:, 1] - h) / 0.062), 9))
-        return near
-
-    deep = np.clip(1.15 - mouth(p), 0, 1)
-    deep = deep * deep * (3 - 2 * deep)
-    lips = np.exp(-(((mouth(p) - 1.25) / 0.25) ** 2))
-    out = p[:, [0, 2]] / np.maximum(np.hypot(p[:, 0], p[:, 2]), 1e-6)[:, None]
-    p[:, [0, 2]] += out * (0.020 * lips - 0.055 * deep)[:, None]
-    q, _, at = model.texels()
-    gap = mouth(q)
-    colour = model.maps["colour"][at]
-    colour *= (0.04 + 0.96 * np.clip((gap - 0.72) / 0.35, 0, 1))[:, None]
-    colour *= 1 + 0.55 * np.exp(-(((gap - 1.22) / 0.14) ** 2))[:, None]
-    model.maps["colour"][at] = colour
-    rough = model.maps["surface"][at]
-    rough[:, 1] = np.where(gap < 1, np.maximum(rough[:, 1], 0.9), rough[:, 1])
-    model.maps["surface"][at] = rough
-
-
 def water(model):
     smooth(model, np.ones(len(model.p)), 5)
     swell_relief(model, 4)
-
-
-def rat(model):
-    """Whiskers as thin as wire."""
-    x, y, z = model.p.T
-    chosen = (np.abs(x) > 0.075) & (y > 0.38) & (y < 0.86) & (z > 1.12)
-    print("  whisker points", chosen.sum())
-    slim(model, chosen, 0.8, 0.05)
-
-    def where(p, tint):
-        """Not on red scratches, ears, claws, tail, nose or in the mouth."""
-        sandy = np.clip(1.6 - 2.2 * (tint[:, 0] / np.maximum(tint[:, 1], 0.02) - 1), 0, 1)
-        nose = np.linalg.norm(p - (0.0, 0.68, 1.47), axis=1)
-        return sandy * np.clip(nose / 0.10 - 0.8, 0, 1) * np.clip(p[:, 1] / 0.12 - 0.5, 0, 1) * (p[:, 2] > -0.95)
-
-    def flow(p):
-        legs = np.clip((0.55 - p[:, 1]) / 0.2, 0, 1)
-        return np.stack([0 * legs, -0.45 - 0.7 * legs, -1 + 0.9 * legs], 1)
-
-    fur(model, where, flow, length=0.07, shade=0.21, relief=0.8)
-
-
-def giggler(model):
-    """Arms with some flesh on them. The fur and the claws keep their size."""
-    x, y, z = np.abs(model.p[:, 0]), model.p[:, 1], model.p[:, 2]
-    arm = np.clip((x - 0.38) / 0.06, 0, 1) * np.clip((y - 0.52) / 0.12, 0, 1)
-    arm *= y < np.interp(x, [0.36, 0.42, 0.5, 0.6], [1.30, 1.42, 1.36, 1.25])
-    model.p += (0.017 * arm)[:, None] * normals(model.p, model.f)
-
-    def where(p, tint):
-        """The brown coat, but not the grin or the eyes."""
-        brown = np.clip(6 * (tint[:, 0] / np.maximum(tint[:, 2], 0.02) - 1.25), 0, 1) * np.clip(4 - 6 * tint.max(1), 0, 1)
-        return brown * (np.abs(p[:, 0]) < 0.48) * (p[:, 1] > 0.72) * (tint[:, 0] < 2.2 * tint[:, 1]) * np.clip(8 * (tint[:, 0] / np.maximum(tint[:, 1], 0.02) - 1.1), 0, 1)
-
-    fur(model, where, lambda p: np.stack([0.5 * p[:, 0], 0 * p[:, 0] - 1, 0.5 * p[:, 2]], 1), length=0.09, shade=0.30, relief=0.9)
 
 
 def rock_pile(model):
@@ -710,6 +486,25 @@ def horse_head(model):
     model.p += w * (1.22 * (model.p - hinge) @ turn((1, 0, 0), -17).T + hinge + (0, 0.035, 0.0) - model.p)
     short = lambda p, tint: head(p) * np.clip(8 * (tint[:, 0] - 1.2 * tint[:, 2]), 0, 1)
     fur(model, short, lambda p: np.stack([0 * p[:, 0], 0.7 + 0 * p[:, 0], -0.7 + 0 * p[:, 0]], 1), length=0.025, shade=0.12, relief=0.4)
+
+
+def slime_devil(model):
+    """Amber eyes that show under the brow. They were two red specks in deep shadow."""
+    eyes = ((-0.080, 1.506), (0.062, 1.488))
+    near = lambda p, x, y: ramp(1.6 - np.hypot((p[:, 0] - x) / 0.034, (p[:, 1] - y) / 0.022)) * (p[:, 2] > 0.36)
+    for x, y in eyes:
+        model.p[:, 2] += 0.022 * near(model.p, x, y)
+    p, _, at = model.texels()
+    colour, rough = model.maps["colour"][at], model.maps["surface"][at]
+    for x, y in eyes:
+        side, up = p[:, 0] - x, p[:, 1] - y
+        ring = np.hypot(side / 0.030, up / 0.015)
+        ball = (p[:, 2] > 0.36) * ramp((1 - ring) / 0.2)
+        slit = ramp((0.005 - np.abs(side)) / 0.002)
+        iris = np.array((1.0, 0.60, 0.07)) * (1 - 0.4 * ramp(ring))[:, None] * (1 - 0.95 * slit)[:, None]
+        colour += ball[:, None] * (iris - colour)
+        rough[:, 1] = np.where(ball > 0.5, 0.08, rough[:, 1])
+    model.maps["colour"][at], model.maps["surface"][at] = colour, rough
 
 
 def larva(model):
@@ -832,8 +627,8 @@ def barbarian(model):
 
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
-    0: scorpion, 1: swamp_slime, 2: giggler, 3: wizard_eye, 4: rat, 5: ruster, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 16: trolin,
-    17: wasp, 20: water, 21: oitu, 22: demon, 25: lord_order, 44: hound, 56: ant_man,
+    0: scorpion, 1: swamp_slime, 3: wizard_eye, 5: ruster, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl,
+    17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man,
     109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man,
 }
 

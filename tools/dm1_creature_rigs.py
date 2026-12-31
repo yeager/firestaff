@@ -395,29 +395,27 @@ RIGS[12] = dict(
 )
 
 
-# Giant Scorpion: Tripo text-to-model. Two surplus legs were removed from the mesh.
+# Giant Scorpion: Tripo text-to-model, the second one. Its fourth pair of legs is a copy, see
+# edit_dm1_creature.py.
 SCORPION_TAIL = [
-    (-0.05, 0.70, -1.14),
-    (-0.05, 0.87, -1.37),
-    (-0.05, 1.13, -1.42),
-    (-0.03, 1.40, -1.34),
-    (0.04, 1.61, -1.07),
-    (0.11, 1.70, -0.79),
-    (0.17, 1.70, -0.48),
-    (0.20, 1.15, -0.15),
+    (-0.02, 0.52, -1.08),
+    (-0.20, 0.67, -1.36),
+    (-0.30, 0.93, -1.55),
+    (-0.30, 1.22, -1.55),
+    (-0.22, 1.50, -1.50),
+    (-0.04, 1.70, -1.31),
+    (0.12, 1.73, -1.03),
+    (0.20, 1.05, -0.83),
 ]
 SCORPION_LEGS = {  # hip, knee and foot
-    "L1": ((0.20, 0.45, 0.06), (0.59, 0.70, 0.15), (1.15, 0.12, 0.43)),
-    "L2": ((0.28, 0.45, -0.22), (0.58, 0.63, -0.36), (1.18, 0.17, -0.47)),
-    "L3": ((0.30, 0.45, -0.58), (0.46, 0.68, -0.87), (0.95, 0.05, -0.93)),
-    "R1": ((-0.30, 0.45, 0.07), (-0.66, 0.65, 0.13), (-1.05, 0.10, 0.42)),
-    "R2": ((-0.36, 0.45, -0.22), (-0.68, 0.60, -0.25), (-1.19, 0.05, -0.03)),
-    "R3": ((-0.40, 0.45, -0.55), (-0.52, 0.68, -0.87), (-1.08, 0.05, -0.82)),
+    "L1": ((0.40, 0.47, 0.50), (0.75, 0.68, 0.64), (1.22, 0.04, 1.03)),
+    "L2": ((0.40, 0.47, 0.24), (0.76, 0.68, 0.27), (1.33, 0.04, 0.52)),
+    "L3": ((0.38, 0.46, -0.03), (0.76, 0.83, -0.10), (1.36, 0.03, 0.01)),
+    "L4": ((0.38, 0.46, -0.31), (0.80, 0.92, -0.65), (1.51, 0.04, -0.75)),
 }
-SCORPION_CLAWS = {
-    "L": ((0.18, 0.45, 0.34), (0.50, 0.49, 0.50), (0.57, 0.47, 0.91), (0.05, 0.38, 1.55)),
-    "R": ((-0.28, 0.45, 0.34), (-0.58, 0.48, 0.43), (-0.80, 0.47, 0.76), (-0.48, 0.38, 1.55)),
-}
+SCORPION_CLAWS = {"L": ((0.22, 0.50, 0.55), (0.53, 0.58, 0.77), (0.62, 0.60, 1.04), (0.25, 0.42, 1.65))}
+for table in (SCORPION_LEGS, SCORPION_CLAWS):
+    table.update({n.replace("L", "R"): tuple((-x, y, z) for x, y, z in points) for n, points in list(table.items())})
 
 
 def scorpion_joints():
@@ -438,13 +436,18 @@ def scorpion_joints():
 
 
 def scorpion_limits():
-    tail = lambda p: (p[:, 1] > 0.85) | (p[:, 2] < -1.05)
-    low = lambda p: p[:, 1] < 0.80
-    leg = lambda p: low(p) & (np.abs(p[:, 0] + 0.05) > 0.30) & (p[:, 2] < 0.62)
+    out = lambda p: np.abs(p[:, 0])
+    tail = lambda p: (out(p) < 0.55) & ((p[:, 2] < -1.12) | (p[:, 2] < -0.6) & (p[:, 1] > 0.80))
+    front = lambda p: 0.50 + 0.65 * (out(p) - 0.40)  # the first leg, from hip to foot
+    claw = lambda p: (out(p) > 0.17) & (out(p) < 0.80) & (p[:, 2] > np.maximum(front(p) + 0.09, 0.55))
+    leg = lambda p: ~tail(p) & ~claw(p) & (out(p) > 0.36)
     keep = {f"Tail{i}": tail for i in range(7)}
-    keep["Body"] = lambda p: low(p) | (p[:, 2] > -1.2) & (p[:, 1] < 0.86)
-    for n in SCORPION_LEGS:
-        keep["Hip." + n] = keep["Knee." + n] = leg
+    keep["Body"] = lambda p: (p[:, 1] < 0.86) & (p[:, 2] > -1.2) & (out(p) < 0.5) & (p[:, 2] < 0.95)
+    for side, s in (("L", 1), ("R", -1)):
+        for n in ("Arm.", "Fore.", "Claw."):
+            keep[n + side] = lambda p, s=s: claw(p) & (s * p[:, 0] > 0)
+        for i in range(1, 5):
+            keep[f"Hip.{side}{i}"] = keep[f"Knee.{side}{i}"] = lambda p, s=s: leg(p) & (s * p[:, 0] > 0)
     return keep
 
 
@@ -464,12 +467,12 @@ def scorpion_pose(lift=0.0, tip=0.0, yaw=0.0, surge=0.0, feet=None, tail=(0,) * 
 
 
 def scorpion_walk(t):
-    """Three legs carry while three step, twice in a loop. The tail weaves above."""
+    """Four legs carry while four step, twice in a loop. The tail weaves above."""
     a, slow = 4 * np.pi * t, 2 * np.pi * t
     feet = {}
     for n in SCORPION_LEGS:
-        b = a + (0 if n in ("L1", "R2", "L3") else np.pi)
-        feet[n] = (0, 0.13 * max(0.0, np.cos(b)), 0.13 * np.sin(b))
+        b = a + (0 if n in ("L1", "R2", "L3", "R4") else np.pi)
+        feet[n] = (0, 0.13 * max(0.0, np.cos(b)), 0.12 * np.sin(b))
     w = np.sin(slow)
     return scorpion_pose(
         lift=0.02 * np.cos(2 * a),
@@ -491,7 +494,7 @@ SCORPION_BLOW = dict(
 
 RIGS[0] = dict(
     name="Giant Scorpion",
-    sha256="11b7f133cbaed331307c0a4ed7d222dc170bfe059ca6ae7669105979b1434089",
+    sha256="7c0ac9931af11a4674e003ba6769d5da65ecf74b3a91327eef12cbe6bab56ffb",
     joints=scorpion_joints(),
     limits=scorpion_limits(),
     grip=9.0,

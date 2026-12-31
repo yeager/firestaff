@@ -310,6 +310,11 @@ Slime and the Screamer. Poses follow Original: the Rock Pile hides as a heap,
 the Water Elemental rises from a pool, the Wizard Eye has eyelids, and seven
 creatures have jaws that open.
 
+The seven weakest bodies were replaced on 2026-12-31 by a second model with a
+stricter description: Giant Scorpion, Swamp Slime, Giggler, Pain Rat, Trolin,
+Giant Wasp and Demon. They were checked at rest and in the strike in both games
+where they occur, in software OpenGL only.
+
 ## DM1 Modern speed at 4K and ultrawide
 
 Side views skip hidden columns and expensive redraws at rest. [FSR 1](docs/dm1/modern_display_scaling.md#fsr-1)

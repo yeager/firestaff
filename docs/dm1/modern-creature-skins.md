@@ -40,10 +40,14 @@ source files stay outside Git. Their SHA-256 values are in the rig lists
 proportions, colour grading and motion. Claude wrote the descriptions,
 rigs and motion.
 
-Three models were edited after Tripo. The scorpion lost two extra legs, the
-wasp gained a rear pair copied from its own legs, and the Lord Order file
-kept one of two figures. The Water Elemental is recoloured from brown to
-blue on export, and the Swamp Slime from yellow to green.
+Seven bodies come from a second Tripo model with a stricter description,
+bought on 2026-12-31 at 50 credits each: Giant Scorpion, Swamp Slime,
+Giggler, Pain Rat, Trolin, Giant Wasp and Demon. They replaced the weakest of the
+first ones.
+
+Three models were edited after Tripo. The scorpion's fourth pair of legs and four
+legs and a wing of the wasp are copies of their own parts, and the Lord Order file kept one of two figures. The Water
+Elemental is recoloured from brown to blue on export.
 
 ## Rebuild
 
@@ -85,7 +89,7 @@ cast no shadow. The Water Elemental is thin all over and keeps its full
 height. It is the only one of the three in Chaos Strikes Back, whose
 renderer blends thin faces the same way.
 
-The surface of the Water Elemental, the Swamp Slime and the Screamer swells:
+The surface of the Water Elemental, the Swamp Slime, the Slime Devil and the Screamer swells:
 two waves run up the resting body along its normals and close with the walk
 loop. `swell` in the rigs gives the height, the waves for each unit of
 height and the beats in one loop. `hem` gives the height below which a body
@@ -93,34 +97,32 @@ dissolves.
 
 ## Corrected anatomy
 
-Three source models missed a part that identifies the creature. Claude
+Some source models missed a part that identifies the creature. Claude
 corrected their prepared meshes with
 [edit_dm1_creature.py](../../tools/edit_dm1_creature.py), run between
 preparation and export:
 
 ```bash
-python3 tools/edit_dm1_creature.py 22 "$prepared" "$edited"
-python3 tools/export_dm1_creature.py 22 "$edited" assets-v2/creatures/skins
+python3 tools/edit_dm1_creature.py 0 "$prepared" "$edited"
+python3 tools/export_dm1_creature.py 0 "$edited" assets-v2/creatures/skins
 ```
 
 - The Ruster's tail fan has a fourth blade, copied from its upper one.
 - The Rock Pile has a sixth arm, copied from its middle one, and a larger
   amber eye that stands clear of the stones.
-- The Demon's arms end in smooth tentacles instead of hands. Their skin is
-  painted from its own forearms.
+- The Giant Scorpion walks on eight legs instead of the six it was given.
 
-The same tool improves four more without adding parts. The Swamp Slime and
-the Water Elemental lose the bark-like relief of their source models, the Pain
-Rat gets whiskers as thin as wire, and the Giggler's arms get thicker.
+The same tool gives the Water Elemental a smooth surface, spreads the Swamp Slime's
+ragged hem over the floor and gives
+the Giant Wasp six matching legs and even wings, copied from its own best ones.
 
-It also combs short fur into the colour and slope maps of the Pain Rat, the
-Giggler and the Hellhound: noise in space is smeared along the lie of the
+It also combs short fur into the colour and slope maps of the
+Hellhound: noise in space is smeared along the lie of the
 coat, so that strands cross the seams of the map. The same step without a
 direction gives the Ant Man's shell pits and stains, and the Stone Golem the
-grain and dull face of hewn stone. The Trolin has pores and old dirt. Lord Order's cloak has a weave and a dirty
-hem. The Mummy's bandages have threads and its skin is dull, the Oitu looks like
-old bone, the Giant Wasp has hair on its thorax, and the Giant Scorpion's shell is
-pitted.
+grain and dull face of hewn stone. Lord Order's cloak has a weave and a dirty
+hem. The Mummy's bandages have threads and its skin is dull, and the Oitu looks like
+old bone.
 
 ## Closer to Original
 
@@ -129,7 +131,7 @@ attack graphics. The differences that mattered were corrected in the prepared
 mesh and the rig:
 
 - The Swamp Slime has a stout trunk that widens into a flat crown, with dark
-  mouths around it. The blue tentacles stay.
+  mouths around it. Blue tentacles hang from the mouths and reach out in the strike.
 - The Rock Pile is a plain heap of stones and planks until it strikes. Four loose
   stones, copied from one in its side, close the opening. Now and then two arms
   feel their way out. In the strike the stones fly aside, and the eye, the fangs
@@ -139,7 +141,7 @@ mesh and the rig:
 - The Wizard Eye has two grey inner eyelids. They leave a slit at rest and open in
   the strike.
 - The Vexirk raises both hands beside its hood when it casts.
-- The Trolin's hide is dappled in blue, and green below the knees.
+- The Trolin's hide is dappled in blue, and green on the legs.
 - The Red Dragon, the Pain Rat, the Couatl and the Hellhound have a lower jaw that
   opens in the bite (`add_jaw`). The Couatl has new fangs, since the old ones were
   one piece with its lower lip.
@@ -221,11 +223,11 @@ covers the shared meshes and uses another scale.
 
 | Creature | Form | Surface | Motion | Character | Total | Main weakness |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Giant Scorpion | 20 | 21 | 16 | 20 | 77 | Legs slide slightly in the walk |
-| Swamp Slime | 19 | 20 | 18 | 20 | 77 | The crown still has a skirt like a mushroom |
-| Giggler | 20 | 21 | 18 | 19 | 78 | Looks more comical than sly |
+| Giant Scorpion | 21 | 22 | 17 | 22 | 82 | The claws nearly touch the floor in the strike |
+| Swamp Slime | 21 | 21 | 18 | 21 | 81 | The mouths do not open or close |
+| Giggler | 21 | 22 | 18 | 21 | 82 | Small and dark at a distance |
 | Wizard Eye | 22 | 21 | 17 | 23 | 83 | One loop on the back has no eye |
-| Pain Rat | 19 | 22 | 17 | 20 | 78 | The outline still has coarse tufts |
+| Pain Rat | 21 | 22 | 18 | 21 | 82 | Whiskers are as thick as straw |
 | Ruster | 21 | 20 | 18 | 19 | 78 | Lowest fan blade stands off the hub in profile |
 | Screamer | 22 | 20 | 17 | 19 | 78 | The roots never move |
 | Rock Pile | 20 | 19 | 19 | 23 | 81 | Red roots of the arms show between the resting stones |
@@ -236,17 +238,17 @@ covers the shared meshes and uses another scale.
 | Couatl | 22 | 21 | 18 | 22 | 83 | Feathers do not fold |
 | Vexirk | 21 | 20 | 17 | 21 | 79 | The robe hides every step |
 | Magenta Worm | 22 | 21 | 17 | 21 | 81 | Coil shape hides the crawl |
-| Trolin | 19 | 22 | 17 | 21 | 79 | Club and hand form one stiff piece |
-| Giant Wasp | 19 | 21 | 16 | 19 | 75 | Added rear legs |
+| Trolin | 22 | 22 | 18 | 21 | 83 | Club and hand form one stiff piece |
+| Giant Wasp | 22 | 21 | 17 | 21 | 81 | Small in the view, as in Original |
 | Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
 | Water Elemental | 20 | 22 | 19 | 21 | 82 | The scene behind is not refracted |
-| Oitu | 20 | 20 | 18 | 20 | 78 | Short steps for such long legs |
-| Demon | 21 | 20 | 19 | 21 | 81 | Tentacle tips are dark in the strike |
+| Oitu | 20 | 20 | 19 | 20 | 79 | Rear legs cross in profile |
+| Demon | 22 | 21 | 20 | 22 | 85 | Tentacles of two demons in one square cross |
 | Lord Chaos | 21 | 20 | 17 | 21 | 79 | Cloak stretches in the strike |
 | Red Dragon | 22 | 21 | 18 | 22 | 83 | Tail mostly hidden in front views |
 | Lord Order | 20 | 22 | 16 | 19 | 77 | Not placed in the original dungeon, seen only in tests |
 | Grey Lord | 21 | 20 | 16 | 20 | 77 | Not placed in the original dungeon, seen only in tests |
-| Slime Devil (CSB) | 21 | 20 | 16 | 20 | 77 | Tiny eyes, the foot does not creep |
+| Slime Devil (CSB) | 22 | 21 | 17 | 21 | 81 | The foot ripples but does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
 | Hellhound (CSB) | 21 | 21 | 18 | 20 | 80 | Only the mane has loose fur |
 | Ant Man (CSB) | 20 | 21 | 17 | 19 | 77 | Club and hand form one stiff piece |

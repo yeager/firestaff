@@ -87,6 +87,7 @@ RIGS[41] = dict(
     joints=slime_devil_joints(),
     limits=slime_devil_limits(),
     relax=6,
+    swell=(0.012, 1.1, 2),
     walk=slime_devil_walk,
     strike=lambda u: slime_devil_pose(
         0.1,

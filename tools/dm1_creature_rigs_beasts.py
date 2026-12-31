@@ -43,27 +43,30 @@ def amble(t, stride, lift, strides=2):
     return {n: step(strides * t - b, stride, lift) for n, b in beat.items()}
 
 
-# Pain Rat: Tripo text-to-model.
+# Pain Rat: Tripo text-to-model, the second one. The sculpt looks to its left, so the poses
+# turn neck and head back (RAT_LOOK).
 RAT = dict(
-    rump=(0, 0.80, -0.45),
-    middle=(0, 0.85, 0.20),
-    neck=(0, 0.85, 0.80),
-    head=(0, 0.80, 1.02),
-    nose=(0, 0.60, 1.42),
+    rump=(0, 0.75, -0.40),
+    middle=(0, 0.80, 0.15),
+    neck=(0.01, 0.78, 0.72),
+    head=(0.06, 0.78, 0.95),
+    nose=(0.27, 0.62, 1.38),
     tail=[
-        (0, 0.95, -0.50),
-        (0, 0.88, -0.80),
-        (-0.02, 1.00, -1.10),
-        (-0.08, 1.20, -1.35),
-        (-0.07, 1.50, -1.43),
-        (0.10, 1.72, -1.35),
-        (0.48, 1.80, -1.15),
+        (0.02, 0.84, -0.48),
+        (0.10, 0.82, -0.80),
+        (0.20, 0.90, -1.06),
+        (0.30, 1.08, -1.28),
+        (0.31, 1.40, -1.40),
+        (0.20, 1.66, -1.32),
+        (-0.05, 1.79, -1.20),
+        (-0.25, 1.74, -1.07),
     ],
-    FL=((0.25, 0.75, 0.70), (0.32, 0.45, 0.66), (0.37, 0.12, 0.90), (0.42, 0.03, 1.05)),
-    FR=((-0.25, 0.75, 0.66), (-0.32, 0.45, 0.60), (-0.37, 0.12, 0.72), (-0.44, 0.03, 0.88)),
-    HL=((0.28, 0.75, -0.08), (0.36, 0.50, 0.08), (0.36, 0.25, -0.40), (0.45, 0.03, -0.17)),
-    HR=((-0.28, 0.75, -0.12), (-0.36, 0.50, 0.02), (-0.38, 0.25, -0.53), (-0.45, 0.03, -0.32)),
+    FL=((0.27, 0.70, 0.60), (0.32, 0.42, 0.60), (0.31, 0.12, 0.78), (0.35, 0.04, 0.96)),
+    FR=((-0.24, 0.70, 0.66), (-0.27, 0.42, 0.72), (-0.25, 0.12, 0.90), (-0.27, 0.04, 1.10)),
+    HL=((0.36, 0.72, -0.16), (0.42, 0.42, 0.08), (0.42, 0.24, -0.28), (0.50, 0.04, -0.06)),
+    HR=((-0.36, 0.72, -0.16), (-0.42, 0.42, 0.08), (-0.42, 0.24, -0.28), (-0.50, 0.04, -0.06)),
 )
+RAT_LOOK = (-9, -15)
 
 
 def rat_walk(t):
@@ -72,31 +75,31 @@ def rat_walk(t):
         RAT,
         rump=(2 * wave(4 * t), 5 * wave(2 * t), 0),
         chest=(3 * wave(4 * t + 0.2), -7 * wave(2 * t), 0),
-        neck=(6 * wave(t), 6 * wave(t + 0.2), 0),
-        head=(5 * wave(3 * t), 5 * wave(t + 0.3), 4 * wave(2 * t)),
+        neck=(6 * wave(t), RAT_LOOK[0] + 6 * wave(t + 0.2), 0),
+        head=(5 * wave(3 * t), RAT_LOOK[1] + 5 * wave(t + 0.3), 4 * wave(2 * t)),
         shift=(0, -0.03 + 0.015 * wave(4 * t), 0),
         feet=amble(t, 0.17, 0.12),
-        tail=[(3 * wave(t - 0.1 * i), 11 * wave(t - 0.13 * i)) for i in range(6)],
+        tail=[(3 * wave(t - 0.1 * i), 9 * wave(t - 0.13 * i)) for i in range(7)],
     )
 
 
 RAT_READY = dict(
     rump=(-6, 0, 0),
     chest=(-22, 6, 0),
-    neck=(-12, -4, 0),
-    head=(24, 0, 0),
+    neck=(-12, RAT_LOOK[0] - 4, 0),
+    head=(24, RAT_LOOK[1], 0),
     shift=(0, -0.10, -0.16),
     feet=dict(FL=(0, 0.42, 0.06), FR=(0, 0.02, 0.10), HL=(0, 0, 0.05), HR=(0, 0, -0.10)),
-    tail=[(-8, 5)] * 6,
+    tail=[(-8, 5)] * 7,
 )
 RAT_BLOW = dict(
     rump=(8, 0, 0),
     chest=(6, -6, 0),
-    neck=(-20, 0, 0),
-    head=(-24, 0, 12),
+    neck=(-20, RAT_LOOK[0], 0),
+    head=(-24, RAT_LOOK[1], 12),
     shift=(0, 0.02, 0.32),
     feet=dict(FL=(0, 0.04, 0.26), FR=(0, 0.0, 0.24), HL=(0, 0.05, 0.12), HR=(0, 0.03, 0.0)),
-    tail=[(8, -8)] * 6,
+    tail=[(8, -8)] * 7,
 )
 
 
@@ -116,12 +119,14 @@ def quadruped_strike(m, ready, blow):
 
 RIGS[4] = dict(
     name="Pain Rat",
-    sha256="1fddbc667c81fc7b461e735d678a5fd2cd7a6cf3117f48d89480d4d73a6cad47",
-    joints=quadruped(RAT, dict(rump=0.36, chest=0.36, neck=0.24, head=0.17, tail=0.09, leg=(0.17, 0.10, 0.09))),
+    grade=lambda colour: 0.86 * colour ** 1.08,
+    sha256="db8a3f94b2e21bfcfc86f687282124fc64dfc9163e56598ba766150d8f210acb",
+    joints=quadruped(RAT, dict(rump=0.38, chest=0.38, neck=0.26, head=0.20, tail=0.10, leg=(0.18, 0.11, 0.10))),
     limits={
-        **{f"Tail{i}": lambda p: p[:, 2] < -0.40 for i in range(6)},
-        **{n: lambda p: p[:, 1] > 0.28 for n in ("Rump", "Chest", "Neck", "Head")},
-        **{j + n: lambda p: p[:, 1] < 0.80 for j in ("Hip.", "Knee.", "Foot.") for n in ("FL", "FR", "HL", "HR")},
+        **{f"Tail{i}": lambda p: p[:, 2] < -0.46 for i in range(7)},
+        **{n: lambda p: (p[:, 1] > 0.30) & (p[:, 2] > -0.75) for n in ("Rump", "Chest")},
+        **{n: lambda p: (p[:, 1] > 0.36) & (p[:, 2] > 0.55) for n in ("Neck", "Head")},
+        **{j + n: lambda p, s=(1 if n[1] == "L" else -1): (p[:, 1] < 0.74) & (s * p[:, 0] > 0.10) & (p[:, 2] < 1.15) & ((p[:, 1] < 0.36) | (p[:, 2] < 0.80)) for j in ("Hip.", "Knee.", "Foot.") for n in ("FL", "FR", "HL", "HR")},
     },
     grip=7.0,
     walk=rat_walk,
@@ -131,10 +136,10 @@ RIGS[4] = dict(
     offset=(0, 0, -0.35),
 )
 RIGS[4] = add_jaw(
-    RIGS[4], "Head", (0, 0.62, 1.18), (0, 0.52, 1.36),
-    line=[(1.19, 0.60), (1.25, 0.60), (1.32, 0.575), (1.44, 0.555)],
-    inside=lambda p: (p[:, 1] > 0.40) & ((np.abs(p[:, 0]) < 0.075) | (p[:, 2] < 1.24)),
-    walk=lambda t: 2 + 6 * max(0.0, wave(4 * t)), strike=(0, 30),
+    RIGS[4], "Head", (0.10, 0.56, 1.03), (0.20, 0.42, 1.22),
+    line=[(1.00, 0.54), (1.10, 0.545), (1.20, 0.50), (1.30, 0.46), (1.31, 0.30)],
+    inside=lambda p: (p[:, 1] > 0.33) & (p[:, 0] > 0.03) & (p[:, 0] < 0.33),
+    walk=lambda t: -12 + 6 * max(0.0, wave(4 * t)), strike=(-10, 16), yaw=25,
 )
 
 
@@ -472,7 +477,7 @@ def oitu_walk(t):
     """High, wary steps while the body swings below the knees."""
     beat = dict(HL=0.0, FL=0.25, HR=0.5, FR=0.75)
     return oitu_pose(
-        {n: step(t * 2 - b, 0.15, 0.20) for n, b in beat.items()},
+        {n: step(t * 2 - b, 0.24, 0.24) for n, b in beat.items()},
         body=(2 * wave(4 * t), 4 * wave(2 * t), 3 * wave(2 * t + 0.25)),
         head=(5 * wave(2 * t + 0.1), 9 * wave(t), 0),
         beak=8 * wave(2 * t),
@@ -528,25 +533,26 @@ RIGS[21] = dict(
 )
 
 
-# Giant Wasp: Tripo text-to-model. The rear legs are copies of its middle pair.
-WASP_ABDOMEN = [(0, 1.12, 0.04), (0, 0.85, 0.05), (0, 0.55, 0.10), (0, 0.28, 0.16), (0, 0.0, 0.20)]
+# Giant Wasp: Tripo text-to-model, the second one. It came with five uneven legs. Now the
+# right side carries copies of three of them, see edit_dm1_creature.py.
+WASP_ABDOMEN = [(0.01, 1.08, -0.12), (0.01, 0.94, -0.22), (0.01, 0.72, -0.29), (0.01, 0.50, -0.29), (0.02, 0.30, -0.31), (0.03, 0.0, -0.37)]
 WASP_LEGS = {
-    "F": ((0.12, 1.10, 0.14), (0.28, 0.99, 0.31), (0.50, 0.18, 0.35)),
-    "M": ((0.12, 1.12, 0.06), (0.30, 1.13, 0.11), (0.60, 0.55, -0.02)),
-    "H": ((0.12, 1.14, 0.0), (0.30, 1.05, -0.15), (0.60, 0.72, -0.44)),
+    "F": ((0.09, 1.19, 0.19), (0.15, 1.10, 0.29), (0.22, 0.72, 0.36)),
+    "M": ((0.13, 1.21, 0.12), (0.29, 1.17, 0.13), (0.42, 0.83, 0.10)),
+    "H": ((0.07, 1.07, 0.02), (0.22, 0.99, -0.02), (0.55, 0.32, -0.36)),
 }
 
 
 def wasp_joints():
     joints = [
-        ("Thorax", None, (0, 1.20, 0.02), (0, 1.45, 0.08), 0.20, 1, 1),
-        ("Head", "Thorax", (0, 1.45, 0.24), (0, 1.36, 0.42), 0.16, 1, 1),
+        ("Thorax", None, (0, 1.28, -0.10), (0, 1.32, 0.15), 0.20, 1, 1),
+        ("Head", "Thorax", (0, 1.36, 0.18), (0, 1.32, 0.36), 0.16, 1, 1),
     ]
-    joints += chain("Tail", "Thorax", WASP_ABDOMEN, [0.13, 0.15, 0.12, 0.08])
+    joints += chain("Tail", "Thorax", WASP_ABDOMEN, [0.09, 0.13, 0.13, 0.10, 0.06])
     for side, s in ((".L", 1), (".R", -1)):
         at = lambda q, s=s: (s * q[0], q[1], q[2])
-        joints.append(("Wing" + side, "Thorax", at((0.12, 1.40, -0.03)), at((0.95, 1.70, -0.20)), 0.2, 1, 1))
-        joints.append(("Aft" + side, "Thorax", at((0.14, 1.31, -0.03)), at((0.80, 1.27, -0.15)), 0.12, 1, 1))
+        joints.append(("Wing" + side, "Thorax", at((0.15, 1.36, 0.02)), at((0.86, 1.62, 0.02)), 0.2, 1, 1))
+        joints.append(("Aft" + side, "Thorax", at((0.15, 1.30, 0.0)), at((0.80, 1.27, 0.0)), 0.2, 1, 1))
         for n, (a, b, c) in WASP_LEGS.items():
             joints.append((f"Hip.{n}{side}", "Thorax", at(a), at(b), 0.05, 1, 1))
             joints.append((f"Knee.{n}{side}", f"Hip.{n}{side}", at(b), at(c), 0.05, 1, 1))
@@ -555,24 +561,28 @@ def wasp_joints():
 
 def wasp_limits():
     out = lambda p: np.abs(p[:, 0])
-    wing = lambda p: (p[:, 2] < 0.02) & (out(p) > 0.17) & (p[:, 1] > np.interp(out(p), [0.17, 0.35], [1.24, 1.13]))
-    keep = {f"Tail{i}": lambda p: (out(p) < 0.17) & (p[:, 1] < 1.16) for i in range(4)}
-    keep["Head"] = lambda p: ((p[:, 2] > 0.19) & (p[:, 1] > 1.19)) | (p[:, 1] > 1.6) & (p[:, 2] > 0.2)
-    keep["Thorax"] = lambda p: (out(p) < 0.24) & (p[:, 1] > 1.0) & ~(wing(p) & (out(p) > 0.21)) & (p[:, 2] < 0.26)
+    wing = lambda p: (p[:, 2] < 0.13) & (out(p) > 0.165) & (p[:, 1] > np.interp(out(p), [0.17, 0.30, 0.5], [1.255, 1.20, 1.12]))
+    fore = lambda p: p[:, 1] > np.interp(out(p), [0.2, 0.5, 0.85], [1.325, 1.365, 1.42])
+    abdomen = lambda p: (p[:, 2] < -0.09) & (out(p) < 0.17) & (p[:, 1] < 1.13)
+    head = lambda p: (p[:, 2] > 0.17) & (p[:, 1] > 1.16) & ~wing(p) & ((p[:, 1] > 1.23) | (p[:, 2] > 0.30)) | (p[:, 1] > 1.48) & ~wing(p)
+    thorax = lambda p: (out(p) < 0.21) & (p[:, 1] > 1.03) & (p[:, 2] < 0.24) & ~wing(p)
+    keep = {f"Tail{i}": abdomen for i in range(5)}
+    keep["Head"], keep["Thorax"] = head, thorax
+    legs = lambda p: ~wing(p) & ~abdomen(p) & ~head(p) & (p[:, 1] < 1.25)
     for side, s in ((".L", 1), (".R", -1)):
-        own = lambda f, s=s: lambda p: f(p) & (s * p[:, 0] > 0.08)
-        keep["Wing" + side] = own(lambda p: wing(p) & (p[:, 1] > 1.355))
-        keep["Aft" + side] = own(lambda p: wing(p) & (p[:, 1] <= 1.375))
+        own = lambda f, s=s: lambda p: f(p) & (s * p[:, 0] > 0.03)
+        keep["Wing" + side] = own(lambda p: wing(p) & fore(p))
+        keep["Aft" + side] = own(lambda p: wing(p) & ~fore(p))
         for n in WASP_LEGS:
-            keep[f"Hip.{n}{side}"] = keep[f"Knee.{n}{side}"] = own(lambda p: (p[:, 1] < 1.25) & ~wing(p))
+            keep[f"Hip.{n}{side}"] = keep[f"Knee.{n}{side}"] = own(legs)
     return keep
 
 
 def wasp_pose(beat, body=(0, 0, 0), head=(0, 0, 0), tail=0.0, legs=0.0, shift=(0, 0, 0)):
     """beat runs from -1 to 1 through a wing beat. tail and legs are degrees forward."""
     pose = {"shift": {"Thorax": tuple(shift)}, "Thorax": attitude(*body), "Head": attitude(*head)}
-    for i in range(4):
-        pose[f"Tail{i}"] = pitch(-0.25 * float(tail))
+    for i in range(5):
+        pose[f"Tail{i}"] = pitch(-0.2 * float(tail))
     for side, s in ((".L", 1), (".R", -1)):
         pose["Wing" + side] = turn((0, 0, 1), s * (34 * beat - 12)) @ turn((0, 1, 0), s * 10 * beat)
         pose["Aft" + side] = turn((0, 0, 1), s * (28 * beat + 4))
@@ -604,8 +614,9 @@ def wasp_strike(u):
 
 RIGS[17] = dict(
     name="Giant Wasp",
+    grade=lambda colour: np.clip(1.35 * colour ** (0.92, 0.95, 1.05), 0, 1),
     thin=(("Wing.L", "Wing.R", "Aft.L", "Aft.R"), 0.20),
-    sha256="de6fe4113a8b42e5fb1f33bcd6c9250e7c3e93520564e033e80292f48d76028a",
+    sha256="33b43abd418571c2ca8d299d794dff40c505b811414372d26af5722bb8d7a868",
     joints=wasp_joints(),
     limits=wasp_limits(),
     grip=7.0,
@@ -824,21 +835,17 @@ RIGS[6] = dict(
 )
 
 
-# Swamp Slime: Tripo text-to-model. Eight tentacles hang from the cap.
+# Swamp Slime: Tripo text-to-model, the second one. Eight tentacles hang from mouths in the crown.
 SLIME_ARMS = [
-    [(-0.38, 1.38, -0.11), (-0.39, 1.14, -0.12), (-0.40, 0.92, -0.11), (-0.42, 0.67, -0.11)],
-    [(-0.30, 1.38, 0.10), (-0.34, 1.15, 0.12), (-0.30, 0.92, 0.11), (-0.32, 0.63, 0.12)],
-    [(-0.15, 1.38, 0.31), (-0.21, 1.15, 0.36), (-0.17, 0.92, 0.33), (-0.19, 0.64, 0.36)],
-    [(0.04, 1.38, 0.33), (0.06, 1.15, 0.38), (0.08, 0.98, 0.36), (0.07, 0.82, 0.39)],
-    [(0.0, 1.38, -0.32), (-0.03, 1.15, -0.36), (-0.03, 0.90, -0.34), (0.0, 0.58, -0.38)],
-    [(0.25, 1.38, 0.22), (0.22, 1.15, 0.24), (0.21, 0.94, 0.25), (0.23, 0.70, 0.27)],
-    [(0.25, 1.38, -0.23), (0.24, 1.16, -0.28), (0.20, 0.95, -0.24), (0.25, 0.78, -0.28)],
-    [(0.36, 1.38, 0.08), (0.42, 1.14, 0.05), (0.38, 0.93, 0.07), (0.41, 0.60, 0.10)],
+    [(-0.40, 1.58, 0.08), (-0.52, 1.45, 0.08), (-0.52, 1.34, 0.07), (-0.60, 1.23, 0.04)],
+    [(-0.30, 1.58, 0.25), (-0.36, 1.42, 0.33), (-0.41, 1.28, 0.34), (-0.39, 1.15, 0.32)],
+    [(-0.15, 1.60, 0.37), (-0.21, 1.46, 0.50), (-0.17, 1.34, 0.52), (-0.22, 1.23, 0.54)],
+    [(-0.16, 1.60, -0.38), (-0.17, 1.46, -0.52), (-0.13, 1.32, -0.53), (-0.15, 1.21, -0.58)],
+    [(0.05, 1.60, -0.38), (0.12, 1.46, -0.53), (0.16, 1.32, -0.55), (0.19, 1.21, -0.61)],
+    [(0.06, 1.60, 0.38), (0.08, 1.46, 0.54), (0.07, 1.36, 0.56), (0.09, 1.25, 0.62)],
+    [(0.24, 1.60, 0.31), (0.27, 1.47, 0.41), (0.32, 1.38, 0.46), (0.35, 1.29, 0.49)],
+    [(0.36, 1.60, 0.18), (0.49, 1.46, 0.24), (0.52, 1.34, 0.25), (0.60, 1.22, 0.24)],
 ]
-
-
-# edit_dm1_creature.py moves the tentacles outward to make room for the thicker stem.
-SLIME_ARMS = [[(x * (1 + 0.05 / np.hypot(x, z)), y, z * (1 + 0.05 / np.hypot(x, z))) for x, y, z in arm] for arm in SLIME_ARMS]
 
 
 def slime_pose(t, stem=(0, 0, 0), cap=(0, 0, 0), throw=(0, 0), wild=1.0):
@@ -857,31 +864,31 @@ def slime_pose(t, stem=(0, 0, 0), cap=(0, 0, 0), throw=(0, 0), wild=1.0):
 
 def slime_limits():
     r = lambda p: np.hypot(p[:, 0], p[:, 2])
-    arm = lambda p: (r(p) > np.interp(p[:, 1], [1.08, 1.36], [0.325, 0.46])) & (p[:, 1] < 1.42) & (p[:, 1] > 0.54)
+    arm = lambda p: (r(p) > np.interp(p[:, 1], [1.1, 1.3, 1.45, 1.5, 1.6], [0.36, 0.375, 0.415, 0.47, 0.50])) & (p[:, 1] < 1.60) & (p[:, 1] > 1.08)
     keep = {f"Arm{i}{k}": arm for i in range(8) for k in range(3)}
-    keep["Cap"] = lambda p: p[:, 1] > 1.36
-    keep["Stem"] = lambda p: (r(p) < np.interp(p[:, 1], [1.08, 1.36], [0.335, 0.47])) & (p[:, 1] > 0.2) & (p[:, 1] < 1.5)
+    keep["Cap"] = lambda p: ~arm(p) & (p[:, 1] > 1.25)
+    keep["Stem"] = lambda p: ~arm(p) & (p[:, 1] > 0.2) & (p[:, 1] < 1.6)
     keep["Foot"] = lambda p: p[:, 1] < 0.72
     return keep
 
 
 def slime_paint(colour):
-    """Richer green in the pale parts of the stem, so that it reads as wet slime. The blue
-    tentacles keep their colour."""
+    """Pale film turned into green slime. The blue tentacles keep their colour."""
     r, g, b = np.moveaxis(colour, -1, 0)
-    blue = np.clip((b - g) * 12, 0, 1)[..., None]
+    blue = np.clip((b - g) * 12 + 0.3, 0, 1)[..., None]
     light = colour.mean(-1, keepdims=True)
-    green = np.concatenate([light * 0.72 + 0.10 * light**2, light * 1.05, light * 0.26], -1)
-    return colour * blue * (0.60, 1.0, 1.35) + (0.45 * colour + 0.55 * green) * (1 - blue)
+    light = 1.15 * light / (1 + 1.2 * light)
+    green = np.concatenate([light * 0.62, light * 1.0, light * 0.26], -1)
+    return colour * blue * (0.75, 1.0, 1.25) + (0.35 * colour + 0.65 * green) * (1 - blue)
 
 
 RIGS[1] = dict(
     name="Swamp Slime",
     grade=slime_paint,
-    rough=(0.05, 0.45),
-    relief=0.7,
+    rough=(0.42, 0.80),
+    relief=0.75,
     swell=(0.012, 1.4, 3),
-    sha256="d3bc690c8b4d8b026523d40834a6f8e0b81d52c4b8c973992705203478049ba6",
+    sha256="5d3a563df2272105002faa92437d9ac18591cdc128c014b9747643df8660cfd1",
     joints=[
         ("Foot", None, (0, 0.0, 0), (0, 0.45, 0), 0.32, 1, 1),
         ("Stem", "Foot", (0, 0.45, 0), (0, 1.35, 0), 0.30, 1, 1),
@@ -889,13 +896,13 @@ RIGS[1] = dict(
     ]
     + [j for i, points in enumerate(SLIME_ARMS) for j in chain(f"Arm{i}", "Cap", points, 0.05)],
     limits=slime_limits(),
-    relax=3,
+    relax=2,
     walk=lambda t: slime_pose(t, (4 * wave(t), 4 * wave(t), 5 * wave(t + 0.25)), (4 * wave(t - 0.1), 6 * wave(t + 0.1), 5 * wave(t + 0.1))),
     strike=lambda u: slime_pose(
         0.1,
         **between_two(
-            dict(stem=(-9, 0, 0), cap=(-10, 0, 0), throw=(-8, 30), wild=0.6),
-            dict(stem=(11, 0, 0), cap=(9, 0, 0), throw=(62, 12), wild=0.6),
+            dict(stem=(-9, 0, 0), cap=(-10, 0, 0), throw=(-8, 10), wild=0.6),
+            dict(stem=(11, 0, 0), cap=(9, 0, 0), throw=(34, 16), wild=0.6),
         )(u),
     ),
     span=67 / 64 / 1.8,

@@ -188,22 +188,22 @@ RIGS[8] = dict(
 )
 
 
-# Giggler: Tripo text-to-model. Head and body are one ball of fur.
+# Giggler: Tripo text-to-model, the second one. Head and body are one ball of fur.
 GIGGLER = dict(
     crown=(0, 1.75, 0.0),
-    pelvis=(0, 0.95, -0.05),
-    waist=(0, 1.08, -0.05),
-    chest=(0, 1.22, -0.04),
-    neck=(0, 1.40, -0.02),
-    shoulder=(0.36, 1.45, -0.08),
-    elbow=(0.60, 1.10, -0.12),
-    wrist=(0.76, 0.80, 0.16),
-    palm=(0.80, 0.66, 0.26),
-    tips=(0.83, 0.45, 0.36),
-    hip=(0.24, 0.86, -0.10),
-    knee=(0.36, 0.58, 0.12),
-    ankle=(0.37, 0.24, -0.17),
-    toe=(0.43, 0.05, 0.12),
+    pelvis=(0, 0.98, -0.22),
+    waist=(0, 1.10, -0.18),
+    chest=(0, 1.24, -0.12),
+    neck=(0, 1.42, -0.02),
+    shoulder=(0.33, 1.42, -0.06),
+    elbow=(0.50, 0.99, -0.07),
+    wrist=(0.62, 0.60, 0.21),
+    palm=(0.64, 0.46, 0.28),
+    tips=(0.65, 0.24, 0.30),
+    hip=(0.20, 0.86, -0.28),
+    knee=(0.27, 0.60, -0.05),
+    ankle=(0.29, 0.29, -0.36),
+    toe=(0.40, 0.06, -0.08),
 )
 
 
@@ -245,9 +245,9 @@ GIGGLER_BLOW = stance(
 
 def giggler_limits():
     out = lambda p: np.abs(p[:, 0])
-    arms = lambda p: (out(p) > 0.36) & (p[:, 1] < 1.5) & (p[:, 1] > np.interp(out(p), [0.36, 0.5, 0.6], [1.15, 0.9, 0.3]))
-    legs = lambda p: (p[:, 1] < 0.92) & (out(p) > 0.17) & ~arms(p)
-    fur = lambda p: (p[:, 1] > 0.74) & (out(p) < 0.47) & ~(legs(p) & (p[:, 1] < 0.84))
+    arms = lambda p: (out(p) > np.interp(p[:, 1], [0.1, 0.2, 0.6, 0.85, 1.0, 1.2, 1.35, 1.45], [0.50, 0.39, 0.38, 0.40, 0.36, 0.315, 0.30, 0.30])) & (p[:, 1] < 1.47) & (p[:, 1] > 0.1) & (p[:, 2] > np.interp(p[:, 1], [0.85, 0.95, 1.15, 1.2], [-0.16, -0.22, -0.22, -0.16])) & ((p[:, 1] < 1.1) | (p[:, 2] < 0.09)) & ((p[:, 1] > 0.33) | (p[:, 2] > 0.03))
+    legs = lambda p: ~arms(p) & (p[:, 1] < 0.93) & (out(p) > 0.07)
+    fur = lambda p: ~arms(p) & (p[:, 1] > 0.76)
     keep = {n: fur for n in ("Pelvis", "Spine", "Chest", "Head")}
     for side, s in ((".L", 1), (".R", -1)):
         keep.update({n + side: lambda p, s=s: arms(p) & (s * p[:, 0] > 0) for n in ("Shoulder", "Elbow", "Wrist", "Fingers")})
@@ -257,20 +257,20 @@ def giggler_limits():
 
 RIGS[2] = dict(
     name="Giggler",
-    sha256="c7bcd10b411724e4bb74356362054c9168fcb9a5a8539dfafe1c5a895d545b46",
-    joints=biped(GIGGLER, dict(pelvis=0.30, spine=0.33, chest=0.36, head=0.36, upper=0.09, fore=0.08, hand=0.08, thigh=0.11, shin=0.08, foot=0.09)),
+    sha256="f2cb2800551840fdd0971eb0dc6c43fe438cdc368cd3f5ec27dbdd4252936a2b",
+    joints=biped(GIGGLER, dict(pelvis=0.30, spine=0.33, chest=0.36, head=0.36, upper=0.10, fore=0.09, hand=0.09, thigh=0.12, shin=0.09, foot=0.10)),
     limits=giggler_limits(),
+    relax=2,
     walk=giggler_walk,
     strike=lambda u: biped_pose(GIGGLER, between_two(GIGGLER_READY, GIGGLER_BLOW)(u)),
     span=48 / 48 / 1.8,
     frame=48,
 )
-# The chin is fur all the way down, so the jaw is a flap of it below the grin.
 RIGS[2] = add_jaw(
-    RIGS[2], "Head", (0, 1.27, 0.08), (0, 1.12, 0.24),
-    line=[(0.12, 1.29), (0.19, 1.285), (0.30, 1.285)],
-    inside=lambda p: (p[:, 1] > 1.02) & (p[:, 1] > 1.20 + 1.2 * np.maximum(0, np.abs(p[:, 0]) - 0.10)) | (p[:, 1] > 1.02) & (np.abs(p[:, 0]) < 0.13),
-    walk=lambda t: 5 + 5 * wave(8 * t), strike=(4, 30), reach=0.25,
+    RIGS[2], "Head", (0, 1.31, 0.26), (0, 1.17, 0.40),
+    line=[(0.24, 1.33), (0.33, 1.31), (0.40, 1.275), (0.52, 1.275)],
+    inside=lambda p: (p[:, 1] > 1.10) & (np.abs(p[:, 0]) < 0.17),
+    walk=lambda t: -14 + 6 * wave(8 * t), strike=(-8, 10), reach=0.2,
 )
 
 
@@ -471,31 +471,25 @@ RIGS[18] = dict(
 )
 
 
-# Demon: Tripo text-to-model. The model stands with its left leg back.
-DEMON = {
-    "crown": (0, 1.40, 0.48),
-    "pelvis": (0, 0.88, -0.17),
-    "waist": (0, 1.05, -0.10),
-    "chest": (0, 1.25, -0.08),
-    "neck": (0, 1.50, 0.15),
-    "shoulder": (0.38, 1.40, -0.08),
-    "elbow": (0.60, 1.08, -0.08),
-    "wrist": (0.80, 0.89, 0.09),
-    "palm": (0.88, 0.70, 0.16),
-    "tips": (0.885, 0.54, 0.195),
-    "hip.L": (0.20, 0.84, -0.16),
-    "hip.R": (-0.20, 0.84, -0.16),
-    "knee.L": (0.38, 0.54, -0.05),
-    "knee.R": (-0.40, 0.54, 0.05),
-    "ankle.L": (0.30, 0.27, -0.42),
-    "ankle.R": (-0.38, 0.27, -0.16),
-    "toe.L": (0.52, 0.05, -0.20),
-    "toe.R": (-0.50, 0.05, 0.12),
-}
-
-
-# Each arm ends in a tentacle, see edit_dm1_creature.py. Wrist and Fingers carry its thick upper part.
-DEMON_COIL = [(0.885, 0.54, 0.195), (0.865, 0.41, 0.27), (0.83, 0.33, 0.44), (0.805, 0.38, 0.62), (0.795, 0.58, 0.60)]
+# Demon: Tripo text-to-model, the second one. Below the elbow each arm is a tentacle: Wrist and
+# Fingers carry its thick upper part.
+DEMON = dict(
+    crown=(0, 1.42, 0.46),
+    pelvis=(0, 0.95, -0.25),
+    waist=(0, 1.08, -0.18),
+    chest=(0, 1.25, -0.12),
+    neck=(0, 1.48, 0.05),
+    shoulder=(0.40, 1.42, -0.08),
+    elbow=(0.50, 1.14, -0.06),
+    wrist=(0.60, 0.92, 0.0),
+    palm=(0.595, 0.72, 0.05),
+    tips=(0.58, 0.54, 0.09),
+    hip=(0.22, 0.92, -0.25),
+    knee=(0.37, 0.63, -0.02),
+    ankle=(0.33, 0.33, -0.40),
+    toe=(0.48, 0.06, -0.05),
+)
+DEMON_COIL = [(0.58, 0.54, 0.09), (0.60, 0.42, 0.13), (0.65, 0.30, 0.14), (0.74, 0.28, 0.08), (0.78, 0.36, 0.0)]
 
 
 def demon_pose(s, coil=(0, 0), sway=(0, 0), ripple=None):
@@ -565,54 +559,57 @@ def side_limits(centre, arm_edge, leg_top, trunk_floor, shoulder_top, tool=nowhe
 
 def demon_limits(arm_edge, *rest):
     keep = side_limits(0, arm_edge, *rest)
-    coil = {f"Coil{s}{k}": keep[f"Fingers.{s}"] for s in "LR" for k in range(4)}
+    ahead = lambda f: lambda p: f(p) & ((p[:, 1] > 0.5) | (p[:, 2] > -0.08))  # not the heels
+    coil = {f"Coil{s}{k}": ahead(keep[f"Fingers.{s}"]) for s in "LR" for k in range(4)}
+    keep.update({n + s: ahead(keep[n + s]) for n in ("Elbow", "Wrist", "Fingers") for s in (".L", ".R")})
     return keep | coil
 
 
 RIGS[22] = dict(
     name="Demon",
-    sha256="85c3994cb8aa5bbf0651563f007a54af60b7ba3a234f7abf4e6e201a75b6bbf8",
+    rough=(0.42, 0.85),
+    sha256="7d5b3af3120a4f41198fc63a7be68dca4d1854ef2929a4e40b082621885a2255",
     joints=biped(DEMON, dict(pelvis=0.22, spine=0.24, chest=0.26, head=0.17, upper=0.13, fore=0.11, hand=0.10, thigh=0.16, shin=0.12, foot=0.11))
     + [j for i, side in ((1, "L"), (-1, "R")) for j in chain(f"Coil{side}", f"Fingers.{side}", [(i * x, y, z) for x, y, z in DEMON_COIL], 0.09)],
-    limits=demon_limits(([0.2, 0.46, 0.8, 1.0, 1.2, 1.4], [0.70, 0.52, 0.52, 0.46, 0.38, 0.32]), 0.95, 0.66, 1.62),
+    limits=demon_limits(([0.14, 0.16, 0.28, 0.32, 0.6, 0.8, 1.0, 1.1, 1.25, 1.4], [9, 0.62, 0.57, 0.53, 0.49, 0.48, 0.44, 0.36, 0.30, 0.30]), 1.0, 0.80, 1.56),
     walk=demon_walk,
     strike=lambda u: demon_pose(between_two(DEMON_READY, DEMON_BLOW)(u), **between_two(dict(coil=(24, 24), sway=(0, 0)), dict(coil=(26, 20), sway=(-8, -8)))(u)),
     span=87 / 64 / 1.8,
     frame=64,
 )
 RIGS[22] = add_jaw(
-    RIGS[22], "Head", (0, 1.38, 0.35), (0, 1.29, 0.46),
-    line=[(0.34, 1.375), (0.39, 1.365), (0.43, 1.31), (0.52, 1.302)],
-    inside=lambda p: (p[:, 1] > 1.20) & (np.abs(p[:, 0]) < 0.12),
-    walk=lambda t: -9 + 4 * wave(2 * t), strike=(-12, 16), reach=0.2,
+    RIGS[22], "Head", (0, 1.40, 0.30), (0, 1.27, 0.42),
+    line=[(0.32, 1.40), (0.37, 1.37), (0.41, 1.34), (0.52, 1.33)],
+    inside=lambda p: (p[:, 1] > 1.21) & (np.abs(p[:, 0]) < 0.10),
+    walk=lambda t: -20 + 4 * wave(2 * t), strike=(-14, 4), reach=0.2,
 )
 
 
-# Trolin: Tripo text-to-model. The right hand and the club are one stiff joint.
+# Trolin: Tripo text-to-model, the second one. The right hand and the club are one stiff joint.
 TROLIN = {
-    "crown": (0.07, 1.62, 0.18),
-    "pelvis": (0.07, 0.86, -0.24),
-    "waist": (0.07, 1.05, -0.20),
-    "chest": (0.07, 1.26, -0.20),
-    "neck": (0.07, 1.55, -0.10),
-    "shoulder.L": (0.44, 1.45, -0.24),
-    "elbow.L": (0.65, 1.15, -0.25),
-    "wrist.L": (0.76, 0.90, -0.18),
-    "palm.L": (0.79, 0.76, -0.14),
-    "tips.L": (0.78, 0.56, -0.08),
-    "shoulder.R": (-0.30, 1.45, -0.24),
-    "elbow.R": (-0.50, 1.12, -0.25),
-    "wrist.R": (-0.62, 0.86, -0.16),
-    "palm.R": (-0.77, 0.27, 0.38),
-    "tips.R": (-0.78, 0.22, 0.42),
-    "hip.L": (0.26, 0.80, -0.22),
-    "hip.R": (-0.12, 0.80, -0.22),
-    "knee.L": (0.37, 0.50, -0.15),
-    "knee.R": (-0.24, 0.50, -0.15),
-    "ankle.L": (0.43, 0.16, -0.25),
-    "ankle.R": (-0.31, 0.16, -0.25),
-    "toe.L": (0.48, 0.04, 0.0),
-    "toe.R": (-0.35, 0.04, 0.0),
+    "crown": (0.08, 1.68, 0.25),
+    "pelvis": (0.07, 0.90, -0.08),
+    "waist": (0.07, 1.05, -0.05),
+    "chest": (0.07, 1.28, -0.05),
+    "neck": (0.08, 1.55, 0.08),
+    "shoulder.L": (0.46, 1.47, -0.08),
+    "elbow.L": (0.65, 1.17, -0.10),
+    "wrist.L": (0.76, 0.90, -0.02),
+    "palm.L": (0.78, 0.78, 0.0),
+    "tips.L": (0.77, 0.58, 0.0),
+    "shoulder.R": (-0.30, 1.47, -0.08),
+    "elbow.R": (-0.50, 1.15, -0.10),
+    "wrist.R": (-0.60, 0.93, -0.05),
+    "palm.R": (-0.77, 0.20, 0.33),
+    "tips.R": (-0.78, 0.15, 0.36),
+    "hip.L": (0.30, 0.80, -0.03),
+    "hip.R": (-0.15, 0.80, -0.03),
+    "knee.L": (0.41, 0.52, 0.03),
+    "knee.R": (-0.24, 0.52, 0.03),
+    "ankle.L": (0.46, 0.17, -0.12),
+    "ankle.R": (-0.30, 0.17, -0.12),
+    "toe.L": (0.52, 0.04, 0.15),
+    "toe.R": (-0.33, 0.04, 0.15),
 }
 
 
@@ -655,11 +652,11 @@ TROLIN_BLOW = stance(
 
 RIGS[16] = dict(
     name="Trolin",
-    sha256="859f1349bf678e9a9c08f51a80aa5a76e52dd4e8b864ca450600fc2dd2c7778d",
+    sha256="5e42c3356fdb55f6997f1b51f476c27293af2c1617fa7e40965eda11aaaba9ba",
     joints=biped(TROLIN, dict(pelvis=0.24, spine=0.26, chest=0.28, head=0.20, upper=0.15, fore=0.13, hand=0.12, thigh=0.17, shin=0.15, foot=0.13)),
     limits={
-        **side_limits(0.07, ([0.13, 0.19, 0.35, 0.5, 0.9, 1.1, 1.3, 1.5], [5, 0.60, 0.56, 0.46, 0.44, 0.42, 0.36, 0.28]), 0.92, 0.66, 1.66,
-                      lambda p: (p[:, 0] < -0.52) & (p[:, 2] > 0.02) & (p[:, 1] > 0.12)),
+        **side_limits(0.075, ([0.13, 0.2, 0.35, 0.5, 0.8, 1.0, 1.2, 1.35, 1.5], [5, 0.52, 0.48, 0.46, 0.46, 0.43, 0.38, 0.33, 0.28]), 0.92, 0.68, 1.60,
+                      lambda p: (p[:, 0] < -0.58) & (p[:, 1] < 0.8)),
         "Fingers.R": nowhere,
     },
     walk=trolin_walk,

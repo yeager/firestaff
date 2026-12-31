@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Seven monsters in Modern mode have new, more detailed 3D bodies: the Giant Scorpion with eight legs, the Swamp Slime, the Giggler, the Pain Rat, the Trolin, the Giant Wasp and the Demon with real tentacles. In CSB Modern, the Slime Devil has eyes you can see and its skin moves.
 - In DM1 Modern, the champion mirrors look like glass, gems look like emerald and turquoise, and keyholes are dark. They were flat, bright colors.
 - In DM1 Modern, a monster behind a wall no longer throws a shadow on the near side of it, and thin streaks at some wall corners are gone.
 - In DM1 Modern, the Power Gem on level 14 sits in a net of copper veins with real depth, and glows. Locks and other wall fittings have smooth edges between their colors.
@@ -17,7 +18,7 @@
 - Doors in CSB Modern have their hinges, crossbars, emblems and barred windows, at every distance, and these move with the door.
 - Pits in CSB Modern are as wide as in Original, and pits in the ceiling show. Teleporters right beside the party show too.
 - In CSB Modern, items at the party's feet are no longer twice too big, and wall plates, locks and grates have calmer colors.
-- Several monsters in Modern mode behave more like the original ones. The Rock Pile looks like a heap of stones until it attacks, the Water Elemental is a pool that rises, the Wizard Eye opens its eyelids, and the Red Dragon, the Couatl, the Pain Rat and the Hellhound open their jaws when they bite. The Demon, the Giggler and the Viper Demon open their mouths too, the Stone Golem carries its club at the shoulder, the Oitu rears up, and the Mummy attacks with raised arms. The Swamp Slime and the Screamer are stouter and the Trolin has blue spots. In DM2, the horse-headed fighter and the archer larva have clearer faces.
+- Several monsters in Modern mode behave more like the original ones. The Rock Pile looks like a heap of stones until it attacks, the Water Elemental is a pool that rises, the Wizard Eye opens its eyelids, and the Red Dragon, the Couatl, the Pain Rat and the Hellhound open their jaws when they bite. The Demon, the Giggler and the Viper Demon open their mouths too, the Stone Golem carries its club at the shoulder, the Oitu rears up, and the Mummy attacks with raised arms. The Screamer is stouter. In DM2, the horse-headed fighter and the archer larva have clearer faces.
 - In DM1 Modern, a monster beside a wall straight ahead is visible, and monsters one square to the side stand where Original draws them.
 - Walls that have opened by magic are open in DM1 Modern, so the stairs or rooms behind them show. Pits in the ceiling show again too.
 - In DM1 Modern, floor plates have the color of the floor, light patches above and below locks, gems and coin slots are gone, the lion fountain is made of stone, and niches seen through a force field door have depth.
