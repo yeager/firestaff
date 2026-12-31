@@ -36,14 +36,17 @@
  "  float miss=max(stoneCeilingAt(z)-row,row-stoneFloorAt(z));\n"
  "  if(kind<0)kind=miss<=0.0?0:row<0.5*(stoneTopRow+stoneFootRow)?2:1;\n"
  /* The painted outline can differ from the projection by a few pixels.
-  * Continue the neighbouring wall that covers this row. */
- "  else if(miss>3.0){float best=miss,chosen=0.0;for(int i=1;i<=6;i++)for(int side=-1;side<=1;side+=2){vec2 n;\n"
+  * Continue the neighbouring wall that covers this row. Just past the foot
+  * or the top of a wall, show the floor or the ceiling instead. */
+ "  if(miss>3.0&&kind==0){float best=miss,chosen=0.0;for(int i=1;i<=6;i++)for(int side=-1;side<=1;side+=2){vec2 n;\n"
  "   float other=stoneWall(x+float(side*i)*1.7,n),gap=max(stoneCeilingAt(other)-row,row-stoneFloorAt(other));\n"
  /* Prefer the farthest wall that covers the row. */
  "   if(gap<=1.0?(best>1.0||other>chosen):gap<best){best=gap;chosen=other;wall=n;z=other;\n"
  "    if(abs(dot(n,cameraForward))<0.5){\n"
  "     float lateral=(x+float(side*i)*1.7)*other/stoneFocal;\n"
- "     z=x*lateral>0.0?clamp(lateral*stoneFocal/x,0.3,40.0):other;}}}}\n"
+ "     z=x*lateral>0.0?clamp(lateral*stoneFocal/x,0.3,40.0):other;}}}\n"
+ "   miss=max(stoneCeilingAt(z)-row,row-stoneFloorAt(z));}\n"
+ "  if(kind==0&&miss>0.0&&miss<=3.0)kind=row<0.5*(stoneTopRow+stoneFootRow)?2:1;\n"
  " }\n"
  " vec2 right=vec2(-cameraForward.y,cameraForward.x);float h=0.5*(stoneTopRow+stoneFootRow);\n"
  " if(kind==1){h=stoneFootRow;z=-stoneGround*stoneFocal/max(row-h,1.0);}\n"

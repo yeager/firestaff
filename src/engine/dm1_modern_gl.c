@@ -685,6 +685,7 @@ static const char fragment_shader[]=
  " if(carved){sourceFloor=false;\n"
  "  int kind=stoneMapsReady==2?-1:sourceMaterial==0.0?0:sourceMaterial==1.0?1:2;\n"
  "  place=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),kind);\n"
+ "  if(kind==0&&place.kind!=0){sourceMaterial=place.kind==1?1.0:7.0;sourceColor=place.kind==1?sourceFloorColor:sourceCeilingColor;}\n"
  "  if(kind==1)stonePit(place);\n"
  "  vec2 frag=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),lampAt=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
  /* A niche or a flight of stairs decides for itself which pixels it covers. */

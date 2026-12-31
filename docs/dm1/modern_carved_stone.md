@@ -217,6 +217,15 @@ the untouched wall beside them. The CPU renderer draws side views without the st
 
 Its images contain original game graphics. Keep them outside Git.
 
+## Wall edges
+
+The original wall frames end up to three rows below or above the projected
+foot and top of the wall, mostly two squares away. Those rows show the floor
+or the ceiling, which fit the projection exactly. Before, the lowest joint of
+the wall was stretched over them as a dark strip. The software renderer can
+draw one brighter row at such an edge, because it shares texture gradients
+between neighbouring pixels.
+
 ## Cost
 
 Carved pixels skip the maps and lookups of the plain material. The number of

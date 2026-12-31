@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Walls two squares away in DM1 Modern no longer have a dark streaked strip along the floor and the ceiling.
 - Wall texts in DM1 Modern are cut into the stone and can be read from a distance and on side walls. They used to show as gray blobs there.
 - Teleporters in CSB Modern glow: each spark has a bright middle and a halo.
 - A creature or item in the wide DM1 Modern side views now hides the part of a spell or explosion behind it, and explosions no longer show a small star in the middle.

@@ -310,6 +310,21 @@ static int check_rooms(float *plain,float *hdr)
     return 0;
 }
 
+/* A page that paints the wall a few rows too low still shows the floor. */
+static int check_foot(const float *plain,float *hdr)
+{
+    static uint8_t kept[sizeof(owner)];
+    memcpy(kept,owner,sizeof(owner));
+    int added=0,wrong=0;
+    for(int y=BOTTOM+1;y<=BOTTOM+2;y++)for(int x=LEFT+8;x<RIGHT-8;x++){owner[y*224+x]=1;added++;}
+    if(!draw(hdr))return 70;
+    memcpy(owner,kept,sizeof(owner));
+    for(int i=0;i<N*3;i++)wrong+=fabsf(hdr[i]-plain[i])>0.01f*(plain[i]+0.001f);
+    printf("foot: %d painted pixels too low, %d values differ\n",added,wrong);
+    if(wrong){fputs("the foot of the wall is stretched\n",stderr);return 71;}
+    return 0;
+}
+
 /* A text cuts into its own wall face at its own place, and nowhere else. */
 static int check_text(const float *plain,float *hdr)
 {
@@ -424,6 +439,8 @@ int main(void)
     if(marked)return marked;
     int rooms=check_rooms(carved,again);
     if(rooms)return rooms;
+    int foot=check_foot(carved,again);
+    if(foot)return foot;
     int text=check_text(carved,again);
     if(text)return text;
     int side=check_bands();
