@@ -207,7 +207,7 @@ go 7 8
 go 6 2 0
 take 6 47
 touch
-wait 10
+wait 40
 sceneidle 900
 press 9 1000
 saved 1

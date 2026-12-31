@@ -33,9 +33,10 @@ and `src/engine/m11_theron_campaign.inc`.
    square of the view. What is left: one small weapon in flight two squares
    ahead stands two pixels nearer the middle than in the original, and the
    original's fire on the party's own square has white dots that come from
-   reading past its own table; neither is copied. The timing has not been
-   compared: message beeps, music transitions and the theme that restarts with
-   sound 11.
+   reading past its own table; neither is copied. Sounds and music follow the
+   program (see DONE-theron.md); left are the short silence before the
+   background track starts over, which depends on the CD drive, and the exact
+   shape of the CD fade, which is the console BIOS's and here a straight line.
    The original also shows a hole in the ceiling of dungeon 1, level 2 at (5,0)
    and (5,1) because it reads outside the level above; that is not copied.
 5. Dungeon 2, level 5: the three party-possession plates at (12,6) name object

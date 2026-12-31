@@ -58,6 +58,8 @@ typedef struct {
     int saveUsable;
     uint8_t* music;
     int ambience;
+    int fadeMs;                     /* 0: no fade; else time spent + 1 */
+    int plateMap, plateX, plateY;   /* where the party last stood */
     /* Launch choices that every dungeon start reuses. */
     int presentationMode, presentationWidth, presentationHeight, fontScale;
     int rendererBackend, debugStartup, directCliLaunch, nativeMouse;
@@ -83,10 +85,68 @@ static int m11_theron_campaign_in_shell(const M11_GameViewState* state)
     return c && c->phase == M11_THERON_PHASE_SHELL;
 }
 
+/* Squares from the party at which a sound falls silent; 0 for other games. */
+static int m11_theron_campaign_sound_reach(const M11_GameViewState* state, int soundIndex)
+{
+    const M11_TheronCampaign* c = m11_theron_campaign(state);
+    const DM1_SoundData* row = soundIndex < 0 || soundIndex >= DM1_SND_COUNT
+                                   ? NULL : DM1_Sound_GetDefaultSoundData((int16_t)soundIndex);
+    if (!c || c->phase != M11_THERON_PHASE_DUNGEON || !c->screenReady || !row) return 0;
+    return theron_dm1_sound_reach(&c->screen, row->graphicIndex,
+                                  soundIndex == DM1_SND_WEAK_EXPLOSION);
+}
+
 /* The scenes run on every host tick; a dungeon only hands over once it has
  * ended.  While it runs, the background track follows the opening theme. */
 static void m11_theron_campaign_bind_creatures(M11_GameViewState* state,
                                                const M11_TheronCampaign* c);
+
+/* One step of the CD fade that the program asks the BIOS for (function $0C
+ * at $43F3 and $4499): 150 frames, two and a half seconds.  1 once silent. */
+static int m11_theron_campaign_fade(M11_GameViewState* state, M11_TheronCampaign* c)
+{
+    enum { kFadeMs = 2500 };
+    if (!c->fadeMs) c->fadeMs = 1;
+    c->fadeMs += (int)M11_GameView_IdleTickIntervalMs(state, 100);
+    if (c->fadeMs <= kFadeMs && M11_Audio_CddaSounding(&state->audioState)) {
+        (void)M11_Audio_SetCddaSourceVolume(&state->audioState,
+                                            100 - 100 * c->fadeMs / kFadeMs);
+        return 0;
+    }
+    c->fadeMs = 0;
+    (void)M11_Audio_StopCdda(&state->audioState);
+    (void)M11_Audio_SetCddaSourceVolume(&state->audioState, 100);
+    return 1;
+}
+
+/* Local effect 11 is the console's own ($C0AC): a plate for the party starts
+ * the dungeon's theme again.  While the theme still plays it does nothing;
+ * the background track fades out first ($43DA). */
+static void m11_theron_campaign_theme_plate(M11_GameViewState* state, M11_TheronCampaign* c)
+{
+    const struct GameWorld_Compat* world = &state->world;
+    int map = world->party.mapIndex, x = world->party.mapX, y = world->party.mapY, left = 64;
+    if (map != c->plateMap || x != c->plateX || y != c->plateY) {
+        unsigned short thing = m11_square_chain_head(world, map, x, y);
+        c->plateMap = map;
+        c->plateX = x;
+        c->plateY = y;
+        for (; world->things && thing != THING_NONE && thing != THING_ENDOFLIST && left--;
+             thing = m11_raw_next_thing(world->things, thing)) {
+            const struct DungeonSensor_Compat* sensor;
+            if (THING_GET_TYPE(thing) != THING_TYPE_SENSOR ||
+                (int)THING_GET_INDEX(thing) >= world->things->sensorCount) continue;
+            sensor = &world->things->sensors[THING_GET_INDEX(thing)];
+            if (sensor->sensorType == 3 && sensor->localEffect &&
+                sensor->localMultiple == 11 && c->ambience && !c->fadeMs) c->fadeMs = 1;
+        }
+    }
+    if (c->fadeMs && m11_theron_campaign_fade(state, c)) {
+        c->ambience = 0;
+        m11_theron_campaign_play(state, c, s_m11_theron_theme_track[c->dungeon], 0);
+    }
+}
+
 static int m11_theron_campaign_wants_tick(M11_GameViewState* state)
 {
     M11_TheronCampaign* c = m11_theron_campaign(state);
@@ -96,6 +156,8 @@ static int m11_theron_campaign_wants_tick(M11_GameViewState* state)
         c->ambience = 1;
         m11_theron_campaign_play(state, c, M11_THERON_AMBIENCE_TRACK, 1);
     }
+    if (c && c->phase == M11_THERON_PHASE_DUNGEON && c->exitReason == M11_THERON_EXIT_NONE)
+        m11_theron_campaign_theme_plate(state, c);
     return c && (c->phase == M11_THERON_PHASE_SHELL ||
                  c->exitReason != M11_THERON_EXIT_NONE);
 }
@@ -593,6 +655,8 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
     c->screenReady = theron_dm1_build_screen(&c->disc, dungeon, &c->screen);
     m11_theron_campaign_bind_creatures(state, c);
     c->ambience = 0;
+    c->fadeMs = 0;
+    c->plateMap = -1;
     m11_theron_campaign_play(state, c, s_m11_theron_theme_track[dungeon], 0);
     m11_refresh_hash(state);
     return 1;
@@ -712,6 +776,9 @@ static M11_GameInputResult m11_theron_campaign_advance(M11_GameViewState* state,
     M11_TheronCampaign* c = m11_theron_campaign(state);
     int track, frames = 0;
     if (c->phase == M11_THERON_PHASE_DUNGEON) {
+        /* The program stands still until the music has faded ($4481). */
+        if (M11_Audio_CddaSounding(&state->audioState) &&
+            !m11_theron_campaign_fade(state, c)) return M11_GAME_INPUT_REDRAW;
         m11_theron_campaign_leave(state);
         return M11_GAME_INPUT_REDRAW;
     }

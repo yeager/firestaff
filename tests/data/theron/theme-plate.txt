@@ -1,0 +1,20 @@
+# The plate at (6,0) under Ak-Tu-Ba's first stairs starts the theme again.
+skip
+go 3 5 2
+touch
+click 130 120
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+click 290 7
+click 290 22
+hears theme
+theme ends
+wait 2
+hears background
+go 2 3 1
+wait 25
+hears theme

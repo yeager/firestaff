@@ -82478,6 +82478,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_dm1_playthrough tests/test_theron_dm1_playthrough.c)
     target_link_libraries(test_theron_dm1_playthrough PRIVATE
         firestaff_m11 firestaff_theron firestaff_m12 SDL3::SDL3 m)
+    add_test(NAME theron_dm1_theme_plate COMMAND test_theron_dm1_playthrough --new
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/theme-plate.txt")
+    set_tests_properties(theron_dm1_theme_plate PROPERTIES
+        LABELS "theron;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_theme_plate.bram")
     # One campaign per edition: each dungeon starts from the save the one before
     # it wrote.
     foreach(FIRESTAFF_THERON_EDITION "" jp_)

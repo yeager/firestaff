@@ -934,6 +934,22 @@ static int script(FILE *file) {
             where(l);
             continue;
         }
+        if (!strcmp(l, "theme ends")) { /* the one shortcut: four minutes of music */
+            if (!M11_Audio_CddaSounding(&st.audioState)) {
+                puts("SKIP: this medium has no music");
+                exit(77);
+            }
+            M11_Audio_StopCdda(&st.audioState);
+            continue;
+        }
+        if (sscanf(l, "hears %199s", q) == 1) { /* only the background track loops */
+            int loops = st.audioState.cddaLoopPcm != NULL;
+            ok = M11_Audio_CddaSounding(&st.audioState) &&
+                 loops == !strcmp(q, "background") && st.audioState.cddaSourceVolume == 100;
+            printf("[%s] loops %d volume %d\n", l, loops, st.audioState.cddaSourceVolume);
+            if (!ok) break;
+            continue;
+        }
         if (sscanf(l, "shot %199s", q) == 1) {
             shot(q);
             continue;

@@ -230,6 +230,7 @@ static int m11_theron_campaign_draw_jp_name(const M11_GameViewState* state,
     unsigned char* pixels, int width, int height, int x, int y,
     int clipWidth, int icon, unsigned char color);
 static int m11_theron_campaign_wants_tick(M11_GameViewState* state);
+static int m11_theron_campaign_sound_reach(const M11_GameViewState* state, int soundIndex);
 static int m11_theron_campaign_game_won(M11_GameViewState* state);
 static int m11_theron_campaign_party_dead(M11_GameViewState* state);
 static M11_GameInputResult m11_theron_campaign_input(M11_GameViewState* state,
@@ -29109,6 +29110,25 @@ static int m11_pc34_source_sound_request(void* user, struct GameWorld_Compat* wo
     if (!m11_pc34_source_sound_admitted(state) || !state->dm1Pc34SourceSoundBound ||
         world != &state->world || !request || request->gameTick != world->gameTick ||
         request->mode < 0 || request->mode > 1) return 0;
+    {
+        /* The console program plays the last sound asked for, at full volume,
+         * within the reach in its own table; it has no priorities. */
+        int reach = m11_theron_campaign_sound_reach(state, request->soundIndex);
+        if (reach > 0) {
+            if ((request->mode && request->sourceMapIndex != request->partyMapIndex) ||
+                abs(request->sourceX - request->partyX) +
+                    abs(request->sourceY - request->partyY) >= reach) return 1;
+            if (request->mode) {
+                state->dm1Pc34PendingSound.pendingSoundIndex = (int16_t)request->soundIndex;
+                state->dm1Pc34PendingSound.pendingSoundVolume = 3;
+            } else {
+                m11_audio_emit_source_sound_with_volume(state, request->soundIndex, 3,
+                    M11_AUDIO_MARKER_NONE);
+                ++state->audioEventCount;
+            }
+            return 1;
+        }
+    }
     input.index = request->soundIndex;
     input.map = request->mode ? request->sourceMapIndex : request->partyMapIndex;
     input.x = request->sourceX; input.y = request->sourceY;

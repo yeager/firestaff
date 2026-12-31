@@ -2026,7 +2026,7 @@ static size_t encode_image(const Graphic* g, uint8_t* out, size_t capacity)
  * G0060_as_Graphic562_Sounds, which tells which recording each row is.  The
  * 64 KB that the console loads into its ADPCM RAM lie in the 32 sectors before
  * the first dungeon. */
-#define SOUND_COUNT 34
+#define SOUND_COUNT THERON_DM1_SOUNDS
 #define SOUND_RAM_SIZE 0x10000u
 #define SOUND_RATE 6000u
 static const uint16_t s_sound_graphic[SOUND_COUNT] = {
@@ -2083,19 +2083,35 @@ static uint8_t* decode_sound(const uint8_t* ram, unsigned at, unsigned length,
     return item;
 }
 
-static void build_sounds(const TheronDm1Disc* disc, const Block* b, Graphic* set)
+static const uint8_t* sound_table(const Block* b)
 {
-    const size_t at = disc->edition == THERON_DM1_EDITION_JP ? 0x1000u : 0x1800u;
     size_t table, i;
-    if (disc->userDataSize < at + SOUND_RAM_SIZE) return;
     for (table = 0; table + 7u * SOUND_COUNT <= (size_t)kBlockSize; ++table) {
         for (i = 0; i < sizeof(s_sound_priority) &&
                     b->bytes[table + 7u * i + 5u] == s_sound_priority[i]; ++i) {}
-        if (i == sizeof(s_sound_priority)) break;
+        if (i == sizeof(s_sound_priority)) return b->bytes + table;
     }
-    if (table + 7u * SOUND_COUNT > (size_t)kBlockSize) return;
+    return NULL;
+}
+
+int theron_dm1_sound_reach(const TheronDm1Screen* screen, int graphic, int weak)
+{
+    int i;
+    if (!screen) return 0;
+    if (weak) return screen->soundReach[20];
+    for (i = 0; i < SOUND_COUNT; ++i)
+        if (graphic > 0 && s_sound_graphic[i] == graphic) return screen->soundReach[i];
+    return 0;
+}
+
+static void build_sounds(const TheronDm1Disc* disc, const Block* b, Graphic* set)
+{
+    const size_t at = disc->edition == THERON_DM1_EDITION_JP ? 0x1000u : 0x1800u;
+    const uint8_t* table = sound_table(b);
+    size_t i;
+    if (!table || disc->userDataSize < at + SOUND_RAM_SIZE) return;
     for (i = 0; i < SOUND_COUNT; ++i) {
-        const uint8_t* row = b->bytes + table + 7u * i;
+        const uint8_t* row = table + 7u * i;
         Graphic* g = &set[s_sound_graphic[i]];
         if (!s_sound_graphic[i] || row[4] > 15u) continue;
         free(g->raw);
@@ -2577,6 +2593,10 @@ int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
             rgb[1] = (uint8_t)((((word >> 6) & 7u) * 255u + 3u) / 7u);
             rgb[2] = (uint8_t)(((word & 7u) * 255u + 3u) / 7u);
         }
+    }
+    {
+        const uint8_t* sounds = sound_table(&b);
+        for (i = 0; sounds && i < SOUND_COUNT; ++i) screen->soundReach[i] = sounds[7 * i + 6];
     }
     at = low_site(&b, b.edition == THERON_DM1_EDITION_JP ? 0x90bu : 0x911u);
     if (!load_at(&b, at, &pic)) return 0;

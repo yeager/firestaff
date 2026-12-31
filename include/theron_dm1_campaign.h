@@ -65,6 +65,7 @@ int theron_dm1_jp_text(const TheronDm1JpTextPool* pool, unsigned index,
  * colour numbers, and the party figure seen from above, facing up.  Figure
  * pixels are colour numbers, 0xff where the champion's colour goes. */
 enum { THERON_DM1_LIGHT_LEVELS = 6, THERON_DM1_DIM_LEVEL = 6, THERON_DM1_CREATURE_BYTES = 131072,
+    THERON_DM1_SOUNDS = 34,
     THERON_DM1_EFFECT_BYTES = 98304 };
 typedef struct {
     uint8_t rgb[THERON_DM1_LIGHT_LEVELS + 1][16][3];
@@ -103,6 +104,9 @@ typedef struct {
     uint8_t effectShown[50];
     uint8_t burstY[4][15];             /* middle, all cells: X, Y, left X, right X */
     uint8_t effectPixels[THERON_DM1_EFFECT_BYTES];
+    /* How many squares away, counted along both axes, each of the program's
+     * sounds is no longer heard; 0 when unknown. */
+    uint8_t soundReach[THERON_DM1_SOUNDS];
 } TheronDm1Screen;
 
 /* Where and how a spell in flight or an explosion is drawn. */
@@ -129,6 +133,10 @@ int theron_dm1_object_place(const TheronDm1Screen* screen, int graphic, int squa
 int theron_dm1_creature_place(const TheronDm1Screen* screen, int graphic, int type,
                               int square, int cell, int mirrored, int* x, int* y,
                               int* width, int* height, const uint8_t** pixels);
+
+/* The reach of a sound named by its Dungeon Master sound graphic (671-712).
+ * The weak explosion is the strong one's recording with a reach of its own. */
+int theron_dm1_sound_reach(const TheronDm1Screen* screen, int graphic, int weak);
 
 /* A flying picture.  aspect is the kind (0-13), turn its direction against the
  * party's, energy its remaining force; square and cell as for objects.

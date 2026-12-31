@@ -53,6 +53,25 @@
 
 Host-side regression tests cover keyboard and mouse chords over the HUD, stale-frame cancellation, and separate physical pad reads. Source-qualified tests cover the US initializer ownership and actor branch, and the JP recurring coordinate frame. Full native gameplay remains unverified.
 
+## 2026-12-31 — Sound and music against the original
+
+- Twelve floor plates start the dungeon's theme again, as local effect 11 does
+  in the program: the background track fades out for two and a half seconds and
+  the theme plays from its beginning. While the theme still plays they do
+  nothing. The music also fades before the party leaves a dungeon.
+- Sounds are heard at full volume up to the distance in the program's own
+  table, and not beyond it. The last sound asked for in a tick wins; Dungeon
+  Master's priorities and soft volumes do not apply.
+- Read in the American program, not measured by ear: all 23 places that ask for
+  a sound are Dungeon Master's own, messages have no sound, and the attack and
+  footstep sounds of every monster placed in the seven dungeons are the same
+  recordings that Firestaff plays.
+- The scripted player walks over one of the plates in the American edition with
+  the disc's music (theron_dm1_theme_plate); the end of the theme is triggered
+  there, not waited for. The other eleven plates were found in the data only.
+- Program places: music $43D9-$4499, local effect $C0AC, sound request $D12B
+  with the table at $D03D, footsteps $C739, attack sounds $CA6F.
+
 ## 2026-12-31 — Spells in flight and explosions against the original
 
 - Spells and thrown objects take their picture, place, size, turn and darkness

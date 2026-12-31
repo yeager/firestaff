@@ -135,7 +135,7 @@ go 17 14
 go 11 16 3
 take 5 17
 touch
-wait 10
+wait 40
 won
 sceneidle 900
 press 9 1000

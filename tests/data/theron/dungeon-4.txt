@@ -207,7 +207,7 @@ key 1
 go 2 2 3
 take 10 41
 touch
-wait 10
+wait 40
 won
 sceneidle 900
 press 9 1000

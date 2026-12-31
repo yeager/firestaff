@@ -184,6 +184,11 @@ static void disc_tables(const char* path)
             assert(theron_dm1_burst_near(s, 0, 200, 0u, &shift, &dark) && shift == 16);
             assert(theron_dm1_burst_near(s, 0, 200, 2u, &shift, &dark) && shift == 0);
             assert(!theron_dm1_burst_near(s, 100, 0, 0u, &shift, &dark));
+            /* Switches 4 squares, strong and weak explosions 8 and 5. */
+            assert(theron_dm1_sound_reach(s, 672, 0) == 4 &&
+                   theron_dm1_sound_reach(s, 675, 0) == 8 &&
+                   theron_dm1_sound_reach(s, 675, 1) == 5 &&
+                   theron_dm1_sound_reach(s, 700, 0) == 0);
         }
         /* All dungeons lay objects out alike. */
         assert(s->objectBottom[9 * 5] != 0 && s->objectBottom[5] == 0 && s->objectX[2] == 14);
