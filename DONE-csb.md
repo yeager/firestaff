@@ -3,7 +3,9 @@
 CSB's V2.1 game pages can use the scaling filter REAL-ESRGAN like DM1's
 ([how it works](docs/dm1/modern_display_scaling.md#real-esrgan-in-v21)), at each
 edition's own viewport place. Titles, story and endings keep the V2.1 picture.
-`m11_csb_modern_hud_real` checks it on the FM Towns files.
+`m11_csb_modern_hud_real` checks it on the FM Towns files (mean cell error of the
+whole page at most 4.35). A local probe at the New Game start also passed on
+Atari ST 2.1 and Amiga 3.1 and 3.3.
 
 ## Wall texts cut into the stone in CSB Modern
 
