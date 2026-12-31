@@ -468,7 +468,8 @@ static const char fragment_shader[]=
  "uniform sampler2DArray creatureSkins; uniform vec4 diffuseSky[128];\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive,sourceStoneLight;\n"
  "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask,stoneFinishMask; uniform float sourceFloorRoughness;\n"
- "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;uniform vec4 sourcePaintBox;\n"
+ "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;uniform vec4 sourcePaint[9];\n"
+ "bool sourcePainted(ivec2 b){return (int(sourcePaint[b.y/2][(b.y%2)*2+b.x/14]+0.5)&(1<<(b.x%14)))!=0;}\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce,sourceCeilingReference;\n"
  "uniform int sourceFramePaint;\n"
@@ -645,7 +646,7 @@ static const char fragment_shader[]=
  " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  /* Only pixels near a painted fitting can change. */
  " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)&&\n"
- "    all(greaterThanEqual(voteAt,sourcePaintBox.xy-vec2(4.0)))&&all(lessThanEqual(voteAt,sourcePaintBox.zw+vec2(4.0)))){\n"
+ "    sourcePainted(ivec2(clamp(voteAt/8.0,vec2(0),vec2(27.0,16.0))))){\n"
  /* Smooth outlines. Neighbours vote on the material of each output pixel,
   * so a diagonal edge does not follow the squares of the source page. */
  "  vec2 at=voteAt;\n"
@@ -3954,20 +3955,24 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  }
- int paintBox[4]={0,0,223,135}; /* First and last painted column and row. */
+ /* Blocks of 8 x 8 source pixels with paint in or near them. Each float holds
+  * one row of 28 blocks in two halves of 14, which a float keeps exactly. */
+ GLfloat paint[36];
+ for(int i=0;i<36;i++)paint[i]=16383.0f;
  const int textPages=scene->textCount>0&&scene->textPages&&scene->sourceSurfaceOwner;
  if(scene->sourceWallOrnamentsRgba||textPages){
   if(scene->sourceFramePaint&&scene->sourceWallOrnamentsRgba){
-   int box[4]={224,136,-1,-1};
+   unsigned blocks[17]={0};
    for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(scene->sourceWallOrnamentsRgba[(y*224+x)*4+3]>127u){
-    if(x<box[0])box[0]=x;
-    if(x>box[2])box[2]=x;
-    if(y<box[1])box[1]=y;
-    box[3]=y;
+    /* The votes reach two pixels. Keep some room around them. */
+    const int left=(x<4?0:x-4)/8,right=(x>219?223:x+4)/8;
+    for(int row=(y<4?0:y-4)/8;row<=(y>131?135:y+4)/8;row++)
+     for(int col=left;col<=right;col++)blocks[row]|=1u<<col;
    }
-   /* Without paint, no pixel lies in the box. */
-   if(box[2]<0){box[0]=box[1]=1000;box[2]=box[3]=-1000;}
-   memcpy(paintBox,box,sizeof(paintBox));
+   for(int row=0;row<17;row++){
+    paint[row*2]=(GLfloat)(blocks[row]&16383u);
+    paint[row*2+1]=(GLfloat)(blocks[row]>>14);
+   }
   }
   g->ActiveTexture(GL_TEXTURE0+11);
   g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
@@ -4095,8 +4100,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"sourceCeilingReference",dm1_modern_ceiling_reference(scene));
  uniform_integer(g,state->program,"sourceFramePaint",scene->sourceFramePaint);
  if(scene->sourceFramePaint&&scene->sourceWallOrnamentsRgba){
-  const GLfloat box[4]={(GLfloat)paintBox[0],(GLfloat)paintBox[1],(GLfloat)paintBox[2],(GLfloat)paintBox[3]};
-  g->Uniform4fv(g->GetUniformLocation(state->program,"sourcePaintBox"),1,box);
+  g->Uniform4fv(g->GetUniformLocation(state->program,"sourcePaint"),9,paint);
  }
  uniform1(g,state->program,"roomScale",roomScale);
  uniform1(g,state->program,"sourceStaticHdrScale",scene->sourceStaticHdrScale);

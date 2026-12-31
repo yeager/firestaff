@@ -5,9 +5,10 @@
   * includer declares the stoneMaps array. DM1 and CSB Modern share this. */
  "const float stoneDepth=0.0625,stoneTile=1.5;\n"
  /* The relief needs many height samples. One level between the two axes of
-  * the footprint avoids an anisotropic lookup for each of them. */
+  * the footprint avoids an anisotropic lookup for each of them. A whole
+  * level reads one level per sample instead of two. */
  "float stoneLevel(vec2 gx,vec2 gy){float size=float(textureSize(stoneMaps,0).x);\n"
- " return max(0.25*log2(max(dot(gx,gx),1e-12)*max(dot(gy,gy),1e-12))+log2(size),0.0);}\n"
+ " return max(floor(0.5+0.25*log2(max(dot(gx,gx),1e-12)*max(dot(gy,gy),1e-12))+log2(size)),0.0);}\n"
  "float stoneHeight(vec2 uv,float layer,float level){return textureLod(stoneMaps,vec3(uv,layer),level).a;}\n"
  /* Walk the view ray down into the relief. `into` is the UV travelled
   * from the highest to the lowest point. */

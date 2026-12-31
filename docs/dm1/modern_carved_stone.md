@@ -17,7 +17,7 @@ fails, the game tries 1024 and then keeps the previous materials.
 `dm1_modern_stone_shade_gl.inc` traces the height, so joints and pits
 have depth and cast short shadows. The effect fades with distance and at
 flat viewing angles.
-It reads one mip level between the two axes of the pixel footprint, with
+It reads one whole mip level between the two axes of the pixel footprint, with
 ten steps for depth and six for shadow. Lights that the torch replaces are
 skipped on stone.
 
@@ -224,4 +224,8 @@ relief and shadow steps follows the length of the path in texels, and the fine
 grain on close stone reads one mip level. Only pixels near a painted fitting
 vote on its outline. In the software renderer at 1920 × 1080 this cut a freshly
 drawn view from 239 to 272 ms down to 203 to 220 ms, of which about 78 ms are
-not stone. The gain on a graphics card has not been measured.
+not stone. On an AMD desktop the scene with three Mummies went from 33.9 to
+26.4 ms, and a wall up close from 15.8 to 15.4 ms.
+
+Whole mip levels and a map of the 8 × 8 blocks near paint came after that
+measurement. They took the software renderer to 177 to 197 ms.
