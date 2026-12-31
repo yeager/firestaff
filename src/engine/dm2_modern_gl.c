@@ -322,12 +322,15 @@ static const char s_meshVertex[] =
 static const char s_meshFragment[] =
     "#version 330 core\n"
     "in vec3 vAt,vNormal,vColor,vSurface;in vec2 vUv;out vec4 color;\n"
-    "uniform float eye,light,sky;uniform vec3 fog;uniform int grid[8],skinned;\n"
+    "uniform float eye,light,sky,gone;uniform vec3 fog;uniform int grid[8],skinned;\n"
     "uniform vec2 stand;uniform sampler2D skin,form;uniform vec3 tint,bounce;\n"
     DM2_LIGHT_GLSL
     DM2_CAMERA_GLSL
     "void main(){if(hidden(vAt,eye))discard;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt),n=normalize(vNormal);\n"
     " vec3 albedo=vColor;float rough=clamp(vSurface.x,0.08,1.0),metal=vSurface.y,glow=vSurface.z,ao=1.0;\n"
+    /* A creature that appears out of nothing comes in specks. */
+    " if(gone>0.0){vec2 speck=floor(vUv*300.0);\n"
+    "  if(fract(sin(dot(speck,vec2(12.9898,78.233)))*43758.5453)<gone)discard;}\n"
     " if(skinned!=0){vec4 c=texture(skin,vUv),d=texture(form,vUv);if(c.a<0.02)discard;\n"
     "  albedo=pow(c.rgb,vec3(2.2));rough=max(c.a,0.12);metal=0.0;ao=d.b;glow=d.a*1.6;\n"
     "  vec3 px=dFdx(vAt),py=dFdy(vAt);vec2 ux=dFdx(vUv),uy=dFdy(vUv);\n"
@@ -1703,6 +1706,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
         g->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(*s_dm2gl.mesh)),
                       s_dm2gl.mesh, GL_STREAM_DRAW);
         g->Uniform1i(uniform(program, "skinned"), !body->kind);
+        g->Uniform1f(uniform(program, "gone"), body->gone);
         g->Uniform3fv(uniform(program, "tint"), 1, body->kind ? plain : body->tint);
         g->Uniform2f(uniform(program, "stand"), body->x,
                      body->z - (in_alcove(scene, body) ? 0.4f : 0.0f));

@@ -122,6 +122,10 @@ its square is, and depth only decides what hides what.
   sky, so `mist` hides everything about four squares away, low things first.
   `before_tone` turns the color of the sky picture into the light that the
   shaders show as that color.
+- The hovering skeleton (type 73) waits unseen as picture 0x0C and fades in and
+  out with 0x06 to 0x0B (0x16 to 0x1B from the side). `gone` in its body leaves
+  out that share of its specks. Its order is a blow from the first speck to the
+  last, so the picture and not the order leads its blow.
 - `state` of a wall fixture is its picture number divided by four. 0 is a lever
   that is up, a cold torch or fireplace, or open curtains. Pictures from 0xC8
   are what is seen through a window. They stay pictures behind real bars.
@@ -202,7 +206,6 @@ Its output holds original graphics. Keep it out of Git.
   own colors. The Macintosh edition has not been tried in 3D.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
-- The hovering skeleton (type 73) is a flat picture.
 - The fall of rock (24) and the living fire (55) are not on any map at the
   start. They have only been looked at in made-up scenes, not in a game.
 - The machine in WALL_GFX 92, the roots in 105 and the shop sign 114 keep

@@ -781,6 +781,7 @@ static const CreatureTwin *creature_twin(int type)
         { 66, 166, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* axe warriors */
         { 72, 166, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
         { 82, 182, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* lion man */
+        { 73, 173, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* hovering skeleton */
         { 56, 156, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* tusk plant */
         { 12, 9, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },    /* stone giant, Golem */
         { 16, 8, 0, 0.92f, 0.0f, {0.45f, 1.0f, 0.50f} }, /* green spectre, Ghost */
@@ -833,6 +834,13 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     /* The tusk plant waits as a heap (picture 0x23) and then comes out of the
      * ground (0x24 to 0x26). Its pieces (0x33 on) have no model. */
     if (p->type == 56 && (p->field == 0x23 || (p->field >= 0x33 && p->field < 0x60))) return 0;
+    if (p->type == 73) {
+        /* The skeleton waits unseen (picture 0x0C). It fades in with 0x06 to
+         * 0x0B, or 0x16 to 0x1B from the side. */
+        const int part = p->field & 15;
+        if (p->field == 0x0c) return 1;
+        if (part >= 6 && part <= 11) body.gone = 1.0f - (float)(part - 5) / 7.0f;
+    }
     creature_place(p, &body.x, &body.z);
     body.model = twin->file;
     body.y = twin->lift - DM2_SCENE_GROUND;
@@ -844,6 +852,12 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     /* The walk repeats after 4.8 seconds. */
     body.phase = (float)(6.283185307 * fmod(seconds / 4.833 + 0.23 * (double)(p->object & 63u), 1.0));
     body.attack = strike(p->object, hits);
+    if (p->type == 73) {
+        /* Its order is a blow all the time, so its picture leads the blow. */
+        static const float blow[6] = { 0.0f, 0.15f, 0.40f, 0.62f, 0.85f, 1.0f };
+        const int part = p->field & 15;
+        body.attack = part < 6 ? blow[part] : 0.0f;
+    }
     if (!s_known(&body)) return 0;
     scene->bodies[scene->body_count++] = body;
     add_blob(scene, body.x, body.z, 0.22f, 0.75f);

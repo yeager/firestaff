@@ -106,6 +106,7 @@ typedef struct DM2_ModernBody {
     float tint[3];        /* 1 keeps the colors of the model; a flask takes
                              it as the linear color of its drink */
     float phase, attack;  /* walk in radians, blow from 0 to 1 */
+    float gone;           /* creature: 1 has not appeared yet, 0 is whole */
 } DM2_ModernBody;
 
 /* Returns zero for a type that keeps its picture. */

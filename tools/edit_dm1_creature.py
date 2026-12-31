@@ -740,6 +740,25 @@ def larva(model):
     fur(model, lambda p, tint: np.ones(len(p)), lambda p: np.ones_like(p), length=0.005, shade=0.12, relief=0.6)
 
 
+def wraith(model):
+    """DM2's hovering skeleton: embers in the eye sockets and a black shroud without bright specks."""
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    light, spread = colour.max(1), np.ptp(colour, axis=1)
+    spine = (np.abs(p[:, 0]) < 0.08) & (p[:, 2] > -0.27) & (p[:, 1] > 0.58)
+    low = (p[:, 1] < 0.88) & (p[:, 2] < -0.19) & ~spine
+    speck = low & ((light > 0.36) | (spread > 0.14))
+    colour[speck] = (0.13, 0.13, 0.14)
+    cloth = low | ((spread < 0.09) & (light < 0.42) & (p[:, 2] < -0.05))
+    colour[cloth] *= 0.55
+    for x in (0.054, -0.054):
+        gap = np.hypot(p[:, 0] - x, 1.15 * (p[:, 1] - 1.618))
+        ember = ((p[:, 2] > -0.08) & (p[:, 2] < 0.09)) * ramp((0.017 - gap) / 0.008)
+        colour += ember[:, None] * (np.array((1.0, 0.07, 0.02)) - colour)
+    print("  specks", speck.sum())
+    model.maps["colour"][at] = colour
+
+
 def beaked_plant(model):
     """DM2: clearer greens, a lit rind and pale veins. It lives in the darkest caves."""
     p, _, at = model.texels()
@@ -815,7 +834,7 @@ EYE = (0.055, 0.82, 0.40)
 EDITS = {
     0: scorpion, 1: swamp_slime, 2: giggler, 3: wizard_eye, 4: rat, 5: ruster, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 16: trolin,
     17: wasp, 20: water, 21: oitu, 22: demon, 25: lord_order, 44: hound, 56: ant_man,
-    109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 182: lion_man,
+    109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man,
 }
 
 if __name__ == "__main__":

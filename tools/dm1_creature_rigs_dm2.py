@@ -1041,3 +1041,111 @@ RIGS[129] = dict(
     grade=bright(1.2),
     **tall(81),
 )
+
+
+# Hovering skeleton: Tripo text-to-model. Type 73, half a body in a torn shroud.
+def wraith_joints():
+    joints = [
+        ("Chest", None, (0, 0.95, -0.17), (0, 1.38, -0.20), 0.34, 1, 1),
+        ("Head", "Chest", (0, 1.40, -0.13), (0, 1.72, -0.07), 0.24, 1, 1),
+        ("Jaw", "Head", (0, 1.50, -0.04), (0, 1.41, 0.05), 0.12, 1, 1),
+        ("Shroud", "Chest", (0, 1.00, -0.33), (0, 0.66, -0.33), 0.40, 1, 1),
+        ("Train", "Shroud", (0, 0.66, -0.33), (0, 0.34, -0.33), 0.40, 1, 1),
+        ("Tail", "Train", (0, 0.34, -0.33), (0, 0.00, -0.33), 0.40, 1, 1),
+    ]
+    for side, s in ((".L", 1), (".R", -1)):
+        at = lambda x, y, z, s=s: (s * x, y, z)
+        joints += [
+            ("Arm" + side, "Chest", at(0.29, 1.30, -0.20), at(0.60, 0.95, 0.06), 0.12, 1, 1),
+            ("Fore" + side, "Arm" + side, at(0.60, 0.95, 0.06), at(0.70, 1.26, 0.22), 0.12, 1, 1),
+            ("Hand" + side, "Fore" + side, at(0.70, 1.26, 0.22), at(0.56, 1.46, 0.29), 0.24, 1, 1),
+            ("Rag" + side, "Shroud", at(0.36, 0.86, -0.26), at(0.46, 0.45, -0.28), 0.16, 1, 1),
+        ]
+    return joints
+
+
+def wraith_limits():
+    out = lambda p: np.abs(p[:, 0])
+
+    def bone(p):
+        """The upper arm runs in front of the cloth on the shoulder."""
+        a, b = np.array((0.29, 1.30, -0.20)), np.array((0.60, 0.95, 0.06))
+        q = np.stack([out(p), p[:, 1], p[:, 2]], 1) - a
+        t = np.clip(q @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+        return (np.linalg.norm(q - t[:, None] * (b - a), axis=1) < 0.075) & (t > 0.06)
+
+    arm = lambda p: (out(p) > 0.44) & (p[:, 1] > 0.90) | (out(p) > 0.36) & (p[:, 2] > 0.10) | bone(p)
+    spine = lambda p: (out(p) < 0.075) & (p[:, 2] > -0.255) & (p[:, 1] > 0.60)
+    cage = lambda p: (p[:, 2] > -0.20) & (p[:, 1] > 0.82)
+    cloth = lambda p: ~arm(p) & ~spine(p) & ~cage(p) & (p[:, 1] < 1.18)
+    jaw = lambda p: (p[:, 2] > -0.06) & (out(p) < 0.10) & (p[:, 1] > 1.36) & (p[:, 1] < np.interp(p[:, 2], [-0.06, 0.02, 0.10], [1.53, 1.485, 1.475]))
+    keep = {
+        "Chest": lambda p: ~arm(p) & (p[:, 1] < 1.52) & ~jaw(p) & (spine(p) | cage(p) | (p[:, 1] > 0.80)),
+        "Head": lambda p: ~arm(p) & (p[:, 1] > 1.40) & ~jaw(p),
+        "Jaw": jaw,
+        "Shroud": cloth,
+        "Train": lambda p: cloth(p) & (p[:, 1] < 0.85),
+        "Tail": lambda p: cloth(p) & (p[:, 1] < 0.52),
+    }
+    for side, s in ((".L", 1), (".R", -1)):
+        own = lambda f, s=s: lambda p: f(p) & (s * p[:, 0] > 0)
+        keep["Arm" + side] = own(lambda p: arm(p) & (p[:, 1] < 1.33) & (p[:, 2] < 0.12))
+        keep["Fore" + side] = own(lambda p: arm(p) & (out(p) > 0.52) & (p[:, 1] < 1.32))
+        keep["Hand" + side] = own(lambda p: arm(p) & (p[:, 1] > 1.21) & (out(p) > 0.38))
+        keep["Rag" + side] = own(lambda p: cloth(p) & (out(p) > 0.26) & (p[:, 1] < 0.95))
+    return keep
+
+
+def wraith_pose(t, chest=(0, 0, 0), head=(0, 0, 0), jaw=0.0, left=(0, 0, 0), right=(0, 0, 0), claws=0.0, trail=0.0, shift=(0, 0, 0), wild=1.0):
+    """left and right turn the upper arm forward and outward and the forearm forward.
+    trail lifts the shroud backward. It follows in waves that run down the cloth."""
+    drift = lambda late, size: float(trail) + float(wild) * size * wave(2 * t - late)
+    pose = {
+        "shift": {"Chest": tuple(shift)},
+        "Chest": attitude(*chest),
+        "Head": attitude(*head),
+        "Jaw": pitch(float(jaw)),
+        "Shroud": attitude(drift(0.10, 4), 0, float(wild) * 3 * wave(t)),
+        "Train": attitude(drift(0.28, 8), 0, float(wild) * 6 * wave(t - 0.12)),
+        "Tail": attitude(drift(0.46, 12), 0, float(wild) * 9 * wave(t - 0.24)),
+    }
+    for side, s, (fore, out, elbow), late in ((".L", 1, left, 0.0), (".R", -1, right, 0.4)):
+        pose["Arm" + side] = turn((0, 0, 1), s * float(out)) @ pitch(float(fore))
+        pose["Fore" + side] = pitch(float(elbow))
+        pose["Hand" + side] = turn((0, 1, 0), s * float(claws)) @ pitch(0.6 * float(elbow))
+        pose["Rag" + side] = attitude(drift(0.2 + late, 9), 0, s * (26 + float(wild) * 8 * wave(2 * t - late)))
+    return pose
+
+
+def wraith_walk(t):
+    """Hangs in the air, rises and sinks, and weaves its hands in turn."""
+    return wraith_pose(
+        t, chest=(4 + 3 * wave(t), 6 * wave(t + 0.2), 5 * wave(t)), head=(3 * wave(2 * t), 10 * wave(t + 0.35), -4 * wave(t)),
+        jaw=7 + 7 * wave(2 * t + 0.3),
+        left=(8 * wave(t), 14 + 8 * wave(t + 0.25), 10 * wave(t + 0.1)),
+        right=(8 * wave(t + 0.5), 14 + 8 * wave(t + 0.6), 10 * wave(t + 0.55)),
+        claws=8 * wave(2 * t), trail=3, shift=(0.05 * wave(t), 0.05 * wave(2 * t), 0),
+    )
+
+
+RIGS[173] = dict(
+    name="Hovering skeleton",
+    sha256="b5abb303ff76076533e55a4aac37bdffc04838ed026dca33c95e64d4eba7f7ff",
+    joints=wraith_joints(),
+    limits=wraith_limits(),
+    relax=3,
+    planted=False,
+    offset=(0, 0.08, 0.10),
+    stretch=(1.08, 0.90, 1.08),
+    walk=wraith_walk,
+    strike=lambda u: wraith_pose(
+        0.0,
+        **between_two(
+            dict(chest=(-14, 0, 0), head=(-8, 0, 0), jaw=4, left=(-10, 46, -14), right=(-10, 46, -14), claws=-12, trail=2, shift=(0, 0.10, -0.12)),
+            dict(chest=(22, 0, 0), head=(-18, 0, 0), jaw=34, left=(-52, 22, 16), right=(-52, 22, 16), claws=-6, trail=4, shift=(0, 0.00, 0.44)),
+        )(u),
+    ),
+    glow=lambda c: np.clip((c[..., 0] - 2.6 * np.maximum(c[..., 1], c[..., 2]) - 0.08) * 8, 0, 1),
+    grade=lambda c: bright(1.15)(c) * (1.0, 1.02, 1.10),
+    **tall(130),
+)
