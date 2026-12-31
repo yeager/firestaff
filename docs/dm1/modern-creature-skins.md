@@ -169,7 +169,7 @@ not placed at the start of the game and were checked in another creature's place
 
 ## Scores
 
-Claude scored the bodies on 2026-12-30, and twelve of them again on 2026-12-31
+Claude scored the bodies on 2026-12-30, and fourteen of them again on 2026-12-31
 after corrections, from turnaround sheets and game
 captures at 1920 × 1200, rendered in software. The reviewer also made the
 rigs, and nobody has played with the bodies on a real graphics card. Each
@@ -196,7 +196,7 @@ covers the shared meshes and uses another scale.
 | Mummy | 20 | 20 | 17 | 20 | 77 | Bare skin a little glossy |
 | Skeleton | 21 | 21 | 18 | 21 | 81 | Shield arm moves stiffly |
 | Couatl | 22 | 21 | 17 | 21 | 81 | Feathers do not fold |
-| Vexirk | 21 | 20 | 15 | 20 | 76 | Sleeves cover the hood in the strike |
+| Vexirk | 21 | 20 | 16 | 20 | 77 | The robe hides every step |
 | Magenta Worm | 22 | 21 | 17 | 21 | 81 | Coil shape hides the crawl |
 | Trolin | 19 | 21 | 17 | 19 | 76 | Club and hand form one stiff piece |
 | Giant Wasp | 19 | 20 | 16 | 19 | 74 | Added rear legs |
@@ -207,7 +207,7 @@ covers the shared meshes and uses another scale.
 | Lord Chaos | 21 | 20 | 15 | 21 | 77 | Cloak stretches in the strike |
 | Red Dragon | 22 | 21 | 17 | 21 | 81 | Tail mostly hidden in front views |
 | Lord Order | 20 | 22 | 15 | 19 | 76 | Not placed in the original dungeon, seen only in tests |
-| Grey Lord | 21 | 20 | 15 | 20 | 76 | Not placed in the original dungeon, seen only in tests |
+| Grey Lord | 21 | 20 | 16 | 20 | 77 | Not placed in the original dungeon, seen only in tests |
 | Slime Devil (CSB) | 21 | 20 | 16 | 20 | 77 | Tiny eyes, the foot does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
 | Hellhound (CSB) | 21 | 21 | 17 | 20 | 79 | Only the mane has loose fur |

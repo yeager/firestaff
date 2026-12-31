@@ -100,8 +100,8 @@ RIGS[26] = dict(
     walk=lambda t: robed_walk(t, lean=2, stride=5, arms=3),
     strike=lambda u: robed_pose(
         **between_two(
-            dict(chest=(-5, 0, 0), left=(-10, 10), right=(-10, 10), left_fore=(20, 0), right_fore=(20, 0), head=(-3, 0, 0)),
-            dict(chest=(8, 0, 0), left=(34, 4), right=(34, 4), left_fore=(8, 0), right_fore=(8, 0), head=(4, 0, 0)),
+            dict(chest=(-9, 0, 0), left=(-6, 16), right=(-6, 16), left_fore=(44, 0), right_fore=(44, 0), hands=(0, 0), head=(4, 0, 0)),
+            dict(chest=(13, 0, 0), left=(52, -14), right=(52, -14), left_fore=(6, -10), right_fore=(6, -10), hands=(-20, -20), head=(-6, 0, 0)),
         )(u)
     ),
     span=93 / 64 / 1.8,
@@ -292,7 +292,7 @@ RIGS[14] = dict(
     strike=lambda u: robed_pose(
         **between_two(
             dict(chest=(-10, 0, 0), left=(20, 18), right=(20, 18), left_fore=(46, 0), right_fore=(46, 0), hands=(20, 20), head=(6, 0, 0)),
-            dict(chest=(12, 0, 0), left=(38, 0), right=(38, 0), left_fore=(26, 0), right_fore=(26, 0), hands=(30, 30), head=(-8, 0, 0)),
+            dict(chest=(14, 0, 0), left=(26, -4), right=(26, -4), left_fore=(6, 0), right_fore=(6, 0), hands=(24, 24), head=(-12, 0, 0)),
         )(u)
     ),
     span=57 / 64 / 1.8,
