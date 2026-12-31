@@ -1,5 +1,14 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-31 — Levels 1 to 15 played from entrance to exit
+
+- An automatic player, kept outside the repository, plays the port on the Japanese disc with button presses and pointer clicks through `nexus_v1_play_session`. It explores, picks up keys, opens locks, presses switches and levers, puts items on plates and leaves by the exits. It reached the exit of every level.
+- One unbroken run went from the first champion's mirror on level 1 through levels 2 to 15, with the middle film, to the ending film: 3,632,031 frames, about 17 hours of game time at 60 frames a second, without a failed internal check. Before it, New Game was started from the title and the party was placed at that mirror. The walk from the starting place (29,47) to the mirror (20,14) and joining the champion were done in a separate run with button presses only, and end in the same place.
+- Help it gets: the party cannot die, creatures have one point of health and are killed by a direct call when they stand in the way, items are dropped or exchanged, a few items thrown and a few spells cast by direct calls to the port's own routines, and doors that must be broken are broken by a direct call. On level 8 two creatures must stand in two cells to open a door; the test places them there. So this shows that the levels, puzzles, doors, stairs and films work to the end. It does not show that the fights are fair or that a person has finished the game.
+- Spells through the game's own ring of letters, with real button presses: the light spell raises the light of the party, and the opening spell opened the door at (24,41) on level 5.
+- A door that can be broken, (48,51) on level 2, gave way to a club with the attack button. The party must stand close to it, as in the original routine 0601E60C. Bare hands did not break it.
+- The level 5 door trap, level 6 riddle, level 12 pedestal and the way back from level 13 to level 11 needed no change in the port. The faults found on the way were fixed earlier the same day: things that could no longer be clicked, the gates of level 1 and doors that could not be broken.
+
 ## 2026-12-31 — New Game and the first level are playable
 
 - The original program `DM.BIN` is ported to C in `src/nexus/nexus_v1_play_*.c`. Each routine names its original address. Firestaff runs it without an emulator, a BIOS or an SH-2 interpreter, and reads the disc (CUE, BIN, ISO or ZIP) or a folder into memory only.
@@ -16,7 +25,7 @@
 - Effect animations: 0601C0A8 called itself in the port, so spell and hit animations never ran. Found by an automatic player with random buttons, fixed.
 - Sound effects: `nexus_v1_play_sound.c` plays the level's `SNDLEVnn.SAL` and `.MAP` files after Sega's driver `SDDRVS.TSK`. The 39 effects of level 1 were recorded from Yabause's detailed sound chip and from the port. Loudness, pitch, length and the first strike agree where a single note is heard (correlation 0.9 and up for most). The echo program of the disc runs too, but its result differs from Yabause's: the emulator gives one slap 0.34 s later, at a distance that matches none of the delays in the program, so the echo is not confirmed by any reference.
 - Music: the CD tracks named by the CUE sheet, from separate files, one file or a ZIP. An English ISO without sound tracks plays effects only. The length of the fade-out (one second) is a guess.
-- Limits: no saved games and no playthrough. Only level 1 has been played side by side with the original. See [TODO-nexus.md](TODO-nexus.md).
+- Limits: no saved games. Only level 1 has been played side by side with the original. See [TODO-nexus.md](TODO-nexus.md).
 
 ## 2026-12-17 — Grid projection and materials
 

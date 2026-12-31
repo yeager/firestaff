@@ -15,8 +15,8 @@ recruited party through the map 8 west doors and original stair into map 9.
 
 Firestaff has bounded native routes for Dungeon Master, Chaos Strikes Back,
 Dungeon Master II: Skullkeep and Theron's Quest using verified original media.
-Nexus is available in the launcher and has Saturn data and asset support, but
-does not yet reach playable gameplay through Firestaff. Coverage is deliberately
+Dungeon Master Nexus plays natively from New Game to the ending with your own
+Saturn disc image; it cannot save yet. Coverage is deliberately
 conservative: a route is available only when the selected edition has a
 verified native handoff. Full campaign, save and visual parity remain active work for all five games.
 
@@ -87,7 +87,7 @@ presentation, audio and broader edition parity.
 | Dungeon Master | DOS PC34 normal-resource replay crosses the original prisoner and resident Worm routes, map 5 Riddle Room, Arena keys, map 8 chest and Green Gem, and Door98 to reach the native map 9 north stair with all champions alive. A separate assisted Hall-of-Champions replay reaches native Chaos FUSE and authenticated END phase 4. Startup and selected source behavior have focused coverage on other editions. | Progress beyond the map 9 north side branch, full unassisted campaign, physical presentation/audio and edition-wide parity remain open. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
-| Dungeon Master Nexus | Saturn disc/resource parsing and source-traced bounded title, Continue, saved-state and VDP scene projections. | Playable New Game/Continue dungeon handoff and full scene/gameplay rendering remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
+| Dungeon Master Nexus | The original Saturn program is ported to C and runs from your disc image: title, New Game, all 15 levels, champions, inventory, spells, combat, sound, music and the three films. An assisted automatic player has played every level from its entrance to its exit. | No saved games. Only level 1 has been played side by side with the original. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
 | Theron's Quest | Original US/JP sources and native startup handoffs have focused coverage. Explicit JP CUE and US CloneCD selection and native keyboard bindings are verified. | Strict native replay still stops before interactive dungeon play. Movement, combat, and game-driven save and reload remain open. [Theron work](TODO-theron.md), [verified results](DONE-theron.md). |
 
 Recent verified DM1 work includes:
@@ -559,10 +559,7 @@ To request one game from the command line, use its game ID:
 ```
 
 Theron accepts `us` or `jp` with `--theron-native`; choose the region whose
-authentic Track 02 data is installed. Nexus currently admits and renders the
-five authentic MAPD title planes in a bounded sequence, but Firestaff does not
-yet reproduce the native Saturn title composition or menu and its playable
-route remains gated. A
+authentic Track 02 data is installed. A
 successful menu selection or data scan does not by itself mean that a game is
 fully playable. See the
 [platform status](docs/PLATFORM_STATUS.md) for each edition's verified scope.
@@ -571,19 +568,19 @@ In the startup menu, **Settings → Audio → Music Volume → Off** disables
 music while preserving sound effects and UI audio. `--no-music` applies the
 same choice for a direct CLI launch; `--music` explicitly re-enables it.
 
-Nexus decodes and renders the five retail MAPD title planes from the original
-CUE/BIN in a bounded sequence. That source-backed asset route does not yet
-reproduce the native Saturn title composition or menu.
-Ymir reference evidence confirms a no-save Japanese retail cold boot and a
-separate English-version disc-image cold boot to the native title menu, plus a
-separate Japanese diagnostic replay from New
-Game to a native 3D corridor viewport. Replaying the English screenshot from
-the captured frame reproduces it pixel-for-pixel; the English source join has
-126 informative matches among 137 textured draws, with 11 zero-filled spans
-excluded. These are emulator results; they do not establish Firestaff's full
-Saturn title composition or menu rendering/control. Firestaff's menu, HUD,
-viewport and dungeon routes remain fail-closed until their real consumer
-ownership and presentation evidence is bound.
+Nexus needs only the disc image (CUE with its tracks, BIN, ISO or ZIP), no
+Saturn BIOS. Music plays when the image includes the sound tracks. Keys:
+
+| Key | What it does |
+| --- | --- |
+| Arrow keys or W and S | Walk and turn |
+| A and D | Step sideways |
+| Q and E | Quarter turn |
+| Space, Enter or right click | Attack, or choose in a menu |
+| M | Spell letters: choose with the arrow keys and Space, cast with the left one |
+| V or left click | Pointer for doors, switches and items; C or left click uses it, V puts it away |
+| I or Backspace | Inventory, or go back |
+| P or Esc | Pause |
 
 Firestaff never delegates Nexus startup or gameplay to Mednafen (or another
 emulator); emulator tooling is used only outside the product to obtain and

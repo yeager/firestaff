@@ -12,7 +12,8 @@ the original program. A known Nexus disc starts that port directly. An unknown
 disc, and `FIRESTAFF_NEXUS_PLAY=0`, still use the older scene viewer. There is
 no saved game. The three films play: the opening, the one in the middle of
 level 14, after which the game goes on with the same party, and the ending. All
-16 levels load and run, but nobody has yet played the game through. The older `*_runtime_noop.c` files belong to the scene viewer and are not
+16 levels load and run. An automatic player has played them from entrance to
+exit with help (see step 7); no person has yet played the game through. The older `*_runtime_noop.c` files belong to the scene viewer and are not
 part of the port.
 
 Approach: port the game program `DM.BIN` (loaded at 0x06010000, the same bytes in
@@ -38,9 +39,13 @@ Work order:
    levels 1 to 10; levels 11 to 15 remain.
 5. Done: sound effects (`SDDRVS.TSK`) and music (CD tracks). Open: a reference for
    the echo, and the length of the original's music fade-out.
-6. Done: the films. The way into the middle film and the ending was tested by
-   sending the level programs' own leave events, not by solving the levels.
-7. A complete playthrough.
+6. Done: the films. The middle film and the ending are reached by solving levels
+   14 and 15.
+7. Assisted playthrough done, see [DONE-nexus.md](DONE-nexus.md). Open: play by a
+   person with normal health and normal creatures, so that fights, food, water,
+   levels gained and the balance of the game are tried as well; the two creatures
+   that level 8 wants in its cells, lured there instead of placed; the English
+   edition.
 
 Not planned here: save games, which are deferred for the whole project.
 
