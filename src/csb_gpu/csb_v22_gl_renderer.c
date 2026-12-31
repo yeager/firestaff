@@ -612,7 +612,29 @@ static const char scene_fragment_source[] =
     "vec3 grain=texture(stoneMaps,vec3(at,6.0)).rgb;vec4 dent=texture(stoneMaps,vec3(at,7.0));"
     "slope.xy=(slope.xy-rise*0.65*rock)*mix(0.8,1.3,rock)+(dent.xy*2.0-1.0)*0.55*rock;"
     "albedo*=mix(vec3(1.0),clamp(grain/0.80,0.45,1.4)*1.15,rock);ao*=mix(1.0,dent.w,0.6*rock);"
-    "if(hue>0.35&&!gem)metal=0.25;detail.a=mix(0.8,0.42,smoothstep(0.2,0.5,hue));}"
+    "if(hue>0.35&&!gem)metal=0.25;detail.a=mix(0.8,0.42,smoothstep(0.2,0.5,hue));"
+    /* The source palette has one yellow, one red and two blues. A yellow
+     * plate becomes gold with its red shade as the dark of the metal, and
+     * the blue mottles of a lock become polished turquoise. */
+    "vec4 around=textureLod(albedo_atlas,uv,2.5);around.rgb/=max(around.a,0.05);"
+    "float most=max(around.r,max(around.g,around.b));"
+    "vec4 plate=textureLod(albedo_atlas,vec2(0.5),16.0);"
+    "float yellow=smoothstep(0.50,0.68,max(around.g/max(around.r,0.001),"
+    "step(albedo.g,0.45*albedo.r)*plate.g/max(plate.r,0.001)*1.15))*smoothstep(0.35,0.6,1.0-around.b/max(most,0.001))"
+    "*step(around.g,around.r*1.15)*smoothstep(0.35,0.6,hue)*step(albedo.b,albedo.r);"
+    "albedo=mix(albedo,mix(0.22,0.85,smoothstep(0.05,0.60,albedo.g))*vec3(0.90,0.56,0.15),yellow);"
+    "metal=mix(metal,0.45,yellow);detail.a=mix(detail.a,0.36,yellow);"
+    "if(gem&&albedo.b>1.5*albedo.r&&around.b>1.3*around.r){"
+    "albedo=mix(albedo,around.rgb,0.65);float glow=dot(albedo,w);"
+    "albedo=(vec3(0.02,0.05,0.05)+mix(vec3(glow),albedo,0.62))*vec3(0.46,0.62,0.60);metal=0.0;detail.a=0.22;}"
+    /* Keyholes of copper plates are shaded in the same red. The greens of
+     * gems become emerald. */
+    "float copper=(1.0-yellow)*float(gem&&albedo.r>2.0*albedo.b)*smoothstep(0.35,0.6,1.0-plate.b/max(plate.r,0.001))"
+    "*smoothstep(0.08,0.2,plate.g/max(plate.r,0.001));"
+    "albedo=mix(albedo,vec3(0.17,0.07,0.03),copper);detail.a=mix(detail.a,0.5,copper);"
+    "float emerald=smoothstep(0.25,0.5,albedo.g)*step(1.6*max(albedo.r,albedo.b),albedo.g);"
+    "albedo=mix(albedo,vec3(0.01,0.15,0.06)*(0.5+1.2*abs(fract(world_pos.y*5.0)-0.5)),emerald);"
+    "metal*=1.0-emerald;detail.a=mix(detail.a,0.12,emerald);}"
     "else if(gem){metal=0.0;detail.a=0.12;}"
     "else if(decal_mode==6){albedo=top*vec3(1.0,0.66,0.21);metal=0.45;detail.a=0.36;}"
     "else if(decal_mode==7){float rust=smoothstep(0.3,0.7,hue);"

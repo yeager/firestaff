@@ -5559,6 +5559,20 @@ static int prepare_scene_actors(
     return count;
 }
 
+/* G0191 has its own picture of a floor ornament for the squares beside the
+ * party's lane, cut off at the edge of the original view. A wide view shows
+ * what is beyond that edge, so take the whole picture of the lane ahead. */
+static void whole_floor_picture(int depth, int *graphic, int *zone, int *slot,
+                                int *mirror)
+{
+    const int ahead = depth == 3 ? 3 : depth == 2 ? 6 : 9;
+    *graphic += csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(ahead) -
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(*slot);
+    *slot = ahead;
+    *zone = 1500 + ahead;
+    *mirror = 0;
+}
+
 static int prepare_wide_floor_decals(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime, const uint8_t palette[16][3],
@@ -5608,6 +5622,16 @@ static int prepare_wide_floor_decals(
                 profile, &scene->cells, i, &ornament)) ||
             !csb_v22_wide_floor_footprints_build(profile, &scene->cells, i,
                                                  &footprints)) return -1;
+        CSB_V22_WideCell lane = *cell;
+        if (state->carved_stone && cell->lateral) {
+            lane.lateral = 0;
+            if (ornament.present)
+                whole_floor_picture(cell->depth, &ornament.graphic_index,
+                    &ornament.zone_index, &ornament.source_slot, &ornament.mirror);
+            if (footprints.present)
+                whole_floor_picture(cell->depth, &footprints.graphic_index,
+                    &footprints.zone_index, &footprints.source_slot, &footprints.mirror);
+        }
         /* F0108 draws the ordinary ornament before its C15 recursion. */
         for (int pass = 0; pass < 2; ++pass) {
             int present = pass ? footprints.present : ornament.present;
@@ -5646,11 +5670,13 @@ static int prepare_wide_floor_decals(
             int width = state->floor_width[count], height = state->floor_height[count];
             int placed = pass ? csb_v22_floor_footprints_world_build(
                 csb_v22_scene_layout(profile), csb_v22_scene_layout_size(profile),
-                &footprints, cell, width, height, &state->floor_world[count]) :
+                &footprints, &lane, width, height, &state->floor_world[count]) :
                 csb_v22_floor_ornament_world_build(csb_v22_scene_layout(profile),
-                csb_v22_scene_layout_size(profile), &ornament, cell, width, height,
+                csb_v22_scene_layout_size(profile), &ornament, &lane, width, height,
                 &state->floor_world[count]);
             if (!placed) return -1;
+            for (int v = 0; v < 4; ++v)
+                state->floor_world[count].position[v][0] += (float)(cell->lateral - lane.lateral);
             draws[count].world = &state->floor_world[count];
             draws[count].rgba = state->floor_rgba[count];
             draws[count].rgba_size = (size_t)width * height * 4u;

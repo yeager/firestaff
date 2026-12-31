@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In CSB Modern, yellow key locks are gold, copper locks have dark keyholes, and the blue and green stones look polished. They were flat, bright colors.
+- In CSB Modern on wide screens, grates and slime on the floor beside the party are whole. They were cut off or missing.
 - In Chaos Strikes Back on Amiga, monsters two and three squares away show again, and far walls no longer cover nearer ones.
 - In Chaos Strikes Back on Atari ST, monsters beside the party and some wall texts that were missing show. The barred window of a cell door is in the right place in Modern.
 - In CSB Modern, a door far away to the side is no longer hidden by its own frame.

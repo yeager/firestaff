@@ -1,3 +1,15 @@
+## CSB Modern in 32:9, checked on every level
+
+72 campaign places from all levels were drawn at 32:9 and looked through. Walls,
+stairs, doors, creatures and teleporters at the sides were right. Fixed:
+
+- Floor grates, slime and footprints beside the party were cut off at the edge
+  of the original view, or missing. G0191 has a picture for these squares that
+  stops there, so the carved dungeon now places the whole picture of the lane
+  ahead.
+- Yellow locks are gold, the keyholes of copper locks are dark instead of red,
+  and blue and green stones look polished. They were flat palette colors.
+
 ## CSB on Atari ST and Amiga, compared level by level
 
 The 429 campaign places used for FM Towns were drawn in Original and Modern
