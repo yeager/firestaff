@@ -10,12 +10,17 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 
 from dm1_joints import normals, turn, unit
 
 MAPS = ("colour", "surface", "normal", "ao")
+
+
+def rows(v):
+    """Every last-axis vector at length one."""
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
 class Model:
@@ -65,6 +70,29 @@ class Model:
         k = rng.choice(len(t), count, p=area / area.sum())
         b = rng.dirichlet((1, 1, 1), count)
         return np.einsum("ij,ijk->ik", b, t[k]), np.einsum("ij,ijk->ik", b, self.uv[faces][k])
+
+    def texels(self):
+        """The place and the normal under every used map pixel, and which pixels are used."""
+        size = self.maps["colour"].shape[0]
+        im = Image.new("I", (size, size))
+        draw = ImageDraw.Draw(im)
+        for width in (5, 0):  # first a rim, so that no seam shows
+            for i, t in enumerate(self.uv * size):
+                corner = [tuple(v) for v in t]
+                draw.line(corner + corner[:1], fill=i + 1, width=width) if width else draw.polygon(corner, fill=i + 1)
+        face = np.asarray(im)
+        row, column = np.nonzero(face)
+        k = face[row, column] - 1
+        a, b, c = (self.uv[k] * size).transpose(1, 0, 2)
+        q = np.stack([column, row], 1) + 0.5 - a
+        b, c = b - a, c - a
+        area = b[:, 0] * c[:, 1] - b[:, 1] * c[:, 0]
+        area = np.where(np.abs(area) < 1e-6, 1e-6, area)
+        v, w = (q[:, 0] * c[:, 1] - q[:, 1] * c[:, 0]) / area, (b[:, 0] * q[:, 1] - b[:, 1] * q[:, 0]) / area
+        share = np.clip(np.stack([1 - v - w, v, w], 1), -0.5, 1.5)
+        corner = self.f[k]
+        n = np.einsum("ij,ijk->ik", share, normals(self.p, self.f)[corner])
+        return np.einsum("ij,ijk->ik", share, self.p[corner]), rows(n), (row, column)
 
     def free_patch(self, tall):
         """Largest unused map rectangle that is at least tall times as high as wide."""
@@ -306,6 +334,51 @@ def slim(model, chosen, share, limit):
     model.p += move
 
 
+def fur(model, where, flow, length=0.05, shade=0.16, relief=0.5):
+    """Comb short fur into the maps. where gives its strength and flow its direction at each point."""
+    p, n, at = model.texels()
+    size = model.maps["colour"].shape[0]
+    amount = np.asarray(where(p, model.maps["colour"][at]), float)
+    lie = np.asarray(flow(p), float)
+    lie = rows(lie - np.einsum("ij,ij->i", lie, n)[:, None] * n)
+    grain = np.random.default_rng(3).standard_normal((96, 96, 96)).astype(np.float32)
+    height = np.zeros(len(p))
+    for cell, part, reach in ((0.0045, 1.0, 1.0), (0.013, 0.8, 1.4)):
+        strand = np.zeros(len(p))
+        for k in np.linspace(-0.5, 0.5, 15):
+            strand += map_coordinates(grain, ((p + k * reach * length * lie) / cell).T, order=1, mode="grid-wrap")
+        height += part * strand / strand.std()
+    height = np.clip(height / height.std(), -2.2, 2.2) * amount
+    model.maps["colour"][at] *= np.exp(shade * height)[:, None]
+    field = np.zeros((size, size))
+    field[at] = height
+    down, right = np.gradient(gaussian_filter(field, 0.6))
+    normal = model.maps["normal"] * 2 - 1
+    normal[..., 0] -= relief * right
+    normal[..., 1] += relief * down
+    model.maps["normal"] = (rows(normal) + 1) / 2
+
+
+def hound(model):
+    """Short fur on the smooth flanks, legs and face."""
+
+    def where(p, tint):
+        nose = np.linalg.norm(p - (0.0, 1.27, 1.52), axis=1)
+        grey = np.clip(1 - 5 * (tint.max(1) - tint.min(1) - 0.05), 0, 1)
+        return grey * np.clip(nose / 0.12 - 0.6, 0, 1) * np.clip(p[:, 1] / 0.10 - 0.3, 0.1, 1)
+
+    def flow(p):
+        legs = np.clip((0.95 - p[:, 1]) / 0.3, 0, 1)
+        return np.stack([0 * legs, -0.35 - 0.8 * legs, -1 + 0.85 * legs], 1)
+
+    fur(model, where, flow, shade=0.24, relief=0.8)
+
+
+def ant_man(model):
+    """Pits and stains in the shell, so that it reads as grown chitin and not as painted plate."""
+    fur(model, lambda p, tint: np.clip(4 * tint.max(1), 0.2, 1), lambda p: np.ones_like(p), length=0.004, shade=0.17, relief=0.55)
+
+
 def swamp_slime(model):
     """The bark of the stem and cap melts into rounded slime."""
     r = np.hypot(model.p[:, 0], model.p[:, 2])
@@ -326,6 +399,18 @@ def rat(model):
     print("  whisker points", chosen.sum())
     slim(model, chosen, 0.8, 0.05)
 
+    def where(p, tint):
+        """Not on red scratches, ears, claws, tail, nose or in the mouth."""
+        sandy = np.clip(1.6 - 2.2 * (tint[:, 0] / np.maximum(tint[:, 1], 0.02) - 1), 0, 1)
+        nose = np.linalg.norm(p - (0.0, 0.68, 1.47), axis=1)
+        return sandy * np.clip(nose / 0.10 - 0.8, 0, 1) * np.clip(p[:, 1] / 0.12 - 0.5, 0, 1) * (p[:, 2] > -0.95)
+
+    def flow(p):
+        legs = np.clip((0.55 - p[:, 1]) / 0.2, 0, 1)
+        return np.stack([0 * legs, -0.45 - 0.7 * legs, -1 + 0.9 * legs], 1)
+
+    fur(model, where, flow, length=0.07, shade=0.21, relief=0.8)
+
 
 def giggler(model):
     """Arms with some flesh on them. The fur and the claws keep their size."""
@@ -333,6 +418,13 @@ def giggler(model):
     arm = np.clip((x - 0.38) / 0.06, 0, 1) * np.clip((y - 0.52) / 0.12, 0, 1)
     arm *= y < np.interp(x, [0.36, 0.42, 0.5, 0.6], [1.30, 1.42, 1.36, 1.25])
     model.p += (0.017 * arm)[:, None] * normals(model.p, model.f)
+
+    def where(p, tint):
+        """The brown coat, but not the grin or the eyes."""
+        brown = np.clip(6 * (tint[:, 0] / np.maximum(tint[:, 2], 0.02) - 1.25), 0, 1) * np.clip(4 - 6 * tint.max(1), 0, 1)
+        return brown * (np.abs(p[:, 0]) < 0.48) * (p[:, 1] > 0.72) * (tint[:, 0] < 2.2 * tint[:, 1]) * np.clip(8 * (tint[:, 0] / np.maximum(tint[:, 1], 0.02) - 1.1), 0, 1)
+
+    fur(model, where, lambda p: np.stack([0.5 * p[:, 0], 0 * p[:, 0] - 1, 0.5 * p[:, 2]], 1), length=0.09, shade=0.30, relief=0.9)
 
 
 def rock_pile(model):
@@ -362,7 +454,7 @@ def rock_pile(model):
 
 
 EYE = (0.055, 0.82, 0.40)
-EDITS = {1: swamp_slime, 2: giggler, 4: rat, 20: water, 5: ruster, 7: rock_pile, 22: demon}
+EDITS = {1: swamp_slime, 2: giggler, 4: rat, 20: water, 5: ruster, 7: rock_pile, 22: demon, 44: hound, 56: ant_man}
 
 if __name__ == "__main__":
     creature, source, out = int(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])

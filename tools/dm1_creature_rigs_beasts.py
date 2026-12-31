@@ -442,7 +442,8 @@ def oitu_pose(feet, body=(0, 0, 0), head=(0, 0, 0), beak=0.0, claws=(0, 0), shif
     pose["Head"], pose["Beak"] = attitude(*head), pitch(float(beak))
     pose["Claw.L"], pose["Claw.R"] = attitude(claws[0], claws[1]), attitude(claws[0], -claws[1])
     for n, (_, knee, foot, _) in OITU_LEGS.items():
-        move = np.asarray(feet.get(n, (0, 0, 0)), float)
+        # The hind claws hang 0.045 above the front ones in the model.
+        move = np.asarray(feet.get(n, (0, 0, 0)), float) - (0, 0.045 * (n[0] == "H"), 0)
         pole = (np.sign(knee[0]) * 0.45, 1, 0)
         pose["legs"]["Hip." + n] = (tuple(np.add(foot, move)), pole, pitch(60 * float(move[1])))
     return pose

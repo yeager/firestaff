@@ -113,6 +113,11 @@ The same tool improves four more without adding parts. The Swamp Slime and
 the Water Elemental lose the bark-like relief of their source models, the Pain
 Rat gets whiskers as thin as wire, and the Giggler's arms get thicker.
 
+It also combs short fur into the colour and slope maps of the Pain Rat, the
+Giggler and the Hellhound: noise in space is smeared along the lie of the
+coat, so that strands cross the seams of the map. The same step without a
+direction gives the Ant Man's shell pits and stains.
+
 ## Fire and plasma
 
 The Black Flame and the Materializer have no solid surface. In stone rooms
@@ -162,8 +167,8 @@ not placed at the start of the game and were checked in another creature's place
 
 ## Scores
 
-Claude scored the bodies on 2026-12-30, and the Swamp Slime, Giggler, Pain
-Rat, Screamer, Rock Pile and Water Elemental again on 2026-12-31, from turnaround sheets and game
+Claude scored the bodies on 2026-12-30, and nine of them again on 2026-12-31
+after corrections, from turnaround sheets and game
 captures at 1920 × 1200, rendered in software. The reviewer also made the
 rigs, and nobody has played with the bodies on a real graphics card. Each
 column gives up to 25 points. The [older review](modern-creature-quality.md)
@@ -178,9 +183,9 @@ covers the shared meshes and uses another scale.
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Giant Scorpion | 20 | 20 | 16 | 20 | 76 | Legs slide slightly in the walk |
 | Swamp Slime | 18 | 20 | 18 | 18 | 74 | The cap still recalls a mushroom |
-| Giggler | 20 | 19 | 17 | 19 | 75 | Soft fur |
+| Giggler | 20 | 21 | 17 | 19 | 77 | Looks more comical than sly |
 | Wizard Eye | 22 | 21 | 16 | 22 | 81 | One loop on the back has no eye |
-| Pain Rat | 19 | 19 | 16 | 18 | 72 | Fur in coarse tufts up close |
+| Pain Rat | 19 | 22 | 16 | 19 | 76 | The outline still has coarse tufts |
 | Ruster | 21 | 20 | 16 | 19 | 76 | Lowest fan blade stands off the hub in profile |
 | Screamer | 21 | 20 | 17 | 19 | 77 | The roots never move |
 | Rock Pile | 20 | 19 | 17 | 20 | 76 | Stones shift in three groups, not one by one |
@@ -195,7 +200,7 @@ covers the shared meshes and uses another scale.
 | Giant Wasp | 19 | 20 | 16 | 19 | 74 | Added rear legs |
 | Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
 | Water Elemental | 20 | 22 | 18 | 19 | 79 | The scene behind is not refracted |
-| Oitu | 20 | 19 | 16 | 20 | 75 | Hind claws hover slightly |
+| Oitu | 20 | 19 | 17 | 20 | 76 | Short steps for such long legs |
 | Demon | 21 | 20 | 17 | 21 | 79 | Tentacles of a pair cross each other |
 | Lord Chaos | 21 | 20 | 15 | 21 | 77 | Cloak stretches in the strike |
 | Red Dragon | 22 | 21 | 17 | 21 | 81 | Tail mostly hidden in front views |
@@ -203,8 +208,8 @@ covers the shared meshes and uses another scale.
 | Grey Lord | 21 | 20 | 15 | 20 | 76 | Not placed in the original dungeon, seen only in tests |
 | Slime Devil (CSB) | 21 | 20 | 16 | 20 | 77 | Tiny eyes, the foot does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
-| Hellhound (CSB) | 21 | 18 | 17 | 20 | 76 | Fur reads as skin on the flanks |
-| Ant Man (CSB) | 20 | 20 | 17 | 18 | 75 | Shell looks a little like armour |
+| Hellhound (CSB) | 21 | 21 | 17 | 20 | 79 | Only the mane has loose fur |
+| Ant Man (CSB) | 20 | 21 | 17 | 19 | 77 | Club and hand form one stiff piece |
 | Muncher (CSB) | 21 | 21 | 17 | 20 | 79 | Armpits stretch in the strike |
 | Viper Demon (CSB) | 22 | 21 | 17 | 21 | 81 | The coil does not slither |
 
