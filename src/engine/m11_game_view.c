@@ -32547,7 +32547,8 @@ int M11_GameView_Dm1OriginalFreezeAvailable(const M11_GameViewState *state)
 {
     return state && state->active && !state->dm1IigsActive &&
         m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId, "dm1") &&
-        ((state->presentationMode == M12_PRESENTATION_V1_ORIGINAL &&
+        (((state->presentationMode == M12_PRESENTATION_V1_ORIGINAL ||
+           state->theronCampaign) &&
           dm1_v1_pc34_program(state->bootAssetMd5)) ||
          m11_dm1_classic_edition(state)) &&
         state->world.dungeon && state->world.dungeon->loaded &&
@@ -58741,7 +58742,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return M11_GAME_INPUT_REDRAW;
         case M12_MENU_INPUT_SAVE_GAME: {
             /* ReDMCSB LOADSAVE.C F0433 opens the save-disk dialog before
-             * writing.  Do not collapse C140 to an invisible host quicksave. */
+             * writing.  Do not collapse C140 to an invisible host quicksave.
+             * Theron's Quest saves only between dungeons. */
+            if (state->theronCampaign) return M11_GAME_INPUT_IGNORED;
             /* COMMAND.C F0380: C140 needs a party and no candidate. */
             if (m11_dm1_classic_edition(state) &&
                 (state->world.party.championCount <= 0 ||
@@ -63198,6 +63201,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         if (command == 140 && zoneId == 562) {
             /* C140 leaves the inventory route before LOADSAVE takes over. */
             state->inventoryPanelActive = 0;
+            if (state->theronCampaign) /* PAUSE stands there */
+                return M11_GameView_ApplyDm1OriginalFreezeCommand(state, 147);
             return M11_GameView_HandleInput(state, M12_MENU_INPUT_SAVE_GAME);
         }
         if (command == 145 && zoneId == 564) {
@@ -64535,6 +64540,12 @@ static M11_GameInputResult m11_dispatch_source_parent(M11_GameViewState *state,
     case 140:
         if(state->world.party.championCount<=0 || state->candidateMirrorPanelActive ||
            state->candidateMirrorRenameActive)return M11_GAME_INPUT_IGNORED;
+        /* Theron's Quest has PAUSE here: the sheet closes and the game stands
+         * still until the next press. */
+        if(state->theronCampaign) {
+            if(state->inventoryPanelActive)M11_GameView_ToggleInventoryPanel(state);
+            return M11_GameView_ApplyDm1OriginalFreezeCommand(state,147);
+        }
         /* LOADSAVE.C F0433:691/1778 uses F0456/F0457, preserving the
          * inventory ordinal. Commit the existing chest owner before the
          * asynchronous host dialog takes over; do not invoke F0355. */
@@ -113003,6 +113014,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     /* Rest / death overlay */
     if (state->csbLossPhase) {
         /* F0444 keeps the last dungeon page during the scream. */
+    } else if (state->theronCampaign) {
+        /* Its own pages: m11_theron_asleep() and the shell. */
     } else if (m11_host_text_scale(state) > 1 && !m11_dm1_loss_owner(state) &&
         (state->partyDead || state->resting)) {
         if (state->partyDead) {

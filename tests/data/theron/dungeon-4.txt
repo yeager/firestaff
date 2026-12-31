@@ -14,6 +14,14 @@ press 9 400
 skip
 # First the event list is stopped once, then the party dies, sees the game over page and starts the dungeon again.
 stepback
+# PAUSE on the character sheet, and the press that ends it.
+point 60 15
+point 158 47
+frozen
+point 100 100
+running
+# Random play on every level; the party is moved about and kept alive.
+soak 400 1
 bump
 sceneidle 1200
 press 9 1000

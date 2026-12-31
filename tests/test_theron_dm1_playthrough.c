@@ -914,6 +914,145 @@ static void shot(const char *q) {
     }
     fclose(f);
 }
+/* Random play on every level of the dungeon, to find events that the game
+ * rejects.  The party is moved about and kept alive, so this shows only that
+ * the game goes on, not that a player can get there. */
+static unsigned dice;
+static int roll(int sides) {
+    dice = dice * 1103515245u + 12345u;
+    return (int)((dice >> 16) % (unsigned)sides);
+}
+static void strengthen(int hp) {
+    int i, s;
+    for (i = 0; i < P.championCount; i++) {
+        P.champions[i].hp.current = P.champions[i].hp.maximum = (unsigned short)hp;
+        P.champions[i].mana.current = P.champions[i].mana.maximum = 900;
+        P.champions[i].stamina.current = P.champions[i].stamina.maximum = 9000;
+        P.champions[i].food = P.champions[i].water = 1500;
+        for (s = 0; s < LIFECYCLE_SKILL_COUNT; s++)
+            if (st.world.lifecycle.champions[i].skills20[s].experience < 500000)
+                st.world.lifecycle.champions[i].skills20[s].experience = 500000;
+    }
+}
+static int bare(int m, int x, int y) {
+    struct DungeonMapDesc_Compat *d = &st.world.dungeon->maps[m];
+    unsigned q;
+    if (x < 0 || y < 0 || x >= d->width || y >= d->height)
+        return 0;
+    q = st.world.dungeon->tiles[m].squareData[x * d->height + y];
+    return (q >> 5) == 1 && !(q & 16);
+}
+static int monster(int m, int x, int y) {
+    unsigned short t = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        st.world.dungeon, st.world.things, m, x, y);
+    int n = 0;
+    while (t != THING_NONE && t != THING_ENDOFLIST && n++ < 64) {
+        if (THING_GET_TYPE(t) == THING_TYPE_GROUP)
+            return 1;
+        t = F0512_DUNGEON_GetThingNext_Compat(st.world.things, t);
+    }
+    return 0;
+}
+static int stand(int m, int x, int y, int dir) {
+    struct TickResult_Compat result;
+    P.mapX = x;
+    P.mapY = y;
+    F0284_CHAMPION_SetPartyDirection_Compat(&P, dir);
+    if (m != st.world.partyMapIndex) {
+        memset(&result, 0, sizeof result);
+        P.mapIndex = m;
+        if (!F0003_WORLD_TransitionPartyMapWithResult_Compat(&st.world, m, &result))
+            return 0;
+    }
+    st.world.newPartyMapIndex = -1;
+    return 1;
+}
+/* Mostly in front of a monster. */
+static int place(int m) {
+    struct DungeonMapDesc_Compat *d = &st.world.dungeon->maps[m];
+    int x = 0, y = 0, dir = roll(4), found = 0, tries, i;
+    if (roll(5))
+        for (tries = 0; tries < 4000 && !found; tries++) {
+            int gx = roll(d->width), gy = roll(d->height), away = 1 + roll(3);
+            if (!monster(m, gx, gy))
+                continue;
+            dir = roll(4);
+            found = 1;
+            for (i = 1; i <= away; i++)
+                found = found && bare(m, gx - DX[dir] * i, gy - DY[dir] * i);
+            x = gx - DX[dir] * away;
+            y = gy - DY[dir] * away;
+        }
+    for (tries = 0; tries < 4000 && !found; tries++) {
+        x = roll(d->width);
+        y = roll(d->height);
+        found = bare(m, x, y);
+    }
+    if (!found)
+        return 0;
+    return stand(m, x, y, dir);
+}
+static void anything(void) {
+    static const char *spell[8] = {"144", "14", "162", "16", "13", "156", "142", "15"};
+    int kind = roll(100);
+    if (kind < 45)
+        in(1 + roll(8));
+    else if (kind < 60)
+        cast(roll(P.championCount), spell[roll(8)]);
+    else if (kind < 75) {
+        click(243 + 22 * roll(4), 100);
+        click(270, 91 + 12 * roll(3));
+    } else if (kind < 92)
+        click(roll(224), 33 + roll(136));
+    else
+        click(roll(280), roll(29));
+}
+static int soak(int ticks, int seed) {
+    int m, n, levels = st.world.dungeon->header.mapCount, stops = 0;
+    const int map = P.mapIndex, x = P.mapX, y = P.mapY, dir = P.direction;
+    for (m = 0; m < levels && !ended; m++) {
+        int still = 0, moved = 0;
+        dice = (unsigned)seed * 7919u + (unsigned)m * 104729u + 1u;
+        if (!place(m)) {
+            printf("   level %d has no bare floor\n", m);
+            continue;
+        }
+        for (n = 0; n < ticks && !ended; n++) {
+            unsigned before = (unsigned)st.world.gameTick;
+            strengthen(900);
+            if (n % 150 == 149 && (P.mapIndex != m || roll(2)) && !place(m))
+                break;
+            stepped = 0;
+            if (!roll(3))
+                anything();
+            tick(1);
+            if (ended)
+                break;
+            if (stepped) {
+                printf("   STOPPED on level %d at t%u seed %d\n", m, before, seed);
+                stops++;
+            }
+            still = (unsigned)st.world.gameTick != before ? 0 : still + 1;
+            moved += !still;
+            if (still > 60) {
+                printf("   STANDS STILL on level %d at t%u seed %d: %s, %s\n", m, before,
+                       seed, st.lastAction, st.lastOutcome);
+                stops++;
+                break;
+            }
+        }
+        printf("   level %d seed %d: %d ticks%s\n", m, seed, moved,
+               ended ? ", the dungeon ended" : "");
+    }
+    if (ended || !stand(map, x, y, dir))
+        return 0;
+    if (st.resting)
+        click(100, 100);
+    if (st.inventoryPanelActive)
+        M11_GameView_ToggleInventoryPanel(&st);
+    strengthen(100);
+    return !stops;
+}
 static const char *savePath;
 
 /* The finished dungeons of file 1, from the backup RAM record on disk. */
@@ -1007,6 +1146,22 @@ static int script(FILE *file) {
             if (!ok) break;
             continue;
         }
+        if (sscanf(l, "point %d %d", &x, &y) == 2) { /* where the player sees it */
+            M11_GameView_TheronPointer(&st, &x, &y);
+            click(x, y);
+            where(l);
+            continue;
+        }
+        if (!strcmp(l, "frozen") || !strcmp(l, "running")) {
+            z = (int)st.world.gameTick;
+            tick(5);
+            ok = (*l == 'f') == ((int)st.world.gameTick == z) &&
+                 (*l == 'f') == M11_GameView_Dm1OriginalFrozen(&st) &&
+                 !st.inventoryPanelActive && !st.dialogOverlayActive;
+            where(l);
+            if (!ok) break;
+            continue;
+        }
         if (sscanf(l, "shot %199s", q) == 1) {
             shot(q);
             continue;
@@ -1060,7 +1215,12 @@ static int script(FILE *file) {
                     break;
                 stowone();
             }
-        } else if (!strcmp(l, "stepback"))
+        } else if (sscanf(l, "soak %d %d", &x, &y) == 2)
+{
+            if (!soak(x, y))
+                exit(1); /* another attempt would only repeat it */
+        }
+        else if (!strcmp(l, "stepback"))
             ok = stepback();
         else if (!strcmp(l, "bump"))
             ok = bump();

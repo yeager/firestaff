@@ -1158,6 +1158,40 @@ static void m11_theron_actions(const M11_GameViewState* state, unsigned char* to
     }
 }
 
+/* Sleep and PAUSE: a black view with one line, and every panel darkened but
+ * the figures ($4E13-$4E31, Japanese edition the same place). */
+static void m11_theron_asleep(const M11_GameViewState* state, const M11_TheronCampaign* c,
+                              unsigned char* to)
+{
+    enum { LEFT = 93, TOP = 33 + M11_THERON_VIEW_DOWN + 69, CYAN = 4 };
+    int x, y, cells;
+    m11_fill_rect(to, 320, 200, 0, 33 + M11_THERON_VIEW_DOWN, 224, 136, 0u);
+    for (y = 32; y < 169 + M11_THERON_VIEW_DOWN; ++y)
+        for (x = 233; x < 320; ++x)
+            to[y * 320 + x] = (unsigned char)((to[y * 320 + x] & 15u) |
+                                              THERON_DM1_DIM_LEVEL << 4);
+    if (c->disc.edition == THERON_DM1_EDITION_JP) {
+        static const uint8_t pause[] = { 0x83, 0x7c, 0x81, 0x5b, 0x83, 0x59 };
+        static const uint8_t sleep[] = { 'Z', 'Z', 'Z', '.', '.', '.' };
+        (void)theron_jp_font_draw_line(state->resting ? sleep : pause, 6, &cells, to,
+                                       320, 200, LEFT, TOP, 16, CYAN);
+    } else {
+        const char* source = state->resting ? M11_DM1_PRESENTED("WAKE UP")
+                                            : M11_DM1_PRESENTED("GAME FROZEN");
+        const char* text = m11_translate_for_state(state, source);
+        const char* at;
+        /* The original font has no accented or non-Latin letters. */
+        for (at = text; *at; ++at)
+            if ((unsigned char)*at >= 0x80u) {
+                text = source;
+                break;
+            }
+        if (state->originalFontAvailable)
+            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, to, 320, 200,
+                                                   LEFT, TOP + 4, text, CYAN, 0u);
+    }
+}
+
 static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign* c,
                               unsigned char* to)
 {
@@ -1223,6 +1257,15 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
     }
     m11_theron_actions(state, to, from);
     m11_theron_move(to, from, 233, 124, 87, 45, 233, 124 + M11_THERON_VIEW_DOWN);
+    if (state->inventoryPanelActive) {
+        /* The arrows do nothing while a character sheet is open. */
+        for (y = 124 + M11_THERON_VIEW_DOWN; y < 169 + M11_THERON_VIEW_DOWN; ++y)
+            for (x = 233; x < 320; ++x)
+                to[y * 320 + x] = (unsigned char)((to[y * 320 + x] & 15u) |
+                                                  THERON_DM1_DIM_LEVEL << 4);
+    }
+    if (state->resting || M11_GameView_Dm1OriginalFrozen(state))
+        m11_theron_asleep(state, c, to);
 }
 
 /* The right edge of the nearest wall straight ahead at one, two and three
@@ -1545,7 +1588,16 @@ void M11_GameView_Draw(M11_GameViewState* state, unsigned char* framebuffer,
             m11_viewport_cell_is_wall_like(&cell) ? 32 : 0;
     }
     m11_theron_clips(state);
-    m11_game_view_draw_page(state, c->page, 320, 200);
+    if (M11_GameView_Dm1OriginalFrozen(state)) {
+        /* Draw the panels as they are without the sheet, with the same dice. */
+        const struct RngState_Compat dice = state->world.masterRng;
+        state->vblankTiming.gameTimeTicking = 1;
+        m11_game_view_draw_page(state, c->page, 320, 200);
+        state->vblankTiming.gameTimeTicking = 0;
+        state->world.masterRng = dice;
+    } else {
+        m11_game_view_draw_page(state, c->page, 320, 200);
+    }
     s_m11_theron_dim_panels = 0;
     s_m11_theron_screen = NULL;
     m11_theron_layout(state, c, framebuffer);
@@ -1571,6 +1623,11 @@ void M11_GameView_TheronPointer(const M11_GameViewState* state, int* x, int* y)
         const int slot = px / M11_THERON_BOX, at = px % M11_THERON_BOX;
         *x = 69 * slot + (at < 43 ? (at < 2 ? at : at + 1)
                           : at < 52 ? 45 : at < 70 ? 46 + (at - 52) * 20 / 18 : 68);
+    } else if (state->inventoryPanelActive && py >= 42 && py < 53 && px >= 153 && px < 222) {
+        /* PAUSE, sleep and close, as they are drawn; Dungeon Master
+         * has the music and the disk where PAUSE is. */
+        *x = px < 189 ? 184 : px < 210 ? 199 : 214;
+        *y = 40;
     } else if (px < 224) {
         /* Nothing answers in the gap between the boxes and the view. */
         if (py >= 33 + M11_THERON_VIEW_DOWN && py < 169 + M11_THERON_VIEW_DOWN)
