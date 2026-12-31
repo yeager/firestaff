@@ -107,6 +107,13 @@ int csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
 int csb_v1_f0093_pc34_graphics558_receipt(
     CSB_V1_F0093Graphics558ReceiptPc34 *out_graphics);
 
+/* Atari ST colours (0x0RGB, three bits each) that F0093 gives entries 9 and
+ * 10 of one of the six dungeon view palettes on this map. */
+int csb_v1_f0093_atari_st_palette_colors(
+    const struct DungeonMapDesc_Compat *loaded_map,
+    int palette_index,
+    uint16_t out_colors[2]);
+
 const char *csb_v1_f0093_replacement_palette_source_evidence_pc34(void);
 
 #ifdef __cplusplus

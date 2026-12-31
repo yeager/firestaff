@@ -199,6 +199,26 @@ int main(void)
                      "A33/A35 type 14 preserves earlier map owner");
     }
 
+    {
+        /* G0220 on Atari ST: antman 0x65, dragon 0xCB, none. */
+        uint16_t colors[2] = {0u, 0u};
+        map.creatureTypeCount = 1u;
+        map.allowedCreatureTypes[0] = 16u;
+        ok &= expect(csb_v1_f0093_atari_st_palette_colors(&map, 0, colors) &&
+                     colors[0] == 0x005u && colors[1] == 0x004u,
+                     "Atari ST antmen are blue");
+        map.allowedCreatureTypes[0] = 24u;
+        ok &= expect(csb_v1_f0093_atari_st_palette_colors(&map, 1, colors) &&
+                     colors[0] == 0x300u && colors[1] == 0x200u,
+                     "Atari ST dragon is red");
+        map.creatureTypeCount = 0u;
+        ok &= expect(csb_v1_f0093_atari_st_palette_colors(&map, 0, colors) &&
+                     colors[0] == 0x750u && colors[1] == 0x643u &&
+                     !csb_v1_f0093_atari_st_palette_colors(&map, 6, colors),
+                     "Atari ST restores the default colours");
+        map.creatureTypeCount = 1u;
+    }
+
     aspects[3].replacement_color_set_indices = 0xF1u;
     map.allowedCreatureTypes[0] = 3u;
     ok &= expect(!csb_v1_f0093_build_replacement_palette_receipt_pc34(

@@ -838,19 +838,17 @@ static int dm1_spell_activeThievesEyeD1CViewportMaterialRoutePc34(
  * current map's ordered allowed-creature list: it is stored immediately
  * after that map's source-owned square bytes.  Build only the descriptor
  * slice consumed by F0093, directly from the admitted runtime payload. */
-static int m11_csb_runtime_f0093_map(
-        const M11_GameViewState *state,
+static int m11_csb_profile_f0093_map(
+        const CSB_V1_BootProfile *profile,
         struct DungeonMapDesc_Compat *out_map)
 {
-    const CSB_V1_BootProfile *profile;
     const CSB_V1_DungeonData *dungeon;
     int map_index;
     int creature_count;
     size_t creature_offset;
     size_t square_bytes;
 
-    if (!state || !out_map ||
-        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+    if (!profile || !out_map ||
         !(dungeon = profile->runtime.dungeon_handle)) {
         return 0;
     }
@@ -881,6 +879,14 @@ static int m11_csb_runtime_f0093_map(
     memcpy(out_map->allowedCreatureTypes, dungeon->raw_data + creature_offset,
            (size_t)creature_count);
     return 1;
+}
+
+static int m11_csb_runtime_f0093_map(
+        const M11_GameViewState *state,
+        struct DungeonMapDesc_Compat *out_map)
+{
+    return state && m11_csb_profile_f0093_map(
+        (const CSB_V1_BootProfile *)state->csbBootProfile, out_map);
 }
 
 static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile);
@@ -6786,6 +6792,7 @@ static int m11_csb_atari_st_runtime_palette_rgb6(
 {
     const CSB_V1_RuntimeProfile *runtime;
     const CSB_V1_DungeonData *dungeon;
+    struct DungeonMapDesc_Compat map;
     CSB_V1_CSBWinLayout0232 layout;
     uint8_t torch_charges[8] = { 0 };
     uint8_t palette_index;
@@ -6848,6 +6855,14 @@ static int m11_csb_atari_st_runtime_palette_rgb6(
             runtime->party_state.MagicalLightAmount, torch_charges,
             &palette_index)) {
         return 0;
+    }
+    /* DUNVIEW.C F0093 gives colours 9 and 10 to the creatures of the map. */
+    if (palette_index < 6u && m11_csb_profile_f0093_map(profile, &map)) {
+        uint16_t colors[2];
+        if (csb_v1_f0093_atari_st_palette_colors(&map, palette_index, colors)) {
+            layout.viewport_palettes[palette_index][9] = colors[0];
+            layout.viewport_palettes[palette_index][10] = colors[1];
+        }
     }
     return m11_csb_atari_st_palette_rgb6_from_layout(&layout, palette_index,
                                                       out_rgb6);

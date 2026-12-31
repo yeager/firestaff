@@ -1698,7 +1698,9 @@ static void test_csb_f0412_open_door(void)
               receipt.result == 1 && receipt.kinetic_energy == 60 &&
               receipt.disabled_ticks == 15 && c->CurrentMana == 17 &&
               c->Direction == 1 && !c->Incantation[0] && !c->SymbolStep &&
-              c->SkillExperience[17] == 4076,
+              c->SkillExperience[17] ==
+                  /* F0304 compares the last attack time signed on Atari ST. */
+                  (variants[v] == CSB_V1_VARIANT_ST20_EN ? 4038 : 4076),
               "F0412 Zo doubles skill for energy only, preserving XP and facing");
         slot = receipt.projectile_slot;
         CHECK(slot >= 0 && slot < PROJECTILE_LIST_CAPACITY &&
@@ -6294,10 +6296,13 @@ static void test_c29_danger_reaction_uses_absolute_escape_direction(void)
     CHECK(test_get_le16(raw, 66) == 0xfffeu &&
               test_get_le16(raw, 68) == (uint16_t)(4u << 10),
           "C29 uses its absolute M004 east escape direction");
+    /* F0266's draw for the step, then F0179 for the Mummy: two offsets with
+     * their signs and the aspect jitter. */
+    for (int i = 0; i < 6; ++i)
+        (void)test_source_random(&expected_random_state, 2);
     CHECK(profile.csbwin_random_seed == expected_random_state,
-          "C29 consumes F0228 and its direction/C37-delay draws");
-    CHECK(count_queued_event_type(&profile,
-                                  DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
+          "C29 consumes F0228, direction, F0266, C37 delay and aspect draws");
+    CHECK(find_queued_group_boundary(&profile) >= 0,
           "C29 escape schedules a follow-up C37 group update");
 }
 
@@ -6371,10 +6376,13 @@ static void test_c29_danger_escape_stops_attacking(void)
           "C29 successful escape clears the attacking aspect");
     CHECK((test_get_le16(raw, 84) & 0x000fu) == 7u,
           "C29 successful escape changes attacking behavior to approach");
+    /* F0266's draw for the step, then F0179 for the Mummy: two offsets with
+     * their signs and the aspect jitter. */
+    for (int i = 0; i < 6; ++i)
+        (void)test_source_random(&expected_random_state, 2);
     CHECK(profile.csbwin_random_seed == expected_random_state,
-          "C29 consumes F0228 and its direction/C37-delay draws");
-    CHECK(count_queued_event_type(&profile,
-                                  DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
+          "C29 consumes F0228, direction, F0266, C37 delay and aspect draws");
+    CHECK(find_queued_group_boundary(&profile) >= 0,
           "C29 escape schedules a follow-up C37 group update");
 }
 
@@ -6656,10 +6664,11 @@ static void test_c30_projectile_reaction_visible_party_falls_through_to_c29(void
     CHECK(test_get_le16(raw, 66) == 0xfffeu &&
               test_get_le16(raw, 68) == (uint16_t)(4u << 10),
           "C30 visible-party second gate falls through to C29 east escape");
+    for (int i = 0; i < 6; ++i) /* F0266 and F0179, as for C29. */
+        (void)test_source_random(&expected_random_state, 2);
     CHECK(profile.csbwin_random_seed == expected_random_state,
-          "C30 visible-party fallthrough preserves F0228 and four subsequent draws");
-    CHECK(count_queued_event_type(&profile,
-                                  DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
+          "C30 visible-party fallthrough preserves the order of its draws");
+    CHECK(find_queued_group_boundary(&profile) >= 0,
           "C30 visible-party escape schedules its C37 group update");
 }
 
@@ -6817,6 +6826,8 @@ static void test_c37_wander_uses_shared_rng_absolute_direction(void)
         UINT32_C(11);
     expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
         UINT32_C(11);
+    expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
+        UINT32_C(11); /* F0266 calls F0228 for the step. */
     expected_random_state = expected_random_state * UINT32_C(0xbb40e62d) +
         UINT32_C(11); /* C37 wakeup jitter after F0228 and the wander draws. */
     expected_c37_delay = ((expected_random_state >> 8u) & 3u) + 21u - 1u;
@@ -13366,6 +13377,7 @@ static void test_csb_st_couatl_idle_aspect(void)
         /* B23D: nonzero horizontal and vertical offsets each use
          * RANDOM(offset), RANDOM(2), then the Atari generic flip uses
          * RANDOM(2) to set or clear, and F0179 draws its deadline. */
+        (void)test_source_random(&expected, 2); /* F0209 calls F0228 first. */
         (void)test_source_random(&expected, 3);
         (void)test_source_random(&expected, 2);
         (void)test_source_random(&expected, 2);
@@ -14909,7 +14921,9 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
     /* Shared LCG seed after three draws from 0x12345678, including F0228 and the
      * F0191 fall roll. GROUP.C F0209 line 2175 returns as soon as F0267
      * reports that the group left the map, so no aspect or delay is drawn. */
-    CHECK(profile.csbwin_random_seed == UINT32_C(0x890bc7d5),
+    uint32_t after_step = UINT32_C(0x890bc7d5);
+    (void)test_source_random(&after_step, 2); /* F0266 calls F0228. */
+    CHECK(profile.csbwin_random_seed == after_step,
           "C37 teleported group retains the F0191 random stream");
 
     } else {
@@ -22283,9 +22297,12 @@ static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
               csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
               "F0267 moves the native group chain");
     }
+    uint32_t f0225_seed = 6u;
+    (void)test_source_random(&f0225_seed, 4); /* F0225 */
+    (void)test_source_random(&f0225_seed, 2); /* F0266 calls F0228 */
     CHECK(test_get_le16(raw, 84) == 0x0200 &&
-          p.csbwin_random_seed == 0x63856519u && p.explosions.count == 1,
-          "F0180 resets behavior, F0225 consumes one random and creates HNM");
+          p.csbwin_random_seed == f0225_seed && p.explosions.count == 1,
+          "F0180 resets behavior, F0225 and F0266 draw once each, HNM appears");
     for (i = 0; i < p.timeline_queue.maxEvents; ++i)
         if (p.timeline_queue.events[i].type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
             DM1_MAP_TIME_TIME(p.timeline_queue.events[i].map_time) == 101 &&
@@ -22986,6 +23003,7 @@ static void test_csb_f0225_kinetic_then_fireball(void)
         visited |= 1 << k;
         if (k == 1) break; /* Only the east square is open. */
     }
+    (void)test_source_random(&expected_seed, 2); /* F0266 calls F0228. */
     expected_rng.seed = expected_seed;
     memset(&expected_hit, 0, sizeof(expected_hit));
     CHECK(csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
@@ -25227,6 +25245,9 @@ static void test_party_teleporter_group_handoff(void)
         saved = p.active_group_state[0];
         p.csbwin_random_seed_valid = 1;
         p.csbwin_random_seed = rng.seed = 0x1234u;
+        /* The step onto the teleporter: F0266 calls F0228. */
+        if (scenario != 2) (void)F0732_COMBAT_RngRandom_Compat(&rng, 2);
+        const uint32_t after_step = rng.seed;
         cell = F0732_COMBAT_RngRandom_Compat(&rng, 4);
         int second_cell = F0732_COMBAT_RngRandom_Compat(&rng, 4);
         DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
@@ -25266,14 +25287,14 @@ static void test_party_teleporter_group_handoff(void)
                   "same-map teleport preserves live group state");
             CHECK(count_queued_c37_at(&p, 0, 0, 0) == 1,
                   "same-map teleport preserves the original C37");
-            CHECK(p.csbwin_random_seed == 0x1234u,
+            CHECK(p.csbwin_random_seed == after_step,
                   "same-map teleport does not consume group initialization RNG");
         } else {
             CHECK(test_get_le16(raw, 144) == 0xffffu &&
                       test_get_le16(raw, 146) == 0xfffeu,
                   "cross-map arrival deletes the resident group");
             CHECK((test_get_le16(raw, 106) >> 14) == (unsigned)cell,
-                  "F0188 uses the first RNG draw for the dropped possession");
+                  "F0188 uses the next RNG draw for the dropped possession");
             if (scenario == 2) {
                 CHECK(test_get_le16(raw, 176) ==
                           (uint16_t)((second_cell << 14) | (10u << 10) | 1u) &&
@@ -26516,11 +26537,15 @@ static int test_original_c30_cadence(const char *path)
                         event.b_mapY = (uint8_t)y;
                         int added = csb_v1_runtime_add_timeline_event(&p, &event);
                         int ticked = csb_v1_runtime_tick_v1(&p);
+                        uint32_t expected_seed = final_seeds[seed_index];
+                        /* A step adds F0266's draw and the Mummy's F0179. */
+                        for (int i = 0; elapsed && i < 6; ++i)
+                            (void)test_source_random(&expected_seed, 2);
                         if (added < 0 || ticked != 1 ||
-                            p.csbwin_random_seed != final_seeds[seed_index] ||
+                            p.csbwin_random_seed != expected_seed ||
                             (csb_v1_dungeon_get_first_thing(&copy,l,x,y) != group.group_thing) !=
                                 (elapsed != 0) ||
-                            count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) !=
+                            (find_queued_group_boundary(&p) >= 0) !=
                                 (elapsed != 0) ||
                             (elapsed == 0 &&
                              ((p.active_group_state[0].directions & 3u) != 2u) !=
@@ -30455,7 +30480,9 @@ static int test_original_f0266_kinetic_chain(const char *path, int mode)
         /* F0225 selects the east destination with the first G0349 draw
          * for this controlled original-square fixture. Lord Chaos has
          * defense 255, so F0190 leaves its health unchanged. */
-        rng.seed = expected_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        (void)test_source_random(&expected_seed, 4);
+        (void)test_source_random(&expected_seed, 2); /* F0266 calls F0228. */
+        rng.seed = expected_seed;
         if (!creature || creature->baseDefense != 255) goto cleanup;
         for (int i = 0; i < 2; ++i) {
             DM1ProjectileImpactReceipt_Compat receipt;
@@ -30892,6 +30919,8 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
             }
             goto next_crossing;
         }
+        uint32_t quiet_seed = 0x216u;
+        (void)test_source_random(&quiet_seed, 2); /* F0266 calls F0228. */
         DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
         if (!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
                 &queue,scenario == 46 ? DM1_V1_COMMAND_MOVE_RIGHT :
@@ -30931,7 +30960,7 @@ static int test_original_f0266_party_crossing(const char *path, int destination_
             (pair && !same_square && p.champion_pending_damage[1] == 0) ||
             (rear_destination && p.champion_pending_damage[1] != 0) ||
             ((invalid_power || rear_only || (!bomb && spell == 3)) ?
-                p.csbwin_random_seed != 0x216u : p.csbwin_random_seed == 0x216u)) {
+                p.csbwin_random_seed != quiet_seed : p.csbwin_random_seed == quiet_seed)) {
             fprintf(stderr,"cross result applied %d x %d count %d damage %u seed %u\n",
                 result.movement_step_applied,p.party_x,p.projectiles.count,p.champion_pending_damage[0],p.csbwin_random_seed);
             fprintf(stderr,"scenario %d explosions %d type %d cell %d owner %d events %d\n",

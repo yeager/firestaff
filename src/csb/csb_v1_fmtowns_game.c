@@ -2351,7 +2351,13 @@ static int csb_v1_fmtowns_game_apply_startup_state_internal(
 int csb_v1_fmtowns_game_apply_startup_state(
     CSB_V1_FmtownsStartupState *state, CSB_V1_RuntimeProfile *runtime)
 {
-    return csb_v1_fmtowns_game_apply_startup_state_internal(state, runtime, 1);
+    if (!csb_v1_fmtowns_game_apply_startup_state_internal(state, runtime, 1))
+        return 0;
+    /* BUG0_63: MAIN.C F0003 runs after a load as well. F0194 and F0195 throw
+     * the saved ACTIVE_GROUP data away and start the map's groups anew. */
+    if (csb_v1_runtime_f0194_remove_all_active_groups_pc34(runtime) >= 0)
+        (void)csb_v1_runtime_f0195_group_add_all_active_groups(runtime);
+    return 1;
 }
 
 int csb_v1_fmtowns_game_apply_startup_state_private(

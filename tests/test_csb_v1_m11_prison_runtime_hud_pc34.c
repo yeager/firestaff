@@ -16,6 +16,7 @@
 #include "csb_v1_csbwin_layout_0232.h"
 #include "csb_v1_csbwin_objdesc_022f.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
+#include "csb_v1_f0093_replacement_palette_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "font_m11.h"
 #include "csb_v1_atari_save_runtime_handoff_pc34_compat.h"
@@ -428,6 +429,8 @@ static int check_atari_st_runtime_palette(
     uint8_t palette_index = 0u;
     uint8_t expected[256][3];
     uint8_t actual[256][3];
+    uint16_t map_colors[2] = { 0u, 0u };
+    int map_colors_valid = 0;
     int champion_index;
     int color;
 
@@ -473,12 +476,30 @@ static int check_atari_st_runtime_palette(
                     &palette_index)) return 0;
         }
     }
+    if (dungeon && runtime->current_level >= 0 &&
+        runtime->current_level < dungeon->level_count) {
+        struct DungeonMapDesc_Compat map;
+        memset(&map, 0, sizeof(map));
+        map.creatureTypeCount =
+            (unsigned char)dungeon->map_creature_type_count[runtime->current_level];
+        memcpy(map.allowedCreatureTypes,
+               dungeon->raw_data + dungeon->level_offsets[runtime->current_level] +
+                   dungeon->level_widths[runtime->current_level] *
+                       dungeon->level_heights[runtime->current_level],
+               map.creatureTypeCount);
+        map_colors_valid = csb_v1_f0093_atari_st_palette_colors(
+            &map, palette_index, map_colors);
+    }
     for (color = 0; color < 256; ++color) {
         /* The top 16-colour bank remains the initial palette while the
          * dungeon uses the current light palette. */
         const unsigned int source_palette = color >= 16 && color < 32
                                                 ? 0u : palette_index;
-        const uint16_t source = layout.viewport_palettes[source_palette][color & 15];
+        uint16_t source = layout.viewport_palettes[source_palette][color & 15];
+        /* F0093 gives entries 9 and 10 the map's own creature colours. */
+        if (source_palette == palette_index && !(color >= 16 && color < 32) &&
+            ((color & 15) == 9 || (color & 15) == 10) && map_colors_valid)
+            source = map_colors[(color & 15) - 9];
         if ((source & 0xf888u) != 0u) return 0;
         expected[color][0] = (uint8_t)(((source >> 8) & 7u) * 34u);
         expected[color][1] = (uint8_t)(((source >> 4) & 7u) * 34u);

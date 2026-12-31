@@ -138,6 +138,10 @@ int csb_v1_atari_save_commit_runtime_handoff_pc34_compat(
     profile->csbwin_random_seed_valid = 1;
     profile->csbwin_random_seed = info->random_seed;
     csb_v1_dungeon_set_current_level(profile->current_level);
+    /* BUG0_63: F0003 runs after a load as well. F0194 and F0195 throw the
+     * saved ACTIVE_GROUP data away and start every group of the map anew. */
+    if (csb_v1_runtime_f0194_remove_all_active_groups_pc34(profile) >= 0)
+        (void)csb_v1_runtime_f0195_group_add_all_active_groups(profile);
     if (out_info) *out_info = *info;
     candidate->dungeon = NULL;
     memset(&candidate->party, 0, sizeof(candidate->party));

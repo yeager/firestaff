@@ -82,6 +82,29 @@ static int native_champion_header_matches(const uint8_t *bytes,
            native_plain_word(characters, character_key, count, second + 46u + 19u * 3u) == 321u;
 }
 
+/* F0003 calls F0194 and F0195 after a load too (BUG0_63), which gives the
+ * groups on the party's map new events. All other saved events stay. */
+static int is_party_map_group_event(const struct DM1_Event_V1 *event, int level)
+{
+    return event->type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+           event->type <= 41u && (int)(event->map_time >> 24) == level;
+}
+
+static int runtime_keeps_saved_events(const CSB_V1_RuntimeProfile *runtime,
+                                      const struct DM1_EventQueue_V1 *saved)
+{
+    int i, j, level = runtime->current_level;
+    for (i = 0; i < saved->maxEvents; ++i) {
+        const struct DM1_Event_V1 *event = &saved->events[i];
+        if (!event->type || is_party_map_group_event(event, level)) continue;
+        for (j = 0; j < runtime->timeline_queue.maxEvents; ++j)
+            if (memcmp(&runtime->timeline_queue.events[j], event,
+                       sizeof(*event)) == 0) break;
+        if (j == runtime->timeline_queue.maxEvents) return 0;
+    }
+    return 1;
+}
+
 /* Atari S12/S13 TIMELINE.C F0234 compares the full Type_Priority
  * before address, and F0237/F0238 reuse the lowest free slot. Exercise
  * the policy imported from an actual save, not a separately initialized
@@ -508,9 +531,7 @@ int main(void)
             timeline.events[15].type != DM1_EVENT_UPDATE_BEHAVIOR_GROUP ||
             timeline.events[15].priority != 247 || timeline.firstUnusedIndex != 25 ||
             !check_atari_timeline_order(&timeline) ||
-            runtime.timeline_queue.eventCount != timeline.eventCount ||
-            memcmp(runtime.timeline_queue.timeline, timeline.timeline,
-                   (size_t)timeline.eventCount * sizeof(timeline.timeline[0])) != 0) {
+            !runtime_keeps_saved_events(&runtime, &timeline)) {
             free(bytes);
             csb_v1_runtime_cleanup(&runtime);
             return 1;

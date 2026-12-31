@@ -28,8 +28,8 @@ priority first. The faults that stopped the route are fixed, see
 
 6. Between a click on an action and the next tick the action area shows icons
    instead of the old menu.
-7. MOVESENS.C F0266 draws one random number (F0228) for each step between
-   adjacent squares. CSB does not, so the dice sequence differs, not the rules.
+7. In GROUP.C F0209 a wandering archenemy that finds no free direction jumps
+   two squares one time in four (T0209089). CSB only turns it.
 8. MOVESENS.C F0267 returns early when a teleporter sends a group back to the
    square and cell it came from. Check that the CSB copy leaves the group's
    behaviour alone.

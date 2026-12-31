@@ -54,6 +54,7 @@ static int integration(const char *source, const char *destination)
 {
     CSB_V1_RuntimeProfile runtime;
     CSB_V1_RuntimeActiveGroupState expected;
+    CSB_V1_NativeGroupTable table;
     uint8_t *saved = NULL, *raw = NULL;
     size_t saved_size = 0, raw_size = 0;
     int i, ok = 0, initialized = 0;
@@ -83,6 +84,20 @@ static int integration(const char *source, const char *destination)
         fprintf(stderr, "native integration: save failed or changed live dungeon\n");
         goto done;
     }
+    /* The file itself carries the changed ACTIVE_GROUP. */
+    if (csb_v1_native_groups_decode_pc34(saved, saved_size, &table) != 0)
+        goto done;
+    for (i = 0; i < table.count; ++i)
+        if ((((unsigned)table.records[i].bytes[0] << 8) |
+             table.records[i].bytes[1]) == (expected.group_thing & 0x03ffu))
+            break;
+    if (i == (int)table.count || table.records[i].bytes[3] != expected.cells ||
+        table.records[i].bytes[2] != expected.directions ||
+        table.records[i].bytes[5] != expected.delay_fleeing_from_target ||
+        (table.records[i].bytes[12] & 0xc0u) != (expected.aspect[0] & 0xc0u)) {
+        fprintf(stderr, "native integration: saved group differs\n");
+        goto done;
+    }
     csb_v1_runtime_cleanup(&runtime);
     initialized = 0;
     csb_v1_runtime_init(&runtime, NULL);
@@ -97,10 +112,11 @@ static int integration(const char *source, const char *destination)
             &runtime.active_group_state[i];
         if (!actual->valid || actual->group_thing != expected.group_thing)
             continue;
+        /* BUG0_63: F0003 calls F0194 and F0195 after a load too. The saved
+         * ACTIVE_GROUP is written back to the group and started again, so
+         * only the cells survive; the fleeing delay is dropped. */
         if (actual->cells != expected.cells ||
-            actual->directions != expected.directions ||
-            actual->delay_fleeing_from_target != expected.delay_fleeing_from_target ||
-            (actual->aspect[0] & 0xc0u) != (expected.aspect[0] & 0xc0u))
+            actual->delay_fleeing_from_target != 0)
             goto done;
         ok = 1;
         break;

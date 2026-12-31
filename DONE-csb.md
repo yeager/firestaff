@@ -187,6 +187,24 @@ Faults corrected on the way:
 - Movement keys are ignored while the inventory or a candidate's panel is
   open.
 
+## CSB creature rules and Atari ST colours after the emulator comparison
+
+Differences found by running the original Atari ST and Amiga games next to
+Firestaff, corrected against ReDMCSB:
+
+- Atari ST: colours 9 and 10 of the dungeon view follow the creatures of the
+  map (DUNVIEW.C F0093, G0220). They kept one fixed pair before.
+- Atari ST: a poison bolt that hits leaves no explosion behind.
+- Atari ST: experience compares are signed (CHAMPION.C F0303).
+- Every step between two adjacent squares, by the party or a group, draws one
+  random number (MOVESENS.C F0266 calls F0228), so the dice follow the
+  original's sequence.
+- Creatures that attack from two squares keep their target, and a wandering or
+  attacking group that sees danger reacts through F0208's event order.
+- The watchdog event returns every 300 ticks (TIMELINE.C C53).
+- After a load the groups on the party's map start anew, as MAIN.C F0003 does
+  (BUG0_63), on Atari ST, Amiga and FM Towns.
+
 ## CSB Modern: jointed creature bodies
 
 The FM Towns Modern scene now draws the DM1 Modern bodies for the 18

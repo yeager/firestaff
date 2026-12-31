@@ -208,6 +208,45 @@ int csb_v1_f0093_apply_replacement_palette_pc34(
         loaded_map, depth_index, CSB_V1_F0093_PALETTE_PROFILE_PC34, palette);
 }
 
+int csb_v1_f0093_atari_st_palette_colors(
+    const struct DungeonMapDesc_Compat *loaded_map,
+    int palette_index,
+    uint16_t out_colors[2])
+{
+    /* ReDMCSB DUNVIEW.C G0220:1724-1736, the Atari ST colours. */
+    static const uint16_t k_colors[CSB_V1_F0093_REPLACEMENT_SET_COUNT_PC34][6] = {
+        {0x650u, 0x540u, 0x430u, 0x320u, 0x210u, 0x100u},
+        {0x030u, 0x020u, 0x010u, 0x000u, 0x000u, 0x000u},
+        {0x430u, 0x320u, 0x210u, 0x100u, 0x000u, 0x000u},
+        {0x320u, 0x210u, 0x100u, 0x000u, 0x000u, 0x000u},
+        {0x005u, 0x004u, 0x003u, 0x002u, 0x001u, 0x000u},
+        {0x004u, 0x003u, 0x002u, 0x001u, 0x000u, 0x000u},
+        {0x404u, 0x303u, 0x202u, 0x101u, 0x000u, 0x000u},
+        {0x505u, 0x404u, 0x303u, 0x202u, 0x101u, 0x000u},
+        {0x750u, 0x640u, 0x530u, 0x420u, 0x310u, 0x200u},
+        {0x740u, 0x630u, 0x520u, 0x410u, 0x300u, 0x100u},
+        {0x400u, 0x300u, 0x200u, 0x100u, 0x000u, 0x000u},
+        {0x300u, 0x200u, 0x100u, 0x000u, 0x000u, 0x000u},
+        {0x643u, 0x532u, 0x421u, 0x310u, 0x200u, 0x100u}
+    };
+    CSB_V1_F0093Graphics558ReceiptPc34 graphics;
+    CSB_V1_F0093ReplacementPaletteReceiptPc34 receipt;
+
+    if (!out_colors || palette_index < 0 || palette_index > 5 ||
+        !csb_v1_f0093_pc34_graphics558_receipt(&graphics) ||
+        !build_replacement_palette_for_profile(
+            loaded_map, &graphics, CSB_V1_F0093_PALETTE_PROFILE_ATARI_ST,
+            &receipt)) {
+        return 0;
+    }
+    /* Sets 8 and 12 are the defaults that F0093 restores first. */
+    out_colors[0] = k_colors[receipt.palette_9.assigned
+        ? receipt.palette_9.replacement_set_index : 8u][palette_index];
+    out_colors[1] = k_colors[receipt.palette_10.assigned
+        ? receipt.palette_10.replacement_set_index : 12u][palette_index];
+    return 1;
+}
+
 const char *csb_v1_f0093_replacement_palette_source_evidence_pc34(void)
 {
     return s_source_evidence;
