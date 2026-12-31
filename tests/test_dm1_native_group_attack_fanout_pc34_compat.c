@@ -369,10 +369,65 @@ static int test_party_bump_schedules_native_reaction(void)
     return 1;
 }
 
+/* A missile can kill a member of an attacking group during that member's own
+ * event. F0190 has then already cleaned the queue when F0209 adds the member's
+ * next event, which names a creature that is gone. Time must go on, and the
+ * event must die out. Found in Theron's Quest, dungeon 2, level 7. */
+static int dead_member_events_die_out(void)
+{
+    struct DM1_Event_V1 source;
+    struct TimelineEvent_Compat payload;
+    struct TickResult_Compat result;
+    DM1RuntimeContext_Compat context;
+    int animated = 0, left = 0;
+    RT_CHECK(run_actual_native_attack_fanout());
+    f.groups[0].count = 0;
+    rt_group_raw(&f, 0);
+    /* The fanout put creature 1 in slot 0; let its aspect be due first. */
+    RT_CHECK(F0731_TIMELINE_NativeSlotLookup_Compat(
+        &f.world.timeline, 0, &source, &payload));
+    RT_CHECK(source.type == DM1_EVENT_UPDATE_ASPECT_CREATURE_1 ||
+             source.type == DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1);
+    source.type = DM1_EVENT_UPDATE_ASPECT_CREATURE_1;
+    source.c_cell = 1;
+    source.c_effect = 0;
+    payload.aux2 = source.type;
+    payload.aux3 = 1;
+    RT_CHECK(F0737_TIMELINE_NativeUpdateSlot_Compat(
+        &f.world.timeline, 0, &source, &payload, 1));
+    memset(&context, 0, sizeof(context));
+    context.projectileSourceProfileBound = 1;
+    context.projectileSourceProfile = DM1_F0216_SOURCE_PC34;
+    for (uint32_t tick = 102; tick < 110; ++tick) {
+        int physical = -1;
+        RT_CHECK(F0724_TIMELINE_Tick_Compat(&f.world.timeline, 1));
+        f.world.gameTick = tick;
+        left = 0;
+        for (int first = 0; F0732_TIMELINE_NativeNextSlot_Compat(
+                 &f.world.timeline, first, &physical, &source, &payload);
+             first = physical + 1) {
+            if (source.type != DM1_EVENT_UPDATE_ASPECT_CREATURE_1 &&
+                source.type != DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_1) continue;
+            ++left;
+            if (source.type == DM1_EVENT_UPDATE_ASPECT_CREATURE_1 &&
+                source.map_time == DM1_MAP_TIME_MAKE(0, tick)) ++animated;
+        }
+        memset(&result, 0, sizeof(result));
+        (void)F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
+            &f.world, &result, &context);
+        RT_CHECK(!f.world.pc34NativeTimelineFault);
+    }
+    printf("dead member: %d aspect events, %d events left\n", animated, left);
+    RT_CHECK(animated == 1 && left == 0);
+    puts("PASS events of a killed group member die out without a fault");
+    return 1;
+}
+
 int main(void)
 {
     return test_party_bump_schedules_native_reaction() &&
            run_actual_native_attack_fanout() &&
+           dead_member_events_die_out() &&
            actual_centered_skeleton_rest_attack(1) &&
            actual_centered_skeleton_rest_attack(0) &&
            actual_centered_skeleton_rest_attack_with_policy(1, 1) ? 0 : 1;

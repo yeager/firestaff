@@ -24000,8 +24000,15 @@ static int orch_handle_creature_reaction_event_compat(
              * C33-C36. Never reproduce the original C32 Aspect[-1] read. */
             int creatureIndex = attacking && ev->aux2 != DM1_EVENT_UPDATE_ASPECT_GROUP
                 ? ev->aux2 - DM1_EVENT_UPDATE_ASPECT_CREATURE_0 : -1;
+            /* A missile that kills a member during that member's own event
+             * comes after F0190 has cleaned the queue, and F0209 then still
+             * adds the member's next event. Animate the empty place like any
+             * other; the behavior event that follows ends there. */
+            struct DungeonGroup_Compat withDeadMember = *group;
+            if (creatureIndex > (int)group->count)
+                withDeadMember.count = (unsigned char)creatureIndex;
             if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
-                    &activeGroup, group, &ctx.creatureInfo, creatureIndex,
+                    &activeGroup, &withDeadMember, &ctx.creatureInfo, creatureIndex,
                     attacking && creatureIndex >= 0 &&
                         (activeGroup.aspect[creatureIndex] & 0x80),
                     world->gameTick, &world->masterRng, &aspectReceipt) ||

@@ -1,5 +1,14 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2026-12-31 — a killed attacker no longer stops time
+
+When a thrown object or spell killed one of several attacking monsters during
+that monster's own turn, its next event named a creature that was gone. The
+event list then refused it and the game stood still. The event is now let
+through once and dies out, in Theron's Quest and in Dungeon Master, which
+share the code. Found by letting a script wander through dungeon 2 with its
+health topped up; `dm1_native_group_attack_fanout_pc34_compat` covers it.
+
 ## 2026-12-31 — Theron's Quest runs on the Dungeon Master engine
 
 - Each US dungeon block is rebuilt in memory as a PC 3.4 dungeon and graphics
