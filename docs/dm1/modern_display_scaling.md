@@ -47,6 +47,35 @@ upscaled by it. With HDR output, and in every other game or presentation,
 the setting behaves as linear filtering. If the shaders or targets are
 unavailable, the nearest expansion remains.
 
+## Real-ESRGAN in V2.1
+
+Set **Scaling filter** to `REAL-ESRGAN` to draw the DM1 V2.1 dungeon view with
+the Real-ESRGAN network `realesr-general-x4v3`. It is off by default. Every
+other game and presentation treats the setting as linear filtering, except
+Original and V2.0, which keep nearest expansion.
+
+- The original 320×200 page stays the source. Only the 224×136 dungeon view
+  goes through the network, at 4×, and is then fitted to the window. The HUD,
+  inventory, portraits and dialogs use the smooth HUD scaler of Modern mode,
+  because the network blurs small faces.
+- The page keeps its 8:5 shape in a window of another shape.
+- The mean color around each source pixel is moved back to the original color.
+- A background thread at low priority does the work, on half of the logical
+  cores and at most eight. Until a view is ready the smooth HUD scaler draws
+  it. If only part of the view changes, only that part is redone.
+- The last 48 views stay in memory. No picture is written to disk.
+- It needs a compiler with GCC vector extensions (GCC or Clang). Other builds,
+  and installations without the weights, show the smooth HUD scaler there too.
+
+The weights are `assets-v2/upscale/realesr-general-x4v3.weights`, converted
+by `tools/convert_realesrgan_weights.py`. `FIRESTAFF_UPSCALE_WEIGHTS` names
+another file. Real-ESRGAN is BSD 3-Clause
+([license](../../assets-v2/upscale/LICENSE)). Its authors trained the network
+partly on DIV2K pictures, which are offered for academic research only.
+
+`FIRESTAFF_NEURAL_TIMING=1 test_m11_dm1_neural_view_real` prints how long a new
+view takes.
+
 ## Side view and 4K frame times, 2026-12-30
 
 `test_m11_dm1_modern_side_fill_real` with `FIRESTAFF_SIDE_FILL_TIMING=1`

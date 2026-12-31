@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy the files that Modern mode's 3D view loads into a release payload.
+# Copy the files that Modern mode's 3D view and V2.1's upscaler load into a release payload.
 # Usage: package_modern_assets.sh SHARE_DIR LICENSE_DIR
 # SHARE_DIR is the share/ directory beside bin/ or beside the program. The
 # lists follow the install rules in CMakeLists.txt. A missing file stops the
@@ -12,7 +12,7 @@ SKINS="$ROOT/assets-v2/creatures/skins"
 ENVIRONMENT="$ROOT/assets-v2/environment"
 
 mkdir -p "$SHARE/creatures/skins" "$SHARE/csb/shared-dungeon-pbr-v1/maps" \
-  "$SHARE/csb/shared-dungeon-hdri-v1" "$2"
+  "$SHARE/csb/shared-dungeon-hdri-v1" "$SHARE/upscale" "$2"
 bodies=0
 for body in "$SKINS"/[0-9][0-9]_body.mesh; do
   prefix="${body%_body.mesh}"
@@ -28,7 +28,10 @@ for surface in floor iron-door; do
 done
 cp "$ENVIRONMENT/shared-dungeon-hdri-v1/dungeon-light.pfm" \
   "$SHARE/csb/shared-dungeon-hdri-v1/"
+cp "$ROOT/assets-v2/upscale/realesr-general-x4v3.weights" "$SHARE/upscale/"
+cp "$ROOT/assets-v2/upscale/LICENSE" "$SHARE/upscale/"
+cp "$ROOT/assets-v2/upscale/LICENSE" "$2/Real-ESRGAN-LICENSE.txt"
 cp "$ROOT/LICENSE" "$2/Firestaff-LICENSE.txt"
 cp "$ROOT/docs/MODERN_ASSETS_NOTICE.md" "$2/modern-assets-NOTICE.md"
-find "$SHARE/creatures" "$SHARE/csb" -type f -exec chmod 0644 {} +
-echo "Modern assets: $bodies creatures, 6 dungeon maps, 1 light map"
+find "$SHARE/creatures" "$SHARE/csb" "$SHARE/upscale" -type f -exec chmod 0644 {} +
+echo "Modern assets: $bodies creatures, 6 dungeon maps, 1 light map, 1 upscaler"

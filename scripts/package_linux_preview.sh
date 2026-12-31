@@ -222,6 +222,7 @@ $DESCRIPTION
 /usr/share/firestaff/po/*.po
 /usr/share/firestaff/creatures/
 /usr/share/firestaff/csb/
+/usr/share/firestaff/upscale/
 $RPM_ICON_ENTRY
 SPEC
 # `--buildroot` is the documented command-line contract.  A `buildroot`

@@ -89,6 +89,9 @@ extern "C" {
 #define M11_SCALE_FILTER_LINEAR      1
 /* FSR 1 in the DM1 Modern renderer, linear everywhere else. */
 #define M11_SCALE_FILTER_FSR         2
+/* Real-ESRGAN for the dungeon view of DM1 V2.1, linear everywhere else. */
+#define M11_SCALE_FILTER_REALESRGAN  3
+#define M11_SCALE_FILTER_COUNT       4
 
 #define M11_VSYNC_OFF                0
 #define M11_VSYNC_ON                 1

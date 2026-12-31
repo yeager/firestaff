@@ -562,7 +562,7 @@ static const char* g_displayAspectModes[] = {
     "4:3", "16:9", _("ORIGINAL"), "16:10", "32:9"
 };
 static const char* g_toggleModes[] = {_("OFF"), _("ON")};
-static const char* g_scalingFilters[] = {_("NEAREST"), _("LINEAR"), "FSR 1"};
+static const char* g_scalingFilters[] = {_("NEAREST"), _("LINEAR"), "FSR 1", "REAL-ESRGAN"};
 static const char* g_rendererBackendLabels[] = {_("AUTO"), _("SOFTWARE"), _("SDL"), _("OPENGL"), _("VULKAN")};
 static const char* g_rendererBackendAvailable[] = {_("AVAILABLE"), _("AVAILABLE"), _("AVAILABLE"), _("UNAVAILABLE"), _("UNAVAILABLE")};
 static const char* g_viewportStyleLabels[] = {_("ORIGINAL"), _("EXPANDED"), _("WIDESCREEN")};

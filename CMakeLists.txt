@@ -9722,6 +9722,8 @@ set(M11_SOURCES
     src/engine/dm1_modern_scene.c
     src/engine/m11_dm1_modern_progressive.c
     src/engine/m11_modern_hud_scaler.c
+    src/engine/m11_neural_net.c
+    src/engine/m11_neural_view.c
     src/engine/dm1_modern_soft_pixels.c
     src/engine/dm1_modern_effects.c
     src/engine/dm1_modern_side_marks.c
@@ -9911,6 +9913,14 @@ list(REMOVE_ITEM M11_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm1/dm1_v1_viewport_d1c_f0108_floor_ornament_occlusion_pc34_compat.c")
 
 add_library(firestaff_m11 STATIC ${M11_SOURCES})
+# The network is slow without optimization, also in developer builds.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    set_source_files_properties(src/engine/m11_neural_net.c PROPERTIES
+        COMPILE_OPTIONS "-O3;-ffp-contract=fast"
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/engine/m11_neural_kernels.inc")
+endif()
+set_source_files_properties(src/engine/m11_neural_view.c PROPERTIES
+    COMPILE_DEFINITIONS "FIRESTAFF_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"")
 target_compile_definitions(firestaff_m11 PRIVATE FIRESTAFF_DM1_PARALLEL_SCENE=1)
 target_include_directories(firestaff_m11 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(firestaff_m11 PUBLIC firestaff_nexus firestaff_v2 firestaff_m10 firestaff_theron firestaff_retroachievements SDL3::SDL3 m firestaff_audio_device)
@@ -16492,6 +16502,20 @@ if(BUILD_TESTING)
         target_link_libraries(test_m11_modern_hud_scaler PRIVATE m)
     endif()
     add_test(NAME m11_modern_hud_scaler COMMAND test_m11_modern_hud_scaler)
+    # REAL-ESRGAN scaling filter: the network on drawn pictures, and V2.1.
+    add_executable(test_m11_neural_net tests/test_m11_neural_net.c)
+    target_link_libraries(test_m11_neural_net PRIVATE firestaff_m11)
+    add_test(NAME m11_neural_net COMMAND test_m11_neural_net
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/upscale/realesr-general-x4v3.weights)
+    set_tests_properties(m11_neural_net PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 240)
+    add_executable(test_m11_dm1_neural_view_real tests/test_m11_dm1_neural_view_real.c)
+    target_link_libraries(test_m11_dm1_neural_view_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_neural_view_real COMMAND test_m11_dm1_neural_view_real)
+    add_test(NAME m11_dm1_neural_view_1080_real COMMAND test_m11_dm1_neural_view_real 1920 1080)
+    set_tests_properties(m11_dm1_neural_view_real m11_dm1_neural_view_1080_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 240
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen"
+        LABELS "dm1;dos;pc34;real-media;render;skip-safe")
     add_executable(test_m11_dm1_modern_hud_real tests/test_m11_dm1_modern_hud_real.c)
     target_link_libraries(test_m11_dm1_modern_hud_real PRIVATE firestaff_m11)
     add_test(NAME m11_dm1_modern_hud_real COMMAND test_m11_dm1_modern_hud_real)
@@ -43329,6 +43353,10 @@ else()
     install(TARGETS firestaff firestaff_artpack_studio RUNTIME DESTINATION bin)
 endif()
 install(FILES third_party/libxmp-lite/LICENSE DESTINATION share/firestaff/licenses)
+install(FILES assets-v2/upscale/realesr-general-x4v3.weights
+    DESTINATION share/firestaff/upscale)
+install(FILES assets-v2/upscale/LICENSE DESTINATION share/firestaff/licenses
+    RENAME Real-ESRGAN-LICENSE.txt)
 if(TARGET firestaff_csb_v22_gpu)
     # The renderer makes the wall and ceiling maps itself.
     foreach(surface floor iron-door)

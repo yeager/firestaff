@@ -9,6 +9,12 @@
 - Without carved stone (no OpenGL, or `FIRESTAFF_DM1_MODERN_STONE=0`) some
   views with a creature beside the corridor keep the original sprites.
 
+## Real-ESRGAN in V2.1
+
+Measure the [REAL-ESRGAN filter](docs/dm1/modern_display_scaling.md) on a real
+computer before it is offered in CSB. Its weights were partly trained on
+DIV2K pictures (academic use only). Settle that before a release includes them.
+
 ## Modern carved stone
 
 Measure the [carved stone](docs/dm1/modern_carved_stone.md) on real

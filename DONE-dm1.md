@@ -14579,6 +14579,17 @@ Modern draws a lattice in the near and the far face of the square instead
 original files, and `dm1_modern_effects` the lattice. The picture was not
 compared with an emulator capture of the original.
 
+## Real-ESRGAN in V2.1
+
+The scaling filter REAL-ESRGAN draws the DM1 V2.1 dungeon view with
+`realesr-general-x4v3` in a background thread
+([how it works](docs/dm1/modern_display_scaling.md#real-esrgan-in-v21)). It is
+off by default. `m11_neural_net` compares the network with a plain reading of
+the same weights (at most 1 of 255 apart) and checks the view, its partial
+updates and missing weights. It also passed as a Windows program under Wine,
+and the network under ARM emulation. `m11_dm1_neural_view_real` checks colors,
+pointer and Original mode on the original files at 1280×800 and 1920×1080.
+
 ## Creature models hide the effects behind them
 
 DM1 Modern cut spells, explosions and the Fluxcage along the original bitmap of

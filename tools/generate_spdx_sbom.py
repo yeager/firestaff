@@ -137,6 +137,14 @@ def document() -> dict[str, object]:
                 comment="SHA-256-pinned static ProTracker renderer for DM2 Amiga music.",
             ),
             package(
+                "SPDXRef-Package-Real-ESRGAN",
+                "Real-ESRGAN realesr-general-x4v3",
+                "0.2.5.0",
+                "BSD-3-Clause",
+                "https://github.com/xinntao/Real-ESRGAN",
+                comment="Network weights for the REAL-ESRGAN scaling filter in DM1 V2.1.",
+            ),
+            package(
                 "SPDXRef-Package-Python",
                 "Python",
                 "NOASSERTION",
@@ -163,6 +171,7 @@ def document() -> dict[str, object]:
         ],
         "relationships": [
             {"spdxElementId": firestaff, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-miniz"},
+            {"spdxElementId": firestaff, "relationshipType": "CONTAINS", "relatedSpdxElement": "SPDXRef-Package-Real-ESRGAN"},
             {"spdxElementId": firestaff, "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-Package-SDL"},
             {"spdxElementId": firestaff, "relationshipType": "DYNAMIC_LINK", "relatedSpdxElement": "SPDXRef-Package-SDL3_ttf"},
             {"spdxElementId": firestaff, "relationshipType": "STATIC_LINK", "relatedSpdxElement": "SPDXRef-Package-libxmp-lite"},

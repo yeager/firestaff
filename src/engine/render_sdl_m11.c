@@ -85,7 +85,7 @@ typedef struct {
     int windowMode;
     int integerScaling;
     int scaleFilter;
-    int fsrRequested; /* scaleFilter is linear while this is set */
+    int engineFilter; /* FSR 1 or Real-ESRGAN. scaleFilter is linear then. */
     int vsync;
     int globalBrightness;
     int backendPreference;
@@ -1791,7 +1791,7 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     g_state.windowMode = M11_WINDOW_MODE_WINDOWED;
     g_state.integerScaling = 0; /* non-integer scaling for full-window FIT */
     g_state.scaleFilter = M11_SCALE_FILTER_NEAREST;
-    g_state.fsrRequested = 0;
+    g_state.engineFilter = 0;
     /* SDL renderers commonly start with VSync disabled. Keep the value read
      * from the backend here so M11_ApplyStartupMenuRuntime applies the user's
      * saved VSync choice instead of assuming that the renderer already did. */
@@ -4502,17 +4502,17 @@ int M11_Render_SetScaleFilter(int filterIndex) {
     if (!g_state.initialised) {
         return M11_RENDER_ERR_NOT_INIT;
     }
-    if (filterIndex != M11_SCALE_FILTER_FSR && !m11_validate_binary_setting(filterIndex)) {
+    if (filterIndex < 0 || filterIndex >= M11_SCALE_FILTER_COUNT) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
-    g_state.fsrRequested = filterIndex == M11_SCALE_FILTER_FSR;
-    g_state.scaleFilter = g_state.fsrRequested ? M11_SCALE_FILTER_LINEAR : filterIndex;
+    g_state.engineFilter = filterIndex > M11_SCALE_FILTER_LINEAR ? filterIndex : 0;
+    g_state.scaleFilter = g_state.engineFilter ? M11_SCALE_FILTER_LINEAR : filterIndex;
     m11_apply_texture_scale_filter(g_state.texture);
     return M11_RENDER_OK;
 }
 
 int M11_Render_GetScaleFilter(void) {
-    return g_state.fsrRequested ? M11_SCALE_FILTER_FSR : g_state.scaleFilter;
+    return g_state.engineFilter ? g_state.engineFilter : g_state.scaleFilter;
 }
 
 int M11_Render_SetVSync(int vsyncIndex) {

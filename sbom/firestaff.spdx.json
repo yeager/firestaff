@@ -71,6 +71,17 @@
       "versionInfo": "4.7.3"
     },
     {
+      "SPDXID": "SPDXRef-Package-Real-ESRGAN",
+      "comment": "Network weights for the REAL-ESRGAN scaling filter in DM1 V2.1.",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "https://github.com/xinntao/Real-ESRGAN",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "name": "Real-ESRGAN realesr-general-x4v3",
+      "versionInfo": "0.2.5.0"
+    },
+    {
       "SPDXID": "SPDXRef-Package-Python",
       "comment": "Build-time interpreter for gettext and source-verification tools.",
       "copyrightText": "NOASSERTION",
@@ -107,6 +118,11 @@
   "relationships": [
     {
       "relatedSpdxElement": "SPDXRef-Package-miniz",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-Firestaff"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-Real-ESRGAN",
       "relationshipType": "CONTAINS",
       "spdxElementId": "SPDXRef-Package-Firestaff"
     },

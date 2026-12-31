@@ -50,6 +50,16 @@ int main(void) {
                   M12_PRESENTATION_V22_MODERN,
                   M11_SCALE_FILTER_FSR),
               M11_SCALE_FILTER_LINEAR);
+    check_int("v1 forces nearest from Real-ESRGAN",
+              M11_ResolveGameScaleFilterForPresentation(
+                  M12_PRESENTATION_V1_ORIGINAL,
+                  M11_SCALE_FILTER_REALESRGAN),
+              M11_SCALE_FILTER_NEAREST);
+    check_int("Real-ESRGAN copies linearly to the window",
+              M11_ResolveGameScaleFilterForPresentation(
+                  M12_PRESENTATION_V21_UPSCALED,
+                  M11_SCALE_FILTER_REALESRGAN),
+              M11_SCALE_FILTER_LINEAR);
     check_int("invalid filter clamps nearest",
               M11_ResolveGameScaleFilterForPresentation(
                   M12_PRESENTATION_V22_MODERN,

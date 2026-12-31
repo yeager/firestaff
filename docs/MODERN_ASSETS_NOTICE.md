@@ -10,8 +10,17 @@ games to play.
 | `csb/shared-dungeon-pbr-v1` | Floor and iron surfaces derived from AI-generated images |
 | `csb/shared-dungeon-hdri-v1` | Light map derived from an AI-generated panorama |
 
-The Firestaff project distributes these files under the same MIT license as
+The Firestaff project distributes these three sets under the same MIT license as
 its code, see `Firestaff-LICENSE.txt`. No other attribution is needed.
 
 The files are decoded with [stb_image](https://github.com/nothings/stb) by
 Sean Barrett and contributors, used under its public domain dedication.
+
+## Real-ESRGAN
+
+`upscale/realesr-general-x4v3.weights` holds the network
+`realesr-general-x4v3` from
+[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), copyright (c) 2021
+Xintao Wang, converted to 16-bit numbers. The BSD 3-Clause license in
+`Real-ESRGAN-LICENSE.txt` applies. The DM1 V2.1 view uses it when the scaling
+filter is set to `REAL-ESRGAN`.

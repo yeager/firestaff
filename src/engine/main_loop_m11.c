@@ -27,6 +27,7 @@
 #include "m11_dm1_modern_progressive.h"
 #include "dm1_modern_marks.h"
 #include "m11_modern_hud_scaler.h"
+#include "m11_neural_view.h"
 #include "m11_dm1_single_pose.h"
 #include "dm1_modern_dynamic_scale.h"
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
@@ -1739,7 +1740,8 @@ int M11_ResolveGameScaleFilterForPresentation(int presentationMode,
     }
     /* FSR 1 runs in the DM1 Modern renderer. The final copy, and every
      * picture without that renderer, is filtered linearly. */
-    if (requestedScaleFilter == M11_SCALE_FILTER_FSR) return M11_SCALE_FILTER_LINEAR;
+    if (requestedScaleFilter == M11_SCALE_FILTER_FSR ||
+        requestedScaleFilter == M11_SCALE_FILTER_REALESRGAN) return M11_SCALE_FILTER_LINEAR;
     if (requestedScaleFilter != M11_SCALE_FILTER_NEAREST &&
         requestedScaleFilter != M11_SCALE_FILTER_LINEAR) {
         return M11_SCALE_FILTER_NEAREST;
@@ -1779,6 +1781,18 @@ int M11_GameView_PresentationTargetForView(const M11_GameViewState *view,
         M12_PRESENTATION_V1_ORIGINAL,w,h,outW,outH);
 }
 
+/* V2.1 with the REAL-ESRGAN scaling filter. The original page stays the
+ * source: the network draws the dungeon view, and the smooth scaler draws
+ * the HUD, the inventory, portraits and dialogs, where the network blurs
+ * small faces and lettering. Endings keep their presenter. */
+static int m11_dm1_neural_view_active(const M11_GameViewState *view)
+{
+    return M11_Render_GetScaleFilter()==M11_SCALE_FILTER_REALESRGAN && view &&
+        view->presentationMode==M12_PRESENTATION_V21_UPSCALED &&
+        !strcmp(view->sourceId,"dm1") && view->active &&
+        !M11_GameView_TheronCampaignActive(view) && !view->partyDead && !view->gameWon;
+}
+
 /* SDL maps window input into the last uploaded texture. DM1 Modern can
  * choose a different canvas after a resize or a GPU fallback. ReDMCSB
  * COMMAND.C F0358/F0359 still consume the 320x200 source coordinates. */
@@ -1791,6 +1805,15 @@ static void m11_game_input_extent(const M11_GameViewState *view,int *w,int *h)
         if(M11_Render_GetContentSize(&width,&height) &&
            width%640==0 && height%400==0 && width/320==height/200 &&
            width>=640 && width<=3840){
+            *w=width;
+            *h=height;
+        }
+    }
+    /* V2.1 with REAL-ESRGAN uploads the unstretched page at 4x to 12x. */
+    if(m11_dm1_neural_view_active(view)){
+        int width,height;
+        if(M11_Render_GetContentSize(&width,&height) && width%640==0 &&
+           width>=1280 && width<=3840 && height==width/320*200){
             *w=width;
             *h=height;
         }
@@ -5203,11 +5226,13 @@ int M11_MainLoop_TestCopyDm1ModernVelocity(float *velocity,size_t capacity)
 static void m11_shutdown_csb_v22_and_render(void)
 {
     M11_CsbV22Present_Close();
+    M11_NeuralView_Close();
     M11_Render_Shutdown();
 }
 #else
 static void m11_shutdown_csb_v22_and_render(void)
 {
+    M11_NeuralView_Close();
     M11_Render_Shutdown();
 }
 #endif
@@ -5252,6 +5277,67 @@ static int m11_present_dm1_modern_page(const M11_GameViewState *view,
     result=M11_Render_PresentRGBA(rgba,320*scale,200*scale);
     if (filter!=M11_SCALE_FILTER_LINEAR)
         (void)M11_Render_SetScaleFilter(filter);
+    return result==M11_RENDER_OK;
+}
+
+/* The finished view, enlarged from 4x to the page's own scale. */
+static void m11_place_neural_view(const uint8_t *rgb, uint8_t *rgba, int scale)
+{
+    enum { W=M11_NEURAL_VIEW_OUT_W, H=M11_NEURAL_VIEW_OUT_H, ONE=256 };
+    const int width=M11_NEURAL_VIEW_W*scale, height=M11_NEURAL_VIEW_H*scale;
+    static struct { int at, part; } column[M11_NEURAL_VIEW_W*12];
+    if (scale>12) return;
+    for (int x=0; x<width; ++x) {
+        const int p=SDL_clamp(((2*x+1)*4*ONE/scale-ONE)/2,0,(W-1)*ONE);
+        column[x].at=p/ONE*3; column[x].part=p/ONE<W-1?p%ONE:0;
+    }
+    for (int y=0; y<height; ++y) {
+        const int p=SDL_clamp(((2*y+1)*4*ONE/scale-ONE)/2,0,(H-1)*ONE);
+        const int v=p/ONE<H-1?p%ONE:0;
+        const uint8_t *a=rgb+(size_t)(p/ONE)*W*3u, *b=v?a+W*3u:a;
+        uint8_t *to=rgba+(size_t)(33*scale+y)*(size_t)(320*scale)*4u;
+        for (int x=0; x<width; ++x,to+=4) {
+            const int u=column[x].part, next=u?3:0;
+            const uint8_t *l=a+column[x].at, *m=b+column[x].at;
+            for (int c=0; c<3; ++c)
+                to[c]=(uint8_t)(((l[c]*(ONE-u)+l[c+next]*u)*(ONE-v)+
+                                 (m[c]*(ONE-u)+m[c+next]*u)*v+ONE*ONE/2)/(ONE*ONE));
+            to[3]=255;
+        }
+    }
+}
+
+static int m11_present_dm1_neural_page(const M11_GameViewState *view,
+                                       const unsigned char *indexed)
+{
+    static uint8_t source[320*200*4], rgb[M11_NEURAL_VIEW_BYTES];
+    static uint8_t large[M11_NEURAL_VIEW_BYTES*16];
+    int ww,wh,dw,dh,x,y,w,h,scale=4,result;
+    if (!m11_dm1_neural_view_active(view)) {
+        if (M11_Render_GetScaleFilter()!=M11_SCALE_FILTER_REALESRGAN) M11_NeuralView_Close();
+        return 0;
+    }
+    if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    if (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320,200,&x,&y,&w,&h)==M11_RENDER_OK)
+        scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
+    /* A fixed scaling mode may enlarge the canvas again. Never crop it. */
+    if (scale>4 && (M11_Render_ComputeActivePresentationRect(
+            ww,wh,dw,dh,320*scale,200*scale,&x,&y,&w,&h)!=M11_RENDER_OK ||
+            x<0 || y<0 || w>dw || h>dh)) scale=4;
+    int dungeon=!view->inventoryPanelActive && !m11_dm1_panel_covers_viewport(view);
+    if (dungeon) {
+        if (!M11_Render_ExpandIndexedRGBA(indexed,320,200,source,320*4)) return 0;
+        for (int row=0; row<M11_NEURAL_VIEW_H; ++row) for (int i=0; i<M11_NEURAL_VIEW_W; ++i)
+            memcpy(rgb+(row*M11_NEURAL_VIEW_W+i)*3,source+((33+row)*320+i)*4,3u);
+        dungeon=M11_NeuralView_Draw(rgb,large)!=0;
+    }
+    uint8_t *rgba=M11_Render_AcquireRGBA(320*scale,200*scale);
+    if (!rgba || !M11_Dm1ModernDrawHud(indexed,rgba,scale,dungeon)) return 0;
+    if (dungeon) m11_place_neural_view(large,rgba,scale);
+    M11_Render_SetV2PresentationActive(0);
+    M11_Render_SetModernPresentationActive(1);
+    result=M11_Render_PresentRGBA(rgba,320*scale,200*scale);
     return result==M11_RENDER_OK;
 }
 
@@ -5496,6 +5582,10 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         m11_present_dm1_modern_page(gameView, presented_frame)) {
         M11_Dm1ModernProgressiveResetTemporal();
         M11_Dm1ModernInvalidateFullTemporal();
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
+    }
+    if (specialPalette < 0 && m11_present_dm1_neural_page(gameView, presented_frame)) {
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
     }
@@ -22903,6 +22993,10 @@ native_end_return_to_menu:
                 gameView.presentationMode == M12_PRESENTATION_V22_MODERN)
                 motionVisible |= csb_v22_sculpt_moving();
 #endif
+            /* A view from the background thread is ready to be shown. */
+            if (M11_NeuralView_TakeFinished() && !gameFrameNeedsPresent &&
+                m11_dm1_neural_view_active(&gameView))
+                (void)m11_present_game_frame(&gameView, NULL);
             if (!gameFrameNeedsPresent && motionNow >= motionNext && motionVisible) {
                 (void)m11_present_game_frame(&gameView, NULL);
                 const Uint64 motionCost = SDL_GetTicks() - motionNow;
