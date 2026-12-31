@@ -1358,7 +1358,7 @@ static int lateral_stone_ray(const M11_GameViewState *view,const Dm1ModernScene 
                     hit->doorAlong=direction>=2?1.0f-across:across;
                     hit->doorX=x;hit->doorZ=z;
                 }
-                if(state==4 || across<0.13f || across>0.87f ||
+                if((state==4 && through<2) || across<0.13f || across>0.87f ||
                    (!through && state>=1 && state<=3)){
                     *depth=at+ahead;
                     return 0;
@@ -1470,7 +1470,7 @@ static void modern_collect_rooms(const M11_GameViewState *view,Dm1ModernScene *s
     for(int px=0;px<2*LATERAL_W;px++){
         float depth,along;
         SideFace hit;
-        if(!lateral_stone_ray(view,scene,camera,&none,1,0.5f*px+0.25f,&depth,&along,&hit))continue;
+        if(!lateral_stone_ray(view,scene,camera,&none,2,0.5f*px+0.25f,&depth,&along,&hit))continue;
         const int face=(direction+hit.face+2)&3;
         int at=0;
         while(at<scene->roomCount && (scene->room[at].x!=hit.x || scene->room[at].z!=hit.z ||
@@ -1510,7 +1510,7 @@ static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *s
     for(int px=-2*LATERAL_MARGIN;px<2*(SOURCE_W+LATERAL_MARGIN);px++){
         float depth,along;
         SideFace hit;
-        if(!lateral_stone_ray(view,scene,camera,&none,1,LATERAL_CENTER_X+0.5f*px+0.25f,
+        if(!lateral_stone_ray(view,scene,camera,&none,2,LATERAL_CENTER_X+0.5f*px+0.25f,
                &depth,&along,&hit) || (hit.forward==1 && !hit.side && !hit.face))continue;
         const int face=(direction+hit.face+2)&3;
         /* Neighbouring columns mostly show the same face. */
@@ -1794,7 +1794,7 @@ static int lateral_queue_at(const M11_GameViewState *view,
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
     HASH_FIELD(sourceSmoothSurfaces);HASH_FIELD(sourceRoomWhite);
-    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);HASH_FIELD(stairRail);
+    HASH_FIELD(carvedStone);HASH_FIELD(roomCount);HASH_FIELD(room);HASH_FIELD(stairRail);HASH_FIELD(ceilingPit);
     HASH_FIELD(creatureMeshDetailStrength);
     HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
     HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
@@ -5296,7 +5296,7 @@ static void progressive_torch_tone(uint8_t color[4])
 
 /* Material codes in the bevel page. dm1_modern_gl.c reads them. The low two
  * bits hold the PC34 depth of the graphic, 0 to 3. */
-enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212,
+enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212, FIXTURE_ROOF_PIT=214,
        FIXTURE_WALL=220, FIXTURE_FLOOR=221,
        FIXTURE_ROOM=224 }; /* Stairs and alcoves with real depth. */
 
@@ -5452,7 +5452,11 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         depth=door[i]?doorDepth[x]:fixture_depth(g);
         if(g>=49u && g<=57u && !door[i]){
             memset(paint+i*4,0,3u);paint[i*4+3]=255u;
-            bevel[i]=(uint8_t)(FIXTURE_PIT+depth);taken++;continue;
+            bevel[i]=FIXTURE_PIT;taken++;continue;
+        }
+        if(g>=64u && g<=69u && !door[i]){
+            memset(paint+i*4,0,3u);paint[i*4+3]=255u;
+            bevel[i]=FIXTURE_ROOF_PIT;taken++;continue;
         }
         /* Black belongs to the material around it. */
         unsigned hue=kind[i];
@@ -5504,12 +5508,14 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
     if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,art,sizeof(art),&opaque) || !opaque)
         memset(art,0,sizeof(art));
     if(!M11_GameView_CopyDm1ModernPlanes(view,planes,marks,sizeof(marks)))memset(marks,0,sizeof(marks));
+    static uint8_t cover[SOURCE_W*SOURCE_H];
+    dm1_modern_joint_covers(art,cover);
     for(int i=0;i<SOURCE_W*SOURCE_H;i++){
         unsigned color=indexed[(i/SOURCE_W+VIEW_Y)*320+i%SOURCE_W];
         int wall=art[i*4+3] && !owner[i],plate=marks[i] && marks[i]==color;
         if(paint[i*4+3] || frame[i] || (!wall && !plate))continue;
         const uint8_t *c=pigment[16u|(color&15u)];
-        if(wall && rooms && rooms[i%SOURCE_W] && rooms[i%SOURCE_W]<4u){
+        if(wall && rooms && (cover[i] || (rooms[i%SOURCE_W] && rooms[i%SOURCE_W]<4u))){
             memset(paint+i*4,0,3u);paint[i*4+3]=255u;
             bevel[i]=FIXTURE_ROOM;taken++;continue;
         }
@@ -5697,7 +5703,9 @@ static int progressive_compose(const M11_GameViewState *view,
             kind=element==DUNGEON_ELEMENT_PIT?((square&8u)?2u:1u):
                  element==DUNGEON_ELEMENT_STAIRS?3u:
                  element==DUNGEON_ELEMENT_DOOR?(((square&7u)==0u||(square&7u)==5u)?1u:4u):
-                 (element==DUNGEON_ELEMENT_CORRIDOR||element==DUNGEON_ELEMENT_TELEPORTER)?1u:0u;
+                 (element==DUNGEON_ELEMENT_CORRIDOR||element==DUNGEON_ELEMENT_TELEPORTER||
+                  /* DUNGEON.C F0172:2651-2664 turns an open fake wall into a corridor. */
+                  (element==DUNGEON_ELEMENT_FAKEWALL && (square&4u)))?1u:0u;
             solid=kind==0u || kind==4u;
         }
         if(!dm1_modern_scene_set_cell(&scene,x,z,solid,kind==4u?3u:0u)) return 0;
@@ -6053,6 +6061,23 @@ static int progressive_compose(const M11_GameViewState *view,
             if(hidden)lateralClass[z][x]=1u;
         }
     }
+    /* DUNVIEW.C F0128 draws D1C over the squares behind it but leaves 32
+     * pixels free on each side. Keep the models that show there. */
+    {
+        const int wallX=view->world.party.mapX+(direction==1)-(direction==3);
+        const int wallZ=view->world.party.mapY+(direction==2)-(direction==0);
+        scene.narrowWallX=0;
+        if(scene.carvedStone && scene.primitiveCount && wallX>=0 && wallZ>=0 &&
+           wallX<DM1_MODERN_GRID_SIZE && wallZ<DM1_MODERN_GRID_SIZE &&
+           scene.solid[wallZ][wallX] && scene.sourceClass[wallZ][wallX]==0u){
+            scene.narrowWallX=wallX+1;scene.narrowWallZ=wallZ;
+        }
+    }
+    if(scene.carvedStone)for(int z=0;z<map->height;z++)for(int x=0;x<map->width;x++){
+        const int away=abs(x-view->world.party.mapX)+abs(z-view->world.party.mapY);
+        if(away<=12 && !scene.solid[z][x] && M11_GameView_Dm1CeilingPitAt(view,x,z)>0)
+            scene.ceilingPit[z]|=UINT32_C(1)<<x;
+    }
     uint64_t ownership=UINT64_C(1469598103934665603);
     int taa=0,temporalCut=1;
     if(live){
@@ -6061,6 +6086,7 @@ static int progressive_compose(const M11_GameViewState *view,
             dm1_modern_source_feature_requested(view->presentationMode,NULL,
                 getenv("FIRESTAFF_DM1_MODERN_3D"));
         ownership=lateral_hash(ownership,scene.sourceSurfaceOwner,SOURCE_W*SOURCE_H);
+        ownership=lateral_hash(ownership,scene.ceilingPit,sizeof(scene.ceilingPit));
         if(fixtures)ownership=lateral_hash(ownership,frameBevel,sizeof(frameBevel));
         /* Dynamic writer pages and admission masks can change while the
          * static owner page stays identical. Reject history across those
@@ -6481,6 +6507,7 @@ static int progressive_compose(const M11_GameViewState *view,
         /* Give the fixed full presenter a chance to supply linear data. */
         if(!queued && scale>4)return 0;
     }
+    scene.narrowWallX=0;
     memcpy(scene.solid,lateralSolid,sizeof(lateralSolid));
     memcpy(scene.sourceClass,lateralClass,sizeof(lateralClass));
     dm1_modern_stage("cursor and ornaments");

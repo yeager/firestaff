@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- In DM1 Modern, a monster beside a wall straight ahead is visible, and monsters one square to the side stand where Original draws them.
+- Walls that have opened by magic are open in DM1 Modern, so the stairs or rooms behind them show. Pits in the ceiling show again too.
+- In DM1 Modern, floor plates have the color of the floor, light patches above and below locks, gems and coin slots are gone, the lion fountain is made of stone, and niches seen through a force field door have depth.
 - DM1 on Atari ST and Amiga shows the champions' status boxes, bars, party icons and damage pictures again, fireballs and thrown items fly in a new game, and the original's own screens appear when the party dies. An original Amiga save brings its portraits.
 - In DM1 the spell area no longer goes black after a spell cast while an attack menu is open.
 - All the living creatures of Dungeon Master II are now moving 3D bodies in DM2 Modern, among them the merchants, the Tree Gorgon, the Thorn Demon, the bats, the slime and the axe warriors. Shields, helmets, ring mail, the spiked club and the dragon staff are 3D models too, and the names on the shop signs, which were missing in Modern, are back.

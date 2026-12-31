@@ -11,6 +11,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #define DM1_MODERN_MARK_TEXT 0x80u
 #define DM1_MODERN_MARK_FLOOR 0x40u
@@ -23,6 +24,46 @@ static inline float dm1_modern_mark_step(float low,float high,float x)
     x=(x-low)/(high-low);
     x=x<0.0f?0.0f:x>1.0f?1.0f:x;
     return x*x*(3.0f-2.0f*x);
+}
+
+/* The PC34 fittings bring a strip of bare wall that covers the joint of the
+ * bricks above and below them (G0268 and on, and beside the fountain G0330).
+ * Carved stone has its joints elsewhere, so the strip would show as a patch.
+ * Mark three or more short gray rows below each other in the same columns.
+ * White is the edge of a plate if a second edge or a keyhole lies near it in
+ * the row. Both pages hold 224 x 136 pixels, and art is RGBA. */
+static inline void dm1_modern_joint_covers(const uint8_t *art,uint8_t *cover)
+{
+    enum { WIDTH=224, HEIGHT=136 };
+    static uint8_t runs[HEIGHT][WIDTH];
+    memset(cover,0,WIDTH*HEIGHT);
+    memset(runs,0,sizeof(runs));
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;){
+        const uint8_t *row=art+y*WIDTH*4;
+        int end=x,plain=1,white=0;
+        for(;end<WIDTH && row[end*4+3];end++){
+            const uint8_t *c=row+end*4;
+            const unsigned high=c[0]>c[1]?(c[0]>c[2]?c[0]:c[2]):(c[1]>c[2]?c[1]:c[2]);
+            const unsigned low=c[0]<c[1]?(c[0]<c[2]?c[0]:c[2]):(c[1]<c[2]?c[1]:c[2]);
+            if(high<40u || high-low>high/5u)plain=0;
+            white|=low>=225u;
+        }
+        for(int side=-1;white && plain && side<=1;side+=2){
+            int at=side<0?x-1:end,size=0;
+            for(int step=0;step<34 && at>=0 && at<WIDTH && !row[at*4+3];step++)at+=side;
+            while(at>=0 && at<WIDTH && row[at*4+3]){at+=side;size++;}
+            if(size && size<=6)plain=0;
+        }
+        if(plain && end-x>=3 && end-x<=4)runs[y][x]=(uint8_t)(end-x);
+        x=end>x?end:x+1;
+    }
+    for(int y=0;y<HEIGHT;y++)for(int x=0;x<WIDTH;x++){
+        const int width=runs[y][x];
+        int last=y;
+        if(!width || (y && runs[y-1][x]==width))continue;
+        while(last+1<HEIGHT && runs[last+1][x]==width)last++;
+        if(last-y>=2)for(int at=y;at<=last;at++)memset(cover+at*WIDTH+x,1,(size_t)width);
+    }
 }
 
 /* The page holds 224 x 136 source pixels. The view starts at originX and

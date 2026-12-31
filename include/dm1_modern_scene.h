@@ -220,6 +220,11 @@ typedef struct Dm1ModernScene {
     int roomCount;
     /* The party stands on stairs up (1) or down (-1) and sees their rails. */
     int stairRail;
+    /* Wall square right ahead whose face fills only the picture of G0163
+     * D1C, so that models beside it stay in view. X is one-based, 0 is none. */
+    int narrowWallX,narrowWallZ;
+    /* Squares below an open pit (DUNGEON.C F0154), one bit per x. */
+    uint32_t ceilingPit[DM1_MODERN_GRID_SIZE];
     struct { uint8_t x,z,face,kind; } room[DM1_MODERN_ROOMS];
     /* Texts cut into wall faces, with faces as above. Each has a page of 224
      * x DM1_MODERN_TEXT_H RGBA pixels, one after the other: red is the depth

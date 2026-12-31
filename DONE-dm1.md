@@ -14591,3 +14591,23 @@ model. Explosions are drawn on an empty page first, so the record of the view
 below them was empty, and a check from the Fluxcage work took a cleared creature
 record for a new writer. `dm1_modern_effects` and `m11_dm1_side_creatures_real`
 check both.
+
+## Every level in Modern beside Original
+
+359 views, chosen to show each kind of wall, door, ornament, creature and item
+on every level, were captured in Original and Modern and compared by eye.
+Fixed in DM1 Modern:
+
+- A creature or item beside a wall straight ahead was hidden by the wall mesh.
+  That wall is now as wide as the original's (160 of 224 pixels).
+- Creatures at D1L and D1R stood in the middle of the view. They keep the
+  original's lane, 0.64 of a square to the side.
+- Open fake walls were drawn closed (DUNGEON.C F0172:2651-2664).
+- Niches and texts behind doors that can be seen through were flat.
+- Floor plates and fittings shone white. They take the stone's color.
+- The painted joints above and below locks, gems and coin slots stood out as
+  light patches (`dm1_modern_joint_covers`).
+- Pits in the ceiling were covered by stone (`ceilingPit`).
+
+Checks: `dm1_modern_marks` and `dm1_modern_carved_stone_gl`. The views were
+captured in software OpenGL at 1280 x 800, and six of them at 1920 x 540.

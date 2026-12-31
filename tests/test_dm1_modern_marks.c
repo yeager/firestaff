@@ -31,6 +31,24 @@ int main(void)
         if(rgba[((105*SCALE+k/SCALE+8)*W+99*SCALE+k%SCALE)*4]!=120){fprintf(stderr,"kept pixel changed\n");bad=1;break;}
     if(at(125,105)!=120 || at(70,70)!=120){fprintf(stderr,"mesh or bare wall changed\n");bad=1;}
     for(int i=0;i<W*8*4;i++)if(rgba[i]!=120){fprintf(stderr,"wrote above the view\n");return 1;}
+    /* A lock with bare wall above and below it, a plate with a white edge and
+     * a lone piece of a joint. */
+    static uint8_t art[224*136*4],cover[224*136];
+    for(int y=30;y<60;y++)for(int x=98;x<126;x++){
+        const int lock=y>=36&&y<50,strip=x>=110&&x<114;
+        if(!lock && !strip)continue;
+        uint8_t *p=art+(y*224+x)*4;
+        p[0]=lock?146:182;p[1]=lock?73:182;p[2]=lock?0:182;p[3]=255;
+    }
+    for(int y=70;y<82;y++)for(int x=100;x<122;x++)if(x<103 || x>=119 || (y>74 && y<78 && x>108 && x<112))
+        {uint8_t *p=art+(y*224+x)*4;p[0]=p[1]=p[2]=x<101||x>120?255:182;p[3]=255;}
+    for(int y=70;y<82;y++)for(int x=160;x<163;x++)
+        {uint8_t *p=art+(y*224+x)*4;p[0]=p[1]=p[2]=x==160?255:182;p[3]=255;}
+    dm1_modern_joint_covers(art,cover);
+    if(!cover[32*224+111] || !cover[55*224+113] || cover[40*224+111] || cover[32*224+109]){
+        fprintf(stderr,"strip beside the lock\n");bad=1;}
+    if(cover[73*224+101] || cover[73*224+120]){fprintf(stderr,"edge of the plate removed\n");bad=1;}
+    if(!cover[73*224+160] || !cover[73*224+162]){fprintf(stderr,"lone joint stays\n");bad=1;}
     if(!bad)puts("modern marks: ok");
     return bad;
 }

@@ -356,6 +356,86 @@ static int check_text(const float *plain,float *hdr)
     return 0;
 }
 
+/* DUNVIEW.C F0128 leaves 32 pixels beside the wall ahead (G0163 D1C). A model
+ * on the square beside it shows there, and the stone does not change. */
+static int check_beside(float *plain,float *hdr)
+{
+    static uint8_t clear[4]={0,0,0,0};
+    static float depth[N],normal[N*3],velocity[N*2];
+    static uint16_t ids[N];
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,ids};
+    Dm1ModernPrimitive item={0};
+    int shown[2]={0},gaps=0,changed=0;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=3&&x<=6&&z>=5&&z<=6)||(x==6&&z==5),0))return 80;
+    scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
+    if(!draw(plain))return 81;
+    camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=5.5f;
+    camera.fieldOfViewRadians=1.1f;
+    item.kind=DM1_MODERN_ITEM;item.materialId=13u;
+    item.x=item.previousX=6.3f;item.z=item.previousZ=5.93f;
+    item.y=item.previousY=-0.2f;item.width=0.4f;item.height=0.1f;
+    item.sprite=(Dm1ModernTexture){clear,1,1,4};
+    item.sourceItemFacing=1;item.sourceMaskY=33;item.sourceItemMesh=1;item.sourceItemType=5;item.sourceItemSubtype=29;
+    if(!dm1_modern_scene_add_primitive(&scene,&item))return 82;
+    for(int narrow=0;narrow<2;narrow++){
+        scene.narrowWallX=narrow?7:0;scene.narrowWallZ=5;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 83;
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            const int i=y*W+x;
+            if(ids[i]==13u){shown[narrow]++;continue;}
+            if(depth[i]>60.0f)gaps++;
+            if(narrow && x>=(LEFT+1)*S && x<RIGHT*S && y>=TOP*S && y<(BOTTOM-8)*S &&
+               fabsf(hdr[i*3]-plain[i*3])>0.0001f)changed++;
+        }
+    }
+    scene.narrowWallX=0;
+    printf("beside: %d and %d item pixels, %d gaps, %d wall pixels differ\n",
+           shown[0],shown[1],gaps,changed);
+    if(shown[0] || shown[1]<20*S*S){fputs("the wall ahead hides the square beside it\n",stderr);return 84;}
+    /* A few joints round differently because the wall has another shape. */
+    if(gaps || changed>200){fputs("the wall ahead has changed\n",stderr);return 85;}
+    return 0;
+}
+
+/* A pit in the ceiling opens a shaft, and a gray plate looks like the floor. */
+static int check_roof_and_plate(float *hdr)
+{
+    enum { ROOF_PIT=214,PLATE=221 };
+    static uint8_t page[224*136],paint[224*136*4],code[224*136],relief[224*136*3];
+    double roof[2]={0},plate=0,ground=0;
+    dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces=1;scene.carvedStone=1;
+    for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+        if(!dm1_modern_scene_set_cell(&scene,x,z,!(x>=5&&x<=8&&z==5),0))return 90;
+    memset(code,255,sizeof(code));memset(relief,128,sizeof(relief));
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        const int i=y*224+x;
+        page[i]=y<40?3:y<70?1:2;relief[i*3+2]=0;
+        if(y>=9&&y<18&&x>=60&&x<164){page[i]=0;code[i]=ROOF_PIT;paint[i*4+3]=255;}
+        if(y>=100&&y<112&&x>=90&&x<134){code[i]=PLATE;memset(paint+i*4,109,3);paint[i*4+3]=255;}
+    }
+    scene.sourceSurfaceOwner=page;scene.sourceSurfaceOwnerStride=224;
+    scene.sourceFramePaint=1;scene.sourceWallOrnamentsRgba=paint;scene.sourceWallBevel=code;
+    scene.sourceFloorRelief=relief;
+    for(int open=0;open<2;open++){
+        scene.ceilingPit[5]=open?1u<<6:0u;
+        if(!draw(hdr))return 91;
+        for(int y=11*S;y<16*S;y++)for(int x=80*S;x<144*S;x++)roof[open]+=hdr[(y*W+x)*3];
+    }
+    for(int y=102*S;y<110*S;y++)for(int x=94*S;x<130*S;x++)plate+=hdr[(y*W+x)*3+1];
+    for(int y=102*S;y<110*S;y++)for(int x=50*S;x<86*S;x++)ground+=hdr[(y*W+x)*3+1];
+    printf("roof pit has %.2f of the light of a ceiling, plate %.2f of a floor\n",
+           roof[1]/roof[0],plate/ground);
+    scene.sourceFloorRelief=NULL;
+    if(!(roof[1]<0.8*roof[0])){fputs("no shaft in the ceiling\n",stderr);return 92;}
+    if(!(plate>0.5*ground&&plate<2.5*ground)){fputs("the plate does not match the floor\n",stderr);return 93;}
+    return 0;
+}
+
 int main(void)
 {
     float *base=calloc(N*3,sizeof(float)),*carved=calloc(N*3,sizeof(float));
@@ -443,6 +523,10 @@ int main(void)
     if(foot)return foot;
     int text=check_text(carved,again);
     if(text)return text;
+    int beside=check_beside(carved,again);
+    if(beside)return beside;
+    int roof=check_roof_and_plate(again);
+    if(roof)return roof;
     int side=check_bands();
     if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
     dm1_modern_gl_adapter_destroy(&adapter);

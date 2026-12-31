@@ -68,12 +68,13 @@
  " dx=(dx-s.ray*(dot(s.n,dx)/facing))*z;dy=(dy-s.ray*(dot(s.n,dy)/facing))*z;\n"
  " s.gx=vec2(dot(dx,s.t),dot(dx,s.b)*rise)/stoneTile;s.gy=vec2(dot(dy,s.t),dot(dy,s.b)*rise)/stoneTile;\n"
  " return s;}\n"
- /* An open pit in a side band. Follow the ray from the floor plane to the
-  * wall of the shaft. The walls fade with the drop. */
+ /* An open pit in the floor or the ceiling. Follow the ray from the plane to
+  * the wall of the shaft. The walls fade with the height. The ceiling bits lie
+  * above those of the floor. */
  "void stonePit(inout StonePlace s){\n"
  " ivec2 c=ivec2(floor(s.at.xz));\n"
  " if(any(lessThan(c,ivec2(0)))||any(greaterThanEqual(c,ivec2(32)))||\n"
- "    (int(stonePits[c.y][c.x/8]+0.5)&(1<<(c.x%8)))==0)return;\n"
+ "    (int(stonePits[c.y][c.x/8]+0.5)&(1<<(c.x%8+(s.kind==2?8:0))))==0)return;\n"
  " vec2 d=s.ray.xz,to=vec2(d.x>0.0?float(c.x+1)-s.at.x:s.at.x-float(c.x),\n"
  "  d.y>0.0?float(c.y+1)-s.at.z:s.at.z-float(c.y))/max(abs(d),vec2(0.00001));\n"
  " float along=min(to.x,to.y),drop=-s.ray.y*along;\n"
@@ -82,7 +83,7 @@
  " s.at+=vec3(d.x*along,-drop,d.y*along);s.far+=along;\n"
  " s.uv=vec2(dot(s.at,s.t),(s.at.y-stoneGround)*0.75/(stoneRoof-stoneGround))/stoneTile;\n"
  " float pixel=s.far/(stoneFocal*stoneView.z*stoneTile);s.gx=vec2(pixel,0);s.gy=vec2(0,pixel);\n"
- " s.far+=drop*5.0;}\n"
+ " s.far+=abs(drop)*5.0+(drop<0.0?2.4:0.0);}\n"
  "#ifdef CARVED_STONE\n"
 #include "dm1_modern_room_gl.inc"
  /* The faces with a niche or a flight of stairs: cell, side that faces the

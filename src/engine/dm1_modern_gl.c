@@ -670,7 +670,8 @@ static const char fragment_shader[]=
  "#endif\n"
  " float fixtureKind=fixture?floor((bevel-200.0)/4.0):-1.0;\n"
  " bool recess=fixtureKind==6.0;if(recess){ornamentSample=vec4(0);sourceMaterial=0.0;sourceColor=sourceWallColor;bevel=255.0;fixture=false;}\n"
- " if(fixtureKind==3.0){ornamentSample=vec4(0);sourceMaterial=1.0;sourceColor=sourceFloorColor;n=vec3(0,1,0);bevel=255.0;}\n"
+ " if(fixtureKind==3.0){bool roof=bevel>213.5;ornamentSample=vec4(0);sourceMaterial=roof?7.0:1.0;\n"
+ "  sourceColor=roof?sourceCeilingColor:sourceFloorColor;n=vec3(0,roof?-1:1,0);bevel=255.0;}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,viewHeight-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
  " if(vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)&&(stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv*=0.5;\n"
@@ -686,7 +687,7 @@ static const char fragment_shader[]=
  "  int kind=stoneMapsReady==2?-1:sourceMaterial==0.0?0:sourceMaterial==1.0?1:2;\n"
  "  place=stonePlace(vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),kind);\n"
  "  if(kind==0&&place.kind!=0){sourceMaterial=place.kind==1?1.0:7.0;sourceColor=place.kind==1?sourceFloorColor:sourceCeilingColor;}\n"
- "  if(kind==1)stonePit(place);\n"
+ "  if(kind>=1)stonePit(place);\n"
  "  vec2 frag=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y),lampAt=cameraXZ+cameraForward*stoneLamp.x+vec2(-cameraForward.y,cameraForward.x)*stoneLamp.y;\n"
  /* A niche or a flight of stairs decides for itself which pixels it covers. */
  "  if((stoneRoomCount>0||stoneRail!=0)&&kind>=0){StonePlace inner=stonePlace(frag,-1);\n"
@@ -701,7 +702,7 @@ static const char fragment_shader[]=
  "   bool slab=abs(fract(dot(vWorldPosition,abs(n)))-0.5)<0.25;\n"
  "   if(slab&&abs(n.y)<0.5&&z<place.far-0.2){roomPart=-1;place.kind=0;place.far=z;place.n=n;place.t=side;place.b=vec3(0,1,0);\n"
  "    place.at=vec3(vWorldPosition.x,mix(stoneGround,stoneRoof,height),vWorldPosition.z);place.uv=at;place.gx=gx;place.gy=gy;}\n"
- "   else if(place.kind==1)stonePit(place);\n"
+ "   else if(place.kind>=1)stonePit(place);\n"
  "   sourceMaterial=place.kind==1?1.0:place.kind==2?7.0:0.0;\n"
  "   sourceColor=place.kind==1?sourceFloorColor:place.kind==2?sourceCeilingColor:sourceWallColor;}\n"
  "  if(stoneRails(place,frag,lampAt,stoneLamp.z)){sourceMaterial=0.0;sourceColor=sourceWallColor;}\n"
@@ -734,6 +735,7 @@ static const char fragment_shader[]=
  "#endif\n"
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
+ " float fixtureStone=0.0;\n"
  " bool framed=stoneMapsReady!=0&&sourceFramePaint==1&&vSpriteLayer<0.0&&ornamentSample.a>0.5;\n"
  /* The torch replaces every other light on these pixels. */
  " bool torchOnly=stoneMapsReady!=0&&(carved||framed);\n"
@@ -767,10 +769,14 @@ static const char fragment_shader[]=
  "   vec4 skin=textureGrad(stoneMaps,vec3(p,6.0),gx,gx.yx),form=textureGrad(stoneMaps,vec3(p,7.0),gx,gx.yx);\n"
  "   vec2 lift=clamp(-1.5*vec2(fixtureRise.x,-fixtureRise.y),-0.62,0.62);\n"
  "   stoneForm=vec4(lift+(form.xy*2.0-1.0)*0.30,0.40+0.12*form.w,clamp(0.35+1.6*paint,0.35,1.0));\n"
- "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel==220.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
+ "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
  /* Plates in the floor without a color of their own are stone slabs. */
- "   if(bevel==221.0&&top-low<=0.2*top){sourceColor=sourceFloorColor;stoneForm.z=form.z;\n"
- "    ornamentSample.rgb=stoneSkin.rgb*0.95*clamp(0.35+paint,0.35,1.3);}}\n"
+ "   if(top-low<=0.2*top){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
+ /* Gray fittings on a wall are of the same stone, with some iron among
+  * them. The gray of the plain walls and floors is 0.71. */
+ "    vec3 stone=textureLod(stoneMaps,vec3(place.uv,plate?2.0:0.0),12.0).rgb*mix(1.0,skin.r/0.80,0.7);\n"
+ "    fixtureStone=plate?1.0:0.7;\n"
+ "    ornamentSample.rgb=mix(ornamentSample.rgb,stone*clamp(plate?0.62+1.18*paint+0.10*clamp(z-1.9,0.0,3.0):1.45*paint-0.03,0.12,1.45),fixtureStone);}}\n"
  "  else if(!fixture&&(bevel<144.0||top-low>0.15)){stoneForm=vec4(0,0,0.5,1);ornamentSample.rgb=pow(ornamentSample.rgb,vec3(0.8));}\n"
  "  else{if(fixture)stoneForm.y+=clamp(1.6*fixtureSlope,-0.6,0.6);ornamentSample.rgb=stoneSkin.rgb*0.80*mix(vec3(1),vec3(clamp(paint/0.45,0.2,1.3)),0.85);}}\n"
  "#endif\n"
@@ -1186,7 +1192,7 @@ static const char fragment_shader[]=
  "  shaded+=base*(cool+warm*0.05)*stoneOpen*(0.75+0.25*n.y);\n"
  "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16);\n"
  "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,place.far));\n"
- "  if(fixtureKind==5.0)shaded+=base*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
+ "  if(fixtureKind==5.0)shaded+=base*(1.0-fixtureStone)*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
  "  if(roomPart>=0)shaded+=base*roomHit.fire;\n"
  "  if(roomPart==6)shaded=mix(vec3(0.62,0.36,0.07),vec3(0.50,0.11,0.01),smoothstep(0.25,0.95,roomHit.row));\n"
  "  shaded*=roomScale;}\n"
@@ -2142,6 +2148,8 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
   for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
    if(!scene->solid[z][x]&&scene->sourceClass[z][x]==5)pits[z][x/8]+=(float)(1<<(x%8));
  }
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+  if(!scene->solid[z][x]&&scene->ceilingPit[z]>>x&1u)pits[z][x/8]+=(float)(256<<(x%8));
  stone_warp_uniform(s,scene,s->program);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stonePits"),DM1_MODERN_GRID_SIZE,&pits[0][0]);
  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneCells"),DM1_MODERN_GRID_SIZE,&cells[0][0]);
@@ -2751,6 +2759,11 @@ static void stand_on_stone(const Dm1ModernCamera *camera,float frame,Dm1ModernPr
  p->previousY=along*foot+0.5f*p->previousCreatureHeight;
 }
 
+/* Width of a square at this depth in the stone camera, in units of this one. */
+static float stone_square(const Dm1ModernCamera *camera,float depth){
+ return 290.0f*depth/(112.0f/tanf(camera->fieldOfViewRadians*0.5f)*(depth+0.9125f));
+}
+
 /* A long body seen from the side can be longer than its square. Slide it off
  * the side walls of the stone camera, and shorten it when it still does not
  * fit. Two of them then lie beside each other, one nearer than the other.
@@ -2761,16 +2774,14 @@ static void keep_off_walls(const Dm1ModernCamera *camera,const DM1ModernCreature
  const float *way=ahead[p->sourceCreatureFacing&3u],scale=p->width*body->span;
  const float ch=cosf(camera->yawRadians),sh=sinf(camera->yawRadians);
  const float side=(p->z-camera->z)*ch-(p->x-camera->x)*sh,sign=way[1]*ch-way[0]*sh;
- const float focal=112.0f/tanf(camera->fieldOfViewRadians*0.5f);
  float back=scale*body->back,front=scale*body->front,length=front-back,low,high,room;
  float depth=(p->x-camera->x)*ch+(p->z-camera->z)*sh;
  if(fabsf(sign)<0.7f||!(depth>0.05f)||!(length>0.0f))return;
- /* Cells across at this depth in the stone camera, in units of this one. */
- room=290.0f*depth/(focal*(depth+0.9125f));
+ room=stone_square(camera,depth);
  if(length>0.7f*room){
   const float lane=0.7f*(square-side/room);
   p->x+=lane*ch;p->z+=lane*sh;p->previousX+=lane*ch;p->previousZ+=lane*sh;
-  depth+=lane;room=290.0f*depth/(focal*(depth+0.9125f));
+  depth+=lane;room=stone_square(camera,depth);
  }
  low=(square-0.45f)*room-side;
  high=(square+0.45f)*room-side;
@@ -2798,8 +2809,15 @@ static int append_sculpt(const GlState *state,const Dm1ModernScene *scene,
  take_body(body->frame,&placed);
  float fit[2]={1.0f,0.0f};
  if(stone_maps_active(state,scene)&&!stone_side_view(state,scene)){
-  const float square=roundf((p->z-camera->z)*cosf(camera->yawRadians)-
-                            (p->x-camera->x)*sinf(camera->yawRadians));
+  /* In squares of the stone camera. The nearest square beside the party
+   * stands less than half a unit off the axis of this one. */
+  const float ch=cosf(camera->yawRadians),sh=sinf(camera->yawRadians);
+  const float depth=(p->x-camera->x)*ch+(p->z-camera->z)*sh;
+  const float lane=((p->z-camera->z)*ch-(p->x-camera->x)*sh)/
+                   fmaxf(0.1f,stone_square(camera,depth));
+  /* PC34 draws the squares D1L and D1R 0.64 wide of the axis. Keep a body
+   * there where the player sees it. */
+  const float square=fabsf(lane-roundf(lane))>0.3f?lane:roundf(lane);
   stand_on_stone(camera,body->frame,&placed);
   keep_off_walls(camera,body,&placed,square,fit);
  }
@@ -3205,6 +3223,10 @@ static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
  }
 }
 
+static int narrow_wall(const Dm1ModernScene *scene,int x,int z){
+ return scene->narrowWallX==x+1&&scene->narrowWallZ==z;
+}
+
 /* A radial depth map is sufficient for the full-height static wall/door cells. */
 static float radial_occluder(const Dm1ModernScene *scene,float px,float pz,
                              float dx,float dz,float radius){
@@ -3217,7 +3239,7 @@ static float radial_occluder(const Dm1ModernScene *scene,float px,float pz,
  int step;
  for(step=0;step<DM1_MODERN_GRID_SIZE*2+2;step++){
   if(x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE)return radius;
-  if(scene->solid[z][x])return distance;
+  if(scene->solid[z][x]&&!narrow_wall(scene,x,z))return distance;
   if(nextX<nextZ){distance=nextX;x+=stepX;nextX+=deltaX;}
   else{distance=nextZ;z+=stepZ;nextZ+=deltaZ;}
   if(distance>=radius)return radius;
@@ -3273,7 +3295,17 @@ static int build_vertices(const Dm1ModernScene *scene,
   float left=(float)x,right=x+1.0f,front=(float)z,back=z+1.0f;
   float bottom=-0.5f,top=0.5f;
   if(id>=DM1_MODERN_MATERIAL_CAPACITY)id=0;
-  if(scene->solid[z][x]){
+  const int narrow=axial&&scene->solid[z][x]&&narrow_wall(scene,x,z);
+  if(narrow){
+   /* DUNVIEW.C draws D1C 160 pixels wide. The models stand where the source
+    * page shows them, and the camera of this pass sees the whole square wider
+    * than that. The stone shader still paints each pixel from its own ray. */
+   const float half=0.5f*(80.0f/112.0f)*tanf(camera->fieldOfViewRadians*0.5f);
+   const float px=camera->x+fx*0.5f,pz=camera->z+fz*0.5f,rx=-fz*half,rz=fx*half;
+   if(!quad(list,V(id,px+rx,bottom,pz+rz,-fx,0,-fz),V(id,px-rx,bottom,pz-rz,-fx,0,-fz),
+      V(id,px-rx,top,pz-rz,-fx,0,-fz),V(id,px+rx,top,pz+rz,-fx,0,-fz)))return 0;
+  }
+  if(scene->solid[z][x]&&!narrow){
    /* The CPU marcher starts at the next cell boundary even when the party
     * stands in a solid source cell. Do not shade that cell's exit face. */
    if(x==(int)floorf(camera->x)&&z==(int)floorf(camera->z))continue;
@@ -3330,7 +3362,7 @@ static int build_vertices(const Dm1ModernScene *scene,
   * adjacent boundary square is a corridor. The CPU source-page compositor
   * can shade that wall even when the ray leaves the grid. Supply the same
   * boundary to the GL depth pass for source-backed views. */
- if(flat){
+ if(flat||(axial&&scene->narrowWallX)){
   /* Give the stone shader every pixel that the grid leaves empty. */
   float x=camera->x+fx*40.0f,z=camera->z+fz*40.0f,rx=-fz*80.0f,rz=fx*80.0f;
   if(!quad(list,V(0,x-rx,-60.0f,z-rz,-fx,0,-fz),V(0,x+rx,-60.0f,z+rz,-fx,0,-fz),
@@ -3927,7 +3959,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
     packed[dst+3u]=scene->sourceWallBevel?scene->sourceWallBevel[dst/4u]:255u;
     /* Owner uses only the low two bits. Floor can store joint depth
      * above them and slopes in the unused detail and bevel channels. */
-    if(floorRelief&&packed[dst]==2u){
+    if(floorRelief&&packed[dst]==2u&&
+       /* A plate in the floor keeps its material code there. */
+       !(scene->sourceFramePaint&&scene->sourceWallBevel&&scene->sourceWallOrnamentsRgba&&
+         scene->sourceWallOrnamentsRgba[dst+3u]>127u)){
      const uint8_t *relief=scene->sourceFloorRelief+(dst/4u)*3u;
      packed[dst]|=(uint8_t)(relief[2]<<2);
      packed[dst+1u]=relief[0];
