@@ -176,7 +176,7 @@ u32 nx_in_polygon(u32 p, u32 poly, s32 n);
 void nx_line_crossing(u32 a, u32 b, u32 out);
 u32 nx_tile_quarter(u32 p, u32 quad);
 u32 nx_can_lie(u32 pos, s32 margin, u32 number);
-s32 nx_line_of_sight(u32 from, u32 to, u32 angle_out, u32 number, s32 margin);
+s32 nx_line_of_sight(u32 from, u32 to, u32 angle_out, s32 margin, u32 number);
 u32 nx_quarter(s32 fx, s32 fy);
 u32 nx_reachable_spot(u32 where);
 s32 nx_screen_to_floor(s32 x, s32 y, u32 out);

@@ -611,7 +611,7 @@ void nx_effect_ahead(u32 what, u32 opens, u32 stage, u32 power)
     nx_step(pos, 0xc000, r16s(party + 16u));
     w32(door, NX_NONE);
     top = r32s(pos + 16u) + r32s(party + 32u);
-    d = nx_line_of_sight(pos, r32(VIEW + 8u), 0, door, 0xc);
+    d = nx_line_of_sight(pos, r32(VIEW + 8u), 0, 0xc, door);
     if (d != -1) {
         nx_copy(pos, r32(VIEW + 8u), 20u);
         nx_step(pos, d, r16s(party + 16u));

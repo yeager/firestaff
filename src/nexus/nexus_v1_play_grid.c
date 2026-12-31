@@ -339,7 +339,7 @@ done:
 }
 
 /* 06015178: walk from one position to another; -1 when the way is free. */
-s32 nx_line_of_sight(u32 from, u32 to, u32 angle_out, u32 number, s32 margin)
+s32 nx_line_of_sight(u32 from, u32 to, u32 angle_out, s32 margin, u32 number)
 {
     u32 t = nx_push(28), p = t + 8u;
     s32 n, d, r = -1;
@@ -351,7 +351,7 @@ s32 nx_line_of_sight(u32 from, u32 to, u32 angle_out, u32 number, s32 margin)
         for (d = 0; n; n--) {
             nx_step(p, 0x5000, r16s(t + 4u));
             d += 0x5000;
-            if (!nx_can_lie(p, sx(number), (u32)margin)) { r = d; break; }
+            if (!nx_can_lie(p, sx((u32)margin), number)) { r = d; break; }
         }
     }
     nx_pop(28);

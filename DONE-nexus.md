@@ -1103,3 +1103,11 @@ of champions through the service at 060209D0. The original reads the word at
 wait for a champion stayed shut and level 2 could not be reached on foot. An
 automatic player that walks, turns and clicks through the normal input now
 gets from the start of level 1 to level 2 without being moved.
+
+2026-12-31: Doors can be broken down. A blow that may open a door looks ahead
+through 06015178, which takes a margin in the fourth argument and the place
+for the door number in the fifth (call at 0601E67A). The port had the two
+exchanged, so no door was ever found. The door in cell 6,24 of level 4, which
+has no switch and which the player must break, now opens. This was tried by
+starting the blow's effect in front of the door, not yet by swinging a weapon
+through the menus. All other callers pass 0 for both arguments.
