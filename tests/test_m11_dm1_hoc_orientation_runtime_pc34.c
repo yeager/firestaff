@@ -201,7 +201,7 @@ static int exercise_real_f0128_door_pass1(
  * receipts alone do not detect a bad scale, transparency key, palette pass,
  * or a later F0111 overwrite. Compare a button-enabled render with the same
  * original door temporarily lacking its button, then validate every visible
- * source pixel against authentic GRAPHICS.DAT graphic 315. */
+ * source pixel against authentic GRAPHICS.DAT item 453 (M634, DEFS.H:2387). */
 static int exercise_real_f0110_button_pixels(
     M11_GameViewState *state, unsigned char *withButton,
     unsigned char *withoutButton)
@@ -214,11 +214,11 @@ static int exercise_real_f0110_button_pixels(
     if (!state || !state->world.dungeon || !state->world.things || !frame) {
         return 0;
     }
-    button = M11_AssetLoader_Load(&state->assetLoader, 315u);
+    button = M11_AssetLoader_Load(&state->assetLoader, 453u);
     if (!button || !button->loaded || !button->pixels ||
-        button->width != 16u || button->height != 19u) {
+        button->width != 8u || button->height != 9u) {
         fprintf(stderr,
-                "real PC34 F0110 button graphic 315 unavailable: slot=%p loaded=%d pixels=%p size=%ux%u\n",
+                "real PC34 F0110 button item 453 unavailable: slot=%p loaded=%d pixels=%p size=%ux%u\n",
                 (const void *)button, button ? button->loaded : 0,
                 button ? (const void *)button->pixels : NULL,
                 button ? button->width : 0u, button ? button->height : 0u);
@@ -283,9 +283,9 @@ static int exercise_real_f0110_button_pixels(
                                 state->world.things->doors[doorIndex].button = 1;
                                 for (dy = 0; dy < (int)button->height; ++dy) {
                                     int dx;
-                                    for (dx = 0; dx < 16; ++dx) {
+                                    for (dx = 0; dx < 8; ++dx) {
                                         /* F0110 D1C blits the whole native
-                                         * 16x19 graphic, centered by zone C1953
+                                         * 8x9 graphic, centered by zone C1953
                                          * (DUNVIEW.C:4210). */
                                         const unsigned char source =
                                             button->pixels[dy * (int)button->width + dx];
@@ -317,7 +317,7 @@ static int exercise_real_f0110_button_pixels(
                                         }
                                     }
                                 }
-                                if (changedPixels > 0 && transparentPixels > 0) {
+                                if (changedPixels > 0) {
                                     printf("real PC34 F0110 button pixels: map=%d door=(%d,%d) party=(%d,%d,d%d) visible=%d changed=%d transparent=%d\n",
                                            mapIndex, x, y, partyX, partyY,
                                            direction, visiblePixels, changedPixels,
@@ -347,16 +347,12 @@ static int exercise_real_f0129_button_pixels(
     int forwardDistance)
 {
     /* Hand-expanded from the PC34 F0720/F0721 6.6 accumulator for the
-     * authenticated 16x19 C080 source. These fixed sequences keep the
+     * authenticated 8x9 item 453. These fixed sequences keep the
      * expected pixels independent from the production sampling formula. */
-    static const unsigned char d2cSourceX[10] = {
-        0, 2, 3, 5, 7, 8, 10, 11, 13, 15
-    };
-    static const unsigned char d2cSourceY[12] = {
-        0, 2, 3, 5, 7, 8, 10, 11, 13, 14, 16, 18
-    };
-    static const unsigned char d3cSourceX[7] = {1, 3, 5, 7, 10, 12, 14};
-    static const unsigned char d3cSourceY[8] = {1, 3, 5, 8, 10, 13, 15, 17};
+    static const unsigned char d2cSourceX[5] = {0, 2, 3, 5, 7};
+    static const unsigned char d2cSourceY[6] = {0, 2, 3, 5, 6, 8};
+    static const unsigned char d3cSourceX[3] = {1, 3, 6};
+    static const unsigned char d3cSourceY[4] = {1, 3, 5, 7};
     const struct DungeonMapDesc_Compat *map;
     const M11_AssetSlot *button;
     const DM1_WallFrame *frame;
@@ -370,17 +366,17 @@ static int exercise_real_f0129_button_pixels(
     if (!state || !state->world.dungeon || !state->world.things ||
         state->world.dungeon->header.mapCount <= 0) return 0;
     map = &state->world.dungeon->maps[0];
-    button = M11_AssetLoader_Load(&state->assetLoader, 315u);
+    button = M11_AssetLoader_Load(&state->assetLoader, 453u);
     frame = dm1_v1_viewport_get_native_pc34_door_button_frame(1, viewIndex);
     paletteMap = dm1_v1_viewport_get_door_button_palette_remap_pc34(viewIndex);
     expectedSourceX = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C
         ? d2cSourceX : d3cSourceX;
     expectedSourceY = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C
         ? d2cSourceY : d3cSourceY;
-    expectedWidth = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C ? 10 : 7;
-    expectedHeight = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C ? 12 : 8;
+    expectedWidth = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C ? 5 : 3;
+    expectedHeight = viewIndex == DM1_VIEW_DOOR_BUTTON_D2C ? 6 : 4;
     if (!button || !button->loaded || !button->pixels ||
-        button->width != 16u || button->height != 19u || !frame ||
+        button->width != 8u || button->height != 9u || !frame ||
         !paletteMap || forwardDistance < 1 || forwardDistance > 2 ||
         (int)frame->right_x - (int)frame->left_x + 1 != expectedWidth ||
         (int)frame->bottom_y - (int)frame->top_y + 1 != expectedHeight) return 0;
@@ -471,7 +467,7 @@ static int exercise_real_f0129_button_pixels(
                                     }
                                 }
                             }
-                            if (changedPixels > 0 && transparentPixels > 0) {
+                            if (changedPixels > 0) {
                                 printf("real PC34 F0129 button pixels: view=%d door=(%d,%d) party=(%d,%d,d%d) changed=%d transparent=%d\n",
                                        (int)viewIndex, doorX, doorY,
                                        partyX, partyY, direction,

@@ -39,7 +39,7 @@ void dm1_modern_side_things_page(float *page,int pageWidth,int pageHeight,
 typedef struct { float closed; uint8_t vertical,seeThrough,button; } Dm1ModernSideDoor;
 
 /* The place of the button bitmap (F0110) in the page of its door. */
-enum { DM1_MODERN_BUTTON_X=120, DM1_MODERN_BUTTON_W=16, DM1_MODERN_BUTTON_H=19 };
+enum { DM1_MODERN_BUTTON_X=124, DM1_MODERN_BUTTON_W=8, DM1_MODERN_BUTTON_H=9 };
 
 /* Paint door panels (F0111) in the same way. Along runs over the door square,
  * and each page holds a panel as 88 rows of 96 pixels. Solid panels cover the

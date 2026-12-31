@@ -57,6 +57,24 @@ buttons (F0110) and magic footprints (F0108). CSB Modern gives doors beside the
 view [jambs, a lintel and a button](docs/csb/MODERN_CARVED_STONE.md#shader).
 The handrails around a party that stands on stairs have [real depth](docs/dm1/modern_carved_stone.md#stairs-and-alcoves-with-real-depth) in DM1 Modern.
 
+## DM1 actions, blows and doors follow the original
+
+- 2026-12-31: more differences found by running PC 3.4 beside Firestaff.
+  THROW gives the action hand back, a potion spell without an empty flask
+  keeps its runes, creatures with Defense 255 cannot be hurt in melee, a
+  walk into the edge of the map hurts, and creatures react to blows and bumps
+  at the original pace.
+- The action area shows the damage, CAN'T REACH and NEED AMMO pictures, and
+  its icons rest until the next tick (MENU.C F0385, F0390). An open action
+  menu still works after a spell.
+- Door buttons use the small PC 3.4 picture (graphic 453) and its places.
+  A party in a doorway sees the frame beside it (graphic 86), and doors to
+  the side have the original's posts, lintels and pit edges.
+- The Thieves Eye opens a hole through walls and doorways (graphic 41).
+- Modern's side views no longer go missing when a creature or an object is
+  hidden behind a wall in the main view.
+- The movement keys rest while an inventory is open (PANEL.C F0355).
+
 ## DM1 creatures and missiles treat the party as PC 3.4 does
 
 - 2026-12-30: found by running the original beside Firestaff. A creature with

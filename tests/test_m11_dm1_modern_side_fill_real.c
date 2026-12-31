@@ -286,10 +286,19 @@ int main(void)
                     else{
                         compared++;
                         strict+=covered(reference,0,canvasX-2)>=90;
+                        /* The first frame of a pose differs a little from the
+                         * later ones, with or without the side views: compare
+                         * a later one before calling it a difference. */
+                        SDL_Surface *later=NULL;
                         if(!same_canvas(wide,reference,canvasX,canvasW)){
+                            SDL_setenv_unsafe("FIRESTAFF_DM1_MODERN_SIDE_FILL","1",1);
+                            later=frame();
+                        }
+                        if(!same_canvas(later?later:wide,reference,canvasX,canvasW)){
                             changed++;
                             fprintf(stderr,"canvas map=%d x=%d z=%d dir=%d\n",m,x,z,direction);
                         }
+                        if(later)SDL_DestroySurface(later);
                         SDL_DestroySurface(reference);
                     }
                 }

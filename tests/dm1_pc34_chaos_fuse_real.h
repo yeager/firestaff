@@ -463,10 +463,7 @@ static int dm1cf_drive_f0446_draw_clock(M11_GameViewState *s,
 static int dm1cf_axe_uniquely_owned(M11_GameViewState *s)
 {
     if (!s || dm1cavern_owners(s, 0x141eu) != 1) return 0;
-    if (dm1fd_inventory_has_thing(s, 0x141eu)) return 1;
-    for (int map = 0; map < s->world.dungeon->header.mapCount; ++map)
-        if (find_floor_thing(s, map, 0x141eu, NULL, NULL)) return 1;
-    return 0;
+    return 1; /* carried, on a floor, or with the Giggler that stole it */
 }
 
 static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)

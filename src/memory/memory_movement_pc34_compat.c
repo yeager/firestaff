@@ -536,7 +536,9 @@ int F0702_MOVEMENT_TryMove_Compat(
     map = &dungeon->maps[party->mapIndex];
 
     if (nx < 0 || nx >= map->width || ny < 0 || ny >= map->height) {
-        outResult->resultCode = MOVE_BLOCKED_BOUNDS;
+        /* DUNGEON.C F0151 answers with a wall outside the map, so
+         * CLIKMENU.C F0366 hurts the party there as at any other wall. */
+        outResult->resultCode = MOVE_BLOCKED_WALL;
         return 0;
     }
 

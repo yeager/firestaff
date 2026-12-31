@@ -18136,6 +18136,7 @@ static int orch_damage_group_by_pit_fall_compat(
     for (creatureIndex = originalCount; creatureIndex >= 0; --creatureIndex) {
         int damage = 17 + F0732_COMBAT_RngRandom_Compat(&world->masterRng, 6);
         if (creatureIndex > group->count) continue;
+        if (F0190_COMBAT_CreatureIsImmuneToDamage_Compat(group->creatureType)) continue;
         if ((int)group->health[creatureIndex] <= damage) {
             int currentCount = group->count;
             int shiftIndex;
@@ -21697,6 +21698,19 @@ static int orch_f0209_insert_next_event_f0238_compat(
  * M10 bridge owns only the live projectile/champion mutation and receipt. */
 /* GROUP.C F0209 T0209044: prepare every creature's first attack event in
  * descending slot order. Publish the queue, RNG and group only together. */
+/* GROUP.C F0209:1979, BUG0_68: a reaction event is added without setting
+ * C.Ticks, so the byte holds what the stack held. 24, 174 and 216 were read
+ * in PC 3.4 I34E under DOSBox: all above any AttackTicks / 2 + 3, so the
+ * minimum at 2124 does not shorten the wait before the first blow. Zero
+ * marks the undefined byte here; a value from an original save is kept. */
+static int orch_f0209_reaction_ticks_undefined_compat(
+    const struct TimelineEvent_Compat* ev,
+    const struct DM1GroupBehaviorContext_Compat* ctx)
+{
+    return ev->aux2 >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
+        ev->aux2 <= DM1_EVENT_REACTION_PARTY_IS_ADJACENT && ctx->eventTicks == 0;
+}
+
 static int orch_f0209_begin_attack_compat(
     struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
     struct DungeonGroup_Compat* group, struct CreatureAIState_Compat* ai,
@@ -21740,7 +21754,8 @@ static int orch_f0209_begin_attack_compat(
         if (ev->aux2 < DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
             int delay = (ctx->creatureInfo.attackTicks >> 1) +
                 F0732_COMBAT_RngRandom_Compat(&rng, 4);
-            if (delay > ctx->eventTicks) delay = ctx->eventTicks;
+            if (!orch_f0209_reaction_ticks_undefined_compat(ev, ctx) &&
+                delay > ctx->eventTicks) delay = ctx->eventTicks;
             time += delay;
         }
         if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
@@ -23078,8 +23093,9 @@ static int orch_f0209_set_behavior_attack_compat(struct OrchF0209Run_Compat* run
         }
         if (ev->aux2 < DM1_EVENT_UPDATE_BEHAVIOR_GROUP) {
             int delay = (info->attackTicks >> 1) + F0732_COMBAT_RngRandom_Compat(rng, 4);
-            plan.nextEventFireAtTick += (uint32_t)(delay < run->ctx->eventTicks
-                ? delay : run->ctx->eventTicks);
+            plan.nextEventFireAtTick += (uint32_t)(
+                orch_f0209_reaction_ticks_undefined_compat(ev, run->ctx) ||
+                delay < run->ctx->eventTicks ? delay : run->ctx->eventTicks);
         }
         if (!orch_f0209_aspect_time_compat(run, i, 0, &aspectTime)) goto failed;
         orch_write_group_aspects_compat(run->ai, active);
@@ -23141,12 +23157,15 @@ static int orch_f0209_party_event_compat(struct OrchF0209Run_Compat* run)
         if (run->behavior == DM1_BEHAVIOR_ATTACK ||
             run->behavior == DM1_BEHAVIOR_FLEE) return 1;
         if (F0732_COMBAT_RngRandom_Compat(rng, 4)) {
-            visible = orch_f0209_visible_distance_compat(run, -1);
-            if (!visible) goto set_direction_group;
+            if (!orch_f0209_visible_distance_compat(run, -1))
+                goto set_direction_group;
             if (F0732_COMBAT_RngRandom_Compat(rng, 4)) return 1;
         }
     }
     if (isReaction) {
+        /* GROUP.C:2217 reads L0452, which a reaction never sets. The runs of
+         * the original on this event always found it beyond smelling range. */
+        visible = INT_MAX;
         approachAfterReaction = run->behavior == DM1_BEHAVIOR_ATTACK;
         goto move_in_random_direction;
     }
@@ -23727,7 +23746,9 @@ static int orch_handle_creature_reaction_event_compat(
         return orch_f0209_party_event_compat(&run);
     }
 
+    /* GROUP.C F0209:2006-2022: a bump never asks whether the party is seen. */
     ctx.distanceToVisibleParty =
+        ev->aux2 == DM1_EVENT_REACTION_PARTY_IS_ADJACENT ? 0 :
         F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
             world, &ctx, &activeGroup);
     /* GROUP.C:2145-2147 is the only F0201 call: hidden C37 WANDER.
@@ -24433,7 +24454,10 @@ static int orch_apply_player_input_internal(
     struct TickResult_Compat* result, int nativeMeleePc34,
     const DM1RuntimeContext_Compat* runtimeContext)
 {
-    if (result) memset(&result->closedDoorMelee, 0, sizeof(result->closedDoorMelee));
+    if (result) {
+        memset(&result->closedDoorMelee, 0, sizeof(result->closedDoorMelee));
+        result->meleeCantReach = 0;
+    }
     if (!world || !input) return 0;
     if (input->command == CMD_NONE) return 0;
 
@@ -24724,6 +24748,7 @@ static int orch_apply_player_input_internal(
                 reachBlocked =
                     orch_cmd_attack_champion_reach_blocked_f0407_compat(
                         world, (int)input->commandArg1, targetDirection);
+                if (result) result->meleeCantReach = reachBlocked;
                 disruptBlocked =
                     orch_cmd_attack_disrupt_material_blocked_f0407_compat(
                         world, actionIndex, groupIndex);
@@ -27151,7 +27176,10 @@ int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
     const DM1SourceMeleeCommandContextPc34* context,
     const DM1RuntimeContext_Compat* runtimeContext)
 {
-    if (outResult) memset(&outResult->closedDoorMelee, 0, sizeof(outResult->closedDoorMelee));
+    if (outResult) {
+        memset(&outResult->closedDoorMelee, 0, sizeof(outResult->closedDoorMelee));
+        outResult->meleeCantReach = 0;
+    }
     if (!world || !input || !outResult || !orch_native_input_boundary_ready_pc34(world)) return ORCH_FAIL;
     outResult->preTick = world->gameTick;
     outResult->postTick = world->gameTick;

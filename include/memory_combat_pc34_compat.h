@@ -458,6 +458,7 @@ int F0737_COMBAT_ApplyDamageToChampion_Compat(
     struct ChampionState_Compat* champ,
     int* outWasKilled);
 
+int F0190_COMBAT_CreatureIsImmuneToDamage_Compat(int creatureType);
 int F0738_COMBAT_ApplyDamageToGroup_Compat(
     const struct CombatResult_Compat* result,
     struct DungeonGroup_Compat* group,

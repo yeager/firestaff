@@ -97,7 +97,9 @@ int main(void)
     expect_plan("plan.d1r",  1,  1, 54, 169, 94, 55, 24, 1, 60);
     expect_plan("plan.d0c",  0,  0, 57, 27,  127, 170, 9, 1, 63);
 
-    /* Right lanes flip the full source before a clipped zone is drawn. */
+    /* Right lanes mirror only the columns the clipped zone shows: D1R shows
+     * 55 of graphic 54's 57 columns, 54 first. */
+    expect_int("source.d1r.first", dm1_v1_floor_pit_source_x_pc34(1, 55, 0), 54);
     expect_int("source.right.first", dm1_v1_floor_pit_source_x_pc34(1, 24, 0), 23);
     expect_int("source.right.clipped", dm1_v1_floor_pit_source_x_pc34(2, 24, 7), 16);
     expect_int("source.left", dm1_v1_floor_pit_source_x_pc34(-1, 24, 7), 7);

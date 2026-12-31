@@ -270,6 +270,7 @@ struct TickResult_Compat {
     int      emissionCount;
     struct TickEmission_Compat emissions[TICK_EMISSION_CAPACITY];
     DM1ClosedDoorMeleeReceipt_Compat closedDoorMelee;
+    int      meleeCantReach; /* MENU.C F0402:1041, G0513 = CM1_DAMAGE_CANT_REACH */
 };
 
 /* Transient, sequenced receipts published at DM1 runtime mutation boundaries.

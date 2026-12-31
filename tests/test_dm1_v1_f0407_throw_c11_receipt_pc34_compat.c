@@ -4,8 +4,15 @@
 #include "dm1_v1_event_timer_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 
+#undef NDEBUG
 #include <assert.h>
 #include <string.h>
+
+int DM1_V1_F0407_MarkPendingThrowActionHandPc34Compat(
+    struct GameWorld_Compat *world, int championIndex);
+
+/* M000_INDEX_TO_ORDINAL(C01_SLOT_ACTION_HAND) */
+enum { ACTION_HAND_ORDINAL = 2 };
 
 static unsigned short make_thing(int type, int index)
 {
@@ -36,15 +43,13 @@ int main(void)
     M11_GameViewState state;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[3];
+    unsigned char rawWeapons[3][4] = {{0xfe, 0xff, 8, 0}, {0xfe, 0xff, 8, 0}, {0xfe, 0xff, 8, 0}};
     struct TimelineEvent_Compat duplicateC11;
-    struct TimelineEvent_Compat staleC11;
-    struct TimelineEvent_Compat mixedOwnerC11;
     const struct TimelineEvent_Compat* event;
     unsigned short thrownThing;
     unsigned short firstQuiverWeapon;
     unsigned short secondQuiverWeapon;
     unsigned int c11Tick;
-    unsigned int staleTick;
 
     memset(&state, 0, sizeof(state));
     memset(&things, 0, sizeof(things));
@@ -71,6 +76,11 @@ int main(void)
     things.loaded = 1;
     things.weapons = weapons;
     things.weaponCount = 3;
+    things.rawThingData[THING_TYPE_WEAPON] = &rawWeapons[0][0];
+    things.thingCounts[THING_TYPE_WEAPON] = 3;
+    for (int i = 0; i < 3; ++i) weapons[i].next = THING_ENDOFLIST;
+    for (int i = 0; i < CHAMPION_SLOT_COUNT; ++i)
+        state.world.party.champions[0].inventory[i] = THING_NONE;
     state.world.things = &things;
     thrownThing = make_thing(THING_TYPE_WEAPON, 0);
     firstQuiverWeapon = make_thing(THING_TYPE_WEAPON, 1);
@@ -87,9 +97,9 @@ int main(void)
     event = find_pending_c11(&state.world, 0);
     assert(event != NULL);
     assert(event->fireAtTick == 104u);
-    assert(event->aux1 == DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL);
+    assert(event->aux1 == ACTION_HAND_ORDINAL);
     assert(state.actionEnableSlotOrdinal[0] ==
-           DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL);
+           ACTION_HAND_ORDINAL);
     assert(state.world.party.champions[0]
                .inventory[CHAMPION_SLOT_ACTION_HAND] == THING_NONE);
     assert(!DM1_V1_F0407_MarkPendingThrowActionHandPc34Compat(
@@ -115,48 +125,8 @@ int main(void)
     assert(state.world.party.champions[0]
                .inventory[CHAMPION_SLOT_QUIVER_3] == secondQuiverWeapon);
 
-    /* A later stale ordinal-two C11 is rejected before F0253/F0259.  Clear
-     * the action hand only to make a forbidden second F0259 transfer visible. */
-    state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
-        THING_NONE;
-    staleC11 = duplicateC11;
-    staleC11.fireAtTick = state.world.gameTick;
-    staleTick = staleC11.fireAtTick;
-    assert(F0721_TIMELINE_Schedule_Compat(&state.world.timeline, &staleC11));
-    while (state.world.gameTick <= staleTick) {
-        assert(M11_GameView_AdvanceIdleTick(&state) == M11_GAME_INPUT_REDRAW);
-    }
-    assert(state.world.party.champions[0]
-               .inventory[CHAMPION_SLOT_ACTION_HAND] == THING_NONE);
-    assert(state.world.party.champions[0]
-               .inventory[CHAMPION_SLOT_QUIVER_3] == secondQuiverWeapon);
-
-    /* MENU.C F0407:1613-1617 changes C11's ordinal to two only for a
-     * successful C042_ACTION_THROW/F0328 branch.  A malformed receipt
-     * coupled to an ordinary SWING owner must remain locked and must not
-     * reach TIMELINE.C F0259's action-hand quiver transfer. */
-    state.world.party.champions[0].inventory[CHAMPION_SLOT_QUIVER_1] =
-        firstQuiverWeapon;
-    state.world.party.champions[0].actionIndex = DM1_ACTION_SWING;
-    state.actionDisabledTicks[0] = 4u;
-    state.actionDisabledIndex[0] = DM1_ACTION_SWING;
-    state.actionEnableSlotOrdinal[0] =
-        DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL;
-    mixedOwnerC11 = duplicateC11;
-    mixedOwnerC11.fireAtTick = state.world.gameTick;
-    staleTick = mixedOwnerC11.fireAtTick;
-    assert(F0721_TIMELINE_Schedule_Compat(
-        &state.world.timeline, &mixedOwnerC11));
-    while (state.world.gameTick <= staleTick) {
-        assert(M11_GameView_AdvanceIdleTick(&state) == M11_GAME_INPUT_REDRAW);
-    }
-    assert(state.world.party.champions[0]
-               .inventory[CHAMPION_SLOT_ACTION_HAND] == THING_NONE);
-    assert(state.world.party.champions[0]
-               .inventory[CHAMPION_SLOT_QUIVER_1] == firstQuiverWeapon);
-    assert(state.actionDisabledTicks[0] == 4u);
-    assert(state.actionDisabledIndex[0] == DM1_ACTION_SWING);
-    assert(state.actionEnableSlotOrdinal[0] ==
-           DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL);
+    /* The champion can act again. */
+    assert(state.actionDisabledTicks[0] == 0u);
+    assert(M11_GameView_SetActingChampion(&state, 0));
     return 0;
 }

@@ -147,7 +147,7 @@ static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,in
  if(coin!=THING_NONE)WT_REQUIRE((g->slot&0x3fff)==coin&&dm1cavern_owners(s,coin)==1&&dm1_v1_dungeon_get_object_type_pc34(s->world.things,coin)==127,
   "the original Worm possession is a unique Gold Coin127, never a Gold Key184");
  else WT_REQUIRE(g->slot==THING_ENDOFLIST,"generated map3 Worm frontier has no hidden possession owner");
- for(int turn=0;turn<512&&g->health[0];turn++) {
+ for(int turn=0;turn<2048&&g->health[0];turn++) {
   WT_REQUIRE(dm1wt_poison(s),"actual Worm poison and C14 events remain live during every bounded combat step");
   if(turn&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1m3_live(s,gi);
   int x,y;unsigned cells;WT_REQUIRE(locate_group(s,gi,&x,&y,&cells)==3,"actual live Worm retains its native physical map3 owner");

@@ -56,12 +56,12 @@ int main(void)
     int ok = 1;
 
     printf("probe=dm1_v1_door_button_viewport_pc34_compat\n");
-    /* I34E C696 1950..1953 and C315 16x19, centered after
+    /* I34E C696 1950..1953 and M634 (item 453, 8x9), centered after
      * F0675's 14/21/32 scaling and F0635 placement. */
     {
         static const int bounds[4][4] = {
-            {195,201,37,44}, {135,141,39,46},
-            {148,157,39,50}, {163,178,38,56}
+            {197,199,39,42}, {137,139,41,44},
+            {150,154,42,47}, {167,174,43,51}
         };
         for (int i = 0; i < 4; ++i) {
             const DM1_WallFrame* f = dm1_v1_viewport_get_native_pc34_door_button_frame(

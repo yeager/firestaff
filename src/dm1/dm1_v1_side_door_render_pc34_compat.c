@@ -20,19 +20,17 @@ static const DM1_SideDoorRenderPlanPc34 s_sideDoorPlans[] = {
     {3, -2, 2, {DM1_GFX_DOOR_SET0_D3_PC34, 35, 0, 0,   28, 9,  38}, {0}, {0}, 0},
     {3,  2, 2, {DM1_GFX_DOOR_SET0_D3_PC34, 0,  0, 210, 28, 14, 38}, {0}, {0}, 0},
     {3, -1, 2, {DM1_GFX_DOOR_SET0_D3_PC34, 1,  0, 30,  29, 43, 38},
-               {DM1_GFX_DOOR_FRAME_D3W_PC34, 0, 0, 16, 27, 16, 43},
-               {DM1_GFX_DOOR_FRAME_D3W_PC34, 0, 0, 73, 27, 16, 43}, 2},
+               {DM1_GFX_DOOR_FRAME_D3W_PC34, 0, 0, 16, 27, 16, 43}, {0}, 1},
     {3,  1, 2, {DM1_GFX_DOOR_SET0_D3_PC34, 0,  0, 151, 29, 43, 38},
-               {DM1_GFX_DOOR_FRAME_D3W_PC34, 0, 0, 147, 27, 16, 43},
-               {DM1_GFX_DOOR_FRAME_D3W_PC34, 0, 0, 192, 26, 16, 43}, 2},
+               {DM1_GFX_DOOR_FRAME_D3W_PC34, 0, 0, 192, 26, 16, 43}, {0}, 1},
     {2, -1, 1, {DM1_GFX_DOOR_SET0_D2_PC34, 4, 0, 0,   24, 60, 59},
-               {DM1_GFX_DOOR_FRAME_TOP_D2_PC34, 0, 0, 6, 22, 70, 3}, {0}, 1},
+               {DM1_GFX_DOOR_FRAME_TOP_D2_PC34, 16, 0, 6, 22, 54, 3}, {0}, 1},
     {2,  1, 1, {DM1_GFX_DOOR_SET0_D2_PC34, 0, 0, 164, 23, 60, 59},
-               {DM1_GFX_DOOR_FRAME_TOP_D2_PC34, 0, 0, 160, 22, 64, 3}, {0}, 1},
+               {DM1_GFX_DOOR_FRAME_TOP_D2_PC34, 10, 0, 164, 22, 60, 3}, {0}, 1},
     {1, -1, 0, {DM1_GFX_DOOR_SET0_D1_PC34, 64, 0, 0,   18, 32, 86},
-               {DM1_GFX_DOOR_FRAME_TOP_D1_PC34, 0, 0, 0, 14, 102, 4}, {0}, 1},
+               {DM1_GFX_DOOR_FRAME_TOP_D1_PC34, 16, 0, 0, 14, 32, 4}, {0}, 1},
     {1,  1, 0, {DM1_GFX_DOOR_SET0_D1_PC34, 0,  0, 192, 18, 32, 86},
-               {DM1_GFX_DOOR_FRAME_TOP_D1_PC34, 0, 0, 122, 14, 102, 4}, {0}, 1}
+               {DM1_GFX_DOOR_FRAME_TOP_D1_PC34, 16, 0, 192, 14, 32, 4}, {0}, 1}
 };
 
 int dm1_v1_side_door_render_plan_count_pc34(void)

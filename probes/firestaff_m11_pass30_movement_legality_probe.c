@@ -187,8 +187,8 @@ int main(void) {
     /* Out of bounds: (0,0) north. */
     rc = step_forward(&dungeon, 0, 0, 0, &mr);
     record("P30_F0702_BOUNDS",
-           rc == MOVE_BLOCKED_BOUNDS,
-           "stepping out of map bounds returns MOVE_BLOCKED_BOUNDS");
+           rc == MOVE_BLOCKED_WALL,
+           "outside the map is a wall (DUNGEON.C F0151), so F0366 hurts the party there");
 
     /* Turn-only still works. */
     memset(&party, 0, sizeof(party));

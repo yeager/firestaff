@@ -24,9 +24,10 @@ game steps. The CPU renderer still uses the shared meshes.
 
 ## Progressive presenter test on original media
 
-`test_m11_dm1_modern_progressive_real` stops at the Oitu pairs on map 11,
-party on (21,12) facing east. It stopped in the same loop before the creatures
-beside the corridor were moved. The checks after it do not run. These still
+`test_m11_dm1_modern_progressive_real` stops at the recorded creature walks
+beside the view (`lateral_creature_check`). They expect creatures on given
+squares at given ticks, recorded before creatures followed the party's scent,
+and need a new recording. The checks after them do not run. These still
 expect creatures in the old places, one member per slot in stored order, or
 models in views that now keep the original sprites:
 
@@ -38,9 +39,6 @@ models in views that now keep the original sprites:
 Its GPU run (`m11_dm1_modern_progressive_gpu_real`) stops earlier in software
 OpenGL: the G561 key differs from the CPU picture by 1.05 of 255 (limit 1),
 and after that the outline of a side creature differs too much.
-
-`test_m11_dm1_modern_side_fill_real` finds two poses whose middle picture
-depends on the side fill: map 5 (13,13) west and map 8 (23,27) north.
 
 ## From New Game to the ending
 
@@ -65,6 +63,8 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    checked with an artificial save.
 6. Give the Amiga, Atari ST and FM Towns editions the PC 3.4 cell order for
    creature groups, and Modern mode flight models in the left squares.
+7. Show the Thieves Eye's hole through walls in Modern mode, and compare the
+   darker light levels with the original.
 
 ## Source audit follow-up (2026-12-30)
 

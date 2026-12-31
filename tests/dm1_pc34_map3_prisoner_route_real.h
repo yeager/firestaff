@@ -367,7 +367,7 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
  if(!dm1p_walk(s,fb,0,3,2)||!dm1prisoner_axe_door(s,fb,58,0,4,0,3,2))return 0;
  if(!dm1prisoner_begin_ledger(s)){fprintf(stderr,"PRISONER failure: resident ledger start GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
  if(!dm1prisoner_east_corridor(s,fb)){fprintf(stderr,"PRISONER failure: east corridor GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
- if(!dm1p_walk(s,fb,6,7,2)||!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
+ if(!dm1p_walk(s,fb,6,7,2)||!dm1prisoner_ledger_after_walk_fight(s)||!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s)){fprintf(stderr,"PRISONER failure: walk to the map4 stairs GT%u\n",s->world.gameTick);return 0;}
  struct MovementResult_Compat edge;struct PartyState_Compat projected=s->world.party;
  struct StairsTransitionResult_Compat stairs;
  if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,MOVE_FORWARD,&edge)||edge.newMapIndex!=3||edge.newMapX!=6||edge.newMapY!=8)return 0;

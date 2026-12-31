@@ -9,6 +9,7 @@
 typedef struct {
     int map, x, y, direction;
     unsigned thing, draws;
+    unsigned covered; /* Drawn before draws; a nearer wall is painted over them. */
     int rect[2][4];
 } SideCreatureCase;
 
@@ -16,12 +17,13 @@ int main(void)
 {
     static const SideCreatureCase cases[] = {
         /* A Ghost at D2R and a rat at D1R stand at the right edge. */
-        {7, 8, 12, 0, 0x1075u, 1u, {{184, 65, 40, 54}}},
-        {8, 1, 13, 1, 0x1047u, 1u, {{197, 81, 27, 64}}},
+        {7, 8, 12, 0, 0x1075u, 1u, 0u, {{184, 65, 40, 54}}},
+        {8, 1, 13, 1, 0x1047u, 1u, 0u, {{197, 81, 27, 64}}},
         /* Two Mummies at D2R keep their own cells. */
-        {1, 3, 20, 3, 0x1009u, 2u, {{156, 63, 42, 54}, {168, 70, 42, 54}}},
-        /* The D1L wall hides the Oitu at D2L. Only the one at D1C counts. */
-        {11, 22, 11, 2, 0x10adu, 1u, {{56, 75, 112, 77}}},
+        {1, 3, 20, 3, 0x1009u, 2u, 0u, {{156, 63, 42, 54}, {168, 70, 42, 54}}},
+        /* F0128 paints the Oitu at D2L first and the D1L wall over it. The
+         * one at D1C stays in sight. */
+        {11, 22, 11, 2, 0x10adu, 1u, 1u, {{56, 76, 112, 77}}},
     };
     static M11_GameViewState view;
     static uint8_t frame[320 * 200], rgba[224 * 136 * 4];
@@ -44,9 +46,10 @@ int main(void)
         view.world.party.mapY = test->y;
         view.world.party.direction = test->direction;
         M11_GameView_Draw(&view, frame, 320, 200);
-        if (M11_GameView_GetDm1CreatureDrawCount() != test->draws) {
+        if (M11_GameView_GetDm1CreatureDrawCount() != test->covered + test->draws) {
             printf("FAIL: case %zu has %u draws, expected %u\n", i,
-                   M11_GameView_GetDm1CreatureDrawCount(), test->draws);
+                   M11_GameView_GetDm1CreatureDrawCount(),
+                   test->covered + test->draws);
             ++failed;
             continue;
         }
@@ -55,7 +58,7 @@ int main(void)
             const int *rect = test->rect[draw];
             unsigned width = 0, height = 0;
             if (!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
-                    &view, draw, &receipt, rgba, sizeof(rgba), &width, &height) ||
+                    &view, test->covered + draw, &receipt, rgba, sizeof(rgba), &width, &height) ||
                 receipt.groupThing != test->thing ||
                 receipt.destinationX != rect[0] || receipt.destinationY != rect[1] ||
                 receipt.destinationW != rect[2] || receipt.destinationH != rect[3]) {

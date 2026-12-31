@@ -106,6 +106,57 @@ static int action_menu_material_fixtures(M11_GameViewState *s)
     }
     return ok;
 }
+/* ACTIDRAW.C F0385: the result is centred on 277,100 in the action area,
+ * M653 in cyan on black. C014 covers the area; F0661 shrinks it to 64x37 or
+ * 42x37. The dungeon view shows nothing. */
+static int result_text(const M11_GameViewState *s,const char *text)
+{
+    const int n=(int)strlen(text),left=277-3*n;
+    for(int i=0;i<n;++i)for(int y=0;y<5;++y)for(int x=0;x<5;++x) {
+        int on=M11_Font_GetPixel(&s->originalFont,(unsigned char)text[i]*8+3+x,y)!=0;
+        if(frame[(97+y)*320+left+i*6+x]!=(on?DM1_V1_ACTION_AREA_CYAN_PC34:0))return 0;
+    }
+    return 1;
+}
+static int action_result_pictures(M11_GameViewState *s)
+{
+    static const struct {int result;const char *text;int x,y,w,h;} cases[]={
+        {55,"55",233,77,87,45},{30,"30",245,81,64,37},{7,"7",256,81,42,37},
+        {-1,"CAN'T REACH",0,0,0,0},{-2,"NEED AMMO",0,0,0,0}};
+    static unsigned char idle[320*200];
+    const char *dump=getenv("FIRESTAFF_TEST_DUMP_DIR");
+    int ok=1;
+    M11_GameView_Draw(s,frame,320,200);memcpy(idle,frame,sizeof(idle));
+    for(unsigned c=0;c<sizeof(cases)/sizeof(cases[0]);++c) {
+        int outside=0,view=0,ink=0;
+        s->dm1ActionResultG0513=cases[c].result;
+        s->dm1ActionIconsTick=s->world.gameTick+1u;
+        M11_GameView_Draw(s,frame,320,200);
+        for(int y=0;y<200;++y)for(int x=0;x<320;++x) {
+            unsigned char p=frame[y*320+x];
+            int area=x>=224&&y>=77&&y<122;
+            int inside=x>=cases[c].x&&x<cases[c].x+cases[c].w&&
+                y>=cases[c].y&&y<cases[c].y+cases[c].h;
+            if(!area)view+=p!=idle[y*320+x];
+            else if(inside)ink+=p!=0;
+            else if(cases[c].w)outside+=x>=233&&p!=0;
+        }
+        if(dump) {
+            char path[512];FILE *f;
+            snprintf(path,sizeof(path),"%s/f0385_%u.pgm",dump,c);
+            if((f=fopen(path,"wb"))!=NULL) {
+                fprintf(f,"P5\n320 200\n15\n");
+                (void)!fwrite(frame,1,sizeof(frame),f);fclose(f);
+            }
+        }
+        fprintf(stderr,"F0385 %d text=%d ink=%d outside=%d elsewhere=%d\n",cases[c].result,
+            result_text(s,cases[c].text),ink,outside,view);
+        if(!result_text(s,cases[c].text)||outside||view||(cases[c].w&&ink<200))ok=0;
+    }
+    s->dm1ActionResultG0513=0;s->dm1ActionIconsTick=0;
+    M11_GameView_Draw(s,frame,320,200);
+    return ok&&memcmp(frame,idle,sizeof(idle))==0;
+}
 static int run_iaido(const char *archive)
 {
     M11_GameViewState s;M11_GameView_Init(&s);int result=1,x,y,w,h;
@@ -172,6 +223,8 @@ static int run_iaido(const char *archive)
     REQUIRE(M11_GameView_GetV1ActionMenuRowZone(1,&x,&y,&w,&h)&&click(&s,x+w/2,y+h/2)&&
         s.actingChampionOrdinal==0&&s.actionDisabledTicks[0]>0,
         "eligible compact menu row1 still dispatches genuine PARRY through normal pointer");
+    REQUIRE(action_result_pictures(&s),
+        "damage, CAN'T REACH and NEED AMMO are drawn in the action area only");
     puts("PASS original IAIDO Katana action skill gate, real menu pixels and pointer dispatch");result=0;
 done:M11_GameView_Shutdown(&s);return result;
 }

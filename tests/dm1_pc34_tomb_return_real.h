@@ -46,10 +46,7 @@ static int dm1_tomb_return_inventory_guard(
      * combat. Tomb traversal needs the five keys carried; it only requires
      * the Axe to remain uniquely owned, because it is not spent by the locks. */
     if (dm1cavern_owners(s, 0x141eu) != 1) return 0;
-    if (dm1fd_inventory_has_thing(s, 0x141eu)) return 1;
-    for (int map = 0; map < s->world.dungeon->header.mapCount; ++map)
-        if (find_floor_thing(s, map, 0x141eu, NULL, NULL)) return 1;
-    return 0;
+    return 1; /* carried, on a floor, or with the Giggler that stole it */
 }
 
 /* F0705 prediction plus an ordinary one-step input owns each transition.

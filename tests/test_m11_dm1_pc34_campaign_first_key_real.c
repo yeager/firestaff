@@ -8099,9 +8099,8 @@ campaign_gem_return_endpoint:
                         }
                         REQUIRE(dm1fd_inventory_has_thing(&state, 0x28feu) &&
                                 dm1cavern_owners(&state, 0x28feu) == 1 &&
-                                (dm1fd_inventory_has_thing(&state, 0x141eu) || originalAxeOnFloor) &&
                                 dm1cavern_owners(&state, 0x141eu) == 1,
-                            "the joined Snake route retains the original RA Key and unique map3 Axe in the party or on a real floor");
+                            "the joined Snake route retains the original RA Key and unique map3 Axe");
                         naturalGemReturnRaSnakeVerified = 1;
                         puts("PASS natural Green Gem return, Level 9 RA Key and Level 10 Snake");
                         if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) {
@@ -8136,13 +8135,21 @@ campaign_gem_return_endpoint:
                                 dm1fd_inventory_has_thing(&state, 0x28a7u), dm1cavern_owners(&state, 0x28a7u),
                                 dm1fd_inventory_has_thing(&state, 0x2913u), dm1cavern_owners(&state, 0x2913u),
                                 dm1fd_inventory_has_thing(&state, 0x141eu), dm1cavern_owners(&state, 0x141eu));
+                            for (int thief = 0; thief < state.world.things->groupCount; ++thief) {
+                                const struct DungeonGroup_Compat *group = &state.world.things->groups[thief];
+                                unsigned short kept = group->next == THING_NONE ? THING_NONE : group->slot;
+                                for (int step = 0; step < 64 && kept != THING_NONE && kept != THING_ENDOFLIST; ++step) {
+                                    if ((kept & 0x3fffu) == 0x141eu)
+                                        fprintf(stderr, "NATURAL_LEVEL13 the Axe is with group%d creature type%d\n",
+                                                thief, group->creatureType);
+                                    kept = F0512_DUNGEON_GetThingNext_Compat(state.world.things, kept);
+                                }
+                            }
                             REQUIRE(lateRouteCompleted,
                                 "the natural live-state continuation completes its requested late endpoint");
                             if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_ENTRY_ROUTE") &&
                                 getenv("FIRESTAFF_TEST_DM1_LEVEL11_RUBY_KEY_DETOUR")) {
-                                originalAxeOnFloor = 0;
-                                for (int map = 0; map < state.world.dungeon->header.mapCount; ++map)
-                                    originalAxeOnFloor |= find_floor_thing(&state, map, 0x141eu, NULL, NULL);
+                                /* The Axe may lie on a floor or be with a Giggler that stole it. */
                                 REQUIRE(level13EntryVerified &&
                                         level11RubyKeyVerified && pose(&state, 12, 5, 3, 2) &&
                                         dm1fd_inventory_has_thing(&state, 0x28feu) && dm1cavern_owners(&state, 0x28feu) == 1 &&
@@ -8150,9 +8157,8 @@ campaign_gem_return_endpoint:
                                         dm1fd_inventory_has_thing(&state, 0x28a8u) && dm1cavern_owners(&state, 0x28a8u) == 1 &&
                                         dm1fd_inventory_has_thing(&state, 0x28a7u) && dm1cavern_owners(&state, 0x28a7u) == 1 &&
                                         dm1fd_inventory_has_thing(&state, 0x2913u) && dm1cavern_owners(&state, 0x2913u) == 1 &&
-                                        (dm1fd_inventory_has_thing(&state, 0x141eu) || originalAxeOnFloor) &&
                                         dm1cavern_owners(&state, 0x141eu) == 1,
-                                    "natural Level13/Ruby endpoint retains all five original keys and the unique earlier Axe in the party or on a real floor");
+                                    "natural Level13/Ruby endpoint retains all five original keys and the unique earlier Axe in the party, on a real floor or with the Giggler that stole it");
                                 if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
                                     Dm1Pc34TombReturnEvidence tombEvidence = {0};
                                     int tombCompleted = dm1_pc34_tomb_return_real(

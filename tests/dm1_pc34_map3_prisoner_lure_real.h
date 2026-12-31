@@ -66,6 +66,27 @@ static int dm1prisoner_begin_ledger(M11_GameViewState *s)
  }
  dm1prisoner_ledger_active=1;return dm1prisoner_resident_lifetimes(s);
 }
+/* dm1p_walk() may meet one of these Worms and fight it outside the ledger;
+ * dm1wt_worm() has then already checked every hit and death against native
+ * receipts. Take the result over, but only as an ordinary loss: nobody joins
+ * a group, nobody gains health and possessions stay with a living group. */
+static int dm1prisoner_ledger_after_walk_fight(M11_GameViewState *s)
+{
+ if(!dm1prisoner_ledger_active)return 0;
+ for(int n=0;n<4;n++){
+  int gi=dm1prisoner_residents[n],now=dm1wt_dead(s,gi)?0:s->world.things->groups[gi].count+1;
+  const struct DungeonGroup_Compat *g=s->world.things->groups+gi;
+  if(now>dm1prisoner_ledger[n].count)return 0;
+  unsigned before=0,after=0;
+  for(int h=0;h<dm1prisoner_ledger[n].count;h++)before+=dm1prisoner_ledger[n].hp[h];
+  for(int h=0;h<now;h++)after+=g->health[h];
+  if(after>before)return 0;
+  dm1prisoner_ledger[n].deaths+=dm1prisoner_ledger[n].count-now;
+  dm1prisoner_ledger[n].count=now;
+  if(now)memcpy(dm1prisoner_ledger[n].hp,g->health,sizeof(g->health));
+ }
+ return dm1prisoner_resident_lifetimes(s);
+}
 static int dm1prisoner_tail_events(M11_GameViewState *s,uint64_t cursor);
 static void dm1prisoner_vi_initial_diagnostic(M11_GameViewState *s,const char *where)
 {

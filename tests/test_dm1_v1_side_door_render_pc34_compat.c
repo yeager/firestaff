@@ -151,7 +151,7 @@ int main(void)
     check_zones();
     expect_int("plan.count", dm1_v1_side_door_render_plan_count_pc34(), 8);
     expect_plan("plan.d3l2", 0, 3, -2, 2, 246, 35, 0, 28, 9, 38, 0);
-    expect_plan("plan.d3l", 2, 3, -1, 2, 246, 1, 30, 29, 43, 38, 2);
+    expect_plan("plan.d3l", 2, 3, -1, 2, 246, 1, 30, 29, 43, 38, 1);
     expect_plan("plan.d2r", 5, 2, 1, 1, 247, 0, 164, 23, 60, 59, 1);
     expect_plan("plan.d1r", 7, 1, 1, 0, 248, 0, 192, 18, 32, 86, 1);
 

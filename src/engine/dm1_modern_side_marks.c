@@ -203,12 +203,13 @@ void dm1_modern_side_marks_draw(uint8_t *rgba,int scale,int first,int last,
     }
 }
 
-/* One column of a button on the right jamb. In the D1 view it reaches from
- * 0.23 to 0.45 of the height of the panel (DUNVIEW.C G0208, C315). */
+/* One column of a button on the right jamb. In the D1 view the 8x9 button
+ * reaches from 0.29 to 0.40 of the height of the panel (DUNVIEW.C F0110,
+ * GRAPHICS.DAT item 696 zone 1953) and fills half the width of the jamb. */
 static void button_column(uint8_t *rgba,int scale,int x,float jamb,float high,float lines,
     const uint8_t *page,const float (*color)[3],const float *bright,uint16_t *linear,float gain)
 {
-    static const float edge=0.06f,top=0.23f,tall=0.19f;
+    static const float edge=0.28f,top=0.29f,tall=0.105f;
     const float px=(jamb-edge)/(1.0f-2.0f*edge)*DM1_MODERN_BUTTON_W;
     int from=(int)floorf((high+(top-0.02f)*lines)*scale);
     int to=(int)ceilf((high+(top+tall+0.05f)*lines)*scale);

@@ -1444,6 +1444,13 @@ int F0737_COMBAT_ApplyDamageToChampion_Compat(
     return 1;
 }
 
+/* GROUP.C F0190:828-830: Defense C255_IMMUNE_TO_DAMAGE leaves F0190 before the
+ * health changes. In G0243 that is Lord Chaos, Lord Order and the Grey Lord. */
+int F0190_COMBAT_CreatureIsImmuneToDamage_Compat(int creatureType)
+{
+    return creatureType == 23 || creatureType == 25 || creatureType == 26;
+}
+
 int F0738_COMBAT_ApplyDamageToGroup_Compat(
     const struct CombatResult_Compat* result,
     struct DungeonGroup_Compat* group,
@@ -1454,6 +1461,12 @@ int F0738_COMBAT_ApplyDamageToGroup_Compat(
     int damage;
     if (result == 0 || group == 0 || outOutcome == 0) return 0;
     if (creatureIndex < 0 || creatureIndex > 3) return 0;
+
+    /* The caller still shows and rewards the damage, as F0231 does. */
+    if (F0190_COMBAT_CreatureIsImmuneToDamage_Compat(group->creatureType)) {
+        *outOutcome = COMBAT_OUTCOME_KILLED_NO_CREATURES;
+        return 1;
+    }
 
     slotHp = (int)group->health[creatureIndex];
     damage = result->damageApplied;

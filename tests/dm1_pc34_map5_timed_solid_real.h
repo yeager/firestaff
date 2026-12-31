@@ -12,6 +12,26 @@ static int dm1ts_move_ticks(const M11_GameViewState *s,int hero)
  int icon=feet==THING_NONE?0:M11_GameView_GetObjectIconIndexForThing(s,feet);
  return F0841_LIFECYCLE_ComputeMoveTicks_Compat(c->load,c->maxLoad,c->wounds,icon);
 }
+/* An earlier fight can leave a champion with a wounded foot, which costs an
+ * extra tick per step at any load. Cure it the way a player must: WUUF brews
+ * Lo Vi in the carried flask, the wounded champion drinks, and when WUUF is
+ * out of mana the party waits. Each dose heals a wound only by chance. */
+static int dm1ts_heal_feet(M11_GameViewState *s,unsigned char *fb)
+{
+ for(int dose=0;dose<64;dose++){
+  int hurt=-1;
+  for(int h=0;h<3&&hurt<0;h++)if(s->world.party.champions[h].wounds&0x20)hurt=h;
+  if(hurt<0)return 1;
+  if(s->world.things->potions[21].type!=14){
+   for(int wait=0;wait<4096&&s->world.party.champions[2].mana.current<4;wait++)
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
+   if(!dm1prisoner_prepare_potion(s,fb,1))return 0;
+  }
+  if(!dm1cavern_drink_ready_vi(s,fb,hurt)||!dm1wt_poison(s))return 0;
+  fprintf(stderr,"Timed Solid foot wound hero%d dose%d wounds%u GT%u\n",hurt,dose+1,s->world.party.champions[hurt].wounds,s->world.gameTick);
+ }
+ return 0;
+}
 static int dm1ts_prepare_load(M11_GameViewState *s,unsigned char *fb)
 {
  int rationSlot=-1;unsigned short ration=THING_NONE;
@@ -27,6 +47,7 @@ static int dm1ts_prepare_load(M11_GameViewState *s,unsigned char *fb)
    dm1heal_click_slot(s,fb,rationSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==ration&&
    dm1west_eat_cursor(s,fb,ration,2),"the actual carried ration feeds WUUF through the native mouth");
 
+ TS_REQUIRE(dm1ts_heal_feet(s,fb),"ordinary Vi doses heal every foot wound that slows the party");
  for(int transfer=0;transfer<CHAMPION_SLOT_COUNT&&dm1ts_move_ticks(s,1)>2;transfer++){
   int bestSlot=-1,bestOwner=-1,bestDestination=-1,bestWeight=-1;
   for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){

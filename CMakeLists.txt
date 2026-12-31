@@ -16702,6 +16702,15 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;viewport;skip-safe")
 
+    add_executable(test_m11_dm1_pc34_doorway_eye_real
+        tests/test_m11_dm1_pc34_doorway_eye_real.c)
+    target_link_libraries(test_m11_dm1_pc34_doorway_eye_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_doorway_eye_real COMMAND test_m11_dm1_pc34_doorway_eye_real)
+    set_tests_properties(m11_dm1_pc34_doorway_eye_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 60
+        ENVIRONMENT "FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;dos;pc34;real-media;viewport;skip-safe")
+
     add_executable(test_memory_world_snapshot_pc34_compat
         tests/test_memory_world_snapshot_pc34_compat.c)
     target_link_libraries(test_memory_world_snapshot_pc34_compat PRIVATE firestaff_m10)
@@ -44768,6 +44777,34 @@ if(NOT TARGET test_dm1_v1_f0407_swing_c11_receipt_pc34_compat)
     add_test(
         NAME dm1_v1_f0407_swing_c11_receipt_pc34_compat
         COMMAND test_dm1_v1_f0407_swing_c11_receipt_pc34_compat
+    )
+endif()
+
+if(NOT TARGET test_dm1_v1_f0407_throw_c11_receipt_pc34_compat)
+    add_executable(test_dm1_v1_f0407_throw_c11_receipt_pc34_compat
+        tests/test_dm1_v1_f0407_throw_c11_receipt_pc34_compat.c
+    )
+    target_link_libraries(test_dm1_v1_f0407_throw_c11_receipt_pc34_compat PRIVATE firestaff_m11)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_f0407_throw_c11_receipt_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(
+        NAME dm1_v1_f0407_throw_c11_receipt_pc34_compat
+        COMMAND test_dm1_v1_f0407_throw_c11_receipt_pc34_compat
+    )
+endif()
+
+if(NOT TARGET test_dm1_v1_action_area_f0390_pc34_compat)
+    add_executable(test_dm1_v1_action_area_f0390_pc34_compat
+        tests/test_dm1_v1_action_area_f0390_pc34_compat.c
+    )
+    target_link_libraries(test_dm1_v1_action_area_f0390_pc34_compat PRIVATE firestaff_m11)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_action_area_f0390_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(
+        NAME dm1_v1_action_area_f0390_pc34_compat
+        COMMAND test_dm1_v1_action_area_f0390_pc34_compat
     )
 endif()
 

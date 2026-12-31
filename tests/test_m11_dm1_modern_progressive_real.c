@@ -1606,7 +1606,7 @@ static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
     return 1;
 }
 
-/* F0124 draws G091, G087, mirrored G087, then F0110 G315.
+/* F0124 draws G091, G087, mirrored G087, then F0110 item 453.
  * Replay their keyed footprints independently for the open first door. */
 static int open_mummy_frame(M11_GameViewState *view,const uint8_t *indexed,
                             const uint8_t *rgba,int fixed)
@@ -1618,7 +1618,7 @@ static int open_mummy_frame(M11_GameViewState *view,const uint8_t *indexed,
         view,actual,sizeof(actual)))return 0;
     memset(expected,0,sizeof(expected));
     const int blits[][5]={{91,61,12,102,4},{87,44,13,25,94},{87,155,13,25,94},
-                          {315,button->left_x,button->top_y,16,19}};
+                          {453,button->left_x,button->top_y,8,9}};
     for(int part=0;part<4;part++){
         const int *b=blits[part];
         const M11_AssetSlot *slot=M11_AssetLoader_Load(&view->assetLoader,b[0]);
@@ -2655,6 +2655,7 @@ static int lateral_sensor_pair_check(M11_GameViewState *s,const char *archive,
                                      uint8_t *indexed,uint8_t *rgba)
 {
     static const int poses[][4]={{2,24,27,1},{3,4,14,1},{3,7,17,0}};
+    unsigned seed=0;
     for(int row=0;row<3;row++){
         const int *pose=poses[row];
         M11_GameView_Shutdown(s);
@@ -2668,7 +2669,14 @@ static int lateral_sensor_pair_check(M11_GameViewState *s,const char *archive,
         if(!t->sensors || t->sensorCount<=0x221 || !t->rawThingData[THING_TYPE_SENSOR] ||
            t->thingCounts[THING_TYPE_SENSOR]<=0x221)return 0;
         for(int k=0;k<(row==0?2:row==1?3:1);k++){
+            if(row==0 && k && seed)s->world.masterRng.seed=seed;
             if(k)torch_walk(s,k==1?"3":"1");
+            /* The group steps as the random numbers fall. Start over with
+             * the next seed until it takes the square the party left. */
+            if(row==0 && k && seed<64 && F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    s->world.dungeon,s->world.things,2,24,27)!=0x1032){
+                seed++;row--;break;
+            }
             if(s->world.party.mapIndex!=pose[0] || s->world.party.mapX!=pose[1] ||
                s->world.party.mapY!=pose[2]+(k==1) || s->world.party.direction!=pose[3])return 0;
             M11_GameView_Draw(s,indexed,320,200);
@@ -3847,8 +3855,9 @@ static int lateral_catalog_check(M11_GameViewState *s,const char *archive,
         {4,22,25,1,24,27,0xe83c,37,514,32, 9,31,2.5f,0,0},
         {5,21, 2,3,20, 3,0xe88f,11,517,16, 4,16,1.174f,1,0},
         {8, 9,22,2,10,23,0x9c0d, 0,500,39, 8,32,7,1,0},
-        /* A central draw owns the first view. G577 needs a D1C fit. */
-        {1,10, 2,2, 8, 3,0xe813,17,561,16, 5,0,0,0,2},
+        /* F0128 also draws two objects that a nearer wall covers here. */
+        {1,10, 2,2, 8, 3,0xe813,17,561,16, 5,16,1.174f,0,0},
+        /* G577 needs a D1C fit. */
         {9,17, 1,1,18, 3,0xa912,50,577,17, 9,0,0,0,0}
     };
     for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){

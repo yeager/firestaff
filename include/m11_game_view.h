@@ -1131,6 +1131,10 @@ typedef struct M11_GameViewState {
      * Ref: ReDMCSB MELEE.C — C014_GRAPHIC_DAMAGE_TO_CREATURE. */
     int creatureHitOverlayTimer;
     int creatureHitDamageAmount;
+    /* MENU.C G0513_i_ActionDamage: damage, -1 can't reach, -2 no ammunition.
+     * dm1ActionIconsTick is the tick on which F0390 shows the icons again. */
+    int dm1ActionResultG0513;
+    uint32_t dm1ActionIconsTick;
     /* Transient visual echo for the source movement-arrow panel.  Keyboard
      * movement keys (arrows, WASD, Home/End, Q/E) enter M11 as the same
      * M12_MENU_INPUT_* tokens as mouse/touch arrow clicks, so this stores

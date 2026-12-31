@@ -186,7 +186,7 @@ int main(void)
             red++;
             CHECK(x>140*SCALE && x<160*SCALE && y>60*SCALE && y<100*SCALE);
         }
-        CHECK(red>200*SCALE*SCALE && red<450*SCALE*SCALE);
+        CHECK(red>50*SCALE*SCALE && red<150*SCALE*SCALE);
 
         const Dm1ModernSideDoor closed={1.0f,1,0,0};
         for(int y=0;y<88;y++)for(int x=0;x<96;x++)pages[0][y*224+x]=17;

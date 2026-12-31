@@ -581,8 +581,10 @@ static int m11_csb_bind_fmtowns_font_rom(void)
 }
 
 #ifndef DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL
-#define DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL \
-    (CHAMPION_SLOT_ACTION_HAND + 1)
+/* M000_INDEX_TO_ORDINAL(C01_SLOT_ACTION_HAND), MENU.C F0407:1616. The
+ * source slot number is 1; CHAMPION_SLOT_ACTION_HAND is Firestaff's own
+ * inventory index and never enters an event. */
+#define DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL 2
 #endif
 
 /* Forward declarations for functions defined later in this file. */
@@ -829,7 +831,7 @@ static int dm1_spell_activeThievesEyeD1CViewportMaterialRoutePc34(
         int viewSquare,
         DM1_SpellThievesEyeViewportMaterialRoutePc34* outRoute) {
     if (!outRoute || thievesEyeCount <= 0 || viewSquare != 1) return 0;
-    outRoute->graphicIndex = 558;
+    outRoute->graphicIndex = 41; /* C041_GRAPHIC_HOLE_IN_WALL */
     outRoute->transparentColor = 10;
     return 1;
 }
@@ -1201,6 +1203,15 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                          int usesF0791Blit,
                                          int projectileAspectIndex,
                                          int kineticEnergy);
+static int m11_is_dm1_source_kind(M11_GameSourceKind kind);
+/* The English and the multilingual PC 3.4 edition (I34E, I34M). */
+static int m11_dm1_pc34_identity(const M11_GameViewState* state)
+{
+    return state && m11_is_dm1_source_kind(state->sourceKind) &&
+        (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
+}
+
 static int m11_dm1_pc34_layout_active(const M11_GameViewState* state);
 static int m11_draw_explosion_sprite(const M11_GameViewState* state,
                                      unsigned char* framebuffer,
@@ -2431,7 +2442,7 @@ static void m11_dm1_progressive_button_rect(const M11_GameViewState *state,
         if(px<0 || px>=224 || py<0 || py>=136)continue;
         size_t at=(size_t)py*224u+(unsigned)px;
         uint8_t tag=1u;
-        if(native && native->graphicIndex==315u && native->width==width && native->height==height &&
+        if(native && (native->graphicIndex==315u || native->graphicIndex==453u) && native->width==width && native->height==height &&
            s_m11_dm1_progressive_overlay_pixels[at]>=16u &&
            s_m11_dm1_progressive_overlay_pixels[at]<M11_DM1_FIELD_UNDERLAY){
             unsigned pixel=native->pixels[(py-y)*width+px-x];
@@ -37418,7 +37429,8 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
 
     /* Validate the cast */
     memset(&effect, 0, sizeof(effect));
-    if (!(m11_is_dm1_source_kind(state->sourceKind)
+    /* A missing flask has its own non-zero result, C3 (MENU.C F0412:1849). */
+    if (SPELL_CAST_SUCCESS != (m11_is_dm1_source_kind(state->sourceKind)
               ? F0754_MAGIC_ValidatePaidCastRequest_Compat
               : F0754_MAGIC_ValidateCastRequest_Compat)(&req, &spell,
                                                  spellPowerOrdinal,
@@ -51111,6 +51123,12 @@ static int m11_apply_dm1_v1_pipeline_tick(M11_GameViewState* state,
     if (command == DM1_V1_COMMAND_NONE) {
         return 0;
     }
+    /* PANEL.C F0355:2445-2446 takes the movement arrows and keys away while
+     * an inventory is open. */
+    if (state->inventoryPanelActive &&
+        m11_is_dm1_source_kind(state->sourceKind)) {
+        return 0;
+    }
 
     /* Pass345 live bridge: main_loop_m11.c maps route tokens to M12 inputs;
      * this queues the corresponding ReDMCSB command id directly into the
@@ -60753,6 +60771,41 @@ static M11_GameInputResult m11_dispatch_source_panel_candidate(M11_GameViewState
     return M11_GAME_INPUT_IGNORED;
 }
 
+/* MENU.C F0388:691-692 closes the action menu, but the icons are drawn and
+ * accept clicks (G0509) only when F0390:777-792 runs on the next tick. A
+ * result in G0513 takes that tick, and the icons return one tick later. */
+static void m11_dm1_action_icons_wait_f0390(M11_GameViewState *state,
+                                            uint32_t closedAtTick)
+{
+    if (!m11_is_dm1_source_kind(state->sourceKind)) return;
+    state->dm1ActionIconsTick = closedAtTick + 1u +
+        (state->dm1ActionResultG0513 != 0);
+}
+
+/* The wait is at most two ticks. A larger distance is a leftover from
+ * another game or an earlier save. */
+static int m11_dm1_action_icons_waiting(const M11_GameViewState *state)
+{
+    return m11_is_dm1_source_kind(state->sourceKind) &&
+        state->dm1ActionIconsTick > state->world.gameTick &&
+        state->dm1ActionIconsTick - state->world.gameTick <= 2u;
+}
+
+static int m11_dm1_action_result_visible(const M11_GameViewState *state)
+{
+    return state->dm1ActionResultG0513 != 0 &&
+        state->dm1ActionIconsTick == state->world.gameTick + 1u;
+}
+
+static void m11_dm1_trigger_action_row_f0390(M11_GameViewState *state, int row)
+{
+    const uint32_t tick = state->world.gameTick;
+    state->dm1ActionResultG0513 = 0;
+    (void)M11_GameView_TriggerActionRow(state, row);
+    if (!state->actingChampionOrdinal)
+        m11_dm1_action_icons_wait_f0390(state, tick);
+}
+
 static M11_GameInputResult m11_dispatch_source_action_parent(M11_GameViewState *state,int x,int y)
 {
         ActionAreaRoutePc34Compat sourceRoute;
@@ -60816,7 +60869,7 @@ static M11_GameInputResult m11_dispatch_source_action_parent(M11_GameViewState *
                 row = dm1_v1_fmtowns_dynamenu_action_row_at_pc34(
                     x, y, actionCount, japanese);
                 if (row >= 0) {
-                    (void)M11_GameView_TriggerActionRow(state, row);
+                    m11_dm1_trigger_action_row_f0390(state, row);
                     return M11_GAME_INPUT_REDRAW;
                 }
             }
@@ -60833,7 +60886,7 @@ static M11_GameInputResult m11_dispatch_source_action_parent(M11_GameViewState *
                 if (sourceRoute.commandId >= 113u &&
                     sourceRoute.commandId <= 115u &&
                     sourceRoute.actionListIndex >= 0) {
-                    (void)M11_GameView_TriggerActionRow(
+                    m11_dm1_trigger_action_row_f0390(
                         state, sourceRoute.actionListIndex);
                     return M11_GAME_INPUT_REDRAW;
                 }
@@ -60845,11 +60898,16 @@ static M11_GameInputResult m11_dispatch_source_action_parent(M11_GameViewState *
                  * ReDMCSB CLIKMENU.C F0371:529-539; MENU.C F0391:803-838. */
                 if (sourceRoute.commandId == 112u) {
                     M11_GameView_ClearActingChampion(state);
+                    state->dm1ActionResultG0513 = 0;
+                    m11_dm1_action_icons_wait_f0390(state, state->world.gameTick);
                     return M11_GAME_INPUT_REDRAW;
                 }
             }
         }
 
+        if (state->actingChampionOrdinal == 0 &&
+            m11_dm1_action_icons_waiting(state))
+            return M11_GAME_INPUT_IGNORED;
         if (state->actingChampionOrdinal == 0 &&
             action_area_routes_GetTouchMatrixInvariant() &&
             m11_resolve_action_icon_pointer(state, x, y, &sourceRoute)) {
@@ -65576,7 +65634,6 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     int row, int cell, int scale, int flips, const uint8_t *palette,
     DM1_ProjectileSpriteBlitPlan *plan)
 {
-    static uint8_t full[256 * 256];
     int zx, zy;
     if (!frame || stride < M11_VIEWPORT_W || height < M11_VIEWPORT_Y + M11_VIEWPORT_H ||
         !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &zx, &zy)) return 0;
@@ -68020,7 +68077,7 @@ static const int g_wallOrnamentBox[4] = { 96, 127, 35, 63 };
 static int m11_dm1_front_door_button_hit(const M11_GameViewState* state, int x, int y)
 {
     static const int legacyBox[4] = {160, 175, 44, 52};
-    const DM1_WallFrame* frame = m11_dm1_english_input_identity(state)
+    const DM1_WallFrame* frame = m11_dm1_pc34_identity(state)
         ? dm1_v1_viewport_get_native_pc34_door_button_frame(1, DM1_VIEW_DOOR_BUTTON_D1C)
         : NULL;
     if (!frame) return m11_point_in_source_box(x, y, legacyBox);
@@ -70389,8 +70446,7 @@ static int m11_dm1_authenticated_viewport_source_active(void)
 static int m11_dm1_pc34_layout_active(const M11_GameViewState* state)
 {
     return state == g_drawState && m11_dm1_authenticated_viewport_source_active() &&
-        (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
-         strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
+        m11_dm1_pc34_identity(state);
 }
 
 /* DUNVIEW.C F0115:4826-4837,5077-5090. The object shift counter
@@ -70878,6 +70934,7 @@ enum {
     M11_GFX_DOOR_SET0_D2    = 247, /* 64x61 */
     M11_GFX_DOOR_SET0_D1    = 248, /* 96x88 */
     M11_GFX_DOOR_BUTTON_BASE = 315, /* C315_GRAPHIC_FIRST_DOOR_BUTTON 8x9 */
+    M11_GFX_DOOR_BUTTON_MEDIA720 = 453, /* M634, DEFS.H:2387 */
     M11_GFX_DOOR_MASK_DESTROYED = 439, /* M649_GRAPHIC_DOOR_MASK_DESTROYED */
     M11_GFX_DOOR_MASK_THIEVES_EYE = 440, /* C16 mask: M649 + (16 - 15) */
 
@@ -73294,6 +73351,36 @@ static void m11_draw_dm1_front_walls(const M11_GameViewState* state,
     }
 }
 
+/* DUNVIEW.C F0124:7789-7822 and 7846-7870. While Thieves Eye lasts, the view
+ * already drawn behind the wall ahead is saved, the wall is drawn, and the
+ * saved part comes back inside the outline of C041. Colour 10 of C041 is the
+ * hole itself and colour 9 of the result lets the wall show. */
+enum { M11_DM1_EYE_X = 64, M11_DM1_EYE_Y = 19,
+       M11_DM1_EYE_W = 96, M11_DM1_EYE_H = 95 };
+static struct {
+    const M11_GameViewState* owner;
+    unsigned char pixels[M11_DM1_EYE_W * M11_DM1_EYE_H];
+} s_m11_dm1_thieves_eye;
+
+static void m11_save_dm1_thieves_eye_view(
+    const M11_GameViewState* state,
+    const unsigned char* framebuffer,
+    int fbW,
+    int fbH)
+{
+    int y;
+    s_m11_dm1_thieves_eye.owner = NULL;
+    if (!state || !framebuffer ||
+        !state->world.lifecycle.status.thievesEyeCount ||
+        fbW < M11_VIEWPORT_X + M11_VIEWPORT_W ||
+        fbH < M11_VIEWPORT_Y + M11_VIEWPORT_H) return;
+    for (y = 0; y < M11_DM1_EYE_H; ++y)
+        memcpy(s_m11_dm1_thieves_eye.pixels + y * M11_DM1_EYE_W,
+               framebuffer + (M11_VIEWPORT_Y + M11_DM1_EYE_Y + y) * fbW +
+                   M11_VIEWPORT_X + M11_DM1_EYE_X, M11_DM1_EYE_W);
+    s_m11_dm1_thieves_eye.owner = state;
+}
+
 static void m11_draw_dm1_thieves_eye_d1c_wall_material(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -73303,6 +73390,7 @@ static void m11_draw_dm1_thieves_eye_d1c_wall_material(
 {
     DM1_SpellThievesEyeViewportMaterialRoutePc34 route;
     const M11_AssetSlot* slot;
+    int x, y;
 
     if (!state || !state->assetsAvailable || !framebuffer || !cells ||
         !cells[0][1].valid ||
@@ -73315,19 +73403,24 @@ static void m11_draw_dm1_thieves_eye_d1c_wall_material(
     slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                 (unsigned int)route.graphicIndex);
     if (!slot || !slot->loaded || !slot->pixels ||
-        slot->width != 96 || slot->height != 95) {
+        slot->width != M11_DM1_EYE_W || slot->height != M11_DM1_EYE_H) {
         return;
     }
 
-    /* ReDMCSB DUNVIEW.C F0117:7789-7856 builds the 96x95 D1C visible-area
-     * buffer, composites C041 with C10 transparency, then returns it at
-     * viewport (64,19). Reject mismatched original material rather than
-     * scaling or substituting another wall/ornament asset. */
-    M11_AssetLoader_BlitRegion(slot, 0, 0, 96, 95,
-                               framebuffer, fbW, fbH,
-                               M11_VIEWPORT_X + 64,
-                               M11_VIEWPORT_Y + 19,
-                               route.transparentColor);
+    if (s_m11_dm1_thieves_eye.owner != state) return;
+    s_m11_dm1_thieves_eye.owner = NULL;
+    for (y = 0; y < M11_DM1_EYE_H; ++y) {
+        for (x = 0; x < M11_DM1_EYE_W; ++x) {
+            const int at = y * M11_DM1_EYE_W + x;
+            const int hole = slot->pixels[at] & 15;
+            const unsigned char pixel = hole == route.transparentColor
+                ? s_m11_dm1_thieves_eye.pixels[at]
+                : (unsigned char)hole;
+            if ((pixel & 15) != 9)
+                framebuffer[(M11_VIEWPORT_Y + M11_DM1_EYE_Y + y) * fbW +
+                            M11_VIEWPORT_X + M11_DM1_EYE_X + x] = pixel;
+        }
+    }
 }
 
 static int m11_dm1_side_lane_clear_for_rel(const M11_ViewportCell cells[3][3],
@@ -73481,14 +73574,16 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
                 state, (unsigned int)blit.graphicIndex);
             const M11_AssetSlot *slot = graphic == M11_GFX_UNAVAILABLE ? NULL :
                 M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphic);
-            /* F0105 flips the native bitmap before F0635 clips its zone. */
+            /* F0635 clips the zone at the viewport edge, and F0105 mirrors
+             * only the columns that are left: a D1R pit shows source columns
+             * 54..0 of 57, not 56..2 (DUNVIEW.C:3216-3218). */
             if (slot && slot->loaded && slot->pixels) {
                 for (int y = 0; y < blit.height; ++y) {
                     int sy = blit.srcY + y, dy = M11_VIEWPORT_Y + blit.dstY + y;
                     if (sy < 0 || sy >= slot->height || dy < 0 || dy >= fbH) continue;
                     for (int x = 0; x < blit.width; ++x) {
                         int sx = dm1_v1_floor_pit_source_x_pc34(
-                            plan.relSide, (int)slot->width, blit.srcX + x);
+                            plan.relSide, blit.srcX + blit.width, blit.srcX + x);
                         int dx = M11_VIEWPORT_X + blit.dstX + x;
                         if (sx < 0 || dx < 0 || dx >= fbW) continue;
                         unsigned char pixel = slot->pixels[sy * slot->width + sx];
@@ -77431,17 +77526,15 @@ static void m11_draw_dm1_center_destroyed_door_masks(const M11_GameViewState* st
     }
 }
 
-/* ReDMCSB DEFS.H MEDIA720_A31E_A31M_A33M_A35E_A35M gives the Amiga
- * M634 door button its own record (453); PC media's C315 is not a portable
- * alias. DUNVIEW.C F0110 applies this one native button bitmap to every
- * derived depth frame, so selection belongs at material load time. */
+/* DEFS.H:2316 and 2387: M634 is 315 in the media before MEDIA720 and 453 in
+ * MEDIA720, which holds the PC 3.4 editions and the later Amiga ones. Item
+ * 315 of PC 3.4 is a 16x19 wall ornament, not the 8x9 button. */
 static unsigned int m11_door_button_graphic_index_for_state(
     const M11_GameViewState *state)
 {
-    enum { M11_CSB_AMIGA_M634_FIRST_DOOR_BUTTON = 453 };
-
-    return state && state->assetLoader.csbAmiga
-        ? M11_CSB_AMIGA_M634_FIRST_DOOR_BUTTON
+    return state && (state->assetLoader.csbAmiga ||
+                     m11_dm1_pc34_identity(state))
+        ? M11_GFX_DOOR_BUTTON_MEDIA720
         : M11_GFX_DOOR_BUTTON_BASE;
 }
 
@@ -77485,7 +77578,7 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
         }
         viewIndex = depth == 0 ? DM1_VIEW_DOOR_BUTTON_D1C :
             (depth == 1 ? DM1_VIEW_DOOR_BUTTON_D2C : DM1_VIEW_DOOR_BUTTON_D3C);
-        frame = m11_dm1_english_input_identity(state)
+        frame = m11_dm1_pc34_identity(state)
             ? dm1_v1_viewport_get_native_pc34_door_button_frame(1, viewIndex)
             : dm1_v1_viewport_get_door_button_frame_pc34(1, viewIndex);
         if (!frame) {
@@ -77500,9 +77593,7 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
             const unsigned char *paletteMap =
                 dm1_v1_viewport_get_door_button_palette_remap_pc34(viewIndex);
             if (viewIndex == DM1_VIEW_DOOR_BUTTON_D1C) {
-                /* PC34 F0110 passes the native 16x19 C315 bitmap to the
-                 * native D1C F0791 zone. Preserve its pixels and C10
-                 * holes without shrinking the native bitmap. */
+                /* F0110 passes the native 8x9 bitmap to the D1C zone. */
                 m11_blit_scaled_palette_map_region(
                     slot, 0, 0, dstW, dstH,
                     framebuffer, fbW, fbH,
@@ -77561,7 +77652,7 @@ static void m11_draw_dm1_d3r_door_button(const M11_GameViewState* state,
         slot->width <= 0 || slot->height <= 0) {
         return;
     }
-    frame = m11_dm1_english_input_identity(state)
+    frame = m11_dm1_pc34_identity(state)
         ? dm1_v1_viewport_get_native_pc34_door_button_frame(1, DM1_VIEW_DOOR_BUTTON_D3R)
         : dm1_v1_viewport_get_door_button_frame_pc34(1, DM1_VIEW_DOOR_BUTTON_D3R);
     if (!frame) {
@@ -77808,6 +77899,51 @@ static int m11_dm1_is_d3l2_d3r2_f0111_side_door_plan(
            (plan->relSide == -2 || plan->relSide == 2);
 }
 
+/* DUNVIEW.C F0127:8186-8240. The frame of the door on the party's own square
+ * when the party looks across the doorway: M654 centred at C728. While
+ * Thieves Eye lasts, the middle of C041 is cut into it first (C736). */
+static void m11_draw_dm1_pc34_doorway_frame(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int fbW, int fbH)
+{
+    static const M11_DM1ZoneBlit plain =
+        {M11_GFX_DOOR_FRAME_D0, 0, 0, 96, 0, 32, 123};
+    M11_ViewportCell cell;
+    const M11_AssetSlot* hole;
+    int x, y;
+    if (!state || !framebuffer ||
+        !m11_sample_viewport_cell(state, 0, 0, &cell) || !cell.valid ||
+        cell.elementType != DUNGEON_ELEMENT_DOOR ||
+        ((cell.square & 8) != 0) ==
+            ((state->world.party.direction & 1) == 0)) return;
+    if (!state->world.lifecycle.status.thievesEyeCount) {
+        (void)m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, &plain, 10);
+        return;
+    }
+    {
+        unsigned char under[32 * M11_DM1_EYE_H];
+        hole = M11_AssetLoader_Load(
+            (M11_AssetLoader*)&state->assetLoader, 41u);
+        if (!hole || !hole->loaded || !hole->pixels ||
+            hole->width != M11_DM1_EYE_W || hole->height != M11_DM1_EYE_H ||
+            fbW < M11_VIEWPORT_X + M11_VIEWPORT_W ||
+            fbH < M11_VIEWPORT_Y + M11_VIEWPORT_H) return;
+        for (y = 0; y < M11_DM1_EYE_H; ++y)
+            memcpy(under + y * 32, framebuffer +
+                   (M11_VIEWPORT_Y + 19 + y) * fbW + M11_VIEWPORT_X + 96, 32);
+        (void)m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, &plain, 10);
+        for (y = 0; y < M11_DM1_EYE_H; ++y)
+            for (x = 0; x < 32; ++x) {
+                const int pixel = hole->pixels[y * M11_DM1_EYE_W + 32 + x] & 15;
+                if (pixel != 9)
+                    framebuffer[(M11_VIEWPORT_Y + 19 + y) * fbW +
+                                M11_VIEWPORT_X + 96 + x] =
+                        pixel == 10 ? under[y * 32 + x]
+                                    : (unsigned char)pixel;
+            }
+    }
+}
+
 static void m11_draw_dm1_side_door_frames(
     M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
     int minVisibleForward, int maxVisibleForward, int onlyRelSide)
@@ -77827,8 +77963,12 @@ static void m11_draw_dm1_side_door_frames(
             !m11_sample_viewport_cell(state, plan.relForward, plan.relSide, &cell) ||
             !cell.valid || cell.elementType != DUNGEON_ELEMENT_DOOR) continue;
         if (plan.frameCount >= 1) {
+            /* F0117 draws the D3R post with F0105, which mirrors it. */
+            const int mirror = plan.relForward == 3 && plan.relSide > 0;
             frame = m11_dm1_side_door_blit_from_plan(&plan.frameA);
-            (void)m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, &frame, 10);
+            (void)m11_draw_dm1_zone_blit_maybe_flip(
+                state, framebuffer, fbW, fbH, &frame, 10,
+                mirror ? 1 | M11_DM1_FLIP_FULL_BITMAP : 0);
         }
         if (plan.frameCount >= 2) {
             frame = m11_dm1_side_door_blit_from_plan(&plan.frameB);
@@ -79721,6 +79861,92 @@ static void m11_dm1_record_creature_draw(const M11_GameViewState* state)
                 s_m11_dm1_progressive_creature_pixels[
                     (size_t)(y0+(int)y)*224u+(size_t)(x0+(int)x)]=(uint8_t)(ordinal+1u);
     }
+}
+
+/* F0128 also paints groups that a nearer wall then covers completely. The
+ * finished frame shows nothing of them, so Modern mode must not count them:
+ * forget every group without one surviving pixel, and renumber the rest. */
+static void m11_dm1_forget_covered_creatures(const M11_GameViewState* state)
+{
+    unsigned char next[M11_DM1_CREATURE_DRAW_MAX + 1] = {0};
+    unsigned char seen[M11_DM1_CREATURE_DRAW_MAX + 1] = {0};
+    const unsigned count = s_m11_dm1_creature_draws.count;
+    unsigned kept = 0;
+    if (s_m11_dm1_modern_static_ownership.owner != state ||
+        s_m11_dm1_creature_draws.owner != state ||
+        s_m11_dm1_creature_draws.overflow || !count ||
+        count > M11_DM1_CREATURE_DRAW_MAX || count >= 255u) return;
+    for (unsigned at = 0; at < 224u * 136u; ++at)
+        if (s_m11_dm1_progressive_creature_pixels[at] <= count)
+            seen[s_m11_dm1_progressive_creature_pixels[at]] = 1;
+    for (unsigned i = 0; i < count; ++i) {
+        const M11_Dm1CreatureHostPresentationReceipt* draw =
+            &s_m11_dm1_creature_draws.draws[i].receipt;
+        /* A draw past the edge has no pixels on record: keep it. */
+        int keep = draw->destinationX < 0 || draw->destinationY < M11_VIEWPORT_Y ||
+            draw->destinationX + draw->destinationW > M11_VIEWPORT_W ||
+            draw->destinationY + draw->destinationH > M11_VIEWPORT_Y + M11_VIEWPORT_H;
+        for (unsigned j = 0; j < count && !keep; ++j)
+            keep = seen[j + 1] && s_m11_dm1_creature_draws.draws[j].receipt.groupThing ==
+                draw->groupThing;
+        if (keep) {
+            if (kept != i)
+                s_m11_dm1_creature_draws.draws[kept] = s_m11_dm1_creature_draws.draws[i];
+            next[i + 1] = (unsigned char)++kept;
+        } else {
+            next[i + 1] = 0;
+        }
+    }
+    if (kept == count) return;
+    s_m11_dm1_creature_draws.count = kept;
+    for (unsigned at = 0; at < 224u * 136u; ++at) {
+        const unsigned wall = s_m11_dm1_modern_static_ownership.wall[at];
+        unsigned order = wall >> 4, before = 0;
+        if (s_m11_dm1_progressive_creature_pixels[at] <= count)
+            s_m11_dm1_progressive_creature_pixels[at] =
+                next[s_m11_dm1_progressive_creature_pixels[at]];
+        if (!order || order > count) continue;
+        for (unsigned i = 1; i <= order; ++i) before += next[i] != 0;
+        s_m11_dm1_modern_static_ownership.wall[at] =
+            (unsigned char)((before << 4) | (wall & 15u));
+    }
+}
+
+/* The same for the objects on a square that a nearer wall or door covers. */
+static void m11_dm1_forget_covered_items(const M11_GameViewState* state)
+{
+    unsigned char next[M11_DM1_FLOOR_ITEM_DRAW_MAX + 1] = {0};
+    unsigned char seen[M11_DM1_FLOOR_ITEM_DRAW_MAX + 1] = {0};
+    const unsigned count = s_m11_dm1_floor_item_draw_count;
+    unsigned char* owners[2] = {
+        s_m11_dm1_progressive_item_pixels, s_m11_dm1_creature_background_item};
+    unsigned kept = 0;
+    if (s_m11_dm1_modern_static_ownership.owner != state || !count ||
+        count > M11_DM1_FLOOR_ITEM_DRAW_MAX ||
+        s_m11_dm1_progressive_item_invalid) return;
+    /* An object below a creature is still in sight. */
+    for (int layer = 0; layer < 2; ++layer)
+        for (unsigned at = 0; at < 224u * 136u; ++at)
+            if (owners[layer][at] <= count &&
+                (!layer || s_m11_dm1_progressive_creature_pixels[at]))
+                seen[owners[layer][at]] = 1;
+    for (unsigned i = 0; i < count; ++i) {
+        const M11_Dm1FloorItemHostPresentationReceipt* item =
+            &s_m11_dm1_floor_item_draws[i];
+        int keep = 0;
+        for (unsigned j = 0; j < count && !keep; ++j)
+            keep = seen[j + 1] &&
+                s_m11_dm1_floor_item_draws[j].sourceMapX == item->sourceMapX &&
+                s_m11_dm1_floor_item_draws[j].sourceMapY == item->sourceMapY;
+        if (!keep) continue;
+        if (kept != i) s_m11_dm1_floor_item_draws[kept] = *item;
+        next[i + 1] = (unsigned char)++kept;
+    }
+    if (kept == count) return;
+    s_m11_dm1_floor_item_draw_count = kept;
+    for (int layer = 0; layer < 2; ++layer)
+        for (unsigned at = 0; at < 224u * 136u; ++at)
+            if (owners[layer][at] <= count) owners[layer][at] = next[owners[layer][at]];
 }
 
 static void m11_blit_creature_pc34_palette(const M11_AssetSlot* slot,
@@ -90297,6 +90523,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile)
                 ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.action_damage =
                     CSB_V1_ACTION_DAMAGE_NO_AMMUNITION; /* MENU.C F0407:1384 */
+            state->dm1ActionResultG0513 = -2; /* CM2_DAMAGE_NO_AMMUNITION */
             state->pendingShootReadyHandRefill[championIndex] = 0u;
             m11_log_event(state, M11_COLOR_LIGHT_RED,
                           "T%u: %s HAS NO AMMUNITION",
@@ -90798,11 +91025,9 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
     if (!champ->present || champ->hp.current == 0) {
         return 0;
     }
-    if (state->actionDisabledTicks[championIndex] > 0 &&
-        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
-        M11_GameView_ClearActingChampion(state);
-        return 0;
-    }
+    /* MENU.C F0391:803-840 does not look at MASK0x0008_DISABLE_ACTION. Only
+     * the icon click does (F0389:714), so a menu that was open when the
+     * same champion cast a spell still works. */
 
     gotActions = M11_GameView_GetActingActionIndices(state, actions);
     if (!gotActions) {
@@ -90921,6 +91146,8 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
         commandReceipt = state->lastTickResult;
         (void)m11_last_attack_tick_observed_damage(
             state, &observedDamage, &observedCombatOutcome);
+        state->dm1ActionResultG0513 = commandReceipt.meleeCantReach
+            ? -1 : observedDamage > 0 ? observedDamage : 0;
         /* ReDMCSB MENU.C F0407 lines 1308-1317 treats the closed-door
          * BASH/HACK/BERZERK/KICK/SWING/CHOP branch as performed before
          * F0402.  F0232 may schedule only door state/sound work, so no
@@ -98465,6 +98692,10 @@ static void m11_dm1_f0128_execute_source_step(
             return;
         }
         if (relSide == 0) {
+            if (relForward == 1)
+                m11_save_dm1_thieves_eye_view(
+                    dispatch->state, dispatch->framebuffer,
+                    dispatch->framebufferWidth, dispatch->framebufferHeight);
             m11_draw_dm1_front_walls(
                 dispatch->mutableState, dispatch->framebuffer,
                 dispatch->framebufferWidth, dispatch->framebufferHeight,
@@ -98894,6 +99125,11 @@ static void m11_dm1_f0128_execute_source_step(
                     dispatch->state,dispatch->framebuffer,
                     dispatch->framebufferWidth,dispatch->framebufferHeight,
                     0,relSide,cell.square);
+            ++dispatch->rasterStepCount;
+        } else if (relSide == 0 && m11_dm1_pc34_identity(dispatch->state)) {
+            m11_draw_dm1_pc34_doorway_frame(
+                dispatch->state, dispatch->framebuffer,
+                dispatch->framebufferWidth, dispatch->framebufferHeight);
             ++dispatch->rasterStepCount;
         }
         break;
@@ -101804,6 +102040,69 @@ static int m11_dm1_v1_f0661_damage_material_ready(
            outReceipt->originalPaletteUnchanged &&
            outReceipt->damageGraphicIndex == (int)slot->graphicIndex &&
            outReceipt->m653GraphicIndex == glyph.graphicIndex;
+}
+
+/* ACTIDRAW.C F0385:70-198: after an attack the action area shows the damage in
+ * C014, or why there was none, for one tick. In layout item 696 C075 is centred
+ * in C011: F0635 puts a box of size n at centre - (n + 1) / 2, and F0645 makes
+ * a string 6 * characters - 1 wide and 5 high. */
+static void m11_draw_dm1_action_result_f0385(
+    const M11_GameViewState* state, unsigned char* framebuffer,
+    int framebufferWidth, int framebufferHeight)
+{
+    DM1_V1_ActionAreaRectPc34 area;
+    const int result = state ? state->dm1ActionResultG0513 : 0;
+    char text[16];
+    int centreX, centreY, x, y;
+    if (!state || state->showDebugHUD || state->actingChampionOrdinal != 0 ||
+        state->candidateMirrorPanelActive ||
+        !m11_is_dm1_source_kind(state->sourceKind) ||
+        !m11_dm1_action_result_visible(state)) return;
+    area = dm1_v1_action_area_rect_pc34();
+    if (state->dm1FmtownsStartupReceiptValid &&
+        state->dm1FmtownsStartupReceipt.language == DM1_FMTOWNS_LANG_JP) {
+        area.x = 233;
+        area.y = 85;
+        area.w = 87;
+        area.h = 72;
+    }
+    m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                  area.x, area.y, area.w, area.h, M11_COLOR_BLACK);
+    centreX = area.x + ((area.w + 1) >> 1);
+    centreY = area.y + ((area.h + 1) >> 1);
+    if (result > 0) {
+        DM1_V1_F0661DamageMaterialReceiptPc34 material;
+        const M11_AssetSlot* slot;
+        int width, height;
+        memset(&material, 0, sizeof(material));
+        if (!m11_dm1_v1_f0661_damage_material_ready(state, &material)) return;
+        slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
+                                    DM1_V1_F0661_C014_DAMAGE_TO_CREATURE_PC34);
+        if (!slot || !slot->loaded || !slot->pixels) return;
+        width = result > 40 ? material.sourceWidth
+            : result > 15 ? material.mediumWidth : material.smallWidth;
+        height = result > 40 ? material.sourceHeight
+            : result > 15 ? material.mediumHeight : material.smallHeight;
+        x = centreX - ((width + 1) >> 1);
+        y = centreY - ((height + 1) >> 1);
+        if (result > 40)
+            M11_AssetLoader_BlitRegion(slot, 0, 0,
+                width < area.w ? width : area.w, height, framebuffer,
+                framebufferWidth, framebufferHeight, x, y, -1);
+        else
+            M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
+                framebufferHeight, x, y, width, height, -1);
+        snprintf(text, sizeof(text), "%d", result);
+    } else {
+        snprintf(text, sizeof(text), "%s",
+                 result == -1 ? "CAN'T REACH" : "NEED AMMO");
+    }
+    if (!g_activeOriginalFont || !M11_Font_IsLoaded(g_activeOriginalFont)) return;
+    x = centreX - 3 * (int)strlen(text);
+    for (int i = 0; text[i] != '\0'; ++i)
+        (void)M11_Font_DrawChar(g_activeOriginalFont, framebuffer,
+            framebufferWidth, framebufferHeight, x + i * 6, centreY - 3,
+            (unsigned char)text[i], 4 /* C04_COLOR_CYAN */, M11_COLOR_BLACK, 1);
 }
 
 static int m11_dm1_v1_f0662_invisibility_material_ready(
@@ -110804,6 +111103,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                   M11_VIEWPORT_X, M11_VIEWPORT_Y,
                   M11_VIEWPORT_W, M11_VIEWPORT_H, M11_COLOR_BLACK);
     m11_draw_viewport(state, framebuffer, framebufferWidth, framebufferHeight);
+    m11_dm1_forget_covered_creatures(state);
+    m11_dm1_forget_covered_items(state);
     if (creatureFinalIndexDiagnostic &&
         strcmp(creatureFinalIndexDiagnostic, "1") == 0 &&
         s_m11_dm1_creature_draws.owner == state &&
@@ -111238,6 +111539,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             m11_draw_v1_action_area_overlay(state, framebuffer, framebufferWidth,
                                             framebufferHeight);
         }
+        m11_draw_dm1_action_result_f0385(state, framebuffer, framebufferWidth,
+                                         framebufferHeight);
     }
     m11_draw_v1_movement_arrows(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
@@ -111550,77 +111853,6 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     /* ReDMCSB has no yellow host-drawn attack-X here.  Creature attacks are
      * represented by the authenticated C014/C015/C016 surfaces and audio;
      * keep attackCueTimer as timing state only for existing receipts. */
-
-    /* ── Creature-hit overlay: GRAPHICS.DAT graphic 14 on viewport ── */
-    /* In the original DM1, when the party deals melee damage to a
-     * creature, the "damage to creature" graphic (C014, 88×45) is
-     * drawn centered in the viewport's action-result zone with the
-     * damage number overlaid.  Size scales with damage magnitude:
-     * >40 = full (88×45), 15-40 = medium (64×37), <15 = small (42×37).
-     * Ref: ReDMCSB MELEE.C, G2093-G2096. */
-    if (state->creatureHitOverlayTimer > 0) {
-        DM1_V1_ActionSpellHudPresentationReceiptPc34 hudReceipt;
-        DM1_V1_F0661DamageMaterialReceiptPc34 damageMaterial;
-        const DM1_V1_LiveActionEffectPc34* liveDamage = NULL;
-        int vCX = 110, vCY = 78; /* viewport center */
-        int i;
-        memset(&hudReceipt, 0, sizeof(hudReceipt));
-        for (i = 0; i < state->dm1LiveActionEffects.count; ++i) {
-            const DM1_V1_LiveActionEffectPc34* entry =
-                &state->dm1LiveActionEffects.entries[i];
-            if (entry->kind == DM1_V1_LIVE_ACTION_EFFECT_DAMAGE_PC34 &&
-                entry->damage == state->creatureHitDamageAmount &&
-                dm1_v1_live_action_effect_hud_presentation_pc34(
-                    entry, &hudReceipt) &&
-                hudReceipt.valid &&
-                hudReceipt.presentationKind ==
-                    DM1_V1_ACTION_HUD_PRESENTATION_DAMAGE_PC34 &&
-                hudReceipt.layoutKind ==
-                    DM1_V1_ACTION_HUD_LAYOUT_CREATURE_DAMAGE_PC34) {
-                liveDamage = entry;
-                break;
-            }
-        }
-        memset(&damageMaterial, 0, sizeof(damageMaterial));
-        if (liveDamage && m11_dm1_v1_f0661_damage_material_ready(
-                              state, &damageMaterial)) {
-            const M11_AssetSlot* dmg14 = M11_AssetLoader_Load(
-                (M11_AssetLoader*)&state->assetLoader,
-                (unsigned int)dm1_v1_graphic_creature_damage_pc34());
-            if (dmg14 && dmg14->loaded && dmg14->pixels &&
-                (int)dmg14->graphicIndex == damageMaterial.damageGraphicIndex &&
-                (int)dmg14->width == damageMaterial.sourceWidth &&
-                (int)dmg14->height == damageMaterial.sourceHeight) {
-                int blitW, blitH;
-                if (state->creatureHitDamageAmount > 40) {
-                    blitW = damageMaterial.sourceWidth;
-                    blitH = damageMaterial.sourceHeight;
-                } else if (state->creatureHitDamageAmount > 15) {
-                    blitW = damageMaterial.mediumWidth;
-                    blitH = damageMaterial.mediumHeight;
-                } else {
-                    blitW = damageMaterial.smallWidth;
-                    blitH = damageMaterial.smallHeight;
-                }
-                M11_AssetLoader_BlitScaled(dmg14, framebuffer,
-                    framebufferWidth, framebufferHeight,
-                    vCX - blitW / 2, vCY - blitH / 2,
-                    blitW, blitH, 0);
-                /* The number is deliberately printed only through the
-                 * original PC34 HUD font.  Missing M653 or missing C014 is
-                 * a no-draw source failure, not permission to substitute
-                 * a host rectangle/font over the viewport. */
-                {
-                    char hitNum[8];
-                    snprintf(hitNum, sizeof(hitNum), "%d",
-                             state->creatureHitDamageAmount);
-                    m11_draw_v1_damage_number_text(
-                        framebuffer, framebufferWidth, framebufferHeight,
-                        vCX - 6, vCY - 3, hitNum);
-                }
-            }
-        }
-    }
 
     /* ── Full-screen overlay panels (drawn last, on top of everything) ── */
     if (state->mapOverlayActive &&
