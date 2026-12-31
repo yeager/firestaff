@@ -37,19 +37,9 @@ priority first. The faults that stopped the route are fixed, see
 Measured in an emulator on main at 2ae0ca34, see
 `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`. Open differences:
 
-- Champions keep facing the wrong way until a creature has attacked.
-  `CHAMPION.C` F0331 compares G0361 (initially -200) as signed on Atari ST. The
-  runtime compares it as unsigned. A signed comparison made map 4 identical for
-  160 ticks. Check each edition before changing it.
-- Black flame Ranges are 0x1314 on Atari ST, not 0x1312, and nine creature types
-  have other Properties (`DUNGEON.C` G0243).
-- A group that arrives on the party's map through a delayed C60 or C61 event
-  gets no F0183 start and no C37 event (`MOVESENS.C` F0267), so it stands still.
-- A group teleported within the party's map is handled as an ordinary step
-  (`MOVESENS.C` F0262, F0267).
-- A creature sent to a map where F0139 does not allow its type must be removed
-  and drop its possessions, also on the party's map.
-- Maps 0, 2, 3, 6, 7 and 8 still differ at some point within 160 ticks.
+- Maps 0, 2, 3, 6, 7 and 8 differed at some point within 160 ticks. Measure
+  again: champion facing, the Black flame, C60 and C61 arrival, teleports inside
+  the party's map and the F0139 refusal have been corrected since.
 
 ## CSB Modern creature bodies
 
