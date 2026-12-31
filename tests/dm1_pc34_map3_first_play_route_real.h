@@ -137,7 +137,7 @@ static int dm1m3_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,i
   * recycled native C04 is a new observed lifetime, not a seeded original.
   * Use the shared actual strike/retreat policy instead of spending spell
   * practice and full cooldown waits beside this live blocking creature. */
- if(s->world.party.mapIndex==3&&!getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+ if(s->world.party.mapIndex==3) {
   int kiteResolved=dm1fd_map3_rockpile_kite(s,fb,3,gi,goalX,goalY,&deaths);
   M3_REQUIRE(dm1iron_party_alive(s)&&dm1m3_c14(s)&&
              (kiteResolved||g->health[0]>0),

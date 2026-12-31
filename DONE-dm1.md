@@ -59,6 +59,10 @@ The handrails around a party that stands on stairs have [real depth](docs/dm1/mo
 
 ## DM1 actions, blows and doors follow the original
 
+- 2026-12-31: the scripted game without any help plays again from New Game to
+  the first Gold key on map 3. The party strikes and steps away, never into a
+  dead end, and companions in reach strike too. The Matrix Gold, map 3
+  arrival, Apple, first supply and first Gold checks pass.
 - 2026-12-31: more differences found by running PC 3.4 beside Firestaff.
   THROW gives the action hand back, a potion spell without an empty flask
   keeps its runes, creatures with Defense 255 cannot be hurt in melee, a

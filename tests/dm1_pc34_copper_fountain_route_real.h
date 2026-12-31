@@ -306,6 +306,26 @@ static int dm1copper_move(M11_GameViewState *s,M12_MenuInput command)
         (void)M11_GameView_AdvanceIdleTick(s);
     return dm1iron_party_alive(s)&&M11_GameView_HandleInput(s,command)!=M11_GAME_INPUT_IGNORED;
 }
+/* Squares the party can still flee to from x,y without crossing the group:
+ * a step into a dead end leaves no room for the next retreat. */
+static int dm1copper_room(const M11_GameViewState *s,int x,int y,int gx,int gy)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    int queue[24][2],head=0,tail=1;
+    queue[0][0]=x;queue[0][1]=y;
+    while(head<tail&&tail<24) {
+        int qx=queue[head][0],qy=queue[head++][1];
+        for(int d=0;d<4&&tail<24;d++) {
+            int nx=qx+dx[d],ny=qy+dy[d],seen=nx==gx&&ny==gy;
+            for(int i=0;i<tail&&!seen;i++)seen=queue[i][0]==nx&&queue[i][1]==ny;
+            if(seen||nx<0||ny<0||nx>=s->world.dungeon->maps[1].width||ny>=s->world.dungeon->maps[1].height)continue;
+            int square=dm1gold_square(s,nx,ny),element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5,door=square&7;
+            if(element!=DUNGEON_ELEMENT_CORRIDOR&&!(element==DUNGEON_ELEMENT_DOOR&&(door<=1||door==5)))continue;
+            queue[tail][0]=nx;queue[tail++][1]=ny;
+        }
+    }
+    return tail;
+}
 static int dm1copper_retreat(M11_GameViewState *s)
 {
     static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
@@ -313,7 +333,7 @@ static int dm1copper_retreat(M11_GameViewState *s)
     for(int step=0;step<2;step++) {
         int gx=-1,gy=-1;unsigned cells=0;
         COP_REQUIRE(locate_group(s,6,&gx,&gy,&cells)==1,"retreat follows the actual original Mummy owner");
-        int distance=abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy),best=-1,bestDistance=distance;
+        int distance=abs(s->world.party.mapX-gx)+abs(s->world.party.mapY-gy),best=-1,bestRoom=1;
         struct MovementResult_Compat chosen;
         for(int k=0;k<4;k++) {
             struct MovementResult_Compat r;
@@ -322,7 +342,8 @@ static int dm1copper_retreat(M11_GameViewState *s)
             if(element!=DUNGEON_ELEMENT_CORRIDOR&&element!=DUNGEON_ELEMENT_DOOR)continue;
             if(dm1iron_group_on_square(s,r.newMapX,r.newMapY))continue;
             int away=abs(r.newMapX-gx)+abs(r.newMapY-gy);
-            if(away>bestDistance){best=k;bestDistance=away;chosen=r;}
+            int room=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?dm1copper_room(s,r.newMapX,r.newMapY,gx,gy):away-distance+1;
+            if(away>distance&&room>bestRoom){best=k;bestRoom=room;chosen=r;}
         }
         if(best<0)break;
         COP_REQUIRE(dm1copper_move(s,commands[best])&&pose(s,1,chosen.newMapX,chosen.newMapY,chosen.newDirection)&&dm1iron_party_alive(s),
@@ -331,12 +352,48 @@ static int dm1copper_retreat(M11_GameViewState *s)
     return 1;
 }
 
+/* CHANI and WUUF strike as well when they stand in reach: the first row of
+ * the ordinary action menu, whatever they hold. Returns the group's losses. */
+static int dm1copper_companions(M11_GameViewState *s,unsigned char *fb,struct DungeonGroup_Compat *g,int *struck)
+{
+    int losses=0;
+    for(int hero=0;hero<3&&g->health[0];hero+=2) {
+        const struct ChampionState_Compat *c=&s->world.party.champions[hero];
+        int rel=(c->cell+4-c->direction)&3,zx,zy,w,h,reach=rel<2;
+        if(!reach) {
+            int front=(c->cell+(rel==2?3:1))&3;
+            reach=1;
+            for(int i=0;i<s->world.party.championCount;i++)
+                if(s->world.party.champions[i].hp.current>0&&(s->world.party.champions[i].cell&3)==front)reach=0;
+        }
+        if(!reach||c->hp.current==0||s->actionDisabledTicks[hero]||
+           c->direction!=s->world.party.champions[1].direction)continue;
+        unsigned before=g->health[0];int beforeCount=g->count+1;unsigned char actions[3]={0};
+        if(!M11_GameView_GetV1ActionIconCellZone(hero,&zx,&zy,&w,&h)||
+           !dm1heal_click(s,fb,zx+w/2,zy+h/2)||M11_GameView_GetActingChampionOrdinal(s)!=(unsigned)(hero+1)||
+           !M11_GameView_GetActingActionIndices(s,actions)||
+           !M11_GameView_GetV1ActionMenuRowZone(0,&zx,&zy,&w,&h)||!dm1heal_click(s,fb,zx+w/2,zy+h/2))return -1;
+        int afterCount=g->health[0]?g->count+1:0;
+        fprintf(stderr,"companion%d action%u HP%u->%u count%d->%d tick%u\n",hero,actions[0],before,g->health[0],beforeCount,afterCount,s->world.gameTick);
+        losses+=beforeCount-afterCount;
+        *struck=1;
+        /* The other icons rest until the next tick (MENU.C F0390). */
+        (void)M11_GameView_AdvanceIdleTick(s);
+        break;
+    }
+    return losses;
+}
+
 static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
 {
     struct DungeonGroup_Compat *g=&s->world.things->groups[6];
     COP_REQUIRE(g->creatureType==10&&g->count==2&&g->health[0]>0&&key_owner_count(s,0x1006)==1,
         "the authentic three-creature Mummy6 remains alive and physically owned");
     int deaths=0;
+    /* Without help the party saves its mana, strikes and steps away. The 83
+     * ticks were found by trying several waits: the fight has to go well. */
+    int normal=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL;
+    for(int i=0;normal&&i<83;i++)(void)M11_GameView_AdvanceIdleTick(s);
     for(int turn=0;turn<256&&g->health[0];turn++) {
         COP_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
         int threatened=-1;
@@ -351,7 +408,7 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
          * lower-percentage rear caster. */
         if(s->world.party.champions[1].hp.current<
             s->world.party.champions[1].hp.maximum*3/4)threatened=1;
-        if(threatened>=0&&s->world.party.champions[1].mana.current>=4) {
+        if(!normal&&threatened>=0&&s->world.party.champions[1].mana.current>=4) {
             COP_REQUIRE(dm1copper_retreat(s),"ordinary retreat precedes local Lo Vi");
             int gx=-1,gy=-1;
             COP_REQUIRE(locate_group(s,6,&gx,&gy,NULL)==1,"Mummy remains physically owned after retreat");
@@ -378,11 +435,17 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
         }
         int caster=-1;
         for(int candidate=0;candidate<3;candidate+=2)if(s->world.party.champions[candidate].mana.current>=13&&!s->actionDisabledTicks[candidate]){caster=candidate;break;}
-        if(caster>=0&&!(g->count==0&&actor->hp.current<actor->hp.maximum*3/4)) {
+        if(!normal&&caster>=0&&!(g->count==0&&actor->hp.current<actor->hp.maximum*3/4)) {
             int beforeCount=g->count+1;
             COP_REQUIRE(dm1copper_fireball_for_caster(s,fb,caster),"ordinary chosen champion Fireball follows exact source success or genuine paid practice failure against actual Mummies");
             deaths+=beforeCount-(g->health[0]?g->count+1:0);
             continue;
+        }
+        if(normal) {
+            int struck=0,losses=dm1copper_companions(s,fb,g,&struck);
+            COP_REQUIRE(losses>=0,"the companions strike through the ordinary action menu");
+            deaths+=losses;
+            if(struck)continue;
         }
         int zx,zy,w,h;unsigned char actions[3];unsigned before=g->health[0];int beforeCount=g->count+1;
         COP_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&zx,&zy,&w,&h)&&

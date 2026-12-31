@@ -46,7 +46,11 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
 
 1. Play it with normal resources. The scripted run now goes from New Game to
    THE END on the event list that the menu starts, but it tops up health,
-   stamina and mana. No person has played the whole game in Firestaff yet.
+   stamina and mana. Without help the script gets from New Game through maps
+   0 to 2 to the first Gold key on map 3 (tick 19984, three champions). The
+   Worm pairs there (296 health together) then kill IAIDO. It needs a better
+   party or tactic, not a game change. No person has played the whole game in
+   Firestaff yet.
 2. Find events that the game rejects (`pc34NativeTimelineFault`). The safety
    net steps back a few seconds, and stderr then says "DM1 stopped at tick".
    Each such line is a fault to fix. Random play
@@ -101,14 +105,12 @@ Outdated expectations left to repair:
 - Scripted walkthroughs that need a new recording:
   - `campaign_first_key`: Copper key and fountain, tick 4758.
   - `campaign_level11_ruby_to_level13`: the walk to Skeleton lock 268.
-  - `normal_map3_first_supply`: the party now kills Rockpile 29, which the
-    end check expects alive.
   - `normal_map3_west_food`, `normal_prisoner_release`, `normal_door54`, the
     `natural_*` routes and `level9_campaign_*`: exact checks at the timed
     entrance, the Worms and the Ghost before the map 3 Teowand.
   - Native-boot routes (`native_map3_west_food`, `normal_map3_teowand`,
     `normal_map7_cheese`, `normal_map8_arrival`, `short_native_map12`): a
-    champion dies in the Mummy fight before the first map 2 stairs.
+    champion dies to the Worms on map 3.
 - `m11_rest_runtime_source_lock` measures F0331 on a synthetic world. The
   original dungeon check `idle_rest_regen_real` passes.
 

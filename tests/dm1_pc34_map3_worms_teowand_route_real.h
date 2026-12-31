@@ -316,6 +316,32 @@ static int dm1wt_button(M11_GameViewState *s,unsigned char *fb,int index,int x,i
  for(int tick=0;tick<64&&(dm1m3_square(s,x,y)&7);tick++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"real source door animation and all NPC/poison timers continue");
  WT_REQUIRE(!(dm1m3_square(s,x,y)&7)&&dm1topaz_word(raw+2)==0x0063,"source door fully opens with unchanged native door record before crossing");return 1;
 }
+/* A creature has started to wound the waiting party: walk back east and
+ * rest until the party can fight again, as a player would. */
+static int dm1wt_wounded(const M11_GameViewState *s)
+{
+ for(int h=0;h<s->world.party.championCount;h++) {
+  const struct ChampionState_Compat *c=&s->world.party.champions[h];
+  if(c->hp.current&&c->hp.current*5<c->hp.maximum*3)return 1;
+ }
+ return 0;
+}
+static int dm1wt_fall_back(M11_GameViewState *s,unsigned char *fb)
+{
+ for(int gi=0;gi<s->world.things->groupCount;gi++) {
+  int gx,gy;unsigned cells;
+  if(s->world.things->groups[gi].health[0]&&locate_group(s,gi,&gx,&gy,&cells)==3&&abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)<=6)
+   fprintf(stderr,"actual fall back from C04%d type%d %d,%d party%d,%d HP%u/%u/%u tick%u\n",gi,s->world.things->groups[gi].creatureType,gx,gy,
+    s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+ }
+ WT_REQUIRE(dm1g3_walk(s,fb,23,30,3),"the wounded party walks back east");
+ for(int tick=0;tick<3000&&!dm1wt_hp_ready(s);tick++) {
+  if(!s->resting)(void)M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE);
+  WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the party rests after falling back");
+ }
+ if(s->resting)WT_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"the rested party wakes");
+ return dm1wt_front_formation(s,fb);
+}
 static int dm1wt_west_entry_try(M11_GameViewState *s,unsigned char *fb,int retries)
 {
  WT_REQUIRE(dm1g3_walk(s,fb,18,30,3)&&dm1cavern_wait_step_gate(s)&&dm1m3_square(s,17,30)==0xb4&&
@@ -334,6 +360,15 @@ static int dm1wt_west_entry_try(M11_GameViewState *s,unsigned char *fb,int retri
    for(int wait=0;wait<200&&(dm1m3_square(s,14,30)&7)!=4;wait++)WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the released gate closes again");
    return dm1wt_west_entry_try(s,fb,retries-1);
   }
+  /* A Worm that reaches the party is fought by striking and stepping away. */
+  for(int gi=0,gx,gy;gi<s->world.things->groupCount&&retries>0;gi++)
+   if(s->world.things->groups[gi].health[0]&&s->world.things->groups[gi].creatureType==15&&locate_group(s,gi,&gx,&gy,NULL)==3&&
+      abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)==1&&dm1m3_walk_one(s,20,30,3,0)) {
+    WT_REQUIRE(dm1wt_worm(s,fb,gi,-1,-1,0),"the Worm that reaches the waiting party is fought");
+    return dm1wt_west_entry_try(s,fb,retries-1);
+   }
+  if(retries>0&&dm1wt_wounded(s))
+   return dm1wt_fall_back(s,fb)&&dm1wt_west_entry_try(s,fb,retries-1);
   WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the party waits on the pad for the corridor to clear");
  }
  WT_REQUIRE(dm1cavern_face(s,2),"the party faces the wall button again after waiting");

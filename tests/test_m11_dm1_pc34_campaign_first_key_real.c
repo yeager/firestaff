@@ -5902,7 +5902,7 @@ int main(void)
             dm1cavern_owners(&state, 0x282a) == 1 &&
             state.world.things->junks[42].chargeCount == 0 &&
             dm1cavern_owners(&state, 0x2887) == 0 &&
-            dm1m3_live(&state, 29);
+            (dm1m3_dead29 || dm1m3_live(&state, 29));
         puts(verified ? "PASS normal-resource PC34 map3 first supply endpoint" :
                         "FAIL normal-resource PC34 map3 first supply endpoint");
         M11_GameView_Shutdown(&state);

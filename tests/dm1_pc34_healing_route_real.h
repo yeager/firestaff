@@ -462,6 +462,8 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
     /* The original HoC return walk naturally pays the cooldown. A later
      * local dose instead waits actual source ticks without moving/staging. */
     uint64_t recoveryReceiptCursor = s->world.dm1RuntimeEventSequence;
+    /* A creature that followed the party may strike meanwhile. */
+    int recipientWounds = 0;
     if (!resumeInitialRoute)
         for (int tick = 0; tick < 256 && s->actionDisabledTicks[1] > 0 && !s->partyDead; ++tick) {
             unsigned short hp[3], poison[3];
@@ -470,6 +472,8 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
                 poison[hero] = s->world.party.champions[hero].poisonDose;
             }
             (void)M11_GameView_AdvanceIdleTick(s);
+            if (recipient->hp.current < hp[recipientIndex])
+                recipientWounds += hp[recipientIndex] - recipient->hp.current;
             if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
                 for (int hero = 0; hero < 3; ++hero) {
                     const struct ChampionState_Compat *champion = &s->world.party.champions[hero];
@@ -494,7 +498,7 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
         }
     }
     if (key_owner_count(s, flaskThing) != 1 || key_owner_count(s, outgoing) != 1 ||
-        recipient->hp.current < expectedHp || s->world.party.champions[0].hp.current == 0 ||
+        recipient->hp.current + recipientWounds < expectedHp || s->world.party.champions[0].hp.current == 0 ||
         iaido->hp.current == 0 || wuuf->hp.current == 0 ||
         s->world.things->groups[169].health[0] != 0 ||
         key_owner_count(s, (THING_TYPE_GROUP << 10) | 169) != 0 ||
