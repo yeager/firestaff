@@ -244,8 +244,9 @@ int dm1_v1_viewport_runtime_materialization_decide_pc34(
      * live records at draw time, not an earlier square thing-chain snapshot. */
     if (f0115Eligible && input->liveProjectiles) {
         int i;
-        for (i = 0; i < input->liveProjectiles->count &&
-                    i < PROJECTILE_LIST_CAPACITY; ++i) {
+        /* Slots are reused, so free ones lie between live ones and the
+         * count is no bound. */
+        for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
             const struct ProjectileInstance_Compat *projectile =
                 &input->liveProjectiles->entries[i];
             if (!dm1_v1_viewport_runtime_projectile_is_active_pc34(projectile) ||
@@ -316,8 +317,7 @@ int dm1_v1_viewport_runtime_materialization_decide_pc34(
     }
     if (f0115Eligible && input->liveExplosions) {
         int i;
-        for (i = 0; i < input->liveExplosions->count &&
-                    i < EXPLOSION_LIST_CAPACITY; ++i) {
+        for (i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
             const struct ExplosionInstance_Compat *explosion =
                 &input->liveExplosions->entries[i];
             /* ReDMCSB DUNVIEW.C:5958-5994 branches the live C15 record's

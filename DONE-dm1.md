@@ -14407,3 +14407,13 @@ keep their three finishes. Each boot has its own contact shadow, and the
 shadow follows the drawn edge. Alcoves and the inventory are unchanged.
 The [review](docs/dm1/modern-object-visual-review.md#scanned-floor-armour) lists
 the scores and gaps.
+
+## Rebirth effects and effects behind a free slot
+
+DM1 draws C100 and C101 in the altar ahead, from item 696 and the scales of
+F0115, in Original and Modern. PC 3.4 only: the other editions still skip them.
+Lists of projectiles and explosions reuse free slots. Several loops stopped at
+the number of live records, so an effect in a later slot vanished when an
+earlier one ended. They now look at every slot.
+`m11_dm1_side_creatures_real` and
+`dm1_v1_viewport_runtime_materialization_pc34_compat` cover both.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- When a champion is brought back to life at the altar, the lightning and the burst of fire show in the niche. DM1 never drew them, and CSB Modern left its 3D view meanwhile.
+- In DM1, a spell or explosion no longer disappears from view when an older one ends.
 - Wall texts in CSB Modern are cut into the stone, and can be read from a distance and on side walls. They were pixelated up close and scribbles elsewhere.
 - Walls two squares away in DM1 Modern no longer have a dark streaked strip along the floor and the ceiling.
 - Wall texts in DM1 Modern are cut into the stone and can be read from a distance and on side walls. They used to show as gray blobs there.

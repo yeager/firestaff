@@ -83,7 +83,6 @@ tests pass with original media, see `DONE-csb.md`.
 
 See [docs/csb/MODERN_CARVED_STONE.md](docs/csb/MODERN_CARVED_STONE.md).
 
-- Draw rebirth effects (explosion types 100 and 101) on an open square.
 - Check the stone on a real graphics card at 4K. Only software OpenGL was used.
 
 ## CSB Modern C01 live motion

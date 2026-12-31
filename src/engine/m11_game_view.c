@@ -64765,7 +64765,7 @@ static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
         live->reserved1 > DM1_PROJECTILE_THING_POISON_CLOUD ||
         live->projectileSubtype != (live->reserved1 & 255) ||
         !live->reserved3 || i < 0 || i >= PROJECTILE_LIST_CAPACITY ||
-        i >= world->projectiles.count || live != &world->projectiles.entries[i] ||
+        live != &world->projectiles.entries[i] ||
         live->mapIndex != world->party.mapIndex || (unsigned)live->cell > 3u ||
         (unsigned)live->direction > 3u || !world->dungeon ||
         !things || !things->rawThingData[THING_TYPE_PROJECTILE] ||
@@ -65347,6 +65347,9 @@ static void m11_dm1_modern_effect_end(const unsigned char *frame,int stride,
     s_m11_dm1_modern_effects.draws[number]=(uint8_t)s_m11_dm1_projectile_draws.count;
     s_m11_dm1_modern_effects.count=number;
 }
+
+/* M613 = 454, plus the first bitmap of G0210 aspect 3 (9), plus 1. */
+enum { M11_DM1_REBIRTH_BOLT_GRAPHIC = 464 };
 
 /* The bitmaps of G0210 aspects 3 and 10 to 13 (DUNGEON.C F0142). */
 static int m11_dm1_modern_spell_kind(int graphic)
@@ -73946,6 +73949,72 @@ static int m11_draw_dm1_fmtowns_alcove_item_from_loader(
     return receipt->destinationPixelsChanged;
 }
 
+/* ReDMCSB DUNVIEW.C F0115: a rebirth shows only in a front alcove, once F0107
+ * has drawn it, and only when its cell faces the party. Step 1 (C100) is the
+ * back of the lightning bolt (G0210 aspect 3), step 2 (C101) the fire of
+ * explosion aspect 0. Item 696 centers them at C3000+row and C3007+row; G2037
+ * and G2036 hold the scale of each distance. */
+static int m11_draw_dm1_alcove_rebirth(const M11_GameViewState *state,
+    unsigned char *frame, int stride, int height, int forward, int side,
+    int mapX, int mapY)
+{
+    static const short places[2][7][2] = {
+        {{112,53},{43,54},{180,54},{112,59},{10,60},{215,60},{112,70}},
+        {{112,57},{43,53},{180,54},{114,63},{11,63},{213,63},{112,76}}};
+    static const unsigned char scales[2][3] = {{32,20,15},{24,16,12}};
+    static uint8_t bitmap[320 * 200];
+    int drawn = 0;
+    if (!state || !frame || stride < M11_VIEWPORT_X + M11_VIEWPORT_W ||
+        height < M11_VIEWPORT_Y + M11_VIEWPORT_H || forward < 1 || forward > 3 ||
+        side < -1 || side > 1 || (forward == 1 && side) ||
+        !m11_is_dm1_source_kind(state->sourceKind) ||
+        !m11_dm1_pc34_layout_active(state)) return 0;
+    const int row = (3 - forward) * 3 + (side < 0 ? 1 : side > 0 ? 2 : 0);
+    const struct ExplosionList_Compat *list = &state->world.explosions;
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+        const struct ExplosionInstance_Compat *e = &list->entries[i];
+        const int step = e->explosionType - C100_EXPLOSION_REBIRTH_STEP1;
+        if (!e->reserved0 || step < 0 || step > 1 ||
+            e->mapIndex != state->world.party.mapIndex ||
+            e->mapX != mapX || e->mapY != mapY ||
+            e->cell != ((state->world.party.direction + 2) & 3)) continue;
+        const M11_AssetSlot *slot = M11_AssetLoader_Load(
+            (M11_AssetLoader *)&state->assetLoader, step ?
+                (unsigned)dm1_v1_explosion_aspect_to_graphic(DM1_EXPLOSION_ASPECT_FIRE) :
+                (unsigned)M11_DM1_REBIRTH_BOLT_GRAPHIC);
+        const int scale = scales[step][forward - 1];
+        if (!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)
+            continue;
+        const int w = ((int)slot->width * scale + (scale >> 1)) >> 5;
+        const int h = ((int)slot->height * scale + (scale >> 1)) >> 5;
+        const int left = places[step][row][0] - ((w + 1) >> 1);
+        const int top = places[step][row][1] - ((h + 1) >> 1);
+        if (w < 1 || h < 1 || w > (int)sizeof(bitmap) / h) continue;
+        memset(bitmap, 255, (size_t)w * h);
+        /* The random flips belong to the game's own random state, so the tick
+         * decides here. */
+        if (!dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+                bitmap, w, h, w, 0, 0, w, h, slot->pixels, slot->width,
+                slot->height, slot->width, 0, 0, scale, scale, 10,
+                (int)(state->world.gameTick & 1u), NULL)) continue;
+        const int effect = m11_dm1_modern_effect_begin(state, frame, stride, height);
+        for (int v = 0; v < h; ++v) for (int u = 0; u < w; ++u) {
+            const int x = left + u, y = top + v;
+            const int from = state->world.gameTick & 2u ? h - 1 - v : v;
+            const uint8_t color = bitmap[from * w + u];
+            if (color == 255u || x < 0 || y < 0 || x >= M11_VIEWPORT_W ||
+                y >= M11_VIEWPORT_H) continue;
+            if (effect) m11_dm1_modern_effect_pixel(x, y);
+            m11_dm1_modern_static_object_pixel(state, x, y);
+            frame[(M11_VIEWPORT_Y + y) * stride + M11_VIEWPORT_X + x] = color;
+        }
+        if (effect) m11_dm1_modern_effect_end(frame, stride, height,
+            step ? DM1_EFFECT_FIRE : DM1_EFFECT_BOLT);
+        ++drawn;
+    }
+    return drawn;
+}
+
 static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
                                            unsigned char* framebuffer,
                                            int fbW,
@@ -76274,6 +76343,10 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                                                    dm1_viewport_3d_f0115_c2500_c2900_row(
                                                        spec.relForward,
                                                        spec.relSide));
+                    if (faceDirection == 0 && spec.viewWallIndex < 13)
+                        (void)m11_draw_dm1_alcove_rebirth(state, framebuffer,
+                            fbW, fbH, spec.relForward, spec.relSide,
+                            cell.mapX, cell.mapY);
                 }
             } else if (hasMirrorProjection) {
                 /* A missing C346 source is a frame-local no-draw, never a
@@ -87188,7 +87261,7 @@ static int m11_build_projectile_digest(
 
     /* Check for other projectiles on source square (to detect
      * in-flight collisions when two projectiles converge). */
-    for (i = 0; i < world->projectiles.count; ++i) {
+    for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
         const struct ProjectileInstance_Compat* q = &world->projectiles.entries[i];
         if (i == otherProjectileIndex) continue;
         if (!m11_projectile_instance_active(q)) continue;
@@ -87342,7 +87415,7 @@ static int m11_build_projectile_digest(
     }
 
     /* Other projectiles on destination square. */
-    for (i = 0; i < world->projectiles.count; ++i) {
+    for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
         const struct ProjectileInstance_Compat* q = &world->projectiles.entries[i];
         if (i == otherProjectileIndex) continue;
         if (!m11_projectile_instance_active(q)) continue;
@@ -113623,12 +113696,12 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
         int map,x,y,cell;
         if(i<PROJECTILE_LIST_CAPACITY){
             const struct ProjectileInstance_Compat *p=&world->projectiles.entries[i];
-            if(i>=world->projectiles.count || p->slotIndex!=i || !p->reserved3)continue;
+            if(p->slotIndex!=i || !p->reserved3)continue;
             map=p->mapIndex;x=p->mapX;y=p->mapY;cell=p->cell;
         }else{
             const struct ExplosionInstance_Compat *e=
                 &world->explosions.entries[i-PROJECTILE_LIST_CAPACITY];
-            if(i-PROJECTILE_LIST_CAPACITY>=world->explosions.count || e->slotIndex<0)continue;
+            if(e->slotIndex!=i-PROJECTILE_LIST_CAPACITY || !e->reserved0)continue;
             map=e->mapIndex;x=e->mapX;y=e->mapY;cell=e->centered?4:e->cell;
         }
         if(map!=world->party.mapIndex)continue;
@@ -113685,6 +113758,32 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
             const struct ExplosionInstance_Compat *e=
                 &world->explosions.entries[i-PROJECTILE_LIST_CAPACITY];
             const int aspect=dm1_v1_explosion_type_to_aspect(e->explosionType);
+            const int step=e->explosionType-C100_EXPLOSION_REBIRTH_STEP1;
+            if(step==0 || step==1){
+                /* A rebirth lies in the alcove of a wall ahead, at the face
+                 * of its square. F0115 has 32 and 24 of 32 parts at D1C. */
+                M11_ViewportCell wall;
+                const float face=z-0.3f;
+                if(e->centered || ((e->cell-facing)&3)!=2 || face<0.4f ||
+                   !m11_sample_viewport_cell(state,(int)lroundf(z-side->back+0.25f),
+                       (int)lroundf(order[n].across-0.25f),&wall) ||
+                   !m11_viewport_cell_is_wall_like(&wall))continue;
+                const M11_AssetSlot *slot=M11_AssetLoader_Load(
+                    (M11_AssetLoader *)&state->assetLoader,(unsigned)(step?
+                        dm1_v1_explosion_aspect_to_graphic(aspect):
+                        M11_DM1_REBIRTH_BOLT_GRAPHIC));
+                if(!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)
+                    continue;
+                const float size=(0.45f+side->back)/face;
+                const float width=slot->width*size*(step?0.75f:1.0f);
+                const float high=slot->height*size*(step?0.75f:1.0f);
+                m11_dm1_modern_side_bitmap(out,step?DM1_EFFECT_FIRE:DM1_EFFECT_BOLT,slot,
+                    (int)(world->gameTick&3u),
+                    side->center+(order[n].across-0.25f)*side->focal/face-0.5f*width-side->left,
+                    side->horizon+((step?76.0f:70.0f)-side->horizon)*size-0.5f*high,
+                    width,high,face,depth,face-0.1f,things);
+                continue;
+            }
             if(aspect<0 || aspect>DM1_EXPLOSION_ASPECT_SMOKE)continue;
             const int here=e->mapX==world->party.mapX && e->mapY==world->party.mapY;
             const M11_AssetSlot *slot=M11_AssetLoader_Load(
@@ -113803,7 +113902,7 @@ int M11_GameView_CopyDm1ModernProgressiveProjectileOwners(
     const M11_Dm1ProjectileHostPresentationReceipt *r=&s_m11_dm1_projectile_draws.draws[0].receipt;
     int slot=r->sourceProjectileSlot;
     if(!r->valid || !r->objectMaterial || r->graphicsId!=523 ||
-       slot<0 || slot>=PROJECTILE_LIST_CAPACITY || slot>=state->world.projectiles.count ||
+       slot<0 || slot>=PROJECTILE_LIST_CAPACITY ||
        !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(&state->world,slot))return 0;
     const struct ProjectileInstance_Compat *live=&state->world.projectiles.entries[slot];
     if(live->mapIndex!=r->sourceMapIndex || live->mapX!=r->sourceMapX ||

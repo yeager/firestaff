@@ -25247,3 +25247,10 @@ one-time DM1-shaped snapshot, or follow a source branch they missed:
 records. Diamond Edge and Hardcleave have no focused check. The comparison
 used ReDMCSB Release 2 (Atari ST), and natural play with original media
 remains open.
+
+## CSB Modern rebirth at the altar
+
+The two steps of a rebirth (C100 and C101) are lightning and fire in the
+alcove ahead. The view used to go back to the original pixels. An unlikely
+rebirth on an open square no longer refuses the view.
+`csb_v22_wide_alcove_viewport_gl_original_E` covers both steps.

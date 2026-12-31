@@ -858,10 +858,8 @@ int dm1_v1_f0115_runtime_instance_summary_pc34(
      * projectile on the current map square. An allocated cache slot is not
      * enough: reserved3 is the M10 active marker. */
     if (input->projectiles) {
-        int count = input->projectiles->count;
-        if (count < 0) count = 0;
-        if (count > PROJECTILE_LIST_CAPACITY) count = PROJECTILE_LIST_CAPACITY;
-        for (i = 0; i < count; ++i) {
+        /* Free slots lie between live ones, so the count is no bound. */
+        for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
             const struct ProjectileInstance_Compat* projectile =
                 &input->projectiles->entries[i];
             if (projectile->slotIndex >= 0 && projectile->reserved3 != 0 &&
@@ -876,10 +874,7 @@ int dm1_v1_f0115_runtime_instance_summary_pc34(
     /* ReDMCSB DUNVIEW.C F0115:5916-5933 similarly restarts for live F0220
      * explosion records. Keep invalid/empty slots out of the render receipt. */
     if (input->explosions) {
-        int count = input->explosions->count;
-        if (count < 0) count = 0;
-        if (count > EXPLOSION_LIST_CAPACITY) count = EXPLOSION_LIST_CAPACITY;
-        for (i = 0; i < count; ++i) {
+        for (i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
             const struct ExplosionInstance_Compat* explosion =
                 &input->explosions->entries[i];
             if (explosion->slotIndex >= 0 && explosion->reserved0 != 0 &&

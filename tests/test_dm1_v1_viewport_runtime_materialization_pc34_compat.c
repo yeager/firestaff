@@ -182,6 +182,20 @@ int main(void)
               d1c.liveRenderableProjectileKineticEnergies[0] == 73,
               "native C14 admits only verified PC34 GRAPHICS.DAT material");
 
+        /* The first of two effects has ended: its slot is free and the count
+         * is one, but the second one is still there. */
+        projectiles.entries[5] = projectiles.entries[0];
+        explosions.entries[5] = explosions.entries[0];
+        projectiles.entries[0].reserved3 = explosions.entries[0].reserved0 = 0;
+        projectiles.entries[0].slotIndex = explosions.entries[0].slotIndex = -1;
+        CHECK(dm1_v1_viewport_runtime_materialization_decide_pc34(&input, &d1c) &&
+              d1c.liveProjectileCount == 1 && d1c.liveExplosionCount == 1,
+              "effects behind a free slot stay visible");
+        projectiles.entries[0] = projectiles.entries[5];
+        explosions.entries[0] = explosions.entries[5];
+        memset(&projectiles.entries[5], 0, sizeof(projectiles.entries[5]));
+        memset(&explosions.entries[5], 0, sizeof(explosions.entries[5]));
+
         projectiles.entries[0].mapX = 12;
         projectiles.entries[0].cell = 1;
         explosions.entries[0].currentFrame = 3;

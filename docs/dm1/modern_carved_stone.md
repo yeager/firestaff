@@ -118,6 +118,17 @@ become points of light in their original places and colors. The strokes of an
 energy door shine in the color of the active palette, and the space between
 them stays open. This step runs only with the carved stone.
 
+## Rebirth at the altar
+
+`m11_draw_dm1_alcove_rebirth` draws the two steps of F0115 in an alcove ahead,
+in Original and Modern. Step 1 (C100) is bitmap 464, the back of the lightning
+bolt, with scales 32, 20 and 15 at zones C3000 to C3006. Step 2 (C101) is the
+fire explosion with scales 24, 16 and 12 at zones C3007 to C3013. In Modern
+they become the lightning and fire of the next section, also beside the
+original view. The original flips the bitmaps at random. The tick decides
+here, so the game's own random numbers stay as they are. In the capture tool,
+`burst64_1:0:4:17:2:70` and `burst65_1:0:4:17:2:70` show them.
+
 ## Spells and explosions
 
 `M11_GameView_LiftDm1ModernEffects` takes the bitmaps of spells in flight and

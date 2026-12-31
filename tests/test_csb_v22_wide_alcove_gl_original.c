@@ -171,6 +171,29 @@ int main(int argc, char **argv)
     glBindTexture(GL_TEXTURE_2D,texture);
     glGetTexImage(GL_TEXTURE_2D,0,GL_RGBA,GL_UNSIGNED_BYTE,shared);
     if (glGetError()!=GL_NO_ERROR || memcmp(decorated,shared,sizeof(shared))) FAIL();
+    /* F0115 draws both steps of a rebirth in the alcove, and no other
+     * explosion there. None may refuse the view. */
+    {
+        static const unsigned types[3]={100u,101u,0u};
+        const int base=dungeon.thing_data_bases[15],count=dungeon.thing_type_counts[15];
+        uint8_t kept[8];
+        if (chest+8>dungeon.raw_size) FAIL();
+        memcpy(kept,dungeon.raw_data+chest,sizeof(kept));
+        dungeon.thing_data_bases[15]=chest;
+        dungeon.thing_type_counts[15]=1;
+        write16(dungeon.raw_data+sensor,(2u<<14)|(15u<<10));
+        for (int i=0;i<3;++i) {
+            size_t drawn=0;
+            write16(dungeon.raw_data+chest+2,0x8000u|types[i]);
+            if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                    projection,shared,sizeof(shared),W*4,&quads)) FAIL();
+            for (size_t p=0;p<sizeof(plain);p+=4) drawn+=memcmp(plain+p,shared+p,3)!=0;
+            if (types[i] ? drawn<100 : drawn!=0) FAIL();
+        }
+        memcpy(dungeon.raw_data+chest,kept,sizeof(kept));
+        dungeon.thing_data_bases[15]=base;
+        dungeon.thing_type_counts[15]=count;
+    }
     /* The other absolute cell is not in the alcove pass. */
     write16(dungeon.raw_data+sensor,(1u<<14)|((unsigned)object_type<<10));
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,

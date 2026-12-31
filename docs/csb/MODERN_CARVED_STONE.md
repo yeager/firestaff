@@ -95,6 +95,13 @@ F0115.
 `csb_modern_dungeon_capture` can add one to a view: `NAME:LEVEL:X:Y:DIR:PALETTE:s80:1`
 is a fireball one step ahead and `e0:0` is a fire explosion around the party.
 
+A rebirth at the altar is lightning inside the niche (type 100) and then a
+burst of fire (type 101). F0115 draws them only in an alcove ahead, on the cell
+that faces the party. Their height follows zones C3006 and C3013, and their
+size follows scales 32 and 24. Until 2026-12-31 the whole view went back to
+the original pixels meanwhile. `5:3:2:0:0:b64:1` and `5:3:2:0:0:b65:1` show
+them.
+
 ## Thrown objects and crowded halls
 
 An object without a flight model of its own (armour, potions, chests and some
@@ -107,5 +114,5 @@ level 8 at 20,18, the farthest ones are left out.
 ## Known gaps
 
 - The stone has only been checked with software OpenGL, not on a graphics card.
-- Rebirth effects (explosion types 100 and 101) on an open square still show
-  the original pixels.
+- Rebirth effects (explosion types 100 and 101) on an open square are not
+  drawn. The game only makes them in an altar.

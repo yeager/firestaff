@@ -419,6 +419,9 @@ typedef struct CSB_V22_GLViewportState {
         float x, y, z, scale; /* Bottom centre on the wall plane. */
     } alcove_scans[CSB_V22_GL_MAX_ACTORS];
     int alcove_scan_count;
+    /* Rebirths in the front alcoves of this view. */
+    struct { uint16_t handle; int step; float x, plane; } rebirths[4];
+    int rebirth_count;
     float stone_rooms[CSB_V22_GL_MAX_STONE_ROOMS][4];
     int stone_room_count;
     int carved_stone;
@@ -2744,6 +2747,10 @@ static int viewport_spell_volume(CSB_V22_GLViewportState *state, int kind,
     if (kind == CSB_V22_VOLUME_FIRE) {
         static const float fire[3] = {1.0f, 0.30f, 0.055f};
         memcpy(volume->color, fire, sizeof(fire));
+    } else if (kind == CSB_V22_VOLUME_BOLT && !aspect) {
+        /* The yellow of the original lightning. */
+        static const float bolt[3] = {1.0f, 0.82f, 0.10f};
+        memcpy(volume->color, bolt, sizeof(bolt));
     } else if (kind >= CSB_V22_VOLUME_POISON) {
         /* The dark palettes leave these bitmaps almost black. */
         static const float cloud[2][3] = {{0.14f, 0.34f, 0.042f}, {0.23f, 0.21f, 0.18f}};
@@ -5982,6 +5989,21 @@ static int prepare_wide_wall_decals(
                     if (thing->map_x != cell->map_x || thing->map_y != cell->map_y ||
                         thing->cell != ((runtime->party_dir + 2) & 3)) continue;
                     if (thing->type == 4) continue; /* F0115 breaks before creatures. */
+                    if (thing->type == 14) continue;
+                    if (thing->type == 15) {
+                        /* F0115 draws a rebirth only here. The other
+                         * explosions have no place in a wall. */
+                        const int step = (int)thing->explosion_type - 100;
+                        if (step >= 0 && step <= 1 && state->rebirth_count <
+                                (int)(sizeof(state->rebirths) / sizeof(state->rebirths[0]))) {
+                            const int item = state->rebirth_count++;
+                            state->rebirths[item].handle = thing->handle;
+                            state->rebirths[item].step = step;
+                            state->rebirths[item].x = (float)cell->lateral;
+                            state->rebirths[item].plane = 0.5f - (float)cell->depth;
+                        }
+                        continue;
+                    }
                     if (thing->type < 5 || thing->type > 10) return -1;
                     native = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                         thing->type, thing->object_subtype);
@@ -6562,6 +6584,7 @@ static int draw_wide_contents_internal(
             state->fluxcage_texture_valid=1;
         }
         state->alcove_scan_count = 0;
+        state->rebirth_count = 0;
         state->stone_room_count = 0;
         /* F0172 opens a flight of stairs along the axis of its square. */
         for (int i = 0; state->carved_stone && i < scene->cells.count &&
@@ -6619,6 +6642,9 @@ static int draw_wide_contents_internal(
                  * the volumes are admitted there. */
                 int type=raw>>5;
                 CSB_V22_WideEffectPlacement placement;
+                /* A rebirth shows only in an alcove. */
+                if (thing->explosion_type == 100u || thing->explosion_type == 101u)
+                    continue;
                 if (scene->cells.cells[ci].depth>3 ||
                     !(viewport_volumes_enabled() || type==1 || type==5 ||
                       (type==6 && (raw&4))) ||
@@ -6764,6 +6790,19 @@ static int draw_wide_contents_internal(
                     f31_explosion_aspect(near_effects[i].explosion_type)),
                 near_effects[i].handle, 2, eye[0], eye[1], eye[2] - 0.60f,
                 1.15f, runtime);
+        }
+        for (int i = 0; count >= 0 && i < state->rebirth_count; ++i) {
+            /* DUNVIEW.C F0115: item 696 centers step 1, the lightning, at
+             * C3006 (112,70) and step 2, the fire, at C3013 (112,76) with
+             * scales 32 and 24. The D1C wall is 160 x 111 pixels from row 9.
+             * Fire breaks out of the alcove. The lightning stays inside. */
+            const int step = state->rebirths[i].step;
+            (void)viewport_spell_volume(state,
+                step ? CSB_V22_VOLUME_FIRE : CSB_V22_VOLUME_BOLT, NULL,
+                state->rebirths[i].handle, step, state->rebirths[i].x,
+                step ? 0.40f : 0.45f,
+                state->rebirths[i].plane + (step ? 0.05f : -0.06f),
+                step ? 0.75f : 0.55f, runtime);
         }
         if (count < 0 ||
             !csb_v22_gl_renderer_set_source_specular_light(&state->renderer,

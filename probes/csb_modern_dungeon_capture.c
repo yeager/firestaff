@@ -17,7 +17,7 @@ static void write16(uint8_t *p,unsigned v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);
 /* Put a spell in flight (0x80 to 0x87) or an explosion (type 0 to 40) on a
  * square, in the spare record at the end of raw_data. */
 static int add_effect(CSB_V1_DungeonData *d,int record,int level,int x,int y,
-                      int spell,int what)
+                      int spell,int what,int cell)
 {
     const int type=spell?14:15;
     int column=x,columns=0,square=d->level_offsets[level]+x*d->level_heights[level]+y;
@@ -43,7 +43,7 @@ static int add_effect(CSB_V1_DungeonData *d,int record,int level,int x,int y,
         for(int c=column+1;c<columns;c++)write16(counts+c*2,read16(counts+c*2)+1u);
         d->raw_data[square]|=0x10;
     }
-    write16(link,(unsigned)type<<10);
+    write16(link,(unsigned)type<<10|(unsigned)cell<<14);
     d->thing_data_bases[type]=record;
     d->thing_type_counts[type]=1;
     write16(d->raw_data+record,0xfffeu);
@@ -172,7 +172,9 @@ int main(int argc,char **argv)
             const int ex=x+ahead[direction&3][0]*steps,ey=y+ahead[direction&3][1]*steps;
             if(ex<0 || ey<0 || ex>=dungeon->level_widths[level] ||
                ey>=dungeon->level_heights[level] ||
-               !add_effect(dungeon,spare,level,ex,ey,effect=='s',(int)what))
+               !add_effect(dungeon,spare,level,ex,ey,effect=='s',(int)what,
+                   /* A rebirth lies in the alcove that faces the party. */
+                   effect!='s' && what>=100?(direction+2)&3:0))
                 fprintf(stderr,"%s: effect not added\n",name);
         }
         csb_v22_gl_viewport_close(&viewport);

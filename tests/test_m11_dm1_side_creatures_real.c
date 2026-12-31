@@ -84,6 +84,44 @@ int main(void)
             ++failed;
         }
     }
+    /* DUNVIEW.C F0115 draws both steps of a rebirth in the altar ahead, around
+     * C3000 and C3007, but not when its cell faces another way. */
+    for (int away = 1; away <= 2; ++away) for (int type = 100; type <= 102; ++type) {
+        static uint8_t before[320 * 200];
+        const int turned = type == 102;
+        struct ExplosionInstance_Compat *effect = &view.world.explosions.entries[1];
+        int left = 224, right = -1, top = 136, bottom = -1;
+        view.world.party.mapX = 4;
+        view.world.party.mapY = 18 - away;
+        view.world.party.direction = 2;
+        view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+        memset(&view.world.explosions, 0, sizeof(view.world.explosions));
+        M11_GameView_Draw(&view, before, 320, 200);
+        /* Slot 0 is free, as after an earlier explosion. */
+        view.world.explosions.count = 1;
+        effect->slotIndex = effect->reserved0 = 1;
+        effect->explosionType = turned ? 101 : type;
+        effect->mapX = 4;
+        effect->mapY = 18;
+        effect->cell = turned ? 1 : 0;
+        effect->maxFrames = 2;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
+            const int at = (y + 33) * 320 + x;
+            if (frame[at] == before[at]) continue;
+            if (x < left) left = x;
+            if (x > right) right = x;
+            if (y < top) top = y;
+            if (y > bottom) bottom = y;
+        }
+        if (turned ? right >= 0 : right < 0 || abs((left + right) / 2 - 112) > 4 ||
+                abs((top + bottom) / 2 - (type == 100 ? (away == 1 ? 70 : 59) :
+                                                       (away == 1 ? 76 : 63))) > 4) {
+            printf("FAIL: rebirth %d at %d covers %d,%d to %d,%d\n", type, away,
+                   left, top, right, bottom);
+            ++failed;
+        }
+    }
     M11_GameView_Shutdown(&view);
     printf("%zu side creature views, %d failed\n",
            sizeof(cases) / sizeof(cases[0]), failed);

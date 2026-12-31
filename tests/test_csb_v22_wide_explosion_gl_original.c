@@ -174,8 +174,8 @@ int main(int argc, char **argv)
     write16(dungeon.raw_data+record+2,0x80b2u); /* flux is a separate pass */
     if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
-    write16(dungeon.raw_data+record+2,0x80e5u); /* unsupported C15 101 */
-    if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+    write16(dungeon.raw_data+record+2,0x80e5u); /* A rebirth shows only in an alcove. */
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
     /* An additional panoramic D3 lane uses the same source C15 aspect.
      * Open its approach through the controlled wall row. */
