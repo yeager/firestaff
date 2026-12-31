@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import distance_transform_cdt, gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 
 from dm1_joints import normals, turn, unit
@@ -380,6 +380,91 @@ def stains(p, wide, fine):
     return sum(part * map_coordinates(grain, (p / cell).T, order=1, mode="grid-wrap") for cell, part in ((wide, 1.0), (fine, 0.75)))
 
 
+def couatl(model):
+    """Two new fangs. The old ones were cast in one piece with the lower lip, which held the jaw."""
+    middle = model.middle()
+    ivory = model.uv[(np.linalg.norm(middle - (0.140, 1.189, 0.394), axis=1) < 0.002)][:1]
+    gone = np.zeros(len(middle), bool)
+    made = []
+    for path in (
+        [(0.092, 1.222, 0.428), (0.081, 1.175, 0.420), (0.072, 1.155, 0.407), (0.062, 1.130, 0.390), (0.057, 1.115, 0.381)],
+        [(0.138, 1.222, 0.394), (0.131, 1.180, 0.387), (0.122, 1.165, 0.374), (0.108, 1.145, 0.362), (0.092, 1.130, 0.352)],
+    ):
+        line = spline(path, 60)
+        gap, near = cKDTree(line).query(middle)
+        gone |= (gap < 0.0145) & (middle[:, 1] < 1.213) & (near < 59)
+        t = np.linspace(0, 1, 9)
+        spine = line[(t * 47).astype(int)]
+        along = rows(np.gradient(spine, axis=0))
+        side = rows(np.cross(along, (0.6, 0.0, -0.8)))
+        third = np.cross(along, side)
+        turns = 2 * np.pi * np.arange(8) / 8
+        radius = 0.0135 * (1 - t) ** 0.7 + 0.0006
+        ring = side[:, None] * np.cos(turns)[None, :, None] + third[:, None] * np.sin(turns)[None, :, None]
+        p = (spine[:, None] + radius[:, None, None] * ring).reshape(-1, 3)
+        a = (8 * np.arange(8)[:, None] + np.arange(8)).ravel()
+        b = (8 * np.arange(8)[:, None] + (np.arange(8) + 1) % 8).ravel()
+        f = np.concatenate([np.stack([a, b, a + 8], 1), np.stack([b, b + 8, a + 8], 1)])
+        out = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+        if np.einsum("ij,ij->i", out, p[f].mean(1) - spine[f[:, 0] // 8]).mean() < 0:
+            f = f[:, ::-1]
+        made.append((p, f))
+    print("  old fang faces", gone.sum())
+    model.drop(gone)
+    for p, f in made:
+        model.add(p, f, np.repeat(ivory, len(f), 0))
+
+
+def spare_square(model):
+    """The largest square of the maps that no face uses: its corner and side, in map pixels."""
+    size = model.maps["colour"].shape[0]
+    used = Image.new("L", (size, size))
+    draw = ImageDraw.Draw(used)
+    for t in model.uv * size:
+        draw.polygon([tuple(v) for v in t], fill=255, outline=255, width=3)
+    room = distance_transform_cdt(np.pad(np.asarray(used) == 0, 1))[1:-1, 1:-1]
+    y, x = np.unravel_index(room.argmax(), room.shape)
+    half = room[y, x] - 4
+    return x - half, y - half, 2 * half
+
+
+def wizard_eye(model):
+    """Two inner eyelids, grey and veined, that close over the eye from the sides (Shut.L and .R)."""
+    size = model.maps["colour"].shape[0]
+    x0, y0, n = spare_square(model)
+    corner, side = np.array((x0, y0)) / size, n / size
+    print("  spare square", n, "pixels")
+    down, right = np.mgrid[0:n, 0:n] / (n - 1)  # right runs from the free edge to the hinge
+    grain = gaussian_filter(np.random.default_rng(8).standard_normal((n, n)), (1.2, 7))
+    vein = gaussian_filter(np.random.default_rng(9).standard_normal((n, n)), (2.5, 9))
+    grain, vein = grain / grain.std(), vein / vein.std()
+    lines = np.exp(-((vein / 0.16) ** 2))
+    tone = 0.46 * np.exp(0.13 * grain) * (0.62 + 0.38 * np.clip(right / 0.25, 0, 1))
+    skin = tone[..., None] * (1.0, 0.97, 0.90) * (1 - 0.35 * lines[..., None] * (0.3, 1.0, 1.0))
+    model.maps["colour"][y0 : y0 + n, x0 : x0 + n] = skin
+    model.maps["surface"][y0 : y0 + n, x0 : x0 + n, 1] = 0.30
+    model.maps["surface"][y0 : y0 + n, x0 : x0 + n, 2] = 0
+    if "ao" in model.maps:
+        model.maps["ao"][y0 : y0 + n, x0 : x0 + n] = 1
+    slope = np.gradient(gaussian_filter(0.5 * grain + lines, 0.8))
+    normal = rows(np.stack([-0.35 * slope[1], 0.35 * slope[0], np.ones((n, n))], -1))
+    model.maps["normal"][y0 : y0 + n, x0 : x0 + n] = (normal + 1) / 2
+    across, up = 9, 13
+    v, u = np.mgrid[0:up, 0:across]
+    v, u = v.ravel() / (up - 1), u.ravel() / (across - 1)
+    cell = np.arange((up - 1) * across).reshape(-1, across)[:, :-1].ravel()
+    f = np.concatenate([np.stack([cell, cell + 1, cell + across], 1), np.stack([cell + 1, cell + across + 1, cell + across], 1)])
+    uv = (corner + side * (0.03 + 0.94 * np.stack([u, v], 1)))[f]
+    for sign in (1, -1):
+        slit = 7 * np.cos(np.pi * (v - 0.5)) ** 2
+        yaw = np.radians(slit + (48 - slit) * u) * sign
+        rise = np.radians((26 - 52 * v) * np.sqrt(1 - (0.93 * u) ** 2) - 1)
+        edge = 0.007 * np.exp(-((u / 0.10) ** 2))  # a thicker rim along the slit
+        r = 0.601 + edge
+        p = np.stack([r * np.cos(rise) * np.sin(yaw), 0.62 + r * np.sin(rise), r * np.cos(rise) * np.cos(yaw)], 1)
+        model.add(p, f[:, ::-1] if sign > 0 else f, uv[:, ::-1] if sign > 0 else uv)
+
+
 def golem(model):
     """The smooth clay gets the grain, the pits and the dull face of hewn stone."""
     even = lambda p, tint: np.ones(len(p))
@@ -391,12 +476,21 @@ def golem(model):
 
 
 def trolin(model):
-    """Leathery pores and old dirt on the pale, knotted hide."""
+    """Leathery pores, old dirt and blue and green dapples on the pale, knotted hide."""
     even = lambda p, tint: np.ones(len(p))
     fur(model, even, lambda p: np.ones_like(p), length=0.005, shade=0.14, relief=0.7)
     p, _, at = model.texels()
     dirt = np.clip(0.30 + 0.28 * stains(p, 0.10, 0.03), 0, 0.85)
-    model.maps["colour"][at] *= 1 + dirt[:, None] * (np.array((0.52, 0.45, 0.36)) - 1)
+    colour = model.maps["colour"][at] * (1 + dirt[:, None] * (np.array((0.52, 0.45, 0.36)) - 1))
+    # The hide is dappled: slate blue on the body, mossy green from the thighs down.
+    mark = np.clip(0.75 * stains(p * (1.0, 0.62, 1.0), 0.060, 0.022) + 0.05, 0, 1)
+    face = np.clip((np.linalg.norm(p - (0.0, 1.50, 0.45), axis=1) - 0.10) / 0.12, 0, 1)
+    club = np.clip((-0.53 - p[:, 0]) / 0.04, 0, 1) * np.clip((0.70 - p[:, 1]) / 0.04, 0, 1)
+    legs = np.clip((0.70 + 0.12 * stains(p, 0.15, 0.05) - p[:, 1]) / 0.2, 0, 1)[:, None]
+    light = colour.mean(1, keepdims=True)
+    tint = light * ((1 - legs) * (0.50, 0.82, 1.36) + legs * (0.66, 1.08, 0.56))
+    amount = (0.80 * mark * (0.35 + 0.65 * face) * (1 - club))[:, None]
+    model.maps["colour"][at] = colour * (1 - amount) + tint * amount
 
 
 def lord_order(model):
@@ -454,11 +548,54 @@ def ant_man(model):
 
 
 def swamp_slime(model):
-    """The bark of the stem and cap melts into rounded slime."""
-    r = np.hypot(model.p[:, 0], model.p[:, 2])
-    arms = (r > 0.225) & (model.p[:, 1] < 1.40) & (model.p[:, 1] > 0.54)
+    """A stout column of slime with a flat crown. Dark, wet mouths open around the crown."""
+    p = model.p
+    r = np.hypot(p[:, 0], p[:, 2])
+    y = p[:, 1].copy()
+    arms = (r > 0.225) & (y < 1.40) & (y > 0.54)
     smooth(model, ~arms, 9)
     swell_relief(model, 5)
+    r, y = np.hypot(p[:, 0], p[:, 2]), p[:, 1].copy()
+    # the stem, thicker and slightly waisted, and under the crown wide enough to carry it
+    stem = r * np.interp(y, [0, 0.12, 0.3, 0.55, 0.9, 1.1, 1.22, 1.34], [1.0, 1.12, 1.45, 1.65, 1.62, 1.75, 2.05, 2.4])
+    under = np.interp(r, [0, 0.2, 0.5, 0.6], [0, 0.42, 0.5, 0.6])
+    ease = np.clip((y - 1.28) / 0.08, 0, 1)
+    grown = np.where(arms, r + 0.05, (1 - ease) * stem + ease * under)
+    # the dome sinks to a flat top with upright sides
+    top = np.clip((y - 1.43) / 0.05, 0, 1) * ~arms
+    share = np.clip(r / 0.485, 0, 1)
+    rings = np.arange(0, 0.52, 0.03)
+    dome = np.array([y[~arms & (np.abs(r - ring) < 0.03)].max() for ring in rings])
+    below = np.interp(r, rings, np.maximum.accumulate(dome[::-1])[::-1]) - y  # keeps the lining under the skin
+    flat = 1.43 + 0.33 * (1 - share**6) - 0.8 * below
+    p[:, 1] = y + top * (flat - y)
+    size = np.maximum(r, 1e-6)
+    p[:, [0, 2]] *= ((1 - top) * grown + top * np.minimum(r * 1.03, 0.49))[:, None] / size[:, None]
+    mouths = [(np.sin(a), 1.575 + 0.02 * np.cos(3 * a), np.cos(a)) for a in 2 * np.pi * (np.arange(9) + 0.08) / 9]
+
+    def mouth(q):
+        """How far each point lies inside a mouth, from 0 at the lips to 1 in the middle."""
+        near = np.full(len(q), 9.0)
+        for x, h, z in mouths:
+            side = q[:, 0] * z - q[:, 2] * x
+            out = q[:, 0] * x + q[:, 2] * z
+            near = np.minimum(near, np.where(out > 0.2, np.hypot(side / 0.078, (q[:, 1] - h) / 0.062), 9))
+        return near
+
+    deep = np.clip(1.15 - mouth(p), 0, 1)
+    deep = deep * deep * (3 - 2 * deep)
+    lips = np.exp(-(((mouth(p) - 1.25) / 0.25) ** 2))
+    out = p[:, [0, 2]] / np.maximum(np.hypot(p[:, 0], p[:, 2]), 1e-6)[:, None]
+    p[:, [0, 2]] += out * (0.020 * lips - 0.055 * deep)[:, None]
+    q, _, at = model.texels()
+    gap = mouth(q)
+    colour = model.maps["colour"][at]
+    colour *= (0.04 + 0.96 * np.clip((gap - 0.72) / 0.35, 0, 1))[:, None]
+    colour *= 1 + 0.55 * np.exp(-(((gap - 1.22) / 0.14) ** 2))[:, None]
+    model.maps["colour"][at] = colour
+    rough = model.maps["surface"][at]
+    rough[:, 1] = np.where(gap < 1, np.maximum(rough[:, 1], 0.9), rough[:, 1])
+    model.maps["surface"][at] = rough
 
 
 def water(model):
@@ -525,12 +662,150 @@ def rock_pile(model):
     grow = np.clip(1 - (gap - 0.055) / 0.09, 0, 1)
     grow = (grow * grow * (3 - 2 * grow))[:, None]
     model.p += grow * ((model.p - eye) * 1.0 + np.array((0.0, -0.012, 0.085)))
+    # Four loose stones that close the opening at rest. They wait in a row far in front of the
+    # heap, where the rig can tell them apart, and the poses carry them in (ROCK_LID).
+    middle = model.middle()
+    corner = model.p[model.f]
+    out = rows(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]))[:, 0]
+    y0, z0 = 0.44, -0.23
+    stone = (np.hypot((middle[:, 2] - z0) / 0.225, (middle[:, 1] - y0) / 0.265) < 1) & (middle[:, 0] > 0.3) & (out > 0.05)
+    front = np.percentile(middle[stone, 0], 90)
+    stone = stone & (middle[:, 0] > front - 0.22)
+    print("  stone faces", stone.sum())
+    faces = np.flatnonzero(stone)
+    for i, (size, roll) in enumerate(((1.12, 10), (1.0, 200), (0.95, 100), (0.6, 45))):
+        def carry(p):
+            q = np.stack([z0 - p[:, 2], p[:, 1] - y0, np.maximum(p[:, 0] - front, -0.35)], 1)
+            return size * q @ turn((0, 0, 1), roll).T + (0, 0.5, 3 + i)
+        model.copy(faces, carry)
+
+
+def ramp(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def horse_head(model):
+    """DM2: a larger head, held high, with a lighter face. It used to sink between the collars."""
+
+    def head(p):
+        return ramp((0.55 * (p[:, 1] - 1.55) + 0.83 * (p[:, 2] - 0.08) + 0.03) / 0.06) * (np.abs(p[:, 0]) < 0.13)
+
+    w = head(model.p)[:, None]
+    hinge = np.array((0, 1.52, 0.06))
+    q, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    hide = head(q) * np.clip(8 * (colour[:, 0] - 1.25 * colour[:, 2]), 0, 1) * np.clip(1 - 3 * (colour.min(1) - 0.35), 0, 1)
+    model.maps["colour"][at] = colour * (1 + hide[:, None] * (np.array((0.75, 0.62, 0.50))))
+    model.p += w * (1.22 * (model.p - hinge) @ turn((1, 0, 0), -17).T + hinge + (0, 0.035, 0.0) - model.p)
+    short = lambda p, tint: head(p) * np.clip(8 * (tint[:, 0] - 1.2 * tint[:, 2]), 0, 1)
+    fur(model, short, lambda p: np.stack([0 * p[:, 0], 0.7 + 0 * p[:, 0], -0.7 + 0 * p[:, 0]], 1), length=0.025, shade=0.12, relief=0.4)
+
+
+def larva(model):
+    """DM2: eyes that show under the brow, and a mouth that is more than a crease."""
+    for x in (0.092, -0.110):
+        eye = np.array((x, 1.575, 1.425))
+        gap = np.linalg.norm(model.p - eye, axis=1)
+        model.p += (0.022 * ramp(1 - gap / 0.045))[:, None] * np.array((0.45 * np.sign(x), 0.05, 0.9))
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    rough = model.maps["surface"][at]
+    for x in (0.092, -0.110):
+        front = (p[:, 2] > 1.38) & (np.abs(p[:, 0] - x) < 0.06)
+        side, up = p[:, 0] - x - 0.006 * np.sign(x), p[:, 1] - 1.573
+        ring = np.hypot(side, up * 1.25)
+        ball = front * ramp((0.030 - ring) / 0.004)
+        slit = ramp((0.007 - np.abs(side) - 0.10 * np.abs(up)) / 0.003)
+        iris = np.array((0.95, 0.62, 0.06)) * (1 - 0.45 * ramp((ring - 0.012) / 0.016))[:, None]
+        colour += ball[:, None] * (iris * (1 - 0.97 * slit)[:, None] - colour)
+        rim = front * np.exp(-(((ring - 0.034) / 0.006) ** 2))
+        colour *= 1 - 0.7 * rim[:, None]
+        rough[:, 1] = np.where(ball > 0.5, 0.06, rough[:, 1])
+    face = (p[:, 2] > 1.25) & (np.abs(p[:, 0]) < 0.19)
+    line = p[:, 1] - 1.492 + 0.5 * p[:, 0] ** 2
+    colour *= 1 - 0.85 * (face * np.exp(-((line / 0.007) ** 2)))[:, None]
+    colour *= 1 + 0.35 * (face * np.exp(-(((np.abs(line) - 0.020) / 0.009) ** 2)))[:, None]
+    model.maps["colour"][at], model.maps["surface"][at] = colour, rough
+    fur(model, lambda p, tint: np.ones(len(p)), lambda p: np.ones_like(p), length=0.005, shade=0.12, relief=0.6)
+
+
+def beaked_plant(model):
+    """DM2: clearer greens, a lit rind and pale veins. It lives in the darkest caves."""
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    vein = np.exp(-((stains(p, 0.045, 0.018) / 0.16) ** 2))
+    green = np.clip(6 * (colour[:, 1] - colour[:, 0]), 0, 1)
+    colour = np.clip(colour, 0, 1) ** 0.72
+    colour *= 1 + (green * (0.30 * vein + 0.10 * stains(p, 0.09, 0.03)))[:, None]
+    model.maps["colour"][at] = colour
+    fur(model, lambda p, tint: np.ones(len(p)), lambda p: np.ones_like(p), length=0.005, shade=0.10, relief=0.5)
+
+
+def trident_mage(model):
+    """DM2: worn weave, a redder lining and bright metal, so that the figure is not one dark mass."""
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    red = np.clip(6 * (colour[:, 0] - 1.35 * colour[:, 1]), 0, 1)[:, None]
+    brass = (np.clip((np.abs(p[:, 0]) - 0.50) / 0.03, 0, 1))[:, None]
+    wear = 1 + 0.16 * stains(p, 0.05, 0.02)[:, None]
+    cloth = np.clip(colour, 0, 1) ** 0.74 * wear
+    lining = np.clip(colour * (2.1, 0.9, 0.9), 0, 1)
+    metal = np.clip(colour, 0, 1) ** 0.6 * (1.15, 0.95, 0.60)
+    model.maps["colour"][at] = (cloth * (1 - red) + lining * red) * (1 - brass) + metal * brass
+    rough = model.maps["surface"][at]
+    rough[:, 1] = rough[:, 1] * (1 - brass[:, 0]) + 0.28 * brass[:, 0]
+    model.maps["surface"][at] = rough
+    fur(model, lambda p, tint: np.abs(p[:, 0]) < 0.48, lambda p: np.stack([0 * p[:, 0], 0 * p[:, 0] - 1, 0 * p[:, 0]], 1), length=0.09, shade=0.07, relief=0.4)
+
+
+def bat(model):
+    """DM2: a web of veins in the wings and short fur on the body."""
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    skin = np.clip(8 * (colour[:, 0] - 1.7 * colour[:, 1]), 0, 1) * np.clip((np.abs(p[:, 0]) - 0.30) / 0.1, 0, 1)
+    branch = np.exp(-((stains(p, 0.13, 0.05) / 0.10) ** 2)) + 0.6 * np.exp(-((stains(p + 3.1, 0.05, 0.02) / 0.10) ** 2))
+    model.maps["colour"][at] = colour * (1 - skin * 0.55 * np.clip(branch, 0, 1))[:, None] * (1 + 0.12 * skin * stains(p, 0.2, 0.08))[:, None]
+    body = lambda p, tint: np.clip(1 - 8 * (tint[:, 0] - 1.7 * tint[:, 1]), 0, 1) * np.clip((0.42 - np.abs(p[:, 0])) / 0.08, 0.15, 1)
+    fur(model, body, lambda p: np.stack([0 * p[:, 0], 0 * p[:, 0] - 0.7, 0 * p[:, 0] - 0.7], 1), length=0.05, shade=0.20, relief=0.7)
+
+
+def ooze(model):
+    """DM2: wet through and through, in a clearer purple."""
+    swell_relief(model, 4)
+    p, _, at = model.texels()
+    colour = model.maps["colour"][at]
+    purple = np.clip(6 * (colour[:, 2] - 1.08 * colour[:, 1]), 0, 1)[:, None]
+    light = colour.mean(1, keepdims=True)
+    colour = colour * (1 - purple) + purple * light * (1.10, 0.62, 1.55)
+    model.maps["colour"][at] = colour * (1 + 0.10 * stains(p, 0.12, 0.05))[:, None]
+    rough = model.maps["surface"][at]
+    rough[:, 1] *= 0.35
+    model.maps["surface"][at] = rough
+
+
+def lion_man(model):
+    """DM2: short fur on the smooth limbs and belly, longer in the mane."""
+    away = lambda p: np.clip(np.linalg.norm(p - (0.0, 1.45, 0.45), axis=1) / 0.10 - 0.6, 0, 1)
+    fur(model, lambda p, tint: away(p), lambda p: np.stack([0.25 * np.sign(p[:, 0]), 0 * p[:, 0] - 1, 0 * p[:, 0] - 0.2], 1), length=0.055, shade=0.12, relief=0.7)
+
+
+def barbarian(model):
+    """DM2: pores, body hair and dirt on the bare skin."""
+    bare = lambda tint: np.clip(4 * (tint[:, 0] - 0.35), 0, 1)
+    fur(model, lambda p, tint: bare(tint), lambda p: np.ones_like(p), length=0.005, shade=0.10, relief=0.6)
+    hair = lambda p, tint: 0.7 * bare(tint) * np.clip(0.6 + 0.5 * stains(p, 0.12, 0.05), 0, 1) * (p[:, 1] < 1.38)
+    fur(model, hair, lambda p: np.stack([0.3 * np.sign(p[:, 0]), 0 * p[:, 0] - 1, 0 * p[:, 0]], 1), length=0.03, shade=0.12, relief=0.3)
+    p, _, at = model.texels()
+    dirt = np.clip(0.14 + 0.09 * stains(p, 0.10, 0.035) + 0.4 * ramp((0.35 - p[:, 1]) / 0.35), 0, 0.7)
+    model.maps["colour"][at] *= 1 + dirt[:, None] * (np.array((0.55, 0.44, 0.36)) - 1)
 
 
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
-    0: scorpion, 1: swamp_slime, 2: giggler, 4: rat, 5: ruster, 7: rock_pile, 9: golem, 10: mummy, 16: trolin,
+    0: scorpion, 1: swamp_slime, 2: giggler, 3: wizard_eye, 4: rat, 5: ruster, 7: rock_pile, 9: golem, 10: mummy, 13: couatl, 16: trolin,
     17: wasp, 20: water, 21: oitu, 22: demon, 25: lord_order, 44: hound, 56: ant_man,
+    109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 182: lion_man,
 }
 
 if __name__ == "__main__":

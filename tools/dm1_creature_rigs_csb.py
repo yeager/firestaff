@@ -4,7 +4,7 @@ The keys are 40 plus the CSB creature type, as csb_v22_sculpt_file() looks them 
 
 import numpy as np
 
-from dm1_creature_poses import attitude, between_two, biped, biped_pose, chain, gait, nowhere, pitch, stance
+from dm1_creature_poses import add_jaw, attitude, between_two, biped, biped_pose, chain, gait, nowhere, pitch, stance
 from dm1_creature_rigs_beasts import amble, quadruped, quadruped_pose, quadruped_strike
 from dm1_creature_rigs_robed import side_limits
 from dm1_joints import turn
@@ -259,6 +259,12 @@ RIGS[44] = dict(
     span=0.60,
     frame=62,
     offset=(0, 0, -0.30),
+)
+RIGS[44] = add_jaw(
+    RIGS[44], "Head", (0.02, 1.24, 1.22), (-0.03, 1.13, 1.46),
+    line=[(1.20, 1.25), (1.34, 1.25), (1.40, 1.205), (1.46, 1.165), (1.52, 1.15)],
+    inside=lambda p: p[:, 1] > 1.05,
+    walk=lambda t: -4 + 5 * wave(4 * t), strike=(-8, 26), yaw=-12,
 )
 
 

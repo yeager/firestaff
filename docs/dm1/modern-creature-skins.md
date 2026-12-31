@@ -122,6 +122,28 @@ hem. The Mummy's bandages have threads and its skin is dull, the Oitu looks like
 old bone, the Giant Wasp has hair on its thorax, and the Giant Scorpion's shell is
 pitted.
 
+## Closer to Original
+
+Claude compared the outlines and poses with the original front, side, back and
+attack graphics. The differences that mattered were corrected in the prepared
+mesh and the rig:
+
+- The Swamp Slime has a stout trunk that widens into a flat crown, with dark
+  mouths around it. The blue tentacles stay.
+- The Rock Pile is a plain heap of stones and planks until it strikes. Four loose
+  stones, copied from one in its side, close the opening. Now and then two arms
+  feel their way out. In the strike the stones fly aside, and the eye, the fangs
+  and six arms burst out.
+- The Water Elemental lies as a restless pool and rises to its full height in the
+  strike. Column and jets slide into themselves, so nothing passes the floor.
+- The Wizard Eye has two grey inner eyelids. They leave a slit at rest and open in
+  the strike.
+- The Vexirk raises both hands beside its hood when it casts.
+- The Trolin's hide is dappled in blue, and green below the knees.
+- The Red Dragon, the Pain Rat, the Couatl and the Hellhound have a lower jaw that
+  opens in the bite (`add_jaw`). The Couatl has new fangs, since the old ones were
+  one piece with its lower lip.
+
 ## Fire and plasma
 
 The Black Flame and the Materializer have no solid surface. In stone rooms
@@ -169,9 +191,15 @@ The DM2 bodies are not scored. They were compared with Original in the dungeon,
 in software OpenGL. The beaked plant, the archer larva and the axe warrior 66 are
 not placed at the start of the game and were checked in another creature's place.
 
+The edit tool also corrects eight of them. The horse-headed fighter holds a larger
+head higher, with a lighter face. The archer larva has yellow eyes and a visible
+mouth. The mage with tridents has worn cloth, a red lining and bright metal. The
+slime is wet and purple, the bat has veins in its wings, the lion man has short fur,
+the barbarian has pores and dirt, and the beaked plant has a lighter rind.
+
 ## Scores
 
-Claude scored the bodies on 2026-12-30, and seventeen of them again on 2026-12-31
+Claude scored the bodies on 2026-12-30, and twenty-one of them again on 2026-12-31
 after corrections, from turnaround sheets and game
 captures at 1920 × 1200, rendered in software. The reviewer also made the
 rigs, and nobody has played with the bodies on a real graphics card. Each
@@ -186,33 +214,33 @@ covers the shared meshes and uses another scale.
 | Creature | Form | Surface | Motion | Character | Total | Main weakness |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Giant Scorpion | 20 | 21 | 16 | 20 | 77 | Legs slide slightly in the walk |
-| Swamp Slime | 18 | 20 | 18 | 18 | 74 | The cap still recalls a mushroom |
+| Swamp Slime | 19 | 20 | 18 | 20 | 77 | The crown still has a skirt like a mushroom |
 | Giggler | 20 | 21 | 17 | 19 | 77 | Looks more comical than sly |
-| Wizard Eye | 22 | 21 | 16 | 22 | 81 | One loop on the back has no eye |
-| Pain Rat | 19 | 22 | 16 | 19 | 76 | The outline still has coarse tufts |
+| Wizard Eye | 22 | 21 | 17 | 23 | 83 | One loop on the back has no eye |
+| Pain Rat | 19 | 22 | 17 | 20 | 78 | The outline still has coarse tufts |
 | Ruster | 21 | 20 | 16 | 19 | 76 | Lowest fan blade stands off the hub in profile |
 | Screamer | 21 | 20 | 17 | 19 | 77 | The roots never move |
-| Rock Pile | 20 | 19 | 17 | 20 | 76 | Stones shift in three groups, not one by one |
+| Rock Pile | 20 | 19 | 19 | 23 | 81 | Red roots of the arms show between the resting stones |
 | Ghost | 21 | 21 | 17 | 21 | 80 | Faint in front of dark halls |
 | Stone Golem | 20 | 22 | 17 | 18 | 77 | Human face |
 | Mummy | 20 | 21 | 17 | 20 | 78 | Loose strips barely swing |
 | Skeleton | 21 | 21 | 18 | 21 | 81 | Shield arm moves stiffly |
-| Couatl | 22 | 21 | 17 | 21 | 81 | Feathers do not fold |
-| Vexirk | 21 | 20 | 16 | 20 | 77 | The robe hides every step |
+| Couatl | 22 | 21 | 18 | 22 | 83 | Feathers do not fold |
+| Vexirk | 21 | 20 | 17 | 21 | 79 | The robe hides every step |
 | Magenta Worm | 22 | 21 | 17 | 21 | 81 | Coil shape hides the crawl |
-| Trolin | 19 | 21 | 17 | 19 | 76 | Club and hand form one stiff piece |
+| Trolin | 19 | 22 | 17 | 21 | 79 | Club and hand form one stiff piece |
 | Giant Wasp | 19 | 21 | 16 | 19 | 75 | Added rear legs |
 | Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
-| Water Elemental | 20 | 22 | 18 | 19 | 79 | The scene behind is not refracted |
+| Water Elemental | 20 | 22 | 19 | 21 | 82 | The scene behind is not refracted |
 | Oitu | 20 | 20 | 17 | 20 | 77 | Short steps for such long legs |
 | Demon | 21 | 20 | 17 | 21 | 79 | Tentacles of a pair cross each other |
 | Lord Chaos | 21 | 20 | 15 | 21 | 77 | Cloak stretches in the strike |
-| Red Dragon | 22 | 21 | 17 | 21 | 81 | Tail mostly hidden in front views |
+| Red Dragon | 22 | 21 | 18 | 22 | 83 | Tail mostly hidden in front views |
 | Lord Order | 20 | 22 | 15 | 19 | 76 | Not placed in the original dungeon, seen only in tests |
 | Grey Lord | 21 | 20 | 16 | 20 | 77 | Not placed in the original dungeon, seen only in tests |
 | Slime Devil (CSB) | 21 | 20 | 16 | 20 | 77 | Tiny eyes, the foot does not creep |
 | Flying Eye (CSB) | 21 | 20 | 16 | 21 | 78 | Four claws on each hand |
-| Hellhound (CSB) | 21 | 21 | 17 | 20 | 79 | Only the mane has loose fur |
+| Hellhound (CSB) | 21 | 21 | 18 | 20 | 80 | Only the mane has loose fur |
 | Ant Man (CSB) | 20 | 21 | 17 | 19 | 77 | Club and hand form one stiff piece |
 | Muncher (CSB) | 21 | 21 | 17 | 20 | 79 | Armpits stretch in the strike |
 | Viper Demon (CSB) | 22 | 21 | 17 | 21 | 81 | The coil does not slither |

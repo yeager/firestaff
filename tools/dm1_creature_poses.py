@@ -159,3 +159,24 @@ def gait(t, stride, lift):
         swing = max(0.0, np.cos(a))
         feet.append(((0, lift * swing, stride * np.sin(a)), 25 * swing))
     return feet
+
+
+def add_jaw(spec, parent, hinge, tip, line, inside, walk, strike, yaw=0.0, reach=0.3):
+    """Give a rig a lower jaw. line holds (z, y) points along the mouth: what lies below it and
+    inside belongs to the jaw. walk gives the opening in degrees at each time, strike the opening
+    before and in the bite. yaw is the way the head faces in the sculpt."""
+    z, y = np.array(line, float).T
+    below = lambda p: inside(p) & (p[:, 2] > z[0]) & (p[:, 1] < np.interp(p[:, 2], z, y))
+    old = spec.get("limits", {})
+    anywhere = lambda p: np.ones(len(p), bool)
+    limits = {j[0]: lambda p, own=old.get(j[0], anywhere): own(p) & ~below(p) for j in spec["joints"]}
+    face = turn((0, 1, 0), yaw)
+    drop = lambda a: {"Jaw": face @ pitch(float(a)) @ face.T}
+    stride, blow = spec["walk"], spec["strike"]
+    bite = between_two(dict(a=strike[0]), dict(a=strike[1]))
+    return spec | dict(
+        joints=spec["joints"] + [("Jaw", parent, hinge, tip, reach, 1, 1)],
+        limits=limits | {"Jaw": below},
+        walk=lambda t: stride(t) | drop(walk(t)),
+        strike=lambda u: blow(u) | drop(bite(u)["a"]),
+    )

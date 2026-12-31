@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from dm1_creature_poses import attitude, between_two, chain, heading, leg, pitch, step
+from dm1_creature_poses import add_jaw, attitude, between_two, chain, heading, leg, pitch, step
 from dm1_joints import turn
 
 RIGS = {}
@@ -92,8 +92,8 @@ RAT_READY = dict(
 RAT_BLOW = dict(
     rump=(8, 0, 0),
     chest=(6, -6, 0),
-    neck=(-14, 0, 0),
-    head=(-14, 0, 10),
+    neck=(-20, 0, 0),
+    head=(-24, 0, 12),
     shift=(0, 0.02, 0.32),
     feet=dict(FL=(0, 0.04, 0.26), FR=(0, 0.0, 0.24), HL=(0, 0.05, 0.12), HR=(0, 0.03, 0.0)),
     tail=[(8, -8)] * 6,
@@ -129,6 +129,12 @@ RIGS[4] = dict(
     span=0.56,
     frame=64,
     offset=(0, 0, -0.35),
+)
+RIGS[4] = add_jaw(
+    RIGS[4], "Head", (0, 0.62, 1.18), (0, 0.52, 1.36),
+    line=[(1.19, 0.60), (1.25, 0.60), (1.32, 0.575), (1.44, 0.555)],
+    inside=lambda p: (p[:, 1] > 0.40) & ((np.abs(p[:, 0]) < 0.075) | (p[:, 2] < 1.24)),
+    walk=lambda t: 2 + 6 * max(0.0, wave(4 * t)), strike=(0, 30),
 )
 
 
@@ -181,8 +187,8 @@ DRAGON_READY = dict(
 DRAGON_BLOW = dict(
     rump=(5, 0, 0),
     chest=(4, -4, 0),
-    neck=(4, -4, 0),
-    head=(-14, 0, 8),
+    neck=(-2, -4, 0),
+    head=(-20, 0, 6),
     shift=(0, -0.06, 0.24),
     feet=dict(FL=(0.05, 0.0, 0.30), FR=(0, 0, 0.05), HL=(0, 0, 0.05), HR=(0, 0.04, 0.05)),
     tail=[(2, 26)] * 6,
@@ -207,6 +213,12 @@ RIGS[24] = dict(
     span=0.43,
     frame=128,
     offset=(0, 0, -1.2),
+)
+RIGS[24] = add_jaw(
+    RIGS[24], "Head", (0, 1.10, 1.78), (0, 0.85, 2.17),
+    line=[(1.77, 1.13), (1.80, 1.13), (1.90, 1.08), (2.0, 0.985), (2.1, 0.92), (2.2, 0.89)],
+    inside=lambda p: p[:, 1] > 0.70,
+    walk=lambda t: -5 + 5 * wave(2 * t + 0.3), strike=(-9, 24),
 )
 
 
@@ -268,6 +280,7 @@ RIGS[15] = dict(
 
 
 # Couatl: Tripo text-to-model. It hovers just clear of the floor.
+COUATL_FANGS = 144  # the last vertices, from edit_dm1_creature.py
 COUATL_NECK = [
     (0.05, 0.12, 0.38),
     (0.09, 0.50, 0.38),
@@ -329,12 +342,18 @@ RIGS[13] = dict(
         0.1,
         **between_two(
             dict(flap=(26, 24, 0), neck=(-16, -12, -8, 0, 8, 22), hover=0.12, surge=-0.10),
-            dict(flap=(-22, -30, 28), neck=(22, 16, 10, 6, -8, -32), hover=0.10, surge=0.12),
+            dict(flap=(-22, -30, 28), neck=(22, 16, 10, 4, -12, -44), hover=0.10, surge=0.12),
         )(u),
     ),
     span=0.62,
     frame=64,
     planted=False,
+)
+RIGS[13] = add_jaw(
+    RIGS[13], "Neck5", (-0.05, 1.28, 0.19), (0.13, 1.16, 0.41),
+    line=[(0.19, 1.28), (0.30, 1.245), (0.36, 1.215), (0.40, 1.19), (0.42, 1.19)],
+    inside=lambda p: (p[:, 1] > 1.02) & (p[:, 0] > -0.10) & (p[:, 0] < 0.30) & (np.arange(len(p)) < len(p) - COUATL_FANGS),
+    walk=lambda t: 3 + 6 * wave(2 * t), strike=(0, 38), yaw=38,
 )
 
 
@@ -615,9 +634,12 @@ EYE_STALKS = [
 ]
 
 
-def eye_pose(t, look=(0, 0, 0), lift=0.0, surge=0.0, reach=0.0):
-    """reach swings every stalk toward the front, in degrees."""
+def eye_pose(t, look=(0, 0, 0), lift=0.0, surge=0.0, reach=0.0, wide=1.0):
+    """reach swings every stalk toward the front, in degrees. wide opens the inner eyelids."""
     pose = {"shift": {"Ball": (0.03 * wave(t + 0.2), 0.20 + 0.05 * wave(2 * t) + lift, surge)}, "Ball": attitude(*look)}
+    for name, side in (("Shut.L", 1), ("Shut.R", -1)):
+        pose[name] = attitude(0, side * 46 * wide, 0)
+        pose["shift"][name] = tuple(attitude(*look) @ (-side * 0.045 * wide**2, 0, -0.05 * wide**2))
     for i in range(len(EYE_STALKS)):
         pose[f"Stalk{i}"] = attitude(9 * wave(2 * t + 0.37 * i) + reach, 0, 9 * wave(t + 0.23 * i))
     return pose
@@ -630,19 +652,33 @@ def eye_limits():
     return keep
 
 
+def eyelids(sculpt_limits):
+    """The last vertices are the inner eyelids of edit_dm1_creature.py, one joint each."""
+    lid = lambda p: np.arange(len(p)) >= len(p) - 2 * EYELID
+    first = lambda p: np.arange(len(p)) < len(p) - EYELID
+    keep = {name: lambda p, own=own: own(p) & ~lid(p) for name, own in sculpt_limits.items()}
+    return keep | {"Shut.L": lambda p: lid(p) & first(p), "Shut.R": lambda p: ~first(p)}
+
+
+EYELID = 9 * 13
+
+
 RIGS[3] = dict(
     name="Wizard Eye",
     sha256="605e05330a1317af9a8266a702534d3b30b746e4a576b0c84356c3918479f14e",
     joints=[("Ball", None, (0, 0.62, -0.05), (0, 0.66, 0.05), 0.60, 1, 1)]
-    + [(f"Stalk{i}", "Ball", a, b, 0.10, 1, 1) for i, (a, b) in enumerate(EYE_STALKS)],
-    limits=eye_limits(),
+    + [(f"Stalk{i}", "Ball", a, b, 0.10, 1, 1) for i, (a, b) in enumerate(EYE_STALKS)]
+    + [(name, "Ball", (0, 0.62, 0), (0, 0.72, 0), 0.6, 1, 1) for name in ("Shut.L", "Shut.R")],
+    limits=eyelids(eye_limits()),
     grip=4.0,
-    walk=lambda t: eye_pose(t, (4 * wave(2 * t + 0.1), 16 * wave(t), 3 * wave(t + 0.3))),
+    walk=lambda t: eye_pose(
+        t, (4 * wave(2 * t + 0.1), 16 * wave(t), 3 * wave(t + 0.3)), wide=0.10 + 0.04 * wave(3 * t) + 0.55 * max(0.0, wave(t + 0.55)) ** 6
+    ),
     strike=lambda u: eye_pose(
         0.1,
         **between_two(
-            dict(look=(-16, 0, 0), lift=0.06, surge=-0.14, reach=-16),
-            dict(look=(12, 0, 0), lift=-0.02, surge=0.26, reach=30),
+            dict(look=(-16, 0, 0), lift=0.06, surge=-0.14, reach=-16, wide=0.05),
+            dict(look=(12, 0, 0), lift=-0.02, surge=0.26, reach=30, wide=1.0),
         )(u),
     ),
     span=0.56,
@@ -662,38 +698,65 @@ ROCK_ARMS = [
 ]
 
 
-def rock_pose(t, heap=(0, 0, 0), surge=0.0, whip=0.0, maw=0.0, wild=1.0, gape=0.0):
-    """gape spreads the stones on both sides and lifts the ones on top, in degrees."""
+# The four loose stones: where edit_dm1_creature.py leaves them, where they close the opening, and
+# where they end up when the creature bursts out, with their attitude there.
+ROCK_LID = [
+    ((0.05, 0.84, 0.50), (0.02, 1.30, 0.36), (-50, 0, 8)),
+    ((-0.15, 0.40, 0.50), (-0.62, 0.24, 0.72), (-10, -35, 30)),
+    ((0.25, 0.37, 0.52), (0.68, 0.24, 0.74), (-10, 40, -25)),
+    ((0.06, 0.15, 0.62), (0.12, 0.12, 0.98), (-60, 0, 20)),
+]
+
+
+def rock_pose(t, heap=(0, 0, 0), surge=0.0, whip=0.0, maw=0.0, wild=1.0, gape=0.0, out=1.0, peek=0.0):
+    """gape spreads the stones on both sides and lifts the ones on top, in degrees. out goes from 0,
+    a plain heap of stones, to 1, with the arms and the jaws in the open. peek lets two arms
+    feel their way out of a closed heap."""
     side = [gape + wild * 4 * wave(2 * t + lag) for lag in (0.10, 0.45)]
     top = wild * wave(2 * t + 0.25)
+    lean = attitude(*heap)
+    shift = {"Heap": (0, 0, surge), "Top": (0, 0.004 * gape + 0.018 * top, 0), "Maw": lean @ (0, 0.03 * (1 - out), -0.42 * (1 - out))}
     pose = {
-        "shift": {"Heap": (0, 0, surge), "Top": (0, 0.004 * gape + 0.018 * top, 0)},
-        "Heap": attitude(*heap),
+        "Heap": lean,
         "Maw": pitch(float(maw)),
         "Flank.L": attitude(0, 0, -side[0]),
         "Flank.R": attitude(0, 0, side[1]),
         "Top": attitude(-0.5 * gape + 4 * top, 0, wild * 4 * wave(t + 0.1)),
     }
-    for i in range(len(ROCK_ARMS)):
+    for i, (shut, flung, tilt) in enumerate(ROCK_LID):
+        at = (1 - out) * np.array(shut) + out * np.array(flung) + (0, 0.5 * out * (1 - out), 0)
+        at[2] += wild * 0.012 * wave(2 * t + 0.3 * i)
+        shift[f"Lid{i}"] = lean @ (at - (0, 0.5, 3 + i))
+        pose[f"Lid{i}"] = attitude(*(out * a + wild * 2.5 * wave(2 * t + 0.27 * i + 0.1 * k) for k, a in enumerate(tilt)))
+    for i, arm in enumerate(ROCK_ARMS):
+        seen = max(out, peek * (i in (1, 4)))
+        root = np.array(arm[0])
+        shift[f"Arm{i}0"] = lean @ ((1 - seen) * (root * (0.4, 0.75, 0) + (0, 0, -0.35) - root))
         for k in range(3):
+            if k:
+                shift[f"Arm{i}{k}"] = lean @ (-0.9 * (1 - seen) * (np.array(arm[k]) - arm[k - 1]))
             pose[f"Arm{i}{k}"] = attitude(
-                whip * (0.5, 0.8, 0.7)[k] + wild * 10 * wave(2 * t + 0.21 * i - 0.15 * k),
+                seen * whip * (0.5, 0.8, 0.7)[k] + wild * 10 * wave(2 * t + 0.21 * i - 0.15 * k),
                 wild * 11 * wave(t + 0.31 * i - 0.12 * k),
                 wild * 9 * wave(2 * t + 0.4 * i - 0.15 * k),
             )
-    return pose
+    return pose | {"shift": {n: tuple(v) for n, v in shift.items()}}
 
 
 def rock_limits():
-    clear = lambda p: ((p[:, 2] < 0.38) | (p[:, 1] < 0.6)) & ~((np.abs(p[:, 0] - 0.04) < 0.30) & (p[:, 2] > 0.15) & (p[:, 1] < 0.95))
+    eye = lambda p: np.linalg.norm(p - (0.055, 0.81, 0.49), axis=1) < 0.13
+    fang = lambda p: (np.abs(p[:, 0] - 0.04) < 0.30) & (p[:, 2] > 0.44) & (p[:, 1] > 0.2) & (p[:, 1] < 0.65)
+    clear = lambda p: ((p[:, 2] < 0.38) | (p[:, 1] < 0.6)) & ~fang(p) & ~((np.abs(p[:, 0] - 0.04) < 0.30) & (p[:, 2] > 0.15) & (p[:, 1] < 0.95))
     keep = {
         "Flank.L": lambda p: clear(p) & (p[:, 0] > 0.36),
         "Flank.R": lambda p: clear(p) & (p[:, 0] < -0.36),
         "Top": lambda p: clear(p) & (p[:, 1] > 0.98) & (np.abs(p[:, 0]) < 0.6),
+        "Heap": lambda p: ((p[:, 2] < 0.5) | (p[:, 1] < 0.6)) & ~eye(p) & ~fang(p),
+        "Maw": lambda p: ((np.abs(p[:, 0] - 0.04) < 0.24) & (p[:, 2] > 0.20) & (p[:, 1] < 0.84) & (p[:, 1] > 0.27)) | eye(p) | fang(p),
     }
-    keep |= {"Heap": lambda p: (p[:, 2] < 0.5) | (p[:, 1] < 0.6), "Maw": lambda p: (np.abs(p[:, 0] - 0.04) < 0.24) & (p[:, 2] > 0.20) & (p[:, 1] < 0.84) & (p[:, 1] > 0.27)}
-    keep.update({f"Arm{i}{k}": lambda p: (p[:, 2] > 0.26) & (p[:, 1] > 0.52) for i in range(len(ROCK_ARMS)) for k in range(3)})
-    return keep
+    keep |= {f"Arm{i}{k}": lambda p: (p[:, 2] > 0.26) & (p[:, 1] > 0.52) & ~eye(p) for i in range(len(ROCK_ARMS)) for k in range(3)}
+    keep = {name: lambda p, own=own: own(p) & (p[:, 2] < 2) for name, own in keep.items()}
+    return keep | {f"Lid{i}": lambda p, i=i: np.abs(p[:, 2] - 3 - i) < 0.5 for i in range(len(ROCK_LID))}
 
 
 RIGS[7] = dict(
@@ -706,16 +769,19 @@ RIGS[7] = dict(
         ("Flank.R", "Heap", (-0.50, 0.05, -0.05), (-0.62, 0.70, -0.05), 0.95, 1, 1),
         ("Top", "Heap", (0.0, 0.95, -0.10), (0.0, 1.45, -0.10), 0.95, 1, 1),
     ]
-    + [j for i, points in enumerate(ROCK_ARMS) for j in chain(f"Arm{i}", "Heap", points, 0.10)],
+    + [j for i, points in enumerate(ROCK_ARMS) for j in chain(f"Arm{i}", "Heap", points, 0.10)]
+    + [(f"Lid{i}", "Heap", (0, 0.5, 3 + i), (0, 0.6, 3 + i), 0.3, 1, 1) for i in range(len(ROCK_LID))],
     limits=rock_limits(),
     grip=7.0,
     relax=3,
-    walk=lambda t: rock_pose(t, (2 * wave(2 * t), 4 * wave(t), 2.5 * wave(t + 0.25)), 0.04 * wave(2 * t), maw=7 * wave(2 * t)),
+    walk=lambda t: rock_pose(
+        t, (1.2 * wave(2 * t), 2 * wave(t), 1.5 * wave(t + 0.25)), 0.03 * wave(2 * t), wild=0.6, out=0.0, peek=0.75 * max(0.0, wave(t)) ** 2
+    ),
     strike=lambda u: rock_pose(
         0.0,
         **between_two(
-            dict(heap=(-9, 0, 0), surge=-0.10, whip=-26, maw=-16, wild=0.4, gape=-3),
-            dict(heap=(11, 0, 0), surge=0.14, whip=40, maw=14, wild=0.4, gape=9),
+            dict(heap=(-9, 0, 0), surge=-0.10, whip=-26, maw=-16, wild=0.4, gape=-3, out=0.25),
+            dict(heap=(11, 0, 0), surge=0.14, whip=40, maw=14, wild=0.4, gape=9, out=1.0),
         )(u),
     ),
     span=0.43,
@@ -771,6 +837,10 @@ SLIME_ARMS = [
 ]
 
 
+# edit_dm1_creature.py moves the tentacles outward to make room for the thicker stem.
+SLIME_ARMS = [[(x * (1 + 0.05 / np.hypot(x, z)), y, z * (1 + 0.05 / np.hypot(x, z))) for x, y, z in arm] for arm in SLIME_ARMS]
+
+
 def slime_pose(t, stem=(0, 0, 0), cap=(0, 0, 0), throw=(0, 0), wild=1.0):
     """throw swings the tentacles forward and outward, in degrees."""
     pose = {"Stem": attitude(*stem), "Cap": attitude(*cap)}
@@ -787,10 +857,10 @@ def slime_pose(t, stem=(0, 0, 0), cap=(0, 0, 0), throw=(0, 0), wild=1.0):
 
 def slime_limits():
     r = lambda p: np.hypot(p[:, 0], p[:, 2])
-    arm = lambda p: (r(p) > 0.225) & (p[:, 1] < 1.42) & (p[:, 1] > 0.54)
+    arm = lambda p: (r(p) > np.interp(p[:, 1], [1.08, 1.36], [0.325, 0.46])) & (p[:, 1] < 1.42) & (p[:, 1] > 0.54)
     keep = {f"Arm{i}{k}": arm for i in range(8) for k in range(3)}
     keep["Cap"] = lambda p: p[:, 1] > 1.36
-    keep["Stem"] = lambda p: (r(p) < 0.235) & (p[:, 1] > 0.2) & (p[:, 1] < 1.5)
+    keep["Stem"] = lambda p: (r(p) < np.interp(p[:, 1], [1.08, 1.36], [0.335, 0.47])) & (p[:, 1] > 0.2) & (p[:, 1] < 1.5)
     keep["Foot"] = lambda p: p[:, 1] < 0.72
     return keep
 
@@ -802,7 +872,7 @@ def slime_paint(colour):
     blue = np.clip((b - g) * 12, 0, 1)[..., None]
     light = colour.mean(-1, keepdims=True)
     green = np.concatenate([light * 0.72 + 0.10 * light**2, light * 1.05, light * 0.26], -1)
-    return colour * blue + (0.45 * colour + 0.55 * green) * (1 - blue)
+    return colour * blue * (0.60, 1.0, 1.35) + (0.45 * colour + 0.55 * green) * (1 - blue)
 
 
 RIGS[1] = dict(
@@ -814,7 +884,7 @@ RIGS[1] = dict(
     sha256="d3bc690c8b4d8b026523d40834a6f8e0b81d52c4b8c973992705203478049ba6",
     joints=[
         ("Foot", None, (0, 0.0, 0), (0, 0.45, 0), 0.32, 1, 1),
-        ("Stem", "Foot", (0, 0.45, 0), (0, 1.35, 0), 0.22, 1, 1),
+        ("Stem", "Foot", (0, 0.45, 0), (0, 1.35, 0), 0.30, 1, 1),
         ("Cap", "Stem", (0, 1.40, 0), (0, 1.75, 0), 0.40, 1, 1),
     ]
     + [j for i, points in enumerate(SLIME_ARMS) for j in chain(f"Arm{i}", "Cap", points, 0.05)],
@@ -853,16 +923,23 @@ def water_paint(colour):
     return (deep * (1 - k) + mid * k) * (1 - top) + foam * top
 
 
-def water_pose(t, sink, lean=0.0, throw=0.0):
-    pose = {
-        "shift": {"Column": (0, -float(sink) + 0.05 * wave(t), 0)},
-        "Column": attitude(lean + 2 * wave(t), 5 * wave(t + 0.2), 4 * wave(t + 0.4)),
-        "Pool": turn((0, 1, 0), 3 * wave(t)),
-    }
-    for i in range(5):
+def water_pose(t, rise, lean=0.0, throw=0.0):
+    """rise goes from 0, a restless pool, to 1, the whole pillar. The column and the jets slide
+    into themselves like a telescope, so that nothing has to pass through the floor."""
+    low = 1 - float(rise)
+    shift = {f"Column{k}": (0, -low * (0.10, 0.27, 0.27)[k], 0) for k in range(3)}
+    pose = {f"Column{k}": attitude(lean / 3 + wave(t - 0.1 * k), 2 * wave(t + 0.2), 1.5 * wave(t + 0.4 - 0.1 * k)) for k in range(3)}
+    pose["Pool"] = turn((0, 1, 0), 3 * wave(t))
+    for i, jet in enumerate(WATER_JETS):
+        spread = np.array(jet[0]) * (1, 0, 1)
+        fall = -20 * np.sign(jet[3][0])
         for k in range(3):
-            pose[f"Jet{i}{k}"] = attitude(throw + 6 * wave(2 * t + 0.3 * i - 0.2 * k), 0, 8 * wave(2 * t + 0.21 * i - 0.2 * k))
-    return pose
+            slide = -0.3 * (np.array(jet[k]) - jet[k - 1]) if k else (0, -0.05, 0) + 0.2 * spread
+            shift[f"Jet{i}{k}"] = tuple(low * slide)
+            pose[f"Jet{i}{k}"] = attitude(
+                throw + (6 + 6 * low) * wave(2 * t + 0.3 * i - 0.2 * k), 0, low * fall + (8 + 4 * low) * wave(2 * t + 0.21 * i - 0.2 * k)
+            )
+    return pose | {"shift": shift}
 
 
 RIGS[20] = dict(
@@ -870,19 +947,21 @@ RIGS[20] = dict(
     sha256="33539b04b7cd935d8714c9001c160405e37ed1ead2e32f19831d91b45e862b10",
     joints=[
         ("Pool", None, (0, 0.0, 0), (0, 0.12, 0), 0.9, 1, 1),
-        ("Column", "Pool", (0, 0.25, 0), (0, 1.10, 0.05), 0.40, 1, 1),
+        ("Column0", "Pool", (0, 0.25, 0), (0, 0.52, 0.02), 0.40, 1, 1),
+        ("Column1", "Column0", (0, 0.52, 0.02), (0, 0.80, 0.03), 0.40, 1, 1),
+        ("Column2", "Column1", (0, 0.80, 0.03), (0, 1.10, 0.05), 0.40, 1, 1),
     ]
-    + [j for i, points in enumerate(WATER_JETS) for j in chain(f"Jet{i}", "Column", points, 0.12)],
+    + [j for i, points in enumerate(WATER_JETS) for j in chain(f"Jet{i}", "Column2", points, 0.12)],
     limits={
         "Pool": lambda p: p[:, 1] < 0.34,
-        "Column": lambda p: p[:, 1] > 0.10,
+        **{f"Column{k}": lambda p: p[:, 1] > 0.10 for k in range(3)},
         **{f"Jet{i}{k}": lambda p: p[:, 1] > 0.95 for i in range(5) for k in range(3)},
     },
     grip=4.0,
     relax=8,
-    walk=lambda t: water_pose(t, 0.42),
+    walk=lambda t: water_pose(t, 0.02 + 0.20 * max(0.0, wave(t)) ** 2),
     strike=lambda u: water_pose(
-        0.1, **between_two(dict(sink=0.60, lean=-6, throw=-8), dict(sink=-0.05, lean=14, throw=16))(u)
+        0.1, **between_two(dict(rise=0.02, lean=-6, throw=-8), dict(rise=1.08, lean=14, throw=16))(u)
     ),
     grade=water_paint,
     rough=(0.05, 0.22),

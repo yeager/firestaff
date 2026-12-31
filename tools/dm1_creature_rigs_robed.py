@@ -291,8 +291,8 @@ RIGS[14] = dict(
     walk=lambda t: robed_walk(2 * t, lean=3, stride=7, sway=4, arms=8),
     strike=lambda u: robed_pose(
         **between_two(
-            dict(chest=(-10, 0, 0), left=(20, 18), right=(20, 18), left_fore=(46, 0), right_fore=(46, 0), hands=(20, 20), head=(6, 0, 0)),
-            dict(chest=(14, 0, 0), left=(26, -4), right=(26, -4), left_fore=(6, 0), right_fore=(6, 0), hands=(24, 24), head=(-12, 0, 0)),
+            dict(chest=(8, 0, 0), left=(24, 4), right=(24, 4), left_fore=(20, 0), right_fore=(20, 0), hands=(20, 20), head=(4, 0, 0)),
+            dict(chest=(-9, 0, 0), left=(34, 34), right=(34, 34), left_fore=(66, 0), right_fore=(66, 0), hands=(6, 6), head=(-14, 0, 0)),
         )(u)
     ),
     span=57 / 64 / 1.8,
