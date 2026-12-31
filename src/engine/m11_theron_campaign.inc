@@ -841,7 +841,7 @@ static int m11_theron_campaign_draw_jp_wall_text(const M11_GameViewState* state,
     for (int line = 0; line < lines; ++line) {
         int n = 0;
         int x = M11_VIEWPORT_X + 112 - cells[line] * cellSize / 2;
-        int y = M11_VIEWPORT_Y + 68 - lines * 8 + line * 16;
+        int y = M11_VIEWPORT_Y + 64 - lines * 8 + line * 16;
         (void)m11_theron_campaign_jp_line(c, text + starts[line],
             ends[line] - starts[line], &n, pixels, width, height,
             x, y, cellSize, M11_COLOR_WHITE);
@@ -1143,20 +1143,50 @@ static void m11_theron_layout(const M11_GameViewState* state, M11_TheronCampaign
     m11_theron_move(to, from, 233, 124, 87, 45, 233, 124 + M11_THERON_VIEW_DOWN);
 }
 
+/* The right edge of the nearest wall straight ahead at one, two and three
+ * squares; 0 when the way is open that far. */
+static int s_m11_theron_wall_edge[4];
+
+/* The right edge of the wall beside the party on the left; 0 without one. */
+static int s_m11_theron_left_edge;
+
+/* The hole in the ceiling far to the right moves over behind a front wall. */
+static int m11_theron_far_hole_shift(int graphic, int flip)
+{
+    return graphic == 64 && flip && s_m11_theron_wall_edge[2] ? 8 : 0;
+}
+
+/* Where a picture starts.  The original draws pairs of columns.  A picture cut
+ * on its left, by the edge of the view or by a wall in front, loses whole pairs
+ * and what is left of it starts at the cut. */
+static int m11_theron_left(int left, int depth, int side, int* edge)
+{
+    *edge = depth < 1 || depth > 3 ? 0 : side > 0 ? s_m11_theron_wall_edge[depth]
+          : side < 0 ? s_m11_theron_left_edge : 0;
+    return left < *edge ? *edge - ((*edge - left) & ~1) : left & ~1;
+}
+
+static int s_m11_theron_object_edge;
+
 /* Lay an object out as the original does.  -1: the original leaves it out. */
 static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, int pile,
                                   DM1_ItemSpriteBlitPlan* plan)
 {
-    int shiftX, shiftY, x, y, w, h, size, dark, placed;
-    /* C2500 has two far side squares that Theron's Quest never draws. */
-    int square = alcove ? (row - 2548) % 7 : row - 2;
+    int shiftX, shiftY, x, y, w, h, size, dark, placed, rawX;
+    /* C2500 rows 3 and 4 are two far side squares that Theron's Quest never draws. */
+    int square = alcove ? (row - 2548) % 7 : row < 3 ? row : row - 2;
+    if (!alcove && (row == 3 || row == 4) && s_m11_theron_screen) return -1;
     dm1_viewport_3d_object_pile_shift_indices(pile, &shiftX, &shiftY);
     placed = theron_dm1_object_place(s_m11_theron_screen, graphic, square, alcove ? 4 : cell,
                                      shiftX, shiftY, &x, &y, &w, &h, &size, &dark);
     if (placed > 0) {
+        rawX = x;
+        w += x;
+        x = m11_theron_left(x, square > 8 ? 0 : 3 - square / 3,
+                            square > 8 ? 0 : square % 3 == 2 ? 1 : square % 3 == 1 ? -1 : 0, &s_m11_theron_object_edge);
         plan->draw_x = M11_VIEWPORT_X + x;
         plan->draw_y = M11_VIEWPORT_Y + y;
-        plan->draw_w = w;
+        plan->draw_w = x < s_m11_theron_object_edge ? w - x : w - rawX;
         plan->draw_h = h;
         plan->palette_index = dark;
         plan->scale_units = size;
@@ -1172,7 +1202,7 @@ static int m11_theron_fitting_blit(const M11_AssetSlot* slot, int view, unsigned
     const TheronDm1Screen* screen = s_m11_theron_screen;
     int graphic = slot ? (int)slot->graphicIndex : -1;
     int left, top, w, h, size, dark, right, dx, dy;
-    int canvasX, canvasY;
+    int canvasX, canvasY, edge = 0;
     int mirrored = view == 1 || view == 6 || view == 11;
     if (!screen ||
         !theron_dm1_fitting_place(screen, graphic, view, &left, &top, &w, &h, &size, &dark)) return 0;
@@ -1182,18 +1212,21 @@ static int m11_theron_fitting_blit(const M11_AssetSlot* slot, int view, unsigned
         right = (left + w - 1) | 1;
         left = right - ((w - 1) | 1);
     } else {
-        left &= ~1;
-        right = left + ((w - 1) | 1);
+        right = left + w;
+        left = m11_theron_left(left, view < 5 ? 3 : view < 10 ? 2 : 1,
+                               view == 4 || view == 9 ? 1 : view == 2 || view == 7 ? -1 : 0, &edge);
+        right = left < edge ? edge + ((right - edge - 1) | 1) : left + ((w - 1) | 1);
     }
     for (dy = 0; dy < h; ++dy) {
         int fromY = canvasY + dy * 32 / size, y = top + dy;
         if (y < 0 || y >= 136 || M11_VIEWPORT_Y + y >= fbH || fromY < 0 ||
             fromY >= (int)slot->height) continue;
         for (dx = 0; dx <= right - left; ++dx) {
-            int fromX = canvasX + (dx >> 1) * 32 / size * 2 + (dx & 1);
+            int column = (dx >> 1) * 32 / size;
+            int fromX = canvasX + column * 2 + (dx & 1);
             int x = mirrored ? right - dx : left + dx;
             unsigned char pixel;
-            if (x < 0 || x >= 224 || M11_VIEWPORT_X + x >= fbW || fromX < 0 ||
+            if (x < edge || x >= 224 || M11_VIEWPORT_X + x >= fbW || fromX < 0 ||
                 fromX >= (int)slot->width) continue;
             pixel = slot->pixels[(size_t)fromY * slot->width + (size_t)fromX];
             if (pixel == transparent) continue;
@@ -1233,7 +1266,7 @@ static void m11_theron_object_blit(const M11_AssetSlot* slot, const DM1_ItemSpri
             int fromX = (dx >> 1) * 32 / plan->scale_units * 2 + (dx & 1);
             int x = plan->draw_x + dx;
             unsigned char pixel;
-            if (x < 0 || x >= fbW || fromX >= (int)slot->width) continue;
+            if (x < M11_VIEWPORT_X + s_m11_theron_object_edge || x >= fbW || fromX >= (int)slot->width) continue;
             pixel = slot->pixels[(size_t)fromY * slot->width + (size_t)fromX];
             if (pixel == transparent) continue;
             framebuffer[y * fbW + x] =
@@ -1253,6 +1286,18 @@ void M11_GameView_Draw(M11_GameViewState* state, unsigned char* framebuffer,
     }
     s_m11_theron_dim_panels = 1;
     s_m11_theron_screen = &c->screen;
+    for (int depth = 1; depth <= 3; ++depth) {
+        static const int edges[4] = { 0, 192, 164, 150 };
+        M11_ViewportCell cell;
+        s_m11_theron_wall_edge[depth] = s_m11_theron_wall_edge[depth - 1];
+        if (!s_m11_theron_wall_edge[depth] && m11_sample_viewport_cell(state, depth, 0, &cell) &&
+            m11_viewport_cell_is_wall_like(&cell)) s_m11_theron_wall_edge[depth] = edges[depth];
+    }
+    {
+        M11_ViewportCell cell;
+        s_m11_theron_left_edge = m11_sample_viewport_cell(state, 0, -1, &cell) &&
+            m11_viewport_cell_is_wall_like(&cell) ? 32 : 0;
+    }
     m11_game_view_draw_page(state, c->page, 320, 200);
     s_m11_theron_dim_panels = 0;
     s_m11_theron_screen = NULL;

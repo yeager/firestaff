@@ -20965,6 +20965,7 @@ static void m11_draw_rect(unsigned char* framebuffer,
 static int s_m11_theron_dim_panels;
 
 static const TheronDm1Screen* s_m11_theron_screen;
+static int m11_theron_far_hole_shift(int graphic, int flip);
 static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, int pile,
                                   DM1_ItemSpriteBlitPlan* plan);
 static void m11_theron_object_blit(const M11_AssetSlot* slot, const DM1_ItemSpriteBlitPlan* plan,
@@ -72560,6 +72561,42 @@ static int m11_draw_dm1_front_wall_blit(const M11_GameViewState* state,
                                                     fbW, fbH, blit, -1);
 }
 
+/* Theron's Quest: draw a door frame, pit or stair with the whole picture of the
+ * original at its own place.  Dungeon Master's rectangles cut some of them. */
+static int m11_theron_piece_blit(const M11_GameViewState* state,
+                                 unsigned char* framebuffer, int fbW, int fbH,
+                                 const M11_DM1ZoneBlit* blit, int transparentColor) {
+    const M11_AssetSlot* slot;
+    unsigned int graphic;
+    int x, y, w, h, flip = 0, row, column;
+    if (!s_m11_theron_dim_panels || !state || !state->assetsAvailable || !framebuffer || !blit) {
+        return 0;
+    }
+    x = blit->dstX;
+    y = blit->dstY;
+    w = blit->width;
+    h = blit->height;
+    if (!theron_dm1_piece_rect(blit->graphicIndex, &x, &y, &w, &h, &flip)) return 0;
+    x += m11_theron_far_hole_shift(blit->graphicIndex, flip);
+    graphic = m11_wallset_graphic_index_for_state(state, (unsigned int)blit->graphicIndex);
+    if (graphic == M11_GFX_UNAVAILABLE) return 0;
+    slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader, graphic);
+    if (!slot || !slot->loaded || !slot->pixels ||
+        slot->width != w || slot->height != h) return 0;
+    for (row = 0; row < h && y + row < 136; ++row) {
+        int fbY = M11_VIEWPORT_Y + y + row;
+        if (y + row < 0 || fbY >= fbH) continue;
+        for (column = 0; column < w && x + column < 224; ++column) {
+            int fbX = M11_VIEWPORT_X + x + column;
+            unsigned char pixel =
+                slot->pixels[row * slot->width + (flip ? w - 1 - column : column)];
+            if (x + column < 0 || fbX >= fbW || pixel == (unsigned char)transparentColor) continue;
+            framebuffer[fbY * fbW + fbX] = pixel;
+        }
+    }
+    return 1;
+}
+
 static int m11_draw_dm1_zone_blit(const M11_GameViewState* state,
                                   unsigned char* framebuffer,
                                   int fbW,
@@ -72567,6 +72604,7 @@ static int m11_draw_dm1_zone_blit(const M11_GameViewState* state,
                                   const M11_DM1ZoneBlit* blit,
                                   int transparentColor) {
     M11_DM1ZoneBlit placed;
+    if (m11_theron_piece_blit(state, framebuffer, fbW, fbH, blit, transparentColor)) return 1;
     if (blit) {
         placed = *blit;
         m11_theron_place(THERON_DM1_PLACE_PIECE, placed.graphicIndex,
@@ -72636,6 +72674,7 @@ static int m11_draw_dm1_zone_blit_tracked(const M11_GameViewState* state,
     M11_DM1ZoneBlit placed;
     const M11_AssetSlot* slot;
     int y;
+    if (m11_theron_piece_blit(state, framebuffer, fbW, fbH, blit, transparentColor)) return 1;
     if (!flipMask && !openFrame) {
         return m11_draw_dm1_zone_blit(state, framebuffer, fbW, fbH, blit, transparentColor);
     }
@@ -72735,6 +72774,9 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
     int fieldStartUnitDelta;
     int fieldYPhase;
     int pc34FinalBlackTransparent;
+    /* Theron's Quest has no field on the two far side squares. */
+    if (s_m11_theron_dim_panels && plan && plan->relForward >= 2 &&
+        (plan->relSide == 2 || plan->relSide == -2)) return 0;
     if (!state || !state->assetsAvailable || !framebuffer || !plan ||
         plan->dstW <= 0 || plan->dstH <= 0) {
         return 0;
@@ -72936,6 +72978,22 @@ static void m11_blit_f0129_palette_map_pc34(
     int dstH,
     int transparentColor,
     const unsigned char paletteMap[16]) {
+    if (s_m11_theron_dim_panels && s_m11_theron_screen && slot && slot->graphicIndex == 453 &&
+        s_m11_theron_screen->farButtons[dstH > 4].known) {
+        /* Theron's Quest has its own small pictures of the door button. */
+        const int two = dstH > 4;
+        const int left = M11_VIEWPORT_X + s_m11_theron_screen->farButtons[two].x +
+            (dstX - M11_VIEWPORT_X > 170 ? 64 : 0);
+        const int top = M11_VIEWPORT_Y + s_m11_theron_screen->farButtons[two].y;
+        for (int at = 0; at < 8 * 16; ++at) {
+            const int column = left + at % 16, row = top + at / 16;
+            const uint8_t pixel = s_m11_theron_screen->farButtons[two].pixels[at];
+            if (pixel == 0xffu || !framebuffer || column < 0 || row < 0 ||
+                column >= fbW || row >= fbH) continue;
+            framebuffer[row * fbW + column] = pixel;
+        }
+        return;
+    }
     m11_theron_place(THERON_DM1_PLACE_BUTTON, slot ? (int)slot->graphicIndex : -1,
                      &dstX, &dstY, dstW, dstH, 0, M11_VIEWPORT_X, M11_VIEWPORT_Y);
     uint32_t xStep;
@@ -73726,6 +73784,8 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
         blit.dstY = pitBlit->dstY;
         blit.width = pitBlit->width;
         blit.height = pitBlit->height;
+        if (m11_theron_piece_blit(state, framebuffer, fbW, fbH, &blit,
+                                  DM1_V1_STAIRS_TRANSPARENT_COLOR_PC34)) continue;
         if (plan.relSide > 0 && m11_is_dm1_source_kind(state->sourceKind) &&
             m11_dm1_pc34_view(state)) {
             m11_theron_place(THERON_DM1_PLACE_PIECE, blit.graphicIndex,
@@ -73960,7 +74020,10 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
         blit->srcX >= (int)slot->width || blit->srcY >= (int)slot->height) return;
     width = (int)slot->width - blit->srcX;
     height = (int)slot->height - blit->srcY;
-    if (width > blit->width) width = blit->width;
+    /* Theron's Quest shows the whole pattern two squares ahead. */
+    if (width > blit->width &&
+        !(s_m11_theron_dim_panels && (blit->graphicIndex == 393 || blit->graphicIndex == 417)))
+        width = blit->width;
     if (height > blit->height) height = blit->height;
     for (y = 0; y < height; ++y) {
         int dy = M11_VIEWPORT_Y + blit->dstY + y;
@@ -74717,6 +74780,11 @@ static int m11_draw_dm1_inscription_glyph_line(
     }
     /* ReDMCSB DUNVIEW.C F0107 lines ~3631/~3704 blit each decoded
      * inscription byte from M648 at source_x = byte << 3. */
+    if (s_m11_theron_dim_panels) {
+        /* Theron's Quest centres the lines on its stone panel. */
+        x += THERON_DM1_WALL_TEXT_X(line->glyphCount) - line->textX;
+        y += THERON_DM1_WALL_TEXT_Y(lineIndex, material->lineCount) - line->textY;
+    }
     for (i = 0; i < line->glyphCount; ++i) {
         DM1_V1_InscriptionRasterCellBindingPc34 binding;
         if (!DM1_V1_InscriptionBuildRasterCellBindingPc34(
@@ -74831,7 +74899,7 @@ static int m11_draw_dm1_translated_inscription(
     int fbH)
 {
     const char* lineStart = text;
-    int line = 0;
+    int line = 0, lines = 1;
     unsigned char inkColor = 0;
     int pixel;
     if (!fontSlot || !text || !m11_dm1_inscription_utf8_supported(text)) return 0;
@@ -74845,13 +74913,15 @@ static int m11_draw_dm1_translated_inscription(
         }
     }
     if (pixel >= (int)fontSlot->width * (int)fontSlot->height) return 0;
+    for (const char* c = text; *c; ++c) lines += *c == '\n';
     while (line < DM1_V1_INSCRIPTION_MAX_LINES && lineStart) {
         const char* lineEnd = strchr(lineStart, '\n');
         const char* cursor = lineStart;
         size_t byteCount = lineEnd ? (size_t)(lineEnd - lineStart) : strlen(lineStart);
         size_t offset = 0u;
         int glyphCount = 0;
-        int drawX;
+        int drawX, drawY = M11_VIEWPORT_Y + (s_m11_theron_dim_panels ?
+            THERON_DM1_WALL_TEXT_Y(line, lines) : DM1_V1_InscriptionFrontWallLineTextYPc34(line));
         while (offset < byteCount) {
             int consumed = 1;
             unsigned char rows[7];
@@ -74860,7 +74930,8 @@ static int m11_draw_dm1_translated_inscription(
             offset += (size_t)consumed;
             ++glyphCount;
         }
-        drawX = M11_VIEWPORT_X + DM1_V1_InscriptionTextX(glyphCount);
+        drawX = M11_VIEWPORT_X + (s_m11_theron_dim_panels ?
+            THERON_DM1_WALL_TEXT_X(glyphCount) : DM1_V1_InscriptionTextX(glyphCount));
         offset = 0u;
         while (offset < byteCount) {
             unsigned char ch = (unsigned char)cursor[offset];
@@ -74871,8 +74942,7 @@ static int m11_draw_dm1_translated_inscription(
                     DM1_V1_INSCRIPTION_GLYPH_WIDTH,
                     DM1_V1_INSCRIPTION_GLYPH_HEIGHT,
                     framebuffer, fbW, fbH, drawX,
-                    M11_VIEWPORT_Y +
-                        DM1_V1_InscriptionFrontWallLineTextYPc34(line),
+                    drawY,
                     DM1_V1_INSCRIPTION_TRANSPARENT_COLOR);
                 ++offset;
             } else {
@@ -74887,8 +74957,7 @@ static int m11_draw_dm1_translated_inscription(
                         if (rows[y] & (1u << (4 - x))) {
                             m11_put_pixel(framebuffer, fbW, fbH,
                                 drawX + 1 + x,
-                                M11_VIEWPORT_Y +
-                                    DM1_V1_InscriptionFrontWallLineTextYPc34(line) + y,
+                                drawY + y,
                                 inkColor);
                         }
                     }
@@ -75024,6 +75093,11 @@ static int m11_restore_dm1_f0107_inscription_wall_patch(
     const unsigned int graphicIndex = m11_wallset_graphic_index_for_state(
         state, M11_GFX_WALLSET0_D1C);
     int y;
+
+    if (s_m11_theron_dim_panels) {
+        return framebuffer && fbW >= M11_VIEWPORT_X + 224 && fbH >= M11_VIEWPORT_Y + 136 &&
+            theron_dm1_text_panel(12, framebuffer + M11_VIEWPORT_Y * fbW + M11_VIEWPORT_X, fbW);
+    }
 
     /* Preserve the separate F20 inscription path. */
     if (state && state->assetLoader.dm1Fmtowns) {
@@ -76213,6 +76287,11 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
     s_m11_dm1_last_ornament_inscription_material.valid = 0;
     if (!state || !framebuffer || !material || !material->valid) {
         return 0;
+    }
+    if (s_m11_theron_dim_panels && material->globalOrnamentIndex == 0 &&
+        fbW >= M11_VIEWPORT_X + 224 && fbH >= M11_VIEWPORT_Y + 136) {
+        return theron_dm1_text_panel(material->viewWallIndex,
+            framebuffer + M11_VIEWPORT_Y * fbW + M11_VIEWPORT_X, fbW);
     }
     if (m11_is_dm1_media009(state)) {
         int drawn = m11_draw_dm1_media009_wall_ornament(state, framebuffer, fbW, fbH,

@@ -76,6 +76,8 @@ typedef struct {
     uint8_t objectBottom[150];
     /* Six floor patterns, six more and the door button. */
     struct { uint8_t known; int16_t x, y; } origins[13];
+    /* The door button three and two squares ahead; 0xff is transparent. */
+    struct { uint8_t known; int16_t x, y; uint8_t pixels[8 * 16]; } farButtons[2];
     /* What hangs on walls: the box of each picture in the view, and how far
      * the original moves it at each of its thirteen places. */
     struct {
@@ -121,6 +123,16 @@ int theron_dm1_fitting_place(const TheronDm1Screen* screen, int graphic, int vie
  * `side` is -1, 0 or 1. */
 void theron_dm1_door_rect(int graphic, int side, int pictureWidth, int pictureHeight,
                           int* srcX, int srcY, int* x, int* y, int* width, int* height);
+/* Draw the stone panel behind a wall text into the 224 by 136 view, for one of
+ * the engine's view walls (0 to 12).  0 when the original shows none there. */
+int theron_dm1_text_panel(int view, uint8_t* pixels, int stride);
+/* The upper left corner of a wall text line on the nearest panel. */
+#define THERON_DM1_WALL_TEXT_X(glyphs) (112 - 8 * ((glyphs) / 2))
+#define THERON_DM1_WALL_TEXT_Y(line, lines) (64 - 5 * (lines) + 12 * (line))
+/* The whole original picture of a door frame, pit or stair that the engine is
+ * about to draw at the given rectangle of the view: replaces the rectangle and
+ * says whether to mirror the picture.  0 when the original has none there. */
+int theron_dm1_piece_rect(int graphic, int* x, int* y, int* width, int* height, int* flip);
 /* How far to move a door frame, pit or stair that the engine is about to draw
  * at (x, y) of the view.  0 when it stays. */
 int theron_dm1_piece_shift(int graphic, int x, int y, int width, int height,

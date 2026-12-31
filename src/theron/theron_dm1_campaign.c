@@ -1087,23 +1087,23 @@ static const ViewPiece kViewPieces[] = {
     { 0x1182f, 94, 32, 136, 0, 0, 0 },
     { 0x11833, 93, 32, 136, 192, 0, 0 },
     { 0x11190, 90, 16, 43, 11, 28, 0 },
-    { 0x112cd, 89, 10, 42, 80, 28, 0 },
-    { 0x11521, 88, 18, 65, 64, 22, 0 },
+    { 0x112cd, 89, 13, 44, 77, 27, 0 },
+    { 0x11521, 88, 21, 65, 61, 22, 0 },
     { 0x11790, 87, 25, 94, 43, 14, 0 },
     { 0x118e3, 86, 32, 123, 96, 0, 0 },
     { 0x115f0, 91, 102, 4, 61, 14, 0 },
     { 0x113ae, 92, 70, 3, 77, 22, 0 },
-    { 0x111b4, 108, 63, 45, 0, 25, 0 },
-    { 0x11304, 109, 68, 46, 74, 25, 1 },
+    { 0x111b4, 108, 77, 46, 0, 25, 0 },
+    { 0x11304, 109, 76, 46, 74, 25, 1 },
     { 0x113cc, 110, 60, 62, 0, 22, 0 },
     { 0x11569, 111, 100, 63, 62, 22, 1 },
     { 0x11644, 112, 32, 100, 0, 9, 0 },
     { 0x117bd, 113, 160, 100, 32, 9, 1 },
     { 0x118f1, 114, 30, 44, 0, 58, 0 },
     { 0x111bc, 115, 75, 41, 0, 28, 0 },
-    { 0x11313, 116, 74, 49, 74, 28, 1 },
+    { 0x11313, 116, 76, 49, 74, 28, 1 },
     { 0x113d4, 117, 61, 62, 0, 24, 0 },
-    { 0x11578, 118, 98, 61, 63, 24, 1 },
+    { 0x11578, 118, 98, 62, 63, 24, 1 },
     { 0x1164c, 119, 32, 91, 0, 18, 0 },
     { 0x117cc, 120, 152, 92, 36, 17, 1 },
     { 0x11900, 121, 30, 60, 0, 76, 0 },
@@ -1111,14 +1111,21 @@ static const ViewPiece kViewPieces[] = {
     { 0x11625, 123, 20, 43, 32, 57, 0 },
     { 0x1162d, 124, 20, 39, 32, 60, 0 },
     { 0x1183a, 125, 16, 13, 0, 73, 0 },
-    { 0x111a6, 50, 78, 8, 1, 66, 0 },
+    { 0x111a6, 50, 79, 8, 1, 66, 0 },
     { 0x112ef, 51, 64, 8, 80, 66, 1 },
     { 0x113e6, 52, 72, 13, 0, 77, 0 },
     { 0x11554, 53, 92, 12, 66, 77, 1 },
     { 0x11617, 54, 57, 24, 0, 93, 0 },
-    { 0x117ec, 55, 139, 24, 42, 93, 1 },
-    { 0x1184c, 56, 24, 10, 0, 126, 0 },
-    { 0x11920, 57, 170, 9, 27, 127, 1 },
+    { 0x117ec, 55, 140, 24, 42, 93, 1 },
+    { 0x1184c, 56, 24, 12, 0, 124, 0 },
+    { 0x11920, 57, 172, 12, 26, 124, 1 },
+    /* The faint outlines of hidden pits; only dungeons 4 and 7 have them. */
+    { 0x113de, 58, 72, 13, 0, 77, 0 },
+    { 0x11545, 59, 92, 12, 66, 77, 1 },
+    { 0x1160f, 60, 57, 24, 0, 93, 0 },
+    { 0x117dd, 61, 140, 24, 42, 93, 1 },
+    { 0x11844, 62, 24, 12, 0, 124, 0 },
+    { 0x11911, 63, 172, 12, 26, 124, 1 },
     { 0x11362, 64, 70, 5, 0, 19, 0 },
     { 0x114de, 65, 90, 5, 67, 19, 1 },
     { 0x115b5, 66, 52, 9, 0, 8, 0 },
@@ -1169,6 +1176,103 @@ int theron_dm1_wall_rect(int graphic, int* x, int* y, int* width, int* height)
     return 0;
 }
 
+/* The plain stone panel that the original draws behind every text on a wall.
+ * It is no picture but a shaded rectangle; the measures were read from the
+ * original program's output.  `view` is the engine's view wall number: 0-1, 5-6
+ * and 10-11 are side walls three, two and one squares ahead, 2-4, 7-9 and 12
+ * front walls. */
+int theron_dm1_text_panel(int view, uint8_t* pixels, int stride)
+{
+    enum { kBlack = 0, kStone1 = 1, kStone2 = 2, kGrey = 12, kLight = 13 };
+    static const struct { int16_t view, x, y, width, height; } front[7] = {
+        { 2, -5, 38, 56, 26 }, { 3, 83, 38, 56, 26 }, { 4, 163, 38, 56, 26 },
+        { 7, -40, 37, 82, 37 }, { 8, 70, 37, 82, 37 }, { 9, 178, 37, 46, 37 },
+        { 12, 45, 36, 136, 56 }
+    };
+    /* Side walls on the left: the lower edge runs up to the right.  Each row of
+     * `edge` holds the first and last column of that line. */
+    static const struct { uint8_t x, y, width, straight, rows, edge[9][2]; } side[3] = {
+        { 77, 37, 7, 20, 3, { { 5, 6 }, { 3, 4 }, { 0, 3 } } },
+        { 65, 37, 8, 27, 5, { { 6, 7 }, { 5, 6 }, { 3, 5 }, { 2, 3 }, { 0, 1 } } },
+        { 42, 36, 13, 39, 9, { { 12, 12 }, { 10, 11 }, { 9, 10 }, { 7, 9 }, { 5, 6 },
+                               { 4, 4 }, { 2, 3 }, { 0, 1 }, { 0, 0 } } }
+    };
+    int i, x, y;
+    if (!pixels || stride < 224) return 0;
+    for (i = 0; i < 7; ++i) {
+        const int w = front[i].width, h = front[i].height;
+        const int depth = view < 5 ? 3 : view < 10 ? 2 : 1;
+        const uint8_t fill = (uint8_t)(depth == 3 ? kGrey : depth == 2 ? kStone1 : kStone2);
+        const uint8_t rim = (uint8_t)(depth == 1 ? kGrey : kBlack);
+        if (front[i].view != view) continue;
+        for (y = 0; y < h; ++y) {
+            for (x = 0; x < w; ++x) {
+                uint8_t c = fill;
+                if (front[i].x + x < 0 || front[i].x + x > 223) continue;
+                if (depth < 3 && (x == 1 || (y == 1 && front[i].x + x))) c = kGrey;
+                if (!x || !y || x == w - 1 || y == h - 1) c = rim;
+                pixels[(front[i].y + y) * stride + front[i].x + x] = c;
+            }
+        }
+        return 1;
+    }
+    i = view / 5;
+    if (view < 0 || view > 11 || view % 5 > 1) return 0;
+    for (y = 0; y < side[i].straight + side[i].rows; ++y) {
+        const int line = y - side[i].straight;
+        /* Two squares away the upper edge drops one row near its end. */
+        const int step = i == 1 && y < 2 ? 5 : side[i].width;
+        const int last = line >= 0 ? side[i].edge[line][1] : (y ? side[i].width : step) - 1;
+        for (x = 0; x <= last; ++x) {
+            const int column = view % 5 ? 223 - side[i].x - x : side[i].x + x;
+            uint8_t c = (uint8_t)(i == 0 ? kGrey : i == 1 ? kStone1 : kStone2);
+            if (!x || !y || x >= step || (line >= 0 && x >= side[i].edge[line][0])) {
+                c = i ? kGrey : kBlack;
+            } else if (line < 0 && x == side[i].width - 1) {
+                c = (uint8_t)(i == 0 ? kBlack : i == 1 ? kStone2 : kLight);
+            }
+            pixels[(side[i].y + y) * stride + column] = c;
+        }
+    }
+    return 1;
+}
+
+int theron_dm1_piece_rect(int graphic, int* x, int* y, int* width, int* height, int* flip)
+{
+    size_t i;
+    if (graphic >= 93 && graphic <= 107) return 0;
+    if (graphic == 91 || graphic == 92) {
+        /* The beam over a door is the same picture for all three doors. */
+        const int middle = *x + *width / 2;
+        const int step = graphic == 91 ? 144 : 96;
+        *x = (graphic == 91 ? 61 : 77) + (middle < 75 ? -step : middle > 149 ? step : 0);
+        *y = graphic == 91 ? 14 : 22;
+        *width = graphic == 91 ? 102 : 70;
+        *height = graphic == 91 ? 4 : 3;
+        *flip = 0;
+        return 1;
+    }
+    for (i = 0u; i < sizeof(kViewPieces) / sizeof(kViewPieces[0]); ++i) {
+        const ViewPiece* piece = &kViewPieces[i];
+        int side;
+        if (piece->graphic != graphic) continue;
+        /* The picture on the left, or its mirror image on the right. */
+        for (side = 0; side < 2 - piece->mirror; ++side) {
+            /* The far hole in the ceiling to the right lies a little nearer. */
+            int left = side ? (graphic == 64 ? 216 : 224) - piece->x - piece->width : piece->x;
+            int nearer = *x + *width / 2 - (left + piece->width / 2);
+            if (nearer < -18 || nearer > 14 || *y < piece->y - 5 || *y > piece->y + 5) continue;
+            *x = left;
+            *y = piece->y;
+            *width = piece->width;
+            *height = piece->height;
+            *flip = side;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int theron_dm1_piece_shift(int graphic, int x, int y, int width, int height,
                            int* dx, int* dy)
 {
@@ -1208,7 +1312,7 @@ void theron_dm1_door_rect(int graphic, int side, int pictureWidth, int pictureHe
      * the left, middle and right door at the three distances. */
     static const struct { uint8_t x, y, width, height, fromX, toX, toY, toWidth; }
     doors[3][3] = {
-        { { 30, 29, 43, 38, 0, 25, 28, 48 }, { 90, 30, 44, 38, 0, 88, 28, 48 },
+        { { 30, 29, 43, 38, 1, 24, 28, 48 }, { 90, 30, 44, 38, 0, 88, 28, 48 },
           { 151, 29, 43, 38, 0, 152, 28, 48 } },
         { { 0, 24, 60, 59, 4, 0, 24, 64 }, { 80, 24, 64, 59, 0, 80, 24, 64 },
           { 164, 23, 60, 59, 0, 160, 24, 64 } },
@@ -1226,7 +1330,7 @@ void theron_dm1_door_rect(int graphic, int side, int pictureWidth, int pictureHe
         *width = doors[depth][i].toWidth;
         if (*srcX + *width > pictureWidth) *width = pictureWidth - *srcX;
     } else {
-        *x += doors[depth][i].toX - doors[depth][i].x;
+        *x += doors[depth][i].toX - doors[depth][i].x + (depth == 0 && i == 0);
     }
     *y += doors[depth][i].toY - doors[depth][i].y;
     if (srcY + *height + 2 >= doors[depth][i].height) *height = pictureHeight - srcY;
@@ -1330,15 +1434,12 @@ static void build_view(const Block* b, Graphic* set)
         (void)graphic_new(set, 98, 8, 52, 10u);
         (void)graphic_new(set, 99, 8, 52, 10u);
         (void)graphic_new(set, 49, 22, 10, 10u);
-        (void)graphic_new(set, 63, 18, 4, 10u);
-        for (f = 0u; f < 7u; ++f) {
-            static const uint8_t sizes[7][2] = {
-                { 72, 12 }, { 92, 12 }, { 52, 24 }, { 144, 24 }, { 18, 12 },
-                { 174, 12 }, { 24, 10 }
+        for (f = 0u; f < 6u; ++f) {
+            static const uint8_t sizes[6][2] = {
+                { 72, 12 }, { 92, 12 }, { 52, 24 }, { 144, 24 }, { 18, 12 }, { 18, 4 }
             };
-            if (f < 6u) (void)graphic_new(set, 58 + (int)f, sizes[f][0], sizes[f][1], 10u);
+            if (!set[58 + f].pixels) (void)graphic_new(set, 58 + (int)f, sizes[f][0], sizes[f][1], 10u);
         }
-        (void)graphic_new(set, 63, 18, 4, 10u);
         if (graphic_new(set, 76, 32, 32, 10u)) {
             for (f = 0u; f < 94u; ++f) {
                 noise = noise * 25173u + 13849u;
@@ -2040,6 +2141,24 @@ static void screen_origins(const Block* b, TheronDm1Screen* screen)
     t = picture_table(b, block_byte(b, b->at.buttonBank), b->at.buttonLow,
                       b->at.buttonHigh, b->at.buttonPage);
     screen_origin(b, &t, 2, 1, 453, screen, 12);
+    for (i = 0; i < 2; ++i) {
+        Picture pic;
+        int at;
+        if (!load_from_table(b, &t, i, 1, &pic)) continue;
+        memset(screen->farButtons[i].pixels, 0xff, sizeof(screen->farButtons[i].pixels));
+        if (pic.width <= 16 && pic.height <= 8) {
+            screen->farButtons[i].known = 1;
+            screen->farButtons[i].x = (int16_t)pic.x;
+            screen->farButtons[i].y = (int16_t)pic.y;
+            for (at = 0; at < pic.width * pic.height; ++at) {
+                if (pic.opaque[at]) {
+                    screen->farButtons[i].pixels[at / pic.width * 16 + at % pic.width] =
+                        kColour[pic.pixels[at] & 15u];
+                }
+            }
+        }
+        picture_free(&pic);
+    }
 }
 
 static uint32_t find_code(const Block* b, uint32_t from, uint32_t to, const char* code,
@@ -2238,7 +2357,7 @@ int theron_dm1_object_place(const TheronDm1Screen* screen, int graphic, int squa
     if (w < 1) w = 1;
     if (h < 1) h = 1;
     left += screen->objectX[at] - w / 2 + shiftsX[group][shiftX & 7];
-    *x = left & ~1;
+    *x = left;
     *y = bottom + shiftsY[group][shiftY & 7] - h + 1;
     *width = w;
     *height = h;

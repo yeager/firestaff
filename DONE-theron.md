@@ -18056,3 +18056,19 @@ native replay remains the authority for movement and save reload.
 - The scripted player plays the Japanese edition from a new game through the
   seven dungeons, ending and credits, from the disc alone. Nobody has played it
   by hand.
+
+## 2026-12-31 — The dungeon view against the original, level by level
+
+- The original program was brought to every open square of 25 levels, and its
+  view compared with Firestaff's in all four directions. 8,165 of 8,356 views
+  are identical; before this work it was about three quarters.
+- Corrected: pits, stairs, door frames, beams over side doors, far doors and
+  their buttons, holes in the ceiling, floor patterns, teleporter fields on the
+  far sides, and objects three squares ahead.
+- Wall texts stand on the original's plain stone panel.
+- A picture cut by the edge of the view or by a wall in front loses whole pairs
+  of columns, as in the original.
+- Hidden pits in dungeons 4 and 7 show their faint outline, as in the original.
+- The Japanese edition holds the same pictures and places in all seven dungeons.
+- The original was run in a development-only reference player; it is not part of
+  Firestaff. Monsters were left out of these views.

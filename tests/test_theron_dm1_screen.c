@@ -39,6 +39,42 @@ static void pieces(void)
     assert(!theron_dm1_piece_shift(1, 0, 0, 25, 94, &dx, &dy));
 }
 
+static void whole_pieces(void)
+{
+    /* Whole pictures at their own place, whatever part the engine asks for. */
+    int x = 133, y = 28, w = 75, h = 41, flip = 0;
+    /* Far stairs down on the right: the mirror image of those on the left. */
+    assert(theron_dm1_piece_rect(115, &x, &y, &w, &h, &flip) && flip == 1);
+    assert(x == 149 && y == 28 && w == 75 && h == 41);
+    x = 0; y = 28; w = 75; h = 41;
+    assert(theron_dm1_piece_rect(115, &x, &y, &w, &h, &flip) && !flip && x == 0);
+    /* The beam over a door is never mirrored. */
+    x = 206; y = 14; w = 18; h = 4;
+    assert(theron_dm1_piece_rect(91, &x, &y, &w, &h, &flip) && !flip && x == 205 && w == 102);
+    /* The outline of a hidden pit one square ahead. */
+    x = 41; y = 94; w = 144; h = 24;
+    assert(theron_dm1_piece_rect(61, &x, &y, &w, &h, &flip) && !flip);
+    assert(x == 42 && y == 93 && w == 140 && h == 24);
+    assert(!theron_dm1_piece_rect(97, &x, &y, &w, &h, &flip));
+    assert(!theron_dm1_piece_rect(500, &x, &y, &w, &h, &flip));
+}
+
+static void text_panel(void)
+{
+    static uint8_t view[136 * 224];
+    int x, y, inside = 0, outside = 0;
+    for (y = 0; y < 136 * 224; ++y) view[y] = 10u;
+    theron_dm1_text_panel(12, view, 224);
+    for (y = 0; y < 136; ++y) {
+        for (x = 0; x < 224; ++x) {
+            if (view[y * 224 + x] == 10u) continue;
+            if (x >= 45 && x < 181 && y >= 36 && y < 92) ++inside; else ++outside;
+        }
+    }
+    assert(inside > 136 * 50 && outside == 0);
+    assert(THERON_DM1_WALL_TEXT_X(8) == 80 && THERON_DM1_WALL_TEXT_Y(1, 3) == 61);
+}
+
 static void objects(void)
 {
     TheronDm1Screen* s = calloc(1, sizeof(*s));
@@ -54,9 +90,9 @@ static void objects(void)
     s->objectX[2] = 15;
     assert(theron_dm1_object_place(s, 500, 9, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == 1);
     assert(x == 56 && y == 105 && w == 32 && h == 16 && size == 32 && dark == 0);
-    /* Far away: half the size, darker, an even column, a pile shift of two. */
+    /* Far away: half the size, darker, a pile shift of two; the engine makes the column even. */
     assert(theron_dm1_object_place(s, 500, 0, 2, 1, 1, &x, &y, &w, &h, &size, &dark) == 1);
-    assert(x == 120 && y == 64 && w == 16 && h == 8 && size == 16 && dark == 2);
+    assert(x == 121 && y == 64 && w == 16 && h == 8 && size == 16 && dark == 2);
     assert(theron_dm1_object_place(s, 500, 1, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == -1);
     assert(theron_dm1_object_place(s, 501, 9, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == 0);
     assert(theron_dm1_object_place(s, 500, 10, 0, 0, 0, &x, &y, &w, &h, &size, &dark) == 0);
@@ -97,6 +133,7 @@ static void disc_tables(const char* path)
                (int)disc.edition, d + 1, objects, floors, fittings);
         fflush(stdout);
         assert(objects >= 10 && floors >= 6 && fittings >= 10);
+        assert(s->farButtons[0].known && s->farButtons[1].known);
         assert(theron_dm1_picture_origin(s, 453, &x, &y) && x == 168 && y == 44);
         /* All dungeons lay objects out alike. */
         assert(s->objectBottom[9 * 5] != 0 && s->objectBottom[5] == 0 && s->objectX[2] == 14);
@@ -112,6 +149,8 @@ int main(int argc, char** argv)
     int i;
     doors();
     pieces();
+    whole_pieces();
+    text_panel();
     objects();
     for (i = 1; i < argc; ++i) disc_tables(argv[i]);
     if (argc < 2 && us && *us) disc_tables(us);

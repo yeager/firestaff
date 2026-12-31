@@ -20,16 +20,18 @@ and `src/engine/m11_theron_campaign.inc`.
 3. Verify Modern output on physical displays and GPU backends. Modern retains
    its selected output through scene and dungeon transitions. Ultrawide output
    preserves the original viewport proportions.
-4. Finish the comparison with the original program. The hall of dungeon 3
-   matches in every view the player can reach, and 196 of the 356 views of
-   dungeon 1, level 2. Known differences there: the lintel of a door one square
-   ahead to the side, the bottom rows of the pit under the party, the button on
-   a distant door frame, and distant wall texts. The levels below, other
-   dungeons, spells in flight and monsters at every distance have not been
-   compared, nor has the timing: message beeps, music transitions and the theme
-   that restarts with sound 11. The original also shows a hole in the ceiling of
-   dungeon 1, level 2 at (5,0) and (5,1) because it reads outside the level
-   above; that is not copied.
+4. Finish the comparison with the original program. The dungeon view has been
+   compared in 8,356 views, which is every open square and direction the
+   original could be brought to in 25 levels of the seven dungeons, without
+   monsters: 8,165 are identical pixel by pixel. About 100 of the others show
+   holes in the ceiling that the measuring itself opened. Known small
+   differences: 24 pixels at the edge of a far hole in the ceiling beside a
+   wall, single pixels beside distant wall texts, a full stop in distant wall
+   texts, and far wall fittings that show round a corner. Spells in flight and
+   monsters at every distance have not been compared, nor has the timing:
+   message beeps, music transitions and the theme that restarts with sound 11.
+   The original also shows a hole in the ceiling of dungeon 1, level 2 at (5,0)
+   and (5,1) because it reads outside the level above; that is not copied.
 5. Dungeon 2, level 5: the three party-possession plates at (12,6) name object
    number 194, which is Dungeon Master's number for the goal boots and not the
    one this dungeon uses elsewhere (69). They never react, so the short way
