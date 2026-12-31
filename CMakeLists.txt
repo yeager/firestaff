@@ -43268,7 +43268,8 @@ else()
 endif()
 install(FILES third_party/libxmp-lite/LICENSE DESTINATION share/firestaff/licenses)
 if(TARGET firestaff_csb_v22_gpu)
-    foreach(surface floor ceiling wall iron-door)
+    # The renderer makes the wall and ceiling maps itself.
+    foreach(surface floor iron-door)
         foreach(channel basecolor normal_opengl orm)
             install(FILES
                 assets-v2/environment/shared-dungeon-pbr-v1/maps/${surface}_${channel}.png
@@ -43280,6 +43281,8 @@ if(TARGET firestaff_csb_v22_gpu)
     install(DIRECTORY assets-v2/creatures/skins/
         DESTINATION share/firestaff/creatures/skins
         FILES_MATCHING PATTERN "*.jpg" PATTERN "*.mesh")
+    install(FILES docs/MODERN_ASSETS_NOTICE.md DESTINATION share/firestaff/licenses)
+    install(FILES LICENSE DESTINATION share/firestaff/licenses RENAME Firestaff-LICENSE.txt)
 endif()
 install(FILES scripts/firestaff_artpack_studio.py
               scripts/firestaff_studio_preferences.py

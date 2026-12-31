@@ -442,7 +442,8 @@ jobs:
                 build-essential cmake ninja-build rpm dpkg-dev git pkg-config python3-tk \
                 zstd libarchive-tools curl \
                 libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev \
-                libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev wayland-protocols; then
+                libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev wayland-protocols \
+                libgl-dev libegl-dev; then
               break
             fi
             if [[ "$attempt" == 5 ]]; then

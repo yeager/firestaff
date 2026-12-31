@@ -78,11 +78,14 @@ mkdir -p \
   "$PKG_ROOT/usr/share/applications"
 
 bash "$ROOT/scripts/package_license_notice.sh" "$PKG_ROOT/usr/share/doc/firestaff/licenses"
+bash "$ROOT/scripts/package_modern_assets.sh" "$PKG_ROOT/usr/share" "$PKG_ROOT/usr/share/doc/firestaff/licenses"
 cp "$BIN_SRC" "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-bin"
 cp "$ARTPACK_STUDIO_BIN_SRC" "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-artpack-studio-bin"
 cp "$DUNGEON_STUDIO_BIN_SRC" "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-dungeon-studio-bin"
 cp "$SAVEGAME_EDITOR_BIN_SRC" "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-savegame-editor-bin"
 chmod 0755 "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-bin"
+# The game looks for share/ beside its own binary, which is not in bin/ here.
+ln -s ../../share "$PKG_ROOT/usr/lib/$PKG_NAME/share"
 chmod 0755 "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-artpack-studio-bin"
 chmod 0755 "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-dungeon-studio-bin"
 chmod 0755 "$PKG_ROOT/usr/lib/$PKG_NAME/firestaff-savegame-editor-bin"

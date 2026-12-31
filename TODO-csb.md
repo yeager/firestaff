@@ -32,9 +32,6 @@ See [docs/csb/MODERN_3D_PLATFORMS.md](docs/csb/MODERN_3D_PLATFORMS.md).
   run it on a Mac.
 - Windows: run it on a real Windows computer with a graphics card. So far a
   cross build has run under Wine with software OpenGL.
-- Release packages carry neither the creature skins (60 MB) nor the shared PBR
-  maps (80 MB). Decide if they should; the program finds them in
-  `share/firestaff` beside it.
 - Amiga 3.5: start it with its own disks. Only its pictures' numbering is
   shared with 3.1 and 3.3, which were run.
 - Atari ST and Amiga campaign: walk through it in the 3D view from a save. The

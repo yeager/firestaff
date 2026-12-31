@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Copy the files that Modern mode's 3D view loads into a release payload.
+# Usage: package_modern_assets.sh SHARE_DIR LICENSE_DIR
+# SHARE_DIR is the share/ directory beside bin/ or beside the program. The
+# lists follow the install rules in CMakeLists.txt. A missing file stops the
+# packaging, because the game would silently draw simpler models without it.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+: "${1:?share directory required}" "${2:?license directory required}"
+SHARE="$1/firestaff"
+SKINS="$ROOT/assets-v2/creatures/skins"
+ENVIRONMENT="$ROOT/assets-v2/environment"
+
+mkdir -p "$SHARE/creatures/skins" "$SHARE/csb/shared-dungeon-pbr-v1/maps" \
+  "$SHARE/csb/shared-dungeon-hdri-v1" "$2"
+bodies=0
+for body in "$SKINS"/[0-9][0-9]_body.mesh; do
+  prefix="${body%_body.mesh}"
+  cp "$body" "${prefix}_surface.jpg" "${prefix}_slope.jpg" "${prefix}_masks.jpg" \
+    "$SHARE/creatures/skins/"
+  bodies=$((bodies + 1))
+done
+for surface in floor iron-door; do
+  for channel in basecolor normal_opengl orm; do
+    cp "$ENVIRONMENT/shared-dungeon-pbr-v1/maps/${surface}_${channel}.png" \
+      "$SHARE/csb/shared-dungeon-pbr-v1/maps/"
+  done
+done
+cp "$ENVIRONMENT/shared-dungeon-hdri-v1/dungeon-light.pfm" \
+  "$SHARE/csb/shared-dungeon-hdri-v1/"
+cp "$ROOT/LICENSE" "$2/Firestaff-LICENSE.txt"
+cp "$ROOT/docs/MODERN_ASSETS_NOTICE.md" "$2/modern-assets-NOTICE.md"
+find "$SHARE/creatures" "$SHARE/csb" -type f -exec chmod 0644 {} +
+echo "Modern assets: $bodies creatures, 6 dungeon maps, 1 light map"

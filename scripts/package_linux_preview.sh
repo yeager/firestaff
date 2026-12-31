@@ -64,6 +64,7 @@ DEB_ROOT="$OUT_DIR/deb-stage/${PKG_NAME}_${VERSION}_${ARCH_DEB}"
 rm -rf "$DEB_ROOT"
 mkdir -p "$DEB_ROOT/DEBIAN" "$DEB_ROOT/usr/bin" "$DEB_ROOT/usr/share/doc/$PKG_NAME" "$DEB_ROOT/usr/share/pixmaps" "$DEB_ROOT/usr/share/applications" "$DEB_ROOT/usr/share/firestaff/po" "$DEB_ROOT/usr/share/firestaff/scripts"
 bash "$ROOT/scripts/package_license_notice.sh" "$DEB_ROOT/usr/share/doc/firestaff/licenses"
+bash "$ROOT/scripts/package_modern_assets.sh" "$DEB_ROOT/usr/share" "$DEB_ROOT/usr/share/doc/firestaff/licenses"
 cp "$BIN_SRC" "$DEB_ROOT/usr/bin/firestaff"
 cp "$ARTPACK_STUDIO_BIN_SRC" "$DEB_ROOT/usr/bin/firestaff_artpack_studio"
 cp "$DUNGEON_STUDIO_BIN_SRC" "$DEB_ROOT/usr/bin/firestaff_dungeon_studio"
@@ -155,6 +156,7 @@ rm -rf "$RPM_TOP"
 mkdir -p "$RPM_TOP/BUILD" "$RPM_TOP/RPMS" "$RPM_TOP/SOURCES" "$RPM_TOP/SPECS" "$RPM_TOP/SRPMS"
 mkdir -p "$RPM_ROOT/usr/bin" "$RPM_ROOT/usr/share/doc/$PKG_NAME" "$RPM_ROOT/usr/share/pixmaps" "$RPM_ROOT/usr/share/applications" "$RPM_ROOT/usr/share/firestaff/po" "$RPM_ROOT/usr/share/firestaff/scripts"
 bash "$ROOT/scripts/package_license_notice.sh" "$RPM_ROOT/usr/share/doc/firestaff/licenses"
+bash "$ROOT/scripts/package_modern_assets.sh" "$RPM_ROOT/usr/share" "$RPM_ROOT/usr/share/doc/firestaff/licenses"
 cp "$BIN_SRC" "$RPM_ROOT/usr/bin/firestaff"
 cp "$ARTPACK_STUDIO_BIN_SRC" "$RPM_ROOT/usr/bin/firestaff_artpack_studio"
 cp "$DUNGEON_STUDIO_BIN_SRC" "$RPM_ROOT/usr/bin/firestaff_dungeon_studio"
@@ -209,7 +211,7 @@ $DESCRIPTION
 /usr/bin/firestaff_savegame_editor
 /usr/share/doc/$PKG_NAME/README.md
 /usr/share/doc/$PKG_NAME/RELEASE_NOTES.md
-/usr/share/doc/$PKG_NAME/licenses/libxmp-lite-LICENSE.txt
+/usr/share/doc/$PKG_NAME/licenses/
 /usr/share/applications/firestaff.desktop
 /usr/share/applications/firestaff-artpack-studio.desktop
 /usr/share/applications/firestaff-dungeon-studio.desktop
@@ -218,6 +220,8 @@ $DESCRIPTION
 /usr/share/firestaff/firestaff-startup-dungeon-v2.ppm
 /usr/share/firestaff/firestaff-platform-cards.ppm
 /usr/share/firestaff/po/*.po
+/usr/share/firestaff/creatures/
+/usr/share/firestaff/csb/
 $RPM_ICON_ENTRY
 SPEC
 # `--buildroot` is the documented command-line contract.  A `buildroot`

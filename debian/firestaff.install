@@ -1,5 +1,4 @@
 usr/bin/firestaff
 usr/bin/firestaff_artpack_studio
-usr/share/firestaff/scripts/firestaff_artpack_studio.py
-usr/share/firestaff/scripts/firestaff_studio_preferences.py
+usr/share/firestaff
 usr/share/man/man1/firestaff.1
