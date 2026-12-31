@@ -53,6 +53,23 @@
 
 Host-side regression tests cover keyboard and mouse chords over the HUD, stale-frame cancellation, and separate physical pad reads. Source-qualified tests cover the US initializer ownership and actor branch, and the JP recurring coordinate frame. Full native gameplay remains unverified.
 
+## 2026-12-31 — Spells in flight and explosions against the original
+
+- Spells and thrown objects take their picture, place, size, turn and darkness
+  from the disc: 2,456 of 2,464 compared pictures are identical, in dungeons 1
+  and 7, on every square, for every kind of spell and three objects.
+- The spells that open doors and harm ghosts were invisible in flight. They
+  show now.
+- Explosions and smoke on the squares ahead and beside the party: all 1,980
+  compared pictures are identical. On the party's own square the original's
+  large pattern fills the view; it was scrambled before.
+- The flash over an altar that brings a champion back is drawn.
+- Explosions on the squares right beside the party were left out by
+  the engine shared with Dungeon Master too; they are drawn now. The Dungeon
+  Master pictures there have not been compared with that original.
+- The original's place and size rules were read from its program (block offsets
+  0x1070B-0x108B2, 0x10B83-0x10C31 and 0x10987-0x10B67 of the American disc).
+
 ## 2026-12-30 — Modern resolution verification
 
 Verified the shared launcher and graphics settings through 4K and 32:9, including 7680x2160. SDL software readback checks the original raster, and native debug launch tests cover the saved selection. Physical display and GPU behavior remain unverified.

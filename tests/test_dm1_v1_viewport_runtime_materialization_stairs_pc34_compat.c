@@ -49,7 +49,7 @@ int main(void)
         return 1;
     }
 
-    /* D0 has no F0115 row at all, matching F0125/F0126's early return. */
+    /* Stairs beside the party: F0125/F0126 return before F0115. */
     memset(&d0_input, 0, sizeof(d0_input));
     d0_input.relativeForward = 0;
     d0_input.relativeSide = -1;
@@ -58,10 +58,30 @@ int main(void)
     d0_input.projectileCount = 1;
     d0_input.runtimeOrigin = DM1_V1_VIEWPORT_RUNTIME_ORIGIN_NEW_START_PC34;
     if (!dm1_v1_viewport_runtime_materialization_decide_pc34(
-            &d0_input, &d0_decision) || d0_decision.valid ||
+            &d0_input, &d0_decision) ||
         d0_decision.consumedF0115ThingPass || d0_decision.drawFloorItems ||
         d0_decision.drawRuntimeProjectiles || d0_decision.drawDeferredSpellEffects) {
         return 1;
+    }
+    /* On an open square F0115 runs with C0x0002. D0L/D0R have no row for
+     * objects or projectiles, but G2034 has one for explosions. */
+    {
+        static struct ExplosionList_Compat explosions;
+        memset(&explosions, 0, sizeof(explosions));
+        explosions.count = 1;
+        explosions.entries[0].slotIndex = 0;
+        explosions.entries[0].explosionType = 2;
+        explosions.entries[0].attack = 100;
+        explosions.entries[0].reserved0 = 1;
+        d0_input.elementType = DUNGEON_ELEMENT_CORRIDOR;
+        d0_input.liveExplosions = &explosions;
+        if (!dm1_v1_viewport_runtime_materialization_decide_pc34(
+                &d0_input, &d0_decision) || !d0_decision.valid ||
+            !d0_decision.consumedF0115ThingPass || d0_decision.drawFloorItems ||
+            d0_decision.drawRuntimeProjectiles || !d0_decision.drawDeferredSpellEffects ||
+            d0_decision.liveRenderableExplosionCount != 1) {
+            return 1;
+        }
     }
     puts("ok: DM1 stair branches admit F0115 only on D1-D3 lateral lanes");
     return 0;

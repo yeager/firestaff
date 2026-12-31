@@ -885,10 +885,10 @@ static void tile_draw(TileReader* r, unsigned planeMask, Picture* pic, int px, i
     }
 }
 
-/* A picture made of 8 by 8 tiles with a six byte header. */
-static int load_tiles(const Block* b, unsigned bank, uint32_t address, Picture* pic)
+/* A picture made of 8 by 8 tiles with a six byte header, which starts with the
+ * number of columns. */
+static int load_tiles(const Block* b, unsigned bank, uint32_t address, int columns, Picture* pic)
 {
-    int columns = bank_byte(b, bank, address);
     int y1 = bank_byte(b, bank, address + 3u);
     int y2 = bank_byte(b, bank, address + 4u);
     unsigned planeMask = bank_byte(b, bank, address + 5u);
@@ -955,7 +955,8 @@ static int load_from_table(const Block* b, const PictureTable* table, int index,
     unsigned bank = bank_byte(b, table->bank, table->page + (uint32_t)index);
     memset(pic, 0, sizeof(*pic));
     if (address < 0x6000u || bank >= 0x20u) return 0;
-    return tiles ? load_tiles(b, bank, address, pic)
+    /* Pictures for tiling (tiles == 2) are four columns wide whatever they say. */
+    return tiles ? load_tiles(b, bank, address, tiles == 2 ? 4 : bank_byte(b, bank, address), pic)
                  : load_sprite(b, bank, address, pic);
 }
 
@@ -1142,7 +1143,8 @@ static uint32_t view_site(const Block* b, uint32_t usOffset)
 
 static int load_at(const Block* b, uint32_t site, Picture* pic)
 {
-    return load_tiles(b, block_byte(b, site + 2u), operand16(b, site), pic);
+    return load_tiles(b, block_byte(b, site + 2u), operand16(b, site),
+                      bank_byte(b, block_byte(b, site + 2u), operand16(b, site)), pic);
 }
 
 static int view_pixel(const Picture* pic, int vx, int vy, int mirror, uint8_t* colour)
@@ -1797,7 +1799,7 @@ static int build_font(const Block* b, Graphic* set)
             Picture pic;
             uint32_t start = at - 7u;
             if (load_tiles(b, start / (uint32_t)kPage,
-                           0x6000u + (start & 0x1fffu), &pic)) {
+                           0x6000u + (start & 0x1fffu), block_byte(b, start), &pic)) {
                 graphic_draw(&set[258], &pic, 0, 0, kColour);
                 picture_free(&pic);
             }
@@ -1933,14 +1935,19 @@ static void build_things(const Block* b, Graphic* set)
     t = picture_table(b, block_byte(b, b->at.projectileBank), b->at.projectileLow,
                       b->at.projectileHigh, b->at.projectilePage);
     for (i = 0; i < 40; ++i) {
-        place_from_table(b, set, &t, i, 0, kProjectileGraphics[i]);
+        /* A few have no counterpart whose canvas could be used. */
+        if (placement_of(kProjectileGraphics[i])) {
+            place_from_table(b, set, &t, i, 0, kProjectileGraphics[i]);
+        } else {
+            place_whole(b, set, &t, i, 0, kProjectileGraphics[i]);
+        }
     }
     t = picture_table(b, block_byte(b, b->at.explosionBank), b->at.explosionLow,
                       b->at.explosionHigh, b->at.explosionPage);
     for (i = 0; i < 3; ++i) place_from_table(b, set, &t, i, 0, 486 + i);
     t = picture_table(b, block_byte(b, b->at.nearBank), b->at.nearLow,
                       b->at.nearHigh, b->at.nearPage);
-    for (i = 0; i < 9; ++i) place_from_table(b, set, &t, i, 1, 489 + i);
+    for (i = 0; i < 9; ++i) place_from_table(b, set, &t, i, 2, 489 + i);
 }
 
 /* ---- PC 3.4 container ----------------------------------------------------- */
@@ -2311,6 +2318,189 @@ static const uint8_t* creature_record(const Block* b, int type, uint8_t* set)
     return *set < 3u ? record : NULL;
 }
 
+static void screen_effects(const Block* b, TheronDm1Screen* screen)
+{
+    PictureTable flying = picture_table(b, block_byte(b, b->at.projectileBank),
+        b->at.projectileLow, b->at.projectileHigh, b->at.projectilePage);
+    PictureTable burst = picture_table(b, block_byte(b, b->at.explosionBank),
+        b->at.explosionLow, b->at.explosionHigh, b->at.explosionPage);
+    PictureTable own = picture_table(b, block_byte(b, b->at.nearBank), b->at.nearLow,
+        b->at.nearHigh, b->at.nearPage);
+    /* CMP #100, BNE over the flash picture. */
+    uint32_t rebirth = find_code(b, b->at.explosionPage - 0x200u, b->at.explosionPage,
+                                 "\xc9\x64\xd0\x23", 4u) + 4u;
+    /* The place of a flying picture is read like that of an object: LDX x,y,
+     * four instructions and then LDA y,y. */
+    uint32_t place = find_code(b, 0x10800u, 0x10e00u, "\x18\x65\x52\x65\x53\xa8\xbe", 7u);
+    /* An explosion takes its four tables one after the other: the middle X
+     * with BMI in front, Y last. */
+    uint32_t site = b->at.explosionPage;
+    unsigned bank = block_byte(b, b->at.explosionBank);
+    uint32_t used = 0u;
+    int i, k;
+    if (!place || bank >= 0x18u) return;
+    place += 6u;
+    site = find_code(b, site - 0x80u, site, "\x29\x80\xf0\x05\xb9", 5u);
+    if (!site) return;
+    for (i = 0; i < 50; ++i) {
+        screen->effectX[i] = (int8_t)bank_byte(b, bank, operand16(b, place + 1u) + (uint32_t)i);
+        screen->effectShown[i] = bank_byte(b, bank, operand16(b, place + 8u) + (uint32_t)i) != 0u;
+    }
+    for (i = 0; i < 15; ++i) {
+        uint32_t middle = operand16(b, site + 5u);
+        screen->burstY[0][i] = bank_byte(b, bank, middle + (uint32_t)i);
+        screen->burstY[1][i] = bank_byte(b, bank, middle + 15u + (uint32_t)i);
+        screen->burstY[2][i] = bank_byte(b, bank, middle + 30u + (uint32_t)i);
+        screen->burstY[3][i] = bank_byte(b, bank, middle + 45u + (uint32_t)i);
+    }
+    for (i = 0; i < 59; ++i) {
+        const PictureTable* t = i < 42 ? &flying : i < 46 ? &burst : &own;
+        int index = i < 42 ? i : i < 46 ? i - 42 : i - 46;
+        Picture pic;
+        uint32_t size;
+        if (i == 58) {
+            /* The flash over the altar: LDA #low, STA, LDA #high, STA, LDA #bank. */
+            if (block_byte(b, rebirth) != 0xa9u || block_byte(b, rebirth + 5u) != 0xa9u ||
+                block_byte(b, rebirth + 10u) != 0xa9u ||
+                !load_sprite(b, block_byte(b, rebirth + 11u),
+                             (uint32_t)block_byte(b, rebirth + 1u) |
+                             ((uint32_t)block_byte(b, rebirth + 6u) << 8), &pic)) continue;
+        } else if (index >= table_length(t) || !load_from_table(b, t, index, i < 46 ? 0 : 2, &pic)) {
+            continue;
+        }
+        size = (uint32_t)pic.width * (uint32_t)pic.height;
+        if (pic.width < 256 && pic.height < 256 && size <= THERON_DM1_EFFECT_BYTES - used) {
+            screen->effects[i].x = (uint8_t)pic.x;
+            screen->effects[i].y = (uint8_t)pic.y;
+            screen->effects[i].width = (uint8_t)pic.width;
+            screen->effects[i].height = (uint8_t)pic.height;
+            screen->effects[i].span = (uint8_t)pic.span;
+            screen->effects[i].known = 1u;
+            screen->effects[i].at = used;
+            for (k = 0; k < (int)size; ++k) {
+                screen->effectPixels[used + (uint32_t)k] =
+                    pic.opaque[k] ? kColour[pic.pixels[k] & 15u] : 0xffu;
+            }
+            used += size;
+        }
+        picture_free(&pic);
+    }
+}
+
+/* The original has fourteen sizes, in 32nds, and rounds every other one. */
+static int effect_size(int size)
+{
+    static const uint8_t nearest[33] = {
+        4, 4, 4, 4, 4, 4, 6, 6, 8, 8, 8, 8, 12, 13, 13, 13, 16,
+        16, 16, 19, 20, 21, 22, 22, 24, 25, 25, 25, 28, 28, 28, 28, 32
+    };
+    return nearest[size < 0 ? 0 : size > 32 ? 32 : size];
+}
+
+static void effect_source(const TheronDm1Screen* screen, int i, int size, TheronDm1Effect* out)
+{
+    int span = screen->effects[i].span, height = screen->effects[i].height;
+    memset(out, 0, sizeof(*out));
+    out->sourceWidth = screen->effects[i].width;
+    out->sourceHeight = height;
+    out->pixels = screen->effectPixels + screen->effects[i].at;
+    out->size32 = size;
+    out->width = span * size / 32;
+    out->height = height * size / 32;
+}
+
+int theron_dm1_flight_place(const TheronDm1Screen* screen, int aspect, int turn,
+                            int square, int cell, int energy, TheronDm1Effect* out)
+{
+    static const uint8_t sizes[9] = { 13, 16, 19, 22, 25, 28, 32, 32, 32 };
+    int at = 5 * square + cell, i = 3 * aspect, size, mirrored = 1, left;
+    if (!screen || !out || aspect < 0 || aspect > 13 || square < 0 || square > 9 ||
+        cell < 0 || cell > 3) return 0;
+    if (turn & 1) {
+        i += 2;
+        mirrored = (turn & 3) == 1;
+    } else if ((turn & 3) == 0) {
+        int side = square % 3;
+        i += 1;
+        mirrored = side ? side != 2 : cell != 1 && cell != 2;
+    }
+    if (!screen->effects[i].known) return 0;
+    if (!screen->effectShown[at]) return -1;
+    size = sizes[2 * (square / 3) + (cell >> 1)];
+    if (i >= 30 && energy < 255) {
+        int force = energy + 1;
+        size = effect_size(size * (force < 96 ? 96 : force) >> 8);
+    }
+    effect_source(screen, i, size, out);
+    /* The picture is scaled around its middle, then mirrored around the
+     * view's, and then moved to the square. */
+    left = screen->effects[i].x + screen->effects[i].span / 2 - out->width / 2;
+    if (mirrored) left = 224 - left - out->width;
+    out->mirrored = mirrored;
+    out->darkness = square < 3 || (square < 6 && cell < 2) ? 2
+                  : square < 6 || (square < 9 && cell < 2) ? 1 : 0;
+    out->x = left + screen->effectX[at];
+    out->y = 47 - out->height + 1;
+    return 1;
+}
+
+int theron_dm1_burst_place(const TheronDm1Screen* screen, int type, int attack,
+                           int square, int cell, int mirrored, TheronDm1Effect* out)
+{
+    static const uint8_t bases[3] = { 16, 23, 32 };
+    int kind = type == 0 || type == 2 || type == 101 ? 0 : type == 6 || type == 7 ? 2
+             : type == 40 ? 3 : 1;
+    int i = 42 + kind, at = square + 3, size, x, y;
+    if (!screen || !out || type == 50 || square < 0 || square > 11 ||
+        square == 9) return 0;
+    if (type == 101) {
+        /* Someone comes back to life: always the same place and size. */
+        if (square > 6) return -1;
+        size = square < 3 ? 12 : square < 6 ? 16 : 24;
+        x = 0;
+        y = square < 3 ? -4 : square < 6 ? 4 : 16;
+    } else if (type == 100) {
+        if (square > 6) return -1;
+        i = 58;
+        size = square < 3 ? 16 : square < 6 ? 20 : 32;
+        x = 0;
+        y = square < 3 ? 10 : square < 6 ? 14 : 28;
+    } else {
+        int base = square < 9 ? bases[square / 3] : 32;
+        int force = (attack & 255) + 1;
+        if (attack == 255) force = 0;
+        size = (force < 48 ? 48 : force) * base >> 8;
+        size = (size < 4 ? 4 : size) & ~1;
+        size = effect_size(size > 32 ? 32 : size);
+        x = 8 * (int8_t)screen->burstY[cell < 0 ? 0 : cell == 0 || cell == 3 ? 2 : 3][at];
+        y = (int8_t)screen->burstY[1][at];
+    }
+    if (!screen->effects[i].known) return 0;
+    effect_source(screen, i, size, out);
+    out->darkness = kind == 3 ? 6 : 0;
+    out->mirrored = mirrored;
+    out->x = screen->effects[i].x + screen->effects[i].span / 2 - out->width / 2;
+    if (mirrored) out->x = 224 - out->x - out->width;
+    out->x += x;
+    out->y = screen->effects[i].y + screen->effects[i].height / 2 - out->height / 2 + y;
+    return 1;
+}
+
+/* The original tiles the view with a picture of 32 by 32 pixels and moves it
+ * by whole tiles from one time to the next. */
+const uint8_t* theron_dm1_burst_near(const TheronDm1Screen* screen, int type, int attack,
+                                     unsigned tick, int* shiftY, int* darkness)
+{
+    static const uint8_t shifts[3] = { 16, 24, 0 };
+    int kind = type == 0 || type == 2 ? 0 : type == 6 || type == 7 ? 2 : type == 40 ? 3 : 1;
+    int force = (attack & 255) >> 5, i = 46 + 3 * kind + (force >= 4 ? 2 : force > 0);
+    if (!screen || !shiftY || !darkness || type == 50 || type >= 100 || !screen->effects[i].known ||
+        screen->effects[i].width != 32 || screen->effects[i].height != 32) return NULL;
+    *shiftY = shifts[tick % 3u];
+    *darkness = kind == 3 ? 6 : 0;
+    return screen->effectPixels + screen->effects[i].at;
+}
+
 static void screen_creatures(const Block* b, TheronDm1Screen* screen)
 {
     PictureTable t = picture_table(b, block_byte(b, b->at.creatureBank), b->at.creatureLow,
@@ -2405,6 +2595,7 @@ int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
     screen_origins(&b, screen);
     screen_fittings(&b, screen);
     screen_creatures(&b, screen);
+    screen_effects(&b, screen);
     return 1;
 }
 
@@ -2502,15 +2693,16 @@ int theron_dm1_fitting_place(const TheronDm1Screen* screen, int graphic, int vie
 uint8_t theron_dm1_object_colour(int darkness, uint8_t colour)
 {
     /* The darker rows, in the original's colour numbers. */
-    static const uint8_t rows[5][16] = {
+    static const uint8_t rows[6][16] = {
         { 0, 1, 2, 3, 4, 5, 6, 5, 8, 9, 10, 11, 7, 13, 14, 15 },
         { 0, 0, 1, 2, 3, 5, 4, 5, 8, 0, 9, 11, 5, 13, 14, 15 },
         { 0, 0, 1, 2, 3, 5, 4, 5, 8, 9, 10, 11, 7, 13, 14, 15 },
         { 0, 0, 0, 1, 2, 5, 3, 5, 8, 0, 9, 11, 5, 0, 14, 15 },
-        { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 7, 13, 14, 15 }
+        { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 7, 13, 14, 15 },
+        { 0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 11, 12, 13, 14, 15 } /* smoke */
     };
     int i;
-    if (darkness < 1 || darkness > 5) return colour;
+    if (darkness < 1 || darkness > 6) return colour;
     for (i = 0; i < 16; ++i) {
         if (kColour[i] == colour) return kColour[rows[darkness - 1][i]];
     }

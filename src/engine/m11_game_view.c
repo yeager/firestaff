@@ -20979,6 +20979,13 @@ static const TheronDm1Screen* s_m11_theron_screen;
 static int s_m11_theron_creature_row = -1, s_m11_theron_creature_cell;
 static int m11_theron_creature_blit(int type, unsigned int graphic, int row, int cell, int mirror,
                                     unsigned char* framebuffer, int fbW, int fbH);
+static int m11_theron_flight(int aspect, int turn, int row, int cell, int energy,
+                             unsigned char* framebuffer, int fbW, int fbH,
+                             DM1_ProjectileSpriteBlitPlan* plan);
+static int m11_theron_burst(int type, int attack, int forward, int side, int cell,
+                            int mirrored, unsigned char* page, int stride, int height);
+static int m11_theron_burst_near(int type, int attack, unsigned int tick,
+                                 unsigned char* framebuffer, int fbW, int fbH);
 static int m11_theron_far_hole_shift(int graphic, int flip);
 static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, int pile,
                                   DM1_ItemSpriteBlitPlan* plan);
@@ -65998,6 +66005,19 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
      * with dimensions but no pixel payload is not source material. */
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) return 0;
+    if (s_m11_theron_screen && sourceZoneRow >= 0 && projectileAspectIndex >= 0) {
+        int placed = m11_theron_flight(projectileAspectIndex, relativeDir,
+            sourceZoneRow, relativeCell, kineticEnergy, framebuffer,
+            framebufferWidth, framebufferHeight, &plan);
+        if (placed < 0) {
+            s_m11_dm1_projectile_offscreen = 1;
+            return 0;
+        }
+        if (placed) {
+            effectiveTransparentColor = 10;
+            goto record_projectile;
+        }
+    }
     if (!csb_local && sourceZoneRow >= 0 && m11_dm1_square_layout_active(state) &&
         projectileAspectIndex >= 0 &&
         projectileAspectIndex < DM1_PROJECTILE_ASPECT_COUNT) {
@@ -66136,6 +66156,23 @@ static int m11_draw_thrown_object_projectile_sprite(
             framebuffer, framebufferWidth, slot->pixels, (int)slot->width,
             (int)slot->height, plan.draw_x, plan.draw_y,
             plan.draw_w, plan.draw_h, plan.use_mirror);
+    }
+    if (s_m11_theron_screen && sourceZoneRow >= 0) {
+        DM1_ItemSpriteBlitPlan thrown;
+        memset(&thrown, 0, sizeof(thrown));
+        int placed = m11_theron_object_plan(gfxIndex, sourceZoneRow, relativeCell,
+                                            0, -1, &thrown);
+        if (placed < 0) {
+            s_m11_dm1_projectile_offscreen = 1;
+            return 0;
+        }
+        if (placed) {
+            /* What flies has its lowest row at 47, like the spells. */
+            thrown.draw_y = M11_VIEWPORT_Y + 47 - thrown.draw_h + 1;
+            m11_theron_object_blit(slot, &thrown, framebuffer, framebufferWidth,
+                                   framebufferHeight, plan.transparent_color);
+            return 1;
+        }
     }
     int depth = m11_pc34_projectile_depth(sourceZoneRow);
     /* F0115:5668-5686,5896-5900. G2028 selects the side-specific
@@ -66778,12 +66815,23 @@ static int m11_draw_explosion_material(unsigned char* framebuffer,
         /* ReDMCSB DUNVIEW.C F0115:6038-6074 has a separate M636 pattern
          * route for D0C.  A missing pattern is no-draw: falling through to
          * the F0114 D1-D3 sprite would invent a non-source replacement. */
-        rendered = m11_draw_d0c_explosion_pattern(
+        rendered = m11_theron_burst_near(expType, attack, (unsigned int)g_drawState->world.gameTick,
+                                         framebuffer, framebufferWidth, framebufferHeight);
+        if (rendered < 0) return 0;
+        if (!rendered) rendered = m11_draw_d0c_explosion_pattern(
             g_drawState, framebuffer, framebufferWidth, framebufferHeight,
             x, y, w, h, expType, attack);
         graphicIndex = dm1_v1_explosion_pattern_graphic_index(expType, attack);
     } else {
-        rendered = m11_draw_explosion_sprite(
+        rendered = framebufferWidth != M11_VIEWPORT_W ? 0 : m11_theron_burst(
+            expType, attack, cell->relForward, cell->relSide,
+            cell->firstExplosionCentered ? -1 : (cell->firstExplosionCell -
+                g_drawState->world.party.direction) & 3,
+            /* As for DM1's explosions, the tick stands in for the dice. */
+            (int)(g_drawState->world.gameTick & 1u),
+            framebuffer, framebufferWidth, framebufferHeight);
+        if (rendered < 0) return 0;
+        if (!rendered) rendered = m11_draw_explosion_sprite(
             g_drawState, framebuffer, framebufferWidth, framebufferHeight,
             x, y, w, h, expType, frame, maxFrames, attack, depthIndex);
         graphicIndex = dm1_v1_explosion_aspect_to_graphic(
@@ -82622,7 +82670,7 @@ static int m11_draw_dm1_f0115_explosions_for_square(
         viewportSquares[square] < 0) return 0;
     spec = dm1_viewport_3d_get_explosion_occlusion_spec_for_square(
         (DM1_ViewSquareIndex)viewportSquares[square]);
-    if (!spec || spec->d0c_pattern_zone || spec->g2034_row < 0) return 0;
+    if (!spec || spec->d0c_pattern_zone || (spec->g2034_row < 0 && !s_m11_theron_screen)) return 0;
     /* PC34 F0115:5915-6137 blits keyed four-bit explosion sprites.
      * An unused index records the holes without mistaking an opaque
      * write of the existing colour for a transparent texel. Keep the
@@ -82646,8 +82694,20 @@ static int m11_draw_dm1_f0115_explosions_for_square(
         int relativeCell, zone, anchorX, anchorY;
         if (!m11_viewport_cell_explosion_material(cell, i, &material) ||
             material.firstExplosionType == C050_EXPLOSION_FLUXCAGE ||
-            material.firstExplosionType == C100_EXPLOSION_REBIRTH_STEP1 ||
-            material.firstExplosionType == C101_EXPLOSION_REBIRTH_STEP2) {
+            (!s_m11_theron_screen &&
+             (material.firstExplosionType == C100_EXPLOSION_REBIRTH_STEP1 ||
+              material.firstExplosionType == C101_EXPLOSION_REBIRTH_STEP2))) {
+            continue;
+        }
+        if (s_m11_theron_screen) {
+            /* The place comes from the original's own tables.  What brings a
+             * champion back shows only at the back, seen from the party. */
+            if (material.firstExplosionType >= C100_EXPLOSION_REBIRTH_STEP1 &&
+                ((material.firstExplosionCell - state->world.party.direction) & 3) !=
+                    (cell->relSide > 0 ? 3 : 2)) continue;
+            rendered += m11_draw_explosion_material(
+                viewport, M11_VIEWPORT_W, M11_VIEWPORT_H, 0, 0,
+                M11_VIEWPORT_W, M11_VIEWPORT_H, &material, spec->view_depth, 0);
             continue;
         }
         if (material.firstExplosionCentered) {
@@ -82821,10 +82881,10 @@ static void m11_draw_dm1_d0c_deferred_explosion_pass(
                                                    &material)) {
             continue;
         }
-        (void)m11_draw_explosion_material(
-            framebuffer, framebufferWidth, framebufferHeight,
-            M11_VIEWPORT_X + 87, M11_VIEWPORT_Y, 48, 32,
-            &material, 0, 1);
+        if (m11_draw_explosion_material(
+                framebuffer, framebufferWidth, framebufferHeight,
+                M11_VIEWPORT_X + 87, M11_VIEWPORT_Y, 48, 32,
+                &material, 0, 1) && s_m11_theron_screen) break; /* Only one there. */
     }
 }
 

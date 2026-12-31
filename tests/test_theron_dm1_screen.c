@@ -156,6 +156,35 @@ static void disc_tables(const char* path)
             }
             assert(theron_dm1_creature_place(s, 1, 10, 6, 4, 0, &x, &y, &w, &h, &pixels) == 0);
         }
+        {   /* Spells in flight and explosions, the same in every dungeon. */
+            int flying = 0, burst = 0, own = 0, shift, dark, kind;
+            TheronDm1Effect e;
+            for (i = 0; i < 42; ++i) flying += s->effects[i].known;
+            for (; i < 46; ++i) burst += s->effects[i].known;
+            for (; i < 58; ++i) own += s->effects[i].known;
+            printf("  %d flying pictures, %d explosions, %d fillings\n", flying, burst, own);
+            fflush(stdout);
+            assert(flying >= 27 && burst == 4 && own == 12 && s->effects[58].known);
+            for (kind = 10; kind < 14; ++kind) {
+                /* What a spell has left decides its size. */
+                assert(theron_dm1_flight_place(s, kind, 0, 6, 2, 255, &e) == 1);
+                assert(e.size32 == 28 && e.y + e.height == 48 && e.darkness == 0);
+                assert(theron_dm1_flight_place(s, kind, 0, 6, 2, 100, &e) == 1 && e.size32 < 16);
+            }
+            /* The half of the own square behind the party is never shown. */
+            assert(theron_dm1_flight_place(s, 10, 0, 9, 2, 255, &e) == -1);
+            assert(theron_dm1_burst_place(s, 0, 200, 6, -1, 0, &e) == 1 && e.size32 == 24);
+            x = e.x;
+            assert(theron_dm1_burst_place(s, 0, 200, 6, -1, 1, &e) == 1 && e.mirrored);
+            assert(x + e.x + e.width == 224);
+            assert(theron_dm1_burst_place(s, 40, 200, 0, -1, 0, &e) == 1 && e.darkness == 6);
+            /* The altar's flash, never on the party's own square. */
+            assert(theron_dm1_burst_place(s, 100, 0, 6, 2, 0, &e) == 1 && e.size32 == 32);
+            assert(theron_dm1_burst_place(s, 101, 0, 10, 2, 0, &e) == -1);
+            assert(theron_dm1_burst_near(s, 0, 200, 0u, &shift, &dark) && shift == 16);
+            assert(theron_dm1_burst_near(s, 0, 200, 2u, &shift, &dark) && shift == 0);
+            assert(!theron_dm1_burst_near(s, 100, 0, 0u, &shift, &dark));
+        }
         /* All dungeons lay objects out alike. */
         assert(s->objectBottom[9 * 5] != 0 && s->objectBottom[5] == 0 && s->objectX[2] == 14);
     }

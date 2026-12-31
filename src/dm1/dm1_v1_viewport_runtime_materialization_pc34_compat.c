@@ -231,7 +231,11 @@ int dm1_v1_viewport_runtime_materialization_decide_pc34(
      * Save provenance never changes the source routing. */
     if (input->runtimeOrigin < DM1_V1_VIEWPORT_RUNTIME_ORIGIN_NEW_START_PC34 ||
         input->runtimeOrigin > DM1_V1_VIEWPORT_RUNTIME_ORIGIN_ORIGINAL_SAVE_ATARI ||
-        decision.viewSquare < 0 || decision.row < 0) {
+        ((decision.viewSquare < 0 || decision.row < 0) &&
+         /* D0L and D0R have no C2500/C2900 row, but F0125/F0126 still call
+          * F0115 there, and G2034 places their explosions (C3029/C3030). */
+         !(input->relativeForward == 0 &&
+           (input->relativeSide == -1 || input->relativeSide == 1)))) {
         *outDecision = decision;
         return 1;
     }

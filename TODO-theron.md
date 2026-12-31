@@ -28,9 +28,14 @@ and `src/engine/m11_theron_campaign.inc`.
    differences: 24 pixels at the edge of a far hole in the ceiling beside a
    wall, single pixels beside distant wall texts, a full stop in distant wall
    texts, and far wall fittings that show round a corner. Monsters have been
-   compared at every distance and in every pose. Spells in flight have not been
-   compared, nor has the timing:
-   message beeps, music transitions and the theme that restarts with sound 11.
+   compared at every distance and in every pose. Spells, thrown
+   objects and explosions have been compared in dungeons 1 and 7 on every
+   square of the view. What is left: one small weapon in flight two squares
+   ahead stands two pixels nearer the middle than in the original, and the
+   original's fire on the party's own square has white dots that come from
+   reading past its own table; neither is copied. The timing has not been
+   compared: message beeps, music transitions and the theme that restarts with
+   sound 11.
    The original also shows a hole in the ceiling of dungeon 1, level 2 at (5,0)
    and (5,1) because it reads outside the level above; that is not copied.
 5. Dungeon 2, level 5: the three party-possession plates at (12,6) name object

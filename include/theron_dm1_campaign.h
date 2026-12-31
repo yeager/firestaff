@@ -64,7 +64,8 @@ int theron_dm1_jp_text(const TheronDm1JpTextPool* pool, unsigned index,
  * for the six light levels and for switched-off panels, in the engine's
  * colour numbers, and the party figure seen from above, facing up.  Figure
  * pixels are colour numbers, 0xff where the champion's colour goes. */
-enum { THERON_DM1_LIGHT_LEVELS = 6, THERON_DM1_DIM_LEVEL = 6, THERON_DM1_CREATURE_BYTES = 131072 };
+enum { THERON_DM1_LIGHT_LEVELS = 6, THERON_DM1_DIM_LEVEL = 6, THERON_DM1_CREATURE_BYTES = 131072,
+    THERON_DM1_EFFECT_BYTES = 98304 };
 typedef struct {
     uint8_t rgb[THERON_DM1_LIGHT_LEVELS + 1][16][3];
     uint8_t figure[16 * 16];
@@ -95,7 +96,22 @@ typedef struct {
      * Master PC 3.4 for some: the ranges and the properties (caution, fear). */
     uint16_t creatureRanges[27], creatureProperties[27];
     uint8_t creaturePixels[THERON_DM1_CREATURE_BYTES];
+    /* Pictures 0-41 fly: three for each of 14 kinds, from the front, from
+     * behind and from the side.  42-45 burst: fire, sparks, poison, smoke. */
+    struct { uint8_t x, y, width, height, span, known; uint32_t at; } effects[59];
+    int8_t effectX[50];                /* column of each square's five cells */
+    uint8_t effectShown[50];
+    uint8_t burstY[4][15];             /* middle, all cells: X, Y, left X, right X */
+    uint8_t effectPixels[THERON_DM1_EFFECT_BYTES];
 } TheronDm1Screen;
+
+/* Where and how a spell in flight or an explosion is drawn. */
+typedef struct {
+    int x, y, width, height;           /* on the view, after scaling */
+    int size32, darkness, mirrored;
+    int sourceWidth, sourceHeight;
+    const uint8_t* pixels;             /* PC 3.4 colours, 0xff transparent */
+} TheronDm1Effect;
 enum { THERON_DM1_FIRST_OBJECT = 498, THERON_DM1_FIRST_WALL = 259 };
 /* Where the original draws an object that lies in view square `square`: 0-2
  * three squares ahead (straight on, left, right), 3-5 two, 6-8 one and 9 the
@@ -113,6 +129,20 @@ int theron_dm1_object_place(const TheronDm1Screen* screen, int graphic, int squa
 int theron_dm1_creature_place(const TheronDm1Screen* screen, int graphic, int type,
                               int square, int cell, int mirrored, int* x, int* y,
                               int* width, int* height, const uint8_t** pixels);
+
+/* A flying picture.  aspect is the kind (0-13), turn its direction against the
+ * party's, energy its remaining force; square and cell as for objects.
+ * 1 drawn, 0 unknown, -1 out of sight. */
+int theron_dm1_flight_place(const TheronDm1Screen* screen, int aspect, int turn,
+                            int square, int cell, int energy, TheronDm1Effect* out);
+/* An explosion of a type (0-101) away from the party's own square.  cell is
+ * the view cell or -1 for the middle.  The original mirrors at random. */
+int theron_dm1_burst_place(const TheronDm1Screen* screen, int type, int attack,
+                           int square, int cell, int mirrored, TheronDm1Effect* out);
+/* The 32 by 32 pixels that fill the view when it happens on the party's own
+ * square; 0xff is transparent.  NULL: not known. */
+const uint8_t* theron_dm1_burst_near(const TheronDm1Screen* screen, int type, int attack,
+                                     unsigned tick, int* shiftY, int* darkness);
 /* An engine colour as the original shows it at that darkness: 1 and 2 are the
  * farther objects, 3 and 4 the farther wall fittings and 5 the farther monsters. */
 uint8_t theron_dm1_object_colour(int darkness, uint8_t colour);

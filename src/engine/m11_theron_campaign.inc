@@ -1191,7 +1191,9 @@ static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, in
     /* C2500 rows 3 and 4 are two far side squares that Theron's Quest never draws. */
     int square = alcove ? (row - 2548) % 7 : row < 3 ? row : row - 2;
     if (!alcove && (row == 3 || row == 4) && s_m11_theron_screen) return -1;
-    dm1_viewport_3d_object_pile_shift_indices(pile, &shiftX, &shiftY);
+    /* What flies (pile -1) has no pile to be shifted in. */
+    shiftX = shiftY = 0;
+    if (pile >= 0) dm1_viewport_3d_object_pile_shift_indices(pile, &shiftX, &shiftY);
     placed = theron_dm1_object_place(s_m11_theron_screen, graphic, square, alcove ? 4 : cell,
                                      shiftX, shiftY, &x, &y, &w, &h, &size, &dark);
     if (placed > 0) {
@@ -1301,6 +1303,137 @@ static int m11_theron_front_fitting_zone(M11_GameViewState* state, int graphic,
 }
 
 /* The original steps through the rows and through pairs of columns. */
+/* First and last column that the original leaves to the side squares: by side
+ * (left, right) and distance. */
+static uint8_t s_m11_theron_clip[2][4][2];
+
+/* Walls near the party take columns from the squares behind them.  The later
+ * rows win, as in the original (block offset $100AA-$101A8, US edition). */
+static void m11_theron_clips(const M11_GameViewState* state)
+{
+    static const struct { int8_t forward, side; uint8_t left, right, depth; } rules[9] = {
+        { 3, 0, 144, 79, 3 }, { 2, 0, 160, 63, 2 }, { 1, 0, 192, 31, 1 },
+        { 0, -1, 32, 0, 1 }, { 1, -1, 56, 0, 2 }, { 2, -1, 72, 0, 3 },
+        { 0, 1, 0, 191, 1 }, { 1, 1, 0, 167, 2 }, { 2, 1, 0, 151, 3 }
+    };
+    int i, depth;
+    for (i = 0; i < 8; ++i) {
+        s_m11_theron_clip[i >> 2][i & 3][0] = 0;
+        s_m11_theron_clip[i >> 2][i & 3][1] = 223;
+    }
+    for (i = 0; i < 9; ++i) {
+        M11_ViewportCell cell;
+        if (!m11_sample_viewport_cell(state, rules[i].forward, rules[i].side, &cell) ||
+            !m11_viewport_cell_is_wall_like(&cell)) continue;
+        for (depth = rules[i].depth; depth < 4; ++depth) {
+            if (rules[i].side <= 0 && rules[i].right) s_m11_theron_clip[0][depth][1] = rules[i].right;
+            if (rules[i].side == 0) s_m11_theron_clip[1][depth][0] = rules[i].left;
+            if (rules[i].side < 0) s_m11_theron_clip[0][depth][0] = rules[i].left;
+            if (rules[i].side > 0) s_m11_theron_clip[1][depth][1] = rules[i].right;
+        }
+    }
+}
+
+/* Draw a spell in flight or an explosion.  square counts like objects.  The
+ * original works in pairs of columns.  Columns cut on the left are always the
+ * first stored ones, and a mirrored picture starts at the last column left to
+ * it, so one that is cut shows another part than it should. */
+static int m11_theron_effect_blit(const TheronDm1Effect* effect, int square,
+                                  unsigned char* framebuffer, int fbW, int fbH, int originX, int originY)
+{
+    int depth = square > 8 ? 0 : 3 - square / 3, side = square > 8 ? 0 : square % 3;
+    int first = side ? s_m11_theron_clip[side - 1][depth][0] : 0;
+    int last = side ? s_m11_theron_clip[side - 1][depth][1] : 223;
+    int left = effect->x, right = left + effect->width - 1, cut = 0, pairs, dx, dy, drawn = 0;
+    if (left < 0) {
+        cut = -left >> 1;
+        left = 0;
+    }
+    if (left < first) {
+        cut += (first - left) >> 1;
+        left = first;
+    }
+    if (right > last) right = last;
+    if (left >= right) return 0;
+    pairs = ((right - left) >> 1) + 1;
+    for (dy = 0; dy < effect->height; ++dy) {
+        int fromY = dy * 32 / effect->size32, y = effect->y + dy;
+        if (y < 0 || y >= 136 || originY + y >= fbH || fromY >= effect->sourceHeight) continue;
+        for (dx = 0; dx < 2 * pairs; ++dx) {
+            int x = effect->mirrored ? (right | 1) - dx : (left & ~1) + dx;
+            int fromX = (cut + (dx >> 1)) * 32 / effect->size32 * 2 + (dx & 1);
+            uint8_t pixel;
+            if (x < 0 || x >= 224 || originX + x >= fbW || fromX >= effect->sourceWidth) continue;
+            pixel = effect->pixels[fromY * effect->sourceWidth + fromX];
+            if (pixel == 0xffu) continue;
+            framebuffer[(originY + y) * fbW + originX + x] =
+                theron_dm1_object_colour(effect->darkness, pixel);
+            drawn = 1;
+        }
+    }
+    return drawn;
+}
+
+/* C2900 rows as in m11_theron_object_plan. */
+static int m11_theron_flight(int aspect, int turn, int row, int cell, int energy,
+                             unsigned char* framebuffer, int fbW, int fbH,
+                             DM1_ProjectileSpriteBlitPlan* plan)
+{
+    TheronDm1Effect effect;
+    int square = row < 3 ? row : row - 2, placed;
+    if (!s_m11_theron_screen) return 0;
+    if (row == 3 || row == 4) return -1;
+    placed = theron_dm1_flight_place(s_m11_theron_screen, aspect, turn, square, cell, energy, &effect);
+    if (placed <= 0) return placed;
+    if (!m11_theron_effect_blit(&effect, square, framebuffer, fbW, fbH,
+                                M11_VIEWPORT_X, M11_VIEWPORT_Y)) return -1;
+    memset(plan, 0, sizeof(*plan));
+    plan->draw_x = M11_VIEWPORT_X + effect.x;
+    plan->draw_y = M11_VIEWPORT_Y + effect.y;
+    plan->draw_w = effect.width;
+    plan->draw_h = effect.height;
+    plan->scale_units = effect.size32;
+    plan->flip_flags = effect.mirrored;
+    return 1;
+}
+
+/* The page is the bare view here. */
+static int m11_theron_burst(int type, int attack, int forward, int side, int cell,
+                            int mirrored, unsigned char* page, int stride, int height)
+{
+    TheronDm1Effect effect;
+    int square = forward < 0 || forward > 3 || side < -1 || side > 1 ? -1
+               : forward == 0 ? (side < 0 ? 10 : side > 0 ? 11 : -1)
+               : 3 * (3 - forward) + (side < 0 ? 1 : side > 0 ? 2 : 0), placed;
+    if (!s_m11_theron_screen) return 0;
+    if (square < 0) return -1;
+    placed = theron_dm1_burst_place(s_m11_theron_screen, type, attack, square, cell,
+                                    mirrored, &effect);
+    if (placed <= 0) return placed;
+    return m11_theron_effect_blit(&effect, square, page, stride, height, 0, 0) ? 1 : -1;
+}
+
+static int m11_theron_burst_near(int type, int attack, unsigned int tick,
+                                 unsigned char* framebuffer, int fbW, int fbH)
+{
+    int shift, darkness, x, y;
+    const uint8_t* pattern;
+    if (!s_m11_theron_screen) return 0;
+    /* What brings a champion back is never shown here. */
+    if (type >= 100) return -1;
+    pattern = theron_dm1_burst_near(s_m11_theron_screen, type, attack, tick, &shift, &darkness);
+    if (!pattern) return 0;
+    for (y = 0; y < 136 && M11_VIEWPORT_Y + y < fbH; ++y) {
+        for (x = 0; x < 224 && M11_VIEWPORT_X + x < fbW; ++x) {
+            uint8_t pixel = pattern[((y + shift) & 31) * 32 + (x & 31)];
+            if (pixel != 0xffu)
+                framebuffer[(M11_VIEWPORT_Y + y) * fbW + M11_VIEWPORT_X + x] =
+                    theron_dm1_object_colour(darkness, pixel);
+        }
+    }
+    return 1;
+}
+
 static void m11_theron_object_blit(const M11_AssetSlot* slot, const DM1_ItemSpriteBlitPlan* plan,
                                    unsigned char* framebuffer, int fbW, int fbH, int transparent)
 {
@@ -1344,6 +1477,7 @@ void M11_GameView_Draw(M11_GameViewState* state, unsigned char* framebuffer,
         s_m11_theron_left_edge = m11_sample_viewport_cell(state, 0, -1, &cell) &&
             m11_viewport_cell_is_wall_like(&cell) ? 32 : 0;
     }
+    m11_theron_clips(state);
     m11_game_view_draw_page(state, c->page, 320, 200);
     s_m11_theron_dim_panels = 0;
     s_m11_theron_screen = NULL;
