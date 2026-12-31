@@ -1696,6 +1696,12 @@ target_link_libraries(test_nexus_v1_prs3 PRIVATE firestaff_nexus)
 add_test(NAME nexus_v1_prs3 COMMAND test_nexus_v1_prs3)
 set_tests_properties(nexus_v1_prs3 PROPERTIES LABELS "nexus;prs3;tier4")
 
+add_executable(test_nexus_v1_play_session tests/test_nexus_v1_play_session.c)
+target_include_directories(test_nexus_v1_play_session PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_nexus_v1_play_session PRIVATE firestaff_nexus)
+add_test(NAME nexus_v1_play_session COMMAND test_nexus_v1_play_session)
+set_tests_properties(nexus_v1_play_session PROPERTIES LABELS "nexus;native-play;tier1")
+
 add_executable(test_nexus_v1_multi_level_capture_campaign_launcher
     tests/test_nexus_v1_multi_level_capture_campaign_launcher.c
     src/nexus/nexus_v1_multi_level_capture_campaign_launcher.c
@@ -9710,6 +9716,7 @@ endif()
 # ── M11 static library ──────────────────────────────────────────────
 set(M11_SOURCES
     src/engine/main_loop_m11.c
+    src/engine/nexus_play_host_m11.c
     src/engine/dm1_modern_scene.c
     src/engine/m11_dm1_modern_progressive.c
     src/engine/m11_modern_hud_scaler.c

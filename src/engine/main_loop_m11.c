@@ -97,6 +97,8 @@
 #include "ui_scale_m11.h"
 #include "touch_layout_m12.h"
 #include "gamepad_config_m12.h"
+#include "nexus_play_host_m11.h"
+#include "nexus_v1_play_session.h"
 #include "vga_palette_pc34_compat.h"
 #include "swsh_frontend_pc34_compat.h"
 #include "dm1_v1_amiga_swsh.h"
@@ -14180,6 +14182,35 @@ static int m11_is_supported_game_id(const char *gameId) {
 
 static int s_m11_csb_enda_appb_restart;
 
+/* Dungeon Master Nexus by its native rules, once the ordinary launch has
+ * admitted the disc. Runs until the player leaves. Returns what the launch
+ * returns, or -1 when this route does not apply. */
+static int m11_play_nexus(M11_GameViewState* gameView,
+                          M12_StartupMenuState* menuState,
+                          const M12_MenuEntry* launchEntry, int bootProbe) {
+    char path[512];
+    const char *wish = getenv("FIRESTAFF_NEXUS_PLAY");
+    M11_NexusPlayResult result;
+    if (bootProbe || getenv("FIRESTAFF_EXIT_AFTER_LAUNCH") ||
+        (wish && strcmp(wish, "0") == 0) ||
+        !launchEntry || !launchEntry->gameId ||
+        strcmp(launchEntry->gameId, "nexus") != 0 || !gameView->nexusEngine)
+        return -1;
+    snprintf(path, sizeof(path), "%s", gameView->nexusEngine->data_dir);
+    if (!nexus_v1_play_session_media(path)) return -1;
+    /* The rules read the disc themselves. */
+    M11_GameView_Shutdown(gameView);
+    M11_GameView_Init(gameView);
+    M11_Render_RaiseWindow();
+    result = M11_NexusPlay_Run(path);
+    menuState->launchRequested = 0;
+    if (result == M11_NEXUS_PLAY_QUIT || g_m11_dm1_direct_cli_launch) {
+        menuState->shouldExit = 1;
+        return 1;
+    }
+    return 0;
+}
+
 static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                                      M12_StartupMenuState* menuState,
                                      uint32_t* idleAccumulatorMs,
@@ -14473,6 +14504,9 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
          * prelude does not apply to this launch path. */
     }
     if (M11_GameView_OpenSelectedMenuEntry(gameView, menuState)) {
+        const int nexusResult = m11_play_nexus(gameView, menuState, launchEntry,
+                                               bootProbe);
+        if (nexusResult >= 0) return nexusResult;
         if (m11_selected_dm1_is_iigs(menuState, launchEntry) &&
             launchEntry && launchEntry->gameId &&
             strcmp(launchEntry->gameId, "dm1") == 0) {

@@ -4,6 +4,46 @@ Reviewed 2026-11-02. The items below track open work and include completed
 diagnostics as context. Verified evidence is also recorded in the Nexus capture
 and reverse-engineering records and in [DONE-nexus.md](DONE-nexus.md).
 
+## Plan: playable from New Game to the ending (started 2026-12-30)
+
+What works today: New Game from the original title menu, the first level,
+champion mirrors, inventory, spell menu, pause and combat, drawn by a port of
+the original program. A known Nexus disc starts that port directly. An unknown
+disc, and `FIRESTAFF_NEXUS_PLAY=0`, still use the older scene viewer. There is
+no sound, no saved game, and levels 12 and 15 still lack their level program,
+so special events, puzzles and stairs there do not work and the ending cannot be
+reached. The older `*_runtime_noop.c` files belong to the scene viewer and are
+not part of the port.
+
+Approach: port the game program `DM.BIN` (loaded at 0x06010000, the same bytes in
+the Japanese and English editions) routine by routine to C in
+`src/nexus/nexus_v1_play_*.c`. The port keeps the original's big-endian memory
+layout, so that each routine can be compared with the original on the same
+memory, and each routine names its original address. Pictures go through a
+software VDP1/VDP2. Firestaff itself needs no emulator, no BIOS and no SH-2
+interpreter. The comparison rig is a development tool outside the repository.
+
+Work order:
+
+1. Done, compared with the original: 3D drawing, map cells and collision, scene
+   nodes, lists of things, movement of bodies, doors, plates, switches, thrown
+   items, level loading, panels, text, champions, creatures, combat, spells and
+   timers.
+2. Done: connection to Firestaff (memory-only disc reading, keyboard, mouse,
+   touch, gamepad, New Game).
+3. Level programs. `SLEV00.BIN` to `SLEV15.BIN` hold the events of each level.
+   Ported and compared: 00 to 11, 13 and 14. Missing: 12 and 15.
+4. Longer play comparisons (only level 1 has been played side by side so far): doors, items on the floor, a fight, stairs, game over,
+   the ending and the opening film.
+5. Sound effects (`SDDRVS.TSK`) and music (CD tracks).
+6. A complete playthrough.
+
+Not planned here: save games, which are deferred for the whole project.
+
+Known deliberate differences: a few original collision routines read leftover
+registers or stack values when a feeler touches nothing. The port uses defined
+values there. This can change which side the party slides to in rare corners.
+
 ## Current verification gaps
 
 - Capture direct South and West movement to complement the retail vector derivation.

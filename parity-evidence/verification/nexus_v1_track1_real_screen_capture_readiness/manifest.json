@@ -1,14 +1,35 @@
 {
-  "cases": [],
-  "generated_at": "2026-09-09T19:41:53.433245+00:00",
+  "cases": [
+    {
+      "id": "extracted_root",
+      "label": "Nexus extracted Track 1 root",
+      "ok": false,
+      "present": false,
+      "probe": null,
+      "reason": "data directory missing",
+      "screenshots": [],
+      "status": "SKIP"
+    },
+    {
+      "id": "saturn_ja_track1_bin",
+      "label": "Nexus saturn-ja Track 1 .bin",
+      "ok": false,
+      "present": false,
+      "probe": null,
+      "reason": "data directory missing",
+      "screenshots": [],
+      "status": "SKIP"
+    }
+  ],
+  "generated_at": "2026-12-31T06:43:32.418387+00:00",
   "non_claims": [
     "No Nexus screenshot image is promoted by this gate.",
     "No generated or mock image is used.",
     "No claim of full Nexus V1 runtime playability, real Track 1 loader parity, or README-eligible screenshot.",
     "The probe's synthetic path proves the viewport \u2192 RGBA \u2192 BMP contract only; it is not a Track 1 capture."
   ],
-  "probe": ".codex-scratch/release-build/firestaff_nexus_v1_track1_real_screen_capture_readiness_probe",
-  "reason": "missing probe binary: .codex-scratch/release-build/firestaff_nexus_v1_track1_real_screen_capture_readiness_probe",
+  "probe": "/root/w/bfs/firestaff_nexus_v1_track1_real_screen_capture_readiness_probe",
+  "reason": "no Nexus data directories present",
   "schema": "firestaff.parity.nexus_v1_track1_real_screen_capture_readiness.v1",
-  "status": "FAIL"
+  "status": "SKIP"
 }

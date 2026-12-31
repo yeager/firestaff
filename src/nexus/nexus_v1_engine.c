@@ -2623,7 +2623,7 @@ static int nexus_v1_zip_cue_data_track_name(const uint8_t *cue,
     return 0;
 }
 
-static int nexus_open_disc_reader(Nexus_ISOReader *reader, const char *path) {
+int nexus_v1_open_disc_reader(Nexus_ISOReader *reader, const char *path) {
     if (!reader || !path || !path[0]) return -1;
     if (nexus_path_has_ext(path, ".cue"))
         return nexus_iso_open_cue(reader, path);
@@ -2904,7 +2904,7 @@ static void nexus_v1_try_open_supplemental_iso(Nexus_V1_Engine *engine) {
 static int nexus_try_open_disc_path(Nexus_V1_Engine *engine, const char *path) {
     int n = -1;
     if (!engine || !path || !path[0]) return 0;
-    n = nexus_open_disc_reader(&engine->iso, path);
+    n = nexus_v1_open_disc_reader(&engine->iso, path);
     if (n > 0 && nexus_iso_is_nexus(&engine->iso)) {
         engine->source = NEXUS_SRC_ISO;
         if (engine->debug_enabled) printf("Nexus: opened disc image %s with %d files\n", path, n);
@@ -2934,7 +2934,7 @@ static int find_iso(const char *dir, char *disc_path, int max_len,
             snprintf(candidate_path, sizeof(candidate_path), "%s\\%s", dir,
                      fd.cFileName);
             memset(&candidate, 0, sizeof(candidate));
-            opened = nexus_open_disc_reader(&candidate, candidate_path);
+            opened = nexus_v1_open_disc_reader(&candidate, candidate_path);
             if (opened > 0 && nexus_iso_is_nexus(&candidate) &&
                 (!extracted_owner ||
                  nexus_v1_iso_matches_extracted_region(
@@ -2973,7 +2973,7 @@ static int find_iso(const char *dir, char *disc_path, int max_len,
                 snprintf(candidate_path, sizeof(candidate_path), "%s/%s", dir,
                          ent->d_name);
                 memset(&candidate, 0, sizeof(candidate));
-                opened = nexus_open_disc_reader(&candidate, candidate_path);
+                opened = nexus_v1_open_disc_reader(&candidate, candidate_path);
                 if (opened > 0 && nexus_iso_is_nexus(&candidate) &&
                     (!extracted_owner ||
                      nexus_v1_iso_matches_extracted_region(

@@ -3424,4 +3424,8 @@ int nexus_v1_current_level_sfx_runtime_receipt(
     const Nexus_V1_Engine *engine,
     Nexus_SfxRuntimeReceipt *out_receipt);
 
+/* Open a CUE sheet, a disc image or an archive with one. Returns the number of
+ * files, or less than 0. */
+int nexus_v1_open_disc_reader(Nexus_ISOReader *reader, const char *path);
+
 #endif /* NEXUS_V1_ENGINE_H */

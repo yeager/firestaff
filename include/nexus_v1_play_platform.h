@@ -1,0 +1,31 @@
+#ifndef NEXUS_V1_PLAY_PLATFORM_H
+#define NEXUS_V1_PLAY_PLATFORM_H
+
+/*
+ * What the native Dungeon Master Nexus rules need from their surroundings:
+ * files of the user's own disc image, the display interval, sound and music.
+ */
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Disc files by name; 0 when missing. Reads go to a Saturn address, bytes
+ * past the end of the file are left as they are. */
+uint32_t nx_platform_file_open(const char *name);
+uint32_t nx_platform_file_size(uint32_t file);
+int nx_platform_file_read(uint32_t file, uint32_t offset, uint32_t to, uint32_t size);
+
+/* Wait for the next display interval (60 per second). */
+void nx_platform_vblank(void);
+
+/* A request for the sound program, eight bytes at the address. Returns the
+ * driver's answer. */
+uint32_t nx_platform_sound(uint32_t request);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
