@@ -1244,6 +1244,14 @@ static int m11_dm1_pc34_identity(const M11_GameViewState* state)
          strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
 }
 
+/* C12_EVENT_HIDE_DAMAGE_RECEIVED fires five game ticks after the damage in
+ * every DM1 edition (CHAMPION.C F0320), however fast the host draws. */
+static int m11_dm1_damage_ages_with_game(const M11_GameViewState* state)
+{
+    return state && m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0;
+}
+
 /* The dungeon view layout of PC 3.4. Amiga 3.6 has the same C696 zones and
  * the same MEDIA720 drawing paths, so its picture must be the same. */
 static int m11_dm1_pc34_view(const M11_GameViewState* state)
@@ -12749,32 +12757,41 @@ static int m11_csb_atari_st_damage_owned(const M11_GameViewState *state)
            profile->variant_id == CSB_V1_VARIANT_ST21_EN;
 }
 
+/* CHAMPION.C F0320 on Atari ST, Amiga 2.x and Apple IIgs, and CSB on Atari
+ * ST: C015 covers the name, C016 the portrait, at fixed boxes. */
+static void m11_draw_fixed_damage_indicator(const M11_GameViewState *state,
+    int slot, int big, unsigned char *pixels, int width, int height)
+{
+    const M11_AssetSlot *asset = M11_AssetLoader_Load(
+        (M11_AssetLoader *)&state->assetLoader, big ? 16u : 15u);
+    const int amount = state->championDamageAmount[slot];
+    int x, w;
+    char number[16];
+    if (!asset || !asset->loaded || !asset->pixels ||
+        asset->graphicIndex != (unsigned int)(big ? 16 : 15) ||
+        asset->width > (big ? 32u : 48u) || asset->width < (big ? 32u : 45u) ||
+        asset->height != (big ? 29u : 7u))
+        return;
+    w = (int)asset->width;
+    M11_AssetLoader_BlitRegion(asset, 0, 0, w, big ? 29 : 7,
+        pixels, width, height, slot * 69 + (big ? 7 : 0), 0, 10 /* C10_COLOR_FLESH */);
+    x = slot * 69 + (big ? (amount < 10 ? 21 : amount < 100 ? 18 : 15)
+                          : (amount < 10 ? 19 : amount < 100 ? 16 : 13));
+    snprintf(number, sizeof(number), "%d", amount);
+    m11_draw_v1_damage_number_text(pixels, width, height, x, big ? 16 : 5, number);
+}
+
 static void m11_csb_draw_atari_st_damage_indicators(
     const M11_GameViewState *state, unsigned char *pixels)
 {
     int slot;
     for (slot = 0; slot < state->world.party.championCount && slot < 4; ++slot) {
-        const M11_AssetSlot *asset;
-        int big, amount, x;
-        char number[16];
         if (!state->world.party.champions[slot].present ||
             state->championDamageTimer[slot] <= 0)
             continue;
-        big = state->inventoryPanelActive && slot == m11_inventory_champion_index(state);
-        asset = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
-                                     big ? 16u : 15u);
-        if (!asset || !asset->loaded || !asset->pixels ||
-            asset->graphicIndex != (unsigned int)(big ? 16 : 15) ||
-            asset->width != 48u - (big ? 16u : 0u) ||
-            asset->height != (big ? 29u : 7u))
-            continue;
-        M11_AssetLoader_BlitRegion(asset, 0, 0, big ? 32 : 48, big ? 29 : 7,
-            pixels, 320, 200, slot * 69 + (big ? 7 : 0), 0, 10 /* C10_COLOR_FLESH */);
-        amount = state->championDamageAmount[slot];
-        x = slot * 69 + (big ? (amount < 10 ? 21 : amount < 100 ? 18 : 15)
-                              : (amount < 10 ? 19 : amount < 100 ? 16 : 13));
-        snprintf(number, sizeof(number), "%d", amount);
-        m11_draw_v1_damage_number_text(pixels, 320, 200, x, big ? 16 : 5, number);
+        m11_draw_fixed_damage_indicator(state, slot,
+            state->inventoryPanelActive && slot == m11_inventory_champion_index(state),
+            pixels, 320, 200);
     }
 }
 
@@ -21895,15 +21912,14 @@ static void m11_draw_dm1_status_name_text(unsigned char* framebuffer,
     }
     /* PC34 COORD.C F0635 case 18 anchors C163..C166 at the
      * left edge and centers only vertically. TEXT.C F0650 uses that
-     * resolved left coordinate even though its name says centered.
-     * Preserve the existing layout for other editions. */
+     * resolved left coordinate even though its name says centered. Atari ST
+     * and Amiga print at x+1 too. Preserve the existing layout for CSB. */
     while (charCount < DM1_V1_CPNBC_NAME_FIELD_VISIBLE_CHARS_PC34 &&
            text && text[charCount] != '\0') {
         ++charCount;
     }
-    if (g_drawState && dm1_v1_f0169_pc34_admitted(
-            m11_is_dm1_source_kind(g_drawState->sourceKind),
-            g_drawState->bootAssetMd5)) {
+    if (g_drawState && m11_is_dm1_source_kind(g_drawState->sourceKind) &&
+        strcmp(g_drawState->sourceId, "dm1") == 0) {
         drawX = x;
     } else {
         drawX = x - DM1_V1_CPNBC_NAME_BOX_LEFT_PAD_PC34 +
@@ -51983,10 +51999,10 @@ static int m11_end_source_input_phase(M11_GameViewState* state)
     /* ORCH_PARTY_DEAD / ORCH_GAME_WON still own their real terminal
      * emissions. They are distinct from an incomplete native source phase. */
     /* GAMELOOP.C:69,116,124. F0261 expires the previous icon before
-     * F0320 schedules a new one at T+5. In English PC34 sessions without
+     * F0320 schedules a new one at T+5. In DM1 sessions without
      * native C12 events, age only the previous overlay on the source
      * clock. Newly emitted damage must remain visible through input T+5. */
-    if (m11_dm1_english_input_identity(state) &&
+    if (m11_dm1_damage_ages_with_game(state) &&
         !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
         state->lastTickResult.postTick != state->lastTickResult.preTick) {
         for (int i = 0; i < CHAMPION_MAX_PARTY; ++i)
@@ -102441,6 +102457,29 @@ static int m11_dm1_v1_f0661_damage_material_ready(
            outReceipt->m653GraphicIndex == glyph.graphicIndex;
 }
 
+/* MENUS.C F0385 has its own words in the German (S12G, A20G, A22G) and
+ * French (S13F, A20F) editions. The others follow the interface language. */
+static const char* m11_dm1_no_damage_text(const M11_GameViewState* state,
+                                          int cannotReach)
+{
+    static const struct { const char *md5, *reach, *ammo; } own[] = {
+        {"2bdc5f431f84c0ece738f54dbd787c3b", "ZU WEIT WEG", "MEHR MUNITION"},
+        {"0679e39da9dcc2e855cb33c6c64ddcb5", "ZU WEIT WEG", "MEHR MUNITION"},
+        {"0d7af44dd14f383464288abdcec76afc", "TROP LOIN", "SANS MUNITION"},
+        {"dd373954b3fb127db7387946131ea322", "TROP LOIN", "SANS MUNITION"}
+    };
+    size_t i;
+    for (i = 0; i < sizeof(own) / sizeof(own[0]); ++i)
+        if (!strcmp(state->bootAssetMd5, own[i].md5))
+            return cannotReach ? own[i].reach : own[i].ammo;
+    {
+        const char *source = cannotReach
+            ? M11_DM1_PRESENTED("CAN'T REACH") : M11_DM1_PRESENTED("NEED AMMO");
+        const char *shown = m11_translate_for_state(state, source);
+        return m11_dm1_inscription_utf8_supported(shown) ? shown : source;
+    }
+}
+
 /* ACTIDRAW.C F0385:70-198: after an attack the action area shows the damage in
  * C014, or why there was none, for one tick. In layout item 696 C075 is centred
  * in C011: F0635 puts a box of size n at centre - (n + 1) / 2, and F0645 makes
@@ -102454,8 +102493,8 @@ static void m11_draw_dm1_action_result_f0385(
     /* Atari ST and Amiga 1.x/2.x own a 96 pixel wide action area. */
     const int paddedPanel = state && (state->assetLoader.atariStDm1 ||
         (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian));
-    char text[16];
-    int centreX, centreY, x, y;
+    char text[64];
+    int centreX, centreY, x, y, cells = 0;
     if (!state || state->showDebugHUD || state->actingChampionOrdinal != 0 ||
         state->candidateMirrorPanelActive ||
         !m11_is_dm1_source_kind(state->sourceKind) ||
@@ -102514,21 +102553,27 @@ static void m11_draw_dm1_action_result_f0385(
         snprintf(text, sizeof(text), "%d", result);
     } else {
         snprintf(text, sizeof(text), "%s",
-                 result == -1 ? "CAN'T REACH" : "NEED AMMO");
+                 m11_dm1_no_damage_text(state, result == -1));
     }
 draw_text:
     if (!g_activeOriginalFont || !M11_Font_IsLoaded(g_activeOriginalFont)) return;
-    x = centreX - 3 * (int)strlen(text);
+    for (int i = 0; text[i] != '\0'; ++i)
+        cells += ((unsigned char)text[i] & 0xc0) != 0x80;
+    x = centreX - 3 * cells;
     y = centreY - 3;
     if (paddedPanel) {
-        x = result == -1 ? 242 : result < 0 ? 248
-                         : 274 - 3 * (int)strlen(text);
+        x = (result < 0 ? 275 : 274) - 3 * cells;
         y = 96; /* F0053 text line 100 */
     }
-    for (int i = 0; text[i] != '\0'; ++i)
-        (void)M11_Font_DrawChar(g_activeOriginalFont, framebuffer,
-            framebufferWidth, framebufferHeight, x + i * 6, y,
-            (unsigned char)text[i], 4 /* C04_COLOR_CYAN */, M11_COLOR_BLACK, 1);
+    for (const char* c = text; *c; x += 6) { /* F0053: 6 pixels a letter */
+        char one[5] = {0};
+        int n = 0;
+        do one[n++] = *c++;
+        while (((unsigned char)*c & 0xc0) == 0x80 && n < 4);
+        (void)m11_draw_original_font_utf8_presentation(g_activeOriginalFont,
+            framebuffer, framebufferWidth, framebufferHeight, x, y, one,
+            4 /* C04_COLOR_CYAN */);
+    }
 }
 
 static int m11_dm1_v1_f0662_invisibility_material_ready(
@@ -103240,13 +103285,18 @@ static int m11_draw_dm1_v1_top_row_receipt(
                 const M11_AssetSlot* slot =
                     m11_dm1_v1_redraw_receipt_source_slot(state, source);
                 if (source->kind == DM1_V1_CHAMPION_REDRAW_DAMAGE_PC34 &&
-                    m11_dm1_english_input_identity(state)) {
+                    strcmp(state->sourceId, "dm1") == 0) {
                     M11_Media720DamageGeometry geometry;
                     char number[8];
                     if (!m11_media720_damage_geometry(state, source->championSlot,
                             source->graphicIndex == 16, source->pendingDamageAmount,
-                            &geometry))
+                            &geometry)) {
+                        if (m11_dm1_english_input_identity(state)) continue;
+                        m11_draw_fixed_damage_indicator(state,
+                            source->championSlot, source->graphicIndex == 16,
+                            framebuffer, framebufferWidth, framebufferHeight);
                         continue;
+                    }
                     M11_AssetLoader_BlitRegion(slot, geometry.source_x, 0,
                         geometry.width, geometry.height,
                         framebuffer, framebufferWidth, framebufferHeight,
@@ -103313,11 +103363,13 @@ static int m11_media720_damage_geometry(const M11_GameViewState *state,
     unsigned ranges, i;
     int seen = 0, ids[5], types[5], parents[5], xs[5], ys[5];
     int zone_x, zone_w, zone_h, anchor_x, anchor_y, left, text_w;
-    unsigned char pc34Layout[9160]; /* English GRAPHICS.DAT record 696. */
+    unsigned char pc34Layout[9176]; /* GRAPHICS.DAT record 696. */
+    /* Amiga 3.6 stores the same record with the high byte first. */
+    const int hi = state && state->assetLoader.dm1Amiga36 ? 0 : 1, lo = 1 - hi;
     int image_w = big ? 32 : 45, image_h = big ? 29 : 7;
     if (!state || !out || slot < 0 || slot >= 4 || amount <= 0)
         return 0;
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_pc34_identity(state)) {
         const M11_AssetLoader *loader = &state->assetLoader;
         const struct MemoryGraphicsDatRuntimeState_Compat *rt = loader->runtimeState;
         struct MemoryGraphicsDatHeader_Compat header = {0};
@@ -103330,20 +103382,21 @@ static int m11_media720_damage_geometry(const M11_GameViewState *state,
         header.widthHeight = rt->widthHeight;
         if (!F0490_MEMORY_SelectGraphicFromHeader_Compat(&header, 696, &item) ||
             item.compressedByteCount != item.decompressedByteCount ||
-            item.compressedByteCount != sizeof(pc34Layout) ||
+            item.compressedByteCount < 4 ||
+            item.compressedByteCount > sizeof(pc34Layout) ||
             !F0474_MEMORY_LoadGraphic_CPSDF_Compat(item.offset,
                 item.compressedByteCount, loader->fileState, pc34Layout))
             return 0;
         data = pc34Layout;
-        size = sizeof(pc34Layout);
+        size = item.compressedByteCount;
     } else {
         const CSB_V1_BootProfile *boot = state->csbBootProfile;
         if (!boot || !m11_csb_is_fmtowns_profile(boot)) return 0;
         data = boot->fmtowns_layout696_bytes;
         size = boot->fmtowns_layout696_size;
     }
-    if (!data || size < 4 || (data[0] | data[1] << 8) != 0xfc0d) return 0;
-    ranges = data[2] | data[3] << 8;
+    if (!data || size < 4 || (data[lo] | data[hi] << 8) != 0xfc0d) return 0;
+    ranges = data[2 + lo] | data[2 + hi] << 8;
     if (!ranges || ranges > (size - 4) / 4) return 0;
     offset = 4 + 4 * (size_t)ranges;
     ids[0] = 150; ids[1] = 151 + slot;
@@ -103351,8 +103404,8 @@ static int m11_media720_damage_geometry(const M11_GameViewState *state,
     ids[3] = (big ? 175 : 159) + slot;
     ids[4] = (big ? 179 : 167) + slot;
     for (i = 0; i < ranges; ++i) {
-        unsigned first = data[4 + 4*i] | data[5 + 4*i] << 8;
-        unsigned last = data[6 + 4*i] | data[7 + 4*i] << 8;
+        unsigned first = data[4 + 4*i + lo] | data[4 + 4*i + hi] << 8;
+        unsigned last = data[6 + 4*i + lo] | data[6 + 4*i + hi] << 8;
         unsigned n;
         if (last < first || (size_t)(last - first + 1) > (size - offset) / 8)
             return 0;
@@ -103360,9 +103413,9 @@ static int m11_media720_damage_geometry(const M11_GameViewState *state,
             int k;
             for (k = 0; k < 5; ++k) if (n == (unsigned)ids[k]) {
                 const unsigned char *p = data + offset;
-                types[k] = p[0] | p[1] << 8; parents[k] = p[2] | p[3] << 8;
-                xs[k] = (int16_t)(p[4] | p[5] << 8);
-                ys[k] = (int16_t)(p[6] | p[7] << 8);
+                types[k] = p[lo] | p[hi] << 8; parents[k] = p[2 + lo] | p[2 + hi] << 8;
+                xs[k] = (int16_t)(p[4 + lo] | p[4 + hi] << 8);
+                ys[k] = (int16_t)(p[6 + lo] | p[6 + hi] << 8);
                 seen |= 1 << k;
             }
         }
@@ -113481,9 +113534,9 @@ void M11_GameView_TickAnimation(M11_GameViewState* state) {
          * renderer its display cadence independently of the 55ms V1 tick. */
         csb_v2_runtime_render_frame(state->animTick * 16u);
     }
-    /* Native F0254 or the English PC34 source phase owns the damage graphic. */
+    /* Native F0254 or the DM1 source phase owns the damage graphic. */
     if (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
-        !m11_dm1_english_input_identity(state)) {
+        !m11_dm1_damage_ages_with_game(state)) {
         for (int ci = 0; ci < 4; ++ci)
             if (state->championDamageTimer[ci] > 0) state->championDamageTimer[ci]--;
     }

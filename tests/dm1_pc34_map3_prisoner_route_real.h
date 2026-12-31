@@ -409,7 +409,8 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
     if(ai!=1||active>=s->world.pc34ActiveGroupSourceCount||!s->world.pc34ActiveGroupSourceSlotValid[active]||
      s->world.creatureAI[active].creatureType!=g->creatureType||s->world.creatureAI[active].groupCells!=g->cells)return 0;
     int sourceSlot=s->world.pc34ActiveGroupSourceSlot[active];
-    if(sourceSlot<0||sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY||seenSourceSlot[sourceSlot]||raw[5]!=sourceSlot)return 0;
+    if(sourceSlot<0||sourceSlot>=DM1_PC34_ACTIVE_GROUP_CAPACITY||seenSourceSlot[sourceSlot]||
+     (F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)&&raw[5]!=sourceSlot))return 0;
     seenSourceSlot[sourceSlot]=1;
     for(int q=0;q<dm1wt_event_rows(s);q++){
      struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;

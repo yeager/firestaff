@@ -1,3 +1,20 @@
+## The top of the screen and attacks without damage in other DM1 editions
+
+- Atari ST and Amiga show the damage picture over a champion's name or, with
+  the champion page open, over the portrait, at the places of F0320. They
+  drew it at the PC 3.4 place or not at all. In every DM1 edition it now goes
+  after five game ticks (event C12); it followed the drawing speed before.
+- Champion names start one pixel inside the box everywhere (F0292). Short
+  names stood too far right outside PC 3.4 English.
+- The German and French Atari ST and Amiga editions say "ZU WEIT WEG",
+  "MEHR MUNITION", "TROP LOIN" and "SANS MUNITION" (F0385). In the other
+  editions the two messages follow the interface language.
+
+The status boxes, runes, action menu, arrows, champion pages and rest screen
+were compared with PC 3.4 in 21 situations on Atari ST 1.2 and Amiga 3.6. What
+still differs is in the graphics files of those editions. The
+`m11_dm1_*_panels_real` tests cover the three changes.
+
 ## Walls, colours and switches on Atari ST and Amiga
 
 Compared picture by picture with PC 3.4 on original media:

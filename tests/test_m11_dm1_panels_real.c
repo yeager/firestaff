@@ -61,6 +61,17 @@ static int check_top_row(const char *when)
             fprintf(stderr, "FAIL: %s: status box %d is missing\n", when, slot);
             return 0;
         }
+        /* F0292 prints the name from one pixel inside the box. */
+        if (game.world.party.championCount > slot) {
+            int y, ink = 0;
+            for (y = 0; y < 7; ++y)
+                ink += (frame[y * 320 + slot * 69 + 1] & 15) >= 9 ||
+                    (frame[y * 320 + slot * 69 + 2] & 15) >= 9;
+            if (!ink) {
+                fprintf(stderr, "FAIL: %s: name %d is not at the left\n", when, slot);
+                return 0;
+            }
+        }
     }
     if (drawn(280, 0, 40, 29) < 200) {
         fprintf(stderr, "FAIL: %s: champion icons are missing\n", when);
@@ -260,6 +271,49 @@ static int place(int map, int x, int y, int direction)
         game.world.party.mapY == y;
 }
 
+/* CHAMPION.C F0320 covers the name, or the portrait of the open champion,
+ * and hides the damage five game ticks later (C12). */
+static int check_damage(void)
+{
+    static unsigned char clean[320 * 200];
+    int pass, i, x, y;
+    for (pass = 0; pass < 2; ++pass) {
+        const int left = pass ? 7 : 0, right = pass ? 38 : 47;
+        const int bottom = pass ? 28 : 6;
+        int inside = 0, outside = 0, digit = 0;
+        game.inventoryPanelActive = 0;
+        if (pass) M11_GameView_ToggleInventoryPanel(&game);
+        M11_GameView_Draw(&game, clean, 320, 200);
+        M11_GameView_NotifyChampionDamage(&game,
+            game.world.party.activeChampionIndex, 7);
+        /* The picture must not depend on how often the host draws. */
+        for (i = 0; i < 20; ++i) M11_GameView_TickAnimation(&game);
+        M11_GameView_Draw(&game, frame, 320, 200);
+        for (y = 0; y < 29; ++y)
+            for (x = 0; x < 67; ++x) {
+                const int at = y * 320 + game.world.party.activeChampionIndex * 69 + x;
+                const int hit = frame[at] != clean[at];
+                if (x >= left && x <= right && y <= bottom) {
+                    inside += hit;
+                    digit += (frame[at] & 15) == 15 && x >= 19 && x <= 27 &&
+                        y >= (pass ? 11 : 0) && y <= (pass ? 17 : 6);
+                } else outside += hit;
+            }
+        if (inside < 150 || outside || digit < 6) {
+            fprintf(stderr, "FAIL: damage picture %d: %d pixels, %d outside, "
+                    "number %d\n", pass, inside, outside, digit);
+            return 0;
+        }
+        for (i = 0; i < 6; ++i) (void)M11_GameView_AdvanceIdleTick(&game);
+        if (game.championDamageTimer[game.world.party.activeChampionIndex]) {
+            fputs("FAIL: the damage picture stays\n", stderr);
+            return 0;
+        }
+    }
+    game.inventoryPanelActive = 0;
+    return 1;
+}
+
 /* Level 3 keeps the Ra key in an alcove at 28,30 (F0377, F0373). */
 static int check_alcove(void)
 {
@@ -359,6 +413,37 @@ static int check_save(const char *path)
     return 1;
 }
 
+/* MENUS.C F0385 tells why an attack did no damage, in the words of the
+ * edition, centred in the action area. */
+static int check_no_damage_text(const char *md5)
+{
+    const int german = !strcmp(md5, "2bdc5f431f84c0ece738f54dbd787c3b");
+    const int french = !strcmp(md5, "0d7af44dd14f383464288abdcec76afc");
+    const int cells[2] = {french ? 9 : 11, german || french ? 13 : 9};
+    int kind;
+    for (kind = 0; kind < 2; ++kind) {
+        int x, y, first = 320, last = 0;
+        game.actingChampionOrdinal = 0;
+        game.dm1ActionResultG0513 = -1 - kind;
+        game.dm1ActionIconsTick = game.world.gameTick + 1u;
+        M11_GameView_Draw(&game, frame, 320, 200);
+        for (y = 94; y < 103; ++y)
+            for (x = 235; x < 316; ++x)
+                if ((frame[y * 320 + x] & 15) == 4) {
+                    if (x < first) first = x;
+                    if (x > last) last = x;
+                }
+        game.dm1ActionResultG0513 = 0;
+        if (last - first < cells[kind] * 6 - 4 || last - first > cells[kind] * 6 ||
+            abs(first + last - 2 * 275) > 6) {
+            fprintf(stderr, "FAIL: no-damage text %d spans %d..%d\n",
+                    kind, first, last);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
@@ -376,7 +461,8 @@ int main(int argc, char **argv)
         ok = check_save(save);
     } else if (ok) {
         ok = check_panels() && check_fireball() && check_inventory() &&
-            check_meal() && check_alcove() && check_front_wall();
+            check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
+            check_alcove() && check_front_wall();
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 panels");

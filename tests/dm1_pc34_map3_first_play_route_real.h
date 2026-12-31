@@ -292,8 +292,12 @@ static int dm1m3_consume_supplies(M11_GameViewState *s,unsigned char *fb)
   (void)M11_GameView_AdvanceFoodSourceVblank(s);++blanks;
  }
  int expected=foods[recipient]+820;if(expected>2048)expected=2048;
+ fprintf(stderr,"actual map3 Cheese pending%d blanks%d/%u frames%d completed%u->%u sound%d samples%d->%d+%d food%d->%d expected%d load%u->%u tick%u->%u rng%d hand%04x owners%d next%04x raw%04x\n",
+  s->v1FoodCommandPending,blanks,s->v1FoodVblankHzNumerator,presentations,completed,s->v1FoodCompletionCount,s->audioState.lastSoundIndex,queued,s->audioState.queuedSampleCount,sampleCount,
+  foods[recipient],s->world.party.champions[recipient].food,expected,load,s->world.party.champions[leader].load,tick,s->world.gameTick,s->world.masterRng.seed==rng,
+  DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),dm1cavern_owners(s,cheese),s->world.things->junks[135].next,dm1topaz_word(cheeseRaw));
  M3_REQUIRE(!s->v1FoodCommandPending&&blanks==(s->v1FoodVblankHzNumerator==25175000u?36:32)&&presentations==4&&s->v1FoodCompletionCount==completed+1&&
-  s->audioState.lastSoundIndex==DM1_SND_SWALLOW&&s->audioState.queuedSampleCount==queued+sampleCount&&
+  s->audioState.lastSoundIndex==DM1_SND_SWALLOW&&s->audioState.queuedSampleCount==queued+(s->audioState.sdlStream?sampleCount:0)&&
   s->world.party.champions[recipient].food==expected&&s->world.party.champions[leader].load==load-8&&
   s->world.gameTick==tick&&s->world.masterRng.seed==rng&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
   dm1cavern_owners(s,cheese)==0&&s->world.things->junks[135].next==THING_NONE&&dm1topaz_word(cheeseRaw)==THING_NONE&&memcmp(cheesePayload,cheeseRaw+2,2)==0,

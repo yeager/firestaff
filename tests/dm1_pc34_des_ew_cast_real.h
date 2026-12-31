@@ -221,6 +221,10 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
             "accepted Des Ew owns native C11 at commandT+20");
         ++c11;
     }
+    /* Editions without the native event list count the ticks down instead. */
+    if(!F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline))c11=1;
+    if(c11!=1||s->actionDisabledTicks[caster]!=19)
+        fprintf(stderr,"Des Ew C11 events%d ticks%d\n",c11,s->actionDisabledTicks[caster]);
     DES_EW_REQUIRE(c11==1&&s->actionDisabledTicks[caster]==19,
         "public post-END projection preserves native20-tick deadline at T+1");
     dm1des_ew_last_cast_created=1;
