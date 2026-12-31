@@ -105741,6 +105741,9 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
     int panelX = 0, panelY = 0, panelW = 0, panelH = 0;
     /* Theron's Quest has thicker bars and sets the words lower. */
     const int theronDown = s_m11_theron_dim_panels ? 4 : 0;
+    /* The Japanese edition has taller words, eight lines higher, and the
+     * bars four lines higher ($4B2D-$4B7D; American $4B33-$4B83). */
+    int theronTall;
 
     if (!state || !framebuffer || !state->v1FoodWaterPanelActive ||
         !state->inventoryPanelActive || state->showDebugHUD) {
@@ -105778,6 +105781,7 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
                                 (unsigned int)dm1_v1_graphic_food_label_pc34());
     water = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                  (unsigned int)dm1_v1_graphic_water_label_pc34());
+    theronTall = theronDown && food && water && food->height == 16u && water->height == 16u;
     if (!panel || !food || !water ||
         !DM1_ChampionPanel_AssetSurfaceAccepted(
             dm1_v1_graphic_panel_empty_pc34(),
@@ -105789,16 +105793,18 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
             dm1_v1_graphic_food_label_pc34(),
             food->loaded, food->pixels != NULL,
             food->width, food->height,
-            (fixedBoxes || state->assetLoader.dm1Language) && food->width <= 96 ? (int)food->width : 34, 9) ||
+            (fixedBoxes || state->assetLoader.dm1Language) && food->width <= 96 ? (int)food->width :
+                theronTall ? 48 : 34, theronTall ? 16 : 9) ||
         !DM1_ChampionPanel_AssetSurfaceAccepted(
             dm1_v1_graphic_water_label_pc34(),
             dm1_v1_graphic_water_label_pc34(),
             water->loaded, water->pixels != NULL,
             water->width, water->height,
-            (fixedBoxes || state->assetLoader.dm1Language) && water->width <= 96 ? (int)water->width : 46, 9)) {
+            (fixedBoxes || state->assetLoader.dm1Language) && water->width <= 96 ? (int)water->width :
+                theronTall ? 48 : 46, theronTall ? 16 : 9)) {
         return 1;
     }
-    if (!fixedBoxes) {
+    if (!fixedBoxes && !theronTall) {
         dm1_v1_champion_panel_food_water_runtime_receipt_pc34_t receipt;
         const int panelScreenX = M11_VIEWPORT_X + panelX;
         const int panelScreenY = M11_VIEWPORT_Y + panelY;
@@ -105841,11 +105847,13 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
      * C501=(112,83), C502=(112,102). */
     M11_AssetLoader_Blit(food, framebuffer, framebufferWidth, framebufferHeight,
                          M11_VIEWPORT_X + panelX + 32,
-                         M11_VIEWPORT_Y + panelY + 13 - (((int)food->height + 1) / 2) + theronDown,
+                         M11_VIEWPORT_Y + (theronTall ? 56 :
+                             panelY + 13 - (((int)food->height + 1) / 2) + theronDown),
                          M11_COLOR_DARK_GRAY);
     M11_AssetLoader_Blit(water, framebuffer, framebufferWidth, framebufferHeight,
                          M11_VIEWPORT_X + panelX + 32,
-                         M11_VIEWPORT_Y + panelY + 36 - (((int)water->height + 1) / 2) + (theronDown ? 5 : 0),
+                         M11_VIEWPORT_Y + (theronTall ? 80 :
+                             panelY + 36 - (((int)water->height + 1) / 2) + (theronDown ? 5 : 0)),
                          M11_COLOR_DARK_GRAY);
     if (poison) {
         M11_AssetLoader_Blit(poison, framebuffer, framebufferWidth, framebufferHeight,
@@ -105874,14 +105882,14 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
         }
         m11_draw_v1_food_water_bar(framebuffer, framebufferWidth, framebufferHeight,
                                    M11_VIEWPORT_X + foodBar.x - (theronDown ? 1 : 0),
-                                   M11_VIEWPORT_Y + foodBar.y + (theronDown ? 5 : 0),
+                                   M11_VIEWPORT_Y + foodBar.y + (theronTall ? 1 : theronDown ? 5 : 0),
                                    foodBar.w, theronDown ? 8 : foodBar.h,
                                    foodBar.shadow_offset,
                                    m11_displayed_food_for_champion(state, champ),
                                    foodWaterContract->food_base_color);
         m11_draw_v1_food_water_bar(framebuffer, framebufferWidth, framebufferHeight,
                                    M11_VIEWPORT_X + waterBar.x - (theronDown ? 1 : 0),
-                                   M11_VIEWPORT_Y + waterBar.y + (theronDown ? 6 : 0),
+                                   M11_VIEWPORT_Y + waterBar.y + (theronTall ? 2 : theronDown ? 6 : 0),
                                    waterBar.w, theronDown ? 8 : waterBar.h,
                                    waterBar.shadow_offset,
                                    (int)champ->water,

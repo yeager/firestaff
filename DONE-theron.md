@@ -1,5 +1,23 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2026-12-31 — PAUSE and sleep as in the original
+
+- PAUSE on the character sheet opened Dungeon Master's save box, which was not
+  drawn, and the game stood still. Its left part switched the music instead.
+  It now closes the sheet, freezes the game and goes on at the next press.
+- Pause and sleep show the original's page: a black view with GAME FROZEN or
+  WAKE UP ($4E13-$4E31; the Japanese edition has its own words) and dark
+  panels. The sleep page has no differing pixel; the pause page differs from
+  it only in the words. The Japanese letters were not compared with a display.
+- The movement arrows are dark while a character sheet is open.
+- The Japanese words for food and water were cut off below. They are whole now,
+  eight lines higher, with the bars four lines higher ($4B2D-$4B7D).
+- The keyboard's save command does nothing inside a dungeon.
+- The playthroughs press PAUSE in every dungeon and play every level at random
+  for 400 ticks, in both editions. Five longer rounds (1,500 to 2,500 ticks a
+  level) found nothing else that stops the game. The party is moved about and
+  kept alive for that, so it does not show that a player gets there.
+
 ## 2026-12-31 — a killed attacker no longer stops time
 
 When a thrown object or spell killed one of several attacking monsters during

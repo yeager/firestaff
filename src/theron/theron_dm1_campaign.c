@@ -1593,8 +1593,14 @@ static void build_interface(const Block* b, Graphic* set, const PictureTable* ic
         picture_free(&pic);
     }
     if (graphic_new(set, 29, 26, 26, 12u)) draw_site(b, &set[29], 0xadd, 0xad7, 0, 0);
-    if (graphic_new(set, 30, 34, 9, 12u)) draw_site(b, &set[30], 0xb36, 0xb30, 0, 0);
-    if (graphic_new(set, 31, 46, 9, 12u)) draw_site(b, &set[31], 0xb3f, 0xb39, 0, 0);
+    {
+        /* The Japanese words are taller. */
+        const int tall = b->edition == THERON_DM1_EDITION_JP;
+        if (graphic_new(set, 30, tall ? 48 : 34, tall ? 16 : 9, 12u))
+            draw_site(b, &set[30], 0xb36, 0xb30, 0, 0);
+        if (graphic_new(set, 31, tall ? 48 : 46, tall ? 16 : 9, 12u))
+            draw_site(b, &set[31], 0xb3f, 0xb39, 0, 0);
+    }
     if (graphic_new(set, 32, 96, 15, 12u)) draw_site(b, &set[32], 0xb54, 0xb4e, 0, 0);
     for (i = 0; i < 4; ++i) {
         static const uint8_t frame[4] = { 1, 8, 4, 15 };
