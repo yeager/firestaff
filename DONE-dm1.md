@@ -1,3 +1,11 @@
+## Eating on Atari ST, Amiga and FM Towns
+
+Eating showed each of the four mouth pictures for eight game ticks, while the
+game went on and the swallow sounded at once. PANEL.C F0349 stops the game,
+draws each picture and waits eight VBlanks (F0022), then plays the sound.
+These editions now do the same, at 50 VBlanks a second (60 on FM Towns, which
+is untested). `m11_dm1_*_panels_real` eats an apple in each edition.
+
 ## Changing marching places on Atari ST, Amiga and FM Towns
 
 Only PC 3.4 let the player move champions within the party by the icons in the

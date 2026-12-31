@@ -59610,9 +59610,33 @@ int M11_GameView_BindI34EVgaFoodClock(M11_GameViewState* state,
     return 1;
 }
 
+/* PANEL.C F0349 on Atari ST, Amiga and FM Towns draws each mouth icon at once
+ * and then waits eight VBlanks (F0022); there is no VGA palette edge first. */
+static int m11_dm1_food_draws_at_once(const M11_GameViewState* state)
+{
+    return state->assetLoader.atariStDm1 || state->assetLoader.dm1Amiga36 ||
+        m11_is_dm1_fmtowns(state) ||
+        (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian);
+}
+
 static int m11_start_i34e_food_command(M11_GameViewState* state,
                                       const DM1ConsumableResultPc34* result,
                                       int championIndex, int foodBefore) {
+    if (state && m11_is_dm1_source_kind(state->sourceKind) &&
+        !state->dm1IigsActive && m11_dm1_food_draws_at_once(state)) {
+        if (!result || !result->consumed || !result->removeLeaderHandObject ||
+            !m11_start_v1_mouth_animation(state, result)) return 0;
+        state->v1FoodVblankHzNumerator = m11_is_dm1_fmtowns(state) ? 60u : 50u;
+        state->v1FoodVblankHzDenominator = 1u;
+        state->v1FoodPaletteWaitPending = 0;
+        state->v1FoodAwaitingPresentation = 1;
+        ++state->v1FoodPresentationSerial;
+        if (!state->v1FoodPresentationSerial) ++state->v1FoodPresentationSerial;
+        state->v1FoodDisplayChampionIndex = championIndex;
+        state->v1FoodDisplayBeforeConsumption = foodBefore;
+        state->v1FoodCommandPending = 1;
+        return 1;
+    }
     if (!state || !result || !result->consumed || !result->removeLeaderHandObject ||
         !state->v1FoodVblankHzNumerator || !state->v1FoodVblankHzDenominator ||
         !m11_is_dm1_source_kind(state->sourceKind) ||
@@ -59685,7 +59709,7 @@ M11_GameInputResult M11_GameView_AdvanceFoodSourceVblank(M11_GameViewState* stat
     }
     if (--state->v1MouthAnimationDelayRemaining > 0) return M11_GAME_INPUT_IGNORED;
     if (++state->v1MouthAnimationFrameIndex < state->v1MouthAnimationFrameCount) {
-        if (state->dm1IigsActive) {
+        if (state->dm1IigsActive || m11_dm1_food_draws_at_once(state)) {
             state->v1MouthAnimationDelayRemaining = state->v1MouthAnimationDelays[state->v1MouthAnimationFrameIndex];
             state->v1MouthVisualIconIndex = state->v1MouthAnimationIcons[state->v1MouthAnimationFrameIndex];
             state->v1FoodAwaitingPresentation = 1;

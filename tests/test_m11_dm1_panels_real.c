@@ -157,6 +157,42 @@ static int check_fireball(void)
     return 0;
 }
 
+/* PANEL.C F0349: a meal stops the game for four mouth pictures of eight
+ * VBlanks each, and the swallow follows the last one. */
+static int check_meal(void)
+{
+    const struct DungeonThings_Compat *things = game.world.things;
+    const unsigned swallowed = game.v1FoodCompletionCount;
+    unsigned tick;
+    int i, ms = 0, food;
+    for (i = 0; i < things->junkCount && things->junks[i].type != 29; ++i) {}
+    if (i == things->junkCount) return 0;
+    game.world.party.champions[0].food = 100;
+    if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(
+            &game, (unsigned short)(THING_TYPE_JUNK << 10 | i))) return 0;
+    if (!game.inventoryPanelActive) click(20, 3);
+    if (!game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    click(64, 54);
+    food = game.world.party.champions[0].food;
+    tick = game.world.gameTick;
+    (void)M11_GameView_AdvanceIdleTick(&game);
+    if (food <= 100 || !game.v1FoodCommandPending || game.world.gameTick != tick) {
+        fprintf(stderr, "FAIL: eating: food %d waiting %d\n", food, game.v1FoodCommandPending);
+        return 0;
+    }
+    while (game.v1FoodCommandPending && ms < 3000) {
+        M11_GameView_Draw(&game, frame, 320, 200);
+        (void)M11_GameView_AcknowledgeFoodPresentation(&game, game.v1FoodPresentationSerial);
+        (void)M11_GameView_AdvanceFoodClockMs(&game, 5);
+        ms += 5;
+    }
+    if (ms < 500 || ms > 700 || game.v1FoodCompletionCount != swallowed + 1) {
+        fprintf(stderr, "FAIL: eating took %d ms\n", ms);
+        return 0;
+    }
+    return 1;
+}
+
 /* The saved portraits are the pictures of graphic 26. */
 static int check_save(const char *path)
 {
@@ -210,7 +246,7 @@ int main(int argc, char **argv)
         snprintf(save, sizeof(save), "%s::%s", archive, argv[2]);
         ok = check_save(save);
     } else if (ok) {
-        ok = check_panels() && check_fireball();
+        ok = check_panels() && check_fireball() && check_meal();
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 panels");
