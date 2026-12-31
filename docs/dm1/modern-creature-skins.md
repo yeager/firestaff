@@ -13,7 +13,8 @@ without a body and the CPU renderer keep the shared mesh.
 | `NN_masks.jpg` | Roughness, ambient occlusion and glow stacked at half size |
 
 `NN` is the PC34 creature type, or 40 plus the type for the
-[creatures only CSB has](#chaos-strikes-back). The [map loader](../../src/engine/dm1_modern_creature_skin.c)
+[creatures only CSB has](#chaos-strikes-back), or 100 and up for
+[DM2](#dungeon-master-ii). The [map loader](../../src/engine/dm1_modern_creature_skin.c)
 looks below `share/firestaff/creatures/skins`, then in the source tree. The
 [body loader](../../src/engine/dm1_modern_creature_sculpt.c) rejects damaged
 files, and the renderer then uses the shared mesh. Set
@@ -32,8 +33,10 @@ are modern interpretations and do not match the original outlines. The
 source files stay outside Git. Their SHA-256 values are in the rig lists
 ([shared start](../../tools/dm1_creature_rigs.py),
 [beasts](../../tools/dm1_creature_rigs_beasts.py),
-[humanoids](../../tools/dm1_creature_rigs_robed.py) and
-[CSB creatures](../../tools/dm1_creature_rigs_csb.py)), with joints,
+[humanoids](../../tools/dm1_creature_rigs_robed.py),
+[CSB creatures](../../tools/dm1_creature_rigs_csb.py),
+[DM2 creatures](../../tools/dm1_creature_rigs_dm2.py) and
+[DM2 items](../../tools/dm1_creature_rigs_dm2_items.py)), with joints,
 proportions, colour grading and motion. Claude wrote the descriptions,
 rigs and motion.
 
@@ -127,6 +130,23 @@ scene: the fire of DM1, a cloak of dust about a burning eye, and a flicker
 over the floor that tears open when it strikes. The Hellhound breathes fire
 the same way in its strike. They cast no shadow, light
 no walls and are missing from floor reflections.
+
+## Dungeon Master II
+
+[DM2 Modern](../dm2/dm2_modern_view.md) draws the bodies through
+[dm2_modern_bodies.c](../../src/engine/dm2_modern_bodies.c). Its own creatures
+are 100 plus the GDAT CREATURES type. The three merchants share the mesh of 134;
+167 and 168 are maps only. `tall()` in the rigs takes the height of the original
+front picture one square ahead. `stretch` makes a body stouter or flatter, since
+DM2 paints broad people, and `grade` lifts dark colors.
+
+Files 201 to 206 are items: one stiff joint, 7,000 triangles and maps of half
+the size (`--triangles 7000 --size 1024`). `unit` makes them one pixel wide.
+Ten skins stay on the graphics card at a time.
+
+The DM2 bodies are not scored. They were compared with Original in the dungeon,
+in software OpenGL. The beaked plant, the archer larva and the axe warrior 66 are
+not placed at the start of the game and were checked in another creature's place.
 
 ## Scores
 

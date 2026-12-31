@@ -12538,6 +12538,9 @@ static int dm2_v1_render_hud_source_font(
 static void dm2_v1_render_shop_name(
     DM2_V1_ViewportState *s, const DM2_V1_WallOrnamentRender *entry)
 {
+    enum { NAME_W = 6 * (int)sizeof(entry->shop_name) + 2, NAME_H = 8 };
+    uint8_t letters[NAME_W * NAME_H] = {0}; /* the same name for Modern */
+    uint8_t colors[256] = {0};
     const uint8_t *palette;
     const uint8_t *lit = NULL;
     uint8_t lit_palette[16];
@@ -12559,6 +12562,7 @@ static void dm2_v1_render_shop_name(
     for (int pass = 0; pass < 3; ++pass) {
         uint8_t color = lit ? lit[pass < 2 ? 0 : 15] :
             dm2_v1_hud_text_palette_color(s, palette[pass < 2 ? 0 : 15]);
+        colors[pass < 2 ? 1 : 2] = color;
         for (size_t glyph = 0u; glyph < length; ++glyph) {
             unsigned char ch = (unsigned char)entry->shop_name[glyph];
             if (ch >= 128u) continue;
@@ -12568,12 +12572,18 @@ static void dm2_v1_render_shop_name(
                     DM2_V1_ViewportRect pixel = {
                         x + (int)glyph * 6 + col + (pass == 1),
                         y + row + (pass < 2), 1, 1 };
-                    if (bits & (0x10u >> col))
+                    if (bits & (0x10u >> col)) {
+                        letters[(row + (pass < 2)) * NAME_W + pixel.x - x] =
+                            pass < 2 ? 1 : 2;
                         dm2_v1_fill_rect(s, &pixel, color);
+                    }
                 }
             }
         }
     }
+    dm2_modern_tap_image(0, 0, 0);
+    dm2_modern_tap_picture(s, s->framebuffer, x, y, (int)length * 6 + 1, NAME_H,
+        letters, 0, 0, (int)length * 6 + 1, NAME_H, NAME_W, 0, 0, colors);
     s->gdat_interface_font_consumed_count += (int)length;
     s->gdat_interface_action_palette_consumed_count++;
     ++s->asset_wall_ornament_drawn_count;

@@ -98,7 +98,7 @@ static int skin_maps(const char *directory,int type,uint8_t *out){
 uint8_t *dm1_modern_creature_skin_load(int type){
  char directory[2048];
  uint8_t *maps;
- if(type<0||type>99||!dm1_modern_creature_skin_directory(type,directory,sizeof(directory)))return NULL;
+ if(type<0||type>999||!dm1_modern_creature_skin_directory(type,directory,sizeof(directory)))return NULL;
  maps=malloc(2u*(size_t)DM1_MODERN_SKIN_BYTES);
  if(maps&&skin_maps(directory,type,maps))return maps;
  free(maps);

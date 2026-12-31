@@ -1,0 +1,1043 @@
+"""Rigs for the creatures of Dungeon Master II. See dm1_creature_rigs.py.
+
+The keys are 100 plus the GDAT CREATURES type, as m11_dm2_modern.c looks them up."""
+
+import numpy as np
+
+from dm1_creature_poses import attitude, between_two, biped, biped_pose, chain, gait, leg, nowhere, pitch, stance, step
+from dm1_creature_rigs_beasts import amble, quadruped, quadruped_pose, quadruped_strike
+from dm1_creature_rigs_robed import ROBE, robed, robed_pose, robed_walk, side_limits, sleeve_limits
+from dm1_joints import turn
+
+RIGS = {}
+wave = lambda turns: float(np.sin(2 * np.pi * turns))
+
+
+def tall(pixels):
+    """The size of a body as high as `pixels` of its front picture one square ahead."""
+    return dict(span=pixels / 64 / 1.8, frame=64)
+
+
+def bright(gain, warm=1.0):
+    """Lift a dark colour map. DM2 paints its creatures in clear colours."""
+    return lambda c: np.clip(c, 0, 1) ** (1 / gain) * (warm, 1.0, 1 / warm)
+
+
+# Merchant: Tripo text-to-model. Types 34, 67 and 68 wear other colours.
+MERCHANT = dict(
+    crown=(0, 1.8, 0.05),
+    pelvis=(0, 1.0, 0.0),
+    waist=(0, 1.08, 0.0),
+    chest=(0, 1.26, -0.02),
+    neck=(0, 1.50, 0.0),
+    shoulder=(0.21, 1.42, -0.03),
+    elbow=(0.33, 1.16, 0.0),
+    wrist=(0.42, 0.97, 0.05),
+    palm=(0.43, 0.87, 0.08),
+    tips=(0.42, 0.73, 0.09),
+    hem=(0.20, 0.05, 0.0),
+)
+
+
+def beard(p):
+    return (np.abs(p[:, 0]) < 0.17) & (p[:, 1] > 1.16) & (p[:, 2] > np.interp(p[:, 1], [1.16, 1.3, 1.5], [0.24, 0.18, 0.05]))
+
+
+def merchant_limits():
+    keep = sleeve_limits(([0.7, 0.85, 1.0, 1.2, 1.4, 1.5], [0.29, 0.27, 0.235, 0.21, 0.20, 0.17]))
+    keep.update({n: lambda p, f=keep[n]: f(p) & ~beard(p) for n in ("Pelvis", "Spine", "Chest", "Skirt.L", "Skirt.R")})
+    keep["Head"] = lambda p: beard(p) | (p[:, 1] > 1.44)
+    return keep
+
+
+def merchant_walk(t):
+    """Rubs his hands, looks the customers over and shifts from foot to foot."""
+    rub = wave(4 * t)
+    return robed_pose(
+        hips=(0, 3 * wave(t), 0),
+        chest=(5 + 1.5 * wave(2 * t), -4 * wave(t), 3 * wave(t + 0.25)),
+        head=(3 + 3 * wave(2 * t + 0.2), 14 * wave(t + 0.1), 4 * wave(t + 0.3)),
+        left=(22 + 2 * rub, 2),
+        right=(22 - 2 * rub, 2),
+        left_fore=(44 + 5 * rub, -26),
+        right_fore=(44 - 5 * rub, -26),
+        hands=(10, 10),
+        skirt=(3 * wave(t), -3 * wave(t)),
+        shift=(0.02 * wave(t + 0.25), 0, 0),
+    )
+
+
+merchant = dict(
+    name="Merchant",
+    sha256="5e5d9252dbca5df09247773d044579bd85afdfdcb2e0d0674865f2a3d8c5c8a1",
+    joints=robed(MERCHANT, {**ROBE, "head": 0.24}),
+    limits=merchant_limits(),
+    relax=6,
+    walk=merchant_walk,
+    strike=lambda u: robed_pose(
+        **between_two(
+            dict(chest=(-6, 0, 0), left=(20, 10), right=(20, 10), left_fore=(60, -10), right_fore=(60, -10), head=(-6, 0, 0)),
+            dict(chest=(12, 0, 0), left=(52, 4), right=(52, 4), left_fore=(20, 0), right_fore=(20, 0), head=(4, 0, 0)),
+        )(u)
+    ),
+    stretch=(1.22, 1, 1.22),
+    **tall(86),
+)
+
+
+def merchant_paint(robe, trim, hair):
+    """Dye the blue robe, its purple trim and the green hair. Each is a colour at middle grey."""
+
+    def grade(colour):
+        r, g, b = np.moveaxis(colour, -1, 0)
+        level = colour.mean(-1, keepdims=True) / 0.36
+        soft = lambda x: np.clip(x * 14, 0, 1)[..., None]
+        purple = soft(np.minimum(r, b) - g - 0.015)
+        blue = soft(b - np.maximum(r, g) - 0.01) * (1 - purple)
+        green = soft(g - np.maximum(r, b) - 0.005)
+        for share, dye in ((blue, robe), (purple, trim), (green, hair)):
+            colour = colour * (1 - share) + share * np.clip(level * np.asarray(dye), 0, 1)
+        return colour
+
+    return grade
+
+
+RIGS[134] = {**merchant, "grade": merchant_paint((0.25, 0.32, 0.66), (0.42, 0.14, 0.50), (0.17, 0.36, 0.18))}
+RIGS[167] = {**merchant, "grade": merchant_paint((0.62, 0.54, 0.40), (0.62, 0.56, 0.14), (0.85, 0.20, 0.08))}
+RIGS[168] = {**merchant, "grade": merchant_paint((0.20, 0.17, 0.21), (0.50, 0.08, 0.08), (0.16, 0.24, 0.52))}
+
+
+# Horse-headed fighter: Tripo text-to-model.
+HORSE = dict(
+    crown=(0, 1.72, 0.12),
+    pelvis=(0, 1.02, -0.01),
+    waist=(0, 1.10, -0.01),
+    chest=(0, 1.28, -0.02),
+    neck=(0, 1.50, -0.02),
+    shoulder=(0.27, 1.42, -0.02),
+    elbow=(0.43, 1.17, 0.0),
+    wrist=(0.52, 0.98, 0.09),
+    palm=(0.56, 0.86, 0.14),
+    tips=(0.54, 0.74, 0.17),
+    hem=(0.24, 0.05, 0.0),
+)
+
+
+def horse_head(p):
+    return (np.abs(p[:, 0]) < 0.12) & ((p[:, 1] > 1.62) | ((p[:, 1] > 1.36) & (p[:, 2] > np.interp(p[:, 1], [1.36, 1.5, 1.62], [0.20, 0.10, -0.02]))))
+
+
+def horse_limits():
+    keep = sleeve_limits(([0.7, 0.9, 1.05, 1.2, 1.35, 1.5], [0.36, 0.29, 0.23, 0.21, 0.22, 0.24]))
+    keep.update({n: lambda p, f=keep[n]: f(p) & ~horse_head(p) for n in ("Pelvis", "Spine", "Chest", "Skirt.L", "Skirt.R")})
+    keep["Head"] = lambda p: (p[:, 1] > 1.36) & (np.abs(p[:, 0]) < 0.13)
+    return keep
+
+
+def horse_walk(t):
+    """A fighting stance: fists up, weight rocking, head tossing now and then."""
+    s = wave(2 * t)
+    return robed_pose(
+        hips=(0, 8 * wave(t), 0),
+        chest=(5 + 2 * wave(4 * t), -10 * wave(t), 4 * wave(t + 0.25)),
+        head=(4 + 4 * wave(2 * t + 0.2), 8 * wave(t), 3 * wave(3 * t)),
+        left=(30 + 8 * s, -2),
+        right=(30 - 8 * s, -2),
+        left_fore=(52 + 6 * wave(2 * t + 0.1), -14),
+        right_fore=(52 + 6 * wave(2 * t + 0.6), -14),
+        hands=(8, 8),
+        skirt=(5 * s, -5 * s),
+        shift=(0.03 * wave(t + 0.25), 0.012 * wave(4 * t), 0),
+    )
+
+
+RIGS[144] = dict(
+    name="Horse-headed fighter",
+    sha256="fa6dbe4d72d1ac6b52b0d15961adb1df006ccf17871f0017e45d96e850ee1ed1",
+    joints=robed(HORSE, {**ROBE, "head": 0.20, "upper": 0.14, "skirt": 0.30}),
+    limits=horse_limits(),
+    relax=6,
+    walk=horse_walk,
+    strike=lambda u: robed_pose(
+        **between_two(
+            dict(hips=(0, -10, 0), chest=(-6, -22, 0), head=(4, 24, 0), left=(40, 0), right=(-22, 16), left_fore=(40, -8), right_fore=(86, 0), skirt=(8, -8), shift=(0, 0, -0.06)),
+            dict(hips=(0, 10, 0), chest=(16, 26, 0), head=(-8, -28, 0), left=(-10, 14), right=(82, -4), left_fore=(60, 0), right_fore=(6, 0), skirt=(-4, 10), shift=(0, -0.02, 0.12)),
+        )(u)
+    ),
+    stretch=(1.15, 1, 1.15),
+    grade=merchant_paint((0.22, 0.27, 0.62), (0.42, 0.14, 0.44), (0.17, 0.36, 0.18)),
+    **tall(92),
+)
+
+
+# Tree Gorgon: Tripo text-to-model. It never leaves its place.
+def tree_joints():
+    joints = [
+        ("Root", None, (0, 0, 0), (0, 0.45, 0), 0.50, 1, 1),
+        ("Trunk", "Root", (0, 0.45, 0), (0, 0.85, 0.05), 0.26, 1, 1),
+        ("Face", "Trunk", (0, 0.85, 0.05), (0, 1.22, 0.10), 0.26, 1, 1),
+        ("Crown", "Face", (0, 1.22, 0.12), (0, 1.70, 0.15), 0.26, 1, 1),
+    ]
+    for side, s in ((".L", 1), (".R", -1)):
+        at = lambda x, y, z, s=s: (s * x, y, z)
+        joints += [
+            ("Bough" + side, "Face", at(0.14, 1.20, 0.12), at(0.48, 1.36, 0.12), 0.24, 1, 1),
+            ("Twig" + side, "Bough" + side, at(0.48, 1.36, 0.12), at(0.80, 1.48, 0.12), 0.24, 1, 1),
+            ("Arm" + side, "Face", at(0.22, 0.98, 0.05), at(0.45, 0.82, 0.02), 0.13, 1, 1),
+            ("Fore" + side, "Arm" + side, at(0.45, 0.82, 0.02), at(0.60, 0.74, 0.12), 0.13, 1, 1),
+            ("Claw" + side, "Fore" + side, at(0.60, 0.74, 0.12), at(0.60, 0.50, 0.28), 0.17, 1, 1),
+        ]
+    return joints
+
+
+def tree_limits():
+    out = lambda p: np.abs(p[:, 0])
+    arm = lambda p: (p[:, 1] > 0.42) & (p[:, 1] < 1.10) & (out(p) > np.interp(p[:, 1], [0.42, 0.8, 0.95, 1.1], [0.33, 0.25, 0.20, 0.22]))
+    keep = {
+        "Root": lambda p: (p[:, 1] < 0.75) & ~arm(p),
+        "Trunk": lambda p: (p[:, 1] > 0.15) & (p[:, 1] < 1.2) & ~arm(p),
+        "Face": lambda p: (p[:, 1] > 0.6) & (~arm(p) | (out(p) < 0.30)),
+        "Crown": lambda p: p[:, 1] > 1.1,
+    }
+    for side, s in ((".L", 1), (".R", -1)):
+        for n in ("Arm", "Fore", "Claw"):
+            keep[n + side] = lambda p, s=s: arm(p) & (s * p[:, 0] > 0)
+        for n in ("Bough", "Twig"):
+            keep[n + side] = lambda p, s=s: (p[:, 1] > 1.08) & (s * p[:, 0] > 0.05)
+    return keep
+
+
+def tree_pose(t, lean=(0, 0, 0), left=(0, 0), right=(0, 0), fore=0.0, wind=1.0):
+    """left and right swing the arms forward and outward, in degrees. fore bends the elbows."""
+    third = attitude(*(0.34 * np.asarray(lean, float)))
+    pose = {"shift": {"Root": (0, 0, 0)}, "Trunk": third, "Face": third, "Crown": attitude(2 * wind * wave(t), 0, 3 * wind * wave(t + 0.2)) @ third}
+    for side, s, (forward, out) in ((".L", 1, left), (".R", -1, right)):
+        pose["Bough" + side] = turn((0, 0, 1), s * wind * (2 + 3 * wave(2 * t + 0.15 * s))) @ turn((0, 1, 0), 4 * wind * wave(t + 0.2 * s))
+        pose["Twig" + side] = turn((0, 0, 1), 5 * wind * wave(2 * t - 0.12 + 0.15 * s)) @ turn((0, 1, 0), 6 * wind * wave(t - 0.1))
+        pose["Arm" + side] = turn((0, 1, 0), -s * float(forward)) @ turn((0, 0, 1), s * float(out))
+        pose["Fore" + side] = pitch(-float(fore) - 5 * wave(t + 0.2 * s)) @ turn((0, 1, 0), -0.5 * s * float(fore))
+        pose["Claw" + side] = pitch(-0.5 * float(fore) - 10 * wave(2 * t - 0.1 + 0.2 * s))
+    return pose
+
+
+RIGS[118] = dict(
+    name="Tree Gorgon",
+    sha256="ffd46ab9bc503cf0fc956594e5648973b7c513a6dd1b82de38473f032a1e2c19",
+    joints=tree_joints(),
+    limits=tree_limits(),
+    relax=6,
+    glow=lambda c: np.clip((c[..., 1] - 1.12 * np.maximum(c[..., 0], 1.25 * c[..., 2])) * 5, 0, 1) * np.clip((c[..., 1] - 0.45) * 4, 0, 1),
+    walk=lambda t: tree_pose(
+        t,
+        lean=(2 * wave(2 * t), 5 * wave(t), 4 * wave(t + 0.25)),
+        left=(14 + 8 * wave(t), 6 * wave(2 * t)),
+        right=(14 - 8 * wave(t), 6 * wave(2 * t + 0.3)),
+        fore=8,
+    ),
+    strike=lambda u: tree_pose(
+        0.1,
+        **between_two(
+            dict(lean=(-10, 0, 0), left=(-10, 50), right=(-10, 50), fore=20, wind=1),
+            dict(lean=(22, 0, 0), left=(72, -4), right=(72, -4), fore=22, wind=2.5),
+        )(u),
+    ),
+    **tall(128),
+)
+
+
+# Tusk plant: Tripo text-to-model. Two mouths on stalks weave above a heap of stones.
+TUSK_STALKS = {
+    "L": [(0.20, 0.22, -0.16), (0.25, 0.60, -0.17), (0.31, 0.98, -0.18), (0.38, 1.34, -0.10), (0.47, 1.45, 0.16), (0.50, 1.40, 0.52)],
+    "R": [(-0.17, 0.22, -0.16), (-0.23, 0.62, -0.17), (-0.30, 1.04, -0.18), (-0.38, 1.42, -0.10), (-0.45, 1.54, 0.16), (-0.47, 1.50, 0.52)],
+}
+
+
+def tusk_limits():
+    keep = {"Heap": lambda p: p[:, 1] < 0.42}
+    for side, s in (("L", 1), ("R", -1)):
+        own = lambda p, s=s: (s * (p[:, 0] - 0.02) > 0) & (p[:, 1] > 0.28)
+        keep.update({f"Stalk{side}{i}": own for i in range(5)})
+    return keep
+
+
+def tusk_pose(t, left=(0, 0), right=(0, 0), wild=1.0):
+    """left and right give how far each stalk bows forward and turns inward, in degrees."""
+    pose = {"shift": {"Heap": (0, 0, 0)}}
+    share = (0.16, 0.24, 0.24, 0.20, 0.16)
+    for side, s, (bow, inward) in (("L", 1, left), ("R", -1, right)):
+        for i in range(5):
+            lag = t - 0.08 * i + (0.0 if s > 0 else 0.37)
+            pose[f"Stalk{side}{i}"] = attitude(
+                share[i] * float(bow) + 4 * wild * wave(2 * lag), -s * share[i] * float(inward) + 5 * wild * wave(lag), 3 * wild * wave(lag + 0.25)
+            )
+    return pose
+
+
+RIGS[156] = dict(
+    name="Tusk plant",
+    sha256="80ab9b72c1bcdddbe024a1ddecad9f5f585cc9d1fed7aeec066375ce2db47d25",
+    joints=[("Heap", None, (0, 0, -0.1), (0, 0.22, -0.1), 0.60, 1, 1)] + chain("StalkL", "Heap", TUSK_STALKS["L"], 0.27) + chain("StalkR", "Heap", TUSK_STALKS["R"], 0.27),
+    limits=tusk_limits(),
+    relax=8,
+    walk=tusk_pose,
+    strike=lambda u: tusk_pose(
+        0.1, **between_two(dict(left=(-34, 0), right=(-34, 0), wild=0.5), dict(left=(48, 26), right=(48, 26), wild=0.5))(u)
+    ),
+    **tall(92),
+)
+
+
+# Cave crawler: Tripo text-to-model. It was made with its belly in the air; here it lies on it.
+CRAWLER_TAIL = [(-0.10, 0.88, -0.45), (0.22, 0.90, -0.75), (0.48, 0.92, -1.02), (0.60, 0.98, -1.32), (0.80, 1.02, -1.52), (1.05, 1.42, -1.66)]
+CRAWLER_LEGS = {
+    "FL": ((0.22, 0.88, 0.28), (0.54, 0.62, 0.34), (0.55, 0.36, 0.62), (0.50, 0.06, 0.98)),
+    "FR": ((-0.80, 0.88, 0.28), (-1.04, 0.62, 0.38), (-1.00, 0.36, 0.62), (-0.95, 0.06, 0.98)),
+}
+
+
+def crawler_joints():
+    joints = [
+        ("Body", None, (-0.22, 0.80, -0.35), (-0.30, 0.90, 0.45), 0.60, 1, 1),
+        ("Neck", "Body", (-0.30, 0.95, 0.45), (-0.30, 1.25, 0.80), 0.50, 1, 1),
+        ("Head", "Neck", (-0.30, 1.25, 0.80), (-0.32, 1.50, 1.60), 0.45, 1, 1),
+        ("Jaw", "Neck", (-0.30, 1.12, 0.85), (-0.31, 1.00, 1.60), 0.45, 1, 1),
+    ] + chain("Tail", "Body", CRAWLER_TAIL, [0.36, 0.30, 0.24, 0.20, 0.18])
+    for n, (a, b, c, d) in CRAWLER_LEGS.items():
+        joints += [("Hip." + n, "Body", a, b, 0.22, 1, 1), ("Knee." + n, "Hip." + n, b, c, 0.17, 1, 1), ("Foot." + n, "Knee." + n, c, d, 0.18, 1, 1)]
+    return joints
+
+
+def crawler_limits():
+    leg = lambda p: (p[:, 1] < 0.95) & (np.abs(p[:, 0] + 0.27) > np.interp(p[:, 1], [0.31, 0.32, 0.36, 0.5, 0.8, 0.95], [0.0, 0.40, 0.46, 0.58, 0.55, 0.52])) & (p[:, 2] > 0.02)
+    keep = {
+        "Body": lambda p: ~leg(p) & (p[:, 2] < 0.95) & (p[:, 2] > -0.9),
+        "Neck": lambda p: ~leg(p) & (p[:, 2] > 0.2) & (p[:, 2] < 1.1),
+        "Head": lambda p: (p[:, 2] > 0.55) & ((p[:, 1] > 1.23) | (p[:, 2] < 0.9)) & (p[:, 1] > 1.0),
+        "Jaw": lambda p: (p[:, 2] > 0.75) & (p[:, 1] < 1.23) & ~leg(p),
+    }
+    keep.update({f"Tail{i}": lambda p: p[:, 2] < -0.25 for i in range(5)})
+    for n, s in (("FL", 1), ("FR", -1)):
+        for j in ("Hip.", "Knee.", "Foot."):
+            keep[j + n] = lambda p, s=s: leg(p) & (s * (p[:, 0] + 0.27) > 0)
+    return keep
+
+
+def crawler_pose(t, body=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0), jaw=0.0, left=(0, 0, 0), right=(0, 0, 0), shift=(0, 0, 0), sweep=1.0):
+    """left and right move the claws out, up and forward. jaw closes the mouth."""
+    pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "Neck": attitude(*neck), "Head": attitude(*head), "Jaw": pitch(-float(jaw)), "legs": {}}
+    # the tail comes down to the floor and in behind the body, its tip up
+    for i, (tip, yaw) in enumerate(((-14, 24), (-10, 16), (4, 4), (12, 10), (0, 10))):
+        pose[f"Tail{i}"] = turn((0, 1, 0), yaw + 9 * sweep * wave(t - 0.12 * i)) @ pitch(tip)
+    for n, s, move in (("FL", 1, left), ("FR", -1, right)):
+        ankle = np.asarray(CRAWLER_LEGS[n][2]) + (s * (0.06 + float(move[0])), 0.27 + float(move[1]), float(move[2]) - 0.02)
+        pose["legs"]["Hip." + n] = (tuple(ankle), (0.8 * s, 0.6, -0.4), pitch(-12 + 60 * float(move[1])))
+    return pose
+
+
+def crawler_walk(t):
+    """Drags itself along, one claw at a time, snapping its jaws."""
+    reach = lambda b: (0, 0.14 * max(0.0, wave(2 * t + b + 0.25)), 0.17 * wave(2 * t + b))
+    return crawler_pose(
+        t,
+        body=(1.5 * wave(4 * t), 6 * wave(2 * t), 3 * wave(2 * t + 0.25)),
+        neck=(3 * wave(2 * t), 7 * wave(t), 0),
+        head=(4 * wave(3 * t), 5 * wave(t - 0.1), 3 * wave(2 * t)),
+        jaw=9 + 9 * wave(3 * t + 0.2),
+        left=reach(0.0),
+        right=reach(0.5),
+    )
+
+
+RIGS[115] = dict(
+    name="Cave crawler",
+    sha256="0388d1106eda7ca6517e257ba639df04fa79ac6cff970a7de1a213adb05dacd8",
+    joints=crawler_joints(),
+    limits=crawler_limits(),
+    relax=6,
+    walk=crawler_walk,
+    strike=lambda u: crawler_pose(
+        0.1,
+        **between_two(
+            dict(body=(-8, 0, 0), neck=(-14, 0, 0), head=(-14, 0, 0), jaw=-12, left=(0, 0.04, -0.05), right=(0, 0.04, -0.05), shift=(0, 0, -0.22), sweep=1.0),
+            dict(body=(4, 0, 0), neck=(6, 0, 0), head=(8, 0, 0), jaw=24, left=(0, 0.02, 0.10), right=(0, 0.02, 0.10), shift=(0, 0, 0.30), sweep=0.3),
+        )(u),
+    ),
+    offset=(0.25, 0, 0),
+    **tall(60),
+)
+
+
+# Slime: Tripo text-to-model.
+SLIME_CORE = [(0, 0.30, 0), (0, 0.62, 0), (0, 0.95, 0), (0, 1.28, 0), (0, 1.60, 0)]
+
+
+def slime_pose(t, bow=0.0, surge=0.0, sink=0.0, wild=1.0):
+    pose = {"shift": {"Foot": (0, 0, 0), "Core0": (0, -float(sink), 0)}}
+    for i in range(4):
+        lag = t - 0.10 * i
+        pose["shift"][f"Core{i}"] = (0.035 * wild * wave(lag), -0.25 * float(sink) + 0.012 * wild * wave(2 * lag), 0.25 * float(surge) + 0.03 * wild * wave(lag + 0.25))
+        pose[f"Core{i}"] = attitude(0.25 * float(bow) + 3 * wild * wave(2 * lag), 5 * wild * wave(lag + 0.1), 5 * wild * wave(lag + 0.2))
+    pose["Drop"] = attitude(14 * wild * wave(3 * t), 0, 16 * wild * wave(2 * t + 0.2))
+    return pose
+
+
+RIGS[109] = dict(
+    name="Slime",
+    sha256="76307288431a40be917bc06420fa5268fe7112573e59cc46d171316f234d0e36",
+    joints=[("Foot", None, (0, 0, 0), (0, 0.26, 0), 0.55, 1, 1)] + chain("Core", "Foot", SLIME_CORE, 0.50) + [("Drop", "Core3", (0.01, 1.63, 0.03), (0.04, 1.78, 0.14), 0.12, 1, 1)],
+    limits={
+        "Foot": lambda p: p[:, 1] < 0.60,
+        "Drop": lambda p: (p[:, 1] > 1.60) & (np.hypot(p[:, 0], p[:, 2] - 0.06) < 0.16),
+        **{f"Core{i}": lambda p: p[:, 1] > 0.18 for i in range(4)},
+    },
+    relax=10,
+    walk=lambda t: slime_pose(t, sink=0.05 + 0.05 * wave(2 * t)),
+    strike=lambda u: slime_pose(0.1, **between_two(dict(bow=-26, surge=-0.14, sink=-0.10, wild=0.6), dict(bow=50, surge=0.34, sink=0.16, wild=0.6))(u)),
+    stretch=(1.2, 0.62, 1.2),
+    glow=lambda c: 0.8 * np.clip((c[..., 0] - 1.7 * c[..., 2] - 0.12) * 5, 0, 1),
+    **tall(83),
+)
+
+
+# Thorn Demon: Tripo text-to-model. The head was made turned to its left and is brought ahead.
+THORN = dict(
+    rump=(0, 0.85, -0.55),
+    middle=(0, 0.90, 0.0),
+    neck=(0.05, 0.92, 0.62),
+    head=(0.14, 0.74, 0.90),
+    nose=(0.33, 0.56, 1.30),
+    tail=[(0, 0.96, -0.92), (0, 0.90, -1.14), (0, 0.86, -1.36)],
+    FL=((0.30, 0.78, 0.28), (0.38, 0.44, 0.20), (0.36, 0.14, 0.36), (0.42, 0.04, 0.55)),
+    FR=((-0.32, 0.78, 0.44), (-0.40, 0.44, 0.44), (-0.36, 0.14, 0.62), (-0.38, 0.04, 0.82)),
+    HL=((0.26, 0.74, -0.62), (0.34, 0.52, -0.50), (0.38, 0.28, -0.82), (0.44, 0.05, -0.60)),
+    HR=((-0.26, 0.74, -0.62), (-0.32, 0.52, -0.48), (-0.34, 0.28, -0.80), (-0.40, 0.05, -0.58)),
+)
+
+
+def thorn_walk(t):
+    """A heavy tread, the head swinging low from side to side."""
+    return quadruped_pose(
+        THORN,
+        rump=(1.5 * wave(4 * t), 3 * wave(2 * t), 3 * wave(2 * t + 0.25)),
+        chest=(1.5 * wave(4 * t + 0.2), -4 * wave(2 * t), -3 * wave(2 * t + 0.25)),
+        neck=(3 * wave(2 * t), -11 + 6 * wave(t), 0),
+        head=(3 * wave(2 * t - 0.15), -11 + 5 * wave(t - 0.1), 3 * wave(t)),
+        shift=(0, -0.03 + 0.015 * wave(4 * t), 0),
+        feet=amble(t, 0.14, 0.10),
+        tail=[(4 * wave(t - 0.1 * i), 12 * wave(2 * t - 0.13 * i)) for i in range(2)],
+    )
+
+
+THORN_READY = dict(
+    rump=(3, 0, 0), chest=(5, 0, 0), neck=(16, -11, 0), head=(10, -11, 0), shift=(0, -0.08, -0.20),
+    feet=dict(FL=(0, 0, 0.04), FR=(0, 0.16, -0.02), HL=(0, 0, 0), HR=(0, 0, -0.05)), tail=[(-6, 6)] * 2,
+)
+THORN_BLOW = dict(
+    rump=(-6, 0, 0), chest=(-8, 0, 0), neck=(-22, -11, 0), head=(-24, -11, 8), shift=(0, 0.0, 0.26),
+    feet=dict(FL=(0, 0.02, 0.24), FR=(0, 0.0, 0.18), HL=(0, 0.03, 0.12), HR=(0, 0, 0.02)), tail=[(8, -6)] * 2,
+)
+
+
+def thorn_limits():
+    mid = lambda p: p[:, 1] > np.where(np.abs(p[:, 2]) < 0.15, 0.30, 0.46)
+    keep = {n: mid for n in ("Rump", "Chest")}
+    keep["Neck"] = lambda p: (p[:, 2] > 0.35) & (p[:, 1] > 0.38)
+    keep["Head"] = lambda p: (p[:, 2] > 0.74) & (p[:, 1] > 0.36)
+    keep.update({f"Tail{i}": lambda p: (p[:, 2] < -0.88) & (p[:, 1] > 0.8) for i in range(2)})
+    for n in ("FL", "FR", "HL", "HR"):
+        s = 1 if n[1] == "L" else -1
+        zone = (lambda p: (p[:, 2] > 0.02) & ((p[:, 2] < 0.72) | (p[:, 1] < 0.34))) if n[0] == "F" else (lambda p: p[:, 2] < -0.15)
+        for j in ("Hip.", "Knee.", "Foot."):
+            keep[j + n] = lambda p, s=s, zone=zone: (p[:, 1] < 0.86) & (s * p[:, 0] > 0.06) & zone(p)
+    return keep
+
+
+RIGS[100] = dict(
+    name="Thorn Demon",
+    sha256="6ba637d34e434644b9809d07fdffc0f8730888eb8c279d772ad92af08cc5613c",
+    joints=quadruped(THORN, dict(rump=0.42, chest=0.44, neck=0.34, head=0.30, tail=0.10, leg=(0.22, 0.16, 0.15))),
+    limits=thorn_limits(),
+    relax=6,
+    walk=thorn_walk,
+    strike=quadruped_strike(THORN, THORN_READY, THORN_BLOW),
+    stretch=(1.25, 1, 1.05),
+    grade=lambda c: bright(1.3)(c) * (1.06, 1.0, 0.72),
+    **tall(84),
+)
+
+
+# Barbarian: Tripo text-to-model. The right hand and the cleaver are one stiff joint.
+BARBARIAN = {
+    "crown": (0.03, 1.8, -0.02),
+    "pelvis": (0.03, 0.92, -0.08),
+    "waist": (0.03, 1.06, -0.07),
+    "chest": (0.03, 1.25, -0.10),
+    "neck": (0.03, 1.50, -0.09),
+    "shoulder.L": (0.33, 1.40, -0.13),
+    "shoulder.R": (-0.28, 1.40, -0.13),
+    "elbow.L": (0.49, 1.12, -0.11),
+    "elbow.R": (-0.46, 1.12, -0.11),
+    "wrist.L": (0.59, 0.90, -0.04),
+    "wrist.R": (-0.55, 0.90, -0.04),
+    "palm.L": (0.60, 0.80, -0.02),
+    "palm.R": (-0.56, 0.78, 0.02),
+    "tips.L": (0.59, 0.71, 0.0),
+    "tips.R": (-0.61, 0.42, 0.28),
+    "hip.L": (0.22, 0.86, -0.08),
+    "hip.R": (-0.16, 0.86, -0.08),
+    "knee.L": (0.35, 0.50, -0.09),
+    "knee.R": (-0.30, 0.50, -0.09),
+    "ankle.L": (0.40, 0.13, -0.14),
+    "ankle.R": (-0.36, 0.13, -0.14),
+    "toe.L": (0.49, 0.04, 0.10),
+    "toe.R": (-0.44, 0.04, 0.10),
+}
+
+
+def loincloth(p):
+    return (np.abs(p[:, 0] - 0.03) < 0.17) & (p[:, 1] > 0.28) & (p[:, 1] < 0.92) & ((p[:, 2] > 0.045) | (p[:, 2] < -0.235))
+
+
+def barbarian_limits():
+    keep = side_limits(0.03, ([0.2, 0.34, 0.6, 0.9, 1.0, 1.2, 1.4, 1.5], [5, 0.48, 0.47, 0.42, 0.37, 0.30, 0.25, 0.23]), 0.90, 0.72, 1.56,
+                       lambda p: (p[:, 0] < -0.44) & (p[:, 1] < 0.8) & (p[:, 1] > 0.34) & (p[:, 2] > -0.02))
+    for n in ("Hip", "Knee", "Ankle"):
+        for side in (".L", ".R"):
+            keep[n + side] = lambda p, f=keep[n + side]: f(p) & ~loincloth(p)
+    keep["Pelvis"] = lambda p, f=keep["Pelvis"]: f(p) | loincloth(p)
+    keep["Head"] = lambda p: (p[:, 1] > 1.36) & (np.abs(p[:, 0] - 0.03) < 0.19) & ((p[:, 2] > -0.02) | (p[:, 1] > 1.55))
+    keep["Fingers.R"] = nowhere
+    return keep
+
+
+def barbarian_walk(t):
+    """Stomps on the spot, swinging the cleaver and glaring about."""
+    left, right = gait(2 * t, 0.12, 0.09)
+    s, c = np.sin(4 * np.pi * t), np.cos(4 * np.pi * t)
+    d = np.cos(8 * np.pi * t)
+    return biped_pose(
+        BARBARIAN,
+        stance(
+            drop=0.05 + 0.015 * d,
+            shift=(-0.03 * c, 0),
+            hips=(3, 7 * s, -3 * c),
+            chest=(6 + 2 * d, -11 * s, 5 * c),
+            head=(-3, 12 * wave(t) + 6 * s, 4 * wave(t + 0.2)),
+            left_arm=((0.50, -0.86, 0.05 - 0.25 * s), (0.25, -0.80, 0.45 - 0.2 * s), (0.05, -0.90, 0.35)),
+            right_arm=((-0.55, -0.80, 0.10 + 0.2 * s), (-0.30, -0.35, 0.88), (-0.20, 0.45 + 0.1 * d, 0.85)),
+            curl=(0, 0),
+            left_foot=left[0],
+            right_foot=right[0],
+            toes=(0.6 * left[1], 0.6 * right[1]),
+            splay=(0, 0),
+        ),
+    )
+
+
+BARBARIAN_READY = stance(
+    drop=0.05, hips=(-4, -12, 0), chest=(-8, -20, -4), head=(6, 28, 0), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.75, -0.45, 0.45), (0.1, 0.0, 1), (0.0, 0.0, 1)),
+    right_arm=((-0.80, 0.45, 0.0), (-0.15, 0.95, 0.20), (0.05, 0.75, -0.55)),
+    left_foot=(0, 0, 0.12), right_foot=(0, 0, -0.10), toes=(0, 10),
+)
+BARBARIAN_BLOW = stance(
+    drop=0.12, shift=(0, 0.13), hips=(10, 10, 0), chest=(22, 20, 4), head=(-20, -14, 0), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.75, -0.62, -0.25), (0.40, -0.65, 0.60), (0.1, -0.7, 0.7)),
+    right_arm=((-0.20, -0.25, 1.0), (0.10, -0.45, 1.0), (0.12, -0.55, 0.95)),
+    left_foot=(0, 0, 0.24), right_foot=(0, 0, -0.14), toes=(0, 22),
+)
+
+RIGS[114] = dict(
+    name="Barbarian",
+    sha256="195a9268a76edc957add7db8d9ce3a65e54b8733999c10a4368bb3516317e1c4",
+    joints=biped(BARBARIAN, dict(pelvis=0.24, spine=0.25, chest=0.27, head=0.20, upper=0.14, fore=0.12, hand=0.11, thigh=0.17, shin=0.14, foot=0.13)),
+    limits=barbarian_limits(),
+    walk=barbarian_walk,
+    strike=lambda u: biped_pose(BARBARIAN, between_two(BARBARIAN_READY, BARBARIAN_BLOW)(u)),
+    stretch=(1.22, 1, 1.22),
+    grade=bright(1.2),
+    **tall(50),
+)
+
+
+def swagger(m, t, left_arm, right_arm, stride=0.12, lift=0.09, lean=6, rest=((0, 0, 0), (0, 0, 0)), drop=0.05, swing=1.0):
+    """Two strides in a loop for a heavy fighter. The arms follow the shoulders; rest moves the feet."""
+    left, right = gait(2 * t, stride, lift)
+    s, c, d = wave(2 * t), wave(2 * t + 0.25), wave(4 * t + 0.25)
+    sway = lambda arm, k: tuple((x, y + 0.08 * d, z + k * 0.25 * swing * s) for x, y, z in arm)
+    return biped_pose(
+        m,
+        stance(
+            drop=drop + 0.015 * d,
+            shift=(-0.03 * c, 0),
+            hips=(3, 7 * s, -3 * c),
+            chest=(lean + 2 * d, -11 * s, 4 * c),
+            head=(-0.5 * lean, 10 * wave(t) + 6 * s, 3 * wave(t + 0.2)),
+            left_arm=sway(left_arm, -1),
+            right_arm=sway(right_arm, 1),
+            curl=(0, 0),
+            left_foot=np.add(left[0], rest[0]),
+            right_foot=np.add(right[0], rest[1]),
+            toes=(0.6 * left[1], 0.6 * right[1]),
+            splay=(0, 0),
+        ),
+    )
+
+
+def mirrored(arm):
+    return tuple((-x, y, z) for x, y, z in arm)
+
+
+# Axe warrior: Tripo text-to-model. Types 66 and 72. Hands and axes are one stiff joint.
+AXES = dict(
+    crown=(0, 1.8, 0.08),
+    pelvis=(0, 0.88, 0.02),
+    waist=(0, 1.02, 0.0),
+    chest=(0, 1.22, 0.0),
+    neck=(0, 1.50, 0.02),
+    shoulder=(0.30, 1.42, 0.0),
+    elbow=(0.44, 1.21, 0.04),
+    wrist=(0.55, 1.12, 0.17),
+    palm=(0.61, 1.11, 0.24),
+    tips=(0.70, 1.50, 0.33),
+    hip=(0.16, 0.82, 0.03),
+    knee=(0.27, 0.48, 0.03),
+    ankle=(0.35, 0.13, 0.0),
+    toe=(0.40, 0.04, 0.22),
+)
+
+
+def axe_limits():
+    out = lambda p: np.abs(p[:, 0])
+    axe = lambda p: (out(p) > 0.42) & (p[:, 1] > 0.80) & (((p[:, 1] > 1.21) & (out(p) > 0.55)) | (p[:, 1] < 1.03) | (out(p) > 0.565))
+    keep = side_limits(0, ([0.7, 0.8, 1.0, 1.2, 1.35, 1.5], [5, 0.40, 0.35, 0.32, 0.31, 0.31]), 0.86, 0.62, 1.62)
+    for side in (".L", ".R"):
+        for n in ("Shoulder", "Elbow"):
+            keep[n + side] = lambda p, f=keep[n + side]: f(p) & ~axe(p)
+        keep["Fingers" + side] = nowhere
+    return keep
+
+
+AXE_LOW = ((0.55, -0.80, 0.15), (0.45, -0.25, 0.85), (0.30, 0.15, 0.95))
+AXE_READY = stance(
+    drop=0.06, hips=(-4, 0, 0), chest=(-12, 0, 0), head=(8, 0, 0), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.75, 0.55, 0.0), (0.15, 1.0, -0.05), (0.10, 0.6, 0.8)),
+    right_arm=((-0.75, 0.55, 0.0), (-0.15, 1.0, -0.05), (-0.10, 0.6, 0.8)),
+    left_foot=(0, 0, 0.10), right_foot=(0, 0, -0.10), toes=(0, 10),
+)
+AXE_BLOW = stance(
+    drop=0.13, shift=(0, 0.12), hips=(10, 0, 0), chest=(26, 0, 0), head=(-20, 0, 0), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.40, -0.35, 0.9), (0.05, -0.35, 1.0), (0.0, -0.85, 0.5)),
+    right_arm=((-0.40, -0.35, 0.9), (-0.05, -0.35, 1.0), (0.0, -0.85, 0.5)),
+    left_foot=(0, 0, 0.20), right_foot=(0, 0, -0.14), toes=(0, 22),
+)
+RIGS[166] = dict(
+    name="Axe warrior",
+    sha256="85c0846426d4533366435aa0ebb32d8d88981d0426ecf1068f889f17cad5c85f",
+    joints=biped(AXES, dict(pelvis=0.24, spine=0.26, chest=0.30, head=0.20, upper=0.14, fore=0.12, hand=0.16, thigh=0.17, shin=0.14, foot=0.13)),
+    limits=axe_limits(),
+    walk=lambda t: swagger(AXES, t, AXE_LOW, mirrored(AXE_LOW)),
+    strike=lambda u: biped_pose(AXES, between_two(AXE_READY, AXE_BLOW)(u)),
+    stretch=(1.14, 1, 1.14),
+    grade=bright(1.2),
+    **tall(97),
+)
+
+
+# Horned warrior: Tripo text-to-model.
+HORNED = dict(
+    crown=(0, 1.75, 0.10),
+    pelvis=(0, 0.96, 0.0),
+    waist=(0, 1.08, -0.02),
+    chest=(0, 1.28, -0.02),
+    neck=(0, 1.50, 0.02),
+    shoulder=(0.30, 1.42, -0.05),
+    elbow=(0.43, 1.15, -0.06),
+    wrist=(0.55, 0.90, 0.03),
+    palm=(0.58, 0.81, 0.06),
+    tips=(0.55, 0.68, 0.10),
+    hip=(0.17, 0.92, 0.0),
+    knee=(0.25, 0.55, 0.0),
+    ankle=(0.29, 0.14, -0.10),
+    toe=(0.36, 0.05, 0.10),
+)
+
+
+def horned_limits():
+    keep = side_limits(0, ([0.6, 0.62, 0.8, 1.0, 1.2, 1.35, 1.5, 1.6], [5, 0.42, 0.40, 0.32, 0.27, 0.25, 0.20, 0.20]), 0.93, 0.70, 1.66)
+    cloth = lambda p: (np.abs(p[:, 0]) < 0.13) & (p[:, 1] > 0.55) & (p[:, 1] < 0.95) & ((p[:, 2] > 0.09) | (p[:, 2] < -0.09))
+    for n in ("Hip", "Knee", "Ankle"):
+        for side in (".L", ".R"):
+            keep[n + side] = lambda p, f=keep[n + side]: f(p) & ~cloth(p)
+    keep["Pelvis"] = lambda p, f=keep["Pelvis"]: f(p) | cloth(p)
+    keep["Head"] = lambda p: (p[:, 1] > 1.46) & (np.abs(p[:, 0]) < 0.19)
+    return keep
+
+
+HORNED_LOW = ((0.55, -0.85, 0.05), (0.30, -0.70, 0.60), (0.10, -0.70, 0.70))
+HORNED_READY = stance(
+    drop=0.06, hips=(-4, -12, 0), chest=(-8, -22, 0), head=(4, 28, 0), curl=(30, 40), splay=(0, 0),
+    left_arm=((0.70, -0.55, 0.45), (0.05, 0.10, 1.0), (0, 0.1, 1)),
+    right_arm=((-0.85, 0.10, -0.45), (-0.30, 0.90, 0.30), (0, 0.8, 0.5)),
+    left_foot=(0, 0, 0.12), right_foot=(0, 0, -0.10), toes=(0, 10),
+)
+HORNED_BLOW = stance(
+    drop=0.12, shift=(0, 0.12), hips=(10, 12, 0), chest=(22, 26, 0), head=(-18, -24, 0), curl=(20, 10), splay=(0, 0),
+    left_arm=((0.75, -0.62, -0.25), (0.40, -0.65, 0.60), (0.1, -0.7, 0.7)),
+    right_arm=((-0.15, -0.10, 1.0), (0.25, -0.30, 1.0), (0.2, -0.5, 0.9)),
+    left_foot=(0, 0, 0.24), right_foot=(0, 0, -0.14), toes=(0, 22),
+)
+RIGS[123] = dict(
+    name="Horned warrior",
+    sha256="5a4231f25c51cc69fd796738858c674123f41d98f11736a62f3d2612ff67a46f",
+    joints=biped(HORNED, dict(pelvis=0.22, spine=0.24, chest=0.27, head=0.19, upper=0.17, fore=0.13, hand=0.12, thigh=0.17, shin=0.15, foot=0.13)),
+    limits=horned_limits(),
+    walk=lambda t: swagger(HORNED, t, HORNED_LOW, mirrored(HORNED_LOW)),
+    strike=lambda u: biped_pose(HORNED, between_two(HORNED_READY, HORNED_BLOW)(u)),
+    grade=bright(1.35),
+    **tall(102),
+)
+
+
+# Lion man: Tripo text-to-model. It was made in mid-stride, so the feet are brought together.
+LION = {
+    "crown": (0, 1.75, 0.20),
+    "pelvis": (0, 0.84, -0.16),
+    "waist": (0, 0.98, -0.14),
+    "chest": (0, 1.24, -0.10),
+    "neck": (0, 1.48, 0.05),
+    "shoulder": (0.42, 1.35, -0.10),
+    "elbow": (0.55, 1.08, -0.04),
+    "wrist": (0.67, 0.85, 0.20),
+    "palm": (0.71, 0.76, 0.28),
+    "tips": (0.74, 0.60, 0.36),
+    "hip.L": (0.19, 0.82, -0.10),
+    "knee.L": (0.33, 0.50, 0.18),
+    "ankle.L": (0.42, 0.22, -0.10),
+    "toe.L": (0.46, 0.05, 0.25),
+    "hip.R": (-0.19, 0.82, -0.16),
+    "knee.R": (-0.32, 0.46, -0.03),
+    "ankle.R": (-0.22, 0.34, -0.45),
+    "toe.R": (-0.35, 0.05, -0.25),
+}
+LION_FEET = ((0, 0, -0.10), (-0.10, -0.08, 0.24))
+
+
+def lion_limits():
+    keep = side_limits(0, ([0.45, 0.48, 0.8, 1.0, 1.2, 1.3, 1.45], [5, 0.50, 0.44, 0.36, 0.35, 0.38, 0.42]), 0.88, 0.78, 1.46)
+    cloth = lambda p: (np.abs(p[:, 0]) < 0.11) & (p[:, 1] > 0.33) & (p[:, 1] < 0.88) & ((p[:, 2] > 0.0) | (p[:, 2] < -0.28))
+    for n in ("Hip", "Knee", "Ankle"):
+        for side in (".L", ".R"):
+            keep[n + side] = lambda p, f=keep[n + side]: f(p) & ~cloth(p)
+    keep["Pelvis"] = lambda p, f=keep["Pelvis"]: f(p) | cloth(p)
+    keep["Head"] = lambda p: (p[:, 1] > 1.18) & ((p[:, 2] > 0.18) | (p[:, 1] > 1.5)) & (np.abs(p[:, 0]) < 0.36)
+    return keep
+
+
+LION_LOW = ((0.50, -0.85, 0.10), (0.35, -0.65, 0.65), (0.10, -0.65, 0.75))
+LION_READY = stance(
+    drop=0.08, shift=(0, -0.10), hips=(-2, -8, 0), chest=(-10, -14, 0), head=(-4, 20, 0), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.75, -0.10, 0.40), (0.30, 0.50, 0.80), (0.0, 0.6, 0.8)),
+    right_arm=((-0.85, 0.35, -0.15), (-0.30, 0.95, 0.30), (0, 0.8, 0.6)),
+    left_foot=LION_FEET[0], right_foot=LION_FEET[1], toes=(0, 0),
+)
+LION_BLOW = stance(
+    drop=0.12, shift=(0, 0.16), hips=(8, 10, 0), chest=(20, 18, 0), head=(-20, -18, 0), curl=(0, 0), splay=(0, 0),
+    left_arm=((0.55, -0.55, 0.60), (0.10, -0.35, 0.95), (0.0, -0.6, 0.8)),
+    right_arm=((-0.25, -0.15, 1.0), (0.15, -0.45, 0.95), (0.1, -0.7, 0.7)),
+    left_foot=(0, 0, 0.10), right_foot=(-0.10, -0.08, 0.10), toes=(0, 12),
+)
+RIGS[182] = dict(
+    name="Lion man",
+    sha256="c1ac1eaeff1311c9aa7c7c13efc26bf3b081114332cfa65982ea185f8fbcd08e",
+    joints=biped(LION, dict(pelvis=0.24, spine=0.28, chest=0.34, head=0.28, upper=0.16, fore=0.14, hand=0.13, thigh=0.19, shin=0.14, foot=0.13)),
+    limits=lion_limits(),
+    relax=8,
+    walk=lambda t: swagger(LION, t, LION_LOW, mirrored(LION_LOW), stride=0.13, lift=0.10, lean=8, rest=LION_FEET),
+    strike=lambda u: biped_pose(LION, between_two(LION_READY, LION_BLOW)(u)),
+    stretch=(1.1, 1, 1.1),
+    grade=lambda c: bright(1.25)(c) * (1.0, 1.0, 0.72),
+    **tall(92),
+)
+
+
+# Trident mage: Tripo text-to-model. It floats, a trident in each hand.
+TRIDENTS = dict(
+    crown=(0, 1.8, -0.05),
+    pelvis=(0, 0.98, -0.04),
+    waist=(0, 1.08, -0.04),
+    chest=(0, 1.24, -0.04),
+    neck=(0, 1.44, -0.03),
+    shoulder=(0.17, 1.39, -0.05),
+    elbow=(0.31, 1.20, 0.02),
+    wrist=(0.42, 1.10, 0.10),
+    palm=(0.48, 1.08, 0.13),
+    tips=(0.86, 1.08, 0.14),
+    hem=(0.10, 0.10, -0.04),
+)
+
+
+def trident_limits():
+    keep = sleeve_limits(([0.5, 0.7, 0.9, 1.0, 1.2, 1.35, 1.5], [0.235, 0.235, 0.22, 0.20, 0.18, 0.165, 0.17]), 0.5, 1.5)
+    held = lambda p: (np.abs(p[:, 0]) > 0.455) | ((np.abs(p[:, 0]) > 0.35) & (p[:, 2] > 0.105) & (p[:, 1] < 1.12) & (p[:, 1] > 1.02))
+    for side in (".L", ".R"):
+        keep["Elbow" + side] = lambda p, f=keep["Elbow" + side]: f(p) & ~held(p)
+        keep["Shoulder" + side] = lambda p, f=keep["Shoulder" + side]: f(p) & ~held(p)
+        keep["Fingers" + side] = nowhere
+    keep["Head"] = lambda p: (p[:, 1] > 1.38) & (np.abs(p[:, 0]) < 0.16)
+    return keep
+
+
+def trident_walk(t):
+    """Drifts up and down, the tridents circling slowly at its sides."""
+    return robed_pose(
+        hips=(3 * wave(t), 0, 0),
+        chest=(4 + 2 * wave(2 * t), -5 * wave(t), 3 * wave(t + 0.25)),
+        head=(4 * wave(t + 0.1), 9 * wave(t + 0.2), 0),
+        left=(18 + 8 * wave(t), 4 * wave(2 * t)),
+        right=(18 + 8 * wave(t + 0.4), 4 * wave(2 * t + 0.4)),
+        left_fore=(12 + 6 * wave(2 * t), 0),
+        right_fore=(12 + 6 * wave(2 * t + 0.4), 0),
+        skirt=(8 * wave(t - 0.15), 8 * wave(t - 0.3)),
+        shift=(0.02 * wave(t + 0.25), 0.05 * wave(2 * t), 0),
+    )
+
+
+RIGS[131] = dict(
+    name="Trident mage",
+    sha256="a479d7f1acce1f8bfa73355e880a87f3042ae8650c4e46d775193485590c20a7",
+    joints=robed(TRIDENTS, {**ROBE, "head": 0.18, "hand": 0.14, "skirt": 0.24}),
+    limits=trident_limits(),
+    relax=6,
+    planted=False,
+    offset=(0, 0.06, 0),
+    walk=trident_walk,
+    strike=lambda u: robed_pose(
+        **between_two(
+            dict(chest=(-10, 0, 0), left=(-20, 20), right=(-20, 20), left_fore=(10, 0), right_fore=(10, 0), head=(-6, 0, 0), shift=(0, 0.10, -0.12), skirt=(-10, -10)),
+            dict(chest=(18, 0, 0), left=(66, 4), right=(66, 4), left_fore=(10, -6), right_fore=(10, -6), head=(-10, 0, 0), shift=(0, 0.02, 0.18), skirt=(-22, -22)),
+        )(u)
+    ),
+    glow=lambda c: np.clip((c[..., 0] - 3.2 * np.maximum(c[..., 1], c[..., 2]) - 0.25) * 6, 0, 1),
+    grade=bright(1.25),
+    **tall(62),
+)
+
+
+# Bat: Tripo text-to-model. Types 28 and 35.
+def bat_joints():
+    joints = [
+        ("Body", None, (0, 0.62, -0.22), (0, 1.05, 0.12), 0.42, 1, 1),
+        ("Head", "Body", (0, 1.14, 0.25), (0, 1.16, 0.70), 0.36, 1, 1),
+        ("Jaw", "Head", (0, 1.00, 0.42), (0, 0.86, 0.64), 0.14, 1, 1),
+    ]
+    for side, s in ((".L", 1), (".R", -1)):
+        at = lambda x, y, z, s=s: (s * x, y, z)
+        joints += [
+            ("Wing" + side, "Body", at(0.34, 1.12, -0.24), at(1.05, 1.42, -0.28), 0.50, 1, 1),
+            ("Tip" + side, "Wing" + side, at(1.05, 1.42, -0.28), at(1.56, 1.40, -0.62), 0.50, 1, 1),
+            ("Leg" + side, "Body", at(0.24, 0.52, -0.33), at(0.48, 0.10, -0.34), 0.16, 1, 1),
+        ]
+    return joints
+
+
+def bat_limits():
+    out = lambda p: np.abs(p[:, 0])
+    leg = lambda p: (p[:, 1] < 0.50) & (out(p) > 0.14) & (out(p) < 0.62)
+    wing = lambda p: ~leg(p) & (((out(p) > 0.33) & (p[:, 2] < -0.06)) | (out(p) > 0.56))
+    jaw = lambda p: (p[:, 2] > 0.42) & (p[:, 1] < np.interp(p[:, 2], [0.42, 0.60, 0.7], [1.02, 0.94, 0.90])) & (out(p) < 0.12)
+    keep = {
+        "Body": lambda p: ~leg(p) & (~wing(p) | (out(p) < 0.42)) & (p[:, 2] < 0.48),
+        "Head": lambda p: (p[:, 2] > 0.14) & (p[:, 1] > 0.85) & ~jaw(p) & (out(p) < 0.56),
+        "Jaw": jaw,
+    }
+    for side, s in ((".L", 1), (".R", -1)):
+        own = lambda f, s=s: lambda p: f(p) & (s * p[:, 0] > 0)
+        keep["Wing" + side] = own(wing)
+        keep["Tip" + side] = own(lambda p: wing(p) & (out(p) > 0.85))
+        keep["Leg" + side] = own(leg)
+    return keep
+
+
+def bat_pose(beat, lag, body=(0, 0, 0), head=(0, 0, 0), jaw=0.0, legs=0.0, shift=(0, 0, 0)):
+    """beat and lag run from -1 to 1 through a wing beat; the wing tips follow the arms."""
+    pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "Head": attitude(*head), "Jaw": pitch(-float(jaw))}
+    for side, s in ((".L", 1), (".R", -1)):
+        pose["Wing" + side] = turn((0, 0, 1), s * (30 * float(beat) - 12)) @ turn((0, 1, 0), -s * 8 * float(beat))
+        pose["Tip" + side] = turn((0, 0, 1), s * (34 * float(lag) - 8)) @ turn((0, 1, 0), s * 10)
+        pose["Leg" + side] = pitch(float(legs))
+    return pose
+
+
+def bat_walk(t):
+    """Eight wing beats in a loop. The body sinks as the wings rise."""
+    a = 8 * t
+    return bat_pose(
+        wave(a), wave(a - 0.16), body=(6 + 4 * wave(2 * t), 5 * wave(t), 6 * wave(t + 0.25)), head=(4 * wave(3 * t), 9 * wave(t + 0.1), 0),
+        jaw=10 + 10 * wave(3 * t), legs=10 + 8 * wave(a), shift=(0.10 * wave(t), 0.05 * wave(2 * t) - 0.06 * wave(a), 0),
+    )
+
+
+RIGS[128] = dict(
+    name="Bat",
+    sha256="291a538589c6073b368a80ebfb4bf3d1a433747e80e26c4ba4111fb5d794607c",
+    joints=bat_joints(),
+    limits=bat_limits(),
+    relax=8,
+    planted=False,
+    frames=64,
+    walk=bat_walk,
+    strike=lambda u: bat_pose(
+        **between_two(
+            dict(beat=1.1, lag=0.9, body=(-24, 0, 0), head=(-6, 0, 0), jaw=0, legs=-10, shift=(0, 0.12, -0.20)),
+            dict(beat=-0.7, lag=-0.2, body=(20, 0, 0), head=(-10, 0, 0), jaw=-16, legs=-55, shift=(0, -0.06, 0.45)),
+        )(u)
+    ),
+    grade=lambda c: bright(1.45)(c) * (1.12, 0.95, 0.62),
+    **tall(58),
+)
+
+
+# Beaked plant: Tripo text-to-model. A pumpkin body on legs with two knees each.
+BEAK_LEG = ((0.21, 0.68, 0.06), (0.30, 0.44, 0.14), (0.18, 0.25, -0.15), (0.46, 0.05, 0.24))
+BEAK_ARM = ((0.45, 1.16, -0.23), (0.60, 0.90, -0.29), (0.70, 0.71, -0.08), (0.82, 0.42, -0.04))
+
+
+def beak_joints():
+    joints = [("Body", None, (0, 0.75, -0.05), (0, 1.35, -0.05), 0.60, 1, 1), ("Leaves", "Body", (0, 1.46, 0.12), (-0.02, 1.76, 0.02), 0.22, 1, 1)]
+    for side, s in (("L", 1), ("R", -1)):
+        joints += leg(side, "Body", [(s * x, y, z) for x, y, z in BEAK_LEG], (0.13, 0.12, 0.14))
+        joints += chain("Arm" + side, "Body", [(s * x, y, z) for x, y, z in BEAK_ARM], [0.10, 0.10, 0.16])
+    return joints
+
+
+def beak_limits():
+    out = lambda p: np.abs(p[:, 0])
+    arm = lambda p: (p[:, 1] > 0.29) & (p[:, 1] < 1.23) & (out(p) > np.interp(p[:, 1], [0.3, 0.6, 0.8, 0.9, 1.0, 1.1, 1.23], [0.50, 0.46, 0.46, 0.49, 0.50, 0.48, 0.455]))
+    keep = {
+        "Body": lambda p: ~arm(p) & (p[:, 1] > 0.62) & ((p[:, 1] < 1.52) | (p[:, 2] < -0.05)),
+        "Leaves": lambda p: (p[:, 1] > 1.44) & (p[:, 2] > -0.05) & (out(p) < 0.32),
+    }
+    for side, s in (("L", 1), ("R", -1)):
+        own = lambda f, s=s: lambda p: f(p) & (s * p[:, 0] > 0)
+        keep.update({n + side: own(lambda p: ~arm(p) & (p[:, 1] < 0.70)) for n in ("Hip.", "Knee.", "Foot.")})
+        keep.update({f"Arm{side}{i}": own(arm) for i in range(3)})
+    return keep
+
+
+def beak_pose(t, feet, body=(0, 0, 0), shift=(0, 0, 0), left=(0, 0, 0), right=(0, 0, 0), wild=1.0):
+    """left and right lift the arms forward and out and bend the elbows, in degrees."""
+    pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "Leaves": attitude(8 * wild * wave(4 * t), 0, 7 * wild * wave(2 * t)), "legs": {}}
+    for i, (side, s, (forward, out, bend)) in enumerate((("L", 1, left), ("R", -1, right))):
+        pose[f"Arm{side}0"] = pitch(-float(forward)) @ turn((0, 0, 1), s * float(out))
+        pose[f"Arm{side}1"] = pitch(-float(bend))
+        pose[f"Arm{side}2"] = pitch(-0.4 * float(bend) - 8 * wild * wave(4 * t + 0.3 * i))
+        x, y, z = np.add(BEAK_LEG[2], feet[i]) * (s, 1, 1)
+        pose["legs"]["Hip." + side] = ((x, y, z), (0.3 * s, 0, 1), pitch(120 * float(feet[i][1])))
+    return pose
+
+
+def beak_walk(t):
+    """A bouncing strut on curled toes, the claws opening and closing."""
+    feet = [step(2 * t + k, 0.12, 0.11) for k in (0, 0.5)]
+    s = wave(2 * t)
+    return beak_pose(
+        t, feet, body=(4 * wave(4 * t), 7 * s, 5 * wave(2 * t + 0.25)), shift=(-0.03 * wave(2 * t + 0.25), 0.03 * wave(4 * t + 0.25) - 0.02, 0),
+        left=(24 - 14 * s, 8, 34 + 8 * wave(4 * t)), right=(24 + 14 * s, 8, 34 - 8 * wave(4 * t)),
+    )
+
+
+RIGS[113] = dict(
+    name="Beaked plant",
+    sha256="c70c0a1d7846ed907ad05b87d211b134c70325feecd3be727d701886b3b6c6e1",
+    joints=beak_joints(),
+    limits=beak_limits(),
+    relax=5,
+    walk=beak_walk,
+    strike=lambda u: beak_pose(
+        0.1,
+        **between_two(
+            dict(feet=((0, 0, 0), (0, 0, 0)), body=(-20, 0, 0), shift=(0, -0.05, -0.12), left=(60, 40, 40), right=(60, 40, 40), wild=0.3),
+            dict(feet=((0, 0, 0.10), (0, 0, -0.04)), body=(30, 0, 0), shift=(0, -0.06, 0.20), left=(74, -8, 14), right=(74, -8, 14), wild=0.3),
+        )(u),
+    ),
+    **tall(60),
+)
+
+
+# Archer larva: Tripo text-to-model. The body lies along its way and the chest stands up.
+LARVA_TAIL = [(0, 0.30, 0.55), (0, 0.30, 0.15), (-0.02, 0.28, -0.30), (-0.08, 0.24, -0.75), (-0.18, 0.17, -1.20), (-0.27, 0.06, -1.62)]
+LARVA_ARM = ((0.37, 1.30, 1.08), (0.44, 1.02, 1.14), (0.43, 0.86, 1.42), (0.38, 0.66, 1.60))
+
+
+def larva_joints():
+    joints = [
+        ("Base", None, (0, 0.25, 0.60), (0, 0.40, 0.92), 0.50, 1, 1),
+        ("Waist", "Base", (0, 0.45, 0.95), (0, 0.90, 1.00), 0.42, 1, 1),
+        ("Chest", "Waist", (0, 0.90, 1.00), (0, 1.38, 0.96), 0.42, 1, 1),
+        ("Head", "Chest", (0, 1.42, 1.02), (0, 1.58, 1.42), 0.32, 1, 1),
+    ] + chain("Tail", "Base", LARVA_TAIL, [0.46, 0.44, 0.40, 0.34, 0.28])
+    for side, s in (("L", 1), ("R", -1)):
+        joints += chain("Arm" + side, "Chest", [(s * x, y, z) for x, y, z in LARVA_ARM], [0.17, 0.15, 0.17])
+    return joints
+
+
+def larva_limits():
+    out = lambda p: np.abs(p[:, 0])
+    quiver = lambda p: (p[:, 2] < 0.87) & (p[:, 1] > 0.82)
+    arm = lambda p: ~quiver(p) & (((p[:, 2] > 1.32) & (p[:, 1] < 1.10)) | ((p[:, 2] > 0.92) & (p[:, 1] > 0.75) & (p[:, 1] < 1.44) & (out(p) > np.interp(p[:, 1], [0.8, 1.0, 1.2, 1.4], [0.33, 0.31, 0.30, 0.27]))))
+    keep = {
+        "Base": lambda p: (p[:, 1] < 0.72) & (p[:, 2] > 0.25) & ~arm(p),
+        "Waist": lambda p: (p[:, 1] > 0.25) & (p[:, 1] < 1.10) & (p[:, 2] > 0.60) & ~arm(p) & ~quiver(p),
+        "Chest": lambda p: quiver(p) | ((p[:, 1] > 0.72) & (p[:, 2] > 0.60) & ~arm(p)),
+        "Head": lambda p: ~quiver(p) & (p[:, 1] > 1.32) & (out(p) < 0.24) & (p[:, 2] > 0.86) & ((p[:, 2] > 1.1) | (p[:, 1] > 1.45)),
+    }
+    keep.update({f"Tail{i}": lambda p: (p[:, 2] < 0.62) & (p[:, 1] < 0.82) for i in range(5)})
+    for side, s in (("L", 1), ("R", -1)):
+        keep.update({f"Arm{side}{i}": lambda p, s=s: arm(p) & (s * p[:, 0] > 0) for i in range(3)})
+    return keep
+
+
+def larva_pose(t, waist=(0, 0, 0), chest=(0, 0, 0), head=(0, 0, 0), left=(0, 0, 0), right=(0, 0, 0), surge=0.0, wild=1.0):
+    """left and right lift the arms forward and out and bend the elbows, in degrees."""
+    pose = {"shift": {"Base": (0, 0, float(surge))}, "Waist": attitude(*waist), "Chest": attitude(*chest), "Head": attitude(*head)}
+    pose["Base"] = attitude(0, 3 * wild * wave(t), 0)
+    for i in range(5):
+        pose[f"Tail{i}"] = turn((0, 1, 0), 9 * wild * wave(2 * t - 0.16 * i))
+        pose["shift"][f"Tail{i}"] = (0, 0.035 * wild * max(0.0, wave(2 * t - 0.2 * i)), 0)
+    for side, s, (forward, out, bend) in (("L", 1, left), ("R", -1, right)):
+        pose[f"Arm{side}0"] = turn((0, 1, 0), s * 0.5 * float(out)) @ pitch(-float(forward)) @ turn((0, 0, 1), s * float(out))
+        pose[f"Arm{side}1"] = pitch(-float(bend))
+        pose[f"Arm{side}2"] = pitch(-0.3 * float(bend))
+    return pose
+
+
+def larva_walk(t):
+    """Crawls: a wave runs down the tail while the chest sways and the claws grope ahead."""
+    s = wave(2 * t)
+    return larva_pose(
+        t, waist=(3 * wave(2 * t + 0.1), 5 * s, 4 * wave(t)), chest=(3 * wave(2 * t + 0.3), 5 * s, -3 * wave(t)), head=(4 * wave(2 * t), 14 * wave(t + 0.1), 0),
+        left=(12 + 14 * s, 4, 10 + 12 * wave(2 * t + 0.2)), right=(12 - 14 * s, 4, 10 - 12 * wave(2 * t + 0.2)), surge=0.03 * s,
+    )
+
+
+# It draws an arrow with the right hand and looses it.
+RIGS[129] = dict(
+    name="Archer larva",
+    sha256="7794e58a8538d71682540bf4a5e117d4f8bf31fd1d0755510abf905face6a90d",
+    joints=larva_joints(),
+    limits=larva_limits(),
+    relax=8,
+    walk=larva_walk,
+    strike=lambda u: larva_pose(
+        0.1,
+        **between_two(
+            dict(waist=(-8, -14, 0), chest=(-8, -20, 0), head=(6, 32, 0), left=(66, -14, 0), right=(30, 30, 70), surge=-0.06, wild=0.4),
+            dict(waist=(8, 6, 0), chest=(8, 10, 0), head=(-4, -14, 0), left=(66, 0, -6), right=(76, 6, 0), surge=0.06, wild=0.4),
+        )(u),
+    ),
+    stretch=(1.1, 1, 0.62),
+    offset=(0, 0, -0.30),
+    grade=bright(1.2),
+    **tall(81),
+)

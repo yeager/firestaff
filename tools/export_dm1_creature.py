@@ -69,6 +69,16 @@ def main():
     walk = [spec["walk"](i / beats) for i in range(beats)]
     strike = [spec["strike"](i / (STRIKE - 1)) for i in range(STRIKE)]
     m = frames(rig, walk + strike, spec.get("scale", 1.0), spec.get("planted", True), spec.get("offset", (0, 0, 0)))
+    if spec.get("unit"):
+        still = np.einsum("kl,il->ik", m[0, 0, :, :3], points) + m[0, 0, :, 3]
+        low, high = still.min(0), still.max(0)
+        m[..., 3] -= [(low[0] + high[0]) / 2, 0, (low[2] + high[2]) / 2]
+        m /= high[0] - low[0]
+    # A stouter or flatter body: the same poses in a room stretched about the origin.
+    stretch = np.asarray(spec.get("stretch", (1, 1, 1)), float)
+    points = points * stretch
+    m[..., :3] *= stretch[:, None] / stretch
+    m[..., 3] *= stretch
     vertex, index = corners(points, normals(points, faces), faces, uv, order, weight)
     head = struct.pack(
         "<4s6I2f", b"DMSC", 2 if thin else 1, len(vertex), len(index), len(rig.names), beats, STRIKE, spec["span"],
@@ -83,6 +93,7 @@ def main():
     colour, surface, slope = read("colour"), read("surface"), read("normal") * 2 - 1
     side = colour.shape[0]
     cover = np.asarray(Image.open(source / "ao.png").convert("L").resize((side, side), Image.BILINEAR)) / 255
+    cover = cover ** spec.get("shade", 1.0)
     colour = np.clip(spec["grade"](colour), 0, 1) if "grade" in spec else colour
     rough = np.clip(np.interp(surface[..., 1], [0, 1], spec.get("rough", (0.05, 1))), 0.05, 1)
     glow = spec["glow"](colour) if "glow" in spec else np.zeros_like(cover)

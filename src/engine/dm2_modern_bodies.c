@@ -53,8 +53,8 @@ static Body *load_body(int file)
             (body->sculpt.frame > 0 ? body->sculpt.frame : 64.0f);
         for (unsigned i = 0; i < body->sculpt.vertexCount; ++i)
             top = fmaxf(top, body->pose[i][1]);
-        /* Nobody stands through the ceiling. */
-        if (body->scale * top > 0.68f) body->scale = 0.68f / top;
+        /* Nobody stands through the ceiling. The Tree Gorgon grows outdoors. */
+        if (file != 118 && body->scale * top > 0.68f) body->scale = 0.68f / top;
     }
     return body->pose ? body : NULL;
 }
@@ -180,7 +180,9 @@ int dm2_modern_body_build(const DM2_ModernBody *body, DM2_ModernMeshVertex *out,
 
 const uint8_t *dm2_modern_body_skin(int file)
 {
-    const Body *body = load_body(file);
+    Body *body = load_body(file);
+    /* Dropped after an upload, and wanted again. */
+    if (body && !body->skin) body->skin = dm1_modern_creature_skin_load(file);
     return body ? body->skin : NULL;
 }
 

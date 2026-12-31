@@ -105,7 +105,7 @@ int dm1_modern_creature_sculpt_load(int type,DM1ModernCreatureSculpt *s){
  int ok=0;
  if(!s)return 0;
  memset(s,0,sizeof(*s));
- if(type<0||type>99||!dm1_modern_creature_skin_directory(type,directory,sizeof(directory)))return 0;
+ if(type<0||type>999||!dm1_modern_creature_skin_directory(type,directory,sizeof(directory)))return 0;
  snprintf(path,sizeof(path),"%s/%02d_body.mesh",directory,type);
  FILE *file=fopen(path,"rb");
  if(!file)return 0;

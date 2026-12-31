@@ -59,8 +59,16 @@ its square is, and depth only decides what hides what.
   (Vexirk), 38 (Mummy), 65 (Skeleton) and 74 (Hellhound). The table is
   `creature_twin`. They stand on their 5x5 cell, turn with the map heading and
   strike while their CCM command is a blow, a throw or a spell.
+- DM2's other creatures have bodies of their own in the same format, see
+  [Jointed creature bodies](../dm1/modern-creature-skins.md#dungeon-master-ii).
+  File 100 plus the GDAT type: 0, 9, 13, 14, 15, 18, 23, 28 (also 35), 29, 31,
+  34 (also 67 and 68 in other colors), 44, 56, 66 (also 72) and 82. The tusk
+  plant 56 keeps its flat heap (picture 0x23) until it comes out of the ground.
 - Items that DM1 has as well use those models, as wide as DM2's own picture.
-  The table is `s_items`. They lie on the floor, in the alcove ahead and on
+  Files 201 to 206 are the kite shield, the closed and the horned helmet, the
+  spiked club, the ring mail and the dragon staff. The shields share one model
+  with a tint, so their patterns are missing. In a pile the later item lies
+  nearer, as DM2 draws it last. The table is `s_items`. They lie on the floor, in the alcove ahead and on
   furniture.
 - Other creatures and items, missiles, other wall ornaments, sky and weather are
   the recorded pictures at the depth of their square.
@@ -111,7 +119,8 @@ Its output holds original graphics. Keep it out of Git.
 - Only the DOS English edition has been compared with Original.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
-- About twenty creatures and the items that DM1 lacks, such as the shields and
-  the quiver, are flat pictures. So is everything in flight.
+- The spiked balls, the orb and the machines among the creatures, and some items
+  such as the quiver, jewelry, gems and four carved staffs, are flat pictures. So
+  is everything in flight.
 - The machine in WALL_GFX 92 and the roots in 105 keep their picture.
 - The coping and the brackets on the battlements are missing.

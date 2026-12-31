@@ -94,6 +94,7 @@ typedef struct Dm2Vertex {
     uint8_t paint[4]; /* half its own color, then 0 for none or 255 for metal */
 } Dm2Vertex;
 
+enum { DM2_SKINS_KEPT = 10 };
 enum { DM2_STONE_SIDE = 1024, DM2_STONE_KINDS = 4, DM2_STONE_BANDS = 16,
        DM2_TEXTURES = 384, DM2_VERTEX_LIMIT = 500000 };
 
@@ -110,6 +111,7 @@ static struct {
     Dm2Gl gl;
     GLuint stone, stoneProgram, spriteProgram, meshProgram, vao, vbo, meshVbo;
     GLuint skins[DM2_BODY_FILES][2];
+    uint32_t skin_used[DM2_BODY_FILES], skin_clock;
     DM2_ModernMeshVertex *mesh;
     GLuint sampleFbo, sampleColor, sampleDepth, fbo, color;
     int width, height;
@@ -1364,13 +1366,32 @@ static void grid_rows(const DM2_ModernScene *scene, GLint grid[DM2_SCENE_ROWS])
     }
 }
 
+/* A skin takes 43 MB on the card. The one unused for longest makes room. */
+static void spare_skin(void)
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    int kept = 0, oldest = -1;
+    for (int i = 0; i < DM2_BODY_FILES; ++i) {
+        if (!s_dm2gl.skins[i][0]) continue;
+        ++kept;
+        if (oldest < 0 || s_dm2gl.skin_used[i] < s_dm2gl.skin_used[oldest]) oldest = i;
+    }
+    if (kept < DM2_SKINS_KEPT) return;
+    g->DeleteTextures(2, s_dm2gl.skins[oldest]);
+    memset(s_dm2gl.skins[oldest], 0, sizeof(s_dm2gl.skins[oldest]));
+}
+
 static int bind_skin(int file)
 {
     const Dm2Gl *g = &s_dm2gl.gl;
     GLuint *names = s_dm2gl.skins[file];
     const uint8_t *pages = names[0] ? NULL : dm2_modern_body_skin(file);
     if (!names[0] && !pages) return 0;
-    if (!names[0]) g->GenTextures(2, names);
+    if (!names[0]) {
+        spare_skin();
+        g->GenTextures(2, names);
+    }
+    s_dm2gl.skin_used[file] = ++s_dm2gl.skin_clock;
     for (int i = 0; i < 2; ++i) {
         g->ActiveTexture((GLenum)(GL_TEXTURE0 + i));
         g->BindTexture(GL_TEXTURE_2D, names[i]);

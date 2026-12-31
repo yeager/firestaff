@@ -552,6 +552,15 @@ static const CreatureTwin *creature_twin(int type)
         { 67, 167, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
         { 68, 168, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
         { 44, 144, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horse-headed fighter */
+        { 13, 113, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* beaked plant */
+        { 23, 123, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horned warrior */
+        { 28, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} }, /* bats */
+        { 35, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
+        { 29, 129, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* archer larva */
+        { 31, 131, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* mage with tridents */
+        { 66, 166, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* axe warriors */
+        { 72, 166, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
+        { 82, 182, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* lion man */
         { 56, 156, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* tusk plant */
         { 12, 9, 0, 1.0f, 0.0f, {1.5f, 1.5f, 1.5f} },    /* stone giant, Golem */
         { 16, 8, 0, 0.92f, 0.0f, {0.45f, 1.0f, 0.50f} }, /* green spectre, Ghost */
@@ -601,9 +610,14 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
         p->command == 0x0f || p->command == 0x27 || p->command == 0x28;
     if (!twin || !s_known ||
         square_solidity(scene, p) || scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
+    /* The tusk plant waits as a heap (picture 0x23) and then comes out of the
+     * ground (0x24 to 0x26). Its pieces (0x33 on) have no model. */
+    if (p->type == 56 && (p->field == 0x23 || (p->field >= 0x33 && p->field < 0x60))) return 0;
     creature_place(p, &body.x, &body.z);
     body.model = twin->file;
     body.y = twin->lift - DM2_SCENE_GROUND;
+    if (p->type == 56 && p->field >= 0x24 && p->field <= 0x26)
+        body.y -= 0.68f * (1.0f - fminf(1.0f, (float)p->source_h / 94.0f));
     body.turn = 1.5707963f * (float)p->heading;
     body.size = twin->size;
     memcpy(body.tint, twin->tint, sizeof(body.tint));
@@ -622,7 +636,9 @@ static int add_creature(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 
 /* DM2 items that DM1 has a model of: GDAT category and types, then DM1's
  * thing type, subtype and floor graphic. A flask's tint is its drink. The
- * width is given where DM2's picture has a wide shadow beside the item. */
+ * width is given where DM2's picture has a wide shadow beside the item.
+ * Item 0 is a model of DM2's own: the graphic is its file, and subtype 1
+ * marks a long one that is turned round where DM2 mirrors the picture. */
 typedef struct ItemTwin {
     uint8_t category, first, last, item, subtype;
     int8_t mirror;
@@ -647,6 +663,8 @@ static const ItemTwin s_items[] = {
     { 16, 20, 21, 5, 20, -1, 520, PLAIN, 0 }, /* maces */
     { 16, 22, 22, 5, 22, -1, 532, PLAIN, 0 }, /* morning star */
     { 16, 23, 23, 5, 23, -1, 542, PLAIN, 0 }, /* club */
+    { 16, 24, 24, 0, 1, 1, 204, PLAIN, 0 },  /* spiked club */
+    { 16, 38, 38, 0, 1, 1, 206, PLAIN, 0 },  /* dragon staff */
     { 16, 25, 25, 5, 25, 1, 513, PLAIN, 0 },  /* bow */
     { 16, 26, 26, 5, 26, 1, 544, PLAIN, 0 },  /* crossbows */
     { 16, 44, 44, 5, 26, 1, 544, PLAIN, 0 },
@@ -668,6 +686,19 @@ static const ItemTwin s_items[] = {
     { 17, 10, 10, 6, 5, 1, 523, PLAIN, 0 },
     { 17, 13, 14, 6, 5, 1, 523, {0.75f, 0.04f, 0.04f}, 0 }, /* red cloth */
     { 17, 16, 17, 6, 0, 1, 522, PLAIN, 0 },   /* brown cloth */
+    { 17, 21, 21, 0, 1, 1, 205, PLAIN, 0 },  /* ring mail */
+    { 17, 34, 35, 0, 1, 1, 205, {1.3f, 1.3f, 1.35f}, 0 },
+    { 17, 24, 24, 0, 0, 1, 202, {1.2f, 1.1f, 0.85f}, 20 }, /* closed helmets */
+    { 17, 26, 27, 0, 0, 1, 202, PLAIN, 18 },
+    { 17, 36, 36, 0, 0, 1, 202, PLAIN, 20 },
+    { 17, 25, 25, 0, 0, 1, 203, PLAIN, 27 },  /* horned helmet */
+    { 17, 28, 28, 0, 1, 1, 201, {1.3f, 0.06f, 0.04f}, 70 },  /* kite shields */
+    { 17, 29, 29, 0, 1, 1, 201, {0.10f, 0.50f, 1.50f}, 70 },
+    { 17, 30, 30, 0, 1, 1, 201, {0.75f, 0.42f, 0.20f}, 70 },
+    { 17, 31, 31, 0, 1, 1, 201, PLAIN, 68 },
+    { 17, 42, 42, 0, 1, 1, 201, PLAIN, 68 },
+    { 17, 47, 47, 0, 1, 1, 201, {1.2f, 1.2f, 1.2f}, 68 },
+    { 17, 52, 52, 0, 1, 1, 201, {1.25f, 0.55f, 0.14f}, 70 },
     { 17, 38, 38, 6, 38, 1, 551, PLAIN, 0 },  /* plate armor */
     { 17, 39, 39, 6, 39, 1, 519, PLAIN, 0 },
     { 17, 49, 49, 6, 39, 1, 519, PLAIN, 0 },
@@ -735,6 +766,12 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
     wide = twin->width ? twin->width : p->source_w;
     body.width = (float)((p->flip & 1 ? -twin->mirror : twin->mirror) * wide);
     memcpy(body.tint, twin->tint, sizeof(body.tint));
+    if (!twin->item) {
+        body.kind = 0;
+        body.model = twin->graphic;
+        body.size = (float)wide;
+        body.turn = twin->subtype && (p->flip & 1) ? 0.0f : 3.1415927f;
+    }
     body.z = place->z;
     body.y = -DM2_SCENE_GROUND;
     if (square_solidity(scene, p)) {
@@ -761,6 +798,18 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
     if (body.z < -0.95f) return 0;
     body.x = middle * (body.z + DM2_SCENE_EYE) / DM2_SCENE_FOCAL + (float)aside;
     if (!s_known(&body)) return 0;
+    /* DM2 draws the top of a pile last. */
+    if (!laid) {
+        int under = 0;
+        for (int i = 0; i < scene->body_count; ++i) {
+            const DM2_ModernBody *b = &scene->bodies[i];
+            if ((b->kind || b->model > 200) && fabsf(b->x - body.x) < 0.2f &&
+                fabsf(b->z - body.z) < 0.25f) ++under;
+        }
+        if (under > 4) under = 4;
+        body.y += 0.015f * (float)under;
+        body.z -= 0.04f * (float)under;
+    }
     scene->bodies[scene->body_count++] = body;
     if (!laid) add_blob(scene, body.x, body.z,
                         0.42f * (float)wide / 125.4f + 0.02f, 0.6f);

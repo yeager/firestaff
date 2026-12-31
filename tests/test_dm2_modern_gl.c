@@ -222,6 +222,27 @@ int main(int argc, char **argv)
         scene.body_count = 0;
         check(dm2_modern_gl_render(&scene, image, W * 4) &&
               !memcmp(image, other, sizeof(image)), "a wall hides a creature");
+        {
+            /* DM2's own creatures and items. */
+            static const uint8_t own[] = { 100, 109, 113, 114, 115, 118, 123, 128, 129,
+                131, 134, 144, 156, 166, 167, 168, 182, 201, 202, 203, 204, 205, 206 };
+            int drawn = 0;
+            /* More of them than there is room for on the graphics card. */
+            for (size_t i = 0; i <= sizeof(own); ++i) {
+                creature.model = own[i % sizeof(own)];
+                creature.size = creature.model > 200 ? 70.0f : 1.0f;
+                if (!dm2_modern_body_known(&creature)) {
+                    fprintf(stderr, "no model %d\n", creature.model);
+                    continue;
+                }
+                scene.body_count = 1;
+                scene.bodies[0] = creature;
+                drawn += dm2_modern_gl_render(&scene, other, W * 4) &&
+                    memcmp(image, other, sizeof(image)) != 0;
+            }
+            scene.body_count = 0;
+            check(drawn == (int)sizeof(own) + 1, "DM2's own bodies are drawn");
+        }
     }
     /* The sides of a wide window continue the view without a step. */
     {
