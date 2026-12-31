@@ -1,3 +1,27 @@
+## CSB on Atari ST and Amiga, compared level by level
+
+The 429 campaign places used for FM Towns were drawn in Original and Modern
+with the Atari ST 2.1 and Amiga 3.1 graphics too, and compared by eye. Faults
+found and fixed:
+
+- Amiga, Original: the farthest side walls covered nearer ones, and creatures
+  two and three squares away were missing or faced the wrong way. Amiga shares
+  DUNVIEW.C (F0115, F0128, F0676 to F0679) with FM Towns, so it now takes the
+  same path.
+- Atari ST: F0115 counts a cell before it tests it. Creatures that fill half a
+  square were skipped beside the party.
+- Atari ST: wall texts with the escape symbols, such as "TRUST ME... ENTER THE
+  PIT", were left out.
+- Atari ST, Modern: the barred window sat too high in cell doors. The ornament
+  picture fills the whole door there, so the opening now follows its drawing.
+- All editions, Modern: the frame of a door three squares ahead and one to the
+  side covered the door. F0116 and F0117 paint the panel over the inner part of
+  the jambs, so only the face of the jamb is drawn now.
+
+Differences that remain come from the editions themselves: the Atari ST source
+has no outermost squares two and three squares ahead, and wall ornaments chosen
+at random differ.
+
 ## Real-ESRGAN in V2.1
 
 CSB's V2.1 game pages can use the scaling filter REAL-ESRGAN like DM1's

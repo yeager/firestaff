@@ -106,7 +106,13 @@ static int check_cell_order_unit(void)
     static const uint8_t c01[] = { 0u, 1u };
     static const uint8_t c01_last[] = { 0u, 1u };
     static const uint8_t c32[] = { 3u, 2u };
-    static const uint8_t c32_last[] = { 0u, 1u };
+    /* F0115 has counted the cell when it compares CellCounter with 1, so
+     * the exception holds for the first cell, not for the second. */
+    static const uint8_t c32_last[] = { 1u, 0u };
+    /* The squares beside the party have one cell in each row. A pair of
+     * half-square creatures that faces the party belongs to the front row. */
+    static const uint8_t left[] = { 1u, 2u }, right[] = { 0u, 3u };
+    static const uint8_t side_last[] = { 1u, 0u };
     static const uint8_t all_cells[] = { 0u, 1u, 3u, 2u };
     static const uint8_t all_cells_last[] = { 0u, 1u, 0u, 0u };
     CSB_V1_AtariF0115CellOrder order;
@@ -114,6 +120,8 @@ static int check_cell_order_unit(void)
 
     if (!check_cell_order(0x0218u, 2, 1, c01, c01_last) ||
         !check_cell_order(0x0349u, 2, 2, c32, c32_last) ||
+        !check_cell_order(0x0032u, 2, 0, left, side_last) ||
+        !check_cell_order(0x0041u, 2, 0, right, side_last) ||
         !check_cell_order(0x3421u, 4, 0, all_cells, all_cells_last)) {
         fprintf(stderr, "ReDMCSB MEDIA020 F0115 cell order mismatch\n");
         return 1;

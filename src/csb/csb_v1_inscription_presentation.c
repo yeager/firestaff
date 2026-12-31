@@ -101,7 +101,9 @@ static int csb_v1_inscription_decode_selected(
             text[0] = 0;
         return size > 1u;
     }
-    if (runtime->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+    if (runtime->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        runtime->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        runtime->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
         runtime->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
         runtime->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
         runtime->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
@@ -109,7 +111,7 @@ static int csb_v1_inscription_decode_selected(
         size_t size, used = 0u;
         if (!csb_v1_m648_decode_glyphs(runtime, thing, glyphs, sizeof(glyphs), &size))
             return 0;
-        /* DUNGEON.C F0168/G0257 and DUNVIEW.C F0107 (MEDIA720):
+        /* DUNGEON.C F0168/G0257 and DUNVIEW.C F0107 (MEDIA009, MEDIA720):
          * escaped symbols are native M648 indices. Keep a host key for
          * optional translation while retaining the separate glyph stream. */
         for (size_t i = 0u; i + 1u < size; ++i) {

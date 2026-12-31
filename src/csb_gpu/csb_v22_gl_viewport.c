@@ -6190,12 +6190,26 @@ static int append_wide_door_ornaments(
         if (x1-x0<0.002f || y1-y0<0.002f) continue;
         if (count>=CSB_V22_GL_MAX_WALL_DECALS) break;
         /* The openings of the barred windows: columns 3 to 26 and rows 3 to 15
-         * of G441, rows 4 to 15 of the arched G445. */
+         * of G441, rows 4 to 15 of the arched G445. The Atari ST has these
+         * pictures inside one of the whole door, so look for their corner. */
         const int window=r->graphic_index==441 || r->graphic_index==445;
+        int left=0,top=0;
+        if (window) {
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,
+                    (uint16_t)r->graphic_index,indices,sizeof(indices),&receipt) ||
+                receipt.width!=r->width || receipt.height!=r->height) return -1;
+            left=r->width; top=-1;
+            for (int j=0;j<r->width*r->height;++j) if (indices[j]!=9) {
+                if (top<0) top=j/r->width;
+                if (j%r->width<left) left=j%r->width;
+            }
+            if (top<0) left=top=0;
+        }
         if (window && state->door_window_count<CSB_V22_GL_MAX_DOOR_WINDOWS) {
             float *box=state->door_windows[state->door_window_count++];
-            const float px[2]={(float)r->x+3.0f,(float)r->x+27.0f};
-            const float py[2]={(float)r->y+16.0f,(float)r->y+(r->graphic_index==445 ? 4.0f : 3.0f)};
+            const float px[2]={(float)(r->x+left)+3.0f,(float)(r->x+left)+27.0f};
+            const float py[2]={(float)(r->y+top)+16.0f,
+                (float)(r->y+top)+(r->graphic_index==445 ? 4.0f : 3.0f)};
             float at[2][3];
             for (int k=0;k<2;++k) {
                 const float a=(px[k]/96.0f-u0)/(u1-u0), b=(1.0f-py[k]/88.0f-v0)/(v1-v0);
@@ -6349,15 +6363,22 @@ static int append_wide_front_frame_part(
     clip->count=4; clip->normal[2]=1;
     const float z=wide_frame_z(away,shift);
     const float w=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*wide_frame_z(depth,shift);
+    /* F0116/F0117 paint the panel over the inner part of these jambs. Here
+     * the frame stands ahead of the panel, so keep only the face, which is
+     * as wide as that of the door three squares ahead. */
+    const int face=zone>=718 && zone<=721 && width>10 ? 10 : width;
+    const int edge[2]={mirror ? width-face : 0, mirror ? width : face};
     for (int v=0;v<4;++v) {
         int right=v==1 || v==2, bottom=v>=2;
-        float nx=2.0f*(float)(sx+(right?width:0))/224.0f-1.0f;
+        float nx=2.0f*(float)(sx+edge[right])/224.0f-1.0f;
         float ny=1.0f-2.0f*(float)(sy+(bottom?height:0))/136.0f;
         world->position[v][0]=wide_frame_x(nx*w/(160.0f/224.0f),shift);
         world->position[v][1]=CSB_V22_PROJECTION_EYE_Y+
             (ny-CSB_V22_PROJECTION_HORIZON)*w/(111.0f/136.0f);
         world->position[v][2]=z;
-        world->uv[v][0]=shift ? wide_frame_u(sx,width,w,right) : (float)right; world->uv[v][1]=(float)bottom;
+        world->uv[v][0]=shift ? wide_frame_u(sx,width,w,right) :
+            (float)edge[right]/(float)width;
+        world->uv[v][1]=(float)bottom;
         world->q[v]=CSB_V22_PROJECTION_A-CSB_V22_PROJECTION_B*z;
         memcpy(clip->vertex[v].position,world->position[v],sizeof(world->position[v]));
         memcpy(clip->vertex[v].uv,world->uv[v],sizeof(world->uv[v]));

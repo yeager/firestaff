@@ -80466,6 +80466,13 @@ static unsigned int m11_host_creature_sprite_for_view(
     return graphic;
 }
 
+/* ReDMCSB DUNVIEW.C F0115:5319-5394 is the same source for the Amiga and
+ * FM Towns editions of CSB (MEDIA720). */
+static int m11_csb_is_media720_profile(const CSB_V1_BootProfile *profile)
+{
+    return m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile);
+}
+
 static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
                                                 unsigned char* framebuffer,
                                                 int fbW,
@@ -80517,7 +80524,7 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
 
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbBootProfile && creatureDir >= 0 && csbAspectFrame >= 0 &&
-        m11_csb_is_fmtowns_profile(
+        m11_csb_is_media720_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile) &&
         creatureType < DM1_CREATURE_TYPE_COUNT) {
         const DM1_CreatureAspect *aspect = &dm1_creature_aspects()[creatureType];
@@ -80534,7 +80541,7 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
             (aspect->graphicInfo & 0x100)) useMirror = 1;
     } else if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                state->csbBootProfile && creatureDir >= 0 &&
-               m11_csb_is_fmtowns_profile(
+               m11_csb_is_media720_profile(
                    (const CSB_V1_BootProfile *)state->csbBootProfile) &&
                dm1_creature_has_side_bitmap(creatureType) &&
                ((partyDirection - creatureDir) & 1)) {

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- In Chaos Strikes Back on Amiga, monsters two and three squares away show again, and far walls no longer cover nearer ones.
+- In Chaos Strikes Back on Atari ST, monsters beside the party and some wall texts that were missing show. The barred window of a cell door is in the right place in Modern.
+- In CSB Modern, a door far away to the side is no longer hidden by its own frame.
 - Corners of walls in DM1 Modern are straight, also beside stairs. Masks and heads on the walls are carved from the same stone, wooden and golden plates have natural colors, and black locks and doors are black.
 - Locks and levers two and three squares away are easier to see in CSB Modern.
 - Door fittings in CSB Modern look like real gold, iron and wood. You can see monsters through the barred window of a closed door, and masks, locks and plates on the walls have depth.

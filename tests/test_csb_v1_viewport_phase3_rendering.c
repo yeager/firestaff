@@ -11927,7 +11927,8 @@ static int f31_wall_order_index(const F31WallOrder *order, int square)
     return -1;
 }
 
-static void test_f31_extra_wall_order(void)
+/* The Amiga and FM Towns editions of CSB share the MEDIA720 F0128. */
+static void test_f31_extra_wall_order(int amiga)
 {
     static uint8_t grid[16 * 16];
     static uint8_t pixels[224 * 136];
@@ -11939,7 +11940,8 @@ static void test_f31_extra_wall_order(void)
     state.dungeon_width = state.dungeon_height = 16;
     state.source_graphics_required = true;
     state.csb_native_wall_front_ornaments = true;
-    state.fmtowns_background_parity = true;
+    state.fmtowns_background_parity = !amiga;
+    state.native_floor_ceiling_parity = amiga;
     state.pre_square_draw_callback = record_f31_wall_order;
     state.pre_square_draw_user_data = &order;
     dm1_viewport_3d_draw_frame(&state, 0, 8, 8);
@@ -11949,13 +11951,13 @@ static void test_f31_extra_wall_order(void)
     int l2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2L2);
     int r2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2R2);
     int c2 = f31_wall_order_index(&order, DM1_VIEW_SQUARE_D2C);
-    check_true("F31 outer walls precede their depth centers",
+    check_true("MEDIA720 outer walls precede their depth centers",
                l3 >= 0 && l3 < r3 && r3 < c3 &&
                c3 < l2 && l2 < r2 && r2 < c2);
     int occurrences = 0;
     for (int i = 0; i < order.count; ++i)
         if (order.order[i] == DM1_VIEW_SQUARE_D3R2) ++occurrences;
-    check_int("F31 outer wall dispatched once", occurrences, 1);
+    check_int("MEDIA720 outer wall dispatched once", occurrences, 1);
     occurrences = 0;
     for (int i = 0; i < order.count; ++i)
         if (order.order[i] == DM1_VIEW_SQUARE_D3L2) ++occurrences;
@@ -11995,7 +11997,8 @@ static void test_f31_extra_wall_order(void)
 
 int main(void)
 {
-    test_f31_extra_wall_order();
+    test_f31_extra_wall_order(0);
+    test_f31_extra_wall_order(1);
     test_f31_d1_wall_material();
     test_f31_scaled_bitmap_sampling();
     test_f31_inscription_wall_patch();

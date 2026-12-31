@@ -1483,6 +1483,7 @@ int main(void)
     }
     {
         static const CSB_V1_VariantId variants[] = {
+            CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
             CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
             CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI
         };
@@ -1507,12 +1508,12 @@ int main(void)
                   glyphs[0] == 19u && glyphs[1] == 7u && glyphs[2] == 4u &&
                   glyphs[3] == 26u && glyphs[4] == 28u &&
                   glyphs[5] == 0x80u && glyphs[6] == 0u && glyphs[7] == 0x81u,
-                  "Amiga F0168 retains escaped words and native glyphs");
+                  "F0168 retains escaped words and native glyphs");
             check(csb_v1_visible_front_inscription_receipt(&runtime, &front) &&
                   strcmp(front.source_text, "THE ?\nA") == 0 &&
                   csb_v1_wall_aspect_inscription_receipt(&runtime, 0, 1, 14, &face) &&
                   face.line_count == 2,
-                  "Amiga escaped glyphs retain front and wall selection");
+                  "Escaped glyphs retain front and wall selection");
         }
     }
     {

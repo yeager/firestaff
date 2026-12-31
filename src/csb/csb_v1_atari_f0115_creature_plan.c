@@ -289,11 +289,12 @@ int csb_v1_atari_f0115_decode_cell_order(
         }
         out_order->view_cell[slot] = (uint8_t)view_cell;
         out_order->remaining_after[slot] = after;
-        /* DUNVIEW.C:5202-5204. Source calls the current back-row item the
-         * last one if the next ordinal starts the front row (3 or 4), or no
-         * ordinal remains; the first two-cell call has its own special case. */
+        /* DUNVIEW.C:5202-5204. A cell is the last of the back row if the next
+         * ordinal starts the front row (3 or 4), or no ordinal remains.
+         * F0115 counts the cell first, so its CellCounter == 1 is the first
+         * cell of the order: 3 or 4 can only come first in a front row. */
         out_order->drawing_last_back_row_cell[slot] =
-            (uint8_t)(((view_cell <= 1 || cell_counter == 1u) &&
+            (uint8_t)(((view_cell <= 1 || cell_counter == 0u) &&
                        (after == 0u || (after & 0x000fu) >= 3u)) ? 1u : 0u);
         ++out_order->count;
         ++cell_counter;

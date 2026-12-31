@@ -2295,8 +2295,15 @@ const uint8_t *dm1_v1_viewport_get_door_button_palette_remap_pc34(
  * Our implementation provides the structural framework; actual square
  * aspect queries depend on the dungeon data module.
  * ──────────────────────────────────────────────────────────────────────── */
-/* F31 F0128 interleaves the extra lateral squares with each depth.
- * The ordinary wall pass otherwise precedes the extra-square pass. */
+/* MEDIA720 F0128, in the Amiga and FM Towns editions of CSB, interleaves the
+ * extra lateral squares with each depth. */
+static int csb_interleaves_outer_walls(const DM1_Viewport3DState *state)
+{
+    return (state->fmtowns_background_parity || state->native_floor_ceiling_parity) &&
+        state->csb_native_wall_front_ornaments;
+}
+
+/* The ordinary wall pass otherwise precedes the extra-square pass. */
 static void draw_f31_extra_wall_pair(DM1_Viewport3DState *state,
                                      int direction, int map_x, int map_y,
                                      int depth)
@@ -2305,8 +2312,7 @@ static void draw_f31_extra_wall_pair(DM1_Viewport3DState *state,
         depth == 3 ? DM1_VIEW_SQUARE_D3L2 : DM1_VIEW_SQUARE_D2L2,
         depth == 3 ? DM1_VIEW_SQUARE_D3R2 : DM1_VIEW_SQUARE_D2R2
     };
-    if (!state->fmtowns_background_parity || !state->csb_native_wall_front_ornaments)
-        return;
+    if (!csb_interleaves_outer_walls(state)) return;
     for (int side = 0; side < 2; ++side) {
         int16_t x = 0, y = 0;
         int cell, element, lateral = side ? 2 : -2;
@@ -2952,13 +2958,12 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
     for (size_t i = 0; i < dm1_viewport_3d_draw_order_count(); ++i) {
         const DM1_ViewportDrawStep *step = &s_draw_order[i];
 
-        /* F31 D3 outer squares were dispatched before the D3 side walls. */
-        if (state->fmtowns_background_parity &&
-            state->csb_native_wall_front_ornaments &&
+        /* The D3 outer squares were dispatched before the D3 side walls. */
+        if (csb_interleaves_outer_walls(state) &&
             (step->square == DM1_VIEW_SQUARE_D3L2 ||
              step->square == DM1_VIEW_SQUARE_D3R2)) continue;
 
-        if (state->fmtowns_background_parity && state->csb_native_wall_front_ornaments &&
+        if (csb_interleaves_outer_walls(state) &&
             (step->square == DM1_VIEW_SQUARE_D3L2 || step->square == DM1_VIEW_SQUARE_D3R2 ||
              step->square == DM1_VIEW_SQUARE_D2L2 || step->square == DM1_VIEW_SQUARE_D2R2)) {
             int16_t x = 0, y = 0;
