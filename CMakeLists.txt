@@ -29,6 +29,9 @@ function(firestaff_configure_libxmp)
         URL "${_xmp_url}"
         URL_HASH SHA256=e199da3f7552f5ac688a091b8d28ea3c9ffd2beb845d15aac17d4d264f851d71)
     FetchContent_MakeAvailable(firestaff_libxmp)
+    # CMake skips the subproject's install script, but the parent script still
+    # includes it. An empty one keeps "cmake --install" working.
+    file(WRITE "${firestaff_libxmp_BINARY_DIR}/cmake_install.cmake" "")
 endfunction()
 firestaff_configure_libxmp()
 
