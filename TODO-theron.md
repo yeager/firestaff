@@ -1,23 +1,27 @@
 # Theron current priorities
 
-- Resolve the source-qualified JP and US native scene continuations and verify a causal movement against the original media. The paired US reference proves movement in the original; native gameplay has yet to reach that boundary.
+Firestaff plays Theron's Quest (US edition) on its Dungeon Master engine: the
+seven original dungeon blocks and their graphics are converted in memory, and
+the original scene scripts run the intro, title, files, map, story, result,
+game over and ending pages. See `src/theron/theron_dm1_campaign.c`,
+`src/theron/theron_dm1_shell.c` and `src/engine/m11_theron_campaign.inc`.
 
-- Continue the strict native cold replay from the latest verified JP and US
-  boundaries. Record the program counter, frame and position changes in each
-  verification cycle.
-- Verify native dungeon scanout and keyboard and mouse movement through the
-  complete startup path using original media.
-- Verify game-driven stage-completion saves and cold reload using original
-  media.
-- Resolve any remaining timing and device ownership differences before
-  declaring gameplay parity.
-
-The latest strict original-media replay reaches JP $C2A9 at frame 3385
-and US $DC3E at frame 3149. Both report zero position changes.
-Continue the source-qualified regional scene and command continuations.
-Modern supports UHD and 32:9 presentation scaling. Selector, geometry and
-SDL inventory pointer tests cover the corresponding settings and mapping.
-Physical display and complete interactive input verification remain open.
+1. Play dungeons 2 to 7 and the ending from start to finish with real input.
+   So far only the first dungeon, Ak-Tu-Ba, has been played through
+   (`test_theron_dm1_playthrough`). The other dungeons start and can be walked
+   in. The ending has only been triggered in a test.
+2. Bring the Japanese edition to the same route. It still uses the older
+   native machine, which does not reach play. Its converter offsets are known;
+   its scene scripts, names and font are not connected yet.
+3. Give the converted dungeons the Modern presentation. They are always shown
+   in the original one now.
+4. Compare the look and the timing with the original program: champion boxes,
+   distant wall text, doors at the far distance, message beeps and the theme
+   that restarts with sound 11.
+5. The instruction-by-instruction machine is kept behind
+   `FIRESTAFF_THERON_MACHINE=1` and for the Japanese edition. Its latest strict
+   replay reaches JP $C2A9 at frame 3385 and US $DC3E at frame 3149 with zero
+   position changes.
 
 The dated entries below preserve earlier investigation history.
 

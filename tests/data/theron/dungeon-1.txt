@@ -1,0 +1,213 @@
+# Ak-Tu-Ba: from a new game to the Shield Defiant in its alcove.
+skip
+go 3 5 2
+touch
+click 130 120
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+click 290 7
+click 290 22
+go 2 3 1
+wait 20
+go 7 0
+grab
+go 5 0
+grab
+go 5 2
+grab
+go 3 7
+grab
+face 2
+touch
+wait 3
+alc
+take 5 9
+put 1 1
+go 4 3 0
+touch
+wait 5
+go 1 0 2
+touch
+wait 5
+go 1 4 1
+alc
+face 2
+take 10 17
+touch
+wait 6
+go 1 8
+grab
+go 1 7
+take 10 25
+drop
+wait 5
+go 0 10
+grab
+go 2 10
+go 1 10
+go 2 10
+go 3 10
+go 4 10
+wait 6
+go 7 8 3
+take 10 9
+touch
+wait 6
+go 9 8
+grab
+need 10 17
+go 10 7 0
+take 10 17
+touch
+wait 6
+go 11 0
+grab
+go 12 0
+wait 6
+go 13 0
+go 14 2
+go 5 7
+grab
+take 6 30
+put 0 0
+go 6 7
+go 12 2 2
+take 10 17
+touch
+wait 6
+go 14 5 2
+touch
+wait 6
+go 13 8
+go 13 9 3
+touch
+wait 6
+go 9 10
+go 7 8 0
+take 5 32
+throw 0
+wait 3
+take 5 32
+throw 1
+wait 3
+take 5 32
+throw 0
+wait 3
+take 5 8
+throw 0
+wait 3
+take 5 8
+throw 0
+wait 3
+take 5 8
+throw 0
+wait 3
+go 7 6
+grab
+face 1
+take 5 8
+throw 0
+wait 8
+go 9 6
+grab
+go 9 7 3
+touch
+stow
+wait 5
+go 9 8 1
+take 10 8
+touch
+wait 6
+go 9 6
+sleep 500
+go 10 7
+chase 600
+go 11 5 3
+touch
+face 0
+touch
+go 12 5 0
+fwd 1
+fwd 1
+fwd 1
+go 11 0
+go 8 0
+go 5 6
+go 1 7 1
+touch
+go 5 7 3
+touch
+wait 6
+go 2 8 2
+touch
+wait 12
+go 3 11
+go 1 13
+chase 600
+sleep 1500
+go 2 13 2
+touch
+wait 9
+go 4 13 2
+touch
+wait 9
+go 12 13 2
+touch
+wait 9
+go 6 13 2
+touch
+wait 9
+go 10 13 2
+touch
+wait 9
+go 14 13 2
+touch
+wait 9
+go 8 13 2
+touch
+wait 9
+go 14 13
+grab
+chest 0
+drop
+go 1 10
+go 2 6 1
+take 10 23
+touch
+wait 6
+go 5 5 1
+touch
+stow
+wait 6
+go 1 4 0
+chase 900
+need 10 17
+go 2 6 2
+take 10 17
+touch
+wait 6
+sleep 1200
+go 1 10
+go 1 13
+go 3 6
+go 8 0
+go 11 0
+go 12 2
+go 12 5
+go 9 9
+go 9 10
+go 12 2
+go 12 0
+go 10 7
+go 7 8
+go 6 2 0
+take 6 47
+touch
+wait 10
+sceneidle 900
+press 9 1000
+saved 1

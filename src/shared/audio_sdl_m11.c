@@ -3642,6 +3642,18 @@ int M11_Audio_ResumeCdda(M11_AudioState* state)
 #endif
 }
 
+int M11_Audio_CddaSounding(const M11_AudioState* state)
+{
+#if M11_HAVE_SDL_AUDIO
+    if (!state || !state->cddaStream || !state->cddaPlaying) return 0;
+    if (state->cddaLoopPcm) return 1;
+    return SDL_GetAudioStreamQueued((SDL_AudioStream*)state->cddaStream) > 0;
+#else
+    (void)state;
+    return 0;
+#endif
+}
+
 int M11_Audio_StopCdda(M11_AudioState* state)
 {
 #if M11_HAVE_SDL_AUDIO

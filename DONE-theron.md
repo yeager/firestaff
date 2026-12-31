@@ -1,5 +1,22 @@
 ## 2026-12-30 — Native input and scene ownership
 
+## 2026-12-31 — Theron's Quest runs on the Dungeon Master engine
+
+- Each US dungeon block is rebuilt in memory as a PC 3.4 dungeon and graphics
+  file and started through the DM1 route. Nothing is extracted to disk and no
+  emulator or BIOS is involved.
+- Wall and floor sensors that name an object now use the DM1 object number, so
+  keys fit their locks and alcoves react to their object (ReDMCSB MOVESENS.C
+  F0275:1466-1499, F0276:1755-1775).
+- The original scene scripts drive the pages around the dungeons. CD tracks
+  and the dungeon's own sound effects play.
+- Three files are kept in a backup RAM image in the original record layout.
+  A record written after the first dungeon matches the layout of one written
+  by the original game.
+- Played with real input from a new game to the returned Shield Defiant, saved,
+  loaded again and continued on the map with the next dungeon. Party death and
+  the ending were only triggered in a test.
+
 Host-side regression tests cover keyboard and mouse chords over the HUD, stale-frame cancellation, and separate physical pad reads. Source-qualified tests cover the US initializer ownership and actor branch, and the JP recurring coordinate frame. Full native gameplay remains unverified.
 
 ## 2026-12-30 — Modern resolution verification

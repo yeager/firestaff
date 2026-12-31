@@ -272,6 +272,8 @@ static M12_MenuInput m11_touch_layout_input_at(float normalizedX,
 
 uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
                                          int speedMultiplier) {
+    if (M11_GameView_GetTheronCampaignFrame(gameView, NULL, NULL, NULL))
+        return M11_THERON_CAMPAIGN_SHELL_INTERVAL_MS;
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN) {
         /* Rounded interval for callers without a frame clock. The main loop
          * carries the fractional milliseconds across Nexus frames. */
@@ -5604,6 +5606,18 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         M11_Render_ClearDm2V2LiveWallCache();
     }
 #endif
+    {
+        /* Theron's Quest scenes are the console's own 256x224 pages. */
+        const unsigned char* scene = NULL;
+        int sceneWidth = 0, sceneHeight = 0;
+        if (M11_GameView_GetTheronCampaignFrame(gameView, &scene, &sceneWidth,
+                                                &sceneHeight)) {
+            M11_Render_SetV2PresentationActive(0);
+            M11_Render_SetModernPresentationActive(0);
+            return M11_Render_PresentRGBA(scene, sceneWidth, sceneHeight) ==
+                   M11_RENDER_OK;
+        }
+    }
     /* C06 F31J is a Towns-native 640x400 page, not an M11 320x200 source
      * frame. Present it directly and exclude it from PC3.4 startup receipts. */
     if (M11_GameView_GetCsbFmtownsUtilityJapaneseFrame(

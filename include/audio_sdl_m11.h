@@ -457,6 +457,8 @@ int M11_Audio_SetHostPaused(M11_AudioState* state, int paused);
 int M11_Audio_PauseCdda(M11_AudioState* state);
 int M11_Audio_ResumeCdda(M11_AudioState* state);
 int M11_Audio_StopCdda(M11_AudioState* state);
+/* 1 until a started track has been handed to the device to its end. */
+int M11_Audio_CddaSounding(const M11_AudioState* state);
 
 /* Nexus SAL SFX: mix any active Nexus voices into the SDL3 audio stream.
  * Call once per frame from the Nexus game loop.

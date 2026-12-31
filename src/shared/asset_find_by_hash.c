@@ -146,13 +146,78 @@ static void asset_memory_md5_hex(const uint8_t *bytes, size_t byte_count,
     md5_final(&ctx, outHex);
 }
 
+/* Files that the program itself built in memory from verified original media.
+ * They have a "::" locator like an archive member, so every reader that takes
+ * a path can use them.  `rulesMd5` names the original edition whose rules and
+ * format they follow; it replaces the hash of the built bytes. */
+#define ASSET_BUILT_FILE_MAX 4
+typedef struct {
+    char path[160];
+    uint8_t *bytes;
+    size_t size;
+    char contentMd5[33];
+    char rulesMd5[33];
+} AssetBuiltFile;
+static AssetBuiltFile s_built_files[ASSET_BUILT_FILE_MAX];
+
+int asset_publish_built_file(const char *path, const uint8_t *bytes,
+                             size_t size, const char *rulesMd5) {
+    AssetBuiltFile *slot = NULL;
+    uint8_t *copy;
+    int i;
+    if (!path || !strstr(path, "::") || !bytes || !size || !rulesMd5 ||
+        strlen(path) >= sizeof(s_built_files[0].path) ||
+        strlen(rulesMd5) != 32U) return 0;
+    for (i = 0; i < ASSET_BUILT_FILE_MAX; ++i) {
+        if (s_built_files[i].bytes && strcmp(s_built_files[i].path, path) == 0) {
+            slot = &s_built_files[i];
+            break;
+        }
+        if (!slot && !s_built_files[i].bytes) slot = &s_built_files[i];
+    }
+    if (!slot) return 0;
+    copy = (uint8_t *)malloc(size);
+    if (!copy) return 0;
+    memcpy(copy, bytes, size);
+    free(slot->bytes);
+    slot->bytes = copy;
+    slot->size = size;
+    snprintf(slot->path, sizeof(slot->path), "%s", path);
+    snprintf(slot->rulesMd5, sizeof(slot->rulesMd5), "%s", rulesMd5);
+    asset_memory_md5_hex(copy, size, slot->contentMd5);
+    return 1;
+}
+
+void asset_withdraw_built_files(void) {
+    int i;
+    for (i = 0; i < ASSET_BUILT_FILE_MAX; ++i) free(s_built_files[i].bytes);
+    memset(s_built_files, 0, sizeof(s_built_files));
+}
+
+static const AssetBuiltFile *asset_built_file(const char *path) {
+    int i;
+    if (!path) return NULL;
+    for (i = 0; i < ASSET_BUILT_FILE_MAX; ++i) {
+        if (s_built_files[i].bytes && strcmp(s_built_files[i].path, path) == 0)
+            return &s_built_files[i];
+    }
+    return NULL;
+}
+
 int asset_memory_matches_md5(const uint8_t *bytes, size_t byte_count,
                              const char *expectedMd5) {
     char actual[33];
+    int i;
     if ((!bytes && byte_count) || !expectedMd5 || strlen(expectedMd5) != 32U)
         return 0;
     asset_memory_md5_hex(bytes, byte_count, actual);
-    return strcmp(actual, expectedMd5) == 0;
+    if (strcmp(actual, expectedMd5) == 0) return 1;
+    for (i = 0; i < ASSET_BUILT_FILE_MAX; ++i) {
+        if (s_built_files[i].bytes && s_built_files[i].size == byte_count &&
+            strcmp(s_built_files[i].contentMd5, actual) == 0 &&
+            strcmp(s_built_files[i].rulesMd5, expectedMd5) == 0) return 1;
+    }
+    return 0;
 }
 
 static void md5_body(AssetMd5Ctx *ctx, const unsigned char *block) {
@@ -691,6 +756,13 @@ int asset_file_md5_hex(const char *path, char outHex[33]) {
 
     if (!outHex) return 0;
     outHex[0] = '\0';
+    {
+        const AssetBuiltFile *built = asset_built_file(path);
+        if (built) {
+            memcpy(outHex, built->rulesMd5, 33U);
+            return 1;
+        }
+    }
     /* A virtual locator identifies an original archive/disk member or an
      * explicit bounded slice of a single-image CUE BIN. Hash its bytes in
      * RAM so callers can keep using the same admission gate without
@@ -1755,6 +1827,16 @@ int asset_read_path_alloc(const char *path, uint8_t **outBytes,
     if (!path || !outBytes || !outSize) return 0;
     *outBytes = NULL;
     *outSize = 0U;
+    {
+        const AssetBuiltFile *built = asset_built_file(path);
+        if (built) {
+            *outBytes = (uint8_t *)malloc(built->size);
+            if (!*outBytes) return 0;
+            memcpy(*outBytes, built->bytes, built->size);
+            *outSize = built->size;
+            return 1;
+        }
+    }
     separator = strstr(path, "::");
     if (separator) {
         if (strncmp(separator + 2, "@concat(", 8U) == 0) {

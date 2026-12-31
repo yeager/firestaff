@@ -30,6 +30,12 @@ int asset_memory_matches_md5(const uint8_t *bytes, size_t byte_count,
  * pinned once and subsequently revalidated without trusting its filename. */
 int asset_file_md5_hex(const char *path, char outHex[33]);
 
+/* Publish a file that Firestaff built in memory from verified original media,
+ * so that readers which take a path can open it.  `path` must contain "::".
+ * `rulesMd5` is the hash of the original edition whose format it follows. */
+int asset_publish_built_file(const char *path, const uint8_t *bytes,
+                             size_t size, const char *rulesMd5);
+void asset_withdraw_built_files(void);
 /*
  * Search for a file matching the given MD5 hash.
  *

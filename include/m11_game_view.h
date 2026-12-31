@@ -1591,6 +1591,7 @@ typedef struct M11_GameViewState {
     /* Theron's Quest V1 runtime — active when sourceKind ==
      * M11_GAME_SOURCE_THERON_TRACK02. Opaque here so the public M11 state
      * does not expose Theron-private implementation headers. */
+    void *theronCampaign; /* Theron's Quest on the DM1 engine (M11-owned) */
     void *theronNativeFrontend; /* M11-owned native session and host resources */
     void *theronBootProfile;  /* Theron_V1_BootProfile* */
     void *theronWorld;        /* Theron_V1_World* */
@@ -2704,6 +2705,16 @@ int M11_GameView_Dm1V1FreshMotionClosesInputWait(
 /* Resolve the host idle cadence for the active source state. CSB startup
  * advances one source VBlank per M11 idle tick using its authenticated
  * package profile cadence (55 ms for the PC34 route). */
+/* Theron's Quest scenes between the dungeons: a 256x224 RGBA page.  Returns 0
+ * while a dungeon is played or when no campaign is open. */
+int M11_GameView_GetTheronCampaignFrame(const M11_GameViewState* state,
+                                        const unsigned char** outRgba,
+                                        int* outWidth, int* outHeight);
+/* The host calls AdvanceIdleTick this often while the scenes play. */
+#define M11_THERON_CAMPAIGN_SHELL_INTERVAL_MS 16u
+/* 1 while a Theron's Quest campaign is open, dungeons included. */
+int M11_GameView_TheronCampaignActive(const M11_GameViewState* state);
+
 uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* state,
                                          int speedMultiplier);
 

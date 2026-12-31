@@ -9358,6 +9358,8 @@ if(THERON_SOURCES)
             APPEND PROPERTY COMPILE_OPTIONS "-Werror=return-type")
     endif()
     add_library(firestaff_theron STATIC ${THERON_SOURCES}
+        src/theron/theron_dm1_campaign.c
+        src/theron/theron_dm1_shell.c
         src/theron/theron_v1_combat_runtime_source.c
         src/theron/theron_v1_track02_text_decode.c
         src/theron/theron_v1_track02_creature_spawn.c
@@ -82172,6 +82174,14 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME m11_theron_host_motion COMMAND test_m11_theron_host_motion)
     set_tests_properties(m11_theron_host_motion PROPERTIES LABELS "theron;input;runtime")
+    # Plays the original dungeons from scripts; needs the user's own US Track 02.
+    add_executable(test_theron_dm1_playthrough tests/test_theron_dm1_playthrough.c)
+    target_link_libraries(test_theron_dm1_playthrough PRIVATE
+        firestaff_m11 firestaff_theron firestaff_m12 SDL3::SDL3 m)
+    add_test(NAME theron_dm1_playthrough_dungeon_1 COMMAND test_theron_dm1_playthrough
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/dungeon-1.txt")
+    set_tests_properties(theron_dm1_playthrough_dungeon_1 PROPERTIES
+        LABELS "theron;input;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 300)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)

@@ -1,0 +1,997 @@
+/*
+ * Plays Theron's Quest from script files, through the game's own input calls
+ * only: movement keys, mouse clicks at the screen places a player would use,
+ * and waiting.  It reads the world to find its way and to print what happens,
+ * but never writes to it.  Needs the original US Track 02:
+ *
+ *   FIRESTAFF_THERON_US_TRACK02=<zip, bin or iso> \
+ *       test_theron_dm1_playthrough script.txt ...
+ *
+ * Exits with 77 when the medium is not given.
+ */
+#include "asset_find_by_hash.h"
+#include "m11_game_view.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static M11_GameViewState st;
+static unsigned char fb[64000];
+static int verbose = 1, tail_quiet;
+enum { SW = 7 };
+static const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
+#define P (st.world.party)
+static int scene(void) {
+    return M11_GameView_GetTheronCampaignFrame(&st, 0, 0, 0);
+}
+static int ended;
+static unsigned last_tick;
+static void tick(int n) {
+    while (n-- > 0 && !ended) {
+        M11_GameInputResult r = M11_GameView_AdvanceIdleTick(&st);
+        if (r == M11_GAME_INPUT_RETURN_TO_MENU)
+            ended = 1;
+        if (scene()) {
+            ended = 2;
+            printf("   the dungeon ends at t%u\n", last_tick);
+        } else
+            last_tick = (unsigned)st.world.gameTick;
+    }
+}
+static void click(int x, int y) {
+    if (ended)
+        return;
+    if (!scene())
+        M11_GameView_Draw(&st, fb, 320, 200);
+    M11_GameView_HandlePointer(&st, x, y, 1);
+    if (!scene())
+        M11_GameView_HandlePointerButtonRelease(&st, x, y, 1);
+    tick(1);
+}
+static unsigned sq(int x, int y) {
+    struct DungeonMapDesc_Compat *m = &st.world.dungeon->maps[P.mapIndex];
+    if (x < 0 || y < 0 || x >= m->width || y >= m->height)
+        return 0;
+    return st.world.dungeon->tiles[P.mapIndex].squareData[x * m->height + y];
+}
+static unsigned short first(int m, int x, int y) {
+    int h = F0510_DUNGEON_GetSquareFirstThingIndex_Compat(st.world.dungeon, m, x, y);
+    if (h < 0 || h >= st.world.things->squareFirstThingCount)
+        return 0xfffe;
+    return st.world.things->squareFirstThings[h];
+}
+static const int SZ[16] = {4, 6, 4, 8, 16, 4, 4, 4, 4, 8, 4, 0, 0, 0, 8, 4};
+static const unsigned char *raw(unsigned short t) {
+    int k = t >> 10 & 15;
+    return st.world.things->rawThingData[k] + SZ[k] * (t & 1023);
+}
+static unsigned short nx(unsigned short t) {
+    const unsigned char *r = raw(t);
+    return r[0] | r[1] << 8;
+}
+static int group(int x, int y) {
+    if (ended)
+        return -1;
+    unsigned short t;
+    int g = 0;
+    if (!(sq(x, y) & 16))
+        return -1;
+    for (t = first(P.mapIndex, x, y); t < 0xfffe && g++ < 60; t = nx(t))
+        if ((t >> 10 & 15) == 4)
+            return t & 1023;
+    return -1;
+}
+static int doorbtn(int x, int y) {
+    unsigned short t;
+    if (!(sq(x, y) & 16))
+        return 0;
+    for (t = first(P.mapIndex, x, y); t < 0xfffe; t = nx(t))
+        if ((t >> 10 & 15) == 0)
+            return raw(t)[2] & 64;
+    return 0;
+}
+static int avoid[40][3], na, usebtn = 1;
+static int pass(int x, int y) {
+    unsigned q = sq(x, y);
+    int i;
+    for (i = 0; i < na; i++)
+        if (avoid[i][0] == P.mapIndex && avoid[i][1] == x && avoid[i][2] == y)
+            return 0;
+    switch (q >> 5) {
+    case 1:
+        return 1;
+    case 2:
+        return !(q & 8);
+    case 3:
+        return 0;
+    case 4:
+        return (q & 7) <= 1 || (q & 7) == 5 || (usebtn && doorbtn(x, y));
+    case 5:
+        if (!(q & 8))
+            return 1;
+        {
+            unsigned short t;
+            for (t = first(P.mapIndex, x, y); t < 0xfffe; t = nx(t))
+                if ((t >> 10 & 15) == 1) {
+                    const unsigned char *r = raw(t);
+                    int d = r[2] | r[3] << 8;
+                    if (!(d >> 14 & 1))
+                        return 1;
+                    return r[5] == P.mapIndex && (d & 31) == x && (d >> 5 & 31) == y;
+                }
+            return 0;
+        }
+    case 6:
+        return (q & 5) != 0;
+    }
+    return 0;
+}
+static void where(const char *w) {
+    int i;
+    if (scene()) {
+        printf("[%s] scene\n", w);
+        return;
+    }
+    printf("[%s] m%d (%d,%d)%c t%u hand %04x", w, P.mapIndex, P.mapX, P.mapY,
+           "NESW"[P.direction & 3], (unsigned)st.world.gameTick,
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&st));
+    for (i = 0; i < P.championCount; i++)
+        printf(" | %d s%d f%d%s", P.champions[i].hp.current,
+               P.champions[i].stamina.current / 10, P.champions[i].food,
+               P.champions[i].poisonDose ? " POIS" : "");
+    printf("\n");
+}
+static void in(int k) {
+    if (ended)
+        return;
+    M11_GameView_HandleInput(&st, k);
+}
+static int face(int d) {
+    int n = 0;
+    while (!ended && (P.direction & 3) != d && n++ < 12) {
+        in(((d - P.direction) & 3) == 3 ? 7 : 8);
+        tick(1);
+    }
+    return (P.direction & 3) == d;
+}
+static unsigned char pref[4] = {0, 0, 0, 0};
+static int fightlog;
+static int hittable(void) {
+    return group(P.mapX + DX[P.direction & 3], P.mapY + DY[P.direction & 3]) >= 0;
+}
+static void swing(void) {
+    int i;
+    for (i = 0; i < P.championCount && !ended; i++) {
+        int x, y, w, h;
+        if (P.champions[i].hp.current <= 0 || M11_GameView_ShouldHatchV1ActionIconCell(&st, i))
+            continue;
+        if (pref[i] == 9)
+            continue;
+        if (!M11_GameView_GetV1ActionIconCellZone(i, &x, &y, &w, &h))
+            continue;
+        click(x + w / 2, y + h / 2);
+        if (M11_GameView_GetV1ActionMenuRowZone(pref[i], &x, &y, &w, &h))
+            click(x + w / 2, y + h / 2);
+        if (!hittable())
+            break;
+    }
+}
+/* one champion may throw fireballs: "mage CHAMPION POWER" */
+static int mage = -1;
+static char ball[4] = "144";
+static int cast(int c, const char *symbols);
+static int zap(void) {
+    static const int cost[7] = {0, 13, 20, 27, 34, 41, 48};
+    int d, k, x, y;
+    if (ended || mage < 0 || mage >= P.championCount || P.champions[mage].hp.current <= 0 ||
+        P.champions[mage].mana.current < cost[ball[0] - '0'])
+        return 0;
+    for (d = 0; d < 4; d++)
+        for (k = 1; k < 7; k++) {
+            x = P.mapX + k * DX[d];
+            y = P.mapY + k * DY[d];
+            if (!pass(x, y) || ((sq(x, y) >> 5) == 4 && (sq(x, y) & 7) > 1))
+                break;
+            if (group(x, y) < 0)
+                continue;
+            if (!face(d) || !cast(mage, ball))
+                return 0;
+            tick(k + 1);
+            return 1;
+        }
+    return 0;
+}
+static int fight(int max) {
+    int n = 0, hp0 = P.champions[0].hp.current, t0 = st.world.gameTick;
+    while (!ended && hittable() && n++ < max) {
+        if (zap())
+            continue;
+        swing();
+        tick(1);
+    }
+    if (n && verbose)
+        printf("   fight %d rounds t%d hp %d->%d%s\n", n, (int)st.world.gameTick - t0, hp0,
+               ended ? -1 : P.champions[0].hp.current, hittable() ? " UNFINISHED" : "");
+    return !ended;
+}
+static int side(void) {
+    int d;
+    for (d = 0; d < 4; d++)
+        if (group(P.mapX + DX[d], P.mapY + DY[d]) >= 0 &&
+            ((sq(P.mapX + DX[d], P.mapY + DY[d]) >> 5) != 4 ||
+             pass(P.mapX + DX[d], P.mapY + DY[d])))
+            return d;
+    return -1;
+}
+static int dofight = 1;
+static int fwd(void) {
+    int m = P.mapIndex, x = P.mapX, y = P.mapY, d = P.direction, i;
+    int tx = x + DX[d], ty = y + DY[d];
+    if (group(tx, ty) >= 0 && dofight)
+        fight(400);
+    if (ended)
+        return 0;
+    if ((sq(tx, ty) >> 5) == 4 && (sq(tx, ty) & 7) != 0 && (sq(tx, ty) & 7) != 5 &&
+        doorbtn(tx, ty) && (sq(tx, ty) & 7) >= 4) {
+        click(168, 33 + 48);
+        tick(8);
+    }
+    for (i = 0;
+         i < 8 && (sq(tx, ty) >> 5) == 4 && (sq(tx, ty) & 7) != 0 && (sq(tx, ty) & 7) != 5; i++)
+        tick(1);
+    in(1);
+    tick(1);
+    for (i = 0; i < 8 && !ended && P.mapIndex == m && P.mapX == x && P.mapY == y; i++)
+        tick(1);
+    if (ended)
+        return 0;
+    return P.mapIndex != m || P.mapX != x || P.mapY != y;
+}
+static int go(int tx, int ty, int maxs) {
+    if ((sq(tx, ty) >> 5) == 0) {
+        printf("   WALL\n");
+        return 0;
+    }
+    static int dist[32][32];
+    int steps = 0, m = P.mapIndex, stuck = 0;
+    while (!ended && (P.mapX != tx || P.mapY != ty) && steps++ < maxs) {
+        int qx[1024], qy[1024], a = 0, b = 0, x, y, d, best = -1;
+        if (P.mapIndex != m) {
+            printf("   moved to other map %d\n", P.mapIndex);
+            return 1;
+        }
+        if (dofight && (d = side()) >= 0) {
+            face(d);
+            fight(400);
+            if (ended)
+                return 0;
+            continue;
+        }
+        memset(dist, -1, sizeof dist);
+        dist[tx][ty] = 0;
+        qx[b] = tx;
+        qy[b++] = ty;
+        while (a < b) {
+            x = qx[a];
+            y = qy[a++];
+            for (d = 0; d < 4; d++) {
+                int u = x + DX[d], v = y + DY[d];
+                if (u < 0 || v < 0 || u > 31 || v > 31 || dist[u][v] >= 0)
+                    continue;
+                if ((u != P.mapX || v != P.mapY) && !pass(u, v))
+                    continue;
+                dist[u][v] = dist[x][y] + 1;
+                qx[b] = u;
+                qy[b++] = v;
+            }
+        }
+        if (dist[P.mapX][P.mapY] < 0) {
+            printf("   NO WAY to (%d,%d) from (%d,%d)\n", tx, ty, P.mapX, P.mapY);
+            return 0;
+        }
+        {
+            int o[4], k;
+            o[0] = P.direction & 3;
+            o[1] = (o[0] + 1) & 3;
+            o[2] = (o[0] + 3) & 3;
+            o[3] = (o[0] + 2) & 3;
+            for (k = 0; k < 4; k++) {
+                d = o[k];
+                x = P.mapX + DX[d];
+                y = P.mapY + DY[d];
+                if (x < 0 || y < 0 || x > 31 || y > 31)
+                    continue;
+                if (dist[x][y] >= 0 && dist[x][y] == dist[P.mapX][P.mapY] - 1) {
+                    best = d;
+                    break;
+                }
+            }
+        }
+        if (best < 0) {
+            printf("   LOST at %d,%d dist %d n%d e%d s%d w%d\n", P.mapX, P.mapY,
+                   dist[P.mapX][P.mapY], dist[P.mapX][P.mapY - 1], dist[P.mapX + 1][P.mapY],
+                   dist[P.mapX][P.mapY + 1], dist[P.mapX - 1][P.mapY]);
+            return 0;
+        }
+        face(best);
+        {
+            int ox = P.mapX, oy = P.mapY;
+            fwd();
+            if (P.mapIndex == m && P.mapX == ox && P.mapY == oy) {
+                if (++stuck > 12) {
+                    printf("   STUCK\n");
+                    return 0;
+                }
+            } else
+                stuck = 0;
+            if (P.mapIndex == m && abs(P.mapX - ox) + abs(P.mapY - oy) > 1) {
+                printf("   teleported to (%d,%d)\n", P.mapX, P.mapY);
+                return !ended;
+            }
+        }
+    }
+    return !ended && (P.mapIndex != m || (P.mapX == tx && P.mapY == ty));
+}
+/* chase the nearest group that can be walked to; returns when none is left or n ticks have
+ * passed */
+static int chase(int n) {
+    int e = (int)st.world.gameTick + n;
+    while (!ended && !scene() && (int)st.world.gameTick < e) {
+        static int dist[32][32];
+        if (zap())
+            continue;
+        int qx[1024], qy[1024], a = 0, b = 0, d, fx = -1, fy = 0;
+        memset(dist, -1, sizeof dist);
+        dist[P.mapX][P.mapY] = 0;
+        qx[b] = P.mapX;
+        qy[b++] = P.mapY;
+        while (a < b && fx < 0) {
+            int x = qx[a], y = qy[a++];
+            for (d = 0; d < 4; d++) {
+                int u = x + DX[d], v = y + DY[d];
+                if (u < 0 || v < 0 || u > 31 || v > 31 || dist[u][v] >= 0 || !pass(u, v))
+                    continue;
+                dist[u][v] = 1;
+                if (group(u, v) >= 0) {
+                    fx = u;
+                    fy = v;
+                    break;
+                }
+                qx[b] = u;
+                qy[b++] = v;
+            }
+        }
+        if (fx < 0) {
+            tick(1);
+            if ((d = side()) < 0)
+                return 1;
+        } else
+            go(fx, fy, 1);
+    }
+    return !ended;
+}
+/* items: slot boxes */
+static const int BX[30][2] = {{6, 53},   {62, 53},  {34, 26},  {34, 46},  {34, 66},  {34, 86},
+                              {6, 90},   {79, 73},  {62, 90},  {79, 90},  {6, 33},   {6, 73},
+                              {62, 73},  {66, 33},  {83, 16},  {100, 16}, {117, 16}, {134, 16},
+                              {151, 16}, {168, 16}, {185, 16}, {202, 16}, {83, 33},  {100, 33},
+                              {117, 33}, {134, 33}, {151, 33}, {168, 33}, {185, 33}, {202, 33}};
+static unsigned hand(void) {
+    return DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&st);
+}
+static int box(int host) {
+    return M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(host) - 8;
+}
+static void inv(int c) {
+    in(33 + c);
+    tick(1);
+}
+static void clickbox(int b) {
+    click(BX[b][0] + 8, 33 + BX[b][1] + 8);
+}
+static int hostof(int b) {
+    int i;
+    for (i = 0; i < CHAMPION_SLOT_COUNT; i++)
+        if (box(i) == b)
+            return i;
+    return -1;
+}
+static int sub(unsigned t) {
+    int k = t >> 10 & 15;
+    const unsigned char *r = raw(t);
+    if (k == 8)
+        return r[3] & 127;
+    if (k == 7 || k == 9)
+        return 0;
+    return r[2] & 127;
+}
+static const char *nm(unsigned t) {
+    static char b[4][24];
+    static int i;
+    i = (i + 1) & 3;
+    if (t >= 0xfffe)
+        return "none";
+    sprintf(b[i], "%d:%d", t >> 10 & 15, sub(t));
+    return b[i];
+}
+static int stowone(void) {
+    int c, b;
+    unsigned h = hand();
+    if (h >= 0xfffe)
+        return 1;
+    for (c = 0; c < P.championCount; c++) {
+        if (P.champions[c].hp.current <= 0)
+            continue;
+        for (b = 13; b < 30; b++) {
+            int s = hostof(b);
+            if (s >= 0 && P.champions[c].inventory[s] >= 0xfffe) {
+                inv(c);
+                clickbox(b);
+                inv(c);
+                if (hand() >= 0xfffe) {
+                    printf("   stowed %s with %d\n", nm(h), c);
+                    return 1;
+                }
+                printf("   stow failed %s\n", nm(h));
+                return 0;
+            }
+        }
+    }
+    return 0;
+}
+static int findit(int k, int s, int *oc, int *ob) {
+    int c, i;
+    for (c = 0; c < P.championCount; c++)
+        for (i = 0; i < CHAMPION_SLOT_COUNT; i++) {
+            unsigned t = P.champions[c].inventory[i];
+            if (t < 0xfffe && (int)(t >> 10 & 15) == k && sub(t) == s) {
+                *oc = c;
+                *ob = box(i);
+                if (*ob >= 0)
+                    return 1;
+            }
+        }
+    return 0;
+}
+static int take(int k, int s) {
+    int c, b;
+    if (hand() < 0xfffe) {
+        if ((int)(hand() >> 10 & 15) == k && sub(hand()) == s)
+            return 1;
+        stowone();
+    }
+    if (!findit(k, s, &c, &b)) {
+        printf("   do not have %d:%d\n", k, s);
+        return 0;
+    }
+    inv(c);
+    clickbox(b);
+    inv(c);
+    return hand() < 0xfffe;
+}
+static int own(int cell) {
+    unsigned short t;
+    int g = 0;
+    if (!(sq(P.mapX, P.mapY) & 16))
+        return 0;
+    for (t = first(P.mapIndex, P.mapX, P.mapY); t < 0xfffe && g++ < 60; t = nx(t)) {
+        int k = t >> 10 & 15;
+        if (k >= 5 && k <= 10 && (t >> 14) == cell)
+            return 1;
+    }
+    return 0;
+}
+static int grab(void) {
+    int guard = 0, cell;
+    for (cell = 0; cell < 4; cell++)
+        while (own(cell) && guard++ < 40 && !ended) {
+            int d = P.direction & 3, right, x, y, ok = 0;
+            if (cell == d)
+                right = 0;
+            else if (cell == ((d + 1) & 3))
+                right = 1;
+            else {
+                face(cell);
+                continue;
+            }
+            for (y = 164; y >= 146 && !ok; y -= 4)
+                for (x = right ? 130 : 36; x <= (right ? 186 : 96) && !ok; x += 6) {
+                    click(x, y);
+                    if (hand() < 0xfffe) {
+                        ok = 1;
+                    }
+                }
+            if (!ok) {
+                printf("   cannot reach item in cell %d\n", cell);
+                return 0;
+            }
+            if (!stowone())
+                return 0;
+        }
+    return 1;
+}
+/* click the spell area: the champion's tab, two to four symbols, then the cast bar */
+static int cast(int c, const char *symbols) {
+    static int caster = 0;
+    int before, x;
+    if (c >= P.championCount || P.champions[c].hp.current <= 0)
+        return 0;
+    before = P.champions[c].mana.current;
+    if (caster != c) {
+        x = c < caster ? 14 * c : 45 + 14 * (c - 1);
+        click(233 + x + 7, 46);
+        caster = c;
+    }
+    for (; *symbols; symbols++)
+        click(235 + 14 * (*symbols - '1') + 6, 56);
+    click(260, 68);
+    printf("   champion %d mana %d->%d\n", c, before, P.champions[c].mana.current);
+    return P.champions[c].mana.current < before;
+}
+/* open the chest that a champion holds and move all of it to packs; the empty chest is dropped
+ */
+static int chest(int c) {
+    static const int cx[8] = {117, 106, 111, 128, 145, 162, 179, 196},
+                     cy[8] = {59, 76, 93, 98, 101, 103, 104, 105};
+    int i, b;
+    int old = P.champions[c].inventory[hostof(1)];
+    if (!findit(9, 0, &i, &b)) {
+        printf("   no chest\n");
+        return 0;
+    }
+    take(9, 0);
+    inv(c);
+    clickbox(1);
+    {
+        unsigned h = hand();
+        if (h < 0xfffe)
+            printf("   swapped out %s\n", nm(h));
+    }
+    for (i = 0; i < 8; i++) {
+        int k = 0;
+        if (hand() < 0xfffe) {
+            inv(c);
+            stowone();
+            inv(c);
+        }
+        click(cx[i] + 8, 33 + cy[i] + 8);
+        if (hand() < 0xfffe)
+            printf("   from chest: %s\n", nm(hand()));
+        (void)k;
+    }
+    if (hand() < 0xfffe) {
+        inv(c);
+        stowone();
+        inv(c);
+    }
+    clickbox(1);
+    inv(c);
+    (void)old;
+    return hand() < 0xfffe;
+}
+static int R[32][32];
+static void reach(void) {
+    int qx[1024], qy[1024], a = 0, b = 0, d;
+    memset(R, -1, sizeof R);
+    R[P.mapX][P.mapY] = 0;
+    qx[b] = P.mapX;
+    qy[b++] = P.mapY;
+    while (a < b) {
+        int x = qx[a], y = qy[a++];
+        for (d = 0; d < 4; d++) {
+            int u = x + DX[d], v = y + DY[d];
+            if (u < 0 || v < 0 || u > 31 || v > 31 || R[u][v] >= 0 || !pass(u, v))
+                continue;
+            R[u][v] = R[x][y] + 1;
+            if ((sq(u, v) >> 5) == 5 && (sq(u, v) & 8))
+                continue;
+            qx[b] = u;
+            qy[b++] = v;
+        }
+    }
+}
+/* wait and print every missile on this level each tick */
+static void track(int n) {
+    int x, y;
+    while (n-- > 0 && !ended) {
+        tick(1);
+        if (ended)
+            return;
+        printf("   t%u", (unsigned)st.world.gameTick);
+        for (x = 0; x < 32; x++)
+            for (y = 0; y < 32; y++) {
+                unsigned short t;
+                int g = 0;
+                if (!(sq(x, y) & 16))
+                    continue;
+                for (t = first(P.mapIndex, x, y); t < 0xfffe && g++ < 60; t = nx(t))
+                    if ((t >> 10 & 15) >= 14)
+                        printf(" %s(%d,%d)", (t >> 10 & 15) == 14 ? "missile" : "blast", x, y);
+            }
+        printf("\n");
+    }
+}
+static int hurt(void) {
+    int i, sum = 0;
+    for (i = 0; i < P.championCount; i++)
+        sum += P.champions[i].hp.current;
+    return sum;
+}
+/* sleep until everyone is well; wakes up to fight what comes */
+static int rest(int max) {
+    int end = (int)st.world.gameTick + max, i, well = 0;
+    while (!ended && !well && (int)st.world.gameTick < end) {
+        int before = hurt();
+        if (side() >= 0) {
+            chase(40);
+            continue;
+        }
+        in(15);
+        for (i = 0; i < 60 && !ended && st.world.partyIsResting && side() < 0; i++) {
+            tick(1);
+            if (hurt() < before)
+                break;
+            before = hurt();
+        }
+        if (!ended && st.world.partyIsResting)
+            in(15);
+        tick(1);
+        well = 1;
+        for (i = 0; i < P.championCount; i++)
+            if (P.champions[i].hp.current > 0 &&
+                (P.champions[i].hp.current * 10 < P.champions[i].hp.maximum * 9 ||
+                 (i == mage &&
+                  P.champions[i].mana.current * 10 < P.champions[i].mana.maximum * 9)))
+                well = 0;
+    }
+    return !ended;
+}
+/* get an object of a kind: hold it, or fetch it from a floor square, or hunt the monsters that
+ * may carry it */
+static int need(int k, int u) {
+    int n = 30, c, b, x, y;
+    while (n-- > 0 && !ended) {
+        if (findit(k, u, &c, &b))
+            return 1;
+        {
+            int gx = -1, w, h;
+            reach();
+            w = st.world.dungeon->maps[P.mapIndex].width;
+            h = st.world.dungeon->maps[P.mapIndex].height;
+            for (x = 0; x < w && gx < 0; x++)
+                for (y = 0; y < h; y++) {
+                    unsigned short t;
+                    int g = 0;
+                    if (!(sq(x, y) & 16) || R[x][y] < 0)
+                        continue;
+                    for (t = first(P.mapIndex, x, y); t < 0xfffe && g++ < 60; t = nx(t))
+                        if ((int)(t >> 10 & 15) == k && k >= 5 && sub(t) == u) {
+                            gx = x;
+                            break;
+                        }
+                    if (gx >= 0)
+                        break;
+                }
+            if (gx >= 0 && go(gx, y, 200)) {
+                grab();
+                if (findit(k, u, &c, &b))
+                    return 1;
+            }
+        }
+        chase(60);
+    }
+    return 0;
+}
+static void items(void) {
+    int c, i;
+    for (c = 0; c < P.championCount; c++) {
+        printf("   c%d:", c);
+        for (i = 0; i < CHAMPION_SLOT_COUNT; i++) {
+            unsigned t = P.champions[c].inventory[i];
+            if (t < 0xfffe)
+                printf(" %d=%s", box(i), nm(t));
+        }
+        printf("\n");
+    }
+}
+static void map(void) {
+    int x, y, w = st.world.dungeon->maps[P.mapIndex].width,
+              h = st.world.dungeon->maps[P.mapIndex].height;
+    for (y = 0; y < h; y++) {
+        printf("   %2d ", y);
+        for (x = 0; x < w; x++) {
+            unsigned q = sq(x, y);
+            char c = "#.O>DTF?"[q >> 5];
+            if ((q >> 5) == 1 && (q & 16))
+                c = ',';
+            if ((q >> 5) == 2 && !(q & 8))
+                c = 'o';
+            if ((q >> 5) == 4 && ((q & 7) == 0 || (q & 7) == 5))
+                c = 'd';
+            if ((q >> 5) == 5 && !(q & 8))
+                c = 't';
+            if ((q >> 5) == 6 && (q & 4))
+                c = 'f';
+            if (group(x, y) >= 0)
+                c = 'M';
+            if (x == P.mapX && y == P.mapY)
+                c = "^)v("[P.direction & 3];
+            putchar(c);
+        }
+        putchar('\n');
+    }
+}
+static void shot(const char *q) {
+    const unsigned char *p;
+    int w, h, x;
+    FILE *f = fopen(q, "wb");
+    if (M11_GameView_GetTheronCampaignFrame(&st, &p, &w, &h)) {
+        fprintf(f, "P6 %d %d 255\n", w, h);
+        for (x = 0; x < w * h; x++)
+            fwrite(p + x * 4, 1, 3, f);
+    } else {
+        M11_GameView_Draw(&st, fb, 320, 200);
+        fwrite(fb, 1, 64000, f);
+    }
+    fclose(f);
+}
+static const char *savePath;
+
+/* The finished dungeons of file 1, from the backup RAM record on disk. */
+static int saved_mask(void) {
+    static unsigned char b[2048];
+    size_t n, i;
+    FILE *f = fopen(savePath, "rb");
+    if (!f)
+        return -1;
+    n = fread(b, 1, sizeof b, f);
+    fclose(f);
+    for (i = 0; i + 11 <= n; i++)
+        if (!memcmp(b + i, "DMS-SG.001", 10))
+            return b[i + 10];
+    return -1;
+}
+
+static int script(FILE *file) {
+    char l[300], q[200];
+    int x, y, z, v, n, ok;
+    while (fgets(l, sizeof l, file)) {
+        char *h = strchr(l, '#');
+        if (h)
+            *h = 0;
+        l[strcspn(l, "\n")] = 0;
+        if (!l[strspn(l, " ")])
+            continue;
+        ok = 1;
+        if (ended == 1 && !scene()) {
+            printf("LEFT THE GAME\n");
+            return 0;
+        }
+        if (!strncmp(l, "skip", 4)) {
+            int nn = 0;
+            sscanf(l, "skip %d", &nn);
+            ended = 0;
+            for (x = 0; x < 60000 && scene(); x++) {
+                if (x % 40 == 0)
+                    M11_GameView_HandleInput(&st, 9);
+                M11_GameView_AdvanceIdleTick(&st);
+                if (nn && x >= nn)
+                    break;
+            }
+            where(l);
+            continue;
+        }
+        if (sscanf(l, "press %d %d", &x, &y) == 2) {
+            M11_GameView_HandleInput(&st, x);
+            while (y-- > 0 && scene())
+                M11_GameView_AdvanceIdleTick(&st);
+            ended = 0;
+            where(l);
+            continue;
+        }
+        if (sscanf(l, "sceneidle %d", &x) == 1) {
+            while (x-- > 0 && scene())
+                M11_GameView_AdvanceIdleTick(&st);
+            ended = 0;
+            where(l);
+            continue;
+        }
+        if (sscanf(l, "shot %199s", q) == 1) {
+            shot(q);
+            continue;
+        }
+        if (sscanf(l, "saved %i", &x) == 1) {
+            printf("[saved] %02x, expected %02x\n", saved_mask(), x);
+            if (saved_mask() != x)
+                return 0;
+            continue;
+        }
+        if (scene() && ended != 2) {
+            printf("STILL A SCENE at: %s\n", l);
+            return 0;
+        }
+        if (ended == 2) {
+            printf("DUNGEON ENDED before: %s\n", l);
+            return 0;
+        }
+        if (sscanf(l, "go %d %d %d", &x, &y, &z) == 3) {
+            int mm = P.mapIndex;
+            ok = go(x, y, 200);
+            if (ok && P.mapIndex == mm)
+                ok = face(z);
+        } else if (sscanf(l, "go %d %d", &x, &y) == 2)
+            ok = go(x, y, 200);
+        else if (sscanf(l, "face %d", &x) == 1)
+            ok = face(x);
+        else if (sscanf(l, "fwd %d", &x) == 1) {
+            while (x-- > 0 && ok)
+                ok = fwd();
+        } else if (!strcmp(l, "touch"))
+            click(112, 82);
+        else if (sscanf(l, "click %d %d", &x, &y) == 2)
+            click(x, y);
+        else if (sscanf(l, "key %d", &x) == 1) {
+            in(x);
+            tick(1);
+        } else if (sscanf(l, "wait %d", &x) == 1)
+            tick(x);
+        else if (!strcmp(l, "grab"))
+            ok = grab();
+        else if (!strcmp(l, "alc")) {
+            int n = 0;
+            while (n++ < 8) {
+                click(112, 82);
+                if (hand() >= 0xfffe)
+                    break;
+                stowone();
+            }
+        } else if (sscanf(l, "need %d %d", &x, &y) == 2)
+            ok = need(x, y);
+        else if (!strcmp(l, "cells")) {
+            int i;
+            printf("   cells");
+            for (i = 0; i < P.championCount; i++)
+                printf(" %d", P.champions[i].cell);
+            printf(" dir %d\n", P.direction);
+        } else if (sscanf(l, "chest %d", &x) == 1)
+            ok = chest(x);
+        else if (sscanf(l, "cast %d %9s", &x, q) == 2)
+            ok = cast(x, q);
+        else if (sscanf(l, "mage %d %d", &x, &y) == 2) {
+            mage = x;
+            ball[0] = (char)('0' + y);
+        } else if (sscanf(l, "rest %d", &x) == 1)
+            ok = rest(x);
+        else if (sscanf(l, "until %d %d %i %i %d", &x, &y, &z, &v, &n) == 5) {
+            while (n-- > 0 && !ended && (int)(sq(x, y) & (unsigned)z) != v)
+                tick(1);
+            ok = !ended && (int)(sq(x, y) & (unsigned)z) == v;
+        } else if (sscanf(l, "track %d", &x) == 1)
+            track(x);
+        else if (!strcmp(l, "maps")) {
+            int i;
+            printf("   maps");
+            for (i = 0; i < st.world.dungeon->header.mapCount; i++)
+                printf(" %dx%d", st.world.dungeon->maps[i].width,
+                       st.world.dungeon->maps[i].height);
+            printf("\n");
+        } else if (!strcmp(l, "stow"))
+            ok = stowone();
+        else if (sscanf(l, "take %d %d", &x, &y) == 2)
+            ok = take(x, y);
+        else if (sscanf(l, "put %d %d", &x, &y) == 2) {
+            inv(x);
+            clickbox(y);
+            inv(x);
+        } else if (!strcmp(l, "drop")) {
+            click(60, 158);
+            ok = hand() >= 0xfffe;
+        } else if (sscanf(l, "throw %d", &x) == 1) {
+            click(x ? 170 : 50, 60);
+        } else if (sscanf(l, "pref %d %d", &x, &y) == 2)
+            pref[x] = y;
+        else if (sscanf(l, "fight %d", &x) == 1)
+            ok = fight(x);
+        else if (sscanf(l, "hunt %d", &x) == 1) {
+            int d;
+            while (x-- > 0 && !ended) {
+                if ((d = side()) >= 0) {
+                    face(d);
+                    fight(300);
+                } else
+                    tick(1);
+            }
+        } else if (sscanf(l, "chase %d", &x) == 1)
+            ok = chase(x);
+        else if (sscanf(l, "dofight %d", &x) == 1)
+            dofight = x;
+        else if (sscanf(l, "avoid %d %d %d", &x, &y, &z) == 3) {
+            avoid[na][0] = x;
+            avoid[na][1] = y;
+            avoid[na++][2] = z;
+        } else if (!strcmp(l, "noavoid"))
+            na = 0;
+        else if (sscanf(l, "sleep %d", &x) == 1) {
+            in(15);
+            tick(x);
+            if (st.world.partyIsResting)
+                in(15);
+            tick(2);
+        } else if (!strcmp(l, "items"))
+            items();
+        else if (!strcmp(l, "map"))
+            map();
+        else if (sscanf(l, "look %d %d", &x, &y) == 2) {
+            unsigned short t;
+            int g = 0;
+            printf("   sq %02x:", sq(x, y));
+            if (sq(x, y) & 16)
+                for (t = first(P.mapIndex, x, y); t < 0xfffe && g++ < 60; t = nx(t))
+                    printf(" %04x=%s@%c", t, (t >> 10 & 15) == 4 ? "GROUP" : nm(t),
+                           "NESW"[t >> 14]);
+            printf("\n");
+        } else if (!strcmp(l, "stop"))
+            break;
+        else if (sscanf(l, "sq %d %d", &x, &y) == 2)
+            printf("   sq %02x\n", sq(x, y));
+        else {
+            printf("? %s\n", l);
+            continue;
+        }
+        where(l);
+        if (!ok && !ended) {
+            printf("FAILED: %s\n", l);
+            if (!getenv("KEEP"))
+                return 0;
+        }
+    }
+    return 1;
+}
+
+int main(int argc, char **argv) {
+    M11_GameLaunchSpec sp;
+    char md5[33], folder[1024], *slash;
+    const char *medium = getenv("FIRESTAFF_THERON_US_TRACK02");
+    int i, ok = 1;
+    setvbuf(stdout, 0, _IOLBF, 0);
+    if (!medium || !*medium || argc < 2) {
+        puts("SKIP: set FIRESTAFF_THERON_US_TRACK02 and name a script");
+        return 77;
+    }
+    savePath = getenv("SAVE");
+    if (!savePath) {
+        savePath = "theron_playthrough.bram";
+        remove(savePath);
+    }
+    if (!asset_file_md5_hex(medium, md5) || strlen(medium) >= sizeof folder)
+        return puts("cannot read the medium"), 1;
+    strcpy(folder, medium);
+    slash = strrchr(folder, '/');
+    if (slash)
+        *slash = 0;
+    else
+        strcpy(folder, ".");
+    memset(&sp, 0, sizeof sp);
+    sp.title = "THERON";
+    sp.gameId = "theron";
+    sp.sourceId = "theron";
+    sp.dataDir = folder;
+    sp.languageIndex = -1;
+    sp.verifiedAssetPath = medium;
+    sp.verifiedAssetMd5 = md5;
+    sp.savePath = savePath;
+    sp.sourceKind = M11_GAME_SOURCE_THERON_TRACK02;
+    M11_GameView_Init(&st);
+    if (!M11_GameView_Start(&st, &sp))
+        return puts("no start"), 1;
+    for (i = 1; i < argc && ok; i++) {
+        FILE *f = strcmp(argv[i], "-") ? fopen(argv[i], "r") : stdin;
+        if (!f)
+            return printf("cannot open %s\n", argv[i]), 1;
+        ok = script(f);
+        if (f != stdin)
+            fclose(f);
+    }
+    M11_GameView_Shutdown(&st);
+    puts(ok ? "PASS" : "FAIL");
+    return !ok;
+}

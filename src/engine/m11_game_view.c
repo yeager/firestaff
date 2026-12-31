@@ -205,6 +205,18 @@ enum {
 #include "render_sdl_m11.h"
 #include <SDL3/SDL.h>
 #include "m11_theron_native.inc"
+/* Theron's Quest campaign (m11_theron_campaign.inc, included last). */
+static int m11_theron_campaign_open(M11_GameViewState* state,
+                                    const M11_GameLaunchSpec* spec);
+static void m11_theron_campaign_close(void* campaign);
+static int m11_theron_campaign_in_shell(const M11_GameViewState* state);
+static int m11_theron_campaign_wants_tick(M11_GameViewState* state);
+static int m11_theron_campaign_game_won(M11_GameViewState* state);
+static int m11_theron_campaign_party_dead(M11_GameViewState* state);
+static M11_GameInputResult m11_theron_campaign_input(M11_GameViewState* state,
+                                                     M12_MenuInput input);
+static M11_GameInputResult m11_theron_campaign_advance(M11_GameViewState* state,
+                                                       uint32_t elapsedMs);
 #include "vga_palette_pc34_compat.h"
 #include "m11_high_contrast_overlay_pc34_compat.h"
 #include "fs_gesture_navigation_gate.h"
@@ -30228,6 +30240,10 @@ int M11_GameView_GetQuickSavePath(const M11_GameViewState* state,
         return 0;
     }
 
+    /* Theron's Quest has no saving inside a dungeon: its three files are
+     * written between dungeons.  A Dungeon Master save must not appear. */
+    if (state && state->theronCampaign) return 0;
+
     envPath = getenv("FIRESTAFF_QUICKSAVE_PATH");
     if (envPath && envPath[0] != '\0') {
         rc = snprintf(out, outSize, "%s", envPath);
@@ -40173,6 +40189,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                     state, (int)e->payload[0], (int)e->payload[1]);
                 break;
             case EMIT_GAME_WON:
+                if (m11_theron_campaign_game_won(state)) break;
                 if (!state->gameWon) {
                     state->gameWon = 1;
                     state->gameWonTick = state->world.gameTick;
@@ -40202,6 +40219,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                 }
                 break;
             case EMIT_PARTY_DEAD:
+                if (m11_theron_campaign_party_dead(state)) break;
                 if (!state->partyDead) {
                     state->partyDead = 1;
                     m11_log_event(state, M11_COLOR_LIGHT_RED,
@@ -40536,6 +40554,10 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
         dm2_v1_sound_bind_playback_backend(NULL);
         m11_dm2_mve_presenter_close(&state->dm2DosMvePresenter);
         dm2_v1_mac_movie_decoder_close(&state->dm2MacMovieDecoder);
+    }
+    if (state->theronCampaign) {
+        m11_theron_campaign_close(state->theronCampaign);
+        state->theronCampaign = NULL;
     }
     if (state->theronNativeFrontend) {
         m11_theron_native_close((M11_TheronNativeOwner *)state->theronNativeFrontend);
@@ -41862,6 +41884,13 @@ static int m11_start_with_menu_newgame_policy(
         if (!dd || !dd[0]) {
             return 0;
         }
+        if (!spec->theronSrmCampaignReplay && !spec->theronSrmLaunchDiscovery &&
+            !spec->theronLaunchTraceIdentity && !spec->theronTraceBundle &&
+            !spec->theronSectorRecordCorpus && !spec->theronDungeonCapturePlan &&
+            (!spec->theronTrack02CaptureManifestPath ||
+             !spec->theronTrack02CaptureManifestPath[0]) &&
+            m11_theron_campaign_open(state, spec))
+            return 1;
         ok = M11_GameView_StartTheron(state,
                                       dd,
                                       spec->sourceId,
@@ -50412,6 +50441,9 @@ static M11_GameInputResult m11_dm2_dos_fatal_choice(
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    if (m11_theron_campaign_wants_tick(state))
+        return m11_theron_campaign_advance(state,
+            M11_THERON_CAMPAIGN_SHELL_INTERVAL_MS);
     /* R_AB26 owns a blocking source dialogue while the game loop waits. */
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive) return M11_GAME_INPUT_IGNORED;
@@ -57985,6 +58017,8 @@ static M11_GameInputResult m11_dm2_end_screen_input(int dismiss)
 
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
+    if (m11_theron_campaign_in_shell(state))
+        return m11_theron_campaign_input(state, input);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosSoundDialogActive) {
         /* SKWINDOS/dm2byh.cpp:4601-4604 posts dialog event
@@ -59209,6 +59243,10 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
                                                int x,
                                                int y,
                                                int primaryButton) {
+    if (m11_theron_campaign_in_shell(state))
+        return primaryButton
+            ? m11_theron_campaign_input(state, M12_MENU_INPUT_ACCEPT)
+            : M11_GAME_INPUT_IGNORED;
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_all_heroes_defeated() && !state->dm2DosFatalMenuActive)
         return M11_GAME_INPUT_IGNORED;
@@ -63062,6 +63100,10 @@ static M11_GameInputResult m11_dm2_dos_sound_pointer(
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    if (m11_theron_campaign_in_shell(state))
+        return (buttonMask & 1)
+            ? m11_theron_campaign_input(state, M12_MENU_INPUT_ACCEPT)
+            : M11_GAME_INPUT_IGNORED;
     if (state && state->active && state->csbLossPhase)
         return m11_csb_loss_input(state, 0, 0, x, y, buttonMask);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
@@ -111235,6 +111277,13 @@ void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {
+    if (m11_theron_campaign_in_shell(state)) {
+        /* The scenes are a separate RGBA page, see
+         * M11_GameView_GetTheronCampaignFrame. */
+        if (framebuffer && framebufferWidth > 0 && framebufferHeight > 0)
+            memset(framebuffer, 0, (size_t)framebufferWidth * (size_t)framebufferHeight);
+        return;
+    }
     memset(s_dm1InventoryIcons,0,sizeof(s_dm1InventoryIcons));
     /* A non-dungeon draw must never reuse the preceding ornament page. */
     s_m11_dm1_modern_wall_ornaments.owner = NULL;
@@ -115331,3 +115380,5 @@ int M11_GameView_TestDrawDm1AlcoveChest(M11_GameViewState *view,
     m11_draw_dm1_alcove_wall_items(view, framebuffer, 320, 200, &cell, &blit, 0);
     return s_m11_dm1_floor_item_draw_count;
 }
+
+#include "m11_theron_campaign.inc"
