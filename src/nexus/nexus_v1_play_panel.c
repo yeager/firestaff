@@ -115,7 +115,7 @@ static void panel_colours(void)
 void nx_panel_init(void)
 {
     u32 p, i, pack;
-    w32(0x06079b24u, 0); w32(HELP, 8); w16(0x06079886u, 0); w32(OPEN, 0); w16(0x06079888u, 0); w32(LETTERS_ON, 0);
+    w32(0x06079b24u, 0); w32(HELP, 8); w16(0x06079886u, 0); w32(OPEN, 0); w32(0x06079888u, 0); w32(LETTERS_ON, 0);
     w32(MAP, 0); w32(0x0607987cu, 0);
     nx_font_load(); nx_background_load();
     pack = nx_low_take(nx_file_size(0x060473b4u));
@@ -154,7 +154,7 @@ void nx_panel_init(void)
 void nx_panel_reset(void)
 {
     nx_sparks_clear();
-    w32(0x06079b24u, 0); w32(HELP, 8); w16(0x06079886u, 0); w32(OPEN, 0); w16(0x06079888u, 0); w32(LETTERS_ON, 0);
+    w32(0x06079b24u, 0); w32(HELP, 8); w16(0x06079886u, 0); w32(OPEN, 0); w32(0x06079888u, 0); w32(LETTERS_ON, 0);
     w32(0x0607987cu, 0); w32(SCREEN, 0); w32(0x06079b18u, NX_NONE); w32(HOW, 0);
     nx_menus_init(); nx_pointer_init(); nx_cycle_colours(1);
     w16(0x06079af0u, 0); w32(REDRAW, 0x100403);

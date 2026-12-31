@@ -78,7 +78,7 @@ void nx_areas_sort(u32 hand)
 }
 
 /* 06013F90: no areas. */
-void nx_areas_clear(void) { w32(0x06064dc4u, AREAS); w16(AREAS, AREA_END); w16(0x06064dc8u, 0); }
+void nx_areas_clear(void) { w32(0x06064dc4u, AREAS); w16(AREAS, AREA_END); w32(0x06064dc8u, 0); }
 
 /* 0601439C: floor square under a point: cell and quarter. */
 s32 nx_floor_square_at(u32 p)

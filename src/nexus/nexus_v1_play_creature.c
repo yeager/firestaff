@@ -509,7 +509,7 @@ u32 nx_creature_crushed(u32 n)
 u32 nx_creatures_keep(u32 to)
 {
     u32 p = to + 4u, e, c, i, k, n = 0;
-    if (r32(0x06079e4cu)) return 0;
+    if (r8u(0x06079e4cu)) return 0;
     for (e = RETURNING; e < RETURNING + COUNT * 8u; e += 8u) if (r8s(e) >= 0) {
         nx_copy(p, e, 6);
         w8(p, r8u(p) | 0x80u); w8(p + 5u, (u32)r16s(e + 6u) >> 4);

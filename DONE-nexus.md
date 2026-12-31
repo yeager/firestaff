@@ -1087,3 +1087,12 @@ shift and far bound, and video edges advance depth after blocked movement.
 captured first-action writes and the four-entry buffer. Mana application
 remains caller-owned. The desktop Magic window and spell execution are still
 unconnected.
+
+2026-12-31: Clicking in the view keeps working. The original clears the
+32-bit count of click areas (06064DC8, cleared at 06013F90) as a long word.
+The port cleared only its upper half, so after about 40 areas in total no
+item, switch or lock in the view could be clicked. All fixed addresses in the
+port were then compared by width with a scan of the original's constant
+loads. Three more differed and now follow the original: 06079844, 06079888
+(long words) and 06079E4C (a byte). The count was not caught earlier because
+the routine comparisons started from a count of zero.

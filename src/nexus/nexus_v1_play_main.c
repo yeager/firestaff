@@ -83,7 +83,7 @@ void nx_level_after(u32 why)
     empty_frame(); empty_frame();
     nx_panel_wipe();
     if (r32(TITLE)) { w32(TITLE, 0); nx_title_end(); nx_panel_reset(); }
-    w32(0x06079e4cu, why == 7u);
+    w8(0x06079e4cu, why == 7u);
     if (why == 2u) nx_panel_reset();
     nx_panel_reset();
     nx_debug_layer();
@@ -132,7 +132,7 @@ void nx_level_end(u32 why)
     nx_level_after(why);
     if (why == 3u) nx_failed(); else nx_level_keep();
     nx_level_unload();
-    w32(0x06079e4cu, 0);
+    w8(0x06079e4cu, 0);
 }
 
 /* 060100AC: the party wants to move, more slowly after a spell. */
@@ -289,7 +289,7 @@ u32 nx_tick(void)
     if ((u32)ticks > 60u) ticks = 60;
     w32(TICKS, (u32)ticks);
     step = ticks * 0x3000;
-    if (r16u(0x06079844u)) { nx_events_flush(); w16(0x06079844u, 0); nx_views_close(); }
+    if (r32(0x06079844u)) { nx_events_flush(); w32(0x06079844u, 0); nx_views_close(); }
     while (nx_event_next(e)) {
         speed = 0x10000;
         want = event(r32(e), r32(e + 4u), r32(e + 8u), &speed, &turned, &leave);
@@ -434,7 +434,7 @@ void nx_boot(void)
     w32(0x0604be1cu, 0); w32(0x0604be24u, 0);
     nx_layer_off_now(3);
     nx_layer_off_now(0);
-    w32(PAUSED, 0); w32(0x060644e0u, 0); w32(0x060644ecu, 0xa0000); w32(0x060644f0u, 0); w16(0x06079844u, 0);
+    w32(PAUSED, 0); w32(0x060644e0u, 0); w32(0x060644ecu, 0xa0000); w32(0x060644f0u, 0); w32(0x06079844u, 0);
     nx_items_load(); nx_kept_clear(); nx_panel_init(); nx_party_boot(); nx_model_store_clear(); nx_films_init();
     nx_view_setup();
     nx_events_init();
