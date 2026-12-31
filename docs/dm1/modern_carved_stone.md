@@ -137,13 +137,14 @@ The wide side views have no source pixels. `dm1_modern_side_marks.c` puts the
 bitmap of view wall D1C (F0107) on every wall face there, in perspective and
 in the light of the stone around it. `M11_GameView_CopyDm1ModernSideEffects`
 places spells, explosions and thrown things in the same camera, with the size
-and height that F0115 gives them at D1. Thrown things stay flat there. In HDR
+and height that F0115 gives them at D1. A creature or item that is nearer hides
+them. Thrown things stay flat there. In HDR
 the side views fall back to standard range while an effect is visible.
 
 Floor ornaments there are the bitmap of view square D1C (F0108), laid on each
 square in the same camera. A teleporter field (F0113) stands where the view
-ray enters an open, visible teleporter (F0172). It is drawn over creatures in
-front of it, and it falls back to standard range in HDR like the effects.
+ray enters an open, visible teleporter (F0172). Creatures in front of it hide
+it, and it falls back to standard range in HDR like the effects.
 
 Doors there carry their D1 panel (F0111) with its ornament (F0109) or, when
 broken, its hole. A rising door hangs from the lintel and the halves of a

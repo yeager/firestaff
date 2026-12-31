@@ -4022,9 +4022,12 @@ int M11_GameView_DrawDm1ModernDoorButton(const M11_GameViewState *state,
  * party. Center is its middle column and left the first column of a page. */
 typedef struct { float back,focal,center,horizon,left; } M11_Dm1ModernSideView;
 /* Spells, explosions and thrown things in a 224 x 136 page beside the view.
- * Depth holds the distance of the wall in each column. Returns their number. */
+ * Depth holds the distance of the wall in each column. Things holds the
+ * distance of the creature or item at each pixel, or 0. It may be NULL.
+ * Returns their number. */
 int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
-    const M11_Dm1ModernSideView *side,const float *depth,M11_Dm1ModernEffects *out);
+    const M11_Dm1ModernSideView *side,const float *depth,const float *things,
+    M11_Dm1ModernEffects *out);
 /* Final lintel and jamb writers of the door ahead in any door state. Zero
  * where the panel, an item or a creature covers them. */
 int M11_GameView_CopyDm1ModernProgressiveDoorSurround(

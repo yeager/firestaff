@@ -113530,10 +113530,11 @@ unsigned M11_GameView_DrawDm1ModernDoorPanel(const M11_GameViewState *state,
         (cell.doorOrnamentOrdinal>0?1u+(unsigned)global:0u);
 }
 
-/* Put one bitmap into a side page. Nearer effects come later. */
+/* Put one bitmap into a side page. Nearer effects come later. Things nearer
+ * than front cover it. */
 static void m11_dm1_modern_side_bitmap(M11_Dm1ModernEffects *out,int kind,
     const M11_AssetSlot *slot,int flips,float left,float top,float width,float height,
-    float z,const float *depth)
+    float z,const float *depth,float front,const float *things)
 {
     const int number=out->count+1;
     int drawn=0;
@@ -113549,6 +113550,8 @@ static void m11_dm1_modern_side_bitmap(M11_Dm1ModernEffects *out,int kind,
         for(int y=y0;y<y1;y++){
             const float u=(x+0.5f-left)/width,v=(y+0.5f-top)/height;
             if(u<0.0f || v<0.0f || u>=1.0f || v>=1.0f)continue;
+            const float thing=things?things[y*M11_VIEWPORT_W+x]:0.0f;
+            if(thing>0.0f && thing<front)continue;
             int sx=(int)(u*slot->width),sy=(int)(v*slot->height);
             if(flips&1)sx=(int)slot->width-1-sx;
             if(flips&2)sy=(int)slot->height-1-sy;
@@ -113569,7 +113572,8 @@ static void m11_dm1_modern_side_bitmap(M11_Dm1ModernEffects *out,int kind,
  * has no zones there, so its size and height at D1 (DUNVIEW.C F0115:5635-5900
  * and 5915-6137) are carried over by perspective. */
 int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
-    const M11_Dm1ModernSideView *side,const float *depth,M11_Dm1ModernEffects *out)
+    const M11_Dm1ModernSideView *side,const float *depth,const float *things,
+    M11_Dm1ModernEffects *out)
 {
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
     enum { MOST=PROJECTILE_LIST_CAPACITY+EXPLOSION_LIST_CAPACITY };
@@ -113638,8 +113642,10 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
             /* The near half of D1 lies 0.75 squares ahead. */
             const float size=scale/32.0f*(0.75f+side->back)/z;
             const float width=slot->width*size,height=slot->height*size;
+            /* F0115 draws a projectile after the creature of the same cell. */
             m11_dm1_modern_side_bitmap(out,spell?spell:DM1_EFFECT_THING,slot,flips,
-                center-0.5f*width-side->left,48.0f-height,width,height,z,depth);
+                center-0.5f*width-side->left,48.0f-height,width,height,z,depth,
+                z-0.1f,things);
         }else{
             static const uint8_t kinds[]={DM1_EFFECT_FIRE,DM1_EFFECT_SPARKS,
                 DM1_EFFECT_POISON,DM1_EFFECT_SMOKE};
@@ -113677,10 +113683,11 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
             const float center1=order[n].across==1.0f || order[n].across==-1.0f?
                 side->center+0.85f*(center-side->center):center;
             const float width=plan.draw_w*size,height=plan.draw_h*size;
+            /* F0115 draws explosions after everything else on the square. */
             m11_dm1_modern_side_bitmap(out,kinds[aspect],slot,0,
                 center1-0.5f*width-side->left,
                 side->horizon+(57.0f-side->horizon)*size-0.5f*height,
-                width,height,z,depth);
+                width,height,z,depth,z-0.4f,things);
         }
     }
     return out->count;

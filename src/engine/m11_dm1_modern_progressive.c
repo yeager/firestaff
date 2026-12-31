@@ -1678,13 +1678,15 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
         const int left=end?LATERAL_W-SOURCE_W:0;
         const M11_Dm1ModernSideView side={STONE_BACK,STONE_FOCAL,LATERAL_VIEW_CENTER,37.1f,
                                           (float)left};
+        static float nearest[SOURCE_W*SOURCE_H];
         float depth[SOURCE_W];
         SideFace hit;
         for(int x=0;x<SOURCE_W;x++){
             float along;
             (void)lateral_stone_ray(view,scene,camera,fill,0,left+x+0.5f,&depth[x],&along,&hit);
         }
-        if(!M11_GameView_CopyDm1ModernSideEffects(view,&side,depth,&effects))continue;
+        dm1_modern_side_things_page(nearest,SOURCE_W,SOURCE_H,things,scale,left,VIEW_Y);
+        if(!M11_GameView_CopyDm1ModernSideEffects(view,&side,depth,nearest,&effects))continue;
         if(!copied){
             if(bytes>capacity){
                 uint8_t *next=(uint8_t *)realloc(copy,bytes);

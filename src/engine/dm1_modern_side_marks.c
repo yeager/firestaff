@@ -266,6 +266,25 @@ void dm1_modern_side_things_note(uint8_t *out,const uint8_t *rgba,int scale,
     }
 }
 
+void dm1_modern_side_things_page(float *page,int pageWidth,int pageHeight,
+    const uint8_t *things,int scale,int left,int top)
+{
+    if(!page || pageWidth<1 || pageHeight<1)return;
+    memset(page,0,sizeof(*page)*(size_t)pageWidth*pageHeight);
+    if(!things || scale<1 || left<0 || top<0 || left+pageWidth>WIDTH || top+pageHeight>HEIGHT)return;
+    for(int y=0;y<pageHeight;y++)for(int x=0;x<pageWidth;x++){
+        int covered=0,nearest=0;
+        for(int row=0;row<scale;row++){
+            const uint8_t *at=things+((size_t)(top+y)*scale+row)*WIDTH*scale+(left+x)*scale;
+            for(int i=0;i<scale;i++)if(at[i]){
+                covered++;
+                if(!nearest || at[i]<nearest)nearest=at[i];
+            }
+        }
+        if(covered*2>=scale*scale)page[y*pageWidth+x]=nearest/16.0f;
+    }
+}
+
 void dm1_modern_side_doors_draw(uint8_t *rgba,int scale,int first,int last,
     const Dm1ModernSideColumn *columns,const Dm1ModernSideDoor *doors,
     const uint8_t (*pages)[224*136],const uint8_t (*palette)[3],

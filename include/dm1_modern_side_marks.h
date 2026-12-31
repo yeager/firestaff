@@ -30,6 +30,10 @@ typedef struct { float left,right,top,bottom,depth; } Dm1ModernSideThing;
  * The alpha channel must still hold the materials. Call it before the doors. */
 void dm1_modern_side_things_note(uint8_t *out,const uint8_t *rgba,int scale,
     int first,int last,const Dm1ModernSideThing *things,int count);
+/* The same distances for a page of source pixels that starts at left and top.
+ * A pixel that things cover at least half of holds the nearest, or else 0. */
+void dm1_modern_side_things_page(float *page,int pageWidth,int pageHeight,
+    const uint8_t *things,int scale,int left,int top);
 
 /* How a door stands. Closed is 0.25 for each quarter, or 1. */
 typedef struct { float closed; uint8_t vertical,seeThrough,button; } Dm1ModernSideDoor;

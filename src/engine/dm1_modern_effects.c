@@ -219,8 +219,10 @@ static void draw_body(uint8_t *canvas,int stride,int scale,const uint8_t *owners
                         0.38f*noise(nx*2.3f,ny*2.1f,seconds*2.1f+kind*3.0f);
                 if(burst){
                     const float dx=sx-midX,dy=sy-midY,far=sqrtf(dx*dx+dy*dy)+0.01f;
-                    n=0.66f*n+0.34f*noise(4.0f*dx/far+40.0f,4.0f*dy/far+40.0f,
-                                          far*0.09f-seconds*3.0f+100.0f);
+                    /* All rays meet in the middle, so they start outside it. */
+                    const float rays=0.34f*ramp(0.10f*size,0.32f*size,far);
+                    n+=rays*(noise(4.0f*dx/far+40.0f,4.0f*dy/far+40.0f,
+                                   far*0.09f-seconds*3.0f+100.0f)-n);
                 }
                 float heat=1.25f*density+(n-0.5f)*rough*(density<0.5f?density*2.0f:1.0f);
                 if(fills){

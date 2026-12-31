@@ -8,7 +8,6 @@
   original pixels at the edge of the picture, without a model.
 - Without carved stone (no OpenGL, or `FIRESTAFF_DM1_MODERN_STONE=0`) some
   views with a creature beside the corridor keep the original sprites.
-- Spells beside the corridor are drawn over nearer creatures.
 
 ## Modern carved stone
 
@@ -351,8 +350,7 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern side views
 
-Draw a creature that is nearer than a spell or an explosion in front of it. Shorten
-the scene draw while the party moves, which the
+Shorten the scene draw while the party moves, which the
 [kept dungeon](docs/dm1/modern_display_scaling.md#kept-dungeon) does not help.
 Then shorten contact shadows, reflections and the temporal filter, and
 keep the scene on the GPU instead of reading it back, first for FSR 1 at

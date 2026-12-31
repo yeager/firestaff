@@ -75,7 +75,7 @@ static int check_side(const char *archive)
         view.world.dungeon->tiles[1].squareData[
             in.mapX * view.world.dungeon->maps[1].height + in.mapY] = 0x20;
         REQUIRE(F0212_ORCH_CreateSourceProjectile_Compat(&view.world, &in, &slot), "side launch");
-        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, &effects) == 1 &&
+        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, NULL, &effects) == 1 &&
                 effects.kinds[1] == DM1_EFFECT_FIRE, "side %d fireball", side);
         for (int i = 0; i < 224 * 136; i++) if (effects.owners[i]) {
             if (i % 224 < left) left = i % 224;
@@ -84,8 +84,15 @@ static int check_side(const char *archive)
         /* The far left cell of that lane, from the camera behind the party. */
         const float at = 308.0f + (side - 0.25f) * 290.0f / 3.5625f - band.left;
         REQUIRE(abs((left + right) / 2 - (int)at) <= 3, "side %d at %d..%d for %d", side, left, right, (int)at);
-        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, shut, &effects),
+        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, shut, NULL, &effects),
                 "a wall hides side %d", side);
+        /* The fireball stands 3.5625 squares away. */
+        static float near[224 * 136], far[224 * 136];
+        for (int i = 0; i < 224 * 136; i++) { near[i] = 2.0f; far[i] = 3.5f; }
+        REQUIRE(!M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, near, &effects),
+                "a nearer creature hides side %d", side);
+        REQUIRE(M11_GameView_CopyDm1ModernSideEffects(&view, &band, open, far, &effects) == 1,
+                "side %d is in front of its own cell", side);
         M11_GameView_Shutdown(&view);
     }
     if (start(archive)) return 1;

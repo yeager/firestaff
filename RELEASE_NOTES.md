@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- A creature or item in the wide DM1 Modern side views now hides the part of a spell or explosion behind it, and explosions no longer show a small star in the middle.
 - The carved stone in DM1 and CSB Modern takes less work to draw, which helps most while the party walks and turns.
 - In DM1 for PC and in Chaos Strikes Back for FM Towns and Atari ST, creatures in the corridors beside you now stand where they belong. They were drawn in the middle of the view, or not at all. In DM1 this applies to Original and Modern.
 - In Chaos Strikes Back in Original mode, creatures, objects and spells no longer show through nearer walls and doors.

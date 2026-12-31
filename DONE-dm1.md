@@ -5,6 +5,14 @@ hands and party icons of the whole party disappeared from the top of the screen.
 A maximum of 0 mana is now accepted, and that champion shows no mana bar
 (CHAMDRAW.C F0287:307-346).
 
+## Spells behind creatures in the side views
+
+A creature or item in the wide Modern side views hides the part of a spell,
+explosion or thrown thing behind it. As in F0115 (ReDMCSB DUNVIEW.C), a spell
+covers the creature on its own cell and an explosion covers its whole square.
+`dm1_modern_side_marks` and `m11_dm1_pc34_spell_flight_real` check it. The rays
+of an explosion no longer meet in a small star.
+
 ## Creatures beside the corridor
 
 Creatures one square to the side were drawn in the middle of the view, or not

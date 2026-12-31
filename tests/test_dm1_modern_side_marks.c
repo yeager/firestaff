@@ -119,6 +119,11 @@ int main(void)
         dm1_modern_side_things_note(things,canvas,SCALE,0,WIDTH,&thing,1);
         CHECK(!things[100*SCALE*WIDTH+45*SCALE] && !things[100*SCALE*WIDTH+100*SCALE]);
         CHECK(things[100*SCALE*WIDTH+60*SCALE]==(behind?45:16));
+        static float nearest[224*136];
+        dm1_modern_side_things_page(nearest,224,136,things,SCALE,0,33);
+        CHECK(nearest[(100-33)*224+60]==(behind?45:16)/16.0f && !nearest[(100-33)*224+45]);
+        dm1_modern_side_things_page(nearest,224,136,NULL,SCALE,0,33);
+        CHECK(!nearest[(100-33)*224+60]);
         dm1_modern_side_field_draw(canvas,SCALE,0,WIDTH,columns,3.0f,things);
         int changed=0;
         for(int y=60*SCALE;y<140*SCALE;y++)for(int x=50*SCALE;x<70*SCALE;x++)
