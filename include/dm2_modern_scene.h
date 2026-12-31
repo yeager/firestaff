@@ -59,6 +59,7 @@ typedef struct DM2_ModernQuad {
     int sky;              /* so far away that it only turns with the party;
                              2 is a reflection beside another one */
     float thick;          /* depth of the solid behind the picture */
+    float dim;            /* the share of its light that it lacks */
     int lies;             /* DM2_QUAD_FACING, _WALL or _FLOOR */
     float aside, plane;
     int effect;           /* 0 the picture, 1 flames, 2 water, 3 blood, 4 a ball

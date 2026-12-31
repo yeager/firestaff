@@ -664,6 +664,26 @@ static int cut_screen(const WallScreen *cut, const DM2_ModernPicture *p, int sid
     return 1;
 }
 
+/* The champion in a mirror (9/91) comes as an ornament of its own, the first
+ * one of the two. It goes on the glass of the built machine. */
+static int cut_portrait(const DM2_ModernPicture *p, int side, float out, DM2_ModernQuad *quad)
+{
+    const float unit = ((float)p->forward - 0.5f + DM2_SCENE_EYE) * 160.0f / DM2_SCENE_FOCAL;
+    WallScreen whole = { 0 };
+    const float left = DM2_SCENE_CENTER_X - 160.0f * (float)p->side +
+        ((float)p->x - DM2_SCENE_CENTER_X) * unit;
+    whole.x0 = left;
+    whole.x1 = left + (float)p->w * unit;
+    if (p->flip & 1) {
+        whole.x0 = 2 * DM2_SCENE_CENTER_X - whole.x1;
+        whole.x1 = 2 * DM2_SCENE_CENTER_X - left;
+    }
+    whole.y0 = DM2_SCENE_HORIZON + ((float)p->y - DM2_SCENE_HORIZON) * unit;
+    whole.y1 = whole.y0 + (float)p->h * unit;
+    whole.out = 7.2f;
+    return cut_screen(&whole, p, side, out, quad);
+}
+
 /* Whether a wall picture is built (1), or gets built parts around it (2). */
 int dm2_modern_wall_fixture_known(int type)
 {
@@ -698,7 +718,7 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
         const int hearth = p->type == 56;
         add_effect(scene, 1, f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0),
                    f->z - (f->wall == 1 ? away : 0), hearth ? 0.035f : 0.385f,
-                   hearth ? 0.33f : 0.60f, hearth ? 0.34f : 0.17f, 1.0f);
+                   hearth ? 0.38f : 0.60f, hearth ? 0.46f : 0.17f, 1.0f);
     }
     if (p->type == 66) {
         /* The gate stands just before its wall. */
@@ -1007,6 +1027,11 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
             /* The crafted ones lean back into the alcove from its sill. */
             body.z = (float)p->forward - (body.kind == 2 ? 0.47f : 0.40f);
             body.y = n->low;
+            if (scene->style) {
+                /* On the rough lip of the hole, where it can be seen. */
+                body.z -= 0.10f;
+                body.y += 0.025f;
+            }
             laid = 1;
         }
         if (!laid) return 0;
@@ -1179,6 +1204,21 @@ static void add_spirit(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_M
     }
 }
 
+/* Hedges and rock stand out so far that they would cover the button beside a
+ * door. Then it hangs on their surface instead, at the same place in the view. */
+static float before_the_hedge(const DM2_ModernScene *scene, const DM2_ModernPicture *p, float out)
+{
+    const float aim = ((float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X) / DM2_SCENE_FOCAL;
+    const int column = DM2_SCENE_ASIDE + (aim > 0 ? 1 : -1);
+    const float reach = (0.44f - out) / fmaxf(fabsf(aim), 0.001f);
+    for (int ahead = 0; ahead <= p->forward; ++ahead) {
+        const float from = (float)ahead - 0.5f + DM2_SCENE_EYE;
+        if (scene->cells[ahead + DM2_SCENE_BEHIND][column] == DM2_SCENE_SOLID && reach < from + 1.0f)
+            return fmaxf(reach, from - out) - DM2_SCENE_EYE - 0.03f;
+    }
+    return (float)p->forward;
+}
+
 static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256][3],
                     uint64_t palette_key, int scale)
 {
@@ -1245,6 +1285,8 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         quad.thick = p->kind == DM2_MODERN_DOOR &&
             (float)p->w * (quad.z + DM2_SCENE_EYE) > 60.0f ? 0.055f
                    : p->kind == DM2_MODERN_DOOR_FRAME ? 0.13f : 0.0f;
+        if (p->kind == DM2_MODERN_DOOR && p->category == 9 && scene->style && !p->side && !aside)
+            quad.z = fminf(quad.z, before_the_hedge(scene, p, out));
         if (p->kind == DM2_MODERN_FLOOR && p->y > DM2_SCENE_HORIZON + 8) {
             quad.aside = (float)aside;
             quad.lies = DM2_QUAD_FLOOR;
@@ -1262,6 +1304,9 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (p->kind == DM2_MODERN_ORNAMENT && p->category == 9 && wall_screen(p->type) &&
             !cut_screen(wall_screen(p->type), &list->pictures[i], p->side,
                         scene->style ? out : 0.0f, &quad)) continue;
+        if (p->kind == DM2_MODERN_ORNAMENT && p->category == 22 &&
+            (beside || !cut_portrait(&list->pictures[i], p->side, scene->style ? out : 0.0f, &quad)))
+            continue;
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13) add_spell(scene, p, &quad);
         if (p->kind == DM2_MODERN_CREATURE && p->category == 15) add_spirit(scene, p, &quad);
         if (scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
@@ -1296,7 +1341,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     const DM2_V1_DungeonData *dungeon;
     Average wall = {{0}, 0}, floor = {{0}, 0}, ceiling = {{0}, 0};
     uint64_t palette_key;
-    int map, x, y, direction, planes = 0;
+    int map, x, y, direction, planes = 0, hollow = 0;
     float brightness;
     const float (*usual)[3];
     if (!view || !scene || !list || list->outdoor ||
@@ -1349,6 +1394,8 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         if (p->kind == DM2_MODERN_PLANE)
             add_average(p->y + p->h / 2 < VIEW_H / 2 ? &ceiling : &floor, p, palette);
         planes += p->kind == DM2_MODERN_PLANE;
+        /* Graphics set of map 38: its ceiling and floor are one row of black. */
+        hollow |= p->kind == DM2_MODERN_PLANE && p->h <= 1;
     }
     if (!planes) return 0;
     scene->rain = scene->sky ? list->rain : 0;
@@ -1376,6 +1423,19 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
     if (scene->light > 0.75f) scene->light = 0.75f;
     if (scene->light < 0.05f) scene->light = 0.05f;
     for (int i = 0; i < 3; ++i) scene->fog[i] = 0.009f * scene->light;
+    for (int i = 0; i < scene->quad_count; ++i)
+        /* The sparks of a teleporter are faint in the dark. */
+        if (scene->quads[i].key >> 32 == 0x7e1e9071u)
+            scene->quads[i].dim = 1.0f - fminf(1.0f, 0.20f + 1.8f * scene->light);
+    if (hollow) {
+        /* The last level has only its glowing floor. Around it is nothing. */
+        memset(scene->wall, 0, sizeof(scene->wall));
+        memset(scene->floor, 0, sizeof(scene->floor));
+        memset(scene->ceiling, 0, sizeof(scene->ceiling));
+        memset(scene->fog, 0, sizeof(scene->fog));
+        memset(scene->cells, DM2_SCENE_OPEN, sizeof(scene->cells));
+        scene->light = 0.55f;
+    }
     if (scene->sky) {
         /* The ground picture carries the hour. The torch adds to it. */
         scene->day = 0.035f + brightness * 6.0f;

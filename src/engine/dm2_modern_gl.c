@@ -292,7 +292,7 @@ static const char s_stoneFragment[] =
     " result+=albedo*(vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
     " result+=albedo*lamplight(vAt,n,vLevel.xz);\n"
     " result*=mix(0.55,1.0,ao);\n"
-    " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9;\n"
+    " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9*min(0.25+1.6*light,1.0);\n"
     /* Little light gets into an alcove. */
     " if(vCorners.y>1.2)result*=0.62;\n"
     /* Shafts above and below fade into the dark. */
@@ -1424,6 +1424,20 @@ static int in_view(const DM2_ModernScene *scene, float x, float z)
     return 0;
 }
 
+/* 10/5 and 10/58 cover the ground of their square. */
+static int is_brush(const DM2_ModernFixture *f)
+{
+    return f->wall == 5 && (f->type == 5 || f->type == 58);
+}
+
+static int under_brush(const DM2_ModernScene *scene, float x, float z)
+{
+    for (int i = 0; i < scene->fixture_count; ++i)
+        if (is_brush(&scene->fixtures[i]) && fabsf(scene->fixtures[i].x - x) < 0.5f &&
+            fabsf(scene->fixtures[i].z - z) < 0.5f) return 1;
+    return 0;
+}
+
 static int build_geometry(const DM2_ModernScene *scene)
 {
     const float roof = DM2_SCENE_ROOF, ground = -DM2_SCENE_GROUND;
@@ -1438,6 +1452,9 @@ static int build_geometry(const DM2_ModernScene *scene)
     frame.x = (float)(scene->party_x & 63);
     frame.y = (float)(scene->party_y & 63);
     frame.cave = scene->style == 1;
+    /* Brush comes first, because grass and hedges may use all vertices. */
+    for (int i = 0; i < scene->fixture_count; ++i)
+        if (is_brush(&scene->fixtures[i])) add_fixture(&frame, &scene->fixtures[i]);
     for (int row = 0; row < DM2_SCENE_ROWS; ++row)
         for (int column = 0; column < DM2_SCENE_COLUMNS; ++column) {
             const float x = (float)(column - DM2_SCENE_ASIDE) - 0.5f;
@@ -1479,14 +1496,14 @@ static int build_geometry(const DM2_ModernScene *scene)
                 add_wall(scene, &frame, &(Dm2Face){ {x + 1, ground, z}, {0,0,1},
                     {0, top - ground, 0}, {-1,0,0}, {nearEnd, farEnd, 1, open}, 0 }, row, column, 1);
             if (scene->style == 2 && row >= DM2_SCENE_BEHIND - 1 &&
-                !(scene->cells[row][column] & DM2_SCENE_PIT))
+                !(scene->cells[row][column] & DM2_SCENE_PIT) && !under_brush(scene, x + 0.5f, z + 0.5f))
                 add_grass(&frame, x + 0.5f, z + 0.5f);
             if (frame.cave && row >= DM2_SCENE_BEHIND - 1 &&
                 !find_hatch(scene, x, z, 0, hatch) && !find_hatch(scene, x, z, 1, hatch))
                 add_spikes(&frame, x + 0.5f, z + 0.5f, scene->sky);
         }
     for (int i = 0; i < scene->fixture_count; ++i)
-        add_fixture(&frame, &scene->fixtures[i]);
+        if (!is_brush(&scene->fixtures[i])) add_fixture(&frame, &scene->fixtures[i]);
     return s_dm2gl.failed ? 0 : s_dm2gl.count;
 }
 
@@ -1783,8 +1800,8 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
             g->Uniform4fv(uniform(program, "place"), 1, place);
             g->Uniform1f(uniform(program, "z"), z);
             g->Uniform1f(uniform(program, "shade"),
-                quad->effect > 1 ? quad->relight :
-                slice ? 0.62f - 0.30f * (float)slice / SLICES : 1.0f);
+                (1.0f - quad->dim) * (quad->effect > 1 ? quad->relight :
+                slice ? 0.62f - 0.30f * (float)slice / SLICES : 1.0f));
             g->DrawArrays(GL_TRIANGLE_STRIP, 0, quad->lies ? 50 : 4);
         }
     }

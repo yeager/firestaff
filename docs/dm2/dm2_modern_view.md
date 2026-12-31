@@ -116,6 +116,17 @@ its square is, and depth only decides what hides what.
   eight such lamps. Original has no light of this kind.
 - The SPELL_MISSILES pictures 0, 3 and 6 are drawn as glowing balls and 2 and 4
   as lightning with a shine around it. `add_spell` holds the list.
+- The champion in a mirror is an ornament of its own (category 22), recorded
+  before the machine around it. `cut_portrait` puts it on the machine's glass.
+- The button beside a door would hang behind a hedge or rough rock.
+  `before_the_hedge` moves it to their surface, at the same place in the view,
+  so the click area fits.
+- Brush (FLOOR_GFX 5 and 58) is built before the grass, which stays away from
+  its squares, because grass and hedges may use all vertices.
+- Map 38 has a ceiling and floor of one black row. The scene is then `hollow`:
+  no walls, only the glowing floor and what stands on it.
+- What shines by itself and the sparks of a teleporter get fainter in the dark,
+  as the palette does in Original.
 - Messages and the pointer are the pixels that differ between the finished
   frame and the recorded view.
 

@@ -697,6 +697,12 @@ int main(void)
     int passed = 0;
 
     if (!archive || !*archive) return 77;
+    {
+        /* CTest names an archive per edition. Without the file, skip. */
+        FILE *file = fopen(archive, "rb");
+        if (!file) return 77;
+        fclose(file);
+    }
     spec.gameId = "dm2";
     spec.sourceId = "dm2";
     spec.title = "DUNGEON MASTER II";

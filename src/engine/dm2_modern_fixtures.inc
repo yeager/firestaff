@@ -10,9 +10,9 @@ typedef void (*Dm2Shape)(const void *shape, float a, float b, float out[3]);
  * worn smooth, 4 is cloth and 5 is mail. */
 typedef struct Dm2Paint { float color[3]; int metal; } Dm2Paint;
 
-static const Dm2Paint s_paintStone = { {1.12f, 1.22f, 1.08f}, 0 };
+static const Dm2Paint s_paintStone = { {0.98f, 1.02f, 0.88f}, 0 };
 static const Dm2Paint s_paintRock = { {1.55f, 0.76f, 0.30f}, 0 };
-static const Dm2Paint s_paintOak = { {1.85f, 1.05f, 0.45f}, 0 };
+static const Dm2Paint s_paintOak = { {0.68f, 0.36f, 0.13f}, 0 };
 static const Dm2Paint s_paintBark = { {0.95f, 0.72f, 0.46f}, 0 };
 static const Dm2Paint s_paintIron = { {0.34f, 0.34f, 0.36f}, 1 };
 static const Dm2Paint s_paintBronze = { {2.0f, 1.05f, 0.36f}, 1 };
@@ -153,6 +153,24 @@ static void add_bar(const float from[3], const float to[3], float r0, float r1, 
               (float[2]){ sqrtf(length), 6.2831853f * fmaxf(r0, r1) }, paint, 0);
 }
 
+/* A thin stick with three sides, for brush. */
+static void add_twig(const float from[3], const float to[3], float r0, float r1, const Dm2Paint *paint)
+{
+    Dm2Bar bar = { .r0 = r0, .r1 = r1 };
+    float along[3], middle[3];
+    for (int k = 0; k < 3; ++k) {
+        bar.from[k] = from[k];
+        bar.to[k] = to[k];
+        along[k] = to[k] - from[k];
+        middle[k] = 0.5f * (from[k] + to[k]);
+    }
+    cross3(along, (float[3]){ 0.12f, 0.98f, 0.05f }, bar.side);
+    normalize3(bar.side);
+    cross3(bar.side, along, bar.up);
+    normalize3(bar.up);
+    add_patch(bar_point, &bar, 1, 3, 0, middle, (float[2]){ 0.1f, 6.2831853f * r0 }, paint, 0);
+}
+
 /* A point beside a fixture, turned with the map. */
 static void beside(const Dm2Frame *frame, float x, float z, float mx, float my, float y,
                    float out[3])
@@ -214,6 +232,13 @@ static void add_table(const Dm2Frame *frame, float x, float z)
     const float base = -DM2_SCENE_GROUND;
     add_turned(frame, x, z, base, leg, SDL_arraysize(leg), 24, 4, &s_paintOak, 0);
     add_turned(frame, x, z, base, rim, SDL_arraysize(rim), 48, 4, &s_paintOak, 0);
+    for (int i = 0; i < 4; ++i) {
+        const float a = 0.7854f + 1.5708f * (float)i;
+        float from[3], to[3];
+        beside(frame, x, z, 0.10f * cosf(a), 0.10f * sinf(a), base + 0.075f, from);
+        beside(frame, x, z, 0.27f * cosf(a), 0.27f * sinf(a), base + 0.022f, to);
+        add_bar(from, to, 0.042f, 0.026f, 4, &s_paintOak);
+    }
     /* The boards run along one axis of the map. */
     for (int i = 0; i < PLANKS; ++i) {
         enum { CUTS = 6 };
@@ -314,6 +339,41 @@ static void add_bowl_of_fire(const Dm2Frame *frame, float x, float z)
     }
 }
 
+/* A flat face between four corners. */
+static void quad_point(const void *shape, float a, float b, float out[3])
+{
+    const float (*at)[3] = shape;
+    for (int k = 0; k < 3; ++k)
+        out[k] = (1 - b) * (at[0][k] + a * (at[1][k] - at[0][k])) + b * (at[3][k] + a * (at[2][k] - at[3][k]));
+}
+
+/* A flat-topped block, `behind` the middle of its square as it faces way.
+ * size is half its length, its foot, half its depth and how tall it is. */
+static void add_plinth(const Dm2Frame *frame, float x, float z, float behind, const float size[4],
+                       int way, const Dm2Paint *paint)
+{
+    static const float turn[4][2] = { {1, 0}, {0, 1}, {-1, 0}, {0, -1} };
+    static const float round[4][2] = { {-1, -1}, {1, -1}, {1, 1}, {-1, 1} };
+    const float *t = turn[way & 3];
+    float at[2][4][3], inside[3];
+    for (int k = 0; k < 4; ++k)
+        for (int up = 0; up < 2; ++up) {
+            const float a = round[k][0] * (size[0] - 0.012f * (float)up);
+            const float b = behind + round[k][1] * (size[2] - 0.012f * (float)up);
+            beside(frame, x, z, a * t[0] - b * t[1], a * t[1] + b * t[0],
+                   -DM2_SCENE_GROUND + size[1] + (up ? size[3] : 0), at[up][k]);
+        }
+    for (int k = 0; k < 3; ++k) inside[k] = 0.5f * (at[0][0][k] + at[1][2][k]);
+    for (int k = 0; k < 5; ++k) {
+        float face[4][3];
+        const int n = (k + 1) & 3;
+        for (int i = 0; i < 4; ++i)
+            memcpy(face[i], k == 4 ? at[1][i] : at[i > 1][i == 0 || i == 3 ? k : n], sizeof(face[i]));
+        add_patch(quad_point, face, 6, 2, 3, inside,
+                  (float[2]){ 2 * size[k == 1 || k == 3 ? 2 : 0], k == 4 ? 2 * size[2] : size[3] }, paint, 0);
+    }
+}
+
 /* The leaves of one twig: a ball of cards around `end`. */
 static void add_leaf_ball(const Dm2Frame *frame, int mx, int my, int id, const float end[3],
                           float ball, int leaves, float grow)
@@ -343,11 +403,11 @@ static void add_leaf_ball(const Dm2Frame *frame, int mx, int my, int id, const f
 }
 
 /* A leafy tree: a trunk that forks twice and a cloud of leaves at the ends. */
-static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
+static void add_tree(const Dm2Frame *frame, float x, float z)
 {
     enum { BOUGHS = 7, TWIGS = 3 };
-    const float base = -DM2_SCENE_GROUND, fork = slender ? 0.30f : 0.34f;
-    const float thick = slender ? 0.038f : 0.075f;
+    const float base = -DM2_SCENE_GROUND, fork = 0.34f;
+    const float thick = 0.075f;
     const float distance = z + DM2_SCENE_EYE;
     const int mx = (int)lroundf(frame->x + x * frame->right[0] + z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + x * frame->right[1] + z * frame->ahead[1]);
@@ -358,7 +418,7 @@ static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
     add_turned(frame, x, z, base, trunk, SDL_arraysize(trunk), 18, 0, &s_paintBark, 0.22f);
     for (int i = 0; i < BOUGHS; ++i) {
         const float turn = 6.2831853f * ((float)i + 0.7f * hash3(mx, my, i, 101)) / BOUGHS;
-        const float out = (slender ? 0.20f : 0.24f) * (i ? 0.75f + 0.4f * hash3(mx, my, i, 102) : 0.1f);
+        const float out = 0.24f * (i ? 0.75f + 0.4f * hash3(mx, my, i, 102) : 0.1f);
         const float up = fork + (i ? 0.14f + 0.20f * hash3(mx, my, i, 103) : 0.30f);
         float root[3], tip[3];
         beside(frame, x, z, 0.3f * thick * cosf(turn), 0.3f * thick * sinf(turn),
@@ -369,7 +429,7 @@ static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
             const int id = i * TWIGS + j;
             const float spin = turn + 2.0f * (hash3(mx, my, id, 104) - 0.5f) + (float)(j - 1);
             const float reach = 0.10f + 0.09f * hash3(mx, my, id, 105);
-            const float ball = (slender ? 0.085f : 0.125f) * (0.8f + 0.5f * hash3(mx, my, id, 106));
+            const float ball = 0.125f * (0.8f + 0.5f * hash3(mx, my, id, 106));
             float end[3];
             beside(frame, tip[0], tip[2], reach * cosf(spin), reach * sinf(spin),
                    tip[1] + 0.03f + 0.10f * hash3(mx, my, id, 107), end);
@@ -378,6 +438,59 @@ static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
             add_leaf_ball(frame, mx, my, id, end, ball, leaves, grow);
         }
     }
+}
+
+/* A gnarled tree: two pale trunks wind about each other, with crooked boughs
+ * that end in tufts of long leaves. */
+static void add_twisted_tree(const Dm2Frame *frame, float x, float z)
+{
+    static const Dm2Paint wood = { {1.10f, 0.92f, 0.56f}, 0 };
+    /* Trunk, height, turn in the map, length and rise. */
+    static const float bough[][5] = { {0, 0.30f, 2.7f, 0.24f, 0.02f}, {1, 0.36f, 5.9f, 0.27f, 0.05f},
+        {0, 0.44f, 3.6f, 0.26f, 0.10f}, {1, 0.50f, 0.6f, 0.24f, 0.12f}, {0, 0.56f, 2.1f, 0.18f, 0.14f},
+        {1, 0.60f, 4.9f, 0.20f, 0.13f}, {0, 0.64f, 0.2f, 0.15f, 0.16f}, {1, 0.64f, 3.1f, 0.14f, 0.17f} };
+    enum { STEPS = 13 };
+    const float base = -DM2_SCENE_GROUND, distance = z + DM2_SCENE_EYE;
+    const int mx = (int)lroundf(frame->x + x * frame->right[0] + z * frame->ahead[0]);
+    const int my = (int)lroundf(frame->y + x * frame->right[1] + z * frame->ahead[1]);
+    const int leaves = distance < 2.6f ? 46 : distance < 3.7f ? 30 : 20;
+    const int first = s_dm2gl.count;
+    float line[2][STEPS + 1][3];
+    for (int k = 0; k < 2; ++k)
+        for (int i = 0; i <= STEPS; ++i) {
+            const float t = (float)i / STEPS, a = 3.1416f * (float)k + 5.2f * t;
+            const float wide = 0.055f + 0.06f * sinf(6.0f * t) * t + 0.05f * t;
+            beside(frame, x, z, wide * cosf(a) + 0.05f * sinf(4.0f * t), wide * sinf(a), base + 0.66f * t, line[k][i]);
+            if (i) add_bar(line[k][i - 1], line[k][i], 0.043f - 0.028f * (t - 1.0f / STEPS), 0.043f - 0.028f * t, 4, &wood);
+        }
+    for (int i = 0; i < 9; ++i) {
+        /* Roots. */
+        const float a = 0.698f * (float)i, reach = 0.15f + 0.05f * sinf(2.6f * (float)i);
+        float from[3], to[3];
+        beside(frame, x, z, 0.05f * cosf(a), 0.05f * sinf(a), base + 0.075f, from);
+        beside(frame, x, z, reach * cosf(a + 0.3f), reach * sinf(a + 0.3f), base - 0.004f, to);
+        add_bar(from, to, 0.034f, 0.009f, 4, &wood);
+    }
+    for (int i = 0; i < (int)SDL_arraysize(bough); ++i) {
+        const float *b = bough[i], turn = b[2];
+        const float *root = line[(int)b[0]][(int)(b[1] / 0.66f * STEPS)];
+        float mid[3], end[3], spur[3], twig[3];
+        beside(frame, root[0], root[2], 0.55f * b[3] * cosf(turn - 0.35f), 0.55f * b[3] * sinf(turn - 0.35f),
+               root[1] + 0.15f * b[4] - 0.01f, mid);
+        beside(frame, root[0], root[2], b[3] * cosf(turn + 0.15f), b[3] * sinf(turn + 0.15f), root[1] + b[4], end);
+        beside(frame, mid[0], mid[2], 0.10f * cosf(turn - 1.3f), 0.10f * sinf(turn - 1.3f), mid[1] + 0.09f, twig);
+        beside(frame, root[0], root[2], 0.10f * cosf(turn + 2.2f), 0.10f * sinf(turn + 2.2f), root[1] - 0.03f, spur);
+        add_bar(root, mid, 0.024f, 0.015f, 4, &wood);
+        add_bar(mid, end, 0.015f, 0.008f, 4, &wood);
+        add_bar(mid, twig, 0.011f, 0.004f, 4, &wood);
+        add_bar(root, spur, 0.014f, 0.001f, 4, &wood);
+        if (s_dm2gl.count > s_dm2gl.limit) break;
+        add_leaf_ball(frame, mx, my, 40 + i, end, 0.085f, leaves, 1.9f);
+        add_leaf_ball(frame, mx, my, 60 + i, twig, 0.055f, leaves / 2, 1.7f);
+    }
+    /* Its leaves are lighter than a hedge. */
+    for (int i = first; i < s_dm2gl.count; ++i)
+        if (s_dm2gl.vertices[i].kind == 5) s_dm2gl.vertices[i].corners[1] *= 2.2f;
 }
 
 #include "dm2_modern_wall_fixtures.inc"
@@ -390,7 +503,9 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float drum[][2] = { {0.315f, 0}, {0.318f, 0.11f}, {0.300f, 0.125f},
         {0.268f, 0.30f}, {0.262f, 0.305f}, {0.225f, 0.315f}, {0.225f, 0.335f},
         {0.265f, 0.345f}, {0.272f, 0.36f}, {0.272f, 0.42f}, {0.245f, 0.445f},
-        {0.250f, 0.46f}, {0.300f, 0.59f}, {0.318f, 0.605f}, {0.318f, 0.72f} };
+        {0.250f, 0.46f}, {0.292f, 0.565f}, {0.250f, 0.572f}, {0.250f, 0.592f},
+        {0.318f, 0.600f}, {0.318f, 0.72f} };
+    static const Dm2Paint dull = { {0.66f, 0.68f, 0.60f}, 0 };
     static const float pipe[][2] = { {0.158f, 0}, {0.158f, 0.035f}, {0.130f, 0.045f},
         {0.130f, 0.235f}, {0.158f, 0.24f}, {0.158f, 0.27f}, {0.130f, 0.275f},
         {0.130f, 0.455f}, {0.158f, 0.46f}, {0.158f, 0.49f}, {0.130f, 0.495f},
@@ -421,7 +536,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     if (add_standing(frame, f)) return;
     switch (f->type) {
     case 5: case 8:
-        add_turned(frame, x, z, base, drum, SDL_arraysize(drum), 40, 3, &s_paintStone, 0);
+        add_turned(frame, x, z, base, drum, SDL_arraysize(drum), 40, 3, &dull, 0);
         break;
     case 39:
         add_turned(frame, x, z, base, pipe, SDL_arraysize(pipe), 32, 3, &s_paintStone, 0);
@@ -452,8 +567,11 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     case 25: case 59: case 60:
         add_table(frame, x, z);
         break;
-    case 4: case 20:
-        add_tree(frame, x, z, f->type == 4);
+    case 4:
+        add_twisted_tree(frame, x, z);
+        break;
+    case 20:
+        add_tree(frame, x, z);
         break;
     case 45:
         add_barrel(frame, x, z);
@@ -476,16 +594,22 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         break;
     }
     case 57: {
-        /* Two stones side by side, across the way they face. */
+        static const Dm2Paint pale = { {1.32f, 1.32f, 1.18f}, 0 };
+        /* Two stones side by side, across the way they face, and the coffin
+         * behind them. */
+        static const float step[4][4] = { /* half its length, how high, half its depth, how tall */
+            {0.300f, 0.000f, 0.260f, 0.055f}, {0.265f, 0.055f, 0.225f, 0.030f},
+            {0.235f, 0.085f, 0.195f, 0.195f}, {0.215f, 0.280f, 0.175f, 0.045f} };
         for (int side = -1; side <= 1; side += 2) {
             static const float turn[4][2] = { {1, 0}, {0, 1}, {-1, 0}, {0, -1} };
             float at[3];
-            const float across = 0.30f * (float)side, depth = 0.10f;
+            const float across = 0.30f * (float)side, depth = -0.36f;
             const int d = f->heading & 3;
             beside(frame, x, z, across * turn[d][0] - depth * turn[d][1],
                    across * turn[d][1] + depth * turn[d][0], 0, at);
-            add_slab(frame, at[0], at[2], 0.21f, 0.42f, 0.10f, d, &s_paintStone);
+            add_slab(frame, at[0], at[2], 0.21f, 0.42f, 0.10f, d, &pale);
         }
+        for (int i = 0; i < 4; ++i) add_plinth(frame, x, z, 0.03f, step[i], f->heading, &pale);
         break;
     }
     default:

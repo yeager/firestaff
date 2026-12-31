@@ -1,13 +1,13 @@
 /* Part of dm2_modern_wall_fixtures.inc: machines, stones, statues, plates,
  * plants and other single things on a wall. Places are given as there. */
 
-static const Dm2Paint s_paintGold = { {2.0f, 1.30f, 0.22f}, 1 };
+static const Dm2Paint s_paintGold = { {1.70f, 0.85f, 0.09f}, 1 };
 static const Dm2Paint s_paintRed = { {1.25f, 0.05f, 0.04f}, 3 };
 static const Dm2Paint s_paintRedPlate = { {1.05f, 0.09f, 0.07f}, 1 };
 static const Dm2Paint s_paintBone = { {1.75f, 1.62f, 1.28f}, 3 };
 static const Dm2Paint s_paintWhite = { {2.0f, 2.0f, 1.95f}, 3 };
 static const Dm2Paint s_paintBlack = { {0.10f, 0.10f, 0.11f}, 1 };
-static const Dm2Paint s_paintMachine = { {1.15f, 1.20f, 1.28f}, 1 };
+static const Dm2Paint s_paintMachine = { {0.72f, 0.76f, 0.83f}, 1 };
 static const Dm2Paint s_paintBasalt = { {0.40f, 0.43f, 0.50f}, 0 };
 static const Dm2Paint s_paintCarved = { {1.02f, 1.05f, 1.00f}, 3 };
 static const Dm2Paint s_paintLeaf = { {0.10f, 0.62f, 0.16f}, 3 };
@@ -497,7 +497,7 @@ static void wall_gargoyle(const DM2_ModernFixture *f)
     static const float holding[][4] = { {109, 73, 14, 5}, {97, 78, 17, 4}, {90, 63, 19, 3.2f},
                                         {88, 61, 19, 3.6f} };
     static const float resting[][4] = { {131, 74, 13, 5}, {137, 87, 16, 4}, {132, 97, 22, 3} };
-    static const Dm2Paint gray = { {0.62f, 0.68f, 0.66f}, 3 };
+    static const Dm2Paint gray = { {0.23f, 0.27f, 0.22f}, 3 };
     const Dm2Paint *stone = &gray;
     wall_box(f, 99, 99, 141, 107, 28, stone);
     wall_ball(f, 120, 87, 12, 14, 13, 13, stone);
@@ -539,7 +539,7 @@ static void wall_terminal(const DM2_ModernFixture *place)
     /* It stands back in the rock. */
     DM2_ModernFixture sunk = *place;
     const DM2_ModernFixture *f = &sunk;
-    static const Dm2Paint shell = { {0.72f, 0.85f, 0.70f}, 1 };
+    static const Dm2Paint shell = { {0.31f, 0.37f, 0.35f}, 1 };
     static const Dm2Paint yellow = { {1.9f, 1.3f, 0.05f}, 0 };
     static const float inside[3] = { 111, 60, 0 };
     sunk.out -= 0.08f;

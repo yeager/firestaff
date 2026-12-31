@@ -3,13 +3,15 @@
  * square ahead, where a square is FOCAL / (0.5 + EYE) = 160 pixels wide and
  * the floor is at row 121, and as the distance out from the wall in pixels. */
 
-static const Dm2Paint s_paintSteel = { {1.7f, 1.7f, 1.6f}, 1 };
-static const Dm2Paint s_paintPlate = { {1.5f, 1.46f, 1.28f}, 1 };
-static const Dm2Paint s_paintGray = { {1.9f, 1.9f, 1.7f}, 0 };
-static const Dm2Paint s_paintRust = { {1.7f, 0.62f, 0.18f}, 0 };
-static const Dm2Paint s_paintBrass = { {1.9f, 1.25f, 0.40f}, 1 };
+static const Dm2Paint s_paintSteel = { {0.95f, 0.97f, 1.0f}, 1 };
+static const Dm2Paint s_paintPlate = { {0.80f, 0.80f, 0.77f}, 1 };
+static const Dm2Paint s_paintGray = { {1.20f, 1.18f, 1.05f}, 0 };
+static const Dm2Paint s_paintRust = { {0.95f, 0.38f, 0.08f}, 0 };
+static const Dm2Paint s_paintBrass = { {1.55f, 0.90f, 0.22f}, 1 };
 static const Dm2Paint s_paintGem = { {0.10f, 0.75f, 0.25f}, 1 };
 static const Dm2Paint s_paintFence = { {0.55f, 0.52f, 0.50f}, 1 };
+static const Dm2Paint s_paintSoot = { {0.10f, 0.05f, 0.02f}, 0 };
+static const Dm2Paint s_paintAmber = { {1.25f, 0.55f, 0.03f}, 3 };
 static const Dm2Paint s_paintDark = { {0.01f, 0.01f, 0.01f}, 0 };
 
 /* Things in the middle of a square use these helpers with `wall` 4, in the
@@ -304,7 +306,7 @@ static void curtain_point(const void *shape, float a, float b, float out[3])
 
 static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float flare)
 {
-    static const Dm2Paint cloth = { {1.35f, 0.42f, 0.12f}, 0 };
+    static const Dm2Paint cloth = { {0.66f, 0.21f, 0.05f}, 0 };
     const Dm2Curtain curtain = { f, x0, x1, 34, 92, flare };
     const int first = s_dm2gl.count;
     float inside[3];
@@ -354,7 +356,7 @@ static void wall_signpost(const DM2_ModernFixture *f)
 /* A dressed stone mantel around burning logs. */
 static void wall_fireplace(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint marble = { {1.15f, 1.18f, 1.15f}, 0 };
+    static const Dm2Paint marble = { {0.62f, 0.65f, 0.67f}, 0 };
     static const Dm2Paint soot = { {0.05f, 0.045f, 0.04f}, 0 };
     static const Dm2Paint ember = { {0.75f, 0.20f, 0.05f}, 0 };
     wall_box(f, 78, 60, 143, 121, 1, &soot);
@@ -543,8 +545,8 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_bar(f, 42, 37, 8, 181, 37, 8, 1.8f, 1.8f, 3, &s_paintBrass);
         wall_bar(f, 45, 37, 8, 41, 37, 8, 3.2f, 1.6f, 3, &s_paintBrass);
         wall_bar(f, 178, 37, 8, 182, 37, 8, 3.2f, 1.6f, 3, &s_paintBrass);
-        wall_curtain(f, 54, 102, -2);
-        wall_curtain(f, 120, 167, 1);
+        wall_curtain(f, 54, 86, -2);
+        wall_curtain(f, 138, 168, 1);
         break;
     case 87: {
         wall_box(f, 72, 29, 152, 99, 3, &s_paintPlate);
@@ -562,10 +564,14 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         break;
     }
     case 99: case 100:
-        wall_box(f, 102, 26, 121, 45, 4, &s_paintBronze);
-        for (int i = 0; i < 6; ++i)
-            wall_stud(f, i & 1 ? 116.0f : 107.0f, 30.0f + 5.5f * (float)(i / 2), 2.6f, 4,
-                      &s_paintBrass);
+        /* Two rows of golden bars in a dark frame. */
+        wall_box(f, 102, 26, 121, 45, 2.5f, &s_paintSoot);
+        wall_window(f, 102, 26, 121, 45, 1.2f, 4.5f, 2.5f, &s_paintAmber);
+        for (int i = 0; i < 8; ++i) {
+            const float x = i & 1 ? 112.2f : 104.2f, y = 28.2f + 4.0f * (float)(i / 2);
+            wall_box(f, x, y, x + 6.6f, y + 2.8f, 3.4f, &s_paintAmber);
+            wall_box(f, x + 0.7f, y + 0.5f, x + 5.9f, y + 1.7f, 3.9f, &s_paintAmber);
+        }
         break;
     case 9:
         wall_knight(f);

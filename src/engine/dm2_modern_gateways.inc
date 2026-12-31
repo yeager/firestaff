@@ -60,7 +60,7 @@ static void gate_cave(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 14 is a gate of boulders and 15 has a beam of wood across them. */
 static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint gray = { {1.12f, 1.12f, 1.16f}, 0 };
+    static const Dm2Paint gray = { {0.92f, 0.90f, 0.76f}, 0 };
     const int wood = f->type == 15;
     const float left = wood ? 42 : 30, right = wood ? 70 : 68, top = wood ? 26 : 14;
     for (int side = 0; side < 2; ++side) {
@@ -103,7 +103,7 @@ static void gate_boulders(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 26, 27 and 28 are arches of dressed stone, with joints between the blocks. */
 static void gate_arch(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint pale = { {1.35f, 1.35f, 1.28f}, 0 };
+    static const Dm2Paint pale = { {1.12f, 1.10f, 0.96f}, 0 };
     static const float tall[][4] = { /* outer x, y and inner x, y */
         {29, 111, 50, 111}, {29, 88, 50, 88}, {29, 66, 50, 66}, {30, 45, 51, 47}, {34, 22, 55, 31},
         {44, 2, 63, 18}, {60, -13, 74, 8}, {84, -20, 90, 3}, {112, -22, 112, 2} };
@@ -187,7 +187,7 @@ static void gate_square(const DM2_ModernFixture *f)
 /* 23: two winged beasts of stone crouch on boulders below a vine. */
 static void gate_beasts(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint stone = { {0.80f, 0.82f, 0.90f}, 0 };
+    static const Dm2Paint stone = { {0.74f, 0.76f, 0.74f}, 0 };
     static const Dm2Paint vine = { {0.95f, 0.62f, 0.25f}, 0 };
     float stem[8][4];
     for (int side = 0; side < 2; ++side) {
@@ -240,30 +240,31 @@ static void gate_beasts(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 29, 32 and 50: two old trees lean together over the way. */
 static void gate_trees(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
+    static const Dm2Paint bark = { {0.88f, 0.52f, 0.25f}, 0 };
     static const float crown[][3] = { {24, 34, 20}, {38, 16, 22}, {58, 2, 22}, {82, -8, 22}, {112, -13, 22},
         {142, -8, 22}, {166, 2, 22}, {186, 16, 22}, {200, 34, 20}, {36, 50, 15}, {188, 50, 15},
         {60, 24, 13}, {164, 24, 13}, {96, 6, 13}, {128, 6, 13} };
     for (int side = 0; side < 2; ++side) {
         const float s = side ? 1.0f : -1.0f, more = side ? 2.5f : 0.0f;
-        const float trunk[7][4] = { {112 + 64 * s, 112, 0, 14}, {112 + 62 * s, 96, 1, 10.5f}, {112 + (59 + more) * s, 76, 3, 9},
-            {112 + (56 - more) * s, 56, 2, 8}, {112 + 49 * s, 38, 0, 5.5f}, {112 + 33 * s, 26, 2, 3.8f},
-            {112 + 8 * s, 14, 1, 2} };
-        const float bough[4][4] = { {112 + 57 * s, 58, 2, 6}, {112 + 63 * s, 36, -4, 5}, {112 + 58 * s, 12, -3, 4},
+        const float trunk[7][4] = { {112 + 64 * s, 112, 0, 21}, {112 + 62 * s, 96, 1, 15.5f}, {112 + (59 + more) * s, 76, 3, 13},
+            {112 + (56 - more) * s, 56, 2, 12}, {112 + 49 * s, 38, 0, 9}, {112 + 33 * s, 26, 2, 5.5f},
+            {112 + 8 * s, 14, 1, 2.6f} };
+        const float bough[4][4] = { {112 + 57 * s, 58, 2, 10}, {112 + 63 * s, 36, -4, 8}, {112 + 58 * s, 12, -3, 4},
             {112 + 40 * s, -8, 0, 2.5f} };
         for (int i = 0; i + 1 < 7; ++i)
             wall_bar(f, trunk[i][0], trunk[i][1], trunk[i][2], trunk[i + 1][0], trunk[i + 1][1], trunk[i + 1][2],
-                     trunk[i][3], trunk[i + 1][3], 0, &s_paintBark);
+                     trunk[i][3], trunk[i + 1][3], 0, &bark);
         for (int i = 0; i + 1 < 4; ++i)
             wall_bar(f, bough[i][0], bough[i][1], bough[i][2], bough[i + 1][0], bough[i + 1][1], bough[i + 1][2],
-                     bough[i][3], bough[i + 1][3], 0, &s_paintBark);
+                     bough[i][3], bough[i + 1][3], 0, &bark);
         for (int i = 0; i < 9; ++i) {
             /* Roots grip the ground. */
-            const float a = 0.698f * (float)i + (float)side, reach = 21 + 7 * sinf(2.6f * (float)i);
+            const float a = 0.698f * (float)i + (float)side, reach = 29 + 9 * sinf(2.6f * (float)i);
             const float x = 112 + 63 * s;
             wall_bar(f, x + 5 * cosf(a), 92, 5 * sinf(a), x + 0.6f * reach * cosf(a), 107, 0.6f * reach * sinf(a),
-                     5, 3.6f, 0, &s_paintBark);
+                     8, 5.2f, 0, &bark);
             wall_bar(f, x + 0.6f * reach * cosf(a), 107, 0.6f * reach * sinf(a), x + reach * cosf(a), 112,
-                     reach * sinf(a), 3.6f, 1, 0, &s_paintBark);
+                     reach * sinf(a), 5.2f, 1, 0, &bark);
         }
     }
     for (int i = 0; i < (int)SDL_arraysize(crown); ++i)
@@ -296,8 +297,11 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const Dm2Paint dead = { {0.62f, 0.44f, 0.34f}, 0 };
     const int mx = (int)lroundf(frame->x + f->x * frame->right[0] + f->z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + f->x * frame->right[1] + f->z * frame->ahead[1]);
-    const int leafy = f->type == 58, count = leafy ? 90 : 150;
+    const int leafy = f->type == 58, count = (leafy ? 110 : 170) * (f->z < 1.5f ? 3 : 2);
+    static const Dm2Paint mold = { {0.36f, 0.25f, 0.16f}, 0 };
+    static const float heap[][2] = { {0.60f, -0.004f}, {0.45f, 0.012f}, {0.25f, 0.022f}, {0, 0.026f} };
     if (s_dm2gl.count > s_dm2gl.limit) return;
+    add_turned(frame, f->x, f->z, -DM2_SCENE_GROUND, heap, SDL_arraysize(heap), 24, 1, &mold, 0);
     for (int i = 0; i < count; ++i) {
         const float x = 0.98f * (hash3(mx, my, i, 131) - 0.5f), y = 0.90f * (hash3(mx, my, i, 132) - 0.5f);
         const float a = 6.2831853f * hash3(mx, my, i, 133), size = 0.08f + 0.13f * hash3(mx, my, i, 134);
@@ -308,8 +312,8 @@ static void gate_brush(const Dm2Frame *frame, const DM2_ModernFixture *f)
         beside(frame, f->x, f->z, x + 0.55f * size * cosf(a), y + 0.55f * size * sinf(a), -DM2_SCENE_GROUND + rise, mid);
         beside(frame, f->x, f->z, x + size * cosf(a + 0.5f), y + size * sinf(a + 0.5f),
                -DM2_SCENE_GROUND + rise * (0.4f + 1.1f * hash3(mx, my, i, 137)), to);
-        add_bar(from, mid, 0.009f, 0.006f, 0, &dead);
-        add_bar(mid, to, 0.006f, 0.0015f, 0, &dead);
+        add_twig(from, mid, 0.010f, 0.007f, &dead);
+        add_twig(mid, to, 0.007f, 0.0015f, &dead);
         if (leafy) add_leaf_ball(frame, mx, my, 400 + i, mid, 0.05f, f->z < 2.0f ? 26 : 12, f->z < 2.0f ? 0.9f : 1.3f);
     }
 }
