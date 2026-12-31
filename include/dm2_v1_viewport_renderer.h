@@ -1189,7 +1189,7 @@ typedef struct {
     uint8_t hero;
     uint8_t command_count;
     uint8_t rune_column; /* 0-3, 4 once four runes are chosen */
-    char command_names[3][24];
+    char command_names[3][48];
     char runes[5];
     int16_t result;           /* damage, or -1 to -6: why it failed */
     uint8_t result_left_hand; /* -2: the hand that needs ammunition */

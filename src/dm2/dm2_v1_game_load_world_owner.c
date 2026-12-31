@@ -471,31 +471,28 @@ static int dm2_v1_game_load_owner_static_caii_animation_frame(
     size_t row;
     uint16_t base;
     uint32_t count = 0u;
+    size_t high; /* where the high byte of a word lies */
 
     if (!loader || !out_frame) return 0;
+    high = loader->big_endian ? 0u : 1u;
     *out_frame = 0xffffu;
-    if (loader->gdat_version == DM2_FMTOWNS_GDAT_VERSION) {
-        return dm2_v1_creature_animation_gdat_static_frame_fmtowns(
-            loader, creature_type, packed_position, out_frame);
-    }
     attribution = dm2_v1_asset_load_typed_sized(loader,
         DM2_GDAT_CATEGORY_CREATURES, creature_type, DM2_GDAT_ENTRY_TYPE_RAW8,
         DM2_GDAT_CREATURE_ANIM_ATTRIBUTION, &attribution_size);
     if (!attribution) return 0;
     if (attribution_size < 4u) return 0;
     for (row = 0u; row * 4u + 3u < attribution_size; ++row) {
-        const uint16_t command = (uint16_t)attribution[row * 4u] |
-            ((uint16_t)attribution[row * 4u + 1u] << 8);
+        const uint16_t command = (uint16_t)(
+            (attribution[row * 4u + high] << 8) |
+            attribution[row * 4u + 1u - high]);
         if (command == 0xffffu || command == 0x0011u) break;
     }
     if (row * 4u + 3u >= attribution_size) return 0;
-    if ((uint16_t)attribution[row * 4u] != 0x0011u) {
-        /* The source's terminator is a legitimate no-animation result for
-         * static objects without a 0x11 attribution row. */
-        return 1;
-    }
-    base = (uint16_t)attribution[row * 4u + 2u] |
-        ((uint16_t)attribution[row * 4u + 3u] << 8);
+    /* A table without command 0x11 ends with row 0xffff, which names the
+     * animation of every command that is not in the table
+     * (SKWINSPX/src/v4/skcrture.cpp:1619-1628). */
+    base = (uint16_t)((attribution[row * 4u + 2u + high] << 8) |
+                      attribution[row * 4u + 3u - high]);
     info = dm2_v1_asset_load_typed_sized(loader,
         DM2_GDAT_CATEGORY_CREATURES, creature_type, DM2_GDAT_ENTRY_TYPE_RAW7,
         DM2_GDAT_CREATURE_ANIM_INFO_SEQUENCE, &info_size);
@@ -790,13 +787,6 @@ int dm2_v1_game_load_world_owner_materialize_static_caii(
              * Graphics.dat resource.  Keep the original no-animation word
              * and leave the record untouched. */
             continue;
-        } else if (owner->asset_loader->gdat_version == DM2_FMTOWNS_GDAT_VERSION) {
-            /* HME-242 has no per-creature FB/FC owner.  The type-06 pass
-             * already resolved the authenticated shared sequence, while
-             * 0xffff is the native no-animation result for static records
-             * outside that roster. */
-            if (candidate->static_animation_frame == 0xffffu) continue;
-            animation_word = (int16_t)candidate->static_animation_frame;
         } else {
             if (candidate->static_animation_frame == 0xffffu)
                 continue;
@@ -817,6 +807,10 @@ int dm2_v1_game_load_world_owner_materialize_static_caii(
         merged_word |= (uint16_t)((old_word ^ merged_word) & 0x0060u);
         if ((old_word & 0x803fu) == 0x8001u)
             merged_word = (uint16_t)((merged_word & 0x7fc0u) | 0x8001u);
+        /* skcrture.cpp:1656-1669 CREATURE_SET_ANIM_FRAME writes the first
+         * row of the animation as well. */
+        dm2_v1_game_load_owner_write_record_u16(owner, record + 8u,
+                                                adjacent_base);
         dm2_v1_game_load_owner_write_record_u16(owner, record + 10u,
                                                 merged_word);
         hash = dm2_v1_game_load_owner_hash_step(hash,

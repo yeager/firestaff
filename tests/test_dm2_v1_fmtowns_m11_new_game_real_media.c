@@ -78,6 +78,8 @@ static int towns_sleep_squad_overlay_matches_source(
         !panel.valid || !dm2_v1_boot_query_scale_rect(
             boot, 11u, 10000, 10000, &group) ||
         !dm2_v1_boot_interface_palette(boot, &palette)) return 0;
+    /* The interface colours sit after the 16 of the dungeon view. */
+    const int black = palette.palette16[0] & 15;
     int x0 = panel.rect.x / 2, y0 = panel.rect.y / 2;
     if (x0 < 0 || y0 < 0 || panel.rect.w <= 0 || panel.rect.h <= 0 ||
         x0 + panel.rect.w > M11_FB_WIDTH ||
@@ -93,10 +95,10 @@ static int towns_sleep_squad_overlay_matches_source(
         for (int x = x0; x < x0 + panel.rect.w; ++x) {
             int offset = y * M11_FB_WIDTH + x;
             if (((phase + x - x0 + y - y0) & 1) == 0) {
-                if (framebuffer[offset] != palette.palette16[0]) ok = 0;
-                if (awake[offset] != palette.palette16[0]) ++masked_changed;
+                if ((framebuffer[offset] & 15) != black) ok = 0;
+                if ((awake[offset] & 15) != black) ++masked_changed;
             } else if (framebuffer[offset] == awake[offset] &&
-                       awake[offset] != palette.palette16[0]) {
+                       (awake[offset] & 15) != black) {
                 ++unmasked_preserved;
             }
         }
@@ -169,28 +171,14 @@ int main(void)
     printf("DM2 FM Towns New Game rect: %d,%d %dx%d\n",
            layout.new_game.x, layout.new_game.y,
            layout.new_game.w, layout.new_game.h);
-    if (
-        M11_GameView_HandlePointerButton(
+    /* SKWINSPX startend.cpp::DM2_INIT:605-608 enters DM2_GAME_LOAD after the
+     * menu, which takes the first champion by itself. */
+    if (M11_GameView_HandlePointerButton(
             &view, layout.new_game.x + layout.new_game.w / 2,
             layout.new_game.y + layout.new_game.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        !view.dm2State.startup_menu_active || view.dm2State.level_loaded ||
-        !dm2_v1_boot_prepared_new_game_world_readonly(
-            (DM2_V1_BootProfile *)view.dm2BootProfile)) {
-        fputs("FAIL: Towns SKULL New Game did not retain source GAME_LOAD preselection\n",
-              stderr);
-        M11_GameView_Shutdown(&view);
-        return 1;
-    }
-
-    /* SKWINSPX startend.cpp::DM2_INIT:605-608 enters DM2_GAME_LOAD after the
-     * menu. Its preselected mirror remains on the original entrance viewport;
-     * clicking resolves that object through the authenticated Towns owner. */
-    if (M11_GameView_HandlePointerButton(
-            &view, 100, 60, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
-            M11_GAME_INPUT_REDRAW ||
         view.dm2State.startup_menu_active || !view.dm2State.level_loaded) {
-        fputs("FAIL: Towns GAME_LOAD mirror selection did not start a party\n",
+        fputs("FAIL: Towns SKULL New Game did not start a party\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;

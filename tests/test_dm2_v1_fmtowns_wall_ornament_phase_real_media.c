@@ -71,9 +71,6 @@ int main(void)
             &view, menu.new_game.x + menu.new_game.w / 2,
             menu.new_game.y + menu.new_game.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        M11_GameView_HandlePointerButton(
-            &view, 100, 60,
-            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !view.dm2State.level_loaded)
         goto done;
 

@@ -860,6 +860,38 @@ static int dm2_v1_try_load_be_byte_layout(DM2_V1_DungeonData *out,
     return 1;
 }
 
+/* A Macintosh, Amiga or Mega CD dungeon keeps its words in 68000 order.  Put
+ * the whole file in PC order once, the way SKProject does when it reads the
+ * file (SKWINSPX/src/v4/skcore.cpp:8535-8678, SWAP_OBJECTDATA at :13265):
+ * every word of the header, map descriptions, ground stacks, texts and
+ * records, except the single bytes in the header, the map descriptions and
+ * the creature's third word.  The map tiles are bytes. */
+static uint8_t *dm2_v1_dungeon_to_pc_word_order(const DM2_V1_DungeonData *d)
+{
+    const int maps_end = DM2_DUNGEON_HEADER_SIZE +
+                         d->level_count * DM2_MAP_DESC_SIZE;
+    const int creatures = d->thing_data_bases[4];
+    const int creature_size = (int)s_dm2_db_record_size[4];
+    const int creatures_end = creatures < 0 ? -1
+        : creatures + d->thing_type_counts[4] * creature_size;
+    uint8_t *out = (uint8_t *)malloc((size_t)d->raw_size);
+
+    if (!out) return NULL;
+    memcpy(out, d->raw_data, (size_t)d->raw_size);
+    for (int at = 0; at + 1 < d->raw_map_data_base; at += 2) {
+        if (at == DM2_BE_HDR_MAP_COUNT_OFFSET) continue;
+        if (at >= DM2_DUNGEON_HEADER_SIZE && at < maps_end &&
+            (at - DM2_DUNGEON_HEADER_SIZE) % DM2_MAP_DESC_SIZE == 6)
+            continue;
+        if (creatures >= 0 && at >= creatures && at < creatures_end &&
+            (at - creatures) % creature_size == 4)
+            continue;
+        out[at] = d->raw_data[at + 1];
+        out[at + 1] = d->raw_data[at];
+    }
+    return out;
+}
+
 /* ── Public API ───────────────────────────────────────────────────── */
 
 int dm2_v1_dungeon_load(DM2_V1_DungeonData *out,
@@ -871,8 +903,18 @@ int dm2_v1_dungeon_load(DM2_V1_DungeonData *out,
     memset(out, 0, sizeof(*out));
 
     skproject_layout = dm2_v1_try_load_be_byte_layout(out, dat, size);
-    if (skproject_layout != 0)
-        return (skproject_layout > 0) ? 0 : -1;
+    if (skproject_layout < 0) return -1;
+    if (skproject_layout > 0) {
+        uint8_t *swapped;
+        if (!out->raw_map_data_source_bound) return 0;
+        swapped = dm2_v1_dungeon_to_pc_word_order(out);
+        free(out->raw_data);
+        out->raw_data = NULL;
+        if (!swapped) return -1;
+        skproject_layout = dm2_v1_try_load_skproject_layout(out, swapped, size);
+        free(swapped);
+        return skproject_layout > 0 ? 0 : -1;
+    }
 
     skproject_layout = dm2_v1_try_load_skproject_layout(out, dat, size);
     if (skproject_layout != 0)
@@ -1000,7 +1042,7 @@ int dm2_v1_dungeon_get_square_type(const DM2_V1_DungeonData *d,
      * Raw offset is relative; add tile data start offset. */
     offset = DM2_TILE_DATA_START + d->level_offsets[level] + ((x * h + y) << 1);
     if (offset < 0 || offset + 1 >= d->raw_size) return -1;
-    return RD16(d->raw_data + offset) & 0x1F;
+    return dm2_v1_dungeon_rd16(d, d->raw_data + offset) & 0x1F;
 }
 
 /*
@@ -1033,7 +1075,7 @@ int dm2_v1_dungeon_get_tile_raw(const DM2_V1_DungeonData *d,
     offset = DM2_TILE_DATA_START + d->level_offsets[level] + ((x * h + y) << 1);
     if (offset < 0 || offset + 1 >= d->raw_size) return -1;
 
-    return RD16(d->raw_data + offset);
+    return dm2_v1_dungeon_rd16(d, d->raw_data + offset);
 }
 
 uint32_t dm2_v1_skproject_tile_to_ulong(uint16_t tile)
@@ -1799,10 +1841,10 @@ int dm2_v1_skproject_get_object_index_from_tile(
 
     receipt.valid = 1;
     receipt.object_index = object_index;
-    receipt.column_base_index = (int)RD16(d->raw_data + column_offset);
+    receipt.column_base_index = (int)dm2_v1_dungeon_rd16(d, d->raw_data + column_offset);
     receipt.column_index_offset = column_offset;
     receipt.object_index_offset = d->square_first_thing_base + object_index * 2;
-    receipt.object_id = RD16(d->raw_data + receipt.object_index_offset);
+    receipt.object_id = dm2_v1_dungeon_rd16(d, d->raw_data + receipt.object_index_offset);
     receipt.preceding_root_count = preceding_root_count;
     *out = receipt;
     return 1;
@@ -2482,7 +2524,7 @@ int dm2_v1_skproject_3d93b_text_scan(
                     }
 
                     if (mode >= 2 && mode <= 5 && type == 2 && size >= 4) {
-                        uint16_t w2 = RD16(record + 2);
+                        uint16_t w2 = dm2_v1_dungeon_rd16(d, record + 2);
                         if ((w2 & 0x0006u) == 0x0002u) {
                             uint16_t shifted = (uint16_t)(w2 >> 3);
                             int ext_usage = (int)((shifted >> 8) & 0x1fu);
@@ -2722,8 +2764,8 @@ static int dm2_v1_g1_read_teleporter_root(
     }
     record = dm2_v1_dungeon_get_thing_record(d, root, NULL, NULL, NULL);
     if (!record) return 0;
-    w2 = RD16(record + 2);
-    w4 = RD16(record + 4);
+    w2 = dm2_v1_dungeon_rd16(d, record + 2);
+    w4 = dm2_v1_dungeon_rd16(d, record + 4);
     memset(out, 0, sizeof(*out));
     out->x = x;
     out->y = y;
@@ -3676,7 +3718,7 @@ int dm2_v1_dungeon_collect_g1_direct_root_chain(
         node->index = (uint16_t)index;
         node->record_offset = record_offset;
         node->record_size = record_size;
-        next = RD16(record);
+        next = dm2_v1_dungeon_rd16(d, record);
         ++candidate.link_word_reads;
         if (next == DM2_THING_END_MARKER) break;
         thing = next;
@@ -3798,7 +3840,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_doors(
     candidate.incomplete_world = 1;
     candidate.map = map;
     for (int x = 0; x < validation.width; ++x) {
-        int stack = (int)RD16(d->raw_data + d->column_index_base +
+        int stack = (int)dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base +
                               (column_index + x) * 2);
         for (int y = 0; y < validation.height; ++y) {
             int raw = dm2_v1_dungeon_get_tile_raw(d, map, x, y);
@@ -3810,7 +3852,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_doors(
             if (raw < 0) return 0;
             if ((raw & 0x10) == 0) continue;
             if (stack < 0 || stack >= d->square_first_thing_count) return 0;
-            root = RD16(d->raw_data + d->square_first_thing_base + stack * 2);
+            root = dm2_v1_dungeon_rd16(d, d->raw_data + d->square_first_thing_base + stack * 2);
             if (((root >> 10) & 0x0fu) == 0u) {
                 if (!dm2_v1_g1_link_has_declared_shape(d, root) ||
                     candidate.door_root_count >=
@@ -3820,7 +3862,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_doors(
                 record = dm2_v1_dungeon_get_thing_record(
                     d, root, NULL, NULL, NULL);
                 if (!record) return 0;
-                attributes = RD16(record + 2);
+                attributes = dm2_v1_dungeon_rd16(d, record + 2);
                 door = &candidate.doors[candidate.door_root_count++];
                 door->x = x;
                 door->y = y;
@@ -3910,7 +3952,7 @@ int dm2_v1_dungeon_materialize_file_header_runtime_map_doors(
             record = dm2_v1_dungeon_get_thing_record(
                 d, (uint16_t)root, NULL, NULL, NULL);
             if (!record) return 0;
-            attributes = RD16(record + 2);
+            attributes = dm2_v1_dungeon_rd16(d, record + 2);
             door = &candidate.doors[candidate.door_root_count++];
             door->x = x; door->y = y; door->object_id = (uint16_t)root;
             door->index = (uint16_t)root & 0x03ffu;
@@ -3955,7 +3997,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_actuators(
     candidate.incomplete_world = 1;
     candidate.map = map;
     for (int x = 0; x < validation.width; ++x) {
-        int stack = (int)RD16(d->raw_data + d->column_index_base +
+        int stack = (int)dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base +
                               (column_index + x) * 2);
         for (int y = 0; y < validation.height; ++y) {
             int raw = dm2_v1_dungeon_get_tile_raw(d, map, x, y);
@@ -3969,7 +4011,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_actuators(
             if (raw < 0) return 0;
             if ((raw & 0x10) == 0) continue;
             if (stack < 0 || stack >= d->square_first_thing_count) return 0;
-            root = RD16(d->raw_data + d->square_first_thing_base + stack * 2);
+            root = dm2_v1_dungeon_rd16(d, d->raw_data + d->square_first_thing_base + stack * 2);
             if (((root >> 10) & 0x0fu) == 3u &&
                 dm2_v1_g1_link_has_declared_shape(d, root)) {
                 if (candidate.actuator_root_count >=
@@ -3979,9 +4021,9 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_actuators(
                 record = dm2_v1_dungeon_get_thing_record(
                     d, root, NULL, NULL, NULL);
                 if (!record) return 0;
-                w2 = RD16(record + 2);
-                w4 = RD16(record + 4);
-                w6 = RD16(record + 6);
+                w2 = dm2_v1_dungeon_rd16(d, record + 2);
+                w4 = dm2_v1_dungeon_rd16(d, record + 4);
+                w6 = dm2_v1_dungeon_rd16(d, record + 6);
                 actuator = &candidate.actuators[candidate.actuator_root_count++];
                 actuator->x = x;
                 actuator->y = y;
@@ -4050,7 +4092,7 @@ int dm2_v1_dungeon_materialize_file_header_runtime_map_actuators(
             record = dm2_v1_dungeon_get_thing_record(
                 d, (uint16_t)root, NULL, NULL, NULL);
             if (!record) return 0;
-            w2 = RD16(record + 2); w4 = RD16(record + 4); w6 = RD16(record + 6);
+            w2 = dm2_v1_dungeon_rd16(d, record + 2); w4 = dm2_v1_dungeon_rd16(d, record + 4); w6 = dm2_v1_dungeon_rd16(d, record + 6);
             actuator = &candidate.actuators[candidate.actuator_root_count++];
             actuator->x = x; actuator->y = y; actuator->object_id = (uint16_t)root;
             actuator->index = (uint16_t)root & 0x03ffu;
@@ -4111,7 +4153,7 @@ int dm2_v1_dungeon_materialize_file_header_runtime_map_teleporters(
             record = dm2_v1_dungeon_get_thing_record(
                 d, (uint16_t)root, NULL, NULL, NULL);
             if (!record) return 0;
-            w2 = RD16(record + 2); w4 = RD16(record + 4);
+            w2 = dm2_v1_dungeon_rd16(d, record + 2); w4 = dm2_v1_dungeon_rd16(d, record + 4);
             teleporter = &candidate.teleporters[candidate.teleporter_root_count++];
             teleporter->x = x; teleporter->y = y;
             teleporter->object_id = (uint16_t)root;
@@ -4737,7 +4779,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_creatures(
     candidate.incomplete_world = 1;
     candidate.map = map;
     for (int x = 0; x < validation.width; ++x) {
-        int stack = (int)RD16(d->raw_data + d->column_index_base +
+        int stack = (int)dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base +
                               (column_index + x) * 2);
         for (int y = 0; y < validation.height; ++y) {
             int raw = dm2_v1_dungeon_get_tile_raw(d, map, x, y);
@@ -4748,7 +4790,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_creatures(
             if (raw < 0) return 0;
             if ((raw & 0x10) == 0) continue;
             if (stack < 0 || stack >= d->square_first_thing_count) return 0;
-            root = RD16(d->raw_data + d->square_first_thing_base + stack * 2);
+            root = dm2_v1_dungeon_rd16(d, d->raw_data + d->square_first_thing_base + stack * 2);
             if (((root >> 10) & 0x0fu) == 4u &&
                 dm2_v1_g1_link_has_declared_shape(d, root)) {
                 if (candidate.creature_root_count >=
@@ -4763,12 +4805,12 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_creatures(
                 creature->y = y;
                 creature->object_id = root;
                 creature->index = root & 0x03ff;
-                creature->direction = (uint8_t)(record[15] & 3u);
+                creature->direction = (uint8_t)(record[d->source_words_big_endian ? 14 : 15] & 3u);
                 creature->creature_type = record[4];
-                creature->hit_points_1 = RD16(record + 6);
+                creature->hit_points_1 = dm2_v1_dungeon_rd16(d, record + 6);
                 creature->info_slot = record[5];
-                creature->cursor_w8 = RD16(record + 8);
-                creature->cursor_w10 = RD16(record + 10);
+                creature->cursor_w8 = dm2_v1_dungeon_rd16(d, record + 8);
+                creature->cursor_w10 = dm2_v1_dungeon_rd16(d, record + 10);
                 ++candidate.creature_record_reads;
             }
             ++stack;
@@ -4871,7 +4913,7 @@ int dm2_v1_dungeon_collect_file_header_creature_possession_chain(
     creature_record = dm2_v1_dungeon_get_thing_record(
         d, creature->object_id, NULL, NULL, NULL);
     if (!creature_record || ((creature->object_id >> 10) & 0x0fu) != 4u ||
-        RD16(creature_record + 2) != creature->possession_object_id) {
+        dm2_v1_dungeon_rd16(d, creature_record + 2) != creature->possession_object_id) {
         return 0;
     }
     for (int type = 0; type < DM2_THING_TYPE_COUNT; ++type) {
@@ -4938,7 +4980,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_weapons(
     candidate.incomplete_world = 1;
     candidate.map = map;
     for (int x = 0; x < validation.width; ++x) {
-        int stack = (int)RD16(d->raw_data + d->column_index_base +
+        int stack = (int)dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base +
                               (column_index + x) * 2);
         for (int y = 0; y < validation.height; ++y) {
             int raw = dm2_v1_dungeon_get_tile_raw(d, map, x, y);
@@ -4950,7 +4992,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_weapons(
             if (raw < 0) return 0;
             if ((raw & 0x10) == 0) continue;
             if (stack < 0 || stack >= d->square_first_thing_count) return 0;
-            root = RD16(d->raw_data + d->square_first_thing_base + stack * 2);
+            root = dm2_v1_dungeon_rd16(d, d->raw_data + d->square_first_thing_base + stack * 2);
             if (((root >> 10) & 0x0fu) == 5u &&
                 dm2_v1_g1_link_has_declared_shape(d, root)) {
                 if (candidate.weapon_root_count >=
@@ -4960,7 +5002,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_weapons(
                 record = dm2_v1_dungeon_get_thing_record(
                     d, root, NULL, NULL, NULL);
                 if (!record) return 0;
-                attributes = RD16(record + 2);
+                attributes = dm2_v1_dungeon_rd16(d, record + 2);
                 weapon = &candidate.weapons[candidate.weapon_root_count++];
                 weapon->x = x;
                 weapon->y = y;
@@ -5008,7 +5050,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_containers(
     candidate.incomplete_world = 1;
     candidate.map = map;
     for (int x = 0; x < validation.width; ++x) {
-        int stack = (int)RD16(d->raw_data + d->column_index_base +
+        int stack = (int)dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base +
                               (column_index + x) * 2);
         for (int y = 0; y < validation.height; ++y) {
             int raw = dm2_v1_dungeon_get_tile_raw(d, map, x, y);
@@ -5019,7 +5061,7 @@ int dm2_v1_dungeon_materialize_g1_runtime_map_containers(
             if (raw < 0) return 0;
             if ((raw & 0x10) == 0) continue;
             if (stack < 0 || stack >= d->square_first_thing_count) return 0;
-            root = RD16(d->raw_data + d->square_first_thing_base + stack * 2);
+            root = dm2_v1_dungeon_rd16(d, d->raw_data + d->square_first_thing_base + stack * 2);
             if (((root >> 10) & 0x0fu) == 9u &&
                 dm2_v1_g1_link_has_declared_shape(d, root)) {
                 if (candidate.container_root_count >=
@@ -5076,7 +5118,7 @@ int dm2_v1_dungeon_materialize_g1_first_map_runtime(
     /* ReDMCSB c_map.cpp GET_TILE_RECORD_LINK: map squares select a
      * dunGroundStacks word through the column index. Stop at that ObjectID;
      * DUNGEON.C F0159 is the later boundary that reads GenericRecord::w0. */
-    stack = (int)RD16(d->raw_data + d->column_index_base);
+    stack = (int)dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base);
     for (int x = 0; x < candidate.width; ++x) {
         for (int y = 0; y < candidate.height; ++y) {
             int raw = dm2_v1_dungeon_get_tile_raw(d, 0, x, y);
@@ -5087,7 +5129,7 @@ int dm2_v1_dungeon_materialize_g1_first_map_runtime(
             if (raw < 0) return 0;
             if ((raw & 0x10) == 0) continue;
             if (stack < 0 || stack >= d->square_first_thing_count) return 0;
-            root = RD16(d->raw_data + d->square_first_thing_base + stack * 2);
+            root = dm2_v1_dungeon_rd16(d, d->raw_data + d->square_first_thing_base + stack * 2);
             type = (root >> 10) & 0x0f;
             if (candidate.root_count >= DM2_V1_G1_FIRST_MAP_MAX_ROOTS) {
                 return 0;
@@ -5127,7 +5169,7 @@ int dm2_v1_dungeon_materialize_g1_first_map_runtime(
             ++stack;
         }
         if (x + 1 < candidate.width) {
-            stack = (int)RD16(d->raw_data + d->column_index_base +
+            stack = (int)dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base +
                               (x + 1) * 2);
         }
     }
@@ -5165,7 +5207,7 @@ int dm2_v1_dungeon_materialize_g1_map5_text_runtime(
      * and text-table index (3..15). c_map.cpp supplies the root ObjectID.
      * Do not call GET_NEXT_RECORD_LINK or inspect the text-table payload. */
     for (int x = 0; x < d->level_widths[map]; ++x) {
-        int stack = (int)RD16(d->raw_data + d->column_index_base +
+        int stack = (int)dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base +
                               (column_index + x) * 2);
         for (int y = 0; y < d->level_heights[map]; ++y) {
             const uint8_t *record;
@@ -5179,7 +5221,7 @@ int dm2_v1_dungeon_materialize_g1_map5_text_runtime(
             if (raw < 0) return 0;
             if ((raw & 0x10) == 0) continue;
             if (stack < 0 || stack >= d->square_first_thing_count) return 0;
-            root = RD16(d->raw_data + d->square_first_thing_base + stack * 2);
+            root = dm2_v1_dungeon_rd16(d, d->raw_data + d->square_first_thing_base + stack * 2);
             ++stack;
             type = (root >> 10) & 0x0f;
             if (type != 2) continue;
@@ -5192,7 +5234,7 @@ int dm2_v1_dungeon_materialize_g1_map5_text_runtime(
                      index * s_dm2_db_record_size[2];
             if (record + s_dm2_db_record_size[2] > d->raw_data + d->raw_size)
                 return 0;
-            w2 = RD16(record + 2);
+            w2 = dm2_v1_dungeon_rd16(d, record + 2);
             text = &candidate.texts[candidate.text_root_count++];
             text->x = x;
             text->y = y;
@@ -5244,7 +5286,7 @@ static int dm2_v1_g1_decode_dungeon_text(
         }
         /* skproject QUERY_MESSAGE_TEXT: dunTextData is host-endian U16 in
          * memory after the file loader's little-endian read. */
-        word = RD16(word_ptr);
+        word = dm2_v1_dungeon_rd16(d, word_ptr);
         groups[0] = (word >> 10) & 0x1f;
         groups[1] = (word >> 5) & 0x1f;
         groups[2] = word & 0x1f;
@@ -5777,7 +5819,7 @@ int dm2_v1_dungeon_materialize_g1_actuator_wall_gfx_runtime(
     if (!d || !d->raw_data || !d->record_graph_complete || !read_scalar) {
         return 0;
     }
-    ordinal = (int)((RD16(d->raw_data + 8) >> 12) & 0x0fu);
+    ordinal = (int)((dm2_v1_dungeon_rd16(d, d->raw_data + 8) >> 12) & 0x0fu);
     if (ordinal <= 0 || d->raw_map_data_base < 0) return 0;
     out->valid = 1;
     out->map = map;
@@ -5785,7 +5827,7 @@ int dm2_v1_dungeon_materialize_g1_actuator_wall_gfx_runtime(
     out->material_count = 1;
     mat = &out->materials[0];
     memset(mat, 0, sizeof(*mat));
-    mat->object_id = RD16(d->raw_data + 2);
+    mat->object_id = dm2_v1_dungeon_rd16(d, d->raw_data + 2);
     mat->graphic_ordinal = (uint8_t)ordinal;
     mat->wall_gfx_index = d->raw_data[d->raw_map_data_base + ordinal];
     if (!dm2_v1_g1_wall_gfx_read_scalars(
@@ -5894,8 +5936,8 @@ int dm2_v1_dungeon_get_map_wall_gfx_list(
     }
     map_desc = d->raw_data + DM2_DUNGEON_HEADER_SIZE +
                level * DM2_MAP_DESC_SIZE;
-    wall_gfx_count = (int)(RD16(map_desc + 10) & 0x0fu);
-    creature_count = (int)((RD16(map_desc + 12) >> 4) & 0x0fu);
+    wall_gfx_count = (int)(dm2_v1_dungeon_rd16(d, map_desc + 10) & 0x0fu);
+    creature_count = (int)((dm2_v1_dungeon_rd16(d, map_desc + 12) >> 4) & 0x0fu);
     if (wall_gfx_count <= 0) return 0;
     if (!out_wall_gfx_list || out_capacity < wall_gfx_count) return -1;
     if (d->raw_map_data_base < 0 ||
@@ -5990,10 +6032,10 @@ int dm2_v1_dungeon_get_map_door_ornate_list(
                           (level + 1) * DM2_MAP_DESC_SIZE) return -1;
     map_desc = d->raw_data + DM2_DUNGEON_HEADER_SIZE +
                level * DM2_MAP_DESC_SIZE;
-    creature_count = (int)((RD16(map_desc + 12) >> 4) & 0x0fu);
-    wall_gfx_count = (int)(RD16(map_desc + 10) & 0x0fu);
-    floor_gfx_count = (int)((RD16(map_desc + 10) >> 8) & 0x0fu);
-    ornate_count = (int)(RD16(map_desc + 12) & 0x0fu);
+    creature_count = (int)((dm2_v1_dungeon_rd16(d, map_desc + 12) >> 4) & 0x0fu);
+    wall_gfx_count = (int)(dm2_v1_dungeon_rd16(d, map_desc + 10) & 0x0fu);
+    floor_gfx_count = (int)((dm2_v1_dungeon_rd16(d, map_desc + 10) >> 8) & 0x0fu);
+    ornate_count = (int)(dm2_v1_dungeon_rd16(d, map_desc + 12) & 0x0fu);
     if (ornate_count <= 0) return 0;
     if (!out_door_ornate_list || out_capacity < ornate_count ||
         d->raw_map_data_base < 0 || d->level_widths[level] <= 0 ||
@@ -6258,9 +6300,9 @@ int dm2_v1_g1_direct_missile_receipt(const DM2_V1_DungeonData *d,
     /* DME.h::Missile: w2, b4, b5, w6. w0 is deliberately never read. */
     for (int i = 2; i < 8; ++i) { hash ^= record[i]; hash *= 16777619u; }
     out->object_id = object_id;
-    out->missile_object = RD16(record + 2);
+    out->missile_object = dm2_v1_dungeon_rd16(d, record + 2);
     out->energy_remaining = record[4]; out->energy_remaining2 = record[5];
-    out->timer_index = RD16(record + 6);
+    out->timer_index = dm2_v1_dungeon_rd16(d, record + 6);
     out->record_hash = hash ? hash : 1u; out->valid = 1;
     return 1;
 }
@@ -6289,7 +6331,7 @@ int dm2_v1_g1_flying_item_selector_receipt(
     record = dm2_v1_dungeon_get_thing_record(d, object, &type, &index, &size);
     if (!missile_record || !record || index < 0 || type < 0 || type > 15 || size < 4) return 0;
     if (type == 14) {
-        object = RD16(record + 2);
+        object = dm2_v1_dungeon_rd16(d, record + 2);
         record = dm2_v1_dungeon_get_thing_record(d, object, &type, &index, &size);
         if (!record || index < 0 || type < 0 || type > 15 || size < 4) return 0;
     }
@@ -6298,7 +6340,7 @@ int dm2_v1_g1_flying_item_selector_receipt(
     /* c_record.cpp QUERY_CLS2_FROM_RECORD's bounded item branches. */
     if (type == 4) out->class2 = record[4];
     else if (type == 5 || type == 6 || type == 10 || type == 15)
-        out->class2 = (uint8_t)(RD16(record + 2) & 0x7fu);
+        out->class2 = (uint8_t)(dm2_v1_dungeon_rd16(d, record + 2) & 0x7fu);
     else if (type == 7) out->class2 = 0u;
     else return 0;
     out->record_byte4 = missile_record[4];
@@ -6699,15 +6741,15 @@ int dm2_v1_dungeon_materialize_g1_creature_map_chip_runtime(
             material->object_id = root;
             /* DRAW_MAP_CHIP uses Creature::b15_0_1(), not the ObjectID
              * direction bits, to select the view-relative atlas frame. */
-            material->direction = (uint8_t)(record[15] & 3u);
+            material->direction = (uint8_t)(record[d->source_words_big_endian ? 14 : 15] & 3u);
             material->creature_type = creature_type;
             /* SKWINSPX/src/v0/dme.h Creature::w8/w10 are the live
              * iAnimSeq/iAnimInfo words. Keep them with the exact DB4 root;
              * the CAII command that advances them is intentionally not
              * guessed here. */
             material->info_slot = record[5];
-            material->animation_sequence = RD16(record + 8);
-            material->animation_info = RD16(record + 10);
+            material->animation_sequence = dm2_v1_dungeon_rd16(d, record + 8);
+            material->animation_info = dm2_v1_dungeon_rd16(d, record + 10);
             material->raw_byte_count = raw_byte_count;
             material->raw_hash = dm2_v1_g1_raw_hash(raw_map_chip,
                                                      raw_byte_count);

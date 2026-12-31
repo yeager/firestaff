@@ -162,7 +162,17 @@ static uint32_t dm2_v1_dungeon_input_table_hash(void)
 
 /* The JewelCase release ships the English SKULL.EXE byte for byte (MD5
  * c03ec00e0f4e3d9b7fca6c26ced5936f), so the MOUSE_INPUT table at 0x73250
- * also applies to its graphics file. */
+ * also applies to its graphics file.
+ *
+ * The Macintosh application (resource fork, offset 0x4f708) and the Amiga
+ * SKUL.FTL (offset 0x26ee) hold the same table in 68000 word order. Every
+ * record from the dungeon, champion and spell lists matches; only the save
+ * and load menu rows (events 11, 140-142 and 157-164) differ. RAW4
+ * rectangles 0-1099 are identical in the three GRAPHICS.DAT files.
+ *
+ * The FM Towns SKULL.EXP holds the table too. Its champion panel uses events
+ * 0x96-0x9a for the PC's 0x55-0x59 on the same rectangles, and its save menu
+ * has rows of its own. */
 static int dm2_v1_dungeon_input_pc_graphics_admitted(const char *graphics_md5)
 {
     return graphics_md5 &&
@@ -171,7 +181,13 @@ static int dm2_v1_dungeon_input_pc_graphics_admitted(const char *graphics_md5)
          strcmp(graphics_md5,
                 DM2_V1_DUNGEON_INPUT_PC_FR_GRAPHICS_MD5) == 0 ||
          strcmp(graphics_md5,
-                DM2_V1_DUNGEON_INPUT_PC_JEWEL_GRAPHICS_MD5) == 0);
+                DM2_V1_DUNGEON_INPUT_PC_JEWEL_GRAPHICS_MD5) == 0 ||
+         strcmp(graphics_md5,
+                DM2_V1_DUNGEON_INPUT_MAC_EN_GRAPHICS_MD5) == 0 ||
+         strcmp(graphics_md5,
+                DM2_V1_DUNGEON_INPUT_AMIGA_EN_GRAPHICS_MD5) == 0 ||
+         strcmp(graphics_md5,
+                DM2_V1_DUNGEON_INPUT_FMTOWNS_GRAPHICS_MD5) == 0);
 }
 
 int dm2_v1_dungeon_input_owner_init(DM2_V1_DungeonInputOwner *owner,

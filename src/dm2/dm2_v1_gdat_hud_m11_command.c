@@ -1192,7 +1192,9 @@ int dm2_v1_gdat_hud_m11_command_plan_set_push_pull_state(
     unsigned int source_arrow_mask = 0u;
 
     memset(replacement, 0, sizeof(replacement));
-    if (!loader || !plan || !plan->valid || !plan->source_native_layout ||
+    if (!loader || !plan || !plan->valid ||
+        (!plan->source_native_layout && !plan->mac_native_layout &&
+         !plan->amiga_native_move_arrows) ||
         plan->command_count < 6 ||
         plan->command_count > DM2_V1_GDAT_HUD_M11_COMMAND_MAX ||
         (active != 0 && active != 1) ||
@@ -1519,7 +1521,7 @@ int dm2_v1_gdat_hud_m11_command_plan_build_mac_native(
     DM2_V1_GdatHudM11CommandPlan *out_plan)
 {
     if (!dm2_v1_gdat_hud_m11_command_plan_build_source_native(
-            loader, arrow_destinations, party, 0, portrait_destinations,
+            loader, arrow_destinations, party, 1, portrait_destinations,
             portrait_table_hash, status_pane_destinations,
             status_pane_table_hash, out_plan)) return 0;
     out_plan->mac_native_layout = 1;

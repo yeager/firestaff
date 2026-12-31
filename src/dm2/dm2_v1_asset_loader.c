@@ -488,7 +488,8 @@ static int dm2_v1_asset_load_image_metadata(
     entry = dm2_gdat_find_entry(loader, category, index,
                                 DM2_GDAT_ENTRY_TYPE_IMAGE, field);
     raw = dm2_gdat_raw_from_entry(loader, entry, &raw_size);
-    if (!raw || raw_size < DM2_IMG3_HEADER_SIZE) return 0;
+    if (!raw || raw_size < (loader->gdat_version == DM2_FMTOWNS_GDAT_VERSION
+                                ? 5u : DM2_IMG3_HEADER_SIZE)) return 0;
     /* IMG2/IMG6 (GDAT v4) stores a signed six-bit placement in the high
      * bits of both dimension words.  It is not an IMG3 header: in
      * particular, a high word of 0x8000 is not IMG3's ``OffsetY == -32``
@@ -515,16 +516,19 @@ static int dm2_v1_asset_load_image_metadata(
         out_metadata->bits_per_pixel = 4u;
         out_metadata->query_offset_x = (int16_t)offset_x;
         out_metadata->query_offset_y = (int16_t)offset_y;
-        /* In the Towns picture format x=-32 requests the optional
-         * dtImageOffset record.  If it is absent, the signed header values
-         * themselves remain the source placement. */
-        if (offset_x == -32 &&
-            dm2_v1_asset_load_image_offset(loader, category, index, field,
-                                           &image_offset)) {
+        /* skbltgfx.cpp:1538-1580 QUERY_GDAT_PICT_OFFSET: x -32 asks for the
+         * dtImageOffset record, which counts as zero when it is absent, and
+         * y -32 is zero. image_offset_present says that this is done. */
+        if (offset_x == -32) {
+            image_offset = 0u;
+            (void)dm2_v1_asset_load_image_offset(loader, category, index,
+                                                 field, &image_offset);
             out_metadata->query_offset_x = (int8_t)(image_offset >> 8);
             out_metadata->query_offset_y = (int8_t)image_offset;
-            out_metadata->image_offset_present = 1u;
+        } else if (offset_y == -32) {
+            out_metadata->query_offset_y = 0;
         }
+        out_metadata->image_offset_present = 1u;
         out_metadata->metadata_hash = dm2_gdat_file_receipt_hash(
             entry ? entry->data_index : 0u,
             ((uint32_t)out_metadata->width << 16) | out_metadata->height,
@@ -572,13 +576,16 @@ static int dm2_v1_asset_load_image_metadata(
             out_metadata->query_offset_x = (int16_t)offset_x;
         }
         out_metadata->query_offset_y = (int16_t)offset_y;
-        if (offset_x == -32 &&
-            dm2_v1_asset_load_image_offset(loader, category, index, field,
-                                           &image_offset)) {
+        if (offset_x == -32) {
+            image_offset = 0u;
+            (void)dm2_v1_asset_load_image_offset(loader, category, index,
+                                                 field, &image_offset);
             out_metadata->query_offset_x = (int8_t)(image_offset >> 8);
             out_metadata->query_offset_y = (int8_t)image_offset;
-            out_metadata->image_offset_present = 1u;
+        } else if (offset_y == -32) {
+            out_metadata->query_offset_y = 0;
         }
+        out_metadata->image_offset_present = 1u;
         out_metadata->metadata_hash = dm2_gdat_file_receipt_hash(
             entry ? entry->data_index : 0u,
             ((uint32_t)out_metadata->width << 16) | out_metadata->height,
@@ -1215,6 +1222,10 @@ static uint8_t *dm2_decode_img9_c8(const uint8_t *raw,
 
 /* ── Public API ─────────────────────────────────────────────────── */
 
+static void dm2_gdat_v4_build_creature_animation(DM2_V1_AssetLoader *loader);
+
+#include "dm2_v1_kana_text.inc"
+
 int dm2_v1_asset_loader_init(DM2_V1_AssetLoader *loader,
                               const uint8_t *data, size_t size) {
     if (!loader) return -1;
@@ -1267,6 +1278,8 @@ int dm2_v1_asset_loader_init(DM2_V1_AssetLoader *loader,
     }
 
     loader->loaded = 1;
+    dm2_gdat_v4_build_creature_animation(loader);
+    dm2_kana_font_load(loader);
     return 0;
 }
 
@@ -1338,6 +1351,129 @@ const uint8_t *dm2_v1_asset_load_sized(const DM2_V1_AssetLoader *loader,
     return NULL;
 }
 
+/* GDAT version 4 (FM Towns) keeps the animations of every creature in two
+ * shared items of INTERFACE_GENERAL 0; version 5 gives each creature its own
+ * FB, FC, FD and FE entries. The game rules read the version 5 layout, so the
+ * shared items are laid out that way once, when the file is opened.
+ *
+ * SKWINSPX/src/v4/skcore.cpp:13930-13985 (dt06 item 0): three blocks, each
+ * after its 32-bit length: animation rows (6 bytes), command rows (command,
+ * first animation row) and the first command row of each of the 42 kinds.
+ * skcore.cpp:13852 (dt07 item 0x0a): rows of 14 bytes with the position, the
+ * shift, four pictures, four scales and four mirror flags. */
+static void dm2_gdat_v4_build_creature_animation(DM2_V1_AssetLoader *loader)
+{
+    const uint8_t *item, *frames, *rows, *commands, *kinds;
+    size_t item_size = 0u, frames_size = 0u, row_count, frame_count;
+    size_t rows_size, commands_size, kinds_size;
+
+    if (loader->gdat_version != DM2_FMTOWNS_GDAT_VERSION || loader->big_endian)
+        return;
+    item = dm2_v1_asset_load_typed_sized(loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW6, 0,
+        &item_size);
+    frames = dm2_v1_asset_load_typed_sized(loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW7, 0x0a,
+        &frames_size);
+    if (!item || !frames || item_size < 12u || frames_size < 14u) return;
+#define DM2_V4_RD32(p) ((size_t)(p)[0] | ((size_t)(p)[1] << 8) | \
+                        ((size_t)(p)[2] << 16) | ((size_t)(p)[3] << 24))
+    rows_size = DM2_V4_RD32(item);
+    if (rows_size > item_size - 12u) return;
+    rows = item + 4u;
+    commands_size = DM2_V4_RD32(rows + rows_size);
+    if (commands_size > item_size - 12u - rows_size) return;
+    commands = rows + rows_size + 4u;
+    kinds_size = DM2_V4_RD32(commands + commands_size);
+    if (kinds_size > item_size - 12u - rows_size - commands_size) return;
+    kinds = commands + commands_size + 4u;
+#undef DM2_V4_RD32
+    row_count = rows_size / 6u;
+    frame_count = frames_size / 14u;
+    if (row_count == 0u || kinds_size < 2u || frame_count > 256u) return;
+    loader->v4_animation = calloc(row_count * 12u + frame_count * 4u, 1u);
+    if (!loader->v4_animation) return;
+    loader->v4_animation_rows = (uint16_t)row_count;
+    loader->v4_animation_frames = (uint16_t)frame_count;
+    loader->v4_commands = commands;
+    loader->v4_commands_size = (uint32_t)commands_size;
+    loader->v4_kinds = kinds;
+    loader->v4_kind_count = (uint16_t)(kinds_size / 2u);
+    for (size_t i = 0u; i < row_count; ++i) {
+        /* v0/dme.h:1893 CreatureAnimationFrame. */
+        const uint8_t *row = rows + i * 6u;
+        const uint16_t frame = (uint16_t)((row[0] | (row[1] << 8)) & 0x3ff);
+        const uint16_t flow = (uint16_t)(row[2] | (row[3] << 8));
+        uint8_t *info = loader->v4_animation + i * 4u;
+        uint8_t *look = loader->v4_animation + row_count * 4u + i * 8u;
+        info[0] = (uint8_t)(row[5] & 0x7fu);
+        info[1] = (uint8_t)(((flow & 0x0fu) << 4) | ((flow >> 4) & 0x0fu));
+        info[2] = (uint8_t)((flow >> 10) | ((flow >> 9) & 1u) << 6 |
+                            ((flow >> 8) & 1u) << 7);
+        info[3] = (uint8_t)(((row[4] & 7u) << 4) | ((row[4] >> 3) & 3u) << 2 |
+                            ((row[4] >> 6) & 1u) << 1 | row[4] >> 7);
+        if (frame < frame_count) {
+            const uint8_t *source = frames + (size_t)frame * 14u;
+            memcpy(look, source + 2, 4u);
+            look[4] = source[0];
+            look[5] = (uint8_t)frame;
+            look[6] = source[1];
+            for (int side = 0; side < 4; ++side) {
+                uint8_t mirror = (uint8_t)(source[10 + side] & 3u);
+                /* skcrture.cpp:1354-1366: a row either sets the mirror bit of
+                 * the creature, draws it at random or clears it. */
+                if ((row[4] & 0x40u) == 0u)
+                    mirror = (row[4] & 0x20u) && (mirror & 2u)
+                        ? 1u : (uint8_t)(mirror & 1u);
+                look[7] |= (uint8_t)(mirror << (2 * (3 - side)));
+            }
+        } else {
+            memset(look, 0xff, 4u);
+            look[4] = 12u;
+        }
+    }
+    for (size_t i = 0u; i < frame_count; ++i)
+        memcpy(loader->v4_animation + row_count * 12u + i * 4u,
+               frames + i * 14u + 6u, 4u);
+}
+
+static const uint8_t *dm2_gdat_v4_creature_animation(
+    const DM2_V1_AssetLoader *loader, int creature, int type, int field,
+    size_t *out_size)
+{
+    const uint8_t *data = NULL;
+    size_t size = 0u;
+
+    if (type == DM2_GDAT_ENTRY_TYPE_RAW8 &&
+        field == DM2_GDAT_CREATURE_ANIM_ATTRIBUTION) {
+        /* skcrture.cpp:1619: word 0 of the creature names its kind. */
+        uint16_t kind = 0u;
+        size_t start;
+        (void)dm2_v1_asset_load_word_value(loader, DM2_GDAT_CATEGORY_CREATURES,
+                                           creature, 0, &kind);
+        if (kind >= loader->v4_kind_count) return NULL;
+        start = (size_t)(loader->v4_kinds[kind * 2u] |
+                         (loader->v4_kinds[kind * 2u + 1u] << 8)) * 4u;
+        if (start >= loader->v4_commands_size) return NULL;
+        data = loader->v4_commands + start;
+        size = loader->v4_commands_size - start;
+    } else if (type == DM2_GDAT_ENTRY_TYPE_RAW7) {
+        const size_t rows = loader->v4_animation_rows;
+        if (field == DM2_GDAT_CREATURE_ANIM_INFO_SEQUENCE) {
+            data = loader->v4_animation;
+            size = rows * 4u;
+        } else if (field == DM2_GDAT_CREATURE_ANIM_FRAME_SEQUENCE) {
+            data = loader->v4_animation + rows * 4u;
+            size = rows * 8u;
+        } else if (field == DM2_GDAT_CREATURE_ANIM_SCALES) {
+            data = loader->v4_animation + rows * 12u;
+            size = (size_t)loader->v4_animation_frames * 4u;
+        }
+    }
+    if (data && out_size) *out_size = size;
+    return data;
+}
+
 const uint8_t *dm2_v1_asset_load_typed_sized(
     const DM2_V1_AssetLoader *loader,
     int category,
@@ -1350,6 +1486,10 @@ const uint8_t *dm2_v1_asset_load_typed_sized(
 
     if (out_size) *out_size = 0;
     entry = dm2_gdat_find_entry(loader, category, index, type, field);
+    if (!entry && loader && loader->v4_animation &&
+        category == DM2_GDAT_CATEGORY_CREATURES)
+        return dm2_gdat_v4_creature_animation(loader, index, type, field,
+                                              out_size);
     return dm2_gdat_raw_from_entry(loader, entry, out_size);
 }
 
@@ -3243,7 +3383,8 @@ int dm2_v1_query_gdat_summary_image_receipt(
         out_receipt->metadata.query_offset_y += (int8_t)graphicsset_offset;
         out_receipt->metadata.graphicsset_offset_present = 1;
     }
-    if (dm2_v1_asset_load_image_offset(loader, category, index, field,
+    if (!out_receipt->metadata.image_offset_present &&
+        dm2_v1_asset_load_image_offset(loader, category, index, field,
                                        &image_offset) && image_offset != 0u) {
         out_receipt->metadata.query_offset_x += (int8_t)(image_offset >> 8);
         out_receipt->metadata.query_offset_y += (int8_t)image_offset;
@@ -3673,7 +3814,10 @@ int dm2_v1_query_cmdstr_name_receipt(
         return 0;
     }
 
-    while (copy_len < text_len && text[copy_len] != ':') ++copy_len;
+    /* The second byte of a Japanese letter can also be ':'. */
+    while (copy_len < text_len && text[copy_len] != ':')
+        copy_len += loader->kana_font && text[copy_len] >= 0xf0u ? 2u : 1u;
+    if (copy_len > text_len) copy_len = text_len;
     if (copy_len >= sizeof(out_receipt->text)) {
         /* SKWIN's QUERY_GDAT_ITEM_NAME hands FORMAT_SKSTR the complete
          * dtText/0x18 value (SkWinCore.cpp:13434-13442).  A clipped prefix
@@ -5282,6 +5426,9 @@ void dm2_v1_asset_loader_free(DM2_V1_AssetLoader *loader) {
     free(loader->raw_sizes);
     free(loader->entries);
     free(loader->entry_keys);
+    free(loader->v4_animation);
+    dm2_kana_font_free(loader);
+    loader->v4_animation = NULL;
     /* data is not owned by loader (referenced), so don't free it */
     loader->data = NULL;
     loader->data_size = 0;

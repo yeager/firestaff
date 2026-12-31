@@ -111,7 +111,7 @@ int dm2_v1_asset_load_image_metadata(
     raw = dm2_v1_asset_load_typed_sized(loader, category, index,
                                          DM2_GDAT_ENTRY_TYPE_IMAGE, field,
                                          &raw_size);
-    if (!raw || raw_size < 10u) return 0;
+    if (!raw || raw_size < (loader->gdat_version == 4u ? 5u : 10u)) return 0;
     /* The original Amiga archive is GDAT v5 but its C4 pictures retain the
      * compact signed six-bit placement in the high bits of the two
      * big-endian dimension words. They are not IMG3 signed-height/depth
@@ -135,8 +135,10 @@ int dm2_v1_asset_load_image_metadata(
         out_metadata->bits_per_pixel = 4u;
         out_metadata->query_offset_x = (int16_t)header_x;
         out_metadata->query_offset_y = (int16_t)header_y;
-        /* DM2_QUERY_GDAT_PICT_OFFSET: 256-colour pictures. */
-        if (header_y == 31 &&
+        /* DM2_QUERY_GDAT_PICT_OFFSET: 256-colour pictures. SKWIN/DME.h:
+         * 1109-1128: C8 has OffsetY() 31, plain U8 has -32 with w4 == 8. */
+        if ((header_y == 31 ||
+             (header_y == -32 && raw[4] == 0u && raw[5] == 8u)) &&
             !dm2_v1_asset_loader_uses_physical_16_color_palette(loader))
             out_metadata->bits_per_pixel = 8u;
         if (out_metadata->bits_per_pixel == 8u && header_x != -32) {
@@ -145,12 +147,17 @@ int dm2_v1_asset_load_image_metadata(
             out_metadata->query_offset_x = (int16_t)header_x;
             out_metadata->query_offset_y = (int16_t)header_y;
         }
-        if (header_x == -32 &&
-            dm2_v1_asset_load_image_offset(loader, category, index, field,
-                                           &image_offset)) {
+        /* QUERY_GDAT_PICT_OFFSET: an absent row counts as zero, and so does
+         * y -32. */
+        if (header_x == -32) {
+            out_metadata->image_offset_present =
+                dm2_v1_asset_load_image_offset(loader, category, index, field,
+                                               &image_offset);
+            if (!out_metadata->image_offset_present) image_offset = 0u;
             out_metadata->query_offset_x = (int8_t)(image_offset >> 8);
             out_metadata->query_offset_y = (int8_t)image_offset;
-            out_metadata->image_offset_present = 1;
+        } else if (header_y == -32) {
+            out_metadata->query_offset_y = 0;
         }
         hash = dm2_weather_hash_step(hash, out_metadata->width);
         hash = dm2_weather_hash_step(hash, out_metadata->height);
@@ -177,7 +184,6 @@ int dm2_v1_asset_load_image_metadata(
     if (loader->gdat_version == 4u) {
         int header_x = (int)(cx >> 10);
         int header_y = (int)(cy >> 10);
-        int use_offset_entry;
 
         if (header_x & 0x20) header_x -= 0x40;
         if (header_y & 0x20) header_y -= 0x40;
@@ -190,16 +196,17 @@ int dm2_v1_asset_load_image_metadata(
         out_metadata->bits_per_pixel = 4u;
         out_metadata->query_offset_x = (int16_t)header_x;
         out_metadata->query_offset_y = (int16_t)header_y;
-        /* C4's -32 x marker requests dtImageOffset.  Preserve the signed
-         * header coordinates when the optional source row is absent, exactly
-         * like SKProject's GetPicIPF() does. */
-        use_offset_entry = header_x == -32;
-        if (use_offset_entry &&
-            dm2_v1_asset_load_image_offset(loader, category, index, field,
-                                           &image_offset)) {
+        /* QUERY_GDAT_PICT_OFFSET: an absent row counts as zero, and so does
+         * y -32. */
+        if (header_x == -32) {
+            out_metadata->image_offset_present =
+                dm2_v1_asset_load_image_offset(loader, category, index, field,
+                                               &image_offset);
+            if (!out_metadata->image_offset_present) image_offset = 0u;
             out_metadata->query_offset_x = (int8_t)(image_offset >> 8);
             out_metadata->query_offset_y = (int8_t)image_offset;
-            out_metadata->image_offset_present = 1;
+        } else if (header_y == -32) {
+            out_metadata->query_offset_y = 0;
         }
         hash = dm2_weather_hash_step(hash, out_metadata->width);
         hash = dm2_weather_hash_step(hash, out_metadata->height);

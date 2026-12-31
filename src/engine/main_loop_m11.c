@@ -288,7 +288,10 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
             (60u * (uint32_t)speedMultiplier);
     }
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        gameView->dm2State.startup_menu_active) {
+        (gameView->dm2State.startup_menu_active ||
+         gameView->dm2DosMveEndState == 1 ||
+         gameView->dm2FmtownsEndActive || gameView->dm2MacMovieActive)) {
+        /* The closing films keep the same clocks as the opening ones. */
         const DM2_V1_BootProfile *profile =
             (const DM2_V1_BootProfile *)gameView->dm2BootProfile;
         if (profile && profile->platform == DM2_PLATFORM_AMIGA_EN &&
@@ -22817,9 +22820,10 @@ native_end_return_to_menu:
                 }
                 if (tickResult == M11_GAME_INPUT_REDRAW) {
                     if (gameView.sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-                        gameView.dm2State.startup_menu_active &&
-                        (gameView.dm2FmtownsTitleBound ||
-                         gameView.dm2FmtownsTitleFinished)) {
+                        (gameView.dm2FmtownsEndActive ||
+                         (gameView.dm2State.startup_menu_active &&
+                          (gameView.dm2FmtownsTitleBound ||
+                           gameView.dm2FmtownsTitleFinished)))) {
                         dm2TimedMediaRedraw = 1;
                     } else if (gameView.sourceKind ==
                                    M11_GAME_SOURCE_CSB_BOOT &&

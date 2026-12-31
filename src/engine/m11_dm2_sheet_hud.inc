@@ -7,22 +7,22 @@
  * 3073) and sktext.cpp (DISPLAY_HINT_TEXT 159).
  */
 
-static int m11_dm2_is_dos_profile(const DM2_V1_BootProfile *profile)
-{
-    return profile && (profile->platform == DM2_PLATFORM_PC_EN ||
-                       profile->platform == DM2_PLATFORM_PC_FR ||
-                       profile->platform == DM2_PLATFORM_PC_JEWEL);
-}
-
 static int m11_dm2_ui_colors(const DM2_V1_BootProfile *profile,
                              uint8_t colors[16])
 {
     DM2_V1_InterfacePalette palette;
     DM2_V1_InterfaceActionTable actions;
     if (!dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile,
-                                       &palette) ||
-        !dm2_v1_boot_interface_action_table((DM2_V1_BootProfile *)profile,
-                                            &actions)) return 0;
+                                       &palette)) return 0;
+    if (!dm2_v1_boot_interface_action_table((DM2_V1_BootProfile *)profile,
+                                            &actions)) {
+        /* The Amiga and FM Towns files have no action table: their
+         * interface pictures and text use the 16 screen colours. */
+        if (profile->platform != DM2_PLATFORM_AMIGA_EN &&
+            profile->platform != DM2_PLATFORM_FMTOWNS_JA) return 0;
+        for (int i = 0; i < 16; ++i) colors[i] = (uint8_t)i;
+        return 1;
+    }
     memcpy(colors, palette.palette16, 16u);
     return dm2_v1_interface_action_table_remap_palette(
         &actions, colors, 16u, 0u, -1, -1);
@@ -33,6 +33,13 @@ static void m11_dm2_ui_string(uint8_t *fb, int width, int height,
                               const uint8_t *font, const uint8_t *colors,
                               int x, int y, const char *text, int color)
 {
+    if (dm2_v1_text_is_kana(text)) {
+        for (int pass = 0; pass < 3; ++pass)
+            (void)m11_dm2_kana_string(fb, width, height, x + (pass == 1),
+                                      y + 4 + (pass < 2), text,
+                                      colors[pass < 2 ? 0 : color]);
+        return;
+    }
     for (int pass = 0; pass < 3; ++pass)
         for (int i = 0; text[i]; ++i) {
             const uint8_t ch = (uint8_t)text[i];
@@ -131,7 +138,7 @@ static void m11_dm2_draw_status_hands(const M11_GameViewState *state,
     const DM2_V1_AssetLoader *loader;
     const int open = dm2_v1_runtime_get_inventory_eye_champion_index();
     const int count = dm2_v1_runtime_get_champion_count();
-    if (!m11_dm2_is_dos_profile(profile) ||
+    if (!dm2_v1_boot_uses_pc_interface(profile) ||
         !(loader = dm2_v1_boot_asset_loader(profile))) return;
     for (int champion = 0; champion < count && champion < 4; ++champion) {
         if (champion == open || champion == dm2_v1_runtime_pending_champion())
@@ -171,7 +178,7 @@ static void m11_dm2_draw_sheet_text(const DM2_V1_BootProfile *profile,
     int text_colors[4] = { 13, 13, 13, 13 };
     int load = 0, max = 0;
     size_t n = 0u;
-    if (!m11_dm2_is_dos_profile(profile) || champion < 0 || champion >= 4 ||
+    if (!dm2_v1_boot_uses_pc_interface(profile) || champion < 0 || champion >= 4 ||
         !dm2_v1_runtime_get_hero_vitals(champion, v) ||
         !m11_dm2_ui_colors(profile, colors) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
@@ -203,13 +210,14 @@ static void m11_dm2_draw_sheet_text(const DM2_V1_BootProfile *profile,
     }
     for (int i = 0; i < 4; ++i) {
         DM2_V1_InterfaceRect rect;
-        const int length = (int)strlen(text[i]);
-        if (length && dm2_v1_boot_query_blit_rect_for_dimensions(
+        int text_width, text_height;
+        dm2_v1_text_size(text[i], &text_width, &text_height);
+        if (text_width > 0 && dm2_v1_boot_query_blit_rect_for_dimensions(
                 (DM2_V1_BootProfile *)profile,
-                (uint16_t)(i < 3 ? 0x226 + i : 0x22b), length * 6 - 1, 5,
+                (uint16_t)(i < 3 ? 0x226 + i : 0x22b), text_width, text_height,
                 &rect))
             m11_dm2_ui_string(page, width, height, font, colors, rect.x,
-                              rect.y, text[i], text_colors[i]);
+                              rect.y + rect.h - 5, text[i], text_colors[i]);
     }
     if (dm2_v1_runtime_get_status_indicator_fields(&fields[0], &fields[1]))
         for (int i = 0; i < 2; ++i)
@@ -253,17 +261,25 @@ static void m11_dm2_draw_hint_text(const M11_GameViewState *state,
     const uint8_t *font = NULL;
     uint32_t font_hash = 0u;
     uint8_t colors[16];
-    char lines[2][54];
+    char lines[2][128];
     const char *p = state->dm2HintText;
+    const int kana = dm2_v1_text_is_kana(p);
     int count = 0;
     if (!*p || state->dm2State.tick_count >= state->dm2HintUntilTick ||
-        !m11_dm2_is_dos_profile(profile) || height < 200 ||
+        !dm2_v1_boot_uses_pc_interface(profile) || height < 200 ||
         !m11_dm2_ui_colors(profile, colors) ||
         !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
                                           &font, &font_hash) || !font) return;
     while (*p) {
         int n = (int)strlen(p);
-        if (n > 53) {
+        if (kana) {
+            /* One line of Japanese fills the strip. */
+            n = dm2_v1_kana_row(p, 320, lines[0], sizeof(lines[0]));
+            if (n <= 0) break;
+            count = 1;
+            p += n;
+            continue;
+        } else if (n > 53) {
             n = 53;
             while (n > 0 && p[n] != ' ') --n;
             if (n == 0) n = 53;
@@ -282,6 +298,7 @@ static void m11_dm2_draw_hint_text(const M11_GameViewState *state,
                (size_t)(width < 320 ? width : 320));
     for (int i = 0; i < count; ++i)
         m11_dm2_ui_string(fb, width, height, font, colors, 0,
-                          count == 1 ? 191 : 182 + i * 9, lines[i],
+                          kana ? 193 : count == 1 ? 191 : 182 + i * 9,
+                          lines[i],
                           state->dm2HintColor & 15);
 }

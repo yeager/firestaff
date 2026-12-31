@@ -184,9 +184,10 @@ int main(void)
         }
         expect(lossy_vga_round_trip,
                "Amiga menu contains components changed by a VGA six-bit round trip");
+        /* Colours 16-31 hold the interface palette for the load dialog; the
+         * menu itself draws with the first 16. */
         expect(M11_Render_CopyIndexedPaletteRgb8(presented_rgb8) &&
-                   memcmp(expected_rgb8, presented_rgb8,
-                          sizeof(expected_rgb8)) == 0,
+                   memcmp(expected_rgb8, presented_rgb8, 16u * 3u) == 0,
                "Amiga menu presents exact full-byte GDAT IRGB components");
     }
     {
@@ -277,7 +278,7 @@ int main(void)
             }
             palette_ready = palette_ready &&
                 M11_Render_CopyIndexedPaletteRgb6(actual) == 1 &&
-                memcmp(actual, expected.rgb6, sizeof(expected.rgb6)) == 0;
+                memcmp(actual, expected.rgb6, 16u * 3u) == 0;
             expect(palette_ready,
                   "Amiga M11 presents the active authentic GRAPHICSSET light palette");
             {

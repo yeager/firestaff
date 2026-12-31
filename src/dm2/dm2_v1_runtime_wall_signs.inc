@@ -16,9 +16,7 @@ static int dm2_runtime_wall_message(const DM2_V1_RuntimeState *rt,
 {
     const uint8_t *record =
         dm2_v1_record_pool_address(&rt->record_pools, handle);
-    const int dos_paths = rt->boot->platform == DM2_PLATFORM_PC_EN ||
-                          rt->boot->platform == DM2_PLATFORM_PC_FR ||
-                          rt->boot->platform == DM2_PLATFORM_PC_JEWEL;
+    const int dos_paths = dm2_v1_boot_uses_pc_interface(rt->boot) ? 1 : 0;
     char text[128];
     uint16_t word;
 
@@ -36,7 +34,9 @@ static int dm2_runtime_wall_message(const DM2_V1_RuntimeState *rt,
             !message.accepted || message.byte_count >= sizeof(text)) return 0;
         memcpy(text, message.text, (size_t)message.byte_count + 1u);
     }
-    if (!dm2_v1_scroll_text_format(text, out, capacity, dos_paths)) {
+    if (!dm2_v1_scroll_text_format(text, out, capacity,
+            dos_paths | (dm2_v1_text_is_kana(text)
+                             ? DM2_V1_SCROLL_TEXT_KANA : 0))) {
         out[0] = '\0';
         return 0;
     }

@@ -190,11 +190,11 @@ int main(void)
     FILE *file;
     if (!root || !(file = fopen(root, "rb"))) return 77;
     fclose(file);
-    /* SPX v4 skchamp.cpp:1453-1467 makes zero first-pass draws for power 15,
-     * then at most nine single draws. Seed 227 keeps bit 0 set through all
-     * nine draws; a DOS-style tenth draw would clear it. */
+    /* SKULLWIN c_hero.cpp:3249-3275 makes at least one draw in each of ten
+     * passes. Seed 227 keeps bit 0 set through nine draws; the tenth clears
+     * it. */
     return check_case(root, 400, 0, 0, 0u, 0, 0u) &&
            check_case(root, 1, 1, 0, 0u, 0, 0u) &&
            check_case(root, 400, 0, 1, 0u, 0, 11u) &&
-           check_case(root, 400, 0, 1, 227u, 1, 0xf527037au) ? 0 : 1;
+           check_case(root, 400, 0, 1, 227u, 0, 0x217b387du) ? 0 : 1;
 }

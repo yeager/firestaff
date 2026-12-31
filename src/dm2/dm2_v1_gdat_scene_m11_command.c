@@ -5,7 +5,7 @@
 
 #define DM2_V1_GDAT_SCENE_VIEWPORT_WIDTH 224u
 #define DM2_V1_GDAT_SCENE_VIEWPORT_HEIGHT 136u
-#define DM2_V1_GDAT_SCENE_IMG3_HEADER_SIZE 10u
+#define DM2_V1_GDAT_SCENE_IMG3_HEADER_SIZE 8u
 #define DM2_V1_GDAT_SCENE_LOCAL_PALETTE_SIZE 16u
 
 static uint32_t hash_bytes(uint32_t hash, const uint8_t *bytes, size_t size)

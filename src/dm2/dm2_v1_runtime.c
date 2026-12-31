@@ -46,6 +46,7 @@
 #include "dm2_v1_dos_command_slot_refresh.h"
 #include "dm2_v1_scroll_text_selector.h"
 #include "dm2_v1_scroll_text_format.h"
+#include "dm2_v1_kana_text.h"
 #include "dm2_v1_merchandise_pc34_compat.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
@@ -2895,7 +2896,10 @@ static void dm2_runtime_apply_door_record_metadata(
         dd, (uint16_t)door_thing, &type, &index, &size);
     (void)index;
     if (!record || type != 0 || size < 4) return;
-    w2 = (uint16_t)record[2] | ((uint16_t)record[3] << 8);
+    /* Macintosh and Amiga records keep the 68000 word order. */
+    w2 = dd->source_words_big_endian
+        ? (uint16_t)(((uint16_t)record[2] << 8) | record[3])
+        : (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
     /* skproject SKWIN/DME.h Door::Button/ButtonState/DoorType/
      * OpeningDir expose these fields from the DB0 door record's w2 word;
      * SkWinCore.cpp DRAW_DOOR_FRAMES lines ~46340-46349 uses Button()
@@ -3067,9 +3071,7 @@ static void dm2_runtime_refresh_g1_runtime_materials(DM2_V1_RuntimeState *rt)
     (void)dm2_v1_boot_g1_creature_map_chip_materials(
         rt->boot, rt->dungeon_level, &rt->g1_creature_map_chip_runtime);
     if (rt->boot->sksave_game_load_source && rt->record_pools_valid &&
-        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-         rt->boot->platform == DM2_PLATFORM_PC_JEWEL) &&
+        dm2_v1_boot_uses_pc_interface(rt->boot) &&
         rt->g1_creature_map_chip_runtime.valid) {
         /* SK1C9A.cpp:5377-5400 advances the static DB4 animation cursor
          * during the 0958 map-chip query above. It writes the raw dungeon
@@ -6316,13 +6318,9 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     sksave_source = (const DM2_V1_SksaveGameLoadOwner *)
         boot_profile->sksave_game_load_source;
     dos_sksave = sksave_source &&
-        (boot_profile->platform == DM2_PLATFORM_PC_EN ||
-         boot_profile->platform == DM2_PLATFORM_PC_FR ||
-         boot_profile->platform == DM2_PLATFORM_PC_JEWEL);
+        dm2_v1_boot_uses_pc_interface(boot_profile);
     dos_new_game = !sksave_source && world_owner &&
-        (boot_profile->platform == DM2_PLATFORM_PC_EN ||
-         boot_profile->platform == DM2_PLATFORM_PC_FR ||
-         boot_profile->platform == DM2_PLATFORM_PC_JEWEL);
+        dm2_v1_boot_uses_pc_interface(boot_profile);
     /* GAME_LOAD stages the candidate from this exact private world owner.
      * Do not publish a candidate merely because its local fields look
      * complete: a stale or cross-transaction clone must fail before any
@@ -6866,32 +6864,18 @@ static int dm2_runtime_near_creature(
     *out_handle = 0xffffu;
     if (!dm2_runtime_near_creature_query(rt, query)) return 0;
     /* DOS/SPX use the adjacent data-segment rows after table1d62b0.
-     * Keep the existing Mac fail-closed boundary and its narrow no-creature
-     * fallback until the Macintosh binary's adjacent bytes are verified. */
+     * The Macintosh program's own adjacent bytes are not known; it gets the
+     * same rows, so that a creature in the way is found there too. */
     (void)dm2_v1_skproject_query_1c9a_03cf(
         &qx, &qy, direction, dm2_runtime_floor_creature_at,
         dm2_runtime_floor_creature_record, dm2_runtime_floor_creature_ai,
         dm2_runtime_floor_creature_pos, dm2_runtime_floor_creature_q098d,
         query, dm2_v1_table_1d2752, 4u, dm2_v1_table_1d62b0, 8u,
         dm2_v1_table_1d62d0,
-        rt->boot->platform == DM2_PLATFORM_MAC_EN ||
-        rt->boot->platform == DM2_PLATFORM_MAC_FR ? 0u : 4u,
+        4u,
         dm2_v1_table_1d62e0, 4u,
         dm2_v1_table_1d62e8, 4u, out_handle, &receipt);
-    if (query->failed || !receipt.valid) {
-        /* SKProject advances table1d62b0 even after a scan step;
-         * directions 2/3 can read beyond its eight declared rows. Admit a
-         * Mac floor click when the scan found no blocking creature and the
-         * sole failure is this step-table access. Other invalid receipts
-         * remain closed. */
-        if (!query->failed && !receipt.valid &&
-            receipt.blocked_step_table_bounds && !receipt.found &&
-            *out_handle == 0xffffu &&
-            (rt->boot->platform == DM2_PLATFORM_MAC_EN ||
-             rt->boot->platform == DM2_PLATFORM_MAC_FR)) return 1;
-        return 0;
-    }
-    return 1;
+    return !query->failed && receipt.valid;
 }
 
 int dm2_v1_runtime_floor_item_creature_blocks_click(
@@ -13171,7 +13155,7 @@ static int dm2_runtime_creature_killer_type_matches(
     if (!record || ctx->runtime->record_pools.pools[DM2_DB_CREATURE].record_size < 10)
         return 0;
     /* c_1c9a.cpp::DM2_1c9a_09b9 compares DB4 word@8 with the filter. */
-    return ((uint16_t)record[8] | ((uint16_t)record[9] << 8)) == filter;
+    return dm2_runtime_record_rd16(ctx->runtime, record + 8) == filter;
 }
 
 static void dm2_runtime_creature_killer_set_ai_state(
@@ -17967,9 +17951,7 @@ void dm2_v1_runtime_tick(void) {
     /* SKW_2e62_0cfa(true) calls SKW_UPDATE_RIGHT_PANEL once per
      * source update. Its 2473-2489 direction cache can latch v1e0b30.
      * Keep this out of the host render path. */
-    if (rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-                     rt->boot->platform == DM2_PLATFORM_PC_FR ||
-                     rt->boot->platform == DM2_PLATFORM_PC_JEWEL) &&
+    if (rt->boot && (dm2_v1_boot_uses_pc_interface(rt->boot)) &&
         rt->source_party_valid &&
         rt->source_party.heros_in_party > 0 &&
         rt->source_party.heros_in_party <= DM2_MAX_HEROES) {
@@ -18934,16 +18916,6 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     if (hud.leader_index < 0 || hud.leader_index >= hud.champion_count) {
         hud.leader_index = 0;
     }
-    hud.towns_squad_route_valid =
-        rt->boot && rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-        rt->source_party_valid &&
-        rt->source_curacthero >= 0 &&
-        rt->source_curacthero <= rt->source_party.heros_in_party &&
-        rt->source_party.heros_in_party == hud.champion_count &&
-        rt->source_party.heros_in_party > 0 &&
-        rt->source_party.heros_in_party <= DM2_V1_HUD_CHAMPION_SLOT_COUNT &&
-        rt->session_snapshot.leader_index < hud.champion_count &&
-        party_direction >= 0 && party_direction <= 3;
     hud.amiga_squad_route_valid =
         rt->boot && rt->boot->platform == DM2_PLATFORM_AMIGA_EN &&
         rt->source_party_valid &&
@@ -18953,9 +18925,7 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         rt->source_party.heros_in_party <= DM2_V1_HUD_CHAMPION_SLOT_COUNT &&
         party_direction >= 0 && party_direction <= 3;
     hud.dos_squad_route_valid =
-        rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-                     rt->boot->platform == DM2_PLATFORM_PC_FR ||
-                     rt->boot->platform == DM2_PLATFORM_PC_JEWEL) &&
+        rt->boot && (dm2_v1_boot_uses_pc_interface(rt->boot)) &&
         rt->source_party_valid &&
         rt->source_party.heros_in_party == hud.champion_count &&
         rt->source_party.heros_in_party > 0 &&
@@ -22187,9 +22157,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
     if (!(rt->source_v1e0b62 & 0x8000) ||
         !dm2_runtime_active_magic_map(rt, &item) || !rt->boot ||
-        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
+        (!dm2_v1_boot_uses_pc_interface(rt->boot)) ||
         width < 320 || height < 200 ||
         !dm2_v1_boot_query_expanded_rect_receipt(rt->boot, 99, &dimensions) ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(rt->boot, 99,
@@ -22416,9 +22384,7 @@ static void dm2_runtime_bind_action_panel(DM2_V1_RuntimeState *rt,
     const int hand = rt->source_selected_hand_action;
     size_t count = 0u;
     if (rt->right_panel_result != 0 && !rt->source_sleeping &&
-        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-         rt->boot->platform == DM2_PLATFORM_PC_JEWEL)) {
+        (dm2_v1_boot_uses_pc_interface(rt->boot))) {
         memset(&panel, 0, sizeof(panel));
         panel.kind = DM2_V1_ACTION_PANEL_RESULT;
         panel.result = rt->right_panel_result;
@@ -22435,9 +22401,7 @@ static void dm2_runtime_bind_action_panel(DM2_V1_RuntimeState *rt,
         dm2_v1_viewport_set_action_panel(viewport, &panel);
         return;
     }
-    if ((rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) || hero < 0 ||
+    if ((!dm2_v1_boot_uses_pc_interface(rt->boot)) || hero < 0 ||
         rt->source_curacthero != hero + 1 || rt->source_sleeping)
         return;
     memset(&panel, 0, sizeof(panel));
@@ -22580,9 +22544,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
 
     /* UPDATE_RIGHT_PANEL opens the equipped chest, independently of the
      * cursor-hand survey. Keep its detached slots owned by the runtime HUD. */
-    if (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-        rt->boot->platform == DM2_PLATFORM_PC_FR ||
-        rt->boot->platform == DM2_PLATFORM_PC_JEWEL) {
+    if (dm2_v1_boot_uses_pc_interface(rt->boot)) {
         uint16_t chest_owner, chest_items[8];
         if (dm2_v1_runtime_get_active_hand_chest(&chest_owner, chest_items)) {
             if (!dm2_v1_runtime_open_active_hand_chest()) {
@@ -22616,9 +22578,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
      * as a direct 320x200 surface left their 224x136 scene at the framebuffer
      * origin, 40 pixels above the source aperture. */
     use_rect7_backbuffer = rt->boot &&
-        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-         rt->boot->platform == DM2_PLATFORM_PC_JEWEL ||
+        (dm2_v1_boot_uses_pc_interface(rt->boot) ||
          rt->boot->platform == DM2_PLATFORM_AMIGA_EN ||
          rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA ||
          rt->boot->platform == DM2_PLATFORM_MAC_EN ||
@@ -22730,9 +22690,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             uint16_t chest_owner, chest_slots[8];
             uint8_t cls2, categories[8] = {0}, types[8] = {0}, fields[8] = {0};
             DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
-            if ((rt->boot->platform == DM2_PLATFORM_PC_EN ||
-                 rt->boot->platform == DM2_PLATFORM_PC_FR ||
-                 rt->boot->platform == DM2_PLATFORM_PC_JEWEL) &&
+            if ((dm2_v1_boot_uses_pc_interface(rt->boot)) &&
                 dm2_v1_runtime_get_open_chest(&chest_owner, chest_slots) &&
                 dm2_v1_skproject_query_cls2_from_record(
                     chest_owner, &rt->record_pools, &cls2, &cls2_receipt) &&
@@ -23043,6 +23001,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         dm2_v1_gdat_hud_m11_command_plan_free(&hud_material_plan);
     }
     if (rt->boot && rt->boot->platform == DM2_PLATFORM_AMIGA_EN &&
+        hud_material_plan.amiga_native_move_arrows &&
         viewport.hud_party_valid) {
         DM2_V1_BootExpandedRectReceipt squad_panel_rect;
         DM2_V1_ViewportRect destination;
@@ -23196,21 +23155,6 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         hud_material_plan.command_hash != 0u &&
         viewport.gdat_hud_material_plan_consumed_count ==
             hud_material_plan.command_count;
-    if (rt->boot && rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-        !hud_material_plan_consumed) {
-        /* Do not claim a HUD command transaction when the source-selected
-         * squad state emitted no GDAT icon (awake, zero hand cooldown). */
-        hud_material_plan_required = 0;
-    }
-    if (rt->boot && rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-        viewport.hud_party_valid &&
-        viewport.hud_party.towns_squad_route_valid &&
-        viewport.asset_hud_core_drawn_count > 0) {
-        hud_material_plan_required = 1;
-        hud_material_plan_consumed = hud_material_plan.valid &&
-            viewport.gdat_hud_material_plan_consumed_count ==
-                hud_material_plan.command_count;
-    }
     hud_material_plan_hash = hud_material_plan_consumed
         ? hud_material_plan.command_hash : 0u;
     hud_material_plan_command_count = hud_material_plan_consumed
@@ -23617,9 +23561,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                 DM2_V1_VIEWPORT_GFX_HUD_CORE_PORTRAIT_PANEL));
     }
     if (rt->boot && hud_material_plan_consumed &&
-        (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA ||
-         (rt->boot->platform == DM2_PLATFORM_AMIGA_EN &&
-          hud_material_plan.amiga_native_move_arrows))) {
+        rt->boot->platform == DM2_PLATFORM_AMIGA_EN &&
+        hud_material_plan.amiga_native_move_arrows) {
         /* SKWIN/SkWinCore.cpp:7594 DRAW_SQUAD_SPELL_AND_LEADER_ICON
          * belongs to the native squad pass. Towns and Amiga also draw
          * figures and status panes. Validate the consumed native commands
@@ -24817,9 +24760,7 @@ int dm2_v1_runtime_arm_push_pull_target(int target_index)
     static const int8_t dy[4] = {-1, 0, 1, 0};
 
     if (!profile || !profile->dm2_state || !profile->dungeon_data ||
-        (profile->platform != DM2_PLATFORM_PC_EN &&
-         profile->platform != DM2_PLATFORM_PC_FR &&
-         profile->platform != DM2_PLATFORM_PC_JEWEL) ||
+        (!dm2_v1_boot_uses_pc_interface(profile)) ||
         !rt->source_party_valid || !rt->record_pools_valid ||
         !g_dm2_last_m11_frame.valid || !profile->source_game_load_session_ready ||
         (rt->leader_hand_object != 0u && rt->leader_hand_object != 0xffffu) ||
@@ -25025,9 +24966,7 @@ int dm2_v1_runtime_pickup_floor_target(
     if (!rt->boot ||
         (rt->boot->platform != DM2_PLATFORM_MAC_EN &&
          rt->boot->platform != DM2_PLATFORM_MAC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL &&
+         !dm2_v1_boot_uses_pc_interface(rt->boot) &&
          rt->boot->platform != DM2_PLATFORM_AMIGA_EN &&
          rt->boot->platform != DM2_PLATFORM_FMTOWNS_JA) ||
         !rt->boot->source_game_load_session_ready ||
@@ -25189,16 +25128,12 @@ int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
     static const int dy[4] = {-1, 0, 1, 0};
 
     const int pc = rt->boot &&
-        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-         rt->boot->platform == DM2_PLATFORM_PC_JEWEL);
+        (dm2_v1_boot_uses_pc_interface(rt->boot));
 
     if (!rt->boot ||
         (rt->boot->platform != DM2_PLATFORM_MAC_EN &&
          rt->boot->platform != DM2_PLATFORM_MAC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL &&
+         !dm2_v1_boot_uses_pc_interface(rt->boot) &&
          rt->boot->platform != DM2_PLATFORM_AMIGA_EN) ||
         !rt->boot->source_game_load_session_ready ||
         !g_dm2_last_m11_frame.valid || !rt->source_party_valid ||
@@ -25355,11 +25290,6 @@ placed_ok:
     memset(rt->source_floor_click_pixels, 0,
            sizeof(rt->source_floor_click_pixels));
     return 1;
-}
-
-int dm2_v1_runtime_place_mac_hand_on_floor(int screen_x, int screen_y)
-{
-    return dm2_v1_runtime_place_hand_on_floor(screen_x, screen_y);
 }
 
 /* SKWINSPX v4 skdungn.cpp:274,1238: wall ornate type 1 is an
@@ -27419,19 +27349,12 @@ static int dm2_runtime_source_move_admitted(const DM2_V1_RuntimeState *rt,
         rt->source_movement.move_event_direction != (direction & 3);
 }
 
-/* The three PC retail profiles use the DOS SKW_CALC_PLAYER_WALK_DELAY
- * normal-load expression. FM Towns, Macintosh and Amiga stay on the shared
- * SKProject SPX formula until their native caller variants are individually
- * traced. */
+/* The PC program's SKW_CALC_PLAYER_WALK_DELAY. The other editions were
+ * built from the same sources, but their machine code has not been read. */
 static int dm2_runtime_platform_uses_dos_walk_delay(
     const DM2_V1_RuntimeState *rt)
 {
-    DM2_Platform platform;
-    if (!rt || !rt->boot) return 0;
-    platform = rt->boot->platform;
-    return platform == DM2_PLATFORM_PC_EN ||
-           platform == DM2_PLATFORM_PC_FR ||
-           platform == DM2_PLATFORM_PC_JEWEL;
+    return rt && dm2_v1_boot_uses_pc_interface(rt->boot);
 }
 
 /* PLAYER_CONSUME_OBJECT is the same routine in every reference branch
@@ -27637,54 +27560,6 @@ int dm2_v1_runtime_last_perform_move_receipt(
  *
  * Source: SKULL.ASM T520
  */
-/* Retail Mac CODE(15)+0x2482 maps a step through the original File_header
- * global offsets and vertical level number.  This also applies when the
- * target remains inside the current map but an earlier same-level map owns
- * that overlapping global cell.  The source rejects class-seven candidates.
- * File_header map order is the candidate order for this source corpus.
- * CODE(15)+0x2584..0x2598 makes class five into class seven when bit zero
- * of the source tile record's byte five is set.  A short or absent record
- * cannot safely provide that byte and leaves the movement fail-closed. */
-static int dm2_runtime_mac_overlap_step(const DM2_V1_DungeonData *dd,
-                                        int from_map, int *io_x, int *io_y)
-{
-    int global_x;
-    int global_y;
-    if (!dd || !io_x || !io_y || from_map < 0 ||
-        from_map >= dd->level_count) return -1;
-    global_x = dd->map_offset_x[from_map] + *io_x;
-    global_y = dd->map_offset_y[from_map] + *io_y;
-    for (int map = 0; map < dd->level_count; ++map) {
-        int x;
-        int y;
-        int raw;
-        if (dd->map_level_number[map] != dd->map_level_number[from_map])
-            continue;
-        x = global_x - dd->map_offset_x[map];
-        y = global_y - dd->map_offset_y[map];
-        if (x < 0 || y < 0 || x >= dd->level_widths[map] ||
-            y >= dd->level_heights[map]) continue;
-        raw = dm2_v1_dungeon_get_tile_raw(dd, map, x, y);
-        if (raw < 0 || (raw >> 5) == 7) continue;
-        if ((raw >> 5) == 5) {
-            int type = -1;
-            int index = -1;
-            int size = 0;
-            int thing = dm2_v1_dungeon_get_first_thing(dd, map, x, y);
-            const uint8_t *record =
-                dm2_v1_dungeon_get_thing_record(
-                    dd, (uint16_t)thing, &type, &index, &size);
-            if (!dd->record_graph_complete || !record || size < 6 ||
-                type < 0 || index < 0) return -2;
-            if (record[5] & 1u) continue;
-        }
-        *io_x = x;
-        *io_y = y;
-        return map;
-    }
-    return -1;
-}
-
 typedef struct {
     DM2_V1_RuntimeState *runtime;
     DM2_V1_HeroState hero_state;
@@ -28082,8 +27957,6 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
     int dy[] = {-1, 0, 1, 0};
     int nx, ny;
     int target_map;
-    int entered_boundary = 0;
-    int overlap_unsafe = 0;
     int blocked = 0;
     int bump = 0;
     int creature_step = 0;
@@ -28209,20 +28082,6 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
         ny = gs->party_y;
     }
     target_map = rt->dungeon_level;
-    if ((rt->boot->platform == DM2_PLATFORM_MAC_EN ||
-         rt->boot->platform == DM2_PLATFORM_MAC_FR) &&
-        rt->boot->dungeon_data) {
-        DM2_V1_DungeonData *dd =
-            (DM2_V1_DungeonData *)rt->boot->dungeon_data;
-        int overlap_map =
-            dm2_runtime_mac_overlap_step(dd, target_map, &nx, &ny);
-        if (overlap_map == -2) {
-            overlap_unsafe = 1;
-        } else if (overlap_map >= 0) {
-            entered_boundary = overlap_map != target_map;
-            target_map = overlap_map;
-        }
-    }
     memset(&move_request, 0, sizeof(move_request));
     move_request.runtime_ready = 1;
     move_request.can_move = 1;
@@ -28302,7 +28161,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
                     nx == rt->source_push_pull_execution_from_x &&
                     ny == rt->source_push_pull_execution_from_y &&
                     rt->source_push_pull_execution_command != 3;
-                if (!dragged && !entered_boundary)
+                if (!dragged)
                     creature_step = dm2_runtime_step_meets_creature(
                         rt, dd, target_map, nx, ny, dir & 3);
                 bump = creature_step == DM2_STEP_BUMP;
@@ -28315,7 +28174,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
         memset(&g_dm2_last_perform_move, 0, sizeof(g_dm2_last_perform_move));
         return -1;
     }
-    blocked = move_receipt.blocked || overlap_unsafe ||
+    blocked = move_receipt.blocked ||
         creature_step != DM2_STEP_FREE;
     if (blocked) move_receipt.blocked = 1;
     if (!blocked && pit_status > 0) {
@@ -28353,7 +28212,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
         /* Fire smooth movement callback before updating state.
          * This gives the V2 layer the from/to positions for interpolation.
          * Source: Phase 5 runtime binding */
-        if (!entered_stairs && !entered_pit && !entered_boundary &&
+        if (!entered_stairs && !entered_pit &&
             rt->move_callback) {
             rt->move_callback(old_x, old_y, nx, ny);
         }
@@ -28369,7 +28228,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
                       (entered_pit ? pit_x : nx);
         gs->party_y = entered_stairs ? stair_y :
                       (entered_pit ? pit_y : ny);
-        if (entered_stairs || entered_pit || entered_boundary) {
+        if (entered_stairs || entered_pit) {
             int special_map = entered_stairs ? stair_map :
                               (entered_pit ? pit_map : target_map);
             int special_x = entered_stairs ? stair_x :
@@ -29923,14 +29782,10 @@ static void dm2_runtime_request_mouth_sound(
      * immediate hero-type sound after the item transaction succeeds. */
     if (dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
             0x16,
-            rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-                         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-                         rt->boot->platform == DM2_PLATFORM_PC_JEWEL)
+            rt->boot && dm2_v1_boot_uses_pc_interface(rt->boot)
                 ? (int8_t)hero->herotype : (int8_t)0x83,
             (int8_t)0xfe,
-            rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-                         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-                         rt->boot->platform == DM2_PLATFORM_PC_JEWEL)
+            rt->boot && dm2_v1_boot_uses_pc_interface(rt->boot)
                 ? (int8_t)0x83 : (int8_t)hero->herotype,
             x, y, 0, 0x96, 0x80, &env, &queued) &&
         queued.play_sound_requested &&
@@ -29944,6 +29799,27 @@ static void dm2_runtime_request_mouth_sound(
 uint32_t dm2_v1_runtime_mouth_sound_request_count(void)
 {
     return g_dm2_runtime.mouth_sound_request_count;
+}
+
+/* SKULLWIN/c_hero.cpp:3053 PLAYER_CONSUME_OBJECT: a click on the mouth feeds
+ * the champion whose sheet is open (v1e0976), whether or not a hand's command
+ * list is open. Nobody eats while a champion is being recruited. */
+static int dm2_runtime_mouth_hero(const DM2_V1_RuntimeState *rt)
+{
+    int hero = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (rt->source_next_champion_number != 0) return -1;
+    if (hero < 0) hero = dm2_v1_runtime_get_active_champion_index();
+    return hero < rt->source_party.heros_in_party ? hero : -1;
+}
+
+/* SKULLWIN/c_hero.cpp:3319-3331, the common end of PLAYER_CONSUME_OBJECT:
+ * nothing eaten or drunk leaves stamina or health above its maximum. */
+static void dm2_runtime_mouth_done(DM2_V1_Hero *hero)
+{
+    if (hero->curStamina > hero->maxStamina)
+        hero->curStamina = hero->maxStamina;
+    if (hero->curHP > hero->maxHP) hero->curHP = hero->maxHP;
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x3800u);
 }
 
 int dm2_v1_runtime_consume_food_from_leader_hand(void)
@@ -29963,7 +29839,7 @@ int dm2_v1_runtime_consume_food_from_leader_hand(void)
     uint8_t *raw_record;
     uint8_t *raw_before = NULL;
     uint16_t item;
-    int hero_index, hand, db_type, food_delta, committed = 0;
+    int hero_index, db_type, food_delta, committed = 0;
     uint32_t hand_before;
     int16_t inventory_before[DM2_MAX_HEROES][2];
 
@@ -29980,10 +29856,8 @@ int dm2_v1_runtime_consume_food_from_leader_hand(void)
         !dungeon->raw_data || dungeon->raw_size <= 0) {
         return 0;
     }
-    hero_index = dm2_v1_runtime_get_active_champion_index();
-    hand = rt->source_party.curactmode;
-    if (hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
-        rt->source_party.curacthero != hero_index + 1 || hand < 0 || hand > 1 ||
+    hero_index = dm2_runtime_mouth_hero(rt);
+    if (hero_index < 0 ||
         rt->source_party.hero[hero_index].curHP <= 0 ||
         rt->leader_hand_object == 0u || rt->leader_hand_object == 0xffffu ||
         rt->leader_hand_object > 0xffffu) {
@@ -30041,7 +29915,7 @@ int dm2_v1_runtime_consume_food_from_leader_hand(void)
         hero->food = (int16_t)food;
         /* SKWINDOS/dm2byf.cpp:7240 marks the source hero HUD dirty after
          * consumption. The cursor-hand path does not set the slot flag. */
-        hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x3800u);
+        dm2_runtime_mouth_done(hero);
         /* c_item::PROCESS_ITEM_BONUS treats slots >= 0x1e as non-equipment
          * uses while retaining the mode-2 weight refresh. */
         if (!dm2_v1_process_source_item_bonus_for_timer(
@@ -30203,14 +30077,11 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     uint32_t hand_before;
     uint32_t inventory_before[DM2_MAX_HEROES][30];
     uint16_t item, field = 0u, food = 0u, word, flask;
-    int hero_index, hand, kind, power, amount, committed = 0;
-    int mac_kind8, towns_kind8, amiga_kind8;
+    int hero_index, kind, power, amount, committed = 0;
 
     memset(&pools_before, 0, sizeof(pools_before));
     if (!rt->boot ||
-        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL &&
+        (!dm2_v1_boot_uses_pc_interface(rt->boot) &&
          rt->boot->platform != DM2_PLATFORM_MAC_EN &&
          rt->boot->platform != DM2_PLATFORM_MAC_FR &&
          rt->boot->platform != DM2_PLATFORM_FMTOWNS_JA &&
@@ -30221,14 +30092,8 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
         !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
         !dungeon->raw_data || dungeon->raw_size <= 0) return 0;
-    mac_kind8 = rt->boot->platform == DM2_PLATFORM_MAC_EN ||
-                rt->boot->platform == DM2_PLATFORM_MAC_FR;
-    towns_kind8 = rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA;
-    amiga_kind8 = rt->boot->platform == DM2_PLATFORM_AMIGA_EN;
-    hero_index = dm2_v1_runtime_get_active_champion_index();
-    hand = rt->source_party.curactmode;
-    if (hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
-        rt->source_party.curacthero != hero_index + 1 || hand < 0 || hand > 1 ||
+    hero_index = dm2_runtime_mouth_hero(rt);
+    if (hero_index < 0 ||
         rt->source_party.hero[hero_index].curHP <= 0 ||
         rt->leader_hand_object == 0u || rt->leader_hand_object > 0xffffu ||
         rt->leader_hand_object == 0xffffu) return 0;
@@ -30256,15 +30121,6 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
     kind = (int)((word >> 8) & 0x7fu) - 6;
     power = (int)(word & 0xffu);
     if ((kind < 0 || kind > 9))
-        return 0;
-    /* SKULLWIN/c_hero.cpp clamps HP after kind 8. Its injury RNG owner is
-     * not yet bound for Macintosh; admit the no-injury source path only. */
-    /* SKWINSPX v5 skhero.cpp:3250-3275 keeps the HP gain but enters an
-     * unverified RNG injury loop for Towns.  Admit its no-injury kind 8. */
-    if ((mac_kind8 || towns_kind8 || amiga_kind8) && kind != 8)
-        return 0;
-    if ((mac_kind8 || towns_kind8) &&
-        rt->source_party.hero[hero_index].bodyflag != 0)
         return 0;
     amount = power / 25 + 8 + power + (power / 7) * (power / 7);
     if (kind == 4 && amount > INT16_MAX) return 0;
@@ -30350,33 +30206,22 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         hero->curMP = (int16_t)mana;
     } else if (kind == 8) {
         /* SKWINDOS/dm2byf.cpp:7095-7099,7160-7165. With no body injuries
-         * the source skips its RNG loop. DOS has no maximum-HP clamp;
-         * SPX v4 skchamp.cpp:1503-1506 clamps after consumption. */
+         * the source skips its RNG loop. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
         int32_t denominator = 32 + ((power + 1) >> 3);
-        int32_t quotient = 0;
-        int32_t wordrg6;
-        if (amiga_kind8) {
-            /* SPX v4 skchamp.cpp:1400-1405 divides by the positive
-             * power-derived term, then shifts right before kind 14 heals. */
-            wordrg6 = ((511 - power) /
-                (((power + 1) >> 3) + 32)) >> 1;
-        } else {
-            quotient = (511 - power) / denominator;
-            wordrg6 = quotient >= 0 ? quotient / 2 :
-                -((-quotient + 1) / 2);
-        }
+        int32_t quotient, wordrg6;
+        quotient = (511 - power) / denominator;
+        wordrg6 = quotient >= 0 ? quotient / 2 : -((-quotient + 1) / 2);
         if (wordrg6 == 0) goto rollback;
         hero->curHP = (int16_t)(hero->curHP + hero->maxHP / wordrg6);
         if (hero->bodyflag != 0) {
             /* SKWINDOS/dm2byf.cpp:7162-7183 first consumes
-             * max(1, power/42) draws. SPX v4 skchamp.cpp:1453-1467
-             * instead starts with power/42, including zero for weak
-             * potions. Both use one draw on later passes and at most ten
-             * passes, stopping when the body flags change. */
+             * max(1, power/42) draws, then one draw on each later pass. It
+             * makes at most ten passes and stops when the body flags
+             * change. */
             int16_t original_bodyflag = hero->bodyflag;
             int draws = power / 0x2a;
-            if (!amiga_kind8 && draws < 1) draws = 1;
+            if (draws < 1) draws = 1;
             for (int pass = 0; pass < 10; ++pass) {
                 for (int draw = 0; draw < draws; ++draw) {
                     hero->bodyflag = (int16_t)(
@@ -30393,11 +30238,6 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         int32_t water = (int32_t)hero->water + 0x640;
         hero->water = (int16_t)(water < 0x800 ? water : 0x800);
     }
-    if ((mac_kind8 || amiga_kind8) &&
-        rt->source_party.hero[hero_index].curHP >
-                         rt->source_party.hero[hero_index].maxHP)
-        rt->source_party.hero[hero_index].curHP =
-            rt->source_party.hero[hero_index].maxHP;
     if (dm2_runtime_set_cursor_hand_object(rt, 0xffffu) != 0 ||
         !dm2_v1_record_pool_dealloc_record(&rt->record_pools, (int16_t)item))
         goto rollback;
@@ -30406,8 +30246,7 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         !dm2_v1_record_pool_set_itemtype(&rt->record_pools, flask, 0x14u) ||
         dm2_runtime_set_cursor_hand_object(rt, flask) != 0) goto rollback;
     rt->session_snapshot.original_leader_hand_object = flask;
-    rt->source_party.hero[hero_index].heroflag = (int16_t)(
-        (uint16_t)rt->source_party.hero[hero_index].heroflag | 0x3800u);
+    dm2_runtime_mouth_done(&rt->source_party.hero[hero_index]);
     dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot,
         hero_index, &rt->source_party.hero[hero_index]);
     {
@@ -30454,7 +30293,7 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
     uint8_t *record, *raw_record;
     uint16_t item, field = 0u, food = 0u, new_w2;
-    int hero_index, hand, db_type, water;
+    int hero_index, db_type, water;
 
     if (!rt->boot ||
         !dm2_runtime_platform_consumes_items(rt) ||
@@ -30464,10 +30303,8 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
         !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
         !dungeon->raw_data) return 0;
-    hero_index = dm2_v1_runtime_get_active_champion_index();
-    hand = rt->source_party.curactmode;
-    if (hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
-        rt->source_party.curacthero != hero_index + 1 || hand < 0 || hand > 1 ||
+    hero_index = dm2_runtime_mouth_hero(rt);
+    if (hero_index < 0 ||
         rt->source_party.hero[hero_index].curHP <= 0 ||
         rt->leader_hand_object == 0u ||
         rt->leader_hand_object == 0xffffu ||
@@ -30515,8 +30352,7 @@ int dm2_v1_runtime_drink_water_from_leader_hand(void)
     rt->session_snapshot.original_leader_hand_object = item;
     /* SKWINDOS/dm2byf.cpp:7240 applies the same status redraw flags to
      * charged-water consumption. */
-    rt->source_party.hero[hero_index].heroflag = (int16_t)(
-        (uint16_t)rt->source_party.hero[hero_index].heroflag | 0x3800u);
+    dm2_runtime_mouth_done(&rt->source_party.hero[hero_index]);
     dm2_runtime_copy_source_hero_to_snapshot(
         &rt->session_snapshot, hero_index, &rt->source_party.hero[hero_index]);
     dm2_runtime_request_mouth_sound(rt, &rt->source_party.hero[hero_index]);
@@ -31650,9 +31486,7 @@ static int32_t dm2_runtime_ccm_merchandise(
     merch.slot = slot;
     merch.creature_type = (uint8_t)creature_type;
     merch.source_variant =
-        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-         rt->boot->platform == DM2_PLATFORM_PC_JEWEL) ? 5u : 4u;
+        dm2_v1_boot_uses_pc_interface(rt->boot) ? 5u : 4u;
     merch.mask_variant = dm2_runtime_record_rd16(rt, creature + 8u);
     merch.mask_context.goal = goal;
     merch.mask_context.loader = loader;
@@ -31756,9 +31590,7 @@ int dm2_v1_runtime_click_floor_chest(int target_index)
 
     if (!rt->boot ||
         (rt->boot->platform != DM2_PLATFORM_AMIGA_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
+         !dm2_v1_boot_uses_pc_interface(rt->boot)) ||
         target_index < 0 ||
         (target_index >= rt->source_click_target_count &&
          !(target_index == DM2_V1_VIEWPORT_CLICK_TARGET_COUNT &&
@@ -32324,9 +32156,7 @@ int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
     if (hero->curHP == 0 || hero->handcooldown[hand] != 0) return 0;
     if (!dm2_runtime_item_hand_activable(rt, hero_index, hand)) return 0;
     dos_chest_transition = rt->boot &&
-        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-         rt->boot->platform == DM2_PLATFORM_PC_JEWEL) &&
+        (dm2_v1_boot_uses_pc_interface(rt->boot)) &&
         (rt->open_chest_valid || dm2_runtime_read_chest(
             (uint16_t)hero->item[hand], &target_chest, target_slots));
     old_chest_valid = rt->open_chest_valid;
@@ -33267,9 +33097,7 @@ int dm2_v1_runtime_click_moneybox_slot(int slot_index)
     memset(&callbacks, 0, sizeof(callbacks));
     memset(&receipt, 0, sizeof(receipt));
     if (slot_index < 0 || slot_index >= 6 || !rt->boot ||
-        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL &&
+        (!dm2_v1_boot_uses_pc_interface(rt->boot) &&
          rt->boot->platform != DM2_PLATFORM_FMTOWNS_JA) ||
         !rt->source_party_valid || !rt->session_snapshot_valid ||
         !rt->record_pools_valid || !rt->record_pools.valid ||
@@ -33560,9 +33388,7 @@ int dm2_v1_runtime_select_status_champion(int champion_index)
     /* SKW_38c8_0060 schedules the dungeon panel after leaving the
      * inventory screen. Switching between inventory heroes stays inside it. */
     if (previous >= 0 && champion_index < 0 && rt->boot &&
-        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-         rt->boot->platform == DM2_PLATFORM_PC_JEWEL)) {
+        (dm2_v1_boot_uses_pc_interface(rt->boot))) {
         dm2_v1_dos_command_slot_screen_return(&rt->source_dos_command_slot,
             &rt->source_v1e0b6c, rt->source_curacthero - 1);
     }
@@ -35432,10 +35258,10 @@ int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
      * the initialized drive/path strings; other editions may differ. */
     {
         char formatted[sizeof(result.text)];
-        int dos_paths = rt->boot->platform == DM2_PLATFORM_PC_EN ||
-                        rt->boot->platform == DM2_PLATFORM_PC_FR ||
-                        rt->boot->platform == DM2_PLATFORM_PC_JEWEL ||
-                        rt->boot->platform == DM2_PLATFORM_PC_JEWEL;
+        int dos_paths = dm2_v1_boot_uses_pc_interface(rt->boot) ||
+                        rt->boot->platform == DM2_PLATFORM_PC_JEWEL ? 1 : 0;
+        if (dm2_v1_text_is_kana(result.text))
+            dos_paths |= DM2_V1_SCROLL_TEXT_KANA;
         if (!dm2_v1_scroll_text_format(result.text, formatted,
                                         sizeof(formatted), dos_paths))
             return 0;
@@ -37627,9 +37453,7 @@ static int dm2_runtime_engage_consume(void *ctx, int hero_index,
          * ADD_ITEM_CHARGE representation, so the water test cannot consume
          * it even if GDAT word 0 has bit 0 set. */
         /* The action-hand potion transaction reads the PC kind numbers. */
-        if (rt->boot->platform != DM2_PLATFORM_PC_EN &&
-            rt->boot->platform != DM2_PLATFORM_PC_FR &&
-            rt->boot->platform != DM2_PLATFORM_PC_JEWEL)
+        if (!dm2_v1_boot_uses_pc_interface(rt->boot))
             return -1;
         w2 = dm2_runtime_record_rd16(rt, record + 2u);
         if (dm2_runtime_consume_supported_potion(

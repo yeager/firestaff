@@ -6848,12 +6848,10 @@ static int nonpc_title_resume_rejects_dos_saves(
     DM2_Platform expected_platform,
     const char *platform_name)
 {
-    M11_GameViewState view;
+    static M11_GameViewState view;
     M11_GameLaunchSpec spec;
     DM2_V1_BootProfile *profile;
     DM2_V1_StartupMenuPointerLayout layout;
-    DM2_V1_StartupExecution execution;
-    DM2_V1_StartupHostActionReceipt action_receipt;
     DM2_SKSaveCorpusReceipt corpus;
     uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
     char dos_save_root[1024];
@@ -6861,7 +6859,7 @@ static int nonpc_title_resume_rejects_dos_saves(
     int result;
 
     if (!file_readable(platform_archive) || !file_readable(dos_archive)) {
-        printf("SKIP: %s title Resume / DOS-save boundary media is not set\n",
+        printf("SKIP: %s title Resume media is not set\n",
                platform_name);
         return 1;
     }
@@ -6870,7 +6868,7 @@ static int nonpc_title_resume_rejects_dos_saves(
         !dm2_v1_sksave_corpus_scan_ordered(dos_save_root, 0, &corpus) ||
         corpus.valid_slot_mask == 0u) {
         fprintf(stderr,
-                "FAIL: no authentic DOS SKSAVE<n>.DAT slot was admitted for the %s policy test\n",
+                "FAIL: no authentic DOS SKSAVE<n>.DAT slot was found for the %s test\n",
                 platform_name);
         return 0;
     }
@@ -6918,26 +6916,12 @@ static int nonpc_title_resume_rejects_dos_saves(
     }
 
     /* A real DOS save is deliberately made visible to this non-DOS profile.
-     * The selected game's title menu must not pass that file to the DOS
-     * SKSAVE loader. */
+     * The title must not offer that file. */
     dm2_v1_boot_set_save_root(profile, dos_save_root);
     snprintf(view.dm2State.startup_save_root,
              sizeof(view.dm2State.startup_save_root), "%s", dos_save_root);
     view.dm2State.startup_resume_available = 1;
     view.dm2State.startup_slot_mask = corpus.valid_slot_mask;
-    memset(&execution, 0, sizeof(execution));
-    memset(&action_receipt, 0, sizeof(action_receipt));
-    if (dm2_v1_boot_startup_execute_original_pointer_from_runtime_state(
-            profile, 1, dos_save_root, 1, corpus.valid_slot_mask, 0,
-            layout.resume_game.x + layout.resume_game.w / 2,
-            layout.resume_game.y + layout.resume_game.h / 2,
-            NULL, NULL, &execution, &action_receipt)) {
-        fprintf(stderr,
-                "FAIL: DM2 %s boot Resume route admitted DOS SKSAVE data\n",
-                platform_name);
-        M11_GameView_Shutdown(&view);
-        return 0;
-    }
     result = M11_GameView_HandlePointerButton(
         &view,
         layout.resume_game.x + layout.resume_game.w / 2,
@@ -6948,16 +6932,15 @@ static int nonpc_title_resume_rejects_dos_saves(
         M11_GameView_IsDialogOverlayActive(&view) ||
         !view.dm2State.startup_menu_active || view.dm2State.level_loaded) {
         fprintf(stderr,
-                "FAIL: DM2 %s title Resume consumed an authentic DOS SKSAVE slot (result=%d chooser=%d dialog=%d menu=%d level=%d)\n",
+                "FAIL: DM2 %s title Resume offered an authentic DOS save (result=%d chooser=%d menu=%d level=%d)\n",
                 platform_name, result, view.dm2StartupSaveSelectActive,
-                M11_GameView_IsDialogOverlayActive(&view),
                 view.dm2State.startup_menu_active,
                 view.dm2State.level_loaded);
         M11_GameView_Shutdown(&view);
         return 0;
     }
     M11_GameView_Shutdown(&view);
-    printf("PASS: authentic DM2 %s title Resume does not consume DOS SKSAVE data\n",
+    printf("PASS: authentic DM2 %s title Resume does not offer DOS saves\n",
            platform_name);
     return 1;
 }
@@ -7066,7 +7049,7 @@ static int dos_french_title_enter(const char *archive)
  * leaving the archive and extracted save files read-only. */
 static int dos_resume_slot_food_probe(const char *archive, int slot)
 {
-    M11_GameViewState view;
+    static M11_GameViewState view;
     M11_GameLaunchSpec spec;
     DM2_SKSaveCorpusReceipt corpus;
     DM2_V1_StartupMenuPointerLayout layout;

@@ -29,7 +29,11 @@
 - In Dungeon Master II, thrown weapons and other objects are now visible while they fly.
 - The signs with text on the walls of Dungeon Master II are now shown, for example by the pump and the boiler. They were missing before.
 - Dungeon Master II now shows doors with buttons when you see them at an angle or from three steps away, and gates to other areas that were invisible. Trees, creatures and decorations four squares away are drawn, and you can see through windows.
-- The Macintosh edition of Dungeon Master II no longer shows black views on many maps, and its colours are right. Most mouse clicks in that edition still do nothing.
+- The Macintosh, Amiga and FM Towns editions of Dungeon Master II can now be played with the mouse like the PC edition: the champion sheet, hands, spells, shops, doors, fights, and saving and loading. They have been tried from New Game to the village; the rest of the game is untested there.
+- The FM Towns edition of Dungeon Master II shows its Japanese text, in the game's own letters: commands, item names, signs, shops, scrolls and the save dialog. Its creatures now move, attack and can be beaten.
+- Eating and drinking by clicking the mouth on the champion sheet works in Dungeon Master II even when no command list is open, in every edition. A health potion no longer lifts health above its maximum.
+- Hundreds of pictures in the Macintosh, Amiga and FM Towns editions of Dungeon Master II are now in their right place, and their colors are right.
+- The Amiga and FM Towns editions of Dungeon Master II play their closing animation after the credits.
 - The JewelCase edition of Dungeon Master II now accepts the mouse in the game and plays its opening and closing movies.
 
 - Closed doors in the corridors beside you are visible again in DM1, in Original and Modern. Doors without decoration were missing there, and so was every door three squares away, so a closed door looked like an open passage.

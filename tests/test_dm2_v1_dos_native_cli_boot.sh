@@ -442,11 +442,11 @@ contains_text() {
 
 # These positions/directions are observed from the retail DOS new-game route.
 # At the authentic spawn (1,8,0), the south and west destinations are walls:
-# the blocked moves still update facing but must not move the party. Each
+# the blocked moves neither move nor turn the party. Each
 # invocation begins a fresh source-owned session so one command cannot mask
 # another through carried runtime state.
-for case_item in up:1,7,0 down:1,8,2 left:1,8,3 right:1,8,1 \
-                 strafe-left:1,8,3 strafe-right:2,8,1 action:1,8,0; do
+for case_item in up:1,7,0 down:1,8,0 left:1,8,3 right:1,8,1 \
+                 strafe-left:1,8,0 strafe-right:2,8,0 action:1,8,0; do
     probe_input "${case_item%%:*}" "${case_item#*:}"
 done
 # Physical Escape must not leave the live DOS dungeon. The following forward

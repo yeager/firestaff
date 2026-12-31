@@ -71659,6 +71659,24 @@ set_tests_properties(test_dm2_v1_dos_new_game_playthrough_real_media PROPERTIES
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
     LABELS "tier2;dm2;dos;new-game;shop;real-media")
+# The same clicks and steps in the other editions. They share the interface
+# rectangles, the first maps and the village.
+foreach(_dm2_edition IN ITEMS
+        "mac|mac-en"
+        "amiga|Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
+        "fmtowns|Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip")
+    string(REPLACE "|" ";" _dm2_edition "${_dm2_edition}")
+    list(GET _dm2_edition 0 _dm2_name)
+    list(GET _dm2_edition 1 _dm2_media)
+    add_test(NAME test_dm2_v1_${_dm2_name}_new_game_playthrough_real_media
+        COMMAND test_dm2_v1_dos_new_game_playthrough_real_media)
+    set_tests_properties(
+        test_dm2_v1_${_dm2_name}_new_game_playthrough_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT
+            "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/${_dm2_media};SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "tier2;dm2;${_dm2_name};new-game;shop;real-media")
+endforeach()
 
 add_executable(test_dm2_v1_dos_editions_and_ending_real_media
     tests/test_dm2_v1_dos_editions_and_ending_real_media.c)

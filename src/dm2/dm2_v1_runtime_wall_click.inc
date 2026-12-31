@@ -478,9 +478,7 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
 
 static int dm2_runtime_dos_wall_clicks(const DM2_V1_RuntimeState *rt)
 {
-    return rt->boot && (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-                        rt->boot->platform == DM2_PLATFORM_PC_FR ||
-                        rt->boot->platform == DM2_PLATFORM_PC_JEWEL);
+    return rt->boot && (dm2_v1_boot_uses_pc_interface(rt->boot));
 }
 
 /* First record on this wall side that a click can reach, or 0xffff. */

@@ -28,7 +28,7 @@ static int m11_dm2_save_menu_open(M11_GameViewState *state)
 {
     M11_DM2_StartupSaveSlot slots[10];
     int count = 0, slot = 0;
-    if (!state || !m11_dm2_is_dos_profile(state->dm2BootProfile) ||
+    if (!state || !dm2_v1_boot_uses_pc_interface(state->dm2BootProfile) ||
         !dm2_v1_runtime_sksave_ready()) return 0;
     memset(state->dm2StartupSaveSelectNames, 0,
            sizeof(state->dm2StartupSaveSelectNames));
@@ -92,12 +92,21 @@ static int m11_dm2_save_menu_write(M11_GameViewState *state)
     return 1;
 }
 
+/* GAME_SAVE_MENU returns to the page it was opened from: the champion sheet
+ * comes back when a champion is still selected (skuievnt.cpp:920-924). */
+static void m11_dm2_save_menu_close(M11_GameViewState *state)
+{
+    state->dm2SaveMenuActive = 0;
+    state->inventoryPanelActive =
+        dm2_v1_runtime_get_inventory_eye_champion_index() >= 0;
+}
+
 static M11_GameInputResult m11_dm2_save_menu_input(M11_GameViewState *state,
                                                    M12_MenuInput input)
 {
     const int slot = state->dm2StartupSaveSelectSelectedRow;
     if (input == M12_MENU_INPUT_BACK) {
-        state->dm2SaveMenuActive = 0;
+        m11_dm2_save_menu_close(state);
         return M11_GAME_INPUT_REDRAW;
     }
     if (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN) {
@@ -107,7 +116,7 @@ static M11_GameInputResult m11_dm2_save_menu_input(M11_GameViewState *state,
     }
     if (input == M12_MENU_INPUT_ACCEPT) {
         if (m11_dm2_save_menu_write(state)) {
-            state->dm2SaveMenuActive = 0;
+            m11_dm2_save_menu_close(state);
             m11_set_status(state, "SAVE", "GAME SAVED");
         } else {
             m11_set_status(state, "SAVE", "SAVE FAILED");
@@ -236,10 +245,13 @@ static void m11_dm2_ui_centered(uint8_t *fb, int width, int height,
                                 uint16_t rect_id, const char *text, int color)
 {
     DM2_V1_InterfaceRect rect;
-    const int length = (int)strlen(text) * 6 - 1;
-    if (length > 0 && dm2_v1_boot_query_blit_rect_for_dimensions(
-                          profile, rect_id, length, 6, &rect))
-        m11_dm2_ui_string(fb, width, height, font, colors, rect.x, rect.y,
+    int text_width, text_height;
+    dm2_v1_text_size(text, &text_width, &text_height);
+    if (text_height == 5) text_height = 6;
+    if (text_width > 0 && dm2_v1_boot_query_blit_rect_for_dimensions(
+                              profile, rect_id, text_width, text_height, &rect))
+        m11_dm2_ui_string(fb, width, height, font, colors, rect.x,
+                          text_height == 6 ? rect.y : rect.y + rect.h - 5,
                           text, color);
 }
 

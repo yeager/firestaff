@@ -624,6 +624,39 @@ typedef struct {
     int amiga_mods_ready;
 } DM2_V1_BootProfile;
 
+/* The Macintosh application and the Amiga SKUL.FTL carry the PC table of
+ * mouse areas, and their GRAPHICS.DAT the same RAW4 rectangles (see
+ * dm2_v1_dungeon_input_pc_graphics_admitted). So does the FM Towns SKULL.EXP
+ * except for the save menu. They therefore share the panels, hands and item
+ * handling of the PC editions. The intro and the start menu stay per
+ * edition. */
+static inline int dm2_v1_boot_uses_pc_interface(
+    const DM2_V1_BootProfile *profile)
+{
+    if (!profile) return 0;
+    switch (profile->platform) {
+    case DM2_PLATFORM_PC_EN:
+    case DM2_PLATFORM_PC_FR:
+    case DM2_PLATFORM_PC_JEWEL:
+    case DM2_PLATFORM_MAC_EN:
+    case DM2_PLATFORM_MAC_FR:
+    case DM2_PLATFORM_AMIGA_EN:
+    case DM2_PLATFORM_FMTOWNS_JA:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* The Amiga and FM Towns files have no 256-colour light table
+ * (INTERFACE_GENERAL dt07/2); their pictures keep the 16 screen colours. */
+static inline int dm2_v1_boot_lights_like_pc(const DM2_V1_BootProfile *profile)
+{
+    return dm2_v1_boot_uses_pc_interface(profile) &&
+        profile->platform != DM2_PLATFORM_AMIGA_EN &&
+        profile->platform != DM2_PLATFORM_FMTOWNS_JA;
+}
+
 /* Retain one complete source-ordered New Game candidate in this profile.
  * This runs LOAD_NEW_DUNGEON, the fresh-game actuator generator, map context
  * and the selected authentic mirror clicks entirely in RAM.  It is not a

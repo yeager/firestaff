@@ -1,4 +1,5 @@
-/* Plays DOS English DM2 from New Game with the pointer and the movement keys
+/* Plays DM2 (DOS English, Macintosh, Amiga or FM Towns; the media in
+ * FIRESTAFF_DM2_DOS_ROOT decides) from New Game with the pointer and the movement keys
  * only: a champion is recruited, the ladder climbed, the key found and used,
  * the door opened and the party walks through the forest to the village shop,
  * where a torch is bought for a coin and sold again. Creatures in the way are
@@ -231,6 +232,12 @@ static int hand_item(int hand)
                                                              (uint8_t)hand);
 }
 
+static int water(void)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    return dm2_v1_runtime_get_source_hero_state(0, &hero) ? hero.water : -1;
+}
+
 static void play(void)
 {
     /* The hall of champions: the ladder behind the party leads out. */
@@ -250,6 +257,21 @@ static void play(void)
         EXPECT(dm2_v1_runtime_get_source_hero_state(0, &hero));
         EXPECT(hero.party_position == EAST);
         EXPECT(hero.absolute_direction == EAST);
+    }
+
+    /* A sip from Torham's waterskin, given to the mouth on the open sheet with
+     * no command list open (SKULLWIN c_hero.cpp:3053
+     * DM2_PLAYER_CONSUME_OBJECT takes the hero from v1e0976). */
+    {
+        const int thirst = water();
+        press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+        click(75, 80);
+        EXPECT(held() != -1);
+        click(64, 64);
+        EXPECT(water() > thirst);
+        click(75, 80);
+        EXPECT(held() == -1);
+        press(M12_MENU_INPUT_INVENTORY_TOGGLE);
     }
 
     /* The money box and the key lie on the floor in front of 1,6. */
@@ -353,8 +375,23 @@ int main(void)
         M11_GameView_Draw(&view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
     M11_GameView_Draw(&view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
     view.bootProbeFastForward = 0;
+    /* The Amiga plays its titles in game ticks. */
+    for (int i = 0; i < 4000 && !view.dm2State.startup_menu_active; ++i)
+        (void)M11_GameView_AdvanceIdleTick(&view);
     EXPECT(view.dm2State.startup_menu_active);
     (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT);
+    (void)M11_GameView_AdvanceIdleTick(&view);
+    for (int i = 0; i < 40 && view.dm2State.startup_menu_active; ++i) {
+        /* The word New on the sign, for Macintosh and Amiga. */
+        M11_GameView_Draw(&view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
+        (void)M11_GameView_HandlePointerButton(&view, 117, 64,
+                                               DM1_V1_MOUSE_MASK_LEFT_PC34);
+        (void)M11_GameView_HandlePointerButtonRelease(
+            &view, 117, 64, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        for (int tick = 0; tick < 100 && view.dm2State.startup_menu_active;
+             ++tick)
+            (void)M11_GameView_AdvanceIdleTick(&view);
+    }
     ticks(4);
     play();
     M11_GameView_Shutdown(&view);

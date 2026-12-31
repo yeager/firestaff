@@ -29,9 +29,12 @@ differences are item 11. Most important first:
 1. Play the castle and the final fight without endless health. The route from
    map 9 to the ending has only been walked with health, stamina, food and
    water refilled, so the difficulty there is untried.
-2. Play FM Towns, Macintosh and Amiga past the first maps. The runtime rules
-   are shared, but wall and floor clicks, saving to Firestaff's own folder and
-   the closing movie are bound to the three PC DOS editions only.
+2. Play Macintosh, Amiga and FM Towns past the village. All three share the
+   PC rules, interface and mouse table now (`DONE-dm2.md`, "The Macintosh,
+   Amiga and FM Towns editions"), but only the first maps have been played
+   there, and their endings have not been reached by playing.
+   `test_dm2_v1_mac_m11_new_game_real_media` still checks an older Macintosh
+   status panel layout and fails with retail media.
 3. Play the French and JewelCase editions further. Only New Game, steps,
    the champion sheet, loading a late save and the closing movie were tried.
 4. Creatures that finish these commands in play have not been seen: jumping
@@ -61,13 +64,14 @@ differences are item 11. Most important first:
    light level of the first square after some map changes (maps 14, 17, 30, 38,
    39, 41 and 42), another frame picture on the gate of map 10 at 12,11, and
    black pixels in the wood behind the action icons, which are treated as
-   transparent. Japanese text on the wall boards of the FM Towns edition is not
-   drawn.
+   transparent.
 12. The first champion's shield icons change about every two seconds in the
    original program. Firestaff keeps them still.
-13. Macintosh: only the view, the status panel and turning and walking have
-   been looked at. Clicks on hands, the champion sheet and the disk do
-   nothing, and the squad figures and floor items are missing.
+13. The views of the Macintosh, Amiga and FM Towns editions have not been
+   compared with the original programs, only with the PC edition and the
+   readable source. The front wall ornaments are mirrored differently from PC.
+14. Saved games written by the original Macintosh and Amiga programs have not
+   been tried. Firestaff's own saves work in all editions.
 
 ## DOS HMP playback
 

@@ -15,7 +15,7 @@ static inline const char *dm2_v1_scroll_text_substitution(unsigned code,
 {
     if (code == 5u || code == 6u || code == 16u || code == 18u ||
         code == 19u || code == 21u || code > 28u) return "";
-    if (!dos_paths) return NULL;
+    if (!(dos_paths & 1)) return NULL;
     switch (code) {
         case 3u: case 4u: case 8u: case 9u:
             return "C:";
@@ -26,6 +26,10 @@ static inline const char *dm2_v1_scroll_text_substitution(unsigned code,
             return NULL;
     }
 }
+
+/* Added to dos_paths: the text is Japanese (dm2_v1_kana_text.h). Letters of
+ * two bytes are copied whole, since the second byte can be any code. */
+#define DM2_V1_SCROLL_TEXT_KANA 2
 
 /* Source and destination must be distinct. Reject unowned substitutions and
  * truncation before publishing the formatted text to the renderer. */
@@ -53,6 +57,14 @@ static inline int dm2_v1_format_skstr(const char *source, char *dest,
             r += 2u;
         } else {
             uint8_t c = (uint8_t)source[r++];
+            if ((dos_paths & DM2_V1_SCROLL_TEXT_KANA) &&
+                (c >= 128u || c == 2u)) {
+                const int pair = (c >= 0xf0u || c == 2u) && source[r];
+                if (w + 1u + (size_t)pair >= capacity) return 0;
+                dest[w++] = (char)c;
+                if (pair) dest[w++] = source[r++];
+                continue;
+            }
             if (c >= 128u || (c < 32u && (item_weight || c != '\n')) ||
                 (item_weight && c == 127u) || w + 1u >= capacity)
                 return 0;

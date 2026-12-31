@@ -1,3 +1,41 @@
+## The Macintosh, Amiga and FM Towns editions (2026-12)
+
+`test_dm2_v1_dos_new_game_playthrough_real_media` runs against all four
+editions: New Game, a champion recruited, the key and the door, fights, the
+walk to the village, buying and selling, with ordinary clicks, steps and
+health. Everything after the village is untried there. Every square of every
+map was also drawn in four directions without a refused frame (about 17,400
+views per edition). Saving, restarting and loading was tried by hand-written
+clicks in each edition.
+
+- All editions use the PC interface route. Their rectangles and mouse tables
+  are the same. The world is converted to PC word order when it is loaded;
+  Macintosh and Amiga GDAT data stays big-endian.
+- FM Towns (GDAT version 4) keeps one shared creature animation item in
+  INTERFACE_GENERAL/0 instead of one per creature. It is laid out as the
+  version 5 entries when the file is opened (`v0/dme.h:1893`,
+  `v4/skcrture.cpp:1354-1366`, `1619`). Creatures there used to stand still
+  and took no damage.
+- Picture offsets: x -32 means the offset is in the image offset entry, or 0
+  without one, and y -32 is 0. About 800 pictures per edition were placed
+  twice as far off, or 32 pixels off.
+- Japanese text uses the letters in GDAT category 0x1C (`skgdat.cpp:546`,
+  `sktext.cpp:458`): commands, item names, signs, shops, scrolls, messages and
+  the save dialogs.
+- The load dialog over the Amiga and FM Towns title screen uses the interface
+  palette.
+- Eating and drinking at the mouth on the champion sheet did nothing in any
+  edition, PC included, unless a hand's command list was open. It now feeds
+  the champion whose sheet is open (SKULLWIN `c_hero.cpp:3053`, v1e0976), and
+  health and stamina stop at their maximum afterwards (`c_hero.cpp:3319-3331`).
+  Potion types 0-31 were given with the pointer in all four editions with the
+  same result; the playthrough test drinks from the first waterskin.
+- The closing animations play after the credits picture: ENDA on Amiga and END
+  on FM Towns, then the start menu. They were started by a debug command, not
+  reached by playing. Macintosh plays Ending.MooV when it is installed; no
+  copy was available, so that is untested.
+- The Macintosh song clock restarts when New Game enters the dungeon.
+
 ## Viewport compared with the original program (PC DOS, 2026-12)
 
 3,077 views on 44 maps, party standing still on SKSAVE0, captured from the

@@ -2629,12 +2629,13 @@ int dm2_v1_record_pool_expand_new_game_world(
     uint8_t *pool_bytes[DM2_V1_RECORD_POOL_COUNT] = {0};
     const uint8_t *raw;
     uint8_t *bytes = NULL;
-    size_t size, at, prefix, map_bytes;
+    size_t size, at, prefix, map_bytes, trailer;
     int pool, i, ok = 0;
 
     if (!out || !source || !set || !set->valid || !source->raw_data ||
-        source->square_bytes != 1 || source->words_big_endian ||
-        set->words_big_endian || source->g1_extension_size != 0 ||
+        source->square_bytes != 1 ||
+        source->words_big_endian != set->words_big_endian ||
+        source->g1_extension_size != 0 ||
         source->square_first_thing_base < DM2_V1_RAW_DUNGEON_HEADER_SIZE ||
         source->text_data_base != source->square_first_thing_base +
             source->square_first_thing_count * 2) return 0;
@@ -2645,8 +2646,13 @@ int dm2_v1_record_pool_expand_new_game_world(
     if (source->raw_map_data_base < 0 ||
         (size_t)source->raw_map_data_base + map_bytes >
             (size_t)source->raw_size) return 0;
+    /* The Macintosh and Amiga file has a two-byte trailer after the maps. */
+    trailer = source->words_big_endian ? 2u : 0u;
+    if ((size_t)source->raw_map_data_base + map_bytes + trailer >
+        (size_t)source->raw_size) return 0;
     size = prefix + ((size_t)source->square_first_thing_count + FREE_GROUND +
-                     (size_t)source->text_word_count) * 2u + map_bytes;
+                     (size_t)source->text_word_count) * 2u + map_bytes +
+        trailer;
     for (pool = 0; pool < DM2_V1_RECORD_POOL_COUNT; ++pool) {
         const int limit = pool == 15 ? 0x300 : 0x400;
         const DM2_V1_RecordPool *from = &set->pools[pool];
@@ -2663,8 +2669,7 @@ int dm2_v1_record_pool_expand_new_game_world(
     if (size > INT32_MAX || !(bytes = (uint8_t *)calloc(1u, size))) return 0;
     memcpy(bytes, raw, prefix);
     i = source->square_first_thing_count + FREE_GROUND;
-    bytes[0x0a] = (uint8_t)i;
-    bytes[0x0b] = (uint8_t)(i >> 8);
+    dm2_v1_wr16(set, bytes + 0x0a, (int16_t)i);
     at = prefix;
     memcpy(bytes + at, raw + source->square_first_thing_base,
            (size_t)source->square_first_thing_count * 2u);
@@ -2679,8 +2684,7 @@ int dm2_v1_record_pool_expand_new_game_world(
         const size_t record_size = from->record_size > 0
             ? (size_t)from->record_size : 0u;
         const size_t total = (size_t)counts[pool] * record_size;
-        bytes[0x0c + pool * 2] = (uint8_t)counts[pool];
-        bytes[0x0d + pool * 2] = (uint8_t)(counts[pool] >> 8);
+        dm2_v1_wr16(set, bytes + 0x0c + pool * 2, (int16_t)counts[pool]);
         if (total == 0u) continue;
         pool_bytes[pool] = (uint8_t *)calloc(1u, total);
         if (!pool_bytes[pool]) goto done;
@@ -2692,8 +2696,8 @@ int dm2_v1_record_pool_expand_new_game_world(
         memcpy(bytes + at, pool_bytes[pool], total);
         at += total;
     }
-    memcpy(bytes + at, raw + source->raw_map_data_base, map_bytes);
-    at += map_bytes;
+    memcpy(bytes + at, raw + source->raw_map_data_base, map_bytes + trailer);
+    at += map_bytes + trailer;
     if (at != size || dm2_v1_dungeon_load(out, bytes, (int)size) != 0 ||
         !out->record_graph_complete) {
         dm2_v1_dungeon_free(out);

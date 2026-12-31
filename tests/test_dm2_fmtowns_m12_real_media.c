@@ -277,15 +277,18 @@ int main(void)
                 }
             }
             {
-                uint16_t frame = 0xffffu;
-                expect(dm2_v1_creature_animation_gdat_static_frame_fmtowns(
-                           dm2_v1_boot_asset_loader(launch.profile), 41u, 1u,
-                           &frame) && (frame & 0x3fffu) != 0u,
-                       "FM Towns type-06 animation table resolves creature 41");
-                expect(dm2_v1_creature_animation_gdat_static_frame_fmtowns(
-                           dm2_v1_boot_asset_loader(launch.profile), 45u, 1u,
-                           &frame),
-                       "FM Towns type-06 table resolves the shared creature class");
+                /* The shared version 4 tables read like version 5 ones. */
+                static const int fields[4] = { 0xfb, 0xfc, 0xfd, 0xfe };
+                for (int i = 0; i < 4; ++i) {
+                    size_t size = 0u;
+                    expect(dm2_v1_asset_load_typed_sized(
+                               dm2_v1_boot_asset_loader(launch.profile),
+                               DM2_GDAT_CATEGORY_CREATURES, 9,
+                               i ? DM2_GDAT_ENTRY_TYPE_RAW7
+                                 : DM2_GDAT_ENTRY_TYPE_RAW8,
+                               fields[i], &size) != NULL && size >= 4u,
+                           "FM Towns creature 9 has its shared animations");
+                }
             }
         }
         {

@@ -5553,9 +5553,7 @@ int dm2_v1_boot_startup_execute_original_pointer_from_runtime_state(
         action.kind = DM2_V1_STARTUP_ACTION_NEW_GAME;
     } else if (pointer_hit.target == DM2_V1_STARTUP_POINTER_TARGET_RESUME_GAME &&
                facts.slot_mask != 0u &&
-               (profile->platform == DM2_PLATFORM_PC_EN ||
-                profile->platform == DM2_PLATFORM_PC_FR ||
-                profile->platform == DM2_PLATFORM_PC_JEWEL)) {
+               dm2_v1_boot_uses_pc_interface(profile)) {
         action.kind = DM2_V1_STARTUP_ACTION_CONTINUE;
     } else {
         return 0;
@@ -8694,8 +8692,10 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
     /* HME-242 has no loadable INTERFACE_GENERAL/dt07/2 action table.
      * SKProject's source dispatch consequently does not enter _0b36_037e;
      * keep the authenticated 16-colour door-local palettes intact rather
-     * than applying a PC-only transform or rejecting the door frame. */
-    if (profile->platform == DM2_PLATFORM_FMTOWNS_JA &&
+     * than applying a PC-only transform or rejecting the door frame.
+     * The Amiga file has no such table either. */
+    if ((profile->platform == DM2_PLATFORM_FMTOWNS_JA ||
+         profile->platform == DM2_PLATFORM_AMIGA_EN) &&
         !dm2_v1_boot_interface_action_table(profile, &table)) {
         return 1;
     }
@@ -8876,9 +8876,7 @@ int dm2_v1_boot_gdat_scene_m11_apply_light_palette(
         uint32_t hash = 2166136261u;
 
         /* DRAW_DUNGEON_GRAPHIC lights the source palette directly. */
-        if ((profile->platform == DM2_PLATFORM_PC_EN ||
-             profile->platform == DM2_PLATFORM_PC_FR ||
-             profile->platform == DM2_PLATFORM_PC_JEWEL) &&
+        if ((dm2_v1_boot_lights_like_pc(profile)) &&
             (command->format == DM2_IMG_FMT_IMG9 ||
              command->format == DM2_IMG_FMT_U8)) {
             uint32_t h = 2166136261u;
@@ -9053,7 +9051,9 @@ static int dm2_v1_boot_gdat_hud_source_native_platform(DM2_Platform platform)
          * has the same RAW4 and matching status/arrow dimensions and palettes. */
         platform == DM2_PLATFORM_PC_JEWEL ||
         platform == DM2_PLATFORM_MAC_EN ||
-        platform == DM2_PLATFORM_MAC_FR;
+        platform == DM2_PLATFORM_MAC_FR ||
+        platform == DM2_PLATFORM_AMIGA_EN ||
+        platform == DM2_PLATFORM_FMTOWNS_JA;
 }
 
 int dm2_v1_boot_gdat_hud_m11_command_plan(
@@ -9455,6 +9455,28 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
             arrows.commands[i].pixels = NULL;
         }
         dm2_v1_gdat_hud_m11_command_plan_free(&arrows);
+        /* SKWIN/SkWinCore.cpp:14588,14661 draws the picture only for
+         * glbChampionInventory, on the Amiga as on the PC. */
+        if (party->status_hero_source_bound) {
+            int kept = 0;
+            for (int i = 0; i < out_plan->command_count; ++i) {
+                DM2_V1_GdatHudM11Command *command = &out_plan->commands[i];
+                if (command->kind ==
+                        DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT &&
+                    command->destination_rect_id !=
+                        173 + party->status_hero_index) {
+                    dm2_v1_asset_free_pixels(command->pixels);
+                    memset(command, 0, sizeof(*command));
+                    continue;
+                }
+                if (kept != i) {
+                    out_plan->commands[kept] = *command;
+                    memset(command, 0, sizeof(*command));
+                }
+                ++kept;
+            }
+            out_plan->command_count = kept;
+        }
         out_plan->amiga_native_move_arrows = 1;
         out_plan->command_hash =
             dm2_v1_gdat_hud_m11_command_plan_hash(out_plan);
@@ -11426,7 +11448,8 @@ int dm2_v1_boot_query_expanded_rect_receipt(
            profile->platform == DM2_PLATFORM_PC_EN ||
            profile->platform == DM2_PLATFORM_PC_FR ||
            profile->platform == DM2_PLATFORM_PC_JEWEL ||
-           profile->platform == DM2_PLATFORM_AMIGA_EN) &&
+           profile->platform == DM2_PLATFORM_AMIGA_EN ||
+           profile->platform == DM2_PLATFORM_FMTOWNS_JA) &&
           rect_id >= 0x2f8u && rect_id <= 0x2fbu)
             ? !dm2_v1_boot_query_placement_rect(
                   raw, raw_size, rect_id,
@@ -16255,7 +16278,6 @@ int dm2_v1_boot_prepare_sksave_resume_path(
 
     if (!launch || !(profile = launch->profile) || !save_path ||
         !save_path[0] || profile->source_game_load_session_ready ||
-        profile->game_load_runtime_session_candidate ||
         !(dungeon = (DM2_V1_DungeonData *)profile->dungeon_data) ||
         !dungeon->raw_data || dungeon->raw_size <= 0 ||
         !dm2_v1_boot_asset_loader(profile)) {
@@ -16269,6 +16291,8 @@ int dm2_v1_boot_prepare_sksave_resume_path(
         dm2_v1_save_detect_game_version(bytes) != DM2V1_VERSION_DM2) {
         goto done;
     }
+    /* A new game that was prepared but never entered gives way to the save. */
+    dm2_v1_boot_free_runtime_session_candidate(profile);
     source = (DM2_V1_SksaveGameLoadOwner *)calloc(1, sizeof(*source));
     if (!source || !dm2_v1_sksave_game_load_owner_init(
             source, bytes + 42u, size - 42u,
@@ -16286,9 +16310,7 @@ int dm2_v1_boot_prepare_sksave_resume_path(
             source, dm2_v1_boot_asset_loader(profile))) goto done;
     if (!dm2_v1_sksave_game_load_owner_materialize_timer_owner(source)) goto done;
     if (!dm2_v1_sksave_game_load_owner_materialize_runtime_caii(source, NULL)) goto done;
-    if ((profile->platform == DM2_PLATFORM_PC_EN ||
-         profile->platform == DM2_PLATFORM_PC_FR ||
-         profile->platform == DM2_PLATFORM_PC_JEWEL) &&
+    if (dm2_v1_boot_uses_pc_interface(profile) &&
         !dm2_v1_sksave_game_load_owner_materialize_dungeon_mirror(source))
         goto done;
     if (!dm2_v1_boot_retain_sksave_resume_candidate(profile, source)) goto done;
@@ -16562,8 +16584,7 @@ int dm2_v1_boot_materialize_startend_first_champion(
     /* The party stands at 0,1 facing north for this call
      * (startend.cpp:1138-1167), so the first champion brings what lies on
      * the south side of 0,0. */
-    selection.direction = owner->dungeon.source_words_big_endian
-        ? first->mirror.direction : 0u;
+    selection.direction = 0;
     selection.mirror_object_id = first->mirror.object_id;
     record = dm2_v1_record_pool_address_mut(
             &owner->record_pools, (int16_t)first->mirror.object_id);
@@ -17173,9 +17194,7 @@ int dm2_v1_boot_reset_defeated_session(DM2_V1_BootProfile *profile)
 {
     DM2_V1_BootNewDungeonReceipt receipt;
     if (!profile || !dm2_v1_runtime_all_heroes_defeated() ||
-        (profile->platform != DM2_PLATFORM_PC_EN &&
-         profile->platform != DM2_PLATFORM_PC_FR &&
-         profile->platform != DM2_PLATFORM_PC_JEWEL)) return 0;
+        (!dm2_v1_boot_uses_pc_interface(profile))) return 0;
     /* SKW_END_GAME calls GAME_LOAD after Restart Game. LOAD_NEW_DUNGEON
      * restores the original structure before the selected save is read.
      * The defeated session is terminal, so its owners can then be released. */

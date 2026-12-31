@@ -390,15 +390,17 @@ int main(void)
                    "FM Towns menu contains components changed by a VGA six-bit round trip");
             memset(framebuffer, 0, sizeof(framebuffer));
             M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+            /* Colours 16-31 hold the interface palette for the load
+             * dialog; the menu itself draws with the first 16. */
             expect(menu_palette_raw && menu_palette_size == 16u * 4u &&
                        fnv1a32(framebuffer, sizeof(framebuffer)) == 0x63310e49u &&
                        M11_Render_CopyIndexedPaletteRgb6(presented_palette) &&
                        memcmp(expected_palette, presented_palette,
-                              sizeof(expected_palette)) == 0,
+                              16u * 3u) == 0,
                    "FM Towns credits return restores TITLE field-4 pixels and palette");
             expect(M11_Render_CopyIndexedPaletteRgb8(presented_palette_rgb8) &&
                        memcmp(expected_palette_rgb8, presented_palette_rgb8,
-                              sizeof(expected_palette_rgb8)) == 0,
+                              16u * 3u) == 0,
                    "FM Towns menu preserves TITLE field-4's full-byte IRGB components");
         }
         x = aux_layout.quit_game.x + aux_layout.quit_game.w / 2;

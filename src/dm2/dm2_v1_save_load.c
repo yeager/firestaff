@@ -637,7 +637,7 @@ static int dm2_sksave_root_variant_path(const char *save_base,
                                         char *out_path,
                                         size_t out_path_size)
 {
-    const char *formats[4];
+    const char *formats[5];
     unsigned int format_count;
 
     if (!save_base || !out_path || out_path_size == 0u ||
@@ -647,13 +647,16 @@ static int dm2_sksave_root_variant_path(const char *save_base,
     if (last_session) {
         formats[0] = backup ? "SKSave.bak" : "SKSave.dat";
         formats[1] = backup ? "sksave.bak" : "sksave.dat";
-        format_count = 2u;
+        formats[2] = backup ? "SKSAVE.BAK" : "SKSAVE.DAT";
+        format_count = 3u;
     } else {
         formats[0] = backup ? "SKSave%02u.bak" : "SKSave%02u.dat";
         formats[1] = backup ? "SKSave%u.bak" : "SKSave%u.dat";
         formats[2] = backup ? "sksave%02u.bak" : "sksave%02u.dat";
         formats[3] = backup ? "sksave%u.bak" : "sksave%u.dat";
-        format_count = 4u;
+        /* The save menu writes DOS names; case counts on Linux. */
+        formats[4] = backup ? "SKSAVE%u.BAK" : "SKSAVE%u.DAT";
+        format_count = 5u;
     }
     for (unsigned int i = 0u; i < format_count; ++i) {
         uint8_t *bytes = NULL;

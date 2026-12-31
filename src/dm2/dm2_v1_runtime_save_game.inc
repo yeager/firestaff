@@ -354,9 +354,7 @@ int dm2_v1_runtime_sksave_ready(void)
         rt->boot->source_game_load_session_ready && rt->source_party_valid &&
         rt->source_party.heros_in_party > 0 && rt->record_pools_valid &&
         !rt->source_all_heroes_defeated &&
-        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
-         rt->boot->platform == DM2_PLATFORM_PC_FR ||
-         rt->boot->platform == DM2_PLATFORM_PC_JEWEL);
+        dm2_v1_boot_uses_pc_interface(rt->boot);
 }
 
 int dm2_v1_runtime_encode_sksave(const char *name, uint8_t **out_bytes,

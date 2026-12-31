@@ -129,8 +129,9 @@ int main(void)
     fclose(file);
     if (!check_case(archive, 100, 0, 0, 0x12345678u,
                     122, 0, 0x12345678u) ||
+        /* Never above the maximum of 160 (SKULLWIN c_hero.cpp:3328). */
         !check_case(archive, 155, 0, 0, 0u,
-                    177, 0, 0u) ||
+                    160, 0, 0u) ||
         !check_case(archive, 100, 0, 1, 0u,
                     122, 0, 0x0000000bu) ||
         !check_case(archive, 100, 84, 1, 0u,

@@ -755,6 +755,8 @@ int main(void)
         return 1;
     }
     puts("PASS: authentic Mac startup receipt admits all six source-native arrows");
+    /* New Game starts the game at once, as it does on every edition. */
+    view.dm2State.music_elapsed_us = 123456u;
     memset(&layout, 0, sizeof(layout));
     if (!dm2_v1_boot_startup_menu_pointer_layout(
             (DM2_V1_BootProfile *)view.dm2BootProfile, &layout) ||
@@ -763,17 +765,7 @@ int main(void)
             &view, layout.new_game.x + layout.new_game.w / 2,
             layout.new_game.y + layout.new_game.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        !view.dm2State.startup_menu_active || view.dm2State.level_loaded) {
-        fprintf(stderr, "FAIL: Mac M11 NEW GAME did not enter source preselection\n");
-        M11_GameView_Shutdown(&view);
-        return 1;
-    }
-    /* Resolve Mac's source mirror selection through the same native viewport
-     * input used by the player. Never reuse a previous test's global runtime. */
-    view.dm2State.music_elapsed_us = 123456u;
-    if (M11_GameView_HandlePointerButton(
-            &view, 112, 130, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
-            M11_GAME_INPUT_REDRAW ||
+        view.dm2State.startup_menu_active || !view.dm2State.level_loaded ||
         !((DM2_V1_BootProfile *)view.dm2BootProfile)
              ->source_game_load_session_ready ||
         view.dm2State.music_elapsed_us != 0u ||
@@ -781,11 +773,14 @@ int main(void)
             (DM2_V1_BootProfile *)view.dm2BootProfile, &runtime) ||
         !runtime.runtime_ready) {
         fprintf(stderr,
-                "FAIL: Mac source mirror selection did not complete GAME_LOAD and reset the music clock\n");
+                "FAIL: Mac New Game did not complete GAME_LOAD and reset the music clock (menu %d, level %d, music %u)\n",
+                (int)view.dm2State.startup_menu_active,
+                (int)view.dm2State.level_loaded,
+                (unsigned)view.dm2State.music_elapsed_us);
         M11_GameView_Shutdown(&view);
         return 1;
     }
-    /* Check the session pose immediately after the real New Game/mirror
+    /* Check the session pose immediately after the real New Game
      * input. Later portions of this test deliberately teleport the runtime
      * to exercise render assets, so they cannot guard the spawn location. */
     if (runtime.current_level != 0 || runtime.party_x != 1 ||

@@ -206,10 +206,10 @@ probe_input() {
     esac
 }
 # The authentic Amiga map has wall tiles at (map 0, x=1, y=9,
-# raw=16) and (map 0, x=0, y=8, raw=0). The party turns toward either
-# blocked step while its position remains (1,8).
-for case_item in up:1,7,0 down:1,8,2 left:1,8,3 right:1,8,1 \
-                 strafe-left:1,8,3 strafe-right:2,8,1 action:1,8,0; do
+# raw=16) and (map 0, x=0, y=8, raw=0). A blocked step neither moves nor
+# turns the party.
+for case_item in up:1,7,0 down:1,8,0 left:1,8,3 right:1,8,1 \
+                 strafe-left:1,8,0 strafe-right:2,8,0 action:1,8,0; do
     probe_input "${case_item%%:*}" "${case_item#*:}"
 done
 # DRAW_ARROW_PANEL binds the visible forward arrow to RECT_042 (the third

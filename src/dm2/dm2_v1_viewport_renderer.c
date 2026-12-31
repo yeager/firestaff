@@ -35,6 +35,7 @@
  *         docs/dm2/dm2_palette.md — DM2 palette system
  */
 
+#include "dm2_v1_kana_text.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_modern_tap.h"
 #include "dm2_v1_boot.h"
@@ -63,6 +64,8 @@ static uint32_t dm2_v1_viewport_indexed_pixel_hash(const uint8_t *pixels,
                                                     int stride);
 static int dm2_v1_scene_plane_flip_from_position(
     const DM2_V1_ViewportState *s, uint8_t kind);
+static uint8_t dm2_v1_hud_text_palette_color(DM2_V1_ViewportState *s,
+                                             uint8_t logical_color);
 static int dm2_v1_render_hud_source_font(
     DM2_V1_ViewportState *s, const DM2_V1_ViewportRect *rect,
     const char *text, uint8_t foreground, uint8_t background,
@@ -8663,9 +8666,7 @@ static int dm2_v1_apply_wall_picture_light(
     const unsigned scene = (unsigned)s->gdat_c_light_level * 10u;
     unsigned darkness;
     if (!s->gdat_c_light_receipt_ready || !profile || distance > 4u ||
-        (profile->platform != DM2_PLATFORM_PC_EN &&
-         profile->platform != DM2_PLATFORM_PC_FR &&
-         profile->platform != DM2_PLATFORM_PC_JEWEL)) return 1;
+        (!dm2_v1_boot_lights_like_pc(profile))) return 1;
     if (scene > 64u || !dm2_v1_boot_interface_action_table(profile, &table))
         return 0;
     if (dm2_v1_query_gdat_entry_if_loadable(
@@ -9188,6 +9189,53 @@ static int dm2_v1_draw_shop_glass(
     return 1;
 }
 
+typedef struct {
+    uint8_t *board;
+    int width, height, x, y;
+    uint8_t color;
+} DM2_V1_SignPen;
+
+static void dm2_v1_sign_pen_dot(void *context, int x, int y)
+{
+    const DM2_V1_SignPen *pen = context;
+    x += pen->x;
+    y += pen->y;
+    if (x >= 0 && x < pen->width && y >= 0 && y < pen->height)
+        pen->board[y * pen->width + x] = pen->color;
+}
+
+/* skguidrw.cpp:3736-3764: a Japanese message in rows of 16 pixels, brown on a
+ * black shadow. colors gets the two colours the board uses. */
+static void dm2_v1_compose_kana_sign(DM2_V1_ViewportState *s,
+    const DM2_V1_WallSignRender *sign, uint8_t *board, uint8_t colors[256])
+{
+    enum { LINE = 16 };                 /* _4976_0130 + 2 */
+    const int width = sign->panel.width, height = sign->panel.height;
+    const char *line = sign->text;
+    int lines = 1, y;
+
+    for (const char *c = line; *c; c += dm2_v1_text_letter_bytes(c))
+        lines += *c == '\n';
+    colors[1] = dm2_v1_hud_text_palette_color(s, DM2_COL_BLACK);
+    colors[2] = dm2_v1_hud_text_palette_color(s, 5u);
+    for (y = height / 2 - LINE * lines / 2; *line && y < height - 15;
+         y += LINE) {
+        char row[sizeof(sign->text) + 2u];
+        const int bytes = dm2_v1_kana_row(line, width - 1, row, sizeof(row));
+        int row_width;
+        if (bytes == 0 && *line != '\n') break;
+        dm2_v1_text_size(row, &row_width, NULL);
+        for (int pass = 0; y >= 0 && pass < 3; ++pass) {
+            DM2_V1_SignPen pen = { board, width, height,
+                width / 2 - row_width / 2 + (pass == 1), y + (pass < 2),
+                (uint8_t)(pass < 2 ? 1 : 2) };
+            (void)dm2_v1_kana_draw(row, dm2_v1_sign_pen_dot, &pen);
+        }
+        line += bytes;
+        if (*line == '\n') ++line;
+    }
+}
+
 /* The text board of a wall and its message. The letters are composed in a
  * buffer of the board's size and scaled with it
  * (SKULLWIN/c_gui_vp.cpp:6327-6486). */
@@ -9203,10 +9251,18 @@ static void dm2_v1_draw_wall_sign(DM2_V1_ViewportState *s,
     DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
     uint8_t palette[16], full[256];
     uint32_t palette_hash = 0u;
-    const uint8_t *letters;
+    const uint8_t *letters = NULL;
     uint8_t *board;
+    const int kana = dm2_v1_text_is_kana(sign->text);
 
     if (!dm2_v1_draw_source_image(s, panel, -1) || !sign->text[0]) return;
+    if (kana) {
+        board = (uint8_t *)calloc((size_t)panel->width * panel->height, 1u);
+        if (!board) return;
+        memset(full, 0, sizeof(full));
+        dm2_v1_compose_kana_sign(s, sign, board, full);
+        goto draw;
+    }
     letters = dm2_v1_asset_load_image_field(s->asset_loader,
         DM2_GDAT_CATEGORY_GRAPHICSSET, sign->graphicsset, 3, &width, &height,
         &format);
@@ -9241,18 +9297,19 @@ static void dm2_v1_draw_wall_sign(DM2_V1_ViewportState *s,
         if (*line) ++line;
     }
     for (int i = 0; i < 256; ++i) full[i] = palette[i & 15];
+draw:
     if (dm2_v1_apply_wall_picture_light(s, full, 16u,
-            (unsigned)panel->light_distance - 1u, key)) {
+            (unsigned)panel->light_distance - 1u, kana ? 0 : key)) {
         dm2_v1_set_blit_stretch(s, &panel->stretch, panel->width,
                                 panel->height);
         dm2_v1_blit_scaled_material_bitmap_region_mapped(
             s, s->framebuffer, s->fb_stride, panel->dst_rect.x,
             panel->dst_rect.y, panel->dst_rect.w, panel->dst_rect.h, board,
             panel->src_rect.x, panel->src_rect.y, panel->src_rect.w,
-            panel->src_rect.h, panel->width, key, 0,
+            panel->src_rect.h, panel->width, kana ? 0 : key, 0,
             &s->gdat_material_palette_wall_consumed_count, full);
     }
-    dm2_v1_asset_free_pixels((uint8_t *)letters);
+    if (letters) dm2_v1_asset_free_pixels((uint8_t *)letters);
     free(board);
 }
 
@@ -9451,9 +9508,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
                     continue;
                 }
-                if (profile->platform == DM2_PLATFORM_PC_EN ||
-                    profile->platform == DM2_PLATFORM_PC_FR ||
-                    profile->platform == DM2_PLATFORM_PC_JEWEL) {
+                if (dm2_v1_boot_lights_like_pc(profile)) {
                     const uint8_t *custom_palette = NULL;
                     size_t custom_palette_size = 0u;
                     int has_custom_light = dm2_v1_query_gdat_entry_if_loadable(
@@ -12471,6 +12526,43 @@ static uint8_t dm2_v1_hud_text_palette_color(DM2_V1_ViewportState *s,
     return dm2_v1_hud_palette_color(s, logical_color);
 }
 
+typedef struct {
+    DM2_V1_ViewportState *s;
+    int x, y;
+    uint8_t color;
+    uint8_t *letters; /* the same dots for Modern, or NULL */
+    int letters_x, letters_y, letters_width, letters_height;
+    uint8_t letter;
+} DM2_V1_KanaPen;
+
+static void dm2_v1_kana_pen_dot(void *context, int x, int y)
+{
+    DM2_V1_KanaPen *pen = context;
+    DM2_V1_ViewportRect pixel = { pen->x + x, pen->y + y, 1, 1 };
+    dm2_v1_fill_rect(pen->s, &pixel, pen->color);
+    x = pixel.x - pen->letters_x;
+    y = pixel.y - pen->letters_y;
+    if (pen->letters && x >= 0 && y >= 0 && x < pen->letters_width &&
+        y < pen->letters_height)
+        pen->letters[y * pen->letters_width + x] = pen->letter;
+}
+
+/* DRAW_STRONG_TEXT in the Japanese font. y is the top row that plain letters
+ * would have at the same place. */
+static void dm2_v1_render_kana_strong(DM2_V1_ViewportState *s, int x, int y,
+    const char *text, uint8_t shadow, uint8_t color)
+{
+    DM2_V1_KanaPen pen;
+    memset(&pen, 0, sizeof(pen));
+    pen.s = s;
+    for (int pass = 0; pass < 3; ++pass) {
+        pen.x = x + (pass == 1);
+        pen.y = y - DM2_V1_KANA_ABOVE_ASCII_TOP + (pass < 2);
+        pen.color = pass < 2 ? shadow : color;
+        (void)dm2_v1_kana_draw(text, dm2_v1_kana_pen_dot, &pen);
+    }
+}
+
 static int dm2_v1_render_hud_source_font(
     DM2_V1_ViewportState *s,
     const DM2_V1_ViewportRect *rect,
@@ -12495,6 +12587,15 @@ static int dm2_v1_render_hud_source_font(
      * so QUERY_CHAR_METRICS returns NULL and the original consumes the byte
      * without blitting a substitute glyph.  Keep that source-owned no-draw
      * outcome: the ASCII dt07/0 table is not a valid replacement font. */
+    if (dm2_v1_text_is_kana(text)) {
+        DM2_V1_KanaPen pen;
+        memset(&pen, 0, sizeof(pen));
+        pen.s = s;
+        pen.x = rect->x;
+        pen.y = rect->y - DM2_V1_KANA_ABOVE_ASCII_TOP;
+        pen.color = dm2_v1_hud_text_palette_color(s, foreground);
+        return dm2_v1_kana_draw(text, dm2_v1_kana_pen_dot, &pen);
+    }
     for (int glyph = 0; text[glyph] && glyph < 80; ++glyph) {
         if ((unsigned char)text[glyph] & 0x80u) return 1;
     }
@@ -12538,7 +12639,9 @@ static int dm2_v1_render_hud_source_font(
 static void dm2_v1_render_shop_name(
     DM2_V1_ViewportState *s, const DM2_V1_WallOrnamentRender *entry)
 {
-    enum { NAME_W = 6 * (int)sizeof(entry->shop_name) + 2, NAME_H = 8 };
+    /* A Japanese letter can take 15 pixels for its two bytes. */
+    enum { NAME_W = 8 * (int)sizeof(entry->shop_name) + 2, NAME_H = 16 };
+    int text_width, text_height, rows;
     uint8_t letters[NAME_W * NAME_H] = {0}; /* the same name for Modern */
     uint8_t colors[256] = {0};
     const uint8_t *palette;
@@ -12557,12 +12660,24 @@ static void dm2_v1_render_shop_name(
     memcpy(lit_palette, palette, sizeof(lit_palette));
     if (dm2_v1_apply_wall_picture_light(s, lit_palette, 16u, 0u, -1))
         lit = lit_palette;
-    x = entry->shop_name_x - (((int)length * 6 - 1) >> 1);
+    dm2_v1_text_size(entry->shop_name, &text_width, &text_height);
+    x = entry->shop_name_x - (text_width >> 1);
     y = entry->shop_name_y - 4;
+    rows = 8;
+    if (dm2_v1_text_is_kana(entry->shop_name)) {
+        y -= DM2_V1_KANA_ABOVE_ASCII_TOP;
+        rows = NAME_H;
+    }
     for (int pass = 0; pass < 3; ++pass) {
         uint8_t color = lit ? lit[pass < 2 ? 0 : 15] :
             dm2_v1_hud_text_palette_color(s, palette[pass < 2 ? 0 : 15]);
         colors[pass < 2 ? 1 : 2] = color;
+        if (rows == NAME_H) {
+            DM2_V1_KanaPen pen = { s, x + (pass == 1), y + (pass < 2), color,
+                letters, x, y, NAME_W, NAME_H, (uint8_t)(pass < 2 ? 1 : 2) };
+            (void)dm2_v1_kana_draw(entry->shop_name, dm2_v1_kana_pen_dot, &pen);
+            continue;
+        }
         for (size_t glyph = 0u; glyph < length; ++glyph) {
             unsigned char ch = (unsigned char)entry->shop_name[glyph];
             if (ch >= 128u) continue;
@@ -12582,8 +12697,8 @@ static void dm2_v1_render_shop_name(
         }
     }
     dm2_modern_tap_image(0, 0, 0);
-    dm2_modern_tap_picture(s, s->framebuffer, x, y, (int)length * 6 + 1, NAME_H,
-        letters, 0, 0, (int)length * 6 + 1, NAME_H, NAME_W, 0, 0, colors);
+    dm2_modern_tap_picture(s, s->framebuffer, x, y, text_width + 2, rows,
+        letters, 0, 0, text_width + 2, rows, NAME_W, 0, 0, colors);
     s->gdat_interface_font_consumed_count += (int)length;
     s->gdat_interface_action_palette_consumed_count++;
     ++s->asset_wall_ornament_drawn_count;
@@ -12598,6 +12713,19 @@ static int dm2_v1_render_hud_name_at_rect(
     DM2_V1_InterfaceRect rect;
     size_t length = 0;
     if (!s || !name) return 0;
+    if (dm2_v1_text_is_kana(name)) {
+        int width, height;
+        dm2_v1_text_size(name, &width, &height);
+        if (width <= 0) return 1;
+        if (!s->asset_profile || !dm2_v1_boot_query_blit_rect_for_dimensions(
+                (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
+                width, height, &rect)) return 0;
+        dm2_v1_render_kana_strong(s, rect.x, rect.y + rect.h - 5, name,
+            dm2_v1_hud_text_palette_color(s, DM2_COL_BLACK),
+            dm2_v1_hud_text_palette_color(
+                s, leader ? DM2_COL_ORANGE : DM2_COL_WHITE));
+        return 1;
+    }
     while (length < DM2_V1_HUD_CHAMPION_NAME_MAX && name[length]) {
         if ((unsigned char)name[length] >= 128u) return 1;
         ++length;
@@ -12704,7 +12832,7 @@ static int dm2_v1_render_dos_command_slot_buttons(DM2_V1_ViewportState *s)
             DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, fields[i],
             &width, &height, &format);
         if (!pixels) return 0;
-        if (format != DM2_IMG_FMT_IMG3 || width != (i == 0 ? 74 : 17) ||
+        if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) || width != (i == 0 ? 74 : 17) ||
             height != 9 || !dm2_v1_boot_query_blit_rect_details(
                 (const DM2_V1_BootProfile *)s->asset_profile, rects[i],
                 width, height, &rect, &sx, &sy) || sx < 0 || sy < 0 ||
@@ -12723,60 +12851,6 @@ static int dm2_v1_render_dos_command_slot_buttons(DM2_V1_ViewportState *s)
             }
         dm2_v1_asset_free_pixels(pixels);
     }
-    return 1;
-}
-
-/* SKULLWIN/c_gfx_str.cpp::DM2_DRAW_LOCAL_TEXT writes the selected hero's
- * 3-stat rows into the active viewport bitmap. This is separate from the
- * compact portrait bars and uses the five-pixel numeric glyph plus six-pixel
- * advance from the source string table. */
-static int dm2_v1_render_hud_local_stat_string(
-    DM2_V1_ViewportState *s, uint16_t rect_id, const char *text)
-{
-    DM2_V1_SkprojectTextMetricsReceipt metrics;
-    DM2_V1_InterfaceRect rect;
-    const int query_height = 5;
-    const int glyph_height = 6;
-    const int glyph_width = 5;
-    const int glyph_advance = 6;
-    size_t length = 0u;
-    if (!s || !text || !s->asset_profile || !s->gdat_interface_font_rows ||
-        !s->gdat_interface_font_hash) return 0;
-    while (length < 16u && text[length]) ++length;
-    if (!length || length >= 16u ||
-        !dm2_v1_skproject_query_str_metrics(text, &metrics) ||
-        !metrics.valid || metrics.width != (int)(length * glyph_advance - 1) ||
-        metrics.height != query_height ||
-        !dm2_v1_boot_query_blit_rect_for_dimensions(
-            (const DM2_V1_BootProfile *)s->asset_profile, rect_id,
-            metrics.width, metrics.height, &rect) ||
-        rect.w != metrics.width || rect.h != metrics.height) return 0;
-
-    /* DRAW_STRONG_TEXT's two offset palette-0 passes precede the palette-13
-     * foreground pass. The RAW7 font uses bits 0x10..0x01 for five pixels;
-     * every glyph advances six pixels, leaving the source spacing column. */
-    for (int pass = 0; pass < 3; ++pass) {
-        const int dx = pass == 1 ? 1 : 0;
-        const int dy = pass == 0 ? 1 : 0;
-        const uint8_t color = dm2_v1_hud_text_palette_color(
-            s, pass < 2 ? 0u : 13u);
-        for (size_t glyph = 0u; glyph < length; ++glyph) {
-            const uint8_t ch = (uint8_t)text[glyph];
-            for (int row = 0; row < glyph_height; ++row) {
-                const uint8_t bits = s->gdat_interface_font_rows[
-                    row * 128 + ch];
-                for (int column = 0; column < glyph_width; ++column) {
-                    if (bits & (0x10u >> column)) {
-                        DM2_V1_ViewportRect pixel = {
-                            rect.x + (int)glyph * glyph_advance + column + dx,
-                            rect.y + row + dy, 1, 1 };
-                        dm2_v1_fill_rect(s, &pixel, color);
-                    }
-                }
-            }
-        }
-    }
-    s->gdat_interface_font_consumed_count += (int)length;
     return 1;
 }
 
@@ -12881,119 +12955,6 @@ static int dm2_v1_render_hud_player_damage(DM2_V1_ViewportState *s, int slot)
         }
     }
     s->gdat_interface_font_consumed_count += text_length;
-    return 1;
-}
-
-/* SKWINSPX skguidr5.cpp:4555-4591 draws the food/water and ability
- * indicators after the selected living hero's stat text. The source blits
- * INTERFACE_GENERAL/2/{4,5} at the expanded rectangles with color key 12. */
-static int dm2_v1_render_hud_status_indicators(DM2_V1_ViewportState *s)
-{
-    uint8_t fields[2];
-    static const uint16_t rect_ids[2] = {0x221u, 0x222u};
-    const DM2_V1_BootProfile *profile;
-    if (!s || !s->asset_loader || !s->asset_profile || !s->framebuffer ||
-        !dm2_v1_runtime_get_status_indicator_fields(&fields[0], &fields[1]))
-        return 0;
-    profile = (const DM2_V1_BootProfile *)s->asset_profile;
-    for (int i = 0; i < 2; ++i) {
-        DM2_V1_InterfaceRect rect;
-        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
-        uint8_t palette[16];
-        uint32_t palette_hash = 0u;
-        uint8_t *pixels;
-        int width = 0, height = 0;
-        if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
-                DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, fields[i], palette,
-                &palette_hash) || !palette_hash) return 0;
-        pixels = dm2_v1_asset_load_image_field(s->asset_loader,
-            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, fields[i],
-            &width, &height, &format);
-        if (!pixels) return 0;
-        if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
-            width <= 0 || height <= 0 ||
-            /* DM2_guidraw_2405_011f uses the source's 16x16 query
-             * dimensions, then inflates by one on every edge. */
-            !dm2_v1_boot_query_blit_rect_details(profile, rect_ids[i],
-                16, 16, &rect, NULL, NULL) ||
-            rect.w <= 0 || rect.h <= 0 || rect.w + 2 > width ||
-            rect.h + 2 > height) {
-            dm2_v1_asset_free_pixels(pixels);
-            return 0;
-        }
-        --rect.x;
-        --rect.y;
-        rect.w += 2;
-        rect.h += 2;
-        /* DRAW_DIALOGUE_PARTS_PICT always starts at source (0,0). */
-        for (int y = 0; y < rect.h; ++y) {
-            int dy = rect.y + y;
-            if (dy < 0 || dy >= dm2_v1_viewport_draw_height(s)) continue;
-            for (int x = 0; x < rect.w; ++x) {
-                int dx = rect.x + x;
-                uint8_t pixel = pixels[y * width + x];
-                if (dx < 0 || dx >= DM2_VP_WIDTH || pixel == 12u) continue;
-                if (pixel >= 16u) {
-                    dm2_v1_asset_free_pixels(pixels);
-                    return 0;
-                }
-                s->framebuffer[dy * s->fb_stride + dx] = palette[pixel];
-            }
-        }
-        dm2_v1_asset_free_pixels(pixels);
-    }
-    return 1;
-}
-
-static int dm2_v1_render_hud_selected_status_text(DM2_V1_ViewportState *s)
-{
-    DM2_V1_SkprojectChampion3StatValues stats;
-    DM2_V1_SkprojectDrawPlayer3StatTextReceipt draw;
-    const DM2_V1_HudChampionState *hero;
-    const DM2_V1_BootProfile *profile;
-    if (!s || !s->source_materials_required || !s->asset_profile) return 1;
-    profile = (const DM2_V1_BootProfile *)s->asset_profile;
-    if (profile->platform != DM2_PLATFORM_PC_EN &&
-        profile->platform != DM2_PLATFORM_PC_FR &&
-        profile->platform != DM2_PLATFORM_PC_JEWEL &&
-        !(profile->platform == DM2_PLATFORM_FMTOWNS_JA &&
-          s->hud_party.towns_squad_route_valid)) return 1;
-    /* On the DOS sheet this text sits on the 224x136 page, which M11 places
-     * over the dungeon (m11_dm2_draw_sheet_text). */
-    if (profile->platform != DM2_PLATFORM_FMTOWNS_JA) return 1;
-    if (!s->hud_party_valid || !s->hud_party.status_hero_source_bound ||
-        s->hud_party.status_hero_index < 0) return 1;
-    if (s->hud_party.status_hero_index >= s->hud_party.champion_count ||
-        s->hud_party.status_hero_index >= DM2_V1_HUD_CHAMPION_SLOT_COUNT)
-        return 0;
-    hero = &s->hud_party.champions[s->hud_party.status_hero_index];
-    if (!hero->occupied || !hero->current_hp_source_bound) return 0;
-    /* SKWINSPX skguidr5.cpp::DM2_REFRESH_PLAYER_STAT_DISP draws only
-     * the dead name in the zero-HP branch. The selected 3-stat text is
-     * called exclusively in the living branch. */
-    if (hero->current_hp == 0) return 1;
-    if (!hero->stats_text_source_bound) return 0;
-    memset(&stats, 0, sizeof(stats));
-    stats.cur_hp = hero->current_hp;
-    stats.max_hp = hero->max_hp;
-    stats.cur_stamina = hero->current_stamina;
-    stats.max_stamina = hero->max_stamina;
-    stats.cur_mana = hero->current_mana;
-    stats.max_mana = hero->max_mana;
-    memset(&draw, 0, sizeof(draw));
-    if (!dm2_v1_skproject_draw_player_3stat_text(&stats, &draw) ||
-        !draw.valid ||
-        !dm2_v1_render_hud_local_stat_string(s, draw.hp.rect_no,
-                                              draw.hp.text) ||
-        !dm2_v1_render_hud_local_stat_string(s, draw.stamina.rect_no,
-                                              draw.stamina.text) ||
-        !dm2_v1_render_hud_local_stat_string(s, draw.mana.rect_no,
-                                              draw.mana.text)) return 0;
-    /* Towns' native panel has a different presentation path. */
-    if ((profile->platform == DM2_PLATFORM_PC_EN ||
-         profile->platform == DM2_PLATFORM_PC_FR ||
-         profile->platform == DM2_PLATFORM_PC_JEWEL) &&
-        !dm2_v1_render_hud_status_indicators(s)) return 0;
     return 1;
 }
 
@@ -14331,12 +14292,13 @@ static int dm2_v1_render_squad_backdrop(
     const int towns = s && s->asset_loader &&
         s->asset_loader->gdat_version == 4u;
     const int dos = s && s->asset_loader &&
-        s->asset_loader->gdat_version == 5u && !s->asset_loader->big_endian;
+        s->asset_loader->gdat_version == 5u;
     if (!s || !target || stride < DM2_VP_WIDTH || !s->asset_loader ||
         (!towns && !dos) || !s->asset_profile ||
         !s->gdat_scene_material_plan ||
         !s->gdat_scene_material_plan->valid ||
-        !s->hud_party_valid || (towns && !s->hud_party.towns_squad_route_valid) ||
+        !s->hud_party_valid || (towns && !s->hud_party.towns_squad_route_valid &&
+                                 !s->hud_party.dos_squad_route_valid) ||
         !s->gdat_interface_palette_ready) return 0;
     scene = s->gdat_scene_material_plan;
     if (!dm2_v1_query_gdat_summary_image_receipt(
@@ -14390,7 +14352,7 @@ static int dm2_v1_render_squad_backdrop(
         s->last_hud_core_gdat_hash, 0x08f5, width, height);
     s->last_hud_core_pixel_count += (uint32_t)(width * height);
     ++s->asset_hud_core_drawn_count;
-    if (dos) {
+    if (dos || s->hud_party.dos_squad_route_valid) {
         memcpy(s->active_asset_palette16, prior_palette16,
                sizeof(prior_palette16));
         s->active_asset_palette_hash = prior_palette_hash;
@@ -14558,7 +14520,8 @@ static int dm2_v1_render_amiga_squad_aura(
     pixels = dm2_v1_asset_load_image_field(s->asset_loader,
         DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
         &width, &height, &format);
-    if (!pixels || width != 84 || height != 84 || format != DM2_IMG_FMT_IMG3) {
+    if (!pixels || width != 84 || height != 84 ||
+        (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4)) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
@@ -14734,7 +14697,7 @@ static int dm2_v1_render_dos_squad_icon(
         DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 4, field,
         &width, &height, &format);
     if (!pixels) return 0;
-    if (format != DM2_IMG_FMT_IMG3 || width != metadata.width ||
+    if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) || width != metadata.width ||
         height != metadata.height) {
         dm2_v1_asset_free_pixels(pixels);
         return 0;
@@ -14828,8 +14791,7 @@ static int dm2_v1_render_dos_squad_figures(
     int prior_ready;
     uint8_t seen = 0u;
     if (!s || !target || stride < DM2_VP_WIDTH || !s->asset_loader ||
-        s->asset_loader->gdat_version != 5u ||
-        s->asset_loader->big_endian || !s->asset_profile ||
+        !s->asset_profile ||
         !s->hud_party_valid || !s->hud_party.dos_squad_route_valid ||
         !s->hud_party.dos_invisibility_source_bound ||
         !s->hud_party.dos_drag_position_source_bound ||
@@ -14888,7 +14850,8 @@ static int dm2_v1_render_dos_squad_figures(
             &width, &height, &format);
         if (!pixels) return 0;
         if (width != 136 || height != 17 ||
-            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_IMG9)) {
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4 &&
+             format != DM2_IMG_FMT_IMG9)) {
             dm2_v1_asset_free_pixels(pixels);
             return 0;
         }
@@ -15004,14 +14967,6 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 return;
             }
-        }
-        /* skguidr5.cpp:4534-4559 draws the selected living hero's three
-         * local stat strings after the character-sheet background. The
-         * Towns early return must retain that source-owned text pass. */
-        if (!dm2_v1_render_hud_selected_status_text(s)) {
-            dm2_v1_block_source_material(
-                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
-            return;
         }
         /* skguidr5.cpp:282-287 draws the active hero's name at RECT_61
          * after the squad pass, with the live event hero controlling color. */
@@ -15367,9 +15322,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         return;
     }
     if (!plan.outdoor && source_native_hud &&
-        s->asset_loader && s->asset_loader->gdat_version == 5u &&
-        !s->asset_loader->big_endian &&
-        !dm2_v1_render_squad_backdrop(s, vp, stride)) {
+        s->asset_loader && !dm2_v1_render_squad_backdrop(s, vp, stride)) {
         dm2_v1_block_source_material(
             s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
         return;
@@ -15462,12 +15415,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                  * picture inside the selected inventory hero's panel. */
                 const int dos_inventory_portrait_only =
                     s->source_materials_required && s->asset_profile &&
-                    (((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
-                         DM2_PLATFORM_PC_EN ||
-                     ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
-                         DM2_PLATFORM_PC_FR ||
-                     ((const DM2_V1_BootProfile *)s->asset_profile)->platform ==
-                         DM2_PLATFORM_PC_JEWEL);
+                    (dm2_v1_boot_uses_pc_interface((const DM2_V1_BootProfile *)s->asset_profile));
                 if (!dead && (!dos_inventory_portrait_only ||
                     s->hud_party.status_hero_index == slot)) {
                     const uint8_t *portrait_pixels = NULL;
@@ -15618,11 +15566,6 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 }
             }
         }
-        if (!dm2_v1_render_hud_selected_status_text(s) &&
-            s->source_materials_required) {
-            dm2_v1_block_source_material(
-                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
-        }
         /* SKW_UPDATE_RIGHT_PANEL calls SKW_DRAW_PLAYER_NAME_AT_CMDSLOT
          * for the normal active panel. The event hero controls name color. */
         if (source_native_hud && s->hud_party.dos_squad_route_valid &&
@@ -15642,9 +15585,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
          * DRAW_SQUAD_POS_INTERFACE applies DRAW_GRAY_OVERLAY to expanded
          * RECT_47 after the figures when the player is sleeping. */
         if (source_native_hud && s->asset_loader &&
-            s->asset_loader->gdat_version == 5u &&
-            !s->asset_loader->big_endian && s->hud_party_valid &&
-            s->hud_party.dos_squad_route_valid &&
+            s->hud_party_valid && s->hud_party.dos_squad_route_valid &&
             s->hud_party.dos_sleeping_source_bound &&
             s->hud_party.dos_sleeping) {
             if (!dm2_v1_render_source_sleeping_squad_overlay(s)) {

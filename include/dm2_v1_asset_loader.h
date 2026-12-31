@@ -130,6 +130,7 @@ typedef enum {
 #define DM2_GDAT_CREATURE_ANIM_ATTRIBUTION     0xFB
 #define DM2_GDAT_CREATURE_ANIM_INFO_SEQUENCE   0xFC
 #define DM2_GDAT_CREATURE_ANIM_FRAME_SEQUENCE  0xFD
+#define DM2_GDAT_CREATURE_ANIM_SCALES          0xFE
 
 /* ── Image Compression Types ─────────────────────────────────────── */
 typedef enum {
@@ -171,6 +172,17 @@ typedef struct DM2_V1_AssetLoader {
     uint16_t       ent1_entry_stride;
     /* Sorted (cls1, cls2, cls3, cls4, place in entries), or NULL. */
     uint64_t      *entry_keys;
+    /* GDAT version 4: the shared creature animations in the version 5 layout
+     * (all FC rows, all FD rows, all FE rows), and the command rows. */
+    uint8_t       *v4_animation;
+    const uint8_t *v4_commands;
+    const uint8_t *v4_kinds;
+    uint32_t       v4_commands_size;
+    uint16_t       v4_kind_count;
+    uint16_t       v4_animation_rows;
+    uint16_t       v4_animation_frames;
+    /* The Japanese letters of the FM Towns edition, or NULL. */
+    void          *kana_font;
 } DM2_V1_AssetLoader;
 
 #ifndef DM2_V1_GDAT_IMAGE_METADATA_DEFINED

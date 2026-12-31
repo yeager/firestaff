@@ -855,8 +855,6 @@ int dm2_v1_sksave_game_load_owner_materialize_static_caii(
         adjacent_base = (uint16_t)record[8] | ((uint16_t)record[9] << 8);
         animation_word = (int16_t)old_word;
         memset(&frame, 0, sizeof(frame));
-        if (owner->asset_loader->gdat_version == DM2_FMTOWNS_GDAT_VERSION)
-            continue;
         if (dm2_v1_creature_get_animation_frame_with_ai_spec(
                 owner->asset_loader, &owner->caii_rng, ai, record[4], 0x11,
                 &adjacent_base, &animation_word, &animation,
@@ -874,6 +872,8 @@ int dm2_v1_sksave_game_load_owner_materialize_static_caii(
             merged |= (uint16_t)((old_word ^ merged) & 0x0060u);
             if ((old_word & 0x803fu) == 0x8001u)
                 merged = (uint16_t)((merged & 0x7fc0u) | 0x8001u);
+            record[8] = (uint8_t)adjacent_base;
+            record[9] = (uint8_t)(adjacent_base >> 8);
             record[10] = (uint8_t)merged;
             record[11] = (uint8_t)(merged >> 8);
             hash ^= handle; hash *= 16777619u;
