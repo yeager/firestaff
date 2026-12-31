@@ -903,6 +903,9 @@ typedef struct {
     int csbwin_inventory_time_effect_panel; /* CSB_V1_INVENTORY_PANEL_* */
     uint8_t f0165_last_discarded_group_map; /* F0165 C04 search cursor */
     uint8_t g0380_group_type; /* type + 1 of the last F0209 group, 0 = none */
+    uint16_t f0267_returning_group; /* group a teleporter sends back, + 1 */
+    uint32_t f0267_returning_time; /* game time of that move */
+    uint8_t f0267_group_result; /* F0262: 0 = the last move used no teleporter */
 } CSB_V1_RuntimeProfile;
 
 /* Bind the original 1024x6 M653 payload after runtime initialization.
@@ -1461,12 +1464,17 @@ void csb_v1_runtime_restore_native_party_scents(
 /* Objects and spells in flight: LOADSAVE.C F0433/F0435 keep them as C14/C15
  * dungeon records plus C48/C49/C25 events, this runtime in two lists. Export
  * writes into a private dungeon and queue; import takes over profile's own.
- * amiga selects the bit order of EVENT.C.Projectile. */
+ * format selects the bit and byte order of the event words. */
+enum {
+    CSB_V1_NATIVE_EFFECTS_ATARI_ST_PC34 = 0,
+    CSB_V1_NATIVE_EFFECTS_AMIGA_PC34 = 1,
+    CSB_V1_NATIVE_EFFECTS_FMTOWNS_PC34 = 2
+};
 int csb_v1_runtime_native_effects_export_pc34(
-    const CSB_V1_RuntimeProfile *profile, int amiga,
+    const CSB_V1_RuntimeProfile *profile, int format,
     CSB_V1_DungeonData *clone, struct DM1_EventQueue_V1 *queue);
 void csb_v1_runtime_native_effects_import_pc34(
-    CSB_V1_RuntimeProfile *profile, int amiga);
+    CSB_V1_RuntimeProfile *profile, int format);
 
 void csb_v1_runtime_export_native_party_scents(
     const CSB_V1_RuntimeProfile *profile, CSB_V1_PartyState *party);

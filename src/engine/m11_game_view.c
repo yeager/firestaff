@@ -9421,6 +9421,10 @@ static int m11_csb_atari_st_draw_objects_for_square(
                     if (result > 0 &&
                         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
                         state->assetLoader.csbAtariSt && view_cell < 4 &&
+                        /* F0115: only the centre lane, on D0C or on the two
+                         * nearest cells of D1C, holds objects to click. */
+                        side == 0 && (forward == 0 ||
+                                      (forward == 1 && view_cell >= 2)) &&
                         s_m11_dm1_floor_item_host_presentation_receipt.valid &&
                         s_m11_dm1_floor_item_host_presentation_receipt.floorItemLane) {
                         const M11_Dm1FloorItemHostPresentationReceipt *drawn =
@@ -9429,7 +9433,7 @@ static int m11_csb_atari_st_draw_objects_for_square(
                          * G0291 row from each native rendered object box. Its
                          * origin includes the private working aperture at
                          * (48,33). C080 receives viewport-relative coordinates. */
-                        (void)csb_v1_atari_f0115_click_bounds_add(
+                        (void)csb_v1_atari_f0115_click_bounds_add_object(
                             s_m11_csb_atari_floor_click_bounds, view_cell,
                             drawn->destinationX - 48,
                             drawn->destinationY - 33,

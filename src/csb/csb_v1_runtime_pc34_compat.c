@@ -435,8 +435,9 @@ static int csb_v1_runtime_is_native_original_slot_path(const char *path)
  *   C48/C49  B.Slot = projectile thing, C.Projectile = motion (F0212)
  *   C25      B.Location, C.Slot = explosion thing (F0213)
  * DEFS.H EVENT says the C.Projectile bit field was not reordered between
- * compilers. The Atari ST one fills it from the low bit, the Amiga one from
- * the high bit; the EXPLOSION word was reordered and is the same on both. */
+ * compilers. The Atari ST and FM Towns ones fill it from the low bit, the
+ * Amiga one from the high bit; the EXPLOSION word was reordered and is the
+ * same on all. FM Towns stores both event words low byte first. */
 static uint16_t csb_v1_runtime_native_motion_word(
     int amiga, int x, int y, int direction, int step_energy)
 {
@@ -447,10 +448,19 @@ static uint16_t csb_v1_runtime_native_motion_word(
 }
 
 static void csb_v1_runtime_native_event_word(
-    uint16_t word, uint8_t *high, uint8_t *low)
+    int format, uint16_t word, uint8_t *first, uint8_t *second)
 {
-    *high = (uint8_t)(word >> 8);
-    *low = (uint8_t)word;
+    int low_first = format == CSB_V1_NATIVE_EFFECTS_FMTOWNS_PC34;
+    *first = (uint8_t)(low_first ? word : word >> 8);
+    *second = (uint8_t)(low_first ? word >> 8 : word);
+}
+
+static uint16_t csb_v1_runtime_read_native_event_word(
+    int format, uint8_t first, uint8_t second)
+{
+    return format == CSB_V1_NATIVE_EFFECTS_FMTOWNS_PC34
+        ? (uint16_t)((second << 8) | first)
+        : (uint16_t)((first << 8) | second);
 }
 
 /* Put one flying object on its square. F0212 does the same when no C14 is
@@ -497,9 +507,10 @@ static void csb_v1_runtime_native_effects_reorder(
 /* Write the live projectiles and explosions into a private dungeon clone and
  * a private event queue. */
 int csb_v1_runtime_native_effects_export_pc34(
-    const CSB_V1_RuntimeProfile *profile, int amiga,
+    const CSB_V1_RuntimeProfile *profile, int format,
     CSB_V1_DungeonData *clone, struct DM1_EventQueue_V1 *queue)
 {
+    const int amiga = format == CSB_V1_NATIVE_EFFECTS_AMIGA_PC34;
     uint8_t written[PROJECTILE_LIST_CAPACITY] = {0};
     int pass, i, changed = 0;
 
@@ -538,9 +549,9 @@ int csb_v1_runtime_native_effects_export_pc34(
                     clone, thing, p->mapIndex, p->mapX, p->mapY)) return 0;
             event->priority = 0;
             csb_v1_runtime_native_event_word(
-                thing, &event->b_mapX, &event->b_mapY);
+                format, thing, &event->b_mapX, &event->b_mapY);
             csb_v1_runtime_native_event_word(
-                csb_v1_runtime_native_motion_word(
+                format, csb_v1_runtime_native_motion_word(
                     amiga, p->mapX, p->mapY, p->direction, p->stepEnergy),
                 &event->c_cell, &event->c_effect);
             written[slot] = 1;
@@ -568,7 +579,7 @@ int csb_v1_runtime_native_effects_export_pc34(
                     clone, thing, e->mapIndex, e->mapX, e->mapY)) return 0;
             event->priority = 0;
             csb_v1_runtime_native_event_word(
-                thing, &event->c_cell, &event->c_effect);
+                format, thing, &event->c_cell, &event->c_effect);
         }
     }
     for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
@@ -591,8 +602,9 @@ int csb_v1_runtime_native_effects_export_pc34(
 /* LOADSAVE.C F0435 brings C14/C15 back with the dungeon and their events with
  * the timeline. Move both into the lists that own them here. */
 void csb_v1_runtime_native_effects_import_pc34(
-    CSB_V1_RuntimeProfile *profile, int amiga)
+    CSB_V1_RuntimeProfile *profile, int format)
 {
+    const int amiga = format == CSB_V1_NATIVE_EFFECTS_AMIGA_PC34;
     struct DM1_EventQueue_V1 *queue;
     CSB_V1_DungeonData *dungeon;
     int i, changed = 0;
@@ -616,8 +628,10 @@ void csb_v1_runtime_native_effects_import_pc34(
             event->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
             struct ProjectileCreateInput_Compat input;
             uint16_t object;
-            thing = (uint16_t)((event->b_mapX << 8) | event->b_mapY);
-            word = (uint16_t)((event->c_cell << 8) | event->c_effect);
+            thing = csb_v1_runtime_read_native_event_word(
+                format, event->b_mapX, event->b_mapY);
+            word = csb_v1_runtime_read_native_event_word(
+                format, event->c_cell, event->c_effect);
             raw = csb_v1_runtime_mutable_thing_record(
                 dungeon, thing, &type, &size);
             if (!raw || type != THING_TYPE_PROJECTILE || size != 8) continue;
@@ -675,7 +689,8 @@ void csb_v1_runtime_native_effects_import_pc34(
             event->c_effect = (uint8_t)input.subtype;
         } else if (event->type == DM1_EVENT_EXPLOSION) {
             struct ExplosionCreateInput_Compat input;
-            thing = (uint16_t)((event->c_cell << 8) | event->c_effect);
+            thing = csb_v1_runtime_read_native_event_word(
+                format, event->c_cell, event->c_effect);
             raw = csb_v1_runtime_mutable_thing_record(
                 dungeon, thing, &type, &size);
             if (!raw || type != THING_TYPE_EXPLOSION || size != 4) continue;
@@ -3854,6 +3869,13 @@ static int csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
     int movement_ticks, uint32_t delay_ticks);
 static int csb_v1_runtime_creature_movement_ticks(
     const CSB_V1_RuntimeProfile *profile, int creature_type);
+static int csb_v1_runtime_creature_info(
+    const CSB_V1_RuntimeProfile *profile, int creature_type,
+    struct DM1CreatureInfo_Compat *info);
+static int csb_v1_runtime_f0267_finish_group(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    int source_level, int source_x, int source_y,
+    int map_index, int map_x, int map_y);
 static int csb_v1_runtime_unlink_square_thing_f0164_pc34(
     CSB_V1_DungeonData *dungeon, uint16_t thing, int level, int x, int y);
 static void csb_v1_runtime_clear_active_group_state(
@@ -3979,60 +4001,11 @@ static void csb_v1_runtime_apply_offparty_group_event(
                 }
             }
 
-            if (group_moved &&
-                moved_map_index == profile->current_level &&
-                record->mapIndex != profile->current_level) {
-                uint8_t *moved_group_record;
-                int moved_type = -1;
-                int moved_size = 0;
-                uint16_t moved_flags;
-
-                moved_group_record = csb_v1_runtime_mutable_thing_record(
-                    dungeon, group_thing, &moved_type, &moved_size);
-                if (!moved_group_record || moved_type != 4 ||
-                    moved_size < 16) {
-                    return;
-                }
-                /* ReDMCSB MOVESENS.C F0267 enters F0183 when an off-party
-                 * group reaches the party map, then F0180 starts its first
-                 * active C37 at GameTime+1. F0180 changes useless behaviors
-                 * (>= C4) back to C0 before scheduling that event. */
-                moved_flags = (uint16_t)(moved_group_record[14] |
-                    ((uint16_t)moved_group_record[15] << 8));
-                if ((moved_flags & 0x000fu) >= 4u) {
-                    moved_flags &= (uint16_t)~0x000fu;
-                    moved_group_record[14] = (uint8_t)(moved_flags & 0xffu);
-                    moved_group_record[15] = (uint8_t)(moved_flags >> 8);
-                }
-                csb_v1_runtime_sync_active_group_state_from_record(
-                    profile, group_thing, moved_group_record,
-                    moved_map_index, moved_x, moved_y, 0, 0);
-                {
-                    /* MOVESENS.C F0267 calls F0183 when the group enters
-                     * the party map. GROUP.C F0183 clears the creature
-                     * aspects and calls F0179(false) before F0180. */
-                    CSB_V1_RuntimeActiveGroupState *active =
-                        csb_v1_runtime_active_group_state_for_thing(
-                            profile, group_thing);
-                    struct DM1CreatureInfo_Compat info;
-                    if (active && F0890d_ORCH_GetCreatureInfoPc34Compat(
-                            moved_group_record[4], &info)) {
-                        memset(active->aspect, 0, sizeof(active->aspect));
-                        (void)csb_v1_runtime_update_creature_aspect_source(
-                            profile, active, group_thing, moved_group_record,
-                            ((moved_flags >> 5) & 3u) + 1, -1, &info, 0);
-                    }
-                }
-                /* ReDMCSB F0209 read CSB G0243 MovementTicks for this C04;
-                 * F0180's first C37 must use that same variant value. The
-                 * shared scheduler table differs for some CSB creature IDs. */
-                (void)csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
-                    profile, moved_map_index, moved_x, moved_y,
-                    movement_ticks, 1u);
-                /* F0267/F0181 remove the old off-party event chain after
-                 * F0180 has installed the destination C37 owner. */
-                csb_v1_runtime_delete_group_events_at_square(
-                    profile, record->mapIndex, record->mapX, record->mapY);
+            /* F0209 returns when F0267 reports a teleported group or one
+             * that reached the party map: F0180 has queued its C37. */
+            if (group_moved && csb_v1_runtime_f0267_finish_group(
+                    profile, group_thing, record->mapIndex, record->mapX,
+                    record->mapY, moved_map_index, moved_x, moved_y)) {
                 return;
             }
 
@@ -4400,6 +4373,12 @@ static void csb_v1_runtime_f0331_decay_temporary_experience(
  * stamina overflow as normal pending damage for the next F0320 pass. */
 static void csb_v1_runtime_f0331_apply_needs(CSB_V1_RuntimeProfile *profile)
 {
+    /* G0361 starts at -200. The Atari ST 2.1 program compares it as signed,
+     * so champions turn back before the first creature attack. */
+    const uint32_t time_bias =
+        profile && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                    profile->variant_id == CSB_V1_VARIANT_ST21_EN)
+            ? 0x80000000u : 0u;
     int i, stat;
     if (!profile || !profile->party_state_valid ||
         profile->party_state.ChampionCount < 0 ||
@@ -4476,7 +4455,8 @@ static void csb_v1_runtime_f0331_apply_needs(CSB_V1_RuntimeProfile *profile)
         /* F0331 turns a champion toward the party after 60 ticks without
          * a creature attack, clearing the remembered damage direction. */
         if (!profile->csbwin_party_sleeping && c->Direction != (profile->party_dir & 3) &&
-            profile->csbwin_last_monster_attack_time < profile->game_time - 60u) {
+            profile->csbwin_last_monster_attack_time + time_bias <
+                profile->game_time - 60u + time_bias) {
             c->Direction = (uint8_t)(profile->party_dir & 3);
             c->MaximumDamageReceived = 0;
             c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON;
@@ -4595,6 +4575,8 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
     if (changed) csb_v1_runtime_f0337_refresh_torch_palette(profile);
 }
 
+#define CSB_V1_TIMELINE_PASS_GUARD 16384
+
 /* F0261 is shared by the normal F0002 loop and F0445's endgame
  * animation. The caller owns the subsequent game-time and time effects. */
 static void csb_v1_runtime_process_timeline_pc34(
@@ -4610,13 +4592,17 @@ static void csb_v1_runtime_process_timeline_pc34(
     int source_count = 0;
     int i;
     int dispatched;
+    int passes = 0;
 
     memset(&all_dispatch, 0, sizeof(all_dispatch));
     memset(&handoff, 0, sizeof(handoff));
     profile->timeline_queue.gameTick = profile->game_time;
     /* F0261 extracts one event, executes it, then checks the heap again.
-     * A sensor may insert an event due at this very game time. */
-    while (all_dispatch.count < DM1_DISPATCH_MAX_PER_TICK &&
+     * A sensor may insert an event due at this very game time.
+     * It has no upper limit: an event left for the next tick is late, and a
+     * late C25 or C48 no longer matches its explosion or projectile. The
+     * number of passes only guards against a chain that never ends. */
+    while (passes++ < CSB_V1_TIMELINE_PASS_GUARD &&
            (dm1v1_event_is_first_expired(&profile->timeline_queue) ||
             handoff.valid)) {
         if (!dm1v1_event_is_first_expired(&profile->timeline_queue)) {
@@ -4745,7 +4731,9 @@ static void csb_v1_runtime_process_timeline_pc34(
              * core save can be emitted. This is intentionally a no-op when a
              * timer was consumed or any live event lost its source receipt. */
             (void)csb_v1_runtime_reheapify_live_csbwin_timer_queue(profile);
-            for (i = 0; i < dispatched; ++i) {
+            /* The receipt keeps the first events of the tick only. */
+            for (i = 0; i < dispatched &&
+                 all_dispatch.count < DM1_DISPATCH_MAX_PER_TICK; ++i) {
                 all_dispatch.records[all_dispatch.count++] =
                     profile->last_timeline_dispatch.records[i];
             }
@@ -7196,6 +7184,22 @@ static int csb_v1_runtime_creature_properties(
     return (int)creature_properties[creature_type];
 }
 
+/* The shared F0890d table is the PC 3.4 one. CSB has its own Properties, and
+ * the MEDIA357 table (Atari ST) lets the Black Flame see four squares, not
+ * two (DUNGEON.C G0243 Ranges, C11: 0x1314 against 0x1312). */
+static int csb_v1_runtime_creature_info(
+    const CSB_V1_RuntimeProfile *profile, int creature_type,
+    struct DM1CreatureInfo_Compat *info)
+{
+    if (!F0890d_ORCH_GetCreatureInfoPc34Compat(creature_type, info)) return 0;
+    info->properties = (unsigned short)csb_v1_runtime_creature_properties(
+        profile, creature_type);
+    if (creature_type == DM1_CREATURE_BLACK_FLAME &&
+        !csb_v1_runtime_uses_media720_creature_table(profile))
+        info->ranges = 0x1314;
+    return 1;
+}
+
 static int csb_v1_runtime_creature_attack_ticks(
     const CSB_V1_RuntimeProfile *profile, int creature_type)
 {
@@ -7764,8 +7768,8 @@ static const uint8_t *csb_v1_runtime_linked_group_record_pc34(
     const CSB_V1_DungeonData *dungeon, uint16_t group_thing, int map_index,
     int map_x, int map_y, int *out_size);
 
-/* GROUP1.C F0180 for a group on another map than the party's. */
-static void csb_v1_runtime_f0180_start_wandering_off_party_map(
+/* GROUP1.C F0180 */
+static void csb_v1_runtime_f0180_start_wandering(
     CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
     uint8_t *group_record, int map_index, int map_x, int map_y)
 {
@@ -7799,31 +7803,93 @@ static void csb_v1_runtime_f0184_release_active_group(
 static void csb_v1_runtime_delete_group_events_at_square(
     CSB_V1_RuntimeProfile *profile, int map_index, int map_x, int map_y);
 
-/* MOVE.C F0267 result for F0209: 1 when the moved group left the party map
- * or now waits in C60/C61. F0267 has then done the F0181, F0184 and F0180
- * work, and F0209 returns without scheduling anything itself. */
+static CSB_V1_RuntimeActiveGroupState *
+csb_v1_runtime_active_group_state_for_thing(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing);
+static void csb_v1_runtime_sync_active_group_state_from_record(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    const uint8_t *group_record, int level, int map_x, int map_y,
+    int preserve_home, int moved);
+
+/* The end of MOVESENS.C F0267 for a group. Returns 1 when F0267 does: the
+ * group was teleported, left or reached the party map, was placed
+ * (source_level < 0), waits in C60/C61 or is gone. F0183, F0184, F0180, F0181
+ * and F0182 are then done here, and F0209 returns without touching the prior
+ * square, the last move time or the timeline. */
+static int csb_v1_runtime_f0267_finish_group(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    int source_level, int source_x, int source_y,
+    int map_index, int map_x, int map_y)
+{
+    CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+    CSB_V1_RuntimeActiveGroupState *active;
+    const int teleported = profile->f0267_group_result;
+    const int party_map = profile->current_level;
+    uint8_t *group_record;
+    int type = -1;
+    int size = 0;
+
+    profile->f0267_group_result = 0u;
+    if (!dungeon) return 0;
+    group_record = csb_v1_runtime_mutable_thing_record(
+        dungeon, group_thing, &type, &size);
+    if (!group_record || type != THING_TYPE_GROUP || size < 16) return 0;
+    if (source_level == map_index && source_x == map_x && source_y == map_y)
+        return 0;
+    if (dungeon->square_bytes == 1 &&
+        !csb_v1_runtime_linked_group_record_pc34(
+            dungeon, group_thing, map_index, map_x, map_y, &size)) {
+        if (source_level >= 0)
+            csb_v1_runtime_delete_group_events_at_square(
+                profile, source_level, source_x, source_y);
+        csb_v1_runtime_f0184_release_active_group(profile, group_thing);
+        return 1;
+    }
+    if (!teleported && source_level >= 0 &&
+        (source_level == party_map) == (map_index == party_map)) return 0;
+
+    active = csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
+    if (map_index != party_map) {
+        if (active) csb_v1_runtime_f0184_release_active_group(profile, group_thing);
+    } else if (source_level != party_map) {
+        /* F0183 starts the aspects with F0179(false). */
+        const int existed = active != NULL;
+        struct DM1CreatureInfo_Compat info;
+        csb_v1_runtime_sync_active_group_state_from_record(
+            profile, group_thing, group_record, map_index, map_x, map_y, 0, 0);
+        active = csb_v1_runtime_active_group_state_for_thing(
+            profile, group_thing);
+        if (!existed && active && csb_v1_runtime_creature_info(
+                profile, group_record[4], &info)) {
+            memset(active->aspect, 0, sizeof(active->aspect));
+            (void)csb_v1_runtime_update_creature_aspect_source(
+                profile, active, group_thing, group_record,
+                ((csb_v1_runtime_read_u16(group_record + 14) >> 5) & 3u) + 1,
+                -1, &info, 0);
+        }
+    } else if (active && teleported > 1) {
+        /* F0262 found an attacking group: F0182 ends the attack aspects. */
+        int i;
+        for (i = 0; i < 4; ++i) active->aspect[i] &= 0x7fu;
+    }
+    csb_v1_runtime_f0180_start_wandering(
+        profile, group_thing, group_record, map_index, map_x, map_y);
+    if (source_level >= 0)
+        csb_v1_runtime_delete_group_events_at_square(
+            profile, source_level, source_x, source_y);
+    return 1;
+}
+
+/* F0267's result for F0209 after a move from the event's square. */
 static int csb_v1_runtime_f0209_moved_group_left(
     CSB_V1_RuntimeProfile *profile, const struct DM1_DispatchRecord_V1 *record,
     uint16_t group_thing, uint8_t *group_record, int map_index, int map_x,
     int map_y)
 {
-    int size = 0;
-
     if (!profile->dungeon_handle || !group_record) return 0;
-    if (map_index == profile->current_level &&
-        (profile->dungeon_handle->square_bytes != 1 ||
-         csb_v1_runtime_linked_group_record_pc34(
-             profile->dungeon_handle, group_thing, map_index, map_x, map_y,
-             &size))) {
-        return 0;
-    }
-    csb_v1_runtime_delete_group_events_at_square(
-        profile, record->mapIndex, record->mapX, record->mapY);
-    csb_v1_runtime_f0184_release_active_group(profile, group_thing);
-    if (map_index != profile->current_level)
-        csb_v1_runtime_f0180_start_wandering_off_party_map(
-            profile, group_thing, group_record, map_index, map_x, map_y);
-    return 1;
+    return csb_v1_runtime_f0267_finish_group(
+        profile, group_thing, record->mapIndex, record->mapX, record->mapY,
+        map_index, map_x, map_y);
 }
 
 static void csb_v1_runtime_schedule_c7_f0208_event(
@@ -7849,8 +7915,8 @@ static void csb_v1_runtime_schedule_c7_f0208_event(
 
     if (!profile || !group_record || creature_count < 1 ||
         creature_count > 4 ||
-        !F0890d_ORCH_GetCreatureInfoPc34Compat(
-            (int)group_record[4], &creature_info)) {
+        !csb_v1_runtime_creature_info(
+                    profile, (int)group_record[4], &creature_info)) {
         return;
     }
     active_group = csb_v1_runtime_active_group_state_for_thing(
@@ -7866,7 +7932,7 @@ static void csb_v1_runtime_schedule_c7_f0208_event(
         /* MOVE.C F0267: a group that left the party map has no ACTIVE_GROUP.
          * F0180 starts it wandering there and F0209 returns at once. */
         if (map_index != profile->current_level)
-            csb_v1_runtime_f0180_start_wandering_off_party_map(
+            csb_v1_runtime_f0180_start_wandering(
                 profile, group_thing, group_record, map_index, map_x, map_y);
         return;
     }
@@ -7951,8 +8017,8 @@ static void csb_v1_runtime_schedule_c38_after_attack(
 
     if (!profile || !record || !group_record || creature_index < 0 ||
         creature_index >= creature_count ||
-        !F0890d_ORCH_GetCreatureInfoPc34Compat(
-            (int)group_record[4], &creature_info)) {
+        !csb_v1_runtime_creature_info(
+                    profile, (int)group_record[4], &creature_info)) {
         return;
     }
     active_group = csb_v1_runtime_active_group_state_for_thing(
@@ -8086,8 +8152,8 @@ static void csb_v1_runtime_apply_creature_aspect_timeline_record(
                     profile, (uint16_t)thing);
             }
             if (!active_group ||
-                !F0890d_ORCH_GetCreatureInfoPc34Compat(
-                    (int)thing_record[4], &creature_info)) {
+                !csb_v1_runtime_creature_info(
+                    profile, (int)thing_record[4], &creature_info)) {
                 return;
             }
 
@@ -8945,6 +9011,12 @@ static int csb_v1_runtime_move_group_thing_to_square_inner(
     return 0;
 }
 
+static int csb_v1_runtime_decode_group_teleporter_at_square(
+    const CSB_V1_DungeonData *dungeon, int level, int map_x, int map_y,
+    int raw_square,
+    CSB_V1_TeleporterRotationRuntimeTeleporterPc34 *out_teleporter,
+    int *out_scope);
+
 /* ReDMCSB MOVESENS.C F0266: a move between two adjacent squares of the party
  * map calls F0228, which always draws one random number. */
 static int csb_v1_runtime_move_group_thing_to_square(
@@ -8961,6 +9033,24 @@ static int csb_v1_runtime_move_group_thing_to_square(
     const uint32_t seed = profile ? profile->csbwin_random_seed : 0u;
     int moved;
 
+    if (profile && dungeon) {
+        CSB_V1_TeleporterRotationRuntimeTeleporterPc34 teleporter;
+        int scope = 0;
+        /* F0267 returns before F0276 when a teleporter leads back to the
+         * square the group came from: no floor sensor sees it leave. */
+        profile->f0267_returning_group = 0u;
+        if (csb_v1_runtime_decode_group_teleporter_at_square(
+                dungeon, new_level, new_x, new_y,
+                csb_v1_dungeon_get_raw_square(dungeon, new_level, new_x, new_y),
+                &teleporter, &scope) > 0 && scope != 2 &&
+            teleporter.target_map_index == old_level &&
+            teleporter.target_map_x == old_x &&
+            teleporter.target_map_y == old_y) {
+            profile->f0267_returning_group =
+                (uint16_t)((group_thing & 0x03ffu) + 1u);
+            profile->f0267_returning_time = profile->game_time;
+        }
+    }
     if (profile && dungeon && old_level == new_level &&
         old_level == profile->current_level &&
         abs(old_x - new_x) + abs(old_y - new_y) == 1) {
@@ -9094,6 +9184,36 @@ static int csb_v1_runtime_replace_thing_in_square(
     return 0;
 }
 
+/* 1 when F0267's chain of teleporters, pits and stairs ends on this square. */
+static int csb_v1_runtime_f0267_group_rests_at(
+    const CSB_V1_DungeonData *dungeon,
+    const struct CreatureBehaviorProfile_Compat *creature,
+    int level, int map_x, int map_y)
+{
+    const int raw = csb_v1_dungeon_get_raw_square(dungeon, level, map_x, map_y);
+    const int type = raw < 0 ? -1 : (raw >> 5) & 7;
+    CSB_V1_TeleporterRotationRuntimeTeleporterPc34 teleporter;
+    int scope = 0;
+
+    if (type < 0) return 0;
+    if (type == 3) return 0;
+    if (type == 2) {
+        return (raw & 9) != 8 || !creature ||
+            (creature->attributes & CREATURE_ATTR_MASK_LEVITATION) != 0;
+    }
+    if (type == 5 && csb_v1_runtime_decode_group_teleporter_at_square(
+            dungeon, level, map_x, map_y, raw, &teleporter, &scope) > 0)
+        return (scope & 1) == 0;
+    return 1;
+}
+
+static int csb_v1_runtime_f0267_remove_refused_group(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t group_thing, uint8_t cells,
+    int source_level, int source_x, int source_y,
+    int link_level, int link_x, int link_y,
+    int target_level, int target_x, int target_y);
+
 static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     CSB_V1_RuntimeProfile *profile,
     uint16_t *inout_group_thing,
@@ -9118,6 +9238,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
     group_thing = *inout_group_thing;
     if (out_group_alive) *out_group_alive = 1;
     if (out_move_deferred) *out_move_deferred = 0;
+    profile->f0267_group_result = 0u;
     dungeon = profile->dungeon_handle;
     for (chain_guard = 0; chain_guard < 100; ++chain_guard) {
         CSB_V1_TeleporterRotationRuntimeTeleporterPc34 teleporter;
@@ -9450,6 +9571,24 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 break;
             }
         }
+        if (!self_target && teleporter.target_map_index != source_level &&
+            csb_v1_runtime_f0267_group_rests_at(
+                dungeon, creature_profile, teleporter.target_map_index,
+                teleporter.target_map_x, teleporter.target_map_y) &&
+            !csb_v1_runtime_creature_is_allowed_on_map(
+                dungeon, creature_type, teleporter.target_map_index)) {
+            /* MOVESENS.C F0267 after the chain: F0139 refuses the type, so
+             * F0188 drops the possessions there and F0189 deletes the group. */
+            if (csb_v1_runtime_f0267_remove_refused_group(
+                    profile, dungeon, group_thing,
+                    (uint8_t)result.cells_packed, source_level, source_x,
+                    source_y, current_map_index, *inout_map_x, *inout_map_y,
+                    teleporter.target_map_index, teleporter.target_map_x,
+                    teleporter.target_map_y)) {
+                if (out_group_alive) *out_group_alive = 0;
+                break;
+            }
+        }
         if (!self_target && !target_occupied && !csb_v1_runtime_move_group_thing_to_square_inner(
                 profile, dungeon,
                 group_thing,
@@ -9496,6 +9635,11 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             if (out_move_deferred) *out_move_deferred = 1;
             break;
         }
+        /* F0262's result: 1, or more when an attacking group is teleported
+         * from the party map. */
+        profile->f0267_group_result =
+            source_level == profile->current_level &&
+            (flags & 0x000fu) == 6u ? 2u : 1u;
         if (self_target) break;
         *inout_map_index = teleporter.target_map_index;
         *inout_map_x = teleporter.target_map_x;
@@ -9521,7 +9665,7 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                 *inout_map_x,
                 *inout_map_y,
                 1,
-                moved_count > 0);
+                0); /* F0267 leaves the prior square and last move alone. */
         }
     }
     /* ReDMCSB MOVESENS.C F0267 lines 493-650 moves C04 groups through
@@ -9703,7 +9847,7 @@ static int csb_v1_runtime_f0200_visible_party_distance_for_creature(
 
     if (!profile || level != profile->current_level) return 0;
     if (!creature ||
-        !F0890d_ORCH_GetCreatureInfoPc34Compat(creature->creatureType,
+        !csb_v1_runtime_creature_info(profile, creature->creatureType,
                                                 &source_info)) return 0;
     if (profile->csbwin_character_tail_invisible > 0u &&
         (source_info.attributes & CREATURE_ATTR_MASK_SEE_INVISIBLE) == 0 &&
@@ -9991,8 +10135,8 @@ static int csb_v1_runtime_f0201_scent_direction(
         /* GROUP.C F0201 MEDIA009 (S20/S21) and MEDIA529 (F20/F31)
          * try the current party through F0198 before MEDIA070's
          * historical scent on both S20/S21 and F31. */
-        if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
-                creature->creatureType, &source_info)) return 0;
+        if (!csb_v1_runtime_creature_info(
+                    profile, creature->creatureType, &source_info)) return 0;
         smell_range = (source_info.ranges >> 8) & 0x0f;
         context.profile = profile;
         context.level = level;
@@ -10719,8 +10863,8 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                                 struct DM1CreatureInfo_Compat info;
                                 int roll = csb_v1_runtime_main_random2(profile);
                                 int smell = 0;
-                                if (F0890d_ORCH_GetCreatureInfoPc34Compat(
-                                        (int)thing_record[4], &info))
+                                if (csb_v1_runtime_creature_info(
+                    profile, (int)thing_record[4], &info))
                                     smell = (info.ranges >> 8) & 15;
                                 /* F0209:2217-2226 can turn a C30 group
                                  * toward the rejected candidate without
@@ -10891,8 +11035,8 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                 if (visible_distance) {
                     struct DM1CreatureInfo_Compat source_info;
                     int attack_range = 0;
-                    int can_attack = F0890d_ORCH_GetCreatureInfoPc34Compat(
-                        (int)thing_record[4], &source_info);
+                    int can_attack = csb_v1_runtime_creature_info(
+                    profile, (int)thing_record[4], &source_info);
                     if (can_attack) {
                         attack_range = (source_info.ranges >> 12) & 0x0f;
                         if (attack_range == 0) attack_range = 1;
@@ -11071,10 +11215,13 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                 }
                 const int wander_bit = !scent_route_selected &&
                     csb_v1_runtime_main_random1(profile);
+                const int archenemy = creature_profile &&
+                    (creature_profile->attributes & DM1_ATTR_ARCHENEMY) != 0;
+                int archenemy_jump = archenemy && !scent_route_selected &&
+                    !wander_bit && behavior == 0 &&
+                    csb_v1_runtime_main_random2(profile) == 0;
                 if (!scent_route_selected && !wander_bit && behavior == 0 &&
-                    creature_profile &&
-                    (!(creature_profile->attributes & DM1_ATTR_ARCHENEMY) ||
-                     csb_v1_runtime_main_random2(profile) != 0)) {
+                    creature_profile && !archenemy_jump) {
                     /* F0209:2207,2217-2222: without a move the group still
                      * looks in a random direction. The M004 gate is drawn
                      * although the unseen party's distance of zero opens it.
@@ -11175,10 +11322,14 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         }
                         wander_dir = (wander_dir + 1) & 3;
                     }
+                    archenemy_jump = attempt == 4 && archenemy &&
+                        behavior == 0 &&
+                        csb_v1_runtime_main_random2(profile) == 0;
                     if (attempt == 4 && behavior == 0 && creature_profile &&
-                        abs(profile->party_x - record->mapX) +
-                            abs(profile->party_y - record->mapY) != 1 &&
-                        !(creature_profile->attributes & DM1_ATTR_ARCHENEMY)) {
+                        !archenemy_jump &&
+                        (archenemy ||
+                         abs(profile->party_x - record->mapX) +
+                             abs(profile->party_y - record->mapY) != 1)) {
                         /* GROUP.C F0209:2217-2220: after all wander
                          * directions fail, the invisible-party distance is
                          * zero. The M004 gate is still evaluated, then a
@@ -11189,6 +11340,59 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                             record->mapIndex, record->mapX, record->mapY,
                             csb_v1_runtime_main_random2(profile),
                             creature_count, creature_size);
+                    }
+                }
+                if (archenemy_jump) {
+                    /* F0209:2199-2215 (CHANGE7_19) draws the primary
+                     * direction, then T0209089 tries two squares away. */
+                    static const int dx[4] = { 0, 1, 0, -1 };
+                    static const int dy[4] = { -1, 0, 1, 0 };
+                    const int primary = csb_v1_runtime_main_random2(profile);
+                    unsigned flux_mask = 0u;
+                    int direction;
+
+                    for (direction = 0; direction < 4; ++direction) {
+                        int flux = 0;
+                        const int possible =
+                            csb_v1_runtime_c7_direction_is_possible(
+                                profile, dungeon, creature_profile,
+                                record->mapIndex, record->mapX, record->mapY,
+                                direction, 0, &flux);
+                        if (flux) flux_mask |= 1u << direction;
+                        if (possible) break;
+                    }
+                    csb_v1_runtime_sync_active_group_state_from_record(
+                        profile, group_thing, thing_record,
+                        record->mapIndex, record->mapX, record->mapY, 1, 0);
+                    active_state = csb_v1_runtime_active_group_state_for_thing(
+                        profile, group_thing);
+                    if (csb_v1_runtime_c7_select_f0204_direction(
+                            profile, dungeon, creature_profile,
+                            record->mapIndex, record->mapX, record->mapY,
+                            primary, (primary + 1) & 3, &flux_mask,
+                            &direction)) {
+                        int cadence_remaining;
+                        wander_dir = direction;
+                        wander_x = record->mapX + 2 * dx[direction];
+                        wander_y = record->mapY + 2 * dy[direction];
+                        csb_v1_runtime_request_buzz_sound(
+                            profile, wander_x, wander_y);
+                        cadence_remaining =
+                            csb_v1_runtime_c0_wander_remaining_ticks(
+                                profile, active_state, movement_ticks);
+                        if (cadence_remaining > 0) {
+                            movement_ticks = cadence_remaining;
+                        } else {
+                            wandered = csb_v1_runtime_move_group_thing_to_square(
+                                profile, dungeon, group_thing,
+                                record->mapIndex, record->mapX, record->mapY,
+                                record->mapIndex, wander_x, wander_y);
+                        }
+                    } else {
+                        csb_v1_runtime_set_active_group_direction_group(
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            primary, creature_count, creature_size);
                     }
                 }
                 if (wandered) {
@@ -11333,8 +11537,8 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                 movement_ticks = csb_v1_runtime_creature_movement_ticks(
                     profile, (int)thing_record[4]);
                 if (movement_ticks == 255) movement_ticks = 100;
-                if (F0890d_ORCH_GetCreatureInfoPc34Compat(
-                        (int)thing_record[4], &source_info)) {
+                if (csb_v1_runtime_creature_info(
+                    profile, (int)thing_record[4], &source_info)) {
                     if (!csb_v1_runtime_active_group_state_for_thing(
                             profile, group_thing)) {
                         csb_v1_runtime_sync_active_group_state_from_record(
@@ -11444,8 +11648,8 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                         int by = record->mapY + step_y[selected_move_direction & 3];
                         if (profile->current_level == record->mapIndex &&
                             bx == profile->party_x && by == profile->party_y &&
-                            F0890d_ORCH_GetCreatureInfoPc34Compat(
-                                (int)thing_record[4], &source_info) &&
+                            csb_v1_runtime_creature_info(
+                    profile, (int)thing_record[4], &source_info) &&
                             (source_info.attackTicks != 255 ||
                              !csb_v1_runtime_variant_uses_media720_attack_ticks(
                                  profile->variant_id)) &&
@@ -11909,24 +12113,11 @@ static int csb_v1_runtime_apply_move_group_timeline_record_uncommitted(
         }
     }
     if (group_alive) {
-        int thing_type = -1;
-        int thing_size = 0;
-        uint8_t *group_record = csb_v1_runtime_mutable_thing_record(
-            dungeon,
-            group_thing,
-            &thing_type,
-            &thing_size);
-        if (group_record && thing_type == 4 && thing_size >= 16) {
-            csb_v1_runtime_sync_active_group_state_from_record(
-                profile,
-                group_thing,
-                group_record,
-                target_level,
-                target_x,
-                target_y,
-                1,
-                1);
-        }
+        /* F0252 calls F0267 without a source square: the group gets its
+         * F0183 aspects on the party map, and F0180 always starts it. */
+        (void)csb_v1_runtime_f0267_finish_group(
+            profile, group_thing, -1, 0, 0,
+            target_level, target_x, target_y);
     }
     return 2;
 }
@@ -12460,7 +12651,7 @@ static int csb_v1_runtime_fill_creature_combat_snapshot(
     out->attackType = creature_profile->attackType;
     out->attributes = creature_profile->attributes;
     out->woundProbabilities = creature_profile->woundProbabilities;
-    out->properties = creature_profile->properties;
+    out->properties = csb_v1_runtime_creature_properties(NULL, creature_type);
     out->doubledMapDifficulty = 0;
     out->creatureIndex = creature_index;
     out->healthBefore = 0;
@@ -15441,8 +15632,8 @@ int csb_v1_runtime_f0195_group_add_all_active_groups(
                             csb_v1_runtime_active_group_state_for_thing(
                                 profile, (uint16_t)thing);
                         struct DM1CreatureInfo_Compat info;
-                        if (active && F0890d_ORCH_GetCreatureInfoPc34Compat(
-                                mutable_record[4], &info)) {
+                        if (active && csb_v1_runtime_creature_info(
+                    profile, mutable_record[4], &info)) {
                             memset(active->aspect, 0, sizeof(active->aspect));
                             (void)csb_v1_runtime_update_creature_aspect_source(
                                 profile, active, (uint16_t)thing, mutable_record,
@@ -15669,7 +15860,7 @@ static void csb_v1_runtime_f0209_attack_entry(
 
     if (!profile || !group_record || creature_count < 1 ||
         creature_count > 4 ||
-        !F0890d_ORCH_GetCreatureInfoPc34Compat(group_record[4], &info)) return;
+        !csb_v1_runtime_creature_info(profile, group_record[4], &info)) return;
     csb_v1_runtime_sync_active_group_state_from_record(
         profile, group_thing, group_record, level, map_x, map_y, 1, 0);
     state = csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
@@ -15854,7 +16045,8 @@ static void csb_v1_runtime_apply_f0190_fear_after_partial_kill(
     ctx.currentGroupMapX = map_x;
     ctx.currentGroupMapY = map_y;
     ctx.creatureType = creature_type;
-    ctx.creatureInfo.properties = creature_profile->properties;
+    ctx.creatureInfo.properties =
+        csb_v1_runtime_creature_properties(profile, creature_type);
 
     /* ReDMCSB GROUP.C F0190 lines 887-890 tests fear only for attacking
      * groups on the party map, stores DelayFleeingFromTarget on ACTIVE_GROUP,
@@ -16169,6 +16361,55 @@ rollback:
     return 0;
 }
 
+/* GROUP.C F0188 on the target square, then F0189 on the source square. */
+static int csb_v1_runtime_f0267_remove_refused_group(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t group_thing, uint8_t cells,
+    int source_level, int source_x, int source_y,
+    int link_level, int link_x, int link_y,
+    int target_level, int target_x, int target_y)
+{
+    CSB_V1_F0190DeathTransactionPc34 transaction;
+    struct RngState_Compat rng;
+    uint8_t *group;
+    int type, size, index;
+
+    group = csb_v1_runtime_mutable_thing_record(
+        dungeon, group_thing, &type, &size);
+    if (!group || type != THING_TYPE_GROUP || size < 16 ||
+        dungeon->square_bytes != 1 || !profile->csbwin_random_seed_valid ||
+        !csb_v1_runtime_begin_f0190_death_transaction(
+            profile, dungeon, &transaction)) return 0;
+    rng.seed = profile->csbwin_random_seed;
+    for (index = (csb_v1_runtime_read_u16(group + 14) >> 5) & 3;
+         index >= 0; --index) {
+        const int cell = cells == 0xff ? 0xff : (cells >> (index * 2)) & 3;
+        if (!csb_v1_runtime_drop_creature_fixed_possessions(
+                profile, dungeon, group[4], cell, target_level, target_x,
+                target_y, &rng, CSB_V1_MODE_PLAY_ONE_TICK_LATER)) goto rollback;
+    }
+    if (!csb_v1_runtime_drop_group_slot_possessions(
+            profile, dungeon, group, target_level, target_x, target_y, &rng,
+            CSB_V1_MODE_PLAY_ONE_TICK_LATER) ||
+        !csb_v1_runtime_unlink_square_thing_f0164_pc34(
+            dungeon, group_thing, link_level, link_x, link_y)) goto rollback;
+    memset(group + 6, 0, 8);
+    csb_v1_runtime_write_u16(group, THING_NONE);
+    csb_v1_runtime_f0184_release_active_group(profile, group_thing);
+    if (source_level >= 0)
+        csb_v1_runtime_delete_group_events_at_square(
+            profile, source_level, source_x, source_y);
+    profile->csbwin_random_seed = rng.seed;
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
+    return 1;
+
+rollback:
+    csb_v1_runtime_rollback_f0190_death_transaction(
+        profile, dungeon, &transaction);
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
+    return 0;
+}
+
 static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
@@ -16272,7 +16513,7 @@ static int csb_v1_runtime_pack_dead_group_creature_at_smoke(
              * F0267:801-806 sends non-levitating groups through F0276
              * after unlinking, releasing HOLD sensors on the square.
              * F0264 skips sensor processing for levitating groups. */
-            if (F0890d_ORCH_GetCreatureInfoPc34Compat(creature_type, &source_info) &&
+            if (csb_v1_runtime_creature_info(profile, creature_type, &source_info) &&
                 !(source_info.attributes & CREATURE_ATTR_MASK_LEVITATION)) {
                 csb_v1_runtime_process_group_creature_floor_sensors_at(
                     profile, dungeon, group_thing, level, map_x, map_y, 0);
@@ -17579,8 +17820,8 @@ static int csb_v1_runtime_try_launch_creature_projectile(
         abs((int)record->mapY - profile->party_y);
     if (distance < 1) return -1;
 
-    if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
-            creature_type, &source_info)) {
+    if (!csb_v1_runtime_creature_info(
+                    profile, creature_type, &source_info)) {
         return -1;
     }
     attack_range = DM1_ATTACK_RANGE(source_info.ranges);
@@ -17756,8 +17997,8 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     (active_group->aspect[creature_index] & 0x80u)) {
                     struct DM1CreatureInfo_Compat source_info;
 
-                    if (F0890d_ORCH_GetCreatureInfoPc34Compat(
-                            (int)thing_record[4], &source_info)) {
+                    if (csb_v1_runtime_creature_info(
+                    profile, (int)thing_record[4], &source_info)) {
                         int attack_delay;
                         uint32_t aspect_time;
 
@@ -17815,8 +18056,8 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         : primary_direction;
 
                     has_source_info =
-                        F0890d_ORCH_GetCreatureInfoPc34Compat(
-                            (int)thing_record[4], &source_info);
+                        csb_v1_runtime_creature_info(
+                    profile, (int)thing_record[4], &source_info);
                     if (has_source_info) {
                         /* ReDMCSB GROUP.C F0209:2359-2375 performs a
                          * one-in-four pre-attack cell shuffle before facing
@@ -18158,8 +18399,8 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             }
             {
                 struct DM1CreatureInfo_Compat target_info;
-                if (F0890d_ORCH_GetCreatureInfoPc34Compat(
-                        (int)thing_record[4], &target_info) &&
+                if (csb_v1_runtime_creature_info(
+                    profile, (int)thing_record[4], &target_info) &&
                     (target_info.attributes & DM1_ATTR_ATTACK_ANY_CHAMPION)) {
                     champion_index =
                         csb_v1_runtime_f0207_target_any_champion_pc34(profile);
@@ -18720,6 +18961,8 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
     /* ReDMCSB MOVESENS.C F0264:136-146 and F0267:801-806,
      * 879-884 use F0164/F0163 directly for levitating C04 groups.
      * Neither departure nor arrival calls F0276 for these creatures. */
+    if (profile && profile->f0267_returning_time == profile->game_time &&
+        profile->f0267_returning_group == (group_thing & 0x03ffu) + 1u) return;
     record = csb_v1_dungeon_get_thing_record(
         dungeon, group_thing, &type, NULL, &size);
     if (!record || type != THING_TYPE_GROUP || size < 16) return;
@@ -23011,7 +23254,8 @@ int csb_v1_runtime_f0144_creature_attributes_receipt_pc34(
     out_receipt->base_defense = creature_info->baseDefense;
     out_receipt->dexterity = creature_info->dexterity;
     out_receipt->attributes = creature_info->attributes;
-    out_receipt->properties = creature_info->properties;
+    out_receipt->properties = csb_v1_runtime_creature_properties(
+        NULL, (int)record[4]);
     out_receipt->creature_info_fnv1a = csb_v1_runtime_fnv1a32(
         (const uint8_t *)creature_info, sizeof(*creature_info));
     out_receipt->source_evidence =
@@ -23735,10 +23979,12 @@ static int csb_v1_runtime_dsa_mutate_monster_group(
                 struct RngState_Compat rng;
                 int flee = 0, delay = 0;
                 if (!creature) return 0;
-                if (DM1_FEAR_RESISTANCE(creature->properties) != DM1_IMMUNE_TO_FEAR) {
+                if (DM1_FEAR_RESISTANCE(csb_v1_runtime_creature_properties(
+                        profile, record[4])) != DM1_IMMUNE_TO_FEAR) {
                     if (!profile->csbwin_random_seed_valid) return 0;
                     memset(&ctx, 0, sizeof(ctx));
-                    ctx.creatureInfo.properties = creature->properties;
+                    ctx.creatureInfo.properties =
+                        csb_v1_runtime_creature_properties(profile, record[4]);
                     rng.seed = profile->csbwin_random_seed;
                     /* ReDMCSB F0190 uses the remaining creature count.
                      * CSBWin rolls before compacting the group. */
@@ -26874,7 +27120,8 @@ int csb_v1_runtime_action_frighten_f0401_pc34(
     range = dm1_v1_action_fright_random_range_f0401_pc34(
         action_index, in.influenceSkillLevel);
     if (range <= 0) return 0;
-    in.fearResistance = DM1_FEAR_RESISTANCE(creature->properties);
+    in.fearResistance = DM1_FEAR_RESISTANCE(
+        csb_v1_runtime_creature_properties(profile, group[4]));
     in.randomDraw = csb_v1_runtime_main_random_mod(profile, range);
     in.movementTicks = csb_v1_runtime_creature_movement_ticks(profile, group[4]);
     if (!dm1_v1_action_fright_plan_f0401_pc34(&in, &plan) || !plan.valid)
@@ -29175,7 +29422,7 @@ static int csb_v1_runtime_remove_party_destination_group(
     memset(record + 6, 0, 8);
     if (!csb_v1_runtime_unlink_square_thing_f0164_pc34(
             dungeon, group.group_thing, level, x, y)) goto fail;
-    if (F0890d_ORCH_GetCreatureInfoPc34Compat(record[4], &info) &&
+    if (csb_v1_runtime_creature_info(profile, record[4], &info) &&
         !(info.attributes & CREATURE_ATTR_MASK_LEVITATION)) {
         csb_v1_runtime_process_group_creature_floor_sensors_with_party_square_at(
             profile, dungeon, group.group_thing, level, x, y, 0,
@@ -30215,8 +30462,8 @@ static int csb_v1_runtime_apply_f0213_initial_burst(
     }
     staged_rng = *rng;
     if (!digest.destHasChampion && digest.destHasCreatureGroup) {
-        if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
-                digest.destCreatureType, &creature_info)) {
+        if (!csb_v1_runtime_creature_info(
+                    profile, digest.destCreatureType, &creature_info)) {
             csb_v1_runtime_rollback_f0190_death_transaction(
                 profile, profile->dungeon_handle, &transaction);
             csb_v1_runtime_end_f0190_death_transaction(&transaction);
@@ -30365,7 +30612,9 @@ static int csb_v1_runtime_projectile_nonweapon_source(
     const uint8_t *record;
     int type, size, potion_type;
     struct DungeonThings_Compat things;
-    if (!p || !d || p->ownerKind != PROJECTILE_OWNER_CHAMPION ||
+    /* F0216 asks what the object is, not who or what sent it off. */
+    if (!p || !d || (p->ownerKind != PROJECTILE_OWNER_CHAMPION &&
+                     p->ownerKind != PROJECTILE_OWNER_LAUNCHER) ||
         p->projectileCategory != PROJECTILE_CATEGORY_KINETIC ||
         p->projectileSubtype != PROJECTILE_SUBTYPE_KINETIC_ARROW ||
         (p->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT)) return 0;
@@ -30763,8 +31012,8 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
             digest.destCreatureCellMask = 0;
         }
     }
-    if (uses_shared_rng && projectile->ownerKind == PROJECTILE_OWNER_CHAMPION &&
-        !projectile->firstMoveGraceFlag &&
+    /* F0219 checks the creatures on the current square for every projectile. */
+    if (uses_shared_rng && !projectile->firstMoveGraceFlag &&
         !(profile->current_level == projectile->mapIndex &&
           profile->party_x == projectile->mapX &&
           profile->party_y == projectile->mapY &&
@@ -30890,6 +31139,16 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         door_event.c_effect = DM1_EFFECT_TOGGLE;
         (void)csb_v1_runtime_add_timeline_event(profile, &door_event);
     }
+    /* F0217 hurts the champion with F0321 and F0322 before F0213 makes the
+     * explosion, so the direct hit draws its random numbers first. */
+    if (tick_result.emittedCombatAction &&
+        tick_result.outAction.kind == COMBAT_ACTION_APPLY_DAMAGE_CHAMPION) {
+        (void)csb_v1_runtime_apply_projectile_champion_action(
+            profile,
+            &tick_result.outAction,
+            &rng,
+            uses_shared_rng ? impact_context.poison_attack : 0);
+    }
     if (tick_result.emittedExplosion) {
         struct ExplosionCreateInput_Compat explosion_input;
         struct TimelineEvent_Compat first_advance;
@@ -30963,14 +31222,6 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
                 thing = csb_v1_runtime_read_u16(record);
             }
         }
-    } else if (tick_result.emittedCombatAction &&
-               tick_result.outAction.kind ==
-                   COMBAT_ACTION_APPLY_DAMAGE_CHAMPION) {
-        (void)csb_v1_runtime_apply_projectile_champion_action(
-            profile,
-            &tick_result.outAction,
-            &rng,
-            uses_shared_rng ? impact_context.poison_attack : 0);
     }
     if (uses_shared_rng) {
         profile->csbwin_random_seed = rng.seed;
@@ -31449,6 +31700,7 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
             csb_v1_runtime_set_g0380(profile, record, group_record[4]);
             int primary, secondary;
             int visible_distance;
+            int starts_approach = 0;
             int aspect_ticks_override = -1;
             uint32_t behavior_delay = (uint32_t)(record->effect & 0xff);
             const struct CreatureBehaviorProfile_Compat *creature =
@@ -31457,8 +31709,8 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
 
             /* GROUP.C F0209:2000 computes F0228 before handling C32.
              * C32 carries C.Ticks directly. It does not roll movement jitter. */
-            if (!creature || !F0890d_ORCH_GetCreatureInfoPc34Compat(
-                    (int)group_record[4], &creature_info) ||
+            if (!creature || !csb_v1_runtime_creature_info(
+                    profile, (int)group_record[4], &creature_info) ||
                 !csb_v1_runtime_c7_f0228_directions(
                     profile, record->mapX, record->mapY,
                     profile->party_x, profile->party_y, &primary, &secondary))
@@ -31492,9 +31744,12 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
                     /* T0209054 increments the C37 time before T0209136
                      * adds the incoming C.Ticks. */
                     ++behavior_delay;
+                    /* It goes on to T0209134, where F0179 sets the next
+                     * aspect time however far away the party is. */
+                    starts_approach = 1;
                 }
             }
-            if (behavior != 6 &&
+            if (!starts_approach && behavior != 6 &&
                 (abs(profile->party_x - record->mapX) > 3 ||
                  abs(profile->party_y - record->mapY) > 3)) {
                 aspect_ticks_override = (int)((creature_info.animationTicks >> 4) & 15u);
@@ -32364,6 +32619,38 @@ static void csb_v1_runtime_move_open_square_objects(
             &destination_x, &destination_y);
         csb_v1_runtime_refresh_c15_links(profile, snapshots, snapshot_count);
     }
+    /* Things in flight live in the projectile list without a record on the
+     * square. F0249 moves them and their C48/C49 event as well. */
+    for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+        struct ProjectileInstance_Compat *shot = &profile->projectiles.entries[i];
+        int linked = 0, to_level, to_x, to_y, to_direction, to_cell;
+        if (!csb_v1_runtime_projectile_instance_active(shot) ||
+            shot->mapIndex != level || shot->mapX != x || shot->mapY != y)
+            continue;
+        for (int j = 0; j < count; ++j)
+            if (THING_GET_TYPE(objects[j]) == THING_TYPE_PROJECTILE &&
+                (objects[j] & 0x03ffu) == (unsigned)i) linked = 1;
+        if (linked || !csb_v1_runtime_projectile_resolve_teleporter_chain(
+                profile, shot, level, x, y, shot->cell, &to_level, &to_x,
+                &to_y, &to_direction, &to_cell)) continue;
+        for (int j = 0; j < profile->timeline_queue.eventCount; ++j) {
+            struct DM1_Event_V1 *event = &profile->timeline_queue.events[
+                profile->timeline_queue.timeline[j]];
+            if ((event->type != DM1_EVENT_MOVE_PROJECTILE &&
+                 event->type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) ||
+                event->priority != i) continue;
+            event->map_time = DM1_MAP_TIME_MAKE(
+                to_level, DM1_MAP_TIME_TIME(event->map_time));
+            event->b_mapX = (uint8_t)to_x;
+            event->b_mapY = (uint8_t)to_y;
+            event->c_cell = (uint8_t)to_cell;
+        }
+        shot->mapIndex = to_level;
+        shot->mapX = to_x;
+        shot->mapY = to_y;
+        shot->direction = to_direction;
+        shot->cell = to_cell;
+    }
 }
 
 static void csb_v1_runtime_apply_square_state_timeline_record(
@@ -32434,6 +32721,11 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
                     (void)csb_v1_runtime_apply_group_consequences_at_square(
                         profile, &group_receipt.group_thing, &group_map_index,
                         &group_map_x, &group_map_y, &group_alive, record->mapIndex, record->mapX, record->mapY);
+                if (impact >= 0 && impact != 1 && group_alive)
+                    (void)csb_v1_runtime_f0267_finish_group(
+                        profile, group_receipt.group_thing, record->mapIndex,
+                        record->mapX, record->mapY, group_map_index,
+                        group_map_x, group_map_y);
             }
             csb_v1_runtime_move_open_square_objects(
                 profile, record->mapIndex, record->mapX, record->mapY);
@@ -32650,8 +32942,8 @@ static void csb_v1_runtime_materialize_corridor_generator_group(
             record->mapIndex, record->mapX, record->mapY, 0, 0);
         active = csb_v1_runtime_active_group_state_for_thing(
             profile, group_thing);
-        if (active && F0890d_ORCH_GetCreatureInfoPc34Compat(
-                group_record[4], &info)) {
+        if (active && csb_v1_runtime_creature_info(
+                    profile, group_record[4], &info)) {
             memset(active->aspect, 0, sizeof(active->aspect));
             (void)csb_v1_runtime_update_creature_aspect_source(
                 profile, active, group_thing, group_record,
@@ -48667,7 +48959,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
       if (g && type == THING_TYPE_GROUP && size >= 16) {
           uint16_t flags = csb_v1_runtime_read_u16(g + 14);
           int stop_attacking = teleporter_route && (flags & 15u) == 6u;
-          if (!stop_attacking && (flags & 15u) >= 4u) {
+          if ((flags & 15u) >= 4u) {
               flags &= (uint16_t)~15u; /* GROUP.C F0180 */
               csb_v1_runtime_write_u16(g + 14, flags);
           }
@@ -48677,8 +48969,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
              * full-square Chaos cell and normalizes its direction. */
             if (active) {
                 /* F0262 returns the active group index for an attacking
-                 * group. F0267 calls F0182, which clears attack aspects
-                 * and deletes source events without starting wandering. */
+                 * group. F0267 then calls F0182, which clears the attack
+                 * aspects and deletes the source events, after F0180. */
                 if (stop_attacking)
                     for (int j = 0; j < 4; ++j) active->aspect[j] &= 0x7fu;
                 if (teleporter_route) {
@@ -48702,9 +48994,8 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
                 active->map_x = final_x; active->map_y = final_y;
             }
           }
-          if (!stop_attacking)
-              (void)csb_v1_runtime_schedule_c37_group_event(
-                  profile, profile->current_level, final_x, final_y, 23, 1);
+          (void)csb_v1_runtime_schedule_c37_group_event(
+              profile, profile->current_level, final_x, final_y, 23, 1);
           /* MOVESENS.C F0267: after F0180 starts wandering, F0181
            * deletes the old square's group events for a teleported group. */
           if (teleporter_route)

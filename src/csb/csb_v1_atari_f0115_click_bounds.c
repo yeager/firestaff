@@ -37,6 +37,23 @@ int csb_v1_atari_f0115_click_bounds_add(
     return 1;
 }
 
+int csb_v1_atari_f0115_click_bounds_add_object(
+    CSB_V1_AtariF0115ClickBounds bounds[4], int view_cell,
+    int left, int top, int width, int height)
+{
+    const int first = bounds && view_cell >= 0 && view_cell < 4 &&
+        !bounds[view_cell].valid;
+    if (!csb_v1_atari_f0115_click_bounds_add(
+            bounds, view_cell, left, top, width, height)) return 0;
+    if (first && height - 1 < 14) {
+        CSB_V1_AtariF0115ClickBounds *box = &bounds[view_cell];
+        const int half = (height - 1) >> 1;
+        box->top += half - 7;
+        if (half < 4) box->bottom -= half - 3;
+    }
+    return 1;
+}
+
 int csb_v1_atari_f0115_click_bounds_contains(
     const CSB_V1_AtariF0115ClickBounds bounds[4], int view_cell,
     int x, int y)

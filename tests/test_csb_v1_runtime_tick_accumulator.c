@@ -20152,10 +20152,14 @@ static void test_csb_f0407_closed_door_actions(void)
 static void test_csb_native_save_keeps_things_in_flight(void)
 {
     const uint16_t weapon = (uint16_t)(THING_TYPE_WEAPON << 10);
-    int amiga;
+    int edition; /* Atari ST, Amiga, FM Towns, then no free C14 */
 
     printf("\n-- CSB native save: objects and spells in flight --\n");
-    for (amiga = 0; amiga < 3; ++amiga) {
+    for (edition = 0; edition < 4; ++edition) {
+        const int full = edition == 3;
+        const int format = full ? CSB_V1_NATIVE_EFFECTS_ATARI_ST_PC34 : edition;
+        const int amiga = format == CSB_V1_NATIVE_EFFECTS_AMIGA_PC34;
+        const int towns = format == CSB_V1_NATIVE_EFFECTS_FMTOWNS_PC34;
         CSB_V1_RuntimeProfile *profile = calloc(1, sizeof(*profile));
         struct DM1_EventQueue_V1 *queue = calloc(1, sizeof(*queue));
         CSB_V1_DungeonData dungeon;
@@ -20165,7 +20169,7 @@ static void test_csb_native_save_keeps_things_in_flight(void)
         struct TimelineEvent_Compat first;
         struct DM1_Event_V1 event;
         uint8_t raw[160];
-        int i, slot, full = amiga == 2;
+        int i, slot;
 
         if (!profile || !queue) { free(profile); free(queue); return; }
         make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
@@ -20229,7 +20233,7 @@ static void test_csb_native_save_keeps_things_in_flight(void)
         *queue = profile->timeline_queue;
 
         CHECK(csb_v1_runtime_native_effects_export_pc34(
-                  profile, amiga == 1, &dungeon, queue) == 1,
+                  profile, format, &dungeon, queue) == 1,
               "things in flight are written as native records");
         CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) ==
                   (full ? (weapon | 0x8000) : -1) ||
@@ -20245,16 +20249,20 @@ static void test_csb_native_save_keeps_things_in_flight(void)
         for (i = 0; i < queue->eventCount; ++i) {
             const struct DM1_Event_V1 *e = &queue->events[queue->timeline[i]];
             if (e->type == DM1_EVENT_MOVE_PROJECTILE)
-                CHECK(((e->c_cell << 8) | e->c_effect) ==
+                CHECK((towns ? (e->c_effect << 8) | e->c_cell
+                             : (e->c_cell << 8) | e->c_effect) ==
                           (amiga ? ((1 << 11) | (1 << 6) | (1 << 4) | 9)
                                  : (1 | (1 << 5) | (1 << 10) | (9 << 12))) &&
-                      THING_GET_TYPE((e->b_mapX << 8) | e->b_mapY) == 14 &&
-                      (e->b_mapX >> 6) == 2 && e->priority == 0,
-                      amiga ? "C49 has the Amiga motion word"
+                      THING_GET_TYPE(towns ? (e->b_mapY << 8) | e->b_mapX
+                                           : (e->b_mapX << 8) | e->b_mapY) == 14 &&
+                      ((towns ? e->b_mapY : e->b_mapX) >> 6) == 2 &&
+                      e->priority == 0,
+                      towns ? "C49 has the FM Towns motion word"
+                      : amiga ? "C49 has the Amiga motion word"
                             : "C49 has the Atari ST motion word");
         }
         profile->timeline_queue = *queue;
-        csb_v1_runtime_native_effects_import_pc34(profile, amiga == 1);
+        csb_v1_runtime_native_effects_import_pc34(profile, format);
         CHECK(profile->projectiles.count == 2 && profile->explosions.count == 1 &&
               profile->timeline_queue.eventCount == 3,
               "the loaded save has both projectiles and the cloud");
@@ -22390,8 +22398,8 @@ static void test_csb_f0225_self_teleporter(void)
                   p.active_group_state[0].cells == cells &&
                   (p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0) == audible &&
                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
-                  count_queued_c37_at(&p, 0, 2, 1) == (mode == 11 ? 0 : 1) &&
-                  (mode != 11 || (test_get_le16(raw, 84) & 15u) == 6u),
+                  count_queued_c37_at(&p, 0, 2, 1) == 1 &&
+                  (mode != 11 || (test_get_le16(raw, 84) & 15u) == 0u),
                   "self C01 moves Chaos and replaces old wandering events");
         } else {
             CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
@@ -22486,8 +22494,8 @@ static void test_csb_f0225_one_hop_teleporter(void)
                   p.active_group_state[0].directions == direction &&
                   (csb_v1_dungeon_get_raw_square(d, 0, 2, 2) & ~0x10) == (target_square & ~0x10) &&
                   count_queued_c37_at(&p, 0, 1, 1) == 0 &&
-                  count_queued_c37_at(&p, 0, 2, 2) == (attacking ? 0 : 1) &&
-                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                  count_queued_c37_at(&p, 0, 2, 2) == 1 &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 0u &&
                    p.active_group_state[0].aspect[0] == 1 && p.active_group_state[0].aspect[1] == 2 &&
                    p.active_group_state[0].aspect[2] == 3 && p.active_group_state[0].aspect[3] == 4 &&
                    count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0 &&
@@ -22619,8 +22627,8 @@ static void test_csb_f0225_two_teleporters(void)
                    csb_v1_dungeon_get_first_thing(d, 0, 1, 2) == 0x1000) &&
                   p.active_group_state[0].directions == direction &&
                   p.active_group_state[0].cells == cells &&
-                  count_queued_c37_at(&p, 0, mode == 264 ? 2 : 1, 2) == (attacking ? 0 : 1) &&
-                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                  count_queued_c37_at(&p, 0, mode == 264 ? 2 : 1, 2) == 1 &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 0u &&
                    p.active_group_state[0].aspect[0] == 5 &&
                    count_queued_c37_at(&p, 0, 1, 1) == 0 &&
                    count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0)) &&
@@ -22630,10 +22638,10 @@ static void test_csb_f0225_two_teleporters(void)
         } else if (mode == 266) {
             CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1 &&
                   test_get_le16(raw, 112) == 0x1000 &&
-                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 6u &&
+                  (!attacking || ((test_get_le16(raw, 84) & 15u) == 0u &&
                    p.active_group_state[0].aspect[0] == 5 &&
                    count_queued_c37_at(&p, 0, 1, 1) == 0 &&
-                   count_queued_c37_at(&p, 0, 2, 2) == 0 &&
+                   count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1 &&
                    count_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0)) &&
                   p.audio_runtime.totalRequests == 4 &&
                   p.audio_runtime.fmtownsPendingVolume[CSB_V1_SOUND_BUZZ] > 0,
@@ -24479,8 +24487,12 @@ static void test_f0252_lord_chaos_adjacent_retry(void)
                       "C60 retains the original target");
             }
         }
-        CHECK(profile.csbwin_random_seed == (scenario == 2 ? 13u : second_seed),
+        /* A committed arrival also draws for F0183's first aspect. */
+        CHECK(scenario == 0 ||
+              profile.csbwin_random_seed == (scenario == 2 ? 13u : second_seed),
               "Only Lord Chaos consumes the two source random draws");
+        CHECK(count_queued_c37_at(&profile, 1, 2, 0) == (scenario == 0),
+              "F0267 starts a group placed by C60 with F0180");
     }
 }
 
@@ -25008,18 +25020,16 @@ static void test_f0261_dispatch_limit(void)
     memset(&event, 0, sizeof(event));
     event.type = DM1_EVENT_WALL;
     event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
-    for (i = 0; i < DM1_DISPATCH_MAX_PER_TICK + 1; ++i)
+    for (i = 0; i < 3 * DM1_DISPATCH_MAX_PER_TICK; ++i)
         if (csb_v1_runtime_add_timeline_event(&profile, &event) >= 0) ++added;
-    CHECK(added == DM1_DISPATCH_MAX_PER_TICK + 1,
-          "F0261 limit fixture queues one event beyond capacity");
+    CHECK(added == 3 * DM1_DISPATCH_MAX_PER_TICK,
+          "F0261 fixture queues more events than one receipt holds");
+    /* TIMELINE.C F0261 loops until no event is due. An event that waited for
+     * the next tick would miss its explosion or projectile. */
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
           profile.last_timeline_dispatch.count == DM1_DISPATCH_MAX_PER_TICK &&
-          profile.timeline_queue.eventCount == 1,
-          "F0261 bounds dispatch and retains the remaining due event");
-    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
-          profile.last_timeline_dispatch.count == 1 &&
           profile.timeline_queue.eventCount == 0,
-          "F0261 drains the retained event on the following tick");
+          "F0261 runs every due event in the same tick");
 }
 
 /* The ST_F20 aliases bind the same Atari GRAPHICS.DAT as ST20/ST21.
@@ -29497,7 +29507,9 @@ static int test_original_open_pit_group_impact(const char *path)
               p.explosions.entries[0].sourceC25Priority!=
                  (mode<6 ? EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34 : 0))) ||
              count_queued_event_type(&p,DM1_EVENT_EXPLOSION)!=(mode==8 ? 0 : 1))) ||
-            count_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE)!=(mode==1 || mode==7 ? 0 : mode==2 ? 2 : 1)) {
+            /* The group left the party's map: F0267 calls F0181 for the
+             * source square, which also removes the C30 of the impact. */
+            count_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE)!=0) {
             fprintf(stderr,"opening group mode %d projectiles %d reactions %d\n",mode,
                 p.projectiles.count,count_queued_event_type(&p,DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE));
             goto profile_done;

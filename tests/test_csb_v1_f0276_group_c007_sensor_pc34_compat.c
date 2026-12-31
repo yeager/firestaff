@@ -79,7 +79,12 @@ int main(void)
               get_le16(raw, 72) == group_thing,
           "C04 is relinked after the loaded C007 sensor prefix");
     /* F0261 drains the undelayed F0268 event in the same tick. */
-    CHECK(profile.timeline_queue.eventCount == 0 && (raw[6] & 0x04u) != 0u,
+    CHECK((raw[6] & 0x04u) != 0u,
           "C007 group addition opens the F0272/F0268 target in the same tick");
+    /* F0267 without a source square ends with F0180. */
+    CHECK(profile.timeline_queue.eventCount == 1 &&
+              profile.timeline_queue.events[profile.timeline_queue.timeline[0]].type ==
+                  DM1_EVENT_UPDATE_BEHAVIOR_GROUP,
+          "the placed group starts wandering");
     return failed ? 1 : 0;
 }

@@ -1439,6 +1439,7 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
     unsigned char *file_bytes = NULL;
     unsigned char header[CSB_V1_FMTOWNS_SAVE_HEADER_BYTES];
     unsigned char *parts[5] = { NULL, NULL, NULL, NULL, NULL };
+    struct DM1_EventQueue_V1 *queue = NULL;
     uint32_t part_sizes[5];
     uint32_t offsets[5];
     uint16_t keys[5];
@@ -1533,7 +1534,10 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
      * replacement. When the admitted slot and live source layout coincide,
      * rebuild the native tail/checksum; otherwise retain the already
      * authenticated tail byte-for-byte and patch only the owned parts. */
-    if (!runtime->dungeon_handle) goto done;
+    if (!runtime->dungeon_handle ||
+        !(queue = (struct DM1_EventQueue_V1 *)malloc(sizeof(*queue))))
+        goto done;
+    *queue = runtime->timeline_queue;
     if ((uint32_t)runtime->dungeon_handle->raw_size ==
             receipt.dungeon_tail_size) {
         /* GROUP.C F0183/F0184: the native C04 Cells byte is an
@@ -1568,7 +1572,11 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
             dst[15] = (unsigned char)((dst[15] & ~3u) | (group->directions & 3u));
             ++active;
         }
+        /* Objects and spells in flight are C14/C15 records in the file. */
         if (active != runtime->active_group_state_count ||
+            !csb_v1_runtime_native_effects_export_pc34(
+                runtime, CSB_V1_NATIVE_EFFECTS_FMTOWNS_PC34, &native, queue) ||
+            !csb_v1_fmtowns_rebuild_timeline_chain(queue) ||
             !csb_v1_fmtowns_game_write_dungeon_tail(
                 file_bytes, file_size, &receipt, &native)) {
             free(raw);
@@ -1660,10 +1668,10 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
                        ? runtime->magic_caster_index : -1));
     csb_v1_fmtowns_game_write_le16(
         parts[0] + CSB_V1_FMTOWNS_GLOBAL_EVENT_COUNT_OFFSET,
-        (uint16_t)runtime->timeline_queue.eventCount);
+        (uint16_t)queue->eventCount);
     csb_v1_fmtowns_game_write_le16(
         parts[0] + CSB_V1_FMTOWNS_GLOBAL_FIRST_UNUSED_EVENT_INDEX_OFFSET,
-        (uint16_t)runtime->timeline_queue.firstUnusedIndex);
+        (uint16_t)queue->firstUnusedIndex);
     csb_v1_fmtowns_game_write_le16(
         parts[0] + CSB_V1_FMTOWNS_GLOBAL_CURRENT_ACTIVE_GROUP_COUNT_OFFSET,
         runtime->active_group_state_count);
@@ -1710,20 +1718,20 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
         dst[11u] = (unsigned char)state->home_map_y;
         memcpy(dst + 12u, state->aspect, sizeof(state->aspect));
     }
-    for (index = 0u; index < (uint32_t)runtime->timeline_queue.maxEvents &&
+    for (index = 0u; index < (uint32_t)queue->maxEvents &&
          index < receipt.event_maximum_count; ++index) {
         const struct DM1_Event_V1 *event =
-            &runtime->timeline_queue.events[index];
+            &queue->events[index];
         unsigned char *dst = parts[3] + index * CSB_V1_FMTOWNS_EVENT_BYTES;
         csb_v1_fmtowns_game_write_le32(dst, event->map_time);
         dst[4u] = event->type; dst[5u] = event->priority;
         dst[6u] = event->b_mapX; dst[7u] = event->b_mapY;
         dst[8u] = event->c_cell; dst[9u] = event->c_effect;
         if (event->type == DM1_EVENT_NONE)
-            csb_v1_fmtowns_game_write_le16(dst, runtime->timeline_queue.pc34FreeNext[index]);
+            csb_v1_fmtowns_game_write_le16(dst, queue->pc34FreeNext[index]);
         csb_v1_fmtowns_game_write_le16(
             parts[4] + index * CSB_V1_FMTOWNS_TIMELINE_ENTRY_BYTES,
-            runtime->timeline_queue.timeline[index]);
+            queue->timeline[index]);
     }
     for (index = 0u; index < 5u; ++index) {
         if (!redmcsb_f7058_write_save_part_with_checksum_pc34(
@@ -1785,6 +1793,7 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
 done:
     if (file) fclose(file);
     free(file_bytes);
+    free(queue);
     for (index = 0u; index < 5u; ++index) free(parts[index]);
     return ok;
 }
@@ -2337,6 +2346,8 @@ static int csb_v1_fmtowns_game_apply_startup_state_internal(
         ++runtime->active_group_state_count;
     }
     csb_v1_fmtowns_game_add_leader_hand_weight(runtime);
+    csb_v1_runtime_native_effects_import_pc34(
+        runtime, CSB_V1_NATIVE_EFFECTS_FMTOWNS_PC34);
     if (publish_dungeon) {
         csb_v1_dungeon_set_current(new_dungeon);
         csb_v1_dungeon_set_current_level(runtime->current_level);

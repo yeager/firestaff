@@ -187,6 +187,44 @@ Faults corrected on the way:
 - Movement keys are ignored while the inventory or a candidate's panel is
   open.
 
+## CSB: FM Towns to the ending, and the whole route from New Game
+
+A script now walks every section of the main dungeon on FM Towns English to
+the victory page, saving and loading between sections. It had help: health,
+stamina, mana, food and water are refilled, wounds cleared and strong spells
+used. Nobody has played it by hand. Two faults stopped it:
+
+- An FM Towns save dropped everything in flight. A key travelling through
+  teleporters was gone after loading. The save now writes the projectiles and
+  explosions with their events, and loading reads them back.
+- A game tick ran at most 64 events. TIMELINE.C F0261 has no limit. On a busy
+  level the rest ran a tick late, and an explosion that no longer matched its
+  event did nothing. In the last room the Black Flame then lived and stopped
+  the Corbum pieces. This affected every edition.
+
+The prison (`MINI.DAT`) has been walked too, on Atari ST and FM Towns: from New
+Game to four mirrors, with real steps and clicks.
+
+Rules corrected after comparing with the original Atari ST 2.1 program:
+
+- Only the square straight ahead takes clicks in the near row, and a low floor
+  object has a larger click box (DUNVIEW.C F0115).
+- An opening teleporter also moves projectiles, with their event.
+- A projectile on its own square hits the creature there, whoever launched it.
+- A launcher's weapon keeps its own damage. A direct hit on a champion counts
+  before the explosion (PROJEXPL.C F0217).
+- Atari ST has its own creature table: the Black Flame sees four squares.
+  CSB's fear resistance is used everywhere instead of the DM1 value.
+- MOVESENS.C F0267 for groups: a teleported group starts wandering one tick
+  later and keeps its prior square. A group that arrives through a delayed
+  C60/C61 event no longer stands still. A type that the target level does not
+  allow is removed there and drops what it carried. A teleporter back to the
+  source square triggers no floor sensor.
+- Lord Chaos jumps two squares one time in four when he finds no free way
+  (GROUP.C F0209, T0209089), and wanders on after a teleport during an attack.
+- Atari ST champions turn back to the party's direction before the first
+  creature attack (CHAMPION.C F0331 compares G0361 as signed there).
+
 ## CSB creature rules and Atari ST colours after the emulator comparison
 
 Differences found by running the original Atari ST and Amiga games next to

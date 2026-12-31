@@ -34,6 +34,19 @@ int main(void)
     assert(csb_v1_atari_f0115_click_bounds_add(bounds, 0, 80, 90, 4, 5));
     assert(!csb_v1_atari_f0115_click_bounds_contains(bounds, 0, 31, 42));
     assert(csb_v1_atari_f0115_click_bounds_contains(bounds, 0, 83, 94));
+    /* A low first object grows upwards and a little down; a later one does
+     * not, and neither does a tall one. */
+    csb_v1_atari_f0115_click_bounds_clear(bounds);
+    assert(csb_v1_atari_f0115_click_bounds_add_object(bounds, 0, 80, 90, 4, 5));
+    assert(bounds[0].left == 80 && bounds[0].right == 83 &&
+           bounds[0].top == 85 && bounds[0].bottom == 95);
+    assert(csb_v1_atari_f0115_click_bounds_add_object(bounds, 0, 84, 90, 4, 12));
+    assert(bounds[0].right == 87 && bounds[0].top == 85 &&
+           bounds[0].bottom == 101);
+    assert(csb_v1_atari_f0115_click_bounds_add_object(bounds, 1, 0, 90, 4, 12));
+    assert(bounds[1].top == 88 && bounds[1].bottom == 101);
+    assert(csb_v1_atari_f0115_click_bounds_add_object(bounds, 2, 0, 90, 4, 15));
+    assert(bounds[2].top == 90 && bounds[2].bottom == 104);
     csb_v1_atari_f0115_click_bounds_clear(bounds);
     assert(!csb_v1_atari_f0115_click_bounds_contains(bounds, 0, 12, 18));
     /* F0375: inclusive source boundaries, both sides of the divider.

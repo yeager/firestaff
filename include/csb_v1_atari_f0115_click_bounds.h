@@ -16,6 +16,11 @@ void csb_v1_atari_f0115_click_bounds_clear(
 int csb_v1_atari_f0115_click_bounds_add(
     CSB_V1_AtariF0115ClickBounds bounds[4], int view_cell,
     int left, int top, int width, int height);
+/* The same for an object: F0115 enlarges the first box of a cell when it is
+ * lower than 15 pixels, so that small things are easier to click. */
+int csb_v1_atari_f0115_click_bounds_add_object(
+    CSB_V1_AtariF0115ClickBounds bounds[4], int view_cell,
+    int left, int top, int width, int height);
 int csb_v1_atari_f0115_click_bounds_contains(
     const CSB_V1_AtariF0115ClickBounds bounds[4], int view_cell,
     int x, int y);

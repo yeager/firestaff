@@ -12,9 +12,9 @@ priority first. The faults that stopped the route are fixed, see
 `DONE-csb.md` ("CSB from New Game to the ending").
 
 1. Nobody has played the whole game by hand. A script has walked the main
-   dungeon to the victory page on Atari ST 2.1 and Amiga 3.1, with health,
-   mana and food refilled. FM Towns and the prison have not been walked in one
-   piece. Play it through in a window, on at least one edition, and compare
+   dungeon to the victory page on Atari ST 2.1, Amiga 3.1 and FM Towns English,
+   with health, mana and food refilled, and the prison on Atari ST and FM
+   Towns. Play it through in a window, on at least one edition, and compare
    with an original or an emulator.
 2. A Dungeon Master party still starts in the prison (`MINI.DAT`). The
    original utility disk sends it there too, but the launcher does not say so,
@@ -28,12 +28,7 @@ priority first. The faults that stopped the route are fixed, see
 
 6. Between a click on an action and the next tick the action area shows icons
    instead of the old menu.
-7. In GROUP.C F0209 a wandering archenemy that finds no free direction jumps
-   two squares one time in four (T0209089). CSB only turns it.
-8. MOVESENS.C F0267 returns early when a teleporter sends a group back to the
-   square and cell it came from. Check that the CSB copy leaves the group's
-   behaviour alone.
-9. Wounds from creature hits use the shared wound mask in
+7. Wounds from creature hits use the shared wound mask in
    `memory_combat_pc34_compat.c`, which numbers head, torso and action hand
    differently from DATA.C G0024 and from CSB's champion records.
 
