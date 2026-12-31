@@ -121,12 +121,17 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
         }
         if (!is_static && rt->caii_ready && rt->caii.valid) {
             DM2_V1_CaiiAttackReceipt attack;
+            if (solid) { /* c_move.cpp:509-542: the party is hurt first */
+                int heroes[2];
+                dm2_runtime_bump_party(rt, dir, x, y, heroes);
+            }
             memset(&attack, 0, sizeof(attack));
             (void)dm2_v1_caii_attack_creature(
                 &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
                 &rt->session_rng, map, (unsigned long)rt->tick_count,
                 creature, x, y, gs->party_x, gs->party_y, 0x4005u, 5, 0,
                 &attack);
+            return DM2_STEP_STOP;
         }
         return solid ? DM2_STEP_BUMP : DM2_STEP_STOP;
     }

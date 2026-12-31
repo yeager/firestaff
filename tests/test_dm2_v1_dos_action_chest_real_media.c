@@ -80,16 +80,36 @@ static int overfull_in_memory(const char *archive, const char *save)
     uint8_t *child, *chest;
     uint8_t child_copy[32];
     uint16_t extra[8], owner, slots[8];
+    uint16_t box, kid;
     int count = 0, ok = 0;
     if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
         !launch.profile ||
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
     candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
         launch.profile->game_load_runtime_session_candidate;
-    if (!candidate || dm2_v1_record_pool_record_size(5) > (int)sizeof(child_copy) ||
-        !(child = dm2_v1_record_pool_address_mut(&candidate->record_pools, 0x1400)) ||
-        !(chest = dm2_v1_record_pool_address_mut(&candidate->record_pools, 0x2400)) ||
-        (uint16_t)(chest[2] | ((uint16_t)chest[3] << 8)) != 0x1400u ||
+    if (!candidate || dm2_v1_record_pool_record_size(5) > (int)sizeof(child_copy))
+        goto done;
+    /* The save has no spare DB5 records: add eight, before taking pointers
+     * into the pool. */
+    {
+        DM2_V1_RecordPool *pool = &candidate->record_pools.pools[5];
+        size_t bytes = (size_t)pool->record_count * pool->record_size;
+        uint8_t *grown;
+        if (!pool->bytes || pool->record_count > 1016 ||
+            !(grown = realloc(pool->bytes, bytes + 8u * pool->record_size)))
+            goto done;
+        pool->bytes = grown;
+        memset(grown + bytes, 0xff, 8u * (size_t)pool->record_size);
+        pool->record_count += 8;
+    }
+    box = (uint16_t)candidate->party.hero[0].item[12];
+    if ((box & 0x3c00u) != 0x2400u ||
+        !(chest = dm2_v1_record_pool_address_mut(&candidate->record_pools,
+                                                 (int16_t)box))) goto done;
+    kid = (uint16_t)(chest[2] | ((uint16_t)chest[3] << 8));
+    if ((kid & 0x3c00u) != 0x1400u ||
+        !(child = dm2_v1_record_pool_address_mut(&candidate->record_pools,
+                                                 (int16_t)kid)) ||
         (uint16_t)(child[0] | ((uint16_t)child[1] << 8)) != 0xfffeu)
         goto done;
     memcpy(child_copy, child, (size_t)dm2_v1_record_pool_record_size(5));
@@ -111,17 +131,17 @@ static int overfull_in_memory(const char *archive, const char *save)
         record[0] = (uint8_t)next; record[1] = (uint8_t)(next >> 8);
     }
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
-        dm2_v1_runtime_set_leader_hand_object(0x1400u) != 0 ||
+        dm2_v1_runtime_set_leader_hand_object(kid) != 0 ||
         dm2_v1_runtime_set_champion_inventory_object(0, 12, 0xffffu) != 0 ||
-        dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0 ||
+        dm2_v1_runtime_set_champion_inventory_object(3, 1, box) != 0 ||
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
         !dm2_v1_runtime_get_open_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u ||
+        owner != box || slots[0] != kid ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
         slots[1] != extra[0] ||
         !dm2_v1_runtime_open_active_hand_chest() ||
         !dm2_v1_runtime_get_open_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u) goto done;
+        owner != box || slots[0] != kid) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != extra[i - 1]) goto done;
     if (!dm2_v1_runtime_test_floor_inventory_open_chest()) goto done;
@@ -130,7 +150,7 @@ static int overfull_in_memory(const char *archive, const char *save)
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
         slots[0] != extra[7]) goto done;
     for (int i = 1; i < 8; ++i)
-        if (slots[i] != (i == 1 ? 0x1400u : extra[i - 2])) goto done;
+        if (slots[i] != (i == 1 ? kid : extra[i - 2])) goto done;
     ok = 1;
 done:
     dm2_v1_boot_startup_launch_cleanup(&launch);
@@ -143,6 +163,7 @@ int main(void)
     const char *save_archive = getenv("FIRESTAFF_DM2_DOS_SAVE_ARCHIVE");
     DM2_V1_BootStartupLaunch launch;
     uint16_t owner = 0xffffu, slots[8];
+    uint16_t box = 0, kid = 0, moneybox = 0;
     static uint8_t frame[320 * 200];
     DM2_V1_BootRuntimeRenderReceipt render;
     DM2_V1_InterfaceRect rect;
@@ -170,24 +191,36 @@ int main(void)
         !launch.profile ||
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
     save_source = launch.profile->sksave_game_load_source;
-    if (!save_source ||
+    if (!save_source) goto done;
+    /* The chest is in champion 0's slot 12 and a moneybox in champion 1's
+     * slot 22.  Loading numbers the records, so the handles are read there. */
+    {
+        const uint8_t *record;
+        box = (uint16_t)save_source->heroes[0].item[12];
+        moneybox = (uint16_t)save_source->heroes[1].item[22];
+        if ((box & 0x3c00u) != 0x2400u || (moneybox & 0x3c00u) != 0x2400u ||
+            !(record = dm2_v1_record_pool_address(&save_source->record_pools,
+                                                  (int16_t)box))) goto done;
+        kid = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+    }
+    if ((kid & 0x3c00u) != 0x1400u ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
-            0x1400u, &save_source->record_pools,
+            kid, &save_source->record_pools,
             &icon_cls1, &cls1_receipt) ||
         !dm2_v1_skproject_query_cls2_from_record(
-            0x1400u, &save_source->record_pools,
+            kid, &save_source->record_pools,
             &icon_cls2, &cls2_receipt) ||
         !dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
     /* The original save owns this chest in hero 0 slot 12. Move only the
      * in-memory session handle to that hero's action hand. */
-    if (dm2_v1_runtime_set_leader_hand_object(0x1400u) != 0 ||
-        dm2_v1_runtime_get_champion_inventory_object(0, 12) != 0x2400u ||
+    if (dm2_v1_runtime_set_leader_hand_object(kid) != 0 ||
+        dm2_v1_runtime_get_champion_inventory_object(0, 12) != box ||
         dm2_v1_runtime_set_champion_inventory_object(0, 12, 0xffffu) != 0 ||
-        dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0 ||
+        dm2_v1_runtime_set_champion_inventory_object(3, 1, box) != 0 ||
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x1400u) goto done;
+        owner != box || slots[0] != kid ||
+        dm2_v1_runtime_get_leader_hand_object() != kid) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != 0xffffu) goto done;
     loader = dm2_v1_boot_asset_loader(launch.profile);
@@ -198,7 +231,7 @@ int main(void)
             launch.profile, frame, 320, 320, 200, NULL, NULL, &render) ||
         !render.v1_succeeded ||
         !dm2_v1_runtime_get_open_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u ||
+        owner != box || slots[0] != kid ||
         !dm2_v1_asset_load_image_local_palette(
             loader, 0x14, 3, 0x10, palette, &palette_hash) ||
         !(pixels = dm2_v1_asset_load_image_field(
@@ -286,8 +319,8 @@ int main(void)
         !dm2_v1_runtime_open_active_hand_chest() ||
         !dm2_v1_runtime_open_active_hand_chest() ||
         !dm2_v1_runtime_get_open_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x1400u) goto done;
+        owner != box || slots[0] != kid ||
+        dm2_v1_runtime_get_leader_hand_object() != kid) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != 0xffffu) goto done;
     {
@@ -299,12 +332,12 @@ int main(void)
             memcpy(icon_before + y * rect.w,
                    frame + (rect.y + y) * 320 + rect.x, (size_t)rect.w);
         if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0 ||
-            dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2400u) != 0)
+            dm2_v1_runtime_set_champion_inventory_object(3, 1, box) != 0)
             goto done;
         memset(&click, 0, sizeof(click));
         stage = 5;
         if (!dm2_v1_runtime_click_item_slot(38, &click) ||
-            dm2_v1_runtime_get_leader_hand_object() != 0x1400u ||
+            dm2_v1_runtime_get_leader_hand_object() != kid ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||
             slots[0] != 0xffffu) goto done;
         if (!dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
@@ -321,7 +354,7 @@ int main(void)
         if (!dm2_v1_runtime_click_item_slot(38, &click) ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||
-            slots[0] != 0x1400u) goto done;
+            slots[0] != kid) goto done;
         if (!dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
                 320, 200, NULL, NULL, &render) || !render.v1_succeeded)
             goto done;
@@ -332,22 +365,22 @@ int main(void)
         if (dm2_v1_runtime_click_item_slot(46, &click) ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             !dm2_v1_runtime_get_open_chest(&owner, slots) ||
-            slots[0] != 0x1400u) goto done;
+            slots[0] != kid) goto done;
         stage = 7;
     }
     if (!dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u) goto done;
+        owner != box || slots[0] != kid) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != 0xffffu) goto done;
     if (!dm2_v1_runtime_close_open_chest() ||
         dm2_v1_runtime_close_open_chest() ||
         dm2_v1_runtime_get_open_chest(&owner, slots) ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u ||
+        owner != box || slots[0] != kid ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto done;
     stage = 8;
     if (!dm2_v1_runtime_open_active_hand_chest() ||
-        dm2_v1_runtime_set_champion_inventory_object(3, 0, 0x2401u) != 0 ||
+        dm2_v1_runtime_set_champion_inventory_object(3, 0, moneybox) != 0 ||
         !dm2_v1_runtime_activate_action_hand(3, 0) ||
         dm2_v1_runtime_get_open_chest(&owner, slots) ||
         !dm2_v1_boot_runtime_render_frame(launch.profile, frame, 320,
@@ -355,10 +388,10 @@ int main(void)
         dm2_v1_runtime_get_open_chest(&owner, slots) ||
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
         !dm2_v1_runtime_get_open_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u ||
+        owner != box || slots[0] != kid ||
         !dm2_v1_runtime_get_active_hand_chest(&owner, slots) ||
-        owner != 0x2400u || slots[0] != 0x1400u) goto done;
-    if (dm2_v1_runtime_set_champion_inventory_object(3, 1, 0x2401u) != 0 ||
+        owner != box || slots[0] != kid) goto done;
+    if (dm2_v1_runtime_set_champion_inventory_object(3, 1, moneybox) != 0 ||
         dm2_v1_runtime_get_active_hand_chest(&owner, slots)) goto done;
     ok = 1;
 done:

@@ -98,6 +98,22 @@ int dm2_v1_move_record_to(
     uint32_t game_tick,
     DM2_V1_MoveRecordToReceipt *receipt);
 
+/* The same for a record from nowhere, except that a static creature that
+ * holds things (a cupboard, say) on the destination tile takes it. */
+int dm2_v1_move_record_into_holder(
+    DM2_V1_RecordPoolSet *pool_set,
+    DM2_V1_DungeonData *dungeon,
+    DM2_V1_SourceTimerQueue *queue,
+    int16_t record_handle,
+    int16_t from_x,
+    int16_t from_y,
+    int16_t dest_x,
+    int16_t dest_y,
+    int16_t dest_direction,
+    int current_map,
+    uint32_t game_tick,
+    DM2_V1_MoveRecordToReceipt *receipt);
+
 #ifdef __cplusplus
 }
 #endif

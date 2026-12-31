@@ -983,7 +983,9 @@ static int item_teleport_process_item(ItemTeleportCtx *ctx,
             }
         }
         memset(&move_receipt, 0, sizeof(move_receipt));
-        int moved = dm2_v1_move_record_to(
+        int moved = (dm2_actu_once_only(ctx->actu_record)
+                         ? dm2_v1_move_record_into_holder
+                         : dm2_v1_move_record_to)(
             ctx->pool_set, ctx->dungeon, ctx->queue, handle,
             -1, -1, (int16_t)ctx->dst_x, (int16_t)ctx->dst_y,
             (int16_t)destination_direction, ctx->map, ctx->game_tick,
@@ -1107,7 +1109,7 @@ static int dm2_v1_activate_item_teleport_impl(
 {
     DM2_V1_ItemTeleportReceipt local;
     ItemTeleportCtx ctx;
-    DM2_V1_TileRecordWalkReceipt walk_receipt;
+    int16_t cursor;
 
     memset(&local, 0, sizeof(local));
     if (receipt == NULL) {
@@ -1197,9 +1199,17 @@ static int dm2_v1_activate_item_teleport_impl(
     ctx.revive_ctx = revive_ctx;
     ctx.receipt = receipt;
 
-    memset(&walk_receipt, 0, sizeof(walk_receipt));
-    dm2_v1_tile_record_walk(pool_set, dungeon, map, ctx.src_x, ctx.src_y,
-                            item_teleport_visitor, &ctx, &walk_receipt);
+    /* The next record is read before an item moves: afterwards its link
+     * belongs to the chain it went to (v4 skevent.cpp:1112). */
+    cursor = dm2_v1_tile_record_link(dungeon, map, ctx.src_x, ctx.src_y);
+    for (long steps = 0; steps < 0x10000 &&
+                         !DM2_V1_RECORD_HANDLE_IS_NONE(cursor); ++steps) {
+        const uint8_t *record = dm2_v1_record_pool_address(pool_set, cursor);
+        int16_t next;
+        if (!record || !dm2_v1_record_pool_next_link(pool_set, cursor, &next) ||
+            item_teleport_visitor(&ctx, cursor, record)) break;
+        cursor = next;
+    }
 
     if (receipt->fail_closed) return 0;
     receipt->valid = 1;
@@ -1273,8 +1283,7 @@ static int dm2_v1_actuate_mecha_text(DM2_V1_RecordPoolSet *pool_set,
     text_index = (uint16_t)(w2 >> 3);
     if (is_floor) {
         if (mode != 0u &&
-            !(mode == 1u && ((text_index >> 8) & 0x1fu) == 5u) &&
-            !(mode == 2u && ((w2 >> 12) & 0x0fu) == 2u))
+            !(mode == 1u && ((text_index >> 8) & 0x1fu) == 5u))
             return 0;
     } else {
         uint8_t ext_usage = (uint8_t)((text_index >> 8) & 0x1fu);
@@ -1387,9 +1396,10 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
     high = (int)((dm2_actu_w6(actuator) >> 12) & 0xffu);
     dir = timer_dir & 3;
     launch_dir = (dir + 2) & 3;
+    /* SKULLWIN/c_tim_proc.cpp:1610-1772: 0x0a sends two of 8's missiles, 9 two
+     * of 7's items. */
     single = (type == DM2_ACTU_SOME_SHOOTER ||
               type == DM2_ACTU_MISSILE_SHOOTER ||
-              type == DM2_ACTU_MISSILE_SHOOTER_2 ||
               type == DM2_ACTU_ITEM_SHOOTER);
     if (!(single || type == DM2_ACTU_WEAPON_SHOOTER ||
           type == DM2_ACTU_MISSILE_SHOOTER_2 ||
@@ -1444,7 +1454,6 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
             receipt->source_items_cut++;
         }
     } else if (type == DM2_ACTU_MISSILE_SHOOTER ||
-               type == DM2_ACTU_WEAPON_SHOOTER ||
                type == DM2_ACTU_MISSILE_SHOOTER_2) {
         objects[0] = (int16_t)(0xff80u + (uint16_t)data);
         if (!single) {
@@ -1617,7 +1626,10 @@ static int dm2_v1_wall_item_generator(WallMechaCtx *ctx,
         ? (int)dm2_v1_drops_rand16(ctx->rng, 4u)
         : (int)dm2_actu_direction(record);
     memset(&move, 0, sizeof(move));
-    return dm2_v1_move_record_to(
+    /* The once-only bit puts it in a container that stands there
+     * (SKULLWIN/c_tim_proc.cpp:2675). */
+    return (dm2_actu_once_only(record) ? dm2_v1_move_record_into_holder
+                                       : dm2_v1_move_record_to)(
                pool_set, ctx->dungeon, ctx->queue, item, -1, -1,
                (int16_t)dm2_actu_xcoord(record),
                (int16_t)dm2_actu_ycoord(record), (int16_t)direction,
@@ -1960,7 +1972,7 @@ static int wall_mecha_visitor(void *context,
                     di = anim_len - di;
                     DM2_V1_SourceTimer t = make_timer(ctx->map,
                         ctx->game_tick + (uint32_t)di,
-                        0x59, 0, handle, 0);
+                        0x59, 0, 0, handle);
                     dm2_v1_source_timer_enqueue_allocated(ctx->queue, &t, NULL, NULL);
                 }
             }
@@ -2380,7 +2392,7 @@ static int floor_mecha_visitor(void *context,
                     di = anim_len - di;
                     DM2_V1_SourceTimer t = make_timer(ctx->map,
                         ctx->game_tick + (uint32_t)di,
-                        0x59, 0, handle, 0);
+                        0x59, 0, 0, handle);
                     dm2_v1_source_timer_enqueue_allocated(ctx->queue, &t, NULL, NULL);
                 }
             }
@@ -2414,9 +2426,9 @@ static int floor_mecha_visitor(void *context,
     /* ── CROSS_SCENE (0x27) skevent.cpp:2112-2115 ────────────── */
     case DM2_ACTU_CROSS_SCENE:
         if (record_mut) {
-            dm2_actu_set_once_only(record_mut,
+            dm2_actu_set_active_status(record_mut,
                 dm2_toggle_actuator_message(ctx->action_type,
-                    dm2_actu_once_only(record)));
+                    dm2_actu_active_status(record)));
         }
         r->cross_scene_invoked++;
         break;

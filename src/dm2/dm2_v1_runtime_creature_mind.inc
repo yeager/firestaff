@@ -889,7 +889,7 @@ decide:
     }
     if (distance > 1) ways &= 5u;
     if ((ways & 0x42u) != 0u &&
-        ((ways & 0xbdu) == 0u || mind_randdir(m) == 0)) {
+        ((ways & 0xbdu) == 0u || mind_randdir(m) != 0)) {
         m->slot[0x1a] = 0x0bu;
     } else if ((ways & 1u) != 0u &&
                ((ways & 0xbcu) == 0u || mind_randdir(m) == 0)) {

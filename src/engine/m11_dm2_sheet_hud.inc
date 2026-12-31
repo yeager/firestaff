@@ -28,7 +28,8 @@ static int m11_dm2_ui_colors(const DM2_V1_BootProfile *profile,
         &actions, colors, 16u, 0u, -1, -1);
 }
 
-/* DRAW_STRONG_TEXT: a black shadow below and to the right of the letters. */
+/* DRAW_STRONG_TEXT (SKULLWIN/c_gfx_str.cpp:141-161): the letters in black one
+ * row down and one row down to the right, then in their own colour. */
 static void m11_dm2_ui_string(uint8_t *fb, int width, int height,
                               const uint8_t *font, const uint8_t *colors,
                               int x, int y, const char *text, int color)
@@ -48,7 +49,7 @@ static void m11_dm2_ui_string(uint8_t *fb, int width, int height,
                 const uint8_t bits = font[row * 128 + ch];
                 for (int col = 0; col < 5; ++col) {
                     const int px = x + i * 6 + col + (pass == 1);
-                    const int py = y + row + (pass == 0);
+                    const int py = y + row + (pass < 2);
                     if ((bits & (0x10u >> col)) && px >= 0 && px < width &&
                         py >= 0 && py < height)
                         fb[(size_t)py * (size_t)width + (size_t)px] =

@@ -1,4 +1,5 @@
 #include "dm2_v1_gdat_hud_m11_command.h"
+#include "m11_game_view.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_spell_cast_player.h"
@@ -53,6 +54,18 @@ done:
     return ok;
 }
 
+/* The save keeps the moneybox in champion 1's slot 22.  Loading numbers the
+ * records, so the handle is read from that slot.  These fixtures move the box
+ * to champion 3's second hand. */
+static uint16_t test_box_to_hand(DM2_V1_SksaveGameLoadOwner *source)
+{
+    const uint16_t box = (uint16_t)source->heroes[1].item[22];
+    if ((box & 0x3c00u) != 0x2400u) return 0;
+    source->heroes[1].item[22] = DM2_V1_RECORD_HANDLE_NULL;
+    source->heroes[3].item[1] = (int16_t)box;
+    return box;
+}
+
 static uint8_t *test_map_unused_record(DM2_V1_SksaveGameLoadOwner *source,
                                        int pool, uint16_t *handle)
 {
@@ -66,6 +79,24 @@ static uint8_t *test_map_unused_record(DM2_V1_SksaveGameLoadOwner *source,
         }
     }
     return NULL;
+}
+
+/* The loaded pools have no spare records, so a fixture adds its own, before
+ * it takes pointers into the pool. */
+static int test_map_grow_pool(DM2_V1_SksaveGameLoadOwner *source, int id,
+                              int extra)
+{
+    DM2_V1_RecordPool *pool = &source->record_pools.pools[id];
+    size_t bytes = (size_t)pool->record_count * pool->record_size;
+    size_t added = (size_t)extra * pool->record_size;
+    uint8_t *grown;
+    if (!pool->bytes || pool->record_size < 4 ||
+        pool->record_count + extra > 1024 ||
+        !(grown = realloc(pool->bytes, bytes + added))) return 0;
+    pool->bytes = grown;
+    memset(grown + bytes, 0xff, added);
+    pool->record_count += extra;
+    return 1;
 }
 
 /* Install a linked pair of teleporters and a creature in the saved map's
@@ -83,18 +114,8 @@ static int test_map_teleporter_pair(DM2_V1_SksaveGameLoadOwner *source,
         !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner, map, x, y, &root) || root == 0xfffe ||
         !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner, map, ox, y, &root) || root == 0xfffe)
         return 0;
-    /* The retail pool can contain no spare actuators. Reserve two
-     * fixture-only slots before taking pointers into the pool. */
-    for (int id = 1; id <= 3; id += 2) {
-        DM2_V1_RecordPool *pool = &source->record_pools.pools[id];
-        size_t bytes = (size_t)pool->record_count * pool->record_size;
-        uint8_t *grown;
-        if (!pool->bytes || pool->record_size < 4 || pool->record_count > 1022 ||
-            !(grown = realloc(pool->bytes, bytes + 2u * pool->record_size))) return 0;
-        pool->bytes = grown;
-        memset(grown + bytes, 0xff, 2u * pool->record_size);
-        pool->record_count += 2;
-    }
+    for (int id = 1; id <= 3; id += 2)
+        if (!test_map_grow_pool(source, id, 2)) return 0;
     for (int i = 0; i < 2; ++i) {
         t[i] = test_map_unused_record(source, 1, &tp[i]);
         a[i] = test_map_unused_record(source, 3, &act[i]);
@@ -206,7 +227,7 @@ static int test_coin_round_trip(const char *archive, const char *path,
     DM2_V1_SksaveGameLoadOwner *source;
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
     uint8_t *record, *container;
-    uint16_t box, values[10], ids[10], word;
+    uint16_t box, values[10], ids[10], word, stored, coin;
     uint8_t cls2;
     int16_t order[10], counts[10], after[10];
     int ok = 0, leader;
@@ -216,9 +237,16 @@ static int test_coin_round_trip(const char *archive, const char *path,
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
     source = launch.profile->sksave_game_load_source;
     candidate = launch.profile->game_load_runtime_session_candidate;
-    if (!source || !candidate ||
-        !(record = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2805)))
+    if (!source || !candidate || !(stored = test_box_to_hand(source)) ||
+        !(container = dm2_v1_record_pool_address_mut(&source->record_pools,
+                                                     (int16_t)stored)))
         goto done;
+    coin = (uint16_t)(container[2] | ((uint16_t)container[3] << 8));
+    if ((coin & 0x3c00u) != 0x2800u ||
+        !(record = dm2_v1_record_pool_address_mut(&source->record_pools,
+                                                  (int16_t)coin)))
+        goto done;
+    record[0] = 0xfe; record[1] = 0xff; /* a single stack in the box */
     /* Retail slot 5 maps to distinctive type 0x106 (miscellaneous index 6).
      * Set the contained DB10 record to that type and direct its ObjectID. */
     word = (uint16_t)((record[2] | ((uint16_t)record[3] << 8)) & 0xc080u);
@@ -228,11 +256,10 @@ static int test_coin_round_trip(const char *archive, const char *path,
     leader = source->state.leader_index;
     if (leader < 0 || leader >= source->state.champion_count) goto done;
     /* Exercise a directed ObjectID whose signed word is negative. */
-    source->heroes[3].item[1] = (int16_t)(0x2401u | 0x8000u);
-    container = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2401);
-    if (!container) goto done;
-    container[2] = 0x05u;
-    container[3] = 0xa8u;
+    source->heroes[3].item[1] = (int16_t)(stored | 0x8000u);
+    coin = (uint16_t)(coin | 0x8000u);
+    container[2] = (uint8_t)coin;
+    container[3] = (uint8_t)(coin >> 8);
     source->leader_hand_root = DM2_V1_RECORD_HANDLE_NULL;
     source->heroes[leader].item[0] = DM2_V1_RECORD_HANDLE_NULL;
     dm2_v1_game_load_runtime_session_candidate_free(candidate);
@@ -245,7 +272,7 @@ static int test_coin_round_trip(const char *archive, const char *path,
         goto done;
     if (!dm2_v1_runtime_click_moneybox_slot(5) ||
         dm2_v1_runtime_get_leader_hand_object() == 0xffffu ||
-        (stack_count == 1 && dm2_v1_runtime_get_leader_hand_object() != 0xa805u) ||
+        (stack_count == 1 && dm2_v1_runtime_get_leader_hand_object() != coin) ||
         !dm2_v1_runtime_get_active_moneybox_coins(order, after, values, ids) ||
         after[0] != stack_count - 1) goto done;
     {
@@ -295,6 +322,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
     uint8_t closed[320 * 200] = {0}, opened[320 * 200] = {0};
     uint8_t colors[256] = {0};
     uint8_t *record;
+    uint16_t map_link;
     int changed = 0, ok = 0, stage = 0;
     int origin_x = -1, origin_y = -1;
     int stair_map = -1, stair_x = -1, stair_y = -1;
@@ -304,11 +332,14 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
     stage = 1;
     source = launch.profile->sksave_game_load_source;
     candidate = launch.profile->game_load_runtime_session_candidate;
-    if (!source || !candidate ||
-        !(record = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2401)) ||
-        !dm2_v1_skproject_set_itemtype(0x2401, scout ? 9 : 8, &source->record_pools, &itemtype) ||
+    if (!source || !candidate || !(map_link = test_box_to_hand(source)) ||
+        !(record = dm2_v1_record_pool_address_mut(&source->record_pools,
+                                                  (int16_t)map_link)) ||
+        !dm2_v1_skproject_set_itemtype(map_link, scout ? 9 : 8, &source->record_pools, &itemtype) ||
         !itemtype.valid) goto done;
     stage = 2;
+    if (!test_map_grow_pool(source, 4, 2) || !test_map_grow_pool(source, 14, 1))
+        goto done;
     record[4] = (uint8_t)((record[4] & ~6u) | 2u);
     source->heroes[3].curMP = 10;
     if (source->heroes[3].maxMP < 10) source->heroes[3].maxMP = 10;
@@ -518,7 +549,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
             if (!located) goto done;
         }
         if ((scout == 2 && dm2_v1_runtime_click_magic_map(rect.x + 28, rect.y + 28)) ||
-            !dm2_v1_skproject_query_cls2_from_record(0x2401, &source->record_pools,
+            !dm2_v1_skproject_query_cls2_from_record(map_link, &source->record_pools,
                 &cls2, &cls_receipt) ||
             !dm2_v1_asset_load_image_local_palette(dm2_v1_boot_asset_loader(launch.profile),
                 DM2_GDAT_CATEGORY_CONTAINERS, cls2, 0x40, palette, &hash) ||
@@ -588,7 +619,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
             goto done;
         }
         if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader) ||
-            !(live = dm2_v1_record_pool_address(pools, 0x2401))) goto done;
+            !(live = dm2_v1_record_pool_address(pools, (int16_t)map_link))) goto done;
         destination = dungeon->words_big_endian ?
             (uint16_t)((live[6] << 8) | live[7]) : (uint16_t)(live[6] | (live[7] << 8));
         if ((destination >> 10) != stair_map || (destination & 31) != stair_x ||
@@ -606,7 +637,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
         uint8_t cls2;
         int icon_changed = 0;
-        if (!dm2_v1_skproject_query_cls2_from_record(0x2401, &source->record_pools,
+        if (!dm2_v1_skproject_query_cls2_from_record(map_link, &source->record_pools,
                 &cls2, &cls_receipt) || !test_map_rune_icon(launch.profile, cls2, 0x49, opened) ||
             !dm2_v1_boot_query_blit_rect_for_dimensions(launch.profile, 101, 9, 9, &icon) ||
             !dm2_v1_runtime_click_magical_map_rune(0)) goto done;
@@ -651,12 +682,17 @@ static int test_magic_map_overlay(const char *archive, const char *path, int mod
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
     source = launch.profile->sksave_game_load_source;
     candidate = launch.profile->game_load_runtime_session_candidate;
-    if (!source || !candidate) goto done;
+    if (!source || !candidate ||
+        !test_map_grow_pool(source, 4, 1) || !test_map_grow_pool(source, 5, 1) ||
+        !test_map_grow_pool(source, 14, 1) || !test_map_grow_pool(source, 15, 1))
+        goto done;
     {
         const DM2_V1_DungeonData *dungeon = launch.profile->dungeon_data;
-        uint8_t *map = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2401);
+        const uint16_t map_link = test_box_to_hand(source);
+        uint8_t *map = map_link ? dm2_v1_record_pool_address_mut(
+            &source->record_pools, (int16_t)map_link) : NULL;
         DM2_V1_SkprojectSetItemtypeReceipt itemtype;
-        if (!map || !dm2_v1_skproject_set_itemtype(0x2401, 8, &source->record_pools, &itemtype))
+        if (!map || !dm2_v1_skproject_set_itemtype(map_link, 8, &source->record_pools, &itemtype))
             goto done;
         map[4] = (uint8_t)((map[4] & ~6u) | 2u);
         source->heroes[3].curMP = source->heroes[3].maxMP = 10;
@@ -1011,26 +1047,48 @@ static int test_hud_portrait_pixels(DM2_V1_BootProfile *profile,
         const DM2_V1_GdatHudM11Command *cmd = &plan.commands[i];
         DM2_V1_InterfaceRect rect;
         int16_t sx = 0, sy = 0;
-        if (cmd->kind != DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT ||
-            cmd->gdat_category != DM2_GDAT_CATEGORY_MISCELLANEOUS) continue;
+        /* A champion type's own picture, or the generic one if it has none. */
+        if (cmd->kind != DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT)
+            continue;
         if (cmd->destination_rect_id < 173 || cmd->destination_rect_id > 176 ||
             !dm2_v1_boot_query_blit_rect_details(profile, cmd->destination_rect_id,
                 cmd->width, cmd->height, &rect, &sx, &sy) ||
             sx < 0 || sy < 0 || sx + rect.w > cmd->width ||
             sy + rect.h > cmd->height || !cmd->pixels) goto done;
+        /* The champion's name is written over the top of the picture. */
+        const int slot = cmd->destination_rect_id - 173;
+        DM2_V1_InterfaceRect name = {0};
+        int length = 0;
+        while (length < DM2_V1_HUD_CHAMPION_NAME_MAX &&
+               hud->champions[slot].name[length]) ++length;
+        if (length && !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                (uint16_t)(165 + slot), length * 6 - 1, 5, &name)) goto done;
         for (int y = 0; y < rect.h; ++y)
             for (int x = 0; x < rect.w; ++x) {
                 uint8_t pixel = cmd->pixels[(sy + y) * cmd->width + sx + x];
-                if (pixel >= 16 || frame[(rect.y + y) * 320 + rect.x + x] !=
-                    cmd->palette16[pixel]) {
-                    fprintf(stderr, "Generic portrait mismatch rect=%u xy=%d,%d\n",
-                        cmd->destination_rect_id, x, y);
+                const int fx = rect.x + x, fy = rect.y + y;
+                if (length && fx >= name.x && fx < name.x + length * 6 + 1 &&
+                    fy >= name.y && fy < name.y + 7) continue;
+                /* Type pictures are direct-colour, like the rune icons. */
+                if (frame[fy * 320 + fx] !=
+                    (pixel < 16 ? cmd->palette16[pixel] : pixel)) {
+                    fprintf(stderr, "Portrait mismatch cat=%u rect=%u xy=%d,%d\n",
+                        cmd->gdat_category, cmd->destination_rect_id, x, y);
                     goto done;
                 }
             }
         ++checked;
     }
-    ok = checked > 0;
+    {
+        /* The DOS program draws the picture only for the champion whose
+         * sheet is open (SkWinCore.cpp:14588,14661). */
+        const int shown = hud->status_hero_index;
+        const int expected = shown >= 0 && shown < hud->champion_count &&
+            shown < 4 && hud->champions[shown].occupied &&
+            (!hud->champions[shown].current_hp_source_bound ||
+             hud->champions[shown].current_hp != 0);
+        ok = checked == expected;
+    }
 done:
     dm2_v1_gdat_hud_m11_command_plan_free(&plan);
     return ok;
@@ -1157,7 +1215,7 @@ static int test_hand_skill_high_xp(const char *archive, const char *path)
     DM2_V1_BootStartupLaunch launch = {0};
     DM2_V1_SksaveGameLoadOwner *source;
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
-    const uint16_t item = 0x140fu;
+    uint16_t item = 0;
     uint8_t *record;
     int ok = 0;
     if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
@@ -1165,8 +1223,9 @@ static int test_hand_skill_high_xp(const char *archive, const char *path)
     source = launch.profile->sksave_game_load_source;
     candidate = launch.profile->game_load_runtime_session_candidate;
     if (!source || !candidate) goto done;
-    record = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)item);
-    if (!record || record[0] != 0xff || record[1] != 0xff) goto done;
+    if (!test_map_grow_pool(source, 5, 1)) goto done;
+    record = test_map_unused_record(source, 5, &item);
+    if (!record) goto done;
     /* Allocate this unused record in the isolated save fixture. */
     memset(record, 0, (size_t)dm2_v1_record_pool_record_size(5));
     record[0] = 0xfe;
@@ -1492,7 +1551,7 @@ static int test_selected_hp_text_pixels(DM2_V1_BootProfile *profile,
                             pass == 2 ? 2 : 1;
     for (int y = 0; y < 7; ++y)
         for (int x = 0; x < 43; ++x) {
-            int fx = rect.x + x, fy = rect.y + y;
+            int fx = rect.x + x, fy = 40 + rect.y + y;
             if (!mask[y][x]) continue;
             if (fx < 0 || fx >= 320 || fy < 0 || fy >= 200 ||
                 frame[fy * 320 + fx] != colors[mask[y][x] == 2 ? 13 : 0]) {
@@ -1510,10 +1569,21 @@ static int test_status_indicator_pixels(const char *archive, const char *path,
     DM2_V1_BootStartupLaunch launch = {0};
     DM2_V1_BootRuntimeRenderReceipt render = {0};
     static uint8_t framebuffer[320 * 200];
+    static uint8_t screen[320 * 200];
+    static M11_GameViewState view;
+    M11_GameLaunchSpec spec = {0};
+    int started = 0;
     static const uint16_t rect_ids[2] = {0x221u, 0x222u};
     int ok = 0;
-    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
-        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    spec.gameId = "dm2"; spec.sourceId = "dm2";
+    spec.title = "DUNGEON MASTER II"; spec.dataDir = archive;
+    spec.launcherOptionsBound = 1;
+    spec.presentationWidth = 320; spec.presentationHeight = 200;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, &spec) || !view.dm2BootProfile) goto done;
+    started = 1;
+    launch.profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+    if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
         launch.profile->game_load_runtime_session_candidate;
     if (!candidate || candidate->party.heros_in_party < 1) goto done;
@@ -1533,8 +1603,20 @@ static int test_status_indicator_pixels(const char *archive, const char *path,
     memset(framebuffer, 0, sizeof(framebuffer));
     (void)dm2_v1_boot_runtime_render_frame(
         launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
+    DM2_V1_HudPartyState hud;
     if (!render.v1_succeeded ||
-        !test_selected_hp_text_pixels(launch.profile, framebuffer)) goto done;
+        !dm2_v1_runtime_last_hud_party_state(&hud) ||
+        hud.status_hero_index != 0 ||
+        !test_hud_portrait_pixels(launch.profile, &hud, framebuffer) ||
+        !test_hud_name_pixels(launch.profile, &hud, framebuffer))
+        goto done;
+    /* The sheet, its numbers and the two warnings are drawn by the host view,
+     * on the 224x136 page over the dungeon (screen row 40). */
+    view.dm2State.startup_menu_active = 0;
+    view.dm2State.level_loaded = 1;
+    view.inventoryPanelActive = 1;
+    M11_GameView_Draw(&view, screen, 320, 200);
+    if (!test_selected_hp_text_pixels(launch.profile, screen)) goto done;
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(launch.profile);
     for (int i = 0; i < 2; ++i) {
         DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
@@ -1560,7 +1642,7 @@ static int test_status_indicator_pixels(const char *archive, const char *path,
         rect.w += 2;
         rect.h += 2;
         if (rect.w > width || rect.h > height || rect.x < 0 || rect.y < 0 ||
-            rect.x + rect.w > 320 || rect.y + rect.h > 200) {
+            rect.x + rect.w > 320 || rect.y + rect.h > 136) {
             dm2_v1_asset_free_pixels(pixels);
             goto done;
         }
@@ -1570,7 +1652,7 @@ static int test_status_indicator_pixels(const char *archive, const char *path,
                 if (pixel == 12u) continue;
                 ++checked;
                 if (pixel >= 16u ||
-                    framebuffer[(rect.y + y) * 320 + rect.x + x] != palette[pixel])
+                    screen[(40 + rect.y + y) * 320 + rect.x + x] != palette[pixel])
                     ++mismatches;
             }
         }
@@ -1579,7 +1661,8 @@ static int test_status_indicator_pixels(const char *archive, const char *path,
     }
     ok = 1;
 done:
-    dm2_v1_boot_startup_launch_cleanup(&launch);
+    /* The view owns the profile. */
+    if (started) M11_GameView_Shutdown(&view);
     return ok;
 }
 
@@ -1661,7 +1744,7 @@ int main(void)
     const char *save_archive = getenv("FIRESTAFF_DM2_DOS_SAVE_ARCHIVE");
     DM2_V1_BootStartupLaunch launch;
     char path[1024];
-    uint16_t box, values[10], ids[10];
+    uint16_t box, values[10], ids[10], moneybox = 0;
     uint8_t cls2;
     int16_t order[10], before[10], after[10];
     int passed = 0, stage = 0;
@@ -1683,6 +1766,19 @@ int main(void)
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, path) ||
         !dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
     stage = 1;
+    /* The saved hand is empty.  Take champion 1's slot 8 item on the cursor
+     * and move the moneybox from slot 22 to champion 3's second hand. */
+    {
+        const uint32_t item =
+            dm2_v1_runtime_get_champion_inventory_object(1, 8);
+        moneybox = (uint16_t)dm2_v1_runtime_get_champion_inventory_object(1, 22);
+        if (dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            (item & 0x3c00u) != 0x1400u || (moneybox & 0x3c00u) != 0x2400u ||
+            dm2_v1_runtime_set_champion_inventory_object(1, 8, 0xffffu) != 0 ||
+            dm2_v1_runtime_set_champion_inventory_object(1, 22, 0xffffu) != 0 ||
+            dm2_v1_runtime_set_champion_inventory_object(3, 1, moneybox) != 0 ||
+            dm2_v1_runtime_set_leader_hand_object(item) != 0) goto done;
+    }
     {
         DM2_V1_BootRuntimeRenderReceipt render;
         DM2_V1_HudPartyState hud;
@@ -1732,10 +1828,9 @@ int main(void)
 
     if (!test_spell_hand_overlay(launch.profile)) goto done;
 
-    /* Retail backup has a moneybox in champion 3's second hand. */
     if (!dm2_v1_runtime_activate_action_hand(3, 1)) goto done;
     stage = 2;
-    if (!dm2_v1_runtime_get_active_moneybox(&box, &cls2) || box != 0x2401u)
+    if (!dm2_v1_runtime_get_active_moneybox(&box, &cls2) || box != moneybox)
         goto done;
     /* The HUD must use the source action selector, including its spell
      * sentinel, while preserving the physical hand for command ownership. */
@@ -1754,24 +1849,43 @@ int main(void)
         !dm2_v1_runtime_enter_spell_mode(3, 0) ||
         dm2_v1_runtime_get_active_moneybox(&box, &cls2) ||
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
-        !dm2_v1_runtime_get_active_moneybox(&box, &cls2) || box != 0x2401u)
+        !dm2_v1_runtime_get_active_moneybox(&box, &cls2) || box != moneybox)
         goto done;
     stage = 3;
     if (!dm2_v1_runtime_get_active_moneybox_coins(order, before, values, ids))
         goto done;
     stage = 4;
-    /* The backup contains a non-currency item. Source COUNT_BY_COIN_TYPES
-     * ignores it. The cursor holds a non-currency object, so a deposit is
-     * rejected without changing either owner. */
+    /* Each count is the sum of the matching stacks in the box.  The cursor
+     * holds a non-currency object, so a deposit is rejected without changing
+     * either owner. */
     {
         static const int16_t expected[10] = {5, 4, 3, 2, 1, 0, -1, -1, -1, -1};
+        const DM2_V1_SksaveGameLoadOwner *source =
+            launch.profile->sksave_game_load_source;
         uint32_t held = dm2_v1_runtime_get_leader_hand_object();
+        const uint8_t *record = source ? dm2_v1_record_pool_address(
+            &source->record_pools, (int16_t)moneybox) : NULL;
+        int stored[10] = {0};
         int total = 0;
+        uint16_t link;
+        if (!record) goto done;
+        link = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+        for (int n = 0; link != 0xfffeu; ++n) {
+            uint16_t word;
+            record = n < 64 ? dm2_v1_record_pool_address(
+                &source->record_pools, (int16_t)link) : NULL;
+            if (!record || (link & 0x3c00u) != 0x2800u) goto done;
+            word = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            for (int i = 0; i < 10; ++i)
+                if (order[i] >= 0 && ids[i] == (0x100u | (word & 0x7fu)))
+                    stored[i] += ((word >> 8) & 0x3f) + 1;
+            link = (uint16_t)(record[0] | ((uint16_t)record[1] << 8));
+        }
         for (int i = 0; i < 10; ++i) {
-            if (order[i] != expected[i]) goto done;
+            if (order[i] != expected[i] || before[i] != stored[i]) goto done;
             total += before[i];
         }
-        if (total == 0 && held != 0xffffu && held != 0u) {
+        if (total > 0 && held != 0xffffu && held != 0u) {
             if (!dm2_v1_runtime_click_moneybox_slot(0) ||
                 dm2_v1_runtime_get_leader_hand_object() != held ||
                 !dm2_v1_runtime_get_active_moneybox_coins(order, after, values, ids))

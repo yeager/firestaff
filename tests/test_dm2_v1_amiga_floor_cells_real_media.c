@@ -5,6 +5,7 @@
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_startup_menu.h"
 #include "asset_status_m12.h"
+#include "dm2_test_shop_goods.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,22 @@ static int find_floor_record(const DM2_V1_DungeonData *dungeon,
     return -1;
 }
 
+/* The potion lies among a shop's goods, so the point is searched for. */
+static int item_point(uint16_t object, int *out_x, int *out_y)
+{
+    DM2_V1_RuntimeViewportClickReceipt hit;
+    for (int y = 40; y < 176; ++y)
+        for (int x = 0; x < 224; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                (((uint16_t)hit.object_id ^ object) & 0x3fffu) == 0u) {
+                *out_x = x;
+                *out_y = y;
+                return 1;
+            }
+    return 0;
+}
+
 static int test_cell(const M11_GameLaunchSpec *spec, int cell)
 {
     M11_GameViewState view;
@@ -35,6 +52,7 @@ static int test_cell(const M11_GameLaunchSpec *spec, int cell)
     const DM2_V1_AssetLoader *loader;
     uint8_t pixels[320u * 200u];
     int click_x = -1, click_y = -1;
+    int potion_x = 0, potion_y = 0;
     int dest_x = cell < 2 ? 3 : 2;
     int stage = 0, started = 0, placed;
 
@@ -64,7 +82,7 @@ static int test_cell(const M11_GameLaunchSpec *spec, int cell)
         dm2_v1_runtime_get_party_y() != 1 ||
         dm2_v1_runtime_turn(1) != 0 ||
         dm2_v1_runtime_get_party_dir() != 3) goto fail;
-    for (int target_x = 6; target_x >= 3; --target_x) {
+    for (int target_x = 6; target_x >= 4; --target_x) {
         int moved = 0;
         for (int retry = 0; retry < 32; ++retry) {
             if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
@@ -76,15 +94,25 @@ static int test_cell(const M11_GameLaunchSpec *spec, int cell)
         if (!view.dm2LastRuntimeFrameAccepted) goto fail;
     }
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    /* The shopkeeper stands on the next square, so no step goes there.  The
+     * party is placed on it for the clicks. */
+    if (!dungeon ||
+        ((dm2_v1_dungeon_get_first_thing(dungeon, 24, 3, 1) >> 10) & 15) != 4 ||
+        dm2_v1_runtime_move(3) == 0 || dm2_v1_runtime_get_party_x() != 4 ||
+        dm2_test_show_shop_goods(dungeon, 24, 2, 1) != 1) goto fail;
+    dm2_v1_runtime_set_position(24, 3, 1, 3);
+    M11_GameView_Draw(&view, pixels, 320, 200);
+    if (!view.dm2LastRuntimeFrameAccepted) goto fail;
     if (cell == 2 && !dm2_v1_runtime_floor_object_is_chest(0x2402u))
         goto fail;
     stage = 3;
     if (!dungeon || find_floor_record(dungeon, 2, 1, 0x601eu) < 0 ||
-        M11_GameView_HandlePointerButton(&view, 115, 125,
+        !item_point(0x601eu, &potion_x, &potion_y) ||
+        M11_GameView_HandlePointerButton(&view, potion_x, potion_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
         find_floor_record(dungeon, 2, 1, 0x601eu) >= 0) goto fail;
-    (void)M11_GameView_HandlePointerButtonRelease(&view, 115, 125,
+    (void)M11_GameView_HandlePointerButtonRelease(&view, potion_x, potion_y,
         DM1_V1_MOUSE_MASK_LEFT_PC34);
     M11_GameView_Draw(&view, pixels, 320, 200);
     stage = 4;
@@ -100,16 +128,16 @@ static int test_cell(const M11_GameLaunchSpec *spec, int cell)
         /* The original map-24 DB9 type-1 item is rendered at this opaque
          * c_rwbb point. SPX v4 skcore.cpp:3414 only takes the chest branch
          * for a type-0 container, then skuievnt.cpp:602-613 falls through
-         * to the floor rectangle. */
+         * to the floor rectangle.  It lies among the shop's goods, so its
+         * point is searched for. */
         if (!map_container ||
             ((dm2_v1_dungeon_read_record_u16(
                 dungeon, map_container + 4) >> 1) & 3u) != 1u ||
             dm2_v1_runtime_floor_object_is_chest(0x6405u) ||
-            !dm2_v1_runtime_route_viewport_click(126, 132, &click) ||
+            !item_point(0x6405u, &click_x, &click_y) ||
+            !dm2_v1_runtime_route_viewport_click(click_x, click_y, &click) ||
             !click.accepted || click.target_kind != 1u ||
             (((uint16_t)click.object_id & 0x3fffu) != 0x2405u)) goto fail;
-        click_x = 126;
-        click_y = 132;
     } else {
         for (int y = viewport.rect.y + zone.rect.y;
              y < viewport.rect.y + zone.rect.y + zone.rect.h && click_x < 0;

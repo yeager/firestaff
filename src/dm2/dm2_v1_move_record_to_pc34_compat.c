@@ -28,6 +28,8 @@
  */
 
 #include "dm2_v1_move_record_to_pc34_compat.h"
+#include "dm2_v1_creature.h"
+#include "dm2_v1_think_creature_pc34_compat.h"
 
 #include <string.h>
 
@@ -190,5 +192,94 @@ int dm2_v1_move_record_to(
     }
 
     receipt->valid = 1;
+    return 1;
+}
+
+/* The creature on the tile when it never moves and its AI row holds things
+ * (SKULLWIN/c_moverec.cpp:1208-1219: flag bit 0 and word 0x1e bit 0x0800). */
+static int16_t move_holder_at(const DM2_V1_RecordPoolSet *pool_set,
+                              const DM2_V1_DungeonData *dungeon, int map,
+                              int x, int y)
+{
+    const DM2_AIDefinition *ai;
+    const uint8_t *record;
+    int16_t owner;
+    if (!pool_set || !dungeon || x < 0 || y < 0)
+        return DM2_V1_RECORD_HANDLE_NULL;
+    owner = dm2_v1_get_creature_at(pool_set, dungeon, map, x, y);
+    if (DM2_V1_RECORD_HANDLE_IS_NONE(owner) ||
+        !(record = dm2_v1_record_pool_address(pool_set, owner)) ||
+        !(ai = dm2_v1_creature_ai_spec(record[4])) ||
+        (ai->w0AIFlags & DM2_AIFLAG_STATIC) == 0u || (ai->w30 & 0x0800u) == 0u)
+        return DM2_V1_RECORD_HANDLE_NULL;
+    return owner;
+}
+
+int dm2_v1_move_record_into_holder(
+    DM2_V1_RecordPoolSet *pool_set,
+    DM2_V1_DungeonData *dungeon,
+    DM2_V1_SourceTimerQueue *queue,
+    int16_t record_handle,
+    int16_t from_x,
+    int16_t from_y,
+    int16_t dest_x,
+    int16_t dest_y,
+    int16_t dest_direction,
+    int current_map,
+    uint32_t game_tick,
+    DM2_V1_MoveRecordToReceipt *receipt)
+{
+    const int16_t owner = record_handle == -1 || from_x >= 0 || !receipt
+        ? DM2_V1_RECORD_HANDLE_NULL
+        : move_holder_at(pool_set, dungeon, current_map, dest_x, dest_y);
+    DM2_V1_SkprojectAppendRecordReceipt added;
+    uint8_t *live = NULL, *image = NULL;
+    uint16_t handle = (uint16_t)record_handle, head;
+
+    if (!DM2_V1_RECORD_HANDLE_IS_NONE(owner)) {
+        live = dm2_v1_record_pool_address_mut(pool_set, owner);
+        image = (uint8_t *)dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)owner & 0x3fffu, NULL, NULL, NULL);
+    }
+    if (!live || !image)
+        return dm2_v1_move_record_to(pool_set, dungeon, queue, record_handle,
+                                     from_x, from_y, dest_x, dest_y,
+                                     dest_direction, current_map, game_tick,
+                                     receipt);
+
+    memset(receipt, 0, sizeof(*receipt));
+    receipt->record_handle = record_handle;
+    receipt->from_x = from_x;
+    receipt->from_y = from_y;
+    receipt->dest_x = dest_x;
+    receipt->dest_y = dest_y;
+    receipt->dest_direction = dest_direction;
+    receipt->is_from_nowhere = 1;
+    receipt->valid = 1;
+    if (dest_direction >= 0)
+        handle = (uint16_t)((handle & 0x3fffu) |
+                            (((uint16_t)dest_direction & 3u) << 14));
+    dm2_v1_move_record_notify(pool_set, dungeon, queue,
+        DM2_V1_MOVE_TRIGGER_ADDING, handle, current_map, dest_x, dest_y,
+        game_tick);
+    /* The dungeon image and the live pool both hold the chain. */
+    memcpy(image + 2, live + 2, 2u);
+    head = dm2_v1_dungeon_read_record_u16(dungeon, image + 2);
+    memset(&added, 0, sizeof(added));
+    if (!dm2_v1_skproject_append_record_to(dungeon, handle, &head,
+                                           current_map, -1, 0, &added) ||
+        !move_sync_record_link(pool_set, dungeon, handle) ||
+        (added.tail_object_id != 0u &&
+         !move_sync_record_link(pool_set, dungeon, added.tail_object_id))) {
+        receipt->fail_closed = 1;
+        return 1;
+    }
+    image[dungeon->words_big_endian ? 3 : 2] = (uint8_t)head;
+    image[dungeon->words_big_endian ? 2 : 3] = (uint8_t)(head >> 8);
+    memcpy(live + 2, image + 2, 2u);
+    receipt->record_appended = 1;
+    dm2_v1_move_record_notify(pool_set, dungeon, queue,
+        DM2_V1_MOVE_TRIGGER_ADDED, handle, current_map, dest_x, dest_y,
+        game_tick);
     return 1;
 }

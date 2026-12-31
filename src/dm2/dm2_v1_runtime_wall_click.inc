@@ -251,6 +251,13 @@ static int dm2_runtime_click_wall(DM2_V1_RuntimeState *rt,
             else if (held != 0xffffu)
                 (void)dm2_runtime_wall_item_type(rt, held, &held_type);
             switch (type) {
+            case 0x3f: /* the shop's picture: an empty hand turns the page */
+                if (held == 0xffffu) {
+                    dm2_runtime_tile_write_word(rt, dungeon, handle, 4,
+                                                (uint16_t)(w4 & ~1u));
+                    reacted = 1;
+                }
+                break;
             case 0x02:
                 idle = revert != (held == 0xffffu);
                 break;
@@ -498,8 +505,8 @@ static uint16_t dm2_runtime_wall_click_record(DM2_V1_RuntimeState *rt,
                 return (uint16_t)cursor;
             if (db == 3 && (type == 2 || type == 3 || type == 0x15 ||
                             type == 0x17 || type == 0x18 || type == 0x1a ||
-                            type == 0x1b || type == 0x1c || type == 0x46 ||
-                            type == 0x7e))
+                            type == 0x1b || type == 0x1c || type == 0x3f ||
+                            type == 0x46 || type == 0x7e))
                 return (uint16_t)cursor;
             if (db == 2 && (word & 6u) == 2u &&
                 dm2_runtime_wall_text_can_click((word >> 11) & 0x1f))

@@ -88,8 +88,7 @@ static int dm2_v1_stretch_source(int v, int source, int size)
 /* The same for a picture that is clipped: dst_rect starts at `first` in the
  * picture of `size` pixels. The result counts from the start of the source
  * picture. */
-static int dm2_v1_stretch_clipped(int v, int first, int source, int size,
-                                  int mirror)
+int dm2_v1_stretch_clipped(int v, int first, int source, int size, int mirror)
 {
     v += first;
     return dm2_v1_stretch_source(mirror ? size - 1 - v : v, source, size);

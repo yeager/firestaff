@@ -446,9 +446,9 @@ int main(void)
                 hash *= 16777619u;
             }
         /* Indexed Firestaff viewport baseline: removing the outer calls
-         * changes this authentic-media frame to 0x0a09f95b. The digest is
+         * changes this authentic-media frame to 0x16a7b9bb. The digest is
          * a visible-pixel regression, not original-executable parity. */
-        if (hash != UINT32_C(0xbed10f6f)) goto fail;
+        if (hash != UINT32_C(0x0a1f6f40)) goto fail;
     }
     M11_GameView_Shutdown(&view);
     puts("PASS: original DOS same-square pickup and creature floor-item gate");

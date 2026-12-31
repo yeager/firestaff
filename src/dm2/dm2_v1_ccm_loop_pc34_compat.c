@@ -228,6 +228,7 @@ int dm2_v1_ccm_message_loop(
     const DM2_AIDefinition *def;
     int creature_type;
     int flag = 0;
+    int selected = 0; /* SELECT_CREATURE ran: no command was waiting */
     int b1a;
     int given = 0;
 
@@ -324,6 +325,7 @@ int dm2_v1_ccm_message_loop(
         /* c_ai.cpp:5397-5401: b_1a = b_17. */
         slot[0x1a] = slot[0x17];
         if ((int)(int8_t)slot[0x17] == -1) {
+            selected = 1;
             if (ai_goal_cb) {
                 int goal_r = ai_goal_cb(ai_goal_ctx, slot,
                                         creature_type, game_tick);
@@ -602,7 +604,7 @@ int dm2_v1_ccm_message_loop(
             /* SELECT_CREATURE and DM2_13e4_01a3 set v1e0584. A 0x21 step
              * that ran neither still has -1 here. */
             if (*v1e0584_io == -1 &&
-                (flag || receipt->init_01a3_runs != 0)) {
+                (selected || receipt->init_01a3_runs != 0)) {
                 uint16_t w1 = 0u;
                 if (dm2_v1_creature_gdat_word1(creature_type, &w1))
                     *v1e0584_io = (int)w1;

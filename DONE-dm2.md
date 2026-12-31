@@ -1,8 +1,42 @@
+## Blows, summoning, doors, shops and traps (2026-12)
+
+Differences 78-94 of the comparison with the DOS program, found by firing all
+1,700 actuators of the original and by mixed walks from about 45 places. A
+diagnostic version matched more than 130 recordings; this version itself has
+not been measured side by side.
+
+- A creature's blow falls on the square it chose. A party that has left is not
+  hit; a door or another creature there is (`c_creature.cpp:905-1306`). Two
+  creatures striking each other come from the source: no recording shows it.
+- A creature summons on its own level, not only on the party's
+  (`c_1c9a.cpp:5961`).
+- A creature in front of a door chooses between opening and other ways as the
+  original does (`c_1c9a.cpp:2085-2110`).
+- A step into a pit hurts and brings the cries before the new level's weather,
+  and a waited step that changes the level runs the timers once more
+  (`startend.cpp:783-838`).
+- The shop's picture can be clicked on a side wall, and anywhere straight
+  ahead; other pictures on side walls only on their solid points (v4
+  `skguidrw.cpp:4008-4031`).
+- Walking into a heavy creature hurts the party first (`c_move.cpp:509-542`).
+- Shooters of type 0x0a send two missiles, those of type 9 real items
+  (`c_tim_proc.cpp:1610-1772`).
+- An item teleporter moves every item on the square. With its once-only bit,
+  it and the item generator fill a container that stands there
+  (`c_moverec.cpp:1185-1225`).
+- Animated ornaments stop again (timer 0x59), and use the list of their own
+  level. Mode 2 floor texts and gates react to messages as in the original.
+- A creature that dies on another level gets no extra delay.
+- The champion sheet's text shadow lies one row down (`c_gfx_str.cpp:141-161`).
+- A held item can be laid down on a quiver (`c_events.cpp:880`).
+- Eleven tests that named chests and coins by fixed record numbers now look
+  them up, since a load numbers the records anew.
+
 ## Gates between levels, invisibility and missiles (2026-12)
 
 Differences 68-77 of the comparison with the DOS program. A diagnostic version
-matched 88 recordings by doors, buttons, gates and plates on 25 levels; this
-version itself has not been measured side by side.
+matched 88 recordings by doors, buttons, gates and plates on 25 levels, and so
+does this version.
 
 - Invisibility ends. The timer (type 0x47) always lowers the count and asks
   for the champion whose sheet is open (`c_tim_proc.cpp:4110-4123`).

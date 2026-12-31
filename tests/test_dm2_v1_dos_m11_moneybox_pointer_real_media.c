@@ -20,6 +20,7 @@ int main(void)
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
     uint8_t *record, *container;
     uint16_t box, word, values[10], ids[10];
+    uint16_t stored = 0, coin = 0;
     uint8_t cls2;
     int16_t order[10], counts[10];
     char save[1024];
@@ -42,9 +43,19 @@ int main(void)
     if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
     source = profile->sksave_game_load_source;
     candidate = profile->game_load_runtime_session_candidate;
-    if (!source || !candidate ||
+    if (!source || !candidate) goto done;
+    /* The moneybox is in champion 1's slot 22 and its first coin stack in the
+     * box.  Loading numbers the records, so the handles are read there. */
+    stored = (uint16_t)source->heroes[1].item[22];
+    if ((stored & 0x3c00u) != 0x2400u ||
+        !(container = dm2_v1_record_pool_address_mut(&source->record_pools,
+                                                     (int16_t)stored)))
+        goto done;
+    coin = (uint16_t)(container[2] | ((uint16_t)container[3] << 8));
+    if ((coin & 0x3c00u) != 0x2800u ||
         !(record = dm2_v1_record_pool_address_mut(&source->record_pools,
-                                                   0x2805))) goto done;
+                                                  (int16_t)coin))) goto done;
+    record[0] = 0xfe; record[1] = 0xff;
     /* SKSAVE2.BAK provides the DB9 moneybox and DB10 child. Isolate a
      * one-coin stack of source denomination slot 5 in memory only. */
     word = (uint16_t)((record[2] | ((uint16_t)record[3] << 8)) & 0xc080u);
@@ -53,11 +64,13 @@ int main(void)
     record[3] = (uint8_t)(word >> 8);
     leader = source->state.leader_index;
     if (leader < 0 || leader >= source->state.champion_count) goto done;
-    source->heroes[3].item[1] = (int16_t)0xa401u;
-    container = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2401);
-    if (!container) goto done;
-    container[2] = 0x05u;
-    container[3] = 0xa8u;
+    /* Move the box to champion 3's second hand, with directed ObjectIDs. */
+    source->heroes[1].item[22] = DM2_V1_RECORD_HANDLE_NULL;
+    stored = (uint16_t)(stored | 0x8000u);
+    coin = (uint16_t)(coin | 0x8000u);
+    source->heroes[3].item[1] = (int16_t)stored;
+    container[2] = (uint8_t)coin;
+    container[3] = (uint8_t)(coin >> 8);
     source->leader_hand_root = DM2_V1_RECORD_HANDLE_NULL;
     source->heroes[leader].item[0] = DM2_V1_RECORD_HANDLE_NULL;
     dm2_v1_game_load_runtime_session_candidate_free(candidate);
@@ -70,7 +83,7 @@ int main(void)
     view.inventoryPanelActive = 0;
     stage = 2;
     if (!dm2_v1_runtime_get_active_moneybox(&box, &cls2) ||
-        box != 0xa401u ||
+        box != stored ||
         !dm2_v1_runtime_get_active_moneybox_coins(
             order, counts, values, ids) ||
         order[5] != 0 || ids[0] != 0x106u || counts[0] != 1)
@@ -87,7 +100,7 @@ int main(void)
     stage = 3;
     if (M11_GameView_HandlePointerButton(&view, 304, 108,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != 0xa805u ||
+        dm2_v1_runtime_get_leader_hand_object() != coin ||
         !dm2_v1_runtime_get_active_moneybox_coins(
             order, counts, values, ids) || counts[0] != 0) goto done;
     (void)M11_GameView_HandlePointerButtonRelease(&view, 304, 108,

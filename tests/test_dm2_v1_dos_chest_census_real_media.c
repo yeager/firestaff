@@ -28,6 +28,7 @@ int main(void)
     uint8_t cls2 = 0xffu;
     uint8_t child_cls1 = 0xffu, child_cls2 = 0xffu;
     uint16_t held = 0xffffu, slots[8];
+    uint16_t box, kid, other;
     int ok = 0, moneybox;
 
     if (!archive || !*archive) return 77;
@@ -44,35 +45,42 @@ int main(void)
         !launch.profile ||
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
     source = launch.profile->sksave_game_load_source;
-    if (!source || source->state.champion_count <= 1 ||
-        source->heroes[1].item[21] != 0x2400 ||
-        !(chest = dm2_v1_record_pool_address(&source->record_pools, 0x2400)) ||
-        !(child = dm2_v1_record_pool_address(&source->record_pools, 0x1400)) ||
-        (chest[4] & 0x06u) != 0u ||
-        (uint16_t)(chest[2] | ((uint16_t)chest[3] << 8)) != 0x1400u ||
+    /* The chest is in champion 0's slot 12 and a moneybox in champion 1's
+     * slot 22.  Loading numbers the records, so the handles are read there. */
+    if (!source || source->state.champion_count <= 1) goto done;
+    box = (uint16_t)source->heroes[0].item[12];
+    other = (uint16_t)source->heroes[1].item[22];
+    if ((box & 0x3c00u) != 0x2400u || (other & 0x3c00u) != 0x2400u ||
+        !(chest = dm2_v1_record_pool_address(&source->record_pools,
+                                             (int16_t)box)) ||
+        (chest[4] & 0x06u) != 0u) goto done;
+    kid = (uint16_t)(chest[2] | ((uint16_t)chest[3] << 8));
+    if ((kid & 0x3c00u) != 0x1400u ||
+        !(child = dm2_v1_record_pool_address(&source->record_pools,
+                                             (int16_t)kid)) ||
         (uint16_t)(child[0] | ((uint16_t)child[1] << 8)) != 0xfffeu ||
         !dm2_v1_skproject_query_cls2_from_record(
-            0x2400, &source->record_pools, &cls2, &cls2_receipt) ||
+            box, &source->record_pools, &cls2, &cls2_receipt) ||
         cls2 != 3u) goto done;
     if (!dm2_v1_skproject_query_cls1_from_record_ex(
-            0x1400, &source->record_pools, &child_cls1, &child_cls1_receipt) ||
+            kid, &source->record_pools, &child_cls1, &child_cls1_receipt) ||
         !dm2_v1_skproject_query_cls2_from_record(
-            0x1400, &source->record_pools, &child_cls2, &child_cls2_receipt))
+            kid, &source->record_pools, &child_cls2, &child_cls2_receipt))
         goto done;
     moneybox = dm2_v1_query_gdat_entry_data_index(
         dm2_v1_boot_asset_loader(launch.profile), 0x14, cls2, 5, 0x40,
         &data_index) && data_index != 0xffffu;
     if (moneybox) goto done;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
-        dm2_v1_runtime_set_leader_hand_object(0x2400u) != 0 ||
+        dm2_v1_runtime_set_leader_hand_object(box) != 0 ||
         !dm2_v1_runtime_get_eye_held_chest(&held, slots) ||
-        held != 0x2400u || slots[0] != 0x1400u) goto done;
+        held != box || slots[0] != kid) goto done;
     for (int i = 1; i < 8; ++i)
         if (slots[i] != 0xffffu) goto done;
     memset(&icon_summary, 0, sizeof(icon_summary));
     memset(&icon_material, 0, sizeof(icon_material));
     if (!dm2_v1_runtime_get_eye_held_chest_icon_source(0, &icon) ||
-        icon.source_record != 0x1400u || icon.category != child_cls1 ||
+        icon.source_record != kid || icon.category != child_cls1 ||
         icon.item_type != child_cls2 ||
         !dm2_v1_query_gdat_summary_image_receipt(
             dm2_v1_boot_asset_loader(launch.profile), icon.category,
@@ -83,7 +91,7 @@ int main(void)
             icon.item_type, icon.image_field, &icon_material) ||
         !icon_material.accepted ||
         dm2_v1_runtime_get_eye_held_chest_icon_source(1, &icon)) goto done;
-    if (dm2_v1_runtime_set_leader_hand_object(0x2401u) != 0 ||
+    if (dm2_v1_runtime_set_leader_hand_object(other) != 0 ||
         dm2_v1_runtime_get_eye_held_chest(&held, slots)) goto done;
     if (!dm2_v1_runtime_click_inventory_eye()) goto done;
     {
@@ -105,6 +113,15 @@ int main(void)
         item = dm2_v1_runtime_get_champion_inventory_object(
             (uint8_t)hero, (uint8_t)slot);
         if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) goto done;
+        /* No command panel is open after a load (skgame.cpp:1749): open
+         * another champion's, so that there is a hand to leave alone. */
+        {
+            int opened = 0;
+            for (int h = 0; h < source->state.champion_count && !opened; ++h)
+                for (int hand = 0; hand < 2 && h != hero && !opened; ++hand)
+                    opened = dm2_v1_runtime_activate_action_hand(h, hand);
+            if (!opened) goto done;
+        }
         active_hero = dm2_v1_runtime_get_active_champion_index();
         active_hand = dm2_v1_runtime_get_active_hand();
         if (active_hero < 0 || active_hand < 0 || active_hand > 1) goto done;

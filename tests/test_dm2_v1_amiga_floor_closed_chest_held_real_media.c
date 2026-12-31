@@ -5,6 +5,7 @@
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_startup_menu.h"
 #include "asset_status_m12.h"
+#include "dm2_test_shop_goods.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +20,22 @@ static int tile_has(const DM2_V1_DungeonData *dungeon,
         if (((uint16_t)link & 0x3fffu) == (object & 0x3fffu)) return 1;
         link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link);
     }
+    return 0;
+}
+
+/* The potion lies among a shop's goods, so the point is searched for. */
+static int item_point(uint16_t object, int *out_x, int *out_y)
+{
+    DM2_V1_RuntimeViewportClickReceipt hit;
+    for (int y = 40; y < 176; ++y)
+        for (int x = 0; x < 224; ++x)
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                (((uint16_t)hit.object_id ^ object) & 0x3fffu) == 0u) {
+                *out_x = x;
+                *out_y = y;
+                return 1;
+            }
     return 0;
 }
 
@@ -40,7 +57,7 @@ int main(void)
     const uint8_t *raw_chest, *pool_chest, *raw_item, *pool_item;
     uint8_t pixels[320u * 200u];
     uint16_t chest_head;
-    int stage = 0, started = 0;
+    int stage = 0, started = 0, potion_x = 0, potion_y = 0, chest_x = 0, chest_y = 0;
 
     if (!root || !root[0]) return 77;
     memset(&assets, 0, sizeof(assets));
@@ -77,15 +94,18 @@ int main(void)
 
     stage = 2;
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    if (!dungeon || dm2_test_show_shop_goods(dungeon, 24, 2, 1) != 1)
+        goto fail;
     dm2_v1_runtime_set_position(24, 3, 1, 3);
     M11_GameView_Draw(&view, pixels, 320, 200);
     if (!dungeon || !view.dm2LastRuntimeFrameAccepted ||
         !tile_has(dungeon, 24, 2, 1, 0x601eu) ||
-        M11_GameView_HandlePointerButton(&view, 115, 125,
+        !item_point(0x601eu, &potion_x, &potion_y) ||
+        M11_GameView_HandlePointerButton(&view, potion_x, potion_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
         tile_has(dungeon, 24, 2, 1, 0x601eu)) goto fail;
-    (void)M11_GameView_HandlePointerButtonRelease(&view, 115, 125,
+    (void)M11_GameView_HandlePointerButtonRelease(&view, potion_x, potion_y,
         DM1_V1_MOUSE_MASK_LEFT_PC34);
 
     stage = 3;
@@ -95,7 +115,8 @@ int main(void)
         dungeon, 0x240eu, NULL, NULL, NULL);
     if (!view.dm2LastRuntimeFrameAccepted || !raw_chest ||
         (raw_chest[4] & 1u) != 0u ||
-        !dm2_v1_runtime_route_viewport_click(94, 129, &click) ||
+        !item_point(0x240eu, &chest_x, &chest_y) ||
+        !dm2_v1_runtime_route_viewport_click(chest_x, chest_y, &click) ||
         !click.accepted || click.target_kind != 1u ||
         (((uint16_t)click.object_id & 0x3fffu) != 0x240eu)) goto fail;
     chest_head = dm2_v1_dungeon_read_record_u16(dungeon, raw_chest + 2);
@@ -103,7 +124,7 @@ int main(void)
         tile_has(dungeon, 14, 6, 13, 0x601eu)) goto fail;
 
     stage = 4;
-    if (M11_GameView_HandlePointerButton(&view, 94, 129,
+    if (M11_GameView_HandlePointerButton(&view, chest_x, chest_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||

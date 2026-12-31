@@ -3132,4 +3132,8 @@ int dm2_v1_viewport_wall_frame_rect_for_square(
 /* ── Source evidence ───────────────────────────────────────────── */
 const char *dm2_v1_viewport_source_evidence(void);
 
+/* Column or row v of a drawn picture as a column or row of its source: the
+ * drawn part starts at `first` in the stretched picture of `size` points. */
+int dm2_v1_stretch_clipped(int v, int first, int source, int size, int mirror);
+
 #endif /* FIRESTAFF_DM2_V1_VIEWPORT_RENDERER_H */
