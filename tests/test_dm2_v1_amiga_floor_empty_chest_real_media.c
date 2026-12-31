@@ -45,7 +45,7 @@ static int chest_pixel(int *out_x, int *out_y)
         for (int x = 0; x < 224; ++x)
             if (dm2_v1_runtime_route_viewport_click(x, y, &click) &&
                 click.accepted && click.target_kind == 1u &&
-                (((uint16_t)click.object_id & 0x3fffu) == 0x240eu)) {
+                (((uint16_t)click.object_id & 0x3fffu) == 0x2401u)) {
                 *out_x = x;
                 *out_y = y;
                 return 1;
@@ -108,15 +108,15 @@ int main(void)
 
     stage = 2;
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
-    dm2_v1_runtime_set_position(14, 5, 13, 1);
+    dm2_v1_runtime_set_position(15, 15, 6, 1);
     M11_GameView_Draw(&view, pixels, 320, 200);
     raw_chest = dm2_v1_dungeon_get_thing_record(
-        dungeon, 0x240eu, NULL, NULL, NULL);
+        dungeon, 0x2401u, NULL, NULL, NULL);
     if (!dungeon || !view.dm2LastRuntimeFrameAccepted || !raw_chest ||
         (raw_chest[4] & 1u) != 0u || !chest_pixel(&x, &y)) goto fail;
     head = dm2_v1_dungeon_read_record_u16(dungeon, raw_chest + 2);
     initial_count = child_count(dungeon, head, NULL);
-    if (initial_count != 8) goto fail;
+    if (initial_count != 4) goto fail;
     if (M11_GameView_HandlePointerButton(&view, x, y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         (raw_chest[4] & 1u) == 0u ||
@@ -149,7 +149,7 @@ int main(void)
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
             !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
             snapshot.original_leader_hand_object != 0xffffu ||
-            !tile_has(dungeon, 14, 6, 13, tail) ||
+            !tile_has(dungeon, 15, 16, 6, tail) ||
             child_count(dungeon,
                 dm2_v1_dungeon_read_record_u16(dungeon, raw_chest + 2),
                 NULL) != remaining - 1) {
@@ -176,7 +176,7 @@ int main(void)
         !dm2_v1_runtime_live_missile_selector_context(
             &live_dungeon, &pools, &loader) || live_dungeon != dungeon ||
         !pools || !loader ||
-        !(pool_chest = dm2_v1_record_pool_address(pools, 0x240e)) ||
+        !(pool_chest = dm2_v1_record_pool_address(pools, 0x2401)) ||
         memcmp(pool_chest, raw_chest, 8u) != 0) goto fail;
     M11_GameView_Shutdown(&view);
     puts("PASS: original Amiga floor chest empties through source clicks");

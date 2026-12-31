@@ -9,9 +9,16 @@
  * Splash/FTL/INTRO movie route; SKULL.EXE then owns the static GDAT menu.
  * All members remain at their user-selected install path: this module never
  * extracts archive members or writes decoded movie data. */
+enum {
+    DM2_V1_DOS_EDITION_ENGLISH = 0,
+    DM2_V1_DOS_EDITION_FRENCH = 1,
+    DM2_V1_DOS_EDITION_JEWEL = 2
+};
+
 typedef struct {
     int valid;
     int french_dos;
+    int edition; /* DM2_V1_DOS_EDITION_* */
     int complete;
     int batch_dispatches_ibmiop;
     int ibmiop_verified;
@@ -32,7 +39,7 @@ typedef struct {
  * invalid receipt.  The caller retains ownership of the directory and no
  * game bytes survive this call. */
 int dm2_v1_dos_startup_media_probe_edition(
-    const char *install_root, int french, DM2_V1_DosStartupMediaReceipt *out);
+    const char *install_root, int edition, DM2_V1_DosStartupMediaReceipt *out);
 
 int dm2_v1_dos_startup_media_probe(
     const char *install_root, DM2_V1_DosStartupMediaReceipt *out);
@@ -44,6 +51,12 @@ int dm2_v1_dos_startup_media_probe(
  * The supplied startup receipt must be the complete IBMIOP route obtained
  * from the same selected install root.  On failure, no bytes are retained. */
 int dm2_v1_dos_startup_media_load_intro_verified(
+    const char *install_root, const DM2_V1_DosStartupMediaReceipt *receipt,
+    uint8_t **out_bytes, size_t *out_byte_count);
+
+/* The same for the END member. IBMIOP starts it when SKULL.EXE leaves with
+ * exit code 1, the code of a finished game. */
+int dm2_v1_dos_startup_media_load_end_verified(
     const char *install_root, const DM2_V1_DosStartupMediaReceipt *receipt,
     uint8_t **out_bytes, size_t *out_byte_count);
 

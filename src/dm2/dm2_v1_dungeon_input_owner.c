@@ -160,13 +160,18 @@ static uint32_t dm2_v1_dungeon_input_table_hash(void)
     return hash;
 }
 
+/* The JewelCase release ships the English SKULL.EXE byte for byte (MD5
+ * c03ec00e0f4e3d9b7fca6c26ced5936f), so the MOUSE_INPUT table at 0x73250
+ * also applies to its graphics file. */
 static int dm2_v1_dungeon_input_pc_graphics_admitted(const char *graphics_md5)
 {
     return graphics_md5 &&
         (strcmp(graphics_md5,
                 DM2_V1_DUNGEON_INPUT_PC_EN_GRAPHICS_MD5) == 0 ||
          strcmp(graphics_md5,
-                DM2_V1_DUNGEON_INPUT_PC_FR_GRAPHICS_MD5) == 0);
+                DM2_V1_DUNGEON_INPUT_PC_FR_GRAPHICS_MD5) == 0 ||
+         strcmp(graphics_md5,
+                DM2_V1_DUNGEON_INPUT_PC_JEWEL_GRAPHICS_MD5) == 0);
 }
 
 int dm2_v1_dungeon_input_owner_init(DM2_V1_DungeonInputOwner *owner,
@@ -463,7 +468,8 @@ int dm2_v1_dungeon_input_owner_route_pc_spell(
     for (unsigned int i = 0; i < DM2_TOUCHCLICK_Compat_GetViewZoneCount(view); ++i) {
         Dm2TouchClickZonePc34Compat zone;
         if (!DM2_TOUCHCLICK_Compat_GetViewZone(view, i, &zone) ||
-            zone.commandId < 101u || zone.commandId > 108u ||
+            ((zone.commandId < 101u || zone.commandId > 108u) &&
+             zone.commandId != 112u) ||
             !(zone.buttonMask & button_mask) || screen_x < zone.x ||
             screen_y < zone.y || screen_x >= zone.x + zone.w ||
             screen_y >= zone.y + zone.h) continue;
@@ -495,7 +501,8 @@ int dm2_v1_dungeon_input_owner_route_pc_champion_turn(
     for (unsigned int i = 0; i < DM2_TOUCHCLICK_Compat_GetViewZoneCount(view); ++i) {
         Dm2TouchClickZonePc34Compat zone;
         if (!DM2_TOUCHCLICK_Compat_GetViewZone(view, i, &zone) ||
-            (zone.commandId != 93u && zone.commandId != 94u) ||
+            (zone.commandId != 93u && zone.commandId != 94u &&
+             (zone.commandId < 112u || zone.commandId > 115u)) ||
             !(zone.buttonMask & button_mask) || screen_x < zone.x ||
             screen_y < zone.y || screen_x >= zone.x + zone.w ||
             screen_y >= zone.y + zone.h) continue;

@@ -46,6 +46,13 @@ extern "C" {
 #define DM2_V1_RECORD_POOL_COUNT 16
 #define DM2_V1_RECORD_HANDLE_NULL ((int16_t)-1) /* skproject OBJECT_NULL */
 #define DM2_V1_RECORD_HANDLE_END  ((int16_t)-2) /* skproject OBJECT_END_MARKER */
+
+/* No record.  Bits 14-15 of a handle are the quarter it lies in, so a handle
+ * for quarter 2 or 3 is negative as an int16_t and "handle < 0" is no test
+ * for it.  0xfeff is the empty tile head of Mac and Amiga maps. */
+#define DM2_V1_RECORD_HANDLE_IS_NONE(handle) \
+    ((uint16_t)(handle) == 0xffffu || (uint16_t)(handle) == 0xfffeu || \
+     (uint16_t)(handle) == 0xfeffu)
 #define DM2_V1_RECORD_INDEX_MASK  0x3ffu        /* c_record.cpp:49 (r & 0x3ff) */
 
 typedef struct {
@@ -428,6 +435,7 @@ int dm2_v1_record_pool_restore_raw_sksave_direct_roots(
     const uint8_t *raw_body,
     size_t raw_body_size,
     const DM2_V1_OriginalRawSaveStateReceipt *state_receipt,
+    const DM2_V1_AssetLoader *asset_loader,
     DM2_ReadRecordCreatureAiFlagsFn query_creature_ai_flags,
     void *query_creature_ai_flags_ctx,
     DM2_V1_SksaveDirectRootReceipt *out_receipt);
@@ -442,6 +450,7 @@ int dm2_v1_record_pool_restore_raw_sksave_direct_roots_with_map_owner(
     const uint8_t *raw_body,
     size_t raw_body_size,
     const DM2_V1_OriginalRawSaveStateReceipt *state_receipt,
+    const DM2_V1_AssetLoader *asset_loader,
     DM2_ReadRecordCreatureAiFlagsFn query_creature_ai_flags,
     void *query_creature_ai_flags_ctx,
     DM2_V1_SksaveDirectRootReceipt *out_receipt);
@@ -558,6 +567,13 @@ int dm2_v1_record_pool_preflight_raw_sksave_special_timer_chains(
     DM2_ReadRecordCreatureAiFlagsFn query_creature_ai_flags,
     void *query_creature_ai_flags_ctx,
     DM2_V1_SksaveSpecialTimerReceipt *out_receipt);
+
+/* Builds the live world of a fresh game: the DUNGEON.DAT layout with the free
+ * ground stack entries and records that READ_DUNGEON_STRUCTURE adds, holding
+ * the records of the pools. The pools grow to the same counts. */
+int dm2_v1_record_pool_expand_new_game_world(
+    DM2_V1_DungeonData *out, const DM2_V1_DungeonData *source,
+    DM2_V1_RecordPoolSet *set);
 
 void dm2_v1_record_pool_set_free(DM2_V1_RecordPoolSet *set);
 

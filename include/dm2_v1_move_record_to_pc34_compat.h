@@ -63,6 +63,25 @@ typedef struct {
  * Returns 1 on success, 0 on fail-closed.
  *
  * Source: c_moverec.cpp:392-1100 */
+/* A trigger is told when a record has left a tile, is about to be linked to a
+ * tile, and has been linked.  SKULLWIN/c_moverec.cpp DM2_moverec_3CE7D looks
+ * at the tile without the record first. */
+enum {
+    DM2_V1_MOVE_TRIGGER_REMOVED = 0,
+    DM2_V1_MOVE_TRIGGER_ADDING = 1,
+    DM2_V1_MOVE_TRIGGER_ADDED = 2
+};
+typedef void (*DM2_V1_MoveRecordTrigger)(void *context,
+    DM2_V1_RecordPoolSet *pool_set, DM2_V1_DungeonData *dungeon,
+    DM2_V1_SourceTimerQueue *queue, int stage, uint16_t record, int map,
+    int x, int y, uint32_t game_tick);
+void dm2_v1_move_record_set_trigger(DM2_V1_MoveRecordTrigger trigger,
+                                    void *context);
+/* For code that links or unlinks tile records without the function below. */
+void dm2_v1_move_record_notify(DM2_V1_RecordPoolSet *pool_set,
+    DM2_V1_DungeonData *dungeon, DM2_V1_SourceTimerQueue *queue, int stage,
+    uint16_t record, int map, int x, int y, uint32_t game_tick);
+
 int dm2_v1_move_record_to(
     DM2_V1_RecordPoolSet *pool_set,
     DM2_V1_DungeonData *dungeon,

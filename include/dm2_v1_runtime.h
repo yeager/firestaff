@@ -496,6 +496,7 @@ int dm2_v1_runtime_cancel_hand_rune_v5(void);
 
 /* Execute the DOS/SPX-v4 `PROCEED_COMMAND_SLOT(-1)` flag reset. */
 int dm2_v1_runtime_cancel_hand_rune_legacy(void);
+int dm2_v1_runtime_close_action_panel(void);
 int dm2_v1_runtime_get_spell_runes(int hero_index, uint8_t *out_runes,
                                    int capacity, int *out_rune_count);
 
@@ -598,6 +599,7 @@ int dm2_v1_runtime_source_movement_snapshot(
  * A mounted dungeon alone is never a movable party. */
 int  dm2_v1_runtime_can_move(void);
 int  dm2_v1_runtime_move(int direction);        /* 0=N 1=E 2=S 3=W, returns 0=ok -1=blocked */
+int  dm2_v1_runtime_step(int direction);        /* the same, but the party keeps facing the same way */
 int  dm2_v1_runtime_last_perform_move_receipt(
     DM2_V1_PerformMoveReceipt *out_receipt);
 int  dm2_v1_runtime_turn(int delta);            /* -1=left, +1=right, returns 0=ok -1=unbooted */
@@ -755,6 +757,7 @@ int dm2_v1_runtime_route_viewport_click(
  * front-creature target from the last authenticated M11 frame. */
 int dm2_v1_runtime_arm_push_pull_target(int target_index);
 int dm2_v1_runtime_update_push_pull_pointer(int screen_x, int screen_y);
+void dm2_v1_runtime_select_push_pull_arrow(int arrow);
 int dm2_v1_runtime_push_pull_active(void);
 int dm2_v1_runtime_push_pull_has_selected_arrow(void);
 int dm2_v1_runtime_push_pull_selected_arrow(void);
@@ -1622,14 +1625,11 @@ const char *dm2_v1_runtime_status_scope(void);
 const char *dm2_v1_runtime_status_message(void);
 int dm2_v1_runtime_last_spell_failure_class(void);
 int dm2_v1_runtime_spell_failure_panel_window(void);
-/* Run one DM2_UPDATE_WEATHER(0) frame update against the session-owned weather
- * chain and bind the resulting live DistantEnvironment slots to the runtime.
- * `out_slots` must point to an array of at least 3 elements when non-NULL;
- * `out_slot_count` receives the number of live slots (0..3).  Returns 1 when
- * the slots are bound, 0 when the chain is not running, no GDAT weather
- * receipt is ready, or the frame update produces malformed slots.
+/* DM2_UPDATE_WEATHER(0): advance the weather by one game tick. `out_slots`
+ * may be NULL or point to 3 entries that receive the clouds, wet ground and
+ * lightning to draw. Returns 0 when no weather is running.
  *
- * Source: skproject/SKULLWIN/c_weather.cpp:91-506 (arg == 0 frame update). */
+ * Source: SKULLWIN/c_weather.cpp:91-506. */
 int dm2_v1_runtime_update_weather_frame(
     DM2_V1_DistantEnvironmentReceipt *out_slots,
     unsigned int *out_slot_count);
@@ -1961,6 +1961,8 @@ int dm2_v1_runtime_activate_action_hand_at_position(int position, int hand);
  * the source CHANGE_PLAYER_POS owner and authenticated GAME_LOAD party. */
 int dm2_v1_runtime_change_player_pos(int slot);
 int dm2_v1_runtime_recompute_player_pos(void);
+/* Nonzero while a squad figure is held at the pointer. */
+int dm2_v1_runtime_player_pos_drag_active(void);
 /* Select the living DM2 champion that owns an M11 rune-cast request without
  * routing the operation through ACTIVATE_ACTION_HAND's item-action gate. */
 int dm2_v1_runtime_select_spell_champion(int hero_index);
@@ -2010,6 +2012,23 @@ int dm2_v1_runtime_click_moneybox_slot(int slot_index);
 /* Copy the authenticated GAME_LOAD party snapshot for presentation owners;
  * this never creates heroes or fills missing inventory records. */
 int dm2_v1_runtime_get_session_snapshot(DM2_V1_SessionState *out_session);
+
+/* Index of a champion taken from a cell but not yet woken, or -1. */
+int dm2_v1_runtime_pending_champion(void);
+/* Pull the lever (1) or leave the champion in the cell (0). */
+int dm2_v1_runtime_finish_champion(int revive);
+/* Text for the message line since the last call: a leading newline starts a
+ * new line, the colour is an index in the 16 colour interface palette. */
+/* Frame (INTERFACE_GENERAL/2/4..6) and empty-slot picture (CHARSHEET) of the
+ * first six inventory slots; 0 for a dead or absent champion. */
+int dm2_v1_runtime_get_item_slab(int champion, int slot, uint8_t *out_frame,
+                                 uint8_t *out_empty_icon);
+/* Health, stamina and mana, each as current then maximum. */
+int dm2_v1_runtime_get_hero_vitals(int champion, int out_values[6]);
+/* Carried weight and limit in tenths of a kilogram. */
+int dm2_v1_runtime_get_hero_load(int champion, int *out_load, int *out_max);
+int dm2_v1_runtime_take_hint_text(char *out_text, size_t capacity,
+                                  int *out_color);
 /* Read-only count from the authenticated GAME_LOAD party snapshot. */
 int dm2_v1_runtime_get_champion_count(void);
 /* Source c_events.cpp:1846 (DM2_CLICK_INVENTORY_EYE).  The eye selects
@@ -2111,6 +2130,8 @@ int dm2_v1_runtime_get_leader_hand_scroll_survey_source(
 /* Dispatch SKProject c_events.cpp::DM2_CLICK_ITEM_SLOT for source table
  * entries 0..37. Entries 0..7 address the other champions' hands; entries
  * 8..37 address the selected hero's 30 CHARSHEET slots. */
+/* Store the item in hand in the first free backpack place of a champion. */
+int dm2_v1_runtime_put_item_to_player(int hero);
 int dm2_v1_runtime_click_item_slot(
     int16_t source_slot_index,
     DM2_V1_ClickItemSlotReceipt *out_receipt);
@@ -2152,6 +2173,7 @@ int dm2_v1_runtime_last_defeat_receipt(DM2_V1_RuntimeDefeatReceipt *out_receipt)
 int dm2_v1_runtime_all_heroes_defeated(void);
 /* Actuator 0x12 ("The End") fired: END_GAME(0) shows the closing picture. */
 int dm2_v1_runtime_game_ended(void);
+int dm2_v1_runtime_input_locked(void);
 /* Read one live c_hero::skill entry for combat XP postconditions. Skill IDs
  * 0..19 map to source skill[5][4] without rounding to display levels. */
 int dm2_v1_runtime_get_source_hero_skill_exp(
@@ -2209,6 +2231,12 @@ typedef struct DM2_V1_QuicksaveReceipt {
     int session_valid;
 } DM2_V1_QuicksaveReceipt;
 
+/* 1 when a DOS game runs and at least one champion is alive. */
+int dm2_v1_runtime_sksave_ready(void);
+/* The running DOS game as the bytes of an original SKSAVE<n>.DAT file, with
+ * `name` as its title. The caller frees *out_bytes. */
+int dm2_v1_runtime_encode_sksave(const char *name, uint8_t **out_bytes,
+                                 size_t *out_size);
 int dm2_v1_runtime_quicksave_boot_profile_with_receipt(
     DM2_V1_BootProfile *profile,
     DM2_V1_QuicksaveReceipt *out_receipt);
@@ -2225,12 +2253,6 @@ int dm2_v1_runtime_last_weather_3df7_0037_receipt(
     DM2_V1_Weather3df70037Receipt *out_receipt);
 int dm2_v1_runtime_last_weather_timer_receipt(
     DM2_V1_WeatherTimerReceipt *out_receipt);
-/* Accepts only c_weather DistantEnvironment receipts that can be rebuilt
- * against the current source-owned MapGraphicsStyle/GDAT weather receipt.
- * A level or scene refresh clears them; no bound slot is no-draw. */
-int dm2_v1_runtime_bind_weather_distant_environment(
-    const DM2_V1_DistantEnvironmentReceipt *slots, unsigned int slot_count);
-
 /* dm2_v1_runtime_has_dungeon_data — returns 1 if dungeon state is available.
  * Used by dm2_v2_runtime_render_frame to detect headless mode.
  * Source: Phase 5 runtime binding */
@@ -2512,6 +2534,10 @@ int dm2_v1_runtime_bind_fmtowns_builtin_l10n_overlay(void);
 int dm2_v1_runtime_light_source_identity(
     DM2_V1_LightSourceIdentity *out);
 const char *dm2_v1_runtime_source_evidence(void);
+
+/* The parts of CLICK_VWPT that come before (stage 0: take from a table) and
+ * after (stage 1: put on a table, throw) the floor and wall targets. */
+int dm2_v1_runtime_viewport_click_stage(int screen_x, int screen_y, int stage);
 
 #ifdef __cplusplus
 }

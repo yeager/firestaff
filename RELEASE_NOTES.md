@@ -3,6 +3,13 @@
 - The carved stone in DM1 and CSB Modern takes less work to draw, which helps most while the party walks and turns.
 - In DM1 for PC and in Chaos Strikes Back for FM Towns and Atari ST, creatures in the corridors beside you now stand where they belong. They were drawn in the middle of the view, or not at all. In DM1 this applies to Original and Modern.
 - In Chaos Strikes Back in Original mode, creatures, objects and spells no longer show through nearer walls and doors.
+- Dungeon Master II for DOS can now be played from New Game to the ending. Pressure plates, levers, valves, key holes, ladders, teleporters, moving platforms, shops, clouds, doors and trick walls work as in the original rules, and the original closing movie plays when Dragoth falls. The last part of the castle has so far only been tested with endless health.
+- Dungeon Master II for DOS now saves your game from the character sheet's disk button and loads it again. Your games are kept in Firestaff's own folder, and the original files are never changed. When every champion has died you can restart.
+- In Dungeon Master II, bones laid on the altar bring a champion back to life, champions can be recruited in the hall, spells and weapons use the original command list, and damage numbers, weather, floor pictures and many creatures are drawn as in the original.
+- Dungeon Master II pictures now follow the original program much more closely: walls, doors, pits, stairs, hedges and wall decorations were compared with it view by view and corrected. Fireballs and clouds do their full damage.
+- The Macintosh edition of Dungeon Master II no longer shows black views on many maps, and its colours are right. Most mouse clicks in that edition still do nothing.
+- The JewelCase edition of Dungeon Master II now accepts the mouse in the game and plays its opening and closing movies.
+
 - Closed doors in the corridors beside you are visible again in DM1, in Original and Modern. Doors without decoration were missing there, and so was every door three squares away, so a closed door looked like an open passage.
 - In the 21:9 and 32:9 side views of DM1 Modern, creatures and items stand in front of a teleporter's sparkle and behind the bars of a grate. Doors have the same wood and steel in the main view and the side views. The floor no longer has a gap at the edge of the picture while you stand on stairs.
 - While you stand on stairs in DM1 and CSB Modern, the handrails beside you are real 3D timber that continues into the 21:9 and 32:9 side views.

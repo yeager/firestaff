@@ -24,7 +24,9 @@ extern "C" {
  * authentic entrance world.  Keep the runtime queue bounded, but large
  * enough for the source-owned timer array rather than truncating it at the
  * older PC34 probe capacity. */
-#define DM2_V1_SOURCE_TIMER_MAX 128U
+/* The original sizes its list at 50 plus the creature, missile and cloud
+ * records of the dungeon (SKULLWIN/c_savegame.cpp:395-454). */
+#define DM2_V1_SOURCE_TIMER_MAX 1024U
 #define DM2_V1_SOURCE_TIMER_TICK_MASK UINT32_C(0x00ffffff)
 
 typedef struct {

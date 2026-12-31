@@ -35,7 +35,10 @@ static int dm2_v1_gdat_hud_image_palette_binding(
     if (!loader || !out_palette16 || !out_hash) {
         return 0;
     }
-    if (loader->big_endian &&
+    /* Only the Amiga pictures address the 16-colour interface palette. The
+     * Macintosh GDAT is big-endian too, but its 4-bit pictures carry their
+     * own palette tail like the PC ones (SKULLWIN c_querydb.cpp:228-253). */
+    if (dm2_v1_asset_loader_uses_physical_16_color_palette(loader) &&
         category == DM2_GDAT_CATEGORY_INTERFACE_GENERAL) {
         DM2_V1_InterfacePalette palette;
         if (dm2_v1_asset_load_interface_palette(
@@ -821,7 +824,7 @@ int dm2_v1_gdat_hud_m11_command_plan_build_fmtowns_squad(
                 !source->draw_squad_figure ||
                 source->squad_figure_direction > 3u ||
                 source->squad_figure_rect_id !=
-                    (uint16_t)(0x53u + source->relative_position) ||
+                    (uint16_t)(0x35u + source->relative_position) ||
                 source->squad_figure_rect.w != 17 ||
                 source->squad_figure_rect.h != 17 ||
                 !source->squad_figure_rect_raw4_hash ||
@@ -1343,7 +1346,7 @@ int dm2_v1_gdat_hud_m11_command_plan_append_amiga_squad_figure(
     command->source_state_flags = (uint8_t)(
         (figure_direction << DM2_V1_GDAT_HUD_M11_TOWNS_DIRECTION_SHIFT) |
         (invisible ? DM2_V1_GDAT_HUD_M11_TOWNS_INVISIBLE_FIGURE : 0u));
-    command->destination_rect_id = (uint16_t)(0x53 + relative_position);
+    command->destination_rect_id = (uint16_t)(0x35 + relative_position);
     command->destination_table_hash = destination_table_hash;
     command->animation_direction = (uint8_t)figure_direction;
     command->animation_frame = (uint8_t)(invisible ? 1u : 0u);

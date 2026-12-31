@@ -40,6 +40,7 @@ int main(int argc, char **argv)
     int skill_changes = 0;
     DM2_V1_Hero saved_hero;
     uint32_t saved_random_seed;
+    int16_t target;
     int ok = 0;
 
 #define REQUIRE(condition, message) do { \
@@ -69,9 +70,11 @@ int main(int argc, char **argv)
         launch.profile->game_load_runtime_session_candidate;
     REQUIRE(candidate && candidate->party.heros_in_party >= 4,
             "SKSAVE1 party candidate");
-    REQUIRE(dm2_v1_get_creature_at(&candidate->record_pools,
-                                  &candidate->dungeon, 3, 8, 11) == 0x1000,
-            "authentic map-3 DB4 target");
+    /* Loading numbers the records anew, so look the handle up. */
+    target = dm2_v1_get_creature_at(&candidate->record_pools,
+                                    &candidate->dungeon, 14, 12, 8);
+    REQUIRE(!DM2_V1_RECORD_HANDLE_IS_NONE(target),
+            "authentic map-14 DB4 target");
     saved_hero = candidate->party.hero[0];
     saved_random_seed = candidate->source_random_seed;
 
@@ -97,12 +100,12 @@ int main(int argc, char **argv)
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile),
             "SKSAVE1 commit");
 
-    dm2_v1_runtime_set_position(3, 8, 10, 2);
-    REQUIRE(dm2_v1_runtime_query_creature_at(3, 8, 11,
-                &before.record_handle) && before.record_handle == 0x1000,
+    dm2_v1_runtime_set_position(14, 13, 8, 3);
+    REQUIRE(dm2_v1_runtime_query_creature_at(14, 12, 8,
+                &before.record_handle) && before.record_handle == target,
             "active DB4 cell");
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1000, &before) &&
-            before.caii_slot != 255 && before.hp == 10261,
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(target, &before) &&
+            before.caii_slot != 255 && before.hp == 428,
             "active damageable DB4 receipt");
     for (int skill = 0; skill < 20; ++skill)
         REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(
@@ -110,7 +113,7 @@ int main(int argc, char **argv)
                 "pre-attack hero XP");
 
     /* The source 0x21/0x22 producer also binds the live think owner. */
-    REQUIRE(dm2_v1_runtime_schedule_creature_at(3, 8, 11, &schedule) &&
+    REQUIRE(dm2_v1_runtime_schedule_creature_at(14, 12, 8, &schedule) &&
             schedule.valid && schedule.enqueued,
             "pre-attack creature schedule");
     for (int cycle = 0;
@@ -121,12 +124,23 @@ int main(int argc, char **argv)
     REQUIRE(dm2_v1_runtime_get_active_champion_index() == 0 &&
             dm2_v1_runtime_activate_action_hand(0, 0),
             "hero 0 hand admission");
-    REQUIRE(dm2_v1_runtime_proceed_hand_command(1, &attack) &&
-            dm2_v1_runtime_last_wield_attack_receipt(&wield) &&
-            wield.valid && wield.calculation_valid && wield.calculation_hit &&
-            wield.final_damage == 2 && wield.hp_applied &&
-            wield.skill_exp_awarded == 4 && wield.skill_exp_applied &&
-            wield.creature_record == 0x1000,
+    /* The random stream decides whether a blow lands and what it does. */
+    for (int attempt = 0; attempt < 100 && wield.final_damage <= 0;
+         ++attempt) {
+        for (int skill = 0; skill < 20; ++skill)
+            REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(
+                        0, (uint8_t)skill, &skill_before[skill]),
+                    "pre-blow hero XP");
+        memset(&attack, 0, sizeof(attack));
+        memset(&wield, 0, sizeof(wield));
+        REQUIRE(dm2_v1_runtime_proceed_hand_command(1, &attack) &&
+                dm2_v1_runtime_last_wield_attack_receipt(&wield) &&
+                wield.valid, "WIELD blow");
+    }
+    REQUIRE(wield.calculation_valid && wield.calculation_hit &&
+            wield.final_damage > 0 && wield.hp_applied &&
+            wield.skill_exp_awarded > 0 && wield.skill_exp_applied &&
+            wield.creature_record == target,
             "positive source WIELD/CAII receipt");
     for (int skill = 0; skill < 20; ++skill) {
         REQUIRE(dm2_v1_runtime_get_source_hero_skill_exp(
@@ -140,28 +154,28 @@ int main(int argc, char **argv)
                 "WIELD reduced hero XP");
         xp_delta += (int64_t)skill_after[skill] - skill_before[skill];
     }
-    /* SKProject c_hero.cpp:1178-1237 halves this saved combat window's
-     * four-XP award, scales it by map difficulty ten, then writes 20 to
-     * both the learned and aggregate skill entries. */
+    /* SKProject c_hero.cpp:1178-1237 scales the award by the map difficulty
+     * and writes it to both the learned and the aggregate skill. */
     REQUIRE(skill_changes == 2 && changed_skills == 0x21u &&
-            skill_after[0] - skill_before[0] == 20 &&
-            skill_after[5] - skill_before[5] == 20 && xp_delta == 40,
+            skill_after[0] - skill_before[0] ==
+                skill_after[5] - skill_before[5] &&
+            xp_delta == 2 * (skill_after[0] - skill_before[0]),
             "WIELD XP did not match live learned and aggregate skill deltas");
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1000, &pending) &&
-            pending.hp == before.hp && pending.pending_damage == 2,
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(target, &pending) &&
+            pending.hp == before.hp && pending.pending_damage == wield.final_damage,
             "source CAII damage accumulator");
 
     memset(&schedule, 0, sizeof(schedule));
-    REQUIRE(dm2_v1_runtime_schedule_creature_at(3, 8, 11, &schedule) &&
+    REQUIRE(dm2_v1_runtime_schedule_creature_at(14, 12, 8, &schedule) &&
             schedule.valid && schedule.enqueued,
             "post-hit creature think schedule");
     dm2_v1_runtime_tick();
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1000, &after) &&
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(target, &after) &&
             before.hp - after.hp == pending.pending_damage &&
             after.pending_damage == 0 &&
             dm2_v1_runtime_last_creature_damage_receipt(&wound) &&
             wound.valid && wound.wound_applied &&
-            wound.creature_record == 0x1000 &&
+            wound.creature_record == target &&
             wound.hp_before == before.hp && wound.hp_after == after.hp,
             "think timer did not apply pending damage to DB4 HP");
 

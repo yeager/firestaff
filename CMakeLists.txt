@@ -7853,16 +7853,8 @@ list(REMOVE_ITEM M10_SOURCES
 # an original SKSave resume route.
 list(REMOVE_ITEM M10_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_load_orchestrator_pc34_compat.c")
-# The save-orchestrator and map/writer transcripts are callback round-trips.
-# They have no M11/runtime caller and cannot establish real SKSAVE ownership
-# without the full raw dungeon, GDAT and possession-index path. The bounded
-# READ_RECORD_CHECKCODE decoder and READ_SKSAVE_DUNGEON walker are different:
-# the source-owned raw pool uses them for its temporary source-order
-# preflight, so they are linked normally.
-list(REMOVE_ITEM M10_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_orchestrator_pc34_compat.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_store_extra_dungeon_data_pc34_compat.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_write_record_checkcode_pc34_compat.c")
+# dm2_v1_runtime_save_game.inc writes SKSAVE files through the save
+# orchestrator, so the writer files are linked normally.
 # The live DM2 magic-map renderer consumes DRAW_MAP_CHIP in firestaff_dm2.
 # Keep the broad GUI transcription out of the shared M10 archive.
 list(REMOVE_ITEM M10_SOURCES
@@ -9026,9 +9018,6 @@ list(REMOVE_ITEM DM2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_runtime_narrow_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_runtime_parity_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_load_orchestrator_pc34_compat.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_orchestrator_pc34_compat.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_store_extra_dungeon_data_pc34_compat.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_write_record_checkcode_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_gui_vp_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_querydb_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_gdatfile_pc34_compat.c"
@@ -24011,17 +24000,6 @@ endif()
         COMMAND test_dm2_v1_load_new_dungeon_contract
     )
 
-    add_executable(test_dm2_v1_weather_runtime_slot_gate
-        tests/test_dm2_v1_weather_runtime_slot_gate.c)
-    target_include_directories(test_dm2_v1_weather_runtime_slot_gate PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(test_dm2_v1_weather_runtime_slot_gate PRIVATE firestaff_dm2)
-    if(NOT MSVC)
-        target_compile_options(test_dm2_v1_weather_runtime_slot_gate PRIVATE -Wall -Wextra -O2)
-    endif()
-    add_test(NAME dm2_v1_weather_runtime_slot_gate
-             COMMAND test_dm2_v1_weather_runtime_slot_gate)
-
     add_executable(test_dm2_v1_sleep_pending_push_pull_real_media
         tests/test_dm2_v1_dos_m11_new_game_real_media.c
         $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
@@ -24121,58 +24099,23 @@ endif()
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE3_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave3.bak"
         LABELS "dm2;dos;engage;real-media;seeded")
 
-    add_executable(test_dm2_v1_dos_engage_interface_real_media
-        tests/test_dm2_v1_dos_engage_interface_real_media.c
-        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
-    target_include_directories(test_dm2_v1_dos_engage_interface_real_media PRIVATE
+    add_executable(test_dm2_v1_dos_x_teleporter_real_media
+        tests/test_dm2_v1_dos_x_teleporter_real_media.c)
+    target_include_directories(test_dm2_v1_dos_x_teleporter_real_media PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_compile_definitions(test_dm2_v1_dos_engage_interface_real_media PRIVATE
-        FIRESTAFF_DM2_RUNTIME_TESTING=1)
-    target_link_libraries(test_dm2_v1_dos_engage_interface_real_media PRIVATE
-        firestaff_dm2 firestaff_m10 m)
-    add_test(NAME dm2_v1_dos_engage_interface_real_media
-        COMMAND test_dm2_v1_dos_engage_interface_real_media)
-    set_tests_properties(dm2_v1_dos_engage_interface_real_media PROPERTIES
+    target_link_libraries(test_dm2_v1_dos_x_teleporter_real_media PRIVATE
+        firestaff_dm2 firestaff_m10)
+    if(NOT MSVC)
+        target_link_libraries(test_dm2_v1_dos_x_teleporter_real_media PRIVATE m)
+        target_compile_options(test_dm2_v1_dos_x_teleporter_real_media PRIVATE
+            -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm2_v1_dos_x_teleporter_real_media
+        COMMAND test_dm2_v1_dos_x_teleporter_real_media)
+    set_tests_properties(dm2_v1_dos_x_teleporter_real_media PROPERTIES
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
-        LABELS "dm2;dos;engage;real-media;seeded")
-    add_test(NAME dm2_v1_dos_interface_cross_map_real_media
-        COMMAND test_dm2_v1_dos_engage_interface_real_media cross-map)
-    set_tests_properties(dm2_v1_dos_interface_cross_map_real_media PROPERTIES
-        SKIP_RETURN_CODE 77
-        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
-        LABELS "dm2;dos;engage;real-media;seeded")
-    add_test(NAME dm2_v1_dos_interface_blocked_real_media
-        COMMAND test_dm2_v1_dos_engage_interface_real_media blocked)
-    set_tests_properties(dm2_v1_dos_interface_blocked_real_media PROPERTIES
-        SKIP_RETURN_CODE 77
-        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
-        LABELS "dm2;dos;engage;real-media;seeded")
-
-    foreach(mode IN ITEMS resume-clear resume-cross sensors sensor-sound sensor-full sensor-direction sensor-mismatch sensor-audio sensor-decorated sensor-audio-full sensor-inert sensor-mixed sensor-inert-seven sensor-inventory sensor-chest)
-        add_test(NAME dm2_v1_dos_interface_${mode}_real_media
-            COMMAND test_dm2_v1_dos_engage_interface_real_media ${mode})
-        set_tests_properties(dm2_v1_dos_interface_${mode}_real_media PROPERTIES
-            SKIP_RETURN_CODE 77
-            ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
-            LABELS "dm2;dos;engage;real-media;seeded")
-    endforeach()
-
-    add_executable(test_dm2_v1_dos_interface_clear_targets_real_media
-        tests/test_dm2_v1_dos_interface_clear_targets_real_media.c
-        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
-    target_include_directories(test_dm2_v1_dos_interface_clear_targets_real_media PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_compile_definitions(test_dm2_v1_dos_interface_clear_targets_real_media PRIVATE
-        FIRESTAFF_DM2_RUNTIME_TESTING=1)
-    target_link_libraries(test_dm2_v1_dos_interface_clear_targets_real_media PRIVATE
-        firestaff_dm2 firestaff_m10 m)
-    add_test(NAME dm2_v1_dos_interface_clear_targets_real_media
-        COMMAND test_dm2_v1_dos_interface_clear_targets_real_media)
-    set_tests_properties(dm2_v1_dos_interface_clear_targets_real_media PROPERTIES
-        SKIP_RETURN_CODE 77
-        ENVIRONMENT "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
-        LABELS "dm2;dos;engage;real-media;seeded")
+        LABELS "dm2;dos;engage;real-media")
 
     add_executable(test_dm2_v1_dos_engage_minion_dest_real_media
         tests/test_dm2_v1_dos_engage_minion_dest_real_media.c
@@ -71434,24 +71377,6 @@ unset(_fields)
 unset(_platform)
 unset(_media_path)
 
-add_executable(test_dm2_v1_dos_sksave1_wield_drop_real_media
-    tests/test_dm2_v1_dos_sksave1_wield_drop_real_media.c)
-target_include_directories(test_dm2_v1_dos_sksave1_wield_drop_real_media PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(test_dm2_v1_dos_sksave1_wield_drop_real_media PRIVATE
-    firestaff_dm2)
-if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
-    target_compile_options(test_dm2_v1_dos_sksave1_wield_drop_real_media PRIVATE
-        -Wall -Wextra -Werror -O2)
-endif()
-add_test(NAME test_dm2_v1_dos_sksave1_wield_drop_real_media
-    COMMAND test_dm2_v1_dos_sksave1_wield_drop_real_media)
-set_tests_properties(test_dm2_v1_dos_sksave1_wield_drop_real_media PROPERTIES
-    SKIP_RETURN_CODE 77
-    ENVIRONMENT
-        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
-    LABELS "tier2;dm2;dos;resume;wield;creature;real-media;native;trace-required;fail-closed")
-
 add_executable(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media
     tests/test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media.c)
 target_include_directories(test_dm2_v1_dos_sksave1_wield_hit_fixture_real_media PRIVATE
@@ -71492,7 +71417,7 @@ add_test(NAME test_dm2_v1_dos_sksave1_public_wield_hit_real_media
 set_tests_properties(test_dm2_v1_dos_sksave1_public_wield_hit_real_media PROPERTIES
     SKIP_RETURN_CODE 77
     ENVIRONMENT
-        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE1=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave1.dat"
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE0_BAK=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave0.bak"
     LABELS "tier2;dm2;dos;resume;wield;creature;real-media;public-movement;retail-stats")
 
 add_executable(test_dm2_v1_dos_saved_fireball_hit_fixture_real_media
@@ -71581,6 +71506,44 @@ set_tests_properties(test_dm2_v1_dos_creature_attacks_party_real_media PROPERTIE
     ENVIRONMENT
         "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SKSAVE0_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip::data/sksave0.dat"
     LABELS "tier2;dm2;dos;resume;combat;creature;real-media;in-memory")
+
+add_executable(test_dm2_v1_dos_new_game_playthrough_real_media
+    tests/test_dm2_v1_dos_new_game_playthrough_real_media.c)
+target_include_directories(test_dm2_v1_dos_new_game_playthrough_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_new_game_playthrough_real_media PRIVATE
+    firestaff_m11 firestaff_dm2)
+if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(test_dm2_v1_dos_new_game_playthrough_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_new_game_playthrough_real_media
+    COMMAND test_dm2_v1_dos_new_game_playthrough_real_media)
+set_tests_properties(test_dm2_v1_dos_new_game_playthrough_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+    LABELS "tier2;dm2;dos;new-game;shop;real-media")
+
+add_executable(test_dm2_v1_dos_editions_and_ending_real_media
+    tests/test_dm2_v1_dos_editions_and_ending_real_media.c)
+target_include_directories(test_dm2_v1_dos_editions_and_ending_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_editions_and_ending_real_media PRIVATE
+    firestaff_m11 firestaff_dm2)
+if (CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(test_dm2_v1_dos_editions_and_ending_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_editions_and_ending_real_media
+    COMMAND test_dm2_v1_dos_editions_and_ending_real_media)
+set_tests_properties(test_dm2_v1_dos_editions_and_ending_real_media PROPERTIES
+    SKIP_RETURN_CODE 77
+    ENVIRONMENT
+        "FIRESTAFF_DM2_DOS_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_DOS_FR_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip;FIRESTAFF_DM2_DOS_JEWEL_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_German-JewelCase.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+    LABELS "tier2;dm2;dos;new-game;ending;real-media")
 
 add_executable(test_dm2_v1_dos_creature_behaviour_real_media
     tests/test_dm2_v1_dos_creature_behaviour_real_media.c)

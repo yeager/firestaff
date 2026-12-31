@@ -27,6 +27,8 @@ extern "C" {
     "25247ede4dabb6a71e5dabdfbcd5907d"
 #define DM2_V1_DUNGEON_INPUT_PC_FR_GRAPHICS_MD5 \
     "b4d733576ea60c41737f79f212faf528"
+#define DM2_V1_DUNGEON_INPUT_PC_JEWEL_GRAPHICS_MD5 \
+    "e52ab5e01715042b16a4dcff02052e5d"
 
 typedef struct {
     int active;

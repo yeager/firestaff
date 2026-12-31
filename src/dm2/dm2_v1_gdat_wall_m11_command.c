@@ -5,7 +5,7 @@
 #include <limits.h>
 #include <string.h>
 
-#define DM2_V1_GDAT_WALL_IMG_HEADER_SIZE 10u
+#define DM2_V1_GDAT_WALL_IMG_HEADER_SIZE 8u
 #define DM2_V1_GDAT_WALL_LOCAL_PALETTE_SIZE 16u
 
 /* Exact SKProject dm2data.cpp::table1d6b15, consumed by
@@ -219,6 +219,8 @@ static int decode_anchor(int mode, int x0, int y0, int width, int height,
 /* Exact bounded c_xrect.cpp::DM2_QUERY_BLIT_RECT route for DRAW_WALL.
  * It covers the observed RAW4 chain grammar while preserving source crop
  * offsets. Any unobserved global clip branch remains a no-draw. */
+/* 1 = visible, -1 = nothing of the picture is inside the clip rectangle,
+ * 0 = the rectangle table cannot be read. */
 static int query_raw4_wall_blit_rect(
     const uint8_t *table, size_t table_size, uint16_t rect_number,
     int big_endian, int width, int height,
@@ -333,8 +335,8 @@ static int query_raw4_wall_blit_rect(
     }
     if (current.y != 0 || !decode_anchor(mode, x0, y0, width, height,
                                           &out_destination->x,
-                                          &out_destination->y) ||
-        clip.w <= 0 || clip.h <= 0) return 0;
+                                          &out_destination->y)) return 0;
+    if (clip.w <= 0 || clip.h <= 0) return -1;
     {
         int dx = clip.x - out_destination->x;
         int dy = clip.y - out_destination->y;
@@ -355,8 +357,8 @@ static int query_raw4_wall_blit_rect(
             out_destination->h = height < dy + clip.h ? height : dy + clip.h;
         }
     }
+    if (out_destination->w <= 0 || out_destination->h <= 0) return -1;
     if (out_destination->x < 0 || out_destination->y < 0 ||
-        out_destination->w <= 0 || out_destination->h <= 0 ||
         source_x < 0 || source_y < 0 || source_x + out_destination->w > width ||
         source_y + out_destination->h > height) return 0;
     *out_source_x = source_x;
@@ -457,7 +459,9 @@ int dm2_v1_gdat_wall_m11_command_plan_build_for_scene(
             (!raw || !raw_size || !command->pixels || width <= 0 || height <= 0)) {
             dm2_v1_asset_free_pixels(command->pixels);
             memset(command, 0, sizeof(*command));
-            field = 0x22 + cell;
+            /* SKULLWIN/c_gui_vp.cpp:672-684: without a picture at 0xb0 + n
+             * the wall uses 0x22 + n, with n still the mirrored cell. */
+            field = 0x22 + s_dm2_wall_mirror_cell[cell];
             if (s_dm2_source_cell_lateral[cell] == 0) mirror_flip = 1;
             command = &candidate.commands[candidate.command_count];
             raw = dm2_v1_asset_load_sized(loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
@@ -535,11 +539,18 @@ int dm2_v1_gdat_wall_m11_command_plan_build_for_scene(
             memset(command, 0, sizeof(*command));
             continue;
         }
-        if (
-            !query_raw4_wall_blit_rect(raw4, raw4_size, command->rect_number,
-                                       loader->big_endian,
-                                       width, height, offset_x, offset_y,
-                                       &destination, &source_x, &source_y) ||
+        const int visible = query_raw4_wall_blit_rect(
+            raw4, raw4_size, command->rect_number, loader->big_endian,
+            width, height, offset_x, offset_y,
+            &destination, &source_x, &source_y);
+        if (visible < 0) {
+            /* DM2_DRAW_PICST draws nothing then. Graphics set 0, the void,
+             * keeps its 4x6 stand-in walls off the screen that way. */
+            dm2_v1_asset_free_pixels(command->pixels);
+            memset(command, 0, sizeof(*command));
+            continue;
+        }
+        if (!visible ||
             destination.x > INT16_MAX || destination.y > INT16_MAX ||
             destination.w > UINT16_MAX || destination.h > UINT16_MAX ||
             source_x > UINT16_MAX || source_y > UINT16_MAX) goto fail;

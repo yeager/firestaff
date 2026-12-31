@@ -9,8 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* No font or stats receipt is supplied. The live selected hero must request
- * the missing text, while the dead selected hero must not request it. */
+/* No font or stats receipt is supplied. On the DOS sheet M11 draws this text
+ * on the 224x136 page, so the viewport must not ask for it a second time. */
 static int selected_status_block_count(DM2_Platform platform, int selected, int hp)
 {
     static DM2_V1_BootProfile profile;
@@ -312,7 +312,7 @@ int main(void)
     for (size_t i = 0; i < sizeof(platforms) / sizeof(platforms[0]); ++i) {
         int unselected = selected_status_block_count(platforms[i], 0, 0);
         if (selected_status_block_count(platforms[i], 1, 0) != unselected ||
-            selected_status_block_count(platforms[i], 1, 1) != unselected + 1) {
+            selected_status_block_count(platforms[i], 1, 1) != unselected) {
             fputs("FAIL: selected champion 3-stat text ownership\n", stderr);
             return 1;
         }

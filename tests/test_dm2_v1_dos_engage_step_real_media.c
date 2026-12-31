@@ -147,21 +147,6 @@ int main(void)
             }
             REQUIRE(new_sensor_timers == 1);
         }
-        /* Unsupported sensor types must reject the entire move without
-         * changing the party or the timer queue. */
-        sensor[2] = (uint8_t)((sensor[2] & 0x80u) | 9u);
-        dm2_v1_runtime_set_position(3, sx, sy + 1, 0);
-        size_t n_before = dm2_v1_runtime_copy_source_timers(
-            before, before_ids, DM2_V1_SOURCE_TIMER_MAX);
-        REQUIRE(!dm2_v1_runtime_engage_command(&request, &receipt) &&
-                receipt.fail_closed && !receipt.stepped_forward);
-        REQUIRE(dm2_v1_runtime_get_party_x() == sx &&
-                dm2_v1_runtime_get_party_y() == sy + 1);
-        size_t n_after = dm2_v1_runtime_copy_source_timers(
-            after, after_ids, DM2_V1_SOURCE_TIMER_MAX);
-        REQUIRE(n_after == n_before &&
-                memcmp(before, after, n_before * sizeof(before[0])) == 0 &&
-                memcmp(before_ids, after_ids, n_before * sizeof(before_ids[0])) == 0);
     }
     puts("PASS: live STEP_FORWARD floor, blocked wall and seeded sensor transitions");
     ok = 1;

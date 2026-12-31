@@ -479,7 +479,7 @@ static int mind_blocks_sight(DM2_Mind *m, int x, int y)
 {
     const int raw = mind_tile(m, x, y), kind = raw >> 5;
     if (kind == 0 || kind == 7) return 1;
-    if (kind == 6) return (raw & 5) == 0;
+    if (kind == 6) return (raw & 4) == 0;
     if (kind == 4 && (raw & 7) == 4) {
         const uint16_t door = mind_door_at(m, x, y);
         return door == DM2_MIND_NULL || mind_door_gdat(m, door, 0x0d) == 0u;
@@ -4033,7 +4033,7 @@ static void dm2_runtime_advance_tiles_time(DM2_V1_RuntimeState *rt,
 static void dm2_runtime_item_tile_opened(DM2_V1_RuntimeState *rt,
                                          DM2_V1_DungeonData *dungeon,
                                          int16_t item, int map, int x, int y);
-static int dm2_runtime_missile_move_between_tiles(
+static int dm2_runtime_move_record_between_tiles(
     DM2_V1_RecordPoolSet *pools, DM2_V1_DungeonData *dungeon,
     int source_map, int source_x, int source_y,
     int destination_map, int destination_x, int destination_y,
@@ -4165,7 +4165,7 @@ static int mind_move_to(DM2_Mind *m, int map, int x, int y)
                 return 0;
             }
         } else {
-            if (!dm2_runtime_missile_move_between_tiles(
+            if (!dm2_runtime_move_record_between_tiles(
                     &rt->record_pools, m->dungeon, from_map, from_x, from_y,
                     map, x, y, m->handle, m->handle)) {
                 (void)mind_refresh(m);
@@ -4913,6 +4913,13 @@ static int32_t mind_proceed(DM2_Mind *m, uint8_t command, int *handled)
     case 0x06: case 0x07:
         mind_face_next(m);
         return 0;
+    case 0x0b:
+        /* CREATURE_CCM0B (skcrture.cpp:4495-4520): open or close the door,
+         * whichever slot 0x20 asked for. */
+        if (!mind_door(m, m->slot[0x20] | 0x80, m->x, m->y, x, y,
+                       mind_facing(m)) || m->slot[0x1a] != 0x0bu) return 1;
+        return dm2_v1_invoke_message(&m->rt->timer_queue, m->map, x, y, 0, 2,
+                                     (int32_t)m->rt->tick_count, NULL) ? 0 : 1;
     case 0x0c: case 0x0d:
         result = 0;
         if (m->slot[0x1f] == 0u) {
@@ -4929,9 +4936,16 @@ static int32_t mind_proceed(DM2_Mind *m, uint8_t command, int *handled)
         return mind_delete_self(m);
     case 0x15: case 0x16: {
         const uint16_t other = mind_creature_at(m, x, y);
+        const uint8_t *seen;
         if (other == DM2_MIND_NULL) return 1;
+        seen = dm2_v1_record_pool_address_mut(&m->rt->record_pools,
+                                              (int16_t)other);
+        if (!seen) return 1;
+        /* c_creature.cpp:2407 passes rotation type 0, so slot 0x1d is a
+         * number of quarter turns: 3, then 1 back, or 2 to hand goods over. */
         dm2_runtime_turn_creature(m->rt, m->dungeon, (int16_t)other,
-                                  m->slot[0x1d] & 3);
+            ((dm2_runtime_record_rd16(m->rt, seen + 14) >> 8) +
+             m->slot[0x1d]) & 3);
         return 0;
     }
     case DM2_CCM_PLACE_MERCHANDISE: return mind_place_goods(m);

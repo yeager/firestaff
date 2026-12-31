@@ -1277,7 +1277,7 @@ static int verify_real_pool_direct_roots(
     }
     memset(&receipt, 0, sizeof(receipt));
     ok = dm2_v1_record_pool_restore_raw_sksave_direct_roots(
-        &pools, payload, payload_size, state,
+        &pools, payload, payload_size, state, NULL,
         inventory_query_creature_ai_flags, NULL, &receipt);
     if (ok) {
         uint32_t possession_hash = 2166136261u;

@@ -436,7 +436,7 @@ static void test_frame_day_rollover(void)
           "rollover light recalc handed off when weather allowed");
     CHECK(rc.weather_gate == 1, "weather gate passed");
     CHECK(rc.flash_eval == 0, "quiet seed: no flash");
-    CHECK(rc.draws == 2, "flash eval + RANDBIT draws on the quiet path");
+    CHECK(rc.draws == 1, "only the flash evaluation draws on the quiet path");
 }
 
 static void test_frame_no_rollover_and_gate(void)

@@ -19,45 +19,55 @@ establish identical assets.
 
 ## Remaining work after the 2026-12 audit
 
-These rules were implemented from SKProject source. `DONE-dm2.md` lists which
-ones have also run in original DOS saves. No output has been compared with the
-original executable, so none of this establishes parity.
+PC DOS can be played from New Game to the closing movie. `DONE-dm2.md`
+("From New Game to the ending") says which parts were played with ordinary
+clicks and steps, which with endless health, and which only started by a test.
+The DOS viewport has been compared with the original program in an emulator
+(`DONE-dm2.md`, "Viewport compared with the original program"); the known
+differences are item 11. Most important first:
 
-- Creature thinking follows the PC DOS state machines
-  (`dm2_v1_runtime_creature_mind.inc`). These commands have only been forced
-  on a saved creature with a sanitizer build, never seen to finish their job
-  in play: jumping (0x05), putting down, taking and trading items (0x0B-0x0D,
-  0x15, 0x16, 0x19, 0x29-0x2E), wall switches (0x2F-0x31), ladders
-  (0x35-0x3A), transforming (0x3B, 0x3C) and summoning (0x3E-0x40).
-- Creatures wounded by a blow do not cry out (AI flag 0x8000), input is not
-  locked for 0xA0 frames after the last enemy falls (`v1e0526`), a creature
-  that walks onto a floor plate does not trigger it, the cloud of a dying
-  creature is only recorded, and a creature standing on a pit that opens
-  under it takes no fall damage.
-- SKSAVE0-3 hold records of type 0 and 2 on plain floor tiles. Their pools
-  have no free slot, so each load recycles the same door or text record and
-  several tile chains end in it. A creature appended there is then listed on
-  all those tiles. Find out what the original loader does with these records
-  (`SKULLWIN/c_savegame.cpp` DM2_READ_RECORD_CHECKCODE).
-- Missiles do not trigger wall actuators or drop items into alcoves
-  (`ATTACK_WALL`), push and pull spells (0x89, 0x8A) move nothing, items that
-  hit a creature do not end up in its possession, multi-tile creatures are hit
-  on their own tile only, and items do not land on static furniture.
-- Party spells against real doors, creatures opening doors, creatures falling
-  into pits and torch burning have not been run in an original level.
-- The second missile of a paired wall shooter loses w6 >> 12 energy per step
-  as in `SKULLWIN/c_tim_proc.cpp:1810` and SPX v4 `skevent.cpp`.
-  `SKWINDOS/dm2byg.cpp:2841` passes the direction instead. Settle this against
-  the DOS executable.
-- Creature missiles start in a cell chosen without the champions' position
-  bits.
-- Extended GDAT spell definitions still use the fixed spell table.
-- An opening pit or teleporter leaves a creature in place when its
-  destination is occupied, items moved this way do not trigger floor
-  actuators at the destination, and the random void fall (GDAT word 0x6A) is
-  not ported.
-- The End actuator (0x12) stops the game and shows GDAT 6/0/1. The picture and
-  its rectangle are not verified against any edition.
+1. Play the castle and the final fight without endless health. The route from
+   map 9 to the ending has only been walked with health, stamina, food and
+   water refilled, so the difficulty there is untried.
+2. Play FM Towns, Macintosh and Amiga past the first maps. The runtime rules
+   are shared, but wall and floor clicks, saving to Firestaff's own folder and
+   the closing movie are bound to the three PC DOS editions only.
+3. Play the French and JewelCase editions further. Only New Game, steps,
+   the champion sheet, loading a late save and the closing movie were tried.
+4. Creatures that finish these commands in play have not been seen: jumping
+   (0x05), putting down, taking and trading items (0x0B-0x0D, 0x15, 0x16,
+   0x19, 0x29-0x2E), wall switches (0x2F-0x31), ladders (0x35-0x3A),
+   transforming (0x3B, 0x3C) and summoning (0x3E-0x40).
+5. Creatures wounded by a blow do not cry out (AI flag 0x8000).
+6. Presentation: pressed-state pictures of some panels, the jitter of the
+   speed aura, the enchantment aura, rain seen through the hole of a gate and
+   items lying beyond a gate are not drawn. Side ornaments take clicks in a
+   rectangle instead of their outline. The restart choice after a defeat keeps
+   a grey strip whose source was not found.
+7. A champion's items that a creature carries off (bones included) can only be
+   recovered by killing that creature. This follows the source, but was not
+   compared with the original program.
+8. SKSAVE0-3 hold records of type 0 and 2 on plain floor tiles. Their pools
+   have no free slot, so each load recycles the same door or text record and
+   several tile chains end in it. A creature appended there is then listed on
+   all those tiles. Find out what the original loader does with these records
+   (`SKULLWIN/c_savegame.cpp` DM2_READ_RECORD_CHECKCODE).
+9. The second missile of a paired wall shooter loses w6 >> 12 energy per step
+   as in `SKULLWIN/c_tim_proc.cpp:1810` and SPX v4 `skevent.cpp`.
+   `SKWINDOS/dm2byg.cpp:2841` passes the direction instead. Settle this
+   against the DOS executable.
+10. Extended GDAT spell definitions still use the fixed spell table.
+11. Viewport differences that are left against the original program:
+   pillars, braziers and other tall objects four squares away are not drawn;
+   some wall ornaments two squares away have the wrong size or place; hidden
+   parts of hedges, some outdoor trees and the lit level of a few squares
+   (maps 7, 14-19, 24, 29, 31, 32, 36 and 38) differ; black pixels in the wood
+   behind the action icons are treated as transparent.
+12. A thrown dagger, stone or arrow is not drawn while it flies. The flight
+   and its hit work. Source: `SKULLWIN/c_gui_vp.cpp` DM2_DRAW_FLYING_ITEM.
+13. Macintosh: only the view, the status panel and turning and walking have
+   been looked at. Clicks on hands, the champion sheet and the disk do
+   nothing, and the squad figures and floor items are missing.
 
 ## DOS HMP playback
 

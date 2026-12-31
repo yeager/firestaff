@@ -376,8 +376,11 @@ int dm2_v1_read_record_checkcode(
             }
             *child_owner = 0xfffeu;
             session->nested_creature = 1;
-            int rc = dm2_v1_read_record_checkcode(session, cb, child_owner,
-                                                   -1, 0, 0, 1);
+            /* c_savegame.cpp:914: only the possessions of a creature that
+             * uses the static record layout carry a direction each. */
+            int rc = dm2_v1_read_record_checkcode(
+                session, cb, child_owner, -1, 0,
+                mask == dm2_v1_save_record_mask_creature_ai_spec() ? 1 : 0, 1);
             session->nested_creature = saved;
             if (rc) return rc;
         } else if (record_type == 9) {
@@ -411,6 +414,16 @@ int dm2_v1_read_record_checkcode(
                         cb->add_possession_index(cb->ctx, record_link);
                     }
                     session->possessions_read++;
+                } else if (cb->child_owner) {
+                    /* c_savegame.cpp:945-946: a map without a creature. */
+                    uint16_t *child_owner = NULL;
+                    if (cb->child_owner(cb->ctx, record_link,
+                                        &child_owner) != 0 || !child_owner) {
+                        session->failure_reason =
+                            DM2_READ_RECORD_FAILURE_CHILD_OWNER;
+                        return -1;
+                    }
+                    *child_owner = 0xfffeu;
                 }
             }
         } else if (record_type == 0xe) {

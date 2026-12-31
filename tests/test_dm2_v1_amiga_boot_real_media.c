@@ -312,7 +312,7 @@ int main(void)
                        squad_formation_rect.valid &&
                        squad_formation_rect.raw4_hash &&
                        dm2_v1_boot_query_blit_rect_for_dimensions(
-                           &profile, 0x53u, 17, 17, &figure_rect) &&
+                           &profile, 0x35u, 17, 17, &figure_rect) &&
                        figure_rect.w == 17 && figure_rect.h == 17,
                    "the Amiga squad figure uses the source formation and icon rectangles");
             figure_destination = (DM2_V1_ViewportRect){
@@ -330,7 +330,7 @@ int main(void)
                        figure->format == DM2_IMG_FMT_IMG3 &&
                        figure->width == 17 && figure->height == 17 &&
                        figure->source_transparency_key == 12u &&
-                       figure->destination_rect_id == 0x53u &&
+                       figure->destination_rect_id == 0x35u &&
                        figure->destination_table_hash ==
                            squad_formation_rect.raw4_hash &&
                        figure->palette_hash && figure->decoded_hash,

@@ -1,0 +1,287 @@
+/*
+ * m11_dm2_sheet_hud.inc - DOS character sheet details, hand icons in the
+ * champion boxes and the message line at the bottom of the screen.
+ *
+ * Included once by m11_game_view.c.  Follows SKWINSPX/src/v4/skguidrw.cpp
+ * (DRAW_ITEM_ICON 2414, DRAW_PLAYER_3STAT_TEXT 2071, REFRESH_PLAYER_STAT_DISP
+ * 3073) and sktext.cpp (DISPLAY_HINT_TEXT 159).
+ */
+
+static int m11_dm2_is_dos_profile(const DM2_V1_BootProfile *profile)
+{
+    return profile && (profile->platform == DM2_PLATFORM_PC_EN ||
+                       profile->platform == DM2_PLATFORM_PC_FR ||
+                       profile->platform == DM2_PLATFORM_PC_JEWEL);
+}
+
+static int m11_dm2_ui_colors(const DM2_V1_BootProfile *profile,
+                             uint8_t colors[16])
+{
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceActionTable actions;
+    if (!dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile,
+                                       &palette) ||
+        !dm2_v1_boot_interface_action_table((DM2_V1_BootProfile *)profile,
+                                            &actions)) return 0;
+    memcpy(colors, palette.palette16, 16u);
+    return dm2_v1_interface_action_table_remap_palette(
+        &actions, colors, 16u, 0u, -1, -1);
+}
+
+/* DRAW_STRONG_TEXT: a black shadow below and to the right of the letters. */
+static void m11_dm2_ui_string(uint8_t *fb, int width, int height,
+                              const uint8_t *font, const uint8_t *colors,
+                              int x, int y, const char *text, int color)
+{
+    for (int pass = 0; pass < 3; ++pass)
+        for (int i = 0; text[i]; ++i) {
+            const uint8_t ch = (uint8_t)text[i];
+            if (ch >= 128u) continue;
+            for (int row = 0; row < 6; ++row) {
+                const uint8_t bits = font[row * 128 + ch];
+                for (int col = 0; col < 5; ++col) {
+                    const int px = x + i * 6 + col + (pass == 1);
+                    const int py = y + row + (pass == 0);
+                    if ((bits & (0x10u >> col)) && px >= 0 && px < width &&
+                        py >= 0 && py < height)
+                        fb[(size_t)py * (size_t)width + (size_t)px] =
+                            colors[pass < 2 ? 0 : color];
+                }
+            }
+        }
+}
+
+/* One picture at a RAW4 rectangle, colour 12 transparent. A frame picture is
+ * placed one pixel outside the 16x16 slot (_2405_011f_RECT). */
+static void m11_dm2_ui_picture(uint8_t *fb, int width, int height,
+                               const DM2_V1_BootProfile *profile,
+                               const DM2_V1_AssetLoader *loader,
+                               int category, int index, int entry,
+                               uint16_t rect_id, int frame)
+{
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    DM2_V1_InterfaceRect rect;
+    int16_t source_x = 0, source_y = 0;
+    int image_width = 0, image_height = 0;
+    uint8_t *pixels;
+    memset(&summary, 0, sizeof(summary));
+    if (!dm2_v1_query_gdat_summary_image_receipt(loader, category, index,
+                                                 entry, &summary) ||
+        !summary.accepted || summary.colors != 16u ||
+        summary.metadata.bits_per_pixel != 4u) return;
+    pixels = dm2_v1_asset_load_image_field(loader, category, index, entry,
+                                           &image_width, &image_height,
+                                           &format);
+    if (!pixels) return;
+    if ((format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4) &&
+        dm2_v1_boot_query_blit_rect_details(profile, rect_id,
+            frame ? 16 : image_width, frame ? 16 : image_height,
+            &rect, &source_x, &source_y)) {
+        if (frame) {
+            rect.x -= 1;
+            rect.y -= 1;
+            rect.w += 2;
+            rect.h += 2;
+            source_x = source_y = 0;
+        }
+        for (int y = 0; y < rect.h; ++y)
+            for (int x = 0; x < rect.w; ++x) {
+                const int sx = source_x + x, sy = source_y + y;
+                const int dx = rect.x + x, dy = rect.y + y;
+                uint8_t color;
+                if (sx < 0 || sy < 0 || sx >= image_width ||
+                    sy >= image_height || dx < 0 || dy < 0 || dx >= width ||
+                    dy >= height) continue;
+                color = pixels[(size_t)sy * (size_t)image_width + (size_t)sx];
+                if (color < 16u && color != 12u)
+                    fb[(size_t)dy * (size_t)width + (size_t)dx] =
+                        summary.palette16[color];
+            }
+    }
+    dm2_v1_asset_free_pixels(pixels);
+}
+
+/* Frame and empty-slot outline of the first six slots. The item itself is
+ * drawn by the caller. */
+static void m11_dm2_ui_slot(uint8_t *fb, int width, int height,
+                            const DM2_V1_BootProfile *profile,
+                            const DM2_V1_AssetLoader *loader,
+                            int champion, int slot, uint16_t rect_id,
+                            int empty)
+{
+    uint8_t frame, outline;
+    if (!dm2_v1_runtime_get_item_slab(champion, slot, &frame, &outline))
+        return;
+    m11_dm2_ui_picture(fb, width, height, profile, loader, 1, 2, frame,
+                       rect_id, 1);
+    if (empty)
+        m11_dm2_ui_picture(fb, width, height, profile, loader,
+                           DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, outline,
+                           rect_id, 0);
+}
+
+/* DRAW_ITEMS_HANDS_OR_INVENTORY slots 0..7: both hands of every champion
+ * whose sheet is closed. A champion on trial is left out. */
+static void m11_dm2_draw_status_hands(const M11_GameViewState *state,
+                                      uint8_t *fb, int width, int height)
+{
+    const DM2_V1_BootProfile *profile =
+        (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    const DM2_V1_AssetLoader *loader;
+    const int open = dm2_v1_runtime_get_inventory_eye_champion_index();
+    const int count = dm2_v1_runtime_get_champion_count();
+    if (!m11_dm2_is_dos_profile(profile) ||
+        !(loader = dm2_v1_boot_asset_loader(profile))) return;
+    for (int champion = 0; champion < count && champion < 4; ++champion) {
+        if (champion == open || champion == dm2_v1_runtime_pending_champion())
+            continue;
+        for (int hand = 0; hand < 2; ++hand) {
+            const uint16_t rect_id = (uint16_t)(0xd1 + champion * 2 + hand);
+            DM2_V1_RuntimeInventoryIconSource item;
+            const int held = dm2_v1_runtime_get_inventory_icon_source(
+                (uint8_t)champion, (uint8_t)hand, &item);
+            DM2_V1_RuntimeSourceHeroStateReceipt hero;
+            if (!dm2_v1_runtime_get_source_hero_state((uint8_t)champion,
+                                                      &hero) ||
+                hero.cur_hp == 0) continue;
+            m11_dm2_ui_slot(fb, width, height, profile, loader, champion,
+                            hand, rect_id, !held);
+            if (held)
+                m11_dm2_ui_picture(fb, width, height, profile, loader,
+                                   item.category, item.item_type,
+                                   item.image_field, rect_id, 0);
+        }
+    }
+}
+
+/* Health, stamina, mana and load on the sheet, plus the frames round the
+ * mouth and eye. */
+static void m11_dm2_draw_sheet_text(const DM2_V1_BootProfile *profile,
+                                    const DM2_V1_AssetLoader *loader,
+                                    uint8_t *page, int width, int height)
+{
+    const int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    int v[6];
+    DM2_V1_GdatTextReceipt line;
+    const uint8_t *font = NULL;
+    uint8_t colors[16], fields[2];
+    uint32_t font_hash = 0u;
+    char text[4][64];
+    int text_colors[4] = { 13, 13, 13, 13 };
+    int load = 0, max = 0;
+    size_t n = 0u;
+    if (!m11_dm2_is_dos_profile(profile) || champion < 0 || champion >= 4 ||
+        !dm2_v1_runtime_get_hero_vitals(champion, v) ||
+        !m11_dm2_ui_colors(profile, colors) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) || !font) return;
+    snprintf(text[0], sizeof(text[0]), "%d/%d", v[0], v[1]);
+    snprintf(text[1], sizeof(text[1]), "%d/%d", v[2] / 10, v[3] / 10);
+    snprintf(text[2], sizeof(text[2]), "%d/%d", v[4], v[5]);
+    text[3][0] = '\0';
+    memset(&line, 0, sizeof(line));
+    if (dm2_v1_runtime_get_hero_load(champion, &load, &max) &&
+        dm2_v1_query_gdat_text_receipt(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0x2a, &line) &&
+        line.accepted) {
+        /* FORMAT_SKSTR codes 12, 13 and 14: load, its tenths and the limit. */
+        for (const char *p = (const char *)line.text;
+             *p && n + 8u < sizeof(text[3]); ++p) {
+            if (*p != 1) {
+                text[3][n++] = *p;
+                continue;
+            }
+            if (!*++p) break;
+            if (*p - 32 >= 12 && *p - 32 <= 14)
+                n += (size_t)snprintf(text[3] + n, sizeof(text[3]) - n, "%d",
+                    *p - 32 == 12 ? load / 10 : *p - 32 == 13 ? load % 10
+                                                              : max / 10);
+        }
+        text[3][n] = '\0';
+        text_colors[3] = load > max ? 8 : load * 8 > max * 5 ? 11 : 13;
+    }
+    for (int i = 0; i < 4; ++i) {
+        DM2_V1_InterfaceRect rect;
+        const int length = (int)strlen(text[i]);
+        if (length && dm2_v1_boot_query_blit_rect_for_dimensions(
+                (DM2_V1_BootProfile *)profile,
+                (uint16_t)(i < 3 ? 0x226 + i : 0x22b), length * 6 - 1, 5,
+                &rect))
+            m11_dm2_ui_string(page, width, height, font, colors, rect.x,
+                              rect.y, text[i], text_colors[i]);
+    }
+    if (dm2_v1_runtime_get_status_indicator_fields(&fields[0], &fields[1]))
+        for (int i = 0; i < 2; ++i)
+            m11_dm2_ui_picture(page, width, height, profile, loader, 1, 2,
+                               fields[i], (uint16_t)(0x221 + i), 1);
+}
+
+/* Collect the sentences the runtime has queued. A line feed starts a new
+ * line and removes the old one; other text continues the current line. */
+static void m11_dm2_pull_hint_text(M11_GameViewState *state)
+{
+    char text[sizeof(state->dm2HintText)];
+    int color = 15;
+    while (dm2_v1_runtime_take_hint_text(text, sizeof(text), &color)) {
+        const char *start = text;
+        size_t end = strlen(text), used;
+        while (end > 0u && text[end - 1u] == '\n') text[--end] = '\0';
+        if (strchr(text, '\n')) {
+            start = strrchr(text, '\n') + 1;
+            state->dm2HintText[0] = '\0';
+        }
+        if (!*start) continue;
+        used = strlen(state->dm2HintText);
+        if (state->dm2HintColor != color ||
+            used + strlen(start) + 1u > sizeof(state->dm2HintText)) used = 0u;
+        snprintf(state->dm2HintText + used, sizeof(state->dm2HintText) - used,
+                 "%s", start);
+        state->dm2HintColor = color;
+        /* sktext.cpp:155: the line stays for 70 game ticks. */
+        state->dm2HintUntilTick = state->dm2State.tick_count + 70;
+    }
+}
+
+/* The black strip at y 180..199 (RAW4 rectangle 15). The original scrolls a
+ * long sentence and leaves its last line; both lines are kept here. */
+static void m11_dm2_draw_hint_text(const M11_GameViewState *state,
+                                   uint8_t *fb, int width, int height)
+{
+    const DM2_V1_BootProfile *profile =
+        (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0u;
+    uint8_t colors[16];
+    char lines[2][54];
+    const char *p = state->dm2HintText;
+    int count = 0;
+    if (!*p || state->dm2State.tick_count >= state->dm2HintUntilTick ||
+        !m11_dm2_is_dos_profile(profile) || height < 200 ||
+        !m11_dm2_ui_colors(profile, colors) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                          &font, &font_hash) || !font) return;
+    while (*p) {
+        int n = (int)strlen(p);
+        if (n > 53) {
+            n = 53;
+            while (n > 0 && p[n] != ' ') --n;
+            if (n == 0) n = 53;
+        }
+        if (count == 2) {
+            memcpy(lines[0], lines[1], sizeof(lines[0]));
+            count = 1;
+        }
+        memcpy(lines[count], p, (size_t)n);
+        lines[count++][n] = '\0';
+        p += n;
+        while (*p == ' ') ++p;
+    }
+    for (int y = 180; y < 200; ++y)
+        memset(fb + (size_t)y * (size_t)width, colors[0],
+               (size_t)(width < 320 ? width : 320));
+    for (int i = 0; i < count; ++i)
+        m11_dm2_ui_string(fb, width, height, font, colors, 0,
+                          count == 1 ? 191 : 182 + i * 9, lines[i],
+                          state->dm2HintColor & 15);
+}

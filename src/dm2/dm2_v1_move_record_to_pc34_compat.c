@@ -22,9 +22,9 @@
  *   DM2_CUT_RECORD_FROM: unlinks record from source chain
  *   DM2_APPEND_RECORD_TO: links record into destination chain
  *
- * Fail-closed: the record chain manipulation and actuator dispatch
- * are not yet bound.  This module classifies the move and returns
- * a receipt; the runtime fires actuators separately.
+ * The cut and append happen here.  Floor plates, key holes and other
+ * actuators that react to the move belong to the runtime, which registers a
+ * trigger and is told about each cut and append.
  */
 
 #include "dm2_v1_move_record_to_pc34_compat.h"
@@ -51,6 +51,27 @@ static int move_sync_record_link(DM2_V1_RecordPoolSet *pool_set,
     return 1;
 }
 
+static DM2_V1_MoveRecordTrigger move_trigger;
+static void *move_trigger_context;
+
+void dm2_v1_move_record_set_trigger(DM2_V1_MoveRecordTrigger trigger,
+                                    void *context)
+{
+    move_trigger = trigger;
+    move_trigger_context = context;
+}
+
+void dm2_v1_move_record_notify(DM2_V1_RecordPoolSet *pool_set,
+                               DM2_V1_DungeonData *dungeon,
+                               DM2_V1_SourceTimerQueue *queue, int stage,
+                               uint16_t record, int map, int x, int y,
+                               uint32_t game_tick)
+{
+    if (move_trigger)
+        move_trigger(move_trigger_context, pool_set, dungeon, queue, stage,
+                     record, map, x, y, game_tick);
+}
+
 int dm2_v1_move_record_to(
     DM2_V1_RecordPoolSet *pool_set,
     DM2_V1_DungeonData *dungeon,
@@ -65,9 +86,6 @@ int dm2_v1_move_record_to(
     uint32_t game_tick,
     DM2_V1_MoveRecordToReceipt *receipt)
 {
-    (void)queue;
-    (void)game_tick;
-
     if (!receipt) return 0;
     memset(receipt, 0, sizeof(*receipt));
 
@@ -120,6 +138,10 @@ int dm2_v1_move_record_to(
                  !move_sync_record_link(pool_set, dungeon,
                                         cut_rc.preceding_object_id))) {
                 receipt->fail_closed = 1;
+            } else {
+                dm2_v1_move_record_notify(pool_set, dungeon, queue,
+                    DM2_V1_MOVE_TRIGGER_REMOVED, (uint16_t)record_handle,
+                    current_map, from_x, from_y, game_tick);
             }
         } else {
             receipt->fail_closed = 1;
@@ -141,6 +163,9 @@ int dm2_v1_move_record_to(
                 ((uint16_t)record_handle & 0x3fffu) |
                 (((uint16_t)dest_direction & 0x3u) << 14));
         }
+        dm2_v1_move_record_notify(pool_set, dungeon, queue,
+            DM2_V1_MOVE_TRIGGER_ADDING, destination_handle, current_map,
+            dest_x, dest_y, game_tick);
         memset(&app_rc, 0, sizeof(app_rc));
         if (dm2_v1_skproject_append_record_to(
                 dungeon, destination_handle, NULL,
@@ -152,6 +177,10 @@ int dm2_v1_move_record_to(
                  !move_sync_record_link(pool_set, dungeon,
                                         app_rc.tail_object_id))) {
                 receipt->fail_closed = 1;
+            } else {
+                dm2_v1_move_record_notify(pool_set, dungeon, queue,
+                    DM2_V1_MOVE_TRIGGER_ADDED, destination_handle,
+                    current_map, dest_x, dest_y, game_tick);
             }
         } else {
             receipt->fail_closed = 1;

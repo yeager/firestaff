@@ -144,15 +144,15 @@ int dm2_v1_continue_tick_generator(
      * ulrshift. Direct right shifts keep higher W4 bits out after C's
      * integer promotion; the original map-1 tick generator has W4=0x0080. */
     if ((w4 & 0x18) == 0x18) {
-        /* Alternating mode */
-        uint8_t toggle = (timer_state->timer_yb >> 1) & 1;
-        toggle ^= 1;
-        param = toggle;
+        /* Alternating mode: c_tim_proc.cpp:1026-1046 flips bit 8 of the
+         * timer's word B (its low byte is the period multiplier), sends
+         * action 0 and 1 in turn, and only stops after an action 1. */
+        uint8_t toggle = (uint8_t)((timer_state->timer_b_bit8 & 1u) ^ 1u);
+        param = 0;
         timer_state->timer_b_bit8 = toggle;
         uint16_t act_bits = (w4 >> 2) & 1u;
         remaining = (int)(act_bits | toggle);
-        uint8_t yb_bit0 = (timer_state->timer_yb & 1) == 0 ? 1 : 0;
-        action = yb_bit0;
+        action = toggle == 0 ? 1u : 0u;
     } else {
         /* Normal mode */
         action = (w4 >> 2) & 1u;
@@ -451,7 +451,7 @@ int dm2_v1_process_cloud_tile(
 
         if (cb->get_creature_at) {
         int16_t creature = cb->get_creature_at(ctx, (int16_t)xA, (int16_t)yA);
-        if (creature >= 0 &&
+        if (creature != -1 &&
             (!cb->is_creature_immune || !cb->is_creature_immune(ctx, creature)) &&
             cb->attack_creature) {
                 int16_t damage = cb->calc_cloud_damage
@@ -535,7 +535,7 @@ int dm2_v1_step_missile(
     }
 
     int16_t creature = cb->get_creature_at ? cb->get_creature_at(ctx, nx, ny) : -1;
-    if (creature >= 0) {
+    if (creature != -1) {
         int reflect = 0;
         if (cb->query_creature_ai_spec_flags)
             reflect = (cb->query_creature_ai_spec_flags(ctx, creature) & 0x2) != 0;

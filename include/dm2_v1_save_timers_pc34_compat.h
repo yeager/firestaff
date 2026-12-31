@@ -45,8 +45,10 @@ extern "C" {
 
 #define DM2_V1_SAVE_TIMER_RECORD_SIZE 12u /* c_timer.h:8 sizeof(c_tim) 0xc */
 #define DM2_V1_SAVE_TIMER_MASK_SIZE 12u
-/* dm2data.cpp:97-99 owns vsgame[120], the serialized c_tim workspace. */
-#define DM2_V1_SAVE_TIMER_MAX 120u
+/* c_savegame.cpp:395-454 sizes c_tim as 50 entries plus the creature, missile
+ * and cloud records; a timer number has ten bits in the file (:949-968).
+ * dm2data.cpp's vsgame[120] counts bytes of another buffer. */
+#define DM2_V1_SAVE_TIMER_MAX 1024u
 
 typedef struct {
     uint8_t bytes[DM2_V1_SAVE_TIMER_RECORD_SIZE];

@@ -1432,6 +1432,66 @@ int dm2_v1_dungeon_insert_first_thing_empty_tile(
     return 0;
 }
 
+/* skdungn.cpp:1240-1268 CUT_RECORD_FROM clears a tile's record bit and closes
+ * the gap in the ground stacks when its last record leaves. Helpers that only
+ * store END in the slot leave both behind; free them here so the 300 spare
+ * slots last a whole game. Returns the number of freed slots. */
+int dm2_v1_dungeon_release_empty_tiles(DM2_V1_DungeonData *d)
+{
+    int column = 0, from = 0, to = 0;
+    uint8_t *stacks;
+    if (!d || !d->raw_data || d->square_bytes != 1 ||
+        d->column_index_base < 0 || d->square_first_thing_base < 0 ||
+        d->square_first_thing_count <= 0 ||
+        d->square_first_thing_base + d->square_first_thing_count * 2 >
+            d->raw_size ||
+        d->column_index_base + dm2_v1_dungeon_total_columns(d) * 2 >
+            d->raw_size)
+        return 0;
+    stacks = d->raw_data + d->square_first_thing_base;
+    /* Only a layout whose slots follow the tiles in order can be packed. */
+    for (int level = 0; level < d->level_count; ++level) {
+        for (int x = 0; x < d->level_widths[level]; ++x, ++column) {
+            if (dm2_v1_dungeon_rd16(d, d->raw_data + d->column_index_base +
+                                           column * 2) != from)
+                return 0;
+            for (int y = 0; y < d->level_heights[level]; ++y) {
+                const int tile =
+                    dm2_v1_dungeon_byte_square_offset(d, level, x, y);
+                if (tile < 0 || tile >= d->raw_size) return 0;
+                if (d->raw_data[tile] & 0x10u) ++from;
+            }
+        }
+    }
+    if (from > d->square_first_thing_count) return 0;
+    column = from = 0;
+    for (int level = 0; level < d->level_count; ++level) {
+        for (int x = 0; x < d->level_widths[level]; ++x, ++column) {
+            dm2_v1_dungeon_wr16(d, d->raw_data + d->column_index_base +
+                                       column * 2, (uint16_t)to);
+            for (int y = 0; y < d->level_heights[level]; ++y) {
+                const int tile =
+                    dm2_v1_dungeon_byte_square_offset(d, level, x, y);
+                uint16_t head;
+                if (!(d->raw_data[tile] & 0x10u)) continue;
+                head = dm2_v1_dungeon_rd16(d, stacks + from++ * 2);
+                if (head == DM2_THING_END_MARKER)
+                    d->raw_data[tile] &= 0xefu;
+                else
+                    dm2_v1_dungeon_wr16(d, stacks + to++ * 2, head);
+            }
+        }
+    }
+    if (from != to) {
+        memmove(stacks + to * 2, stacks + from * 2,
+                (size_t)(d->square_first_thing_count - from) * 2u);
+        for (int i = d->square_first_thing_count - (from - to);
+             i < d->square_first_thing_count; ++i)
+            dm2_v1_dungeon_wr16(d, stacks + i * 2, DM2_THING_NULL_MARKER);
+    }
+    return from - to;
+}
+
 int dm2_v1_skproject_get_tile_value(
     const DM2_V1_DungeonData *d,
     int level,

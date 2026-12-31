@@ -173,7 +173,7 @@ int main(void)
                   static_plan.position_5x5 == 6 &&
                   static_plan.clip_rect_id == (0x8000 | 5081) &&
                   static_plan.y_distance == 1 &&
-                  static_plan.stretch_factor64 == 0x40 &&
+                  static_plan.stretch_factor64 == 0x2b &&
                   static_plan.image_field == 0 &&
                   static_plan.flip_mirror == 0 &&
                   static_plan.slot_x_offset == 2 &&
@@ -184,7 +184,7 @@ int main(void)
                   static_plan.position_5x5 == 8 &&
                   static_plan.clip_rect_id == (0x8000 | 5158) &&
                   static_plan.y_distance == 2 &&
-                  static_plan.stretch_factor64 == 0x2b &&
+                  static_plan.stretch_factor64 == 0x1c &&
                   static_plan.image_field == 4 &&
                   static_plan.flip_mirror == 1 &&
                   static_plan.slot_x_offset == -3 &&

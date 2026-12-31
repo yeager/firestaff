@@ -214,12 +214,13 @@ static int dm2_v1_game_load_restore_saved_weather(
      * set through QUERY_GDAT_ENTRY_DATA_INDEX(8, v1d6c02, 11, 0x66).
      * This is the missing non-serialized selector required by the saved
      * weather state. */
-    if (graphicsset < 0 || graphicsset > UINT8_MAX ||
-        !dm2_v1_query_gdat_entry_data_index(source->asset_loader, 8,
-                                             graphicsset, 11, 0x66, &zone) ||
-        zone > DM2_V1_UPDATE_WEATHER_MAX_ZONE) {
-        return 0;
-    }
+    if (graphicsset < 0 || graphicsset > UINT8_MAX) return 0;
+    /* A graphics set without that entry, such as the void of map 38, reads
+     * as zero (c_loadlevel.cpp:800-807). */
+    if (!dm2_v1_query_gdat_entry_data_index(source->asset_loader, 8,
+                                             graphicsset, 11, 0x66, &zone))
+        zone = 0u;
+    if (zone > DM2_V1_UPDATE_WEATHER_MAX_ZONE) return 0;
     /* QUERY_GDAT_ENTRY_DATA_INDEX returns source zero when this optional
      * global entry is absent.  Preserve that return convention rather than
      * turning a valid source-zero into an admission failure. */
@@ -261,9 +262,16 @@ static int dm2_v1_game_load_restore_saved_weather(
     if (day_start_hour > 23u) day_start_hour = 23u;
     candidate->source_weather_chain.day_offset =
         (int32_t)day_start_hour * DM2_V1_WEATHER_DAY_TICKS;
-    candidate->source_weather_chain.storm_request = 1;
-    /* v1e146e/v1e1470/v1e1476 and transient command gates are initialized
-     * to zero by dm2data.cpp and are not serialized. */
+    /* v1e1470 and v1e1476 are not in the file. DM2_READ_DUNGEON_STRUCTURE
+     * sets them with DM2_weather_3df7_0037(1) (c_savegame.cpp:546) before
+     * GAME_LOAD reads the rest of the save. */
+    {
+        DM2_V1_DropRng rng;
+        memset(&rng, 0, sizeof(rng));
+        rng.random = candidate->source_random_seed;
+        (void)dm2_v1_weather_transition(&candidate->source_weather_chain,
+            (int32_t)candidate->source_game_tick, 1, &rng, NULL);
+    }
     if (candidate->source_weather_chain.pattern_row < 0 ||
         candidate->source_weather_chain.pattern_row >=
             DM2_V1_UPDATE_WEATHER_PATTERN_ROWS ||
@@ -1179,10 +1187,10 @@ int dm2_v1_game_load_world_owner_materialize_dynamic_caii(
                     &sound_state, 0x0f, (int8_t)record[4],
                     (int8_t)something.noise_index, 0x46, 0x80,
                     candidate->x, candidate->y, 1, &env, &noise)) {
-                /* A non-audible map gate is the source's normal no-op.
-                 * Missing occlusion, class triple or sample ownership is
-                 * not; preserve the whole GAME_LOAD candidate instead. */
-                if (!noise.rejected_map_gate) goto rollback;
+                /* A non-audible map gate and a creature without this sound
+                 * are the source's normal no-ops (c_sfx.cpp:156-169). */
+                if (!noise.rejected_map_gate && !noise.rejected_query_miss)
+                    goto rollback;
                 ++receipt.noise_map_gate_count;
             } else {
                 ++receipt.noise_queue_count;
@@ -2050,50 +2058,14 @@ static int dm2_v1_game_load_owner_get_teleporter_detail(
     int y,
     DM2_V1_SkprojectTeleporterDetail *out_detail)
 {
-    const uint8_t *origin_tiles;
-    const uint8_t *destination_tiles;
-    const uint8_t *origin_record;
-    DM2_V1_SkprojectQuery0cee0897Receipt origin_receipt;
-    DM2_V1_SkprojectGetTeleporterDetailReceipt detail_receipt;
-    uint16_t first_link;
-    uint16_t word4;
-    uint8_t source_detail;
-    uint8_t destination_map;
-    int16_t origin_width;
-    int16_t origin_height;
-    int16_t destination_width;
-    int16_t destination_height;
+    DM2_V1_SkprojectGetTeleporterDetailReceipt receipt;
 
     if (out_detail) memset(out_detail, 0, sizeof(*out_detail));
     if (!owner || !out_detail || map < 0 || map >= owner->dungeon.level_count)
         return 0;
-    origin_tiles = dm2_v1_dungeon_level_tile_data(&owner->dungeon, map,
-                                                   &origin_width, &origin_height);
-    if (!origin_tiles || x < 0 || y < 0 || x >= origin_width || y >= origin_height)
-        return 0;
-    memset(&origin_receipt, 0, sizeof(origin_receipt));
-    if (!dm2_v1_skproject_query_0cee_0897(
-            (int16_t)x, (int16_t)y, origin_tiles, origin_width, origin_height,
-            &owner->record_pools, &first_link, &source_detail,
-            &origin_receipt) || !origin_receipt.valid || source_detail == 0u ||
-        !(origin_record = dm2_v1_record_pool_address(&owner->record_pools,
-                                                      (int16_t)first_link))) {
-        return 0;
-    }
-    word4 = (uint16_t)origin_record[4] | ((uint16_t)origin_record[5] << 8);
-    destination_map = (uint8_t)(word4 >> 8);
-    if (destination_map >= (uint8_t)owner->dungeon.level_count)
-        return 0;
-    destination_tiles = dm2_v1_dungeon_level_tile_data(
-        &owner->dungeon, (int)destination_map, &destination_width,
-        &destination_height);
-    if (!destination_tiles) return 0;
-    memset(&detail_receipt, 0, sizeof(detail_receipt));
-    return dm2_v1_skproject_get_teleporter_detail(
-        (int16_t)x, (int16_t)y, origin_tiles, origin_width, origin_height,
-        &owner->record_pools, (uint8_t)map, destination_tiles,
-        destination_width, destination_height, out_detail, &detail_receipt) &&
-        detail_receipt.valid && detail_receipt.dest_map == destination_map;
+    return dm2_v1_skproject_get_teleporter_detail_dungeon(
+        &owner->dungeon, &owner->record_pools, map, x, y, out_detail,
+        &receipt) && receipt.valid;
 }
 
 static int dm2_v1_game_load_owner_materialize_move_2fcf_0b8b(
@@ -4064,7 +4036,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_moverec_timer(
     if (!party_move && !dm2_v1_sound_queue_noise_gen1(
             &sound_state, 3, 0, (int8_t)0x89, 0x61, 0x80,
             (int16_t)x, (int16_t)y, 1, &sound_env, &sound_receipt)) {
-        if (!sound_receipt.rejected_map_gate) {
+        if (!sound_receipt.rejected_map_gate &&
+            !sound_receipt.rejected_query_miss) {
             receipt.blocked_sound = 1;
             goto moverec_rollback;
         }
@@ -5784,13 +5757,15 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_door_step_timer(
             int door_type = (int)(receipt.door_record_attributes_before & 1u);
             int have_door_gfx = 0;
             if (door_type == 0 && candidate->dungeon.map_use_door0[map]) {
-                have_door_gfx = dm2_v1_asset_load_word_value(
+                have_door_gfx = 1; /* an absent word is a strength of 0 */
+                (void)dm2_v1_asset_load_word_value(
                     candidate->asset_loader, DM2_GDAT_CATEGORY_DOORS,
                     candidate->dungeon.map_door_set0[map] & 0xff,
                     0x0fu, &door_strength);
             } else if (door_type == 1 &&
                        candidate->dungeon.map_use_door1[map]) {
-                have_door_gfx = dm2_v1_asset_load_word_value(
+                have_door_gfx = 1; /* an absent word is a strength of 0 */
+                (void)dm2_v1_asset_load_word_value(
                     candidate->asset_loader, DM2_GDAT_CATEGORY_DOORS,
                     candidate->dungeon.map_door_set1[map] & 0xff,
                     0x0fu, &door_strength);
@@ -6366,11 +6341,10 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_process_sound_timer(
         env.party_y = candidate->source_party_y;
         env.gametick = (int32_t)game_tick;
         memset(&snd, 0, sizeof(snd));
-        /* SKWINDOS/src/c_sound.cpp:551-566 replays delayed slot bytes
-         * 0, 2, 1 through SKW_QUEUE_NOISE_GEN1. */
+        /* DM2_PROCESS_SOUND, c_sound.cpp:620. */
         if (!dm2_v1_sound_queue_noise_gen1(
-                &state, (int8_t)slot->barr_04[0], (int8_t)slot->barr_04[2],
-                (int8_t)slot->barr_04[1], slot->w_0a, slot->w_0c,
+                &state, (int8_t)slot->barr_04[0], (int8_t)slot->barr_04[1],
+                (int8_t)slot->barr_04[2], slot->w_0a, slot->w_0c,
                 receipt.x, receipt.y, 1, &env, &snd)) {
             receipt.blocked_sound = 1;
             goto process_sound_rollback;
@@ -7009,7 +6983,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_alloc_creature_timer(
         if (!dm2_v1_sound_queue_noise_gen1(
                 &sound_state, 0x0f, (int8_t)receipt.creature_type,
                 (int8_t)something.noise_index, 0x46, 0x80,
-                receipt.x, receipt.y, 1, &sound_env, &sound_receipt)) {
+                receipt.x, receipt.y, 1, &sound_env, &sound_receipt) &&
+            !sound_receipt.rejected_query_miss) {
             receipt.blocked_sound = 1;
             goto alloc_creature_rollback;
         }
@@ -8308,7 +8283,7 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_resurrection_timer(
         }
         cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
             &candidate->dungeon, map, x, y);
-        for (int step = 0; cursor >= 0 && cursor != DM2_V1_RECORD_HANDLE_END &&
+        for (int step = 0; !DM2_V1_RECORD_HANDLE_IS_NONE(cursor) &&
              step < 65536; ++step) {
             const uint8_t *record = dm2_v1_record_pool_address(
                 &candidate->record_pools, cursor);
@@ -10903,19 +10878,15 @@ int dm2_v1_game_load_runtime_session_candidate_init_from_sksave(
     candidate.party.heros_in_party = (int16_t)source->state.champion_count;
     candidate.party.absdir = (int16_t)source->state.party_direction;
     candidate.party.curactevhero = (DM2_HeroIndex)source->state.leader_index;
-    candidate.party.curacthero = (int16_t)source->state.leader_index;
+    /* skgame.cpp:1749 __INIT_GAME_38c8_03ad clears glbChampionIndex (one
+     * based), so no champion's command panel is open after a load. */
+    candidate.party.curacthero = 0;
     for (i = 0; i < (int)source->state.champion_count; ++i)
         candidate.party.hero[i] = source->heroes[i];
     candidate.leader_hand_record = (int16_t)source->leader_hand_root;
-    if (candidate.leader_hand_record == DM2_V1_RECORD_HANDLE_END ||
-        candidate.leader_hand_record == DM2_V1_RECORD_HANDLE_NULL) {
-        int leader = (int)source->state.leader_index;
-        if (leader >= 0 && leader < (int)source->state.champion_count) {
-            uint16_t object = (uint16_t)source->heroes[leader].item[0];
-            if (object != 0xffffu)
-                candidate.leader_hand_record = (int16_t)object;
-        }
-    }
+    /* c_savegame.cpp:1221-1224: an empty hand is stored as END. */
+    if (candidate.leader_hand_record == DM2_V1_RECORD_HANDLE_END)
+        candidate.leader_hand_record = DM2_V1_RECORD_HANDLE_NULL;
     candidate.source_event_hero_index = (int16_t)source->state.leader_index;
     candidate.source_next_champion_number = 0;
     /* SKWINDOS c_savegame.cpp:859-860 unpacks ddat.v1d26a0/2 from

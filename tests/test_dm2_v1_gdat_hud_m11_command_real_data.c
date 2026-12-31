@@ -280,7 +280,7 @@ static int check_dos_formation_auras(
             party.champions[0].towns_ench_aura_source_bound = 1;
             party.champions[0].towns_ench_aura = (uint8_t)aura;
             valid = dm2_v1_boot_query_blit_rect_details(boot,
-                (uint16_t)(0x53u + relative), 21, 21, &rect, &sx, &sy) &&
+                (uint16_t)(0x35u + relative), 21, 21, &rect, &sx, &sy) &&
                 sx >= 0 && sy >= 0 && rect.w > 0 && rect.h > 0 &&
                 sx + rect.w <= 21 && sy + rect.h <= 21 &&
                 rect.x >= 0 && rect.y >= 0 &&

@@ -133,7 +133,7 @@ static void test_source_plan_view_rotation(void)
               3, 17, 0x10, 0, 0, 0, 0, 1u, 1u << 6, &plan) == 1 &&
           plan.position_5x5 == 6 &&
           plan.clip_rect_id == (0x8000 | 5081) &&
-          plan.stretch_factor64 == 0x40 &&
+          plan.stretch_factor64 == 0x2b &&
           plan.slot_x_offset == 2 &&
           plan.slot_y_offset == -3);
     CHECK("record dir 1 with view 1 rotates to the same view anchor",
@@ -209,7 +209,7 @@ static void test_render_plan_placement_fill(void)
     CHECK("DB9 row carries the source DRAW_ITEM placement",
           plan.items[0].source_static_object_placement_valid == 1 &&
           plan.items[0].source_static_object_position_5x5 == 8 &&
-          plan.items[0].source_static_object_stretch_factor64 == 0x2b &&
+          plan.items[0].source_static_object_stretch_factor64 == 0x1c &&
           plan.items[0].source_static_object_image_field == 0 &&
           plan.items[0].source_static_object_flip_mirror == 1 &&
           plan.items[0].source_static_object_slot_x_offset == 2 &&
@@ -217,7 +217,7 @@ static void test_render_plan_placement_fill(void)
     CHECK("DB5 row carries the source DRAW_ITEM placement",
           plan.items[1].source_static_object_placement_valid == 1 &&
           plan.items[1].source_static_object_position_5x5 == 6 &&
-          plan.items[1].source_static_object_stretch_factor64 == 0x40 &&
+          plan.items[1].source_static_object_stretch_factor64 == 0x2b &&
           plan.items[1].source_static_object_image_field == 0 &&
           plan.items[1].source_static_object_flip_mirror == 0);
 
@@ -346,21 +346,21 @@ static void test_side_deep_cell_plans(void)
           plan.position_5x5 == 6 &&
           plan.clip_rect_id == (0x8000 | (5000 + 25 + 6)) &&
           plan.y_distance == 0 &&
-          plan.stretch_factor64 == 0x60 &&
+          plan.stretch_factor64 == 0x40 &&
           plan.flip_mirror == 0);
     CHECK("D0R right-side chest always mirrors",
           dm2_v1_viewport_static_object_source_plan(
               2, dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(2),
               0x14, 1, 0, 0, 0, 1u, 1u << 8, &plan) == 1 &&
           plan.position_5x5 == 8 &&
-          plan.stretch_factor64 == 0x60 &&
+          plan.stretch_factor64 == 0x40 &&
           plan.flip_mirror == 1);
     CHECK("D1L left-side chest never mirrors",
           dm2_v1_viewport_static_object_source_plan(
               4, dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(4),
               0x14, 0, 0, 0, 0, 1u, 1u << 6, &plan) == 1 &&
           plan.y_distance == 1 &&
-          plan.stretch_factor64 == 0x40 &&
+          plan.stretch_factor64 == 0x2b &&
           plan.flip_mirror == 0);
     CHECK("D1R chest mirrors from the side rule, not the anchor column",
           dm2_v1_viewport_static_object_source_plan(
@@ -381,7 +381,7 @@ static void test_side_deep_cell_plans(void)
               10, dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(10),
               0x14, 1, 0, 0, 0, 1u, 1u << 8, &plan) == 1 &&
           plan.y_distance == 2 &&
-          plan.stretch_factor64 == 0x2b &&
+          plan.stretch_factor64 == 0x1c &&
           plan.flip_mirror == 0);
     CHECK("D3C derives row-3 stretch",
           dm2_v1_viewport_static_object_source_plan(

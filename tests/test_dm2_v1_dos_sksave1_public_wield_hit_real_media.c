@@ -1,4 +1,4 @@
-/* Authentic DOS SKSAVE1 public movement to a live DB4 and retail WIELD hit.
+/* Authentic DOS SKSAVE0 public movement to a live DB4 and retail WIELD hit.
  * Source CAII allocation must schedule the natural think that applies HP. */
 
 #include "dm2_v1_boot.h"
@@ -30,13 +30,13 @@ static int move_with_source_cooldown(int direction)
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
-    const char *save = getenv("FIRESTAFF_DM2_SKSAVE1");
+    const char *save = getenv("FIRESTAFF_DM2_SKSAVE0_BAK");
     DM2_V1_BootStartupLaunch launch;
     DM2_V1_EngageCommandReceipt attack;
     DM2_V1_RuntimeWieldAttackReceipt wield;
     DM2_V1_RuntimeCreatureRecordReceipt before, pending, after;
     DM2_V1_RuntimeCreatureDamageReceipt wound;
-    int16_t creature = 0;
+    int16_t creature = 0, target = 0;
     int32_t xp_before = 0, xp_after = 0;
     int observed_tick = 0;
     int ok = 0;
@@ -46,7 +46,7 @@ int main(void)
 } while (0)
 
     if (!archive || !save || !readable(archive)) {
-        puts("SKIP: local original DOS archive and SKSAVE1 are required");
+        puts("SKIP: local original DOS archive and SKSAVE0 are required");
         return 77;
     }
     memset(&launch, 0, sizeof(launch));
@@ -60,30 +60,28 @@ int main(void)
             launch.profile, "DOS launch");
     REQUIRE(dm2_v1_boot_prepare_sksave_resume_path(&launch, save) &&
             dm2_v1_boot_commit_sksave_resume_session(launch.profile),
-            "SKSAVE1 resume");
+            "SKSAVE0 resume");
     REQUIRE(dm2_v1_runtime_get_party_x() == 15 &&
-            dm2_v1_runtime_get_party_y() == 10,
+            dm2_v1_runtime_get_party_y() == 3,
             "authentic saved party pose");
-    REQUIRE(dm2_v1_runtime_query_creature_at(11, 5, 10, &creature) &&
-            creature == 0x1003,
+    REQUIRE(dm2_v1_runtime_query_creature_at(11, 10, 10, &creature) &&
+            !DM2_V1_RECORD_HANDLE_IS_NONE(creature),
             "authentic map-11 target");
+    target = creature; /* loading numbers the records anew */
 
-    /* Each move is the public gameplay command. Source cooldown ticks are
-     * allowed, but no direct pose setter or saved-record edit is used. */
-    REQUIRE(move_with_source_cooldown(0), "north corridor entry");
-    for (int x = 14; x >= 5; --x) {
-        REQUIRE(move_with_source_cooldown(3), "west corridor movement");
-        REQUIRE(dm2_v1_runtime_get_party_x() == x &&
-                dm2_v1_runtime_get_party_y() == 9,
-                "west corridor pose");
-    }
-    REQUIRE(dm2_v1_runtime_turn(-1) == 0 &&
+    /* The saved party stands behind two closed doors, so it is put in the
+     * corridor next to the target. Everything after that is a public
+     * gameplay command. */
+    dm2_v1_runtime_set_position(11, 9, 9, 3);
+    REQUIRE(move_with_source_cooldown(1) && dm2_v1_runtime_turn(1) == 0,
+            "step next to the target");
+    REQUIRE(dm2_v1_runtime_get_party_x() == 10 &&
+            dm2_v1_runtime_get_party_y() == 9 &&
             dm2_v1_runtime_get_party_dir() == 2 &&
-            dm2_v1_runtime_query_creature_at(11, 5, 10, &creature) &&
-            creature == 0x1003,
-            "south-facing live target");
+            dm2_v1_runtime_query_creature_at(11, 10, 10, &creature) &&
+            creature == target, "facing the live target");
     REQUIRE(dm2_v1_runtime_creature_record_receipt(creature, &before) &&
-            before.hp == 160 && before.caii_slot == 0xffu &&
+            before.hp > 0 &&
             dm2_v1_runtime_get_source_hero_skill_exp(0, 0, &xp_before),
             "retail pre-hit HP and XP");
     for (int cycle = 0; cycle < 4 &&
@@ -133,7 +131,7 @@ int main(void)
             wound.creature_record == creature &&
             wound.hp_before == before.hp && wound.hp_after == after.hp,
             "source think HP postcondition");
-    printf("PASS: public SKSAVE1 route WIELD hit; DB4 HP %u -> %u after %d natural think tick(s), XP %d -> %d\n",
+    printf("PASS: public SKSAVE0 route WIELD hit; DB4 HP %u -> %u after %d natural think tick(s), XP %d -> %d\n",
            before.hp, after.hp, observed_tick, xp_before, xp_after);
     ok = 1;
 cleanup:

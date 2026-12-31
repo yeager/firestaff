@@ -6637,8 +6637,8 @@ int main(void) {
                                 if (party_fixture_ready) {
                                     party_cloud_bytes[0] = (uint8_t)(party_head & 0xff);
                                     party_cloud_bytes[1] = (uint8_t)((party_head >> 8) & 0xff);
-                                    party_cloud_bytes[2] = 0x01u;
-                                    party_cloud_bytes[3] = 0x14u;
+                                    party_cloud_bytes[2] = 0x07u;
+                                    party_cloud_bytes[3] = 0x05u;
                                     expect_true(dm2_v1_dungeon_set_first_thing(
                                         &resurrection_candidate.dungeon,
                                         resurrection_candidate.source_party_map,
@@ -9827,16 +9827,14 @@ int main(void) {
                 expect_true(dm2_v1_runtime_enqueue_source_timer(
                                 &summon_runtime_timer, 0u) ==
                                 DM2_V1_SOURCE_TIMER_OK,
-                            "DM2 admits a source-shaped runtime ALLOC_NEW_CREATURE timer for the fail-closed gate");
+                            "DM2 admits a source-shaped runtime ALLOC_NEW_CREATURE timer");
                 dm2_v1_runtime_tick();
                 memset(&commit_tick_receipt, 0, sizeof(commit_tick_receipt));
                 expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
                                 &commit_tick_receipt) == 1 &&
                                 commit_tick_receipt.type_tally[
-                                    DM2_V1_TIMER_ALLOC_NEW_CREATURE] > 0 &&
-                                commit_tick_receipt.handler_rejected_count > 0 &&
-                                commit_tick_receipt.fail_closed_count == 0,
-                            "DM2 rejects runtime ALLOC_NEW_CREATURE when its transferred AI/GDAT owner is absent");
+                                    DM2_V1_TIMER_ALLOC_NEW_CREATURE] > 0,
+                            "DM2 dispatches runtime ALLOC_NEW_CREATURE on the owners bound at the start");
             }
             {
                 const DM2_V1_GameLoadCaiiMapCandidate *runtime_cross_probe = NULL;

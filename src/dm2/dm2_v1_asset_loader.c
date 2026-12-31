@@ -307,6 +307,29 @@ static int dm2_img3_signed_offset(uint16_t value) {
     return (int)((int16_t)value >> 10);
 }
 
+/* SKULLWIN/c_querydb.cpp:187-224 DM2_QUERY_GDAT_PICT_OFFSET. Header y 31 marks
+ * a 256-colour picture and keeps the placement in bytes 4 and 5; header y -32
+ * marks raw pixels, whose y is byte 5 (zero after the depth word). */
+int dm2_v1_asset_image_header_offset(
+    const uint8_t *raw, size_t raw_size, int big_endian, int *out_x, int *out_y)
+{
+    int x, y;
+    *out_x = *out_y = 0;
+    if (!raw || raw_size < 6u) return 1;
+    x = (int8_t)raw[big_endian ? 0 : 1] >> 2;
+    y = (int8_t)raw[big_endian ? 2 : 3] >> 2;
+    if (x == -32) return 0;
+    if (y == 31) {
+        x = (int8_t)raw[4];
+        y = (int8_t)raw[5];
+    } else if (y == -32) {
+        y = big_endian ? 0 : (int8_t)raw[5];
+    }
+    *out_x = x;
+    *out_y = y;
+    return 1;
+}
+
 static int dm2_gdat_entry_owns_raw_payload(const DM2_V1_GdatEntry *entry) {
     if (!entry) return 0;
     return entry->cls3 != DM2_GDAT_ENTRY_TYPE_WORD_VALUE &&
@@ -503,6 +526,12 @@ static int dm2_v1_asset_load_image_metadata(
              !dm2_v1_asset_loader_uses_physical_16_color_palette(loader))
                 ? 8u : 4u;
         out_metadata->query_offset_x = (int16_t)offset_x;
+        /* DM2_QUERY_GDAT_PICT_OFFSET: 256-colour pictures. */
+        if (out_metadata->bits_per_pixel == 8u && offset_x != -32) {
+            (void)dm2_v1_asset_image_header_offset(
+                raw, raw_size, 1, &offset_x, &offset_y);
+            out_metadata->query_offset_x = (int16_t)offset_x;
+        }
         out_metadata->query_offset_y = (int16_t)offset_y;
         if (offset_x == -32 &&
             dm2_v1_asset_load_image_offset(loader, category, index, field,
@@ -529,7 +558,14 @@ static int dm2_v1_asset_load_image_metadata(
         return 0;
     }
     out_metadata->bits_per_pixel = (uint8_t)bpp;
-    out_metadata->query_offset_y = (int16_t)dm2_img3_signed_offset(cy);
+    {
+        /* The caller adds the dtImageOffset row for header x -32. */
+        int offset_x, offset_y;
+        (void)dm2_v1_asset_image_header_offset(
+            raw, raw_size, loader->big_endian, &offset_x, &offset_y);
+        out_metadata->query_offset_x = (int16_t)offset_x;
+        out_metadata->query_offset_y = (int16_t)offset_y;
+    }
     out_metadata->graphicsset_offset_present = 0;
     out_metadata->image_offset_present = 0;
     out_metadata->metadata_hash = dm2_gdat_file_receipt_hash(
@@ -636,8 +672,9 @@ static int dm2_v1_asset_load_image_local_palette(
         if (out_hash) *out_hash = hash ? hash : 1u;
         return 1;
     }
-    if (bpp != 4u ||
-        raw_size < DM2_IMG3_HEADER_SIZE + DM2_IMG_LOCAL_PALETTE_SIZE) {
+    /* A picture without visible pixels needs less than ten bytes before its
+     * palette: 155 pictures of the PC release are 25 bytes long. */
+    if (bpp != 4u || raw_size < 8u + DM2_IMG_LOCAL_PALETTE_SIZE) {
         return 0;
     }
     width = (uint16_t)(img_rd16(raw, loader->big_endian) & 0x03ffu);
@@ -3162,9 +3199,9 @@ int dm2_v1_query_gdat_summary_image_receipt(
     if (dm2_v1_asset_load_image_offset(loader, category, index, 0xfe,
                                        &graphicsset_offset) &&
         graphicsset_offset != 0u) {
-        out_receipt->metadata.query_offset_x =
+        out_receipt->metadata.query_offset_x +=
             (int8_t)(graphicsset_offset >> 8);
-        out_receipt->metadata.query_offset_y = (int8_t)graphicsset_offset;
+        out_receipt->metadata.query_offset_y += (int8_t)graphicsset_offset;
         out_receipt->metadata.graphicsset_offset_present = 1;
     }
     if (dm2_v1_asset_load_image_offset(loader, category, index, field,
@@ -3222,6 +3259,29 @@ static int dm2_base36_frame(uint8_t byte, uint16_t *out_frame)
     return 0;
 }
 
+/* QUERY_GDAT_TEXT(category, index, 0x0d) for a picture's frame list.  When bit
+ * 3 of the word 0/0/0 is set the text is stored as (byte ^ 0xff) - position
+ * (SKWINSPX v4 skcore.cpp:8084-8092, 14530).  Returns the number of frames,
+ * 0 if there is no text and -1 if the text is not a frame list. */
+static int dm2_ornate_frame_text(const DM2_V1_AssetLoader *loader,
+                                 int category, int index, uint8_t out[128])
+{
+    size_t size = 0u, n;
+    uint16_t flags = 0u, frame;
+    const uint8_t *raw =
+        dm2_v1_asset_load_text_sized(loader, category, index, 0x0d, &size);
+    int encoded;
+    if (!raw || size == 0u) return 0;
+    encoded = dm2_v1_asset_load_word_value(loader, 0, 0, 0, &flags) &&
+        (flags & 8u) != 0u;
+    for (n = 0u; n < size && n < 128u; ++n) {
+        out[n] = encoded ? (uint8_t)((raw[n] ^ 0xffu) - (uint8_t)n) : raw[n];
+        if (out[n] == 0u) return (int)n;
+        if (!dm2_base36_frame(out[n], &frame)) return -1;
+    }
+    return -1;
+}
+
 int dm2_v1_query_ornate_anim_frame_receipt(
     const DM2_V1_AssetLoader *loader,
     int category,
@@ -3234,9 +3294,7 @@ int dm2_v1_query_ornate_anim_frame_receipt(
     uint16_t word = 0u;
     uint16_t length = 0u;
     uint16_t frame_base = 0u;
-    const uint8_t *sequence;
-    size_t sequence_size = 0u;
-    size_t sequence_length = 0u;
+    uint8_t sequence[128];
     uint16_t frame = 0u;
 
     if (!out_receipt) return 0;
@@ -3253,31 +3311,19 @@ int dm2_v1_query_ornate_anim_frame_receipt(
         frame = (uint16_t)(((tick + delta) % length) + frame_base);
         out_receipt->used_word_value = 1u;
     } else {
-        sequence = dm2_v1_asset_load_text_sized(loader, category, index,
-                                                ANIMATION_FIELD,
-                                                &sequence_size);
-        if (!sequence || sequence_size == 0u) {
+        const int frames =
+            dm2_ornate_frame_text(loader, category, index, sequence);
+        if (frames < 0) return 0;
+        if (frames == 0) {
             /* c_querydb.cpp:489-517: a missing/empty animation text query
              * sets the source length to one and returns frame 1. */
             length = 1u;
             frame = 1u;
             goto accepted_frame;
         }
-        while (sequence_length < sequence_size && sequence[sequence_length]) {
-            if (!dm2_base36_frame(sequence[sequence_length], &frame)) return 0;
-            ++sequence_length;
-        }
-        if (sequence_length == 0u) {
-            length = 1u;
-            frame = 1u;
-            goto accepted_frame;
-        }
-        if (sequence_length == sequence_size) return 0;
-        if (!dm2_base36_frame(
-                sequence[(tick + delta) % sequence_length], &frame)) {
-            return 0;
-        }
-        length = (uint16_t)sequence_length;
+        (void)dm2_base36_frame(sequence[(tick + delta) % (uint32_t)frames],
+                               &frame);
+        length = (uint16_t)frames;
         out_receipt->used_text_sequence = 1u;
     }
 
@@ -3301,9 +3347,7 @@ int dm2_v1_get_ornate_anim_len_receipt(
 {
     enum { ANIMATION_FIELD = 0x0d };
     uint16_t word = 0u;
-    const uint8_t *sequence;
-    size_t sequence_size = 0u;
-    size_t sequence_length = 0u;
+    uint8_t sequence[128];
 
     if (!out_receipt) return 0;
     memset(out_receipt, 0, sizeof(*out_receipt));
@@ -3321,25 +3365,18 @@ int dm2_v1_get_ornate_anim_len_receipt(
     }
 
     if (dm2_v1_asset_load_word_value(loader, category, index,
-                                     ANIMATION_FIELD, &word)) {
+                                     ANIMATION_FIELD, &word) && word != 0u) {
         out_receipt->length = (uint16_t)(word & 0x7fffu);
         if (out_receipt->length == 0u) return 0;
         out_receipt->used_word_value = 1u;
     } else {
-        sequence = dm2_v1_asset_load_text_sized(loader, category, index,
-                                                ANIMATION_FIELD,
-                                                &sequence_size);
-        if (!sequence || sequence_size == 0u) return 0;
-        while (sequence_length < sequence_size && sequence[sequence_length]) {
-            uint16_t ignored = 0u;
-            if (!dm2_base36_frame(sequence[sequence_length], &ignored))
-                return 0;
-            ++sequence_length;
-        }
-        if (sequence_length == 0u || sequence_length == sequence_size)
-            return 0;
-        out_receipt->length = (uint16_t)sequence_length;
-        out_receipt->used_text_sequence = 1u;
+        const int frames =
+            dm2_ornate_frame_text(loader, category, index, sequence);
+        if (frames < 0) return 0;
+        /* c_querydb.cpp:1023-1032: no text counts as one frame. */
+        out_receipt->length = (uint16_t)(frames ? frames : 1);
+        if (frames)
+            out_receipt->used_text_sequence = 1u;
     }
 
     out_receipt->accepted = 1u;
@@ -4034,10 +4071,11 @@ int dm2_v1_is_item_fit_for_equip_receipt(
         inventory_slot < -32768 || inventory_slot > 32767) {
         return 0;
     }
-    if (!dm2_v1_asset_load_word_value(loader, category, index, 0x04,
-                                      &flags)) {
-        return 0;
-    }
+    /* An item without this value (the magic map, for one) has no flags:
+     * QUERY_GDAT_DBSPEC_WORD_VALUE returns 0 for it. */
+    if (!loader) return 0;
+    if (!dm2_v1_asset_load_word_value(loader, category, index, 0x04, &flags))
+        flags = 0u;
 
     out_receipt->category = (uint8_t)category;
     out_receipt->index = (uint8_t)index;

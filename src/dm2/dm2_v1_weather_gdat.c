@@ -135,6 +135,16 @@ int dm2_v1_asset_load_image_metadata(
         out_metadata->bits_per_pixel = 4u;
         out_metadata->query_offset_x = (int16_t)header_x;
         out_metadata->query_offset_y = (int16_t)header_y;
+        /* DM2_QUERY_GDAT_PICT_OFFSET: 256-colour pictures. */
+        if (header_y == 31 &&
+            !dm2_v1_asset_loader_uses_physical_16_color_palette(loader))
+            out_metadata->bits_per_pixel = 8u;
+        if (out_metadata->bits_per_pixel == 8u && header_x != -32) {
+            (void)dm2_v1_asset_image_header_offset(
+                raw, raw_size, 1, &header_x, &header_y);
+            out_metadata->query_offset_x = (int16_t)header_x;
+            out_metadata->query_offset_y = (int16_t)header_y;
+        }
         if (header_x == -32 &&
             dm2_v1_asset_load_image_offset(loader, category, index, field,
                                            &image_offset)) {
@@ -232,11 +242,25 @@ int dm2_v1_asset_load_image_metadata(
     out_metadata->image_offset_present =
         dm2_v1_asset_load_image_offset(loader, category, index, field,
                                        &image_offset);
-    out_metadata->query_offset_x =
-        (int16_t)((int8_t)(category_offset >> 8) +
-                  (int8_t)(image_offset >> 8));
-    out_metadata->query_offset_y =
-        (int16_t)((int8_t)category_offset + (int8_t)image_offset);
+    {
+        /* SKULLWIN/c_querydb.cpp:1800-1816 adds the category row and then
+         * DM2_QUERY_GDAT_PICT_OFFSET: the picture header, or the picture's
+         * own dtImageOffset row when header x is -32. */
+        int offset_x, picture_y;
+        if (!dm2_v1_asset_image_header_offset(raw, raw_size, 0,
+                                              &offset_x, &picture_y)) {
+            offset_x = (int8_t)(image_offset >> 8);
+            picture_y = (int8_t)image_offset;
+        }
+        out_metadata->query_offset_x =
+            (int16_t)((int8_t)(category_offset >> 8) + offset_x);
+        out_metadata->query_offset_y =
+            (int16_t)((int8_t)category_offset + picture_y);
+        hash = dm2_weather_hash_step(hash,
+                                     (uint16_t)out_metadata->query_offset_x);
+        hash = dm2_weather_hash_step(hash,
+                                     (uint16_t)out_metadata->query_offset_y);
+    }
     hash = dm2_weather_hash_step(hash, out_metadata->width);
     hash = dm2_weather_hash_step(hash, out_metadata->height);
     hash = dm2_weather_hash_step(hash, out_metadata->bits_per_pixel);
@@ -308,7 +332,7 @@ int dm2_v1_asset_load_image_local_palette(
     raw = dm2_v1_asset_load_typed_sized(loader, category, index,
                                          DM2_GDAT_ENTRY_TYPE_IMAGE, field,
                                          &raw_size);
-    if (!raw || raw_size < 26u) return 0;
+    if (!raw || raw_size < 22u) return 0;
     cy = (uint16_t)raw[2] | ((uint16_t)raw[3] << 8);
     offset_y = (int)((int16_t)cy >> 10);
     if (offset_y == 31) return 0;
@@ -898,8 +922,8 @@ static int dm2_weather_image_bounds(const DM2_V1_GdatImageMetadata *metadata,
     return 1;
 }
 
-static int dm2_weather_flip_from_position(uint8_t kind,
-                                          const DM2_V1_WeatherDrawContext *ctx)
+int dm2_v1_weather_flip_from_position(uint8_t kind,
+                                      const DM2_V1_WeatherDrawContext *ctx)
 {
     int64_t parity;
 
@@ -1029,11 +1053,11 @@ static int dm2_weather_gdat_draw_plan_from_raw(
         /* ENVIRONMENT_DRAW_DISTANT_ELEMENT evaluates a mirror only for
          * cmFW == 2 (kind 0x20); every other RANDDIR byte draws unflipped. */
         out->mirror_flip = (raw[1] == 2u)
-                               ? (uint8_t)dm2_weather_flip_from_position(
+                               ? (uint8_t)dm2_v1_weather_flip_from_position(
                                      0x20u, context)
                                : 0u;
     } else {
-        out->mirror_flip = (uint8_t)dm2_weather_flip_from_position(
+        out->mirror_flip = (uint8_t)dm2_v1_weather_flip_from_position(
             flip_kind, context);
     }
     out->scale_x = (uint8_t)scale_x;
@@ -1725,14 +1749,11 @@ int dm2_v1_weather_gdat_receipt(const DM2_V1_AssetLoader *loader,
 
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!loader || !dm2_v1_asset_load_word_value(
-                       loader,
-                       DM2_GDAT_CATEGORY_GRAPHICSSET,
-                       graphicsset,
-                       DM2_GDAT_GFXSET_MISTY_MAP,
-                       &misty_map)) {
-        return 0;
-    }
+    if (!loader) return 0;
+    /* QUERY_GDAT_ENTRY_DATA_INDEX: a word that is not in the file is zero. */
+    if (!dm2_v1_asset_load_word_value(loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
+                                      graphicsset, DM2_GDAT_GFXSET_MISTY_MAP,
+                                      &misty_map)) misty_map = 0u;
 
     for (i = 0; i < sizeof(commands); ++i) {
         DM2_V1_WeatherCommandReceipt *command = &out->commands[i];
@@ -1761,5 +1782,51 @@ int dm2_v1_weather_gdat_receipt(const DM2_V1_AssetLoader *loader,
     out->graphicsset = graphicsset;
     out->misty_map = misty_map;
     out->receipt_hash = hash;
+    return 1;
+}
+
+/* QUERY_GDAT_TEXT(0x17, graphics set, field) as a C string. */
+int dm2_v1_weather_environment_text(const DM2_V1_AssetLoader *loader,
+                                    uint8_t graphicsset, uint8_t field,
+                                    DM2_V1_WeatherCommandText *out)
+{
+    uint8_t decoded[DM2_V1_WEATHER_COMMAND_TEXT_MAX];
+    uint32_t decoded_size = 0u, hash = 0u;
+    size_t size = 0u;
+    const uint8_t *raw;
+
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    raw = loader ? dm2_v1_asset_load_text_sized(loader,
+        DM2_GDAT_CATEGORY_ENVIRONMENT, graphicsset, field, &size) : NULL;
+    if (!raw || size == 0u || size >= sizeof(out->text)) return 0;
+    if (dm2_weather_decode_command_text(loader, raw, size, decoded,
+                                        &decoded_size, &hash))
+        memcpy(out->text, decoded, decoded_size);
+    else
+        memcpy(out->text, raw, size);
+    return out->text[0] != 0u;
+}
+
+/* SKULLWIN/c_xrect.cpp:131 DM2_rect_098d_04c7: `percent` of the way from the
+ * rectangle to the one after it. */
+int dm2_v1_weather_rect_offset(const DM2_V1_AssetLoader *loader,
+                               uint16_t rect_id, int percent,
+                               int *out_x, int *out_y)
+{
+    DM2_V1_WeatherDestinationClip first, second;
+    size_t size = 0u;
+    const uint8_t *table = loader ? dm2_v1_asset_load_typed_sized(loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0,
+        &size) : NULL;
+
+    *out_x = *out_y = 0;
+    if (!table || !dm2_weather_rect_raw(table, size, rect_id, &first) ||
+        !dm2_weather_rect_raw(table, size, (uint16_t)(rect_id + 1u), &second))
+        return 0;
+    if (percent < 0) percent = 0;
+    if (percent > 100) percent = 100;
+    *out_x = (second.w - first.w) * percent / 100;
+    *out_y = (second.h - first.h) * percent / 100;
     return 1;
 }

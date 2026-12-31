@@ -187,12 +187,15 @@ static int16_t dm2_query48ae05ae_data_index(
     DM2_V1_Query48ae05aeLoaderContext *ctx =
         (DM2_V1_Query48ae05aeLoaderContext *)userdata;
     uint16_t value = 0u;
-    if (!ctx || entry_type != 11 ||
-        !dm2_v1_asset_load_word_value(ctx->loader, (uint8_t)cls1,
-                                      (uint8_t)cls2, (uint8_t)field, &value)) {
+    if (!ctx || entry_type != 11 || !ctx->loader) {
         if (ctx) ctx->missing_data = 1;
         return 0;
     }
+    /* QUERY_GDAT_ENTRY_DATA_INDEX answers 0 for an entry that is not there;
+     * many items leave out values that are 0. */
+    if (!dm2_v1_asset_load_word_value(ctx->loader, (uint8_t)cls1,
+                                      (uint8_t)cls2, (uint8_t)field, &value))
+        value = 0u;
     return (int16_t)value;
 }
 

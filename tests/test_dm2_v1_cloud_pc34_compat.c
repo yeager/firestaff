@@ -341,13 +341,17 @@ static void test_calc_cloud_damage_party_type2(void)
     reset_mocks();
     DM2_V1_CloudCallbacks cb = make_callbacks();
 
-    /* Cloud type 2 — party-only (bit 2 set in table) */
+    /* Cloud type 2: table1d26c8 of the DOS game has 0x0b here, so the party
+     * is not a target (dm2data.cpp:438); a creature takes half of
+     * (strength/2+1) + RAND16 + 1. */
     uint8_t *rp = mock_records[0];
     rp[2] = 0x02; /* cloud_type = 2 */
     rp[3] = 0x20; /* strength = 0x20 */
 
     DM2_V1_CalcCloudDamageReceipt r = dm2_v1_calc_cloud_damage(&cb, 0, 0xFFFF);
-    CHECK(r.damage == 0x10, "cloud type 2 halves party damage");
+    CHECK(r.damage == 0, "cloud type 2 does not touch the party");
+    r = dm2_v1_calc_cloud_damage(&cb, 0, 0x1001);
+    CHECK(r.damage == (0x11 + 1) / 2, "cloud type 2 halves creature damage");
 }
 
 static void test_calc_cloud_damage_poison_subtype(void)
@@ -509,10 +513,10 @@ static void test_process_cloud_poison_expire(void)
 static void test_cloud_type_table(void)
 {
     printf("test_cloud_type_table\n");
-    CHECK(dm2_cloud_type_table[0] == 0x00, "type 0 has no flags");
-    CHECK(dm2_cloud_type_table[1] == 0x0F, "type 1 has all flags");
-    CHECK(dm2_cloud_type_table[2] == 0x04, "type 2 has party-only flag");
-    CHECK(dm2_cloud_type_table[7] == 0x0F, "type 7 has all flags");
+    CHECK(dm2_cloud_type_table[0] == 0x0b, "fire hurts doors and creatures");
+    CHECK(dm2_cloud_type_table[1] == 0x00, "type 1 has no flags");
+    CHECK(dm2_cloud_type_table[2] == 0x0b, "the explosion hurts doors and creatures");
+    CHECK(dm2_cloud_type_table[7] == 0x0c, "poison hurts party and creatures");
 }
 
 static void test_actuator_scan_empty_tile(void)

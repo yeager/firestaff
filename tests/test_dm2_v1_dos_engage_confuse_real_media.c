@@ -37,8 +37,8 @@ int main(void)
         launch.profile->game_load_runtime_session_candidate;
     REQUIRE(candidate &&
         dm2_v1_game_load_runtime_session_candidate_change_current_map_to(candidate, 3) &&
-        dm2_v1_get_creature_at(&candidate->record_pools, &candidate->dungeon,
-                               3, 2, 12) == 0x1000);
+        !DM2_V1_RECORD_HANDLE_IS_NONE(dm2_v1_get_creature_at(
+            &candidate->record_pools, &candidate->dungeon, 3, 2, 12)));
     {
         const int rows[][3] = {{16, 4, 10}, {16, 35, 8}, {16, 37, 8}};
         const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(launch.profile);

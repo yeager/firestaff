@@ -228,14 +228,13 @@ static int dm2_v1_delete_creature_record_full_impl(
         /* c_record.cpp:1389-1406 — the map swap and the bound
          * DM2_INVOKE_MESSAGE(x, y, 0, 0, gametick + 1).  The record's
          * word@0xc decode: map = (w >> 10) & 0x3f (RG1UW >>= 0xa),
-         * the y word = w >> 5 (RG1L <<= 6, ushiftr11 — the source
-         * passes the unmasked shifted word; setxyA keeps the low
-         * byte), x = w & 0x1f.  The CHANGE_CURRENT_MAP_TO swap/restore is
+         * y = (w >> 5) & 0x1f (RG1L <<= 6, then ushiftr11 on the low
+         * 16 bits), x = w & 0x1f.  The CHANGE_CURRENT_MAP_TO swap/restore is
          * receipted and the queued timer carries the decoded map byte exactly like the
          * source's post-swap ddat.v1d3248 read. */
         uint16_t w = dm2_v1_delete_full_read_u16le(record + 0xc);
         int msg_map = (int)((w >> 10) & 0x3fu);
-        int msg_y = (int)(w >> 5);
+        int msg_y = (int)((w >> 5) & 0x1fu);
         int msg_x = (int)(w & 0x1fu);
         DM2_V1_InvokeMessageReceipt inv;
 

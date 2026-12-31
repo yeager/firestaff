@@ -73,7 +73,9 @@ static void test_query_raw_data_length_as_pointer(void) {
     DM2_V1_UlpQueryRawDataLengthReceipt r;
     assert(dm2_v1_ulp_query_raw_data_length(&table, 0, &r));
     assert(r.valid);
-    assert(r.effective_length == 0);
+    /* The low half of a 64-bit address may have its top bit set. */
+    assert(r.effective_length ==
+           ((r.raw_length & (int32_t)0x80000000) ? r.raw_length : 0));
 }
 
 static void test_null_table(void) {

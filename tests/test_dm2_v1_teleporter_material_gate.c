@@ -129,7 +129,9 @@ static int test_towns_stair_rows(void)
     uint32_t offsets[] = {0, 16}, sizes[] = {16, 528};
     DM2_V1_GdatEntry entries[] = {
         { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
-        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 },
+        /* Header x of -32 takes the picture offset from this row: 0,0. */
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE_OFFSET, 0, 0, 0, 0 }
     };
     DM2_V1_AssetLoader loader;
     DM2_V1_ViewportState viewport;
@@ -137,10 +139,10 @@ static int test_towns_stair_rows(void)
     loader.data = bytes; loader.data_size = sizeof(bytes);
     loader.loaded = 1; loader.gdat_version = 4;
     loader.raw_data_count = 2; loader.raw_offsets = offsets;
-    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 3;
     bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
     bytes[12] = 10; bytes[14] = 10;
-    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    bytes[16] = 16; bytes[17] = 0x80; bytes[18] = 16; bytes[19] = 0x80;
     memset(bytes + 24, 0x12, 256);
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         DM2_V1_InterfaceRect rect;
@@ -149,7 +151,7 @@ static int test_towns_stair_rows(void)
         bytes[5] = bytes[7] = (uint8_t)(cases[i].rect >> 8);
         /* RAW4 stores the rectangle ID twice, followed by mode and anchor. */
         bytes[8] = 1;
-        entries[1].cls4 = cases[i].field;
+        entries[1].cls4 = entries[2].cls4 = cases[i].field;
         if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, cases[i].rect,
                 16, 16, &rect, &sx, &sy)) return 0;
         memset(framebuffer, 0x5a, sizeof(framebuffer));
@@ -202,7 +204,9 @@ static int test_stair_front_fallback(void)
     DM2_V1_GdatEntry entries[] = {
         { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
         { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x51, 0, 0, 1 },
-        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x50, 0, 0, 1 }
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0x50, 0, 0, 1 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE_OFFSET, 0x51, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE_OFFSET, 0x50, 0, 0, 0 }
     };
     DM2_V1_AssetLoader loader = {0};
     DM2_V1_ViewportState viewport;
@@ -212,12 +216,12 @@ static int test_stair_front_fallback(void)
     bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
     bytes[4] = bytes[6] = 0x37; bytes[5] = bytes[7] = 3;
     bytes[8] = 1; bytes[12] = 10; bytes[14] = 10;
-    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    bytes[16] = 16; bytes[17] = 0x80; bytes[18] = 16; bytes[19] = 0x80;
     memset(bytes + 24, 0x12, 256);
     loader.data = bytes; loader.data_size = sizeof(bytes);
     loader.loaded = 1; loader.gdat_version = 4;
     loader.raw_data_count = 2; loader.raw_offsets = offsets;
-    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 3;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 5;
     if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, 0x337, 16, 16,
                                                   &rect, &sx, &sy) ||
         sx != 0 || sy != 0 || rect.w != 16 || rect.h != 16) return 0;
@@ -259,7 +263,9 @@ static int test_pit_source_dispatch(void)
     uint32_t offsets[] = {0, 16}, sizes[] = {16, 528};
     DM2_V1_GdatEntry entries[] = {
         { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
-        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 },
+        /* Header x of -32 takes the picture offset from this row: 0,0. */
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE_OFFSET, 0, 0, 0, 0 }
     };
     DM2_V1_AssetLoader loader;
     DM2_V1_ViewportState viewport;
@@ -276,10 +282,10 @@ static int test_pit_source_dispatch(void)
     loader.data = bytes; loader.data_size = sizeof(bytes);
     loader.loaded = 1; loader.gdat_version = 4;
     loader.raw_data_count = 2; loader.raw_offsets = offsets;
-    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 3;
     bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
     bytes[8] = 1; bytes[12] = 10; bytes[14] = 10;
-    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    bytes[16] = 16; bytes[17] = 0x80; bytes[18] = 16; bytes[19] = 0x80;
     memset(bytes + 24, 0x11, 256);
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         DM2_V1_InterfaceRect rect;
@@ -288,7 +294,7 @@ static int test_pit_source_dispatch(void)
         int admitted = cases[i].cell < 11 || !(cases[i].tile & 4u);
         bytes[4] = bytes[6] = (uint8_t)cases[i].rect;
         bytes[5] = bytes[7] = (uint8_t)(cases[i].rect >> 8);
-        entries[1].cls4 = cases[i].field;
+        entries[1].cls4 = entries[2].cls4 = cases[i].field;
         if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, cases[i].rect,
                 16, 16, &rect, &sx, &sy)) return 0;
         memset(framebuffer, 0x5a, sizeof(framebuffer));
@@ -354,7 +360,9 @@ static int test_player_tile_stair_source_dispatch(void)
     DM2_V1_GdatEntry entries[] = {
         { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
         { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 },
-        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 2 }
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 2 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE_OFFSET, 0, 0, 0, 0 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE_OFFSET, 0, 0, 0, 0 }
     };
     DM2_V1_AssetLoader loader;
     DM2_V1_ViewportState viewport;
@@ -374,13 +382,13 @@ static int test_player_tile_stair_source_dispatch(void)
     loader.data = bytes; loader.data_size = sizeof(bytes);
     loader.loaded = 1; loader.gdat_version = 4;
     loader.raw_data_count = 3; loader.raw_offsets = offsets;
-    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 3;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 5;
     bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
     bytes[8] = bytes[16] = 1;
     bytes[12] = bytes[14] = bytes[20] = bytes[22] = 10;
     for (int i = 1; i <= 2; ++i) {
         uint8_t *image = bytes + offsets[i];
-        image[0] = 16; image[2] = 16; image[3] = 0x80;
+        image[0] = 16; image[1] = 0x80; image[2] = 16; image[3] = 0x80;
         memset(image + 8, i == 1 ? 0x11 : 0x33, 256);
         if (i == 2) image[8] = 0x23;
     }
@@ -388,7 +396,8 @@ static int test_player_tile_stair_source_dispatch(void)
         uint16_t id = cases[i].rect;
         bytes[4] = (uint8_t)id; bytes[5] = (uint8_t)(id >> 8);
         bytes[6] = (uint8_t)(id + 1); bytes[7] = (uint8_t)(id >> 8);
-        entries[1].cls4 = cases[i].first; entries[2].cls4 = cases[i].second;
+        entries[1].cls4 = entries[3].cls4 = cases[i].first;
+        entries[2].cls4 = entries[4].cls4 = cases[i].second;
         if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, id, 16, 16,
                 &rect, &sx, &sy)) return 0;
         memset(framebuffer, 0x5a, sizeof(framebuffer));
@@ -425,7 +434,8 @@ static int test_player_tile_pit_source_dispatch(void)
     uint32_t offsets[] = {0, 16}, sizes[] = {16, 528};
     DM2_V1_GdatEntry entries[] = {
         { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
-        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE_OFFSET, 0, 0, 0, 0 }
     };
     DM2_V1_AssetLoader loader;
     DM2_V1_ViewportState viewport;
@@ -444,11 +454,11 @@ static int test_player_tile_pit_source_dispatch(void)
     loader.data = bytes; loader.data_size = sizeof(bytes);
     loader.loaded = 1; loader.gdat_version = 4;
     loader.raw_data_count = 2; loader.raw_offsets = offsets;
-    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 3;
     bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1;
     bytes[4] = bytes[6] = 0x5e; bytes[5] = bytes[7] = 3;
     bytes[8] = 1; bytes[12] = 10; bytes[14] = 10;
-    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    bytes[16] = 16; bytes[17] = 0x80; bytes[18] = 16; bytes[19] = 0x80;
     memset(bytes + 24, 0x11, 256);
     for (int row = 0; row < 16; ++row) {
         bytes[24 + row * 16] = 0x21;
@@ -457,7 +467,7 @@ static int test_player_tile_pit_source_dispatch(void)
     if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, 0x35e,
             16, 16, &rect, &sx, &sy) || sx != 0 || rect.w != 16) return 0;
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
-        entries[1].cls4 = cases[i].field;
+        entries[1].cls4 = entries[2].cls4 = cases[i].field;
         memset(framebuffer, 0x5a, sizeof(framebuffer));
         dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
         dm2_v1_viewport_set_source_materials_required(&viewport, 1);
@@ -500,7 +510,8 @@ static int test_pit_roof_source_dispatch(void)
     uint32_t offsets[] = {0, 16}, sizes[] = {16, 264};
     DM2_V1_GdatEntry entries[] = {
         { DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0, DM2_GDAT_ENTRY_TYPE_RAW4, 0, 0, 0, 0 },
-        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 }
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE, 0, 0, 0, 1 },
+        { DM2_GDAT_CATEGORY_GRAPHICSSET, 1, DM2_GDAT_ENTRY_TYPE_IMAGE_OFFSET, 0, 0, 0, 0 }
     };
     DM2_V1_AssetLoader loader;
     DM2_V1_ViewportState viewport;
@@ -522,10 +533,10 @@ static int test_pit_roof_source_dispatch(void)
     loader.data = bytes; loader.data_size = sizeof(bytes);
     loader.loaded = 1; loader.gdat_version = 4;
     loader.raw_data_count = 2; loader.raw_offsets = offsets;
-    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 2;
+    loader.raw_sizes = sizes; loader.entries = entries; loader.entry_count = 3;
     bytes[0] = 0x0d; bytes[1] = 0xfc; bytes[2] = 1; bytes[8] = 1;
     bytes[12] = 10; bytes[14] = 10;
-    bytes[16] = 16; bytes[18] = 16; bytes[19] = 0x80;
+    bytes[16] = 16; bytes[17] = 0x80; bytes[18] = 16; bytes[19] = 0x80;
     memset(bytes + 24, 0x11, 256);
     for (int row = 0; row < 16; ++row) {
         bytes[24 + row * 16] = 0x21;
@@ -536,7 +547,7 @@ static int test_pit_roof_source_dispatch(void)
         int16_t sx, sy;
         bytes[4] = bytes[6] = (uint8_t)rects[cell];
         bytes[5] = bytes[7] = (uint8_t)(rects[cell] >> 8);
-        entries[1].cls4 = fields[cell];
+        entries[1].cls4 = entries[2].cls4 = fields[cell];
         if (!dm2_v1_boot_query_blit_rect_from_loader(&loader, rects[cell],
                 16, 16, &rect, &sx, &sy) || sx != 0 || rect.w != 16) return 0;
         memset(framebuffer, 0x5a, sizeof(framebuffer));

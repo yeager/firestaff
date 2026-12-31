@@ -74,6 +74,7 @@ int main(void)
         offsets[9 + i] = (uint32_t)cursor;
         sizes[9 + i] = 11u;
         raw[cursor + 0u] = 2u;
+        raw[cursor + 1u] = 0x80u; /* x -32: use the dtImageOffset row */
         raw[cursor + 2u] = 1u;
         raw[cursor + 3u] = 0x7cu;
         raw[cursor + 4u] = 8u;

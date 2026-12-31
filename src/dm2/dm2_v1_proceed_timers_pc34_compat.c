@@ -169,6 +169,17 @@ int dm2_v1_proceed_timers(DM2_V1_SourceTimerQueue *queue,
             int result = dispatcher->handlers[type](dispatcher->context,
                 &timer, source_index, out_receipt);
             if (result < 0) {
+                /* The source always consumes the event it popped.  Waiting is
+                 * a host measure, and this event sits at the head of the
+                 * queue: held for good it would stop every other timer in
+                 * the world, so give up on it after a few ticks. */
+                uint32_t late = (game_tick - timer.ticks_and_map) &
+                    DM2_V1_SOURCE_TIMER_TICK_MASK;
+                if (late >= 8u && late < 0x800000u) {
+                    out_receipt->handler_rejected_count++;
+                    out_receipt->type_rejected_tally[type]++;
+                    continue;
+                }
                 /* A deferring handler has not mutated the queue, so the pop
                  * guarantees room to restore this exact source event. */
                 if (dm2_v1_source_timer_enqueue(queue, &timer, source_index) !=

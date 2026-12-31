@@ -103,58 +103,51 @@ int dm2_v1_load_extra_dungeon_data(
 
                 local.tiles_loaded++;
 
-                /* DMWeb's saved-game map definition calls bit 4 the
-                 * object-list flag. A tile without that bit has no c_map
-                 * ground-stack entry and contributes no record chain. */
-                if ((tile & 0x10u) == 0u) {
-                    skip_record_chain = 1;
-                }
-
-                /* SKProject sksvgame.cpp:1320-1399 distinguishes resident
-                 * DB0..DB3 chains from an empty tile.  Only an empty tile
-                 * calls READ_RECORD_CHECKCODE.  The former implementation
-                 * decoded a new chain for every tile, consumed the wrong
-                 * bits from a real SKSAVE stream, and discarded the source
-                 * record owner. */
+                /* SKULLWIN/c_savegame.cpp:1283-1322 DM2_LOAD_EXTRA_DUNGEON_DATA:
+                 * the resident DB0..DB3 records of a square come first, then
+                 * every square reads its dynamic list. The list is in the
+                 * stream for a square without records too (one zero bit), as
+                 * DM2_STORE_EXTRA_DUNGEON_DATA (c_savegame.cpp:2024-2034)
+                 * writes it, because something may have been dropped there. */
                 if (!skip_record_chain) {
-                    uint16_t root_link;
-                    if (!dung_cb->get_tile_record_link) {
-                        local.error = 1;
-                        local.failed_map = map_idx; local.failed_x = x; local.failed_y = y;
-                        goto done;
-                    }
-                    root_link = dung_cb->get_tile_record_link(
-                        dung_cb->ctx, x, y);
-                    if (root_link == 0xfffeu) {
-                        /* SKProject c_savegame.cpp:1289 passes NULL for the
-                         * tile-root owner.  DM2_APPEND_RECORD_TO then owns
-                         * the c_map ground-stack insertion at (x,y); a
-                         * private temporary root pointer would select the
-                         * wrong append path. */
-                        int rc = dm2_v1_read_record_checkcode(
-                            session, rec_cb, NULL, x, y, 1, 1);
-                        if (rc != 0 || session->error) {
+                    uint16_t root_link = 0xfffeu;
+                    int rc;
+                    if ((tile & 0x10u) != 0u) {
+                        if (!dung_cb->get_tile_record_link) {
                             local.error = 1;
                             local.failed_map = map_idx; local.failed_x = x; local.failed_y = y;
-                            local.failed_root_link = root_link;
-                            local.failed_record_type = session->last_record_type;
-                            local.failed_record_reason = session->failure_reason;
-                            local.failed_stream_offset =
-                                session->failure_stream_offset;
-                            local.failed_stream_bits_remaining =
-                                session->failure_stream_bits_remaining;
                             goto done;
                         }
-                    } else if (!dung_cb->restore_existing_tile_record_chain ||
-                               dung_cb->restore_existing_tile_record_chain(
-                                   dung_cb->ctx, session, root_link, x, y) != 0 ||
-                               session->error) {
+                        root_link = dung_cb->get_tile_record_link(
+                            dung_cb->ctx, x, y);
+                    }
+                    if (root_link != 0xfffeu &&
+                        (!dung_cb->restore_existing_tile_record_chain ||
+                         dung_cb->restore_existing_tile_record_chain(
+                             dung_cb->ctx, session, root_link, x, y) != 0 ||
+                         session->error)) {
                         /* A partial loader may not reinterpret resident
                          * records as dynamic ones.  Fail closed until the
                          * GAME_LOAD transaction supplies this owner. */
                         local.error = 1;
                         local.failed_map = map_idx; local.failed_x = x; local.failed_y = y;
                         local.failed_root_link = root_link;
+                        goto done;
+                    }
+                    /* NULL owner: DM2_APPEND_RECORD_TO owns the insertion
+                     * into the ground stack of (x,y). */
+                    rc = dm2_v1_read_record_checkcode(
+                        session, rec_cb, NULL, x, y, 1, 1);
+                    if (rc != 0 || session->error) {
+                        local.error = 1;
+                        local.failed_map = map_idx; local.failed_x = x; local.failed_y = y;
+                        local.failed_root_link = root_link;
+                        local.failed_record_type = session->last_record_type;
+                        local.failed_record_reason = session->failure_reason;
+                        local.failed_stream_offset =
+                            session->failure_stream_offset;
+                        local.failed_stream_bits_remaining =
+                            session->failure_stream_bits_remaining;
                         goto done;
                     }
                     local.record_chains_loaded++;

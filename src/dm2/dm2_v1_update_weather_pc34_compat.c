@@ -285,9 +285,20 @@ int dm2_v1_update_weather_0(DM2_V1_UpdateWeatherState *state,
                             DM2_V1_DropRng *rng,
                             DM2_V1_UpdateWeatherFrameReceipt *out_receipt)
 {
+  return dm2_v1_update_weather_0_with_host(state, gametick, retrieve_mask,
+                                           gdat_entry_6c, rng, 0, out_receipt);
+}
+
+int dm2_v1_update_weather_0_with_host(
+    DM2_V1_UpdateWeatherState *state, int32_t gametick,
+    unsigned int retrieve_mask, uint16_t gdat_entry_6c, DM2_V1_DropRng *rng,
+    const DM2_V1_UpdateWeatherHost *host,
+    DM2_V1_UpdateWeatherFrameReceipt *out_receipt)
+{
   DM2_V1_UpdateWeatherFrameReceipt rc;
   int flash;
   int vql_2c;
+  int lightning;
   uint8_t slot_cmd[3];
 
   memset(&rc, 0, sizeof(rc));
@@ -441,6 +452,7 @@ int dm2_v1_update_weather_0(DM2_V1_UpdateWeatherState *state,
 
   /* c_weather.cpp:258-440 — lightning execution. */
   vql_2c = 0;
+  lightning = flash;
   if (flash != 0) {
     uint16_t draw;
     flash = 0;
@@ -455,17 +467,22 @@ int dm2_v1_update_weather_0(DM2_V1_UpdateWeatherState *state,
       if (gdat_entry_6c == 0) {
         /* c_weather.cpp:286-421: CREATE_CLOUD placement loop — host. */
         rc.cloud_placement_request = 1;
+        /* c_weather.cpp:414-419: no strike leaves the counter at zero, and
+         * the distant bolt below is tried instead. */
+        if (host != 0 && host->strike != 0)
+          vql_2c = host->strike(host->user, vql_2c);
       } else {
         /* c_weather.cpp:423-440: INVOKE_MESSAGE + NOISE_GEN2 — host. */
         rc.invoke_message_request = 1;
       }
-      rc.rng_diverges = 1;
+      rc.rng_diverges = host == 0;
     }
   }
 
   /* c_weather.cpp:441-474 — lightning bolt command (only when no
-   * thunder clouds are attempted). */
-  if (vql_2c == 0) {
+   * thunder clouds are attempted). Still inside the `if` of line 270, so
+   * only on a tick that has lightning at all. */
+  if (lightning != 0 && vql_2c == 0) {
     if (weather_randbit(rng) != 0) {
       ++rc.draws;
       rc.bolt_cmd = 100 + (int)weather_rand16(rng, 3);
@@ -504,6 +521,8 @@ int dm2_v1_update_weather_0(DM2_V1_UpdateWeatherState *state,
       rc.thunder_sound = 1; /* QUEUE_NOISE_GEN1: host */
       state->thunder_latch = 1;
     }
+  }
+  if (lightning != 0) {
     /* m_4A899: v1e024c = 1; RECALC_LIGHT_LEVEL (host). */
     state->light_pending = 1;
     ++rc.light_recalc_requests;

@@ -312,6 +312,20 @@ int dm2_v1_update_weather_0(DM2_V1_UpdateWeatherState *state,
                             DM2_V1_DropRng *rng,
                             DM2_V1_UpdateWeatherFrameReceipt *out_receipt);
 
+/* The runtime's part of the frame: CREATE_CLOUD on a random tile. `strike`
+ * draws from the same `rng` and returns the attempts left, 0 when nothing was
+ * struck. */
+typedef struct DM2_V1_UpdateWeatherHost {
+  int (*strike)(void *user, int attempts);
+  void *user;
+} DM2_V1_UpdateWeatherHost;
+
+int dm2_v1_update_weather_0_with_host(
+    DM2_V1_UpdateWeatherState *state, int32_t gametick,
+    unsigned int retrieve_mask, uint16_t gdat_entry_6c, DM2_V1_DropRng *rng,
+    const DM2_V1_UpdateWeatherHost *host,
+    DM2_V1_UpdateWeatherFrameReceipt *out_receipt);
+
 #ifdef __cplusplus
 }
 #endif

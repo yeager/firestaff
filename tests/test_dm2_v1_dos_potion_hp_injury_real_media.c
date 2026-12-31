@@ -128,15 +128,15 @@ int main(void)
     if (!file) return 77;
     fclose(file);
     if (!check_case(archive, 100, 0, 0, 0x12345678u,
-                    120, 0, 0x12345678u) ||
+                    122, 0, 0x12345678u) ||
         !check_case(archive, 155, 0, 0, 0u,
-                    175, 0, 0u) ||
+                    177, 0, 0u) ||
         !check_case(archive, 100, 0, 1, 0u,
-                    120, 0, 0x0000000bu) ||
+                    122, 0, 0x0000000bu) ||
         !check_case(archive, 100, 84, 1, 0u,
-                    68, 0, 0x0bc9e3fau) ||
+                    132, 0, 0x0bc9e3fau) ||
         !check_case(archive, 100, 0, 2, 0x4cb08541u,
-                    120, 2, 0xd13da3cbu))
+                    122, 2, 0xd13da3cbu))
         return 1;
     puts("PASS: DOS kind8 HP, one-draw injury cure and ten-pass RNG bound");
     return 0;

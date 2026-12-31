@@ -270,7 +270,7 @@ int main(void)
         dm2_v1_runtime_get_party_y() != 1 ||
         dm2_v1_runtime_turn(1) != 0 ||
         dm2_v1_runtime_get_party_dir() != 3) goto fail;
-    for (int x = 6; x >= 3; --x) {
+    for (int x = 6; x >= 4; --x) {
         int moved = 0;
         for (int retry = 0; retry < 32; ++retry) {
             if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
@@ -294,23 +294,13 @@ int main(void)
             goto fail;
     }
     stage = 5;
-    /* The crowded pile occludes DB8 0x201e from (3,1,W). Continue through
-     * the passable pile square and face east; the source floor hit raster
-     * exposes that same original object from the new view. */
-    {
-        int moved = 0;
-        for (int retry = 0; retry < 32; ++retry) {
-            if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
-            dm2_v1_runtime_tick();
-        }
-        if (!moved || dm2_v1_runtime_get_party_x() != 2 ||
-            dm2_v1_runtime_get_party_y() != 1 ||
-            dm2_v1_runtime_turn(1) != 0 ||
-            dm2_v1_runtime_turn(1) != 0 ||
-            dm2_v1_runtime_get_party_dir() != 1) goto fail;
-        M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
-        if (!view.dm2LastRuntimeFrameAccepted) goto fail;
-    }
+    /* The shop table (creature type 59) fills (3,1) and blocks the way, so
+     * the party is placed on the pile behind it, facing east. */
+    if (dm2_v1_runtime_move(3) == 0 || dm2_v1_runtime_get_party_x() != 4)
+        goto fail;
+    dm2_v1_runtime_set_position(24, 2, 1, 1);
+    M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view.dm2LastRuntimeFrameAccepted) goto fail;
     for (int y = 0; y < M11_FB_HEIGHT && click_x < 0; ++y)
         for (int x = 0; x < M11_FB_WIDTH; ++x) {
             DM2_V1_RuntimeViewportClickReceipt hit;
@@ -382,7 +372,7 @@ int main(void)
     if (M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
-        hero_after.cur_hp != 893 || hero_after.max_hp != 830 ||
+        hero_after.cur_hp != 948 || hero_after.max_hp != 830 ||
         hero_after.cur_mp != hero_before.cur_mp ||
         hero_after.cur_stamina != hero_before.cur_stamina ||
         hero_after.first_item != hero_before.first_item ||

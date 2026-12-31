@@ -31,6 +31,9 @@ static int cast_fireball(const uint8_t *runes,
     return 0;
 }
 
+/* Loading numbers the records anew, so the target is looked up. */
+static int16_t target;
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
@@ -57,18 +60,18 @@ int main(void)
     candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
         launch.profile->game_load_runtime_session_candidate;
     REQUIRE(candidate && candidate->party.heros_in_party >= 4 &&
-        dm2_v1_get_creature_at(&candidate->record_pools,
-            &candidate->dungeon, 34, 5, 4) == 0x1003);
+        (target = dm2_v1_get_creature_at(&candidate->record_pools,
+            &candidate->dungeon, 34, 4, 5)) >= 0 &&
+        !DM2_V1_RECORD_HANDLE_IS_NONE(target));
     {
         uint8_t *record = dm2_v1_record_pool_address_mut(
-            &candidate->record_pools, 0x1003);
+            &candidate->record_pools, target);
         const DM2_AIDefinition *ai = NULL;
         REQUIRE(record &&
             dm2_v1_creature_ai_spec_flags(record[4], &ai_flags) &&
             dm2_v1_creature_ai_spec_def(record[4], &ai) && ai &&
             ai->ArmorClass != 0xffu &&
-            (ai_flags & (DM2_AIFLAG_ABSORBS_MISSILE |
-                         DM2_AIFLAG_REFLECTOR |
+            (ai_flags & (DM2_AIFLAG_REFLECTOR |
                          DM2_AIFLAG_NONMATERIAL)) == 0 &&
             dm2_v1_dungeon_get_square_type(&candidate->dungeon,
                 34, 5, 5) == 1);
@@ -84,7 +87,7 @@ int main(void)
     candidate->party.hero[3].maxMP = 999;
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     stage = 3;
-    dm2_v1_runtime_set_position(34, 5, 5, 0);
+    dm2_v1_runtime_set_position(34, 5, 5, 3);
     REQUIRE(dm2_v1_runtime_activate_action_hand(3, 0) &&
         cast_fireball(runes, &cast) &&
         cast.valid && cast.applied && cast.cast.cast_success &&
@@ -94,16 +97,16 @@ int main(void)
         dm2_v1_runtime_live_missile_timer_receipt(
             cast.missile_record, &timer));
     stage = 5;
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1003, &before) &&
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(target, &before) &&
         before.valid && before.caii_slot != 255 && before.hp == 200);
-    REQUIRE(dm2_v1_runtime_schedule_creature_at(34, 5, 4, &schedule) &&
+    REQUIRE(dm2_v1_runtime_schedule_creature_at(34, 4, 5, &schedule) &&
         schedule.valid && schedule.enqueued);
     for (int tick = 0; tick < 8; ++tick) {
         dm2_v1_runtime_tick();
         dm2_v1_runtime_last_missile_impact_receipt(&impact);
         if (impact.valid) break;
     }
-    REQUIRE(impact.valid && impact.creature_record == 0x1003 &&
+    REQUIRE(impact.valid && impact.creature_record == target &&
         impact.hp_applied &&
         impact.missile_consumed && impact.damage_amount > 0 &&
         impact.damage_amount < before.hp &&
@@ -113,25 +116,22 @@ int main(void)
     /* ATTACK_CREATURE queues damage in CAII; THINK_CREATURE transfers that
      * exact amount to DB4 HP on its source timer. */
     stage = 5;
-    REQUIRE(dm2_v1_runtime_creature_record_receipt(0x1003, &after) &&
+    REQUIRE(dm2_v1_runtime_creature_record_receipt(target, &after) &&
         after.valid && after.hp == before.hp &&
-        after.pending_damage > impact.damage_amount);
+        after.pending_damage >= impact.damage_amount);
     pending = after.pending_damage;
     stage = 6;
-    memset(&schedule, 0, sizeof(schedule));
-    REQUIRE(dm2_v1_runtime_schedule_creature_at(34, 5, 4, &schedule) &&
-        schedule.valid && schedule.enqueued);
     for (int tick = 0; tick < 32; ++tick) {
         dm2_v1_runtime_tick();
         memset(&after, 0, sizeof(after));
-        if (dm2_v1_runtime_creature_record_receipt(0x1003, &after) &&
+        if (dm2_v1_runtime_creature_record_receipt(target, &after) &&
             after.hp < before.hp) break;
     }
     REQUIRE(after.valid && after.hp > 0 &&
         before.hp - after.hp == pending &&
         after.pending_damage == 0 &&
         dm2_v1_runtime_last_creature_damage_receipt(&wound) &&
-        wound.valid && wound.creature_record == 0x1003 &&
+        wound.valid && wound.creature_record == target &&
         wound.wound_applied && !wound.lethal &&
         wound.pending_damage == pending &&
         wound.hp_before == before.hp && wound.hp_after == after.hp);

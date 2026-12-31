@@ -131,8 +131,9 @@ uint16_t dm2_v1_sound_queue_query_entry_index(
     int8_t cls1, int8_t cls2, int8_t cls3)
 {
     /* GDAT storage order is category, index, field. SKWINDOS/src/c_sfx.cpp:
-     * 345-373 calls this lookup with category, field, index; GEN1/GEN2
-     * adapt that source call order before querying the stored entries. */
+     * 345-373 calls this lookup with category, field, index. GEN1 takes
+     * category, index, field like DM2_QUEUE_NOISE_GEN1 (c_sfx.cpp:138);
+     * GEN2 takes category, field, then the two candidate indexes. */
     if (!state) return 0;
     for (uint16_t i = 0; i < state->ssound_count; ++i) {
         const DM2_V1_SoundSsoundEntry *e =
@@ -370,7 +371,7 @@ int dm2_v1_sound_queue_noise_gen1(DM2_V1_SoundQueueState *state,
     }
     /* c_sfx.cpp:166-169: the runtime queue must already own the class. */
     query_index =
-        dm2_v1_sound_queue_query_entry_index(state, cls1, cls3, cls2);
+        dm2_v1_sound_queue_query_entry_index(state, cls1, cls2, cls3);
     if (query_index == 0u) {
         receipt.rejected_query_miss = 1;
         if (out_receipt) *out_receipt = receipt;
@@ -547,8 +548,8 @@ int dm2_v1_sound_queue_noise_gen1(DM2_V1_SoundQueueState *state,
         state->delayed[slot].barr_04[0] = (uint8_t)cls1;
         /* SKWINDOS/src/c_sfx.cpp:303-327 stores GEN1's fourth argument
          * before its second argument for later PROCESS_SOUND replay. */
-        state->delayed[slot].barr_04[1] = (uint8_t)cls3;
-        state->delayed[slot].barr_04[2] = (uint8_t)cls2;
+        state->delayed[slot].barr_04[1] = (uint8_t)cls2;
+        state->delayed[slot].barr_04[2] = (uint8_t)cls3;
         state->delayed[slot].barr_04[3] = (uint8_t)env->current_map;
         state->delayed[slot].barr_04[4] = (uint8_t)x;
         state->delayed[slot].barr_04[5] = (uint8_t)y;
@@ -589,7 +590,7 @@ int dm2_v1_sound_queue_noise_gen2(DM2_V1_SoundQueueState *state,
     if (dm2_v1_sound_queue_query_entry_index(state, cls1, cls_alt,
                                               cls2) != 0u)
         effective_cls3 = cls_alt;
-    return dm2_v1_sound_queue_noise_gen1(state, cls1, cls2, effective_cls3,
+    return dm2_v1_sound_queue_noise_gen1(state, cls1, effective_cls3, cls2,
                                          priority, volume, x, y, delay_mode,
                                          env, out_receipt);
 }

@@ -163,8 +163,34 @@ static int dm2_v1_save_orchestrator_callbacks_valid(
            cb->dungeon_cb.get_teleporter_detail &&
            cb->dungeon_cb.get_map_count &&
            cb->dungeon_cb.get_map_dimensions &&
-           cb->dungeon_cb.get_current_map &&
-           cb->possession_cb.resolve_possession_index;
+           cb->dungeon_cb.get_current_map;
+}
+
+/* c_savegame.cpp:1684-1713 DM2_WRITE_POSSESSION_INDICES: a map container
+ * names the creature it belongs to and a missile that a creature carries
+ * names a container. Records are numbered again in write order. */
+typedef struct {
+    const DM2_WriteRecordCallbacks *records;
+    const int *creatures;
+    const int *containers;
+    int creature_count;
+    int container_count;
+} DM2_V1_SaveWriteOrder;
+
+static int dm2_v1_save_resolve_write_order(void *ctx, uint16_t record_link)
+{
+    const DM2_V1_SaveWriteOrder *order = (const DM2_V1_SaveWriteOrder *)ctx;
+    DM2_WriteRecordData record;
+    const int container = ((record_link & 0x3c00u) >> 10) == 0x0eu;
+    const int *list = container ? order->containers : order->creatures;
+    const int count = container ? order->container_count
+                                : order->creature_count;
+    if (order->records->get_record(order->records->ctx, record_link,
+                                   &record) != 0) return -1;
+    for (int i = 0; i < count; ++i)
+        if (list[i] == (int)(record.word_02 & 0x3ffu)) return i;
+    /* The source reads whatever number an unwritten record had. */
+    return 0;
 }
 
 int dm2_v1_save_orchestrate(
@@ -195,6 +221,10 @@ int dm2_v1_save_orchestrate(
 
     const uint8_t *record_sizes = dm2_v1_save_record_sizes();
     int rc;
+    int *creature_indices = NULL;
+    int *container_indices = NULL;
+    int creatures_indexed = 0;
+    int containers_indexed = 0;
 
     /* Phase 1: Raw data writes.
      * Source: sksvgame.cpp:2181-2202. */
@@ -382,8 +412,6 @@ int dm2_v1_save_orchestrate(
             0x0a); /* c_savegame.cpp:2248 v1e08e4 */
         const size_t container_indices_cap = cb->get_sgwords_field(cb->ctx,
             0x0f); /* c_savegame.cpp:2247 v1e08f0 */
-        int *creature_indices = NULL;
-        int *container_indices = NULL;
         DM2_WriteRecordSession wrs;
 
         if (creature_indices_cap > 0u) {
@@ -451,8 +479,8 @@ int dm2_v1_save_orchestrate(
         writer = wrs.writer;
         result->creatures_written = wrs.creature_count;
         result->containers_written = wrs.container_count;
-        free(container_indices);
-        free(creature_indices);
+        creatures_indexed = wrs.creature_count;
+        containers_indexed = wrs.container_count;
     }
 
     /* Phase 5: WRITE_POSSESSION_INDICES.
@@ -466,12 +494,22 @@ int dm2_v1_save_orchestrate(
         wrs.writer = writer;
 
         DM2_WritePossessionCallbacks pcb = cb->possession_cb;
+        const DM2_V1_SaveWriteOrder order = {
+            &cb->write_record_cb, creature_indices, container_indices,
+            creatures_indexed, containers_indexed
+        };
+        if (!pcb.resolve_possession_index) {
+            pcb.resolve_possession_index = dm2_v1_save_resolve_write_order;
+            pcb.ctx = (void *)&order;
+        }
 
         /* Source writes the ordered savegamep3 list accumulated by the two
          * preceding WRITE_RECORD_CHECKCODE passes. `warr_00[0xf]` is merely
          * the DB15 pool capacity and is unrelated to this list. */
         rc = dm2_v1_write_possession_indices(&wrs, &pcb, possession_links,
             (int)possession_collector.count);
+        free(container_indices);
+        free(creature_indices);
         if (rc != 0) { result->error = 14; return -1; }
 
         out_pos += wrs.out_written;

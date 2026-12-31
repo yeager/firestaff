@@ -871,6 +871,11 @@ const uint8_t *dm2_v1_asset_load_sized(const DM2_V1_AssetLoader *loader,
 /* Load raw asset by exact skproject GDAT type (cls3) plus
  * category/index/field.  This mirrors QUERY_GDAT_ENTRY_DATA_PTR(cls1, cls2,
  * cls3, cls4) and avoids conflating typed data with dtImage. */
+/* Placement stored in the header of a GDAT v5 picture. Returns 0 when the
+ * picture asks for its dtImageOffset row instead (header x is -32). */
+int dm2_v1_asset_image_header_offset(
+    const uint8_t *raw, size_t raw_size, int big_endian, int *out_x, int *out_y);
+
 const uint8_t *dm2_v1_asset_load_typed_sized(
     const DM2_V1_AssetLoader *loader,
     int category,

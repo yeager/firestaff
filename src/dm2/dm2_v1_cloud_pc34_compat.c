@@ -494,14 +494,15 @@ DM2_V1_CalcCloudDamageReceipt dm2_v1_calc_cloud_damage(
         }
     }
 
-    /* Random bonus damage (bit 0) */
+    /* Bit 0: half the strength plus a random part of the same size replaces
+     * the whole amount (c_cloud.cpp:530-541, skspell.cpp:87-90). */
     if (type_flags & 0x01) {
         if (!cb->rand16)
             return receipt;
         int16_t base = (int16_t)(w2 >> 8);
         int16_t half = (int16_t)((uint16_t)base >> 1) + 1;
         int16_t bonus = cb->rand16(cb->ctx, half) + 1;
-        damage += bonus;
+        damage = (int16_t)(half + bonus);
     }
 
     /* c_cloud.cpp:526-584 branches on cloud_type (RG2W), not on the

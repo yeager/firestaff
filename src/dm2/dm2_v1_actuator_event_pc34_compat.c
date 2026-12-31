@@ -184,7 +184,10 @@ int dm2_v1_activate_relay2(DM2_V1_RecordPoolSet *pool_set,
         if (dm2_actu_revert_effect(actu_record) != 0) {
             dm2_v1_invoke_actuator(queue, pool_set, actu_record, timer_action_type, 0,
                                     map, game_tick);
-            if (di == 0) {
+            /* SKULLWIN/c_tim_proc.cpp:1249 DM2_ACTIVATE_RELAY2 sends the
+             * opposite message after the delay; without a delay it stops
+             * here.  skevent.cpp has this test the wrong way round. */
+            if (di != 0) {
                 int si;
                 switch (timer_action_type) {
                     case 0: si = 1; break;
@@ -1357,7 +1360,8 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
         for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db)
             budget += pools->pools[db].record_count +
                       pools->pools[db].extension_count;
-        while (cursor != DM2_V1_RECORD_HANDLE_END && cursor >= 0 &&
+        while (cursor != DM2_V1_RECORD_HANDLE_END &&
+               cursor != DM2_V1_RECORD_HANDLE_NULL &&
                budget-- > 0) {
             int16_t next;
             int record_db = dm2_v1_record_handle_pool(cursor);
@@ -1473,11 +1477,12 @@ static int activate_shooter_live(DM2_V1_RecordPoolSet *pools,
             dungeon, map, launch_x, launch_y);
         head = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, map, launch_x, launch_y);
-        if (head < 0 && (tile_raw < 0 || (tile_raw & 0x10) == 0)) {
+        if (DM2_V1_RECORD_HANDLE_IS_NONE(head) &&
+            (tile_raw < 0 || (tile_raw & 0x10) == 0)) {
             if (dm2_v1_dungeon_insert_first_thing_empty_tile(
                     dungeon, map, launch_x, launch_y, (uint16_t)tile_handle) != 0)
                 return 0;
-        } else if (head < 0) {
+        } else if (DM2_V1_RECORD_HANDLE_IS_NONE(head)) {
             if (dm2_v1_dungeon_set_first_thing(
                     dungeon, map, launch_x, launch_y, (uint16_t)tile_handle) != 0)
                 return 0;

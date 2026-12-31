@@ -99,13 +99,14 @@ static int check_case(const char *archive, int mode)
         timer.type = 0x48u;
         timer.actor = 0u;
         timer.value_a = 1;
-        for (int i = 0; i < 128; ++i) {
+        for (int i = 0; i < (int)DM2_V1_SOURCE_TIMER_MAX; ++i) {
             timer.ticks_and_map = ((uint32_t)candidate->source_party_map << 24) |
                 ((uint32_t)(tick + 1000 + i) & DM2_V1_SOURCE_TIMER_TICK_MASK);
             if (dm2_v1_runtime_enqueue_source_timer(&timer, (uint16_t)i) ==
                 DM2_V1_SOURCE_TIMER_FULL) break;
         }
-        if (dm2_v1_runtime_enqueue_source_timer(&timer, 127u) !=
+        if (dm2_v1_runtime_enqueue_source_timer(
+                &timer, (uint16_t)(DM2_V1_SOURCE_TIMER_MAX - 1u)) !=
             DM2_V1_SOURCE_TIMER_FULL) goto done;
         while (timer_count_before < (int)DM2_V1_SOURCE_TIMER_MAX &&
                dm2_v1_runtime_get_enchant_timer(

@@ -2106,18 +2106,18 @@ int dm2_v1_sksave_game_load_owner_materialize_timer_owner(
     free(owner->runtime_timer_indices);
     owner->runtime_timer_entries = entries;
     owner->runtime_timer_indices = indices;
-    dm2_v1_timer_queue_init(&owner->runtime_timer_queue, entries, indices,
-                            (int16_t)DM2_V1_SAVE_TIMER_MAX);
-    /* c_savegame.cpp keeps these as two different values: w_14 is the
-     * active c_tim count, while DM2_REARRANGE_TIMERLIST returns the highest
-     * occupied slot plus one for the index-array span.  A full-looking
-     * num_timers here would reject QUEUE_TIMER even when the free chain has
-     * a valid slot. */
+    memset(&owner->runtime_timer_queue, 0, sizeof(owner->runtime_timer_queue));
+    /* dm2_v1_timer_queue_init would empty the entries filled above. */
+    owner->runtime_timer_queue.entries = entries;
+    owner->runtime_timer_queue.indices = indices;
+    owner->runtime_timer_queue.max_timers = (int16_t)DM2_V1_SAVE_TIMER_MAX;
     owner->runtime_timer_queue.num_timers = active_timer_count;
     owner->runtime_timer_queue.num_indices = owner->timer_queue_count;
     owner->runtime_timer_queue.available_idx = owner->timer_free_head;
+    /* No removal is pending. Zero would make the next QUEUE_TIMER replace
+     * the timer that is due first (c_timer.cpp:223-236). */
+    owner->runtime_timer_queue.deferred_sift = -1;
     owner->runtime_timer_queue.gametick = owner->state.game_tick;
-    owner->runtime_timer_queue.deferred_sift = 0;
     owner->runtime_timer_capacity = DM2_V1_SAVE_TIMER_MAX;
     owner->source_timer_owner_ready = 1;
     return 1;

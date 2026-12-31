@@ -724,6 +724,10 @@ int dm2_v1_boot_dos_intro_mve_readonly(
     const DM2_V1_BootProfile *profile, const uint8_t **out_bytes,
     size_t *out_byte_count);
 
+/* Reads the closing movie of the PC DOS install. The caller frees it. */
+int dm2_v1_boot_load_dos_end_mve(const DM2_V1_BootProfile *profile,
+                                 uint8_t **out_bytes, size_t *out_byte_count);
+
 /* Returns only the verified source material and source draw semantics for
  * skproject's save/load dialogue. The host must expand RECT_453 before it
  * can render the plan. */
@@ -1949,6 +1953,21 @@ int dm2_v1_boot_new_game_champion_admission_receipt(
     const DM2_V1_BootProfile *profile,
     int map, int x, int y, int direction,
     DM2_V1_BootNewGameChampionAdmissionReceipt *out_receipt);
+
+/* A champion taken from a cell while the game runs (skproject v4
+ * skchamp.cpp:1532 REVIVE_PLAYER).  Food and water are left at 1500 for the
+ * caller to add its own random rolls. */
+int dm2_v1_boot_revive_session_hero(
+    const DM2_V1_BootProfile *profile, int hero_type,
+    const DM2_V1_Party *party, int party_direction, DM2_V1_Hero *out_hero);
+struct DM2_V1_RecordPoolSet;
+/* ADD_ITEM_TO_PLAYER: put one record in the first slot that takes it. */
+int dm2_v1_boot_project_source_possession(
+    const DM2_V1_AssetLoader *loader,
+    const struct DM2_V1_RecordPoolSet *pools, DM2_V1_Hero *hero,
+    int hero_index, uint16_t source_object_id,
+    uint16_t source_next_object_id, uint8_t source_type, uint16_t source_index,
+    DM2_V1_BootNewGamePossession *out_possession);
 
 /* Materialize only the first source-selected c_hero after c_randomdata::init.
  * This does not alter the boot profile or publish a party/session. */

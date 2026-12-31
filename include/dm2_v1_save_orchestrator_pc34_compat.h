@@ -38,7 +38,9 @@ extern "C" {
 /* Hero inventory slots. */
 #define DM2_SAVE_HERO_ITEM_SLOTS 30
 
-/* Savegame buffer (s_savegamebuffer): 0x3c bytes SUPPRESS-encoded. */
+/* Savegame buffer (s_savegamebuffer): 0x3c bytes SUPPRESS-encoded. The
+ * source structure is packed: l_16 follows w_14 directly. */
+#pragma pack(push, 1)
 typedef struct {
     uint32_t gametick;          /* l_00 */
     uint32_t random_seed;       /* ul_04 */
@@ -68,6 +70,7 @@ typedef struct {
     uint8_t  field_37;          /* b_37 (v1e1478) */
     uint32_t field_38;          /* l_38 (v1e1434) */
 } DM2_SaveGameBuffer;
+#pragma pack(pop)
 
 /* Callbacks for save orchestrator — provides all runtime data. */
 typedef struct {
@@ -144,7 +147,9 @@ typedef struct {
     /* Store extra dungeon data callbacks. */
     DM2_StoreExtraDungeonCallbacks dungeon_cb;
 
-    /* Write possession indices callback. */
+    /* Write possession indices callback. Leave resolve_possession_index NULL
+     * to use the write order of creatures and containers, as the source
+     * does with v1e08e4 and v1e08f0. */
     DM2_WritePossessionCallbacks possession_cb;
 } DM2_SaveOrchestratorCallbacks;
 

@@ -761,13 +761,14 @@ static int resolve_material_address(const DM2_V1_DoorRender *door, int kind,
         gdat_index = door->ornate_gdat_index;
         *out_category = DM2_GDAT_CATEGORY_DOOR_GFX;
         *out_index = door->door_ornate_gfx_index;
-        *out_field = dm2_v1_viewport_door_panel_field_for_square(door->view_square);
+        /* skguidrw.cpp:5130: one picture, scaled with the door. */
+        *out_field = 0;
         break;
     case DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK:
         gdat_index = door->destroyed_mask_gdat_index;
         *out_category = DM2_GDAT_CATEGORY_DOORS;
         *out_index = door->door_gfx_index;
-        *out_field = dm2_v1_viewport_door_panel_field_for_square(door->view_square);
+        *out_field = 0x41; /* skguidrw.cpp:5157 GDAT_DOOR_DESTROYED_MASK */
         break;
     case DM2_V1_GDAT_DOOR_FRAME:
         gdat_index = door->frame_gdat_index;

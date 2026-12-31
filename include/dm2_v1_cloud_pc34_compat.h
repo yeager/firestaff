@@ -24,15 +24,11 @@ extern "C" {
  *   bit 3: affects creature-type records (record type 4)
  * ======================================================================== */
 
+/* SKULLWIN/dm2data.cpp:436 table1d26c8: 1 random extra, 2 doors, 4 party,
+ * 8 creatures.  Fire (0), the explosion (2), the ghost blast (3) and the
+ * poison cloud (7) are the only clouds that hurt anything. */
 static const uint8_t dm2_cloud_type_table[8] = {
-    0x00, /* 0: no effect */
-    0x0F, /* 1: all flags */
-    0x04, /* 2: party only */
-    0x0F, /* 3: all flags */
-    0x0F, /* 4: all flags */
-    0x0F, /* 5: all flags */
-    0x0D, /* 6: random + party + creature */
-    0x0F, /* 7: all flags */
+    0x0b, 0x00, 0x0b, 0x09, 0x00, 0x00, 0x00, 0x0c
 };
 
 /* ========================================================================

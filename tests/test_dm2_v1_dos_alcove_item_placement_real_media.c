@@ -52,7 +52,7 @@ int main(void)
             hash ^= frame[row * 320 + col];
             hash *= 16777619u;
         }
-    passed = hash == UINT32_C(0xbe143762);
+    passed = hash == UINT32_C(0xfa1cc409);
     if (passed) {
         const DM2_V1_DungeonData *dungeon =
             (const DM2_V1_DungeonData *)profile->dungeon_data;

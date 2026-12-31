@@ -145,7 +145,7 @@ static void test_static_object_side_deep_cell_ordering(void)
                   plan.position_5x5 == 6 &&
                   plan.clip_rect_id == (0x8000 | (5000 + 4 * 25 + 6)) &&
                   plan.y_distance == 1 &&
-                  plan.stretch_factor64 == 0x40 &&
+                  plan.stretch_factor64 == 0x2b &&
                   plan.slot_x_offset == 2 &&
                   plan.slot_y_offset == -3);
         CHECK("D3C source plan derives its deep-cell placement",
@@ -155,7 +155,7 @@ static void test_static_object_side_deep_cell_ordering(void)
                   plan.position_5x5 == 6 &&
                   plan.clip_rect_id == (0x8000 | (5000 + 11 * 25 + 6)) &&
                   plan.y_distance == 3 &&
-                  plan.stretch_factor64 == 0x1c);
+                  plan.stretch_factor64 == 0x13);
         CHECK("party cell source plan is fail-closed",
               dm2_v1_viewport_static_object_source_plan(
                   0, 0, 0x10, 0, 0, 0, 0, 1u,

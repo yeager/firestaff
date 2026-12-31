@@ -28,8 +28,9 @@ DM2_V1_DosIntroMveOwner *dm2_v1_dos_intro_mve_owner_create(
                       &owner->byte_count) ||
         !dm2_v1_mve_stream_parse(owner->bytes, owner->byte_count, &stream) ||
         !stream.valid || stream.mve_offset != receipt->intro_mve_header_offset ||
-        !((stream.width == 320u && stream.height == 200u && !receipt->french_dos) ||
-          (stream.width == 432u && stream.height == 320u && receipt->french_dos)) ||
+        !((stream.width == 320u && stream.height == 200u && receipt->edition == DM2_V1_DOS_EDITION_ENGLISH) ||
+          (stream.width == 432u && stream.height == 320u &&
+           receipt->edition != DM2_V1_DOS_EDITION_ENGLISH)) ||
         stream.timer_rate_us == 0u || stream.timer_subdivision == 0u) {
         dm2_v1_dos_intro_mve_owner_destroy(owner);
         return NULL;

@@ -435,4 +435,17 @@ int dm2_v1_weather_gdat_environment_receipt(
     uint8_t cloud_field, uint8_t wet_ground_field, int draw_clouds,
     int draw_wet_ground, DM2_V1_EnvironmentWeatherReceipt *out);
 
+typedef struct {
+    uint8_t text[DM2_V1_WEATHER_COMMAND_TEXT_MAX];
+} DM2_V1_WeatherCommandText;
+
+int dm2_v1_weather_environment_text(const DM2_V1_AssetLoader *loader,
+                                    uint8_t graphicsset, uint8_t field,
+                                    DM2_V1_WeatherCommandText *out);
+int dm2_v1_weather_rect_offset(const DM2_V1_AssetLoader *loader,
+                               uint16_t rect_id, int percent,
+                               int *out_x, int *out_y);
+int dm2_v1_weather_flip_from_position(uint8_t kind,
+                                      const DM2_V1_WeatherDrawContext *ctx);
+
 #endif

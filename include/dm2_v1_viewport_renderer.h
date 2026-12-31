@@ -544,13 +544,32 @@ typedef struct {
     uint8_t field;
     uint8_t mirror_flip;
     uint16_t colorkey;
+    uint16_t colorkey2; /* a second transparent colour, 0 when there is none */
     uint16_t width;
     uint16_t height;
     uint32_t summary_hash;
     uint32_t palette_hash;
+    uint8_t light_distance; /* view distance plus one, 0 leaves light alone */
     DM2_V1_ViewportRect dst_rect;
     DM2_V1_ViewportRect src_rect;
+    /* Size of the whole stretched picture (w, h) and the pixel of it at the
+     * top left of dst_rect (x, y). A width of 0 means that dst_rect holds
+     * all of src_rect. */
+    DM2_V1_ViewportRect stretch;
 } DM2_V1_SourceImageRender;
+
+/* DRAW_EXTERNAL_TILE: the picture on the floor of one source cell. A gate has
+ * a hole in its frame, with a view and the creatures beyond it behind. */
+#define DM2_V1_FLOOR_PICTURE_CELLS 23
+typedef struct {
+    DM2_V1_SourceImageRender behind;
+    DM2_V1_SourceImageRender beyond[3];
+    uint8_t beyond_count;
+    DM2_V1_SourceImageRender frame;
+} DM2_V1_FloorPictureRender;
+
+#define DM2_MAX_TABLE_ITEMS 64
+#define DM2_V1_ENVIRONMENT_PICTURE_MAX 16
 typedef DM2_V1_SourceImageRender DM2_V1_ShopImageRender;
 
 #define DM2_V1_SHOP_COIN_ROW_MAX 6
@@ -580,6 +599,7 @@ typedef struct {
     uint16_t colorkey;
     DM2_V1_ViewportRect dst_rect;
     DM2_V1_ViewportRect src_rect;
+    DM2_V1_ViewportRect stretch; /* as in DM2_V1_SourceImageRender */
     uint8_t mirror_flip;
     uint32_t material_hash;
     uint8_t overlay_valid;
@@ -587,6 +607,7 @@ typedef struct {
     uint16_t overlay_colorkey;
     DM2_V1_ViewportRect overlay_dst_rect;
     DM2_V1_ViewportRect overlay_src_rect;
+    DM2_V1_ViewportRect overlay_stretch;
     uint8_t overlay_mirror_flip;
     uint32_t overlay_material_hash;
     /* Source-owned shop-glass actuator pair for the live tile. */
@@ -611,6 +632,8 @@ typedef struct {
     uint8_t shop_glass_pair_valid;
     uint8_t shop_glass_render_pending;
     uint8_t shop_soldout_icon_required;
+    /* Picture behind the window of a champion cell (alcove type 3). */
+    DM2_V1_ShopImageRender cell_champion;
     /* Source QUERY_TEMP_PICST merchandise, sold-out, and nav artwork. */
     DM2_V1_ShopImageRender shop_item;
     DM2_V1_ShopImageRender shop_soldout;
@@ -1141,6 +1164,26 @@ typedef struct {
     char name[DM2_V1_HUD_CHAMPION_NAME_MAX + 1];
 } DM2_V1_HudChampionState;
 
+/* What UPDATE_RIGHT_PANEL shows for the acting champion: the commands of a
+ * hand (panel 1) or the rune table (panel 2), skguidrw.cpp:6995-7050. */
+enum {
+    DM2_V1_ACTION_PANEL_NONE = 0,
+    DM2_V1_ACTION_PANEL_HAND = 1,
+    DM2_V1_ACTION_PANEL_SPELL = 2,
+    DM2_V1_ACTION_PANEL_RESULT = 3 /* DM2_SHOW_ATTACK_RESULT */
+};
+typedef struct {
+    uint8_t kind;
+    uint8_t hero;
+    uint8_t command_count;
+    uint8_t rune_column; /* 0-3, 4 once four runes are chosen */
+    char command_names[3][24];
+    char runes[5];
+    int16_t result;           /* damage, or -1 to -6: why it failed */
+    uint8_t result_left_hand; /* -2: the hand that needs ammunition */
+    int16_t result_weapon;    /* -2: a weapon entry that fits, or -1 */
+} DM2_V1_ViewportActionPanel;
+
 typedef struct DM2_V1_HudPartyState {
     int champion_count;
     int leader_index;
@@ -1459,10 +1502,15 @@ typedef struct {
     int16_t  door_wall_button_x;
     int16_t  door_wall_button_y;
     uint16_t door_wall_button_object_id;
+    /* The ornament of the wall right of the door, drawn as its button. */
+    uint8_t  door_side_button_index;
+    uint8_t  door_side_button_field; /* 0 = none */
+    DM2_V1_SourceImageRender door_side_button;
     int16_t  sprite_depth;    /* depth sort key */
 } DM2_ViewSquare;
 
-#define DM2_MAX_CREATURES_PER_SQ  4
+/* One creature for each of the view cells 0..15. */
+#define DM2_MAX_CREATURES_PER_SQ  16
 #define DM2_MAX_ITEMS_PER_SQ      256
 #define DM2_V1_FLOOR_CLICK_GROUP_COUNT 8
 #define DM2_MAX_CREATURE_POSSESSION_ITEMS 8
@@ -1516,6 +1564,9 @@ typedef struct {
     uint16_t object_id;        /* G1 DB4 ObjectID; zero for non-dungeon sprites */
     int16_t  map_x;            /* source map coordinate for G1 material ownership */
     int16_t  map_y;
+    /* Picture, place and scale chosen by QUERY_CREATURE_PICST. When valid it
+     * is drawn in place of the F9 map chip, which belongs to the magic map. */
+    DM2_V1_SourceImageRender picture;
 } DM2_CreatureSprite;
 
 /* Real FB/FC/FD V5 material for one G1 creature record: the exact decoded
@@ -1647,6 +1698,10 @@ typedef struct {
      * signed high byte shifts x, the signed low byte shifts y).
      * Source: SKWIN/SkWinCore.cpp DRAW_ITEM lines 23973-23977. */
     uint16_t source_static_object_image_offset;
+    /* Placement in the RAW4 floor rectangle: 0 unknown, 1 placed, 2 outside
+     * the view. */
+    uint8_t source_picture_state;
+    DM2_V1_SourceImageRender source_picture;
 } DM2_ItemSprite;
 
 /* A live G1 frame can contain more than one DB5/DB9 root.  Keep every
@@ -1723,6 +1778,8 @@ typedef struct {
     int source_static_object_image_field;
     int source_static_object_flip_mirror;
     int source_static_object_image_offset;
+    uint8_t source_picture_state;
+    DM2_V1_SourceImageRender source_picture;
 } DM2_V1_ItemRender;
 
 typedef struct {
@@ -1817,6 +1874,7 @@ typedef struct {
     uint8_t color_key;
     uint8_t scale64;
     uint8_t base_scale64;
+    uint8_t y_distance; /* tiles ahead, for the light */
     uint16_t rect_id;
     uint16_t source_width;
     uint16_t source_height;
@@ -2016,6 +2074,13 @@ typedef struct {
     int item_count;
     DM2_ItemSprite creature_possession_items[DM2_MAX_CREATURE_POSSESSION_ITEMS];
     int creature_possession_item_count;
+    /* Items lying on a table creature, drawn right after the table. */
+    struct {
+        DM2_V1_SourceImageRender image;
+        int16_t map_x, map_y;
+        uint16_t object_id;
+    } table_items[DM2_MAX_TABLE_ITEMS];
+    int table_item_count;
     DM2_ItemSprite carried_item;
     int carried_item_present;
     DM2_Projectile projectiles[DM2_MAX_PROJECTILES];
@@ -2139,6 +2204,13 @@ typedef struct {
     uint8_t source_rain_graphicsset;
     unsigned int source_rain_draw_count;
     const DM2_V1_WeatherRendererReceipt *gdat_weather_renderer_receipt;
+    /* Sky, wet ground, lightning, horizon and distant buildings. */
+    DM2_V1_SourceImageRender
+        environment_pictures[DM2_V1_ENVIRONMENT_PICTURE_MAX];
+    int environment_picture_count;
+    int environment_picture_draw_count;
+    DM2_V1_FloorPictureRender floor_pictures[DM2_V1_FLOOR_PICTURE_CELLS];
+    int floor_picture_draw_count;
     uint8_t gdat_weather_renderer_graphicsset;
     uint32_t gdat_weather_renderer_consumed_hash;
     unsigned int gdat_weather_renderer_consumed_command_count;
@@ -2301,6 +2373,10 @@ typedef struct {
     int creature_material_drawn_count;
     int creature_material_gdat_indices[DM2_MAX_CREATURES_PER_SQ];
     int last_creature_asset_blit_valid;
+    /* The next stretched blit draws this part of the whole picture. */
+    DM2_V1_ViewportRect blit_stretch;
+    int blit_stretch_source_w;
+    int blit_stretch_source_h;
     int last_creature_render_valid;
     int last_creature_draw_order;
     int last_creature_asset_src_w;
@@ -2429,6 +2505,7 @@ typedef struct {
     /* Live SKProject DISPLAY_RIGHT_PANEL_SQUAD_HANDS moneybox presentation.
      * The runtime supplies source ObjectID/denomination state; the renderer
      * resolves only the corresponding retail GDAT materials and RAW4 rects. */
+    DM2_V1_ViewportActionPanel action_panel;
     int moneybox_panel_active;
     int chest_panel_active;
     uint16_t chest_panel_object_id;
@@ -2612,6 +2689,8 @@ int dm2_v1_viewport_wall_ornament_visible(int source_cell,
 void dm2_v1_viewport_set_gdat_hud_material_plan(
     DM2_V1_ViewportState *s,
     const DM2_V1_GdatHudM11CommandPlan *plan);
+void dm2_v1_viewport_set_action_panel(
+    DM2_V1_ViewportState *s, const DM2_V1_ViewportActionPanel *panel);
 void dm2_v1_viewport_set_moneybox_panel(
     DM2_V1_ViewportState *s, uint16_t object_id, uint8_t container_cls2,
     const int16_t coin_order[10], const int16_t coin_counts[10],

@@ -18464,6 +18464,11 @@ static int m11_csb_fmtowns_utility_consume_text_input(
     M11_GameInputResult *outResult)
 {
     M11_GameInputResult result;
+    if (M11_GameView_Dm2SaveMenuActive(gameView)) {
+        result = M11_GameView_Dm2SaveMenuText(gameView, text);
+        if (outResult) *outResult = result;
+        return 1;
+    }
     if (!M11_GameView_CsbFmtownsUtilityTextInputActive(gameView)) return 0;
     result = M11_GameView_ConsumeCsbFmtownsUtilityTextInput(gameView, text);
     if (outResult) *outResult = result;
@@ -18476,6 +18481,29 @@ static int m11_csb_fmtowns_utility_handle_keydown(
     M11_CsbFmtownsUtilityTextKey mapped;
     M11_GameInputResult result;
     int functionNumber = m11_csb_fmtowns_utility_function_number(key, modifiers);
+    if (M11_GameView_Dm2SaveMenuActive(gameView)) {
+        /* Letters arrive as text input, so no other key may act here. */
+        switch (key) {
+            case SDLK_BACKSPACE:
+                result = M11_GameView_Dm2SaveMenuBackspace(gameView); break;
+            case SDLK_ESCAPE:
+                result = M11_GameView_HandleInput(
+                    gameView, M12_MENU_INPUT_BACK); break;
+            case SDLK_UP:
+                result = M11_GameView_HandleInput(
+                    gameView, M12_MENU_INPUT_UP); break;
+            case SDLK_DOWN:
+                result = M11_GameView_HandleInput(
+                    gameView, M12_MENU_INPUT_DOWN); break;
+            case SDLK_RETURN:
+            case SDLK_KP_ENTER:
+                result = M11_GameView_HandleInput(
+                    gameView, M12_MENU_INPUT_ACCEPT); break;
+            default: result = M11_GAME_INPUT_IGNORED; break;
+        }
+        if (outResult) *outResult = result;
+        return 1;
+    }
     if (gameView && gameView->active && gameView->csbFmtownsUtilityBound &&
         gameView->csbFmtownsUtilitySaveDialogActive >= 4 &&
         gameView->csbFmtownsUtilitySaveDialogActive <= 10) {
@@ -22209,6 +22237,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         }
         m11_sync_host_text_input(&menuState, useModern && !gameView.active,
                                  M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView) ||
+                                     M11_GameView_Dm2SaveMenuActive(&gameView) ||
                                      (gameView.active && gameView.candidateMirrorRenameActive),
                                  &startupTextInputActive);
         if (quitRequested) {
@@ -22520,6 +22549,7 @@ native_end_return_to_menu:
                     }
                     m11_sync_host_text_input(&menuState, useModern && !gameView.active,
                         M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView) ||
+                                     M11_GameView_Dm2SaveMenuActive(&gameView) ||
                             (gameView.active && gameView.candidateMirrorRenameActive),
                         &startupTextInputActive);
                     if (menuState.shouldExit) {

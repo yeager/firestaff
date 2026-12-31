@@ -95,8 +95,8 @@ int dm2_v1_shop_price_spx_variant(
         first_mask_index = first_mask_word;
         second_word_index = (uint8_t)((uint8_t)slot_word * 3u + 0xa1u);
         second_mask_index = (uint16_t)(slot_word * 3u + 0x11u);
-        /* SKProject v5 has a TODO at the second mask owner (0x64 vs pointer). */
-        second_mask_creature = 0x64u;
+        /* c_querydb.cpp:2890 passes 0x64 with a "maybe" note from the
+         * decompiler; v4 skcore.cpp:3140 shows it is the creature type. */
     }
     adjust_word_index = (uint8_t)((uint8_t)(slot_word * 3u) + 0xa0u);
 

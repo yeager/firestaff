@@ -2227,6 +2227,9 @@ typedef struct M11_GameViewState {
     int dm2DosMveIntroActive;
     int dm2DosMveIntroRejected;
     int dm2DosMveIntroComplete;
+    /* The closing movie: 0 not tried, 1 playing, 2 over or not there. */
+    int dm2DosMveEndState;
+    uint8_t *dm2DosMveEndBytes;
     /* Retained after a rejected presenter is closed so diagnostics identify
      * the native source seam that failed without retaining movie bytes. */
     int dm2DosMveFailureCode;
@@ -2253,6 +2256,10 @@ typedef struct M11_GameViewState {
     uint8_t dm2StartupSaveSelectVisibleCount;
     uint8_t dm2StartupSaveSelectVisibleSlots[10];
     char dm2StartupSaveSelectNames[10][35];
+    /* The DOS save panel uses the list above and one name field. */
+    int dm2SaveMenuActive;
+    int dm2SaveMenuEditing;
+    char dm2SaveMenuName[32];
     /* Macintosh File/Open Game is a source-save chooser, rather than a
      * quickload alias.  It retains only navigation state; each confirmation
      * rescans and imports the exact original candidate in memory. */
@@ -2283,6 +2290,10 @@ typedef struct M11_GameViewState {
         uint32_t leader_hand_object;
         uint32_t champion_inventory_objects[4][30];
     } dm2State;
+    /* DM2 message line (sktext.cpp DISPLAY_HINT_TEXT). */
+    char dm2HintText[512];
+    int dm2HintColor;
+    int dm2HintUntilTick;
     int dm2SpellFailureImageActive;
     int dm2SpellFailureImageExpiresTick;
     int dm2ShopSelectedStockIndex;
@@ -2793,6 +2804,13 @@ int M11_GameView_MapTheronPresentedControlPointToSource(
     int* outY);
 int M11_GameView_CsbFmtownsUtilityFunctionKey(
     M11_GameViewState* state, int number, M11_GameInputResult* result);
+/* The DM2 save panel and its name field. */
+int M11_GameView_Dm2SaveMenuActive(const M11_GameViewState *state);
+M11_GameInputResult M11_GameView_Dm2SaveMenuText(M11_GameViewState *state,
+                                                 const char *text);
+M11_GameInputResult M11_GameView_Dm2SaveMenuBackspace(
+    M11_GameViewState *state);
+
 int M11_GameView_CsbFmtownsUtilityTextInputActive(
     const M11_GameViewState* state);
 int M11_GameView_CsbFmtownsAnimationKeydown(M11_GameViewState* state);

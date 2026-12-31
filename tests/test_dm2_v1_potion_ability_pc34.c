@@ -30,7 +30,9 @@ int main(void)
     assert(dm2_v1_potion_ability_apply_pc34(0x2001, 0x0600, &hero));
     assert(hero.ability[DM2_ABILITY_DEXTERITY][DM2_CUR] == 76);
     before = hero;
-    assert(!dm2_v1_potion_ability_apply_pc34(0x2001, 0x0623, &hero));
+    assert(dm2_v1_potion_ability_apply_pc34(0x2001, 0x0623, &hero));
+    assert(hero.ability[DM2_ABILITY_DEXTERITY][DM2_CUR] > 76);
+    before = hero;
     assert(!dm2_v1_potion_ability_apply_pc34(0x2001, 0x0b00, &hero));
     assert(!dm2_v1_potion_ability_apply_pc34(0x2401, 0x0600, &hero));
     assert(!dm2_v1_potion_ability_apply_pc34(0x2001, 0x0600, NULL));

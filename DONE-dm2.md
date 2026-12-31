@@ -1,3 +1,66 @@
+## Viewport compared with the original program (PC DOS, 2026-12)
+
+3,077 views on 44 maps, party standing still on SKSAVE0, captured from the
+original program in DOSBox and compared pixel by pixel with Firestaff at the
+closest time of day. Views on a creature's own tile were left out. At first
+943 were identical. The following was corrected from `SKULLWIN` and the count
+rose to more than 1,200; most of the others differ by less than one percent of
+the pixels. The captures hold original art and are not in the repository.
+
+- Mirrored walls use the mirrored cell's picture, and door jambs swap sides
+  together with the walls (`c_gui_vp.cpp:666-684`, `2390-2445`).
+- Stretched and clipped pictures sample the same source columns and rows as
+  the original, and a clipped door panel is cut instead of squeezed.
+- Pits, pit roofs and stairs use the picture's own offset. Stairs and the
+  second layer of wall ornaments follow the light.
+- Solid rock outside the map (tile class 7) draws nothing.
+- A closed trick wall stops torchlight and sight only when its bit 2 is clear.
+
+## From New Game to the ending (PC DOS English, 2026-12)
+
+A scripted player clicked the original interface and took real steps through
+the original dungeon, checked against SKProject source (`SKWINSPX/src/v4`;
+`SKULLWIN` decides where they differ).
+
+Played with ordinary health:
+
+- New Game, Torham, recruiting three champions, the village, buying and
+  selling, fights, spells, the sun and moon gates, maps 14, 15, 27, 33, 39.
+- Saving in the character sheet and loading again. Every champion dying, and
+  the restart menu.
+
+Played with health, stamina, food and water refilled each step:
+
+- The castle from map 9 up to map 3: valves, levers, bellows, the machine, the
+  crystal, the Zo gate, the moving platforms of the void (map 38) and Dragoth,
+  beaten in melee over 41 saved and reloaded rounds. His death runs actuator
+  0x12, the closing movie and the credits picture.
+
+Started from a placed party or a debug command only:
+
+- Bones laid on the altar in map 22 bring the champion back (cloud, rising
+  bones, then the champion). The bones were picked up by clicking, but the
+  party was moved to the altar.
+- Saving and loading once on each of 43 maps.
+- The closing movie of the French and JewelCase editions.
+
+Faults found and fixed on the way include: tiles and plates that never fired,
+the arrival and departure sensors (0x21) of 20 maps, death messages sent to a
+masked-off tile (so the ending never came), saves with more than 120 timers or
+made in the void that would not load, ground-stack slots that leaked until
+items and creatures could no longer move, custom door buttons painted over by
+the door frame, a command panel left open by loading, and a JewelCase edition
+that took no mouse input. Fireballs and clouds did too little damage, a
+potion rule that is not in the source was removed, a blow struck right after
+loading did nothing, and a champion now dies correctly when no slot is left
+for the bones.
+
+## Other editions looked at (2026-12)
+
+- Macintosh: 8-bit pictures with header row 31 are decoded, which left many
+  maps black before, and the view and status panel use the right colours.
+- Amiga: the quiver has no container picture, so a click picks it up.
+
 ## 2026-12 gameplay audit
 
 These follow SKProject source (`SKWINSPX/src/v4`, checked against `SKULLWIN`

@@ -456,76 +456,74 @@ int dm2_v1_sksave_map_restore_existing_tile_record_chain(
         context->record_pools, session, root_link) ? 0 : -1;
 }
 
+/* c_querydb.cpp DM2_query_0cee_0897: a teleporter square whose first record
+ * is followed by a 0x27 (cross scene) actuator. */
+static const uint8_t *dm2_v1_sksave_map_restore_cross_scene(
+    DM2_V1_SksaveMapRestoreContext *context, int map, int x, int y,
+    uint8_t *out_direction)
+{
+    DM2_V1_SksaveMapOwner *owner = context->map_owner;
+    const uint8_t *first;
+    size_t ground_index;
+    int16_t current;
+    unsigned steps;
+    if (dm2_v1_sksave_map_owner_ground_index(owner, map, x, y,
+                                             &ground_index) != 1 ||
+        (owner->map_tiles[(size_t)owner->map_tile_offsets[map] +
+            (size_t)x * owner->dungeon->map_heights[map] + (size_t)y] >> 5) !=
+            5u) return NULL;
+    current = (int16_t)owner->ground_stack_links[ground_index];
+    first = dm2_v1_record_pool_address(context->record_pools, current);
+    for (steps = 0u; first && steps < 1024u; ++steps) {
+        const uint8_t *record;
+        int16_t next;
+        if (!dm2_v1_record_pool_next_link(context->record_pools, current,
+                                          &next) ||
+            next == DM2_V1_RECORD_HANDLE_END ||
+            next == DM2_V1_RECORD_HANDLE_NULL) return NULL;
+        record = dm2_v1_record_pool_address(context->record_pools, next);
+        if (!record) return NULL;
+        if (dm2_v1_record_handle_pool(next) == 3 &&
+            ((uint16_t)dm2_v1_rd16(context->record_pools, record + 2) &
+             0x7fu) == 0x27u) {
+            const uint16_t word2 = (uint16_t)dm2_v1_rd16(
+                context->record_pools, first + 2);
+            *out_direction = (uint8_t)(((word2 >> 14) + 2u) & 3u);
+            return first;
+        }
+        current = next;
+    }
+    return NULL;
+}
+
+/* c_querydb.cpp:3111 DM2_GET_TELEPORTER_DETAIL: both ends must be cross
+ * scene squares. */
 int dm2_v1_sksave_map_restore_get_teleporter_detail(
     void *ctx, DM2_TeleporterDetail *out, int x, int y)
 {
     DM2_V1_SksaveMapRestoreContext *context =
         dm2_v1_sksave_map_restore_ctx(ctx);
-    DM2_V1_SksaveMapOwner *owner;
-    DM2_V1_SkprojectQuery0cee0897Receipt origin_receipt;
-    DM2_V1_SkprojectTeleporterDetail detail;
-    DM2_V1_SkprojectGetTeleporterDetailReceipt detail_receipt;
-    const uint8_t *origin_tiles;
-    const uint8_t *destination_tiles;
-    const uint8_t *origin_record;
-    uint16_t first_link;
-    uint16_t word4;
-    uint8_t source_detail;
-    uint8_t destination_map;
+    const uint8_t *record;
+    uint16_t word2, word4;
+    uint8_t direction, other_direction;
 
     if (out) memset(out, 0, sizeof(*out));
     if (!context || !out || !context->map_owner ||
-        !context->record_pools || !context->record_pools->valid) {
-        return 0;
-    }
-    owner = context->map_owner;
-    if (!owner->valid || owner->current_map < 0 ||
-        owner->current_map >= (int)owner->dungeon->map_count) {
-        return 0;
-    }
-    origin_tiles = owner->map_tiles +
-        owner->map_tile_offsets[owner->current_map];
-    memset(&origin_receipt, 0, sizeof(origin_receipt));
-    if (!dm2_v1_skproject_query_0cee_0897(
-            (int16_t)x, (int16_t)y, origin_tiles,
-            owner->dungeon->map_widths[owner->current_map],
-            owner->dungeon->map_heights[owner->current_map],
-            context->record_pools, &first_link, &source_detail,
-            &origin_receipt) || !origin_receipt.valid ||
-        source_detail == 0u ||
-        !(origin_record = dm2_v1_record_pool_address(
-            context->record_pools, (int16_t)first_link))) {
-        return 0;
-    }
-    /* DME.h::Teleporter w4 high byte is destination map.  Read it solely
-     * to select the destination c_map span that c_querydb needs; the final
-     * detail still comes from the source-locked helper below. */
-    word4 = (uint16_t)origin_record[4] |
-        ((uint16_t)origin_record[5] << 8);
-    destination_map = (uint8_t)(word4 >> 8);
-    if (destination_map >= owner->dungeon->map_count) {
-        return 0;
-    }
-    destination_tiles = owner->map_tiles +
-        owner->map_tile_offsets[destination_map];
-    memset(&detail, 0, sizeof(detail));
-    memset(&detail_receipt, 0, sizeof(detail_receipt));
-    if (!dm2_v1_skproject_get_teleporter_detail(
-            (int16_t)x, (int16_t)y, origin_tiles,
-            owner->dungeon->map_widths[owner->current_map],
-            owner->dungeon->map_heights[owner->current_map],
-            context->record_pools, (uint8_t)owner->current_map,
-            destination_tiles, owner->dungeon->map_widths[destination_map],
-            owner->dungeon->map_heights[destination_map], &detail,
-            &detail_receipt) || !detail_receipt.valid ||
-        detail.b_04 != destination_map) {
-        return 0;
-    }
-    out->bytes[0] = detail.b_00;
-    out->bytes[1] = detail.b_01;
-    out->bytes[2] = detail.b_02;
-    out->bytes[3] = detail.b_03;
-    out->bytes[4] = detail.b_04;
+        !context->map_owner->valid || !context->record_pools ||
+        !context->record_pools->valid) return 0;
+    record = dm2_v1_sksave_map_restore_cross_scene(
+        context, context->map_owner->current_map, x, y, &direction);
+    if (!record) return 0;
+    word2 = (uint16_t)dm2_v1_rd16(context->record_pools, record + 2);
+    word4 = (uint16_t)dm2_v1_rd16(context->record_pools, record + 4);
+    if (!dm2_v1_sksave_map_restore_cross_scene(
+            context, word4 >> 8, word2 & 0x1f, (word2 >> 5) & 0x1f,
+            &other_direction)) return 0;
+    out->bytes[0] = direction;
+    out->bytes[1] = other_direction;
+    out->bytes[2] = (uint8_t)(word2 & 0x1fu);
+    out->bytes[3] = (uint8_t)((word2 >> 5) & 0x1fu);
+    out->bytes[4] = (uint8_t)(word4 >> 8);
     return 1;
 }
 
@@ -987,6 +985,7 @@ typedef struct {
     uint32_t continuation_hash;
     DM2_ReadRecordCreatureAiFlagsFn ai_fn;
     void *ai_ctx;
+    const DM2_V1_AssetLoader *asset_loader;
     int party_map;
     int party_x;
     int party_y;
@@ -994,7 +993,30 @@ typedef struct {
     uint16_t recycle_db2_count;
     uint16_t recycle_free_slot_count;
     uint8_t recycle_status;
+    DM2_V1_SaveTimerRecord *timers;
+    uint16_t timer_count;
 } DM2_V1_SksavePoolRestoreContext;
+
+/* DM2_READ_RECORD_CHECKCODE (SKULLWIN/c_savegame.cpp:949-968): the record a
+ * missile (setA) or cloud (setB) gets while loading replaces the number its
+ * saved timer still holds. */
+static int dm2_v1_sksave_pool_bind_timer(
+    void *ctx, uint16_t record_link, uint16_t timer_index, uint8_t slot)
+{
+    DM2_V1_SksavePoolRestoreContext *context =
+        (DM2_V1_SksavePoolRestoreContext *)ctx;
+    uint8_t *bytes, type;
+    /* A record without its own timer keeps index 0xffff. */
+    if (!context || !context->timers || timer_index >= context->timer_count)
+        return 0;
+    bytes = context->timers[timer_index].bytes;
+    type = bytes[4];
+    if (slot == 0u ? (type != 0x1du && type != 0x1eu) : type != 0x19u)
+        return 0;
+    bytes[slot == 0u ? 6 : 8] = (uint8_t)record_link;
+    bytes[slot == 0u ? 7 : 9] = (uint8_t)(record_link >> 8);
+    return 0;
+}
 
 /* The source clears DB4+ record w0 only after it has detached the dynamic
  * map records.  Preserve the AI owner while those source records are still
@@ -1354,6 +1376,30 @@ static int dm2_v1_sksave_pool_set_possession_continuation(
         sizeof(continuation));
     ++ctx->possession_continuation_count;
     return 0;
+}
+
+/* c_querydb.cpp:820-843 DM2_IS_CONTAINER_MONEYBOX: a plain container whose
+ * graphics entry has a list of accepted coins (type 5, field 0x40). The coins
+ * in it are stored with their count (c_savegame.cpp:923-929). */
+static int dm2_v1_sksave_pool_is_moneybox(void *context, uint16_t record_link)
+{
+    DM2_V1_SksavePoolRestoreContext *ctx =
+        (DM2_V1_SksavePoolRestoreContext *)context;
+    const uint8_t *record;
+    DM2_V1_SkprojectQueryCls2Receipt receipt;
+    uint16_t data_index = 0xffffu;
+    uint8_t cls2 = 0xffu;
+    if (!ctx || !ctx->set || !ctx->asset_loader ||
+        dm2_v1_record_handle_pool((int16_t)record_link) != 9 ||
+        !(record = dm2_v1_record_pool_address(
+              ctx->set, (int16_t)record_link)) ||
+        (record[4] & 6u) != 0u ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            record_link, ctx->set, &cls2, &receipt)) return 0;
+    return dm2_v1_query_gdat_entry_data_index(
+               ctx->asset_loader, DM2_GDAT_CATEGORY_CONTAINERS, cls2,
+               DM2_GDAT_ENTRY_TYPE_TEXT, 0x40, &data_index) &&
+           data_index != 0xffffu;
 }
 
 static int dm2_v1_sksave_pool_query_ai(void *context, uint16_t record_link,
@@ -1863,7 +1909,9 @@ int dm2_v1_record_pool_clear_raw_sksave_dynamic_records(
             target->extension_bytes != NULL || target->record_size <= 0) {
             return 0;
         }
-        if (target->record_count == capacity) continue;
+        /* An original save already holds the reserved records. */
+        if (target->record_count != 0 || target->record_count == capacity)
+            continue;
         old_bytes = (size_t)target->record_count *
             (size_t)target->record_size;
         new_bytes = (size_t)capacity * (size_t)target->record_size;
@@ -1906,6 +1954,7 @@ int dm2_v1_record_pool_restore_raw_sksave_direct_roots_with_map_owner(
     const uint8_t *raw_body,
     size_t raw_body_size,
     const DM2_V1_OriginalRawSaveStateReceipt *state_receipt,
+    const DM2_V1_AssetLoader *asset_loader,
     DM2_ReadRecordCreatureAiFlagsFn query_creature_ai_flags,
     void *query_creature_ai_flags_ctx,
     DM2_V1_SksaveDirectRootReceipt *out_receipt)
@@ -1943,6 +1992,7 @@ int dm2_v1_record_pool_restore_raw_sksave_direct_roots_with_map_owner(
     context.record_hash = 2166136261u;
     context.ai_fn = query_creature_ai_flags;
     context.ai_ctx = query_creature_ai_flags_ctx;
+    context.asset_loader = asset_loader;
     context.map_owner = map_owner;
     context.party_map = state_receipt->party_map;
     context.party_x = state_receipt->party_x;
@@ -1954,6 +2004,7 @@ int dm2_v1_record_pool_restore_raw_sksave_direct_roots_with_map_owner(
     callbacks.child_owner = dm2_v1_sksave_pool_child_owner;
     callbacks.add_possession_index = dm2_v1_sksave_pool_add_possession;
     callbacks.query_creature_ai_flags = dm2_v1_sksave_pool_query_ai;
+    callbacks.is_container_moneybox = dm2_v1_sksave_pool_is_moneybox;
     callbacks.ctx = &context;
     memset(&session, 0, sizeof(session));
     dm2_v1_read_record_session_init(&session, raw_body, raw_body_size);
@@ -2016,12 +2067,13 @@ int dm2_v1_record_pool_restore_raw_sksave_direct_roots(
     const uint8_t *raw_body,
     size_t raw_body_size,
     const DM2_V1_OriginalRawSaveStateReceipt *state_receipt,
+    const DM2_V1_AssetLoader *asset_loader,
     DM2_ReadRecordCreatureAiFlagsFn query_creature_ai_flags,
     void *query_creature_ai_flags_ctx,
     DM2_V1_SksaveDirectRootReceipt *out_receipt)
 {
     return dm2_v1_record_pool_restore_raw_sksave_direct_roots_with_map_owner(
-        set, NULL, raw_body, raw_body_size, state_receipt,
+        set, NULL, raw_body, raw_body_size, state_receipt, asset_loader,
         query_creature_ai_flags, query_creature_ai_flags_ctx, out_receipt);
 }
 
@@ -2202,7 +2254,7 @@ static int dm2_v1_record_pool_walk_raw_sksave_special_timer_chains(
     }
     if (!dm2_v1_record_pool_restore_raw_sksave_direct_roots_with_map_owner(
             &pools, &map_owner, raw_body, raw_body_size, state_receipt,
-            query_creature_ai_flags, query_creature_ai_flags_ctx, &roots)) {
+            asset_loader, query_creature_ai_flags, query_creature_ai_flags_ctx, &roots)) {
         if (out_receipt) out_receipt->prepare_failure =
             DM2_V1_SKSAVE_PREPARE_FAILURE_DIRECT_ROOTS;
         goto done;
@@ -2261,6 +2313,7 @@ static int dm2_v1_record_pool_walk_raw_sksave_special_timer_chains(
     context.record_hash = roots.record_hash;
     context.ai_fn = query_creature_ai_flags;
     context.ai_ctx = query_creature_ai_flags_ctx;
+    context.asset_loader = asset_loader;
     context.party_map = state_receipt->party_map;
     context.party_x = state_receipt->party_x;
     context.party_y = state_receipt->party_y;
@@ -2276,6 +2329,10 @@ static int dm2_v1_record_pool_walk_raw_sksave_special_timer_chains(
     callbacks.child_owner = dm2_v1_sksave_pool_child_owner;
     callbacks.add_possession_index = dm2_v1_sksave_pool_add_possession;
     callbacks.query_creature_ai_flags = dm2_v1_sksave_pool_query_ai;
+    callbacks.is_container_moneybox = dm2_v1_sksave_pool_is_moneybox;
+    callbacks.bind_timer_record = dm2_v1_sksave_pool_bind_timer;
+    context.timers = timers;
+    context.timer_count = state_receipt->timer_count;
     callbacks.ctx = &context;
     /* SKProject sksvgame.cpp:1178-1202 enters READ_SKSAVE_DUNGEON only
      * after DM2_2066_197c has consumed its special timer chains.  Give that
@@ -2557,6 +2614,104 @@ int dm2_v1_record_pool_materialize_raw_sksave_game_load_owner(
         raw_body, raw_body_size, &owner->state, savegamew7, asset_loader,
         query_creature_ai_flags, query_creature_ai_flags_ctx, owner,
         out_receipt);
+}
+
+/* SKULLWIN/c_savegame.cpp:355-520 READ_DUNGEON_STRUCTURE(1): a fresh game
+ * gets 300 free ground stack entries and table1d281c free records of each
+ * type on top of what DUNGEON.DAT holds. The records themselves come from
+ * the pools, which already carry what LOAD_NEW_DUNGEON changed. */
+int dm2_v1_record_pool_expand_new_game_world(
+    DM2_V1_DungeonData *out, const DM2_V1_DungeonData *source,
+    DM2_V1_RecordPoolSet *set)
+{
+    enum { FREE_GROUND = 300 };
+    int counts[DM2_V1_RECORD_POOL_COUNT];
+    uint8_t *pool_bytes[DM2_V1_RECORD_POOL_COUNT] = {0};
+    const uint8_t *raw;
+    uint8_t *bytes = NULL;
+    size_t size, at, prefix, map_bytes;
+    int pool, i, ok = 0;
+
+    if (!out || !source || !set || !set->valid || !source->raw_data ||
+        source->square_bytes != 1 || source->words_big_endian ||
+        set->words_big_endian || source->g1_extension_size != 0 ||
+        source->square_first_thing_base < DM2_V1_RAW_DUNGEON_HEADER_SIZE ||
+        source->text_data_base != source->square_first_thing_base +
+            source->square_first_thing_count * 2) return 0;
+    memset(out, 0, sizeof(*out));
+    raw = source->raw_data;
+    prefix = (size_t)source->square_first_thing_base;
+    map_bytes = source->raw_map_data_byte_count;
+    if (source->raw_map_data_base < 0 ||
+        (size_t)source->raw_map_data_base + map_bytes >
+            (size_t)source->raw_size) return 0;
+    size = prefix + ((size_t)source->square_first_thing_count + FREE_GROUND +
+                     (size_t)source->text_word_count) * 2u + map_bytes;
+    for (pool = 0; pool < DM2_V1_RECORD_POOL_COUNT; ++pool) {
+        const int limit = pool == 15 ? 0x300 : 0x400;
+        const DM2_V1_RecordPool *from = &set->pools[pool];
+        if (from->extension_count != 0 ||
+            source->thing_type_counts[pool] < 0) return 0;
+        counts[pool] = from->record_size <= 0 ? 0
+            : source->thing_type_counts[pool] +
+                (int)dm2_v1_table_1d281c[pool];
+        if (counts[pool] > limit) counts[pool] = limit;
+        if (counts[pool] < from->record_count) counts[pool] = from->record_count;
+        size += (size_t)counts[pool] * (size_t)(from->record_size > 0
+                                                    ? from->record_size : 0);
+    }
+    if (size > INT32_MAX || !(bytes = (uint8_t *)calloc(1u, size))) return 0;
+    memcpy(bytes, raw, prefix);
+    i = source->square_first_thing_count + FREE_GROUND;
+    bytes[0x0a] = (uint8_t)i;
+    bytes[0x0b] = (uint8_t)(i >> 8);
+    at = prefix;
+    memcpy(bytes + at, raw + source->square_first_thing_base,
+           (size_t)source->square_first_thing_count * 2u);
+    at += (size_t)source->square_first_thing_count * 2u;
+    memset(bytes + at, 0xff, FREE_GROUND * 2u);
+    at += FREE_GROUND * 2u;
+    memcpy(bytes + at, raw + source->text_data_base,
+           (size_t)source->text_word_count * 2u);
+    at += (size_t)source->text_word_count * 2u;
+    for (pool = 0; pool < DM2_V1_RECORD_POOL_COUNT; ++pool) {
+        const DM2_V1_RecordPool *from = &set->pools[pool];
+        const size_t record_size = from->record_size > 0
+            ? (size_t)from->record_size : 0u;
+        const size_t total = (size_t)counts[pool] * record_size;
+        bytes[0x0c + pool * 2] = (uint8_t)counts[pool];
+        bytes[0x0d + pool * 2] = (uint8_t)(counts[pool] >> 8);
+        if (total == 0u) continue;
+        pool_bytes[pool] = (uint8_t *)calloc(1u, total);
+        if (!pool_bytes[pool]) goto done;
+        if (from->record_count > 0)
+            memcpy(pool_bytes[pool], from->bytes,
+                   (size_t)from->record_count * record_size);
+        for (i = from->record_count; i < counts[pool]; ++i)
+            memset(pool_bytes[pool] + (size_t)i * record_size, 0xff, 2u);
+        memcpy(bytes + at, pool_bytes[pool], total);
+        at += total;
+    }
+    memcpy(bytes + at, raw + source->raw_map_data_base, map_bytes);
+    at += map_bytes;
+    if (at != size || dm2_v1_dungeon_load(out, bytes, (int)size) != 0 ||
+        !out->record_graph_complete) {
+        dm2_v1_dungeon_free(out);
+        goto done;
+    }
+    for (pool = 0; pool < DM2_V1_RECORD_POOL_COUNT; ++pool) {
+        if (!pool_bytes[pool]) continue;
+        free(set->pools[pool].bytes);
+        set->pools[pool].bytes = pool_bytes[pool];
+        set->pools[pool].record_count = counts[pool];
+        pool_bytes[pool] = NULL;
+    }
+    ok = 1;
+done:
+    for (pool = 0; pool < DM2_V1_RECORD_POOL_COUNT; ++pool)
+        free(pool_bytes[pool]);
+    free(bytes);
+    return ok;
 }
 
 void dm2_v1_record_pool_set_free(DM2_V1_RecordPoolSet *set)

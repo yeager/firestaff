@@ -1180,22 +1180,20 @@ int dm2_v1_boot_new_game_champion_admission_receipt(
     return 1;
 }
 
-static int dm2_v1_boot_materialize_source_hero(
-    const DM2_V1_BootNewGameChampionAdmissionReceipt *admission,
-    DM2_V1_Party *party, DM2_V1_RandomState *random,
-    int direction, DM2_V1_Hero *out_hero)
+/* REVIVE_PLAYER up to the food and water rolls, which stay at 1500. */
+static int dm2_v1_boot_revive_hero(
+    const DM2_V1_ChampionReviveDataReceipt *source,
+    const DM2_V1_Party *party, int party_direction, int direction,
+    DM2_V1_Hero *out_hero)
 {
-    const DM2_V1_ChampionReviveDataReceipt *source;
     DM2_V1_Hero hero;
     int i;
     int partypos = -1;
 
-    if (!admission || !party || !random || !out_hero ||
-        !admission->valid || !admission->incomplete_game_load ||
+    if (!source || !party || !out_hero ||
         party->heros_in_party < 0 || party->heros_in_party >= DM2_MAX_HEROES) {
         return 0;
     }
-    source = &admission->selection.revive_data;
     if (!source->valid || source->hero_type > DM2_V1_HERO_TYPE_MAX ||
         source->hit_points_base > 3276u ||
         source->stamina_base > 3276u || source->mana_base > 3276u) {
@@ -1206,7 +1204,7 @@ static int dm2_v1_boot_materialize_source_hero(
      * searches from ddat.v1e0258 for the first unused position, rather than
      * assigning a host-side portrait slot. */
     for (i = 0; i < 4; ++i) {
-        int probe = (i + admission->entrance.direction) & 3;
+        int probe = (i + party_direction) & 3;
         int occupied = 0;
         int h;
         for (h = 0; h < party->heros_in_party; ++h) {
@@ -1229,7 +1227,7 @@ static int dm2_v1_boot_materialize_source_hero(
     hero.timeridx = -1;
     hero.absdir = (int8_t)(direction & 3);
     hero.partypos = (int8_t)partypos;
-    hero.b_28 = (int8_t)admission->entrance.direction;
+    hero.b_28 = (int8_t)party_direction;
     memcpy(hero.name1, source->name1, sizeof(hero.name1));
     memcpy(hero.name2, source->name2, sizeof(hero.name2));
     hero.curHP = hero.maxHP = (int16_t)(source->hit_points_base * 10u);
@@ -1256,10 +1254,40 @@ static int dm2_v1_boot_materialize_source_hero(
         hero.skill[0][skill] += hero.skill[group][skill];
     }
     for (i = 0; i < DM2_NUM_ITEMS; ++i) hero.item[i] = -1;
-    hero.food = (int16_t)((uint8_t)dm2_v1_rand(random) + 1500);
-    hero.water = (int16_t)((uint8_t)dm2_v1_rand(random) + 1500);
+    hero.food = 1500;
+    hero.water = 1500;
     *out_hero = hero;
     return 1;
+}
+
+static int dm2_v1_boot_materialize_source_hero(
+    const DM2_V1_BootNewGameChampionAdmissionReceipt *admission,
+    DM2_V1_Party *party, DM2_V1_RandomState *random,
+    int direction, DM2_V1_Hero *out_hero)
+{
+    if (!admission || !random || !admission->valid ||
+        !admission->incomplete_game_load ||
+        !dm2_v1_boot_revive_hero(&admission->selection.revive_data, party,
+                                 admission->entrance.direction, direction,
+                                 out_hero))
+        return 0;
+    out_hero->food = (int16_t)((uint8_t)dm2_v1_rand(random) + 1500);
+    out_hero->water = (int16_t)((uint8_t)dm2_v1_rand(random) + 1500);
+    return 1;
+}
+
+int dm2_v1_boot_revive_session_hero(
+    const DM2_V1_BootProfile *profile, int hero_type,
+    const DM2_V1_Party *party, int party_direction, DM2_V1_Hero *out_hero)
+{
+    DM2_V1_ChampionReviveDataReceipt data;
+    const DM2_V1_AssetLoader *loader =
+        profile ? dm2_v1_boot_asset_loader(profile) : NULL;
+    memset(&data, 0, sizeof(data));
+    return loader && hero_type >= 0 && (unsigned int)hero_type <= DM2_V1_HERO_TYPE_MAX &&
+        dm2_v1_asset_champion_revive_data(loader, (uint8_t)hero_type, &data) &&
+        dm2_v1_boot_revive_hero(&data, party, party_direction & 3,
+                                party_direction, out_hero);
 }
 
 int dm2_v1_boot_new_game_first_champion_receipt(
@@ -1389,7 +1417,7 @@ int dm2_v1_boot_new_game_party_receipt(
     return 1;
 }
 
-static int dm2_v1_boot_project_source_possession(
+int dm2_v1_boot_project_source_possession(
     const DM2_V1_AssetLoader *loader, const DM2_V1_RecordPoolSet *pools,
     DM2_V1_Hero *hero, int hero_index, uint16_t source_object_id,
     uint16_t source_next_object_id, uint8_t source_type, uint16_t source_index,
@@ -3914,6 +3942,49 @@ static int dm2_v1_boot_load_explicit_zip(DM2_V1_BootProfile *profile,
     return 0;
 }
 
+/* GRAPHICS.DAT lives one directory below the install's own files. */
+static int dm2_v1_boot_dos_install_root(const DM2_V1_BootProfile *profile,
+                                        char *out, size_t out_size)
+{
+    const char *virtual_member = strstr(profile->asset_root, "::");
+    if (virtual_member) {
+        const size_t length = (size_t)(virtual_member - profile->asset_root);
+        if (length == 0u || length >= out_size) return 0;
+        memcpy(out, profile->asset_root, length);
+        out[length] = '\0';
+    } else if (FSP_FileExists(profile->asset_root) &&
+               dm2_v1_media_path_is_zip(profile->asset_root)) {
+        snprintf(out, out_size, "%s", profile->asset_root);
+    } else {
+        copy_parent_dir(out, profile->asset_root);
+    }
+    return 1;
+}
+
+static int dm2_v1_boot_dos_edition(const DM2_V1_BootProfile *profile)
+{
+    return profile->platform == DM2_PLATFORM_PC_FR ? DM2_V1_DOS_EDITION_FRENCH
+        : profile->platform == DM2_PLATFORM_PC_JEWEL
+            ? DM2_V1_DOS_EDITION_JEWEL : DM2_V1_DOS_EDITION_ENGLISH;
+}
+
+int dm2_v1_boot_load_dos_end_mve(const DM2_V1_BootProfile *profile,
+                                 uint8_t **out_bytes, size_t *out_byte_count)
+{
+    char root[sizeof(profile->asset_root)];
+    if (out_bytes) *out_bytes = NULL;
+    if (out_byte_count) *out_byte_count = 0u;
+    if (!profile ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR &&
+         profile->platform != DM2_PLATFORM_PC_JEWEL) ||
+        !profile->dos_startup_media_verified ||
+        !dm2_v1_boot_dos_install_root(profile, root, sizeof(root)))
+        return 0;
+    return dm2_v1_dos_startup_media_load_end_verified(
+        root, &profile->dos_startup_media, out_bytes, out_byte_count);
+}
+
 int dm2_v1_boot_scan_assets_with_progress(
     DM2_V1_BootProfile *profile, const char *data_dir,
     DM2_V1_BootScanProgressFn progressFn, void* progressUserData) {
@@ -4194,27 +4265,16 @@ int dm2_v1_boot_scan_assets_with_progress(
     profile->dos_startup_media_verified = 0;
     if (profile->assets_verified &&
         (profile->platform == DM2_PLATFORM_PC_EN ||
-         profile->platform == DM2_PLATFORM_PC_FR) &&
+         profile->platform == DM2_PLATFORM_PC_FR ||
+         profile->platform == DM2_PLATFORM_PC_JEWEL) &&
         profile->asset_root[0]) {
         char dos_install_root[sizeof(profile->asset_root)];
-        const char *virtual_member = strstr(profile->asset_root, "::");
-        if (virtual_member) {
-            size_t archive_length = (size_t)(virtual_member - profile->asset_root);
-            if (archive_length == 0u || archive_length >= sizeof(dos_install_root)) {
-                return -1;
-            }
-            memcpy(dos_install_root, profile->asset_root, archive_length);
-            dos_install_root[archive_length] = '\0';
-        } else if (FSP_FileExists(profile->asset_root) &&
-                   dm2_v1_media_path_is_zip(profile->asset_root)) {
-            snprintf(dos_install_root, sizeof(dos_install_root), "%s",
-                     profile->asset_root);
-        } else {
-            copy_parent_dir(dos_install_root, profile->asset_root);
-        }
+        if (!dm2_v1_boot_dos_install_root(profile, dos_install_root,
+                                          sizeof(dos_install_root)))
+            return -1;
         profile->dos_startup_media_verified =
             dm2_v1_dos_startup_media_probe_edition(
-                dos_install_root, profile->platform == DM2_PLATFORM_PC_FR,
+                dos_install_root, dm2_v1_boot_dos_edition(profile),
                 &profile->dos_startup_media);
         if (profile->dos_startup_media_verified) {
             profile->dos_intro_mve_owner =
@@ -4353,9 +4413,10 @@ int dm2_v1_boot_dos_intro_mve_readonly(
     if (out_byte_count) *out_byte_count = 0u;
     if (!profile ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
-         profile->platform != DM2_PLATFORM_PC_FR) ||
-        profile->dos_startup_media.french_dos !=
-            (profile->platform == DM2_PLATFORM_PC_FR) ||
+         profile->platform != DM2_PLATFORM_PC_FR &&
+         profile->platform != DM2_PLATFORM_PC_JEWEL) ||
+        profile->dos_startup_media.edition !=
+            dm2_v1_boot_dos_edition(profile) ||
         !profile->dos_startup_media_verified ||
         !profile->dos_startup_media.valid || !profile->dos_intro_mve_owner)
         return 0;
@@ -4659,12 +4720,11 @@ static int dm2_v1_boot_bind_map_outdoor_flags(
     for (int map = 0; map < dungeon->level_count; ++map) {
         uint16_t scene_flags = 0u;
         int graphicsset = dm2_v1_dungeon_get_map_graphics_style(dungeon, map);
-        if (graphicsset < 0 ||
-            !dm2_v1_asset_load_word_value(
-                &gfx->loader, DM2_GDAT_CATEGORY_GRAPHICSSET, graphicsset,
-                DM2_GDAT_GFXSET_SCENE_FLAGS, &scene_flags)) {
-            return 0;
-        }
+        if (graphicsset < 0) return 0;
+        /* An absent word reads zero in the source: an indoor map. */
+        (void)dm2_v1_asset_load_word_value(
+            &gfx->loader, DM2_GDAT_CATEGORY_GRAPHICSSET, graphicsset,
+            DM2_GDAT_GFXSET_SCENE_FLAGS, &scene_flags);
         classifications[map] = (scene_flags & 0x20u)
             ? DM2_LEVEL_OUTDOOR : DM2_LEVEL_INDOOR;
     }
@@ -8714,8 +8774,9 @@ int dm2_v1_boot_gdat_door_overlay_apply_light_palette(
         }
         if (darkness) table_loaded = 1;
         for (size_t p = 0u; p < sizeof(command->palette16); ++p) {
-            hash = dm2_v1_boot_packaged_capture_hash_step(
-                hash, command->palette16[p]);
+            /* The renderer checks this with the same FNV-1a sum. */
+            hash ^= command->palette16[p];
+            hash *= 16777619u;
         }
         command->palette_hash = hash ? hash : 1u;
         hash = dm2_v1_boot_packaged_capture_hash_step(
@@ -9130,7 +9191,7 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                         figure_metadata.width != 136u ||
                         figure_metadata.height != 17u ||
                         !dm2_v1_boot_query_blit_rect_for_dimensions(
-                            profile, (uint16_t)(0x53u + relative), 17, 17,
+                            profile, (uint16_t)(0x35u + relative), 17, 17,
                             &figure_blit) || figure_blit.w != 17 ||
                         figure_blit.h != 17) return 0;
                     destination->draw_squad_figure = 1;
@@ -9143,7 +9204,7 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                         figure_blit.x, figure_blit.y, figure_blit.w,
                         figure_blit.h };
                     destination->squad_figure_rect_id =
-                        (uint16_t)(0x53u + relative);
+                        (uint16_t)(0x35u + relative);
                 }
             }
             if (!party->towns_status_hero_source_bound ||
@@ -9467,7 +9528,7 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                         profile, (uint16_t)(0x4fu + relative), &formation) ||
                     !formation.valid || !formation.raw4_hash ||
                     !dm2_v1_boot_query_blit_rect_for_dimensions(
-                        profile, (uint16_t)(0x53u + relative), 17, 17,
+                        profile, (uint16_t)(0x35u + relative), 17, 17,
                         &figure_rect) ||
                     figure_rect.w != 17 || figure_rect.h != 17) {
                     dm2_v1_gdat_hud_m11_command_plan_free(out_plan);
@@ -11361,6 +11422,7 @@ int dm2_v1_boot_query_expanded_rect_receipt(
            profile->platform == DM2_PLATFORM_MAC_FR ||
            profile->platform == DM2_PLATFORM_PC_EN ||
            profile->platform == DM2_PLATFORM_PC_FR ||
+           profile->platform == DM2_PLATFORM_PC_JEWEL ||
            profile->platform == DM2_PLATFORM_AMIGA_EN) &&
           rect_id >= 0x2f8u && rect_id <= 0x2fbu)
             ? !dm2_v1_boot_query_placement_rect(
@@ -12981,7 +13043,9 @@ int dm2_v1_boot_runtime_move(DM2_V1_BootProfile *profile,
         dm2_v1_boot_runtime_receipt_clear(out_receipt);
         return 0;
     }
-    result = dm2_v1_runtime_move(direction);
+    /* skmove.cpp PERFORM_MOVE: walking backwards or sideways leaves
+     * glbPlayerDir alone. */
+    result = dm2_v1_runtime_step(direction);
     (void)dm2_v1_boot_runtime_capture(profile, out_receipt);
     if (out_receipt) {
         out_receipt->operation_result = result;
@@ -16220,7 +16284,8 @@ int dm2_v1_boot_prepare_sksave_resume_path(
     if (!dm2_v1_sksave_game_load_owner_materialize_timer_owner(source)) goto done;
     if (!dm2_v1_sksave_game_load_owner_materialize_runtime_caii(source, NULL)) goto done;
     if ((profile->platform == DM2_PLATFORM_PC_EN ||
-         profile->platform == DM2_PLATFORM_PC_FR) &&
+         profile->platform == DM2_PLATFORM_PC_FR ||
+         profile->platform == DM2_PLATFORM_PC_JEWEL) &&
         !dm2_v1_sksave_game_load_owner_materialize_dungeon_mirror(source))
         goto done;
     if (!dm2_v1_boot_retain_sksave_resume_candidate(profile, source)) goto done;
@@ -16491,7 +16556,11 @@ int dm2_v1_boot_materialize_startend_first_champion(
     selection.map = first->mirror.map;
     selection.x = first->mirror.x;
     selection.y = first->mirror.y;
-    selection.direction = first->mirror.direction;
+    /* The party stands at 0,1 facing north for this call
+     * (startend.cpp:1138-1167), so the first champion brings what lies on
+     * the south side of 0,0. */
+    selection.direction = owner->dungeon.source_words_big_endian
+        ? first->mirror.direction : 0u;
     selection.mirror_object_id = first->mirror.object_id;
     record = dm2_v1_record_pool_address_mut(
             &owner->record_pools, (int16_t)first->mirror.object_id);
@@ -17102,7 +17171,8 @@ int dm2_v1_boot_reset_defeated_session(DM2_V1_BootProfile *profile)
     DM2_V1_BootNewDungeonReceipt receipt;
     if (!profile || !dm2_v1_runtime_all_heroes_defeated() ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
-         profile->platform != DM2_PLATFORM_PC_FR)) return 0;
+         profile->platform != DM2_PLATFORM_PC_FR &&
+         profile->platform != DM2_PLATFORM_PC_JEWEL)) return 0;
     /* SKW_END_GAME calls GAME_LOAD after Restart Game. LOAD_NEW_DUNGEON
      * restores the original structure before the selected save is read.
      * The defeated session is terminal, so its owners can then be released. */

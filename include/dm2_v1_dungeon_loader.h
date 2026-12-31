@@ -1634,6 +1634,9 @@ int dm2_v1_dungeon_set_first_thing(DM2_V1_DungeonData *d, int level, int x, int 
  * must still publish its record-chain bytes atomically. */
 int dm2_v1_dungeon_insert_first_thing_empty_tile(
     DM2_V1_DungeonData *d, int level, int x, int y, uint16_t first);
+/* Clear the record bit of tiles whose list is empty and pack the ground
+ * stacks, as CUT_RECORD_FROM does. Returns the number of freed slots. */
+int dm2_v1_dungeon_release_empty_tiles(DM2_V1_DungeonData *d);
 int dm2_v1_skproject_get_tile_value(
     const DM2_V1_DungeonData *d,
     int level,

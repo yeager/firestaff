@@ -124,6 +124,8 @@ int main(void)
         }
         if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader) ||
             dm2_v1_runtime_set_cursor_hand_object(item) != 0) goto done;
+        /* The click zones belong to the frame that is on the screen. */
+        M11_GameView_Draw(&view, frame, 320, 200);
         if (M11_GameView_HandlePointerButton(&view, x, y,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW) {
             fputs("Water container click was rejected\n", stderr);

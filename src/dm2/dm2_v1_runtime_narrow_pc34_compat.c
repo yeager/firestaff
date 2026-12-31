@@ -130,7 +130,7 @@ int dm2_v1_animate_creature_source(
     }
 
     creature = cb->get_creature_at(ctx, x, y);
-    if (creature < 0) {
+    if (creature == -1) {
         receipt.valid = 1;
         if (out_receipt) *out_receipt = receipt;
         return 1;

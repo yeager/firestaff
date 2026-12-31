@@ -20,6 +20,9 @@ static int cast_runes(const uint8_t *runes, int count,
     return 0;
 }
 
+/* Loading numbers the records anew, so the target is looked up. */
+static int16_t target;
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
@@ -44,23 +47,24 @@ int main(void)
     candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
         launch.profile->game_load_runtime_session_candidate;
     REQUIRE(candidate && candidate->party.heros_in_party >= 4 &&
-            dm2_v1_get_creature_at(&candidate->record_pools,
-                                   &candidate->dungeon, 34, 5, 4) == 0x1003);
+            (target = dm2_v1_get_creature_at(&candidate->record_pools,
+            &candidate->dungeon, 34, 4, 5)) >= 0 &&
+        !DM2_V1_RECORD_HANDLE_IS_NONE(target));
     REQUIRE(dm2_v1_game_load_runtime_session_candidate_change_current_map_to(candidate, 34));
     candidate->party.hero[3].skill[0][3] = 65536;
     candidate->party.hero[3].curMP = 999;
     candidate->party.hero[3].maxMP = 999;
     REQUIRE(dm2_v1_boot_commit_sksave_resume_session(launch.profile));
     stage = 1;
-    dm2_v1_runtime_set_position(34, 5, 4, 0);
+    dm2_v1_runtime_set_position(34, 4, 5, 3);
     REQUIRE(dm2_v1_runtime_activate_action_hand(3, 0) &&
             cast_runes(reflector_runes, 4, &cloud) &&
             cloud.applied && cloud.cast.cast_success && cloud.cast.spell_index == 12);
     stage = 2;
-    dm2_v1_runtime_set_position(34, 5, 5, 0);
+    dm2_v1_runtime_set_position(34, 5, 5, 3);
     REQUIRE(dm2_v1_runtime_get_party_x() == 5 &&
             dm2_v1_runtime_get_party_y() == 5 &&
-            dm2_v1_runtime_creature_record_receipt(0x1003, &creature_before) &&
+            dm2_v1_runtime_creature_record_receipt(target, &creature_before) &&
             cast_runes(fireball_runes, 3, &fireball) &&
             fireball.applied && fireball.cast.cast_success &&
             fireball.cast.spell_index == 16 &&
@@ -103,7 +107,7 @@ int main(void)
     REQUIRE(after.timer_index != before.timer_index);
     REQUIRE(after.valid && after.map_index == 34 && after.map_x == 5 &&
             after.map_y == 5 && after.direction == (uint8_t)((before.direction + 2) & 3) &&
-            dm2_v1_runtime_creature_record_receipt(0x1003, &creature_after) &&
+            dm2_v1_runtime_creature_record_receipt(target, &creature_after) &&
             creature_after.hp == creature_before.hp &&
             creature_after.pending_damage == creature_before.pending_damage);
     {
@@ -148,8 +152,8 @@ int main(void)
                 (uint16_t)(raw[6] | ((uint16_t)raw[7] << 8)) == after.timer_index)));
     }
     stage = 4;
-    REQUIRE(dm2_v1_dungeon_get_square_type(dungeon, 34, 5, 6) == 1);
-    dm2_v1_runtime_set_position(34, 5, 7, 0);
+    REQUIRE(dm2_v1_dungeon_get_square_type(dungeon, 34, 6, 5) == 1);
+    dm2_v1_runtime_set_position(34, 5, 4, 0);
     dm2_v1_runtime_tick();
     {
         /* sktimprc.cpp:737-765: the quarter turns towards the far side. */
@@ -161,10 +165,10 @@ int main(void)
         memset(&after, 0, sizeof(after));
         REQUIRE(dm2_v1_runtime_live_missile_timer_receipt(next_handle,
                 &after) && after.valid && after.map_index == 34 &&
-                after.map_x == 5 && after.map_y == 6 &&
+                after.map_x == 6 && after.map_y == 5 &&
                 after.direction == (uint8_t)((before.direction + 2) & 3) &&
                 dm2_v1_runtime_tile_chain_mirrors_complete(
-                    34, 5, 6, (int16_t)next_handle, &contains) && contains &&
+                    34, 6, 5, (int16_t)next_handle, &contains) && contains &&
                 dm2_v1_record_pool_address(pools,
                     (int16_t)next_handle)[4] ==
                     energy_before - (before.action_word >> 12));

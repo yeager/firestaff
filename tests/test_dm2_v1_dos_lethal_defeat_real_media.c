@@ -299,9 +299,6 @@ int main(void)
     dungeon = (const DM2_V1_DungeonData *)launch.profile->dungeon_data;
     if (!dungeon || !dungeon->raw_data || dungeon->raw_size <= 0) goto done;
     {
-        uint8_t *raw_before = malloc((size_t)dungeon->raw_size);
-        if (!raw_before) goto done;
-        memcpy(raw_before, dungeon->raw_data, (size_t)dungeon->raw_size);
         memset(&timer, 0, sizeof(timer));
         timer.ticks_and_map = (uint32_t)(dm2_v1_runtime_get_tick_count() + 1) |
             ((uint32_t)(uint8_t)source_party_map << 24);
@@ -309,22 +306,14 @@ int main(void)
         timer.actor = 0u;
         timer.value_a = 64;
         if (dm2_v1_runtime_enqueue_source_timer(&timer, 9u) !=
-            DM2_V1_SOURCE_TIMER_OK) {
-            free(raw_before);
-            goto done;
-        }
+            DM2_V1_SOURCE_TIMER_OK) goto done;
         dm2_v1_runtime_tick();
         if (!dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
-            defeated.cur_hp != 1 ||
-            dm2_v1_runtime_get_champion_inventory_object(0u, 0u) != 0x2000u ||
-            dm2_v1_runtime_get_source_leader_champion_index() != 0 ||
-            dm2_v1_runtime_last_defeat_receipt(&receipt) ||
-            memcmp(raw_before, dungeon->raw_data,
-                   (size_t)dungeon->raw_size) != 0) {
-            free(raw_before);
-            goto done;
-        }
-        free(raw_before);
+            defeated.cur_hp != 0 ||
+            dm2_v1_runtime_get_champion_inventory_object(0u, 0u) == 0x2000u ||
+            dm2_v1_runtime_get_source_leader_champion_index() == 0 ||
+            !dm2_v1_runtime_last_defeat_receipt(&receipt) ||
+            receipt.death_record != 0xffffu) goto done;
     }
     dm2_v1_boot_startup_launch_cleanup(&launch);
     memset(&launch, 0, sizeof(launch));

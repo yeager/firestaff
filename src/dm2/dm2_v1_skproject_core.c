@@ -14845,8 +14845,10 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
     }
 
     /* Ordered DB2/DB3 side-decoration walk — skproject c_querydb.cpp:3296.
-     * The source's visited-orientation mask makes the first matching record
-     * authoritative for a side. */
+     * Every record overwrites its side slot, so the last one shows; only an
+     * active holder, key hole, resurrection wall or text closes the side
+     * through the visited-orientation mask. A picture hides the alcove
+     * behind it that way. */
     {
         uint16_t thing = first_thing;
         uint8_t seen[2048];
@@ -14896,20 +14898,22 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
                 int text_ext_usage = (text_index >> 8) & 0x1fu;
                 int decoration = text_index & 0xff;
                 int text_visible = (text_word & 1u) != 0u;
-                int animate = text_ext_usage == 1 || text_ext_usage == 2 ||
+                int animate = text_ext_usage == 2 ||
                     ((text_ext_usage == 4 || text_ext_usage == 5 ||
                       text_ext_usage == 7 || text_ext_usage == 8 ||
                       text_ext_usage == 13) && text_visible);
                 int static_text = text_ext_usage == 0 ||
-                    text_ext_usage == 3 || text_ext_usage == 6 ||
+                    text_ext_usage == 6 ||
                     ((text_ext_usage == 4 || text_ext_usage == 5 ||
                       text_ext_usage == 7 || text_ext_usage == 8 ||
                       text_ext_usage == 13) && !text_visible);
 
                 object_dir = (int)((thing >> 14) & 3u);
                 relative_side = ((object_dir - (view_dir & 3)) & 3);
-                if (text_mode == 1 && relative_side == side_index &&
-                    text_ext_usage == 14) {
+                if ((text_mode == 0 ||
+                     (text_mode == 1 && text_ext_usage == 14)) &&
+                    relative_side == side_index) {
+                    wall_gfx_index = wall_gfx_field = -1;
                     /* c_querydb.cpp:3648-3671 clears this side slot and
                      * writes word 7 for the special DB2 text usage. */
                     receipt.text_summary_written = 1u;
@@ -14972,11 +14976,10 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
                         summary_words[relative_side + 3] =
                             receipt.text_summary_value;
                     }
-                    *out_wall_gfx_index = wall_gfx_index;
-                    *out_wall_gfx_field = wall_gfx_field;
-                    receipt.valid = 1;
-                    if (out_receipt) *out_receipt = receipt;
-                    return 1;
+                    if (text_visible && (text_ext_usage == 4 ||
+                            text_ext_usage == 7 || text_ext_usage == 8))
+                        visited_orientations |= (uint8_t)(1u << object_dir);
+                    goto next_thing;
                 }
             }
 
@@ -15056,6 +15059,9 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
                     case 0x1a: /* key hole */
                         /* Source skip00149 tests once-only bit 2. */
                         si = (int)once_only;
+                        if (si != 0)
+                            visited_orientations |=
+                                (uint8_t)(1u << object_dir);
                         break;
                     case 0x1b:
                         di = (int)active_status;
@@ -15124,11 +15130,7 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
                             summary_words[7] = receipt.summary_word7;
                         }
                     }
-                    *out_wall_gfx_index = wall_gfx_index;
-                    *out_wall_gfx_field = wall_gfx_field;
-                    receipt.valid = 1;
-                    if (out_receipt) *out_receipt = receipt;
-                    return 1;
+                    goto next_thing;
                 }
             }
 
@@ -15152,6 +15154,13 @@ next_thing:
         }
     }
 
+    if (wall_gfx_index >= 0) {
+        *out_wall_gfx_index = wall_gfx_index;
+        *out_wall_gfx_field = wall_gfx_field;
+        receipt.valid = 1;
+        if (out_receipt) *out_receipt = receipt;
+        return 1;
+    }
     receipt.blocked_no_wall_gfx = 1;
     if (out_receipt) *out_receipt = receipt;
     return 0;

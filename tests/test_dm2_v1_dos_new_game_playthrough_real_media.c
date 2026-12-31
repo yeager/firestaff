@@ -1,0 +1,365 @@
+/* Plays DOS English DM2 from New Game with the pointer and the movement keys
+ * only: a champion is recruited, the ladder climbed, the key found and used,
+ * the door opened and the party walks through the forest to the village shop,
+ * where a torch is bought for a coin and sold again. Creatures in the way are
+ * fought with SLASH from the hand's command list.
+ * Every drawn frame has to be accepted for presentation. */
+#include "dm1_v1_input_command_queue_pc34_compat.h"
+#include "dm2_v1_boot.h"
+#include "dm2_v1_think_creature_pc34_compat.h"
+#include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_v1_runtime.h"
+#include "m11_game_view.h"
+#include "render_sdl_m11.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { NORTH, EAST, SOUTH, WEST };
+enum { NOTHING = 0xffff };
+
+static M11_GameViewState view;
+static unsigned char frame[M11_FB_WIDTH * M11_FB_HEIGHT];
+static int failed, blows;
+
+#define EXPECT(c) do { if (!(c) && !failed) { failed = 1; \
+    report(__LINE__, #c); } } while (0)
+
+static void pose(int *map, int *x, int *y, int *dir)
+{
+    int unused[4];
+    (void)dm2_v1_runtime_get_party_pose(map ? map : &unused[0],
+        x ? x : &unused[1], y ? y : &unused[2], dir ? dir : &unused[3]);
+}
+
+static void report(int line, const char *what)
+{
+    int map = -1, x = -1, y = -1, dir = -1;
+    pose(&map, &x, &y, &dir);
+    printf("FAIL line %d: %s (map %d, %d,%d facing %d)\n", line, what, map,
+           x, y, dir);
+}
+
+static void draw(void)
+{
+    M11_GameView_Draw(&view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
+    EXPECT(view.dm2LastRuntimeFrameAccepted);
+}
+
+static void ticks(int count)
+{
+    while (count-- > 0) {
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        if (count % 8 == 0) draw();
+    }
+}
+
+static void press(M12_MenuInput input)
+{
+    (void)M11_GameView_HandleInput(&view, input);
+    ticks(4);
+}
+
+static void click(int x, int y)
+{
+    draw();
+    (void)M11_GameView_HandlePointerMove(&view, x, y);
+    (void)M11_GameView_HandlePointerButton(&view, x, y,
+                                           DM1_V1_MOUSE_MASK_LEFT_PC34);
+    ticks(1);
+    (void)M11_GameView_HandlePointerButtonRelease(
+        &view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    ticks(1);
+}
+
+static void face(int wanted)
+{
+    for (int turn = 0; turn < 6; ++turn) {
+        int dir = 0;
+        pose(NULL, NULL, NULL, &dir);
+        if (dir == wanted) return;
+        press(((wanted - dir) & 3) == 3 ? M12_MENU_INPUT_TURN_LEFT
+                                        : M12_MENU_INPUT_TURN_RIGHT);
+    }
+}
+
+static int open_tile(const DM2_V1_DungeonData *dungeon, int map, int x, int y)
+{
+    int raw;
+    if (x < 0 || y < 0 || x >= 64 || y >= 64 ||
+        x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map])
+        return 0;
+    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    switch (raw >> 5) {
+    case 1: case 5: return 1;
+    case 2: return (raw & 8) == 0;
+    case 4: return (raw & 7) <= 1 || (raw & 7) == 5;
+    case 6: return (raw & 4) != 0;
+    default: return 0;
+    }
+}
+
+static int creature_at(int x, int y)
+{
+    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_RecordPoolSet *pools;
+    const DM2_V1_AssetLoader *loader;
+    int map = 0;
+    int16_t record;
+    pose(&map, NULL, NULL, NULL);
+    if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools,
+                                                      &loader)) return 0;
+    record = dm2_v1_get_creature_at(pools, dungeon, map, x, y);
+    return record != (int16_t)0xffff && record != (int16_t)0xfffe;
+}
+
+/* The dagger's first command, until nothing stands there any more. */
+static void fight(int side)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    int x = 0, y = 0;
+    pose(NULL, &x, &y, NULL);
+    face(side);
+    for (int blow = 0; blow < 200 && creature_at(x + dx[side], y + dy[side]);
+         ++blow) {
+        click(236, 48);
+        click(260, 55);
+        ticks(3);
+        ++blows;
+    }
+}
+
+/* Walks the shortest way, one key press at a time. A tile that stays taken
+ * is walked around. Returns 1 at the goal or when the map changes. */
+static int walk(int goal_x, int goal_y)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    static const M12_MenuInput keys[4] = {
+        M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_DOWN,
+        M12_MENU_INPUT_STRAFE_LEFT};
+    static int distance[64][64], queue[4096];
+    char taken[64][64];
+    int misses = 0;
+    memset(taken, 0, sizeof(taken));
+    for (int step = 0; step < 400; ++step) {
+        const DM2_V1_DungeonData *dungeon;
+        const DM2_V1_RecordPoolSet *pools;
+        const DM2_V1_AssetLoader *loader;
+        int map = 0, x = 0, y = 0, dir = 0, side, head = 0, tail = 0;
+        int new_map = 0, new_x = 0, new_y = 0;
+        if (failed || !dm2_v1_runtime_live_missile_selector_context(
+                          &dungeon, &pools, &loader))
+            return 0;
+        pose(&map, &x, &y, &dir);
+        if (x == goal_x && y == goal_y) return 1;
+        memset(distance, -1, sizeof(distance));
+        distance[goal_x][goal_y] = 0;
+        queue[tail++] = goal_x * 64 + goal_y;
+        while (head < tail) {
+            const int at = queue[head++], ax = at / 64, ay = at % 64;
+            for (side = 0; side < 4; ++side) {
+                const int bx = ax + dx[side], by = ay + dy[side];
+                if (bx < 0 || by < 0 || bx > 63 || by > 63 ||
+                    distance[bx][by] >= 0 || taken[bx][by] ||
+                    (!open_tile(dungeon, map, bx, by) &&
+                     !(bx == x && by == y)))
+                    continue;
+                distance[bx][by] = distance[ax][ay] + 1;
+                queue[tail++] = bx * 64 + by;
+            }
+        }
+        if (distance[x][y] < 0) return 0;
+        for (side = 0; side < 4; ++side) {
+            const int bx = x + dx[side], by = y + dy[side];
+            if (bx >= 0 && by >= 0 && bx < 64 && by < 64 &&
+                distance[bx][by] == distance[x][y] - 1)
+                break;
+        }
+        if (side == 4) return 0;
+        press(keys[(side - dir) & 3]);
+        pose(&new_map, &new_x, &new_y, NULL);
+        if (new_map != map) return 1;
+        if (new_x != x || new_y != y) {
+            misses = 0;
+        } else {
+            if (creature_at(x + dx[side], y + dy[side])) fight(side);
+            if (++misses == 3) taken[x + dx[side]][y + dy[side]] = 1;
+            if (misses > 12) return 0;
+            ticks(8);
+        }
+    }
+    return 0;
+}
+
+static int at(int map, int x, int y)
+{
+    int m = -1, px = -1, py = -1;
+    pose(&m, &px, &py, NULL);
+    return m == map && px == x && py == y;
+}
+
+/* A step can still be waiting for the party's movement timer. */
+static void north_to(int wanted)
+{
+    for (int step = 0; step < 16; ++step) {
+        int map = 0;
+        pose(&map, NULL, NULL, NULL);
+        if (map == wanted) return;
+        press(M12_MENU_INPUT_UP);
+        {
+            int now = 0, x = 0, y = 0;
+            pose(&now, &x, &y, NULL);
+            if (now != wanted && creature_at(x, y - 1)) fight(NORTH);
+        }
+    }
+    EXPECT(!"the next map");
+}
+
+/* The kind of thing in the hand: 5 weapon, 9 container, 10 misc, -1 none. */
+static int held(void)
+{
+    const uint16_t item = (uint16_t)dm2_v1_runtime_get_leader_hand_object();
+    return item == NOTHING ? -1 : (int)((item >> 10) & 15u);
+}
+
+/* 0 is the hand drawn on the left of the name box, 1 the other one;
+ * 0 for an empty hand. */
+static int hand_item(int hand)
+{
+    return (int)dm2_v1_runtime_get_champion_inventory_object(0,
+                                                             (uint8_t)hand);
+}
+
+static void play(void)
+{
+    /* The hall of champions: the ladder behind the party leads out. */
+    EXPECT(at(0, 1, 8));
+    face(SOUTH);
+    click(112, 90);
+    EXPECT(at(22, 3, 8));
+
+    /* Torham wears and carries what he had in his cell. */
+    EXPECT(hand_item(0) != 0);
+    EXPECT(hand_item(1) == 0);
+    {
+        DM2_V1_RuntimeSourceHeroStateReceipt hero;
+        EXPECT(dm2_v1_runtime_get_source_hero_state(0, &hero));
+        EXPECT(hero.party_position == SOUTH);
+        face(EAST);
+        EXPECT(dm2_v1_runtime_get_source_hero_state(0, &hero));
+        EXPECT(hero.party_position == EAST);
+        EXPECT(hero.absolute_direction == EAST);
+    }
+
+    /* The money box and the key lie on the floor in front of 1,6. */
+    EXPECT(walk(1, 7));
+    face(NORTH);
+    click(112, 135);
+    click(190, 105);
+    ticks(10);
+    EXPECT(at(22, 1, 6));
+    face(NORTH);
+    click(112, 100);
+    click(40, 160);
+    EXPECT(held() == -1);
+    for (int thing = 0; thing < 4; ++thing) {
+        click(112, 125);
+        EXPECT(held() == (thing == 2 ? 10 : 9));
+        click(60, 20);
+        EXPECT(held() == -1);
+    }
+
+    /* The key opens the lock, the button behind it the door. */
+    EXPECT(walk(3, 5));
+    face(EAST);
+    press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+    click(210, 67);
+    EXPECT(held() == 10);
+    press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+    click(112, 95);
+    EXPECT(held() == -1);
+    ticks(25);
+    press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+    click(90, 84);
+    EXPECT(held() == 9);
+    click(70, 104);
+    EXPECT(held() == -1);
+    press(M12_MENU_INPUT_INVENTORY_TOGGLE);
+    face(NORTH);
+    press(M12_MENU_INPUT_UP);
+    EXPECT(at(22, 3, 5));
+    click(172, 91);
+    ticks(15);
+    north_to(16);
+    EXPECT(at(16, 15, 10));
+
+    /* Through the forest to the village. */
+    ticks(10);
+    EXPECT(walk(8, 1));
+    face(NORTH);
+    north_to(18);
+    EXPECT(walk(3, 3));
+    face(SOUTH);
+    ticks(5);
+    EXPECT(at(18, 3, 3));
+
+    /* Pay one copper coin; the merchant lays the torch down and turns the
+     * table (rotation type 0 is a relative turn, c_creature.cpp:2407). */
+    click(262, 48);
+    click(302, 108);
+    EXPECT(held() == 10);
+    click(110, 105);
+    EXPECT(held() == -1);
+    ticks(160);
+    click(134, 109);
+    EXPECT(held() == 5);
+
+    /* The other table is for selling. */
+    EXPECT(walk(5, 3));
+    face(SOUTH);
+    ticks(3);
+    click(110, 105);
+    EXPECT(held() == -1);
+    ticks(120);
+    click(112, 109);
+    EXPECT(held() == 10);
+}
+
+int main(void)
+{
+    const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
+    M11_GameLaunchSpec spec;
+    FILE *file = archive ? fopen(archive, "rb") : NULL;
+    if (!file) return 77;
+    fclose(file);
+    memset(&spec, 0, sizeof(spec));
+    spec.title = "DUNGEON MASTER II";
+    spec.gameId = "dm2";
+    spec.dataDir = archive;
+    spec.sourceId = "dm2";
+    spec.presentationWidth = 320;
+    spec.presentationHeight = 200;
+    spec.rendererBackend = M12_RENDERER_BACKEND_SOFTWARE;
+    spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    spec.launcherOptionsBound = 1;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, &spec)) {
+        puts("FAIL: the game does not start");
+        return 1;
+    }
+    view.bootProbeFastForward = 1;
+    for (int i = 0; i < 400 && !view.dm2DosMveIntroComplete; ++i)
+        M11_GameView_Draw(&view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
+    M11_GameView_Draw(&view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
+    view.bootProbeFastForward = 0;
+    EXPECT(view.dm2State.startup_menu_active);
+    (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT);
+    ticks(4);
+    play();
+    M11_GameView_Shutdown(&view);
+    if (!failed)
+        printf("PASS: from New Game to a torch bought and sold in the village, "
+               "%d blows\n", blows);
+    return failed;
+}

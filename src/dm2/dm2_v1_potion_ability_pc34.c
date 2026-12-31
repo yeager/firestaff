@@ -15,9 +15,6 @@ int dm2_v1_potion_ability_apply_pc34(uint16_t item, uint16_t potion_word,
         ((item >> 10) & 15u) != 8u || kind < 6u || kind > 9u)
         return 0;
     power = potion_word & 0xffu;
-    /* The source computes an intermediate division before the switch.
-     * Its divisor is zero at power 35. */
-    if (32 - (7 * (power + 1) + 7) / 8 == 0) return 0;
     kind -= 6u;
     delta = kind == 1u ? power / 0x23 + 5 : power / 25 + 8;
     dm2_v1_hero_2c1d_0300(hero, abilities[kind], (int16_t)delta);
