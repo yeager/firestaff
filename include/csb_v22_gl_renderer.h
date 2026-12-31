@@ -92,6 +92,11 @@ typedef struct CSB_V22_GLActorDraw {
     int sculpt_skin;
     /* Linear brightness of the live palette. The maps are full daylight. */
     float sculpt_light;
+    /* Vertices from veil_start on let the scene behind them through. Zero
+     * opacity means that there are none. veil_hem holds the heights where
+     * the cloth is gone and where it is whole. */
+    int veil_start;
+    float veil_opacity, veil_hem[2];
     /* Lies in a wall alcove, so it casts no shadow on the wall below. */
     int recessed;
 } CSB_V22_GLActorDraw;

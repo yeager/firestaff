@@ -65,6 +65,9 @@ def main():
         part = np.isin(rig.W.argmax(1), [rig.names.index(n) for n in (rig.names if thin == "all" else thin)])[faces].all(1)
         ordered = np.argsort(part, kind="stable")
         faces, uv = faces[ordered], uv.reshape(-1, 3, 2)[ordered].reshape(-1, 2)
+    # hem, then the swell of a liquid: amplitude, waves per unit of height and beats per loop.
+    hem, swell = spec.get("hem", 0.0), spec.get("swell", (0.0, 0.0, 0))
+    form = 3 if hem or swell[0] else 2 if thin else 1
     beats = spec.get("frames", WALK)
     walk = [spec["walk"](i / beats) for i in range(beats)]
     strike = [spec["strike"](i / (STRIKE - 1)) for i in range(STRIKE)]
@@ -81,11 +84,13 @@ def main():
     m[..., 3] *= stretch
     vertex, index = corners(points, normals(points, faces), faces, uv, order, weight)
     head = struct.pack(
-        "<4s6I2f", b"DMSC", 2 if thin else 1, len(vertex), len(index), len(rig.names), beats, STRIKE, spec["span"],
+        "<4s6I2f", b"DMSC", form, len(vertex), len(index), len(rig.names), beats, STRIKE, spec["span"],
         spec.get("frame", 0)
     )
-    if thin:
-        head += struct.pack("<If", 3 * int((~part).sum()), opacity)
+    if form > 1:
+        head += struct.pack("<If", 3 * int((~part).sum() if thin else len(faces)), opacity)
+    if form > 2:
+        head += struct.pack("<3fI", hem, *swell)
     body = head + vertex.tobytes() + index.tobytes() + m.tobytes()
     (skins / f"{creature:02d}_body.mesh").write_bytes(body)
     print(spec["name"], len(vertex), "vertices", len(index) // 3, "triangles", len(body), "bytes")

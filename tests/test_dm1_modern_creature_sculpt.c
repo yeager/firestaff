@@ -13,7 +13,7 @@
 enum { TYPE = 97, VERTICES = 3, JOINTS = 2, WALK = 4, STRIKE = 3,
        HEAD = 36, VERTEX = 40, FACES = HEAD + VERTICES * VERTEX, FRAMES = FACES + 6,
        SIZE = FRAMES + (WALK + STRIKE) * JOINTS * 48 };
-static unsigned char body[SIZE + 9];
+static unsigned char body[SIZE + 25];
 static const char *directory;
 
 static void put_word(unsigned char *p, unsigned value)
@@ -88,6 +88,18 @@ static void make_thin(unsigned solid, float opacity)
     put_number(body + HEAD + 4, opacity);
 }
 
+/* Version 3 adds the hem and the waves of a liquid. */
+static void make_liquid(float hem, float swell, float waves, unsigned beats)
+{
+    make_thin(0, 0.6f);
+    memmove(body + HEAD + 24, body + HEAD + 8, SIZE - HEAD);
+    put_word(body + 4, 3);
+    put_number(body + HEAD + 8, hem);
+    put_number(body + HEAD + 12, swell);
+    put_number(body + HEAD + 16, waves);
+    put_word(body + HEAD + 20, beats);
+}
+
 static int near(float a, float b) { return fabsf(a - b) < 1e-4f; }
 
 int main(int argc, char **argv)
@@ -158,6 +170,29 @@ int main(int argc, char **argv)
     make_thin(6, 0.25f); CHECK(refused(SIZE + 8));
     make_thin(0, 1.5f); CHECK(refused(SIZE + 8));
     make_thin(0, NAN); CHECK(refused(SIZE + 8));
+
+    /* Without a hem a body that is thin all over does not dissolve. */
+    make_liquid(0, 0.1f, 2, 1);
+    CHECK(load(SIZE + 24, &s) && s.solid == 0 && near(s.opacity, 0.6f));
+    CHECK(near(dm1_modern_creature_sculpt_fade(&s, 0), 1));
+    /* The surface rises and falls along its normal, and the loop closes. */
+    CHECK(dm1_modern_creature_sculpt_pose(&s, 0, 0, out));
+    const float rest = out[0][2], x = out[0][0];
+    CHECK(near(x, 0) && fabsf(rest) <= 0.1f);
+    CHECK(near(out[0][3] * out[0][3] + out[0][4] * out[0][4] + out[0][5] * out[0][5], 1));
+    CHECK(dm1_modern_creature_sculpt_pose(&s, 1.57079633f, 0, out));
+    CHECK(fabsf(out[0][2] - rest) > 0.01f && fabsf(out[0][2]) <= 0.1f && near(out[0][0], x));
+    CHECK(dm1_modern_creature_sculpt_pose(&s, 6.28318531f, 0, out) && near(out[0][2], rest));
+    dm1_modern_creature_sculpt_free(&s);
+    make_liquid(1, 0, 0, 0);
+    CHECK(load(SIZE + 24, &s) && near(dm1_modern_creature_sculpt_fade(&s, 0), 0) &&
+          near(dm1_modern_creature_sculpt_fade(&s, 1), 1));
+    dm1_modern_creature_sculpt_free(&s);
+    make_liquid(0, 0.1f, 2, 1); CHECK(refused(HEAD + 20));
+    make_liquid(3, 0.1f, 2, 1); CHECK(refused(SIZE + 24));
+    make_liquid(0, 0.3f, 2, 1); CHECK(refused(SIZE + 24));
+    make_liquid(0, 0.1f, NAN, 1); CHECK(refused(SIZE + 24));
+    make_liquid(0, 0.1f, 2, 65); CHECK(refused(SIZE + 24));
     puts("dm1_modern_creature_sculpt: PASS");
     return 0;
 }

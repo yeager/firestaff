@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { HEADER=36,THIN=8, VERTEX=40 };
+enum { HEADER=36,THIN=8,SWELL=16, VERTEX=40 };
 
 static uint32_t word(const uint8_t *p){
  return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
@@ -41,6 +41,16 @@ static int decode(DM1ModernCreatureSculpt *s,const uint8_t *p,size_t size){
   if(size<header)return 0;
   s->solid=word(p+HEADER);s->opacity=number(p+HEADER+4);
   if(s->solid>s->indexCount||s->solid%3u||!(s->opacity>=0.0f&&s->opacity<=1.0f))return 0;
+ }
+ /* Version 2 let every body that was thin all over dissolve. */
+ s->hem=s->solid?0.0f:0.75f;
+ if(word(p+4)>2u){
+  const uint8_t *q=p+header;
+  header+=SWELL;
+  if(size<header)return 0;
+  s->hem=number(q);s->swell=number(q+4);s->waves=number(q+8);s->beats=word(q+12);
+  if(!(s->hem>=0.0f&&s->hem<=2.0f)||!(s->swell>=0.0f&&s->swell<=0.2f)||
+     !(s->waves>=0.0f&&s->waves<=20.0f)||s->beats>64u)return 0;
  }
  size_t floats=(size_t)(s->walkFrames+s->strikeFrames)*s->jointCount*12u;
  if(size!=header+(size_t)s->vertexCount*VERTEX+(size_t)s->indexCount*2u+floats*4u)return 0;
@@ -78,8 +88,8 @@ static int decode(DM1ModernCreatureSculpt *s,const uint8_t *p,size_t size){
 }
 
 float dm1_modern_creature_sculpt_fade(const DM1ModernCreatureSculpt *s,float y){
- if(!s||s->solid)return 1.0f;
- float t=fminf(1.0f,fmaxf(0.0f,(y-0.10f)/0.65f));
+ if(!s||!(s->hem>0.0f))return 1.0f;
+ float t=fminf(1.0f,fmaxf(0.0f,1.0f-(s->hem-y)/(0.87f*s->hem)));
  return t*t*(3.0f-2.0f*t);
 }
 
@@ -117,6 +127,28 @@ int dm1_modern_creature_sculpt_load(int type,DM1ModernCreatureSculpt *s){
  return ok;
 }
 
+/* Two crossing trains of waves run down the body. Move the vertex along its
+ * normal and tilt the normal with the slope. All in the resting pose. */
+static void swell(const DM1ModernCreatureSculpt *s,const DM1ModernSculptVertex *v,float turn,
+                  float position[3],float normal[3]){
+ static const float across[2][2]={{5.1f,3.7f},{-6.3f,4.9f}},pitch[2]={1.0f,1.7f},part[2]={0.65f,0.35f};
+ float height=0.0f,slope[3]={0};
+ for(int k=0;k<2;k++){
+  const float up=6.28318530718f*s->waves*pitch[k];
+  const float at=up*v->position[1]+across[k][0]*v->position[0]+across[k][1]*v->position[2]+
+                 6.28318530718f*turn*(float)(s->beats+(unsigned)k);
+  const float rise=s->swell*part[k]*cosf(at);
+  height+=s->swell*part[k]*sinf(at);
+  slope[0]+=rise*across[k][0];slope[1]+=rise*up;slope[2]+=rise*across[k][1];
+ }
+ const float *n=v->normal;
+ const float along=slope[0]*n[0]+slope[1]*n[1]+slope[2]*n[2];
+ for(int k=0;k<3;k++){
+  position[k]=v->position[k]+height*n[k];
+  normal[k]=n[k]-(slope[k]-along*n[k]);
+ }
+}
+
 int dm1_modern_creature_sculpt_pose(const DM1ModernCreatureSculpt *s,float phase,
                                     float attack,float (*out)[6]){
  enum { TURN=12 };
@@ -147,11 +179,13 @@ int dm1_modern_creature_sculpt_pose(const DM1ModernCreatureSculpt *s,float phase
    const float *j=pose[v->joint[k]],w=v->weight[k]/255.0f;
    for(int e=0;e<TURN;e++)m[e]+=w*j[e];
   }
-  float length=0;
+  float length=0,place[3],facing[3];
+  const float *at=v->position,*n=v->normal;
+  if(s->swell>0.0f){swell(s,v,turn,place,facing);at=place;n=facing;}
   for(int r=0;r<3;r++){
    const float *row=m+4*r;
-   out[i][r]=row[0]*v->position[0]+row[1]*v->position[1]+row[2]*v->position[2]+row[3];
-   out[i][3+r]=row[0]*v->normal[0]+row[1]*v->normal[1]+row[2]*v->normal[2];
+   out[i][r]=row[0]*at[0]+row[1]*at[1]+row[2]*at[2]+row[3];
+   out[i][3+r]=row[0]*n[0]+row[1]*n[1]+row[2]*n[2];
    length+=out[i][3+r]*out[i][3+r];
   }
   length=length>1e-12f?1.0f/sqrtf(length):0.0f;

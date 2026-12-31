@@ -43,7 +43,7 @@ rigs and motion.
 Three models were edited after Tripo. The scorpion lost two extra legs, the
 wasp gained a rear pair copied from its own legs, and the Lord Order file
 kept one of two figures. The Water Elemental is recoloured from brown to
-blue on export.
+blue on export, and the Swamp Slime from yellow to green.
 
 ## Rebuild
 
@@ -81,7 +81,15 @@ The Ghost and the wings of the Giant Wasp let the dungeon through. Their
 faces come last in the mesh file, and the renderer blends them over the
 finished scene. They are clearest where they face the camera and denser
 toward the edges. The Ghost also dissolves toward its hem. Thin surfaces
-cast no shadow. Neither creature exists in Chaos Strikes Back.
+cast no shadow. The Water Elemental is thin all over and keeps its full
+height. It is the only one of the three in Chaos Strikes Back, whose
+renderer blends thin faces the same way.
+
+The surface of the Water Elemental, the Swamp Slime and the Screamer swells:
+two waves run up the resting body along its normals and close with the walk
+loop. `swell` in the rigs gives the height, the waves for each unit of
+height and the beats in one loop. `hem` gives the height below which a body
+dissolves.
 
 ## Corrected anatomy
 
@@ -100,6 +108,10 @@ python3 tools/export_dm1_creature.py 22 "$edited" assets-v2/creatures/skins
   amber eye that stands clear of the stones.
 - The Demon's arms end in smooth tentacles instead of hands. Their skin is
   painted from its own forearms.
+
+The same tool improves four more without adding parts. The Swamp Slime and
+the Water Elemental lose the bark-like relief of their source models, the Pain
+Rat gets whiskers as thin as wire, and the Giggler's arms get thicker.
 
 ## Fire and plasma
 
@@ -150,7 +162,8 @@ not placed at the start of the game and were checked in another creature's place
 
 ## Scores
 
-Claude scored the bodies on 2026-12-30 from turnaround sheets and game
+Claude scored the bodies on 2026-12-30, and the Swamp Slime, Giggler, Pain
+Rat, Screamer, Rock Pile and Water Elemental again on 2026-12-31, from turnaround sheets and game
 captures at 1920 × 1200, rendered in software. The reviewer also made the
 rigs, and nobody has played with the bodies on a real graphics card. Each
 column gives up to 25 points. The [older review](modern-creature-quality.md)
@@ -164,13 +177,13 @@ covers the shared meshes and uses another scale.
 | Creature | Form | Surface | Motion | Character | Total | Main weakness |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | Giant Scorpion | 20 | 20 | 16 | 20 | 76 | Legs slide slightly in the walk |
-| Swamp Slime | 18 | 18 | 15 | 17 | 68 | Reads as a mushroom more than slime |
-| Giggler | 19 | 19 | 17 | 18 | 73 | Thin arms, soft fur |
+| Swamp Slime | 18 | 20 | 18 | 18 | 74 | The cap still recalls a mushroom |
+| Giggler | 20 | 19 | 17 | 19 | 75 | Soft fur |
 | Wizard Eye | 22 | 21 | 16 | 22 | 81 | One loop on the back has no eye |
-| Pain Rat | 18 | 18 | 16 | 17 | 69 | Rod-like whiskers |
+| Pain Rat | 19 | 19 | 16 | 18 | 72 | Fur in coarse tufts up close |
 | Ruster | 21 | 20 | 16 | 19 | 76 | Lowest fan blade stands off the hub in profile |
-| Screamer | 21 | 20 | 14 | 19 | 74 | Little motion |
-| Rock Pile | 20 | 19 | 14 | 19 | 72 | The stones stay stiff |
+| Screamer | 21 | 20 | 17 | 19 | 77 | The roots never move |
+| Rock Pile | 20 | 19 | 17 | 20 | 76 | Stones shift in three groups, not one by one |
 | Ghost | 21 | 21 | 17 | 21 | 80 | Faint in front of dark halls |
 | Stone Golem | 20 | 21 | 17 | 18 | 76 | Human face |
 | Mummy | 20 | 20 | 17 | 20 | 77 | Bare skin a little glossy |
@@ -181,7 +194,7 @@ covers the shared meshes and uses another scale.
 | Trolin | 19 | 19 | 17 | 19 | 74 | Club and hand form one stiff piece |
 | Giant Wasp | 19 | 20 | 16 | 19 | 74 | Added rear legs |
 | Animated Armour | 22 | 22 | 18 | 21 | 83 | Plates bend slightly at the joints |
-| Water Elemental | 20 | 20 | 14 | 18 | 72 | Surface does not flow |
+| Water Elemental | 20 | 22 | 18 | 19 | 79 | The scene behind is not refracted |
 | Oitu | 20 | 19 | 16 | 20 | 75 | Hind claws hover slightly |
 | Demon | 21 | 20 | 17 | 21 | 79 | Tentacles of a pair cross each other |
 | Lord Chaos | 21 | 20 | 15 | 21 | 77 | Cloak stretches in the strike |

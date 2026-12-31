@@ -181,7 +181,9 @@ made from written descriptions, with looping walks and strikes. The Black
 Flame and the Materializer are glowing volumes. Bodies cover the wall
 fittings and floor marks behind them. The Ghost and the Giant Wasp's wings
 are translucent, the Demon strikes with tentacles, the Rock Pile shows its
-eye and six arms, and the Ruster's tail fan has four blades.
+eye and six arms, and the Ruster's tail fan has four blades. The Water
+Elemental is translucent in DM1 and CSB, and waves run over it, the Swamp
+Slime and the Screamer.
 
 ## DM1 Modern speed at 4K and ultrawide
 

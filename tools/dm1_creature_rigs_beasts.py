@@ -661,8 +661,18 @@ ROCK_ARMS = [
 ]
 
 
-def rock_pose(t, heap=(0, 0, 0), surge=0.0, whip=0.0, maw=0.0, wild=1.0):
-    pose = {"shift": {"Heap": (0, 0, surge)}, "Heap": attitude(*heap), "Maw": pitch(float(maw))}
+def rock_pose(t, heap=(0, 0, 0), surge=0.0, whip=0.0, maw=0.0, wild=1.0, gape=0.0):
+    """gape spreads the stones on both sides and lifts the ones on top, in degrees."""
+    side = [gape + wild * 4 * wave(2 * t + lag) for lag in (0.10, 0.45)]
+    top = wild * wave(2 * t + 0.25)
+    pose = {
+        "shift": {"Heap": (0, 0, surge), "Top": (0, 0.004 * gape + 0.018 * top, 0)},
+        "Heap": attitude(*heap),
+        "Maw": pitch(float(maw)),
+        "Flank.L": attitude(0, 0, -side[0]),
+        "Flank.R": attitude(0, 0, side[1]),
+        "Top": attitude(-0.5 * gape + 4 * top, 0, wild * 4 * wave(t + 0.1)),
+    }
     for i in range(len(ROCK_ARMS)):
         for k in range(3):
             pose[f"Arm{i}{k}"] = attitude(
@@ -674,7 +684,13 @@ def rock_pose(t, heap=(0, 0, 0), surge=0.0, whip=0.0, maw=0.0, wild=1.0):
 
 
 def rock_limits():
-    keep = {"Heap": lambda p: (p[:, 2] < 0.5) | (p[:, 1] < 0.6), "Maw": lambda p: (np.abs(p[:, 0] - 0.04) < 0.24) & (p[:, 2] > 0.20) & (p[:, 1] < 0.84) & (p[:, 1] > 0.27)}
+    clear = lambda p: ((p[:, 2] < 0.38) | (p[:, 1] < 0.6)) & ~((np.abs(p[:, 0] - 0.04) < 0.30) & (p[:, 2] > 0.15) & (p[:, 1] < 0.95))
+    keep = {
+        "Flank.L": lambda p: clear(p) & (p[:, 0] > 0.36),
+        "Flank.R": lambda p: clear(p) & (p[:, 0] < -0.36),
+        "Top": lambda p: clear(p) & (p[:, 1] > 0.98) & (np.abs(p[:, 0]) < 0.6),
+    }
+    keep |= {"Heap": lambda p: (p[:, 2] < 0.5) | (p[:, 1] < 0.6), "Maw": lambda p: (np.abs(p[:, 0] - 0.04) < 0.24) & (p[:, 2] > 0.20) & (p[:, 1] < 0.84) & (p[:, 1] > 0.27)}
     keep.update({f"Arm{i}{k}": lambda p: (p[:, 2] > 0.26) & (p[:, 1] > 0.52) for i in range(len(ROCK_ARMS)) for k in range(3)})
     return keep
 
@@ -685,17 +701,20 @@ RIGS[7] = dict(
     joints=[
         ("Heap", None, (0, 0.10, -0.15), (0, 1.0, -0.2), 0.55, 1, 1),
         ("Maw", "Heap", (0.04, 0.78, 0.30), (0.04, 0.45, 0.46), 0.15, 1, 1),
+        ("Flank.L", "Heap", (0.50, 0.05, -0.05), (0.62, 0.70, -0.05), 0.95, 1, 1),
+        ("Flank.R", "Heap", (-0.50, 0.05, -0.05), (-0.62, 0.70, -0.05), 0.95, 1, 1),
+        ("Top", "Heap", (0.0, 0.95, -0.10), (0.0, 1.45, -0.10), 0.95, 1, 1),
     ]
     + [j for i, points in enumerate(ROCK_ARMS) for j in chain(f"Arm{i}", "Heap", points, 0.10)],
     limits=rock_limits(),
     grip=7.0,
-    relax=2,
+    relax=3,
     walk=lambda t: rock_pose(t, (2 * wave(2 * t), 4 * wave(t), 2.5 * wave(t + 0.25)), 0.04 * wave(2 * t), maw=7 * wave(2 * t)),
     strike=lambda u: rock_pose(
         0.0,
         **between_two(
-            dict(heap=(-9, 0, 0), surge=-0.10, whip=-26, maw=-16, wild=0.4),
-            dict(heap=(11, 0, 0), surge=0.14, whip=40, maw=14, wild=0.4),
+            dict(heap=(-9, 0, 0), surge=-0.10, whip=-26, maw=-16, wild=0.4, gape=-3),
+            dict(heap=(11, 0, 0), surge=0.14, whip=40, maw=14, wild=0.4, gape=9),
         )(u),
     ),
     span=0.43,
@@ -723,8 +742,9 @@ RIGS[6] = dict(
     ),
     relax=6,
     walk=lambda t: screamer_pose(
-        t, (3 * wave(t), 5 * wave(t + 0.2), 4 * wave(t + 0.3)), (4 * wave(2 * t), 6 * wave(t + 0.35), 5 * wave(t + 0.45)), 0.025 * wave(2 * t)
+        t, (5 * wave(t), 8 * wave(t + 0.2), 6 * wave(t + 0.3)), (7 * wave(2 * t), 9 * wave(t + 0.35), 8 * wave(t + 0.45)), 0.04 * wave(2 * t)
     ),
+    swell=(0.014, 0.35, 2),
     strike=lambda u: screamer_pose(
         0,
         **between_two(
@@ -774,8 +794,22 @@ def slime_limits():
     return keep
 
 
+def slime_paint(colour):
+    """Richer green in the pale parts of the stem, so that it reads as wet slime. The blue
+    tentacles keep their colour."""
+    r, g, b = np.moveaxis(colour, -1, 0)
+    blue = np.clip((b - g) * 12, 0, 1)[..., None]
+    light = colour.mean(-1, keepdims=True)
+    green = np.concatenate([light * 0.72 + 0.10 * light**2, light * 1.05, light * 0.26], -1)
+    return colour * blue + (0.45 * colour + 0.55 * green) * (1 - blue)
+
+
 RIGS[1] = dict(
     name="Swamp Slime",
+    grade=slime_paint,
+    rough=(0.05, 0.45),
+    relief=0.7,
+    swell=(0.012, 1.4, 3),
     sha256="d3bc690c8b4d8b026523d40834a6f8e0b81d52c4b8c973992705203478049ba6",
     joints=[
         ("Foot", None, (0, 0.0, 0), (0, 0.45, 0), 0.32, 1, 1),
@@ -850,7 +884,9 @@ RIGS[20] = dict(
         0.1, **between_two(dict(sink=0.60, lean=-6, throw=-8), dict(sink=-0.05, lean=14, throw=16))(u)
     ),
     grade=water_paint,
-    rough=(0.05, 0.45),
+    rough=(0.05, 0.22),
+    thin=("all", 0.70),
+    swell=(0.012, 2.2, 6),
     planted=False,
     span=0.42,
     frame=112,

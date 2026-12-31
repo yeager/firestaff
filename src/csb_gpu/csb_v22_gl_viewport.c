@@ -2538,6 +2538,15 @@ static int viewport_sculpt_creature(CSB_V22_GLViewportState *state, int slot,
     draw->width = draw->height = DM1_MODERN_SKIN_SIZE;
     draw->texture_id = state->sculpt_texture_id[type];
     draw->deformation_id = UINT64_C(0x5343554c50540000) + (uint64_t)type;
+    if (sculpt->body.solid < sculpt->body.indexCount) {
+        draw->veil_start = (int)sculpt->body.solid;
+        draw->veil_opacity = fmaxf(0.01f, sculpt->body.opacity);
+        if (sculpt->body.hem > 0.0f) {
+            /* The same hem as dm1_modern_creature_sculpt_fade(). */
+            draw->veil_hem[0] = place.lift + sculpt->scale * 0.13f * sculpt->body.hem;
+            draw->veil_hem[1] = place.lift + sculpt->scale * sculpt->body.hem;
+        }
+    }
     draw->sculpt_skin = 1;
     /* VIDEODRV.C G8151 dims white, color 15, with the light level. Cyan,
      * color 4, keeps its brightness in all six rows. */

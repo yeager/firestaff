@@ -256,7 +256,7 @@ static const char scene_fragment_source[] =
     "#else\nuniform int source_mask,actor_detail_mips;\n#endif\n"
     "uniform int floor_normal_filter,ceiling_normal_filter;\n"
     "uniform float material_metallic,emissive_strength,emissive_core; uniform int metallic_bands,emissive_bands;\n"
-    "#ifdef CSB_STRUCTURE\nconst int chest_wood=0,sculpt_skin=0;const float sculpt_light=1.0;\n#else\nuniform int chest_wood,sculpt_skin;uniform float sculpt_light;\n#endif\n"
+    "#ifdef CSB_STRUCTURE\nconst int chest_wood=0,sculpt_skin=0;const float sculpt_light=1.0;\n#else\nuniform int chest_wood,sculpt_skin;uniform float sculpt_light,veil_opacity;uniform vec2 veil_hem;\n#endif\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float volumetric_scattering,source_specular_light,source_fog_light;\n"
     "uniform sampler2D planar_map; uniform int planar_pass;\n"
@@ -979,6 +979,10 @@ static const char scene_fragment_source[] =
      * Scene geometry owns 1, each actor has a distinct negative integer
      * and changing water or field coverage owns 0 (never reusable). */
     "result=vec4(radiance,ripple_pixel?0.0:previous_offset_owner.w);"
+    /* Thin cloth and wings are clearest where they face the camera. */
+    "\n#ifndef CSB_STRUCTURE\nif(veil_opacity>0.0){float edge=1.0-abs(dot(n,v));"
+    "result.a=smoothstep(veil_hem.x,veil_hem.y,world_pos.y)*"
+    "max(mix(veil_opacity,0.9,edge*edge*edge),clamp(emission,0.0,1.0));}\n#endif\n"
     "vec4 old=previous_view_projection*"
     "vec4(deformation_motion!=0?previous_world_pos:"
     "world_pos+previous_offset_owner.xyz,1.0);"
@@ -3258,6 +3262,39 @@ static int draw_indexed_actor(CSB_V22_GLState *state,
     return 1;
 }
 
+/* Blend the thin part of an actor over the finished scene. The first pass
+ * sets its depth, owner and motion, so that only the nearest layer shows. */
+static void draw_veil(CSB_V22_GLState *state, const CSB_V22_GLActorDraw *actor)
+{
+    const GLint opacity = glGetUniformLocation(state->scene_program, "veil_opacity");
+    const int count = actor->packet->vertex_count - actor->veil_start;
+    GLint src_rgb, dst_rgb, src_a, dst_a;
+    glGetIntegerv(GL_BLEND_SRC_RGB, &src_rgb);
+    glGetIntegerv(GL_BLEND_DST_RGB, &dst_rgb);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
+    /* Without a hem the whole height is above the fade. */
+    if (actor->veil_hem[1] > actor->veil_hem[0])
+        glUniform2f(glGetUniformLocation(state->scene_program, "veil_hem"),
+                    actor->veil_hem[0], actor->veil_hem[1]);
+    else
+        glUniform2f(glGetUniformLocation(state->scene_program, "veil_hem"), -2000.0f, -1000.0f);
+    glColorMaski(0, GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+    glDrawArrays(GL_TRIANGLES, actor->veil_start, count);
+    glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    glEnablei(GL_BLEND, 0);
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthFunc(GL_EQUAL);
+    glUniform1f(opacity, actor->veil_opacity);
+    glDrawArrays(GL_TRIANGLES, actor->veil_start, count);
+    glUniform1f(opacity, 0.0f);
+    glDepthFunc(GL_LESS);
+    glDisablei(GL_BLEND, 0);
+    glBlendFuncSeparate((GLenum)src_rgb, (GLenum)dst_rgb, (GLenum)src_a, (GLenum)dst_a);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+}
+
 /* A borrowed view keeps source-framed and wide packet storage distinct.
  * The renderer never copies a wide packet into the smaller source struct. */
 typedef struct CSB_V22_Submission {
@@ -3709,6 +3746,9 @@ static int draw_internal(
             (actor->chest_wood != 0 && actor->chest_wood != 1) ||
             (actor->sculpt_skin && (!actor->detail_rgba || !actor->texture_id ||
                 !(actor->sculpt_light >= 0.0f && actor->sculpt_light <= 1.0f))) ||
+            !(actor->veil_opacity >= 0.0f && actor->veil_opacity <= 1.0f) ||
+            (actor->veil_opacity > 0.0f && (!actor->sculpt_skin || actor->veil_start < 0 ||
+                actor->veil_start >= actor->packet->vertex_count)) ||
             actor->emissive_bands > 15u || !isfinite(actor->emissive_strength) ||
             actor->emissive_strength < 0 || actor->emissive_strength > 16 ||
             !isfinite(actor->emissive_core) || actor->emissive_core < 0 ||
@@ -4044,6 +4084,8 @@ static int draw_internal(
                                    sizeof(actor->chest_wood));
             signature = hash_bytes(signature, &actor->sculpt_skin,
                                    sizeof(actor->sculpt_skin));
+            signature = hash_bytes(signature, &actor->veil_opacity,
+                                   sizeof(actor->veil_opacity));
             signature = hash_bytes(signature, &actor->sculpt_light,
                                    sizeof(actor->sculpt_light));
             signature = hash_bytes(signature, &actor->emissive_bands,
@@ -4589,9 +4631,14 @@ static int draw_internal(
         glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 0);
     }
 
-    for (actor_index = 0; actor_index < actor_count; ++actor_index) {
+    /* Thin surfaces follow after every solid one, as a second round. */
+    for (int turn = 0; turn < 2 * actor_count; ++turn) {
+        const int veil = turn >= actor_count;
+        actor_index = turn % actor_count;
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         GLuint actor_texture, actor_detail;
+        if (veil ? !(actor->veil_opacity > 0.0f)
+                 : actor->veil_opacity > 0.0f && !actor->veil_start) continue;
         glUniform1ui(glGetUniformLocation(state->scene_program, "receiver_shadow_bit"),
                      actor_receiver_bits[actor_index]);
         if (actor_receiver_bits[actor_index]) {
@@ -4703,7 +4750,11 @@ static int draw_internal(
                          (GLsizeiptr)actor->packet->vertex_count *
                              CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float),
                          csb_v22_actor_packet_vertices(actor->packet), GL_DYNAMIC_DRAW);
-            glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
+            if (veil)
+                draw_veil(state, actor);
+            else
+                glDrawArrays(GL_TRIANGLES, 0, actor->veil_opacity > 0.0f
+                    ? actor->veil_start : actor->packet->vertex_count);
         }
         if (deformation) glDisableVertexAttribArray(3);
         }

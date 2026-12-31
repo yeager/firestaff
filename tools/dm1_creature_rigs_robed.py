@@ -170,6 +170,7 @@ def ghost_walk(t):
 RIGS[8] = dict(
     name="Ghost",
     thin=("all", 0.24),
+    hem=0.75,
     sha256="413b2334ff794c39aca93bc069d86ed278495a9ac54ac4b7c987b83ca3907dd8",
     joints=ghost_joints(),
     limits=ghost_limits(),

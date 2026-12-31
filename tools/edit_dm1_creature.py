@@ -270,6 +270,71 @@ def ruster(model):
     model.copy(faces, lambda p: (p - hub) @ (turn((1, 0, 0), 14) @ turn((0, 0, 1), 178)).T + hub + (0.0, 0.0, 0.05))
 
 
+def smooth(model, chosen, rounds):
+    """Even out the surface of the chosen vertices without shrinking it."""
+    n = len(model.p)
+    e = np.concatenate([model.f[:, [0, 1]], model.f[:, [1, 2]], model.f[:, [2, 0]]])
+    e = np.concatenate([e, e[:, ::-1]])
+    degree = np.maximum(np.bincount(e[:, 0], minlength=n), 1)[:, None]
+    weight = np.asarray(chosen, float)[:, None]
+    for i in range(2 * rounds):
+        near = np.zeros_like(model.p)
+        np.add.at(near, e[:, 0], model.p[e[:, 1]])
+        model.p += (-0.53 if i % 2 else 0.5) * weight * (near / degree - model.p)
+
+
+def swell_relief(model, sigma):
+    """Blur the fine relief, so that light runs over a wet surface in broad patches."""
+    m = model.maps["normal"]
+    m[:] = gaussian_filter(m, (sigma, sigma, 0))
+
+
+def slim(model, chosen, share, limit):
+    """Thin the chosen rods: move each vertex toward the surface behind it."""
+    n = normals(model.p, model.f)
+    index = np.flatnonzero(chosen)
+    near = cKDTree(model.p[index])
+    move = np.zeros_like(model.p)
+    for i in index:
+        around = index[near.query_ball_point(model.p[i], limit)]
+        behind = around[n[around] @ n[i] < -0.2]
+        if len(behind):
+            depth = (model.p[i] - model.p[behind]) @ n[i]
+            depth = depth[depth > 0]
+            if len(depth):
+                move[i] = -n[i] * share * 0.5 * np.median(depth)
+    model.p += move
+
+
+def swamp_slime(model):
+    """The bark of the stem and cap melts into rounded slime."""
+    r = np.hypot(model.p[:, 0], model.p[:, 2])
+    arms = (r > 0.225) & (model.p[:, 1] < 1.40) & (model.p[:, 1] > 0.54)
+    smooth(model, ~arms, 9)
+    swell_relief(model, 5)
+
+
+def water(model):
+    smooth(model, np.ones(len(model.p)), 5)
+    swell_relief(model, 4)
+
+
+def rat(model):
+    """Whiskers as thin as wire."""
+    x, y, z = model.p.T
+    chosen = (np.abs(x) > 0.075) & (y > 0.38) & (y < 0.86) & (z > 1.12)
+    print("  whisker points", chosen.sum())
+    slim(model, chosen, 0.8, 0.05)
+
+
+def giggler(model):
+    """Arms with some flesh on them. The fur and the claws keep their size."""
+    x, y, z = np.abs(model.p[:, 0]), model.p[:, 1], model.p[:, 2]
+    arm = np.clip((x - 0.38) / 0.06, 0, 1) * np.clip((y - 0.52) / 0.12, 0, 1)
+    arm *= y < np.interp(x, [0.36, 0.42, 0.5, 0.6], [1.30, 1.42, 1.36, 1.25])
+    model.p += (0.017 * arm)[:, None] * normals(model.p, model.f)
+
+
 def rock_pile(model):
     """A sixth arm from a copy of the middle one, and the eye out where it can be seen."""
     path = spline([(0.08, 1.05, 0.22), (-0.08, 1.33, 0.44), (-0.19, 1.62, 0.55), (0.05, 1.77, 0.86)], 80)
@@ -297,7 +362,7 @@ def rock_pile(model):
 
 
 EYE = (0.055, 0.82, 0.40)
-EDITS = {5: ruster, 7: rock_pile, 22: demon}
+EDITS = {1: swamp_slime, 2: giggler, 4: rat, 20: water, 5: ruster, 7: rock_pile, 22: demon}
 
 if __name__ == "__main__":
     creature, source, out = int(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
