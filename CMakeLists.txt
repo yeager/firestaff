@@ -9727,7 +9727,6 @@ set(M11_SOURCES
     src/engine/m11_csb_modern_hud.c
     src/engine/m11_dm2_modern.c
     src/engine/hardware_debug_m11.c
-    src/shared/firestaff_nexus_mednafen.c
     src/shared/firestaff_x68k_hdm.c
     src/shared/firestaff_x68k_graphics_dat.c
     src/shared/firestaff_x68k_dungeon_dat.c

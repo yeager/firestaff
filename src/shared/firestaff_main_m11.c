@@ -15,7 +15,6 @@
 #include "firestaff_version.h"
 #include "fs_portable_compat.h"
 #include "render_sdl_m11.h"
-#include "firestaff_nexus_mednafen.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_track02_raw_media_intake.h"
 #include "firestaff_theron_media_classify.h"
@@ -875,35 +874,6 @@ static int parse_architecture(const char* value, int* out_architecture) {
     return 1;
 }
 
-/* Nexus is kept fail-closed in the native runtime until a source-owned Saturn
- * title/display consumer is captured.  This explicit route starts the user's
- * unmodified retail CUE in Mednafen instead; it neither decodes nor claims a
- * Firestaff-native title/menu.  No shell is involved, so paths with spaces
- * (including the retail disc name) remain exact arguments. */
-static int launch_nexus_mednafen(const char* mednafen,
-                                 const char* bios,
-                                 const char* requested_disc,
-                                 const char* data_dir) {
-    Firestaff_NexusMednafenLaunch launch;
-    int rc;
-    if (!Firestaff_NexusMednafen_Discover(data_dir, mednafen, requested_disc,
-                                          bios, &launch)) {
-        fprintf(stderr,
-                "firestaff: Nexus Mednafen launch needs an executable, a readable .cue and (if supplied) a readable BIOS\n");
-        return 2;
-    }
-    printf("FIRESTAFF NEXUS EXTERNAL LAUNCH: emulator=%s disc=%s bios=%s\n",
-           launch.emulator, launch.disc,
-           launch.hasBios ? launch.bios : "configured-by-mednafen");
-    fflush(stdout);
-    rc = Firestaff_NexusMednafen_Launch(&launch);
-    if (rc < 0) {
-        fprintf(stderr, "firestaff: could not start Mednafen\n");
-        return 1;
-    }
-    return rc;
-}
-
 int main(int argc, char** argv) {
     M11_PhaseA_Options opts;
     int scanData = 0;
@@ -919,9 +889,6 @@ int main(int argc, char** argv) {
     const char* theronVdcStateSnapshot = NULL;
     const char* theronVdcSatSnapshot = NULL;
     const char* theronVdcIoTrace = NULL;
-    const char* nexusMednafen = NULL;
-    const char* nexusDisc = NULL;
-    const char* nexusBios = NULL;
     const char* theronNative = NULL;
     char theronNativePath[FSP_PATH_MAX] = {0};
     M11_PhaseA_SetDefaultOptions(&opts);
@@ -1488,26 +1455,6 @@ int main(int argc, char** argv) {
         /* Pass the exact regional file into the existing hash-first scanner.
          * No sibling edition can become a fallback after this point. */
         opts.dataDir = theronNativePath;
-    }
-
-    if (nexusMednafen || nexusDisc || nexusBios) {
-        if (!nexusMednafen) {
-            fprintf(stderr,
-                    "firestaff: --nexus-disc and --nexus-bios require --nexus-mednafen\n");
-            return 2;
-        }
-        if (!opts.gameId || strcmp(opts.gameId, "nexus") != 0) {
-            fprintf(stderr,
-                    "firestaff: --nexus-mednafen requires --game nexus\n");
-            return 2;
-        }
-        if (opts.bootProbe) {
-            fprintf(stderr,
-                    "firestaff: --nexus-mednafen cannot be combined with --boot-probe\n");
-            return 2;
-        }
-        return launch_nexus_mednafen(nexusMednafen, nexusBios, nexusDisc,
-                                     opts.dataDir);
     }
 
     if (opts.bootProbe && !opts.gameId) {
