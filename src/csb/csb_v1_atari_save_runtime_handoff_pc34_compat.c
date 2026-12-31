@@ -121,6 +121,8 @@ int csb_v1_atari_save_commit_runtime_handoff_pc34_compat(
     /* F0435 restores both the event pool and its heap before F0651 rebuilds
      * free-slot management; the saved groups depend on these pending events. */
     profile->timeline_queue = candidate->timeline;
+    csb_v1_runtime_native_effects_import_pc34(
+        profile, info->initial_word_bytes != 0);
     memset(profile->active_group_state, 0, sizeof(profile->active_group_state));
     memcpy(profile->active_group_state, candidate->active_groups,
            (size_t)candidate->active_group_count * sizeof(candidate->active_groups[0]));

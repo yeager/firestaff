@@ -867,6 +867,9 @@ typedef struct {
     int candidate_champion_ordinal; /* G0299, zero = none */
     int acting_champion_ordinal; /* G0506, zero = none */
     int f0388_clear_acting_pending;
+    int action_damage; /* G0513; CSB_V1_ACTION_DAMAGE_* when negative */
+    int action_area; /* CSB_V1_ACTION_AREA_*; G0509 is true for ICONS */
+    int action_area_damage; /* what F0385 shows while DAMAGE */
     /* DUNGEON.C F0165 static last-map cursor, scoped to this runtime. */
     uint8_t f0165_last_discarded_junk_map;
     uint8_t f0165_last_discarded_weapon_map;
@@ -1453,6 +1456,16 @@ int csb_v1_runtime_request_source_sound(
 /* Restore native PARTY_INFO scents only at a save-load boundary. */
 void csb_v1_runtime_restore_native_party_scents(
     CSB_V1_RuntimeProfile *profile, const CSB_V1_PartyState *party);
+
+/* Objects and spells in flight: LOADSAVE.C F0433/F0435 keep them as C14/C15
+ * dungeon records plus C48/C49/C25 events, this runtime in two lists. Export
+ * writes into a private dungeon and queue; import takes over profile's own.
+ * amiga selects the bit order of EVENT.C.Projectile. */
+int csb_v1_runtime_native_effects_export_pc34(
+    const CSB_V1_RuntimeProfile *profile, int amiga,
+    CSB_V1_DungeonData *clone, struct DM1_EventQueue_V1 *queue);
+void csb_v1_runtime_native_effects_import_pc34(
+    CSB_V1_RuntimeProfile *profile, int amiga);
 
 void csb_v1_runtime_export_native_party_scents(
     const CSB_V1_RuntimeProfile *profile, CSB_V1_PartyState *party);

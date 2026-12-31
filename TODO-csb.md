@@ -11,11 +11,11 @@ Found while walking the whole route with the original media, highest
 priority first. The faults that stopped the route are fixed, see
 `DONE-csb.md` ("CSB from New Game to the ending").
 
-1. Nobody has played the whole game by hand. The steps have been run one by
-   one in a headless probe with real input calls: recruiting, saving, the main
-   adventure, long random walks, alcoves, the altar and the ending. Between
-   the steps the probe moved the party. Play it through in a window, on at
-   least one edition, and compare with an original or an emulator.
+1. Nobody has played the whole game by hand. A script has walked the main
+   dungeon to the victory page on Atari ST 2.1 and Amiga 3.1, with health,
+   mana and food refilled. FM Towns and the prison have not been walked in one
+   piece. Play it through in a window, on at least one edition, and compare
+   with an original or an emulator.
 2. A Dungeon Master party still starts in the prison (`MINI.DAT`). The
    original utility disk sends it there too, but the launcher does not say so,
    and its next step, "make new adventure", has to be found in the save list.
@@ -25,6 +25,17 @@ priority first. The faults that stopped the route are fixed, see
 5. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
    TELEPORTPARTY script that puts the party on a creature. Only custom
    dungeons can reach it.
+
+6. Between a click on an action and the next tick the action area shows icons
+   instead of the old menu.
+7. MOVESENS.C F0266 draws one random number (F0228) for each step between
+   adjacent squares. CSB does not, so the dice sequence differs, not the rules.
+8. MOVESENS.C F0267 returns early when a teleporter sends a group back to the
+   square and cell it came from. Check that the CSB copy leaves the group's
+   behaviour alone.
+9. Wounds from creature hits use the shared wound mask in
+   `memory_combat_pc34_compat.c`, which numbers head, torso and action hand
+   differently from DATA.C G0024 and from CSB's champion records.
 
 ## CSB Modern creature bodies
 
@@ -65,9 +76,8 @@ probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
 ## CSB real-media tests that need missing media
 
 `csb_v1_fmtowns_archive_launch_real` and its Japanese variant need the 429 MB
-FM Towns ZIP, and `return_to_menu_rescans_csb_atari_only_real_media` needs the
-Atari ST collection as 7z. They have not been run here. The other start, menu
-and picture tests pass with original media, see `DONE-csb.md`.
+FM Towns ZIP. They have not been run here. The other start, menu and picture
+tests pass with original media, see `DONE-csb.md`.
 
 ## CSB Modern carved stone
 

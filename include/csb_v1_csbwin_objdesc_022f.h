@@ -17,9 +17,9 @@
 #define CSB_V1_CSBWIN_OBJDESC_022F_TABLE_OFFSET 0x07a6u
 #define CSB_V1_CSBWIN_OBJDESC_022F_COUNT 180u
 #define CSB_V1_CSBWIN_OBJDESC_022F_RECORD_SIZE 6u
-/* Atari STARTUP2 anchors G0238 immediately before G0237. The matching
- * v2.1 disassembly resolves its base as C559+0x690 (46 six-byte rows). */
-#define CSB_V1_CSBWIN_OBJDESC_022F_G0238_OFFSET 0x0690u
+/* Atari STARTUP2 puts G0238 immediately before G0237: 46 six-byte rows
+ * (Weight, Class, Strength, KineticEnergy, Attributes) end at 0x7a6. */
+#define CSB_V1_CSBWIN_OBJDESC_022F_G0238_OFFSET 0x0692u
 #define CSB_V1_CSBWIN_OBJDESC_022F_G0238_COUNT 46u
 
 typedef struct {

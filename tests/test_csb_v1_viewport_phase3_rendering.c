@@ -2,6 +2,8 @@
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_fmtowns_f0115_scale.h"
 #include "csb_v1_viewport_surface_pc34_compat.h"
+#include "csb_v1_csbwin_objdesc_022f.h"
+#include "csb_v1_fmtowns_f0115_aspect.h"
 #include "csb_v1_viewport_pc34_compat.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0115_thing_pass_pc34_compat.h"
@@ -4012,7 +4014,7 @@ static void test_native_d2c_explosion_zones(void)
     {
         static const int types[] = {C000_EXPLOSION_FIREBALL, 1,
             C006_EXPLOSION_POISON_BOLT, C007_EXPLOSION_POISON_CLOUD, C040_EXPLOSION_SMOKE};
-        static const int graphics[] = {348, 349, 350, 350, 350};
+        static const int graphics[] = {486, 487, 488, 488, 488};
         for (int i = 0; i < 5; ++i) {
             explosions.entries[0].explosionType = types[i];
             memset(&receipt, 0, sizeof(receipt));
@@ -4038,7 +4040,7 @@ static void test_native_d2c_explosion_zones(void)
             check_int("explosion.d1c.zone", receipt.source_zone, cell == 0 || cell == 3 ? 3053 : 3054);
             check_int("explosion.d1c.row", receipt.source_zone_row, 11);
             check_int("explosion.d1c.scale", receipt.f31_native_scale, 12);
-            check_int("explosion.d1c.graphic", receipt.graphic_index, 350);
+            check_int("explosion.d1c.graphic", receipt.graphic_index, 488);
             check_int("explosion.d1c.flip", receipt.f31_bitmap_flip, flip);
             check_true("explosion.d1c.rng", random_state == expected);
         }
@@ -4068,7 +4070,7 @@ static void test_native_d2c_explosion_zones(void)
                     3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
                 check_int("explosion.d1side.row", receipt.source_zone_row, row);
                 check_int("explosion.d1side.scale", receipt.f31_native_scale, 12);
-                check_int("explosion.d1side.graphic", receipt.graphic_index, 350);
+                check_int("explosion.d1side.graphic", receipt.graphic_index, 488);
             }
             explosions.entries[0].centered = 1;
             explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
@@ -4094,7 +4096,7 @@ static void test_native_d2c_explosion_zones(void)
                     3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
                 check_int("explosion.d2side.row", receipt.source_zone_row, row);
                 check_int("explosion.d2side.scale", receipt.f31_native_scale, 6);
-                check_int("explosion.d2side.graphic", receipt.graphic_index, 350);
+                check_int("explosion.d2side.graphic", receipt.graphic_index, 488);
             }
             explosions.entries[0].centered = 1;
             explosions.entries[0].cell = EXPLOSION_CELL_CENTERED;
@@ -4125,7 +4127,7 @@ static void test_native_d2c_explosion_zones(void)
                     3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
                 check_int("explosion.d3.row", receipt.source_zone_row, row);
                 check_int("explosion.d3.scale", receipt.f31_native_scale, 4);
-                check_int("explosion.d3.graphic", receipt.graphic_index, 350);
+                check_int("explosion.d3.graphic", receipt.graphic_index, 488);
                 check_int("explosion.d3.flip", receipt.f31_bitmap_flip, flip);
                 check_true("explosion.d3.rng", random_state == expected);
             }
@@ -4158,7 +4160,7 @@ static void test_native_d2c_explosion_zones(void)
                     3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
                 check_int("explosion.d3outer.row", receipt.source_zone_row, row);
                 check_int("explosion.d3outer.scale", receipt.f31_native_scale, 4);
-                check_int("explosion.d3outer.graphic", receipt.graphic_index, 350);
+                check_int("explosion.d3outer.graphic", receipt.graphic_index, 488);
                 check_int("explosion.d3outer.flip", receipt.f31_bitmap_flip, flip);
                 check_true("explosion.d3outer.rng", random_state == expected);
             }
@@ -4197,7 +4199,7 @@ static void test_native_d2c_explosion_zones(void)
                 if (cell == 2) {
                     check_int("explosion.rebirth.d1c.zone", receipt.source_zone, step == 1 ? 3006 : 3013);
                     check_int("explosion.rebirth.d1c.scale", receipt.f31_native_scale, step == 1 ? 32 : 24);
-                    check_int("explosion.rebirth.d1c.graphic", receipt.graphic_index, step == 1 ? 464 : 348);
+                    check_int("explosion.rebirth.d1c.graphic", receipt.graphic_index, step == 1 ? 464 : 486);
                 }
                 check_true("explosion.rebirth.d1c.rng", random_state == expected);
             }
@@ -4241,7 +4243,7 @@ static void test_native_d2c_explosion_zones(void)
                 if (cell == 2) {
                     check_int("explosion.rebirth.d2c.zone", receipt.source_zone, step == 1 ? 3003 : 3010);
                     check_int("explosion.rebirth.d2c.scale", receipt.f31_native_scale, step == 1 ? 20 : 16);
-                    check_int("explosion.rebirth.d2c.graphic", receipt.graphic_index, step == 1 ? 464 : 348);
+                    check_int("explosion.rebirth.d2c.graphic", receipt.graphic_index, step == 1 ? 464 : 486);
                 }
                 check_true("explosion.rebirth.d2c.rng", random_state == expected);
             }
@@ -4285,7 +4287,7 @@ static void test_native_d2c_explosion_zones(void)
                 if (cell == 2) {
                     check_int("explosion.rebirth.d1c.zone", receipt.source_zone, step == 1 ? 3006 : 3013);
                     check_int("explosion.rebirth.d1c.scale", receipt.f31_native_scale, step == 1 ? 32 : 24);
-                    check_int("explosion.rebirth.d1c.graphic", receipt.graphic_index, step == 1 ? 464 : 348);
+                    check_int("explosion.rebirth.d1c.graphic", receipt.graphic_index, step == 1 ? 464 : 486);
                 }
                 check_true("explosion.rebirth.d1c.rng", random_state == expected);
             }
@@ -4329,7 +4331,7 @@ static void test_native_d2c_explosion_zones(void)
                 if (cell == 2) {
                     check_int("explosion.rebirth.d3c.zone", receipt.source_zone, step == 1 ? 3000 : 3007);
                     check_int("explosion.rebirth.d3c.scale", receipt.f31_native_scale, step == 1 ? 15 : 12);
-                    check_int("explosion.rebirth.d3c.graphic", receipt.graphic_index, step == 1 ? 464 : 348);
+                    check_int("explosion.rebirth.d3c.graphic", receipt.graphic_index, step == 1 ? 464 : 486);
                 }
                 check_true("explosion.rebirth.d3c.rng", random_state == expected);
             }
@@ -4368,7 +4370,7 @@ static void test_native_d2c_explosion_zones(void)
                     3031 + 2 * row + ((cell == 0 || cell == 3) ? 0 : 1));
                 check_int("explosion.d4.row", receipt.source_zone_row, row);
                 check_int("explosion.d4.scale", receipt.f31_native_scale, 8);
-                check_int("explosion.d4.graphic", receipt.graphic_index, 350);
+                check_int("explosion.d4.graphic", receipt.graphic_index, 488);
                 check_int("explosion.d4.flip", receipt.f31_bitmap_flip, flip);
                 check_true("explosion.d4.rng", random_state == expected);
             }
@@ -4411,7 +4413,7 @@ static int test_d2c_foreground_projectile(
     uint8_t *screen, int stride)
 {
     TestCeilingObjectReceipt *receipt = user;
-    if (blit->source_zone != 2926) return 0;
+    if (blit->source_zone != 2922) return 0; /* G2028[D2C] is 5 */
     ++receipt->calls;
     receipt->saw_ceiling = screen[19 * stride + 67] == 7;
     screen[19 * stride + 67] = 9;
@@ -5365,24 +5367,24 @@ static void test_runtime_projectile_and_explosion_overlays(void)
         cfg.runtime_projectile_marker_drawn_count = 0;
         csb_v1_viewport_render_frame(&cfg, 0, 1, 2);
         check_int("runtime.projectile_sprite.center",
-                  framebuffer[center_offset], 0x05);
+                  framebuffer[(DM1_VIEWPORT_SCREEN_Y + 47) * 320 + 148], 0x05);
         check_int("runtime.projectile_sprite.calls", sprite_capture.calls, 1);
         check_int("runtime.projectile_sprite.forward",
                   sprite_capture.forward, 1);
         check_int("runtime.projectile_sprite.cell",
                   sprite_capture.view_cell, 2);
         check_int("runtime.projectile_sprite.source_zone",
-                  sprite_capture.source_zone, -1);
+                  sprite_capture.source_zone, 2934);
         check_int("runtime.projectile_sprite.source_row",
-                  sprite_capture.source_zone_row, -1);
+                  sprite_capture.source_zone_row, 8);
         check_int("runtime.projectile_sprite.rect_x",
-                  sprite_capture.sprite_x, 96);
+                  sprite_capture.sprite_x, 0);
         check_int("runtime.projectile_sprite.rect_y",
-                  sprite_capture.sprite_y, 105);
+                  sprite_capture.sprite_y, 33);
         check_int("runtime.projectile_sprite.rect_w",
-                  sprite_capture.sprite_w, 32);
+                  sprite_capture.sprite_w, 224);
         check_int("runtime.projectile_sprite.rect_h",
-                  sprite_capture.sprite_h, 32);
+                  sprite_capture.sprite_h, 136);
         check_int("runtime.projectile_sprite.aspect",
                   sprite_capture.aspect_index, 0);
         check_int("runtime.projectile_sprite.relative_dir",
@@ -7661,20 +7663,6 @@ static void test_csb_f0115_projectile_blit_contracts(void)
     {
         CSB_V1_ViewportRuntimeProjectileOverlayPlacement placement;
 
-        {
-            int x = 0, y = 0;
-            check_int("csb.party.native.left",
-                csb_v1_viewport_party_projectile_native_origin(0, 9, 13, &x, &y), 1);
-            check_int("csb.party.native.left.x", x, 61);
-            check_int("csb.party.native.left.y", y, 35);
-            check_int("csb.party.native.right",
-                csb_v1_viewport_party_projectile_native_origin(1, 10, 12, &x, &y), 1);
-            check_int("csb.party.native.right.x", x, 153);
-            check_int("csb.party.native.right.y", y, 36);
-            check_int("csb.party.native.hidden",
-                csb_v1_viewport_party_projectile_native_origin(2, 10, 12, &x, &y), 0);
-        }
-
         /* F0127/F0115: D0C orders view cells 0/1 only. G2028
          * maps D0C to 11; absolute thing cells rotate with party facing. */
         for (int direction = 0; direction < 4; ++direction) {
@@ -7846,13 +7834,13 @@ static void test_csb_f0115_projectile_blit_contracts(void)
                       0, 10, 10, 10, 8, 2, &placement),
                   1);
         check_int("csb.projectile_overlay.d2c_zone",
-                  placement.source_zone, 2926);
+                  placement.source_zone, 2922);
         check_int("csb.projectile_overlay.d2c_x",
                   placement.viewport_x, 136);
         check_int("csb.projectile_overlay.d2c_y",
                   placement.viewport_y, 47);
         check_int("csb.projectile_overlay.d2c_source_row",
-                  placement.source_zone_row, 6);
+                  placement.source_zone_row, 5);
         check_int("csb.projectile_overlay.d2c_sprite_x",
                   placement.sprite_x, 0);
         check_int("csb.projectile_overlay.d2c_sprite_y",
@@ -7870,8 +7858,32 @@ static void test_csb_f0115_projectile_blit_contracts(void)
                     csb_v1_viewport_runtime_projectile_overlay_placement(
                         dir, 10, 10, px, py, (cell + dir) & 3, &placement), 1);
                 check_int("csb.projectile_overlay.d2c_relative_zone",
-                          placement.source_zone, 2924 + cell);
+                          placement.source_zone, 2920 + cell);
             }
+        }
+        /* G2028 rows of the C2900 zones for every square F0115 can show. */
+        {
+            static const struct { int forward, side, row; } squares[] = {
+                {3,0,0},{3,-1,1},{3,1,2},{3,-2,3},{3,2,4},{2,0,5},
+                {2,-1,6},{2,1,7},{1,0,8},{1,-1,9},{1,1,10},{0,0,11}
+            };
+            for (size_t sq = 0; sq < sizeof(squares) / sizeof(squares[0]); ++sq)
+                for (int dir = 0; dir < 4; ++dir)
+                    for (int cell = 0; cell < 4; ++cell) {
+                        int px, py;
+                        const int shown = squares[sq].forward == 3 ? cell > 1 :
+                            squares[sq].forward == 0 ? cell < 2 : 1;
+                        csb_v1_viewport_runtime_map_from_relative(
+                            dir, 10, 10, squares[sq].forward,
+                            squares[sq].side, &px, &py);
+                        check_int("csb.projectile_overlay.all.visible",
+                            csb_v1_viewport_runtime_projectile_overlay_placement(
+                                dir, 10, 10, px, py, (cell + dir) & 3,
+                                &placement), shown);
+                        check_int("csb.projectile_overlay.all.zone",
+                            placement.source_zone, shown
+                                ? 2900 + squares[sq].row * 4 + cell : -1);
+                    }
         }
         {
             int row = 99;
@@ -7932,6 +7944,8 @@ static void test_csb_f0115_projectile_blit_contracts(void)
                 c2900_placement.side = -2;
                 c2900_placement.view_cell = 2;
                 c2900_placement.source_zone_row = 3;
+                c2900_placement.source_zone = 2914;
+                c2900_placement.visible = 1;
                 check_int("csb.projectile_overlay.material_object_blit",
                           csb_v1_viewport_runtime_projectile_object_sprite_blit(
                               &c2900_placement, &object_blit),
@@ -7947,6 +7961,47 @@ static void test_csb_f0115_projectile_blit_contracts(void)
                           object_blit.source_zone_row,
                           3);
             }
+            {
+                /* DUNGEON.C F0142: a thrown dagger (weapon 8) has its own
+                 * flight picture, G0210 aspect 1, not the arrow's. */
+                CSB_V1_ViewportRuntimeProjectileOverlayPlacement weapon;
+                memset(&weapon, 0, sizeof(weapon));
+                weapon.sprite_relative_dir = weapon.sprite_relative_cell = -1;
+                dungeon.thing_type_counts[THING_TYPE_ARMOUR] = 0;
+                dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+                dungeon.thing_data_bases[THING_TYPE_WEAPON] = 0;
+                projectile.reserved1 = (int)(THING_TYPE_WEAPON << 10);
+                check_int("csb.projectile_overlay.dagger_bind",
+                          csb_v1_viewport_runtime_bind_projectile_material(
+                              &runtime, &projectile, &weapon), 1);
+                check_int("csb.projectile_overlay.dagger_not_object",
+                          weapon.material_object_aspect_index, -1);
+                check_int("csb.projectile_overlay.dagger_aspect",
+                          weapon.sprite_aspect_index, 1);
+                check_int("csb.projectile_overlay.dagger_graphic",
+                          weapon.sprite_graphic_index,
+                          dm1_v1_projectile_graphic_index(1, 0));
+                projectile.reserved1 = dagger;
+                dungeon.thing_type_counts[THING_TYPE_WEAPON] = 0;
+                dungeon.thing_type_counts[THING_TYPE_ARMOUR] = 1;
+            }
+            {
+                /* STARTUP2.C G0238 ends where G0237 starts; row 8 is the
+                 * dagger, whose Attributes 0x0200 select aspect ordinal 2. */
+                static uint8_t c559[CSB_V1_CSBWIN_OBJDESC_022F_DECODED_SIZE];
+                unsigned int ordinal = 0;
+                memset(c559, 0, sizeof(c559));
+                c559[CSB_V1_CSBWIN_OBJDESC_022F_TABLE_OFFSET - (46 - 8) * 6 + 4] = 2;
+                check_int("csb.atari.g0238.dagger",
+                          csb_v1_csbwin_objdesc_022f_weapon_m066(
+                              c559, sizeof(c559), 8u, &ordinal) &&
+                              ordinal == 2u, 1);
+            }
+            /* DEFS.H:2389: M614 is 486 on the C696 media. */
+            check_int("csb.media720.explosion_graphic",
+                      csb_v1_fmtowns_f0115_explosion_graphic(0), 486);
+            check_int("csb.media720.smoke_graphic",
+                      csb_v1_fmtowns_f0115_explosion_graphic(3), 488);
             placement.material_thing = -1;
             placement.material_icon_index = -1;
             check_int("csb.projectile_overlay.material_bind_no_runtime",

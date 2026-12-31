@@ -698,7 +698,7 @@ if [ "$test_mode" = csb-atari-only ]; then
     stage_csb_atari_only_data_root "$atari_only_root"
     archive_hash_before=$(firestaff_sha256_file "$csb_atari_archive")
     run_return_to_menu_case csb auto \
-        'wait20,click:586:131,wait20,click:729:202,wait20,click:225:202,wait-csb-entrance,click:813:156,wait-game-runtime,back,enter' \
+        'wait-scan-complete,wait20,enter,wait20,enter,wait20,enter,wait-csb-entrance,click:813:156,wait-game-runtime,back,enter' \
         150000 \
         'startup-frame game=csb .*phase=(csb-entrance-4|inactive) .*level-loaded=1 map=0 party=9,0 dir=2 champions=0' \
         'CSB READY: gameId=csb dataDir=.*variant=csb-st20-21-en .*handoff=atari-st-c001-title' \

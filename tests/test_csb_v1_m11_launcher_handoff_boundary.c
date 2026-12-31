@@ -30,6 +30,7 @@
 #include "../src/engine/m11_csb_atari_st_fade.h"
 #include "../src/engine/m11_csb_amiga_credits_fade.h"
 #include "asset_loader_m11.h"
+#include "csb_v1_f0385_action_damage.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_atari_save_decode_pc34_compat.h"
 #include "csb_v1_atari_st_wall_ornament_data.h"
@@ -1480,6 +1481,7 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
         !amiga_native_action_row_center(view, action_row, &row_x, &row_y))
         return;
     M11_GameView_ClearActingChampion(view);
+    runtime->action_area = CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
     memset(&xp_route, 0, sizeof(xp_route));
     if (!dm1_v1_action_xp_route(DM1_ACTION_PUNCH, &xp_route) ||
         xp_route.baseSkillIndex < 0 || xp_route.baseSkillIndex >= 4) {
@@ -1825,9 +1827,10 @@ static void expect_amiga_f0115_live_group_render(M11_GameViewState *view,
                 }
                 anchor_x = placement->sprite_x + placement->sprite_w / 2;
                 anchor_y = placement->sprite_y + placement->sprite_h;
-                expected_left[index] = anchor_x - (int)sprite->width / 2;
-                /* sprite_y is already in screen coordinates. */
-                expected_top[index] = anchor_y - (int)sprite->height;
+                expected_left[index] = anchor_x - ((int)sprite->width + 1) / 2;
+                /* sprite_y is already in screen coordinates. F0635 puts the
+                 * last row of the image on the zone point itself. */
+                expected_top[index] = anchor_y + 1 - (int)sprite->height;
                 expected_right[index] = expected_left[index] +
                                         (int)sprite->width - 1;
                 expected_bottom[index] = expected_top[index] +
@@ -12471,6 +12474,7 @@ static void test_fmtowns_action_snapshot_without_media(void) {
     profile->runtime.action_sets[2][4] = 0;
     for (int language = 0; language < 2; ++language) {
         profile->variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        profile->runtime.action_area = CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
         expect_true(M11_GameView_SetActingChampion(view, 0) &&
                     view->dm1ActingActionCount == 2 &&
                     M11_GameView_GetActingActionIndices(view, actions) &&
@@ -12510,6 +12514,7 @@ static void test_fmtowns_native_acting_owner_without_media(void) {
     profile->runtime.action_sets[2][2] = 255;
     for (int language = 0; language < 2; ++language) {
         profile->variant_id = language ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+        profile->runtime.action_area = CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
         profile->runtime.party_state.Champions[0].Attributes = 0;
         expect_true(M11_GameView_SetActingChampion(view, 0) &&
                     profile->runtime.acting_champion_ordinal == 1 &&
@@ -12520,6 +12525,7 @@ static void test_fmtowns_native_acting_owner_without_media(void) {
         expect_true(profile->runtime.acting_champion_ordinal == 0 &&
                     (profile->runtime.party_state.Champions[0].Attributes & 0x8000u),
                     "F31 F0388 marks the hand and clears native G0506");
+        profile->runtime.action_area = CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
         if (M11_GameView_SetActingChampion(view, 0)) {
             profile->runtime.acting_champion_ordinal = 0; /* F0390 tick */
             profile->runtime.party_state.Champions[0].Attributes = 0;

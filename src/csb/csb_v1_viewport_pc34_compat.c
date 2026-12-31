@@ -2574,9 +2574,9 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
      * object pass uses C0x0021 (view cells 0 and 1). Keep the other overlay
      * families on their existing cell list until their own routes are bound. */
     object_cell_count = cell_count;
-    if (object_cell_count < sizeof(cells) / sizeof(cells[0]) &&
-        csb_v1_viewport_runtime_square_allows_thing_overlay(
-            dungeon, runtime->current_level, runtime->party_x, runtime->party_y)) {
+    /* The party's own square needs no wall check: F0172 also hands F0127 the
+     * things of a closed imaginary fake wall, and the party can stand there. */
+    if (object_cell_count < sizeof(cells) / sizeof(cells[0])) {
         const int first = csb_v1_dungeon_get_first_thing(
             dungeon, runtime->current_level, runtime->party_x, runtime->party_y);
         if (first >= 0 && first != THING_ENDOFLIST && first != THING_NONE) {
@@ -3534,9 +3534,6 @@ int csb_v1_viewport_runtime_projectile_overlay_placement(
     CSB_V1_ViewportRuntimeProjectileOverlayPlacement *out_placement)
 {
     CSB_V1_ViewportRuntimeProjectileOverlayPlacement placement;
-    const CSB_V1_ViewportProjectileBlitSpec *spec = NULL;
-    int x;
-    int y;
 
     memset(&placement, 0, sizeof(placement));
     placement.view_square = -1;
@@ -3571,102 +3568,42 @@ int csb_v1_viewport_runtime_projectile_overlay_placement(
         return 0;
     }
 
-    if (placement.forward == 2 && placement.side == 0) {
-        /* F0115:5660-5683: G2028[D2C] is 6. The C2900
-         * source zone uses the view-relative cell, not the thing cell.
-         * COORD.C G3023 supplies the actual anchor to the raster plan. */
+    /* DUNVIEW.C F0115:5664-5683: G2028 turns the view square into a row of
+     * the C2900 zones, M011_CELL is compared with the absolute cell, and the
+     * zone takes the view cell. D3 shows only the back cells, D0 only the
+     * front ones; no projectile is drawn outside those rows. */
+    {
         const int view_cell = (projectile_cell - party_dir) & 3;
-        static const int anchor_x[4] = {92, 132, 136, 88};
-        placement.view_square = 11;
-        placement.source_zone = 2900 + 6 * 4 + view_cell;
-        placement.viewport_x = anchor_x[view_cell];
-        placement.viewport_y = 47;
-        placement.visible = 1;
-        csb_v1_viewport_runtime_projectile_sprite_rect(
-            placement.source_zone, placement.viewport_x, placement.viewport_y,
-            &placement.source_zone_row, &placement.sprite_x, &placement.sprite_y,
-            &placement.sprite_w, &placement.sprite_h);
-        if (out_placement) *out_placement = placement;
-        return 1;
-    }
+        const int row = csb_v1_viewport_f0115_c2500_c2900_row(
+            placement.forward, placement.side);
+        const CSB_V1_ViewportProjectileBlitSpec *spec;
 
-    if (placement.forward == 0 && placement.side == 0) {
-        /* ReDMCSB DUNVIEW.C:8294, 4830, 5668-5683: D0C
-         * processes only view cells 0/1. Thing cells are absolute; the
-         * C2900 zone uses the view-relative cell. G2028[D0C] is 11.
-         * G0218 set 0 supplies X; the projectile-as-object path uses
-         * fixed Y=47 (DUNVIEW.C:5898-5899). */
-        const int view_cell = (projectile_cell - party_dir) & 3;
-        placement.view_square = 0;
-        if (view_cell >= 2) {
+        placement.view_square = csb_v1_viewport_f0115_view_square_index(
+            placement.forward, placement.side);
+        if (placement.forward == 3 && placement.side == -2)
+            placement.view_square = (int)DM1_VIEW_SQUARE_D3L2;
+        else if (placement.forward == 3 && placement.side == 2)
+            placement.view_square = (int)DM1_VIEW_SQUARE_D3R2;
+        if (row < 0 || (placement.forward == 3 && view_cell <= 1) ||
+            (placement.forward == 0 && view_cell >= 2) ||
+            !csb_v1_viewport_c2900_source_zone_point(
+                row, view_cell, &placement.viewport_x,
+                &placement.viewport_y)) {
             if (out_placement) *out_placement = placement;
             return 0;
         }
-        placement.source_zone = 2900 + 11 * 4 + view_cell;
-        placement.viewport_x = view_cell == 0 ? 66 : 158;
-        placement.viewport_y = 47;
-        placement.visible = 1;
-        csb_v1_viewport_runtime_projectile_sprite_rect(
-            placement.source_zone, placement.viewport_x, placement.viewport_y,
-            &placement.source_zone_row, &placement.sprite_x, &placement.sprite_y,
-            &placement.sprite_w, &placement.sprite_h);
-        if (out_placement) *out_placement = placement;
-        return 1;
-    }
-
-    if (placement.forward == 3 &&
-        (placement.side == -2 || placement.side == 2)) {
-        placement.view_square =
-            placement.side < 0 ? (int)DM1_VIEW_SQUARE_D3L2
-                               : (int)DM1_VIEW_SQUARE_D3R2;
         spec = csb_v1_viewport_get_projectile_blit_spec_for_square(
             placement.view_square);
-        placement.source_zone =
-            csb_v1_viewport_projectile_blit_zone(
-                spec, (unsigned char)projectile_cell);
         if (spec) {
             placement.sprite_derived_bitmap_cache_slot =
                 spec->derived_bitmap_cache_slot_for_scaled_path;
             placement.sprite_transparent_color = spec->transparent_color;
             placement.sprite_uses_f0791_blit = spec->uses_f0791_blit;
         }
-        if (placement.source_zone < 0 ||
-            !csb_v1_viewport_c2900_source_zone_point(
-                spec ? spec->projectile_visibility_row : -1,
-                projectile_cell,
-                &placement.viewport_x,
-                &placement.viewport_y)) {
-            if (out_placement) *out_placement = placement;
-            return 0;
-        }
-        placement.visible = 1;
-        csb_v1_viewport_runtime_projectile_sprite_rect(
-            placement.source_zone,
-            placement.viewport_x,
-            placement.viewport_y,
-            &placement.source_zone_row,
-            &placement.sprite_x,
-            &placement.sprite_y,
-            &placement.sprite_w,
-            &placement.sprite_h);
-        if (out_placement) *out_placement = placement;
-        return 1;
-    }
-
-    if (!csb_v1_viewport_runtime_overlay_position(
-            party_dir,
-            party_x,
-            party_y,
-            projectile_map_x,
-            projectile_map_y,
-            &x,
-            &y)) {
-        if (out_placement) *out_placement = placement;
-        return 0;
+        placement.source_zone =
+            CSB_V1_PROJECTILE_ZONE_BASE + row * 4 + view_cell;
     }
     placement.visible = 1;
-    placement.viewport_x = x;
-    placement.viewport_y = y;
     csb_v1_viewport_runtime_projectile_sprite_rect(
         placement.source_zone,
         placement.viewport_x,
@@ -3766,21 +3703,26 @@ int csb_v1_viewport_runtime_bind_projectile_material(
         object_info.subtype_index, weapon_projectile_aspect_ordinal);
     if (aspect >= 0) {
         placement->material_object_aspect_index = aspect;
+    } else if (aspect != DM1_F0142_INVALID_PROJECTILE_ASPECT_PC34) {
+        /* A dagger, arrow or other M066 weapon in flight: F0115:5722 turns
+         * the negative selector into its own G0210 projectile aspect. */
+        const int relative_dir = placement->sprite_relative_dir >= 0
+            ? placement->sprite_relative_dir
+            : (projectile->direction - runtime->party_dir) & 3;
+        const int relative_cell = placement->sprite_relative_cell >= 0
+            ? placement->sprite_relative_cell
+            : (placement->view_cell - runtime->party_dir) & 3;
+        placement->sprite_aspect_index = -aspect - 1;
+        placement->kinetic_energy = projectile->kineticEnergy;
+        placement->sprite_relative_dir = relative_dir;
+        placement->sprite_relative_cell = relative_cell;
+        placement->sprite_graphic_index = dm1_v1_projectile_graphic_index(
+            placement->sprite_aspect_index, relative_dir);
+        placement->sprite_flip_flags = dm1_v1_projectile_flip_flags(
+            placement->sprite_aspect_index, relative_dir, relative_cell,
+            projectile->mapX, projectile->mapY);
     }
     return placement->material_icon_index >= 0;
-}
-
-int csb_v1_viewport_party_projectile_native_origin(
-    int view_cell, int sprite_width, int sprite_height, int *out_x, int *out_y)
-{
-    /* ReDMCSB COORD.C:1201-1239 C2944/2945 are type-7 records:
-     * F0635:2344-2348 centers X and bottom-aligns Y. DUNVIEW.C:5898
-     * sets projectile Y to 47. Coordinates here are viewport-relative. */
-    if (view_cell < 0 || view_cell > 1 || sprite_width <= 0 ||
-        sprite_height <= 0 || !out_x || !out_y) return 0;
-    *out_x = (view_cell == 0 ? 66 : 158) - ((sprite_width + 1) >> 1);
-    *out_y = 47 - (sprite_height - 1);
-    return 1;
 }
 
 int csb_v1_viewport_runtime_projectile_object_sprite_blit(
@@ -3810,7 +3752,7 @@ int csb_v1_viewport_runtime_projectile_object_sprite_blit(
     }
     blit.object_aspect_index = placement->material_object_aspect_index;
     blit.depth_index = placement->forward > 0 ? placement->forward - 1 : 0;
-    blit.relative_cell = placement->forward == 0
+    blit.relative_cell = placement->source_zone >= 2900
         ? (placement->source_zone - 2900) % 4 : placement->view_cell;
     blit.view_lane = placement->side;
     blit.source_zone_row = placement->source_zone_row;
@@ -5665,6 +5607,19 @@ static int csb_v1_viewport_draw_native_mixed_d0_fields(
     return 1;
 }
 
+/* The CSB editions whose GRAPHICS.DAT carries the C696 zones and whose
+ * F0115 is the MEDIA720 one: Amiga 3.x and FM Towns. */
+static int csb_v1_viewport_media720(const CSB_V1_RuntimeProfile *runtime)
+{
+    return runtime &&
+        (runtime->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         runtime->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         runtime->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         runtime->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+         runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
+}
+
 static void csb_v1_viewport_draw_runtime_explosion_overlays(
     CSB_V1_ViewportConfig *cfg,
     int party_dir,
@@ -5697,9 +5652,7 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
         /* F0115:6120 selects the front cell from the thing's absolute
          * direction and the party direction. D3L2/R2 have no restriction
          * to absolute cells 0/1. Normalize only for the F31 zone helper. */
-        if (cfg->runtime_profile &&
-            (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+        if (csb_v1_viewport_media720(cfg->runtime_profile) &&
             forward == 3 && (side == -2 || side == 2) &&
             explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
             explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1) {
@@ -5724,9 +5677,7 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
          * C3031+2*row+frontCell otherwise. Rebirth has separate zones. */
         if (((placement.forward >= 1 && placement.forward <= 4) &&
              placement.side >= -1 && placement.side <= 1) &&
-            cfg->runtime_profile &&
-            (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            csb_v1_viewport_media720(cfg->runtime_profile) &&
             explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
             explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1 &&
             (explosion->centered || (explosion->cell >= 0 && explosion->cell < 4))) {
@@ -5762,9 +5713,7 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
                 &placement.sprite_y, &placement.sprite_w, &placement.sprite_h);
         }
         if (placement.forward == 3 && (placement.side == -2 || placement.side == 2) &&
-            cfg->runtime_profile &&
-            (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+            csb_v1_viewport_media720(cfg->runtime_profile) &&
             explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
             explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1) {
             /* G2034 maps C14/C15 to rows 6/7. */
@@ -5774,9 +5723,7 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
          * for a front alcove. F0115:4809,5948,6095 uses G2029[D1C]=6
          * and the opposite-facing cell for rebirth. */
         int f31_center_rebirth = 0;
-        if (cfg->runtime_profile &&
-            (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-             cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+        if (csb_v1_viewport_media720(cfg->runtime_profile) &&
             (placement.forward >= 1 && placement.forward <= 3) && placement.side == 0 &&
             (explosion->explosionType == C100_EXPLOSION_REBIRTH_STEP1 ||
              explosion->explosionType == C101_EXPLOSION_REBIRTH_STEP2) &&
@@ -5835,9 +5782,7 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
             }
             if (((placement.forward >= 1 && placement.forward <= 4) &&
                  placement.side >= -1 && placement.side <= 1) &&
-                cfg->runtime_profile &&
-                (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-                 cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+                csb_v1_viewport_media720(cfg->runtime_profile) &&
                 explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
                 explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1 &&
                 (explosion->centered || (explosion->cell >= 0 && explosion->cell < 4))) {
@@ -5868,9 +5813,7 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
                 }
             }
             if (placement.forward == 3 && (placement.side == -2 || placement.side == 2) &&
-                cfg->runtime_profile &&
-                (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-                 cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
+                csb_v1_viewport_media720(cfg->runtime_profile) &&
                 explosion->explosionType != C050_EXPLOSION_FLUXCAGE &&
                 explosion->explosionType < C100_EXPLOSION_REBIRTH_STEP1) {
                 /* F0115:6129,6143: D3 depth, M614 native bitmap,

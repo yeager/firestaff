@@ -188,7 +188,8 @@ size_t firestaff_test_build_csbwin_resume_fixture(uint8_t *buf,
     memset(public_bytes, 0, sizeof(public_bytes));
     memset(block2, 0, sizeof(block2));
 
-    test_write_le32(block2, 0u, 0x01020304u);
+    /* Times fit the 24 bits that the shared event queue holds. */
+    test_write_le32(block2, 0u, 0x00020304u);
     test_write_le32(block2, 4u, 0xA0B0C0D0u);
     test_write_le16(block2, 8u, 0x4321u);
     test_write_le16(block2, 10u, 2u);
@@ -202,8 +203,8 @@ size_t firestaff_test_build_csbwin_resume_fixture(uint8_t *buf,
     test_write_le16(block2, 26u, 1u);
     test_write_le16(block2, 28u, MAX_TIMERS);
     test_write_le16(block2, 30u, 6u);
-    test_write_le32(block2, 32u, 0x11121314u);
-    test_write_le32(block2, 36u, 0x21222324u);
+    test_write_le32(block2, 32u, 0x00121314u);
+    test_write_le32(block2, 36u, 0x00222324u);
     test_write_le16(block2, 40u, 7u);
     test_write_le16(block2, 46u, MAX_ITEM16);
     test_write_le16(block2, 48u, 0x1357u);
@@ -226,9 +227,9 @@ size_t firestaff_test_build_csbwin_resume_fixture(uint8_t *buf,
                                              (uint16_t)(CHARACTER_SIZE / 2));
     off += CHARACTER_SIZE;
 
-    test_write_csbwin_timer(buf + off, 0x01020304u, 70u, 0x2222u, 5u);
-    test_write_csbwin_timer(buf + off + 16u, 0x11121314u, 78u, 0x3333u, 6u);
-    test_write_csbwin_timer(buf + off + 32u, 0x21222324u, 49u, 0x4444u, 7u);
+    test_write_csbwin_timer(buf + off, 0x00020304u, 70u, 0x2222u, 5u);
+    test_write_csbwin_timer(buf + off + 16u, 0x00121314u, 78u, 0x3333u, 6u);
+    test_write_csbwin_timer(buf + off + 32u, 0x00222324u, 49u, 0x4444u, 7u);
     timers_checksum = test_scramble_block(buf + off, 0x4444u,
                                           (uint16_t)(TIMER_SIZE / 2));
     off += TIMER_SIZE;
@@ -238,7 +239,7 @@ size_t firestaff_test_build_csbwin_resume_fixture(uint8_t *buf,
      * (debug ASSERTTimer call sites 916/936/952/988/1037/1044/1157), so a
      * real CSBWin save always stores the smallest-time active timer at
      * queue[0]. With NumTimer=2 the active prefix is [0, 2] (times
-     * 0x01020304 < 0x21222324); the free handle 1 (FirstAvailTimer=1)
+     * 0x00020304 < 0x00222324); the free handle 1 (FirstAvailTimer=1)
      * trails at queue[2] per DeleteTimer:912-941. The previous [2,0,1]
      * fixture ordering was not a heap any original save could contain. */
     test_write_le16(buf + off, 0u, 0u);

@@ -152,8 +152,12 @@ static int csb_v1_csbwin_planar_bitmap_blit_wall_projection_internal(
         if (destination_y < 0 || destination_y >= destination_height) continue;
         for (x = 0; x < width; ++x) {
             const int destination_x = (int)projection->x1 + x;
-            const int source_x = (int)projection->source_x +
-                (mirrored ? width - 1 - x : x);
+            /* DUNVIEW.C F0105 flips the whole bitmap first and copies from
+             * the frame's source column afterwards. G0112/G0123 (stairs in
+             * front, D3R) are the frames where that column is not zero. */
+            const int source_x = mirrored
+                ? source_width - 1 - (int)projection->source_x - x
+                : (int)projection->source_x + x;
             uint8_t color;
 
             if (destination_x < 0 || destination_x >= destination_width ||

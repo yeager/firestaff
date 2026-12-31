@@ -4,6 +4,7 @@
 #include "m11_csb_atari_st_title.h"
 #include "csb_native_rest_pointer.h"
 #include "csb_native_freeze_pointer.h"
+#include "csb_v1_f0385_action_damage.h"
 #include "csb_v1_viewport_surface_pc34_compat.h"
 #include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "csb_v1_fmtowns_f0115_scale.h"
@@ -5857,28 +5858,31 @@ static void m11_blit_scaled_flip(const M11_AssetSlot *slot,
     unsigned char *framebuffer, int fbW, int fbH, int dstX, int dstY,
     int dstW, int dstH, int transparentColor, int flipHorizontal, int flipVertical);
 
-/* F0115 D0C uses native object bitmaps at C2900's type-7 anchors.
- * Clip to the viewport before compositing into the framebuffer. */
-static int m11_csb_draw_party_projectile_native(
+/* DUNVIEW.C F0115:5664-5900, MEDIA720. F0675 scales the native bitmap with
+ * M078, COORD.C type 7 centres it on the C2900 anchor and puts its last row
+ * there, F0791 clips it to the viewport. Spells and thrown objects share
+ * this; only the scale and the palette differ. */
+static int m11_csb_draw_projectile_native(
     const M11_GameViewState *state, uint8_t *pixels, int stride, int height,
-    int graphic_index, int cell, int scale, int flip)
+    int graphic_index, int row, int cell, int scale, int flip,
+    const uint8_t *palette)
 {
     const M11_AssetSlot *slot;
     int w, h, x, y;
     if (!state || !pixels || stride < DM1_VIEWPORT_W || height < DM1_VIEWPORT_H || scale <= 0 ||
+        !dm1_viewport_3d_c2900_projectile_raw_zone_point(row, cell, &x, &y) ||
         !m11_csb_install_runtime_source_graphic(state, (unsigned int)graphic_index))
         return 0;
     slot = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
                                (unsigned int)graphic_index);
     if (!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)
         return 0;
-    w = (int)slot->width * scale / 32;
-    h = (int)slot->height * scale / 32;
-    if (!csb_v1_viewport_party_projectile_native_origin(cell, w, h, &x, &y))
-        return 0;
-    return csb_v1_viewport_surface_blit_projectile_pc34(
+    w = ((int)slot->width * scale + (scale >> 1)) >> 5;
+    h = ((int)slot->height * scale + (scale >> 1)) >> 5;
+    if (w < 1 || h < 1) return 0;
+    return csb_v1_fmtowns_f0115_blit_scaled(
         pixels, stride, slot->pixels, (int)slot->width, (int)slot->height,
-        x, y, w, h, flip);
+        x - ((w + 1) >> 1), y - h + 1, w, h, 10, palette, flip);
 }
 
 static int m11_csb_viewport_projectile_sprite_drawer(
@@ -5889,41 +5893,23 @@ static int m11_csb_viewport_projectile_sprite_drawer(
 {
     const M11_CSB_RuntimeSpriteContext *ctx =
         (const M11_CSB_RuntimeSpriteContext *)user;
+    int scale, scale_index;
 
     if (!ctx || !ctx->state || !blit ||
         !screen_pixels || screen_stride <= 0 || !ctx->state->assetsAvailable) {
         return 0;
     }
-    if (blit->forward == 0 && blit->source_zone_row == 11) {
-        int scale = dm1_v1_projectile_scale_units_for_energy(
-            0, blit->relative_cell, blit->aspect_index, blit->kinetic_energy);
-        return m11_csb_draw_party_projectile_native(
-            ctx->state, screen_pixels, screen_stride, ctx->framebuffer_height,
-            blit->graphic_index, blit->relative_cell, scale, blit->flip_flags);
-    }
-    /* ReDMCSB DUNVIEW.C F0115 lines 5710-5722 picks the scale row from
-     * view depth/cell before the F0791 C10 projectile blit.  Reuse the
-     * M11 DM1 sprite path here; CSB PC34 shares the projectile bitmap
-     * indices and viewport coordinate tables for this bounded draw step. */
-    return m11_draw_projectile_sprite_ex(
-        ctx->state,
-        screen_pixels,
-        screen_stride,
-        ctx->framebuffer_height,
-        blit->x,
-        blit->y,
-        blit->w,
-        blit->h,
-        blit->graphic_index,
-        blit->forward,
-        blit->relative_dir,
-        blit->relative_cell,
-        blit->flip_flags,
-        blit->source_zone_row,
-        blit->transparent_color,
-        blit->uses_f0791_blit,
-        -1,
-        255);
+    /* F0115:5704-5721. A spell shrinks with its kinetic energy, down to
+     * 96/256 of the size its distance gives (BASE.C F0025 is a maximum). */
+    scale = dm1_v1_projectile_scale_units_for_energy(
+        blit->forward, blit->relative_cell, blit->aspect_index,
+        blit->kinetic_energy);
+    scale_index = 2 * blit->forward - (blit->relative_cell >> 1);
+    return m11_csb_draw_projectile_native(
+        ctx->state, screen_pixels, screen_stride, ctx->framebuffer_height,
+        blit->graphic_index, blit->source_zone_row, blit->relative_cell,
+        scale, blit->flip_flags,
+        (scale_index >> 1) == 2 ? DM1_FloorOrnPalette_D2 : NULL);
 }
 
 static int m11_csb_viewport_projectile_object_sprite_drawer(
@@ -5934,29 +5920,33 @@ static int m11_csb_viewport_projectile_object_sprite_drawer(
 {
     const M11_CSB_RuntimeSpriteContext *ctx =
         (const M11_CSB_RuntimeSpriteContext *)user;
+    int depth, index, palette, flip;
 
     if (!ctx || !ctx->state || !blit || !screen_pixels ||
         screen_stride <= 0 || !ctx->state->assetsAvailable) {
         return 0;
     }
-    if (blit->source_zone_row == 11) {
-        int flip = (dm1_object_aspect_graphic_info(blit->object_aspect_index) & 1u)
-            && blit->relative_cell == 1;
-        return m11_csb_draw_party_projectile_native(
-            ctx->state, screen_pixels, screen_stride, ctx->framebuffer_height,
-            blit->graphic_index, blit->relative_cell, 32, flip);
-    }
-    if (!m11_csb_install_runtime_source_graphic(ctx->state,
-                                                (unsigned int)blit->graphic_index)) {
-        return 0;
-    }
-    /* ReDMCSB DUNVIEW.C F0115:5896-5900: F0142's positive G0209 result
-     * re-enters the object code only to consume C2900's projectile lane. */
-    return m11_draw_thrown_object_projectile_sprite(
+    /* F0142's positive result re-enters the object code (T0115015) with the
+     * C2900 position: G2030 scale and G2031 palette, mirrored in the right
+     * lane and in the right cells of the centre lane (:4940). */
+    depth = blit->source_zone_row == 11 ? 0 : blit->depth_index + 1;
+    index = depth ? 2 * depth - 1 - (blit->relative_cell >> 1) : -1;
+    palette = (index + 1) >> 1;
+    flip = (dm1_object_aspect_graphic_info(blit->object_aspect_index) & 1u) &&
+        (blit->view_lane > 0 || (blit->view_lane == 0 &&
+            (blit->relative_cell == 1 || blit->relative_cell == 2)));
+    return m11_csb_draw_projectile_native(
         ctx->state, screen_pixels, screen_stride, ctx->framebuffer_height,
-        blit->graphic_index, blit->object_aspect_index, blit->depth_index,
-        blit->relative_cell, blit->view_lane, blit->source_zone_row);
+        blit->graphic_index, blit->source_zone_row, blit->relative_cell,
+        depth ? dm1_viewport_3d_object_source_scale_units(index) : 32, flip,
+        palette == 1 ? DM1_FloorOrnPalette_D2
+                     : palette == 2 ? DM1_FloorOrnPalette_D3 : NULL);
 }
+
+static int m11_csb_amiga_object_geometry(
+    const M11_GameViewState *state, int zone_index,
+    int bitmap_width, int bitmap_height, int shift_x, int shift_y,
+    int *out_x, int *out_y);
 
 static int m11_csb_viewport_explosion_sprite_drawer(
     void *user,
@@ -5993,8 +5983,9 @@ static int m11_csb_viewport_explosion_sprite_drawer(
             (const CSB_V1_BootProfile *)ctx->state->csbBootProfile;
         const M11_AssetSlot *slot;
         int left, top, width, height;
-        if (!profile || !m11_csb_is_fmtowns_profile(profile) ||
-            !profile->fmtowns_layout696_bytes ||
+        const int amiga = profile && m11_csb_is_amiga_profile(profile);
+        if (!profile || (!amiga && (!m11_csb_is_fmtowns_profile(profile) ||
+                                    !profile->fmtowns_layout696_bytes)) ||
             !m11_csb_install_runtime_source_graphic(ctx->state, (unsigned int)blit->graphic_index))
             return 0;
         slot = M11_AssetLoader_Load((M11_AssetLoader *)&ctx->state->assetLoader,
@@ -6014,9 +6005,12 @@ static int m11_csb_viewport_explosion_sprite_drawer(
             width = plan.draw_w;
             height = plan.draw_h;
         }
-        if (!csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,
-                profile->fmtowns_layout696_size, blit->source_zone,
-                width, height, 0, 0, &left, &top)) return 0;
+        if (amiga ? !m11_csb_amiga_object_geometry(ctx->state, blit->source_zone,
+                        width, height, 0, 0, &left, &top)
+                  : !csb_v1_media720_f0635_object_origin(
+                        profile->fmtowns_layout696_bytes,
+                        profile->fmtowns_layout696_size, blit->source_zone,
+                        width, height, 0, 0, &left, &top)) return 0;
         /* F0635 resolves the C696 zone against the scaled bitmap. */
         return m11_draw_explosion_sprite_bound_ex(ctx->state, screen_pixels,
             screen_stride, 136, left, top, width, height,
@@ -6028,30 +6022,14 @@ static int m11_csb_viewport_explosion_sprite_drawer(
         static const uint8_t smoke_palette[16] = {
             0,1,2,3,4,5,12,1,8,9,10,11,12,13,14,15
         };
-        static const uint8_t native_black_key[16] = {
-            10,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
-        };
-        static const uint8_t native_smoke_black_key[16] = {
-            10,1,2,3,4,5,12,1,8,9,10,11,12,13,14,15
-        };
         const uint8_t *palette;
         unsigned int graphic = (unsigned int)blit->graphic_index;
         const M11_AssetSlot *asset;
         M11_GameViewState *state = (M11_GameViewState *)ctx->state;
-        /* MEDIA720 M636 starts at 351; PC34 M636 starts at 489.
-         * F0133 fills the local 224x136 viewport with native pattern units. */
-        const int native_black_keyed = ctx->state->assetLoader.csbAmiga ||
-            ctx->state->assetLoader.csbFmtowns;
-        /* MEDIA746/713 uses C00 for the final F0132; PC34's
-         * MEDIA525 uses the supplied C10. Map C00 to the skipped key
-         * only for the native black-keyed paths. */
-        palette = native_black_keyed
-            ? (blit->is_smoke ? native_smoke_black_key : native_black_key)
-            : (blit->is_smoke ? smoke_palette : NULL);
-        if (native_black_keyed) {
-            if (graphic < 489u || graphic > 497u) return 0;
-            graphic -= 138u;
-        }
+        /* F0115:6051-6070. MEDIA720 M636 starts at 489 on every edition
+         * (DEFS.H:2390). Its patterns are the ST ones, keyed on C10. */
+        palette = blit->is_smoke ? smoke_palette : NULL;
+        if (graphic < 489u || graphic > 497u) return 0;
         if (!m11_csb_install_runtime_source_graphic(ctx->state, graphic))
             return 0;
         asset = M11_AssetLoader_Load(&state->assetLoader, graphic);
@@ -7969,6 +7947,76 @@ static int m11_csb_atari_st_action_charge_f0382(
     return 1;
 }
 
+/* ACTIDRAW.C F0385. F0390 decides when: see the runtime's action_area.
+ * Returns 0 when no result is on show or a source graphic is missing. */
+static int m11_csb_draw_action_damage(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *pixels, int width, int height)
+{
+    static const uint8_t cant_reach_ja[] = /* CHTWJ.EXP */
+        {0x93, 0xcd, 0x82, 0xa9, 0x82, 0xc8, 0x82, 0xa2, 0};
+    static const uint8_t no_ammunition_ja[] =
+        {0x92, 0x65, 0x90, 0xd8, 0x82, 0xea, 0};
+    CSB_V1_F0385Edition edition;
+    CSB_V1_F0385Plan plan;
+    const M11_FontState *font = NULL;
+    const uint8_t *source = NULL;
+    const char *text = "";
+    int source_width = 0, source_height = 0, damage, multi, st, length;
+    if (!state || !profile || !pixels || state->actingChampionOrdinal ||
+        profile->runtime.acting_champion_ordinal ||
+        profile->runtime.action_area != CSB_V1_ACTION_AREA_DAMAGE) return 0;
+    damage = profile->runtime.action_area_damage;
+    st = profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         profile->variant_id == CSB_V1_VARIANT_ST21_EN;
+    multi = profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI;
+    edition = st ? CSB_V1_F0385_ATARI_ST :
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? CSB_V1_F0385_F31J :
+        CSB_V1_F0385_MEDIA720;
+    if (edition != CSB_V1_F0385_F31J) {
+        font = &state->originalFont;
+        if (!state->originalFontAvailable || !M11_Font_IsLoaded(font)) return 0;
+    }
+    if (damage < 0) {
+        const int reach = damage == CSB_V1_ACTION_DAMAGE_CANT_REACH;
+        text = edition == CSB_V1_F0385_F31J
+            ? (const char *)(reach ? cant_reach_ja : no_ammunition_ja)
+            : multi ? csb_v1_runtime_language_text_c700(
+                          &profile->runtime, reach ? 71u : 72u)
+                    : reach ? "CAN'T REACH" : "NEED AMMO";
+        if (!text || !text[0]) return 0;
+    } else if (st) {
+        if (!m11_csb_csbwin_hud_source_resolver((void *)state, 14u, &source,
+                &source_width, &source_height)) return 0;
+    } else {
+        const M11_AssetSlot *slot;
+        if (m11_csb_is_fmtowns_profile(profile) &&
+            !m11_csb_install_runtime_source_graphic(state, 14u)) return 0;
+        slot = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 14u);
+        if (!slot || !slot->loaded || !slot->pixels || slot->graphicIndex != 14u)
+            return 0;
+        source = slot->pixels;
+        source_width = slot->width;
+        source_height = slot->height;
+    }
+    if (!csb_v1_f0385_action_damage_plan(edition, damage, source_width,
+            source_height, (int)strlen(text), &plan) ||
+        !csb_v1_f0385_action_damage_paint(edition, &plan, source, source_width,
+            source_height, pixels, width, height)) return 0;
+    if (damage > 0) text = plan.text;
+    if (edition == CSB_V1_F0385_F31J) {
+        (void)m11_draw_csb_fmtowns_japanese_label(state, pixels, width, height,
+            plan.text_x, plan.text_y, (const unsigned char *)text, 1, 4u, 0u);
+        return 1;
+    }
+    length = (int)strlen(text);
+    for (int i = 0; i < length; ++i)
+        (void)M11_Font_DrawChar(font, pixels, width, height, plan.text_x + 6 * i,
+                               plan.text_y, (unsigned char)text[i], 4u, 0, 1);
+    return 1;
+}
+
 /* F0389/F0383: read the selected Atari C560, then compact the two
  * optional rows using F0382 and the native champion's F0303 levels.
  * The same source snapshot drives both F0387 and the click handlers. */
@@ -8085,7 +8133,9 @@ static int m11_csb_atari_st_draw_active_action_menu(
     if (actor < 0 || actor >= profile->runtime.party_state.ChampionCount ||
         actor >= 4) return 0;
     champion = &profile->runtime.party_state.Champions[actor];
-    if (!champion->CurrentHealth || (champion->Attributes & 0x0008u)) return 0;
+    /* F0387 and F0391 do not test MASK0x0008: an open menu stays usable
+     * after the same champion has cast a spell. */
+    if (!champion->CurrentHealth) return 0;
     if (!M11_GameView_GetActingActionIndices(state, actions)) return 0;
     rows = m11_count_source_action_menu_rows(actions);
     if (rows < 1 || rows > 3) return 0;
@@ -8307,7 +8357,8 @@ static int m11_csb_present_atari_st_runtime_hud(
     }
     /* C232's static magic material is completed by the live F0394 pass. */
     (void)m11_csb_atari_st_draw_spell_area(state, profile, candidate);
-    (void)m11_csb_atari_st_draw_idle_action_area(state, profile, candidate);
+    if (!m11_csb_draw_action_damage(state, profile, candidate, 320, 200))
+        (void)m11_csb_atari_st_draw_idle_action_area(state, profile, candidate);
     if (profile->runtime.acting_champion_ordinal)
         (void)m11_csb_atari_st_draw_active_action_menu(state, profile, candidate);
     if (state->inventoryPanelActive) {
@@ -9011,7 +9062,9 @@ static int m11_csb_atari_st_draw_creature_groups(
                                        map_x, map_y) < 0) return 0;
     thing = csb_v1_dungeon_get_first_thing(dungeon, runtime->current_level,
                                            map_x, map_y);
-    if (thing < 0) return 0;
+    /* An unlinked square can keep its list flag with an empty list. */
+    if (thing < 0 || thing == CSB_THING_ENDOFLIST ||
+        thing == CSB_THING_PARTY) return 0;
     for (safety = 0; safety < 16384; ++safety) {
         const uint16_t group_thing = (uint16_t)thing;
         const uint8_t *record;
@@ -9431,9 +9484,6 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
         const struct ProjectileInstance_Compat *projectile =
             &runtime->projectiles.entries[projectile_index];
         uint16_t projectile_thing;
-        const uint8_t *record;
-        int thing_type = -1;
-        int record_size = 0;
         int source_slot;
         int selector = 0;
         int selector_resolved = 0;
@@ -9446,10 +9496,6 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
         int left;
         int top;
         int drawn = 0;
-        int source_chain_contains = 0;
-        int live_creature_projectile;
-        int thing;
-        int guard;
 
         if (projectile->reserved3 == 0 || projectile->slotIndex < 0 ||
             projectile->slotIndex > 0x03ff ||
@@ -9459,54 +9505,15 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
             continue;
         }
 
-        /* ReDMCSB F0115 admits only a live C14 thing in this square/cell.
-         * The C14 Thing index is the runtime slot; validate that exact source
-         * record and the source Slot/energy/attack before asking F0142. */
-        live_creature_projectile =
-            projectile->ownerKind == PROJECTILE_OWNER_CREATURE &&
-            (uint16_t)projectile->reserved1 == THING_NONE;
+        /* F0115 reads the C14 record. Its owner here is the runtime list, and
+         * most projectiles have no C14 in the dungeon, so build the record's
+         * Slot from the list entry (F0212/F0142). */
         projectile_thing = (uint16_t)((absolute_cell << 14) |
             (14u << 10) | (unsigned)projectile->slotIndex);
-        record = csb_v1_dungeon_get_thing_record(
-            dungeon, projectile_thing, &thing_type, NULL, &record_size);
-        if (!record || thing_type != 14 || record_size < 8 ||
-            ((record[4] != (uint8_t)projectile->kineticEnergy ||
-              record[5] != (uint8_t)projectile->attack) &&
-             !live_creature_projectile)) {
-            if (state->debugMovementTraceEnabled) {
-                fprintf(stderr,
-                    "firestaff: viewport game=csb platform=atari "
-                    "pass=f0115-projectile status=source-c14-mismatch "
-                    "slot=%d map=%d x=%d y=%d cell=%u\n",
-                    projectile->slotIndex, runtime->current_level,
-                    map_x, map_y, absolute_cell);
-            }
-            continue;
-        }
-        thing = csb_v1_dungeon_get_first_thing(
-            dungeon, runtime->current_level, map_x, map_y);
-        for (guard = 0; thing >= 0 && guard < 1024 &&
-             thing != CSB_THING_ENDOFLIST && thing != CSB_THING_PARTY;
-             ++guard) {
-            const uint16_t current = (uint16_t)thing;
-            int current_type = -1;
-            int current_size = 0;
-            const uint8_t *current_record = csb_v1_dungeon_get_thing_record(
-                dungeon, current, &current_type, NULL, &current_size);
-            if (!current_record) break;
-            if (current == projectile_thing && current_type == 14 &&
-                current_size >= 8) {
-                source_chain_contains = 1;
-                break;
-            }
-            thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
-                dungeon, current);
-            if (thing == 0xfffe || thing == 0xffff) break;
-        }
-        if (!source_chain_contains && !live_creature_projectile) continue;
-
-        source_slot = (int)((uint16_t)record[2] |
-                            ((uint16_t)record[3] << 8));
+        source_slot = projectile->projectileCategory ==
+                PROJECTILE_CATEGORY_MAGICAL
+            ? 0xff00 | (projectile->projectileSubtype & 0xff)
+            : (int)(uint16_t)projectile->reserved1;
         if ((((unsigned)source_slot >> 10) & 0x0fu) == 15u) {
             /* C15 selectors come from the authenticated C14 Slot itself.
              * For item-backed C14s, Atari's G0237/G0238 source table is not
@@ -9560,7 +9567,7 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
              * that source effect as its subtype while its imported C14 mirror
              * can still contain the original free-slot value. */
             if (!selector_resolved &&
-                live_creature_projectile) {
+                (uint16_t)projectile->reserved1 == THING_NONE) {
                 selector_resolved =
                     csb_v1_atari_f0115_resolve_creature_projectile_selector(
                         projectile->projectileSubtype, &selector);
@@ -9588,9 +9595,7 @@ static int m11_csb_atari_st_draw_projectiles_for_cell(
         input.party_direction = runtime->party_dir & 3;
         input.map_x = map_x;
         input.map_y = map_y;
-        input.kinetic_energy =
-            live_creature_projectile
-                ? projectile->kineticEnergy : record[4];
+        input.kinetic_energy = projectile->kineticEnergy;
         plan_result = csb_v1_atari_f0115_plan_projectile(&input, &plan);
         if (plan_result == CSB_V1_ATARI_F0115_PROJECTILE_NOT_VISIBLE) {
             continue;
@@ -9720,6 +9725,9 @@ static int m11_csb_atari_st_draw_explosions_for_square(
     int links;
     int drawn = 0;
     int last_view_cell = -1;
+    int order[EXPLOSION_LIST_CAPACITY];
+    int order_count = 0;
+    uint8_t listed[EXPLOSION_LIST_CAPACITY] = {0};
     CSB_V1_AtariF0115CellOrder decoded_order;
 
     /* ReDMCSB F0115 draws ordinary explosions during the selected door
@@ -9744,206 +9752,187 @@ static int m11_csb_atari_st_draw_explosions_for_square(
         (int[]){-1,0,1,0}[runtime->party_dir & 3] * forward +
         (int[]){0,1,0,-1}[runtime->party_dir & 3] * side;
 
-    /* ReDMCSB F0115 restarts the exact map SFT after all per-cell content and
-     * consumes C15 Things in source chain order. Do not use host list order as
-     * a substitute for that order. */
-    thing = csb_v1_dungeon_get_first_thing(
-        dungeon, runtime->current_level, map_x, map_y);
-    if (thing < 0) return 0;
     boot = (CSB_V1_BootProfile *)state->csbBootProfile;
     mutable_runtime = boot ? &boot->runtime : NULL;
     if (!mutable_runtime || mutable_runtime != runtime) return -1;
-    for (links = 0; links < 4096 && thing != CSB_THING_ENDOFLIST &&
-         thing != CSB_THING_PARTY; ++links) {
-        const uint16_t source_thing = (uint16_t)thing;
-        const uint16_t source_slot = source_thing & 0x03ffu;
-        const uint8_t *record;
-        int type = -1;
-        int record_size = 0;
-        int next;
 
-        record = csb_v1_dungeon_get_thing_record(
-            dungeon, source_thing, &type, NULL, &record_size);
-        if (!record) return -1;
-        if (type == 15 && record_size >= 4) {
-            const struct ExplosionInstance_Compat *explosion = NULL;
-            CSB_V1_AtariF0115ExplosionInput input;
-            CSB_V1_AtariF0115ExplosionPlan plan;
-            const M11_AssetSlot *asset;
-            int list_index;
-            int plan_result;
+    /* F0115 draws the C15 Things of the square in chain order. The runtime
+     * list owns every explosion; the ones without a C15 in the dungeon follow
+     * in list order. A stale C15 without a list entry draws nothing. */
+    thing = csb_v1_dungeon_get_first_thing(
+        dungeon, runtime->current_level, map_x, map_y);
+    for (links = 0; links < 4096 && thing >= 0 &&
+         thing != CSB_THING_ENDOFLIST && thing != CSB_THING_PARTY; ++links) {
+        const int slot = thing & 0x03ff;
+        if (((thing >> 10) & 15) == 15 && slot < EXPLOSION_LIST_CAPACITY &&
+            !listed[slot]) {
+            listed[slot] = 1;
+            order[order_count++] = slot;
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
+            dungeon, (uint16_t)thing);
+    }
+    for (links = 0; links < EXPLOSION_LIST_CAPACITY; ++links)
+        if (!listed[links]) order[order_count++] = links;
 
-            for (list_index = 0u;
-                 list_index < runtime->explosions.count &&
-                 list_index < EXPLOSION_LIST_CAPACITY; ++list_index) {
-                const struct ExplosionInstance_Compat *candidate =
-                    &runtime->explosions.entries[list_index];
-                if (candidate->slotIndex == (int)source_slot &&
-                    candidate->mapIndex == runtime->current_level &&
-                    candidate->mapX == map_x && candidate->mapY == map_y) {
-                    explosion = candidate;
-                    break;
+    for (links = 0; links < order_count; ++links) {
+        const struct ExplosionInstance_Compat *explosion =
+            &runtime->explosions.entries[order[links]];
+        CSB_V1_AtariF0115ExplosionInput input;
+        CSB_V1_AtariF0115ExplosionPlan plan;
+        const M11_AssetSlot *asset;
+        int plan_result;
+
+        if (!explosion->reserved0 || explosion->slotIndex != order[links] ||
+            explosion->mapIndex != runtime->current_level ||
+            explosion->mapX != map_x || explosion->mapY != map_y) continue;
+        memset(&input, 0, sizeof(input));
+        input.c558 = state->csbAtariStCreatureC558;
+        input.c558_size = sizeof(state->csbAtariStCreatureC558);
+        input.explosion_type = explosion->explosionType;
+        input.attack = explosion->attack;
+        input.centered = explosion->centered;
+        input.cell = explosion->cell & 3;
+        input.last_view_cell = last_view_cell;
+        input.party_direction = runtime->party_dir & 3;
+        input.view_square = view_square;
+        plan_result = csb_v1_atari_f0115_plan_explosion(
+            &input, &plan);
+        if (plan_result < 0) return -1;
+        /* ReDMCSB rejects invisible rebirth records before consuming
+         * the ordinary sprite flip bits. Plan once before RNG, then
+         * attach the source flips only to a visible bitmap route. */
+        if (plan_result ==
+            CSB_V1_ATARI_F0115_EXPLOSION_D0C_PATTERN) {
+            input.d0c_last_unit = 87 +
+                csb_v1_runtime_main_random_mod(mutable_runtime, 4);
+            input.d0c_first_unit =
+                csb_v1_runtime_main_random_mask(mutable_runtime, 63);
+            if (input.d0c_last_unit < 87 ||
+                input.d0c_first_unit < 0) return -1;
+            plan_result = csb_v1_atari_f0115_plan_explosion(
+                &input, &plan);
+            if (plan_result < 0) return -1;
+        } else if (plan_result !=
+                   CSB_V1_ATARI_F0115_EXPLOSION_NOT_DRAWN) {
+            if (explosion->explosionType != 50 && view_square != 9) {
+                input.flip_vertical =
+                    csb_v1_runtime_main_random_bit(mutable_runtime);
+                input.flip_horizontal =
+                    csb_v1_runtime_main_random_bit(mutable_runtime);
+                if (input.flip_vertical < 0 || input.flip_horizontal < 0)
+                    return -1;
+            }
+            plan_result = csb_v1_atari_f0115_plan_explosion(
+                &input, &plan);
+            if (plan_result < 0) return -1;
+        }
+        if (plan_result == CSB_V1_ATARI_F0115_EXPLOSION_SPRITE) {
+            const int source_width = plan.source_byte_width * 2;
+            const int draw_width = plan.draw_byte_width * 2;
+            const int left = 48 + plan.center_x -
+                plan.draw_byte_width + 1;
+            const int top = 33 + plan.center_y -
+                (plan.draw_height >> 1) +
+                ((plan.draw_height & 1) == 0);
+            unsigned int pixels = 0u;
+            int y;
+
+            if (draw_width <= 0 || plan.draw_height <= 0 ||
+                !m11_csb_install_runtime_source_graphic(
+                    state, (unsigned int)plan.graphic_index)) {
+                return -1;
+            }
+            asset = M11_AssetLoader_Load(
+                &state->assetLoader, (unsigned int)plan.graphic_index);
+            if (!asset || !asset->loaded || !asset->pixels ||
+                asset->width != (unsigned int)source_width ||
+                asset->height != (unsigned int)plan.source_height) {
+                return -1;
+            }
+            for (y = 0; y < plan.draw_height; ++y) {
+                const int dy = top + y;
+                const int sample_y = plan.flip_vertical
+                    ? plan.draw_height - 1 - y : y;
+                const int sy = csb_v1_atari_f0115_scaled_pixel(
+                    asset->height, (unsigned)plan.draw_height, (unsigned)sample_y);
+                int x;
+                if (dy < 33 || dy >= 169 || dy >= framebuffer_height ||
+                    sy < 0) continue;
+                for (x = 0; x < draw_width; ++x) {
+                    const int dx = left + x;
+                    const int sample_x = plan.flip_horizontal
+                        ? draw_width - 1 - x : x;
+                    const int sx = csb_v1_atari_f0115_scaled_pixel(
+                        asset->width, (unsigned)draw_width, (unsigned)sample_x);
+                    unsigned char color;
+                    if (dx < 48 || dx >= 272 ||
+                        dx >= framebuffer_width || sx < 0)
+                        continue;
+                    color = asset->pixels[(size_t)sy * asset->width + sx];
+                    if (plan.smoke_palette) color = smoke_palette[color & 15u];
+                    if (color == plan.transparent_color) continue;
+                    framebuffer[(size_t)dy * framebuffer_width + dx] =
+                        color & 15u;
+                    ++pixels;
                 }
             }
-            /* A stale decoded C15 mirror cannot authorize an effect draw. */
-            if (explosion &&
-                (record[2] & 0x7fu) == (uint8_t)explosion->explosionType &&
-                ((record[2] >> 7) & 1u) == (explosion->centered != 0) &&
-                record[3] == (uint8_t)explosion->attack) {
-                memset(&input, 0, sizeof(input));
-                input.c558 = state->csbAtariStCreatureC558;
-                input.c558_size = sizeof(state->csbAtariStCreatureC558);
-                input.explosion_type = explosion->explosionType;
-                input.attack = explosion->attack;
-                input.centered = explosion->centered;
-                input.cell = (source_thing >> 14) & 3u;
-                input.last_view_cell = last_view_cell;
-                input.party_direction = runtime->party_dir & 3;
-                input.view_square = view_square;
-                plan_result = csb_v1_atari_f0115_plan_explosion(
-                    &input, &plan);
-                if (plan_result < 0) return -1;
-                /* ReDMCSB rejects invisible rebirth records before consuming
-                 * the ordinary sprite flip bits. Plan once before RNG, then
-                 * attach the source flips only to a visible bitmap route. */
-                if (plan_result ==
-                    CSB_V1_ATARI_F0115_EXPLOSION_D0C_PATTERN) {
-                    input.d0c_last_unit = 87 +
-                        csb_v1_runtime_main_random_mod(mutable_runtime, 4);
-                    input.d0c_first_unit =
-                        csb_v1_runtime_main_random_mask(mutable_runtime, 63);
-                    if (input.d0c_last_unit < 87 ||
-                        input.d0c_first_unit < 0) return -1;
-                    plan_result = csb_v1_atari_f0115_plan_explosion(
-                        &input, &plan);
-                    if (plan_result < 0) return -1;
-                } else if (plan_result !=
-                           CSB_V1_ATARI_F0115_EXPLOSION_NOT_DRAWN) {
-                    if (explosion->explosionType != 50 && view_square != 9) {
-                        input.flip_vertical =
-                            csb_v1_runtime_main_random_bit(mutable_runtime);
-                        input.flip_horizontal =
-                            csb_v1_runtime_main_random_bit(mutable_runtime);
-                        if (input.flip_vertical < 0 || input.flip_horizontal < 0)
-                            return -1;
-                    }
-                    plan_result = csb_v1_atari_f0115_plan_explosion(
-                        &input, &plan);
-                    if (plan_result < 0) return -1;
-                }
-                if (plan_result == CSB_V1_ATARI_F0115_EXPLOSION_SPRITE) {
-                    const int source_width = plan.source_byte_width * 2;
-                    const int draw_width = plan.draw_byte_width * 2;
-                    const int left = 48 + plan.center_x -
-                        plan.draw_byte_width + 1;
-                    const int top = 33 + plan.center_y -
-                        (plan.draw_height >> 1) +
-                        ((plan.draw_height & 1) == 0);
-                    unsigned int pixels = 0u;
-                    int y;
-
-                    if (draw_width <= 0 || plan.draw_height <= 0 ||
-                        !m11_csb_install_runtime_source_graphic(
-                            state, (unsigned int)plan.graphic_index)) {
-                        return -1;
-                    }
-                    asset = M11_AssetLoader_Load(
-                        &state->assetLoader, (unsigned int)plan.graphic_index);
-                    if (!asset || !asset->loaded || !asset->pixels ||
-                        asset->width != (unsigned int)source_width ||
-                        asset->height != (unsigned int)plan.source_height) {
-                        return -1;
-                    }
-                    for (y = 0; y < plan.draw_height; ++y) {
-                        const int dy = top + y;
-                        const int sample_y = plan.flip_vertical
-                            ? plan.draw_height - 1 - y : y;
-                        const int sy = csb_v1_atari_f0115_scaled_pixel(
-                            asset->height, (unsigned)plan.draw_height, (unsigned)sample_y);
-                        int x;
-                        if (dy < 33 || dy >= 169 || dy >= framebuffer_height ||
-                            sy < 0) continue;
-                        for (x = 0; x < draw_width; ++x) {
-                            const int dx = left + x;
-                            const int sample_x = plan.flip_horizontal
-                                ? draw_width - 1 - x : x;
-                            const int sx = csb_v1_atari_f0115_scaled_pixel(
-                                asset->width, (unsigned)draw_width, (unsigned)sample_x);
-                            unsigned char color;
-                            if (dx < 48 || dx >= 272 ||
-                                dx >= framebuffer_width || sx < 0)
-                                continue;
-                            color = asset->pixels[(size_t)sy * asset->width + sx];
-                            if (plan.smoke_palette) color = smoke_palette[color & 15u];
-                            if (color == plan.transparent_color) continue;
-                            framebuffer[(size_t)dy * framebuffer_width + dx] =
-                                color & 15u;
-                            ++pixels;
-                        }
-                    }
-                    drawn += pixels != 0u;
-                    if (state->debugMovementTraceEnabled) {
-                        fprintf(stderr,
-                            "firestaff: viewport game=csb platform=atari "
-                            "pass=f0115-explosion status=%s slot=%d type=%d "
-                            "map=%d:%d,%d square=%d graphic=%d scale=%d "
-                            "center=%d,%d rect=%d,%d,%d,%d flip=%d%d pixels=%u\n",
-                            pixels ? "drawn" : "clipped-or-transparent",
-                            explosion->slotIndex, explosion->explosionType,
-                            runtime->current_level, map_x, map_y, view_square,
-                            plan.graphic_index, plan.scale_32, plan.center_x,
-                            plan.center_y, left, top, draw_width,
-                            plan.draw_height, plan.flip_horizontal,
-                            plan.flip_vertical, pixels);
-                    }
-                } else if (plan_result ==
-                           CSB_V1_ATARI_F0115_EXPLOSION_D0C_PATTERN) {
-                    unsigned int pixels = 0u;
-                    if (!m11_csb_install_runtime_source_graphic(
-                            state, (unsigned int)plan.graphic_index))
-                        return -1;
-                    asset = M11_AssetLoader_Load(
-                        &state->assetLoader, (unsigned int)plan.graphic_index);
-                    if (!asset || !asset->loaded || !asset->pixels ||
-                        asset->width == 0u || asset->height == 0u ||
-                        asset->width % 16u != 0u ||
-                        plan.d0c_last_unit < plan.d0c_first_unit + 1 ||
-                        (unsigned int)plan.d0c_last_unit >
-                            asset->width / 16u * asset->height)
-                        return -1;
-                    {
-                        const int result = csb_v1_atari_f0133_fill_indexed_box(
-                            asset->pixels, (int)asset->width,
-                            (int)asset->height, plan.d0c_last_unit,
-                            plan.d0c_first_unit, framebuffer,
-                            framebuffer_width, 48, 33, 224, 136,
-                            plan.transparent_color,
-                            plan.smoke_palette ? smoke_palette : NULL);
-                        if (result < 0) return -1;
-                        pixels = (unsigned int)result;
-                    }
-                    drawn += pixels != 0u;
-                    if (state->debugMovementTraceEnabled) {
-                        fprintf(stderr,
-                            "firestaff: viewport game=csb platform=atari "
-                            "pass=f0115-explosion status=%s slot=%d type=%d "
-                            "square=%d graphic=%d pattern=%d first=%d last=%d "
-                            "size=%ux%u pixels=%u\n",
-                            pixels ? "drawn" : "transparent",
-                            explosion->slotIndex, explosion->explosionType,
-                            view_square, plan.graphic_index,
-                            plan.d0c_pattern_size, plan.d0c_first_unit,
-                            plan.d0c_last_unit, asset->width, asset->height,
-                            pixels);
-                    }
-                }
+            drawn += pixels != 0u;
+            if (state->debugMovementTraceEnabled) {
+                fprintf(stderr,
+                    "firestaff: viewport game=csb platform=atari "
+                    "pass=f0115-explosion status=%s slot=%d type=%d "
+                    "map=%d:%d,%d square=%d graphic=%d scale=%d "
+                    "center=%d,%d rect=%d,%d,%d,%d flip=%d%d pixels=%u\n",
+                    pixels ? "drawn" : "clipped-or-transparent",
+                    explosion->slotIndex, explosion->explosionType,
+                    runtime->current_level, map_x, map_y, view_square,
+                    plan.graphic_index, plan.scale_32, plan.center_x,
+                    plan.center_y, left, top, draw_width,
+                    plan.draw_height, plan.flip_horizontal,
+                    plan.flip_vertical, pixels);
+            }
+        } else if (plan_result ==
+                   CSB_V1_ATARI_F0115_EXPLOSION_D0C_PATTERN) {
+            unsigned int pixels = 0u;
+            if (!m11_csb_install_runtime_source_graphic(
+                    state, (unsigned int)plan.graphic_index))
+                return -1;
+            asset = M11_AssetLoader_Load(
+                &state->assetLoader, (unsigned int)plan.graphic_index);
+            if (!asset || !asset->loaded || !asset->pixels ||
+                asset->width == 0u || asset->height == 0u ||
+                asset->width % 16u != 0u ||
+                plan.d0c_last_unit < plan.d0c_first_unit + 1 ||
+                (unsigned int)plan.d0c_last_unit >
+                    asset->width / 16u * asset->height)
+                return -1;
+            {
+                const int result = csb_v1_atari_f0133_fill_indexed_box(
+                    asset->pixels, (int)asset->width,
+                    (int)asset->height, plan.d0c_last_unit,
+                    plan.d0c_first_unit, framebuffer,
+                    framebuffer_width, 48, 33, 224, 136,
+                    plan.transparent_color,
+                    plan.smoke_palette ? smoke_palette : NULL);
+                if (result < 0) return -1;
+                pixels = (unsigned int)result;
+            }
+            drawn += pixels != 0u;
+            if (state->debugMovementTraceEnabled) {
+                fprintf(stderr,
+                    "firestaff: viewport game=csb platform=atari "
+                    "pass=f0115-explosion status=%s slot=%d type=%d "
+                    "square=%d graphic=%d pattern=%d first=%d last=%d "
+                    "size=%ux%u pixels=%u\n",
+                    pixels ? "drawn" : "transparent",
+                    explosion->slotIndex, explosion->explosionType,
+                    view_square, plan.graphic_index,
+                    plan.d0c_pattern_size, plan.d0c_first_unit,
+                    plan.d0c_last_unit, asset->width, asset->height,
+                    pixels);
             }
         }
-        next = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon,
-                                                        source_thing);
-        if (next == CSB_THING_ENDOFLIST || next == CSB_THING_PARTY) break;
-        if (next < 0) return -1;
-        thing = next;
     }
     return drawn;
 }
@@ -9959,7 +9948,7 @@ static int m11_csb_atari_st_draw_fluxcage_for_square(
 {
     CSB_V1_BootProfile *boot;
     CSB_V1_RuntimeProfile *mutable_runtime;
-    const struct ExplosionInstance_Compat *fluxcage = NULL;
+    int fluxcage_slot = -1;
     CSB_V1_AtariF0113FluxcageInput input;
     CSB_V1_AtariF0113FluxcagePlan plan;
     const M11_AssetSlot *field;
@@ -10011,24 +10000,9 @@ static int m11_csb_atari_st_draw_fluxcage_for_square(
         if (!record) return -1;
         if (type == 15 && record_size >= 4 &&
             (record[2] & 0x7fu) == C050_EXPLOSION_FLUXCAGE) {
-            int list_index;
-            for (list_index = 0;
-                 list_index < runtime->explosions.count &&
-                 list_index < EXPLOSION_LIST_CAPACITY; ++list_index) {
-                const struct ExplosionInstance_Compat *candidate =
-                    &runtime->explosions.entries[list_index];
-                if (candidate->slotIndex == (int)source_slot &&
-                    candidate->mapIndex == runtime->current_level &&
-                    candidate->mapX == map_x && candidate->mapY == map_y &&
-                    candidate->explosionType == C050_EXPLOSION_FLUXCAGE &&
-                    (record[2] & 0x7fu) ==
-                        (uint8_t)candidate->explosionType &&
-                    ((record[2] >> 7) & 1u) == (candidate->centered != 0) &&
-                    record[3] == (uint8_t)candidate->attack) {
-                    fluxcage = candidate;
-                    break;
-                }
-            }
+            /* F0224 links the C15 and publishes C24; that record is the owner
+             * until the event unlinks it. */
+            fluxcage_slot = source_slot;
         }
         next = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon,
                                                         source_thing);
@@ -10036,10 +10010,10 @@ static int m11_csb_atari_st_draw_fluxcage_for_square(
         if (next < 0) return -1;
         thing = next;
     }
-    if (!fluxcage) return 0;
+    if (fluxcage_slot < 0) return 0;
 
     memset(&input, 0, sizeof(input));
-    input.explosion_type = fluxcage->explosionType;
+    input.explosion_type = C050_EXPLOSION_FLUXCAGE;
     input.view_square = view_square;
     input.door_front_view_pass = door_pass;
     input.suppress_during_endgame = state->endgameDoNotDrawFluxcages;
@@ -10098,7 +10072,7 @@ static int m11_csb_atari_st_draw_fluxcage_for_square(
             "square=%d graphic=%d mask=%d flip=%d last=%d first=%d "
             "mask-size=%ux%u frame=%u,%u,%u,%u pixels=%d\n",
             pixels ? "drawn" : "clipped-or-transparent",
-            fluxcage->slotIndex, runtime->current_level, map_x, map_y,
+            fluxcage_slot, runtime->current_level, map_x, map_y,
             view_square, plan.graphic_index, plan.mask_graphic_index,
             plan.mask_flip_horizontal, last_unit, first_unit,
             mask ? mask->width : 0u, mask ? mask->height : 0u,
@@ -11248,6 +11222,11 @@ static int m11_csb_present_atari_st_runtime_viewport(
             wall_locations[draw->wall].forward, wall_locations[draw->wall].right,
             profile->runtime.party_x, profile->runtime.party_y);
         square_type = raw_square < 0 ? -1 : (raw_square >> 5) & 0x07;
+        /* DUNVIEW.C F0128:8446-8456 draws these two outer walls only for the
+         * raw type C00. A closed fake wall (type 6) stays empty there. */
+        if (square_type == 6 &&
+            (draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F3L2 ||
+             draw->wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F3R2)) continue;
         /* Stair branches reach F0112 at different points below. Door-facing
          * and stone paths own different scripts. */
         if (square_type == 1 || square_type == 2 ||
@@ -17830,7 +17809,9 @@ static int m11_csb_present_amiga_runtime_surface(
         !m11_csb_blit_amiga_action_movement_arrows(
             M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 13u),
             framebuffer, framebuffer_width, framebuffer_height)) goto done;
-    if (!m11_csb_draw_amiga_action_icons(state, profile, framebuffer,
+    if (!m11_csb_draw_action_damage(state, profile, framebuffer,
+                                    framebuffer_width, framebuffer_height) &&
+        !m11_csb_draw_amiga_action_icons(state, profile, framebuffer,
                                           framebuffer_width, framebuffer_height)) goto done;
     if (state->actingChampionOrdinal)
         (void)m11_csb_draw_amiga_active_action_menu(
@@ -56920,6 +56901,11 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             m11_sync_csb_state_from_boot_profile(state,
                                                  state->csbBootProfile);
         }
+        /* PANEL.C F0355:2446 sets G0444 to NULL while an inventory is open:
+         * the arrow keys neither move nor turn the party. */
+        if ((state->inventoryPanelActive || state->candidateMirrorPanelActive) &&
+            m11_v1_movement_arrow_visual_mask_for_input(input))
+            return M11_GAME_INPUT_IGNORED;
         M11_GameInputResult csbResult = m11_csb_handle_source_keyboard(state, input);
         if (csbResult != M11_GAME_INPUT_IGNORED ||
             input == M12_MENU_INPUT_FREEZE_TOGGLE ||
@@ -66122,9 +66108,8 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
         DM1_V1_F0663SmokeSurfaceReceiptPc34 smokeMaterial;
         memset(&smokeMaterial, 0, sizeof(smokeMaterial));
         if (nativeScale > 0) {
-            /* F31 F0114 shares M614+2 for smoke and poison, using G0212.
-             * The PC34 F0663 receipt requires PC34 graphic 488. */
-            if (gfxIndex != 350) return 0;
+            /* F0114 shares M614+2 for smoke and poison, using G0212. */
+            if (gfxIndex != 488) return 0;
             return csb_v1_fmtowns_f0115_blit_scaled(
                 framebuffer, framebufferWidth, slot->pixels, slot->width, slot->height,
                 plan.draw_x, plan.draw_y, plan.draw_w, plan.draw_h,
@@ -78611,8 +78596,9 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
     if (csb_native_graphic >= 0 && state->csbBootProfile &&
         m11_csb_is_amiga_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile) &&
-        (sourceZone & ~0x8000) >= 2500 &&
-        (sourceZone & ~0x8000) < 2900) {
+        /* Most squares carry only the row, without a zone word (-1). */
+        (sourceZone < 0 || ((sourceZone & ~0x8000) >= 2500 &&
+                            (sourceZone & ~0x8000) < 2900))) {
         int zone_x = 0;
         int zone_y = 0;
         /* ReDMCSB DUNVIEW.C F0115 MEDIA721 draws Amiga objects through
@@ -83849,6 +83835,15 @@ static int m11_action_menu_resting_f0390(const M11_GameViewState *state)
            state->world.lifecycle.rest.isResting;
 }
 
+/* The Amiga and FM Towns programs share F0389 and the compiled G0489. */
+static int m11_csb_is_compiled_action_owner(const M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    return m11_csb_is_fmtowns_profile(profile) || m11_csb_is_amiga_profile(profile);
+}
+
 static int m11_csb_is_atari_st_action_owner(const M11_GameViewState *state)
 {
     const CSB_V1_BootProfile *profile;
@@ -83875,8 +83870,13 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
         M11_GameView_ClearActingChampion(state);
         return 0;
     }
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+    /* COMMAND.C reads the icon clicks only while G0509 is true. F0390 sets
+     * it again one tick after an action, or two when a result is shown. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile &&
+        !state->actingChampionOrdinal &&
+        ((const CSB_V1_BootProfile *)state->csbBootProfile)->runtime.action_area !=
+            CSB_V1_ACTION_AREA_ICONS) return 0;
+    if (m11_csb_is_compiled_action_owner(state)) {
         CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
         CSB_V1_Champion *champion;
         DM1_V1_ActionListPc34 list = state->dm1ActingActionList;
@@ -83973,8 +83973,7 @@ int M11_GameView_SetActingChampion(M11_GameViewState* state, int championIndex) 
 
 void M11_GameView_ClearActingChampion(M11_GameViewState* state) {
     if (!state) return;
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+    if (m11_csb_is_compiled_action_owner(state)) {
         CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
         int ordinal = profile->runtime.acting_champion_ordinal;
         /* F0390 can clear G0506 during the tick before the UI consumes
@@ -84013,8 +84012,7 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
          * the next refresh/trigger path clears Firestaff's mirror. */
         return 0;
     }
-    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+    if (m11_csb_is_compiled_action_owner(state)) {
         if (!state->actingChampionOrdinal ||
             state->dm1ActingActionListOwnerOrdinal != state->actingChampionOrdinal ||
             state->dm1ActingActionCount < 1 || state->dm1ActingActionCount > 3) return 0;
@@ -84027,7 +84025,6 @@ int M11_GameView_GetActingActionIndices(const M11_GameViewState* state,
         if (!csb_profile->runtime.party_state_valid || idx < 0 || idx >= 4 ||
             idx >= csb_profile->runtime.party_state.ChampionCount ||
             !csb_profile->runtime.party_state.Champions[idx].CurrentHealth ||
-            (csb_profile->runtime.party_state.Champions[idx].Attributes & 0x0008u) ||
             state->dm1ActingActionListOwnerOrdinal != (unsigned int)(idx + 1) ||
             state->dm1ActingActionCount < 1 || state->dm1ActingActionCount > 3) return 0;
         memcpy(outIndices, state->dm1ActingActionList.actionIndices, 3);
@@ -89863,6 +89860,9 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             return spawned;
 
         shoot_no_ammunition:
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT && state->csbBootProfile)
+                ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.action_damage =
+                    CSB_V1_ACTION_DAMAGE_NO_AMMUNITION; /* MENU.C F0407:1384 */
             state->pendingShootReadyHandRefill[championIndex] = 0u;
             m11_log_event(state, M11_COLOR_LIGHT_RED,
                           "T%u: %s HAS NO AMMUNITION",
@@ -90364,7 +90364,8 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
     if (!champ->present || champ->hp.current == 0) {
         return 0;
     }
-    if (state->actionDisabledTicks[championIndex] > 0) {
+    if (state->actionDisabledTicks[championIndex] > 0 &&
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
         M11_GameView_ClearActingChampion(state);
         return 0;
     }
@@ -93968,6 +93969,8 @@ static void m11_draw_csb_fmtowns_idle_icons(
         !m11_csb_startup_package_identity_current(state)) return;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (!m11_csb_is_fmtowns_profile(profile)) return;
+    if (m11_csb_draw_action_damage(state, profile, framebuffer,
+                                   framebufferWidth, framebufferHeight)) return;
     for (graphic = 42; graphic <= 48; ++graphic) {
         if (!m11_csb_install_runtime_source_graphic(state, graphic)) return;
     }

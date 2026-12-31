@@ -1,3 +1,4 @@
+#include "csb_v1_f0385_action_damage.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "font_m11.h"
@@ -1554,6 +1555,8 @@ static int verify_authentic_atari_hud_after_damage(CSB_V1_BootProfile *boot)
     view.world.gameTick = (uint32_t)boot->runtime.game_time;
     memset(frame, 0, sizeof(frame));
     M11_GameView_Draw(&view, frame, 320, 200);
+    /* The 33 rows above the raster split use the second palette bank. */
+    for (x = 0; x < 33 * 320; ++x) frame[x] &= 0x0fu;
     memcpy(expected, frame, sizeof(expected));
     memset(bars, 0, sizeof(bars));
     for (x = 0; x < mirror.party.party.championCount && x < 4; ++x) {
@@ -1654,7 +1657,7 @@ static int verify_authentic_atari_hud_after_damage(CSB_V1_BootProfile *boot)
         memset(frame, 0, sizeof(frame));
         M11_GameView_Draw(&view, frame, 320, 200);
         /* F0288 pads each number to three characters; F0289 prints the
-         * slash separately at x=73. Compare the actual native glyphs. */
+         * slash separately at viewport x=73. Compare the actual native glyphs. */
         memcpy(expected, frame, sizeof(expected));
         {
             const struct ChampionState_Compat *champ = &mirror.party.party.champions[0];
@@ -1666,12 +1669,12 @@ static int verify_authentic_atari_hud_after_damage(CSB_V1_BootProfile *boot)
                 if (!CSB_ChampionPanel_FormatIntegerF0288((int)current[field], 1, 3, cur, sizeof(cur)) ||
                     !CSB_ChampionPanel_FormatIntegerF0288((int)maximum[field], 1, 3, max, sizeof(max))) goto done;
                 for (int c = 0; c < 3; ++c) {
-                    M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 103 + 6*c, top, (unsigned char)cur[c], 13, 12, 1);
-                    M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 127 + 6*c, top, (unsigned char)max[c], 13, 12, 1);
+                    M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 55 + 6*c, top, (unsigned char)cur[c], 13, 12, 1);
+                    M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 79 + 6*c, top, (unsigned char)max[c], 13, 12, 1);
                 }
-                M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 121, top, '/', 13, 12, 1);
+                M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 73, top, '/', 13, 12, 1);
                 for (int py = top; py < top + 6; ++py)
-                    for (int px = 103; px < 145; ++px)
+                    for (int px = 55; px < 97; ++px)
                         if (frame[py * 320 + px] != expected[py * 320 + px]) {
                             fprintf(stderr, "FAIL: Atari F0290 native glyph differs at (%d,%d)\n", px, py);
                             goto done;
@@ -1685,7 +1688,7 @@ static int verify_authentic_atari_hud_after_damage(CSB_V1_BootProfile *boot)
         memset(expected, 0, sizeof(expected));
         M11_GameView_Draw(&view, expected, 320, 200);
         for (y = 145; y < 167; ++y) {
-            for (x = 103; x < 145; ++x) {
+            for (x = 55; x < 97; ++x) {
                 size_t offset = (size_t)y * 320u + (size_t)x;
                 if (frame[offset] != expected[offset]) {
                     fprintf(stderr, "FAIL: Atari F0290 inventory values depend on stale M11 party at (%d,%d)\n", x, y);
@@ -1745,6 +1748,10 @@ static int verify_authentic_closed_door_cooldown(CSB_V1_BootProfile *boot)
     int level = runtime->current_level, x, y, direction, row = -1;
     unsigned char actions[3];
 
+    /* The PUNCH before this check may still be cooling down (F0330). */
+    for (x = 0; x < 64 &&
+         (runtime->party_state.Champions[0].Attributes & 0x0008u); ++x)
+        (void)csb_v1_runtime_tick_v1(runtime);
     /* A controlled pose on the authentic map isolates F0407's closed-door
      * cooldown from movement and random combat outcomes. */
     for (level = 0; level < dungeon->level_count; ++level)
@@ -1790,6 +1797,7 @@ found_door:
     view.csbState.party_dir = mirror.view.party_dir;
     view.world.party = mirror.party.party;
     view.world.gameTick = (uint32_t)runtime->game_time;
+    runtime->action_area = CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
     if (M11_GameView_SetActingChampion(&view, 0) &&
         M11_GameView_GetActingActionIndices(&view, actions)) {
         for (int i = 0; i < 3; ++i)
@@ -1911,6 +1919,7 @@ static int verify_authentic_player_melee_damage(
         return 0;
     }
     M11_GameView_ClearActingChampion(&view);
+    boot->runtime.action_area = CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
     for (int row = 0; row < 3; ++row) {
         if (actions[row] == DM1_ACTION_PUNCH) {
             action_row = row;

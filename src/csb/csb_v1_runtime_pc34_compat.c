@@ -19,6 +19,7 @@
 /* Source sound ordinals vary across editions. */
 #include "csb_v1_legacy_input_queue_v1.h"
 #include "csb_v1_runtime_pc34_compat.h"
+#include "csb_v1_f0385_action_damage.h"
 #include "csb_v1_f31_input_owner.h"
 #include "dm1_v1_early_runtime_f0019_f0028_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
@@ -161,9 +162,17 @@ static int csb_v1_runtime_projectile_instance_active(
 static int csb_v1_runtime_unlink_thing_from_square(
     CSB_V1_DungeonData *dungeon, uint16_t target_thing, int level,
     int map_x, int map_y);
+static int csb_v1_runtime_f0164_unlink_object(
+    CSB_V1_DungeonData *dungeon, uint16_t thing, int level, int x, int y);
 static int csb_v1_runtime_append_thing_to_square_tail(
     CSB_V1_DungeonData *dungeon, uint16_t thing, int level,
     int map_x, int map_y);
+static uint16_t csb_v1_runtime_read_u16(const uint8_t *ptr);
+static void csb_v1_runtime_write_u16(uint8_t *ptr, uint16_t value);
+static int csb_v1_runtime_projectile_attack_type_from_subtype(int subtype);
+static int csb_v1_runtime_potion_projectile_subtype(
+    const CSB_V1_RuntimeProfile *profile, uint16_t thing,
+    int *out_potion_power);
 static int csb_v1_runtime_validate_square_thing_chain(
     const CSB_V1_DungeonData *dungeon, int level, int map_x, int map_y);
 static int csb_v1_runtime_resolve_object_transit_chain(
@@ -420,6 +429,285 @@ static int csb_v1_runtime_is_native_original_slot_path(const char *path)
     return 0;
 }
 
+/* An in-flight C14 or a live C15 lives in the projectile and explosion lists
+ * here, but LOADSAVE.C F0433 writes the dungeon's own C14/C15 records, linked
+ * on their squares, and events that name them:
+ *   C48/C49  B.Slot = projectile thing, C.Projectile = motion (F0212)
+ *   C25      B.Location, C.Slot = explosion thing (F0213)
+ * DEFS.H EVENT says the C.Projectile bit field was not reordered between
+ * compilers. The Atari ST one fills it from the low bit, the Amiga one from
+ * the high bit; the EXPLOSION word was reordered and is the same on both. */
+static uint16_t csb_v1_runtime_native_motion_word(
+    int amiga, int x, int y, int direction, int step_energy)
+{
+    x &= 31; y &= 31; direction &= 3; step_energy &= 15;
+    return (uint16_t)(amiga
+        ? (x << 11) | (y << 6) | (direction << 4) | step_energy
+        : x | (y << 5) | (direction << 10) | (step_energy << 12));
+}
+
+static void csb_v1_runtime_native_event_word(
+    uint16_t word, uint8_t *high, uint8_t *low)
+{
+    *high = (uint8_t)(word >> 8);
+    *low = (uint8_t)word;
+}
+
+/* Put one flying object on its square. F0212 does the same when no C14 is
+ * free, so an object can never vanish from a save. */
+static void csb_v1_runtime_native_land_object(
+    CSB_V1_DungeonData *clone, const struct ProjectileInstance_Compat *p)
+{
+    uint16_t object = (uint16_t)p->reserved1;
+    int type = (object >> 10) & 15;
+    if (object == THING_NONE || object >= 0xff80u || type < 5 || type > 10)
+        return;
+    (void)csb_v1_runtime_append_thing_to_square_tail(
+        clone, (uint16_t)((object & 0x3fffu) | ((p->cell & 3) << 14)),
+        p->mapIndex, p->mapX, p->mapY);
+}
+
+/* F0234 orders events of one time by Type_Priority, then by address. The
+ * priority byte changes meaning here, so put the heap in that order again; a
+ * sorted array is a valid heap. */
+static void csb_v1_runtime_native_effects_reorder(
+    struct DM1_EventQueue_V1 *queue)
+{
+    int i, j;
+    for (i = 1; i < queue->eventCount; ++i) {
+        int index = queue->timeline[i];
+        const struct DM1_Event_V1 *a = &queue->events[index];
+        unsigned key = ((unsigned)a->type << 8) | a->priority;
+        for (j = i; j > 0; --j) {
+            int other = queue->timeline[j - 1];
+            const struct DM1_Event_V1 *b = &queue->events[other];
+            unsigned other_key = ((unsigned)b->type << 8) | b->priority;
+            uint32_t time = DM1_MAP_TIME_TIME(a->map_time);
+            uint32_t other_time = DM1_MAP_TIME_TIME(b->map_time);
+            if (other_time < time ||
+                (other_time == time &&
+                 (other_key > key || (other_key == key && other < index))))
+                break;
+            queue->timeline[j] = other;
+        }
+        queue->timeline[j] = index;
+    }
+}
+
+/* Write the live projectiles and explosions into a private dungeon clone and
+ * a private event queue. */
+int csb_v1_runtime_native_effects_export_pc34(
+    const CSB_V1_RuntimeProfile *profile, int amiga,
+    CSB_V1_DungeonData *clone, struct DM1_EventQueue_V1 *queue)
+{
+    uint8_t written[PROJECTILE_LIST_CAPACITY] = {0};
+    int pass, i, changed = 0;
+
+    for (i = queue->eventCount - 1; i >= 0; --i) {
+        int index = queue->timeline[i];
+        struct DM1_Event_V1 *event = &queue->events[index];
+        int slot = event->priority;
+        uint8_t *raw;
+        uint16_t thing;
+
+        if (event->type == DM1_EVENT_MOVE_PROJECTILE ||
+            event->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
+            const struct ProjectileInstance_Compat *p;
+            if (slot >= PROJECTILE_LIST_CAPACITY) return 0;
+            changed = 1;
+            p = &profile->projectiles.entries[slot];
+            thing = THING_NONE;
+            if (csb_v1_runtime_projectile_instance_active(p) && !written[slot])
+                thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+                    clone, THING_TYPE_PROJECTILE, NULL, NULL);
+            raw = thing == THING_NONE ? NULL
+                : csb_v1_runtime_mutable_thing_record(clone, thing, NULL, NULL);
+            if (!raw) {
+                event->type = DM1_EVENT_NONE;
+                continue;
+            }
+            thing = (uint16_t)(thing | ((p->cell & 3) << 14));
+            csb_v1_runtime_write_u16(raw + 2,
+                p->projectileCategory == PROJECTILE_CATEGORY_MAGICAL
+                    ? (uint16_t)(0xff00u | (unsigned)p->projectileSubtype)
+                    : (uint16_t)p->reserved1);
+            raw[4] = (uint8_t)p->kineticEnergy;
+            raw[5] = (uint8_t)p->attack;
+            csb_v1_runtime_write_u16(raw + 6, (uint16_t)index);
+            if (!csb_v1_runtime_append_thing_to_square_tail(
+                    clone, thing, p->mapIndex, p->mapX, p->mapY)) return 0;
+            event->priority = 0;
+            csb_v1_runtime_native_event_word(
+                thing, &event->b_mapX, &event->b_mapY);
+            csb_v1_runtime_native_event_word(
+                csb_v1_runtime_native_motion_word(
+                    amiga, p->mapX, p->mapY, p->direction, p->stepEnergy),
+                &event->c_cell, &event->c_effect);
+            written[slot] = 1;
+        } else if (event->type == DM1_EVENT_EXPLOSION) {
+            const struct ExplosionInstance_Compat *e;
+            if (slot >= EXPLOSION_LIST_CAPACITY) return 0;
+            changed = 1;
+            e = &profile->explosions.entries[slot];
+            thing = THING_NONE;
+            if (e->slotIndex == slot && e->reserved0 != 0)
+                thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+                    clone, THING_TYPE_EXPLOSION, NULL, NULL);
+            raw = thing == THING_NONE ? NULL
+                : csb_v1_runtime_mutable_thing_record(clone, thing, NULL, NULL);
+            if (!raw) {
+                event->type = DM1_EVENT_NONE;
+                continue;
+            }
+            if (!e->centered)
+                thing = (uint16_t)(thing | ((e->cell & 3) << 14));
+            raw[2] = (uint8_t)((e->explosionType & 0x7f) |
+                               (e->centered ? 0x80 : 0));
+            raw[3] = (uint8_t)e->attack;
+            if (!csb_v1_runtime_append_thing_to_square_tail(
+                    clone, thing, e->mapIndex, e->mapX, e->mapY)) return 0;
+            event->priority = 0;
+            csb_v1_runtime_native_event_word(
+                thing, &event->c_cell, &event->c_effect);
+        }
+    }
+    for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+        if (!written[i] && csb_v1_runtime_projectile_instance_active(
+                               &profile->projectiles.entries[i]))
+            csb_v1_runtime_native_land_object(
+                clone, &profile->projectiles.entries[i]);
+    /* An event without a thing has nothing to move. */
+    for (pass = 0; pass < queue->maxEvents; ++pass) {
+        for (i = 0; i < queue->eventCount; ++i)
+            if (queue->events[queue->timeline[i]].type == DM1_EVENT_NONE) break;
+        if (i == queue->eventCount) break;
+        queue->events[queue->timeline[i]].type = DM1_EVENT_EXPLOSION;
+        if (!dm1v1_event_delete(queue, queue->timeline[i])) return 0;
+    }
+    if (changed) csb_v1_runtime_native_effects_reorder(queue);
+    return 1;
+}
+
+/* LOADSAVE.C F0435 brings C14/C15 back with the dungeon and their events with
+ * the timeline. Move both into the lists that own them here. */
+void csb_v1_runtime_native_effects_import_pc34(
+    CSB_V1_RuntimeProfile *profile, int amiga)
+{
+    struct DM1_EventQueue_V1 *queue;
+    CSB_V1_DungeonData *dungeon;
+    int i, changed = 0;
+
+    if (!profile) return;
+    memset(&profile->projectiles, 0, sizeof(profile->projectiles));
+    memset(&profile->explosions, 0, sizeof(profile->explosions));
+    dungeon = profile->dungeon_handle;
+    queue = &profile->timeline_queue;
+    if (!dungeon) return;
+    for (i = 0; i < queue->eventCount; ++i) {
+        struct DM1_Event_V1 *event = &queue->events[queue->timeline[i]];
+        struct TimelineEvent_Compat first;
+        uint16_t thing, word;
+        uint8_t *raw;
+        int type, size, slot = -1;
+        int map = (int)(event->map_time >> 24);
+        int tick = (int)(event->map_time & 0x00ffffffu);
+
+        if (event->type == DM1_EVENT_MOVE_PROJECTILE ||
+            event->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
+            struct ProjectileCreateInput_Compat input;
+            uint16_t object;
+            thing = (uint16_t)((event->b_mapX << 8) | event->b_mapY);
+            word = (uint16_t)((event->c_cell << 8) | event->c_effect);
+            raw = csb_v1_runtime_mutable_thing_record(
+                dungeon, thing, &type, &size);
+            if (!raw || type != THING_TYPE_PROJECTILE || size != 8) continue;
+            object = csb_v1_runtime_read_u16(raw + 2);
+            memset(&input, 0, sizeof(input));
+            input.mapIndex = map;
+            input.mapX = amiga ? word >> 11 : word & 31;
+            input.mapY = amiga ? (word >> 6) & 31 : (word >> 5) & 31;
+            input.direction = amiga ? (word >> 4) & 3 : (word >> 10) & 3;
+            input.stepEnergy = amiga ? word & 15 : word >> 12;
+            input.cell = thing >> 14;
+            input.kineticEnergy = raw[4];
+            input.attack = raw[5];
+            input.launcherStrength = raw[5];
+            input.currentTick = tick - 1;
+            input.firstMoveGraceFlag =
+                event->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+            input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+            input.ownerIndex = -1;
+            if (object >= 0xff80u && object < 0xfffeu) {
+                input.category = PROJECTILE_CATEGORY_MAGICAL;
+                input.subtype = object & 0xff;
+                input.associatedThing = THING_NONE;
+                input.attackTypeCode =
+                    csb_v1_runtime_projectile_attack_type_from_subtype(
+                        input.subtype);
+                /* F0216: a poison bolt poisons with its kinetic energy. */
+                if (input.subtype == PROJECTILE_SUBTYPE_POISON_BOLT)
+                    input.poisonAttack = raw[4];
+                else if (input.subtype == PROJECTILE_SUBTYPE_POISON_CLOUD)
+                    input.poisonAttack = raw[5];
+                else if (input.subtype == PROJECTILE_SUBTYPE_SLIME)
+                    input.poisonAttack = CREATURE_GetProfile_Compat(
+                        CSB_CREATURE_TYPE_SWAMP_SLIME)->poisonAttack;
+            } else {
+                int potion_subtype;
+                input.category = PROJECTILE_CATEGORY_KINETIC;
+                input.subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+                input.associatedThing = object;
+                input.attackTypeCode = COMBAT_ATTACK_BLUNT;
+                potion_subtype = csb_v1_runtime_potion_projectile_subtype(
+                    profile, object, &input.potionPower);
+                if (potion_subtype >= 0) input.subtype = potion_subtype;
+            }
+            if (!F0810_PROJECTILE_Create_Compat(
+                    &input, &profile->projectiles, &slot, &first)) continue;
+            (void)csb_v1_runtime_f0164_unlink_object(
+                dungeon, thing, map, input.mapX, input.mapY);
+            csb_v1_runtime_write_u16(raw, THING_NONE);
+            changed = 1;
+            event->priority = (uint8_t)slot;
+            event->b_mapX = (uint8_t)input.mapX;
+            event->b_mapY = (uint8_t)input.mapY;
+            event->c_cell = (uint8_t)input.cell;
+            event->c_effect = (uint8_t)input.subtype;
+        } else if (event->type == DM1_EVENT_EXPLOSION) {
+            struct ExplosionCreateInput_Compat input;
+            thing = (uint16_t)((event->c_cell << 8) | event->c_effect);
+            raw = csb_v1_runtime_mutable_thing_record(
+                dungeon, thing, &type, &size);
+            if (!raw || type != THING_TYPE_EXPLOSION || size != 4) continue;
+            memset(&input, 0, sizeof(input));
+            input.explosionType = raw[2] & 0x7f;
+            input.centered = raw[2] >> 7;
+            input.attack = raw[3];
+            input.mapIndex = map;
+            input.mapX = event->b_mapX;
+            input.mapY = event->b_mapY;
+            input.cell = input.centered ? EXPLOSION_CELL_CENTERED : thing >> 14;
+            input.currentTick = tick - 1;
+            input.ownerIndex = -1;
+            input.creatorProjectileSlot = -1;
+            if (!F0821_EXPLOSION_Create_Compat(
+                    &input, &profile->explosions, &slot, &first)) continue;
+            /* The burst belongs to F0213, before the save was written. */
+            profile->explosions.entries[slot].scheduledAtTick = tick;
+            profile->explosions.entries[slot].sourceC25Priority =
+                EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34;
+            (void)csb_v1_runtime_f0164_unlink_object(
+                dungeon, thing, map, input.mapX, input.mapY);
+            csb_v1_runtime_write_u16(raw, THING_NONE);
+            changed = 1;
+            event->priority = (uint8_t)slot;
+            event->c_cell = (uint8_t)input.cell;
+            event->c_effect = (uint8_t)input.explosionType;
+        }
+    }
+    if (changed) csb_v1_runtime_native_effects_reorder(queue);
+}
+
 /* Patch the live world into `source`, a native container owned by the caller,
  * and publish it at destination_path. */
 static int csb_v1_runtime_write_native_container(
@@ -433,6 +721,8 @@ static int csb_v1_runtime_write_native_container(
     CSB_V1_PartyState saved_party;
     uint8_t *output = NULL;
     uint8_t *group_output = NULL;
+    struct DM1_EventQueue_V1 *native_queue = NULL;
+    CSB_V1_AtariSaveInfo info;
     CSB_V1_DungeonData dungeon_clone;
     CSB_V1_NativeGroupTable groups;
     char temporary_path[1024];
@@ -459,7 +749,9 @@ static int csb_v1_runtime_write_native_container(
     dungeon_clone = *dungeon;
     dungeon_clone.raw_data = (uint8_t *)malloc((size_t)dungeon_clone.raw_size);
     group_output = (uint8_t *)malloc(size);
-    if (!dungeon_clone.raw_data || !group_output) {
+    native_queue = (struct DM1_EventQueue_V1 *)malloc(sizeof(*native_queue));
+    if (!dungeon_clone.raw_data || !group_output || !native_queue) {
+        free(native_queue);
         free(dungeon_clone.raw_data);
         free(group_output);
         free(output);
@@ -467,7 +759,13 @@ static int csb_v1_runtime_write_native_container(
     }
     memcpy(dungeon_clone.raw_data, dungeon->raw_data,
            (size_t)dungeon_clone.raw_size);
-    if (csb_v1_native_groups_capture_pc34(native_groups,
+    *native_queue = *queue;
+    if (csb_v1_atari_save_decode_pc34_compat(source, size, &info) !=
+            CSB_V1_ATARI_SAVE_OK ||
+        !csb_v1_runtime_native_effects_export_pc34(
+            profile, info.initial_word_bytes != 0, &dungeon_clone,
+            native_queue) ||
+        csb_v1_native_groups_capture_pc34(native_groups,
             profile->active_group_state, CSB_V1_RUNTIME_ACTIVE_GROUP_CAP,
             profile->current_level, &groups) != 0 ||
         groups.count != profile->active_group_state_count ||
@@ -475,6 +773,7 @@ static int csb_v1_runtime_write_native_container(
                                               profile->current_level) != 0 ||
         csb_v1_native_groups_patch_pc34(source, size, &groups,
                                          group_output, size) != 0) {
+        free(native_queue);
         free(dungeon_clone.raw_data);
         free(group_output);
         free(output);
@@ -505,14 +804,16 @@ static int csb_v1_runtime_write_native_container(
             group_output, size, &patch, &saved_party, output, size, NULL) !=
         CSB_V1_ATARI_SAVE_OK ||
         csb_v1_atari_save_patch_timeline_pc34_compat(
-            output, size, queue) != CSB_V1_ATARI_SAVE_OK ||
+            output, size, native_queue) != CSB_V1_ATARI_SAVE_OK ||
         csb_v1_atari_save_patch_dungeon_pc34_compat(
             output, size, &dungeon_clone) != CSB_V1_ATARI_SAVE_OK) {
+        free(native_queue);
         free(dungeon_clone.raw_data);
         free(group_output);
         free(output);
         return -1;
     }
+    free(native_queue);
     free(dungeon_clone.raw_data);
     free(group_output);
     fp = fopen(temporary_path, "wb");
@@ -4458,6 +4759,23 @@ static void csb_v1_runtime_flush_sound_pc34(CSB_V1_RuntimeProfile *profile)
         (void)csb_v1_audio_runtime_flush_pending(&profile->audio_runtime);
     }
 }
+/* MENU.C F0390:777-783. After F0388 the menu stays on screen until this
+ * pass. A result (G0513) is shown for one pass before the icons return, and
+ * G0509 keeps them from being clicked until then. */
+static void csb_v1_runtime_f0390_refresh_action_area(
+    CSB_V1_RuntimeProfile *profile)
+{
+    if (profile->csbwin_party_sleeping || profile->acting_champion_ordinal ||
+        profile->action_area == CSB_V1_ACTION_AREA_ICONS) return;
+    if (profile->action_area == CSB_V1_ACTION_AREA_MENU && profile->action_damage) {
+        profile->action_area = CSB_V1_ACTION_AREA_DAMAGE;
+        profile->action_area_damage = profile->action_damage;
+        profile->action_damage = 0;
+        return;
+    }
+    profile->action_area = CSB_V1_ACTION_AREA_ICONS;
+}
+
 static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
                              CSB_V1_SourcePanelHook_PC34 panel_hook,
                              void *panel_context)
@@ -4505,7 +4823,7 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
             (unsigned int)profile->acting_champion_ordinal)) {
         profile->acting_champion_ordinal = 0;
         profile->f0388_clear_acting_pending = 1;
-    }
+    } else csb_v1_runtime_f0390_refresh_action_area(profile);
 
     /* ReDMCSB GAMELOOP.C F0002 calls CHAMPION.C F0331 at the 64-tick
      * boundary, or every 16 ticks while the party sleeps. F0331 owns the
@@ -8141,12 +8459,25 @@ static int csb_v1_runtime_find_group_thing_location(
     for (level = 0; level < dungeon->level_count; ++level) {
         for (x = 0; x < dungeon->level_widths[level]; ++x) {
             for (y = 0; y < dungeon->level_heights[level]; ++y) {
-                int thing = csb_v1_dungeon_get_first_thing(
+                int thing;
+                int guard;
+
+                /* A group that waits for its square is on no list, so every
+                 * retry searches the whole dungeon. Skip empty squares
+                 * before the slower first-thing lookup. */
+                if (dungeon->square_bytes == 1) {
+                    int offset = dungeon->level_offsets[level] +
+                        x * dungeon->level_heights[level] + y;
+
+                    if (offset >= 0 && offset < dungeon->raw_size &&
+                        (dungeon->raw_data[offset] & 0x10u) == 0)
+                        continue;
+                }
+                thing = csb_v1_dungeon_get_first_thing(
                     dungeon,
                     level,
                     x,
                     y);
-                int guard;
 
                 for (guard = 0;
                      guard < 128 && thing != 0xFFFE && thing != 0xFFFF;
@@ -9436,6 +9767,9 @@ static int csb_v1_runtime_c7_f0228_directions(
                 *out_primary = direction;
                 return 1;
             }
+            /* F0228 leaves M019_PREVIOUS in G0363 here: a target to the
+             * north-west has directions north and west, never east. */
+            secondary = (direction + 3) & 3;
         }
         if (csb_v1_runtime_main_random_mod(profile, 2) > 0) {
             *out_primary = secondary;
@@ -21661,8 +21995,8 @@ static int csb_v1_runtime_f0312_action_hand_strength(
     }
 
     strength = csb_v1_runtime_stamina_adjusted_value(champion, strength);
-    if ((champion->Wounds & (slot == 0 ? COMBAT_WOUND_READY_HAND :
-                                               COMBAT_WOUND_ACTION_HAND)) != 0) {
+    /* CHAMPION.C F0312: C1 marks the ready hand, C2 the action hand. */
+    if ((champion->Wounds & (1u << slot)) != 0) {
         strength >>= 1;
     }
     strength >>= 1;
@@ -27568,6 +27902,8 @@ int csb_v1_runtime_perform_melee_action(
     struct CombatResult_Compat combat;
     struct RngState_Compat rng;
     CSB_V1_MeleeStrengthContextPc34 strength_context;
+    const struct CreatureBehaviorProfile_Compat *creature_info;
+    int damage_immune;
     uint16_t action_thing;
     int dx = 0;
     int dy = 0;
@@ -27739,6 +28075,7 @@ int csb_v1_runtime_perform_melee_action(
                             i < CSB_V1_MAX_CHAMPIONS; ++i) {
                     const CSB_V1_Champion *other = &profile->party_state.Champions[i];
                     if (other->Cell == blocked_cell && other->CurrentHealth) {
+                        profile->action_damage = CSB_V1_ACTION_DAMAGE_CANT_REACH;
                         profile->csbwin_random_seed = rng.seed;
                         return 1;
                     }
@@ -27829,7 +28166,13 @@ int csb_v1_runtime_perform_melee_action(
                 champion->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] =
                     (uint8_t)attacker.statisticLuck;
         }
-        if (combat.damageApplied > 0) {
+        /* GROUP.C F0190:825-832 never hurts Lord Chaos, Lord Order and the
+         * Grey Lord. F0231 still awards experience and queues C31. */
+        creature_info = CREATURE_GetProfile_Compat(creature_type);
+        damage_immune = creature_info && creature_info->baseDefense == 255;
+        /* F0402 keeps F0231's result, zero after a miss, for F0385. */
+        profile->action_damage = combat.damageApplied > 0 ? combat.damageApplied : 0;
+        if (combat.damageApplied > 0 && !damage_immune) {
             if (combat.damageApplied >= (int)hp) {
                 if (!csb_v1_runtime_pack_dead_group_creature(
                     profile,
@@ -27878,7 +28221,8 @@ int csb_v1_runtime_perform_melee_action(
          * miss unless the entire group died. F0209 schedules it one tick
          * later and suppresses it during Freeze Life except for archenemies. */
         if (combat.outcome != COMBAT_OUTCOME_NO_ACTION &&
-            !(combat.damageApplied >= (int)hp && creature_count == 1))
+            (damage_immune ||
+             !(combat.damageApplied >= (int)hp && creature_count == 1)))
             (void)csb_v1_runtime_schedule_party_adjacent_group_reaction(
                 profile, profile->current_level, target_x, target_y);
         if (out_result) {
@@ -34264,6 +34608,8 @@ int csb_v1_runtime_set_acting_champion_ordinal(
         (ordinal && (!profile->party_state_valid ||
                      ordinal > profile->party_state.ChampionCount))) return -1;
     profile->acting_champion_ordinal = ordinal;
+    /* F0389 clears G0509. F0388 only asks F0390 for a redraw. */
+    if (ordinal) profile->action_area = CSB_V1_ACTION_AREA_MENU;
     return 0;
 }
 

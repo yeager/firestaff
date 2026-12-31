@@ -232,6 +232,7 @@ static int check_live_explosion_type(M11_GameViewState *view,
     runtime->projectiles.entries[0].reserved3 = 0;
     memset(&runtime->explosions, 0, sizeof(runtime->explosions));
     runtime->explosions.count = 1;
+    runtime->explosions.entries[0].reserved0 = 1; /* active */
     runtime->explosions.entries[0].slotIndex = 0;
     runtime->explosions.entries[0].explosionType = explosion_type;
     runtime->explosions.entries[0].mapIndex = 0;
@@ -297,25 +298,20 @@ static int check_live_explosion_type(M11_GameViewState *view,
         return 0;
     }
 
-    /* Keep a stale runtime C000 while detaching the source C15 from its map
-     * chain. Source-chain rejection must neither draw nor consume G0349. */
+    /* The runtime list owns the explosion: without a C15 record in the
+     * square's list the picture and the two random draws are the same. */
     runtime->csbwin_random_seed = seed;
     init_live_explosion_fixture(&dungeon, raw, 0, explosion_type, cell);
     memset(actual, 0x5a, sizeof(actual));
     if (M11_GameView_TestProbeCsbAtariF0115Explosion(
             view, &dungeon, runtime, actual, 320, 200, forward, 0, view_square, 0,
-            forward == 4 ? 0x0001u : 0x4321u) != 0 || runtime->csbwin_random_seed != seed) {
-        fprintf(stderr, "unlinked source C15 was not rejected before RNG\n");
+            forward == 4 ? 0x0001u : 0x4321u) != 1 ||
+        runtime->csbwin_random_seed != expected_runtime.csbwin_random_seed ||
+        memcmp(actual, expected, sizeof(actual)) != 0) {
+        fprintf(stderr, "explosion without a C15 record differs\n");
         return 0;
     }
-    for (size_t pixel = 0u; pixel < sizeof(actual); ++pixel) {
-        if (actual[pixel] != 0x5au) {
-            fprintf(stderr, "unlinked source C15 changed framebuffer pixel %lu\n",
-                    (unsigned long)pixel);
-            return 0;
-        }
-    }
-    printf("PASS: original Atari M614 C%03d bitmap is rasterized by live F0115 (%d source pixels); detached C15 is suppressed without RNG use\n",
+    printf("PASS: original Atari M614 C%03d bitmap is rasterized by live F0115 (%d source pixels), with and without a C15 record\n",
            explosion_type, expected_pixels);
     return 1;
 }
@@ -398,6 +394,10 @@ static int check_original_media_live_projectile(const char *graphics_path,
     runtime.projectiles.entries[0].kineticEnergy = 255;
     runtime.projectiles.entries[0].attack = 32;
     runtime.projectiles.entries[0].reserved3 = 1;
+    /* The runtime list owns the projectile: C15 C0x80, a fireball. */
+    runtime.projectiles.entries[0].projectileCategory =
+        PROJECTILE_CATEGORY_MAGICAL;
+    runtime.projectiles.entries[0].projectileSubtype = 0x80;
     init_live_projectile_fixture(&dungeon, raw, 1);
 
     memset(&input, 0, sizeof(input));
@@ -474,6 +474,7 @@ static int check_original_media_live_projectile(const char *graphics_path,
         raw[91] = 32u;
         *other = runtime.projectiles.entries[0];
         other->slotIndex = 1;
+        other->projectileSubtype = 0x81;
         memset(expected, 0x5a, sizeof(expected));
         runtime.projectiles.entries[0].reserved3 = 0;
         if (M11_GameView_TestProbeCsbAtariF0115Projectile(
@@ -492,7 +493,8 @@ static int check_original_media_live_projectile(const char *graphics_path,
             fprintf(stderr, "F0115 C14 raster does not follow square-chain order\n");
             goto done_view;
         }
-        /* Detach slot 1 while leaving it active. It must not be painted. */
+        /* A thrown or cast thing usually has no C14 record in the dungeon.
+         * The runtime list owns it, so slot 1 is still painted. */
         put_le16(raw, 76u, second);
         memset(actual, 0x5a, sizeof(actual));
         memset(expected, 0x5a, sizeof(expected));
@@ -502,32 +504,28 @@ static int check_original_media_live_projectile(const char *graphics_path,
         other->reserved3 = 0;
         if (M11_GameView_TestProbeCsbAtariF0115Projectile(
                 view, &dungeon, &runtime, expected, 320, 200, 3, 0, 0, 2) != 0 ||
-            memcmp(actual, expected, sizeof(actual)) != 0) {
-            fprintf(stderr, "detached F0115 C14 was painted\n");
+            memcmp(actual, expected, sizeof(actual)) == 0) {
+            fprintf(stderr, "projectile without a C14 record was not painted\n");
             goto done_view;
         }
         init_live_projectile_fixture(&dungeon, raw, 1);
     }
 
-    /* A detached C14 record is not drawable merely because the runtime
-     * projectile list still contains the stale slot. */
+    /* The picture does not depend on a C14 record in the square's list. */
+    memset(expected, 0x5a, sizeof(expected));
+    if (M11_GameView_TestProbeCsbAtariF0115Projectile(
+            view, &dungeon, &runtime, expected, 320, 200, 3, 0, 0, 2) != 0)
+        goto done_view;
     init_live_projectile_fixture(&dungeon, raw, 0);
     memset(actual, 0x5a, sizeof(actual));
     if (M11_GameView_TestProbeCsbAtariF0115Projectile(
             view, &dungeon, &runtime, actual, 320, 200, 3, 0, 0, 2) != 0 ||
-        memcmp(actual, expected, sizeof(actual)) == 0) {
-        fprintf(stderr, "unlinked source C14 was not rejected by F0115\n");
+        memcmp(actual, expected, sizeof(actual)) != 0) {
+        fprintf(stderr, "projectile without a C14 record differs\n");
         goto done_view;
     }
-    for (size_t pixel = 0u; pixel < sizeof(actual); ++pixel) {
-        if (actual[pixel] != 0x5au) {
-            fprintf(stderr, "unlinked source C14 changed framebuffer pixel %lu\n",
-                    (unsigned long)pixel);
-            goto done_view;
-        }
-    }
     if (!check_live_explosion(view, boot, c558)) goto done_view;
-    printf("PASS: original Atari C558/M613 C15 fireball is rasterized by live F0115 (%d source pixels); detached C14 is suppressed\n",
+    printf("PASS: original Atari C558/M613 C15 fireball is rasterized by live F0115 (%d source pixels), with and without a C14 record\n",
            expected_pixels);
     ok = 1;
 

@@ -138,6 +138,47 @@ route was not compared with an emulator:
 Tests: `csb_v1_native_save_container`,
 `csb_v1_new_game_save_and_adventure_st_real` and `_amiga_real`.
 
+## CSB main dungeon walked to the victory page by a script
+
+On Atari ST 2.1 and Amiga 3.1 a script walked the original main dungeon from
+its start on level 4 to the victory page, with the calls that keys and mouse
+use. The party was never placed: every step, key, plate, wall lock and fight
+was played. The Amiga walk went through real saves and loads on the way.
+
+It had help: health, stamina, mana, food and water were refilled on every
+tick, wounds were cleared and it cast strong spells. Nobody has played it by
+hand, and the prison before the main dungeon was not part of the walk.
+
+Puzzles that need more than walking, all solved with real input: the creature
+gate 6(4,20), the plate 2(5,18), the skeleton gate 3(16,18), the timed pits on
+level 1, and the four Corbum pieces thrown at the end.
+
+Faults corrected on the way:
+
+- Creatures walked away from a party to their north-west half of the time.
+  PROJEXPL.C F0228 gives north and west there; the CSB copy gave north and
+  east. `csb_v1_runtime_tick_accumulator` checks both directions.
+- A wounded action hand weakened the wrong hand (CHAMPION.C F0312).
+- Creatures that wait for an occupied square made every game tick search the
+  whole dungeon. The search now skips empty squares.
+- Saving on Atari ST or Amiga lost every object and spell in the air: a key
+  sent through a chain of teleporters was gone for good. The save now holds
+  them as C14/C15 records with their C48/C49/C25 events, as LOADSAVE.C F0433
+  writes them, and a save made by the original brings them back.
+- Lords of Chaos, Order and the Grey Lord (Defense 255) lost health to melee;
+  GROUP.C F0190 lets nothing but the ending touch them.
+- After an attack the action area now shows the damage, `CAN'T REACH` or
+  `NEED AMMO` for one tick (MENU.C F0385) and takes no clicks meanwhile.
+- Thrown objects, creature projectiles, the party's own spells and explosions
+  are drawn on Atari ST, Amiga and FM Towns, with each edition's own graphic
+  numbers.
+- Amiga: objects on the floor one to three squares ahead were drawn 33 pixels
+  too low.
+- Objects on the party's own square could not be seen or picked up when the
+  party stood inside a false wall.
+- Movement keys are ignored while the inventory or a candidate's panel is
+  open.
+
 ## CSB Modern: jointed creature bodies
 
 The FM Towns Modern scene now draws the DM1 Modern bodies for the 18

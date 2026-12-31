@@ -348,7 +348,7 @@ int main(void) {
         CHECK(csb_v1_runtime_load_game_from_path(&runtime, path)
                   == CSB_V1_LOAD_OK,
               "runtime load accepts verified CSBWin 512-byte save body");
-        CHECK(runtime.game_time == 0x01020304u,
+        CHECK(runtime.game_time == 0x00020304u,
               "runtime CSBWin load imports GAMEBLOCK2 game time");
         CHECK(runtime.party_x == 12 && runtime.party_y == 7 &&
               runtime.party_dir == 3 && runtime.current_level == 4,

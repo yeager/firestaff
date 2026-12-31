@@ -12,6 +12,7 @@
  *   G0301_B_GameTimeTicking for freeze/unfreeze commands.
  */
 
+#include "csb_v1_f0385_action_damage.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "asset_find_by_hash.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
@@ -5625,6 +5626,83 @@ static void test_c37_group_approach_without_champions(int media720)
 /* ReDMCSB GROUP.C F0209:2006-2033: C31 is not an ordinary C37 update.  A
  * party bump deletes obsolete group work and immediately enters C6 attack. */
 /* F0366 invokes F0209 with a negative C31 creation request. */
+/* PROJEXPL.C F0228: when the target is north-west, the third F0227 test
+ * leaves M019_PREVIOUS in the secondary direction. The two directions are
+ * north and west; the group must never step east or south. */
+static void test_c37_north_west_target_never_moves_east(void)
+{
+    unsigned int seed;
+    int north = 0;
+    int west = 0;
+    int other = 0;
+
+    printf("\n-- CSB C37 approach toward a party in the north-west --\n");
+    for (seed = 1u; seed <= 64u; ++seed) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[128];
+        struct DM1_Event_V1 ev;
+        int x;
+        int y;
+
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 2;
+        dungeon.thing_data_bases[4] = 70;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(1, 1)] |= 0x10u;
+        test_put_le16(raw, 60 + 0 * 2, 0);
+        test_put_le16(raw, 60 + 1 * 2, 0);
+        test_put_le16(raw, 60 + 2 * 2, 1);
+        test_put_le16(raw, 66, (uint16_t)(4u << 10));
+        test_put_le16(raw, 68, 0xffffu);
+        test_put_le16(raw, 70, 0xfffeu);
+        test_put_le16(raw, 72, 0u);
+        raw[74] = 9u;
+        raw[75] = 0xffu;
+        test_put_le16(raw, 76, 40u);
+        test_put_le16(raw, 78, 0u);
+        test_put_le16(raw, 80, 0u);
+        test_put_le16(raw, 82, 0u);
+        test_put_le16(raw, 84, 0x0007u);
+
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = seed * 0x01234567u;
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 0;
+        profile.party_y = 0;
+        profile.champion_count = 1;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.Champions[0].CurrentHealth = 100;
+        profile.party_state.Champions[0].MaximumHealth = 100;
+
+        memset(&ev, 0, sizeof(ev));
+        ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        ev.priority = 234u;
+        ev.b_mapX = 1;
+        ev.b_mapY = 1;
+        if (csb_v1_runtime_add_timeline_event(&profile, &ev) < 0 ||
+            csb_v1_runtime_tick_v1(&profile) != 1 ||
+            profile.active_group_state_count != 1u) {
+            ++other;
+            continue;
+        }
+        x = profile.active_group_state[0].map_x;
+        y = profile.active_group_state[0].map_y;
+        if (x == 1 && y == 0) ++north;
+        else if (x == 0 && y == 1) ++west;
+        else ++other;
+    }
+    CHECK(other == 0, "a north-west target never sends the group east or south");
+    CHECK(north > 0 && west > 0,
+          "a north-west target sends the group both north and west");
+}
+
 static void test_c37_group_approach_creates_empty_destination_thing_list(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -20055,6 +20133,214 @@ static void test_csb_f0407_closed_door_actions(void)
           "F0407 falls through to melee when the door is not fully closed");
 }
 
+/* LOADSAVE.C F0433/F0435, PROJEXPL.C F0212/F0213: what flies is C14/C15
+ * records in a save, so nothing in the air may be lost. */
+static void test_csb_native_save_keeps_things_in_flight(void)
+{
+    const uint16_t weapon = (uint16_t)(THING_TYPE_WEAPON << 10);
+    int amiga;
+
+    printf("\n-- CSB native save: objects and spells in flight --\n");
+    for (amiga = 0; amiga < 3; ++amiga) {
+        CSB_V1_RuntimeProfile *profile = calloc(1, sizeof(*profile));
+        struct DM1_EventQueue_V1 *queue = calloc(1, sizeof(*queue));
+        CSB_V1_DungeonData dungeon;
+        struct ProjectileCreateInput_Compat shot;
+        struct ExplosionCreateInput_Compat cloud;
+        struct ProjectileList_Compat before;
+        struct TimelineEvent_Compat first;
+        struct DM1_Event_V1 event;
+        uint8_t raw[160];
+        int i, slot, full = amiga == 2;
+
+        if (!profile || !queue) { free(profile); free(queue); return; }
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        memset(raw + 60, 0, 6);
+        memset(raw + 66, 0xff, 16);
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 8;
+        dungeon.thing_data_bases[THING_TYPE_WEAPON] = 82;
+        dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+        test_put_le16(raw, 82, 0xfffeu);
+        test_put_le16(raw, 84, 0u);
+        dungeon.thing_data_bases[14] = 90;
+        dungeon.thing_type_counts[14] = full ? 0 : 3;
+        dungeon.thing_data_bases[15] = 114;
+        dungeon.thing_type_counts[15] = 2;
+        memset(raw + 90, 0xff, 32);
+        csb_v1_runtime_init(profile, NULL);
+        profile->dungeon_handle = &dungeon;
+        profile->game_time = 1000u;
+
+        memset(&event, 0, sizeof(event));
+        event.map_time = DM1_MAP_TIME_MAKE(0, 1001u);
+        memset(&shot, 0, sizeof(shot));
+        shot.category = PROJECTILE_CATEGORY_KINETIC;
+        shot.mapX = 1; shot.mapY = 1; shot.cell = 2; shot.direction = 1;
+        shot.kineticEnergy = 77; shot.attack = 33; shot.launcherStrength = 33;
+        shot.stepEnergy = 9; shot.currentTick = 1000;
+        shot.associatedThing = weapon;
+        (void)F0810_PROJECTILE_Create_Compat(
+            &shot, &profile->projectiles, &slot, &first);
+        event.type = DM1_EVENT_MOVE_PROJECTILE;
+        event.priority = (uint8_t)slot;
+        event.b_mapX = 1; event.b_mapY = 1; event.c_cell = 2;
+        (void)csb_v1_runtime_add_timeline_event(profile, &event);
+        shot.category = PROJECTILE_CATEGORY_MAGICAL;
+        shot.subtype = PROJECTILE_SUBTYPE_FIREBALL;
+        shot.attackTypeCode = COMBAT_ATTACK_FIRE;
+        shot.mapX = 2; shot.mapY = 0; shot.cell = 0; shot.direction = 3;
+        shot.associatedThing = THING_NONE; shot.firstMoveGraceFlag = 1;
+        (void)F0810_PROJECTILE_Create_Compat(
+            &shot, &profile->projectiles, &slot, &first);
+        event.type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+        event.priority = (uint8_t)slot;
+        event.b_mapX = 2; event.b_mapY = 0; event.c_cell = 0;
+        event.c_effect = PROJECTILE_SUBTYPE_FIREBALL;
+        (void)csb_v1_runtime_add_timeline_event(profile, &event);
+        memset(&cloud, 0, sizeof(cloud));
+        cloud.explosionType = C007_EXPLOSION_POISON_CLOUD;
+        cloud.attack = 90; cloud.mapX = 0; cloud.mapY = 2;
+        cloud.cell = EXPLOSION_CELL_CENTERED; cloud.centered = 1;
+        cloud.currentTick = 1000;
+        (void)F0821_EXPLOSION_Create_Compat(
+            &cloud, &profile->explosions, &slot, &first);
+        event.type = DM1_EVENT_EXPLOSION;
+        event.priority = (uint8_t)slot;
+        event.b_mapX = 0; event.b_mapY = 2;
+        event.c_cell = EXPLOSION_CELL_CENTERED;
+        event.c_effect = C007_EXPLOSION_POISON_CLOUD;
+        (void)csb_v1_runtime_add_timeline_event(profile, &event);
+        before = profile->projectiles;
+        *queue = profile->timeline_queue;
+
+        CHECK(csb_v1_runtime_native_effects_export_pc34(
+                  profile, amiga == 1, &dungeon, queue) == 1,
+              "things in flight are written as native records");
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) ==
+                  (full ? (weapon | 0x8000) : -1) ||
+              (!full && THING_GET_TYPE(csb_v1_dungeon_get_first_thing(
+                                    &dungeon, 0, 1, 1)) == 14),
+              "the object is in its C14, or on the floor when none is free");
+        if (full) {
+            CHECK(queue->eventCount == 1,
+                  "an event without a C14 is not saved");
+            free(profile); free(queue);
+            continue;
+        }
+        for (i = 0; i < queue->eventCount; ++i) {
+            const struct DM1_Event_V1 *e = &queue->events[queue->timeline[i]];
+            if (e->type == DM1_EVENT_MOVE_PROJECTILE)
+                CHECK(((e->c_cell << 8) | e->c_effect) ==
+                          (amiga ? ((1 << 11) | (1 << 6) | (1 << 4) | 9)
+                                 : (1 | (1 << 5) | (1 << 10) | (9 << 12))) &&
+                      THING_GET_TYPE((e->b_mapX << 8) | e->b_mapY) == 14 &&
+                      (e->b_mapX >> 6) == 2 && e->priority == 0,
+                      amiga ? "C49 has the Amiga motion word"
+                            : "C49 has the Atari ST motion word");
+        }
+        profile->timeline_queue = *queue;
+        csb_v1_runtime_native_effects_import_pc34(profile, amiga == 1);
+        CHECK(profile->projectiles.count == 2 && profile->explosions.count == 1 &&
+              profile->timeline_queue.eventCount == 3,
+              "the loaded save has both projectiles and the cloud");
+        for (i = 0; i < 2; ++i) {
+            const struct ProjectileInstance_Compat *a = &before.entries[i];
+            const struct ProjectileInstance_Compat *b = NULL;
+            for (slot = 0; slot < 2; ++slot)
+                if (profile->projectiles.entries[slot].mapX == a->mapX)
+                    b = &profile->projectiles.entries[slot];
+            CHECK(b && a->projectileCategory == b->projectileCategory &&
+                  a->projectileSubtype == b->projectileSubtype &&
+                  a->mapY == b->mapY && a->cell == b->cell &&
+                  a->direction == b->direction &&
+                  a->kineticEnergy == b->kineticEnergy &&
+                  a->attack == b->attack && a->stepEnergy == b->stepEnergy &&
+                  a->attackTypeCode == b->attackTypeCode &&
+                  a->scheduledAtTick == b->scheduledAtTick &&
+                  a->firstMoveGraceFlag == b->firstMoveGraceFlag &&
+                  a->flags == b->flags && a->reserved1 == b->reserved1,
+                  "a projectile continues exactly as it was");
+        }
+        CHECK(profile->explosions.entries[0].explosionType ==
+                  C007_EXPLOSION_POISON_CLOUD &&
+              profile->explosions.entries[0].attack == 90 &&
+              profile->explosions.entries[0].centered == 1 &&
+              profile->explosions.entries[0].mapY == 2,
+              "the poison cloud keeps its strength and place");
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) < 0 ||
+              csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) >= 0xfffe,
+              "a loaded projectile no longer lies on the square");
+        for (i = 0; i < 3; ++i)
+            CHECK(test_get_le16(raw, 90 + i * 8) == 0xffffu,
+                  "its C14 record is free again");
+        free(profile);
+        free(queue);
+    }
+}
+
+/* GROUP.C F0190:825-832 and MENU.C F0402, F0390, F0388. */
+static void test_csb_f0190_melee_immunity_and_f0385_result(void)
+{
+    static const uint8_t types[4] = {2u, 23u, 25u, 26u};
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeMeleeActionResult result;
+    uint8_t raw[160];
+    int t, hits;
+    uint32_t seed;
+
+    printf("\n-- CSB F0190 melee immunity and the F0385 result --\n");
+    for (t = 0; t < 4; ++t) {
+        for (seed = 1, hits = 0; seed < 200u; ++seed) {
+            int damage;
+            make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 100u);
+            raw[86] = types[t];
+            raw[87] = 0u;
+            test_put_le16(raw, 88u, 2u); /* one strike is enough */
+            profile.party_dir = 0;
+            profile.party_state.Champions[0].Direction = 0;
+            profile.csbwin_random_seed_valid = 1;
+            profile.csbwin_random_seed = seed * 0x10001u;
+            profile.active_group_state_count = 1u;
+            profile.active_group_state[0].valid = 1;
+            profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+            profile.active_group_state[0].map_index = 0;
+            profile.active_group_state[0].map_x = 1;
+            profile.active_group_state[0].map_y = 1;
+            (void)csb_v1_runtime_set_acting_champion_ordinal(&profile, 1);
+            if (!csb_v1_runtime_perform_melee_action(
+                    &profile, 0, DM1_ACTION_PUNCH, &result)) break;
+            damage = profile.action_damage;
+            if (damage < 2) continue;
+            ++hits;
+            if (types[t] == 2u) {
+                if (test_get_le16(raw, 88u) == 2u) break;
+            } else if (test_get_le16(raw, 88u) != 2u ||
+                count_queued_event_type(&profile,
+                    DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT) != 1) break;
+            (void)csb_v1_runtime_set_acting_champion_ordinal(&profile, 0);
+            if (profile.action_area != CSB_V1_ACTION_AREA_MENU) break;
+            (void)csb_v1_runtime_tick_v1(&profile);
+            if (profile.action_area != CSB_V1_ACTION_AREA_DAMAGE ||
+                profile.action_area_damage != damage || profile.action_damage) break;
+            (void)csb_v1_runtime_tick_v1(&profile);
+            if (profile.action_area != CSB_V1_ACTION_AREA_ICONS) break;
+        }
+        CHECK(seed == 200u && hits > 10, types[t] == 2u
+            ? "F0231's damage kills, is shown for one tick, and the icons return"
+            : "Lords with Defense 255 lose no health, react, and the damage is shown");
+    }
+    (void)csb_v1_runtime_set_acting_champion_ordinal(&profile, 1);
+    (void)csb_v1_runtime_tick_v1(&profile);
+    CHECK(profile.action_area == CSB_V1_ACTION_AREA_MENU,
+          "F0390 leaves an open action menu alone");
+    (void)csb_v1_runtime_set_acting_champion_ordinal(&profile, 0);
+    (void)csb_v1_runtime_tick_v1(&profile);
+    CHECK(profile.action_area == CSB_V1_ACTION_AREA_ICONS,
+          "without a result the icons return after one tick");
+}
+
 static void test_csb_f0402_facing_and_action_skill(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -20087,6 +20373,8 @@ static void test_csb_f0402_facing_and_action_skill(void)
     CHECK(csb_v1_runtime_perform_melee_action(
               &profile, 0, DM1_ACTION_PUNCH, &result) && !result.performed,
           "F0402 blocks a back-row champion with a living ally ahead");
+    CHECK(profile.action_damage == CSB_V1_ACTION_DAMAGE_CANT_REACH,
+          "F0402 leaves CAN'T REACH for F0385");
     profile.party_state.Champions[1].CurrentHealth = 0;
     CHECK(csb_v1_runtime_perform_melee_action(
               &profile, 0, DM1_ACTION_PUNCH, &result) && result.performed,
@@ -34182,6 +34470,7 @@ int main(int argc, char **argv)
     test_c37_group_approach_without_champions(0);
     test_c37_group_approach_without_champions(1);
     test_c37_group_approach_creates_empty_destination_thing_list();
+    test_c37_north_west_target_never_moves_east();
     test_csb_bump_freeze_creation();
     test_c31_attack_entry_interleaves_aspect_and_timing();
     test_c31_attack_turn_uses_shared_random();
@@ -34328,6 +34617,8 @@ int main(int argc, char **argv)
     test_csbwin_gameblock2_summary_applies_runtime_handoff();
     test_csbwin_item16_claims_live_ai_ownership();
     test_csb_f0407_closed_door_actions();
+    test_csb_f0190_melee_immunity_and_f0385_result();
+    test_csb_native_save_keeps_things_in_flight();
     test_csb_f0402_facing_and_action_skill();
     test_csb_f0231_f0311_source_gate();
     test_csb_melee_miss_publishes_f0308_luck();

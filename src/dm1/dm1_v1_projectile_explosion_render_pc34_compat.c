@@ -379,11 +379,11 @@ int dm1_v1_projectile_scale_units_for_energy(int depthIndex, int relativeCell,
     if (aspectIndex < 0 || aspectIndex >= DM1_PROJECTILE_ASPECT_COUNT ||
         kineticEnergy < 0 || kineticEnergy > 255) return scale;
     graphicInfo = DM1_ProjectileAspects[aspectIndex].graphicInfo;
-    if ((graphicInfo & 0x0100u) == 0u ||
-        (depthIndex <= 0 && kineticEnergy == 255)) return scale;
-    /* ReDMCSB DUNVIEW.C F0115: MEDIA720 PC34 uses max(2, scale *
-     * min(96, kineticEnergy + 1) / 256); other variants omit the floor. */
-    scale = (scale * ((kineticEnergy + 1 < 96) ? kineticEnergy + 1 : 96)) >> 8;
+    if ((graphicInfo & 0x0100u) == 0u) return scale;
+    /* ReDMCSB DUNVIEW.C F0115: scale * F0025(96, kineticEnergy + 1) / 256,
+     * and BASE.C F0025 returns the larger value. MEDIA720 PC34 adds a
+     * floor of 2; other variants omit it. */
+    scale = (scale * (kineticEnergy < 95 ? 96 : kineticEnergy + 1)) >> 8;
     return scale < 2 ? 2 : scale;
 }
 

@@ -223,7 +223,8 @@ int main(void)
     }
     if (root && root[0] && cache_root && cache_root[0]) {
         /* ANIM.C F1798 opcode 9 sets L5285 to zero, so opcode 11
-         * waits until the absolute VBlank count started by F1793. */
+         * waits until the absolute VBlank count started by F1793:
+         * 5, then until 12, then 3 more; the last wait is already over. */
         static const uint8_t relative_waits[] = {
             0,9, 0,10, 0,5, 0,11, 0,12, 0,9,
             0,10, 0,3, 0,11, 0,10, 0,1
@@ -236,7 +237,7 @@ int main(void)
                       script_path, data_path) &&
                   csb_v1_atari_st_animation_trace_script(data_path, relative_waits,
                       sizeof(relative_waits), &timing) && timing.valid &&
-                  timing.waited_vbl_count == 12u,
+                  timing.waited_vbl_count == 15u,
               "Atari waits use the source absolute VBlank count");
         CHECK(test_atari_blit_bounds(data_path),
               "original Atari IMG1 blits honor destination bounds and source origin");
@@ -252,9 +253,9 @@ int main(void)
             uint8_t early_palette[16][3], late_palette[16][3];
             CHECK(csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
                       data_path, replay_waits, sizeof(replay_waits), 6u,
-                      pixels, early_palette, &timing) && timing.waited_vbl_count == 11u &&
+                      pixels, early_palette, &timing) && timing.waited_vbl_count == 12u &&
                       csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
-                      data_path, replay_waits, sizeof(replay_waits), 11u,
+                      data_path, replay_waits, sizeof(replay_waits), 12u,
                       pixels, late_palette, &timing) &&
                       memcmp(early_palette, late_palette, sizeof(early_palette)) != 0,
                   "Atari frame replay preserves the palette until the absolute deadline");

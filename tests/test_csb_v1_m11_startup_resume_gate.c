@@ -2524,7 +2524,7 @@ int main(void) {
                 "M11 CSBWin resume mirrors object-in-hand into leader hand");
     profile = (CSB_V1_BootProfile*)view.csbBootProfile;
     if (profile) {
-        expect_true(profile->runtime.game_time == 0x01020304u,
+        expect_true(profile->runtime.game_time == 0x00020304u,
                     "M11 CSBWin resume applies GAMEBLOCK2 game time");
         expect_true(profile->runtime.party_state_valid == 1 &&
                     profile->runtime.party_state.ChampionCount == 2 &&

@@ -9754,6 +9754,7 @@ set(M11_SOURCES
     src/csb/csb_v1_atari_st_vblank.c
     src/csb/csb_v1_atari_st_animation_assets.c
     src/csb/csb_v1_atari_f0115_creature_plan.c
+    src/csb/csb_v1_f0385_action_damage.c
     src/csb/csb_v1_atari_f0115_projectile_plan.c
     src/csb/csb_v1_atari_f0115_explosion_plan.c
     src/csb/csb_v1_atari_f0115_click_bounds.c
@@ -16033,6 +16034,14 @@ if(BUILD_TESTING)
         target_link_libraries(test_csb_f31j_message_area PRIVATE firestaff_m10)
         add_test(NAME csb_f31j_message_area COMMAND test_csb_f31j_message_area)
     endif()
+
+    add_executable(test_csb_v1_f0385_action_damage
+        tests/test_csb_v1_f0385_action_damage.c
+        src/csb/csb_v1_f0385_action_damage.c
+        src/csb/csb_v1_atari_f0115_creature_plan.c)
+    target_include_directories(test_csb_v1_f0385_action_damage PRIVATE include)
+    add_test(NAME csb_v1_f0385_action_damage
+        COMMAND test_csb_v1_f0385_action_damage)
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_inscription_presentation.c")
         add_executable(test_csb_v1_inscription_presentation

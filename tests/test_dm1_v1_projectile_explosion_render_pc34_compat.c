@@ -865,7 +865,9 @@ static void test_projectile_sprite_blit_plan(void) {
     ASSERT_EQ(dm1_v1_projectile_scale_units_for_energy(1, 0, 3, 95),
               7, "D1 back lightning uses depth and kinetic scaling");
     ASSERT_EQ(dm1_v1_projectile_scale_units_for_energy(1, 0, 3, 0),
-              2, "MEDIA720 PC34 kinetic scale has a two-unit floor");
+              7, "a spent spell keeps 96/256 of its depth scale");
+    ASSERT_EQ(dm1_v1_projectile_scale_units_for_energy(0, 0, 10, 200),
+              25, "a strong spell is drawn larger than a weak one");
     ASSERT_EQ(dm1_v1_projectile_scale_units_for_energy(1, 0, 0, 0),
               21, "non-kinetic projectile keeps depth-only scaling");
 

@@ -1659,8 +1659,6 @@ int csb_v1_viewport_runtime_bind_projectile_material(
 int csb_v1_viewport_runtime_projectile_sprite_blit(
     const CSB_V1_ViewportRuntimeProjectileOverlayPlacement *placement,
     CSB_V1_ViewportRuntimeProjectileSpriteBlit *out_blit);
-int csb_v1_viewport_party_projectile_native_origin(
-    int view_cell, int sprite_width, int sprite_height, int *out_x, int *out_y);
 int csb_v1_viewport_runtime_projectile_object_sprite_blit(
     const CSB_V1_ViewportRuntimeProjectileOverlayPlacement *placement,
     CSB_V1_ViewportRuntimeProjectileObjectSpriteBlit *out_blit);
