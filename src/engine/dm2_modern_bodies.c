@@ -54,7 +54,7 @@ static Body *load_body(int file)
         for (unsigned i = 0; i < body->sculpt.vertexCount; ++i)
             top = fmaxf(top, body->pose[i][1]);
         /* Nobody stands through the ceiling. The Tree Gorgon grows outdoors. */
-        if (file != 118 && body->scale * top > 0.68f) body->scale = 0.68f / top;
+        if (file != 118 && file < 207 && body->scale * top > 0.68f) body->scale = 0.68f / top;
     }
     return body->pose ? body : NULL;
 }
@@ -187,19 +187,21 @@ int dm2_modern_body_build(const DM2_ModernBody *body, DM2_ModernMeshVertex *out,
 {
     const float turn[4] = { sinf(body->turn), cosf(body->turn), sinf(body->lean), cosf(body->lean) };
     const Body *known;
-    float size;
+    float size, mirror;
     if (body->kind) return build_item(body, turn, out, capacity);
     known = load_body(body->model);
     if (!known || known->sculpt.indexCount > (unsigned)capacity ||
         !dm1_modern_creature_sculpt_pose(&known->sculpt, body->phase, body->attack,
                                          known->pose)) return 0;
     size = known->scale * body->size;
+    mirror = body->width < 0 ? -1.0f : 1.0f;
     for (unsigned i = 0; i < known->sculpt.indexCount; ++i) {
         const unsigned vertex = known->sculpt.indices[i];
         const float *from = known->pose[vertex];
-        const float p[3] = { from[0] * size, from[1] * size, from[2] * size };
+        const float p[3] = { mirror * from[0] * size, from[1] * size, from[2] * size };
+        const float n[3] = { mirror * from[3], from[4], from[5] };
         memset(&out[i], 0, sizeof(out[i]));
-        place(body, turn, p, from + 3, &out[i]);
+        place(body, turn, p, n, &out[i]);
         memcpy(out[i].uv, known->sculpt.vertices[vertex].uv, sizeof(out[i].uv));
     }
     return (int)known->sculpt.indexCount;

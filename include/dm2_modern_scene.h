@@ -90,6 +90,7 @@ typedef struct DM2_ModernFixture {
     float out;            /* how far rock or leaves stand out from the wall */
     int state;            /* on a wall, 0 for its first picture: a lever that is
                              up, a cold torch or hearth, open curtains */
+    int figure;           /* 1 when a sculpted body stands for its main part */
 } DM2_ModernFixture;
 
 /* A jointed creature or a loose item. */
@@ -102,7 +103,8 @@ typedef struct DM2_ModernBody {
     float lean;           /* radians that its top leans away from its way */
     float size;           /* 1 is the size of the DM1 graphic */
     float width;          /* item: source pixels of its width one square
-                             ahead, negative for the mirrored model */
+                             ahead, negative for the mirrored model.
+                             creature: negative for the mirrored model */
     float tint[3];        /* 1 keeps the colors of the model; a flask takes
                              it as the linear color of its drink */
     float phase, attack;  /* walk in radians, blow from 0 to 1 */

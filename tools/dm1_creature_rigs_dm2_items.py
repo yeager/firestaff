@@ -41,3 +41,11 @@ item(203, "Horned helmet", "08a021c7c475b8085edbf2122bade4ce4cb5551e6caedab42c63
 item(204, "Spiked club", "0cf891154302a8cbaba5f24ef6bb5629ec58de1e941c406500ce47aada3607f2", turn(Z, 128))
 item(205, "Ring mail", "b69a69aa12b4f7ba51a18eda5e44a121892ea4ec6f7cec1da5c149fe47ce60c4", turn(X, -52), grade=lambda c: 1.15 * c**0.55)
 item(206, "Dragon staff", "a9cf26af371ea15bcc5ca55d517c8521273cbf347fbd26c5a10e20286b370f5e", turn(X, 30) @ turn(Z, -90) @ turn(Y, -90), grade=lambda c: c**0.85)
+
+# Still figures on walls and the wood of trees, one pixel wide and upright (tables s_figures).
+STILL = np.eye(3)
+item(210, "Miner's skeleton", "337f30e159e7fd76dbb68cada8207c2b4fa4c068e251e6bf0e645ccecfd31567", STILL, stretch=(1, 1, 0.55))
+item(211, "Gargoyle", "4e542dfd2170dee7fb7a0f5d2f03d978a1729bb3b71f1b6d6dedb904a092e786", STILL, stretch=(1, 1, 0.8))
+item(212, "Knight on a tomb slab", "026c3fbe2940a81ae2f13a88e9d799ac13f97e179c20b4598e0721fcf4dfe0b4", STILL, stretch=(1.55, 1, 1))
+item(213, "Oak with hollows", "38b3e1e9e5dadefa945f9e3934cfba903772f0400078f153d9bf1431a71e1410", STILL, grade=lambda c: 1.0 * c**0.75 * (1.12, 0.95, 0.80))
+item(214, "Skull in a wall", "337f30e159e7fd76dbb68cada8207c2b4fa4c068e251e6bf0e645ccecfd31567", turn(Z, 30))

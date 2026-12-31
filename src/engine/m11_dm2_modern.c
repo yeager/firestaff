@@ -527,6 +527,60 @@ static void add_effect(DM2_ModernScene *scene, int effect, float x, float z,
     quad->relight = shade;
 }
 
+/* Still things that are sculpted like the creatures: figures on walls and the
+ * wood of trees. On a wall the place is that of dm2_modern_wall_fixtures.inc,
+ * in the view of a wall one square ahead. */
+typedef struct Figure {
+    uint8_t wall, type, file;
+    float x, foot, out, wide; /* middle, lowest row, distance and width */
+} Figure;
+
+static const Figure s_figures[] = {
+    { 1, 94, 210, 109.0f, 92.0f, 3.0f, 62.0f },   /* skeleton of a miner */
+    { 1, 129, 211, 113.5f, 107.0f, 14.0f, 58.0f }, /* gargoyle */
+    { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f },   /* knight on a slab */
+    { 1, 113, 214, 112.0f, 72.5f, 4.0f, 17.0f },  /* skull */
+    { 0, 20, 213, 0, 0, 0, 100.0f } };              /* oak */
+
+/* The body for a fixture, when its files are there. */
+static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
+{
+    const Figure *made = NULL;
+    DM2_ModernBody body = {0};
+    for (size_t i = 0; i < sizeof(s_figures) / sizeof(s_figures[0]) && !made; ++i)
+        if (s_figures[i].type == f->type && !s_figures[i].wall == !f->wall) made = &s_figures[i];
+    if (!made || !s_known || scene->body_count >= DM2_SCENE_BODY_MAX) return;
+    body.model = made->file;
+    body.tint[0] = body.tint[1] = body.tint[2] = 1.0f;
+    if (f->wall) {
+        const float out = made->out / 160.0f + f->out;
+        const float along = (f->heading ? -1.0f : 1.0f) * (made->x - DM2_SCENE_CENTER_X) / 160.0f;
+        body.x = f->x + (f->wall == 1 ? along : f->wall == 2 ? -out : out);
+        body.y = (DM2_SCENE_HORIZON - made->foot) / 160.0f;
+        body.z = f->z + (f->wall == 1 ? -out : f->wall == 2 ? -along : along);
+        body.turn = f->wall == 1 ? 3.1415927f : f->wall == 2 ? -1.5707963f : 1.5707963f;
+        body.width = f->heading ? -1.0f : 1.0f;
+        body.size = made->wide * 125.4f / 160.0f;
+    } else {
+        static const int ahead[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
+        const int *way = ahead[scene->direction & 3];
+        const int side = (int)lroundf(f->x), forward = (int)lroundf(f->z);
+        const int mx = scene->party_x + forward * way[0] - side * way[1];
+        const int my = scene->party_y + forward * way[1] + side * way[0];
+        body.x = f->x;
+        body.y = -DM2_SCENE_GROUND;
+        body.z = f->z;
+        body.size = made->wide;
+        /* Each tree has a way of its own, which the leaves in add_tree need. */
+        f->out = 0.7f * (float)((7 * mx + 13 * my) & 15) -
+            1.5707963f * (float)scene->direction;
+        body.turn = f->out;
+    }
+    if (!s_known(&body)) return;
+    f->figure = 1;
+    scene->bodies[scene->body_count++] = body;
+}
+
 static int spiked_ball(int type)
 {
     return type == 27 || type == 42 || type == 43 || type == 49 || type == 52 || type == 69 ||
@@ -559,6 +613,7 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     }
     /* What floats has a fainter shadow. */
     add_blob(scene, f->x, f->z, spiked_ball(p->type) ? 0.2f : 0.36f, spiked_ball(p->type) ? 0.4f : 0.7f);
+    add_figure(scene, f);
     if (p->type == 22) add_effect(scene, 1, f->x, f->z, 0.43f, 0.80f, 0.32f, 1.0f);
     if (p->type == 19 || p->type == 37)
         add_effect(scene, p->type == 19 ? 2 : 3, f->x, f->z, 0.13f, 0.72f, 0.78f, 0.7f);
@@ -725,6 +780,7 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     /* Pictures 0 to 3 are the first state in four places, the next ones the
      * second, and so on for what moves. */
     f->state = p->field >> 2;
+    add_figure(scene, f);
     if ((p->type == 25 || p->type == 56) && f->state) {
         const float away = out + (p->type == 25 ? 0.075f : 0.06f);
         const int hearth = p->type == 56;

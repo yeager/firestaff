@@ -625,11 +625,41 @@ def barbarian(model):
     model.maps["colour"][at] *= 1 + dirt[:, None] * (np.array((0.55, 0.44, 0.36)) - 1)
 
 
+def skull(model):
+    """DM2: the front of the miner's skull, which looks out of another wall."""
+    m = model.middle()
+    model.drop(~((m[:, 2] > -0.37) & (m[:, 1] > 1.385) & (np.linalg.norm(m - (0.50, 1.55, -0.34), axis=1) < 0.26)))
+    # Empty the rest of the maps, which keeps the files small.
+    used = np.zeros(model.maps["colour"].shape[:2])
+    used[model.texels()[2]] = 1
+    used = gaussian_filter(used, 6)[..., None] > 0.02
+    for name, plain in (("colour", 0.4), ("surface", 0.5), ("normal", (0.5, 0.5, 1.0))):
+        model.maps[name] = np.where(used, model.maps[name], plain)
+
+
+def gargoyle(model):
+    """DM2: plain stone between the legs."""
+    def here(p):
+        inside = lambda v, r: np.clip((r - np.abs(v)) / 0.04, 0, 1)
+        return inside(p[:, 0] - 0.01, 0.13) * inside(p[:, 1] - 0.34, 0.20) * np.clip((p[:, 2] + 0.10) / 0.05, 0, 1)
+
+    edges = np.unique(np.sort(np.concatenate([model.f[:, [0, 1]], model.f[:, [1, 2]], model.f[:, [2, 0]]]), axis=1), axis=0)
+    a, b = np.concatenate([edges, edges[:, ::-1]]).T
+    count = np.maximum(np.bincount(a, minlength=len(model.p)), 1)[:, None]
+    much = here(model.p)[:, None]
+    for _ in range(150):
+        mean = np.stack([np.bincount(a, model.p[b, k], len(model.p)) for k in range(3)], 1) / count
+        model.p = model.p + 0.6 * much * (mean - model.p)
+    p, _, at = model.texels()
+    share = np.clip(2 * here(p), 0, 1)[:, None]
+    model.maps["normal"][at] = model.maps["normal"][at] * (1 - share) + share * (0.5, 0.5, 1.0)
+
+
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
     0: scorpion, 1: swamp_slime, 3: wizard_eye, 5: ruster, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man,
-    109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man,
+    109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull,
 }
 
 if __name__ == "__main__":

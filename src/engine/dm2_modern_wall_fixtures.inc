@@ -612,7 +612,8 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         break;
     }
     case 9:
-        wall_knight(f);
+        if (!f->figure) wall_knight(f);
+        else wall_ball(f, 112, 56, 11.0f, 2.0f, 2.0f, 1.4f, &(const Dm2Paint){ {0.05f, 0.10f, 1.3f}, 1 });
         break;
     case 30: case 112: case 117: case 123: case 124:
         wall_obelisk(f);
@@ -645,7 +646,7 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_spikes(f);
         break;
     case 94:
-        wall_miner(f);
+        if (!f->figure) wall_miner(f);
         break;
     case 115:
         wall_crystals(f);
@@ -654,7 +655,7 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_web(f);
         break;
     case 113:
-        wall_skull(f);
+        if (!f->figure) wall_skull(f);
         break;
     case 129:
         wall_gargoyle(f);

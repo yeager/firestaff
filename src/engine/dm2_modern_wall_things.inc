@@ -499,6 +499,13 @@ static void wall_gargoyle(const DM2_ModernFixture *f)
     static const float resting[][4] = { {131, 74, 13, 5}, {137, 87, 16, 4}, {132, 97, 22, 3} };
     static const Dm2Paint gray = { {0.23f, 0.27f, 0.22f}, 3 };
     const Dm2Paint *stone = &gray;
+    wall_bar(f, 88, 78, 19, 88, 44, 19, 1.8f, 2.4f, 4, &s_paintOak);
+    wall_bar(f, 88, 45, 19, 88, 41, 19, 2.8f, 2.4f, 4, &s_paintDark);
+    if (f->figure) {
+        wall_ball(f, 119.2f, 50.2f, 22.6f, 1.3f, 0.8f, 1.0f, &s_glowRed);
+        wall_ball(f, 125.2f, 50.2f, 22.6f, 1.3f, 0.8f, 1.0f, &s_glowRed);
+        return;
+    }
     wall_box(f, 99, 99, 141, 107, 28, stone);
     wall_ball(f, 120, 87, 12, 14, 13, 13, stone);
     wall_ball(f, 120, 74, 11, 12, 9, 9, stone);
@@ -526,8 +533,6 @@ static void wall_gargoyle(const DM2_ModernFixture *f)
     wall_bar(f, 113.5f, 67, 25, 118, 68, 27.4f, 0.6f, 0.6f, 3, &s_paintDark);
     wall_bar(f, 118, 68, 27.4f, 122.5f, 67, 25, 0.6f, 0.6f, 3, &s_paintDark);
     wall_ball(f, 120, 91.5f, 26, 0.9f, 0.9f, 0.5f, &s_paintDark);
-    wall_bar(f, 88, 78, 19, 88, 44, 19, 1.8f, 2.4f, 4, &s_paintOak);
-    wall_bar(f, 88, 45, 19, 88, 41, 19, 2.8f, 2.4f, 4, &s_paintDark);
     for (int i = 0; i < 4; ++i)
         wall_bar(f, 85.5f, 59.0f + 2 * (float)i, 21, 90, 59.0f + 2 * (float)i, 22, 1.2f, 1.2f, 3,
                  stone);

@@ -397,6 +397,30 @@ static void add_leaf_ball(const Dm2Frame *frame, int mx, int my, int id, const f
     }
 }
 
+/* Leaves on the sculpted oak, file 213. The places are the ends of its boughs
+ * in widths of the model, and a few more to fill the crown. */
+static void add_oak_leaves(const Dm2Frame *frame, const DM2_ModernFixture *f)
+{
+    static const float ends[][3] = { {-0.47f, 0.69f, 0.11f}, {0.30f, 0.86f, 0.11f},
+        {-0.37f, 0.76f, 0.17f}, {0.38f, 0.74f, 0.08f}, {-0.50f, 0.53f, -0.20f},
+        {0.47f, 0.60f, -0.08f}, {-0.39f, 0.55f, -0.30f}, {-0.23f, 0.86f, 0.05f},
+        {0.50f, 0.49f, -0.13f}, {0.12f, 0.80f, 0.22f}, {0.02f, 0.98f, 0.0f},
+        {-0.16f, 0.90f, -0.24f}, {0.20f, 0.88f, -0.26f}, {-0.10f, 0.84f, 0.30f},
+        {0.26f, 0.72f, 0.30f} };
+    const float unit = 100.0f / 125.4f, c = cosf(f->out), s = sinf(f->out);
+    const float distance = f->z + DM2_SCENE_EYE;
+    const int mx = (int)lroundf(frame->x + f->x * frame->right[0] + f->z * frame->ahead[0]);
+    const int my = (int)lroundf(frame->y + f->x * frame->right[1] + f->z * frame->ahead[1]);
+    const int leaves = distance < 2.6f ? 330 : distance < 3.7f ? 180 : 100;
+    const float grow = distance < 2.6f ? 1.0f : distance < 3.7f ? 1.3f : 1.7f;
+    for (int i = 0; i < (int)SDL_arraysize(ends) && s_dm2gl.count <= s_dm2gl.limit; ++i) {
+        const float *e = ends[i];
+        const float at[3] = { f->x + unit * (e[2] * s - e[0] * c), unit * (e[1] + 0.03f) - DM2_SCENE_GROUND,
+                              f->z + unit * (e[2] * c + e[0] * s) };
+        add_leaf_ball(frame, mx, my, i, at, 0.16f + 0.04f * hash3(mx, my, i, 106), leaves, grow);
+    }
+}
+
 /* A leafy tree: a trunk that forks twice and a cloud of leaves at the ends. */
 static void add_tree(const Dm2Frame *frame, float x, float z)
 {
@@ -570,7 +594,8 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_twisted_tree(frame, x, z);
         break;
     case 20:
-        add_tree(frame, x, z);
+        if (f->figure) add_oak_leaves(frame, f);
+        else add_tree(frame, x, z);
         break;
     case 45:
         add_barrel(frame, x, z);
