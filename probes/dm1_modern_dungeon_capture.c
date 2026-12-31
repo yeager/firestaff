@@ -12,6 +12,7 @@
  * Outputs contain derived game imagery. Keep them outside Git. */
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
+#include "dm1_v1_c15_layout_pc34_compat.h"
 #include "m11_game_view.h"
 #include "main_loop_m11.h"
 #include "render_sdl_m11.h"
@@ -185,6 +186,15 @@ int main(int argc,char **argv)
                 for(const char *c=burst+7;*c;c++)lane+=(*c=='e')-(*c=='w');
                 in.mapIndex=map;in.mapX=x+dx[dir&3]*ahead-dy[dir&3]*lane;
                 in.mapY=y+dy[dir&3]*ahead+dx[dir&3]*lane;
+                /* A fluxcage (32) is drawn from its record on the square. */
+                if(in.explosionType==C050_EXPLOSION_FLUXCAGE){
+                    DM1_C15PoolReservationPc34 cage;
+                    in.attack=0;in.centered=0;in.cell=0;
+                    if(!dm1_v1_c15_pool_reserve_pc34(view.world.things,&cage) ||
+                       !dm1_v1_c15_pool_initialize_and_link_pc34(&cage,view.world.dungeon,
+                           C050_EXPLOSION_FLUXCAGE,0,0,0,map,in.mapX,in.mapY))
+                        fprintf(stderr,"%s: no fluxcage\n",name);
+                }
                 (void)F0821_EXPLOSION_Create_Compat(&in,&view.world.explosions,&slot,&event);
             }
         }

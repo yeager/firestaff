@@ -297,12 +297,49 @@ static float volume_light(const Volume *v,float x,float y,float light[3])
     return cover*fade;
 }
 
+/* The cage as a lattice of glowing strands in the front face of its square
+ * and a dimmer one in the back. U and v span the front face. Eye is where the
+ * party looks and back the size of a step in the front in the back face. */
+static float cage_light(float u,float v,const float eye[2],float back,
+    const float thin[2],float seconds,float light[3])
+{
+    static const float tone[3]={0.68f,1.0f,0.08f},white[3]={1.0f,1.0f,0.75f};
+    float cover=0.0f;
+    light[0]=light[1]=light[2]=0.0f;
+    for(int layer=0;layer<2;layer++){
+        const float px=layer?eye[0]+(u-eye[0])*back:u;
+        const float py=layer?eye[1]+(v-eye[1])*back:v;
+        const float turn=seconds*1.9f+layer;
+        if(px<=0.0f || py<=0.0f || px>=1.0f || py>=1.0f)continue;
+        const float edgeX=px<0.5f?px:1.0f-px,edgeY=py<0.5f?py:1.0f-py;
+        const float edge=ramp(0.0f,0.06f,edgeX)*ramp(0.0f,0.06f,edgeY);
+        const float qx=px*6.0f+layer*0.5f+0.055f*sinf(py*21.0f+turn);
+        const float qy=py*5.0f+layer*0.5f+0.055f*sinf(px*23.0f-turn);
+        const float dx=(qx-floorf(qx)-0.5f)/6.0f,dy=(qy-floorf(qy)-0.5f)/5.0f;
+        const float ax=dx*dx/(thin[0]*thin[0]),ay=dy*dy/(thin[1]*thin[1]);
+        const float cx=1.0f/((1.0f+0.5f*ax)*(1.0f+0.5f*ax));
+        const float cy=1.0f/((1.0f+0.5f*ay)*(1.0f+0.5f*ay));
+        /* Pulses run along the strands. */
+        float runX=0.5f+0.5f*cosf(6.2832f*(py*2.0f+seconds*0.8f+0.37f*floorf(qx)));
+        float runY=0.5f+0.5f*cosf(6.2832f*(px*2.0f-seconds*0.8f+0.41f*floorf(qy)));
+        runX=0.55f+0.9f*runX*runX*runX;runY=0.55f+0.9f*runY*runY*runY;
+        const float near2=(dx*dx+dy*dy)/0.0003f,knot=1.0f/((1.0f+near2)*(1.0f+near2));
+        const float hot=cx*runX+cy*runY+knot;
+        const float soft=runX/(4.0f+ax)+runY/(4.0f+ay)+0.5f*knot;
+        const float here=layer?0.38f*edge:0.35f+0.65f*edge;
+        for(int c=0;c<3;c++)light[c]+=here*(tone[c]*(0.55f*soft*soft+0.42f*hot)+
+            white[c]*hot*hot*hot*0.16f)+tone[c]*0.002f*edge;
+        cover+=here*0.35f*(hot<1.0f?hot:1.0f);
+    }
+    return cover<0.6f?cover:0.6f;
+}
+
 /* One effect as a glowing or thick volume in the place of its bitmap. The
  * pixels that the original shows of the bitmap also bound the volume, so a
  * nearer wall, door or creature keeps hiding its part. */
 static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owners,
     int number,int kind,const Extent *e,
-    float middle,int above,int below,float seconds)
+    float middle,int above,int below,float seconds,const Dm1ModernCage *cage)
 {
     static float shown[CELLS];
     static uint8_t encode[1025];
@@ -310,7 +347,7 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
     const int wide=e->right-e->left+1,high=e->bottom-e->top+1;
     const float size=(float)(wide<high?wide:high);
     /* On the party's own square the bitmap covers the view (F0115). */
-    const int around=fills_view(e);
+    const int around=!cage && fills_view(e);
     const int burst=kind!=DM1_EFFECT_BOLT && kind!=DM1_EFFECT_MAGIC &&
         kind!=DM1_EFFECT_SLIME && size>24.0f;
     const float radius=around?138.0f:kind==DM1_EFFECT_BOLT?(1.55f*high>0.36f*wide?1.55f*high:0.36f*wide):
@@ -326,7 +363,7 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
     float most=0.0f,sigma=radius/(kind==DM1_EFFECT_BOLT?4.0f:7.0f);
     sigma=sigma<1.0f?1.0f:sigma>15.0f?15.0f:sigma;
     for(int i=0;i<CELLS;i++)shown[i]=around || owners[i]==number;
-    if(!around)blur(shown,WIDTH,HEIGHT,sigma);
+    if(!around && !cage)blur(shown,WIDTH,HEIGHT,sigma);
     for(int i=0;i<CELLS;i++)if(shown[i]>most)most=shown[i];
     if(most<=0.0f || radius<1.0f)return;
     if(!encode[1024])for(int i=0;i<=1024;i++)
@@ -347,6 +384,24 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
     if(right>WIDTH || around)right=WIDTH;
     if(top<=0 || around)top=-above;
     if(bottom>=HEIGHT || around)bottom=HEIGHT+below;
+    float eye[2]={0.0f,0.0f},thin[2]={0.0f,0.0f},back=1.0f;
+    if(cage){
+        const float right0=cage->left+cage->width,bottom0=cage->top+cage->height;
+        if(cage->width<4.0f || cage->height<4.0f)return;
+        left=cage->left<=0.0f?0:cage->left<WIDTH?(int)cage->left:WIDTH;
+        right=right0>=WIDTH?WIDTH:right0>0.0f?(int)ceilf(right0):0;
+        top=cage->top<=0.0f?(cage->top<-above?-above:(int)floorf(cage->top)):(int)cage->top;
+        bottom=bottom0>HEIGHT+below?HEIGHT+below:(int)ceilf(bottom0);
+        if(right<=left || bottom<=top)return;
+        fine=cage->width>90.0f?2:FINE;
+        if(fine>scale)fine=scale;
+        /* One square of the first face spans the focal length over its depth. */
+        eye[0]=(middle-cage->left)/cage->width;
+        eye[1]=(37.1f-cage->top)/cage->height;
+        back=1.0f+0.8f*cage->width/290.0f;
+        thin[0]=0.004f+0.45f/(cage->width*fine);
+        thin[1]=0.006f+0.45f/(cage->height*fine);
+    }
     const int columns=(right-left)*fine;
     int have=-1000000;
     for(int y=top*scale;y<bottom*scale;y++){
@@ -361,9 +416,13 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
                 const float sx=left+(i-0.5f)/fine-0.5f;
                 float *t=texture[k][i],light[3];
                 t[0]=t[1]=t[2]=t[3]=0.0f;
-                const float there=ramp(0.02f,kind==DM1_EFFECT_BOLT?0.12f:0.22f,sample(shown,sx,sy)/most);
+                const float there=cage?sample(shown,sx,sy):
+                    ramp(0.02f,kind==DM1_EFFECT_BOLT?0.12f:0.22f,sample(shown,sx,sy)/most);
                 if(there<=0.0f)continue;
-                t[3]=there*volume_light(&volume,(sx-midX)/radius,(midY-sy)/radius,light);
+                t[3]=there*(cage?
+                    cage_light((sx+0.5f-cage->left)/cage->width,(sy+0.5f-cage->top)/cage->height,
+                        eye,back,thin,seconds,light):
+                    volume_light(&volume,(sx-midX)/radius,(midY-sy)/radius,light));
                 for(int c=0;c<3;c++){
                     /* The toe keeps the faint rim of a glow from showing. */
                     const float l=there*light[c]*light[c]/(light[c]+0.03f)*256.0f;
@@ -397,7 +456,8 @@ static void draw_volume(uint8_t *canvas,int stride,int scale,const uint8_t *owne
 
 void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *owners,const uint8_t *kinds,int count,
-    const uint8_t (*colors)[3],float middle,int above,int below,float seconds)
+    const uint8_t (*colors)[3],float middle,int above,int below,float seconds,
+    const Dm1ModernCage *cages)
 {
     static float light[3][GLOW_W*GLOW_H];
     Extent extents[DM1_MODERN_EFFECT_MAX+1];
@@ -424,6 +484,12 @@ void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
         Extent *e=&extents[n];
         if(!e->pixels || kinds[n]==DM1_EFFECT_THING)continue;
         float strongest=1.0f;
+        if(kinds[n]==DM1_EFFECT_CAGE){
+            /* The strands cover little of the face, so they light up less. */
+            e->tint[0]=52.0f;e->tint[1]=62.0f;e->tint[2]=17.0f;
+            add_light(owners,n,kinds[n],e,seconds,light);
+            continue;
+        }
         for(int k=0;k<3;k++){
             e->tint[k]/=weights[n];
             if(e->tint[k]>strongest)strongest=e->tint[k];
@@ -446,7 +512,8 @@ void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     }
     draw_light(canvas,stride,scale,above,below,light);
     for(int n=1;n<=count;n++)if(extents[n].pixels &&
-        kinds[n]!=DM1_EFFECT_SPARKS && kinds[n]!=DM1_EFFECT_THING)
+        kinds[n]!=DM1_EFFECT_SPARKS && kinds[n]!=DM1_EFFECT_THING &&
+        (kinds[n]!=DM1_EFFECT_CAGE || cages))
         draw_volume(canvas,stride,scale,owners,n,kinds[n],&extents[n],middle,
-            above,below,seconds);
+            above,below,seconds,kinds[n]==DM1_EFFECT_CAGE?&cages[n]:NULL);
 }

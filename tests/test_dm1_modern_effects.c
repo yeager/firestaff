@@ -9,6 +9,9 @@
 enum { WIDTH=224, HEIGHT=136, TOP=12 };
 static uint8_t canvas[WIDTH*TOP*HEIGHT*TOP*4],owners[WIDTH*HEIGHT],colors[WIDTH*HEIGHT][3];
 
+/* The front of the square ahead. */
+static const Dm1ModernCage cages[2]={{0.0f,0.0f,0.0f,0.0f},{32.0f,9.0f,160.0f,111.0f}};
+
 static double draw(int scale,int kind,float seconds)
 {
     uint8_t kinds[2]={0,(uint8_t)kind};
@@ -16,7 +19,7 @@ static double draw(int scale,int kind,float seconds)
     memset(canvas,40,sizeof(canvas));
     timespec_get(&a,TIME_UTC);
     dm1_modern_effects_draw(canvas,WIDTH*scale*4,scale,owners,kinds,1,
-                            (const uint8_t (*)[3])colors,112.0f,0,0,seconds);
+                            (const uint8_t (*)[3])colors,112.0f,0,0,seconds,cages);
     timespec_get(&b,TIME_UTC);
     return (double)(b.tv_sec-a.tv_sec)*1e3+(double)(b.tv_nsec-a.tv_nsec)*1e-6;
 }
@@ -72,11 +75,29 @@ int main(int argc,char **argv)
         memset(owners,1,sizeof(owners));
         memset(canvas,40,sizeof(canvas));
         dm1_modern_effects_draw(canvas+20*WIDTH*4,WIDTH*4,1,owners,kinds,1,
-                                (const uint8_t (*)[3])colors,-150.0f,16,12,1.0f);
+                                (const uint8_t (*)[3])colors,-150.0f,16,12,1.0f,NULL);
         for(int y=0;y<HEIGHT+40;y++)for(int i=0;i<WIDTH*4;i++)
             changed[y<4?0:y<20?1:y<HEIGHT+20?2:y<HEIGHT+32?1:3]+=canvas[y*WIDTH*4+i]!=40;
         if(changed[0] || !changed[1] || !changed[2] || changed[3]){
             fprintf(stderr,"rows: %d %d %d %d\n",changed[0],changed[1],changed[2],changed[3]);bad=1;
+        }
+    }
+    /* A cage shows strands and gaps, and only where its square is open. */
+    {
+        int lit=0,open=0,outside=0;
+        for(int i=0;i<WIDTH*HEIGHT;i++){
+            const int x=i%WIDTH,y=i/WIDTH;
+            owners[i]=x>=32 && x<112 && y>=9 && y<120;
+            colors[i][0]=colors[i][1]=colors[i][2]=0;
+        }
+        draw(4,DM1_EFFECT_CAGE,1.0f);
+        for(int i=0;i<WIDTH*HEIGHT;i++){
+            const uint8_t *p=at(4,i%WIDTH,i/WIDTH);
+            if(owners[i]){lit+=p[1]>150 && p[1]>p[2];open+=p[1]<90;}
+            else if(i%WIDTH>150)outside+=p[1]>90;
+        }
+        if(lit<400 || open<800 || outside){
+            fprintf(stderr,"cage: %d lit, %d open, %d outside\n",lit,open,outside);bad=1;
         }
     }
     memset(owners,0,sizeof(owners));
@@ -87,7 +108,8 @@ int main(int argc,char **argv)
             double t[2];
             disc(100,60,9);t[0]=draw(scale,DM1_EFFECT_FIRE,1.0f);
             memset(owners,1,sizeof(owners));t[1]=draw(scale,DM1_EFFECT_FIRE,1.0f);
-            printf("scale %d: fireball %.1f ms, whole view %.1f ms\n",scale,t[0],t[1]);
+            printf("scale %d: fireball %.1f ms, whole view %.1f ms, cage %.1f ms\n",
+                   scale,t[0],t[1],draw(scale,DM1_EFFECT_CAGE,1.0f));
         }
     }
     if(!bad)puts("effects: ok");

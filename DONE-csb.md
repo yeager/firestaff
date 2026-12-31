@@ -25284,3 +25284,9 @@ The stone shader also accepts the pixels just outside a face that complete
 its last 2 x 2 block. Without them, software OpenGL drew a two pixel wide
 line between wall squares. This was seen and checked in captures only on
 software OpenGL.
+
+## CSB Modern Fluxcage
+
+The Fluxcage is a lattice of glowing strands in the plane of the field, with a
+dimmer one behind it, in place of the scaled G077 bitmap.
+`csb_v22_wide_teleporter_gl_original_E` covers the field route.

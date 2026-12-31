@@ -14492,3 +14492,15 @@ the party's own square was missing in Original and Modern: its patterns are
 G495 to G497, which it shares with poison (F0115), and not the objects from
 G498. `dm1_modern_effects`, `dm1_v1_f0663_smoke_material_pc34_compat` and
 `m11_dm1_side_creatures_real` cover this.
+
+## DM1 Fluxcage in the view
+
+F0224 created the cage and its removal event, but no drawing step followed.
+`m11_draw_dm1_fluxcage_at` now ends each F0115 call with it, except the first
+pass of a door square (DUNVIEW.C F0115:1956-1961), through the F0113 field
+route with graphic 77 and the two random draws of F0113. F0446 hides it.
+Modern draws a lattice in the near and the far face of the square instead
+(`DM1_EFFECT_CAGE`), also beside the original view.
+`m11_dm1_side_creatures_real` checks the opening at D0, D1 and D2 on the
+original files, and `dm1_modern_effects` the lattice. The picture was not
+compared with an emulator capture of the original.

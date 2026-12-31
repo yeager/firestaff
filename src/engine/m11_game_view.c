@@ -65474,6 +65474,8 @@ static struct {
     uint8_t saved[M11_DM1_EFFECT_PAGES][M11_VIEWPORT_W*M11_VIEWPORT_H];
     uint8_t under[M11_DM1_EFFECT_PAGES][M11_VIEWPORT_W*M11_VIEWPORT_H];
     uint8_t underColor[M11_VIEWPORT_W*M11_VIEWPORT_H];
+    uint8_t things[3][M11_VIEWPORT_W*M11_VIEWPORT_H]; /* Records after it. */
+    Dm1ModernCage cages[DM1_MODERN_EFFECT_MAX+1];
 } s_m11_dm1_modern_effects;
 
 /* The records of the view that a later writer clears. */
@@ -65489,6 +65491,10 @@ static uint8_t *m11_dm1_modern_effect_record(int page)
         s_m11_dm1_surface_notes };
     return pages[page];
 }
+
+/* The records of doors, creatures and items. A nearer one can have the same
+ * color as the effect that it covers. */
+static const int s_m11_dm1_modern_effect_things[3] = { 2, 7, 8 };
 
 /* The first view pixel in the whole frame or in a page of the view alone. */
 static const unsigned char *m11_dm1_modern_effect_page(
@@ -65544,12 +65550,37 @@ static void m11_dm1_modern_effect_end(const unsigned char *frame,int stride,
         }
         s_m11_dm1_modern_effects.owners[at]=(uint8_t)number;
         s_m11_dm1_modern_effects.colors[at]=color;
+        for(int i=0;i<3;i++)s_m11_dm1_modern_effects.things[i][at]=
+            m11_dm1_modern_effect_record(s_m11_dm1_modern_effect_things[i])[at];
         changed=1;
     }
     if(!changed)return;
     s_m11_dm1_modern_effects.kinds[number]=(uint8_t)kind;
     s_m11_dm1_modern_effects.draws[number]=(uint8_t)s_m11_dm1_projectile_draws.count;
     s_m11_dm1_modern_effects.count=number;
+}
+
+/* The near face of a square. The zones of F0113 (C702 to C717) follow it from
+ * D1 on. Z is its distance from the eye. */
+static Dm1ModernCage m11_dm1_modern_cage(float across,float z,float center,
+    float focal,float horizon)
+{
+    const Dm1ModernCage cage={center+(across-0.5f)*focal/z,horizon-50.9f/z,
+                              focal/z,201.2f/z};
+    return cage;
+}
+
+/* The color of the bare wall, floor or ceiling below an effect that still
+ * shows here, or -1. */
+static int m11_dm1_modern_effect_under(const M11_GameViewState *state,size_t at,
+    uint8_t shown)
+{
+    if(s_m11_dm1_modern_effects.owner!=state || !s_m11_dm1_modern_effects.count ||
+       !s_m11_dm1_modern_effects.owners[at] || s_m11_dm1_modern_effects.colors[at]!=shown ||
+       !s_m11_dm1_modern_effects.under[0][at] || s_m11_dm1_modern_effects.under[2][at] ||
+       s_m11_dm1_modern_effects.under[3][at] || s_m11_dm1_modern_effects.under[7][at] ||
+       s_m11_dm1_modern_effects.under[8][at])return -1;
+    return s_m11_dm1_modern_effects.underColor[at];
 }
 
 /* M613 = 454, plus the first bitmap of G0210 aspect 3 (9), plus 1. */
@@ -72597,7 +72628,8 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
                                    unsigned char* framebuffer,
                                    int fbW,
                                    int fbH,
-                                   const DM1_FieldRenderPlanPc34* plan) {
+                                   const DM1_FieldRenderPlanPc34* plan,
+                                   int fluxcage) {
     const M11_AssetSlot* field;
     const M11_AssetSlot* mask = NULL;
     DM1_FieldAssetBindingPc34 binding;
@@ -72616,6 +72648,9 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
     if (!dm1_v1_field_asset_binding_pc34(plan, &binding)) {
         return 0;
     }
+    /* DUNVIEW.C F0115:1956-1961 takes the field aspect of the square and
+     * advances its graphic by one, from the teleporter to the fluxcage. */
+    if (fluxcage) ++binding.fieldGraphicIndex;
     dstX = plan->dstX;
     dstY = plan->dstY;
     dstW = plan->dstW;
@@ -72642,6 +72677,8 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
         &state->world.masterRng, 2);
     fieldYPhase = F0732_COMBAT_RngRandom_Compat(
         &state->world.masterRng, 32);
+    const int effect = fluxcage && m11_dm1_modern_effect_begin(
+        state, framebuffer, fbW, fbH);
     pc34FinalBlackTransparent = m11_is_dm1_source_kind(state->sourceKind) &&
         DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5);
     for (y = 0; y < dstH; ++y) {
@@ -72657,6 +72694,19 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
             unsigned char pixel;
             if (fbX < 0 || fbX >= fbW) {
                 continue;
+            }
+            /* Modern draws its own cage in the whole opening that the mask
+             * leaves, not only where the bitmap has a color. */
+            if (effect && (unsigned)(dstX + x) < 224u &&
+                (unsigned)(dstY + y) < 136u) {
+                DM1_FieldBitmapSamplePc34 at;
+                if (!mask || (dm1_v1_field_bitmap_sample_with_phase_pc34(
+                        plan, 0, 0, x, y, (int)field->width,
+                        (int)field->height, maskWidth, maskHeight, &at) &&
+                        at.maskX >= 0 && at.maskX < maskWidth &&
+                        at.maskY >= 0 && at.maskY < maskHeight &&
+                        mask->pixels[at.maskY * maskWidth + at.maskX] == 15))
+                    m11_dm1_modern_effect_pixel(dstX + x, dstY + y);
             }
             if (!(pc34FinalBlackTransparent
                 ? dm1_v1_field_bitmap_pixel_native_pc34(
@@ -72722,6 +72772,14 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
             }
             framebuffer[fbY * fbW + fbX] = pixel;
         }
+    }
+    if (effect) {
+        const int before = s_m11_dm1_modern_effects.count;
+        m11_dm1_modern_effect_end(framebuffer, fbW, fbH, DM1_EFFECT_CAGE);
+        if (s_m11_dm1_modern_effects.count > before)
+            s_m11_dm1_modern_effects.cages[before + 1] = m11_dm1_modern_cage(
+                (float)plan->relSide, (float)plan->relForward + 0.8125f,
+                112.0f, 290.0f, 37.1f);
     }
     return 1;
 }
@@ -76902,8 +76960,35 @@ static void m11_draw_dm1_teleporter_fields(M11_GameViewState* state,
         if (!dm1_v1_field_square_is_visible_open_pc34(cell.square)) {
             continue;
         }
-        (void)m11_draw_dm1_field_zone(state, framebuffer, fbW, fbH, &plan);
+        (void)m11_draw_dm1_field_zone(state, framebuffer, fbW, fbH, &plan, 0);
     }
+}
+
+/* DUNVIEW.C F0115:1956-1961 ends with the fluxcage of its square, above
+ * everything else there. A door square has two F0115 calls and shows the
+ * cage in the second. D2L2 and D2R2 have no F0115. */
+static void m11_draw_dm1_fluxcage_at(M11_GameViewState* state,
+                                     unsigned char* framebuffer,
+                                     int fbW,
+                                     int fbH,
+                                     int relForward,
+                                     int relSide) {
+    M11_ViewportCell cell;
+    DM1_FieldRenderPlanPc34 plan;
+    if (!state || !state->assetsAvailable ||
+        !m11_is_dm1_source_kind(state->sourceKind) ||
+        state->endgameDoNotDrawFluxcages ||
+        (relForward == 2 && (relSide == 2 || relSide == -2)) ||
+        !dm1_v1_field_render_plan_for_relative_pc34(
+            relForward, relSide, &plan) ||
+        !m11_sample_viewport_cell(state, relForward, relSide, &cell) ||
+        !cell.valid || cell.elementType == DUNGEON_ELEMENT_WALL ||
+        m11_dm1_viewport_clears_fakewall_things(state, &cell) ||
+        !m11_fluxcage_field_source_bound(
+            state, state->world.party.mapIndex, cell.mapX, cell.mapY)) {
+        return;
+    }
+    (void)m11_draw_dm1_field_zone(state, framebuffer, fbW, fbH, &plan, 1);
 }
 
 /* Draw exactly one F0113 field route.  The broad helper above remains for
@@ -76932,7 +77017,7 @@ static void m11_draw_dm1_teleporter_field_at(M11_GameViewState* state,
             !dm1_v1_field_square_is_visible_open_pc34(cell.square)) {
             continue;
         }
-        (void)m11_draw_dm1_field_zone(state, framebuffer, fbW, fbH, &plan);
+        (void)m11_draw_dm1_field_zone(state, framebuffer, fbW, fbH, &plan, 0);
     }
 }
 
@@ -80220,6 +80305,17 @@ static int m11_present_dm1_creature_bitmap(
                                 s_m11_dm1_creature_background_index[at]=
                                     framebuffer[(size_t)(drawY+sy)*fbW+drawX+sx];
                             }
+                        }
+                        /* Behind a spell, an explosion or a cage lies the
+                         * scene that Modern shows around its creature. */
+                        int color;
+                        if(drawX+sx<fbW && drawY+sy<fbH &&
+                           (color=m11_dm1_modern_effect_under(state,at,
+                               framebuffer[(size_t)(drawY+sy)*fbW+drawX+sx]))>=0){
+                            s_m11_dm1_creature_background_item[at]=0;
+                            s_m11_dm1_creature_background_owner[at]=
+                                s_m11_dm1_modern_effects.under[0][at];
+                            s_m11_dm1_creature_background_index[at]=(uint8_t)color;
                         }
                     }
                     m11_dm1_modern_static_object_pixel(state,
@@ -98806,6 +98902,12 @@ static void m11_dm1_f0128_execute_source_step(
                     &explosionCell, step->square);
             }
         }
+        if (step->op != DM1_V1_F0128_STEP_F0115_DOOR_PASS1) {
+            m11_draw_dm1_fluxcage_at(
+                dispatch->mutableState, dispatch->framebuffer,
+                dispatch->framebufferWidth, dispatch->framebufferHeight,
+                relForward, relSide);
+        }
         ++dispatch->rasterStepCount;
         return;
     }
@@ -98990,6 +99092,12 @@ static void m11_dm1_f0128_execute_source_step(
                         step->square);
                 }
             }
+            if (step->op != DM1_V1_F0128_STEP_F0115_DOOR_PASS1) {
+                m11_draw_dm1_fluxcage_at(
+                    dispatch->mutableState, dispatch->framebuffer,
+                    dispatch->framebufferWidth, dispatch->framebufferHeight,
+                    relForward, relSide);
+            }
             break;
         default:
             return;
@@ -99035,6 +99143,10 @@ static void m11_dm1_f0128_execute_source_step(
         m11_draw_dm1_d0c_deferred_explosion_pass(
             dispatch->state, dispatch->framebuffer,
             dispatch->framebufferWidth, dispatch->framebufferHeight);
+        m11_draw_dm1_fluxcage_at(
+            dispatch->mutableState, dispatch->framebuffer,
+            dispatch->framebufferWidth, dispatch->framebufferHeight,
+            0, relSide);
         ++dispatch->rasterStepCount;
         return;
     }
@@ -99085,6 +99197,10 @@ static void m11_dm1_f0128_execute_source_step(
                 dispatch->state, dispatch->framebuffer,
                 dispatch->framebufferWidth, dispatch->framebufferHeight,
                 relSide);
+            m11_draw_dm1_fluxcage_at(
+                dispatch->mutableState, dispatch->framebuffer,
+                dispatch->framebufferWidth, dispatch->framebufferHeight,
+                0, relSide);
             ++dispatch->rasterStepCount;
             ++dispatch->d0SideThingFieldStepCount;
             return;
@@ -114229,7 +114345,8 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
             const struct ExplosionInstance_Compat *e=
                 &world->explosions.entries[i-PROJECTILE_LIST_CAPACITY];
             if(e->slotIndex!=i-PROJECTILE_LIST_CAPACITY || !e->reserved0)continue;
-            map=e->mapIndex;x=e->mapX;y=e->mapY;cell=e->centered?4:e->cell;
+            map=e->mapIndex;x=e->mapX;y=e->mapY;
+            cell=e->centered || e->explosionType==C050_EXPLOSION_FLUXCAGE?4:e->cell;
         }
         if(map!=world->party.mapIndex)continue;
         x-=world->party.mapX;y-=world->party.mapY;
@@ -114286,6 +114403,33 @@ int M11_GameView_CopyDm1ModernSideEffects(const M11_GameViewState *state,
                 &world->explosions.entries[i-PROJECTILE_LIST_CAPACITY];
             const int aspect=dm1_v1_explosion_type_to_aspect(e->explosionType);
             const int step=e->explosionType-C100_EXPLOSION_REBIRTH_STEP1;
+            if(e->explosionType==C050_EXPLOSION_FLUXCAGE){
+                /* F0115:1956-1961. The cage covers all else on its square. */
+                const int number=out->count+1;
+                const float face=z-0.5f;
+                int drawn=0;
+                if(number>DM1_MODERN_EFFECT_MAX || state->endgameDoNotDrawFluxcages ||
+                   !m11_fluxcage_field_source_bound(state,e->mapIndex,e->mapX,e->mapY))
+                    continue;
+                Dm1ModernCage cage=m11_dm1_modern_cage(order[n].across,face,side->center,
+                    side->focal,side->horizon);
+                cage.left-=side->left;
+                for(int at=0;at<M11_VIEWPORT_W*M11_VIEWPORT_H;at++){
+                    const float x=at%M11_VIEWPORT_W+0.5f,y=at/M11_VIEWPORT_W+0.5f;
+                    if(x<cage.left || x>cage.left+cage.width || y<cage.top ||
+                       y>cage.top+cage.height || depth[at%M11_VIEWPORT_W]<face+0.01f ||
+                       (things && things[at]>0.0f && things[at]<face))continue;
+                    out->owners[at]=(uint8_t)number;
+                    out->colors[at]=16u;
+                    drawn=1;
+                }
+                if(!drawn)continue;
+                out->kinds[number]=DM1_EFFECT_CAGE;
+                out->draws[number]=0;
+                out->cages[number]=cage;
+                out->count=number;
+                continue;
+            }
             if(step==0 || step==1){
                 /* A rebirth lies in the alcove of a wall ahead, at the face
                  * of its square. F0115 has 32 and 24 of 32 parts at D1C. */
@@ -114369,6 +114513,10 @@ int M11_GameView_LiftDm1ModernEffects(const M11_GameViewState *state,
         const uint8_t number=s_m11_dm1_modern_effects.owners[at];
         if(!number || (bank&15u) ||
            (!things && s_m11_dm1_modern_effects.kinds[number]==DM1_EFFECT_THING))continue;
+        int covered=0;
+        for(int i=0;i<3;i++)covered|=s_m11_dm1_modern_effects.things[i][at]!=
+            m11_dm1_modern_effect_record(s_m11_dm1_modern_effect_things[i])[at];
+        if(covered)continue;
         out->owners[at]=number;
         lifted=1;
         clean[pixel]=s_m11_dm1_modern_effects.underColor[at]^bank;
@@ -114376,6 +114524,7 @@ int M11_GameView_LiftDm1ModernEffects(const M11_GameViewState *state,
     if(!lifted)return 0;
     memcpy(out->kinds,s_m11_dm1_modern_effects.kinds,sizeof(out->kinds));
     memcpy(out->draws,s_m11_dm1_modern_effects.draws,sizeof(out->draws));
+    memcpy(out->cages,s_m11_dm1_modern_effects.cages,sizeof(out->cages));
     m11_dm1_modern_effects_exchange(out->owners);
     return out->count=s_m11_dm1_modern_effects.count;
 }

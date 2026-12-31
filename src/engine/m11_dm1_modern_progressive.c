@@ -1758,7 +1758,7 @@ static uint8_t *lateral_draw_effects(const M11_GameViewState *view,const Dm1Mode
         uint8_t *page=copy+((size_t)VIEW_Y*scale*LATERAL_W*scale+left*scale)*4u;
         dm1_modern_effects_draw(page,stride,scale,effects.owners,effects.kinds,effects.count,
             (const uint8_t (*)[3])colors,LATERAL_VIEW_CENTER-(float)left,
-            VIEW_Y,LATERAL_H-VIEW_Y-SOURCE_H,seconds);
+            VIEW_Y,LATERAL_H-VIEW_Y-SOURCE_H,seconds,effects.cages);
         if(soft)(void)dm1_modern_soft_pixels_draw(page,stride,scale,kinds,
             (const uint8_t (*)[3])softColors);
     }
@@ -6334,7 +6334,8 @@ static int progressive_compose(const M11_GameViewState *view,
         }
         dm1_modern_effects_draw(view0,OUT_W*4,SCALE,
             s_effects.owners,s_effects.kinds,s_effects.count,
-            (const uint8_t (*)[3])effectColors,LATERAL_VIEW_CENTER-(float)LATERAL_CENTER_X,0,0,(float)fmod(SDL_GetTicks()*0.001,600.0));
+            (const uint8_t (*)[3])effectColors,LATERAL_VIEW_CENTER-(float)LATERAL_CENTER_X,0,0,(float)fmod(SDL_GetTicks()*0.001,600.0),
+            s_effects.cages);
         if(sparks)(void)dm1_modern_soft_pixels_draw(view0,OUT_W*4,SCALE,softKinds,
             (const uint8_t (*)[3])softColors);
     }

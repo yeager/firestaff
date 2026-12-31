@@ -463,6 +463,25 @@ static const char scene_fragment_source[] =
     "vec3 field_light=(field.rgb*field_core*(1.4+1.6*field_core)+halo.rgb*halo.a*1.1*field_edge"
     "+vec3(0.5,0.7,0.9)*field_core*field_core*field_core*0.7)*field_wave"
     "+haze.rgb*haze.a*0.30*field_edge;"
+    /* G077 is a lattice of dots and bars. Draw the cage as strands of
+     * energy in its colors: one lattice in the plane and a dimmer one
+     * behind it, with pulses that run along the strands. */
+    "if(field_mode==2){vec4 mean=textureLod(albedo_atlas,vec2(0.5),16.0);"
+    "vec3 tone=mean.rgb/max(mean.a,0.05);tone/=max(max(tone.r,tone.g),max(tone.b,0.05));"
+    "vec3 field_ray=normalize(world_pos-scene_eye);field_light=vec3(0.0);field_cover=0.0;"
+    "for(int layer=0;layer<2;layer++){float deep=float(layer);"
+    "vec2 p=vertex_uv+vec2(1.0,-1.0)*field_ray.xy*(deep*0.42/max(-field_ray.z,0.3));"
+    "vec2 q=p*vec2(6.0,5.0)+deep*0.5+vec2(0.055*sin(p.y*21.0+field_turn*2.0+deep),0.055*sin(p.x*23.0-field_turn*2.0+2.0*deep));"
+    "vec2 off=abs(fract(q)-0.5)/vec2(6.0,5.0),wide=max(fwidth(vertex_uv),vec2(0.0001));"
+    "vec2 thin=vec2(0.0045)+wide*0.5,core=exp(-off*off/(thin*thin)),glow=thin*thin/(off*off+thin*thin*4.0);"
+    "vec2 run=vec2(p.y*2.0+field_offset.y*4.0+0.37*floor(q.x),p.x*2.0-field_offset.y*4.0+0.41*floor(q.y));"
+    "vec2 pulse=0.55+0.9*pow(0.5+0.5*cos(6.2832*run),vec2(6.0));"
+    "float knot=exp(-dot(off,off)/0.00030);vec2 far_edge=smoothstep(vec2(0.0),vec2(0.12),min(p,1.0-p));"
+    "float here=(layer==0?1.0:0.38*far_edge.x*far_edge.y)*mix(0.35,1.0,field_edge);"
+    "float hot=dot(core,pulse)+knot,soft=dot(glow,pulse)+0.5*knot;"
+    "field_light+=here*(tone*(1.5*soft+0.9*hot)+vec3(1.0,1.0,0.75)*hot*hot*0.55);"
+    "field_cover+=here*0.35*min(hot,1.0);}"
+    "field_light+=tone*0.035*field_edge*field_edge;field_cover=min(field_cover+0.05*field_edge,0.6);}"
     "\n#else\nvec3 field_light=field.rgb*1.35*field_cover;\n#endif\n"
     "if(atmosphere_density>0.0){"
     "float transmission=atmospheric_transmission(atmosphere_density,"
@@ -4737,11 +4756,13 @@ static int draw_internal(
             for (int d=0;d<fields->count;++d) {
                 if (fields->fields[d].fluxcage) {
                     glBindTexture(GL_TEXTURE_2D,flux_texture);
+                    glUniform1i(glGetUniformLocation(state->scene_program,"field_mode"),2);
                     glUniform2f(glGetUniformLocation(state->scene_program,"field_offset"),
                         ((field_tick+11u)&1u) ? 0.5f : 0.0f,
                         (float)((field_tick+11u)&31u)/32.0f);
                 } else {
                     glBindTexture(GL_TEXTURE_2D,texture);
+                    glUniform1i(glGetUniformLocation(state->scene_program,"field_mode"),1);
                     glUniform2f(glGetUniformLocation(state->scene_program,"field_offset"),
                         (field_tick&1u) ? 0.5f : 0.0f,(float)(field_tick&31u)/32.0f);
                 }

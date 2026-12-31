@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- The Fluxcage that holds Lord Chaos is visible in DM1, in Original and Modern. The game created it but never drew it.
+- In DM1 and CSB Modern the Fluxcage is a cage of glowing strands with depth. CSB showed a flat grid of pixels.
 - In CSB Modern on very wide screens, the walls beside the party continue to the edges of the picture. A dark wall used to cut them off there.
 - A thin line between neighboring wall squares in CSB Modern is gone.
 - Spells and explosions in DM1 Modern look like fire, lightning, slime and smoke with fine detail. They were soft blobs. An explosion around the party now fills the wide side views from top to bottom.

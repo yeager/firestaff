@@ -134,6 +134,11 @@ Not diagnosed:
 
 ## Modern model quality
 
+Spells, explosions and the Fluxcage behind a nearer creature are hidden by the
+outline of its original bitmap, not of its 3D model. Parts of a cage are then
+missing around the legs of an Oitu, and an explosion can shine over its body.
+Use the pixels of the model instead.
+
 Raise the [103 assessed model scores](docs/dm1/modern-model-quality.md)
 toward 100 through source-faithful geometry, materials and animation.
 Verify close views under varied lighting and in the live renderer.

@@ -3988,6 +3988,7 @@ typedef struct {
     uint8_t kinds[DM1_MODERN_EFFECT_MAX+1]; /* Dm1ModernEffectKind. */
     uint8_t draws[DM1_MODERN_EFFECT_MAX+1]; /* Projectile draw of a thing. */
     uint8_t owners[224*136],colors[224*136];
+    Dm1ModernCage cages[DM1_MODERN_EFFECT_MAX+1];
 } M11_Dm1ModernEffects;
 /* Take the effects out of a 320 x 200 frame and out of the records of the
  * view, so the scene behind them can be drawn. Clean gets the frame without

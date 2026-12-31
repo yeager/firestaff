@@ -12,10 +12,15 @@ typedef enum {
     DM1_EFFECT_SLIME,   /* A dense body without light of its own. */
     DM1_EFFECT_POISON,
     DM1_EFFECT_SMOKE,
-    DM1_EFFECT_THING    /* A thrown object. The caller draws it. */
+    DM1_EFFECT_THING,   /* A thrown object. The caller draws it. */
+    DM1_EFFECT_CAGE     /* The Fluxcage around a square. */
 } Dm1ModernEffectKind;
 
 enum { DM1_MODERN_EFFECT_MAX=48 };
+
+/* The front face of the square of a cage, in source pixels of the page. It
+ * can reach outside the page. */
+typedef struct { float left,top,width,height; } Dm1ModernCage;
 
 /* Draw fire, light and smoke where the original drew the bitmaps of spells
  * and explosions (ReDMCSB DUNVIEW.C F0115). The canvas holds the finished
@@ -24,9 +29,11 @@ enum { DM1_MODERN_EFFECT_MAX=48 };
  * is indexed by that number. Colors holds RGB for each source pixel. The
  * light of an effect also falls on the scene around it. Middle is the
  * column where the party looks, which can lie outside a page beside the view.
- * Above and below are the source rows that the canvas has outside the page. */
+ * Above and below are the source rows that the canvas has outside the page.
+ * Cages is indexed like kinds and only needed for DM1_EFFECT_CAGE. */
 void dm1_modern_effects_draw(uint8_t *canvas,int stride,int scale,
     const uint8_t *owners,const uint8_t *kinds,int count,
-    const uint8_t (*colors)[3],float middle,int above,int below,float seconds);
+    const uint8_t (*colors)[3],float middle,int above,int below,float seconds,
+    const Dm1ModernCage *cages);
 
 #endif

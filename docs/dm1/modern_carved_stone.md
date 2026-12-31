@@ -182,6 +182,11 @@ Objects in alcoves use the same models as on the floor. ReDMCSB
 `DUNVIEW.C` F0115 draws them through zones C2548 to C2568, with view cell 4
 and the scale G2030[2 × depth − 2].
 
+The Fluxcage (F0115:1956-1961) is an effect as well. Its owner page covers the
+whole opening of F0113. `Dm1ModernCage` names the near face of its square, from
+which the lattices of the near and the far face follow. A creature drawn over
+an effect keeps the bare surface below the effect as its background.
+
 ## Wall text and floor marks
 
 ReDMCSB `DUNVIEW.C` F0107 writes text on the wall ahead, and F0108 writes

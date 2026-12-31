@@ -1,6 +1,7 @@
 /* Creatures beside the corridor on the original PC 3.4 maps.
  * GRAPHICS.DAT C696 zones C3200 on hold the final points of every lane; the
  * older G0224 bytes need F0115's X -= 100 and X += 100 (DUNVIEW.C). */
+#include "dm1_v1_c15_layout_pc34_compat.h"
 #include "m11_game_view.h"
 #include "menu_startup_m12.h"
 #include <stdio.h>
@@ -124,6 +125,48 @@ int main(void)
                    left, top, right, bottom);
             ++failed;
         }
+    }
+    /* F0115 ends with the fluxcage of its square, in the opening of F0113.
+     * ENDGAME.C F0446 hides it at the end of the game. */
+    for (int away = 0; away <= 2; ++away) {
+        static const int zones[3][4] = {{0, 0, 223, 135}, {32, 9, 191, 119}, {59, 19, 164, 92}};
+        static uint8_t before[320 * 200];
+        struct ExplosionInstance_Compat *effect = &view.world.explosions.entries[0];
+        DM1_C15PoolReservationPc34 cage;
+        int changed = 0, wrong = 0, hidden = 0;
+        view.world.party.mapX = 1;
+        view.world.party.mapY = 7;
+        view.world.party.direction = 1;
+        view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+        memset(&view.world.explosions, 0, sizeof(view.world.explosions));
+        M11_GameView_Draw(&view, before, 320, 200);
+        if (!dm1_v1_c15_pool_reserve_pc34(view.world.things, &cage) ||
+            !dm1_v1_c15_pool_initialize_and_link_pc34(&cage, view.world.dungeon,
+                C050_EXPLOSION_FLUXCAGE, 0, 0, 0, 0, 1 + away, 7)) return 1;
+        view.world.explosions.count = 1;
+        effect->reserved0 = effect->maxFrames = 1;
+        effect->explosionType = C050_EXPLOSION_FLUXCAGE;
+        effect->mapX = 1 + away;
+        effect->mapY = 7;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
+            const int at = (y + 33) * 320 + x;
+            if (frame[at] == before[at]) continue;
+            ++changed;
+            wrong += x < zones[away][0] || y < zones[away][1] ||
+                x > zones[away][2] || y > zones[away][3];
+        }
+        view.endgameDoNotDrawFluxcages = 1;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        view.endgameDoNotDrawFluxcages = 0;
+        for (int i = 33 * 320; i < 169 * 320; ++i) if (i % 320 < 224)
+            hidden += frame[i] != before[i];
+        if (changed < 1000 || wrong || hidden) {
+            printf("FAIL: fluxcage at %d has %d pixels, %d outside, %d when hidden\n",
+                   away, changed, wrong, hidden);
+            ++failed;
+        }
+        if (!dm1_v1_c15_pool_rollback_pc34(&cage)) return 1;
     }
     /* Smoke on the party's own square fills the view with the poison pattern. */
     {
