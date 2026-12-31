@@ -323,7 +323,20 @@ typedef struct {
         active_groups[DM1_ORIGINAL_SAVE_PC34_HANDOFF_ACTIVE_GROUP_REPORT_CAP];
     struct DM1_Event_V1 events[DM1_EVENT_MAX_COUNT];
     uint16_t timeline_indices[DM1_EVENT_MAX_COUNT];
+    /* The host payload of events[], by the same slot. */
+    struct TimelineEvent_Compat event_payloads[DM1_EVENT_MAX_COUNT];
 } DM1OriginalSavePC34HandoffReport;
+
+/* Runs the loaded world on the saved EVENT pool, as F0435 and F0651 do.
+ * Returns 0 and changes nothing when the pool cannot be used. */
+int dm1_v1_original_save_pc34_use_event_pool(
+    const DM1OriginalSavePC34HandoffReport *report,
+    struct GameWorld_Compat *world);
+
+/* The host payload of one saved PC 3.4 EVENT (TIMELINE.C). */
+int dm1_v1_original_save_pc34_event_payload(
+    const struct DM1_Event_V1 *src, int source_index,
+    struct GameWorld_Compat *world, struct TimelineEvent_Compat *out);
 
 typedef struct {
     int champion_count;

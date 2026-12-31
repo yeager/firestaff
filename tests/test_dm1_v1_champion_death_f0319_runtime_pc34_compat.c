@@ -134,9 +134,9 @@ static void test_surviving_party_death_route(void)
           "F0319 initializes bones type, persistence, and champion index");
     CHECK(junks[1].next == dropped_weapon,
           "F0318 drop remains chained below F0319 bones");
-    CHECK(state.world.party.champions[0].wounds == 0 &&
+    CHECK(state.world.party.champions[0].wounds == 0xffffu &&
               state.world.party.champions[0].poisonDose == 0,
-          "F0319 clears wounds and poison");
+          "F0319 clears poison and leaves the wounds");
     CHECK(state.inventoryPanelActive == 0,
           "F0319 clears dead champion inventory ownership");
     CHECK(state.world.party.activeChampionIndex == 1,

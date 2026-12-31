@@ -246,8 +246,10 @@ static int thud_source_c30(struct ThudSourceReplay* q,const struct DM1_Event_V1*
  turn=(thud_source_random(q)&2u)+2u; /* opposite N/S: NEXT((raw&2)+South) */
  q->direction=(int)((turn+1u)&3u);
  action=tick+(thud_source_random(q)&3u)+2u;
- raw=thud_source_random(q)&3u; /* min((19>>1)+raw, original C.Ticks0) */
- (void)raw; /* min with zero leaves duration zero; draw remains source-owned */
+ /* GROUP.C F0209:1979 (BUG0_68) leaves C.Ticks of a reaction event unset;
+  * PC 3.4 I34E held 24, 174 and 216 there under DOSBox, so the minimum at
+  * 2124 never shortens the wait. */
+ action+=(19u>>1)+(thud_source_random(q)&3u);
  /* Bound GraphicInfo523D: Hmax1,Vmax1, flipNonAttack; original aspect0. */
  h=thud_source_random(q)%1u;if(thud_source_random(q)&1u)h=(-h)&7u;
  v=thud_source_random(q)%1u;if(thud_source_random(q)&1u)v=(-v)&7u;
@@ -458,8 +460,8 @@ static int thud_source_handtrace(void)
   CHECK(q.removeCount==5&&!memcmp(q.removed,removed,sizeof(removed))&&q.soundCount==2&&!memcmp(q.sounds,sounds,sizeof(sounds)));
  }
  CHECK(q.rng==UINT32_C(3744179894)&&q.direction==1&&q.aspect==0&&q.behavior==6&&q.count==3&&
-  q.heap[0]==5&&q.heap[1]==2&&q.heap[2]==0&&q.events[0].type==38&&q.events[0].map_time==106&&
-  q.events[0].c_cell==3&&!q.events[0].c_effect&&q.c15Attack[1]==150);
+  q.heap[0]==5&&q.heap[1]==2&&q.heap[2]==0&&q.events[0].type==33&&q.events[0].map_time==109&&
+  q.events[0].c_cell==7&&!q.events[0].c_effect&&q.c15Attack[1]==150);
  /* Independent reused-low-address counterexample: lower priority wins
   * sift-up through addressOR. No synthetic event enters a game World. */
  memset(&q,0,sizeof(q));q.capacity=2;q.count=1;q.first=0;q.freeNext[0]=DM1_EVENT_FREE_SLOT_END;q.heap[0]=1;

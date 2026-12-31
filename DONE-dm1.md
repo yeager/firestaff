@@ -57,6 +57,24 @@ buttons (F0110) and magic footprints (F0108). CSB Modern gives doors beside the
 view [jambs, a lintel and a button](docs/csb/MODERN_CARVED_STONE.md#shader).
 The handrails around a party that stands on stairs have [real depth](docs/dm1/modern_carved_stone.md#stairs-and-alcoves-with-real-depth) in DM1 Modern.
 
+## Original PC 3.4 saves go on as in the original
+
+Saves made in the original PC 3.4 English game were resumed both there and in
+Firestaff, and compared tick by tick: random numbers, health, stamina, mana,
+wounds and every creature on the level.
+
+- A resumed save uses the original's own event list, so events keep their
+  order (TIMELINE.C F0234).
+- Loading starts the creatures of the party's level afresh, as F0003 does
+  (NEWMAP.C, BUG0_63), without entering the level a second time.
+- Creatures that fought when the game was saved keep their places. The saved
+  array has holes (GROUP.C F0184), which the import now skips.
+- An event for a creature group that is gone no longer refuses the save
+  (GROUP.C F0209:1911-1914).
+- The scent trail comes back. The export writes its two indexes where the
+  original keeps them.
+- A dead champion keeps the wounds (CHAMPION.C F0319 leaves them).
+
 ## DM1 actions, blows and doors follow the original
 
 - 2026-12-31: ZO on a door leaves the open-door explosion and no longer plays

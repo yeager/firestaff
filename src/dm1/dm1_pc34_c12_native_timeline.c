@@ -33,6 +33,24 @@ void DM1_PC34_C12_Clear(struct GameWorld_Compat *world)
 {
     if(world)memset(world->pc34ChampionDamageEvents,0,sizeof(world->pc34ChampionDamageEvents));
 }
+/* CHAMPION.HideDamageReceivedEventIndex of a resumed game: every C12 in the
+ * loaded pool belongs to the champion in its Priority. */
+void DM1_PC34_C12_Bind(struct GameWorld_Compat *world)
+{
+    if(!world||!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))return;
+    DM1_PC34_C12_Clear(world);
+    for(int physical=0;physical<world->timeline.capacity;physical++) {
+        const struct DM1_Event_V1 *source=&world->timeline.nativePool.events[physical];
+        struct DM1ChampionDamageEventOwnerPc34_Compat *owner;
+        if(source->type!=DM1_EVENT_HIDE_DAMAGE_RECEIVED||
+           source->priority>=CHAMPION_MAX_PARTY)continue;
+        owner=&world->pc34ChampionDamageEvents[source->priority];
+        owner->active=1;
+        owner->physicalSlot=physical;
+        owner->sourceEvent=*source;
+        owner->eventPayload=world->timeline.events[physical];
+    }
+}
 int DM1_PC34_C12_Validate(const struct GameWorld_Compat *world)
 {
     int seen[CHAMPION_MAX_PARTY]={0};

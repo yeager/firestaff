@@ -240,8 +240,10 @@ static int thud_source_c30(struct ThudSourceReplay* q,const struct DM1_Event_V1*
  turn=(thud_source_random(q)&2u)+2u; /* opposite N/S: NEXT((raw&2)+South) */
  q->direction=(int)((turn+1u)&3u);
  action=tick+(thud_source_random(q)&3u)+2u;
- raw=thud_source_random(q)&3u; /* min((19>>1)+raw, original C.Ticks0) */
- (void)raw; /* min with zero leaves duration zero; draw remains source-owned */
+ /* GROUP.C F0209:1979 (BUG0_68) leaves C.Ticks of a reaction event unset;
+  * PC 3.4 I34E held 24, 174 and 216 there under DOSBox, so the minimum at
+  * 2124 never shortens the wait. */
+ action+=(19u>>1)+(thud_source_random(q)&3u);
  /* Bound GraphicInfo523D: Hmax1,Vmax1, flipNonAttack; original aspect0. */
  h=thud_source_random(q)%1u;if(thud_source_random(q)&1u)h=(-h)&7u;
  v=thud_source_random(q)%1u;if(thud_source_random(q)&1u)v=(-v)&7u;
@@ -478,7 +480,7 @@ static int pressure_model(struct PressureProof* proof,int selectAllTurns)
    proof->directions=(proof->directions&~(3<<(2*i)))|(direction<<(2*i));
    action=103u+(thud_source_random(q)&3u)+2u;
   }
-  (void)(thud_source_random(q)&3u); /* min((7>>1)+random4, incoming0) */
+  action+=(7u>>1)+(thud_source_random(q)&3u); /* C.Ticks unset, see above */
   aspect=proof->aspect[i]&0xc0u;
   h=thud_source_random(q)%2u;if(thud_source_random(q)&1u)h=(-h)&7u;aspect|=h;
   v=thud_source_random(q)%1u;if(thud_source_random(q)&1u)v=(-v)&7u;aspect|=v<<3;

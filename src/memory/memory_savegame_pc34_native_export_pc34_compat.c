@@ -984,14 +984,16 @@ static int pack_party(unsigned char* dst, int dstCap,
                 state->magic->freezeLifeTicks < 0 ||
                 state->magic->freezeLifeTicks > 255 ||
                 state->magic->firstScentIndex < 0 ||
-                state->magic->firstScentIndex > 255) {
+                state->magic->firstScentIndex > 255 ||
+                state->magic->lastScentIndex < 0 ||
+                state->magic->lastScentIndex > 255) {
                 return -1;
             }
             /* ReDMCSB DEFS.H PARTY_INFO: signed MagicalLightAmount at 0,
              * C73/C79 counters at 2/3, party/fire/spell shields at 4/6/8,
-             * ScentCount at 10 and FreezeLifeTicks at 11. The opaque scent
-             * records and strengths occupy 12..83, and F0412 owns
-             * FirstScentIndex at 84. */
+             * ScentCount at 10, FreezeLifeTicks at 11, First and
+             * LastScentIndex at 12 and 13. The scents and their strengths
+             * occupy 14..85. */
             write_u16_le(party_info + 0u,
                          (uint16_t)(int16_t)state->magic->magicalLightAmount);
             party_info[2u] = (unsigned char)state->magic->event73CountThievesEye;
@@ -1006,7 +1008,8 @@ static int pack_party(unsigned char* dst, int dstCap,
                          (uint16_t)(int16_t)state->magic->spellShieldDefense);
             party_info[10u] = (unsigned char)state->magic->scentCount;
             party_info[11u] = (unsigned char)state->magic->freezeLifeTicks;
-            party_info[84u] = (unsigned char)state->magic->firstScentIndex;
+            party_info[12u] = (unsigned char)state->magic->firstScentIndex;
+            party_info[13u] = (unsigned char)state->magic->lastScentIndex;
         }
     }
     /* PC34 C2 ends with PARTY_INFO. Party pose and champion selection live

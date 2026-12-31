@@ -1,5 +1,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "dm1_v1_original_save_pc34_handoff.h"
+#include "dm1_pc34_c12_native_timeline.h"
+#include "dm1_v1_sound_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_group_state_bundle_pc34_compat.h"
 #include "dm1_v1_inventory_slot_placement_pc34_compat.h"
@@ -417,6 +419,28 @@ static uint32_t original_pc34_timeline_runtime_fingerprint(
  * Keep the PC34-only packed direction and home-coordinate sidecars in this
  * comparison so an external F0435 candidate cannot silently flatten them
  * while crossing the candidate-world/adoption boundary. */
+/* GROUP.C F0184 leaves holes in the ACTIVE_GROUP array, and F0433 saves the
+ * array as it is. The host keeps the live rows without gaps: this gives live
+ * row number `ordinal` and the array slot it came from. */
+static const DM1OriginalSavePC34ActiveGroupRecord *original_pc34_live_active_group(
+    const DM1OriginalSavePC34HandoffReport *report,
+    int ordinal,
+    int *out_slot)
+{
+    static const DM1OriginalSavePC34ActiveGroupRecord none = { .group_thing_index = -1 };
+    int slot;
+
+    for (slot = 0; slot < report->reported_active_group_count; ++slot) {
+        if (report->active_groups[slot].group_thing_index < 0) continue;
+        if (ordinal-- == 0) {
+            if (out_slot) *out_slot = slot;
+            return &report->active_groups[slot];
+        }
+    }
+    if (out_slot) *out_slot = -1;
+    return &none;
+}
+
 static uint32_t original_pc34_active_group_runtime_fingerprint(
     const DM1OriginalSavePC34HandoffReport *report,
     const struct GameWorld_Compat *world)
@@ -442,7 +466,7 @@ static uint32_t original_pc34_active_group_runtime_fingerprint(
     }
     for (index = 0; index < world->creatureAICount; ++index) {
         const DM1OriginalSavePC34ActiveGroupRecord *source =
-            &report->active_groups[index];
+            original_pc34_live_active_group(report, index, NULL);
         const struct CreatureAIState_Compat *runtime =
             &world->creatureAI[index];
         uint16_t group_thing;
@@ -3776,7 +3800,8 @@ static int dm1_original_save_corpus_admit_discovered_bytes(
 #define DM1_PC34_PARTY_INFO_SPELL_SHIELD_DEFENSE_OFFSET 8u
 #define DM1_PC34_PARTY_INFO_SCENT_COUNT_OFFSET 10u
 #define DM1_PC34_PARTY_INFO_FREEZE_LIFE_TICKS_OFFSET 11u
-#define DM1_PC34_PARTY_INFO_FIRST_SCENT_INDEX_OFFSET 84u
+#define DM1_PC34_PARTY_INFO_FIRST_SCENT_INDEX_OFFSET 12u
+#define DM1_PC34_PARTY_INFO_LAST_SCENT_INDEX_OFFSET 13u
 #define DM1_PC34_ORIGINAL_PARTY_INFO_MAGICAL_LIGHT_AMOUNT_OFFSET DM1_PC34_PARTY_INFO_MAGICAL_LIGHT_OFFSET
 #define DM1_PC34_ORIGINAL_PARTY_INFO_EVENT73_COUNT_OFFSET DM1_PC34_PARTY_INFO_THIEVES_EYE_COUNT_OFFSET
 #define DM1_PC34_ORIGINAL_PARTY_INFO_EVENT79_COUNT_OFFSET DM1_PC34_PARTY_INFO_FOOTPRINTS_COUNT_OFFSET
@@ -5450,7 +5475,7 @@ static int dm1_original_save_active_group_runtime_link_receipt(
     }
     for (index = 0; index < world->creatureAICount; ++index) {
         const DM1OriginalSavePC34ActiveGroupRecord *source =
-            &source_report->active_groups[index];
+            original_pc34_live_active_group(source_report, index, NULL);
         const struct CreatureAIState_Compat *runtime =
             &world->creatureAI[index];
         uint16_t source_thing = (uint16_t)source->group_thing_index;
@@ -5969,11 +5994,17 @@ static int materialize_original_pc34_group_reaction_event(
 
     if (!src || !world || !out_event ||
         !original_pc34_event_type_is_group_reaction(src->type) ||
-        !original_pc34_group_on_square(world,
+        !world->things || !world->things->groups || world->things->groupCount < 1) {
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+    }
+    /* GROUP.C F0209:1911-1914: a group that died or left after the event was
+     * made is no error; the event finds nobody and is dropped when it is due.
+     * The host event still has to name a group, so name the first one. */
+    if (!original_pc34_group_on_square(world,
                                        (int)((src->map_time >> 24) & 0xffu),
                                        (int)src->b_mapX, (int)src->b_mapY,
                                        &group_index)) {
-        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        group_index = 0;
     }
 
     /* ReDMCSB TIMELINE.C F0261:1858-1863 extracts C29..C41 and calls
@@ -6029,7 +6060,8 @@ static int original_pc34_group_reaction_active_owner(
                 (unsigned int)runtime_owner);
         }
 
-        if ((uint16_t)report->active_groups[index].group_thing_index !=
+        if ((uint16_t)original_pc34_live_active_group(
+                report, index, NULL)->group_thing_index !=
                 expected_thing || runtime_thing != expected_thing) {
             continue;
         }
@@ -6620,10 +6652,419 @@ static int materialize_original_pc34_generator_reenable_event(
     return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
 }
 
+/* The host payload of one saved EVENT. */
+int dm1_v1_original_save_pc34_event_payload(
+    const struct DM1_Event_V1 *src, int source_index,
+    struct GameWorld_Compat *world, struct TimelineEvent_Compat *out)
+{
+    struct TimelineEvent_Compat ev;
+    int kind;
+
+    kind = timeline_kind_from_original_pc34_event_type(src->type);
+    if (kind == TIMELINE_EVENT_INVALID) {
+        /* ReDMCSB LOADSAVE.C F0435:2781-2800 restores the complete
+         * EVENTS/TIMELINE pair, then TIMELINE.C F0651:100-124 rebuilds
+         * its live management over every non-NONE event.  Dropping an
+         * active source event here would publish a different runtime;
+         * reject the candidate world until that event family has a real
+         * M10 materialization route. */
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+    }
+    if (src->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+        src->type == DM1_EVENT_MOVE_PROJECTILE) {
+        if (dm1_v1_original_save_materialize_canonical_projectile_event(
+                src, (int)source_index, world, &ev) !=
+            DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_ENABLE_GROUP_GENERATOR) {
+        if (materialize_original_pc34_generator_reenable_event(
+                src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (original_pc34_event_type_is_group_reaction(src->type)) {
+        if (materialize_original_pc34_group_reaction_event(
+                src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_EXPLOSION) {
+        if (dm1_v1_original_save_materialize_canonical_explosion_event(src, world, &ev) !=
+                DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_REMOVE_FLUXCAGE) {
+        if (dm1_v1_original_save_materialize_canonical_remove_fluxcage_event(
+                src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_LIGHT) {
+        if (materialize_original_pc34_light_event(src, &ev) !=
+                DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_MOVE_GROUP_SILENT) {
+        if (materialize_original_pc34_deferred_group_move_event(
+                src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_FAKEWALL) {
+        if (materialize_original_pc34_fakewall_event(src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_CORRIDOR || src->type == DM1_EVENT_WALL ||
+        src->type == DM1_EVENT_TELEPORTER || src->type == DM1_EVENT_PIT ||
+        src->type == DM1_EVENT_DOOR) {
+        if (materialize_original_pc34_square_state_event(
+                src, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_DOOR_DESTRUCTION) {
+        if (materialize_original_pc34_door_destruction_event(src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_DOOR_ANIMATION) {
+        if (materialize_original_pc34_door_animation_event(
+                src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_MOVE_GROUP_AUDIBLE && src->priority == 0u) {
+        if (materialize_original_pc34_audible_group_move_event(
+                src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_INVISIBILITY) {
+        /* ReDMCSB MENU.C F0412:1922-1964 creates C71 with Priority
+         * zero, while TIMELINE.C C71:1953-1964 consumes no B/C union
+         * arm. Keep those bytes outside the live contract. */
+        if (src->priority != 0u) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_INVISIBILITY;
+        ev.aux2 = DM1_EVENT_INVISIBILITY;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_THIEVES_EYE) {
+        /* ReDMCSB MENU.C action F0407:1542-1546 and spell F0412 set
+         * C73 Priority to zero. TIMELINE.C C73:1972-1974 consumes no
+         * B/C union arm, so those source bytes have no live owner. */
+        if (src->priority != 0u) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_THIEVES_EYE;
+        ev.aux2 = DM1_EVENT_THIEVES_EYE;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_PARTY_SHIELD) {
+        int defense = (int)(int16_t)read_u16_le(&src->b_mapX);
+        /* ReDMCSB MENU.C F0412:1922-1992 creates C74 with zero
+         * Priority and a positive B.Defense. TIMELINE.C C74:1975-1976
+         * consumes only that signed defense; C has no event union arm. */
+        if (src->priority != 0u || defense <= 0) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_PARTY_SHIELD;
+        ev.aux1 = defense;
+        ev.aux2 = DM1_EVENT_PARTY_SHIELD;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_POISON_CHAMPION) {
+        int attack = (int)read_u16_le(&src->b_mapX);
+        /* ReDMCSB CHAMPION.C F0322:1954-1960 creates C75 with a live
+         * champion Priority and positive unsigned B.Attack. TIMELINE.C
+         * C75:1991-1993 reads exactly those fields, not C. */
+        if (src->priority >= CHAMPION_MAX_PARTY || attack <= 0 ||
+            !world->party.champions[src->priority].present) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_POISON_CHAMPION;
+        ev.aux1 = attack;
+        ev.aux2 = DM1_EVENT_POISON_CHAMPION;
+        ev.aux4 = src->priority;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_SPELLSHIELD) {
+        int defense = (int)(int16_t)read_u16_le(&src->b_mapX);
+        /* ReDMCSB MENU.C F0403:1099-1115 creates C77 with zero
+         * Priority and positive B.Defense. TIMELINE.C C77:1985-1986
+         * consumes only that defense; C has no event union arm. */
+        if (src->priority != 0u || defense <= 0) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_SPELLSHIELD;
+        ev.aux1 = defense;
+        ev.aux2 = DM1_EVENT_SPELLSHIELD;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_FIRESHIELD) {
+        int defense = (int)(int16_t)read_u16_le(&src->b_mapX);
+        /* ReDMCSB MENU.C F0403:1099-1115 creates C78 with zero
+         * Priority and positive B.Defense. TIMELINE.C C78:1988-1989
+         * consumes only that defense; C has no event union arm. */
+        if (src->priority != 0u || defense <= 0) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_FIRESHIELD;
+        ev.aux1 = defense;
+        ev.aux2 = DM1_EVENT_FIRESHIELD;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_FOOTPRINTS) {
+        /* ReDMCSB MENU.C F0412:1922-1992 creates C79 with zero
+         * Priority. TIMELINE.C C79:1998-2000 consumes no B/C union. */
+        if (src->priority != 0u) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_FOOTPRINTS;
+        ev.aux2 = DM1_EVENT_FOOTPRINTS;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_WATCHDOG) {
+        /* ReDMCSB TIMELINE.C F0256:1710-1715 creates C53 from only
+         * Type and Map_Time, and the C53 dispatch re-arms that same
+         * record 300 ticks later.  B/C and Priority are not initialized
+         * by this source path, so keep them out of the live receipt. */
+        if (((src->map_time >> 24) & 0xffu) != 0u) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_WATCHDOG;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.aux0 = DM1_EVENT_WATCHDOG;
+        ev.aux2 = DM1_EVENT_WATCHDOG;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_PLAY_SOUND) {
+        int sound_index = (int)(int16_t)read_u16_le(&src->c_cell);
+
+        /* ReDMCSB SOUND.C F0064:1523-1543 rejects negative SoundIndex
+         * before it can schedule C20.  The delayed event owns Priority,
+         * B.Location and signed C.SoundIndex; C.Cell/Effect is not a
+         * separate union arm for this family. */
+        if (sound_index < 0) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_PLAY_SOUND;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.mapX = src->b_mapX;
+        ev.mapY = src->b_mapY;
+        ev.aux0 = sound_index;
+        ev.aux2 = DM1_EVENT_PLAY_SOUND;
+        ev.aux4 = src->priority;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_CPSE) {
+        /* ReDMCSB NEWMAP.C:45-77 schedules C22 with Map_Time only.
+         * TIMELINE.C:1920-1925 has no game-side action in a
+         * NOCOPYPROTECTION build.  Keep its typed receipt so an
+         * original save survives the handoff, but never interpret the
+         * unowned Priority/B/C bytes as dungeon data. */
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_CPSE_CHECK;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_CPSE;
+        ev.aux2 = DM1_EVENT_CPSE;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    if (src->type == DM1_EVENT_CHAMPION_SHIELD) {
+        int defense = (int)(int16_t)read_u16_le(&src->b_mapX);
+        if (src->priority >= CHAMPION_MAX_PARTY ||
+            !world->party.champions[src->priority].present) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        /* ReDMCSB TIMELINE.C C72:1964-1967 consumes Priority and
+         * signed B.Defense only. C is not part of this event union. */
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
+        ev.fireAtTick = src->map_time & 0x00ffffffu;
+        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+        ev.aux0 = DM1_EVENT_CHAMPION_SHIELD;
+        ev.aux1 = defense;
+        ev.aux2 = DM1_EVENT_CHAMPION_SHIELD;
+        ev.aux4 = src->priority;
+        *out = ev;
+        return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+    }
+    memset(&ev, 0, sizeof(ev));
+    ev.kind = kind;
+    ev.fireAtTick = src->map_time & 0x00ffffffu;
+    ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
+    ev.aux0 = src->type;
+    ev.aux4 = src->priority;
+    if (src->type == DM1_EVENT_ENABLE_CHAMPION_ACTION) {
+        /* ReDMCSB DEFS.H EVENT.B.SlotOrdinal overlays only B's first
+         * byte. CHAMPION.C F0330 creates ordinal zero; MENU.C F0407
+         * changes that pending C11 to M000_INDEX_TO_ORDINAL(C01), i.e.
+         * two, after a successful throw. No other C11 SlotOrdinal
+         * producer exists in the PC34 source, so reject every other
+         * value rather than mapping raw save bytes into host inventory. */
+        if (src->priority >= CHAMPION_MAX_PARTY ||
+            (src->b_mapX != 0u && src->b_mapX != 2u)) {
+            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
+        }
+        /* B's second byte and C are outside C11's semantic union arm.
+         * Retain them for F0433 round-trip, never as live coordinates. */
+        ev.aux1 = src->b_mapX;
+        ev.aux2 = DM1_EVENT_ENABLE_CHAMPION_ACTION;
+        ev.mapX = src->b_mapY;
+        ev.mapY = src->c_cell;
+        ev.cell = src->c_effect;
+    } else if (src->type == DM1_EVENT_HIDE_DAMAGE_RECEIVED) {
+        /* ReDMCSB TIMELINE.C F0254 consumes only C12's Map_Time and
+         * Priority champion index. B/C have no C12 union owner. */
+        ev.mapX = 0;
+        ev.mapY = 0;
+        ev.cell = 0;
+        ev.aux1 = 0;
+        ev.aux2 = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+    } else if (src->type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+               src->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
+        /* ReDMCSB PROJEXPL.C F0231 queues C31 by square. The saved
+         * EVENT has no Firestaff group index, so M10 resolves the live
+         * group from B.Location when dispatch resumes. */
+        ev.mapX = src->b_mapX;
+        ev.mapY = src->b_mapY;
+        ev.cell = 0;
+        ev.aux0 = -1;
+        ev.aux1 = -1;
+        ev.aux2 = src->type;
+    } else if (src->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+               src->type == DM1_EVENT_MOVE_PROJECTILE) {
+        uint16_t thing = read_u16_le(&src->b_mapX);
+        uint16_t projectile_data = read_u16_le(&src->c_cell);
+        /* ReDMCSB PROJEXPL.C F0212:82-91 stores a C14 projectile
+         * THING in B.Slot, and F0219:682-717 uses both its index and
+         * M011_CELL. The source C.Projectile map position is not B. */
+        ev.mapX = (int)(projectile_data & 0x001fu);
+        ev.mapY = (int)((projectile_data >> 5) & 0x001fu);
+        ev.cell = (int)(thing >> 14);
+        ev.aux0 =
+            (((thing >> DM1_PC34_THING_TYPE_SHIFT) &
+              DM1_PC34_THING_TYPE_MASK) == THING_TYPE_PROJECTILE)
+                ? (int)(thing & DM1_PC34_THING_INDEX_MASK)
+                : -1;
+        ev.aux1 = 0;
+        if (src->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
+            /* C48 must survive one reload as an impact-suppressed first
+             * move. aux4 is the type marker; retain the source priority
+             * separately because EVENT.A.A.Priority is still persisted. */
+            ev.aux3 = src->priority;
+            ev.aux4 = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+        }
+    } else if (src->type == DM1_EVENT_EXPLOSION) {
+        uint16_t thing = read_u16_le(&src->c_cell);
+        /* ReDMCSB PROJEXPL.C F0220 lines 803-806 follows C25's
+         * EVENT.C.Slot explosion THING. M10 dispatches that instance
+         * through aux0, not through the raw C25 type value. */
+        ev.mapX = src->b_mapX;
+        ev.mapY = src->b_mapY;
+        ev.cell = 0;
+        ev.aux0 =
+            (((thing >> DM1_PC34_THING_TYPE_SHIFT) &
+              DM1_PC34_THING_TYPE_MASK) == THING_TYPE_EXPLOSION)
+                ? (int)(thing & DM1_PC34_THING_INDEX_MASK)
+                : -1;
+        ev.aux1 = 0;
+    } else if (original_pc34_event_type_is_status_timeout(src->type)) {
+        ev.aux1 = (int)read_u16_le(&src->b_mapX);
+        ev.cell = src->c_cell;
+        ev.aux2 = src->c_effect;
+    } else if (src->type == DM1_EVENT_REMOVE_FLUXCAGE) {
+        uint16_t thing = read_u16_le(&src->c_cell);
+        ev.mapX = src->b_mapX;
+        ev.mapY = src->b_mapY;
+        ev.cell = EXPLOSION_CELL_CENTERED;
+        ev.aux0 =
+            (((thing >> DM1_PC34_THING_TYPE_SHIFT) &
+              DM1_PC34_THING_TYPE_MASK) == THING_TYPE_EXPLOSION)
+                ? (int)(thing & DM1_PC34_THING_INDEX_MASK)
+                : (int)thing;
+        ev.aux1 = C050_EXPLOSION_FLUXCAGE;
+    } else {
+        ev.mapX = src->b_mapX;
+        ev.mapY = src->b_mapY;
+        ev.cell = src->c_cell;
+        ev.aux1 = src->c_effect;
+    }
+    *out = ev;
+    return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+}
+
 static int materialize_original_pc34_timeline(
     const DM1OriginalSavePC34HandoffReport *report,
     struct GameWorld_Compat *world,
-    struct TimelineQueue_Compat *timeline)
+    struct TimelineQueue_Compat *timeline,
+    struct TimelineEvent_Compat payloads[DM1_EVENT_MAX_COUNT])
 {
     int i;
     uint16_t source_indices[DM1_EVENT_MAX_COUNT];
@@ -6687,432 +7128,149 @@ static int materialize_original_pc34_timeline(
     (void)F0720_TIMELINE_Init_Compat(timeline, report->original_game_time);
     for (i = 0; i < report->original_event_count; ++i) {
         uint16_t source_index = source_indices[i];
-        const struct DM1_Event_V1 *src;
         struct TimelineEvent_Compat ev;
-        int kind;
-        if (source_index >= (uint16_t)report->decoded_event_count) {
-            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-        }
-        src = &report->events[source_index];
-        kind = timeline_kind_from_original_pc34_event_type(src->type);
-        if (kind == TIMELINE_EVENT_INVALID) {
-            /* ReDMCSB LOADSAVE.C F0435:2781-2800 restores the complete
-             * EVENTS/TIMELINE pair, then TIMELINE.C F0651:100-124 rebuilds
-             * its live management over every non-NONE event.  Dropping an
-             * active source event here would publish a different runtime;
-             * reject the candidate world until that event family has a real
-             * M10 materialization route. */
-            return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-        }
-        if (src->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
-            src->type == DM1_EVENT_MOVE_PROJECTILE) {
-            if (dm1_v1_original_save_materialize_canonical_projectile_event(
-                    src, (int)source_index, world, &ev) !=
-                DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_ENABLE_GROUP_GENERATOR) {
-            if (materialize_original_pc34_generator_reenable_event(
-                    src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (original_pc34_event_type_is_group_reaction(src->type)) {
-            if (materialize_original_pc34_group_reaction_event(
-                    src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_EXPLOSION) {
-            if (dm1_v1_original_save_materialize_canonical_explosion_event(src, world, &ev) !=
-                    DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_REMOVE_FLUXCAGE) {
-            if (dm1_v1_original_save_materialize_canonical_remove_fluxcage_event(
-                    src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_LIGHT) {
-            if (materialize_original_pc34_light_event(src, &ev) !=
-                    DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_MOVE_GROUP_SILENT) {
-            if (materialize_original_pc34_deferred_group_move_event(
-                    src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_FAKEWALL) {
-            if (materialize_original_pc34_fakewall_event(src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK || !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            continue;
-        }
-        if (src->type == DM1_EVENT_CORRIDOR || src->type == DM1_EVENT_WALL ||
-            src->type == DM1_EVENT_TELEPORTER || src->type == DM1_EVENT_PIT ||
-            src->type == DM1_EVENT_DOOR) {
-            if (materialize_original_pc34_square_state_event(
-                    src, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_DOOR_DESTRUCTION) {
-            if (materialize_original_pc34_door_destruction_event(src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK || !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            continue;
-        }
-        if (src->type == DM1_EVENT_DOOR_ANIMATION) {
-            if (materialize_original_pc34_door_animation_event(
-                    src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_MOVE_GROUP_AUDIBLE && src->priority == 0u) {
-            if (materialize_original_pc34_audible_group_move_event(
-                    src, world, &ev) != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
-                !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_INVISIBILITY) {
-            /* ReDMCSB MENU.C F0412:1922-1964 creates C71 with Priority
-             * zero, while TIMELINE.C C71:1953-1964 consumes no B/C union
-             * arm. Keep those bytes outside the live contract. */
-            if (src->priority != 0u) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_INVISIBILITY;
-            ev.aux2 = DM1_EVENT_INVISIBILITY;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_THIEVES_EYE) {
-            /* ReDMCSB MENU.C action F0407:1542-1546 and spell F0412 set
-             * C73 Priority to zero. TIMELINE.C C73:1972-1974 consumes no
-             * B/C union arm, so those source bytes have no live owner. */
-            if (src->priority != 0u) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_THIEVES_EYE;
-            ev.aux2 = DM1_EVENT_THIEVES_EYE;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_PARTY_SHIELD) {
-            int defense = (int)(int16_t)read_u16_le(&src->b_mapX);
-            /* ReDMCSB MENU.C F0412:1922-1992 creates C74 with zero
-             * Priority and a positive B.Defense. TIMELINE.C C74:1975-1976
-             * consumes only that signed defense; C has no event union arm. */
-            if (src->priority != 0u || defense <= 0) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_PARTY_SHIELD;
-            ev.aux1 = defense;
-            ev.aux2 = DM1_EVENT_PARTY_SHIELD;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_POISON_CHAMPION) {
-            int attack = (int)read_u16_le(&src->b_mapX);
-            /* ReDMCSB CHAMPION.C F0322:1954-1960 creates C75 with a live
-             * champion Priority and positive unsigned B.Attack. TIMELINE.C
-             * C75:1991-1993 reads exactly those fields, not C. */
-            if (src->priority >= CHAMPION_MAX_PARTY || attack <= 0 ||
-                !world->party.champions[src->priority].present) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_POISON_CHAMPION;
-            ev.aux1 = attack;
-            ev.aux2 = DM1_EVENT_POISON_CHAMPION;
-            ev.aux4 = src->priority;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_SPELLSHIELD) {
-            int defense = (int)(int16_t)read_u16_le(&src->b_mapX);
-            /* ReDMCSB MENU.C F0403:1099-1115 creates C77 with zero
-             * Priority and positive B.Defense. TIMELINE.C C77:1985-1986
-             * consumes only that defense; C has no event union arm. */
-            if (src->priority != 0u || defense <= 0) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_SPELLSHIELD;
-            ev.aux1 = defense;
-            ev.aux2 = DM1_EVENT_SPELLSHIELD;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_FIRESHIELD) {
-            int defense = (int)(int16_t)read_u16_le(&src->b_mapX);
-            /* ReDMCSB MENU.C F0403:1099-1115 creates C78 with zero
-             * Priority and positive B.Defense. TIMELINE.C C78:1988-1989
-             * consumes only that defense; C has no event union arm. */
-            if (src->priority != 0u || defense <= 0) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_FIRESHIELD;
-            ev.aux1 = defense;
-            ev.aux2 = DM1_EVENT_FIRESHIELD;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            continue;
-        }
-        if (src->type == DM1_EVENT_FOOTPRINTS) {
-            /* ReDMCSB MENU.C F0412:1922-1992 creates C79 with zero
-             * Priority. TIMELINE.C C79:1998-2000 consumes no B/C union. */
-            if (src->priority != 0u) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_FOOTPRINTS;
-            ev.aux2 = DM1_EVENT_FOOTPRINTS;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            continue;
-        }
-        if (src->type == DM1_EVENT_WATCHDOG) {
-            /* ReDMCSB TIMELINE.C F0256:1710-1715 creates C53 from only
-             * Type and Map_Time, and the C53 dispatch re-arms that same
-             * record 300 ticks later.  B/C and Priority are not initialized
-             * by this source path, so keep them out of the live receipt. */
-            if (((src->map_time >> 24) & 0xffu) != 0u) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_WATCHDOG;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.aux0 = DM1_EVENT_WATCHDOG;
-            ev.aux2 = DM1_EVENT_WATCHDOG;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_PLAY_SOUND) {
-            int sound_index = (int)(int16_t)read_u16_le(&src->c_cell);
 
-            /* ReDMCSB SOUND.C F0064:1523-1543 rejects negative SoundIndex
-             * before it can schedule C20.  The delayed event owns Priority,
-             * B.Location and signed C.SoundIndex; C.Cell/Effect is not a
-             * separate union arm for this family. */
-            if (sound_index < 0) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_PLAY_SOUND;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.mapX = src->b_mapX;
-            ev.mapY = src->b_mapY;
-            ev.aux0 = sound_index;
-            ev.aux2 = DM1_EVENT_PLAY_SOUND;
-            ev.aux4 = src->priority;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_CPSE) {
-            /* ReDMCSB NEWMAP.C:45-77 schedules C22 with Map_Time only.
-             * TIMELINE.C:1920-1925 has no game-side action in a
-             * NOCOPYPROTECTION build.  Keep its typed receipt so an
-             * original save survives the handoff, but never interpret the
-             * unowned Priority/B/C bytes as dungeon data. */
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_CPSE_CHECK;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_CPSE;
-            ev.aux2 = DM1_EVENT_CPSE;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        if (src->type == DM1_EVENT_CHAMPION_SHIELD) {
-            int defense = (int)(int16_t)read_u16_le(&src->b_mapX);
-            if (src->priority >= CHAMPION_MAX_PARTY ||
-                !world->party.champions[src->priority].present) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            /* ReDMCSB TIMELINE.C C72:1964-1967 consumes Priority and
-             * signed B.Defense only. C is not part of this event union. */
-            memset(&ev, 0, sizeof(ev));
-            ev.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
-            ev.fireAtTick = src->map_time & 0x00ffffffu;
-            ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-            ev.aux0 = DM1_EVENT_CHAMPION_SHIELD;
-            ev.aux1 = defense;
-            ev.aux2 = DM1_EVENT_CHAMPION_SHIELD;
-            ev.aux4 = src->priority;
-            if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            continue;
-        }
-        memset(&ev, 0, sizeof(ev));
-        ev.kind = kind;
-        ev.fireAtTick = src->map_time & 0x00ffffffu;
-        ev.mapIndex = (int)((src->map_time >> 24) & 0xffu);
-        ev.aux0 = src->type;
-        ev.aux4 = src->priority;
-        if (src->type == DM1_EVENT_ENABLE_CHAMPION_ACTION) {
-            /* ReDMCSB DEFS.H EVENT.B.SlotOrdinal overlays only B's first
-             * byte. CHAMPION.C F0330 creates ordinal zero; MENU.C F0407
-             * changes that pending C11 to M000_INDEX_TO_ORDINAL(C01), i.e.
-             * two, after a successful throw. No other C11 SlotOrdinal
-             * producer exists in the PC34 source, so reject every other
-             * value rather than mapping raw save bytes into host inventory. */
-            if (src->priority >= CHAMPION_MAX_PARTY ||
-                (src->b_mapX != 0u && src->b_mapX != 2u)) {
-                return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
-            }
-            /* B's second byte and C are outside C11's semantic union arm.
-             * Retain them for F0433 round-trip, never as live coordinates. */
-            ev.aux1 = src->b_mapX;
-            ev.aux2 = DM1_EVENT_ENABLE_CHAMPION_ACTION;
-            ev.mapX = src->b_mapY;
-            ev.mapY = src->c_cell;
-            ev.cell = src->c_effect;
-        } else if (src->type == DM1_EVENT_HIDE_DAMAGE_RECEIVED) {
-            /* ReDMCSB TIMELINE.C F0254 consumes only C12's Map_Time and
-             * Priority champion index. B/C have no C12 union owner. */
-            ev.mapX = 0;
-            ev.mapY = 0;
-            ev.cell = 0;
-            ev.aux1 = 0;
-            ev.aux2 = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
-        } else if (src->type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
-                   src->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
-            /* ReDMCSB PROJEXPL.C F0231 queues C31 by square. The saved
-             * EVENT has no Firestaff group index, so M10 resolves the live
-             * group from B.Location when dispatch resumes. */
-            ev.mapX = src->b_mapX;
-            ev.mapY = src->b_mapY;
-            ev.cell = 0;
-            ev.aux0 = -1;
-            ev.aux1 = -1;
-            ev.aux2 = src->type;
-        } else if (src->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
-                   src->type == DM1_EVENT_MOVE_PROJECTILE) {
-            uint16_t thing = read_u16_le(&src->b_mapX);
-            uint16_t projectile_data = read_u16_le(&src->c_cell);
-            /* ReDMCSB PROJEXPL.C F0212:82-91 stores a C14 projectile
-             * THING in B.Slot, and F0219:682-717 uses both its index and
-             * M011_CELL. The source C.Projectile map position is not B. */
-            ev.mapX = (int)(projectile_data & 0x001fu);
-            ev.mapY = (int)((projectile_data >> 5) & 0x001fu);
-            ev.cell = (int)(thing >> 14);
-            ev.aux0 =
-                (((thing >> DM1_PC34_THING_TYPE_SHIFT) &
-                  DM1_PC34_THING_TYPE_MASK) == THING_TYPE_PROJECTILE)
-                    ? (int)(thing & DM1_PC34_THING_INDEX_MASK)
-                    : -1;
-            ev.aux1 = 0;
-            if (src->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) {
-                /* C48 must survive one reload as an impact-suppressed first
-                 * move. aux4 is the type marker; retain the source priority
-                 * separately because EVENT.A.A.Priority is still persisted. */
-                ev.aux3 = src->priority;
-                ev.aux4 = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
-            }
-        } else if (src->type == DM1_EVENT_EXPLOSION) {
-            uint16_t thing = read_u16_le(&src->c_cell);
-            /* ReDMCSB PROJEXPL.C F0220 lines 803-806 follows C25's
-             * EVENT.C.Slot explosion THING. M10 dispatches that instance
-             * through aux0, not through the raw C25 type value. */
-            ev.mapX = src->b_mapX;
-            ev.mapY = src->b_mapY;
-            ev.cell = 0;
-            ev.aux0 =
-                (((thing >> DM1_PC34_THING_TYPE_SHIFT) &
-                  DM1_PC34_THING_TYPE_MASK) == THING_TYPE_EXPLOSION)
-                    ? (int)(thing & DM1_PC34_THING_INDEX_MASK)
-                    : -1;
-            ev.aux1 = 0;
-        } else if (original_pc34_event_type_is_status_timeout(src->type)) {
-            ev.aux1 = (int)read_u16_le(&src->b_mapX);
-            ev.cell = src->c_cell;
-            ev.aux2 = src->c_effect;
-        } else if (src->type == DM1_EVENT_REMOVE_FLUXCAGE) {
-            uint16_t thing = read_u16_le(&src->c_cell);
-            ev.mapX = src->b_mapX;
-            ev.mapY = src->b_mapY;
-            ev.cell = EXPLOSION_CELL_CENTERED;
-            ev.aux0 =
-                (((thing >> DM1_PC34_THING_TYPE_SHIFT) &
-                  DM1_PC34_THING_TYPE_MASK) == THING_TYPE_EXPLOSION)
-                    ? (int)(thing & DM1_PC34_THING_INDEX_MASK)
-                    : (int)thing;
-            ev.aux1 = C050_EXPLOSION_FLUXCAGE;
-        } else {
-            ev.mapX = src->b_mapX;
-            ev.mapY = src->b_mapY;
-            ev.cell = src->c_cell;
-            ev.aux1 = src->c_effect;
-        }
-        if (!F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
+        if (source_index >= (uint16_t)report->decoded_event_count ||
+            dm1_v1_original_save_pc34_event_payload(&report->events[source_index],
+                (int)source_index, world, &ev) !=
+                DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK ||
+            !F0721_TIMELINE_Schedule_Compat(timeline, &ev)) {
             return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
         }
+        payloads[source_index] = ev;
     }
     return DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK;
+}
+
+/* GROUP.C F0183:417-447: a group on the party map lives in ACTIVE_GROUP.
+ * GROUP.Cells holds its array slot there, and only the square lists tell
+ * where it stands: Prior is where it came from. Counts the groups whose
+ * place is known; `publish` writes them. */
+static int bind_original_pc34_active_groups(
+    const DM1OriginalSavePC34HandoffReport *report,
+    struct GameWorld_Compat *world,
+    int publish)
+{
+    const int map_index = world->partyMapIndex;
+    int index, map_x, map_y, slot, group_index, found = 0;
+
+    for (map_x = 0; map_x < (int)world->dungeon->maps[map_index].width; ++map_x) {
+        for (map_y = 0; map_y < (int)world->dungeon->maps[map_index].height;
+             ++map_y) {
+            if (!original_pc34_group_on_square(
+                    world, map_index, map_x, map_y, &group_index)) continue;
+            for (index = 0; index < world->creatureAICount; ++index) {
+                struct CreatureAIState_Compat *ai = &world->creatureAI[index];
+
+                if (ai->reserved0 != group_index) continue;
+                (void)original_pc34_live_active_group(report, index, &slot);
+                if (slot < 0 || !world->pc34ActiveGroupHistory[index].valid) return -1;
+                ++found;
+                if (!publish) break;
+                ai->groupMapX = map_x;
+                ai->groupMapY = map_y;
+                world->things->groups[group_index].cells =
+                    (unsigned char)ai->groupCells;
+                world->pc34ActiveGroupSourceSlot[index] = (int16_t)slot;
+                world->pc34ActiveGroupSourceSlotValid[index] = 1;
+                break;
+            }
+        }
+    }
+    return found;
+}
+
+/* LOADSAVE.C F0435:2780-2800 and TIMELINE.C F0651:100-124: the resumed game
+ * runs on the saved EVENT pool and heap themselves, so equal-time events keep
+ * their order and creatures keep all their events. The queue made above has
+ * room for neither. Returns 0 and leaves the world alone if the saved pool
+ * does not describe a runnable timeline. */
+int dm1_v1_original_save_pc34_use_event_pool(
+    const DM1OriginalSavePC34HandoffReport *report,
+    struct GameWorld_Compat *world)
+{
+    struct TimelineQueue_Compat *queue, *before;
+    int capacity, slot, last = -1, result = 0;
+
+    if (!report || !world || !world->dungeon || !world->things ||
+        !world->things->groups || world->partyMapIndex < 0 ||
+        world->partyMapIndex >= (int)world->dungeon->header.mapCount ||
+        F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        world->creatureAICount != report->original_current_active_group_count ||
+        bind_original_pc34_active_groups(report, world, 0) !=
+            world->creatureAICount) {
+        return 0;
+    }
+    capacity = report->original_event_maximum_count;
+    if (capacity < 1 || capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
+        report->original_event_count < 0 ||
+        report->original_event_count > capacity ||
+        report->decoded_event_count > capacity) {
+        return 0;
+    }
+    queue = (struct TimelineQueue_Compat *)calloc(2u, sizeof(*queue));
+    if (!queue) return 0;
+    before = queue + 1;
+    if (!F0730_TIMELINE_InitNativePC34_Compat(
+            queue, report->original_game_time, capacity)) {
+        free(queue);
+        return 0;
+    }
+    queue->nativePool.firstUnusedIndex = (int)DM1_EVENT_FREE_SLOT_END;
+    for (slot = 0; slot < capacity; ++slot) {
+        struct TimelineEvent_Compat *payload = &queue->events[slot];
+        const struct DM1_Event_V1 *source = &queue->nativePool.events[slot];
+
+        queue->nativePool.pc34FreeNext[slot] = DM1_EVENT_FREE_SLOT_END;
+        if (slot < report->decoded_event_count) {
+            queue->nativePool.events[slot] = report->events[slot];
+        }
+        if (source->type == DM1_EVENT_NONE) {
+            /* F0651 chains the free slots in ascending order. */
+            memset(&queue->nativePool.events[slot], 0, sizeof(*source));
+            if (last < 0) queue->nativePool.firstUnusedIndex = slot;
+            else queue->nativePool.pc34FreeNext[last] = (uint16_t)slot;
+            last = slot;
+            continue;
+        }
+        *payload = report->event_payloads[slot];
+        if (source->type == DM1_EVENT_LIGHT ||
+            source->type == DM1_EVENT_HIDE_DAMAGE_RECEIVED) {
+            /* These two never use Location; its saved bytes are leftovers. */
+            payload->mapX = payload->mapY = payload->cell = 0;
+        } else if (source->type == DM1_EVENT_PLAY_SOUND) {
+            int priority = -1;
+            const int raw = payload->aux0;
+            const int semantic = DM1_AtariSoundReceipt(raw, &priority);
+            if (semantic < 0 || priority != (int)source->priority) {
+                free(queue);
+                return 0;
+            }
+            payload->aux0 = semantic;
+            payload->aux1 = raw;
+            payload->aux3 = DM1_ATARI_C20_RECEIPT;
+        }
+    }
+    for (slot = 0; slot < report->original_event_count; ++slot) {
+        queue->nativePool.timeline[slot] = report->timeline_indices[slot];
+    }
+    queue->count = queue->nativePool.eventCount = report->original_event_count;
+    if (F0729a_TIMELINE_ValidateNativePC34_Compat(queue)) {
+        *before = world->timeline;
+        world->timeline = *queue;
+        result = F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, queue);
+        if (result) {
+            (void)bind_original_pc34_active_groups(report, world, 1);
+            DM1_PC34_C12_Bind(world);
+            if (!F0884_ORCH_SourceInputBoundaryReady_Compat(world)) {
+                DM1_PC34_C12_Clear(world);
+                result = 0;
+            }
+        }
+        if (!result) world->timeline = *before;
+    }
+    free(queue);
+    return result;
 }
 
 static int materialize_original_pc34_party_status(
@@ -8702,7 +8860,7 @@ int dm1_v1_original_save_pc34_handoff_apply_active_groups(
         memset(rows, 0, sizeof(rows));
         for (i = 0; i < import_count; ++i) {
             const DM1OriginalSavePC34ActiveGroupRecord *src =
-                &report->active_groups[i];
+                original_pc34_live_active_group(report, i, NULL);
             rows[i].groupThing = src->group_thing_index;
             rows[i].cells = src->cells;
             rows[i].directions = src->directions;
@@ -8735,7 +8893,7 @@ int dm1_v1_original_save_pc34_handoff_apply_active_groups(
     if (world->things && world->things->groupCount > 0) {
         for (i = 0; i < import_count; ++i) {
             const DM1OriginalSavePC34ActiveGroupRecord *src =
-                &report->active_groups[i];
+                original_pc34_live_active_group(report, i, NULL);
             unsigned int thing = (unsigned int)(uint16_t)src->group_thing_index;
             int thing_type = (int)((thing >> DM1_PC34_THING_TYPE_SHIFT) &
                                    DM1_PC34_THING_TYPE_MASK);
@@ -8769,7 +8927,7 @@ int dm1_v1_original_save_pc34_handoff_apply_active_groups(
     report->active_group_runtime_unresolved_count = 0;
     for (i = 0; i < import_count; ++i) {
         const DM1OriginalSavePC34ActiveGroupRecord *src =
-            &report->active_groups[i];
+            original_pc34_live_active_group(report, i, NULL);
         struct CreatureAIState_Compat *dst = &world->creatureAI[i];
         const struct DungeonGroup_Compat *resolved_group = 0;
         unsigned int thing = (unsigned int)(uint16_t)src->group_thing_index;
@@ -9000,10 +9158,9 @@ static int load_world_from_bytes_uncommitted(
 
     /* ReDMCSB DEFS.H PARTY_INFO starts with MagicalLightAmount, C73/C79
      * counters, then ShieldDefense/FireShieldDefense/SpellShieldDefense,
-     * ScentCount and FreezeLifeTicks. After the opaque scent records and
-     * strengths, FirstScentIndex is the existing F0412 Footprints-window
-     * owner. Do not infer the scent arrays, LastScentIndex, or BUG0_00
-     * bytes. */
+     * ScentCount, FreezeLifeTicks, FirstScentIndex and LastScentIndex. The
+     * 24 scents and their strengths follow at 14 and 62; M11 owns the scent
+     * list and reads them itself. */
     if (!world->party.pc34PartyInfoBytesValid) {
         return DM1_ORIGINAL_SAVE_PC34_HANDOFF_ERR_IMPORT;
     }
@@ -9039,6 +9196,8 @@ static int load_world_from_bytes_uncommitted(
     world->magic.freezeLifeTicks = world->freezeLifeTicks;
     world->magic.firstScentIndex = world->party.pc34PartyInfoBytes[
         DM1_PC34_PARTY_INFO_FIRST_SCENT_INDEX_OFFSET];
+    world->magic.lastScentIndex = world->party.pc34PartyInfoBytes[
+        DM1_PC34_PARTY_INFO_LAST_SCENT_INDEX_OFFSET];
     world->lifecycle.status.partyShieldDefense =
         (int16_t)world->magic.partyShieldDefense;
     world->lifecycle.status.partyFireShieldDefense =
@@ -9130,7 +9289,8 @@ static int load_world_from_bytes_uncommitted(
     }
     report->runtime_stage =
         DM1_ORIGINAL_SAVE_PC34_RUNTIME_STAGE_ACTIVE_GROUPS_POST_TAIL;
-    result = materialize_original_pc34_timeline(report, world, &world->timeline);
+    result = materialize_original_pc34_timeline(
+        report, world, &world->timeline, report->event_payloads);
     if (result != DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
         return result;
     }

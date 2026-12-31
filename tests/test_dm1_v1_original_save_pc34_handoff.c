@@ -6244,7 +6244,8 @@ static void test_world_handoff_rejects_duplicate_timeline_reference(void)
     wr16le(party_info + 8u, 23u);
     party_info[10u] = 29u;
     party_info[11u] = 37u;
-    party_info[84u] = 18u;
+    party_info[12u] = 18u; /* FirstScentIndex; LastScentIndex follows */
+    party_info[13u] = 21u;
     CHECK(rewrite_fixture_party_info_bytes(
               bytes, (size_t)written, party_info),
           "PARTY_INFO runtime fixture retains authenticated C2 bytes");
@@ -6266,6 +6267,7 @@ static void test_world_handoff_rejects_duplicate_timeline_reference(void)
           world.freezeLifeTicks == 37 &&
           world.magic.freezeLifeTicks == 37 &&
           world.magic.firstScentIndex == 18 &&
+          world.magic.lastScentIndex == 21 &&
           world.lifecycle.status.partyShieldDefense == 17 &&
           world.lifecycle.status.partyFireShieldDefense == 19 &&
           world.lifecycle.status.partySpellShieldDefense == 23,
@@ -6311,7 +6313,8 @@ static void test_world_handoff_rejects_duplicate_timeline_reference(void)
           (int16_t)rd16le(reimported_party.pc34PartyInfoBytes + 8u) == 23 &&
           reimported_party.pc34PartyInfoBytes[10u] == 29u &&
           reimported_party.pc34PartyInfoBytes[11u] == 36u &&
-          reimported_party.pc34PartyInfoBytes[84u] == 29u,
+          reimported_party.pc34PartyInfoBytes[12u] == 29u &&
+          reimported_party.pc34PartyInfoBytes[13u] == 0u,
           "F0433 preserves source PARTY_INFO field ownership on export");
     F0883_WORLD_Free_Compat(&world);
 
@@ -6752,6 +6755,82 @@ static void test_world_handoff_roundtrips_group_list_and_active_groups(void)
           "out-of-range GROUP list root rejects a rechecksummed tail");
     CHECK(world.gameTick == 777u && report.original_game_time == 999u,
           "rejected GROUP list tail leaves runtime and receipt untouched");
+}
+
+/* LOADSAVE.C F0435 and TIMELINE.C F0651: a resumed PC 3.4 game goes on with
+ * the saved EVENT pool, heap and ACTIVE_GROUP array slots. */
+static void test_resumed_game_uses_the_saved_event_pool(void)
+{
+    unsigned char bytes[SAVEGAME_PC34_MAX_FILE_SIZE];
+    struct GameWorld_Compat world;
+    DM1OriginalSavePC34HandoffReport report;
+    const struct TimelineQueue_Compat *queue = &world.timeline;
+    int written = 0;
+    int i;
+
+    memset(&world, 0, sizeof(world));
+    memset(&report, 0, sizeof(report));
+    CHECK(build_original_pc34_fixture(bytes, (int)sizeof(bytes), &written,
+                                      0, 0, 0, 0, 0, -1,
+                                      ORIGINAL_PC34_ACTIVE_GROUP_COUNT) ==
+              SAVEGAME_PC34_OK &&
+          append_group_list_original_pc34_dungeon_tail(
+              bytes, (int)sizeof(bytes), &written) &&
+          /* Nobody stands on this square any more: F0209 drops the event
+           * when it is due, so the save must load. */
+          rewrite_fixture_event(
+              bytes, written, 0, DM1_MAP_TIME_MAKE(0, 123500u),
+              DM1_EVENT_REACTION_HIT_BY_PROJECTILE, 77, 9, 9, 0, 0) &&
+          rewrite_fixture_event(
+              bytes, written, 1, DM1_MAP_TIME_MAKE(0, 123470u),
+              DM1_EVENT_LIGHT, 0, 4, 0, 0, 0) &&
+          rewrite_fixture_event(
+              bytes, written, 2, DM1_MAP_TIME_MAKE(0, 123490u),
+              DM1_EVENT_LIGHT, 0, 6, 0, 0, 0),
+          "resume fixture has two C70 events and a C30 on an empty square");
+    CHECK(dm1_v1_original_save_pc34_handoff_load_world_from_bytes(
+              bytes, (size_t)written, &world, NULL, &report) ==
+              DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK && world.things,
+          "a group event on an empty square does not refuse the save");
+    if (!world.things) return;
+
+    /* Let group 1 stand on the square that lists it, with its record in the
+     * second array slot, behind the hole a killed group leaves. */
+    world.dungeon->tiles[0].squareData[0] = (unsigned char)(
+        (DUNGEON_ELEMENT_CORRIDOR << 5) | DUNGEON_SQUARE_MASK_THING_LIST);
+    for (i = 0; i < world.things->groupCount; ++i)
+        world.things->groups[i].health[0] = 10;
+    report.active_groups[1] = report.active_groups[0];
+    report.active_groups[0].group_thing_index = -1;
+    report.original_current_active_group_count = 1;
+    world.creatureAICount = 1;
+    world.creatureAI[0].groupMapX = 5; /* PriorMapX, not where it stands */
+
+    CHECK(dm1_v1_original_save_pc34_use_event_pool(&report, &world) &&
+          F0729_TIMELINE_IsNativePC34_Compat(queue) &&
+          queue->capacity == ORIGINAL_PC34_EVENT_MAXIMUM_COUNT &&
+          queue->count == 3 && queue->nativePool.eventCount == 3,
+          "the resumed world runs on a pool of the saved size");
+    CHECK(queue->nativePool.events[0].type ==
+              DM1_EVENT_REACTION_HIT_BY_PROJECTILE &&
+          queue->events[0].kind == TIMELINE_EVENT_CREATURE_REACTION &&
+          queue->events[0].fireAtTick == 123500u &&
+          queue->events[1].fireAtTick == 123470u &&
+          queue->nativePool.timeline[0] == 1u &&
+          queue->nativePool.timeline[1] == 2u &&
+          queue->nativePool.timeline[2] == 0u &&
+          queue->nativePool.firstUnusedIndex == 3,
+          "events keep their saved slots, order and free list");
+    CHECK(world.creatureAI[0].groupMapX == 0 &&
+          world.creatureAI[0].groupMapY == 0 &&
+          world.pc34ActiveGroupSourceSlotValid[0] == 1 &&
+          world.pc34ActiveGroupSourceSlot[0] == 1 &&
+          world.things->groups[1].cells ==
+              (unsigned char)world.creatureAI[0].groupCells,
+          "a live group stands on its square, with its array slot and cells");
+    CHECK(!dm1_v1_original_save_pc34_use_event_pool(&report, &world),
+          "the pool is taken once");
+    F0883_WORLD_Free_Compat(&world);
 }
 
 static void test_strings(void)
@@ -8520,6 +8599,7 @@ int main(void)
     test_world_handoff_materializes_and_validates_textstring_tail();
     test_world_handoff_rejects_party_pose_outside_dungeon_tail();
     test_world_handoff_roundtrips_group_list_and_active_groups();
+    test_resumed_game_uses_the_saved_event_pool();
     test_corpus_roundtrip_proof();
     test_optional_real_pc34_corpus_roundtrip();
     test_world_export_rebuilds_c48_c49_projectile_union();

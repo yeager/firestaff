@@ -27049,8 +27049,14 @@ int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
         if (world->newPartyMapIndex != -1) {
             if (world->newPartyMapIndex == world->partyMapIndex) {
                 /* F0435 restores a current-map anchor, not a newly entered
-                 * map.  Its authenticated ACTIVE_GROUP/timeline state stays
-                 * intact until an actual F0003 handoff occurs. */
+                 * map, so there is no party entry. The original still runs
+                 * F0003 then: NEWMAP.C:28,77 (BUG0_63) starts every group on
+                 * the map afresh. A compact timeline keeps them as saved. */
+                if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                    !F0003_WORLD_TransitionPartyMapWithResult_Compat(
+                        world, world->partyMapIndex, outResult)) {
+                    return ORCH_FAIL;
+                }
                 world->newPartyMapIndex = -1;
             } else if (!F0003_WORLD_TransitionPartyMapWithResult_Compat(
                            world, world->newPartyMapIndex, outResult)) {

@@ -19115,6 +19115,35 @@ typedef struct {
     char symbols[CHAMPION_MAX_PARTY][5];
 } M11_Dm1OriginalSaveHost;
 
+/* DEFS.H PARTY_INFO:861-866: ScentCount at 10, First and LastScentIndex at
+ * 12 and 13, 24 scents at 14 (MapX:5, MapY:5, MapIndex:6) and their strengths
+ * at 62. Creatures follow the trail and Footprints shows it. */
+static void m11_apply_dm1_original_save_scents(M11_GameViewState *state)
+{
+    const struct PartyState_Compat *party = &state->world.party;
+    const unsigned char *info = party->pc34PartyInfoBytes;
+    DM1_V1_NeedsScentListPc34Compat scents;
+    unsigned int index;
+
+    memset(&state->championScents, 0, sizeof(state->championScents));
+    if (!party->pc34PartyInfoBytesValid ||
+        info[10] > DM1_V1_NEEDS_SCENT_CAPACITY ||
+        info[12] > info[10] || info[13] > info[10]) return;
+    memset(&scents, 0, sizeof(scents));
+    scents.count = info[10];
+    scents.firstScentIndex = info[12];
+    scents.lastScentIndex = info[13];
+    for (index = 0; index < scents.count; ++index) {
+        const unsigned int scent =
+            info[14u + index * 2u] | ((unsigned int)info[15u + index * 2u] << 8u);
+        scents.entries[index].mapX = (uint16_t)(scent & 0x1fu);
+        scents.entries[index].mapY = (uint16_t)((scent >> 5u) & 0x1fu);
+        scents.entries[index].mapIndex = (uint16_t)(scent >> 10u);
+        scents.entries[index].strength = info[62u + index];
+    }
+    state->championScents = scents;
+}
+
 static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
                                              const M11_Dm1OriginalSaveHost *host)
 {
@@ -19134,6 +19163,7 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
     movement->gameTick = host->gameTime;
     state->lastPartyMovementTick = (uint32_t)host->lastPartyMovementTime;
 
+    m11_apply_dm1_original_save_scents(state);
     dm1_spell_init(&state->dm1SpellCasting);
     if (host->magicCaster >= 0 &&
         host->magicCaster < state->world.party.championCount) {
@@ -19163,10 +19193,12 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
 
 /* Materializes an original PC 3.4 save from a file (bytes == NULL) or from
  * memory together with its host state. */
+static int m11_dm1_english_input_identity(const M11_GameViewState *state);
 static int m11_read_dm1_original_pc34_save(
     const char *path, const uint8_t *bytes, size_t size,
     const struct GameWorld_Compat *startWorld,
-    struct GameWorld_Compat *outWorld, M11_Dm1OriginalSaveHost *host)
+    struct GameWorld_Compat *outWorld, M11_Dm1OriginalSaveHost *host,
+    int pc34English)
 {
     DM1OriginalSavePC34HandoffReport *report =
         (DM1OriginalSavePC34HandoffReport *)calloc(1u, sizeof(*report));
@@ -19179,6 +19211,11 @@ static int m11_read_dm1_original_pc34_save(
               bytes, size, startWorld, outWorld, NULL, report)
         : dm1_v1_original_save_pc34_handoff_materialize_runtime_from_file(
               path, startWorld, outWorld, NULL, report);
+    /* A save made by PC 3.4 English goes on with the same events as a game
+     * started from the menu. */
+    if (result == DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK && pc34English &&
+        !dm1_v1_original_save_pc34_use_event_pool(report, outWorld))
+        fprintf(stderr, "firestaff: the saved DM1 event pool was not used\n");
     host->gameTime = report->original_game_time;
     host->lastPartyMovementTime = report->imported_last_party_movement_time;
     host->disabledMovementTicks = report->imported_disabled_movement_ticks;
@@ -30070,7 +30107,8 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
             return 0;
         }
         rc = m11_read_dm1_original_pc34_save(
-            path, NULL, 0u, &state->world, &loadedWorld, &originalHost);
+            path, NULL, 0u, &state->world, &loadedWorld, &originalHost,
+            m11_dm1_english_input_identity(state));
         if (rc == DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
             loadedOriginalPc34 = 1;
             memset(&saveHeader, 0, sizeof(saveHeader));
@@ -30171,7 +30209,8 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
         !m11_dm1_target_is_pc34_save_profile(state) ||
         !originalSave.pc34_importer_candidate ||
         m11_read_dm1_original_pc34_save(
-            NULL, bytes, size, &state->world, &loadedWorld, &originalHost) !=
+            NULL, bytes, size, &state->world, &loadedWorld, &originalHost,
+            m11_dm1_english_input_identity(state)) !=
             DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
@@ -35024,7 +35063,9 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
         }
     }
     m11_c71_refresh_icon(state,championIndex);
-    champion->wounds = 0;
+    /* CHAMPION.C F0320:1722 adds the wounds of the fatal blow, and F0319
+     * leaves them: a champion comes back from the altar wounded. */
+    if (!m11_is_dm1_source_kind(state->sourceKind)) champion->wounds = 0;
     champion->poisonDose = 0;
     /* ReDMCSB CHAMPION.C F0319:1621-1622 clears the dead caster's input. */
     memset(&state->dm1SpellCasting.input[championIndex], 0,
