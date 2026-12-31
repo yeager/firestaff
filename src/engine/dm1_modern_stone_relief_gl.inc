@@ -12,8 +12,13 @@
  /* Walk the view ray down into the relief. `into` is the UV travelled
   * from the highest to the lowest point. */
  "vec2 stoneTrace(vec2 uv,vec2 into,float layer,float level,out float reached){\n"
+ /* Samples follow the length of the path in texels of the chosen level.
+  * Distant stone and walls seen straight on need few of them. */
+ " float span=length(into)*float(textureSize(stoneMaps,0).x)*exp2(-level);\n"
+ " if(span<0.5){reached=stoneHeight(uv,layer,level);return uv+into*(1.0-reached);}\n"
+ " int steps=int(clamp(ceil(span*0.6),3.0,10.0));\n"
  " float previousGap=0.0,previous=0.0;reached=1.0;\n"
- " for(int i=0;i<=10;i++){float d=float(i)/10.0;\n"
+ " for(int i=0;i<=steps;i++){float d=float(i)/float(steps);\n"
  "  float gap=d-(1.0-stoneHeight(uv+into*d,layer,level));\n"
  "  if(gap>=0.0){float low=previous,high=d,under=previousGap,over=gap;\n"
  /* Long steps find the interval. Two secant steps find the depth. */
@@ -26,9 +31,12 @@
  /* Soft shadow inside the relief along the direction of the lamp. */
  "float stoneShadow(vec2 uv,float height,vec3 light,float layer,float level){\n"
  " float rise=max(light.z,0.08),lit=1.0;vec2 across=light.xy*(stoneDepth/stoneTile/rise);\n"
- " float reach=1.0-height;\n"
+ /* Nothing stands more than the smallest shadow above this point. */
+ " float reach=1.0-height;if(reach<=0.02)return 1.0;\n"
  " if(length(across)*reach>0.09)across*=0.09/(length(across)*reach);\n"
- " for(int i=1;i<=6;i++){float d=reach*float(i)/6.0;\n"
+ " float span=length(across)*reach*float(textureSize(stoneMaps,0).x)*exp2(-level);\n"
+ " int steps=int(clamp(ceil(span*0.6),2.0,6.0));\n"
+ " for(int i=1;i<=steps&&lit>0.0;i++){float along=float(i)/float(steps),d=reach*along;\n"
  "  float block=stoneHeight(uv+across*d,layer,level)-(height+d);\n"
- "  lit=min(lit,1.0-smoothstep(0.02,0.16,block*(1.4-0.167*float(i))));}\n"
+ "  lit=min(lit,1.0-smoothstep(0.02,0.16,block*(1.4-along)));}\n"
  " return lit;}\n"

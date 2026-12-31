@@ -91,8 +91,8 @@
 /* Close surfaces add the plain rock at a finer scale. */
 "float close=kind==3?0.0:1.0-smoothstep(1.4,3.4,far);"
 "if(close>0.0){vec2 p=uv.yx*5.0+vec2(0.37,0.11);"
-"vec4 grain=textureGrad(stoneMaps,vec3(p,6.0),gx.yx*5.0,gy.yx*5.0);"
-"vec4 dent=textureGrad(stoneMaps,vec3(p,7.0),gx.yx*5.0,gy.yx*5.0);"
+"float fine=stoneLevel(gx*5.0,gy*5.0);"
+"vec4 grain=textureLod(stoneMaps,vec3(p,6.0),fine),dent=textureLod(stoneMaps,vec3(p,7.0),fine);"
 "form.xy+=(dent.yx*2.0-1.0)*0.5*close;open*=mix(1.0,dent.w,0.5*close);"
 "skin.rgb*=mix(vec3(1.0),clamp(grain.rgb/0.80,0.5,1.3),0.6*close);}"
 "vec3 n=normalize(t*form.x+b*form.y+n0*sqrt(max(0.04,1.0-dot(form.xy,form.xy))));"

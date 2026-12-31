@@ -446,7 +446,7 @@ static const char fragment_shader[]=
  "uniform sampler2DArray creatureSkins; uniform vec4 diffuseSky[128];\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive,sourceStoneLight;\n"
  "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask,stoneFinishMask; uniform float sourceFloorRoughness;\n"
- "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
+ "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;uniform vec4 sourcePaintBox;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce,sourceCeilingReference;\n"
  "uniform int sourceFramePaint;\n"
@@ -620,10 +620,13 @@ static const char fragment_shader[]=
  " bool fixture=false;float fixtureSlope=0.0;\n"
  "#ifdef CARVED_STONE\n"
  " vec2 fixtureRise=vec2(0);\n"
- " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)){\n"
+ " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ /* Only pixels near a painted fitting can change. */
+ " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)&&\n"
+ "    all(greaterThanEqual(voteAt,sourcePaintBox.xy-vec2(4.0)))&&all(lessThanEqual(voteAt,sourcePaintBox.zw+vec2(4.0)))){\n"
  /* Smooth outlines. Neighbours vote on the material of each output pixel,
   * so a diagonal edge does not follow the squares of the source page. */
- "  vec2 at=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ "  vec2 at=voteAt;\n"
  "  ivec2 base=ivec2(floor(at));vec4 votes=vec4(0),tone[4],best=vec4(0),code=vec4(0);float open=0.0,most=0.0;int beside=0;vec4 rise=vec4(0);vec3 mid=vec3(0);\n"
  "  vec4 slope=vec4(0),lean=vec4(0),spread=vec4(0.0001);for(int k=0;k<4;k++)tone[k]=vec4(0);\n"
  "  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=base+ivec2(i,j);\n"
@@ -691,11 +694,13 @@ static const char fragment_shader[]=
  "   stoneSkin.rgb=mix(vec3(0.34,0.22,0.135),vec3(0.60,0.42,0.27),clamp(0.25+0.55*(1.0-ring*ring)+0.9*(fibre.a-0.5),0.0,1.0));\n"
  "   stoneForm=vec4(0.0,0.0,0.62,1.0);}\n"
  "  if(roomPart==7){stoneSkin.rgb=vec3(0.34,0.42,0.28);stoneForm=vec4(0.0,0.0,0.55,1.0);}\n"
- /* Close surfaces add the plain rock at a finer scale. */
+ /* Close surfaces add the plain rock at a finer scale. One level is enough
+  * for this grain and avoids two anisotropic lookups on most of the view. */
  "  float close=1.0-smoothstep(1.4,3.4,place.far);\n"
  "  if(close>0.0&&roomPart!=3&&roomPart<6){vec2 at=stoneUv.yx*5.0+vec2(0.37,0.11);\n"
- "   vec4 skin=textureGrad(stoneMaps,vec3(at,6.0),place.gx.yx*5.0,place.gy.yx*5.0);\n"
- "   vec4 form=textureGrad(stoneMaps,vec3(at,7.0),place.gx.yx*5.0,place.gy.yx*5.0);\n"
+ "   float fine=stoneLevel(place.gx*5.0,place.gy*5.0);\n"
+ "   vec4 skin=textureLod(stoneMaps,vec3(at,6.0),fine);\n"
+ "   vec4 form=textureLod(stoneMaps,vec3(at,7.0),fine);\n"
  "   stoneForm.xy+=(form.yx*2.0-1.0)*0.5*close;stoneOpen*=mix(1.0,form.w,0.5*close);\n"
  "   stoneSkin.rgb*=mix(vec3(1),clamp(skin.rgb/0.80,0.5,1.3),0.6*close);}\n"
  "  if(roomPart>=0){stoneOpen*=roomHit.open;stoneSkin.rgb*=pow(max(roomHit.base,0.0),0.4545);}}\n"
@@ -744,7 +749,15 @@ static const char fragment_shader[]=
  "#endif\n"
  " if(!carved&&!sourceFloor&&sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
  "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
- " vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
+ /* Carved stone has its own maps, so it skips the lookups of the plain
+  * material. A branch per pixel needs explicit derivatives. */
+ "#ifdef CARVED_STONE\n"
+ " vec2 uvAcross=dFdx(uv),uvDown=dFdy(uv);\n"
+ "#define PLAIN_MAP(map,other) (carved?(other):textureGrad(map,vec3(uv,layer),uvAcross,uvDown))\n"
+ "#else\n"
+ "#define PLAIN_MAP(map,other) texture(map,vec3(uv,layer))\n"
+ "#endif\n"
+ " vec4 albedoSample=PLAIN_MAP(albedoMaps,vec4(1.0));\n"
  " if(ornamentSample.a>0.5)albedoSample=ornamentSample;\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
@@ -762,8 +775,8 @@ static const char fragment_shader[]=
  " sprite=texelFetch(spriteMaps,ivec3(source,int(vSpriteLayer)),0);}\n"
  " else sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
  " if(sprite.a<0.5)discard;if(vTint> -1.5)albedo*=pow(sprite.rgb,vec3(2.2));}\n"
- " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
- " vec4 roughMap=(vSpriteLayer< -1.5||vTint< -1.5)?vec4(vProperties.x):texture(roughnessMaps,vec3(uv,layer));\n"
+ " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):PLAIN_MAP(normalMaps,vec4(0.5,0.5,1.0,1.0)).rgb*2.0-1.0;\n"
+ " vec4 roughMap=(vSpriteLayer< -1.5||vTint< -1.5)?vec4(vProperties.x):PLAIN_MAP(roughnessMaps,vec4(1.0));\n"
  " if(sourceFloor){vec3 grain=roughMap.gba-vec3(0.5);\n"
  "  mapNormal=vec3(floorSlope+grain.xy*0.80,1.0);albedo=vec3(max(0.20,0.76+grain.z*0.90-0.020*joint));}\n"
  " bool masonry=sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&sourceMaterial==0.0&&abs(n.y)<0.5&&(stoneFinishMask&1)!=0;\n"
@@ -991,7 +1004,7 @@ static const char fragment_shader[]=
  " rough=pow(clamp(pow(rough,4.0)+normalVariance*0.25,0.00000256,1.0),0.25);\n"
  " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
  " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
- " if(bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
+ " if(!carved&&bevel==255.0&&(metallicMapMask&(1<<int(sourceMaterial)))!=0)\n"
  "  metal=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " if(skinned){base=clamp(skinColor.rgb+vColor,0.0,1.0);rough=clamp(skinColor.a,0.04,1.0);}\n"
@@ -3906,7 +3919,20 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  }
+ int paintBox[4]={0,0,223,135}; /* First and last painted column and row. */
  if(scene->sourceWallOrnamentsRgba){
+  if(scene->sourceFramePaint){
+   int box[4]={224,136,-1,-1};
+   for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(scene->sourceWallOrnamentsRgba[(y*224+x)*4+3]>127u){
+    if(x<box[0])box[0]=x;
+    if(x>box[2])box[2]=x;
+    if(y<box[1])box[1]=y;
+    box[3]=y;
+   }
+   /* Without paint, no pixel lies in the box. */
+   if(box[2]<0){box[0]=box[1]=1000;box[2]=box[3]=-1000;}
+   memcpy(paintBox,box,sizeof(paintBox));
+  }
   g->ActiveTexture(GL_TEXTURE0+11);
   g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
   g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -4031,6 +4057,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"sourceCeilingBounce",scene->sourceCeilingLight?1.0f:scene->sourceCeilingBounce);
  uniform1(g,state->program,"sourceCeilingReference",dm1_modern_ceiling_reference(scene));
  uniform_integer(g,state->program,"sourceFramePaint",scene->sourceFramePaint);
+ if(scene->sourceFramePaint&&scene->sourceWallOrnamentsRgba){
+  const GLfloat box[4]={(GLfloat)paintBox[0],(GLfloat)paintBox[1],(GLfloat)paintBox[2],(GLfloat)paintBox[3]};
+  g->Uniform4fv(g->GetUniformLocation(state->program,"sourcePaintBox"),1,box);
+ }
  uniform1(g,state->program,"roomScale",roomScale);
  uniform1(g,state->program,"sourceStaticHdrScale",scene->sourceStaticHdrScale);
  uniform_integer(g,state->program,"stoneMaps",7);

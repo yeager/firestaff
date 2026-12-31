@@ -209,5 +209,12 @@ the untouched wall beside them. The CPU renderer draws side views without the st
     dm1_modern_dungeon_capture ARCHIVE OUTPUT 1280 800 wall:2:1:7:1:60
 
 Its images contain original game graphics. Keep them outside Git.
-Speed was measured with a software renderer only. Frame times on real
-graphics cards are unknown.
+
+## Cost
+
+Carved pixels skip the maps and lookups of the plain material. The number of
+relief and shadow steps follows the length of the path in texels, and the fine
+grain on close stone reads one mip level. Only pixels near a painted fitting
+vote on its outline. In the software renderer at 1920 × 1080 this cut a freshly
+drawn view from 239 to 272 ms down to 203 to 220 ms, of which about 78 ms are
+not stone. The gain on a graphics card has not been measured.
