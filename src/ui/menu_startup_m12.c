@@ -8080,7 +8080,8 @@ static void m12_save_browser_request_csb_import(M12_StartupMenuState* state) {
                              entry->filename,
                              entry->csbNewAdventureReady
                                  ? m12_tr(state, "ENTER STARTS / ESC CANCELS")
-                                 : m12_tr(state, "ENTER IMPORTS / ESC CANCELS"));
+                                 /* The utility disk sends them there too. */
+                                 : m12_tr(state, "ENTER STARTS IN THE PRISON / ESC CANCELS"));
 }
 
 const char* M12_StartupMenu_SaveBrowserFooterText(

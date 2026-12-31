@@ -321,6 +321,15 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
                profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 17u : 20u;
     }
     if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        gameView->gameWon && gameView->csbStVictoryStep < 16u &&
+        gameView->csbBootProfile) {
+        /* The two palette fades of the Atari ST champion page. */
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)gameView->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) return 20u;
+    }
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         gameView->gameWon && !gameView->csbAmigaEndaFinished &&
         !gameView->csbAmigaEndaRejected && gameView->csbBootProfile) {
         const CSB_V1_BootProfile *profile =

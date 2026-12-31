@@ -1617,7 +1617,7 @@ msgid "ENTER STARTS / ESC CANCELS"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:8083
-msgid "ENTER IMPORTS / ESC CANCELS"
+msgid "ENTER STARTS IN THE PRISON / ESC CANCELS"
 msgstr ""
 
 #: src/ui/menu_startup_m12.c:8095

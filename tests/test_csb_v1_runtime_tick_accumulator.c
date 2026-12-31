@@ -14738,7 +14738,9 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
 
     {
         uint32_t silent_requests = 0;
-        for (int audible = 0; audible < 2; ++audible) {
+        /* 2 and 3: the target level allows the type, or refuses it. */
+        for (int fixture = 0; fixture < 4; ++fixture) {
+        const int audible = fixture == 1;
         make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
         dungeon.level_count = 2;
         dungeon.level_widths[1] = 3;
@@ -14792,6 +14794,14 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
         profile.party_state.Champions[0].Attributes = 0;
         profile.party_state.Champions[0].Cell = 0;
 
+        if (fixture >= 2) {
+            profile.csbwin_random_seed_valid = 1;
+            profile.csbwin_random_seed = 1u;
+            dungeon.map_creature_type_count[1] = 1;
+            test_put_le16(raw, 154, THING_ENDOFLIST);
+            raw[156] = 8u; /* A Giant Wasp has no fixed possessions. */
+            raw[dungeon.level_offsets[1] + 9] = fixture == 2 ? 8u : 9u;
+        }
         memset(&ev, 0, sizeof(ev));
         ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
         ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
@@ -14806,6 +14816,15 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
               "C37 cross-map group teleporter removes the group from map 0 source");
         CHECK(test_get_le16(raw, 122) == (uint16_t)(1u << 10),
               "C37 cross-map group teleporter leaves the source C05 in place");
+        if (fixture == 3) {
+            /* MOVESENS.C F0267: F0139 refuses, F0188/F0189 follow. */
+            CHECK(test_get_le16(raw, 124) != (uint16_t)(4u << 10) &&
+                      test_get_le16(raw, 152) == THING_NONE &&
+                      count_queued_event_type(
+                          &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
+                  "a level that refuses the type removes the arriving group");
+            continue;
+        }
         CHECK(test_get_le16(raw, 124) == (uint16_t)(4u << 10),
               "C37 cross-map group teleporter links the group at map 1 target");
         CHECK(test_get_le16(raw, 152) == 0xfffeu,
@@ -14822,8 +14841,8 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
                   profile.timeline_queue.events[event_index].b_mapY == 1,
               "C37 cross-map group teleporter requeues behavior from map 1 target");
 
-        if (!audible) silent_requests = profile.audio_runtime.totalRequests;
-        else CHECK(profile.audio_runtime.totalRequests == silent_requests,
+        if (fixture == 0) silent_requests = profile.audio_runtime.totalRequests;
+        else if (fixture == 1) CHECK(profile.audio_runtime.totalRequests == silent_requests,
                    "F0267 does not request prioritized teleporter buzz on another map");
         }
     }
@@ -24493,6 +24512,33 @@ static void test_f0252_lord_chaos_adjacent_retry(void)
               "Only Lord Chaos consumes the two source random draws");
         CHECK(count_queued_c37_at(&profile, 1, 2, 0) == (scenario == 0),
               "F0267 starts a group placed by C60 with F0180");
+    }
+}
+
+/* CHAMPION.C F0331. G0361 starts at -200: Atari ST compares it as signed and
+ * the champion turns back; the later editions compare it as unsigned. */
+static void test_f0331_facing_before_first_attack(void)
+{
+    static const struct { int variant, direction; } cases[3] = {
+        {CSB_V1_VARIANT_ST21_EN, 0}, {CSB_V1_VARIANT_AMIGA31_EN, 2},
+        {CSB_V1_VARIANT_FMTOWNS_EN, 2}
+    };
+    for (int i = 0; i < 3; ++i) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[256];
+        setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
+        profile.variant_id = cases[i].variant;
+        profile.game_time = profile.timeline_queue.gameTick = 255u;
+        profile.csbwin_last_monster_attack_time = (uint32_t)-200;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.Champions[0].CurrentHealth = 100;
+        profile.party_state.Champions[0].MaximumHealth = 100;
+        profile.party_state.Champions[0].Direction = 2;
+        for (int tick = 0; tick < 70; ++tick) (void)csb_v1_runtime_tick_v1(&profile);
+        CHECK(profile.party_state.Champions[0].Direction == cases[i].direction,
+              "F0331 compares the last attack time as the edition does");
     }
 }
 
@@ -34365,6 +34411,7 @@ int main(int argc, char **argv)
     test_f0276_floor_object_party_occupancy();
     test_f0276_group_floor_object_occupancy();
     test_f0252_lord_chaos_adjacent_retry();
+    test_f0331_facing_before_first_attack();
     test_f0276_group_local_rotation();
     test_f0276_object_local_rotation();
     test_wall_f0272_remote_flags();

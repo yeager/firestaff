@@ -11,6 +11,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_new_adventure_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
+#include "dm1_v1_save_path_pc34_compat.h"
 #include "m11_game_view.h"
 #include "menu_startup_m12.h"
 #include "render_sdl_m11.h"
@@ -27,6 +28,51 @@ static unsigned char frame[320 * 200];
 #define CHECK(condition, message) do { \
     if (!(condition)) { fprintf(stderr, "FAIL: %s\n", (message)); ++failures; } \
     else printf("PASS: %s\n", (message)); } while (0)
+
+static void set_home(const char *directory)
+{
+#ifdef _WIN32
+    _putenv_s("APPDATA", directory);
+#else
+    setenv("HOME", directory, 1);
+    setenv("XDG_DATA_HOME", directory, 1);
+#endif
+}
+
+/* Each platform refuses the other's saves (F0435), so a slot that holds the
+ * other platform's game is left alone. */
+static void save_slots(int amiga, const uint8_t *bytes, size_t size)
+{
+    static M11_GameViewState host;
+    static CSB_V1_BootProfile profile;
+    char common[M11_GAME_VIEW_PATH_CAPACITY], path[M11_GAME_VIEW_PATH_CAPACITY];
+    FILE *file;
+
+    set_home("csb-save-slots-home");
+    memset(&host, 0, sizeof(host));
+    memset(&profile, 0, sizeof(profile));
+    host.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    snprintf(host.sourceId, sizeof(host.sourceId), "csb");
+    host.csbBootProfile = &profile;
+    profile.variant_id = amiga ? CSB_V1_VARIANT_AMIGA31_EN
+                               : CSB_V1_VARIANT_ST21_EN;
+    CHECK(M11_GameView_GetQuickSavePath(&host, common, sizeof(common)) &&
+              strstr(common, "firestaff-csb-save.sav"),
+          "an empty slot is used by either platform");
+    if (!dm1_v1_save_prepare_parent_directory_pc34(common) ||
+        !(file = fopen(common, "wb"))) { CHECK(0, "the slot opens"); return; }
+    CHECK(fwrite(bytes, 1u, size, file) == size, "the slot is written");
+    fclose(file);
+    CHECK(M11_GameView_GetQuickSavePath(&host, path, sizeof(path)) &&
+              strcmp(path, common) == 0, "a platform keeps its own save");
+    profile.variant_id = amiga ? CSB_V1_VARIANT_ST21_EN
+                               : CSB_V1_VARIANT_AMIGA31_EN;
+    CHECK(M11_GameView_GetQuickSavePath(&host, path, sizeof(path)) &&
+              strstr(path, amiga ? "firestaff-csb-save-atari-st.sav"
+                                 : "firestaff-csb-save-amiga.sav"),
+          "the other platform gets a slot of its own");
+    remove(common);
+}
 
 static void container(int amiga)
 {
@@ -63,6 +109,7 @@ static void container(int amiga)
               csb_v1_atari_save_decode_pc34_compat(copy, copy_size, &info) ==
                   CSB_V1_ATARI_SAVE_OK && info.dungeon_id == 13u,
           "a new adventure keeps a valid save after taking the old identity");
+    save_slots(amiga, bytes, size);
     bytes[size - 3u] ^= 1u;
     csb_v1_dungeon_free(&dungeon);
     CHECK(csb_v1_atari_save_load_dungeon_pc34_compat(

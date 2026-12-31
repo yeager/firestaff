@@ -2387,6 +2387,7 @@ typedef struct M11_GameViewState {
     unsigned int csbLossTicks;    /* VBlanks spent in that phase */
     int csbLossSkipDelay;         /* no Delay(300) after the credits */
     char csbRestartSavePath[M11_GAME_VIEW_PATH_CAPACITY]; /* G0524, G0520 */
+    unsigned int csbStVictoryStep; /* VBlanks of F0444's two palette fades */
 } M11_GameViewState;
 
 /* Modern is the player's chosen mode, also when it runs as the fallback. */

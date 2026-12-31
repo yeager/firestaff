@@ -225,6 +225,26 @@ Rules corrected after comparing with the original Atari ST 2.1 program:
 - Atari ST champions turn back to the party's direction before the first
   creature attack (CHAMPION.C F0331 compares G0361 as signed there).
 
+## CSB: Atari ST from New Game to the ending, saves and small screen faults
+
+A script has played one party on Atari ST 2.1 from New Game, through the prison
+and "make new adventure", to the victory page: real steps, clicks, spells and
+saves, four champions, 49 sections that each start from the save of the one
+before. Health, stamina, mana, food and water were refilled, wounds cleared
+and the spells were strong. Some sections were tried again with other waiting
+times. Nobody has played it by hand.
+
+- Atari ST: the victory page now fades in, after the dungeon has faded to
+  black, eight VBlanks each (ENDGAME.C F0444, PALETTE.C F0436). The pointer is
+  hidden there.
+- Atari ST and Amiga each keep their own save once the common slot
+  `firestaff-csb-save.sav` holds the other platform's game. The game used to
+  replace it, although neither platform can read the other's save (F0435).
+- The action menu stays on screen until the next game tick (MENU.C F0388 and
+  F0390). The icons used to flash up at once.
+- The launcher says that an imported Dungeon Master party starts in the prison,
+  as on the original utility disk.
+
 ## CSB creature rules and Atari ST colours after the emulator comparison
 
 Differences found by running the original Atari ST and Amiga games next to

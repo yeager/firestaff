@@ -1618,8 +1618,8 @@ msgid "ENTER STARTS / ESC CANCELS"
 msgstr "ENTER ZAČNE / ESC ZRUŠÍ"
 
 #: src/ui/menu_startup_m12.c:8083
-msgid "ENTER IMPORTS / ESC CANCELS"
-msgstr "ZADEJTE IMPORTY / ESC ZRUŠÍ"
+msgid "ENTER STARTS IN THE PRISON / ESC CANCELS"
+msgstr "ENTER ZAČNE VE VĚZENÍ / ESC ZRUŠÍ"
 
 #: src/ui/menu_startup_m12.c:8095
 msgid "ESC SETTINGS"

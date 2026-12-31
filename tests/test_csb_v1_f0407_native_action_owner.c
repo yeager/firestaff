@@ -360,6 +360,13 @@ static void check_endgame(void)
     check(!view->gameWon, "the ending waits for the sensor's VBlanks");
     (void)M11_GameView_AdvanceIdleTick(view);
     check(view->gameWon, "the end-game sensor wins the game in the view");
+    check(view->csbStVictoryStep == 0u, "F0436 starts from the dungeon page");
+    for (int i = 0; i < 16; ++i)
+        check(M11_GameView_AdvanceIdleTick(view) == M11_GAME_INPUT_REDRAW,
+              "each VBlank of the two fades redraws");
+    check(view->csbStVictoryStep == 16u &&
+              M11_GameView_AdvanceIdleTick(view) == M11_GAME_INPUT_IGNORED,
+          "the champion page then stays");
     check(M11_GameView_HandleInput(view, M12_MENU_INPUT_BACK) ==
               M11_GAME_INPUT_RETURN_TO_MENU,
           "the back key leaves the Atari ending");

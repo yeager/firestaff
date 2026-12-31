@@ -11,35 +11,27 @@ Found while walking the whole route with the original media, highest
 priority first. The faults that stopped the route are fixed, see
 `DONE-csb.md` ("CSB from New Game to the ending").
 
-1. Nobody has played the whole game by hand. A script has walked the main
-   dungeon to the victory page on Atari ST 2.1, Amiga 3.1 and FM Towns English,
-   with health, mana and food refilled, and the prison on Atari ST and FM
-   Towns. Play it through in a window, on at least one edition, and compare
-   with an original or an emulator.
-2. A Dungeon Master party still starts in the prison (`MINI.DAT`). The
-   original utility disk sends it there too, but the launcher does not say so,
-   and its next step, "make new adventure", has to be found in the save list.
-3. Atari ST and Amiga share one quicksave file. A save in the main dungeon
-   replaces the prison save.
-4. Atari ST: F0436's palette fade on the victory page, see below.
-5. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
+1. Nobody has played the whole game by hand. On Atari ST 2.1 a script has
+   played one party from New Game through the prison to the victory page. On
+   Amiga 3.1 and FM Towns English it has walked the main dungeon to the
+   victory page, and the prison on FM Towns. Health, mana and food were
+   refilled each time. Play it through in a window, on at least one edition,
+   and compare with an original or an emulator.
+2. FM Towns Japanese: the script's walk stops at a fight on level 6. Find out
+   whether the script or the game is wrong.
+3. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
    TELEPORTPARTY script that puts the party on a creature. Only custom
    dungeons can reach it.
-
-6. Between a click on an action and the next tick the action area shows icons
-   instead of the old menu.
-7. Wounds from creature hits use the shared wound mask in
+4. Wounds from creature hits use the shared wound mask in
    `memory_combat_pc34_compat.c`, which numbers head, torso and action hand
    differently from DATA.C G0024 and from CSB's champion records.
 
 ## CSB rules against the original Atari ST program
 
-Measured in an emulator on main at 2ae0ca34, see
-`docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`. Open differences:
-
-- Maps 0, 2, 3, 6, 7 and 8 differed at some point within 160 ticks. Measure
-  again: champion facing, the Black flame, C60 and C61 arrival, teleports inside
-  the party's map and the F0139 refusal have been corrected since.
+Measured in an emulator, see `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`.
+The rules found so far are corrected (see `DONE-csb.md`), but the maps have not
+been measured again since. Before that, maps 0, 2, 3, 6, 7 and 8 still
+differed at some point within 160 ticks.
 
 ## CSB Modern creature bodies
 
@@ -70,8 +62,7 @@ probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
 
 ## CSB endings and party death
 
-- Atari ST: F0436's palette fade before and after the F0444 champion page is
-  not drawn. Compare the page with an original or emulator capture.
+- Atari ST: compare the champion page with an original or emulator capture.
 - Modern mode builds the same death and victory pages as Original on Atari ST,
   Amiga and FM Towns. Look at them once in a real window.
 - Party death: compare the F0444 pages with an original or emulator capture.

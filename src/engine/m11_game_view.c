@@ -123,6 +123,7 @@ enum {
 #include "m11_csb_atari_st_hud_hatch.h"
 #include "m11_csb_amiga_credits_fade.h"
 #include "m11_csb_loss.h"
+#include "csb_v1_new_adventure_pc34_compat.h"
 #include "m11_csb_amiga_text.h"
 #include "m11_csb_amiga_entrance_timing.h"
 #include "m11_csb_fmtowns_story_input.h"
@@ -11905,7 +11906,7 @@ static void m11_csb_atari_st_endgame_text(
 
 /* STARTEND F0444 after G0302 (S20E/S21E): each champion gets the C208
  * mirror, a portrait, name, title and permanent skill ranks on dark gray.
- * The source then loops forever; only F0436's palette fade is omitted. */
+ * F0436 fades the page in from black, and the source then loops forever. */
 static int m11_csb_present_atari_st_victory(
     M11_GameViewState *state, unsigned char *framebuffer)
 {
@@ -11921,8 +11922,16 @@ static int m11_csb_present_atari_st_victory(
         !m11_csb_csbwin_hud_source_resolver(state, 208u, &mirror,
                                             &mirror_width, &mirror_height) ||
         !mirror || mirror_width != 64 || mirror_height != 43 ||
-        !m11_csb_atari_st_initial_palette_rgb6(profile, rgb6) ||
-        !m11_csb_atari_st_set_palette(rgb6)) return 0;
+        !m11_csb_atari_st_initial_palette_rgb6(profile, rgb6)) return 0;
+    if (state->csbStVictoryStep < 2 * M11_CSB_ST_FADE_VBLANKS) {
+        const unsigned int step = state->csbStVictoryStep > M11_CSB_ST_FADE_VBLANKS
+            ? state->csbStVictoryStep - M11_CSB_ST_FADE_VBLANKS : 0u;
+        for (int color = 0; color < 256; ++color)
+            for (int channel = 0; channel < 3; ++channel)
+                if (rgb6[color][channel] > step * 9u)
+                    rgb6[color][channel] = (uint8_t)(step * 9u);
+    }
+    if (!m11_csb_atari_st_set_palette(rgb6)) return 0;
     memset(framebuffer, 12, 320u * 200u);
     for (int i = 0; i < profile->runtime.party_state.ChampionCount &&
                     i < CSB_V1_MAX_CHAMPIONS; ++i) {
@@ -30627,6 +30636,33 @@ int M11_GameView_ExportQuickSaveAsDM1PC34(const char* quickSavePath,
     return ok;
 }
 
+/* Atari ST and Amiga refuse each other's saves (F0435 checks the platform
+ * word), and each release came with its own save disk. Once the common slot
+ * holds the other platform's game, use a slot of our own, as FM Towns does
+ * for its two languages. */
+static int m11_csb_native_save_slot(const M11_GameViewState *state,
+                                    const char *directory,
+                                    char *path, size_t size)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    char own[FSP_PATH_MAX];
+    int platform, saved;
+    if (!profile) return 1;
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN) platform = 1;
+    else if (m11_csb_is_amiga_profile(profile)) platform = 3;
+    else return 1;
+    if (!FSP_JoinPath(own, sizeof(own), directory,
+                      platform == 1 ? "firestaff-csb-save-atari-st.sav"
+                                    : "firestaff-csb-save-amiga.sav")) return 0;
+    if (!FSP_FileExists(own)) {
+        saved = csb_v1_new_adventure_save_platform_pc34(path);
+        if (saved == 0 || saved == platform) return 1;
+    }
+    return snprintf(path, size, "%s", own) < (int)size;
+}
+
 int M11_GameView_GetQuickSavePath(const M11_GameViewState* state,
                                   char* out,
                                   size_t outSize) {
@@ -30675,6 +30711,8 @@ int M11_GameView_GetQuickSavePath(const M11_GameViewState* state,
             !FSP_JoinPath(out, outSize, saves_dir, filename)) {
             return 0;
         }
+        if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT)
+            return m11_csb_native_save_slot(state, saves_dir, out, outSize);
     }
     return 1;
 }
@@ -50009,6 +50047,14 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
              * the unrelated PC34 fuse/restart presentation on missing media
              * or after the Amiga animation reaches DO. */
             return M11_GAME_INPUT_IGNORED;
+        }
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            /* F0444: eight VBlanks to black, eight from black to the page. */
+            if (state->csbStVictoryStep >= 2 * M11_CSB_ST_FADE_VBLANKS)
+                return M11_GAME_INPUT_IGNORED;
+            ++state->csbStVictoryStep;
+            return M11_GAME_INPUT_REDRAW;
         }
         if (m11_csb_activate_fmtowns_ending(state)) {
             return M11_GAME_INPUT_REDRAW;
@@ -87360,6 +87406,10 @@ static M11_GameInputResult m11_csb_enter_endgame(M11_GameViewState *state)
     state->gameWon = 1;
     state->gameWonTick = profile->runtime.game_time;
     state->endgameRestartAllowed = 0;
+    state->csbStVictoryStep = 0u;
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN)
+        state->dm1SourcePointerHidden = 1; /* F0444: M522_MOUSE_HidePointer */
     m11_set_status(state, "ENDGAME", "VICTORY!");
     if (m11_csb_is_amiga_profile(profile))
         (void)m11_csb_activate_amiga_ending(state);
@@ -112879,6 +112929,35 @@ static void m11_csb_draw_loss(M11_GameViewState *state,
     }
 }
 
+/* MENU.C F0388 only asks for a new action area. F0390 draws it in the next
+ * tick, so the menu of the finished action stays on screen until then. */
+static void m11_csb_keep_action_menu(const M11_GameViewState *state,
+    unsigned char *framebuffer, int width, int height)
+{
+    enum { LEFT = 224, WIDTH = 96, HEIGHT = 80 };
+    static const M11_GameViewState *owner;
+    static uint8_t menu[HEIGHT][WIDTH];
+    const CSB_V1_BootProfile *profile;
+    int top, rows;
+    if (!state || !framebuffer || width != 320 || height != 200 ||
+        state->sourceKind != M11_GAME_SOURCE_CSB_BOOT || !state->csbBootProfile)
+        return;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    top = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 85 : 77;
+    rows = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 72 : 45;
+    if (state->actingChampionOrdinal) {
+        owner = state;
+        for (int y = 0; y < rows; ++y)
+            memcpy(menu[y], framebuffer + (top + y) * 320 + LEFT, WIDTH);
+    } else if (profile->runtime.action_area != CSB_V1_ACTION_AREA_MENU ||
+               state->candidateMirrorPanelActive) {
+        owner = NULL;
+    } else if (owner == state) {
+        for (int y = 0; y < rows; ++y)
+            memcpy(framebuffer + (top + y) * 320 + LEFT, menu[y], WIDTH);
+    }
+}
+
 static void m11_game_view_draw_page(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
@@ -112910,8 +112989,19 @@ static void m11_game_view_draw_page(M11_GameViewState* state,
         const CSB_V1_VariantId variant =
             ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id;
         if ((variant == CSB_V1_VARIANT_ST20_EN ||
-             variant == CSB_V1_VARIANT_ST21_EN) &&
-            m11_csb_present_atari_st_victory(state, framebuffer)) return;
+             variant == CSB_V1_VARIANT_ST21_EN)) {
+            if (state->csbStVictoryStep < M11_CSB_ST_FADE_VBLANKS) {
+                /* Both palette banks darken over the last dungeon page. */
+                state->gameWon = 0;
+                M11_GameView_Draw(state, framebuffer, 320, 200);
+                state->gameWon = 1;
+                m11_csb_loss_fade_dungeon(
+                    (const CSB_V1_BootProfile *)state->csbBootProfile,
+                    state->csbStVictoryStep);
+                return;
+            }
+            if (m11_csb_present_atari_st_victory(state, framebuffer)) return;
+        }
     }
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbGameFrozen && state->csbBootProfile && framebuffer &&
@@ -112972,6 +113062,8 @@ static void m11_game_view_draw_page(M11_GameViewState* state,
     }
     m11_game_view_draw_source(state, framebuffer,
                               framebufferWidth, framebufferHeight);
+    m11_csb_keep_action_menu(state, framebuffer,
+                             framebufferWidth, framebufferHeight);
     if (state && framebuffer && framebufferWidth >= 320 && framebufferHeight >= 200 &&
         s_m11_dm1_modern_wall_ornaments.owner == state) {
         /* Later F0128 passes can overwrite ornament pixels. Keep only
