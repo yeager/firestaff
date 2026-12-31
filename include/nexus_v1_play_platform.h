@@ -25,6 +25,11 @@ void nx_platform_vblank(void);
  * driver's answer. */
 uint32_t nx_platform_sound(uint32_t request);
 
+/* The three films, by the numbers the original gives SWTCHR.BIN. Returns when
+ * the film is over or the player went on. */
+enum { NX_FILM_OPENING = 1, NX_FILM_MIDDLE = 2, NX_FILM_ENDING = 3 };
+void nx_platform_film(uint32_t which);
+
 #ifdef __cplusplus
 }
 #endif

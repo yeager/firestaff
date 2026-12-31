@@ -15,7 +15,7 @@
 
 typedef struct Run {
     long frame;
-    int title_seen, level_seen, walked, turned;
+    int film_seen, title_seen, level_seen, walked, turned;
     uint32_t before;
     long level_at;
     long heard;                    /* intervals that were not silent */
@@ -43,8 +43,9 @@ static int play(void *user, const Nexus_V1_PlayVideo *v, const Nexus_V1_PlayStat
     Run *r = user;
     long at = ++r->frame;
     if (at > 6000) return 1;
+    if (s->film) r->film_seen = 1;
     if (s->title) {
-        r->title_seen = 1;
+        r->title_seen |= !s->film;
         if (at > 350 && at % 100 < 6) in->held = NEXUS_V1_PLAY_START;
         return 0;
     }
@@ -129,7 +130,7 @@ int main(void)
     if (getenv("FIRESTAFF_NEXUS_PLAY_SOUND")) run.raw = fopen(getenv("FIRESTAFF_NEXUS_PLAY_SOUND"), "wb");
     if (nexus_v1_play_session(data, &host) != NEXUS_V1_PLAY_LEFT_GAME) { fprintf(stderr, "did not start\n"); return 1; }
     if (run.raw) fclose(run.raw);
-    printf("title %d level %d walked %d turned %d after %ld intervals, heard in %ld and %ld on the level\n",
-           run.title_seen, run.level_seen, run.walked, run.turned, run.frame, run.heard, run.heard_level);
-    return !(run.heard_level && run.title_seen && run.level_seen && run.walked && run.turned);
+    printf("film %d title %d level %d walked %d turned %d after %ld intervals, heard in %ld and %ld on the level\n",
+           run.film_seen, run.title_seen, run.level_seen, run.walked, run.turned, run.frame, run.heard, run.heard_level);
+    return !(run.heard_level && run.film_seen && run.title_seen && run.level_seen && run.walked && run.turned);
 }

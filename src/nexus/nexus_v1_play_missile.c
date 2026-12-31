@@ -41,14 +41,14 @@ s32 nx_effect_end(u32 b)
     return r8s(e + 3u);
 }
 
-/* 0601BFA0's caller 0601C0A8: start an animation of the level by number. */
+/* 0601C0A8: start an animation of the level by number. */
 u32 nx_start_animation(u32 number)
 {
     u32 base = r32(0x0606462cu), a, r;
     if (!base) nx_failed();
     for (a = base + 4u; r8u(a) != (number & 0xffu); a += 8u) if (r8u(a) == 0xffu) { nx_failed(); return NX_NONE; }
     w8(a + 2u, 0);
-    r = nx_start_animation(a);
+    r = nx_animation_setup(a, base + (u32)r16s(base + 2u), 1);
     return r ? r8u(r) : NX_NONE;
 }
 

@@ -10,8 +10,9 @@ What works today: New Game from the original title menu, the first level,
 champion mirrors, inventory, spell menu, pause and combat, drawn by a port of
 the original program. A known Nexus disc starts that port directly. An unknown
 disc, and `FIRESTAFF_NEXUS_PLAY=0`, still use the older scene viewer. There is
-no saved game. The later levels and the ending have not been played
-yet. The older `*_runtime_noop.c` files belong to the scene viewer and are not
+no saved game. The three films play: the opening, the one in the middle of
+level 14, after which the game goes on with the same party, and the ending. All
+16 levels load and run, but nobody has yet played the game through. The older `*_runtime_noop.c` files belong to the scene viewer and are not
 part of the port.
 
 Approach: port the game program `DM.BIN` (loaded at 0x06010000, the same bytes in
@@ -32,11 +33,14 @@ Work order:
    touch, gamepad, New Game).
 3. Done: the level programs `SLEV00.BIN` to `SLEV15.BIN`, which hold the events of
    each level. Every routine is compared with the original code.
-4. Longer play comparisons (only level 1 has been played side by side so far): doors, items on the floor, a fight, stairs, game over,
-   the ending and the opening film.
+4. Longer play comparisons (only level 1 has been played side by side so far): doors, items on the floor, a fight, stairs and game over.
+   Random play in the original with every routine compared has been run on
+   levels 1 to 10; levels 11 to 15 remain.
 5. Done: sound effects (`SDDRVS.TSK`) and music (CD tracks). Open: a reference for
    the echo, and the length of the original's music fade-out.
-6. A complete playthrough.
+6. Done: the films. The way into the middle film and the ending was tested by
+   sending the level programs' own leave events, not by solving the levels.
+7. A complete playthrough.
 
 Not planned here: save games, which are deferred for the whole project.
 

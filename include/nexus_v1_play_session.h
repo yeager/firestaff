@@ -39,6 +39,7 @@ typedef struct Nexus_V1_PlayState {
     int panel;               /* the inventory is open */
     int choosing;            /* the page of a champion in a mirror */
     int magic;               /* the ring of symbols or another menu */
+    int film;                /* a film; START, A, B or C goes on */
     int level;               /* 1 and up in the dungeon, 0 at the title */
     int champions;
 } Nexus_V1_PlayState;
@@ -56,8 +57,7 @@ typedef struct Nexus_V1_PlayHost {
 
 typedef enum Nexus_V1_PlayEnd {
     NEXUS_V1_PLAY_NO_MEDIA = 0,   /* not the game disc this version knows */
-    NEXUS_V1_PLAY_LEFT_GAME,      /* the host asked to leave */
-    NEXUS_V1_PLAY_FINISHED        /* the rules handed over to another program */
+    NEXUS_V1_PLAY_LEFT_GAME       /* the host asked to leave */
 } Nexus_V1_PlayEnd;
 
 /* path: a CUE sheet, a disc image, a ZIP with one or a folder of its files. */

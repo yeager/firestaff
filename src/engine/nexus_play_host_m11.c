@@ -116,7 +116,8 @@ static void click(Host *h, const Nexus_V1_PlayState *now, int right)
 
 static void escape(Host *h, const Nexus_V1_PlayState *now)
 {
-    if (now->title) h->leave = 1;
+    if (now->film) tap(h, NEXUS_V1_PLAY_START);
+    else if (now->title) h->leave = 1;
     else if (now->paused) h->leave = 1;
     else if (now->pointer) tap(h, NEXUS_V1_PLAY_Z);
     else if (now->choosing || now->magic || now->panel) tap(h, NEXUS_V1_PLAY_B);

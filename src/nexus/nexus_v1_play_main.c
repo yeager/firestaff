@@ -1,6 +1,7 @@
 /* The game as a whole: start, one frame, levels (iwa/main.c, yam/gmc.c). */
 
 #include "nexus_v1_play_internal.h"
+#include "nexus_v1_play_platform.h"
 
 enum { NEXT = 0x06064634, CLOCK = 0x0604b984, LAST = 0x0606456c, PLACE = 0x06064544, PLACE_AT = 0x06064564,
        BODY = 0x06064568, EYE = 0x0606455c, SCENE = 0x06064560, HAND = 0x060645c8, TOUCHED = 0x06064608, POINTER = 0x0604be28,
@@ -389,20 +390,23 @@ u32 nx_level_run(void)
     return r32(NEXT);
 }
 
-/* 06010F44: the whole game. Returns when another program should run: 2, 3 or
- * 1 (the opening) as in 0601F3F8. */
+/* 06010F44: the whole game. Returns the film that comes before the title. */
 u32 nx_play(void)
 {
-    u32 next = 0;
+    u32 next = 0, between;
     nx_boot();
     for (;;) {
         nx_level_start(next);
         next = nx_level_run();
+        between = next == 3u;
+        if (between) next = 1u;
         nx_level_end(next);
         if (next == 4u) next = nx_game_over();
-        if (next == 3u) return 2;
-        if (next == 5u) return 3;
-        if (next == 8u) next = 0;                    /* the opening film, then the title again */
+        if (next == 5u) return NX_FILM_ENDING;
+        if (next == 8u) return NX_FILM_OPENING;
+        /* The original writes the game to memory, starts SWTCHR.BIN for the
+         * film and reads the game back. Here it simply stays in memory. */
+        if (between) nx_platform_film(NX_FILM_MIDDLE);
     }
 }
 

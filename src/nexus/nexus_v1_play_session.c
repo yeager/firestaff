@@ -6,7 +6,9 @@
 #include "asset_find_by_hash.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_iso_reader.h"
+#include "nexus_v1_play_film.h"
 #include "nexus_v1_play_internal.h"
+#include "nexus_v1_play_platform.h"
 #include "nexus_v1_play_music.h"
 #include "nexus_v1_play_sound.h"
 
@@ -34,6 +36,9 @@ typedef struct Session {
     const Nexus_V1_PlayHost *host;
     Nexus_V1_PlaySound *sound;     /* only with a host that listens */
     Nexus_V1_PlayMusic *music;
+    Nexus_V1_PlayFilm *film;
+    int16_t film_now;
+    int film_half;
     jmp_buf leave;
 } Session;
 
@@ -119,23 +124,38 @@ int nx_platform_file_read(uint32_t file, uint32_t offset, uint32_t to, uint32_t 
     return 1;
 }
 
-static int session_open(Session *s, const char *path)
+static int session_program(void)
 {
-    struct stat st;
-    uint32_t file;
-    if (!path || !path[0] || stat(path, &st)) return 0;
-    if (S_ISDIR(st.st_mode)) {
-        if (snprintf(s->folder, sizeof s->folder, "%s", path) >= (int)sizeof s->folder) return 0;
-    } else if (nexus_v1_open_disc_reader(&s->disc, path) < 0) return 0;
-    file = nx_platform_file_open("DM.BIN");
+    uint32_t file = nx_platform_file_open("DM.BIN");
     if (nx_platform_file_size(file) != PROGRAM_SIZE) return 0;
     if (!nx_platform_file_read(file, 0, PROGRAM, PROGRAM_SIZE)) return 0;
     return asset_memory_matches_md5(nx_p(PROGRAM), PROGRAM_SIZE, PROGRAM_MD5);
 }
 
+/* The game starts from the beginning. */
+static void session_program_again(Session *s)
+{
+    nexus_v1_play_sound_stop(s->sound, -1);
+    nexus_v1_play_music_stop(s->music, 0);
+    memset(&s->memory, 0, sizeof s->memory);
+    s->memory.stack = STACK;
+    if (!session_program()) longjmp(s->leave, 1);
+}
+
+static int session_open(Session *s, const char *path)
+{
+    struct stat st;
+    if (!path || !path[0] || stat(path, &st)) return 0;
+    if (S_ISDIR(st.st_mode)) {
+        if (snprintf(s->folder, sizeof s->folder, "%s", path) >= (int)sizeof s->folder) return 0;
+    } else if (nexus_v1_open_disc_reader(&s->disc, path) < 0) return 0;
+    return session_program();
+}
+
 static void session_free(Session *s)
 {
     if (s->open) fclose(s->open);
+    nexus_v1_play_film_close(s->film);
     nexus_v1_play_sound_free(s->sound);
     nexus_v1_play_music_close(s->music);
     nexus_iso_close(&s->disc);
@@ -278,6 +298,87 @@ uint32_t nx_platform_sound(uint32_t q)
     }
 }
 
+/* ---- films ---- */
+
+static size_t film_read(void *user, uint32_t offset, uint8_t *to, size_t size)
+{
+    Session *s = g_session;
+    uint32_t file = *(const uint32_t *)user;
+    int n;
+    if (s->folder[0]) {
+        FILE *in = session_folder_file(s, file);
+        return in && !fseek(in, (long)offset, SEEK_SET) ? fread(to, 1, size, in) : 0;
+    }
+    n = nexus_iso_read_file_chunk(&s->disc, nexus_iso_find(&s->disc, s->names[file - 1u]), (int)offset, to, (int)size);
+    return n > 0 ? (size_t)n : 0;
+}
+
+/* One channel at half the rate: a value between every two. */
+static void film_sound(Session *s)
+{
+    enum { FRAMES = NEXUS_V1_PLAY_SOUND_RATE / 60 };
+    int16_t out[FRAMES * 2], next;
+    int i;
+    for (i = 0; i < FRAMES; i++) {
+        int v = s->film_now;
+        if ((s->film_half ^= 1) != 0) {
+            next = 0;
+            nexus_v1_play_film_sound(s->film, &next, 1);
+            v = (v + next) / 2;
+            s->film_now = next;
+        }
+        out[i * 2] = out[i * 2 + 1] = (int16_t)(v * s->host->music_volume / 128);
+    }
+    s->host->sound(s->host->user, out, FRAMES);
+}
+
+static void film_picture(Session *s)
+{
+    enum { TOP = 21, HEIGHT = 224 };                 /* where the original shows it */
+    const uint16_t *p = nexus_v1_play_film_picture(s->film);
+    uint32_t *to = s->video.rgb + TOP * NEXUS_V1_PLAY_FILM_W;
+    int i;
+    s->video.width = NEXUS_V1_PLAY_FILM_W; s->video.height = HEIGHT;
+    memset(s->video.rgb, 0, sizeof s->video.rgb[0] * NEXUS_V1_PLAY_FILM_W * HEIGHT);
+    for (i = 0; i < NEXUS_V1_PLAY_FILM_W * NEXUS_V1_PLAY_FILM_H; i++) {
+        uint32_t c = ((uint32_t)p[i] & 0x7c00u) << 9 | (p[i] & 0x3e0u) << 6 | (p[i] & 31u) << 3;
+        to[i] = c | (c >> 5 & 0x070707u);
+    }
+}
+
+void nx_platform_film(uint32_t which)
+{
+    enum { GO_ON = NEXUS_V1_PLAY_START | NEXUS_V1_PLAY_A | NEXUS_V1_PLAY_B | NEXUS_V1_PLAY_C };
+    Session *s = g_session;
+    char name[16];
+    uint32_t file, size = 0;
+    uint8_t *program;
+    Nexus_V1_PlayInput in;
+    Nexus_V1_PlayState now;
+    uint16_t before = GO_ON;                         /* a button must come up first */
+    int i, over = 0;
+    snprintf(name, sizeof name, "DMV%u.AVI", (unsigned)(which - 1u) % 10u);
+    program = sound_file("TM.BIN", &size);
+    file = nx_platform_file_open(name);
+    if (program && file) s->film = nexus_v1_play_film_open(program, size, film_read, &file);
+    free(program);
+    memset(&now, 0, sizeof now);
+    now.title = now.film = 1;
+    s->film_now = 0; s->film_half = 0;
+    while (s->film && !over && nexus_v1_play_film_next(s->film)) {
+        film_picture(s);
+        for (i = 0; i < 60 / NEXUS_V1_PLAY_FILM_PICTURES && !over; i++) {
+            memset(&in, 0, sizeof in);
+            if (s->host->sound) film_sound(s);
+            if (s->host->interval(s->host->user, &s->video, &now, &in)) longjmp(s->leave, 1);
+            over = (in.held & (uint16_t)~before & GO_ON) != 0;
+            before = in.held;
+        }
+    }
+    nexus_v1_play_film_close(s->film);
+    s->film = NULL;
+}
+
 /* ---- the game ---- */
 
 int nexus_v1_play_session_media(const char *path)
@@ -291,14 +392,18 @@ int nexus_v1_play_session_media(const char *path)
 Nexus_V1_PlayEnd nexus_v1_play_session(const char *path, const Nexus_V1_PlayHost *host)
 {
     Session *s;
-    volatile Nexus_V1_PlayEnd end = NEXUS_V1_PLAY_FINISHED;
     if (!host || !host->interval || g_session) return NEXUS_V1_PLAY_NO_MEDIA;
     s = session_new(path);
     if (!s) return NEXUS_V1_PLAY_NO_MEDIA;
     s->host = host;
     if (host->sound) s->music = nexus_v1_play_music_open(path);
-    if (setjmp(s->leave)) end = NEXUS_V1_PLAY_LEFT_GAME;
-    else (void)nx_play();
+    if (!setjmp(s->leave)) {
+        nx_platform_film(NX_FILM_OPENING);
+        for (;;) {                                   /* film and game take turns, each from the disc */
+            nx_platform_film(nx_play());
+            session_program_again(g_session);
+        }
+    }
     session_free(g_session);
-    return end;
+    return NEXUS_V1_PLAY_LEFT_GAME;
 }
