@@ -26,10 +26,9 @@ priority first. The faults that stopped the route are fixed, see
 ## CSB rules against the original Atari ST program
 
 Measured in an emulator, see `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`.
-Maps 1 to 6 are identical to the original Atari ST 2.1 program for 160 ticks:
-party, creatures and random numbers. Not explained yet: map 0 from tick 51 and
-map 8 from tick 91. Map 7 differed from tick 102; its causes are corrected, but
-it has not been measured again.
+Maps 1 to 7 are identical to the original Atari ST 2.1 program for 160 ticks:
+party, creatures and random numbers. Not explained yet: map 0 after 30 ticks
+and map 8 after 70 ticks.
 
 ## CSB Modern creature bodies
 
