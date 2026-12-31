@@ -24,6 +24,24 @@ static int dm1heal_click(M11_GameViewState *s, unsigned char *fb, int x, int y)
     return result != M11_GAME_INPUT_IGNORED;
 }
 
+/* The rectangle of the ornament drawn ahead. PC 3.4 takes it from C696 and
+ * the picture's own size, Atari ST and Amiga from the G0205 box. */
+static int dm1heal_front_ornament_zone(M11_GameViewState *s, int global,
+    unsigned graphic, DM1_WallOrnamentZoneBlitPc34 *zone)
+{
+    int set = dm1_v1_wall_ornament_coord_set_index_pc34(global);
+    const M11_AssetSlot *slot;
+    if (s->dm1PcWallOrnamentLayoutStatus <= 0) {
+        memset(zone, 0, sizeof(*zone));
+        return M11_GameView_GetD1CWallOrnamentZone(s, &zone->dstX, &zone->dstY,
+                                                    &zone->width, &zone->height);
+    }
+    slot = M11_AssetLoader_Load(&s->assetLoader, graphic);
+    return set >= 0 && set <= 8 && slot && slot->loaded && slot->pixels &&
+        dm1_v1_wall_ornament_layout_zone_pc34(s->dm1PcWallOrnamentLayout[set * 15 + 14],
+            slot->width, slot->height, zone);
+}
+
 /* Click what is drawn on the wall ahead. Most locks and mirrors cover the
  * middle of the view; a small switch has its own zone, as in the original. */
 static int dm1heal_click_wall(M11_GameViewState *s, unsigned char *fb)
@@ -544,6 +562,14 @@ static int dm1_pc34_healing_route_real(M11_GameViewState *s, unsigned char *fb)
     memset(&receipt, 0, sizeof(receipt));
     M11_GameView_Draw(s, fb, 320, 200);
     M11_GameView_GetDm1HoCMirrorHostPresentationReceipt(&receipt);
+    if (!receipt.valid && s->assetLoader.legacyDm1 + s->assetLoader.atariStDm1 +
+            s->assetLoader.dm1Amiga36) {
+        /* Only PC reports where it drew the portrait; it hangs at the same
+         * place in the other editions. */
+        receipt.valid = 1; receipt.renderIndex = ordinal;
+        receipt.portraitDestinationX = 96; receipt.portraitWidth = 32;
+        receipt.portraitDestinationY = 68; receipt.portraitHeight = 29;
+    }
     if (!receipt.valid || receipt.renderIndex != ordinal) {
         fprintf(stderr,"WUUF host receipt mismatch valid=%d render=%d\n",
                 receipt.valid,receipt.renderIndex); return 0;

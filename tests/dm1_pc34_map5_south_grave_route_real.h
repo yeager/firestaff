@@ -195,11 +195,10 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
   M11_GameView_Draw(s,fb,320,200);uint32_t t=s->world.gameTick;
   int mx=0,my=0,elem=0,ord=0,global=-1,set=-1;
   DM1_WallOrnamentHostMaterialReceiptPc34 material;DM1_WallOrnamentZoneBlitPc34 zone;
-  SG_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&elem,&ord,NULL,NULL,NULL)&&mx==wx&&my==wy&&elem==DUNGEON_ELEMENT_WALL&&ord>0&&ord<=16&&s->ornamentCacheLoaded[5]&&s->dm1PcWallOrnamentLayoutStatus>0,"button wall has its actual rendered front ornament");
+  SG_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&elem,&ord,NULL,NULL,NULL)&&mx==wx&&my==wy&&elem==DUNGEON_ELEMENT_WALL&&ord>0&&ord<=16&&s->ornamentCacheLoaded[5],"button wall has its actual rendered front ornament");
   global=s->wallOrnamentIndices[5][ord-1];set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
   SG_REQUIRE(set>=0&&set<=8&&dm1_v1_wall_ornament_native_material_pc34(global,12,&material),"original button ornament resolves to its source material");
-  const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
-  SG_REQUIRE(slot&&slot->loaded&&dm1_v1_wall_ornament_layout_zone_pc34(s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone),"button material resolves to its actual F0791 click rectangle");
+  SG_REQUIRE(dm1heal_front_ornament_zone(s,global,(unsigned)material.plan.graphicIndex,&zone),"button material resolves to its actual F0791 click rectangle");
   fprintf(stderr,"South button%d native front%d,%d ord%d global%d set%d zone%d,%d,%d,%d T%u\n",b[0],mx,my,ord,global,set,zone.dstX,zone.dstY,zone.width,zone.height,t);
   SG_REQUIRE(dm1heal_click(s,fb,zone.dstX+zone.width/2,33+zone.dstY+zone.height/2)&&s->world.gameTick==t+1,"actual rendered F0791 button click queues the source switch action");
   int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==21&&e.mapY==24&&e.aux0==6&&e.aux1==2&&e.cell==bit&&e.fireAtTick==t+1;}

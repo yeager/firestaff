@@ -140,6 +140,7 @@ static int dm1wt_retreat(M11_GameViewState *s)
 #include "dm1_pc34_map3_ghost_c25_receipt_real.h"
 static int dm1wt_worm(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,int goalY,int goalDirection)
 {
+    (void)dm1retry_checkpoint(s,"at a Worm",8,1);
  static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
  struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
  WT_REQUIRE(gi>=0&&gi<s->world.things->groupCount&&g->creatureType==15&&g->health[0]&&dm1m3_live(s,gi),"actual frontier is a source-owned live map3 Worm group");
@@ -417,11 +418,16 @@ static int dm1_pc34_map3_worms_teowand_route_real(M11_GameViewState *s,unsigned 
     s->world.party.champions[2].mana.current>=11 && M11_GameView_GetSkillLevel(s,2,13)>=2)
   WT_REQUIRE(dm1prisoner_prepare_antivenin(s,fb),"ordinary paid Lo Vi Bro prepares a real antidote before the Wasp frontier");
  fprintf(stderr,"actual Worm preparation tick%u HP%u/%u/%u mana%u/%u/%u food%d/%d/%d water%d/%d/%d\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water);
+ (void)dm1retry_checkpoint(s,"before the Worm corridor",12,7);
  WT_REQUIRE(dm1wt_west_entry(s,fb),"repeat the real original timed entrance rather than bypassing still-closed Door65");
  static const int south[][3]={{12,30,0},{12,29,3},{11,29,0},{11,28,3},{9,28,0},{9,24,1},{14,24,2},{14,26,1},{15,26,2},{15,27,1},{17,27,0},{17,24,3},{16,24,0},{16,20,1},{23,20,2},{23,21,1}};
- for(unsigned i=0;i<sizeof(south)/sizeof(south[0]);i++)WT_REQUIRE(dm1wt_walk(s,fb,south[i][0],south[i][1],south[i][2]),"original southern Worm corridor follows actual NPC positions and source-passable edges");
+ for(unsigned i=0;i<sizeof(south)/sizeof(south[0]);i++) {
+  if(i==1||i==4||i==6||i==9||i==14)(void)dm1retry_checkpoint(s,"in the Worm corridor",8,5);
+  WT_REQUIRE(dm1wt_walk(s,fb,south[i][0],south[i][1],south[i][2]),"original southern Worm corridor follows actual NPC positions and source-passable edges");
+ }
  WT_REQUIRE(dm1wt_button(s,fb,49,24,21)&&dm1wt_walk(s,fb,26,21,2)&&dm1wt_walk(s,fb,26,22,1)&&dm1wt_button(s,fb,50,27,22),"both real consecutive button doors open through source UI and ordinary traversal");
  static const int east[][3]={{28,22,2},{28,23,1},{30,23,0},{30,20,3},{29,20,0},{29,17,3},{25,17,2},{25,18,3},{20,18,0},{20,17,0}};
+ (void)dm1retry_checkpoint(s,"before the Teowand",8,7);
  for(unsigned i=0;i<sizeof(east)/sizeof(east[0]);i++)WT_REQUIRE(dm1wt_walk(s,fb,east[i][0],east[i][1],east[i][2]),"actual east corridor approaches Teowand via20,18 northward;21,17 and22,17 are original walls");
  if(s->world.things->groups[32].health[0])WT_REQUIRE(dm1wt_ghost(s,fb,20,18,0),"ordinary Des Ew combat supplies the required native Ghost death proof");
  WT_REQUIRE((s->world.things->groups[32].health[0]?dm1m3_live(s,32):dm1wt_dead(s,32))&&s->world.things->groups[32].creatureType==8&&chain_has(s,3,20,17,0x543d)&&

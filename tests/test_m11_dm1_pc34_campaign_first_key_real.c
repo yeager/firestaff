@@ -2105,6 +2105,7 @@ int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     struct stat st;
+    dm1retry_no_audio_device();
     if (!archive || stat(archive, &st)) {
         puts("SKIP authentic PC34 archive missing");
         return 77;
@@ -5797,6 +5798,7 @@ int main(void)
                 dm1fd_apply_mana_assist_for_test(&state, "pre-first-descent"),
                 "explicit pre-descent HP assistance admits only the living original party");
     }
+    (void)dm1retry_checkpoint(&state, "first descent", 6, 7);
     REQUIRE(dm1_pc34_first_descent_route_real(&state, frame),
             "natural four-Screamer/button/Mummy route and actual first map2 descent");
     puts("PASS natural PC34 campaign through first actual map2 descent");
@@ -5820,9 +5822,11 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return nativeOk ? 0 : 1;
     }
+    (void)dm1retry_checkpoint(&state, "map2 central chest", 6, 7);
     REQUIRE(dm1_pc34_map2_central_chest_route_real(&state, frame),
             "natural map2 central chest pickup and original six-content UI chain");
     puts("PASS natural PC34 campaign through original map2 central chest");
+    (void)dm1retry_checkpoint(&state, "map2 matrix gold", 6, 7);
     REQUIRE(dm1_pc34_map2_matrix_gold_route_real(&state, frame),
             "natural Matrix door, both original C001 sensors, genuine Gold and first exit lock passage");
     puts("PASS natural PC34 campaign through original Matrix Gold and first exit lock");
@@ -5847,23 +5851,27 @@ int main(void)
             dm1cavern_walk(&state,frame,15,30,1)&&dm1cavern_walk(&state,frame,22,30,1),
             "genuine source corridors return the supplied party to the original Matrix exit before Creature Cavern");
 
+    (void)dm1retry_checkpoint(&state, "map2 creature cavern", 6, 7);
     REQUIRE(dm1_pc34_map2_creature_cavern_route_real(&state, frame),
             "natural Creature Cavern generator, real guards, original Gold and second exit lock");
     dm1cavern_reserve_small_mummy_spells = 1;
     puts("PASS natural PC34 campaign through original Creature Cavern and second Gold exit");
     dm1cavern_recover_primary_spell = 1;
+    (void)dm1retry_checkpoint(&state, "map2 room of gem", 6, 7);
     REQUIRE(dm1_pc34_map2_room_of_gem_route_real(&state, frame),
             "natural Room Of The Gem weight, timed object return, Blue Gem and third Gold exit");
     REQUIRE(dm1heal_positive_hp_verified,
             "at least one exact native Vi loop positively heals genuine combat HP loss before the complete Gem endpoint");
     puts("PASS natural PC34 campaign through original Room Of The Gem and third Gold exit");
     dm1cavern_recover_primary_spell = 0;
+    (void)dm1retry_checkpoint(&state, "map3 ra key pickup", 6, 7);
     REQUIRE(dm1_pc34_map3_ra_key_pickup_real(&state, frame),
             "natural original Ra190 alcove pickup preserving the separate fourth Gold gate");
     puts("PASS natural PC34 campaign through original Ra key alcove");
     /* The opened Hit And Run wall no longer isolates the Time shelter.
      * Finish its genuine low-HP guard through ordinary combat/disengagement. */
     dm1cavern_automatic_shelter_enabled = 0;
+    (void)dm1retry_checkpoint(&state, "map2 time essence", 6, 7);
     REQUIRE(dm1_pc34_map2_time_essence_route_real(&state, frame),
             "natural Time Is Of The Essence timed object portal, both pits, reset and fourth Gold");
     dm1cavern_automatic_shelter_enabled = 1;
@@ -5872,6 +5880,7 @@ int main(void)
      * opened. Continue the optional fourth-Gold return with ordinary combat;
      * do not make a safe REST assumption from low mage mana alone. */
     dm1cavern_automatic_shelter_enabled = 0;
+    (void)dm1retry_checkpoint(&state, "map3 arrival", 6, 7);
     REQUIRE(dm1_pc34_map3_arrival_route_real(&state, frame),
             "natural fourth Gold gate, preserved Ra and actual map3 stairs handoff");
     dm1cavern_automatic_shelter_enabled = 1;
@@ -5893,6 +5902,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return 0;
     }
+    (void)dm1retry_checkpoint(&state, "map3 first play", 6, 7);
     REQUIRE(dm1_pc34_map3_first_play_route_real(&state, frame),
             "natural map3 live Rockpile frontier and authentic first resupply");
     puts("PASS natural PC34 campaign through original map3 first supply floor");
@@ -5909,6 +5919,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
+    (void)dm1retry_checkpoint(&state, "map3 first gold", 6, 7);
     REQUIRE(dm1_pc34_map3_first_gold_route_real(&state, frame),
             "natural map3 Axe door, timed party HOLD transport, Wasp and first Gold gate escape");
     puts("PASS natural PC34 campaign through original map3 first Gold and gate escape");
@@ -5923,6 +5934,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
+    (void)dm1retry_checkpoint(&state, "map3 worms teowand", 6, 7);
     REQUIRE(dm1_pc34_map3_worms_teowand_route_real(&state, frame),
             "natural map3 Teowand through original doors, source-live Worm bypass and Ghost32 death via native C25 explosion");
     puts("PASS natural PC34 campaign to original map3 Teowand with living original Worms and Ghost32 death via native C25 explosion");
@@ -5940,6 +5952,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
+    (void)dm1retry_checkpoint(&state, "map3 west food", 6, 7);
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
             "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, source-verified Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
@@ -5952,6 +5965,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return verified ? 0 : 1;
     }
+    (void)dm1retry_checkpoint(&state, "map3 prisoner", 6, 7);
     REQUIRE(dm1_pc34_map3_prisoner_route_real(&state, frame),
             "natural prisoner release, live Worm lure, preserved owners and native map4 stairs handoff");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_PRISONER_RELEASE_ONLY")) {
@@ -5973,16 +5987,26 @@ int main(void)
         return verified ? 0 : 1;
     }
     puts("PASS natural PC34 campaign through original map3 prisoners and native map4 arrival");
+    (void)dm1retry_checkpoint(&state, "map4 riddle items", 6, 7);
     REQUIRE(dm1_pc34_map4_riddle_items_route_real(&state, frame), "natural map4 riddle prerequisites and native map5 arrival");
+    (void)dm1retry_checkpoint(&state, "map5 riddle room", 6, 7);
     REQUIRE(dm1_pc34_map5_riddle_room_route_real(&state, frame), "natural Riddle Room alcoves and native countdown latch");
+    (void)dm1retry_checkpoint(&state, "map5 iron key door68", 6, 7);
     REQUIRE(dm1_pc34_map5_iron_key_door68_route_real(&state, frame), "natural Iron176 pickup and actual Door68 passage");
+    (void)dm1retry_checkpoint(&state, "map5 north grave", 6, 7);
     REQUIRE(dm1_pc34_map5_north_grave_route_real(&state, frame), "natural northern grave Coin127 and second Iron176");
+    (void)dm1retry_checkpoint(&state, "map5 south grave", 6, 7);
     REQUIRE(dm1_pc34_map5_south_grave_route_real(&state, frame), "natural southern grave AND and third Iron key");
+    (void)dm1retry_checkpoint(&state, "map5 three iron", 6, 7);
     REQUIRE(dm1_pc34_map5_three_iron_real(&state, frame), "three original Iron keys genuinely consumed at their source locks");
+    (void)dm1retry_checkpoint(&state, "map5 timed solid", 6, 7);
     REQUIRE(dm1_pc34_map5_timed_solid_real(&state, frame), "actual native clock and teleporter windows yield the original Solid key");
+    (void)dm1retry_checkpoint(&state, "map5 solid corn", 6, 7);
     REQUIRE(dm1_pc34_map5_solid_corn_real(&state, frame), "original Solid key stops the clock and original Corn feeds IAIDO");
+    (void)dm1retry_checkpoint(&state, "map5 descend", 6, 7);
     REQUIRE(dm1_pc34_map5_descend_real(&state, frame), "natural western teleporter route and original down stairs reach map6");
     puts("PASS natural PC34 campaign through original map6 stair handoff");
+    (void)dm1retry_checkpoint(&state, "m6 store surplus boulders", 6, 7);
     REQUIRE(dm1m6_store_surplus_boulders_real(&state, frame),
         "normal-resource public Boulder storage and chest transfer keep unique original owners");
     int normalStorageOnly = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_STORAGE_ONLY") != NULL;
@@ -6023,6 +6047,7 @@ int main(void)
                 "paid Vi restores the critically wounded caster before the Arena");
         }
     }
+    (void)dm1retry_checkpoint(&state, "floor descend", 6, 7);
     REQUIRE(dm1_pc34_floor_descend_real(&state, 6), "natural original map6 staircase reaches map7");
     puts("PASS natural PC34 campaign through original map7 stair handoff");
     if (normalStorageOnly) {
@@ -6045,6 +6070,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return stored ? 0 : 1;
     }
+    (void)dm1retry_checkpoint(&state, "m7 clear ghost118", 6, 7);
     REQUIRE(dm1m7_clear_ghost118_real(&state, frame),
         "normal-resource public movement or paid Des Ew opens the original Solid-key route");
     if (normalGhostOnly) {
@@ -6063,8 +6089,10 @@ int main(void)
     if (normal && strcmp(normal, "1") == 0 && !normalGhostOnly)
         REQUIRE(dm1m7_share_load_after_key_real(&state, frame),
             "public inventory sharing restores native two-tick movement after the Solid-key approach");
+    (void)dm1retry_checkpoint(&state, "map7 solid key", 6, 7);
     REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
     puts("PASS natural PC34 campaign through original map7 Solid key");
+    (void)dm1retry_checkpoint(&state, "fd open arena exit", 6, 7);
     REQUIRE(dm1fd_open_arena_exit(&state, frame),
         "ordinary Axe actions destroy the original buttonless Arena exit");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP7_SOLID_ONLY")) {
@@ -6105,6 +6133,7 @@ int main(void)
         }
 
     }
+    (void)dm1retry_checkpoint(&state, "arena skeleton key", 6, 7);
     REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
         "recover the original Arena chest key before leaving the main Arena");
     if(map8Recipe){
@@ -6123,6 +6152,7 @@ int main(void)
             "ordinary inventory and paid Ya prepare the map7 west approach");
     }
 
+    (void)dm1retry_checkpoint(&state, "fd unlock solid", 6, 7);
     REQUIRE(dm1fd_unlock_solid(&state, frame), "the original Solid key opens its Arena lock");
     puts("PASS natural PC34 campaign through original map7 Solid lock");
     if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_AFTER_REST")){
@@ -6172,6 +6202,7 @@ int main(void)
     }
 
 
+    (void)dm1retry_checkpoint(&state, "arena skeleton shortcut", 6, 7);
     REQUIRE(dm1_pc34_arena_skeleton_shortcut_real(&state, frame),
         "open the original Arena shortcut with the recovered Skeleton Key");
     if(map8ArrivalOnly){
@@ -6228,6 +6259,7 @@ int main(void)
         puts("PASS normal-resource PC34 short native map9 through map12 entrance");
         M11_GameView_Shutdown(&state);return 0;
     }
+    (void)dm1retry_checkpoint(&state, "floor descend", 6, 7);
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
     puts("PASS natural PC34 campaign through original map8 stair handoff");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY") ||
@@ -6345,6 +6377,7 @@ int main(void)
                 fprintf(stderr, "Map8 static terrain target%d,%d marker%d has no path even when groups are ignored\n", targets[i][0], targets[i][1], targets[i][2]);
         }
     }
+    (void)dm1retry_checkpoint(&state, "fd walk to square", 6, 7);
     REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 30), "ordinary live PC34 movement follows the verified route to original imaginary fake wall 8,30");
     fprintf(stderr, "Map8 natural fakewall approach party%d,%d,d%d GT%u HP%u/%u/%u\n", state.world.party.mapX, state.world.party.mapY, state.world.party.direction, state.world.gameTick, state.world.party.champions[0].hp.current, state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current);
     {
@@ -6356,6 +6389,7 @@ int main(void)
             fprintf(stderr, "Map8 fakewall neighbor action%d allowed%d target%d:%d,%d,d%d result%d\n", moves[i], ok, ok ? edge.newMapIndex : -1, ok ? edge.newMapX : -1, ok ? edge.newMapY : -1, ok ? edge.newDirection : -1, ok ? edge.resultCode : -1);
         }
     }
+    (void)dm1retry_checkpoint(&state, "fd walk to square", 6, 7);
     REQUIRE(dm1fd_walk_to_square(&state, 8, 8, 31), "ordinary live PC34 forward movement passes through the original imaginary fake wall into its far-side corridor");
     fprintf(stderr, "Map8 natural post-fakewall party%d,%d,d%d GT%u HP%u/%u/%u\n", state.world.party.mapX, state.world.party.mapY, state.world.party.direction, state.world.gameTick, state.world.party.champions[0].hp.current, state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current);
     {
@@ -8404,6 +8438,7 @@ campaign_gem_return_endpoint:
         goto done;
     }
     puts("PASS Level 9 Door97/scroll; cheat-assisted Door132 and ordinary stair descent");
+    (void)dm1retry_checkpoint(&state, "fd cheat descend remaining maps", 6, 7);
     REQUIRE(dm1fd_cheat_descend_remaining_maps(&state),
             "test-only cheated traversal verifies each remaining original stair handoff through map 13");
     puts("PASS cheated PC34 stair traversal through final map");

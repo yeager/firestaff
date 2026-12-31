@@ -44,15 +44,13 @@ static int dm1_pc34_map5_north_grave_route_real(M11_GameViewState *s,unsigned ch
  DM1_WallOrnamentHostMaterialReceiptPc34 material;DM1_WallOrnamentZoneBlitPc34 zone;
  MK_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&elem,&ord,&portrait,&inscription,&floorOrd)&&
   mx==17&&my==19&&elem==DUNGEON_ELEMENT_WALL&&ord>0&&ord<=16&&
-  s->ornamentCacheLoaded[5]&&s->dm1PcWallOrnamentLayoutStatus>0,
+  s->ornamentCacheLoaded[5],
   "original grave crack has a rendered front-wall ornament");
  int global=s->wallOrnamentIndices[5][ord-1];
  int set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
  MK_REQUIRE(set>=0&&set<=8&&dm1_v1_wall_ornament_native_material_pc34(global,12,&material),
   "original crack ornament resolves to its PC34 F0791 graphic and coordinate set");
- const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
- MK_REQUIRE(slot&&slot->loaded&&dm1_v1_wall_ornament_layout_zone_pc34(
-  s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone),
+ MK_REQUIRE(dm1heal_front_ornament_zone(s,global,(unsigned)material.plan.graphicIndex,&zone),
   "original crack material resolves to its native clickable rectangle");
  fprintf(stderr,"North grave native crack front%d,%d ord%d global%d set%d zone%d,%d,%d,%d T%u\n",
   mx,my,ord,global,set,zone.dstX,zone.dstY,zone.width,zone.height,t);

@@ -49,13 +49,10 @@ static int dm1g3_rendered_wall_sensor_click(M11_GameViewState *s,unsigned char *
  DM1_WallOrnamentHostMaterialReceiptPc34 material;
  G3_REQUIRE(dm1_v1_wall_ornament_native_material_pc34(global,DM1_V1_VIEW_WALL_D1L_RIGHT_PC34,&material),
   "original wall sensor uses loaded ornament material");
- int set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
- const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
  DM1_WallOrnamentZoneBlitPc34 zone;
- G3_REQUIRE(set>=0&&set<=8&&slot&&slot->loaded&&slot->pixels&&
-  dm1_v1_wall_ornament_layout_zone_pc34(s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone),
+ G3_REQUIRE(dm1heal_front_ornament_zone(s,global,(unsigned)material.plan.graphicIndex,&zone),
   "original PC34 wall sensor has a rendered C696 hit zone");
- if(sensorIndex==107)G3_REQUIRE(global==7&&material.plan.graphicIndex==274&&
+ if(sensorIndex==107&&s->dm1PcWallOrnamentLayoutStatus>0)G3_REQUIRE(global==7&&material.plan.graphicIndex==274&&
   zone.dstX==105&&zone.dstY==63&&zone.width==12&&zone.height==28,
   "original PC34 TP33 ornament has the exact 12x28 hit zone");
  return dm1heal_click(s,fb,zone.dstX+zone.width/2,33+zone.dstY+zone.height/2);

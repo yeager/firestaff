@@ -125,6 +125,7 @@ static int dm1stairs_swap_champions(M11_GameViewState *s,unsigned char *fb,int f
 static int dm1stairs_cooldown_retreat(M11_GameViewState *s,int group);
 static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,int count)
 {
+    (void)dm1retry_checkpoint(s,"at a Mummy group",8,1);
     struct DungeonGroup_Compat *g=&s->world.things->groups[index];
     STAIR_REQUIRE(g->creatureType==10&&g->count+1==count&&g->health[0]>0&&key_owner_count(s,(unsigned short)(0x1000|index))==1,
         "the actual indexed Mummy group retains its source active count and one physical owner");

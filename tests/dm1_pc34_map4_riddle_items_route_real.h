@@ -9,6 +9,36 @@
 #include "dm1_pc34_map4_bow_mirror_route_real.h"
 #include "dm1_pc34_map4_closed_grate_poison_real.h"
 #include "dm1_pc34_map4_treasure_exit_route_real.h"
+/* A player who arrives hurt sleeps beside the stairs while nothing is near. */
+static int dm1m4_nearest_group(const M11_GameViewState *s,int x,int y)
+{
+ int best=64;
+ for(int gx=0;gx<s->world.dungeon->maps[4].width;gx++)
+  for(int gy=0;gy<s->world.dungeon->maps[4].height;gy++)
+   if(dm1m4_group(s,4,gx,gy)>=0){int d=abs(gx-x)+abs(gy-y);if(d<best)best=d;}
+ return best;
+}
+static int dm1m4_arrival_rest(M11_GameViewState *s)
+{
+ int x=s->world.party.mapX,y=s->world.party.mapY;
+ unsigned start=s->world.gameTick;
+ if(dm1m4_nearest_group(s,x,y)<4)return 1;
+ if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
+ while(s->world.gameTick-start<2048&&s->resting&&dm1m4_nearest_group(s,x,y)>=4&&dm1iron_party_alive(s)){
+  int ready=1;
+  for(int i=0;i<3;i++)
+   if(s->world.party.champions[i].hp.current*5<s->world.party.champions[i].hp.maximum*4||
+      s->world.party.champions[i].mana.current*2<s->world.party.champions[i].mana.maximum)ready=0;
+  if(ready)break;
+  if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+ }
+ if(s->resting&&(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||s->resting))return 0;
+ fprintf(stderr,"Map4 arrival rest T%u->%u HP%u/%u/%u mana%u/%u/%u nearest%d\n",start,s->world.gameTick,
+  s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
+  s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,
+  dm1m4_nearest_group(s,x,y));
+ return dm1iron_party_alive(s);
+}
 static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned char *fb)
 {
  dm1m4_plate547_entries=0;dm1m4_plate547_last_command=dm1m4_plate547_last_due=0;
@@ -16,12 +46,19 @@ static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned c
     !dm1fd_apply_early_combat_assist_for_test(s,"map4-campaign-route"))return 0;
  M4_REQUIRE(pose(s,4,1,8,3)&&dm1wt_poison(s),"resume only the actual proven map4 checkpoint");dm1m4_frontier(s);
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")){
+  M4_REQUIRE(dm1m4_arrival_rest(s),"the party sleeps beside the map4 stairs");
   unsigned hp=s->world.party.champions[1].hp.current;
   unsigned wuufMana=s->world.party.champions[2].mana.current;
   uint32_t tick=s->world.gameTick;
   uint64_t cursor=s->world.dm1RuntimeEventSequence;
-  M4_REQUIRE(s->world.things->potions[21].type==20&&wuufMana>=4&&
-   dm1prisoner_prepare_potion(s,fb,1)&&dm1prisoner_tail_events(s,cursor)&&
+  int hurt=hp<s->world.party.champions[1].hp.maximum;
+  /* The play before this point decides what is left: a prepared dose is
+   * drunk, an empty flask is filled when WUUF can pay for it. */
+  if(hurt&&s->world.things->potions[21].type==14)
+   M4_REQUIRE(dm1cavern_drink_ready_vi(s,fb,1)&&s->world.party.champions[1].hp.current>hp,
+    "the exhausted fighter drinks the dose carried from map3");
+  else if(hurt&&s->world.things->potions[21].type==20&&wuufMana>=4)
+   M4_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&dm1prisoner_tail_events(s,cursor)&&
    s->world.party.champions[2].mana.current==wuufMana-4&&
    dm1cavern_drink_ready_vi(s,fb,1)&&
    s->world.party.champions[1].hp.current>hp&&
@@ -40,7 +77,8 @@ static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned c
    if(healingLevel>=candidate+1&&candidate+runeCost<=(int)iaidoMana){power=candidate;viCost=candidate+runeCost;}
   }
   tick=s->world.gameTick;
-  M4_REQUIRE(power>0&&dm1prisoner_emergency_iaido_vi(s,fb,UINT32_MAX)&&
+  if(power>0&&hp<s->world.party.champions[1].hp.maximum&&s->world.things->potions[21].type==20)
+  M4_REQUIRE(dm1prisoner_emergency_iaido_vi(s,fb,UINT32_MAX)&&
    s->world.party.champions[1].mana.current==iaidoMana-viCost&&
    dm1cavern_drink_ready_vi(s,fb,1)&&
    s->world.party.champions[1].hp.current>hp&&

@@ -392,7 +392,7 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
     int deaths=0;
     /* Without help the party saves its mana, strikes and steps away. */
     int normal=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL;
-    (void)dm1retry_checkpoint(s,"before the Copper Mummies",16);
+    (void)dm1retry_checkpoint(s,"before the Copper Mummies",16,7);
     for(int turn=0;turn<256&&g->health[0];turn++) {
         COP_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
         int threatened=-1;

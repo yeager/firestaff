@@ -130,6 +130,7 @@ static int dm1m3_boulders(M11_GameViewState *s,int gi,int gx,int gy)
 }
 static int dm1m3_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,int goalY,int goalDirection)
 {
+    (void)dm1retry_checkpoint(s,"at a map 3 group",8,1);
  static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
  struct DungeonGroup_Compat *g=&s->world.things->groups[gi];int initial=g->count+1,deaths=0;
  M3_REQUIRE(g->creatureType==7&&g->health[0]>0&&dm1m3_live(s,gi),"actual reachable map3 frontier belongs to a genuinely living original Rockpile");
@@ -291,12 +292,12 @@ static int dm1m3_consume_supplies(M11_GameViewState *s,unsigned char *fb)
   (void)M11_GameView_AdvanceFoodSourceVblank(s);++blanks;
  }
  int expected=foods[recipient]+820;if(expected>2048)expected=2048;
- M3_REQUIRE(!s->v1FoodCommandPending&&blanks==36&&presentations==4&&s->v1FoodCompletionCount==completed+1&&
+ M3_REQUIRE(!s->v1FoodCommandPending&&blanks==(s->v1FoodVblankHzNumerator==25175000u?36:32)&&presentations==4&&s->v1FoodCompletionCount==completed+1&&
   s->audioState.lastSoundIndex==DM1_SND_SWALLOW&&s->audioState.queuedSampleCount==queued+sampleCount&&
   s->world.party.champions[recipient].food==expected&&s->world.party.champions[leader].load==load-8&&
   s->world.gameTick==tick&&s->world.masterRng.seed==rng&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
   dm1cavern_owners(s,cheese)==0&&s->world.things->junks[135].next==THING_NONE&&dm1topaz_word(cheeseRaw)==THING_NONE&&memcmp(cheesePayload,cheeseRaw+2,2)==0,
-  "Cheese grants exact native820/cap2048, source load-8, four presented eight-blank frames plus palette edges, exactly one C08 and complete raw/typed lifetime retirement without GT/RNG changes");
+  "Cheese grants exact native820/cap2048, source load-8, four presented eight-blank frames (plus PC palette edges), exactly one C08 and complete raw/typed lifetime retirement without GT/RNG changes");
  for(int h=0;h<3;h++)if(h!=recipient)M3_REQUIRE(s->world.party.champions[h].food==foods[h],"only the actual selected recipient gains Cheese nutrition");
  M3_REQUIRE(dm1heal_close_inventory(s,fb,recipient),"ordinary inventory close resumes actual gameplay after completed Cheese presentation");
  fprintf(stderr,"actual map3 Cheese hero%d food%d->%d gain820 load-8 frames%d blanks%d C08once tick%u\n",recipient,foods[recipient],expected,presentations,blanks,tick);

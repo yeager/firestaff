@@ -85,15 +85,13 @@ static int dm1m4_bow_mirror_route(M11_GameViewState *s,unsigned char *fb)
   DM1_WallOrnamentHostMaterialReceiptPc34 material;DM1_WallOrnamentZoneBlitPc34 zone;
   M4_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&elem,&ord,&portrait,&inscription,&floorOrd)&&
    mx==6&&my==11&&elem==DUNGEON_ELEMENT_WALL&&ord>0&&ord<=16&&
-   s->ornamentCacheLoaded[3]&&s->dm1PcWallOrnamentLayoutStatus>0,
+   s->ornamentCacheLoaded[3],
    "native front-wall ornament metadata owns the original button click");
   int global=s->wallOrnamentIndices[3][ord-1];
   int set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
   M4_REQUIRE(set>=0&&set<=8&&dm1_v1_wall_ornament_native_material_pc34(global,12,&material),
    "original map ornament resolves to its PC34 F0791 graphic and coordinate set");
-  const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
-  M4_REQUIRE(slot&&slot->loaded&&dm1_v1_wall_ornament_layout_zone_pc34(
-   s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone)&&
+  M4_REQUIRE(dm1heal_front_ornament_zone(s,global,(unsigned)material.plan.graphicIndex,&zone)&&
    dm1heal_click(s,fb,zone.dstX+zone.width/2,33+zone.dstY+zone.height/2)&&
    s->world.gameTick==t+1,"actual F0791 ornament receives F0372/F0275 click and ends one source phase");
   int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat payload;if(!dm1wt_event_at(s,q,&payload))continue;const struct TimelineEvent_Compat *e=&payload;queued+=e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==3&&e->mapX==5&&e->mapY==12&&e->aux0==7&&e->aux1==0&&e->cell==0&&e->fireAtTick==t+1;}

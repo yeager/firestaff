@@ -385,6 +385,7 @@ static int dm1cavern_count_observed_deaths(M11_GameViewState *s,int gi,int *prev
 }
 static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,int goalY,int goalDirection)
 {
+    (void)dm1retry_checkpoint(s,"at a map 2 group",8,1);
     struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
     int initialCount=g->count+1,deaths=0,observedCount=initialCount;
     CAVERN_REQUIRE(g->health[0]>0&&key_owner_count(s,(unsigned short)(0x1000|gi))==1,
