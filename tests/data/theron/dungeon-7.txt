@@ -60,6 +60,7 @@ mage 3 2
 skirt 0
 go 15 3
 go 15 1
+rest 4000
 skirt 1
 go 18 0 2
 touch
@@ -77,6 +78,7 @@ stow
 skirt 0
 go 20 4 0
 go 22 2 0
+rest 4000
 touch
 stow
 touch
@@ -127,6 +129,7 @@ go 17 14
 go 19 11
 go 21 11
 sleep 1300
+rest 4000
 go 19 11
 go 17 14
 go 11 16 3

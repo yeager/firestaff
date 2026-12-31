@@ -85,9 +85,12 @@ static int m11_theron_campaign_in_shell(const M11_GameViewState* state)
 
 /* The scenes run on every host tick; a dungeon only hands over once it has
  * ended.  While it runs, the background track follows the opening theme. */
+static void m11_theron_campaign_bind_creatures(M11_GameViewState* state,
+                                               const M11_TheronCampaign* c);
 static int m11_theron_campaign_wants_tick(M11_GameViewState* state)
 {
     M11_TheronCampaign* c = m11_theron_campaign(state);
+    if (c && c->phase == M11_THERON_PHASE_DUNGEON) m11_theron_campaign_bind_creatures(state, c);
     if (c && c->phase == M11_THERON_PHASE_DUNGEON && !c->ambience &&
         !M11_Audio_CddaSounding(&state->audioState)) {
         c->ambience = 1;
@@ -588,10 +591,22 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
         m11_theron_campaign_import(state, theron_dm1_shell_save(c->shell) +
                                           c->slot * THERON_DM1_SAVE_SLOT_SIZE);
     c->screenReady = theron_dm1_build_screen(&c->disc, dungeon, &c->screen);
+    m11_theron_campaign_bind_creatures(state, c);
     c->ambience = 0;
     m11_theron_campaign_play(state, c, s_m11_theron_theme_track[dungeon], 0);
     m11_refresh_hash(state);
     return 1;
+}
+
+/* The monsters' own numbers.  A save may have replaced the world since. */
+static void m11_theron_campaign_bind_creatures(M11_GameViewState* state,
+                                               const M11_TheronCampaign* c)
+{
+    if (!c->screenReady) return;
+    memcpy(state->world.editionCreatureRanges, c->screen.creatureRanges,
+           sizeof(state->world.editionCreatureRanges));
+    memcpy(state->world.editionCreatureProperties, c->screen.creatureProperties,
+           sizeof(state->world.editionCreatureProperties));
 }
 
 static void m11_theron_campaign_leave(M11_GameViewState* state)
@@ -1192,6 +1207,37 @@ static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, in
         plan->scale_units = size;
     }
     return placed;
+}
+
+/* Draw a monster as the original does: its own picture for each distance, at
+ * the original's place.  0: not known, so that Dungeon Master's rules apply. */
+static int m11_theron_creature_blit(int type, unsigned int graphic, int row, int cell, int mirror,
+                                    unsigned char* framebuffer, int fbW, int fbH)
+{
+    /* The two far side squares of Dungeon Master's rows 3 and 4 stay empty. */
+    int square = row < 3 ? row : row < 11 ? row - 2 : row - 1;
+    int x, y, w, h, dx, dy, left, edge, placed;
+    int depth = square > 8 ? 0 : 3 - square / 3;
+    const uint8_t* pixels;
+    if (!s_m11_theron_screen || row < 0) return 0;
+    if (row == 3 || row == 4) return -1;
+    placed = theron_dm1_creature_place(s_m11_theron_screen, (int)graphic, type, square, cell, mirror,
+                                       &x, &y, &w, &h, &pixels);
+    if (placed <= 0) return placed;
+    left = m11_theron_left(x, depth, square > 8 ? 0 : square % 3 == 2 ? 1 : square % 3 == 1 ? -1 : 0,
+                           &edge);
+    for (dy = 0; dy < h; ++dy) {
+        int toY = y + dy;
+        if (toY < 0 || toY >= 136 || M11_VIEWPORT_Y + toY >= fbH) continue;
+        for (dx = 0; dx < w; ++dx) {
+            int toX = left + dx;
+            uint8_t pixel = pixels[dy * w + (mirror ? w - 1 - dx : dx)];
+            if (pixel == 0xffu || toX < edge || toX >= 224 || M11_VIEWPORT_X + toX >= fbW) continue;
+            framebuffer[(M11_VIEWPORT_Y + toY) * fbW + M11_VIEWPORT_X + toX] =
+                theron_dm1_object_colour(depth > 1 ? 5 : 0, pixel);
+        }
+    }
+    return 1;
 }
 
 /* What hangs on a wall, where and as large as the original has it.  Returns 0

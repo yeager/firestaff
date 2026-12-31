@@ -20987,6 +20987,10 @@ static void m11_draw_rect(unsigned char* framebuffer,
 static int s_m11_theron_dim_panels;
 
 static const TheronDm1Screen* s_m11_theron_screen;
+/* The view row and cell of the monster being drawn; row -1 when not known. */
+static int s_m11_theron_creature_row = -1, s_m11_theron_creature_cell;
+static int m11_theron_creature_blit(int type, unsigned int graphic, int row, int cell, int mirror,
+                                    unsigned char* framebuffer, int fbW, int fbH);
 static int m11_theron_far_hole_shift(int graphic, int flip);
 static int m11_theron_object_plan(int graphic, int row, int cell, int alcove, int pile,
                                   DM1_ItemSpriteBlitPlan* plan);
@@ -80857,6 +80861,14 @@ static int m11_draw_creature_sprite_source_anchored(
             useMirror = m11_dm1_pc34_pose_mirror(creatureType, placement->member_facing,
                 placement->member_aspect, state->world.party.direction, depthIndex);
         }
+        if (s_m11_theron_screen && s_m11_theron_creature_row >= 0) {
+            int drawn = m11_theron_creature_blit(creatureType,
+                dm1_creature_native_sprite_for_view(creatureType, creatureDir,
+                    state->world.party.direction, useAttackPose),
+                s_m11_theron_creature_row, s_m11_theron_creature_cell, useMirror,
+                framebuffer, fbW, fbH);
+            if (drawn) return drawn > 0;
+        }
         if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) {
             return 0;
         }
@@ -81093,6 +81105,13 @@ static int m11_draw_dm1_pc34_creature_step(
     M11_AssetSlot clipped;
     uint8_t palette[16];
     int x, y, w, h, left, top, x0, x1, y0, y1, row;
+    if (s_m11_theron_screen) {
+        int drawn = m11_theron_creature_blit(creatureType,
+            dm1_creature_native_sprite_for_view(creatureType, step->facing, party, attacking),
+            dm1_v1_f0115_creature_row_pc34(cell->relForward, cell->relSide),
+            step->viewCell, mirror, framebuffer, fbW, fbH);
+        if (drawn) return drawn > 0;
+    }
     if (depth > 2 || !dm1_v1_f0115_creature_zone_pc34(
             m11_dm1_creature_coordinate_set(state, creatureType),
             dm1_v1_f0115_creature_row_pc34(cell->relForward, cell->relSide),
@@ -81168,8 +81187,13 @@ static void m11_draw_dm1_pc34_f0115_square(
         cell->dm1MaterializationDecision.drawRuntimeProjectiles;
     /* F0115:4840-4843 keeps the last group of the thing list. */
     const int groupIndex = cell->creatureGroupCount - 1;
+    const int thingOrder = cellOrder;
     int stepCount = 0;
     int position;
+    /* Theron's Quest walks all four cells of D1L and D1R: a half square
+     * creature on the cells away from the corridor still shows its edge. */
+    if (s_m11_theron_screen && cell->relForward == 1)
+        cellOrder = cellOrder == 0x0032 ? 0x3421 : cellOrder == 0x0041 ? 0x4312 : cellOrder;
     if (groupIndex >= 0 && m11_dm1_pc34_f0115_group(state,
             cell->creatureGroupThings[groupIndex], cell->mapX, cell->mapY,
             &group, aspect))
@@ -81184,7 +81208,8 @@ static void m11_draw_dm1_pc34_f0115_square(
         /* 4923 and 5672-5676: the near half of D0 and the far half of D3
          * hold no visible objects or projectiles. */
         const int inRange = !((cell->relForward == 0 && viewCell >= 2) ||
-                              (cell->relForward == 3 && viewCell < 2));
+                              (cell->relForward == 3 && viewCell < 2) ||
+                              !m11_dm1_f0115_order_includes_cell(thingOrder, viewCell));
         for (i = 0; items && inRange && i < cell->floorItemCount; ++i)
             if (cell->floorItemTypes[i] >= 0 &&
                 cell->floorItemCells[i] == viewCell)
@@ -81610,7 +81635,7 @@ static int m11_draw_dm1_f0115_creatures(
                 memset(&placement, 0, sizeof(placement));
                 if (dm1_viewport_3d_c3200_creature_cell_zone_point(
                         coordSet, row, slot, &placement.source_anchor_x,
-                        &placement.source_anchor_y)) {
+                        &placement.source_anchor_y) || s_m11_theron_screen) {
                     /* The centre lane keeps the reviewed rectangles of the
                      * Modern presenter, one row above F0635's inclusive
                      * bottom (TODO-dm1.md). */
@@ -81619,9 +81644,12 @@ static int m11_draw_dm1_f0115_creatures(
                     placement.source_depth_index = row < 5 ? 2 : row < 8 ? 1 : 0;
                     placement.member_facing = aspects ? facing : -1;
                     placement.member_aspect = aspects ? aspects[member] : 0;
+                    s_m11_theron_creature_row = row;
+                    s_m11_theron_creature_cell = slot;
                     (void)m11_draw_creature_sprite_source_anchored(
                         state, framebuffer, fbW, fbH, &placement, type, facing, thing,
                         state->world.party.mapIndex, cell->mapX, cell->mapY, member);
+                    s_m11_theron_creature_row = -1;
                 }
                 if (!second) break;
                 second = 0;

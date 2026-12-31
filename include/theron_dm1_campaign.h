@@ -64,7 +64,7 @@ int theron_dm1_jp_text(const TheronDm1JpTextPool* pool, unsigned index,
  * for the six light levels and for switched-off panels, in the engine's
  * colour numbers, and the party figure seen from above, facing up.  Figure
  * pixels are colour numbers, 0xff where the champion's colour goes. */
-enum { THERON_DM1_LIGHT_LEVELS = 6, THERON_DM1_DIM_LEVEL = 6 };
+enum { THERON_DM1_LIGHT_LEVELS = 6, THERON_DM1_DIM_LEVEL = 6, THERON_DM1_CREATURE_BYTES = 131072 };
 typedef struct {
     uint8_t rgb[THERON_DM1_LIGHT_LEVELS + 1][16][3];
     uint8_t figure[16 * 16];
@@ -85,6 +85,16 @@ typedef struct {
         int8_t canvasX, canvasY;   /* place of the box in the engine's picture */
         int8_t moveX[13], moveY[13];
     } fittings[112];
+    /* Monsters: every picture in three sizes, the nearest first, and how far
+     * the original moves it for each coordinate set, view square and cell.
+     * Pixels are engine colours, 0xff is transparent. */
+    struct { uint16_t graphic; uint8_t x, y, width, height; uint32_t at; } creatures[36];
+    int8_t creatureX[3][60], creatureY[3][60];
+    uint8_t creatureSet[27];           /* coordinate set of a type, 0xff: absent */
+    /* Two fields of the original's record of a type that differ from Dungeon
+     * Master PC 3.4 for some: the ranges and the properties (caution, fear). */
+    uint16_t creatureRanges[27], creatureProperties[27];
+    uint8_t creaturePixels[THERON_DM1_CREATURE_BYTES];
 } TheronDm1Screen;
 enum { THERON_DM1_FIRST_OBJECT = 498, THERON_DM1_FIRST_WALL = 259 };
 /* Where the original draws an object that lies in view square `square`: 0-2
@@ -97,8 +107,14 @@ enum { THERON_DM1_FIRST_OBJECT = 498, THERON_DM1_FIRST_WALL = 259 };
 int theron_dm1_object_place(const TheronDm1Screen* screen, int graphic, int square,
                             int cell, int shiftX, int shiftY, int* x, int* y,
                             int* width, int* height, int* size, int* darkness);
+/* Where the original draws a picture of a monster of `type`: `square` as above with 10 and 11 beside the party, cells 0-3 or 4
+ * for the middle.  Returns 1 with the picture and its place, -1 when the
+ * original leaves it out and 0 when it is not known. */
+int theron_dm1_creature_place(const TheronDm1Screen* screen, int graphic, int type,
+                              int square, int cell, int mirrored, int* x, int* y,
+                              int* width, int* height, const uint8_t** pixels);
 /* An engine colour as the original shows it at that darkness: 1 and 2 are the
- * farther objects, 3 and 4 the farther wall fittings. */
+ * farther objects, 3 and 4 the farther wall fittings and 5 the farther monsters. */
 uint8_t theron_dm1_object_colour(int darkness, uint8_t colour);
 int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
                             TheronDm1Screen* screen);

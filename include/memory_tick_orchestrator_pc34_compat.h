@@ -452,6 +452,10 @@ struct GameWorld_Compat {
     int iigsCreatureProfileBound;
     DM1_V1_IigsCreatureInfo iigsCreatureInfo[27];
     struct CreatureBehaviorProfile_Compat iigsCreatureProfiles[27];
+    /* Theron's Quest: CREATURE_INFO Ranges and Properties of its own program,
+     * edition configuration and not save data.  0 keeps the PC 3.4 value. */
+    uint16_t editionCreatureRanges[27];
+    uint16_t editionCreatureProperties[27];
     struct CombatResult_Compat         pendingCombat;      /* Phase 13 */
     /* ReDMCSB CHAMPION.C F0321 adds each hit to G0409/G0410 by champion;
      * F0320 drains all four entries at the game-loop boundary.  Keep the

@@ -135,6 +135,27 @@ static void disc_tables(const char* path)
         assert(objects >= 10 && floors >= 6 && fittings >= 10);
         assert(s->farButtons[0].known && s->farButtons[1].known);
         assert(theron_dm1_picture_origin(s, 453, &x, &y) && x == 168 && y == 44);
+        {   /* Monsters: one picture per distance, placed by its own table. */
+            int pictures = 0, types = 0, w, h;
+            const uint8_t* pixels;
+            for (i = 0; i < 36; ++i) pictures += s->creatures[i].graphic > 0;
+            for (i = 0; i < 27; ++i) {
+                if (s->creatureSet[i] == 0xffu) continue;
+                ++types;
+                assert(s->creatureSet[i] < 3 && s->creatureProperties[i] && s->creatureRanges[i]);
+            }
+            printf("  %d monster pictures, %d types\n", pictures, types);
+            fflush(stdout);
+            assert(pictures >= 12 && types >= 3);
+            for (i = 0; i < 36; ++i) {
+                if (s->creatures[i].graphic <= 0) continue;
+                /* Straight ahead, a lone monster in the middle of the square. */
+                assert(theron_dm1_creature_place(s, s->creatures[i].graphic, 10, 6, 4, 0,
+                                                 &x, &y, &w, &h, &pixels) >= 0);
+                assert(s->creatures[i].width > 0 && s->creatures[i].height > 0);
+            }
+            assert(theron_dm1_creature_place(s, 1, 10, 6, 4, 0, &x, &y, &w, &h, &pixels) == 0);
+        }
         /* All dungeons lay objects out alike. */
         assert(s->objectBottom[9 * 5] != 0 && s->objectBottom[5] == 0 && s->objectX[2] == 14);
     }

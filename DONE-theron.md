@@ -37,6 +37,14 @@
   fittings take their places, sizes and darker colours from the original's own
   tables, read from the disc for each dungeon (routines at $A987, $AEBB and
   $CDF4 of the US edition).
+- Monsters are drawn with the original's picture for each distance, at the
+  places its own tables give (US edition, bank $0D, $74CE and $7582), and in its
+  darker colours farther away. Every type was compared in 27 poses on 11 squares
+  and two compass directions with the original program; what still differs is
+  background that the comparison itself opened.
+- Monsters take their sight and caution from the disc where the American and
+  Japanese programs differ from PC 3.4: Couatl, Ghost, Scorpion, Zytaz, Red
+  Dragon and Black Flame. Dungeon 7 is harder with them.
 - Levers, locks and buttons on a wall answer to a click where they are drawn.
 - Checked by drawing every open square in four directions in Firestaff and in
   the original program, and counting the pixels that differ.

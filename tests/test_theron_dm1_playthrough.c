@@ -247,6 +247,8 @@ static int zap(void) {
 }
 static int fight(int max) {
     int n = 0, hp0 = P.champions[0].hp.current, t0 = st.world.gameTick;
+    int fx = P.mapX + DX[P.direction & 3], fy = P.mapY + DY[P.direction & 3], g = group(fx, fy);
+    int type = g < 0 ? -1 : raw((unsigned short)(4 << 10 | g))[4];
     while (!ended && hittable() && n++ < max) {
         if (zap())
             continue;
@@ -254,7 +256,7 @@ static int fight(int max) {
         tick(1);
     }
     if (n && verbose)
-        printf("   fight %d rounds t%d hp %d->%d%s\n", n, (int)st.world.gameTick - t0, hp0,
+        printf("   fight type %d at (%d,%d) %d rounds t%d hp %d->%d%s\n", type, fx, fy, n, (int)st.world.gameTick - t0, hp0,
                ended ? -1 : P.champions[0].hp.current, hittable() ? " UNFINISHED" : "");
     return !ended;
 }

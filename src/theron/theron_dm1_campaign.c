@@ -2276,6 +2276,90 @@ static void screen_objects(const Block* b, TheronDm1Screen* screen)
     }
 }
 
+/* The original's record of a monster type, 25 bytes as in Dungeon Master, or
+ * NULL when the dungeon has none.  *set is its coordinate set. */
+static const uint8_t* creature_record(const Block* b, int type, uint8_t* set)
+{
+    /* TAX, LDA #bank, JSR, LDA offset,x, CLC, ADC #low, STA <$14, CLA,
+     * ADC #high, STA <$15, RTS; and a little later the table of pictures and
+     * sets: ASL A, ROL <$15, CLC, ADC #low, STA <$14, LDA <$15, ADC #high,
+     * STA <$15, LDA #bank. */
+    uint32_t at, info = 0u, look = 0u;
+    uint32_t offsets, records, looks;
+    const uint8_t* p = b->bytes;
+    const uint8_t* record;
+    for (at = 0x1400u; at < 0x1600u; ++at) {
+        if (!info && p[at] == 0xaau && p[at + 1] == 0xa9u && p[at + 3] == 0x20u &&
+            p[at + 6] == 0xbdu && p[at + 9] == 0x18u && p[at + 10] == 0x69u &&
+            p[at + 12] == 0x85u && p[at + 14] == 0x62u && p[at + 15] == 0x69u &&
+            p[at + 19] == 0x60u) info = at;
+        if (!look && p[at] == 0x64u && p[at + 1] == 0x15u && p[at + 2] == 0x0au &&
+            p[at + 3] == 0x26u && p[at + 5] == 0x18u && p[at + 6] == 0x69u &&
+            p[at + 12] == 0x69u && p[at + 16] == 0xa9u) look = at;
+    }
+    if (!info || !look || p[info + 2] >= 0x18u || p[look + 17] >= 0x18u) return NULL;
+    offsets = operand16(b, info + 7u);
+    records = (uint32_t)p[info + 11u] | ((uint32_t)p[info + 16u] << 8);
+    looks = (uint32_t)p[look + 7u] | ((uint32_t)p[look + 13u] << 8);
+    if (type < 0 || type > 26 || offsets + (uint32_t)type >= records) return NULL;
+    offsets = block_byte(b, 0x2000u * p[info + 2] + ((offsets + (uint32_t)type) & 0x1fffu));
+    /* An absent type names the first record too; it has no pictures, so
+     * nothing ever asks for it. */
+    record = p + 0x2000u * p[info + 2] + ((records + offsets) & 0x1fffu);
+    *set = (uint8_t)(block_byte(b, 0x2000u * p[look + 17] +
+        ((looks + 2u * record[0] + 1u) & 0x1fffu)) >> 4);
+    return *set < 3u ? record : NULL;
+}
+
+static void screen_creatures(const Block* b, TheronDm1Screen* screen)
+{
+    PictureTable t = picture_table(b, block_byte(b, b->at.creatureBank), b->at.creatureLow,
+                                   b->at.creatureHigh, b->at.creaturePage);
+    /* The place tables are read just after the picture: LDA dx,x at 25 bytes
+     * after the page of the picture and LDA dy,x at 31. */
+    uint32_t site = b->at.creaturePage + 25u;
+    unsigned bank = block_byte(b, b->at.creatureBank);
+    uint32_t used = 0u;
+    int i, k, set;
+    if (b->bytes[site] != 0xbdu || b->bytes[site + 6u] != 0xbdu || bank >= 0x18u) return;
+    for (set = 0; set < 3; ++set) {
+        for (i = 0; i < 60; ++i) {
+            uint32_t n = (uint32_t)(60 * set + i);
+            screen->creatureX[set][i] = (int8_t)bank_byte(b, bank, operand16(b, site + 1u) + n);
+            screen->creatureY[set][i] = (int8_t)bank_byte(b, bank, operand16(b, site + 7u) + n);
+        }
+    }
+    for (i = 0; i < 27; ++i) {
+        uint8_t place = 0u;
+        const uint8_t* record = creature_record(b, i, &place);
+        screen->creatureSet[i] = record ? place : 0xffu;
+        if (!record) continue;
+        screen->creatureRanges[i] = le16(record + 14);
+        screen->creatureProperties[i] = le16(record + 16);
+    }
+    for (i = 0; i < 36 && i < table_length(&t) && kCreatureGraphics[b->dungeon][i / 3]; ++i) {
+        Picture pic;
+        uint32_t size;
+        if (!load_from_table(b, &t, i, 1, &pic)) continue;
+        size = (uint32_t)pic.width * (uint32_t)pic.height;
+        if (pic.x >= 0 && pic.x < 224 && pic.y >= 0 && pic.y < 136 && pic.width < 256 &&
+            pic.height < 256 && size <= THERON_DM1_CREATURE_BYTES - used) {
+            screen->creatures[i].graphic = kCreatureGraphics[b->dungeon][i / 3];
+            screen->creatures[i].x = (uint8_t)pic.x;
+            screen->creatures[i].y = (uint8_t)pic.y;
+            screen->creatures[i].width = (uint8_t)pic.width;
+            screen->creatures[i].height = (uint8_t)pic.height;
+            screen->creatures[i].at = used;
+            for (k = 0; k < (int)size; ++k) {
+                screen->creaturePixels[used + (uint32_t)k] =
+                    pic.opaque[k] ? kColour[pic.pixels[k] & 15u] : 0xffu;
+            }
+            used += size;
+        }
+        picture_free(&pic);
+    }
+}
+
 int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
                             TheronDm1Screen* screen)
 {
@@ -2320,6 +2404,7 @@ int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
     screen_objects(&b, screen);
     screen_origins(&b, screen);
     screen_fittings(&b, screen);
+    screen_creatures(&b, screen);
     return 1;
 }
 
@@ -2366,6 +2451,30 @@ int theron_dm1_object_place(const TheronDm1Screen* screen, int graphic, int squa
     return 1;
 }
 
+int theron_dm1_creature_place(const TheronDm1Screen* screen, int graphic, int type,
+                              int square, int cell, int mirrored, int* x, int* y,
+                              int* width, int* height, const uint8_t** pixels)
+{
+    int i, set, at = 5 * square + cell;
+    if (!screen || graphic <= 0 || type < 0 || type > 26 || screen->creatureSet[type] > 2u ||
+        square < 0 || square > 11 || cell < 0 || cell > 4) return 0;
+    set = screen->creatureSet[type];
+    for (i = square < 3 ? 2 : square < 6 ? 1 : 0; i < 36; i += 3) {
+        if (screen->creatures[i].graphic == graphic) break;
+    }
+    if (i >= 36) return 0;
+    /* 127 rows down marks a cell out of sight. */
+    if (screen->creatureY[set][at] == 127) return -1;
+    /* A mirrored picture is mirrored around the middle of the view first. */
+    *x = (mirrored ? 224 - screen->creatures[i].x - screen->creatures[i].width
+                   : screen->creatures[i].x) + 8 * screen->creatureX[set][at];
+    *y = screen->creatures[i].y + screen->creatureY[set][at];
+    *width = screen->creatures[i].width;
+    *height = screen->creatures[i].height;
+    *pixels = screen->creaturePixels + screen->creatures[i].at;
+    return 1;
+}
+
 int theron_dm1_fitting_place(const TheronDm1Screen* screen, int graphic, int view,
                              int* x, int* y, int* width, int* height, int* size32,
                              int* darkness)
@@ -2393,14 +2502,15 @@ int theron_dm1_fitting_place(const TheronDm1Screen* screen, int graphic, int vie
 uint8_t theron_dm1_object_colour(int darkness, uint8_t colour)
 {
     /* The darker rows, in the original's colour numbers. */
-    static const uint8_t rows[4][16] = {
+    static const uint8_t rows[5][16] = {
         { 0, 1, 2, 3, 4, 5, 6, 5, 8, 9, 10, 11, 7, 13, 14, 15 },
         { 0, 0, 1, 2, 3, 5, 4, 5, 8, 0, 9, 11, 5, 13, 14, 15 },
         { 0, 0, 1, 2, 3, 5, 4, 5, 8, 9, 10, 11, 7, 13, 14, 15 },
-        { 0, 0, 0, 1, 2, 5, 3, 5, 8, 0, 9, 11, 5, 0, 14, 15 }
+        { 0, 0, 0, 1, 2, 5, 3, 5, 8, 0, 9, 11, 5, 0, 14, 15 },
+        { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 7, 13, 14, 15 }
     };
     int i;
-    if (darkness < 1 || darkness > 4) return colour;
+    if (darkness < 1 || darkness > 5) return colour;
     for (i = 0; i < 16; ++i) {
         if (kColour[i] == colour) return kColour[rows[darkness - 1][i]];
     }

@@ -27,8 +27,9 @@ and `src/engine/m11_theron_campaign.inc`.
    holes in the ceiling that the measuring itself opened. Known small
    differences: 24 pixels at the edge of a far hole in the ceiling beside a
    wall, single pixels beside distant wall texts, a full stop in distant wall
-   texts, and far wall fittings that show round a corner. Spells in flight and
-   monsters at every distance have not been compared, nor has the timing:
+   texts, and far wall fittings that show round a corner. Monsters have been
+   compared at every distance and in every pose. Spells in flight have not been
+   compared, nor has the timing:
    message beeps, music transitions and the theme that restarts with sound 11.
    The original also shows a hole in the ceiling of dungeon 1, level 2 at (5,0)
    and (5,1) because it reads outside the level above; that is not copied.

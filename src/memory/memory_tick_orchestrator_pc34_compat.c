@@ -2597,6 +2597,8 @@ void F0883_WORLD_Free_Compat(struct GameWorld_Compat* world) {
     world->iigsCreatureProfileBound = 0;
     memset(world->iigsCreatureInfo, 0, sizeof(world->iigsCreatureInfo));
     memset(world->iigsCreatureProfiles, 0, sizeof(world->iigsCreatureProfiles));
+    memset(world->editionCreatureRanges, 0, sizeof(world->editionCreatureRanges));
+    memset(world->editionCreatureProperties, 0, sizeof(world->editionCreatureProperties));
 }
 
 int F0880b_WORLD_Clone_Compat(
@@ -2732,8 +2734,14 @@ int F0890d_ORCH_GetCreatureInfoForWorld_Compat(
 {
     const DM1_V1_IigsCreatureInfo* r;
     if (!out || creatureType < 0 || creatureType >= 27) return 0;
-    if (!world || !world->iigsCreatureProfileBound)
-        return F0890d_ORCH_GetCreatureInfoPc34Compat(creatureType, out);
+    if (!world || !world->iigsCreatureProfileBound) {
+        if (!F0890d_ORCH_GetCreatureInfoPc34Compat(creatureType, out)) return 0;
+        if (world && world->editionCreatureRanges[creatureType])
+            out->ranges = world->editionCreatureRanges[creatureType];
+        if (world && world->editionCreatureProperties[creatureType])
+            out->properties = world->editionCreatureProperties[creatureType];
+        return 1;
+    }
     r = world->iigsCreatureInfo + creatureType;
     memset(out, 0, sizeof(*out));
     out->creatureAspectIndex = r->creature_aspect_index;
