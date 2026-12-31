@@ -59,6 +59,13 @@
 extern "C" {
 #endif
 
+/* RECYCLE_A_RECORD_FROM_THE_WORLD (c_record.cpp:544-1074), which only the
+ * session that owns the world can do.  It gets the pool and an item type, or
+ * 0xff for any, and returns an unlinked record or DM2_V1_RECORD_HANDLE_NULL. */
+typedef int16_t (*DM2_V1_RecordRecycler)(DM2_V1_RecordPoolSet *set, int pool,
+                                         int item_type);
+void dm2_v1_record_pool_set_recycler(DM2_V1_RecordRecycler recycler);
+
 /* c_record.cpp:1076-1139 — allocate a zeroed record in pool
  * (db_request & 0x7fff); db_request 0x800A selects dbMisc without the
  * 3-record reserve.  Returns the direction-free handle (db << 10 | index)

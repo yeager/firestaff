@@ -9930,22 +9930,20 @@ int main(void) {
                 party_summon_timer.ticks_and_map = 3u |
                     ((uint32_t)(uint8_t)commit_map << 24);
                 party_summon_timer.type = DM2_V1_TIMER_ALLOC_NEW_CREATURE;
-                party_summon_timer.value_a = (int16_t)(
-                    (uint8_t)dm2_v1_runtime_get_party_x() |
-                    ((uint16_t)(uint8_t)dm2_v1_runtime_get_party_y() << 8));
-                party_summon_timer.value_b = 1;
+                party_summon_timer.value_a = -1; /* no such square */
+                party_summon_timer.value_b = 1 << 8;
                 expect_true(dm2_v1_runtime_enqueue_source_timer(
                                 &party_summon_timer, 0u) ==
                                 DM2_V1_SOURCE_TIMER_OK,
-                            "DM2 admits a source-shaped runtime summon at the party cell for collision testing");
+                            "DM2 admits a source-shaped runtime summon");
                 dm2_v1_runtime_tick();
                 expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
                                 &commit_tick_receipt) == 1 &&
                                 commit_tick_receipt.type_tally[
                                     DM2_V1_TIMER_ALLOC_NEW_CREATURE] > 0 &&
-                                commit_tick_receipt.handler_rejected_count > 0 &&
+                                commit_tick_receipt.handler_rejected_count == 0 &&
                                 commit_tick_receipt.fail_closed_count == 0,
-                            "DM2 rejects runtime ALLOC_NEW_CREATURE on party collision before mutation");
+                            "DM2 spends a summon timer that has no square");
             }
             {
                 DM2_V1_SourceTimer party_rotate_timer;

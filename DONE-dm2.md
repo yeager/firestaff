@@ -1,9 +1,11 @@
 ## Combat, missiles and sound against the DOS source (2026-12)
 
-Differences 12-38 of the side by side comparison with the DOS program, read
+Differences 12-44 of the side by side comparison with the DOS program, read
 against SKULLWIN and corrected. Checked with the DM2 unit tests, the village
 playthrough test in all four editions, and 3,000 idle ticks on maps 0, 5, 9,
-25 and 38. The corrected version has not been run side by side yet.
+25 and 38. Side by side with the DOS program, saves 0, 2 and 3 are identical
+for 401 ticks and 25 of 26 other places for 61 or 151 ticks with differences
+12-38 corrected; 39-44 have not been measured in this version.
 
 - Damage to champions: ability shift, 16-bit luck, vitality in the wound
   defense, wounded body parts and poison follow the source, and the random
@@ -15,8 +17,17 @@ playthrough test in all four editions, and 3,000 idle ticks on maps 0, 5, 9,
   time and use 0x17 makes a noise (`c_tim_proc.cpp`). The timer holds the
   creature's kind in the high byte of its value, as in the four original DOS
   saves, which hold such timers. They were ignored before.
-- A creature that arrives on an occupied square pushes the one standing there
-  aside, or waits five ticks if it cannot.
+- A new creature on an occupied square hurts the one standing there and pushes
+  it aside, party included, is put beside a heavy fixture, or tries again every
+  five ticks (`c_moverec.cpp:760-1005`, timer 0x3C).
+- A full record pool takes a record from the world
+  (`c_record.cpp:544-1074`), so weapon generators and drops go on working in a
+  long game. The original DOS saves 0, 2 and 3 have no free weapon record.
+  Taking an item from a key hole no longer removes one from another level while
+  free records exist.
+- Damage wakes a resting creature, lying in wait follows bit 0x20 of the
+  level's graphics set the right way round and can end, and a creature that
+  changes kind changes its place in the timer order.
 - Fixtures such as fountains and altars run their first animation step when a
   message reaches them, on any level.
 - Wall texts with use 6 and 7 mark ladders in every edition. A text without a

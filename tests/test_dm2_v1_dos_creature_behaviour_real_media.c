@@ -6,6 +6,7 @@
 #include "dm2_test_allow_kind.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_creature.h"
+#include "dm2_v1_dbitem_alloc_pc34_compat.h"
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_runtime.h"
 #include <stdio.h>
@@ -130,6 +131,72 @@ done:
     return ok;
 }
 
+static int kind_on_map(const DM2_V1_RecordPoolSet *pools,
+                       const DM2_V1_DungeonData *dungeon, uint8_t type)
+{
+    int count = 0;
+    for (int x = 0; x < dungeon->level_widths[MAP]; ++x)
+        for (int y = 0; y < dungeon->level_heights[MAP]; ++y) {
+            const int16_t there =
+                dm2_v1_get_creature_at(pools, dungeon, MAP, x, y);
+            const uint8_t *record = DM2_V1_RECORD_HANDLE_IS_NONE(there)
+                ? NULL : dm2_v1_record_pool_address(pools, there);
+            count += record && record[4] == type && record[5] != 0xffu;
+        }
+    return count;
+}
+
+/* Timer 0x5E brings creatures back, also where one stands already, and a pool
+ * without a free record gets one from the world: SKSAVE0 has no free weapon. */
+static int run_return(const char *archive, const char *save)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    const uint8_t *record;
+    int16_t there, weapon;
+    uint8_t type;
+    int before, after, ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save) ||
+        !dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        !dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools,
+                                                      &loader))
+        goto done;
+    there = dm2_v1_get_creature_at(pools, dungeon, MAP, FROM_X, FROM_Y);
+    record = DM2_V1_RECORD_HANDLE_IS_NONE(there)
+        ? NULL : dm2_v1_record_pool_address(pools, there);
+    if (!record) goto done;
+    type = record[4];
+    before = kind_on_map(pools, dungeon, type);
+    for (int i = 0; i < 3; ++i) {
+        DM2_V1_SourceTimer timer;
+        memset(&timer, 0, sizeof(timer));
+        timer.type = 0x5eu;
+        timer.ticks_and_map = ((uint32_t)MAP << 24) |
+            (uint32_t)(dm2_v1_runtime_get_tick_count() + 1);
+        timer.value_a = (int16_t)(FROM_X | (FROM_Y << 8));
+        timer.value_b = (int16_t)(uint16_t)(type << 8);
+        if (dm2_v1_runtime_enqueue_source_timer(&timer, (uint16_t)(900 + i)) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
+    }
+    for (int i = 0; i < 12; ++i) dm2_v1_runtime_tick();
+    if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools,
+                                                      &loader)) goto done;
+    after = kind_on_map(pools, dungeon, type);
+    weapon = dm2_v1_record_pool_alloc_new_record(
+        (DM2_V1_RecordPoolSet *)(uintptr_t)pools, 5u);
+    ok = after == before + 3 && weapon != DM2_V1_RECORD_HANDLE_NULL &&
+        dm2_v1_record_handle_pool(weapon) == 5;
+    printf("%s: creatures return, %d -> %d of type %u; weapon record %04x\n",
+           ok ? "PASS" : "FAIL", before, after, type, (unsigned)weapon & 0xffffu);
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
@@ -141,5 +208,6 @@ int main(void)
     ok &= run(archive, save, 14, STEAL); /* command 0x0a */
     ok &= run(archive, save, 15, DIE);   /* command 0x13 */
     ok &= run(archive, save, 38, DIE);
+    ok &= run_return(archive, save);
     return ok ? 0 : 1;
 }

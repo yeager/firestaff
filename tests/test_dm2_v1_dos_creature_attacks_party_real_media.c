@@ -85,7 +85,10 @@ static int run(const char *archive, const char *save, const Place *at,
         if (hurt && (goal == HURT || (goal == PUSH && moved) || before == 0))
             break;
     }
-    ok = hurt && moved == (goal == PUSH) && (before == 0) == (goal == KILL);
+    /* The spells of the killer include push, which may shove the party
+     * (_12b4_0d75, skcrture.cpp:1493-1555). */
+    ok = hurt && (goal == KILL || moved == (goal == PUSH)) &&
+        (before == 0) == (goal == KILL);
 done:
     printf("%s: creature type %u %s\n", ok ? "PASS" : "FAIL", type,
            goal == PUSH ? "hurts and pushes the party" :

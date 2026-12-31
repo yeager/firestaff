@@ -2909,17 +2909,19 @@ static void mind_build(DM2_Mind *m, int how, int arg, int machine,
         const int tileset = (int)((mind_map_word(m, m->map, 0x0e) >> 4) & 15u);
         uint16_t traits = 0u, word =
             dm2_runtime_record_rd16(m->rt, m->record + 10);
+        /* c_ai.cpp:3655-3735 (14cd_1e6e): bit 0x20 forbids it. */
         if (!dm2_v1_query_gdat_entry_data_index(
                 m->loader, 8, (uint8_t)tileset,
-                DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x65, &traits) ||
-            (traits & 0x20u) == 0u) {
+                DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x65, &traits))
+            traits = 0u;
+        if ((traits & 0x20u) != 0u || (arg == 0 && (word & 0x80u) != 0u)) {
             dm2_runtime_record_wr16(m->rt, m->record + 10,
                                     (uint16_t)(word & ~0x80u));
             break;
         }
         if (arg != 0) {
             if ((mind_rand(m) & 0x1f) == 0) word &= (uint16_t)~0x80u;
-        } else if ((word & 0x80u) == 0u) {
+        } else {
             if ((mind_rand(m) & 0x3f) != 0) break;
             word |= 0x80u;
         }

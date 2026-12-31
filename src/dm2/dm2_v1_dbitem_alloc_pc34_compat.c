@@ -60,6 +60,30 @@ static void dm2_v1_pool_wr16(const DM2_V1_RecordPoolSet *set,
     }
 }
 
+static DM2_V1_RecordRecycler g_dm2_v1_record_recycler;
+
+void dm2_v1_record_pool_set_recycler(DM2_V1_RecordRecycler recycler)
+{
+    g_dm2_v1_record_recycler = recycler;
+}
+
+/* c_record.cpp:1110-1139: a record taken from the world starts empty. */
+static int16_t dm2_v1_record_pool_recycle(DM2_V1_RecordPoolSet *set, int db,
+                                          int item_type)
+{
+    const int16_t taken = g_dm2_v1_record_recycler
+        ? g_dm2_v1_record_recycler(set, db, item_type)
+        : DM2_V1_RECORD_HANDLE_NULL;
+    uint8_t *addr = taken == DM2_V1_RECORD_HANDLE_NULL ? NULL
+        : dm2_v1_record_pool_address_mut(set, taken);
+    if (addr == NULL) return DM2_V1_RECORD_HANDLE_NULL;
+    memset(addr, 0, (size_t)set->pools[db].record_size);
+    dm2_v1_pool_wr16(set, addr, DM2_V1_RECORD_HANDLE_END);
+    if (db == DM2_V1_DB_CONTAINER)
+        dm2_v1_pool_wr16(set, addr + 2, DM2_V1_RECORD_HANDLE_END);
+    return taken;
+}
+
 int16_t dm2_v1_record_pool_alloc_new_record(DM2_V1_RecordPoolSet *set,
                                             uint16_t db_request)
 {
@@ -95,9 +119,7 @@ int16_t dm2_v1_record_pool_alloc_new_record(DM2_V1_RecordPoolSet *set,
 
     /* c_record.cpp:1105-1130 — forward scan for a slot whose first word is
      * OBJECT_NULL (0xffff); the allocated index is the number of in-use
-     * records skipped.  Pool exhaustion hits the source's
-     * DM2_RECYCLE_A_RECORD_FROM_THE_WORLD, a full world walk that stays
-     * unproven: fail-closed OBJECT_NULL here. */
+     * records skipped.  A full pool takes a record from the world. */
     for (index = 0; index < scan_count; ++index) {
         uint8_t *addr =
             pool->bytes + (size_t)index * (size_t)pool->record_size;
@@ -113,7 +135,7 @@ int16_t dm2_v1_record_pool_alloc_new_record(DM2_V1_RecordPoolSet *set,
         }
         return (int16_t)((db << 10) | (index & 0x3ff));
     }
-    return DM2_V1_RECORD_HANDLE_NULL;
+    return dm2_v1_record_pool_recycle(set, db, 0xff);
 }
 
 int dm2_v1_record_pool_set_itemtype(DM2_V1_RecordPoolSet *set,
@@ -220,6 +242,13 @@ int16_t dm2_v1_alloc_new_dbitem_from_world(
          db != DM2_V1_DB_POTION && db != DM2_V1_DB_MISC &&
          db != DM2_V1_DB_SCROLL && db != DM2_V1_DB_CONTAINER))
         return DM2_V1_RECORD_HANDLE_NULL;
+    if (g_dm2_v1_record_recycler) {
+        const int type = dm2_v1_get_itemtype_of_itemspec_actuator(itemspec);
+        const int16_t taken = dm2_v1_record_pool_recycle(set, db, type);
+        if (taken != DM2_V1_RECORD_HANDLE_NULL)
+            (void)dm2_v1_record_pool_set_itemtype(set, taken, (uint8_t)type);
+        return taken;
+    }
     for (int map = 0; map < dungeon->level_count; ++map) {
         if (map == current_map) continue;
         for (int x = 0; x < dungeon->level_widths[map]; ++x) {

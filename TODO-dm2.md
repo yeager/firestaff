@@ -43,8 +43,10 @@ differences are item 11. Most important first:
    transforming (0x3B, 0x3C) and summoning (0x3E-0x40).
 5. The corrections listed in `DONE-dm2.md`, "Combat, missiles and sound
    against the DOS source", come from differences found in side by side runs
-   and in the source. The corrected version has not been measured side by side,
-   and nobody has listened to the new sound reach.
+   and in the source. The party's own blows, throws and spells and items 39-44
+   have not been measured side by side, and nobody has listened to the new sound
+   reach. When a pool of scrolls or containers is full, the source clears a
+   record without unlinking it, and so does Firestaff.
 6. Presentation: pressed-state pictures of some panels, the jitter of the
    speed aura, the enchantment aura, rain seen through the hole of a gate and
    items lying beyond a gate are not drawn. Side ornaments take clicks in a

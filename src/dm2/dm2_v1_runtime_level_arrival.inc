@@ -16,10 +16,9 @@ static void dm2_runtime_level_text(DM2_V1_RuntimeState *rt,
     const uint16_t w2 = dm2_runtime_record_rd16(rt, record + 2);
     /* The visible bit marks a creature that has been made already. */
     if ((w2 & 7u) != 2u || (w2 >> 11) != DM2_TEXT_USE_ARRIVAL_CREATURE) return;
-    if (!dm2_runtime_new_creature_on_tile(
-            rt, map, x, y, (w2 >> 3) & 0xffu,
-            dm2_v1_drops_randdir(&rt->session_rng)))
-        return;
+    dm2_runtime_new_creature_on_tile(
+        rt, map, x, y, (w2 >> 3) & 0xffu,
+        dm2_v1_drops_randdir(&rt->session_rng));
     dm2_runtime_record_wr16(rt, record + 2, (uint16_t)(w2 | 1u));
     (void)dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
 }

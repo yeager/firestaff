@@ -66,12 +66,9 @@ static uint16_t dm2_runtime_wall_take_or_make(DM2_V1_RuntimeState *rt,
     if (type < 0) return 0xffffu;
     if (item == 0xffffu) {
         DM2_V1_MoveRecordToReceipt move;
-        int16_t fresh = dm2_v1_alloc_new_dbitem_from_world(
-            &rt->record_pools, dungeon, map, (uint16_t)type);
+        int16_t fresh = dm2_v1_alloc_new_dbitem(&rt->record_pools,
+                                                (uint16_t)type);
         int linked;
-        if (fresh == DM2_V1_RECORD_HANDLE_NULL)
-            fresh = dm2_v1_alloc_new_dbitem(&rt->record_pools,
-                                            (uint16_t)type);
         dm2_runtime_pools_to_image(rt, dungeon);
         if (fresh == DM2_V1_RECORD_HANDLE_NULL) return 0xffffu;
         item = (uint16_t)(((uint16_t)fresh & 0x3fffu) | (side << 14));
