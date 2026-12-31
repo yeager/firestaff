@@ -1,5 +1,13 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-31 — The originals beside Firestaff in emulators
+
+DM1 PC 3.4, CSB Atari ST 2.1 and DM2 DOS were run in DOSBox and Hatari and
+compared with Original mode: DM1 and CSB tick by tick, DM2 by its pictures. The
+method, the results and what was not compared are in
+`docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`. The open CSB differences are in
+`TODO-csb.md`. This entry records the measurement, not the fixes.
+
 ## 2026-12-30 — One renderer for the macOS item comparisons
 
 The macOS CI job took 115 to 179 minutes, most of it in 19 item tests of 716 to

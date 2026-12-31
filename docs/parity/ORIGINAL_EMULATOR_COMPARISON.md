@@ -1,0 +1,63 @@
+# Original games in emulators against Firestaff
+
+How Original mode was compared with the original programs on 2026-12-30 and
+2026-12-31. Emulators are a measuring tool here. Firestaff has no emulator or
+BIOS dependency at runtime, and no game data belongs in the repository.
+
+## What was run
+
+| Game | Original | Emulator |
+| --- | --- | --- |
+| DM1 | PC 3.4 English | DOSBox 0.74 |
+| CSB | Atari ST 2.1 | Hatari, with a TOS image owned by the user |
+| DM2 | DOS English | DOSBox 0.74 |
+
+The Amiga and FM Towns originals were not run: no Kickstart or FM Towns system
+ROM was available.
+
+## Method
+
+- Party, seed, position and active groups are written to both sides, then both
+  run one tick at a time. Champions, groups, events and seed are compared after
+  each tick.
+- A hook on the original's random functions logs each draw with its caller. The
+  first draw that differs from Firestaff's names the function at fault.
+- Pictures are compared pixel by pixel on the same squares and directions.
+
+## Addresses
+
+DM1 PC 3.4 in DOSBox, relative to DGROUP (0x2bd80): party x 3c94, y 3ce0,
+direction 3c92, next party map 1a7e, seed 1a80, stop flag G0321 1a7c, G0301
+3c9c, champions 3592 (319 bytes each), thing data pointers 33f0 + 4 * type.
+
+CSB Atari ST 2.1 in Hatari (A4 = 0x35c58): map 32e9c, direction 32e9e, y 32ea0,
+x 32ea2, next party map 32e74, game time 32e92, seed 32d86, champions 31bf6
+(0x320 bytes each), active groups pointer 32986, events pointer 32996, creature
+information table 33698 (26 bytes each). Tick control: 32e88 and 32e8a.
+
+DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
+1fc262, map to load 1ee7f4 (0xffff when idle), light recompute flag 1fc38c, tick
+1fc22c.
+
+## Pitfalls that gave false differences
+
+- Copy the whole champion: luck, all 20 skills, wounds and magical light.
+- Place the party on a square without things. Arrival sensors otherwise fire on
+  one side only.
+- Firestaff must start through the native New Game or save path, so that the
+  event queue is the original's.
+- The original compares some values as unsigned 16-bit numbers. Check the types
+  in ReDMCSB before calling a comparison wrong.
+- Creature data differs between editions. Atari ST CSB has black flame Ranges
+  0x1314, MEDIA720 editions 0x1312, and nine types have other Properties
+  (`DUNGEON.C` G0243).
+
+## Results and limits
+
+- DM1: 47 scenarios on all 14 maps, 120 ticks each. With diagnostic patches 45
+  were identical for all 120 ticks and one for the 87 ticks the original ran.
+- CSB on main at 2ae0ca34, without diagnostic patches, 160 ticks per run: maps 1
+  and 5 identical, map 4 for 140 ticks. The other runs met differences that were
+  reported to the open CSB work (see `TODO-csb.md`).
+- DM2: pictures and light only. Its rules were not compared tick by tick.
+- One run per position is a sample. It does not prove a whole map.
