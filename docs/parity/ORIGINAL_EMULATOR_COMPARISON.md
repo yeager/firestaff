@@ -46,6 +46,8 @@ DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
   one side only.
 - Firestaff must start through the native New Game or save path, so that the
   event queue is the original's.
+- Atari ST adds the copy protection event (C22) after a load. It takes an event
+  slot, and slots decide the order of simultaneous events. Add it on both sides.
 - The original compares some values as unsigned 16-bit numbers. Check the types
   in ReDMCSB before calling a comparison wrong.
 - Creature data differs between editions. Atari ST CSB has black flame Ranges
@@ -56,8 +58,8 @@ DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
 
 - DM1: 47 scenarios on all 14 maps, 120 ticks each. With diagnostic patches 45
   were identical for all 120 ticks and one for the 87 ticks the original ran.
-- CSB on main at 2ae0ca34, without diagnostic patches, 160 ticks per run: maps 1
-  and 5 identical, map 4 for 140 ticks. The other runs met differences that were
-  reported to the open CSB work (see `TODO-csb.md`).
+- CSB, 160 ticks per run. Main at 2ae0ca34: maps 1 and 5 identical. With the
+  fixes of the fifth CSB playthrough patch: maps 1 to 6 identical, map 7 for 81
+  ticks, map 8 for 68 and map 0 for 30. See `TODO-csb.md`.
 - DM2: pictures and light only. Its rules were not compared tick by tick.
 - One run per position is a sample. It does not prove a whole map.
