@@ -2462,11 +2462,11 @@ msgid "GAME FROZEN"
 msgstr "OYUN DONDURULDU"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:112323
+#: src/engine/m11_game_view.c:112368
 msgid "RESTART THIS GAME"
 msgstr "BU OYUNU YENİDEN BAŞLAT"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:112324
+#: src/engine/m11_game_view.c:112369
 msgid "QUIT GAME"
 msgstr "OYUNDAN ÇIK"
