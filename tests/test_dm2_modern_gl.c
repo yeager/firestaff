@@ -117,6 +117,34 @@ int main(int argc, char **argv)
     check(dm2_modern_gl_render(&scene, other, W * 4) &&
           memcmp(image, other, sizeof(image)) != 0, "a table stands");
     check(!memcmp(image, other, 80 * W * 4), "the table is below the roof");
+    /* Everything built on a wall, on each of the three walls in view. */
+    for (int i = 0; i < 26; ++i) {
+        /* The numbers of dm2_modern_wall_fixture_known. */
+        static const int types[26] = { 4, 8, 12, 15, 25, 27, 33, 35, 44, 53, 55, 58, 60, 61,
+                                       62, 64, 67, 71, 74, 75, 80, 86, 87, 99, 100, 122 };
+        const int type = types[i];
+        for (int wall = 1; wall <= 3; ++wall) {
+            scene.fixtures[0] = (DM2_ModernFixture){ type, 0,
+                wall == 1 ? 0.0f : wall == 2 ? 0.5f : -0.5f, wall == 1 ? 2.5f : 2.0f, wall, 0 };
+            if (!dm2_modern_gl_render(&scene, other, W * 4) ||
+                !memcmp(image, other, sizeof(image))) {
+                fprintf(stderr, "wall fixture %d on wall %d\n", type, wall);
+                check(0, "a wall fixture is visible");
+            }
+        }
+    }
+    /* A torch stands out from its wall into the way. */
+    scene.fixtures[0] = (DM2_ModernFixture){ 25, 0, 0.5f, 2.0f, 2, 0 };
+    check(dm2_modern_gl_render(&scene, other, W * 4), "a torch on the right");
+    {
+        const int edge = (int)(4 * (DM2_SCENE_CENTER_X +
+                                    0.5f * DM2_SCENE_FOCAL / (2.0f + DM2_SCENE_EYE)));
+        int inside = 0;
+        for (int row = 0; row < H; ++row)
+            for (int x = 0; x < edge - 6; ++x)
+                inside += memcmp(image + (row * W + x) * 4, other + (row * W + x) * 4, 4) != 0;
+        check(inside > 20, "the torch stands out from the wall");
+    }
     scene.fixture_count = 0;
     scene.quad_count = 1;
     *quad = (DM2_ModernQuad){ .x = 100, .y = 40, .w = 24, .h = 40, .z = 1.0f,

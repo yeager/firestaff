@@ -252,13 +252,24 @@ static void add_stairs(const DM2_V1_DungeonData *dungeon, int map,
 /* Carves the alcove of a picture into its wall. Returns zero for one that
  * keeps its picture: a machine or the roots of a hedge. */
 /* Whether a wall picture lies on the wall beside the way, not across it. */
-static int on_side_wall(const DM2_ModernPicture *p)
+static int on_side_wall(const DM2_ModernScene *scene, const DM2_ModernPicture *p, int aside)
 {
+    const int row = p->forward + DM2_SCENE_BEHIND;
+    const int column = p->side + aside + DM2_SCENE_ASIDE;
+    const int way = column + (p->side > 0 ? -1 : 1);
     const float f = (float)p->forward, s = (float)p->side;
     const float middle = (float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X;
     const float front = DM2_SCENE_FOCAL * s / (f - 0.5f + DM2_SCENE_EYE);
     const float beside = DM2_SCENE_FOCAL * (s - (s > 0 ? 0.5f : -0.5f)) / (f + DM2_SCENE_EYE);
-    return p->side && fabsf(middle - front) > fabsf(middle - beside);
+    if (!p->side) return 0;
+    if (row > 0 && row < DM2_SCENE_ROWS && column >= 0 && column < DM2_SCENE_COLUMNS &&
+        way >= 0 && way < DM2_SCENE_COLUMNS) {
+        /* Often only one of the two walls faces an open square. */
+        const int before = scene->cells[row - 1][column] != 0;
+        const int along = scene->cells[row][way] != 0;
+        if (before != along) return along;
+    }
+    return fabsf(middle - front) > fabsf(middle - beside);
 }
 
 static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int aside)
@@ -274,7 +285,7 @@ static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int asi
     DM2_ModernNiche niche;
     if (!shape) return 0;
     niche = *shape;
-    if (!on_side_wall(p)) {
+    if (!on_side_wall(scene, p, aside)) {
         niche.row = (int8_t)(p->forward - 1 + DM2_SCENE_BEHIND);
         niche.column = (int8_t)(p->side + aside + DM2_SCENE_ASIDE);
         niche.side = 0;
@@ -468,6 +479,38 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     if (p->type == 19 || p->type == 37)
         add_effect(scene, p->type == 19 ? 2 : 3, f->x, f->z, 0.13f, 0.72f, 0.78f, 0.7f);
     return 1;
+}
+
+/* Whether a wall picture is built (1), or gets built parts around it (2). */
+int dm2_modern_wall_fixture_known(int type)
+{
+    static const uint8_t built[] = { 4, 8, 12, 15, 25, 33, 35, 44, 58, 60, 61, 62, 64, 67, 71, 74,
+                                     75, 86, 87, 99, 100, 122 };
+    for (size_t i = 0; i < sizeof(built); ++i) if (built[i] == type) return 1;
+    return type == 27 || type == 53 || type == 55 || type == 80 ? 2 : 0;
+}
+
+/* Ladders, fences, pipes and the like stand out from their wall. */
+static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, int beside,
+                            float out)
+{
+    const int known = p->category == 9 ? dm2_modern_wall_fixture_known(p->type) : 0;
+    DM2_ModernFixture *f;
+    if (!known || scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
+    f = &scene->fixtures[scene->fixture_count++];
+    memset(f, 0, sizeof(*f));
+    f->type = p->type;
+    f->heading = !beside && (p->flip & 1);
+    f->wall = !beside ? 1 : p->side > 0 ? 2 : 3;
+    f->x = (float)p->side - (!beside ? 0.0f : p->side > 0 ? 0.5f : -0.5f);
+    f->z = (float)p->forward - (beside ? 0.0f : 0.5f);
+    f->out = out;
+    if (p->type == 25) {
+        const float away = out + 0.075f;
+        add_effect(scene, 1, f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0),
+                   f->z - (f->wall == 1 ? away : 0), 0.385f, 0.60f, 0.17f, 1.0f);
+    }
+    return known == 1;
 }
 
 /* DM2 creatures that DM1 or CSB draws too. The file is the number in
@@ -698,12 +741,12 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
  * kind of picture there is taken from one of them. */
 static int8_t s_owner[DM2_SCENE_ROWS][DM2_SCENE_COLUMNS][DM2_MODERN_TELEPORTER + 2];
 
-static int8_t *owner_of(const DM2_ModernPicture *p, int aside)
+static int8_t *owner_of(const DM2_ModernScene *scene, const DM2_ModernPicture *p, int aside)
 {
     const int row = p->forward + DM2_SCENE_BEHIND;
     const int column = p->side + aside + DM2_SCENE_ASIDE;
     const int beside = (p->kind == DM2_MODERN_ORNAMENT || p->kind == DM2_MODERN_ALCOVE) &&
-        on_side_wall(p);
+        on_side_wall(scene, p, aside);
     if (row < 0 || row >= DM2_SCENE_ROWS || column < 0 || column >= DM2_SCENE_COLUMNS)
         return NULL;
     return &s_owner[row][column][beside ? DM2_MODERN_TELEPORTER + 1 : p->kind];
@@ -716,7 +759,7 @@ static const DM2_ModernPictures *view_beside(int aside)
 
 /* A square looks most complete from straight behind it, and the wall beside
  * a way from that way. Take any other view when that one has nothing. */
-static void choose_views(void)
+static void choose_views(const DM2_ModernScene *scene)
 {
     memset(s_owner, NOBODY, sizeof(s_owner));
     for (int round = 0; round < 2; ++round)
@@ -726,9 +769,9 @@ static void choose_views(void)
             for (int i = 0; list && i < list->count; ++i) {
                 const DM2_ModernPicture *p = &list->pictures[i];
                 const int square = p->side + aside;
-                const int beside = on_side_wall(p) && (p->kind == DM2_MODERN_ORNAMENT ||
+                const int beside = on_side_wall(scene, p, aside) && (p->kind == DM2_MODERN_ORNAMENT ||
                                                        p->kind == DM2_MODERN_ALCOVE);
-                int8_t *owner = owner_of(p, aside);
+                int8_t *owner = owner_of(scene, p, aside);
                 if (!owner || *owner != NOBODY) continue;
                 /* The party's own way is known, also where it is empty. */
                 if (!square && aside) continue;
@@ -782,8 +825,8 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
     for (int i = 0; i < list->count; ++i) {
         DM2_ModernPicture moved = list->pictures[i];
         const DM2_ModernPicture *p = &moved;
-        const int8_t *owner = owner_of(p, aside);
-        const int beside = on_side_wall(p);
+        const int8_t *owner = owner_of(scene, p, aside);
+        const int beside = on_side_wall(scene, p, aside);
         DM2_ModernQuad quad = {0};
         const EnlargedPicture *image;
         const int distant = p->kind == DM2_MODERN_PLANE || p->kind == DM2_MODERN_OTHER ||
@@ -807,6 +850,8 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (!p->pixels) continue;
         if (p->kind == DM2_MODERN_CREATURE &&
             (add_creature(scene, p) || add_fixture(scene, p))) continue;
+        if (p->kind == DM2_MODERN_ORNAMENT &&
+            add_wall_fixture(scene, p, beside, scene->style ? out : 0.0f)) continue;
         if (!place_picture(scene, p, i, &quad) ||
             scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&
@@ -912,7 +957,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         scene->cells[row][DM2_SCENE_ASIDE] = DM2_SCENE_OPEN;
     ++s_clock;
     palette_key = palette_hash(palette);
-    choose_views();
+    choose_views(scene);
     for (int aside = -s_sides; aside <= s_sides; ++aside)
         if (!add_view(scene, aside, palette, palette_key, scale)) return 0;
     for (int i = 0; i < list->count; ++i) {

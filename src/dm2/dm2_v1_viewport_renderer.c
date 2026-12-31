@@ -9301,6 +9301,8 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         }
         if (ornament && ornament->cell_champion.valid)
             (void)dm2_v1_draw_source_image(s, &ornament->cell_champion, -1);
+        dm2_modern_tap_image(DM2_GDAT_CATEGORY_WALL_GFX, sq->wall_ornate_gfx_index,
+                             ornament ? ornament->image_field : 0);
         if (ornament && s->asset_loader) {
             uint32_t palette_hash = 0u;
             DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;

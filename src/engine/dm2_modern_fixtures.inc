@@ -370,6 +370,8 @@ static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
     }
 }
 
+#include "dm2_modern_wall_fixtures.inc"
+
 static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     /* The heights of a pillar stretch to the ceiling. */
@@ -402,6 +404,7 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float spout[][2] = { {0.035f, 0.15f}, {0.028f, 0.30f}, {0.036f, 0.32f},
         {0.024f, 0.36f}, {0.030f, 0.42f}, {0.0f, 0.43f} };
     const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;
+    if (f->wall) { add_wall_fixture(frame, f); return; }
     switch (f->type) {
     case 5: case 8:
         add_turned(frame, x, z, base, drum, SDL_arraysize(drum), 40, 3, &s_paintStone, 0);

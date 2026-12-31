@@ -15,7 +15,7 @@ enum {
     DM2_SCENE_QUAD_MAX = 640,
     DM2_SCENE_BLOB_MAX = 48,
     DM2_SCENE_NICHE_MAX = 24,
-    DM2_SCENE_FIXTURE_MAX = 64,
+    DM2_SCENE_FIXTURE_MAX = 96,
     DM2_SCENE_BODY_MAX = 160
 };
 
@@ -68,11 +68,16 @@ typedef struct DM2_ModernNiche {
 } DM2_ModernNiche;
 
 /* A still object that is built as geometry. The type is its number in the
- * GDAT category CREATURES, where DM2 keeps pillars and furniture. */
+ * GDAT category CREATURES, where DM2 keeps pillars and furniture. On a wall
+ * it is the number in the category WALL_GFX. */
 typedef struct DM2_ModernFixture {
     int type;
-    int heading;          /* map direction, 0 north to 3 west */
-    float x, z;           /* middle of its foot */
+    int heading;          /* map direction, 0 north to 3 west; on a wall 1
+                             for the mirror image */
+    float x, z;           /* middle of its foot, or of the wall */
+    int wall;             /* 0 stands free, 1 on a wall across the way, 2 on
+                             the right side of the way, 3 on the left */
+    float out;            /* how far rock or leaves stand out from the wall */
 } DM2_ModernFixture;
 
 /* A jointed creature or a loose item. */
@@ -92,6 +97,9 @@ typedef struct DM2_ModernBody {
 
 /* Returns zero for a type that keeps its picture. */
 int dm2_modern_fixture_known(int type);
+/* 1 for a wall picture that is built, 2 for one that keeps its picture within
+ * built parts, 0 for a picture alone. */
+int dm2_modern_wall_fixture_known(int type);
 
 typedef struct DM2_ModernScene {
     int width, height;    /* output pixels */
