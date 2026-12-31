@@ -13052,8 +13052,6 @@ static void dm2_runtime_queue_ornate_activation_sound(
     if (decoration == 0xffu) return;
 
     if (atype == DM2_ACTU_ORNATE_ANIMATOR_2) {
-        DM2_V1_SoundQueueState sound_before;
-        DM2_V1_SourceTimerQueue timers_before;
         uint16_t gdat_delay_value;
         int gdat_delay_found;
         int queued_result;
@@ -13074,8 +13072,6 @@ static void dm2_runtime_queue_ornate_activation_sound(
         env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
         env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
         env.gametick = (int32_t)game_tick;
-        sound_before = rt->sound_queue;
-        timers_before = rt->timer_queue;
         memset(&sound, 0, sizeof(sound));
         memset(&rt->last_ornate_sound, 0, sizeof(rt->last_ornate_sound));
         rt->last_ornate_sound.valid = 1;
