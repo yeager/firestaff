@@ -374,6 +374,41 @@ def hound(model):
     fur(model, where, flow, shade=0.24, relief=0.8)
 
 
+def stains(p, wide, fine):
+    """Smooth noise at each point, about zero, in patches of two sizes."""
+    grain = np.random.default_rng(5).standard_normal((64, 64, 64)).astype(np.float32)
+    return sum(part * map_coordinates(grain, (p / cell).T, order=1, mode="grid-wrap") for cell, part in ((wide, 1.0), (fine, 0.75)))
+
+
+def golem(model):
+    """The smooth clay gets the grain, the pits and the dull face of hewn stone."""
+    even = lambda p, tint: np.ones(len(p))
+    fur(model, even, lambda p: np.ones_like(p), length=0.006, shade=0.13, relief=0.75)
+    p, _, at = model.texels()
+    blot = stains(p, 0.09, 0.035)
+    model.maps["colour"][at] *= np.exp(0.16 * blot[:, None] * (1.0, 0.95, 0.85))
+    model.maps["surface"][at] = 0.25 + 0.75 * np.maximum(model.maps["surface"][at], 0.72)
+
+
+def trolin(model):
+    """Leathery pores and old dirt on the pale, knotted hide."""
+    even = lambda p, tint: np.ones(len(p))
+    fur(model, even, lambda p: np.ones_like(p), length=0.005, shade=0.14, relief=0.7)
+    p, _, at = model.texels()
+    dirt = np.clip(0.30 + 0.28 * stains(p, 0.10, 0.03), 0, 0.85)
+    model.maps["colour"][at] *= 1 + dirt[:, None] * (np.array((0.52, 0.45, 0.36)) - 1)
+
+
+def lord_order(model):
+    """Woven cloth with a hem that has walked through the dungeon."""
+    cloth = lambda p, tint: np.clip(4 * (tint.min(1) - 0.30), 0, 1)
+    fur(model, cloth, lambda p: np.stack([0 * p[:, 0], 0 * p[:, 0] - 1, 0 * p[:, 0]], 1), length=0.10, shade=0.05, relief=0.35)
+    p, _, at = model.texels()
+    blot = stains(p, 0.07, 0.025)
+    mud = np.clip((0.42 + 0.10 * blot - p[:, 1]) / 0.38, 0, 1) ** 1.3 * 0.75 + np.clip(0.05 * blot, 0, 0.2)
+    model.maps["colour"][at] *= 1 + mud[:, None] * (np.array((0.42, 0.33, 0.24)) - 1)
+
+
 def ant_man(model):
     """Pits and stains in the shell, so that it reads as grown chitin and not as painted plate."""
     fur(model, lambda p, tint: np.clip(4 * tint.max(1), 0.2, 1), lambda p: np.ones_like(p), length=0.004, shade=0.17, relief=0.55)
@@ -454,7 +489,7 @@ def rock_pile(model):
 
 
 EYE = (0.055, 0.82, 0.40)
-EDITS = {1: swamp_slime, 2: giggler, 4: rat, 20: water, 5: ruster, 7: rock_pile, 22: demon, 44: hound, 56: ant_man}
+EDITS = {1: swamp_slime, 9: golem, 16: trolin, 25: lord_order, 2: giggler, 4: rat, 20: water, 5: ruster, 7: rock_pile, 22: demon, 44: hound, 56: ant_man}
 
 if __name__ == "__main__":
     creature, source, out = int(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
