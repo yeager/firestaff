@@ -12,6 +12,8 @@
  * fireball) hang in flight on a square,
  * "glide=MS" shows each later case MS milliseconds after the step or turn
  * from the case before it, or 0 for the finished view,
+ * "speed=N" times N finished frames of each later case, standing still and
+ * then turning at every sixth frame,
  * "find=KIND:FIRST:LAST" lists where a kind of picture is seen, and
  * "time=MAP:X:Y:DIR" measures how long the recording takes, and
  * "same=FIRST:LAST" checks that recording leaves Original frames unchanged.
@@ -171,7 +173,7 @@ int main(int argc, char **argv)
 {
     static M11_GameViewState view;
     Uint64 clock = 0;
-    int glide = 0;
+    int glide = 0, speed = 0;
     static uint8_t frame[320 * 200];
     M11_GameLaunchSpec spec;
     const DM2_V1_BootProfile *profile;
@@ -305,6 +307,12 @@ int main(int argc, char **argv)
             daylight = atoi(argv[i] + 6);
             continue;
         }
+        if (!strncmp(argv[i], "speed=", 6)) {
+            speed = atoi(argv[i] + 6);
+            clock += 1000;
+            M11_Dm2Modern_SetClock(clock);
+            continue;
+        }
         if (!strncmp(argv[i], "glide=", 6)) {
             glide = atoi(argv[i] + 6);
             clock += 1000;
@@ -338,6 +346,24 @@ int main(int argc, char **argv)
             shown = M11_MainLoop_TestPresentDm1ModernGameFrame(&view, 160, 100);
             if (clock) printf("  frame %d took %.1f ms, gliding %d\n", n,
                               (double)(SDL_GetTicksNS() - start) * 1e-6, M11_Dm2Modern_Gliding());
+        }
+        for (int turning = 0; turning < 2 && speed > 0; ++turning) {
+            double total = 0, worst = 0;
+            for (int n = 0; n < speed; ++n) {
+                Uint64 start;
+                double took;
+                if (turning && n % 6 == 0)
+                    dm2_v1_runtime_set_position(map, x, y, (dir + n / 6 + 1) & 3);
+                M11_Dm2Modern_SetClock(clock += 33);
+                start = SDL_GetTicksNS();
+                M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+                shown &= M11_MainLoop_TestPresentDm1ModernGameFrame(&view, 160, 100);
+                took = (double)(SDL_GetTicksNS() - start) * 1e-6;
+                total += took;
+                if (took > worst) worst = took;
+            }
+            printf("%s %s: %.1f ms a frame, %.1f ms at worst\n", name,
+                   turning ? "turning" : "still", total / speed, worst);
         }
         if (listing && dm2_modern_tap_pictures()) {
             const DM2_ModernPictures *list = dm2_modern_tap_pictures();
