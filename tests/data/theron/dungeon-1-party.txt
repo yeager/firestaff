@@ -1,6 +1,7 @@
 # A new game and three heroes from their mirrors.
 skip
-# First the party dies, sees the game over page and starts the dungeon again.
+# First the event list is stopped once, then the party dies, sees the game over page and starts the dungeon again.
+stepback
 bump
 sceneidle 1200
 press 9 1000

@@ -2,7 +2,8 @@
  * Plays Theron's Quest from script files, through the game's own input calls
  * only: movement keys, mouse clicks at the screen places a player would use,
  * and waiting.  It reads the world to find its way and to print what happens,
- * but never writes to it.  Needs the original US Track 02:
+ * but never writes to it (except "stepback", which stops the event list).
+ * Needs the original US Track 02:
  *
  *   FIRESTAFF_THERON_US_TRACK02=<zip, bin or iso> \
  *       test_theron_dm1_playthrough [--new] script.txt ...
@@ -30,9 +31,12 @@ static int ended;
 static int shake, walks;
 static unsigned last_tick;
 static int last_health; /* of the whole party, before the dungeon ended */
+static M11_Dm1RecoveryStore recovery; /* serviced as main_loop_m11.c does */
+static int stepped;
 static void tick(int n) {
     while (n-- > 0 && !ended) {
         M11_GameInputResult r = M11_GameView_AdvanceIdleTick(&st);
+        if (M11_GameView_ServiceDm1Recovery(&st, &recovery)) stepped++;
         if (r == M11_GAME_INPUT_RETURN_TO_MENU)
             ended = 1;
         if (scene()) {
@@ -170,6 +174,28 @@ static int face(int d) {
         tick(1);
     }
     return (P.direction & 3) == d;
+}
+/* Stop the event list the way a rejected event does.  The game must go back a
+ * few seconds and stay the same campaign, with the disc's own monsters. */
+static int stepback(void) {
+    unsigned before, after;
+    int i, health = 0, health2 = 0, heroes = P.championCount, map = P.mapIndex;
+    tick(70);
+    for (i = 0; i < P.championCount; i++) health += P.champions[i].hp.current;
+    before = (unsigned)st.world.gameTick;
+    stepped = 0;
+    st.world.pc34NativeTimelineFault = 1; /* the one write to the world */
+    tick(1);
+    after = (unsigned)st.world.gameTick;
+    if (stepped != 1 || st.world.pc34NativeTimelineFault) return 0;
+    tick(30);
+    for (i = 0; i < P.championCount; i++) health2 += P.champions[i].hp.current;
+    printf("   stepped back from t%u to t%u, health %d and %d\n", before, after,
+           health, health2);
+    return stepped == 1 && after < before && st.world.gameTick == after + 30 &&
+           M11_GameView_TheronCampaignActive(&st) && !scene() &&
+           P.championCount == heroes && P.mapIndex == map &&
+           health > 0 && health2 > 0;
 }
 /* The whole party walks into a wall until nobody is left. */
 static int bump(void) {
@@ -1034,7 +1060,9 @@ static int script(FILE *file) {
                     break;
                 stowone();
             }
-        } else if (!strcmp(l, "bump"))
+        } else if (!strcmp(l, "stepback"))
+            ok = stepback();
+        else if (!strcmp(l, "bump"))
             ok = bump();
         else if (sscanf(l, "need %d %d", &x, &y) == 2)
             ok = need(x, y);
