@@ -311,6 +311,46 @@ static int check_bones(const char *md5)
 
 /* PANEL.C F0349: a meal stops the game for four mouth pictures of eight
  * VBlanks each, and the swallow follows the last one. */
+/* PANEL.C F0349 and CHAMPION.C F0299 change the same statistics: the bonus of
+ * a potion stays when the empty flask is put in the action hand at once. */
+static int check_potion(void)
+{
+    const struct DungeonThings_Compat *things = game.world.things;
+    static const struct { int type, attribute; } potions[] = {
+        {6, CHAMPION_ATTR_DEXTERITY}, {7, CHAMPION_ATTR_STRENGTH},
+        {8, CHAMPION_ATTR_WISDOM}, {9, CHAMPION_ATTR_VITALITY}};
+    struct ChampionState_Compat *champion = &game.world.party.champions[0];
+    const unsigned short thing = (unsigned short)(THING_TYPE_POTION << 10);
+    const unsigned short hand = champion->inventory[CHAMPION_SLOT_ACTION_HAND];
+    int i;
+    if (things->potionCount < 1) return 0;
+    if (!game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    for (i = 0; i < 4; ++i) {
+        const int before = champion->attributes[potions[i].attribute];
+        int drunk;
+        champion->inventory[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
+        things->potions[0].type = (unsigned char)potions[i].type;
+        things->potions[0].power = 100;
+        things->rawThingData[THING_TYPE_POTION][2] = 100;
+        things->rawThingData[THING_TYPE_POTION][3] = (unsigned char)potions[i].type;
+        if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&game, thing)) return 0;
+        click(64, 54);
+        drunk = champion->attributes[potions[i].attribute];
+        click(70, 94);
+        if (drunk <= before ||
+            champion->inventory[CHAMPION_SLOT_ACTION_HAND] != thing ||
+            champion->attributes[potions[i].attribute] != drunk) {
+            fprintf(stderr, "FAIL: potion %d: statistic %d, %d after drinking, "
+                    "%d with the flask %04x in the hand\n", potions[i].type, before,
+                    drunk, champion->attributes[potions[i].attribute],
+                    champion->inventory[CHAMPION_SLOT_ACTION_HAND]);
+            return 0;
+        }
+    }
+    champion->inventory[CHAMPION_SLOT_ACTION_HAND] = hand;
+    return 1;
+}
+
 static int check_meal(void)
 {
     const struct DungeonThings_Compat *things = game.world.things;
@@ -550,7 +590,7 @@ int main(int argc, char **argv)
     } else if (ok) {
         ok = check_panels() && check_fireball() && check_inventory() && check_food_labels() &&
             check_bones(argv[1]) &&
-            check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
+            check_potion() && check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
             check_alcove() && check_front_wall();
     }
     M11_GameView_Shutdown(&game);

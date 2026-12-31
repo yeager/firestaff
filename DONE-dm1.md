@@ -25,7 +25,8 @@ action tables of those files equal the ones in Firestaff.
 
 Random play (`test_m11_dm1_pc34_soak_real` with `FIRESTAFF_SOAK_MD5`), with
 saving, loading and the safety net, ran 84 games of 1,500 ticks on all 14 levels
-with Atari ST 1.2 and with Amiga 2.0 without a stop or a differing save.
+with each of Atari ST 1.2, Amiga 2.0 and Amiga 3.6 without a stop or a
+differing save.
 
 ## Playing DM1 with mouse and keyboard in the real program
 
@@ -45,6 +46,9 @@ and Amiga 3.6. Fixed:
   saves too; the original has only Alt+S there.
 - Atari ST and Amiga: a click between the boxes of an open champion page dropped
   the held object on the hidden floor. F0355 replaces G0448 with G0449 there.
+- Every edition: the bonus of a ROS, KU, DANE or NETA potion was lost when the
+  champion put on or took off an object before the next recovery step (F0331).
+  F0349 and F0299 change the same `Statistics` array in the original.
 - Amiga 3.6, and CSB 3.x on Amiga: with two sounds playing, a third one held the
   whole game until an earlier one had ended, up to several seconds. F0709 sends
   ADCMD_FINISH without ADIOF_SYNCCYCLE, which cuts the quieter sound off at once.

@@ -40215,6 +40215,22 @@ static int m11_schedule_source_potion_status_event_pc34(
     return 1;
 }
 
+/* PANEL.C F0349 adjusts CHAMPION.Statistics, the array that CHAMPION.C F0299
+ * changes when an object is put on or taken off. Firestaff keeps that array in
+ * the lifecycle record too, so a potion must write both: otherwise the next
+ * object moved to or from a hand copies the older value back. */
+static void m11_store_potion_statistics(M11_GameViewState* state,
+    const struct ChampionState_Compat* champ)
+{
+    struct ChampionLifecycleState_Compat* life =
+        &state->world.lifecycle.champions[champ - state->world.party.champions];
+    int attribute;
+    for (attribute = CHAMPION_ATTR_STRENGTH;
+         attribute <= CHAMPION_ATTR_VITALITY; ++attribute)
+        life->statistics[attribute + 1][LIFECYCLE_STAT_CURRENT] =
+            (uint8_t)champ->attributes[attribute];
+}
+
 static int m11_apply_source_potion_effect_pc34(
     M11_GameViewState* state,
     struct ChampionState_Compat* champ,
@@ -40283,6 +40299,7 @@ static int m11_apply_source_potion_effect_pc34(
         (unsigned short)sourceChampion.statistic[DM1_CONSUMABLE_STAT_WISDOM];
     champ->attributes[CHAMPION_ATTR_VITALITY] =
         (unsigned short)sourceChampion.statistic[DM1_CONSUMABLE_STAT_VITALITY];
+    m11_store_potion_statistics(state, champ);
     champ->hp.current = (uint16_t)sourceChampion.currentHealth;
     champ->stamina.current = (uint16_t)sourceChampion.currentStamina;
     champ->mana.current = (uint16_t)sourceChampion.currentMana;
@@ -93919,6 +93936,7 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
         champ->attributes[CHAMPION_ATTR_DEXTERITY] = (unsigned short)consumableChampion.statistic[DM1_CONSUMABLE_STAT_DEXTERITY];
         champ->attributes[CHAMPION_ATTR_WISDOM] = (unsigned short)consumableChampion.statistic[DM1_CONSUMABLE_STAT_WISDOM];
         champ->attributes[CHAMPION_ATTR_VITALITY] = (unsigned short)consumableChampion.statistic[DM1_CONSUMABLE_STAT_VITALITY];
+        m11_store_potion_statistics(state, champ);
         champ->hp.current = (uint16_t)consumableChampion.currentHealth;
         champ->stamina.current = (uint16_t)consumableChampion.currentStamina;
         champ->mana.current = (uint16_t)consumableChampion.currentMana;
