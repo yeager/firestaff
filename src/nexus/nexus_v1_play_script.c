@@ -348,7 +348,7 @@ u32 nx_service_find(u32 a)
     case 1: return r32(VIEW + 12u) + 0x28u;
     case 2: return nx_column(nx_bits(nx_cell((s32)b, (s32)c) + 4u, 8, 12));
     case 3: return nx_cell((s32)b, (s32)c);
-    case 4: return r8u(0x06080090u);
+    case 4: return r16u(0x06080090u);
     case 5: t = nx_thing_on_wall(b | 0x80000000u, c, r32s(a + 12u), r32(a + 16u), 0); if (!t) nx_failed(); return t;
     case 6: t = nx_find_thing(b, c, r32(a + 12u), 0); if (!t) nx_failed(); return t;
     case 7: i = nx_body_in_cell(b, c, 0); return i == -1 ? 0u : nx_body((u32)i);

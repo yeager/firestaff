@@ -1096,3 +1096,10 @@ port were then compared by width with a scan of the original's constant
 loads. Three more differed and now follow the original: 06079844, 06079888
 (long words) and 06079E4C (a byte). The count was not caught earlier because
 the routine comparisons started from a count of zero.
+
+2026-12-31: The gates of level 1 open. The level programs ask for the number
+of champions through the service at 060209D0. The original reads the word at
+06080090; the port read its first byte, which is always 0, so the gates that
+wait for a champion stayed shut and level 2 could not be reached on foot. An
+automatic player that walks, turns and clicks through the normal input now
+gets from the start of level 1 to level 2 without being moved.
