@@ -234,6 +234,11 @@ before. Health, stamina, mana, food and water were refilled, wounds cleared
 and the spells were strong. Some sections were tried again with other waiting
 times. Nobody has played it by hand.
 
+With the same help the script has walked the main dungeon on FM Towns Japanese
+to `ENDING.ANM`. The game was right where the walk used to stop: the spell and
+action areas lie lower there than on FM Towns English, and the script clicked
+beside them.
+
 - Atari ST: the victory page now fades in, after the dungeon has faded to
   black, eight VBlanks each (ENDGAME.C F0444, PALETTE.C F0436). The pointer is
   hidden there.
