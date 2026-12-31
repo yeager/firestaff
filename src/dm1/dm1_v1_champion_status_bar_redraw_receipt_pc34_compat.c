@@ -66,7 +66,8 @@ static int values_for_stat(const struct ChampionState_Compat *champion, int stat
     } else {
         return 0;
     }
-    return *maximum > 0;
+    /* Halk and Tiran have no mana at all. */
+    return *maximum > 0 || (stat == 2 && *maximum == 0);
 }
 
 const char *dm1_v1_champion_status_bar_redraw_receipt_source_evidence_pc34(void)

@@ -78,7 +78,11 @@ int main(void)
         dm1_v1_champion_status_bar_redraw_receipt_pc34(&party, &policy, &receipt) &&
         receipt.clearCount == 5 && receipt.repaintCount == 2);
 
-    party.champions[0].mana.maximum = 0;
+    party.champions[0].mana.current = party.champions[0].mana.maximum = 0;
+    ok &= check("a champion without mana is accepted",
+        dm1_v1_champion_status_bar_redraw_receipt_pc34(&party, &policy, &receipt) &&
+        receipt.valid);
+    party.champions[0].stamina.maximum = 0;
     ok &= check("invalid original maximum fails closed",
         !dm1_v1_champion_status_bar_redraw_receipt_pc34(&party, &policy, &receipt));
     return ok ? 0 : 1;

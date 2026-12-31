@@ -22,7 +22,7 @@ static int operation_is_exact(const Dm1V1ChampionStatusBarRedrawOpPc34 *op)
         op->championIndex < 0 || op->championIndex >= CHAMPION_MAX_PARTY ||
         op->statIndex < 0 || op->statIndex >= 3 || op->width != 4 ||
         op->height <= 0 || op->color < 0 || op->color > 15 || op->current < 0 ||
-        op->maximum <= 0) return 0;
+        op->maximum < 0 || (op->maximum == 0 && op->statIndex != 2)) return 0;
     expectedZone = dm1_v1_champion_status_bar_value_zone_id_pc34(
         op->championIndex, op->statIndex);
     if (expectedZone != op->zoneId ||

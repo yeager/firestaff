@@ -1,3 +1,10 @@
+## Champions without mana keep the status boxes
+
+As soon as a champion with no mana joined, such as Halk, the status boxes, names,
+hands and party icons of the whole party disappeared from the top of the screen.
+A maximum of 0 mana is now accepted, and that champion shows no mana bar
+(CHAMDRAW.C F0287:307-346).
+
 ## Creatures beside the corridor
 
 Creatures one square to the side were drawn in the middle of the view, or not

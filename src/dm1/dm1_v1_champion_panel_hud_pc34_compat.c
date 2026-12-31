@@ -55,7 +55,8 @@ int DM1_ChampionPanel_BuildPc34BarFillModel(
     if (!outModel ||
         championIndex < 0 || championIndex >= DM1_CHAMPION_COUNT ||
         statIndex < 0 || statIndex >= DM1_BAR_GRAPH_COUNT ||
-        maximum <= 0) {
+        /* A champion without mana has a maximum of 0: no blank, no fill. */
+        maximum < 0 || (maximum == 0 && statIndex != 2)) {
         return 0;
     }
 

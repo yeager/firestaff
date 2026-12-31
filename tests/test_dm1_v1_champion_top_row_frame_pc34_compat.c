@@ -69,6 +69,19 @@ int main(void)
     ok &= check("bar geometry", frame.slots[0].stats[0].zoneId == 195 &&
                 frame.slots[0].stats[0].x == 46 && frame.slots[0].stats[0].height == 25);
 
+    /* Halk has no mana at all; F0287 then draws neither rectangle. */
+    party.champions[2].mana.current = party.champions[2].mana.maximum = 0;
+    ok &= check("champion without mana keeps the frame",
+                dm1_v1_champion_top_row_frame_from_party_pc34(
+                    &party, 2, 0, &assets, &frame) && frame.valid &&
+                frame.slots[2].stats[2].fillHeight == 0 &&
+                frame.slots[2].stats[2].blankHeight == 0);
+    party.champions[2].hp.maximum = 0;
+    ok &= check("champion without maximum health is refused",
+                !dm1_v1_champion_top_row_frame_from_party_pc34(
+                    &party, 2, 0, &assets, &frame));
+    party.champions[2].hp.maximum = 100;
+
     assets.slotActing.loaded = 0;
     ok &= check("missing selected source surface rejects frame",
                 !dm1_v1_champion_top_row_frame_from_party_pc34(
