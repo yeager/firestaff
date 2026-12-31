@@ -1466,6 +1466,8 @@ static int m11_csb_install_runtime_source_graphic(
     unsigned int graphic_index);
 static int m11_v1_champion_icon_invisibility_remap(int paletteIndex);
 static int m11_inventory_champion_index(const M11_GameViewState *state);
+static int m11_csb_spell_sync_runtime_to_legacy(M11_GameViewState* state);
+
 static void m11_apply_csb_runtime_m11_mirror_receipt(
     M11_GameViewState *state,
     const CSB_V1_RuntimeM11MirrorReceipt_PC34 *receipt);
@@ -15096,6 +15098,25 @@ static void m11_apply_csb_runtime_m11_mirror_receipt(
             state->inventoryPanelActive = 0;
             state->inventorySelectedSlot = -1;
             state->dm1InventoryChampionOrdinal = 0;
+        }
+        /* CHAMPION.C F0319 gives the spell area to the first living
+         * champion when the caster dies (F0394). The runtime has moved
+         * G0514 already; without this the dead champion's mana would
+         * still pay for the next symbol. */
+        {
+            const CSB_V1_BootProfile *caster_profile =
+                (const CSB_V1_BootProfile *)state->csbBootProfile;
+            int oldCaster = state->dm1SpellCasting.magicCasterIndex;
+            int newCaster = caster_profile &&
+                    caster_profile->runtime.party_state_valid
+                ? caster_profile->runtime.magic_caster_index : -1;
+            if (oldCaster >= 0 && oldCaster < CHAMPION_MAX_PARTY &&
+                newCaster >= 0 && newCaster != oldCaster &&
+                newCaster < state->world.party.championCount &&
+                !state->world.party.champions[oldCaster].hp.current) {
+                state->dm1SpellCasting.magicCasterIndex = newCaster;
+                (void)m11_csb_spell_sync_runtime_to_legacy(state);
+            }
         }
         /* F0319 also releases a closed-wall hold owned by the
          * previous leader and clears only the dead champion's held
@@ -48866,11 +48887,11 @@ static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
     /* F0435 restores G0514 and START.C F0457 draws that caster's spell area
      * again, so a loaded party keeps its spell controls. */
     if (profile->runtime.party_state_valid &&
-        profile->runtime.magic_caster_index >= 0 &&
-        m11_csb_spell_sync_runtime_to_legacy(state)) {
+        profile->runtime.magic_caster_index >= 0) {
         state->dm1SpellCasting.magicCasterIndex =
             profile->runtime.magic_caster_index;
-        state->spellPanelOpen = 1;
+        if (m11_csb_spell_sync_runtime_to_legacy(state))
+            state->spellPanelOpen = 1;
     }
     state->loadGameTick = profile->runtime.game_time;
     state->lastSaveTick = profile->runtime.game_time;

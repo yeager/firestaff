@@ -20904,6 +20904,13 @@ static void test_csb_f0230_f0231_negative_threshold(void)
               (towns ? p.csbwin_random_seed != expected
                      : result.damage == 0 && p.csbwin_random_seed == expected),
               "F0231 negative threshold beats every dexterity with 16-bit int");
+        {
+            int next = find_queued_event_type(
+                &p, DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT);
+            CHECK(next >= 0 && p.timeline_queue.events[next].c_effect ==
+                                   (towns ? 0u : 0x1Fu),
+                  "Atari ST C31 after a blow carries the stack byte 0x1F as Ticks");
+        }
         p.dungeon_handle = NULL;
         csb_v1_runtime_cleanup(&p);
     }

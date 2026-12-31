@@ -4988,7 +4988,8 @@ static int csb_v1_runtime_schedule_party_adjacent_group_reaction(
     CSB_V1_RuntimeProfile *profile,
     int level,
     int map_x,
-    int map_y)
+    int map_y,
+    int struck)
 {
     struct DM1_Event_V1 event;
     int thing, guard, movement_ticks;
@@ -5032,6 +5033,15 @@ static int csb_v1_runtime_schedule_party_adjacent_group_reaction(
     event.priority = (uint8_t)(255 - movement_ticks);
     event.b_mapX = (uint8_t)map_x;
     event.b_mapY = (uint8_t)map_y;
+    /* GROUP.C F0209:1981 queues C31 without setting C.Ticks (BUG0_68), and
+     * T0209044 uses that field as the upper limit of the wait before the
+     * first attack. Measured in the Atari ST 2.1 program: the stack byte is
+     * always 0x1F when F0231 calls after a blow, so a group that is struck
+     * before it noticed the party waits AttackTicks / 2 + 0..3 more ticks,
+     * and always 0 when F0366 calls after a bump. */
+    if (struck && (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                   profile->variant_id == CSB_V1_VARIANT_ST21_EN))
+        event.c_effect = 0x1Fu;
     return dm1v1_event_add(&profile->timeline_queue, &event) >= 0;
 }
 
@@ -28901,7 +28911,7 @@ int csb_v1_runtime_perform_melee_action(
             (damage_immune ||
              !(combat.damageApplied >= (int)hp && creature_count == 1)))
             (void)csb_v1_runtime_schedule_party_adjacent_group_reaction(
-                profile, profile->current_level, target_x, target_y);
+                profile, profile->current_level, target_x, target_y, 1);
         if (out_result) {
             out_result->hit_group = 1;
             out_result->group_thing = (uint16_t)thing;
@@ -47950,7 +47960,7 @@ int csb_v1_runtime_process_input_queue(
                             csb_v1_runtime_schedule_party_adjacent_group_reaction(
                                 profile, local_result.old_party_level,
                                 local_result.movement_destination_x,
-                                local_result.movement_destination_y);
+                                local_result.movement_destination_y, 0);
                     }
                     csb_v1_runtime_discard_input_pc34(profile, queue);
                 }

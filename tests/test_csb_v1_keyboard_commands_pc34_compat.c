@@ -299,6 +299,30 @@ int main(void)
                      csb_v1_runtime_tick_v1(&boot.runtime), 1);
     ok &= expect_int("CSB wall click opens target door",
                      raw[real_format_square_offset(2, 0)] & 7, 3);
+
+    /* CHAMPION.C F0319 hands the spell area to the first living champion
+     * when the caster dies; that champion's own half-written spell shows. */
+    {
+        CSB_V1_PartyState *party = &boot.runtime.party_state;
+        csb_v1_character_init_default(party);
+        party->ChampionCount = 2;
+        party->Champions[0].CurrentHealth = 0;
+        party->Champions[1].CurrentHealth = 50;
+        party->Champions[1].SymbolStep = 1;
+        party->Champions[1].Incantation[0] = 0x62;
+        party->Champions[1].Incantation[1] = 0;
+        party->MagicCasterIndex = party->LeaderIndex = 1;
+        boot.runtime.party_state_valid = 1;
+        boot.runtime.magic_caster_index = boot.runtime.leader_index = 1;
+        view.dm1SpellCasting.magicCasterIndex = 0;
+        view.spellBuffer.runes[0] = 0x60;
+        view.spellBuffer.runeCount = 1;
+        (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_TURN_LEFT);
+        ok &= expect_int("dead caster gives the spell area to a living champion",
+                         view.dm1SpellCasting.magicCasterIndex, 1);
+        ok &= expect_int("the living champion's own symbol is shown",
+                         view.spellBuffer.runes[0], 0x62);
+    }
     view.csbBootProfile = NULL;
 
     return ok ? 0 : 1;

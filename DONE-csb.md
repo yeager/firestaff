@@ -25545,3 +25545,24 @@ captured again, and the 134 that changed were compared. Checks:
 `csb_v22_wide_teleporter`. All captures used software OpenGL, at 1280 x 800,
 six at 1920 x 540 and one at 3840 x 2160. The Atari ST and Amiga editions were
 not captured.
+
+## CSB and the original Atari ST, same random play in both
+
+A script plays Firestaff and the original Atari ST 2.1 program from the same
+party, place, equipment, random seed and clicks: steps, turns, attacks, spells,
+inventory, things on the floor. It compares the party, creatures, random seed
+and everything carried after every tick. Found and fixed:
+
+- When the champion who casts dies, the spell area goes to the first living
+  champion (CHAMPION.C F0319, F0394). The runtime did this, but the view kept
+  the dead one, who went on paying mana for new symbols.
+- After loading a save, the half-written spell shown was that of the caster
+  before the load.
+- Atari ST: a group that is struck before it has noticed the party waits
+  AttackTicks / 2 + 0..3 ticks before it strikes back (GROUP.C F0209, C31). The
+  limit of that wait is a byte the original never sets (BUG0_68). It was 0x1F
+  after every blow and 0 after every bump in the runs measured. The other
+  editions keep 0, as their programs were not measured.
+
+Checks: `csb_v1_keyboard_commands_pc34_compat` and
+`csb_v1_runtime_tick_accumulator`.

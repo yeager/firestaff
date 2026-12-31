@@ -26,8 +26,9 @@ differences remain, both where the original reads memory it never set, so there
 is no rule to copy:
 
 - A group that a projectile hits gets a reaction event whose remaining ticks
-  are not initialised (GROUP.C F0209:1979, BUG0_68). Firestaff uses 0. Seen on
-  map 3, party at (19,23) facing north, as a longer wait after tick 89.
+  are not initialised (GROUP.C F0209:1979, BUG0_68). Firestaff uses 0, which was
+  the original's value in about nine of ten cases measured; now and then it held
+  another number, and the group then waits longer.
 - The smell test of that same reaction (GROUP.C F0209:2217) compares a distance
   that is not initialised. Firestaff treats it as far away, which matched the
   runs measured.
