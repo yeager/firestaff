@@ -541,7 +541,8 @@ def write(path, graphic, baked, source):
     stored = np.clip(np.round(p * 256), -32768, 32767).astype(int)
     # Rounding can flatten a sliver. Drop it.
     edge = stored[faces]
-    faces = faces[np.any(np.cross(edge[:, 1] - edge[:, 0], edge[:, 2] - edge[:, 0]) != 0, axis=1)]
+    kept = np.any(np.cross(edge[:, 1] - edge[:, 0], edge[:, 2] - edge[:, 0]) != 0, axis=1)
+    faces = faces[kept]
     shade = np.clip(np.round(255 * np.sqrt(np.clip(color, 0, 1))), 0, 255).astype(int)
     rm = np.clip(np.round(255 * rm), 0, 255).astype(int)
     n = np.round(127 * normal).astype(int)
@@ -553,6 +554,7 @@ def write(path, graphic, baked, source):
     lines += [",".join(map(str, f)) + "," for f in faces]
     lines += ["};", f"enum {{ G{graphic}_SOLID={solid} }};", ""]
     path.write_text("\n".join(lines), encoding="ascii")
+    return kept
 
 
 def main():

@@ -2623,8 +2623,10 @@ static int viewport_scan_object(CSB_V22_GLViewportState *state, int slot,
     draw->packet = packet;
     draw->rgba = scan->color;
     draw->detail_rgba = scan->detail;
-    draw->rgba_size = draw->detail_size = CSB_V22_SCAN_TEXTURE_BYTES;
-    draw->width = draw->height = CSB_V22_SCAN_TEXTURE_SIZE;
+    draw->rgba_size = draw->detail_size =
+        (size_t)scan->width * CSB_V22_SCAN_TEXTURE_SIZE * 4u;
+    draw->width = scan->width;
+    draw->height = CSB_V22_SCAN_TEXTURE_SIZE;
     draw->texture_id = scan->texture_id;
     draw->metallic_bands = scan->metallic_bands;
     draw->sculpt_skin = 1;

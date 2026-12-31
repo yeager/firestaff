@@ -7,10 +7,11 @@ games to play.
 | Files | Origin |
 | --- | --- |
 | `creatures/skins` | Creature models generated with [Tripo](https://www.tripo3d.ai) from written descriptions, then rigged, animated and edited for Firestaff |
+| `items/skins` | Surfaces of floor items, baked from models generated with [Tripo](https://www.tripo3d.ai) |
 | `csb/shared-dungeon-pbr-v1` | Floor and iron surfaces derived from AI-generated images |
 | `csb/shared-dungeon-hdri-v1` | Light map derived from an AI-generated panorama |
 
-The Firestaff project distributes these three sets under the same MIT license as
+The Firestaff project distributes these four sets under the same MIT license as
 its code, see `Firestaff-LICENSE.txt`. No other attribution is needed.
 
 The files are decoded with [stb_image](https://github.com/nothings/stb) by

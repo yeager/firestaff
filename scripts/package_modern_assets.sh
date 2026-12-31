@@ -9,16 +9,23 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 : "${1:?share directory required}" "${2:?license directory required}"
 SHARE="$1/firestaff"
 SKINS="$ROOT/assets-v2/creatures/skins"
+ITEMS="$ROOT/assets-v2/items/skins"
 ENVIRONMENT="$ROOT/assets-v2/environment"
 
-mkdir -p "$SHARE/creatures/skins" "$SHARE/csb/shared-dungeon-pbr-v1/maps" \
+mkdir -p "$SHARE/creatures/skins" "$SHARE/items/skins" "$SHARE/csb/shared-dungeon-pbr-v1/maps" \
   "$SHARE/csb/shared-dungeon-hdri-v1" "$SHARE/upscale" "$2"
 bodies=0
-for body in "$SKINS"/[0-9][0-9]_body.mesh; do
+for body in "$SKINS"/*_body.mesh; do
   prefix="${body%_body.mesh}"
   cp "$body" "${prefix}_surface.jpg" "${prefix}_slope.jpg" "${prefix}_masks.jpg" \
     "$SHARE/creatures/skins/"
   bodies=$((bodies + 1))
+done
+items=0
+for corners in "$ITEMS"/*_uv.bin; do
+  prefix="${corners%_uv.bin}"
+  cp "$corners" "${prefix}_color.jpg" "${prefix}_relief.jpg" "$SHARE/items/skins/"
+  items=$((items + 1))
 done
 for surface in floor iron-door; do
   for channel in basecolor normal_opengl orm; do
@@ -33,5 +40,5 @@ cp "$ROOT/assets-v2/upscale/LICENSE" "$SHARE/upscale/"
 cp "$ROOT/assets-v2/upscale/LICENSE" "$2/Real-ESRGAN-LICENSE.txt"
 cp "$ROOT/LICENSE" "$2/Firestaff-LICENSE.txt"
 cp "$ROOT/docs/MODERN_ASSETS_NOTICE.md" "$2/modern-assets-NOTICE.md"
-find "$SHARE/creatures" "$SHARE/csb" "$SHARE/upscale" -type f -exec chmod 0644 {} +
-echo "Modern assets: $bodies creatures, 6 dungeon maps, 1 light map, 1 upscaler"
+find "$SHARE/creatures" "$SHARE/items" "$SHARE/csb" "$SHARE/upscale" -type f -exec chmod 0644 {} +
+echo "Modern assets: $bodies creatures, $items items, 6 dungeon maps, 1 light map, 1 upscaler"

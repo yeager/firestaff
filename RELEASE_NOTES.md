@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In DM1 and CSB Modern, weapons, clothes, food and other things on the floor show their real surface: grain in wood, folds in leather, clean edges between metal and gold. They were soft and blurred up close.
+- The downloads now include the 3D bodies of Dungeon Master II's monsters and statues for Modern mode. They were left out.
 - Icons in Dungeon Master II show how full a waterskin and how charged a weapon is, small things on the floor are easier to pick up, and explosions light up the room.
 - Nine monsters in Modern mode have new, more detailed 3D bodies: the Giant Scorpion with eight legs, the Swamp Slime, the Giggler, the Pain Rat, the Trolin, the Giant Wasp, the Demon with real tentacles, the Ruster with a forked tail over its shell, and Lord Chaos with a horned beast's head and glowing eyes. In CSB Modern, the Slime Devil has eyes you can see and its skin moves.
 - In DM1 Modern, the champion mirrors look like glass, gems look like emerald and turquoise, and keyholes are dark. They were flat, bright colors.

@@ -1,5 +1,6 @@
 #include "csb_v22_gl_scan.h"
 
+#include "dm1_modern_creature_skin.h"
 #include "dm1_modern_item_mesh.h"
 
 #include <math.h>
@@ -115,6 +116,90 @@ static void paint(CSB_V22_Scan *scan, int size, int cell, int upper,
     }
 }
 
+/* The fine surface maps of a floor item, halved to the size of a page. */
+typedef struct Fine { uint16_t *uv; float *maps; } Fine;
+
+static void fine_free(Fine *fine)
+{
+    free(fine->uv);
+    free(fine->maps);
+    fine->uv = NULL;
+    fine->maps = NULL;
+}
+
+static int fine_load(Fine *fine, unsigned graphic, unsigned corners)
+{
+    enum { SIDE = CSB_V22_SCAN_TEXTURE_SIZE, STEP = DM1_MODERN_ITEM_SKIN_SIZE / SIDE };
+    uint8_t *pages = NULL;
+    fine->uv = dm1_modern_item_skin_corners(graphic, corners);
+    if (fine->uv) pages = dm1_modern_item_skin_load(graphic);
+    if (pages) fine->maps = calloc((size_t)SIDE * SIDE * 6u, sizeof(float));
+    for (int y = 0; fine->maps && y < SIDE * STEP; ++y)
+        for (int x = 0; x < SIDE * STEP; ++x) {
+            const uint8_t *a = pages + ((size_t)y * SIDE * STEP + (size_t)x) * 4u;
+            const uint8_t *b = a + DM1_MODERN_ITEM_SKIN_BYTES;
+            float *out = fine->maps + ((size_t)(y / STEP) * SIDE + (size_t)(x / STEP)) * 6u;
+            for (int k = 0; k < 3; ++k)
+                out[k] += 4.0f / 65025.0f * a[k] * a[k] / (STEP * STEP);
+            out[3] += ((float)a[3] - 127.0f) / 255.0f / (STEP * STEP);
+            for (int k = 0; k < 2; ++k) out[4 + k] += (float)b[k] / (STEP * STEP);
+        }
+    free(pages);
+    if (fine->maps) return 1;
+    fine_free(fine);
+    return 0;
+}
+
+/* Fill the patch of one triangle where the maps have it, and two texels
+ * around it that no other triangle has painted. */
+static void paint_fine(CSB_V22_Scan *scan, const Fine *fine, uint8_t *owned,
+                       const DM1ModernCreatureSurface *const s[3], const uint16_t *corner,
+                       int metal, float uv[3][2])
+{
+    enum { SIDE = CSB_V22_SCAN_TEXTURE_SIZE };
+    const int left = metal && scan->width > SIDE ? SIDE : 0;
+    float p[3][2];
+    for (int k = 0; k < 3; ++k) {
+        for (int c = 0; c < 2; ++c) p[k][c] = (float)corner[2 * k + c] / 65535.0f * SIDE;
+        uv[k][0] = ((float)left + p[k][0]) / (float)scan->width;
+        uv[k][1] = p[k][1] / SIDE;
+    }
+    const float area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) -
+                       (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]);
+    const int x0 = (int)fmaxf(0.0f, fminf(p[0][0], fminf(p[1][0], p[2][0])) - 2.0f);
+    const int y0 = (int)fmaxf(0.0f, fminf(p[0][1], fminf(p[1][1], p[2][1])) - 2.0f);
+    const int x1 = (int)fminf(SIDE - 1, fmaxf(p[0][0], fmaxf(p[1][0], p[2][0])) + 2.0f);
+    const int y1 = (int)fminf(SIDE - 1, fmaxf(p[0][1], fmaxf(p[1][1], p[2][1])) + 2.0f);
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            const size_t at = (size_t)y * (size_t)scan->width + (size_t)(left + x);
+            const float dx = (float)x + 0.5f - p[0][0], dy = (float)y + 0.5f - p[0][1];
+            float w[3] = {1.0f, 0.0f, 0.0f}, sum = 0.0f;
+            if (fabsf(area) > 1e-6f) {
+                w[1] = (dx * (p[2][1] - p[0][1]) - dy * (p[2][0] - p[0][0])) / area;
+                w[2] = (dy * (p[1][0] - p[0][0]) - dx * (p[1][1] - p[0][1])) / area;
+                w[0] = 1.0f - w[1] - w[2];
+            }
+            const int inside = w[0] >= 0.0f && w[1] >= 0.0f && w[2] >= 0.0f;
+            if (owned[at] > (inside ? 1 : 0)) continue;
+            owned[at] = inside ? 2 : 1;
+            for (int k = 0; k < 3; ++k) sum += w[k] = fmaxf(w[k], 0.0f);
+            const float *map = fine->maps + ((size_t)y * SIDE + (size_t)x) * 6u;
+            float rough = map[3];
+            for (int c = 0; c < 3; ++c) {
+                float value = 0.0f;
+                for (int k = 0; k < 3; ++k) value += w[k] / sum * s[k]->baseColor[c];
+                scan->color[at * 4u + (size_t)c] = srgb(value * map[c]);
+            }
+            for (int k = 0; k < 3; ++k) rough += w[k] / sum * s[k]->roughness;
+            scan->color[at * 4u + 3u] = 255;
+            scan->detail[at * 4u] = (uint8_t)(map[4] + 0.5f);
+            scan->detail[at * 4u + 1u] = (uint8_t)(map[5] + 0.5f);
+            scan->detail[at * 4u + 2u] = 255;
+            scan->detail[at * 4u + 3u] = (uint8_t)(255.0f * fminf(1.0f, fmaxf(0.2f, rough)));
+        }
+}
+
 /* DM1 draws the flasks as clear glass. This scene has no clear surfaces, so
  * paint what glass shows: a hard shine, light that gathers low in the drink
  * and a darker empty part above its surface. */
@@ -190,16 +275,27 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
     scan->source = model;
     if (model->rest->indexCount / 3u > (unsigned)CAPACITY) return 0;
     faces = model->rest->indexCount / 3u;
+    /* Flasks are glass and flames glow. Both keep their vertex colours. */
+    Fine fine = {0};
+    unsigned plain_role = type != 8;
+    for (unsigned i = 0; i < model->rest->vertexCount; ++i)
+        if (model->rest->vertices[i].material) plain_role = 0;
+    if (plain_role && dm1_modern_scan_graphic(model))
+        (void)fine_load(&fine, dm1_modern_scan_graphic(model), faces * 3u);
     order = malloc(faces * sizeof(*order));
     scan->vertices = malloc((size_t)faces * 24u * sizeof(float));
-    scan->color = calloc(2, CSB_V22_SCAN_TEXTURE_BYTES);
-    if (!order || !scan->vertices || !scan->color) {
+    scan->width = CSB_V22_SCAN_TEXTURE_SIZE * (fine.maps ? 2 : 1);
+    const size_t bytes = (size_t)scan->width * CSB_V22_SCAN_TEXTURE_SIZE * 4u;
+    scan->color = calloc(2, bytes);
+    uint8_t *owned = fine.maps ? calloc(1, bytes / 4u) : NULL;
+    if (!order || !scan->vertices || !scan->color || (fine.maps && !owned)) {
         free(order);
+        free(owned);
+        fine_free(&fine);
         csb_v22_scan_free(scan);
         scan->source = model;
         return 0;
     }
-    scan->detail = scan->color + CSB_V22_SCAN_TEXTURE_BYTES;
     for (unsigned i = 0; i < faces; ++i) {
         float metallic = 0.0f, shade = 0.0f;
         for (unsigned k = 0; k < 3; ++k) {
@@ -212,6 +308,12 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
         order[i].metal = metallic > 0.45f;
         metal += (unsigned)order[i].metal;
     }
+    /* One page is enough when nearly all of the item is metal or none is. */
+    if (fine.maps && (metal * 20u < faces || metal * 20u > 19u * faces)) {
+        scan->width = CSB_V22_SCAN_TEXTURE_SIZE;
+        scan->metallic_bands = metal * 20u < faces ? 0u : 15u;
+    } else if (fine.maps) scan->metallic_bands = 12u;
+    scan->detail = scan->color + (size_t)scan->width * CSB_V22_SCAN_TEXTURE_SIZE * 4u;
     /* Neighbours in the page have like colours, which keeps the smaller
      * mipmaps clean. */
     qsort(order, faces, sizeof(*order), compare_faces);
@@ -233,7 +335,7 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
     }
     const int columns = per_quarter * 4;
     const unsigned plain = bands ? faces - metal : faces;
-    for (unsigned b = 4u - bands; b < 4u; ++b) scan->metallic_bands |= 1u << b;
+    for (unsigned b = 4u - bands; !fine.maps && b < 4u; ++b) scan->metallic_bands |= 1u << b;
     for (unsigned i = 0; i < faces; ++i) {
         const int first = i < plain ? 0 : (int)(4u - bands) * per_quarter;
         const int width = i < plain ? (int)(4u - bands) * per_quarter : columns - first;
@@ -268,14 +370,20 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
             for (int c = 5; c < 8; ++c) out[c] /= length;
             scan->height = fmaxf(scan->height, out[1]);
         }
-        paint(scan, size, cell, slot & 1, surfaces, glow,
-              cloth || (type == 9 && !order[i].metal) ? fibre : NULL, cloth, uv);
+        if (fine.maps)
+            paint_fine(scan, &fine, owned, surfaces, fine.uv + order[i].index * 6u,
+                       order[i].metal, uv);
+        else
+            paint(scan, size, cell, slot & 1, surfaces, glow,
+                  cloth || (type == 9 && !order[i].metal) ? fibre : NULL, cloth, uv);
         for (unsigned k = 0; k < 3; ++k)
             memcpy(scan->vertices + (size_t)(i * 3u + k) * 8u + 3, uv[k], sizeof(uv[k]));
     }
     scan->vertex_count = (int)(faces * 3u);
     if (native_graphic == 525) lay_cheese(scan);
     free(order);
+    free(owned);
+    fine_free(&fine);
     return 1;
 }
 

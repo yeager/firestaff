@@ -6,7 +6,8 @@
 
 /* Floor objects that Dungeon Master and Chaos Strikes Back share. DM1 Modern
  * colours its scanned models per vertex. This scene samples textures, so each
- * triangle gets its own patch in one small page. */
+ * triangle gets its own patch in one small page. Items with fine surface
+ * maps (dm1_modern_creature_skin.h) use the layout of those maps instead. */
 #define CSB_V22_SCAN_TEXTURE_SIZE 512
 /* Two triangles in each 9-texel cell, 14 cells in a quarter of the page. */
 #define CSB_V22_SCAN_MAX_VERTICES (56 * 56 * 2 * 3)
@@ -20,6 +21,7 @@ typedef struct CSB_V22_Scan {
     float *vertices;     /* Position, uv and normal, resting on y = 0. */
     int vertex_count;
     float height;
+    int width;           /* The size of a page, or twice that. */
     unsigned metallic_bands; /* Quarters of the page that hold metal. */
     const void *source;  /* DM1's model, once this scan has been tried. */
     uint64_t texture_id; /* For the caller. */

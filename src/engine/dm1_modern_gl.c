@@ -139,7 +139,10 @@ typedef struct StillView {
  uint64_t base,key,used;
 } StillView;
 
-enum { SKIN_SLOTS=4,SKIN_TINT=-30 };
+/* A slot holds the maps of one creature or of four floor items. A u of
+ * ITEM_SKIN_U or more carries the slot of an item. */
+enum { SKIN_SLOTS=5,SKIN_TINT=-30,SKIN_ITEMS=-2,ITEM_SKINS=64,ITEM_SKIN_U=8 };
+typedef struct { unsigned graphic,corners; uint16_t *uv; int slot,part; uint64_t used; } ItemSkin;
 typedef struct GlState {
  GlApi gl;
  GlTexParameterfProc *textureParameterf;
@@ -188,6 +191,8 @@ typedef struct GlState {
  int skinTypes[SKIN_SLOTS];
  uint64_t skinFrame,skinUsed[SKIN_SLOTS];
  uint8_t skinMissing[DM1_MODERN_CREATURE_TYPES];
+ ItemSkin itemSkins[ITEM_SKINS];
+ int itemSkinCount,slotItems[SKIN_SLOTS][4]; /* Index into itemSkins plus one. */
  DM1ModernCreatureSculpt sculpts[DM1_MODERN_CREATURE_TYPES];
  uint8_t sculptTried[DM1_MODERN_CREATURE_TYPES];
  int environmentLevels;
@@ -896,7 +901,12 @@ static const char fragment_shader[]=
  " bool skinned=vTint< -29.5;\n"
  " bool sourceMesh=vTint< -1.5&&(vSpriteLayer>=0.0||\n"
  "  (vSpriteLayer== -1.0&&(sourceMaterial==6.0||sourceMaterial==13.0)));\n"
- " bool meshDetail=sourceMesh&&!skinned&&meshDetailStrength>0.0;\n"
+ "#ifdef CARVED_STONE\n"
+ " bool detailed=sourceMesh&&!skinned&&vUv.x>=8.0;\n"
+ "#else\n"
+ " const bool detailed=false;\n"
+ "#endif\n"
+ " bool meshDetail=sourceMesh&&!skinned&&!detailed&&meshDetailStrength>0.0;\n"
  " if(meshDetail){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
@@ -1043,6 +1053,20 @@ static const char fragment_shader[]=
  "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
  "   if(dot(t,t)>0.0&&dot(b,b)>0.0)\n"
  "    n=normalize(n*sqrt(max(0.04,1.0-dot(slope,slope)))+normalize(t)*slope.x+normalize(b)*slope.y);}}\n"
+ /* The maps of a floor item correct its vertex colours. */
+ " vec4 itemFine=vec4(1,1,1,0);\n"
+ "#ifdef CARVED_STONE\n"
+ " if(detailed){float page=2.0*floor((vUv.x-8.0)*0.5);vec2 at=vec2(vUv.x-8.0-page,vUv.y);\n"
+ "  itemFine=texture(creatureSkins,vec3(at,page));\n"
+ "  itemFine=vec4(4.0*itemFine.rgb*itemFine.rgb,itemFine.a-127.0/255.0);\n"
+ "  vec2 slope=texture(creatureSkins,vec3(at,page+1.0)).rg*2.0-254.0/255.0;\n"
+ "  vec2 ux=dFdx(at),uy=dFdy(at);float det=ux.x*uy.y-ux.y*uy.x;\n"
+ "  if(abs(det)>0.000000000001){vec3 px=dFdx(vWorldPosition),py=dFdy(vWorldPosition);\n"
+ "   vec3 t=(px*uy.y-py*ux.y)*sign(det),b=(py*ux.x-px*uy.x)*sign(det);\n"
+ "   t-=n*dot(n,t);b-=n*dot(n,b);\n"
+ "   if(dot(t,t)>0.0&&dot(b,b)>0.0)\n"
+ "    n=normalize(n*sqrt(max(0.04,1.0-dot(slope,slope)))+normalize(t)*slope.x+normalize(b)*slope.y);}}\n"
+ "#endif\n"
  " if(vTint< -21.5&&!skinned&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  vec2 da,db,dc;float a=skinNoise(vUv*74.0,da);\n"
  "  float b=skinNoise(vUv*153.0+vec2(17,31),db);\n"
@@ -1093,6 +1117,7 @@ static const char fragment_shader[]=
  "  metal=texture(roughnessMaps,vec3(uv,sourceMaterial)).g;\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " if(skinned){base=clamp(skinColor.rgb+vColor,0.0,1.0);rough=clamp(skinColor.a,0.04,1.0);}\n"
+ " if(detailed){base=clamp(base*itemFine.rgb,0.0,0.95);rough=clamp(rough+itemFine.a,0.2,1.0);}\n"
  " base*=1.0+skinGain*((skinTone-1.0)+0.045*skinVariation);rough=clamp(rough+0.035*skinGain*skinVariation,0.04,1.0);\n"
  " bool waterSurface=false;vec2 waterRipple=vec2(0);\n"
  " if(planarReady!=0&&planarPass==0&&sourceMaterial==1.0&&vSpriteLayer<0.0&&\n"
@@ -1733,25 +1758,12 @@ static void make_mesh_detail(uint8_t *tile,int side){
 static void fsr_release(GlState *s);
 static void still_free_targets(GlState *s);
 static void still_forget(GlState *s);
-/* Return the slot that holds the maps of a creature type, loading them on
- * first sight, or -1 to keep the baked vertex colours. The least recently
- * drawn creature makes room, but never one that is part of this frame. */
-static int creature_skin(GlState *state,int type){
+static int skin_array(GlState *state){
  GlApi *g=&state->gl;
- int slot=-1;
- uint8_t *loaded;
- if(type<0||type>=DM1_MODERN_CREATURE_TYPES||state->skinMissing[type])return -1;
- if(state->creatureSkins)for(int i=0;i<SKIN_SLOTS;i++)
-  if(state->skinTypes[i]==type){state->skinUsed[i]=state->skinFrame;return i;}
- for(int i=0;i<SKIN_SLOTS;i++)
-  if(state->skinUsed[i]<state->skinFrame&&
-     (slot<0||state->skinUsed[i]<state->skinUsed[slot]))slot=i;
- if(slot<0)return -1;
- if(!(loaded=dm1_modern_creature_skin_load(type))){state->skinMissing[type]=1;return -1;}
  g->ActiveTexture(GL_TEXTURE8);
  if(!state->creatureSkins){
   g->GenTextures(1,&state->creatureSkins);
-  if(!state->creatureSkins){free(loaded);return -1;}
+  if(!state->creatureSkins)return 0;
   g->BindTexture(GL_TEXTURE_2D_ARRAY,state->creatureSkins);
   g->TexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,DM1_MODERN_SKIN_SIZE,DM1_MODERN_SKIN_SIZE,
                 2*SKIN_SLOTS,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
@@ -1767,6 +1779,25 @@ static int creature_skin(GlState *state,int type){
  }
  g->BindTexture(GL_TEXTURE_2D_ARRAY,state->creatureSkins);
  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+ return 1;
+}
+
+/* Return the slot that holds the maps of a creature type, loading them on
+ * first sight, or -1 to keep the baked vertex colours. The least recently
+ * drawn creature makes room, but never one that is part of this frame. */
+static int creature_skin(GlState *state,int type){
+ GlApi *g=&state->gl;
+ int slot=-1;
+ uint8_t *loaded;
+ if(type<0||type>=DM1_MODERN_CREATURE_TYPES||state->skinMissing[type])return -1;
+ if(state->creatureSkins)for(int i=0;i<SKIN_SLOTS;i++)
+  if(state->skinTypes[i]==type){state->skinUsed[i]=state->skinFrame;return i;}
+ for(int i=0;i<SKIN_SLOTS;i++)
+  if(state->skinUsed[i]<state->skinFrame&&
+     (slot<0||state->skinUsed[i]<state->skinUsed[slot]))slot=i;
+ if(slot<0)return -1;
+ if(!(loaded=dm1_modern_creature_skin_load(type))){state->skinMissing[type]=1;return -1;}
+ if(!skin_array(state)){free(loaded);return -1;}
  g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,2*slot,DM1_MODERN_SKIN_SIZE,
                   DM1_MODERN_SKIN_SIZE,2,GL_RGBA,GL_UNSIGNED_BYTE,loaded);
  g->GenerateMipmap(GL_TEXTURE_2D_ARRAY);
@@ -1775,10 +1806,61 @@ static int creature_skin(GlState *state,int type){
  return slot;
 }
 
+/* Return the maps of a scanned floor item, or NULL to keep its vertex
+ * colours. A slot for items counts as drawn while any of its four is. */
+static const ItemSkin *item_skin(GlState *state,unsigned graphic,unsigned corners){
+ enum { SIDE=DM1_MODERN_ITEM_SKIN_SIZE };
+ GlApi *g=&state->gl;
+ ItemSkin *skin=NULL;
+ uint8_t *loaded;
+ int slot=-1,part=0,fresh=0;
+ uint64_t oldest=state->skinFrame;
+ if(!graphic)return NULL;
+ for(int i=0;i<state->itemSkinCount&&!skin;i++)
+  if(state->itemSkins[i].graphic==graphic)skin=state->itemSkins+i;
+ if(!skin){
+  if(state->itemSkinCount==ITEM_SKINS)return NULL;
+  skin=state->itemSkins+state->itemSkinCount++;
+  *skin=(ItemSkin){.graphic=graphic,.corners=corners,
+                   .uv=dm1_modern_item_skin_corners(graphic,corners)};
+ }
+ if(!skin->uv||skin->corners!=corners||!skin_array(state))return NULL;
+ const int id=(int)(skin-state->itemSkins)+1;
+ if(state->skinTypes[skin->slot]==SKIN_ITEMS&&state->slotItems[skin->slot][skin->part]==id){
+  skin->used=state->skinUsed[skin->slot]=state->skinFrame;
+  return skin;
+ }
+ /* A free or old place among the items comes first, then the oldest slot. */
+ for(int i=0;i<SKIN_SLOTS;i++)if(state->skinTypes[i]==SKIN_ITEMS)for(int k=0;k<4;k++){
+  const int other=state->slotItems[i][k];
+  const uint64_t used=other?state->itemSkins[other-1].used:0;
+  if(used<oldest){oldest=used;slot=i;part=k;}
+ }
+ if(slot<0||oldest){
+  int empty=-1;
+  for(int i=0;i<SKIN_SLOTS;i++)
+   if(state->skinTypes[i]==-1||(slot<0&&state->skinUsed[i]<state->skinFrame&&
+      (empty<0||(state->skinTypes[empty]!=-1&&state->skinUsed[i]<state->skinUsed[empty]))))empty=i;
+  if(empty>=0){slot=empty;part=0;fresh=1;}
+ }
+ if(slot<0)return NULL;
+ if(!(loaded=dm1_modern_item_skin_load(graphic))){free(skin->uv);skin->uv=NULL;return NULL;}
+ if(fresh)for(int k=0;k<4;k++)state->slotItems[slot][k]=0;
+ g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,part%2*SIDE,part/2*SIDE,2*slot,SIDE,SIDE,2,
+                  GL_RGBA,GL_UNSIGNED_BYTE,loaded);
+ g->GenerateMipmap(GL_TEXTURE_2D_ARRAY);
+ free(loaded);
+ state->skinTypes[slot]=SKIN_ITEMS;state->slotItems[slot][part]=id;
+ state->skinUsed[slot]=skin->used=state->skinFrame;
+ skin->slot=slot;skin->part=part;
+ return skin;
+}
+
 void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  GlState *state;
  if(!backend||!backend->state)return;
  state=(GlState *)backend->state;
+ for(int i=0;i<state->itemSkinCount;i++)free(state->itemSkins[i].uv);
  for(int i=0;i<DM1_MODERN_PRIMITIVE_CAPACITY;i++){
   free(state->creatureVolumes[i]);
  }
@@ -3060,6 +3142,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   vertices[i]=v;
  }
  if(mesh->indexCount%3u)goto done;
+ const ItemSkin *fine=p->sourceItemMesh&&stone_maps_active(state,scene)&&
+     p->sourceItemType!=THING_TYPE_POTION?
+     item_skin(state,dm1_modern_scan_graphic(asset),mesh->indexCount):NULL;
  for(unsigned i=0;i<mesh->indexCount;i+=3){
   GlVertex triangle[3];float lo=1.0f,hi=0.0f;
   for(unsigned k=0;k<3;k++){
@@ -3083,6 +3168,12 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
     triangle[k].r=color[0];triangle[k].g=color[1];triangle[k].b=color[2];
     triangle[k].u=surface->u;triangle[k].v=surface->v;
     triangle[k].roughness=surface->roughness;triangle[k].metallic=surface->metallic;
+    if(fine&&asset->rest->vertices[index].material==0){
+     const uint16_t *at=fine->uv+2u*(i+k);
+     triangle[k].u=ITEM_SKIN_U+2.0f*fine->slot+0.5f*(fine->part%2)+at[0]/131070.0f;
+     triangle[k].v=0.5f*(fine->part/2)+at[1]/131070.0f;
+     triangle[k].tint=-2.0f;
+    }
    }
    lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
   }

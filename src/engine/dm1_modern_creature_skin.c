@@ -12,7 +12,7 @@
 #include <string.h>
 
 static int skin_file(const char *directory,int type,const char *map,char *path,size_t size){
- int n=snprintf(path,size,"%s/%02d_%s.jpg",directory,type,map);
+ int n=snprintf(path,size,"%s/%02d_%s",directory,type,map);
  FILE *file;
  if(n<0||(size_t)n>=size||!(file=fopen(path,"rb")))return 0;
  fclose(file);
@@ -21,26 +21,32 @@ static int skin_file(const char *directory,int type,const char *map,char *path,s
 
 /* Installed files come first, beside bin/ on Linux and beside the program on
  * Windows and macOS, then the source tree in developer builds.
- * An empty FIRESTAFF_CREATURE_SKINS turns the maps off for diagnostics. */
-int dm1_modern_creature_skin_directory(int type,char *directory,size_t size){
+ * An empty FIRESTAFF_CREATURE_SKINS turns all maps off for diagnostics, and an
+ * empty FIRESTAFF_ITEM_SKINS those of the items. */
+static int skin_directory(const char *kind,const char *map,int type,char *directory,size_t size){
  char path[2048];
  const char *override=getenv("FIRESTAFF_CREATURE_SKINS"),*base;
+ if(kind[0]=='i'&&(!override||override[0]))override=getenv("FIRESTAFF_ITEM_SKINS");
  int n;
  if(override){
   if(!override[0])return 0;
   n=snprintf(directory,size,"%s",override);
-  return n>0&&(size_t)n<size&&skin_file(directory,type,"surface",path,sizeof(path));
+  return n>0&&(size_t)n<size&&skin_file(directory,type,map,path,sizeof(path));
  }
  base=SDL_GetBasePath();
  for(int i=0;base&&i<2;i++){
-  n=snprintf(directory,size,"%s%sshare/firestaff/creatures/skins",base,i?"":"../");
-  if(n>0&&(size_t)n<size&&skin_file(directory,type,"surface",path,sizeof(path)))return 1;
+  n=snprintf(directory,size,"%s%sshare/firestaff/%s/skins",base,i?"":"../",kind);
+  if(n>0&&(size_t)n<size&&skin_file(directory,type,map,path,sizeof(path)))return 1;
  }
 #ifdef FIRESTAFF_SOURCE_DIR
- n=snprintf(directory,size,"%s/assets-v2/creatures/skins",FIRESTAFF_SOURCE_DIR);
- if(n>0&&(size_t)n<size&&skin_file(directory,type,"surface",path,sizeof(path)))return 1;
+ n=snprintf(directory,size,"%s/assets-v2/%s/skins",FIRESTAFF_SOURCE_DIR,kind);
+ if(n>0&&(size_t)n<size&&skin_file(directory,type,map,path,sizeof(path)))return 1;
 #endif
  return 0;
+}
+
+int dm1_modern_creature_skin_directory(int type,char *directory,size_t size){
+ return skin_directory("creatures","surface.jpg",type,directory,size);
 }
 
 /* Bilinear 2x enlargement of one channel with texel centres kept in place. */
@@ -77,9 +83,9 @@ static uint8_t *skin_map(const char *directory,int type,const char *map,int widt
 /* Three JPEG files unpack to the two RGBA pages that the renderer uploads. */
 static int skin_maps(const char *directory,int type,uint8_t *out){
  enum { SIDE=DM1_MODERN_SKIN_SIZE, HALF=SIDE/2 };
- uint8_t *color=skin_map(directory,type,"surface",SIDE,SIDE,3);
- uint8_t *slope=color?skin_map(directory,type,"slope",SIDE,2*SIDE,1):NULL;
- uint8_t *masks=slope?skin_map(directory,type,"masks",HALF,3*HALF,1):NULL;
+ uint8_t *color=skin_map(directory,type,"surface.jpg",SIDE,SIDE,3);
+ uint8_t *slope=color?skin_map(directory,type,"slope.jpg",SIDE,2*SIDE,1):NULL;
+ uint8_t *masks=slope?skin_map(directory,type,"masks.jpg",HALF,3*HALF,1):NULL;
  uint8_t *relief=out+DM1_MODERN_SKIN_BYTES;
  int ok=masks!=NULL;
  if(ok)for(int y=0;y<SIDE;y++)for(int x=0;x<SIDE;x++){
@@ -103,4 +109,43 @@ uint8_t *dm1_modern_creature_skin_load(int type){
  if(maps&&skin_maps(directory,type,maps))return maps;
  free(maps);
  return NULL;
+}
+
+uint16_t *dm1_modern_item_skin_corners(unsigned graphic,unsigned corners){
+ char directory[2048],path[2048];
+ uint8_t head[16],pair[4];
+ uint16_t *uv=NULL;
+ FILE *file;
+ if(graphic>999u||!corners||
+    !skin_directory("items","uv.bin",(int)graphic,directory,sizeof(directory))||
+    !skin_file(directory,(int)graphic,"uv.bin",path,sizeof(path))||
+    !(file=fopen(path,"rb")))return NULL;
+#define WORD(p) ((unsigned)(p)[0]|(unsigned)(p)[1]<<8)
+ if(fread(head,1,16,file)==16&&!memcmp(head,"FSISKIN1",8)&&WORD(head+8)==graphic&&
+    !WORD(head+10)&&(WORD(head+12)|WORD(head+14)<<16)==corners)
+  uv=malloc(2u*(size_t)corners*sizeof(*uv));
+ for(unsigned i=0;uv&&i<corners;i++){
+  if(fread(pair,1,4,file)!=4){free(uv);uv=NULL;break;}
+  uv[2*i]=(uint16_t)WORD(pair);uv[2*i+1]=(uint16_t)WORD(pair+2);
+ }
+#undef WORD
+ fclose(file);
+ return uv;
+}
+
+uint8_t *dm1_modern_item_skin_load(unsigned graphic){
+ enum { SIDE=DM1_MODERN_ITEM_SKIN_SIZE, AREA=SIDE*SIDE };
+ char directory[2048];
+ uint8_t *color,*relief,*out=NULL;
+ if(graphic>999u||!skin_directory("items","color.jpg",(int)graphic,directory,sizeof(directory)))return NULL;
+ color=skin_map(directory,(int)graphic,"color.jpg",SIDE,SIDE,3);
+ relief=color?skin_map(directory,(int)graphic,"relief.jpg",SIDE,3*SIDE,1):NULL;
+ if(relief)out=malloc(2u*(size_t)DM1_MODERN_ITEM_SKIN_BYTES);
+ if(out)for(size_t i=0;i<AREA;i++){
+  uint8_t *a=out+4*i,*b=a+DM1_MODERN_ITEM_SKIN_BYTES;
+  memcpy(a,color+3*i,3);a[3]=relief[2*AREA+i];
+  b[0]=relief[i];b[1]=relief[AREA+i];b[2]=255;b[3]=0;
+ }
+ stbi_image_free(color);stbi_image_free(relief);
+ return out;
 }

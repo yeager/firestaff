@@ -252,13 +252,23 @@ fail:
     return 0;
 }
 
+static WeaponModel weapon_models[WEAPONS],floor_scan_models[FLOOR_SCANS];
+
+unsigned dm1_modern_scan_graphic(const DM1ModernItemImport *asset)
+{
+    for(unsigned i=0;asset&&i<WEAPONS;i++)
+        if(asset==&weapon_models[i].asset)return weapon_scans[i].graphic;
+    for(unsigned i=0;asset&&i<FLOOR_SCANS;i++)
+        if(asset==&floor_scan_models[i].asset)return floor_scans[i].scan.graphic;
+    return 0;
+}
+
 /* The render thread owns the catalog. Each model is built once and kept. */
 static const WeaponModel *weapon_model(unsigned subtype)
 {
-    static WeaponModel models[WEAPONS];
     int i=weapon_index(subtype);
     if(i<0)return NULL;
-    WeaponModel *model=models+i;
+    WeaponModel *model=weapon_models+i;
     if(!model->tried){
         model->tried=1;
         (void)unpack_scan(weapon_scans+i,1.0f,model);
@@ -281,14 +291,13 @@ static int floor_scan_index(unsigned type,unsigned subtype)
 
 static const WeaponModel *floor_scan_model(unsigned type,unsigned subtype)
 {
-    static WeaponModel models[FLOOR_SCANS];
     int i=floor_scan_index(type,subtype);
     if(i<0)return NULL;
     /* Rows with the same graphic and tone share one model. */
     for(int j=0;j<i;j++)
         if(floor_scans[j].scan.graphic==floor_scans[i].scan.graphic&&
            floor_scans[j].gain==floor_scans[i].gain){i=j;break;}
-    WeaponModel *model=models+i;
+    WeaponModel *model=floor_scan_models+i;
     if(!model->tried){
         model->tried=1;
         (void)unpack_scan(&floor_scans[i].scan,floor_scans[i].gain,model);

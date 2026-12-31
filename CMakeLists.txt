@@ -43455,6 +43455,9 @@ if(TARGET firestaff_csb_v22_gpu)
     install(DIRECTORY assets-v2/creatures/skins/
         DESTINATION share/firestaff/creatures/skins
         FILES_MATCHING PATTERN "*.jpg" PATTERN "*.mesh")
+    install(DIRECTORY assets-v2/items/skins/
+        DESTINATION share/firestaff/items/skins
+        FILES_MATCHING PATTERN "*.jpg" PATTERN "*.bin")
     install(FILES docs/MODERN_ASSETS_NOTICE.md DESTINATION share/firestaff/licenses)
     install(FILES LICENSE DESTINATION share/firestaff/licenses RENAME Firestaff-LICENSE.txt)
 endif()
@@ -85341,6 +85344,10 @@ if(BUILD_TESTING)
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
         add_test(NAME dm1_modern_creature_skins COMMAND test_dm1_modern_creature_skins)
         set_tests_properties(dm1_modern_creature_skins PROPERTIES SKIP_RETURN_CODE 77)
+        add_executable(test_dm1_modern_item_skins tests/test_dm1_modern_item_skins.c)
+        target_link_libraries(test_dm1_modern_item_skins PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_item_skins COMMAND test_dm1_modern_item_skins)
         file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/creature-sculpt-test")
         add_executable(test_dm1_modern_creature_sculpt tests/test_dm1_modern_creature_sculpt.c)
         target_link_libraries(test_dm1_modern_creature_sculpt PRIVATE

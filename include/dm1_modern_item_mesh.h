@@ -19,6 +19,8 @@ const DM1ModernItemImport *dm1_modern_gem_icon(unsigned subtype);
 /* Floor weapons keep their inventory and hand icons indexed. */
 unsigned dm1_modern_weapon_graphic(unsigned subtype);
 const DM1ModernItemImport *dm1_modern_floor_weapon_import(unsigned subtype);
+/* The floor graphic of a scanned model that is in use, or 0. */
+unsigned dm1_modern_scan_graphic(const DM1ModernItemImport *asset);
 /* Scanned armour, food and waterskin in the pose of the floor graphic. Displays keep their models. */
 const DM1ModernItemImport *dm1_modern_floor_scan_import(unsigned type,unsigned subtype);
 /* Copy of an authored item with split triangles and baked wear. Returns the

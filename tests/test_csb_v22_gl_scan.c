@@ -63,7 +63,9 @@ int main(void)
         if (!found) continue;
         ++models;
         CHECK(scan.vertex_count >= 3 && scan.vertex_count % 3 == 0 &&
-              scan.vertex_count <= CSB_V22_SCAN_MAX_VERTICES);
+              scan.vertex_count <= CSB_V22_SCAN_MAX_VERTICES &&
+              (scan.width == CSB_V22_SCAN_TEXTURE_SIZE ||
+               scan.width == 2 * CSB_V22_SCAN_TEXTURE_SIZE));
         float low = 9.0f, wide = 0.0f;
         for (int i = 0; i < scan.vertex_count; ++i) {
             const float *v = scan.vertices + i * 8;
@@ -72,7 +74,8 @@ int main(void)
             low = fminf(low, v[1]);
             wide = fmaxf(wide, fabsf(v[0]));
             /* The three corners read three different painted texels. */
-            const size_t at = ((size_t)(v[4] * 512.0f) * 512u + (size_t)(v[3] * 512.0f)) * 4u;
+            const size_t at = ((size_t)(v[4] * 512.0f) * (size_t)scan.width +
+                               (size_t)(v[3] * (float)scan.width)) * 4u;
             CHECK(scan.color[at + 3] >= 128 && scan.detail[at + 2] == 255);
             CHECK(scan.detail[at + 3] > 0);
         }

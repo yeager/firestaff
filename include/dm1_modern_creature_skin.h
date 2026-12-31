@@ -26,4 +26,23 @@ uint8_t *dm1_modern_creature_skin_load(int type);
  * overrides it, and an empty value turns the maps off. */
 int dm1_modern_creature_skin_directory(int type,char *directory,size_t size);
 
+/* The fine surface of a floor item, by the number of its floor graphic.
+ *
+ * NNN_color.jpg holds the square root of a quarter of the ratio between the
+ * linear colour and the colour that the vertices give.
+ * NNN_relief.jpg stacks the tangent slopes along +u and +v and the change
+ * in roughness.
+ * NNN_uv.bin has a place in these maps for every corner of the mesh.
+ *
+ * tools/bake_dm1_item_skin.py makes them. They live in assets-v2/items/skins and are
+ * installed below share/firestaff. */
+#define DM1_MODERN_ITEM_SKIN_SIZE (DM1_MODERN_SKIN_SIZE / 2)
+#define DM1_MODERN_ITEM_SKIN_BYTES (DM1_MODERN_ITEM_SKIN_SIZE * DM1_MODERN_ITEM_SKIN_SIZE * 4)
+
+/* Returns the corners as pairs in steps of 1/65535, which the caller frees, or NULL. */
+uint16_t *dm1_modern_item_skin_corners(unsigned graphic,unsigned corners);
+/* Returns two RGBA pages, which the caller frees, or NULL: the colour ratio and the
+ * roughness, then the slopes. */
+uint8_t *dm1_modern_item_skin_load(unsigned graphic);
+
 #endif

@@ -662,3 +662,38 @@ flask roles in `dm1_modern_weapons.c` keep the necks clear.
 
 The overlap was measured on a 1,500-triangle version during fitting. Claude
 Opus 5.6 fitted and reviewed the models. The GLB files are not in Git.
+
+## Fine surfaces
+
+A mesh of 5,000 triangles has room for about 2,500 colours, which looks soft
+up close. `tools/bake_dm1_item_skin.py` keeps the rest of the source's
+surface in maps for the OpenGL renderers of DM1 and CSB Modern:
+
+```sh
+python3 tools/bake_dm1_item_skin.py axe-plain.glb 512 \
+    src/engine/dm1_modern_weapon_g512.inc assets-v2/items/skins
+```
+
+It also needs xatlas. It repeats the reduction above and stops if the result
+differs from the mesh in `src/engine`, because the maps only fit the mesh they were
+made for. The mesh does not change. xatlas lays its triangles out on a page
+of 1,024 texels, and each texel looks up the nearest source surface that faces
+the same way.
+
+The colour map holds the ratio between that surface and the colour that the
+vertices already give. All dyes, tones and palettes of the game therefore
+still apply. The relief map holds the slopes and the change in roughness.
+`include/dm1_modern_creature_skin.h` describes the files.
+
+- DM1 Modern puts four items in one slot of the creatures' texture array, so
+  it needs no further texture unit. `ITEM_SKIN_U` marks such corners.
+- CSB Modern paints its page of 512 texels from the maps. An item of both
+  metal and other parts gets two pages side by side, since the shader finds metal by
+  the quarter of the page.
+- Flasks keep their vertex colours, because they are drawn as glass. So do the
+  flames of the complete Firestaff, and in CSB all of it.
+- An empty `FIRESTAFF_ITEM_SKINS` turns the maps off, and another value names
+  a directory to try new files.
+
+`dm1_modern_item_skins` checks that every file fits its mesh. The maps were
+baked and reviewed by Claude Opus 5.6.
