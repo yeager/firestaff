@@ -12,6 +12,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_dungeon_world_pc34_compat.h"
+#include "csb_v1_f0385_action_damage.h"
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_f0093_viewport_palette.h"
@@ -10384,6 +10385,8 @@ int main(int argc, char **argv)
             }
         }
         memset(fmtowns_actions, 0xff, sizeof(fmtowns_actions));
+        ((CSB_V1_BootProfile *)view.csbBootProfile)->runtime.action_area =
+            CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
         CHECK(M11_GameView_SetActingChampion(&view, 0),
               "F31 actor opens original action menu");
         {
@@ -10522,6 +10525,8 @@ int main(int argc, char **argv)
             const int leader = view.world.party.activeChampionIndex;
             const int stamina = view.world.party.champions[0].stamina.current;
             for (int corner = 0; corner < 2; ++corner) {
+                ((CSB_V1_BootProfile *)view.csbBootProfile)->runtime.action_area =
+                    CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
                 CHECK(M11_GameView_SetActingChampion(&view, 0),
                       "F31 original actor reopens menu for Pass");
                 (void)M11_GameView_HandlePointerButton(
@@ -10533,6 +10538,8 @@ int main(int argc, char **argv)
                       "F31 C098 inclusive Pass corners close without an action");
             }
         }
+        ((CSB_V1_BootProfile *)view.csbBootProfile)->runtime.action_area =
+            CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
         CHECK(M11_GameView_SetActingChampion(&view, 0) &&
                   M11_GameView_GetActingActionIndices(&view, fmtowns_actions) &&
                   fmtowns_actions[0] != 0xffu &&
@@ -10722,6 +10729,8 @@ int main(int argc, char **argv)
                     if (champ->hp.current && M11_GameView_SetActingChampion(&view, slot)) {
                         int leader = view.world.party.activeChampionIndex;
                         M11_GameView_ClearActingChampion(&view);
+                        ((CSB_V1_BootProfile *)view.csbBootProfile)->runtime.action_area =
+                            CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
                         (void)M11_GameView_HandlePointerButton(&view, 234 + 22 * slot,
                             cellY + cellH - 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
                         CHECK(view.actingChampionOrdinal == (unsigned int)slot + 1 &&
@@ -10731,6 +10740,8 @@ int main(int argc, char **argv)
                             jp ? 85 : 77, DM1_V1_MOUSE_MASK_LEFT_PC34);
                         CHECK(view.actingChampionOrdinal == 0,
                               "F31 Pass closes the mouse-opened original actor menu");
+                        ((CSB_V1_BootProfile *)view.csbBootProfile)->runtime.action_area =
+                            CSB_V1_ACTION_AREA_ICONS; /* F0390 tick */
                         ++clicked;
                     }
                 }

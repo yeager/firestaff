@@ -25563,6 +25563,10 @@ and everything carried after every tick. Found and fixed:
   limit of that wait is a byte the original never sets (BUG0_68). It was 0x1F
   after every blow and 0 after every bump in the runs measured. The other
   editions keep 0, as their programs were not measured.
+- A group that must wait for a taken square gives up its queued events before
+  the waiting event is added (MOVESENS.C F0267, F0181, F0265). Firestaff did it
+  the other way round. The waiting event then took another slot, and slots
+  decide the order of everything that happens in the same tick.
 
 Checks: `csb_v1_keyboard_commands_pc34_compat` and
 `csb_v1_runtime_tick_accumulator`.

@@ -22300,6 +22300,15 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
             1, deferred_profile.game_time);
         deferred_event.b_mapX = 1;
         deferred_event.b_mapY = 1;
+        /* A later reaction of the same group holds the first slot. F0267
+         * calls F0181 before F0265 adds C60, so C60 takes over that slot. */
+        deferred_event.type = DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE;
+        deferred_event.map_time += 5;
+        CHECK(csb_v1_runtime_add_timeline_event(
+                  &deferred_profile, &deferred_event) == 0,
+              "the group's later reaction holds slot 0");
+        deferred_event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        deferred_event.map_time -= 5;
         CHECK(csb_v1_runtime_add_timeline_event(
                   &deferred_profile, &deferred_event) >= 0 &&
                   csb_v1_runtime_tick_v1(&deferred_profile) == 1,
@@ -22307,6 +22316,9 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
         CHECK(count_queued_event_type(
                   &deferred_profile, DM1_EVENT_MOVE_GROUP_SILENT) == 1,
               "deferred destination has one C60 owner");
+        CHECK(find_queued_event_type(
+                  &deferred_profile, DM1_EVENT_MOVE_GROUP_SILENT) == 0,
+              "F0181 frees the reaction's slot before C60 is added");
         CHECK(count_queued_event_type(
                   &deferred_profile,
                   DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,

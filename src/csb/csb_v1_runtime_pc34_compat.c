@@ -8834,6 +8834,28 @@ static void csb_v1_runtime_schedule_move_group_event(
         target_y < 0 || target_y > 255) {
         return;
     }
+    if (profile->timeline_queue.eventCount >=
+        profile->timeline_queue.maxEvents) return;
+    if (retry_receipt.source_map_index >= 0) {
+        /* MOVESENS.C F0267:801-843 takes the C04 off its source square and
+         * runs the floor sensors there, then deletes the group's events
+         * (F0181) and its active slot (F0184), and only then adds C60/C61.
+         * The order decides which event slot each new event gets, and slots
+         * decide the order of simultaneous events. */
+        if (csb_v1_runtime_unlink_thing_from_square(
+                profile->dungeon_handle, group_thing,
+                retry_receipt.source_map_index, retry_receipt.source_map_x,
+                retry_receipt.source_map_y)) {
+            csb_v1_runtime_process_group_creature_floor_sensors_at(
+                profile, profile->dungeon_handle, group_thing,
+                retry_receipt.source_map_index, retry_receipt.source_map_x,
+                retry_receipt.source_map_y, 0);
+        }
+        csb_v1_runtime_delete_group_events_at_square(
+            profile, retry_receipt.source_map_index,
+            retry_receipt.source_map_x, retry_receipt.source_map_y);
+        csb_v1_runtime_f0184_release_active_group(profile, group_thing);
+    }
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(
         target_level,
@@ -8845,28 +8867,7 @@ static void csb_v1_runtime_schedule_move_group_event(
     event.b_mapY = (uint8_t)target_y;
     event.c_cell = (uint8_t)(group_thing & 0xFFu);
     event.c_effect = (uint8_t)((group_thing >> 8) & 0xFFu);
-    if (dm1v1_event_add(&profile->timeline_queue, &event) >= 0 &&
-        retry_receipt.source_map_index >= 0) {
-        /* MOVESENS.C F0267 also calls F0181 for the source square and, on
-         * the party map, F0184 before F0265. An active slot left behind
-         * makes F0194 and F0195 fail at the next party map change. */
-        csb_v1_runtime_delete_group_events_at_square(
-            profile, retry_receipt.source_map_index,
-            retry_receipt.source_map_x, retry_receipt.source_map_y);
-        csb_v1_runtime_f0184_release_active_group(profile, group_thing);
-        /* MOVESENS.C F0267 removes the C04 from its source list before the
-         * C60/C61 event owns the deferred placement.  Leaving it linked
-         * lets gameplay and the retry both own the same creature. */
-        if (csb_v1_runtime_unlink_thing_from_square(
-                profile->dungeon_handle, group_thing,
-                retry_receipt.source_map_index, retry_receipt.source_map_x,
-                retry_receipt.source_map_y)) {
-            csb_v1_runtime_process_group_creature_floor_sensors_at(
-                profile, profile->dungeon_handle, group_thing,
-                retry_receipt.source_map_index, retry_receipt.source_map_x,
-                retry_receipt.source_map_y, 0);
-        }
-    }
+    (void)dm1v1_event_add(&profile->timeline_queue, &event);
 }
 
 /* The second and later moves inside one F0267 call (teleporters, pits). */
@@ -9352,6 +9353,11 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                     target_map_index,
                     target_x,
                     target_y)) {
+                /* MOVESENS.C F0267:831-843 deletes the group's events (F0181)
+                 * before F0265 adds C60, which then takes a freed slot. */
+                if (source_x >= 0)
+                    csb_v1_runtime_delete_group_events_at_square(
+                        profile, source_level, source_x, source_y);
                 csb_v1_runtime_schedule_move_group_event(
                     profile,
                     group_thing,
@@ -9680,6 +9686,9 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
             /* MOVESENS.C F0267:524 rotates through F0262 before :843-858
              * finds the party or another group on the target. The waiting
              * C60/C61 only places the group, so rotate it here, once. */
+            if (source_x >= 0)
+                csb_v1_runtime_delete_group_events_at_square(
+                    profile, source_level, source_x, source_y);
             csb_v1_runtime_schedule_move_group_event(
                 profile,
                 group_thing,
