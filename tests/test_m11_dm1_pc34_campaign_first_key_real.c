@@ -719,6 +719,7 @@ static int dm1probe_group_raw_cells_match(const M11_GameViewState *s, int group,
     return raw[5] == slot;
 }
 
+#include "dm1_pc34_retry_real.h"
 #include "dm1_pc34_healing_route_real.h"
 #include "dm1_pc34_topaz_route_real.h"
 #include "dm1_pc34_gold_emerald_route_real.h"

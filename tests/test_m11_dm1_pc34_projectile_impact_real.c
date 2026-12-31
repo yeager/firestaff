@@ -1343,9 +1343,11 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
         (unsigned)s->world.gameTick,s->world.party.mapIndex,s->world.party.mapX,
         s->world.party.mapY,s->world.party.direction,
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),daggerSlot);
-    if(s->world.gameTick!=10u||s->world.party.mapIndex!=1||
+    /* Time stands still in the inventory (GAMELOOP.C); slot 13 is the first
+     * backpack slot of CHAMPION.C's own order. */
+    if(s->world.gameTick!=7u||s->world.party.mapIndex!=1||
        s->world.party.mapX!=7||s->world.party.mapY!=5||
-       s->world.party.direction!=1||daggerSlot!=14||
+       s->world.party.direction!=1||daggerSlot!=13||
        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x9415u||
        !click(s,80,60))return 0;
     fprintf(stderr,"FLOOR_MULTI_FIRST tick=%u hand=%04x count=%d\n",
@@ -1417,7 +1419,7 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
         lastDrawSequence=r.drawSequence;
     }
     if(count!=2u||M11_GameView_GetDm1ProjectileDrawOverflow()||
-       s->world.gameTick!=13u||s->world.projectiles.count!=2||
+       s->world.gameTick!=10u||s->world.projectiles.count!=2||
        s->world.projectiles.entries[0].reserved1!=0x9415u||
        s->world.projectiles.entries[1].reserved1!=0x9416u)return 0;
     if(!getenv("FIRESTAFF_DM1_MULTIPROJECTILE_HOST_PROBE"))return 1;
@@ -2771,7 +2773,7 @@ far_done:
                     opaque+=creatureRgba[i*4u+3u]!=0;
                 REQUIRE(creature.valid&&creature.groupThing==0x1002u&&
                     creature.graphicsId==603&&creature.destinationX==80&&
-                    creature.destinationY==84&&creature.destinationW==64&&
+                    creature.destinationY==85&&creature.destinationW==64&&
                     creature.destinationH==60&&copiedCreature&&
                     creatureW==64u&&creatureH==60u&&opaque==2014u&&
                     checksum==0xdfcc51e3u,
@@ -3005,7 +3007,7 @@ far_done:
                     M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
                     REQUIRE(creature.valid&&creature.groupThing==0x1002u&&
                         creature.graphicsId==603&&creature.destinationX==80&&
-                        creature.destinationY==84&&creature.destinationW==64&&
+                        creature.destinationY==85&&creature.destinationW==64&&
                         creature.destinationH==60&&
                         M11_GameView_CopyDm1CreatureProjectedRgba(&s,
                             creatureRgba,sizeof(creatureRgba),&cw,&ch)&&

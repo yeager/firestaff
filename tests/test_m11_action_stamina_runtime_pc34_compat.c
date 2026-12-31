@@ -2721,7 +2721,7 @@ static void test_throw_action_removes_action_hand_object(void) {
     ASSERT_EQ(state.actionDisabledIndex[0], 0xFF,
               "THROW has no F0407 disabled-action index when G0491 is zero");
     ASSERT_EQ(state.actionEnableSlotOrdinal[0],
-              CHAMPION_SLOT_ACTION_HAND + 1,
+              2, /* M000_INDEX_TO_ORDINAL(C01_SLOT_ACTION_HAND) */
               "THROW stores C01's source 1-based slot ordinal on the enable-action event");
 }
 
@@ -2800,7 +2800,7 @@ static void test_throw_full_projectile_list_still_accepts_f0328(void) {
     ASSERT_EQ(state.actionDisabledIndex[0], 0xFF,
               "full-list THROW has no F0407 disabled-action overwrite");
     ASSERT_EQ(state.actionEnableSlotOrdinal[0],
-              CHAMPION_SLOT_ACTION_HAND + 1,
+              2, /* M000_INDEX_TO_ORDINAL(C01_SLOT_ACTION_HAND) */
               "full-list THROW keeps C01's source 1-based enable slot");
 }
 
@@ -11205,23 +11205,23 @@ static void test_dm1_d1c_thieves_eye_mask_follows_opening_door_panel(void) {
                   0, 2, 0, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D1C left half resolves");
-    ASSERT_EQ(srcX, 24, "horizontal half-open D1C left source x from G0186");
-    ASSERT_EQ(srcY, 0, "horizontal half-open D1C left source y from G0186");
-    ASSERT_EQ(dstX, 64, "horizontal half-open D1C left dst x from G0186");
-    ASSERT_EQ(dstY, 17, "horizontal half-open D1C left dst y from G0186");
-    ASSERT_EQ(width, 24, "horizontal half-open D1C left width from G0186");
-    ASSERT_EQ(height, 86, "horizontal half-open D1C left height from G0186");
+    ASSERT_EQ(srcX, 23, "horizontal half-open D1C left source x from item 696 (G0186)");
+    ASSERT_EQ(srcY, 0, "horizontal half-open D1C left source y from item 696 (G0186)");
+    ASSERT_EQ(dstX, 64, "horizontal half-open D1C left dst x from item 696 (G0186)");
+    ASSERT_EQ(dstY, 15, "horizontal half-open D1C left dst y from item 696 (G0186)");
+    ASSERT_EQ(width, 25, "horizontal half-open D1C left width from item 696 (G0186)");
+    ASSERT_EQ(height, 87, "horizontal half-open D1C left height from item 696 (G0186)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1CenterDoorPanelBlit(
                   0, 2, 0, 1, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D1C right half resolves");
-    ASSERT_EQ(srcX, 48, "horizontal half-open D1C right source x from G0186");
-    ASSERT_EQ(srcY, 0, "horizontal half-open D1C right source y from G0186");
-    ASSERT_EQ(dstX, 136, "horizontal half-open D1C right dst x from G0186");
-    ASSERT_EQ(dstY, 17, "horizontal half-open D1C right dst y from G0186");
-    ASSERT_EQ(width, 24, "horizontal half-open D1C right width from G0186");
-    ASSERT_EQ(height, 86, "horizontal half-open D1C right height from G0186");
+    ASSERT_EQ(srcX, 48, "horizontal half-open D1C right source x from item 696 (G0186)");
+    ASSERT_EQ(srcY, 0, "horizontal half-open D1C right source y from item 696 (G0186)");
+    ASSERT_EQ(dstX, 136, "horizontal half-open D1C right dst x from item 696 (G0186)");
+    ASSERT_EQ(dstY, 15, "horizontal half-open D1C right dst y from item 696 (G0186)");
+    ASSERT_EQ(width, 24, "horizontal half-open D1C right width from item 696 (G0186)");
+    ASSERT_EQ(height, 87, "horizontal half-open D1C right height from item 696 (G0186)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1CenterDoorPanelBlit(
                   1, 2, 0, -1, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -11245,12 +11245,12 @@ static void test_dm1_side_doors_use_source_frame_halves(void) {
                   3, -1, 4, 1, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "closed D3L side door resolves through G0179");
-    ASSERT_EQ(srcX, 0, "closed D3L side door source x from G0179");
-    ASSERT_EQ(srcY, 0, "closed D3L side door source y from G0179");
-    ASSERT_EQ(dstX, 24, "closed D3L side door dst x from G0179");
-    ASSERT_EQ(dstY, 28, "closed D3L side door dst y from G0179");
-    ASSERT_EQ(width, 48, "closed D3L side door width from G0179");
-    ASSERT_EQ(height, 40, "closed D3L side door height from G0179");
+    ASSERT_EQ(srcX, 1, "closed D3L side door source x from item 696 (G0179)");
+    ASSERT_EQ(srcY, 0, "closed D3L side door source y from item 696 (G0179)");
+    ASSERT_EQ(dstX, 30, "closed D3L side door dst x from item 696 (G0179)");
+    ASSERT_EQ(dstY, 29, "closed D3L side door dst y from item 696 (G0179)");
+    ASSERT_EQ(width, 43, "closed D3L side door width from item 696 (G0179)");
+    ASSERT_EQ(height, 38, "closed D3L side door height from item 696 (G0179)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   3, -1, 2, 0, -1, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -11260,17 +11260,17 @@ static void test_dm1_side_doors_use_source_frame_halves(void) {
                   3, -1, 2, 0, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D3L left half resolves");
-    ASSERT_EQ(srcX, 12, "D3L horizontal left source x from G0179");
-    ASSERT_EQ(dstX, 24, "D3L horizontal left dst x from G0179");
-    ASSERT_EQ(width, 12, "D3L horizontal left width from G0179");
-    ASSERT_EQ(height, 40, "D3L horizontal left height from G0179");
+    ASSERT_EQ(srcX, 9, "D3L horizontal left source x from item 696 (G0179)");
+    ASSERT_EQ(dstX, 30, "D3L horizontal left dst x from item 696 (G0179)");
+    ASSERT_EQ(width, 13, "D3L horizontal left width from item 696 (G0179)");
+    ASSERT_EQ(height, 38, "D3L horizontal left height from item 696 (G0179)");
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   3, -1, 2, 0, 1, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D3L right half resolves");
-    ASSERT_EQ(srcX, 24, "D3L horizontal right source x from G0179");
-    ASSERT_EQ(dstX, 60, "D3L horizontal right dst x from G0179");
-    ASSERT_EQ(width, 12, "D3L horizontal right width from G0179");
+    ASSERT_EQ(srcX, 22, "D3L horizontal right source x from item 696 (G0179)");
+    ASSERT_EQ(dstX, 66, "D3L horizontal right dst x from item 696 (G0179)");
+    ASSERT_EQ(width, 8, "D3L horizontal right width from item 696 (G0179)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   3, 1, 2, 0, -1, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -11280,27 +11280,27 @@ static void test_dm1_side_doors_use_source_frame_halves(void) {
                   3, 1, 2, 0, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D3R left half resolves");
-    ASSERT_EQ(srcX, 12, "D3R horizontal left source x from G0181");
-    ASSERT_EQ(dstX, 150, "D3R horizontal left dst x from G0181");
-    ASSERT_EQ(width, 12, "D3R horizontal left width from G0181");
+    ASSERT_EQ(srcX, 9, "D3R horizontal left source x from item 696 (G0181)");
+    ASSERT_EQ(dstX, 150, "D3R horizontal left dst x from item 696 (G0181)");
+    ASSERT_EQ(width, 13, "D3R horizontal left width from item 696 (G0181)");
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   3, 1, 2, 0, 1, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D3R right half resolves");
-    ASSERT_EQ(srcX, 24, "D3R horizontal right source x from G0181");
-    ASSERT_EQ(dstX, 186, "D3R horizontal right dst x from G0181");
-    ASSERT_EQ(width, 12, "D3R horizontal right width from G0181");
+    ASSERT_EQ(srcX, 22, "D3R horizontal right source x from item 696 (G0181)");
+    ASSERT_EQ(dstX, 186, "D3R horizontal right dst x from item 696 (G0181)");
+    ASSERT_EQ(width, 8, "D3R horizontal right width from item 696 (G0181)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   2, -1, 4, 1, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "closed D2L side door resolves through G0182");
-    ASSERT_EQ(srcX, 0, "closed D2L side door source x from G0182");
-    ASSERT_EQ(srcY, 0, "closed D2L side door source y from G0182");
-    ASSERT_EQ(dstX, 0, "closed D2L side door dst x from G0182");
-    ASSERT_EQ(dstY, 24, "closed D2L side door dst y from G0182");
-    ASSERT_EQ(width, 64, "closed D2L side door width from G0182");
-    ASSERT_EQ(height, 59, "closed D2L side door height from G0182");
+    ASSERT_EQ(srcX, 4, "closed D2L side door source x from item 696 (G0182)");
+    ASSERT_EQ(srcY, 0, "closed D2L side door source y from item 696 (G0182)");
+    ASSERT_EQ(dstX, 0, "closed D2L side door dst x from item 696 (G0182)");
+    ASSERT_EQ(dstY, 24, "closed D2L side door dst y from item 696 (G0182)");
+    ASSERT_EQ(width, 60, "closed D2L side door width from item 696 (G0182)");
+    ASSERT_EQ(height, 59, "closed D2L side door height from item 696 (G0182)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   2, -1, 2, 0, -1, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -11310,17 +11310,17 @@ static void test_dm1_side_doors_use_source_frame_halves(void) {
                   2, -1, 2, 0, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D2L left half resolves");
-    ASSERT_EQ(srcX, 16, "D2L horizontal left source x from G0182");
-    ASSERT_EQ(dstX, 0, "D2L horizontal left dst x from G0182");
-    ASSERT_EQ(width, 16, "D2L horizontal left width from G0182");
-    ASSERT_EQ(height, 59, "D2L horizontal left height from G0182");
+    ASSERT_EQ(srcX, 19, "D2L horizontal left source x from item 696 (G0182)");
+    ASSERT_EQ(dstX, 0, "D2L horizontal left dst x from item 696 (G0182)");
+    ASSERT_EQ(width, 13, "D2L horizontal left width from item 696 (G0182)");
+    ASSERT_EQ(height, 59, "D2L horizontal left height from item 696 (G0182)");
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   2, -1, 2, 0, 1, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D2L right half resolves");
-    ASSERT_EQ(srcX, 32, "D2L horizontal right source x from G0182");
-    ASSERT_EQ(dstX, 48, "D2L horizontal right dst x from G0182");
-    ASSERT_EQ(width, 16, "D2L horizontal right width from G0182");
+    ASSERT_EQ(srcX, 32, "D2L horizontal right source x from item 696 (G0182)");
+    ASSERT_EQ(dstX, 44, "D2L horizontal right dst x from item 696 (G0182)");
+    ASSERT_EQ(width, 16, "D2L horizontal right width from item 696 (G0182)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   2, 1, 2, 0, -1, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -11330,16 +11330,16 @@ static void test_dm1_side_doors_use_source_frame_halves(void) {
                   2, 1, 2, 0, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D2R left half resolves");
-    ASSERT_EQ(srcX, 16, "D2R horizontal left source x from G0184");
-    ASSERT_EQ(dstX, 160, "D2R horizontal left dst x from G0184");
-    ASSERT_EQ(width, 16, "D2R horizontal left width from G0184");
+    ASSERT_EQ(srcX, 15, "D2R horizontal left source x from item 696 (G0184)");
+    ASSERT_EQ(dstX, 164, "D2R horizontal left dst x from item 696 (G0184)");
+    ASSERT_EQ(width, 17, "D2R horizontal left width from item 696 (G0184)");
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   2, 1, 2, 0, 1, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D2R right half resolves");
-    ASSERT_EQ(srcX, 32, "D2R horizontal right source x from G0184");
-    ASSERT_EQ(dstX, 208, "D2R horizontal right dst x from G0184");
-    ASSERT_EQ(width, 16, "D2R horizontal right width from G0184");
+    ASSERT_EQ(srcX, 32, "D2R horizontal right source x from item 696 (G0184)");
+    ASSERT_EQ(dstX, 212, "D2R horizontal right dst x from item 696 (G0184)");
+    ASSERT_EQ(width, 12, "D2R horizontal right width from item 696 (G0184)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   1, -1, 2, 0, -1, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -11349,10 +11349,10 @@ static void test_dm1_side_doors_use_source_frame_halves(void) {
                   1, -1, 2, 0, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D1L visible half resolves");
-    ASSERT_EQ(srcX, 48, "D1L horizontal visible source x from G0185");
-    ASSERT_EQ(dstX, 8, "D1L horizontal visible dst x from G0185");
-    ASSERT_EQ(width, 24, "D1L horizontal visible width from G0185");
-    ASSERT_EQ(height, 86, "D1L horizontal visible height from G0185");
+    ASSERT_EQ(srcX, 48, "D1L horizontal visible source x from item 696 (G0185)");
+    ASSERT_EQ(dstX, 8, "D1L horizontal visible dst x from item 696 (G0185)");
+    ASSERT_EQ(width, 24, "D1L horizontal visible width from item 696 (G0185)");
+    ASSERT_EQ(height, 87, "D1L horizontal visible height from item 696 (G0185)");
 
     ASSERT_EQ(M11_GameView_ProbeDm1SideDoorPanelBlit(
                   1, 1, 2, 0, -1, NULL, NULL, NULL, NULL, NULL, NULL),
@@ -11362,10 +11362,10 @@ static void test_dm1_side_doors_use_source_frame_halves(void) {
                   1, 1, 2, 0, 0, &srcX, &srcY, &dstX, &dstY, &width, &height),
               1,
               "horizontal half-open D1R visible half resolves");
-    ASSERT_EQ(srcX, 24, "D1R horizontal visible source x from G0187");
-    ASSERT_EQ(dstX, 192, "D1R horizontal visible dst x from G0187");
-    ASSERT_EQ(width, 24, "D1R horizontal visible width from G0187");
-    ASSERT_EQ(height, 86, "D1R horizontal visible height from G0187");
+    ASSERT_EQ(srcX, 23, "D1R horizontal visible source x from item 696 (G0187)");
+    ASSERT_EQ(dstX, 192, "D1R horizontal visible dst x from item 696 (G0187)");
+    ASSERT_EQ(width, 25, "D1R horizontal visible width from item 696 (G0187)");
+    ASSERT_EQ(height, 87, "D1R horizontal visible height from item 696 (G0187)");
 }
 
 static void test_dm1_wall_ornament_flip_matches_f0107_pc34(void) {

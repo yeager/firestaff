@@ -390,10 +390,9 @@ static int dm1copper_mummies(M11_GameViewState *s,unsigned char *fb)
     COP_REQUIRE(g->creatureType==10&&g->count==2&&g->health[0]>0&&key_owner_count(s,0x1006)==1,
         "the authentic three-creature Mummy6 remains alive and physically owned");
     int deaths=0;
-    /* Without help the party saves its mana, strikes and steps away. The 83
-     * ticks were found by trying several waits: the fight has to go well. */
+    /* Without help the party saves its mana, strikes and steps away. */
     int normal=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL;
-    for(int i=0;normal&&i<83;i++)(void)M11_GameView_AdvanceIdleTick(s);
+    (void)dm1retry_checkpoint(s,"before the Copper Mummies",16);
     for(int turn=0;turn<256&&g->health[0];turn++) {
         COP_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
         int threatened=-1;

@@ -266,9 +266,10 @@ int main(int argc, char** argv)
              * the dropped weapon enters an empty square and matches this
              * object-type plate before F0267 links it. */
             squares[6] = DUNGEON_ELEMENT_PIT << 5;
-            group.next = THING_TYPE_SENSOR << 10;
-            word(rawGroup, group.next);
-            dropSensor.next = THING_ENDOFLIST;
+            /* As in the original dungeon the plate precedes the group: F0276
+             * ends its sensor loop at the first group or object (:1788-1789). */
+            sft[0] = THING_TYPE_SENSOR << 10;
+            dropSensor.next = THING_TYPE_GROUP << 10;
             dropSensor.sensorType = DM1_SENSOR_FLOOR_OBJECT;
             dropSensor.sensorData = (unsigned short)dm1_v1_dungeon_get_object_type_pc34(
                 &things, weaponThing);
@@ -276,7 +277,7 @@ int main(int argc, char** argv)
             dropSensor.effect = DM1_EFFECT_SET;
             dropSensor.value = 3;
             dropSensor.targetMapX = 2;
-            word(rawDropSensor, THING_ENDOFLIST);
+            word(rawDropSensor, dropSensor.next);
             word(rawDropSensor + 2,
                  (unsigned short)(dropSensor.sensorType | (dropSensor.sensorData << 7)));
             word(rawDropSensor + 4, (unsigned short)((dropSensor.effect << 3) | (3u << 7)));

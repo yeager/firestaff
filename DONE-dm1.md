@@ -125,6 +125,9 @@ wounds and every creature on the level.
 - The scent trail comes back. The export writes its two indexes where the
   original keeps them.
 - A dead champion keeps the wounds (CHAMPION.C F0319 leaves them).
+- 2026-12-31: saves made while a door opens, a poison cloud burns, a potion
+  shield is on one champion or a party shield runs also go on like the
+  original for 60 to 200 ticks, with doors, clouds and shields compared too.
 
 ## DM1 actions, blows and doors follow the original
 

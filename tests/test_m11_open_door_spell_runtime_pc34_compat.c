@@ -179,6 +179,7 @@ static void test_open_door_ui_cast_launches_source_projectile(void) {
     const unsigned short quiverWeapon =
         (unsigned short)((THING_TYPE_WEAPON << 10) | 3);
     uint32_t c11Tick = 0;
+    uint32_t castTick;
     int defenseBefore;
 
     memset(&state, 0, sizeof(state));
@@ -212,6 +213,7 @@ static void test_open_door_ui_cast_launches_source_projectile(void) {
     ASSERT_EQ(M11_GameView_EnterRune(&state, 0), 1, "LO power rune entered");
     ASSERT_EQ(M11_GameView_EnterRune(&state, 5), 1, "ZO element rune entered");
 
+    castTick = state.world.gameTick;
     ASSERT_EQ(M11_GameView_CastSpell(&state), 1, "ZO/Open Door cast consumed");
     ASSERT_EQ(state.spellPanelOpen, 1, "F0408 retains source spell panel");
     ASSERT_EQ(state.spellBuffer.runeCount, 0, "cast clears source rune buffer");
@@ -262,8 +264,12 @@ static void test_open_door_ui_cast_launches_source_projectile(void) {
         ASSERT_EQ(projectileMove->fireAtTick < c11Tick, 1,
                   "F0327 move precedes the later F0330 C11 by source time");
     }
-    ASSERT_EQ(state.actionDisabledTicks[0], 15,
+    /* The cast ends its own tick: C11 fires 15 ticks after the cast. */
+    ASSERT_EQ(c11Tick, castTick + 15u,
               "F0412 materializes the source spell-disable duration");
+    ASSERT_EQ(state.world.gameTick, castTick + 1u, "the cast ends its tick");
+    ASSERT_EQ(state.actionDisabledTicks[0], 14,
+              "the cast's own tick has passed on the action disable");
     ASSERT_EQ(state.actionEnableSlotOrdinal[0], 0,
               "Open Door C11 remains F0330 ordinal zero before expiry");
 
@@ -352,8 +358,8 @@ static void test_open_door_cast_ages_existing_action_disable_before_f0412_disabl
               "F0412 still materializes the live Open Door projectile");
     ASSERT_EQ(state.world.projectiles.entries[0].direction, 1,
               "materialized projectile keeps the party-facing direction");
-    ASSERT_EQ(state.actionDisabledTicks[0], 15,
-              "new F0412 action disable does not lose its creation tick");
+    ASSERT_EQ(state.actionDisabledTicks[0], 14,
+              "new F0412 action disable counts from the cast's own tick");
     ASSERT_EQ(state.actionDisabledIndex[0], 0xFF,
               "expired action row does not leak into spell disable state");
     ASSERT_EQ(state.actionEnableSlotOrdinal[0], 0,

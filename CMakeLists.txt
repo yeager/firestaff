@@ -44233,6 +44233,9 @@ if(NOT TARGET test_m11_action_stamina_runtime_pc34_compat)
         NAME m11_action_stamina_runtime_source_lock
         COMMAND test_m11_action_stamina_runtime_pc34_compat
     )
+    # Its worlds have no game data: do not let it find any in the user's HOME.
+    set_tests_properties(m11_action_stamina_runtime_source_lock PROPERTIES
+        ENVIRONMENT "HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/no-data;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/no-data;APPDATA=${CMAKE_CURRENT_BINARY_DIR}/test-home/no-data")
 endif()
 
 if(NOT TARGET test_m11_starvation_runtime_pc34_compat)

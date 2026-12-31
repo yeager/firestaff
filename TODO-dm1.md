@@ -62,18 +62,14 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    (`test_dm1_v1_amiga_graphics_dat`, `real_save_primary_amiga_m11_*`).
    `dm1_v1_f0206_packed_directions_runtime` stops at an F0219 check on the
    older event list.
-5. Check resumed original PC 3.4 saves that were made while a door moves or
-   an explosion burns, and with a shield on one champion. Saves made in
-   fights and with spells under way already follow the original tick by tick
-   (see DONE-dm1.md).
-6. Give the Amiga, Atari ST and FM Towns editions the PC 3.4 cell order for
+5. Give the Amiga, Atari ST and FM Towns editions the PC 3.4 cell order for
    creature groups, and Modern mode flight models in the left squares.
-7. Give the other DM1 editions what still works only in PC 3.4 English: the
+6. Give the other DM1 editions what still works only in PC 3.4 English: the
    delayed bars and damage pictures at the top, and the command queue. The
    original's screens when the party dies are also missing in PC 3.4 French
    and German, FM Towns and Apple IIgs. "CAN'T REACH" and "NEED AMMO"
    are English in the German and French editions too.
-8. Show the Thieves Eye's hole through walls in Modern mode, and compare the
+7. Show the Thieves Eye's hole through walls in Modern mode, and compare the
    darker light levels with the original.
 
 ## Source audit follow-up (2026-12-30)

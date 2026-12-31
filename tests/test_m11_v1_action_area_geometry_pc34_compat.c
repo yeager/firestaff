@@ -317,10 +317,12 @@ static void test_action_icon_switches_acting_champion(void)
               M11_GameView_HandlePointer(&state, 233, 86, 1),
               M11_GAME_INPUT_REDRAW);
     check_int("champion A is acting", (int)state.actingChampionOrdinal, 1);
-    check_int("second action icon switches to champion B",
+    /* MENU.C F0391: the open action menu covers the icons. y 97 is the gap
+     * between its first two rows, so nothing happens until PASS. */
+    check_int("no icon answers under the open action menu",
               M11_GameView_HandlePointer(&state, 255, 97, 1),
-              M11_GAME_INPUT_REDRAW);
-    check_int("champion B is acting", (int)state.actingChampionOrdinal, 2);
+              M11_GAME_INPUT_IGNORED);
+    check_int("champion A is still acting", (int)state.actingChampionOrdinal, 1);
     M11_GameView_Shutdown(&state);
 }
 
