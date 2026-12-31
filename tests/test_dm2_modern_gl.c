@@ -34,6 +34,62 @@ static void open_square(DM2_ModernScene *scene, int ahead, int side)
     scene->cells[ahead + DM2_SCENE_BEHIND][side + DM2_SCENE_ASIDE] = DM2_SCENE_OPEN;
 }
 
+/* A room with a pillar and two ways out, seen from one of its squares. */
+static void look_at_room(DM2_ModernScene *scene, int x, int y, int direction)
+{
+    static const int dx[4] = { 0, 1, 0, -1 }, dy[4] = { -1, 0, 1, 0 };
+    static const char *const room[8] = {
+        "########", "#......#", "#.#..#.#", "#......#", "#...##.#", "#.#....#", "###.####", "########" };
+    scene->party_x = x;
+    scene->party_y = y;
+    scene->direction = direction;
+    for (int row = 0; row < DM2_SCENE_ROWS; ++row)
+        for (int column = 0; column < DM2_SCENE_COLUMNS; ++column) {
+            const int ahead = row - DM2_SCENE_BEHIND, side = column - DM2_SCENE_ASIDE;
+            const int right = (direction + 1) & 3;
+            const int mx = x + dx[direction] * ahead + dx[right] * side;
+            const int my = y + dy[direction] * ahead + dy[right] * side;
+            scene->cells[row][column] = mx >= 0 && mx < 8 && my >= 0 && my < 8 &&
+                room[my][mx] == '.' ? DM2_SCENE_OPEN : DM2_SCENE_SOLID;
+        }
+    for (int row = 0; row <= DM2_SCENE_BEHIND; ++row)
+        scene->cells[row][DM2_SCENE_ASIDE] = DM2_SCENE_OPEN;
+}
+
+/* How far apart two pictures are, on average. */
+static double apart(const uint8_t *a, const uint8_t *b)
+{
+    double sum = 0;
+    for (int i = 0; i < W * H * 4; ++i) sum += abs(a[i] - b[i]);
+    return sum / (W * H * 3);
+}
+
+/* Halfway through a step or a turn the old view gives way to the new one. */
+static void check_glide(DM2_ModernScene *scene, int side, int ahead, int turn, const char *what)
+{
+    static DM2_ModernScene from;
+    const int x = 3, y = 3, direction = 1;
+    double still;
+    look_at_room(scene, x, y, direction);
+    from = *scene;
+    check(dm2_modern_gl_render(&from, other, W * 4), what);
+    /* Direction 1 is east: ahead is +x and right is +y. */
+    look_at_room(scene, x + ahead, y + side, (direction + turn) & 3);
+    check(dm2_modern_gl_render(scene, image, W * 4), what);
+    still = apart(image, other);
+    dm2_modern_glide_pose(side, ahead, turn, 0.5f, &from, scene);
+    check(dm2_modern_gl_render(&from, other, W * 4), what);
+    check(dm2_modern_gl_render(scene, image, W * 4), what);
+    if (still < 4 || apart(image, other) > 0.2 * still) {
+        fprintf(stderr, "%s: %.2f apart, still %.2f\n", what, apart(image, other), still);
+        check(0, what);
+    }
+    dm2_modern_glide_pose(side, ahead, turn, 1.0f, &from, scene);
+    check(!scene->camera[0] && !scene->camera[1] && !scene->camera[2], "the party arrives");
+    memset(scene->camera, 0, sizeof(scene->camera));
+    memset(scene->start, 0, sizeof(scene->start));
+}
+
 int main(int argc, char **argv)
 {
     static DM2_ModernScene scene;
@@ -278,6 +334,19 @@ int main(int argc, char **argv)
             check(dm2_modern_gl_render(&scene, other, W * 4) &&
                   !memcmp(image, other, sizeof(image)), "and are gone again");
         }
+    }
+    {
+        static DM2_ModernScene room;
+        for (int i = 0; i < 3; ++i) room.wall[i] = room.floor[i] = room.ceiling[i] = 1.0f;
+        room.width = W;
+        room.height = H;
+        room.light = 1.0f;
+        room.top = DM2_SCENE_ROOF;
+        check_glide(&room, 0, 1, 0, "a step ahead");
+        check_glide(&room, 1, 0, 0, "a step to the right");
+        check_glide(&room, 0, 0, 1, "a turn to the right");
+        check_glide(&room, 0, 0, -1, "a turn to the left");
+        check_glide(&room, 0, -1, 0, "a step back");
     }
     /* Rain, and the parapet of the battlements. */
     {

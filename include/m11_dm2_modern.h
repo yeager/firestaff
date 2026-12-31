@@ -31,6 +31,9 @@ int M11_Dm2Modern_DrawSides(int scale, uint8_t *rgba, uint64_t *revision);
 void M11_Dm2Modern_SetClock(uint64_t milliseconds);
 /* The last page showed something that moves between game ticks. */
 int M11_Dm2Modern_Moving(void);
+/* Whether the camera is on its way after a step or a turn. Off with
+ * FIRESTAFF_DM2_MODERN_GLIDE=0. */
+int M11_Dm2Modern_Gliding(void);
 
 /* The scene of the last recorded view, for tests. */
 int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,

@@ -115,6 +115,26 @@ its square is, and depth only decides what hides what.
 - Messages and the pointer are the pixels that differ between the finished
   frame and the recorded view.
 
+## Steps and turns
+
+A step or a quarter turn glides for 180 ms. The game has moved at once, so the
+rules, sounds and click areas are not late. `glide` in `m11_dm2_modern.c`
+compares the party's place with the frame before. A turn or a step to the side
+shows the old scene for the first half and the new one for the second, because
+each recorded view only knows the pictures in its own direction. A step ahead
+or back shows the new scene from the old place. The camera is in `camera` of
+the scene, and the shaders move the finished geometry, so nothing is built
+again for each frame.
+
+The eye is 1.3 squares behind the party and swings through rock in a turn.
+The shader therefore leaves out walls and objects that are nearer than the
+party's own square. The sky only turns, with reflections beside its picture.
+
+Stairs, teleporters to other maps and half turns do not glide. When a frame
+takes more than 70 ms, the next 20 steps show still pictures. Replay and
+capture runs without a clock never glide. `FIRESTAFF_DM2_MODERN_GLIDE=0` turns
+it off. Original has no such movement.
+
 ## Side views at 21:9 and 32:9
 
 With the display aspect 21:9 or 32:9 the dungeon goes on beside the 320x200
@@ -138,7 +158,8 @@ picture outside the 224 columns, so the sides cannot be compared with Original.
 ## Tests and captures
 
 `dm2_modern_gl` draws a small made-up corridor with a table, flames, an item
-and a creature.
+and a creature. It also checks that both scenes agree halfway through a step
+and a turn.
 `dm2_modern_original_unchanged_real_media` compares Original frames with the
 recorder and its side views off and on, and needs the DOS English archive.
 A display of 1920x540 or 2520x1080 shows the side views.
@@ -147,11 +168,16 @@ A display of 1920x540 or 2520x1080 shows the side views.
     SDL_VIDEODRIVER=offscreen dm2_modern_dungeon_capture ARCHIVE OUT 1280 800 \
         orig_a:7:21:8:3 a:7:21:8:3
 
+`glide=MS` shows a step or a turn on its way. Amiga, FM Towns and French DOS
+archives work too. The tool places the party after a new game has started.
+
 Its output holds original graphics. Keep it out of Git.
 
 ## Limits
 
-- Only the DOS English edition has been compared with Original.
+- Amiga and FM Towns have been looked at beside Original in 18 places, and
+  Original frames are unchanged on maps 0 to 15 there and in French DOS. The 16-color editions get the same stone; their pictures keep their
+  own colors. The Macintosh edition has not been tried in 3D.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
 - The swirling gates 60 and 65, whirlwinds, fire elementals and falling rocks

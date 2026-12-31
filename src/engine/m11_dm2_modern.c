@@ -33,7 +33,19 @@ static uint64_t s_milliseconds;
 static int s_moving;
 static int s_sides; /* squares beside the view that are shown */
 static int8_t s_nicheOwner[DM2_SCENE_NICHE_MAX];
-static DM2_ModernScene s_scene;
+static DM2_ModernScene s_now;   /* where the party is */
+static DM2_ModernScene s_last;  /* the same, from the frame before */
+
+/* A step or a turn of the party shows as a short glide. The game itself has
+ * moved at once: only the camera is late. */
+enum { GLIDE_MS = 180, GLIDE_SLOW_MS = 70, GLIDE_PAUSE = 20 };
+static DM2_ModernScene s_from;  /* the last view from the square it left */
+static int s_pose[4];           /* map, x, y and direction of s_last */
+static int s_posed;
+static const DM2_ModernScene *s_shown; /* what the view shows now */
+static uint64_t s_glideStart, s_glideDrawn; /* 0 is no glide */
+static int s_glideFrames, s_glidePause;
+static int s_glideSide, s_glideAhead, s_glideTurn;
 
 void M11_Dm2Modern_SetRenderer(DM2_ModernRender render)
 {
@@ -67,7 +79,12 @@ void M11_Dm2Modern_SetClock(uint64_t milliseconds)
 
 int M11_Dm2Modern_Moving(void)
 {
-    return s_moving;
+    return s_moving || s_glideStart;
+}
+
+int M11_Dm2Modern_Gliding(void)
+{
+    return s_glideStart != 0;
 }
 
 static float linear6(uint8_t v)
@@ -300,6 +317,9 @@ static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int asi
         shape = NULL;
         for (size_t i = 0; p->category == 9 && i < sizeof(holes) / sizeof(holes[0]); ++i)
             if (holes[i].type == p->type) shape = &holes[i].niche;
+        /* An alcove beside the party comes as an ornament. */
+        if (p->category == 9 && (p->type == 1 || p->type == 38))
+            shape = &shapes[p->type == 38];
     }
     if (!shape) return 0;
     niche = *shape;
@@ -1091,6 +1111,7 @@ static void spread_out(DM2_ModernScene *scene, const DM2_ModernQuad *quad)
             if (up == 1) { copy->h *= 1.5f; copy->y -= copy->h; }
             if (up == 2) copy->y += quad->h;
             copy->flip ^= (over & 1) | (up ? 2 : 0);
+            if (over) copy->sky = 2;
         }
 }
 
@@ -1166,7 +1187,8 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (!p->pixels) continue;
         if (p->kind == DM2_MODERN_CREATURE &&
             (add_creature(scene, p) || add_fixture(scene, p))) continue;
-        if (p->kind == DM2_MODERN_ORNAMENT) add_niche(scene, p, aside);
+        if (p->kind == DM2_MODERN_ORNAMENT && add_niche(scene, p, aside) &&
+            p->category == 9 && (p->type == 1 || p->type == 38)) continue;
         if (p->kind == DM2_MODERN_ORNAMENT &&
             add_wall_fixture(scene, p, beside, scene->style ? out : 0.0f)) continue;
         if (!place_picture(scene, p, i, &quad) ||
@@ -1185,6 +1207,7 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             quad.h *= 1.03f;
         }
         quad.flip = p->flip;
+        quad.sky = distant;
         quad.key = image->key;
         quad.rgba = image->rgba;
         quad.texture_w = image->w;
@@ -1367,6 +1390,66 @@ static int draw_overlay(const DM2_ModernPictures *list, const uint8_t *indexed,
     return 1;
 }
 
+/* The view to draw now: `now` itself, or one on the way to it. */
+static const DM2_ModernScene *glide(const DM2_ModernScene *now)
+{
+    static const int dx[4] = { 0, 1, 0, -1 }, dy[4] = { -1, 0, 1, 0 };
+    static DM2_ModernScene way;
+    const char *setting = getenv("FIRESTAFF_DM2_MODERN_GLIDE");
+    const int map = dm2_modern_tap_pictures()->map, d = now->direction;
+    float part, done;
+    if (!s_posed || map != s_pose[0] || now->party_x != s_pose[1] ||
+        now->party_y != s_pose[2] || d != s_pose[3]) {
+        const int mx = now->party_x - s_pose[1], my = now->party_y - s_pose[2];
+        const int turn = (d - s_pose[3]) & 3;
+        const int step = abs(mx) + abs(my);
+        s_glideStart = 0;
+        if (s_posed && s_milliseconds && map == s_pose[0] &&
+            (!setting || strcmp(setting, "0") != 0) &&
+            ((step == 1 && !turn) || (!step && (turn & 1)))) {
+            if (s_glidePause > 0) --s_glidePause;
+            else {
+                s_from = s_last;
+                /* The enlarged pictures may go. The renderer has them. */
+                for (int i = 0; i < s_from.quad_count; ++i) s_from.quads[i].rgba = NULL;
+                s_glideSide = mx * dx[(d + 1) & 3] + my * dy[(d + 1) & 3];
+                s_glideAhead = mx * dx[d] + my * dy[d];
+                s_glideTurn = turn == 3 ? -1 : turn;
+                s_glideStart = s_milliseconds > 16 ? s_milliseconds - 16 : 1;
+                s_glideDrawn = s_milliseconds;
+                s_glideFrames = 0;
+            }
+        }
+        s_pose[0] = map;
+        s_pose[1] = now->party_x;
+        s_pose[2] = now->party_y;
+        s_pose[3] = d;
+        s_posed = 1;
+    }
+    s_last = *now;
+    if (!s_glideStart) return now;
+    /* A computer that cannot keep up gets still pictures for a while. */
+    if (s_glideFrames > 1 && s_milliseconds - s_glideDrawn > GLIDE_SLOW_MS)
+        s_glidePause = GLIDE_PAUSE;
+    if (!s_milliseconds || s_milliseconds < s_glideStart || s_glidePause ||
+        s_milliseconds - s_glideStart >= GLIDE_MS) {
+        s_glideStart = 0;
+        return now;
+    }
+    ++s_glideFrames;
+    s_glideDrawn = s_milliseconds;
+    part = (float)(s_milliseconds - s_glideStart) / (float)GLIDE_MS;
+    done = part * part * (3.0f - 2.0f * part);
+    way = *now;
+    dm2_modern_glide_pose(s_glideSide, s_glideAhead, s_glideTurn, done, &s_from, &way);
+    if (done >= 0.5f || !(s_glideSide || s_glideTurn)) return &way;
+    s_from.seconds = now->seconds;
+    s_from.width = now->width;
+    s_from.height = now->height;
+    s_from.reach = now->reach;
+    return &s_from;
+}
+
 int M11_Dm2Modern_DrawPage(const M11_GameViewState *view,
     const uint8_t *indexed, const uint8_t palette[256][3], int scale,
     uint8_t *rgba)
@@ -1378,9 +1461,10 @@ int M11_Dm2Modern_DrawPage(const M11_GameViewState *view,
         view->sourceKind != M11_GAME_SOURCE_DM2_BOOT) return 0;
     if (s_render && (!setting || strcmp(setting, "0") != 0) &&
         view->dm2LastRuntimeFrameAccepted &&
-        M11_Dm2Modern_BuildScene(view, palette, scale, &s_scene) &&
+        M11_Dm2Modern_BuildScene(view, palette, scale, &s_now) &&
         M11_CsbModernDrawHud(indexed, palette, VIEW_X, VIEW_Y, 1, scale, rgba) &&
-        s_render(&s_scene, rgba + (size_t)(VIEW_Y * scale) * (size_t)stride +
+        (s_shown = glide(&s_now)) != NULL &&
+        s_render(s_shown, rgba + (size_t)(VIEW_Y * scale) * (size_t)stride +
                      (size_t)(VIEW_X * scale) * 4u, stride) &&
         draw_overlay(dm2_modern_tap_pictures(), indexed, palette, scale, rgba))
         return 2;
@@ -1417,11 +1501,11 @@ int M11_Dm2Modern_DrawSides(int scale, uint8_t *rgba, uint64_t *revision)
     static DM2_ModernScene scene;
     uint64_t hash = 14695981039346656037ull;
     int bodies = 0;
-    if (!s_sides || !s_render || !rgba || !revision || scale < 1) return 0;
-    scene = s_scene;
+    if (!s_sides || !s_render || !s_shown || !rgba || !revision || scale < 1) return 0;
+    scene = *s_shown;
     /* Nothing is drawn again for a creature that only the view shows. */
     for (int i = 0; i < scene.body_count; ++i)
-        if (seen_beside(scene.bodies[i].x, scene.bodies[i].z, 0.6f))
+        if (s_glideStart || seen_beside(scene.bodies[i].x, scene.bodies[i].z, 0.6f))
             scene.bodies[bodies++] = scene.bodies[i];
     memset(scene.bodies + bodies, 0,
            (size_t)(DM2_SCENE_BODY_MAX - bodies) * sizeof(scene.bodies[0]));

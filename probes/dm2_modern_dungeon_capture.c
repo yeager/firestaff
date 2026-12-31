@@ -10,6 +10,8 @@
  * is right and 2 left,
  * "fly=THING:MAP:X:Y:DIR" lets the object THING (hexadecimal; ff80 is a
  * fireball) hang in flight on a square,
+ * "glide=MS" shows each later case MS milliseconds after the step or turn
+ * from the case before it, or 0 for the finished view,
  * "find=KIND:FIRST:LAST" lists where a kind of picture is seen, and
  * "time=MAP:X:Y:DIR" measures how long the recording takes, and
  * "same=FIRST:LAST" checks that recording leaves Original frames unchanged.
@@ -168,6 +170,8 @@ static int compare_frames(M11_GameViewState *view,
 int main(int argc, char **argv)
 {
     static M11_GameViewState view;
+    Uint64 clock = 0;
+    int glide = 0;
     static uint8_t frame[320 * 200];
     M11_GameLaunchSpec spec;
     const DM2_V1_BootProfile *profile;
@@ -211,16 +215,31 @@ int main(int argc, char **argv)
     }
     M11_GameView_SetBootProbeMode(&view, 1);
     if (!strstr(argv[1], "sksave")) {
-        DM2_V1_StartupMenuPointerLayout menu;
-        for (int i = 0; i < 220 && !view.dm2DosMveIntroComplete; ++i)
+        for (int i = 0; i < 400 && !view.dm2DosMveIntroComplete; ++i)
             M11_GameView_Draw(&view, frame, 320, 200);
         M11_GameView_Draw(&view, frame, 320, 200);
-        if (!view.dm2BootProfile || !dm2_v1_boot_startup_menu_pointer_layout(
-                (const DM2_V1_BootProfile *)view.dm2BootProfile, &menu) ||
-            M11_GameView_HandlePointerButton(&view,
-                menu.new_game.x + menu.new_game.w / 2,
-                menu.new_game.y + menu.new_game.h / 2,
-                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW) {
+        M11_GameView_SetBootProbeMode(&view, 0);
+        /* The Amiga plays its titles in game ticks. */
+        for (int i = 0; i < 4000 && !view.dm2State.startup_menu_active; ++i)
+            (void)M11_GameView_AdvanceIdleTick(&view);
+        for (int i = 0; i < 40 && view.dm2State.startup_menu_active; ++i) {
+            DM2_V1_StartupMenuPointerLayout menu;
+            /* Macintosh and Amiga have the word New on the sign. */
+            int x = 117, y = 64;
+            M11_GameView_Draw(&view, frame, 320, 200);
+            if (view.dm2BootProfile && dm2_v1_boot_startup_menu_pointer_layout(
+                    (const DM2_V1_BootProfile *)view.dm2BootProfile, &menu)) {
+                x = menu.new_game.x + menu.new_game.w / 2;
+                y = menu.new_game.y + menu.new_game.h / 2;
+            }
+            (void)M11_GameView_HandlePointerButton(&view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            (void)M11_GameView_HandlePointerButtonRelease(&view, x, y,
+                                                          DM1_V1_MOUSE_MASK_LEFT_PC34);
+            for (int tick = 0; tick < 100 && view.dm2State.startup_menu_active; ++tick)
+                (void)M11_GameView_AdvanceIdleTick(&view);
+        }
+        M11_GameView_SetBootProbeMode(&view, 1);
+        if (view.dm2State.startup_menu_active) {
             fprintf(stderr, "New Game was not reached\n");
             return 1;
         }
@@ -286,6 +305,12 @@ int main(int argc, char **argv)
             daylight = atoi(argv[i] + 6);
             continue;
         }
+        if (!strncmp(argv[i], "glide=", 6)) {
+            glide = atoi(argv[i] + 6);
+            clock += 1000;
+            M11_Dm2Modern_SetClock(clock);
+            continue;
+        }
         if (sscanf(argv[i], "%63[^:]:%d:%d:%d:%d", name, &map, &x, &y, &dir) != 5 ||
             map < 0 || map >= dungeon->level_count) {
             fprintf(stderr, "Bad case %s\n", argv[i]);
@@ -305,8 +330,14 @@ int main(int argc, char **argv)
             dm2_v1_runtime_tick();
         }
         for (int n = 0; n < 3; ++n) {
+            Uint64 start;
+            if (clock) M11_Dm2Modern_SetClock(clock += !n ? 1000 : !glide ? 500 :
+                                              n == 1 ? (Uint64)glide : 1);
             M11_GameView_Draw(&view, M11_Render_GetFramebuffer(), 320, 200);
+            start = SDL_GetTicksNS();
             shown = M11_MainLoop_TestPresentDm1ModernGameFrame(&view, 160, 100);
+            if (clock) printf("  frame %d took %.1f ms, gliding %d\n", n,
+                              (double)(SDL_GetTicksNS() - start) * 1e-6, M11_Dm2Modern_Gliding());
         }
         if (listing && dm2_modern_tap_pictures()) {
             const DM2_ModernPictures *list = dm2_modern_tap_pictures();

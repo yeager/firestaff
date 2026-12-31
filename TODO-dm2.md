@@ -6221,9 +6221,9 @@ DM2 Modern draws the dungeon in 3D, see
 [DM2 Modern dungeon view](docs/dm2/dm2_modern_view.md). Open:
 
 - The speed of the side views at 21:9 and 32:9 on a real graphics card.
-- Smooth steps and turns between squares.
-- A comparison on the other editions than DOS English, and on macOS and
-  Windows graphics drivers.
+- The same for the glide of steps and turns.
+- A look at the Macintosh edition in 3D, and at macOS and Windows graphics
+  drivers.
 
 The experimental GPU preview is a separate path and stays opt-in. See
 [Modern lighting](docs/design/MODERN_3D_LIGHTING.md).

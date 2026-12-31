@@ -213,6 +213,10 @@ and thrown: DM1's models, models of DM2's own, and 77 that are built from code. 
 and `dm2_modern_original_unchanged_real_media`. Original frames with the
 recorder off and on were the same on every open square and direction of 44
 maps of the DOS English edition, except for the random teleporter sparks.
+Steps and turns glide for 180 ms while the game itself has moved at once.
+Alcoves beside the party are openings, not black pictures. The capture tool
+starts Amiga, FM Towns and French DOS too, and their 3D views were compared.
+
 See [DM2 Modern dungeon view](docs/dm2/dm2_modern_view.md).
 
 ## Experimental world-space DM2 doors

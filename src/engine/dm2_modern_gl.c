@@ -162,6 +162,22 @@ static const char s_bakeFragment[] =
     "  if(wrap>0.0)sum+=lampTones[i]*(lamps[i].w*wrap*reach*reach/(0.10+1.6*d2)*seen(lamps[i].xz,ground));}\n" \
     " return sum;}\n"
 
+/* cam is the place of the party in the scene and the sine and cosine of its
+ * turn to the right. It is 0, 0, 0, 1 except on the way between two squares. */
+#define DM2_CAMERA_GLSL \
+    "uniform vec4 cam;\n" \
+    "vec3 seen_from(vec3 at){vec2 p=at.xz-cam.xy;\n" \
+    " return vec3(p.x*cam.w-p.y*cam.z,at.y,p.x*cam.z+p.y*cam.w);}\n" \
+    "vec3 carried(vec3 p){return vec3(cam.x+p.x*cam.w+p.z*cam.z,p.y,cam.y+p.z*cam.w-p.x*cam.z);}\n" \
+    /* The eye is behind the party. While it swings round it can be in the rock
+     * or in the next room, so leave out all that is nearer than the party's
+     * own square. */ \
+    "bool hidden(vec3 at,float back){if(cam.xz==vec2(0))return false;\n" \
+    " vec2 e=carried(vec3(0,0,-back)).xz,d=at.xz-e;d+=vec2(equal(d,vec2(0)))*1e-5;\n" \
+    " vec2 a=(cam.xy-0.5-e)/d,b=(cam.xy+0.5-e)/d,lo=min(a,b),hi=max(a,b);\n" \
+    " float in_=max(lo.x,lo.y),out_=min(hi.x,hi.y);\n" \
+    " if(in_>out_)in_=dot(cam.xy-e,d)/dot(d,d);return in_>0.998;}\n"
+
 static const char s_stoneVertex[] =
     "#version 330 core\n"
     "layout(location=0) in vec3 at;layout(location=1) in vec3 normal;\n"
@@ -170,14 +186,15 @@ static const char s_stoneVertex[] =
     "layout(location=6) in vec4 corners;layout(location=7) in float kind;\n"
     "layout(location=8) in vec3 level;layout(location=9) in vec4 paint;\n"
     "uniform vec4 lens,frame;uniform float eye;\n"
+    DM2_CAMERA_GLSL
     "out vec3 vAt,vLevel,vNormal,vAcross,vAlong;out vec2 vUv,vLocal;\n"
     "flat out vec4 vCorners,vPaint;flat out int vKind;\n"
     "void main(){vAt=at;vLevel=level;vUv=uv;vLocal=local;vNormal=normal;vAcross=across;\n"
     " vAlong=along;vCorners=corners;vKind=int(kind+0.5);vPaint=paint;\n"
-    " float z=at.z+eye;\n"
+    " vec3 p=seen_from(at);float z=p.z+eye;\n"
     /* lens: focal length, centre column, horizon row, near plane. */
-    " gl_Position=vec4((lens.x*at.x+(lens.y-frame.x)*z)/frame.z,\n"
-    "  (lens.x*at.y-(lens.z-frame.y)*z)/frame.w,z-2.0*lens.w,z);}\n";
+    " gl_Position=vec4((lens.x*p.x+(lens.y-frame.x)*z)/frame.z,\n"
+    "  (lens.x*p.y-(lens.z-frame.y)*z)/frame.w,z-2.0*lens.w,z);}\n";
 
 static const char s_stoneFragment[] =
     "#version 330 core\n"
@@ -189,6 +206,7 @@ static const char s_stoneFragment[] =
     "uniform int grid[8];uniform vec4 blobs[48];uniform int blobCount;\n"
 #include "dm1_modern_stone_shade_gl.inc"
     DM2_LIGHT_GLSL
+    DM2_CAMERA_GLSL
     /* As stoneTrace, with more steps where the relief is close. */
     "vec2 trace(vec2 uv,vec2 into,float layer,float level,float far,out float top){\n"
     " int steps=far<1.8?28:far<3.0?16:9;float before=0.0,last=0.0;\n"
@@ -201,19 +219,19 @@ static const char s_stoneFragment[] =
     "float corner(float d,float solid){return 1.0-solid*0.55*exp(-d*7.0);}\n"
     /* Leaves and blades: an outline, a rib and light that shines through. */
     "void foliage(){float x=abs(vLocal.x),y=vLocal.y,shape=vKind==5?sin(3.1416*pow(y,0.75)):1.0-y;\n"
-    " if(x>shape)discard;float far=vAt.z+eye;vec3 n=normalize(vNormal),toward=normalize(vec3(0,0,-eye)-vAt);\n"
+    " if(x>shape)discard;float far=seen_from(vAt).z+eye;vec3 n=normalize(vNormal),toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
     " if(dot(n,toward)<0.0)n=-n;\n"
     " vec3 base=tint[vKind==5?0:1]*(vKind==5?0.22:0.12)*mix(0.55,1.35,vCorners.x);\n"
     " base*=mix(vec3(0.85,1.0,0.8),vec3(1.25,1.08,0.7),fract(vCorners.x*5.3));\n"
     " if(vKind==5)base*=1.0+0.55*(1.0-smoothstep(0.0,0.14,x))-0.25*smoothstep(0.3,1.0,x/max(shape,0.01));\n"
     " else base*=0.45+0.9*y;\n"
-    " vec3 to=vec3(0.16,0.02,0.10)-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
-    " float lit=seen(vec2(0.16,0.10),vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
+    " vec3 to=carried(vec3(0.16,0.02,0.10))-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
+    " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
     " vec3 c=base*vec3(1.0,0.72,0.47)*1.2*light*lit*vCorners.y+base*0.05*light;\n"
     " c+=base*zenith*sky*(0.55+0.60*max(n.y,0.0)+0.35*max(-n.z,0.0))*vCorners.y*2.2;\n"
     " float haze=1.0-exp(-max(far-2.0,0.0)*0.13);c=mix(c,fog,haze*0.6);color=vec4(tone(c),1);}\n"
-    "void main(){if(vKind>=5){foliage();return;}\n"
-    " float layer=float(vKind*2),far=vAt.z+eye;vec3 toward=normalize(vec3(0,0,-eye)-vAt);\n"
+    "void main(){if(vAt.y>-0.49&&hidden(vAt,eye))discard;if(vKind>=5){foliage();return;}\n"
+    " float layer=float(vKind*2),far=seen_from(vAt).z+eye;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
     " vec3 level=normalize(vNormal);vec3 side=normalize(vAcross-level*dot(vAcross,level));\n"
     " vec3 up=cross(level,side);if(dot(up,vAlong)<0.0)up=-up;\n"
     " vec2 at=vUv;if(vKind==4){at=vUv*vec2(0.35,3.0);layer=6.0;}\n"
@@ -255,7 +273,7 @@ static const char s_stoneFragment[] =
     "  ao*=1.0-blobs[i].w*exp(-d*d*2.2);}\n"
     " ao*=form.w;if(worn)ao*=0.35+0.65*facing;\n"
     /* The torch is held up at the party's right. */
-    " vec3 lamp=vec3(0.16,0.02,0.10),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
+    " vec3 lamp=carried(vec3(0.16,0.02,0.10)),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     " float lit=0.0;for(int i=0;i<4;i++){float a=float(i)*1.5708+0.6;\n"
     "  lit+=0.25*seen(lamp.xz+vec2(cos(a),sin(a))*0.05,vLevel.xz);}\n"
     " vec3 local=vec3(dot(l,side),dot(l,up),dot(l,level));\n"
@@ -289,11 +307,12 @@ static const char s_meshVertex[] =
     "layout(location=2) in vec2 uv;layout(location=3) in vec3 color;\n"
     "layout(location=4) in vec3 surface;\n"
     "uniform vec4 lens,frame;uniform float eye;\n"
+    DM2_CAMERA_GLSL
     "out vec3 vAt,vNormal,vColor,vSurface;out vec2 vUv;\n"
     "void main(){vAt=at;vNormal=normal;vUv=uv;vColor=color;vSurface=surface;\n"
-    " float z=at.z+eye;\n"
-    " gl_Position=vec4((lens.x*at.x+(lens.y-frame.x)*z)/frame.z,\n"
-    "  (lens.x*at.y-(lens.z-frame.y)*z)/frame.w,z-2.0*lens.w,z);}\n";
+    " vec3 p=seen_from(at);float z=p.z+eye;\n"
+    " gl_Position=vec4((lens.x*p.x+(lens.y-frame.x)*z)/frame.z,\n"
+    "  (lens.x*p.y-(lens.z-frame.y)*z)/frame.w,z-2.0*lens.w,z);}\n";
 
 static const char s_meshFragment[] =
     "#version 330 core\n"
@@ -301,7 +320,8 @@ static const char s_meshFragment[] =
     "uniform float eye,light,sky;uniform vec3 fog;uniform int grid[8],skinned;\n"
     "uniform vec2 stand;uniform sampler2D skin,form;uniform vec3 tint,bounce;\n"
     DM2_LIGHT_GLSL
-    "void main(){vec3 toward=normalize(vec3(0,0,-eye)-vAt),n=normalize(vNormal);\n"
+    DM2_CAMERA_GLSL
+    "void main(){if(hidden(vAt,eye))discard;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt),n=normalize(vNormal);\n"
     " vec3 albedo=vColor;float rough=clamp(vSurface.x,0.08,1.0),metal=vSurface.y,glow=vSurface.z,ao=1.0;\n"
     " if(skinned!=0){vec4 c=texture(skin,vUv),d=texture(form,vUv);if(c.a<0.02)discard;\n"
     "  albedo=pow(c.rgb,vec3(2.2));rough=max(c.a,0.12);metal=0.0;ao=d.b;glow=d.a*1.6;\n"
@@ -312,7 +332,7 @@ static const char s_meshFragment[] =
     "    vec2 s=d.rg*2.0-254.0/255.0;n=normalize(t*s.x+e*s.y+n*sqrt(max(0.04,1.0-dot(s,s))));}}}\n"
     " if(dot(n,toward)<0.0&&skinned==0)n=-n;\n"
     " albedo*=tint;\n"
-    " vec3 lamp=vec3(0.16,0.02,0.10),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
+    " vec3 lamp=carried(vec3(0.16,0.02,0.10)),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     /* The square where the body stands is lit or not as a whole. */
     " float lit=0.0;for(int i=0;i<4;i++){float a=float(i)*1.5708+0.6;\n"
     "  lit+=0.25*seen(lamp.xz+vec2(cos(a),sin(a))*0.05,mix(vAt.xz,stand,0.5));}\n"
@@ -331,7 +351,7 @@ static const char s_meshFragment[] =
     " result+=around*(bounce*vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
     " result+=around*lamplight(vAt,n,mix(vAt.xz,stand,0.5));\n"
     " result*=mix(0.6,1.0,ao);result+=albedo*glow;\n"
-    " float far=vAt.z+eye,haze=1.0-exp(-max(far-2.0,0.0)*0.16);result=mix(result,fog,haze*0.6);\n"
+    " float far=seen_from(vAt).z+eye,haze=1.0-exp(-max(far-2.0,0.0)*0.16);result=mix(result,fog,haze*0.6);\n"
     " color=vec4(tone(result),1.0);}\n";
 
 /* Rain falls through the squares ahead. Every fifth drop is a splash instead. */
@@ -368,8 +388,9 @@ static const char s_rainFragment[] =
 
 static const char s_spriteVertex[] =
     "#version 330 core\n"
-    "uniform vec4 place,lens,frame,part;uniform float z,eye;uniform int flip,lies;uniform vec2 side;\n"
-    "noperspective out vec2 uv;\n"
+    "uniform vec4 place,lens,frame,part;uniform float z,eye,pan;uniform int flip,lies;uniform vec2 side;\n"
+    DM2_CAMERA_GLSL
+    "noperspective out vec2 uv;out vec3 vStands;\n"
     "void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1);\n"
     /* 24 strips follow the perspective of a picture that lies down. */
     " if(lies==1)p=vec2(float(gl_VertexID>>1)/24.0,gl_VertexID&1);\n"
@@ -380,11 +401,19 @@ static const char s_spriteVertex[] =
     " if(lies==1)w=clamp(lens.x*(side.y-side.x)/(at.x-lens.y),lens.w*1.01,60.0);\n"
     " if(lies==2)w=clamp(lens.x*0.518/max(at.y-lens.z,0.01),lens.w*1.01,60.0);\n"
     " if(lies!=0)at.x+=lens.x*side.x/w;\n"
+    /* The sky is so far away that it only turns. */
+    " vStands=vec3((at.x-lens.y)*w/lens.x,0.0,w-eye);\n"
+    " if(pan!=0.0){at.x+=pan;vStands=vec3(0,0,60);}\n"
+    " else if(cam!=vec4(0,0,0,1)){vec3 p=seen_from(vec3(vStands.x,(lens.z-at.y)*w/lens.x,vStands.z));\n"
+    "  w=p.z+eye;gl_Position=vec4((lens.x*p.x+(lens.y-frame.x)*w)/frame.z,\n"
+    "   (lens.x*p.y-(lens.z-frame.y)*w)/frame.w,w*(lies==0?1.0:0.99)-2.0*lens.w,w);return;}\n"
     " gl_Position=vec4((at.x-frame.x)/frame.z*w,(frame.y-at.y)/frame.w*w,w*(lies==0?1.0:0.99)-2.0*lens.w,w);}\n";
 
 static const char s_spriteFragment[] =
     "#version 330 core\n"
-    "noperspective in vec2 uv;out vec4 color;uniform sampler2D picture;uniform float relight,shade,seconds;\n"
+    "noperspective in vec2 uv;in vec3 vStands;out vec4 color;\n"
+    "uniform sampler2D picture;uniform float relight,shade,seconds,eye;\n"
+    DM2_CAMERA_GLSL
     "uniform int effect;\n"
     "float pick(vec2 p){p=fract(p*vec2(0.1031,0.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}\n"
     "float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);\n"
@@ -431,7 +460,7 @@ static const char s_spriteFragment[] =
     "  return vec4(c*(1.0-hole),max(hole,smoothstep(0.12,0.45,heat)*smoothstep(1.0,0.8,r)));}\n"
     " if(effect==7){float r=length(2.0*uv-1.0);return vec4(0.45,0.80,1.0,0.5*exp(-4.0*r*r)*smoothstep(1.0,0.6,r));}\n"
     " return spray(effect==2?vec3(0.55,0.80,0.98):vec3(0.55,0.02,0.02));}\n"
-    "void main(){if(effect!=0){color=special();\n"
+    "void main(){if(vStands.z<50.0&&hidden(vStands,eye))discard;if(effect!=0){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
@@ -1308,7 +1337,7 @@ typedef struct Dm2Plan {
     DM2_ModernNiche niches[DM2_SCENE_NICHE_MAX];
     DM2_ModernFixture fixtures[DM2_SCENE_FIXTURE_MAX];
     int fixture_count, x, y, direction, style, sky, niche_count;
-    float top, reach;
+    float top, reach, camera[3];
 } Dm2Plan;
 
 static int geometry_changed(const DM2_ModernScene *scene)
@@ -1328,7 +1357,12 @@ static int geometry_changed(const DM2_ModernScene *scene)
     memcpy(now.fixtures, scene->fixtures, sizeof(now.fixtures));
     now.top = scene->top;
     now.reach = scene->reach;
+    memcpy(now.camera, scene->start, sizeof(now.camera));
+    /* What was built for a party on its way does for one that has arrived. */
+    if (!now.camera[0] && !now.camera[1] && !now.camera[2])
+        memcpy(now.camera, last.camera, sizeof(now.camera));
     if (s_dm2gl.count > 0 && !memcmp(&now, &last, sizeof(now))) return 0;
+    memcpy(now.camera, scene->start, sizeof(now.camera));
     last = now;
     return 1;
 }
@@ -1336,9 +1370,20 @@ static int geometry_changed(const DM2_ModernScene *scene)
 /* Leaves and rock are costly, so skip squares beside the picture. */
 static int in_view(const DM2_ModernScene *scene, float x, float z)
 {
-    const float reach = z + 0.5f + DM2_SCENE_EYE;
     const float wide = scene->reach > 0 ? scene->reach : DM2_SCENE_CENTER_X;
-    return fabsf(x) - 0.5f < reach * wide / DM2_SCENE_FOCAL + 0.15f;
+    /* Also all that is seen on the way from where the party comes. */
+    const int poses = scene->start[2] ? 5 : scene->start[0] || scene->start[1] ? 2 : 1;
+    for (int i = 0; i < poses; ++i) {
+        const float part = poses > 1 ? (float)i / (float)(poses - 1) : 0;
+        const float turn = scene->start[2] * part;
+        const float px = x - scene->start[0] * part, pz = z - scene->start[1] * part;
+        const float across = px * cosf(turn) - pz * sinf(turn);
+        const float reach = px * sinf(turn) + pz * cosf(turn) +
+            (turn ? 0.71f : 0.5f) + DM2_SCENE_EYE;
+        if (fabsf(across) - (turn ? 0.71f : 0.5f) < reach * wide / DM2_SCENE_FOCAL + 0.15f)
+            return 1;
+    }
+    return 0;
 }
 
 static int build_geometry(const DM2_ModernScene *scene)
@@ -1409,6 +1454,12 @@ static int build_geometry(const DM2_ModernScene *scene)
 
 /* ---- Drawing ---- */
 
+static void set_camera(GLuint program, const DM2_ModernScene *scene)
+{
+    s_dm2gl.gl.Uniform4fv(uniform(program, "cam"), 1, (const float[4]){
+        scene->camera[0], scene->camera[1], sinf(scene->camera[2]), cosf(scene->camera[2]) });
+}
+
 static GLuint picture_texture(const DM2_ModernQuad *quad)
 {
     const Dm2Gl *g = &s_dm2gl.gl;
@@ -1422,6 +1473,7 @@ static GLuint picture_texture(const DM2_ModernQuad *quad)
         }
         if (slot->name && (!t->name || t->used < slot->used)) slot = t;
     }
+    if (!quad->rgba) return 0;
     if (!slot->name) g->GenTextures(1, &slot->name);
     slot->key = quad->key;
     slot->used = s_dm2gl.frame;
@@ -1528,6 +1580,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform4fv(uniform(program, "lens"), 1, lens);
     g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
+    set_camera(program, scene);
     /* What moves stays visible in the dark. */
     g->Uniform1f(uniform(program, "light"), 0.09f + 0.91f * scene->light);
     g->Uniform1f(uniform(program, "sky"), scene->sky ? scene->day : 0.0f);
@@ -1591,6 +1644,7 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform4fv(uniform(program, "lens"), 1, lens);
     g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
+    set_camera(program, scene);
     /* As with the bodies, loose items stay visible in the dark. */
     g->Uniform1f(uniform(program, "light"), buffer == s_dm2gl.craftVbo
                  ? 1.35f * (0.09f + 0.91f * scene->light) : scene->light);
@@ -1640,6 +1694,8 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
                        const float frame[4])
 {
     enum { SLICES = 14 };
+    const int on_its_way = scene->camera[0] || scene->camera[1] || scene->camera[2];
+    const float pan = -DM2_SCENE_FOCAL * tanf(scene->camera[2]);
     const Dm2Gl *g = &s_dm2gl.gl;
     const GLuint program = s_dm2gl.spriteProgram;
     g->UseProgram(program);
@@ -1647,6 +1703,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform4fv(uniform(program, "lens"), 1, lens);
     g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
+    set_camera(program, scene);
     g->Enable(GL_BLEND);
     g->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     g->DepthMask(GL_FALSE);
@@ -1661,6 +1718,21 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
         g->Uniform1f(uniform(program, "relight"), quad->relight);
         g->Uniform4fv(uniform(program, "part"), 1,
                       quad->part[2] > 0 ? quad->part : (const float[4]){ 0, 0, 1, 1 });
+        /* The shader takes 0 for a picture that has a place in the scene. */
+        g->Uniform1f(uniform(program, "pan"),
+                     quad->sky && on_its_way ? pan ? pan : 0.001f : 0.0f);
+        /* A turn shows the sky beside its picture, as reflections. */
+        for (int over = -4; over <= 4 && quad->sky == 1 && pan && quad->w >= 200; ++over) {
+            /* The side views have some of them already. */
+            if (!over || (scene->reach > 0 && over >= -1 && over <= 2)) continue;
+            g->Uniform4fv(uniform(program, "place"), 1, (const float[4]){
+                quad->x + (float)over * quad->w, quad->y, quad->w, quad->h });
+            g->Uniform1f(uniform(program, "z"), quad->z);
+            g->Uniform1f(uniform(program, "shade"), 1.0f);
+            g->Uniform1i(uniform(program, "flip"), quad->flip ^ (over & 1));
+            g->DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+        g->Uniform1i(uniform(program, "flip"), quad->flip);
         /* A solid is a stack of its outline, seen a little smaller for
          * each step away from the eye. The cut edges are darker. */
         for (int slice = quad->thick > 0 ? SLICES : 0; slice >= 0; --slice) {

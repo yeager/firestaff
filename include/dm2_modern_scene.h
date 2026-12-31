@@ -56,6 +56,8 @@ typedef struct DM2_ModernQuad {
     float part[4];        /* left, top, width and height of the part that is
                              shown, from 0 to 1; all 0 is the whole picture */
     float relight;        /* 0 keeps the painted colors */
+    int sky;              /* so far away that it only turns with the party;
+                             2 is a reflection beside another one */
     float thick;          /* depth of the solid behind the picture */
     int lies;             /* DM2_QUAD_FACING, _WALL or _FLOOR */
     float aside, plane;
@@ -131,6 +133,10 @@ typedef struct DM2_ModernScene {
     float light;          /* 1 is a fresh torch */
     float fog[3];         /* linear color of the distance */
     uint32_t generation;  /* counts the recorded frames */
+    /* On its way the party is not in the middle of its square yet: how far
+     * right and ahead it is, and how far it has turned right, in radians.
+     * `start` is where that began. All 0 once it has arrived. */
+    float camera[3], start[3];
     int rain;             /* strength from 1 to 4, or 0 */
     float slant;          /* the wind pushes it right, or left below zero */
     float seconds;        /* clock of flames, water and creatures */
@@ -143,6 +149,26 @@ typedef struct DM2_ModernScene {
     float lamp_tones[DM2_SCENE_LAMP_MAX][3];
     int lamp_count;
 } DM2_ModernScene;
+
+/* The camera after `done`, 0 to 1, of a step of `side` squares right and
+ * `ahead` squares forward, or of `turn` quarters to the right. */
+static inline void dm2_modern_glide_pose(int side, int ahead, int turn, float done,
+    DM2_ModernScene *from, DM2_ModernScene *to)
+{
+    const float whole[3] = { (float)side, (float)ahead, (float)turn * 1.57079633f };
+    /* The square ahead has all that the way there shows. To the side and
+     * round the corner each view knows only its own half. */
+    const float share = side || turn ? 0.5f : 0.0f;
+    for (int i = 0; i < 3; ++i) {
+        /* Seen from the old square, and from the new one. A step is along
+         * the direction that both share. */
+        from->camera[i] = whole[i] * done;
+        from->start[i] = whole[i] * share;
+        to->camera[i] = whole[i] * (done - 1.0f);
+        to->start[i] = whole[i] * (share - 1.0f);
+    }
+}
+
 
 /* Writes width x height RGBA8, top row first. Returns zero on failure. */
 typedef int (*DM2_ModernRender)(const DM2_ModernScene *scene, uint8_t *rgba,

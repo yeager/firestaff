@@ -23019,7 +23019,12 @@ native_end_return_to_menu:
             if (M11_NeuralView_TakeFinished() && !gameFrameNeedsPresent &&
                 (m11_dm1_neural_view_active(&gameView) || m11_csb_neural_view_active(&gameView)))
                 (void)m11_present_game_frame(&gameView, NULL);
-            if (!gameFrameNeedsPresent && motionNow >= motionNext && motionVisible) {
+            /* A step of the party glides, as smoothly as the screen can. */
+            const int gliding = gameView.sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+                gameView.presentationMode == M12_PRESENTATION_V22_MODERN &&
+                M11_Dm2Modern_Gliding();
+            if (!gameFrameNeedsPresent && motionVisible &&
+                (gliding || motionNow >= motionNext)) {
                 (void)m11_present_game_frame(&gameView, NULL);
                 const Uint64 motionCost = SDL_GetTicks() - motionNow;
                 motionNext = motionNow + (motionCost > 28 ? 5000 : 33);
