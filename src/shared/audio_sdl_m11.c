@@ -57,44 +57,12 @@ SDL_AudioStream *FIRESTAFF_M11_SDL_OPEN_AUDIO_DEVICE_STREAM(
 #endif
 
 #if M11_HAVE_SDL_AUDIO
-/* ReDMCSB SOUND.C F0709 sends ADCMD_FINISH, WaitIOs both channels, then
- * starts the replacement sample (SOUND.C:397-420). SDL's push stream has no
- * matching command, so wait for the selected pair to drain before reusing it.
- * Keep a bound for removed/failed devices and never wait through host pause. */
-static int m11_dm1_a36_wait_for_pair(M11_AudioState *state,
-                                    SDL_AudioStream *stream)
+/* SOUND.C F0709 sends ADCMD_FINISH without ADIOF_SYNCCYCLE, which cuts the
+ * running sample off at once. Only F0710 sets that flag and lets it play out.
+ * So the pair is free immediately and the game never stands still. */
+static int m11_amiga_cut_pair(SDL_AudioStream *stream)
 {
-    const Uint64 start = SDL_GetTicks();
-    if (!state || !stream) return 0;
-    /* A focus-paused stream cannot drain. Keep the new request queued so the
-     * normal host-resume path can play it after focus returns. */
-    if (state->hostPaused) return -1;
-    if (SDL_AudioStreamDevicePaused(stream)) return 0;
-    if (!SDL_FlushAudioStream(stream)) return 0;
-    while (SDL_GetAudioStreamQueued(stream) > 0 ||
-           SDL_GetAudioStreamAvailable(stream) > 0) {
-        if (state->hostPaused) return -1;
-        if (SDL_AudioStreamDevicePaused(stream)) return 0;
-        if (SDL_GetTicks() - start >= 10000u) return 0;
-        SDL_Delay(1u);
-    }
-    /* SDL's stream is drained once the device has pulled its last chunk, but
-     * that chunk can still be in the device buffer. Wait one device period so
-     * the prior pair is finished before matching F0709's WaitIO return. */
-    {
-        SDL_AudioSpec device_spec;
-        int sample_frames = 0;
-        SDL_AudioDeviceID device = SDL_GetAudioStreamDevice(stream);
-        if (device && SDL_GetAudioDeviceFormat(device, &device_spec,
-                                               &sample_frames) &&
-            device_spec.freq > 0 && sample_frames > 0) {
-            Uint64 delay_ms = ((Uint64)(unsigned int)sample_frames * 1000u +
-                               (unsigned int)device_spec.freq - 1u) /
-                              (unsigned int)device_spec.freq;
-            SDL_Delay((Uint32)delay_ms);
-        }
-    }
-    return 1;
+    return stream && SDL_ClearAudioStream(stream);
 }
 #endif
 
@@ -2209,7 +2177,7 @@ int M11_Audio_PlayDm1Amiga36Sound(M11_AudioState* state,
     if (state->backend == M11_AUDIO_BACKEND_SDL3 &&
         m11_sdl_audio_backend_enabled()) {
         int streamIndex = -1;
-        int waitForPair = 0;
+        int reusePair = 0;
         for (int i = 0; i < 2; ++i) {
             SDL_AudioStream* candidate = (SDL_AudioStream*)
                 state->dm1AmigaStereoStream[i];
@@ -2220,7 +2188,7 @@ int M11_Audio_PlayDm1Amiga36Sound(M11_AudioState* state,
             }
         }
         if (streamIndex < 0) {
-            waitForPair = 1;
+            reusePair = 1;
             int class0 = state->dm1AmigaStereoLeftVolume[0] +
                          state->dm1AmigaStereoRightVolume[0] > 25 ? 2 :
                          state->dm1AmigaStereoLeftVolume[0] +
@@ -2233,12 +2201,9 @@ int M11_Audio_PlayDm1Amiga36Sound(M11_AudioState* state,
         }
         SDL_AudioStream* stream = (SDL_AudioStream*)
             state->dm1AmigaStereoStream[streamIndex];
-        if (waitForPair) {
-            int drained = m11_dm1_a36_wait_for_pair(state, stream);
-            if (drained == 0) {
-                accepted = 0;
-                goto done;
-            }
+        if (reusePair && !m11_amiga_cut_pair(stream)) {
+            accepted = 0;
+            goto done;
         }
         if (!stream) {
             SDL_AudioSpec spec;
@@ -2824,7 +2789,7 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
     if (state->backend == M11_AUDIO_BACKEND_SDL3 &&
         m11_sdl_audio_backend_enabled()) {
         int slot = -1;
-        int waitForPair = 0;
+        int reusePair = 0;
         SDL_AudioStream* stream;
         for (int i = 0; i < 2; ++i) {
             SDL_AudioStream* candidate = (SDL_AudioStream*)
@@ -2843,12 +2808,12 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
             int class0 = total0 > 25 ? 2 : total0 < 15 ? 0 : 1;
             int class1 = total1 > 25 ? 2 : total1 < 15 ? 0 : 1;
             /* SOUND.C F0060/F0502 selects pair 2 only when pair 1
-             * is louder. ADCMD_FINISH/WaitIO then drains the chosen pair. */
+             * is louder. ADCMD_FINISH then cuts the chosen pair off. */
             slot = class0 > class1 ? 1 : 0;
-            waitForPair = 1;
+            reusePair = 1;
         }
         stream = (SDL_AudioStream*)state->csbAmigaRuntimeStereoStream[slot];
-        if (waitForPair && m11_dm1_a36_wait_for_pair(state, stream) == 0) {
+        if (reusePair && !m11_amiga_cut_pair(stream)) {
             free(stereo);
             state->csbAmigaRuntimeSoundAccepted = 0;
             return 0;

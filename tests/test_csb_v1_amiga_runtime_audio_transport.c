@@ -196,8 +196,8 @@ static int test_two_runtime_pairs(void)
                  state.csbAmigaRuntimeLeftVolume[0] == 48 &&
                  state.csbAmigaRuntimeRightVolume[1] == 4,
                  "runtime pairs overlap independently of cinematic audio");
-    /* A paused host cannot drain a pair. The existing transport defers
-     * the replacement behind that pair until resume. F0502 ranks pair 0
+    /* A busy pair is cut off for the replacement, also while paused.
+     * It starts at resume. F0502 ranks pair 0
      * louder, so F0060 selects pair 1. */
     ok &= expect(M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
                      &state, source, sizeof(source), 112, hash, 12, 12) &&

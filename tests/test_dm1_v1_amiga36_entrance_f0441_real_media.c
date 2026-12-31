@@ -300,12 +300,12 @@ static int check_a36_busy_pair_wait(const SelectedMedia *media)
         fputs("FAIL: A36 fixture did not leave both stereo pairs busy\n", stderr);
         goto done;
     }
-    /* F0502 selects pair 1 as louder; F0709 must wait for pair 0 before
-     * starting this third authentic sample. */
+    /* F0502 selects pair 1 as louder; F0709 cuts pair 0 off at once
+     * (ADCMD_FINISH without ADIOF_SYNCCYCLE) for this third authentic sample. */
     started = SDL_GetTicksNS();
     if (!M11_Audio_PlayDm1Amiga36Sound(&audio, media->graphics,
             media->graphics_bytes, 0, 15u, 15u)) {
-        fputs("FAIL: A36 third sound was not admitted after pair completion\n",
+        fputs("FAIL: A36 third sound was not admitted on a busy pair\n",
               stderr);
         goto done;
     }
@@ -314,14 +314,14 @@ static int check_a36_busy_pair_wait(const SelectedMedia *media)
         audio.dm1AmigaStereoStream[1] != second ||
         audio.dm1AmigaStereoLeftVolume[0] != 15u ||
         audio.dm1AmigaStereoLeftVolume[1] != 20u ||
-        elapsed_ns < (Uint64)sample_count * 1000000000u /
+        elapsed_ns >= (Uint64)sample_count * 1000000000u /
                      M11_AUDIO_SAMPLE_RATE / 2u) {
         fprintf(stderr,
-                "FAIL: A36 F0709 pair reuse did not wait/select quieter pair (elapsed=%llu ns)\n",
+                "FAIL: A36 F0709 pair reuse waited or did not select the quieter pair (elapsed=%llu ns)\n",
                 (unsigned long long)elapsed_ns);
         goto done;
     }
-    puts("PASS: authentic A36 F0709 waits for the quieter busy stereo pair before reuse");
+    puts("PASS: authentic A36 F0709 cuts off the quieter busy stereo pair for reuse");
     ok = 1;
 done:
     M11_Audio_Shutdown(&audio);

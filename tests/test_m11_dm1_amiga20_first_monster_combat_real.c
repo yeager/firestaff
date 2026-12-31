@@ -568,7 +568,6 @@ int main(void)
             "authentic group 169 remains alive before recurrence probe");
     attackAfterFirstEncounter = game.world.lifecycle.lastCreatureAttackTime;
     game.world.magic.partyShieldDefense = 100u;
-    /* Amiga 3.6 waits for its sounds in real time: three attacks suffice. */
     for (i = 0; i < 1500 && repeatedGroup169Attacks < 3; ++i) {
         int emissionIndex;
         if (game.partyDead || game.world.partyDead) break;

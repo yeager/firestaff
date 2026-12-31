@@ -408,9 +408,9 @@ static void test_a36_audio_busy_pair_reuse(void) {
           audio.dm1AmigaStereoStream[1] == second &&
           audio.dm1AmigaStereoLeftVolume[0] == 15u &&
           audio.dm1AmigaStereoLeftVolume[1] == 20u &&
-          elapsed >= (Uint64)samples * 1000000000u /
+          elapsed < (Uint64)samples * 1000000000u /
                      M11_AUDIO_SAMPLE_RATE / 2u,
-          "a36_audio_waits_for_quieter_pair_before_reuse");
+          "a36_audio_cuts_quieter_pair_off_for_reuse");
 done:
     M11_Audio_Shutdown(&audio);
     free(graphics);

@@ -23,6 +23,10 @@ In every edition a thrown flask that is no bomb lands with its contents
 `dm1_v1_throw_shoot_pc34_compat` cover this. Weapon, armour, junk and the other
 action tables of those files equal the ones in Firestaff.
 
+Random play (`test_m11_dm1_pc34_soak_real` with `FIRESTAFF_SOAK_MD5`), with
+saving, loading and the safety net, ran 84 games of 1,500 ticks on all 14 levels
+with Atari ST 1.2 and with Amiga 2.0 without a stop or a differing save.
+
 ## Playing DM1 with mouse and keyboard in the real program
 
 Tried by hand-like clicks in the `firestaff` program, from the entrance to a
@@ -41,6 +45,9 @@ and Amiga 3.6. Fixed:
   saves too; the original has only Alt+S there.
 - Atari ST and Amiga: a click between the boxes of an open champion page dropped
   the held object on the hidden floor. F0355 replaces G0448 with G0449 there.
+- Amiga 3.6, and CSB 3.x on Amiga: with two sounds playing, a third one held the
+  whole game until an earlier one had ended, up to several seconds. F0709 sends
+  ADCMD_FINISH without ADIOF_SYNCCYCLE, which cuts the quieter sound off at once.
 - Atari ST and Amiga: Escape freezes the game (C147), and a click or Escape
   goes on. F1 to F4 open the champion pages. The I key opens the food page and
   nothing before there is a champion. The disk, sleep and close pictures react

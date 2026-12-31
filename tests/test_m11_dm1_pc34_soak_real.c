@@ -22,7 +22,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define GRAPHICS_MD5 "fa6b1aa29e191418713bf2cda93d962e"
+/* FIRESTAFF_SOAK_MD5 with that edition's archive plays another one. */
+#define PC34_MD5 "fa6b1aa29e191418713bf2cda93d962e"
+#define GRAPHICS_MD5 (getenv("FIRESTAFF_SOAK_MD5") ? getenv("FIRESTAFF_SOAK_MD5") : PC34_MD5)
 
 static unsigned char frame[320 * 200];
 static M11_GameViewState game;
