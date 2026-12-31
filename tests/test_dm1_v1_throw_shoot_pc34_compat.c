@@ -228,6 +228,13 @@ static void test_throw_runtime_math(void) {
               "F0328 ful bomb projectile subtype");
     ASSERT_EQ(throwOut.projectilePotionPower, 44,
               "F0328 potion power transported");
+    /* PROJEXPL.C F0217: a healing or water flask is no bomb. */
+    throwIn.potionType = DM1_POTION_FUL_BOMB_PC34 - 1;
+    ASSERT_EQ(dm1_v1_throw_projectile_plan_f0328_pc34(
+                  &throwIn, &throwOut), 1,
+              "F0328 ordinary flask throw plan builds");
+    ASSERT_EQ(throwOut.projectilePotionPower, 0,
+              "F0328 an ordinary flask survives its landing");
 }
 
 static void test_projectile_shapes_and_launch(void) {
@@ -273,8 +280,8 @@ static void test_shoot_runtime_math(void) {
               "sling ammo matches");
     ASSERT_EQ(dm1_v1_shoot_attack_pc34(50, 3), 106,
               "shoot attack formula");
-    ASSERT_EQ(dm1_v1_shoot_attack_pc34(200, 80), 255,
-              "shoot attack clamp");
+    ASSERT_EQ(dm1_v1_shoot_attack_pc34(200, 80), 48,
+              "shoot attack keeps one byte, as F0212");
     ASSERT_EQ(dm1_v1_legacy_throw_attack_probe_pc34(50, 3), 106,
               "legacy throw probe formula");
 }

@@ -58,8 +58,7 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    save and reload like a player, passed map 3 once and reached map 4. Most
    runs stop at the Worm pairs and the groups on map 3; the best reached map 8.
    It needs a better party or tactic, not a game change. With help it also
-   plays Atari ST 1.2 and Amiga 2.0 until Lord Chaos is fused, and Amiga 3.6
-   past the Green Gem. No person has played the whole game in Firestaff yet.
+   plays Atari ST 1.2, Amiga 2.0 and Amiga 3.6 until Lord Chaos is fused. No person has played the whole game in Firestaff yet.
 2. Find events that the game rejects (`pc34NativeTimelineFault`). The safety
    net steps back a few seconds, and stderr then says "DM1 stopped at tick".
    Each such line is a fault to fix. Random play
@@ -132,9 +131,10 @@ Not diagnosed:
   them with an empty `HOME`.
 - `dm1_v1_pc34_loose_startup_paths` and `conflicting_native_dungeon_rejected`:
   a folder with a second, renamed or invalid dungeon file still starts.
-- `m11_inventory_full_panel_runtime_source_lock` crashes, and
-  `m11_action_stamina_runtime_source_lock` finds SONG.DAT where its fixture
+- `m11_action_stamina_runtime_source_lock` finds SONG.DAT where its fixture
   expects none.
+- `dm1_v1_event_timer_source_lock` gives a projectile event a priority; the
+  original gives it none (F0212).
 - Many `pass5xx`-`pass9xx` source locks need a ReDMCSB folder or search for
   code text that has moved.
 - `dm1_v1_projectile_source_peer_no_collision` and

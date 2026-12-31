@@ -26,8 +26,8 @@ int main(void) {
 
  const char*known[]={"c10c512f63461ebe79b5ac365115b61b","edf47d7da5de8184604d6d80477ef01f","fa6b1aa29e191418713bf2cda93d962e","f934d97e43e1ba6e5159839acbcd0611","b3cfd84e44cdf07ce2eeba47e87f772b","7eee396993745e8af212f44d75ff6c1a","5095a13692702235d2e74f6b2b1367a9","9ce2eaf7a9e78620e3f17594437caffa","2bdc5f431f84c0ece738f54dbd787c3b","0d7af44dd14f383464288abdcec76afc","6a2f135b53c2220f0251fa103e2a6e7e","dd373954b3fb127db7387946131ea322","0679e39da9dcc2e855cb33c6c64ddcb5","b35931b55db649a1bd2d415b61b29801","7f9458e4a3972d06e649a6fa85a7f34b","491ca939f9abb33ceeb26619b841fe91","1045a36952e64eb2bc7b4c7b2965b112"};
  for(unsigned i=0;i<sizeof(known)/sizeof(known[0]);++i)
-  if(dm1_v1_melee_source_program_admitted_pc34(known[i])!=(i==2))++fail;
+  if(dm1_v1_melee_source_program_admitted_pc34(known[i])!=(i==2||i==3))++fail;
  if(dm1_v1_melee_source_program_admitted_pc34(0)||dm1_v1_melee_source_program_admitted_pc34("unknown"))++fail;
- if(!fail)puts("PASS exact EN program admission, sixteen other known edition fingerprints and unknown/null remain legacy");
+ if(!fail)puts("PASS PC 3.4 English and multilingual admission, fifteen other known edition fingerprints and unknown/null remain legacy");
  return !!fail;
 }

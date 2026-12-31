@@ -42,8 +42,117 @@ static const struct Case { const char* name; unsigned v[23]; int damage,hit,call
  {"weak-phase-14",{255,100,0,0,50,1000,1000,0,0,0,4,36,19,200,20,4,1,0,0,302398399u,20,1,100},4,1,16,0xc474710fu,20},
  {"weak-phase-15",{255,100,0,0,50,1000,1000,0,0,0,4,36,19,200,20,4,1,0,0,965089950u,20,1,100},2,1,16,0x5ecb59aeu,20}
 };
+/* PROJEXPL.C F0231 before MEDIA720 on seeds 1 to 4000: what other builds of
+ * the program do differently. Returns the number of hits. */
+static int edition_hits(int edition, int creatureDexterity, int palette, int luck,
+                        unsigned *outRng)
+{
+    int hits = 0;
+    *outRng = 0;
+    for (unsigned seed = 1; seed <= 4000; ++seed) {
+        struct CombatantChampionSnapshot_Compat a = {0};
+        struct CombatantCreatureSnapshot_Compat d = {0};
+        struct WeaponProfile_Compat weapon = {0};
+        struct RngState_Compat rng = {seed * 2654435761u};
+        DM1_MeleeNativeSourceInputPc34 src = {0};
+        DM1_MeleeF0231ResolveRuntimeInputPc34 in = {0};
+        DM1_MeleeF0231ResolveRuntimePlanPc34 out;
+        a.currentHealth = 100;
+        a.statisticLuck = luck;
+        a.statisticLuckMin = 1;
+        a.statisticLuckMax = 250;
+        d.creatureType = 12;
+        d.healthBefore = 100;
+        d.dexterity = creatureDexterity;
+        weapon.damageFactor = 32;
+        weapon.hitProbability = 40;
+        src.edition = edition;
+        src.currentDexterity = 60;
+        src.maximumLoad = 1000;
+        src.paletteIndex = palette;
+        src.strength.championStrength = 50;
+        src.strength.currentStamina = src.strength.maximumStamina = 1000;
+        in.groupCount = 1;
+        if (!dm1_v1_melee_resolve_runtime_f0231_for_source_pc34(
+                &a, &weapon, &d, &rng, &in, &src, &out)) return -1;
+        hits += out.combatResult.hitLanded != 0;
+        *outRng = *outRng * 31u + rng.seed;
+    }
+    return hits;
+}
+
+static int count_damage(void *context, int rawAttack, int allowedWounds,
+    int attackType, struct RngState_Compat *rng,
+    DM1ChampionDamageResult_Compat *result)
+{
+    ++*(int*)context;
+    (void)rawAttack; (void)allowedWounds;
+    (void)attackType; (void)rng;
+    memset(result, 0, sizeof(*result));
+    return 1;
+}
+
+/* F0230: how often a creature hits a champion with this load. */
+static int creature_hits(DM1MeleeEdition edition, int creatureDexterity, int load)
+{
+    int hits = 0;
+    for (unsigned seed = 1; seed <= 4000; ++seed) {
+        struct CombatantCreatureSnapshot_Compat c = {0};
+        struct CombatantChampionSnapshot_Compat a = {0};
+        struct RngState_Compat rng = {seed * 2654435761u};
+        struct CombatResult_Compat out;
+        DM1CreatureMeleePostlude_Compat postlude;
+        DM1F0230DexteritySourceInputPc34_Compat dex = {0};
+        a.currentHealth = 100;
+        a.dexterity = 60;
+        a.useLegacyF0308LuckRange = 1;
+        c.creatureType = 12;
+        c.dexterity = creatureDexterity;
+        c.attack = 50;
+        dex.currentDexterity = 60;
+        dex.load = load;
+        dex.maximumLoad = 1000;
+        if (!F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
+                &c, &a, &rng, &out, count_damage, &hits, &postlude, &dex, edition))
+            return -1;
+    }
+    return hits;
+}
+
+static int check_editions(void)
+{
+    unsigned rng[2];
+    int bad = 0;
+#define EXPECT(ok, text) do { if (!(ok)) { fprintf(stderr, "FAIL %s\n", text); bad = 1; } } while (0)
+    EXPECT(edition_hits(DM1_MELEE_EDITION_UNKNOWN, 40, 5, 20, rng) <
+           edition_hits(DM1_MELEE_EDITION_UNKNOWN, 40, 0, 20, rng + 1),
+           "darkness makes PC 3.4 miss");
+    (void)edition_hits(DM1_MELEE_EDITION_ATARI_AMIGA2, 40, 5, 20, rng);
+    (void)edition_hits(DM1_MELEE_EDITION_ATARI_AMIGA2, 40, 0, 20, rng + 1);
+    EXPECT(rng[0] == rng[1], "darkness changes nothing on Atari ST and Amiga 2.x");
+    EXPECT(edition_hits(DM1_MELEE_EDITION_UNKNOWN, 255, 0, 20, rng) == 0 &&
+           edition_hits(DM1_MELEE_EDITION_ATARI_AMIGA2, 255, 0, 20, rng) > 500,
+           "only MEDIA720 makes dexterity 255 untouchable");
+    /* A negative threshold is the largest unsigned word with 16-bit int. */
+    EXPECT(edition_hits(DM1_MELEE_EDITION_FMTOWNS, 0, 0, 20, rng) >
+           edition_hits(DM1_MELEE_EDITION_ATARI_AMIGA2, 0, 0, 20, rng + 1) + 500,
+           "slow creatures need luck on Atari ST and Amiga, not on FM Towns");
+    /* MEDIA029 draws below Luck, later builds below twice Luck. */
+    EXPECT(edition_hits(DM1_MELEE_EDITION_AMIGA36, 90, 0, 50, rng) >
+           edition_hits(DM1_MELEE_EDITION_ATARI_AMIGA2, 90, 0, 50, rng + 1) + 200,
+           "Luck counts double from MEDIA722");
+    EXPECT(creature_hits(DM1_MELEE_EDITION_ATARI_AMIGA2, 40, 1000) >
+           creature_hits(DM1_MELEE_EDITION_ATARI_AMIGA2, 40, 0) + 200,
+           "a loaded champion is easier to hit");
+    EXPECT(creature_hits(DM1_MELEE_EDITION_ATARI_AMIGA2, 0, 0) >
+           creature_hits(DM1_MELEE_EDITION_FMTOWNS, 0, 0) + 500,
+           "slow creatures hit more often on Atari ST and Amiga");
+#undef EXPECT
+    return bad;
+}
+
 int main(void) {
- int failures=0;
+ int failures=check_editions();
  for(unsigned k=0;k<sizeof(cases)/sizeof(cases[0]);++k) {
   const struct Case* c=cases+k;const unsigned* v=c->v;
   struct CombatantChampionSnapshot_Compat a={0};

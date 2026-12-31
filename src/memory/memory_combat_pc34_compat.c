@@ -1168,14 +1168,18 @@ static int combat_resolve_creature_melee(
     if (!shouldAttemptDamage) {
         int dexterity = defender->dexterity;
         if (dexteritySource) {
-            if (!combat_f0311_dexterity_source(dexteritySource, rng, &dexterity, i34Source != 0)) return 0;
+            if (!combat_f0311_dexterity_source(dexteritySource, rng, &dexterity,
+                    i34Source == 1 || i34Source == 2)) return 0;
             out->rngCallCount += 3;
         }
         rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
         out->rngCallCount++;
         out->rawAttackRoll = rand1;
-        if (i34Source == 1) {
-            /* I34E FIRES image27AD CMP DX,AX / 27AF JB: WORD arithmetic
+        if (i34Source != 0) {
+            /* Every build with 16-bit int (Atari ST, Amiga, PC) compares
+             * F0311's unsigned result, and so the whole sum, unsigned. FM
+             * Towns has 32-bit int.
+             * I34E FIRES image27AD CMP DX,AX / 27AF JB: WORD arithmetic
              * wraps a negative threshold; do not use host signed compare. */
             uint16_t threshold = (uint16_t)rand1;
             threshold = (uint16_t)(threshold + (uint16_t)attacker->dexterity);
@@ -1183,7 +1187,7 @@ static int combat_resolve_creature_melee(
             threshold = (uint16_t)(threshold + (uint16_t)attacker->creatureDifficulty - 16u);
             dexFails = (uint16_t)dexterity < threshold;
         } else {
-            dexFails = defender->dexterity <
+            dexFails = dexterity <
                 (rand1 + attacker->dexterity + attacker->doubledMapDifficulty +
                  attacker->creatureDifficulty - 16);
         }
@@ -1390,12 +1394,14 @@ int F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
     struct RngState_Compat* rng, struct CombatResult_Compat* out,
     DM1ChampionDamageResolver_Compat resolveDamage, void* context,
     DM1CreatureMeleePostlude_Compat* postlude,
-    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource)
+    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource,
+    DM1MeleeEdition edition)
 {
     if (postlude) memset(postlude, 0, sizeof(*postlude));
     if (!resolveDamage || !postlude || !dexteritySource) return 0;
     return combat_resolve_creature_melee(attacker, defender, rng, out,
-        resolveDamage, context, postlude, dexteritySource, 0);
+        resolveDamage, context, postlude, dexteritySource,
+        edition == DM1_MELEE_EDITION_ATARI_AMIGA2 ? 3 : 0);
 }
 
 /* MEDIA609 editions use the clamped F0311 calculation without I34E's

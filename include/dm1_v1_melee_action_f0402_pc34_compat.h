@@ -1090,6 +1090,7 @@ typedef struct {
     int paletteIndex;
     DM1_MeleeF0312StrengthInputPc34 strength;
     int firstOperandFirst;
+    int edition; /* DM1MeleeEdition; 0 is PC 3.4 */
 } DM1_MeleeNativeSourceInputPc34;
 int dm1_v1_melee_resolve_runtime_f0231_for_source_pc34(
     struct CombatantChampionSnapshot_Compat* attacker,

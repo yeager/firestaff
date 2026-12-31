@@ -127,6 +127,28 @@ static int check_sleep(int x, int y)
     return 1;
 }
 
+/* DUNGEON.C G0243 of the older editions, also after a save was loaded. */
+static int check_edition(int pc)
+{
+    const int older = !pc && !game.assetLoader.dm1Amiga36;
+    int i;
+    for (i = 0; i < 2; ++i) {
+        CHECK(game.world.editionCreatureProperties[8] == (older ? 0x4664 : 0) &&
+              game.world.editionCreatureRanges[11] == (older ? 0x1314 : 0) &&
+              game.world.dm1MeleeEdition == (pc ? DM1_MELEE_EDITION_UNKNOWN
+                  : older ? DM1_MELEE_EDITION_ATARI_AMIGA2
+                  : DM1_MELEE_EDITION_AMIGA36),
+              i ? "loading a save loses the edition's combat rules"
+                : "the edition's combat rules are missing");
+        if (i) break;
+        CHECK(M11_GameView_QuickSave(&game) && M11_GameView_QuickLoad(&game),
+              "saving and loading fails");
+        (void)M11_GameView_HandleInput(&game, M12_MENU_INPUT_NONE);
+        (void)M11_GameView_AdvanceIdleTick(&game);
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
     static char path[1024];
@@ -149,7 +171,7 @@ int main(int argc, char **argv)
         if (!ok) fputs("FAIL: PC and Atari ST/Amiga share a save file\n", stderr);
         ok = ok && (pc || check_pages()) && (pc || check_frozen()) &&
             check_save_dialog(pc ? 184 : a36 ? 173 : 174, pc ? 40 : a36 ? 35 : 36) &&
-            check_sleep(pc ? 199 : a36 ? 205 : 204, 40);
+            check_sleep(pc ? 199 : a36 ? 205 : 204, 40) && check_edition(pc);
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 pages");

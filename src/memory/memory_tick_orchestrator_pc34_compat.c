@@ -2385,6 +2385,7 @@ static int orch_bind_iigs_creature_profile(struct GameWorld_Compat* world,
     world->skillAccumulatorPolicy = DM1_SKILL_ACCUMULATOR_SIGNED_EARLY;
     world->pc34F0306FirstOperandFirst = 0;
     world->pc34PreserveMegamaxF0307Bug = 0;
+    world->dm1MeleeEdition = DM1_MELEE_EDITION_UNKNOWN;
     return 1;
 }
 
@@ -2601,6 +2602,7 @@ void F0883_WORLD_Free_Compat(struct GameWorld_Compat* world) {
     memset(world->iigsCreatureProfiles, 0, sizeof(world->iigsCreatureProfiles));
     memset(world->editionCreatureRanges, 0, sizeof(world->editionCreatureRanges));
     memset(world->editionCreatureProperties, 0, sizeof(world->editionCreatureProperties));
+    world->dm1MeleeEdition = DM1_MELEE_EDITION_UNKNOWN;
 }
 
 int F0880b_WORLD_Clone_Compat(
@@ -2718,6 +2720,29 @@ int F0890d_ORCH_GetCreatureInfoPc34Compat(
     out->woundProbabilities = profile->woundProbabilities;
     out->attackType = profile->attackType;
     return 1;
+}
+
+void DM1_BindMeleeEdition_Compat(struct GameWorld_Compat* world,
+                                 DM1MeleeEdition edition)
+{
+    /* DUNGEON.C G0243 before MEDIA720, equal to GRAPHICS.DAT item 559 of
+     * Atari ST 1.2, 1.3 and Amiga 2.0: weaker against fear, and the Water
+     * Elemental sees farther. The rest that differs is sound, unused
+     * attribute bits, and Lord Grey, who never acts. */
+    static const struct { uint8_t type; uint16_t properties; } older[] = {
+        {0, 0x299B}, {8, 0x4664}, {13, 0x5734}, {19, 0xAC77}, {20, 0x7679},
+        {23, 0xFF37}, {24, 0xBF7C}, {25, 0xFF37}, {26, 0xFF37}
+    };
+    if (!world || world->dm1MeleeEdition == (int32_t)edition) return;
+    world->dm1MeleeEdition = (int32_t)edition;
+    memset(world->editionCreatureRanges, 0, sizeof(world->editionCreatureRanges));
+    memset(world->editionCreatureProperties, 0,
+           sizeof(world->editionCreatureProperties));
+    if (edition != DM1_MELEE_EDITION_ATARI_AMIGA2 &&
+        edition != DM1_MELEE_EDITION_FMTOWNS) return;
+    world->editionCreatureRanges[11] = 0x1314;
+    for (size_t i = 0; i < sizeof(older) / sizeof(older[0]); ++i)
+        world->editionCreatureProperties[older[i].type] = older[i].properties;
 }
 
 const struct CreatureBehaviorProfile_Compat*
@@ -3924,7 +3949,7 @@ static int orch_build_cmd_attack_champion_snapshot_compat(
     normalizedActionSkillIndex = plan.normalizedActionSkillIndex;
 
     in.dexterity = champion->attributes[CHAMPION_ATTR_DEXTERITY];
-    in.strengthActionHand = nativeMeleePc34 ? 0 :
+    in.strengthActionHand = nativeMeleePc34 || world->dm1MeleeEdition ? 0 :
         orch_cmd_attack_f0312_strength_action_hand_compat(
             world, champion, championIndex, weaponInfo, hasActionHandWeapon);
     in.skillLevelParry = F0888_ORCH_GetChampionF0303SkillLevel_Compat(
@@ -4013,7 +4038,9 @@ int F0322_ORCH_BuildDefenderSnapshot_Compat(
     {
         const uint8_t* luck = world->lifecycle.champions[championIndex]
             .statistics[LIFECYCLE_STAT_LUCK];
-        int legacy = world->pc34F0306FirstOperandFirst != 0;
+        int legacy = world->dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
+            world->dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS ||
+            world->pc34F0306FirstOperandFirst != 0;
         int current = luck[LIFECYCLE_STAT_CURRENT];
         int minimum = luck[LIFECYCLE_STAT_MINIMUM];
         int maximum = luck[LIFECYCLE_STAT_MAXIMUM];
@@ -22332,11 +22359,12 @@ static int orch_apply_f0207_creature_attack_compat(
                     world->pc34F0306FirstOperandFirst);
                 dexteritySource.resting = world->partyIsResting || world->lifecycle.rest.isResting;
             }
-            if (world->pc34F0306FirstOperandFirst) {
+            if (defender.useLegacyF0308LuckRange) {
                 meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
                     &attacker, &defender, &world->masterRng, &combat,
                     orch_resolve_f0230_champion_damage_source_compat,
-                    &sourceDamage, &postlude, &dexteritySource);
+                    &sourceDamage, &postlude, &dexteritySource,
+                    world->dm1MeleeEdition);
             } else {
                 meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForClampedSource_Compat(
                     &attacker, &defender, &world->masterRng, &combat,
@@ -24428,7 +24456,8 @@ static int orch_resolve_cmd_melee_runtime_compat(
     DM1_MeleeNativeSourceInputPc34 source;
     struct DungeonViewLight_Compat light;
     const struct ChampionState_Compat* champion;
-    if (!nativeMeleePc34) return dm1_v1_melee_resolve_runtime_f0231_pc34(
+    if (!nativeMeleePc34 && !world->dm1MeleeEdition)
+        return dm1_v1_melee_resolve_runtime_f0231_pc34(
         attacker, profile, defender, &world->masterRng, in, out);
     if (!world->things || !world->things->loaded || !world->dungeon ||
         !F0890b_ORCH_ComputeDungeonViewLight_Compat(world, &light)) return 0;
@@ -24440,6 +24469,7 @@ static int orch_resolve_cmd_melee_runtime_compat(
         champion, dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
             champion->inventory[CHAMPION_SLOT_FEET], world->party.direction),
         world->pc34F0306FirstOperandFirst);
+    source.edition = nativeMeleePc34 ? 0 : world->dm1MeleeEdition;
     source.resting = world->partyIsResting || world->lifecycle.rest.isResting;
     source.paletteIndex = light.paletteIndex;
     source.firstOperandFirst = world->pc34F0306FirstOperandFirst;
@@ -24846,7 +24876,7 @@ static int orch_apply_player_input_internal(
             }
             {
                 if (orch_build_cmd_attack_weapon_profile_compat(
-                        &weaponInfo, nativeMeleePc34 ?
+                        &weaponInfo, nativeMeleePc34 || world->dm1MeleeEdition ?
                             dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
                                 world->party.champions[input->commandArg1]
                                     .inventory[CHAMPION_SLOT_ACTION_HAND],

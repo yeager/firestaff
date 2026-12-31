@@ -593,6 +593,20 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
  }
  int pendingPitSet=dm1matrix_events(s,20,13,0,tick+1);
  int pitAlreadyOpen=(dm1central_square(s,20,13)&8)!=0;
+ if(starClick&&!pendingPitSet&&!pitAlreadyOpen&&(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==weight) {
+  /* Items from earlier fights still press the plate. Clear them too, then
+   * lay the Star down and lift it again as the last weight. */
+  static const int spots[4][2]={{64,124},{160,124},{76,130},{148,130}};
+  TIME_REQUIRE(dm1gem_store(s,fb),"stow the Star before clearing the other weights");
+  for(int item=0;item<32;item++) {
+   if((dm1central_square(s,20,13)&8)||dm1matrix_events(s,20,13,0,s->world.gameTick+1)||dm1matrix_events(s,20,13,0,s->world.gameTick))break;
+   if(dm1heal_click(s,fb,spots[item&3][0],spots[item&3][1])&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE)
+    TIME_REQUIRE(dm1gem_store(s,fb),"stow an item that still pressed the plate");
+  }
+  idle(s,3);pitAlreadyOpen=(dm1central_square(s,20,13)&8)!=0;
+  fprintf(stderr,"Time plate cleared pitOpen%d tick%u\n",pitAlreadyOpen,s->world.gameTick);
+  TIME_REQUIRE(pitAlreadyOpen&&dm1gem_retrieve(s,fb,weight),"the last weight opens the Gem pit and the Star returns to the cursor");
+ }
  if(!starClick||(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)!=weight||
     dm1cavern_owners(s,weight)!=1||chain_has(s,2,20,14,weight)||(!pendingPitSet&&!pitAlreadyOpen)||
     memcmp(weightPayload,wr+2,2))

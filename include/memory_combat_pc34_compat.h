@@ -362,6 +362,15 @@ int F0735_COMBAT_ResolveChampionMeleeWithStrength_Compat(
     void* strengthContext,
     struct CombatResult_Compat* out);
 
+/* The builds of DM1 whose combat code differs from PC 3.4. Unknown keeps the
+ * older isolated-caller behavior; PC 3.4 English is admitted on its own. */
+typedef enum DM1MeleeEdition {
+    DM1_MELEE_EDITION_UNKNOWN = 0,
+    DM1_MELEE_EDITION_ATARI_AMIGA2, /* MEDIA009: 16-bit int, unsigned Luck */
+    DM1_MELEE_EDITION_FMTOWNS,      /* MEDIA488: 32-bit int, unsigned Luck */
+    DM1_MELEE_EDITION_AMIGA36       /* MEDIA722, as PC 3.4 */
+} DM1MeleeEdition;
+
 int F0736_COMBAT_ResolveCreatureMelee_Compat(
     const struct CombatantCreatureSnapshot_Compat* attacker,
     struct CombatantChampionSnapshot_Compat* defender,
@@ -427,7 +436,8 @@ int F0736_COMBAT_ResolveCreatureMeleeForAtariF20Source_Compat(
     struct RngState_Compat* rng, struct CombatResult_Compat* out,
     DM1ChampionDamageResolver_Compat resolveDamage, void* context,
     DM1CreatureMeleePostlude_Compat* postlude,
-    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource);
+    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource,
+    DM1MeleeEdition edition);
 
 int F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
     const struct CombatantCreatureSnapshot_Compat* attacker,

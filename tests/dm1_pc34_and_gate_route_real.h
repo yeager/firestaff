@@ -8,36 +8,9 @@
 
 static int dm1and_mummy5(M11_GameViewState *s,unsigned char *fb)
 {
-    struct DungeonGroup_Compat *g=&s->world.things->groups[5];
-    AND_REQUIRE(g->creatureType==10&&g->count==0&&g->health[0]>0&&key_owner_count(s,0x1005)==1,
-        "the authentic single Mummy5 remains alive and physically owned");
-    for(int turn=0;turn<128&&g->health[0];turn++) {
-        AND_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
-        for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
-        int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,5,&x,&y,&cells);
-        struct ChampionState_Compat *actor=&s->world.party.champions[1];
-        static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
-        AND_REQUIRE(map==1&&dm1iron_actor_can_reach(s)&&actor->hp.current>0&&
-            dm1_v1_dungeon_get_object_subtype_pc34(s->world.things,actor->inventory[CHAMPION_SLOT_ACTION_HAND])==13,
-            "actual Mummy position and source-unblocked IAIDO retain the real Katana");
-        int d=actor->direction&3;
-        if(s->world.party.mapX+dx[d]!=x||s->world.party.mapY+dy[d]!=y) {
-            AND_REQUIRE(dm1iron_approach_one_input(s,x,y),"follow the actual corridor Mummy through normal collision-aware input");
-            continue;
-        }
-        int zx,zy,w,h;unsigned char actions[3];unsigned before=g->health[0];
-        AND_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&zx,&zy,&w,&h)&&
-            dm1heal_click(s,fb,zx+w/2,zy+h/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&
-            M11_GameView_GetActingActionIndices(s,actions)&&actions[0]==DM1_ACTION_SLASH&&
-            M11_GameView_GetV1ActionMenuRowZone(0,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&
-            s->actionDisabledTicks[1]>0,"normal action icon and row0 dispatch original Katana SLASH");
-        fprintf(stderr,"actual corridor Mummy5 %d,%d cells%02x HP%u->%u tick%u\n",x,y,cells,before,g->health[0],s->world.gameTick);
-        idle(s,5);
-    }
-    AND_REQUIRE(!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,0x1005)==0&&
-        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+5*16)==THING_NONE&&dm1iron_party_alive(s),
-        "the actual Mummy dies through ordinary actions and loses raw/typed physical ownership");
-    return 1;
+    /* The door fight on the way here may already have killed it. */
+    if(!s->world.things->groups[5].health[0]&&key_owner_count(s,0x1005)==0)return 1;
+    return dm1hold_mummy_group(s,fb,5);
 }
 
 static int dm1and_wall_events(const M11_GameViewState *s,int cell,uint32_t when)

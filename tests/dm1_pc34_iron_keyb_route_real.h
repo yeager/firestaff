@@ -165,9 +165,16 @@ static int dm1_pc34_iron_keyb_route_real(M11_GameViewState *s,unsigned char *fb)
     }
     KEYB_REQUIRE(dm1heal_walk(s,1,31,9,2)&&dm1keyb_pick(s,fb,31,10,0x2816,177),
         "acquire original Key Of B through ordinary floor input after the actual Screamer dies");
-    KEYB_REQUIRE(dm1heal_walk(s,1,24,10,2)&&dm1keyb_reusable_lock(s,fb,0x2816,177,50,24,11,25,11)&&
-        dm1heal_walk(s,1,25,12,2),
-        "consume that same Key Of B through reusable source50 and actually cross door25,11");
+    KEYB_REQUIRE(dm1heal_walk(s,1,24,10,2)&&dm1keyb_reusable_lock(s,fb,0x2816,177,50,24,11,25,11),
+        "consume that same Key Of B through reusable source50");
+    {
+        /* Another edition's damage rolls can bring Mummy5 into the doorway. */
+        int mx=-1,my=-1;unsigned cells=0;
+        if(s->world.things->groups[5].health[0]&&locate_group(s,5,&mx,&my,&cells)==1&&mx==25&&my<=12)
+            KEYB_REQUIRE(dm1hold_mummy_group(s,fb,5),"kill the Mummy that blocks the opened door");
+    }
+    KEYB_REQUIRE(dm1heal_walk(s,1,25,12,2),
+        "actually cross door25,11");
     KEYB_REQUIRE(pose(s,1,25,12,2)&&dm1iron_party_alive(s)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
         ((!ironReused&&key_owner_count(s,0x2815)==0&&dm1topaz_word(ironRaw)==THING_NONE)||
          (ironReused&&key_owner_count(s,0x2815)==1&&s->world.things->junks[21].type==33&&

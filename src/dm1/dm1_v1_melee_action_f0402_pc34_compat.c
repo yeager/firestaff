@@ -1770,9 +1770,16 @@ static int dm1_v1_melee_champion_is_lucky_f0308_pc34(
  * DFF6 signed JG and E029/E02E/E047 CBW bind all three Luck bytes to
  * signed char. Keep encoded bytes in the snapshot for normal raw writeback.
  * The old local helper above remains the compatibility contract. */
+/* The Atari ST, Amiga 2.x and FM Towns builds. */
+static int melee_source_media009(const DM1_MeleeNativeSourceInputPc34* source)
+{
+    return source->edition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
+        source->edition == DM1_MELEE_EDITION_FMTOWNS;
+}
+
 static int melee_lucky_for_source_pc34(
     struct CombatantChampionSnapshot_Compat* champion,
-    struct RngState_Compat* rng, int percentage, int* calls)
+    struct RngState_Compat* rng, int percentage, int* calls, int unsignedLuck)
 {
     int lucky=0, current, minimum, maximum, next;
     *calls=1;
@@ -1783,9 +1790,16 @@ static int melee_lucky_for_source_pc34(
     current=(int8_t)(uint8_t)champion->statisticLuck;
     minimum=(int8_t)(uint8_t)champion->statisticLuckMin;
     maximum=(int8_t)(uint8_t)champion->statisticLuckMax;
+    if (unsignedLuck) {
+        /* MEDIA029 reads unsigned bytes and does not double Luck. */
+        current=(uint8_t)champion->statisticLuck;
+        minimum=(uint8_t)champion->statisticLuckMin;
+        maximum=(uint8_t)champion->statisticLuckMax;
+    }
     if (current>0) {
         ++*calls;
-        lucky=F0732_COMBAT_RngRandom_Compat(rng,((unsigned)current)<<1)>percentage;
+        lucky=F0732_COMBAT_RngRandom_Compat(rng,
+            unsignedLuck?current:(int)((unsigned)current<<1))>percentage;
     }
     next=current+(lucky?-2:2);
     /* Original F0026 tests the lower bound first, then the upper bound. */
@@ -2208,6 +2222,8 @@ static int melee_resolve_damage_internal(
     gateIn.championCurrentHealth = attacker->currentHealth;
     gateIn.creatureType = defender->creatureType;
     gateIn.creatureDexterity = defender->dexterity;
+    /* MEDIA720 alone skips the attack for dexterity 255. */
+    if (source && melee_source_media009(source)) gateIn.creatureDexterity = 0;
     gateIn.creatureAttributes = defender->attributes;
     gateIn.isCandidateInvulnerable = defender->isCandidateInvulnerable;
     gateIn.actionHitProbability = weapon->hitProbability;
@@ -2234,7 +2250,8 @@ static int melee_resolve_damage_internal(
                 F0732_COMBAT_RngRandom_Compat(rng, 8);
             dexterity -= (int)(((long)(dexterity >> 1) * source->load) /
                                source->maximumLoad);
-            if (dexterity < 2) dexterity = 2;
+            /* MEDIA609 */
+            if (dexterity < 2 && !melee_source_media009(source)) dexterity = 2;
             if (source->resting) dexterity >>= 1;
             high = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
             low = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
@@ -2246,10 +2263,12 @@ static int melee_resolve_damage_internal(
         rand1 = F0732_COMBAT_RngRandom_Compat(rng, 32);
         out->rngCallCount++;
         dexThreshold = rand1 + defender->dexterity + doubledMapDifficulty - 16;
-        if (source) dexThreshold += source->paletteIndex << 1;
+        /* MEDIA722: darkness. */
+        if (source && !melee_source_media009(source))
+            dexThreshold += source->paletteIndex << 1;
         /* PC34 FIRES image29EE CMP/29F0 JA: unsigned WORD comparison.
          * A negative threshold wraps; legacy int snapshots keep old policy. */
-        dexOk = source ? ((uint16_t)dexterity > (uint16_t)dexThreshold)
+        dexOk = source && source->edition != DM1_MELEE_EDITION_FMTOWNS ? ((uint16_t)dexterity > (uint16_t)dexThreshold)
                        : dexterity > dexThreshold;
     }
 
@@ -2264,7 +2283,8 @@ static int melee_resolve_damage_internal(
     if (!dexOk && !rand2IsZero) {
         int luckyRngCalls = 0;
         int lucky = source ? melee_lucky_for_source_pc34(
-            attacker, rng, 75-gatePlan.normalizedHitProbability, &luckyRngCalls)
+            attacker, rng, 75-gatePlan.normalizedHitProbability, &luckyRngCalls,
+            melee_source_media009(source))
             : dm1_v1_melee_champion_is_lucky_f0308_pc34(
                 attacker, rng, 75-gatePlan.normalizedHitProbability, &luckyRngCalls);
         out->rngCallCount += luckyRngCalls;

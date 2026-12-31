@@ -24,8 +24,8 @@ int main(void)
     {
         const DM1_V1_F0600F0620SourceAuditPc34 *f0619 =
             dm1_v1_f0600_f0620_source_audit_find_pc34(619u);
-        if (!f0619 || strcmp(f0619->firestaff_owner,
-                             "missing: no F0635 zone-border resolver") != 0)
+        if (!f0619 || !strstr(f0619->firestaff_owner,
+                              "redmcsb_f0619_slot_box_border"))
             return 1;
     }
     if (dm1_v1_f0600_f0620_source_audit_find_pc34(599u) ||

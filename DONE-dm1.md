@@ -1,3 +1,28 @@
+## Combat rules of the older DM1 editions
+
+Atari ST, Amiga and FM Towns used simplified PC rules. The source and the
+tables in the original GRAPHICS.DAT files of Atari ST 1.2, 1.3 and Amiga 2.0
+(items 559 and 560) give:
+
+- Champions and creatures roll dexterity as F0311 does: load, sleep and chance
+  count. Champions hit too easily before, and creatures missed too often.
+- Hits follow each build of F0230 and F0231. With 16-bit numbers a slow
+  creature needs luck to be hit; darkness and the untouchable dexterity 255
+  exist only from MEDIA720 on; Luck counts single, not double (F0308).
+- Strength is rolled after the hit, with the weight of any held object, and
+  Diamond Edge, Hardcleave and Vorpal Blade have their effects.
+- Nine creature types are easier to frighten and the Water Elemental sees
+  farther (G0243).
+- BLOW HORN, HEAL, CALM and BRANDISH give no experience, and SHOOT gives 9 in
+  Atari ST 1.0 (G0497).
+
+In every edition a thrown flask that is no bomb lands with its contents
+(F0217); it vanished. The attack of a bow fills one byte and wraps (F0212).
+
+`dm1_v1_native_melee_kernel_pc34`, `m11_dm1_*_pages_real` and
+`dm1_v1_throw_shoot_pc34_compat` cover this. Weapon, armour, junk and the other
+action tables of those files equal the ones in Firestaff.
+
 ## Playing DM1 with mouse and keyboard in the real program
 
 Tried by hand-like clicks in the `firestaff` program, from the entrance to a

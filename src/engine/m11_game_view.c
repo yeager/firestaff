@@ -1360,6 +1360,17 @@ static int m11_draw_dm1_media009_wall_ornament(
     const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
     int globalIndex, int viewWallIndex, int unreadableLineCount);
 static int m11_is_dm1_media009(const M11_GameViewState* state);
+/* The combat rules and creature table of the edition. A loaded save brings a
+ * new world, so the runtime context binds them again. */
+static void m11_dm1_bind_melee_edition(M11_GameViewState *state)
+{
+    if (strcmp(state->sourceId, "dm1") != 0) return;
+    DM1_BindMeleeEdition_Compat(&state->world,
+        state->assetLoader.dm1Fmtowns ? DM1_MELEE_EDITION_FMTOWNS
+        : m11_is_dm1_media009(state) ? DM1_MELEE_EDITION_ATARI_AMIGA2
+        : state->assetLoader.dm1Amiga36 ? DM1_MELEE_EDITION_AMIGA36
+        : DM1_MELEE_EDITION_UNKNOWN);
+}
 static int m11_dm1_media009_object_graphic(const M11_GameViewState* state, int aspectIndex);
 static int m11_dm1_media009_projectile_visible(const M11_GameViewState* state,
                                              int forward, int side, int cell);
@@ -43911,6 +43922,7 @@ static int m11_start_with_menu_newgame_policy(
         }
     }
 
+    m11_dm1_bind_melee_edition(state);
     m11_refresh_hash(state);
     m11_mark_explored(state);
     m11_log_event(state, M11_COLOR_YELLOW, "T0: %s LOADED", spec->title);
@@ -52096,6 +52108,7 @@ static void m11_pc34_giggler_inventory_bind(M11_GameViewState*,
 static void m11_source_runtime_context(M11_GameViewState* state,
     struct DM1RuntimeContext_Compat* context)
 {
+    m11_dm1_bind_melee_edition(state);
     memset(context, 0, sizeof(*context));
     context->leaderHandThing = state->leaderHandObjectPresent
         ? state->leaderHandThing : THING_NONE;
@@ -86050,10 +86063,22 @@ static void m11_dm1_award_throw_xp(M11_GameViewState* state,
 
 /* F0407 reads G0497 before dispatch. Preserve the native media table
  * for both command entry points without changing the DM1 route. */
-static int m11_csb_action_base_xp_f0407(
+static int m11_action_base_xp_f0407(
     const M11_GameViewState *state, int action_index, int default_xp)
 {
     const CSB_V1_BootProfile *profile;
+    if (state && (state->world.dm1MeleeEdition == DM1_MELEE_EDITION_ATARI_AMIGA2 ||
+                  state->world.dm1MeleeEdition == DM1_MELEE_EDITION_FMTOWNS)) {
+        /* MENU.C G0497, MEDIA359, and item 560 of the Atari ST files: BLOW
+         * HORN, HEAL, CALM and BRANDISH teach nothing. SHOOT gives 9 in
+         * Atari ST 1.0. */
+        if (action_index == 4 || action_index == 36 || action_index == 37 ||
+            action_index == 41) return 0;
+        if (action_index == 32 &&
+            (!strcmp(state->bootAssetMd5, "b3cfd84e44cdf07ce2eeba47e87f772b") ||
+             !strcmp(state->bootAssetMd5, "7eee396993745e8af212f44d75ff6c1a"))) return 9;
+        return default_xp;
+    }
     if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) return default_xp;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     return profile ? csb_v1_runtime_action_base_xp_pc34(
@@ -92003,7 +92028,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
         return 0;
     }
     m11_write_csb_runtime_champion_vitals(state, championIndex);
-    actionExperienceGain = m11_csb_action_base_xp_f0407(
+    actionExperienceGain = m11_action_base_xp_f0407(
         state, chosen, beginPlan.actionExperienceGain);
     if (beginPlan.isMeleeContact) {
         unsigned char disabledTicks = (unsigned char)beginPlan.disabledTicks;
@@ -92232,7 +92257,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
     m11_write_csb_runtime_champion_vitals(state, championIndex);
     /* ReDMCSB MENU.C F0407 lines 1626-1628 applies the common G0497
      * action-XP tail for every action whose table entry is nonzero. */
-    actionExperienceGain = m11_csb_action_base_xp_f0407(
+    actionExperienceGain = m11_action_base_xp_f0407(
         state, actionIndex, beginPlan.actionExperienceGain);
     performed = m11_perform_non_melee_action(state, championIndex,
                                              (unsigned char)actionIndex,

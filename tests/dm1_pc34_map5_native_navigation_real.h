@@ -29,10 +29,32 @@ static int dm1rr_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
  return 1;
 #undef M4_NODE
 }
+/* A creature can fill the only passage and stay there. Turn to it and strike
+ * with the second champion's action row 0, by the same clicks a player uses. */
+static int dm1rr_strike_blocker(M11_GameViewState *s,unsigned char *fb)
+{
+ static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+ for(int d=0;d<4;d++){
+  int x=s->world.party.mapX+dx[d],y=s->world.party.mapY+dy[d];
+  if(x<0||y<0||dm1m4_group(s,5,x,y)<0)continue;
+  while((s->world.party.direction&3)!=d)
+   RR_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_TURN_RIGHT)!=M11_GAME_INPUT_IGNORED&&dm1cavern_wait_step_gate(s),"turn to the creature in the passage");
+  if(s->actionDisabledTicks[1])return 1;
+  int zx,zy,w,h;
+  if(M11_GameView_GetV1ActionIconCellZone(1,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&
+   M11_GameView_GetV1ActionMenuRowZone(0,&zx,&zy,&w,&h))(void)dm1heal_click(s,fb,zx+w/2,zy+h/2);
+  return 1;
+ }
+ return 1;
+}
 static int dm1rr_walk(M11_GameViewState *s,int x,int y,int d)
 {
  for(int n=0;n<256&&!pose(s,5,x,y,d);n++){
   RR_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1wt_poison(s),"actual move gates age before fresh native-group replanning");
+  /* Wait for a passing creature first, then fight for the passage. */
+  static unsigned char fb[320*200];
+  for(int wait=0;wait<2000&&!dm1rr_one(s,x,y,d,0);wait++)
+   RR_REQUIRE((wait<60||dm1rr_strike_blocker(s,fb))&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the party survives the wait for a free passage");
   RR_REQUIRE(dm1rr_one(s,x,y,d,0)&&dm1rr_one(s,x,y,d,1),"actual unobstructed native room edge, never a fabricated passage");
  }
  return pose(s,5,x,y,d);

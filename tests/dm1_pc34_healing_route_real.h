@@ -152,12 +152,18 @@ static int dm1heal_walk_with_teleporter_policy(M11_GameViewState *s,
         int k = route[--count], beforeM = s->world.party.mapIndex;
         int beforeX = s->world.party.mapX, beforeY = s->world.party.mapY;
         int beforeD = s->world.party.direction;
-        (void)M11_GameView_HandleInput(s, inputs[k]);
-        for (int tick = 0; tick < 5; ++tick) (void)M11_GameView_AdvanceIdleTick(s);
-        for (int tick = 0; tick < 30 && beforeM == s->world.party.mapIndex &&
-             beforeX == s->world.party.mapX && beforeY == s->world.party.mapY &&
-             beforeD == s->world.party.direction; ++tick)
-            (void)M11_GameView_AdvanceIdleTick(s);
+        /* A creature may stand in the way for a while: step again then. */
+        for (int attempt = 0; attempt < 8; ++attempt) {
+            (void)M11_GameView_HandleInput(s, inputs[k]);
+            for (int tick = 0; tick < 5; ++tick) (void)M11_GameView_AdvanceIdleTick(s);
+            for (int tick = 0; tick < 30 && beforeM == s->world.party.mapIndex &&
+                 beforeX == s->world.party.mapX && beforeY == s->world.party.mapY &&
+                 beforeD == s->world.party.direction; ++tick)
+                (void)M11_GameView_AdvanceIdleTick(s);
+            if (beforeM != s->world.party.mapIndex || beforeX != s->world.party.mapX ||
+                beforeY != s->world.party.mapY || beforeD != s->world.party.direction)
+                break;
+        }
         if (beforeM == s->world.party.mapIndex && beforeX == s->world.party.mapX &&
             beforeY == s->world.party.mapY && beforeD == s->world.party.direction) {
             fprintf(stderr, "healing route replay stalled at %d:(%d,%d,d%d), input=%d\n",

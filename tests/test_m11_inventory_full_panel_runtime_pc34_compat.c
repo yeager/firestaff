@@ -497,6 +497,9 @@ static void seed_inventory_view(M11_GameViewState* state,
     things->thingCounts[THING_TYPE_WEAPON] = 1;
 
     M11_GameView_Init(state);
+    /* Nothing closes these short-lived states; the sound thread must not
+     * go on reading one after its stack frame is reused. */
+    M11_Audio_Shutdown(&state->audioState);
     state->active = 1;
     state->showDebugHUD = 0;
     state->inventoryPanelActive = 1;

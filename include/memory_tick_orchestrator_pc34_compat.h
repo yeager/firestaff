@@ -452,8 +452,9 @@ struct GameWorld_Compat {
     int iigsCreatureProfileBound;
     DM1_V1_IigsCreatureInfo iigsCreatureInfo[27];
     struct CreatureBehaviorProfile_Compat iigsCreatureProfiles[27];
-    /* Theron's Quest: CREATURE_INFO Ranges and Properties of its own program,
-     * edition configuration and not save data.  0 keeps the PC 3.4 value. */
+    /* CREATURE_INFO Ranges and Properties of Theron's Quest and of the older
+     * DM1 editions (DM1_BindMeleeEdition_Compat): edition configuration and
+     * not save data.  0 keeps the PC 3.4 value. */
     uint16_t editionCreatureRanges[27];
     uint16_t editionCreatureProperties[27];
     struct CombatResult_Compat         pendingCombat;      /* Phase 13 */
@@ -524,6 +525,8 @@ struct GameWorld_Compat {
     /* ReDMCSB CHAMPION.C F0306 BUGX_XX is determined by the original
      * executable/compiler, not by dungeon data or a player preference. */
     int32_t                            pc34F0306FirstOperandFirst;
+    /* DM1MeleeEdition: which build of F0230, F0231, F0308 and F0311 runs. */
+    int32_t                            dm1MeleeEdition;
 
     /* Debug/diagnostic receipt stream. It is transient and deliberately
      * excluded from source save serialization and deterministic world hash. */
@@ -1276,6 +1279,11 @@ int F0890b_ORCH_ComputeDungeonViewLight_Compat(
  * reduced behaviour profile. */
 int F0890d_ORCH_GetCreatureInfoPc34Compat(
     int creatureType, struct DM1CreatureInfo_Compat* out);
+/* Selects F0230, F0231, F0308 and F0311 and the creature table of a DM1
+ * edition. Call it again after a save has replaced the world. */
+void DM1_BindMeleeEdition_Compat(struct GameWorld_Compat* world,
+                                 DM1MeleeEdition edition);
+
 int F0890d_ORCH_GetCreatureInfoForWorld_Compat(
     const struct GameWorld_Compat* world, int creatureType,
     struct DM1CreatureInfo_Compat* out);

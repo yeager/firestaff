@@ -7,15 +7,15 @@
 
 /* The original single Mummy3 patrols the teleport-loop corridor. Follow
  * its live owner through ordinary moves and original IAIDO/Katana actions. */
-static int dm1hold_mummy(M11_GameViewState *s,unsigned char *fb)
+static int dm1hold_mummy_group(M11_GameViewState *s,unsigned char *fb,int mummy)
 {
-    struct DungeonGroup_Compat *g=&s->world.things->groups[3];
-    HOLD_REQUIRE(g->creatureType==10&&g->count==0&&g->health[0]>0&&key_owner_count(s,0x1003)==1,
-        "the authentic single Mummy3 remains alive and physically owned");
+    struct DungeonGroup_Compat *g=&s->world.things->groups[mummy];
+    HOLD_REQUIRE(g->creatureType==10&&g->count==0&&g->health[0]>0&&key_owner_count(s,0x1000|mummy)==1,
+        "the authentic single Mummy remains alive and physically owned");
     for(int turn=0;turn<128&&g->health[0];turn++) {
         HOLD_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
         for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
-        int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,3,&x,&y,&cells);
+        int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,mummy,&x,&y,&cells);
         struct ChampionState_Compat *actor=&s->world.party.champions[1];
         static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
         HOLD_REQUIRE(map==1&&dm1iron_actor_can_reach(s)&&actor->hp.current>0&&
@@ -32,13 +32,17 @@ static int dm1hold_mummy(M11_GameViewState *s,unsigned char *fb)
             M11_GameView_GetActingActionIndices(s,actions)&&actions[0]==DM1_ACTION_SLASH&&
             M11_GameView_GetV1ActionMenuRowZone(0,&zx,&zy,&w,&h)&&dm1heal_click(s,fb,zx+w/2,zy+h/2)&&
             s->actionDisabledTicks[1]>0,"normal action icon and row0 dispatch original Katana SLASH");
-        fprintf(stderr,"actual corridor Mummy3 %d,%d cells%02x HP%u->%u tick%u\n",x,y,cells,before,g->health[0],s->world.gameTick);
+        fprintf(stderr,"actual corridor Mummy%d %d,%d cells%02x HP%u->%u tick%u\n",mummy,x,y,cells,before,g->health[0],s->world.gameTick);
         idle(s,5);
     }
-    HOLD_REQUIRE(!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,0x1003)==0&&
-        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+3*16)==THING_NONE&&dm1iron_party_alive(s),
+    HOLD_REQUIRE(!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,0x1000|mummy)==0&&
+        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+mummy*16)==THING_NONE&&dm1iron_party_alive(s),
         "the actual Mummy dies through ordinary actions and loses raw/typed physical ownership");
     return 1;
+}
+static int dm1hold_mummy(M11_GameViewState *s,unsigned char *fb)
+{
+    return dm1hold_mummy_group(s,fb,3);
 }
 
 /* Food may die on a different floor when legitimate action RNG changes.

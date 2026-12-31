@@ -517,6 +517,9 @@ int main(void)
          * one random miss as a platform regression. */
         while (group_health_total(&game.world.things->groups[169]) >=
                    monsterHpBeforePunch && punchAttempts < 24) {
+            /* The attack that hurt this one champion was checked above. */
+            game.world.party.champions[0].hp.current =
+                game.world.party.champions[0].hp.maximum;
             for (i = 0; i < 32 && game.actionDisabledTicks[0] > 0; ++i)
                 (void)M11_GameView_AdvanceIdleTick(&game);
             if (!M11_GameView_GetV1ActionIconCellZone(0, &x, &y, &w, &h) ||
@@ -565,9 +568,12 @@ int main(void)
             "authentic group 169 remains alive before recurrence probe");
     attackAfterFirstEncounter = game.world.lifecycle.lastCreatureAttackTime;
     game.world.magic.partyShieldDefense = 100u;
-    for (i = 0; i < 1500; ++i) {
+    /* Amiga 3.6 waits for its sounds in real time: three attacks suffice. */
+    for (i = 0; i < 1500 && repeatedGroup169Attacks < 3; ++i) {
         int emissionIndex;
         if (game.partyDead || game.world.partyDead) break;
+        game.world.party.champions[0].hp.current =
+            game.world.party.champions[0].hp.maximum;
         (void)M11_GameView_AdvanceIdleTick(&game);
         for (emissionIndex = 0;
              emissionIndex < game.lastTickResult.emissionCount;

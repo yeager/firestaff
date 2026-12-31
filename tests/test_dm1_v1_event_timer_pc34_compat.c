@@ -155,7 +155,7 @@ static void test_heap_ordering_by_priority_and_index(void) {
     dm1v1_event_queue_init(&queue, 1000);
 
     memset(&ev, 0, sizeof(ev));
-    ev.type = DM1_EVENT_MOVE_PROJECTILE;
+    ev.type = DM1_EVENT_WATCHDOG;
     ev.map_time = DM1_MAP_TIME_MAKE(0, 500);
 
     ev.priority = 1;
@@ -207,7 +207,7 @@ static void test_pc34_same_type_slot_reuse_heap_history(void) {
     dm1v1_event_queue_init(&queue, 0);
 
     memset(&ev, 0, sizeof(ev));
-    ev.type = DM1_EVENT_MOVE_PROJECTILE;
+    ev.type = DM1_EVENT_WATCHDOG;
     ev.map_time = DM1_MAP_TIME_MAKE(0, 500);
     ev.priority = 0;
     TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 0,

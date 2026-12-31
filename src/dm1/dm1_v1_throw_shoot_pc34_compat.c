@@ -294,9 +294,11 @@ int dm1_v1_throw_projectile_plan_f0328_pc34(
     out->combatSoundIndex = 13;
     out->projectileSubtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
     if (in->thingType == THING_TYPE_POTION) {
-        (void)dm1_v1_thrown_potion_projectile_subtype_pc34(
-            in->potionType, &out->projectileSubtype);
-        out->projectilePotionPower = in->potionPower;
+        /* PROJEXPL.C F0217:444-455: only the Ven and Ful bombs explode and
+         * vanish on impact. Every other flask lands with its contents. */
+        if (dm1_v1_thrown_potion_projectile_subtype_pc34(
+                in->potionType, &out->projectileSubtype))
+            out->projectilePotionPower = in->potionPower;
     }
     out->launchDirection =
         ((in->partyDirection & 3) + (in->throwSide & 1)) & 3;
@@ -360,10 +362,9 @@ int dm1_v1_projectile_launch_cell_pc34(int championCell, int direction) {
 }
 
 int dm1_v1_shoot_attack_pc34(int weaponShootAttack, int shootSkillLevel) {
-    int attack;
-    /* ReDMCSB: MENU.C F0407 line 1395. */
-    attack = (weaponShootAttack + shootSkillLevel) << 1;
-    return attack > 255 ? 255 : attack;
+    /* ReDMCSB: MENU.C F0407 line 1395. F0326 and F0212 take the attack in one
+     * byte, so a strong bow in skilled hands wraps around. */
+    return ((weaponShootAttack + shootSkillLevel) << 1) & 0xFF;
 }
 
 int dm1_v1_legacy_throw_attack_probe_pc34(int baseAttack, int throwSkillLevel) {
