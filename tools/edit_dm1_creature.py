@@ -409,6 +409,45 @@ def lord_order(model):
     model.maps["colour"][at] *= 1 + mud[:, None] * (np.array((0.42, 0.33, 0.24)) - 1)
 
 
+def scorpion(model):
+    """Fine pits and grime in the shell."""
+    fur(model, lambda p, tint: np.ones(len(p)), lambda p: np.ones_like(p), length=0.004, shade=0.15, relief=0.55)
+
+
+def mummy(model):
+    """Threads in the bandages, and dry skin without gloss."""
+    linen = lambda tint: np.clip(5 * (tint.max(1) - 0.30), 0, 1)
+    around = lambda p: np.stack([-p[:, 2] + 1e-3, 0.12 * np.ones(len(p)), p[:, 0]], 1)
+    fur(model, lambda p, tint: linen(tint), around, length=0.06, shade=0.06, relief=0.6)
+    p, _, at = model.texels()
+    skin = 1 - linen(model.maps["colour"][at])
+    rough = model.maps["surface"][at]
+    rough[:, 1] = np.maximum(rough[:, 1], 0.92 * skin)
+    model.maps["surface"][at] = rough
+
+
+def oitu(model):
+    """Old bone: pores, and stains that gather low on the shell and the legs."""
+    fur(model, lambda p, tint: np.clip(4 * tint.max(1) - 1, 0, 1), lambda p: np.ones_like(p), length=0.004, shade=0.12, relief=0.55)
+    p, _, at = model.texels()
+    pale = np.clip(4 * model.maps["colour"][at].max(1) - 1, 0, 1)
+    dirt = pale * np.clip(0.22 + 0.30 * stains(p, 0.08, 0.025) + 0.25 * np.clip(1 - p[:, 1], 0, 1), 0, 0.85)
+    model.maps["colour"][at] *= 1 + dirt[:, None] * (np.array((0.60, 0.46, 0.30)) - 1)
+
+
+def wasp(model):
+    """Hair on the thorax and a worn, pitted shell. The wings stay clean."""
+    hub = np.array((0.0, 1.28, 0.02))
+
+    def where(p, tint):
+        body = np.linalg.norm(p - hub, axis=1) < 0.30
+        return body * np.clip(3 - 9 * tint.max(1), 0, 1) * (np.abs(p[:, 0]) < 0.24)
+
+    fur(model, where, lambda p: (p - hub) * (1, 1, 0.3) + (0, -0.15, -0.1), length=0.07, shade=0.32, relief=0.9)
+    shell = lambda p, tint: (np.abs(p[:, 0]) < 0.20) * (p[:, 1] < 1.02) * 1.0
+    fur(model, shell, lambda p: np.ones_like(p), length=0.004, shade=0.13, relief=0.5)
+
+
 def ant_man(model):
     """Pits and stains in the shell, so that it reads as grown chitin and not as painted plate."""
     fur(model, lambda p, tint: np.clip(4 * tint.max(1), 0.2, 1), lambda p: np.ones_like(p), length=0.004, shade=0.17, relief=0.55)
@@ -489,7 +528,10 @@ def rock_pile(model):
 
 
 EYE = (0.055, 0.82, 0.40)
-EDITS = {1: swamp_slime, 9: golem, 16: trolin, 25: lord_order, 2: giggler, 4: rat, 20: water, 5: ruster, 7: rock_pile, 22: demon, 44: hound, 56: ant_man}
+EDITS = {
+    0: scorpion, 1: swamp_slime, 2: giggler, 4: rat, 5: ruster, 7: rock_pile, 9: golem, 10: mummy, 16: trolin,
+    17: wasp, 20: water, 21: oitu, 22: demon, 25: lord_order, 44: hound, 56: ant_man,
+}
 
 if __name__ == "__main__":
     creature, source, out = int(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
