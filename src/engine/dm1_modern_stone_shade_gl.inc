@@ -121,6 +121,28 @@
  " dx=(dx-s.ray*(dot(s.n,dx)/facing))*s.far;dy=(dy-s.ray*(dot(s.n,dy)/facing))*s.far;\n"
  " s.gx=vec2(dot(dx,along),dot(dx,upward))*scale;s.gy=vec2(dot(dy,along),dot(dy,upward))*scale;\n"
  " return true;}\n"
+ /* Texts cut into wall faces: cell, side and page. The pages follow the source
+  * page of 136 rows and show the wall face ahead (ReDMCSB DUNVIEW.C F0107).
+  * Returns the depth of the cut and the light on its lower edge. */
+ "uniform int stoneTextCount;uniform vec4 stoneTexts[8];\n"
+ /* A quadratic spline over 3 x 3 pixels rounds the steps of the letters. */
+ "vec2 stoneTextAt(int page,vec2 at){ivec2 b=ivec2(floor(at));vec2 f=fract(at)-0.5,sum=vec2(0);\n"
+ " vec3 wx=vec3(0.5*(0.5-f.x)*(0.5-f.x),0.75-f.x*f.x,0.5*(0.5+f.x)*(0.5+f.x)),wy=vec3(0.5*(0.5-f.y)*(0.5-f.y),0.75-f.y*f.y,0.5*(0.5+f.y)*(0.5+f.y));\n"
+ " for(int j=0;j<3;j++)for(int i=0;i<3;i++){ivec2 q=b+ivec2(i-1,j-1);if(q.x<0||q.y<0||q.x>159||q.y>110)continue;\n"
+ "  sum+=wx[i]*wy[j]*texelFetch(sourceOrnamentMap,q+ivec2(0,136+111*page),0).rg;}return sum;}\n"
+ "vec2 stoneText(StonePlace s,vec2 screen){\n"
+ " if(s.kind!=0||stoneTextCount==0)return vec2(0);\n"
+ " vec2 inside=-s.n.xz,cell=floor(s.at.xz+inside*0.5);int face=s.n.z<-0.5?0:s.n.x>0.5?1:s.n.z>0.5?2:3,page=-1;\n"
+ " for(int i=0;i<stoneTextCount;i++){vec4 q=stoneTexts[i];if(q.xy==cell&&int(q.z)==face){page=i;break;}}\n"
+ " if(page<0)return vec2(0);\n"
+ " vec2 across=vec2(-inside.y,inside.x),middle=cell+0.5-inside*0.5;\n"
+ " float row=(screen.y-stoneView.y)/stoneView.z;\n"
+ " vec2 at=vec2(160.0*(dot(s.at.xz-middle,across)+0.5),111.0*(1.0-stoneRise(row,s.far)));\n"
+ /* One output pixel can cover several page pixels along a side wall. */
+ " vec2 step_=vec2(160.0*length(vec2(dot(s.gx,vec2(1,0)),dot(s.gy,vec2(1,0))))*stoneTile,111.0*s.far/(stoneFocal*stoneView.z*0.7));\n"
+ " vec2 sum=vec2(0);int n=int(clamp(ceil(step_.x),1.0,4.0));\n"
+ " for(int i=0;i<n;i++)sum+=stoneTextAt(page,at+vec2(((float(i)+0.5)/float(n)-0.5)*step_.x,0));\n"
+ " return sum/float(n);}\n"
  /* The party stands on stairs and looks out (F0127 D0C, G0114, G0121 and
   * G0125). A handrail along each wall is level where the flight ends. Behind
   * the knee it climbs with stairs up (1) or drops with stairs down (-1). */

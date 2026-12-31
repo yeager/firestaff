@@ -157,6 +157,8 @@ typedef struct Dm1ModernPrimitive {
 
 /* Source metadata only. Door renderers remain gated pending art validation. */
 enum { DM1_MODERN_ROOMS=48 };
+/* The texts that a view can show, and the size of the wall ahead (G0163 D1C). */
+enum { DM1_MODERN_TEXTS=8, DM1_MODERN_TEXT_W=160, DM1_MODERN_TEXT_H=111 };
 
 typedef struct Dm1ModernSourceDoor {
     uint8_t present;
@@ -219,6 +221,12 @@ typedef struct Dm1ModernScene {
     /* The party stands on stairs up (1) or down (-1) and sees their rails. */
     int stairRail;
     struct { uint8_t x,z,face,kind; } room[DM1_MODERN_ROOMS];
+    /* Texts cut into wall faces, with faces as above. Each has a page of 224
+     * x DM1_MODERN_TEXT_H RGBA pixels, one after the other: red is the depth
+     * of the cut and green its lit edge. Hash tells the pages apart. */
+    int textCount;
+    struct { uint8_t x,z,face,unused; uint32_t hash; } text[DM1_MODERN_TEXTS];
+    const uint8_t *textPages;
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];

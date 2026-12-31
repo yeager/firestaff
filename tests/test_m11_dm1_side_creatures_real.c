@@ -66,6 +66,24 @@ int main(void)
             }
         }
     }
+    /* "VI ALTAR OF REBIRTH" shows as a scribble two squares away (F0107), which
+     * Modern replaces. The same text one square away is readable. */
+    for (int away = 1; away <= 2; ++away) {
+        static uint8_t scribble[224 * 136];
+        int pixels = 0;
+        view.world.party.mapIndex = view.world.partyMapIndex = 0;
+        view.world.party.mapX = 5 - away;
+        view.world.party.mapY = 17;
+        view.world.party.direction = 1;
+        view.presentationMode = M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        if (M11_GameView_CopyDm1ModernFarText(&view, scribble, sizeof(scribble)))
+            for (size_t i = 0; i < sizeof(scribble); ++i) pixels += scribble[i];
+        if (away == 1 ? pixels != 0 : pixels < 100) {
+            printf("FAIL: %d pixels of a text %d squares away\n", pixels, away);
+            ++failed;
+        }
+    }
     M11_GameView_Shutdown(&view);
     printf("%zu side creature views, %d failed\n",
            sizeof(cases) / sizeof(cases[0]), failed);

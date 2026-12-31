@@ -175,6 +175,12 @@ picture. The game view records the pixels. A later draw at the same place
 removes them. Text is cut into the wall, and plates take the light of the
 floor. Every Modern renderer uses this step, also translated text.
 
+F0107 shows any other text, further away or on a side wall, as a scribble.
+The carved stone shows the text itself. `modern_collect_texts` lists up to
+eight wall faces with a text in view and draws each as F0107 does on view wall
+D1C. The stone shader cuts these pages into their faces, so creatures and
+items stay in front. Without a GPU the scribble stays.
+
 ## Window size
 
 The source-owned presenter now also draws views without creatures at

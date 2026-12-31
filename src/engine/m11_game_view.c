@@ -2378,6 +2378,10 @@ static uint8_t s_m11_dm1_progressive_floor_ornaments[224u * 136u];
 static int s_m11_dm1_progressive_side_ordinal[3][2];
 /* F0107 text on the wall ahead, stored as color + 1. */
 static uint8_t s_m11_dm1_inscription_pixels[224u * 136u];
+/* Pixels that Modern draws anew: the scribble that F0107 shows for a text
+ * further away, and the sparks of a teleporter or fluxcage (F0113). */
+enum { M11_DM1_NOTE_FAR_TEXT=1, M11_DM1_NOTE_FIELD=2 };
+static uint8_t s_m11_dm1_surface_notes[224u * 136u];
 
 
 static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y)
@@ -2391,6 +2395,7 @@ static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y
         s_m11_dm1_progressive_fixture_pixels[at]=0u;
         s_m11_dm1_progressive_floor_ornaments[at]=0u;
         s_m11_dm1_inscription_pixels[at]=0u;
+        s_m11_dm1_surface_notes[at]=0u;
         s_m11_dm1_progressive_creature_pixels[at]=0u;
         s_m11_dm1_progressive_item_pixels[at]=0u;
     }
@@ -65265,7 +65270,7 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
  * light and smoke over the scene behind them. Each pixel keeps its color, so
  * a later writer such as a door or a creature retires it, and what the view
  * and its records held below it. */
-enum { M11_DM1_EFFECT_PAGES = 10 };
+enum { M11_DM1_EFFECT_PAGES = 11 };
 static struct {
     const M11_GameViewState *owner;
     int count;
@@ -65288,7 +65293,8 @@ static uint8_t *m11_dm1_modern_effect_record(int page)
         s_m11_dm1_progressive_door_pixels, s_m11_dm1_progressive_overlay_pixels,
         s_m11_dm1_progressive_fixture_pixels, s_m11_dm1_progressive_floor_ornaments,
         s_m11_dm1_inscription_pixels, s_m11_dm1_progressive_creature_pixels,
-        s_m11_dm1_progressive_item_pixels, s_m11_dm1_creature_background_index };
+        s_m11_dm1_progressive_item_pixels, s_m11_dm1_creature_background_index,
+        s_m11_dm1_surface_notes };
     return pages[page];
 }
 
@@ -71243,6 +71249,7 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         memset(s_m11_dm1_progressive_floor_ornaments,0,
                sizeof(s_m11_dm1_progressive_floor_ornaments));
         memset(s_m11_dm1_inscription_pixels,0,sizeof(s_m11_dm1_inscription_pixels));
+        memset(s_m11_dm1_surface_notes,0,sizeof(s_m11_dm1_surface_notes));
         memset(s_m11_dm1_progressive_side_ordinal,0,sizeof(s_m11_dm1_progressive_side_ordinal));
         /* ReDMCSB DUNVIEW.C F0098:2962-3000, F0128:8333-8434.
          * Save the oriented G78/G79 pair before walls, marks or sprites.
@@ -72490,6 +72497,7 @@ static int m11_draw_dm1_field_zone(M11_GameViewState* state,
                     if (pixel==14) tag=M11_DM1_ITEM_FIELD_14;
                 }
                 m11_dm1_modern_static_object_pixel(state, dstX+x, dstY+y);
+                s_m11_dm1_surface_notes[at]=M11_DM1_NOTE_FIELD;
                 if (tag==M11_DM1_ITEM_FIELD_4 || tag==M11_DM1_ITEM_FIELD_14)
                     s_m11_dm1_progressive_overlay_pixels[at]=tag;
                 if (tag>=M11_DM1_FIELD_UNDERLAY) {
@@ -75564,6 +75572,9 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             }
             m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,
                                                 xyz[1] + y);
+            if (r->inscriptionCapture && captured)
+                s_m11_dm1_surface_notes[(size_t)(xyz[1]+y)*224u +
+                    (size_t)(xyz[0]+x)] = M11_DM1_NOTE_FAR_TEXT;
             if (captured) {
                 if (pixel >= 16u) s_m11_dm1_modern_wall_ornaments.invalid = 1;
                 else {
@@ -113216,9 +113227,24 @@ int M11_GameView_CopyDm1ModernNativeColors(
         pixels[i]=s_m11_dm1_progressive_item_pixels[i] || tag>=M11_DM1_FIELD_UNDERLAY ||
             tag==M11_DM1_ITEM_FIELD_4 || tag==M11_DM1_ITEM_FIELD_14 ||
             tag==M11_DM1_THROWN_SHIRT;
-        if(tag>=M11_DM1_FIELD_UNDERLAY)pixels[i]=2;
+        if(tag>=M11_DM1_FIELD_UNDERLAY ||
+           (s_m11_dm1_surface_notes[i]==M11_DM1_NOTE_FIELD && !pixels[i]))pixels[i]=2;
     }
     return 1;
+}
+
+int M11_GameView_CopyDm1ModernFarText(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    int found=0;
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state))return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        pixels[i]=s_m11_dm1_surface_notes[i]==M11_DM1_NOTE_FAR_TEXT;
+        found|=pixels[i];
+    }
+    return found;
 }
 
 static void m11_dm1_modern_effects_exchange(const uint8_t *owners)

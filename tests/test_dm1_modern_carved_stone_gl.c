@@ -310,6 +310,37 @@ static int check_rooms(float *plain,float *hdr)
     return 0;
 }
 
+/* A text cuts into its own wall face at its own place, and nowhere else. */
+static int check_text(const float *plain,float *hdr)
+{
+    static uint8_t page[224*DM1_MODERN_TEXT_H*4];
+    /* View wall D1C starts at column 32 and row 9 of the page (G0163). */
+    for(int y=40;y<60;y++)for(int x=70;x<90;x++)page[(y*224+x)*4]=255;
+    scene.textPages=page;scene.textCount=1;
+    scene.text[0].x=6;scene.text[0].z=5;scene.text[0].face=3;scene.text[0].hash=1;
+    if(!draw(hdr))return 60;
+    double cut=0,before=0;
+    int stray=0,wrong=0;
+    for(int y=0;y<136*S;y++)for(int x=0;x<224*S;x++){
+        const float a=hdr[(y*W+x)*3],b=plain[(y*W+x)*3];
+        if(!isfinite(a) || a<0)return 61;
+        if(x>=105*S && x<119*S && y>=52*S && y<66*S){cut+=a;before+=b;}
+        if((x<98*S || x>=126*S || y<45*S || y>=73*S) && fabsf(a-b)>0.0001f)stray++;
+    }
+    printf("text: %.2f of the light of the wall, %d stray pixels\n",cut/before,stray);
+    if(stray || !(cut<0.35*before)){fputs("the text is wrong\n",stderr);return 62;}
+    /* A changed page with a new number replaces the old one. */
+    memset(page,0,sizeof(page));scene.text[0].hash=2;
+    if(!draw(hdr))return 63;
+    for(int i=0;i<N*3;i++)wrong+=fabsf(hdr[i]-plain[i])>0.0001f;
+    page[0]=255;scene.text[0].hash=3;scene.text[0].face=1;
+    if(!draw(hdr))return 64;
+    for(int i=0;i<N*3;i++)wrong+=fabsf(hdr[i]-plain[i])>0.0001f;
+    scene.textCount=0;scene.textPages=NULL;
+    if(wrong){fputs("an old or hidden text shows\n",stderr);return 65;}
+    return 0;
+}
+
 int main(void)
 {
     float *base=calloc(N*3,sizeof(float)),*carved=calloc(N*3,sizeof(float));
@@ -393,6 +424,8 @@ int main(void)
     if(marked)return marked;
     int rooms=check_rooms(carved,again);
     if(rooms)return rooms;
+    int text=check_text(carved,again);
+    if(text)return text;
     int side=check_bands();
     if(side){fprintf(stderr,"side bands failed: %d\n",side);return side;}
     dm1_modern_gl_adapter_destroy(&adapter);

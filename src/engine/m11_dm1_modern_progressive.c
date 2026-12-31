@@ -1497,6 +1497,57 @@ static void modern_collect_rooms(const M11_GameViewState *view,Dm1ModernScene *s
     }
 }
 
+/* List the texts that the stone camera can see in the view, except the one on
+ * the wall ahead, which F0107 writes itself (dm1_modern_marks.h). */
+static void modern_collect_texts(const M11_GameViewState *view,Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,const uint8_t (*palette)[3])
+{
+    enum { PAGE=SOURCE_W*DM1_MODERN_TEXT_H*4, LEFT=32, TOP=9 };
+    static LateralFill none;
+    static uint8_t pages[DM1_MODERN_TEXTS*PAGE],page[SOURCE_W*SOURCE_H];
+    const int direction=view->world.party.direction&3;
+    int lastX=-1,lastZ=-1,lastFace=-1;
+    unsigned most=1;
+    scene->textCount=0;
+    memset(scene->text,0,sizeof(scene->text));
+    scene->textPages=pages;
+    for(int i=16;i<32;i++){
+        const unsigned light=54u*palette[i][0]+183u*palette[i][1]+19u*palette[i][2];
+        if(light>most)most=light;
+    }
+    for(int px=-2*LATERAL_MARGIN;px<2*(SOURCE_W+LATERAL_MARGIN);px++){
+        float depth,along;
+        SideFace hit;
+        if(!lateral_stone_ray(view,scene,camera,&none,1,LATERAL_CENTER_X+0.5f*px+0.25f,
+               &depth,&along,&hit) || (hit.forward==1 && !hit.side && !hit.face))continue;
+        const int face=(direction+hit.face+2)&3;
+        /* Neighbouring columns mostly show the same face. */
+        if(hit.x==lastX && hit.z==lastZ && face==lastFace)continue;
+        lastX=hit.x;lastZ=hit.z;lastFace=face;
+        int at=0;
+        while(at<scene->textCount && (scene->text[at].x!=hit.x || scene->text[at].z!=hit.z ||
+              scene->text[at].face!=face))at++;
+        if(at<scene->textCount)continue;
+        if(at==DM1_MODERN_TEXTS)break;
+        const unsigned key=M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,NULL);
+        if(key<DM1_MODERN_FACE_TEXT || key>=DM1_MODERN_FACE_STAIRS ||
+           !M11_GameView_DrawDm1ModernWallFace(view,hit.forward,hit.side,hit.face,page))continue;
+        uint8_t *out=pages+(size_t)at*PAGE;
+        memset(out,0,PAGE);
+        for(int y=0;y<DM1_MODERN_TEXT_H;y++)for(int x=0;x<DM1_MODERN_TEXT_W;x++){
+            const unsigned mark=page[(TOP+y)*SOURCE_W+LEFT+x];
+            if(mark==255u || !(mark&128u))continue;
+            const uint8_t *c=palette[16u|(mark&15u)];
+            out[(y*SOURCE_W+x)*4+(54u*c[0]+183u*c[1]+19u*c[2]>most/2u?1:0)]=255u;
+        }
+        scene->text[at].x=(uint8_t)hit.x;scene->text[at].z=(uint8_t)hit.z;
+        scene->text[at].face=(uint8_t)face;
+        const uint64_t hash=lateral_hash(UINT64_C(1469598103934665603),out,PAGE);
+        scene->text[at].hash=(uint32_t)(hash^hash>>32);
+        scene->textCount++;
+    }
+}
+
 /* Note how far away the creatures and items of a finished band are. Returns
  * the distances, or NULL when there are none. */
 static const uint8_t *lateral_note_things(const Dm1ModernCamera *camera,
@@ -5865,6 +5916,18 @@ static int progressive_compose(const M11_GameViewState *view,
             scene.sourceWallBevel=frameBevel;
         }
     }
+    /* Cut texts further away into the stone. F0107 shows a scribble there. */
+    static uint8_t farText[SOURCE_W*SOURCE_H];
+    int texts=0;
+    scene.textCount=0;
+    if(scene.carvedStone && havePigment){
+        modern_collect_texts(view,&scene,&camera,(const uint8_t (*)[3])pigment);
+        if(M11_GameView_CopyDm1ModernFarText(view,farText,sizeof(farText)))
+            for(unsigned i=0;i<sizeof(farText);i++){
+                farText[i]=farText[i] && !owner[i];
+                if(farText[i]){owner[i]=1u;texts=1;}
+            }
+    }
     /* The GPU can redraw the remaining dungeon fixtures as well. The CPU
      * fallback removes them again and keeps the original pixels. */
     int fixtures=0;
@@ -6000,6 +6063,8 @@ static int progressive_compose(const M11_GameViewState *view,
     if(live)s_motion_meshes=gpuPresented && creatures>0;
     if(scale>4 && !gpuPresented)return 0;
     if(!gpuPresented){
+        if(texts)for(unsigned i=0;i<sizeof(farText);i++)if(farText[i])owner[i]=0;
+        scene.textCount=0;
         if(fixtures){
             fixtures=0;
             for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(framePaint[i*4+3] && !frameOwners[i]){

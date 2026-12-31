@@ -93,6 +93,15 @@ int main(int argc,char **argv)
             for(int n=0;n<m->width*m->height;n++)
                 if(squares[n]>>5==4)squares[n]=(unsigned char)((squares[n]&~7u)|(unsigned)(name[4]-'0'));
         }
+        /* "bare" turns the square ahead into plain floor. */
+        if(strstr(name,"bare")){
+            const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
+            const int px=x+(dir==1)-(dir==3),py=y+(dir==2)-(dir==0);
+            if(px>=0 && py>=0 && px<m->width && py<m->height){
+                uint8_t *square=&view.world.dungeon->tiles[map].squareData[px*m->height+py];
+                *square=(uint8_t)((*square&0x10)|0x20);
+            }
+        }
         /* "prints" lets the party have walked over the open squares ahead,
          * as the magic footprints show them (DUNGEON.C F0172:2716). */
         view.championScents.count=0;

@@ -173,6 +173,7 @@ typedef struct GlState {
  int sourceDetailEnabled,temporalDetailEnabled,temporalReflectionEnabled;
  GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,creatureSkins,pointShadow,spriteArray,stoneMaps,panelPreview,sourceSurface,sourceOrnaments;
  SourceTextureCache sourceSurfaceCache,sourceOrnamentCache;
+ uint32_t sourceTextHash[DM1_MODERN_TEXTS]; /* Of the pages below the ornaments. */
  int panelPreviewReady;
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
@@ -226,6 +227,27 @@ static void upload_source_texture(GlApi *g,SourceTextureCache *cache,
  memcpy(cache->pixels,pixels,bytes);
  cache->bytes=bytes;cache->internal=internal;cache->format=format;
  cache->width=width;cache->height=height;
+}
+
+/* The ornaments of the source page with the text pages below them. */
+static void upload_text_pages(GlState *state,const Dm1ModernScene *scene){
+ enum { SOURCE=224*136*4, PAGE=224*DM1_MODERN_TEXT_H*4 };
+ static uint8_t packed[SOURCE+DM1_MODERN_TEXTS*PAGE];
+ SourceTextureCache *cache=&state->sourceOrnamentCache;
+ const int count=scene->textCount<DM1_MODERN_TEXTS?scene->textCount:DM1_MODERN_TEXTS;
+ const int height=136+count*DM1_MODERN_TEXT_H;
+ int same=cache->bytes==SOURCE&&cache->height==height;
+ if(scene->sourceWallOrnamentsRgba)memcpy(packed,scene->sourceWallOrnamentsRgba,SOURCE);
+ else memset(packed,0,SOURCE);
+ same=same&&!memcmp(cache->pixels,packed,SOURCE);
+ for(int i=0;i<count;i++)same=same&&state->sourceTextHash[i]==scene->text[i].hash;
+ if(same)return;
+ memcpy(packed+SOURCE,scene->textPages,(size_t)count*PAGE);
+ state->gl.TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,height,0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
+ memcpy(cache->pixels,packed,SOURCE);
+ cache->bytes=SOURCE;cache->internal=GL_RGBA8;cache->format=GL_RGBA;
+ cache->width=224;cache->height=height;
+ for(int i=0;i<count;i++)state->sourceTextHash[i]=scene->text[i].hash;
 }
 
 static int load_api(GlApi *g){
@@ -703,7 +725,10 @@ static const char fragment_shader[]=
  "   vec4 form=textureLod(stoneMaps,vec3(at,7.0),fine);\n"
  "   stoneForm.xy+=(form.yx*2.0-1.0)*0.5*close;stoneOpen*=mix(1.0,form.w,0.5*close);\n"
  "   stoneSkin.rgb*=mix(vec3(1),clamp(skin.rgb/0.80,0.5,1.3),0.6*close);}\n"
- "  if(roomPart>=0){stoneOpen*=roomHit.open;stoneSkin.rgb*=pow(max(roomHit.base,0.0),0.4545);}}\n"
+ "  if(roomPart>=0){stoneOpen*=roomHit.open;stoneSkin.rgb*=pow(max(roomHit.base,0.0),0.4545);}\n"
+ "  else{vec2 cut=stoneText(place,vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y));\n"
+ "   if(cut.x+cut.y>0.0){float deep=smoothstep(0.22,0.58,cut.x),lit=0.55*smoothstep(0.2,0.7,cut.y)*(1.0-deep);\n"
+ "    stoneSkin.rgb*=pow((1.0-0.86*deep)*(1.0+0.9*lit),0.4545);stoneOpen*=1.0-0.6*deep;}}}\n"
  "#endif\n"
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
@@ -2094,6 +2119,16 @@ static void stone_uniforms(const GlState *s,const Dm1ModernScene *scene,const Dm
   g->Uniform4fv(g->GetUniformLocation(s->program,"stoneRooms"),DM1_MODERN_ROOMS,&rooms[0][0]);
  }
  uniform_integer(g,s->program,"stoneRoomCount",scene->roomCount);
+ const int texts=scene->textPages&&scene->sourceSurfaceOwner?
+     scene->textCount<DM1_MODERN_TEXTS?scene->textCount:DM1_MODERN_TEXTS:0;
+ if(texts>0){
+  float faces[DM1_MODERN_TEXTS][4]={{0}};
+  for(int i=0;i<texts;i++){
+   faces[i][0]=scene->text[i].x;faces[i][1]=scene->text[i].z;faces[i][2]=scene->text[i].face;
+  }
+  g->Uniform4fv(g->GetUniformLocation(s->program,"stoneTexts"),DM1_MODERN_TEXTS,&faces[0][0]);
+ }
+ uniform_integer(g,s->program,"stoneTextCount",texts);
  uniform_integer(g,s->program,"stoneRail",scene->stairRail);
  uniform_integer(g,s->program,"stoneMapsReady",!stone_maps_active(s,scene)?0:
      scene->sourceSurfaceOwner?1:scene->worldBoundaryWalls?2:0);
@@ -3920,8 +3955,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  }
  int paintBox[4]={0,0,223,135}; /* First and last painted column and row. */
- if(scene->sourceWallOrnamentsRgba){
-  if(scene->sourceFramePaint){
+ const int textPages=scene->textCount>0&&scene->textPages&&scene->sourceSurfaceOwner;
+ if(scene->sourceWallOrnamentsRgba||textPages){
+  if(scene->sourceFramePaint&&scene->sourceWallOrnamentsRgba){
    int box[4]={224,136,-1,-1};
    for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(scene->sourceWallOrnamentsRgba[(y*224+x)*4+3]>127u){
     if(x<box[0])box[0]=x;
@@ -3936,7 +3972,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->ActiveTexture(GL_TEXTURE0+11);
   g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
   g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
-  upload_source_texture(g,&state->sourceOrnamentCache,GL_RGBA8,224,136,GL_RGBA,
+  if(textPages)upload_text_pages(state,scene);
+  else upload_source_texture(g,&state->sourceOrnamentCache,GL_RGBA8,224,136,GL_RGBA,
        scene->sourceWallOrnamentsRgba,224u*136u*4u);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);

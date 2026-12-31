@@ -4039,6 +4039,10 @@ int M11_GameView_CopyDm1ModernProgressiveDoorSurround(
  * Returns zero when there are none. */
 int M11_GameView_CopyDm1ModernMarks(const M11_GameViewState *state,
     const unsigned char *indexed,int stride,uint8_t *page,size_t capacity);
+/* Sets the pixels of the scribble that F0107 shows for a text that is not on
+ * the wall ahead. Returns zero when there are none. */
+int M11_GameView_CopyDm1ModernFarText(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 
 int M11_GameView_CopyDm1ModernProgressiveFixtures(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);

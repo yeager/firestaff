@@ -1,3 +1,12 @@
+## Wall texts at a distance in Modern
+
+F0107 (ReDMCSB DUNVIEW.C) draws a text as a scribble unless it is on the wall
+ahead. Modern smoothed that scribble into gray blobs. The carved stone now
+shows the text itself, cut into its wall face in perspective. Compared in 24
+original views with texts ahead, beside and behind a teleporter. Sparks of a
+teleporter in front of an alcove or a fitting now glow like the others.
+`dm1_modern_carved_stone_gl` and `m11_dm1_side_creatures_real` check it.
+
 ## Champions without mana keep the status boxes
 
 As soon as a champion with no mana joined, such as Halk, the status boxes, names,
