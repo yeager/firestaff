@@ -2438,6 +2438,10 @@ msgstr "唯有了解真相、追寻平衡之道， 你们才能猜出火焰法�
 msgid "GAME FROZEN"
 msgstr "游戏已冻结"
 
+#. M11_DM1_PRESENTED: Theron's Quest sleep screen; ReDMCSB COMMAND.C F0379.
+msgid "WAKE UP"
+msgstr "醒来"
+
 #. Original I34E ENDGAME.C F0444; selected English program raster.
 #: src/engine/m11_game_view.c:113469
 msgid "RESTART THIS GAME"
