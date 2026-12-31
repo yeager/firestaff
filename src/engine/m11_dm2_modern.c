@@ -38,13 +38,15 @@ static DM2_ModernScene s_last;  /* the same, from the frame before */
 
 /* A step or a turn of the party shows as a short glide. The game itself has
  * moved at once: only the camera is late. */
-enum { GLIDE_MS = 180, GLIDE_SLOW_MS = 70, GLIDE_PAUSE = 20 };
+enum { GLIDE_MS = 180, GLIDE_SLOW_MS = 70, GLIDE_PAUSE = 20,
+       GLIDE_LATE_MS = 24, GLIDE_HURRIES = 12 };
 static DM2_ModernScene s_from;  /* the last view from the square it left */
 static int s_pose[4];           /* map, x, y and direction of s_last */
 static int s_posed;
 static const DM2_ModernScene *s_shown; /* what the view shows now */
 static uint64_t s_glideStart, s_glideDrawn; /* 0 is no glide */
 static int s_glideFrames, s_glidePause;
+static int s_glideHurry; /* steps left that are drawn with fewer pixels */
 static int s_glideSide, s_glideAhead, s_glideTurn;
 
 void M11_Dm2Modern_SetRenderer(DM2_ModernRender render)
@@ -1603,6 +1605,7 @@ static const DM2_ModernScene *glide(const DM2_ModernScene *now)
                 s_glideStart = s_milliseconds > 16 ? s_milliseconds - 16 : 1;
                 s_glideDrawn = s_milliseconds;
                 s_glideFrames = 0;
+                if (s_glideHurry > 0) --s_glideHurry;
             }
         }
         s_pose[0] = map;
@@ -1616,6 +1619,9 @@ static const DM2_ModernScene *glide(const DM2_ModernScene *now)
     /* A computer that cannot keep up gets still pictures for a while. */
     if (s_glideFrames > 1 && s_milliseconds - s_glideDrawn > GLIDE_SLOW_MS)
         s_glidePause = GLIDE_PAUSE;
+    /* A picture that moves needs fewer pixels than one that stands still. */
+    if (s_glideFrames > 1 && s_milliseconds - s_glideDrawn > GLIDE_LATE_MS)
+        s_glideHurry = GLIDE_HURRIES;
     if (!s_milliseconds || s_milliseconds < s_glideStart || s_glidePause ||
         s_milliseconds - s_glideStart >= GLIDE_MS) {
         s_glideStart = 0;
@@ -1626,6 +1632,7 @@ static const DM2_ModernScene *glide(const DM2_ModernScene *now)
     part = (float)(s_milliseconds - s_glideStart) / (float)GLIDE_MS;
     done = part * part * (3.0f - 2.0f * part);
     way = *now;
+    way.hurry = s_from.hurry = s_glideHurry > 0;
     dm2_modern_glide_pose(s_glideSide, s_glideAhead, s_glideTurn, done, &s_from, &way);
     if (done >= 0.5f || !(s_glideSide || s_glideTurn)) return &way;
     s_from.seconds = now->seconds;
@@ -1688,6 +1695,7 @@ int M11_Dm2Modern_DrawSides(int scale, uint8_t *rgba, uint64_t *revision)
     int bodies = 0;
     if (!s_sides || !s_render || !s_shown || !rgba || !revision || scale < 1) return 0;
     scene = *s_shown;
+    scene.hurry = 0;
     /* Nothing is drawn again for a creature that only the view shows. */
     for (int i = 0; i < scene.body_count; ++i)
         if (s_glideStart || seen_beside(scene.bodies[i].x, scene.bodies[i].z, 0.6f))

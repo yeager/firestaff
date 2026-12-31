@@ -139,6 +139,16 @@ int main(int argc, char **argv)
           "near walls are brighter than far ones");
     check(dm2_modern_gl_render(&scene, other, W * 4) &&
           !memcmp(image, other, sizeof(image)), "a still view is repeated exactly");
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          !memcmp(image, other, sizeof(image)), "a kept view is the same");
+    /* A quick picture for a view on its way is a little softer. */
+    scene.hurry = 1;
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          memcmp(image, other, sizeof(image)) != 0 && apart(image, other) < 6,
+          "a quick picture is nearly the same");
+    scene.hurry = 0;
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          !memcmp(image, other, sizeof(image)), "and it leaves nothing behind");
     /* A picture in front of the end wall shows, one behind it does not. */
     for (size_t i = 0; i < sizeof(red); i += 4) { red[i] = 255; red[i + 3] = 255; }
     scene.quad_count = 1;

@@ -118,6 +118,11 @@ static struct {
     int width, height;
     /* The targets of the other picture, the view or its sides. */
     struct { GLuint names[5]; int size[2], sides; } spare;
+    /* The stone and the still figures of a view that has not changed, and a
+     * smaller picture for a view on its way. See keep_still and draw_scene. */
+    struct { GLuint fbo, color, depth, rough, rough_color; int width, height;
+             uint64_t seen, held; } still;
+    uint32_t built; /* counts the calls of build_geometry */
     int style; /* style of the baked stone, plus one */
     uint32_t frame;
     Dm2Texture textures[DM2_TEXTURES];
@@ -1653,8 +1658,14 @@ static void set_lamps(GLuint program, const DM2_ModernScene *scene)
     g->Uniform3fv(uniform(program, "lampTones"), scene->lamp_count, scene->lamp_tones[0]);
 }
 
+/* Still figures on walls and trees, see s_figures in m11_dm2_modern.c. */
+static int still_body(const DM2_ModernBody *body)
+{
+    return !body->kind && body->model >= 210;
+}
+
 static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
-                        const float frame[4])
+                        const float frame[4], int still)
 {
     static const struct { int size; size_t at; } fields[] = {
         { 3, offsetof(DM2_ModernMeshVertex, at) },
@@ -1667,7 +1678,10 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     GLint grid[DM2_SCENE_ROWS];
     static const float plain[3] = { 1, 1, 1 }; /* items carry theirs */
     float bounce[3];
-    if (!scene->body_count) return;
+    int any = 0;
+    for (int i = 0; i < scene->body_count; ++i)
+        any += still_body(&scene->bodies[i]) == still;
+    if (!any) return;
     if (!s_dm2gl.mesh)
         s_dm2gl.mesh = malloc(DM1_MODERN_SCULPT_MAX_INDICES * sizeof(*s_dm2gl.mesh));
     if (!s_dm2gl.mesh) return;
@@ -1698,7 +1712,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     for (int i = 0; i < scene->body_count; ++i) {
         const DM2_ModernBody *body = &scene->bodies[i];
         int count;
-        if (body->kind == 2) continue;
+        if (body->kind == 2 || still_body(body) != still) continue;
         if (!body->kind && (body->model < 0 || body->model >= DM2_BODY_FILES ||
                             !bind_skin(body->model))) continue;
         count = dm2_modern_body_build(body, s_dm2gl.mesh, DM1_MODERN_SCULPT_MAX_INDICES);
@@ -1859,6 +1873,70 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
     g->Disable(GL_BLEND);
 }
 
+static uint64_t mix(uint64_t hash, const void *data, size_t size)
+{
+    const uint8_t *from = data;
+    for (size_t i = 0; i < size; ++i) hash = (hash ^ from[i]) * 1099511628211ull;
+    return hash;
+}
+
+/* All that the stone and the still figures depend on. */
+static uint64_t still_key(const DM2_ModernScene *scene)
+{
+    uint64_t hash = mix(14695981039346656037ull, &s_dm2gl.built, sizeof(s_dm2gl.built));
+#define DM2_MIX(field) hash = mix(hash, &scene->field, sizeof(scene->field))
+    DM2_MIX(width); DM2_MIX(height); DM2_MIX(frame); DM2_MIX(reach);
+    DM2_MIX(party_x); DM2_MIX(party_y); DM2_MIX(direction); DM2_MIX(cells);
+    DM2_MIX(style); DM2_MIX(sky); DM2_MIX(day); DM2_MIX(light);
+    DM2_MIX(wall); DM2_MIX(floor); DM2_MIX(ceiling);
+    DM2_MIX(fog); DM2_MIX(mist); DM2_MIX(mist_shown); DM2_MIX(camera);
+    DM2_MIX(blob_count); DM2_MIX(lamp_count);
+#undef DM2_MIX
+    hash = mix(hash, scene->blobs, (size_t)scene->blob_count * sizeof(scene->blobs[0]));
+    hash = mix(hash, scene->lamps, (size_t)scene->lamp_count * sizeof(scene->lamps[0]));
+    hash = mix(hash, scene->lamp_tones, (size_t)scene->lamp_count * sizeof(scene->lamp_tones[0]));
+    for (int i = 0; i < scene->body_count; ++i)
+        if (still_body(&scene->bodies[i]))
+            hash = mix(hash, &scene->bodies[i], sizeof(scene->bodies[i]));
+    return hash ? hash : 1;
+}
+
+/* Room for the still part, of the same kind as the targets. */
+static int still_target(int width, int height)
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    if (s_dm2gl.still.width == width && s_dm2gl.still.height == height) return s_dm2gl.still.fbo != 0;
+    if (s_dm2gl.still.fbo) {
+        g->DeleteFramebuffers(1, &s_dm2gl.still.fbo);
+        g->DeleteFramebuffers(1, &s_dm2gl.still.rough);
+        g->DeleteRenderbuffers(1, &s_dm2gl.still.color);
+        g->DeleteRenderbuffers(1, &s_dm2gl.still.depth);
+        g->DeleteRenderbuffers(1, &s_dm2gl.still.rough_color);
+    }
+    memset(&s_dm2gl.still, 0, sizeof(s_dm2gl.still));
+    s_dm2gl.still.width = width;
+    s_dm2gl.still.height = height;
+    g->GenFramebuffers(1, &s_dm2gl.still.rough);
+    g->BindFramebuffer(GL_FRAMEBUFFER, s_dm2gl.still.rough);
+    s_dm2gl.still.rough_color = buffer(GL_RGBA8, 0, width, height, GL_COLOR_ATTACHMENT0);
+    g->GenFramebuffers(1, &s_dm2gl.still.fbo);
+    g->BindFramebuffer(GL_FRAMEBUFFER, s_dm2gl.still.fbo);
+    s_dm2gl.still.color = buffer(GL_RGBA8, 4, width, height, GL_COLOR_ATTACHMENT0);
+    s_dm2gl.still.depth = buffer(GL_DEPTH_COMPONENT24, 4, width, height, GL_DEPTH_ATTACHMENT);
+    return g->CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+}
+
+/* Copies the still part between the picture and its store. */
+static void copy_still(int keep, int width, int height)
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    g->BindFramebuffer(GL_READ_FRAMEBUFFER, keep ? s_dm2gl.sampleFbo : s_dm2gl.still.fbo);
+    g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, keep ? s_dm2gl.still.fbo : s_dm2gl.sampleFbo);
+    g->BlitFramebuffer(0, 0, width, height, 0, 0, width, height,
+                       GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    g->BindFramebuffer(GL_FRAMEBUFFER, s_dm2gl.sampleFbo);
+}
+
 static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
 {
     const Dm2Gl *g = &s_dm2gl.gl;
@@ -1873,12 +1951,21 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
     const int width = scene->width, height = scene->height;
     const int changed = geometry_changed(scene);
     const int count = changed ? build_geometry(scene) : s_dm2gl.count;
-    int crafted = 0;
+    const int sides = scene->gap[1] > scene->gap[0];
+    const char *setting = getenv("FIRESTAFF_DM2_MODERN_KEEP_STILL");
+    const int can_keep = !sides && (!setting || strcmp(setting, "0") != 0);
+    int crafted = 0, held = 0, drawn_width = width, drawn_height = height;
     ++s_dm2gl.frame;
+    s_dm2gl.built += (uint32_t)changed;
     if (count < 1) return 0;
-    if (!bake_stone(scene->style) || !make_targets(width, height, scene->gap[1] > scene->gap[0])) return 0;
+    if (!bake_stone(scene->style) || !make_targets(width, height, sides)) return 0;
+    if (!sides && !still_target(width, height)) return 0;
+    if (scene->hurry && !sides) {
+        drawn_width = width * 2 / 3;
+        drawn_height = height * 2 / 3;
+    }
     g->BindFramebuffer(GL_FRAMEBUFFER, s_dm2gl.sampleFbo);
-    g->Viewport(0, 0, width, height);
+    g->Viewport(0, 0, drawn_width, drawn_height);
     g->ActiveTexture(GL_TEXTURE0);
     g->BindVertexArray(s_dm2gl.vao);
     g->Disable(GL_BLEND);
@@ -1896,36 +1983,54 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
             const int farEnd = (int)((scene->gap[1] - left - 1.0f) * scale);
             g->Scissor(part ? farEnd : 0, 0, part ? width - farEnd : nearEnd, height);
         }
-        draw_stone(scene, lens, frame, s_dm2gl.vbo, s_dm2gl.vertices, count, changed && !part);
+        const uint64_t key = can_keep && drawn_width == width ? still_key(scene) : 0;
+        held = key && key == s_dm2gl.still.held;
+        if (held) copy_still(0, width, height);
+        else {
+            draw_stone(scene, lens, frame, s_dm2gl.vbo, s_dm2gl.vertices, count, changed && !part);
+            draw_bodies(scene, lens, frame, 1);
+            /* The second time that nothing has changed it is worth a copy. */
+            if (key && key == s_dm2gl.still.seen) {
+                copy_still(1, width, height);
+                s_dm2gl.still.held = key;
+            }
+        }
+        if (key) s_dm2gl.still.seen = key;
         if (!part) crafted = place_crafts(scene);
         if (crafted) draw_stone(scene, lens, frame, s_dm2gl.craftVbo, s_crafts.moved, crafted, !part);
-        draw_bodies(scene, lens, frame);
+        draw_bodies(scene, lens, frame, 0);
         draw_quads(scene, lens, frame);
         if (scene->rain) draw_rain(scene, lens, frame);
     }
     g->Disable(GL_SCISSOR_TEST);
     g->BindFramebuffer(GL_READ_FRAMEBUFFER, s_dm2gl.sampleFbo);
-    g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, s_dm2gl.fbo);
-    g->BlitFramebuffer(0, 0, width, height, 0, 0, width, height,
+    g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, drawn_width < width ? s_dm2gl.still.rough : s_dm2gl.fbo);
+    g->BlitFramebuffer(0, 0, drawn_width, drawn_height, 0, 0, drawn_width, drawn_height,
                        GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (drawn_width < width) {
+        g->BindFramebuffer(GL_READ_FRAMEBUFFER, s_dm2gl.still.rough);
+        g->BindFramebuffer(GL_DRAW_FRAMEBUFFER, s_dm2gl.fbo);
+        g->BlitFramebuffer(0, 0, drawn_width, drawn_height, 0, 0, width, height,
+                           GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    }
     g->BindFramebuffer(GL_FRAMEBUFFER, s_dm2gl.fbo);
     g->PixelStorei(GL_PACK_ALIGNMENT, 4);
     g->PixelStorei(GL_PACK_ROW_LENGTH, stride / 4);
     g->ReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     g->PixelStorei(GL_PACK_ROW_LENGTH, 0);
     /* OpenGL counts rows from the bottom. */
-    for (int top = 0, bottom = height - 1; top < bottom; ++top, --bottom) {
-        uint8_t *a = rgba + (size_t)top * (size_t)stride;
-        uint8_t *b = rgba + (size_t)bottom * (size_t)stride;
-        for (int i = 0; i < width * 4; ++i) {
-            const uint8_t swap = a[i];
-            a[i] = b[i];
+    for (int top = 0, bottom = height - 1; top <= bottom; ++top, --bottom) {
+        uint32_t *a = (uint32_t *)(void *)(rgba + (size_t)top * (size_t)stride);
+        uint32_t *b = (uint32_t *)(void *)(rgba + (size_t)bottom * (size_t)stride);
+        const uint8_t solid[4] = { 0, 0, 0, 255 };
+        uint32_t alpha;
+        memcpy(&alpha, solid, sizeof(alpha));
+        for (int i = 0; i < width; ++i) {
+            const uint32_t swap = a[i] | alpha;
+            a[i] = b[i] | alpha;
             b[i] = swap;
         }
     }
-    for (int row = 0; row < height; ++row)
-        for (int column = 0; column < width; ++column)
-            rgba[(size_t)row * (size_t)stride + (size_t)column * 4u + 3u] = 255;
     return g->GetError() == GL_NO_ERROR;
 }
 

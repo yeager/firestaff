@@ -146,6 +146,7 @@ typedef struct DM2_ModernScene {
      * right and ahead it is, and how far it has turned right, in radians.
      * `start` is where that began. All 0 once it has arrived. */
     float camera[3], start[3];
+    int hurry;            /* 1 draws two thirds of the pixels, on a slow card */
     int rain;             /* strength from 1 to 4, or 0 */
     float slant;          /* the wind pushes it right, or left below zero */
     float seconds;        /* clock of flames, water and creatures */
