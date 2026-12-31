@@ -13,13 +13,11 @@ priority first. The faults that stopped the route are fixed, see
 
 1. Nobody has played the whole game by hand. On Atari ST 2.1 a script has
    played one party from New Game through the prison to the victory page. On
-   Amiga 3.1 and FM Towns English it has walked the main dungeon to the
-   victory page, and the prison on FM Towns. Health, mana and food were
-   refilled each time. Play it through in a window, on at least one edition,
-   and compare with an original or an emulator.
-2. FM Towns Japanese: the script's walk stops at a fight on level 6. Find out
-   whether the script or the game is wrong.
-3. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
+   Amiga 3.1 and FM Towns, English and Japanese, it has walked the main
+   dungeon to the ending, and the prison on FM Towns English. Health, mana and
+   food were refilled each time. Play it through in a window, on at least one
+   edition, and compare with an original or an emulator.
+2. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
    TELEPORTPARTY script that puts the party on a creature. Only custom
    dungeons can reach it.
 
@@ -28,7 +26,8 @@ priority first. The faults that stopped the route are fixed, see
 Measured in an emulator, see `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`.
 Maps 1 to 7 are identical to the original Atari ST 2.1 program for 160 ticks:
 party, creatures and random numbers. Not explained yet: map 0 after 30 ticks
-and map 8 after 70 ticks.
+and map 8 after 70 ticks (a creature's attack). In both the random numbers
+part first.
 
 ## CSB Modern creature bodies
 
