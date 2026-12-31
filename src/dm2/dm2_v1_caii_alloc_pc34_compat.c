@@ -285,6 +285,8 @@ int dm2_v1_caii_alloc_to_creature(
   slot[0x16] = 0xffu;
   slot[0x17] = 0xffu;
   slot[7] = 0;
+  slot[0x12] = 0xffu;                                 /* DM2_14cd_0802 */
+  slot[0x13] = 0;
 
   record[5] = (uint8_t)slot_index;                    /* record byte@5 */
   caii->alloc_count++;                                /* ddat.v1d4020 */
@@ -311,6 +313,18 @@ int dm2_v1_caii_alloc_to_creature(
   /* c_1c9a.cpp:5861-5866: grouped creatures start in mode 0x00,
    * ungrouped in 0x11. */
   slot[0x1a] = (dm2_v1_read_u16le(record + 8) != 0xffffu) ? 0x00u : 0x11u;
+
+  /* c_1c9a.cpp:5866-5875: a creature that is no fixture. The caller owns
+   * the animation step that follows (DM2_CREATURE_SOMETHING_1c9a_0a48). */
+  {
+    uint16_t ai_flags = 0;
+    if (g_ai_spec_flags_fn != 0 &&
+        g_ai_spec_flags_fn((int)record[4], &ai_flags) == 1 &&
+        (ai_flags & 0x1u) == 0u) {
+      dm2_v1_write_u16le(record + 10,
+          (uint16_t)((dm2_v1_read_u16le(record + 10) | 0x8000u) & ~0x4000u));
+    }
+  }
 
   receipt->allocated = 1;
   receipt->valid = 1;

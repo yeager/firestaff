@@ -43,6 +43,7 @@
 - Eating and drinking by clicking the mouth on the champion sheet works in Dungeon Master II even when no command list is open, in every edition. A health potion no longer lifts health above its maximum.
 - Hundreds of pictures in the Macintosh, Amiga and FM Towns editions of Dungeon Master II are now in their right place, and their colors are right.
 - The Amiga and FM Towns editions of Dungeon Master II play their closing animation after the credits.
+- Creatures in Dungeon Master II keep the original's pace: those on other levels no longer act too often, a wounded creature no longer speeds up in a long game, and creatures that fall to a level where they do not belong disappear and are replaced as in the original.
 - The JewelCase edition of Dungeon Master II now accepts the mouse in the game and plays its opening and closing movies.
 
 - Closed doors in the corridors beside you are visible again in DM1, in Original and Modern. Doors without decoration were missing there, and so was every door three squares away, so a closed door looked like an open passage.

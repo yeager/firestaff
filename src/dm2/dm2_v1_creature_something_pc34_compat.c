@@ -587,6 +587,10 @@ static const uint8_t zero_row[4] = { 0, 0, 0, 0 };
                 int skip00534 = 1;
                 if (map_current == map_home) {
                     skip00534 = 1;
+                } else if (v1e0584 == -1) {
+                    /* The byte before table1d607e has bit 0 set in the DOS
+                     * program: no slowdown. */
+                    skip00534 = 1;
                 } else if (v1e0584 < 0 || v1e0584 >= 0x2f) {
                     /* the source indexes table1d607e unchecked */
                     receipt->gdat_w1_out_of_span = 1;

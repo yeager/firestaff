@@ -4,6 +4,7 @@
  * party in melee, push it, reach it with a spell, and finally kill it with
  * exploding spells that leave clouds on the tile the dead champions' items
  * drop onto. */
+#include "dm2_test_allow_kind.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_creature.h"
 #include "dm2_v1_game_load_world_owner.h"
@@ -65,6 +66,7 @@ static int run(const char *archive, const char *save, const Place *at,
                                                   handle)))
         goto done;
     record[4] = type;
+    dm2_test_allow_kind(&candidate->dungeon, at->map, type);
     record[6] = 200;
     record[7] = 0;
     if (!dm2_v1_game_load_runtime_session_candidate_change_current_map_to(

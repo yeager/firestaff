@@ -124,7 +124,7 @@ int main(void)
     dm2_v1_source_timer_queue_init(&queue);
     assert(enqueue_timer(&queue, 4U, 1U, 1U, 9U) ==
            DM2_V1_SOURCE_TIMER_OK);
-    assert(enqueue_timer(&queue, 3U, 1U, 1U, 9U) ==
+    assert(enqueue_timer(&queue, 3U, 1U, 1U, 5U) ==
            DM2_V1_SOURCE_TIMER_OK);
     assert(enqueue_timer(&queue, 3U, 4U, 1U, 7U) ==
            DM2_V1_SOURCE_TIMER_OK);
@@ -147,7 +147,7 @@ int main(void)
     assert(timer.type == 4U && timer.actor == 1U && source_index == 7U);
     assert(dm2_v1_source_timer_pop_due(&queue, 3U, &timer, &source_index) ==
            DM2_V1_SOURCE_TIMER_OK);
-    assert(timer.type == 1U && timer.actor == 1U && source_index == 9U);
+    assert(timer.type == 1U && timer.actor == 1U && source_index == 5U);
     assert(dm2_v1_source_timer_pop_due(&queue, 3U, NULL, NULL) ==
            DM2_V1_SOURCE_TIMER_NOT_DUE);
 
@@ -162,8 +162,8 @@ int main(void)
            capture.types[0] == 1U && capture.source_indices[0] == 9U);
 
     /* DB14 bytes 6-7 refer to the source timerarray slot, not the additive
-     * queue ticket.  A unique source index can be cancelled; an ambiguous
-     * index must remain untouched. */
+     * queue ticket.  A slot that is taken is never handed out twice, so each
+     * index names one timer. */
     dm2_v1_source_timer_queue_init(&queue);
     assert(enqueue_timer(&queue, 6U, 0x1eU, 0U, 12U) ==
            DM2_V1_SOURCE_TIMER_OK);
@@ -174,8 +174,26 @@ int main(void)
     assert(dm2_v1_source_timer_cancel_source_index(&queue, 12U) == 0);
     assert(enqueue_timer(&queue, 8U, 0x1eU, 0U, 13U) ==
            DM2_V1_SOURCE_TIMER_OK);
-    assert(dm2_v1_source_timer_cancel_source_index(&queue, 13U) == 0);
-    assert(queue.count == 2U);
+    assert(queue.count == 2U && queue.source_indices[1] == 12U);
+    assert(dm2_v1_source_timer_cancel_source_index(&queue, 13U) == 1);
+    assert(queue.count == 1U && queue.source_indices[0] == 12U);
+
+    /* Creature slots keep tickets in 16 bits: numbers start over before
+     * 0xffff and pass by those in use. */
+    dm2_v1_source_timer_queue_init(&queue);
+    {
+        DM2_V1_SourceTimer think = make_timer(9U, 0x21U, 0U);
+        assert(dm2_v1_source_timer_enqueue_ticketed(
+                   &queue, &think, DM2_V1_SOURCE_TIMER_ANY_SLOT, NULL) == 1U);
+        queue.next_ticket = 0xfffdU;
+        assert(dm2_v1_source_timer_enqueue_ticketed(
+                   &queue, &think, DM2_V1_SOURCE_TIMER_ANY_SLOT, NULL) ==
+               0xfffeU);
+        assert(dm2_v1_source_timer_enqueue_ticketed(
+                   &queue, &think, DM2_V1_SOURCE_TIMER_ANY_SLOT, NULL) == 2U);
+        assert(queue.source_indices[0] == 0U && queue.source_indices[1] == 1U &&
+               queue.source_indices[2] == 2U);
+    }
 
     /* Refreshing a live hero damage timer preserves its slot identity but
      * changes dispatch order, as sktimer.cpp::DM2_timer_3a15_05f7 does. */

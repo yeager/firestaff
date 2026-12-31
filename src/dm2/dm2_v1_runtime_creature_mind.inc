@@ -137,6 +137,7 @@ typedef struct {
     /* current step */
     int p1, p2;
     int depth;
+    int gone; /* deleted while it moved */
 } DM2_Mind;
 
 static DM2_MindMemory g_dm2_mind_memory[256];
@@ -344,18 +345,26 @@ static unsigned mind_map_word(const DM2_Mind *m, int map, int offset)
 
 /* IS_CREATURE_ALLOWED_ON_LEVEL (SKULLWIN/c_querydb.cpp): the creature list
  * that follows the map's tiles, unless AI flag 0x4000 opens every map. */
-static int mind_allowed_on(DM2_Mind *m, int map)
+static int dm2_runtime_kind_allowed_on(const DM2_V1_DungeonData *dungeon,
+                                       const DM2_AIDefinition *ai, int type,
+                                       int map)
 {
     int count, base;
-    if (map < 0 || map >= m->dungeon->level_count) return 0;
-    if ((m->ai->w0AIFlags & 0x4000u) != 0u) return 1;
-    count = (int)((mind_map_word(m, map, 12) >> 4) & 0x0fu);
-    base = m->dungeon->raw_map_data_base + m->dungeon->level_offsets[map] +
-        m->dungeon->level_widths[map] * m->dungeon->level_heights[map];
-    if (base < 0 || base + count > m->dungeon->raw_size) return 0;
+    if (map < 0 || map >= dungeon->level_count) return 0;
+    if ((ai->w0AIFlags & 0x4000u) != 0u) return 1;
+    count = (int)((dm2_v1_dungeon_read_record_u16(dungeon, dungeon->raw_data +
+        DM2_DUNGEON_HEADER_SIZE + map * DM2_MAP_DESC_SIZE + 12) >> 4) & 0x0fu);
+    base = dungeon->raw_map_data_base + dungeon->level_offsets[map] +
+        dungeon->level_widths[map] * dungeon->level_heights[map];
+    if (base < 0 || base + count > dungeon->raw_size) return 0;
     for (int i = 0; i < count; ++i)
-        if (m->dungeon->raw_data[base + i] == m->type) return 1;
+        if (dungeon->raw_data[base + i] == type) return 1;
     return 0;
+}
+
+static int mind_allowed_on(DM2_Mind *m, int map)
+{
+    return dm2_runtime_kind_allowed_on(m->dungeon, m->ai, m->type, map);
 }
 
 /* DM2_19f0_045a: remember the tile under test and forget what earlier tests
@@ -3528,7 +3537,8 @@ static int mind_do_step(DM2_Mind *m, int code)
         if (!mind_go(m, 0x80, m->x, m->y, -1, -1, (facing + turn) & 3) &&
             !mind_go(m, 0x80, m->x, m->y, -1, -1, (facing - turn) & 3))
             (void)mind_turn(m, (facing + turn) & 3);
-        return m->result;
+        /* The dispatcher drops the answer (SKULL.EXE 0x1aacf7). */
+        return DM2_MIND_YES;
     }
     case 65: return mind_command(m, 0x13, DM2_MIND_YES);
     case 83: m->p1 = -1; m->p2 = 0;
@@ -3824,7 +3834,21 @@ static const DM2_MindList *mind_pick_list(DM2_Mind *m, int *index)
     return &dm2_mind_lists[rule[chosen].list];
 }
 
-/* DM2_13e4_01a3: what the creature can do right now. */
+/* DM2_13e4_01a3: can the creature act right now?  Drawn once per think, after
+ * the goal list is chosen; the message loop uses the same answer. */
+static void mind_get_ready(DM2_Mind *m)
+{
+    DM2_V1_CcmLoopReceipt *loop = m->goal->loop;
+    const int slow = 2 * (15 - (m->ai->w22 & 15));
+    if (loop && loop->init_01a3_runs != 0) return;
+    m->ready = mind_rand_n(m, slow + 1) + slow / 4 <=
+        (int)(uint8_t)((uint8_t)m->rt->tick_count - m->slot[4]);
+    if (loop) {
+        ++loop->init_01a3_runs;
+        loop->v1e058d = m->ready;
+    }
+}
+
 static int mind_open(DM2_Mind *m, DM2_RuntimeCcmGoalContext *goal,
                      uint8_t *slot)
 {
@@ -3883,11 +3907,8 @@ static int mind_open(DM2_Mind *m, DM2_RuntimeCcmGoalContext *goal,
         memory->position = DM2_MIND_NOWHERE;
     }
     m->memory = memory;
-    {
-        const int slow = 2 * (15 - (m->ai->w22 & 15));
-        m->ready = mind_rand_n(m, slow + 1) + slow / 4 <=
-            (int)(uint8_t)((uint8_t)rt->tick_count - slot[4]);
-    }
+    m->ready = goal->loop && goal->loop->init_01a3_runs != 0 &&
+        goal->loop->v1e058d;
     return 1;
 }
 
@@ -3962,7 +3983,7 @@ static int mind_think(DM2_Mind *m)
             return 1;
         }
         slot[0x1b] = (uint8_t)dir;
-        mind_target(m, x, y, m->map);
+        mind_target(m, x, y, 0); /* the source leaves the map bits clear */
         kind = mind_tile(m, x, y) >> 5;
         if (kind != 0 && kind != 7 &&
             (kind != 5 || !mind_teleporter_detail(m, x, y) ||
@@ -3970,6 +3991,7 @@ static int mind_think(DM2_Mind *m)
             slot[0x1a] = 2u;
         return 1;
     }
+    mind_get_ready(m);
     {
         const int careless = mind_randdir(m) == 0;
         if (mind_in_danger(m) && mind_flee(m, careless)) return 1;
@@ -4126,6 +4148,49 @@ static int mind_moves_tile(const DM2_Mind *m)
         0u && proven;
 }
 
+/* MOVE_RECORD_TO deletes a creature that would land on a level whose list
+ * lacks its kind (c_moverec.cpp:520-540): what it carries and what it leaves
+ * behind when it dies drop there, and it is taken off its old tile with
+ * nothing more to drop. (from_map, from_x, from_y) is where it stands now.
+ * Returns 1 when that happened. */
+static int dm2_runtime_creature_banished(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int16_t creature,
+    int from_map, int from_x, int from_y, int map, int x, int y)
+{
+    const DM2_V1_GameState *game =
+        (const DM2_V1_GameState *)rt->boot->dm2_state;
+    const uint8_t *record =
+        dm2_v1_record_pool_address(&rt->record_pools, creature);
+    const DM2_AIDefinition *ai = NULL;
+    uint16_t drops[DM2_DROP_SLOT_COUNT];
+    DM2_V1_DropPossessionReceipt drop;
+    DM2_V1_DeleteCreatureFullReceipt death;
+    if (!record || !game ||
+        !dm2_v1_creature_ai_spec_def((int)record[4], &ai) || !ai ||
+        dm2_runtime_kind_allowed_on(dungeon, ai, record[4], map) ||
+        dm2_v1_get_creature_at(&rt->record_pools, dungeon, from_map, from_x,
+                               from_y) != creature)
+        return 0;
+    memset(&drop, 0, sizeof(drop));
+    memset(&death, 0, sizeof(death));
+    for (int i = 0; i < DM2_DROP_SLOT_COUNT; ++i)
+        drops[i] = dm2_v1_creature_drop_slot_word((int)record[4], i);
+    (void)dm2_v1_drop_creature_possession(
+        &rt->record_pools, dungeon, map, &rt->session_rng,
+        dm2_v1_caii_get_ai_spec_flags_fn(), creature, x, y, 0, 1,
+        game->party_x, game->party_y, game->party_dir, drops, NULL, 0, &drop);
+    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
+    if (!dm2_v1_delete_creature_record_full(
+            &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
+            &rt->session_rng, from_map, (unsigned long)rt->tick_count, from_x,
+            from_y, 2, -1, game->party_x, game->party_y, game->party_dir,
+            drops, &death))
+        return 0;
+    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, from_map, from_x,
+                                         from_y);
+    return 1;
+}
+
 /* MOVE_RECORD_TO for the thinking creature: teleporters and pits first, then
  * the record, then the timer that is about to be queued again. */
 static int mind_move_to(DM2_Mind *m, int map, int x, int y)
@@ -4138,6 +4203,12 @@ static int mind_move_to(DM2_Mind *m, int map, int x, int y)
     (void)dm2_runtime_record_tile_destination(rt, m->dungeon, m->handle,
                                               facing, &map, &x, &y, &dir,
                                               &sound);
+    if (!mind_allowed_on(m, map) &&
+        dm2_runtime_creature_banished(rt, m->dungeon, m->handle, from_map,
+                                      from_x, from_y, map, x, y)) {
+        m->gone = 1;
+        return 1;
+    }
     damage = 20 * g_dm2_destination_falls;
     if (map != from_map || x != from_x || y != from_y) {
         const int occupied = dm2_v1_get_creature_at(
@@ -4244,6 +4315,7 @@ static int32_t mind_walk_now(DM2_Mind *m)
         if (operates) mind_operate_tile(m, from_x, from_y, 0);
         return 1;
     }
+    if (m->gone) return 0;
     if (operates) mind_operate_tile(m, m->x, m->y, 0);
     mind_one_step_less(m);
     return 0;
@@ -4497,6 +4569,7 @@ static int32_t mind_change_level(DM2_Mind *m)
             if (operates) mind_operate_tile(m, from_x, from_y, 0);
             return 1;
         }
+        if (m->gone) return 0;
         mind_sync(m, (uint16_t)m->handle);
     }
     if (operates) mind_operate_tile(m, m->x, m->y, 0);

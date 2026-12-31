@@ -8916,6 +8916,7 @@ typedef struct {
     unsigned long game_tick;
     int16_t *adj;              /* animation base and frame word */
     const uint8_t **anim_row;
+    DM2_V1_CcmLoopReceipt *loop; /* the think that is under way, or NULL */
 } DM2_RuntimeCcmGoalContext;
 
 static int32_t dm2_runtime_ccm_proceed_walking(
@@ -10324,6 +10325,7 @@ static int32_t dm2_runtime_ccm_proceed_walking(
             int handled = 0;
             const int32_t result = mind_proceed(&mind, command, &handled);
             if (handled) {
+                if (mind.gone) return DM2_V1_CCM_PROCEED_SUPPRESS_REQUEUE;
                 /* PROCEED_CCM (c_creature.cpp:3206): a command that failed
                  * ends the walk it belongs to. */
                 if (result != 0 &&
@@ -10814,6 +10816,7 @@ static int dm2_runtime_think_body(
             goal_context.game_tick = rt->tick_count;
             goal_context.adj = adj;
             goal_context.anim_row = &anim_row;
+            goal_context.loop = &ccm_receipt;
             slot = rt->caii.slots +
                    (size_t)rec[5] * DM2_V1_CAII_SLOT_SIZE;
             /* PROCEED_CCM sets glbCreatureTempTargetX/Y from
@@ -10848,7 +10851,7 @@ static int dm2_runtime_think_body(
                     &rt->session_rng,
                     creature_record,
                     &timer_copy,
-                    0,
+                    DM2_V1_SOURCE_TIMER_ANY_SLOT,
                     adj,
                     &anim_row,
                     &v1e0584,
@@ -10857,7 +10860,10 @@ static int dm2_runtime_think_body(
                     /* savegames1.b_03 is the Freeze Life counter: frozen
                      * creatures only push their timer 4 ticks ahead. */
                     rt->source_savegames1[3],
-                    rt->dungeon_level,
+                    /* The creature's map and the party's: creatures on
+                     * other levels act about four times slower
+                     * (c_1c9a.cpp:5597-5623). */
+                    map,
                     rt->dungeon_level,
                     /* c_ai.cpp's v1e0238 is the global sleep/wake lock,
                      * not the party-facing direction.  Passing view_dir
@@ -11442,6 +11448,16 @@ static int dm2_runtime_process_moverec_timer(
                         dungeon, map, x, y, destination_raw), destination_raw);
             int destination_contains = 0;
             int destination_actuator = 0;
+            if (dm2_runtime_creature_banished(
+                    rt, dungeon, record_handle, candidate_source_map,
+                    candidate_source_x, candidate_source_y, map, x, y)) {
+                dm2_v1_record_pool_set_free(&pool_backup);
+                free(dungeon_backup);
+                free(caii_backup);
+                if (receipt && receipt->handler_rejected_count > 0)
+                    receipt->handler_rejected_count--;
+                return 1;
+            }
             /* MOVE_RECORD_TO itself has no floor-only rule: whoever queued
              * the timer already chose a tile the record may occupy.  Only
              * solid rock and the map-exit class can never hold a record. */
@@ -11952,7 +11968,10 @@ static int dm2_runtime_alloc_new_creature_timer(
         dir = adx >= ady ? (dx <= 0 ? 1 : 3) : (dy <= 0 ? 2 : 0);
     }
     dir &= 3;
-    base_hp = (7 * (int)ai->BaseHP) >> 3;
+    /* The multiplier is 7; DOS adds one (c_dballoc.cpp:1229), v4 does not
+     * (skcrture.cpp:5605-5607). */
+    base_hp = ((rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA ? 7 : 8) *
+               (int)ai->BaseHP) >> 3;
     hp = base_hp + (int)dm2_v1_drops_rand16(
         &rt->session_rng, (uint16_t)((base_hp >> 3) + 1));
     if (hp <= 0 || hp > 0xffff) goto alloc_creature_rollback;
@@ -11974,7 +11993,7 @@ static int dm2_runtime_alloc_new_creature_timer(
     record[10] = 0u; record[11] = 0u;
     record[12] = 0u; record[13] = 0u;
     record[14] = 0u;
-    record[15] = (uint8_t)(0xf8u | (uint8_t)dir);
+    record[15] = (uint8_t)dir;
     head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
     if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
                                            record_handle) ||
@@ -11997,11 +12016,22 @@ static int dm2_runtime_alloc_new_creature_timer(
     if (dm2_v1_creature_something_1c9a_0a48_with_ai_spec(
             &rt->record_pools, &rt->caii, asset_loader, ai,
             &rt->session_rng, record_handle, adj, &animation, map,
-            source ? source->source_party_map : map, 0, 0, 0, x, y,
+            rt->dungeon_level, 0, 0, -1, x, y,
             (unsigned long)rt->tick_count, &something) < 0 ||
         !something.valid) {
         goto alloc_creature_rollback;
     }
+    if (record[5] != 0xffu && (int)record[5] < rt->caii.capacity) {
+        uint8_t *slot = rt->caii.slots +
+            (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
+        slot[8] = (uint8_t)adj[0];
+        slot[9] = (uint8_t)((uint16_t)adj[0] >> 8);
+        slot[10] = (uint8_t)adj[1];
+        slot[11] = (uint8_t)((uint16_t)adj[1] >> 8);
+    }
+    /* c_dballoc.cpp:1242 */
+    record[8] = 0u; record[9] = 0u;
+    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
     if (something.noise_would_queue) {
         dm2_v1_sound_queue_state_init(&sound_state, 0u);
         if (!dm2_v1_sound_queue_bind_entries(
@@ -13472,7 +13502,8 @@ static int dm2_runtime_actuate_wall_mecha_timer(
     memset(&generator_cb, 0, sizeof(generator_cb));
     generator_ctx.runtime = rt;
     generator_ctx.map = map;
-    generator_ctx.spx_v4 = 0;
+    generator_ctx.spx_v4 =
+        rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA;
     generator_cb.context = &generator_ctx;
     generator_cb.allocate = dm2_runtime_floor_generator_allocate;
     generator_cb.queue_teleport_noise = dm2_runtime_wall_generator_noise;
@@ -13660,7 +13691,8 @@ static int dm2_runtime_actuate_floor_mecha_timer(
                                              &resurrect_ctx);
     generator_ctx.runtime = rt;
     generator_ctx.map = map;
-    generator_ctx.spx_v4 = 1;
+    generator_ctx.spx_v4 =
+        rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA;
     generator_ctx.failed = 0;
     generator_cb.context = &generator_ctx;
     generator_cb.allocate = dm2_runtime_floor_generator_allocate;
@@ -14032,6 +14064,9 @@ static void dm2_runtime_creature_tile_opened(
         dm2_runtime_turn_creature(rt, dungeon, creature, direction);
         return;
     }
+    if (dm2_runtime_creature_banished(rt, dungeon, creature, from_map, from_x,
+                                      from_y, map, x, y))
+        return;
     if ((gs->current_level == map && gs->party_x == x && gs->party_y == y))
         return;
     memset(&timer, 0, sizeof(timer));
@@ -36549,6 +36584,13 @@ static int16_t dm2_runtime_alloc_new_creature(
     hp = hp_base + (int)dm2_v1_drops_rand16(
         &rt->session_rng, (uint16_t)((hp_base >> 3) + 1));
     if (hp <= 0 || hp > 0xffff) goto create_minion_rollback;
+    if (!dm2_runtime_kind_allowed_on(dungeon, ai, creature_type & 0x7fff,
+                                     map)) {
+        /* MOVE_RECORD_TO answers 1: no creature, and no fault either
+         * (c_moverec.cpp:520-540, c_dballoc.cpp:1240). */
+        ok = 1;
+        goto create_minion_rollback;
+    }
 
     dm2_runtime_record_wr16(rt, record, DM2_V1_RECORD_HANDLE_END);
     dm2_runtime_record_wr16(rt, record + 2, DM2_V1_RECORD_HANDLE_END);
@@ -36556,17 +36598,20 @@ static int16_t dm2_runtime_alloc_new_creature(
     record[4] = (uint8_t)creature_type;
     record[5] = 0xffu;
     dm2_runtime_record_wr16(rt, record + 6, (uint16_t)hp);
-    dm2_runtime_record_wr16(rt, record + 8, DM2_V1_RECORD_HANDLE_END);
+    /* No animation yet; 0 once it has its CAII slot. Any other value would
+     * start it as a member of a group (c_1c9a.cpp:5861-5866). */
+    dm2_runtime_record_wr16(rt, record + 8, 0xffffu);
     dm2_runtime_record_wr16(rt, record + 10, 0u);
     dm2_runtime_record_wr16(rt, record + 12,
         (uint16_t)((((unsigned)map & 0x3fu) << 10) |
                    (((unsigned)y & 0x1fu) << 5) | ((unsigned)x & 0x1fu)));
     if (context->spx_v4) {
         record[rt->record_pools.source_words_big_endian ? 14 : 15] =
-            (uint8_t)(0xfcu | (direction & 3u));
+            (uint8_t)(0xf8u | (direction & 3u));
     } else {
+        /* c_dballoc.cpp:1218-1219 keeps the direction bits only. */
         dm2_runtime_record_wr16(rt, record + 14,
-            (uint16_t)(0xf8ffu | ((direction & 3u) << 8)));
+            (uint16_t)((direction & 3u) << 8));
     }
     if (has_missile) {
         int16_t possession = DM2_V1_RECORD_HANDLE_END;
@@ -36614,6 +36659,24 @@ create_minion_done:
     free(raw_backup);
     context->failed = !ok;
     return DM2_V1_RECORD_HANDLE_NULL;
+}
+
+/* ALLOC_NEW_CREATURE's last step, after MOVE_RECORD_TO gave the creature its
+ * slot and first animation frame: word 8 becomes 0 (c_dballoc.cpp:1242). */
+static void dm2_runtime_new_creature_ready(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, uint8_t *record,
+    const int16_t adj[2], int map, int x, int y)
+{
+    if (record[5] != 0xffu && (int)record[5] < rt->caii.capacity) {
+        uint8_t *slot = rt->caii.slots +
+            (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
+        slot[8] = (uint8_t)adj[0];
+        slot[9] = (uint8_t)((uint16_t)adj[0] >> 8);
+        slot[10] = (uint8_t)adj[1];
+        slot[11] = (uint8_t)((uint16_t)adj[1] >> 8);
+    }
+    dm2_runtime_record_wr16(rt, record + 8, 0u);
+    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
 }
 
 static int16_t dm2_runtime_floor_generator_allocate(
@@ -36681,8 +36744,14 @@ static int16_t dm2_runtime_floor_generator_allocate(
         generator->failed = 1;
         return DM2_V1_RECORD_HANDLE_NULL;
     }
-    if (record[5] != 0xffu &&
-        (int)record[5] < generator->runtime->caii.capacity) {
+    if (record[5] == 0xffu) {
+        /* A fixture has no slot and no thoughts. */
+        dm2_runtime_record_wr16(generator->runtime, record + 8, 0u);
+        dm2_runtime_copy_tile_chain_to_image(generator->runtime, dungeon,
+                                             generator->map, x, y);
+        return creature;
+    }
+    if ((int)record[5] < generator->runtime->caii.capacity) {
         const uint8_t *slot = generator->runtime->caii.slots +
             (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE;
         adj[0] = (int16_t)((uint16_t)slot[8] | ((uint16_t)slot[9] << 8));
@@ -36694,12 +36763,14 @@ static int16_t dm2_runtime_floor_generator_allocate(
         asset_loader, ai, &generator->runtime->session_rng, creature, adj,
         &animation, generator->map,
         generator->runtime->dungeon_level,
-        0, 0, 0, (int16_t)x, (int16_t)y,
+        0, 0, -1, (int16_t)x, (int16_t)y,
         (unsigned long)generator->runtime->tick_count, &something);
     if (result < 0 || !something.valid) {
         generator->failed = 1;
         return DM2_V1_RECORD_HANDLE_NULL;
     }
+    dm2_runtime_new_creature_ready(generator->runtime, dungeon, record, adj,
+                                   generator->map, x, y);
     if (something.noise_would_queue) {
         sound_env = generator->runtime->sound_env;
         sound_env.current_map = (int16_t)generator->map;

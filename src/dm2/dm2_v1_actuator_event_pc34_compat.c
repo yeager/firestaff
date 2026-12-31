@@ -60,6 +60,13 @@ static DM2_V1_SourceTimer make_timer(int map, uint32_t tick,
                     | ((uint32_t)(map & 0xFF) << 24);
     t.type = type;
     t.actor = actor;
+    if (type == 0x04 && actor == 0) {
+        /* INVOKE_MESSAGE orders the messages of a tick by their action
+         * (c_tim_proc.cpp:4332-4347). */
+        static const uint8_t actors[3] = { 1, 3, 2 };
+        const unsigned action = ((unsigned)value_b >> 8) & 0xffu;
+        if (action < 3u) t.actor = actors[action];
+    }
     t.value_a = value_a;
     t.value_b = value_b;
     t.reserved = 0;

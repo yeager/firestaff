@@ -44,6 +44,19 @@ static void source_slot_record_free(DM2_V1_SourceTimerQueue *queue,
     queue->freed_source_slots[queue->freed_source_slot_count++] = source_index;
 }
 
+/* The slot DM2_QUEUE_TIMER takes: the one that was freed last, else the
+ * first that is free. */
+static uint16_t source_slot_next(const DM2_V1_SourceTimerQueue *queue)
+{
+    size_t i;
+    for (i = queue->freed_source_slot_count; i > 0U; --i)
+        if (!source_slot_live(queue, queue->freed_source_slots[i - 1U]))
+            return queue->freed_source_slots[i - 1U];
+    for (i = 0U; i < DM2_V1_SOURCE_TIMER_MAX; ++i)
+        if (!source_slot_live(queue, (uint16_t)i)) return (uint16_t)i;
+    return UINT16_MAX;
+}
+
 void dm2_v1_source_timer_queue_init(DM2_V1_SourceTimerQueue *queue)
 {
     if (queue != NULL) {
@@ -99,6 +112,7 @@ uint32_t dm2_v1_source_timer_enqueue_ticketed(
 {
     size_t position;
     uint32_t ticket;
+    size_t i;
 
     if (out_result != NULL) {
         *out_result = DM2_V1_SOURCE_TIMER_DISPATCH_REJECTED;
@@ -112,10 +126,20 @@ uint32_t dm2_v1_source_timer_enqueue_ticketed(
         }
         return 0U;
     }
-    ticket = ++queue->next_ticket;
-    if (ticket == 0U) {
-        ticket = ++queue->next_ticket; /* 0 stays the "no timer" value */
-    }
+    /* A timer that is queued again keeps its slot unless another one took it
+     * in the meantime. Timers of a tick with the same type and actor run in
+     * slot order, so no two may share one (c_timer.cpp DM2_cmp_timers). */
+    if (source_index == DM2_V1_SOURCE_TIMER_ANY_SLOT ||
+        source_slot_live(queue, source_index))
+        source_index = source_slot_next(queue);
+    /* Creature slots hold the ticket in 16 bits, where the source holds the
+     * timer's array index (c_1c9a.cpp:5724-5728) and 0 and 0xffff mean no
+     * timer. So the numbers start over, past those that are still in use. */
+    do {
+        ticket = queue->next_ticket >= 0xfffeU ? 1U : queue->next_ticket + 1U;
+        queue->next_ticket = ticket;
+        for (i = 0U; i < queue->count && queue->tickets[i] != ticket; ++i) {}
+    } while (i < queue->count);
     position = queue->count;
     while (position > 0U &&
            dm2_v1_source_timer_compare(timer, source_index,
@@ -146,7 +170,6 @@ DM2_V1_SourceTimerResult dm2_v1_source_timer_enqueue_allocated(
     uint16_t source_index;
     uint32_t ticket;
     DM2_V1_SourceTimerResult result;
-    size_t i;
 
     if (out_source_index) *out_source_index = UINT16_MAX;
     if (out_ticket) *out_ticket = 0U;
@@ -155,22 +178,7 @@ DM2_V1_SourceTimerResult dm2_v1_source_timer_enqueue_allocated(
     if (queue->count >= DM2_V1_SOURCE_TIMER_MAX)
         return DM2_V1_SOURCE_TIMER_FULL;
 
-    source_index = UINT16_MAX;
-    for (i = queue->freed_source_slot_count; i > 0U; --i) {
-        uint16_t candidate = queue->freed_source_slots[i - 1U];
-        if (!source_slot_live(queue, candidate)) {
-            source_index = candidate;
-            break;
-        }
-    }
-    if (source_index == UINT16_MAX) {
-        for (i = 0U; i < DM2_V1_SOURCE_TIMER_MAX; ++i) {
-            if (!source_slot_live(queue, (uint16_t)i)) {
-                source_index = (uint16_t)i;
-                break;
-            }
-        }
-    }
+    source_index = source_slot_next(queue);
     if (source_index == UINT16_MAX)
         return DM2_V1_SOURCE_TIMER_FULL;
     ticket = dm2_v1_source_timer_enqueue_ticketed(

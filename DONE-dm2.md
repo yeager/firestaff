@@ -1,3 +1,35 @@
+## Creature rules measured against the DOS original (2026-12)
+
+The DOS program and Firestaff were run side by side from one saved game with
+the same seed, and every record, creature slot, timer and random draw was
+compared per tick while the party stood still. Eleven differences came out of
+that and are corrected here. The corrected version has been through the village
+playthrough test in all four editions and the DOS creature, timer and save
+tests; the side by side measurement has not been repeated with it yet.
+
+- Creatures on other levels than the party's think at a quarter of the speed
+  (`c_1c9a.cpp:5597-5623`). They acted at full speed.
+- A creature that is hit does not become faster in a long session. Creature
+  slots keep a 16-bit timer index, so occupied indexes are not reused and the
+  counter wraps (`c_timer.cpp:235-257`).
+- A dead creature gives its slot back (`c_moverec.cpp:690-698`).
+- A creature that falls or jumps to a level whose creature list lacks its
+  kind is removed after dropping its things (`c_moverec.cpp:520-540`), which
+  also starts the timer for its successor. Generated creatures follow the same
+  list, so tests that change a creature's type have to add the kind to the
+  level (`tests/dm2_test_allow_kind.h`).
+- Generated creatures start with word 8 at 0xffff during the move and 0 after
+  it, and with only the direction in word 0x0e (`c_dballoc.cpp:1187-1242`).
+- Readiness is drawn once per think, a turn step always succeeds, and events
+  sent by actuators carry their actor (`c_tim_proc.cpp:4332`).
+- Creature slots made while loading draw from the saved seed.
+- A save that already counts the reserved missile and cloud records does not
+  grow by the same reserve on each load.
+- With the party standing still for 6,000 ticks on maps 0, 5 and 20, and until
+  it died on maps 25 and 38, every creature with a slot kept a think timer,
+  except the shopkeeper and the display tables, which wait for a
+  message as in the source (v1e0570).
+
 ## The Macintosh, Amiga and FM Towns editions (2026-12)
 
 `test_dm2_v1_dos_new_game_playthrough_real_media` runs against all four

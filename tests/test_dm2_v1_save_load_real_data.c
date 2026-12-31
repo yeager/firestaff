@@ -1117,10 +1117,12 @@ static int verify_real_raw_pool_baseline(
     /* c_savegame.cpp's dynamic DB reserve is part of the authenticated pool
      * layout, even when the raw SKSAVE prefix has zero static DB14/DB15 rows.
      * Keep this regression beside the clear/expand boundary so a later
-     * refactor cannot silently fall back to DB0 free-slot capacity. */
+     * refactor cannot silently fall back to DB0 free-slot capacity. A save
+     * whose header already counts the reserved rows must not grow again. */
     for (pool = 14; pool <= 15; ++pool) {
-        const int expected = (int)dungeon->db_record_counts[pool] +
-            (int)dm2_v1_table_1d281c[pool];
+        const int expected = dungeon->db_record_counts[pool] != 0u
+            ? (int)dungeon->db_record_counts[pool]
+            : (int)dm2_v1_table_1d281c[pool];
         if (pools.pools[pool].record_count != expected ||
             !pools.pools[pool].bytes) {
             dm2_v1_sksave_map_owner_free(&map_owner);

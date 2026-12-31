@@ -104,6 +104,7 @@ typedef struct {
                                 receipted by the caller's map owner */
   uint32_t invoke_ticket;    /* the queued type-0x4 timer's ticket */
   int invoke_queue_rejected; /* fail-closed: DM2_QUEUE_TIMER rejected */
+  int slot_freed;            /* the CAII slot was given back */
   int slot_mode_cleared;     /* record byte@5 != 0xff -> slot byte@1a = 0
                                 (c_record.cpp:1408-1413) */
   int slot_mode_clear_unbound;/* byte@5 != 0xff but no CAII array wired */

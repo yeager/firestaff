@@ -27,6 +27,8 @@ extern "C" {
 /* The original sizes its list at 50 plus the creature, missile and cloud
  * records of the dungeon (SKULLWIN/c_savegame.cpp:395-454). */
 #define DM2_V1_SOURCE_TIMER_MAX 1024U
+/* As source_index: take a free slot, as DM2_QUEUE_TIMER does. */
+#define DM2_V1_SOURCE_TIMER_ANY_SLOT UINT16_C(0xffff)
 #define DM2_V1_SOURCE_TIMER_TICK_MASK UINT32_C(0x00ffffff)
 
 typedef struct {

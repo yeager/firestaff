@@ -196,6 +196,7 @@ static int dm2_v1_game_load_restore_saved_weather(
     const DM2_V1_SksaveGameLoadOwner *source)
 {
     const uint8_t *saved;
+    uint32_t saved_seed;
     uint16_t zone = 0u;
     uint16_t day_start_hour = 0u;
     int graphicsset;
@@ -208,6 +209,7 @@ static int dm2_v1_game_load_restore_saved_weather(
     }
     saved = source->savegame_buffer;
     big_endian = source->state.dungeon.words_big_endian ? 1 : 0;
+    saved_seed = dm2_v1_game_load_read_u32(saved + 0x04u, big_endian);
     graphicsset = dm2_v1_dungeon_get_map_graphics_style(
         &source->source_dungeon, (int)source->state.party_map);
     /* LOAD_LOCALLEVEL_DYN derives v1e1472 from the active map's graphics
@@ -235,8 +237,10 @@ static int dm2_v1_game_load_restore_saved_weather(
         dm2_v1_game_load_read_u32(saved + 0x16u, big_endian);
     candidate->source_last_champion_tick =
         dm2_v1_game_load_read_u32(saved + 0x1au, big_endian);
-    candidate->source_random_seed = dm2_v1_game_load_read_u32(saved + 0x04u,
-                                                                big_endian);
+    candidate->source_random_seed = saved_seed;
+    /* FILL_ORPHAN_CAII has drawn from the saved stream since. */
+    if (source->caii_dynamic_valid && source->caii_rng_initialized)
+        candidate->source_random_seed = source->caii_rng.random;
     candidate->source_weather_chain.zone_index = (int16_t)zone;
     /* GAME_LOAD uses mkb(s33_00.l_2a), i.e. the low-order byte, rather
      * than the first byte in the on-disk representation. */
@@ -270,7 +274,7 @@ static int dm2_v1_game_load_restore_saved_weather(
     {
         DM2_V1_DropRng rng;
         memset(&rng, 0, sizeof(rng));
-        rng.random = candidate->source_random_seed;
+        rng.random = saved_seed;
         (void)dm2_v1_weather_transition(&candidate->source_weather_chain,
             0, 1, &rng, NULL);
     }
@@ -801,10 +805,10 @@ int dm2_v1_game_load_world_owner_materialize_static_caii(
             }
         }
         /* c_1c9a.cpp:9944-9957: 09db writes the animation word, then the
-         * caller preserves bits 0x0060 from the pre-animation record and
+         * caller preserves bits 0x6000 from the pre-animation record and
          * restores the 0x8001 sentinel shape when applicable. */
         merged_word = (uint16_t)animation_word;
-        merged_word |= (uint16_t)((old_word ^ merged_word) & 0x0060u);
+        merged_word |= (uint16_t)(old_word & 0x6000u);
         if ((old_word & 0x803fu) == 0x8001u)
             merged_word = (uint16_t)((merged_word & 0x7fc0u) | 0x8001u);
         /* skcrture.cpp:1656-1669 CREATURE_SET_ANIM_FRAME writes the first
@@ -6886,7 +6890,11 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_alloc_creature_timer(
             candidate->record_pools.pools[4].record_size < 16)
             goto alloc_creature_rollback;
     }
-    base_hp = ((int)receipt.health_multiplier * (int)ai->BaseHP) >> 3;
+    /* DOS adds one to the multiplier (c_dballoc.cpp:1229), v4 does not
+     * (skcrture.cpp:5605-5607). */
+    base_hp = (((int)receipt.health_multiplier +
+                (candidate->asset_loader->gdat_version ==
+                 DM2_FMTOWNS_GDAT_VERSION ? 0 : 1)) * (int)ai->BaseHP) >> 3;
     hp = base_hp + (int)dm2_v1_drops_rand16(
         &candidate->caii_rng, (uint16_t)((base_hp >> 3) + 1));
     if (hp <= 0 || hp > 0xffff) {
@@ -6901,7 +6909,7 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_alloc_creature_timer(
     record[10] = 0u; record[11] = 0u;
     record[12] = 0u; record[13] = 0u;
     record[14] = 0u;
-    record[15] = (uint8_t)(0xf8u | (uint8_t)dir);
+    record[15] = (uint8_t)dir;
     head = (int16_t)dm2_v1_dungeon_get_first_thing(&candidate->dungeon,
                                                     map, x, y);
     if (!dm2_v1_record_pool_append_to_list(&candidate->record_pools, &head,
@@ -6928,11 +6936,18 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_alloc_creature_timer(
     if (dm2_v1_creature_something_1c9a_0a48_with_ai_spec(
             &candidate->record_pools, &candidate->caii_slots,
             candidate->asset_loader, ai, &candidate->caii_rng, record_handle,
-            adj, &animation, map, candidate->source_party_map, 0, 0, 0, x, y,
+            adj, &animation, map, candidate->source_party_map, 0, 0, -1, x, y,
             (unsigned long)game_tick, &something) < 0 || !something.valid) {
         receipt.blocked_caii = 1;
         goto alloc_creature_rollback;
     }
+    dm2_v1_game_load_owner_write_u16le(
+        candidate->caii_slots.slots + (size_t)caii_receipt.caii_slot *
+        DM2_V1_CAII_SLOT_SIZE + 8u, (uint16_t)adj[0]);
+    dm2_v1_game_load_owner_write_u16le(
+        candidate->caii_slots.slots + (size_t)caii_receipt.caii_slot *
+        DM2_V1_CAII_SLOT_SIZE + 10u, (uint16_t)adj[1]);
+    record[8] = 0u; record[9] = 0u; /* c_dballoc.cpp:1242 */
     /* c_1c9a.cpp:5539-5545 — 0a48 requests GEN1 with the creature's
      * animation index. Keep the sound owner in this same transaction; a
      * missing sample/map binding rolls back the summon rather than dropping

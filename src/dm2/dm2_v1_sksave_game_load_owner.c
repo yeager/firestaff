@@ -800,6 +800,18 @@ int dm2_v1_sksave_game_load_owner_caii_reset_fill_preview(
     return preview.valid;
 }
 
+/* s33_00.ul_04 (c_savegame.cpp:1486) in the save's own byte order. */
+static uint32_t dm2_v1_sksave_owner_seed(
+    const DM2_V1_SksaveGameLoadOwner *owner)
+{
+    const uint8_t *p = owner->savegame_buffer + 4;
+    return owner->state.dungeon.words_big_endian
+        ? ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+          ((uint32_t)p[2] << 8) | (uint32_t)p[3]
+        : ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) |
+          ((uint32_t)p[1] << 8) | (uint32_t)p[0];
+}
+
 int dm2_v1_sksave_game_load_owner_materialize_static_caii(
     DM2_V1_SksaveGameLoadOwner *owner)
 {
@@ -808,6 +820,7 @@ int dm2_v1_sksave_game_load_owner_materialize_static_caii(
     size_t db4_bytes;
     uint32_t hash = 0x43535453u; /* "CSTS" */
     DM2_V1_DropRng rng_snapshot;
+    uint32_t seed;
     int static_count = 0;
 
     if (!owner || !owner->valid || !owner->map_owner.valid ||
@@ -824,9 +837,13 @@ int dm2_v1_sksave_game_load_owner_materialize_static_caii(
     memcpy(snapshot, db4->bytes, db4_bytes);
     rng_snapshot = owner->caii_rng;
     if (!owner->caii_rng_initialized) {
+        /* c_savegame.cpp GAME_LOAD: the saved seed is in place before the
+         * creatures get their slots back. */
         dm2_v1_drops_rng_init(&owner->caii_rng);
+        owner->caii_rng.random = dm2_v1_sksave_owner_seed(owner);
         owner->caii_rng_initialized = 1;
     }
+    seed = owner->caii_rng.random;
     for (int index = 0; index < db4->record_count; ++index)
         db4->bytes[(size_t)index * (size_t)db4->record_size + 5u] = 0xffu;
 
@@ -869,7 +886,7 @@ int dm2_v1_sksave_game_load_owner_materialize_static_caii(
         }
         {
             uint16_t merged = (uint16_t)animation_word;
-            merged |= (uint16_t)((old_word ^ merged) & 0x0060u);
+            merged |= (uint16_t)(old_word & 0x6000u);
             if ((old_word & 0x803fu) == 0x8001u)
                 merged = (uint16_t)((merged & 0x7fc0u) | 0x8001u);
             record[8] = (uint8_t)adjacent_base;
@@ -881,7 +898,7 @@ int dm2_v1_sksave_game_load_owner_materialize_static_caii(
             hash ^= merged; hash *= 16777619u;
         }
     }
-    if (hash == 0u || owner->caii_rng.random != 0u)
+    if (hash == 0u || owner->caii_rng.random != seed)
         goto rollback;
     hash ^= (uint32_t)static_count; hash *= 16777619u;
     owner->caii_static_animation_valid = 1;

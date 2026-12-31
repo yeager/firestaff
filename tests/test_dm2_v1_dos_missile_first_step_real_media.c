@@ -49,7 +49,7 @@ static int run_case(uint8_t initial_energy)
     memset(record,0,8);
     record[0]=0xfe;record[1]=0xff;record[2]=0x80;record[3]=0xff;
     record[4]=initial_energy;record[5]=initial_energy;
-    record[6]=0;record[7]=0;
+    record[6]=0x84;record[7]=3; /* timer slot 900, which is free */
     raw=(uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
         &candidate->dungeon,(uint16_t)handle,NULL,NULL,NULL);
     REQUIRE(raw);
@@ -73,7 +73,7 @@ static int run_case(uint8_t initial_energy)
     timer.type=0x1d;timer.value_a=handle;
     REQUIRE(dm2_v1_runtime_creature_record_receipt(target,&creature_before));
     timer.value_b=(int16_t)(4u|(5u<<5)|(1u<<10)|(8u<<12));
-    REQUIRE(dm2_v1_runtime_enqueue_source_timer(&timer,0u)==DM2_V1_SOURCE_TIMER_OK);
+    REQUIRE(dm2_v1_runtime_enqueue_source_timer(&timer,900u)==DM2_V1_SOURCE_TIMER_OK);
     dm2_v1_runtime_tick();
     stage=3;
     REQUIRE(dm2_v1_runtime_live_missile_selector_context(&dungeon,&pools,&loader));

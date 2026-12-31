@@ -72,6 +72,12 @@ differences are item 11. Most important first:
    readable source. The front wall ornaments are mirrored differently from PC.
 14. Saved games written by the original Macintosh and Amiga programs have not
    been tried. Firestaff's own saves work in all editions.
+15. Compare the creature rules with the DOS original again after the
+   corrections in `DONE-dm2.md` ("Creature rules measured against the DOS
+   original"), and also with creatures that see the party, combat, spells,
+   doors, traps, food, light and sleep. Creatures that get their slot from a
+   hit or by moving onto the party's level still start without the first
+   animation step of DM2_CREATURE_SOMETHING.
 
 ## DOS HMP playback
 

@@ -118,6 +118,7 @@ static int dm2_v1_delete_creature_record_full_impl(
   uint8_t *dungeon_backup = NULL;
   uint8_t *caii_backup = NULL;
   size_t caii_bytes = 0u;
+  int alloc_count_backup = 0;
   int transaction_ready = 0;
 
   memset(&pool_backup, 0, sizeof(pool_backup));
@@ -187,7 +188,10 @@ static int dm2_v1_delete_creature_record_full_impl(
        !(caii_backup = (uint8_t *)malloc(caii_bytes))))
     goto delete_rollback;
   memcpy(dungeon_backup, dungeon->raw_data, (size_t)dungeon->raw_size);
-  if (caii_bytes != 0u) memcpy(caii_backup, caii->slots, caii_bytes);
+  if (caii_bytes != 0u) {
+    memcpy(caii_backup, caii->slots, caii_bytes);
+    alloc_count_backup = caii->alloc_count;
+  }
   transaction_ready = 1;
 
   /* jz_test8(aidef byte@0, 1) gate, c_record.cpp:1385 — data-backed
@@ -298,6 +302,15 @@ static int dm2_v1_delete_creature_record_full_impl(
     receipt->cut_head_rewritten = 1;
   }
   receipt->cut_side_effects_unbound = 1;
+  /* c_moverec.cpp:690-698 — MOVE_RECORD_TO(x = -4) gives the CAII slot back
+   * and takes the pending think timer out of the queue (DM2_1c9a_0fcb). */
+  if (record[5] != 0xffu && caii != NULL && caii->valid &&
+      (int)record[5] < caii->capacity &&
+      dm2_v1_delete_full_read_u16le(
+          caii->slots + (size_t)record[5] * DM2_V1_CAII_SLOT_SIZE) ==
+          ((uint16_t)handle & 0x3ffu))
+    receipt->slot_freed = dm2_v1_caii_free_slot(
+        pool_set, dungeon, caii, queue, (int)record[5], NULL);
 
   /* c_record.cpp:1422 — DM2_DROP_CREATURE_POSSESSION, bound through the
    * proven slice with the session's wired AI flags provider.  A
@@ -346,8 +359,10 @@ delete_rollback:
     if (rng) *rng = rng_backup;
     if (dungeon_backup && dungeon->raw_data)
       memcpy(dungeon->raw_data, dungeon_backup, (size_t)dungeon->raw_size);
-    if (caii_bytes != 0u && caii && caii->slots)
+    if (caii_bytes != 0u && caii && caii->slots) {
       memcpy(caii->slots, caii_backup, caii_bytes);
+      caii->alloc_count = alloc_count_backup;
+    }
     if (pool_backup.valid) {
       dm2_v1_record_pool_set_free(pool_set);
       *pool_set = pool_backup;

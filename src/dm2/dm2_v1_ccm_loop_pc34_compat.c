@@ -229,7 +229,6 @@ int dm2_v1_ccm_message_loop(
     int creature_type;
     int flag = 0;
     int b1a;
-    int v1e07eb = 0;
     int given = 0;
 
     memset(&rc, 0, sizeof(rc));
@@ -480,12 +479,13 @@ int dm2_v1_ccm_message_loop(
         }
         if (rg1 != 0 && (row[2] & 0x80u) != 0u) {
             /* DM2_13e4_01a3's provable slice, bound in source order. */
-            if (!v1e07eb) {
+            /* v1e07eb: once per think. Choosing the command may have drawn
+             * it already. */
+            if (receipt->init_01a3_runs == 0) {
                 uint8_t diff;
                 int rg3w;
                 int rg2w;
                 int rg4w;
-                v1e07eb = 1;
                 ++receipt->init_01a3_runs;
                 if (*v1e0584_io == -1) {
                     uint16_t w1 = 0u;
@@ -599,6 +599,14 @@ int dm2_v1_ccm_message_loop(
              * (and its RNG draws) only runs when NOT suppressed. */
             DM2_V1_CreatureSomethingReceipt src;
             memset(&src, 0, sizeof(src));
+            /* SELECT_CREATURE and DM2_13e4_01a3 set v1e0584. A 0x21 step
+             * that ran neither still has -1 here. */
+            if (*v1e0584_io == -1 &&
+                (flag || receipt->init_01a3_runs != 0)) {
+                uint16_t w1 = 0u;
+                if (dm2_v1_creature_gdat_word1(creature_type, &w1))
+                    *v1e0584_io = (int)w1;
+            }
             delta = dm2_v1_creature_something_1c9a_0a48(
                 pool_set, caii, loader, rng, record_handle, adj,
                 anim_row_io, map_current, map_home, v1e0238,

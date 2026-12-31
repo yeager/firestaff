@@ -3,6 +3,7 @@
  * pending damage and the party position change in memory. The creature then
  * has to walk away from its tile and keep walking, take an item from a
  * champion, and disappear once its wounds kill it. */
+#include "dm2_test_allow_kind.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_creature.h"
 #include "dm2_v1_game_load_world_owner.h"
@@ -92,6 +93,7 @@ static int run(const char *archive, const char *save, uint8_t type, int goal)
     }
     if (!slot) goto done;
     record[4] = type;
+    dm2_test_allow_kind(&candidate->dungeon, MAP, type);
     record[6] = goal == DIE ? 5 : 200;
     record[7] = 0;
     /* Pending damage, CAII word@0x14. */
@@ -115,8 +117,9 @@ static int run(const char *archive, const char *save, uint8_t type, int goal)
         }
         /* A save can end several tile chains in one record. The creature used
          * to stop for good once it had been appended to such a chain. These
-         * two types keep away from the party. */
-        if (goal == WALK) ok = tiles >= 8;
+         * two types keep away from the party. Its neighbours kill the party
+         * after some 70 ticks, and then time stands still. */
+        if (goal == WALK) ok = tiles >= 5;
         if (goal == STEAL)
             ok = party_weight() < weight && first != first_before;
     }
