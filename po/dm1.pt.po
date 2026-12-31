@@ -2462,11 +2462,11 @@ msgid "GAME FROZEN"
 msgstr "JOGO CONGELADO"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:110929
+#: src/engine/m11_game_view.c:111155
 msgid "RESTART THIS GAME"
 msgstr "REINICIAR ESTE JOGO"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:110930
+#: src/engine/m11_game_view.c:111156
 msgid "QUIT GAME"
 msgstr "SAIR DO JOGO"
