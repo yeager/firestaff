@@ -168,9 +168,9 @@ if(BUILD_TESTING)
         LABELS "dm1;modern;gpu")
 endif()
 
-find_package(OpenGL QUIET)
-if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
-    # The FM Towns CSB scene draws the same jointed bodies.
+if(TARGET SDL3::SDL3)
+    # The CSB scene draws the same jointed bodies. They load pictures and
+    # models only, so CSB can use them on a computer without OpenGL files.
     add_library(firestaff_modern_creature_body STATIC
         src/engine/dm1_modern_creature_skin.c
         src/engine/dm1_modern_creature_sculpt.c)
@@ -182,6 +182,10 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     if(NOT MSVC)
         target_link_libraries(firestaff_modern_creature_body PUBLIC m)
     endif()
+endif()
+
+find_package(OpenGL QUIET)
+if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     add_library(firestaff_dm1_modern_gl STATIC
         src/engine/dm1_modern_gl.c
         src/engine/dm1_modern_gl_adapter.c)
