@@ -742,7 +742,7 @@ static const char fragment_shader[]=
  "#endif\n"
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
- " float fixtureStone=0.0,fixtureGloss=1.0,fixtureGlow=0.0;\n"
+ " float fixtureStone=0.0,fixtureGloss=1.0,fixtureGlow=0.0,fixtureWet=0.0;\n"
  " bool framed=stoneMapsReady!=0&&sourceFramePaint==1&&vSpriteLayer<0.0&&ornamentSample.a>0.5;\n"
  /* The torch replaces every other light on these pixels. */
  " bool torchOnly=stoneMapsReady!=0&&(carved||framed);\n"
@@ -801,6 +801,13 @@ static const char fragment_shader[]=
  "    stoneForm=vec4(clamp(-5.0*vec2(fixtureRise.x,-fixtureRise.y),-0.85,0.85)+(form.xy*2.0-1.0)*0.35,0.30,mix(0.35,1.0,fixtureHeight));\n"
  "    ornamentSample.rgb=mix(vec3(0.010,0.008,0.007),mix(vec3(0.50,0.25,0.13),vec3(0.26,0.08,0.04),parts.r)*mix(0.55,1.0,fixtureHeight)*mix(1.0,skin.r/0.80,0.8),metal);\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.42,0.004,0.002),gem);fixtureGloss=mix(1.0,mix(4.0,0.5,gem),metal);fixtureGlow=gem*(0.35+0.95*pow(fixtureHalo,3.0))+0.35*fixtureHalo*metal*(1.0-gem);fixtureStone=1.0;}\n"
+ /* Colored marks in the floor. Blue is a puddle, green is slime, and brown is
+  * the rusty iron of a grate over black holes. */
+ "   else if(bevel==221.0&&top-low>0.2*top&&top>0.05){float most=max(parts.g,parts.b),wet=smoothstep(1.2,1.6,most/max(parts.r,0.02)),blue=wet*smoothstep(0.9,1.2,parts.b/max(parts.g,0.02));\n"
+ "    vec3 rust=mix(vec3(0.20,0.155,0.13),vec3(0.36,0.235,0.155),smoothstep(0.35,0.75,skin.r))*mix(0.55,1.25,smoothstep(0.05,0.35,paint));\n"
+ "    ornamentSample.rgb=mix(rust,mix(vec3(0.21,0.27,0.065)*mix(0.5,1.5,form.w),vec3(0.13,0.17,0.18)*(0.8+0.5*form.w),blue),wet)*(1.0+1.3*clamp(z-1.9,0.0,2.0));sourceColor=vec3(1);\n"
+ "    stoneForm=mix(vec4(stoneForm.xy,0.50,stoneForm.w),vec4((form.xy*2.0-1.0)*mix(0.45,0.05,blue),mix(0.30,0.16,blue),1.0),wet);\n"
+ "    fixtureGloss=mix(2.0,mix(3.0,6.0,blue),wet);fixtureWet=blue;fixtureStone=1.0;}\n"
  "   else\n"
  /* Plates in the floor without a color of their own are stone slabs. */
  "   if(top-low<=0.2*top){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
@@ -1232,6 +1239,9 @@ static const char fragment_shader[]=
  "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16);\n"
  "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,place.far));\n"
  "  if(fixtureKind==5.0)shaded+=base*(1.0-fixtureStone)*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
+ /* Water mirrors the lit walls, most at a flat angle. */
+ "  if(fixtureWet>0.0){float swell=textureLod(stoneMaps,vec3(place.at.xz*0.55,6.0),3.0).a-0.5;\n"
+ "   shaded+=vec3(1.0,0.68,0.40)*fixtureWet*level*pow(1.0-clamp(eye.y,0.0,1.0),3.0)*(0.012+0.05*smoothstep(0.0,0.16,swell));}\n"
  "  shaded+=vec3(0.55,0.030,0.012)*fixtureGlow;\n"
  "  if(roomPart>=0)shaded+=base*roomHit.fire;\n"
  "  if(roomPart==6)shaded=mix(vec3(0.62,0.36,0.07),vec3(0.50,0.11,0.01),smoothstep(0.25,0.95,roomHit.row));\n"

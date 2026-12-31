@@ -1,3 +1,11 @@
+## Slime, puddles and grates on the floor in DM1 Modern
+
+The colored floor marks were flat green, blue and orange. The shader now reads
+blue as a dark puddle with a faint sheen, green as wet slime and brown as rusty
+iron, and lights them more two and three squares away, so they stay visible.
+Checked on the 142 places of the level-by-level list whose original picture has
+color in the lower third; the distance light was then tuned on six of them.
+
 ## Arrow keys and WASD in PC 3.4
 
 The original only moves the party with the keypad (COMMAND.C G0459), and since
