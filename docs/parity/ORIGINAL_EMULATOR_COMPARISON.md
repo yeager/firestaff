@@ -37,7 +37,15 @@ information table 33698 (26 bytes each). Tick control: 32e88 and 32e8a.
 
 DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
 1fc262, map to load 1ee7f4 (0xffff when idle), light recompute flag 1fc38c, tick
-1fc22c.
+1fc22c. In general a data address is the SKULLWIN name + 1bffc, and a code
+address is the label `m_XXXXX` + 192f4f. The random seed is 1ed518, the game
+loop's own small generator 1f22e8.
+
+DM2's rules are compared from recordings. The original is held between ticks
+while the party's own actions are made with the mouse, and every tick's records,
+timers, creatures and champions are saved with each random draw and its caller.
+Firestaff then replays the same save, seed and actions offline, and the replay
+stops at the first tick that differs.
 
 ## Pitfalls that gave false differences
 
@@ -58,6 +66,11 @@ DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
   0xffff). Otherwise two squares share a list and the original draws or finds
   things that belong elsewhere.
 - Set the load of a champion who is given things. It is not recomputed.
+- DM2: the slot number of a timer decides the order of timers due in the same
+  tick. Timers must be made and freed in the original's order.
+- DM2: leave the original four ticks between two actions. With two, its own
+  real-time pauses for clicks change the result.
+- DM2: things poked into a hand leave the load and the light as they were.
 - Above the creature count, the original leaves old bits in the group's cells.
 
 ## Results and limits
@@ -70,5 +83,11 @@ DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
   remaining known differences are listed in `TODO-csb.md`.
 - CSB, 2026-12-31: rest, all weapons, spells, food, clothes and throwing, each
   as its own run on map 7. Results in `DONE-csb.md`.
-- DM2: pictures and light only. Its rules were not compared tick by tick.
+- DM2 (DOS English): pictures, light and rules. 226 recordings from all levels
+  with walking, clicks, fights, creatures against creatures, spells, potions,
+  food, torches, chests, traps and launchers. With diagnostic patches for the
+  faults found, 212 are identical in every tick. The other 14 come from the
+  recordings themselves or from values the original reads from unset memory.
+  Most start from one saved game; the route from New Game to the ending was not
+  recorded.
 - One run per position is a sample. It does not prove a whole map.
