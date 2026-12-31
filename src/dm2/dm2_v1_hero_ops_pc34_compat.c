@@ -502,7 +502,9 @@ int dm2_v1_cast_champion_missile_spell(
         return 0;
     hero->cur_mp = (int16_t)(hero->cur_mp - mp_cost);
     hero->hero_flag |= DM2_V1_HERO_FLAG_0800;
-    int16_t mp_bonus = (int16_t)(hero->cur_mp >> 5);
+    /* SKULL.EXE reads maxMP here (0x1ca84a), not curMP as in SKULLWIN
+     * c_hero.cpp:3840. */
+    int16_t mp_bonus = (int16_t)(hero->max_mp >> 5);
     mp_bonus = dm2_min16(6, mp_bonus);
     int16_t accuracy = (int16_t)(10 - mp_bonus);
     int16_t power = spell_power;

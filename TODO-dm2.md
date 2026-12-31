@@ -32,7 +32,8 @@ differences are item 11. Most important first:
 2. Play Macintosh, Amiga and FM Towns past the village. All three share the
    PC rules, interface and mouse table now (`DONE-dm2.md`, "The Macintosh,
    Amiga and FM Towns editions"), but only the first maps have been played
-   there, and their endings have not been reached by playing.
+   there. Their puzzles and endings were triggered one by one, not reached by
+   walking. FM Towns has its own puzzles on several levels.
    `test_dm2_v1_mac_m11_new_game_real_media` still checks an older Macintosh
    status panel layout and fails with retail media.
 3. Play the French and JewelCase editions further. Only New Game, steps,
@@ -43,8 +44,9 @@ differences are item 11. Most important first:
    transforming (0x3B, 0x3C) and summoning (0x3E-0x40).
 5. The corrections listed in `DONE-dm2.md`, "Combat, missiles and sound
    against the DOS source", come from differences found in side by side runs
-   and in the source. The party's own blows, throws and spells and items 39-44
-   have not been measured side by side, and nobody has listened to the new sound
+   and in the source. Thrown items, spells by runes, moving and sleeping
+   have not been measured side by side, nor the final form of items 45-51, and
+   nobody has listened to the new sound
    reach. When a pool of scrolls or containers is full, the source clears a
    record without unlinking it, and so does Firestaff.
 6. Presentation: pressed-state pictures of some panels, the jitter of the

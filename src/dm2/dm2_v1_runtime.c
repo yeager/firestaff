@@ -246,6 +246,7 @@ struct DM2_V1_RuntimeState {
     DM2_V1_BootProfile *boot;
     int outdoor;              /* 1=outdoor mode, 0=dungeon mode */
     int tick_count;
+    int player_turn;  /* tick_count is one ahead while a command runs */
     int entered_level_plus_one; /* 0 until the party's level has been entered */
     int paused;
     /* Movement state */
@@ -4855,7 +4856,7 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
     /* DM2-003: source-order timer queue (skproject c_timer.cpp heap). */
     dm2_v1_source_timer_queue_init(&g_dm2_runtime.timer_queue);
     g_dm2_runtime.boot = boot_profile;
-    g_dm2_runtime.tick_count = 0;
+    g_dm2_runtime.tick_count = g_dm2_runtime.player_turn = 0;
     g_dm2_runtime.move_cooldown_ticks = 0;
     dm2_v1_weather_init(&g_dm2_runtime.weather);
     memset(&g_dm2_runtime.weather_chain, 0,
@@ -5344,10 +5345,12 @@ static int dm2_runtime_spell_create_missile(
         !dungeon->raw_data || dungeon->raw_size <= 0) return 0;
 
     /* c_hero.cpp:3840-3874: the spell passes its energy and zero mana, so
-     * only the caster's remaining mana lowers the step (10 - min(6, mp/32)).
+     * only the caster's maximum mana lowers the step (10 - min(6, mp/32)).
+     * The SKULLWIN text says curMP, but SKULL.EXE reads maxMP (word 0x40,
+     * code address 0x1ca84a).
      * SHOOT_ITEM (c_item.cpp:1043-1138) stores energy, 0x5a and step verbatim
      * in the DB14 record and timer word. */
-    mp_bonus = hero->curMP >> 5;
+    mp_bonus = hero->maxMP >> 5;
     if (mp_bonus > 6) mp_bonus = 6;
     accuracy = 10 - mp_bonus;
     damage = cast->effect_strength;
@@ -6533,6 +6536,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
         ? candidate->source_random_seed : candidate->caii_rng.random;
     if (candidate->source_weather_chain_valid) {
         rt->tick_count = (int)candidate->source_game_tick;
+        rt->player_turn = 0;
         rt->weather_chain = candidate->source_weather_chain;
         rt->weather_chain_started = 1;
         rt->weather_source_timer_pending = source_weather_timer_pending;
@@ -9485,15 +9489,16 @@ static int16_t dm2_runtime_wound_ability(void *context, DM2_Ability ability)
     DM2_RuntimeWoundContext *w = context;
     DM2_V1_Hero *hero = w->hero;
     int16_t roll = 0, value;
-    int aura = hero->ench_aura;
+    const int aura = hero->ench_aura;
     if (hero->ench_power && aura == (int)ability + 2 && aura >= 3 && aura <= 6) {
         int power = hero->ench_power > 100 ? 100 : hero->ench_power;
         int range = ((power * hero->ability[ability][DM2_CUR]) >> 7) + 1;
         if (range > 0) roll = (int16_t)dm2_v1_drops_rand16(&w->rt->session_rng, (uint16_t)range);
     }
     value = dm2_v1_hero_get_adj_ability1_raw(hero, ability, DM2_CUR, roll);
-    /* SKW_GET_PLAYER_ABILITY decrements b102 even on an aura mismatch. */
-    if (hero->ench_power && aura >= 3 && aura <= 6) hero->ench_aura = (int8_t)(aura - 2);
+    /* c_hero.cpp:82-99 lowers a copy of the aura byte. SKWINDOS dm2bya.cpp:2868
+     * reads as if the champion's own byte went down, but the running DOS
+     * program keeps it, so the aura works until it runs out. */
     return value;
 }
 
@@ -9550,7 +9555,7 @@ static int dm2_runtime_wound_shield_strength(DM2_RuntimeWoundContext *w, int han
         int range = ((power * hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR]) >> 7) + 1;
         if (range > 0) roll = (int16_t)dm2_runtime_wound_random16(w, (uint16_t)range);
     }
-    int load = dm2_v1_hero_get_max_load_dos_raw(hero, roll) >> 4;
+    int load = dm2_v1_hero_get_max_load_raw(hero, roll) >> 4;
     strength += ability + weight - 12;
     if ((uint16_t)weight > (uint16_t)load) {
         strength -= (weight - load) >> 1;
@@ -18214,8 +18219,29 @@ static void dm2_runtime_process_players_damage(DM2_V1_RuntimeState *rt)
     }
 }
 
+int dm2_v1_runtime_begin_player_turn(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (rt->player_turn || !rt->boot ||
+        !rt->boot->source_game_load_session_ready) return 0;
+    rt->player_turn = 1;
+    ++rt->tick_count;
+    return 1;
+}
+
+/* Also ends by itself when a tick starts or another game is loaded. */
+void dm2_v1_runtime_end_player_turn(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->player_turn) return;
+    rt->player_turn = 0;
+    --rt->tick_count;
+}
+
 void dm2_v1_runtime_tick(void) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+
+    dm2_v1_runtime_end_player_turn();
 
 
     /* GAME_LOAD owns gametick, the timer heap and the v1e14xx weather
@@ -18277,11 +18303,6 @@ void dm2_v1_runtime_tick(void) {
 
     dm2_runtime_tick_hand_cooldowns(rt);
 
-    /* SKWINSPX/startend.cpp:930-939 schedules champion stat updates on
-     * source game ticks. Only the mana portion is bound here. */
-    if (((uint32_t)rt->tick_count & (rt->source_sleeping ? 15u : 63u)) == 0)
-        dm2_runtime_update_mana_tick(rt);
-
     /* startend.cpp's source tick decrements these two restored c_move
      * globals before it polls input (lines 890-900).  They are independent
      * of Firestaff's presentation cooldown: retain their i16 non-zero
@@ -18298,14 +18319,6 @@ void dm2_v1_runtime_tick(void) {
      * byte once per source update. Creature AI also reads this byte. */
     if (rt->source_aura_of_speed_valid && rt->source_savegames1[3] != 0u)
         --rt->source_savegames1[3];
-
-    /* SKULLWIN/startend.cpp consumes one savegames1.b_04 unit per source
-     * update.  Keep this separate from the timer heap: Aura of Speed is a
-     * global source byte, not a hero enchantment timer. */
-    if (rt->source_aura_of_speed_valid && rt->source_aura_of_speed != 0u) {
-        rt->source_aura_of_speed--;
-        rt->source_savegames1[4] = rt->source_aura_of_speed;
-    }
 
     /* skweathr.cpp derives environmental time from its source globals and
      * tick schedule. The former fixed 1,092-tick minute was invented, so do
@@ -18493,6 +18506,16 @@ void dm2_v1_runtime_tick(void) {
 
     dm2_runtime_process_players_damage(rt);
 
+    /* SKULLWIN/startend.cpp:855-868: Aura of Speed (savegames1.b_04, not a
+     * timer) and then the champions' health, stamina, mana and food come
+     * last in the tick, so their random draws follow those of the timers. */
+    if (rt->source_aura_of_speed_valid && rt->source_aura_of_speed != 0u) {
+        rt->source_aura_of_speed--;
+        rt->source_savegames1[4] = rt->source_aura_of_speed;
+    }
+    if (((uint32_t)rt->tick_count & (rt->source_sleeping ? 15u : 63u)) == 0)
+        dm2_runtime_update_mana_tick(rt);
+
     /* CDDA flush: push queued FM Towns PCM to the SDL3 audio stream */
     {
         DM2_V1_CddaFlushReceipt cdda;
@@ -18559,7 +18582,7 @@ void dm2_v1_runtime_tick(void) {
  * lines 55-70 show the V1 loop advancing timeline work once per loop.
  */
 int dm2_v1_runtime_get_tick_count(void) {
-    return g_dm2_runtime.tick_count;
+    return g_dm2_runtime.tick_count - g_dm2_runtime.player_turn;
 }
 
 int dm2_v1_runtime_source_movement_snapshot(
@@ -27673,7 +27696,7 @@ static int dm2_runtime_platform_consumes_items(const DM2_V1_RuntimeState *rt)
 /* SKProject v5 skgdtqdb.cpp::DM2_CALC_PLAYER_WALK_DELAY (2177-2191)
  * and skmove.cpp::DM2_PERFORM_MOVE (380-393) call get_max_load separately.
  * DOS SKWINDOS/dm2byf.cpp::SKW_PERFORM_MOVE (5959-5967, 6048) does the
- * same, but its ability query mutates the aura byte on the first call. */
+ * same. */
 static int dm2_runtime_source_hero_max_load(DM2_V1_RuntimeState *rt,
                                             DM2_V1_Hero *hero,
                                             int16_t *out_max_load)
@@ -27693,9 +27716,7 @@ static int dm2_runtime_source_hero_max_load(DM2_V1_RuntimeState *rt,
         source_rand = dm2_v1_rand16(&rng, cap);
         rt->session_rng.random = rng.state;
     }
-    *out_max_load = dm2_runtime_platform_uses_dos_walk_delay(rt)
-        ? dm2_v1_hero_get_max_load_dos_raw(hero, source_rand)
-        : dm2_v1_hero_get_max_load_raw(hero, source_rand);
+    *out_max_load = dm2_v1_hero_get_max_load_raw(hero, source_rand);
     return *out_max_load > 0;
 }
 
@@ -28162,7 +28183,7 @@ static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
     if (alive == 0 || (force < 0xfe && force <= load / alive + 40)) return;
     /* PERFORM_MOVE lets a step forward or back wait half the walk delay
      * (c_move.cpp:264-300). */
-    if (((dir - rt->source_party.absdir) & 1) == 0 &&
+    if (((dir - dm2_v1_runtime_get_party_dir()) & 1) == 0 &&
         rt->source_movement_valid &&
         dm2_runtime_source_party_walk_delay(rt, &delay, weight) && delay > 1) {
         rt->pushed_step_dir = dir;
@@ -33852,7 +33873,7 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
      * prepared GAME_LOAD candidate subsequently supplies the new session's
      * source timer heap, environmental state and shared RNG. */
     dm2_v1_source_timer_queue_init(&g_dm2_runtime.timer_queue);
-    g_dm2_runtime.tick_count = 0;
+    g_dm2_runtime.tick_count = g_dm2_runtime.player_turn = 0;
     g_dm2_runtime.move_cooldown_ticks = 0;
     g_dm2_runtime.weather_source_timer_pending = 0;
     g_dm2_runtime.weather_chain_started = 0;
@@ -34409,7 +34430,7 @@ int dm2_v1_runtime_door_action(int level,
         return -1;
     memset(&timer, 0, sizeof(timer));
     timer.ticks_and_map = ((uint32_t)(level & 0xff) << 24) |
-        ((dm2_v1_runtime_get_tick_count() + 1u) &
+        (((uint32_t)g_dm2_runtime.tick_count + 1u) &
          DM2_V1_SOURCE_TIMER_TICK_MASK);
     timer.type = DM2_V1_TIMER_ACTUATE_TILE;
     timer.value_a = (int16_t)((uint8_t)x | ((uint16_t)(uint8_t)y << 8));
@@ -36435,6 +36456,17 @@ static int dm2_runtime_attack_creature_at(
     /* ATTACK_CREATURE only accumulates damage in CAII word@0x14.  The
      * source think timer owns HP transfer, WOUND_CREATURE and death/drop. */
     return 1;
+}
+
+/* c_engage.cpp:290-311: something fixed that no blow can hurt. */
+static int dm2_runtime_is_fixture(DM2_V1_RuntimeState *rt, int16_t creature)
+{
+    const DM2_AIDefinition *ai = NULL;
+    const uint8_t *record = DM2_V1_RECORD_HANDLE_IS_NONE(creature) ? NULL
+        : dm2_v1_record_pool_address(&rt->record_pools, creature);
+    return record && dm2_v1_creature_ai_spec_def((int)record[4], &ai) && ai &&
+        (ai->w0AIFlags & 1u) != 0u && ai->ArmorClass == 0xffu &&
+        ai->Defense == 0xffu;
 }
 
 typedef struct {
@@ -38919,7 +38951,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             (DM2_V1_DungeonData *)rt->boot->dungeon_data;
         static const int dx[4] = { 0, 1, 0, -1 };
         static const int dy[4] = { -1, 0, 1, 0 };
-        int dir = game->party_dir & 3;
+        /* c_engage.cpp:133-145: the champion's own facing, which a shot at
+         * the side or an explicit turn sets apart from the party's. */
+        int dir = hero->absdir & 3;
         int tx = game->party_x + dx[dir];
         int ty = game->party_y + dy[dir];
         int raw = dm2_v1_dungeon_get_tile_raw(dungeon, game->current_level,
@@ -38932,6 +38966,8 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         wield.creature = dm2_v1_get_creature_at(
             &rt->record_pools, dungeon, game->current_level, tx, ty);
         request.creature_at_target = wield.creature;
+        request.target_is_fixture =
+            dm2_runtime_is_fixture(rt, wield.creature);
         request.tile_value = raw >= 0 ? (int16_t)raw : 0;
         request.wield_cb = &dm2_runtime_wield_callbacks;
         request.wield_ctx = &wield;
@@ -39026,6 +39062,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
             if (creature)
                 dm2_runtime_command_noise(rt, 1, 15, creature[4], 0x8d,
                     wield.target_x, wield.target_y, 1, 0x3c);
+            if (request.target_is_fixture) receipt->skill_exp_gained >>= 1;
         } else if (!result) {
             receipt->hand_cooldown_delay =
                 (int16_t)((uint16_t)receipt->hand_cooldown_delay >> 1);

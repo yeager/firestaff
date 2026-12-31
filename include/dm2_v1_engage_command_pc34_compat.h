@@ -141,6 +141,7 @@ typedef struct {
     const void *wield_cb;     /* DM2_V1_WieldWeaponCallbacks* */
     void *wield_ctx;
     int16_t wield_strength;   /* pre-computed attack/throw strength */
+    int target_is_fixture;    /* struck without a damage roll */
 
     /* case 6 CLOUD: create cloud at party position */
     int (*create_cloud_cb)(void *ctx, int16_t type, int16_t power,

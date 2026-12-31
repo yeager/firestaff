@@ -316,7 +316,8 @@ static int dm2_runtime_hero_item_spell(DM2_V1_RuntimeState *rt, int index,
     }
     hero->curMP = (int16_t)(hero->curMP - cost);
     hero->heroflag |= 0x0800;
-    step = 10 - (hero->curMP >> 5 > 6 ? 6 : hero->curMP >> 5);
+    /* Maximum mana, as SKULL.EXE reads it at 0x1ca84a. */
+    step = 10 - (hero->maxMP >> 5 > 6 ? 6 : hero->maxMP >> 5);
     if (power < step << 2) {
         power += 4;
         step = power / 4;

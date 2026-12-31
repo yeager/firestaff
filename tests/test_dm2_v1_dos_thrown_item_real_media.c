@@ -62,6 +62,10 @@ int main(void)
         goto done;
     M11_GameView_Draw(&view, near_view, W, H);
     near_count = changed(empty, near_view, &near_width);
+    /* A throw between two ticks is dated with the tick to come, and the first
+     * step follows one tick later (startend.cpp DM2_GAME_LOOP,
+     * c_item.cpp:1122). */
+    dm2_v1_runtime_tick();
     dm2_v1_runtime_tick();
     M11_GameView_Draw(&view, far_view, W, H);
     far_count = changed(empty, far_view, &far_width);

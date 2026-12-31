@@ -148,8 +148,12 @@ int dm2_v1_engage_command(
                 receipt->door_attacked = 1;
                 /* Source wield-on-door path replaces vol_20 with 6. */
                 receipt->hand_cooldown_delay = 6;
+            } else if (request->creature_at_target != -1 &&
+                       request->target_is_fixture) {
+                /* SKULLWIN/c_engage.cpp:290-311 */
+                receipt->creature_attacked = 1;
             } else if (request->creature_at_target != -1) {
-                int dir = request->party_dir & 3;
+                int dir = request->hero_abs_dir & 3;
                 static const int dx[4] = { 0, 1, 0, -1 };
                 static const int dy[4] = { -1, 0, 1, 0 };
                 int target_x = request->party_x + dx[dir];

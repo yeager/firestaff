@@ -58630,7 +58630,20 @@ static M11_GameInputResult m11_dm2_end_screen_input(M11_GameViewState *state,
 
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
+static M11_GameInputResult m11_handle_input(M11_GameViewState* state, M12_MenuInput input);
+
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
+{
+    /* What the player does between two ticks of Dungeon Master II is dated
+     * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
+    const int dm2 = state && state->dm2BootProfile &&
+        dm2_v1_runtime_begin_player_turn();
+    const M11_GameInputResult result = m11_handle_input(state, input);
+    if (dm2) dm2_v1_runtime_end_player_turn();
+    return result;
+}
+
+static M11_GameInputResult m11_handle_input(M11_GameViewState* state, M12_MenuInput input)
 {
     if (m11_theron_campaign_in_shell(state))
         return m11_theron_campaign_input(state, input);
@@ -60614,7 +60627,20 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
 
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
+static M11_GameInputResult m11_handle_pointer_release(M11_GameViewState* state, int x, int y, int buttonMask);
+
 M11_GameInputResult M11_GameView_HandlePointerButtonRelease(M11_GameViewState* state, int x, int y, int buttonMask)
+{
+    /* What the player does between two ticks of Dungeon Master II is dated
+     * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
+    const int dm2 = state && state->dm2BootProfile &&
+        dm2_v1_runtime_begin_player_turn();
+    const M11_GameInputResult result = m11_handle_pointer_release(state, x, y, buttonMask);
+    if (dm2) dm2_v1_runtime_end_player_turn();
+    return result;
+}
+
+static M11_GameInputResult m11_handle_pointer_release(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
@@ -63662,7 +63688,20 @@ static M11_GameInputResult m11_dm2_dos_sound_pointer(
     return M11_GAME_INPUT_IGNORED;
 }
 
+static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, int x, int y, int buttonMask);
+
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
+{
+    /* What the player does between two ticks of Dungeon Master II is dated
+     * with the tick to come (startend.cpp, DM2_GAME_LOOP). */
+    const int dm2 = state && state->dm2BootProfile &&
+        dm2_v1_runtime_begin_player_turn();
+    const M11_GameInputResult result = m11_handle_pointer_button(state, x, y, buttonMask);
+    if (dm2) dm2_v1_runtime_end_player_turn();
+    return result;
+}
+
+static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
     if (m11_theron_campaign_in_shell(state))

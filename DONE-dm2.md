@@ -1,11 +1,40 @@
+## Fights by the player, and what every edition does (2026-12)
+
+Differences 45-51, from five fights where the DOS program and Firestaff got
+the same clicks. Coded here after a diagnostic version matched the program to
+the end; this version itself has not been measured side by side.
+
+- What the player does between two ticks is dated with the tick to come, and
+  the champions' health, stamina, mana and food come last in the tick
+  (`startend.cpp`, DM2_GAME_LOOP).
+- An aura of strength, wisdom, dexterity or vitality works until it runs out.
+  It used to work for one query (`c_hero.cpp:82-99`).
+- A champion strikes where the champion faces, not where the party faces
+  (`c_engage.cpp:133-145`). A blow at something fixed that cannot be hurt
+  counts as a hit with half the experience and no damage roll.
+- The step of a cast missile uses maximum mana, as SKULL.EXE does at 0x1ca84a;
+  the SKULLWIN text says current mana.
+
+Checked in every edition:
+
+- Every floor plate and clickable wall face of the 43 levels was triggered
+  with the party put in front of it and, where one is asked for, the item put
+  in its hand. Macintosh and Amiga change the same tiles, hand and party place
+  as PC, apart from things that depend on the moment (moving pits,
+  teleporters and random pits) and a few plates that only PC has. FM Towns has
+  different puzzles on several levels, which PC cannot vouch for.
+- A game saved on any level loads again (part of the playthrough test).
+- Dragoth was beaten and the ending followed in PC, Macintosh, Amiga and FM
+  Towns. This was no fair play: the party was put on map 38, made very strong,
+  and Dragoth was weakened after some rounds.
+
 ## Combat, missiles and sound against the DOS source (2026-12)
 
 Differences 12-44 of the side by side comparison with the DOS program, read
 against SKULLWIN and corrected. Checked with the DM2 unit tests, the village
 playthrough test in all four editions, and 3,000 idle ticks on maps 0, 5, 9,
 25 and 38. Side by side with the DOS program, saves 0, 2 and 3 are identical
-for 401 ticks and 25 of 26 other places for 61 or 151 ticks with differences
-12-38 corrected; 39-44 have not been measured in this version.
+for 401 ticks and all 32 other quiet recordings to their end.
 
 - Damage to champions: ability shift, 16-bit luck, vitality in the wound
   defense, wounded body parts and poison follow the source, and the random

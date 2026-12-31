@@ -87,7 +87,7 @@ static int dm2_runtime_save_buffer(void *ctx, DM2_SaveGameBuffer *out)
     const DM2_V1_GameState *game =
         (const DM2_V1_GameState *)rt->boot->dm2_state;
     const DM2_V1_UpdateWeatherState *weather = &rt->weather_chain;
-    out->gametick = (uint32_t)rt->tick_count;
+    out->gametick = (uint32_t)(rt->tick_count - rt->player_turn);
     out->random_seed = rt->session_rng.random;
     out->heros_in_party = (uint16_t)rt->source_party.heros_in_party;
     out->map_x = (uint16_t)game->party_x;

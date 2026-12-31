@@ -1919,6 +1919,12 @@ int dm2_v1_runtime_import_original_sksave_state_entry(
  * pool; no host-side object cache is used. */
 uint32_t dm2_v1_runtime_get_leader_hand_object(void);
 int dm2_v1_runtime_set_leader_hand_object(uint32_t object);
+/* DM2_GAME_LOOP (startend.cpp) raises the game tick at the end of a tick, so
+ * a command given between two ticks is dated with the tick to come.  Here the
+ * tick starts by raising the count; these two put the count ahead while a
+ * command runs.  begin returns 1 when the caller has to call end. */
+int dm2_v1_runtime_begin_player_turn(void);
+void dm2_v1_runtime_end_player_turn(void);
 int dm2_v1_runtime_set_cursor_hand_object(uint32_t object);
 /* M11 event 70: consume a source-authenticated food item from the leader's
  * cursor hand. Returns 1 only when the food transaction commits. */
