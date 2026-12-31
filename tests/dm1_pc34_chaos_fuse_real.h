@@ -7,6 +7,7 @@
 #include "dm1_pc34_native_end_player_m11.h"
 #include "../src/engine/m11_csb_loss.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
+#include "dm1_v1_f0446_cage_cleanup_pc34_compat.h"
 #include "render_sdl_m11.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
 #include <SDL3/SDL.h>
