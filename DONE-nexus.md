@@ -4,10 +4,12 @@
 
 - The original program `DM.BIN` is ported to C in `src/nexus/nexus_v1_play_*.c`. Each routine names its original address. Firestaff runs it without an emulator, a BIOS or an SH-2 interpreter, and reads the disc (CUE, BIN, ISO or ZIP) or a folder into memory only.
 - Emulator comparison: the same button script was run in the port and in the original program (Yabause, development only). Title, New Game, walking, turning, a champion mirror, joining, pause, inventory, spell menu and one attack gave the same pictures apart from dither edges, a blinking cursor and random food values.
-- Routine comparison: every routine of the level programs `SLEV01.BIN` to `SLEV11.BIN`, `SLEV13.BIN` and `SLEV14.BIN` was run against the original code on the same memory with varied input, without a difference.
+- Routine comparison: every routine of the level programs `SLEV00.BIN` to `SLEV15.BIN` was run against the original code on the same memory with varied input, without a difference.
 - Original-media test: `nexus_v1_play_session` with `FIRESTAFF_NEXUS_PLAY_DATA` set to a disc starts New Game, walks and turns. Without the disc it only checks that unusable media is refused.
 - In Firestaff itself, title, New Game, walking, quarter turns, the mouse pointer and leaving the game were tried with the Japanese disc on Linux. Windows, macOS, touch and gamepad have not been tried.
-- Limits: no sound, no saved games, and 2 of 16 level programs are missing (12 and 15). Only level 1 has been played side by side with the original. See [TODO-nexus.md](TODO-nexus.md).
+- Sound effects: `nexus_v1_play_sound.c` plays the level's `SNDLEVnn.SAL` and `.MAP` files after Sega's driver `SDDRVS.TSK`. The 39 effects of level 1 were recorded from Yabause's detailed sound chip and from the port. Loudness, pitch, length and the first strike agree where a single note is heard (correlation 0.9 and up for most). The echo program of the disc runs too, but its result differs from Yabause's: the emulator gives one slap 0.34 s later, at a distance that matches none of the delays in the program, so the echo is not confirmed by any reference.
+- Music: the CD tracks named by the CUE sheet, from separate files, one file or a ZIP. An English ISO without sound tracks plays effects only. The length of the fade-out (one second) is a guess.
+- Limits: no saved games and no playthrough. Only level 1 has been played side by side with the original. See [TODO-nexus.md](TODO-nexus.md).
 
 ## 2026-12-17 — Grid projection and materials
 

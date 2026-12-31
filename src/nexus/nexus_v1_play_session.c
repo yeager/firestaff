@@ -7,6 +7,8 @@
 #include "nexus_v1_engine.h"
 #include "nexus_v1_iso_reader.h"
 #include "nexus_v1_play_internal.h"
+#include "nexus_v1_play_music.h"
+#include "nexus_v1_play_sound.h"
 
 #include <ctype.h>
 #include <setjmp.h>
@@ -30,6 +32,8 @@ typedef struct Session {
     uint32_t open_file;
     int files;
     const Nexus_V1_PlayHost *host;
+    Nexus_V1_PlaySound *sound;     /* only with a host that listens */
+    Nexus_V1_PlayMusic *music;
     jmp_buf leave;
 } Session;
 
@@ -132,6 +136,8 @@ static int session_open(Session *s, const char *path)
 static void session_free(Session *s)
 {
     if (s->open) fclose(s->open);
+    nexus_v1_play_sound_free(s->sound);
+    nexus_v1_play_music_close(s->music);
     nexus_iso_close(&s->disc);
     free(s);
     g_session = NULL;
@@ -167,6 +173,23 @@ static void state(Nexus_V1_PlayState *p)
     p->champions = r16u(0x06080090u);
 }
 
+static void sound_interval(Session *s)
+{
+    enum { FRAMES = NEXUS_V1_PLAY_SOUND_RATE / 60 };
+    int32_t effects[FRAMES * 2], all[FRAMES * 2];
+    int16_t out[FRAMES * 2];
+    int i;
+    memset(effects, 0, sizeof effects);
+    memset(all, 0, sizeof all);
+    nexus_v1_play_sound_mix(s->sound, effects, FRAMES);
+    nexus_v1_play_music_mix(s->music, all, FRAMES, s->host->music_volume * 2);
+    for (i = 0; i < FRAMES * 2; i++) {
+        int32_t v = all[i] + (int32_t)((int64_t)effects[i] * s->host->effect_volume / 128);
+        out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+    }
+    s->host->sound(s->host->user, out, FRAMES);
+}
+
 void nx_platform_vblank(void)
 {
     Session *s = g_session;
@@ -175,6 +198,7 @@ void nx_platform_vblank(void)
     memset(&in, 0, sizeof in);
     nexus_v1_play_video_compose(&s->video);
     state(&now);
+    if (s->host->sound) sound_interval(s);
     if (s->host->interval(s->host->user, &s->video, &now, &in)) longjmp(s->leave, 1);
     nx_blank_in();
     if (in.point && nx_pointer_is_on()) {
@@ -192,8 +216,67 @@ void nx_platform_vblank(void)
     }
 }
 
-/* No sound program yet: every request is answered as done. */
-uint32_t nx_platform_sound(uint32_t request) { return r8u(request + 3u) == 0x14u; }
+/* ---- sound and music ---- */
+
+static uint8_t *sound_file(const char *name, uint32_t *size)
+{
+    Session *s = g_session;
+    uint32_t file = nx_platform_file_open(name), n = nx_platform_file_size(file), at;
+    uint8_t *data = n && n < 0x100000u ? malloc(n) : NULL;
+    for (at = 0; data && at < n; ) {
+        int k = 0;
+        if (s->folder[0]) {
+            FILE *in = session_folder_file(s, file);
+            if (in && !fseek(in, (long)at, SEEK_SET)) k = (int)fread(data + at, 1, n - at, in);
+        } else k = nexus_iso_read_file_chunk(&s->disc, nexus_iso_find(&s->disc, name), (int)at, data + at, (int)(n - at));
+        if (k <= 0) { free(data); return NULL; }
+        at += (uint32_t)k;
+    }
+    *size = n;
+    return data;
+}
+
+/* 0604078C: the sounds of a level */
+static void sound_load(Session *s, uint32_t bank)
+{
+    char name[16];
+    uint32_t map_size = 0, size = 0;
+    uint8_t *map, *data;
+    snprintf(name, sizeof name, "SNDLEV%02u.MAP", (unsigned)(bank % 100u));
+    map = sound_file(name, &map_size);
+    snprintf(name, sizeof name, "SNDLEV%02u.SAL", (unsigned)(bank % 100u));
+    data = sound_file(name, &size);
+    nexus_v1_play_sound_load(s->sound, map, map_size, data, size);
+    free(map); free(data);
+}
+
+/* 06040BBC. Without a listener every request is answered as done. */
+uint32_t nx_platform_sound(uint32_t q)
+{
+    Session *s = g_session;
+    uint32_t what = r16u(q), more = r8u(q + 2u);
+    int n;
+    if (!s->host || !s->host->sound) return r8u(q + 3u) == 0x14u;
+    switch (r8u(q + 3u)) {
+    case 1:
+        if (!s->sound) s->sound = nexus_v1_play_sound_new();
+        return s->sound ? 0 : 1;
+    case 2: sound_load(s, r8u(q + 1u)); return 0;
+    case 3:                                             /* 0604101C */
+        n = nexus_v1_play_sound_start(s->sound, what & 0xffu, more, r8u(q + 6u));
+        return n < 0 ? 0 : (uint32_t)n;
+    case 4: nexus_v1_play_sound_stop(s->sound, -1); return 0;
+    case 0x10:                                          /* 06041638 */
+        nexus_v1_play_music_start(s->music, (int)(what & 0xffu), (int)(more >> 3 & 7u), (int)(more & 7u), (what & 0x1000u) != 0);
+        return 0;
+    case 0x11: nexus_v1_play_music_stop(s->music, what != 0); return 0;
+    case 0x12: nexus_v1_play_music_pause(s->music, 1); return 0;
+    case 0x13: nexus_v1_play_music_pause(s->music, 0); return 0;
+    case 0x14:                                          /* 3 plays, 1 stands, 7 no disc */
+        return !s->music ? 7u : nexus_v1_play_music_playing(s->music) ? 3u : 1u;
+    default: return 0;
+    }
+}
 
 /* ---- the game ---- */
 
@@ -213,6 +296,7 @@ Nexus_V1_PlayEnd nexus_v1_play_session(const char *path, const Nexus_V1_PlayHost
     s = session_new(path);
     if (!s) return NEXUS_V1_PLAY_NO_MEDIA;
     s->host = host;
+    if (host->sound) s->music = nexus_v1_play_music_open(path);
     if (setjmp(s->leave)) end = NEXUS_V1_PLAY_LEFT_GAME;
     else (void)nx_play();
     session_free(g_session);

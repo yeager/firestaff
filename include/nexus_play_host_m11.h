@@ -12,8 +12,9 @@ typedef enum M11_NexusPlayResult {
 } M11_NexusPlayResult;
 
 /* Run Dungeon Master Nexus by its native rules in the M11 window until the
- * player leaves. path: CUE sheet, disc image, ZIP or folder of its files. */
-M11_NexusPlayResult M11_NexusPlay_Run(const char *path);
+ * player leaves. path: CUE sheet, disc image, ZIP or folder of its files.
+ * Volumes 0 to 128. */
+M11_NexusPlayResult M11_NexusPlay_Run(const char *path, int master, int music, int effects);
 
 #ifdef __cplusplus
 }

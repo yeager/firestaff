@@ -3,6 +3,7 @@
 
 #include "nexus_play_host_m11.h"
 
+#include "firestaff_audio_device.h"
 #include "nexus_v1_play_session.h"
 #include "render_sdl_m11.h"
 
@@ -23,6 +24,8 @@ typedef struct Host {
     Uint64 due;                  /* nanoseconds: the next interval */
     SDL_Gamepad *gamepad;
     long autotest_frames;
+    SDL_AudioStream *speaker;
+    float gain;
 } Host;
 
 static void tap(Host *h, uint16_t buttons)
@@ -224,9 +227,32 @@ static int interval(void *user, const Nexus_V1_PlayVideo *video, const Nexus_V1_
     return 0;
 }
 
-M11_NexusPlayResult M11_NexusPlay_Run(const char *path)
+static void sound(void *user, const int16_t *pairs, int count)
 {
-    Nexus_V1_PlayHost host;
+    enum { PART = 735 * 4 };                         /* bytes in an interval */
+    static const uint8_t silence[PART * 3];
+    Host *h = user;
+    int waiting;
+    if (!h->speaker) return;
+    waiting = SDL_GetAudioStreamQueued(h->speaker);
+    if (waiting > PART * 8) return;                  /* the clocks drift: skip one */
+    if (waiting < PART / 2) SDL_PutAudioStreamData(h->speaker, silence, PART * 3);
+    SDL_PutAudioStreamData(h->speaker, pairs, count * 4);
+}
+
+static void open_speaker(Host *h)
+{
+    const SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, 44100 };
+    if (!Firestaff_AudioDevice_PreparePlayback()) return;
+    h->speaker = SDL_OpenAudioDeviceStream(Firestaff_AudioDevice_ResolvePlayback(), &spec, NULL, NULL);
+    if (!h->speaker) return;
+    SDL_SetAudioStreamGain(h->speaker, h->gain);
+    SDL_ResumeAudioStreamDevice(h->speaker);
+}
+
+M11_NexusPlayResult M11_NexusPlay_Run(const char *path, int master, int music, int effects)
+{
+    Nexus_V1_PlayHost host = {0};
     Nexus_V1_PlayEnd end;
     Host *h = calloc(1, sizeof *h);
     const char *frames = getenv("FIRESTAFF_NEXUS_PLAY_FRAMES");
@@ -242,7 +268,12 @@ M11_NexusPlayResult M11_NexusPlay_Run(const char *path)
         SDL_free(ids);
     }
     host.user = h; host.interval = interval;
+    h->gain = (float)master / 128.0f;
+    if (master > 0 && (music > 0 || effects > 0)) open_speaker(h);
+    if (h->speaker) host.sound = sound;
+    host.music_volume = music; host.effect_volume = effects;
     end = nexus_v1_play_session(path, &host);
+    if (h->speaker) SDL_DestroyAudioStream(h->speaker);
     if (h->gamepad) SDL_CloseGamepad(h->gamepad);
     quit = h->quit;
     free(h->rgba); free(h);

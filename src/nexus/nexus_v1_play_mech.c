@@ -665,11 +665,11 @@ void nx_sounds_run(s32 ticks)
 }
 
 /* 0601EB5E: play a disc track. */
-u32 nx_track_play(u32 volume, u32 track, u32 repeat)
+u32 nx_track_play(u32 track, u32 level, u32 repeat)
 {
     if (!r8u(0x06082cfcu) || !r32(0x0607921cu)) return 0;
-    w16(0x06079214u, 0x4000u | (repeat ? 0x1000u : 0u) | (volume & 0x3fu));
-    w8(0x06079216u, track << 3 | track);
+    w16(0x06079214u, 0x4000u | (repeat ? 0x1000u : 0u) | (track & 0x3fu));
+    w8(0x06079216u, level << 3 | level);
     return simple_request(0x10);
 }
 

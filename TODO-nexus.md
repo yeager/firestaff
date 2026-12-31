@@ -10,10 +10,9 @@ What works today: New Game from the original title menu, the first level,
 champion mirrors, inventory, spell menu, pause and combat, drawn by a port of
 the original program. A known Nexus disc starts that port directly. An unknown
 disc, and `FIRESTAFF_NEXUS_PLAY=0`, still use the older scene viewer. There is
-no sound, no saved game, and levels 12 and 15 still lack their level program,
-so special events, puzzles and stairs there do not work and the ending cannot be
-reached. The older `*_runtime_noop.c` files belong to the scene viewer and are
-not part of the port.
+no saved game. The later levels and the ending have not been played
+yet. The older `*_runtime_noop.c` files belong to the scene viewer and are not
+part of the port.
 
 Approach: port the game program `DM.BIN` (loaded at 0x06010000, the same bytes in
 the Japanese and English editions) routine by routine to C in
@@ -31,11 +30,12 @@ Work order:
    timers.
 2. Done: connection to Firestaff (memory-only disc reading, keyboard, mouse,
    touch, gamepad, New Game).
-3. Level programs. `SLEV00.BIN` to `SLEV15.BIN` hold the events of each level.
-   Ported and compared: 00 to 11, 13 and 14. Missing: 12 and 15.
+3. Done: the level programs `SLEV00.BIN` to `SLEV15.BIN`, which hold the events of
+   each level. Every routine is compared with the original code.
 4. Longer play comparisons (only level 1 has been played side by side so far): doors, items on the floor, a fight, stairs, game over,
    the ending and the opening film.
-5. Sound effects (`SDDRVS.TSK`) and music (CD tracks).
+5. Done: sound effects (`SDDRVS.TSK`) and music (CD tracks). Open: a reference for
+   the echo, and the length of the original's music fade-out.
 6. A complete playthrough.
 
 Not planned here: save games, which are deferred for the whole project.

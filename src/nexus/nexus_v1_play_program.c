@@ -3,7 +3,7 @@
 #include "nexus_v1_play_program.h"
 
 /* Levels without a line here run without their program. */
-#define LEVELS(X) X(00) X(01) X(02) X(03) X(04) X(05) X(06) X(07) X(08) X(09) X(10) X(11) X(13) X(14)
+#define LEVELS(X) X(00) X(01) X(02) X(03) X(04) X(05) X(06) X(07) X(08) X(09) X(10) X(11) X(12) X(13) X(14) X(15)
 #define DECLARE(n) extern const NxProgram nx_program_##n;
 LEVELS(DECLARE)
 #define ADDRESS(n) [1##n - 100] = &nx_program_##n,

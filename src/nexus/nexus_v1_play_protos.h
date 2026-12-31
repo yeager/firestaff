@@ -395,7 +395,7 @@ void nx_sound_stop(u32 loops);
 u32 nx_sound_init(void);
 void nx_level_music(u32 number);
 void nx_sounds_run(s32 ticks);
-u32 nx_track_play(u32 volume, u32 track, u32 repeat);
+u32 nx_track_play(u32 track, u32 level, u32 repeat);
 u32 nx_track_stop(void);
 u32 nx_track_state(void);
 u32 nx_track_playing(void);

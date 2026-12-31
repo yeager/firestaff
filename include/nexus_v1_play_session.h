@@ -49,6 +49,9 @@ typedef struct Nexus_V1_PlayHost {
      * than 0 leaves the game. */
     int (*interval)(void *user, const Nexus_V1_PlayVideo *video,
                     const Nexus_V1_PlayState *state, Nexus_V1_PlayInput *input);
+    /* The sound of one display interval, pairs at 44100 Hz; NULL for none. */
+    void (*sound)(void *user, const int16_t *pairs, int count);
+    int effect_volume, music_volume;     /* 0 to 128 */
 } Nexus_V1_PlayHost;
 
 typedef enum Nexus_V1_PlayEnd {

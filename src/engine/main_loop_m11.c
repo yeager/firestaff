@@ -14202,7 +14202,8 @@ static int m11_play_nexus(M11_GameViewState* gameView,
     M11_GameView_Shutdown(gameView);
     M11_GameView_Init(gameView);
     M11_Render_RaiseWindow();
-    result = M11_NexusPlay_Run(path);
+    result = M11_NexusPlay_Run(path, menuState->settings.audioMuted ? 0 : menuState->settings.audioMasterVolume,
+                               menuState->settings.audioMusicVolume, menuState->settings.audioSfxVolume);
     menuState->launchRequested = 0;
     if (result == M11_NEXUS_PLAY_QUIT || g_m11_dm1_direct_cli_launch) {
         menuState->shouldExit = 1;
