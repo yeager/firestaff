@@ -25,7 +25,10 @@ static int dm1m4_eat_native_round_at_bow_waypoint(M11_GameViewState *s,unsigned 
       s->world.things->junks[THING_GET_INDEX(t)].type==34&&
       dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+THING_GET_INDEX(t)*4+2)==34&&
       dm1cavern_owners(s,t)==1)rounds[roundCount++]=t;
-  if(!roundCount)break;
+  if(!roundCount){ /* No Worm died here: the meal is only a bonus. */
+   if(!eaten)return 1;
+   break;
+  }
   int food=s->world.party.champions[1].food;
   uint32_t tick=s->world.gameTick;
   uint64_t cursor=s->world.dm1RuntimeEventSequence;

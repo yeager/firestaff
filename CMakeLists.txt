@@ -16813,6 +16813,37 @@ if(BUILD_TESTING)
             LABELS "dm1;real-media;death;skip-safe")
     endforeach()
 
+    # The ending, and what stands and flies in the squares in view.
+    add_executable(test_m11_dm1_win_screens_real
+        tests/test_m11_dm1_win_screens_real.c)
+    target_link_libraries(test_m11_dm1_win_screens_real PRIVATE firestaff_m11)
+    add_executable(test_m11_dm1_editions_square_contents_real
+        tests/test_m11_dm1_editions_square_contents_real.c)
+    target_link_libraries(test_m11_dm1_editions_square_contents_real PRIVATE firestaff_m11)
+    foreach(view_edition
+            "pc34;fa6b1aa29e191418713bf2cda93d962e;DOS_EN_Version-34"
+            "atari12;9ce2eaf7a9e78620e3f17594437caffa;Atari-ST_EN_Version-12"
+            "atari12_de;2bdc5f431f84c0ece738f54dbd787c3b;Atari-ST_DE_Version-12"
+            "atari13_fr;0d7af44dd14f383464288abdcec76afc;Atari-ST_FR_Version-13"
+            "amiga20;6a2f135b53c2220f0251fa103e2a6e7e;Amiga_EN_Version-20"
+            "amiga36;7f9458e4a3972d06e649a6fa85a7f34b;Amiga_36")
+        list(GET view_edition 0 view_name)
+        list(GET view_edition 1 view_md5)
+        list(GET view_edition 2 view_archive)
+        add_test(NAME m11_dm1_${view_name}_square_contents_real
+            COMMAND test_m11_dm1_editions_square_contents_real ${view_md5})
+        set(view_tests m11_dm1_${view_name}_square_contents_real)
+        if(NOT view_name STREQUAL "pc34")
+            add_test(NAME m11_dm1_${view_name}_win_screens_real
+                COMMAND test_m11_dm1_win_screens_real ${view_md5})
+            list(APPEND view_tests m11_dm1_${view_name}_win_screens_real)
+        endif()
+        set_tests_properties(${view_tests} PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 300
+            ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_${view_archive}.zip"
+            LABELS "dm1;real-media;viewport;endgame;skip-safe")
+    endforeach()
+
     add_test(NAME m11_dm1_pc34_soak_modern_real COMMAND test_m11_dm1_pc34_soak_real 1 400)
     set_tests_properties(m11_dm1_pc34_soak_modern_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 600

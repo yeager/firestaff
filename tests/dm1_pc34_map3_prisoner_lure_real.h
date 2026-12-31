@@ -1617,7 +1617,17 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
  if(!dm1prisoner_lure_walk(s,fb,0,3,1)){fprintf(stderr,"PRISONER east failure first lure GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
  if(pose(s,3,6,6,1))return 1;
  int safeViX=dm1prisoner_vi_checkpoint(s);
- if(!safeViX||!dm1prisoner_brew_one_vi(s,fb,safeViX))return 0;
+ /* The dose helps but is not needed. Without help the party walks on when
+  * a Worm is near, or IAIDO lacks the mana or the empty flask. */
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+  if(safeViX&&s->world.things->potions[21].type==20&&s->world.party.champions[1].mana.current>=4&&
+     M11_GameView_GetSkillLevel(s,1,13)>=2&&dm1cavern_owners(s,0x2015)==1&&
+     dm1cavern_owners(s,dm1g3_original_katana)==1&&
+     DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+     (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)==(dm1g3_original_katana&0x3fff)&&
+     !dm1prisoner_brew_one_vi(s,fb,safeViX))return 0;
+  if(!dm1iron_party_alive(s))return 0;
+ } else if(!safeViX||!dm1prisoner_brew_one_vi(s,fb,safeViX))return 0;
 
  static const int north[][3]={{8,3,0},{8,2,1},{9,2,0},{9,1,1},{11,1,2},{11,4,3},{10,4,2},{10,6,3},{9,6,2},{9,8,2}};
  for(unsigned k=0;k<sizeof(north)/sizeof(north[0]);k++){

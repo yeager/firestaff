@@ -447,12 +447,14 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 static int dm1fd_start_probe_or_legacy(M11_GameViewState *s, const char *archive)
 {
     const char *native = getenv("FIRESTAFF_TEST_DM1_NATIVE_BOOT");
-    const char *md5 = "fa6b1aa29e191418713bf2cda93d962e";
+    /* Another DM1 edition, by the MD5 of its GRAPHICS.DAT. */
+    const char *edition = getenv("FIRESTAFF_TEST_DM1_GRAPHICS_MD5");
+    const char *md5 = edition ? edition : "fa6b1aa29e191418713bf2cda93d962e";
     char graphics[ASSET_PATH_MAX];
     M11_GameLaunchSpec spec;
 
-    if (!native) return M11_GameView_StartDm1(s, archive);
-    if (strcmp(native, "1") != 0) return 0;
+    if (!native && !edition) return M11_GameView_StartDm1(s, archive);
+    if (native && strcmp(native, "1") != 0) return 0;
     if (!asset_find_by_md5(archive, md5, graphics, (int)sizeof(graphics), 8))
         return 0;
     memset(&spec, 0, sizeof(spec));

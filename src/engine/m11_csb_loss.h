@@ -21,8 +21,23 @@ typedef enum M11_CsbLossPhase {
     M11_CSB_LOSS_END_OUT,     /* fade to dark blue before the credits */
     M11_CSB_LOSS_CREDITS_IN,
     M11_CSB_LOSS_CREDITS,     /* wait for a key or mouse button */
-    M11_CSB_LOSS_CREDITS_OUT
+    M11_CSB_LOSS_CREDITS_OUT,
+    /* The won game in DM1 on Atari ST and Amiga: ENDGAME.C F0446, then the
+     * champion page of F0444. Amiga 3.6 goes on with END_IN. */
+    M11_DM1_WIN_STEPS,        /* one mutation and F0445 frame after another */
+    M11_DM1_WIN_TEXT,         /* one message and Delay(780) */
+    M11_DM1_WIN_HARM,         /* MEDIA439: six more bursts on Amiga */
+    M11_DM1_WIN_DELAY,        /* Delay(600) */
+    M11_DM1_WIN_FADE_OUT,     /* the dungeon page to black */
+    M11_DM1_WIN_PAGE_IN,
+    M11_DM1_WIN_PAGE,         /* waits for the player */
+    M11_DM1_WIN_PAGE_OUT
 } M11_CsbLossPhase;
+
+/* BUG0_71: F0445 on Atari ST and Amiga does not wait at all, a frame lasts as
+ * long as the machine draws. Five VBlanks is an estimate for the originals. */
+enum { M11_DM1_WIN_FRAME_VBLANKS = 5, M11_DM1_WIN_TEXT_VBLANKS = 780,
+       M11_DM1_WIN_DELAY_VBLANKS = 600 };
 
 enum { M11_CSB_LOSS_SCREAM_VBLANKS = 240, M11_CSB_LOSS_END_VBLANKS = 300,
        M11_CSB_LOSS_BUTTON_VBLANKS = 899 };

@@ -2418,55 +2418,33 @@ msgstr "ANTI-MAGIC"
 msgid "ANTI-FIRE"
 msgstr "ANTI-FIRE"
 
-#. Authentic PC3.4 DUNGEON.DAT TextString 102; F0446 removes its A ordering key.
-msgid ""
-"THANK YOU MY\n"
-"FRIENDS.  YOU\n"
-"HAVE BANISHED\n"
-"CHAOS AND\n"
-"REJECTED THE\n"
-"FALSE PATH OF\n"
-"UNCOMPROMISING\n"
-"ORDER."
-msgstr ""
-"THANK YOU MY\n"
-"FRIENDS.  YOU\n"
-"HAVE BANISHED\n"
-"CHAOS AND\n"
-"REJECTED THE\n"
-"FALSE PATH OF\n"
-"UNCOMPROMISING\n"
-"ORDER."
+#. M11_DM1_PRESENTED: DUNGEON.DAT ending text A; ENDGAME.C F0446 strips the letter.
+msgid "THANK YOU MY FRIENDS.  YOU HAVE BANISHED CHAOS AND REJECTED THE FALSE PATH OF UNCOMPROMISING ORDER."
+msgstr "谢谢你们，我的朋友。  你们放逐了混沌， 拒绝了绝不妥协的秩序这条歧途。"
 
-#. Authentic PC3.4 DUNGEON.DAT TextString 104; F0446 removes its B ordering key.
-msgid ""
-"ONLY BY LEARNING\n"
-"THE TRUTH AND\n"
-"SEEKING THE PATH\n"
-"OF BALANCE\n"
-"DID YOU GUESS THE\n"
-"TRUE NATURE OF\n"
-"THE FIRESTAFF."
-msgstr ""
-"ONLY BY LEARNING\n"
-"THE TRUTH AND\n"
-"SEEKING THE PATH\n"
-"OF BALANCE\n"
-"DID YOU GUESS THE\n"
-"TRUE NATURE OF\n"
-"THE FIRESTAFF."
+#. M11_DM1_PRESENTED: DUNGEON.DAT ending text C; ENDGAME.C F0446 strips the letter.
+msgid "BY YOUR BRAVE DEEDS I AM MADE WHOLE AGAIN AND HARMONY IS RESTORED TO THE WORLD."
+msgstr "凭借你们的英勇事迹，我再度完整， 世界也恢复了和谐。"
+
+#. M11_DM1_PRESENTED: DUNGEON.DAT ending text D; ENDGAME.C F0446 strips the letter.
+msgid "YOUR NAMES WILL BE RECORDED IN THE GREAT HALL AND REMEMBERED BY THE FUTURE GENERATIONS YOU HAVE MADE POSSIBLE."
+msgstr "你们的名字将被载入大殿， 并被你们所造就的后世铭记。"
+
+#. M11_DM1_PRESENTED: DUNGEON.DAT ending text B; ENDGAME.C F0446 strips the letter.
+msgid "ONLY BY LEARNING THE TRUTH AND SEEKING THE PATH OF BALANCE DID YOU GUESS THE TRUE NATURE OF THE FIRESTAFF."
+msgstr "唯有了解真相、追寻平衡之道， 你们才能猜出火焰法杖的真正本质。"
 
 #. M11_DM1_PRESENTED: ReDMCSB COMMAND.C C147 IIGS freeze-screen label.
 msgid "GAME FROZEN"
 msgstr "游戏已冻结"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:112846
+#: src/engine/m11_game_view.c:112935
 msgid "RESTART THIS GAME"
 msgstr "重新开始此游戏"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:112847
+#: src/engine/m11_game_view.c:112936
 msgid "QUIT GAME"
 msgstr "退出游戏"
 

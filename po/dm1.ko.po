@@ -2419,55 +2419,33 @@ msgstr "대마법"
 msgid "ANTI-FIRE"
 msgstr "방화"
 
-#. Authentic PC3.4 DUNGEON.DAT TextString 102; F0446 removes its A ordering key.
-msgid ""
-"THANK YOU MY\n"
-"FRIENDS.  YOU\n"
-"HAVE BANISHED\n"
-"CHAOS AND\n"
-"REJECTED THE\n"
-"FALSE PATH OF\n"
-"UNCOMPROMISING\n"
-"ORDER."
-msgstr ""
-"고마워요 내\n"
-"친구.  당신\n"
-"추방당했습니다\n"
-"혼돈과\n"
-"거부됨\n"
-"잘못된 경로\n"
-"타협하지 않는\n"
-"주문."
+#. M11_DM1_PRESENTED: DUNGEON.DAT ending text A; ENDGAME.C F0446 strips the letter.
+msgid "THANK YOU MY FRIENDS.  YOU HAVE BANISHED CHAOS AND REJECTED THE FALSE PATH OF UNCOMPROMISING ORDER."
+msgstr "고맙다, 친구들이여.  그대들은 혼돈을 추방하고 타협 없는 질서라는 거짓된 길을 거부했다."
 
-#. Authentic PC3.4 DUNGEON.DAT TextString 104; F0446 removes its B ordering key.
-msgid ""
-"ONLY BY LEARNING\n"
-"THE TRUTH AND\n"
-"SEEKING THE PATH\n"
-"OF BALANCE\n"
-"DID YOU GUESS THE\n"
-"TRUE NATURE OF\n"
-"THE FIRESTAFF."
-msgstr ""
-"학습을 통해서만\n"
-"진실과\n"
-"길을 찾아서\n"
-"균형의\n"
-"추측하셨나요?\n"
-"진정한 본질\n"
-"파이어스태프."
+#. M11_DM1_PRESENTED: DUNGEON.DAT ending text C; ENDGAME.C F0446 strips the letter.
+msgid "BY YOUR BRAVE DEEDS I AM MADE WHOLE AGAIN AND HARMONY IS RESTORED TO THE WORLD."
+msgstr "그대들의 용감한 행동으로 나는 다시 온전해졌고 세상에 조화가 돌아왔다."
+
+#. M11_DM1_PRESENTED: DUNGEON.DAT ending text D; ENDGAME.C F0446 strips the letter.
+msgid "YOUR NAMES WILL BE RECORDED IN THE GREAT HALL AND REMEMBERED BY THE FUTURE GENERATIONS YOU HAVE MADE POSSIBLE."
+msgstr "그대들의 이름은 대전당에 기록되고 그대들이 가능하게 한 미래 세대가 기억할 것이다."
+
+#. M11_DM1_PRESENTED: DUNGEON.DAT ending text B; ENDGAME.C F0446 strips the letter.
+msgid "ONLY BY LEARNING THE TRUTH AND SEEKING THE PATH OF BALANCE DID YOU GUESS THE TRUE NATURE OF THE FIRESTAFF."
+msgstr "진실을 배우고 균형의 길을 찾았기에 그대들은 파이어스태프의 참된 본질을 알아낼 수 있었다."
 
 #. M11_DM1_PRESENTED: ReDMCSB COMMAND.C C147 IIGS freeze-screen label.
 msgid "GAME FROZEN"
 msgstr "게임 정지됨"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:112846
+#: src/engine/m11_game_view.c:112935
 msgid "RESTART THIS GAME"
 msgstr "이 게임 다시 시작"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:112847
+#: src/engine/m11_game_view.c:112936
 msgid "QUIT GAME"
 msgstr "게임 종료"
 

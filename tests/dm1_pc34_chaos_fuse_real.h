@@ -5,6 +5,7 @@
 #ifndef DM1_PC34_CHAOS_FUSE_REAL_H
 #define DM1_PC34_CHAOS_FUSE_REAL_H
 #include "dm1_pc34_native_end_player_m11.h"
+#include "../src/engine/m11_csb_loss.h"
 #include "dm1_v1_c15_layout_pc34_compat.h"
 #include "render_sdl_m11.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
@@ -546,7 +547,8 @@ static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)
             if (uncovered) continue;
             if (!dm1cf_face_actor_ui(s, fb, face) || !dm1cf_cage_action(s, fb, 43))
                 return dm1cf_failed(s, __func__, __LINE__, "rendered Fuse action failed");
-            fused = s->dm1Pc34F0446Phase == 1 && M11_GameView_IsGameWon(s);
+            fused = M11_GameView_IsGameWon(s) && (s->dm1Pc34F0446Phase == 1 ||
+                !dm1_v1_f0446_source_program_admitted_pc34(s->bootAssetMd5));
             if (!fused) continue;
         } else {
             int tx = chaosX + dx[targetDir], ty = chaosY + dy[targetDir];
@@ -567,6 +569,19 @@ static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)
     if (!fused)
         return dm1cf_failed(s, __func__, __LINE__, "bounded native cage pursuit did not produce Fuse");
 
+    if (!dm1_v1_f0446_source_program_admitted_pc34(s->bootAssetMd5)) {
+        /* One call is one VBlank: 43 steps, four texts and the last wait. */
+        int blanks = 0;
+        while (s->csbLossPhase != M11_DM1_WIN_PAGE && blanks++ < 20000) {
+            M11_GameView_Draw(s, fb, 320, 200);
+            (void)M11_GameView_AdvanceIdleTick(s);
+        }
+        if (s->csbLossPhase != M11_DM1_WIN_PAGE)
+            return dm1cf_failed(s, __func__, __LINE__, "the champion page did not follow Fuse");
+        fprintf(stderr, "PASS CHAOS_FUSE native no-escape on another edition tick%u\n",
+            s->world.gameTick);
+        return 1;
+    }
     if (!dm1cf_drive_f0446_draw_clock(s,fb))
         return dm1cf_failed(s, __func__, __LINE__, "native F0446 draw/clock handoff failed before authenticated END playback");
     int ownsRenderer = !M11_Render_IsInitialized();

@@ -241,6 +241,15 @@ static void test_message_wrap_boundaries(void) {
     dm1_v1_text_init(&state);
     dm1_v1_text_move_cursor(&state, 46, 0);
     dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "AB CDEFG");
+    ASSERT_STR_EQ(dm1_v1_text_get_row(&state, 0)->text, "AB",
+                  "the row ends at the last space");
+    ASSERT_STR_EQ(dm1_v1_text_get_row(&state, 1)->text, "CDEFG",
+                  "the whole word moves to the next row");
+
+    dm1_v1_text_init(&state);
+    state.printsScannedPrefix = 1;
+    dm1_v1_text_move_cursor(&state, 46, 0);
+    dm1_v1_text_print_message(&state, DM1_V1_COLOR_WHITE, "AB CDEFG");
     row = dm1_v1_text_get_row(&state, 0);
     ASSERT_STR_EQ(row->text, "AB CDEF", "F20E scanned prefix is printed");
     ASSERT_EQ(row->startX, 276, "prefix retains cursor origin");

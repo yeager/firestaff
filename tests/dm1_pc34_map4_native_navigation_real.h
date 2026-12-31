@@ -154,7 +154,7 @@ static int dm1m4_portal(M11_GameViewState *s,int direction,int tpIndex,int tx,in
  unsigned char *r=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+tpIndex*6,payload[4];memcpy(payload,r+2,4);unsigned t=s->world.gameTick;int audio=s->audioEventCount;
  M4_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&s->world.gameTick==t+1&&pose(s,4,tx,ty,direction)&&dm1wt_poison(s)&&memcmp(payload,r+2,4)==0,"actual source movement owns the instantaneous portal, source-frame end and unchanged native teleporter payload");
  /* A creature moving in the same tick can add its own sound after the hop's. */
- if(s->audioEventCount!=audio+1)fprintf(stderr,"Map4 TP%d heard with%d other sounds, last%d\n",tpIndex,s->audioEventCount-audio-1,s->audioState.lastSoundIndex);
+ if(s->audioEventCount!=audio+1||s->audioState.lastSoundIndex!=14)fprintf(stderr,"Map4 TP%d heard with%d other sounds, last%d\n",tpIndex,s->audioEventCount-audio-1,s->audioState.lastSoundIndex);
  M4_REQUIRE(s->audioEventCount>audio&&(s->audioState.lastSoundIndex==14||s->audioEventCount>audio+1),"the actual single admitted hop emits its immediate source BUZZ14");
  fprintf(stderr,"Map4 actual TP%d commandT%u postT%u final%d,%d,d%d sourceAudible1 audioDelta%d lastSound%d\n",tpIndex,t,s->world.gameTick,tx,ty,direction,s->audioEventCount-audio,s->audioState.lastSoundIndex);return 1;
 }

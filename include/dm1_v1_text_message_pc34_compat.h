@@ -125,6 +125,8 @@ typedef struct {
     int fontCharHeight;
     int fontLineHeight;
     int messageAreaWidth;
+    /* FM Towns English prints the start of a word that does not fit. */
+    int printsScannedPrefix;
 } DM1_V1_TextMessageState;
 
 /* ── API ────────────────────────────────────────────────────────────── */

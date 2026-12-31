@@ -1262,6 +1262,7 @@ static int m11_dm1_pc34_view(const M11_GameViewState* state)
 }
 
 static int m11_dm1_pc34_layout_active(const M11_GameViewState* state);
+static int m11_dm1_square_layout_active(const M11_GameViewState* state);
 static int m11_draw_explosion_sprite(const M11_GameViewState* state,
                                      unsigned char* framebuffer,
                                      int framebufferWidth,
@@ -20521,6 +20522,27 @@ static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
 static int m11_dm1_loss_owner(const M11_GameViewState *state);
 static void m11_csb_set_restart_save(M11_GameViewState *state, const char *path);
 static int m11_dm1_has_loss_screens(const M11_GameViewState *state);
+/* What F0444 does differently in the releases that share these screens. */
+typedef struct M11_LossEdition {
+    int dm1;
+    int amiga;               /* 0 Atari ST, 1 Amiga 3.x, 2 Amiga 2.x */
+    int towns;
+    unsigned int fadeVblanks;
+    unsigned int buttonVblanks;
+    int creditsReturn;       /* a key goes back to THE END (CHANGE7_37) */
+    int theEndY;             /* G0012 in C562, or zone C005 */
+    const uint16_t *credits; /* G0019 */
+} M11_LossEdition;
+
+static M11_LossEdition m11_loss_edition(const M11_GameViewState *state);
+static void m11_csb_loss_set_phase(M11_GameViewState *state, int phase);
+static M11_GameInputResult m11_dm1_advance_win(M11_GameViewState *state);
+
+/* M11_DM1_WIN_*: the ending of a won DM1 game on Atari ST and Amiga. */
+static int m11_dm1_win_active(const M11_GameViewState *state)
+{
+    return state && state->csbLossPhase >= M11_DM1_WIN_STEPS;
+}
 static void m11_dm1_begin_loss_screens(M11_GameViewState *state);
 static M11_GameInputResult m11_csb_advance_loss(M11_GameViewState *state);
 static int m11_begin_dm1_loss(M11_GameViewState *state);
@@ -43689,6 +43711,8 @@ static int m11_start_with_menu_newgame_policy(
                 return 0;
             }
             DM1_V1_VBlankTiming_ConfigureFmTowns(&state->vblankTiming);
+            state->dm1V1TextMessage.printsScannedPrefix =
+                !spec->dm1FmtownsJapanese;
             state->world.levelUpAntimagicModulus = 3;
             /* F20 SOUND.C F0064/F0065 queues the loudest request per native
              * sample and flushes it on the sound tick. Keep F0195's startup
@@ -49661,6 +49685,10 @@ static void m11_dm1_endgame_owned_decide(const M11_GameViewState *state,
         dm1_v1_endgame_presentation_decide_pc34(NULL,out);
         return;
     }
+    if(state->csbLossPhase){ /* m11_csb_draw_loss owns these screens */
+        dm1_v1_endgame_presentation_decide_pc34(NULL,out);
+        return;
+    }
     if(m11_dm1_loss_owner(state))dm1_v1_endgame_loss_presentation_decide_pc34(input,out);
     else dm1_v1_endgame_presentation_decide_pc34(input,out);
 }
@@ -50070,7 +50098,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         return M11_GAME_INPUT_REDRAW;
     }
     if (state->csbLossPhase && m11_dm1_has_loss_screens(state))
-        return m11_csb_advance_loss(state);
+        return m11_dm1_win_active(state) ? m11_dm1_advance_win(state)
+                                         : m11_csb_advance_loss(state);
     /* F0349's synchronous source command does not run the game loop while
      * waiting. The host pumps events and services the source clock instead. */
     if (state->v1FoodCommandPending) return M11_GAME_INPUT_IGNORED;
@@ -65047,7 +65076,8 @@ static int m11_dm1_live_spell_slot(const M11_GameViewState *state,
     const struct GameWorld_Compat *world = &state->world;
     const struct DungeonThings_Compat *things = world->things;
     int i = live->slotIndex;
-    if (s_m11_dm1_projectile_draws.owner != state ||
+    if (!m11_is_dm1_source_kind(state->sourceKind) ||
+        strcmp(state->sourceId, "dm1") != 0 ||
         live->reserved1 < DM1_PROJECTILE_THING_FIREBALL ||
         live->reserved1 > DM1_PROJECTILE_THING_POISON_CLOUD ||
         live->projectileSubtype != (live->reserved1 & 255) ||
@@ -65115,11 +65145,10 @@ static int m11_admit_live_object_projectile(const void* owner,
             (unsigned short)projectile->reserved1, &type, &subtype, &ordinal)) return 0;
     if (!dm1_v1_projectile_material_resolve_pc34(projectile->projectileSubtype,
             type, subtype, ordinal, &material) || !material.valid) return 0;
-    if (m11_is_dm1_media009(state)) {
+    if (m11_is_dm1_media009(state) && material.uses_object_aspect) {
         /* F0142's non-negative aspect is shared G0237 semantics, but
          * MEDIA009 owns M612=360 and its native six-byte G0209 table. */
-        return material.uses_object_aspect &&
-               m11_dm1_media009_object_graphic(state, material.aspect_index) >= 0;
+        return m11_dm1_media009_object_graphic(state, material.aspect_index) >= 0;
     }
     /* Lane affects flips only, not bitmap identity. Admission checks the
      * actual directional/parity bitmap; the draw owner supplies its lane. */
@@ -65249,9 +65278,8 @@ static int m11_build_dm1_viewport_materialization_decision(
                     &material)) {
                 continue;
             }
-            if (m11_is_dm1_media009(state)) {
-                if (!material.uses_object_aspect ||
-                    !m11_dm1_media009_projectile_visible(state,
+            if (m11_is_dm1_media009(state) && material.uses_object_aspect) {
+                if (!m11_dm1_media009_projectile_visible(state,
                         cell->relForward, cell->relSide, sourceCell) ||
                     (material.graphic_index = m11_dm1_media009_object_graphic(
                         state, material.aspect_index)) < 0) continue;
@@ -65713,7 +65741,7 @@ static void m11_dm1_lane_window(const M11_GameViewState *state, int forward, int
 {
     s_m11_dm1_lane_left = 0;
     s_m11_dm1_lane_right = M11_VIEWPORT_W;
-    if (!state || !side || !m11_dm1_pc34_layout_active(state)) return;
+    if (!state || !side || !m11_dm1_square_layout_active(state)) return;
     for (int ring = 1; ring < forward && ring < 3; ++ring) {
         M11_ViewportCell wall;
         if (!m11_sample_viewport_cell(state, ring, side < 0 ? -1 : 1, &wall) ||
@@ -65888,7 +65916,7 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
      * with dimensions but no pixel payload is not source material. */
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) return 0;
-    if (!csb_local && sourceZoneRow >= 0 && m11_dm1_pc34_layout_active(state) &&
+    if (!csb_local && sourceZoneRow >= 0 && m11_dm1_square_layout_active(state) &&
         projectileAspectIndex >= 0 &&
         projectileAspectIndex < DM1_PROJECTILE_ASPECT_COUNT) {
         if (!m11_draw_pc34_projectile(state, slot, framebuffer,
@@ -66031,7 +66059,7 @@ static int m11_draw_thrown_object_projectile_sprite(
     /* F0115:5668-5686,5896-5900. G2028 selects the side-specific
      * C2900 anchor, while G2027 keeps the same physical depth. The
      * 64-pixel G523 reaches into D2R even from C2930 at x=236. */
-    if (depth >= 0 && !csb_local && m11_dm1_pc34_layout_active(state)) {
+    if (depth >= 0 && !csb_local && m11_dm1_square_layout_active(state)) {
         /* DUNVIEW.C:5896-5900 returns to the object path at T0115015.
          * G2030/G2031 use physical depth and the near/far half-cell
          * (:5005-5040, STARTUP2.C:781-783), without a pile shift. */
@@ -66408,7 +66436,7 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
      * bitmap, under its fixed color. */
     const int sourceExplosion = nativeScale <= 0 &&
         m11_is_dm1_source_kind(state->sourceKind) &&
-        m11_dm1_pc34_layout_active(state);
+        m11_dm1_square_layout_active(state);
     if (sourceExplosion &&
         !dm1_v1_explosion_source_size_pc34(&plan, attack, depthIndex,
             x + w / 2, y + h / 2, (int)slot->width, (int)slot->height))
@@ -66583,7 +66611,7 @@ static int m11_draw_d0c_explosion_pattern(const M11_GameViewState* state,
         return 0;
     }
     const int fills = m11_is_dm1_source_kind(state->sourceKind) &&
-        m11_dm1_pc34_layout_active(state) &&
+        m11_dm1_square_layout_active(state) &&
         framebufferWidth >= M11_VIEWPORT_X + M11_VIEWPORT_W &&
         framebufferHeight >= M11_VIEWPORT_Y + M11_VIEWPORT_H;
     if (dm1_v1_explosion_is_smoke(explosionType)) {
@@ -70562,13 +70590,35 @@ static int m11_dm1_pc34_layout_active(const M11_GameViewState* state)
         m11_dm1_pc34_identity(state);
 }
 
+/* Atari ST and Amiga 2.x draw one square in the same order as PC 3.4: for
+ * each ordered cell the objects, the creatures and then the projectiles, and
+ * the explosions last. Their G0224-G0228 places differ from layout 696 by a
+ * few pixels at most, so the creatures, projectiles and explosions share it.
+ * The objects keep the native G0218 places. */
+static int m11_dm1_square_layout_active(const M11_GameViewState* state)
+{
+    return m11_dm1_pc34_layout_active(state) ||
+        (state == g_drawState && m11_is_dm1_source_kind(state->sourceKind) &&
+         state->assetsAvailable && m11_is_dm1_media009(state));
+}
+
+/* DUNVIEW.C G0219:1647-1653 (MEDIA016) against 1687-1700 (MEDIA485): on Atari
+ * ST and Amiga 2.x these six creatures use coordinate set 0, not set 1. A
+ * lone one then stands eight rows higher in the nearest square. */
+static int m11_dm1_creature_coordinate_set(const M11_GameViewState* state, int type)
+{
+    if ((type == 20 || type == 21 || (type >= 23 && type <= 26)) &&
+        m11_is_dm1_media009(state)) return 0;
+    return dm1_creature_coordinate_set(type);
+}
+
 /* DUNVIEW.C F0115:4826-4837,5077-5090. The object shift counter
  * resets for each absolute cell. G0217 starts at 8 for odd cells.
  * Candidate order preserves the original Thing chain within each cell. */
 static int m11_dm1_pc34_floor_pile(const M11_GameViewState* state,
                                     const M11_ViewportCell* cell, int index)
 {
-    if (!m11_dm1_pc34_layout_active(state)) return index;
+    if (!m11_dm1_square_layout_active(state)) return index;
     int pile = (THING_GET_CELL(cell->floorItemThings[index]) & 1) << 3;
     for (int previous = 0; previous < index; ++previous)
         if (cell->floorItemCells[previous] == cell->floorItemCells[index])
@@ -70865,7 +70915,7 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
     int sourceOrderedPass = f0115CellOrder >= 0;
 
     if (!m11_dm1_f0115_square_admitted(cell, sourceOrderedPass)) return;
-    if (sourceOrderedPass && m11_dm1_pc34_layout_active(g_drawState)) {
+    if (sourceOrderedPass && m11_dm1_square_layout_active(g_drawState)) {
         m11_draw_dm1_pc34_f0115_square(g_drawState, framebuffer,
             framebufferWidth, framebufferHeight, cell, f0115CellOrder);
         return;
@@ -74501,7 +74551,7 @@ static int m11_draw_dm1_alcove_rebirth(const M11_GameViewState *state,
         height < M11_VIEWPORT_Y + M11_VIEWPORT_H || forward < 1 || forward > 3 ||
         side < -1 || side > 1 || (forward == 1 && side) ||
         !m11_is_dm1_source_kind(state->sourceKind) ||
-        !m11_dm1_pc34_layout_active(state)) return 0;
+        !m11_dm1_square_layout_active(state)) return 0;
     const int row = (3 - forward) * 3 + (side < 0 ? 1 : side > 0 ? 2 : 0);
     const struct ExplosionList_Compat *list = &state->world.explosions;
     for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
@@ -80408,9 +80458,9 @@ static unsigned int m11_host_creature_sprite_for_view(
     /* PC34 DUNVIEW.C F0115:5522-5533, DUNGEON.C G0243:694.
      * The Mummy's D2 front uses a reflected G613 even at rest. */
     if (type == DM1_CREATURE_MUMMY && depth == 1 && graphic == 819 &&
-        m11_dm1_pc34_layout_active(state)) *mirror = 1;
+        m11_dm1_square_layout_active(state)) *mirror = 1;
     if (facing >= 0 && party >= 0 && ((facing ^ party) & 1) &&
-        dm1_creature_has_side_bitmap(type) && !m11_dm1_pc34_layout_active(state)) {
+        dm1_creature_has_side_bitmap(type) && !m11_dm1_square_layout_active(state)) {
         *mirror = ((facing - party) & 3) == 1;
     }
     return graphic;
@@ -80754,7 +80804,7 @@ static int m11_draw_creature_sprite_source_anchored(
         state, creatureType, sourceMapX, sourceMapY, placement->source_depth_index);
     const struct CreatureAIState_Compat *active = NULL;
     M11_Dm1VexirkMember pair;
-    int pairMember = creatureType == 14 && m11_dm1_pc34_layout_active(state) &&
+    int pairMember = creatureType == 14 && m11_dm1_square_layout_active(state) &&
         m11_dm1_pc34_vexirk_member(state,groupThing,sourceMapIndex,sourceMapX,sourceMapY,
                                    placement->source_depth_index,creatureOrdinal,&pair) > 0;
     if (pairMember) {
@@ -80765,7 +80815,7 @@ static int m11_draw_creature_sprite_source_anchored(
     } else if ((creatureType == 21 || creatureType == 14 || creatureType == 13 ||
                 creatureType == 24 || closeMummy || centerPose) &&
         creatureOrdinal == 0 &&
-        m11_dm1_pc34_layout_active(state)) {
+        m11_dm1_square_layout_active(state)) {
         active = m11_dm1_pc34_single_active(
             state, groupThing, sourceMapIndex, sourceMapX, sourceMapY);
         if (active && active->creatureType != creatureType) return 0;
@@ -80902,7 +80952,8 @@ static int m11_draw_creature_sprite_source_anchored(
         int halfProfile = (creatureType == DM1_CREATURE_RUSTER ||
                            creatureType == DM1_CREATURE_PAIN_RAT) &&
             ((creatureDir ^ state->world.party.direction) & 1);
-        int bottom = (creatureType == DM1_CREATURE_ROCKPILE || creatureType == DM1_CREATURE_GHOST ||
+        int bottom = (!m11_dm1_creature_coordinate_set(state, creatureType) ||
+                      creatureType == DM1_CREATURE_ROCKPILE || creatureType == DM1_CREATURE_GHOST ||
                       creatureType == DM1_CREATURE_TROLIN || creatureType == DM1_CREATURE_MATERIALIZER ||
                       creatureType == DM1_CREATURE_SKELETON || creatureType == DM1_CREATURE_ANIMATED_ARMOUR) ?
             set0[depth] : set1[depth][halfProfile];
@@ -81036,7 +81087,7 @@ static int m11_draw_dm1_pc34_creature_step(
     uint8_t palette[16];
     int x, y, w, h, left, top, x0, x1, y0, y1, row;
     if (depth > 2 || !dm1_v1_f0115_creature_zone_pc34(
-            dm1_creature_coordinate_set(creatureType),
+            m11_dm1_creature_coordinate_set(state, creatureType),
             dm1_v1_f0115_creature_row_pc34(cell->relForward, cell->relSide),
             step->viewCell, &x, &y)) return 0;
     native = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
@@ -81447,7 +81498,7 @@ static int m11_draw_dm1_f0115_creatures(
         0x3421, 0x0032, 0x0041, 0x0002, 0x0001};
     const int partyDir = state ? state->world.party.direction & 3 : 0;
     int gi;
-    if (!state || row < 0 || row > 12 || !m11_dm1_pc34_layout_active(state) ||
+    if (!state || row < 0 || row > 12 || !m11_dm1_square_layout_active(state) ||
         !state->world.things || !state->world.things->groups) return 0;
     if (cellOrder == 0) return 1; /* The alcove route ends before creatures. */
     for (gi = 0; gi < cell->creatureGroupCount; ++gi) {
@@ -81464,7 +81515,7 @@ static int m11_draw_dm1_f0115_creatures(
             !dm1_v1_dungeon_get_creature_attributes_f0144_pc34(things, thing, &attributes))
             continue;
         size = attributes & 3;
-        coordSet = dm1_creature_coordinate_set(type);
+        coordSet = m11_dm1_creature_coordinate_set(state, type);
         cells = things->groups[index].cells;
         directions = (things->groups[index].direction & 3u) * 0x55u;
         if (state->world.partyMapIndex == state->world.party.mapIndex)
@@ -81606,7 +81657,7 @@ static void m11_draw_dm1_side_contents_at_depth(
     inner = &frames[depth + 1];
     paneY = inner->y + 3;
     paneH = inner->h - 6;
-    if (sourceOrderedPass && m11_dm1_pc34_layout_active(state)) {
+    if (sourceOrderedPass && m11_dm1_square_layout_active(state)) {
         const M11_ViewportCell* square = &cells[depth][side < 0 ? 0 : 2];
         if (m11_dm1_f0115_square_admitted(square, 1))
             m11_draw_dm1_pc34_f0115_square(state, framebuffer,
@@ -81805,7 +81856,7 @@ static void m11_draw_dm1_d3_outer_f0115_objects(
         !m11_dm1_f0115_square_admitted(&cell, 1)) {
         return;
     }
-    if (m11_dm1_pc34_layout_active(state)) {
+    if (m11_dm1_square_layout_active(state)) {
         m11_draw_dm1_pc34_f0115_square(state, framebuffer, framebufferWidth,
             framebufferHeight, &cell, f0115CellOrder);
         return;
@@ -82301,7 +82352,7 @@ static void m11_draw_dm1_d0_side_f0115_creatures(
         cell.creatureGroupCount <= 0) {
         return;
     }
-    if (m11_dm1_pc34_layout_active(state)) {
+    if (m11_dm1_square_layout_active(state)) {
         m11_draw_dm1_pc34_f0115_square(state, framebuffer, framebufferWidth,
             framebufferHeight, &cell, f0115CellOrder);
         return;
@@ -86954,7 +87005,8 @@ static int m11_delete_other_groups_for_endgame_f0446(M11_GameViewState* state,
                 THING_GET_TYPE(groupThing) != THING_TYPE_GROUP) {
                 continue;
             }
-            if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5)) {
+            if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5) ||
+                m11_dm1_has_loss_screens(state)) {
                 struct TickResult_Compat removal;
                 memset(&removal, 0, sizeof(removal));
                 /* ENDGAME.C F0446 calls F0189, not a list unlink. Keep the
@@ -86988,96 +87040,69 @@ static void m11_record_fuse_sequence_update_f0445(M11_GameViewState* state,
                                                   int attack,
                                                   int creatureType);
 
-static int m11_print_endgame_text_messages_f0446(M11_GameViewState* state,
-                                                 int mapIndex) {
-    static const char* const pc34EndgameMessages[] = {
-        M11_DM1_PRESENTED("THANK YOU MY\nFRIENDS.  YOU\nHAVE BANISHED\nCHAOS AND\nREJECTED THE\nFALSE PATH OF\nUNCOMPROMISING\nORDER."),
-        M11_DM1_PRESENTED("ONLY BY LEARNING\nTHE TRUTH AND\nSEEKING THE PATH\nOF BALANCE\nDID YOU GUESS THE\nTRUE NATURE OF\nTHE FIRESTAFF.")
+/* ENDGAME.C F0446:928-952 walks square (0,0) of the current map, decodes
+ * every TextString even when it is invisible and prints the one whose first
+ * letter is `letter`. The letter itself is not printed. */
+static int m11_print_endgame_text_f0446(M11_GameViewState* state,
+                                        int mapIndex, char letter) {
+    static const char* const endgameMessages[] = {
+        M11_DM1_PRESENTED("THANK YOU MY FRIENDS.  YOU HAVE BANISHED CHAOS AND REJECTED THE FALSE PATH OF UNCOMPROMISING ORDER."),
+        M11_DM1_PRESENTED("ONLY BY LEARNING THE TRUTH AND SEEKING THE PATH OF BALANCE DID YOU GUESS THE TRUE NATURE OF THE FIRESTAFF."),
+        M11_DM1_PRESENTED("BY YOUR BRAVE DEEDS I AM MADE WHOLE AGAIN AND HARMONY IS RESTORED TO THE WORLD."),
+        M11_DM1_PRESENTED("YOUR NAMES WILL BE RECORDED IN THE GREAT HALL AND REMEMBERED BY THE FUTURE GENERATIONS YOU HAVE MADE POSSIBLE.")
     };
-    unsigned short textThings[64];
     unsigned short thing;
-    int textThingCount = 0;
     int scanGuard = 0;
-    int remaining;
-    int printed = 0;
-    char expected = 'A';
     if (!state || !state->world.things || !state->world.things->textStrings ||
         !state->world.things->textData ||
-        state->world.things->textDataWordCount <= 0) {
-        return 0;
-    }
-
-    /* ReDMCSB: ENDGAME.C F0446 lines 928-952 walks the current map's
-     * square (0,0), keeps only TextString things, decodes each as a message
-     * even when invisible, then prints them in A/B/... order by the first
-     * decoded character while suppressing that ordering character. */
+        state->world.things->textDataWordCount <= 0) return 0;
     thing = m11_square_chain_head(&state->world, mapIndex, 0, 0);
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && scanGuard++ < 1024) {
-        if (THING_GET_TYPE(thing) == THING_TYPE_TEXTSTRING &&
-            textThingCount < (int)(sizeof(textThings) / sizeof(textThings[0]))) {
-            textThings[textThingCount++] = thing;
-        }
-        thing = m11_raw_next_thing(state->world.things, thing);
-    }
-
-    remaining = textThingCount;
-    while (remaining-- > 0) {
-        int i;
-        for (i = 0; i < textThingCount; ++i) {
-            char decoded[128];
-            int textIndex = (int)THING_GET_INDEX(textThings[i]);
-            int len = F0508_DUNGEON_DecodeTextStringThing_Compat(
-                state->world.things, textIndex,
-                DUNGEON_TEXT_TYPE_MESSAGE |
-                    DUNGEON_TEXT_MASK_DECODE_EVEN_IF_INVISIBLE,
-                decoded, (int)sizeof(decoded));
-            if (len > 1 && decoded[1] == expected) {
-                char presented[256];
-                const char* sourceMessage = &decoded[2];
-                const char* catalogMessage = sourceMessage;
-                const char* translatedMessage;
-                int knownIndex;
-                /* The first decoded byte is F0168's text-type prefix and the
-                 * second is F0446's A/B ordering key.  Neither is prose.
-                 * Translate the authentic retail payload only, then restore
-                 * the source message area's leading newline. */
-                for (knownIndex = 0;
-                     knownIndex < (int)(sizeof(pc34EndgameMessages) /
-                                        sizeof(pc34EndgameMessages[0]));
-                     ++knownIndex) {
-                    if (strcmp(sourceMessage,
-                               pc34EndgameMessages[knownIndex]) == 0) {
-                        catalogMessage = pc34EndgameMessages[knownIndex];
-                        break;
-                    }
-                }
-                translatedMessage = fs_po_gettext_in_domain(
-                    "dm1", catalogMessage);
-                snprintf(presented, sizeof(presented), "\n%s",
-                         translatedMessage);
-                m11_clear_message_log_for_source_message_area(state);
-                M11_MessageLog_Push(&state->messageLog, presented,
-                                    M11_COLOR_WHITE);
-                /* ReDMCSB: ENDGAME.C F0446 lines 946-947 runs F0445 once
-                 * after each printed message, then Delay(780). */
-                m11_record_fuse_sequence_update_f0445(
-                    state, M11_ENDGAME_F0445_EVENT_TEXT_MESSAGE, 0, 0);
-                if (state->endgameFuseSequenceReplayEventCount > 0) {
-                    int replayIndex =
-                        state->endgameFuseSequenceReplayEventCount - 1;
-                    /* ENDGAME.C F0446 executes Delay(780) immediately
-                     * after this F0445 redraw.  Bind the wait to this event
-                     * so no later presentation frame can overtake it. */
-                    state->endgameFuseSequenceReplayDelayTicks[replayIndex] =
-                        780;
-                }
-                state->endgameTextMessageDelayTicks += 780;
-                state->endgameFuseSequenceDelayTicks += 780;
-                ++printed;
-                ++expected;
+    for (; thing != THING_NONE && thing != THING_ENDOFLIST && scanGuard++ < 1024;
+         thing = m11_raw_next_thing(state->world.things, thing)) {
+        char decoded[200], presented[512];
+        const char* sourceMessage = &decoded[2];
+        int len;
+        if (THING_GET_TYPE(thing) != THING_TYPE_TEXTSTRING) continue;
+        len = F0508_DUNGEON_DecodeTextStringThing_Compat(
+            state->world.things, (int)THING_GET_INDEX(thing),
+            DUNGEON_TEXT_TYPE_MESSAGE |
+                DUNGEON_TEXT_MASK_DECODE_EVEN_IF_INVISIBLE,
+            decoded, (int)sizeof(decoded));
+        if (len <= 1 || decoded[1] != letter) continue;
+        for (size_t i = 0; i < sizeof(endgameMessages) / sizeof(endgameMessages[0]); ++i)
+            if (strcmp(sourceMessage, endgameMessages[i]) == 0) {
+                sourceMessage = endgameMessages[i];
                 break;
             }
-        }
+        snprintf(presented, sizeof(presented), "\n%s",
+                 fs_po_gettext_in_domain("dm1", sourceMessage));
+        m11_clear_message_log_for_source_message_area(state);
+        M11_MessageLog_Push(&state->messageLog, presented, M11_COLOR_WHITE);
+        dm1_v1_text_set_game_time(&state->dm1V1TextMessage,
+                                  (long)state->world.gameTick);
+        dm1_v1_text_clear_all_rows(&state->dm1V1TextMessage);
+        dm1_v1_text_print_message(&state->dm1V1TextMessage,
+                                  DM1_V1_COLOR_WHITE, presented);
+        return 1;
+    }
+    return 0;
+}
+
+static int m11_print_endgame_text_messages_f0446(M11_GameViewState* state,
+                                                 int mapIndex) {
+    int printed = 0;
+    while (printed < 64 &&
+           m11_print_endgame_text_f0446(state, mapIndex, (char)('A' + printed))) {
+        /* F0446:946-947 runs F0445 once after each message, then Delay(780).
+         * The wait belongs to this event, so no later frame can overtake it. */
+        m11_record_fuse_sequence_update_f0445(
+            state, M11_ENDGAME_F0445_EVENT_TEXT_MESSAGE, 0, 0);
+        if (state->endgameFuseSequenceReplayEventCount > 0)
+            state->endgameFuseSequenceReplayDelayTicks[
+                state->endgameFuseSequenceReplayEventCount - 1] = 780;
+        state->endgameTextMessageDelayTicks += 780;
+        state->endgameFuseSequenceDelayTicks += 780;
+        ++printed;
     }
     return printed;
 }
@@ -87221,7 +87246,13 @@ static int m11_find_lord_chaos_escape_square_f0225(
         if (present[slot]) continue;
         tx = mapX + dx[slot];
         ty = mapY + dy[slot];
-        if (m11_square_walkable_for_creature(&state->world, mapIndex, tx, ty)) {
+        /* F0223: a corridor, pit, door or teleporter, in any state. */
+        unsigned char square = 0;
+        int element;
+        if (!m11_get_square_byte(&state->world, mapIndex, tx, ty, &square)) continue;
+        element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if (element == DUNGEON_ELEMENT_CORRIDOR || element == DUNGEON_ELEMENT_PIT ||
+            element == DUNGEON_ELEMENT_DOOR || element == DUNGEON_ELEMENT_TELEPORTER) {
             *outX = tx;
             *outY = ty;
             return 1;
@@ -87380,11 +87411,40 @@ static void m11_begin_native_f0445_pc34(M11_GameViewState* state) {
     state->dm1Pc34F0446Phase = 1;
 }
 
+/* PROJEXPL.C F0213 with C0xFF_SINGLE_CENTERED_CREATURE on Atari ST and Amiga:
+ * the explosion gets its C25 event, so it grows and vanishes. */
+static void m11_dm1_centered_burst_f0213(M11_GameViewState* state, int type,
+                                         int attack, int map, int x, int y) {
+    struct ExplosionCreateInput_Compat input;
+    memset(&input, 0, sizeof(input));
+    input.explosionType = type;
+    input.attack = attack;
+    input.mapIndex = map;
+    input.mapX = x;
+    input.mapY = y;
+    input.cell = EXPLOSION_CELL_CENTERED;
+    input.centered = 1;
+    input.currentTick = (int)state->world.gameTick;
+    input.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    input.ownerIndex = state->world.party.activeChampionIndex;
+    input.creatorProjectileSlot = -1;
+    if (!F0887_ORCH_CreateSourceExplosion_Compat(&state->world, &input, 0)) return;
+    m11_audio_emit_source_sound(state,
+        type != C000_EXPLOSION_FIREBALL ? DM1_SND_SPELL
+            : attack > 80 ? DM1_SND_STRONG_EXPLOSION : DM1_SND_WEAK_EXPLOSION,
+        M11_AUDIO_MARKER_CREATURE);
+}
+
 static int m11_native_f0446_burst_pc34(M11_GameViewState* state,
                                       int type, int attack) {
     DM1RuntimeContext_Compat context;
     struct TickResult_Compat result;
     int created, ok;
+    if (m11_dm1_has_loss_screens(state)) {
+        m11_dm1_centered_burst_f0213(state, type, attack,
+            state->dm1Pc34F0446Map, state->dm1Pc34F0446X, state->dm1Pc34F0446Y);
+        return 1;
+    }
     memset(&result, 0, sizeof(result));
     m11_source_runtime_context(state, &context);
     ok = F0213_ORCH_CreateCenteredFuseBurstWithContext_Compat(&state->world,
@@ -87442,7 +87502,12 @@ static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
         !m11_native_f0446_burst_pc34(state, C000_EXPLOSION_FIREBALL, step->attackValue)) return 0;
     if (step->spawnHarmNonMaterial &&
         !m11_native_f0446_burst_pc34(state, C003_EXPLOSION_HARM_NON_MATERIAL, step->attackValue)) return 0;
-    if (step->requestBuzz) {
+    if (step->requestBuzz && m11_dm1_has_loss_screens(state)) {
+        m11_audio_emit_source_sound(state, DM1_SND_BUZZ, M11_AUDIO_MARKER_CREATURE);
+        ++state->endgameBuzzRequestCount;
+        if (step->replayType == DM1_ENDGAME_F0445_EVENT_CHAOS_ORDER_SWITCH)
+            ++state->endgameChaosOrderSwitchCount;
+    } else if (step->requestBuzz) {
         DM1RuntimeContext_Compat context;
         struct TickResult_Compat result;
         memset(&result, 0, sizeof(result));
@@ -87597,6 +87662,98 @@ static int m11_start_csb_f0446_pc34(M11_GameViewState *state, int champion)
            state->dm1Pc34F0446Phase == 1;
 }
 
+/* The end of F0445 on Atari ST and Amiga: G0313 advances after the draw. */
+static void m11_dm1_win_end_frame(M11_GameViewState* state) {
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))
+        (void)F0724_TIMELINE_Tick_Compat(&state->world.timeline, 1u);
+    ++state->world.gameTick;
+    ++state->endgameFuseSequenceTotalUpdateTicks;
+}
+
+static void m11_dm1_win_begin_frame(M11_GameViewState* state) {
+    m11_begin_native_f0445_pc34(state);
+    state->dm1Pc34F0446Phase = 0; /* the blanks below own the pace */
+}
+
+/* A step that cannot be applied must not stop the ending. */
+static void m11_dm1_win_begin_step(M11_GameViewState* state) {
+    (void)m11_begin_native_f0446_step_pc34(state);
+    state->dm1Pc34F0446Phase = 0;
+}
+
+/* ENDGAME.C F0446 and F0444(TRUE) on Atari ST, Amiga 2.x and Amiga 3.6. One
+ * call is one 50 Hz VBlank. dm1WinIndex counts the texts, then the last
+ * bursts of the Amiga programs. */
+static M11_GameInputResult m11_dm1_advance_win(M11_GameViewState* state) {
+    const M11_LossEdition edition = m11_loss_edition(state);
+    const unsigned int ticks = ++state->csbLossTicks;
+    switch (state->csbLossPhase) {
+    case M11_DM1_WIN_STEPS:
+        if (ticks < M11_DM1_WIN_FRAME_VBLANKS) return M11_GAME_INPUT_IGNORED;
+        m11_dm1_win_end_frame(state);
+        state->csbLossTicks = 0u;
+        if (++state->dm1Pc34F0446Step < state->endgameFuseSequenceReplayEventCount) {
+            m11_dm1_win_begin_step(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        state->dm1WinIndex = 0;
+        break;
+    case M11_DM1_WIN_TEXT:
+        if (ticks == M11_DM1_WIN_FRAME_VBLANKS) m11_dm1_win_end_frame(state);
+        if (ticks < M11_DM1_WIN_FRAME_VBLANKS + M11_DM1_WIN_TEXT_VBLANKS)
+            return M11_GAME_INPUT_IGNORED;
+        ++state->dm1WinIndex;
+        break;
+    case M11_DM1_WIN_HARM:
+        if (ticks < M11_DM1_WIN_FRAME_VBLANKS) return M11_GAME_INPUT_IGNORED;
+        m11_dm1_win_end_frame(state);
+        ++state->dm1WinIndex;
+        break;
+    case M11_DM1_WIN_DELAY:
+        if (ticks < M11_DM1_WIN_DELAY_VBLANKS) return M11_GAME_INPUT_IGNORED;
+        m11_csb_loss_set_phase(state, M11_DM1_WIN_FADE_OUT);
+        return M11_GAME_INPUT_REDRAW;
+    case M11_DM1_WIN_FADE_OUT:
+        if (ticks >= edition.fadeVblanks)
+            m11_csb_loss_set_phase(state, M11_DM1_WIN_PAGE_IN);
+        return M11_GAME_INPUT_REDRAW;
+    case M11_DM1_WIN_PAGE_IN:
+        if (ticks >= edition.fadeVblanks) {
+            state->endgameFinalHandoffReady = 1;
+            m11_csb_loss_set_phase(state, M11_DM1_WIN_PAGE);
+        }
+        return M11_GAME_INPUT_REDRAW;
+    case M11_DM1_WIN_PAGE_OUT:
+        if (ticks >= edition.fadeVblanks)
+            m11_csb_loss_set_phase(state, M11_CSB_LOSS_END_IN);
+        return M11_GAME_INPUT_REDRAW;
+    default:
+        return M11_GAME_INPUT_IGNORED;
+    }
+    /* The next text, then the bursts, then Delay(600). */
+    state->csbLossTicks = 0u;
+    if (state->csbLossPhase != M11_DM1_WIN_HARM) {
+        if (m11_print_endgame_text_f0446(state, state->dm1Pc34F0446Map,
+                                         (char)('A' + state->dm1WinIndex))) {
+            state->csbLossPhase = M11_DM1_WIN_TEXT;
+            m11_dm1_win_begin_frame(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        state->dm1WinIndex = 0;
+        state->csbLossPhase = M11_DM1_WIN_HARM;
+    }
+    /* MEDIA439: only the Amiga programs. */
+    if (edition.amiga && state->dm1WinIndex < 6) {
+        m11_dm1_centered_burst_f0213(state, C003_EXPLOSION_HARM_NON_MATERIAL,
+            55 + 40 * state->dm1WinIndex, state->dm1Pc34F0446Map,
+            state->dm1Pc34F0446X, state->dm1Pc34F0446Y);
+        m11_dm1_win_begin_frame(state);
+        return M11_GAME_INPUT_REDRAW;
+    }
+    state->csbLossPhase = M11_DM1_WIN_DELAY;
+    return M11_GAME_INPUT_REDRAW;
+}
+
 static int m11_start_native_f0446_pc34(M11_GameViewState* state,
                                       int map, int x, int y) {
     DM1EndgameFuseMutationPlan plan;
@@ -87640,6 +87797,13 @@ static int m11_start_native_f0446_pc34(M11_GameViewState* state,
     state->endgameFuseSequenceDelayRemainingTicks = state->endgameTextMessageDelayTicks = 0;
     state->endgameCalledWithTrue = state->endgameFinalHandoffReady = 0;
     state->endgameRestartAllowed = 0;
+    if (m11_dm1_has_loss_screens(state)) {
+        state->csbLossPhase = M11_DM1_WIN_STEPS;
+        state->csbLossTicks = 0u;
+        state->csbLossSkipDelay = 0;
+        m11_dm1_win_begin_step(state);
+        return 1;
+    }
     if (!m11_begin_native_f0446_step_pc34(state)) {
         state->dm1Pc34F0446Phase = -1;
         return 0;
@@ -87692,6 +87856,9 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
         /* Original F0213 valid pool exhaustion returns void: F0225 still
          * queries Chaos/cages, without creating an owner or requesting sound. */
         m11_process_emissions_only(state,&hnmResult);
+    } else if (m11_dm1_has_loss_screens(state)) {
+        m11_dm1_centered_burst_f0213(state,C003_EXPLOSION_HARM_NON_MATERIAL,
+                                     255,mapIndex,mapX,mapY);
     } else {
         (void)m11_spawn_centered_explosion(state,C003_EXPLOSION_HARM_NON_MATERIAL,
                                           255,mapIndex,mapX,mapY);
@@ -87786,7 +87953,8 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
         }
     }
     if (!result.fuseSequenceTriggered) return 0;
-    if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5))
+    if (dm1_v1_f0446_source_program_admitted_pc34(state->bootAssetMd5) ||
+        m11_dm1_has_loss_screens(state))
         return m11_start_native_f0446_pc34(state, mapIndex, mapX, mapY);
 
     if (!DM1_Endgame_BuildFuseMutationPlan(&mutationPlan)) return 0;
@@ -91618,7 +91786,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
                                                  &actionExperienceGain,
                                                  &cancelActionDisable);
         if (performed < 0 || m11_native_command_failed(state,"ACTION")) return 0;
-        if (performed && state->dm1Pc34F0446Phase) {
+        if (performed && (state->dm1Pc34F0446Phase || m11_dm1_win_active(state))) {
             m11_refresh_hash(state);
             state->lastTickResult.worldHashPost = state->lastWorldHash;
             return 1;
@@ -91755,7 +91923,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                              &actionExperienceGain,
                                              &cancelActionDisable);
     if (performed < 0 || m11_native_command_failed(state,"ACTION")) return 0;
-    if (performed && state->dm1Pc34F0446Phase) {
+    if (performed && (state->dm1Pc34F0446Phase || m11_dm1_win_active(state))) {
         m11_refresh_hash(state);
         state->lastTickResult.worldHashPost = state->lastWorldHash;
         return 1;
@@ -112911,18 +113079,6 @@ static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *fra
     }
 }
 
-/* What F0444 does differently in the releases that share these screens. */
-typedef struct M11_LossEdition {
-    int dm1;
-    int amiga;               /* 0 Atari ST, 1 Amiga 3.x, 2 Amiga 2.x */
-    int towns;
-    unsigned int fadeVblanks;
-    unsigned int buttonVblanks;
-    int creditsReturn;       /* a key goes back to THE END (CHANGE7_37) */
-    int theEndY;             /* G0012 in C562, or zone C005 */
-    const uint16_t *credits; /* G0019 */
-} M11_LossEdition;
-
 static int m11_dm1_has_loss_screens(const M11_GameViewState *state)
 {
     return state && state->active && state->assetsAvailable &&
@@ -113011,13 +113167,20 @@ static int m11_dm1_amiga36_text(const M11_GameViewState *state,
     return 1;
 }
 
+/* G0524: F0446 clears it before F0444, so a win never offers a restart. */
+static int m11_loss_restart_allowed(const M11_GameViewState *state)
+{
+    return state->csbRestartSavePath[0] && !state->gameWon;
+}
+
 /* The pointer is visible only while the restart list is active. */
 static void m11_csb_loss_set_phase(M11_GameViewState *state, int phase)
 {
     if (state->csbLossPhase != phase) state->csbLossTicks = 0u;
     state->csbLossPhase = phase;
     state->dm1SourcePointerHidden =
-        phase != M11_CSB_LOSS_NONE && phase != M11_CSB_LOSS_BUTTONS;
+        phase != M11_CSB_LOSS_NONE && phase != M11_CSB_LOSS_BUTTONS &&
+        !(phase >= M11_DM1_WIN_STEPS && phase <= M11_DM1_WIN_DELAY);
 }
 
 static void m11_dm1_begin_loss_screens(M11_GameViewState *state)
@@ -113061,7 +113224,7 @@ static M11_GameInputResult m11_csb_advance_loss(M11_GameViewState *state)
                                  edition.buttonVblanks };
     const int before = loss.phase;
     m11_csb_loss_vblank(&loss, edition.fadeVblanks,
-                        state->csbRestartSavePath[0] != '\0');
+                        m11_loss_restart_allowed(state));
     state->csbLossTicks = loss.ticks;
     if (loss.phase == M11_CSB_LOSS_LOAD) {
         /* ENDGAME.C:607-626: F0435 returns to the game loop. When it
@@ -113175,6 +113338,15 @@ static M11_GameInputResult m11_csb_loss_input(M11_GameViewState *state,
 {
     /* The original has no way out before the credits. Keep the host's. */
     if (back) return M11_GAME_INPUT_RETURN_TO_MENU;
+    if (state->csbLossPhase == M11_DM1_WIN_PAGE &&
+        (key || (buttons & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                            DM1_V1_MOUSE_MASK_RIGHT_PC34)))) {
+        /* Atari ST and Amiga 2.x stay on the page until the machine is reset.
+         * Let any input leave it. Amiga 3.6 goes on to THE END. */
+        if (m11_loss_edition(state).amiga != 1) return M11_GAME_INPUT_RETURN_TO_MENU;
+        m11_csb_loss_set_phase(state, M11_DM1_WIN_PAGE_OUT);
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state->csbLossPhase == M11_CSB_LOSS_BUTTONS &&
         (buttons & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
         for (int i = 0; i < 2; ++i) {
@@ -113193,7 +113365,7 @@ static M11_GameInputResult m11_csb_loss_input(M11_GameViewState *state,
                             DM1_V1_MOUSE_MASK_RIGHT_PC34)))) {
         /* ENDGAME.C:698-739. Without a saved game F0444 ends the program.
          * DM1 1.x never leaves the credits; the host's way out stays. */
-        if (!state->csbRestartSavePath[0] ||
+        if (!m11_loss_restart_allowed(state) ||
             !m11_loss_edition(state).creditsReturn) return M11_GAME_INPUT_RETURN_TO_MENU;
         state->csbLossSkipDelay = 1;
         m11_csb_loss_set_phase(state, M11_CSB_LOSS_CREDITS_OUT);
@@ -113273,6 +113445,106 @@ static void m11_csb_loss_draw_button(M11_GameViewState *state,
     }
 }
 
+/* ENDGAME.C F0443: capitals use the scroll glyphs 1..26 on dark gray. */
+static int m11_dm1_win_text(const M11_FontState *font, unsigned char *framebuffer,
+                            int x, int y, unsigned char color, const char *text)
+{
+    while (*text) {
+        unsigned char ch = (unsigned char)*text, rows[7];
+        int used = 1, latin = 0;
+        if (ch < 0x80u) {
+            if (ch >= 'A' && ch <= 'Z') ch = (unsigned char)(ch - 64);
+            (void)m11_draw_dm1_m653_cell_at_baseline(font, framebuffer, 320, 200,
+                                                     x, y, ch, color, 12u);
+        } else if (m11_find_glyph_utf8(text, &used, rows, &latin) && latin) {
+            for (int row = 0; row < 7; ++row)
+                for (int col = 0; col < 5; ++col)
+                    if (rows[row] & (1u << (4 - col)))
+                        m11_put_pixel(framebuffer, 320, 200, x + col, y - 4 + row,
+                                      color);
+        }
+        text += used > 0 ? used : 1;
+        x += 6;
+    }
+    return x;
+}
+
+/* The page uses the palette of the top and bottom of the screen (G0347). */
+static void m11_dm1_win_page_palette(M11_GameViewState *state,
+                                     unsigned char *framebuffer)
+{
+    uint8_t rgb6[256][3];
+    if (!state->assetLoader.atariStDm1)
+        (void)m11_dm1_amiga_apply_runtime_palette(state, framebuffer,
+                                                  320, 200, 0, 1);
+    else if (m11_dm1_atari_st_dungeon_palette_rgb6(state, rgb6))
+        (void)m11_csb_atari_st_set_palette(rgb6);
+}
+
+static void m11_dm1_win_portrait(M11_GameViewState *state,
+    const struct ChampionState_Compat *champion, unsigned char *framebuffer,
+    int x, int y)
+{
+    unsigned char saved[32 * 29];
+    const M11_AssetSlot *atlas;
+    const int index = champion->portraitIndex & 31;
+    if (m11_draw_saved_champion_portrait_pc34(champion, saved, 32, 29, 0, 0)) {
+        for (int i = 0; i < 32 * 29; ++i)
+            if (saved[i] != 1u)
+                framebuffer[(y + i / 32) * 320 + x + i % 32] = saved[i];
+        return;
+    }
+    atlas = M11_AssetLoader_Load(&state->assetLoader, 26u);
+    if (atlas && atlas->loaded && atlas->pixels && atlas->width >= 256 &&
+        atlas->height >= 87 && index < 24)
+        M11_AssetLoader_BlitRegion(atlas, (index & 7) * 32, (index >> 3) * 29,
+                                   32, 29, framebuffer, 320, 200, x, y, 1);
+}
+
+/* ENDGAME.C F0444:345-392 after G0302: each champion gets the mirror, the
+ * portrait, name, title and the skill levels above 1 on dark gray. */
+static void m11_dm1_draw_win_page(M11_GameViewState *state,
+                                  unsigned char *framebuffer)
+{
+    const M11_FontState *font = &state->originalFont;
+    /* C208 on Atari ST and Amiga 2.x, C346 on Amiga 3.6 */
+    const M11_AssetSlot *mirror = M11_AssetLoader_Load(&state->assetLoader,
+        state->assetLoader.dm1Amiga36 ? 346u : 208u);
+    static const char *const skills[4] = { "FIGHTER", "NINJA", "PRIEST", "WIZARD" };
+    memset(framebuffer, 12, 320u * 200u);
+    csb_v22_inplace_draw_clear_indexed_palette();
+    m11_dm1_win_page_palette(state, framebuffer);
+    for (int i = 0; i < state->world.party.championCount && i < 4; ++i) {
+        const struct ChampionState_Compat *champion =
+            &state->world.party.champions[i];
+        DM1_V1_EndgameRectPc34 box;
+        char name[24], title[32];
+        int x, y = i * 48 + 14;
+        if (!champion->present) continue;
+        if (mirror && mirror->loaded && mirror->pixels)
+            M11_AssetLoader_Blit(mirror, framebuffer, 320, 200, 11, 7 + i * 48, 10);
+        (void)dm1_v1_endgame_champion_portrait_rect_pc34(i, &box);
+        m11_dm1_win_portrait(state, champion, framebuffer, box.x, box.y);
+        m11_format_champion_name(champion->name, name, sizeof(name));
+        m11_format_champion_title(champion->title, title, sizeof(title));
+        if (!state->originalFontAvailable || !M11_Font_IsLoaded(font)) continue;
+        x = m11_dm1_win_text(font, framebuffer, 87, y, 9u, name);
+        if (title[0] != ',' && title[0] != ';' && title[0] != '-') x += 6;
+        (void)m11_dm1_win_text(font, framebuffer, x, y++, 9u, title);
+        for (int skill = 0; skill < 4; ++skill) {
+            char line[80];
+            unsigned int level = champion->skillLevels[skill];
+            if (level <= 1u) continue;
+            if (level > 16u) level = 16u;
+            snprintf(line, sizeof(line), "%s %s",
+                m11_translate_for_state(state, m11_dm1_v1_skill_level_name_pc34(level)),
+                m11_translate_for_state(state, skills[skill]));
+            y += 8;
+            (void)m11_dm1_win_text(font, framebuffer, 105, y, 13u, line);
+        }
+    }
+}
+
 /* ENDGAME.C F0444:440-686. */
 static void m11_csb_draw_loss(M11_GameViewState *state,
     unsigned char *framebuffer, int width, int height)
@@ -113286,12 +113558,19 @@ static void m11_csb_draw_loss(M11_GameViewState *state,
         phase == M11_CSB_LOSS_CREDITS || phase == M11_CSB_LOSS_CREDITS_OUT;
     const int buttons = phase == M11_CSB_LOSS_BUTTONS_IN ||
         phase == M11_CSB_LOSS_BUTTONS || phase == M11_CSB_LOSS_RESTART_OUT ||
-        (phase == M11_CSB_LOSS_END_OUT && state->csbRestartSavePath[0]);
+        (phase == M11_CSB_LOSS_END_OUT && m11_loss_restart_allowed(state));
     const M11_AssetSlot *page;
     uint16_t black[16] = { 0 }, blue[16], end[16], restart[16];
     const uint16_t *creditColors = edition.credits;
 
-    if (phase == M11_CSB_LOSS_FADE_OUT) {
+    if (phase >= M11_DM1_WIN_PAGE_IN && phase <= M11_DM1_WIN_PAGE_OUT) {
+        m11_dm1_draw_win_page(state, framebuffer);
+        if (phase != M11_DM1_WIN_PAGE)
+            m11_csb_loss_fade_dungeon(amiga, phase == M11_DM1_WIN_PAGE_OUT ? step
+                : edition.fadeVblanks > step ? edition.fadeVblanks - step : 0u);
+        return;
+    }
+    if (phase == M11_CSB_LOSS_FADE_OUT || phase == M11_DM1_WIN_FADE_OUT) {
         /* Both palette banks darken together over the last dungeon page. */
         state->csbLossPhase = M11_CSB_LOSS_SCREAM;
         M11_GameView_Draw(state, framebuffer, width, height);
@@ -113415,7 +113694,9 @@ static void m11_game_view_draw_page(M11_GameViewState* state,
         m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
         return;
     }
-    if (state && state->csbLossPhase > M11_CSB_LOSS_SCREAM && framebuffer &&
+    if (state && state->csbLossPhase > M11_CSB_LOSS_SCREAM &&
+        !(state->csbLossPhase >= M11_DM1_WIN_STEPS &&
+          state->csbLossPhase <= M11_DM1_WIN_DELAY) && framebuffer &&
         framebufferWidth == 320 && framebufferHeight == 200) {
         m11_csb_draw_loss(state, framebuffer, 320, 200);
         return;

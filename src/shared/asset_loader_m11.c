@@ -545,6 +545,20 @@ static unsigned int m11_resolve_dm1_amiga36_graphic_index(
     return resolved;
 }
 
+/* The view code numbers pictures as PC 3.4 does. DEFS.H 2316-2321 and
+ * 2388-2392: Atari ST, Amiga 2.x, FM Towns and Apple IIGS store the same
+ * projectiles, explosions, objects and creatures 138 places earlier. The
+ * creature pictures end at 532 there. Native numbers of these editions
+ * stay below 446 everywhere except here. */
+static unsigned int m11_resolve_dm1_classic_graphic_index(
+    const M11_AssetLoader* loader, unsigned int graphicIndex) {
+    enum { FIRST = 454, LAST = 670, DISTANCE = 138 };
+    if ((loader->legacyDm1 || loader->atariStDm1 || loader->iigsDm1) &&
+        graphicIndex >= FIRST && graphicIndex <= LAST)
+        return graphicIndex - DISTANCE;
+    return graphicIndex;
+}
+
 int M11_AssetLoader_QuerySize(const M11_AssetLoader* loader,
                               unsigned int graphicIndex,
                               unsigned short* outWidth,
@@ -554,6 +568,7 @@ int M11_AssetLoader_QuerySize(const M11_AssetLoader* loader,
         return 0;
     }
     graphicIndex = m11_resolve_dm1_amiga36_graphic_index(loader, graphicIndex);
+    graphicIndex = m11_resolve_dm1_classic_graphic_index(loader, graphicIndex);
     if (loader->iigsDm1) {
         if (graphicIndex>=575U) {
             if (outWidth) *outWidth=0;
@@ -810,19 +825,21 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
         return slot;
     }
 
+    const unsigned int stored =
+        m11_resolve_dm1_classic_graphic_index(loader, graphicIndex);
     if (loader->iigsDm1) {
         uint16_t width=0U,height=0U;
         size_t capacity;
         unsigned char *pixels;
         int installed;
-        if (graphicIndex>=575U || !dm1_v1_iigs_graphics_query(
+        if (stored>=575U || !dm1_v1_iigs_graphics_query(
                 loader->iigsData,(size_t)loader->iigsDataSize,
-                (uint16_t)graphicIndex,&width,&height)) return NULL;
+                (uint16_t)stored,&width,&height)) return NULL;
         capacity=(size_t)width*height;
         pixels=(unsigned char *)malloc(capacity);
         if (!pixels) return NULL;
         if (!dm1_v1_iigs_graphics_decode(loader->iigsData,
-                (size_t)loader->iigsDataSize,(uint16_t)graphicIndex,
+                (size_t)loader->iigsDataSize,(uint16_t)stored,
                 pixels,capacity,&width,&height)) {
             free(pixels);
             return NULL;
@@ -846,12 +863,12 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
         unsigned int x, y;
         int installed = 0;
 
-        if (graphicIndex >= loader->graphicCount ||
+        if (stored >= loader->graphicCount ||
             dm1_v1_fmtowns_pic_library_open_pc34(
                 loader->dm1FmtownsData, (size_t)loader->dm1FmtownsDataSize,
                 &view) != DM1_V1_FMTOWNS_PIC_LIB_OK ||
             dm1_v1_fmtowns_pic_library_asset_bytes_pc34(
-                &view, (uint16_t)graphicIndex, &asset, &assetSize) !=
+                &view, (uint16_t)stored, &asset, &assetSize) !=
                 DM1_V1_FMTOWNS_PIC_LIB_OK ||
             dm1_v1_fmtowns_pic_library_parse_gfx_header_pc34(
                 asset, assetSize, &header) != DM1_V1_FMTOWNS_PIC_LIB_OK ||
@@ -894,7 +911,7 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
     }
 
     if (loader->legacyDm1) {
-        if (!dm1_v1_legacy_graphics_is_bitmap_index((uint16_t)graphicIndex)) {
+        if (!dm1_v1_legacy_graphics_is_bitmap_index((uint16_t)stored)) {
             return NULL;
         }
         uint16_t legacyWidth = 0u;
@@ -903,7 +920,7 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
         unsigned char *legacyPixels = (unsigned char *)malloc(capacity);
         int decoded = legacyPixels && dm1_v1_legacy_graphics_decode(
             loader->legacyData, (size_t)loader->legacyDataSize,
-            loader->legacyBigEndian, (uint16_t)graphicIndex, legacyPixels,
+            loader->legacyBigEndian, (uint16_t)stored, legacyPixels,
             capacity, &legacyWidth, &legacyHeight);
         if (!decoded) {
             free(legacyPixels);
@@ -919,8 +936,8 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
     }
 
     if (loader->atariStDm1) {
-        if (!dm1_v1_legacy_graphics_is_bitmap_index((uint16_t)graphicIndex) ||
-            graphicIndex >= DM1_V1_ATARI_ST_GRAPHICS_COUNT) {
+        if (!dm1_v1_legacy_graphics_is_bitmap_index((uint16_t)stored) ||
+            stored >= DM1_V1_ATARI_ST_GRAPHICS_COUNT) {
             return NULL;
         }
         DM1_V1_AtariStGraphicsDat dat;
@@ -930,7 +947,7 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
         if (!stPixels) return NULL;
         if (!dm1_v1_atari_st_graphics_open(loader->atariStData,
                 (size_t)loader->atariStDataSize, &dat) ||
-            !dm1_v1_atari_st_graphics_decode(&dat, (uint16_t)graphicIndex,
+            !dm1_v1_atari_st_graphics_decode(&dat, (uint16_t)stored,
                 stPixels, stCap, &stW, &stH)) {
             free(stPixels);
             return NULL;

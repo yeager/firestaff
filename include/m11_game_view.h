@@ -2386,6 +2386,7 @@ typedef struct M11_GameViewState {
     int csbLossPhase;             /* M11_CsbLossPhase, 0 when inactive */
     unsigned int csbLossTicks;    /* VBlanks spent in that phase */
     int csbLossSkipDelay;         /* no Delay(300) after the credits */
+    int dm1WinIndex;              /* text or burst after a won DM1 game */
     char csbRestartSavePath[M11_GAME_VIEW_PATH_CAPACITY]; /* G0524, G0520 */
     unsigned int csbStVictoryStep; /* VBlanks of F0444's two palette fades */
 } M11_GameViewState;

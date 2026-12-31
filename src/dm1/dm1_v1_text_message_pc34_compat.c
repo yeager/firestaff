@@ -247,9 +247,12 @@ void dm1_v1_text_print_message(DM1_V1_TextMessageState* state,
             width += DM1_V1_TEXT_CHARACTER_WIDTH;
         }
         segment[bytes] = '\0';
-        /* F0047:1746-1749 prints the F20E scan buffer before handling
-         * the separator or wrap. Its buffer retains the scanned prefix
-         * after the last space. */
+        /* Atari ST and Amiga 2.x F0047 print word by word, and F0646 of
+         * I34E and A36M ends the row at the last space: the word that does
+         * not fit appears on the next row only. F20E alone keeps the scanned
+         * start of that word in its buffer and prints it on both rows. */
+        if (lastSpace && *scan && *scan != '\n' && !state->printsScannedPrefix)
+            segment[lastSpace - text] = '\0';
         dm1_v1_text_print_string(state, color, segment);
         if (*scan == '\n') {
             /* F0047:1752-1762 creates a row even at (0,0) and resets

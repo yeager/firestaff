@@ -128,18 +128,18 @@ int main(void) {
     }
     translated = fs_po_gettext_in_domain(
         "dm1",
-        "THANK YOU MY\nFRIENDS.  YOU\nHAVE BANISHED\nCHAOS AND\n"
-        "REJECTED THE\nFALSE PATH OF\nUNCOMPROMISING\nORDER.");
-    if (!translated || strstr(translated, "TACK MINA\nVÄNNER") != translated ||
-        strstr(translated, "ORUBBLIG\nORDNING.") == NULL) {
+        "THANK YOU MY FRIENDS.  YOU HAVE BANISHED CHAOS AND REJECTED "
+        "THE FALSE PATH OF UNCOMPROMISING ORDER.");
+    if (!translated || strstr(translated, "TACK MINA VÄNNER") != translated ||
+        strstr(translated, "ORUBBLIG ORDNING.") == NULL) {
         return fail("translate authentic PC3.4 F0446 first endgame message");
     }
     translated = fs_po_gettext_in_domain(
         "dm1",
-        "ONLY BY LEARNING\nTHE TRUTH AND\nSEEKING THE PATH\nOF BALANCE\n"
-        "DID YOU GUESS THE\nTRUE NATURE OF\nTHE FIRESTAFF.");
+        "ONLY BY LEARNING THE TRUTH AND SEEKING THE PATH OF BALANCE "
+        "DID YOU GUESS THE TRUE NATURE OF THE FIRESTAFF.");
     if (!translated || strstr(translated, "ENDAST GENOM ATT") != translated ||
-        strstr(translated, "ELDSTAVENS SANNA\nNATUR.") == NULL) {
+        strstr(translated, "ELDSTAVENS SANNA NATUR.") == NULL) {
         return fail("translate authentic PC3.4 F0446 second endgame message");
     }
 
