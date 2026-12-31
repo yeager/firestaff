@@ -88,6 +88,8 @@ typedef struct DM2_ModernFixture {
     int wall;             /* 0 stands free, 1 on a wall across the way, 2 on
                              the right side of the way, 3 on the left */
     float out;            /* how far rock or leaves stand out from the wall */
+    int state;            /* on a wall, 0 for its first picture: a lever that is
+                             up, a cold torch or hearth, open curtains */
 } DM2_ModernFixture;
 
 /* A jointed creature or a loose item. */
@@ -134,6 +136,8 @@ typedef struct DM2_ModernScene {
     float wall[3], floor[3], ceiling[3]; /* linear tint of the stone */
     float light;          /* 1 is a fresh torch */
     float fog[3];         /* linear color of the distance */
+    float mist;           /* 1 where thick mist lies on the ground */
+    float mist_shown[3];  /* its color on the screen */
     uint32_t generation;  /* counts the recorded frames */
     /* On its way the party is not in the middle of its square yet: how far
      * right and ahead it is, and how far it has turned right, in radians.

@@ -483,9 +483,13 @@ static void add_twisted_tree(const Dm2Frame *frame, float x, float z)
         add_leaf_ball(frame, mx, my, 40 + i, end, 0.085f, leaves, 1.9f);
         add_leaf_ball(frame, mx, my, 60 + i, twig, 0.055f, leaves / 2, 1.7f);
     }
-    /* Its leaves are lighter than a hedge. */
-    for (int i = first; i < s_dm2gl.count; ++i)
-        if (s_dm2gl.vertices[i].kind == 5) s_dm2gl.vertices[i].corners[1] *= 2.2f;
+    /* Its leaves are lighter than a hedge, and green in the marsh too. */
+    for (int i = first; i < s_dm2gl.count; ++i) {
+        static const uint8_t green[4] = { 70, 147, 64, 200 };
+        if (s_dm2gl.vertices[i].kind != 5) continue;
+        s_dm2gl.vertices[i].corners[1] *= 2.2f;
+        memcpy(s_dm2gl.vertices[i].paint, green, sizeof(green));
+    }
 }
 
 #include "dm2_modern_wall_fixtures.inc"

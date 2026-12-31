@@ -118,6 +118,13 @@ its square is, and depth only decides what hides what.
   as lightning with a shine around it. `add_spell` holds the list.
 - The champion in a mirror is an ornament of its own (category 22), recorded
   before the machine around it. `cut_portrait` puts it on the machine's glass.
+- Graphics set 5 is the marsh. Its ground pictures fade into the gray of the
+  sky, so `mist` hides everything about four squares away, low things first.
+  `before_tone` turns the color of the sky picture into the light that the
+  shaders show as that color.
+- `state` of a wall fixture is its picture number divided by four. 0 is a lever
+  that is up, a cold torch or fireplace, or open curtains. Pictures from 0xC8
+  are what is seen through a window. They stay pictures behind real bars.
 - The button beside a door would hang behind a hedge or rough rock.
   `before_the_hedge` moves it to their surface, at the same place in the view,
   so the click area fits.

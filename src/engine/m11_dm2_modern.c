@@ -210,6 +210,13 @@ static void add_average(Average *a, const DM2_ModernPicture *p,
     }
 }
 
+/* The linear color that the shaders' tone() turns into `shown`. */
+static float before_tone(float shown)
+{
+    const float a = 2.51f - 2.43f * shown, b = 0.03f - 0.59f * shown;
+    return (sqrtf(b * b + 0.56f * a * shown) - b) / (2 * a);
+}
+
 static float stone_tint(const Average *a, const float usual[3], float out[3])
 {
     float mean[3], luminance;
@@ -705,6 +712,8 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     const int known = p->category == 9 ? dm2_modern_wall_fixture_known(p->type) : 0;
     DM2_ModernFixture *f;
     if (!known || scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
+    /* What is seen through a window is a picture with a high number. */
+    if (p->field >= 0xc8) return 0;
     f = &scene->fixtures[scene->fixture_count++];
     memset(f, 0, sizeof(*f));
     f->type = p->type;
@@ -713,7 +722,10 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
     f->x = (float)p->side - (!beside ? 0.0f : p->side > 0 ? 0.5f : -0.5f);
     f->z = (float)p->forward - (beside ? 0.0f : 0.5f);
     f->out = out;
-    if (p->type == 25 || p->type == 56) {
+    /* Pictures 0 to 3 are the first state in four places, the next ones the
+     * second, and so on for what moves. */
+    f->state = p->field >> 2;
+    if ((p->type == 25 || p->type == 56) && f->state) {
         const float away = out + (p->type == 25 ? 0.075f : 0.06f);
         const int hearth = p->type == 56;
         add_effect(scene, 1, f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0),
@@ -738,7 +750,7 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
                    0.455f, 0.625f, 0.11f, 1.0f);
     }
     /* The screen of a machine at the side is too narrow to read. */
-    return known == 1 || (beside && wall_screen(p->type));
+    return known == 1 || p->type == 80 || (beside && wall_screen(p->type));
 }
 
 /* DM2 creatures that DM1 or CSB draws too. The file is the number in
@@ -761,7 +773,7 @@ static const CreatureTwin *creature_twin(int type)
         { 68, 168, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },
         { 44, 144, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horse-headed fighter */
         { 13, 113, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* beaked plant */
-        { 23, 123, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horned warrior */
+        { 23, 123, 0, 1.15f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* horned warrior */
         { 28, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} }, /* bats */
         { 35, 128, 0, 1.0f, 0.30f, {1.0f, 1.0f, 1.0f} },
         { 29, 129, 0, 1.0f, 0.0f, {1.0f, 1.0f, 1.0f} },  /* archer larva */
@@ -1335,7 +1347,7 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         { {1.85f, 0.80f, 0.33f}, {1.85f, 0.80f, 0.33f} },
         { {1.05f, 1.0f, 0.80f}, {1.03f, 1.0f, 0.80f} },
         { {1.05f, 1.0f, 0.80f}, {1.03f, 1.0f, 0.80f} },
-        { {0.95f, 1.05f, 0.42f}, {0.70f, 1.12f, 0.40f} } };
+        { {1.35f, 1.12f, 0.22f}, {0.42f, 1.10f, 0.20f} } };
     const DM2_ModernPictures *list = dm2_modern_tap_pictures();
     const DM2_V1_BootProfile *profile;
     const DM2_V1_DungeonData *dungeon;
@@ -1443,10 +1455,21 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         for (int i = 0; i < 3; ++i)
             scene->fog[i] = ceiling.count > 0 ?
                 0.5f * (float)(ceiling.sum[i] / ceiling.count) : 0.0f;
+        /* The ground of this set fades into the gray of its sky. */
+        scene->mist = list->graphicsset == 5 && ceiling.count > 0;
+        for (int i = 0; scene->mist > 0 && i < 3; ++i)
+            scene->fog[i] = before_tone((float)(ceiling.sum[i] / ceiling.count));
+        for (int i = 0; scene->mist > 0 && i < 3; ++i)
+            scene->mist_shown[i] = powf((float)(ceiling.sum[i] / ceiling.count), 1 / 2.2f);
         /* The wind has no light of its own. */
         for (int i = 0; i < scene->quad_count; ++i)
             if (scene->quads[i].effect == 9)
                 scene->quads[i].relight = fminf(1.0f, 0.78f + 0.4f * scene->day);
+    }
+    if (hollow) {
+        /* No ceiling cuts off the tall creature there. */
+        scene->sky = 1;
+        scene->day = 0;
     }
     return 1;
 }

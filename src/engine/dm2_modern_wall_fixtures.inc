@@ -11,7 +11,6 @@ static const Dm2Paint s_paintBrass = { {1.55f, 0.90f, 0.22f}, 1 };
 static const Dm2Paint s_paintGem = { {0.10f, 0.75f, 0.25f}, 1 };
 static const Dm2Paint s_paintFence = { {0.55f, 0.52f, 0.50f}, 1 };
 static const Dm2Paint s_paintSoot = { {0.10f, 0.05f, 0.02f}, 0 };
-static const Dm2Paint s_paintAmber = { {1.25f, 0.55f, 0.03f}, 3 };
 static const Dm2Paint s_paintDark = { {0.01f, 0.01f, 0.01f}, 0 };
 
 /* Things in the middle of a square use these helpers with `wall` 4, in the
@@ -251,27 +250,48 @@ static void wall_fence(const DM2_ModernFixture *f)
     }
 }
 
-/* A wooden torch in an iron basket. The flame is a picture of its own. */
+/* A wooden torch in an iron basket. An empty basket has no
+ * torch, and the flame is a picture of its own. */
 static void wall_torch(const DM2_ModernFixture *f, float head, float foot)
 {
+    static const Dm2Paint black = { {0.12f, 0.12f, 0.13f}, 1 };
     const float tall = foot - head, thick = 0.075f * tall;
-    wall_bar(f, 112, foot, 4, 112, head, 12, 0.7f * thick, thick, 4, &s_paintOak);
-    wall_bar(f, 112, head + 1.5f, 11.7f, 112, head - 1, 12.2f, 1.15f * thick, 0.8f * thick, 4,
-             &s_paintDark);
+    if (f->state) {
+        wall_bar(f, 112, foot, 4, 112, head, 12, 0.7f * thick, thick, 4, &s_paintOak);
+        wall_bar(f, 112, head + 1.5f, 11.7f, 112, head - 1, 12.2f, 1.15f * thick, 0.8f * thick, 4,
+                 &s_paintDark);
+    }
     for (int i = 0; i < 5; ++i) {
         const float turn = 1.2566f * (float)i + 0.3f;
         const float cx = cosf(turn), cy = sinf(turn);
         wall_bar(f, 112 + 1.2f * thick * cx, foot - 0.60f * tall, 8.5f + 1.2f * thick * cy,
                  112 + 2.1f * thick * cx, head + 0.10f * tall, 11 + 2.1f * thick * cy,
-                 0.34f * thick, 0.28f * thick, 3, &s_paintIron);
+                 0.34f * thick, 0.28f * thick, 3, &black);
         wall_bar(f, 112 + 2.1f * thick * cx, head + 0.10f * tall, 11 + 2.1f * thick * cy,
                  112 + 2.7f * thick * cx, head - 0.10f * tall, 12.5f + 2.7f * thick * cy,
-                 0.28f * thick, 0.05f, 3, &s_paintIron);
+                 0.28f * thick, 0.05f, 3, &black);
     }
     wall_bar(f, 112, foot - 0.60f * tall, 0, 112, foot - 0.60f * tall, 9, 0.6f * thick,
-             1.3f * thick, 3, &s_paintIron);
+             1.3f * thick, 3, &black);
     wall_box(f, 112 - 1.7f * thick, foot - 0.75f * tall, 112 + 1.7f * thick, foot + 0.04f * tall,
-             1.6f, &s_paintIron);
+             1.6f, &black);
+    /* Hoops hold the irons together. */
+    for (int hoop = 0; hoop < 2; ++hoop) {
+        const float y = head + (hoop ? 0.30f : 0.08f) * tall, r = (hoop ? 1.7f : 2.15f) * thick;
+        for (int i = 0; i < 8; ++i) {
+            const float a = 0.7854f * (float)i, b = a + 0.7854f;
+            wall_bar(f, 112 + r * cosf(a), y, 11 + r * sinf(a), 112 + r * cosf(b), y,
+                     11 + r * sinf(b), 0.22f * thick, 0.22f * thick, 3, &black);
+        }
+    }
+}
+
+/* A wooden lever in a dark slot, down or up. */
+static void wall_handle(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint wood = { {0.62f, 0.30f, 0.08f}, 4 };
+    wall_box(f, 109.6f, 37.5f, 115.4f, 49.5f, 0.6f, &s_paintSoot);
+    wall_bar(f, 112.5f, 43.5f, 0, 112.5f, f->state ? 33 : 54, 7, 1.1f, 1.6f, 4, &wood);
 }
 
 static void wall_basin(const Dm2Frame *frame, const DM2_ModernFixture *f)
@@ -306,7 +326,7 @@ static void curtain_point(const void *shape, float a, float b, float out[3])
 
 static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float flare)
 {
-    static const Dm2Paint cloth = { {0.66f, 0.21f, 0.05f}, 0 };
+    static const Dm2Paint cloth = { {0.56f, 0.25f, 0.06f}, 0 };
     const Dm2Curtain curtain = { f, x0, x1, 34, 92, flare };
     const int first = s_dm2gl.count;
     float inside[3];
@@ -356,7 +376,8 @@ static void wall_signpost(const DM2_ModernFixture *f)
 /* A dressed stone mantel around burning logs. */
 static void wall_fireplace(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint marble = { {0.62f, 0.65f, 0.67f}, 0 };
+    static const Dm2Paint marble = { {0.46f, 0.47f, 0.50f}, 3 };
+    static const Dm2Paint log = { {0.40f, 0.20f, 0.10f}, 0 };
     static const Dm2Paint soot = { {0.05f, 0.045f, 0.04f}, 0 };
     static const Dm2Paint ember = { {0.75f, 0.20f, 0.05f}, 0 };
     wall_box(f, 78, 60, 143, 121, 1, &soot);
@@ -371,7 +392,7 @@ static void wall_fireplace(const DM2_ModernFixture *f)
         const float y = i < 2 ? 115.0f : 108.0f - 6.0f * (float)(i - 2);
         const float half = i < 2 ? 25.0f : 20.0f - 4.0f * (float)(i - 2);
         wall_bar(f, 111 - half, y + lean, out, 111 + half, y - lean, out + 2, 3.6f, 3.2f, 4,
-                 i == 1 ? &s_paintBark : &ember);
+                 i == 1 || !f->state ? &log : &ember);
     }
     for (int i = 0; i < 7; ++i) {
         const float x = 84.0f + 9.0f * (float)i;
@@ -490,7 +511,7 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         break;
     }
     case 44:
-        wall_torch(f, 34, 58);
+        wall_handle(f);
         break;
     case 53:
         wall_pipe(f, 32, 83);
@@ -540,17 +561,27 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     case 71:
         wall_climbing_pole(frame, f, 43, 50);
         break;
-    case 80:
-        /* The window between the curtains keeps its picture. */
+    case 80: {
+        static const Dm2Paint sill = { {0.40f, 0.41f, 0.39f}, 3 };
+        /* Bars and a sill before the picture of the land outside. */
+        wall_box(f, 84, 32, 92, 76, 6, &sill);
+        wall_box(f, 131, 32, 139, 76, 6, &sill);
+        wall_box(f, 84, 32, 139, 44, 6, &sill);
+        wall_box(f, 82, 75, 141, 88, 7, &sill);
+        for (int i = 0; i < 3; ++i)
+            wall_bar(f, 97.0f + 14.5f * (float)i, 44, 5, 97.0f + 14.5f * (float)i, 75, 5, 1.1f, 1.1f,
+                     3, &s_paintIron);
         wall_bar(f, 42, 37, 8, 181, 37, 8, 1.8f, 1.8f, 3, &s_paintBrass);
         wall_bar(f, 45, 37, 8, 41, 37, 8, 3.2f, 1.6f, 3, &s_paintBrass);
         wall_bar(f, 178, 37, 8, 182, 37, 8, 3.2f, 1.6f, 3, &s_paintBrass);
-        wall_curtain(f, 54, 86, -2);
-        wall_curtain(f, 138, 168, 1);
+        wall_curtain(f, 54, f->state ? 102 : 86, -2);
+        wall_curtain(f, f->state ? 120 : 138, 168, 1);
         break;
+    }
     case 87: {
-        wall_box(f, 72, 29, 152, 99, 3, &s_paintPlate);
-        wall_box(f, 82, 39, 142, 89, 5, &s_paintPlate);
+        static const Dm2Paint plate = { {0.24f, 0.25f, 0.27f}, 1 };
+        wall_box(f, 72, 29, 152, 99, 3, &plate);
+        wall_box(f, 82, 39, 142, 89, 5, &plate);
         for (int i = 0; i < 12; ++i) {
             const float across = 77.0f + 70.0f * (float)(i % 4) / 3.0f;
             const float up = 34.0f + 60.0f * (float)(i % 4) / 3.0f;
@@ -563,16 +594,23 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         }
         break;
     }
-    case 99: case 100:
-        /* Two rows of golden bars in a dark frame. */
-        wall_box(f, 102, 26, 121, 45, 2.5f, &s_paintSoot);
-        wall_window(f, 102, 26, 121, 45, 1.2f, 4.5f, 2.5f, &s_paintAmber);
-        for (int i = 0; i < 8; ++i) {
-            const float x = i & 1 ? 112.2f : 104.2f, y = 28.2f + 4.0f * (float)(i / 2);
-            wall_box(f, x, y, x + 6.6f, y + 2.8f, 3.4f, &s_paintAmber);
-            wall_box(f, x + 0.7f, y + 0.5f, x + 5.9f, y + 1.7f, 3.9f, &s_paintAmber);
+    case 99: case 100: {
+        /* Light behind eight small panes in a wooden frame. */
+        static const Dm2Paint glow = { {0.46f, 0.21f, 0.01f}, 2 };
+        static const Dm2Paint core = { {0.95f, 0.80f, 0.10f}, 2 };
+        static const Dm2Paint frame_wood = { {0.36f, 0.17f, 0.04f}, 4 };
+        wall_box(f, 103, 27, 118, 44, 2.4f, &glow);
+        for (int i = 0; i < 3; ++i) {
+            const float y = 29.4f + 4.0f * (float)i;
+            wall_box(f, 107.4f, y, 113.6f, y + 2.2f, 2.6f, &core);
         }
+        wall_window(f, 102, 26, 119, 45, 1.5f, 3.6f, 0.8f, &frame_wood);
+        wall_box(f, 109.6f, 27, 111.4f, 44, 3.4f, &frame_wood);
+        for (int i = 1; i < 4; ++i)
+            wall_box(f, 103, 27.0f + 4.25f * (float)i, 118, 28.1f + 4.25f * (float)i, 3.1f,
+                     &frame_wood);
         break;
+    }
     case 9:
         wall_knight(f);
         break;

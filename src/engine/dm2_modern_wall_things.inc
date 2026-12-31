@@ -1068,10 +1068,10 @@ static void wall_small_thing(const DM2_ModernFixture *f)
             const float x = i ? 119.0f : 105.0f;
             wall_box(f, x - 2.4f, 61, x + 2.4f, 65, 8, &s_paintSteel);
             wall_box(f, x - 2.4f, 72, x + 2.4f, 76, 8, &s_paintSteel);
-            wall_bar(f, x, 62, 8, x, 81, 9, 1.4f, 1.4f, 3, &s_paintSteel);
+            wall_bar(f, x, f->state ? 62 : 75, 8, x, f->state ? 81 : 56, 9, 1.4f, 1.4f, 3, &s_paintSteel);
         }
-        wall_bar(f, 104, 81, 9, 120, 81, 9, 1.5f, 1.5f, 3, &s_paintSteel);
-        wall_ball(f, 111, 87, 10, 4.4f, 4.4f, 4.4f, &s_paintGem);
+        wall_bar(f, 104, f->state ? 81 : 56, 9, 120, f->state ? 81 : 56, 9, 1.5f, 1.5f, 3, &s_paintSteel);
+        wall_ball(f, 111, f->state ? 87 : 51, 10, 4.4f, 4.4f, 4.4f, &s_paintGem);
         break;
     case 26:
         wall_box(f, 101, 24, 119, 47, 4, &s_paintGold);

@@ -142,7 +142,7 @@ static void gate_wave(const DM2_ModernFixture *f, float x0, float y0, float x1, 
 /* 54 and 55: the carved frame of a stronghold. */
 static void gate_carved(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
-    static const Dm2Paint stone = { {0.72f, 0.72f, 0.78f}, 3 };
+    static const Dm2Paint stone = { {0.30f, 0.30f, 0.33f}, 3 };
     static const float leg[4][2] = { {40, 26}, {50, 30}, {50, 111}, {40, 111} };
     static const float slope[4][2] = { {40, 26}, {60, 2}, {70, 11}, {50, 31} };
     const int outside = f->type == 54;
@@ -172,7 +172,7 @@ static void gate_carved(const Dm2Frame *frame, const DM2_ModernFixture *f)
 /* 31: a square frame in a cave, with a strip of steel on the inside. */
 static void gate_square(const DM2_ModernFixture *f)
 {
-    static const Dm2Paint stone = { {0.62f, 0.60f, 0.72f}, 0 };
+    static const Dm2Paint stone = { {0.42f, 0.24f, 0.11f}, 0 };
     static const float leg[4][2] = { {36, 12}, {53, 12}, {53, 112}, {36, 112} };
     static const float strip[4][2] = { {53, 14}, {56, 14}, {56, 112}, {53, 112} };
     gate_pair(f, leg, 4, -14, 14, &stone);

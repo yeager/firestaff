@@ -165,7 +165,12 @@ static const char s_bakeFragment[] =
 /* cam is the place of the party in the scene and the sine and cosine of its
  * turn to the right. It is 0, 0, 0, 1 except on the way between two squares. */
 #define DM2_CAMERA_GLSL \
-    "uniform vec4 cam;\n" \
+    "uniform vec4 cam;uniform float mist;\n" \
+    /* Haze takes the color of the distance. Mist hides all that is four \
+     * squares away, and first what is low. */ \
+    "vec3 distant(vec3 c,vec3 fog,float far,float high,float thin){\n" \
+    " c=mix(c,fog,0.6*(1.0-exp(-max(far-2.0,0.0)*thin)));\n" \
+    " return mix(c,fog,mist*smoothstep(2.0,4.6,far+0.7*(1.0-smoothstep(-0.5,0.15,high))));}\n" \
     "vec3 seen_from(vec3 at){vec2 p=at.xz-cam.xy;\n" \
     " return vec3(p.x*cam.w-p.y*cam.z,at.y,p.x*cam.z+p.y*cam.w);}\n" \
     "vec3 carried(vec3 p){return vec3(cam.x+p.x*cam.w+p.z*cam.z,p.y,cam.y+p.z*cam.w-p.x*cam.z);}\n" \
@@ -221,7 +226,7 @@ static const char s_stoneFragment[] =
     "void foliage(){float x=abs(vLocal.x),y=vLocal.y,shape=vKind==5?sin(3.1416*pow(y,0.75)):1.0-y;\n"
     " if(x>shape)discard;float far=seen_from(vAt).z+eye;vec3 n=normalize(vNormal),toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
     " if(dot(n,toward)<0.0)n=-n;\n"
-    " vec3 base=tint[vKind==5?0:1]*(vKind==5?0.22:0.12)*mix(0.55,1.35,vCorners.x);\n"
+    " vec3 base=(vPaint.a>0.5?vPaint.rgb*2.0:tint[vKind==5?0:1])*(vKind==5?0.22:0.12)*mix(0.55,1.35,vCorners.x);\n"
     " base*=mix(vec3(0.85,1.0,0.8),vec3(1.25,1.08,0.7),fract(vCorners.x*5.3));\n"
     " if(vKind==5)base*=1.0+0.55*(1.0-smoothstep(0.0,0.14,x))-0.25*smoothstep(0.3,1.0,x/max(shape,0.01));\n"
     " else base*=0.45+0.9*y;\n"
@@ -229,7 +234,7 @@ static const char s_stoneFragment[] =
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
     " vec3 c=base*vec3(1.0,0.72,0.47)*1.2*light*lit*vCorners.y+base*0.05*light;\n"
     " c+=base*zenith*sky*(0.55+0.60*max(n.y,0.0)+0.35*max(-n.z,0.0))*vCorners.y*2.2;\n"
-    " float haze=1.0-exp(-max(far-2.0,0.0)*0.13);c=mix(c,fog,haze*0.6);c*=mix(1.0,0.45,smoothstep(2.2,5.5,far));color=vec4(tone(c),1);}\n"
+    " c*=mix(1.0,0.45,(1.0-mist)*smoothstep(2.2,5.5,far));c=distant(c,fog,far,vAt.y,0.13);color=vec4(tone(c),1);}\n"
     "void main(){if(vAt.y>-0.49&&hidden(vAt,eye))discard;if(vKind>=5){foliage();return;}\n"
     " float layer=float(vKind*2),far=seen_from(vAt).z+eye;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
     " vec3 level=normalize(vNormal);vec3 side=normalize(vAcross-level*dot(vAcross,level));\n"
@@ -297,7 +302,7 @@ static const char s_stoneFragment[] =
     " if(vCorners.y>1.2)result*=0.62;\n"
     /* Shafts above and below fade into the dark. */
     " result*=exp(-7.0*max(0.0,max(vLevel.y-0.18,-0.50-vLevel.y)));\n"
-    " float haze=1.0-exp(-max(far-2.0,0.0)*0.16);result=mix(result,fog,haze*0.6);\n"
+    " result=distant(result,fog,far,vAt.y,0.16);\n"
     " color=vec4(tone(result),1.0);}\n";
 
 /* Creatures and items stand in the same light as the stone. */
@@ -351,7 +356,7 @@ static const char s_meshFragment[] =
     " result+=around*(bounce*vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
     " result+=around*lamplight(vAt,n,mix(vAt.xz,stand,0.5));\n"
     " result*=mix(0.6,1.0,ao);result+=albedo*glow;\n"
-    " float far=seen_from(vAt).z+eye,haze=1.0-exp(-max(far-2.0,0.0)*0.16);result=mix(result,fog,haze*0.6);\n"
+    " float far=seen_from(vAt).z+eye;result=distant(result,fog,far,vAt.y,0.16);\n"
     " color=vec4(tone(result),1.0);}\n";
 
 /* Rain falls through the squares ahead. Every fifth drop is a splash instead. */
@@ -412,7 +417,7 @@ static const char s_spriteVertex[] =
 static const char s_spriteFragment[] =
     "#version 330 core\n"
     "noperspective in vec2 uv;in vec3 vStands;out vec4 color;\n"
-    "uniform sampler2D picture;uniform float relight,shade,seconds,eye;\n"
+    "uniform sampler2D picture;uniform float relight,shade,seconds,eye;uniform vec3 fog;\n"
     DM2_CAMERA_GLSL
     "uniform int effect;\n"
     "float pick(vec2 p){p=fract(p*vec2(0.1031,0.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}\n"
@@ -503,7 +508,10 @@ static const char s_spriteFragment[] =
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
     " c.rgb=mix(c.rgb,c.rgb*vec3(1.07,0.98,0.84),relight);\n"
-    " color=vec4(c.rgb*shade,c.a);}\n";
+    " c.rgb*=shade;\n"
+    /* Only the sky is beyond the mist. */
+    " if(mist>0.0&&vStands.z<20.0)c.rgb=mix(c.rgb,fog,mist*smoothstep(2.0,4.6,seen_from(vStands).z+eye+0.3));\n"
+    " color=c;}\n";
 
 static GLuint compile_stage(const Dm2Gl *g, GLenum type, const char *source)
 {
@@ -1549,6 +1557,7 @@ static void set_camera(GLuint program, const DM2_ModernScene *scene)
 {
     s_dm2gl.gl.Uniform4fv(uniform(program, "cam"), 1, (const float[4]){
         scene->camera[0], scene->camera[1], sinf(scene->camera[2]), cosf(scene->camera[2]) });
+    s_dm2gl.gl.Uniform1f(uniform(program, "mist"), scene->mist);
 }
 
 static GLuint picture_texture(const DM2_ModernQuad *quad)
@@ -1795,6 +1804,7 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
     set_camera(program, scene);
+    g->Uniform3fv(uniform(program, "fog"), 1, scene->mist_shown);
     g->Enable(GL_BLEND);
     g->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     g->DepthMask(GL_FALSE);
