@@ -1,0 +1,140 @@
+# Demon's gate: from the save after the other six to the Retaliator in its
+# alcove, the ending and the credits.
+sceneidle 200
+press 9 300
+press 2 60
+press 9 300
+press 9 400
+press 9 400
+press 2 60
+press 2 60
+press 2 60
+press 2 60
+press 2 60
+press 2 60
+press 9 400
+skip
+overpits 1
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+go 3 4 1
+touch
+click 130 120
+click 290 7
+click 310 22
+mage 3 1
+go 2 3 1
+wait 20
+need 5 16
+track 1
+avoid 1 7 5
+avoid 1 15 10
+avoid 1 9 10
+avoid 1 8 11
+dispel 1
+skirt 1
+go 12 8
+go 15 5
+wait 2
+go 4 5
+avoid 2 6 9
+go 7 8
+go 7 10
+go 6 12
+go 11 11
+go 10 8
+go 9 5
+grab
+chest 0
+drop
+go 11 6 1
+take 10 19
+touch
+wait 5
+go 15 5 0
+mage 3 2
+skirt 0
+go 15 3
+go 15 1
+skirt 1
+go 18 0 2
+touch
+wait 2
+go 19 0 2
+touch
+wait 3
+go 21 0
+fetch 10 19
+go 15 1
+go 16 5 0
+touch
+wait 3
+stow
+skirt 0
+go 20 4 0
+go 22 2 0
+touch
+stow
+touch
+stow
+wait 5
+go 21 5
+go 19 5 3
+wait 3
+go 5 12
+go 4 12 3
+go 3 12 0
+until 3 11 8 8 20
+until 3 11 8 0 20
+key 1
+click 168 81
+wait 12
+until 3 11 8 8 20
+until 3 11 8 0 20
+key 1
+key 1
+until 3 9 8 8 20
+until 3 9 8 0 20
+key 1
+key 1
+go 3 8
+go 2 8 3
+touch
+stow
+wait 12
+go 11 11
+go 17 5
+go 21 5
+go 22 9 1
+go 22 9 2
+take 10 19
+touch
+wait 5
+go 21 11
+sleep 1700
+wait 5
+go 19 11
+go 19 12 3
+take 10 19
+touch
+wait 6
+go 19 14 3
+go 17 14
+go 19 11
+go 21 11
+sleep 1300
+go 19 11
+go 17 14
+go 11 16 3
+take 5 17
+touch
+wait 10
+won
+sceneidle 900
+press 9 1000
+sceneidle 26000
+saved 0x3f

@@ -337,7 +337,7 @@ int dm1_v1_explosion_sprite_blit_plan(DM1_ExplosionSpriteBlitPlan *out_plan,
 #define DM1_F0115_LAYER_EXPLOSIONS       4
 #define DM1_F0115_LAYER_FLUXCAGE_FIELD   5
 #define DM1_F0115_LAYER_COUNT            6
-#define DM1_F0115_MAX_RECEIPT_ITEMS      8
+#define DM1_F0115_MAX_RECEIPT_ITEMS      64
 
 typedef struct DM1_F0115ThingRouteInputPc34 {
     unsigned short thing;

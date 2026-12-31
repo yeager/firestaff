@@ -1386,6 +1386,28 @@ static void test_f0115_thing_route_receipt_filters_hoc_payload_items(void) {
               make_thing(THING_TYPE_WEAPON, 3, 2),
               "first visible route item preserved");
 
+    {
+        /* F0115 draws the whole chain: a tenth object is as visible as the
+         * first. */
+        DM1_F0115ThingRouteInputPc34 heap[11];
+        int i;
+        for (i = 0; i < 10; ++i) {
+            heap[i].thing = make_thing(THING_TYPE_JUNK, i, 0);
+            heap[i].sensorType = -1;
+            heap[i].mirrorTextStringOrdinal = -1;
+        }
+        heap[10].thing = THING_ENDOFLIST;
+        ASSERT_EQ(dm1_v1_f0115_thing_route_receipt_pc34(
+                      heap, 11, -1, 0, 0, 0, &receipt),
+                  1, "a heap of objects is accepted");
+        ASSERT_EQ(receipt.visibleFloorItemCount, 10,
+                  "every object of the heap is drawn");
+        ASSERT_EQ(receipt.visibleFloorItemThings[9],
+                  make_thing(THING_TYPE_JUNK, 9, 0),
+                  "the last object of the heap is drawn");
+        ASSERT_EQ(receipt.overflow, 0, "the heap does not overflow");
+    }
+
     ASSERT_EQ(dm1_v1_f0115_thing_route_receipt_pc34(
                   hoc_torch, 3, -1, 0, 0, 0, &receipt),
               1, "ordinary HoC wall sensor and original item are accepted");

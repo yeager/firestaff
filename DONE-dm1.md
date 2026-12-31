@@ -11,6 +11,13 @@ returns them for all 13 squares. Each member now stands on its own cell
   no longer skipped. Things that such a wall hides completely are not drawn.
 - `m11_dm1_side_creatures_real` checks four original views.
 
+## Every object on a square is drawn
+
+A square with more than four objects showed only the first four, so the others
+could not be seen or picked up. The view now draws the whole chain, up to 64
+objects, as DUNVIEW.C F0115:4826-5090 does. Found while playing Theron's Quest,
+which uses the same view.
+
 ## Doors in the lanes beside the party
 
 Closed doors without an ornament are drawn at D1L, D1R, D2L and D2R again, and

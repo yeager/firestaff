@@ -1,0 +1,212 @@
+# City of Formicia: from the save after Ak-Tu-Ba to the Taza poleyn in its alcove.
+sceneidle 200
+press 9 300
+press 2 60
+press 9 300
+press 9 400
+press 9 400
+press 2 60
+press 9 400
+skip
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+go 3 4 1
+touch
+click 130 120
+click 290 7
+click 310 22
+mage 3 1
+go 2 3 1
+wait 20
+go 4 15
+go 3 10
+grab
+go 4 10 0
+touch
+wait 6
+go 3 9
+chase 200
+rest 600
+go 1 15
+go 0 7
+grab
+go 7 15
+go 6 7
+grab
+go 6 8 3
+touch
+rest 1500
+go 2 6 0
+take 10 17
+touch
+wait 6
+go 3 4 1
+take 10 17
+touch
+wait 6
+face 3
+alc
+go 3 2 3
+take 10 17
+touch
+wait 6
+rest 900
+go 1 0
+go 2 1
+rest 900
+go 5 2 2
+fwd 1
+chase 400
+need 10 24
+rest 1500
+go 0 1
+go 1 3 2
+cast 3 144
+wait 5
+go 5 4 2
+take 10 24
+touch
+wait 12
+stow
+go 9 4 3
+click 111 118
+wait 5
+face 1
+take 10 24
+touch
+stow
+wait 14
+go 9 6
+grab
+face 3
+touch
+wait 3
+go 8 5 2
+take 10 24
+touch
+stow
+wait 14
+go 8 7
+grab
+go 6 9 3
+take 10 24
+touch
+key 2
+face 2
+wait 14
+stow
+go 6 9 2
+go 5 10
+go 5 11
+wait 4
+go 6 10 0
+wait 4
+go 5 10 0
+take 10 24
+touch
+stow
+wait 16
+rest 900
+take 5 23
+drop
+wait 4
+go 5 13
+chase 100
+go 1 13
+go 0 11
+go 1 8
+take 5 23
+drop
+wait 4
+go 1 9 1
+take 10 24
+touch
+stow
+wait 20
+go 3 6 1
+cast 3 144
+wait 7
+go 3 7 2
+take 10 24
+touch
+key 2
+track 16
+key 1
+key 5
+track 20
+stow
+go 1 8 3
+click 111 118
+wait 2
+go 3 7 2
+take 10 24
+touch
+key 2
+track 17
+key 1
+key 5
+track 20
+stow
+go 3 7 2
+take 10 24
+touch
+key 2
+track 17
+key 1
+key 5
+track 20
+stow
+rest 800
+go 3 11
+go 4 12
+go 5 12
+go 4 12
+go 5 12
+wait 3
+go 8 12
+go 8 11
+go 8 12
+go 8 11
+go 8 10
+wait 3
+go 8 8
+go 8 7
+wait 2
+go 6 8 0
+until 6 7 0x08 0 300
+dofight 0
+go 6 6
+go 8 5 0
+until 8 4 0x07 0 600
+go 8 3
+dofight 1
+chase 300
+go 10 3 0
+touch
+stow
+go 8 3 3
+chase 60
+go 8 3 3
+wait 8
+touch
+wait 8
+go 8 5 2
+chase 200
+go 8 5 2
+key 1
+wait 3
+go 0 0
+go 1 0
+go 3 16 0
+take 6 55
+touch
+wait 10
+won
+sceneidle 900
+press 9 1000
+sceneidle 300
+saved 0x05

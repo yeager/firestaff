@@ -7,16 +7,26 @@ stories, results, game over and ending. See
 `src/theron/theron_dm1_campaign.c`, `src/theron/theron_dm1_shell.c`
 and `src/engine/m11_theron_campaign.inc`.
 
-1. Play dungeons 2 to 7 and the ending from start to finish with real input.
-   The first dungeon has a playthrough test. Conversion tests cover all seven.
+1. Play the whole quest by hand. All seven dungeons, the ending and the credits
+   of the US edition have been played as one campaign, from a new game, but by a
+   scripted player (`theron_dm1_playthrough_dungeon_*`). It uses only the
+   game's own input calls, but it knows the maps and follows a fixed route.
+   The heroes Mara, Linos, Hexa and Pentai, party death in each dungeon, and
+   the optional rooms have not been played. The Japanese playthrough test
+   covers the first dungeon.
 2. Verify the placement of Japanese object names on the original display.
    The Japanese shell requires the original System Card 3 firmware for glyphs.
 3. Verify Modern output on physical displays and GPU backends. Modern retains
    its selected output through scene and dungeon transitions. Ultrawide output
    preserves the original viewport proportions.
-4. Compare the look and timing with the original program, including champion
-   boxes, wall text, doors, message beeps and music transitions.
-5. The instruction-by-instruction machine remains available behind
+4. Compare the look and the timing with the original program: champion boxes,
+   wall text (also distant), doors at the far distance, message beeps, music
+   transitions and the theme that restarts with sound 11.
+5. Dungeon 2, level 5: the three party-possession plates at (12,6) name object
+   number 194, which is Dungeon Master's number for the goal boots and not the
+   one this dungeon uses elsewhere (69). They never react, so the short way
+   down stays shut. That is what the data says; check it in the original.
+6. The instruction-by-instruction machine remains available behind
    `FIRESTAFF_THERON_MACHINE=1` for diagnostic replay. Its strict replay
    frontiers do not establish full interactive parity.
 

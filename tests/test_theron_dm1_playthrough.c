@@ -5,7 +5,7 @@
  * but never writes to it.  Needs the original US Track 02:
  *
  *   FIRESTAFF_THERON_US_TRACK02=<zip, bin or iso> \
- *       test_theron_dm1_playthrough script.txt ...
+ *       test_theron_dm1_playthrough [--new] script.txt ...
  *
  * Exits with 77 when the medium is not given.
  */
@@ -26,6 +26,7 @@ static int scene(void) {
 }
 static int ended;
 static unsigned last_tick;
+static int last_health; /* of the whole party, before the dungeon ended */
 static void tick(int n) {
     while (n-- > 0 && !ended) {
         M11_GameInputResult r = M11_GameView_AdvanceIdleTick(&st);
@@ -34,8 +35,12 @@ static void tick(int n) {
         if (scene()) {
             ended = 2;
             printf("   the dungeon ends at t%u\n", last_tick);
-        } else
+        } else {
+            int i;
             last_tick = (unsigned)st.world.gameTick;
+            for (last_health = i = 0; i < P.championCount; i++)
+                last_health += P.champions[i].hp.current;
+        }
     }
 }
 static void click(int x, int y) {
@@ -91,6 +96,7 @@ static int doorbtn(int x, int y) {
     return 0;
 }
 static int avoid[40][3], na, usebtn = 1;
+static int belt; /* walk onto teleporters as if they were floor */
 static int pass(int x, int y) {
     unsigned q = sq(x, y);
     int i;
@@ -107,7 +113,7 @@ static int pass(int x, int y) {
     case 4:
         return (q & 7) <= 1 || (q & 7) == 5 || (usebtn && doorbtn(x, y));
     case 5:
-        if (!(q & 8))
+        if (!(q & 8) || belt)
             return 1;
         {
             unsigned short t;
@@ -159,8 +165,19 @@ static int fightlog;
 static int hittable(void) {
     return group(P.mapX + DX[P.direction & 3], P.mapY + DY[P.direction & 3]) >= 0;
 }
+/* the health left in the group ahead */
+static int foe(void) {
+    int g = group(P.mapX + DX[P.direction & 3], P.mapY + DY[P.direction & 3]), i, sum = 0;
+    const unsigned char *r;
+    if (g < 0)
+        return 0;
+    r = raw((unsigned short)(4 << 10 | g));
+    for (i = 0; i <= (r[14] >> 5 & 3); i++)
+        sum += r[6 + 2 * i] | r[7 + 2 * i] << 8;
+    return sum;
+}
 static void swing(void) {
-    int i;
+    int i, before;
     for (i = 0; i < P.championCount && !ended; i++) {
         int x, y, w, h;
         if (P.champions[i].hp.current <= 0 || M11_GameView_ShouldHatchV1ActionIconCell(&st, i))
@@ -169,9 +186,12 @@ static void swing(void) {
             continue;
         if (!M11_GameView_GetV1ActionIconCellZone(i, &x, &y, &w, &h))
             continue;
+        before = foe();
         click(x + w / 2, y + h / 2);
         if (M11_GameView_GetV1ActionMenuRowZone(pref[i], &x, &y, &w, &h))
             click(x + w / 2, y + h / 2);
+        if (fightlog)
+            printf("   t%d champion %d: foe %d->%d\n", (int)st.world.gameTick, i, before, foe());
         if (!hittable())
             break;
     }
@@ -180,8 +200,16 @@ static void swing(void) {
 static int mage = -1;
 static char ball[4] = "144";
 static int cast(int c, const char *symbols);
+static int dispel; /* also use the dispel spell on flames and materializers */
+static int ghost(int x, int y) {
+    int g = group(x, y);
+    int type = g < 0 ? -1 : raw((unsigned short)(4 << 10 | g))[4];
+    return type == 8 || (dispel && (type == 11 || type == 19));
+}
+static int overpits; /* also cast at monsters behind an open pit */
 static int zap(void) {
     static const int cost[7] = {0, 13, 20, 27, 34, 41, 48};
+    static char q[4] = "152";
     int d, k, x, y;
     if (ended || mage < 0 || mage >= P.championCount || P.champions[mage].hp.current <= 0 ||
         P.champions[mage].mana.current < cost[ball[0] - '0'])
@@ -190,13 +218,18 @@ static int zap(void) {
         for (k = 1; k < 7; k++) {
             x = P.mapX + k * DX[d];
             y = P.mapY + k * DY[d];
-            if (!pass(x, y) || ((sq(x, y) >> 5) == 4 && (sq(x, y) & 7) > 1))
+            if (((!overpits || (sq(x, y) >> 5) != 2) && !pass(x, y)) ||
+                ((sq(x, y) >> 5) == 4 && (sq(x, y) & 7) > 1))
                 break;
             if (group(x, y) < 0)
                 continue;
-            if (!face(d) || !cast(mage, ball))
+            /* ghosts, flames and the like only feel the dispel spell */
+            q[0] = ball[0];
+            if (!face(d) || !cast(mage, ghost(x, y) ? q : ball))
                 return 0;
             tick(k + 1);
+            if (fightlog)
+                printf("   t%d spell at %d: foe %d\n", (int)st.world.gameTick, k, foe());
             return 1;
         }
     return 0;
@@ -224,6 +257,7 @@ static int side(void) {
     return -1;
 }
 static int dofight = 1;
+static int skirt; /* walk around monsters instead of up to them */
 static int fwd(void) {
     int m = P.mapIndex, x = P.mapX, y = P.mapY, d = P.direction, i;
     int tx = x + DX[d], ty = y + DY[d];
@@ -278,12 +312,17 @@ static int go(int tx, int ty, int maxs) {
                 int u = x + DX[d], v = y + DY[d];
                 if (u < 0 || v < 0 || u > 31 || v > 31 || dist[u][v] >= 0)
                     continue;
-                if ((u != P.mapX || v != P.mapY) && !pass(u, v))
+                if ((u != P.mapX || v != P.mapY) &&
+                    (!pass(u, v) || (skirt && group(u, v) >= 0)))
                     continue;
                 dist[u][v] = dist[x][y] + 1;
                 qx[b] = u;
                 qy[b++] = v;
             }
+        }
+        if (dist[P.mapX][P.mapY] < 0 && skirt && stuck++ < 60) {
+            tick(1); /* a monster stands in the way */
+            continue;
         }
         if (dist[P.mapX][P.mapY] < 0) {
             printf("   NO WAY to (%d,%d) from (%d,%d)\n", tx, ty, P.mapX, P.mapY);
@@ -365,8 +404,12 @@ static int chase(int n) {
             tick(1);
             if ((d = side()) < 0)
                 return 1;
-        } else
+        } else {
+            unsigned t = (unsigned)st.world.gameTick;
             go(fx, fy, 1);
+            if (!ended && (unsigned)st.world.gameTick == t)
+                tick(1);
+        }
     }
     return !ended;
 }
@@ -591,6 +634,32 @@ static void reach(void) {
     }
 }
 /* wait and print every missile on this level each tick */
+/* have a monster follow the party onto a square: wait there until it comes, then step aside */
+static int lure(int x, int y, int n) {
+    int e = (int)st.world.gameTick + n, d, k, f = dofight, ok = 0;
+    dofight = 0;
+    while (!ended && !ok && (int)st.world.gameTick < e) {
+        if (!go(x, y, 60)) {
+            tick(1);
+            continue;
+        }
+        while (!ended && (d = side()) < 0 && (int)st.world.gameTick < e)
+            tick(1);
+        if (ended || d < 0)
+            break;
+        for (k = 2; k < 5; k++) {
+            int o = (d + (k == 4 ? 3 : k == 3 ? 1 : 2)) & 3;
+            if (pass(x + DX[o], y + DY[o]) && group(x + DX[o], y + DY[o]) < 0) {
+                go(x + DX[o], y + DY[o], 2);
+                break;
+            }
+        }
+        for (k = 0; k < 14 && !ended && !(ok = group(x, y) >= 0); k++)
+            tick(1);
+    }
+    dofight = f;
+    return ok;
+}
 static void track(int n) {
     int x, y;
     while (n-- > 0 && !ended) {
@@ -648,10 +717,11 @@ static int rest(int max) {
 }
 /* get an object of a kind: hold it, or fetch it from a floor square, or hunt the monsters that
  * may carry it */
+static int fetch; /* also when one is already carried */
 static int need(int k, int u) {
     int n = 30, c, b, x, y;
     while (n-- > 0 && !ended) {
-        if (findit(k, u, &c, &b))
+        if (!fetch && findit(k, u, &c, &b))
             return 1;
         {
             int gx = -1, w, h;
@@ -767,6 +837,13 @@ static int script(FILE *file) {
             printf("LEFT THE GAME\n");
             return 0;
         }
+        if (!strcmp(l, "won")) {
+            if (!scene() || last_health <= 0) {
+                printf("NOT WON\n");
+                return 0;
+            }
+            continue;
+        }
         if (!strncmp(l, "skip", 4)) {
             int nn = 0;
             sscanf(l, "skip %d", &nn);
@@ -847,6 +924,22 @@ static int script(FILE *file) {
             }
         } else if (sscanf(l, "need %d %d", &x, &y) == 2)
             ok = need(x, y);
+        else if (sscanf(l, "fetch %d %d", &x, &y) == 2) {
+            fetch = 1;
+            ok = need(x, y);
+            fetch = 0;
+        }
+        else if (sscanf(l, "cross %d %d %d", &x, &y, &n) == 3) {
+            /* over pits that open and close: wait for a way and try again */
+            z = P.mapIndex;
+            while (n-- > 0 && !ended && P.mapIndex == z && (P.mapX != x || P.mapY != y))
+                if (!go(x, y, 1))
+                    tick(1);
+            ok = !ended && P.mapIndex == z && P.mapX == x && P.mapY == y;
+        } else if (sscanf(l, "lure %d %d %d", &x, &y, &n) == 3)
+            ok = lure(x, y, n);
+        else if (sscanf(l, "belt %d", &x) == 1)
+            belt = x;
         else if (!strcmp(l, "cells")) {
             int i;
             printf("   cells");
@@ -903,6 +996,14 @@ static int script(FILE *file) {
             }
         } else if (sscanf(l, "chase %d", &x) == 1)
             ok = chase(x);
+        else if (sscanf(l, "skirt %d", &x) == 1)
+            skirt = x, dofight = !x;
+        else if (sscanf(l, "overpits %d", &x) == 1)
+            overpits = x;
+        else if (sscanf(l, "dispel %d", &x) == 1)
+            dispel = x;
+        else if (sscanf(l, "fightlog %d", &x) == 1)
+            fightlog = x;
         else if (sscanf(l, "dofight %d", &x) == 1)
             dofight = x;
         else if (sscanf(l, "avoid %d %d %d", &x, &y, &z) == 3) {
@@ -967,6 +1068,11 @@ int main(int argc, char **argv) {
     if (!savePath) {
         savePath = jp ? "theron_jp_playthrough.bram" : "theron_playthrough.bram";
         remove(savePath);
+    }
+    if (!strcmp(argv[1], "--new")) { /* a campaign from the start */
+        remove(savePath);
+        argv++;
+        argc--;
     }
     if (strlen(medium) >= sizeof folder)
         return puts("media path is too long"), 1;

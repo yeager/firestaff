@@ -772,7 +772,7 @@ int dm1_v1_f0115_thing_layer_receipt_pc34(
     int viewCell,
     int allowStaticEffectThings,
     DM1_F0115ThingLayerReceiptPc34* outReceipt) {
-    DM1_F0115ThingRouteInputPc34 routeThings[32];
+    DM1_F0115ThingRouteInputPc34 routeThings[96];
     int i;
 
     if (!thingRefs || thingCount < 0) {
@@ -946,7 +946,7 @@ int dm1_v1_f0115_world_candidates_pc34(
     DM1_F0115MirrorOrdinalLookupPc34 mirrorOrdinalLookup, void* mirrorUser,
     DM1_F0115WorldCandidatesPc34* outCandidates)
 {
-    DM1_F0115ThingRouteInputPc34 routeThings[32];
+    DM1_F0115ThingRouteInputPc34 routeThings[96];
     const struct DungeonMapDesc_Compat* map;
     unsigned short thing;
     int elementType;

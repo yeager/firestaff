@@ -1,0 +1,134 @@
+# From the save after dungeon 6 to the last piece of plate in its alcove.
+sceneidle 200
+press 9 300
+press 2 60
+press 9 300
+press 9 400
+press 9 400
+press 2 60
+press 2 60
+press 2 60
+press 2 60
+press 9 400
+skip
+overpits 1
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+go 3 4 1
+touch
+click 130 120
+click 290 7
+click 310 22
+mage 3 1
+go 2 3 1
+wait 20
+go 9 19 0
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 5
+wait 1
+key 5
+go 12 4
+face 0
+touch
+go 12 5 2
+touch
+click 111 118
+wait 3
+go 15 5 1
+touch
+wait 3
+wait 20
+go 13 2
+grab
+go 18 1 2
+take 6 54
+throw 0
+wait 15
+fetch 6 54
+go 7 5 2
+dofight 0
+until 8 5 0x08 8 200
+until 8 5 0x08 0 20
+key 5
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 6
+until 8 8 0x08 8 200
+until 8 8 0x08 0 20
+key 5
+key 1
+key 1
+key 5
+key 5
+key 5
+until 10 10 0x08 8 200
+until 10 10 0x08 0 20
+key 6
+key 6
+key 1
+key 1
+key 1
+key 1
+key 6
+key 6
+until 8 14 0x08 8 200
+until 8 14 0x08 0 20
+key 5
+wait 1
+key 5
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+key 1
+wait 1
+go 5 19 0
+take 6 54
+touch
+wait 10
+won
+sceneidle 900
+press 9 1000
+sceneidle 300
+saved 0x35

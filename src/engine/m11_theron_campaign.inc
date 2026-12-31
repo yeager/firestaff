@@ -640,12 +640,16 @@ static void m11_theron_campaign_leave(M11_GameViewState* state)
     c->presentationWidth = state->presentationWidth;
     c->presentationHeight = state->presentationHeight;
     if (c->exitReason == M11_THERON_EXIT_WON) {
-        uint8_t save[THERON_DM1_SAVE_SIZE];
-        memcpy(save, theron_dm1_shell_save(c->shell), sizeof(save));
-        m11_theron_campaign_export(
-            state, save + c->slot * THERON_DM1_SAVE_SLOT_SIZE, c->dungeon);
-        theron_dm1_shell_set_save(c->shell, save);
-        m11_theron_campaign_store(c);
+        /* A save marks only the first six dungeons as done.  The story ends
+         * after the seventh, and loading the file offers that dungeon again. */
+        if (c->dungeon < 6) {
+            uint8_t save[THERON_DM1_SAVE_SIZE];
+            memcpy(save, theron_dm1_shell_save(c->shell), sizeof(save));
+            m11_theron_campaign_export(
+                state, save + c->slot * THERON_DM1_SAVE_SLOT_SIZE, c->dungeon);
+            theron_dm1_shell_set_save(c->shell, save);
+            m11_theron_campaign_store(c);
+        }
         entry = c->dungeon == 6 ? THERON_DM1_SHELL_ENDING
                                 : THERON_DM1_SHELL_QUEST_ITEM;
     }

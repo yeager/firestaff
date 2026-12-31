@@ -1,0 +1,215 @@
+# From the save after dungeon 5 to the Soulcage in its alcove.
+sceneidle 200
+press 9 300
+press 2 60
+press 9 300
+press 9 400
+press 9 400
+press 2 60
+press 2 60
+press 2 60
+press 2 60
+press 2 60
+press 9 400
+skip
+overpits 1
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+go 3 4 1
+touch
+click 130 120
+click 290 7
+click 310 22
+mage 3 1
+go 2 3 1
+wait 20
+go 1 0
+grab
+take 5 30
+go 3 5 0
+wait 12
+key 5
+throw 0
+key 6
+wait 12
+wait 10
+go 5 7 1
+touch
+click 111 118
+wait 8
+go 3 9
+go 3 9 2
+until 3 10 0x08 8 20
+until 3 10 0x08 0 20
+key 1
+key 1
+key 1
+grab
+dofight 0
+go 3 12 1
+key 6
+key 6
+touch
+key 6
+key 6
+key 2
+key 6
+stow
+dofight 1
+go 0 19
+go 2 9 2
+touch
+wait 6
+go 2 11
+wait 3
+go 2 12
+wait 2
+go 3 12
+wait 2
+go 4 12
+wait 2
+go 3 12
+wait 2
+go 4 12
+wait 2
+go 4 13
+wait 2
+go 3 13
+wait 2
+go 3 14
+wait 2
+go 3 15
+wait 2
+go 3 16
+wait 2
+go 2 16
+wait 2
+go 2 15
+wait 2
+go 2 14
+wait 2
+go 2 13
+wait 2
+go 1 13
+wait 2
+go 0 13
+wait 2
+go 0 14
+wait 2
+go 0 13
+wait 2
+go 0 14
+wait 2
+go 0 15
+wait 2
+go 0 16
+wait 2
+go 0 17
+wait 2
+dofight 1
+go 2 19
+go 2 20
+wait 4
+go 2 24 3
+take 10 21
+touch
+wait 4
+go 2 25 2
+chase 200
+need 10 9
+go 2 26 2
+touch
+stow
+go 0 17
+go 0 16
+wait 2
+go 0 15
+wait 2
+go 0 14
+wait 2
+go 0 13
+wait 2
+go 0 12
+wait 2
+go 1 12
+wait 2
+go 2 12
+wait 2
+go 2 13
+wait 2
+go 3 13
+wait 2
+go 4 13
+wait 2
+go 4 14
+wait 2
+go 4 15
+wait 2
+go 4 16
+wait 2
+go 5 16
+wait 2
+go 5 19 3
+take 10 9
+touch
+stow
+go 4 28 3
+take 10 16
+touch
+wait 6
+go 4 29 3
+chase 200
+rest 1200
+go 1 30 3
+touch
+click 111 118
+wait 8
+go 1 27
+need 10 41
+rest 1000
+go 6 28
+go 5 16
+rest 1000
+go 4 16
+wait 2
+go 4 15
+wait 2
+go 3 15
+wait 2
+go 2 15
+wait 2
+go 2 14
+wait 2
+go 2 13
+wait 2
+go 2 12
+wait 2
+go 2 11
+wait 2
+go 2 10
+wait 2
+go 2 9
+go 0 9
+dofight 0
+go 2 18
+go 3 12
+dofight 1
+go 2 12 0
+until 2 11 0x08 8 20
+until 2 11 0x08 0 20
+key 1
+key 1
+key 1
+go 2 2 3
+take 10 41
+touch
+wait 10
+won
+sceneidle 900
+press 9 1000
+sceneidle 300
+saved 0x3d

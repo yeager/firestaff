@@ -1013,9 +1013,9 @@ static const TheronDm1Placement* placement_of(int graphic)
 
 /* Put a picture on a canvas of the size the engine expects, with its visible
  * part where the PC graphic has it. */
-static void place_picture(Graphic* set, int graphic, const Picture* pic)
+static void place_picture(Graphic* set, int graphic, const Picture* pic,
+                          const TheronDm1Placement* spot)
 {
-    const TheronDm1Placement* spot = placement_of(graphic);
     int left = pic->width, top = pic->height;
     int x, y;
     if (!spot) return;
@@ -1032,14 +1032,20 @@ static void place_picture(Graphic* set, int graphic, const Picture* pic)
                  (int)spot->opaqueY - top, kColour);
 }
 
-static void place_from_table(const Block* b, Graphic* set, const PictureTable* table,
-                             int index, int tiles, int graphic)
+static void place_from_table_like(const Block* b, Graphic* set, const PictureTable* table,
+                             int index, int tiles, int graphic, int like)
 {
     Picture pic;
     if (graphic <= 0 || graphic >= THERON_DM1_GRAPHIC_COUNT) return;
     if (!load_from_table(b, table, index, tiles, &pic)) return;
-    place_picture(set, graphic, &pic);
+    place_picture(set, graphic, &pic, placement_of(like));
     picture_free(&pic);
+}
+
+static void place_from_table(const Block* b, Graphic* set, const PictureTable* table,
+                             int index, int tiles, int graphic)
+{
+    place_from_table_like(b, set, table, index, tiles, graphic, graphic);
 }
 
 /* Pictures of the dungeon view.  The original stores them with their place in
@@ -1637,6 +1643,7 @@ static void build_things(const Block* b, Graphic* set)
 {
     PictureTable t;
     int i, d = b->dungeon;
+    int common, graphic;
     int walls = (int)(sizeof(kWallOrnamentGraphics[0]) / sizeof(kWallOrnamentGraphics[0][0]));
     t.bank = 0x0cu;
     t.low = operand16(b, b->at.doorLow);
@@ -1656,7 +1663,7 @@ static void build_things(const Block* b, Graphic* set)
     t = picture_table(b, block_byte(b, b->at.wallBank), b->at.wallLow,
                       b->at.wallHigh, b->at.wallPage);
     for (i = 0; i < walls && 2 * i + 7 < table_length(&t); ++i) {
-        int graphic = kWallOrnamentGraphics[d][i];
+        graphic = kWallOrnamentGraphics[d][i];
         if (!graphic) break;
         place_from_table(b, set, &t, 2 * i + 6, 0, graphic);
         place_from_table(b, set, &t, 2 * i + 7, 0, graphic + 1);
@@ -1672,6 +1679,21 @@ static void build_things(const Block* b, Graphic* set)
     for (i = 0; i < (int)(sizeof(kObjectGraphics[0]) / sizeof(kObjectGraphics[0][0])) &&
                 i < table_length(&t); ++i) {
         place_from_table(b, set, &t, i, 0, kObjectGraphics[d][i]);
+    }
+    /* A dungeon stores only the object pictures it uses.  The object records
+     * of every other type are blank and name one common picture, the one of
+     * the first record.  Without it a few objects that do lie in a dungeon
+     * would be invisible, and so impossible to pick up. */
+    common = 0;
+    for (i = 0; i < 50 && kObjectGraphics[d][i] != 0; ++i) {
+        if (kObjectGraphics[d][i] == 500) common = i;
+    }
+    for (graphic = 498; graphic <= 583; ++graphic) {
+        for (i = 0; i < 50 && kObjectGraphics[d][i] != graphic; ++i) {}
+        if (i == 50) {
+            place_from_table_like(b, set, &t, common, 0, graphic,
+                                  kObjectGraphics[d][common]);
+        }
     }
     t = picture_table(b, block_byte(b, b->at.projectileBank), b->at.projectileLow,
                       b->at.projectileHigh, b->at.projectilePage);

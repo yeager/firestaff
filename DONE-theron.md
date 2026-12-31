@@ -14,8 +14,20 @@
   A record written after the first dungeon matches the layout of one written
   by the original game.
 - Played with real input from a new game to the returned Shield Defiant, saved,
-  loaded again and continued on the map with the next dungeon. Party death and
-  the ending were only triggered in a test.
+  loaded again and continued on the map with the next dungeon. Party death was
+  only triggered in a test.
+- The seven dungeons, the ending and the credits play as one campaign, each
+  dungeon from the save the one before it wrote. A scripted player does it with
+  the game's own input calls and never writes to the world
+  (`tests/data/theron/dungeon-1.txt` to `dungeon-7.txt`).
+- Objects whose picture a dungeon does not store are drawn with the common
+  picture their blank record names. The Taza boots, the goal of dungeon 2,
+  and the ashes of dungeon 4 were invisible before and could not be picked up.
+- The save file marks only the first six dungeons as done, as the original
+  writer does. The attempt to mark the seventh was refused as an invalid save.
+- Every object on a square is drawn, up to 64. Only the first four were before,
+  also in Dungeon Master, so a fifth could not be seen or picked up
+  (ReDMCSB DUNVIEW.C F0115:4826-5090).
 
 Host-side regression tests cover keyboard and mouse chords over the HUD, stale-frame cancellation, and separate physical pad reads. Source-qualified tests cover the US initializer ownership and actor branch, and the JP recurring coordinate frame. Full native gameplay remains unverified.
 

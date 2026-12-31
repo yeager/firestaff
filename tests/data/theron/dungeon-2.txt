@@ -1,0 +1,185 @@
+# From the save after dungeon 4 to the Taza boots in their alcove.
+sceneidle 200
+press 9 300
+press 2 60
+press 9 300
+press 9 400
+press 9 400
+press 2 60
+press 2 60
+press 2 60
+press 9 400
+skip
+overpits 1
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+go 3 4 1
+touch
+click 130 120
+click 290 7
+click 310 22
+mage 3 1
+go 2 3 1
+wait 20
+go 5 9 0
+wait 10
+key 1
+key 1
+key 1
+chase 60
+go 4 5 1
+touch
+click 111 118
+wait 2
+avoid 5 4 4
+go 5 4 0
+chase 100
+go 5 1 0
+touch
+stow
+go 5 6 0
+touch
+click 111 118
+wait 2
+avoid 5 4 6
+go 5 4
+noavoid
+avoid 5 4 6
+go 3 5 3
+chase 60
+go 1 5 3
+touch
+stow
+noavoid
+go 5 4 2
+touch
+click 111 118
+wait 2
+avoid 5 6 4
+go 9 5
+noavoid
+chase 100
+go 10 6
+go 10 7
+go 8 4 3
+wait 5
+go 4 4
+go 4 5
+go 4 6
+go 3 6
+wait 6
+go 4 6 2
+hunt 30
+chase 200
+fetch 10 26
+rest 900
+go 4 3
+go 4 2 0
+wait 6
+hunt 30
+chase 200
+fetch 10 26
+chase 200
+go 4 0
+sleep 1600
+chase 5
+go 3 4
+go 2 4
+go 2 5
+wait 6
+go 1 4
+go 0 4
+go 0 4 1
+go 1 4
+belt 1
+fwd 4
+belt 0
+touch
+click 111 118
+wait 3
+hunt 60
+go 3 5 2
+touch
+click 111 118
+wait 3
+go 2 6
+go 3 8
+go 4 7
+lure 3 6 600
+fight 20
+go 0 6
+face 0
+take 10 26
+touch
+go 3 7
+lure 5 8 900
+go 5 10
+wait 4
+go 5 11 3
+take 10 26
+touch
+go 5 8
+go 3 8
+go 4 7
+lure 7 6 1500
+go 10 6 2
+take 10 26
+touch
+wait 5
+go 7 6
+go 3 8
+go 4 7
+lure 5 4 1500
+go 4 2
+sleep 1200
+go 5 1
+go 5 0
+go 2 6 3
+touch
+wait 3
+face 1
+take 5 9
+throw 0
+wait 10
+go 2 8
+need 6 56
+go 4 5 2
+fwd 1
+wait 5
+go 3 9
+go 0 3
+go 2 6
+need 5 30
+fetch 5 30
+go 5 4 1
+take 5 30
+drop
+go 6 4 1
+take 5 30
+drop
+wait 12
+go 9 6
+go 9 5 3
+wait 10
+key 1
+key 1
+key 1
+avoid 5 6 6
+face 3
+touch
+click 111 118
+wait 2
+go 5 6 2
+go 4 10 3
+take 6 56
+touch
+wait 10
+won
+sceneidle 900
+press 9 1000
+sceneidle 300
+saved 0x3f

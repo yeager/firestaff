@@ -2163,7 +2163,7 @@ typedef struct M11_Dm1RenderedPileTarget {
     int h;
 } M11_Dm1RenderedPileTarget;
 
-#define M11_DM1_RENDERED_PILE_TARGET_MAX 16
+#define M11_DM1_RENDERED_PILE_TARGET_MAX 256
 static M11_Dm1RenderedPileTarget
     s_m11_dm1_rendered_pile_targets[M11_DM1_RENDERED_PILE_TARGET_MAX];
 static int s_m11_dm1_rendered_pile_target_count;
@@ -64129,7 +64129,7 @@ static int m11_draw_floor_ornament(const M11_GameViewState* state,
 
 enum {
     M11_MAX_CELL_CREATURES = 4, /* DM1 supports up to 4 creature groups per square */
-    M11_MAX_CELL_ITEMS    = 4, /* DM1 scatters up to 4 floor items visibly */
+    M11_MAX_CELL_ITEMS    = 64, /* F0115 draws every object of the square */
     M11_MAX_CELL_PROJECTILES =
         DM1_V1_VIEWPORT_RUNTIME_MATERIALIZATION_MAX_RENDERABLE_PROJECTILES
 };
@@ -64159,7 +64159,7 @@ typedef struct M11_ViewportCell {
     /* First floor item info for sprite rendering (legacy single-item) */
     int firstItemThingType;    /* THING_TYPE_WEAPON..JUNK, or -1 if no item */
     int firstItemSubtype;      /* weapon/armour/potion/junk subtype, or -1 */
-    /* All visible floor items (up to 4) for multi-item scatter */
+    /* All floor items of the square, in Thing chain order */
     int floorItemTypes[M11_MAX_CELL_ITEMS];    /* THING_TYPE_*, -1 sentinel */
     int floorItemSubtypes[M11_MAX_CELL_ITEMS]; /* subtype per item, -1 sentinel */
     int floorItemCells[M11_MAX_CELL_ITEMS];    /* relative cell 0..3 */

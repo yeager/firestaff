@@ -1,0 +1,149 @@
+# From the save after dungeon 3 to the Taza helm in its alcove.
+sceneidle 200
+press 9 300
+press 2 60
+press 9 300
+press 9 400
+press 9 400
+press 2 60
+press 2 60
+press 9 400
+skip
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+go 3 4 1
+touch
+click 130 120
+click 290 7
+click 310 22
+stow
+mage 3 1
+go 2 3 1
+wait 20
+go 10 10 0
+chase 400
+need 10 8
+go 9 10 0
+take 10 8
+touch
+wait 5
+sleep 400
+rest 600
+go 8 11 3
+touch
+wait 4
+stow
+go 8 10 3
+fwd 8
+go 2 12 0
+touch
+face 1
+touch
+face 3
+wait 3
+touch
+key 5
+wait 1
+until 2 14 0x06 0 6
+key 5
+key 5
+key 5
+key 5
+key 5
+key 5
+key 5
+go 2 19
+need 10 22
+need 10 8
+rest 1500
+go 2 19 0
+until 2 18 0x06 0 30
+go 4 17 0
+fwd 2
+go 0 10 1
+wait 12
+go 8 10
+go 13 11 1
+take 10 22
+touch
+wait 6
+go 14 10 1
+go 16 17 3
+rest 1500
+touch
+wait 6
+go 16 16 3
+chase 100
+fetch 10 8
+go 14 16 3
+touch
+stow
+go 11 16 2
+take 10 22
+touch
+wait 6
+go 10 18
+rest 1000
+go 13 22 1
+go 13 21 1
+take 5 22
+throw 1
+wait 20
+chase 150
+fetch 10 8
+go 15 19 0
+touch
+stow
+rest 1200
+go 12 10 0
+take 10 22
+touch
+wait 5
+go 16 8 0
+sleep 600
+fwd 2
+chase 300
+need 10 19
+go 14 3 0
+take 10 19
+touch
+wait 6
+go 15 1 1
+touch
+stow
+touch
+stow
+touch
+stow
+go 16 6 2
+fwd 2
+go 9 10 0
+take 10 8
+touch
+take 10 8
+touch
+take 10 8
+touch
+take 10 8
+touch
+wait 6
+go 11 2
+go 11 3
+cross 11 11 600
+go 10 19 2
+alc
+cross 11 3 900
+go 11 1
+go 13 13 3
+take 6 53
+touch
+wait 10
+won
+sceneidle 900
+press 9 1000
+sceneidle 300
+saved 0x25

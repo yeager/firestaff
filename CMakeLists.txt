@@ -82213,14 +82213,27 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_dm1_playthrough tests/test_theron_dm1_playthrough.c)
     target_link_libraries(test_theron_dm1_playthrough PRIVATE
         firestaff_m11 firestaff_theron firestaff_m12 SDL3::SDL3 m)
-    add_test(NAME theron_dm1_playthrough_dungeon_1 COMMAND test_theron_dm1_playthrough
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/dungeon-1.txt")
     add_test(NAME theron_dm1_playthrough_jp_dungeon_1 COMMAND test_theron_dm1_playthrough
         --jp "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/dungeon-1.txt")
     set_tests_properties(theron_dm1_playthrough_jp_dungeon_1 PROPERTIES
         LABELS "theron;real_data;playthrough" SKIP_RETURN_CODE 77 TIMEOUT 300)
-    set_tests_properties(theron_dm1_playthrough_dungeon_1 PROPERTIES
-        LABELS "theron;input;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 300)
+    # One campaign: each dungeon starts from the save the one before it wrote.
+    set(FIRESTAFF_THERON_PLAYTHROUGH_BEFORE "")
+    set(FIRESTAFF_THERON_PLAYTHROUGH_NEW --new)
+    foreach(FIRESTAFF_THERON_DUNGEON 1 3 6 5 4 2 7)
+        set(FIRESTAFF_THERON_PLAYTHROUGH
+            theron_dm1_playthrough_dungeon_${FIRESTAFF_THERON_DUNGEON})
+        add_test(NAME ${FIRESTAFF_THERON_PLAYTHROUGH}
+            COMMAND test_theron_dm1_playthrough ${FIRESTAFF_THERON_PLAYTHROUGH_NEW}
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/dungeon-${FIRESTAFF_THERON_DUNGEON}.txt")
+        set_tests_properties(${FIRESTAFF_THERON_PLAYTHROUGH} PROPERTIES
+            LABELS "theron;input;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 300
+            ENVIRONMENT "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_playthrough.bram"
+            FIXTURES_SETUP ${FIRESTAFF_THERON_PLAYTHROUGH}
+            FIXTURES_REQUIRED "${FIRESTAFF_THERON_PLAYTHROUGH_BEFORE}")
+        set(FIRESTAFF_THERON_PLAYTHROUGH_BEFORE ${FIRESTAFF_THERON_PLAYTHROUGH})
+        set(FIRESTAFF_THERON_PLAYTHROUGH_NEW "")
+    endforeach()
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
