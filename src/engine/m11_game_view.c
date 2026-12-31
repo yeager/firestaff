@@ -76453,7 +76453,9 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                     size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
                     s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel+1u);
                     s_m11_dm1_modern_wall_ornaments.amalgam[at] =
-                        r->slot->graphicIndex >= 371u && r->slot->graphicIndex <= 376u;
+                        r->slot->graphicIndex >= 371u && r->slot->graphicIndex <= 376u ? 1u :
+                        r->slot->graphicIndex == 283u || r->slot->graphicIndex == 284u ||
+                        r->slot->graphicIndex == 325u || r->slot->graphicIndex == 326u ? 2u : 0u;
                     s_m11_dm1_modern_wall_ornaments.bevel[at] =
                         r->slot->graphicIndex == 262u &&
                         (r->width != 90 || r->height != 56) ? 255u :
@@ -114899,8 +114901,8 @@ int M11_GameView_CopyDm1ModernAmalgam(
         s_m11_dm1_modern_wall_ornaments.owner != state ||
         s_m11_dm1_modern_wall_ornaments.invalid) return 0;
     for (size_t i = 0; i < 224u * 136u; ++i) {
-        mask[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] &&
-            s_m11_dm1_modern_wall_ornaments.amalgam[i];
+        mask[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] ?
+            s_m11_dm1_modern_wall_ornaments.amalgam[i] : 0u;
         found |= mask[i];
     }
     return found;

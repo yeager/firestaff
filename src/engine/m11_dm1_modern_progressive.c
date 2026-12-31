@@ -5358,6 +5358,15 @@ static void progressive_amalgam(const M11_GameViewState *view,uint8_t *paint,uin
     for(int i=0;i<SOURCE_W*SOURCE_H;i++){
         const uint8_t *c=paint+i*4;
         if(!c[3] || bevel[i]<FIXTURE_WALL || bevel[i]>=FIXTURE_ROOM)mask[i]=0;
+        /* Slime on a wall shares its green with the gems. Paint it olive. */
+        if(mask[i]==2u){
+            const unsigned green=c[1];
+            if(green>c[0]*2u && green>c[2]*2u){
+                paint[i*4]=(uint8_t)(green*55u/100u);paint[i*4+1]=(uint8_t)(green*70u/100u);
+                paint[i*4+2]=(uint8_t)(green*18u/100u);
+            }
+            mask[i]=0;
+        }
         /* The gray rim is the broken wall around the hole. */
         if(mask[i] && c[0]>=24u && c[0]<c[2]*2u)mask[i]=2u;
         high[i]=mask[i]==1u && c[0]>=24u?99.0f:0.0f;

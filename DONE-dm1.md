@@ -14,6 +14,10 @@ iron, and lights them more two and three squares away, so they stay visible.
 Checked on the 142 places of the level-by-level list whose original picture has
 color in the lower third; the distance light was then tuned on six of them.
 
+Slime on a wall (G283, G284, G325, G326) had the emerald green of the gems and is
+olive now, like the slime on the floor. Seen in a drain two squares ahead; G325
+and G326 were not drawn in a test view.
+
 ## Arrow keys and WASD in PC 3.4
 
 The original only moves the party with the keypad (COMMAND.C G0459), and since
