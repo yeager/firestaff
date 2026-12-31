@@ -138,7 +138,30 @@ typedef struct {
     int p1, p2;
     int depth;
     int gone; /* deleted while it moved */
+    DM2_RuntimePartyPlace behind; /* the party as seen through a gate */
 } DM2_Mind;
+
+/* DM2_1c9a_0648 (SKULLWIN/c_1c9a.cpp:5160-5195): on the level behind a gate
+ * beside the party, creatures find the party where the gate puts it. */
+static int mind_party_map(const DM2_Mind *m)
+{
+    return m->map == m->behind.map ? m->behind.map : m->game->current_level;
+}
+
+static int mind_party_x(const DM2_Mind *m)
+{
+    return m->map == m->behind.map ? m->behind.x : m->game->party_x;
+}
+
+static int mind_party_y(const DM2_Mind *m)
+{
+    return m->map == m->behind.map ? m->behind.y : m->game->party_y;
+}
+
+static int mind_party_dir(const DM2_Mind *m)
+{
+    return m->map == m->behind.map ? m->behind.dir : m->game->party_dir;
+}
 
 static DM2_MindMemory g_dm2_mind_memory[256]; /* v1e07d8 */
 /* What the last thought that had a way or a goal left behind. */
@@ -297,8 +320,8 @@ static int mind_facing(const DM2_Mind *m) { return m->record[0x0f] & 3; }
 
 static int mind_party_at(const DM2_Mind *m, int x, int y)
 {
-    return m->map == m->game->current_level && x == m->game->party_x &&
-        y == m->game->party_y;
+    return m->map == mind_party_map(m) && x == mind_party_x(m) &&
+        y == mind_party_y(m);
 }
 
 static int mind_distance(int x1, int y1, int x2, int y2)
@@ -590,12 +613,12 @@ static unsigned mind_pick_bit(DM2_Mind *m, unsigned mask)
 static int mind_hero_at(DM2_Mind *m, int x, int y, int rank)
 {
     int dir;
-    if (mind_distance(x, y, m->game->party_x, m->game->party_y) > 1)
+    if (mind_distance(x, y, mind_party_x(m), mind_party_y(m)) > 1)
         return -1;
     if (rank == 0xff)
         return dm2_runtime_ccm_find_hero_at(m->goal, (uint16_t)x,
                                             (uint16_t)y, 0xff);
-    dir = mind_vector(m, m->game->party_x, m->game->party_y, x, y) & 3;
+    dir = mind_vector(m, mind_party_x(m), mind_party_y(m), x, y) & 3;
     {
         /* The first living champion from there on: table1d26d0 as 2c1d_028c
          * and 075f_1bc2 read it (c_move.cpp:2860-2950). */
@@ -687,17 +710,17 @@ static int mind_attack(DM2_Mind *m, int mode, int x, int y, int tx, int ty,
     }
     /* c_1c9a.cpp 19f0_0891: do not fight from inside a doorway next to the
      * party. */
-    if ((m->flags & 0x4000u) != 0u && m->map == m->game->current_level &&
+    if ((m->flags & 0x4000u) != 0u && m->map == mind_party_map(m) &&
         (m->ai->w0AIFlags & 0x20u) == 0u && (x != m->x || y != m->y) &&
         (mind_tile(m, x, y) >> 5) == 4 &&
-        mind_distance(x, y, m->game->party_x, m->game->party_y) < 2 &&
+        mind_distance(x, y, mind_party_x(m), mind_party_y(m)) < 2 &&
         mind_randdir(m) != 0)
         goto no;
     if (!act) return 1;
 
     if (dir == -1)
         dir = distance == 0 && mind_party_at(m, tx, ty)
-            ? (m->game->party_dir + 2) & 3 : mind_vector(m, x, y, tx, ty);
+            ? (mind_party_dir(m) + 2) & 3 : mind_vector(m, x, y, tx, ty);
     if (mind_turn(m, dir)) return 1;
     side = mind_randbit(m);
     if (distance <= 1 && (attacks & 7u) != 0u &&
@@ -1185,8 +1208,8 @@ static int mind_go_inner(DM2_Mind *m, int mode, int x, int y, int tx, int ty,
     if ((mode == 4 || mode == 5) && m->ai->ArmorClass == 0xffu) mode = 0;
     kind = mind_tile_kind(m, mode, doors, ladder);
     if (kind < 0 || (kind &= m->moves) == 0) goto done;
-    if (mode == 1 && mind_distance(tx, ty, m->game->party_x,
-                                   m->game->party_y) <= 1)
+    if (mode == 1 && mind_distance(tx, ty, mind_party_x(m),
+                                   mind_party_y(m)) <= 1)
         goto done;
     {
         unsigned need = mind_party_at(m, tx, ty) ? 0x0800u : 0u;
@@ -1229,10 +1252,10 @@ static int mind_go_inner(DM2_Mind *m, int mode, int x, int y, int tx, int ty,
     }
     /* c_1c9a.cpp: such a creature keeps out of the doorway in front of the
      * party unless one draw in four lets it through. */
-    if (!own && m->map == m->game->current_level &&
+    if (!own && m->map == mind_party_map(m) &&
         (m->flags & 0x4000u) != 0u && (m->ai->w0AIFlags & 0x20u) == 0u &&
         (m->cache_tile >> 5) == 4 &&
-        mind_distance(tx, ty, m->game->party_x, m->game->party_y) < 2 &&
+        mind_distance(tx, ty, mind_party_x(m), mind_party_y(m)) < 2 &&
         (m->x != x || m->y != y || mind_randdir(m) != 0))
         goto done;
     ok = 1;
@@ -1786,13 +1809,13 @@ static int mind_shift(void)
 
 static int mind_world_distance(DM2_Mind *m, int map, int x, int y)
 {
-    const int party = m->game->current_level;
+    const int party = mind_party_map(m);
     if (map == party)
-        return mind_distance(x, y, m->game->party_x, m->game->party_y);
+        return mind_distance(x, y, mind_party_x(m), mind_party_y(m));
     return mind_distance(m->dungeon->map_offset_x[map] + x,
                          m->dungeon->map_offset_y[map] + y,
-                         m->dungeon->map_offset_x[party] + m->game->party_x,
-                         m->dungeon->map_offset_y[party] + m->game->party_y);
+                         m->dungeon->map_offset_x[party] + mind_party_x(m),
+                         m->dungeon->map_offset_y[party] + mind_party_y(m));
 }
 
 /* What the party looks like to a creature when it is invisible or in the
@@ -1814,7 +1837,7 @@ static int mind_party_unseen(DM2_Mind *m)
     if ((draw & 0x8000) == 0 &&
         (distance == 0 ||
          (distance == 1 &&
-          mind_vector(m, m->x, m->y, m->game->party_x, m->game->party_y) ==
+          mind_vector(m, m->x, m->y, mind_party_x(m), mind_party_y(m)) ==
               mind_facing(m))))
         return 0;
     if (distance <= 4) {
@@ -1865,8 +1888,8 @@ static int mind_goal_here(DM2_Mind *m, DM2_MindCandidate *goal,
                           const DM2_MindStep *at, int start_x, int start_y)
 {
     const uint16_t attacks = m->attacks;
-    const int on_party_map = at->map == m->game->current_level;
-    const int px = m->game->party_x, py = m->game->party_y;
+    const int on_party_map = at->map == mind_party_map(m);
+    const int px = mind_party_x(m), py = mind_party_y(m);
     int found = 0, value;
     switch (goal->kind) {
     case 0: return 1;
@@ -1877,7 +1900,7 @@ static int mind_goal_here(DM2_Mind *m, DM2_MindCandidate *goal,
     case 2:
         if (goal->w8 == 0u) return mind_party_at(m, at->x, at->y);
         if (goal->w8 == 2u) {
-            if (mind_vector(m, px, py, at->x, at->y) != m->game->party_dir)
+            if (mind_vector(m, px, py, at->x, at->y) != mind_party_dir(m))
                 return 0;
             value = mind_line(m, px, py, at->x, at->y, mind_blocks_sight);
             return value > 0 && value <= (int)goal->w10;
@@ -1897,7 +1920,7 @@ static int mind_goal_here(DM2_Mind *m, DM2_MindCandidate *goal,
         if (goal->steps > 0 && (mind_shift() & 7) != 0) return 0;
         value = mind_world_distance(m, at->map, at->x, at->y);
         if (m->dungeon->map_level_number[at->map] !=
-            m->dungeon->map_level_number[m->game->current_level])
+            m->dungeon->map_level_number[mind_party_map(m)])
             value <<= 1;
         if (value <= (int)state->distance ||
             (on_party_map && value < 5 && (at->x == px || at->y == py) &&
@@ -2005,7 +2028,7 @@ static int mind_goal_ahead(DM2_Mind *m, DM2_MindCandidate *goal,
         if (goal->w8 == 1u) {
             if (goal->w10 == 0u ||
                 (goal->w10 & (1u << ((mind_vector(m, tx, ty, x, y) -
-                                      m->game->party_dir) & 3))) != 0u)
+                                      mind_party_dir(m)) & 3))) != 0u)
                 return 1;
             *closed = 1;
         } else if (goal->w8 == 3u) {
@@ -2076,8 +2099,8 @@ static int mind_goal_ahead(DM2_Mind *m, DM2_MindCandidate *goal,
         int state;
         if (goal->w8 == 1u && !mind_party_at(m, tx, ty)) return 0;
         if (!mind_door(m, goal->w10 & 0x7f, x, y, tx, ty, dir) ||
-            (goal->w8 == 2u && mind_distance(tx, ty, m->game->party_x,
-                                             m->game->party_y) != 1))
+            (goal->w8 == 2u && mind_distance(tx, ty, mind_party_x(m),
+                                             mind_party_y(m)) != 1))
             return 0;
         mind_look(m, tx, ty);
         state = m->cache_tile & 7;
@@ -2137,9 +2160,9 @@ static int mind_find_way(DM2_Mind *m, int x, int y, int mode, int count,
             place = mind_slot16(m, 0x0c);
             /* The PC program compares x with the party's map and so on
              * (FIND_WALK_PATH, goal 3); the mix-up is part of the game. */
-            if ((place & 0x1f) == m->game->current_level &&
-                ((place >> 5) & 0x1f) == m->game->party_x &&
-                (place >> 10) == m->game->party_y)
+            if ((place & 0x1f) == mind_party_map(m) &&
+                ((place >> 5) & 0x1f) == mind_party_x(m) &&
+                (place >> 10) == mind_party_y(m))
                 goal->flags ^= 3u;
         }
         state->x = (int8_t)(place & 0x1f);
@@ -2147,9 +2170,9 @@ static int mind_find_way(DM2_Mind *m, int x, int y, int mode, int count,
         state->map = (int8_t)(place >> 10);
         wanted |= goal->flags;
         if (goal->kind == 5u) {
-            int away = m->map == m->game->current_level
-                ? mind_distance(m->x, m->y, m->game->party_x,
-                                m->game->party_y) : 100;
+            int away = m->map == mind_party_map(m)
+                ? mind_distance(m->x, m->y, mind_party_x(m),
+                                mind_party_y(m)) : 100;
             if (away < (int16_t)goal->w8) away = (int16_t)goal->w8;
             state->distance = (uint8_t)away;
         } else if (goal->kind == 12u) {
@@ -2196,7 +2219,7 @@ static int mind_find_way(DM2_Mind *m, int x, int y, int mode, int count,
                                     y))
                     continue;
                 if ((m->flags & 0x2000u) != 0u && m->map != start_map &&
-                    m->map != m->game->current_level)
+                    m->map != mind_party_map(m))
                     continue;
                 winner = i;
                 break;
@@ -2220,8 +2243,8 @@ next:
             int i = winner, last;
             if ((goal->flags & 0x10u) == 0u) {
                 goal->target = (goal->flags & 0x20u) != 0u
-                    ? mind_pack(m->game->party_x, m->game->party_y,
-                                m->game->current_level)
+                    ? mind_pack(mind_party_x(m), mind_party_y(m),
+                                mind_party_map(m))
                     : mind_pack(at.x, at.y, at.map);
                 goal->steps = (int8_t)(wall ? at.step - 1 : at.step);
                 goal->stand = wall ? mind_pack(node_x, node_y, node_map)
@@ -2329,7 +2352,7 @@ next:
                                 continue;
                             if ((m->flags & 0x2000u) != 0u &&
                                 m->map != start_map &&
-                                m->map != m->game->current_level)
+                                m->map != mind_party_map(m))
                                 continue;
                             winner = i;
                             break;
@@ -2562,8 +2585,8 @@ static int mind_coins(DM2_Mind *m, int amount, uint16_t coins[18], int *count)
 /* CREATURE_THINK_1316: does the row's condition hold? */
 static int mind_condition(DM2_Mind *m, int test, int arg, int machine)
 {
-    const int px = m->game->party_x, py = m->game->party_y;
-    const int here = m->map == m->game->current_level;
+    const int px = mind_party_x(m), py = mind_party_y(m);
+    const int here = m->map == mind_party_map(m);
     const uint16_t word = dm2_runtime_record_rd16(m->rt, m->record + 10);
     const uint16_t post = dm2_runtime_record_rd16(m->rt, m->record + 12);
     int yes = 0, dir;
@@ -2572,7 +2595,7 @@ static int mind_condition(DM2_Mind *m, int test, int arg, int machine)
     case 0: yes = 1; break;
     case 1: case 22:
         if (!here || mind_vector(m, px, py, m->x, m->y) !=
-                m->game->party_dir)
+                mind_party_dir(m))
             break;
         dir = mind_distance(px, py, m->x, m->y);
         yes = (test & 0x3f) == 1 || dir <= 1 ||
@@ -2703,7 +2726,7 @@ static void mind_add_goal(DM2_Mind *m, int kind, const DM2_MindGoal *row,
     DM2_MindCandidate *goal;
     int reach = copy->reach;
     if (!row || m->goal_count >= DM2_MIND_MAX_GOALS) return;
-    if (m->map != m->game->current_level && reach > 0 &&
+    if (m->map != mind_party_map(m) && reach > 0 &&
         (m->ai->w0AIFlags & 0x4000u) == 0u) {
         reach >>= 2;
         extra >>= 2;
@@ -2946,8 +2969,8 @@ static void mind_build(DM2_Mind *m, int how, int arg, int machine,
         break;
     case 16:
         mind_add_list(m, 0x16, machine, rows, 0,
-                      mind_pack(m->game->party_x, m->game->party_y,
-                                m->game->current_level));
+                      mind_pack(mind_party_x(m), mind_party_y(m),
+                                mind_party_map(m)));
         break;
     default: break;
     }
@@ -2967,7 +2990,7 @@ static int mind_stop_flags(const DM2_Mind *m)
 {
     const uint8_t *step = mind_step(m, m->slot[0x12], m->slot[0x13]);
     if (m->slot[0x12] == 0xffu || !step ||
-        ((step[5] & 0x60u) == 0x40u && m->map != m->game->current_level))
+        ((step[5] & 0x60u) == 0x40u && m->map != mind_party_map(m)))
         return 0;
     return step[5] & 0xe0;
 }
@@ -3671,8 +3694,8 @@ static int mind_do_step(DM2_Mind *m, int code)
     case 85: { /* face the party */
         int dir;
         m->result = DM2_MIND_NO;
-        if (m->map != m->game->current_level) return DM2_MIND_NO;
-        dir = mind_vector(m, m->x, m->y, m->game->party_x, m->game->party_y);
+        if (m->map != mind_party_map(m)) return DM2_MIND_NO;
+        dir = mind_vector(m, m->x, m->y, mind_party_x(m), mind_party_y(m));
         if ((mind_tile(m, m->x + dm2_v1_dir_dx[dir],
                        m->y + dm2_v1_dir_dy[dir]) >> 5) != 0)
             (void)mind_turn(m, dir);
@@ -3792,7 +3815,7 @@ static const DM2_MindList *mind_pick_list(DM2_Mind *m, int *index)
     const int draw = mind_rand(m);
     const DM2_MindRule *rule = dm2_mind_rules[m->brain];
     int any = -1, full = -1, chosen = -1, rows = 2;
-    if (m->map != m->game->current_level) {
+    if (m->map != mind_party_map(m)) {
         if ((draw & (m->slot[0x12] == 0xffu ? 0x30 : 0x70)) == 0) {
             word |= 0x8000u;
             word &= (uint16_t)~0x4000u;
@@ -3920,6 +3943,7 @@ static int mind_open(DM2_Mind *m, DM2_RuntimeCcmGoalContext *goal,
             DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 7, &m->avoid))
         m->avoid = 0u;
     m->item_scan = 0xff;
+    m->behind = dm2_runtime_party_behind_gate(rt);
     m->cache_x = m->cache_y = -1;
     memory = &g_dm2_mind_memory[m->record[5]];
     if (memory->owner != m->handle || !memory->valid) {
@@ -4113,8 +4137,8 @@ static void mind_noise_env(DM2_Mind *m, DM2_V1_SoundQueueEnv *env)
     *env = m->rt->sound_env;
     env->current_map = (int16_t)m->map;
     env->facing = (uint16_t)m->rt->view_dir;
-    env->party_x = (int16_t)m->game->party_x;
-    env->party_y = (int16_t)m->game->party_y;
+    env->party_x = (int16_t)mind_party_x(m);
+    env->party_y = (int16_t)mind_party_y(m);
     env->gametick = m->rt->tick_count;
 }
 
@@ -4240,8 +4264,8 @@ static int mind_move_to(DM2_Mind *m, int map, int x, int y)
             /* A creature with flag 0x8000 shares the party's tile
              * (c_moverec.cpp:775). */
             ((m->ai->w0AIFlags & 0x8000u) == 0u &&
-             map == m->game->current_level && x == m->game->party_x &&
-             y == m->game->party_y);
+             map == mind_party_map(m) && x == mind_party_x(m) &&
+             y == mind_party_y(m));
         if (occupied) return 0;
         ++rt->dynamic_move_queue_admissions;
         if (map == from_map) {
@@ -4891,7 +4915,7 @@ static int32_t mind_delete_self(DM2_Mind *m)
             &m->rt->record_pools, m->dungeon, &m->rt->caii,
             &m->rt->timer_queue, &m->rt->session_rng, m->map,
             (unsigned long)m->rt->tick_count, m->x, m->y, 0, 1,
-            m->game->party_x, m->game->party_y, m->game->party_dir, drops,
+            mind_party_x(m), mind_party_y(m), mind_party_dir(m), drops,
             &death))
         return 0;
     dm2_runtime_copy_tile_chain_to_image(m->rt, m->dungeon, m->map, m->x,

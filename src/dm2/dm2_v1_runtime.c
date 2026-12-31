@@ -296,6 +296,10 @@ struct DM2_V1_RuntimeState {
     /* c_tim_proc.cpp 0x47 source globals: savegames1.b_02 and v1e0976. */
     uint8_t source_hero_ench_countdown;
     int16_t source_hero_ench_target;
+    /* A timer that moves the party to another level leaves the arrival to the
+     * main loop (SKULLWIN/startend.cpp:783-805). */
+    uint8_t level_arrival_waits;
+    uint8_t last_step_used_gate;
     uint8_t source_savegames1[DM2_V1_ORIGINAL_SAVEGAMES1_SIZE];
     /* SKWINDOS/dm2bya.cpp::SKW_PROCEED_COMMAND_SLOT and
      * SKWINSPX/src/v5/skevents.cpp::DM2_PROCEED_COMMAND_SLOT use one
@@ -906,6 +910,56 @@ static void dm2_runtime_rotate_squad(DM2_V1_RuntimeState *rt,
     }
     gs->party_dir = dir & 3;
     rt->view_dir = dir & 3;
+}
+
+/* GET_TELEPORTER_DETAIL: the other end of a gate between two levels. */
+static int dm2_runtime_gate_at(DM2_V1_RuntimeState *rt, int map, int x, int y,
+                               DM2_V1_SkprojectTeleporterDetail *gate)
+{
+    DM2_V1_SkprojectGetTeleporterDetailReceipt receipt;
+    return rt->record_pools_valid && rt->boot && rt->boot->dungeon_data &&
+        dm2_v1_skproject_get_teleporter_detail_dungeon(
+            (DM2_V1_DungeonData *)rt->boot->dungeon_data, &rt->record_pools,
+            map, x, y, gate, &receipt) && receipt.valid;
+}
+
+typedef struct {
+    int map, x, y, dir;
+} DM2_RuntimePartyPlace;
+
+/* DM2_move_2fcf_0b8b (SKULLWIN/c_move.cpp:947-1045): on a gate, or right
+ * beside one, the party has a second place on the level behind it. The map is
+ * -1 when it has none. */
+static DM2_RuntimePartyPlace dm2_runtime_party_behind_gate(
+    DM2_V1_RuntimeState *rt)
+{
+    const DM2_V1_GameState *gs =
+        (const DM2_V1_GameState *)rt->boot->dm2_state;
+    DM2_RuntimePartyPlace place = {-1, -1, -1, 0};
+    DM2_V1_SkprojectTeleporterDetail gate;
+    if (dm2_runtime_gate_at(rt, gs->current_level, gs->party_x, gs->party_y,
+                            &gate)) {
+        place.map = gate.b_04;
+        place.x = gate.b_02;
+        place.y = gate.b_03;
+        place.dir = (gs->party_dir + gate.b_01 - gate.b_00) & 3;
+        return place;
+    }
+    for (int side = 0; side < 4; ++side) {
+        int turn, back;
+        if (!dm2_runtime_gate_at(rt, gs->current_level,
+                                 gs->party_x + dm2_v1_dir_dx[side],
+                                 gs->party_y + dm2_v1_dir_dy[side], &gate))
+            continue;
+        turn = gate.b_01 + 6 - gate.b_00;
+        back = (side + turn + 2) & 3;
+        place.map = gate.b_04;
+        place.x = gate.b_02 + dm2_v1_dir_dx[back];
+        place.y = gate.b_03 + dm2_v1_dir_dy[back];
+        place.dir = (gs->party_dir + turn) & 3;
+        break;
+    }
+    return place;
 }
 
 static int dm2_runtime_apply_entered_db1_teleporter(
@@ -11072,7 +11126,8 @@ static int dm2_runtime_think_body(
                      * other levels act about four times slower
                      * (c_1c9a.cpp:5597-5623). */
                     map,
-                    rt->dungeon_level,
+                    dm2_runtime_party_behind_gate(rt).map == map
+                        ? map : rt->dungeon_level,
                     /* c_ai.cpp's v1e0238 is the global sleep/wake lock,
                      * not the party-facing direction.  Passing view_dir
                      * here made the CCM pre-check depend on orientation and
@@ -11643,10 +11698,23 @@ static int dm2_runtime_process_moverec_timer(
             if (dm2_v1_move_record_to(
                     &rt->record_pools, dungeon, &rt->timer_queue,
                     record_handle, -4, 0, (int16_t)x, (int16_t)y, -1, map,
-                    (uint32_t)rt->tick_count, &move) && move.record_appended)
+                    (uint32_t)rt->tick_count, &move) && move.record_appended) {
+                /* Word 8 is cleared once, when the creature is made
+                 * (SKULLWIN/c_dballoc.cpp:1242). One that had to wait for
+                 * room may have its own picture by now. */
+                uint8_t *late = dm2_v1_record_pool_address_mut(
+                    &rt->record_pools, record_handle);
+                const uint16_t picture =
+                    late ? dm2_runtime_record_rd16(rt, late + 8) : 0u;
                 (void)dm2_runtime_creature_arrives(
                     &generator, dungeon, record_handle, (uint16_t)x,
                     (uint16_t)y);
+                if (late) {
+                    dm2_runtime_record_wr16(rt, late + 8, picture);
+                    dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x,
+                                                         y);
+                }
+            }
             if (receipt && receipt->handler_rejected_count > 0)
                 receipt->handler_rejected_count--;
             return 1;
@@ -12642,7 +12710,7 @@ static int dm2_runtime_door_step_timer(void *user,
         next.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
             (((timer->ticks_and_map & DM2_V1_SOURCE_TIMER_TICK_MASK) + 2u) &
              DM2_V1_SOURCE_TIMER_TICK_MASK);
-        door_attributes |= 0x1000u;
+        door_attributes |= 0x0400u; /* c_tim_proc.cpp, m_46981 */
         dm2_runtime_record_wr16(rt, live_door_record + 2, door_attributes);
         if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &next, NULL, NULL) != 0) {
             rt->source_party = party_before;
@@ -12812,7 +12880,7 @@ static int dm2_runtime_door_step_timer(void *user,
                             game_tick))
                         goto door_creature_rollback;
 
-                    door_attributes |= 0x1000u;
+                    door_attributes |= 0x0400u; /* c_tim_proc.cpp, m_46981 */
                     dm2_runtime_record_wr16(rt, live_door_record + 2,
                                             door_attributes);
                     next = *timer;
@@ -12926,7 +12994,7 @@ door_creature_rollback:
     if (reached_target) {
         door_attributes &= (uint16_t)~0x0400u;
     } else {
-        door_attributes |= 0x1400u;
+        door_attributes |= 0x0400u; /* c_tim_proc.cpp, m_46981 */
     }
     dm2_runtime_record_wr16(rt, live_door_record + 2, door_attributes);
     rt->door_step_mutations++;
@@ -13274,17 +13342,20 @@ static void dm2_runtime_creature_killer_attack(
     DM2_RuntimeCreatureKillerContext *ctx =
         (DM2_RuntimeCreatureKillerContext *)context;
     DM2_V1_CaiiAttackReceipt receipt;
-    if (!ctx || !ctx->runtime || !ctx->runtime->caii_ready ||
-        !dm2_v1_caii_attack_creature(
-            &ctx->runtime->record_pools,
-            (const DM2_V1_DungeonData *)ctx->runtime->boot->dungeon_data,
-            &ctx->runtime->caii, &ctx->runtime->timer_queue,
-            &ctx->runtime->session_rng, ctx->map,
-            (unsigned long)ctx->runtime->tick_count,
-            (int16_t)handle, x, y, x, y, (uint32_t)attack_word,
-            attack_strength, hp_delta, &receipt)) {
+    if (!ctx || !ctx->runtime || !ctx->runtime->caii_ready) {
         if (ctx) ctx->failed = 1;
+        return;
     }
+    /* 0 also means that the creature survived and keeps its timer, which is
+     * no reason to take the plate back. */
+    (void)dm2_v1_caii_attack_creature(
+        &ctx->runtime->record_pools,
+        (const DM2_V1_DungeonData *)ctx->runtime->boot->dungeon_data,
+        &ctx->runtime->caii, &ctx->runtime->timer_queue,
+        &ctx->runtime->session_rng, ctx->map,
+        (unsigned long)ctx->runtime->tick_count,
+        (int16_t)handle, x, y, x, y, (uint32_t)attack_word,
+        attack_strength, hp_delta, &receipt);
 }
 
 static int dm2_runtime_floor_generator_noise(
@@ -13948,6 +14019,7 @@ static void dm2_runtime_party_follow_tiles(DM2_V1_RuntimeState *rt,
                                            int storeys)
 {
     DM2_V1_GameState *gs = (DM2_V1_GameState *)rt->boot->dm2_state;
+    int fell = 0;
     for (int step = 0; step < 50; ++step) {
         const int map = gs->current_level;
         const int x = gs->party_x;
@@ -13974,6 +14046,22 @@ static void dm2_runtime_party_follow_tiles(DM2_V1_RuntimeState *rt,
         dm2_runtime_refresh_source_weather_zone(rt);
         if (!dm2_runtime_map_is_void(rt, dungeon, map)) ++storeys;
         dm2_runtime_party_pit_fall_damage(rt, storeys);
+        fell = 1;
+    }
+    /* Every living champion cries out where the party lands
+     * (SKULLWIN/c_move.cpp:2814-2852). */
+    for (int i = 0; fell && rt->sound_queue_ready &&
+                    i < rt->source_party.heros_in_party; ++i) {
+        DM2_V1_SoundQueueEnv env = rt->sound_env;
+        DM2_V1_SoundQueueReceipt sound;
+        if (rt->source_party.hero[i].curHP == 0) continue;
+        env.current_map = (int16_t)gs->current_level;
+        env.gametick = (int32_t)rt->tick_count;
+        memset(&sound, 0, sizeof(sound));
+        (void)dm2_runtime_noise_gen2(&rt->sound_queue, 0x16, (int8_t)0x82,
+            (int8_t)0xfe, (int8_t)rt->source_party.hero[i].herotype,
+            (int16_t)gs->party_x, (int16_t)gs->party_y, 2, 0x69, 0xc8, &env,
+            &sound);
     }
 }
 
@@ -15648,8 +15736,7 @@ static int dm2_runtime_hero_ench_flag_timer(
         rt->source_party.heros_in_party > DM2_MAX_HEROES)
         return 0;
     map = (int)((timer->ticks_and_map >> 24) & 0xffu);
-    target = rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA
-        ? rt->source_v1e0976 : rt->source_hero_ench_target;
+    target = rt->source_v1e0976;
     if (map < 0 ||
         map >= ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count ||
         target < 0 ||
@@ -18474,10 +18561,23 @@ static void dm2_runtime_tick(void) {
          * source recycler and cross-map placement remain closed. */
         dispatcher.handlers[DM2_V1_TIMER_ALLOC_NEW_CREATURE] =
             dm2_runtime_alloc_new_creature_timer;
-        (void)dm2_v1_proceed_timers(&rt->timer_queue,
-                                    (uint32_t)rt->tick_count,
-                                    &dispatcher,
-                                    &rt->proceed_timers);
+        /* SKULLWIN/startend.cpp:783-805: when a timer moves the party to
+         * another level, the loop loads the level and runs the timers once
+         * more before the weather. */
+        for (int again = 0; again < 50; ++again) {
+            const int before = rt->dungeon_level;
+            DM2_V1_ProceedTimersReceipt extra;
+            memset(&extra, 0, sizeof(extra));
+            rt->level_arrival_waits = 1;
+            (void)dm2_v1_proceed_timers(&rt->timer_queue,
+                                        (uint32_t)rt->tick_count,
+                                        &dispatcher,
+                                        again ? &extra : &rt->proceed_timers);
+            rt->level_arrival_waits = 0;
+            rt->proceed_timers.due_count += extra.due_count;
+            if (rt->dungeon_level == before) break;
+            dm2_runtime_level_arrival(rt);
+        }
         /* Timer owners such as the step animator and counters change only the
          * live records; the view and the save read the dungeon image. */
         if (rt->proceed_timers.due_count > 0 && rt->record_pools_valid &&
@@ -28236,8 +28336,17 @@ static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
 {
     if (!rt) return;
     dm2_runtime_take_creature_push(rt);
-    if (rt->pushed_step_wait > 0 && --rt->pushed_step_wait == 0)
+    if (rt->pushed_step_wait > 0 && --rt->pushed_step_wait == 0) {
+        const int left = rt->dungeon_level;
+        rt->last_step_used_gate = 0;
         (void)dm2_runtime_move_internal(rt->pushed_step_dir, 0, 1, 0, NULL);
+        /* startend.cpp:831-838: such a step that ends on another level starts
+         * the loop over in the same tick, so the weather comes twice. A gate
+         * loads its level inside PERFORM_MOVE instead. */
+        if (rt->dungeon_level != left && !rt->last_step_used_gate &&
+            rt->weather_chain_started)
+            (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
+    }
 }
 
 /* ATTACK_DOOR on a closed door with the given power; fire asks door bit 7
@@ -28315,6 +28424,75 @@ static int dm2_runtime_push_pull_lift(
     DM2_V1_RuntimeState *rt, uint16_t creature_weight);
 #include "dm2_v1_runtime_step_creature.inc"
 
+/* A missile in the quarter of a champion strikes. Returns 1 when one did; the
+ * chain has changed then. */
+static int dm2_runtime_missile_strikes_party(DM2_V1_RuntimeState *rt, int map,
+                                             int x, int y, const int who[4])
+{
+    DM2_V1_DungeonData *dungeon =
+        (DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    int16_t at = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    while (!DM2_V1_RECORD_HANDLE_IS_NONE(at)) {
+        const uint8_t *record =
+            dm2_v1_record_pool_address(&rt->record_pools, at);
+        const int cell = (uint16_t)at >> 14;
+        if (!record) return 0;
+        if (dm2_v1_record_handle_pool(at) == 14 && who[cell]) {
+            const uint16_t slot =
+                dm2_runtime_missile_rd16(&rt->record_pools, record + 6);
+            size_t i = 0;
+            while (i < rt->timer_queue.count &&
+                   rt->timer_queue.source_indices[i] != slot) ++i;
+            if (i < rt->timer_queue.count &&
+                rt->timer_queue.timers[i].type != 0x1du &&
+                dm2_runtime_missile_hit_champion(
+                    rt, record, who[cell] - 1,
+                    ((uint16_t)rt->timer_queue.timers[i].value_b >> 10) & 3) &&
+                dm2_runtime_missile_finish(
+                    rt, dungeon, map, x, y, at, who[cell] - 1, x, y, cell,
+                    DM2_V1_RECORD_HANDLE_NULL, 1)) {
+                (void)dm2_v1_source_timer_cancel_source_index(
+                    &rt->timer_queue, slot);
+                return 1;
+            }
+        }
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, at, &at))
+            return 0;
+    }
+    return 0;
+}
+
+/* _2fcf_0234 (SKWINSPX/src/v4/skcore.cpp:12613-12671): a missile on the square
+ * that the party leaves, or on the one it enters, strikes the champion whose
+ * quarter it is in. to_x is -1 when the party ends somewhere else. */
+static void dm2_runtime_party_meets_missiles(DM2_V1_RuntimeState *rt, int map,
+                                             int from_x, int from_y,
+                                             int to_x, int to_y)
+{
+    DM2_RuntimeCcmGoalContext goal;
+    int leave[4], enter[4] = {0, 0, 0, 0};
+    int enters = 0;
+    if (!rt->record_pools_valid || !rt->boot->dungeon_data) return;
+    memset(&goal, 0, sizeof(goal));
+    goal.runtime = rt;
+    for (int cell = 0; cell < 4; ++cell)
+        leave[cell] = dm2_runtime_ccm_get_player_at_position(
+                          &goal, (uint8_t)cell) >= 0 ? cell + 1 : 0;
+    if (to_x >= 0 && abs(to_x - from_x) + abs(to_y - from_y) == 1) {
+        const int front = to_y < from_y ? 0 : to_x > from_x ? 1 :
+                          to_y > from_y ? 2 : 3;
+        const int other = (front + 1) & 3;
+        enter[(front + 3) & 3] = leave[front];
+        enter[(other + 1) & 3] = leave[other];
+        enters = leave[front] || leave[other];
+        if (!leave[front]) leave[front] = leave[(front + 3) & 3];
+        if (!leave[other]) leave[other] = leave[(other + 1) & 3];
+    }
+    while (dm2_runtime_missile_strikes_party(rt, map, from_x, from_y, leave)) {}
+    while (enters &&
+           dm2_runtime_missile_strikes_party(rt, map, to_x, to_y, enter)) {}
+}
+
 static int dm2_runtime_move_internal(int dir, int commit_facing,
                                       int source_reentry,
                                       int precomputed_walk_delay,
@@ -28331,6 +28509,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
     int bump = 0;
     int creature_step = 0;
     int entered_stairs = 0;
+    int gate_facing = -1; /* set when the step goes through a gate */
     int stair_map = -1;
     int stair_x = -1;
     int stair_y = -1;
@@ -28566,6 +28745,21 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
         } else if (stair_status > 0) {
             entered_stairs = 1;
         }
+        if (!blocked && !entered_stairs) {
+            /* SKULLWIN/c_move.cpp:561-577: a step onto a gate between two
+             * levels ends on its other side at once, unless the party looks
+             * straight back out of it there. */
+            DM2_V1_SkprojectTeleporterDetail gate;
+            if (dm2_runtime_gate_at(rt, target_map, nx, ny, &gate) &&
+                ((gate.b_01 + 2) & 3) != (old_dir & 3)) {
+                entered_stairs = 1;
+                gate_facing = gate.b_01 & 3;
+                stair_x = gate.b_02;
+                stair_y = gate.b_03;
+                stair_map = gate.b_04;
+                rt->last_step_used_gate = 1;
+            }
+        }
     }
     g_dm2_last_perform_move = move_receipt;
 
@@ -28586,6 +28780,8 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
             rt->move_callback) {
             rt->move_callback(old_x, old_y, nx, ny);
         }
+        dm2_runtime_party_meets_missiles(rt, rt->dungeon_level, old_x, old_y,
+                                         entered_stairs ? -1 : nx, ny);
         /* MOVE_RECORD_TO takes the party off its old tile first. */
         dm2_runtime_party_tile_event(rt, rt->dungeon_level, old_x, old_y, 0,
                                      0);
@@ -28620,6 +28816,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
                 int away = dm2_runtime_stair_direction(
                     (DM2_V1_DungeonData *)rt->boot->dungeon_data,
                     special_map, special_x, special_y);
+                if (gate_facing >= 0) away = gate_facing;
                 if (away >= 0) dm2_runtime_rotate_squad(rt, gs, away);
             }
             if (entered_pit)
@@ -29408,6 +29605,32 @@ int dm2_v1_runtime_turn(int delta) {
                 rt->turn_callback(old_dir, new_dir);
             dm2_runtime_party_tile_event(rt, destination_map, destination_x,
                                          destination_y, 1, 0);
+            return 0;
+        }
+    }
+
+    /* PERFORM_TURN_SQUAD (SKWINSPX/src/v4/skgame.cpp:424-432): turning on a
+     * gate between two levels goes through it. */
+    {
+        DM2_V1_SkprojectTeleporterDetail gate;
+        const int map = gs->current_level;
+        const int x = gs->party_x, y = gs->party_y;
+        if (dm2_runtime_gate_at(rt, map, x, y, &gate)) {
+            dm2_runtime_party_meets_missiles(rt, map, x, y, -1, 0);
+            dm2_runtime_party_tile_event(rt, map, x, y, 0, 0);
+            dm2_runtime_cancel_pending_on_party_map_change(rt, gate.b_04);
+            gs->current_level = gate.b_04;
+            gs->party_x = gate.b_02;
+            gs->party_y = gate.b_03;
+            gs->outdoor = dm2_v1_dungeon_is_outdoor(
+                (DM2_V1_DungeonData *)rt->boot->dungeon_data, gate.b_04);
+            rt->dungeon_level = gate.b_04;
+            rt->outdoor = gs->outdoor;
+            dm2_runtime_refresh_map_transition_context(rt);
+            dm2_runtime_refresh_source_weather_zone(rt);
+            dm2_runtime_party_tile_event(rt, gate.b_04, gate.b_02, gate.b_03,
+                                         1, 0);
+            dm2_runtime_rotate_squad(rt, gs, gate.b_01 & 3);
             return 0;
         }
     }

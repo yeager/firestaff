@@ -77,6 +77,7 @@ static void dm2_runtime_level_arrival(DM2_V1_RuntimeState *rt)
 {
     DM2_V1_DungeonData *dungeon;
     int map, left;
+    if (rt && rt->level_arrival_waits) return;
     if (!rt || !rt->boot || !rt->boot->dm2_state || !rt->source_party_valid ||
         !rt->record_pools_valid ||
         !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data))

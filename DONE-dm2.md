@@ -1,3 +1,26 @@
+## Gates between levels, invisibility and missiles (2026-12)
+
+Differences 68-77 of the comparison with the DOS program. A diagnostic version
+matched 88 recordings by doors, buttons, gates and plates on 25 levels; this
+version itself has not been measured side by side.
+
+- Invisibility ends. The timer (type 0x47) always lowers the count and asks
+  for the champion whose sheet is open (`c_tim_proc.cpp:4110-4123`).
+- The 33 pairs of gates between levels take the party through on the first
+  step, on a sidestep and on a turn (`c_move.cpp:561-577`, v4
+  `skgame.cpp:424-432`). Played with key presses in all four editions.
+- Creatures on the level behind a gate see the party where the gate puts it
+  (`c_move.cpp:947-1045`, `c_1c9a.cpp:5160-5195`).
+- A missile strikes a champion who steps out of or into its square (v4
+  `skcore.cpp:12613-12671`).
+- A timer that moves the party to another level lets the level load and the
+  timers run once more before the weather; a step that waited and ends on
+  another level brings the weather twice (`startend.cpp:783-838`).
+- Every living champion cries out after a fall (`c_move.cpp:2814-2852`).
+- A creature killer plate works when the creature survives the blow.
+- A moving door sets bit 10 and leaves bit 12 alone. The v4 text is wrong there.
+- A creature that had to wait for room keeps its picture when it arrives.
+
 ## Chests, food and creature memory (2026-12)
 
 - An open chest in the hand can be used without the champion sheet. The slots

@@ -332,7 +332,9 @@ static void play(void)
     click(172, 91);
     ticks(15);
     north_to(16);
-    EXPECT(at(16, 15, 10));
+    EXPECT(at(16, 15, 11)); /* the gate's other side */
+    ticks(10);
+    EXPECT(walk(15, 10));
 
     /* Through the forest to the village. */
     ticks(10);
@@ -368,6 +370,32 @@ static void play(void)
     ticks(120);
     click(112, 109);
     EXPECT(held() == 10);
+}
+
+/* The gate between map 15 at (6,1) and map 14 at (25,1), whose walk goes west.
+ * A step forward goes through at once, and so do a turn on the gate and a
+ * sidestep onto it (SKULLWIN/c_move.cpp:561-577; SKWINSPX/src/v4
+ * skgame.cpp:424-432). The party is put beside the gate, not walked there. */
+static void cross_gate(void)
+{
+    int map = -1, x = -1, y = -1, dir = -1;
+    dm2_v1_runtime_set_position(15, 6, 2, NORTH);
+    ticks(40);
+    press(M12_MENU_INPUT_UP);
+    ticks(12);
+    pose(&map, &x, &y, &dir);
+    EXPECT(map == 14 && x == 25 && y == 1 && dir == WEST);
+    if (failed) return;
+    ticks(20);
+    press(M12_MENU_INPUT_TURN_LEFT);
+    pose(&map, &x, &y, &dir);
+    EXPECT(map == 15 && x == 6 && y == 1);
+    if (failed) return;
+    dm2_v1_runtime_set_position(15, 6, 2, WEST);
+    ticks(40);
+    press(M12_MENU_INPUT_STRAFE_RIGHT);
+    pose(&map, &x, &y, &dir);
+    EXPECT(map == 14 && x == 25 && y == 1 && dir == WEST);
 }
 
 /* A game saved on any level has to load again on that level. The party is put
@@ -468,10 +496,11 @@ int main(void)
     }
     ticks(4);
     play();
+    if (!failed) cross_gate();
     if (!failed) save_and_load_every_level(spec, archive);
     M11_GameView_Shutdown(&view);
     if (!failed)
         printf("PASS: from New Game to a torch bought and sold in the village, "
-               "%d blows; a save on every level loads\n", blows);
+               "%d blows; a gate crossed; a save on every level loads\n", blows);
     return failed;
 }
