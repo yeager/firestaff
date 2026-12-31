@@ -183,11 +183,11 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-17-floor Gold key | object | 12 | 9 | 8 | 8 | 9 | 9 | 5 | 60 |
 | object-10-25-display Boulder | object | 12 | 9 | 8 | 8 | 12 | 13 | 6 | 68 |
 | object-10-26-display Blue gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
-| object-10-26-floor Blue gem, floor | object | 12 | 9 | 8 | 8 | 10 | 11 | 3 | 61 |
+| object-10-26-floor Blue gem, floor | object | 12 | 9 | 8 | 8 | 10 | 10 | 7 | 64 |
 | object-10-27-display Orange gem | object | 12 | 9 | 8 | 8 | 12 | 13 | 5 | 67 |
-| object-10-27-floor Orange gem, floor | object | 12 | 9 | 8 | 8 | 10 | 11 | 3 | 61 |
+| object-10-27-floor Orange gem, floor | object | 12 | 9 | 8 | 8 | 10 | 10 | 7 | 64 |
 | object-10-28-display Green gem | object | 12 | 9 | 8 | 8 | 12 | 12 | 5 | 66 |
-| object-10-28-floor Green gem, floor | object | 12 | 9 | 8 | 8 | 10 | 11 | 3 | 61 |
+| object-10-28-floor Green gem, floor | object | 12 | 9 | 8 | 8 | 10 | 10 | 7 | 64 |
 | object-10-29-display Apple | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
 | object-10-29-floor Apple, floor | object | 12 | 9 | 8 | 8 | 11 | 12 | 8 | 68 |
 | object-10-30-display Corn | object | 12 | 9 | 8 | 8 | 11 | 9 | 4 | 61 |
@@ -204,9 +204,9 @@ identities and procedural scene paths outside the import catalogue.
 | object-10-36-display Dragon steak | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
 | object-10-36-floor Dragon Steak, floor | object | 12 | 9 | 8 | 8 | 12 | 11 | 9 | 69 |
 | object-10-39-display Moonstone, display | object | 12 | 9 | 8 | 8 | 8 | 10 | 3 | 58 |
-| object-10-39-floor Moonstone, folded | object | 12 | 9 | 8 | 8 | 10 | 12 | 4 | 63 |
+| object-10-39-floor Moonstone, folded | object | 12 | 9 | 8 | 8 | 10 | 12 | 5 | 64 |
 | object-10-40-display Hellion | object | 12 | 9 | 8 | 8 | 8 | 10 | 3 | 58 |
-| object-10-40-floor Red pendant | object | 12 | 9 | 8 | 8 | 10 | 11 | 4 | 62 |
+| object-10-40-floor Red pendant | object | 12 | 9 | 8 | 8 | 10 | 11 | 5 | 63 |
 | object-10-41-display Pendant Feral | object | 12 | 9 | 8 | 8 | 9 | 11 | 3 | 60 |
 | object-10-42-display Blue magic box, display | object | 12 | 9 | 8 | 8 | 13 | 12 | 5 | 67 |
 | object-10-42-floor Blue magic box | object | 12 | 9 | 8 | 8 | 11 | 10 | 7 | 65 |

@@ -37,7 +37,8 @@ static float agreeing(const float *v, int count)
 /* DM1's other models have rows for their own subtypes only. */
 static const int authored[][3] = {
     {9, 0, 498}, {10, 0, 533}, {10, 9, 517},
-    {10, 24, 561}, {10, 32, 525}, {10, 50, 577}
+    {10, 24, 561}, {10, 32, 525}, {10, 50, 577},
+    {10, 26, 502}, {10, 27, 559}, {10, 28, 560}
 };
 enum { AUTHORED = sizeof(authored) / sizeof(authored[0]) };
 
@@ -45,8 +46,8 @@ int main(void)
 {
     int graphic = -1, models = 0;
     CSB_V22_Scan none = {0};
-    /* G535 holds the gems, which keep their CSB models. */
-    CHECK(!csb_v22_scan_load(&none, 10, 26, 535) && !csb_v22_scan_load(&none, 10, 26, 535));
+    /* G535 holds the coins, which keep their CSB models. */
+    CHECK(!csb_v22_scan_load(&none, 10, 6, 535) && !csb_v22_scan_load(&none, 10, 6, 535));
     CHECK(!none.vertices);
     for (graphic = 498; graphic <= 583; ++graphic) {
         CSB_V22_Scan scan = {0};
@@ -95,6 +96,15 @@ int main(void)
     CHECK(memcmp(tones[0].color, tones[1].color, CSB_V22_SCAN_TEXTURE_BYTES));
     CHECK(memcmp(tones[0].color, tones[2].color, CSB_V22_SCAN_TEXTURE_BYTES));
     for (int i = 0; i < 3; ++i) csb_v22_scan_free(&tones[i]);
+    /* The cheese is a round wheel, 8 pixels high, with the wax on top. */
+    CSB_V22_Scan cheese = {0};
+    float deep = 0.0f;
+    graphic = 525;
+    CHECK(csb_v22_scan_load(&cheese, 10, 32, graphic));
+    for (int i = 0; i < cheese.vertex_count; ++i)
+        deep = fmaxf(deep, fabsf(cheese.vertices[i * 8 + 2]));
+    CHECK(cheese.height > 0.07f && cheese.height < 0.12f && deep > 0.10f && deep < 0.14f);
+    csb_v22_scan_free(&cheese);
     /* The chest has brass and wood, and the flask glass above its drink. */
     CSB_V22_Scan chest = {0}, flask = {0};
     graphic = 498;
@@ -113,6 +123,6 @@ int main(void)
     csb_v22_scan_free(&flask);
     graphic = -1;
     printf("%d shared models\n", models);
-    CHECK(models == 71);
+    CHECK(models == 74);
     return 0;
 }

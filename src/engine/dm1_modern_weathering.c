@@ -506,6 +506,40 @@ float dm1_modern_cloth_grain(const float q[3])
     return sinf(q[0]*565)*sinf((q[2]+0.5f*q[1])*565)+0.5f*noise3(q[0]*60,q[1]*60,q[2]*60);
 }
 
+/* The gems carry the few flat tones of their floor graphics, and the pendants
+ * glow evenly. Cut stones are deep and clear instead: dark at the rim, bright
+ * where a facet sends the light back, with a hard polish. */
+static int jewel_colour(unsigned type,unsigned subtype,unsigned material,float deep[3],float bright[3])
+{
+    static const struct { uint8_t first,last,material; float deep[3],bright[3]; } stones[]={
+        {26,26,0,{0.004f,0.016f,0.110f},{0.060f,0.340f,0.780f}},
+        {27,27,0,{0.110f,0.010f,0.003f},{0.800f,0.260f,0.030f}},
+        {28,28,0,{0.002f,0.050f,0.012f},{0.080f,0.620f,0.160f}},
+        {39,39,2,{0.003f,0.070f,0.020f},{0.090f,0.560f,0.200f}},
+        {40,41,2,{0.090f,0.003f,0.004f},{0.640f,0.040f,0.030f}}
+    };
+    if(type!=THING_TYPE_JUNK)return 0;
+    for(unsigned i=0;i<sizeof(stones)/sizeof(stones[0]);i++)
+        if(subtype>=stones[i].first&&subtype<=stones[i].last&&material==stones[i].material){
+            memcpy(deep,stones[i].deep,3*sizeof(float));
+            memcpy(bright,stones[i].bright,3*sizeof(float));
+            return 1;
+        }
+    return 0;
+}
+static void jewel_finish(DM1ModernCreatureSurface *s,const float deep[3],const float bright[3],
+    const float face[3],const float middle[3],float size)
+{
+    /* One tone per facet, and a soft drift through the stone. */
+    const int at[3]={(int)floorf(face[0]*7+0.5f),(int)floorf(face[1]*7+0.5f),(int)floorf(face[2]*7+0.5f)};
+    const float q[3]={middle[0]/size,middle[1]/size,middle[2]/size};
+    float spark=(hash3(at[0],at[1],at[2])&255u)/255.0f;
+    float light=clampf(0.12f+0.62f*spark*spark+0.25f*fractal(q,3),0,1);
+    for(int k=0;k<3;k++)s->baseColor[k]=deep[k]+light*(bright[k]-deep[k]);
+    s->roughness=0.09f+0.10f*spark;
+    s->metallic=0.10f;
+}
+
 /* Drawn height over drawn width, and the native width that sets the grain.
  * The meshes store heights as 1.8 for the full rise. Floor marks models that
  * only lie on the floor. The others also serve the inventory. */
@@ -527,7 +561,8 @@ static const Finish *item_finish(unsigned type,unsigned subtype,int floor)
         {THING_TYPE_ARMOUR,57,57,0,DM1_MODERN_HALTER_HEIGHT_RATIO,42},
         {THING_TYPE_CONTAINER,0,0,0,27.0f/55.9f,47},
         {THING_TYPE_JUNK,0,0,0,2.9327929f/15.388f,16},{THING_TYPE_JUNK,6,8,0,0.9375f,16},
-        {THING_TYPE_JUNK,9,24,1,1.0716f/14.6f,16},{THING_TYPE_JUNK,32,32,0,0.9375f,24},
+        {THING_TYPE_JUNK,9,24,1,1.0716f/14.6f,16},{THING_TYPE_JUNK,26,28,1,0.60f,16},{THING_TYPE_JUNK,32,32,0,0.9375f,24},
+        {THING_TYPE_JUNK,39,39,1,8.0f/16.0f,36},{THING_TYPE_JUNK,40,41,1,7.0f/16.0f,36},
         {THING_TYPE_JUNK,44,44,1,14.0f/30.0f,30},{THING_TYPE_JUNK,50,50,1,5.3792f/31.55f,17}
     };
     /* Identities that share one catalog model. */
@@ -543,7 +578,7 @@ static const Finish *item_finish(unsigned type,unsigned subtype,int floor)
     return NULL;
 }
 
-static const DM1ModernItemImport *build(const DM1ModernItemImport *source,const Finish *finish)
+static const DM1ModernItemImport *build(const DM1ModernItemImport *source,const Finish *finish,unsigned subtype)
 {
     static float bend[MAX_V];
     Work *w=malloc(sizeof(*w));
@@ -551,6 +586,7 @@ static const DM1ModernItemImport *build(const DM1ModernItemImport *source,const 
     DM1ModernCreatureSurface *surfaces=NULL;
     uint16_t *corners=NULL;
     DM1ModernItemImport *out=malloc(sizeof(*out));
+    DM1ModernCreatureMaterial *materials=NULL;
     int side=0;
     if(!w||!mesh||!out)goto fail;
     float radius=0;
@@ -584,12 +620,35 @@ static const DM1ModernItemImport *build(const DM1ModernItemImport *source,const 
     }
     for(unsigned f=0;f<w->faceCount;f++)for(int k=0;k<3;k++){
         const Face *t=w->faces[side]+f;
+        float deep[3],bright[3];
         unsigned at=3*f+(unsigned)k,v=t->v[k];
         DM1ModernCreatureSurface s=t->s[k];
         /* Full metal goes dark where a coin or key has nothing to reflect. */
         if(finish->pixels<18&&s.metallic>0.5f)s.metallic=0.51f;
         if(finish->type==THING_TYPE_CONTAINER)chest_finish(&s,w->points[v].p,2*radius);
-        wear(&s,w->points[v].p,bend[v],2*radius*fmaxf(1,36/finish->pixels),w->points[v].p[1]/rise);
+        if(finish->type==THING_TYPE_JUNK&&subtype==32&&w->points[v].material==1){
+            /* Old wax on the cheese is dull and darker than fresh paint. */
+            static const float wax[3]={0.52f,1.6f,1.4f};
+            for(int c=0;c<3;c++)s.baseColor[c]*=wax[c];
+            s.roughness=0.50f;
+        }
+        if(finish->type==THING_TYPE_JUNK&&subtype==32&&w->points[v].material==0)
+            for(int c=0;c<3;c++)s.baseColor[c]*=0.6f;
+        if(finish->type==THING_TYPE_JUNK&&subtype==39&&w->points[v].material<2)
+            for(int c=0;c<3;c++)s.baseColor[c]*=0.55f;
+        /* The streak across the lens stays, on darker glass. */
+        if(finish->type==THING_TYPE_JUNK&&subtype==50&&w->points[v].material==1){
+            for(int c=0;c<3;c++)s.baseColor[c]*=0.40f;
+            s.roughness=0.08f;
+        }
+        if(jewel_colour(finish->type,subtype,w->points[v].material,deep,bright)){
+            float face[3]={0,0,0},middle[3]={0,0,0};
+            for(int j=0;j<3;j++)for(int c=0;c<3;c++){
+                face[c]+=t->s[j].normal[c]/3;
+                middle[c]+=w->points[t->v[j]].p[c]/3;
+            }
+            jewel_finish(&s,deep,bright,face,middle,2*radius);
+        }else wear(&s,w->points[v].p,bend[v],2*radius*fmaxf(1,36/finish->pixels),w->points[v].p[1]/rise);
         s.normal[1]*=rise/1.8f;
         if(!unit3(s.normal))goto fail;
         surfaces[at]=s;
@@ -601,13 +660,20 @@ static const DM1ModernItemImport *build(const DM1ModernItemImport *source,const 
     }
     mesh->vertexCount=w->pointCount;
     mesh->indexCount=3*w->faceCount;
-    *out=(DM1ModernItemImport){mesh,source->materials,surfaces,corners,
+    materials=malloc(source->materialCount*sizeof(*materials));
+    if(!materials)goto fail;
+    memcpy(materials,source->materials,source->materialCount*sizeof(*materials));
+    /* Silver and stones reflect the torch. They do not shine by themselves. */
+    if(finish->type==THING_TYPE_JUNK&&subtype>=39&&subtype<=41)
+        for(unsigned i=0;i<(unsigned)source->materialCount;i++)
+            for(int k=0;k<3;k++)materials[i].emissive[k]*=0.06f;
+    *out=(DM1ModernItemImport){mesh,materials,surfaces,corners,
         source->materialCount,3*w->faceCount};
     if(!dm1_modern_item_import_valid(out))goto fail;
     free(w);
     return out;
 fail:
-    free(w);free(mesh);free(surfaces);free(corners);free(out);
+    free(w);free(mesh);free(surfaces);free(corners);free(materials);free(out);
     return NULL;
 }
 
@@ -622,7 +688,7 @@ const DM1ModernItemImport *dm1_modern_worn_item(unsigned type,unsigned subtype,
     if(!source||!finish)return source;
     for(unsigned i=0;i<used;i++)if(cache[i].source==source)return cache[i].worn;
     if(used==CACHE)return source;
-    const DM1ModernItemImport *worn=build(source,finish);
+    const DM1ModernItemImport *worn=build(source,finish,subtype);
     cache[used].source=source;
     cache[used].worn=worn?worn:source;
     return cache[used++].worn;

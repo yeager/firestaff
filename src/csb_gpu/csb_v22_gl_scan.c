@@ -135,6 +135,35 @@ static float glass(DM1ModernCreatureSurface *s, float height)
     return drink ? 0.28f * (1.0f - height / 0.46f) : 0.0f;
 }
 
+/* DM1's cheese lies on its rim with the wax towards the party, flattened to
+ * the floor picture. This camera shows the real shape, so lay the wheel down.
+ * The rows turn its axis upright and make it 8 pixels high and round. */
+static void lay_cheese(CSB_V22_Scan *scan)
+{
+    static const float up[2] = {0.692f, 0.450f}, back[2] = {-2.38f, 0.952f};
+    const float area = up[0] * back[1] - up[1] * back[0];
+    float bottom = 9.0f, top = -9.0f;
+    for (int i = 0; i < scan->vertex_count; ++i) {
+        float *v = scan->vertices + i * 8;
+        const float y = v[1], z = v[2], ny = v[6], nz = v[7];
+        v[1] = up[0] * y + up[1] * z;
+        v[2] = back[0] * y + back[1] * z;
+        v[6] = (back[1] * ny - back[0] * nz) / area;
+        v[7] = (up[0] * nz - up[1] * ny) / area;
+        const float length = sqrtf(v[5] * v[5] + v[6] * v[6] + v[7] * v[7]);
+        for (int k = 5; k < 8; ++k) v[k] /= length;
+        bottom = fminf(bottom, v[1]);
+        top = fmaxf(top, v[1]);
+    }
+    float middle = 0.0f;
+    for (int i = 0; i < scan->vertex_count; ++i) middle += scan->vertices[i * 8 + 2] / scan->vertex_count;
+    for (int i = 0; i < scan->vertex_count; ++i) {
+        scan->vertices[i * 8 + 1] -= bottom;
+        scan->vertices[i * 8 + 2] -= middle;
+    }
+    scan->height = top - bottom;
+}
+
 int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_graphic)
 {
     /* The authored models are solid, so they keep their proportions. */
@@ -245,6 +274,7 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
             memcpy(scan->vertices + (size_t)(i * 3u + k) * 8u + 3, uv[k], sizeof(uv[k]));
     }
     scan->vertex_count = (int)(faces * 3u);
+    if (native_graphic == 525) lay_cheese(scan);
     free(order);
     return 1;
 }

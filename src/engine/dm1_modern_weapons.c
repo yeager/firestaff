@@ -364,7 +364,8 @@ const DM1ModernItemImport *dm1_modern_floor_authored_import(unsigned type,
         {THING_TYPE_JUNK,0,0,533,16,3.05f},
         {THING_TYPE_JUNK,9,16,517,16,16*DM1_MODERN_KEY_HEIGHT_RATIO},
         {THING_TYPE_JUNK,17,24,561,16,16*DM1_MODERN_KEY_HEIGHT_RATIO},
-        {THING_TYPE_JUNK,32,32,525,24,10},{THING_TYPE_JUNK,50,50,577,17,2.9f}
+        {THING_TYPE_JUNK,26,26,502,10.7f,7},{THING_TYPE_JUNK,27,27,559,10.7f,7},
+        {THING_TYPE_JUNK,28,28,560,10.7f,7},{THING_TYPE_JUNK,32,32,525,24,10},{THING_TYPE_JUNK,50,50,577,17,2.9f}
     };
     for(unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++){
         if(rows[i].type!=type||rows[i].graphic!=graphic||

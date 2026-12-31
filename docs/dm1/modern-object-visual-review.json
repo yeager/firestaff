@@ -947,8 +947,8 @@
       "evidence": "PC34 G557, base icon 122. White cord and bright rectangular stone match."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Soft bends help but cord thickness varies abruptly."
+      "score": 5,
+      "evidence": "The chain and frame reflect the torch and no longer glow. Cord thickness varies abruptly."
     }
   },
   "object-10-40-display": {
@@ -975,8 +975,8 @@
       "evidence": "PC34 G558, base icon 123. Overlapping loops and red spot match floor cues."
     },
     "photorealism": {
-      "score": 4,
-      "evidence": "Glossy cord bends smoothly but shows little weave."
+      "score": 5,
+      "evidence": "The red stone is polished and no longer glows. The cord shows little weave."
     }
   },
   "object-10-41-display": {
@@ -1223,12 +1223,12 @@
       "evidence": "Stepped crown, girdle and pavilion with separate reflection, lower and bottom facets. Reflection edges look ragged up close."
     },
     "reference": {
-      "score": 11,
-      "evidence": "PC34 G502. The cyan body, white reflection and blue lower facets follow the source. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
+      "score": 10,
+      "evidence": "PC34 G502. The stone keeps the colour and outline of the source. The flat white or yellow reflections became light on the facets. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "The stone is opaque and its reflections are fixed pigment."
+      "score": 7,
+      "evidence": "One deep tone per facet and a hard polish read as a cut stone in the OpenGL view. The stone is opaque."
     }
   },
   "object-10-27-floor": {
@@ -1237,12 +1237,12 @@
       "evidence": "Stepped crown, girdle and pavilion with separate reflection, lower and bottom facets. Reflection edges look ragged up close."
     },
     "reference": {
-      "score": 11,
-      "evidence": "PC34 G559. The red body, yellow reflection and brown lower facets follow the source. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
+      "score": 10,
+      "evidence": "PC34 G559. The stone keeps the colour and outline of the source. The flat white or yellow reflections became light on the facets. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "The stone is opaque and its reflections are fixed pigment."
+      "score": 7,
+      "evidence": "One deep tone per facet and a hard polish read as a cut stone in the OpenGL view. The stone is opaque."
     }
   },
   "object-10-28-floor": {
@@ -1251,12 +1251,12 @@
       "evidence": "Stepped crown, girdle and pavilion with separate reflection, lower and bottom facets. Reflection edges look ragged up close."
     },
     "reference": {
-      "score": 11,
-      "evidence": "PC34 G560. The light green body, white reflection and dark green lower facets follow the source. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
+      "score": 10,
+      "evidence": "PC34 G560. The stone keeps the colour and outline of the source. The flat white or yellow reflections became light on the facets. The silhouette overlaps the native stone by 72% in four controlled views at two distances."
     },
     "photorealism": {
-      "score": 3,
-      "evidence": "The stone is opaque and its reflections are fixed pigment."
+      "score": 7,
+      "evidence": "One deep tone per facet and a hard polish read as a cut stone in the OpenGL view. The stone is opaque."
     }
   },
   "object-05-00-floor": {
