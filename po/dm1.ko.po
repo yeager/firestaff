@@ -2462,11 +2462,11 @@ msgid "GAME FROZEN"
 msgstr "게임 정지됨"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:112207
+#: src/engine/m11_game_view.c:112323
 msgid "RESTART THIS GAME"
 msgstr "이 게임 다시 시작"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:112208
+#: src/engine/m11_game_view.c:112324
 msgid "QUIT GAME"
 msgstr "게임 종료"
