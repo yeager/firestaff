@@ -567,11 +567,12 @@ typedef struct {
 } DM2_V1_WallSignRender;
 
 /* DRAW_EXTERNAL_TILE: the picture on the floor of one source cell. A gate has
- * a hole in its frame, with a view and the creatures beyond it behind. */
+ * a hole in its frame, with a view and the things beyond it behind. */
 #define DM2_V1_FLOOR_PICTURE_CELLS 23
+#define DM2_V1_FLOOR_PICTURE_BEYOND 24
 typedef struct {
     DM2_V1_SourceImageRender behind;
-    DM2_V1_SourceImageRender beyond[3];
+    DM2_V1_SourceImageRender beyond[DM2_V1_FLOOR_PICTURE_BEYOND];
     uint8_t beyond_count;
     DM2_V1_SourceImageRender frame;
 } DM2_V1_FloorPictureRender;
@@ -1217,6 +1218,7 @@ typedef struct DM2_V1_HudPartyState {
     int dos_sleeping_source_bound;
     /* Global source sleep state; legacy name retained for native squad routes. */
     int dos_sleeping;
+    uint8_t aura_of_speed; /* savegames1.b_04; the figures tremble */
     uint8_t amiga_party_direction;
     int amiga_invisibility_source_bound;
     uint8_t amiga_invisibility;
@@ -2249,6 +2251,9 @@ typedef struct {
      * glbIsPlayerMoving is live. This is a boolean rather than a host-provided
      * displacement: the two source offsets are fixed. */
     int gdat_scene_movement_active;
+    /* v1e025c is set: DM2_query_32cb_0804 (SKULLWIN/c_querydb.cpp:2450-2467)
+     * lights every picture by table1d6c0b and GRAPHICSSET field + 9. */
+    int half_step_light;
     /* G1 map-header coordinates belong to the original plane-flip predicate. */
     int gdat_scene_map_offset_x;
     int gdat_scene_map_offset_y;

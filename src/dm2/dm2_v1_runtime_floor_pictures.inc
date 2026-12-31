@@ -31,10 +31,59 @@ static int dm2_runtime_floor_picture_image(const DM2_V1_AssetLoader *loader,
         DM2_GDAT_CATEGORY_FLOOR_GFX, index, field, image) && image->accepted;
 }
 
-/* The creatures behind a gate, seen on the destination map.
+static int dm2_runtime_item_record_class(const DM2_V1_DungeonData *dungeon,
+    uint16_t handle, uint8_t *category, uint8_t *item, int *open);
+
+/* The things in two corners of a cell behind a gate, in the order of
+ * DRAW_PUT_DOWN_ITEM (c_gui_vp.cpp:3893-4050). A gate is only looked through
+ * straight ahead, so they are always in the middle column. */
+static void dm2_runtime_floor_gate_items(
+    const DM2_V1_AssetLoader *loader, const DM2_V1_DungeonData *dungeon,
+    int map, int x, int y, int dir, int cell, int distance, int corner,
+    DM2_V1_FloorPictureRender *out)
+{
+    int handle = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    int slot = 0;
+    for (int guard = 0; guard < 256 && handle >= 0 && handle != 0xfffe;
+         ++guard,
+         handle = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)handle)) {
+        DM2_V1_QueryGdatSummaryImageReceipt image;
+        DM2_V1_StaticObjectSourcePlan plan;
+        DM2_V1_SourceImageRender picture;
+        uint8_t category, item;
+        uint16_t offset = 0u;
+        int open;
+        if (((((unsigned)handle >> 14) - (unsigned)dir) & 3u) !=
+                (unsigned)corner ||
+            !dm2_runtime_item_record_class(dungeon, (uint16_t)handle,
+                                           &category, &item, &open)) continue;
+        if (out->beyond_count >= DM2_V1_FLOOR_PICTURE_BEYOND) return;
+        if (!dm2_v1_viewport_static_object_source_plan(cell,
+                dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(cell),
+                category, handle >> 14, open, slot, dir, 0u, UINT32_MAX,
+                &plan)) return;
+        slot = (slot + 1) & 15;
+        memset(&image, 0, sizeof(image));
+        if (!dm2_v1_query_gdat_summary_image_receipt(loader, category, item,
+                (uint8_t)plan.image_field, &image) || !image.accepted) continue;
+        (void)dm2_v1_asset_load_image_offset(loader, category, 0xfe,
+                                             (uint8_t)plan.image_field, &offset);
+        if (dm2_runtime_place_source_picture(loader, &image, category, item,
+                (uint8_t)plan.image_field, (uint16_t)plan.clip_rect_id, 0,
+                plan.stretch_factor64,
+                image.metadata.query_offset_x + plan.slot_x_offset +
+                    (int8_t)(offset >> 8),
+                image.metadata.query_offset_y + plan.slot_y_offset +
+                    (int8_t)offset,
+                plan.flip_mirror, distance, &picture))
+            out->beyond[out->beyond_count++] = picture;
+    }
+}
+
+/* The creatures and items behind a gate, seen on the destination map.
  * c_gui_vp.cpp:4683-4725: farthest cell first, down to the one just behind
  * the gate. */
-static void dm2_runtime_floor_gate_creatures(DM2_V1_RuntimeState *rt,
+static void dm2_runtime_floor_gate_things(DM2_V1_RuntimeState *rt,
     const DM2_V1_AssetLoader *loader, const DM2_V1_DungeonData *dungeon,
     const DM2_V1_SkprojectTeleporterDetail *gate, int distance,
     DM2_V1_FloorPictureRender *out)
@@ -55,13 +104,23 @@ static void dm2_runtime_floor_gate_creatures(DM2_V1_RuntimeState *rt,
         if (gate->b_04 >= dungeon->level_count || x < 0 || y < 0 ||
             x >= dungeon->level_widths[gate->b_04] ||
             y >= dungeon->level_heights[gate->b_04]) continue;
+        /* The back corners, the creature in the middle, the front corners. */
+        dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y, dir,
+                                     cell_at[ahead], ahead, 0, out);
+        dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y, dir,
+                                     cell_at[ahead], ahead, 1, out);
         handle = dm2_v1_get_creature_at(&rt->record_pools, dungeon,
                                         gate->b_04, x, y);
-        if (handle == DM2_V1_RECORD_HANDLE_NULL ||
-            !dm2_runtime_creature_picture(rt, loader, handle, cell_at[ahead],
-                                          ahead, dir, &picture, &pos, &loaded) ||
-            !picture.valid) continue;
-        out->beyond[out->beyond_count++] = picture;
+        if (handle != DM2_V1_RECORD_HANDLE_NULL &&
+            out->beyond_count < DM2_V1_FLOOR_PICTURE_BEYOND &&
+            dm2_runtime_creature_picture(rt, loader, handle, cell_at[ahead],
+                                         ahead, dir, &picture, &pos, &loaded) &&
+            picture.valid)
+            out->beyond[out->beyond_count++] = picture;
+        dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y, dir,
+                                     cell_at[ahead], ahead, 3, out);
+        dm2_runtime_floor_gate_items(loader, dungeon, gate->b_04, x, y, dir,
+                                     cell_at[ahead], ahead, 2, out);
     }
 }
 
@@ -245,7 +304,7 @@ static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
                         distance, &out->behind))
                     out->behind.colorkey = colorkey;
                 if (is_gate)
-                    dm2_runtime_floor_gate_creatures(rt, loader, dungeon,
+                    dm2_runtime_floor_gate_things(rt, loader, dungeon,
                                                      &gate, distance, out);
             }
         }

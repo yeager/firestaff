@@ -71,6 +71,7 @@ int dm2_modern_available(void);
 
 /* Disarming frees the list. */
 void dm2_modern_tap_arm(int armed);
+int dm2_modern_tap_armed(void);
 /* NULL while disarmed or before the first complete frame. */
 const DM2_ModernPictures *dm2_modern_tap_pictures(void);
 

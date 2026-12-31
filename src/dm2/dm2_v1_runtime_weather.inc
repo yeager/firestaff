@@ -5,6 +5,7 @@
  *         SKULLWIN/c_gui_vp.cpp DM2_ENVIRONMENT_DISPLAY_ELEMENTS,
  *         SKWINSPX/src/v4/skbkgrnd.cpp for the readable form. */
 
+#define DM2_ENVIRONMENT_RECT_CLOUDS 6001 /* 0x1771 */
 #define DM2_ENVIRONMENT_RECT_LIGHTNING 6002u
 
 static int dm2_runtime_environment_loadable(const DM2_V1_AssetLoader *loader,
@@ -310,6 +311,16 @@ static void dm2_runtime_environment_picture(DM2_V1_RuntimeState *rt,
             (uint8_t)rt->map_graphics_style, (uint8_t)field, &image)) return;
     render = &viewport->environment_pictures[
         viewport->environment_picture_count];
+    /* The far scene does not come nearer in a half step: it is drawn at 52/64
+     * inside the part of the view that is stretched out again
+     * (SKULLWIN/c_gui_vp.cpp:414-443; dm2rect2 is 21,8 182x110). */
+    if (viewport->half_step_light) {
+        const int full = stretch == 0x40;
+        x = dm2_v1_viewport_calc_stretched_size(x, 0x34) + (full ? 21 : 0);
+        y = dm2_v1_viewport_calc_stretched_size(y, 0x34) +
+            (!full ? -3 : rect == DM2_ENVIRONMENT_RECT_CLOUDS ? 2 : 8);
+        stretch = dm2_v1_viewport_calc_stretched_size(stretch, 0x34);
+    }
     if (!dm2_runtime_place_source_picture_at(loader, &image,
             DM2_GDAT_CATEGORY_ENVIRONMENT, (uint8_t)rt->map_graphics_style,
             (uint8_t)field, (uint16_t)rect, -1, stretch, stretch,

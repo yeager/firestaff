@@ -34,7 +34,8 @@ differences are item 11. Most important first:
    Amiga and FM Towns editions"), but only the first maps have been played
    there. Their puzzles and endings were triggered one by one, not reached by
    walking. FM Towns has its own puzzles on several levels.
-   A scripted search reaches Dragoth's level there too, but not by ordinary play.
+   A scripted search from New Game reaches Dragoth's level in all three, with
+   endless health and not by ordinary play.
    `test_dm2_v1_mac_m11_new_game_real_media` still checks an older Macintosh
    status panel layout and fails with retail media.
 3. Play the French and JewelCase editions further. Only New Game, steps,
@@ -50,11 +51,8 @@ differences are item 11. Most important first:
    nobody has listened to the new sound
    reach. When a pool of scrolls or containers is full, the source clears a
    record without unlinking it, and so does Firestaff.
-6. Presentation: the original shows the view stretched half a step ahead while
-   a step waits (`c_gui_vp.cpp:414`, `c_image.cpp:461`); Firestaff keeps the
-   old view for that tick. Also pressed-state pictures of some panels, the
-   jitter of the speed aura, the enchantment aura, rain seen through the hole of a gate and
-   items lying beyond a gate are not drawn. The restart choice after a defeat keeps
+6. Presentation: pressed-state pictures of some panels and rain seen through
+   the hole of a gate are not drawn. The restart choice after a defeat keeps
    a grey strip whose source was not found.
 7. A champion's items that a creature carries off (bones included) can only be
    recovered by killing that creature. This follows the source, but was not

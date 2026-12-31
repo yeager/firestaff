@@ -95,6 +95,8 @@ typedef struct {
 
 typedef struct DM2_V1_GdatDoorOverlayM11CommandPlan {
     int valid;
+    /* The view waits for a step: moving distance lights. */
+    int half_step_light;
     uint8_t command_count;
     uint32_t command_hash;
     DM2_V1_GdatDoorOverlayM11Command commands[

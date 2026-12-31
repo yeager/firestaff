@@ -78,15 +78,21 @@ static int dm2_v1_render_action_direction(DM2_V1_ViewportState *s, int hero,
     memcpy(s->active_asset_palette16, palette, sizeof(palette));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;
+    dm2_v1_figure_tremble(s, hero, &rect.x, &rect.y);
     for (int y = 0; y < 17; ++y)
         for (int x = 0; x < 17; ++x) {
             const uint8_t pixel = pixels[y * 136 + frame * 17 + x];
-            if (pixel != 12u)
+            if (pixel != 12u && (unsigned)(rect.x + x) < DM2_VP_WIDTH &&
+                (unsigned)(rect.y + y) <
+                    (unsigned)dm2_v1_viewport_draw_height(s))
                 s->framebuffer[(rect.y + y) * s->fb_stride + rect.x + x] =
                     dm2_v1_material_palette_color(s, pixel,
                         &s->gdat_interface_palette_consumed_count);
         }
     dm2_v1_asset_free_pixels(pixels);
+    /* c_gui_draw.cpp:785-797 puts the aura over the figure, clipped by the
+     * same rectangle. */
+    (void)dm2_v1_render_aura_at(s, s->framebuffer, s->fb_stride, who, 94u);
     return 1;
 }
 

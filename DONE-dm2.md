@@ -1,7 +1,43 @@
+## The view of a waiting step (2026-12)
+
+A step forward or back waits half the walk delay. Until then the original draws
+the middle 182 by 110 points of the scene over the whole view
+(`c_gfx_main.cpp:254-281`), and so does Firestaff now in the Original picture.
+Modern mode keeps the whole view, because it glides by itself.
+
+- A step back is seen from the square behind (`c_move.cpp:301`).
+- Pictures are lit by the distances of a half step (`c_querydb.cpp:2447-2473`).
+- The far scene of an outside map does not come nearer
+  (`c_gui_vp.cpp:414-443`).
+- The door the party stands in is not drawn (`c_gui_vp.cpp:3131-3147`).
+
+Twelve such pictures of the running DOS program were compared point by point.
+Seven are equal, one more differs only at the edge of a creature, and in the
+other four only moving creatures differ. Not compared: rain, thrown things, and
+the light in a dark room. The PC, Macintosh, Amiga and FM Towns editions share
+this code; only DOS was compared.
+
+## Auras on the champion figures (2026-12)
+
+- Under an Aura of Speed the champion figures tremble (`c_gui_draw.cpp:761-775`,
+  `5104-5118`). The source draws the shifts from the game's random numbers,
+  Firestaff from its own, so the game itself runs on unchanged.
+- The figure above a hand's command list shows the champion's aura
+  (`c_gui_draw.cpp:785-797`). The formation figures already did.
+
+Seen on DOS screenshots of Firestaff only, not compared with the original.
+
+## Items seen through a gate (2026-12)
+
+Things on the floor behind a gate are drawn in its hole
+(`c_gui_vp.cpp:4683-4725`, `3893-4050`). Three pictures of the DOS program that
+differed (map 22 at 3,2 and map 24 at 6,1 and 7,1) are now equal point by point,
+and no other picture on the seven maps with such gates changed for the worse.
+
 ## Bare hands, woken creatures and shop tables (2026-12)
 
-Differences 100-108 of the comparison with the DOS program. A diagnostic
-version matched 202 of 217 recordings; the other 15 have faults of their own.
+Differences 100-105 and 107-111 of the comparison with the DOS program. A
+diagnostic version matched 210 of 226 recordings; the lists explain the others.
 
 - A champion with an empty hand can punch, kick and shout. The commands come
   from the champion's own entry, class 0x16.
@@ -19,8 +55,11 @@ version matched 202 of 217 recordings; the other 15 have faults of their own.
 - A push spell makes the creature think again and feel it, and some creatures
   can be pushed onto the party (`c_move.cpp:614-735`).
 - Moving a thing follows the live links of its square.
-- A new potion changes the champion's load (`c_events.cpp:2378-2398`). This was
-  found by reading; no recording shows it.
+- A flying fireball lights the room, also one from a launcher in a wall
+  (`c_item.cpp:1115-1121`, `c_tim_proc.cpp:770-778`).
+- A machine that moves an item and changes its charge reads two bits for the
+  kind of change (`c_item.cpp:583-585`), and the item generator on map 9 makes
+  its item with full charge.
 - Three tests of the item pile on map 24 follow the present rules again. The
   Macintosh one was only tried without its opening movie.
 

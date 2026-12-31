@@ -5421,6 +5421,7 @@ static int dm2_v1_render_source_teleporters_at_pass(
 
 static const uint8_t *dm2_v1_lit_active_palette(
     DM2_V1_ViewportState *s, int distance, int colorkey, uint8_t map[256]);
+static int dm2_v1_wall_light_distance(const DM2_V1_ViewportState *s, int cell);
 static void dm2_v1_blit_scaled_material_bitmap_region_mapped(
     DM2_V1_ViewportState *s, uint8_t *dst, int dst_stride, int dst_x,
     int dst_y, int dst_w, int dst_h, const uint8_t *src, int src_x,
@@ -8511,7 +8512,9 @@ static void dm2_v1_render_walls_with_replay(DM2_V1_ViewportState *s,
             s->gdat_scene_control_ready ? (int)s->gdat_scene_colorkey
                                         : DM2_COLOR_TRANSPARENT,
             mirror_flip, &s->gdat_material_palette_wall_consumed_count,
-                        dm2_v1_lit_active_palette(s, 0, s->gdat_scene_control_ready ? (int)s->gdat_scene_colorkey
+                        dm2_v1_lit_active_palette(s, dm2_v1_wall_light_distance(
+                            s, panel->skproject_cell),
+                            s->gdat_scene_control_ready ? (int)s->gdat_scene_colorkey
                                         : DM2_COLOR_TRANSPARENT, lit));
         }
         /* The runtime command plan retains these decoded pixels through the
@@ -8664,35 +8667,66 @@ static void dm2_v1_replay_nearer_walls(DM2_V1_ViewportState *s,
 /* SKWINDOS/dm2bya.cpp:3494-3520 SKW_32cb_0804 for a DOS wall picture: the
  * GRAPHICSSET light table of this distance, or distance darkness, then the
  * darkness of the scene. */
+/* GRAPHICSSET light table of a picture; distances behind zero are the wall
+ * pictures of a half step, which all use field 1. */
+static int dm2_v1_light_field(const DM2_V1_ViewportState *s, int distance)
+{
+    if (distance < 0) return 1;
+    return s->half_step_light ? distance + 9 : distance;
+}
+
+static int dm2_v1_distance_light(const DM2_V1_ViewportState *s, int distance)
+{
+    /* SKULLWIN/c_querydb.cpp:2447-2467 table1d6c10, table1d6c0b and
+     * table1d6c06, the last one never brighter than a lit scene. */
+    static const int8_t still[5] = { 0, 0, 12, 28, 46 };
+    static const int8_t half_step[5] = { 0, 0, 5, 19, 36 };
+    static const int8_t half_step_wall[4] = { 0, -7, -9, -10 };
+    if (distance < 0) {
+        const int scene = (int)s->gdat_c_light_level * 10;
+        const int light = half_step_wall[-distance - 1];
+        return light < -scene ? -scene : light;
+    }
+    return (s->half_step_light ? half_step : still)[distance];
+}
+
+/* The wall picture of a view cell: DRAW_WALL_TILE (SKULLWIN/c_gui_vp.cpp:
+ * 700-709) passes distance 0, or -table1d6b15[cell] while a step waits. */
+static int dm2_v1_wall_light_distance(const DM2_V1_ViewportState *s, int cell)
+{
+    if (!s->half_step_light || cell < 3) return 0;
+    return cell < 6 ? -1 : cell < 11 ? -2 : cell < 16 ? -3 : -4;
+}
+
 static int dm2_v1_apply_wall_picture_light(
     DM2_V1_ViewportState *s, uint8_t *palette, unsigned count,
-    unsigned distance, int colorkey)
+    int distance, int colorkey)
 {
-    static const uint8_t distance_light[5] = { 0u, 0u, 12u, 28u, 46u };
     DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)s->asset_profile;
     DM2_V1_GdatEntryQueryReceipt custom;
     DM2_V1_InterfaceActionTable table;
     const unsigned scene = (unsigned)s->gdat_c_light_level * 10u;
     unsigned darkness;
-    if (!s->gdat_c_light_receipt_ready || !profile || distance > 4u ||
+    if (!s->gdat_c_light_receipt_ready || !profile || distance > 4 || distance < -4 ||
         (!dm2_v1_boot_lights_like_pc(profile))) return 1;
     if (scene > 64u || !dm2_v1_boot_interface_action_table(profile, &table))
         return 0;
     if (dm2_v1_query_gdat_entry_if_loadable(
             s->asset_loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
             s->gdat_scene_material_index, DM2_GDAT_ENTRY_TYPE_RAW7,
-            (int)distance, &custom)) {
+            dm2_v1_light_field(s, distance), &custom)) {
         size_t size = 0u;
         const uint8_t *map = dm2_v1_asset_load_typed_sized(
             s->asset_loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
             s->gdat_scene_material_index, DM2_GDAT_ENTRY_TYPE_RAW7,
-            (int)distance, &size);
+            dm2_v1_light_field(s, distance), &size);
         if (!map || size != 256u) return 0;
         for (unsigned i = 0; i < count; ++i) palette[i] = map[palette[i]];
         darkness = scene;
     } else {
         darkness = 64u -
-            (((64u - distance_light[distance]) * (64u - scene)) >> 6);
+            ((unsigned)((64 - dm2_v1_distance_light(s, distance)) *
+                        (64 - (int)scene)) >> 6);
     }
     return dm2_v1_interface_action_table_remap_palette(
         &table, palette, count, (uint8_t)darkness, (int16_t)colorkey, -1);
@@ -8707,7 +8741,7 @@ static const uint8_t *dm2_v1_lit_active_palette(
 {
     int identity = 1;
     if (!s || !s->gdat_c_light_receipt_ready || !s->asset_loader) return NULL;
-    if (distance < 0) distance = 0;
+    if (distance < 0 && !s->half_step_light) distance = 0;
     if (distance > 4) distance = 4;
     for (int i = 0; i < 16; ++i)
         if (s->active_asset_palette16[i] != (uint8_t)i) identity = 0;
@@ -8719,7 +8753,7 @@ static const uint8_t *dm2_v1_lit_active_palette(
     if (!s->active_asset_palette_ready)
         memcpy(map, s->gdat_interface_palette16, 16u);
     return dm2_v1_apply_wall_picture_light(
-        s, map, identity ? 256u : 16u, (unsigned)distance, colorkey)
+        s, map, identity ? 256u : 16u, distance, colorkey)
             ? map : NULL;
 }
 
@@ -8790,7 +8824,7 @@ static int dm2_v1_draw_source_image(
         for (int i = 0; i < 256; ++i)
             full[i] = wide ? (uint8_t)i : palette[i & 15];
         if (!dm2_v1_apply_wall_picture_light(s, full, wide ? 256u : 16u,
-                (unsigned)image->light_distance - 1u, key)) {
+                (int)image->light_distance - 1, key)) {
             dm2_v1_asset_free_pixels((uint8_t *)pixels);
             return 0;
         }
@@ -9308,7 +9342,7 @@ static void dm2_v1_draw_wall_sign(DM2_V1_ViewportState *s,
     for (int i = 0; i < 256; ++i) full[i] = palette[i & 15];
 draw:
     if (dm2_v1_apply_wall_picture_light(s, full, 16u,
-            (unsigned)panel->light_distance - 1u, kana ? 0 : key)) {
+            (int)panel->light_distance - 1, kana ? 0 : key)) {
         dm2_v1_set_blit_stretch(s, &panel->stretch, panel->width,
                                 panel->height);
         dm2_v1_blit_scaled_material_bitmap_region_mapped(
@@ -9501,7 +9535,6 @@ static void dm2_v1_render_wall_ornaments_with_replay(
             s->active_asset_palette_hash = palette_hash;
             s->active_asset_palette_ready = 1;
             if (s->gdat_c_light_receipt_ready && s->asset_profile) {
-                static const uint8_t distance_light[5] = {0u, 0u, 12u, 28u, 46u};
                 DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)s->asset_profile;
                 DM2_V1_GdatEntryQueryReceipt custom_light;
                 DM2_V1_InterfaceActionTable action_table;
@@ -9523,7 +9556,8 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                     int has_custom_light = dm2_v1_query_gdat_entry_if_loadable(
                             s->asset_loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
                             s->gdat_scene_material_index,
-                            DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance,
+                            DM2_GDAT_ENTRY_TYPE_RAW7,
+                            dm2_v1_light_field(s, (int)distance),
                             &custom_light);
                     /* SKWINDOS/dm2byc.cpp:590-624 R_B012 applies a
                      * 256-byte GRAPHICSSET raw7 translation first; then
@@ -9532,7 +9566,8 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                         custom_palette = dm2_v1_asset_load_typed_sized(
                             s->asset_loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
                             s->gdat_scene_material_index,
-                            DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance,
+                            DM2_GDAT_ENTRY_TYPE_RAW7,
+                            dm2_v1_light_field(s, (int)distance),
                             &custom_palette_size);
                     if ((has_custom_light &&
                          (!custom_palette || custom_palette_size != 256u)) ||
@@ -9544,7 +9579,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                         continue;
                     }
                     darkness = has_custom_light ? scene_darkness :
-                        64u - (((64u - distance_light[distance]) *
+                        64u - (((64u - (unsigned)dm2_v1_distance_light(s, (int)distance)) *
                                 (64u - scene_darkness)) >> 6);
                     if (format == DM2_IMG_FMT_IMG9) {
                         for (unsigned color = 0; color < 256u; ++color)
@@ -12668,7 +12703,7 @@ static void dm2_v1_render_shop_name(
         ? s->gdat_interface_text_palette16 : s->gdat_interface_palette16;
     /* DM2_query_B073 darkens the text palette to the scene (v1e12d2). */
     memcpy(lit_palette, palette, sizeof(lit_palette));
-    if (dm2_v1_apply_wall_picture_light(s, lit_palette, 16u, 0u, -1))
+    if (dm2_v1_apply_wall_picture_light(s, lit_palette, 16u, 0, -1))
         lit = lit_palette;
     dm2_v1_text_size(entry->shop_name, &text_width, &text_height);
     x = entry->shop_name_x - (text_width >> 1);
@@ -13586,12 +13621,29 @@ int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
     return 1;
 }
 
+/* Under an Aura of Speed each figure is redrawn a point aside at every tick
+ * (SKULLWIN/c_gui_draw.cpp:761-775, 5104-5118). The source takes the points
+ * from the game's random numbers; this has its own, so that looking at the
+ * panel does not change the game. */
+static void dm2_v1_figure_tremble(const DM2_V1_ViewportState *s, int slot,
+                                  int *x, int *y)
+{
+    uint32_t n;
+    if (!s->hud_party.aura_of_speed) return;
+    n = ((uint32_t)s->hud_party.towns_game_tick * 8u + (uint32_t)slot + 1u) *
+        2654435761u;
+    n ^= n >> 15;
+    if ((n & 3u) == 0u) return;
+    *y += (int)(n & 3u) - 2;
+    if ((n >> 2) & 3u) *x += (int)((n >> 2) & 3u) - 2;
+}
+
 /* SKWINSPX v5 skguidrw.cpp:5126-5147 draws an enchanted hero's
  * aura immediately after that hero's formation figure. This is separate
  * from DRAW_PLAYER_ATTACK_DIR's selected-hero aura at offset 94. */
-static int dm2_v1_render_formation_aura(
+static int dm2_v1_render_aura_at(
     DM2_V1_ViewportState *s, uint8_t *target, int stride,
-    const DM2_V1_HudChampionState *hero, int relative)
+    const DM2_V1_HudChampionState *hero, uint16_t rect_id)
 {
     const DM2_V1_BootProfile *profile;
     DM2_V1_InterfaceRect rect;
@@ -13604,8 +13656,7 @@ static int dm2_v1_render_formation_aura(
     int direction;
     if (!hero->towns_ench_aura_source_bound) return 0;
     if (!hero->towns_ench_power) return 1;
-    if (!s->hud_party.towns_game_tick_source_bound ||
-        relative < 0 || relative > 3) return 0;
+    if (!s->hud_party.towns_game_tick_source_bound) return 0;
     if (s->hud_party.dos_squad_route_valid) {
         if (!hero->dos_absdir_source_bound || hero->dos_absdir > 3u ||
             s->hud_party.dos_party_direction > 3u) return 0;
@@ -13625,7 +13676,7 @@ static int dm2_v1_render_formation_aura(
         !dm2_v1_asset_load_image_local_palette(s->asset_loader,
             DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 7, hero->towns_ench_aura,
             palette, &palette_hash) || !palette_hash ||
-        !dm2_v1_boot_query_blit_rect_details(profile, (uint16_t)(0x35 + relative),
+        !dm2_v1_boot_query_blit_rect_details(profile, rect_id,
             21, 21, &rect, &source_x, &source_y) ||
         source_x < 0 || source_y < 0 || rect.w <= 0 || rect.h <= 0 ||
         source_x + rect.w > 21 || source_y + rect.h > 21) return 0;
@@ -13659,6 +13710,15 @@ static int dm2_v1_render_formation_aura(
     }
     dm2_v1_asset_free_pixels(pixels);
     return 1;
+}
+
+static int dm2_v1_render_formation_aura(
+    DM2_V1_ViewportState *s, uint8_t *target, int stride,
+    const DM2_V1_HudChampionState *hero, int relative)
+{
+    return relative >= 0 && relative <= 3 &&
+        dm2_v1_render_aura_at(s, target, stride, hero,
+                              (uint16_t)(0x35 + relative));
 }
 
 static int dm2_v1_render_fmtowns_squad_plan(
@@ -13928,12 +13988,13 @@ static int dm2_v1_render_fmtowns_squad_plan(
                    sizeof(s->active_asset_palette16));
             s->active_asset_palette_hash = command->palette_hash;
             s->active_asset_palette_ready = 1;
+            dm2_v1_figure_tremble(s, hero_slot, &blit_rect.x, &blit_rect.y);
             for (int y = 0; y < 17; ++y) {
-                const int fy = command->destination.y + y;
+                const int fy = blit_rect.y + y;
                 if ((unsigned)fy >=
                     (unsigned)dm2_v1_viewport_draw_height(s)) continue;
                 for (int x = 0; x < 17; ++x) {
-                    const int fx = command->destination.x + x;
+                    const int fx = blit_rect.x + x;
                     const uint8_t pixel = command->pixels[y * 17 + x];
                     if (pixel == command->source_transparency_key ||
                         (unsigned)fx >=
@@ -14079,12 +14140,13 @@ static int dm2_v1_render_fmtowns_squad_plan(
             s->active_asset_palette_hash = command->palette_hash;
             memcpy(s->active_asset_palette16, command->palette16,
                    sizeof(s->active_asset_palette16));
+            dm2_v1_figure_tremble(s, hero_slot, &blit_rect.x, &blit_rect.y);
             for (int y = 0; y < 17; ++y) {
-                const int fy = command->destination.y + y;
+                const int fy = blit_rect.y + y;
                 if ((unsigned)fy >=
                     (unsigned)dm2_v1_viewport_draw_height(s)) continue;
                 for (int x = 0; x < 17; ++x) {
-                    const int fx = command->destination.x + x;
+                    const int fx = blit_rect.x + x;
                     const uint8_t pixel = command->pixels[y * 17 + x];
                     if (pixel == 4u ||
                         (unsigned)fx >=
@@ -14645,12 +14707,13 @@ static int dm2_v1_render_amiga_squad_figures(
                sizeof(s->active_asset_palette16));
         s->active_asset_palette_hash = command->palette_hash;
         s->active_asset_palette_ready = 1;
+        dm2_v1_figure_tremble(s, hero_slot, &figure_rect.x, &figure_rect.y);
         for (int y = 0; y < 17; ++y) {
-            int fy = command->destination.y + y;
+            int fy = figure_rect.y + y;
             if ((unsigned)fy >=
                 (unsigned)dm2_v1_viewport_draw_height(s)) continue;
             for (int x = 0; x < 17; ++x) {
-                int fx = command->destination.x + x;
+                int fx = figure_rect.x + x;
                 uint8_t pixel = command->pixels[y * 17 + x];
                 if (pixel == command->source_transparency_key ||
                     (unsigned)fx >=
@@ -14868,10 +14931,14 @@ static int dm2_v1_render_dos_squad_figures(
         memcpy(s->active_asset_palette16, palette, sizeof(palette));
         s->active_asset_palette_hash = palette_hash;
         s->active_asset_palette_ready = 1;
+        dm2_v1_figure_tremble(s, slot, &rect.x, &rect.y);
         for (int y = 0; y < 17; ++y) {
             for (int x = 0; x < 17; ++x) {
                 uint8_t pixel = pixels[y * 136 + frame * 17 + x];
-                if (pixel == 12u) continue;
+                if (pixel == 12u ||
+                    (unsigned)(rect.x + x) >= DM2_VP_WIDTH ||
+                    (unsigned)(rect.y + y) >=
+                        (unsigned)dm2_v1_viewport_draw_height(s)) continue;
                 target[(rect.y + y) * stride + rect.x + x] =
                     dm2_v1_material_palette_color(s, pixel,
                         &s->gdat_interface_palette_consumed_count);

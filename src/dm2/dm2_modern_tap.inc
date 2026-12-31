@@ -75,6 +75,11 @@ void dm2_modern_tap_arm(int armed)
     s_modern_tap.armed = armed != 0;
 }
 
+int dm2_modern_tap_armed(void)
+{
+    return s_modern_tap.armed;
+}
+
 const DM2_ModernPictures *dm2_modern_tap_pictures(void)
 {
     return dm2_modern_tap_pictures_beside(0);

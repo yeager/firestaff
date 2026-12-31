@@ -48,6 +48,7 @@
 #include "dm2_v1_scroll_text_format.h"
 #include "dm2_v1_kana_text.h"
 #include "dm2_v1_merchandise_pc34_compat.h"
+#include "dm2_modern_tap.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
@@ -4010,6 +4011,16 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             dm2_v1_viewport_g1_stair_tile_type(dd->square_bytes, raw) : -1;
         int type;
         if (raw < 0) continue;
+        /* In a half step the door the party stands in, one that faces the
+         * party, is plain floor (SKULLWIN/c_gui_vp.cpp:3131-3147). */
+        const int own_door_as_floor =
+            viewport->half_step_light && dd->square_bytes == 1 &&
+            visible_cells[i].source_cell == 0 &&
+            ((unsigned int)raw >> 5) == 4u && ((raw >> 3) & 1) != (dir & 1);
+        if (own_door_as_floor) {
+            raw = 1 << 5;
+            square_type = DM2_SQUARE_FLOOR;
+        }
         type = raw & DM2_SQUARE_TYPE_MASK;
         /* DRAW_DUNGEON_TILES calls DRAW_PIT_ROOF for floor, pit and
          * teleporter cells. DRAW_PLAYER_TILE owns source cell zero. */
@@ -4209,6 +4220,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
              * (dm2_runtime_doorway_side_picture draws its jambs). */
             !(dd->square_bytes == 1 && ((unsigned)raw >> 5) == 4u &&
               (((unsigned)raw >> 3) & 1u) == ((unsigned)dir & 1u)) &&
+            !own_door_as_floor &&
             dm2_runtime_is_door_at(dd, rt->dungeon_level, map_x, map_y, raw)) {
             DM2_ViewSquare *door = &viewport->squares[visible_cells[i].square];
             {
@@ -5929,8 +5941,6 @@ static int dm2_runtime_spell_make_potion(
         *hero = hero_before;
         return 0;
     }
-    /* The full flask weighs something else (c_party::calc_player_weight). */
-    (void)dm2_runtime_consume_weight(rt, hero, loader);
     /* The hand slot remains the same record throughout the source operation;
      * refresh snapshot ownership after the record mutation. */
     rt->champion_inventory_objects[hero_index][hand] = (uint16_t)item & 0x3fffu;
@@ -13807,6 +13817,8 @@ static int dm2_runtime_actuate_wall_mecha_timer(
         dm2_runtime_copy_tile_chain_to_image(
             rt, dungeon, map, x + shot_dx[direction & 3],
             y + shot_dy[direction & 3]);
+        /* A launched fireball lights the room (c_item.cpp:1115-1121). */
+        if (game && map == game->current_level) rt->light_check_pending = 1;
     }
     dm2_runtime_finish_actuator_event(rt, map, x, y, &event);
     if (event.ornate_light_check_requested && game &&
@@ -18019,6 +18031,9 @@ static int dm2_runtime_step_missile_timer(
                                                next_y, move_dir);
             if (!dm2_runtime_requeue_missile(rt, dungeon, missile, &continuation))
                 goto missile_rollback;
+            /* A fireball lights what it passes (c_tim_proc.cpp:770-778). */
+            if (object == 0xff80u && map == rt->dungeon_level)
+                rt->light_check_pending = 1;
         }
     }
     dm2_v1_record_pool_set_free(&pool_backup);
@@ -19578,6 +19593,8 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
     hud.dos_party_direction = (uint8_t)(party_direction & 3);
     hud.dos_invisibility_source_bound = hud.dos_squad_route_valid;
     hud.dos_invisibility = rt->source_savegames1[2];
+    hud.aura_of_speed =
+        rt->source_aura_of_speed_valid ? rt->source_aura_of_speed : 0u;
     hud.dos_drag_position_source_bound =
         (hud.dos_squad_route_valid || hud.towns_squad_route_valid) &&
         (!rt->source_drag_in_progress ||
@@ -22072,6 +22089,14 @@ static void dm2_runtime_bind_source_hand_action(
 
 /* ── Viewport rendering ────────────────────────────────────────────── */
 
+/* PERFORM_MOVE has started a step that has not been taken yet
+ * (SKULLWIN/c_move.cpp:264-300, startend.cpp:808-838). Modern mode glides
+ * from square to square by itself and wants the whole view. */
+static int dm2_runtime_view_is_half_step(const DM2_V1_RuntimeState *rt)
+{
+    return rt->pushed_step_wait > 0 && !dm2_modern_tap_armed();
+}
+
 static int dm2_runtime_present_rect7_backbuffer(
     DM2_V1_RuntimeState *rt,
     DM2_V1_ViewportState *viewport,
@@ -22098,10 +22123,23 @@ static int dm2_runtime_present_rect7_backbuffer(
     }
 
     /* Normal DM2_DRAWINGS_COMPLETED passes 0x0008, i.e. the direct
-     * non-stretched MBlitter copy. Preserve every indexed source byte
-     * and the RAW4-owned destination; no scaling or host texture route
-     * is permitted at this boundary. */
+     * non-stretched MBlitter copy. While a step waits it passes 0x8008 and
+     * stretches 182 by 110 points over the view (SKULLWIN/c_gfx_main.cpp:
+     * 254-281, c_tmouse.cpp:489: thirteen points become sixteen). */
     for (int row = 0; row < DM2_GFX_BACKBUFFER_H; ++row) {
+        if (dm2_runtime_view_is_half_step(rt)) {
+            static const uint8_t from[16] = {
+                0, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10, 11, 11, 12};
+            const uint8_t *source = dungeon_backbuffer +
+                (size_t)(((row * 0x67) >> 7) + 8) * DM2_GFX_BACKBUFFER_W +
+                0x15;
+            uint8_t *line = framebuffer +
+                (size_t)(rect7_receipt->rect.y + row) * (size_t)fb_stride +
+                (size_t)rect7_receipt->rect.x;
+            for (int x = 0; x < DM2_GFX_BACKBUFFER_W; ++x)
+                line[x] = source[(x >> 4) * 13 + from[x & 15]];
+            continue;
+        }
         memcpy(framebuffer + (size_t)(rect7_receipt->rect.y + row) *
                    (size_t)fb_stride + (size_t)rect7_receipt->rect.x,
                dungeon_backbuffer + (size_t)row * DM2_GFX_BACKBUFFER_W,
@@ -23168,6 +23206,12 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_last_render_failure_stage = 1;
         return -1;
     }
+    /* A step back is seen from the square behind (c_move.cpp:301). */
+    if (dm2_runtime_view_is_half_step(rt) &&
+        ((rt->pushed_step_dir - party_dir) & 3) == 2) {
+        party_x -= forward_dx[party_dir & 3];
+        party_y -= forward_dy[party_dir & 3];
+    }
     dm2_runtime_record_modern_sides(rt, party_dir, party_x, party_y);
 
     /* SKProject DM2_GAME_LOAD reaches DRAW_DUNGEON only after the original
@@ -23288,6 +23332,7 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         viewport.source_rain_party_direction = (uint8_t)(party_dir & 3);
         viewport.source_rain_graphicsset = (uint8_t)rt->map_graphics_style;
     }
+    viewport.half_step_light = dm2_runtime_view_is_half_step(rt);
     dm2_runtime_populate_visible_terrain(rt, &viewport, party_dir, party_x, party_y);
     dm2_runtime_populate_projectiles(&viewport, party_dir, party_x, party_y);
     /* skproject DRAW_MAP_CHIP dereferences a DB4 Creature record before it
@@ -23539,6 +23584,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                 break;
             }
         }
+        rt->gdat_door_material_plan.half_step_light =
+            dm2_runtime_view_is_half_step(rt);
         if (!light_palette_required ||
             (dm2_v1_c_light_m11_palette_darkness(
                  &rt->gdat_scene_light_receipt, &rt->c_light_receipt,
