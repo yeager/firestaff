@@ -74,6 +74,16 @@ static int dm1v1_event_uses_free_chain(const struct DM1_EventQueue_V1 *queue)
         queue->orderingPolicy == DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN);
 }
 
+/* PROJEXPL.C F0212 and F0213 give C48, C49 and C25 priority 0. The CSB
+ * runtime keeps the projectile or explosion slot in that byte, which must
+ * not decide which of two simultaneous events comes first. */
+static uint8_t dm1v1_event_source_priority(const struct DM1_Event_V1 *event)
+{
+    return event->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+        event->type == DM1_EVENT_MOVE_PROJECTILE ||
+        event->type == DM1_EVENT_EXPLOSION ? 0u : event->priority;
+}
+
 static int dm1v1_event_is_before(
     const struct DM1_EventQueue_V1* queue,
     const struct DM1_Event_V1* a, int indexA,
@@ -96,8 +106,8 @@ static int dm1v1_event_is_before(
     }
 
     /* Backward-compatible MEDIA203: compare the full Type_Priority word. */
-    tpA = (uint16_t)((uint16_t)a->type << 8) | (uint16_t)a->priority;
-    tpB = (uint16_t)((uint16_t)b->type << 8) | (uint16_t)b->priority;
+    tpA = (uint16_t)((uint16_t)(a->type << 8) | dm1v1_event_source_priority(a));
+    tpB = (uint16_t)((uint16_t)(b->type << 8) | dm1v1_event_source_priority(b));
     if (tpA > tpB) return 1;
     if (tpA < tpB) return 0;
 

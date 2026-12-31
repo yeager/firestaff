@@ -54064,6 +54064,21 @@ static void m11_repair_mirror_candidate_survival_fields(M11_GameViewState* state
     }
 }
 
+/* MOVESENS.C F0275 goes on along the wall after F0280 has added the
+ * candidate. The first recruit establishes G0411, so later sensors on the same
+ * cell can trigger: behind some prison mirrors one closes a door. */
+static M11_GameInputResult m11_csb_resume_wall_click_after_mirror(
+    M11_GameViewState *state, int mirrorOrdinal)
+{
+    CSB_V1_BootProfile *boot = (CSB_V1_BootProfile *)state->csbBootProfile;
+    if (csb_v1_runtime_resume_front_mirror_wall_click_pc34(
+            &boot->runtime, mirrorOrdinal) > 0) {
+        m11_sync_csb_state_from_boot_profile(state, boot);
+        return M11_GameView_AdvanceIdleTick(state);
+    }
+    return M11_GAME_INPUT_REDRAW;
+}
+
 static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
                                                   int mirrorOrdinal) {
     ChampionPortraitClickInput_Compat click;
@@ -61976,7 +61991,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     y - viewport_y, &mirror_ordinal) &&
                 m11_select_mirror_candidate_by_ordinal(state,
                                                        mirror_ordinal)) {
-                return M11_GAME_INPUT_REDRAW;
+                return m11_csb_resume_wall_click_after_mirror(
+                    state, mirror_ordinal);
             }
         }
     }
@@ -68560,15 +68576,7 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
     if (m11_front_cell_mirror_ordinal(state) >= 0 &&
         m11_front_mirror_hit_test(state, localX, localY, &mirrorOrdinal) &&
         m11_select_mirror_candidate_by_ordinal(state, mirrorOrdinal)) {
-        /* F0275 continues after F0280. The first recruit establishes G0411,
-         * so later same-cell wall sensors can now trigger. */
-        CSB_V1_BootProfile *boot = (CSB_V1_BootProfile *)state->csbBootProfile;
-        if (csb_v1_runtime_resume_front_mirror_wall_click_pc34(
-                &boot->runtime, mirrorOrdinal) > 0) {
-            m11_sync_csb_state_from_boot_profile(state, boot);
-            return M11_GameView_AdvanceIdleTick(state);
-        }
-        return M11_GAME_INPUT_REDRAW;
+        return m11_csb_resume_wall_click_after_mirror(state, mirrorOrdinal);
     }
     const int atari_frame_owned = atariSt &&
         m11_csb_atari_frame_click_owned(state);

@@ -225,6 +225,34 @@ Rules corrected after comparing with the original Atari ST 2.1 program:
 - Atari ST champions turn back to the party's direction before the first
   creature attack (CHAMPION.C F0331 compares G0361 as signed there).
 
+## CSB: groups hit by projectiles, the prison door, all four editions walked
+
+A script has now played one party from New Game through the prison and "make
+new adventure" to the victory page on Atari ST 2.1, Amiga 3.1, FM Towns English
+and FM Towns Japanese. The same help as before: health, stamina, mana, food and
+water refilled, wounds cleared, strong spells, some sections tried again with
+other waiting times. Nobody has played it by hand.
+
+- Atari ST: a wall with two sensors stopped after the mirror. The door at
+  (1,14) on the first prison level stayed open behind the party. The click now
+  runs the rest of F0275 after F0280, as on the other editions.
+
+Rules corrected after more comparison with the original Atari ST 2.1 program:
+
+- A group or party that moves onto a square is hit by every projectile there,
+  also those that were launched during play (MOVESENS.C F0266). The explosion
+  stays on the projectile's square and its first burst hits the victim.
+- A group that finds the party in its way remembers it until the next movement
+  test, also across groups (G0390), and then attacks.
+- A group that a teleporter or pit sends on does not press floor sensors on the
+  squares it only passes.
+- A group that cannot follow the scent turns towards it.
+- The creature takes its damage and reacts before the explosion's burst
+  (PROJEXPL.C F0217).
+- A creature that changes cell while its event still carries remaining ticks
+  gets no new picture and draws no random numbers (GROUP.C F0209:2096, 2454).
+- Projectile and explosion events of the same tick keep the original order.
+
 ## CSB: Atari ST from New Game to the ending, saves and small screen faults
 
 A script has played one party on Atari ST 2.1 from New Game, through the prison

@@ -11,12 +11,11 @@ Found while walking the whole route with the original media, highest
 priority first. The faults that stopped the route are fixed, see
 `DONE-csb.md` ("CSB from New Game to the ending").
 
-1. Nobody has played the whole game by hand. On Atari ST 2.1 a script has
-   played one party from New Game through the prison to the victory page. On
-   Amiga 3.1 and FM Towns, English and Japanese, it has walked the main
-   dungeon to the ending, and the prison on FM Towns English. Health, mana and
-   food were refilled each time. Play it through in a window, on at least one
-   edition, and compare with an original or an emulator.
+1. Nobody has played the whole game by hand. On Atari ST 2.1, Amiga 3.1 and FM
+   Towns, English and Japanese, a script has played one party from New Game
+   through the prison to the victory page. Health, mana and food were refilled
+   each time. Play it through in a window, on at least one edition, and compare
+   with an original or an emulator.
 2. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
    TELEPORTPARTY script that puts the party on a creature. Only custom
    dungeons can reach it.
@@ -24,10 +23,20 @@ priority first. The faults that stopped the route are fixed, see
 ## CSB rules against the original Atari ST program
 
 Measured in an emulator, see `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`.
-Maps 1 to 7 are identical to the original Atari ST 2.1 program for 160 ticks:
-party, creatures and random numbers. Not explained yet: map 0 after 30 ticks
-and map 8 after 70 ticks (a creature's attack). In both the random numbers
-part first.
+Maps 0 to 8 are identical to the original Atari ST 2.1 program for 160 ticks
+from most of the tried places: party, creatures and random numbers. Two known
+differences remain, both where the original reads memory it never set, so there
+is no rule to copy:
+
+- A group that a projectile hits gets a reaction event whose remaining ticks
+  are not initialised (GROUP.C F0209:1979, BUG0_68). Firestaff uses 0. Seen on
+  map 3, party at (19,23) facing north, as a longer wait after tick 89.
+- The smell test of that same reaction (GROUP.C F0209:2217) compares a distance
+  that is not initialised. Firestaff treats it as far away, which matched the
+  runs measured.
+
+Other starting places and random seeds have not been tried. Neither has loading
+a Firestaff save in the original Atari ST game.
 
 ## CSB Modern creature bodies
 

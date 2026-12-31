@@ -281,7 +281,7 @@ static void main_adventure(const char *save, const char *root)
     play(3);
     CHECK(runtime()->level_count == 11 && runtime()->current_level == 4 &&
               runtime()->party_x == 22 && runtime()->party_y == 18 &&
-              runtime()->party_state.ChampionCount == 1 &&
+              runtime()->party_state.ChampionCount == 2 &&
               !strcmp(runtime()->party_state.Champions[0].Name, champion),
           "the party stands at the start of the main dungeon");
     key(M12_MENU_INPUT_TURN_LEFT);
@@ -342,6 +342,22 @@ static int original(const char *platform, const char *media, const char *root)
               runtime()->party_y == y && runtime()->party_dir == direction &&
               runtime()->party_state.ChampionCount == 1,
           "the saved new game can be loaded");
+    /* MOVESENS.C F0275: behind the mirror in wall (0,8) of MINI.DAT a second
+     * sensor closes the door at (1,14) as soon as the click has added the
+     * candidate. The party is placed there; the click is real. */
+    runtime()->party_x = 1; runtime()->party_y = 8; runtime()->party_dir = 3;
+    play(4);
+    CHECK((csb_v1_dungeon_get_raw_square(
+               runtime()->dungeon_handle, 0, 1, 14) & 7) == 0,
+          "the prison door starts open");
+    click(112, 82);
+    CHECK(runtime()->party_state.ChampionCount == 2,
+          "the second mirror opens");
+    click(130, 130);
+    play(20);
+    CHECK((csb_v1_dungeon_get_raw_square(
+               runtime()->dungeon_handle, 0, 1, 14) & 7) == 4,
+          "taking the champion closes the prison door");
     CHECK(M11_GameView_QuickSave(&view), "the loaded game can be saved again");
     main_adventure(save, root);
     M11_GameView_Shutdown(&view);

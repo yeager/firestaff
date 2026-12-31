@@ -59,7 +59,8 @@ DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
 - DM1: 47 scenarios on all 14 maps, 120 ticks each. With diagnostic patches 45
   were identical for all 120 ticks and one for the 87 ticks the original ran.
 - CSB, 160 ticks per run. Main at 2ae0ca34: maps 1 and 5 identical. With the
-  fifth and sixth CSB playthrough patches on 92f3285e: maps 1 to 7 identical,
-  map 8 for 70 ticks and map 0 for 30. See `TODO-csb.md`.
+  fifth and sixth CSB playthrough patches on 92f3285e: maps 1 to 7 identical.
+  After the corrections of 2026-12-31 maps 0 and 8 are identical too. The
+  remaining known differences are listed in `TODO-csb.md`.
 - DM2: pictures and light only. Its rules were not compared tick by tick.
 - One run per position is a sample. It does not prove a whole map.

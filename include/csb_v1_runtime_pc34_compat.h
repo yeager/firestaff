@@ -906,6 +906,9 @@ typedef struct {
     uint16_t f0267_returning_group; /* group a teleporter sends back, + 1 */
     uint32_t f0267_returning_time; /* game time of that move */
     uint8_t f0267_group_result; /* F0262: 0 = the last move used no teleporter */
+    uint8_t f0266_group_killed; /* F0266: a projectile killed the moving group */
+    uint8_t f0202_blocked_by_party; /* G0390: result of the latest F0202 test */
+    uint8_t f0267_departs_here; /* F0267: the group rests on the square it leaves */
 } CSB_V1_RuntimeProfile;
 
 /* Bind the original 1024x6 M653 payload after runtime initialization.

@@ -7968,7 +7968,7 @@ static void test_c37_archenemy_blocked_scent_double_step(void)
           "F0209 requests the double-step buzz");
 }
 
-static void test_c37_st21_blocked_scent_random_facing(void)
+static void test_c37_st21_blocked_scent_facing(void)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -8015,10 +8015,94 @@ static void test_c37_st21_blocked_scent_random_facing(void)
           "blocked scent C37 dispatches");
     CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) == (int)(4u << 10),
           "blocked scent group stays in its square");
-    CHECK((test_get_le16(raw, 98) & 0x0300u) == 0x0200u,
-          "F0209 uses its fresh random facing when scent steps are blocked");
-    CHECK(profile.csbwin_random_seed == UINT32_C(2492387514),
+    CHECK((test_get_le16(raw, 98) & 0x0300u) == 0u,
+          "F0209 turns the group along the scent when its steps are blocked");
+    CHECK(profile.csbwin_random_seed == UINT32_C(3820705739),
           "blocked scent preserves the source facing and scheduling draws");
+}
+
+/* GROUP.C F0209:2165-2196. A refused step back to the prior square skips
+ * F0202, so G0390 still holds the result of the latest test, which may be
+ * another group's. The wandering group then attacks. */
+static void test_c37_stale_party_block_enters_attack(void)
+{
+    int attacks[2] = {0, 0};
+
+    for (int run = 0; run < 128; ++run) {
+        const int blocked = run & 1;
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[144];
+        struct DM1_Event_V1 ev;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[4] = 84;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(1, 1)] |= 0x10u;
+        raw[real_format_square_offset(0, 1)] = 0u;
+        raw[real_format_square_offset(2, 1)] = 0u;
+        raw[real_format_square_offset(1, 2)] = 0u;
+        test_put_le16(raw, 60, 0u);
+        test_put_le16(raw, 62, 0u);
+        test_put_le16(raw, 64, 1u);
+        test_put_le16(raw, 66, (uint16_t)(4u << 10));
+        test_put_le16(raw, 84, 0xfffeu);
+        raw[88] = 9u;
+        raw[89] = 0xffu;
+        test_put_le16(raw, 90, 40u);
+        test_put_le16(raw, 98, 0x0200u); /* Its back to the party. */
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+        profile.dungeon_handle = &dungeon;
+        profile.party_x = 0;
+        profile.party_y = 0;
+        profile.csbwin_character_tail_invisible = 1;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed =
+            (uint32_t)(run >> 1) * UINT32_C(0x1234567);
+        seed_test_active_group_target(
+            &profile, (uint16_t)(4u << 10), 1, 1, 1, 1, 2);
+        profile.active_group_state[0].prior_map_x = 1;
+        profile.active_group_state[0].prior_map_y = 0;
+        profile.f0202_blocked_by_party = (uint8_t)blocked;
+        memset(&ev, 0, sizeof(ev));
+        ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        ev.b_mapX = 1;
+        ev.b_mapY = 1;
+        if (csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0 &&
+            csb_v1_runtime_tick_v1(&profile) == 1 &&
+            (test_get_le16(raw, 98) & 15u) == 6u)
+            ++attacks[blocked];
+    }
+    CHECK(attacks[0] == 0 && attacks[1] > 0,
+          "F0209 attacks on the party block another group left in G0390");
+}
+
+/* PROJEXPL.C F0212 gives every C49 priority 0: of two simultaneous ones
+ * the lower event index comes first, whatever slots the projectiles use. */
+static void test_simultaneous_projectile_events_keep_their_order(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    struct DM1_Event_V1 ev, first;
+
+    csb_v1_runtime_init(&profile, NULL);
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_MOVE_PROJECTILE;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 5);
+    ev.priority = 2u;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "first C49 is queued");
+    ev.priority = 9u;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &ev) >= 0,
+          "second C49 is queued");
+    memset(&first, 0, sizeof(first));
+    (void)dm1v1_event_extract_first(&profile.timeline_queue, &first);
+    CHECK(first.type == DM1_EVENT_MOVE_PROJECTILE && first.priority == 2u,
+          "the projectile slot does not reorder simultaneous C49 events");
+    csb_v1_runtime_cleanup(&profile);
 }
 
 static void test_c37_st21_wander_smells_current_party(void)
@@ -13931,8 +14015,11 @@ static void test_c38_centered_cell_shuffle(void)
           "F0209 normalizes centered cell from source criteria");
 }
 
-/* F0209 T0209135 updates F0179 for the whole group after a cell
- * move, then adds the dispatched C.Ticks to the aspect deadline. */
+/* F0209 T0209135 (GROUP.C 2454) calls F0179 for the whole group after a cell
+ * move only when the dispatched event had no C.Ticks. Otherwise 2096-2098
+ * already set the aspect time to the current time, so it becomes the current
+ * time plus C.Ticks and no random numbers are drawn. Measured on the original
+ * Atari ST 2.1, map 3 party (19,23) north seed 1, tick 101. */
 static void test_c38_cell_move_carries_aspect_deadline(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -13940,6 +14027,7 @@ static void test_c38_cell_move_carries_aspect_deadline(void)
     uint8_t raw[160];
     uint32_t aspect_deadline[2] = {0, 0};
     uint32_t behavior_deadline[2] = {0, 0};
+    uint32_t dispatch_time[2] = {0, 0};
     uint32_t seeds[2] = {0, 0};
     int i;
 
@@ -13950,6 +14038,7 @@ static void test_c38_cell_move_carries_aspect_deadline(void)
         make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
         queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
                            i ? 7 : 0, 1, 1);
+        dispatch_time[i] = profile.game_time;
         CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
               "C38 cell movement dispatches");
         CHECK(profile.active_group_state[0].cells == 3u && raw[87] == 3u,
@@ -13965,10 +14054,13 @@ static void test_c38_cell_move_carries_aspect_deadline(void)
             (a >= 0 ? event->c_effect : 0u);
         seeds[i] = profile.csbwin_random_seed;
     }
-    CHECK(aspect_deadline[1] == aspect_deadline[0] + 7u &&
-              behavior_deadline[1] == behavior_deadline[0],
-          "C38 carries C.Ticks only into the aspect deadline after moving");
-    CHECK(seeds[0] == seeds[1], "C.Ticks does not change source RNG draws");
+    CHECK(aspect_deadline[1] == dispatch_time[1] + 7u &&
+              aspect_deadline[0] > dispatch_time[0],
+          "C38 with C.Ticks waits exactly C.Ticks for the next aspect");
+    CHECK(behavior_deadline[1] == behavior_deadline[0],
+          "C.Ticks does not change the behavior deadline after moving");
+    CHECK(seeds[0] != seeds[1],
+          "C38 with C.Ticks skips the F0179 random numbers");
 }
 
 static void test_c38_quarter_square_repositions_before_melee(void)
@@ -14295,10 +14387,16 @@ static void test_csb_f0213_giggler_death_has_no_fixed_drop_sound(void)
           "C02 fireball C49 reaches the group square");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C02 fireball C49 impact creates and resolves its F0213 burst");
-    CHECK(profile.explosions.count > 0 &&
-              profile.explosions.entries[0].sourceC25Priority ==
+    /* F0217 calls F0190 first: the smoke of the killed creature takes the
+     * first explosion slot, the fireball the next one. */
+    CHECK(profile.explosions.count == 2 &&
+              profile.explosions.entries[0].explosionType ==
+                  C040_EXPLOSION_SMOKE &&
+              profile.explosions.entries[1].explosionType ==
+                  C000_EXPLOSION_FIREBALL &&
+              profile.explosions.entries[1].sourceC25Priority ==
                   EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34,
-          "C02 fireball impact records the immediate F0213/C25 receipt");
+          "C02 fireball impact kills first, then records the F0213/C25 receipt");
     CHECK(test_get_le16(raw, 82) == 0xffffu,
           "lethal F0213 removes the single C02 group from its Thing slot");
     CHECK(profile.audio_runtime.totalRequests == sound_requests_before + 1u &&
@@ -14714,6 +14812,17 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
         test_put_le16(raw, 72, 0u);
         test_put_le16(raw, 120, 0xfffeu);
     }
+    if (self_target >= 3) {
+        /* A floor sensor on the second teleporter, or on the last square. */
+        dungeon.thing_data_bases[3] = 120;
+        dungeon.thing_type_counts[3] = 1;
+        raw[real_format_square_offset(2, 2)] = (uint8_t)(6u << 5);
+        test_put_le16(raw, self_target == 3 ? 88 : 72, (uint16_t)(3u << 10));
+        test_put_le16(raw, 120, 0xfffeu);
+        test_put_le16(raw, 122, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+        test_put_le16(raw, 124, (uint16_t)(DM1_EFFECT_SET << 3));
+        test_put_le16(raw, 126, make_sensor_target(2, 2, 0));
+    }
     test_put_le16(raw, 100, 0xfffeu);
     test_put_le16(raw, 102, 0u);
     raw[104] = 9u;
@@ -14762,6 +14871,15 @@ static void test_c37_group_approach_teleporter_rotation(int self_target)
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C37 group chained teleporter fixture dispatches the approach event");
+    if (self_target >= 3) {
+        CHECK(profile.active_group_state[0].map_x == 2 &&
+              profile.active_group_state[0].map_y == 1,
+              "F0267 takes the group through both teleporters");
+        CHECK(raw[real_format_square_offset(2, 2)] ==
+                  (self_target == 4 ? 0xc4u : 0xc0u),
+              "F0267 calls F0276 on the last square, not on the way");
+        return;
+    }
     if (self_target == 2) {
         CHECK(test_get_le16(raw, 72) == 0u &&
               test_get_le16(raw, 120) == (uint16_t)(4u << 10) &&
@@ -22970,7 +23088,8 @@ static void test_csb_f0225_same_cell_pair(void)
 
 /* F0266 checks an adjacent C14 before linking C04 to the destination.
  * F0217 passes the packed source/destination coordinates to F0213,
- * which creates the elemental burst on the source square. */
+ * which leaves the explosion on the projectile's own square (PROJEXPL.C
+ * AP0443_ui_ProjectileMapX) and burns the group on the other one. */
 static void test_csb_f0225_destination_elemental_burst(void)
 {
     for (int element = 0; element < 4; ++element) {
@@ -23024,7 +23143,7 @@ static void test_csb_f0225_destination_elemental_burst(void)
                 (element == 3 ? C007_EXPLOSION_POISON_CLOUD :
                  element == 2 ? C006_EXPLOSION_POISON_BOLT :
                  element == 1 ? C002_EXPLOSION_LIGHTNING_BOLT : C000_EXPLOSION_FIREBALL) &&
-            p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1 &&
+            p.explosions.entries[i].mapX == 2 && p.explosions.entries[i].mapY == 1 &&
             p.explosions.entries[i].centered == (element == 3) &&
             (element != 3 || p.explosions.entries[i].cell == EXPLOSION_CELL_CENTERED) &&
             p.explosions.entries[i].attack == (element == 2 ? 63 : element == 1 ? 127 : 255))
@@ -23136,7 +23255,7 @@ static void test_csb_f0225_kinetic_then_fireball(void)
     int found_burst = 0;
     for (int i = 0; i < p.explosions.count; ++i)
         if (p.explosions.entries[i].explosionType == C000_EXPLOSION_FIREBALL &&
-            p.explosions.entries[i].mapX == 1 && p.explosions.entries[i].mapY == 1)
+            p.explosions.entries[i].mapX == 2 && p.explosions.entries[i].mapY == 1)
             found_burst = 1;
     if (reverse == 2) {
         CHECK(result == 1 && p.projectiles.count == 1 &&
@@ -26223,8 +26342,8 @@ static int test_original_c37_scent_barrier(const char *path)
                     csb_v1_dungeon_get_first_thing(&copy, l, x, y) != group.group_thing ||
                     p.active_group_state[0].map_x != x ||
                     p.active_group_state[0].map_y != y ||
-                    (test_get_le16(copy.raw_data, group.group_record_offset + 14) & 0x0300u) != 0 ||
-                    p.csbwin_random_seed != UINT32_C(1066901889))
+                    (test_get_le16(copy.raw_data, group.group_record_offset + 14) & 0x0300u) != 0x0300u ||
+                    p.csbwin_random_seed != UINT32_C(2448496398))
                     failed_case = 1;
                 p.dungeon_handle = NULL;
                 csb_v1_runtime_cleanup(&p);
@@ -34659,7 +34778,9 @@ int main(int argc, char **argv)
     test_c37_visible_diagonal_party_starts_pursuit();
     test_c32_visible_adjacent_party_enters_attack();
     test_c37_archenemy_blocked_scent_double_step();
-    test_c37_st21_blocked_scent_random_facing();
+    test_c37_st21_blocked_scent_facing();
+    test_c37_stale_party_block_enters_attack();
+    test_simultaneous_projectile_events_keep_their_order();
     test_c37_st21_wander_smells_current_party();
     test_c37_wander_follows_fresh_party_scent();
     test_c37_fmtowns_follows_fresh_party_scent();
@@ -34749,6 +34870,8 @@ int main(int argc, char **argv)
     test_c37_group_approach_teleporter_rotation(0);
     test_c37_group_approach_teleporter_rotation(1);
     test_c37_group_approach_teleporter_rotation(2);
+    test_c37_group_approach_teleporter_rotation(3);
+    test_c37_group_approach_teleporter_rotation(4);
     test_c37_group_stair_transition();
     test_explosion_c25_persistent_smoke_requeues_until_depleted();
     test_runtime_save_roundtrips_projectiles_and_explosions();
