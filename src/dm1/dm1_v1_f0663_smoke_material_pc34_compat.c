@@ -43,8 +43,8 @@ int dm1_v1_f0663_smoke_surface_receipt_pc34(
         surface->width <= 0 || surface->height <= 0 ||
         surface->indexedPixelCount != surface->width * surface->height ||
         (expectedGraphicIndex != DM1_V1_F0663_C488_POISON_SOURCE_PC34 &&
-         (expectedGraphicIndex < DM1_V1_F0663_C498_SMOKE_PATTERN_SMALL_PC34 ||
-          expectedGraphicIndex > DM1_V1_F0663_C500_SMOKE_PATTERN_LARGE_PC34)) ||
+         (expectedGraphicIndex < DM1_V1_F0663_C495_SMOKE_PATTERN_SMALL_PC34 ||
+          expectedGraphicIndex > DM1_V1_F0663_C497_SMOKE_PATTERN_LARGE_PC34)) ||
         !paletteChanges ||
         paletteChangeCount != DM1_V1_F0663_PALETTE_COUNT_PC34 ||
         memcmp(paletteChanges, kDm1V1F0663SmokePaletteChangesPc34,
@@ -80,9 +80,9 @@ int dm1_v1_f0663_smoke_material_receipt_pc34(
 {
     const int graphics[DM1_V1_F0663_SURFACE_COUNT_PC34] = {
         DM1_V1_F0663_C488_POISON_SOURCE_PC34,
-        DM1_V1_F0663_C498_SMOKE_PATTERN_SMALL_PC34,
-        DM1_V1_F0663_C499_SMOKE_PATTERN_MEDIUM_PC34,
-        DM1_V1_F0663_C500_SMOKE_PATTERN_LARGE_PC34
+        DM1_V1_F0663_C495_SMOKE_PATTERN_SMALL_PC34,
+        DM1_V1_F0663_C496_SMOKE_PATTERN_MEDIUM_PC34,
+        DM1_V1_F0663_C497_SMOKE_PATTERN_LARGE_PC34
     };
     uint32_t hashes[DM1_V1_F0663_SURFACE_COUNT_PC34] = {0u, 0u, 0u, 0u};
     uint32_t paletteHash;

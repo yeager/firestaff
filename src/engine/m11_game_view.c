@@ -66467,8 +66467,8 @@ static int m11_draw_d0c_explosion_pattern(const M11_GameViewState* state,
     if (dm1_v1_explosion_is_smoke(explosionType)) {
         DM1_V1_F0663SmokeSurfaceReceiptPc34 smokeMaterial;
         memset(&smokeMaterial, 0, sizeof(smokeMaterial));
-        if (graphicIndex < DM1_V1_F0663_C498_SMOKE_PATTERN_SMALL_PC34 ||
-            graphicIndex > DM1_V1_F0663_C500_SMOKE_PATTERN_LARGE_PC34 ||
+        if (graphicIndex < DM1_V1_F0663_C495_SMOKE_PATTERN_SMALL_PC34 ||
+            graphicIndex > DM1_V1_F0663_C497_SMOKE_PATTERN_LARGE_PC34 ||
             !m11_dm1_v1_f0663_smoke_surface_ready(
                 state, slot, graphicIndex, &smokeMaterial)) {
             return 0;

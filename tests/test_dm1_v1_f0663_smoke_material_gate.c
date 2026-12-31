@@ -12,9 +12,9 @@ int main(void)
     unsigned char alteredPalette[DM1_V1_F0663_PALETTE_COUNT_PC34];
     const int graphics[DM1_V1_F0663_SURFACE_COUNT_PC34] = {
         DM1_V1_F0663_C488_POISON_SOURCE_PC34,
-        DM1_V1_F0663_C498_SMOKE_PATTERN_SMALL_PC34,
-        DM1_V1_F0663_C499_SMOKE_PATTERN_MEDIUM_PC34,
-        DM1_V1_F0663_C500_SMOKE_PATTERN_LARGE_PC34
+        DM1_V1_F0663_C495_SMOKE_PATTERN_SMALL_PC34,
+        DM1_V1_F0663_C496_SMOKE_PATTERN_MEDIUM_PC34,
+        DM1_V1_F0663_C497_SMOKE_PATTERN_LARGE_PC34
     };
     char path[2048];
     M11_AssetLoader loader;
@@ -52,7 +52,7 @@ int main(void)
         !receipt.suppressSyntheticFallback ||
         receipt.poisonGraphicIndex != DM1_V1_F0663_C488_POISON_SOURCE_PC34 ||
         receipt.smokePatternFirstGraphicIndex !=
-            DM1_V1_F0663_C498_SMOKE_PATTERN_SMALL_PC34 ||
+            DM1_V1_F0663_C495_SMOKE_PATTERN_SMALL_PC34 ||
         receipt.replacementSourceA != 6 || receipt.replacementDestinationA != 12 ||
         receipt.replacementSourceB != 7 || receipt.replacementDestinationB != 1) goto fail;
     memcpy(alteredPalette, paletteChanges, sizeof(alteredPalette));

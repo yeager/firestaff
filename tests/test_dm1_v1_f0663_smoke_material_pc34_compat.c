@@ -5,9 +5,9 @@
 
 static void test_constants(void) {
     assert(DM1_V1_F0663_C488_POISON_SOURCE_PC34 == 488);
-    assert(DM1_V1_F0663_C498_SMOKE_PATTERN_SMALL_PC34 == 498);
-    assert(DM1_V1_F0663_C499_SMOKE_PATTERN_MEDIUM_PC34 == 499);
-    assert(DM1_V1_F0663_C500_SMOKE_PATTERN_LARGE_PC34 == 500);
+    assert(DM1_V1_F0663_C495_SMOKE_PATTERN_SMALL_PC34 == 495);
+    assert(DM1_V1_F0663_C496_SMOKE_PATTERN_MEDIUM_PC34 == 496);
+    assert(DM1_V1_F0663_C497_SMOKE_PATTERN_LARGE_PC34 == 497);
     assert(DM1_V1_F0663_SURFACE_COUNT_PC34 == 4);
     assert(DM1_V1_F0663_PALETTE_COUNT_PC34 == 16);
 }
@@ -46,9 +46,9 @@ static void test_single_surface_receipt(void) {
     assert(receipt.valid && receipt.suppressSyntheticFallback);
     assert(receipt.replacementSourceA == 6 &&
            receipt.replacementDestinationA == 12);
-    surface.graphicIndex = 497;
+    surface.graphicIndex = 498;
     assert(!dm1_v1_f0663_smoke_surface_receipt_pc34(
-        &surface, 497, palette, DM1_V1_F0663_PALETTE_COUNT_PC34, &receipt));
+        &surface, 498, palette, DM1_V1_F0663_PALETTE_COUNT_PC34, &receipt));
 }
 int main(void) {
     test_constants(); test_receipt_struct(); test_palette_changes(); test_fnv1a_null(); test_receipt_null(); test_single_surface_receipt();

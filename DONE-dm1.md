@@ -14484,3 +14484,11 @@ the number of live records, so an effect in a later slot vanished when an
 earlier one ended. They now look at every slot.
 `m11_dm1_side_creatures_real` and
 `dm1_v1_viewport_runtime_materialization_pc34_compat` cover both.
+
+## Modern spells and explosions, and smoke around the party
+
+`dm1_modern_effects.c` draws the spell shapes of CSB Modern. Smoke (C040) on
+the party's own square was missing in Original and Modern: its patterns are
+G495 to G497, which it shares with poison (F0115), and not the objects from
+G498. `dm1_modern_effects`, `dm1_v1_f0663_smoke_material_pc34_compat` and
+`m11_dm1_side_creatures_real` cover this.

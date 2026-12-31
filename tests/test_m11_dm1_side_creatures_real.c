@@ -125,6 +125,29 @@ int main(void)
             ++failed;
         }
     }
+    /* Smoke on the party's own square fills the view with the poison pattern. */
+    {
+        static uint8_t before[320 * 200];
+        struct ExplosionInstance_Compat *effect = &view.world.explosions.entries[0];
+        int changed = 0;
+        view.world.party.mapX = 1;
+        view.world.party.mapY = 7;
+        view.world.party.direction = 1;
+        memset(&view.world.explosions, 0, sizeof(view.world.explosions));
+        M11_GameView_Draw(&view, before, 320, 200);
+        view.world.explosions.count = 1;
+        effect->reserved0 = effect->centered = effect->maxFrames = 1;
+        effect->explosionType = 40;
+        effect->mapX = 1;
+        effect->mapY = 7;
+        effect->attack = 110;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        for (int i = 0; i < 320 * 200; ++i) changed += frame[i] != before[i];
+        if (changed < 5000) {
+            printf("FAIL: smoke around the party changes %d pixels\n", changed);
+            ++failed;
+        }
+    }
     M11_GameView_Shutdown(&view);
     printf("%zu side creature views, %d failed\n",
            sizeof(cases) / sizeof(cases[0]), failed);

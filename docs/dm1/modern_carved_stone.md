@@ -135,10 +135,15 @@ here, so the game's own random numbers stay as they are. In the capture tool,
 explosions out of the frame and out of the records of the view. The scene
 behind them is then drawn as if they were not there. `dm1_modern_effects.c`
 draws flames, bolts, slime, poison and smoke in the places of the original
-pixels, and their light falls on the scene. Sparks of a spell explosion keep
+pixels, and their light falls on the scene. They have the shapes of CSB
+Modern (`spell_source` in `csb_v22_gl_volume.c`), computed on the processor:
+a white-hot blast with sparks, lightning with branches that jump 13 times a
+second, a wet lump of slime and rolling clouds. What the original hides of a
+bitmap stays hidden. Sparks of a spell explosion keep
 their shape and shine through the soft pixels. All of this runs on the
 processor, in every Modern renderer that starts from the source page. An
-explosion on the party's own square fills the view, as in F0115.
+explosion on the party's own square surrounds the view, as in F0115. Its
+flames leave the middle open and also fill the full height of the side views.
 
 Thrown things come out of the frame in the same way with the carved stone.
 Each then uses the model of its floor graphic at the C2900 anchor. Weapons

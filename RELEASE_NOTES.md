@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Spells and explosions in DM1 Modern look like fire, lightning, slime and smoke with fine detail. They were soft blobs. An explosion around the party now fills the wide side views from top to bottom.
+- Smoke on the party's own square is visible in DM1, in Original and Modern. It was never drawn.
 - When a champion is brought back to life at the altar, the lightning and the burst of fire show in the niche. DM1 never drew them, and CSB Modern left its 3D view meanwhile.
 - In DM1, a spell or explosion no longer disappears from view when an older one ends.
 - Wall texts in CSB Modern are cut into the stone, and can be read from a distance and on side walls. They were pixelated up close and scribbles elsewhere.
