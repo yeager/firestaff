@@ -149,6 +149,20 @@ DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player(
     DM2_V1_DropRng *rng,
     int flask_in_hand);
 
+/* The caster's wizardry, asked for once per missing level and after that
+ * level's own draw (SKULLWIN/c_events.cpp:2338-2358).  An aura that raises
+ * wizardry makes the query itself draw from the same generator. */
+typedef int (*DM2_V1_SpellWizardryQuery)(void *context);
+
+DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player_with_query(
+    const DM2_V1_RuntimeSpellTable *table,
+    const uint8_t *runes,
+    int skill_level,
+    DM2_V1_SpellWizardryQuery wizardry,
+    void *context,
+    DM2_V1_DropRng *rng,
+    int flask_in_hand);
+
 /* DM2-007 follow-up: bounded live champion/UI state writeback.
  *
  * Source: skproject/SKWIN/SkWinCore.cpp:17521-17670 (CAST_SPELL_PLAYER side

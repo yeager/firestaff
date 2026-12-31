@@ -1,8 +1,28 @@
+## Spells and throws at creatures (2026-12)
+
+Differences 60-64 of the comparison with the DOS program. A diagnostic version
+matched 114 casts and 111 throws beside creatures; this version itself has not
+been measured side by side.
+
+- A rune spell flies the way the caster faces, which a blow may have turned
+  from the party's direction (`c_hero.cpp:688-721`). As after a throw, the
+  party cannot walk into its own missile for four ticks.
+- Each spell level the caster lacks draws a number first and asks for wizardry
+  after it (`c_events.cpp:2338-2358`). The query draws as well under an aura.
+- A throw has 0 to 15 points of luck (`c_querydb.cpp:2257-2262`).
+- The throw zones beside a door are as wide as elsewhere: the original tests for
+  0x11 where the click stores a tile type (`_121e_0351`). Read in the binary,
+  not recorded.
+- A shove is taken in before the party's pace is counted down
+  (`startend.cpp:831-837`).
+
 ## Walking pace and light spells (2026-12)
 
 Differences 52-59 of the comparison with the DOS program, which matched ten
-walks and 27 rune spells with a diagnostic version. This version itself has not
-been measured side by side.
+walks and 27 rune spells with a diagnostic version. Measured side by side
+afterwards, this version matches the ten walks, the first spell recording, the
+five fights and 34 of 35 quiet recordings; the last one needed the shove fix
+below.
 
 - A step forward or back waits half the walk delay before the party leaves its
   square (`c_move.cpp:264-300`). An unladen party walks one square every other

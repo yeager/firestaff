@@ -35,6 +35,15 @@ static void expect_true(int condition, const char *label)
     }
 }
 
+/* An aura that raises wizardry draws a number inside the query. */
+static int g_wizardry_queries;
+static int drawing_wizardry(void *context)
+{
+    ++g_wizardry_queries;
+    (void)dm2_v1_drops_rand24((DM2_V1_DropRng *)context);
+    return 200;
+}
+
 static void set_word(DM2_V1_GdatEntry *entry,
                      int spell_index,
                      int field,
@@ -284,6 +293,27 @@ static void test_cast_success_branches(void)
                     DM2_OBJECT_EFFECT_POISON_CLOUD) ==
                     DM2_PROJ_SUBTYPE_MAGICAL_POISON_CLOUD,
                 "source object effects map to matching projectile subtypes");
+
+    {
+        /* c_events.cpp:2338-2358: each missing level draws, then asks. */
+        DM2_V1_DropRng live = g_rng, plain = g_rng;
+        int missing, compared = 0;
+        r = dm2_v1_spell_cast_player_with_query(&table, fireball, 0,
+            drawing_wizardry, &live, &live, 0);
+        missing = r.bp08;
+        /* 115 is the ceiling, so a draw of 116 or more ends the cast. */
+        (void)dm2_v1_drops_rand24(&plain);
+        while (compared < missing) {
+            const int draw = (int)(dm2_v1_drops_rand24(&plain) & 0x7fu);
+            (void)dm2_v1_drops_rand24(&plain);
+            ++compared;
+            if (draw > 115) break;
+        }
+        expect_true(missing > 1 && g_wizardry_queries == compared,
+                    "wizardry is asked for once per draw");
+        expect_true(memcmp(&live, &plain, sizeof(live)) == 0,
+                    "the query's own draws follow each level's draw");
+    }
 
     r = dm2_v1_spell_cast_player(&table, reflector, 60, 60, &g_rng, 0);
     expect_true(r.cast_success && r.spell_index == 12 &&

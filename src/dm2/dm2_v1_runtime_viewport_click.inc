@@ -71,8 +71,11 @@ static int dm2_runtime_hero_strength(DM2_V1_RuntimeState *rt, int index,
                                      uint16_t item, int hand, int skill)
 {
     DM2_V1_Hero *hero = &rt->source_party.hero[index];
-    const uint8_t ability = (uint8_t)dm2_runtime_hero_ability(
-        rt, hero, DM2_ABILITY_STRENGTH);
+    /* c_querydb.cpp:2257-2262: 0 to 15 points of luck, drawn before the
+     * ability query, which may draw as well. */
+    const int luck = (int)(dm2_v1_drops_rand24(&rt->session_rng) & 15u);
+    const uint8_t ability = (uint8_t)(luck + dm2_runtime_hero_ability(
+        rt, hero, DM2_ABILITY_STRENGTH));
     const uint16_t load = (uint16_t)dm2_v1_hero_get_max_load_raw(hero, 0);
     const uint16_t weight = (uint16_t)dm2_runtime_item_weight(rt, item);
     const uint8_t level =
@@ -695,7 +698,7 @@ int dm2_v1_runtime_viewport_click_stage(int screen_x, int screen_y, int stage)
     const int y = screen_y - rt->source_click_scene_y;
     const DM2_V1_GameState *game;
     DM2_V1_DungeonData *dungeon;
-    int holding, tx, ty, raw, type, first;
+    int holding, tx, ty, raw, type;
     if (!dm2_runtime_click_ready(rt) || x < 0 || y < 0 || x >= DM2_VP_WIDTH ||
         y >= DM2_VP_HEIGHT) return 0;
     holding = rt->leader_hand_object != 0u && rt->leader_hand_object != 0xffffu;
@@ -711,13 +714,14 @@ int dm2_v1_runtime_viewport_click_stage(int screen_x, int screen_y, int stage)
     /* Nothing goes past a wall, or a trick wall that is closed. */
     if (type == 0 || (type == 6 && !(raw & 4))) return 0;
     if (dm2_runtime_table_put(rt, x, y)) return 1;
-    /* _121e_0351: rectangles 765/766, or 768/769 beside a door. */
-    first = type == 4 ? 768 : 765;
+    /* _121e_0351 keeps narrower rectangles, 768/769, for v1e0530 == 0x11,
+     * but CLICK_VWPT stores the tile type there, 0 to 7, so SKULL.EXE throws
+     * through 765/766 beside a door as well. */
     for (int side = 0; side < 2; ++side) {
         DM2_V1_InterfaceRect zone;
         memset(&zone, 0, sizeof(zone));
         if (!dm2_v1_boot_query_blit_rect_for_dimensions(rt->boot,
-                (uint16_t)(first + side), DM2_VP_WIDTH, DM2_VP_HEIGHT, &zone) ||
+                (uint16_t)(765 + side), DM2_VP_WIDTH, DM2_VP_HEIGHT, &zone) ||
             x < zone.x || y < zone.y ||
             x >= zone.x + zone.w || y >= zone.y + zone.h)
             continue;

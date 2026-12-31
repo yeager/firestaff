@@ -306,11 +306,29 @@ static void dm2_cast_player_classify_timer(
     }
 }
 
+static int dm2_spell_fixed_wizardry(void *context)
+{
+    return *(const int *)context;
+}
+
 DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player(
     const DM2_V1_RuntimeSpellTable *table,
     const uint8_t *runes,
     int skill_level,
     int wizardry,
+    DM2_V1_DropRng *rng,
+    int flask_in_hand)
+{
+    return dm2_v1_spell_cast_player_with_query(table, runes, skill_level,
+        dm2_spell_fixed_wizardry, &wizardry, rng, flask_in_hand);
+}
+
+DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player_with_query(
+    const DM2_V1_RuntimeSpellTable *table,
+    const uint8_t *runes,
+    int skill_level,
+    DM2_V1_SpellWizardryQuery wizardry,
+    void *context,
     DM2_V1_DropRng *rng,
     int flask_in_hand)
 {
@@ -326,7 +344,7 @@ DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player(
     r.wizard_skill = skill_level;
     r.failure.glob_var = -1;
 
-    if (!table || !runes || !rng) {
+    if (!table || !runes || !rng || !wizardry) {
         r.failure_class = 0x20;
         dm2_v1_spell_proceed_failure(0x20, &r.failure);
         return r;
@@ -371,11 +389,12 @@ DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player(
      * Any draw above min(wizardry + 15, 115) fails the spell and awards the
      * XP shifted right by the missing levels. SPX v4 skspell.cpp:139 shifts
      * left; both DOS decompilations (also SKWINDOS/dm2bye.cpp:4096) shift
-     * right. */
-    chance = wizardry + 15;
-    if (chance > 115) chance = 115;
+     * right.  The ability is queried after each draw. */
     for (int missing = r.bp08 - skill_level; missing > 0; --missing) {
-        if ((int)(dm2_v1_drops_rand24(rng) & 0x7fu) > chance) {
+        const int draw = (int)(dm2_v1_drops_rand24(rng) & 0x7fu);
+        chance = wizardry(context) + 15;
+        if (chance > 115) chance = 115;
+        if (draw > chance) {
             int shift = r.bp08 - skill_level;
             r.skill_exp = shift > 30 ? 0 : r.skill_exp >> shift;
             r.cooldown_ticks = 0;

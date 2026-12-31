@@ -5349,7 +5349,10 @@ static int dm2_runtime_spell_create_missile(
     map = rt->dungeon_level;
     x = dm2_v1_runtime_get_party_x();
     y = dm2_v1_runtime_get_party_y();
-    dir = rt->view_dir & 3;
+    /* SHOOT_CHAMPION_MISSILE (SKULLWIN/c_hero.cpp:688-721): the way the
+     * caster faces, which a blow or an attack may have turned from the
+     * party's own direction. */
+    dir = hero->absdir & 3;
     if (map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
         x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map] ||
         !dungeon->raw_data || dungeon->raw_size <= 0) return 0;
@@ -5897,6 +5900,13 @@ typedef struct {
     int index;
 } DM2_RuntimeWoundContext;
 static int16_t dm2_runtime_wound_ability(void *context, DM2_Ability ability);
+static void dm2_runtime_party_threw(DM2_V1_RuntimeState *rt, int dir);
+
+/* c_events.cpp:2343: the ability query behind each draw of a cast. */
+static int dm2_runtime_spell_wizardry(void *context)
+{
+    return dm2_runtime_wound_ability(context, DM2_ABILITY_WIZARDRY);
+}
 
 int dm2_v1_runtime_cast_spell_player(
     int hero_index, int hand_index,
@@ -5959,19 +5969,13 @@ int dm2_v1_runtime_cast_spell_player(
             rt, hero, table.records[spell_index].skill);
     {
         DM2_RuntimeWoundContext caster;
-        int spell_wizardry = 0;
         caster.rt = rt;
         caster.hero = hero;
         caster.index = hero_index;
-        /* The loop's ability query is skipped when no level is missing. */
-        if (spell_index >= 0 &&
-            table.records[spell_index].difficulty +
-                ((uint8_t)hero->rune[0] - 0x5f) > spell_skill)
-            spell_wizardry = dm2_runtime_wound_ability(
-                &caster, DM2_ABILITY_WIZARDRY);
-        receipt.cast = dm2_v1_spell_cast_player(
+        receipt.cast = dm2_v1_spell_cast_player_with_query(
             &table, (const uint8_t *)hero->rune, spell_skill,
-            spell_wizardry, &rt->session_rng, empty_flask_hand >= 0);
+            dm2_runtime_spell_wizardry, &caster, &rt->session_rng,
+            empty_flask_hand >= 0);
     }
     receipt.valid = receipt.cast.valid;
     receipt.source_owner_available = 0;
@@ -6095,6 +6099,7 @@ int dm2_v1_runtime_cast_spell_player(
             if (out_receipt) *out_receipt = receipt;
             return 1;
         }
+        dm2_runtime_party_threw(rt, hero->absdir);
         dm2_runtime_spell_finish(rt, hero_index, &receipt.cast);
         receipt.source_owner_available = 1;
         receipt.applied = 1;
@@ -28187,15 +28192,11 @@ static int dm2_runtime_stair_direction(DM2_V1_DungeonData *dungeon, int map,
 
 /* The party half of _12b4_0d75 (skcrture.cpp:1531-1554): each living champion
  * notices the shove one time in four, and the party moves if anyone does. */
-static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
+static void dm2_runtime_take_creature_push(DM2_V1_RuntimeState *rt)
 {
     int dir, force, x, y, delay = 0, alive = 0, load = 0;
     int16_t weight[DM2_MAX_HEROES] = {0, 0, 0, 0};
     if (!rt) return;
-    /* A shove that had to wait for the party's pace. */
-    if (rt->pushed_step_wait > 0 && --rt->pushed_step_wait == 0 &&
-        !rt->source_creature_push)
-        (void)dm2_runtime_move_internal(rt->pushed_step_dir, 0, 1, 0, NULL);
     if (!rt->source_creature_push) return;
     dir = rt->source_creature_push - 1;
     force = rt->source_creature_push_force;
@@ -28224,6 +28225,16 @@ static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
     }
     (void)dm2_runtime_move_internal(dir, 0, 1, delay,
                                     delay > 0 ? weight : NULL);
+}
+
+/* A timer sets the shove, and the same turn of the main loop then counts the
+ * party's pace down once (SKULLWIN/startend.cpp:831-837). */
+static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt)
+{
+    if (!rt) return;
+    dm2_runtime_take_creature_push(rt);
+    if (rt->pushed_step_wait > 0 && --rt->pushed_step_wait == 0)
+        (void)dm2_runtime_move_internal(rt->pushed_step_dir, 0, 1, 0, NULL);
 }
 
 /* ATTACK_DOOR on a closed door with the given power; fire asks door bit 7
