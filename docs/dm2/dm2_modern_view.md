@@ -102,6 +102,10 @@ its square is, and depth only decides what hides what.
   square of the parapet, as in the wall pictures.
 - Rain is not a picture of a square, so `dm2_modern_tap_rain` records its
   strength and wind. `draw_rain` lets drops fall through the squares ahead.
+- The whirlwind (type 2) and the living fire (55) have no body. `add_spirit`
+  gives their pictures an effect that the sprite shader draws. The fall of rock
+  (24) is built from blocks by `stand_rockfall`, which goes by the number of
+  the picture for its state.
 - Thrown items fly as the same models. Weapons have pictures 0x0c (across the
   view), 8 (coming) and 9 or 10 (going), and `aim_flyer` turns the model the
   way the picture points.
@@ -180,7 +184,8 @@ Its output holds original graphics. Keep it out of Git.
   own colors. The Macintosh edition has not been tried in 3D.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
-- The swirling gates 60 and 65, whirlwinds, fire elementals and falling rocks
-  are flat pictures.
+- The hovering skeleton (type 73) is a flat picture.
+- The fall of rock (24) and the living fire (55) are not on any map at the
+  start. They have only been looked at in made-up scenes, not in a game.
 - The machine in WALL_GFX 92, the roots in 105 and the shop sign 114 keep
   their picture.

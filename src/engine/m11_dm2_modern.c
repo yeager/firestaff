@@ -58,7 +58,7 @@ int dm2_modern_fixture_known(int type)
     switch (type) {
     case 4: case 5: case 6: case 7: case 8: case 19: case 20: case 22: case 25: case 36:
     case 37: case 39: case 45: case 57: case 59: case 60: case 77: case 85:
-    case 17: case 26: case 41: case 46: case 47: case 58: case 61: case 62: case 63: case 70:
+    case 17: case 24: case 26: case 41: case 46: case 47: case 58: case 61: case 62: case 63: case 70:
     case 71: case 81: case 84: case 27: case 42: case 43: case 48: case 49: case 50: case 51:
     case 52: case 53: case 69: case 76: case 87:
         return 1;
@@ -538,6 +538,10 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
     f->type = p->type;
     f->heading = (p->heading + scene->direction) & 3;
     creature_place(p, &f->x, &f->z);
+    if (p->type == 24) {
+        f->out = (float)p->field;
+        return 1;
+    }
     if (p->type == 70) {
         /* How far its shutter is up: the empty part of the picture's middle. */
         int empty = 0;
@@ -1152,6 +1156,29 @@ static void add_spell(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_Mo
 
 /* Adds what one recorded view shows. Views beside the party's own give only
  * the squares that choose_views left to them. */
+/* Creatures of wind and fire have no body. They are as large as their picture.
+ * The whirlwind is type 2 and the living fire 55: it flares up in pictures 0
+ * to 4 and 8, goes out in 9 and shows its face in those named below. */
+static void add_spirit(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_ModernQuad *quad)
+{
+    static const float glow[3] = { 1.0f, 0.52f, 0.20f };
+    const float depth = quad->z + DM2_SCENE_EYE;
+    if (p->type == 2) quad->effect = 9;
+    if (p->type == 55) {
+        quad->effect = p->field < 4 || p->field == 7 || p->field == 8 || p->field == 9 ? 1 :
+            p->field == 4 || p->field == 5 || p->field == 6 || (p->field >= 0x10 && p->field <= 0x15) ||
+            p->field == 0x1c ? 10 : 11;
+        add_lamp(scene, (quad->x + 0.5f * quad->w - DM2_SCENE_CENTER_X) * depth / DM2_SCENE_FOCAL,
+                 (DM2_SCENE_HORIZON - quad->y - 0.5f * quad->h) * depth / DM2_SCENE_FOCAL, quad->z,
+                 0.65f, glow);
+    }
+    if (quad->effect) {
+        quad->thick = 0;
+        quad->relight = 1.0f;
+        memset(quad->part, 0, sizeof(quad->part));
+    }
+}
+
 static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256][3],
                     uint64_t palette_key, int scale)
 {
@@ -1236,6 +1263,7 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             !cut_screen(wall_screen(p->type), &list->pictures[i], p->side,
                         scene->style ? out : 0.0f, &quad)) continue;
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13) add_spell(scene, p, &quad);
+        if (p->kind == DM2_MODERN_CREATURE && p->category == 15) add_spirit(scene, p, &quad);
         if (scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         scene->quads[scene->quad_count++] = quad;
         if (distant) spread_out(scene, &quad);
@@ -1355,6 +1383,10 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         for (int i = 0; i < 3; ++i)
             scene->fog[i] = ceiling.count > 0 ?
                 0.5f * (float)(ceiling.sum[i] / ceiling.count) : 0.0f;
+        /* The wind has no light of its own. */
+        for (int i = 0; i < scene->quad_count; ++i)
+            if (scene->quads[i].effect == 9)
+                scene->quads[i].relight = fminf(1.0f, 0.78f + 0.4f * scene->day);
     }
     return 1;
 }

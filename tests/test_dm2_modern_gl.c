@@ -347,6 +347,28 @@ int main(int argc, char **argv)
         check_glide(&room, 0, 0, 1, "a turn to the right");
         check_glide(&room, 0, 0, -1, "a turn to the left");
         check_glide(&room, 0, -1, 0, "a step back");
+        /* A fall of rock looks different while it falls, stands and breaks. */
+        look_at_room(&room, 3, 3, 1);
+        room.fixture_count = 1;
+        room.fixtures[0] = (DM2_ModernFixture){ .type = 24, .z = 1.0f };
+        for (int i = 0; i < 4; ++i) {
+            static const float states[4] = { 0x2a, 0x12, 0x8a, 0x32 };
+            room.fixtures[0].out = states[i];
+            check(dm2_modern_gl_render(&room, image, W * 4), "a fall of rock");
+            check(i == 0 || apart(image, other) > 0.05, "the rock has moved");
+            memcpy(other, image, sizeof(image));
+        }
+        room.fixture_count = 0;
+        /* A whirlwind and living fire. */
+        room.quad_count = 1;
+        for (int effect = 9; effect <= 11; ++effect) {
+            room.quads[0] = (DM2_ModernQuad){ .x = 67, .y = 25, .w = 89, .h = 80,
+                .z = 0.8f, .relight = 1.0f, .effect = effect };
+            check(dm2_modern_gl_render(&room, image, W * 4) && apart(image, other) > 0.05,
+                  "wind and fire");
+            memcpy(other, image, sizeof(image));
+        }
+        room.quad_count = 0;
     }
     /* Rain, and the parapet of the battlements. */
     {

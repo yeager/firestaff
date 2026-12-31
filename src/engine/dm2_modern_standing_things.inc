@@ -537,6 +537,45 @@ static void stand_moss(const Dm2Frame *frame, const DM2_ModernFixture *f)
     }
 }
 
+/* A heap of rock that falls into a cave passage and can be broken up. Its
+ * picture number is in f->out: 0x1e to 0x2a and 0xa6 to 0xaa fall, 0x12 is
+ * whole, 0x82 to 0x8a break and 0x2e to 0x3a are what is left. */
+static void stand_rockfall(const Dm2Frame *frame, const DM2_ModernFixture *f)
+{
+    static const Dm2Paint rock = { {1.05f, 0.44f, 0.15f}, 0 };
+    /* Middle, width and height, in the pixels of the whole heap (146x111). */
+    static const uint8_t rocks[13][4] = {
+        { 16, 88, 36, 46 }, { 52, 98, 50, 28 }, { 88, 99, 38, 26 }, { 125, 90, 44, 44 },
+        { 14, 52, 32, 52 }, { 48, 66, 46, 50 }, { 84, 73, 38, 46 }, { 119, 60, 52, 48 },
+        { 24, 21, 32, 28 }, { 55, 32, 38, 36 }, { 77, 15, 36, 24 }, { 110, 28, 60, 50 }, { 90, 45, 34, 34 } };
+    const int state = (int)f->out;
+    const float lift = state == 0x1e ? 0.95f : state == 0x22 ? 0.62f : state == 0x26 ? 0.40f :
+        state == 0x2a ? 0.24f : state == 0xa6 ? 0.12f : state == 0xaa ? 0.04f : 0.0f;
+    const float size = lift > 0.1f ? 0.72f : 1.0f;
+    const int left = state == 0x2e ? 8 : state == 0x32 ? 4 : state == 0x36 || state == 0x3a ? 0 : 13;
+    DM2_ModernFixture place = *f;
+    place.out = 0;
+    for (int i = 0; i < left; ++i) {
+        const float drop = state == 0x32 ? 0.5f : state == 0x2e && i > 3 ? 0.75f : 1.0f;
+        const float x = 112 + 0.78f * ((float)rocks[i][0] - 73);
+        const float y = 103 - 0.78f * (111 - (float)rocks[i][1]) * drop -
+            lift * 78 * (0.5f + hash3(i, 1, 24, 171));
+        const float whole = state == 0x8a && (i == 6 || i == 12) ? 0.0f :
+            state == 0x8a && (i == 5 || i == 2) ? 0.80f : state == 0x86 && i == 6 ? 0.60f :
+            state == 0x82 && i == 6 ? 0.88f : size * drop;
+        if (whole <= 0 || y < 12) continue;
+        stand_block(frame, &place, x, y, 10 * (hash3(i, 2, 24, 172) - 0.5f), 0.42f * (float)rocks[i][2] * whole,
+                    0.43f * (float)rocks[i][3] * whole, (17 + 6 * hash3(i, 3, 24, 173)) * whole,
+                    0.60f * (hash3(i, 4, 24, 174) - 0.5f), 0.62f, &rock);
+    }
+    if (state >= 0x2e && state <= 0x3a)
+        for (int i = 0; i < (state == 0x3a ? 9 : 26); ++i) {
+            const float grain = 1.4f + 3.0f * hash3(i, 5, 24, 175);
+            wall_ball(&place, 112 + 110 * (hash3(i, 6, 24, 176) - 0.5f), 103.5f - 0.6f * grain,
+                      50 * (hash3(i, 7, 24, 177) - 0.5f), 1.4f * grain, grain, 1.2f * grain, &rock);
+        }
+}
+
 static int add_standing(const Dm2Frame *frame, const DM2_ModernFixture *place)
 {
     DM2_ModernFixture loose = *place;
@@ -545,6 +584,7 @@ static int add_standing(const Dm2Frame *frame, const DM2_ModernFixture *place)
     stand_way(frame, place->heading);
     switch (f->type) {
     case 17: stand_ore(frame, f); break;
+    case 24: stand_rockfall(frame, f); break;
     case 26: stand_cauldron(frame, f); break;
     case 41: stand_reactor(frame, f); break;
     case 46: stand_case(frame, f); break;

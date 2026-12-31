@@ -63,7 +63,8 @@ typedef struct DM2_ModernQuad {
     float aside, plane;
     int effect;           /* 0 the picture, 1 flames, 2 water, 3 blood, 4 a ball
                              of fire, 5 of cold and 6 of green light, 7 a
-                             pale shine, 8 the rim of a gate */
+                             pale shine, 8 the rim of a gate, 9 a whirlwind,
+                             10 living fire and 11 the same from behind */
 } DM2_ModernQuad;
 
 /* An alcove in the wall of an open square. Side 0 is the far wall, 1 the

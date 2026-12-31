@@ -13,6 +13,7 @@
 - Combat in Dungeon Master II follows the original's rules for luck, armor, wounds, poison, thrown items, arrows and spells. Creatures cry out when hurt, and sounds are heard from as far away as in the original.
 - DM1 on Atari ST and Amiga shows the champions' status boxes, bars, party icons and damage pictures again, fireballs and thrown items fly in a new game, and the original's own screens appear when the party dies. An original Amiga save brings its portraits.
 - In DM1 the spell area no longer goes black after a spell cast while an attack menu is open.
+- Whirlwinds in DM2 Modern are spinning funnels of wind and leaves, living fire burns and lights the walls, and falling rock is solid. More rain falls close to you.
 - Steps and turns glide in DM2 Modern instead of jumping from picture to picture. The game reacts as quickly as before. Set `FIRESTAFF_DM2_MODERN_GLIDE=0` to turn it off. Alcoves right beside the party are real openings too.
 - The things on the walls of Dungeon Master II are solid in DM2 Modern: the machines of the shops, the red banner with the eye, the standing stones in the forest, the gargoyle with its torch, the talking terminal, the mill wheel, chains, key holes, pictures, crystals and plants. Holes in the rock are real holes, and the magic gate swirls and lights its room.
 - It rains in the 3D view of DM2 Modern again: drops fall with the wind between you and the walls and splash on the ground. The battlements have their coping and horned masks.
