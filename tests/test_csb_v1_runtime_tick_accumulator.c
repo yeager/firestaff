@@ -3898,6 +3898,80 @@ static void test_csb_open_pit_removes_destination_group(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+/* MOVESENS.C F0267:596-663 and TIMELINE.C F0249: a fall kills the group on the
+ * square it came from. Its events there are deleted, and on the Atari ST the
+ * smoke then falls through the open pit together with its C25 event. */
+static void test_csb_open_pit_fall_kill_smoke_and_events(void)
+{
+    static const CSB_V1_VariantId variants[2] = {
+        CSB_V1_VARIANT_ST21_EN, CSB_V1_VARIANT_FMTOWNS_EN };
+    for (int n = 0; n < 2; ++n) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        struct DM1_Event_V1 aspect;
+        uint8_t raw[256];
+        int smoke, aspects = 0, advances = 0;
+        const int level = n == 0 ? 1 : 0;
+
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.level_count = 2;
+        dungeon.level_widths[1] = dungeon.level_heights[1] = 3;
+        dungeon.level_offsets[1] = 9;
+        dungeon.map_levels[1] = 1;
+        dungeon.square_first_thing_base = 100;
+        dungeon.square_first_thing_count = 2;
+        dungeon.thing_data_bases[4] = 112;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(1, 1)] = (uint8_t)((2u << 5) | 0x10u);
+        raw[9 + real_format_square_offset(1, 1)] = (uint8_t)(1u << 5);
+        test_put_le16(raw, 76, 0);
+        test_put_le16(raw, 78, 0);
+        for (int i = 80; i < 88; i += 2) test_put_le16(raw, i, 1);
+        test_put_le16(raw, 100, (uint16_t)(4u << 10));
+        test_put_le16(raw, 102, THING_NONE);
+        test_put_le16(raw, 112, THING_ENDOFLIST);
+        test_put_le16(raw, 114, THING_ENDOFLIST);
+        raw[116] = CREATURE_TYPE_GIGGLER;
+        raw[117] = 0xffu;
+        test_put_le16(raw, 118, 1);
+        test_put_le16(raw, 126, 0);
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[n];
+        p.dungeon_handle = &dungeon;
+        p.current_level = 0;
+        p.party_x = p.party_y = 2;
+        p.csbwin_random_seed = 1u;
+        p.csbwin_random_seed_valid = 1;
+        memset(&aspect, 0, sizeof(aspect));
+        aspect.type = DM1_EVENT_UPDATE_ASPECT_GROUP;
+        aspect.map_time = DM1_MAP_TIME_MAKE(0, p.game_time + 50);
+        aspect.b_mapX = aspect.b_mapY = 1;
+        CHECK(dm1v1_event_add(&p.timeline_queue, &aspect) >= 0,
+              "the falling group has an aspect event");
+        queue_square_event(&p, DM1_EVENT_PIT, DM1_EFFECT_SET, 1, 1);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+              test_get_le16(raw, 112) == THING_NONE,
+              "the fall kills the group");
+        smoke = find_live_explosion_type(&p, C040_EXPLOSION_SMOKE);
+        CHECK(smoke >= 0 && p.explosions.entries[smoke].mapIndex == level &&
+              p.explosions.entries[smoke].mapX == 1 &&
+              p.explosions.entries[smoke].mapY == 1,
+              n == 0 ? "Atari ST smoke falls through the pit"
+                     : "FM Towns smoke levitates over the pit");
+        for (int i = 0; i < p.timeline_queue.eventCount; ++i) {
+            const struct DM1_Event_V1 *e = &p.timeline_queue.events[
+                p.timeline_queue.timeline[i]];
+            if (e->type == DM1_EVENT_UPDATE_ASPECT_GROUP) ++aspects;
+            if (e->type == DM1_EVENT_EXPLOSION &&
+                (int)DM1_MAP_TIME_MAP(e->map_time) == level) ++advances;
+        }
+        CHECK(aspects == 0, "F0189 deletes the group's events on its old square");
+        CHECK(advances == 1, "the C25 event follows the smoke");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_csb_open_pit_triggers_destination_sensor(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -7021,6 +7095,8 @@ static void test_c37_hidden_approach_respects_last_move_cadence(void)
           "hidden C7 keeps its group in place before half MovementTicks");
     CHECK(profile.active_group_state[0].last_move_time == 0u,
           "hidden C7 deferral preserves LastMoveTime");
+    CHECK((profile.active_group_state[0].directions & 1u) == 1u,
+          "F0209 turns the waiting group towards an unseen target");
     event_index = find_queued_event_type(
         &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
     CHECK(event_index >= 0 &&
@@ -34537,6 +34613,7 @@ int main(int argc, char **argv)
     test_f0267_self_teleporter_rotated_cell();
     test_f0249_chained_teleporter_skips_intermediate_sensor();
     test_csb_open_pit_removes_destination_group();
+    test_csb_open_pit_fall_kill_smoke_and_events();
     test_csb_open_pit_triggers_destination_sensor();
     test_f0249_explosion_teleporter_is_silent();
     test_csb_open_pit_moves_empty_party();

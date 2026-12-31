@@ -9333,6 +9333,11 @@ static int csb_v1_runtime_apply_group_consequences_at_square_internal(
                     target_map_index,
                     target_x,
                     target_y, source_level, source_x, source_y) == 2) {
+                /* MOVESENS.C F0267:654-663: F0189 deletes the group on the
+                 * square it came from, so its events there go as well. */
+                if (source_level >= 0)
+                    csb_v1_runtime_delete_group_events_at_square(
+                        profile, source_level, source_x, source_y);
                 if (out_group_alive) *out_group_alive = 0;
                 break;
             }
@@ -10396,6 +10401,29 @@ static int csb_v1_runtime_c0_wander_remaining_ticks(
     const CSB_V1_RuntimeActiveGroupState *state,
     int movement_ticks);
 
+/* GROUP.C F0209:2180-2184 and 2217-2221. T0209061 lies inside the wander
+ * loop, also for a group that approaches or flees. When the step is not due
+ * yet, M004 is drawn, and the group turns towards the step if it is zero or
+ * the visible party is within the smell range (always when it is unseen). */
+static void csb_v1_runtime_f0209_turn_before_step(
+    CSB_V1_RuntimeProfile *profile, uint16_t group_thing,
+    uint8_t *thing_record, const struct DM1_DispatchRecord_V1 *record,
+    int direction, int creature_count, int creature_size,
+    int visible_distance)
+{
+    struct DM1CreatureInfo_Compat info;
+    int smell_range = 0;
+    const int draw = csb_v1_runtime_main_random2(profile);
+
+    if (csb_v1_runtime_creature_info(profile, (int)thing_record[4], &info))
+        smell_range = (info.ranges >> 8) & 0x0f;
+    if (draw != 0 && visible_distance > smell_range) return;
+    csb_v1_runtime_set_active_group_direction_group(
+        profile, group_thing, thing_record,
+        record->mapIndex, record->mapX, record->mapY,
+        direction, creature_count, creature_size);
+}
+
 static void csb_v1_runtime_apply_c5_flee_behavior(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -10633,7 +10661,11 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
             }
         }
     }
-    if (!moved) {
+    if (selected_direction >= 0 && cadence_remaining > 0) {
+        csb_v1_runtime_f0209_turn_before_step(
+            profile, group_thing, thing_record, record, selected_direction,
+            creature_count, creature_size, visible_distance);
+    } else if (!moved) {
         csb_v1_runtime_set_active_group_direction_group(
             profile, group_thing, thing_record,
             record->mapIndex, record->mapX, record->mapY,
@@ -11143,6 +11175,9 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                                 profile, active_state, movement_ticks);
                             if (cadence_remaining > 0) {
                                 movement_ticks = cadence_remaining;
+                                csb_v1_runtime_f0209_turn_before_step(
+                                    profile, group_thing, thing_record, record,
+                                    wander_dir, creature_count, creature_size, 0);
                             } else {
                                 wandered = csb_v1_runtime_move_group_thing_to_square(
                                     profile, dungeon, group_thing, record->mapIndex,
@@ -11382,6 +11417,9 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                                 profile, active_state, movement_ticks);
                         if (cadence_remaining > 0) {
                             movement_ticks = cadence_remaining;
+                            csb_v1_runtime_f0209_turn_before_step(
+                                profile, group_thing, thing_record, record,
+                                wander_dir, creature_count, creature_size, 0);
                         } else {
                             wandered = csb_v1_runtime_move_group_thing_to_square(
                                 profile, dungeon, group_thing,
@@ -11734,9 +11772,27 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     active_state = csb_v1_runtime_active_group_state_for_thing(
                         profile, group_thing);
                 }
+                if (double_move) {
+                    /* T0209089 asks for the sound before T0209061. */
+                    static const int dx[4] = { 0, 1, 0, -1 };
+                    static const int dy[4] = { -1, 0, 1, 0 };
+                    csb_v1_runtime_request_buzz_sound(
+                        profile,
+                        record->mapX + 2 * dx[selected_move_direction],
+                        record->mapY + 2 * dy[selected_move_direction]);
+                }
                 cadence_remaining = csb_v1_runtime_c0_wander_remaining_ticks(
                     profile, active_state, movement_ticks);
                 if (cadence_remaining > 0) {
+                    csb_v1_runtime_f0209_turn_before_step(
+                        profile, group_thing, thing_record, record,
+                        selected_move_direction, creature_count, creature_size,
+                        c38_approach_mode == 2
+                            ? csb_v1_runtime_f0200_visible_party_distance(
+                                  profile, creature_profile, group_thing,
+                                  creature_count, record->mapIndex,
+                                  record->mapX, record->mapY)
+                            : visible_distance);
                     /* GROUP.C's C7 path reaches T0209061 after applying the
                      * visible-run interval; that label halves it again and
                      * subtracts elapsed time since LastMoveTime. */
@@ -11758,8 +11814,6 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
                     if (moved) {
                         int group_alive = 1;
                         int consequence_moves;
-                        csb_v1_runtime_request_buzz_sound(
-                            profile, target_x, target_y);
                         csb_v1_runtime_request_creature_movement_sound(
                             profile, (int)thing_record[4],
                             target_x, target_y);
@@ -14821,6 +14875,9 @@ static int csb_v1_runtime_drop_creature_fixed_possessions(
             creature_type, source_cell, rng, csb_reserve_fixed_drop,
             csb_publish_fixed_drop, &ctx, &weapon_dropped) || ctx.failed) return 0;
 
+    /* SOUND.C F0064 refuses a request with a mode on another map than the
+     * party's. */
+    if (sound_mode > 0 && level != profile->current_level) sound_mode = -1;
     if (sound_mode >= 0) {
         CsbV1AudioRequest request;
         memset(&request, 0, sizeof(request));
@@ -14890,6 +14947,9 @@ static int csb_v1_runtime_drop_group_slot_possessions(
         thing = next_thing;
     }
     csb_v1_runtime_write_u16(group_record + 2, 0xFFFEu);
+    /* SOUND.C F0064 refuses a request with a mode on another map than the
+     * party's. */
+    if (sound_mode > 0 && level != profile->current_level) sound_mode = -1;
     if (saw_possession && sound_mode >= 0) {
         CsbV1AudioRequest request;
         memset(&request, 0, sizeof(request));
@@ -32562,6 +32622,67 @@ static int csb_v1_runtime_f0249_move_imported_c14(
     return 1;
 }
 
+/* MOVESENS.C F0267 for an explosion on its own square. F0264 lets explosions
+ * fall through pits on the Atari ST only (MEDIA014, BUG0_26). Returns 1 when
+ * the explosion ends up on another square. */
+static int csb_v1_runtime_f0267_explosion_destination(
+    const CSB_V1_RuntimeProfile *profile,
+    const struct ExplosionInstance_Compat *explosion,
+    int *out_level, int *out_x, int *out_y, int *out_cell)
+{
+    const CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+    const int falls = profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J;
+    int level = explosion->mapIndex, x = explosion->mapX, y = explosion->mapY;
+    int cell = explosion->cell;
+
+    for (int step = 0; step < 100; ++step) {
+        const int square = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
+        const int type = csb_v1_runtime_square_type_from_raw(dungeon, square);
+        if (square < 0 || (square & 0x08) == 0) break;
+        if (type == 5) {
+            CSB_V1_TeleporterRotationRuntimeTeleporterPc34 teleporter;
+            CSB_V1_TeleporterRotationRuntimeObjectResultPc34 rotation;
+            int scope = 0;
+            int self_target;
+            if (csb_v1_runtime_decode_teleporter_at_square(
+                    dungeon, level, x, y, square, &teleporter, &scope) <= 0 ||
+                scope == 1 || teleporter.target_map_index < 0 ||
+                teleporter.target_map_index >= dungeon->level_count) break;
+            if (!explosion->centered) {
+                if (csb_v1_teleporter_rotation_apply_object_cell_pc34_compat(
+                        &teleporter,
+                        (uint16_t)(((cell & 3) << 14) | (15u << 10)),
+                        x, &rotation) != 0) break;
+                cell = (rotation.thing >> 14) & 3;
+            }
+            self_target = teleporter.target_map_index == level &&
+                teleporter.target_map_x == x && teleporter.target_map_y == y;
+            level = teleporter.target_map_index;
+            x = teleporter.target_map_x;
+            y = teleporter.target_map_y;
+            if (self_target) break;
+        } else if (type == 2 && falls && (square & 0x01) == 0) {
+            int below, below_x = x, below_y = y;
+            if (!csb_v1_runtime_location_after_level_change(
+                    dungeon, level, 1, &below_x, &below_y, &below)) break;
+            level = below;
+            x = below_x;
+            y = below_y;
+        } else {
+            break;
+        }
+    }
+    *out_level = level;
+    *out_x = x;
+    *out_y = y;
+    *out_cell = cell;
+    return level != explosion->mapIndex || x != explosion->mapX ||
+        y != explosion->mapY;
+}
+
 /* TIMELINE.C F0249 counts the remaining Things after moving C04,
  * then saves each Next before F0267 can relink it. This bounded bridge
  * admits ordinary source objects only. C14/C15 also require event
@@ -32650,6 +32771,38 @@ static void csb_v1_runtime_move_open_square_objects(
         shot->mapY = to_y;
         shot->direction = to_direction;
         shot->cell = to_cell;
+    }
+    /* F0249 moves an explosion and its C25 event too, for example the smoke
+     * of a group that the fall has just killed. Explosions made while playing
+     * have no record on the square. */
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+        struct ExplosionInstance_Compat *explosion =
+            &profile->explosions.entries[i];
+        int to_level, to_x, to_y, to_cell;
+        if (!csb_v1_runtime_explosion_instance_active(explosion) ||
+            explosion->sourceC15Fingerprint != 0u ||
+            explosion->mapIndex != level || explosion->mapX != x ||
+            explosion->mapY != y ||
+            !csb_v1_runtime_f0267_explosion_destination(
+                profile, explosion, &to_level, &to_x, &to_y, &to_cell))
+            continue;
+        for (int j = 0; j < profile->timeline_queue.eventCount; ++j) {
+            struct DM1_Event_V1 *event = &profile->timeline_queue.events[
+                profile->timeline_queue.timeline[j]];
+            if (event->type != DM1_EVENT_EXPLOSION || event->priority != i ||
+                DM1_MAP_TIME_MAP(event->map_time) != (uint32_t)level ||
+                event->b_mapX != (uint8_t)x || event->b_mapY != (uint8_t)y)
+                continue;
+            event->map_time = DM1_MAP_TIME_MAKE(
+                to_level, DM1_MAP_TIME_TIME(event->map_time));
+            event->b_mapX = (uint8_t)to_x;
+            event->b_mapY = (uint8_t)to_y;
+            event->c_cell = (uint8_t)to_cell;
+        }
+        explosion->mapIndex = to_level;
+        explosion->mapX = to_x;
+        explosion->mapY = to_y;
+        explosion->cell = to_cell;
     }
 }
 

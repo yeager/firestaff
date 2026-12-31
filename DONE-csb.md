@@ -244,6 +244,13 @@ times. Nobody has played it by hand.
   F0390). The icons used to flash up at once.
 - The launcher says that an imported Dungeon Master party starts in the prison,
   as on the original utility disk.
+- A group that approaches or flees and must still wait for its next step draws
+  M004 and may turn towards the step (GROUP.C F0209:2180-2221).
+- Possessions that a group drops on another level than the party's make no
+  sound event (SOUND.C F0064).
+- A group killed by its fall through an opening pit leaves no events on its old
+  square (MOVESENS.C F0267:654). On the Atari ST the smoke falls after it
+  (TIMELINE.C F0249); on the later editions explosions stay above a pit.
 
 ## CSB creature rules and Atari ST colours after the emulator comparison
 

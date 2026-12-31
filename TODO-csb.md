@@ -22,16 +22,14 @@ priority first. The faults that stopped the route are fixed, see
 3. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
    TELEPORTPARTY script that puts the party on a creature. Only custom
    dungeons can reach it.
-4. Wounds from creature hits use the shared wound mask in
-   `memory_combat_pc34_compat.c`, which numbers head, torso and action hand
-   differently from DATA.C G0024 and from CSB's champion records.
 
 ## CSB rules against the original Atari ST program
 
 Measured in an emulator, see `docs/parity/ORIGINAL_EMULATOR_COMPARISON.md`.
-The rules found so far are corrected (see `DONE-csb.md`), but the maps have not
-been measured again since. Before that, maps 0, 2, 3, 6, 7 and 8 still
-differed at some point within 160 ticks.
+Maps 1 to 6 are identical to the original Atari ST 2.1 program for 160 ticks:
+party, creatures and random numbers. Not explained yet: map 0 from tick 51 and
+map 8 from tick 91. Map 7 differed from tick 102; its causes are corrected, but
+it has not been measured again.
 
 ## CSB Modern creature bodies
 
