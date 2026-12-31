@@ -185,8 +185,11 @@ earlier stocking model on the floor.
 
 Claude Opus 5.6 posed 21 Tripo models after 26 PC34 floor graphics and
 reviewed them in the OpenGL view of one corridor, unmirrored. They score
-62–72. The folded garments score slightly lower than the earlier models because
-the coloured trims are gone. They were kept because the cloth looks more real.
+62–72. `dm1_modern_fabric_finish()` keeps only the folds of the garment scans
+and lays the colours of the floor graphic over them: red brown leather, white
+with a turquoise hem, blue with a lighter edge, and green with brown and gold.
+The hem is soft because the models carry one colour per corner. The lacing and
+red beads of G506 are missing. CSB Modern draws the same finish.
 The Bones face the way G540 does, but the skull is smaller. The foot plates
 slope the other way. The flask bellies are opaque. An item partly hidden by the
 centre wall in D1R or D2R is drawn with the G555 wall projection, so it no

@@ -238,6 +238,7 @@ static int unpack_scan(const WeaponScan *scan,float tone,WeaponModel *out)
     memcpy(mesh->indices,scan->indices,scan->indexCount*sizeof(*scan->indices));
     mesh->vertexCount=scan->vertexCount;
     mesh->indexCount=scan->indexCount;
+    dm1_modern_fabric_finish(scan->graphic,mesh,surfaces);
     /* A separate corner table selects the baked surface normals. */
     out->asset=(DM1ModernItemImport){mesh,scan->solid<scan->vertexCount?finishes:plain,surfaces,
         scan->indices,FINISHES,scan->vertexCount};

@@ -63,10 +63,10 @@ void csb_v22_scan_mirror(float *vertices, int vertex_count)
 
 /* Fill the patch of one triangle and return the corner coordinates. The
  * texels one step outside the edges repeat the nearest edge colour. Fibre
- * holds the corner positions of a wooden object, for finer grain. */
+ * holds the corner positions of a wooden or woven object, for finer grain. */
 static void paint(CSB_V22_Scan *scan, int size, int cell, int upper,
                   const DM1ModernCreatureSurface *const s[3], const float glow[3],
-                  const float (*fibre)[3], float uv[3][2])
+                  const float (*fibre)[3], int cloth, float uv[3][2])
 {
     const int per_quarter = CSB_V22_SCAN_TEXTURE_SIZE / 4 / size, leg = size - 3;
     const int column = cell % (per_quarter * 4), row = cell / (per_quarter * 4);
@@ -93,7 +93,8 @@ static void paint(CSB_V22_Scan *scan, int size, int cell, int upper,
                 float at_point[3];
                 for (int k = 0; k < 3; ++k)
                     at_point[k] = a * fibre[0][k] + b * fibre[1][k] + c * fibre[2][k];
-                gain += 0.5f * dm1_modern_wood_grain(at_point);
+                gain += cloth ? 0.14f * dm1_modern_cloth_grain(at_point)
+                              : 0.5f * dm1_modern_wood_grain(at_point);
             }
             for (int k = 0; k < 3; ++k)
                 scan->color[at + (size_t)k] = srgb(gain * (a * s[0]->baseColor[k] +
@@ -141,6 +142,8 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
     float gain = 1.0f;
     const DM1ModernItemImport *model;
     unsigned faces, metal = 0;
+    const int cloth = type == 6 && (native_graphic == 506 || native_graphic == 523 ||
+                                    native_graphic == 568);
     Face *order;
     if (!scan || type < 0 || subtype < 0 || native_graphic < 0) return 0;
     model = dm1_modern_floor_graphic_import((unsigned)type, (unsigned)subtype,
@@ -152,6 +155,7 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
         squash = deepen = 1.0f;
         gain = 1.6f; /* DM1 lights its floor more strongly. */
     }
+    if (cloth) gain = 1.6f;
     if (!model) return 0;
     if (scan->source) return scan->source == model && scan->vertices;
     scan->source = model;
@@ -236,7 +240,7 @@ int csb_v22_scan_load(CSB_V22_Scan *scan, int type, int subtype, int native_grap
             scan->height = fmaxf(scan->height, out[1]);
         }
         paint(scan, size, cell, slot & 1, surfaces, glow,
-              type == 9 && !order[i].metal ? fibre : NULL, uv);
+              cloth || (type == 9 && !order[i].metal) ? fibre : NULL, cloth, uv);
         for (unsigned k = 0; k < 3; ++k)
             memcpy(scan->vertices + (size_t)(i * 3u + k) * 8u + 3, uv[k], sizeof(uv[k]));
     }

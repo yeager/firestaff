@@ -997,12 +997,12 @@
         "evidence": "Folds, two armholes and stitched edges."
       },
       "reference": {
-        "score": 11,
-        "evidence": "PC34 G522. The low brown heap with a dark armhole at the right follows the source. The leather is stretched to the wide outline. The fitted outline overlaps the native graphic by 85% (intersection over union)."
+        "score": 12,
+        "evidence": "PC34 G522. The low brown heap with a dark armhole at the right follows the source. The leather is stretched to the wide outline. The colour is the red brown of the source, with a dark edge. The fitted outline overlaps the native graphic by 85% (intersection over union)."
       },
       "photorealism": {
-        "score": 7,
-        "evidence": "Surface and relief read as real materials at game size. The folds look stretched. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+        "score": 9,
+        "evidence": "The baked folds read as worn leather and no longer as wood. The folds look stretched. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
       }
     },
     "geometry_owner": "object-06-01-floor"
@@ -1213,12 +1213,12 @@
         "evidence": "Many folds and a frayed hem."
       },
       "reference": {
-        "score": 10,
-        "evidence": "PC34 G523. The low white heap follows the source outline. The blue trim is missing. The fitted outline overlaps the native graphic by 87% (intersection over union)."
+        "score": 12,
+        "evidence": "PC34 G523. The low white heap follows the source outline. A faded turquoise hem follows the outline, softer than the source's trim. The fitted outline overlaps the native graphic by 87% (intersection over union)."
       },
       "photorealism": {
-        "score": 7,
-        "evidence": "Surface and relief read as real materials at game size. The cloth is flattened, so the folds look like strips. The Silk Shirt shares it. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+        "score": 8,
+        "evidence": "The cloth has dust, shaded folds and a woven grain up close. The cloth is flattened, so the folds look like strips. The Silk Shirt shares it. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
       }
     },
     "geometry_owner": "object-06-06-floor"
@@ -1285,12 +1285,12 @@
         "evidence": "Many folds and a frayed hem."
       },
       "reference": {
-        "score": 11,
-        "evidence": "PC34 G568. The low blue heap follows the source outline and colour. The fitted outline overlaps the native graphic by 83% (intersection over union)."
+        "score": 12,
+        "evidence": "PC34 G568. The low blue heap follows the source outline and colour. The blue dye has the lighter edge of the source. The fitted outline overlaps the native graphic by 83% (intersection over union)."
       },
       "photorealism": {
-        "score": 6,
-        "evidence": "Surface and relief read as real materials at game size. One flat dye covers the cloth and the folds look like strips. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+        "score": 8,
+        "evidence": "The dye is muted, with dust, shaded folds and a woven grain up close. The folds still look like strips. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
       }
     },
     "geometry_owner": "object-06-09-floor"
@@ -1321,12 +1321,12 @@
         "evidence": "Many folds and a frayed hem."
       },
       "reference": {
-        "score": 10,
-        "evidence": "PC34 G506. The low green heap follows the source outline. The brown and gold trim is missing. The fitted outline overlaps the native graphic by 83% (intersection over union)."
+        "score": 12,
+        "evidence": "PC34 G506. The low green heap follows the source outline. A brown binding at the left and gold at the right follow the source. Its lacing and red beads are missing. The fitted outline overlaps the native graphic by 83% (intersection over union)."
       },
       "photorealism": {
-        "score": 6,
-        "evidence": "Surface and relief read as real materials at game size. One flat dye covers the cloth and the folds look like strips. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
+        "score": 8,
+        "evidence": "The dye is muted, with dust, shaded folds and a woven grain up close. The folds still look like strips. Reviewed in the OpenGL renderer in one corridor view, unmirrored."
       }
     },
     "geometry_owner": "object-06-13-floor"

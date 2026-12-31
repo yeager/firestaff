@@ -343,6 +343,117 @@ static void chest_finish(DM1ModernCreatureSurface *s,const float *p,float size)
     s->metallic=brass*0.85f;
 }
 
+/* Folded clothes. The scans are one flat dye, or a hide with streaks like
+ * wood. Take only the folds from the scan and lay the colours of the floor
+ * graphic over them: G506 has a brown binding, gold lacing and red beads,
+ * G523 a turquoise hem and G568 a light blue one. */
+typedef struct {
+    uint16_t graphic;
+    float deep[3],cloth[3],worn[3],hem[3],end[3]; /* The hem at the left and at the right. */
+    float hemWidth,folds;
+} Fabric;
+static const Fabric *fabric_of(unsigned graphic)
+{
+    static const Fabric fabrics[]={
+        {506,{0.004f,0.016f,0.005f},{0.017f,0.072f,0.017f},{0.050f,0.130f,0.036f},{0.050f,0.030f,0.010f},{0.120f,0.080f,0.018f},1.3f,1.0f},
+        {522,{0.007f,0.003f,0.002f},{0.066f,0.023f,0.009f},{0.150f,0.062f,0.026f},{0.034f,0.013f,0.006f},{0.034f,0.013f,0.006f},1.3f,0.75f},
+        {523,{0.030f,0.026f,0.022f},{0.300f,0.265f,0.210f},{0.430f,0.390f,0.320f},{0.055f,0.140f,0.135f},{0.030f,0.115f,0.115f},1.3f,1.0f},
+        {568,{0.002f,0.004f,0.022f},{0.006f,0.022f,0.120f},{0.024f,0.066f,0.230f},{0.018f,0.066f,0.150f},{0.022f,0.085f,0.165f},1.3f,1.0f}
+    };
+    for(unsigned i=0;i<sizeof(fabrics)/sizeof(fabrics[0]);i++)
+        if(fabrics[i].graphic==graphic)return fabrics+i;
+    return NULL;
+}
+
+/* The outline seen from above, as the farthest point in each direction. */
+enum { RIM=64 };
+static int rim_find(const DM1ModernCreatureMesh *mesh,float rim[RIM][2])
+{
+    float most[RIM]={0};
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=mesh->vertices+i;
+        int at=(int)((atan2f(v->z,v->x)/6.2831853f+0.5f)*RIM)%RIM;
+        float r=hypotf(v->x,v->z);
+        if(r<=most[at])continue;
+        most[at]=r;rim[at][0]=v->x;rim[at][1]=v->z;
+    }
+    /* A direction without a point takes its neighbour. */
+    for(int i=0,from=-1;i<2*RIM;i++){
+        if(most[i%RIM]>0){from=i%RIM;continue;}
+        if(from>=0)memcpy(rim[i%RIM],rim[from],sizeof(rim[from]));
+        else if(i>=RIM)return 0;
+    }
+    return 1;
+}
+static float rim_distance(float rim[RIM][2],float x,float z)
+{
+    float best=INFINITY;
+    for(int i=0;i<RIM;i++){
+        const float *a=rim[i],*b=rim[(i+1)%RIM];
+        float d[2]={b[0]-a[0],b[1]-a[1]},length=d[0]*d[0]+d[1]*d[1];
+        float t=length>0?clampf(((x-a[0])*d[0]+(z-a[1])*d[1])/length,0,1):0;
+        best=fminf(best,hypotf(x-a[0]-t*d[0],z-a[1]-t*d[1]));
+    }
+    return best;
+}
+
+void dm1_modern_fabric_finish(unsigned graphic,const DM1ModernCreatureMesh *mesh,
+    DM1ModernCreatureSurface *surfaces)
+{
+    const Fabric *f=fabric_of(graphic);
+    float rim[RIM][2],mean=0,radius=0;
+    if(!f||!mesh->vertexCount||!rim_find(mesh,rim))return;
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        const float *c=surfaces[i].baseColor;
+        mean+=fmaxf(c[0],fmaxf(c[1],c[2]))/mesh->vertexCount;
+        radius=fmaxf(radius,hypotf(mesh->vertices[i].x,mesh->vertices[i].z));
+    }
+    if(!(mean>0)||!(radius>0))return;
+    /* Single black corners of the scan would show as holes. */
+    static float folds[MAX_V],sum[MAX_V],count[MAX_V];
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        const float *c=surfaces[i].baseColor;
+        folds[i]=fmaxf(c[0],fmaxf(c[1],c[2]));sum[i]=count[i]=0;
+    }
+    for(unsigned i=0;i<mesh->indexCount;i++){
+        unsigned a=mesh->indices[i],b=mesh->indices[i%3==2?i-2:i+1];
+        sum[a]+=folds[b];sum[b]+=folds[a];count[a]++;count[b]++;
+    }
+    for(unsigned i=0;i<mesh->vertexCount;i++)
+        if(count[i]>0)folds[i]=0.4f*folds[i]+0.6f*sum[i]/count[i];
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=mesh->vertices+i;
+        DM1ModernCreatureSurface *s=surfaces+i;
+        const float q[3]={v->x/(2*radius),v->y*0.12f,v->z/(2*radius)};
+        const float broad=fractal(q,4),fine=fractal(q,19);
+        float shade=folds[i]/mean;
+        shade=1+f->folds*(shade-1)+0.10f*broad+0.05f*fine;
+        const float lit=step_up(0.10f,1.05f,shade),worn=step_up(1.10f,1.75f,shade+0.20f*broad);
+        /* Dust from the floor sits low on the cloth. */
+        const float dust=0.30f*(1-step_up(0,0.35f,v->y))*(0.7f+0.3f*fine);
+        const float hem=1-step_up(0.75f*f->hemWidth,1.25f*f->hemWidth,rim_distance(rim,v->x,v->z));
+        const float right=step_up(0.12f,0.20f,q[0]);
+        static const float earth[3]={0.055f,0.036f,0.022f};
+        for(int k=0;k<3;k++){
+            float body=f->cloth[k]+worn*(f->worn[k]-f->cloth[k]);
+            const float edge=f->hem[k]+right*(f->end[k]-f->hem[k]);
+            body+=hem*(edge*(0.8f+0.4f*worn)-body);
+            body=f->deep[k]+lit*(body-f->deep[k]);
+            s->baseColor[k]=clampf(body+dust*lit*(earth[k]-body),0.002f,0.90f);
+        }
+        s->roughness=clampf((graphic==522?0.66f:0.84f)+0.06f*fine-0.10f*worn,0.4f,1);
+        s->metallic=0;
+        /* One unit is 40 by 16 threads in the weave of both renderers. */
+        s->u=0.5f+v->x*3/(2*radius);s->v=0.5f+v->z*7.5f/(2*radius);
+    }
+}
+
+/* Threads that cross over and under, in [-1,1]. A unit is the item width. */
+float dm1_modern_cloth_grain(const float q[3])
+{
+    return sinf(q[0]*565)*sinf((q[2]+0.5f*q[1])*565)+0.5f*noise3(q[0]*60,q[1]*60,q[2]*60);
+}
+
 /* Drawn height over drawn width, and the native width that sets the grain.
  * The meshes store heights as 1.8 for the full rise. Floor marks models that
  * only lie on the floor. The others also serve the inventory. */

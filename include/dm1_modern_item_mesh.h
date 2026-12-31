@@ -191,6 +191,10 @@ const DM1ModernItemImport *dm1_modern_floor_graphic_import(unsigned type,
 const DM1ModernItemImport *dm1_modern_floor_authored_import(unsigned type,
     unsigned subtype,unsigned graphic,float scale[2]);
 float dm1_modern_wood_grain(const float q[3]);
+float dm1_modern_cloth_grain(const float q[3]);
+/* Colours of the floor graphic for a scanned garment. Others stay as made. */
+void dm1_modern_fabric_finish(unsigned graphic,const DM1ModernCreatureMesh *mesh,
+    DM1ModernCreatureSurface *surfaces);
 int dm1_modern_leg_plate_icon(unsigned subtype);
 void dm1_modern_fit_floor_leg_plate(struct Dm1ModernPrimitive *p);
 int dm1_modern_fit_floor_greaves(struct Dm1ModernPrimitive *p);
