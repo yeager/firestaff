@@ -38,7 +38,7 @@ static int step(int *reused)
     if(!draw(&plain,want,"0")||!draw(&keeping,got,"1"))return -1;
     *reused=dm1_modern_gl_adapter_still_frames(&keeping)!=before;
     for(int i=0;i<N;i++){
-        int bad=want->ids[i]!=got->ids[i]||fabsf(want->depth[i]-got->depth[i])>0.003f*want->depth[i];
+        int bad=want->ids[i]!=got->ids[i]||fabsf(want->depth[i]-got->depth[i])>0.0005f*want->depth[i];
         for(int c=0;c<3;c++)bad|=fabsf(want->hdr[i*3+c]-got->hdr[i*3+c])>0.002f+0.01f*want->hdr[i*3+c]||
             fabsf(want->normal[i*3+c]-got->normal[i*3+c])>0.002f;
         for(int c=0;c<2;c++)bad|=fabsf(want->velocity[i*2+c]-got->velocity[i*2+c])>0.01f;
@@ -66,9 +66,8 @@ static int run(const char *name,int frames,int fresh,int item)
     }
     printf("%s: %d of %d frames reused the dungeon, at most %d of %d pixels differ\n",
            name,reuses,frames,worst,N);
-    /* Single pixels may round differently where the item meets the floor and
-     * on the edge of a mesh shadow. */
-    if(worst>N/5000){fprintf(stderr,"%s: wrong picture\n",name);return 1;}
+    /* Single pixels may round differently on the edge of a mesh shadow. */
+    if(worst>(scene.pointLightIntensity>0?N/5000:0)){fprintf(stderr,"%s: wrong picture\n",name);return 1;}
     if(frames>fresh&&!reuses){fprintf(stderr,"%s: nothing reused\n",name);return 1;}
     return 0;
 }

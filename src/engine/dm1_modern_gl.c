@@ -110,12 +110,6 @@ typedef struct GlApi {
  void (APIENTRY *DrawElements)(GLenum,GLsizei,GLenum,const void *);
  GlViewportProc *Scissor;
  void (APIENTRY *Finish)(void);
- void (APIENTRY *PolygonOffset)(GLfloat,GLfloat);
- PFNGLGENQUERIESPROC GenQueries;
- PFNGLDELETEQUERIESPROC DeleteQueries;
- PFNGLBEGINQUERYPROC BeginQuery;
- PFNGLENDQUERYPROC EndQuery;
- PFNGLGETQUERYOBJECTUIVPROC GetQueryObjectuiv;
 } GlApi;
 
 typedef struct GlVertex {
@@ -140,7 +134,8 @@ typedef struct SourceTextureCache {
 
 /* One kept picture of the dungeon, see dm1_modern_still_gl.inc. */
 typedef struct StillView {
- GLuint fbo,color,normal,material,depth;
+ GLuint fbo,color,normal,material,depth,shadowed;
+ int shadowedReady;
  uint64_t base,key,used;
 } StillView;
 
@@ -168,7 +163,7 @@ typedef struct GlState {
  int listCapacity;
  GLuint ibo;
  uint64_t stillBase,stillFrames;
- int keepStill,stillFailed,meshShadowsDrawn;
+ int keepStill,stillFailed,meshShadowsDrawn,stillAge;
  GLuint volumeProgram,plainProgram,stoneProgram; /* program is one of these two. */
  int supersample;
  int contactApplied;
@@ -270,10 +265,6 @@ LOAD(DrawBuffers,"glDrawBuffers");LOAD(BlendFunc,"glBlendFunc");LOAD(DepthMask,"
  LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
  LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");LOAD(DrawElements,"glDrawElements");
  LOAD(Scissor,"glScissor");LOAD(Finish,"glFinish");
- LOAD(PolygonOffset,"glPolygonOffset");
- LOAD(GenQueries,"glGenQueries");LOAD(DeleteQueries,"glDeleteQueries");
- LOAD(BeginQuery,"glBeginQuery");LOAD(EndQuery,"glEndQuery");
- LOAD(GetQueryObjectuiv,"glGetQueryObjectuiv");
 #undef LOAD
  return 1;
 }
@@ -363,9 +354,11 @@ static void integrate_brdf(float nv,float rough,float out[2]){
  }
 }
 
-/* Both the scene and the kept dungeon of dm1_modern_still_gl.inc use these. */
+/* Both the scene and the kept dungeon of dm1_modern_still_gl.inc use these.
+ * meshShadows is 2 while that file draws the dungeon wholly in shadow. */
 #define DM1_MODERN_MESH_VISIBILITY \
  "float meshVisibility(vec3 d,float distanceToLight){\n" \
+ " if(meshShadows==2)return 0.0;\n" \
  " float ref=(distanceToLight-0.003-0.002*distanceToLight)/64.0;\n" \
  " float center=texture(meshDepth,vec4(d,ref));\n" \
  " float radius=clamp(pointShadowSoftness*0.35,0.0,0.02);\n" \
@@ -3643,7 +3636,7 @@ static void draw_veils(GlState *s,const VertexList *list,int factor){
  }
 }
 
-static void draw_geometry(GlState *state,const VertexList *list,int factor){
+static void draw_geometry(GlState *state,const VertexList *list,int factor,int start){
  GlApi *g=&state->gl;
  if(list->flask.w){
   /* The split preserves depth and all MRTs. Freeze only the small
@@ -3652,7 +3645,7 @@ static void draw_geometry(GlState *state,const VertexList *list,int factor){
   int x=r->x*factor,y=(state->height-r->y-r->h)*factor;
   int w=r->w*factor,h=r->h*factor;
   const GLfloat box[4]={x,y,w,h};
-  draw_solid(g,list,0,list->flaskStart);
+  draw_solid(g,list,start,list->flaskStart-start);
   g->ActiveTexture(GL_TEXTURE0+14);
   g->BindTexture(GL_TEXTURE_2D,state->flaskUnderlay);
   g->ReadBuffer(GL_COLOR_ATTACHMENT0);
@@ -3663,7 +3656,7 @@ static void draw_geometry(GlState *state,const VertexList *list,int factor){
   const GLfloat empty[4]={0};
   g->Uniform4fv(location,1,empty);
   g->ActiveTexture(GL_TEXTURE0+12);
- }else draw_solid(g,list,0,list->count);
+ }else draw_solid(g,list,start,list->count-start);
  draw_veils(state,list,factor);
  if(list->panelOverlayCount>0){
   g->DepthFunc(GL_ALWAYS);
@@ -4118,7 +4111,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   uniform2(g,state->program,"viewportSize",2.0f*state->width,2.0f*state->height);
   uniform_integer(g,state->program,"samplePass",2);
   stone_view(state,camera,2);
-  draw_geometry(state,&list,2);
+  draw_geometry(state,&list,2,0);
   g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
   g->Viewport(0,0,state->width,state->height);
   uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
@@ -4127,11 +4120,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(state->supersample)stone_view(state,camera,1);
  uniform_integer(g,state->program,"samplePass",state->supersample);
  const StillView *still=planar?NULL:still_view(state,scene,camera,&list);
- if(still)still_restore(state,still,scene,camera,&list);
+ const int start=still&&still_restore(state,still,scene,camera)?list.primitiveStart:0;
  gl_stage(state,"kept stone");
- if(still)still_measure(state,&list);
  hidden_columns_depth(state,0.0f);
- draw_geometry(state,&list,1);
+ draw_geometry(state,&list,1,start);
  hidden_columns_depth(state,1.0f);
  gl_stage(state,"scene draw");
  if(!draw_volumes(state,scene,camera))goto finish;

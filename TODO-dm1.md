@@ -329,9 +329,10 @@ Review kinetic scaling for other materials and CSB.
 
 ## Modern side views
 
-Draw a creature that is nearer than a spell or an explosion in front of it. Time the
-[kept dungeon](docs/dm1/modern_display_scaling.md#kept-dungeon) on a graphics
-card. Then shorten contact shadows, reflections and the temporal filter, and
+Draw a creature that is nearer than a spell or an explosion in front of it. Shorten
+the scene draw while the party moves, which the
+[kept dungeon](docs/dm1/modern_display_scaling.md#kept-dungeon) does not help.
+Then shorten contact shadows, reflections and the temporal filter, and
 keep the scene on the GPU instead of reading it back, first for FSR 1 at
 3840 × 2160. Repeat the measurement on idle hardware and on a discrete graphics
 card. Consider FSR 1 for the side views and CSB Modern.

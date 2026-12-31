@@ -115,9 +115,14 @@ open corridor is what costs time there, not the creatures.
 and doors while the party stands still. Each of the eight steps of the temporal
 jitter has its own color, normal, material and depth targets, at most 256 MB
 together. At 2688×1632 only two of the eight steps fit. A later frame copies the
-matching pixels back before the ordinary scene pass, and the strict depth test
-skips the stone behind them. Creatures, items and stone under a mesh shadow
-are still drawn in full.
+pixels and their depth back, and the scene pass then draws only creatures and
+items. A first version left the stone to the depth test instead. That saved
+nothing on an AMD chip, which shaded every covered pixel, probably because the
+scene shader can discard.
+
+A creature's shadow moves over still stone. With a party light, each step
+therefore has a second color without the light's direct part, and the copy
+blends the two by the current mesh shadow.
 
 A key over the scene without its primitives and water clock, the camera, the
 dungeon's vertices and the source pages decides whether a kept picture is
@@ -125,11 +130,31 @@ valid. The first frame after a step or turn is drawn as before. Side views,
 planar water and supersampling do not use it. Set
 `FIRESTAFF_DM1_MODERN_KEEP_STILL=0` to turn it off.
 
-`dm1_modern_still_gl` compares every frame with a complete draw. All pixels are
-equal without a party light. With one, up to 16 of 487,424 pixels differed on
-the edge of a mesh shadow. On software OpenGL the scene draw of the Mummy view
-fell from about 830 to 190 ms, or from 900 to 370 ms with a party light. It has not
-been timed on a graphics card.
+`dm1_modern_still_gl` compares every frame with a complete draw. All 487,424
+pixels are equal within its tolerances, with and without a party light. In the
+original Mummy view at 1920×1080 no pixel differed by more than 1 of 255, or by
+more than 16 with FSR 1, which sharpens single pixels.
+
+Frame times on the integrated AMD chip described above, as the median of five
+alternating runs of 48 frames, in milliseconds. Other programs used the GPU in
+some of the runs.
+
+| 1920×1080, still party | Complete draw | Kept dungeon |
+|---|---:|---:|
+| No creatures, full scale | 42 | 27 |
+| No creatures, adaptive | 40 | 25 |
+| No creatures, FSR 1 | 36 | 28 |
+| Three Mummies and torch, full scale | 73 | 49 |
+| Three Mummies and torch, adaptive | 72 | 38 |
+| Three Mummies and torch, FSR 1 | 55 | 54 |
+
+The two steps for the dungeon and creatures took 2 instead of 16 ms without
+creatures, and 10 instead of 37 ms with the Mummies. With a party light and
+creatures, each jitter step draws two pictures the first time. That starts only
+after four frames in one place, so it does not slow a walking party down. The
+eight frames after that cost more. The four-frame wait was added after these
+measurements. Frames during a walk are not faster. At 3840×2160 other programs
+disturbed the runs too much for a figure.
 
 ## Fixed-scale temporal resolve on RadeonSI
 
