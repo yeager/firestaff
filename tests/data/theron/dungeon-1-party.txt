@@ -1,0 +1,17 @@
+# A new game and three heroes from their mirrors.
+skip
+# First the party dies, sees the game over page and starts the dungeon again.
+bump
+sceneidle 1200
+press 9 1000
+skip
+go 3 5 2
+touch
+click 130 120
+go 3 2 1
+touch
+click 130 120
+go 2 1 0
+touch
+click 130 120
+party

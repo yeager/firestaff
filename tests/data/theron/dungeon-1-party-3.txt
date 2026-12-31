@@ -1,0 +1,12 @@
+# A new game with heroes that the campaign does not take along.
+skip
+go 3 5 2
+touch
+click 130 120
+go 3 2 1
+touch
+click 130 120
+go 1 2 3
+touch
+click 130 120
+party

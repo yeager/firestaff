@@ -12,6 +12,17 @@ press 2 60
 press 2 60
 press 9 400
 skip
+# First the party dies, sees the game over page and starts the dungeon again.
+bump
+sceneidle 1200
+press 9 1000
+press 2 60
+press 2 60
+press 2 60
+press 2 60
+press 2 60
+press 9 400
+skip
 overpits 1
 go 3 2 1
 touch

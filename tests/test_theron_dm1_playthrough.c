@@ -171,6 +171,28 @@ static int face(int d) {
     }
     return (P.direction & 3) == d;
 }
+/* The whole party walks into a wall until nobody is left. */
+static int bump(void) {
+    int n, first = -1;
+    for (n = 0; n < 6000 && !ended; n++) {
+        int x = P.mapX, y = P.mapY, i, health = 0;
+        in(1);
+        tick(3);
+        if (ended)
+            break;
+        if (P.mapX != x || P.mapY != y || P.direction < 0) {
+            in(8); /* no wall here: turn and try the next side */
+            tick(2);
+            continue;
+        }
+        for (i = 0; i < P.championCount; i++)
+            health += P.champions[i].hp.current;
+        if (first < 0)
+            first = health;
+    }
+    printf("   %d steps into a wall, health %d before\n", n, first);
+    return ended == 2 && scene() && first > 0;
+}
 static unsigned char pref[4] = {0, 0, 0, 0};
 static int fightlog;
 static int hittable(void) {
@@ -934,6 +956,15 @@ static int script(FILE *file) {
             where(l);
             continue;
         }
+        if (!strcmp(l, "party")) { /* the names, and four heroes */
+            printf("[party]");
+            for (x = 0; x < P.championCount; x++)
+                printf(" %.8s", (const char *)P.champions[x].name);
+            printf("\n");
+            ok = P.championCount == 4;
+            if (!ok) break;
+            continue;
+        }
         if (!strcmp(l, "theme ends")) { /* the one shortcut: four minutes of music */
             if (!M11_Audio_CddaSounding(&st.audioState)) {
                 puts("SKIP: this medium has no music");
@@ -1003,7 +1034,9 @@ static int script(FILE *file) {
                     break;
                 stowone();
             }
-        } else if (sscanf(l, "need %d %d", &x, &y) == 2)
+        } else if (!strcmp(l, "bump"))
+            ok = bump();
+        else if (sscanf(l, "need %d %d", &x, &y) == 2)
             ok = need(x, y);
         else if (sscanf(l, "fetch %d %d", &x, &y) == 2) {
             fetch = 1;

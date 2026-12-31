@@ -53,6 +53,18 @@
 
 Host-side regression tests cover keyboard and mouse chords over the HUD, stale-frame cancellation, and separate physical pad reads. Source-qualified tests cover the US initializer ownership and actor branch, and the JP recurring coordinate frame. Full native gameplay remains unverified.
 
+## 2026-12-31 — Every hero, and party death in every dungeon
+
+- The scripted player now also finishes Ak-Tu-Ba with Mara, Linos and Hexa, so
+  all seven heroes have been taken along (theron_dm1_playthrough_party_2 and
+  _3, both editions).
+- In every dungeon Theron first dies by walking into walls. The game over page
+  shows, the map comes back, and the same dungeon is played to its end.
+- Dungeon 2, level 5: the three party-possession plates at (12,6) never react
+  in the original either. They ask for object number 194, and no object in that
+  dungeon has it: the program compares the number in its own object table
+  ($5BC8), whose highest number there is 70. Read from the disc, not played.
+
 ## 2026-12-31 — Sound and music against the original
 
 - Twelve floor plates start the dungeon's theme again, as local effect 11 does

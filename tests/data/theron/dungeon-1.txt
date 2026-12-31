@@ -1,14 +1,4 @@
-# Ak-Tu-Ba: from a new game to the Shield Defiant in its alcove.
-skip
-go 3 5 2
-touch
-click 130 120
-go 3 2 1
-touch
-click 130 120
-go 2 1 0
-touch
-click 130 120
+# Ak-Tu-Ba: from the choice of heroes to the Shield Defiant in its alcove.
 click 290 7
 click 290 22
 go 2 3 1
@@ -27,6 +17,7 @@ wait 3
 alc
 take 5 9
 put 1 1
+stow
 go 4 3 0
 touch
 wait 5

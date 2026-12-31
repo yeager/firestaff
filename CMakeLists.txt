@@ -82491,6 +82491,18 @@ if(BUILD_TESTING AND THERON_SOURCES)
         if(FIRESTAFF_THERON_EDITION)
             set(FIRESTAFF_THERON_PLAYTHROUGH_ARGS --jp --new)
         endif()
+        # The heroes whom the campaign leaves behind play the first dungeon too.
+        foreach(FIRESTAFF_THERON_PARTY 2 3)
+            add_test(NAME theron_dm1_playthrough_${FIRESTAFF_THERON_EDITION}party_${FIRESTAFF_THERON_PARTY}
+                COMMAND test_theron_dm1_playthrough ${FIRESTAFF_THERON_PLAYTHROUGH_ARGS}
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/dungeon-1-party-${FIRESTAFF_THERON_PARTY}.txt"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/dungeon-1.txt")
+            set_tests_properties(theron_dm1_playthrough_${FIRESTAFF_THERON_EDITION}party_${FIRESTAFF_THERON_PARTY} PROPERTIES
+                LABELS "theron;input;runtime;real_data" SKIP_RETURN_CODE 77 TIMEOUT 300
+                ENVIRONMENT "SAVE=${CMAKE_CURRENT_BINARY_DIR}/theron_${FIRESTAFF_THERON_EDITION}party_${FIRESTAFF_THERON_PARTY}.bram")
+        endforeach()
+        list(APPEND FIRESTAFF_THERON_PLAYTHROUGH_ARGS
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/dungeon-1-party.txt")
         foreach(FIRESTAFF_THERON_DUNGEON 1 3 6 5 4 2 7)
             set(FIRESTAFF_THERON_PLAYTHROUGH
                 theron_dm1_playthrough_${FIRESTAFF_THERON_EDITION}dungeon_${FIRESTAFF_THERON_DUNGEON})
@@ -82503,7 +82515,8 @@ if(BUILD_TESTING AND THERON_SOURCES)
                 FIXTURES_SETUP ${FIRESTAFF_THERON_PLAYTHROUGH}
                 FIXTURES_REQUIRED "${FIRESTAFF_THERON_PLAYTHROUGH_BEFORE}")
             set(FIRESTAFF_THERON_PLAYTHROUGH_BEFORE ${FIRESTAFF_THERON_PLAYTHROUGH})
-            list(REMOVE_ITEM FIRESTAFF_THERON_PLAYTHROUGH_ARGS --new)
+            list(REMOVE_ITEM FIRESTAFF_THERON_PLAYTHROUGH_ARGS --new
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/data/theron/dungeon-1-party.txt")
         endforeach()
     endforeach()
 endif()
