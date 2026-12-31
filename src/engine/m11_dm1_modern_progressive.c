@@ -5299,6 +5299,7 @@ static void progressive_torch_tone(uint8_t color[4])
  * bits hold the PC34 depth of the graphic, 0 to 3. */
 enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212, FIXTURE_ROOF_PIT=214,
        FIXTURE_WALL=220, FIXTURE_FLOOR=221,
+       FIXTURE_MIRROR=222, /* A wall fitting in the Hall of Champions. */
        FIXTURE_ROOM=224 }; /* Stairs and alcoves with real depth. */
 
 static unsigned fixture_depth(unsigned graphic)
@@ -5523,7 +5524,7 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         }
         for(int k=0;k<3;k++)paint[i*4+k]=wall && closed[i]?art[i*4+k]:(uint8_t)((c[k]*255u+31u)/63u);
         paint[i*4+3]=255u;
-        bevel[i]=(uint8_t)(wall?FIXTURE_WALL:FIXTURE_FLOOR);
+        bevel[i]=(uint8_t)(!wall?FIXTURE_FLOOR:view->world.party.mapIndex?FIXTURE_WALL:FIXTURE_MIRROR);
         taken++;
     }
     /* The distant graphics are painted darker. The torch falls off by

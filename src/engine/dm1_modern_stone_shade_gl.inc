@@ -43,7 +43,9 @@
  "  int owner=int(texelFetch(sourceSurfaceMap,ivec2(column,clamp(int(floor(row)),0,135)),0).r*255.0+0.5)&3;\n"
  "  if(owner==1)wall++;else if(owner>1)open++;}\n"
  " if(wall==open)return z;\n"
- " bool nearer=wall>open;normal=nearer==front?a:b;return nearer?close:away;}\n"
+ " bool nearer=wall>open;normal=nearer==front?a:b;float at=nearer?close:away;\n"
+ /* A wall along the view recedes also in the added pixel. */
+ " return abs(dot(normal,cameraForward))<0.5?at*edge/max(abs(x),1.0):at;}\n"
  "#endif\n"
  "struct StonePlace{int kind;vec3 at,n,t,b,ray;vec2 uv,gx,gy;float far;};\n"
  /* Kind is 0 wall, 1 floor or 2 ceiling, or -1 to find it from the grid. */

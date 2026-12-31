@@ -771,11 +771,22 @@ static const char fragment_shader[]=
  "   vec2 lift=clamp(-1.5*vec2(fixtureRise.x,-fixtureRise.y),-0.62,0.62);\n"
  "   stoneForm=vec4(lift+(form.xy*2.0-1.0)*0.30,0.40+0.12*form.w,clamp(0.35+1.6*paint,0.35,1.0));\n"
  /* The palette has a pure brown and a pure yellow. In warm light they turn
-  * orange, so give them the colors of timber and gold. Red stays red. */
+  * orange, so give them the colors of timber and gold. */
  "   if(bevel!=221.0){float share=ornamentSample.g/max(ornamentSample.r,0.001),dull=1.0-smoothstep(0.35,0.6,ornamentSample.b/max(top,0.001));\n"
  "    float timber=dull*smoothstep(0.20,0.32,share)*(1.0-smoothstep(0.60,0.75,share)),gold=dull*smoothstep(0.70,0.90,share)*(1.0-smoothstep(1.1,1.3,share));\n"
  "    ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.76,0.52,0.31)*(1.0+0.8*clamp(z-1.9,0.0,0.9)-0.5*clamp(z-2.8,0.0,1.0)),timber),top*vec3(0.98,0.76,0.40),gold);\n"
- "    stoneForm.z=mix(mix(stoneForm.z,0.62,timber),0.36,gold);}\n"
+ "    stoneForm.z=mix(mix(stoneForm.z,0.62,timber),0.36,gold);\n"
+ /* Red shades a brown or yellow plate and its keyhole: use dark bronze there.
+  * Other red stays red, as in the portraits of the Hall of Champions. */
+ "    if(bevel!=222.0&&share<0.15&&dull>0.9&&top>0.25){float plates=0.0;for(int k=0;k<8;k++){vec2 way=vec2(cos(float(k)*0.7854),sin(float(k)*0.7854))*(k%2==0?2.0:3.5);\n"
+ "      vec4 by=texelFetch(sourceOrnamentMap,clamp(ivec2(floor(at+vec2(112.0,0.0)+way)),ivec2(0),ivec2(223,135)),0);\n"
+ "      if(by.a>0.5&&by.r>0.35&&by.g>0.22*by.r&&by.b<0.5*by.r)plates+=1.0;}\n"
+ "     ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.30,0.17,0.08),clamp(plates*0.5,0.0,1.0));}\n"
+ /* The pure greens and blues are emerald, turquoise, and the glass of mirrors. */
+ "    float cool=smoothstep(1.25,1.8,max(ornamentSample.g,ornamentSample.b)/max(ornamentSample.r,0.02))*smoothstep(0.3,0.5,top-low);\n"
+ "    float green=smoothstep(1.3,1.8,ornamentSample.g/max(ornamentSample.b,0.02)),deep=1.0-smoothstep(0.25,0.6,ornamentSample.g/max(ornamentSample.b,0.02));\n"
+ "    vec3 stone=mix(mix(bevel==222.0?vec3(0.40,0.55,0.60):vec3(0.26,0.58,0.54),bevel==222.0?vec3(0.11,0.18,0.23):vec3(0.13,0.21,0.40),deep),vec3(0.06,0.42,0.20),green)*top;\n"
+ "    ornamentSample.rgb=mix(ornamentSample.rgb,stone,0.97*cool);stoneForm.z=mix(stoneForm.z,0.24,cool);}\n"
  "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
  /* Plates in the floor without a color of their own are stone slabs. */
  "   if(top-low<=0.2*top){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
@@ -1192,7 +1203,9 @@ static const char fragment_shader[]=
  "  vec3 toLamp=vec3(ground.x,stoneLamp.z,ground.y)-place.at;float reach=length(toLamp);toLamp/=reach;\n"
  "  vec3 eye=-normalize(place.ray),mid=normalize(eye+toLamp);\n"
  "  float facing=max(dot(n,toLamp),0.0),seen=1.0;\n"
- "  if(meshShadows!=0&&pointIntensity>0.0){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
+ /* The source page can show a nearer wall than the mesh of the grid has
+  * here. A creature behind that wall casts no shadow on it. */
+ "  if(meshShadows!=0&&pointIntensity>0.0&&(place.kind!=0||place.far-stoneBack>vDepth-0.8)){vec3 d=vWorldPosition-pointPosition;float far=length(d);\n"
  "   if(far>0.001&&far<16.0)seen=mix(0.25,1.0,meshVisibility(d/far,far));}\n"
  "  if(facing>0.0&&stoneFade>0.0)seen*=mix(1.0,0.12+0.88*stoneShadow(stoneUv,stoneTop,\n"
  "   vec3(dot(toLamp,place.t),dot(toLamp,place.b),dot(toLamp,place.n)),stoneLayer,stoneLevel(place.gx,place.gy)),stoneFade*smoothstep(0.05,0.30,dot(toLamp,place.n)));\n"

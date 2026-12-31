@@ -1,3 +1,16 @@
+## Locks, gems and mirrors in DM1 Modern
+
+The pure palette colors that were left on wall fittings are gone. The red shade
+of gold and copper plates and their keyholes is dark bronze, green and blue
+stones are emerald and turquoise, and the champion mirrors look like glass, also
+from the side. Portraits keep their colors. Side walls next to an opening had
+a strip of streaks one source pixel wide at their corner, from the change that
+straightened the corners; it follows the wall now. A monster hidden behind a
+wall beside the party no longer throws its shadow on the front of that wall: the
+source page shows that wall nearer than the mesh of the grid does. Checked by
+drawing the 359 places of the level-by-level comparison again, and the 74 with
+shadows a second time.
+
 ## The top of the screen and attacks without damage in other DM1 editions
 
 - Atari ST and Amiga show the damage picture over a champion's name or, with
