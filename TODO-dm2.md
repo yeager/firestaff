@@ -49,8 +49,10 @@ differences are item 11. Most important first:
    nobody has listened to the new sound
    reach. When a pool of scrolls or containers is full, the source clears a
    record without unlinking it, and so does Firestaff.
-6. Presentation: pressed-state pictures of some panels, the jitter of the
-   speed aura, the enchantment aura, rain seen through the hole of a gate and
+6. Presentation: the original shows the view stretched half a step ahead while
+   a step waits (`c_gui_vp.cpp:414`, `c_image.cpp:461`); Firestaff keeps the
+   old view for that tick. Also pressed-state pictures of some panels, the
+   jitter of the speed aura, the enchantment aura, rain seen through the hole of a gate and
    items lying beyond a gate are not drawn. Side ornaments take clicks in a
    rectangle instead of their outline. The restart choice after a defeat keeps
    a grey strip whose source was not found.

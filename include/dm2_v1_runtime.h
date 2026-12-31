@@ -602,6 +602,12 @@ int  dm2_v1_runtime_move(int direction);        /* 0=N 1=E 2=S 3=W, returns 0=ok
 int  dm2_v1_runtime_step(int direction);        /* the same, but the party keeps facing the same way */
 int  dm2_v1_runtime_last_perform_move_receipt(
     DM2_V1_PerformMoveReceipt *out_receipt);
+/* A press of a movement key or arrow: side 0-3 is a step relative to the
+ * party's facing, -1 a left turn, 4 a right turn. One that comes too early is
+ * kept, three at most, and tried again after each tick. A step forward or back
+ * waits half the walk delay before the party moves. Returns 0 when it was taken
+ * or kept, -1 when it was refused. */
+int  dm2_v1_runtime_press_step(int side);
 int  dm2_v1_runtime_turn(int delta);            /* -1=left, +1=right, returns 0=ok -1=unbooted */
 void dm2_v1_runtime_set_outdoor(int is_outdoor);/* 1=outdoor 0=dungeon */
 void dm2_v1_runtime_set_position(int level, int x, int y, int dir);

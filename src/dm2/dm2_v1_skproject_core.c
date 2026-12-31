@@ -13320,10 +13320,8 @@ int dm2_v1_skproject_calc_player_walk_delay(
     return 1;
 }
 
-/* SKWINDOS/dm2bya.cpp:2910.  The legacy DOS implementation has a distinct
-   normal-load test: wordrg11 is first set to 2, then tests 8*wordrg11 >
-   5*max_load.  Preserve that fixed source expression instead of applying
-   the SPX v4/v5 weight-relative expression. */
+/* SKWINDOS/dm2bya.cpp:2910 and SKULLWIN/c_querydb.cpp:2175-2235. The running
+   DOS program slows a party whose load passes 5/8 of the most it can carry. */
 int dm2_v1_skproject_calc_player_walk_delay_dos(
     uint16_t max_load,
     uint16_t player_weight,
@@ -13365,7 +13363,7 @@ int dm2_v1_skproject_calc_player_walk_delay_dos(
         add = 2;
     } else {
         base = 2;
-        if (16u > 5u * (uint32_t)max_load) {
+        if (8u * (uint32_t)player_weight > 5u * (uint32_t)max_load) {
             receipt.heavy_load = 1;
             base = 3;
         }

@@ -13052,7 +13052,7 @@ int dm2_v1_boot_runtime_turn(DM2_V1_BootProfile *profile,
         dm2_v1_boot_runtime_receipt_clear(out_receipt);
         return 0;
     }
-    result = dm2_v1_runtime_turn(delta);
+    result = delta == 0 ? 0 : dm2_v1_runtime_press_step(delta < 0 ? -1 : 4);
     (void)dm2_v1_boot_runtime_capture(profile, out_receipt);
     if (out_receipt) {
         out_receipt->operation_result = result;
@@ -13071,7 +13071,8 @@ int dm2_v1_boot_runtime_move(DM2_V1_BootProfile *profile,
     }
     /* skmove.cpp PERFORM_MOVE: walking backwards or sideways leaves
      * glbPlayerDir alone. */
-    result = dm2_v1_runtime_step(direction);
+    result = dm2_v1_runtime_press_step(
+        (direction - dm2_v1_runtime_get_party_dir()) & 3);
     (void)dm2_v1_boot_runtime_capture(profile, out_receipt);
     if (out_receipt) {
         out_receipt->operation_result = result;

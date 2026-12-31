@@ -55,7 +55,7 @@ static int live_cloud_at_party_tile(const M11_GameViewState *view)
         if (!record || !dm2_v1_record_pool_next_link(pools, handle, &next))
             return 0;
         if (dm2_v1_record_handle_pool(handle) == 15 &&
-            record[2] == 0x8eu && record[3] == 0x0eu)
+            record[2] == 0x8eu && record[3] >= 2u)
             return 1;
         handle = next;
     }
@@ -85,7 +85,7 @@ static int check_overdue_cloud(const M11_GameViewState *view)
             dm2_v1_record_handle_pool(timers[i].value_b) != 15)
             continue;
         candidate = dm2_v1_record_pool_address(pools, timers[i].value_b);
-        if (!candidate || candidate[2] != 0x8e || candidate[3] != 0x0e)
+        if (!candidate || candidate[2] != 0x8e || candidate[3] < 2)
             continue;
         record = (uint8_t *)(uintptr_t)candidate;
         /* Source subtype 0x28 decays by 0x28 on each dispatch. */

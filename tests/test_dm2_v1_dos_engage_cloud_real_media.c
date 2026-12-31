@@ -82,7 +82,8 @@ int main(void)
     REQUIRE(found == 1 && dm2_v1_record_handle_pool(cloud) == 15);
     {
         const uint8_t *record = dm2_v1_record_pool_address(pools, cloud);
-        REQUIRE(record && record[2] == 0x8e && record[3] == 0x0e);
+        /* The high byte is the strength (c_cloud.cpp:204-208). */
+        REQUIRE(record && record[2] == 0x8e && record[3] / 2 == 2);
     }
     /* The source cloud expires after max(2, field5) / 2 ticks. */
     dm2_v1_runtime_tick();

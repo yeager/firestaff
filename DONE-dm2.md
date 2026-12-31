@@ -1,3 +1,24 @@
+## Walking pace and light spells (2026-12)
+
+Differences 52-59 of the comparison with the DOS program, which matched ten
+walks and 27 rune spells with a diagnostic version. This version itself has not
+been measured side by side.
+
+- A step forward or back waits half the walk delay before the party leaves its
+  square (`c_move.cpp:264-300`). An unladen party walks one square every other
+  tick; it used to walk one every tick, twice as fast as the original.
+- A party carrying more than 5/8 of its limit is slowed
+  (`c_querydb.cpp:2175-2235`).
+- A step or turn that comes too early is kept, three at most, and tried again
+  on the next tick. A step that is stopped empties the queue.
+- The weather of a frame comes before the waiting step, the sounds and the
+  damage, and the edge of the map is a wall that one can bump into.
+- Spell Reflector works on a square without things and keeps its strength in
+  the cloud record (`c_cloud.cpp:204-208`). The saved light word follows light
+  and darkness spells.
+
+The playthrough test checks the pace in all four editions.
+
 ## Fights by the player, and what every edition does (2026-12)
 
 Differences 45-51, from five fights where the DOS program and Firestaff got

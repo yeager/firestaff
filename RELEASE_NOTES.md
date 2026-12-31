@@ -12,6 +12,8 @@
 - In DM1 Modern, floor plates have the color of the floor, light patches above and below locks, gems and coin slots are gone, the lion fountain is made of stone, and niches seen through a force field door have depth.
 - Creatures you have killed in Dungeon Master II can return after a while, as in the original. This also works in saved games written by the original DOS program.
 - Weapons and other items keep appearing in long games of Dungeon Master II. New ones stopped coming once all of the game's item slots were in use.
+- The party in Dungeon Master II walks at the original pace. It used to walk twice as fast. A heavily loaded party is slower, and a key pressed a moment too early is kept.
+- The Spell Reflector spell in Dungeon Master II works on an empty square.
 - Auras of strength, wisdom, dexterity and vitality in Dungeon Master II last until they run out instead of working once, and a champion who faces another way than the party strikes that way.
 - Combat in Dungeon Master II follows the original's rules for luck, armor, wounds, poison, thrown items, arrows and spells. Creatures cry out when hurt, and sounds are heard from as far away as in the original.
 - DM1 on Atari ST and Amiga shows the champions' status boxes, bars, party icons and damage pictures again, fireballs and thrown items fly in a new game, and the original's own screens appear when the party dies. An original Amiga save brings its portraits.

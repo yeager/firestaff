@@ -517,7 +517,12 @@ struct DM2_V1_RuntimeState {
     /* World direction + 1 of a creature's push (command 0x26), or 0. */
     int source_creature_push;
     int source_creature_push_force; /* 0xfe and more always moves it */
-    int pushed_step_dir, pushed_step_wait; /* a shove that waits its ticks */
+    /* v1e0256 and v1e025c: a step or a shove that waits its ticks */
+    int pushed_step_dir, pushed_step_wait;
+    /* Steps and turns that came too early, in order (c_input.cpp:908):
+     * 0-3 a step relative to the party's facing, 4 left turn, 5 right. */
+    uint8_t early_input[3];
+    int early_input_count;
     DM2_V1_WeatherTimerReceipt last_weather_timer_receipt;
     /* DM2-003: DM2-owned source-order timer queue + dispatcher receipt.
      * Every DM2 timer routes through dm2_v1_proceed_timers
@@ -5191,15 +5196,20 @@ static int dm2_runtime_spell_create_cloud(
         rt->record_pools.pools[15].record_size < 4) goto cloud_cast_rollback;
     record[0] = 0xfeu; record[1] = 0xffu;
     record[2] = (uint8_t)(((cloud_spell - (int)(int16_t)0xff80) & 0x7f) | 0x80u);
-    /* SKWINDOS/dm2bye.cpp:618-623 writes the subtype into both bytes of
-     * u2.w for this reflector cloud; strength controls timer duration. */
-    record[3] = (uint8_t)(record[2] & 0x7fu);
+    /* SKULLWIN/c_cloud.cpp:204-208 keeps the strength in the high byte. */
+    record[3] = (uint8_t)strength;
     head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
-    if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
-                                           record_handle) ||
-        dm2_v1_dungeon_set_first_thing(dungeon, map, x, y,
-                                       (uint16_t)head) != 0)
+    if (DM2_V1_RECORD_HANDLE_IS_NONE(head) &&
+        (dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) & 0x10) == 0) {
+        if (dm2_v1_dungeon_insert_first_thing_empty_tile(
+                dungeon, map, x, y, (uint16_t)record_handle) != 0)
+            goto cloud_cast_rollback;
+    } else if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
+                                                  record_handle) ||
+               dm2_v1_dungeon_set_first_thing(dungeon, map, x, y,
+                                              (uint16_t)head) != 0) {
         goto cloud_cast_rollback;
+    }
 
     memset(&sound_env, 0, sizeof(sound_env));
     sound_env = rt->sound_env;
@@ -6255,6 +6265,8 @@ int dm2_v1_runtime_cast_spell_player(
         return 1;
     }
 
+    /* The saved copy of the light word follows a light or darkness spell. */
+    dm2_runtime_set_source_light(rt, rt->source_light_level);
     dm2_runtime_spell_finish(rt, hero_index, &receipt.cast);
     receipt.source_owner_available = 1;
     receipt.applied = 1;
@@ -6558,6 +6570,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     memset(&rt->source_push_pull_pending, 0,
            sizeof(rt->source_push_pull_pending));
     rt->source_creature_push = 0;
+    rt->pushed_step_wait = 0;
+    rt->early_input_count = 0;
     rt->source_party = candidate->party;
     memcpy(rt->source_pending_hero_damage, candidate->source_pending_hero_damage,
            sizeof(rt->source_pending_hero_damage));
@@ -17856,7 +17870,7 @@ static void dm2_runtime_repeat_hand_commands(DM2_V1_RuntimeState *rt)
  */
 static void dm2_runtime_update_mana_tick(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_tick_pending_push_pull(DM2_V1_RuntimeState *rt);
-static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt);
+
 static void dm2_runtime_cure_potion_poison(DM2_V1_RuntimeState *rt,
                                            int hero_index, int16_t amount);
 
@@ -18238,7 +18252,22 @@ void dm2_v1_runtime_end_player_turn(void)
     --rt->tick_count;
 }
 
-void dm2_v1_runtime_tick(void) {
+static void dm2_runtime_tick_creature_push(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_retry_early_input(DM2_V1_RuntimeState *rt);
+
+static void dm2_runtime_tick(void);
+
+void dm2_v1_runtime_tick(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    dm2_runtime_tick();
+    if (rt->source_sleeping || rt->source_all_heroes_defeated ||
+        rt->source_game_ended)
+        rt->early_input_count = 0;
+    dm2_runtime_retry_early_input(rt);
+}
+
+static void dm2_runtime_tick(void) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
 
     dm2_v1_runtime_end_player_turn();
@@ -18461,6 +18490,20 @@ void dm2_v1_runtime_tick(void) {
         }
     }
 
+    /* After any 0x54 weather timer has stepped the v1e14xx chain, run the
+     * arg==0 DM2_UPDATE_WEATHER(0) frame update to produce the live
+     * DistantEnvironment slots that drive real GDAT weather overlays this
+     * frame.  This binds the timer state machine to the renderer receipt;
+     * without it, real weather assets stay no-draw.
+     *
+     * It comes before the waiting step, the sounds and the damage
+     * (startend.cpp:803).
+     *
+     * Source: skproject/SKULLWIN/c_weather.cpp:91-506. */
+    if (rt->weather_chain_started) {
+        (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
+    }
+
     /* SKWINSPX/src/v4/skcore.cpp checks glbDoLightCheck after timer
      * processing and before drawing the player viewport; DOS/SKULLWIN use
      * ddat.v1e0390. Wall/floor ornate animators and trickwall timers publish
@@ -18525,17 +18568,6 @@ void dm2_v1_runtime_tick(void) {
                              cdda.pcm_data, cdda.pcm_size,
                              cdda.loop);
         }
-    }
-
-    /* After any 0x54 weather timer has stepped the v1e14xx chain, run the
-     * arg==0 DM2_UPDATE_WEATHER(0) frame update to produce the live
-     * DistantEnvironment slots that drive real GDAT weather overlays this
-     * frame.  This binds the timer state machine to the renderer receipt;
-     * without it, real weather assets stay no-draw.
-     *
-     * Source: skproject/SKULLWIN/c_weather.cpp:91-506. */
-    if (rt->weather_chain_started) {
-        (void)dm2_v1_runtime_update_weather_frame(NULL, NULL);
     }
 
     /* The weather chain is global, including on indoor maps. Its 0x54
@@ -28428,7 +28460,7 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
         int saved_map = dm2_runtime_map_candidate(rt) != NULL;
         int raw = dm2_runtime_map_tile(rt, target_map, nx, ny);
         if (raw < 0) {
-            blocked = 1;
+            blocked = bump = 1; /* beyond the edge of the map is wall */
             move_request.target_raw_valid = 0;
         } else {
             int raw_tile_type = saved_map ? raw >> 5 :
@@ -28668,6 +28700,8 @@ static int dm2_runtime_move_internal(int dir, int commit_facing,
         rt->move_cooldown_ticks = 1;
     }
 
+    /* event_1031_098e (c_move.cpp:609): a stopped step empties the queue. */
+    if (blocked) rt->early_input_count = 0;
     return blocked ? -1 : 0;
 }
 
@@ -28677,10 +28711,87 @@ int dm2_v1_runtime_move(int dir)
     return dm2_runtime_move_internal(dir, 1, 0, 0, NULL);
 }
 
+/* PERFORM_MOVE (c_move.cpp:264-300) runs twice for a step forward or back: it
+ * first only starts a wait of half the walk delay, and the party leaves its
+ * square when that has passed (dm2_runtime_tick_creature_push). A step to the
+ * side and a step back down a stair go at once. Returns 1 when the step waits,
+ * 0 when it goes now and -1 when it may not start. */
+static int dm2_runtime_step_waits(DM2_V1_RuntimeState *rt, int dir)
+{
+    int16_t weight[DM2_MAX_HEROES] = {0, 0, 0, 0};
+    const int side = (dir - dm2_v1_runtime_get_party_dir()) & 3;
+    int delay = 0;
+    if (!rt->source_movement_valid || !dm2_runtime_gameplay_source_ready(rt) ||
+        !rt->boot->dm2_state || dm2_v1_runtime_pending_champion() >= 0 ||
+        (side & 1) != 0 || rt->pushed_step_wait > 0)
+        return 0;
+    if (!dm2_v1_runtime_can_move() || !dm2_runtime_source_move_admitted(rt, dir))
+        return -1;
+    if (side == 2 && rt->boot->dungeon_data &&
+        dm2_v1_dungeon_get_square_type(
+            (const DM2_V1_DungeonData *)rt->boot->dungeon_data,
+            rt->dungeon_level, dm2_v1_runtime_get_party_x(),
+            dm2_v1_runtime_get_party_y()) == 3)
+        return 0;
+    if (!dm2_runtime_source_party_walk_delay(rt, &delay, weight)) return -1;
+    if (delay <= 1) return 0;
+    rt->pushed_step_dir = dir & 3;
+    rt->pushed_step_wait = delay / 2;
+    rt->source_movement.move_clock = (int16_t)(uint16_t)(
+        (uint16_t)rt->source_movement.move_clock + (uint16_t)(delay / 2));
+    rt->source_movement.move_event = 0;
+    return 1;
+}
+
 int dm2_v1_runtime_step(int dir)
 {
+    int waits;
     dm2_v1_runtime_cancel_push_pull();
+    waits = dm2_runtime_step_waits(&g_dm2_runtime, dir);
+    if (waits != 0) return waits > 0 ? 0 : -1;
     return dm2_runtime_move_internal(dir, 0, 0, 0, NULL);
+}
+
+/* HANDLE_UI_EVENT (c_input.cpp:281-300) refuses a step while the movement
+ * clock runs and a turn while a step waits. */
+static int dm2_runtime_input_is_early(const DM2_V1_RuntimeState *rt, int input)
+{
+    if (!rt->source_movement_valid) return 0;
+    if (input >= 4) return rt->pushed_step_wait > 0;
+    return !dm2_runtime_source_move_admitted(
+        rt, (input + dm2_v1_runtime_get_party_dir()) & 3);
+}
+
+static int dm2_runtime_take_input(int input)
+{
+    if (input >= 4) return dm2_v1_runtime_turn(input == 4 ? -1 : 1);
+    return dm2_v1_runtime_step((input + dm2_v1_runtime_get_party_dir()) & 3);
+}
+
+int dm2_v1_runtime_press_step(int side)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const int input = side < 0 ? 4 : side > 3 ? 5 : side;
+    if (rt->early_input_count == 0 && !dm2_runtime_input_is_early(rt, input))
+        return dm2_runtime_take_input(input);
+    if (rt->early_input_count >= (int)sizeof(rt->early_input)) return -1;
+    rt->early_input[rt->early_input_count++] = (uint8_t)input;
+    return 0;
+}
+
+/* DM2_EVENT_LOOP (c_input.cpp:908): what came too early is tried again. */
+static void dm2_runtime_retry_early_input(DM2_V1_RuntimeState *rt)
+{
+    while (rt->early_input_count > 0 &&
+           !dm2_runtime_input_is_early(rt, rt->early_input[0])) {
+        const int input = rt->early_input[0];
+        const int turn = dm2_v1_runtime_begin_player_turn();
+        --rt->early_input_count;
+        memmove(rt->early_input, rt->early_input + 1,
+                sizeof(rt->early_input) - 1u);
+        (void)dm2_runtime_take_input(input);
+        if (turn) dm2_v1_runtime_end_player_turn();
+    }
 }
 
 /* Snapshot the two live DB4 owners around MOVE_RECORD_TO. The source
@@ -29212,6 +29323,7 @@ int dm2_v1_runtime_turn(int delta) {
         return -1;
     }
     if (delta == 0) return 0;
+    if (rt->pushed_step_wait > 0) return -1; /* c_input.cpp:294 */
     /* The cell's lever or exit has to be used first. */
     if (dm2_v1_runtime_pending_champion() >= 0) return -1;
     gs = (DM2_V1_GameState *)rt->boot->dm2_state;
@@ -33820,6 +33932,7 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
            sizeof(g_dm2_runtime.source_push_pull_pending));
     g_dm2_runtime.source_creature_push = 0;
     g_dm2_runtime.pushed_step_wait = 0;
+    g_dm2_runtime.early_input_count = 0;
     g_dm2_runtime.leader_hand_object = 0u;
     memset(g_dm2_runtime.champion_inventory_objects, 0,
            sizeof(g_dm2_runtime.champion_inventory_objects));

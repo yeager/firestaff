@@ -238,6 +238,24 @@ static int water(void)
     return dm2_v1_runtime_get_source_hero_state(0, &hero) ? hero.water : -1;
 }
 
+/* PERFORM_MOVE (SKULLWIN c_move.cpp:264-300) waits half the walk delay before
+ * the party leaves its square, and a step that comes too early is kept
+ * (c_input.cpp:908). An unladen party walks one square every other tick. */
+static void step_timing(void)
+{
+    int map, x, y, dir, now_y, other;
+    EXPECT(dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir));
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP);
+    M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP);
+    for (int tick = 0; tick < 4; ++tick) {
+        EXPECT(dm2_v1_runtime_get_party_pose(&map, &x, &now_y, &other));
+        EXPECT(now_y == y - (tick + 1) / 2);
+        ticks(1);
+    }
+    EXPECT(dm2_v1_runtime_get_party_pose(&map, &x, &now_y, &other));
+    EXPECT(now_y == y - 2);
+}
+
 static void play(void)
 {
     /* The hall of champions: the ladder behind the party leads out. */
@@ -318,6 +336,10 @@ static void play(void)
 
     /* Through the forest to the village. */
     ticks(10);
+    EXPECT(walk(8, 6));
+    face(NORTH);
+    ticks(5);
+    step_timing();
     EXPECT(walk(8, 1));
     face(NORTH);
     north_to(18);
