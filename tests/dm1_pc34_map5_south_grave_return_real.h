@@ -17,6 +17,10 @@ static int dm1sg_return_skeleton_owner(M11_GameViewState *s)
  }
  /* GROUP.C F0183 publishes the current-map ACTIVE_GROUP slot in raw C04
   * byte 5; F0189 invalidates that slot on death but leaves byte 5 stale. */
+ if(raw[5]!=activeSlot||activeCount!=1||g->count!=count||g->creatureType!=12)
+  fprintf(stderr,"South Skeleton44 type%d/%d count%d/%d next%04x/%04x slot%04x/%04x HP%u active%d byte5=%d slot%d\n",
+   g->creatureType,raw[4],g->count,count,g->next,dm1topaz_word(raw),g->slot,dm1topaz_word(raw+2),
+   g->health[0],activeCount,raw[5],activeSlot);
  SG_REQUIRE(g->creatureType==12&&raw[4]==12&&g->count==count&&
   dm1topaz_word(raw)==g->next&&dm1topaz_word(raw+2)==g->slot&&
   (g->health[0]?(activeCount==1&&raw[5]==activeSlot):(activeCount==0&&g->next==THING_NONE)),

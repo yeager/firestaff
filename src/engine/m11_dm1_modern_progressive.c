@@ -1,3 +1,4 @@
+#include "dm1_v1_pc34_program_identity.h"
 #include "dm1_modern_source_edges.h"
 #include "m11_dm1_modern_progressive.h"
 #include "m11_modern_hud_scaler.h"
@@ -315,7 +316,7 @@ static int lateral_pc34_pose(const M11_GameViewState *view,const Dm1ModernCamera
     float fx,float fz)
 {
     float heading=((view->world.party.direction&3)-1)*1.570796327f;
-    return !strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") &&
+    return dm1_v1_pc34_program(view->bootAssetMd5) &&
         !M11_GameView_GetDm1FloorItemDrawCount() && !view->world.lifecycle.status.thievesEyeCount &&
         fabsf(fx-cosf(heading))<=0.00001f && fabsf(fz-sinf(heading))<=0.00001f &&
         camera->x==view->world.party.mapX+0.5f && camera->z==view->world.party.mapY+0.5f &&
@@ -394,7 +395,7 @@ static const struct DungeonSensor_Compat *lateral_sensor(const M11_GameViewState
     const struct DungeonThings_Compat *things=view->world.things;
     unsigned index=THING_GET_INDEX(thing);
     if(THING_GET_TYPE(thing)!=THING_TYPE_SENSOR ||
-       strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
+       !dm1_v1_pc34_program(view->bootAssetMd5) ||
        view->world.lifecycle.status.thievesEyeCount ||
        !things->sensors || !things->rawThingData[THING_TYPE_SENSOR] ||
        things->sensorCount<=0 || things->thingCounts[THING_TYPE_SENSOR]<=0 ||
@@ -5230,7 +5231,7 @@ void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene
        view->assetLoader.cacheUsed>M11_ASSET_CACHE_SLOTS ||
        scene->primitiveCount || M11_GameView_GetDm1CreatureDrawOverflow() ||
        M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1ProjectileDrawCount() ||
-       strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e"))return;
+       !dm1_v1_pc34_program(view->bootAssetMd5))return;
     int ordinal=M11_GameView_GetFloorOrnamentOrdinal(view,1,0);
     if(ordinal<1 || ordinal>16 || view->floorOrnamentIndices[map][ordinal-1]!=8)return;
     /* At the Modern FOV a D1C floor texel may project into D2 or D3.

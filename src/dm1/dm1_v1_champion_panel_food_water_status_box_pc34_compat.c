@@ -199,6 +199,13 @@ static int material_has_visible_pixel(const uint8_t *pixels, size_t count)
     return 0;
 }
 
+/* C030/C031 are 34 and 46 pixels wide in English. The French and German
+ * labels of the multilingual edition are 96 and 48, or both 64 wide. */
+static int label_width(int width, int english)
+{
+    return width == 96 || width == 64 || width == 48 ? width : english;
+}
+
 static int material_surface_matches(
     const dm1_v1_champion_panel_food_water_material_surface_pc34_t *surface,
     int graphic_id,
@@ -238,6 +245,8 @@ int dm1_v1_champion_panel_food_water_material_admit_pc34(
     dm1_v1_champion_panel_food_water_material_receipt_pc34_t *out_receipt)
 {
     dm1_v1_champion_panel_food_water_material_receipt_pc34_t receipt;
+    const int foodWidth = label_width(food_label ? food_label->width : 0, 34);
+    const int waterWidth = label_width(water_label ? water_label->width : 0, 46);
 
     memset(&receipt, 0, sizeof(receipt));
     receipt.f0134_status_fill_color = DM1_V1_CPFW_COLOR_DARKEST_GRAY_PC34;
@@ -253,12 +262,12 @@ int dm1_v1_champion_panel_food_water_material_admit_pc34(
         receipt.rejected_missing_panel = 1;
     }
     if (!material_surface_matches(food_label, DM1_V1_CPFW_GFX_FOOD_LABEL_PC34,
-                                  34, 9)) {
+                                  foodWidth, 9)) {
         receipt.rejected_missing_food_label = 1;
     }
     if (!material_surface_matches(water_label,
                                   DM1_V1_CPFW_GFX_WATER_LABEL_PC34,
-                                  46, 9)) {
+                                  waterWidth, 9)) {
         receipt.rejected_missing_water_label = 1;
     }
     if (!receipt.rejected_missing_panel &&
@@ -267,13 +276,13 @@ int dm1_v1_champion_panel_food_water_material_admit_pc34(
         receipt.panel_pixel_fingerprint =
             material_fingerprint(panel->pixels, 144u * 73u);
         receipt.food_label_pixel_fingerprint =
-            material_fingerprint(food_label->pixels, 34u * 9u);
+            material_fingerprint(food_label->pixels, (size_t)foodWidth * 9u);
         receipt.water_label_pixel_fingerprint =
-            material_fingerprint(water_label->pixels, 46u * 9u);
+            material_fingerprint(water_label->pixels, (size_t)waterWidth * 9u);
         /* An all-zero surface is transparent/empty, never usable source art. */
         receipt.admitted = material_has_visible_pixel(panel->pixels, 144u * 73u) &&
-                           material_has_visible_pixel(food_label->pixels, 34u * 9u) &&
-                           material_has_visible_pixel(water_label->pixels, 46u * 9u);
+                           material_has_visible_pixel(food_label->pixels, (size_t)foodWidth * 9u) &&
+                           material_has_visible_pixel(water_label->pixels, (size_t)waterWidth * 9u);
     }
     if (out_receipt) {
         *out_receipt = receipt;
@@ -311,10 +320,10 @@ int dm1_v1_champion_panel_food_water_material_admit_graphics_slots_pc34(
                                       144u, 73u) &&
         material_slot_is_indexed_vga4(food_label,
                                       DM1_V1_CPFW_GFX_FOOD_LABEL_PC34,
-                                      34u, 9u) &&
+                                      (unsigned short)label_width(food_label->width, 34), 9u) &&
         material_slot_is_indexed_vga4(water_label,
                                       DM1_V1_CPFW_GFX_WATER_LABEL_PC34,
-                                      46u, 9u);
+                                      (unsigned short)label_width(water_label->width, 46), 9u);
     if (!receipt.indexed_vga4_format_valid) {
         receipt.rejected_invalid_pixel_format = 1;
         if (out_receipt) *out_receipt = receipt;

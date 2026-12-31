@@ -608,12 +608,14 @@ int F0882_WORLD_InitFromDungeonDatBufferWithResult_Compat(
     uint32_t seed,
     struct GameWorld_Compat* outWorld,
     struct TickResult_Compat* result);
-/* Narrow test/boot boundary: caller must authenticate original I34E NEWGAME
- * graphics and dungeon identity. Selects native source-derived EVENT capacity
+/* Narrow test/boot boundary: caller must authenticate original PC 3.4 NEWGAME
+ * graphics and dungeon identity. The French and German files of the
+ * multilingual edition have no checksum at the end (withoutChecksum). Selects native source-derived EVENT capacity
  * before F0196/F0195. Existing generic/save/edition loaders stay legacy. */
 int F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
     const unsigned char* dungeonBytes,
     int dungeonByteCount,
+    int withoutChecksum,
     uint32_t seed,
     struct GameWorld_Compat* outWorld,
     struct TickResult_Compat* result);

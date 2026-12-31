@@ -1,3 +1,4 @@
+#include "dm1_v1_pc34_program_identity.h"
 #include "dm1_v1_melee_action_f0402_pc34_compat.h"
 
 #include <limits.h>
@@ -11,12 +12,11 @@
 #include "firestaff/dm1/v1/G0492_pc34_compat.h"
 #include "firestaff/dm1/v1/G0493_pc34_compat.h"
 
-/* Exact EN PC34 graphics/program pairing. No broader F0216 policy bucket:
+/* Exact PC34 graphics/program pairing. No broader F0216 policy bucket:
  * that bucket also contains Amiga3.6, whose compiler order is not this proof. */
 int dm1_v1_melee_source_program_admitted_pc34(const char* graphicsMd5)
 {
-    return graphicsMd5 && strcmp(graphicsMd5,
-        "fa6b1aa29e191418713bf2cda93d962e") == 0;
+    return dm1_v1_pc34_program(graphicsMd5);
 }
 
 int dm1_v1_melee_f0190_fear_for_source_pc34(

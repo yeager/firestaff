@@ -1,4 +1,4 @@
-"""Repackage authentic members to test package ownership, never synthesize payloads.
+"""Repackage authentic members in other layouts, never synthesize payloads.
 
 Temporary archives are offline test fixtures, not runtime extraction/cache.
 No original file is changed or uploaded. Missing media is an explicit skip.
@@ -57,15 +57,17 @@ def main():
             raise ValueError(f"unexpected original {name} identity")
     if "EGA" not in members or members["EGA"] == members["VGA"]:
         raise ValueError("authentic alternative driver unavailable")
-    # Each variant changes only package placement/selection. The changed-driver
+    # The graphics file names the program, so every layout keeps the clock that
+    # the mouth, the eye and the screens after a death need. The changed-driver
     # case substitutes the original EGA driver, not invented executable bytes.
     variants = {
         "original": (dict(members), "bound"),
-        "missing-vga": ({k: v for k, v in members.items() if k != "VGA"}, "unbound"),
-        "changed-vga": ({**members, "VGA": members["EGA"]}, "unbound"),
+        "missing-vga": ({k: v for k, v in members.items() if k != "VGA"}, "bound"),
+        "changed-vga": ({**members, "VGA": members["EGA"]}, "bound"),
         "sibling-installation": (
             {("sibling/" + k if k in ("DM.EXE", "VGA") else k): v
-             for k, v in members.items()}, "unbound"),
+             for k, v in members.items()}, "bound"),
+        "own-folder": ({"game/dm/" + k: v for k, v in members.items()}, "bound"),
     }
     env = os.environ.copy()
     # Device output is irrelevant to package admission; no emulator is needed.
@@ -80,7 +82,7 @@ def main():
             print(f"checking {name}: {result}", flush=True)
             subprocess.run([args.probe, str(target), result], env=env,
                            check=True, timeout=90)
-    print("ok: four original-byte package ownership cases", flush=True)
+    print("ok: five package layouts keep the VGA clock", flush=True)
     return 0
 
 

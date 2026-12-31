@@ -23,8 +23,9 @@ int main(int argc, char **argv)
     archiveLength = strlen(argv[1]);
     /* A fallback sibling installation must not make a negative case pass. */
     ok = strncmp(state->assetLoader.graphicsDatPath, argv[1], archiveLength) == 0 &&
-         strcmp(state->assetLoader.graphicsDatPath + archiveLength,
-                "::DATA/GRAPHICS.DAT") == 0;
+         strncmp(state->assetLoader.graphicsDatPath + archiveLength,
+                 "::", 2) == 0 &&
+         strstr(state->assetLoader.graphicsDatPath, "DATA/GRAPHICS.DAT") != NULL;
     bound = state->v1FoodVblankHzNumerator == 25175000u &&
             state->v1FoodVblankHzDenominator == 359200u;
     ok = ok && (bound == expected);

@@ -261,6 +261,11 @@ int fs_po_set_active_domain(const char* domain) {
     return 0;
 }
 
+const char* fs_po_language_in_domain(const char* domain) {
+    int slot = find_domain_slot(domain);
+    return (slot < 0) ? "" : g_catalogs[slot].language;
+}
+
 int fs_po_get_loaded_count_in_domain(const char* domain) {
     int slot = find_domain_slot(domain);
     return (slot < 0) ? 0 : g_catalogs[slot].count;

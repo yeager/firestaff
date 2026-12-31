@@ -299,14 +299,19 @@ int main(int argc,char **argv)
        getenv("FIRESTAFF_TEST_DM1_NATIVE_FULL_CAMPAIGN")||getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST"))return 2;
     int result=1,menuInitialized=0;unsigned attacks=0,damages=0,fatalMask=0,deadEmissions=0,sawC38=0;
     uint32_t attackTick[2]={0,0};unsigned attackDamage[2]={0,0};
-    M11_GameView_Init(&view);M12_StartupMenu_InitWithDataDir(&menu,archive,"dm1");menuInitialized=1;
+    /* The multilingual PC 3.4 edition: 1 English, 2 French, 3 German. */
+    const char *multi=getenv("FIRESTAFF_TEST_DM1_MULTI_LANGUAGE");
+    M12_StartupMenuInitOptions options;memset(&options,0,sizeof(options));
+    options.hasLanguageOverride=multi!=NULL;options.languageOverride=multi?atoi(multi):0;
+    M11_GameView_Init(&view);M12_StartupMenu_InitWithOptions(&menu,archive,"dm1",&options);menuInitialized=1;
     if(menu.view==M12_MENU_VIEW_MESSAGE)M12_StartupMenu_HandleInput(&menu,M12_MENU_INPUT_ACCEPT);
     int version=-1;
     for(size_t i=0;i<M12_AssetStatus_GetVersionCount("dm1");i++) {
         const M12_AssetVersionStatus *v=M12_AssetStatus_GetVersion(&menu.assetStatus,"dm1",i);
-        if(v&&v->matched&&!strcmp(v->matchedMd5,"fa6b1aa29e191418713bf2cda93d962e")){version=(int)i;break;}
+        if(v&&v->matched&&!strcmp(v->matchedMd5,multi?"f934d97e43e1ba6e5159839acbcd0611":"fa6b1aa29e191418713bf2cda93d962e")){version=(int)i;break;}
     }
     LOSS_CHECK(version>=0);menu.gameOptions[0].versionIndex=version;
+    if(multi)menu.gameOptions[0].languageIndex=atoi(multi);
     /* The original's loss screens also end a Modern game. */
     const char *modern=getenv("FIRESTAFF_TEST_DM1_MODERN_LOSS");
     menu.gameOptions[0].presentationModeIndex=modern&&*modern=='1'?

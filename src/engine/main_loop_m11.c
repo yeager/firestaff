@@ -1,3 +1,4 @@
+#include "dm1_v1_pc34_program_identity.h"
 #include "dm1_modern_source_edges.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_dof.h"
@@ -2109,7 +2110,7 @@ static void m11_bind_current_dm1_mouse(M11_GameViewState *view)
     const struct M11_Dm1CurrentMouseProvider provider={m11_read_current_dm1_mouse,view};
     M11_GameView_BindDm1CurrentMouse(view,&provider);
     if(view && view->active && !strcmp(view->sourceId,"dm1") &&
-       !strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e")) {
+       dm1_v1_pc34_program(view->bootAssetMd5)) {
         const struct M11_Dm1SourceHoldClockProvider clock={m11_read_dm1_source_hold_clock,view};
         (void)M11_GameView_BindDm1SourceHoldClock(view,&clock);
     }
@@ -9018,7 +9019,7 @@ static int m11_play_redmcsb_entrance_transition_impl(
     M11_GameView_Draw(gameView, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     if (mediaReceipt->platform == DM1_V1_STARTUP_MEDIA_PLATFORM_PC34 &&
         strcmp(gameView->sourceId, "dm1") == 0 &&
-        strcmp(gameView->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0) {
+        dm1_v1_pc34_program(gameView->bootAssetMd5)) {
         /* F0439/F0438 snapshot F0797's C255 viewport, not the loaded
          * campaign's current square. Preserve the surrounding screen. */
         if (!M11_GameView_RenderDm1Pc34EntranceC255(

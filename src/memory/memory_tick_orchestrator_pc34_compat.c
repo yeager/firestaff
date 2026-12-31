@@ -2424,14 +2424,14 @@ static int world_init_from_dungeon_dat_buffer_compat(
     }
     if (!dungeon_loaded) goto fail;
     if (nativePc34NewGame) {
-        /* Authenticated I34E NEWGAME only. The caller owns media identity;
-         * save/runtime mirrors, multilingual and other-edition bodies are
-         * not admitted by this constructor. LOADSAVE.C:2040-2064 uses the
+        /* Authenticated PC 3.4 NEWGAME only. The caller owns media identity;
+         * save/runtime mirrors and other-edition bodies are not admitted
+         * by this constructor. LOADSAVE.C:2040-2064 uses the
          * original header plus G0236, not lazily expanded host pools. */
         static const int types[3] = {4, 14, 15};
         static const int additions[3] = {75, 60, 50};
         static const int limits[3] = {1024, 1024, 768};
-        if (originalBodyFormat != 0 || nativeRows) goto fail;
+        if ((originalBodyFormat != 0 && originalBodyFormat != 2) || nativeRows) goto fail;
         nativeCapacity = 100;
         for (int n = 0; n < 3; ++n) {
             int count = dungeon->header.thingCounts[types[n]] + additions[n];
@@ -2527,12 +2527,14 @@ int F0882_WORLD_InitFromDungeonDatBufferWithResult_Compat(
 }
 
 int F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
-    const unsigned char* dungeonBytes, int dungeonByteCount, uint32_t seed,
+    const unsigned char* dungeonBytes, int dungeonByteCount,
+    int withoutChecksum, uint32_t seed,
     struct GameWorld_Compat* outWorld,
     struct TickResult_Compat* result)
 {
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 0, NULL, result, 1);
+        dungeonBytes, dungeonByteCount, seed, outWorld,
+        withoutChecksum ? 2 : 0, NULL, result, 1);
 }
 
 int F0882M_WORLD_InitFromPcMultilangBodyBuffer_Compat(

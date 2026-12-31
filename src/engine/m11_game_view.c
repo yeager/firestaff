@@ -1,3 +1,4 @@
+#include "dm1_v1_pc34_program_identity.h"
 #include "dm2_v1_scroll_text_format.h"
 #include "firestaff_amg_decode.h"
 #include "m11_csb_modern_cursor.h"
@@ -19227,7 +19228,7 @@ static void m11_apply_dm1_original_save_host(M11_GameViewState *state,
 
 /* Materializes an original PC 3.4 save from a file (bytes == NULL) or from
  * memory together with its host state. */
-static int m11_dm1_english_input_identity(const M11_GameViewState *state);
+static int m11_dm1_pc34_program_identity(const M11_GameViewState *state);
 static int m11_dm1_source_inventory(const M11_GameViewState *state);
 static int m11_read_dm1_original_pc34_save(
     const char *path, const uint8_t *bytes, size_t size,
@@ -19507,41 +19508,21 @@ static int m11_dm1_bind_original_font(M11_GameViewState *state) {
     return state->originalFontAvailable;
 }
 
-static void m11_bind_verified_i34e_archive_food_clock(M11_GameViewState* state) {
-    static const char* const hashes[] = {
-        "fa6b1aa29e191418713bf2cda93d962e", /* I34E GRAPHICS.DAT */
-        "a7d61d6127cca1b5068110f531b988b8", /* I34E DM.EXE */
-        "218895d977eaa86b25b803bf21c49f62", /* original VGA driver */
-        NULL
-    };
-    char archive[ASSET_PATH_MAX], paths[3][ASSET_PATH_MAX];
-    int matched[3] = {0, 0, 0};
-    const char* separator;
-    size_t length;
-    if (!state || state->assetLoader.legacyDm1 || state->assetLoader.atariStDm1)
-        return;
-    separator = strstr(state->assetLoader.graphicsDatPath, "::");
-    if (!separator) return; /* Loose/mixed installations need separate evidence. */
-    length = (size_t)(separator - state->assetLoader.graphicsDatPath);
-    if (!length || length >= sizeof(archive)) return;
-    memcpy(archive, state->assetLoader.graphicsDatPath, length);
-    archive[length] = '\0';
-    if (asset_find_all_by_md5_list(archive, hashes, paths, matched, 3, 0) != 3 ||
-        strcmp(paths[0], state->assetLoader.graphicsDatPath) != 0) return;
-    /* Hash co-occurrence in a collection archive is not package ownership.
-     * For now admit only the verified original top-level package layout;
-     * nested/renamed installations need a separate package-root receipt. */
-    if (strcmp(separator, "::DATA/GRAPHICS.DAT") != 0 ||
-        !strstr(paths[1], "::") || !strstr(paths[2], "::") ||
-        strcmp(strstr(paths[1], "::"), "::DM.EXE") != 0 ||
-        strcmp(strstr(paths[2], "::"), "::VGA") != 0) return;
-    /* Original I34E VGA load-module 0x1006-0x100A selects BIOS mode13;
-     * 0x098D polls retrace, without later CRTC clock programming. Normal
-     * inventory F0349 uses F0097 palette wait + Delay(8) per frame.
-     * Standard VGA raster: 25.175MHz / (800 dots * 449 lines).
-     * See parity-evidence/dm1-consumption-timing-audit.md for binary hashes,
-     * source chain and original-run corroboration. No emulator is required. */
-    (void)M11_GameView_BindI34EVgaFoodClock(state, 25175000u, 359200u);
+/* The PC 3.4 programs show the game in VGA mode 13h: 25.175 MHz over 800 dots
+ * and 449 lines. The mouth, the eye and the screens after a death count these
+ * VBlanks. The graphics file identifies the program, so an unpacked folder or
+ * an archive with its own layout gets the same clock as the original package.
+ * See parity-evidence/dm1-consumption-timing-audit.md. */
+static void m11_bind_pc34_vga_clock(M11_GameViewState* state,
+                                    const char* graphicsMd5) {
+    char md5[33];
+    if (state && (!graphicsMd5 || !graphicsMd5[0]) &&
+        asset_file_md5_hex(state->assetLoader.graphicsDatPath, md5))
+        graphicsMd5 = md5;
+    if (state && dm1_v1_pc34_program(graphicsMd5) &&
+        !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+        !state->assetLoader.dm1Amiga36)
+        (void)M11_GameView_BindI34EVgaFoodClock(state, 25175000u, 359200u);
 }
 
 static int m11_apply_dm1_startup_graphics_bind_receipt(
@@ -19612,7 +19593,7 @@ static int m11_apply_dm1_startup_graphics_bind_receipt(
     m11_dm1_rebind_source_song(state, state->assetLoader.graphicsDatPath);
     (void)m11_dm1_load_object_names_m564(state);
     (void)m11_dm1_bind_original_font(state);
-    m11_bind_verified_i34e_archive_food_clock(state);
+    m11_bind_pc34_vga_clock(state, expectedMd5);
     return 1;
 }
 
@@ -20521,7 +20502,7 @@ static int m11_dm1_f0444_endgame_graphic_pc34(
     return out_graphic->graphics_dat_record_fingerprint != 0u;
 }
 
-static int m11_dm1_english_input_identity(const M11_GameViewState *state);
+static int m11_dm1_pc34_program_identity(const M11_GameViewState *state);
 enum { M11_DM1_LOSS_PENDING_DRAW=-2, M11_DM1_LOSS_PENDING_PRESENT=-3,
        M11_DM1_LOSS_BUTTONS_PENDING_PRESENT=-4 };
 static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
@@ -29635,7 +29616,7 @@ static int m11_dm1_write_snapshot(M11_GameViewState *state, const char *path)
     }
     state->lastSaveTick = (uint32_t)state->world.gameTick;
     /* LOADSAVE.C F0433:1709: a saved game may be restarted after death. */
-    if (m11_dm1_english_input_identity(state)) state->endgameRestartAllowed = 1;
+    if (m11_dm1_pc34_program_identity(state)) state->endgameRestartAllowed = 1;
     if (m11_dm1_has_loss_screens(state)) m11_csb_set_restart_save(state, path);
     M12_Config_SetLastSavePath(path);
     return 1;
@@ -29708,7 +29689,7 @@ static int m11_dm1_load_snapshot_bytes(M11_GameViewState *state, const char *pat
     m11_refresh_hash(state);
     if (!m11_apply_dm1_save_resume_receipt(state, &receipt)) return 0;
     /* LOADSAVE.C F0435:2900: a loaded game may be restarted after death. */
-    if (m11_dm1_english_input_identity(state)) state->endgameRestartAllowed = 1;
+    if (m11_dm1_pc34_program_identity(state)) state->endgameRestartAllowed = 1;
     return 1;
 }
 
@@ -30258,7 +30239,7 @@ static int m11_dm1_load_save_path(M11_GameViewState* state,
         }
         rc = m11_read_dm1_original_pc34_save(
             path, NULL, 0u, &state->world, &loadedWorld, &originalHost,
-            m11_dm1_english_input_identity(state));
+            m11_dm1_pc34_program_identity(state));
         if (rc == DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
             loadedOriginalPc34 = 1;
             memset(&saveHeader, 0, sizeof(saveHeader));
@@ -30326,7 +30307,7 @@ static int m11_dm1_load_save_path(M11_GameViewState* state,
     }
     /* LOADSAVE.C F0435:2900: only a successfully adopted original PC34
      * save establishes G0524 here; host envelope resume does not. */
-    if(loadedOriginalPc34&&m11_dm1_english_input_identity(state))state->endgameRestartAllowed=1;
+    if(loadedOriginalPc34&&m11_dm1_pc34_program_identity(state))state->endgameRestartAllowed=1;
     return 1;
 }
 
@@ -30370,7 +30351,7 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
         !originalSave.pc34_importer_candidate ||
         m11_read_dm1_original_pc34_save(
             NULL, bytes, size, &state->world, &loadedWorld, &originalHost,
-            m11_dm1_english_input_identity(state)) !=
+            m11_dm1_pc34_program_identity(state)) !=
             DM1_ORIGINAL_SAVE_PC34_HANDOFF_OK) {
         F0883_WORLD_Free_Compat(&loadedWorld);
         return 0;
@@ -30409,7 +30390,7 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
     }
     /* LOADSAVE.C F0435:2900: only a successfully adopted original PC34
      * save establishes G0524 here; host envelope resume does not. */
-    if(m11_dm1_english_input_identity(state))state->endgameRestartAllowed=1;
+    if(m11_dm1_pc34_program_identity(state))state->endgameRestartAllowed=1;
     return 1;
 }
 
@@ -32495,7 +32476,7 @@ int M11_GameView_Dm1OriginalFreezeAvailable(const M11_GameViewState *state)
     return state && state->active && !state->dm1IigsActive &&
         m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId, "dm1") &&
         state->presentationMode == M12_PRESENTATION_V1_ORIGINAL &&
-        !strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") &&
+        dm1_v1_pc34_program(state->bootAssetMd5) &&
         state->world.dungeon && state->world.dungeon->loaded &&
         state->world.things && state->world.things->loaded &&
         !state->partyDead && !state->world.partyDead &&
@@ -32507,7 +32488,7 @@ int M11_GameView_Dm1OriginalFrozen(const M11_GameViewState *state)
     /* Accepted modal ownership survives host presentation/debug changes. */
     return state && state->active && !state->dm1IigsActive &&
         m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId, "dm1") &&
-        !strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") &&
+        dm1_v1_pc34_program(state->bootAssetMd5) &&
         !state->vblankTiming.gameTimeTicking;
 }
 
@@ -34369,6 +34350,54 @@ static void m11_get_source_item_name(const M11_GameViewState* state,
         return;
     }
     m11_get_item_name(things, thingId, out, outSize);
+}
+
+/* The bones of a dead champion carry its name (icon 147, JUNK charge count).
+ * OBJECT.C F0034 leaves out the space under the pointer, except on Atari ST;
+ * PANEL.C F0342 writes one. French puts the object first. */
+static int m11_dm1_bones_name(const M11_GameViewState *state,
+                              unsigned short thing, int panel,
+                              char *out, size_t outSize)
+{
+    static const char *const french[] = {
+        "0d7af44dd14f383464288abdcec76afc", "dd373954b3fb127db7387946131ea322"};
+    char object[sizeof(state->dm1ObjectNames[0])];
+    char champion[CHAMPION_NAME_LENGTH + 1];
+    char full[sizeof(object) + sizeof(champion) + 1];
+    const unsigned char *record;
+    const char *language = fs_po_language_in_domain("dm1");
+    int objectFirst = !strcmp(language, "fr"), space = panel;
+    size_t i, length;
+    if (!state || !out || !outSize || !m11_is_dm1_source_kind(state->sourceKind) ||
+        !state->world.things ||
+        dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things, thing,
+            state->world.party.direction) != 147 ||
+        !(record = dm1_v1_dungeon_get_thing_data_pc34(state->world.things, thing)))
+        return 0;
+    m11_get_source_item_name(state, state->world.things, thing, object, sizeof(object));
+    if (!object[0]) return 0;
+    if (!language[0] || !strcmp(language, "en"))
+        for (i = 0; i < 2u; ++i) objectFirst |= !strcmp(state->bootAssetMd5, french[i]);
+    if (m11_dm1_graphics_is_atari_st(state->bootAssetMd5)) space = 1;
+    (void)snprintf(champion, sizeof(champion), "%.*s", CHAMPION_NAME_LENGTH,
+        (const char *)state->world.party.champions[record[3] >> 6].name);
+    for (length = strlen(champion); length && champion[length - 1u] == ' ';)
+        champion[--length] = '\0';
+    if (objectFirst) {
+        length = strlen(object);
+        (void)snprintf(full, sizeof(full), "%s%s%s", object,
+            object[length - 1u] == ' ' ? "" : " ", champion);
+    } else {
+        (void)snprintf(full, sizeof(full), "%s%s%s", champion, space ? " " : "", object);
+    }
+    length = strlen(full);
+    if (length >= outSize) {
+        length = outSize - 1u;
+        while (length && ((unsigned char)full[length] & 0xc0u) == 0x80u) --length;
+    }
+    memcpy(out, full, length);
+    out[length] = '\0';
+    return length != 0u;
 }
 
 /* ================================================================
@@ -38042,7 +38071,7 @@ static void m11_wake_party_from_rest(M11_GameViewState* state) {
             (void)csb_v1_runtime_wake_f0314_pc34(runtime, NULL, NULL);
         state->vblankTiming.stopWaitingForInput = 1;
     }
-    if (wasResting && m11_dm1_english_input_identity(state) &&
+    if (wasResting && m11_dm1_pc34_program_identity(state) &&
         F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))
         (void)m11_pc34_source_input_discard(state,&state->world,DM1_SOURCE_INPUT_F0314_WAKE_PC34);
 }
@@ -42384,12 +42413,12 @@ static int m11_start_with_menu_newgame_policy(
     if (nativeBootFlag && (!nativePc34NewGame || !spec->gameId ||
             strcmp(spec->gameId, "dm1") != 0 || spec->dm1Fmtowns ||
             !spec->verifiedAssetMd5 ||
-            strcmp(spec->verifiedAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") != 0 ||
+            !dm1_v1_pc34_program(spec->verifiedAssetMd5) ||
             !spec->verifiedAssetPath || !spec->verifiedAssetPath[0] ||
             (spec->savePath && spec->savePath[0]) ||
             (spec->entranceResumeSavePath && spec->entranceResumeSavePath[0]) ||
             (spec->csbImportDm1SavePath && spec->csbImportDm1SavePath[0]))) {
-        fprintf(stderr, "firestaff: native boot test requires original DM1 I34E NEWGAME, no save/import\n");
+        fprintf(stderr, "firestaff: native boot test requires an original DM1 PC 3.4 NEWGAME, no save/import\n");
         return 0;
     }
     /* Production menu NEWGAME uses the same bounded I34E constructor as
@@ -42403,7 +42432,7 @@ static int m11_start_with_menu_newgame_policy(
         strcmp(spec->gameId, "dm1") == 0 && !spec->dm1Fmtowns &&
         spec->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG &&
         spec->verifiedAssetMd5 &&
-        strcmp(spec->verifiedAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 &&
+        dm1_v1_pc34_program(spec->verifiedAssetMd5) &&
         spec->verifiedAssetPath && spec->verifiedAssetPath[0] &&
         (!spec->savePath || !spec->savePath[0]) &&
         (!spec->entranceResumeSavePath || !spec->entranceResumeSavePath[0]) &&
@@ -43393,9 +43422,10 @@ static int m11_start_with_menu_newgame_policy(
         /* Authenticate the exact selected owner that the existing binder
          * below must also consume, not merely IMG3 or a catalog label.
          * Virtual graphics may already be bound; loose graphics bind later.
-         * Initial support is original English I34E only. */
+         */
         if (!asset_file_md5_hex(spec->verifiedAssetPath, graphicsMd5) ||
-            strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") != 0 ||
+            !dm1_v1_pc34_program(graphicsMd5) ||
+            strcmp(graphicsMd5, spec->verifiedAssetMd5) != 0 ||
             state->assetLoader.atariStDm1 || state->assetLoader.legacyDm1 ||
             state->assetLoader.dm1Amiga36 || state->assetLoader.dm1Fmtowns) {
             free(dm1VirtualDungeonBytes);
@@ -43412,7 +43442,7 @@ static int m11_start_with_menu_newgame_policy(
             return 0;
         }
         if (!asset_memory_matches_md5(dm1VirtualDungeonBytes, dm1VirtualDungeonSize,
-                "766450c940651fc021c92fe5d0d0b3a6")) {
+                dm1DefaultDungeonMd5)) {
             if (nativeBootFlag) {
                 free(dm1VirtualDungeonBytes);
                 fprintf(stderr, "firestaff: native boot test rejected non-original I34E dungeon owner\n");
@@ -43434,8 +43464,10 @@ static int m11_start_with_menu_newgame_policy(
         state->assetLoader.dm1Fmtowns ||
         (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian);
     if (nativePc34NewGame) {
+        /* The French and German files of I34M have no checksum at the end. */
         dm1FmtownsBufferLoaded = F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
-            dm1VirtualDungeonBytes, (int)dm1VirtualDungeonSize, 0xF1A5U,
+            dm1VirtualDungeonBytes, (int)dm1VirtualDungeonSize,
+            strcmp(dm1DefaultDungeonMd5, "766450c940651fc021c92fe5d0d0b3a6") != 0, 0xF1A5U,
             &state->world, dm1InitialSoundSourceBound ? &state->lastTickResult : NULL);
     } else if (dm1VirtualDungeonBytes) {
         /* Amiga GRAPHICS.DAT uses a big-endian legacy layout, but the
@@ -43655,12 +43687,14 @@ static int m11_start_with_menu_newgame_policy(
         /* ReDMCSB MEMORY.C F0608 applies G2004 to every graphics-size/load
          * request in I34M/A36M. The A36 world is already selected above;
          * bind the same language's translated graphics bank before drawing. */
-        if (state->assetLoader.dm1Amiga36 &&
-            !M11_AssetLoader_SetDm1Amiga36Language(
+        if ((state->assetLoader.dm1Amiga36 ||
+             (spec->verifiedAssetMd5 && !strcmp(spec->verifiedAssetMd5,
+                  "f934d97e43e1ba6e5159839acbcd0611"))) &&
+            !M11_AssetLoader_SetDm1Language(
                 &state->assetLoader,
                 M12_StartupMenu_GetLanguageCode(spec->languageIndex))) {
             fprintf(stderr,
-                    "firestaff: DM1 A36 localized graphics selection failed before first draw\n");
+                    "firestaff: DM1 localized graphics selection failed before first draw\n");
             M11_GameView_Shutdown(state);
             return 0;
         }
@@ -43840,7 +43874,7 @@ int M11_GameView_ApplyDm1StartupRuntimeHandoff(
         !receipt->runtime_first_frame_ready || receipt->return_to_launcher) {
         return 0;
     }
-    if (m11_dm1_english_input_identity(state) && !m11_raw_keyboard_discard_admitted(state)) return 0;
+    if (m11_dm1_pc34_program_identity(state) && !m11_raw_keyboard_discard_admitted(state)) return 0;
     if (receipt->hoc_runtime_ready) {
         route = &receipt->champion_mirror_startup_route;
         /* ENTRANCE.C F0441 has completed the source-visible door sequence.
@@ -43867,7 +43901,7 @@ int M11_GameView_ApplyDm1StartupRuntimeHandoff(
     if (!M11_GameView_ApplyDm1StartupF0267PartyPlacement(state, receipt)) return 0;
     /* STARTUP2.C F0462:1522-1531: real new-game F0267 placement precedes
      * F0357. The driver survives in-program restart; only its ring is cut. */
-    if (m11_dm1_english_input_identity(state)) M11_GameView_DiscardDm1SourceInput(state);
+    if (m11_dm1_pc34_program_identity(state)) M11_GameView_DiscardDm1SourceInput(state);
     state->dm1StartupRuntimeHandoffValid = 1;
     state->dm1StartupHandoffExecuted = 1;
     return 1;
@@ -49665,7 +49699,7 @@ int M11_GameView_LoadDm1FmtownsMenuFontIfAvailable(M11_GameViewState* state) {
  * F0444(TRUE) call, NOT GameWon: no FUSE/replay/victory receipt is minted. */
 static int m11_dm1_loss_owner(const M11_GameViewState *state)
 {
-    return state && state->active && m11_dm1_english_input_identity(state) &&
+    return state && state->active && m11_dm1_pc34_program_identity(state) &&
         !state->showDebugHUD &&
         state->partyDead && state->world.partyDead && !state->gameWon && !state->world.gameWon &&
         state->endgameCalledWithTrue && !state->dm1Pc34F0446Phase;
@@ -49673,7 +49707,7 @@ static int m11_dm1_loss_owner(const M11_GameViewState *state)
 static int m11_begin_dm1_loss(M11_GameViewState *state)
 {
     if(m11_dm1_has_loss_screens(state)){m11_dm1_begin_loss_screens(state);return 1;}
-    if(!state||!m11_dm1_english_input_identity(state)||
+    if(!state||!m11_dm1_pc34_program_identity(state)||
        state->showDebugHUD||!state->world.partyDead||
        !state->partyDead||state->gameWon||state->world.gameWon||state->endgameCalledWithTrue||
        state->dm1Pc34F0446Phase||state->world.party.championCount<=0)return 0;
@@ -49938,7 +49972,7 @@ static int m11_pc34_source_input_admit(void *user,const struct GameWorld_Compat 
 {
     const M11_GameViewState *state=user;
     return state && state->active && world==&state->world &&
-        m11_dm1_english_input_identity(state) &&
+        m11_dm1_pc34_program_identity(state) &&
         state->dm1V1MovementPipeline.commandQueue.count<=7u &&
         m11_raw_keyboard_discard_admitted(state);
 }
@@ -49961,7 +49995,7 @@ static void m11_pc34_source_input_discard(void *user,struct GameWorld_Compat *wo
 
 static int m11_source_queue_boundary_unavailable(const M11_GameViewState *state)
 {
-    return state && ((m11_dm1_english_input_identity(state) &&
+    return state && ((m11_dm1_pc34_program_identity(state) &&
          !m11_raw_keyboard_discard_admitted(state)) ||
         (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
          !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world)));
@@ -49995,23 +50029,23 @@ static int m11_source_input_owns_ui(const M11_GameViewState *state)
  * their own code. */
 static int m11_dm1_source_inventory(const M11_GameViewState *state)
 {
-    return m11_dm1_english_input_identity(state) ||
+    return m11_dm1_pc34_program_identity(state) ||
         (state && state->active && !state->dm1IigsActive &&
          m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId,"dm1") &&
          (state->assetLoader.atariStDm1 || state->assetLoader.dm1Amiga36 ||
           (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian)));
 }
 
-static int m11_dm1_english_input_identity(const M11_GameViewState *state)
+static int m11_dm1_pc34_program_identity(const M11_GameViewState *state)
 {
     return state && state->active && !state->dm1IigsActive &&
         m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId,"dm1") &&
-        !strcmp(state->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e");
+        dm1_v1_pc34_program(state->bootAssetMd5);
 }
 
 int M11_GameView_Dm1SourceTerminalInputOwned(const M11_GameViewState *state)
 {
-    return m11_dm1_english_input_identity(state)&&m11_dm1_terminal_input_owned(state);
+    return m11_dm1_pc34_program_identity(state)&&m11_dm1_terminal_input_owned(state);
 }
 
 static int m11_source_input_presentation_matches(const M11_GameViewState *state)
@@ -51284,7 +51318,7 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
         return M11_GAME_INPUT_IGNORED;
     if(M11_GameView_Dm1SourceEyeDelayPending(state))return M11_GAME_INPUT_IGNORED;
     if (!M11_GameView_ServiceDm1RawKeyboard(state)) return M11_GAME_INPUT_IGNORED;
-    if(m11_dm1_english_input_identity(state)&&m11_dm1_terminal_input_owned(state))
+    if(m11_dm1_pc34_program_identity(state)&&m11_dm1_terminal_input_owned(state))
         return m11_advance_idle_tick_unchecked(state);
     if (state && M11_GameView_UsesDm1SourceCommandQueue(state) &&
         state->dialogOverlayActive && state->dm1SaveDiskMenuStage!=M11_DM1_SAVE_DISK_MENU_NONE)
@@ -51459,7 +51493,7 @@ static void m11_pc34_defer_movement_bar(M11_GameViewState *state,
 {
     const struct Dm1V1MovementCommandCoreResultPc34Compat *core =
         &state->lastDm1V1MovementPipelineResult.core;
-    if (!core->staminaAffectedCount || !m11_dm1_english_input_identity(state))
+    if (!core->staminaAffectedCount || !m11_dm1_pc34_program_identity(state))
         return;
     for (int i = 0; i < before->championCount && i < CHAMPION_MAX_PARTY; ++i) {
         const struct ChampionState_Compat *old = &before->champions[i];
@@ -51504,7 +51538,7 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         m11_dm1_refresh_carried_loads(state);
     beforeParty = state->world.party;
     beforePipeline = state->dm1V1MovementPipeline;
-    if (m11_dm1_english_input_identity(state) && !m11_raw_keyboard_discard_admitted(state))
+    if (m11_dm1_pc34_program_identity(state) && !m11_raw_keyboard_discard_admitted(state))
         return 0;
     memset(&pitContext, 0, sizeof(pitContext));
     if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
@@ -51540,7 +51574,7 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             &state->world.party,
             state->leaderHandObjectPresent ? state->leaderHandThing : THING_NONE,
             footwearIcons,
-            m11_dm1_english_input_identity(state) && state->dm1RawKeyboard.discard
+            m11_dm1_pc34_program_identity(state) && state->dm1RawKeyboard.discard
                 ? m11_raw_keyboard_discard_sink : NULL, state,
             &state->lastDm1V1MovementPipelineResult);
     state->dm1V1MovementPipeline.pitEffect = NULL;
@@ -51741,7 +51775,7 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                 return 0;
             }
         }
-        if (m11_dm1_english_input_identity(state)) {
+        if (m11_dm1_pc34_program_identity(state)) {
             M11_GameView_DiscardDm1SourceInput(state);
             if (!m11_raw_keyboard_discard_admitted(state)) return 0;
         }
@@ -52032,7 +52066,7 @@ static void m11_source_runtime_context(M11_GameViewState* state,
     context->partyMoveCommitted = m11_source_party_move_committed;
     m11_pc34_source_sound_bind(state, context);
     m11_pc34_giggler_inventory_bind(state, context);
-    if (m11_dm1_english_input_identity(state) &&
+    if (m11_dm1_pc34_program_identity(state) &&
         F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
         state->dm1SourceInputRuntime.user=state;
         state->dm1SourceInputRuntime.admit=m11_pc34_source_input_admit;
@@ -54411,7 +54445,7 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
     }
     if (m11_dm1_source_inventory(state) &&
-        (!m11_dm1_english_input_identity(state) ||
+        (!m11_dm1_pc34_program_identity(state) ||
          M11_GameView_UsesDm1SourceCommandQueue(state))) {
         /* REVIVE.C F0280:353 -> F0355: candidate inventory owner. */
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
@@ -55312,7 +55346,7 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
         /* The same block calls F0394: the first champion's spell area is on
          * screen from now on. PC 3.4 English already opened it in F0280. */
         if (m11_is_dm1_source_kind(state->sourceKind) &&
-            !m11_dm1_english_input_identity(state)) {
+            !m11_dm1_pc34_program_identity(state)) {
             (void)m11_dm1_spell_select_caster(state, 0);
             state->spellPanelOpen = 1;
         }
@@ -56302,7 +56336,7 @@ static int m11_graphics_popup_apply_mode(M11_GameViewState* state, int mode) {
     }
     /* Keep accepted parents under their original dispatcher. The host can
      * retry this option once the source FIFO/cleanup owner is drained. */
-    if (mode != state->presentationMode && m11_dm1_english_input_identity(state) &&
+    if (mode != state->presentationMode && m11_dm1_pc34_program_identity(state) &&
         (state->dm1LegacyPendingMotionCount ||
          (M11_GameView_UsesDm1SourceCommandQueue(state) && m11_source_input_owns_ui(state))))
         return 0;
@@ -56526,7 +56560,7 @@ static int m11_graphics_popup_handle_input(M11_GameViewState* state,
         /* The old host FIFO must still reach its existing movement
          * consumer, not be reinterpreted as popup key navigation. */
         if (!state->graphicsPopupActive && state->dm1LegacyPendingMotionCount &&
-            m11_dm1_english_input_identity(state))
+            m11_dm1_pc34_program_identity(state))
             return 0;
         state->graphicsPopupActive = !state->graphicsPopupActive;
         state->graphicsPopupPage = M11_GRAPHICS_POPUP_PAGE_PRESENTATION;
@@ -56592,7 +56626,7 @@ static void m11_dm1_show_save_disk_menu(M11_GameViewState* state) {
         NULL);
     m11_dialog_name_drive(state);
     state->dm1SaveDiskMenuStage = M11_DM1_SAVE_DISK_MENU_MAIN;
-    if (m11_dm1_english_input_identity(state)) M11_GameView_DiscardDm1SourceInput(state);
+    if (m11_dm1_pc34_program_identity(state)) M11_GameView_DiscardDm1SourceInput(state);
     m11_set_status(state, "SAVE DISK", "READY");
 }
 
@@ -56628,7 +56662,7 @@ static M11_GameInputResult m11_dm1_write_save_disk(M11_GameViewState* state,
     state->lastSaveTick = (uint32_t)state->world.gameTick;
     /* LOADSAVE.C F0433:1709: only the successful source save establishes
      * G0524; loss entry itself never invents restart permission. */
-    if(m11_dm1_english_input_identity(state)&&!quitAfterSave)state->endgameRestartAllowed=1;
+    if(m11_dm1_pc34_program_identity(state)&&!quitAfterSave)state->endgameRestartAllowed=1;
     if(m11_dm1_has_loss_screens(state)&&!quitAfterSave)m11_csb_set_restart_save(state,savePath);
     M12_Config_SetLastSavePath(savePath);
     M11_GameView_DismissDialogOverlay(state);
@@ -58785,7 +58819,7 @@ static M11_GameInputResult m11_handle_input(M11_GameViewState* state, M12_MenuIn
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
-    if(m11_dm1_english_input_identity(state) && m11_dm1_terminal_input_owned(state)){
+    if(m11_dm1_pc34_program_identity(state) && m11_dm1_terminal_input_owned(state)){
         if(state->graphicsPopupActive||state->dialogOverlayActive)
             return m11_handle_input_unchecked(state,input);
         if(state->gameWon||m11_dm1_loss_owner(state)){
@@ -60225,7 +60259,7 @@ static M11_GameInputResult m11_dm1_formation_click_impl(M11_GameViewState* state
     if(releaseOwned){
         /* F0703 authenticates an EXISTING source owner, even after a host
          * presentation/debug switch. It cannot pick up a new icon. */
-        if(!m11_dm1_english_input_identity(state) || !state->dm1HeldChampionIconOrdinal ||
+        if(!m11_dm1_pc34_program_identity(state) || !state->dm1HeldChampionIconOrdinal ||
            icon!=(int)state->dm1HeldChampionIconOrdinal-1)return M11_GAME_INPUT_IGNORED;
     }else if(!m11_dm1_formation_enabled(state))return M11_GAME_INPUT_IGNORED;
     memset(&formation, 0, sizeof(formation));
@@ -60727,7 +60761,7 @@ static M11_GameInputResult m11_handle_pointer_release(M11_GameViewState* state, 
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
     if((M11_GameView_UsesDm1SourceCommandQueue(state) ||
-        (m11_dm1_english_input_identity(state)&&m11_dm1_terminal_input_owned(state))) &&
+        (m11_dm1_pc34_program_identity(state)&&m11_dm1_terminal_input_owned(state))) &&
        (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
        !(state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS)) {
         result=m11_enqueue_desktop_release(state,x,y,buttonMask);
@@ -61416,7 +61450,7 @@ static M11_GameInputResult m11_dispatch_terminal_pointer(M11_GameViewState *stat
             if (restartLoadDecision.returnToTheEnd) {
                 /* ENDGAME.C:624 discards under the current restart list
                  * before returning to the delayed C006 presentation. */
-                if(m11_dm1_english_input_identity(state)){
+                if(m11_dm1_pc34_program_identity(state)){
                     if (!m11_raw_keyboard_cut_reason(state,M11_DM1_RAW_CUT_F0357))
                         return M11_GAME_INPUT_IGNORED;
                     m11_discard_terminal_source_input(state);
@@ -63838,7 +63872,7 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
         return m11_dm2_push_pull_click(state, x, y);
     if(state && (state->graphicsPopupActive||state->dialogOverlayActive))
         return m11_handle_pointer_button_unchecked(state,x,y,buttonMask);
-    if(m11_dm1_english_input_identity(state) && m11_dm1_terminal_input_owned(state)){
+    if(m11_dm1_pc34_program_identity(state) && m11_dm1_terminal_input_owned(state)){
         /* The existing death keyboard adapter owns BACK; no normal
          * dungeon pointer control is a death/restart-screen command. */
         if(!state->gameWon&&!m11_dm1_loss_owner(state))return M11_GAME_INPUT_IGNORED;
@@ -63870,7 +63904,7 @@ static M11_GameInputResult m11_handle_pointer_button(M11_GameViewState* state, i
  * No SDL event or later global parent hit-test is stored here. */
 int M11_GameView_UsesDm1SourceCommandQueue(const M11_GameViewState *state)
 {
-    return m11_dm1_english_input_identity(state) &&
+    return m11_dm1_pc34_program_identity(state) &&
         ((!m11_dm1_terminal_input_owned(state) && m11_source_input_presentation_matches(state)) ||
          m11_source_input_owns_ui(state));
 }
@@ -64065,7 +64099,7 @@ static void m11_discard_terminal_source_input(M11_GameViewState *state)
 static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
     M11_Dm1SourceF0444InputStage stage)
 {
-    if(!m11_dm1_english_input_identity(state)||(!state->gameWon&&!m11_dm1_loss_owner(state)) ||
+    if(!m11_dm1_pc34_program_identity(state)||(!state->gameWon&&!m11_dm1_loss_owner(state)) ||
        m11_source_queue_boundary_unavailable(state)||state->dm1SourceF0444InputStage>=stage)return;
     /* Called only after an already authenticated F0444 render/handoff:
      * champion palette->F0357->raw wait (413), restart list->F0357 (550),
@@ -64084,7 +64118,7 @@ static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
  * lists NULL in the restart loop; its characters never choose a button. */
 int M11_GameView_Dm1RawKeyboardIdentity(const M11_GameViewState *state)
 {
-    return state && state->active && m11_dm1_english_input_identity(state);
+    return state && state->active && m11_dm1_pc34_program_identity(state);
 }
 int M11_GameView_Dm1RawKeyboardOwnsInput(const M11_GameViewState *state)
 {
@@ -64182,7 +64216,7 @@ int M11_GameView_ReadDm1SourceUiWaitState(const M11_GameViewState *state,
     const M11_Dm1RuntimeCaptureFrameRoutes *drawn=&s_m11_dm1_runtime_capture_routes;
     if(!out)return 0;
     memset(out,0,sizeof(*out));
-    if(!state||!state->active||!m11_dm1_english_input_identity(state)||
+    if(!state||!state->active||!m11_dm1_pc34_program_identity(state)||
        !m11_source_input_presentation_matches(state)||!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)||
        !state->world.dungeon||m11_source_queue_boundary_unavailable(state))return 0;
     const struct Dm1V1InputCommandQueuePc34Compat *q=&state->dm1V1MovementPipeline.commandQueue;
@@ -64279,7 +64313,7 @@ static M11_GameInputResult m11_dispatch_source_parent(M11_GameViewState *state,
         /* CLIKCHAM.C F0367:27-43 only accepts C016..019 or C020..027
          * for a different inventory owner. G0455 leaves the rest of the
          * status box inactive on PC34. */
-        if(m11_dm1_english_input_identity(state) &&
+        if(m11_dm1_pc34_program_identity(state) &&
            !dm1_v1_champion_status_name_hit_pc34(champion,x,y))
             return M11_GAME_INPUT_IGNORED;
         return m11_set_active_champion(state,command-12)?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
@@ -64315,7 +64349,7 @@ static M11_GameInputResult m11_dispatch_source_parent(M11_GameViewState *state,
     case 81:{
         /* COMMAND.C F0378:1956-2004 switches on I34E G2008, not
          * G0424: mouth FOOD does not erase the normal command owner. */
-        if (m11_dm1_english_input_identity(state)) {
+        if (m11_dm1_pc34_program_identity(state)) {
             if (state->dm1NormalPanel == M11_DM1_PANEL_CANDIDATE) {
                 if(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)!=THING_NONE)
                     return M11_GAME_INPUT_IGNORED;
@@ -64489,7 +64523,7 @@ static M11_GameInputResult m11_process_source_command_queue(M11_GameViewState *s
         default:dispatched=M11_GAME_INPUT_IGNORED;break;
         }
     }else dispatched=m11_dispatch_source_parent(state,&accepted,&dragCommitted);
-    if (m11_dm1_english_input_identity(state) && beforeCandidate &&
+    if (m11_dm1_pc34_program_identity(state) && beforeCandidate &&
         !state->candidateMirrorPanelActive && state->inventoryPanelActive)
         (void)m11_restore_v1_inventory_panel(state);
     /* PANEL.C F0355:2350/2447 and REVIVE.C:605 replace the active
@@ -68298,7 +68332,7 @@ static int m11_dm1_front_wall_click_point(M11_GameViewState *state,
         int hit = m11_dm1_front_wall_zone_hit(state, front, x, y);
         if (hit >= 0) return hit;
     }
-    if (m11_dm1_english_input_identity(state) &&
+    if (m11_dm1_pc34_program_identity(state) &&
         m11_dm1_front_wall_is_fountain(state, front))
         return DM1V1_Fountain_PointInFrontWallZonePc34Compat(x, y);
     return m11_point_in_source_box(x, y, g_wallOrnamentBox);
@@ -68427,7 +68461,7 @@ static int m11_c080_grab_leader_hand(M11_GameViewState* state,
         return 0;
     }
 
-    if (viewCell == 2 && m11_dm1_english_input_identity(state)) {
+    if (viewCell == 2 && m11_dm1_pc34_program_identity(state)) {
         /* PC34 DUNVIEW.C F0115:4821-4824,4868-4869,5178 updates
          * G0292[C04] after each grabbable alcove draw. CLIKVIEW.C
          * F0373:117-125 takes the last one, not the first chain link. */
@@ -69434,7 +69468,7 @@ static M11_GameInputResult m11_dm1_knock_front_wall(M11_GameViewState *state,
 {
     unsigned char square;
     int closedImaginary;
-    if (!m11_dm1_english_input_identity(state) || !M11_GameView_UsesDm1SourceCommandQueue(state) || !front || !front->valid ||
+    if (!m11_dm1_pc34_program_identity(state) || !M11_GameView_UsesDm1SourceCommandQueue(state) || !front || !front->valid ||
         state->world.party.championCount<=0 ||
         !m11_get_square_byte(&state->world,state->world.party.mapIndex,
             front->mapX,front->mapY,&square))return M11_GAME_INPUT_IGNORED;
@@ -69521,7 +69555,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
     facingViAltar = m11_dm1_front_wall_is_vi_altar(state, &frontCell);
     facingWall = frontCell.valid &&
                  frontCell.elementType == DUNGEON_ELEMENT_WALL;
-    if(m11_dm1_english_input_identity(state)&&M11_GameView_UsesDm1SourceCommandQueue(state)&&frontCell.valid){
+    if(m11_dm1_pc34_program_identity(state)&&M11_GameView_UsesDm1SourceCommandQueue(state)&&frontCell.valid){
         unsigned char square;
         if(m11_get_square_byte(&state->world,state->world.party.mapIndex,
             frontCell.mapX,frontCell.mapY,&square)&&
@@ -69530,7 +69564,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             * space for a held object, so F0375 and drop cells 2/3 apply. */
            !((square&1) && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)!=THING_NONE))
             facingWall=1;
-    } else if (!m11_dm1_english_input_identity(state) && m11_dm1_source_inventory(state) &&
+    } else if (!m11_dm1_pc34_program_identity(state) && m11_dm1_source_inventory(state) &&
                frontCell.valid) {
         /* Atari ST F0377 asks for the drawn element: a closed imaginary wall
          * is a wall, so a held object is dropped and not thrown. */
@@ -69748,7 +69782,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             if(facingAlcove || frontCell.wallOrnamentOrdinal>=0)
                 return M11_GAME_INPUT_IGNORED;
         }
-        if(facingWall&&m11_dm1_english_input_identity(state)&&
+        if(facingWall&&m11_dm1_pc34_program_identity(state)&&
            dm1_v1_wall_knock_point_pc34(localX,localY))
             return m11_dm1_knock_front_wall(state,&frontCell);
     } else {
@@ -74792,7 +74826,7 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             M11_Dm1FloorItemHostPresentationReceipt *item =
                 &s_m11_dm1_alcove_item_host_presentation_receipt;
             if (m11_is_dm1_source_kind(state->sourceKind) && item->valid &&
-                (m11_dm1_english_input_identity(state) || item->graphicsId == 499)) {
+                (m11_dm1_pc34_program_identity(state) || item->graphicsId == 499)) {
                 item->sourceThing = cell->floorItemThings[ii];
                 item->sourceMapIndex = state->world.party.mapIndex;
                 item->sourceMapX = cell->mapX;
@@ -74804,7 +74838,7 @@ static void m11_draw_dm1_alcove_wall_items(const M11_GameViewState* state,
             const int modelled = m11_is_dm1_source_kind(state->sourceKind) &&
                 !m11_is_dm1_media009(state) && item->valid &&
                 (item->graphicsId == 499 ||
-                 m11_dm1_english_input_identity(state)) &&
+                 m11_dm1_pc34_program_identity(state)) &&
                 (item->graphicsId != 499 ||
                  (cell->floorItemTypes[ii] == THING_TYPE_CONTAINER &&
                   sourceSubtype == 0));
@@ -75219,7 +75253,7 @@ static int m11_restore_dm1_f0107_inscription_wall_patch(
      * COORD.C G2002:157 gives (90,28,4,26).
      * STARTUP2.C:656 binds the unflipped D1C bitmap. F0635 resolves
      * the English GRAPHICS.DAT 696 zone 735 to (110,65). */
-    const int pc34 = m11_dm1_english_input_identity(state);
+    const int pc34 = m11_dm1_pc34_program_identity(state);
     const int dstX = pc34 ? 110 : dm1_v1_g0202_get_pc34(0);
     const int dstY = pc34 ? 65 : dm1_v1_g0202_get_pc34(2);
     const int width = pc34 ? 4 : dm1_v1_g0202_get_pc34(1) - dstX + 1;
@@ -75999,7 +76033,7 @@ static int m11_pc_ornament_zone(void* user, const void* bitmap, int16_t xyz[4],
     width = *source_x ? *source_x : raster->width;
     height = *source_y ? *source_y : raster->height;
     if (width <= 0 || height <= 0 || width > raster->width || height > raster->height) return 0;
-    if (m11_dm1_english_input_identity(raster->state) &&
+    if (m11_dm1_pc34_program_identity(raster->state) &&
         m11_dm1_pc_wall_ornaments(raster->state)) {
         DM1_WallOrnamentZoneBlitPc34 zoneBlit;
         if (!dm1_v1_wall_ornament_layout_zone_pc34(record, width, height, &zoneBlit)) return 0;
@@ -84795,7 +84829,8 @@ static int m11_build_v1_object_panel_source_material(
     if (icon < 0 || !dm1_v1_object_icon_source_zone_pc34(icon, &zone) ||
         zone.graphic_index < 0 || zone.w != 16 || zone.h != 16) return 0;
 
-    m11_get_source_item_name(state, things, thing, out_name, out_name_size);
+    if (!m11_dm1_bones_name(state, thing, 1, out_name, out_name_size))
+        m11_get_source_item_name(state, things, thing, out_name, out_name_size);
     if (!out_name[0]) return 0;
     out_body[0] = '\0';
     if (type == THING_TYPE_WEAPON && things->weapons &&
@@ -92740,7 +92775,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
         return;
     }
     if (state->presentationMode==M12_PRESENTATION_V22_MODERN &&
-        m11_dm1_english_input_identity(state) && state->world.things &&
+        m11_dm1_pc34_program_identity(state) && state->world.things &&
         framebufferWidth==320 && framebufferHeight==200) {
         unsigned short thing=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
         int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
@@ -92822,7 +92857,7 @@ int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
     int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,s_dm1ModernCursor.thing);
     if(sub<0||sub!=s_dm1ModernCursor.subtype||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||
-       !m11_dm1_english_input_identity(state)||
+       !m11_dm1_pc34_program_identity(state)||
        DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(state)!=s_dm1ModernCursor.icon||
        dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,
            s_dm1ModernCursor.thing,state->world.party.direction)!=s_dm1ModernCursor.icon)return 0;
@@ -92945,33 +92980,7 @@ int DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(const M11_GameViewState*
         }
         return out[0] != '\0';
     }
-    if (m11_dm1_english_input_identity(state) &&
-        dm1_v1_dungeon_get_object_icon_index_pc34(
-            state->world.things, thing, state->world.party.direction) == 147) {
-        const unsigned char *record = dm1_v1_dungeon_get_thing_data_pc34(
-            state->world.things, thing);
-        char iconName[sizeof(state->dm1ObjectNames[0])];
-        char fullName[CHAMPION_NAME_LENGTH + sizeof(iconName)];
-        size_t length;
-        if (!record) return 0;
-        m11_get_source_item_name(state, state->world.things, thing,
-                                 iconName, sizeof(iconName));
-        if (!iconName[0]) return 0;
-        /* OBJECT.C F0034: I34E prefixes M516_CHAMPIONS[ChargeCount].Name
-         * to M564's C147 name without inserting a space (BUG7_00).
-         * DEFS.H stores the junk charge in the high two bits. */
-        (void)snprintf(fullName, sizeof(fullName), "%.*s%s", CHAMPION_NAME_LENGTH,
-            (const char *)state->world.party.champions[record[3] >> 6].name, iconName);
-        length = strlen(fullName);
-        if (length >= (size_t)outSize) {
-            length = (size_t)outSize - 1u;
-            while (length && ((unsigned char)fullName[length] & 0xc0u) == 0x80u)
-                --length;
-        }
-        memcpy(out, fullName, length);
-        out[length] = '\0';
-        return length != 0u;
-    }
+    if (m11_dm1_bones_name(state, thing, 0, out, (size_t)outSize)) return 1;
     m11_get_source_item_name(state, state ? state->world.things : NULL, thing, out, (size_t)outSize);
     return out[0] != '\0';
 }
@@ -93488,7 +93497,7 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
             state->dm1IgnoreMouseMovements = 1;
             state->dm1SourcePointerHidden = 1;
         }
-        if (m11_dm1_english_input_identity(state) && M11_GameView_UsesDm1SourceCommandQueue(state)) {
+        if (m11_dm1_pc34_program_identity(state) && M11_GameView_UsesDm1SourceCommandQueue(state)) {
             if(state->dm1NormalPanel==M11_DM1_PANEL_CHEST &&
                !m11_v1_open_chest_valid(state) && !m11_dm1_closed_chest_slots_owned(state))return 0;
             /* F0349:1792-1806 sets then rolls back these two latches. */
@@ -93528,7 +93537,7 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
 
     /* PANEL.C F0349:1821-1823: candidate refusal belongs only to the
      * held-object arm, after empty-hand hold handling. */
-    if (m11_dm1_english_input_identity(state) && state->candidateMirrorPanelActive)
+    if (m11_dm1_pc34_program_identity(state) && state->candidateMirrorPanelActive)
         return 0;
     /* ReDMCSB PANEL.C F0349:1824-1919 applies consumption to the
      * inventory champion, independently of the leader holding the item. */
@@ -93908,7 +93917,7 @@ static int m11_draw_v1_inventory_champion_stats_panel(
     const M11_AssetSlot* panel;
     DM1_V1_F0351StatsMaterialReceiptPc34 materialReceipt;
     int panelX = 0, panelY = 0, panelW = 0, panelH = 0;
-    int skillY;
+    int skillY, skillFirst;
     int i;
 
     if (!state || !framebuffer || !state->v1ChampionStatsPanelActive ||
@@ -93978,6 +93987,8 @@ static int m11_draw_v1_inventory_champion_stats_panel(
 
     /* PANEL.C F0351:2020-2060 starts skill text at the C557 zone origin. */
     skillY = panelY + 2;
+    skillFirst = !strcmp(fs_po_language_in_domain("dm1"), "fr") ||
+        !strcmp(fs_po_language_in_domain("dm1"), "de");
     for (i = 0; i < CHAMPION_SKILL_COUNT; ++i) {
         unsigned int level = (unsigned int)champ->skillLevels[i];
         const char* levelName = m11_dm1_v1_skill_level_name_pc34(level);
@@ -93986,9 +93997,11 @@ static int m11_draw_v1_inventory_champion_stats_panel(
          * resolving the rank name.  Rendering NOVICE for every untrained
          * skill filled the panel and did not match the original UI. */
         if (level == 1U || !levelName) continue;
+        /* The French and German editions put the skill first (F0351), but not
+         * on the last screen (F0444). */
         snprintf(line, sizeof(line), "%s %s",
-                 m11_translate_for_state(state, levelName),
-                 m11_translate_for_state(state, skillNames[i]));
+                 m11_translate_for_state(state, skillFirst ? skillNames[i] : levelName),
+                 m11_translate_for_state(state, skillFirst ? levelName : skillNames[i]));
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + panelX + 28,
@@ -94356,7 +94369,7 @@ static int m11_draw_v1_eye_panel_body(M11_GameViewState* state) {
 
 static void m11_capture_dm1_eye_panel_owner(M11_GameViewState *state)
 {
-    if (!m11_dm1_english_input_identity(state))return;
+    if (!m11_dm1_pc34_program_identity(state))return;
     state->dm1VisiblePanel=state->v1ChampionStatsPanelActive?M11_DM1_PANEL_STATISTICS:
         (state->v1ScrollPanelActive?M11_DM1_PANEL_SCROLL:
          (state->v1OpenChestThing!=THING_NONE?M11_DM1_PANEL_CHEST:M11_DM1_PANEL_OBJECT));
@@ -94417,7 +94430,7 @@ static int m11_process_v1_eye_click(M11_GameViewState *state)
         state->dm1EyeDelayPending = 1;
         return 1;
     }
-    if (!m11_dm1_english_input_identity(state) || !M11_GameView_UsesDm1SourceCommandQueue(state))
+    if (!m11_dm1_pc34_program_identity(state) || !M11_GameView_UsesDm1SourceCommandQueue(state))
         return m11_draw_v1_eye_panel_body(state);
     const int champion=m11_inventory_champion_index(state);
     if(!state->inventoryPanelActive || champion<0 || !state->world.party.champions[champion].present ||
@@ -94449,7 +94462,7 @@ static int m11_process_v1_eye_click(M11_GameViewState *state)
 M11_GameInputResult M11_GameView_PollDm1SourceHoldClock(M11_GameViewState *state)
 {
     uint64_t now;
-    if(!state || !state->active || !m11_dm1_english_input_identity(state) ||
+    if(!state || !state->active || !m11_dm1_pc34_program_identity(state) ||
        m11_source_queue_boundary_unavailable(state) || !state->dm1SourceHoldClockValid ||
        !state->dm1SourceHoldClock.readNowMs ||
        state->v1FoodVblankHzNumerator!=25175000u || state->v1FoodVblankHzDenominator!=359200u)
@@ -95199,7 +95212,7 @@ static int m11_draw_dm_action_icon_cells(const M11_GameViewState* state,
 
         /* PC34 C093 is one row below the S20 direct box used by F0386.
          * The original DOS C201 icon begins at screen y=96. */
-        if (m11_dm1_english_input_identity(state)) innerY = 96;
+        if (m11_dm1_pc34_program_identity(state)) innerY = 96;
 
         /* ACTIDRAW.C F0386:235,280-288 uses C089+slot for fill/hatch
          * and C093+slot for the centered icon. JDM C088 is20x62,
@@ -103289,7 +103302,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
      * stats intact for F0310, inventory numbers and the next F0331. */
     struct PartyState_Compat pendingParty;
     const struct PartyState_Compat *displayParty = &state->world.party;
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_pc34_program_identity(state)) {
         for (int i = 0; i < displayParty->championCount && i < CHAMPION_MAX_PARTY; ++i) {
             const M11_Pc34MovementBar *bar = &state->dm1Pc34MovementBar[i];
             if (!m11_pc34_movement_bar_matches(bar, &state->world.party.champions[i]))
@@ -103655,7 +103668,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
                     if (!m11_media720_damage_geometry(state, source->championSlot,
                             source->graphicIndex == 16, source->pendingDamageAmount,
                             &geometry)) {
-                        if (m11_dm1_english_input_identity(state)) continue;
+                        if (m11_dm1_pc34_program_identity(state)) continue;
                         m11_draw_fixed_damage_indicator(state,
                             source->championSlot, source->graphicIndex == 16,
                             framebuffer, framebufferWidth, framebufferHeight);
@@ -105526,13 +105539,13 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
             dm1_v1_graphic_food_label_pc34(),
             food->loaded, food->pixels != NULL,
             food->width, food->height,
-            fixedBoxes && food->width <= 96 ? (int)food->width : 34, 9) ||
+            (fixedBoxes || state->assetLoader.dm1Language) && food->width <= 96 ? (int)food->width : 34, 9) ||
         !DM1_ChampionPanel_AssetSurfaceAccepted(
             dm1_v1_graphic_water_label_pc34(),
             dm1_v1_graphic_water_label_pc34(),
             water->loaded, water->pixels != NULL,
             water->width, water->height,
-            fixedBoxes && water->width <= 96 ? (int)water->width : 46, 9)) {
+            (fixedBoxes || state->assetLoader.dm1Language) && water->width <= 96 ? (int)water->width : 46, 9)) {
         return 1;
     }
     if (!fixedBoxes) {
@@ -105999,7 +106012,7 @@ static void m11_draw_slot_icon(const M11_GameViewState *state,uint8_t *framebuff
 {
     if(!m11_draw_dm_object_icon_index(state,framebuffer,width,height,icon,x,y,0)||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||!state->world.things||
-       !m11_dm1_english_input_identity(state)||state->candidateMirrorPanelActive||
+       !m11_dm1_pc34_program_identity(state)||state->candidateMirrorPanelActive||
        width!=320||height!=200||x<0||x>304||y<0||y>184||
        box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        thing==THING_NONE||thing==THING_ENDOFLIST)return;
@@ -106024,7 +106037,7 @@ int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
        box<0||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        state->candidateMirrorPanelActive||state->showDebugHUD||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||
-       !m11_dm1_english_input_identity(state)||!state->world.things)return 0;
+       !m11_dm1_pc34_program_identity(state)||!state->world.things)return 0;
     const M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
     if(draw->owner!=state||draw->tick!=state->world.gameTick||
        (box>=8&&!state->inventoryPanelActive))return 0;
@@ -106186,7 +106199,7 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                       M11_VIEWPORT_X + 150, M11_VIEWPORT_Y + 1, 73, 12, 12);
     }
     if (!state->showDebugHUD && !s_m11_theron_dim_panels &&
-        m11_dm1_english_input_identity(state)) {
+        m11_dm1_pc34_program_identity(state)) {
         /* PANEL.C F0355:2391-2393 clears C568 unless the original DOS
          * -M option enables G2106_ShowMusicState. That switch is separate
          * from audio playback; PC34 places C568 at viewport (168,3). */
@@ -110379,7 +110392,7 @@ int M11_GameView_RenderDm1Pc34EntranceC255(
     int opened, y;
     size_t required;
 
-    if (!m11_dm1_english_input_identity(state) || !state->assetsAvailable ||
+    if (!m11_dm1_pc34_program_identity(state) || !state->assetsAvailable ||
         !state->assetLoader.initialized || state->assetLoader.legacyDm1 ||
         !state->assetLoader.runtimeState || !state->assetLoader.fileState ||
         !viewport_pixels || viewport_stride < 224 ||
@@ -113268,8 +113281,8 @@ static int m11_dm1_amiga36_text(const M11_GameViewState *state,
     header.decompressedByteCounts = rt->decompressedByteCounts;
     header.widthHeight = rt->widthHeight;
     if (!F0490_MEMORY_SelectGraphicFromHeader_Compat(&header,
-            M11_AssetLoader_ResolveDm1Amiga36GraphicIndex(700u,
-                state->assetLoader.dm1Amiga36Language), &item) ||
+            M11_AssetLoader_ResolveDm1LanguageGraphicIndex(700u,
+                state->assetLoader.dm1Language), &item) ||
         item.compressedByteCount != item.decompressedByteCount ||
         item.compressedByteCount == 0u ||
         item.compressedByteCount > sizeof(raw) ||
@@ -114157,7 +114170,7 @@ int M11_GameView_IsMapOverlayActive(const M11_GameViewState* state) {
 
 int M11_GameView_ToggleInventoryPanel(M11_GameViewState* state) {
     if (!state) return 0;
-    if (m11_dm1_english_input_identity(state) && M11_GameView_UsesDm1SourceCommandQueue(state)) {
+    if (m11_dm1_pc34_program_identity(state) && M11_GameView_UsesDm1SourceCommandQueue(state)) {
         if (m11_source_queue_boundary_unavailable(state) || state->candidateMirrorPanelActive)
             return 0;
         if (state->dm1PressingMouth || state->dm1PressingClosedWall || state->v1EyePressActive)
@@ -114380,7 +114393,7 @@ int M11_GameView_GetDialogSelectedChoice(const M11_GameViewState* state) {
 
 int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     if (!state || !state->dialogOverlayActive) return 0;
-    int restoreDm1SaveInventory=m11_dm1_english_input_identity(state) &&
+    int restoreDm1SaveInventory=m11_dm1_pc34_program_identity(state) &&
         state->dm1SaveDiskMenuStage!=M11_DM1_SAVE_DISK_MENU_NONE;
     if(restoreDm1SaveInventory && m11_source_queue_boundary_unavailable(state))return 0;
     int restoreCsbDiskInput=state->csbDiskMenuActive;
@@ -114734,7 +114747,7 @@ void M11_GameView_ResolveDm1ModernWallFittingEdges(
         state->presentationMode != M12_PRESENTATION_V22_MODERN ||
         s_m11_dm1_modern_wall_ornaments.owner != state ||
         s_m11_dm1_modern_wall_ornaments.invalid ||
-        !m11_dm1_english_input_identity(state)) return;
+        !m11_dm1_pc34_program_identity(state)) return;
     int width = 224 * scale;
     const uint8_t *ornament = s_m11_dm1_modern_wall_ornaments.pixels;
     const uint8_t *eligible = s_m11_dm1_modern_wall_ornaments.fittingOnWall;
@@ -114778,7 +114791,7 @@ int M11_GameView_CopyDm1ModernWallBevel(
         !m11_dm1_modern_static_page_current(state) ||
         s_m11_dm1_modern_wall_ornaments.owner != state ||
         s_m11_dm1_modern_wall_ornaments.invalid ||
-        !m11_dm1_english_input_identity(state)) return 0;
+        !m11_dm1_pc34_program_identity(state)) return 0;
     for (size_t i = 0; i < 224u * 136u; ++i) {
         bevel[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] ?
             s_m11_dm1_modern_wall_ornaments.bevel[i] : 255u;

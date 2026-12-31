@@ -499,20 +499,22 @@ int M11_AssetLoader_IsReady(const M11_AssetLoader* loader) {
     return loader && loader->initialized;
 }
 
-int M11_AssetLoader_SetDm1Amiga36Language(M11_AssetLoader* loader,
+int M11_AssetLoader_SetDm1Language(M11_AssetLoader* loader,
                                          const char* languageCode) {
     int language = 0;
-    if (!loader || !loader->initialized || !loader->dm1Amiga36 ||
-        loader->cacheUsed != 0) return 0;
+    if (!loader || !loader->initialized || loader->cacheUsed != 0 ||
+        (!loader->dm1Amiga36 &&
+         (loader->legacyDm1 || loader->atariStDm1 || loader->iigsDm1 ||
+          loader->dm1Fmtowns || loader->graphicCount != 748u))) return 0;
     if (languageCode && (strcmp(languageCode, "FR") == 0 ||
                          strcmp(languageCode, "fr") == 0)) language = 1;
     else if (languageCode && (strcmp(languageCode, "DE") == 0 ||
                               strcmp(languageCode, "de") == 0)) language = 2;
-    loader->dm1Amiga36Language = language;
+    loader->dm1Language = language;
     return 1;
 }
 
-unsigned int M11_AssetLoader_ResolveDm1Amiga36GraphicIndex(
+unsigned int M11_AssetLoader_ResolveDm1LanguageGraphicIndex(
     unsigned int graphicIndex, int language) {
     static const unsigned short localized[10][3] = {
         {4u, 728u, 738u}, {6u, 729u, 739u}, {27u, 730u, 740u},
@@ -530,17 +532,18 @@ unsigned int M11_AssetLoader_ResolveDm1Amiga36GraphicIndex(
     return graphicIndex;
 }
 
-static unsigned int m11_resolve_dm1_amiga36_graphic_index(
+static unsigned int m11_resolve_dm1_language_graphic_index(
     const M11_AssetLoader* loader, unsigned int graphicIndex) {
     unsigned int resolved;
-    if (!loader || !loader->dm1Amiga36) return graphicIndex;
-    resolved = M11_AssetLoader_ResolveDm1Amiga36GraphicIndex(
-        graphicIndex, loader->dm1Amiga36Language);
+    if (!loader || !loader->dm1Language) return graphicIndex;
+    resolved = M11_AssetLoader_ResolveDm1LanguageGraphicIndex(
+        graphicIndex, loader->dm1Language);
     if (resolved != graphicIndex && getenv("FIRESTAFF_ASSET_TRACE")) {
         fprintf(stderr,
-                "asset-language-remap game=dm1 platform=amiga-v36 requested=%u resolved=%u language=%s\n",
+                "asset-language-remap game=dm1 platform=%s requested=%u resolved=%u language=%s\n",
+                loader->dm1Amiga36 ? "amiga-v36" : "pc34-multi",
                 graphicIndex, resolved,
-                loader->dm1Amiga36Language == 1 ? "fr" : "de");
+                loader->dm1Language == 1 ? "fr" : "de");
     }
     return resolved;
 }
@@ -567,7 +570,7 @@ int M11_AssetLoader_QuerySize(const M11_AssetLoader* loader,
     if (!loader || !loader->initialized) {
         return 0;
     }
-    graphicIndex = m11_resolve_dm1_amiga36_graphic_index(loader, graphicIndex);
+    graphicIndex = m11_resolve_dm1_language_graphic_index(loader, graphicIndex);
     graphicIndex = m11_resolve_dm1_classic_graphic_index(loader, graphicIndex);
     if (loader->iigsDm1) {
         if (graphicIndex>=575U) {
@@ -816,7 +819,6 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
     if (!loader || !loader->initialized) {
         return NULL;
     }
-    graphicIndex = m11_resolve_dm1_amiga36_graphic_index(loader, graphicIndex);
     traceAssets = (getenv("FIRESTAFF_ASSET_TRACE") != NULL);
 
     /* Check cache first */
@@ -825,8 +827,10 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
         return slot;
     }
 
-    const unsigned int stored =
-        m11_resolve_dm1_classic_graphic_index(loader, graphicIndex);
+    /* The cache and the slot keep the number that was asked for: drawing code
+     * checks it. Only the file is read at the edition's own number. */
+    const unsigned int stored = m11_resolve_dm1_classic_graphic_index(loader,
+        m11_resolve_dm1_language_graphic_index(loader, graphicIndex));
     if (loader->iigsDm1) {
         uint16_t width=0U,height=0U;
         size_t capacity;
@@ -1050,29 +1054,29 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
         return NULL;
     }
 
-    if (graphicIndex >= rt->graphicCount) {
+    if (stored >= rt->graphicCount) {
         return NULL;
     }
 
     /* Classify the entry */
     memset(&classResult, 0, sizeof(classResult));
-    if (!F9012_RUNTIME_ClassifyGraphicsDatEntry_Compat(rt, graphicIndex, &classResult)) {
+    if (!F9012_RUNTIME_ClassifyGraphicsDatEntry_Compat(rt, stored, &classResult)) {
         return NULL;
     }
     if (!classResult.shouldUseBitmapPath) {
         return NULL; /* not a bitmap-safe entry */
     }
 
-    w = rt->widthHeight[graphicIndex].Width;
-    h = rt->widthHeight[graphicIndex].Height;
+    w = rt->widthHeight[stored].Width;
+    h = rt->widthHeight[stored].Height;
     if (w == 0 || h == 0) {
         return NULL;
     }
     if (traceAssets) {
         fprintf(stderr, "asset-load %u w=%u h=%u comp=%u dec=%u\n",
-                graphicIndex, (unsigned)w, (unsigned)h,
-                (unsigned)rt->compressedByteCounts[graphicIndex],
-                (unsigned)rt->decompressedByteCounts[graphicIndex]);
+                stored, (unsigned)w, (unsigned)h,
+                (unsigned)rt->compressedByteCounts[stored],
+                (unsigned)rt->decompressedByteCounts[stored]);
     }
 
     /* Calculate buffer for the "fake header" approach:
@@ -1093,7 +1097,7 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
 
     memset(&selection, 0, sizeof(selection));
     if (!F0490_MEMORY_SelectGraphicFromHeader_Compat(
-            &tempHeader, graphicIndex, &selection)) {
+            &tempHeader, stored, &selection)) {
         return NULL;
     }
 

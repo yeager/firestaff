@@ -184,7 +184,7 @@ static int check_localized_graphics(const SelectedMedia* media)
     for (int language = 0; language < 3; ++language) {
         M11_AssetLoader selected = {0}, original = {0};
         for (int row = 0; row < 10; ++row) {
-            if (M11_AssetLoader_ResolveDm1Amiga36GraphicIndex(
+            if (M11_AssetLoader_ResolveDm1LanguageGraphicIndex(
                     indices[row][0], language) != indices[row][language]) {
                 fprintf(stderr,
                         "FAIL: original A36 G2004 mapping language=%s base=%u expected=%u\n",
@@ -196,7 +196,7 @@ static int check_localized_graphics(const SelectedMedia* media)
         if (!M11_AssetLoader_InitFromBuffer(&selected, media->graphics,
                                              (long)media->graphics_bytes) ||
             !selected.dm1Amiga36 ||
-            !M11_AssetLoader_SetDm1Amiga36Language(
+            !M11_AssetLoader_SetDm1Language(
                 &selected, languages[language]) ||
             !M11_AssetLoader_InitFromBuffer(&original, media->graphics,
                                              (long)media->graphics_bytes)) {
@@ -215,7 +215,7 @@ static int check_localized_graphics(const SelectedMedia* media)
                 &selected, indices[row][0]);
             const M11_AssetSlot *expected = M11_AssetLoader_Load(
                 &original, sourceIndex);
-            if (!actual || !expected || actual->graphicIndex != sourceIndex ||
+            if (!actual || !expected || actual->graphicIndex != indices[row][0] ||
                 !M11_AssetLoader_QuerySize(&selected, indices[row][0],
                                            &width, &height) ||
                 actual->width != expected->width ||
@@ -236,7 +236,7 @@ static int check_localized_graphics(const SelectedMedia* media)
                 return 0;
             }
         }
-        if (M11_AssetLoader_SetDm1Amiga36Language(&selected, "EN")) {
+        if (M11_AssetLoader_SetDm1Language(&selected, "EN")) {
             M11_AssetLoader_Shutdown(&selected);
             M11_AssetLoader_Shutdown(&original);
             fputs("FAIL: A36 language changed after cached source graphics\n", stderr);

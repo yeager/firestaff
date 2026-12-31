@@ -16714,6 +16714,8 @@ if(BUILD_TESTING)
 
     add_executable(test_m11_dm1_panels_real tests/test_m11_dm1_panels_real.c)
     target_link_libraries(test_m11_dm1_panels_real PRIVATE firestaff_m11)
+    target_compile_definitions(test_m11_dm1_panels_real PRIVATE
+        FIRESTAFF_TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME m11_dm1_pc34_panels_real
         COMMAND test_m11_dm1_panels_real fa6b1aa29e191418713bf2cda93d962e)
     add_test(NAME m11_dm1_amiga20_panels_real
@@ -16777,16 +16779,22 @@ if(BUILD_TESTING)
     endforeach()
 
     foreach(panel_edition
-            "atari12_de;2bdc5f431f84c0ece738f54dbd787c3b;Atari-ST_DE_Version-12"
-            "atari13_fr;0d7af44dd14f383464288abdcec76afc;Atari-ST_FR_Version-13")
+            "atari12_de;2bdc5f431f84c0ece738f54dbd787c3b;Atari-ST_DE_Version-12;0"
+            "atari13_fr;0d7af44dd14f383464288abdcec76afc;Atari-ST_FR_Version-13;0"
+            "amiga36_fr;7f9458e4a3972d06e649a6fa85a7f34b;Amiga_36;2"
+            "amiga36_de;7f9458e4a3972d06e649a6fa85a7f34b;Amiga_36;3"
+            "pc34_multi_en;f934d97e43e1ba6e5159839acbcd0611;DOS_Multilingual;1"
+            "pc34_multi_fr;f934d97e43e1ba6e5159839acbcd0611;DOS_Multilingual;2"
+            "pc34_multi_de;f934d97e43e1ba6e5159839acbcd0611;DOS_Multilingual;3")
         list(GET panel_edition 0 panel_name)
         list(GET panel_edition 1 panel_md5)
         list(GET panel_edition 2 panel_archive)
+        list(GET panel_edition 3 panel_language)
         add_test(NAME m11_dm1_${panel_name}_panels_real
             COMMAND test_m11_dm1_panels_real ${panel_md5})
         set_tests_properties(m11_dm1_${panel_name}_panels_real PROPERTIES
             SKIP_RETURN_CODE 77 TIMEOUT 180
-            ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_${panel_archive}.zip"
+            ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_${panel_archive}.zip;FIRESTAFF_DM1_PANELS_LANGUAGE=${panel_language}"
             LABELS "dm1;real-media;hud;skip-safe")
     endforeach()
 
@@ -16822,6 +16830,7 @@ if(BUILD_TESTING)
     target_link_libraries(test_m11_dm1_editions_square_contents_real PRIVATE firestaff_m11)
     foreach(view_edition
             "pc34;fa6b1aa29e191418713bf2cda93d962e;DOS_EN_Version-34"
+            "pc34_multi;f934d97e43e1ba6e5159839acbcd0611;DOS_Multilingual"
             "atari12;9ce2eaf7a9e78620e3f17594437caffa;Atari-ST_EN_Version-12"
             "atari12_de;2bdc5f431f84c0ece738f54dbd787c3b;Atari-ST_DE_Version-12"
             "atari13_fr;0d7af44dd14f383464288abdcec76afc;Atari-ST_FR_Version-13"
@@ -16833,7 +16842,7 @@ if(BUILD_TESTING)
         add_test(NAME m11_dm1_${view_name}_square_contents_real
             COMMAND test_m11_dm1_editions_square_contents_real ${view_md5})
         set(view_tests m11_dm1_${view_name}_square_contents_real)
-        if(NOT view_name STREQUAL "pc34")
+        if(NOT view_name MATCHES "^pc34")
             add_test(NAME m11_dm1_${view_name}_win_screens_real
                 COMMAND test_m11_dm1_win_screens_real ${view_md5})
             list(APPEND view_tests m11_dm1_${view_name}_win_screens_real)
@@ -75958,6 +75967,18 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
         TIMEOUT 120 SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_TEST_DM1_MODERN_LOSS=1;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;modern;source-loss;original-media;current-hp1-assist;headless;optional-real-media")
+    # The multilingual edition runs the same program: English, French, German.
+    # Zip an installed copy (EUDATA beside SWOOSH) under this name.
+    foreach(multi_language "1;en" "2;fr" "3;de")
+        list(GET multi_language 0 multi_index)
+        list(GET multi_language 1 multi_name)
+        add_test(NAME m11_dm1_source_loss_monster_multilingual_${multi_name}_real
+            COMMAND test_m11_dm1_source_loss_monster_real)
+        set_tests_properties(m11_dm1_source_loss_monster_multilingual_${multi_name}_real PROPERTIES
+            TIMEOUT 120 SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_TEST_DM1_MULTI_LANGUAGE=${multi_index};FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_Multilingual.zip;SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+            LABELS "dm1;pc34;source-loss;original-media;current-hp1-assist;headless;optional-real-media")
+    endforeach()
     add_test(NAME m11_dm1_save_die_restart_original_pc34
         COMMAND test_m11_dm1_source_loss_monster_real
             "${CMAKE_CURRENT_BINARY_DIR}/dm1-save-die-restart.sav")

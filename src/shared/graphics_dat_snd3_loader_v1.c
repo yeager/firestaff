@@ -96,6 +96,12 @@ static unsigned short be16(const unsigned char* p) {
     return (unsigned short)(((unsigned short)p[0] << 8) | p[1]);
 }
 
+/* The multilingual PC 3.4 file has the same first 713 items and 35 more. */
+static int v1_snd3_item_count(unsigned int count) {
+    return count == V1_GRAPHICS_DAT_ITEM_COUNT ||
+        count == V1_GRAPHICS_DAT_MULTI_ITEM_COUNT;
+}
+
 int V1_GraphicsSnd3_ParseManifest(const char* graphicsDatPath,
                                   V1_GraphicsSnd3Manifest* outManifest,
                                   char* errMsg,
@@ -134,23 +140,29 @@ int V1_GraphicsSnd3_ParseManifest(const char* graphicsDatPath,
 
     signature = le16(hdr + 0);
     itemCount = le16(hdr + 2);
-    if (signature != V1_GRAPHICS_DAT_SIGNATURE || itemCount != V1_GRAPHICS_DAT_ITEM_COUNT) {
+    if (signature != V1_GRAPHICS_DAT_SIGNATURE ||
+        !v1_snd3_item_count(itemCount)) {
         free(fileData);
-        set_err(errMsg, errMsgBytes, "not DM PC v3.4 English GRAPHICS.DAT (signature/count mismatch)");
+        set_err(errMsg, errMsgBytes, "not a DM PC v3.4 GRAPHICS.DAT (signature/count mismatch)");
         return 0;
     }
 
     outManifest->signature = signature;
     outManifest->itemCount = itemCount;
-    outManifest->headerBytes = V1_GRAPHICS_DAT_HEADER_BYTES;
+    outManifest->headerBytes = 4u + 8u * itemCount;
     outManifest->fileBytes = (unsigned long)fileBytes;
 
     pComp = hdr + 4;
-    pDecomp = pComp + 2u * V1_GRAPHICS_DAT_ITEM_COUNT;
-    pAttrs = pDecomp + 2u * V1_GRAPHICS_DAT_ITEM_COUNT;
+    pDecomp = pComp + 2u * itemCount;
+    pAttrs = pDecomp + 2u * itemCount;
 
-    cur = V1_GRAPHICS_DAT_HEADER_BYTES;
-    for (i = 0; i < V1_GRAPHICS_DAT_ITEM_COUNT; ++i) {
+    cur = outManifest->headerBytes;
+    if (cur > (unsigned long)fileBytes) {
+        free(fileData);
+        set_err(errMsg, errMsgBytes, "GRAPHICS.DAT header is truncated");
+        return 0;
+    }
+    for (i = 0; i < itemCount; ++i) {
         unsigned int comp = le16(pComp + 2u * i);
         int sndSlot = v1_snd3_slot_for_index(i);
         if (sndSlot >= 0) {
@@ -266,12 +278,12 @@ void V1_GraphicsSnd3_FreeBuffer(V1_GraphicsSnd3Buffer* buffer) {
 
 int V1_GraphicsSnd3_BorrowItemFromMemory(const unsigned char* bank, size_t bytes, unsigned int itemIndex, V1_GraphicsSnd3View* out)
 {
-    size_t cursor=5708, selected=0; unsigned length=0;
+    size_t cursor, selected=0; unsigned length=0, items;
     if (!out) return 0;
     memset(out,0,sizeof(*out));
-    if (!bank || bytes<5708 || le16(bank)!=0x8001 || le16(bank+2)!=713 ||
-        !V1_GraphicsSnd3_IsItemIndex(itemIndex)) return 0;
-    for (unsigned i=0;i<713;i++) {
+    if (!bank || bytes<4 || le16(bank)!=0x8001 || !v1_snd3_item_count(items=le16(bank+2)) ||
+        bytes<(cursor=4u+8u*items) || !V1_GraphicsSnd3_IsItemIndex(itemIndex)) return 0;
+    for (unsigned i=0;i<items;i++) {
         unsigned n=le16(bank+4+2*i);
         if (cursor>bytes || n>bytes-cursor) return 0;
         if (i==itemIndex) { selected=cursor; length=n; }

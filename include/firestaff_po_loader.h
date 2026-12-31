@@ -32,6 +32,10 @@ const char *fs_po_gettext(const char *msgid);
 /* Switch the active domain for fs_po_gettext() lookups. */
 int fs_po_set_active_domain(const char *domain);
 
+/* Language of the catalog loaded for a domain ("fr"), or "". Some source
+ * texts put their words in another order in French and German. */
+const char *fs_po_language_in_domain(const char *domain);
+
 /* Diagnostic helpers. */
 int fs_po_get_loaded_count_in_domain(const char *domain);
 int fs_po_get_loaded_count(void);

@@ -5,6 +5,7 @@
 #include "asset_find_by_hash.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_mouse_routes_pc34_compat.h"
+#include "firestaff_po_loader.h"
 #include "m11_game_view.h"
 
 #include <stdio.h>
@@ -29,6 +30,9 @@ static int start(const char *archive, const char *md5)
     spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     spec.verifiedAssetMd5 = md5;
     spec.verifiedAssetPath = graphics;
+    /* 2 is French and 3 German where one file holds the languages. */
+    if (getenv("FIRESTAFF_DM1_PANELS_LANGUAGE"))
+        spec.languageIndex = atoi(getenv("FIRESTAFF_DM1_PANELS_LANGUAGE"));
     return M11_GameView_Start(&game, &spec);
 }
 
@@ -219,6 +223,90 @@ static int check_inventory(void)
     click(69 + 50, 15);
     hero->inventory[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
     return 1;
+}
+
+/* PANEL.C F0345: the FOOD and WATER labels, also in the other languages. */
+static int check_food_labels(void)
+{
+    int line, x, y;
+    click(69 + 50, 15);
+    M11_GameView_Draw(&game, frame, 320, 200);
+    for (line = 0; line < 2; ++line) {
+        int lit = 0;
+        for (y = 0; y < 9; ++y)
+            for (x = 112; x < 208; ++x) {
+                const int color = frame[(93 + line * 23 + y) * 320 + x] & 15;
+                lit += color != 0 && color != 12;
+            }
+        if (lit < 40) {
+            fprintf(stderr, "FAIL: food label %d has %d pixels\n", line, lit);
+            return 0;
+        }
+    }
+    click(69 + 50, 15);
+    return 1;
+}
+
+/* Bones carry the name of their champion. OBJECT.C F0034 writes no space
+ * under the pointer except on Atari ST. French has the object first. */
+static int check_bones(const char *md5)
+{
+    struct DungeonThings_Compat *things = game.world.things;
+    char saved[sizeof(game.dm1ObjectNames[0])];
+    const char *po[3][2] = {{NULL, NULL}, {"po/dm1.fr.po", "OS AB"},
+                            {"po/dm1.de.po", "ABKNOCHEN"}};
+    const int atari = !strcmp(md5, "9ce2eaf7a9e78620e3f17594437caffa") ||
+        !strcmp(md5, "2bdc5f431f84c0ece738f54dbd787c3b") ||
+        !strcmp(md5, "0d7af44dd14f383464288abdcec76afc");
+    struct ChampionState_Compat *hero = &game.world.party.champions[0];
+    struct ChampionState_Compat before = *hero;
+    unsigned char *raw = things->rawThingData[THING_TYPE_JUNK];
+    struct DungeonJunk_Compat junk = things->junks[0];
+    const unsigned char low = raw[2], high = raw[3];
+    const unsigned short thing = (unsigned short)(THING_TYPE_JUNK << 10);
+    char name[64];
+    int language, ok = 1;
+    memcpy(saved, game.dm1ObjectNames[147], sizeof(saved));
+    snprintf(game.dm1ObjectNames[147], sizeof(game.dm1ObjectNames[147]), "BONES");
+    memset(hero->name, 0, sizeof(hero->name));
+    memcpy(hero->name, "AB", 2);
+    raw[2] = 5;
+    raw[3] = 0;
+    things->junks[0].type = 5;
+    things->junks[0].chargeCount = 0;
+    DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&game, thing);
+    for (language = 0; language < 3 && ok; ++language) {
+        const char *want = po[language][1];
+        const char *order = language ? "KNOCHEN" : "BONES";
+        char path[1024];
+        if (language) {
+            snprintf(path, sizeof(path), "%s/%s", FIRESTAFF_TEST_SOURCE_DIR, po[language][0]);
+            if (fs_po_load(path) <= 0) ok = 0;
+        }
+        name[0] = 0;
+        (void)DM1_V1_M11Runtime_GetLeaderHandObjectNamePc34Compat(&game, name, sizeof(name));
+        if (!language && !strcmp(md5, "0d7af44dd14f383464288abdcec76afc")) {
+            want = "BONES AB";
+        } else if (!want || atari) {
+            static char text[32];
+            if (language != 1) {
+                snprintf(text, sizeof(text), "AB%s%s", atari ? " " : "", order);
+                want = text;
+            }
+        }
+        if (strcmp(name, want)) {
+            fprintf(stderr, "FAIL: bones are called \"%s\", not \"%s\"\n", name, want);
+            ok = 0;
+        }
+    }
+    (void)fs_po_load(FIRESTAFF_TEST_SOURCE_DIR "/po/dm1.en.po");
+    DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&game, THING_NONE);
+    raw[2] = low;
+    raw[3] = high;
+    things->junks[0] = junk;
+    *hero = before;
+    memcpy(game.dm1ObjectNames[147], saved, sizeof(saved));
+    return ok;
 }
 
 /* PANEL.C F0349: a meal stops the game for four mouth pictures of eight
@@ -460,7 +548,8 @@ int main(int argc, char **argv)
         snprintf(save, sizeof(save), "%s::%s", archive, argv[2]);
         ok = check_save(save);
     } else if (ok) {
-        ok = check_panels() && check_fireball() && check_inventory() &&
+        ok = check_panels() && check_fireball() && check_inventory() && check_food_labels() &&
+            check_bones(argv[1]) &&
             check_meal() && check_damage() && check_no_damage_text(argv[1]) &&
             check_alcove() && check_front_wall();
     }
