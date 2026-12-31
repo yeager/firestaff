@@ -105053,7 +105053,7 @@ static int m11_draw_v1_inventory_food_water_panel(const M11_GameViewState* state
                          M11_COLOR_DARK_GRAY);
     M11_AssetLoader_Blit(water, framebuffer, framebufferWidth, framebufferHeight,
                          M11_VIEWPORT_X + panelX + 32,
-                         M11_VIEWPORT_Y + panelY + 36 - (((int)water->height + 1) / 2) + theronDown + 1,
+                         M11_VIEWPORT_Y + panelY + 36 - (((int)water->height + 1) / 2) + (theronDown ? 5 : 0),
                          M11_COLOR_DARK_GRAY);
     if (poison) {
         M11_AssetLoader_Blit(poison, framebuffer, framebufferWidth, framebufferHeight,
