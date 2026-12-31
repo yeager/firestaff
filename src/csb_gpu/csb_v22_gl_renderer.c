@@ -481,6 +481,7 @@ static const char scene_fragment_source[] =
     "vec3 wall_px=dFdx(world_pos),wall_py=dFdy(world_pos);"
     "\n#ifdef CSB_STONE\n"
     "int stone_kind=stone_surface(uv,wall_px,wall_py);"
+    "if(decal_mode==5){wall_text(uv);return;}"
     "if(stone_kind>=0){carved_stone(uv,stone_kind,wall_px,wall_py);return;}"
     "if(source_mask!=0&&decal_mode==0&&planar_pass==0&&energy_door(uv))return;"
     "\n#endif\n"
@@ -4482,6 +4483,8 @@ static int draw_internal(
             float vertices[FRAME_QUAD_LIMIT * 6 * CSB_V22_DRAW_VERTEX_FLOATS];
             int vertex_count = 6, frame_vertices = 0, masonry = 0;
             const CSB_V22_WallClippedOrnament *clip = NULL;
+            const int cut = d >= decal_count && state->stone_maps &&
+                wall_decals[d - decal_count].world->source_graphic == CSB_V22_WALL_CUT_TEXT;
             if (d < decal_count) {
                 const CSB_V22_GLFloorDecal *decal = &decals[d];
                 position = decal->world->position; uv = decal->world->uv;
@@ -4502,7 +4505,7 @@ static int draw_internal(
                 image.width = decal->width; image.height = decal->height;
             }
             glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"),
-                        frame_vertices ? (d >= decal_count &&
+                        cut ? 5 : frame_vertices ? (d >= decal_count &&
                             wall_decals[d-decal_count].world->source_graphic == 86 &&
                             wall_decals[d-decal_count].world->zone_index == 728 ? 3 :
                             masonry ? 2 : 4) : 1);
@@ -4514,7 +4517,9 @@ static int draw_internal(
             glUniform1i(glGetUniformLocation(state->scene_program, "actor_detail_mips"),
                         image.width > 160);
             glActiveTexture(GL_TEXTURE0);
-            texture = actor_texture_for_draw(state, &image, CSB_V22_SOFT_CUTOUT, &detail);
+            texture = actor_texture_for_draw(state, &image,
+                                             cut ? CSB_V22_SOFT_NONE : CSB_V22_SOFT_CUTOUT,
+                                             &detail);
             if (!texture) { decal_failed = 1; break; }
             glBindTexture(GL_TEXTURE_2D, texture);
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, detail);
@@ -4540,6 +4545,24 @@ static int draw_internal(
             glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
             glBufferData(GL_ARRAY_BUFFER, (size_t)vertex_count * CSB_V22_DRAW_VERTEX_FLOATS *
                          sizeof(float), vertices, GL_DYNAMIC_DRAW);
+            if (cut) {
+                /* Multiply the light of the stone below. The motion output is
+                 * one, and alpha holds the owner of the pixel. */
+                GLint src_rgb, dst_rgb, src_a, dst_a;
+                glGetIntegerv(GL_BLEND_SRC_RGB, &src_rgb);
+                glGetIntegerv(GL_BLEND_DST_RGB, &dst_rgb);
+                glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a);
+                glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
+                glEnable(GL_BLEND);
+                glBlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ZERO, GL_ONE);
+                glDepthMask(GL_FALSE);
+                glDrawArrays(GL_TRIANGLES, 0, vertex_count);
+                glDepthMask(GL_TRUE);
+                glDisable(GL_BLEND);
+                glBlendFuncSeparate((GLenum)src_rgb, (GLenum)dst_rgb,
+                                    (GLenum)src_a, (GLenum)dst_a);
+                continue;
+            }
             glDrawArrays(GL_TRIANGLES, 0, vertex_count);
         }
         glDisable(GL_POLYGON_OFFSET_FILL);

@@ -1,3 +1,11 @@
+## Wall texts cut into the stone in CSB Modern
+
+F0107 (ReDMCSB DUNVIEW.C) draws a scribble for texts that are not straight
+ahead. The carved stone now shows the text itself on every wall face, with
+smooth letters also up close. Checked in 13 campaign views of the FM Towns
+edition and 2 with Atari ST graphics, and with `csb_v22_inscription_world`.
+Japanese texts keep the scribble.
+
 ## CSB creatures beside the corridor, and nearer walls in Original
 
 - FM Towns: creatures one square to the side stood in the middle of the view.

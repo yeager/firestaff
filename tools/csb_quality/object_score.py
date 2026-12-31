@@ -23,6 +23,7 @@ def inventory():
               "source_environment", "wide_alcove_object", "wide_door_decor",
               "wide_fields", "wide_floor_footprints", "wide_floor_ornament",
               "floor_footprints_world", "floor_ornament_world", "inscription_world",
+              "inscription_face",
               "wall_ornament_world"}
     # FMTowns helpers select original graphics, not object triangle streams.
     return {(name, variant) for name in names if not name.startswith("fmtowns_")

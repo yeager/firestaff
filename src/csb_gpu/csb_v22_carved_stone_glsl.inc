@@ -17,7 +17,7 @@
  * Decal mode 4 is the metal of a door button. */
 "int stone_surface(vec2 uv,vec3 px,vec3 py){"
 "if(planar_pass!=0)return -1;"
-"if(decal_mode==4)return -1;"
+"if(decal_mode>=4)return -1;"
 "if(decal_mode>=2)return 3;"
 "if(source_mask==0||decal_mode!=0)return -1;"
 /* Only the hidden pit of F0124 lies on the floor with its own bitmap. */
@@ -155,6 +155,18 @@
 "vec4 old=previous_view_projection*vec4(stone_pos+previous_offset_owner.xyz,1.0);"
 "vec3 ndc=old.xyz/max(old.w,0.00001);"
 "motion=vec4((ndc.xy+previous_jitter)*0.5+0.5-gl_FragCoord.xy/scene_extent,(1.0-ndc.z)*0.5,old.w>0.0?1.0:0.0);}\n"
+/* A wall text as DM1 Modern cuts it. Red is the cut and green its lit edge.
+ * A quadratic spline over 3 x 3 pixels rounds the steps of the letters. */
+"vec2 wall_text_at(vec2 at){ivec2 b=ivec2(floor(at)),size=textureSize(albedo_atlas,0);vec2 f=fract(at)-0.5,sum=vec2(0.0);"
+"vec3 wx=vec3(0.5*(0.5-f.x)*(0.5-f.x),0.75-f.x*f.x,0.5*(0.5+f.x)*(0.5+f.x)),wy=vec3(0.5*(0.5-f.y)*(0.5-f.y),0.75-f.y*f.y,0.5*(0.5+f.y)*(0.5+f.y));"
+"for(int j=0;j<3;j++)for(int i=0;i<3;i++){ivec2 q=b+ivec2(i-1,j-1);"
+"if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,size)))continue;"
+"sum+=wx[i]*wy[j]*texelFetch(albedo_atlas,q,0).rg;}return sum;}\n"
+"void wall_text(vec2 uv){vec2 size=vec2(textureSize(albedo_atlas,0)),at=uv*size,across=dFdx(at),cut=vec2(0.0);"
+"int n=int(clamp(ceil(length(across)),1.0,4.0));"
+"for(int i=0;i<n;i++)cut+=wall_text_at(at+across*((float(i)+0.5)/float(n)-0.5));cut/=float(n);"
+"float deep=smoothstep(0.22,0.58,cut.x),lit=0.55*smoothstep(0.2,0.7,cut.y)*(1.0-deep);"
+"result=vec4(vec3((1.0-0.86*deep)*(1.0+0.9*lit)*(1.0-0.4*deep)),1.0);motion=vec4(1.0);}\n"
 /* The rays of G257, whole or behind the cutout of G439, as strokes of
  * light with a white middle, like the energy doors of DM1 Modern. */
 "bool energy_door(vec2 uv){"

@@ -49,6 +49,17 @@ Before this, the dungeon returned to the original pixels while an object was
 carried. A panel or menu suspends the GPU scene and does not close it, because
 opening compiles shaders and bakes stone.
 
+## Wall texts
+
+ReDMCSB `DUNVIEW.C` F0107 shows a readable text only on the wall ahead and a
+scribble on every other face. The carved stone shows the text itself on all of
+them. `csb_v22_inscription_face_build` draws it as the party would see it from
+the square in front of that face, and places it on the wall. The renderer
+multiplies the light of the stone below with the depth of the cut and the
+light on its edges, as DM1 Modern does. Japanese texts keep the scribble,
+because their letters come from an external provider. So does the view without
+carved stone.
+
 ## Checks
 
 `csb_v22_carved_stone_gl` and `dm1_modern_soft_pixels` need no game files.

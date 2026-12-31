@@ -11,6 +11,10 @@ typedef enum CSB_V22_WallOrnamentFace {
     CSB_V22_WALL_ORNAMENT_LEFT
 } CSB_V22_WallOrnamentFace;
 
+/* As source_graphic: text that is cut into the carved stone. Red is the
+ * depth of the cut and green the light on its edges. */
+enum { CSB_V22_WALL_CUT_TEXT = -1 };
+
 typedef struct CSB_V22_WallOrnamentWorld {
     int source_slot, zone_index, mirror, width, height, source_graphic;
     float position[4][3], uv[4][2], q[4];

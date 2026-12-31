@@ -5689,6 +5689,89 @@ static int wide_wall_portrait(
     return 1;
 }
 
+/* Load the letters of wall texts once per edition. */
+static int load_inscription_font(CSB_V22_GLViewportState *state,
+                                 const CSB_V1_BootProfile *profile,
+                                 const uint8_t *graphics, size_t graphics_size)
+{
+    uint8_t indices[CSB_V22_FLOOR_DECAL_PIXELS];
+    CSB_V1_FmtownsItemDecodeReceipt font_receipt;
+    if (state->inscription_font_variant != (int)profile->variant_id) {
+        /* Only F31J prints Japanese. The other editions share
+         * the M648 picture alphabet of F31E. */
+        if (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) {
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                    258, state->inscription_font, sizeof(state->inscription_font),
+                    &font_receipt) || font_receipt.height != 8) return 0;
+            state->inscription_font_width = font_receipt.width;
+            state->inscription_font_size = (size_t)font_receipt.width * 8u;
+            state->inscription_plaque_width = 0;
+        } else {
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                    260, indices, sizeof(indices), &font_receipt)) return 0;
+            state->inscription_plaque_width = font_receipt.width;
+            if (!csb_v1_fmtowns_graphics_copy_raw_item(graphics, graphics_size,
+                    695, state->inscription_font, sizeof(state->inscription_font),
+                    &font_receipt) || !font_receipt.valid ||
+                font_receipt.stream_byte_count != 768u) return 0;
+            state->inscription_font_size = 768u;
+            state->inscription_font_width = 0;
+        }
+        state->inscription_font_variant = (int)profile->variant_id;
+    }
+    return 1;
+}
+
+/* Cut the text of a wall face into the carved stone. Returns zero without a
+ * readable text. */
+static int cut_wall_text(CSB_V22_GLViewportState *state,
+                         const CSB_V1_BootProfile *profile, const uint8_t palette[16][3],
+                         const uint8_t *graphics, size_t graphics_size,
+                         const CSB_V22_WideCell *cell, CSB_V22_WallOrnamentFace face,
+                         int slot, int index)
+{
+    CSB_V22_InscriptionWorld *text = &state->inscription_world;
+    CSB_V22_WallOrnamentWorld *world = &state->wall_world[index];
+    unsigned most = 1;
+    if (!load_inscription_font(state, profile, graphics, graphics_size) ||
+        !csb_v22_inscription_face_build(profile, cell, face,
+            state->inscription_font, state->inscription_font_size,
+            state->inscription_font_width, state->inscription_plaque_width,
+            NULL, NULL, text)) return 0;
+    const int width = text->right - text->left, height = text->bottom - text->top;
+    if ((size_t)width * height > CSB_V22_FLOOR_DECAL_PIXELS) return 0;
+    if (!state->wall_rgba[index])
+        state->wall_rgba[index] = malloc(CSB_V22_FLOOR_DECAL_PIXELS * 4u);
+    if (!state->wall_rgba[index]) return 0;
+    state->wall_graphic[index] = 0;
+    /* The letters have dark cuts and light edges. */
+#define TEXT_LIGHT(c) (54u * (c)[0] + 183u * (c)[1] + 19u * (c)[2])
+    for (int c = 0; c < 16; ++c)
+        if (TEXT_LIGHT(palette[c]) > most) most = TEXT_LIGHT(palette[c]);
+    for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+        const unsigned color = text->pixels[(text->top + y) * 224 + text->left + x];
+        uint8_t *rgba = state->wall_rgba[index] + ((size_t)y * width + x) * 4u;
+        rgba[0] = rgba[1] = rgba[2] = 0;
+        rgba[3] = 255;
+        if (color < 16) rgba[TEXT_LIGHT(palette[color]) > most / 2u] = 255;
+    }
+#undef TEXT_LIGHT
+    memset(world, 0, sizeof(*world));
+    world->source_slot = slot;
+    world->source_graphic = CSB_V22_WALL_CUT_TEXT;
+    world->width = width; world->height = height;
+    if (face == CSB_V22_WALL_ORNAMENT_FRONT) world->normal[2] = 1.0f;
+    else world->normal[0] = face == CSB_V22_WALL_ORNAMENT_RIGHT ? 1.0f : -1.0f;
+    for (int corner = 0; corner < 4; ++corner) {
+        memcpy(world->position[corner], text->position[corner],
+               sizeof(world->position[corner]));
+        world->q[corner] = text->q[corner];
+        world->uv[corner][0] = (float)(corner == 1 || corner == 2);
+        world->uv[corner][1] = (float)(corner >= 2);
+    }
+    return csb_v22_wall_ornament_clip(world, cell, face, &state->wall_clips[index]);
+}
+
 /* F0171/F0172 select the ornament independently for each wall face.
  * The existing inscription resolver includes the ordered C02/C03 overrides
  * and random face permissions. F0172 T0172010 treats closed fake walls
@@ -5735,11 +5818,26 @@ static int prepare_wide_wall_decals(
             int lines = 0, text_width = 0, text_height = 0;
             ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
                 (void *)runtime, cell->map_x, cell->map_y, slot, &lines);
+            /* The carved stone shows every text itself. F0107 has a scribble
+             * for those on other faces than the one ahead. */
+            if (state->carved_stone && (ordinal < 0 || (ordinal == 1 && lines > 0)) &&
+                runtime == &profile->runtime && graphics &&
+                count < CSB_V22_GL_MAX_WALL_DECALS &&
+                cut_wall_text(state, profile, palette, graphics, graphics_size,
+                              cell, face, slot, count)) {
+                if (!state->wall_clips[count].count) continue;
+                draws[count].world = &state->wall_world[count];
+                draws[count].rgba = state->wall_rgba[count];
+                draws[count].width = state->wall_world[count].width;
+                draws[count].height = state->wall_world[count].height;
+                draws[count].rgba_size = (size_t)draws[count].width * draws[count].height * 4u;
+                ++count;
+                continue;
+            }
             if (ordinal < 0) {
                 /* F0107 renders readable text only on D1C's front face.
                  * Side plaques and Japanese glyphs requiring an external
                  * EGB provider remain on the native fallback. */
-                CSB_V1_FmtownsItemDecodeReceipt font_receipt;
                 CSB_V22_InscriptionWorld *inscription = &state->inscription_world;
                 CSB_V22_WallOrnamentWorld *world;
                 int width, height;
@@ -5747,29 +5845,8 @@ static int prepare_wide_wall_decals(
                     face != CSB_V22_WALL_ORNAMENT_FRONT || cell->depth != 1 ||
                     runtime != &profile->runtime ||
                     count >= CSB_V22_GL_MAX_WALL_DECALS || !graphics) return -1;
-                if (state->inscription_font_variant != (int)profile->variant_id) {
-                    /* Only F31J prints Japanese. The other editions share
-                     * the M648 picture alphabet of F31E. */
-                    if (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) {
-                        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-                                258, state->inscription_font, sizeof(state->inscription_font),
-                                &font_receipt) || font_receipt.height != 8) return -1;
-                        state->inscription_font_width = font_receipt.width;
-                        state->inscription_font_size = (size_t)font_receipt.width * 8u;
-                        state->inscription_plaque_width = 0;
-                    } else {
-                        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-                                260, indices, sizeof(indices), &font_receipt)) return -1;
-                        state->inscription_plaque_width = font_receipt.width;
-                        if (!csb_v1_fmtowns_graphics_copy_raw_item(graphics, graphics_size,
-                                695, state->inscription_font, sizeof(state->inscription_font),
-                                &font_receipt) || !font_receipt.valid ||
-                            font_receipt.stream_byte_count != 768u) return -1;
-                        state->inscription_font_size = 768u;
-                        state->inscription_font_width = 0;
-                    }
-                    state->inscription_font_variant = (int)profile->variant_id;
-                }
+                if (!load_inscription_font(state, profile, graphics, graphics_size))
+                    return -1;
                 if (!csb_v22_inscription_world_build(profile, cell,
                         state->inscription_font, state->inscription_font_size,
                         state->inscription_font_width, state->inscription_plaque_width,

@@ -3,6 +3,7 @@
 
 #include "csb_v1_boot.h"
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v22_wall_ornament_world.h"
 #include "csb_v22_wide_cells.h"
 
 enum { CSB_V22_INSCRIPTION_WIDTH=224, CSB_V22_INSCRIPTION_HEIGHT=136,
@@ -29,6 +30,17 @@ typedef struct CSB_V22_InscriptionWorld {
  * for absent, unsupported or invalid content, leaving output unchanged. */
 int csb_v22_inscription_world_build(
     const CSB_V1_BootProfile *profile, const CSB_V22_WideCell *cell,
+    const uint8_t *font, size_t font_size, int font_width, int plaque_width,
+    CSB_V1_F31JGlyphProvider glyph_provider, void *glyph_context,
+    CSB_V22_InscriptionWorld *output);
+
+/* The same text on any visible wall face one to three squares away. F0107
+ * shows the unreadable plaque there. Modern's carved stone shows the text as
+ * the party would see it from the square in front of the face. The edges get
+ * a margin of two pixels for a smooth outline, and q is one. */
+int csb_v22_inscription_face_build(
+    const CSB_V1_BootProfile *profile, const CSB_V22_WideCell *cell,
+    CSB_V22_WallOrnamentFace face,
     const uint8_t *font, size_t font_size, int font_width, int plaque_width,
     CSB_V1_F31JGlyphProvider glyph_provider, void *glyph_context,
     CSB_V22_InscriptionWorld *output);
