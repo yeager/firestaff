@@ -14,6 +14,7 @@ enum {
     DM2_SCENE_COLUMNS = 2 * DM2_SCENE_ASIDE + 1,
     DM2_SCENE_QUAD_MAX = 640,
     DM2_SCENE_BLOB_MAX = 48,
+    DM2_SCENE_LAMP_MAX = 8,
     DM2_SCENE_NICHE_MAX = 24,
     DM2_SCENE_FIXTURE_MAX = 96,
     DM2_SCENE_BODY_MAX = 160
@@ -56,7 +57,9 @@ typedef struct DM2_ModernQuad {
     float thick;          /* depth of the solid behind the picture */
     int lies;             /* DM2_QUAD_FACING, _WALL or _FLOOR */
     float aside, plane;
-    int effect;           /* 0 the picture, 1 flames, 2 water, 3 blood */
+    int effect;           /* 0 the picture, 1 flames, 2 water, 3 blood, 4 a ball
+                             of fire, 5 of cold and 6 of green light, 7 a
+                             pale shine */
 } DM2_ModernQuad;
 
 /* An alcove in the wall of an open square. Side 0 is the far wall, 1 the
@@ -129,6 +132,10 @@ typedef struct DM2_ModernScene {
     int quad_count;
     float blobs[DM2_SCENE_BLOB_MAX][4]; /* x, z, radius, strength */
     int blob_count;
+    /* Fires and spells that light the stone near them. */
+    float lamps[DM2_SCENE_LAMP_MAX][4];     /* x, y, z, strength */
+    float lamp_tones[DM2_SCENE_LAMP_MAX][3];
+    int lamp_count;
 } DM2_ModernScene;
 
 /* Writes width x height RGBA8, top row first. Returns zero on failure. */

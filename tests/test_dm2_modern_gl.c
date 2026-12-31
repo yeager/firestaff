@@ -3,6 +3,7 @@
 #include "dm2_modern_scene.h"
 
 #include <SDL3/SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -152,7 +153,26 @@ int main(int argc, char **argv)
     check(dm2_modern_gl_render(&scene, other, W * 4) &&
           mean(other, 400, 160, 96, 160, 0) > mean(image, 400, 160, 96, 160, 0) + 5,
           "flames shine");
+    for (int effect = 4; effect <= 7; ++effect) {
+        quad->effect = effect;
+        check(dm2_modern_gl_render(&scene, other, W * 4) &&
+              mean(other, 400, 160, 96, 160, effect == 4 ? 0 : effect == 6 ? 1 : 2) >
+              mean(image, 400, 160, 96, 160, effect == 4 ? 0 : effect == 6 ? 1 : 2) + 5,
+              "a spell shines in its color");
+    }
     scene.quad_count = 0;
+    /* A green lamp in the way lights the wall, but not from behind it. */
+    scene.lamp_count = 1;
+    scene.lamps[0][1] = 0.0f; scene.lamps[0][2] = 1.8f; scene.lamps[0][3] = 1.0f;
+    scene.lamp_tones[0][1] = 1.0f;
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          mean(other, 360, 100, 160, 100, 1) > mean(image, 360, 100, 160, 100, 1) + 5,
+          "a lamp lights the wall");
+    scene.lamps[0][2] = 3.6f;
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          fabs(mean(other, 360, 100, 160, 100, 1) - mean(image, 360, 100, 160, 100, 1)) < 0.5,
+          "no light comes through the wall");
+    scene.lamp_count = 0;
     {
         static DM2_ModernBody creature = { .model = 10, .z = 1, .y = -DM2_SCENE_GROUND,
             .turn = 3.14159f, .size = 1, .tint = { 1, 1, 1 } };

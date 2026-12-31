@@ -447,11 +447,28 @@ static void add_blob(DM2_ModernScene *scene, float x, float z, float radius, flo
     blob[0] = x; blob[1] = z; blob[2] = radius; blob[3] = strength;
 }
 
+static void add_lamp(DM2_ModernScene *scene, float x, float y, float z, float strength,
+                     const float tone[3])
+{
+    const int i = scene->lamp_count;
+    if (i >= DM2_SCENE_LAMP_MAX || z < -1.5f) return;
+    scene->lamps[i][0] = x;
+    scene->lamps[i][1] = y;
+    scene->lamps[i][2] = z;
+    scene->lamps[i][3] = strength;
+    memcpy(scene->lamp_tones[i], tone, sizeof(scene->lamp_tones[i]));
+    ++scene->lamp_count;
+}
+
 static void add_effect(DM2_ModernScene *scene, int effect, float x, float z,
                        float low, float high, float wide, float shade)
 {
     const float size = DM2_SCENE_FOCAL / (z + DM2_SCENE_EYE);
+    static const float glow[3] = { 1.0f, 0.52f, 0.20f };
     DM2_ModernQuad *quad;
+    if (effect == 1)
+        add_lamp(scene, x, 0.6f * high + 0.4f * low - DM2_SCENE_GROUND, z, 0.55f * wide / 0.32f + 0.1f,
+                 glow);
     if (z < -0.9f || scene->quad_count >= DM2_SCENE_QUAD_MAX) return;
     quad = &scene->quads[scene->quad_count++];
     memset(quad, 0, sizeof(*quad));
@@ -813,6 +830,41 @@ static void spread_out(DM2_ModernScene *scene, const DM2_ModernQuad *quad)
         }
 }
 
+/* Spells in flight shine and light their way. The numbers are those of the
+ * GDAT category SPELL_MISSILES: 0 fire, 2 and 4 lightning, 3 cold, 6 poison. */
+static void add_spell(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_ModernQuad *quad)
+{
+    static const float tones[4][3] = { { 1.0f, 0.45f, 0.12f }, { 0.30f, 0.65f, 1.0f },
+        { 0.35f, 1.0f, 0.22f }, { 0.55f, 0.85f, 1.0f } };
+    const int effect = p->type == 0 ? 4 : p->type == 3 ? 5 : p->type == 6 ? 6
+                     : p->type == 2 || p->type == 4 ? 7 : 0;
+    const float depth = quad->z + DM2_SCENE_EYE;
+    const float x = quad->x + 0.5f * quad->w, y = quad->y + 0.5f * quad->h;
+    const float half = 0.5f * fmaxf(quad->w, quad->h);
+    float size;
+    if (!effect) return;
+    size = half * depth / DM2_SCENE_FOCAL;
+    add_lamp(scene, (x - DM2_SCENE_CENTER_X) * depth / DM2_SCENE_FOCAL,
+             (DM2_SCENE_HORIZON - y) * depth / DM2_SCENE_FOCAL, quad->z,
+             fminf(0.9f, 0.15f + 7.0f * size), tones[effect - 4]);
+    if (effect == 7) {
+        DM2_ModernQuad shine = *quad;
+        if (scene->quad_count >= DM2_SCENE_QUAD_MAX) return;
+        shine.x = x - 1.8f * half; shine.w = 3.6f * half;
+        shine.y = y - 1.8f * half; shine.h = 3.6f * half;
+        shine.effect = 7;
+        shine.relight = 1.0f;
+        shine.order += 0.0001f;
+        scene->quads[scene->quad_count++] = shine;
+        quad->relight = 0.0f;
+        return;
+    }
+    quad->x = x - 1.7f * half; quad->w = 3.4f * half;
+    quad->y = y - 1.7f * half; quad->h = 3.4f * half;
+    quad->effect = effect;
+    quad->relight = 1.0f;
+}
+
 /* Adds what one recorded view shows. Views beside the party's own give only
  * the squares that choose_views left to them. */
 static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256][3],
@@ -883,6 +935,8 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             } else
                 quad.x += (float)aside * DM2_SCENE_FOCAL / (quad.z + DM2_SCENE_EYE);
         }
+        if (p->kind == DM2_MODERN_MISSILE && p->category == 13) add_spell(scene, p, &quad);
+        if (scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         scene->quads[scene->quad_count++] = quad;
         if (distant) spread_out(scene, &quad);
         if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&

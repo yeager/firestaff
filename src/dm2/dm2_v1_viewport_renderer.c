@@ -9011,6 +9011,7 @@ static int dm2_v1_draw_indoor_live_missile_picst(
     {
     uint8_t lit[256];
     dm2_modern_tap_at(DM2_MODERN_MISSILE, plan->y_distance, 0);
+    dm2_modern_tap_image(plan->category, plan->index, plan->field);
     dm2_v1_blit_scaled_material_bitmap_region_mapped(s, s->framebuffer,
         s->fb_stride, plan->destination.x, plan->destination.y,
         plan->destination.w, plan->destination.h, pixels, 0, 0,

@@ -60,6 +60,11 @@ its square is, and depth only decides what hides what.
   furniture.
 - Other creatures and items, missiles, other wall ornaments, sky and weather are
   the recorded pictures at the depth of their square.
+- Fire bowls, wall torches and spells in flight light the stone and the bodies
+  within two and a half squares. The light does not pass walls. There can be
+  eight such lamps. Original has no light of this kind.
+- The SPELL_MISSILES pictures 0, 3 and 6 are drawn as glowing balls and 2 and 4
+  as lightning with a shine around it. `add_spell` holds the list.
 - Messages and the pointer are the pixels that differ between the finished
   frame and the recorded view.
 

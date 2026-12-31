@@ -8,6 +8,8 @@
  * (noon) to 5 (night), "list" prints the recorded pictures of each view,
  * "click=X:Y:MASK" presses a mouse button on the 320x200 page, where MASK 1
  * is right and 2 left,
+ * "fly=THING:MAP:X:Y:DIR" lets the object THING (hexadecimal; ff80 is a
+ * fireball) hang in flight on a square,
  * "find=KIND:FIRST:LAST" lists where a kind of picture is seen, and
  * "time=MAP:X:Y:DIR" measures how long the recording takes, and
  * "same=FIRST:LAST" checks that recording leaves Original frames unchanged.
@@ -23,6 +25,7 @@
 #include "render_sdl_m11.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_startup_menu.h"
 
@@ -30,6 +33,41 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Put an object in the air, as DM2_SHOOT_ITEM leaves it: a DB14 record on the
+ * square and its type 0x1d timer. The timer is far away, so it hangs there. */
+static int let_fly(unsigned thing, int map, int x, int y, int dir)
+{
+    const DM2_V1_DungeonData *dungeon = NULL;
+    const DM2_V1_RecordPoolSet *pools = NULL;
+    const DM2_V1_AssetLoader *loader = NULL;
+    DM2_V1_SkprojectAppendRecordReceipt added = {0};
+    DM2_V1_SourceTimer timer = {0};
+    uint8_t *record, *raw;
+    int16_t handle;
+    uint16_t slot = 0;
+    if (!dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader)) return 0;
+    handle = dm2_v1_record_pool_alloc_new_record((DM2_V1_RecordPoolSet *)pools, 14u);
+    if (handle == DM2_V1_RECORD_HANDLE_NULL || handle == DM2_V1_RECORD_HANDLE_END) return 0;
+    handle = (int16_t)(((uint16_t)handle & 0x3fffu) | ((unsigned)dir << 14));
+    record = dm2_v1_record_pool_address_mut((DM2_V1_RecordPoolSet *)pools, handle);
+    raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)handle, NULL, NULL, NULL);
+    if (!record || !raw) return 0;
+    timer.ticks_and_map = ((uint32_t)map << 24) | (uint32_t)(dm2_v1_runtime_get_tick_count() + 5000);
+    timer.type = 0x1d;
+    timer.value_a = handle;
+    timer.value_b = (int16_t)((unsigned)x | ((unsigned)y << 5) | ((unsigned)dir << 10) | (8u << 12));
+    if (dm2_v1_runtime_allocate_source_timer(&timer, &slot) != DM2_V1_SOURCE_TIMER_OK) return 0;
+    raw[0] = 0xfe; raw[1] = 0xff;
+    raw[2] = (uint8_t)thing; raw[3] = (uint8_t)(thing >> 8);
+    raw[4] = raw[5] = 0xe0;
+    raw[6] = (uint8_t)slot; raw[7] = (uint8_t)(slot >> 8);
+    if (!dm2_v1_skproject_append_record_to((DM2_V1_DungeonData *)dungeon, (uint16_t)handle,
+                                           NULL, map, x, y, &added) || !added.valid) return 0;
+    memcpy(record, raw, 8);
+    return 1;
+}
 
 static void print_maps(const DM2_V1_DungeonData *dungeon)
 {
@@ -233,6 +271,15 @@ int main(int argc, char **argv)
             int kind = 0, first = 0, last = 99;
             (void)sscanf(argv[i] + 5, "%d:%d:%d", &kind, &first, &last);
             find_pictures(&view, dungeon, kind, first, last);
+            continue;
+        }
+        if (!strncmp(argv[i], "fly=", 4)) {
+            unsigned thing = 0;
+            if (sscanf(argv[i] + 4, "%x:%d:%d:%d:%d", &thing, &map, &x, &y, &dir) != 5 ||
+                !let_fly(thing, map, x, y, dir & 3)) {
+                fprintf(stderr, "Nothing flies: %s\n", argv[i]);
+                failed = 1;
+            }
             continue;
         }
         if (!strncmp(argv[i], "light=", 6)) {

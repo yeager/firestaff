@@ -150,7 +150,14 @@ static const char s_bakeFragment[] =
     "  if(!open(c))return 0.0;}\n" \
     " return 1.0;}\n" \
     "vec3 tone(vec3 c){c=c*(2.51*c+0.03)/(c*(2.43*c+0.59)+0.14);return pow(clamp(c,0.0,1.0),vec3(1.0/2.2));}\n" \
-    "const vec3 zenith=vec3(0.80,0.92,1.10);\n"
+    "const vec3 zenith=vec3(0.80,0.92,1.10);\n" \
+    "uniform vec4 lamps[8];uniform vec3 lampTones[8];uniform int lampCount;\n" \
+    /* A fire reaches two and a half squares, but not through walls. */ \
+    "vec3 lamplight(vec3 at,vec3 n,vec2 ground){vec3 sum=vec3(0);\n" \
+    " for(int i=0;i<lampCount;i++){vec3 to=lamps[i].xyz-at;float d2=dot(to,to);\n" \
+    "  if(d2>6.25)continue;float reach=1.0-d2/6.25,wrap=clamp((dot(n,to)/sqrt(d2)+0.15)/1.15,0.0,1.0);\n" \
+    "  if(wrap>0.0)sum+=lampTones[i]*(lamps[i].w*wrap*reach*reach/(0.10+1.6*d2)*seen(lamps[i].xz,ground));}\n" \
+    " return sum;}\n"
 
 static const char s_stoneVertex[] =
     "#version 330 core\n"
@@ -251,6 +258,7 @@ static const char s_stoneFragment[] =
     /* Light that has bounced once, and a cold rest from nowhere. */
     " result+=albedo*fire*0.11*ao/(1.0+0.30*d2);\n"
     " result+=albedo*(vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
+    " result+=albedo*lamplight(vAt,n,vLevel.xz);\n"
     " result*=mix(0.55,1.0,ao);\n"
     /* Little light gets into an alcove. */
     " if(vCorners.y>1.2)result*=0.62;\n"
@@ -306,6 +314,7 @@ static const char s_meshFragment[] =
     " vec3 around=albedo*(1.0-metal)+f0*mix(0.6,2.2,floorward)*(1.0-0.6*rough);\n"
     " result+=around*bounce*fire*0.14*ao/(1.0+0.30*d2)*mix(0.7,1.2,n.y*0.5+0.5);\n"
     " result+=around*(bounce*vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
+    " result+=around*lamplight(vAt,n,mix(vAt.xz,stand,0.5));\n"
     " result*=mix(0.6,1.0,ao);result+=albedo*glow;\n"
     " float far=vAt.z+eye,haze=1.0-exp(-max(far-2.0,0.0)*0.16);result=mix(result,fog,haze*0.6);\n"
     " color=vec4(tone(result),1.0);}\n";
@@ -355,7 +364,20 @@ static const char s_spriteFragment[] =
     "  float drops=0.35+0.65*smoothstep(0.35,0.75,cloud(vec2(14.0*t-9.0*seconds,float(i)*7.0)));\n"
     "  if(x/w>=0.0&&t<1.0&&path>0.0)a=max(a,smoothstep(0.016,0.003,thin)*drops*(1.0-0.45*t));}\n"
     " return vec4(tone,a*0.8);}\n"
-    "void main(){if(effect!=0){color=effect==1?flames():spray(effect==2?vec3(0.55,0.80,0.98):vec3(0.55,0.02,0.02));\n"
+    /* A boiling ball with a shine around it. */
+    "vec4 ball(vec3 rim,vec3 mid,vec3 core){vec2 p=2.0*uv-1.0;float r=length(p);\n"
+    " vec2 q=p*(1.0+0.6*r);float n=smoke(q*2.6+vec2(1.3*seconds,7.0))*0.6+smoke(q*5.5-vec2(3.0,2.1*seconds))*0.4;\n"
+    " float heat=1.32-2.15*r+1.1*(n-0.5),a=smoothstep(0.05,0.35,heat);\n"
+    " vec3 c=mix(rim,mid,smoothstep(0.10,0.55,heat));c=mix(c,core,smoothstep(0.55,1.15,heat));\n"
+    " float shine=0.42*exp(-3.2*r*r)*smoothstep(1.0,0.70,r);\n"
+    " return vec4(mix(mid,c,a),max(a,shine));}\n"
+    "vec4 special(){if(effect==1)return flames();\n"
+    " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
+    " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"
+    " if(effect==6)return ball(vec3(0.02,0.22,0.03),vec3(0.18,0.72,0.12),vec3(0.80,1.0,0.45));\n"
+    " if(effect==7){float r=length(2.0*uv-1.0);return vec4(0.45,0.80,1.0,0.5*exp(-4.0*r*r)*smoothstep(1.0,0.6,r));}\n"
+    " return spray(effect==2?vec3(0.55,0.80,0.98):vec3(0.55,0.02,0.02));}\n"
+    "void main(){if(effect!=0){color=special();\n"
     " color.rgb*=shade;if(color.a<0.004)discard;return;}\n"
     " vec4 c=texture(picture,uv);if(c.a<0.004)discard;\n"
     /* The torch warms the painted colors a little. */
@@ -1333,6 +1355,15 @@ static int bind_skin(int file)
     return 1;
 }
 
+static void set_lamps(GLuint program, const DM2_ModernScene *scene)
+{
+    const Dm2Gl *g = &s_dm2gl.gl;
+    g->Uniform1i(uniform(program, "lampCount"), scene->lamp_count);
+    if (!scene->lamp_count) return;
+    g->Uniform4fv(uniform(program, "lamps"), scene->lamp_count, scene->lamps[0]);
+    g->Uniform3fv(uniform(program, "lampTones"), scene->lamp_count, scene->lamp_tones[0]);
+}
+
 static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
                         const float frame[4])
 {
@@ -1371,6 +1402,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     for (int i = 0; i < 3; ++i) bounce[i] = 0.4f + 0.3f * (scene->wall[i] + scene->floor[i]);
     g->Uniform3fv(uniform(program, "bounce"), 1, bounce);
     g->Uniform1iv(uniform(program, "grid"), DM2_SCENE_ROWS, grid);
+    set_lamps(program, scene);
     g->Uniform1i(uniform(program, "skin"), 0);
     g->Uniform1i(uniform(program, "form"), 1);
     for (int i = 0; i < scene->body_count; ++i) {
@@ -1428,6 +1460,7 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform3fv(uniform(program, "tint"), 3, tint);
     g->Uniform3fv(uniform(program, "fog"), 1, scene->fog);
     g->Uniform1iv(uniform(program, "grid"), DM2_SCENE_ROWS, grid);
+    set_lamps(program, scene);
     g->Uniform1i(uniform(program, "blobCount"), scene->blob_count);
     if (scene->blob_count)
         g->Uniform4fv(uniform(program, "blobs"), scene->blob_count, scene->blobs[0]);
