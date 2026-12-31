@@ -35,7 +35,7 @@ int nexus_v1_scene_face_material_apply(uint8_t *ram, size_t size, int verified,
     if (result.write_back) {
         /* Reject aliases where the ordered stores could change a later load. */
         size_t entry = remap + (size_t)(input.face_material & 0x07ffu) * 16u;
-        if ((face + 8 < entry + 10 && entry < face + 12) ||
+        if ((face + 8 < entry + 12 && entry < face + 12) ||
             (face + 8 < node + 48 && node < face + 12)) return 0;
         face_store(ram + face + 10, result.replacement_material);
         face_store(ram + face + 8, result.replacement_flags);
@@ -66,14 +66,17 @@ int nexus_v1_scene_face_material(const Nexus_V1_SceneFaceMaterialInput *in,
             (UINT32_C(0xffff0000) | material) : material;
         if ((flags >> 14) == 1u && (material & 0x0800u)) {
             size_t offset = (size_t)(material & 0x07ffu) * 16u;
-            uint16_t mapped;
-            if (!in->remap_bytes || offset > in->remap_size || in->remap_size - offset < 10u)
+            uint16_t mapped, other;
+            if (!in->remap_bytes || offset > in->remap_size || in->remap_size - offset < 12u)
                 return 0;
             mapped = (uint16_t)(((uint16_t)in->remap_bytes[offset+8] << 8) |
                                 in->remap_bytes[offset+9]);
+            other = face_word(in->remap_bytes + offset + 10);   /* 0608F262 */
             result.state_pmod = (uint16_t)((mapped & 0x07ffu) | 0x0400u);
             result.palette_mode = mapped & 0x0038u;
-            result.material_control = (material & 0xc000u) ^ mapped;
+            /* 0608F268: the word is sign extended, the kept bits are not. */
+            result.material_control = (material & 0xc000u) ^
+                ((other & 0x8000u) ? UINT32_C(0xffff0000) | other : other);
             result.continue_candidate = result.material_control != 0;
             if (in->remap_bytes[offset+2] == 2u) {
                 result.write_back = 1;
