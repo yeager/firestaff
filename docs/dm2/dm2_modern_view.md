@@ -51,6 +51,9 @@ its square is, and depth only decides what hides what.
   their wall, by WALL_GFX number.
   `dm2_modern_wall_fixture_known` lists them. Their measures are pixels of the
   picture one square ahead. A window or machine keeps its picture in a frame.
+- WALL_GFX 60, 121 and 125 have an opening in the roof painted into them, and
+  59, 61 and 122 one in the floor. `find_hatch` cuts these as shafts beside
+  the wall, and the ladders go on through them.
 - Creatures that DM1 or CSB has as well use those models, with a tint where
   DM2 paints them in another color: types 12 (Golem), 16 (Ghost), 32
   (Vexirk), 38 (Mummy), 65 (Skeleton) and 74 (Hellhound). The table is

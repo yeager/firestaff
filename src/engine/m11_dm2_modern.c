@@ -502,7 +502,7 @@ static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 int dm2_modern_wall_fixture_known(int type)
 {
     static const uint8_t built[] = { 4, 8, 12, 15, 25, 33, 35, 44, 56, 58, 59, 60, 61, 62, 64, 67,
-                                     71, 74, 75, 78, 84, 86, 87, 99, 100, 122 };
+                                     71, 74, 75, 78, 84, 86, 87, 99, 100, 121, 122, 125 };
     for (size_t i = 0; i < sizeof(built); ++i) if (built[i] == type) return 1;
     return type == 27 || type == 51 || type == 53 || type == 55 || type == 80 || type == 89 ||
         type == 90 || type == 127 ? 2 : 0;

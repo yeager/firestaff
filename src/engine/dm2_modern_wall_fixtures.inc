@@ -125,17 +125,19 @@ static void wall_pipe(const DM2_ModernFixture *f, float from, float to)
     if (to > 191) wall_bracket(f, 170, 53, 197, 75);
 }
 
-static void wall_ladder(const DM2_ModernFixture *f, int kind, const Dm2Paint *paint, float top)
+static void wall_ladder(const DM2_ModernFixture *f, int kind, const Dm2Paint *paint, float top,
+                        float foot)
 {
     for (int side = 0; side < 2; ++side) {
         const float x = side ? 129.0f : 93.0f;
         /* Rough poles are a little crooked. */
         const float bend = kind == 4 ? 1.2f : 0.0f;
-        wall_bar(f, x, 121, 7, x + bend, 0.5f * (121 + top), 7, 3.8f, 3.4f, kind, paint);
-        wall_bar(f, x + bend, 0.5f * (121 + top), 7, x - bend, top, 7, 3.4f, 3.0f, kind, paint);
+        wall_bar(f, x, foot, 7, x + bend, 0.5f * (foot + top), 7, 3.8f, 3.4f, kind, paint);
+        wall_bar(f, x + bend, 0.5f * (foot + top), 7, x - bend, top, 7, 3.4f, 3.0f, kind, paint);
     }
-    for (int i = 0; i < 4; ++i) {
+    for (int i = -2; i < 6; ++i) {
         const float y = 21.0f + 28.5f * (float)i, lean = i & 1 ? 0.8f : -0.8f;
+        if (y < top + 4 || y > foot - 4) continue;
         wall_bar(f, 82, y - lean, 11, 142, y + lean, 11, 3.6f, 3.4f, kind, paint);
     }
 }
@@ -250,8 +252,8 @@ static void wall_curtain(const DM2_ModernFixture *f, float x0, float x1, float f
 /* A pole of iron and wood without the heap of earth. */
 static void wall_iron_pole(const DM2_ModernFixture *f)
 {
-    wall_bar(f, 111, 121, 8, 111, 42, 8, 3.2f, 3.0f, 4, &s_paintOak);
-    for (int i = 0; i < 5; ++i) {
+    wall_bar(f, 111, 175, 8, 111, 42, 8, 3.2f, 3.0f, 4, &s_paintOak);
+    for (int i = 0; i < 9; ++i) {
         const float y = 51.0f + 14.0f * (float)i;
         wall_bar(f, 111, y - 3, 8, 111, y + 3, 8, 4.8f, 4.8f, 3, &s_paintPlate);
         if (i & 1) continue;
@@ -437,10 +439,11 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         wall_climbing_pole(frame, f, 2, 18);
         break;
     case 60: case 61:
-        wall_ladder(f, 4, &s_paintOak, f->type == 60 ? 0.0f : 6.0f);
+        /* They go on through their hatch, see find_hatch. */
+        wall_ladder(f, 4, &s_paintOak, f->type == 60 ? -50.0f : 6.0f, f->type == 60 ? 121 : 175);
         break;
     case 122:
-        wall_ladder(f, 4, &s_paintGray, 6.0f);
+        wall_ladder(f, 4, &s_paintGray, 6.0f, 175);
         break;
     case 62:
         wall_basin(frame, f);

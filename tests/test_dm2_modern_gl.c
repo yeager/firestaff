@@ -135,6 +135,11 @@ int main(int argc, char **argv)
             }
         }
     }
+    /* Hatches open the roof or the floor beside their wall. */
+    scene.fixtures[0] = (DM2_ModernFixture){ 121, 0, 0, 2.5f, 1, 0 };
+    check(dm2_modern_gl_render(&scene, other, W * 4) &&
+          memcmp(image, other, 250 * W * 4) != 0, "a hatch opens the roof");
+    check(!memcmp(image + 400 * W * 4, other + 400 * W * 4, 100 * W * 4), "and not the floor");
     /* A torch stands out from its wall into the way. */
     scene.fixtures[0] = (DM2_ModernFixture){ 25, 0, 0.5f, 2.0f, 2, 0 };
     check(dm2_modern_gl_render(&scene, other, W * 4), "a torch on the right");

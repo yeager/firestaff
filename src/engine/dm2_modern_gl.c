@@ -975,18 +975,44 @@ static void add_stairs(const Dm2Frame *frame, float x, float z, int entrance, in
     }
 }
 
-/* A floor or roof square with a shaft in it. `end` is where the shaft stops. */
-static void add_shaft(const Dm2Frame *frame, float x, float z, float level,
-                      float end, int kind)
+/* The opening above or below a ladder, beside the ladder's wall. Those are
+ * painted into WALL_GFX 60, 121 and 125 (roof) and 59, 61 and 122 (floor). */
+static int find_hatch(const DM2_ModernScene *scene, float x, float z, int above, float hole[4])
 {
-    const float rim = 0.09f, up = kind == 1 ? 1.0f : -1.0f;
-    const float a = x + rim, b = x + 1 - rim, c = z + rim, d = z + 1 - rim;
-    const float wide = 1 - 2 * rim, drop = end - level;
-    const float none[4] = { 0, 0, 0, 0 }, foot[4] = { 1, 1, 0, 1 };
-    const float strips[4][4] = { {x, z, 1, rim}, {x, d, 1, rim},
-                                 {x, c, rim, wide}, {b, c, rim, wide} };
+    for (int i = 0; i < scene->fixture_count; ++i) {
+        const DM2_ModernFixture *f = &scene->fixtures[i];
+        const int up = f->type == 60 || f->type == 121 || f->type == 125;
+        const int down = f->type == 59 || f->type == 61 || f->type == 122;
+        const float middle_x = f->x + (f->wall == 2 ? -0.5f : f->wall == 3 ? 0.5f : 0.0f);
+        const float middle_z = f->z - (f->wall == 1 ? 0.5f : 0.0f);
+        const float edge = 0.3f * f->out + (above ? 0.012f : 0.0f), depth = 0.44f, half = 0.23f;
+        if (!(above ? up : down) || f->wall < 1 || f->wall > 3 ||
+            fabsf(middle_x - x - 0.5f) > 0.1f || fabsf(middle_z - z - 0.5f) > 0.1f) continue;
+        hole[0] = f->wall == 3 ? edge : f->wall == 2 ? 1 - edge - depth : 0.5f - half;
+        hole[1] = f->wall == 3 ? edge + depth : f->wall == 2 ? 1 - edge : 0.5f + half;
+        hole[2] = f->wall == 1 ? 1 - edge - depth : 0.5f - half;
+        hole[3] = f->wall == 1 ? 1 - edge : 0.5f + half;
+        return 1;
+    }
+    return 0;
+}
+
+/* A floor or roof square with a shaft in it. `hole` is the opening within the
+ * square: left, right, near and far. `end` is where the shaft stops. */
+static void add_shaft(const Dm2Frame *frame, float x, float z, const float hole[4],
+                      float level, float end, int kind)
+{
+    const float up = kind == 1 ? 1.0f : -1.0f;
+    const float a = x + hole[0], b = x + hole[1], c = z + hole[2], d = z + hole[3];
+    const float wide = b - a, deep = d - c, drop = end - level;
+    /* A narrow hatch is dark from its edge on. */
+    const int narrow = wide < 0.6f;
+    const float none[4] = { 0, 0, 0, 0 }, foot[4] = { narrow ? 1.3f : 1, narrow ? 1.3f : 1,
+                                                      narrow ? 1.5f : 0, narrow ? 1.5f : 1 };
+    const float strips[4][4] = { {x, z, 1, hole[2]}, {x, d, 1, 1 - hole[3]},
+                                 {x, c, hole[0], deep}, {b, c, 1 - hole[1], deep} };
     const float sides[4][6] = { {a, c, wide, 0, 0, 1}, {a, d, wide, 0, 0, -1},
-                                {a, c, 0, wide, 1, 0}, {b, c, 0, wide, -1, 0} };
+                                {a, c, 0, deep, 1, 0}, {b, c, 0, deep, -1, 0} };
     for (int i = 0; i < 4; ++i) {
         Dm2Face rimFace = { {strips[i][0], level, strips[i][1]}, {strips[i][2],0,0},
             {0,0,strips[i][3]}, {0,up,0}, {0}, kind };
@@ -998,7 +1024,7 @@ static void add_shaft(const Dm2Frame *frame, float x, float z, float level,
         add_face(frame, &side);
     }
     {
-        Dm2Face bottom = { {a, end, c}, {wide,0,0}, {0,0,wide}, {0,up,0}, {1,1,1,1}, kind };
+        Dm2Face bottom = { {a, end, c}, {wide,0,0}, {0,0,deep}, {0,up,0}, {1,1,1,1}, kind };
         add_face(frame, &bottom);
     }
 }
@@ -1253,6 +1279,8 @@ static int build_geometry(const DM2_ModernScene *scene)
             const float z = (float)(row - DM2_SCENE_BEHIND) - 0.5f;
             const float left = (float)!joins(scene, row, column, 3);
             const float right = (float)!joins(scene, row, column, 1);
+            static const float pit[4] = { 0.09f, 0.91f, 0.09f, 0.91f };
+            float hatch[4];
             const float near = (float)!joins(scene, row, column, 2);
             const float far = (float)!joins(scene, row, column, 0);
             if (!is_open(scene, row, column) || !in_view(scene, x + 0.5f, z + 0.5f)) continue;
@@ -1263,12 +1291,16 @@ static int build_geometry(const DM2_ModernScene *scene)
                 continue;
             }
             if (scene->cells[row][column] & DM2_SCENE_PIT)
-                add_shaft(&frame, x, z, ground, ground - 0.95f, 1);
+                add_shaft(&frame, x, z, pit, ground, ground - 0.95f, 1);
+            else if (find_hatch(scene, x, z, 0, hatch))
+                add_shaft(&frame, x, z, hatch, ground, ground - 0.95f, 1);
             else
                 add_face(&frame, &(Dm2Face){ {x, ground, z}, {1,0,0}, {0,0,1},
                     {0,1,0}, {left, right, near, far}, 1 });
             if (scene->cells[row][column] & DM2_SCENE_HOLE)
-                add_shaft(&frame, x, z, roof, roof + 0.60f, 2);
+                add_shaft(&frame, x, z, pit, roof, roof + 0.60f, 2);
+            else if (!scene->sky && find_hatch(scene, x, z, 1, hatch))
+                add_shaft(&frame, x, z, hatch, roof, roof + 0.60f, 2);
             else if (!scene->sky)
                 add_face(&frame, &(Dm2Face){ {x, roof, z}, {1,0,0}, {0,0,1},
                     {0,-1,0}, {left, right, near, far}, 2 });
@@ -1284,7 +1316,8 @@ static int build_geometry(const DM2_ModernScene *scene)
             if (scene->style == 2 && row >= DM2_SCENE_BEHIND - 1 &&
                 !(scene->cells[row][column] & DM2_SCENE_PIT))
                 add_grass(&frame, x + 0.5f, z + 0.5f);
-            if (frame.cave && row >= DM2_SCENE_BEHIND - 1)
+            if (frame.cave && row >= DM2_SCENE_BEHIND - 1 &&
+                !find_hatch(scene, x, z, 0, hatch) && !find_hatch(scene, x, z, 1, hatch))
                 add_spikes(&frame, x + 0.5f, z + 0.5f, scene->sky);
         }
     for (int i = 0; i < scene->fixture_count; ++i)
