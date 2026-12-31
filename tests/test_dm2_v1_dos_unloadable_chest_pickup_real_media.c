@@ -6,6 +6,7 @@
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_skproject_core.h"
+#include "dm2_test_shop_goods.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -107,6 +108,7 @@ int main(void)
                 &image_receipt)) goto fail;
     }
     stage = 1;
+    if (dm2_test_show_shop_goods(dungeon, 18, 3, 5) != 1) goto fail;
     dm2_v1_runtime_set_position(18, 3, 5, 0);
     view.dm2State.party_x = 3;
     view.dm2State.party_y = 5;

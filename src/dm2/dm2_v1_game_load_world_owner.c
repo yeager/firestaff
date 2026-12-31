@@ -264,13 +264,15 @@ static int dm2_v1_game_load_restore_saved_weather(
         (int32_t)day_start_hour * DM2_V1_WEATHER_DAY_TICKS;
     /* v1e1470 and v1e1476 are not in the file. DM2_READ_DUNGEON_STRUCTURE
      * sets them with DM2_weather_3df7_0037(1) (c_savegame.cpp:546) before
-     * GAME_LOAD reads the rest of the save. */
+     * GAME_LOAD reads the rest of the save, so with tick 0 for a program
+     * that has just started. The light keeps that hour until the saved
+     * v1e1434 is reached; the hour of the saved tick does not apply yet. */
     {
         DM2_V1_DropRng rng;
         memset(&rng, 0, sizeof(rng));
         rng.random = candidate->source_random_seed;
         (void)dm2_v1_weather_transition(&candidate->source_weather_chain,
-            (int32_t)candidate->source_game_tick, 1, &rng, NULL);
+            0, 1, &rng, NULL);
     }
     if (candidate->source_weather_chain.pattern_row < 0 ||
         candidate->source_weather_chain.pattern_row >=

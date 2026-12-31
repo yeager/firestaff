@@ -312,7 +312,7 @@ static void dm2_runtime_environment_picture(DM2_V1_RuntimeState *rt,
         viewport->environment_picture_count];
     if (!dm2_runtime_place_source_picture_at(loader, &image,
             DM2_GDAT_CATEGORY_ENVIRONMENT, (uint8_t)rt->map_graphics_style,
-            (uint8_t)field, (uint16_t)rect, -1, stretch,
+            (uint8_t)field, (uint16_t)rect, -1, stretch, stretch,
             image.metadata.query_offset_x, image.metadata.query_offset_y,
             x, y, flip, 0, render)) return;
     render->colorkey = rt->gdat_scene_colorkey;

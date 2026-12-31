@@ -128,14 +128,21 @@ int dm2_v1_g1_live_flying_item_selector_receipt(
         selector.class2 = (uint8_t)(dm2_v1_dungeon_read_record_u16(
             dungeon, object_record + 2) & 0x7fu);
     else if (type == 7) selector.class2 = 0u;
+    else if (type == 8)
+        selector.class2 = (uint8_t)((dm2_v1_dungeon_read_record_u16(
+            dungeon, object_record + 2) >> 8) & 0x7fu);
+    else if (type == 9) {
+        const uint16_t w4 = dm2_v1_dungeon_read_record_u16(
+            dungeon, object_record + 4);
+        selector.class2 = (uint8_t)((((w4 & 7u) >> 1) * 8u) | (w4 >> 13));
+    }
     else return 0;
     selector.record_byte4 = missile.energy_remaining;
     if (selector.class1 == 0x0du) {
-        if (missile.energy_remaining == 0xffu ||
-            !dm2_v1_query_gdat_entry_data_index(
-                loader, 0x0d, selector.class2, 0x0b, 1,
-                &selector.image_data_index) || !selector.image_data_index)
-            return 0;
+        /* Word 1 only says which mirrored pictures the spell allows. */
+        (void)dm2_v1_query_gdat_entry_data_index(
+            loader, 0x0d, selector.class2, 0x0b, 1,
+            &selector.image_data_index);
         selector.branch_temp_picst = 1;
     }
     hash = 2166136261u;

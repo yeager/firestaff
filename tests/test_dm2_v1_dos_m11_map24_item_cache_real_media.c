@@ -7,6 +7,7 @@
 #include "dm2_v1_dungeon_input_owner.h"
 #include "dm2_v1_skproject_core.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
+#include "dm2_test_shop_goods.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -287,20 +288,25 @@ int main(void)
         if (!view.dm2LastRuntimeFrameAccepted || !frame.valid ||
             !ownership.valid || ownership.blocked_material_draws != 0)
             goto fail;
-        if (x <= 5 && (!frame.item_material_plan_required ||
-            !frame.item_material_plan_consumed ||
-            frame.item_material_plan_command_count != 86 ||
-            dm2_v1_runtime_last_item_material_trace_count() != 86))
-            goto fail;
+        /* The counter hides the goods behind it (c_gui_vp.cpp:2905). */
+        if (frame.item_material_plan_command_count != 0) goto fail;
     }
     stage = 5;
     /* The shop table (creature type 59) fills (3,1) and blocks the way, so
      * the party is placed on the pile behind it, facing east. */
     if (dm2_v1_runtime_move(3) == 0 || dm2_v1_runtime_get_party_x() != 4)
         goto fail;
+    if (!dm2_v1_runtime_live_missile_selector_context(
+            &dungeon, &pools, &loader) || !dungeon ||
+        dm2_test_show_shop_goods(dungeon, 24, 2, 1) != 1) goto fail;
     dm2_v1_runtime_set_position(24, 2, 1, 1);
     M11_GameView_Draw(&view, pixels, M11_FB_WIDTH, M11_FB_HEIGHT);
-    if (!view.dm2LastRuntimeFrameAccepted) goto fail;
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) || !frame.valid ||
+        !frame.item_material_plan_required ||
+        !frame.item_material_plan_consumed ||
+        frame.item_material_plan_command_count != 36 ||
+        dm2_v1_runtime_last_item_material_trace_count() != 36) goto fail;
     for (int y = 0; y < M11_FB_HEIGHT && click_x < 0; ++y)
         for (int x = 0; x < M11_FB_WIDTH; ++x) {
             DM2_V1_RuntimeViewportClickReceipt hit;

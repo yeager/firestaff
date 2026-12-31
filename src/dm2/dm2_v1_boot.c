@@ -8647,10 +8647,13 @@ static int dm2_v1_boot_door_temp_light(
     uint8_t light, const uint8_t **conversion, uint8_t *darkness)
 {
     static const uint8_t moving_distance_darkness[] = {0u, 0u, 5u, 19u, 36u};
-    uint8_t distance = (command->kind == DM2_V1_GDAT_DOOR_PANEL ||
-                        command->kind == DM2_V1_GDAT_DOOR_BUTTON ||
-                        command->kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
-                        command->kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK)
+    /* SKULLWIN/c_gui_vp.cpp:4890-4911 passes distance 0 for a panel that has
+     * its own picture for the distance; only the shrunk retry is darkened. */
+    uint8_t distance = command->kind == DM2_V1_GDAT_DOOR_PANEL
+        ? command->light_palette
+        : (command->kind == DM2_V1_GDAT_DOOR_BUTTON ||
+           command->kind == DM2_V1_GDAT_DOOR_OVERLAY_ORNATE ||
+           command->kind == DM2_V1_GDAT_DOOR_OVERLAY_DESTROYED_MASK)
         ? command->draw_distance : 0u;
     size_t size = 0u;
     if (!gfx || light > 64u || distance >= sizeof(moving_distance_darkness))

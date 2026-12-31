@@ -702,6 +702,7 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
             size_t conversion_size = 0u;
             const uint8_t *conversion;
             doors.commands[0].draw_distance = (uint8_t)distance;
+            doors.commands[0].light_palette = (uint8_t)distance;
             doors.commands[0].movement_active = (uint8_t)moving;
             doors.commands[0].graphicsset_index = route >= 5u ? 5u : 1u;
             conversion = route ? dm2_v1_asset_load_typed_sized(loader,
@@ -782,6 +783,7 @@ static void test_real_pc_scene_opaque_light_palettes(DM2_V1_BootProfile *profile
             }
             doors.commands[0].graphicsset_index = (uint8_t)style;
             doors.commands[0].draw_distance = (uint8_t)distance;
+            doors.commands[0].light_palette = (uint8_t)distance;
             doors.commands[0].movement_active = (uint8_t)moving;
             for (unsigned p = 0u; p < 16u; ++p) {
                 doors.commands[0].palette16[p] = (uint8_t)(p * 17u);

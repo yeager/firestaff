@@ -488,7 +488,7 @@ static const uint8_t *dm2_v1_sksave_map_restore_cross_scene(
              0x7fu) == 0x27u) {
             const uint16_t word2 = (uint16_t)dm2_v1_rd16(
                 context->record_pools, first + 2);
-            *out_direction = (uint8_t)(((word2 >> 14) + 2u) & 3u);
+            *out_direction = (uint8_t)(((word2 >> 10) + 2u) & 3u);
             return first;
         }
         current = next;

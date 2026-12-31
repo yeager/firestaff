@@ -19,6 +19,9 @@
 - Dungeon Master II for DOS now saves your game from the character sheet's disk button and loads it again. Your games are kept in Firestaff's own folder, and the original files are never changed. When every champion has died you can restart.
 - In Dungeon Master II, bones laid on the altar bring a champion back to life, champions can be recruited in the hall, spells and weapons use the original command list, and damage numbers, weather, floor pictures and many creatures are drawn as in the original.
 - Dungeon Master II pictures now follow the original program much more closely: walls, doors, pits, stairs, hedges and wall decorations were compared with it view by view and corrected. Fireballs and clouds do their full damage.
+- In Dungeon Master II, thrown weapons and other objects are now visible while they fly.
+- The signs with text on the walls of Dungeon Master II are now shown, for example by the pump and the boiler. They were missing before.
+- Dungeon Master II now shows doors with buttons when you see them at an angle or from three steps away, and gates to other areas that were invisible. Trees, creatures and decorations four squares away are drawn, and you can see through windows.
 - The Macintosh edition of Dungeon Master II no longer shows black views on many maps, and its colours are right. Most mouse clicks in that edition still do nothing.
 - The JewelCase edition of Dungeon Master II now accepts the mouse in the game and plays its opening and closing movies.
 

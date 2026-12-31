@@ -48,7 +48,7 @@ static int expected_button_rect(const DM2_V1_AssetLoader *loader,
     uint16_t rect_number;
     int width = 0, height = 0;
     uint8_t *pixels;
-    int result;
+    int stretch, result;
 
     if (!out_rect) return 0;
     if (!dm2_v1_gdat_door_overlay_button_rect_number(view_square, &rect_number)) {
@@ -61,6 +61,12 @@ static int expected_button_rect(const DM2_V1_AssetLoader *loader,
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
+    /* SKULLWIN table1d6b71: the button shrinks with the distance. */
+    stretch = view_square == DM2_SQ_D0C ? 0x60 :
+        view_square == DM2_SQ_D1C ? 0x40 :
+        view_square == DM2_SQ_D2C ? 0x2b : 0x1c;
+    width = (width * stretch + (stretch >> 1)) >> 6;
+    height = (height * stretch + (stretch >> 1)) >> 6;
     result = dm2_v1_gdat_door_overlay_query_raw4_destination_rect(
         loader, rect_number, width, height, out_rect);
     dm2_v1_asset_free_pixels(pixels);

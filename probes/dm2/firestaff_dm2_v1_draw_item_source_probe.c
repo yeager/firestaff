@@ -128,28 +128,27 @@ int main(int argc, char **argv)
                  plan.items[1].item_category == 0x10,
                  "render plan preserves table1d7029 pass order (14 before 17)");
     PROBE_ASSERT(plan.items[0].source_static_object_placement_valid == 1 &&
-                 plan.items[0].source_static_object_stretch_factor64 == 0x2b &&
+                 plan.items[0].source_static_object_stretch_factor64 == 0x1c &&
                  plan.items[0].source_static_object_flip_mirror == 1,
-                 "D2C container placement: stretch 0x2b, chest mirror");
+                 "D2C container placement: stretch 0x1c (back row), chest mirror");
     PROBE_ASSERT(plan.items[1].source_static_object_placement_valid == 1 &&
-                 plan.items[1].source_static_object_stretch_factor64 == 0x40 &&
+                 plan.items[1].source_static_object_stretch_factor64 == 0x2b &&
                  plan.items[1].source_static_object_slot_x_offset == 2 &&
                  plan.items[1].source_static_object_slot_y_offset == -3,
-                 "D1C weapon placement: stretch 0x40, slot deltas +2/-3");
+                 "D1C weapon placement: stretch 0x2b (back row), slot deltas +2/-3");
 
     /* Invariant 4: the asset blit applies DRAW_ITEM scale, slot and flip. */
     PROBE_ASSERT(dm2_v1_viewport_item_asset_blit(&plan.items[1], 8, 8, 8, 0,
                                                  4, 32, &blit) == 1 &&
-                 blit.dst_rect.w == 8 && blit.dst_rect.h == 8 &&
-                 blit.dst_rect.x == 96 - 4 + 2 &&
-                 blit.dst_rect.y == 88 - 4 - 3 &&
+                 blit.dst_rect.w == 5 && blit.dst_rect.h == 5 &&
+                 blit.dst_rect.x == 96 && blit.dst_rect.y == 83 &&
                  blit.flip_mirror == 0,
-                 "D1C weapon blit: identity scale with source slot deltas");
+                 "D1C weapon blit: 0x2b back-row stretch with source slot deltas");
     PROBE_ASSERT(dm2_v1_viewport_item_asset_blit(&plan.items[0], 8, 8, 8, 0,
                                                  4, 32, &blit) == 1 &&
-                 blit.dst_rect.w == 5 && blit.dst_rect.h == 5 &&
+                 blit.dst_rect.w == 3 && blit.dst_rect.h == 3 &&
                  blit.flip_mirror == 1,
-                 "D2C container blit: 0x2b distance stretch and chest mirror");
+                 "D2C container blit: 0x1c back-row stretch and chest mirror");
 
     fprintf(stderr, "\n=== %d passed, %d failed ===\n", passed, errors);
     return errors == 0 ? 0 : 1;

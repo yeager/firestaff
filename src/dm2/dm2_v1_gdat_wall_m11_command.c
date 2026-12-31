@@ -554,6 +554,11 @@ int dm2_v1_gdat_wall_m11_command_plan_build_for_scene(
             destination.x > INT16_MAX || destination.y > INT16_MAX ||
             destination.w > UINT16_MAX || destination.h > UINT16_MAX ||
             source_x > UINT16_MAX || source_y > UINT16_MAX) goto fail;
+        /* The clip rectangle cuts the mirrored picture, so the hidden columns
+         * are at the other edge of the stored one (SKULLWIN c_gfx_blit.cpp:
+         * 495-600 with blitmode 1). */
+        if (mirror_flip) source_x = width - destination.w - source_x;
+        if (source_x < 0) goto fail;
         command->view_square = square >= 0 ? (uint8_t)square : UINT8_MAX;
         command->skproject_cell = (uint8_t)cell;
         command->field = (uint8_t)field;

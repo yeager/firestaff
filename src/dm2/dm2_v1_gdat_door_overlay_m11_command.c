@@ -309,13 +309,15 @@ int dm2_v1_gdat_door_overlay_panel_rect_number(int view_square,
 int dm2_v1_gdat_door_overlay_button_rect_number(int view_square,
                                                 uint16_t *out_rect_number)
 {
-    /* SKWIN/skval1.h tlbRectnoDoorButton for the default door button at the
-     * centre-line cells used by DRAW_DEFAULT_DOOR_BUTTON. */
+    /* SKULLWIN/dm2data.cpp:693 table1d6ed3, used by
+     * DM2_DRAW_DEFAULT_DOOR_BUTTON (c_gui_vp.cpp:1904). */
     if (!out_rect_number) return 0;
     switch (view_square) {
     case DM2_SQ_D0C: *out_rect_number = 0x7a2u; return 1;
     case DM2_SQ_D1C: *out_rect_number = 0x7a1u; return 1;
     case DM2_SQ_D2C: *out_rect_number = 0x7a0u; return 1;
+    case DM2_SQ_D3C: *out_rect_number = 0x79fu; return 1;
+    case DM2_SQ_D3R: *out_rect_number = 0x79eu; return 1;
     default: return 0;
     }
 }

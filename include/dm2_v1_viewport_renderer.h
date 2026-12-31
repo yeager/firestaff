@@ -533,7 +533,7 @@ typedef struct DM2_V1_DoorRenderPlan {
 
 /* SKProject DRAW_WALL_TILE has six outer-wall calls plus six front-face
  * calls for two-face side walls. These are source calls, not view squares. */
-#define DM2_V1_OUTER_WALL_ORNAMENT_COUNT 12
+#define DM2_V1_OUTER_WALL_ORNAMENT_COUNT 17
 #define DM2_V1_WALL_ORNAMENT_RENDER_MAX \
     (DM2_SQ_COUNT + DM2_V1_OUTER_WALL_ORNAMENT_COUNT)
 
@@ -557,6 +557,14 @@ typedef struct {
      * all of src_rect. */
     DM2_V1_ViewportRect stretch;
 } DM2_V1_SourceImageRender;
+
+/* DRAW_WALL_ORNATE without a picture number: the text board of a wall and,
+ * from the front, its message in the letters of the graphics set. */
+typedef struct {
+    DM2_V1_SourceImageRender panel;
+    uint8_t graphicsset;
+    char text[128];
+} DM2_V1_WallSignRender;
 
 /* DRAW_EXTERNAL_TILE: the picture on the floor of one source cell. A gate has
  * a hole in its frame, with a view and the creatures beyond it behind. */
@@ -634,6 +642,10 @@ typedef struct {
     uint8_t shop_soldout_icon_required;
     /* Picture behind the window of a champion cell (alcove type 3). */
     DM2_V1_ShopImageRender cell_champion;
+    /* The view behind a window and the ornament's own second transparent
+     * colour, 0 when it has no hole (WALL_GFX words 0x63 and 0x11). */
+    DM2_V1_SourceImageRender window_view;
+    uint16_t window_colorkey;
     /* Source QUERY_TEMP_PICST merchandise, sold-out, and nav artwork. */
     DM2_V1_ShopImageRender shop_item;
     DM2_V1_ShopImageRender shop_soldout;
@@ -2211,6 +2223,7 @@ typedef struct {
     int environment_picture_count;
     int environment_picture_draw_count;
     DM2_V1_FloorPictureRender floor_pictures[DM2_V1_FLOOR_PICTURE_CELLS];
+    DM2_V1_WallSignRender wall_signs[DM2_V1_WALL_ORNAMENT_RENDER_MAX];
     int floor_picture_draw_count;
     uint8_t gdat_weather_renderer_graphicsset;
     uint32_t gdat_weather_renderer_consumed_hash;
@@ -3015,6 +3028,12 @@ int dm2_v1_viewport_build_indoor_live_missile_draw_plan(
         DM2_V1_INDOOR_STATIC_OBJECT_PASS_COUNT]
         [DM2_V1_INDOOR_STATIC_OBJECT_SLOT_COUNT],
     DM2_V1_IndoorLiveMissileDrawPlan *out_plan);
+/* Implemented by the runtime: the picture of a missile in a cell of the view. */
+int dm2_v1_runtime_flying_item_picture(
+    const DM2_V1_RuntimeVisibleMissileSnapshot *live,
+    uint8_t category, uint8_t item, uint16_t object, int cell, int distance,
+    int lateral, int party_dir, DM2_V1_SourceImageRender *render);
+
 int dm2_v1_viewport_plan_indoor_live_missile_picst(
     const DM2_V1_ViewportState *s,
     const DM2_V1_IndoorLiveMissileEvent *event,

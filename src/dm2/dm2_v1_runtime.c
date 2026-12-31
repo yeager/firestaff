@@ -1430,6 +1430,9 @@ static int dm2_runtime_floor_actuator_summary(const DM2_V1_DungeonData *dungeon,
     int animated = 0;
     if (type == 0x30u) words[6] = 0;
     if (!index) return 1;
+    /* Both ends of a gate share the two type 0x27 records. The one for the
+     * other map has a number from that map's list, skdungn.cpp case 0x27. */
+    if (type == 0x27u && (int)data - 1 != map) return 1;
     if (!(owner ? dm2_saved_map_decoration_candidates(owner, map, &candidates, &seed) :
           dm2_v1_dungeon_skproject_map_decoration_candidates(dungeon, map, &candidates)) ||
         !candidates.valid || index > candidates.floor_graphic_count) return 0;
@@ -1440,7 +1443,6 @@ static int dm2_runtime_floor_actuator_summary(const DM2_V1_DungeonData *dungeon,
     graphic = raw[offset];
     if (graphic == 0xffu) return 1;
     if (type == 0x27u) {
-        if ((int)data - 1 != map) return 1;
         animated = (w4 & 1u) != 0;
     } else if (type == 0x2cu && (w4 & 1u)) {
         phase = data & 0xffu;
@@ -2856,6 +2858,13 @@ static int dm2_runtime_place_source_picture(
     int alignment, int stretch, int x, int y, int flip, int distance,
     DM2_V1_SourceImageRender *render);
 
+static int dm2_runtime_side_stretch(const DM2_V1_AssetLoader *loader,
+                                    int category, uint8_t index, int distance);
+static void dm2_runtime_wall_sign(DM2_V1_RuntimeState *rt,
+    DM2_V1_ViewportState *viewport, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_DungeonData *dungeon, const DM2_ViewSquare *surface,
+    int cell, int face_lateral, int16_t text_handle);
+
 static void dm2_runtime_apply_door_record_metadata(
     DM2_V1_BootProfile *boot, DM2_V1_DungeonData *dd,
     int level,
@@ -3733,6 +3742,27 @@ static int dm2_runtime_trick_wall_square_type(int raw_tile)
     return (raw_tile & 4) != 0 ? DM2_SQUARE_FLOOR : DM2_SQUARE_WALL;
 }
 
+/* Wall squares that stand behind nearer walls. SKULLWIN c_gui_vp.cpp:1705-1846
+ * (guivp_32cb_5a8f) turns them into class 7, which draws nothing. Hedges and
+ * trees have gaps, so a wall drawn there would show through them. */
+static uint32_t dm2_runtime_hidden_wall_cells(uint32_t walls)
+{
+    uint32_t near_walls = walls & 0xffffu;
+    uint32_t hidden = dm2_v1_table_1d7042[(near_walls >> 1) & 3u];
+    uint32_t any;
+
+    hidden |= dm2_v1_table_1d7052[((near_walls >> 3) & 7u) |
+        ((near_walls & 0x0008u) ? near_walls & 6u : 0u)];
+    hidden |= dm2_v1_table_1d7072[((near_walls >> 6) & 7u) |
+        ((near_walls & 0x0040u) ? (near_walls >> 3) & 6u : 0u)];
+    hidden |= dm2_v1_table_1d7092[((near_walls >> 11) & 7u) |
+        ((near_walls & 0x0800u) ? (near_walls >> 6) & 6u : 0u)];
+    any = near_walls | hidden;
+    if ((any & 0x1000u) && (any & 0x4200u)) hidden |= 0x280000u;
+    if ((any & 0x2000u) && (any & 0x8400u)) hidden |= 0x500000u;
+    return hidden;
+}
+
 static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                                                  DM2_V1_ViewportState *viewport,
                                                  int party_dir,
@@ -3768,6 +3798,13 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         { DM2_SQ_COUNT + 9, 2, -1,  7,  0 },
         { DM2_SQ_COUNT + 10, 3, -1, 12, 0 },
         { DM2_SQ_COUNT + 11, 3,  1, 13, 0 },
+        /* SKULLWIN/dm2data.cpp:266 table1d7012: walls four squares ahead
+         * (cells 16..20) show their front picture only. */
+        { DM2_SQ_COUNT + 12, 4,  0, 16, 0 },
+        { DM2_SQ_COUNT + 13, 4, -1, 17, 0 },
+        { DM2_SQ_COUNT + 14, 4,  1, 18, 0 },
+        { DM2_SQ_COUNT + 15, 4, -2, 19, 0 },
+        { DM2_SQ_COUNT + 16, 4,  2, 20, 0 },
     };
     static const int8_t source_lateral[DM2_V1_SKPROJECT_VIEW_CELL_COUNT] = {
         0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2, 0, -1, 1, -2, 2,
@@ -3781,10 +3818,21 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         19, 20, 17, 18, 16, 14, 15, 12, 13, 11,
         9, 10, 7, 8, 6, 4, 5, 3, 1, 2
     };
+    static const int8_t cell_neighbours[21][4] = {      /* table1d6a74 */
+        { 1, 2, 3, -1 }, { -1, 0, 4, -1 }, { 0, -1, 5, -1 }, { 4, 5, 6, 0 },
+        { -1, 3, 7, 1 }, { 3, -1, 8, 2 }, { 7, 8, 11, 3 }, { 9, 6, 12, 4 },
+        { 6, 10, 13, 5 }, { -1, 7, 14, -1 }, { 8, -1, 15, -1 },
+        { 12, 13, 16, 6 }, { 14, 11, 17, 7 }, { 11, 15, 18, 8 },
+        { -1, 12, 19, 9 }, { 13, -1, 20, 10 }, { 17, 18, -1, 11 },
+        { 19, 16, -1, 12 }, { 16, 20, -1, 13 }, { 21, 17, -1, 14 },
+        { 18, 22, -1, 15 }
+    };
     DM2_V1_DungeonData *dd;
     int dir;
     int see_thru_walls;
     int stair_source_platform;
+    uint32_t wall_cells = 0u, rock_cells = 0u, gate_cells = 0u;
+    uint32_t hidden_walls;
 
     if (!rt || !viewport || !rt->boot ||
         !rt->boot->dungeon_data) {
@@ -3800,6 +3848,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
     viewport->g1_pit_roof_mask = 0u;
     memset(viewport->outer_wall_ornament_squares, 0,
            sizeof(viewport->outer_wall_ornament_squares));
+    memset(viewport->wall_signs, 0, sizeof(viewport->wall_signs));
     for (int cell = 0; cell < DM2_V1_SKPROJECT_VIEW_CELL_COUNT; ++cell) {
         int map_x = party_x + dx[dir] * source_forward[cell] -
             dy[dir] * source_lateral[cell];
@@ -3812,7 +3861,22 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         /* Tile class 7 is solid rock outside the map. DM2_SUMMARIZE_STONE_ROOM
          * leaves it as class 7 and DM2_DRAW_DUNGEON_TILES draws nothing for
          * it (SKULLWIN c_gui_vp.cpp:2558-2562, 7090-7169). */
-        if (dd->square_bytes == 1 && ((unsigned int)raw >> 5) == 7u) continue;
+        if (dd->square_bytes == 1 && ((unsigned int)raw >> 5) == 7u) {
+            rock_cells |= UINT32_C(1) << cell;
+            continue;
+        }
+        if (dd->square_bytes == 1 && ((unsigned int)raw >> 5) == 5u &&
+            cell < 21 && rt->record_pools_valid) {
+            DM2_V1_SkprojectTeleporterDetail gate;
+            DM2_V1_SkprojectGetTeleporterDetailReceipt gate_receipt;
+            if (dm2_v1_skproject_get_teleporter_detail_dungeon(dd,
+                    &rt->record_pools, rt->dungeon_level, map_x, map_y,
+                    &gate, &gate_receipt) && gate_receipt.valid)
+                for (int side = 0; side < 4; ++side)
+                    if (cell_neighbours[cell][side] >= 0)
+                        gate_cells |= UINT32_C(1) <<
+                            cell_neighbours[cell][side];
+        }
         square_type = dd->square_bytes == 1
             ? dm2_v1_viewport_g1_tile_class_to_square_type(
                 (uint8_t)((unsigned int)raw >> 5))
@@ -3821,6 +3885,7 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
         if (dd->square_bytes == 1 && ((unsigned int)raw >> 5) == 6u)
             square_type = dm2_runtime_trick_wall_square_type(raw);
         if (square_type != DM2_SQUARE_WALL) continue;
+        wall_cells |= UINT32_C(1) << cell;
         for (int pass = 0; pass < DM2_V1_SKPROJECT_WALL_CELL_COUNT; ++pass) {
             if (source_wall_draw_cells[pass] == (uint8_t)cell) {
                 viewport->skproject_wall_cell_mask |= UINT32_C(1) << cell;
@@ -3828,6 +3893,13 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             }
         }
     }
+    /* SKULLWIN c_gui_vp.cpp:1850-1899 (guivp_32cb_5c67): solid rock beside a
+     * gate to another map is drawn as a wall. */
+    gate_cells &= rock_cells;
+    wall_cells |= gate_cells;
+    viewport->skproject_wall_cell_mask |= gate_cells & 0x1ffffeu;
+    hidden_walls = dm2_runtime_hidden_wall_cells(wall_cells);
+    viewport->skproject_wall_cell_mask &= ~hidden_walls;
     for (size_t i = 0; i < sizeof(visible_cells) / sizeof(visible_cells[0]); ++i) {
         int map_x = party_x + dx[dir] * visible_cells[i].forward -
             dy[dir] * visible_cells[i].lateral;
@@ -3877,6 +3949,11 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                 square_type = dm2_runtime_trick_wall_square_type(raw);
             if (square_type < 0) continue;
         }
+        if (visible_cells[i].source_cell >= 16 &&
+            square_type != DM2_SQUARE_WALL) continue;
+        if (square_type == DM2_SQUARE_WALL &&
+            (hidden_walls & (UINT32_C(1) << visible_cells[i].source_cell)))
+            continue;
         {
             DM2_ViewSquare *surface = visible_cells[i].square < DM2_SQ_COUNT
                 ? &viewport->squares[visible_cells[i].square]
@@ -3954,7 +4031,8 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                         int16_t ornament_field = -1;
                         const DM2_V1_AssetLoader *loader =
                             dm2_v1_boot_asset_loader(rt->boot);
-                        if (dm2_v1_skproject_query_0cee_1a46_ext_summary(
+                        const int found_picture =
+                            dm2_v1_skproject_query_0cee_1a46_ext_summary(
                                 dd, (uint16_t)first_thing, (int16_t)dir,
                                 (int16_t)side_index,
                                 (uint32_t)rt->tick_count,
@@ -3962,7 +4040,14 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                                 rt->map_wall_gfx_count, loader,
                                 ornament_summary,
                                 &ornament_index, &ornament_field,
-                                &decoration) == 1 && decoration.valid &&
+                                &decoration) == 1;
+                        if (decoration.text_summary_written &&
+                            decoration.text_summary_value == 0) {
+                            dm2_runtime_wall_sign(rt, viewport, loader, dd,
+                                surface, visible_cells[i].source_cell,
+                                visible_cells[i].face_lateral, side_index == 2
+                                    ? ornament_summary[7] : -1);
+                        } else if (found_picture && decoration.valid &&
                             ornament_index > 0 && ornament_index <= UINT8_MAX &&
                             ornament_field > 0 && ornament_field <= UINT8_MAX) {
                             uint16_t packed_side =
@@ -4029,6 +4114,11 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
          * door class. */
         if (map_x >= 0 && map_x < dd->level_widths[rt->dungeon_level] &&
             map_y >= 0 && map_y < dd->level_heights[rt->dungeon_level] &&
+            /* SKULLWIN c_gui_vp.cpp:2678-2706: a doorway seen from the side is
+             * tile kind 0x10, which shows no door
+             * (dm2_runtime_doorway_side_picture draws its jambs). */
+            !(dd->square_bytes == 1 && ((unsigned)raw >> 5) == 4u &&
+              (((unsigned)raw >> 3) & 1u) == ((unsigned)dir & 1u)) &&
             dm2_runtime_is_door_at(dd, rt->dungeon_level, map_x, map_y, raw)) {
             DM2_ViewSquare *door = &viewport->squares[visible_cells[i].square];
             {
@@ -8074,6 +8164,31 @@ static uint32_t dm2_runtime_static_object_visibility_mask_5x5(
     return mask;
 }
 
+/* SKULLWIN c_gui_vp.cpp DM2_SUMMARIZE_STONE_ROOM clears the fourth ornament
+ * word of an open floor square that holds a shop exhibition actuator (type
+ * 0x30, v4 skdungn.cpp:829).  m_43102 then leaves the square's items out of
+ * the 5x5 visibility mask, so the goods for sale behind the counter are
+ * neither drawn nor clickable.  Door squares keep theirs. */
+static int dm2_runtime_floor_items_hidden_by_shop(
+    const DM2_V1_DungeonData *dungeon, int map, int x, int y)
+{
+    const int tile_class = dm2_v1_dungeon_get_square_type(dungeon, map, x, y);
+    int thing, guard = 0;
+
+    if (tile_class == 4 || dungeon->g1_w0_chains_disabled) return 0;
+    for (thing = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+         thing >= 0 && thing != 0xfffe && guard < 256; ++guard,
+         thing = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)thing)) {
+        const uint8_t *record;
+        if (((thing >> 10) & 15) != 3) continue;
+        record = dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)thing, NULL, NULL, NULL);
+        if (record && (dm2_v1_dungeon_read_record_u16(dungeon, record + 2) &
+                       0x7fu) == 0x30u) return 1;
+    }
+    return 0;
+}
+
 static void dm2_runtime_populate_g1_static_object_materials(
     DM2_V1_RuntimeState *rt, int party_dir, int party_x, int party_y)
 {
@@ -8152,6 +8267,11 @@ static void dm2_runtime_populate_g1_static_object_materials(
              * on wall tiles belong to wall-side handlers, not floor art. */
             if (dm2_v1_dungeon_get_square_type(
                     dungeon, rt->dungeon_level, x, y) == 0) {
+                if (pass == 2) break;
+                continue;
+            }
+            if (dm2_runtime_floor_items_hidden_by_shop(dungeon,
+                    rt->dungeon_level, x, y)) {
                 if (pass == 2) break;
                 continue;
             }
@@ -8762,6 +8882,12 @@ static void dm2_runtime_populate_table_items(
                 if (!record || !(ai = dm2_v1_creature_ai_spec(record[4])) ||
                     (ai->w0AIFlags & DM2_AIFLAG_STATIC) == 0u ||
                     (ai->w30 & 15u) == 0u) continue;
+                /* SKULLWIN c_gui_vp.cpp DM2_DRAW_PUT_DOWN_ITEM (m_4243x): a
+                 * creature whose item places cannot be taken from (word
+                 * 0x1e bits 4-7 clear, bit 0x400 clear) only gets the click
+                 * rectangle of word 0x20. Nothing is drawn. */
+                if ((ai->w30 & 0x400u) == 0u && (ai->w30 & 0xf0u) == 0u)
+                    continue;
                 for (int corner = 0; corner < 4; ++corner) {
                     const int want = order[order_row[cell]][corner];
                     int link = dm2_v1_dungeon_read_record_u16(dd, record + 2);
@@ -10186,6 +10312,8 @@ static int32_t dm2_runtime_ccm_door_command(
 
 #include "dm2_v1_runtime_tile_triggers.inc"
 #include "dm2_v1_runtime_floor_pictures.inc"
+#include "dm2_v1_runtime_wall_signs.inc"
+#include "dm2_v1_runtime_flying_items.inc"
 #include "dm2_v1_runtime_creature_mind.inc"
 
 /* c_creature.cpp WALK_NOW owner.  The source handler schedules the
@@ -20298,6 +20426,20 @@ static int dm2_runtime_cell_hero_type(const DM2_V1_RuntimeState *rt,
     return -1;
 }
 
+/* A wall two squares to the side shows its picture wider than high. The
+ * picture may give its own width, SKULLWIN/c_querydb.cpp:2391-2413
+ * DM2_QUERY_TEMP_PICST: word 0x14 or 0x15, new width over old width. */
+static int dm2_runtime_side_stretch(const DM2_V1_AssetLoader *loader,
+                                    int category, uint8_t index, int distance)
+{
+    uint16_t word = 0u;
+    (void)dm2_v1_asset_load_word_value(loader, category, index,
+                                       distance == 2 ? 0x14 : 0x15, &word);
+    if ((word & 0xffu) != 0u)
+        return ((((word >> 8) << 7) / (word & 0xffu)) + 1) >> 1;
+    return distance == 2 ? 0x72 : 0x4c;
+}
+
 static void dm2_runtime_bind_wall_ornament_plan(
     DM2_V1_RuntimeState *rt, DM2_V1_ViewportState *viewport,
     const DM2_V1_AssetLoader *loader,
@@ -20367,6 +20509,11 @@ static void dm2_runtime_bind_wall_ornament_plan(
         case DM2_SQ_COUNT + 9: distance = 2; lateral = 0; break;
         case DM2_SQ_COUNT + 10: distance = 3; lateral = 0; break;
         case DM2_SQ_COUNT + 11: distance = 3; lateral = 0; break;
+        case DM2_SQ_COUNT + 12:
+        case DM2_SQ_COUNT + 13:
+        case DM2_SQ_COUNT + 14:
+        case DM2_SQ_COUNT + 15:
+        case DM2_SQ_COUNT + 16: distance = 4; lateral = 0; break;
         default:
             viewport->wall_ornament_plan_status_code = 2u;
             viewport->wall_ornament_plan_status_square = (int8_t)square;
@@ -20446,10 +20593,14 @@ static void dm2_runtime_bind_wall_ornament_plan(
                     receipt.colorkey = colorkey;
                     stretch_x = stretch_y = stretch_by_distance[distance];
                     if (distance == 2 && (lateral <= -2 || lateral >= 2))
-                        stretch_x = 0x72;
+                        stretch_x = dm2_runtime_side_stretch(loader,
+                            DM2_GDAT_CATEGORY_WALL_GFX,
+                            surface->wall_ornate_gfx_index, 2);
                     else if (distance == 3 &&
                              (lateral <= -2 || lateral >= 2))
-                        stretch_x = 0x4c;
+                        stretch_x = dm2_runtime_side_stretch(loader,
+                            DM2_GDAT_CATEGORY_WALL_GFX,
+                            surface->wall_ornate_gfx_index, 3);
                     entry = &plan->ornaments[plan->ornament_count++];
                     entry->view_square = square;
                     entry->light_distance = (uint8_t)distance;
@@ -20481,7 +20632,14 @@ static void dm2_runtime_bind_wall_ornament_plan(
             viewport->wall_ornament_plan_status_image_field = (uint8_t)image_field;
             return;
         }
-        if (lateral == 0 && receipt.do_not_flip == 0u) {
+        /* SKULLWIN c_gui_vp.cpp:6151-6154: the PC program reads word 7 but
+         * then tests the constant v1d6c15 = 1 instead, so a front wall
+         * ornament is never mirrored there. The frames of the original
+         * program confirm it. */
+        if (lateral == 0 && receipt.do_not_flip == 0u &&
+            rt->boot->platform != DM2_PLATFORM_PC_EN &&
+            rt->boot->platform != DM2_PLATFORM_PC_FR &&
+            rt->boot->platform != DM2_PLATFORM_PC_JEWEL) {
             int graphics_flip = (viewport->party_x + viewport->party_y +
                 viewport->party_dir + viewport->gdat_scene_map_offset_x +
                 viewport->gdat_scene_map_offset_y +
@@ -20490,9 +20648,13 @@ static void dm2_runtime_bind_wall_ornament_plan(
         }
         stretch_x = stretch_y = stretch_by_distance[distance];
         if (distance == 2 && (lateral <= -2 || lateral >= 2))
-            stretch_x = 0x72;
+            stretch_x = dm2_runtime_side_stretch(loader,
+                            DM2_GDAT_CATEGORY_WALL_GFX,
+                            surface->wall_ornate_gfx_index, 2);
         else if (distance == 3 && (lateral <= -2 || lateral >= 2))
-            stretch_x = 0x4c;
+            stretch_x = dm2_runtime_side_stretch(loader,
+                            DM2_GDAT_CATEGORY_WALL_GFX,
+                            surface->wall_ornate_gfx_index, 3);
         scaled_width = ((int)receipt.decoded_width * stretch_x +
                         (stretch_x >> 1)) >> 6;
         scaled_height = ((int)receipt.decoded_height * stretch_y +
@@ -20569,6 +20731,32 @@ static void dm2_runtime_bind_wall_ornament_plan(
             (uint32_t)surface->wall_ornate_rect_number +
             ((uint32_t)square << 24);
         plan_hash *= 16777619u;
+        if (lateral == 0) {
+            /* SKWINSPX/src/v4/skguidrw.cpp:3879-3911: a window shows image
+             * 200 through the pixels of its second transparent colour. */
+            uint16_t window = 0u;
+            DM2_V1_QueryGdatSummaryImageReceipt view;
+            (void)dm2_v1_asset_load_word_value(loader,
+                DM2_GDAT_CATEGORY_WALL_GFX, surface->wall_ornate_gfx_index,
+                0x63, &window);
+            memset(&view, 0, sizeof(view));
+            if (window != 0u && dm2_v1_query_gdat_summary_image_receipt(loader,
+                    DM2_GDAT_CATEGORY_WALL_GFX, surface->wall_ornate_gfx_index,
+                    200, &view) && view.accepted &&
+                dm2_runtime_place_source_picture(loader, &view,
+                    DM2_GDAT_CATEGORY_WALL_GFX, surface->wall_ornate_gfx_index,
+                    200, surface->wall_ornate_rect_number,
+                    surface->wall_ornate_ref_point, stretch_x,
+                    view.metadata.query_offset_x + picture_offset_x,
+                    view.metadata.query_offset_y + picture_offset_y,
+                    mirror_flip & 1, distance, &entry->window_view)) {
+                entry->window_view.colorkey = receipt.colorkey;
+                (void)dm2_v1_asset_load_word_value(loader,
+                    DM2_GDAT_CATEGORY_WALL_GFX,
+                    surface->wall_ornate_gfx_index, 0x11,
+                    &entry->window_colorkey);
+            }
+        }
         if (receipt.alcove_type == 3u && lateral == 0) {
             /* skguidrw.cpp:3655 draws the sleeper first, opaque. */
             const int hero_type = dm2_runtime_cell_hero_type(rt, dungeon,
@@ -20583,7 +20771,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
         }
 
 shop_dispatch:
-        if (receipt.alcove_type == 2u) {
+        if (receipt.alcove_type == 2u && lateral == 0) {
             DM2_V1_ShopGlassActuatorPair pair;
             DM2_V1_GdatEntryQueryReceipt shop_overlay;
             /* SKWIN DRAW_WALL_ORNATE enters SHOP_GLASS only when the
@@ -20785,6 +20973,11 @@ shop_dispatch:
                         (int8_t)square;
                     continue;
                 }
+                /* QUERY_TEMP_PICST darkens the glass like the wall it is on. */
+                entry->shop_item.light_distance =
+                    entry->shop_soldout.light_distance =
+                    entry->shop_navigation.light_distance =
+                        (uint8_t)(distance + 1);
                 plan_hash ^= pair.identity_hash;
                 plan_hash *= 16777619u;
                 if (entry->shop_price_v4_valid) {

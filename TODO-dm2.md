@@ -57,14 +57,14 @@ differences are item 11. Most important first:
    `SKWINDOS/dm2byg.cpp:2841` passes the direction instead. Settle this
    against the DOS executable.
 10. Extended GDAT spell definitions still use the fixed spell table.
-11. Viewport differences that are left against the original program:
-   pillars, braziers and other tall objects four squares away are not drawn;
-   some wall ornaments two squares away have the wrong size or place; hidden
-   parts of hedges, some outdoor trees and the lit level of a few squares
-   (maps 7, 14-19, 24, 29, 31, 32, 36 and 38) differ; black pixels in the wood
-   behind the action icons are treated as transparent.
-12. A thrown dagger, stone or arrow is not drawn while it flies. The flight
-   and its hit work. Source: `SKULLWIN/c_gui_vp.cpp` DM2_DRAW_FLYING_ITEM.
+11. Viewport differences that are left against the original program: the
+   light level of the first square after some map changes (maps 14, 17, 30, 38,
+   39, 41 and 42), another frame picture on the gate of map 10 at 12,11, and
+   black pixels in the wood behind the action icons, which are treated as
+   transparent. Japanese text on the wall boards of the FM Towns edition is not
+   drawn.
+12. The first champion's shield icons change about every two seconds in the
+   original program. Firestaff keeps them still.
 13. Macintosh: only the view, the status panel and turning and walking have
    been looked at. Clicks on hands, the champion sheet and the disk do
    nothing, and the squad figures and floor items are missing.

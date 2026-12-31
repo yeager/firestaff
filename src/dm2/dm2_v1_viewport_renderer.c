@@ -4624,6 +4624,7 @@ static int dm2_v1_viewport_door_button_rect_for_square_from_source(
     uint16_t rect_number;
     int width = 0, height = 0;
     uint8_t *pixels;
+    int stretch;
     int result;
 
     if (!s || !out_rect) return 0;
@@ -4640,6 +4641,11 @@ static int dm2_v1_viewport_door_button_rect_for_square_from_source(
         dm2_v1_asset_free_pixels(pixels);
         return 0;
     }
+    stretch = view_square == DM2_SQ_D0C ? 0x60 :
+        view_square == DM2_SQ_D1C ? 0x40 :
+        view_square == DM2_SQ_D2C ? 0x2b : 0x1c;             /* table1d6b71 */
+    width = (width * stretch + (stretch >> 1)) >> 6;
+    height = (height * stretch + (stretch >> 1)) >> 6;
     result = dm2_v1_gdat_door_overlay_query_raw4_destination_rect(
         s->asset_loader, rect_number, width, height, out_rect);
     dm2_v1_asset_free_pixels(pixels);
@@ -4888,17 +4894,12 @@ int dm2_v1_viewport_build_door_render_plan(
         if (vs->door_button || vs->door_wall_button) {
             if (!dm2_v1_viewport_door_button_rect_for_square_from_source(
                     s, square, &row->button_rect)) {
-                /* Default button placement is likewise a RAW4-owned source
-                 * rectangle.  A source scene with an unresolved table must
-                 * suppress the entire door rather than paint it at a guessed
-                 * position. */
+                /* Most doors beside the middle lane have no place for a
+                 * button (SKULLWIN/dm2data.cpp table1d6ed3). The door itself
+                 * is drawn all the same. */
                 if (source_scheduler ||
                     !dm2_v1_viewport_door_button_rect_for_square(
-                        square, &row->button_rect)) {
-                    memset(row, 0, sizeof(*row));
-                    --out_plan->door_count;
-                    continue;
-                }
+                        square, &row->button_rect)) continue;
             }
             if (vs->door_button) {
                 row->button_gdat_index =
@@ -5467,8 +5468,11 @@ static DM2_V1_WallOrnamentBlitStatus dm2_v1_dungeon_graphic_rect(
         summary.metadata.height != height) return DM2_V1_WALL_BLIT_INVALID;
     status = dm2_v1_wall_ornament_query_blit_rect_with_offset_status(
         table, table_size, rect_id, s->asset_loader->big_endian, -1,
-        width, height, summary.metadata.query_offset_x, summary.metadata.query_offset_y,
-        &blit);
+        width, height,
+        /* DM2_QUERY_PICST_IT (c_image.cpp:115-116) turns the offset round. */
+        mirror ? -summary.metadata.query_offset_x
+               : summary.metadata.query_offset_x,
+        summary.metadata.query_offset_y, &blit);
     if (status != DM2_V1_WALL_BLIT_VISIBLE) return status;
     if (blit.source_x < 0 || blit.source_y < 0 ||
         blit.destination_width <= 0 || blit.destination_height <= 0 ||
@@ -7047,14 +7051,22 @@ static int dm2_v1_indoor_creature_draw_key(
     int pass;
     int display_index;
 
-    if (!s || !creature || creature->occupancy_5x5 < 0 ||
-        creature->occupancy_display_index < 0 || creature->source_pass < 0 ||
+    if (!s || !creature || creature->source_pass < 0 ||
         !dm2_v1_viewport_static_object_cell_for_map(
             creature->map_x, creature->map_y, s->party_dir,
             s->party_x, s->party_y, &cell, &pass) ||
         pass != creature->source_pass) {
         return 0;
     }
+    if (cell > 15) {
+        /* SKULLWIN c_gui_vp.cpp:7101-7156: four squares ahead the creature is
+         * all that is drawn on the square, so it has no display slot. */
+        if (out_pass) *out_pass = pass;
+        if (out_display_index) *out_display_index = 0;
+        return 1;
+    }
+    if (creature->occupancy_5x5 < 0 ||
+        creature->occupancy_display_index < 0) return 0;
     display_index = dm2_v1_viewport_static_object_display_index(
         cell, creature->occupancy_5x5);
     if (display_index < 0 ||
@@ -9084,16 +9096,22 @@ static int dm2_v1_draw_shop_coin_row(
            sizeof(s->active_asset_palette16));
     s->active_asset_palette_hash = palette_hash;
     s->active_asset_palette_ready = 1;
-    dm2_v1_blit_scaled_material_bitmap_region_ex(
-        s, s->framebuffer, s->fb_stride,
-        row->dst_rect.x, row->dst_rect.y,
-        row->dst_rect.w, row->dst_rect.h,
-        row_pixels, row->src_rect.x, row->src_rect.y,
-        row->src_rect.w, row->src_rect.h, row_width,
-        row->colorkey ? (int)row->colorkey :
+    {
+        /* The coins keep the palette that QUERY_TEMP_PICST has darkened for
+         * their picture one square away (dm2_image2.palette). */
+        const int key = row->colorkey ? (int)row->colorkey :
             (s->gdat_scene_control_ready
-                ? (int)s->gdat_scene_colorkey : DM2_COLOR_TRANSPARENT),
-        0, &s->gdat_material_palette_wall_consumed_count);
+                ? (int)s->gdat_scene_colorkey : DM2_COLOR_TRANSPARENT);
+        uint8_t lit[256];
+        dm2_v1_blit_scaled_material_bitmap_region_mapped(
+            s, s->framebuffer, s->fb_stride,
+            row->dst_rect.x, row->dst_rect.y,
+            row->dst_rect.w, row->dst_rect.h,
+            row_pixels, row->src_rect.x, row->src_rect.y,
+            row->src_rect.w, row->src_rect.h, row_width, key,
+            0, &s->gdat_material_palette_wall_consumed_count,
+            dm2_v1_lit_active_palette(s, 1, key, lit));
+    }
     dm2_v1_asset_free_pixels((uint8_t *)atlas);
     return 1;
 }
@@ -9111,7 +9129,7 @@ static int dm2_v1_draw_shop_coin_row(
 static int dm2_v1_wall_ornament_cell(int view_square)
 {
     static const int outer_cells[DM2_V1_OUTER_WALL_ORNAMENT_COUNT] = {
-        9, 10, 14, 14, 15, 15, 8, 4, 5, 7, 12, 13
+        9, 10, 14, 14, 15, 15, 8, 4, 5, 7, 12, 13, 16, 17, 18, 19, 20
     };
     int cell = view_square < DM2_SQ_COUNT
         ? dm2_v1_viewport_skproject_cell_for_square(view_square)
@@ -9134,6 +9152,108 @@ static void dm2_v1_restore_nearer_walls_after_ornament(
     int pass = dm2_v1_wall_ornament_source_pass(view_square);
     if (pass >= 0)
         dm2_v1_replay_nearer_walls(s, replay, pre_ornaments, pass, 0);
+}
+
+/* DM2_guivp_32cb_0f82 SHOP_GLASS: the goods, the sold-out sign, the board
+ * with the arrows and, one square away, the prices and the name. */
+static int dm2_v1_draw_shop_glass(
+    DM2_V1_ViewportState *s, const DM2_V1_WallOrnamentRender *shop_item,
+    int view_square)
+{
+    if ((shop_item->shop_item.valid &&
+         !dm2_v1_draw_source_image(s, &shop_item->shop_item, -1)) ||
+        (shop_item->shop_soldout_icon_required &&
+         shop_item->shop_soldout.valid &&
+         !dm2_v1_draw_source_image(s, &shop_item->shop_soldout, -1)) ||
+        (shop_item->shop_navigation.valid &&
+         !dm2_v1_draw_source_image(s, &shop_item->shop_navigation, -1)) ||
+        (view_square == DM2_SQ_D1C &&
+         ((!s->asset_loader ||
+           (s->asset_loader->gdat_version != 4u &&
+            s->asset_loader->gdat_version != 5u)) ||
+          !dm2_v1_draw_shop_coin_row(
+              s, s->asset_loader->gdat_version == 4u
+                  ? &shop_item->shop_buy_coins_v4
+                  : &shop_item->shop_buy_coins_v5) ||
+          !dm2_v1_draw_shop_coin_row(
+              s, s->asset_loader->gdat_version == 4u
+                  ? &shop_item->shop_sell_coins_v4
+                  : &shop_item->shop_sell_coins_v5))))
+        return 0;
+    /* c_gui_vp.cpp (0x3f1b5): the name goes on top of the panel board, so
+     * it is written after it. */
+    if (view_square == DM2_SQ_D1C && shop_item->shop_name_valid)
+        dm2_v1_render_shop_name(s, shop_item);
+    dm2_v1_viewport_append_source_shop_target(s, shop_item);
+    return 1;
+}
+
+/* The text board of a wall and its message. The letters are composed in a
+ * buffer of the board's size and scaled with it
+ * (SKULLWIN/c_gui_vp.cpp:6327-6486). */
+static void dm2_v1_draw_wall_sign(DM2_V1_ViewportState *s,
+                                  const DM2_V1_WallSignRender *sign)
+{
+    enum { ADVANCE = 8, LINE = 10 };             /* v1d273e, v1d2740 + 2 */
+    const DM2_V1_SourceImageRender *panel = &sign->panel;
+    const int key = panel->colorkey ? (int)panel->colorkey
+                                    : DM2_COLOR_TRANSPARENT;
+    const char *line = sign->text;
+    int width = 0, height = 0, lines = 1, y;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16], full[256];
+    uint32_t palette_hash = 0u;
+    const uint8_t *letters;
+    uint8_t *board;
+
+    if (!dm2_v1_draw_source_image(s, panel, -1) || !sign->text[0]) return;
+    letters = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_GRAPHICSSET, sign->graphicsset, 3, &width, &height,
+        &format);
+    board = (uint8_t *)malloc((size_t)panel->width * panel->height);
+    if (!letters || !board || width < 28 * ADVANCE || height <= 0 ||
+        !dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_GRAPHICSSET, sign->graphicsset, 3, palette,
+            &palette_hash)) {
+        dm2_v1_asset_free_pixels((uint8_t *)letters);
+        free(board);
+        return;
+    }
+    memset(board, key, (size_t)panel->width * panel->height);
+    for (const char *c = line; *c; ++c) lines += *c == '\n';
+    for (y = panel->height / 2 - lines * LINE / 2; *line; y += LINE) {
+        const int count = (int)strcspn(line, "\n");
+        int x = panel->width / 2 - count * ADVANCE / 2;
+        for (int i = 0; i < count && x >= 0; ++i, x += ADVANCE) {
+            /* DM2_SKCHR_TO_SCRIPTCHR */
+            const char c = line[i];
+            const int glyph = c >= 'A' && c <= 'Z' ? c - 'A'
+                                                   : c == '.' ? 27 : 26;
+            for (int gy = 0; gy < height; ++gy)
+                for (int gx = 0; gx < ADVANCE; ++gx) {
+                    const uint8_t p = letters[gy * width + glyph * ADVANCE + gx];
+                    if (p != (uint8_t)key && y + gy >= 0 &&
+                        y + gy < panel->height && x + gx < panel->width)
+                        board[(y + gy) * panel->width + x + gx] = p;
+                }
+        }
+        line += count;
+        if (*line) ++line;
+    }
+    for (int i = 0; i < 256; ++i) full[i] = palette[i & 15];
+    if (dm2_v1_apply_wall_picture_light(s, full, 16u,
+            (unsigned)panel->light_distance - 1u, key)) {
+        dm2_v1_set_blit_stretch(s, &panel->stretch, panel->width,
+                                panel->height);
+        dm2_v1_blit_scaled_material_bitmap_region_mapped(
+            s, s->framebuffer, s->fb_stride, panel->dst_rect.x,
+            panel->dst_rect.y, panel->dst_rect.w, panel->dst_rect.h, board,
+            panel->src_rect.x, panel->src_rect.y, panel->src_rect.w,
+            panel->src_rect.h, panel->width, key, 0,
+            &s->gdat_material_palette_wall_consumed_count, full);
+    }
+    dm2_v1_asset_free_pixels((uint8_t *)letters);
+    free(board);
 }
 
 static void dm2_v1_render_wall_ornaments_with_replay(
@@ -9191,6 +9311,14 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         int ornament_palette256_ready = 0;
         const DM2_V1_WallOrnamentRender *ornament = NULL;
 
+        if (sq->square_type == DM2_SQUARE_WALL && s->wall_signs[i].panel.valid) {
+            dm2_modern_tap_cell(DM2_MODERN_ORNAMENT,
+                                dm2_v1_wall_ornament_cell(i));
+            dm2_v1_draw_wall_sign(s, &s->wall_signs[i]);
+            dm2_v1_restore_nearer_walls_after_ornament(
+                s, replay, pre_ornaments, i);
+            continue;
+        }
         if (sq->square_type != DM2_SQUARE_WALL ||
             sq->wall_ornate_gfx_index == 0u) {
             continue;
@@ -9198,12 +9326,13 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         dm2_modern_tap_cell(DM2_MODERN_ORNAMENT,
                             dm2_v1_wall_ornament_cell(i));
 
-        /* SKWIN/SkWinCore.cpp::DRAW_WALL_ORNATE dispatches alcove type 2 to
-         * _32cb_0f82_SHOP_GLASS instead of drawing the generic ornament. Its
-         * merchandise image has its own item DB image and local palette. */
+        /* SKULLWIN c_gui_vp.cpp DM2_DRAW_WALL_ORNATE (m_3FF0A, then the
+         * alcove type 2 test) draws the ornament's own picture, the wooden
+         * board of a shop window, and puts SHOP_GLASS (DM2_guivp_32cb_0f82)
+         * on top of it. A side view returns before the glass. */
+        const DM2_V1_WallOrnamentRender *shop_item = NULL;
         if (s->source_materials_required && s->gdat_wall_ornament_material_plan &&
             s->gdat_wall_ornament_material_plan->valid) {
-            const DM2_V1_WallOrnamentRender *shop_item = NULL;
             for (int j = 0;
                  j < s->gdat_wall_ornament_material_plan->ornament_count; ++j) {
                 const DM2_V1_WallOrnamentRender *candidate =
@@ -9215,49 +9344,24 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                     break;
                 }
             }
-            if (shop_item) {
-                s->last_wall_ornament_material_required_mask |=
-                    (uint32_t)(1u << (unsigned)i);
-                if ((shop_item->shop_item.valid &&
-                     !dm2_v1_draw_source_image(s, &shop_item->shop_item, -1)) ||
-                    (shop_item->shop_soldout_icon_required &&
-                     shop_item->shop_soldout.valid &&
-                     !dm2_v1_draw_source_image(
-                         s, &shop_item->shop_soldout, -1)) ||
-                    (shop_item->shop_navigation.valid &&
-                     !dm2_v1_draw_source_image(
-                         s, &shop_item->shop_navigation, -1)) ||
-                    (i == DM2_SQ_D1C &&
-                     ((!s->asset_loader ||
-                       (s->asset_loader->gdat_version != 4u &&
-                        s->asset_loader->gdat_version != 5u)) ||
-                      !dm2_v1_draw_shop_coin_row(
-                          s, s->asset_loader->gdat_version == 4u
-                              ? &shop_item->shop_buy_coins_v4
-                              : &shop_item->shop_buy_coins_v5) ||
-                      !dm2_v1_draw_shop_coin_row(
-                          s, s->asset_loader->gdat_version == 4u
-                              ? &shop_item->shop_sell_coins_v4
-                              : &shop_item->shop_sell_coins_v5)))) {
-                    dm2_v1_block_source_material(
-                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
-                    continue;
-                }
-                /* c_gui_vp.cpp (0x3f1b5): the name goes on top of the panel
-                 * board, so it is written after it. */
-                if (i == DM2_SQ_D1C && shop_item->shop_name_valid)
-                    dm2_v1_render_shop_name(s, shop_item);
-                dm2_v1_viewport_append_source_shop_target(s, shop_item);
-                ++s->asset_wall_ornament_drawn_count;
-                s->last_wall_ornament_material_consumed_mask |=
-                    (uint32_t)(1u << (unsigned)i);
-                dm2_v1_restore_nearer_walls_after_ornament(
-                    s, replay, pre_ornaments, i);
-                continue;
-            }
         }
 
-        if (sq->wall_ornate_source_image_absent) continue;
+        if (sq->wall_ornate_source_image_absent) {
+            if (!shop_item) continue;
+            s->last_wall_ornament_material_required_mask |=
+                (uint32_t)(1u << (unsigned)i);
+            if (!dm2_v1_draw_shop_glass(s, shop_item, i)) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+                continue;
+            }
+            ++s->asset_wall_ornament_drawn_count;
+            s->last_wall_ornament_material_consumed_mask |=
+                (uint32_t)(1u << (unsigned)i);
+            dm2_v1_restore_nearer_walls_after_ornament(
+                s, replay, pre_ornaments, i);
+            continue;
+        }
 
         s->last_wall_ornament_material_required_mask |=
             (uint32_t)(1u << (unsigned)i);
@@ -9300,6 +9404,8 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                 s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
             continue;
         }
+        if (ornament && ornament->window_view.valid)
+            (void)dm2_v1_draw_source_image(s, &ornament->window_view, -1);
         if (ornament && ornament->cell_champion.valid)
             (void)dm2_v1_draw_source_image(s, &ornament->cell_champion, -1);
         dm2_modern_tap_image(DM2_GDAT_CATEGORY_WALL_GFX, sq->wall_ornate_gfx_index,
@@ -9426,6 +9532,13 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
                 continue;
             }
+            if (ornament->window_view.valid && ornament->window_colorkey &&
+                owned_pixels && ornament->colorkey) {
+                uint8_t *own = (uint8_t *)pixels;
+                for (int p = 0; p < width * height; ++p)
+                    if (own[p] == ornament->window_colorkey)
+                        own[p] = (uint8_t)ornament->colorkey;
+            }
             dm2_v1_set_blit_stretch(s, &ornament->stretch, width, height);
             dm2_v1_blit_scaled_material_bitmap_region_mapped(
                 s, s->framebuffer, s->fb_stride,
@@ -9522,6 +9635,11 @@ static void dm2_v1_render_wall_ornaments_with_replay(
             }
         }
         if (owned_pixels) dm2_v1_asset_free_pixels((uint8_t *)pixels);
+        if (shop_item && !dm2_v1_draw_shop_glass(s, shop_item, i)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+            continue;
+        }
         ++s->asset_wall_ornament_drawn_count;
         s->last_wall_ornament_material_consumed_mask |=
             (uint32_t)(1u << (unsigned)i);
@@ -10794,6 +10912,12 @@ static void dm2_v1_render_doors_with_stair_capture(
                             break;
                         }
                     }
+                    if (door->button_source_kind == 1 &&
+                        s->source_materials_required) {
+                        const DM2_V1_ViewportRect whole = {
+                            0, 0, blit.dst_rect.w, blit.dst_rect.h };
+                        dm2_v1_set_blit_stretch(s, &whole, button_w, button_h);
+                    }
                     dm2_v1_blit_door_capture_mapped(
                         s, vp,
                         stride,
@@ -11486,9 +11610,26 @@ static void dm2_v1_render_live_missile_event(
     if (!dm2_v1_player_door_static_slot_admitted(
             s, missile->source_pass, missile->display_index))
         return;
-    if (!dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile, &picst) ||
+    if (missile->selector.class1 != 0x0du ||
+        !dm2_v1_viewport_plan_indoor_live_missile_picst(s, missile, &picst) ||
         !dm2_v1_draw_indoor_live_missile_picst(s, &picst)) {
-        *partial = 1;
+        DM2_V1_SourceImageRender image;
+        const int cell = missile->source_cell;
+        const int distance = s_dm2_source_forward_by_cell[cell];
+        if (!dm2_v1_runtime_flying_item_picture(&missile->live,
+                missile->selector.class1, missile->selector.class2,
+                missile->selector.missile_object, cell, distance,
+                s_dm2_source_lateral_by_cell[cell], s->party_dir & 3, &image)) {
+            *partial = 1;
+            return;
+        }
+        dm2_modern_tap_at(DM2_MODERN_MISSILE, distance, 0);
+        if (!dm2_v1_draw_source_image(s, &image, 10)) {
+            *partial = 1;
+            return;
+        }
+        dm2_v1_replay_missile_occluders(s, replay, pre_objects, door_replay,
+            missile->source_pass, missile->display_index);
         return;
     }
     s->last_indoor_live_missile_picst_plan = picst;
@@ -12398,6 +12539,8 @@ static void dm2_v1_render_shop_name(
     DM2_V1_ViewportState *s, const DM2_V1_WallOrnamentRender *entry)
 {
     const uint8_t *palette;
+    const uint8_t *lit = NULL;
+    uint8_t lit_palette[16];
     size_t length = strlen(entry->shop_name);
     int x, y;
     if (length == 0u || !s->gdat_interface_font_rows ||
@@ -12407,15 +12550,17 @@ static void dm2_v1_render_shop_name(
           !s->gdat_interface_text_palette_ready))) return;
     palette = s->gdat_interface_text_palette_ready
         ? s->gdat_interface_text_palette16 : s->gdat_interface_palette16;
+    /* DM2_query_B073 darkens the text palette to the scene (v1e12d2). */
+    memcpy(lit_palette, palette, sizeof(lit_palette));
+    if (dm2_v1_apply_wall_picture_light(s, lit_palette, 16u, 0u, -1))
+        lit = lit_palette;
     x = entry->shop_name_x - (((int)length * 6 - 1) >> 1);
     y = entry->shop_name_y - 4;
     for (int pass = 0; pass < 3; ++pass) {
-        uint8_t color = dm2_v1_hud_text_palette_color(
-            s, palette[pass < 2 ? 0 : 15]);
+        uint8_t color = lit ? lit[pass < 2 ? 0 : 15] :
+            dm2_v1_hud_text_palette_color(s, palette[pass < 2 ? 0 : 15]);
         for (size_t glyph = 0u; glyph < length; ++glyph) {
             unsigned char ch = (unsigned char)entry->shop_name[glyph];
-            if (ch >= 'A' && ch <= 'Z') ch = (unsigned char)(ch - 0x40u);
-            else if (ch >= 0x7bu) ch = (unsigned char)(ch - 0x60u);
             if (ch >= 128u) continue;
             for (int row = 0; row < 6; ++row) {
                 uint8_t bits = s->gdat_interface_font_rows[row * 128 + ch];

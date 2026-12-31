@@ -1,4 +1,4 @@
-/* DOS SKSAVE0.dat supplies map 17, the AI table and one DB4 creature with its
+/* DOS SKSAVE0.dat supplies map 25, the AI table and one DB4 creature with its
  * CAII slot and think timer. Only that record's type and hit points, its
  * pending damage and the party position change in memory. The creature then
  * has to walk away from its tile and keep walking, take an item from a
@@ -11,8 +11,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { MAP = 17, FROM_X = 7, FROM_Y = 4, PARTY_X = 4, PARTY_Y = 4 };
-enum { HANDLE = 0x1002, TICKS = 600, WIDTH = 32 };
+enum { MAP = 25, FROM_X = 5, FROM_Y = 8, PARTY_X = 8, PARTY_Y = 8 };
+/* Loading a save numbers its creatures afresh, so run() looks this one up. */
+static int16_t creature_handle;
+enum { TICKS = 600, WIDTH = 32 };
 enum { WALK, STEAL, DIE };
 
 static int readable(const char *path)
@@ -48,8 +50,8 @@ static int locate(int *x, int *y, uint16_t *first)
         for (*y = 0; *y < dungeon->level_heights[MAP]; ++*y) {
             const uint8_t *record;
             if ((dm2_v1_get_creature_at(pools, dungeon, MAP, *x, *y) &
-                 0x3fff) != HANDLE ||
-                !(record = dm2_v1_record_pool_address(pools, HANDLE)))
+                 0x3fff) != creature_handle ||
+                !(record = dm2_v1_record_pool_address(pools, creature_handle)))
                 continue;
             *first = (uint16_t)(record[2] | (record[3] << 8));
             return 1;
@@ -76,16 +78,17 @@ static int run(const char *archive, const char *save, uint8_t type, int goal)
         goto done;
     candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
         launch.profile->game_load_runtime_session_candidate;
-    if (!candidate ||
-        dm2_v1_get_creature_at(&candidate->record_pools, &candidate->dungeon,
-                               MAP, FROM_X, FROM_Y) != HANDLE ||
+    if (!candidate) goto done;
+    creature_handle = (int16_t)(dm2_v1_get_creature_at(&candidate->record_pools,
+        &candidate->dungeon, MAP, FROM_X, FROM_Y) & 0x3fff);
+    if (dm2_v1_record_handle_pool(creature_handle) != 4 ||
         !(record = dm2_v1_record_pool_address_mut(&candidate->record_pools,
-                                                  HANDLE)))
+                                                  creature_handle)))
         goto done;
     for (int i = 0; i < candidate->caii_slots.capacity; ++i) {
         uint8_t *entry = candidate->caii_slots.slots +
             (size_t)i * DM2_V1_CAII_SLOT_SIZE;
-        if ((entry[0] | (entry[1] << 8)) == (HANDLE & 0x3ff)) slot = entry;
+        if ((entry[0] | (entry[1] << 8)) == (creature_handle & 0x3ff)) slot = entry;
     }
     if (!slot) goto done;
     record[4] = type;
@@ -111,9 +114,8 @@ static int run(const char *archive, const char *save, uint8_t type, int goal)
             ++tiles;
         }
         /* A save can end several tile chains in one record. The creature used
-         * to stop for good once it had been appended to such a chain, which
-         * its own starting tile has. These two types keep away from the
-         * party, and the corridor they back into ends after nine tiles. */
+         * to stop for good once it had been appended to such a chain. These
+         * two types keep away from the party. */
         if (goal == WALK) ok = tiles >= 8;
         if (goal == STEAL)
             ok = party_weight() < weight && first != first_before;

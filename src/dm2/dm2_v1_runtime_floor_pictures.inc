@@ -45,9 +45,9 @@ static void dm2_runtime_floor_gate_creatures(DM2_V1_RuntimeState *rt,
     const int dir = gate->b_01 & 3;
 
     /* DRAW_STATIC_OBJECT draws no cell above 15. */
-    for (int far = 3; far > distance; --far) {
-        const int x = gate->b_02 + dx[dir] * (far - distance);
-        const int y = gate->b_03 + dy[dir] * (far - distance);
+    for (int ahead = 3; ahead > distance; --ahead) {
+        const int x = gate->b_02 + dx[dir] * (ahead - distance);
+        const int y = gate->b_03 + dy[dir] * (ahead - distance);
         DM2_V1_SourceImageRender picture;
         uint8_t pos;
         int loaded;
@@ -58,11 +58,44 @@ static void dm2_runtime_floor_gate_creatures(DM2_V1_RuntimeState *rt,
         handle = dm2_v1_get_creature_at(&rt->record_pools, dungeon,
                                         gate->b_04, x, y);
         if (handle == DM2_V1_RECORD_HANDLE_NULL ||
-            !dm2_runtime_creature_picture(rt, loader, handle, cell_at[far],
-                                          far, dir, &picture, &pos, &loaded) ||
+            !dm2_runtime_creature_picture(rt, loader, handle, cell_at[ahead],
+                                          ahead, dir, &picture, &pos, &loaded) ||
             !picture.valid) continue;
         out->beyond[out->beyond_count++] = picture;
     }
+}
+
+/* The jambs of a doorway that is seen from the side, straight ahead or around
+ * the party: SKULLWIN c_gui_vp.cpp:7015-7043 (tile kind 0x10, cell 3) and
+ * :5316-5338 (the party's own tile). */
+static void dm2_runtime_doorway_side_picture(
+    const DM2_V1_ViewportState *viewport, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_DungeonData *dungeon, const DM2_V1_RecordPoolSet *pools,
+    int map, int x, int y, int cell, int parity, DM2_V1_SourceImageRender *out)
+{
+    const uint8_t set = (uint8_t)viewport->gdat_scene_material_index;
+    const int first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    const uint8_t *door = first < 0 ? NULL :
+        dm2_v1_record_pool_address(pools, (int16_t)first);
+    DM2_V1_QueryGdatSummaryImageReceipt image;
+    uint16_t no_frames = 0u;
+    int door_type;
+
+    if (!door || dm2_v1_record_handle_pool((int16_t)first) != 0) return;
+    door_type = (door[2] & 1u) ? dungeon->map_door_set1[map]
+                               : dungeon->map_door_set0[map];
+    (void)dm2_v1_asset_load_word_value(loader, DM2_GDAT_CATEGORY_DOORS,
+                                       (uint8_t)door_type, 0x40, &no_frames);
+    if (no_frames ||
+        !dm2_v1_query_gdat_summary_image_receipt(loader,
+            DM2_GDAT_CATEGORY_GRAPHICSSET, set, 6, &image) ||
+        !image.accepted) return;
+    if (dm2_runtime_place_source_picture(loader, &image,
+            DM2_GDAT_CATEGORY_GRAPHICSSET, set, 6,
+            (uint16_t)(0x8000 | (5000 + cell * 25 + 2)), -1,
+            cell == 0 ? 0x40 : 0x2b, image.metadata.query_offset_x,
+            image.metadata.query_offset_y, parity, cell == 0 ? 0 : 2, out))
+        out->colorkey = (uint16_t)viewport->gdat_scene_colorkey;
 }
 
 static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
@@ -124,6 +157,12 @@ static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
         int is_gate, flip = 0, stretch = 0x40, alignment = 0, pos = 12, frame;
         uint8_t index, field;
 
+        if (tile_class == 4u && (cell == 0 || cell == 3) &&
+            (((unsigned)raw >> 3) & 1u) == ((unsigned)dir & 1u)) {
+            dm2_runtime_doorway_side_picture(viewport, loader, dungeon,
+                &rt->record_pools, map, x, y, cell, parity, &out->frame);
+            continue;
+        }
         if (!(tile_class == 1u || tile_class == 2u || tile_class == 5u ||
               (tile_class == 6u && ((unsigned)raw & 4u))) ||
             x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
@@ -212,11 +251,20 @@ static void dm2_runtime_populate_floor_pictures(DM2_V1_RuntimeState *rt,
         }
         {
             const uint16_t hole = out->frame.colorkey2;
-            if (!dm2_runtime_place_source_picture(loader, &image,
+            /* A frame with a hole is mirrored into a buffer and mirrored again
+             * on its way to the view (c_gui_vp.cpp:4740-4790 keeps the
+             * blitmode of c_image.cpp:346-372). Only the offset stays
+             * mirrored. */
+            const int twice = flip && distance != 0 && (is_gate || hole != 0u ||
+                dm2_runtime_floor_picture_word(loader, index,
+                                               DM2_FLOOR_WORD_WEATHER_HOLE));
+            const int shift = twice ? -dm2_v1_viewport_calc_stretched_size(
+                image.metadata.query_offset_x, stretch) : 0;
+            if (!dm2_runtime_place_source_picture_at(loader, &image,
                     DM2_GDAT_CATEGORY_FLOOR_GFX, index, field, rect, alignment,
-                    stretch, image.metadata.query_offset_x,
-                    image.metadata.query_offset_y, flip, distance,
-                    &out->frame)) continue;
+                    stretch, stretch, twice ? 0 : image.metadata.query_offset_x,
+                    image.metadata.query_offset_y, shift, 0,
+                    twice ? 0 : flip, distance, &out->frame)) continue;
             out->frame.colorkey = colorkey;
             out->frame.colorkey2 = hole;
         }

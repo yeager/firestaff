@@ -5,26 +5,27 @@
  * :2381 DM2_QUERY_TEMP_PICST; c_gui_vp.cpp:4204 (draw the creature of a cell). */
 
 /* Places a picture at a scale of stretch/64 in a RAW4 rectangle and clips it.
+ * stretch_x is given for a wall seen at the edge of the view, which is wider.
  * x and y are the picture offsets before scaling; alignment -1 is the one of
  * the rectangle. */
 static int dm2_runtime_place_source_picture_at(
     const DM2_V1_AssetLoader *loader,
     const DM2_V1_QueryGdatSummaryImageReceipt *image,
     uint8_t category, uint8_t index, uint8_t field, uint16_t rect_id,
-    int alignment, int stretch, int x, int y, int shift_x, int shift_y,
+    int alignment, int stretch_x, int stretch, int x, int y, int shift_x, int shift_y,
     int flip, int distance, DM2_V1_SourceImageRender *render)
 {
     DM2_V1_WallOrnamentBlitRect blit;
     const int width =
-        ((int)image->metadata.width * stretch + (stretch >> 1)) >> 6;
+        ((int)image->metadata.width * stretch_x + (stretch_x >> 1)) >> 6;
     const int height =
         ((int)image->metadata.height * stretch + (stretch >> 1)) >> 6;
     int x0, y0, x1, y1;
 
     memset(render, 0, sizeof(*render));
-    x = dm2_v1_viewport_calc_stretched_size(x, stretch);
+    x = dm2_v1_viewport_calc_stretched_size(x, stretch_x);
     y = dm2_v1_viewport_calc_stretched_size(y, stretch);
-    if (flip) x = -x;
+    if (flip & 1) x = -x;
     x += shift_x;
     y += shift_y;
     if (width <= 0 || height <= 0 ||
@@ -39,10 +40,15 @@ static int dm2_runtime_place_source_picture_at(
           height - 1) / height;
     if (x0 < 0 || y0 < 0 || x1 > image->metadata.width ||
         y1 > image->metadata.height || x1 <= x0 || y1 <= y0) return 0;
-    if (flip) {
+    if (flip & 1) {
         const int mirrored = image->metadata.width - x1;
         x1 = image->metadata.width - x0;
         x0 = mirrored;
+    }
+    if (flip & 2) {
+        const int mirrored = image->metadata.height - y1;
+        y1 = image->metadata.height - y0;
+        y0 = mirrored;
     }
     render->category = category;
     render->index = index;
@@ -71,7 +77,7 @@ static int dm2_runtime_place_source_picture(
     DM2_V1_SourceImageRender *render)
 {
     return dm2_runtime_place_source_picture_at(loader, image, category, index,
-        field, rect_id, alignment, stretch, x, y, 0, 0, flip, distance, render);
+        field, rect_id, alignment, stretch, stretch, x, y, 0, 0, flip, distance, render);
 }
 
 /* DM2_QUERY_CREATURE_PICST. Returns 1 when the animation data of the type was
@@ -202,7 +208,9 @@ static int dm2_runtime_creature_picture(
 }
 
 /* DM2_DRAW_STATIC_OBJECT draws the creature of every view cell up to three
- * tiles ahead, indoors and outdoors alike. */
+ * tiles ahead, indoors and outdoors alike. DM2_DRAW_DUNGEON_TILES draws those
+ * four tiles ahead (cells 16..20) itself, on open squares and in doorways
+ * (SKULLWIN c_gui_vp.cpp:7101-7156). */
 static void dm2_runtime_populate_creatures(
     DM2_V1_RuntimeState *rt, DM2_V1_ViewportState *viewport,
     int party_dir, int party_x, int party_y)
@@ -227,7 +235,7 @@ static void dm2_runtime_populate_creatures(
     dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data;
     if (!loader) return;
 
-    for (int forward = 3; forward >= 0; --forward) {
+    for (int forward = 4; forward >= 0; --forward) {
         for (int lateral = -2; lateral <= 2; ++lateral) {
             const int map_x = party_x + dx[dir] * forward + dx[right] * lateral;
             const int map_y = party_y + dy[dir] * forward + dy[right] * lateral;
@@ -242,8 +250,14 @@ static void dm2_runtime_populate_creatures(
 
             if (!dm2_v1_viewport_static_object_cell_for_map(
                     map_x, map_y, party_dir, party_x, party_y, &cell, &pass) ||
-                cell < 1 || cell > 15 ||
+                cell < 1 || cell > 20 ||
                 viewport->creature_count >= DM2_MAX_CREATURES_PER_SQ) continue;
+            if (cell >= 16) {
+                const int tile = dm2_v1_dungeon_c_map_get_tile_value(
+                    dungeon, rt->dungeon_level, map_x, map_y);
+                if (tile < 0 || (tile >> 5) == 3 || (tile >> 5) == 7)
+                    continue;
+            }
             handle = dm2_v1_get_creature_at(&rt->record_pools, dungeon,
                                             rt->dungeon_level, map_x, map_y);
             if (handle == DM2_V1_RECORD_HANDLE_NULL ||

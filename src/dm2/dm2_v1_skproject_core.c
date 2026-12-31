@@ -12072,7 +12072,9 @@ int dm2_v1_skproject_is_rebirth_altar(
         }
     } else {
         if ((map_header_byte2 & 0x80u) != 0u) {
-            value = (int32_t)((map_header_word_e << 4) >> 12);
+            /* SHL AX,4 / SHR AX,12 work on 16 bits: the high nibble, the
+             * other door type, must not survive the promotion to int. */
+            value = (int32_t)((map_header_word_e >> 8) & 0x0fu);
             receipt.used_map_header_path = 1u;
         } else {
             value = -1;
@@ -14249,7 +14251,7 @@ int dm2_v1_skproject_query_0cee_0897(
                 break;
             first_word2 = (uint16_t)(first[2] | ((uint16_t)first[3] << 8));
         }
-        detail = (uint8_t)((((first_word2 >> 14) + 2u) & 3u) + 1u);
+        detail = (uint8_t)((((first_word2 >> 10) + 2u) & 3u) + 1u);
         receipt.found_record_link = (uint16_t)next;
         receipt.detail = detail;
         receipt.valid = 1;
@@ -14328,7 +14330,7 @@ int dm2_v1_skproject_query_0cee_0897_dungeon(
                 word2 = (uint16_t)(first_record[2] |
                                    ((uint16_t)first_record[3] << 8));
                 receipt.found_record_link = (uint16_t)next;
-                receipt.detail = (uint8_t)((((word2 >> 14) + 2u) & 3u) + 1u);
+                receipt.detail = (uint8_t)((((word2 >> 10) + 2u) & 3u) + 1u);
                 receipt.valid = 1;
                 if (out_receipt) *out_receipt = receipt;
                 return 1;

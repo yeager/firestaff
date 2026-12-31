@@ -2,6 +2,7 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_test_shop_goods.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,6 +85,8 @@ int main(void)
     for (int pose = 0; pose < 2 && x < 0; ++pose) {
         int party_x = pose == 0 ? 3 : 1;
         int direction = pose == 0 ? 3 : 1;
+        if (pose == 0 && dm2_test_show_shop_goods(dungeon, 19, 2, 4) != 1)
+            goto fail;
         dm2_v1_runtime_set_position(19, party_x, 4, direction);
         view.dm2State.party_x = party_x;
         view.dm2State.party_y = 4;

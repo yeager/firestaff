@@ -22,12 +22,13 @@ int dm2_v1_wall_ornament_rect_number(
     unsigned base;
 
     if (out_rect_number) *out_rect_number = 0u;
-    if (!out_rect_number || source_cell < 0 || source_cell >= 16 ||
+    if (!out_rect_number || source_cell < 0 || source_cell > 20 ||
         position >= 25u) return 0;
     if (lateral == 0) {
         base = 3100u + (unsigned)source_cell * 25u;
     } else {
-        if (side_rect_base[source_cell] == 0xffffu) return 0;
+        if (source_cell >= 16 || side_rect_base[source_cell] == 0xffffu)
+            return 0;
         base = side_rect_base[source_cell];
     }
     if (base + position > UINT16_MAX) return 0;

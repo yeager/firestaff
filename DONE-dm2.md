@@ -4,8 +4,9 @@
 original program in DOSBox and compared pixel by pixel with Firestaff at the
 closest time of day. Views on a creature's own tile were left out. At first
 943 were identical. The following was corrected from `SKULLWIN` and the count
-rose to more than 1,200; most of the others differ by less than one percent of
-the pixels. The captures hold original art and are not in the repository.
+rose to 2,289. What is left in the views looked at by eye is nearly all
+creatures that had moved and pictures caught in another animation step. The
+captures hold original art and are not in the repository.
 
 - Mirrored walls use the mirrored cell's picture, and door jambs swap sides
   together with the walls (`c_gui_vp.cpp:666-684`, `2390-2445`).
@@ -15,6 +16,25 @@ the pixels. The captures hold original art and are not in the repository.
   second layer of wall ornaments follow the light.
 - Solid rock outside the map (tile class 7) draws nothing.
 - A closed trick wall stops torchlight and sight only when its bit 2 is clear.
+- Walls, hedges and trees behind nearer walls are left out as in the source
+  mask at `c_gui_vp.cpp:1705-1846`.
+- Wall ornaments, creatures and trees are drawn four squares away.
+- Doorways seen from the side, doors with a button beside the middle lane or
+  three squares away, and the light and button size of distant doors.
+- Gates between maps: the direction bits 10-11 of the teleporter, the picture
+  mirrored twice, solid rock beside a gate drawn as wall, and gates whose
+  second type 0x27 record carries a number from the other map's list.
+- Text boards on walls (four in the game: the pump, the reflector practice,
+  the boiler and the furnace), which were missing altogether.
+- Windows show what is behind them, and side ornaments in the outer lanes get
+  the width the picture asks for (words 0x14 and 0x15).
+- The shop's glass, coin row and signs; goods on the floor of a shop square
+  stay hidden. A door's strength, sound and look follow its map word 0x0e.
+- Daylight after loading a save follows the time of day at once.
+
+Thrown and shot items are drawn in flight (`c_gui_vp.cpp:3458`
+DM2_DRAW_FLYING_ITEM). Seen in play after throwing a shield, a sword, an axe
+and a rope from SKSAVE0; not compared with pictures from the original program.
 
 ## From New Game to the ending (PC DOS English, 2026-12)
 
