@@ -49,7 +49,7 @@ unavailable, the nearest expansion remains.
 
 ## Real-ESRGAN in V2.1
 
-Set **Scaling filter** to `REAL-ESRGAN` to draw the DM1 V2.1 dungeon view with
+Set **Scaling filter** to `REAL-ESRGAN` to draw the DM1 and CSB V2.1 dungeon view with
 the Real-ESRGAN network `realesr-general-x4v3`. It is off by default. Every
 other game and presentation treats the setting as linear filtering, except
 Original and V2.0, which keep nearest expansion.
@@ -74,7 +74,16 @@ another file. Real-ESRGAN is BSD 3-Clause
 partly on DIV2K pictures, which are offered for academic research only.
 
 `FIRESTAFF_NEURAL_TIMING=1 test_m11_dm1_neural_view_real` prints how long a new
-view takes.
+view takes. Measured 2026-12-31 on a Ryzen 9 9950X3D (GCC 15.3) that was busy with
+other programs (load 21 to 23 on 32 logical cores), three runs of 12 views:
+
+| Window | Smooth picture shown | Network done | Slowest view |
+| --- | --- | --- | --- |
+| 1280×800 | 28–30 ms | 119–138 ms | 161 ms |
+| 1920×1080 | 32 ms | 98–104 ms | 122 ms |
+| 3840×2160 | 76–105 ms | 122–155 ms | 314 ms |
+
+Peak memory was 226 MB in a 1920×1080 run.
 
 ## Side view and 4K frame times, 2026-12-30
 

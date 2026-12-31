@@ -22,5 +22,5 @@ Sean Barrett and contributors, used under its public domain dedication.
 `realesr-general-x4v3` from
 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), copyright (c) 2021
 Xintao Wang, converted to 16-bit numbers. The BSD 3-Clause license in
-`Real-ESRGAN-LICENSE.txt` applies. The DM1 V2.1 view uses it when the scaling
+`Real-ESRGAN-LICENSE.txt` applies. The V2.1 view of DM1 and CSB uses it when the scaling
 filter is set to `REAL-ESRGAN`.

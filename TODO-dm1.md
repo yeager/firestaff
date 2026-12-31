@@ -11,9 +11,9 @@
 
 ## Real-ESRGAN in V2.1
 
-Measure the [REAL-ESRGAN filter](docs/dm1/modern_display_scaling.md) on a real
-computer before it is offered in CSB. Its weights were partly trained on
-DIV2K pictures (academic use only). Settle that before a release includes them.
+The weights of the [REAL-ESRGAN filter](docs/dm1/modern_display_scaling.md) were
+partly trained on DIV2K pictures (academic use only). Settle that before a
+release includes them.
 
 ## Modern carved stone
 

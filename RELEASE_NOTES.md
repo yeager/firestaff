@@ -131,7 +131,7 @@
 
 - Scaling Filter has a new choice, FSR 1, for DM1 Modern. It was faster at 1920×1080 on the one computer measured, but slower at 4K. The dungeon view may then be drawn smaller when the graphics card falls behind, and is enlarged with sharp, smooth edges. The HUD is unaffected. Other games and modes treat it as Linear.
 
-- Scaling Filter has a new choice, REAL-ESRGAN, for Dungeon Master in V2.1. A neural network redraws the dungeon view with cleaner stone, creatures and outlines, while colors stay those of the original. It works in the background: each new view first shows a simpler smooth picture and sharpens when the network is done. It is off by default. Original mode is unchanged.
+- Scaling Filter has a new choice, REAL-ESRGAN, for Dungeon Master and Chaos Strikes Back in V2.1. A neural network redraws the dungeon view with cleaner stone, creatures and outlines, while colors stay those of the original. It works in the background: each new view first shows a simpler smooth picture and sharpens when the network is done. It is off by default. Original mode is unchanged.
 
 - DM1 Modern no longer redraws walls, floor and ceiling in every frame while the party stands still. Only creatures, items and their shadows are redrawn. On an integrated AMD chip at 1920×1080 a frame with three Mummies fell from about 72 to 38 ms. Set `FIRESTAFF_DM1_MODERN_KEEP_STILL=0` to turn this off.
 

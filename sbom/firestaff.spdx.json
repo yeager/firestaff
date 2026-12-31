@@ -72,7 +72,7 @@
     },
     {
       "SPDXID": "SPDXRef-Package-Real-ESRGAN",
-      "comment": "Network weights for the REAL-ESRGAN scaling filter in DM1 V2.1.",
+      "comment": "Network weights for the REAL-ESRGAN scaling filter in DM1 and CSB V2.1.",
       "copyrightText": "NOASSERTION",
       "downloadLocation": "https://github.com/xinntao/Real-ESRGAN",
       "filesAnalyzed": false,

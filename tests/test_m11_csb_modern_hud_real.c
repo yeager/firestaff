@@ -7,6 +7,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v22_wide_hud.h"
+#include "m11_neural_view.h"
 #include "render_sdl_m11.h"
 
 #include <SDL3/SDL.h>
@@ -161,6 +162,36 @@ static int carried(void)
     return ok;
 }
 
+/* V2.1 with the REAL-ESRGAN scaling filter: the smooth stand-in, then the
+ * finished view, around the same HUD. Other compilers have no network. */
+static int neural(const char *name, int dungeon)
+{
+    char label[64];
+    const int mode = view.presentationMode, filter = M11_Render_GetScaleFilter();
+    int ok;
+    view.presentationMode = M12_PRESENTATION_V21_UPSCALED;
+    M11_Render_SetScaleFilter(M11_SCALE_FILTER_REALESRGAN);
+    snprintf(label, sizeof(label), "%s-v21-first", name);
+    ok = page(label, 1, 0, 1);
+    if (ok && dungeon && M11_NeuralView_Wait(60000)) {
+        int w, h;
+        const uint8_t *rgba = M11_Render_GetPresentedRGBA(&w, &h);
+        const size_t size = rgba ? (size_t)w * h * 4u : 0u;
+        uint8_t *first = size ? malloc(size) : NULL;
+        ok = first != NULL;
+        if (ok) memcpy(first, rgba, size);
+        snprintf(label, sizeof(label), "%s-v21-realesrgan", name);
+        ok = ok && page(label, 1, 0, 1) &&
+            (rgba = M11_Render_GetPresentedRGBA(&w, &h)) != NULL &&
+            (size_t)w * h * 4u == size && memcmp(first, rgba, size);
+        free(first);
+    }
+    M11_NeuralView_Close();
+    M11_Render_SetScaleFilter(filter);
+    view.presentationMode = mode;
+    return ok;
+}
+
 static int left(int x, int y)
 {
     return M11_GameView_HandlePointerButton(&view, x, y, 2) == M11_GAME_INPUT_REDRAW;
@@ -228,6 +259,7 @@ int main(int argc, char **argv)
          profile->runtime.party_state.ChampionCount == 1);
     /* The 3D view needs OpenGL. Without it the indexed page is presented. */
     STEP(page("party", 0, getenv("FIRESTAFF_CSB_WIDE_MODERN") != NULL, 1));
+    STEP(neural("party", 1));
     STEP(carried());
     /* Draw C017 as after F0435. The F0807 receipt that the entrance route
      * needs for this page is not complete in this harness. */
@@ -236,6 +268,7 @@ int main(int argc, char **argv)
     view.presentationMode = M12_PRESENTATION_V22_MODERN;
     STEP(left(50, 10) && view.inventoryPanelActive);
     STEP(page("inventory", 1, 0, 1));
+    STEP(neural("inventory", 0));
     view.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     view.presentationWidth = 1280;
     view.presentationHeight = 800;

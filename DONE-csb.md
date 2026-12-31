@@ -1,3 +1,10 @@
+## Real-ESRGAN in V2.1
+
+CSB's V2.1 game pages can use the scaling filter REAL-ESRGAN like DM1's
+([how it works](docs/dm1/modern_display_scaling.md#real-esrgan-in-v21)), at each
+edition's own viewport place. Titles, story and endings keep the V2.1 picture.
+`m11_csb_modern_hud_real` checks it on the FM Towns files.
+
 ## Wall texts cut into the stone in CSB Modern
 
 F0107 (ReDMCSB DUNVIEW.C) draws a scribble for texts that are not straight

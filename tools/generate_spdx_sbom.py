@@ -142,7 +142,7 @@ def document() -> dict[str, object]:
                 "0.2.5.0",
                 "BSD-3-Clause",
                 "https://github.com/xinntao/Real-ESRGAN",
-                comment="Network weights for the REAL-ESRGAN scaling filter in DM1 V2.1.",
+                comment="Network weights for the REAL-ESRGAN scaling filter in DM1 and CSB V2.1.",
             ),
             package(
                 "SPDXRef-Package-Python",
