@@ -897,6 +897,42 @@ static int m11_csb_runtime_f0093_map(
 
 static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile);
 
+/* DUNVIEW.C F0093: on PC 3.4, Atari ST and Amiga the creatures of a map give
+ * colours 9 and 10 of the whole dungeon view. */
+static int m11_dm1_map_owns_creature_colours(const M11_GameViewState *state)
+{
+    return state &&
+        (state->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
+         state->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
+         state->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON) &&
+        (!strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") ||
+         !strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") ||
+         (!strcmp(state->sourceId, "dm1") &&
+          (state->assetLoader.atariStDm1 || state->assetLoader.dm1Amiga36 ||
+           (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian))));
+}
+
+static const struct DungeonMapDesc_Compat *m11_dm1_party_map(
+    const M11_GameViewState *state)
+{
+    const int map = state ? state->world.party.mapIndex : -1;
+    return state && state->world.dungeon && state->world.dungeon->maps && map >= 0 &&
+        map < (int)state->world.dungeon->header.mapCount
+        ? &state->world.dungeon->maps[map] : NULL;
+}
+
+/* DUNVIEW.C G0220/G2025: PC 3.4 (MEDIA712), Amiga 3.6 (MEDIA746) and Atari ST
+ * use the same D2/D3 colours. Amiga 2.x (MEDIA413) has 7 and 12 for D3 where
+ * the others have 3 and 10. */
+static CSB_V1_F0093PaletteProfilePc34 m11_dm1_creature_colour_profile(
+    const M11_GameViewState *state)
+{
+    if (state->assetLoader.atariStDm1) return CSB_V1_F0093_PALETTE_PROFILE_ATARI_ST;
+    return state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian
+        ? CSB_V1_F0093_PALETTE_PROFILE_PC34
+        : CSB_V1_F0093_PALETTE_PROFILE_VERSION3_F0695;
+}
+
 static int m11_creature_palette_for_depth(
         const M11_GameViewState* state,
         int creatureType,
@@ -928,33 +964,24 @@ static int m11_creature_palette_for_depth(
         for (i = 0; i < 16; ++i) palette[i] = (unsigned char)i;
         return 1;
     }
-    /* PC34 DUNVIEW.C F0115 copies D1 indices directly. F0093/F8160
-     * changes the viewport DAC entries 9 and 10 for the whole map.
-     * Keep those indices intact for the later viewport bank selection. */
-    if (depthIndex == 0 && state &&
-        (state->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
-         state->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
-         state->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON) &&
-        (!strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") ||
-         !strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611"))) {
+    /* DUNVIEW.C F0115 copies D1 indices directly. F0093 changes the viewport
+     * colours 9 and 10 for the whole map, so keep those indices intact for
+     * the palette that presents the frame. */
+    if (depthIndex == 0 && m11_dm1_map_owns_creature_colours(state)) {
         for (i = 0; i < 16; ++i) palette[i] = (unsigned char)i;
         return 1;
     }
     for (i = 0; i < 16; ++i) palette[i] = src[i];
 
-    /* PC 3.4 F0093 restores slots 9/10, then walks the current map's
+    /* F0093 restores slots 9/10, then walks the current map's
      * allowed-creature list. The last nonzero selector owns each slot for
      * every creature in the viewport, including the derived D2/D3 images.
      * Using the currently drawn creature here gives different colors to two
      * creatures sharing the same map palette. D1 remains indexed identity. */
-    if (state && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
-        (!strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") ||
-         !strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611"))) {
-        int mapIndex = state->world.party.mapIndex;
-        if (!state->world.dungeon || mapIndex < 0 ||
-            mapIndex >= (int)state->world.dungeon->header.mapCount) return 0;
-        return csb_v1_f0093_apply_replacement_palette_pc34(
-            &state->world.dungeon->maps[mapIndex], depthIndex, palette);
+    if (m11_dm1_map_owns_creature_colours(state)) {
+        const struct DungeonMapDesc_Compat *map = m11_dm1_party_map(state);
+        return map && csb_v1_f0093_apply_replacement_palette_for_profile_pc34(
+            map, depthIndex, m11_dm1_creature_colour_profile(state), palette);
     }
 
     /* ReDMCSB DUNVIEW.C F0093/F0695 changes the active VGA palette entries
@@ -1207,12 +1234,23 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                          int projectileAspectIndex,
                                          int kineticEnergy);
 static int m11_is_dm1_source_kind(M11_GameSourceKind kind);
-/* The English and the multilingual PC 3.4 edition (I34E, I34M). */
+/* The English and the multilingual PC 3.4 edition (I34E, I34M), and Amiga
+ * 3.6, whose C696 holds the same zones for the whole dungeon view. */
 static int m11_dm1_pc34_identity(const M11_GameViewState* state)
 {
     return state && m11_is_dm1_source_kind(state->sourceKind) &&
-        (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+        ((state->assetLoader.dm1Amiga36 && strcmp(state->sourceId, "dm1") == 0) ||
+         strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
          strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
+}
+
+/* The dungeon view layout of PC 3.4. Amiga 3.6 has the same C696 zones and
+ * the same MEDIA720 drawing paths, so its picture must be the same. */
+static int m11_dm1_pc34_view(const M11_GameViewState* state)
+{
+    return state &&
+        ((state->assetLoader.dm1Amiga36 && strcmp(state->sourceId, "dm1") == 0) ||
+         DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5));
 }
 
 static int m11_dm1_pc34_layout_active(const M11_GameViewState* state);
@@ -16128,7 +16166,9 @@ static int m11_compute_dungeon_palette_index(const M11_GameViewState* state);
  * dungeon palettes alongside their shared Amiga/DOS table. F0462 installs
  * row zero at STARTUP2.C:1274; DRAWVIEW.C:744,776,880,1040 selects rows as
  * light changes. The Atari values are 3-bit RGB register words, so expand
- * each channel to RGB6 without borrowing the PC VGA palette. */
+ * each channel to RGB6 without borrowing the PC VGA palette. MAIN.C E015
+ * switches the palette at scanlines 31 and 170: bank 0 is the bright top and
+ * bottom, banks 1..6 the dungeon rows with F0093's creature colours. */
 static int m11_dm1_atari_st_dungeon_palette_rgb6(
     const M11_GameViewState *state, uint8_t out_rgb6[256][3])
 {
@@ -16146,15 +16186,18 @@ static int m11_dm1_atari_st_dungeon_palette_rgb6(
         {0x000u,0x000u,0x000u,0x000u,0x066u,0x000u,0x000u,0x010u,
          0x200u,0x200u,0x100u,0x320u,0x000u,0x000u,0x002u,0x222u}
     };
-    int palette_index;
+    const struct DungeonMapDesc_Compat *map = m11_dm1_party_map(state);
     int color;
 
     if (!state || !out_rgb6 || !state->assetLoader.atariStDm1) return 0;
-    palette_index = m11_compute_dungeon_palette_index(state);
-    if (palette_index < 0) palette_index = 0;
-    if (palette_index > 5) palette_index = 5;
     for (color = 0; color < 256; ++color) {
-        const uint16_t source = dungeon_palette_rgb3[palette_index][color & 15];
+        const int bank = color >> M11_FB_LEVEL_SHIFT;
+        const int row = bank >= 1 && bank <= 6 ? bank - 1 : 0;
+        uint16_t source = dungeon_palette_rgb3[row][color & 15];
+        uint16_t creature[2];
+        if (bank >= 1 && bank <= 6 && ((color & 15) == 9 || (color & 15) == 10) &&
+            map && csb_v1_f0093_atari_st_palette_colors(map, row, creature))
+            source = creature[(color & 15) - 9];
         out_rgb6[color][0] = (uint8_t)(((source >> 8) & 7u) * 9u);
         out_rgb6[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
         out_rgb6[color][2] = (uint8_t)((source & 7u) * 9u);
@@ -16209,17 +16252,31 @@ static int m11_amiga_encode_runtime_framebuffer(
 }
 
 static int m11_dm1_amiga_apply_runtime_palette(
+    const M11_GameViewState *state,
     unsigned char* framebuffer, int width, int height,
     int dungeonLevel, int nonDungeonView)
 {
+    const struct DungeonMapDesc_Compat *map = m11_dm1_party_map(state);
+    CSB_V1_F0093Graphics558ReceiptPc34 graphics;
+    CSB_V1_F0093ReplacementPaletteReceiptPc34 owners;
     uint8_t rgb4[256][3];
     int raw;
+    memset(&owners, 0, sizeof(owners));
+    if (!csb_v1_f0093_pc34_graphics558_receipt(&graphics) ||
+        (map && !csb_v1_f0093_build_replacement_palette_receipt_pc34(
+            map, &graphics, &owners))) return 0;
     if (!framebuffer || width < 320 || height < 200 ||
         dungeonLevel < 0 || dungeonLevel > 5) return 0;
     for (raw = 0; raw < 256; ++raw) {
         const int bank = raw >> M11_FB_LEVEL_SHIFT;
-        const uint16_t source = s_amiga_dungeon_palette_rgb4[
+        uint16_t source = s_amiga_dungeon_palette_rgb4[
             bank >= 1 && bank <= 6 ? bank - 1 : 0][raw & M11_FB_INDEX_MASK];
+        if (bank >= 1 && bank <= 6 && (raw & M11_FB_INDEX_MASK) == 9)
+            source = graphics.replacement_sets[owners.palette_9.assigned
+                ? owners.palette_9.replacement_set_index : 8].dungeon_view_rgb[bank - 1];
+        if (bank >= 1 && bank <= 6 && (raw & M11_FB_INDEX_MASK) == 10)
+            source = graphics.replacement_sets[owners.palette_10.assigned
+                ? owners.palette_10.replacement_set_index : 12].dungeon_view_rgb[bank - 1];
         rgb4[raw][0] = (uint8_t)((source >> 8) & 15u);
         rgb4[raw][1] = (uint8_t)((source >> 4) & 15u);
         rgb4[raw][2] = (uint8_t)(source & 15u);
@@ -31639,11 +31696,18 @@ struct M11_ViewportCell;
  *  2. Sensor things with ornamentOrdinal 0..15 (explicit placement or
  *     explicit suppression of the random ornament)
  * Ref: ReDMCSB DUNGEON.C F0172 lines ~2189-2196. */
-/* GRAPHICS.DAT identities for the admitted IBM PC 3.4 editions. */
-static int m11_dm1_pc34_ornament_arithmetic(const M11_GameViewState *state)
+/* F0169 has 16-bit unsigned intermediates in PC 3.4 (Turbo C), Atari ST
+ * (Megamax C: MULU, LSR.W) and Amiga (Aztec C). The wider FM Towns compiler
+ * keeps 32 bits. The wrong width puts random alcoves, marks and grates on
+ * other squares than the original. */
+static int m11_dm1_word_ornament_arithmetic(const M11_GameViewState *state)
 {
-    return state && dm1_v1_f0169_pc34_admitted(
-        m11_is_dm1_source_kind(state->sourceKind), state->bootAssetMd5);
+    if (!state || !m11_is_dm1_source_kind(state->sourceKind)) return 0;
+    if (!strcmp(state->sourceId, "dm1") &&
+        (state->assetLoader.atariStDm1 || state->assetLoader.dm1Amiga36 ||
+         (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian)))
+        return 1;
+    return dm1_v1_f0169_pc34_admitted(1, state->bootAssetMd5);
 }
 
 static int m11_compute_floor_ornament_ordinal(
@@ -31707,9 +31771,9 @@ static int m11_compute_floor_ornament_ordinal(
         value2 = (unsigned int)(3000 + (mapIndex << 6) +
                                 (int)map->width + (int)map->height);
         const CSB_V1_BootProfile *profile = state->csbBootProfile;
-        if (m11_dm1_pc34_ornament_arithmetic(state)) {
-            /* DUNGEON.C F0169 and Turbo C's 16-bit unsigned arithmetic.
-             * Wrap before both shifts, as on the original IBM PC. */
+        if (m11_dm1_word_ornament_arithmetic(state)) {
+            /* DUNGEON.C F0169's 16-bit unsigned arithmetic wraps before
+             * both shifts. */
             idx = (int)csb_v1_f0169_native_index(
                 (uint16_t)(2000 + mapX * 32 + mapY), (uint16_t)value2,
                 ornSeed, 1);
@@ -51782,7 +51846,7 @@ static int m11_dm1_native_scent_window_owned(const M11_GameViewState* state)
 {
     return state && state->active && m11_is_dm1_source_kind(state->sourceKind) &&
         strcmp(state->sourceId, "dm1") == 0 &&
-        (DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) ||
+        (m11_dm1_pc34_view(state) ||
          m11_is_dm1_media009(state));
 }
 
@@ -67674,7 +67738,7 @@ static int m11_sample_viewport_cell_for_wall_face(
              * column alone cannot distinguish its side panel from its
              * front panel.  Preserve the legacy default for non-face
              * callers, which only request a cell summary. */
-            if (m11_dm1_pc34_ornament_arithmetic(state) &&
+            if (m11_dm1_word_ornament_arithmetic(state) &&
                 wallFaceRelativeDirection >= -1 &&
                 wallFaceRelativeDirection <= 1) {
                 viewDir = (viewDir + wallFaceRelativeDirection) & 3;
@@ -67712,7 +67776,7 @@ static int m11_sample_viewport_cell_for_wall_face(
                  * and M553 (left wall).  The incoming face direction is
                  * reversed for the two side panels. */
                 int sourceTurn = (viewDir - state->world.party.direction + 2) & 3;
-                if (m11_dm1_pc34_ornament_arithmetic(state) &&
+                if (m11_dm1_word_ornament_arithmetic(state) &&
                     wallFaceRelativeDirection >= -1 &&
                     wallFaceRelativeDirection <= 1) {
                     sourceTurn = wallFaceRelativeDirection + 2;
@@ -67727,8 +67791,8 @@ static int m11_sample_viewport_cell_for_wall_face(
                     (int)ornMap->width + (int)ornMap->height);
                 unsigned int seed = state->world.dungeon->header.ornamentRandomSeed;
                 int rndIdx;
-                if (m11_dm1_pc34_ornament_arithmetic(state)) {
-                    /* F0169 uses 16-bit unsigned intermediates on IBM PC. */
+                if (m11_dm1_word_ornament_arithmetic(state)) {
+                    /* F0169 uses 16-bit unsigned intermediates. */
                     rndIdx = (int)csb_v1_f0169_native_index(
                         (uint16_t)v1, (uint16_t)v2, (uint16_t)seed, 1);
                 } else {
@@ -67738,9 +67802,12 @@ static int m11_sample_viewport_cell_for_wall_face(
                 if (rndIdx < rwoc) {
                     cell.wallOrnamentOrdinal = rndIdx + 1; /* INDEX_TO_ORDINAL */
                     /* F0171:2445-2463 removes random alcoves from
-                     * out-of-map walls before F0172 processes sensors. */
-                    if (m11_dm1_pc34_ornament_arithmetic(state) &&
-                        (mapX < 0 || mapY < 0 || mapX >= ornMap->width ||
+                     * out-of-map walls before F0172 processes sensors, and
+                     * before MEDIA720 from imaginary walls too. */
+                    if (m11_dm1_word_ornament_arithmetic(state) &&
+                        ((cell.elementType == DUNGEON_ELEMENT_FAKEWALL &&
+                          m11_is_dm1_media009(state)) ||
+                         mapX < 0 || mapY < 0 || mapX >= ornMap->width ||
                          mapY >= ornMap->height)) {
                         m11_dm1_wire_current_map_alcove_list(
                             (M11_GameViewState*)state, state->world.party.mapIndex);
@@ -68071,7 +68138,7 @@ static int m11_dm1_front_door_button_hit(const M11_GameViewState* state, int x, 
            y >= frame->top_y && y <= frame->bottom_y;
 }
 
-static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
+static int m11_dm1_front_wall_zone_hit(M11_GameViewState* state,
     const M11_ViewportCell* front, int x, int y);
 
 /* DUNVIEW.C F0107:3922-24 copies the F0791 destination to C05.
@@ -68079,8 +68146,8 @@ static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
 static int m11_dm1_front_wall_click_point(M11_GameViewState *state,
     const M11_ViewportCell *front, int x, int y)
 {
-    if (m11_dm1_english_input_identity(state)) {
-        int hit = m11_dm1_pc_front_wall_zone_hit(state, front, x, y);
+    if (m11_dm1_source_inventory(state)) {
+        int hit = m11_dm1_front_wall_zone_hit(state, front, x, y);
         if (hit >= 0) return hit;
     }
     if (m11_dm1_english_input_identity(state) &&
@@ -68231,6 +68298,18 @@ static int m11_c080_grab_leader_hand(M11_GameViewState* state,
                 &plan, THING_GET_TYPE(item), subtype, 1, 0, 2) ||
             !plan.coordinate_binding_ready || plan.source_zone != alcove->sourceZone ||
             (int)plan.graphic_index != alcove->graphicsId) return 0;
+    } else if (viewCell == 2 && cell.elementType == DUNGEON_ELEMENT_WALL &&
+               m11_dm1_source_inventory(state)) {
+        /* Atari ST and Amiga F0115 draw every object of the alcove in turn
+         * and keep the last one as the one to take. */
+        unsigned short thing = m11_square_chain_head(&state->world,
+            state->world.party.mapIndex, targetMapX, targetMapY);
+        item = THING_NONE;
+        for (int n = 0; n < 256 && thing != THING_NONE && thing != THING_ENDOFLIST;
+             ++n, thing = m11_raw_next_thing(state->world.things, thing))
+            if (dm1_v1_thing_type_is_floor_item_pc34(THING_GET_TYPE(thing)) &&
+                (int)THING_GET_CELL(thing) == ((state->world.party.direction + 2) & 3))
+                item = thing;
     } else {
         item = m11_find_pile_top_item_on_square(
             &state->world,
@@ -69311,6 +69390,15 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
             * space for a held object, so F0375 and drop cells 2/3 apply. */
            !((square&1) && DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)!=THING_NONE))
             facingWall=1;
+    } else if (!m11_dm1_english_input_identity(state) && m11_dm1_source_inventory(state) &&
+               frontCell.valid) {
+        /* Atari ST F0377 asks for the drawn element: a closed imaginary wall
+         * is a wall, so a held object is dropped and not thrown. */
+        unsigned char square;
+        if (m11_get_square_byte(&state->world, state->world.party.mapIndex,
+                frontCell.mapX, frontCell.mapY, &square) &&
+            (square >> 5) == DUNGEON_ELEMENT_FAKEWALL && !(square & 4))
+            facingWall = 1;
     }
     alcoveItemHit = facingAlcove && m11_dm1_alcove_item_hit_test(state, x, y);
 
@@ -69540,7 +69628,7 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
         }
         /* CLIKVIEW.C F0377:452-478 checks the two party-square drop
          * zones before C05 even when the wall contains an alcove. */
-        if (facingWall && (!facingAlcove || m11_dm1_english_input_identity(state))) {
+        if (facingWall && (!facingAlcove || m11_dm1_source_inventory(state))) {
             int vc;
             for (vc = 0; vc < 2; ++vc) {
                 if (m11_point_in_source_box(localX, localY, g_objectPileBoxes[vc])) {
@@ -72316,7 +72404,7 @@ static int m11_draw_dm1_side_wall_host_receipt(
     }
     nativePc34 = m11_is_dm1_source_kind(state->sourceKind) &&
         strcmp(state->sourceId, "dm1") == 0 && !state->assetLoader.legacyDm1 &&
-        !state->assetLoader.atariStDm1 && !state->assetLoader.dm1Amiga36 &&
+        !state->assetLoader.atariStDm1 &&
         !state->assetLoader.csbAmiga && !state->assetLoader.csbFmtowns;
     if (nativePc34 && (receipt->pc34_zone == 710 || receipt->pc34_zone == 711)) {
         DM1_V1_LayoutZoneRectPc34 rect;
@@ -73615,7 +73703,7 @@ static void m11_draw_dm1_floor_pits(const M11_GameViewState* state,
         blit.width = pitBlit->width;
         blit.height = pitBlit->height;
         if (plan.relSide > 0 && m11_is_dm1_source_kind(state->sourceKind) &&
-            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            m11_dm1_pc34_view(state)) {
             m11_theron_place(THERON_DM1_PLACE_PIECE, blit.graphicIndex,
                              &blit.dstX, &blit.dstY, blit.width, blit.height, 1, 0, 0);
             unsigned int graphic = m11_wallset_graphic_index_for_state(
@@ -73969,7 +74057,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
     }
     if (onlyRelForward == 3 && (onlyRelSide == -2 || onlyRelSide == 2) &&
         m11_is_dm1_source_kind(state->sourceKind) && strcmp(state->sourceId, "dm1") == 0 &&
-        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+        m11_dm1_pc34_view(state)) {
         m11_draw_dm1_pc34_outer_floor_ornament(
             state, framebuffer, fbW, fbH, onlyRelSide);
         return;
@@ -74026,7 +74114,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
         blit.width = plan.blit.width;
         blit.height = plan.blit.height;
         if (m11_is_dm1_source_kind(state->sourceKind) &&
-            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            m11_dm1_pc34_view(state)) {
             m11_draw_dm1_pc34_native_floor_ornament(
                 state, framebuffer, fbW, fbH, plan.relForward, plan.relSide,
                 ornGlobalIdx, cell.floorOrnamentOrdinal);
@@ -74077,7 +74165,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
                 continue;
             }
             if (m11_is_dm1_source_kind(state->sourceKind) &&
-                DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+                m11_dm1_pc34_view(state)) {
                 m11_draw_dm1_pc34_native_floor_ornament(
                     state, framebuffer, fbW, fbH, plan.relForward, plan.relSide, 15, 0);
                 continue;
@@ -75553,7 +75641,7 @@ static int m11_dm1_pc_wall_ornaments(const M11_GameViewState* state)
     return state && m11_is_dm1_source_kind(state->sourceKind) &&
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
-        !state->assetLoader.dm1Amiga36 && state->assetLoader.fileState;
+        state->assetLoader.fileState;
 }
 
 static int m11_dm1_fmtowns_wall_ornaments(const M11_GameViewState* state)
@@ -75569,8 +75657,13 @@ static unsigned int m11_ornament_le16(const unsigned char* p)
     return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
 }
 
+static unsigned int m11_ornament_be16(const unsigned char* p)
+{
+    return ((unsigned int)p[0] << 8) | (unsigned int)p[1];
+}
+
 /* COORD.C F0639's selected C696, not the older Graphic558 G0205 boxes.
- * All nine PC ornament sets use the same authenticated 4 -> 3 viewport
+ * Amiga 3.6 has the same item in big-endian words. All nine ornament sets use the same authenticated 4 -> 3 viewport
  * chain. Reject a different chain rather than guessing its geometry. */
 static int m11_dm1_pc_ornament_layout(M11_GameViewState* state)
 {
@@ -75580,6 +75673,8 @@ static int m11_dm1_pc_ornament_layout(M11_GameViewState* state)
     unsigned char raw[16384], seen[135] = {0};
     size_t bytes, count, cursor;
     int roots = 0, records = 0;
+    unsigned int (*const word)(const unsigned char *) =
+        state->assetLoader.dm1Amiga36 ? m11_ornament_be16 : m11_ornament_le16;
     if (state->dm1PcWallOrnamentLayoutStatus)
         return state->dm1PcWallOrnamentLayoutStatus > 0;
     state->dm1PcWallOrnamentLayoutStatus = -1;
@@ -75594,13 +75689,13 @@ static int m11_dm1_pc_ornament_layout(M11_GameViewState* state)
         !F0474_MEMORY_LoadGraphic_CPSDF_Compat(item.offset,
             item.compressedByteCount, state->assetLoader.fileState, raw)) return 0;
     bytes = item.compressedByteCount;
-    if (m11_ornament_le16(raw) != 0xfc0d) return 0;
-    count = m11_ornament_le16(raw + 2);
+    if (word(raw) != 0xfc0d) return 0;
+    count = word(raw + 2);
     if (!count || count > 256 || count > (bytes - 4)/4) return 0;
     cursor = 4 + count*4;
     for (size_t bank = 0; bank < count; ++bank) {
-        unsigned int first = m11_ornament_le16(raw + 4 + bank*4);
-        unsigned int last = m11_ornament_le16(raw + 6 + bank*4);
+        unsigned int first = word(raw + 4 + bank*4);
+        unsigned int last = word(raw + 6 + bank*4);
         size_t length;
         if (last < first) return 0;
         length = ((size_t)last - first + 1)*8;
@@ -75609,7 +75704,7 @@ static int m11_dm1_pc_ornament_layout(M11_GameViewState* state)
             const unsigned char* p = raw + cursor + (zone-first)*8;
             int16_t record[4];
             if (zone != 3 && zone != 4 && (zone < 1004 || zone > 1138)) continue;
-            for (int i = 0; i < 4; ++i) record[i] = (int16_t)m11_ornament_le16(p+i*2);
+            for (int i = 0; i < 4; ++i) record[i] = (int16_t)word(p+i*2);
             if (zone == 3) {
                 if ((roots & 1) || record[0] != 9 || record[1] ||
                     record[2] != 224 || record[3] != 136) return 0;
@@ -75726,11 +75821,46 @@ static int m11_dm1_pc_front_wall_zone(M11_GameViewState* state,
     return 1;
 }
 
-static int m11_dm1_pc_front_wall_zone_hit(M11_GameViewState* state,
+/* Atari ST and Amiga 1.x/2.x: F0107 copies the G0205 box of the drawn front
+ * ornament to C05, so a small switch is where it is drawn. */
+static int m11_dm1_boxed_front_wall_zone(M11_GameViewState* state,
+    const M11_ViewportCell* front, DM1_WallOrnamentZoneBlitPc34* outZone)
+{
+    const unsigned char* box;
+    int map, global;
+    if (!front || !front->valid || front->elementType != DUNGEON_ELEMENT_WALL ||
+        front->wallOrnamentOrdinal <= 0 || front->wallOrnamentOrdinal > 16 ||
+        !state->world.dungeon || !state->world.dungeon->maps) return -1;
+    map = state->world.party.mapIndex;
+    if (map < 0 || map >= 32 || map >= state->world.dungeon->header.mapCount ||
+        front->wallOrnamentOrdinal > state->world.dungeon->maps[map].wallOrnamentCount)
+        return -1;
+    m11_ensure_ornament_cache(state, map);
+    if (!dm1_v1_ornament_cache_global_index_pc34(state->ornamentCacheLoaded[map],
+            state->wallOrnamentIndices[map], 16, front->wallOrnamentOrdinal, &global) ||
+        global < 0 || global >= 60 || !m11_dm1_media009_metadata(state)) return -1;
+    box = state->dm1NativeWallFrames[state->dm1NativeWallCoordinateSets[global]][12];
+    if (box[1] < box[0] || box[3] < box[2]) return -1;
+    memset(outZone, 0, sizeof(*outZone));
+    outZone->dstX = box[0]; outZone->width = box[1] - box[0] + 1;
+    outZone->dstY = box[2]; outZone->height = box[3] - box[2] + 1;
+    return 1;
+}
+
+static int m11_dm1_front_wall_zone(M11_GameViewState* state,
+    const M11_ViewportCell* front, DM1_WallOrnamentZoneBlitPc34* outZone)
+{
+    if (!m11_dm1_source_inventory(state)) return -1;
+    return m11_is_dm1_media009(state)
+        ? m11_dm1_boxed_front_wall_zone(state, front, outZone)
+        : m11_dm1_pc_front_wall_zone(state, front, outZone);
+}
+
+static int m11_dm1_front_wall_zone_hit(M11_GameViewState* state,
     const M11_ViewportCell* front, int x, int y)
 {
     DM1_WallOrnamentZoneBlitPc34 zone;
-    int found = m11_dm1_pc_front_wall_zone(state, front, &zone);
+    int found = m11_dm1_front_wall_zone(state, front, &zone);
     if (found <= 0) return found;
     return x >= zone.dstX && x < zone.dstX + zone.width &&
            y >= zone.dstY && y < zone.dstY + zone.height;
@@ -75744,14 +75874,14 @@ int M11_GameView_GetD1CWallOrnamentZone(const M11_GameViewState* state,
     if (!state || !state->active) {
         return 0;
     }
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_dm1_source_inventory(state)) {
         /* The zone a click has to hit, F0377: a small switch low on the wall
          * is not where a lock or a mirror is. */
         M11_ViewportCell front;
         DM1_WallOrnamentZoneBlitPc34 zone;
         memset(&front, 0, sizeof(front));
         if (m11_get_front_cell(state, &front) &&
-            m11_dm1_pc_front_wall_zone((M11_GameViewState*)state, &front, &zone) > 0) {
+            m11_dm1_front_wall_zone((M11_GameViewState*)state, &front, &zone) > 0) {
             if (outX) *outX = zone.dstX;
             if (outY) *outY = zone.dstY;
             if (outW) *outW = zone.width;
@@ -76433,7 +76563,7 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
         case 1: case 6: case 11: case 14: faceDirection = 1; break;
         default: break;
         }
-        if (!(m11_dm1_pc34_ornament_arithmetic(state)
+        if (!(m11_dm1_word_ornament_arithmetic(state)
                   ? m11_sample_viewport_cell_for_wall_face(
                         state, spec.relForward, spec.relSide, faceDirection, &cell)
                   : m11_sample_viewport_cell(
@@ -76855,7 +76985,7 @@ static void m11_draw_dm1_stairs(const M11_GameViewState* state,
         return;
     }
     if (onlyRelForward == 0 && onlyRelSide == 0 &&
-        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+        m11_dm1_pc34_view(state)) {
         M11_ViewportCell cell;
         if (!m11_sample_viewport_cell(state, 0, 0, &cell) || !cell.valid ||
             cell.elementType != DUNGEON_ELEMENT_STAIRS ||
@@ -76930,7 +77060,7 @@ static void m11_draw_dm1_stairs(const M11_GameViewState* state,
          * key made the stair backing opaque, most visibly in HoC. */
         if (dm1_v1_stairs_is_flipped_pc34(plan.relSide) &&
             m11_is_dm1_source_kind(state->sourceKind) &&
-            DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
+            m11_dm1_pc34_view(state)) {
             (void)m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW, fbH,
                 &blit, DM1_V1_STAIRS_TRANSPARENT_COLOR_PC34,
                 1 | M11_DM1_FLIP_FULL_BITMAP);
@@ -77218,7 +77348,7 @@ static int m11_draw_dm1_center_door_material_receipt(
            sizeof(s_m11_dm1_door_host_presentation_receipt));
     nativePc34 = m11_is_dm1_source_kind(state->sourceKind) &&
         strcmp(state->sourceId, "dm1") == 0 && !state->assetLoader.legacyDm1 &&
-        !state->assetLoader.atariStDm1 && !state->assetLoader.dm1Amiga36 &&
+        !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Fmtowns;
     for (i = 0; i < receipt->blitCount; ++i) {
         M11_DM1ZoneBlit blit =
@@ -112273,6 +112403,16 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
          state->assetLoader.dm1Amiga36) &&
         state->world.dungeon) {
         (void)m11_dm1_amiga_apply_runtime_palette(
+            state, framebuffer, framebufferWidth, framebufferHeight,
+            m11_compute_dungeon_palette_index(state),
+            state->inventoryPanelActive || state->candidateMirrorPanelActive ||
+                state->candidateMirrorRenameActive);
+    }
+
+    if (state && state->active && state->assetsAvailable &&
+        strcmp(state->sourceId, "dm1") == 0 && state->assetLoader.atariStDm1 &&
+        state->world.dungeon) {
+        (void)m11_amiga_encode_runtime_framebuffer(
             framebuffer, framebufferWidth, framebufferHeight,
             m11_compute_dungeon_palette_index(state),
             state->inventoryPanelActive || state->candidateMirrorPanelActive ||
@@ -115899,7 +116039,7 @@ int M11_GameView_ProbeApplyDm1AmigaRuntimePalette(
     int dungeonLevel, int nonDungeonView)
 {
     return m11_dm1_amiga_apply_runtime_palette(
-        framebuffer, width, height, dungeonLevel, nonDungeonView);
+        NULL, framebuffer, width, height, dungeonLevel, nonDungeonView);
 }
 
 void M11_GameView_ProbeDrawDm1ViewportBackground(

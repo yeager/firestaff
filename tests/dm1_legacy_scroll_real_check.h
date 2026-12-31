@@ -439,10 +439,22 @@ static int check_legacy_object_transfers(M11_GameViewState *state)
                                 (void)M11_GameView_HandlePointer(state, 60, 54, 1);
                                 (void)M11_GameView_HandlePointerButtonRelease(state, 60, 54, DM1_V1_MOUSE_MASK_LEFT_PC34);
                             }
+                            /* F0349 plays the swallow after the chewing. */
+                            for (int step = 0; state->v1FoodCommandPending && step < 1000; ++step) {
+                                static unsigned char meal[320 * 200];
+                                M11_GameView_Draw(state, meal, 320, 200);
+                                (void)M11_GameView_AcknowledgeFoodPresentation(state, state->v1FoodPresentationSerial);
+                                (void)M11_GameView_AdvanceFoodClockMs(state, 5);
+                            }
                             if (state->world.party.champions[0].food != 0 ||
                                 state->audioState.lastSoundIndex != DM1_SND_SWALLOW ||
                                 state->world.party.champions[1].food != amount ||
-                                state->world.party.activeChampionIndex != 0) return 0;
+                                state->world.party.activeChampionIndex != 0) {
+                                fprintf(stderr, "FAIL: meal food=%d/%d expected=0/%d sound=%d leader=%d\n",
+                                    state->world.party.champions[0].food, state->world.party.champions[1].food,
+                                    amount, state->audioState.lastSoundIndex, state->world.party.activeChampionIndex);
+                                return 0;
+                            }
                             if (state->assetLoader.atariStDm1 &&
                                 (state->audioState.backend != M11_AUDIO_BACKEND_SDL3 ||
                                  !state->audioState.sdlStream ||

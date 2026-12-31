@@ -16746,6 +16746,15 @@ if(BUILD_TESTING)
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
         LABELS "dm1;real-media;hud;skip-safe")
 
+    add_executable(test_m11_dm1_amiga36_view_real
+        tests/test_m11_dm1_amiga36_view_real.c)
+    target_link_libraries(test_m11_dm1_amiga36_view_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_amiga36_view_real COMMAND test_m11_dm1_amiga36_view_real)
+    set_tests_properties(m11_dm1_amiga36_view_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_AMIGA36_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Amiga_36.zip"
+        LABELS "dm1;real-media;viewport;skip-safe")
+
     add_executable(test_m11_dm1_formation_editions_real
         tests/test_m11_dm1_formation_editions_real.c)
     target_link_libraries(test_m11_dm1_formation_editions_real PRIVATE firestaff_m11)

@@ -34,7 +34,8 @@ static int label(const M11_GameViewState *s,int row,const char *name)
             int X=p.x+i*6+x,Y=p.y-4+y;
             if(X<r.x||X>=r.x+r.w||Y<r.y||Y>=r.y+r.h)continue;
             int on=M11_Font_GetPixel(&s->originalFont,ch*8+3+x,y)!=0;
-            if(frame[Y*320+X]!=(on?DM1_V1_ACTION_AREA_CYAN_PC34:0))return 0;
+            /* The high bits hold the palette of the scanline (MAIN.C E015). */
+            if((frame[Y*320+X]&15)!=(on?DM1_V1_ACTION_AREA_CYAN_PC34:0))return 0;
             ink+=on;
         }
     }

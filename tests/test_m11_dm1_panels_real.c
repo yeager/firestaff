@@ -245,6 +245,82 @@ static int check_meal(void)
     return 1;
 }
 
+static int place(int map, int x, int y, int direction)
+{
+    game.inventoryPanelActive = 0;
+    game.world.party.mapIndex = map;
+    game.world.party.mapX = x;
+    game.world.party.mapY = y;
+    game.world.party.direction = direction;
+    game.world.newPartyMapIndex = map;
+    (void)M11_GameView_AdvanceIdleTick(&game);
+    M11_GameView_Draw(&game, frame, 320, 200);
+    return game.world.party.mapIndex == map && game.world.party.mapX == x &&
+        game.world.party.mapY == y;
+}
+
+/* Level 3 keeps the Ra key in an alcove at 28,30 (F0377, F0373). */
+static int check_alcove(void)
+{
+    M11_Dm1FloorItemHostPresentationReceipt item;
+    unsigned short thing;
+    if (!place(2, 27, 30, 1)) return 0;
+    M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&item);
+    if (!item.valid) return 0;
+    click(item.destinationX + item.destinationW / 2,
+          item.destinationY + item.destinationH / 2);
+    thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&game);
+    if (thing == THING_NONE ||
+        dm1_v1_dungeon_get_object_type_pc34(game.world.things, thing) != 190) {
+        fprintf(stderr, "FAIL: alcove key not taken, hand %04x\n", thing);
+        return 0;
+    }
+    DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(&game);
+    return 1;
+}
+
+/* A click on the front wall counts where the ornament is drawn (F0107,
+ * F0377). Level 4 has a small switch on the wall at 17,31. Its closed
+ * imaginary wall at 5,12 stops a held object except on PC 3.4. */
+static int check_front_wall(void)
+{
+    int x, y, w, h, before, i;
+    const struct DungeonThings_Compat *things = game.world.things;
+    if (!place(3, 17, 30, 2) ||
+        !M11_GameView_GetD1CWallOrnamentZone(&game, &x, &y, &w, &h)) return 0;
+    if (w > 32 || h > 40 || y < 30 || x < 90 || x + w > 134) {
+        fprintf(stderr, "FAIL: switch at %d,%d size %dx%d\n", x, y, w, h);
+        return 0;
+    }
+    before = game.world.timeline.count;
+    click(x + w / 2, 33 + y - 10);
+    if (game.world.timeline.count != before) {
+        fputs("FAIL: the bare wall above the switch works\n", stderr);
+        return 0;
+    }
+    if (M11_GameView_HandlePointerButton(&game, x + w / 2, 33 + y + h / 2,
+            M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_IGNORED) {
+        fputs("FAIL: the switch does not work\n", stderr);
+        return 0;
+    }
+    (void)M11_GameView_HandlePointerButtonRelease(&game, x + w / 2,
+        33 + y + h / 2, M11_DM1_MOUSE_MASK_LEFT);
+    for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
+    for (i = 0; i < things->junkCount && things->junks[i].type != 29; ++i) {}
+    if (!place(3, 6, 12, 3) || i == things->junkCount ||
+        !DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(
+            &game, (unsigned short)(THING_TYPE_JUNK << 10 | i))) return 0;
+    before = game.world.projectiles.count;
+    click(112, 33 + 40);
+    i = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&game) == THING_NONE;
+    if (strcmp(game.bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") != 0 &&
+        (i || game.world.projectiles.count != before)) {
+        fputs("FAIL: thrown at a closed imaginary wall\n", stderr);
+        return 0;
+    }
+    return 1;
+}
+
 /* The saved portraits are the pictures of graphic 26. */
 static int check_save(const char *path)
 {
@@ -299,7 +375,7 @@ int main(int argc, char **argv)
         ok = check_save(save);
     } else if (ok) {
         ok = check_panels() && check_fireball() && check_inventory() &&
-            check_meal();
+            check_meal() && check_alcove() && check_front_wall();
     }
     M11_GameView_Shutdown(&game);
     if (ok) puts("PASS: DM1 panels");

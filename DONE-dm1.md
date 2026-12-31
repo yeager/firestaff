@@ -1,3 +1,31 @@
+## Walls, colours and switches on Atari ST and Amiga
+
+Compared picture by picture with PC 3.4 on original media:
+
+- Small switches on a front wall could not be pressed on Atari ST and Amiga
+  2.x, because the click area came from another table. It now follows the
+  place where the ornament is drawn (F0107, F0377). On Amiga 3.6 some of
+  these switches were invisible; it now uses its own layout (item 696).
+- Random alcoves, marks and floor grates stood on the wrong walls. F0169
+  works in 16 bits on Atari ST and Amiga as on PC. Atari ST and Amiga 2.x
+  have no random alcoves in imaginary walls.
+- Creatures take the map's own two colours on Atari ST and Amiga
+  (F0093/F0695). The darker light rows of Amiga 2.x were black there. PC 3.4
+  used the IIgs table for colour 9 and 10 at distance 3 and now uses its own.
+- Atari ST switches palette at scanlines 31 and 170 (MAIN.C E015), so the
+  top and bottom of the screen no longer darken with the dungeon.
+- Amiga 3.6 draws the whole dungeon view with the PC 3.4 layout, which its
+  file repeats exactly. The right door post is mirrored, the outer walls,
+  floor grates and stairs stand in place, and magic footprints show.
+- On Atari ST and Amiga a held object is dropped, not thrown, before a closed
+  imaginary wall, and the last drawn object in an alcove is the one taken.
+
+`m11_dm1_*_panels_real` presses a switch and empties an alcove in each
+edition, and `m11_dm1_amiga36_view_real` compares five views with PC 3.4.
+Of 7,804 views about 1,200 still differ between Amiga 3.6 and PC 3.4: its
+maps 0, 5 and 10 are one square wider, which moves the random marks, its
+creature pictures are cropped closer, and teleporter fields are random.
+
 ## The champion page on Atari ST and Amiga
 
 The inventory page lacked much of what PC 3.4 shows. Atari ST and Amiga 2.x

@@ -33,13 +33,14 @@ static int check_legacy_spell_panel_real(M11_GameViewState *state) {
     int atari = state->assetLoader.atariStDm1;
     int amiga = !atari && state->assetLoader.legacyDm1 &&
         state->assetLoader.legacyBigEndian;
-    int amigaPaletteLevel = amiga
+    /* Atari ST MAIN.C E015 also switches the palette at scanlines 31-170. */
+    int amigaPaletteLevel = (amiga || atari)
         ? M11_GameView_GetDungeonPaletteIndex(state) + 1 : 0;
     if ((!atari && !(state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian)) ||
         !state->originalFontAvailable || !background || !lines ||
         !background->pixels || !lines->pixels || background->width != 96 ||
         background->height != 33 || lines->width != 96 || lines->height != 36 ||
-        (amiga && (amigaPaletteLevel < 1 || amigaPaletteLevel > 6))) {
+        ((amiga || atari) && (amigaPaletteLevel < 1 || amigaPaletteLevel > 6))) {
         fputs("FAIL: legacy spell original C00996x33/C01196x36/font admission\n", stderr);
         return 0;
     }
@@ -83,10 +84,10 @@ static int check_legacy_spell_panel_real(M11_GameViewState *state) {
         for (int i=0; i<2; ++i)
             legacy_spell_glyph(expected,&state->originalFont,241+9*i,70,
                 state->dm1SpellCasting.input[caster].symbols[i],4,0);
-        /* The authentic Amiga palette pass encodes the dungeon row into the
+        /* The authentic Amiga and Atari ST palette pass encodes the dungeon row into the
          * framebuffer's high nibble after all UI layers are drawn. Compare
          * the final presented values, not the pre-palette indices. */
-        if (amiga) for (int y=42; y<75; ++y) for (int x=224; x<320; ++x) {
+        if (amiga || atari) for (int y=42; y<75; ++y) for (int x=224; x<320; ++x) {
             const int pixel = y * 320 + x;
             expected[pixel] = legacy_spell_amiga_palette_pixel(
                 expected[pixel], amigaPaletteLevel);
@@ -103,7 +104,7 @@ static int check_legacy_spell_panel_real(M11_GameViewState *state) {
     memset(actual, 15, sizeof(actual));
     M11_GameView_Draw(state, actual, 320, 200);
     for (int y=42; y<75; ++y) for (int x=224; x<320; ++x) {
-        const unsigned char expectedBlack = amiga
+        const unsigned char expectedBlack = (amiga || atari)
             ? legacy_spell_amiga_palette_pixel(0, amigaPaletteLevel) : 0;
         if (actual[y*320+x] != expectedBlack) {
             fprintf(stderr,"FAIL: closed legacy spell panel retains pixel%d,%d=%u\n",
