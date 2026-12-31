@@ -348,6 +348,58 @@ static void play(void)
     EXPECT(held() == 10);
 }
 
+/* A game saved on any level has to load again on that level. The party is put
+ * there; it has not walked. */
+static void save_and_load_every_level(M11_GameLaunchSpec spec,
+                                      const char *archive)
+{
+    char path[64];
+    unsigned mark = 5381u;
+    int levels = 1;
+    for (const char *c = archive; *c; ++c) mark = mark * 33u + (uint8_t)*c;
+    snprintf(path, sizeof(path), "dm2-level-save-%08x.dat", mark);
+    spec.savePath = path;
+    spec.sourceId = "dos-sksave-real";
+    for (int level = 0; level < levels && !failed; ++level) {
+        const DM2_V1_DungeonData *dungeon = NULL;
+        const DM2_V1_RecordPoolSet *pools = NULL;
+        const DM2_V1_AssetLoader *loader = NULL;
+        uint8_t *bytes = NULL;
+        size_t size = 0u;
+        int found = -1, map = -1, x = -1, y = -1;
+        FILE *file;
+        EXPECT(dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools,
+                                                            &loader));
+        if (failed || !dungeon) break;
+        levels = dungeon->level_count;
+        for (int at = 0; at < dungeon->level_widths[level] *
+                 dungeon->level_heights[level] && found < 0; ++at)
+            if (dm2_v1_dungeon_get_tile_raw(dungeon, level,
+                    at / dungeon->level_heights[level],
+                    at % dungeon->level_heights[level]) == 0x20) found = at;
+        if (found < 0) continue;
+        dm2_v1_runtime_set_position(level,
+            found / dungeon->level_heights[level],
+            found % dungeon->level_heights[level], EAST);
+        ticks(2);
+        EXPECT(dm2_v1_runtime_encode_sksave("LEVEL", &bytes, &size) && bytes);
+        file = bytes ? fopen(path, "wb") : NULL;
+        EXPECT(file && fwrite(bytes, 1u, size, file) == size);
+        if (file) fclose(file);
+        free(bytes);
+        M11_GameView_Shutdown(&view);
+        M11_GameView_Init(&view);
+        if (!M11_GameView_Start(&view, &spec)) {
+            printf("FAIL: a game saved on level %d does not load\n", level);
+            failed = 1;
+            break;
+        }
+        pose(&map, &x, &y, NULL);
+        EXPECT(map == level);
+    }
+    (void)remove(path);
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ROOT");
@@ -394,9 +446,10 @@ int main(void)
     }
     ticks(4);
     play();
+    if (!failed) save_and_load_every_level(spec, archive);
     M11_GameView_Shutdown(&view);
     if (!failed)
         printf("PASS: from New Game to a torch bought and sold in the village, "
-               "%d blows\n", blows);
+               "%d blows; a save on every level loads\n", blows);
     return failed;
 }

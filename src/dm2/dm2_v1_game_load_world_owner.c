@@ -975,6 +975,21 @@ rollback:
     return 0;
 }
 
+/* A sound that is not heard is an ordinary no-op (c_sfx.cpp:156-300): another
+ * level, a creature without that sound, a full queue, or walls in between.
+ * No walls can be asked for while a game loads, so that counts as unheard.
+ * It must never stop the creature or the game from loading. */
+static int dm2_v1_game_load_noise_is_silent(
+    const DM2_V1_SoundQueueReceipt *noise)
+{
+    return noise->rejected_map_gate || noise->rejected_query_miss ||
+           noise->rejected_positional_full || noise->rejected_immediate_full ||
+           noise->rejected_delayed_full || noise->rejected_duplicate ||
+           noise->rejected_sample_unresolved ||
+           noise->rejected_occlusion_unavailable ||
+           noise->rejected_occlusion_blocked;
+}
+
 int dm2_v1_game_load_world_owner_materialize_dynamic_caii(
     DM2_V1_GameLoadWorldOwner *owner,
     DM2_V1_GameLoadCaiiDynamicReceipt *out_receipt)
@@ -1187,10 +1202,7 @@ int dm2_v1_game_load_world_owner_materialize_dynamic_caii(
                     &sound_state, 0x0f, (int8_t)record[4],
                     (int8_t)something.noise_index, 0x46, 0x80,
                     candidate->x, candidate->y, 1, &env, &noise)) {
-                /* A non-audible map gate and a creature without this sound
-                 * are the source's normal no-ops (c_sfx.cpp:156-169). */
-                if (!noise.rejected_map_gate && !noise.rejected_query_miss)
-                    goto rollback;
+                if (!dm2_v1_game_load_noise_is_silent(&noise)) goto rollback;
                 ++receipt.noise_map_gate_count;
             } else {
                 ++receipt.noise_queue_count;
@@ -4006,8 +4018,7 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_moverec_timer(
     if (!party_move && !dm2_v1_sound_queue_noise_gen1(
             &sound_state, 3, 0, (int8_t)0x89, 0x61, 0x80,
             (int16_t)x, (int16_t)y, 1, &sound_env, &sound_receipt)) {
-        if (!sound_receipt.rejected_map_gate &&
-            !sound_receipt.rejected_query_miss) {
+        if (!dm2_v1_game_load_noise_is_silent(&sound_receipt)) {
             receipt.blocked_sound = 1;
             goto moverec_rollback;
         }
@@ -6965,7 +6976,7 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_alloc_creature_timer(
                 &sound_state, 0x0f, (int8_t)receipt.creature_type,
                 (int8_t)something.noise_index, 0x46, 0x80,
                 receipt.x, receipt.y, 1, &sound_env, &sound_receipt) &&
-            !sound_receipt.rejected_query_miss) {
+            !dm2_v1_game_load_noise_is_silent(&sound_receipt)) {
             receipt.blocked_sound = 1;
             goto alloc_creature_rollback;
         }
