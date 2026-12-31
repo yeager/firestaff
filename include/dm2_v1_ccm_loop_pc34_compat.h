@@ -183,6 +183,12 @@ typedef int32_t (*DM2_V1_CcmProceedCallback)(
  * result before updating slot byte@0x21, then suppresses the end requeue. */
 #define DM2_V1_CCM_PROCEED_SUPPRESS_REQUEUE INT32_MIN
 
+/* Makes the cloud of a dying creature (CREATE_CLOUD 0xffa8 with this
+ * strength on its own square). NULL turns it off. */
+typedef void (*DM2_V1_CcmCloudCallback)(void *context, int strength);
+void dm2_v1_ccm_set_cloud_callback(DM2_V1_CcmCloudCallback callback,
+                                   void *context);
+
 /* Bits of table1d607e (tblAIStats01) for this creature type; 0 when the
  * session has no GDAT strategy word for it. */
 int dm2_v1_ccm_strategy_flags(int creature_type, uint16_t *out_flags);

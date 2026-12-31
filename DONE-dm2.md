@@ -1,3 +1,29 @@
+## Bare hands, woken creatures and shop tables (2026-12)
+
+Differences 100-108 of the comparison with the DOS program. A diagnostic
+version matched 202 of 217 recordings; the other 15 have faults of their own.
+
+- A champion with an empty hand can punch, kick and shout. The commands come
+  from the champion's own entry, class 0x16.
+- A creature without a command wakes when it is struck: the source's index is
+  signed (`c_ai.cpp:5949`, `c_creature.cpp:566-635`).
+- Goods that a shopkeeper lays on a table reach the floor plates under it, and
+  goods taken away leave them (`c_creature.cpp:2411-2590`). This starts the
+  machine on map 8 that charges things. No recording shows the taking.
+- A struck creature turns towards the party (`c_creature.cpp:449`), also while
+  a save is loaded.
+- The puff of a dying creature is made before its next timer
+  (`c_ai.cpp:5487-5528`).
+- A creature stops a missile only near the middle of its square, and one
+  leaning in from the next square counts (`c_1c9a.cpp:23-150`).
+- A push spell makes the creature think again and feel it, and some creatures
+  can be pushed onto the party (`c_move.cpp:614-735`).
+- Moving a thing follows the live links of its square.
+- A new potion changes the champion's load (`c_events.cpp:2378-2398`). This was
+  found by reading; no recording shows it.
+- Three tests of the item pile on map 24 follow the present rules again. The
+  Macintosh one was only tried without its opening movie.
+
 ## Item icons, small things on the floor and explosions (2026-12)
 
 Item icons (`c_gui_draw.cpp:1307-1510`), read from the source and not compared

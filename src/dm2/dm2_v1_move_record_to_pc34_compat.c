@@ -53,6 +53,31 @@ static int move_sync_record_link(DM2_V1_RecordPoolSet *pool_set,
     return 1;
 }
 
+/* The pool is the live side: bring the links of a tile's chain into the
+ * dungeon image before the image is walked. A missile or an item that was
+ * appended to the pool alone would otherwise be cut off. */
+static void move_publish_tile_links(DM2_V1_RecordPoolSet *pool_set,
+                                    DM2_V1_DungeonData *dungeon,
+                                    int map, int x, int y)
+{
+    int16_t cursor, next;
+    int budget = 4096;
+    if (map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map])
+        return;
+    cursor = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    while (cursor != DM2_V1_RECORD_HANDLE_END &&
+           cursor != DM2_V1_RECORD_HANDLE_NULL && budget-- > 0) {
+        const uint8_t *live = dm2_v1_record_pool_address(pool_set, cursor);
+        uint8_t *image = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)cursor & 0x3fffu, NULL, NULL, NULL);
+        if (!live) return;
+        if (image) memcpy(image, live, 2u);
+        if (!dm2_v1_record_pool_next_link(pool_set, cursor, &next)) return;
+        cursor = next;
+    }
+}
+
 static DM2_V1_MoveRecordTrigger move_trigger;
 static void *move_trigger_context;
 
@@ -125,6 +150,9 @@ int dm2_v1_move_record_to(
         receipt->valid = 1;
         return 1;
     }
+
+    move_publish_tile_links(pool_set, dungeon, current_map, from_x, from_y);
+    move_publish_tile_links(pool_set, dungeon, current_map, dest_x, dest_y);
 
     /* CUT from source tile (unless from-nowhere). */
     if (!receipt->is_from_nowhere) {

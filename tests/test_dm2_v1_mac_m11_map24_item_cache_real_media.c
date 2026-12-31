@@ -6,10 +6,15 @@
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_skproject_core.h"
+#include "dm2_test_shop_goods.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The champion sheet's rectangles are inside the viewport, which starts this
+ * far down the screen. */
+#define VIEWPORT_Y 40
 
 static int floor_chain_contains(const DM2_V1_DungeonData *dungeon,
                                 uint16_t object)
@@ -87,7 +92,7 @@ int main(void)
         dm2_v1_runtime_get_party_y() != 1 ||
         dm2_v1_runtime_turn(1) != 0 ||
         dm2_v1_runtime_get_party_dir() != 3) goto fail;
-    for (int target_x = 6; target_x >= 5; --target_x) {
+    for (int target_x = 6; target_x >= 4; --target_x) {
         int moved = 0;
         for (int retry = 0; retry < 32; ++retry) {
             if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
@@ -105,55 +110,64 @@ int main(void)
         if (!view.dm2LastRuntimeFrameAccepted || !receipt.valid ||
             !ownership.valid || ownership.blocked_material_draws != 0)
             goto fail;
+        /* The counter hides the goods behind it (c_gui_vp.cpp:2905). */
+        if (receipt.item_material_plan_command_count != 0 ||
+            dm2_v1_runtime_last_item_material_trace_count() != 0) goto fail;
     }
+    /* The shop table (creature type 59) fills (3,1) and blocks the way, so
+     * the party is placed on the pile behind it, facing east. */
     stage = 5;
-    if (!receipt.item_material_plan_required ||
+    if (dm2_v1_runtime_move(3) == 0 || dm2_v1_runtime_get_party_x() != 4 ||
+        dm2_test_show_shop_goods(dungeon, 24, 2, 1) != 1) goto fail;
+    dm2_v1_runtime_set_position(24, 2, 1, 1);
+    M11_GameView_Draw(&view, pixels, 320, 200);
+    memset(&receipt, 0, sizeof(receipt));
+    memset(&ownership, 0, sizeof(ownership));
+    stage = 6;
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&receipt) || !receipt.valid ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) || !ownership.valid ||
+        ownership.blocked_material_draws != 0 ||
+        !receipt.item_material_plan_required ||
         !receipt.item_material_plan_consumed ||
-        receipt.item_material_plan_command_count != 85 ||
-        dm2_v1_runtime_last_item_material_trace_count() != 85 ||
-        ownership.item_gdat_blits != 85) goto fail;
-    for (int target_x = 4; target_x >= 3; --target_x) {
-        int moved = 0;
-        for (int retry = 0; retry < 32; ++retry) {
-            if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
-            dm2_v1_runtime_tick();
-        }
-        stage = 6;
-        if (!moved || dm2_v1_runtime_get_party_x() != target_x ||
-            dm2_v1_runtime_get_party_y() != 1) goto fail;
-        M11_GameView_Draw(&view, pixels, 320, 200);
-    }
+        receipt.item_material_plan_command_count != 36 ||
+        dm2_v1_runtime_last_item_material_trace_count() != 36 ||
+        ownership.item_gdat_blits != 36) goto fail;
     if (!dm2_v1_runtime_live_missile_selector_context(
             &live_dungeon, &pools, &loader) || live_dungeon != dungeon ||
-        !pools || !loader || !floor_chain_contains(dungeon, 0xa01du) ||
+        !pools || !loader || !floor_chain_contains(dungeon, 0x601eu) ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
-            0xa01du, pools, &cls1, &cls1_receipt) || !cls1_receipt.valid ||
+            0x601eu, pools, &cls1, &cls1_receipt) || !cls1_receipt.valid ||
         !dm2_v1_skproject_query_cls2_from_record(
-            0xa01du, pools, &cls2, &cls2_receipt) || !cls2_receipt.valid ||
+            0x601eu, pools, &cls2, &cls2_receipt) || !cls2_receipt.valid ||
         cls1 != 19u || cls2 != 14u) goto fail;
     {
-        const uint8_t *record = dm2_v1_record_pool_address(pools, (int16_t)0xa01du);
-        if (!record || !pools->source_words_big_endian ||
-            record[2] != 0x8eu || record[3] != 0x0fu) goto fail;
+        const uint8_t *record = dm2_v1_record_pool_address(pools, (int16_t)0x601eu);
+        /* The loader holds the Macintosh records little-endian. */
+        if (!record || pools->source_words_big_endian ||
+            record[2] != 0x0fu || record[3] != 0x8eu) goto fail;
     }
+    /* 0x601e is the potion the other editions' tests take. The Mac potion
+     * 0xa01d lies under the rest of its pile and cannot be clicked from any
+     * square next to it. */
     stage = 7;
     for (int y = 40; y < 176 && click_x < 0; ++y)
         for (int x = 0; x < 224; ++x) {
             DM2_V1_RuntimeViewportClickReceipt hit;
             if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
                 hit.accepted && hit.target_kind == 1u &&
-                ((uint16_t)hit.object_id & 0x3fffu) == 0x201du) {
+                ((uint16_t)hit.object_id & 0x3fffu) == 0x201eu) {
                 click_x = x;
                 click_y = y;
                 selected = (uint16_t)hit.object_id;
                 break;
             }
         }
-    if (click_x < 0 || selected != 0xa01du ||
+    if (click_x < 0 || selected != 0x601eu ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
         M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != selected ||
+        dm2_v1_runtime_get_leader_hand_object() != (selected & 0x3fffu) ||
         floor_chain_contains(dungeon, selected) ||
         dm2_v1_runtime_route_viewport_click(click_x, click_y,
             &(DM2_V1_RuntimeViewportClickReceipt){0})) goto fail;
@@ -178,37 +192,66 @@ int main(void)
         mouth_rect.rect.w <= 0 || mouth_rect.rect.h <= 0) goto fail;
     M11_GameView_Draw(&view, pixels, 320, 200);
     /* Macintosh C8 glyphs use direct indices, not a local palette. */
-    if (!inventory_glyph_matches(loader, pixels, 0x25, 0x221u, 8u) ||
-        !inventory_glyph_matches(loader, pixels, 0x20, 0x222u, 8u)) goto fail;
+    if (!inventory_glyph_matches(loader, pixels + VIEWPORT_Y * 320u, 0x25,
+            0x221u, 8u) ||
+        !inventory_glyph_matches(loader, pixels + VIEWPORT_Y * 320u, 0x20,
+            0x222u, 8u)) goto fail;
     {
         DM2_V1_BootExpandedRectReceipt slot_rect;
+        DM2_V1_InterfaceRect slot_blit;
+        uint32_t brought;
+        int slot_x = 0, slot_y = 0;
         DM2_V1_RuntimeInventoryIconSource icon;
         DM2_V1_QueryGdatSummaryImageReceipt image;
         memset(&slot_rect, 0, sizeof(slot_rect));
         int rect_ok = dm2_v1_boot_query_expanded_rect_receipt(profile, 0x1ffu,
                 &slot_rect);
-        int click = rect_ok && slot_rect.valid ?
-            M11_GameView_HandlePointerButton(&view,
-                slot_rect.rect.x + slot_rect.rect.w / 2,
-                slot_rect.rect.y + slot_rect.rect.h / 2,
+        memset(&slot_blit, 0, sizeof(slot_blit));
+        if (rect_ok && slot_rect.valid &&
+            dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x1ffu,
+                slot_rect.rect.w, slot_rect.rect.h, &slot_blit)) {
+            slot_x = slot_blit.x + slot_blit.w / 2;
+            slot_y = VIEWPORT_Y + slot_blit.y + slot_blit.h / 2;
+        }
+        /* The legs slot holds what the champion brought and refuses a
+         * flask. */
+        if (slot_x <= 0 ||
+            M11_GameView_HandlePointerButton(&view, slot_x, slot_y,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
+            dm2_v1_runtime_get_champion_inventory_object(0, 4) != 0x180du ||
+            dm2_v1_runtime_get_leader_hand_object() !=
+                (selected & 0x3fffu)) goto fail;
+        /* The ready hand takes it. The first champion brings his own things
+         * (startend.cpp:1138-1167); a click on a filled slot swaps them. */
+        rect_ok = dm2_v1_boot_query_expanded_rect_receipt(profile, 0x1fbu,
+            &slot_rect);
+        if (!rect_ok || !slot_rect.valid ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x1fbu,
+                slot_rect.rect.w, slot_rect.rect.h, &slot_blit)) goto fail;
+        slot_x = slot_blit.x + slot_blit.w / 2;
+        slot_y = VIEWPORT_Y + slot_blit.y + slot_blit.h / 2;
+        brought = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+        int click = brought == 0x1416u ?
+            M11_GameView_HandlePointerButton(&view, slot_x, slot_y,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) : M11_GAME_INPUT_IGNORED;
         if (!rect_ok || !slot_rect.valid ||
             click != M11_GAME_INPUT_REDRAW ||
-            dm2_v1_runtime_get_champion_inventory_object(0, 4) != selected ||
-            dm2_v1_runtime_get_leader_hand_object() != 0u ||
-            !dm2_v1_runtime_get_inventory_icon_source(0, 4, &icon) ||
+            dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
+                (selected & 0x3fffu) ||
+            dm2_v1_runtime_get_leader_hand_object() != brought ||
+            !dm2_v1_runtime_get_inventory_icon_source(0, 0, &icon) ||
             !dm2_v1_query_gdat_summary_image_receipt(loader,
                 icon.category, icon.item_type, icon.image_field, &image)) goto fail;
         {
             DM2_V1_SessionState in_slot;
             if (!dm2_v1_runtime_get_session_snapshot(&in_slot) ||
                 ((const DM2_ChampionRecord *)in_slot.champion_data[0])
-                    ->inventory[4] != selected) goto fail;
+                    ->inventory[0] != (selected & 0x3fffu)) goto fail;
         }
-        /* The retail map-24 record carries orientation bit 15. Verify its
-         * live inventory picture against the original Mac GDAT, not merely
-         * the record transfer. SKWIN/SkWinCore.cpp:36266-36275 retains the
-         * upper possession bits; DRAW_ITEM_ICON uses the slot RAW4 rect. */
+        /* The retail map-24 record lies on the floor with corner bit 14,
+         * which the pickup drops. Verify its live inventory picture against
+         * the original Mac GDAT, not merely the record transfer.
+         * DRAW_ITEM_ICON uses the slot RAW4 rect. */
         {
             DM2_V1_InterfaceRect destination;
             DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
@@ -223,14 +266,14 @@ int main(void)
             if (!icon_pixels || image.colors != 16u ||
                 image.metadata.bits_per_pixel != 4u ||
                 (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
-                !dm2_v1_boot_query_blit_rect_details(profile, 0x1ffu,
+                !dm2_v1_boot_query_blit_rect_details(profile, 0x1fbu,
                     width, height, &destination, &source_x, &source_y) ||
                 source_x < 0 || source_y < 0 || destination.x < 0 ||
                 destination.y < 0 || destination.w <= 0 || destination.h <= 0 ||
                 source_x + destination.w > width ||
                 source_y + destination.h > height ||
                 destination.x + destination.w > 320 ||
-                destination.y + destination.h > 200) {
+                destination.y + destination.h > 200 - VIEWPORT_Y) {
                 dm2_v1_asset_free_pixels(icon_pixels);
                 goto fail;
             }
@@ -241,13 +284,13 @@ int main(void)
                         (size_t)width + (size_t)(source_x + x)];
                     if (index == 0x0cu) continue;
                     if (index >= 16u ||
-                        pixels[(size_t)(destination.y + y) * 320u +
+                        pixels[(size_t)(VIEWPORT_Y + destination.y + y) * 320u +
                             (size_t)(destination.x + x)] !=
                                 image.palette16[index]) {
                         fprintf(stderr, "Mac icon mismatch x=%d y=%d index=%u actual=%u expected=%u\n",
                             x, y, index,
-                            pixels[(size_t)(destination.y + y) * 320u +
-                                (size_t)(destination.x + x)],
+                            pixels[(size_t)(VIEWPORT_Y + destination.y + y) *
+                                320u + (size_t)(destination.x + x)],
                             index < 16u ? image.palette16[index] : 0u);
                         dm2_v1_asset_free_pixels(icon_pixels);
                         goto fail;
@@ -260,43 +303,47 @@ int main(void)
                 goto fail;
             }
         }
-        M11_GameView_HandlePointerButtonRelease(&view,
-            slot_rect.rect.x + slot_rect.rect.w / 2,
-            slot_rect.rect.y + slot_rect.rect.h / 2,
+        M11_GameView_HandlePointerButtonRelease(&view, slot_x, slot_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34);
-        if (M11_GameView_HandlePointerButton(&view,
-                slot_rect.rect.x + slot_rect.rect.w / 2,
-                slot_rect.rect.y + slot_rect.rect.h / 2,
+        if (M11_GameView_HandlePointerButton(&view, slot_x, slot_y,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW) goto fail;
-        M11_GameView_HandlePointerButtonRelease(&view,
-            slot_rect.rect.x + slot_rect.rect.w / 2,
-            slot_rect.rect.y + slot_rect.rect.h / 2,
+        M11_GameView_HandlePointerButtonRelease(&view, slot_x, slot_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34);
-        if (dm2_v1_runtime_get_champion_inventory_object(0, 4) != 0u ||
-            dm2_v1_runtime_get_leader_hand_object() != selected) goto fail;
+        if (dm2_v1_runtime_get_champion_inventory_object(0, 0) != brought ||
+            dm2_v1_runtime_get_leader_hand_object() !=
+                (selected & 0x3fffu)) goto fail;
         {
             DM2_V1_ItemFitForEquipReceipt fit;
             DM2_V1_ClickItemSlotReceipt source_click;
+            const uint32_t pack =
+                dm2_v1_runtime_get_champion_inventory_object(0, 13);
             memset(&source_click, 0, sizeof(source_click));
             if (!dm2_v1_is_item_fit_for_equip_receipt(loader, 19, 14,
                     13, 0, 0, &fit) || !fit.accepted || !fit.result ||
-                dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u ||
+                pack != 0x28beu ||
                 !dm2_v1_runtime_click_item_slot(21, &source_click) ||
                 !source_click.handled || !source_click.item_swapped ||
-                dm2_v1_runtime_get_champion_inventory_object(0, 13) != selected ||
-                dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto fail;
+                dm2_v1_runtime_get_champion_inventory_object(0, 13) !=
+                    (selected & 0x3fffu) ||
+                dm2_v1_runtime_get_leader_hand_object() != pack) goto fail;
             memset(&source_click, 0, sizeof(source_click));
             if (!dm2_v1_runtime_click_item_slot(21, &source_click) ||
                 !source_click.handled || !source_click.item_swapped ||
-                dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u ||
-                dm2_v1_runtime_get_leader_hand_object() != selected) goto fail;
+                dm2_v1_runtime_get_champion_inventory_object(0, 13) != pack ||
+                dm2_v1_runtime_get_leader_hand_object() !=
+                    (selected & 0x3fffu)) goto fail;
         }
     }
-    if (M11_GameView_HandlePointerButton(&view,
-            mouth_rect.rect.x + mouth_rect.rect.w / 2,
-            mouth_rect.rect.y + mouth_rect.rect.h / 2,
-            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
-        goto fail;
+    {
+        DM2_V1_InterfaceRect mouth_blit;
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x221u,
+                mouth_rect.rect.w, mouth_rect.rect.h, &mouth_blit) ||
+            M11_GameView_HandlePointerButton(&view,
+                mouth_blit.x + mouth_blit.w / 2,
+                VIEWPORT_Y + mouth_blit.y + mouth_blit.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+            goto fail;
+    }
     stage = 10;
     if (!dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
         hero_after.cur_hp != hero_before.max_hp ||
@@ -310,7 +357,8 @@ int main(void)
         uint16_t flask = (uint16_t)dm2_v1_runtime_get_leader_hand_object();
         uint8_t flask_cls1 = 0xffu, flask_cls2 = 0xffu;
         const uint8_t *pool_record, *raw_record;
-        if (flask == 0xffffu || flask == selected ||
+        /* Drinking turns the same DB8 record into the empty flask. */
+        if (flask != (selected & 0x3fffu) ||
             snapshot.original_leader_hand_object != flask ||
             !dm2_v1_skproject_query_cls1_from_record_ex(flask, pools,
                 &flask_cls1, &cls1_receipt) || !cls1_receipt.valid ||
@@ -322,7 +370,7 @@ int main(void)
             !(raw_record = dm2_v1_dungeon_get_thing_record(dungeon,
                 flask, NULL, NULL, NULL)) ||
             memcmp(pool_record, raw_record, 4u) != 0 ||
-            pool_record[2] != 0x14u || pool_record[3] != 0x00u)
+            pool_record[2] != 0x00u || pool_record[3] != 0x14u)
             goto fail;
     }
     M11_GameView_Shutdown(&view);

@@ -21,6 +21,16 @@
 
 #include "dm2_v1_creature.h"
 
+static DM2_V1_CcmCloudCallback ccm_cloud;
+static void *ccm_cloud_context;
+
+void dm2_v1_ccm_set_cloud_callback(DM2_V1_CcmCloudCallback callback,
+                                   void *context)
+{
+    ccm_cloud = callback;
+    ccm_cloud_context = context;
+}
+
 /* table1d607e, bound verbatim from skproject/SKULLWIN/mdata.c:1564-1613
  * (struct s_fourb[0x2f] — 4 bytes per entry).  Per-module source-locked
  * copy, same rationale as the CAII and creature_something modules:
@@ -418,6 +428,10 @@ int dm2_v1_ccm_message_loop(
              * system is unproven: receipted, never simulated. */
             receipt->cloud_would_create = 1;
             receipt->cloud_id = cloud_id;
+            /* c_ai.cpp:5487-5528 makes it before the creature's timer is
+             * queued again, so it takes the slot which that timer gave
+             * back; the slot decides the order within a tick. */
+            if (ccm_cloud) ccm_cloud(ccm_cloud_context, cloud_id);
         }
     }
 

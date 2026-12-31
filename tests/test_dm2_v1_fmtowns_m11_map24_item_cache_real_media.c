@@ -6,6 +6,7 @@
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_skproject_core.h"
 #include "dm2_v1_startup_menu.h"
+#include "dm2_test_shop_goods.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,6 +47,7 @@ int main(void)
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
     uint32_t hand_slot_before = 0u;
     uint8_t pixels[320u * 200u];
+    int click_x = -1, click_y = -1;
     int stage = 0, started = 0;
 
     if (!archive || !archive[0]) return 77;
@@ -73,13 +75,11 @@ int main(void)
         !menu.valid || menu.new_game.w <= 0 || menu.new_game.h <= 0)
         goto fail;
     stage = 2;
+    /* New Game takes the first champion itself and enters the dungeon
+     * (startend.cpp::DM2_GAME_LOAD). */
     if (M11_GameView_HandlePointerButton(&view,
             menu.new_game.x + menu.new_game.w / 2,
             menu.new_game.y + menu.new_game.h / 2,
-            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        !view.dm2State.startup_menu_active || view.dm2State.level_loaded ||
-        !dm2_v1_boot_prepared_new_game_world_readonly(profile) ||
-        M11_GameView_HandlePointerButton(&view, 100, 60,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         view.dm2State.startup_menu_active || !view.dm2State.level_loaded)
         goto fail;
@@ -93,7 +93,7 @@ int main(void)
         dm2_v1_runtime_get_party_y() != 1 ||
         dm2_v1_runtime_turn(1) != 0 ||
         dm2_v1_runtime_get_party_dir() != 3) goto fail;
-    for (int target_x = 6; target_x >= 5; --target_x) {
+    for (int target_x = 6; target_x >= 4; --target_x) {
         int moved = 0;
         for (int retry = 0; retry < 32; ++retry) {
             if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
@@ -111,38 +111,51 @@ int main(void)
         if (!view.dm2LastRuntimeFrameAccepted || !receipt.valid ||
             !ownership.valid || ownership.blocked_material_draws != 0)
             goto fail;
-        if (target_x == 6 && (receipt.item_material_plan_required ||
-            dm2_v1_runtime_last_item_material_trace_count() != 0)) goto fail;
+        /* The counter hides the goods behind it (c_gui_vp.cpp:2905). */
+        if (receipt.item_material_plan_command_count != 0 ||
+            dm2_v1_runtime_last_item_material_trace_count() != 0) goto fail;
     }
+    /* The shop table (creature type 59) fills (3,1) and blocks the way, so
+     * the party is placed on the pile behind it, facing east. */
     stage = 6;
-    if (!receipt.item_material_plan_required ||
-        !receipt.item_material_plan_consumed ||
-        receipt.item_material_plan_command_count != 86 ||
-        dm2_v1_runtime_last_item_material_trace_count() != 86)
+    dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    if (dm2_v1_runtime_move(3) == 0 || dm2_v1_runtime_get_party_x() != 4 ||
+        !dungeon || dm2_test_show_shop_goods(dungeon, 24, 2, 1) != 1)
         goto fail;
-    for (int target_x = 4; target_x >= 3; --target_x) {
-        int moved = 0;
-        for (int retry = 0; retry < 32; ++retry) {
-            if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
-            dm2_v1_runtime_tick();
+    dm2_v1_runtime_set_position(24, 2, 1, 1);
+    M11_GameView_Draw(&view, pixels, 320, 200);
+    memset(&receipt, 0, sizeof(receipt));
+    stage = 7;
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&receipt) || !receipt.valid ||
+        !receipt.item_material_plan_required ||
+        !receipt.item_material_plan_consumed ||
+        receipt.item_material_plan_command_count != 36 ||
+        dm2_v1_runtime_last_item_material_trace_count() != 36)
+        goto fail;
+    for (int y = 0; y < 200 && click_x < 0; ++y)
+        for (int x = 0; x < 320; ++x) {
+            DM2_V1_RuntimeViewportClickReceipt hit;
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                (uint16_t)hit.object_id == 0x601eu) {
+                click_x = x;
+                click_y = y;
+                break;
+            }
         }
-        stage = 7;
-        if (!moved || dm2_v1_runtime_get_party_x() != target_x ||
-            dm2_v1_runtime_get_party_y() != 1) goto fail;
-        M11_GameView_Draw(&view, pixels, 320, 200);
-        if (!view.dm2LastRuntimeFrameAccepted) goto fail;
-    }
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
     memset(&click, 0, sizeof(click));
     stage = 8;
     if (!dungeon || !floor_chain_contains(dungeon, 0x601eu) ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
-        !dm2_v1_runtime_route_viewport_click(115, 125, &click) ||
+        click_x < 0 ||
+        !dm2_v1_runtime_route_viewport_click(click_x, click_y, &click) ||
         !click.accepted || click.target_kind != 1u ||
         (uint16_t)click.object_id != 0x601eu)
         goto fail;
     stage = 9;
-    if (M11_GameView_HandlePointerButton(&view, 115, 125,
+    if (M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
         goto fail;
     stage = 10;
@@ -169,15 +182,15 @@ int main(void)
     hand_slot_before = dm2_v1_runtime_get_champion_inventory_object(0, 0);
     if (!dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
         hero_before.cur_hp != hero_before.max_hp ||
-        hero_before.party_position != 0 ||
-        dm2_v1_runtime_get_party_dir() != 3 ||
+        hero_before.party_position != 1 ||
+        dm2_v1_runtime_get_party_dir() != 1 ||
         !dm2_v1_dungeon_input_owner_init_fmtowns(&input_owner, profile))
         goto fail;
     memset(&hand_route, 0, sizeof(hand_route));
-    if (!dm2_v1_dungeon_input_owner_route(&input_owner, 282, 45,
+    if (!dm2_v1_dungeon_input_owner_route(&input_owner, 234, 45,
             DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL, &hand_route) ||
-        !hand_route.accepted || hand_route.event_index != 118u ||
-        M11_GameView_HandlePointerButton(&view, 282, 45,
+        !hand_route.accepted || hand_route.event_index != 116u ||
+        M11_GameView_HandlePointerButton(&view, 234, 45,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_active_champion_index() != 0 ||
         dm2_v1_runtime_get_active_hand() != 0) goto fail;
@@ -198,14 +211,37 @@ int main(void)
         mouth_route.native_rect.rect.w != 16 ||
         mouth_route.native_rect.rect.h != 16)
         goto fail;
+    /* M11 draws FM Towns with the PC inventory sheet, so click the point
+     * that the PC view routes to the mouth. */
+    click_x = click_y = -1;
     stage = 15;
-    if (M11_GameView_HandlePointerButton(&view, 120, 40,
+    {
+        DM2_V1_DungeonInputOwner pc_owner;
+        if (!dm2_v1_dungeon_input_owner_init(&pc_owner,
+                profile->graphics_md5)) goto fail;
+        for (int y = 0; y < 200 && click_x < 0; ++y)
+            for (int x = 0; x < 224; ++x) {
+                DM2_V1_DungeonInputReceipt route;
+                if (dm2_v1_dungeon_input_owner_route_pc_view(
+                        &pc_owner,
+                        DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                        (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                        NULL, NULL, &route) && route.accepted &&
+                    route.event_index == 70u) {
+                    click_x = x;
+                    click_y = y;
+                    break;
+                }
+            }
+    }
+    if (click_x < 0 ||
+        M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
         goto fail;
     stage = 16;
     if (!dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
-        hero_after.cur_hp != hero_before.cur_hp +
-                             hero_before.max_hp / 13 ||
+        /* A potion stops at full health (c_hero.cpp:3319-3331). */
+        hero_after.cur_hp != hero_before.max_hp ||
         dm2_v1_runtime_get_champion_inventory_object(0, 0) !=
             hand_slot_before ||
         floor_chain_contains(dungeon, 0x601eu) ||
@@ -230,7 +266,7 @@ int main(void)
             goto fail;
     }
     M11_GameView_Shutdown(&view);
-    puts("PASS: original FM Towns map-24 DB8 pickup and M11 mouth raise HP and yield empty flask");
+    puts("PASS: original FM Towns map-24 DB8 pickup and M11 mouth keep full HP and yield empty flask");
     return 0;
 fail:
     if (started) M11_GameView_Shutdown(&view);

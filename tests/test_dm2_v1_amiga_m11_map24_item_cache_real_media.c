@@ -5,6 +5,7 @@
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_record_pool_pc34_compat.h"
 #include "dm2_v1_startup_menu.h"
+#include "dm2_test_shop_goods.h"
 #include "asset_status_m12.h"
 
 #include <stdio.h>
@@ -12,6 +13,10 @@
 #include <string.h>
 
 #include "dm2_inventory_glyph_oracle.h"
+
+/* The champion sheet's rectangles are inside the viewport, which starts this
+ * far down the screen. */
+#define VIEWPORT_Y 40
 
 static int floor_chain_contains(const DM2_V1_DungeonData *dungeon,
                                 int x, int y, uint16_t object)
@@ -45,6 +50,7 @@ int main(void)
     DM2_V1_InterfaceRect mouth_blit;
     DM2_V1_SessionState snapshot;
     uint8_t pixels[320u * 200u];
+    int click_x = -1, click_y = -1;
     int stage = 0, started = 0;
 
     if (!root || !root[0]) return 77;
@@ -112,7 +118,7 @@ int main(void)
         dm2_v1_runtime_get_party_y() != 1 ||
         dm2_v1_runtime_turn(1) != 0 ||
         dm2_v1_runtime_get_party_dir() != 3) goto fail;
-    for (int target_x = 6; target_x >= 5; --target_x) {
+    for (int target_x = 6; target_x >= 4; --target_x) {
         int moved = 0;
         for (int retry = 0; retry < 32; ++retry) {
             if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
@@ -130,51 +136,64 @@ int main(void)
         if (!view.dm2LastRuntimeFrameAccepted || !receipt.valid ||
             !ownership.valid || ownership.blocked_material_draws != 0)
             goto fail;
-        if (target_x == 6 && (receipt.item_material_plan_required ||
-            dm2_v1_runtime_last_item_material_trace_count() != 0)) goto fail;
+        /* The counter hides the goods behind it (c_gui_vp.cpp:2905). */
+        if (receipt.item_material_plan_command_count != 0 ||
+            dm2_v1_runtime_last_item_material_trace_count() != 0) goto fail;
     }
+    /* The shop table (creature type 59) fills (3,1) and blocks the way, so
+     * the party is placed on the pile behind it, facing east. */
     stage = 6;
-    if (!receipt.item_material_plan_required ||
-        !receipt.item_material_plan_consumed ||
-        receipt.item_material_plan_command_count != 86 ||
-        dm2_v1_runtime_last_item_material_trace_count() != 86)
+    dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    if (dm2_v1_runtime_move(3) == 0 || dm2_v1_runtime_get_party_x() != 4 ||
+        !dungeon || dm2_test_show_shop_goods(dungeon, 24, 2, 1) != 1)
         goto fail;
-    for (int target_x = 4; target_x >= 3; --target_x) {
-        int moved = 0;
-        for (int retry = 0; retry < 32; ++retry) {
-            if (dm2_v1_runtime_move(3) == 0) { moved = 1; break; }
-            dm2_v1_runtime_tick();
+    dm2_v1_runtime_set_position(24, 2, 1, 1);
+    M11_GameView_Draw(&view, pixels, 320, 200);
+    memset(&receipt, 0, sizeof(receipt));
+    stage = 7;
+    if (!view.dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&receipt) || !receipt.valid ||
+        !receipt.item_material_plan_required ||
+        !receipt.item_material_plan_consumed ||
+        receipt.item_material_plan_command_count != 36 ||
+        dm2_v1_runtime_last_item_material_trace_count() != 36)
+        goto fail;
+    for (int y = 0; y < 200 && click_x < 0; ++y)
+        for (int x = 0; x < 320; ++x) {
+            DM2_V1_RuntimeViewportClickReceipt hit;
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 1u &&
+                (uint16_t)hit.object_id == 0x601eu) {
+                click_x = x;
+                click_y = y;
+                break;
+            }
         }
-        stage = 7;
-        if (!moved || dm2_v1_runtime_get_party_x() != target_x ||
-            dm2_v1_runtime_get_party_y() != 1) goto fail;
-        M11_GameView_Draw(&view, pixels, 320, 200);
-        if (!view.dm2LastRuntimeFrameAccepted) goto fail;
-    }
     dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
     memset(&click, 0, sizeof(click));
     stage = 8;
     if (!dungeon || !floor_chain_contains(dungeon, 2, 1, 0x601eu) ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
-        !dm2_v1_runtime_route_viewport_click(115, 125, &click) ||
+        click_x < 0 ||
+        !dm2_v1_runtime_route_viewport_click(click_x, click_y, &click) ||
         !click.accepted || click.target_kind != 1u ||
         (uint16_t)click.object_id != 0x601eu ||
-        M11_GameView_HandlePointerButton(&view, 115, 125,
+        M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
         floor_chain_contains(dungeon, 2, 1, 0x601eu) ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
         snapshot.original_leader_hand_object != 0x201eu)
         goto fail;
-    (void)M11_GameView_HandlePointerButtonRelease(&view, 115, 125,
+    (void)M11_GameView_HandlePointerButtonRelease(&view, click_x, click_y,
         DM1_V1_MOUSE_MASK_LEFT_PC34);
     {
         DM2_V1_InterfaceRect hand_rect;
         stage = 9;
-        /* Source RECTZONE_075 is decimal RAW4 0x4b. The only retail hero
-         * occupies position 0, hence relative position 1 at party dir 3. */
+        /* Source RECTZONE_074 is decimal RAW4 0x4a. The formation turns
+         * with the party, so the only hero stays at relative position 0. */
         if (dm2_v1_runtime_get_active_champion_index() != -1 ||
-            !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x4bu,
+            !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 0x4au,
                 21, 21, &hand_rect) || hand_rect.w != 21 || hand_rect.h != 21 ||
             M11_GameView_HandlePointerButton(&view,
                 hand_rect.x + hand_rect.w / 2,
@@ -190,9 +209,14 @@ int main(void)
         dm2_v1_runtime_get_inventory_eye_champion_index() != 0)
         goto fail;
     M11_GameView_Draw(&view, pixels, 320, 200);
-    /* SKWINSPX draws CHARSHEET/0/37 and /32 after the status pass. */
-    if (!inventory_glyph_matches(loader, pixels, 0x25, 0x221u, 4u) ||
-        !inventory_glyph_matches(loader, pixels, 0x20, 0x222u, 4u)) goto fail;
+    /* SKWINSPX draws CHARSHEET/0/37 and /32 after the status pass. The
+     * sheet's RAW4 placements are inside the viewport, which starts at y=40. */
+    if (!dm2_v1_runtime_live_missile_selector_context(
+            &live_dungeon, &pools, &loader) || !loader ||
+        !inventory_glyph_matches(loader, pixels + 40u * 320u, 0x25,
+            0x221u, 4u) ||
+        !inventory_glyph_matches(loader, pixels + 40u * 320u, 0x20,
+            0x222u, 4u)) goto fail;
     stage = 11;
     if (!view.dm2LastRuntimeFrameAccepted ||
         M11_GameView_HandleInput(&view,
@@ -211,8 +235,12 @@ int main(void)
         dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
         goto fail;
     stage = 13;
+    /* The PC interface's inventory key opens and closes the sheet. */
     if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
-            M11_GAME_INPUT_IGNORED ||
+            M11_GAME_INPUT_REDRAW ||
+        !view.inventoryPanelActive ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW ||
         view.inventoryPanelActive ||
         dm2_v1_runtime_get_inventory_eye_champion_index() != -1)
         goto fail;
@@ -245,6 +273,7 @@ int main(void)
         mouth_blit.x != 56 || mouth_blit.y != 16 ||
         mouth_blit.w != 16 || mouth_blit.h != 16)
         goto fail;
+    mouth_blit.y += VIEWPORT_Y;
     stage = 15;
     {
         DM2_V1_BootExpandedRectReceipt slot_rect;
@@ -264,8 +293,11 @@ int main(void)
                 slot_rect.rect.w, slot_rect.rect.h, &slot_blit) ||
             slot_blit.x != 6 || slot_blit.y != 56 ||
             slot_blit.w != 16 || slot_blit.h != 16 ||
-            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0u)
+            /* The first champion brings his own things (startend.cpp:
+             * 1138-1167); a click on a filled slot swaps them. */
+            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0x1416u)
             goto fail;
+        slot_blit.y += VIEWPORT_Y;
         M11_GameView_Draw(&view, pixels, 320, 200);
         if (!view.dm2LastRuntimeFrameAccepted) goto fail;
         for (int row = 0; row < 16; ++row)
@@ -277,7 +309,7 @@ int main(void)
                 slot_blit.x + slot_blit.w / 2,
                 slot_blit.y + slot_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x1416u ||
             dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0x201eu)
             goto fail;
         M11_GameView_Draw(&view, pixels, 320, 200);
@@ -298,7 +330,9 @@ int main(void)
                 slot_blit.y + slot_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
-            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0u)
+            /* The first champion brings his own things (startend.cpp:
+             * 1138-1167); a click on a filled slot swaps them. */
+            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0x1416u)
             goto fail;
         M11_GameView_Draw(&view, pixels, 320, 200);
         if (!view.dm2LastRuntimeFrameAccepted) goto fail;
@@ -317,12 +351,14 @@ int main(void)
                 &backpack_blit) ||
             backpack_blit.x != 66 || backpack_blit.y != 36 ||
             backpack_blit.w != 16 || backpack_blit.h != 16 ||
-            dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u ||
-            M11_GameView_HandlePointerButton(&view,
+            dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0x28beu)
+            goto fail;
+        backpack_blit.y += VIEWPORT_Y;
+        if (M11_GameView_HandlePointerButton(&view,
                 backpack_blit.x + backpack_blit.w / 2,
                 backpack_blit.y + backpack_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-            dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x28beu ||
             dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0x201eu)
             goto fail;
         (void)M11_GameView_HandlePointerButtonRelease(&view,
@@ -334,12 +370,16 @@ int main(void)
                 backpack_blit.y + backpack_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
-            dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u)
+            dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0x28beu)
             goto fail;
         for (int slot = 14; slot <= 28; ++slot) {
             DM2_V1_BootExpandedRectReceipt rect;
             DM2_V1_InterfaceRect blit;
             int click_x, click_y;
+            static const uint16_t brought[5] = {
+                0x28bfu, 0x28c0u, 0x28c1u, 0x28c2u, 0x28d0u };
+            const uint32_t before = slot <= 18 ? brought[slot - 14] : 0u;
+            const uint32_t swapped = before ? before : 0xffffu;
             stage = 100 + slot;
             memset(&rect, 0, sizeof(rect));
             memset(&blit, 0, sizeof(blit));
@@ -353,14 +393,14 @@ int main(void)
                 blit.x < 0 || blit.y < 0 ||
                 blit.w != 16 || blit.h != 16 ||
                 blit.x + blit.w > 320 ||
-                blit.y + blit.h > 200 ||
-                dm2_v1_runtime_get_champion_inventory_object(0, slot) != 0u)
+                blit.y + blit.h > 200 - VIEWPORT_Y ||
+                dm2_v1_runtime_get_champion_inventory_object(0, slot) != before)
                 goto fail;
             click_x = blit.x + blit.w / 2;
-            click_y = blit.y + blit.h / 2;
+            click_y = VIEWPORT_Y + blit.y + blit.h / 2;
             if (M11_GameView_HandlePointerButton(&view, click_x, click_y,
                     DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-                dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+                dm2_v1_runtime_get_leader_hand_object() != swapped ||
                 dm2_v1_runtime_get_champion_inventory_object(0, slot) !=
                     0x201eu)
                 goto fail;
@@ -369,7 +409,7 @@ int main(void)
             if (M11_GameView_HandlePointerButton(&view, click_x, click_y,
                     DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
                 dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
-                dm2_v1_runtime_get_champion_inventory_object(0, slot) != 0u)
+                dm2_v1_runtime_get_champion_inventory_object(0, slot) != before)
                 goto fail;
         }
     }
@@ -378,11 +418,17 @@ int main(void)
             mouth_blit.x - 1,
             mouth_blit.y + mouth_blit.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
+        !view.inventoryPanelActive ||
+        /* A right click closes the sheet (event 0x0b, skuievnt.cpp:811). */
         M11_GameView_HandlePointerButton(&view,
             mouth_blit.x + mouth_blit.w / 2,
             mouth_blit.y + mouth_blit.h / 2,
-            DM1_V1_MOUSE_MASK_RIGHT_PC34) != M11_GAME_INPUT_IGNORED ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x201eu)
+            DM1_V1_MOUSE_MASK_RIGHT_PC34) != M11_GAME_INPUT_REDRAW ||
+        view.inventoryPanelActive ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
+        M11_GameView_HandleInput(&view,
+            M12_MENU_INPUT_CHAMPION_1_INVENTORY) != M11_GAME_INPUT_REDRAW ||
+        !view.inventoryPanelActive)
         goto fail;
     if (M11_GameView_HandlePointerButton(&view,
             mouth_blit.x + mouth_blit.w / 2,
@@ -399,7 +445,8 @@ int main(void)
             dungeon, flask, NULL, NULL, NULL);
         const uint8_t *pool_record = NULL;
         stage = 19;
-        if (flask == 0xffffu || flask == 0x201eu ||
+        /* Drinking turns the same DB8 record into the empty flask. */
+        if (flask != 0x201eu ||
             snapshot.original_leader_hand_object != flask ||
             !dm2_v1_runtime_live_missile_selector_context(
                 &live_dungeon, &pools, &loader) ||
@@ -407,7 +454,8 @@ int main(void)
             !(pool_record = dm2_v1_record_pool_address(pools,
                 (int16_t)flask)) || !raw_record ||
             memcmp(pool_record, raw_record, 4u) != 0 ||
-            raw_record[2] != 0x14u || raw_record[3] != 0x00u)
+            /* The loader holds the Amiga records little-endian. */
+            raw_record[2] != 0x00u || raw_record[3] != 0x14u)
             goto fail;
     }
     stage = 20;
@@ -423,29 +471,32 @@ int main(void)
                 M11_GAME_INPUT_REDRAW || view.inventoryPanelActive)
             goto fail;
         stage = 21;
+        /* The pile is too crowded for a bare floor point; put the flask down
+         * on the empty square before the shop table, facing west. */
+        dm2_v1_runtime_set_position(24, 4, 1, 3);
         M11_GameView_Draw(&view, pixels, 320, 200);
         if (!view.dm2LastRuntimeFrameAccepted ||
             !dm2_v1_boot_query_expanded_rect_receipt(profile, 7u,
                 &viewport_rect) || !viewport_rect.valid ||
             viewport_rect.rect.x != 0 || viewport_rect.rect.y != 40 ||
             viewport_rect.rect.w != 224 || viewport_rect.rect.h != 136 ||
-            dm2_v1_runtime_get_party_x() != 3 ||
+            dm2_v1_runtime_get_party_x() != 4 ||
             dm2_v1_runtime_get_party_y() != 1 ||
-            floor_chain_contains(dungeon, 3, 1, flask))
+            floor_chain_contains(dungeon, 4, 1, flask))
             goto fail;
         stage = 22;
         if (dm2_v1_runtime_route_viewport_click(64, 155, &click) ||
             dm2_v1_runtime_place_hand_on_floor(23, 155) ||
             dm2_v1_runtime_get_leader_hand_object() != flask ||
-            floor_chain_contains(dungeon, 3, 1, flask)) goto fail;
+            floor_chain_contains(dungeon, 4, 1, flask)) goto fail;
         stage = 23;
         if (M11_GameView_HandlePointerButton(&view, 64, 155,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
             goto fail;
         stage = 24;
         if (dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
-            !floor_chain_contains(dungeon, 3, 1, flask)) goto fail;
-        for (int link = dm2_v1_dungeon_get_first_thing(dungeon, 24, 3, 1),
+            !floor_chain_contains(dungeon, 4, 1, flask)) goto fail;
+        for (int link = dm2_v1_dungeon_get_first_thing(dungeon, 24, 4, 1),
                  count = 0;
              link >= 0 && link != 0xfffe && count++ < 256;
              link = dm2_v1_dungeon_get_next_thing(dungeon, (uint16_t)link))

@@ -183,6 +183,9 @@ static int dm2_runtime_missile_impact(
 static void dm2_runtime_copy_tile_chain_to_image(
     DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
     int map, int x, int y);
+static int16_t dm2_runtime_missile_creature_at(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
+    int y, int quarter, int *out_x, int *out_y);
 static int dm2_runtime_mind_cloud_damage(DM2_V1_RuntimeState *rt,
                                          uint16_t cloud, int16_t target);
 static int dm2_runtime_creature_can_handle(
@@ -494,7 +497,15 @@ static int mind_blocks_missile(DM2_Mind *m, int x, int y)
         if (mind_db(at) == 15 && (mind_word(m, at, 2) & 0x7fu) == 0x0eu)
             return 1;
         if (mind_db(at) == 4) {
-            const unsigned flags = mind_ai_flags(m, at);
+            /* DM2_1BAAD asks DM2_query_1c9a_03cf(0xff): a creature stops a
+             * missile only while it stands near the tile's centre, and one
+             * that leans in from the next tile counts too. */
+            int found_x, found_y;
+            const uint16_t met = (uint16_t)dm2_runtime_missile_creature_at(
+                m->rt, m->dungeon, m->map, x, y, 0xff, &found_x, &found_y);
+            unsigned flags;
+            if (met == DM2_MIND_NULL || met == DM2_MIND_END) continue;
+            flags = mind_ai_flags(m, met);
             if ((flags & 1u) != 0u ? ((flags >> 6) & 3u) < 2u
                                    : (flags & 0x20u) == 0u)
                 return 1;
@@ -1865,7 +1876,8 @@ static void mind_strike_creature(DM2_Mind *m, uint16_t victim, int x, int y,
     (void)dm2_v1_caii_attack_creature(
         &m->rt->record_pools, m->dungeon, &m->rt->caii, &m->rt->timer_queue,
         &m->rt->session_rng, m->map, (unsigned long)m->rt->tick_count,
-        (int16_t)victim, x, y, x, y,
+        (int16_t)victim, x, y,
+        dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
         (uint16_t)((type - 6u) | (how & 0x8000u)), 100, 0, &attack);
 }
 
@@ -4496,19 +4508,27 @@ static int32_t mind_place_goods(DM2_Mind *m)
     for (int hop = 0; hop < 64; ++hop) {
         const uint16_t item = mind_find_item(
             m, m->slot[0x1e], mind_possession(m, (uint16_t)m->handle), -1);
-        const int side = m->slot[0x1c] == 0xffu ? mind_randdir(m)
-                                                : m->slot[0x1c] & 3;
+        DM2_V1_MoveRecordToReceipt move;
+        int side;
         uint16_t placed;
         if (item == DM2_MIND_END ||
             !mind_take_from(m, (uint16_t)m->handle, item))
             break;
+        side = m->slot[0x1c] == 0xffu ? mind_randdir(m) : m->slot[0x1c] & 3;
         placed = (uint16_t)((item & 0x3fffu) | ((unsigned)side << 14));
         if (dm2_runtime_floor_moneybox(m->rt, placed)) {
             uint8_t *box = dm2_v1_record_pool_address_mut(
                 &m->rt->record_pools, (int16_t)placed);
             if (box) box[7] |= 4u;
         }
-        if (!mind_give_to(m, table, placed)) {
+        /* SKULLWIN c_creature.cpp:2470 DM2_MOVE_RECORD_TO: the goods reach
+         * the table through the tile, so its floor plates see them. */
+        memset(&move, 0, sizeof(move));
+        if (!dm2_v1_move_record_into_holder(
+                &m->rt->record_pools, m->dungeon, &m->rt->timer_queue,
+                (int16_t)placed, -1, -1, (int16_t)x, (int16_t)y, -1, m->map,
+                (uint32_t)m->rt->tick_count, &move) ||
+            move.fail_closed || !move.record_appended) {
             (void)mind_give_to(m, (uint16_t)m->handle, item);
             break;
         }
@@ -4528,6 +4548,11 @@ static int32_t mind_take_goods(DM2_Mind *m)
             m, m->slot[0x1e], mind_possession(m, table),
             m->slot[0x1c] == 0xffu ? -1 : m->slot[0x1c]);
         if (item == DM2_MIND_END || !mind_take_from(m, table, item)) break;
+        /* c_creature.cpp:2544: DM2_MOVE_RECORD_TO off the map. */
+        dm2_v1_move_record_notify(
+            &m->rt->record_pools, m->dungeon, &m->rt->timer_queue,
+            DM2_V1_MOVE_TRIGGER_GONE, item, m->map, x, y,
+            (uint32_t)m->rt->tick_count);
         if (!mind_give_to(m, (uint16_t)m->handle, item & 0x3fffu)) {
             (void)mind_give_to(m, table, item);
             break;

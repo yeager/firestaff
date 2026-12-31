@@ -5856,8 +5856,9 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_door_step_timer(
                                 &candidate->record_pools, &candidate->dungeon,
                                 &candidate->caii_slots, NULL,
                                 &candidate->caii_rng, map, game_tick,
-                                collision_creature, x, y, x, y, 0x2006u,
-                                0x64, creature_hp_delta, &attack_context,
+                                collision_creature, x, y,
+                                candidate->source_party_x,
+                                candidate->source_party_y, 0x2006u, 0x64, creature_hp_delta, &attack_context,
                                 &attack_receipt)) {
                             source_noop = attack_receipt.denied_static_no_slot ||
                                 (attack_receipt.hp_applied &&

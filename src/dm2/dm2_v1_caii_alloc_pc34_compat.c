@@ -96,6 +96,14 @@ static const uint8_t dm2_v1_table1d613a[86] = {
   0x08, 0x10
 };
 
+/* c_ai.cpp:5949 and c_creature.cpp:566-635 index with a signed byte. A
+ * creature without a command (0xff) thus reads the byte before the table,
+ * which is the last one of table1d607e: 0. */
+static uint8_t dm2_v1_caii_command_flags(uint8_t command)
+{
+  return command < 86u ? dm2_v1_table1d613a[command] : 0u;
+}
+
 /* Session-stream LCG draws, bound verbatim from
  * skproject/SKULLWIN/c_random.cpp:13-47 over the DM2_V1_DropRng state.
  * Per-module source-locked copy — the same rationale the drops module
@@ -1224,13 +1232,13 @@ int dm2_v1_caii_attack_creature_context(
       rg1 = 0;
     } else {
       uint8_t t;
-      if (slot[0x1a] >= 86u) {
+      if (slot[0x1a] >= 86u && slot[0x1a] != 0xffu) {
         /* table1d613a proven span is 0x00-0x55; the source would read
          * out of bounds — fail closed. */
         receipt->mode_b1a_out_of_span = 1;
         return 0;
       }
-      t = dm2_v1_table1d613a[slot[0x1a]];
+      t = dm2_v1_caii_command_flags(slot[0x1a]);
       if ((t & 0x10u) == 0u) {
         rg1 = 1;
       } else {
@@ -1414,11 +1422,11 @@ int dm2_v1_caii_ai_13e4_0360(
    * otherwise cancel + requeue.  Proven span 0x00-0x55 — beyond it the
    * source reads out of bounds; fail closed (the dir write already
    * happened, exactly like the source). */
-  if (slot[0x1a] >= 86u) {
+  if (slot[0x1a] >= 86u && slot[0x1a] != 0xffu) {
     receipt->mode_b1a_out_of_span = 1;
     return 0;
   }
-  if ((dm2_v1_table1d613a[slot[0x1a]] & 0x10u) != 0u) {
+  if ((dm2_v1_caii_command_flags(slot[0x1a]) & 0x10u) != 0u) {
     slot[0x21] = 1u;                              /* c_ai.cpp:5952 */
     receipt->flag_set = 1;
     receipt->completed = 1;

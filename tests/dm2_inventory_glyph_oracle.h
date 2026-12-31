@@ -37,7 +37,13 @@ static int inventory_glyph_matches(const DM2_V1_AssetLoader *loader,
             if ((expected_bpp == 4u && index >= 16u) ||
                 frame[(size_t)(placement.destination.y + y) * 320u +
                       (size_t)(placement.destination.x + x)] !=
-                    (expected_bpp == 8u ? index : summary.palette16[index])) goto done;
+                    /* While the champion sheet covers the screen, the
+                     * 4-bit editions show colours 0-15 as the interface
+                     * colours 16-31 (m11_dm2_use_interface_colors). */
+                    (expected_bpp == 8u ? index
+                        : summary.palette16[index] < 16u
+                            ? summary.palette16[index] + 16u
+                            : summary.palette16[index])) goto done;
         }
     ok = 1;
 done:

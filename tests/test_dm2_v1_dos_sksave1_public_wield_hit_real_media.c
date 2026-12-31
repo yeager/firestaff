@@ -131,6 +131,34 @@ int main(void)
             wound.creature_record == creature &&
             wound.hp_before == before.hp && wound.hp_after == after.hp,
             "source think HP postcondition");
+    /* A bare hand has the champion's own commands: the entry of class 0x16
+     * and the hero's type instead of an item (c_hero.cpp:2064-2158). */
+    {
+        DM2_V1_ClickItemSlotReceipt taken;
+        uint32_t held =
+            dm2_v1_runtime_get_champion_inventory_object(0, 0);
+        int slot = 0, damage = 0;
+        memset(&taken, 0, sizeof(taken));
+        if (held != 0xffffu && held != 0u)
+            REQUIRE(dm2_v1_runtime_click_item_slot(0, &taken) &&
+                    taken.item_swapped, "take the weapon out of the hand");
+        held = dm2_v1_runtime_get_champion_inventory_object(0, 0);
+        REQUIRE(held == 0xffffu || held == 0u, "bare hand");
+        for (int attempt = 0; attempt < 120 && damage <= 0; ++attempt) {
+            for (int wait = 0; wait < 40 &&
+                    !dm2_v1_runtime_activate_action_hand(0, 0); ++wait)
+                dm2_v1_runtime_tick();
+            memset(&attack, 0, sizeof(attack));
+            memset(&wield, 0, sizeof(wield));
+            slot = attempt % 3;
+            if (dm2_v1_runtime_proceed_hand_command(slot, &attack) &&
+                dm2_v1_runtime_last_wield_attack_receipt(&wield) &&
+                wield.valid && wield.item_handle == -1)
+                damage = wield.final_damage;
+        }
+        REQUIRE(damage > 0, "a bare hand hurts the creature");
+        printf("bare hand: command %d, damage %d\n", slot, damage);
+    }
     printf("PASS: public SKSAVE0 route WIELD hit; DB4 HP %u -> %u after %d natural think tick(s), XP %d -> %d\n",
            before.hp, after.hp, observed_tick, xp_before, xp_after);
     ok = 1;

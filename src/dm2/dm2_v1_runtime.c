@@ -5859,6 +5859,9 @@ static int dm2_runtime_spell_find_empty_flask(
 static void dm2_runtime_copy_source_hero_to_snapshot(
     DM2_V1_SessionState *session, int slot, const DM2_V1_Hero *hero);
 
+static int dm2_runtime_consume_weight(DM2_V1_RuntimeState *rt,
+                                      DM2_V1_Hero *hero,
+                                      const DM2_V1_AssetLoader *loader);
 static int dm2_runtime_spell_make_potion(
     DM2_V1_RuntimeState *rt, int hero_index, int hand, int spell_value,
     const DM2_V1_SpellCastPlayerReceipt *cast)
@@ -5926,6 +5929,8 @@ static int dm2_runtime_spell_make_potion(
         *hero = hero_before;
         return 0;
     }
+    /* The full flask weighs something else (c_party::calc_player_weight). */
+    (void)dm2_runtime_consume_weight(rt, hero, loader);
     /* The hand slot remains the same record throughout the source operation;
      * refresh snapshot ownership after the record mutation. */
     rt->champion_inventory_objects[hero_index][hand] = (uint16_t)item & 0x3fffu;
@@ -10041,7 +10046,9 @@ static void dm2_runtime_ccm_strike_creature(void *context, uint16_t record,
     (void)dm2_v1_caii_attack_creature(
         &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
         &rt->session_rng, goal->map, (unsigned long)rt->tick_count,
-        (int16_t)record, x, y, x, y, (uint32_t)mode, threshold, damage,
+        (int16_t)record, x, y,
+        dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+        (uint32_t)mode, threshold, damage,
         &attack);
 }
 
@@ -11064,6 +11071,23 @@ static void dm2_runtime_fixture_animation(
     dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
 }
 
+static int dm2_runtime_missile_cloud(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon, int map, int x,
+    int y, uint16_t effect, int strength, int cell);
+
+typedef struct {
+    DM2_V1_RuntimeState *rt;
+    int map, x, y;
+} DM2_RuntimeDyingCreature;
+
+static void dm2_runtime_dying_cloud(void *context, int strength)
+{
+    const DM2_RuntimeDyingCreature *dying = context;
+    (void)dm2_runtime_missile_cloud(
+        dying->rt, (DM2_V1_DungeonData *)dying->rt->boot->dungeon_data,
+        dying->map, dying->x, dying->y, 0xffa8u, strength, 0xff);
+}
+
 static int dm2_runtime_think_body(
     void *context,
     int16_t creature_record,
@@ -11144,6 +11168,7 @@ static int dm2_runtime_think_body(
     if (loader && rt->caii_ready && rt->record_pools_valid) {
         DM2_V1_CcmLoopReceipt ccm_receipt;
         DM2_RuntimeCcmGoalContext goal_context;
+        DM2_RuntimeDyingCreature dying = {rt, map, x, y};
         DM2_V1_SourceTimer timer_copy = *timer;
         int16_t adj[2] = {0, 0};
         const uint8_t *anim_row = NULL;
@@ -11194,6 +11219,7 @@ static int dm2_runtime_think_body(
                                ((uint16_t)slot[0x0b] << 8));
 
             memset(&ccm_receipt, 0, sizeof(ccm_receipt));
+            dm2_v1_ccm_set_cloud_callback(dm2_runtime_dying_cloud, &dying);
             {
                 const uint8_t caii_index = rec[5];
                 int ccm_result = dm2_v1_ccm_message_loop(
@@ -11230,6 +11256,7 @@ static int dm2_runtime_think_body(
                     dm2_runtime_ccm_new_command, &goal_context,
                     dm2_runtime_ccm_proceed_walking, &goal_context,
                     &ccm_receipt);
+                dm2_v1_ccm_set_cloud_callback(NULL, NULL);
                 if (ccm_receipt.init_01a3_runs != 0)
                     dm2_runtime_mind_store(caii_index,
                                            (int16_t)creature_record);
@@ -12949,7 +12976,8 @@ static int dm2_runtime_door_step_timer(void *user,
                     attack_ok = dm2_v1_caii_attack_creature(
                         &rt->record_pools, dungeon, &rt->caii,
                         &rt->timer_queue, &rt->session_rng, map,
-                        (unsigned long)game_tick, creature, x, y, x, y,
+                        (unsigned long)game_tick, creature, x, y,
+                        dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
                         0x2006u, 0x64, creature_hp_delta,
                         &attack_receipt);
                     source_noop = attack_receipt.denied_static_no_slot ||
@@ -13457,7 +13485,9 @@ static void dm2_runtime_creature_killer_attack(
         &ctx->runtime->caii, &ctx->runtime->timer_queue,
         &ctx->runtime->session_rng, ctx->map,
         (unsigned long)ctx->runtime->tick_count,
-        (int16_t)handle, x, y, x, y, (uint32_t)attack_word,
+        (int16_t)handle, x, y,
+        dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+        (uint32_t)attack_word,
         attack_strength, hp_delta, &receipt);
 }
 
@@ -16639,7 +16669,9 @@ static int dm2_runtime_missile_attack_creature(
     *completed = dm2_v1_caii_attack_creature(
         &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
         &rt->session_rng, map, (unsigned long)rt->tick_count, creature,
-        x, y, x, y, 0x200du, 100, amount, attack);
+        x, y,
+        dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+        0x200du, 100, amount, attack);
     return *completed || !attack->ai_flags_unknown;
 }
 
@@ -16797,7 +16829,9 @@ static int dm2_runtime_make_room(DM2_V1_RuntimeState *rt,
         (void)dm2_v1_caii_attack_creature(
             &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
             &rt->session_rng, map, (unsigned long)rt->tick_count, there,
-            *x, *y, *x, *y, 0x2000u, 0, wound, &attack);
+            *x, *y,
+            dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+            0x2000u, 0, wound, &attack);
         dm2_runtime_missile_reschedule_creature(rt, dungeon, map, there,
                                                 &attack);
     }
@@ -17357,7 +17391,9 @@ static void dm2_runtime_missile_warn_ahead(
             (void)dm2_v1_caii_attack_creature(
                 &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
                 &rt->session_rng, map, (unsigned long)rt->tick_count,
-                creature, x, y, x, y, 0x2006u, 100, 0, &attack);
+                creature, x, y,
+                dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+                0x2006u, 100, 0, &attack);
         raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
         if (raw < 0 || (raw >> 5) == 0 ||
             ((raw >> 5) == 6 && (raw & 4) == 0) ||
@@ -17393,9 +17429,28 @@ static void dm2_runtime_missile_shove(
         (force >= 0xfe || force >= (int)ai->Weight ||
          dm2_v1_drops_rand16(&rt->session_rng,
              (uint16_t)((((int)ai->Weight - force) >> 2) + 1)) == 0u) &&
-        !(map == rt->dungeon_level && to_x == dm2_v1_runtime_get_party_x() &&
-          to_y == dm2_v1_runtime_get_party_y())) {
+        ((ai->w0AIFlags & 0x8000u) != 0u ||
+         !(map == rt->dungeon_level && to_x == dm2_v1_runtime_get_party_x() &&
+           to_y == dm2_v1_runtime_get_party_y()))) {
         DM2_V1_MoveRecordToReceipt move;
+        const uint8_t command = record[5] != 0xffu && rt->caii.valid &&
+            record[5] < rt->caii.capacity
+            ? rt->caii.slots[(size_t)record[5] * DM2_V1_CAII_SLOT_SIZE + 0x1a]
+            : 0xffu;
+        int known = 0;
+        /* c_move.cpp:661-690: a command that depends on the place is thought
+         * over again in the next tick. */
+        if (command != 0xffu && command != 0x13u &&
+            (dm2_v1_ccm_dispatch_timing_flags(command, &known) & 4u) != 0u &&
+            known) {
+            DM2_V1_CreatureScheduleReceipt again;
+            memset(&again, 0, sizeof(again));
+            (void)dm2_v1_caii_delete_timer(&rt->record_pools, &rt->caii,
+                                           &rt->timer_queue, creature, NULL);
+            (void)dm2_v1_caii_schedule_creature_at(
+                &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue, map,
+                (unsigned long)rt->tick_count, x, y, &again);
+        }
         memset(&move, 0, sizeof(move));
         if (dm2_v1_move_record_to(
                 &rt->record_pools, dungeon, &rt->timer_queue, creature,
@@ -17404,6 +17459,19 @@ static void dm2_runtime_missile_shove(
             dm2_runtime_creature_moved(rt, dungeon, map, to_x, to_y, creature);
             dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, x, y);
             dm2_runtime_copy_tile_chain_to_image(rt, dungeon, map, to_x, to_y);
+        }
+        /* c_move.cpp:704-723: whoever stands there now may turn round. */
+        lying = (uint16_t)dm2_v1_get_creature_at(&rt->record_pools, dungeon,
+                                                 map, to_x, to_y);
+        if (!DM2_V1_RECORD_HANDLE_IS_NONE(lying) &&
+            (ai->w0AIFlags & 1u) == 0u) {
+            DM2_V1_CaiiAttackReceipt felt;
+            memset(&felt, 0, sizeof(felt));
+            (void)dm2_v1_caii_attack_creature(
+                &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
+                &rt->session_rng, map, (unsigned long)rt->tick_count,
+                (int16_t)lying, to_x, to_y, dm2_v1_runtime_get_party_x(),
+                dm2_v1_runtime_get_party_y(), 0x4002u, 10, 0, &felt);
         }
     }
     if (map == rt->dungeon_level && x == dm2_v1_runtime_get_party_x() &&
@@ -17725,7 +17793,9 @@ static int dm2_runtime_step_missile_timer(
                 reacted = dm2_v1_caii_attack_creature(
                     &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
                     &rt->session_rng, map, (unsigned long)rt->tick_count,
-                    creature, hit_x, hit_y, hit_x, hit_y, 2u,
+                    creature, hit_x, hit_y,
+                    dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
+                    2u,
                     blow < 5 && object != 0xff87u ? 30 : 95, 0, &reaction);
                 if (!reacted && reaction.ai_flags_unknown)
                     goto missile_rollback;
@@ -36728,6 +36798,7 @@ static int dm2_runtime_attack_creature_at(
     DM2_V1_CaiiAttackReceipt attack;
     uint8_t *record;
     uint16_t item;
+    uint8_t cls1, cls2;
     int hand;
     int slot;
     int16_t field;
@@ -36753,7 +36824,12 @@ static int dm2_runtime_attack_creature_at(
     hero = &rt->source_party.hero[rt->source_party.curacthero - 1];
     if (hero->curHP <= 0) return 0;
     item = (uint16_t)hero->item[hand];
-    if (item == 0xffffu) return 0;
+    /* An empty hand has the commands of the hero's own GDAT entry
+     * (DM2_QUERY_CUR_CMDSTR_ENTRY through v1e0b7f/v1e0b80). */
+    cls1 = item == 0xffffu ? (uint8_t)DM2_V1_ITEM_HAND_ACTIVABLE_HERO_CLS1
+                           : dm2_runtime_attack_cls1(rt, item);
+    cls2 = item == 0xffffu ? (uint8_t)hero->herotype
+                           : dm2_runtime_attack_cls2(rt, item);
     g_dm2_last_wield_attack.valid = 1;
     g_dm2_last_wield_attack.command_admitted = 1;
     g_dm2_last_wield_attack.item_handle = (int16_t)item;
@@ -36782,8 +36858,7 @@ static int dm2_runtime_attack_creature_at(
     request.creature_armor = ai->ArmorClass;
     request.creature_ai_flags = ai->w0AIFlags;
     if (!dm2_runtime_query_cmd_field(
-        loader, dm2_runtime_attack_cls1(rt, item),
-        dm2_runtime_attack_cls2(rt, item), 8 + slot, 15,
+        loader, cls1, cls2, 8 + slot, 15,
         &wield_variant_field))
         wield_variant_field = 0;
     hit_roll_allowed = dm2_v1_combat_attack_hit_roll_allowed(
@@ -36827,33 +36902,27 @@ static int dm2_runtime_attack_creature_at(
     dbspec.query_gdat_entry_data_index = dm2_runtime_attack_dbspec_index;
     /* The item command is the source CMDSTR entry selected by the hand. */
     if (!dm2_runtime_query_cmd_field(loader,
-                                     dm2_runtime_attack_cls1(rt, item),
-                                     dm2_runtime_attack_cls2(rt, item),
+                                     cls1, cls2,
                                      8 + slot, 2, &field) ||
         /* c_engage.cpp switches on the command's action minus one:
          * WIELD_WEAPON is case 3 and case 7, so actions 4 and 8. */
         (field != 1 && (!allow_wield_action || (field != 4 && field != 8))) ||
         !dm2_runtime_query_cmd_field(loader,
-                                     dm2_runtime_attack_cls1(rt, item),
-                                     dm2_runtime_attack_cls2(rt, item),
+                                     cls1, cls2,
                                      8 + slot, 0, &request.skill_type) ||
         !dm2_runtime_query_cmd_field(loader,
-                                     dm2_runtime_attack_cls1(rt, item),
-                                     dm2_runtime_attack_cls2(rt, item),
+                                     cls1, cls2,
                                      8 + slot, 3, &request.power_base) ||
         !dm2_runtime_query_cmd_field(loader,
-                                     dm2_runtime_attack_cls1(rt, item),
-                                     dm2_runtime_attack_cls2(rt, item),
+                                     cls1, cls2,
                                      8 + slot, 4, &request.power_random) ||
         (!allow_wield_action && !dm2_runtime_query_cmd_field(loader,
-                                     dm2_runtime_attack_cls1(rt, item),
-                                     dm2_runtime_attack_cls2(rt, item),
+                                     cls1, cls2,
                                      8 + slot, 0x10, &request.damage_type)))
         return 0;
     if (allow_wield_action &&
         !dm2_runtime_query_cmd_field(loader,
-                                     dm2_runtime_attack_cls1(rt, item),
-                                     dm2_runtime_attack_cls2(rt, item),
+                                     cls1, cls2,
                                      8 + slot, 0x10, &request.damage_type))
         request.damage_type = 0;
     /* c_hero.cpp:2064-2158 DM2_WIELD_WEAPON does not pass CMDSTR fields
@@ -36861,12 +36930,10 @@ static int dm2_runtime_attack_creature_at(
      * derives argl1 from fields 10/15; field 3 belongs to the generic
      * command dispatcher (healing/other actions). */
     have_wield_power = dm2_runtime_query_cmd_field(
-        loader, dm2_runtime_attack_cls1(rt, item),
-        dm2_runtime_attack_cls2(rt, item), 8 + slot, 11,
+        loader, cls1, cls2, 8 + slot, 11,
         &request.power_base);
     have_wield_flags = dm2_runtime_query_cmd_field(
-        loader, dm2_runtime_attack_cls1(rt, item),
-        dm2_runtime_attack_cls2(rt, item), 8 + slot, 10,
+        loader, cls1, cls2, 8 + slot, 10,
         &request.power_random);
     if (!have_wield_power || !have_wield_flags) {
         return 0;
@@ -39436,11 +39503,7 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     /* Retail speed commands may omit WHERE and damage type. Source queries
      * return zero for absent CMDSTR fields (c_querydb.cpp:344-361). */
     where = 0;
-    if ((item == 0xffffu && request.cmd.action_id != 17 && request.cmd.action_id != 16 &&
-         request.cmd.action_id != 54 && request.cmd.action_id != 44 &&
-         request.cmd.action_id != 6 && request.cmd.action_id != 38 &&
-         request.cmd.action_id != 39) ||
-        (!is_wield_action &&
+    if ((!is_wield_action &&
          ((!dm2_runtime_query_cmd_field(loader, cls1, cls2, entry, 17, &where) &&
            request.cmd.action_id != 5 && request.cmd.action_id != 7 && request.cmd.action_id != 9 &&
            request.cmd.action_id != 10 && request.cmd.action_id != 11 &&
