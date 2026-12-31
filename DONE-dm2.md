@@ -413,6 +413,8 @@ maps of the DOS English edition, except for the random teleporter sparks.
 Steps and turns glide for 180 ms while the game itself has moved at once.
 Alcoves beside the party are openings, not black pictures. The capture tool
 starts Amiga, FM Towns and French DOS too, and their 3D views were compared.
+The Macintosh edition was drawn on all 44 maps. Ten kinds of still figures are
+sculpted models. The still parts of a view are kept between frames.
 380 views from all 44 maps were compared with Original by eye and the most
 visible differences corrected.
 

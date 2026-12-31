@@ -195,7 +195,14 @@ DM2 paints broad people, and `grade` lifts dark colors.
 
 Files 201 to 206 are items: one stiff joint, 7,000 triangles and maps of half
 the size (`--triangles 7000 --size 1024`). `unit` makes them one pixel wide.
+Files 210 to 219 are still figures of walls and forests, sized the same way.
 Ten skins stay on the graphics card at a time.
+
+The merchant, the Tree Gorgon and the cave crawler are second models, made to
+come closer to the posture and build in Original. A second Thorn Demon was
+tried and not used, because its thorns stood in one row across the shoulders.
+Bodies that came out bent are straightened by `unbend` in
+`edit_dm1_creature.py`.
 
 The DM2 bodies are not scored. They were compared with Original in the dungeon,
 in software OpenGL. The beaked plant, the archer larva and the axe warrior 66 are

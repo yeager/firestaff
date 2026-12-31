@@ -25,28 +25,35 @@ def bright(gain, warm=1.0):
 
 # Merchant: Tripo text-to-model. Types 34, 67 and 68 wear other colours.
 MERCHANT = dict(
-    crown=(0, 1.8, 0.05),
-    pelvis=(0, 1.0, 0.0),
-    waist=(0, 1.08, 0.0),
-    chest=(0, 1.26, -0.02),
-    neck=(0, 1.50, 0.0),
-    shoulder=(0.21, 1.42, -0.03),
-    elbow=(0.33, 1.16, 0.0),
-    wrist=(0.42, 0.97, 0.05),
-    palm=(0.43, 0.87, 0.08),
-    tips=(0.42, 0.73, 0.09),
-    hem=(0.20, 0.05, 0.0),
+    crown=(0, 1.8, 0.20),
+    pelvis=(0, 0.80, -0.03),
+    waist=(0, 0.92, -0.03),
+    chest=(0, 1.12, -0.03),
+    neck=(0, 1.38, 0.08),
+    shoulder=(0.33, 1.28, -0.03),
+    elbow=(0.50, 0.95, 0.02),
+    wrist=(0.38, 0.85, 0.25),
+    palm=(0.28, 0.82, 0.33),
+    tips=(0.16, 0.84, 0.36),
+    hem=(0.24, 0.05, -0.05),
 )
 
 
 def beard(p):
-    return (np.abs(p[:, 0]) < 0.17) & (p[:, 1] > 1.16) & (p[:, 2] > np.interp(p[:, 1], [1.16, 1.3, 1.5], [0.24, 0.18, 0.05]))
+    return (np.abs(p[:, 0]) < 0.27) & (p[:, 1] > 1.02) & (p[:, 2] > np.interp(p[:, 1], [1.02, 1.2, 1.35, 1.45], [0.27, 0.20, 0.10, 0.0]))
 
 
 def merchant_limits():
-    keep = sleeve_limits(([0.7, 0.85, 1.0, 1.2, 1.4, 1.5], [0.29, 0.27, 0.235, 0.21, 0.20, 0.17]))
-    keep.update({n: lambda p, f=keep[n]: f(p) & ~beard(p) for n in ("Pelvis", "Spine", "Chest", "Skirt.L", "Skirt.R")})
-    keep["Head"] = lambda p: beard(p) | (p[:, 1] > 1.44)
+    out = lambda p: np.abs(p[:, 0])
+    hand = lambda p: (out(p) > 0.09) & (p[:, 2] > 0.26) & (p[:, 1] > 0.68) & (p[:, 1] < 1.0)
+    sleeve = lambda p: (p[:, 1] > 0.52) & (p[:, 1] < 1.38) & (out(p) > np.interp(p[:, 1], [0.52, 0.8, 1.0, 1.2, 1.35], [0.43, 0.36, 0.35, 0.36, 0.34]))
+    fore = lambda p: (sleeve(p) | hand(p)) & ~beard(p)
+    body = lambda p: (~fore(p) | (p[:, 1] > 1.22)) & ~beard(p) & (p[:, 1] < 1.5)
+    keep = {n: body for n in ("Pelvis", "Spine", "Chest", "Skirt.L", "Skirt.R")}
+    keep["Head"] = lambda p: beard(p) | (p[:, 1] > 1.38)
+    for side, s in ((".L", 1), (".R", -1)):
+        keep["Shoulder" + side] = lambda p, s=s: (s * p[:, 0] > 0.26) & (p[:, 1] > 0.9) & (p[:, 1] < 1.42) & ~beard(p)
+        keep.update({n + side: lambda p, s=s: fore(p) & (s * p[:, 0] > 0) for n in ("Elbow", "Wrist", "Fingers")})
     return keep
 
 
@@ -55,13 +62,12 @@ def merchant_walk(t):
     rub = wave(4 * t)
     return robed_pose(
         hips=(0, 3 * wave(t), 0),
-        chest=(5 + 1.5 * wave(2 * t), -4 * wave(t), 3 * wave(t + 0.25)),
-        head=(3 + 3 * wave(2 * t + 0.2), 14 * wave(t + 0.1), 4 * wave(t + 0.3)),
-        left=(22 + 2 * rub, 2),
-        right=(22 - 2 * rub, 2),
-        left_fore=(44 + 5 * rub, -26),
-        right_fore=(44 - 5 * rub, -26),
-        hands=(10, 10),
+        chest=(3 + 1.5 * wave(2 * t), -4 * wave(t), 3 * wave(t + 0.25)),
+        head=(2 + 3 * wave(2 * t + 0.2), 14 * wave(t + 0.1), 4 * wave(t + 0.3)),
+        left=(4 + 3 * rub, -3),
+        right=(4 - 3 * rub, -3),
+        left_fore=(4 + 6 * rub, -8),
+        right_fore=(4 - 6 * rub, -8),
         skirt=(3 * wave(t), -3 * wave(t)),
         shift=(0.02 * wave(t + 0.25), 0, 0),
     )
@@ -69,28 +75,28 @@ def merchant_walk(t):
 
 merchant = dict(
     name="Merchant",
-    sha256="5e5d9252dbca5df09247773d044579bd85afdfdcb2e0d0674865f2a3d8c5c8a1",
-    joints=robed(MERCHANT, {**ROBE, "head": 0.24}),
+    sha256="63b159c0a11e5267dfa6b46ee7da521167c78f761a51cae5c34af24e7b417dcf",
+    joints=robed(MERCHANT, dict(pelvis=0.36, spine=0.34, chest=0.32, head=0.34, upper=0.17, fore=0.20, hand=0.10, skirt=0.40)),
     limits=merchant_limits(),
     relax=6,
     walk=merchant_walk,
     strike=lambda u: robed_pose(
         **between_two(
-            dict(chest=(-6, 0, 0), left=(20, 10), right=(20, 10), left_fore=(60, -10), right_fore=(60, -10), head=(-6, 0, 0)),
-            dict(chest=(12, 0, 0), left=(52, 4), right=(52, 4), left_fore=(20, 0), right_fore=(20, 0), head=(4, 0, 0)),
+            dict(chest=(-6, 0, 0), left=(-14, 8), right=(-14, 8), left_fore=(24, 0), right_fore=(24, 0), head=(-6, 0, 0)),
+            dict(chest=(12, 0, 0), left=(46, 0), right=(46, 0), left_fore=(4, 0), right_fore=(4, 0), head=(-4, 0, 0)),
         )(u)
     ),
-    stretch=(1.22, 1, 1.22),
+    stretch=(1.12, 1, 1.05),
     **tall(86),
 )
 
 
-def merchant_paint(robe, trim, hair):
-    """Dye the blue robe, its purple trim and the green hair. Each is a colour at middle grey."""
+def merchant_paint(robe, trim, hair, grey=0.36):
+    """Dye the blue robe, its purple trim and the green hair. Each is a colour at that grey."""
 
     def grade(colour):
         r, g, b = np.moveaxis(colour, -1, 0)
-        level = colour.mean(-1, keepdims=True) / 0.36
+        level = colour.mean(-1, keepdims=True) / grey
         soft = lambda x: np.clip(x * 14, 0, 1)[..., None]
         purple = soft(np.minimum(r, b) - g - 0.015)
         blue = soft(b - np.maximum(r, g) - 0.01) * (1 - purple)
@@ -102,9 +108,9 @@ def merchant_paint(robe, trim, hair):
     return grade
 
 
-RIGS[134] = {**merchant, "grade": merchant_paint((0.25, 0.32, 0.66), (0.42, 0.14, 0.50), (0.17, 0.36, 0.18))}
-RIGS[167] = {**merchant, "grade": merchant_paint((0.62, 0.54, 0.40), (0.62, 0.56, 0.14), (0.85, 0.20, 0.08))}
-RIGS[168] = {**merchant, "grade": merchant_paint((0.20, 0.17, 0.21), (0.50, 0.08, 0.08), (0.16, 0.24, 0.52))}
+RIGS[134] = {**merchant, "grade": merchant_paint((0.25, 0.32, 0.66), (0.42, 0.14, 0.50), (0.17, 0.36, 0.18), 0.20)}
+RIGS[167] = {**merchant, "grade": merchant_paint((0.62, 0.54, 0.40), (0.62, 0.56, 0.14), (0.85, 0.20, 0.08), 0.20)}
+RIGS[168] = {**merchant, "grade": merchant_paint((0.20, 0.17, 0.21), (0.50, 0.08, 0.08), (0.16, 0.24, 0.52), 0.20)}
 
 
 # Horse-headed fighter: Tripo text-to-model.
@@ -173,37 +179,42 @@ RIGS[144] = dict(
 # Tree Gorgon: Tripo text-to-model. It never leaves its place.
 def tree_joints():
     joints = [
-        ("Root", None, (0, 0, 0), (0, 0.45, 0), 0.50, 1, 1),
-        ("Trunk", "Root", (0, 0.45, 0), (0, 0.85, 0.05), 0.26, 1, 1),
-        ("Face", "Trunk", (0, 0.85, 0.05), (0, 1.22, 0.10), 0.26, 1, 1),
-        ("Crown", "Face", (0, 1.22, 0.12), (0, 1.70, 0.15), 0.26, 1, 1),
+        ("Root", None, (0, 0, 0), (0, 0.30, 0), 0.50, 1, 1),
+        ("Trunk", "Root", (0, 0.30, 0), (0, 0.55, 0.02), 0.26, 1, 1),
+        ("Face", "Trunk", (0, 0.55, 0.02), (0, 0.85, 0.02), 0.26, 1, 1),
+        ("Crown", "Face", (0, 0.88, 0), (0, 1.60, 0), 0.36, 1, 1),
     ]
     for side, s in ((".L", 1), (".R", -1)):
         at = lambda x, y, z, s=s: (s * x, y, z)
         joints += [
-            ("Bough" + side, "Face", at(0.14, 1.20, 0.12), at(0.48, 1.36, 0.12), 0.24, 1, 1),
-            ("Twig" + side, "Bough" + side, at(0.48, 1.36, 0.12), at(0.80, 1.48, 0.12), 0.24, 1, 1),
-            ("Arm" + side, "Face", at(0.22, 0.98, 0.05), at(0.45, 0.82, 0.02), 0.13, 1, 1),
-            ("Fore" + side, "Arm" + side, at(0.45, 0.82, 0.02), at(0.60, 0.74, 0.12), 0.13, 1, 1),
-            ("Claw" + side, "Fore" + side, at(0.60, 0.74, 0.12), at(0.60, 0.50, 0.28), 0.17, 1, 1),
+            ("Bough" + side, "Face", at(0.12, 0.88, 0), at(0.48, 1.05, 0), 0.34, 1, 1),
+            ("Twig" + side, "Bough" + side, at(0.48, 1.05, 0), at(0.90, 1.18, 0), 0.40, 1, 1),
+            ("Arm" + side, "Face", at(0.18, 0.66, 0.08), at(0.35, 0.48, 0.12), 0.10, 1, 1),
+            ("Fore" + side, "Arm" + side, at(0.35, 0.48, 0.12), at(0.47, 0.34, 0.15), 0.10, 1, 1),
+            ("Claw" + side, "Fore" + side, at(0.47, 0.34, 0.15), at(0.50, 0.12, 0.20), 0.14, 1, 1),
         ]
     return joints
 
 
 def tree_limits():
     out = lambda p: np.abs(p[:, 0])
-    arm = lambda p: (p[:, 1] > 0.42) & (p[:, 1] < 1.10) & (out(p) > np.interp(p[:, 1], [0.42, 0.8, 0.95, 1.1], [0.33, 0.25, 0.20, 0.22]))
+    arm = lambda p: (
+        (p[:, 1] > 0.09)
+        & (p[:, 1] < np.interp(out(p), [0.15, 0.30, 0.45, 0.60], [0.75, 0.64, 0.54, 0.50]))
+        & (out(p) > np.interp(p[:, 1], [0.09, 0.2, 0.35, 0.5, 0.6, 0.75], [0.48, 0.36, 0.27, 0.22, 0.19, 0.16]))
+        & (p[:, 2] > -0.12)
+    )
     keep = {
-        "Root": lambda p: (p[:, 1] < 0.75) & ~arm(p),
-        "Trunk": lambda p: (p[:, 1] > 0.15) & (p[:, 1] < 1.2) & ~arm(p),
-        "Face": lambda p: (p[:, 1] > 0.6) & (~arm(p) | (out(p) < 0.30)),
-        "Crown": lambda p: p[:, 1] > 1.1,
+        "Root": lambda p: (p[:, 1] < 0.55) & ~arm(p),
+        "Trunk": lambda p: (p[:, 1] > 0.12) & (p[:, 1] < 0.8) & (out(p) < 0.4) & ~arm(p),
+        "Face": lambda p: (p[:, 1] > 0.4) & (p[:, 1] < 1.1) & (out(p) < 0.35) & ~arm(p),
+        "Crown": lambda p: p[:, 1] > 0.8,
     }
     for side, s in ((".L", 1), (".R", -1)):
         for n in ("Arm", "Fore", "Claw"):
             keep[n + side] = lambda p, s=s: arm(p) & (s * p[:, 0] > 0)
         for n in ("Bough", "Twig"):
-            keep[n + side] = lambda p, s=s: (p[:, 1] > 1.08) & (s * p[:, 0] > 0.05)
+            keep[n + side] = lambda p, s=s: (p[:, 1] > 0.58) & (s * p[:, 0] > 0.05) & ~arm(p)
     return keep
 
 
@@ -222,7 +233,7 @@ def tree_pose(t, lean=(0, 0, 0), left=(0, 0), right=(0, 0), fore=0.0, wind=1.0):
 
 RIGS[118] = dict(
     name="Tree Gorgon",
-    sha256="ffd46ab9bc503cf0fc956594e5648973b7c513a6dd1b82de38473f032a1e2c19",
+    sha256="6da8abd52b1a06744506c92ed18b66e04473453af08431adabef1b42591e829d",
     joints=tree_joints(),
     limits=tree_limits(),
     relax=6,
@@ -238,9 +249,10 @@ RIGS[118] = dict(
         0.1,
         **between_two(
             dict(lean=(-10, 0, 0), left=(-10, 50), right=(-10, 50), fore=20, wind=1),
-            dict(lean=(22, 0, 0), left=(72, -4), right=(72, -4), fore=22, wind=2.5),
+            dict(lean=(22, 0, 0), left=(62, 58), right=(62, 58), fore=6, wind=2.5),
         )(u),
     ),
+    grade=bright(1.55, 1.18),
     **tall(128),
 )
 
@@ -288,49 +300,50 @@ RIGS[156] = dict(
 
 
 # Cave crawler: Tripo text-to-model. It was made with its belly in the air; here it lies on it.
-CRAWLER_TAIL = [(-0.10, 0.88, -0.45), (0.22, 0.90, -0.75), (0.48, 0.92, -1.02), (0.60, 0.98, -1.32), (0.80, 1.02, -1.52), (1.05, 1.42, -1.66)]
+CRAWLER_TAIL = [(0, 0.55, -0.50), (0, 0.55, -0.82), (0.04, 0.62, -1.12), (0.04, 0.78, -1.38), (0.04, 1.02, -1.60), (0.04, 1.40, -1.86)]
 CRAWLER_LEGS = {
-    "FL": ((0.22, 0.88, 0.28), (0.54, 0.62, 0.34), (0.55, 0.36, 0.62), (0.50, 0.06, 0.98)),
-    "FR": ((-0.80, 0.88, 0.28), (-1.04, 0.62, 0.38), (-1.00, 0.36, 0.62), (-0.95, 0.06, 0.98)),
+    "FL": ((0.52, 0.98, 0.45), (0.70, 0.66, 0.62), (0.62, 0.46, 0.98), (0.50, 0.05, 1.18)),
+    "FR": ((-0.55, 0.98, 0.38), (-0.76, 0.66, 0.48), (-0.72, 0.46, 0.74), (-0.60, 0.05, 0.90)),
 }
 
 
 def crawler_joints():
     joints = [
-        ("Body", None, (-0.22, 0.80, -0.35), (-0.30, 0.90, 0.45), 0.60, 1, 1),
-        ("Neck", "Body", (-0.30, 0.95, 0.45), (-0.30, 1.25, 0.80), 0.50, 1, 1),
-        ("Head", "Neck", (-0.30, 1.25, 0.80), (-0.32, 1.50, 1.60), 0.45, 1, 1),
-        ("Jaw", "Neck", (-0.30, 1.12, 0.85), (-0.31, 1.00, 1.60), 0.45, 1, 1),
-    ] + chain("Tail", "Body", CRAWLER_TAIL, [0.36, 0.30, 0.24, 0.20, 0.18])
+        ("Body", None, (0, 0.55, -0.45), (0, 0.85, 0.50), 0.60, 1, 1),
+        ("Neck", "Body", (0, 0.95, 0.50), (0, 1.30, 1.05), 0.50, 1, 1),
+        ("Head", "Neck", (0, 1.32, 1.05), (0, 1.50, 1.90), 0.45, 1, 1),
+        ("Jaw", "Neck", (0, 1.20, 1.12), (0, 0.92, 1.75), 0.45, 1, 1),
+    ] + chain("Tail", "Body", CRAWLER_TAIL, [0.45, 0.42, 0.38, 0.30, 0.26])
     for n, (a, b, c, d) in CRAWLER_LEGS.items():
-        joints += [("Hip." + n, "Body", a, b, 0.22, 1, 1), ("Knee." + n, "Hip." + n, b, c, 0.17, 1, 1), ("Foot." + n, "Knee." + n, c, d, 0.18, 1, 1)]
+        joints += [("Hip." + n, "Body", a, b, 0.24, 1, 1), ("Knee." + n, "Hip." + n, b, c, 0.20, 1, 1), ("Foot." + n, "Knee." + n, c, d, 0.22, 1, 1)]
     return joints
 
 
 def crawler_limits():
-    leg = lambda p: (p[:, 1] < 0.95) & (np.abs(p[:, 0] + 0.27) > np.interp(p[:, 1], [0.31, 0.32, 0.36, 0.5, 0.8, 0.95], [0.0, 0.40, 0.46, 0.58, 0.55, 0.52])) & (p[:, 2] > 0.02)
+    out = lambda p: np.abs(p[:, 0])
+    leg = lambda p: (p[:, 1] < 1.15) & (p[:, 2] > 0.12) & (p[:, 2] < 1.35) & (out(p) > np.interp(p[:, 1], [0.0, 0.1, 0.25, 0.6, 0.9, 1.15], [0.0, 0.15, 0.38, 0.47, 0.49, 0.50]))
+    mouth = lambda p: np.interp(p[:, 2], [1.0, 1.15, 1.3, 1.45, 1.7, 1.9], [1.10, 1.22, 1.31, 1.28, 1.23, 1.20])
     keep = {
-        "Body": lambda p: ~leg(p) & (p[:, 2] < 0.95) & (p[:, 2] > -0.9),
-        "Neck": lambda p: ~leg(p) & (p[:, 2] > 0.2) & (p[:, 2] < 1.1),
-        "Head": lambda p: (p[:, 2] > 0.55) & ((p[:, 1] > 1.23) | (p[:, 2] < 0.9)) & (p[:, 1] > 1.0),
-        "Jaw": lambda p: (p[:, 2] > 0.75) & (p[:, 1] < 1.23) & ~leg(p),
+        "Body": lambda p: ~leg(p) & (p[:, 2] < 1.0) & (p[:, 2] > -1.0),
+        "Neck": lambda p: ~leg(p) & (p[:, 2] > 0.3) & (p[:, 2] < 1.3),
+        "Head": lambda p: (p[:, 2] > 0.85) & (p[:, 1] > mouth(p)),
+        "Jaw": lambda p: (p[:, 2] > 1.02) & (p[:, 1] <= mouth(p)) & (p[:, 1] > 0.7) & ~leg(p),
     }
-    keep.update({f"Tail{i}": lambda p: p[:, 2] < -0.25 for i in range(5)})
+    keep.update({f"Tail{i}": lambda p: p[:, 2] < -0.30 for i in range(5)})
     for n, s in (("FL", 1), ("FR", -1)):
         for j in ("Hip.", "Knee.", "Foot."):
-            keep[j + n] = lambda p, s=s: leg(p) & (s * (p[:, 0] + 0.27) > 0)
+            keep[j + n] = lambda p, s=s: leg(p) & (s * p[:, 0] > 0)
     return keep
 
 
 def crawler_pose(t, body=(0, 0, 0), neck=(0, 0, 0), head=(0, 0, 0), jaw=0.0, left=(0, 0, 0), right=(0, 0, 0), shift=(0, 0, 0), sweep=1.0):
     """left and right move the claws out, up and forward. jaw closes the mouth."""
     pose = {"shift": {"Body": tuple(shift)}, "Body": attitude(*body), "Neck": attitude(*neck), "Head": attitude(*head), "Jaw": pitch(-float(jaw)), "legs": {}}
-    # the tail comes down to the floor and in behind the body, its tip up
-    for i, (tip, yaw) in enumerate(((-14, 24), (-10, 16), (4, 4), (12, 10), (0, 10))):
-        pose[f"Tail{i}"] = turn((0, 1, 0), yaw + 9 * sweep * wave(t - 0.12 * i)) @ pitch(tip)
+    for i in range(5):
+        pose[f"Tail{i}"] = turn((0, 1, 0), 8 * sweep * wave(t - 0.12 * i)) @ pitch(3 * sweep * wave(2 * t - 0.1 * i))
     for n, s, move in (("FL", 1, left), ("FR", -1, right)):
-        ankle = np.asarray(CRAWLER_LEGS[n][2]) + (s * (0.06 + float(move[0])), 0.27 + float(move[1]), float(move[2]) - 0.02)
-        pose["legs"]["Hip." + n] = (tuple(ankle), (0.8 * s, 0.6, -0.4), pitch(-12 + 60 * float(move[1])))
+        ankle = np.asarray(CRAWLER_LEGS[n][2]) + (s * float(move[0]), float(move[1]), float(move[2]))
+        pose["legs"]["Hip." + n] = (tuple(ankle), (0.8 * s, 0.6, -0.4), pitch(60 * float(move[1])))
     return pose
 
 
@@ -350,7 +363,7 @@ def crawler_walk(t):
 
 RIGS[115] = dict(
     name="Cave crawler",
-    sha256="0388d1106eda7ca6517e257ba639df04fa79ac6cff970a7de1a213adb05dacd8",
+    sha256="35fe8690aaf7afaf740566e0e50672da0de61486298d3d952fc017c39c69c4d0",
     joints=crawler_joints(),
     limits=crawler_limits(),
     relax=6,
@@ -362,7 +375,6 @@ RIGS[115] = dict(
             dict(body=(4, 0, 0), neck=(6, 0, 0), head=(8, 0, 0), jaw=24, left=(0, 0.02, 0.10), right=(0, 0.02, 0.10), shift=(0, 0, 0.30), sweep=0.3),
         )(u),
     ),
-    offset=(0.25, 0, 0),
     **tall(60),
 )
 

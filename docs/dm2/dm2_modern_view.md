@@ -100,6 +100,12 @@ its square is, and depth only decides what hides what.
   its picture.
 - On the battlements `wall_parapet` puts a coping and a horned mask on every
   square of the parapet, as in the wall pictures.
+- Still figures are sculpted models, files 210 to 219: the petrified miner, the
+  gargoyle, the tomb knight, the oak, the skull, the horned mask, the plants,
+  the toadstools and the entwined tree. `s_figures` in `m11_dm2_modern.c` ties
+  each WALL_GFX or tree picture to its model and gives its size in pixels.
+  `add_crown` puts leaves on the oak and the entwined tree. A mirrored body has
+  a negative width.
 - Rain is not a picture of a square, so `dm2_modern_tap_rain` records its
   strength and wind. `draw_rain` lets drops fall through the squares ahead.
 - The whirlwind (type 2) and the living fire (55) have no body. `add_spirit`
@@ -161,6 +167,23 @@ takes more than 70 ms, the next 20 steps show still pictures. Replay and
 capture runs without a clock never glide. `FIRESTAFF_DM2_MODERN_GLIDE=0` turns
 it off. Original has no such movement.
 
+## Keeping still views
+
+Walls, floor and still figures stay the same from frame to frame while nobody
+moves. `draw` in `dm2_modern_gl.c` therefore keeps their finished color and
+depth in `still` and adds only what moves: creatures, sprites, rain and
+spells. `still_key` covers the camera, the geometry, the light and the lamps,
+so any change draws everything again.
+`FIRESTAFF_DM2_MODERN_KEEP_STILL=0` turns this off.
+
+A frame of a glide that comes late sets `hurry` for the next steps. The scene
+is then drawn at two thirds of its size while it moves, and in full as soon as
+it stands still.
+
+On a Ryzen 9 9950X3D's integrated graphics (Mesa 26.2.4), with other programs
+running and before views were kept, a frame took 21 to 29 ms of graphics time
+at 1080p and 50 to 55 ms at 4K.
+
 ## Side views at 21:9 and 32:9
 
 With the display aspect 21:9 or 32:9 the dungeon goes on beside the 320x200
@@ -203,7 +226,8 @@ Its output holds original graphics. Keep it out of Git.
 
 - Amiga and FM Towns have been looked at beside Original in 18 places, and
   Original frames are unchanged on maps 0 to 15 there and in French DOS. The 16-color editions get the same stone; their pictures keep their
-  own colors. The Macintosh edition has not been tried in 3D.
+  own colors. The Macintosh edition was drawn on all 44 maps and looks like the
+  DOS edition.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
 - The fall of rock (24) and the living fire (55) are not on any map at the
