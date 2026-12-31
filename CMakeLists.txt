@@ -16746,6 +16746,27 @@ if(BUILD_TESTING)
         ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
         LABELS "dm1;real-media;hud;skip-safe")
 
+    add_executable(test_m11_dm1_formation_editions_real
+        tests/test_m11_dm1_formation_editions_real.c)
+    target_link_libraries(test_m11_dm1_formation_editions_real PRIVATE firestaff_m11)
+    foreach(formation_edition
+            "atari12;9ce2eaf7a9e78620e3f17594437caffa;1;Atari-ST_EN_Version-12"
+            "amiga20;6a2f135b53c2220f0251fa103e2a6e7e;1;Amiga_EN_Version-20"
+            "amiga36;7f9458e4a3972d06e649a6fa85a7f34b;0;Amiga_36")
+        list(GET formation_edition 0 formation_name)
+        list(GET formation_edition 1 formation_md5)
+        list(GET formation_edition 2 formation_fixed_boxes)
+        list(GET formation_edition 3 formation_archive)
+        add_test(NAME m11_dm1_${formation_name}_formation_real
+            COMMAND test_m11_dm1_formation_editions_real
+                "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_${formation_archive}.zip"
+                ${formation_md5} ${formation_fixed_boxes})
+        set_tests_properties(m11_dm1_${formation_name}_formation_real PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 180
+            ENVIRONMENT "SDL_AUDIODRIVER=dummy"
+            LABELS "dm1;real-media;hud;skip-safe")
+    endforeach()
+
     add_executable(test_m11_dm1_loss_screens_real
         tests/test_m11_dm1_loss_screens_real.c)
     target_link_libraries(test_m11_dm1_loss_screens_real PRIVATE firestaff_m11)

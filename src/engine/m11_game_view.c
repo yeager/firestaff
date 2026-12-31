@@ -59937,15 +59937,31 @@ M11_GameInputResult M11_GameView_HandleTouchEvent(M11_GameViewState* state,
     return M11_GAME_INPUT_IGNORED;
 }
 
-/* COMMAND.C F0380:2164-2171 -> IO.C F0070:2395-2647. PC34's
- * C113..C116 are formation positions, independent of status-box champions. */
+/* COMMAND.C F0380:2164-2171 -> F0070, in every edition the source covers.
+ * C113..C116 are formation positions, independent of status-box champions.
+ * The Apple IIgs release is outside that source and stays unclaimed. */
 static int m11_dm1_formation_enabled(const M11_GameViewState* state)
 {
     return state && m11_is_dm1_source_kind(state->sourceKind) &&
-        !state->dm1IigsActive && !m11_is_dm1_fmtowns(state) &&
-        !state->assetLoader.legacyDm1 && !state->assetLoader.dm1Amiga36 &&
-        !state->assetLoader.atariStDm1 && !state->showDebugHUD &&
+        !state->dm1IigsActive && !state->showDebugHUD &&
         m11_v1_chrome_mode_enabled(state) && !m11_v2_vertical_slice_enabled(state);
+}
+
+/* COMMAND.C:88-91 gives Atari ST and Amiga 2.x fixed boxes whose left column
+ * starts at X=274, seven pixels before the drawn icon. */
+static int m11_dm1_formation_box_input(const M11_GameViewState* state)
+{
+    return state->assetLoader.atariStDm1 ||
+        (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian);
+}
+
+/* Editions besides PC pick and place with two presses (COMMAND.C F0358/F0359)
+ * and drop the icon only when the pointer leaves the icon region. As on PC,
+ * a desktop drag that ends on another position places it as well. */
+static int m11_dm1_formation_two_clicks(const M11_GameViewState* state)
+{
+    return m11_dm1_formation_box_input(state) || m11_is_dm1_fmtowns(state) ||
+        state->assetLoader.dm1Amiga36;
 }
 
 int M11_GameView_HasFormationCursor(const M11_GameViewState* state)
@@ -59954,9 +59970,10 @@ int M11_GameView_HasFormationCursor(const M11_GameViewState* state)
         state->dm1HeldChampionIconOrdinal != 0;
 }
 
-static int m11_dm1_formation_icon_at(int x, int y)
+static int m11_dm1_formation_icon_at(const M11_GameViewState* state, int x, int y)
 {
     int icon;
+    if (m11_dm1_formation_box_input(state) && x >= 274 && x < 281) x = 281;
     for (icon = 0; icon < 4; ++icon) {
         DM1_V1_LayoutZoneRectPc34 rect;
         if (dm1_v1_champion_icon_rect_pc34(icon, &rect) &&
@@ -60210,8 +60227,18 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
         }
         return changed ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
-    if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal)
+    if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal) {
+        if (m11_dm1_formation_two_clicks(state) && (x < 274 || y > 28)) {
+            /* BASE.C:871-880 F0071 on Atari ST and Amiga 2.x puts the icon
+             * back untouched. Later editions queue C129 for F0703, which
+             * places it on its own position. */
+            if (!m11_dm1_formation_box_input(state))
+                return m11_dm1_formation_click(
+                    state, (int)state->dm1HeldChampionIconOrdinal - 1);
+            state->dm1HeldChampionIconOrdinal = 0;
+        }
         return M11_GAME_INPUT_REDRAW;
+    }
     if (track_theron_control) {
         current_theron_control = m11_theron_mouse_control_input_at(
             state, x, y);
@@ -60304,7 +60331,10 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         return M11_GAME_INPUT_REDRAW;
     }
     if (m11_dm1_formation_enabled(state) && state->dm1HeldChampionIconOrdinal) {
-        int icon = m11_dm1_formation_icon_at(x, y);
+        int icon = m11_dm1_formation_icon_at(state, x, y);
+        if (m11_dm1_formation_two_clicks(state) &&
+            (icon < 0 || icon == (int)state->dm1HeldChampionIconOrdinal - 1))
+            return M11_GAME_INPUT_IGNORED;
         /* COMMAND.C C129/F0703 restores the picked source icon when the
          * release is outside C113..C116, rather than inventing a cell. */
         if (icon < 0) icon = (int)state->dm1HeldChampionIconOrdinal - 1;
@@ -62134,7 +62164,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
 
     if (m11_dm1_formation_enabled(state) &&
         (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34)) {
-        int icon = m11_dm1_formation_icon_at(x, y);
+        int icon = m11_dm1_formation_icon_at(state, x, y);
         if (icon >= 0) return m11_dm1_formation_click(state, icon);
     }
 
@@ -64376,7 +64406,7 @@ static M11_GameInputResult m11_enqueue_desktop_release(M11_GameViewState *state,
         if(formation){
             desktop.kind=DM1_V1_DESKTOP_FORMATION_RELEASE_PC34;
             desktop.downSerial=queue->desktopAcceptedFormationSerial;
-            int target=m11_dm1_formation_icon_at(x,y);
+            int target=m11_dm1_formation_icon_at(state,x,y);
             if(target>=0){desktop.destinationPresent=1;desktop.destinationParent=125+target;}
         }else{
             desktop.kind=DM1_V1_DESKTOP_DRAG_RELEASE_PC34;
@@ -91775,7 +91805,8 @@ static int m11_draw_dm1_formation_cursor(const M11_GameViewState* state,
     if (hero >= state->world.party.championCount || hero >= 4) return 1;
     strip = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
                                dm1_v1_graphic_champion_icons_pc34());
-    if (!strip || !strip->loaded || !strip->pixels || strip->width != 76 || strip->height != 14 ||
+    if (!strip || !strip->loaded || !strip->pixels || (strip->width != 76 && strip->width != 80) ||
+        strip->height != 14 ||
         !DM1_ChampionPanel_BuildIconBitmapModel(hero, state->world.party.champions[hero].direction,
             state->world.party.direction,
             F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)?state->dm1C71HeldIconInvisible:
@@ -101346,12 +101377,19 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
         edition = state->dm1FmtownsStartupReceipt.language == DM1_FMTOWNS_LANG_JP
             ? DM1_V1_FMTOWNS_HUD_EDITION_F20J
             : DM1_V1_FMTOWNS_HUD_EDITION_F20E;
-        for (slot = 0; slot < CHAMPION_MAX_PARTY; ++slot) {
+        /* F0292 places each icon by formation position, not by slot. */
+        for (int icon = 0; icon < CHAMPION_MAX_PARTY; ++icon) {
             DM1_V1_FmtownsHudRect rect;
             const struct ChampionState_Compat* champ;
             DM1_ChampionPanel_IconBitmapModel iconModel;
             unsigned char nativeFillColor;
-            unsigned int zone = (unsigned int)(113 + slot);
+            unsigned int zone = (unsigned int)(113 + icon);
+            for (slot = 0; slot < CHAMPION_MAX_PARTY; ++slot)
+                if (slot < state->world.party.championCount &&
+                    state->world.party.champions[slot].present &&
+                    state->world.party.champions[slot].hp.current > 0 &&
+                    ((state->world.party.champions[slot].cell + 4 -
+                      state->world.party.direction) & 3) == icon) break;
             if (!dm1_v1_fmtowns_hud_layout_rect(edition, zone,
                     19, 14, &rect)) {
                 m11_clear_dm1_v1_top_row_receipt_zones(
@@ -101361,9 +101399,8 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           rect.x, rect.y, rect.width, rect.height,
                           M11_COLOR_BLACK);
-            if (slot >= state->world.party.championCount ||
-                !state->world.party.champions[slot].present ||
-                state->world.party.champions[slot].hp.current <= 0) continue;
+            if (slot >= CHAMPION_MAX_PARTY ||
+                state->dm1HeldChampionIconOrdinal == (unsigned int)icon + 1u) continue;
             champ = &state->world.party.champions[slot];
             if (!DM1_ChampionPanel_BuildIconBitmapModel(
                     slot, (int)champ->direction & 3,

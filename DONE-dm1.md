@@ -1,3 +1,15 @@
+## Changing marching places on Atari ST, Amiga and FM Towns
+
+Only PC 3.4 let the player move champions within the party by the icons in the
+upper right corner (COMMAND.C C125..C128, F0070). Atari ST, Amiga 2.x, Amiga
+3.6 and FM Towns ignored those clicks and drew the icons in joining order.
+They now lift an icon on one press and place it on the next, or by dragging.
+Atari ST and Amiga 2.x use their fixed boxes, which start at X 274, and drop
+the icon untouched when the pointer leaves them (BASE.C F0071). Checked on
+Atari ST 1.2, Amiga 2.0 and Amiga 3.6 (`m11_dm1_*_formation_real`); there is
+no FM Towns media to check with. Apple IIgs is outside the source used here
+and still ignores the clicks.
+
 ## The death of the party on Atari ST and Amiga
 
 These editions showed a plain "GAME OVER" box. They now run the original's
