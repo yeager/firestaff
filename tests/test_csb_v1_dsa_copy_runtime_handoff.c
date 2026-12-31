@@ -1453,7 +1453,9 @@ static void test_teleport_party_samemap_saved_timer(void)
     CSB_V1_DSAImportedAction action;
     memset(&dungeon, 0, sizeof(dungeon));
     raw[0] = raw[1] = raw[2] = raw[3] = raw[5] = 0x20u;
-    raw[1] = 0x30u; raw[4] = 0x20u; raw[86] = 1;
+    raw[1] = 0x30u; raw[4] = 0x20u;
+    /* The thing list is on column 1, so every later column counts it. */
+    raw[80] = raw[82] = raw[84] = raw[86] = 1;
     raw[96] = 0; raw[97] = 4u << 2;
     raw[120] = raw[122] = 0xfeu; raw[121] = raw[123] = 0xffu;
     raw[124] = 10; raw[125] = 0xffu; raw[126] = 40;

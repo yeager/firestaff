@@ -54,6 +54,12 @@ DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
   0x1314, MEDIA720 editions 0x1312, and nine types have other Properties
   (`DUNGEON.C` G0243).
 
+- Things placed for a test need records that no square uses (next thing
+  0xffff). Otherwise two squares share a list and the original draws or finds
+  things that belong elsewhere.
+- Set the load of a champion who is given things. It is not recomputed.
+- Above the creature count, the original leaves old bits in the group's cells.
+
 ## Results and limits
 
 - DM1: 47 scenarios on all 14 maps, 120 ticks each. With diagnostic patches 45
@@ -62,5 +68,7 @@ DM2 DOS in DOSBox, guest addresses: direction 1fc254, x 1fc26c, y 1fc26e, map
   fifth and sixth CSB playthrough patches on 92f3285e: maps 1 to 7 identical.
   After the corrections of 2026-12-31 maps 0 and 8 are identical too. The
   remaining known differences are listed in `TODO-csb.md`.
+- CSB, 2026-12-31: rest, all weapons, spells, food, clothes and throwing, each
+  as its own run on map 7. Results in `DONE-csb.md`.
 - DM2: pictures and light only. Its rules were not compared tick by tick.
 - One run per position is a sample. It does not prove a whole map.

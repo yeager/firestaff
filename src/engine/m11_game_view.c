@@ -101605,6 +101605,12 @@ static M11_GameInputResult m11_csb_handle_source_keyboard_impl(M11_GameViewState
         return M11_GAME_INPUT_IGNORED;
     }
 
+    /* Firestaff's rest key also wakes the party, as in DM1. The original
+     * wakes with Return (G0460, C146) or a click. */
+    if (!dequeued && input == M12_MENU_INPUT_REST_TOGGLE && state->resting &&
+        !state->csbGameFrozen)
+        input = M12_MENU_INPUT_ACCEPT;
+
     /* COMMAND.C G0458 (MEDIA413), C140 at 2363-2369: Ctrl-S enters
      * F0433 only with a party and no candidate. SDL names this SAVE_GAME,
      * while the existing CSB dialog is reached through DISK_MENU. */

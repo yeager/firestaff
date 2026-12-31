@@ -161,6 +161,47 @@ with real depth, in the main view and the side views.
 The handrails around a party that stands on stairs bend at the end of the
 flight and follow it up or down.
 
+## CSB actions, food, clothes, throwing and spells against the original Atari ST
+
+The original Atari ST 2.1 program ran in Hatari beside Firestaff, one tick at a
+time, with the same party, dungeon, random numbers and clicks. Health, stamina,
+mana, food, water, statistics, skills, load, shields, creatures and the random
+seed were compared after every tick. Found and fixed:
+
+- Any thrown potion exploded like a bomb. F0217 does that only to VEN and FUL.
+- Creatures with low dexterity, such as Screamers, hit the party about half as
+  often as they should, and the party hit them too easily. F0230 and F0231
+  compare unsigned 16-bit numbers, so a negative threshold is larger than any
+  dexterity. FM Towns has 32-bit numbers and keeps the signed comparison.
+- Arrows from the Speedbow were too strong for a champion with Shoot level 3 or
+  more: the attack is one byte and wraps.
+- Blow Horn, Heal, Calm and Brandish give no experience on Atari ST (G0497).
+
+Identical, or identical after these corrections:
+
+- 8,700 ticks of rest and 700 awake, with hunger, thirst and healing.
+- Three actions of all 46 weapons against a group of Screamers.
+- All 258 rune combinations.
+- Eating, drinking and trying to eat 64 things.
+- Putting on and taking off 100 clothes, amulets, shields and weapons.
+- Throwing 132 different things.
+- The inventory pictures of 178 things, the victory page, "The End" with and
+  without the restart box, and the credits, pixel for pixel.
+- A game saved by Firestaff loads in the original, and 160 ticks later both are
+  still the same.
+
+These were scripted runs at one place on map 7. They say nothing about other
+editions, and nobody has played the game by hand.
+
+Also fixed: a custom dungeon script that moves the party left a carried weapon
+behind when the save had no timer table (`csb_v1_dsa_copy_runtime_handoff`, where
+the test also had wrong column counts), and R now wakes a resting party as well
+as putting it to rest. `csb_v1_atari_f0115_projectile_plan_real` crashed about
+once in a hundred runs because it freed the audio state while it played.
+
+Tests: `csb_v1_runtime_tick_accumulator`, `csb_v1_dsa_copy_runtime_handoff`,
+`csb_v1_keyboard_commands_pc34_compat`.
+
 ## CSB from New Game to the ending
 
 Faults that stopped a complete game, found with the original media:

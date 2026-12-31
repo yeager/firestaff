@@ -252,6 +252,17 @@ int main(void)
     ok &= expect_int("C146 clears CSB rest mirror", view.resting, 0);
     ok &= expect_int("C146 clears party rest mirror", view.world.partyIsResting,
                      0);
+    /* The rest key is a toggle in Firestaff: R wakes like Return. */
+    ok &= expect_int("rest key rests again",
+                     M11_GameView_HandleInput(&view,
+                                              M12_MENU_INPUT_REST_TOGGLE),
+                     M11_GAME_INPUT_REDRAW);
+    ok &= expect_int("rest key set CSB rest mirror", view.resting, 1);
+    ok &= expect_int("rest key wakes",
+                     M11_GameView_HandleInput(&view,
+                                              M12_MENU_INPUT_REST_TOGGLE),
+                     M11_GAME_INPUT_REDRAW);
+    ok &= expect_int("rest key clears CSB rest mirror", view.resting, 0);
 
     make_csb_wall_click_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_boot_cleanup(&boot);

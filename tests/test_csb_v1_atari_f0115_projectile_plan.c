@@ -530,6 +530,8 @@ static int check_original_media_live_projectile(const char *graphics_path,
     ok = 1;
 
 done_view:
+    /* The CD-audio callback runs on its own thread and reads this state. */
+    M11_Audio_Shutdown(&view->audioState);
     if (view->assetLoader.initialized)
         M11_AssetLoader_Shutdown(&view->assetLoader);
     view->assetsAvailable = 0;

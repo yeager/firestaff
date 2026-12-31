@@ -2294,6 +2294,7 @@ static void test_csb_f0407_action_light(void)
 static void test_csb_f0407_media_action_base_xp(void)
 {
     static const CSB_V1_VariantId zero[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
         CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J,
         CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
         CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
@@ -12105,6 +12106,89 @@ static void test_csb_f0326_shoot_pool_and_order(void)
     }
 }
 
+/* PROJEXPL.C F0217 explodes only the thrown potions C03 VEN and C19 FUL.
+ * Every other flask flies and lands as an ordinary object. */
+static void test_csb_f0328_thrown_potion_kinds(void)
+{
+    for (int type = 0; type <= 20; ++type) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        CSB_V1_Champion *c;
+        uint8_t raw[160];
+        int slot = -1, bomb = type == 3 || type == 19;
+        const struct ProjectileInstance_Compat *shot;
+        make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+        d.thing_data_bases[THING_TYPE_POTION] = 100;
+        d.thing_type_counts[THING_TYPE_POTION] = 1;
+        test_put_le16(raw, 100, THING_ENDOFLIST);
+        test_put_le16(raw, 102, (uint16_t)(type << 8 | 100));
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.variant_id = CSB_V1_VARIANT_ST21_EN;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100;
+        c->Load = 100;
+        c->EnableActionEventIndex = -1;
+        c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_POTION << 10;
+        CHECK(csb_v1_runtime_throw_action_hand_from_side_pc34(&p, 0, 0, &slot) &&
+                  slot >= 0,
+              "F0328 throws every kind of potion");
+        if (slot >= 0) {
+            shot = &p.projectiles.entries[slot];
+            CHECK(((shot->flags & PROJECTILE_FLAG_REMOVE_POTION_ON_IMPACT) != 0) == bomb &&
+                      ((shot->flags & PROJECTILE_FLAG_CREATES_EXPLOSION) != 0) == bomb &&
+                      shot->associatedPotionPower == (bomb ? 100 : 0),
+                  "F0217 explodes only VEN and FUL bombs");
+        }
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
+/* PROJECTILE.Attack is one byte. F0407 passes (125 + Shoot level) * 2 for
+ * the Speedbow and F0212 stores it unchecked, so the value wraps from
+ * level 3 on. The original Atari ST 2.1 program does the same. */
+static void test_csb_f0407_speedbow_attack_wraps(void)
+{
+    static const uint32_t experience[] = {0u, 2000u, 64000u};
+    for (int k = 0; k < 3; ++k) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        CSB_V1_Champion *c;
+        uint8_t raw[160];
+        int slot = -1, level;
+        make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+        d.thing_data_bases[THING_TYPE_WEAPON] = 100;
+        d.thing_type_counts[THING_TYPE_WEAPON] = 2;
+        test_put_le16(raw, 100, THING_ENDOFLIST);
+        raw[102] = 44; /* speedbow */
+        test_put_le16(raw, 104, THING_ENDOFLIST);
+        raw[106] = 27; /* arrow */
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.party_x = p.party_y = 0;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100;
+        c->Load = 100;
+        c->EnableActionEventIndex = -1;
+        c->SkillExperienceValid = 1;
+        c->SkillExperience[1] = c->SkillExperience[11] = experience[k];
+        c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_WEAPON << 10;
+        c->Slots[CSB_V1_SLOT_READY_HAND] = (THING_TYPE_WEAPON << 10) | 1;
+        level = csb_v1_runtime_get_champion_skill_level(&p, 0, 11);
+        CHECK((k == 0) == (level < 3) &&
+              csb_v1_runtime_shoot_ready_hand(&p, 0, &slot) == 1 && slot >= 0 &&
+              p.projectiles.entries[slot].attack == (((125 + level) << 1) & 0xFF),
+              "F0212 keeps the low byte of the Speedbow attack");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_csb_f0406_shoot_facing_for_variant(int variant)
 {
     CSB_V1_RuntimeProfile profile;
@@ -20741,6 +20825,88 @@ static void test_csb_f0231_f0311_source_gate(void)
           "F0231 palette-adjusted dexterity rejects the source hit");
     CHECK(profile.csbwin_random_seed == expected,
           "F0311 and F0231 source draws precede miss stamina in G0349");
+}
+
+/* F0230/F0231 compare in unsigned 16 bits on Atari ST, Amiga and PC. For a
+ * creature of dexterity 5 (Screamer, C06) on a map of difficulty 0 the
+ * threshold random(32) + 5 - 16 is often negative and then larger than any
+ * dexterity: its own blow always lands, the champion's needs luck. The
+ * original Atari ST 2.1 program does this; FM Towns has 32-bit int. */
+static void test_csb_f0230_f0231_negative_threshold(void)
+{
+    int hits[2] = {0, 0};
+    for (int towns = 0; towns < 2; ++towns) {
+        for (unsigned tick = 0; tick < 512; ++tick) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData d;
+            uint8_t raw[160];
+            make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), tick);
+            raw[86] = 6;
+            for (int j = 0; j < 3; ++j)
+                p.party_state.Champions[0].Statistics[CSB_V1_STAT_DEX][j] = 80;
+            p.party_state.Champions[0].Load = 0;
+            p.csbwin_random_seed = tick * UINT32_C(2654435761) + 1u;
+            p.csbwin_random_seed_valid = 1;
+            p.variant_id = towns ? CSB_V1_VARIANT_FMTOWNS_EN : CSB_V1_VARIANT_ST21_EN;
+            p.dungeon_view_palette_index = 0;
+            int before = p.party_state.Champions[0].CurrentHealth;
+            (void)csb_v1_runtime_tick_v1(&p);
+            hits[towns] += p.party_state.Champions[0].CurrentHealth < before;
+            p.dungeon_handle = NULL;
+            csb_v1_runtime_cleanup(&p);
+        }
+    }
+    printf("  screamer hits of 512: Atari ST %d, FM Towns %d\n", hits[0], hits[1]);
+    CHECK(hits[1] > 0 && hits[0] > hits[1] + hits[1] / 2,
+          "F0230 negative threshold always lands the blow with 16-bit int");
+    for (int towns = 0; towns < 2; ++towns) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        CSB_V1_RuntimeMeleeActionResult result;
+        uint8_t raw[160];
+        uint32_t seed, expected = 0;
+        int found = 0;
+        for (seed = 1; seed < 100000u && !found; ++seed) {
+            uint32_t r = seed;
+            (void)test_f0231_random(&r, 65536); /* F0228 */
+            for (int i = 0; i < 3; ++i) (void)test_f0231_random(&r, 8); /* F0311 */
+            if (test_f0231_random(&r, 32) >= 11) continue;
+            if (!test_f0231_random(&r, 4)) continue;
+            if (test_f0231_random(&r, 2)) continue; /* F0308 */
+            (void)test_f0231_random(&r, 2); /* miss stamina */
+            expected = r;
+            found = (int)seed;
+        }
+        make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), 100u);
+        raw[86] = 6;
+        raw[87] = 0u;
+        test_put_le16(raw, 90u, 1000u);
+        test_put_le16(raw, 96u, 0x0226u);
+        p.variant_id = towns ? CSB_V1_VARIANT_FMTOWNS_EN : CSB_V1_VARIANT_ST21_EN;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = (uint32_t)found;
+        p.party_x = 1; p.party_y = 2; p.party_dir = 0;
+        p.active_group_state_count = 1u;
+        p.active_group_state[0].valid = 1;
+        p.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        p.active_group_state[0].map_index = 0;
+        p.active_group_state[0].map_x = 1;
+        p.active_group_state[0].map_y = 1;
+        p.active_group_state[0].cells = 0x0cu;
+        p.active_group_state[0].directions = 0u;
+        p.party_state.Champions[0].Cell = 0;
+        p.party_state.Champions[0].Load = 0;
+        p.party_state.Champions[0].Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 80;
+        for (int j = 0; j < 3; ++j)
+            p.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][j] = 0;
+        CHECK(found && csb_v1_runtime_perform_melee_action(
+                  &p, 0, DM1_ACTION_PUNCH, &result) && result.performed &&
+              (towns ? p.csbwin_random_seed != expected
+                     : result.damage == 0 && p.csbwin_random_seed == expected),
+              "F0231 negative threshold beats every dexterity with 16-bit int");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
 }
 
 static void test_csb_melee_miss_publishes_f0308_luck(void)
@@ -34630,6 +34796,8 @@ int main(int argc, char **argv)
     test_csb_f0330_c11_lifecycle();
     test_csb_f0401_influence_experience();
     test_csb_f0326_shoot_pool_and_order();
+    test_csb_f0407_speedbow_attack_wraps();
+    test_csb_f0328_thrown_potion_kinds();
     test_csb_f0253_refill_cursed_modifiers();
     test_csb_f0302_chest_load();
     test_csb_f0302_equipment_modifiers();
@@ -34909,6 +35077,7 @@ int main(int argc, char **argv)
     test_csb_native_save_keeps_things_in_flight();
     test_csb_f0402_facing_and_action_skill();
     test_csb_f0231_f0311_source_gate();
+    test_csb_f0230_f0231_negative_threshold();
     test_csb_melee_miss_publishes_f0308_luck();
     test_csb_melee_party_adjacent_reaction();
     test_csb_melee_action_returns_native_hp_receipt();

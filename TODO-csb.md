@@ -16,9 +16,6 @@ priority first. The faults that stopped the route are fixed, see
    through the prison to the victory page. Health, mana and food were refilled
    each time. Play it through in a window, on at least one edition, and compare
    with an original or an emulator.
-2. `csb_v1_dsa_copy_runtime_handoff` still fails: two checks of a CSBWin
-   TELEPORTPARTY script that puts the party on a creature. Only custom
-   dungeons can reach it.
 
 ## CSB rules against the original Atari ST program
 
@@ -35,8 +32,9 @@ is no rule to copy:
   that is not initialised. Firestaff treats it as far away, which matched the
   runs measured.
 
-Other starting places and random seeds have not been tried. Neither has loading
-a Firestaff save in the original Atari ST game.
+Rest, weapons, spells, food, clothes and throwing were compared too, see
+`DONE-csb.md`. Those runs used one place on map 7 and one party. Other places,
+random seeds and editions have not been tried.
 
 ## CSB Modern creature bodies
 
@@ -67,11 +65,9 @@ probe also ran them on the original Atari ST 2.1, Amiga 3.1 and F31E
 
 ## CSB endings and party death
 
-- Atari ST: compare the champion page with an original or emulator capture.
 - Modern mode builds the same death and victory pages as Original on Atari ST,
   Amiga and FM Towns. Look at them once in a real window.
-- Party death: compare the F0444 pages with an original or emulator capture.
-  Amiga 3.3/3.5 has the restart box from `F1011` untested on original media.
+- Amiga 3.3/3.5 has the restart box from `F1011` untested on original media.
 
 ## CSB real-media tests that need missing media
 

@@ -6685,7 +6685,7 @@ static int csb_v1_runtime_dsa_teleport_party(void *user,
                         group_supported = 1;
                 }
             }
-            if (profile->csbwin_body_runtime_summary_valid && creature &&
+            if (creature &&
                 !(creature->attributes & CREATURE_ATTR_MASK_DROP_FIXED) &&
                 profile->csbwin_random_seed_valid &&
                 profile->csbwin_gameblock2_summary_valid &&
@@ -12721,6 +12721,30 @@ int csb_v1_runtime_get_champion_skill_level(
             (skill == 14 && neck_icon == 122)) ++level;
     }
     return level;
+}
+
+/* PROJEXPL.C F0230 and F0231 compare F0311's unsigned result with
+ * random(32) + Dexterity + doubled difficulty [+ palette] - 16. Where int
+ * has 16 bits (Atari ST, Amiga, PC), that sum becomes unsigned too, so a
+ * negative one is larger than any dexterity. FM Towns (F20, F31) casts it
+ * and has 32-bit int: it stays signed. The roll is only looked at here,
+ * the shared resolver draws it. */
+static int csb_v1_runtime_hit_threshold_wraps_pc34(
+    const CSB_V1_RuntimeProfile *profile, struct RngState_Compat rng, int sum)
+{
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_ST20_EN:
+    case CSB_V1_VARIANT_ST21_EN:
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+    case CSB_V1_VARIANT_REFERENCE_I34_EN:
+    case CSB_V1_VARIANT_REFERENCE_I34_MULTI:
+        return F0732_COMBAT_RngRandom_Compat(&rng, 32) + sum - 16 < 0;
+    default:
+        return 0;
+    }
 }
 
 static int csb_v1_runtime_fill_creature_combat_snapshot(
@@ -18770,6 +18794,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     !profile->csbwin_party_sleeping && attacker.dexterity != 255) {
                     defender.dexterity = csb_v1_runtime_champion_dexterity_pc34_compat(
                         profile, champion_index, &rng);
+                    if (csb_v1_runtime_hit_threshold_wraps_pc34(
+                            profile, rng, attacker.dexterity +
+                                attacker.doubledMapDifficulty +
+                                attacker.creatureDifficulty))
+                        attacker.creatureDifficulty = 0x7fff;
                 }
                 if (!F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
                         &attacker, &defender, &rng, &combat,
@@ -22821,6 +22850,10 @@ static int csb_v1_runtime_potion_projectile_subtype(
     }
     word = csb_v1_runtime_read_u16(record + 2);
     potion_type = (int)((word >> 8) & 0x7Fu);
+    /* PROJEXPL.C F0217 only turns C03 VEN and C19 FUL into an explosion.
+     * Any other thrown potion is an ordinary object: a power here would
+     * make the shared projectile code break it as a bomb. */
+    if (potion_type != 3 && potion_type != 19) return -1;
     if (out_potion_power) *out_potion_power = (int)(word & 0xFFu);
     if (potion_type == 3) return PROJECTILE_SUBTYPE_POISON_CLOUD;
     if (potion_type == 19) return PROJECTILE_SUBTYPE_FIREBALL;
@@ -26007,8 +26040,10 @@ int csb_v1_runtime_shoot_ready_hand(
         champion_index,
         11);
     if (skill_level < 0) skill_level = 0;
-    attack = ((int)action_info.shoot_attack + skill_level) << 1;
-    if (attack > 255) attack = 255;
+    /* PROJECTILE.Attack is one byte and F0212 stores the sum unchecked, so
+     * the Speedbow (125) wraps from Shoot level 3 on. Measured in the
+     * original Atari ST 2.1 program. */
+    attack = (((int)action_info.shoot_attack + skill_level) << 1) & 0xFF;
     kinetic_energy = (int)action_info.kinetic_energy +
                      (int)ready_info.kinetic_energy;
 
@@ -27444,6 +27479,10 @@ int csb_v1_runtime_action_base_xp_pc34(
     CSB_V1_VariantId variant, int action_index, int default_xp)
 {
     switch (variant) {
+    /* Atari ST 2.0/2.1 load G0497 from GRAPHICS.DAT item 560. Read from the
+     * memory of the running original, it equals MEDIA359. */
+    case CSB_V1_VARIANT_ST20_EN:
+    case CSB_V1_VARIANT_ST21_EN:
     case CSB_V1_VARIANT_ST_F20E:
     case CSB_V1_VARIANT_ST_F20J:
     case CSB_V1_VARIANT_AMIGA31_EN:
@@ -28767,6 +28806,16 @@ int csb_v1_runtime_perform_melee_action(
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
             profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
             attacker.dexterity -= (int)profile->dungeon_view_palette_index << 1;
+        if (defender.dexterity != 255 &&
+            (!(defender.attributes & 0x0040) ||
+             (weapon.hitProbability & 0x8000)) &&
+            csb_v1_runtime_hit_threshold_wraps_pc34(
+                profile, rng, defender.dexterity +
+                    defender.doubledMapDifficulty +
+                    (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                     profile->variant_id == CSB_V1_VARIANT_ST21_EN ? 0 :
+                     (int)profile->dungeon_view_palette_index << 1)))
+            attacker.dexterity = -0x7fff;
         /* F0231's critical roll uses the action's G0496 skill, not a
          * fixed fighter skill. Ninja and weapon actions can differ. */
         /* F0231's critical roll calls F0303 with the action skill.
