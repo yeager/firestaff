@@ -856,13 +856,6 @@ static const ItemTwin s_items[] = {
     { 17, 26, 27, 0, 0, 1, 202, PLAIN, 18 },
     { 17, 36, 36, 0, 0, 1, 202, PLAIN, 20 },
     { 17, 25, 25, 0, 0, 1, 203, PLAIN, 27 },  /* horned helmet */
-    { 17, 28, 28, 0, 1, 1, 201, {1.3f, 0.06f, 0.04f}, 70 },  /* kite shields */
-    { 17, 29, 29, 0, 1, 1, 201, {0.10f, 0.50f, 1.50f}, 70 },
-    { 17, 30, 30, 0, 1, 1, 201, {0.75f, 0.42f, 0.20f}, 70 },
-    { 17, 31, 31, 0, 1, 1, 201, PLAIN, 68 },
-    { 17, 42, 42, 0, 1, 1, 201, PLAIN, 68 },
-    { 17, 47, 47, 0, 1, 1, 201, {1.2f, 1.2f, 1.2f}, 68 },
-    { 17, 52, 52, 0, 1, 1, 201, {1.25f, 0.55f, 0.14f}, 70 },
     { 17, 38, 38, 6, 38, 1, 551, PLAIN, 0 },  /* plate armor */
     { 17, 39, 39, 6, 39, 1, 519, PLAIN, 0 },
     { 17, 49, 49, 6, 39, 1, 519, PLAIN, 0 },
@@ -906,22 +899,49 @@ static const ItemTwin s_items[] = {
 };
 #undef PLAIN
 
-/* A loose item on the floor, in the alcove ahead or on a piece of furniture.
+/* Weapons have pictures of their own for the air: 0x0c crosses the view with its
+ * head to the left, 8 comes with it and 9 or 10 go. Here is how wide each
+ * lies on the floor, below zero with its head to the left. */
+static void aim_flyer(const DM2_ModernPicture *p, DM2_ModernBody *body)
+{
+    static const int8_t lying[] = { 0, 0, 0, 0, 0, 82, 82, 0, 26, 82, 82, 82, 82, 77, 82, 77,
+        80, 0, -66, -64, 64, 64, 74, 64, -63, 0, 0, 46, -47, 0, 0, -27, 15 };
+    const int wide = p->type == 45 ? 82 : p->type < (int)sizeof(lying) ? lying[p->type] : 0;
+    const float side = p->flip & 1 ? 1.0f : -1.0f, head = wide < 0 ? -1.0f : 1.0f;
+    float x = side, z = 0;
+    if (!wide) return;
+    if (p->field == 8) { x = -0.45f * side; z = -0.90f; }
+    if (p->field == 9 || p->field == 10) { x = 0.45f * side; z = 0.90f; }
+    /* It turns around instead of being mirrored. */
+    body->width = copysignf((float)abs(wide), p->flip & 1 ? -body->width : body->width);
+    if (!body->kind) {
+        /* Our own models lie with their length along x too. */
+        body->size = (float)abs(wide);
+        body->turn = 3.1415927f;
+    }
+    body->turn += atan2f(-head * z, head * x);
+    body->lean = copysignf(0.9f, cosf(body->turn));
+}
+
+/* A loose item on the floor, in the alcove ahead, on a piece of furniture or
+ * in the air.
  * Depth and height follow the row where DM2 put its foot. */
 static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
                     const DM2_ModernQuad *place, int aside)
 {
+    static const ItemTwin crafted = { 0, 0, 0, 0, 0, 1, 0, {1.0f, 1.0f, 1.0f}, 0 };
     DM2_ModernBody body = {0};
     const ItemTwin *twin = NULL;
     const float middle = (float)p->x + 0.5f * (float)p->w - DM2_SCENE_CENTER_X;
     const float foot = (float)(p->y + p->h) - DM2_SCENE_HORIZON;
+    const int flies = p->kind == DM2_MODERN_MISSILE;
     int laid = 0, wide;
-    if (p->category < 16 || p->category > 21 || p->field > 1 || !s_known ||
+    if (p->category < 16 || p->category > 21 || (p->field > 1 && !flies) || !s_known ||
         scene->body_count >= DM2_SCENE_BODY_MAX) return 0;
     for (size_t i = 0; i < sizeof(s_items) / sizeof(s_items[0]) && !twin; ++i)
         if (s_items[i].category == p->category && p->type >= s_items[i].first &&
             p->type <= s_items[i].last) twin = &s_items[i];
-    if (!twin) return 0;
+    if (!twin) twin = &crafted;
     body.kind = 1;
     body.item = twin->item;
     body.subtype = twin->subtype;
@@ -936,14 +956,32 @@ static int add_item(DM2_ModernScene *scene, const DM2_ModernPicture *p,
         body.size = (float)wide;
         body.turn = twin->subtype && (p->flip & 1) ? 0.0f : 3.1415927f;
     }
+    if (twin == &crafted) {
+        body.kind = 2;
+        body.item = p->category;
+        body.subtype = p->type;
+        body.size = (float)p->source_h;
+        body.turn = 0;
+        body.model = 0;
+        if (!s_known(&body)) return 0;
+    }
     body.z = place->z;
     body.y = -DM2_SCENE_GROUND;
-    if (square_solidity(scene, p)) {
+    if (flies) {
+        const float depth = body.z + DM2_SCENE_EYE;
+        const int turned = p->field > 1;
+        if (turned) aim_flyer(p, &body);
+        /* Flat things show their top, as in their picture. */
+        else if (body.kind == 1 && p->category != 19) body.lean = 0.5f;
+        body.y = -(foot - (turned ? 0.5f * (float)p->h : 0)) * depth / DM2_SCENE_FOCAL;
+        laid = 1;
+    } else if (square_solidity(scene, p)) {
         for (int i = 0; i < scene->niche_count && !laid; ++i) {
             const DM2_ModernNiche *n = &scene->niches[i];
             if (n->side || n->row != p->forward - 1 + DM2_SCENE_BEHIND ||
                 n->column != p->side + DM2_SCENE_ASIDE) continue;
-            body.z = (float)p->forward - 0.40f;
+            /* The crafted ones lean back into the alcove from its sill. */
+            body.z = (float)p->forward - (body.kind == 2 ? 0.47f : 0.40f);
             body.y = n->low;
             laid = 1;
         }
@@ -1133,8 +1171,8 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             add_wall_fixture(scene, p, beside, scene->style ? out : 0.0f)) continue;
         if (!place_picture(scene, p, i, &quad) ||
             scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
-        if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&
-            add_item(scene, p, &quad, aside)) continue;
+        if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE ||
+             p->kind == DM2_MODERN_MISSILE) && add_item(scene, p, &quad, aside)) continue;
         if (p->kind == DM2_MODERN_FLOOR && add_floor_thing(scene, p, &quad)) continue;
         image = picture_image(p, palette, palette_key, scale);
         if (!image) return 0;
@@ -1262,7 +1300,11 @@ int M11_Dm2Modern_BuildScene(const M11_GameViewState *view,
         planes += p->kind == DM2_MODERN_PLANE;
     }
     if (!planes) return 0;
-    s_moving = s_milliseconds != 0 && scene->body_count > 0;
+    scene->rain = scene->sky ? list->rain : 0;
+    scene->slant = list->rain_turn == 3 ? 1.0f : list->rain_turn == 1 ? -1.0f : 0.0f;
+    /* Wet stone and a low sky. */
+    scene->day *= 1.0f - 0.07f * (float)scene->rain;
+    s_moving = s_milliseconds != 0 && (scene->body_count > 0 || scene->rain);
     for (int i = 0; s_milliseconds && i < scene->quad_count; ++i)
         s_moving |= scene->quads[i].effect;
     qsort(scene->quads, (size_t)scene->quad_count, sizeof(scene->quads[0]), compare_quads);
@@ -1395,7 +1437,7 @@ int M11_Dm2Modern_DrawSides(int scale, uint8_t *rgba, uint64_t *revision)
     {
         const float clock = scene.seconds;
         const uint32_t generation = scene.generation;
-        int moving = 0;
+        int moving = scene.rain;
         for (int i = 0; i < scene.quad_count; ++i) {
             const DM2_ModernQuad *q = &scene.quads[i];
             moving |= q->effect && (q->x < 0 || q->x + q->w > 320);

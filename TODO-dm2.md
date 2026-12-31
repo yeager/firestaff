@@ -6220,11 +6220,7 @@ focused synthetic pixel test does not establish full visual parity.
 DM2 Modern draws the dungeon in 3D, see
 [DM2 Modern dungeon view](docs/dm2/dm2_modern_view.md). Open:
 
-- 3D models for the quiver, the staffs 36, 37, 39 and 40, the mail hose 22,
-  jewelry and gems, and the patterns on the shields. Items in flight are
-  pictures.
 - The speed of the side views at 21:9 and 32:9 on a real graphics card.
-- The coping and the carved brackets on the battlements (GRAPHICSSET 4).
 - Smooth steps and turns between squares.
 - A comparison on the other editions than DOS English, and on macOS and
   Windows graphics drivers.

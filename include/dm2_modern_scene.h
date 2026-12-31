@@ -88,11 +88,12 @@ typedef struct DM2_ModernFixture {
 
 /* A jointed creature or a loose item. */
 typedef struct DM2_ModernBody {
-    int kind;             /* 0 creature, 1 item */
+    int kind;             /* 0 creature, 1 item, 2 crafted item */
     int model;            /* creature: number of its files */
     int item, subtype, graphic; /* item: DM1's type, subtype and graphic */
     float x, y, z;        /* place of its foot; y is up from the eye */
     float turn;           /* radians, 0 looks away from the party */
+    float lean;           /* radians that its top leans away from its way */
     float size;           /* 1 is the size of the DM1 graphic */
     float width;          /* item: source pixels of its width one square
                              ahead, negative for the mirrored model */
@@ -130,6 +131,8 @@ typedef struct DM2_ModernScene {
     float light;          /* 1 is a fresh torch */
     float fog[3];         /* linear color of the distance */
     uint32_t generation;  /* counts the recorded frames */
+    int rain;             /* strength from 1 to 4, or 0 */
+    float slant;          /* the wind pushes it right, or left below zero */
     float seconds;        /* clock of flames, water and creatures */
     DM2_ModernQuad quads[DM2_SCENE_QUAD_MAX]; /* far to near */
     int quad_count;

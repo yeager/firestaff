@@ -56,6 +56,8 @@ typedef struct DM2_ModernPictures {
     int complete; /* the frame ended and no picture was left out */
     int map, x, y, direction, outdoor, moving;
     int graphicsset;
+    int rain;      /* strength from 1 to 4, or 0 */
+    int rain_turn; /* quarter turns from the party's way to the wind's */
     /* The finished view, before the interface is drawn over it. */
     uint8_t view[DM2_MODERN_VIEW_W * DM2_MODERN_VIEW_H];
     int count;

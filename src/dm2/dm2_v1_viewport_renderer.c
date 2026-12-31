@@ -12345,6 +12345,7 @@ void dm2_v1_render_source_rain(DM2_V1_ViewportState *s)
         !dm2_v1_weather_query_rainfall_param_receipt(
             s->source_rain_flag, s->source_rain_wind,
             s->source_rain_party_direction, &rainfall)) return;
+    dm2_modern_tap_rain(&rainfall);
     image = dm2_v1_asset_load_image_field(s->asset_loader,
         DM2_GDAT_CATEGORY_ENVIRONMENT, s->source_rain_graphicsset,
         rainfall.image_field, &width, &height, &format);

@@ -100,6 +100,8 @@ static void dm2_modern_tap_begin(const DM2_V1_ViewportState *s)
     list->direction = s->party_dir & 3;
     list->outdoor = s->is_outdoor;
     list->moving = s->gdat_scene_movement_active;
+    list->rain = 0;
+    list->rain_turn = 0;
     list->graphicsset = s->gdat_scene_material_index;
     s_modern_tap.recording = 1;
     s_modern_tap.partial = 0;
@@ -129,6 +131,17 @@ static void dm2_modern_tap_at(int kind, int forward, int side)
     s_modern_tap.spot = 255;
     s_modern_tap.command = 0;
     s_modern_tap.object = 0;
+}
+
+/* The rain is no picture of a square. Its images 0x6d to 0x70 and 0x71 to 0x74
+ * have the strengths 2, 1, 3 and 4 in this order. */
+static void dm2_modern_tap_rain(const DM2_V1_RainfallParamReceipt *rain)
+{
+    static const uint8_t strength[4] = { 2, 1, 3, 4 };
+    if (!s_modern_tap.recording || !rain->valid) return;
+    s_modern_tap.list->rain =
+        strength[(rain->image_field - (rain->image_field < 0x71u ? 0x6du : 0x71u)) & 3u];
+    s_modern_tap.list->rain_turn = rain->turn_delta & 3;
 }
 
 /* The GDAT image that the next picture shows. Category 0 is unknown. */

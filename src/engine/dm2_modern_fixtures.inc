@@ -6,8 +6,8 @@
 typedef void (*Dm2Shape)(const void *shape, float a, float b, float out[3]);
 
 /* A color of its own. NULL stands for the pigment of the walls. metal 1 is
- * smooth and mirrors the light, 2 shines by itself and 3 is
- * worn smooth. */
+ * smooth and mirrors the light, 2 shines by itself, 3 is
+ * worn smooth, 4 is cloth and 5 is mail. */
 typedef struct Dm2Paint { float color[3]; int metal; } Dm2Paint;
 
 static const Dm2Paint s_paintStone = { {1.12f, 1.22f, 1.08f}, 0 };
@@ -59,7 +59,8 @@ static void add_patch(Dm2Shape shape, const void *arg, int across, int up, int k
             v->kind = (float)kind;
             for (int k = 0; paint && k < 3; ++k)
                 v->paint[k] = (uint8_t)(255.0f * fminf(1.0f, 0.5f * paint->color[k]));
-            v->paint[3] = !paint ? 0 : paint->metal == 2 ? 64 : paint->metal == 3 ? 96 : paint->metal ? 255 : 128;
+            v->paint[3] = !paint ? 0 : paint->metal == 2 ? 64 : paint->metal == 3 ? 96 :
+                paint->metal == 4 ? 112 : paint->metal == 5 ? 144 : paint->metal ? 255 : 128;
         }
     for (int j = 0; j < up; ++j)
         for (int i = 0; i < across; ++i)

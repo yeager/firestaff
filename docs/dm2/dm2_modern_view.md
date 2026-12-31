@@ -16,6 +16,7 @@ the game, enlarged with smooth outlines. Original mode is not involved. Set
 | `src/engine/dm2_modern_wall_things.inc` | Builds machines, statues, plates, plants and holes on walls |
 | `src/engine/dm2_modern_standing_things.inc` | Builds the machines, stone gates and spiked balls in the middle of a square |
 | `src/engine/dm2_modern_gateways.inc` | Builds the pictures on the floor that stand up: gateways, the altar and brush |
+| `src/engine/dm2_modern_crafts.inc` | Builds the loose items that no DM1 model fits: staffs, shields with patterns, clothes, jewelry and more |
 | `src/engine/dm2_modern_bodies.c` | Poses DM1's and CSB's creature and item models for this view |
 | `include/dm2_modern_stone_gl.inc` | Creates the stone, on top of the DM1 shader in `dm1_modern_stone_gl.inc` |
 | `src/dm2/dm2_v1_runtime_modern_sides.inc` | Records what stands beside the view, for wide windows |
@@ -91,7 +92,20 @@ its square is, and depth only decides what hides what.
   with a tint, so their patterns are missing. In a pile the later item lies
   nearer, as DM2 draws it last. The table is `s_items`. They lie on the floor, in the alcove ahead and on
   furniture.
-- Other creatures and items, missiles, other wall ornaments, sky and weather are
+- Items without a model in DM1 are built by `dm2_modern_crafts.inc`, listed in
+  `dm2_modern_craft_tilt`. Their measures are pixels of the item's own picture,
+  on a plane that leans a little. The patterns are functions, not copies of the
+  picture. The built items are kept on the stone's vertex format, with paint for
+  cloth and ring mail, so the stone shader lights them. The item 20:15 keeps
+  its picture.
+- On the battlements `wall_parapet` puts a coping and a horned mask on every
+  square of the parapet, as in the wall pictures.
+- Rain is not a picture of a square, so `dm2_modern_tap_rain` records its
+  strength and wind. `draw_rain` lets drops fall through the squares ahead.
+- Thrown items fly as the same models. Weapons have pictures 0x0c (across the
+  view), 8 (coming) and 9 or 10 (going), and `aim_flyer` turns the model the
+  way the picture points.
+- Other creatures, spells, other wall ornaments, sky and weather are
   the recorded pictures at the depth of their square.
 - Fire bowls, wall torches and spells in flight light the stone and the bodies
   within two and a half squares. The light does not pass walls. There can be
@@ -141,8 +155,6 @@ Its output holds original graphics. Keep it out of Git.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
 - The swirling gates 60 and 65, whirlwinds, fire elementals and falling rocks
-  are flat pictures, and so are some items, such as the quiver, jewelry, gems and four carved staffs, and
-  everything in flight.
+  are flat pictures.
 - The machine in WALL_GFX 92, the roots in 105 and the shop sign 114 keep
   their picture.
-- The coping and the brackets on the battlements are missing.

@@ -208,8 +208,8 @@ with one torch, and places the pictures of the V1 renderer at the depth of
 their square. Masonry, caves, hedges with grass and the battlements have
 their own look. Light and color follow the game. Pillars, furniture, trees,
 machines, the gateways between maps and nearly all of the wall pictures are built as geometry. Every living creature is a moving 3D body: six use the
-DM1 and CSB models, the others models of their own. Most items are 3D models,
-among them DM2's shields, helmets, mail, spiked club and dragon staff. Covered by `dm2_modern_gl`
+DM1 and CSB models, the others models of their own. All items but one are 3D, lying
+and thrown: DM1's models, models of DM2's own, and 77 that are built from code. Covered by `dm2_modern_gl`
 and `dm2_modern_original_unchanged_real_media`. Original frames with the
 recorder off and on were the same on every open square and direction of 44
 maps of the DOS English edition, except for the random teleporter sparks.

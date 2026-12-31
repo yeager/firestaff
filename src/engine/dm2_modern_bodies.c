@@ -76,17 +76,44 @@ static const DM1ModernItemImport *load_item(const DM2_ModernBody *body,
     return model;
 }
 
+/* The items that dm2_modern_crafts.inc builds, by GDAT category. Low things
+ * lean a little, so that one sees them from above as in their picture. */
+float dm2_modern_craft_tilt(int category, int type)
+{
+    static const struct { uint8_t category, first, last; float tilt; } crafts[] = {
+        { 16, 7, 7, 0.55f }, { 16, 17, 17, 0.55f }, { 16, 29, 29, 0.50f }, { 16, 35, 37, 0.50f },
+        { 16, 39, 43, 0.55f }, { 17, 0, 1, 0.55f }, { 17, 9, 9, 0.60f }, { 17, 11, 11, 0.50f },
+        { 17, 15, 15, 0.50f }, { 17, 19, 19, 0.50f }, { 17, 22, 23, 0.60f }, { 17, 28, 33, 0.55f },
+        { 17, 37, 37, 0.50f }, { 17, 42, 48, 0.60f }, { 17, 51, 51, 1.25f }, { 17, 52, 52, 0.55f },
+        { 20, 1, 3, 0.55f }, { 20, 8, 11, 0.45f }, { 21, 2, 3, 0.45f }, { 21, 6, 8, 0.55f },
+        { 21, 26, 28, 0.60f }, { 21, 30, 30, 0.90f }, { 21, 33, 33, 0.60f }, { 21, 34, 34, 0.90f },
+        { 21, 37, 41, 0.50f }, { 21, 44, 44, 0.45f }, { 21, 47, 49, 0.55f }, { 21, 50, 50, 1.25f },
+        { 21, 51, 51, 0.90f }, { 21, 53, 54, 0.45f }, { 21, 55, 55, 0.80f }, { 21, 56, 56, 0.60f },
+        { 21, 57, 57, 1.15f }, { 21, 58, 58, 0.70f }, { 21, 59, 59, 0.80f }, { 21, 60, 60, 1.30f },
+        { 21, 61, 64, 0.60f }, { 21, 66, 66, 1.25f } };
+    for (size_t i = 0; i < sizeof(crafts) / sizeof(crafts[0]); ++i)
+        if (crafts[i].category == category && type >= crafts[i].first && type <= crafts[i].last)
+            return crafts[i].tilt;
+    return 0;
+}
+
 int dm2_modern_body_known(const DM2_ModernBody *body)
 {
     float scale[3];
     if (!body) return 0;
+    if (body->kind == 2) return dm2_modern_craft_tilt(body->item, body->subtype) > 0;
     return body->kind ? load_item(body, scale) != NULL : load_body(body->model) != NULL;
 }
 
-/* Model z leads along the body's way and model x to its left. */
-static void place(const DM2_ModernBody *body, const float turn[2], const float p[3],
-                  const float n[3], DM2_ModernMeshVertex *v)
+/* Model z leads along the body's way and model x to its left. It leans about x
+ * before it turns. */
+static void place(const DM2_ModernBody *body, const float turn[4], const float from[3],
+                  const float facing[3], DM2_ModernMeshVertex *v)
 {
+    const float p[3] = { from[0], from[1] * turn[3] + from[2] * turn[2],
+                         from[2] * turn[3] - from[1] * turn[2] };
+    const float n[3] = { facing[0], facing[1] * turn[3] + facing[2] * turn[2],
+                         facing[2] * turn[3] - facing[1] * turn[2] };
     v->at[0] = body->x + p[2] * turn[0] - p[0] * turn[1];
     v->at[1] = body->y + p[1];
     v->at[2] = body->z + p[2] * turn[1] + p[0] * turn[0];
@@ -111,7 +138,7 @@ static void paint_glass(DM2_ModernMeshVertex *v, float height, const float color
     if (drink && height <= 0.46f) v->surface[2] = 0.10f * (1.0f - height / 0.46f);
 }
 
-static int build_item(const DM2_ModernBody *body, const float turn[2],
+static int build_item(const DM2_ModernBody *body, const float turn[4],
                       DM2_ModernMeshVertex *out, int capacity)
 {
     float scale[3];
@@ -158,7 +185,7 @@ static int build_item(const DM2_ModernBody *body, const float turn[2],
 int dm2_modern_body_build(const DM2_ModernBody *body, DM2_ModernMeshVertex *out,
                           int capacity)
 {
-    const float turn[2] = { sinf(body->turn), cosf(body->turn) };
+    const float turn[4] = { sinf(body->turn), cosf(body->turn), sinf(body->lean), cosf(body->lean) };
     const Body *known;
     float size;
     if (body->kind) return build_item(body, turn, out, capacity);

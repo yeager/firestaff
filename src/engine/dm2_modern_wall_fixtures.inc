@@ -18,15 +18,24 @@ static float s_standRight[2], s_standOut[2];
 
 /* Gateways have `wall` 5 and their own scale, see dm2_modern_gateways.inc. */
 #define GATE_UNIT 138.67f
+#define CRAFT_UNIT 125.4f
 
 static float wall_unit(const DM2_ModernFixture *f)
 {
-    return f->wall == 5 ? GATE_UNIT : f->wall == 4 ? DM2_SCENE_FOCAL / (1.0f + DM2_SCENE_EYE) : 160.0f;
+    return f->wall == 6 ? CRAFT_UNIT : f->wall == 5 ? GATE_UNIT : f->wall == 4 ? DM2_SCENE_FOCAL / (1.0f + DM2_SCENE_EYE) : 160.0f;
 }
 
 static void wall_at(const DM2_ModernFixture *f, float px, float py, float out, float at[3])
 {
     float u = (px - DM2_SCENE_CENTER_X) / 160.0f;
+    if (f->wall == 6) {
+        /* A loose item, see dm2_modern_crafts.inc. */
+        const float up = ((float)f->type - py) / (CRAFT_UNIT * f->z), lift = (out + 0.6f) / CRAFT_UNIT;
+        at[0] = (px - 0.5f * f->x) / CRAFT_UNIT;
+        at[1] = up * sinf(f->out) + lift * cosf(f->out);
+        at[2] = up * cosf(f->out) - lift * sinf(f->out);
+        return;
+    }
     if (f->wall >= 4) {
         const float unit = wall_unit(f);
         u = (px - DM2_SCENE_CENTER_X) / unit;

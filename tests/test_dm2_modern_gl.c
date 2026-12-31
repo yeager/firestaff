@@ -258,7 +258,46 @@ int main(int argc, char **argv)
             }
             scene.body_count = 0;
             check(drawn == (int)sizeof(own) + 1, "DM2's own bodies are drawn");
+            /* The items that are built, more than the cache holds. */
+            int crafts = 0;
+            drawn = 0;
+            for (int item = 16; item <= 21; ++item)
+                for (int type = 0; type < 256; ++type) {
+                    scene.bodies[0] = (DM2_ModernBody){ .kind = 2, .item = item,
+                        .subtype = type, .y = -0.5f, .size = 20, .width = type & 1 ? -50 : 50,
+                        .z = 0.2f, .tint = { 1, 1, 1 } };
+                    if (!dm2_modern_body_known(&scene.bodies[0])) continue;
+                    ++crafts;
+                    scene.body_count = 1;
+                    if (dm2_modern_gl_render(&scene, other, W * 4) &&
+                        memcmp(image, other, sizeof(image)) != 0) ++drawn;
+                    else fprintf(stderr, "nothing for item %d/%d\n", item, type);
+                    scene.body_count = 0;
+                }
+            check(crafts == 77 && drawn == crafts, "the crafted items are drawn");
+            check(dm2_modern_gl_render(&scene, other, W * 4) &&
+                  !memcmp(image, other, sizeof(image)), "and are gone again");
         }
+    }
+    /* Rain, and the parapet of the battlements. */
+    {
+        const float roof = scene.top;
+        const int covered = scene.sky;
+        scene.sky = 1;
+        scene.day = 1;
+        check(dm2_modern_gl_render(&scene, image, W * 4), "an open sky");
+        scene.rain = 4;
+        check(dm2_modern_gl_render(&scene, other, W * 4) &&
+              memcmp(image, other, sizeof(image)) != 0, "rain falls");
+        scene.seconds += 0.1f;
+        check(dm2_modern_gl_render(&scene, image, W * 4) &&
+              memcmp(image, other, sizeof(image)) != 0, "rain moves");
+        scene.rain = 0;
+        scene.top = -0.012f;
+        check(dm2_modern_gl_render(&scene, image, W * 4), "battlements");
+        scene.top = roof;
+        scene.sky = covered;
+        scene.seconds -= 0.1f;
     }
     /* The sides of a wide window continue the view without a step. */
     {

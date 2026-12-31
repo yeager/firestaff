@@ -17,6 +17,10 @@ enum { DM2_BODY_FILES = 210 };
 
 /* 1 when the model can be drawn. It is loaded on the first call. */
 int dm2_modern_body_known(const DM2_ModernBody *body);
+/* How far an item that is built from tubes and plates leans, or 0 for others.
+ * Its body has kind 2, item and subtype are its GDAT category and type, and
+ * width and size those of its picture. */
+float dm2_modern_craft_tilt(int category, int type);
 /* The number of vertices, at most `capacity`, or zero. */
 int dm2_modern_body_build(const DM2_ModernBody *body, DM2_ModernMeshVertex *out,
                           int capacity);

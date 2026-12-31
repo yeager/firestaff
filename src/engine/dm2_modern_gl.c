@@ -110,6 +110,7 @@ static struct {
     int unavailable;
     Dm2Gl gl;
     GLuint stone, stoneProgram, spriteProgram, meshProgram, vao, vbo, meshVbo;
+    GLuint craftVbo, rainProgram, rainVao;
     GLuint skins[DM2_BODY_FILES][2];
     uint32_t skin_used[DM2_BODY_FILES], skin_clock;
     DM2_ModernMeshVertex *mesh;
@@ -217,11 +218,14 @@ static const char s_stoneFragment[] =
     " vec3 up=cross(level,side);if(dot(up,vAlong)<0.0)up=-up;\n"
     " vec2 at=vUv;if(vKind==4){at=vUv*vec2(0.35,3.0);layer=6.0;}\n"
     " vec2 gx=dFdx(at),gy=dFdy(at);\n"
-    " float facing=dot(toward,level),fade=1.0-smoothstep(4.0,8.0,far),top;\n"
+    " float facing=dot(toward,level),fade=1.0-smoothstep(4.0,8.0,far),top=1.0;\n"
     " vec2 into=-vec2(dot(toward,side),dot(toward,up))*\n"
     "  (0.75*stoneDepth/stoneTile*fade*smoothstep(0.08,0.34,facing))/max(facing,0.16);\n"
     " bool metal=vPaint.a>0.9,worn=vPaint.a>0.3&&vPaint.a<0.4;\n"
-    " vec2 uv=vKind==4||metal||worn?at:trace(at,into,layer,stoneLevel(gx,gy),far,top);\n"
+    " bool cloth=vPaint.a>0.41&&vPaint.a<0.47,mail=vPaint.a>0.53&&vPaint.a<0.6;\n"
+    /* The rest is too smooth to shade itself. */
+    " bool even=vKind==4||metal||worn||cloth||mail;\n"
+    " vec2 uv=even?at:trace(at,into,layer,stoneLevel(gx,gy),far,top);\n"
     " vec4 skin=textureGrad(stoneMaps,vec3(uv,layer),gx,gy);\n"
     " vec4 form=textureGrad(stoneMaps,vec3(uv,layer+1.0),gx,gy);\n"
     " form.xy=form.xy*2.0-1.0;\n"
@@ -233,7 +237,14 @@ static const char s_stoneFragment[] =
     "  skin.rgb*=mix(vec3(1),clamp(a.rgb/0.80,0.5,1.3),0.6*close);}\n"
     /* Metal and water are smoother than any stone. */
     " if(metal){form.xy*=0.22;form.zw=vec2(0.3,mix(1.0,form.w,0.3));skin.rgb=mix(vec3(0.86),skin.rgb,0.35);}\n"
-    " if(worn){form.xy*=0.35;form.w=mix(1.0,form.w,0.4);skin.rgb=mix(vec3(0.94),skin.rgb,0.45);}\n"
+    " if(worn){form.xy*=0.35;form.z=max(form.z,0.72);form.w=mix(1.0,form.w,0.4);skin.rgb=mix(vec3(0.94),skin.rgb,0.45);}\n"
+    /* Threads that go over and under, and rows of linked rings. */
+    " if(cloth){vec2 q=vUv*vec2(900.0);vec2 w=sin(q);float over=sign(w.x*w.y),fine=1.0-smoothstep(1.4,2.4,far);\n"
+    "  form=vec4(form.xy*0.25+fine*0.16*vec2(cos(q.x),cos(q.y))*vec2(over>0.0?1.0:0.2,over>0.0?0.2:1.0),1.0,1.0-0.25*fine*(1.0-abs(w.x*w.y)));\n"
+    "  skin.rgb=mix(vec3(0.9),skin.rgb,0.35);}\n"
+    " if(mail){vec2 q=vUv*vec2(105.0,120.0);q.x+=0.5*mod(floor(q.y),2.0);vec2 c=fract(q)-0.5;float r=length(c);\n"
+    "  float wire=1.0-smoothstep(0.10,0.20,abs(r-0.36)),fine=1.0-smoothstep(2.2,4.5,far);\n"
+    "  form=vec4(fine*0.75*c/max(r,0.05)*clamp((r-0.36)*6.0,-1.0,1.0),0.35,mix(0.62,0.16+0.84*wire,fine));skin.rgb=vec3(mix(0.62,0.12+0.80*wire,fine));}\n"
     " vec3 n=normalize(side*form.x+up*form.y+level*sqrt(max(0.05,1.0-dot(form.xy,form.xy))));\n"
     " vec3 albedo=pow(skin.rgb,vec3(2.2))*(vPaint.a>0.0?vPaint.rgb*2.0:vKind==4?vec3(2.3,1.0,0.26):tint[vKind==3?0:vKind]*(vKind==3?1.25:hedge>0.0&&vKind==0?0.22:1.0));\n"
     /* Dark where surfaces meet. */
@@ -248,7 +259,7 @@ static const char s_stoneFragment[] =
     " float lit=0.0;for(int i=0;i<4;i++){float a=float(i)*1.5708+0.6;\n"
     "  lit+=0.25*seen(lamp.xz+vec2(cos(a),sin(a))*0.05,vLevel.xz);}\n"
     " vec3 local=vec3(dot(l,side),dot(l,up),dot(l,level));\n"
-    " if(local.z>0.0&&fade>0.0)lit*=mix(1.0,0.15+0.85*stoneShadow(uv,top,local,layer,stoneLevel(gx,gy)),fade);\n"
+    " if(!even&&local.z>0.0&&fade>0.0)lit*=mix(1.0,0.15+0.85*stoneShadow(uv,top,local,layer,stoneLevel(gx,gy)),fade);\n"
     " float falloff=1.0/(0.45+0.80*d2);\n"
     " vec3 h=normalize(l+toward);float rough=form.z,gloss=mix(60.0,8.0,rough);\n"
     " float spec=pow(max(dot(n,h),0.0),gloss)*(1.0-rough)*0.35;\n"
@@ -322,6 +333,38 @@ static const char s_meshFragment[] =
     " result*=mix(0.6,1.0,ao);result+=albedo*glow;\n"
     " float far=vAt.z+eye,haze=1.0-exp(-max(far-2.0,0.0)*0.16);result=mix(result,fog,haze*0.6);\n"
     " color=vec4(tone(result),1.0);}\n";
+
+/* Rain falls through the squares ahead. Every fifth drop is a splash instead. */
+static const char s_rainVertex[] =
+    "#version 330 core\n"
+    "uniform vec4 lens,frame;uniform float eye,seconds,slant,wide,ground;\n"
+    "out vec2 vAt;flat out float vSplash,vFade;\n"
+    "float hash(float n){return fract(sin(n*12.9898)*43758.5453);}\n"
+    "void main(){int drop=gl_VertexID/6,c=gl_VertexID%6;\n"
+    " vec2 p=vec2(c==1||c==2||c==4?1.0:0.0,c==2||c==4||c==5?1.0:0.0);\n"
+    " float n=float(drop),speed=2.9+0.8*hash(n+0.3),tall=1.6;\n"
+    " float fall=hash(n+0.7)+seconds*speed/tall,turn=floor(fall);fall-=turn;\n"
+    " float a=hash(n+turn*0.37),b=hash(n*1.7+turn*0.61+0.5);\n"
+    /* As many drops at each distance as the eye takes in there. */
+    " float z=-1.05+7.0*pow(b,0.75),x=(a*2.0-1.0)*wide*(z+eye);vec3 at;\n"
+    " vSplash=drop%5==4?1.0:0.0;vAt=p*2.0-1.0;\n"
+    " if(vSplash>0.0){float size=0.006+0.028*fall;vFade=1.0-fall;\n"
+    "  at=vec3(x+vAt.x*size,ground+0.003,z+vAt.y*size);}\n"
+    " else{vec3 way=vec3(slant*0.30,-1.0,0.0);float size=0.0024+0.0011*(z+eye);\n"
+    "  vFade=0.55+0.45*hash(n+0.9);\n"
+    "  at=vec3(x,ground+tall,z)+way*(fall*tall+p.y*0.075)+vec3(slant*-0.24+vAt.x*size,0,0);\n"
+    "  if(at.y<ground)vFade=0.0;}\n"
+    " float w=at.z+eye;\n"
+    " gl_Position=vec4((lens.x*at.x+(lens.y-frame.x)*w)/frame.z,\n"
+    "  (lens.x*at.y-(lens.z-frame.y)*w)/frame.w,w-2.0*lens.w,w);}\n";
+
+static const char s_rainFragment[] =
+    "#version 330 core\n"
+    "in vec2 vAt;flat in float vSplash,vFade;uniform vec3 tone;out vec4 color;\n"
+    "void main(){float r=length(vAt),a=vSplash>0.0\n"
+    "  ?smoothstep(1.0,0.85,r)*smoothstep(0.55,0.80,r)*0.85\n"
+    "  :(1.0-abs(vAt.x))*(1.0-vAt.y*vAt.y)*0.95;\n"
+    " color=vec4(tone,a*vFade);if(color.a<0.01)discard;}\n";
 
 static const char s_spriteVertex[] =
     "#version 330 core\n"
@@ -612,8 +655,14 @@ static int open_context(void)
     s_dm2gl.spare.sides = 1;
     s_dm2gl.meshProgram = link_program(g, s_meshVertex, s_meshFragment);
     g->GenBuffers(1, &s_dm2gl.meshVbo);
-    return s_dm2gl.stoneProgram && s_dm2gl.spriteProgram && s_dm2gl.meshProgram;
+    s_dm2gl.rainProgram = link_program(g, s_rainVertex, s_rainFragment);
+    g->GenVertexArrays(1, &s_dm2gl.rainVao);
+    g->GenBuffers(1, &s_dm2gl.craftVbo);
+    return s_dm2gl.stoneProgram && s_dm2gl.spriteProgram && s_dm2gl.meshProgram &&
+        s_dm2gl.rainProgram;
 }
+
+static void free_crafts(void);
 
 void dm2_modern_gl_close(void)
 {
@@ -622,6 +671,7 @@ void dm2_modern_gl_close(void)
     if (context == s_dm2gl.context) { window = NULL; context = NULL; }
     free(s_dm2gl.vertices);
     free(s_dm2gl.mesh);
+    free_crafts();
     dm2_modern_bodies_free();
     /* The context owns every object, so destroying it frees them all. */
     if (s_dm2gl.context) SDL_GL_DestroyContext(s_dm2gl.context);
@@ -1207,6 +1257,8 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
     }
 }
 
+static void wall_parapet(const DM2_ModernFixture *f);
+
 static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const Dm2Face *face,
                      int row, int column, int side)
 {
@@ -1230,9 +1282,25 @@ static void add_wall(const DM2_ModernScene *scene, const Dm2Frame *frame, const 
     else add_face(frame, face);
     if (scene->style == 2 && mz > (scene->reach > DM2_SCENE_CENTER_X ? -1.3f : -0.8f))
         add_leaves(frame, face, sqrtf(mx * mx + (mz + DM2_SCENE_EYE) * (mz + DM2_SCENE_EYE)));
+    if (scene->sky && scene->top < 0)
+        wall_parapet(&(DM2_ModernFixture){ .wall = side == 0 ? 1 : side == 1 ? 2 : 3,
+                                           .x = mx, .z = mz });
 }
 
 #include "dm2_modern_fixtures.inc"
+/* Whether something lies in an alcove in the wall that faces the party. */
+static int in_alcove(const DM2_ModernScene *scene, const DM2_ModernBody *body)
+{
+    const int row = (int)lroundf(body->z) + DM2_SCENE_BEHIND;
+    const int column = (int)lroundf(body->x) + DM2_SCENE_ASIDE;
+    if (body->z > roundf(body->z) - 0.39f && body->z < roundf(body->z) + 0.5f) return 0;
+    for (int i = 0; i < scene->niche_count; ++i)
+        if (!scene->niches[i].side && scene->niches[i].row == row - 1 &&
+            scene->niches[i].column == column) return 1;
+    return 0;
+}
+
+#include "dm2_modern_crafts.inc"
 
 /* What the geometry depends on. Turning a light on does not rebuild it. */
 typedef struct Dm2Plan {
@@ -1474,6 +1542,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     for (int i = 0; i < scene->body_count; ++i) {
         const DM2_ModernBody *body = &scene->bodies[i];
         int count;
+        if (body->kind == 2) continue;
         if (!body->kind && (body->model < 0 || body->model >= DM2_BODY_FILES ||
                             !bind_skin(body->model))) continue;
         count = dm2_modern_body_build(body, s_dm2gl.mesh, DM1_MODERN_SCULPT_MAX_INDICES);
@@ -1482,13 +1551,15 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
                       s_dm2gl.mesh, GL_STREAM_DRAW);
         g->Uniform1i(uniform(program, "skinned"), !body->kind);
         g->Uniform3fv(uniform(program, "tint"), 1, body->kind ? plain : body->tint);
-        g->Uniform2f(uniform(program, "stand"), body->x, body->z);
+        g->Uniform2f(uniform(program, "stand"), body->x,
+                     body->z - (in_alcove(scene, body) ? 0.4f : 0.0f));
         g->DrawArrays(GL_TRIANGLES, 0, count);
     }
 }
 
 static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
-                       const float frame[4], int count, int changed)
+                       const float frame[4], GLuint buffer, const Dm2Vertex *vertices,
+                       int count, int changed)
 {
     static const struct { int size; size_t at; } fields[] = {
         { 3, offsetof(Dm2Vertex, at) }, { 3, offsetof(Dm2Vertex, normal) },
@@ -1504,9 +1575,9 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     memcpy(tint + 3, scene->floor, sizeof(scene->floor));
     memcpy(tint + 6, scene->ceiling, sizeof(scene->ceiling));
     grid_rows(scene, grid);
-    g->BindBuffer(GL_ARRAY_BUFFER, s_dm2gl.vbo);
+    g->BindBuffer(GL_ARRAY_BUFFER, buffer);
     if (changed) g->BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(Dm2Vertex)),
-                  s_dm2gl.vertices, GL_DYNAMIC_DRAW);
+                  vertices, GL_DYNAMIC_DRAW);
     for (GLuint i = 0; i < SDL_arraysize(fields); ++i) {
         g->EnableVertexAttribArray(i);
         g->VertexAttribPointer(i, fields[i].size ? fields[i].size : 4,
@@ -1520,7 +1591,9 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     g->Uniform4fv(uniform(program, "lens"), 1, lens);
     g->Uniform4fv(uniform(program, "frame"), 1, frame);
     g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
-    g->Uniform1f(uniform(program, "light"), scene->light);
+    /* As with the bodies, loose items stay visible in the dark. */
+    g->Uniform1f(uniform(program, "light"), buffer == s_dm2gl.craftVbo
+                 ? 1.35f * (0.09f + 0.91f * scene->light) : scene->light);
     g->Uniform1f(uniform(program, "hedge"), scene->style == 2 ? 1.0f : 0.0f);
     g->Uniform1f(uniform(program, "sky"), scene->sky ? scene->day : 0.0f);
     g->Uniform3fv(uniform(program, "tint"), 3, tint);
@@ -1531,6 +1604,36 @@ static void draw_stone(const DM2_ModernScene *scene, const float lens[4],
     if (scene->blob_count)
         g->Uniform4fv(uniform(program, "blobs"), scene->blob_count, scene->blobs[0]);
     g->DrawArrays(GL_TRIANGLES, 0, count);
+}
+
+static void draw_rain(const DM2_ModernScene *scene, const float lens[4],
+                      const float frame[4])
+{
+    static const int drops[4] = { 500, 1100, 2000, 3200 };
+    const Dm2Gl *g = &s_dm2gl.gl;
+    const GLuint program = s_dm2gl.rainProgram;
+    const float wide = 1.15f * fmaxf(scene->reach, DM2_SCENE_CENTER_X) / DM2_SCENE_FOCAL;
+    const float day = 0.30f + 0.70f * scene->day;
+    const int count = (int)((float)drops[(scene->rain - 1) & 3] * wide /
+                            (1.15f * DM2_SCENE_CENTER_X / DM2_SCENE_FOCAL));
+    g->UseProgram(program);
+    g->BindVertexArray(s_dm2gl.rainVao);
+    g->Uniform4fv(uniform(program, "lens"), 1, lens);
+    g->Uniform4fv(uniform(program, "frame"), 1, frame);
+    g->Uniform1f(uniform(program, "eye"), DM2_SCENE_EYE);
+    g->Uniform1f(uniform(program, "seconds"), fmodf(scene->seconds, 900.0f));
+    g->Uniform1f(uniform(program, "slant"), scene->slant);
+    g->Uniform1f(uniform(program, "wide"), wide);
+    g->Uniform1f(uniform(program, "ground"), -DM2_SCENE_GROUND);
+    g->Uniform3fv(uniform(program, "tone"), 1,
+                  (const float[3]){ 1.05f * day, 1.10f * day, 1.20f * day });
+    g->Enable(GL_BLEND);
+    g->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    g->DepthMask(GL_FALSE);
+    g->DrawArrays(GL_TRIANGLES, 0, 6 * count);
+    g->DepthMask(GL_TRUE);
+    g->Disable(GL_BLEND);
+    g->BindVertexArray(s_dm2gl.vao);
 }
 
 static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
@@ -1593,6 +1696,7 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
     const int width = scene->width, height = scene->height;
     const int changed = geometry_changed(scene);
     const int count = changed ? build_geometry(scene) : s_dm2gl.count;
+    int crafted = 0;
     ++s_dm2gl.frame;
     if (count < 1) return 0;
     if (!bake_stone(scene->style) || !make_targets(width, height, scene->gap[1] > scene->gap[0])) return 0;
@@ -1615,9 +1719,12 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
             const int farEnd = (int)((scene->gap[1] - left - 1.0f) * scale);
             g->Scissor(part ? farEnd : 0, 0, part ? width - farEnd : nearEnd, height);
         }
-        draw_stone(scene, lens, frame, count, changed && !part);
+        draw_stone(scene, lens, frame, s_dm2gl.vbo, s_dm2gl.vertices, count, changed && !part);
+        if (!part) crafted = place_crafts(scene);
+        if (crafted) draw_stone(scene, lens, frame, s_dm2gl.craftVbo, s_crafts.moved, crafted, !part);
         draw_bodies(scene, lens, frame);
         draw_quads(scene, lens, frame);
+        if (scene->rain) draw_rain(scene, lens, frame);
     }
     g->Disable(GL_SCISSOR_TEST);
     g->BindFramebuffer(GL_READ_FRAMEBUFFER, s_dm2gl.sampleFbo);

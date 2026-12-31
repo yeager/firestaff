@@ -1238,3 +1238,39 @@ static void wall_small_thing(const DM2_ModernFixture *f)
         break;
     }
 }
+
+/* ---- The battlements ---- */
+
+/* A horned mask under the coping, once on every square of the parapet, and
+ * four flat stones on top. They are painted into the walls of GRAPHICSSET 4. */
+static void wall_parapet(const DM2_ModernFixture *f)
+{
+    static const Dm2Paint gray = { {0.68f, 0.66f, 0.58f}, 3 }, dark = { {0.30f, 0.31f, 0.31f}, 3 };
+    static const float shield[][2] = { {96, 46}, {128, 46}, {128.5f, 66}, {124, 74}, {112, 84},
+                                       {100, 74}, {95.5f, 66} };
+    static const float brow[][2] = { {112, 60}, {99.5f, 53.5f}, {99, 50}, {106, 52}, {112, 55},
+                                     {118, 52}, {125, 50}, {124.5f, 53.5f} };
+    for (int i = 0; i < 4; ++i)
+        wall_box(f, 32.4f + 40 * (float)i, 40.2f, 71.6f + 40 * (float)i, 45.6f, 5, &gray);
+    wall_plate(f, shield, 7, -1, 3, 1.4f, 3, 0, &dark);
+    /* Cheeks, forehead and chin. */
+    wall_ball(f, 112, 62, 3, 10.5f, 13, 6, &gray);
+    wall_ball(f, 112, 75, 4, 4, 5.5f, 4, &gray);
+    wall_plate(f, brow, 8, 6, 9.4f, 1, 3, 0, &gray);
+    wall_bar(f, 112, 55, 9, 112, 66, 13, 1.3f, 2.4f, 3, &gray);
+    wall_ball(f, 112, 70.4f, 7.4f, 4.6f, 2.0f, 1.2f, &s_paintDark);
+    wall_bar(f, 105, 69, 7, 112, 73.4f, 9, 0.9f, 1.3f, 3, &gray);
+    wall_bar(f, 112, 73.4f, 9, 119, 69, 7, 1.3f, 0.9f, 3, &gray);
+    for (int i = 0; i < 2; ++i) {
+        const float s = i ? 1.0f : -1.0f;
+        /* The horns leave the brow, bend out and come back over the coping. */
+        const float horn[6][4] = { {112 + 4 * s, 53, 8, 2.6f}, {112 + 10 * s, 51.5f, 9.5f, 3.2f},
+            {112 + 15 * s, 47.5f, 9.5f, 2.9f}, {112 + 15.4f * s, 43, 9, 2.2f},
+            {112 + 11.5f * s, 40.6f, 9.5f, 1.4f}, {112 + 7.6f * s, 41.6f, 10, 0.4f} };
+        wall_limb(f, horn, 6, &gray);
+        wall_ball(f, 112 + 5.4f * s, 60, 7.4f, 3.0f, 1.5f, 2, &s_paintDark);
+        wall_bar(f, 112 + 2.6f * s, 62.6f, 8.4f, 112 + 9 * s, 59.4f, 6.6f, 0.9f, 0.7f, 3, &gray);
+        wall_bar(f, 112 + 8.6f * s, 63, 5.6f, 112 + 5.4f * s, 71.5f, 7, 1.7f, 1.2f, 3, &gray);
+        wall_bar(f, 112 + 2.2f * s, 69.2f, 8.4f, 112 + 2.0f * s, 71.6f, 8.8f, 0.6f, 0.1f, 3, &s_paintBone);
+    }
+}
