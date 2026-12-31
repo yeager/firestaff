@@ -5,7 +5,9 @@
 
 typedef void (*Dm2Shape)(const void *shape, float a, float b, float out[3]);
 
-/* A color of its own. NULL stands for the pigment of the walls. */
+/* A color of its own. NULL stands for the pigment of the walls. metal 1 is
+ * smooth and mirrors the light, 2 shines by itself and 3 is
+ * worn smooth. */
 typedef struct Dm2Paint { float color[3]; int metal; } Dm2Paint;
 
 static const Dm2Paint s_paintStone = { {1.12f, 1.22f, 1.08f}, 0 };
@@ -57,7 +59,7 @@ static void add_patch(Dm2Shape shape, const void *arg, int across, int up, int k
             v->kind = (float)kind;
             for (int k = 0; paint && k < 3; ++k)
                 v->paint[k] = (uint8_t)(255.0f * fminf(1.0f, 0.5f * paint->color[k]));
-            v->paint[3] = !paint ? 0 : paint->metal ? 255 : 128;
+            v->paint[3] = !paint ? 0 : paint->metal == 2 ? 64 : paint->metal == 3 ? 96 : paint->metal ? 255 : 128;
         }
     for (int j = 0; j < up; ++j)
         for (int i = 0; i < across; ++i)
@@ -311,6 +313,34 @@ static void add_bowl_of_fire(const Dm2Frame *frame, float x, float z)
     }
 }
 
+/* The leaves of one twig: a ball of cards around `end`. */
+static void add_leaf_ball(const Dm2Frame *frame, int mx, int my, int id, const float end[3],
+                          float ball, int leaves, float grow)
+{
+    for (int n = 0; n < leaves; ++n) {
+        const int seed = id * 997 + n;
+        const float a = 6.2831853f * hash3(mx, my, seed, 111);
+        const float c = 2 * hash3(mx, my, seed, 112) - 1, r = sqrtf(1 - c * c);
+        const float spread = cbrtf(hash3(mx, my, seed, 113));
+        const float size = (0.013f + 0.012f * hash3(mx, my, seed, 114)) * grow;
+        float way[3], at[3], u[3], v[3], normal[3];
+        beside(frame, 0, 0, r * cosf(a), r * sinf(a), c, way);
+        for (int k = 0; k < 3; ++k) {
+            at[k] = end[k] + ball * spread * way[k] * (k == 1 ? 0.75f : 1.0f);
+            normal[k] = way[k] + (k == 1 ? 0.5f : 0.0f) +
+                0.9f * (hash3(mx, my, seed, 115 + k) - 0.5f);
+            v[k] = hash3(mx, my, seed, 118 + k) - 0.5f - (k == 1 ? 0.5f : 0.0f);
+        }
+        normalize3(normal);
+        cross3(normal, v, u);
+        normalize3(u);
+        cross3(u, normal, v);
+        for (int k = 0; k < 3; ++k) { u[k] *= 0.62f * size; v[k] *= 2.0f * size; }
+        add_card(at, u, v, normal, hash3(mx, my, seed, 121),
+                 (0.30f + 0.70f * spread) * (0.72f + 0.28f * c), 5);
+    }
+}
+
 /* A leafy tree: a trunk that forks twice and a cloud of leaves at the ends. */
 static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
 {
@@ -344,33 +374,14 @@ static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
                    tip[1] + 0.03f + 0.10f * hash3(mx, my, id, 107), end);
             add_bar(tip, end, 0.24f * thick, 0.09f * thick, 0, &s_paintBark);
             if (s_dm2gl.count > s_dm2gl.limit) return;
-            for (int n = 0; n < leaves; ++n) {
-                const int seed = id * 997 + n;
-                const float a = 6.2831853f * hash3(mx, my, seed, 111);
-                const float c = 2 * hash3(mx, my, seed, 112) - 1, r = sqrtf(1 - c * c);
-                const float spread = cbrtf(hash3(mx, my, seed, 113));
-                const float size = (0.013f + 0.012f * hash3(mx, my, seed, 114)) * grow;
-                float way[3], at[3], u[3], v[3], normal[3];
-                beside(frame, 0, 0, r * cosf(a), r * sinf(a), c, way);
-                for (int k = 0; k < 3; ++k) {
-                    at[k] = end[k] + ball * spread * way[k] * (k == 1 ? 0.75f : 1.0f);
-                    normal[k] = way[k] + (k == 1 ? 0.5f : 0.0f) +
-                        0.9f * (hash3(mx, my, seed, 115 + k) - 0.5f);
-                    v[k] = hash3(mx, my, seed, 118 + k) - 0.5f - (k == 1 ? 0.5f : 0.0f);
-                }
-                normalize3(normal);
-                cross3(normal, v, u);
-                normalize3(u);
-                cross3(u, normal, v);
-                for (int k = 0; k < 3; ++k) { u[k] *= 0.62f * size; v[k] *= 2.0f * size; }
-                add_card(at, u, v, normal, hash3(mx, my, seed, 121),
-                         (0.30f + 0.70f * spread) * (0.72f + 0.28f * c), 5);
-            }
+            add_leaf_ball(frame, mx, my, id, end, ball, leaves, grow);
         }
     }
 }
 
 #include "dm2_modern_wall_fixtures.inc"
+#include "dm2_modern_standing_things.inc"
+#include "dm2_modern_gateways.inc"
 
 static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
@@ -404,7 +415,9 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
     static const float spout[][2] = { {0.035f, 0.15f}, {0.028f, 0.30f}, {0.036f, 0.32f},
         {0.024f, 0.36f}, {0.030f, 0.42f}, {0.0f, 0.43f} };
     const float base = -DM2_SCENE_GROUND, x = f->x, z = f->z;
+    if (f->wall == 5) { add_gateway(frame, f); return; }
     if (f->wall) { add_wall_fixture(frame, f); return; }
+    if (add_standing(frame, f)) return;
     switch (f->type) {
     case 5: case 8:
         add_turned(frame, x, z, base, drum, SDL_arraysize(drum), 40, 3, &s_paintStone, 0);

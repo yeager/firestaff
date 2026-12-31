@@ -6214,13 +6214,8 @@ focused synthetic pixel test does not establish full visual parity.
 DM2 Modern draws the dungeon in 3D, see
 [DM2 Modern dungeon view](docs/dm2/dm2_modern_view.md). Open:
 
-- The spiked balls 27, 42, 43, 49, 52, 69, 76 and 87, the orb 48 and the
-  machines 17, 41, 46, 47, 70 and 71 as geometry. They need no sculpted model.
 - 3D models for the quiver, the staffs 36, 37, 39 and 40, the mail hose 22,
   jewelry and gems, and the patterns on the shields. Items in flight are
-  pictures.
-- The rarer wall pictures as geometry: the shop machines (WALL_GFX 76, 77,
-  131, 132), banners, the obelisk (117) and the statues. They are flat
   pictures.
 - The speed of the side views at 21:9 and 32:9 on a real graphics card.
 - The coping and the carved brackets on the battlements (GRAPHICSSET 4).

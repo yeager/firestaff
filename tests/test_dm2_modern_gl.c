@@ -119,11 +119,15 @@ int main(int argc, char **argv)
           memcmp(image, other, sizeof(image)) != 0, "a table stands");
     check(!memcmp(image, other, 80 * W * 4), "the table is below the roof");
     /* Everything built on a wall, on each of the three walls in view. */
-    for (int i = 0; i < 34; ++i) {
-        /* The numbers of dm2_modern_wall_fixture_known. */
-        static const int types[34] = { 4, 8, 12, 15, 25, 27, 33, 35, 44, 51, 53, 55,
-                                       56, 58, 59, 60, 61, 62, 64, 67, 71, 74, 75, 78,
-                                       80, 84, 86, 87, 89, 90, 99, 100, 122, 127 };
+    for (int i = 0; i < 83; ++i) {
+        /* The numbers of dm2_modern_wall_fixture_known, without the hatches
+         * and what stands inside a hole. */
+        static const int types[83] = {
+            4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 25, 26, 27, 28, 30, 31, 33, 35, 36,
+            37, 41, 42, 44, 45, 46, 48, 51, 53, 54, 55, 56, 58, 59, 60, 61, 62,
+            63, 64, 65, 67, 69, 70, 71, 73, 74, 75, 76, 77, 78, 80, 81, 82, 84, 85,
+            86, 87, 89, 90, 91, 94, 95, 97, 99, 100, 104, 111, 112, 113, 115,
+            116, 117, 118, 119, 120, 122, 123, 124, 126, 127, 128, 129, 131, 132 };
         const int type = types[i];
         for (int wall = 1; wall <= 3; ++wall) {
             scene.fixtures[0] = (DM2_ModernFixture){ type, 0,
@@ -133,6 +137,18 @@ int main(int argc, char **argv)
                 fprintf(stderr, "wall fixture %d on wall %d\n", type, wall);
                 check(0, "a wall fixture is visible");
             }
+        }
+    }
+    /* What stands free in a square, and the pictures on its floor that do. */
+    for (int i = 0; i < 26 + 20; ++i) {
+        static const int types[26 + 20] = {
+            17, 26, 27, 41, 42, 43, 46, 47, 48, 49, 50, 51, 52, 53, 58, 61, 62, 63, 69, 70, 71,
+            76, 81, 84, 87, 25,
+            1, 2, 5, 6, 7, 8, 14, 15, 23, 26, 27, 28, 29, 31, 32, 50, 54, 55, 58, 62 };
+        scene.fixtures[0] = (DM2_ModernFixture){ types[i], 0, 0, 1.0f, i < 26 ? 0 : 5, 0 };
+        if (!dm2_modern_gl_render(&scene, other, W * 4) || !memcmp(image, other, sizeof(image))) {
+            fprintf(stderr, "%s %d\n", i < 26 ? "standing thing" : "floor thing", types[i]);
+            check(0, "a thing in the middle of a square is visible");
         }
     }
     /* Hatches open the roof or the floor beside their wall. */

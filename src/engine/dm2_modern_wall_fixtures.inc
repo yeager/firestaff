@@ -12,9 +12,30 @@ static const Dm2Paint s_paintGem = { {0.10f, 0.75f, 0.25f}, 1 };
 static const Dm2Paint s_paintFence = { {0.55f, 0.52f, 0.50f}, 1 };
 static const Dm2Paint s_paintDark = { {0.01f, 0.01f, 0.01f}, 0 };
 
+/* Things in the middle of a square use these helpers with `wall` 4, in the
+ * scale of dm2_modern_standing_things.inc. These are their ways in the view. */
+static float s_standRight[2], s_standOut[2];
+
+/* Gateways have `wall` 5 and their own scale, see dm2_modern_gateways.inc. */
+#define GATE_UNIT 138.67f
+
+static float wall_unit(const DM2_ModernFixture *f)
+{
+    return f->wall == 5 ? GATE_UNIT : f->wall == 4 ? DM2_SCENE_FOCAL / (1.0f + DM2_SCENE_EYE) : 160.0f;
+}
+
 static void wall_at(const DM2_ModernFixture *f, float px, float py, float out, float at[3])
 {
     float u = (px - DM2_SCENE_CENTER_X) / 160.0f;
+    if (f->wall >= 4) {
+        const float unit = wall_unit(f);
+        u = (px - DM2_SCENE_CENTER_X) / unit;
+        if (f->wall == 5) u *= 1.0f - f->out;
+        at[0] = f->x + u * s_standRight[0] + out / unit * s_standOut[0];
+        at[1] = (DM2_SCENE_HORIZON - py) / unit;
+        at[2] = f->z + u * s_standRight[1] + out / unit * s_standOut[1];
+        return;
+    }
     out = out / 160.0f + f->out;
     if (f->heading) u = -u;
     at[0] = f->x + (f->wall == 1 ? u : f->wall == 2 ? -out : out);
@@ -29,7 +50,49 @@ static void wall_bar(const DM2_ModernFixture *f, float x0, float y0, float o0,
     float from[3], to[3];
     wall_at(f, x0, y0, o0, from);
     wall_at(f, x1, y1, o1, to);
-    add_bar(from, to, r0 / 160.0f, r1 / 160.0f, kind, paint);
+    add_bar(from, to, r0 / wall_unit(f), r1 / wall_unit(f), kind, paint);
+}
+
+/* The way along a wall and the way out of it. */
+static void wall_axes(const DM2_ModernFixture *f, float along[3], float out[3])
+{
+    float zero[3], one[3], away[3];
+    wall_at(f, 0, 0, 0, zero);
+    wall_at(f, wall_unit(f), 0, 0, one);
+    wall_at(f, 0, 0, wall_unit(f), away);
+    for (int k = 0; k < 3; ++k) { along[k] = one[k] - zero[k]; out[k] = away[k] - zero[k]; }
+}
+
+/* Lays the grain of patches that face the room flat on the wall, along the
+ * rows with `grain` 0 and along the columns with 1. */
+static void wall_lay_grain(const DM2_ModernFixture *f, int first, int grain)
+{
+    float along[3], out[3];
+    wall_axes(f, along, out);
+    for (int n = first; n < s_dm2gl.count; ++n) {
+        Dm2Vertex *v = &s_dm2gl.vertices[n];
+        const float scale = v->kind == 4 ? 1.0f : 1.0f / 1.5f;
+        float u = 0, facing = 0;
+        for (int k = 0; k < 3; ++k) {
+            facing += v->normal[k] * out[k];
+            u += v->at[k] * along[k];
+        }
+        if (fabsf(facing) < 0.6f) continue;
+        v->uv[grain] = u * scale;
+        v->uv[!grain] = -v->at[1] * scale;
+        memcpy(grain ? v->along : v->across, along, sizeof(v->along));
+        memcpy(grain ? v->across : v->along, (float[3]){ 0, -1, 0 }, sizeof(v->along));
+    }
+}
+
+/* Straightens the normals of a flat face, which has none in its middle. */
+static void wall_face_out(const DM2_ModernFixture *f, int first)
+{
+    float along[3], out[3];
+    wall_axes(f, along, out);
+    for (int n = first; n < s_dm2gl.count; ++n)
+        memcpy(s_dm2gl.vertices[n].normal, out, sizeof(out));
+    wall_lay_grain(f, first, 0);
 }
 
 /* A plate with beveled edges, or a ring or stud turned around the way out of
@@ -67,19 +130,21 @@ static void wall_boss(const DM2_ModernFixture *f, float x, float y, float wide, 
         Dm2Boss boss = { f, x, y, wide, tall, profile[i][0], profile[i][1],
                          profile[i + 1][0], profile[i + 1][1], 0, square };
         const float in = profile[i + 1][1] < profile[i][1] ? 60.0f : -60.0f;
+        const int first = s_dm2gl.count;
         float inside[3];
         /* A step that goes back towards the wall shows its inner side. */
         wall_at(f, x, y, in, inside);
         add_patch(boss_point, &boss, sides, 1, 3, inside,
-                  (float[2]){ 4 * (wide + tall) / 160.0f, 0.1f }, paint, 0);
+                  (float[2]){ 4 * (wide + tall) / wall_unit(f), 0.1f }, paint, 0);
+        if (profile[i][1] == profile[i + 1][1]) wall_face_out(f, first);
     }
 }
 
 static void wall_box(const DM2_ModernFixture *f, float x0, float y0, float x1, float y1,
                      float out, const Dm2Paint *paint)
 {
-    const float small = 0.5f * fminf(x1 - x0, y1 - y0);
-    const float edge = fmaxf(0.0f, 1.0f - 1.2f / small);
+    const float least = 0.5f * fminf(x1 - x0, y1 - y0);
+    const float edge = fmaxf(0.0f, 1.0f - 1.2f / least);
     const float box[4][2] = { {1, 0}, {1, out - 1.2f}, {edge, out}, {0, out} };
     wall_boss(f, 0.5f * (x0 + x1), 0.5f * (y0 + y1), 0.5f * (x1 - x0), 0.5f * (y1 - y0),
               box, 4, 16, 1, paint);
@@ -360,10 +425,13 @@ static void wall_diamond(const DM2_ModernFixture *f, float x, float y)
                   y + (i == 2 ? 10.0f : i == 3 ? -10.0f : 0), 1.0f, 3.2f, &s_paintBronze);
 }
 
+#include "dm2_modern_wall_things.inc"
+
 static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
 {
     static const float elbow[][2] = { {114, 64}, {126, 64.5f}, {135, 68}, {142, 75},
                                       {145.5f, 84}, {146, 104} };
+    const int first = s_dm2gl.count;
     switch (f->type) {
     case 4:
         wall_box(f, 98, 50, 126, 66, 3, &s_paintRust);
@@ -490,7 +558,67 @@ static void add_wall_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
             wall_stud(f, i & 1 ? 116.0f : 107.0f, 30.0f + 5.5f * (float)(i / 2), 2.6f, 4,
                       &s_paintBrass);
         break;
-    default:
+    case 9:
+        wall_knight(f);
         break;
+    case 30: case 112: case 117: case 123: case 124:
+        wall_obelisk(f);
+        break;
+    case 37:
+        wall_banner(f);
+        break;
+    case 76: case 77: case 131: case 132:
+        wall_machine(f);
+        break;
+    case 91:
+        wall_terminal(f);
+        break;
+    case 39:
+        wall_pump(f);
+        break;
+    case 54:
+        wall_drum(f);
+        break;
+    case 65: case 85:
+        wall_ledges(f);
+        break;
+    case 69: case 70: case 119: case 120: case 126:
+        wall_plant(f);
+        break;
+    case 81:
+        wall_mill(f);
+        break;
+    case 82:
+        wall_spikes(f);
+        break;
+    case 94:
+        wall_miner(f);
+        break;
+    case 115:
+        wall_crystals(f);
+        break;
+    case 128:
+        wall_web(f);
+        break;
+    case 113:
+        wall_skull(f);
+        break;
+    case 129:
+        wall_gargoyle(f);
+        break;
+    default:
+        wall_small_thing(f);
+        break;
+    }
+    /* What stands in a hole gets the light that arrives at the wall. */
+    {
+        float along[3], out[3];
+        wall_axes(f, along, out);
+        for (int i = first; i < s_dm2gl.count; ++i) {
+            float *flat = s_dm2gl.vertices[i].flat;
+            const float depth = (flat[0] - f->x) * out[0] + (flat[2] - f->z) * out[2];
+            if (depth < 0.02f)
+                for (int k = 0; k < 3; ++k) flat[k] += out[k] * (0.02f - depth);
+        }
     }
 }

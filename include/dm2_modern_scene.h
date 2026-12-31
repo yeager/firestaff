@@ -53,13 +53,15 @@ typedef struct DM2_ModernQuad {
     uint64_t key;         /* identity of the texture */
     const uint8_t *rgba;  /* straight alpha */
     int texture_w, texture_h;
+    float part[4];        /* left, top, width and height of the part that is
+                             shown, from 0 to 1; all 0 is the whole picture */
     float relight;        /* 0 keeps the painted colors */
     float thick;          /* depth of the solid behind the picture */
     int lies;             /* DM2_QUAD_FACING, _WALL or _FLOOR */
     float aside, plane;
     int effect;           /* 0 the picture, 1 flames, 2 water, 3 blood, 4 a ball
                              of fire, 5 of cold and 6 of green light, 7 a
-                             pale shine */
+                             pale shine, 8 the rim of a gate */
 } DM2_ModernQuad;
 
 /* An alcove in the wall of an open square. Side 0 is the far wall, 1 the
@@ -68,6 +70,7 @@ typedef struct DM2_ModernNiche {
     int8_t row, column, side;
     int8_t kind;          /* 0 has dressed stone inside, 1 raw rock */
     float half, low, high; /* half of the width, sill and lintel */
+    float across;         /* how far its middle is to the right on the wall */
 } DM2_ModernNiche;
 
 /* A still object that is built as geometry. The type is its number in the

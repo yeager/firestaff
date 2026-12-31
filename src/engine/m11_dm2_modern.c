@@ -46,6 +46,9 @@ int dm2_modern_fixture_known(int type)
     switch (type) {
     case 4: case 5: case 6: case 7: case 8: case 19: case 20: case 22: case 25: case 36:
     case 37: case 39: case 45: case 57: case 59: case 60: case 77: case 85:
+    case 17: case 26: case 41: case 46: case 47: case 58: case 61: case 62: case 63: case 70:
+    case 71: case 81: case 84: case 27: case 42: case 43: case 48: case 49: case 50: case 51:
+    case 52: case 53: case 69: case 76: case 87:
         return 1;
     default:
         return 0;
@@ -278,17 +281,33 @@ static int add_niche(DM2_ModernScene *scene, const DM2_ModernPicture *p, int asi
      * Both frames are measured one square ahead, where a square is
      * FOCAL / (0.5 + EYE) = 160 pixels wide. */
     static const DM2_ModernNiche shapes[2] = {
-        { 0, 0, 0, 0, 0.281f, -0.334f, 0.016f },
-        { 0, 0, 0, 1, 0.200f, -0.265f, 0.000f } };
+        { 0, 0, 0, 0, 0.281f, -0.334f, 0.016f, 0 },
+        { 0, 0, 0, 1, 0.200f, -0.265f, 0.000f, 0 } };
+    /* Ornaments that show a hole. The parts in it and the stones around it
+     * are in dm2_modern_wall_things.inc. */
+    static const struct { uint8_t type; DM2_ModernNiche niche; } holes[] = {
+        { 28, { 0, 0, 0, 1, 0.115f, -0.210f, -0.025f, -0.025f } },
+        { 39, { 0, 0, 0, 1, 0.310f, -0.500f, 0.100f, 0.010f } },
+        { 46, { 0, 0, 0, 1, 0.060f, -0.140f, 0.005f, -0.056f } },
+        { 48, { 0, 0, 0, 1, 0.075f, -0.065f, 0.030f, 0.000f } },
+        { 54, { 0, 0, 0, 0, 0.310f, -0.515f, 0.060f, -0.003f } },
+        { 96, { 0, 0, 0, 0, 0.078f, -0.435f, -0.370f, 0.206f } },
+        { 104, { 0, 0, 0, 1, 0.040f, -0.445f, -0.320f, 0.206f } } };
     const DM2_ModernNiche *shape = p->index == 1 ? &shapes[0]
                                  : p->index == 38 ? &shapes[1] : NULL;
     DM2_ModernNiche niche;
+    if (p->kind == DM2_MODERN_ORNAMENT) {
+        shape = NULL;
+        for (size_t i = 0; p->category == 9 && i < sizeof(holes) / sizeof(holes[0]); ++i)
+            if (holes[i].type == p->type) shape = &holes[i].niche;
+    }
     if (!shape) return 0;
     niche = *shape;
     if (!on_side_wall(scene, p, aside)) {
         niche.row = (int8_t)(p->forward - 1 + DM2_SCENE_BEHIND);
         niche.column = (int8_t)(p->side + aside + DM2_SCENE_ASIDE);
         niche.side = 0;
+        if (p->flip & 1) niche.across = -niche.across;
     } else {
         niche.row = (int8_t)(p->forward + DM2_SCENE_BEHIND);
         niche.column = (int8_t)(p->side + aside + (p->side > 0 ? -1 : 1) + DM2_SCENE_ASIDE);
@@ -481,29 +500,156 @@ static void add_effect(DM2_ModernScene *scene, int effect, float x, float z,
     quad->relight = shade;
 }
 
+static int spiked_ball(int type)
+{
+    return type == 27 || type == 42 || type == 43 || type == 49 || type == 52 || type == 69 ||
+        type == 76 || type == 87;
+}
+
 /* Pillars, tables and the like are built as geometry. */
 static int add_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p)
 {
     DM2_ModernFixture *f;
     if (p->category != 15 || !dm2_modern_fixture_known(p->type)) return 0;
+    /* The first four pictures of a spiked ball show it burst. */
+    if (p->field < 4 && spiked_ball(p->type)) return 0;
     if (scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
     f = &scene->fixtures[scene->fixture_count++];
     f->type = p->type;
     f->heading = (p->heading + scene->direction) & 3;
     creature_place(p, &f->x, &f->z);
-    add_blob(scene, f->x, f->z, 0.36f, 0.7f);
+    if (p->type == 70) {
+        /* How far its shutter is up: the empty part of the picture's middle. */
+        int empty = 0;
+        for (int row = 0; row < p->source_h; ++row)
+            empty += p->key >= 0 && p->pixels[row * p->source_w + p->source_w / 2] == (uint8_t)p->key;
+        f->out = (float)(8 * empty / (p->source_h > 0 ? p->source_h : 1)) / 8.0f;
+        return 1;
+    }
+    /* What floats has a fainter shadow. */
+    add_blob(scene, f->x, f->z, spiked_ball(p->type) ? 0.2f : 0.36f, spiked_ball(p->type) ? 0.4f : 0.7f);
     if (p->type == 22) add_effect(scene, 1, f->x, f->z, 0.43f, 0.80f, 0.32f, 1.0f);
     if (p->type == 19 || p->type == 37)
         add_effect(scene, p->type == 19 ? 2 : 3, f->x, f->z, 0.13f, 0.72f, 0.78f, 0.7f);
     return 1;
 }
 
+/* The FLOOR_GFX that stand up and are built: 1 stands alone, 2 stands before
+ * the picture with field 202, which shows the land behind it, and 3 has roots
+ * that are part of the tree creature. */
+static int floor_thing(int type)
+{
+    switch (type) {
+    case 2: case 6: case 14: case 15: case 23: case 26: case 27: case 28: case 29: case 31:
+    case 32: case 50: case 54: case 55: return 2;
+    case 1: case 5: case 7: case 8: case 58: case 62: return 1;
+    case 61: return 3;
+    default: return 0;
+    }
+}
+
+/* Returns 1 when nothing is left of the picture. */
+static int add_floor_thing(DM2_ModernScene *scene, const DM2_ModernPicture *p, DM2_ModernQuad *quad)
+{
+    const int known = p->category == 10 ? floor_thing(p->type) : 0;
+    DM2_ModernFixture *f;
+    if (p->category != 10) return 0;
+    /* These belong to the reactor (15/41) and the cauldron (15/26). */
+    if (p->type == 66 || p->type == 10 || known == 3) return 1;
+    if (p->type == 34) {
+        /* The great gate (15/70). What it opens to stays a picture. */
+        quad->z = (float)p->forward + 0.05f;
+        return p->field < 200;
+    }
+    if (p->field >= 200) {
+        /* Small ones are only the place of a door that stays open. */
+        if (known != 2) return 0;
+        quad->z = (float)p->forward - 0.145f;
+        return p->w < 12 && p->h < 12;
+    }
+    if (!known || scene->fixture_count >= DM2_SCENE_FIXTURE_MAX) return 0;
+    f = &scene->fixtures[scene->fixture_count++];
+    memset(f, 0, sizeof(*f));
+    f->type = p->type;
+    f->wall = 5;
+    f->heading = p->field >> 4 & 3;
+    f->x = (float)p->side;
+    f->z = (float)p->forward - (known == 2 || p->type == 62 ? 0.225f : p->type == 5 || p->type == 58 ? 0.0f : 0.1f);
+    /* Hedges and rock stand out from the walls, so the gate is narrower. */
+    f->out = known != 2 || p->type == 23 ? 0.0f : scene->style == 2 ? 0.28f : scene->style ? 0.20f : 0.0f;
+    if (p->type == 1) add_blob(scene, f->x, f->z + 0.12f, 0.2f, 0.7f);
+    if (p->type == 8) {
+        static const float ember[3] = { 1.0f, 0.25f, 0.08f };
+        add_lamp(scene, f->x, 0.2f - DM2_SCENE_GROUND, f->z, 0.35f, ember);
+    }
+    if (p->type == 26 || p->type == 28 || p->type == 31 || p->type == 50) {
+        /* The Original paints a dark way on behind these. The map soon has a
+         * wall there, because the way leads to another map. */
+        const int column = p->side + DM2_SCENE_ASIDE;
+        for (int row = p->forward + DM2_SCENE_BEHIND + 1; row < DM2_SCENE_ROWS &&
+             row <= p->forward + DM2_SCENE_BEHIND + 4 && column >= 0 && column < DM2_SCENE_COLUMNS; ++row)
+            if (scene->cells[row][column] == DM2_SCENE_SOLID) scene->cells[row][column] = DM2_SCENE_OPEN;
+    }
+    return 1;
+}
+
+/* A part of a wall picture that stays, in the frame of a built machine. The
+ * places are those of dm2_modern_wall_fixtures.inc. */
+typedef struct WallScreen { uint8_t type; float x0, y0, x1, y1, out, relight; } WallScreen;
+
+static const WallScreen *wall_screen(int type)
+{
+    static const WallScreen screens[] = {
+        { 42, 89, 37, 136, 80, 3.6f, 1 },
+        { 76, 94, 50, 127, 81, 24.6f, 1 },
+        { 77, 94, 50, 127, 81, 24.6f, 1 },
+        { 91, 86, 21, 134, 56, 6.8f, 0 },
+        { 131, 94, 50, 127, 81, 24.6f, 1 },
+        { 132, 94, 50, 127, 81, 24.6f, 1 },
+    };
+    for (size_t i = 0; i < sizeof(screens) / sizeof(screens[0]); ++i)
+        if (screens[i].type == type) return &screens[i];
+    return NULL;
+}
+
+/* Cuts the screen out of picture p and moves it to the front of its frame.
+ * p has the place that the Original drew it at. side is its true square. */
+static int cut_screen(const WallScreen *cut, const DM2_ModernPicture *p, int side,
+                      float out, DM2_ModernQuad *quad)
+{
+    const float wall = (float)p->forward - 0.5f + DM2_SCENE_EYE;
+    const float unit = wall * 160.0f / DM2_SCENE_FOCAL;
+    const float left = DM2_SCENE_CENTER_X - 160.0f * (float)p->side +
+        ((float)p->x - DM2_SCENE_CENTER_X) * unit;
+    const float top = DM2_SCENE_HORIZON + ((float)p->y - DM2_SCENE_HORIZON) * unit;
+    const float w = (float)p->w * unit, h = (float)p->h * unit;
+    const float x0 = p->flip & 1 ? 2 * DM2_SCENE_CENTER_X - cut->x1 : cut->x0;
+    const float a = fmaxf(0.0f, (x0 - left) / w), b = fmaxf(0.0f, (cut->y0 - top) / h);
+    const float c = fminf(1.0f, (x0 + cut->x1 - cut->x0 - left) / w);
+    const float d = fminf(1.0f, (cut->y1 - top) / h);
+    const float depth = wall - out - cut->out / 160.0f, scale = DM2_SCENE_FOCAL / (160.0f * depth);
+    if (c <= a || d <= b) return 0;
+    quad->part[0] = a; quad->part[1] = b; quad->part[2] = c - a; quad->part[3] = d - b;
+    quad->x = DM2_SCENE_CENTER_X + (x0 + 160.0f * (float)side - DM2_SCENE_CENTER_X) * scale;
+    quad->y = DM2_SCENE_HORIZON + (cut->y0 - DM2_SCENE_HORIZON) * scale;
+    quad->w = (cut->x1 - cut->x0) * scale;
+    quad->h = (cut->y1 - cut->y0) * scale;
+    quad->z = depth - DM2_SCENE_EYE - 0.002f;
+    quad->lies = DM2_QUAD_FACING;
+    quad->relight = cut->relight;
+    return 1;
+}
+
 /* Whether a wall picture is built (1), or gets built parts around it (2). */
 int dm2_modern_wall_fixture_known(int type)
 {
-    static const uint8_t built[] = { 4, 8, 12, 15, 25, 33, 35, 44, 56, 58, 59, 60, 61, 62, 64, 67,
-                                     71, 74, 75, 78, 84, 86, 87, 99, 100, 121, 122, 125 };
+    static const uint8_t built[] = { 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 25, 26, 28, 30, 31, 33, 35, 36, 37,
+        39, 41, 44, 45, 46, 48, 54, 56, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 69, 70, 71, 73, 74, 75, 78, 81, 82, 84, 85, 86, 87, 94, 95, 96, 97,
+        99, 100, 104,
+        111, 112, 113, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
+        126, 128, 129 };
     for (size_t i = 0; i < sizeof(built); ++i) if (built[i] == type) return 1;
+    if (wall_screen(type)) return 2;
     return type == 27 || type == 51 || type == 53 || type == 55 || type == 80 || type == 89 ||
         type == 90 || type == 127 ? 2 : 0;
 }
@@ -530,7 +676,25 @@ static int add_wall_fixture(DM2_ModernScene *scene, const DM2_ModernPicture *p, 
                    f->z - (f->wall == 1 ? away : 0), hearth ? 0.035f : 0.385f,
                    hearth ? 0.33f : 0.60f, hearth ? 0.34f : 0.17f, 1.0f);
     }
-    return known == 1;
+    if (p->type == 66) {
+        /* The gate stands just before its wall. */
+        static const float blue[3] = { 0.15f, 0.60f, 1.0f };
+        const float away = out + 0.03f;
+        const float x = f->x + (f->wall == 2 ? -away : f->wall == 3 ? away : 0);
+        const float z = f->z - (f->wall == 1 ? away : 0);
+        /* Seen along its wall it is narrow. */
+        add_effect(scene, 8, x, z, 0.02f, 0.70f, beside ? 0.28f : 0.72f, 1.0f);
+        add_lamp(scene, x, 0.36f - DM2_SCENE_GROUND, z - 0.1f, 0.5f, blue);
+    }
+    if (p->type == 129) {
+        /* The torch of the gargoyle. */
+        const float along = f->heading ? 0.15f : -0.15f, away = out + 0.12f;
+        add_effect(scene, 1, f->x + (f->wall == 1 ? along : f->wall == 2 ? -away : away),
+                   f->z + (f->wall == 1 ? -away : f->wall == 2 ? -along : along),
+                   0.455f, 0.625f, 0.11f, 1.0f);
+    }
+    /* The screen of a machine at the side is too narrow to read. */
+    return known == 1 || (beside && wall_screen(p->type));
 }
 
 /* DM2 creatures that DM1 or CSB draws too. The file is the number in
@@ -964,15 +1128,24 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         if (!p->pixels) continue;
         if (p->kind == DM2_MODERN_CREATURE &&
             (add_creature(scene, p) || add_fixture(scene, p))) continue;
+        if (p->kind == DM2_MODERN_ORNAMENT) add_niche(scene, p, aside);
         if (p->kind == DM2_MODERN_ORNAMENT &&
             add_wall_fixture(scene, p, beside, scene->style ? out : 0.0f)) continue;
         if (!place_picture(scene, p, i, &quad) ||
             scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         if ((p->kind == DM2_MODERN_ITEM || p->kind == DM2_MODERN_CREATURE) &&
             add_item(scene, p, &quad, aside)) continue;
+        if (p->kind == DM2_MODERN_FLOOR && add_floor_thing(scene, p, &quad)) continue;
         image = picture_image(p, palette, palette_key, scale);
         if (!image) return 0;
         quad.x = p->x; quad.y = p->y; quad.w = p->w; quad.h = p->h;
+        if (p->kind == DM2_MODERN_FLOOR && p->field >= 200) {
+            /* The edges of the land behind a gateway stay behind its frame. */
+            quad.x -= 0.03f * quad.w;
+            quad.y -= 0.02f * quad.h;
+            quad.w *= 1.06f;
+            quad.h *= 1.03f;
+        }
         quad.flip = p->flip;
         quad.key = image->key;
         quad.rgba = image->rgba;
@@ -984,12 +1157,13 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         quad.thick = p->kind == DM2_MODERN_DOOR &&
             (float)p->w * (quad.z + DM2_SCENE_EYE) > 60.0f ? 0.055f
                    : p->kind == DM2_MODERN_DOOR_FRAME ? 0.13f : 0.0f;
-        if (aside) {
+        if (p->kind == DM2_MODERN_FLOOR && p->y > DM2_SCENE_HORIZON + 8) {
             quad.aside = (float)aside;
-            if (p->kind == DM2_MODERN_FLOOR) {
-                quad.lies = DM2_QUAD_FLOOR;
-                quad.z = 0.985f;
-            } else if (beside && (p->kind == DM2_MODERN_ORNAMENT ||
+            quad.lies = DM2_QUAD_FLOOR;
+            quad.z = 0.985f;
+        } else if (aside) {
+            quad.aside = (float)aside;
+            if (beside && (p->kind == DM2_MODERN_ORNAMENT ||
                                   p->kind == DM2_MODERN_ALCOVE)) {
                 quad.lies = DM2_QUAD_WALL;
                 quad.plane = (float)p->side - (p->side > 0 ? 0.5f : -0.5f);
@@ -997,6 +1171,9 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
             } else
                 quad.x += (float)aside * DM2_SCENE_FOCAL / (quad.z + DM2_SCENE_EYE);
         }
+        if (p->kind == DM2_MODERN_ORNAMENT && p->category == 9 && wall_screen(p->type) &&
+            !cut_screen(wall_screen(p->type), &list->pictures[i], p->side,
+                        scene->style ? out : 0.0f, &quad)) continue;
         if (p->kind == DM2_MODERN_MISSILE && p->category == 13) add_spell(scene, p, &quad);
         if (scene->quad_count >= DM2_SCENE_QUAD_MAX) continue;
         scene->quads[scene->quad_count++] = quad;

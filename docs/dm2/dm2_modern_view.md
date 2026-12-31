@@ -13,6 +13,9 @@ the game, enlarged with smooth outlines. Original mode is not involved. Set
 | `src/engine/dm2_modern_gl.c` | Draws the scene with OpenGL 3.3 in its own hidden context |
 | `src/engine/dm2_modern_fixtures.inc` | Builds pillars, furniture and trees |
 | `src/engine/dm2_modern_wall_fixtures.inc` | Builds ladders, fences, pipes and other things on walls |
+| `src/engine/dm2_modern_wall_things.inc` | Builds machines, statues, plates, plants and holes on walls |
+| `src/engine/dm2_modern_standing_things.inc` | Builds the machines, stone gates and spiked balls in the middle of a square |
+| `src/engine/dm2_modern_gateways.inc` | Builds the pictures on the floor that stand up: gateways, the altar and brush |
 | `src/engine/dm2_modern_bodies.c` | Poses DM1's and CSB's creature and item models for this view |
 | `include/dm2_modern_stone_gl.inc` | Creates the stone, on top of the DM1 shader in `dm1_modern_stone_gl.inc` |
 | `src/dm2/dm2_v1_runtime_modern_sides.inc` | Records what stands beside the view, for wide windows |
@@ -46,11 +49,29 @@ its square is, and depth only decides what hides what.
   and trees in the GDAT category CREATURES. The recorder keeps the category,
   type, heading and 5x5 cell of each picture, and `dm2_modern_fixtures.inc`
   builds the types that `dm2_modern_fixture_known` lists.
+  The machines, the standing stones, the spiked balls and the great gate (70)
+  are in `dm2_modern_standing_things.inc`. The shutter of the gate follows the
+  empty part of its picture.
+- FLOOR_GFX that lie down are laid on the floor. Those that stand up are built,
+  see `floor_thing`. Most of these are gateways to another map. Behind a gateway
+  stands its picture 202 with the land beyond. 26, 28, 31 and 50 have only a dark
+  way painted behind them, so `add_floor_thing` opens the squares behind.
+  Pictures 10 and 66 are parts of the cauldron and the reactor, and 61 are
+  the roots of a built tree, so they are left out.
 - Ladders, climbing poles, iron fences, torches, the fireplace, pipes, valves,
   signposts, hatches, levers, the wall fountain and curtains are built on
   their wall, by WALL_GFX number.
   `dm2_modern_wall_fixture_known` lists them. Their measures are pixels of the
   picture one square ahead. A window or machine keeps its picture in a frame.
+- The machines of the shops (WALL_GFX 76, 77, 131 and 132), the talking
+  terminal (91) and the works behind glass (42) are built too. `cut_screen`
+  cuts their screen out of the picture and puts it in the frame. On a side
+  wall the screen is dark.
+- The rest of the wall pictures are built as well: the banner, the standing
+  stones, the knight, the gargoyle, plates with key holes, rings, chains,
+  plants, crystals, the skeleton and the mill wheel. 28, 39, 46, 48, 54, 96
+  and 104 also cut a hole in their wall. The gate 66 is a drawn effect with a
+  blue lamp.
 - WALL_GFX 60, 121 and 125 have an opening in the roof painted into them, and
   59, 61 and 122 one in the floor. `find_hatch` cuts these as shafts beside
   the wall, and the ladders go on through them.
@@ -119,8 +140,9 @@ Its output holds original graphics. Keep it out of Git.
 - Only the DOS English edition has been compared with Original.
 - Something in a square that no recorded view shows is missing in the sides.
   That can happen behind corners more than three squares away.
-- The spiked balls, the orb and the machines among the creatures, and some items
-  such as the quiver, jewelry, gems and four carved staffs, are flat pictures. So
-  is everything in flight.
-- The machine in WALL_GFX 92 and the roots in 105 keep their picture.
+- The swirling gates 60 and 65, whirlwinds, fire elementals and falling rocks
+  are flat pictures, and so are some items, such as the quiver, jewelry, gems and four carved staffs, and
+  everything in flight.
+- The machine in WALL_GFX 92, the roots in 105 and the shop sign 114 keep
+  their picture.
 - The coping and the brackets on the battlements are missing.

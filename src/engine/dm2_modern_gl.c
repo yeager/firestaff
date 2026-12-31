@@ -220,8 +220,8 @@ static const char s_stoneFragment[] =
     " float facing=dot(toward,level),fade=1.0-smoothstep(4.0,8.0,far),top;\n"
     " vec2 into=-vec2(dot(toward,side),dot(toward,up))*\n"
     "  (0.75*stoneDepth/stoneTile*fade*smoothstep(0.08,0.34,facing))/max(facing,0.16);\n"
-    " bool metal=vPaint.a>0.9;\n"
-    " vec2 uv=vKind==4||metal?at:trace(at,into,layer,stoneLevel(gx,gy),far,top);\n"
+    " bool metal=vPaint.a>0.9,worn=vPaint.a>0.3&&vPaint.a<0.4;\n"
+    " vec2 uv=vKind==4||metal||worn?at:trace(at,into,layer,stoneLevel(gx,gy),far,top);\n"
     " vec4 skin=textureGrad(stoneMaps,vec3(uv,layer),gx,gy);\n"
     " vec4 form=textureGrad(stoneMaps,vec3(uv,layer+1.0),gx,gy);\n"
     " form.xy=form.xy*2.0-1.0;\n"
@@ -233,6 +233,7 @@ static const char s_stoneFragment[] =
     "  skin.rgb*=mix(vec3(1),clamp(a.rgb/0.80,0.5,1.3),0.6*close);}\n"
     /* Metal and water are smoother than any stone. */
     " if(metal){form.xy*=0.22;form.zw=vec2(0.3,mix(1.0,form.w,0.3));skin.rgb=mix(vec3(0.86),skin.rgb,0.35);}\n"
+    " if(worn){form.xy*=0.35;form.w=mix(1.0,form.w,0.4);skin.rgb=mix(vec3(0.94),skin.rgb,0.45);}\n"
     " vec3 n=normalize(side*form.x+up*form.y+level*sqrt(max(0.05,1.0-dot(form.xy,form.xy))));\n"
     " vec3 albedo=pow(skin.rgb,vec3(2.2))*(vPaint.a>0.0?vPaint.rgb*2.0:vKind==4?vec3(2.3,1.0,0.26):tint[vKind==3?0:vKind]*(vKind==3?1.25:hedge>0.0&&vKind==0?0.22:1.0));\n"
     /* Dark where surfaces meet. */
@@ -241,7 +242,7 @@ static const char s_stoneFragment[] =
     " if(vKind==1)for(int i=0;i<blobCount;i++){\n"
     "  float d=length((vAt.xz-blobs[i].xy)*vec2(1.0,1.5))/blobs[i].z;\n"
     "  ao*=1.0-blobs[i].w*exp(-d*d*2.2);}\n"
-    " ao*=form.w;\n"
+    " ao*=form.w;if(worn)ao*=0.35+0.65*facing;\n"
     /* The torch is held up at the party's right. */
     " vec3 lamp=vec3(0.16,0.02,0.10),to=lamp-vAt;float d2=dot(to,to);vec3 l=to/sqrt(d2);\n"
     " float lit=0.0;for(int i=0;i<4;i++){float a=float(i)*1.5708+0.6;\n"
@@ -262,6 +263,7 @@ static const char s_stoneFragment[] =
     " result+=albedo*(vec3(0.022,0.026,0.032)*(0.6+0.4*light)+zenith*sky*(0.45+0.65*max(n.y,0.0)+0.35*max(-n.z,0.0)))*ao;\n"
     " result+=albedo*lamplight(vAt,n,vLevel.xz);\n"
     " result*=mix(0.55,1.0,ao);\n"
+    " if(vPaint.a>0.2&&vPaint.a<0.3)result+=vPaint.rgb*0.9;\n"
     /* Little light gets into an alcove. */
     " if(vCorners.y>1.2)result*=0.62;\n"
     /* Shafts above and below fade into the dark. */
@@ -323,12 +325,12 @@ static const char s_meshFragment[] =
 
 static const char s_spriteVertex[] =
     "#version 330 core\n"
-    "uniform vec4 place,lens,frame;uniform float z,eye;uniform int flip,lies;uniform vec2 side;\n"
+    "uniform vec4 place,lens,frame,part;uniform float z,eye;uniform int flip,lies;uniform vec2 side;\n"
     "noperspective out vec2 uv;\n"
     "void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1);\n"
     /* 24 strips follow the perspective of a picture that lies down. */
     " if(lies==1)p=vec2(float(gl_VertexID>>1)/24.0,gl_VertexID&1);\n"
-    " if(lies==2)p=vec2(gl_VertexID&1,float(gl_VertexID>>1)/24.0);uv=p;\n"
+    " if(lies==2)p=vec2(gl_VertexID&1,float(gl_VertexID>>1)/24.0);uv=part.xy+part.zw*p;\n"
     " if((flip&1)!=0)uv.x=1.0-uv.x;if((flip&2)!=0)uv.y=1.0-uv.y;\n"
     " vec2 at=place.xy+place.zw*p;float w=max(z+eye,lens.w*1.01);\n"
     /* side: how far right the eye of the picture was, and its wall. */
@@ -377,6 +379,13 @@ static const char s_spriteFragment[] =
     " if(effect==4)return ball(vec3(0.62,0.07,0.01),vec3(1.0,0.42,0.05),vec3(1.0,0.95,0.70));\n"
     " if(effect==5)return ball(vec3(0.03,0.12,0.55),vec3(0.10,0.55,1.0),vec3(0.88,1.0,1.0));\n"
     " if(effect==6)return ball(vec3(0.02,0.22,0.03),vec3(0.18,0.72,0.12),vec3(0.80,1.0,0.45));\n"
+    " if(effect==8){vec2 p=2.0*uv-1.0;float r=length(p),a=atan(p.y,p.x);\n"
+    "  float n=smoke(vec2(3.0*cos(a)+9.0,3.0*sin(a)+9.0)+vec2(2.6*r-0.9*seconds,0.5*seconds));\n"
+    "  float arm=smoke(vec2(5.0*cos(a+2.4*r)+4.0,5.0*sin(a+2.4*r)+20.0)-vec2(0.0,0.6*seconds));\n"
+    "  float hole=smoothstep(0.42,0.36,r+0.10*(n-0.5)),heat=1.5-1.9*r+1.5*(arm-0.5)+0.5*(n-0.5);\n"
+    "  vec3 c=mix(vec3(0.02,0.05,0.65),vec3(0.05,0.75,0.95),smoothstep(0.25,0.75,heat));\n"
+    "  c=mix(c,vec3(0.75,1.0,1.0),smoothstep(0.75,1.0,heat+0.35*smoothstep(0.55,0.40,r)));\n"
+    "  return vec4(c*(1.0-hole),max(hole,smoothstep(0.12,0.45,heat)*smoothstep(1.0,0.8,r)));}\n"
     " if(effect==7){float r=length(2.0*uv-1.0);return vec4(0.45,0.80,1.0,0.5*exp(-4.0*r*r)*smoothstep(1.0,0.6,r));}\n"
     " return spray(effect==2?vec3(0.55,0.80,0.98):vec3(0.55,0.02,0.02));}\n"
     "void main(){if(effect!=0){color=special();\n"
@@ -1140,7 +1149,10 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
                       const DM2_ModernNiche *niche, int shallow)
 {
     const float deep = shallow ? 0.21f : niche->kind ? 0.38f : 0.34f;
-    const float across[4] = { 0, 0.5f - niche->half, 0.5f + niche->half, 1 };
+    /* The right of a wall, as wall_at has it. */
+    const float right = niche->side == 0 ? wall->u[0] : niche->side == 1 ? -wall->u[2] : wall->u[2];
+    const float middle = 0.5f + (right < 0 ? -niche->across : niche->across);
+    const float across[4] = { 0, middle - niche->half, middle + niche->half, 1 };
     const float height = wall->v[1];
     const float up[4] = { 0, (niche->low - wall->corner[1]) / height,
                           (niche->high - wall->corner[1]) / height, 1 };
@@ -1544,6 +1556,8 @@ static void draw_quads(const DM2_ModernScene *scene, const float lens[4],
         g->Uniform1i(uniform(program, "lies"), quad->lies);
         g->Uniform2f(uniform(program, "side"), quad->aside, quad->plane);
         g->Uniform1f(uniform(program, "relight"), quad->relight);
+        g->Uniform4fv(uniform(program, "part"), 1,
+                      quad->part[2] > 0 ? quad->part : (const float[4]){ 0, 0, 1, 1 });
         /* A solid is a stack of its outline, seen a little smaller for
          * each step away from the eye. The cut edges are darker. */
         for (int slice = quad->thick > 0 ? SLICES : 0; slice >= 0; --slice) {
