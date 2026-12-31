@@ -4,6 +4,7 @@
 - In DM1 Modern, a monster behind a wall no longer throws a shadow on the near side of it, and thin streaks at some wall corners are gone.
 - In DM1 Modern, the Power Gem on level 14 sits in a net of copper veins with real depth, and glows. Locks and other wall fittings have smooth edges between their colors.
 - In CSB Modern, yellow key locks are gold, copper locks have dark keyholes, and the blue and green stones look polished. They were flat, bright colors.
+- In CSB Modern, torch holders, claw marks and locks have rounder outlines, the star-shaped lock is all gold, and red stones on doors look like rubies.
 - In CSB Modern on wide screens, grates and slime on the floor beside the party are whole. They were cut off or missing.
 - In Chaos Strikes Back on Amiga, monsters two and three squares away show again, and far walls no longer cover nearer ones.
 - In Chaos Strikes Back on Atari ST, monsters beside the party and some wall texts that were missing show. The barred window of a cell door is in the right place in Modern.

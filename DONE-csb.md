@@ -1,3 +1,12 @@
+## Rounder wall fittings in CSB Modern
+
+The cutout of a wall fitting is a soft mean of its source mask, so torch
+holders, claw marks and locks no longer have small steps along their outline.
+The red shade of the star lock is dark gold: the smallest texture level gave no
+green for that plate, so the shader now takes the mean of 16 samples. The red
+stones on door fittings are rubies with a bright and a dark side. Checked on 214
+of the 429 places in the level-by-level list, FM Towns edition.
+
 ## CSB Modern in 32:9, checked on every level
 
 72 campaign places from all levels were drawn at 32:9 and looked through. Walls,
