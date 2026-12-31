@@ -397,11 +397,63 @@ static float rim_distance(float rim[RIM][2],float x,float z)
     return best;
 }
 
+/* Boots, sandals and rolled mail keep the colours of their scans, which look
+ * like new rubber. Darken the hide, scuff its raised edges and add dust. */
+static int leather_finish(unsigned graphic,const DM1ModernCreatureMesh *mesh,
+    DM1ModernCreatureSurface *surfaces)
+{
+    static const struct { uint16_t graphic; float gain[3],grey; } hides[]={
+        {507,{0.80f,0.74f,0.68f},0.10f},{518,{0.80f,0.78f,0.74f},0.10f},{528,{0.36f,0.36f,0.33f},0.12f},
+        {554,{0.78f,0.70f,0.62f},0.08f},{556,{0.50f,0.55f,0.48f},0.14f},{580,{0.74f,0.68f,0.56f},0.20f}
+    };
+    static float bend[MAX_V],count[MAX_V];
+    unsigned row=0;
+    float radius=0,rise=0;
+    while(row<sizeof(hides)/sizeof(hides[0])&&hides[row].graphic!=graphic)row++;
+    if(row==sizeof(hides)/sizeof(hides[0]))return 0;
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        bend[i]=count[i]=0;
+        radius=fmaxf(radius,hypotf(mesh->vertices[i].x,mesh->vertices[i].z));
+        rise=fmaxf(rise,mesh->vertices[i].y);
+    }
+    if(!(radius>0)||!(rise>0))return 1;
+    for(unsigned i=0;i<mesh->indexCount;i++){
+        unsigned a=mesh->indices[i],b=mesh->indices[i%3==2?i-2:i+1];
+        const DM1ModernCreatureVertex *v=mesh->vertices+a,*w=mesh->vertices+b;
+        /* Heights and widths differ in unit, which this scale evens out. */
+        const float up=0.5f*radius/rise;
+        float d[3]={w->x-v->x,(w->y-v->y)*up,w->z-v->z};
+        if(!unit3(d))continue;
+        bend[a]-=dot3(d,surfaces[a].normal);bend[b]+=dot3(d,surfaces[b].normal);
+        count[a]++;count[b]++;
+    }
+    for(unsigned i=0;i<mesh->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=mesh->vertices+i;
+        DM1ModernCreatureSurface *s=surfaces+i;
+        const float q[3]={v->x/(2*radius),0.4f*v->y/rise,v->z/(2*radius)};
+        const float broad=fractal(q,5),fine=fractal(q,21),turn=count[i]>0?bend[i]/count[i]:0;
+        const float scuff=step_up(0.12f,0.40f,turn+0.10f*fine),crease=step_up(0.06f,0.30f,-turn);
+        const float dust=0.35f*(1-step_up(0,0.30f,v->y/rise))*(0.7f+0.3f*broad);
+        const float *c=s->baseColor;
+        const float grey=0.3f*c[0]+0.6f*c[1]+0.1f*c[2];
+        static const float earth[3]={0.055f,0.036f,0.022f};
+        for(int k=0;k<3;k++){
+            float x=(s->baseColor[k]+hides[row].grey*(grey-s->baseColor[k]))*hides[row].gain[k];
+            x*=(1+0.22f*broad+0.16f*fine)*(1-0.55f*crease);
+            x+=0.55f*scuff*x*(1-x)+0.02f*scuff;
+            s->baseColor[k]=clampf(x+dust*(earth[k]-x),0.002f,0.90f);
+        }
+        s->roughness=clampf(s->roughness+0.10f*fine+0.10f*dust-0.06f*scuff,0.35f,1);
+    }
+    return 1;
+}
+
 void dm1_modern_fabric_finish(unsigned graphic,const DM1ModernCreatureMesh *mesh,
     DM1ModernCreatureSurface *surfaces)
 {
     const Fabric *f=fabric_of(graphic);
     float rim[RIM][2],mean=0,radius=0;
+    if(leather_finish(graphic,mesh,surfaces))return;
     if(!f||!mesh->vertexCount||!rim_find(mesh,rim))return;
     for(unsigned i=0;i<mesh->vertexCount;i++){
         const float *c=surfaces[i].baseColor;

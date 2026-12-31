@@ -189,7 +189,9 @@ reviewed them in the OpenGL view of one corridor, unmirrored. They score
 and lays the colours of the floor graphic over them: red brown leather, white
 with a turquoise hem, blue with a lighter edge, and green with brown and gold.
 The hem is soft because the models carry one colour per corner. The lacing and
-red beads of G506 are missing. CSB Modern draws the same finish.
+red beads of G506 are missing. Boots, sandals
+and rolled mail get darker, scuffed and dusty leather in the same pass. CSB
+Modern draws the same finish.
 The Bones face the way G540 does, but the skull is smaller. The foot plates
 slope the other way. The flask bellies are opaque. An item partly hidden by the
 centre wall in D1R or D2R is drawn with the G555 wall projection, so it no

@@ -1145,8 +1145,8 @@
         "evidence": "PC34 G507. One boot lies on its side with its brown sole towards the viewer and one stands, like the source. The heel points the other way and the grey stitching is missing. The fitted outline overlaps the native graphic by 76% (intersection over union)."
       },
       "photorealism": {
-        "score": 8,
-        "evidence": "Creased dark leather and a dark shaft read as real at game size. The leather is rather smooth."
+        "score": 9,
+        "evidence": "Creased, scuffed dark leather and a dark shaft read as real at game size."
       }
     },
     "geometry_owner": "object-06-04-floor"
@@ -1397,8 +1397,8 @@
         "evidence": "PC34 G556. Pose, spacing, green uppers and brown soles follow the source. The toes are longer and more pointed. The fitted outline overlaps the native graphic by 86% (intersection over union)."
       },
       "photorealism": {
-        "score": 7,
-        "evidence": "The cuffs and dark insides hold up at game size. The even, bright green looks dyed."
+        "score": 8,
+        "evidence": "Muted, uneven green leather with dark insides holds up at game size."
       }
     },
     "geometry_owner": "object-06-15-floor"
@@ -1505,8 +1505,8 @@
         "evidence": "PC34 G528. The tipped and standing boots, brown uppers and dark soles follow the source. The brown is more orange and the heel points the other way. The fitted outline overlaps the native graphic by 76% (intersection over union)."
       },
       "photorealism": {
-        "score": 7,
-        "evidence": "Creases and dark shafts read as real at game size. The orange cuffs look too clean."
+        "score": 8,
+        "evidence": "Creases, scuffs and dark shafts read as worn leather at game size."
       }
     },
     "geometry_owner": "object-06-18-floor"

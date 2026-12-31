@@ -113,17 +113,17 @@ identities and procedural scene paths outside the import catalogue.
 | object-06-03-display Sandals, display | object | 12 | 9 | 8 | 8 | 12 | 11 | 5 | 65 |
 | object-06-03-floor Sandals, splayed | object | 12 | 9 | 8 | 8 | 13 | 11 | 9 | 70 |
 | object-06-04-display Leather boots | object | 12 | 9 | 8 | 8 | 13 | 11 | 6 | 67 |
-| object-06-04-floor Leather boots, floor | object | 12 | 9 | 8 | 8 | 13 | 12 | 8 | 70 |
+| object-06-04-floor Leather boots, floor | object | 12 | 9 | 8 | 8 | 13 | 12 | 9 | 71 |
 | object-06-05-display Robe | object | 12 | 9 | 8 | 8 | 11 | 10 | 4 | 62 |
 | object-06-06-floor Folded robe skirt | object | 12 | 9 | 8 | 8 | 10 | 12 | 8 | 67 |
 | object-06-07-display Fine robe | object | 12 | 9 | 8 | 8 | 11 | 11 | 4 | 63 |
 | object-06-09-floor Folded blue garment | object | 12 | 9 | 8 | 8 | 10 | 12 | 8 | 67 |
 | object-06-13-floor Elven garment | object | 12 | 9 | 8 | 8 | 10 | 12 | 8 | 67 |
 | object-06-15-display Elven boots | object | 12 | 9 | 8 | 8 | 10 | 10 | 4 | 61 |
-| object-06-15-floor Elven boots, floor | object | 12 | 9 | 8 | 8 | 12 | 11 | 7 | 67 |
+| object-06-15-floor Elven boots, floor | object | 12 | 9 | 8 | 8 | 12 | 11 | 8 | 68 |
 | object-06-16-display Leather jerkin | object | 12 | 9 | 8 | 8 | 9 | 8 | 5 | 59 |
 | object-06-18-display Suede boots | object | 12 | 9 | 8 | 8 | 13 | 11 | 6 | 67 |
-| object-06-18-floor Suede boots, floor | object | 12 | 9 | 8 | 8 | 13 | 11 | 7 | 68 |
+| object-06-18-floor Suede boots, floor | object | 12 | 9 | 8 | 8 | 13 | 11 | 8 | 69 |
 | object-06-23-display Jeweled crown | object | 12 | 9 | 8 | 8 | 12 | 10 | 4 | 63 |
 | object-06-23-floor Crown of Nerra, floor | object | 12 | 9 | 8 | 8 | 13 | 11 | 8 | 69 |
 | object-06-25-display Open helmet | object | 12 | 9 | 8 | 8 | 12 | 11 | 7 | 67 |
