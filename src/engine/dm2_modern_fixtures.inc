@@ -5,11 +5,6 @@
 
 typedef void (*Dm2Shape)(const void *shape, float a, float b, float out[3]);
 
-/* A color of its own. NULL stands for the pigment of the walls. metal 1 is
- * smooth and mirrors the light, 2 shines by itself, 3 is
- * worn smooth, 4 is cloth and 5 is mail. */
-typedef struct Dm2Paint { float color[3]; int metal; } Dm2Paint;
-
 static const Dm2Paint s_paintStone = { {0.98f, 1.02f, 0.88f}, 0 };
 static const Dm2Paint s_paintRock = { {1.55f, 0.76f, 0.30f}, 0 };
 static const Dm2Paint s_paintOak = { {0.68f, 0.36f, 0.13f}, 0 };

@@ -229,7 +229,7 @@ static const char s_stoneFragment[] =
     " float lit=seen(carried(vec3(0.16,0.02,0.10)).xz,vLevel.xz)*(0.35+0.65*max(dot(n,l),0.0))/(0.45+0.80*d2);\n"
     " vec3 c=base*vec3(1.0,0.72,0.47)*1.2*light*lit*vCorners.y+base*0.05*light;\n"
     " c+=base*zenith*sky*(0.55+0.60*max(n.y,0.0)+0.35*max(-n.z,0.0))*vCorners.y*2.2;\n"
-    " float haze=1.0-exp(-max(far-2.0,0.0)*0.13);c=mix(c,fog,haze*0.6);color=vec4(tone(c),1);}\n"
+    " float haze=1.0-exp(-max(far-2.0,0.0)*0.13);c=mix(c,fog,haze*0.6);c*=mix(1.0,0.45,smoothstep(2.2,5.5,far));color=vec4(tone(c),1);}\n"
     "void main(){if(vAt.y>-0.49&&hidden(vAt,eye))discard;if(vKind>=5){foliage();return;}\n"
     " float layer=float(vKind*2),far=seen_from(vAt).z+eye;vec3 toward=normalize(carried(vec3(0,0,-eye))-vAt);\n"
     " vec3 level=normalize(vNormal);vec3 side=normalize(vAcross-level*dot(vAcross,level));\n"
@@ -927,7 +927,8 @@ static void add_face(const Dm2Frame *frame, const Dm2Face *face)
     static const uint8_t spots[6][2] = { {0,0}, {1,0}, {1,1}, {0,0}, {1,1}, {0,1} };
     const int steps = !frame->cave ? 1 : s_dm2gl.count > s_dm2gl.limit / 2 ? 6 : 14;
     Dm2Vertex grid[15][15], *v;
-    if (s_dm2gl.count > s_dm2gl.limit) return;
+    /* Six vertices are never too many. Without them the wall is a hole. */
+    if (steps > 1 && s_dm2gl.count > s_dm2gl.limit) return;
     v = more_vertices(6 * steps * steps);
     if (!v) return;
     for (int j = 0; j <= steps; ++j)
@@ -1181,6 +1182,38 @@ static void add_card(const float root[3], const float u[3], const float v[3],
     }
 }
 
+/* A color of its own. NULL stands for the pigment of the walls. metal 1 is
+ * smooth and mirrors the light, 2 shines by itself, 3 is
+ * worn smooth, 4 is cloth and 5 is mail. */
+typedef struct Dm2Paint { float color[3]; int metal; } Dm2Paint;
+
+static void add_twig(const float from[3], const float to[3], float r0, float r1, const Dm2Paint *paint);
+
+/* Crooked stems at the foot of a hedge wall. Leaves are few down there. */
+static void add_stems(const Dm2Face *face, int mx, int my, float distance)
+{
+    static const Dm2Paint bark = { {0.62f, 0.50f, 0.42f}, 0 };
+    const int count = distance < 2.2f ? 17 : 11, parts = distance < 2.2f ? 7 : distance < 3.6f ? 5 : 3;
+    for (int i = 0; i < count; ++i) {
+        float a = ((float)i + 0.8f * hash3(mx, my, i, 171)) / (float)count, b = -0.01f;
+        float out = 0.10f + 0.07f * hash3(mx, my, i, 172), at[2][3];
+        float lean = 0.7f * (hash3(mx, my, i, 173) - 0.5f);
+        const float thick = 0.010f + 0.012f * hash3(mx, my, i, 174);
+        const float tall = 0.24f + 0.34f * hash3(mx, my, i, 175);
+        for (int n = 0; n <= parts; ++n) {
+            const float t = (float)n / (float)parts;
+            for (int k = 0; k < 3; ++k)
+                at[1][k] = face->corner[k] + face->u[k] * a + face->v[k] * b + face->normal[k] * out;
+            if (n) add_twig(at[0], at[1], thick * (1.25f - t), thick * (1.0f - t) + 0.003f, &bark);
+            memcpy(at[0], at[1], sizeof(at[0]));
+            lean = 0.6f * lean + 2.2f * (hash3(mx, my, 16 * i + n, 176) - 0.5f);
+            a += lean * tall / (float)parts;
+            b += tall / (float)parts;
+            out += 0.05f * (hash3(mx, my, 16 * i + n, 177) - 0.6f);
+        }
+    }
+}
+
 /* Leaves in front of a hedge wall. The place in the map picks each leaf. */
 static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distance)
 {
@@ -1190,18 +1223,21 @@ static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distanc
     const float ux = face->u[0] * frame->right[0] + face->u[2] * frame->ahead[0];
     const float uy = face->u[0] * frame->right[1] + face->u[2] * frame->ahead[1];
     const int turned = ux + uy < 0;
-    const int count = distance < 2.2f ? 2600 : distance < 3.6f ? 1500 : 800;
+    const int count = distance < 2.2f ? 1900 : distance < 3.6f ? 1150 : 650;
     const float grow = distance < 2.2f ? 1.0f : distance < 3.6f ? 1.25f : 1.6f;
     if (s_dm2gl.count > s_dm2gl.limit) return;
+    add_stems(face, mx, my, distance);
     for (int i = 0; i < count; ++i) {
         float a = hash3(mx, my, i, 71) * 1.12f - 0.06f, b = hash3(mx, my, i, 72);
         const float out = hash3(mx, my, i, 73), turn = (hash3(mx, my, i, 74) - 0.5f) * 2.4f;
         const float lean = 0.25f + 0.75f * hash3(mx, my, i, 75);
-        const float size = (0.015f + 0.017f * hash3(mx, my, i, 76)) * grow;
+        const float size = (0.015f + 0.021f * hash3(mx, my, i, 76)) * grow;
         const float bulge = 0.5f + 0.5f * noise3((float[3]){ 0.5f * (float)mx + a, b * 1.5f,
                                                  0.5f * (float)my }, 4.0f, 4.0f, 77);
         const float deep = (0.02f + 0.13f * out) * (0.45f + 0.75f * bulge);
         float root[3], u[3], v[3], n[3];
+        /* The foot is open and dark. */
+        if (hash3(mx, my, i, 79) > 0.16f + 3.2f * b) continue;
         if (turned) a = 1.0f - a;
         b = b * 1.02f - 0.01f + 0.05f * bulge * (b > 0.9f);
         for (int k = 0; k < 3; ++k) {
@@ -1217,7 +1253,7 @@ static void add_leaves(const Dm2Frame *frame, const Dm2Face *face, float distanc
         cross3(n, v, u);
         normalize3(u);
         for (int k = 0; k < 3; ++k) { v[k] *= size * 2.1f; u[k] *= size * 0.62f; }
-        add_card(root, u, v, n, hash3(mx, my, i, 78), 0.18f + 0.82f * out * (0.5f + 0.5f * bulge), 5);
+        add_card(root, u, v, n, hash3(mx, my, i, 78), 0.08f + 1.05f * out * out * (0.25f + 0.75f * bulge), 5);
     }
 }
 
