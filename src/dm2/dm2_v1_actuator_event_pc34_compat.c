@@ -677,6 +677,7 @@ typedef struct {
     DM2_V1_ReviveChampionFn revive_champion;
     void *revive_ctx;
     DM2_V1_ItemTeleportReceipt *receipt;
+    int new_item; /* the item generator has just made it */
 } ItemTeleportCtx;
 
 static uint16_t item_teleport_rd16(const DM2_V1_RecordPoolSet *pools,
@@ -720,10 +721,14 @@ static int item_teleport_adjust_charge(ItemTeleportCtx *ctx, int16_t handle)
         !cls2_receipt.valid || cls2 == 0xffu) return 0;
     if (cls1 == 0x15u && cls2 == 0u) return 1;
 
+    /* Two bits; the next one turns the machine round (c_item.cpp:583-585). */
     mode = (int)((item_teleport_rd16(
-        ctx->pool_set, ctx->actu_record + 4) >> 3) & 7u);
+        ctx->pool_set, ctx->actu_record + 4) >> 3) & 3u);
     max_charge = dm2_v1_get_max_charge((uint16_t)handle);
-    if (mode == 0) delta = max_charge;
+    /* Kind 3 takes a stack word that the original never sets. After making an
+     * item that word holds part of its address, which is large, so a new item
+     * comes full (measured in the running DOS game). */
+    if (mode == 0 || (mode == 3 && ctx->new_item)) delta = max_charge;
     else if (mode == 1) delta = -15;
     else if (mode == 2) {
         if (!ctx->rng) return 0;
@@ -1609,6 +1614,7 @@ static int dm2_v1_wall_item_generator(WallMechaCtx *ctx,
     placement.actu_record = record;
     placement.rng = ctx->rng;
     placement.receipt = &placement_receipt;
+    placement.new_item = 1;
     if (!item_teleport_adjust_charge(&placement, item)) return 0;
     pool_item = dm2_v1_record_pool_address_mut(pool_set, item);
     raw_item = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
