@@ -87,6 +87,36 @@ int main(void)
  assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xc586 && cpu.a==14);
  for(unsigned i=0;i<8 && cpu.pc!=0xccf9;i++) assert(jr149_step(&bus,&cpu,&cycles));
  assert(cpu.pc==0xccf9 && cpu.sp==0xed && cpu.y==14);
+ /* The live $3640 row returns to $CB9C with the same mapped banks. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x69));
+ cpu=(TheronV1ColdCpu){.pc=0xcb9c,.sp=0xf0,.p=0,.a=0x50,.x=8,.y=0};
+ ram[0x1ef]=0x9b; ram[0x1f0]=0xcb; ram[0x1f1]=0x40; ram[0x1f2]=0x36;
+ ram[0x7a4]=0x1b;
+ assert(jr237_step(&bus,&cpu,&cycles) && cpu.pc==0xcb9f && cpu.a==0x1b);
+ cpu.pc=0xcb9c; ram[0x1f2]^=1;
+ assert(!jr237_step(&bus,&cpu,&cycles)); ram[0x1f2]^=1;
+ /* The live $3640 row calls $CC9B again after the $CB9C return. */
+ ram[0x1ef]=0x9b; ram[0x1f0]=0xcb; ram[0x1f1]=0x40; ram[0x1f2]=0x36;
+ cpu=(TheronV1ColdCpu){.pc=0xcc9b,.sp=0xee,.p=0};
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xcc9d);
+ cpu.pc=0xcc9b; ram[0x1f2]^=1;
+ assert(!jr149_step(&bus,&cpu,&cycles)); ram[0x1f2]^=1;
+ /* The live $3640 row's first mapper has changed MPR3 at $44EE. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x78));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ ram[0x1ed]=0x9f; ram[0x1ee]=0xcc;
+ cpu=(TheronV1ColdCpu){.pc=0x44ee,.sp=0xea,.p=0};
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0x44ef);
+ cpu.pc=0x44ee; cpu.sp=0xea; ram[0x1f2]^=1;
+ assert(!jr149_step(&bus,&cpu,&cycles)); ram[0x1f2]^=1;
+ /* The second mapper retains $CCA3 above the same live $3640 row. */
+ ram[0x1ed]=0xa3; ram[0x1ee]=0xcc;
+ cpu=(TheronV1ColdCpu){.pc=0x44f1,.sp=0xec,.p=0,.a=0x11};
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0x44f2);
+ cpu.pc=0x44f1; cpu.sp=0xec; ram[0x1f2]^=1;
+ assert(!jr149_step(&bus,&cpu,&cycles)); ram[0x1f2]^=1;
  /* $CB9C is the return from the second $CC9B callback. */
  assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
  assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
@@ -354,6 +384,73 @@ int main(void)
  assert(!jr149_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
  ram[0x1f2]^=1;
  assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xc58b && cycles==2);
+ /* The live $3640 row returns through $CCF8 to $C589. */
+ ram[0x1f1]=0x40; ram[0x1f2]=0x36;
+ cpu=(TheronV1ColdCpu){.pc=0xc589,.sp=0xeb,.p=1,.a=0xdb,.x=8,.y=0xdb};
+ before=cpu; ram[0x1f3]^=1;
+ assert(!jr149_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f3]^=1;
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xc58b && cycles==2);
+ /* The live $39C0 row enters through the nested $C799 call. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ const uint8_t nested39c0[]={0x9b,0xc7,0x9b,0xcb,0xc0,0x39,0xd2,0xc1,
+  0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ed,nested39c0,sizeof nested39c0);
+ cpu=(TheronV1ColdCpu){.pc=0xcc9b,.sp=0xee,.p=0,.a=1,.x=8,.y=0};
+ before=cpu; ram[0x1f1]^=1;
+ assert(!jr149_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f1]^=1; ram[0x1ed]^=1;
+ assert(!jr149_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1ed]^=1;
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xcc9d && cycles==4);
+ /* The nested $39C0 scanner retains its outer return during both
+  * mapper calls, which replace the inner return on the stack. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ const uint8_t nested_map[]={0x9f,0xcc,0x9b,0xcb,0xc0,0x39,0xd2,0xc1,
+  0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ed,nested_map,sizeof nested_map); ram[0]=0x68;
+ cpu=(TheronV1ColdCpu){.pc=0x44e7,.sp=0xec,.p=0,.a=0x10,.x=8,.y=0};
+ before=cpu; ram[0x1ef]^=1;
+ assert(!jr149_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1ef]^=1;
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0x44e8 && cycles==3);
+ for(unsigned i=0;i<16 && cpu.pc!=0xcca0;i++) assert(jr149_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xcca0 && cpu.sp==0xee && bus.mpr[3]==0x78);
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xcca1);
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0x44f1);
+ for(unsigned i=0;i<16 && cpu.pc!=0xcca4;i++) assert(jr149_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xcca4 && cpu.sp==0xee && bus.mpr[4]==0x79);
+ /* The live $39C0 row returns through $CCF8 into $C589. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x78));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x79));
+ const uint8_t nested_return[]={0xf8,0xcc,0,0x9b,0xcb,0xc0,0x39,0xd2,0xc1,
+  0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ec,nested_return,sizeof nested_return);
+ cpu=(TheronV1ColdCpu){.pc=0xc589,.sp=0xeb,.p=1,.a=0xdb,.x=8,.y=0xdb};
+ before=cpu; ram[0x1f1]^=1;
+ assert(!jr149_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f1]^=1;
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xc58b && cycles==2);
+ for(unsigned i=0;i<8 && cpu.pc!=0xc596;i++) assert(jr149_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xc596);
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xccf9 && cpu.sp==0xed);
+ /* The $39C0 nested row takes the $CC95 callback and returns to $CC98. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ const uint8_t cb39[]={0x97,0xcc,0x9b,0xcb,0xc0,0x39,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ed,cb39,sizeof cb39); ram[0]=0x68; ram[0xc1]=0x0f; ram[0xbe]=0; ram[0xbf]=0x21;
+ cpu=(TheronV1ColdCpu){.pc=0xcbf9,.sp=0xec,.p=1,.a=4,.x=1,.y=0};
+ before=cpu; ram[0x1ef]^=1;
+ assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1ef]^=1;
+ assert(jblookup_callback39_frame(&bus));
+ assert(jblookup_plane_step(&bus,&cpu,&cycles) && cpu.pc==0xcbfa);
+ for(unsigned i=0;i<2048 && cpu.pc!=0xcc98;i++) assert(jblookup_plane_step(&bus,&cpu,&cycles));
+ assert(cpu.pc==0xcc98 && cpu.sp==0xee);
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xc721);
  puts("PASS: qualified JP row entry and skip continuation");
  return 0;
 }

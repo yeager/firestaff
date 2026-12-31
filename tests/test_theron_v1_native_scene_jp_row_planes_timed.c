@@ -42,6 +42,43 @@ int main(void)
  const uint8_t mpr[]={0xff,0xf8,0x68,0x77,0x78,0x70,0x69,0};
  TheronV1SceneColdMappedBus bus;
  assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+ /* The live $3640 row reaches the same plane service as $3480.
+  * Require the entire saved frame and the established bank pair. */
+ const uint8_t live3640[]={0,0x9b,0xcb,0x40,0x36,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x69));
+ memcpy(ram+0x1ee,live3640,sizeof live3640);
+ assert(jr151_frame(&bus));
+ ram[0x1f2]^=1; assert(!jr151_frame(&bus)); ram[0x1f2]^=1;
+ /* $39C0 reaches the same plane service after the first timed TII. */
+ const uint8_t live39c0[]={0,0x9b,0xcb,0xc0,0x39,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ee,live39c0,sizeof live39c0);
+ assert(jr151_frame(&bus));
+ TheronV1ColdCpu plane39c0={.pc=0xcd75,.sp=0xed,.p=0,.a=0x6d,.x=0x35,.y=0xb7};
+ TheronV1ColdCpu before39c0=plane39c0;
+ unsigned cycles39c0=0;
+ ram[0x1f2]^=1;
+ assert(!jr151_step(&bus,&plane39c0,&cycles39c0) &&
+        !memcmp(&plane39c0,&before39c0,sizeof plane39c0));
+ ram[0x1f2]^=1;
+ assert(jr151_step(&bus,&plane39c0,&cycles39c0) && plane39c0.pc==0xcd77 && plane39c0.a==1);
+ /* $3800 reaches the plane service after the first timed TII.
+  * The original $CB9B row and callback frame remain on the stack. */
+ const uint8_t live3800[]={0,0x9b,0xcb,0,0x38,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ee,live3800,sizeof live3800);
+ assert(jr151_frame(&bus));
+ TheronV1ColdCpu plane3800={.pc=0xcd75,.sp=0xed,.p=0,.a=0x6c,.x=0xe1,.y=0x63};
+ TheronV1ColdCpu before3800=plane3800;
+ unsigned cycles3800=0;
+ ram[0x1f2]^=1;
+ assert(!jr151_step(&bus,&plane3800,&cycles3800) &&
+        !memcmp(&plane3800,&before3800,sizeof plane3800));
+ ram[0x1f2]^=1;
+ assert(jr151_step(&bus,&plane3800,&cycles3800) && plane3800.pc==0xcd77 && plane3800.a==1);
+ assert(jr151_step(&bus,&plane3800,&cycles3800) && plane3800.pc==0xcd79 && ram[0x9b]==1);
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x70));
  static const uint8_t frame[]={0x9b,0xcb,0xc0,0x2b,0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
  memcpy(ram+0x1ef,frame,sizeof frame);
  ram[0]=0x68; ram[0x20]=1; ram[0x9d]=0x17; ram[0x9f]=0x10;
@@ -578,6 +615,26 @@ int main(void)
  assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
  ram[0x1f2]^=1;
  assert(jblookup_plane_step(&bus,&cpu,&cycles) && cpu.pc==0xcbfa && cpu.x==4);
+ /* The next observed $3B80 row enters the plane loop after $CD66. */
+ const uint8_t row3b80[]={0,0x9b,0xcb,0x80,0x3b,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ee,row3b80,sizeof row3b80);
+ cpu=(TheronV1ColdCpu){.pc=0xcd75,.sp=0xed,.p=0};
+ before=cpu; ram[0x1f2]^=1;
+ assert(!jr151_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f2]^=1;
+ assert(jr151_step(&bus,&cpu,&cycles) && cpu.pc==0xcd77 && cpu.a==1);
+ /* The observed $3B80 row returns to $CB9C and then $CC9B. */
+ const uint8_t return3b80[]={0x9b,0xcb,0x80,0x3b,0xd2,0xc1,0x70,0x4d,
+  0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40};
+ memcpy(ram+0x1ef,return3b80,sizeof return3b80);
+ cpu=(TheronV1ColdCpu){.pc=0xcb9c,.sp=0xf0,.p=0x80,.a=0x90,.x=8,.y=0x82};
+ before=cpu; ram[0x1f2]^=1;
+ assert(!jr237_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f2]^=1;
+ assert(jr237_step(&bus,&cpu,&cycles) && cpu.pc==0xcb9f && cycles==5);
+ cpu=(TheronV1ColdCpu){.pc=0xcc9b,.sp=0xee,.p=0};
+ assert(jr149_step(&bus,&cpu,&cycles) && cpu.pc==0xcc9d && cycles==4);
  puts("PASS: qualified JP second row plane transfers");
  return 0;
 }

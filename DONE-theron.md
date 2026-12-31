@@ -17977,3 +17977,16 @@ frames. Full movement and persistent reload remain unverified.
 The cold vertical writer, JP $3640 mapper and US $5D87 wrapper have
 focused source tests. The wrapper test models the completed child return.
 Full native movement and persistent reload remain open.
+
+## Theron Modern 4K limit
+
+Theron Modern now limits selectable output to 4096 pixels in width and
+2160 in height. The 32:9 selection remains available at 3840 × 1080.
+Oversized saved settings normalize on use. SDL software and native launch
+tests cover the selection and normalization.
+
+## Nested JP mapper and US slot copy
+
+Focused original-media tests cover the JP $44E7 mapper and $C589
+return, plus the US $D9D4 return and $4599 slot copy. The full
+native replay remains the authority for movement and save reload.

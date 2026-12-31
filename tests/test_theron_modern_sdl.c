@@ -167,11 +167,8 @@ int main(int argc, char **argv)
         (width==2560 && height==1600 && aspect==M11_DISPLAY_ASPECT_16_10) ||
         (width==3840 && height==1600 && aspect==M11_DISPLAY_ASPECT_21_9) ||
         (width==4096 && height==2160 && aspect==M11_DISPLAY_ASPECT_16_9) ||
-        (width==3840 && height==2160) ||
+        (width==3840 && height==2160 && (aspect==M11_DISPLAY_ASPECT_16_9 || aspect==M11_DISPLAY_ASPECT_32_9)) ||
         (width==3840 && height==1080 && aspect==M11_DISPLAY_ASPECT_32_9) ||
-        (width==5120 && height==1440 && aspect==M11_DISPLAY_ASPECT_32_9) ||
-        (width==7680 && height==2160 && aspect==M11_DISPLAY_ASPECT_32_9) ||
-        (width==5120 && height==2160 && aspect==M11_DISPLAY_ASPECT_21_9) ||
         (width==3440 && height==1440 && aspect==M11_DISPLAY_ASPECT_21_9))) return 2;
     static Theron_V1_VdcDevice vdc;
     static TheronV1VcePalettePorts vce;

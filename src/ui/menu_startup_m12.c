@@ -647,7 +647,7 @@ int M12_AllowsWideOutput(int gameSlot, int presentationMode) {
             gameSlot == M12_GAME_SELECT_DM2 || gameSlot == M12_GAME_SELECT_THERON);
 }
 
-/* Preserve stored IDs. Modern supports 2160-pixel height at up to 32:9. */
+static int m12_theron_modern_limit(int resolution);
 int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode) {
     resolution = m12_clamp_index(resolution, M12_RES_COUNT);
     if (!M12_AllowsWideOutput(gameSlot, presentationMode)) {
@@ -658,7 +658,7 @@ int M12_Resolution_ForGame(int resolution, int gameSlot, int presentationMode) {
         g_resolutionSizes[resolution].width * 9 > g_resolutionSizes[resolution].height * 32) {
         return M12_RES_3840x1080;
     }
-    return resolution;
+    return gameSlot == M12_GAME_SELECT_THERON ? m12_theron_modern_limit(resolution) : resolution;
 }
 
 int M12_CycleResolution(int resolution, int delta, int gameSlot, int presentationMode) {
@@ -16313,4 +16313,13 @@ const char *m12_localized_extras_label(int index) {
         case 7: return fs_l10n_get(FS_STR_SCREENSHOTS);
         default: return "???";
     }
+}
+
+static int m12_theron_modern_limit(int resolution) {
+    const int width = g_resolutionSizes[resolution].width;
+    const int height = g_resolutionSizes[resolution].height;
+    if (width <= 4096 && height <= 2160) return resolution;
+    if (width * 9 >= height * 32) return M12_RES_3840x1080;
+    if (width * 9 >= height * 21) return M12_RES_3840x1600;
+    return M12_RES_3840x2160;
 }

@@ -2,6 +2,20 @@
 #define THERON_V1_NATIVE_SCENE_JP_ROW_RETURN_H
 #include "theron_v1_native_scene_jp_row_timed.h"
 /* The $CC9B callback returns to $CB9C with the saved coordinates live. */
+/* Validate the row pointer against the observed JP table stride.
+ * Return words and the remaining frame bytes are checked by the caller. */
+static inline bool jr237_row_pointer(TheronV1SceneColdMappedBus *b)
+{
+ uint8_t lo,hi;
+ if(!jb29_read(b,0x21f1,&lo) || !jb29_read(b,0x21f2,&hi)) return false;
+ unsigned row=lo|((unsigned)hi<<8);
+ return row>=0x2bc0u && row<=0x3b80u && (row-0x2bc0u)%0x1c0u==0;
+}
+static inline bool jr237_row_return(TheronV1SceneColdMappedBus *b,uint16_t ret)
+{
+ return jb29_code(b,0x21ef,(const uint8_t[]){(uint8_t)ret,(uint8_t)(ret>>8)},2) &&
+        jr237_row_pointer(b);
+}
 static inline bool jr237_frame(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  return b && c && b->bound && !(c->p&0x28u) &&
@@ -13,9 +27,8 @@ static inline bool jr237_frame(TheronV1SceneColdMappedBus *b,const TheronV1ColdC
     ((c->pc>=0xc567 && c->pc<=0xc5a4) ||
      (c->pc>=0xcb85 && c->pc<=0xcb99) || (c->pc>=0xcbed && c->pc<=0xcbf8) ||
      (c->pc>=0xcb9c && c->pc<=0xcbd4 &&
-      jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4)) ||
-     (c->pc>=0xcbd7 && c->pc<=0xcbe8 &&
-      jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0x00,0x31},4))))) &&
+      jr237_row_return(b,0xcb9b)) ||
+     (c->pc>=0xcbd7 && c->pc<=0xcbe8 && jr237_row_return(b,0xcbd6))))) &&
   b->mpr[5]==0x69 &&
   b->mpr[6]==0x69 && b->mpr[7]==0 &&
   jb29_code(b,0x21f3,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},13) &&
@@ -195,12 +208,8 @@ static inline bool jr237_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu
  switch(c.pc) {
  case 0xcb9c:
   if(c.sp!=0xf0 ||
-     !(jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b},2) ||
-       (jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0xc0,0x32},4) ||
-        jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x80,0x34},4) ||
-        jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x80,0x2d},4) ||
-        jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x40,0x2f},4) ||
-        jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4))) ||
+     !(jr237_row_return(b,0xcb9b) ||
+       jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b},2)) ||
      !jb29_read(b,0x27a4,&c.a)) return false;
   jb29_nz(&c,c.a); c.pc+=3; n=5; break;
  case 0xcb9f: ++c.a; jb29_nz(&c,c.a); ++c.pc; n=2; break;

@@ -4570,3 +4570,12 @@ Continue the JP row after $CD0A and the cold sprite writer after $BBD7.
 Verify a game-driven movement and persistent save and reload.
 
 Continue the cold extent beyond $BBE0 and the US refresh after $5D87.
+
+## Modern hardware verification
+
+Check 4K and 32:9 presentation, pointer mapping and texture limits on
+physical displays and GPU backends. Software rendering checks pass.
+
+Continue native replay beyond the JP nested mapper and US slot copy.
+Verify game-driven movement and persistent save and reload for both
+original regional media sets.

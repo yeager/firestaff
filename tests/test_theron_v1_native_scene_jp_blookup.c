@@ -129,6 +129,21 @@ int main(int argc,char **argv)
  memcpy(ram+0x1ef,alt,sizeof alt);
  ram[0]=0x68; ram[0x9f]=0x10; ram[0xc1]=0x0f; ram[0xbe]=0; ram[0xbf]=0x6d;
  cpu=(TheronV1ColdCpu){.pc=0xcbf9,.sp=0xee,.a=4,.p=0};
+ /* $3800 returns through the same $CBD6 call to $CBF9. */
+ ram[0x1f1]=0; ram[0x1f2]=0x38;
+ before=cpu; ram[0x1f2]^=1;
+ assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f2]^=1;
+ assert(jblookup_plane_step(&bus,&cpu,&cycles) && cpu.pc==0xcbfa);
+ cpu.pc=0xcbf9;
+ /* Live $3640 row at $CBF9 retains the original $CBD6 return. */
+ ram[0x1f1]=0x40; ram[0x1f2]=0x36;
+ before=cpu; ram[0x1f3]^=1;
+ assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f3]^=1;
+ assert(jblookup_plane_step(&bus,&cpu,&cycles) && cpu.pc==0xcbfa);
+ ram[0x1f1]=0xc0; ram[0x1f2]=0x2b;
+ cpu=(TheronV1ColdCpu){.pc=0xcbf9,.sp=0xee,.a=4,.p=0};
  before=cpu; ram[0x1ef]^=1;
  assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
  ram[0x1ef]^=1;
@@ -138,6 +153,16 @@ int main(int argc,char **argv)
        cpu.pc,cpu.sp,cpu.p,bus.mpr[3],bus.mpr[4],bus.mpr[5]); return 1;
   }
  }
+ assert(cpu.pc==0xcbd7 && cpu.sp==0xf0 && bus.mpr[5]==0x69);
+ /* The final nested $39C0 row calls $CBF9 from $CBD4. */
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x77));
+ assert(theron_v1_scene_cold_bus_set_mpr(&bus,4,0x78));
+ ram[0x1f1]=0xc0; ram[0x1f2]=0x39; ram[0xc1]=0x0f; ram[0xbe]=0; ram[0xbf]=0x6d;
+ cpu=(TheronV1ColdCpu){.pc=0xcbf9,.sp=0xee,.a=4,.p=0};
+ before=cpu; ram[0x1f3]^=1;
+ assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
+ ram[0x1f3]^=1;
+ for(unsigned i=0;i<2000 && cpu.pc!=0xcbd7;i++) assert(jblookup_plane_step(&bus,&cpu,&cycles));
  assert(cpu.pc==0xcbd7 && cpu.sp==0xf0 && bus.mpr[5]==0x69);
  puts("PASS: qualified JP sentinel lookup and predicate"); return 0;
 }

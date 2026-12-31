@@ -127,7 +127,142 @@ static void presentation(const TheronV1NativeSceneMainSource *source,
     unsigned base=jp ? 0x4dbd : 0x4dbc;
     memcpy(cd+(base&8191u),source->present,sizeof source->present);
     memcpy(cd+0x7a,source->present_next,sizeof source->present_next);
-    if(!jp) memcpy(cd+0x89,source->us_loop_tail,sizeof source->us_loop_tail);
+    memcpy(cd+0x89,source->us_loop_tail,sizeof source->us_loop_tail);
+    if (jp) {
+        memcpy(cd+0x411,source->jp_4411,sizeof source->jp_4411);
+        memcpy(cd+0x103,source->us_after_upload,sizeof source->us_after_upload);
+        uint8_t old_mode=cd[0x2ba],old_state=cd[0x3d6];
+        memset(ram,0,8192);
+        unsigned n=0;
+        /* The caller is the real $4117 JSR; the BSR pushes its own word.
+         * The System Card call remains an external owner. */
+        for (unsigned state=1;state<=4;state++) {
+            cd[0x2ba]=0; cd[0x3d6]=(uint8_t)state; ram[8]=0;
+            TheronV1ColdCpu c={.pc=0x4411,.sp=0xfd};
+            ram[0x1fe]=0x19; ram[0x1ff]=0x41;
+            unsigned steps=0;
+            while(c.pc!=0x4461 && steps++<20)
+                assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP && n);
+            assert(steps<20 && c.sp==0xfb && ram[8]==1 &&
+                   ram[0x1fc]==(state==1 || state==3 ? 0x29:0x3a) &&
+                   ram[0x1fd]==0x44);
+            cd[0x411]^=1u;
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_INVALID);
+            cd[0x411]^=1u;
+            ram[0x1fc]^=1u;
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_INVALID);
+            ram[0x1fc]^=1u;
+            for(unsigned j=0;j<4;j++)
+                assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+            assert(c.pc==0x4469 && ram[0xfa]==0xcc && ram[0xfb]==0x43);
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_CALL &&
+                   c.pc==0xe01e && c.sp==0xf9 && n==7);
+            /* Controlled System Card return values exercise both source
+             * continuations without simulating the hardware service. */
+            service_return(bus,&c);
+            assert(c.pc==0x446c && c.sp==0xfb);
+            c.a=(uint8_t)(state%2u ? 0u : 1u);
+            cd[0x3cc]=0x55;
+            unsigned resume_steps=0;
+            while(c.pc!=0x442a && c.pc!=0x443b && c.pc!=0x411a && resume_steps++<12)
+                assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP && n);
+            assert(resume_steps<12 && c.a==0x55);
+            if (state%2u)
+                assert(c.pc==(state==1u || state==3u ? 0x442a:0x443b) &&
+                       c.sp==0xfd && ram[8]==1 && cd[0x3d6]==state);
+            else
+                assert(c.pc==0x411a && c.sp==0xff && !ram[8] && !cd[0x3d6]);
+        }
+        cd[0x2ba]=1; ram[8]=0;
+        TheronV1ColdCpu c={.pc=0x4411,.sp=0xfd};
+        ram[0x1fe]=0x19; ram[0x1ff]=0x41;
+        for(unsigned j=0;j<5;j++)
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+        assert(c.pc==0x411a && c.sp==0xff && ram[8]==0);
+        memcpy(cd+0x3f7,source->jp_43f7,sizeof source->jp_43f7);
+        /* Both source branches enter the same CDDA argument setup.
+         * The System Card result is supplied by the test. */
+        for (unsigned direct=0;direct<2;direct++) {
+            ram[8]=1; cd[0x3d6]=5;
+            ram[0x1fe]=0x19; ram[0x1ff]=0x41;
+            c=(TheronV1ColdCpu){.pc=(uint16_t)(direct?0x445c:0x443d),
+                .sp=0xfd,.p=2};
+            unsigned steps=0;
+            while(c.pc!=0x43fb && steps++<8)
+                assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+            assert(steps<8 && c.a==(direct?1:3) && c.x==(direct?0x13:0x17));
+            cd[0x3f7]^=1u;
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_INVALID);
+            cd[0x3f7]^=1u;
+            while(c.pc!=0x440b && steps++<24)
+                assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+            assert(steps<24 && cd[0x3d6]==(direct?1:3) && ram[0xfb]==0x80 &&
+                   ram[0xff]==0x83 && ram[0xf8]==(direct?0x13:0x17) &&
+                   ram[0xfc]==(direct?0x14:0x18));
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_CALL &&
+                   c.pc==0xe012 && c.sp==0xfb && ram[0x1fc]==0x0d && ram[0x1fd]==0x44);
+            service_return(bus,&c);
+            assert(c.pc==0x440e && c.sp==0xfd);
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP &&
+                   c.pc==0x411a && c.sp==0xff && !ram[8]);
+        }
+        cd[0x2ba]=old_mode; cd[0x3d6]=old_state;
+        memset(ram,0,8192);
+    }
+    if (jp) {
+        memcpy(cd+0x103,source->us_after_upload,sizeof source->us_after_upload);
+        memset(ram,0,8192);
+        ram[0x92b]=0xff;
+        TheronV1ColdCpu c={.pc=0x4082,.sp=0xff,.p=2};
+        unsigned n=0;
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP &&
+               c.pc==0x4089 && n==4);
+        assert(theron_v1_native_scene_main_owns(source,bus,c.pc));
+        cd[0x89]^=1u;
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_INVALID);
+        cd[0x89]^=1u;
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP &&
+               c.pc==0x408c && ram[0x92b]==0 && n==6);
+        for (unsigned j=0;j<3;j++)
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+        assert(c.pc==0x4096 && ram[0x92c]==1);
+        /* Exercise the conditional wrapper call using the original code. */
+        c=(TheronV1ColdCpu){.pc=0x409e,.sp=0xff};
+        ram[0x92c]=1;
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP &&
+               c.pc==0x40a0);
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP &&
+               c.pc==0x40a2);
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_CALL &&
+               c.pc==0x45dd && c.sp==0xfd && ram[0x1fe]==0xa4 && ram[0x1ff]==0x40);
+        service_return(bus,&c);
+        assert(c.pc==0x40a5);
+        /* The post-upload call returns through the JP presentation body. */
+        c=(TheronV1ColdCpu){.pc=0x4103,.sp=0xff};
+        ram[0x3d]=0;
+        for (unsigned j=0;j<3;j++)
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+        assert(c.pc==0x4dbd && c.sp==0xfd && ram[0x1fe]==9 && ram[0x1ff]==0x41);
+        ram[0x1fe]^=1u;
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_INVALID);
+        ram[0x1fe]^=1u;
+        /* The external presentation service preserves its real return. */
+        service_return(bus,&c);
+        assert(c.pc==0x410a);
+        ram[0x8b7]=0; ram[0xffc]=1; ram[0x3d]=0;
+        for (unsigned j=0;j<4;j++)
+            assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP);
+        assert(c.pc==0x40de && !(ram[0x3d]&1u));
+        c=(TheronV1ColdCpu){.pc=0x4117,.sp=0xff};
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_CALL &&
+               c.pc==0x4411 && c.sp==0xfd && ram[0x1fe]==0x19 && ram[0x1ff]==0x41);
+        service_return(bus,&c);
+        assert(c.pc==0x411a);
+        assert(theron_v1_native_scene_main_step(source,bus,&c,&n)==THERON_NATIVE_MAIN_STEP &&
+               c.pc==0x4050);
+        memset(ram,0,8192);
+    }
     if (!jp) {
         memcpy(cd+0x103,source->us_after_upload,sizeof source->us_after_upload);
         uint8_t saved_mpr6=bus->mpr[6];

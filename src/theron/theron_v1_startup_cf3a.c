@@ -1451,6 +1451,24 @@ static bool extent_4e31_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned 
   if(!eq(b,(uint16_t)(0x21e8u+i),frame[i])) return false;
  return true;
 }
+/* Both extent bitmap calls share the same mapper and inline helper.
+ * The second BSR at $4EEC leaves $4EED above the enclosing frame. */
+static bool extent_bitmap_bsr_frame(TheronV1SceneColdMappedBus *b)
+{
+ return word(b,0x21e6,0x4ee1) ||
+    (word(b,0x21e6,0x4eed) && eq(b,0x4eec,0x44) && eq(b,0x4eed,0x11));
+}
+
+/* After the $4EEC BSR returns to $4EEE, the second extent
+ * falls through $4EFF. Only the $4F0B JSR remains on the stack. */
+static bool extent_bitmap_direct_frame(TheronV1SceneColdMappedBus *b)
+{
+ return extent_4e31_frame(b,0xe7,0) && word(b,0x21e6,0x4f0d) &&
+  eq(b,0x4eec,0x44) && eq(b,0x4eed,0x11) &&
+  eq(b,0x4eee,0xad) && word(b,0x4eef,0x2d89) &&
+  eq(b,0x4f0b,0x20) && word(b,0x4f0c,0x48ae);
+}
+
 static bool startup_4e31_impl(TheronV1SceneColdMappedBus *b,
     TheronV1ColdCpu *cpu,unsigned *cycles,bool extent)
 {
@@ -1665,11 +1683,14 @@ bool theron_v1_startup_4e44_bitmap_owns(TheronV1SceneColdMappedBus *b,
     (word(b,0x21e4,0x4f32) || word(b,0x21e4,0x4f3a)) &&
     (word(b,0x21e6,0x4ec7) || word(b,0x21e6,0x4ece) ||
      word(b,0x21e6,0x4ed5))) return true;
+ /* The fallthrough pass has only the $4F0D return above the extent. */
+ if((c->pc==0xb9a3 || c->pc==0xb9aa) && b->mpr[3]==0x74 &&
+    b->mpr[4]==0x79 && c->sp==0xe5 && extent_bitmap_direct_frame(b)) return true;
  /* The extent command's mapper returns through $4F0D with
   * the $4EE1 BSR frame still below it. The bitmap is the same TIA. */
  if((c->pc==0xb9a3 || c->pc==0xb9aa) && b->mpr[3]==0x74 &&
     b->mpr[4]==0x79 && c->sp==0xe3 && extent_4e31_frame(b,0xe7,0) &&
-    word(b,0x21e4,0x4f0d) && word(b,0x21e6,0x4ee1) &&
+    word(b,0x21e4,0x4f0d) && extent_bitmap_bsr_frame(b) &&
     eq(b,0x4f0b,0x20) && word(b,0x4f0c,0x48ae)) return true;
  if((c->pc==0xb9a3 || c->pc==0xb9aa) && us_outline_bitmap_frame(b)) {
   unsigned extra=theron_v1_startup_4e44_outline_shift(b)-2u;
@@ -1738,10 +1759,24 @@ bool theron_v1_startup_4e44_inline_owns(TheronV1SceneColdMappedBus *b,
   expected=0xe7; break;
  default: return false;
  }
+ if(b->mpr[3]==0x74 && b->mpr[4]==0x79 &&
+    extent_4e31_frame(b,0xe7,0) && eq(b,0x4eec,0x44) &&
+    eq(b,0x4eed,0x11) && eq(b,0x4f0b,0x20) &&
+    word(b,0x4f0c,0x48ae) &&
+    c->sp==(uint8_t)(expected-2u) &&
+    (off<21u ? word(b,0x21e6,0x4f0d) : word(b,0x2001,0x4f0d))) {
+  if(c->sp!=(uint8_t)(expected-2u)) return false;
+  if(off==0 && !word(b,0x21e4,0xb9ac)) return false;
+  if(off==1 && !eq(b,0x21e5,0xb9)) return false;
+  if(off>=2u && off<=14u && !word(b,0x21e6,0x4f0d)) return false;
+  if(off>=14u && off<=18u && !word(b,0x2003,0xb9ad)) return false;
+  if(off>=20u && (!word(b,0x2003,0xb9ad) || !word(b,0x2001,0x4f0d))) return false;
+  return true;
+ }
  /* The extent command's bitmap uses $4F0D as its inline descriptor.
   * The $4EE1 BSR frame remains below the mapper return. */
  if(b->mpr[3]==0x74 && b->mpr[4]==0x79 && extent_4e31_frame(b,0xe7,0) &&
-    word(b,0x21e6,0x4ee1) && eq(b,0x4f0b,0x20) && word(b,0x4f0c,0x48ae)) {
+    extent_bitmap_bsr_frame(b) && eq(b,0x4f0b,0x20) && word(b,0x4f0c,0x48ae)) {
   if(c->sp!=(uint8_t)(expected-4u)) return false;
   if(off==0 && !word(b,0x21e2,0xb9ac)) return false;
   if(off==1 && !eq(b,0x21e3,0xb9)) return false;
@@ -2146,15 +2181,34 @@ bool theron_v1_startup_extent_bitmap_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[4]!=0x79 || b->mpr[5]!=0x70 || b->mpr[6]!=0x69 ||
     b->mpr[7]!=0 || !eq(b,0x4036,0x50) || !extent_4e31_frame(b,0xe7,0) ||
     !word(b,0x2003,0xb9ad)) return false;
+ /* The fallthrough bitmap has consumed its only $4F0D return.
+  * The original $4627 frame is now at the top of the stack. */
+ if(c->sp==0xe5 && extent_4e31_frame(b,0xe7,0) &&
+    word(b,0x2001,0x4f0d) && eq(b,0x4f0b,0x20) &&
+    word(b,0x4f0c,0x48ae) && eq(b,0x4eec,0x44) &&
+    eq(b,0x4eed,0x11)) {
+  switch(c->pc) {
+  case 0xb9ad: case 0xb9af: case 0xb9b1: case 0xb9b3:
+  case 0xb9b5: case 0xb9b7: case 0xb9b8: case 0xb9ba:
+  case 0xb9bc: case 0xb9be: case 0xb9bf: case 0xb9c1:
+  case 0xb9c3: case 0xb9c5: case 0xb9c6: case 0xb9dc: return true;
+  default: break;
+  }
+ }
+ if(c->sp==0xe3 && word(b,0x21e4,0xb9c8) &&
+    extent_4e31_frame(b,0xe7,0) && word(b,0x2001,0x4f0d) &&
+    word(b,0x2003,0xb9ad) && c->pc>=0xb946 && c->pc<=0xb961)
+  return true;
  /* The extent command's inline descriptor retains $4F0D and
   * $4EE1. The rectangle call adds the $B9C8 return above them. */
- if(word(b,0x21e6,0x4ee1) && word(b,0x2001,0x4f0d) &&
+ if(extent_bitmap_bsr_frame(b) && word(b,0x2001,0x4f0d) &&
     eq(b,0x4f0b,0x20) && word(b,0x4f0c,0x48ae)) {
   if(c->sp==0xe3) switch(c->pc) {
    case 0xb9ad: case 0xb9af: case 0xb9b1: case 0xb9b3:
    case 0xb9b5: case 0xb9b7: case 0xb9b8: case 0xb9ba:
    case 0xb9bc: case 0xb9be: case 0xb9bf: case 0xb9c1:
-   case 0xb9c3: case 0xb9c5: case 0xb9c6: return true;
+   case 0xb9c3: case 0xb9c5: case 0xb9c6:
+   case 0xb9dc: return true;
    default: break;
   }
   if(c->sp==0xe1 && word(b,0x21e2,0xb9c8) &&
@@ -2262,19 +2316,41 @@ bool theron_v1_startup_4e44_row_owns(TheronV1SceneColdMappedBus *b,
  if(!b || !b->bound || !c || (c->p&0x28u) || b->mpr[0]!=0xff ||
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[5]!=0x70 ||
     (b->mpr[6]!=0x69 && b->mpr[6]!=0x6a) || b->mpr[7]!=0 || !eq(b,0x4036,0x50)) return false;
+ /* The second extent falls through the bitmap call. Its row
+  * helpers run above the unchanged enclosing $4627 frame. */
+ if(b->mpr[6]==0x69 && b->mpr[3]==0x74 && b->mpr[4]==0x79 &&
+    !extent_bitmap_bsr_frame(b) &&
+    extent_4e31_frame(b,0xe7,0) && word(b,0x2001,0x4f0d) &&
+    word(b,0x2003,0xb9ad) && eq(b,0x4f0b,0x20) &&
+    word(b,0x4f0c,0x48ae) && eq(b,0x4eec,0x44) && eq(b,0x4eed,0x11)) {
+  if(c->pc==0xb9c9 || c->pc==0xb9cb || c->pc==0xb9cd ||
+     c->pc==0xb9cf || c->pc==0xb9d1 || c->pc==0xb9d3 || c->pc==0xb9d5)
+   return c->sp==0xe5;
+  if(c->pc>=0xb962 && c->pc<=0xb9a2)
+   return c->sp==0xe3 && word(b,0x21e4,0xb9ca);
+  if(c->pc>=0xb92c && c->pc<=0xb939)
+   return (c->sp==0xe1 && word(b,0x21e2,0xb977) && word(b,0x21e4,0xb9ca)) ||
+          (c->sp==0xe3 && word(b,0x21e4,0xba05));
+  if(c->pc>=0xb93a && c->pc<=0xb945)
+   return (c->sp==0xe1 && word(b,0x21e2,0xb98b) && word(b,0x21e4,0xb9ca)) ||
+          (c->sp==0xe3 && word(b,0x21e4,0xb9f0));
+ }
  /* Post-row coordinate calls retain the extent frame below
   * the $B9F0/$BA05 return word. */
  if(b->mpr[6]==0x69 && b->mpr[3]==0x74 && b->mpr[4]==0x79 &&
     extent_4e31_frame(b,0xe7,0) && word(b,0x2003,0xb9ad) &&
-    (word(b,0x2001,0x4f32) || word(b,0x2001,0x4f3a)) && c->sp==0xe1) {
+    (word(b,0x2001,0x4f32) || word(b,0x2001,0x4f3a) ||
+     (word(b,0x2001,0x4f0d) && extent_bitmap_bsr_frame(b))) && c->sp==0xe1) {
   if(c->pc>=0xb92c && c->pc<=0xb939) return word(b,0x21e2,0xba05);
   if(c->pc>=0xb93a && c->pc<=0xb945) return word(b,0x21e2,0xb9f0);
  }
  /* The extent's selected bitmap calls $B962 above $B9CA. */
  if(b->mpr[6]==0x69 && b->mpr[3]==0x74 && b->mpr[4]==0x79 &&
     extent_4e31_frame(b,0xe7,0) && word(b,0x2003,0xb9ad) &&
-    (word(b,0x2001,0x4f32) || word(b,0x2001,0x4f3a)) &&
-    (word(b,0x21e6,0x4ec7) || word(b,0x21e6,0x4ece) || word(b,0x21e6,0x4ed5))) {
+    (word(b,0x2001,0x4f32) || word(b,0x2001,0x4f3a) ||
+     (word(b,0x2001,0x4f0d) && extent_bitmap_bsr_frame(b))) &&
+    (word(b,0x21e6,0x4ec7) || word(b,0x21e6,0x4ece) || word(b,0x21e6,0x4ed5) ||
+     (extent_bitmap_bsr_frame(b) && word(b,0x2001,0x4f0d)))) {
   if(c->pc==0xb9c9 || c->pc==0xb9cb || c->pc==0xb9cd ||
      c->pc==0xb9cf || c->pc==0xb9d1 || c->pc==0xb9d3 || c->pc==0xb9d5)
    return c->sp==0xe3;
@@ -3292,6 +3368,23 @@ bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
 {
  if(us_outline_combined_owns(b,c)) return true;
+ if(b && b->bound && c && !(c->p&0x28u) && b->mpr[0]==0xff &&
+    b->mpr[1]==0xf8 && b->mpr[2]==0x68 && b->mpr[3]==0x74 &&
+    b->mpr[4]==0x79 && b->mpr[5]==0x70 && b->mpr[6]==0x69 &&
+    b->mpr[7]==0 && eq(b,0x4036,0x50) && extent_4e31_frame(b,0xe7,0)) {
+  static const uint8_t head[]={0xad,0x8e,0x2d,0x0d,0x8d,0x2d,0xa2,0x08,
+   0xa0,0x0f,0x44,0x11,0xad,0x89,0x2d,0x0d,0x8a,0x2d,0xd0,0x05,
+   0xa6,0x8b,0xbd,0xc8,0x29,0xa2,0x0d,0xa0,0x16};
+  bool code=true;
+  for(unsigned i=0;i<sizeof head;i++) code=code && eq(b,(uint16_t)(0x4ee2u+i),head[i]);
+  if(code && c->sp==0xe7 && extent_bitmap_bsr_frame(b)) switch(c->pc) {
+   case 0x4ee2: case 0x4ee5: case 0x4ee8: case 0x4eea: case 0x4eec:
+   case 0x4eee: case 0x4ef1: case 0x4ef4: case 0x4ef6: case 0x4ef8:
+   case 0x4efb: case 0x4efd: return true;
+   default: break;
+  }
+ }
+
  /* The first extent command follows the rectangle setup. The BSR
   * adds a return above the unchanged enclosing extent frame. */
  if(b && b->bound && c && !(c->p&0x28u) && b->mpr[0]==0xff &&
@@ -3299,7 +3392,8 @@ bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[4]==0x79 && b->mpr[5]==0x70 && b->mpr[6]==0x69 &&
     b->mpr[7]==0 && eq(b,0x4036,0x50) && extent_4e31_frame(b,0xe7,0) &&
     (word(b,0x21e6,0x4ec7) || word(b,0x21e6,0x4ece) ||
-     word(b,0x21e6,0x4ed5) || (c->sp==0xe5 && word(b,0x21e6,0x4ee1)))) {
+     word(b,0x21e6,0x4ed5) || (c->sp==0xe5 && extent_bitmap_bsr_frame(b)) ||
+     (c->sp==0xe7 && word(b,0x21e6,0x4eed) && extent_bitmap_bsr_frame(b)))) {
   static const uint8_t head[]={0xad,0x8c,0x2d,0x0d,0x8b,0x2d,
                                0xa2,0x09,0xa0,0x08,0x44,0x1d};
   static const uint8_t sub[]={0xc9,0x00,0xd0,0x02,0xa2,0x01,0x8e,0x0e,
@@ -3312,11 +3406,45 @@ bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *b,
    case 0x4ed6: case 0x4ed9: case 0x4edc: case 0x4ede: case 0x4ee0:
     if(c->sp==0xe7) return true; break;
    case 0x4eff: case 0x4f01: case 0x4f03: case 0x4f05: case 0x4f08: case 0x4f0b:
-    if(c->sp==0xe5 && word(b,0x21e6,0x4ee1)) return true;
+    if(c->sp==0xe5 && extent_bitmap_bsr_frame(b)) return true;
     if(c->sp==0xe7) return true;
     break;
    default: break;
    }
+  }
+ }
+ /* The second extent falls through the bitmap call without a BSR
+  * return. The mapper's saved registers and JSR return are two bytes
+  * higher than on the nested first pass. */
+ if(b && b->bound && c && !(c->p&0x28u) && b->mpr[0]==0xff &&
+    b->mpr[1]==0xf8 && b->mpr[2]==0x68 && b->mpr[3]==0x74 &&
+    b->mpr[4]==0x79 && b->mpr[6]==0x69 && b->mpr[7]==0 &&
+    eq(b,0x4036,0x50) && extent_bitmap_direct_frame(b) &&
+    eq(b,0x48ae,0xa9) && eq(b,0x48af,8) && eq(b,0x48b0,0x20) &&
+    word(b,0x48b1,0x4501) && eq(b,0x48b3,0x4c) &&
+    word(b,0x48b4,0xb9a3)) {
+  static const uint8_t map[]={0x08,0x48,0x18,0x65,0,0x53,0x20,0x68,0x28,0x60};
+  bool code=true;
+  for(unsigned k=0;k<sizeof map;k++) code=code && eq(b,(uint16_t)(0x4501u+k),map[k]);
+  uint8_t v=0;
+  bool mapped=rd(b,0x2000,&v) && b->mpr[5]==(uint8_t)(v+8u);
+  bool bank=b->mpr[5]==0x70;
+  if(code) switch(c->pc) {
+  case 0x48ae: case 0x48b0: case 0x48b3:
+   if(bank && c->sp==0xe5) return true; break;
+  case 0x4501:
+   if(bank && c->sp==0xe3 && word(b,0x21e4,0x48b2)) return true; break;
+  case 0x4502:
+   if(bank && c->sp==0xe2 && word(b,0x21e4,0x48b2)) return true; break;
+  case 0x4503: case 0x4504: case 0x4506:
+   if(bank && c->sp==0xe1 && word(b,0x21e4,0x48b2)) return true; break;
+  case 0x4508:
+   if(mapped && c->sp==0xe1 && word(b,0x21e4,0x48b2)) return true; break;
+  case 0x4509:
+   if(mapped && c->sp==0xe2 && word(b,0x21e4,0x48b2)) return true; break;
+  case 0x450a:
+   if(mapped && c->sp==0xe3 && word(b,0x21e4,0x48b2)) return true; break;
+  default: break;
   }
  }
  /* The extent's setup calls the same bank mapper. Its outer
@@ -3326,7 +3454,7 @@ bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[4]==0x79 && b->mpr[6]==0x69 && b->mpr[7]==0 &&
     eq(b,0x4036,0x50) && extent_4e31_frame(b,0xe7,0) &&
     (word(b,0x21e6,0x4ec7) || word(b,0x21e6,0x4ece) ||
-     word(b,0x21e6,0x4ed5) || word(b,0x21e6,0x4ee1)) &&
+     word(b,0x21e6,0x4ed5) || extent_bitmap_bsr_frame(b)) &&
     eq(b,0x4f30,0x20) && word(b,0x4f31,0x48ae) &&
     eq(b,0x4f38,0x20) && word(b,0x4f39,0x48ae) &&
     eq(b,0x48ae,0xa9) && eq(b,0x48af,8) && eq(b,0x48b0,0x20) &&
@@ -3340,7 +3468,7 @@ bool theron_v1_startup_4f30_owns(TheronV1SceneColdMappedBus *b,
    bool mapped=rd(b,0x2000,&v) && b->mpr[5]==(uint8_t)(v+8u);
    bool bank=b->mpr[5]==0x70;
    bool ret=word(b,0x21e4,0x4f32) || word(b,0x21e4,0x4f3a) ||
-           (word(b,0x21e4,0x4f0d) && word(b,0x21e6,0x4ee1));
+           (word(b,0x21e4,0x4f0d) && extent_bitmap_bsr_frame(b));
    switch(c->pc) {
    case 0x4ec8: case 0x4eca: case 0x4ecd:
    case 0x4ecf: case 0x4ed1: case 0x4ed4: {
@@ -3452,6 +3580,26 @@ bool theron_v1_startup_4f30_step(TheronV1SceneColdMappedBus *b,
  if(!cycles || !theron_v1_startup_4f30_owns(b,cpu)) return false;
  TheronV1ColdCpu c=*cpu; unsigned n=0; uint8_t lo,hi,v;
  switch(c.pc) {
+ case 0x4ee2: case 0x4ee5:
+  if(!rd(b,c.pc==0x4ee2?0x2d8e:0x2d8d,&v)) return false;
+  c.a=c.pc==0x4ee2?v:(uint8_t)(c.a|v); nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4ee8: c.x=8; nz(&c,c.x); c.pc+=2; n=2; break;
+ case 0x4eea: c.y=15; nz(&c,c.y); c.pc+=2; n=2; break;
+ case 0x4eec:
+  if(!push(b,&c,0x4e) || !push(b,&c,0xed)) return false;
+  c.pc=0x4eff; n=8; break;
+ case 0x4eee: case 0x4ef1:
+  if(!rd(b,c.pc==0x4eee?0x2d89:0x2d8a,&v)) return false;
+  c.a=c.pc==0x4eee?v:(uint8_t)(c.a|v); nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4ef4: c.pc=(c.p&2u)?0x4ef6:0x4efb; n=(c.p&2u)?2:4; break;
+ case 0x4ef6:
+  if(!rd(b,0x208b,&c.x)) return false;
+  nz(&c,c.x); c.pc+=2; n=4; break;
+ case 0x4ef8:
+  if(!rd(b,(uint16_t)(0x29c8u+c.x),&c.a)) return false;
+  nz(&c,c.a); c.pc+=3; n=5; break;
+ case 0x4efb: c.x=13; nz(&c,c.x); c.pc+=2; n=2; break;
+ case 0x4efd: c.y=22; nz(&c,c.y); c.pc+=2; n=2; break;
  case 0x4ed6: case 0x4ed9:
   if(!rd(b,c.pc==0x4ed6?0x2d8c:0x2d8b,&v)) return false;
   c.a=c.pc==0x4ed6?v:(uint8_t)(c.a|v); nz(&c,c.a); c.pc+=3; n=5; break;
@@ -3534,6 +3682,12 @@ bool theron_v1_startup_4e44_post_owns(TheronV1SceneColdMappedBus *b,
  if(b && b->bound && c && !(c->p&0x28u) && b->mpr[0]==0xff &&
     b->mpr[1]==0xf8 && b->mpr[2]==0x68 && b->mpr[5]==0x70 &&
     b->mpr[6]==0x69 && b->mpr[7]==0 && eq(b,0x4036,0x50)) {
+  /* The selected extent returns here with the $4EE1 BSR frame
+   * above the unchanged enclosing extent frame. */
+  if((c->pc==0x4f13 || c->pc==0x4f15) && c->sp==0xe5 &&
+     extent_4e31_frame(b,0xe7,0) && extent_bitmap_bsr_frame(b) &&
+     eq(b,0x4f13,0xa6) && eq(b,0x4f14,0x8b) && eq(b,0x4f15,0x60))
+   return true;
   bool direct=extent_4e31_frame(b,c->sp,0);
   bool child=extent_4e31_frame(b,c->sp,2) && word(b,0x21e6,0x4eab);
   if(direct) switch(c->pc) {
@@ -3618,7 +3772,9 @@ bool theron_v1_startup_4e44_post_step(TheronV1SceneColdMappedBus *b,
   if(!eq(b,0x4f13,0xa6) || !eq(b,0x4f14,0x8b) || !rd(b,0x208b,&c.x)) return false;
   nz(&c,c.x); c.pc+=2; n=4; break;
  case 0x4f15:
-  if(!eq(b,0x4f15,0x60) || !word(b,c.sp==0xe5?0x21e6:c.sp==0xe7?0x21e8:0x21ea,0x4627) ||
+  if(!eq(b,0x4f15,0x60) ||
+     !(word(b,c.sp==0xe5?0x21e6:c.sp==0xe7?0x21e8:0x21ea,0x4627) ||
+       (c.sp==0xe5 && extent_bitmap_bsr_frame(b))) ||
      !pop(b,&c,&lo) || !pop(b,&c,&hi)) return false;
   c.pc=(uint16_t)((lo|((unsigned)hi<<8))+1u); n=7; break;
  case 0x4ea7:
@@ -4521,9 +4677,18 @@ bool theron_v1_startup_extent_empty_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[1]!=0xf8 || b->mpr[2]!=0x68 || b->mpr[3]!=0x74 ||
     b->mpr[4]!=0x79 || b->mpr[5]!=0x70 || b->mpr[6]!=0x69 ||
     b->mpr[7]!=0 || !eq(b,0x4036,0x50) || !extent_4e31_frame(b,0xe7,0) ||
-    c->sp!=0xe3 || !(word(b,0x21e6,0x4ec7) || word(b,0x21e6,0x4ece) || word(b,0x21e6,0x4ed5)) || !word(b,0x2003,0xb9ad) ||
-    !(word(b,0x2001,0x4f32) || word(b,0x2001,0x4f3a)) ||
+    !word(b,0x2003,0xb9ad) ||
     (c->pc!=0xba08 && c->pc!=0xba0f && c->pc!=0xba11)) return false;
+ /* The second extent reaches the empty bitmap by fallthrough,
+  * with the enclosing $4627 frame directly at the stack top. */
+ bool direct=c->sp==0xe5 && word(b,0x2001,0x4f0d) &&
+    eq(b,0x4eec,0x44) && eq(b,0x4eed,0x11) &&
+    eq(b,0x4f0b,0x20) && word(b,0x4f0c,0x48ae);
+ bool nested=c->sp==0xe3 &&
+    ((word(b,0x21e6,0x4ec7) || word(b,0x21e6,0x4ece) || word(b,0x21e6,0x4ed5)) &&
+      (word(b,0x2001,0x4f32) || word(b,0x2001,0x4f3a)) ||
+     (extent_bitmap_bsr_frame(b) && word(b,0x2001,0x4f0d)));
+ if(!direct && !nested) return false;
  for(unsigned i=0;i<sizeof code;i++) if(!eq(b,(uint16_t)(0xba08u+i),code[i])) return false;
  return true;
 }
@@ -4546,7 +4711,9 @@ bool theron_v1_startup_bb37_dispatch_owns(TheronV1SceneColdMappedBus *b,
     b->mpr[6]!=0x69 || b->mpr[7]!=0 || !eq(b,0x4036,0x50) ||
     !extent_4e31_frame(b,0xe7,0)) return false;
  bool nested=(word(b,0x21e6,0x4ec7) || word(b,0x21e6,0x4ece) ||
-              word(b,0x21e6,0x4ed5));
+              word(b,0x21e6,0x4ed5) ||
+              (extent_bitmap_bsr_frame(b) && eq(b,0x4f0b,0x20) &&
+               word(b,0x4f0c,0x48ae)));
  if(nested) {
   switch(c->pc) {
   case 0x59a5: case 0x59a6: case 0x59a8: case 0x59aa: case 0x59ac:

@@ -11,7 +11,8 @@ typedef struct {
     uint8_t horizontal_draw[120], vertical_draw[55], horizontal_masks[16], vertical_masks[8], vertical_helper[69];
     uint16_t wait_pc, display_pc, mapper_pc;
     uint32_t tag;
-    uint8_t us_loop_tail[0x7a];
+    /* Retained regional loop bytes. Existing field names serve both regions. */
+    uint8_t us_loop_tail[0x7a], jp_4411[0x6a], jp_43f7[0x1a];
     uint8_t us_after_upload[0x1a], us_4415[7], us_441c[0x48], us_4464[3], us_4467[8];
 } TheronV1NativeSceneMainSource;
 

@@ -35,9 +35,7 @@ def main():
     cases = [(1920, 1200, "16:10"), (2560, 1600, "16:10"),
              (3840, 1600, "21:9"),
              (3840, 2160, "16:9"), (4096, 2160, "16:9"), (3840, 2160, "32:9"),
-             (3840, 1080, "32:9"), (3440, 1440, "21:9"),
-             (5120, 2160, "21:9"),
-             (5120, 1440, "32:9"), (7680, 2160, "32:9")]
+             (3840, 1080, "32:9"), (3440, 1440, "21:9")]
     test_env = {key: value for key, value in os.environ.items()
                 if key not in ("FIRESTAFF_THERON_TEST_LINEAR",
                                "FIRESTAFF_THERON_TEST_LINEAR_BOUNDARY")}
@@ -53,7 +51,7 @@ def main():
     subprocess.run([sys.argv[1], "3840", "2160", "16:9"], input=payload,
                    env=boundary_env, check=True, timeout=120)
     env = dict(test_env, FIRESTAFF_THERON_TEST_LINEAR="1")
-    for width, height, aspect in ((4096, 2160, "16:9"), (7680, 2160, "32:9")):
+    for width, height, aspect in ((4096, 2160, "16:9"), (3840, 1080, "32:9")):
         result = subprocess.run([sys.argv[1], str(width), str(height), aspect],
                                 input=payload, env=env, timeout=120)
         if result.returncode:

@@ -487,11 +487,31 @@ static void check_us_actor_branch(const uint8_t *media,size_t size,const char *m
                         assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
                             ==THERON_MAIN_INIT_STEP);
                     assert(probe.pc==0xc23fu);
+                    /* Direct cold startup retains the root far frame. */
+                    {
+                        TheronV1ColdCpu direct=probe;
+                        TheronV1NativeMainInit state=ps;
+                        uint8_t saved[8192]; memcpy(saved,ram,sizeof saved);
+                        state.next_pc=0;
+                        assert(theron_v1_native_main_init_step(&source,&state,&bus,&direct,&cycles)
+                            ==THERON_MAIN_INIT_STEP && direct.pc==0x50f6u);
+                        ram[0x100u+(uint8_t)(direct.sp+9u)]=0x69u;
+                        unsigned ret=0x100u+(uint8_t)(direct.sp+1u);
+                        ram[ret]^=1u;
+                        assert(theron_v1_native_main_init_step(&source,&state,&bus,&direct,&cycles)
+                            ==THERON_MAIN_INIT_INVALID);
+                        ram[ret]^=1u;
+                        for(unsigned k=0;k<12 && direct.pc!=0xc242u;k++)
+                            assert(theron_v1_native_main_init_step(&source,&state,&bus,&direct,&cycles)
+                                ==THERON_MAIN_INIT_STEP);
+                        assert(direct.pc==0xc242u);
+                        memcpy(ram,saved,sizeof saved);
+                    }
                     /* Exercise the alternate source branch with controlled
                      * comparison operands, then restore the captured frame. */
                     TheronV1ColdCpu before_gate=probe;
-                    TheronV1NativeMainInit before_gate_state=ps;
-                    uint8_t gate_ram[8192]; memcpy(gate_ram,ram,sizeof gate_ram);
+                    TheronV1NativeMainInit before_c28a_state=ps;
+                    uint8_t c28a_ram[8192]; memcpy(c28a_ram,ram,sizeof c28a_ram);
                     probe.x=1; probe.y=1; ram[0x2d]=2; ram[0x2e]=2;
                     for(unsigned j=0;j<20 && probe.pc!=0x5100u;j++)
                         assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
@@ -501,7 +521,7 @@ static void check_us_actor_branch(const uint8_t *media,size_t size,const char *m
                         ==THERON_MAIN_INIT_STEP && probe.pc==0x50ccu);
                     assert(ram[0x100u+(uint8_t)(probe.sp+1u)]==0x01u &&
                            ram[0x100u+(uint8_t)(probe.sp+2u)]==0x51u);
-                    uint8_t gate_mpr3=bus.mpr[3];
+                    uint8_t c28a_mpr3=bus.mpr[3];
                     for(unsigned j=0;j<100 && probe.pc!=0x5102u;j++)
                         assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
                             ==THERON_MAIN_INIT_STEP);
@@ -515,8 +535,8 @@ static void check_us_actor_branch(const uint8_t *media,size_t size,const char *m
                         ==THERON_MAIN_INIT_STEP && probe.pc==0x5105u && probe.a==0xa5u);
                     assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
                         ==THERON_MAIN_INIT_STEP && probe.pc==0xc242u);
-                    assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,gate_mpr3));
-                    probe=before_gate; ps=before_gate_state; memcpy(ram,gate_ram,sizeof gate_ram);
+                    assert(theron_v1_scene_cold_bus_set_mpr(&bus,3,c28a_mpr3));
+                    probe=before_gate; ps=before_c28a_state; memcpy(ram,c28a_ram,sizeof c28a_ram);
                     assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
                         ==THERON_MAIN_INIT_STEP && probe.pc==0x50f6u);
                     unsigned saved_return=0x100u+(uint8_t)(probe.sp+1u);
@@ -729,8 +749,444 @@ static void check_us_actor_branch(const uint8_t *media,size_t size,const char *m
                         assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
                             ==THERON_MAIN_INIT_STEP);
                     assert(probe.pc==0xd17eu);
+                    bool loop=false,returned=false;
+                    for(unsigned k=0;k<2048 && probe.pc!=0xc51fu;k++) {
+                        if(probe.pc==0xd17eu) loop=true;
+                        if(probe.pc==0xd1b7u) returned=true;
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    }
+                    assert(loop && returned && probe.pc==0xc51fu && !ps.inner &&
+                           ps.target==0xc141u && ps.inner_saved_mpr==0x6du && bus.mpr[6]==0x6eu);
+                    bool nested=false, popped=false;
+                    for(unsigned k=0;k<8192 && probe.pc!=0xc55cu;k++) {
+                        if(probe.pc==0xd156u) nested=true;
+                        if(probe.pc==0xc559u) popped=true;
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    }
+                    assert(nested && popped && probe.pc==0xc55cu);
+                    assert(!ps.inner && bus.mpr[6]==0x6eu);
+                    for(unsigned k=0;k<256 && probe.pc!=0xc565u;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc565u);
+                    TheronV1ColdCpu at_geom=probe;
+                    TheronV1NativeMainInit geom_state=ps;
+                    uint8_t geom_ram[8192]; memcpy(geom_ram,ram,sizeof geom_ram);
+                    ram[0xb6]=0x80;
                     assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
-                        ==THERON_MAIN_INIT_INVALID);
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc593u && cycles==8);
+                    assert(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6eu));
+                    probe=at_geom; ps=geom_state; memcpy(ram,geom_ram,sizeof geom_ram);
+                    ram[0xb6]=0; ram[0xba]=0xff; ram[0xbb]=0xff;
+                    for(unsigned k=0;k<8 && probe.pc!=0xc576u;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc576u);
+                    unsigned setup_sp=probe.sp;
+                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc158u);
+                    for(unsigned k=0;k<16 && probe.pc!=0xc162u;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc162u && probe.sp==(uint8_t)(setup_sp-2u));
+                    TheronV1NativeMainInitResult handoff=THERON_MAIN_INIT_STEP;
+                    for(unsigned k=0;k<100 && handoff==THERON_MAIN_INIT_STEP;k++)
+                        handoff=theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles);
+                    assert(handoff==THERON_MAIN_INIT_FAR_CHILD && probe.pc==0xc23eu &&
+                           ps.inner && ps.target==0xc23eu && bus.mpr[6]==0x6du &&
+                           ps.inner_saved_mpr==0x6eu);
+                    bool inline_23=false;
+                    for(unsigned k=0;k<100 && probe.pc!=0xc242u;k++) {
+                        if(probe.pc==0x4540u) inline_23=true;
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    }
+                    assert(inline_23 && probe.pc==0xc242u);
+                    TheronV1ColdCpu at_242=probe;
+                    TheronV1NativeMainInit state_242=ps;
+                    uint8_t ram_242[8192]; memcpy(ram_242,ram,sizeof ram_242);
+                    ram[0x36]=0; ram[0x37]=0x18;
+                    for(unsigned k=0;k<32 && probe.pc!=0xc26cu;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc26cu && ram[0xa8]==0 && ram[0xa9]==0x18 &&
+                           ram[0xbb]==0x06u);
+                    TheronV1ColdCpu at_query=probe;
+                    TheronV1NativeMainInit query_state=ps;
+                    uint8_t query_ram[8192]; memcpy(query_ram,ram,sizeof query_ram);
+                    ram[0x36]=0xff; ram[0x37]=0xff; ram[0xad]=1;
+                    bool query_seen=false;
+                    for(unsigned k=0;k<32 && probe.pc!=0xc28au;k++) {
+                        if(probe.pc==0x5bc8u) query_seen=true;
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    }
+                    assert(query_seen && probe.pc==0xc28au && ram[0x54]==0xffu);
+                    {
+                    TheronV1ColdCpu c28a_cpu=probe;
+                    TheronV1NativeMainInit c28a_state=ps;
+                    uint8_t c28a_ram[8192]; memcpy(c28a_ram,ram,sizeof c28a_ram);
+                    uint8_t c28a_mpr[8]; memcpy(c28a_mpr,bus.mpr,sizeof c28a_mpr);
+                    probe.x=1; probe.y=1; ram[0x2d]=2; ram[0x2e]=2;
+                    ram[0x2a]=0; ram[0x2b]=0x23; ram[0x300]=0; ram[0x301]=0x23;
+                    ram[0x2c]=0; ram[0x33]=0;
+                    bool lookup_seen=false;
+                    for(unsigned k=0;k<256 && probe.pc!=0xc28du;k++) {
+                        if(probe.pc==0x50ccu) lookup_seen=true;
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    }
+                    assert(lookup_seen && probe.pc==0xc28du);
+                    {
+                        TheronV1ColdCpu at_28d=probe;
+                        TheronV1NativeMainInit state_28d=ps;
+                        uint8_t ram_28d[8192],mpr_28d[8];
+                        memcpy(ram_28d,ram,sizeof ram_28d); memcpy(mpr_28d,bus.mpr,8);
+                        for(unsigned branch=0;branch<2;branch++) {
+                            probe=at_28d; ps=state_28d;
+                            memcpy(ram,ram_28d,sizeof ram_28d); memcpy(bus.mpr,mpr_28d,8);
+                            probe.a=branch?0xe0u:0u; ram[0x37]=0x12u;
+                            bool face_seen=false;
+                            for(unsigned k=0;k<40 && probe.pc!=0x5039u;k++) {
+                                if(probe.pc==0x5109u) face_seen=true;
+                                assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                    ==THERON_MAIN_INIT_STEP);
+                            }
+                            assert(probe.pc==0x5039u && face_seen==!branch);
+                            assert(ram[0xb1]==(branch?0xe0u:0u) && ram[0xb9]==0 && ram[0xb6]==0);
+                            assert(ram[0x100u+(uint8_t)(probe.sp+1u)]==0xa8u &&
+                                   ram[0x100u+(uint8_t)(probe.sp+2u)]==0xc2u);
+                            assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                ==THERON_MAIN_INIT_STEP && probe.pc==0x5040u);
+                            assert(ram[0x100u+(uint8_t)(probe.sp+1u)]==0x3au &&
+                                   ram[0x100u+(uint8_t)(probe.sp+2u)]==0x50u);
+                            assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                ==THERON_MAIN_INIT_STEP && probe.pc==0x4fc7u);
+                            assert(ram[0x100u+(uint8_t)(probe.sp+1u)]==0x42u &&
+                                   ram[0x100u+(uint8_t)(probe.sp+2u)]==0x50u);
+                            /* The inline copy at $4FC7 consumes the three-byte descriptor. */
+                            ram[0xd6]=0x20u;
+                            for(unsigned k=0;k<64 && probe.pc!=0x4fcbu;k++) {
+                                assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                    ==THERON_MAIN_INIT_STEP);
+                            }
+                            assert(probe.pc==0x4fcbu &&
+                                   ram[0x100u+(uint8_t)(probe.sp+1u)]==0x7du);
+                            {
+                                TheronV1ColdCpu at_4fcb=probe;
+                                TheronV1NativeMainInit state_4fcb=ps;
+                                uint8_t ram_4fcb[8192],mpr_4fcb[8]; memcpy(ram_4fcb,ram,sizeof ram_4fcb);
+                                memcpy(mpr_4fcb,bus.mpr,sizeof mpr_4fcb);
+                                probe.x=1; probe.y=1; ram[0x2d]=2; ram[0x2e]=2;
+                                for(unsigned k=0;k<32 && probe.pc!=0x4fd3u;k++) {
+                                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                        ==THERON_MAIN_INIT_STEP);
+                                }
+                                assert(probe.pc==0x4fd3u && !(probe.p&1u));
+                                {
+                                    TheronV1ColdCpu at_square=probe;
+                                    TheronV1NativeMainInit state_square=ps;
+                                    uint8_t ram_square[8192]; memcpy(ram_square,ram,sizeof ram_square);
+                                    uint8_t *ret=&ram[0x100u+(uint8_t)(probe.sp+1u)];
+                                    *ret^=1u;
+                                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                        ==THERON_MAIN_INIT_INVALID);
+                                    *ret^=1u;
+                                    uint8_t mpr_square[8]; memcpy(mpr_square,bus.mpr,sizeof mpr_square);
+                                    ram[0x2a]=0x00; ram[0x2b]=0x23;
+                                    ram[0x300]=0x10; ram[0x301]=0x23;
+                                    ram[0x302]=0xff; ram[0x303]=0x22;
+                                    ram[0x2c]=0; ram[0x33]=0;
+                                    /* A set tile bit takes the source's row-walk branch. */
+                                    for(unsigned k=0;k<128 && probe.pc!=0x4fe4u;k++) {
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_STEP);
+                                    }
+                                    assert(probe.pc==0x4fe4u);
+                                    probe=at_square; ps=state_square; memcpy(ram,ram_square,sizeof ram_square);
+                                    memcpy(bus.mpr,mpr_square,sizeof mpr_square);
+                                    ram[0x2a]=0x00; ram[0x2b]=0x23;
+                                    ram[0x300]=0x00; ram[0x301]=0x23;
+                                    ram[0x302]=0xff; ram[0x303]=0x22;
+                                    ram[0x2c]=0; ram[0x33]=0;
+                                    for(unsigned k=0;k<320 && probe.pc!=0x5043u;k++) {
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_STEP);
+                                    }
+                                    assert(probe.pc==0x5043u);
+                                    assert(probe.x==0xffu && probe.y==0xffu);
+                                    uint8_t return_lo=ram[0x100u+(uint8_t)(probe.sp+1u)];
+                                    ram[0x100u+(uint8_t)(probe.sp+1u)]^=1u;
+                                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                        ==THERON_MAIN_INIT_INVALID);
+                                    ram[0x100u+(uint8_t)(probe.sp+1u)]=return_lo;
+                                    for(unsigned k=0;k<64 && probe.pc!=0x503bu;k++)
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_STEP);
+                                    assert(probe.pc==0x503bu);
+                                    uint8_t projected_x=probe.x,projected_y=probe.y;
+                                    for(unsigned k=0;k<3 && probe.pc!=0xc2a9u;k++)
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_STEP);
+                                    assert(probe.pc==0xc2a9u && ram[0x36]==projected_x && ram[0x37]==projected_y);
+                                    probe=at_square; ps=state_square; memcpy(ram,ram_square,sizeof ram_square);
+                                    probe.pc=0x4fdfu;
+                                    for(unsigned k=0;k<3 && probe.pc!=0x457eu;k++)
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_STEP);
+                                    assert(probe.pc==0x457eu && probe.x==0xff && probe.y==0xff);
+                                }
+                                probe=at_4fcb; ps=state_4fcb; memcpy(ram,ram_4fcb,sizeof ram_4fcb);
+                                memcpy(bus.mpr,mpr_4fcb,sizeof mpr_4fcb);
+                            }
+                            /* Resume after the square predicate, owned separately. */
+                            probe.sp=(uint8_t)(probe.sp+4u); probe.pc=0x5043u;
+                            probe.x=branch?1u:0xffu; probe.y=branch?2u:0xffu;
+                            uint8_t saved=ram[0x100u+(uint8_t)(probe.sp+1u)];
+                            ram[0x100u+(uint8_t)(probe.sp+1u)]^=1u;
+                            assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                ==THERON_MAIN_INIT_INVALID);
+                            ram[0x100u+(uint8_t)(probe.sp+1u)]=saved;
+                            for(unsigned k=0;k<64 && probe.pc!=0xc2a9u;k++) {
+                                assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                    ==THERON_MAIN_INIT_STEP);
+                            }
+                            assert(probe.pc==0xc2a9u && ram[0x36]==probe.x && ram[0x37]==probe.y);
+                            {
+                                TheronV1ColdCpu at_2a9=probe;
+                                TheronV1NativeMainInit state_2a9=ps;
+                                for(unsigned path=0;path<3;path++) {
+                                    probe=at_2a9; ps=state_2a9;
+                                    ram[0x54]=path?0xffu:0u;
+                                    ram[0x36]=path==1?0xfeu:0u;
+                                    ram[0x37]=path==1?0xffu:0u;
+                                    uint16_t end=path==0?0xc2f1u:path==1?0xc313u:0xc2bbu;
+                                    for(unsigned k=0;k<16 && probe.pc!=end;k++)
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_STEP);
+                                    assert(probe.pc==end);
+                                    if(path==1) {
+                                        TheronV1ColdCpu at_post=probe;
+                                        TheronV1NativeMainInit state_post=ps;
+                                        uint8_t post_ram[8192],post_mpr[8];
+                                        memcpy(post_ram,ram,sizeof post_ram); memcpy(post_mpr,bus.mpr,sizeof post_mpr);
+                                        uint8_t *ret=&ram[0x100u+(uint8_t)(probe.sp+1u)];
+                                        *ret^=1u;
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_INVALID);
+                                        *ret^=1u;
+                                        for(unsigned q=0;q<3;q++) {
+                                            probe=at_post; ps=state_post; memcpy(ram,post_ram,sizeof post_ram);
+                                            memcpy(bus.mpr,post_mpr,sizeof post_mpr);
+                                            ram[0xa8]=q?1u:0xfeu; ram[0xa9]=q?2u:0xffu;
+                                            ram[0xad]=q==2?1u:0u; ram[0xbb]=0u;
+                                            uint16_t dest=q==2?0x5dbdu:0x5039u;
+                                            for(unsigned k=0;k<32 && probe.pc!=dest;k++)
+                                                assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                                    ==THERON_MAIN_INIT_STEP);
+                                            assert(probe.pc==dest && ram[0x36]==ram[0xa8] && ram[0x37]==ram[0xa9]);
+                                            assert(ram[0x100u+(uint8_t)(probe.sp+1u)]==(q==2?0x2au:0x31u) &&
+                                                ram[0x100u+(uint8_t)(probe.sp+2u)]==0xc3u);
+                                            if(q==0) {
+                                                /* Resume after the separately owned $5039 call. */
+                                                probe.sp=(uint8_t)(probe.sp+2u); probe.pc=0xc332u;
+                                                for(unsigned k=0;k<8 && probe.pc!=0xc4c0u;k++)
+                                                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                                        ==THERON_MAIN_INIT_STEP);
+                                                assert(probe.pc==0xc4c0u);
+                                            }
+                                        }
+                                        probe=at_post; ps=state_post; memcpy(ram,post_ram,sizeof post_ram);
+                                        memcpy(bus.mpr,post_mpr,sizeof post_mpr);
+                                    }
+                                }
+                                probe=at_2a9; ps=state_2a9;
+                                ram[0x54]=0xff; ram[0x36]=0; ram[0x37]=0; ram[0xbb]=0;
+                                bool direction_seen=false, pointer_seen=false, builder_seen=false;
+                                for(unsigned k=0;k<128 && probe.pc!=0x59bbu;k++) {
+                                    if(probe.pc==0x5111u) direction_seen=true;
+                                    if(probe.pc==0x5147u) builder_seen=true;
+                                    if(probe.pc==0x517eu) {
+                                        pointer_seen=true;
+                                        uint8_t *saved_return=&ram[0x100u+(uint8_t)(probe.sp+1u)];
+                                        *saved_return^=1u;
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_INVALID);
+                                        *saved_return^=1u;
+                                        TheronV1ColdCpu pointer_cpu=probe;
+                                        TheronV1NativeMainInit pointer_state=ps;
+                                        uint8_t pointer_ram[8192]; memcpy(pointer_ram,ram,sizeof pointer_ram);
+                                        ram[0x36]=0xfe; ram[0x37]=0xff;
+                                        for(unsigned j=0;j<8 && probe.pc!=0xc2edu;j++)
+                                            assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                                ==THERON_MAIN_INIT_STEP);
+                                        assert(probe.pc==0xc2edu);
+                                        probe=pointer_cpu; ps=pointer_state; memcpy(ram,pointer_ram,sizeof pointer_ram);
+                                    }
+                                    if(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                       !=THERON_MAIN_INIT_STEP) {
+                                        fprintf(stderr,"builder failed pc=%04x sp=%02x p=%02x\n",probe.pc,probe.sp,probe.p);
+                                        assert(0);
+                                    }
+                                }
+                                assert(direction_seen && pointer_seen && builder_seen && probe.pc==0x59bbu &&
+                                       ram[0x100u+(uint8_t)(probe.sp+1u)]==0x64u &&
+                                       ram[0x100u+(uint8_t)(probe.sp+2u)]==0x51u);
+                                {
+                                    TheronV1ColdCpu product_cpu=probe;
+                                    TheronV1NativeMainInit product_state=ps;
+                                    uint8_t product_ram[8192],product_mpr[8];
+                                    memcpy(product_ram,ram,sizeof product_ram);
+                                    memcpy(product_mpr,bus.mpr,sizeof product_mpr);
+                                    uint16_t lhs=(uint16_t)(ram[0x14]|((unsigned)ram[0x15]<<8));
+                                    uint16_t rhs=(uint16_t)(ram[0x16]|((unsigned)ram[0x17]<<8));
+                                    uint8_t *ret=&ram[0x100u+(uint8_t)(probe.sp+1u)];
+                                    *ret^=1u;
+                                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                        ==THERON_MAIN_INIT_INVALID);
+                                    *ret^=1u;
+                                    for(unsigned k=0;k<2048 && probe.pc!=0x5165u;k++) {
+                                        if(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            !=THERON_MAIN_INIT_STEP) {
+                                            fprintf(stderr,"product failed pc=%04x sp=%02x p=%02x\n",probe.pc,probe.sp,probe.p);
+                                            assert(0);
+                                        }
+                                    }
+                                    assert(probe.pc==0x5165u);
+                                    uint32_t product=(uint32_t)lhs*rhs;
+                                    assert((uint16_t)(ram[0x1a]|((unsigned)ram[0x1b]<<8))==(uint16_t)product);
+                                    assert((uint16_t)(ram[0x1c]|((unsigned)ram[0x1d]<<8))==(uint16_t)(product>>16));
+                                    for(unsigned k=0;k<64 && probe.pc!=0x518cu;k++)
+                                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            ==THERON_MAIN_INIT_STEP);
+                                    assert(probe.pc==0x518cu);
+                                    /* Follow the actual pointer result back to its next caller branch. */
+                                    for(unsigned k=0;k<2048 && probe.pc!=0xc313u &&
+                                        probe.pc!=0xc4c0u && probe.pc!=0xc4ddu &&
+                                        probe.pc!=0xc4cdu && probe.pc!=0x5dbdu;k++) {
+                                        if(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                            !=THERON_MAIN_INIT_STEP) {
+                                            fprintf(stderr,"post-pointer frontier %04x sp=%02x p=%02x\n",probe.pc,probe.sp,probe.p);
+                                            assert(0);
+                                        }
+                                    }
+                                    assert(probe.pc==0xc313u || probe.pc==0xc4c0u || probe.pc==0xc4ddu ||
+                                           probe.pc==0xc4cdu || probe.pc==0x5dbdu);
+                                    /* Exercise the arithmetic loop and both zero exits. */
+                                    static const uint16_t operands[][2]={{0x1234,0x5678},{0,0xffff},{0xffff,0}};
+                                    for(unsigned q=0;q<3;q++) {
+                                        probe=product_cpu; ps=product_state;
+                                        memcpy(ram,product_ram,sizeof product_ram);
+                                        memcpy(bus.mpr,product_mpr,sizeof product_mpr);
+                                        ram[0x14]=(uint8_t)operands[q][0]; ram[0x15]=(uint8_t)(operands[q][0]>>8);
+                                        ram[0x16]=(uint8_t)operands[q][1]; ram[0x17]=(uint8_t)(operands[q][1]>>8);
+                                        for(unsigned k=0;k<2048 && probe.pc!=0x5165u;k++)
+                                            assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                                                ==THERON_MAIN_INIT_STEP);
+                                        uint32_t expected=(uint32_t)operands[q][0]*operands[q][1];
+                                        assert(probe.pc==0x5165u &&
+                                            (uint16_t)(ram[0x1a]|((unsigned)ram[0x1b]<<8))==(uint16_t)expected &&
+                                            (uint16_t)(ram[0x1c]|((unsigned)ram[0x1d]<<8))==(uint16_t)(expected>>16));
+                                    }
+                                }
+                            }
+                        }
+                        probe=at_28d; ps=state_28d;
+                        memcpy(ram,ram_28d,sizeof ram_28d); memcpy(bus.mpr,mpr_28d,8);
+                        ram[0x100u+(uint8_t)(probe.sp+1u)]^=1u;
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_INVALID);
+                        memcpy(ram,ram_28d,sizeof ram_28d);
+                    }
+                    probe=c28a_cpu; ps=c28a_state; memcpy(ram,c28a_ram,sizeof c28a_ram);
+                    memcpy(bus.mpr,c28a_mpr,sizeof c28a_mpr);
+                    probe.x=0xff;
+                    bool gate_seen=false;
+                    for(unsigned k=0;k<32 && probe.pc!=0xc28du;k++) {
+                        if(probe.pc==0x50f6u) gate_seen=true;
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    }
+                    assert(gate_seen && probe.pc==0xc28du && (probe.p&1u));
+                    }
+
+                    probe=at_query; ps=query_state; memcpy(ram,query_ram,sizeof query_ram);
+                    ram[0x36]=0xff; ram[0x37]=0xff; ram[0xad]=0;
+                    for(unsigned k=0;k<32 && probe.pc!=0xc27fu;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc27fu);
+
+                    probe=at_242; ps=state_242; memcpy(ram,ram_242,sizeof ram_242);
+                    ram[0x36]=0xff; ram[0x37]=0xff;
+                    for(unsigned k=0;k<32 && probe.pc!=0xc271u;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc271u);
+
+                    assert(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6eu));
+                    probe=at_geom; ps=geom_state; memcpy(ram,geom_ram,sizeof geom_ram);
+                    ram[0xb6]=0; ram[0xba]=1;
+                    for(unsigned k=0;k<8 && probe.pc!=0xc57bu;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc57bu);
+                    ram[0xab]=1;
+                    for(unsigned k=0;k<4 && probe.pc!=0xc583u;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc583u);
+                    unsigned before=probe.sp;
+                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc14eu &&
+                        probe.sp==(uint8_t)(before-2u));
+                    assert(ram[0x100u+(uint8_t)(probe.sp+1u)]==0x85u &&
+                           ram[0x100u+(uint8_t)(probe.sp+2u)]==0xc5u);
+                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc14fu);
+                    for(unsigned k=0;k<8 && probe.pc!=0xc586u;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc586u && probe.sp==(uint8_t)before);
+                    handoff=THERON_MAIN_INIT_STEP;
+                    for(unsigned k=0;k<100 && handoff==THERON_MAIN_INIT_STEP;k++)
+                        handoff=theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles);
+                    assert(handoff==THERON_MAIN_INIT_FAR_CHILD && probe.pc==0xca9au &&
+                           ps.inner && ps.target==0xca9au && ps.inner_saved_mpr==0x6eu);
+                    bool ca_helper=false;
+                    for(unsigned k=0;k<100 && probe.pc!=0xcaa2u;k++) {
+                        if(probe.pc==0x4540u) ca_helper=true;
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    }
+                    assert(ca_helper && probe.pc==0xcaa2u);
+                    assert(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6eu));
+                    probe=at_geom; ps=geom_state; memcpy(ram,geom_ram,sizeof geom_ram);
+                    ram[0xb6]=0x80;
+                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc593u);
+                    before=probe.sp;
+                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc14eu &&
+                        probe.sp==(uint8_t)(before-2u));
+                    assert(ram[0x100u+(uint8_t)(probe.sp+1u)]==0x95u &&
+                           ram[0x100u+(uint8_t)(probe.sp+2u)]==0xc5u);
+                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc14fu);
+                    for(unsigned k=0;k<8 && probe.pc!=0xc596u;k++)
+                        assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                            ==THERON_MAIN_INIT_STEP);
+                    assert(probe.pc==0xc596u && probe.sp==(uint8_t)before);
+                    ram[0xb4]=0x80;
+                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc599u);
+                    assert(theron_v1_native_main_init_step(&source,&ps,&bus,&probe,&cycles)
+                        ==THERON_MAIN_INIT_STEP && probe.pc==0xc6fcu);
+                    assert(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6eu));
+                    probe=at_geom; ps=geom_state; memcpy(ram,geom_ram,sizeof geom_ram);
+                    ram[0xb6]=0;
                     /* Palette JSR uses the shared palette owner and returns
                      * through $C565 when its cached index already matches. */
                     probe=at_select; ps=select_state; memcpy(ram,select_ram,sizeof select_ram);
@@ -1962,6 +2418,84 @@ static void check_us_visibility_difference(const uint8_t *media,size_t size,cons
     free(cd); free(ram);
 }
 
+/* The inline descriptor following $D9CF is consumed by the far wrapper.
+ * Its adjusted return is $D9D4, followed by LDX $BB and RTS. */
+static void check_us_visibility_nested_return(const uint8_t *media,size_t size,const char *md5)
+{
+    uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
+    assert(ram && cd);
+    assert(scene_media_copy_user(media,size,md5,0x82000u,cd,8192));
+    assert(scene_media_copy_user(media,size,md5,0x82000u+2u*8192u,cd+2u*8192u,8192));
+    TheronV1SceneColdBusStorage storage={.main_ram=ram,.main_size=8192,
+        .cd_ram=cd,.cd_size=262144,.backup_ram=backup,.backup_size=2048};
+    TheronV1SceneColdMappedBus bus;
+    uint8_t mpr[]={0xff,0xf8,0x68,0x74,0x72,0x70,0x6a,0};
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    TheronV1NativeMainInitSource source;
+    assert(theron_v1_native_main_init_read(media,size,md5,&source));
+    TheronV1NativeMainInit state={.active=true,.inner=true,.target=0xdbe8,
+        .next_pc=0xdc68,.saved_mpr=0x69,.inner_saved_mpr=0x6e};
+    const uint8_t frame[]={0x7d,0x45,0xfb,0xda,0x7d,0x45,0xf0,0xdb,0,
+        0x27,0x46,0x6e,0x67,0xdc,0x27,0x46,0x69,0xc6,0x40};
+    memcpy(ram+0x1ed,frame,sizeof frame);
+    ram[0xbb]=0x23;
+    TheronV1ColdCpu cpu={.pc=0xd9d4,.sp=0xec};
+    unsigned cycles;
+    ram[0x1ed]^=1;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_INVALID);
+    ram[0x1ed]^=1;
+    cd[2u*8192u+0x19d4u]^=1;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_INVALID);
+    cd[2u*8192u+0x19d4u]^=1;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0xd9d6 && cpu.x==0x23 && cycles==4);
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0x457e && cpu.sp==0xee && cycles==7);
+    /* The slot caller saves one byte, unlike the enclosing three-byte loop. */
+    ram[0xd6]=4; ram[0x303]=1; ram[0xbb]=0x23;
+    for(unsigned i=0;i<30 && cpu.pc!=0x4599;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0x4599 && cd[0x59e]==1);
+    ram[0x302]=0x5a;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0x45a0 && cycles==23 && ram[0xbb]==0x5a);
+    for(unsigned i=0;i<3 && cpu.pc!=0xdafc;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0xdafc && cpu.sp==0xf0);
+    ram[0xba]=0;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0xdafe && cycles==4 && (cpu.p&2u));
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0xdb44 && cycles==4);
+    cpu.pc=0xdbc6; ram[0xb9]=0;
+    for(unsigned i=0;i<3;i++)
+        assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0xdbe2 && cycles==4);
+    assert(scene_media_copy_user(media,size,md5,0x82000u+6u*8192u,cd+6u*8192u,8192));
+    bus.mpr[6]=0x6e;
+    state.inner=false; state.next_pc=0; state.target=0xd8ef; state.inner_saved_mpr=0x6e;
+    const uint8_t outer[]={0x27,0x46,0x69,0xc6,0x40};
+    memcpy(ram+0x1fb,outer,sizeof outer);
+    cpu=(TheronV1ColdCpu){.pc=0xdc68,.sp=0xfa};
+    ram[0x1fb]^=1;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_INVALID);
+    ram[0x1fb]^=1;
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_STEP);
+    assert(cpu.pc==0x4628 && cpu.sp==0xfc && cycles==7);
+    state.inner=false; state.target=0xd8ef; state.active=true;
+    bus.mpr[6]=0x69;
+    ram[0x1fe]=0xc6; ram[0x1ff]=0x40;
+    cpu=(TheronV1ColdCpu){.pc=0x462f,.sp=0xfd};
+    assert(theron_v1_native_main_init_step(&source,&state,&bus,&cpu,&cycles)==THERON_MAIN_INIT_RETURN);
+    assert(cpu.pc==0x40c7 && cpu.sp==0xff && !state.active);
+
+
+
+
+
+    free(cd); free(ram);
+}
+
 static void check_us_visibility_mask(const uint8_t *media,size_t size,const char *md5)
 {
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
@@ -2227,6 +2761,7 @@ static void test(const char *path,const char *md5,bool jp)
         check_us_visibility_loop(media,(size_t)len,md5);
         check_us_visibility_post(media,(size_t)len,md5);
         check_us_visibility_difference(media,(size_t)len,md5);
+        check_us_visibility_nested_return(media,(size_t)len,md5);
         check_us_visibility_mask(media,(size_t)len,md5);
         check_us_visibility_index(media,(size_t)len,md5);
         check_us_visibility_projection(media,(size_t)len,md5);

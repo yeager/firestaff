@@ -73,16 +73,22 @@ def check_us_actor_leaf(root, base, raw):
     # The US actor initializer owns the local type readers in bank $68.
     path = root / "src" / "theron" / "theron_v1_native_scene_main_init.c"
     text = path.read_text()
-    pattern = r"const uint8_t leaf\[\]\s*=\s*\{([^}]+)\}"
-    matches = list(re.finditer(pattern, text))
-    if len(matches) != 1:
-        raise ValueError("US actor: expected one local type reader array")
-    values = [value.strip() for value in matches[0][1].split(",")]
-    expected = bytes(int(value.rstrip("uU"), 0) for value in values if value)
-    if expected != source_bytes(base, raw, 0x5109, len(expected)):
-        print(f"{path.name}: US actor source mismatch at $5109", file=sys.stderr)
-        return 1, 1
-    return 1, 0
+    checks = [
+        (r"static const uint8_t us_pair_leaf\[\]\s*=\s*\{([^}]+)\}", 0x5111),
+        (r"const uint8_t leaf\[\]\s*=\s*\{(0xa5,0x37,0x2a[^}]+)\}", 0x5109),
+    ]
+    errors = 0
+    for pattern, address in checks:
+        matches = list(re.finditer(pattern, text))
+        if len(matches) != 1:
+            raise ValueError(f"US actor: expected one reader at {address:04X}")
+        values = [value.strip() for value in matches[0][1].split(",")]
+        expected = bytes(int(value.rstrip("uU"), 0) for value in values if value)
+        if expected != source_bytes(base, raw, address, len(expected)):
+            print(f"{path.name}: US actor source mismatch at ${address:04X}", file=sys.stderr)
+            errors += 1
+    return len(checks), errors
+
 
 
 def main():

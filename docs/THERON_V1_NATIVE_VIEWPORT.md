@@ -32,10 +32,11 @@ production remains a separate requirement.
 
 ## Modern presentation
 
-Modern offers UHD and DCI 4K up to 4096 × 2160 and aspect ratios up to
-32:9. The 32:9 selections include 3840 × 1080, 5120 × 1440 and 7680 × 2160.
-The selector limits height to 2160 pixels, aspect to 32:9 and pixel count
-to 7680 × 2160. Unsupported selections map to a supported resolution.
+Theron Modern offers UHD and DCI 4K up to 4096 × 2160 and aspect
+ratios up to 32:9. The 32:9 output selection is 3840 × 1080.
+Oversized saved selections are normalized to a supported resolution
+while retaining their ultrawide category. Other games keep their own
+resolution limits.
 
 The native frontend accepts Modern without a replacement-art pack. It uses
 the original VDC/VCE raster and the host presentation pipeline. Wide aspects
@@ -51,7 +52,7 @@ game media.
 The `theron_native_presentation_geometry` CTest checks presentation and
 inverse axis mapping at UHD, wide and ultrawide dimensions. The geometry
 helper also accepts 7680 × 2160, which covers 32:9 with a 2160-pixel height.
-The Modern selector applies its own output limit. The SDL pointer adapter
+The Theron Modern selector applies the 4K output limit. The SDL pointer adapter
 maps the configured content through the upload dimensions to the presented
 320 × 200 page. The inventory SDL regression checks visible marker pixels
 through the window mapping, including letterbox rejection. These tests do
@@ -59,8 +60,8 @@ not establish full native gameplay or physical display behavior.
 
 The `theron_modern_sdl` CTest renders the authenticated private dungeon
 state through the native VDC/VCE viewport and the SDL software presenter.
-It checks source pixel centers at UHD, DCI 4K, 3840 × 1080, 3440 × 1440
-5120 × 1440 and 7680 × 2160 with the applicable aspect settings. Set
+It checks source pixel centers at UHD, DCI 4K, 3840 × 1080 and 3440 × 1440
+with the applicable aspect settings. Set
 `FIRESTAFF_THERON_DUNGEON_STATE` to the pinned state used by the dungeon
 scanout test. The test skips when the state is absent. Physical GPU texture
 limits and display behavior still require hardware testing.

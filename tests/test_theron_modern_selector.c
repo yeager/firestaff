@@ -27,33 +27,31 @@ int main(int argc,char **argv)
     assert(loaded.gameAspectRatio[M12_GAME_SELECT_THERON]==M12_ASPECT_32_9);
     assert(loaded.gameResolution[M12_GAME_SELECT_THERON]==M12_RES_3840x2160);
     assert(M12_PresentationMode_AllowsResolutionChoice(loaded.graphicsIndex));
-    /* Modern supports DCI 4K and 32:9 within its pixel budget. */
+    /* Theron Modern supports DCI 4K and 32:9 within a 4K width limit. */
     const int theron=M12_GAME_SELECT_THERON, modern=M12_PRESENTATION_V22_MODERN;
     assert(M12_CycleResolution(M12_RES_1920x1080,1,theron,modern)==M12_RES_1920x1200);
     assert(M12_CycleResolution(M12_RES_2560x1440,1,theron,modern)==M12_RES_2560x1600);
     assert(M12_CycleResolution(M12_RES_3440x1440,1,theron,modern)==M12_RES_3840x1600);
     assert(M12_CycleResolution(M12_RES_5120x2160,1,theron,modern)==M12_RES_320x200);
-    assert(M12_Resolution_ForGame(M12_RES_5120x2160,theron,modern)==M12_RES_5120x2160);
+    assert(M12_Resolution_ForGame(M12_RES_5120x2160,theron,modern)==M12_RES_3840x1600);
     assert(M12_CycleResolution(M12_RES_3840x2160,1,theron,modern)==M12_RES_4096x2160);
     assert(M12_CycleResolution(M12_RES_4096x2160,-1,theron,modern)==M12_RES_3840x2160);
     assert(M12_CycleResolution(M12_RES_4096x2160,1,theron,modern)==M12_RES_3840x1080);
     assert(M12_Resolution_ForGame(M12_RES_4096x2160,0,modern)==M12_RES_4096x2160);
-    assert(M12_CycleResolution(M12_RES_3840x1080,1,theron,modern)==M12_RES_5120x1440);
-    assert(M12_CycleResolution(M12_RES_5120x1440,1,theron,modern)==M12_RES_7680x2160);
-    assert(M12_CycleResolution(M12_RES_7680x2160,1,theron,modern)==M12_RES_2560x1080);
-    assert(M12_CycleResolution(M12_RES_2560x1080,-1,theron,modern)==M12_RES_7680x2160);
-    assert(M12_Resolution_ForGame(M12_RES_5120x1440,theron,modern)==M12_RES_5120x1440);
-    assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,modern)==M12_RES_7680x2160);
-    assert(M12_Resolution_ForGame(M12_RES_5120x2160,theron,modern)==M12_RES_5120x2160);
-    assert(M12_CycleResolution(M12_RES_3840x1600,1,theron,modern)==M12_RES_5120x2160);
+    assert(M12_CycleResolution(M12_RES_3840x1080,1,theron,modern)==M12_RES_2560x1080);
+    assert(M12_CycleResolution(M12_RES_2560x1080,-1,theron,modern)==M12_RES_3840x1080);
+    assert(M12_Resolution_ForGame(M12_RES_5120x1440,theron,modern)==M12_RES_3840x1080);
+    assert(M12_Resolution_ForGame(M12_RES_7680x2160,theron,modern)==M12_RES_3840x1080);
     assert(M12_CycleResolution(M12_RES_3840x2160,1,0,modern)==M12_RES_4096x2160);
     /* DM1, CSB and DM2 Modern keep their HUD at 21:9 and 32:9 as well. */
     const int wideGames[]={M12_GAME_SELECT_DM1,M12_GAME_SELECT_CSB,
                            M12_GAME_SELECT_DM2,M12_GAME_SELECT_THERON};
     for (unsigned i=0;i<sizeof wideGames/sizeof wideGames[0];i++) {
         assert(M12_AllowsWideOutput(wideGames[i],modern));
-        assert(M12_Resolution_ForGame(M12_RES_5120x1440,wideGames[i],modern)==M12_RES_5120x1440);
-        assert(M12_Resolution_ForGame(M12_RES_7680x2160,wideGames[i],modern)==M12_RES_7680x2160);
+        assert(M12_Resolution_ForGame(M12_RES_5120x1440,wideGames[i],modern)==
+               (wideGames[i]==theron?M12_RES_3840x1080:M12_RES_5120x1440));
+        assert(M12_Resolution_ForGame(M12_RES_7680x2160,wideGames[i],modern)==
+               (wideGames[i]==theron?M12_RES_3840x1080:M12_RES_7680x2160));
         for (int mode=0;mode<M12_PRESENTATION_MODE_COUNT;mode++)
             assert(mode==modern || !M12_AllowsWideOutput(wideGames[i],mode));
     }
@@ -76,7 +74,7 @@ int main(int argc,char **argv)
     for (int i=0, r=0;i<M12_RES_COUNT*2;i++) {
         int rw=0,rh=0;
         r=M12_CycleResolution(r,1,theron,modern);
-        assert(M12_Resolution_Dimensions(r,&rw,&rh) && rw*rh<=7680*2160 && rh<=2160 && rw*9<=rh*32);
+        assert(M12_Resolution_Dimensions(r,&rw,&rh) && rw<=4096 && rh<=2160 && rw*9<=rh*32);
     }
     int w=0,h=0;
     assert(M12_Resolution_Dimensions(loaded.gameResolution[M12_GAME_SELECT_THERON],&w,&h));
@@ -178,7 +176,7 @@ int main(int argc,char **argv)
     assert(intent.resolutionWidth==3840 && intent.resolutionHeight==2160);
     state->gameOptions[theron].resolution=M12_RES_7680x2160;
     intent=M12_StartupMenu_GetLaunchIntent(state);
-    assert(intent.resolutionWidth==7680 && intent.resolutionHeight==2160);
+    assert(intent.resolutionWidth==3840 && intent.resolutionHeight==1080);
     assert(!intent.valid); /* No authenticated campaign media in this fixture. */
     /* Selecting Theron from the main menu must retain Modern through
      * the direct activation path, even if media admission blocks launch. */
@@ -194,7 +192,7 @@ int main(int argc,char **argv)
     assert(intent.presentationMode==modern);
     assert(intent.resolutionWidth==3840 && intent.resolutionHeight==1080);
     free(state);
-    /* Switching to Modern retains a valid 32:9 preference through F10. */
+    /* Switching to Modern normalizes oversized stored output. */
     M11_GameViewState *view=calloc(1,sizeof *view);
     assert(view);
     M12_Config_SetDefaults(&config);
@@ -202,23 +200,23 @@ int main(int argc,char **argv)
     assert(M12_Config_Save(&config));
     view->active=1;
     view->sourceKind=M11_GAME_SOURCE_THERON_TRACK02;
-    view->theronNativeFrontend=view; /* Presence only on the popup path. */
+    view->theronNativeFrontend=view;
     view->presentationMode=M12_PRESENTATION_V21_UPSCALED;
     assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_GRAPHICS_POPUP)==M11_GAME_INPUT_REDRAW);
     assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_RIGHT)==M11_GAME_INPUT_REDRAW);
     assert(view->presentationMode==modern);
-    assert(view->presentationWidth==5120 && view->presentationHeight==1440);
+    assert(view->presentationWidth==3840 && view->presentationHeight==1080);
     assert(M12_Config_Load(&loaded,NULL));
-    assert(loaded.gameResolution[theron]==M12_RES_5120x1440);
+    assert(loaded.gameResolution[theron]==M12_RES_3840x1080);
     view->graphicsPopupSelectedRow=7;
     assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_RIGHT)==M11_GAME_INPUT_REDRAW);
     assert(M12_Config_Load(&loaded,NULL));
-    assert(loaded.gameResolution[theron]==M12_RES_7680x2160);
-    assert(view->presentationWidth==7680 && view->presentationHeight==2160);
+    assert(loaded.gameResolution[theron]==M12_RES_2560x1080);
+    assert(view->presentationWidth==2560 && view->presentationHeight==1080);
     assert(M11_GameView_HandleInput(view,M12_MENU_INPUT_LEFT)==M11_GAME_INPUT_REDRAW);
     assert(M12_Config_Load(&loaded,NULL));
-    assert(loaded.gameResolution[theron]==M12_RES_5120x1440);
-    assert(view->presentationWidth==5120 && view->presentationHeight==1440);
+    assert(loaded.gameResolution[theron]==M12_RES_3840x1080);
+    assert(view->presentationWidth==3840 && view->presentationHeight==1080);
     /* FIT owns scale and disables integer snap in Theron Modern. F10
      * consumes these actions without overwriting global preferences. */
     assert(M12_Config_Load(&config,NULL));

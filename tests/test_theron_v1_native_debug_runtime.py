@@ -14,7 +14,7 @@ def check_modern_ultrawide(binary, region, root, home):
     home.mkdir()
     config = home / "startup-menu.toml"
     # Persisted enum indices from menu_startup_m12.h. This is the 32:9
-    # 2160-line mode, not a CLI override or a synthetic game state.
+    # oversized stored mode, which must normalize to 3840x1080.
     config.write_text('presentation_mode_index = 3\n'
                       'graphics_index = 3\n'
                       'presentation_mode = "v2.2-modern"\n'
@@ -34,7 +34,7 @@ def check_modern_ultrawide(binary, region, root, home):
         print(f"FAIL: {region} Modern 32:9 launch timed out", file=sys.stderr)
         return False
     handoff = ("presentation phase=game-handoff game=theron requested=v22 "
-               "resolved=v22 framebuffer=7680x2160")
+               "resolved=v22 framebuffer=3840x1080")
     clock = re.search(r"firestaff: theron-native-clock frame=1 master=([0-9]+)", run.stdout)
     if (run.returncode or handoff not in run.stdout or not clock or
             int(clock.group(1)) == 0 or "theron-native-session active=1" not in run.stdout or
@@ -42,7 +42,7 @@ def check_modern_ultrawide(binary, region, root, home):
         print(run.stdout[-8000:], file=sys.stderr)
         print(f"FAIL: {region} Modern 32:9 launch, exit={run.returncode}", file=sys.stderr)
         return False
-    print(f"PASS: {region} persisted Modern 7680x2160 native launch")
+    print(f"PASS: {region} normalized Modern 3840x1080 native launch")
     return True
 
 

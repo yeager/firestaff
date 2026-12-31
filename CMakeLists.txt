@@ -54086,6 +54086,21 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_startup_object_far COMMAND test_theron_v1_startup_object_far)
     set_tests_properties(theron_v1_startup_object_far PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_selected_helper tests/test_theron_v1_selected_helper.c)
+    target_link_libraries(test_theron_v1_selected_helper PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_selected_helper COMMAND test_theron_v1_selected_helper)
+    set_tests_properties(theron_v1_selected_helper PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_panel_return tests/test_theron_v1_panel_return.c)
+    target_link_libraries(test_theron_v1_panel_return PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_panel_return COMMAND test_theron_v1_panel_return)
+    set_tests_properties(theron_v1_panel_return PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_bm_directory tests/test_theron_v1_bm_directory.c)
+    target_link_libraries(test_theron_v1_bm_directory PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_bm_directory COMMAND test_theron_v1_bm_directory)
+    set_tests_properties(theron_v1_bm_directory PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_startup_cf57 tests/test_theron_v1_startup_cf57.c)
     target_link_libraries(test_theron_v1_startup_cf57 PRIVATE firestaff_theron)
     add_test(NAME theron_v1_startup_cf57 COMMAND test_theron_v1_startup_cf57)
@@ -79243,6 +79258,44 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_lift_visibility PROPERTIES
         LABELS "theron;real_data;disassembly;movement" SKIP_RETURN_CODE 77)
     # The generated index child is included by THERON_SOURCES.
+    add_executable(test_theron_v1_lift_plane tests/test_theron_v1_lift_plane.c)
+    target_link_libraries(test_theron_v1_lift_plane PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_lift_plane PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_lift_plane PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_lift_plane COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_PLANE_LIFT_PROBE=$<TARGET_FILE:test_theron_v1_lift_plane>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_lift_plane.py")
+    set_tests_properties(theron_v1_lift_plane PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;native;real_data;movement")
+
+    add_executable(test_theron_v1_lift_vdc tests/test_theron_v1_lift_vdc.c)
+    target_link_libraries(test_theron_v1_lift_vdc PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_lift_vdc PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_lift_vdc PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_lift_vdc COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_VDC_LIFT_PROBE=$<TARGET_FILE:test_theron_v1_lift_vdc>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_lift_vdc.py")
+    set_tests_properties(theron_v1_lift_vdc PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;native;real_data;movement")
+
+    add_executable(test_theron_v1_lift_mapper tests/test_theron_v1_lift_mapper.c)
+    target_link_libraries(test_theron_v1_lift_mapper PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_lift_mapper PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_lift_mapper PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_lift_mapper COMMAND "${CMAKE_COMMAND}" -E env
+        "THERON_MAPPER_LIFT_PROBE=$<TARGET_FILE:test_theron_v1_lift_mapper>"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_lift_mapper.py")
+    set_tests_properties(theron_v1_lift_mapper PROPERTIES SKIP_RETURN_CODE 77 LABELS "theron;native")
+
     add_executable(test_theron_v1_lift_index_child tests/test_theron_v1_lift_index_child.c)
     target_link_libraries(test_theron_v1_lift_index_child PRIVATE firestaff_theron)
     if(MSVC)

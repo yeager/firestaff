@@ -108,8 +108,8 @@ regression alongside the authenticated handoff checks.
 Theron Modern uses the native VDC/VCE raster with the host presentation
 scaler. The launcher and in-game graphics panel offer 3840x2160 UHD and 4096x2160 DCI 4K,
 1920x1200, 2560x1600, 2560x1080, 3440x1440, 3840x1600 and
-32:9 output at 3840x1080, 5120x1440 and 7680x2160. Modern supports up to
-2160 pixels in height and 32:9. Select 21:9 or 32:9 separately to
+32:9 output at 3840x1080. Theron Modern supports up to 4096 pixels
+in width, 2160 pixels in height and 32:9. Oversized saved selections are normalized. Select 21:9 or 32:9 separately to
 fit the image to an ultrawide viewport. The host scaler stretches the native
 raster to the selected aspect. The game camera retains its original field
 of view. The 3840x2160 output with 32:9 uses letterboxing. Pointer input is
@@ -795,3 +795,122 @@ The cold probe reaches $B9C9 with the authenticated mapping.
 The US $D156 path runs the qualified inline transfer and branches through
 $D17C. The next $D17E/$D1B7 owners remain separate. Focused tests
 cover the source-defined zero and nonzero branches.
+
+The JP extent path now covers the qualified $B9C9, $B9DC, $BA24 and
+$B9DE transitions. The focused tests retain the live stack and source
+instruction guards for each transition.
+
+The US $D17E continuation covers the source-defined comparison and store
+loop through the $D1B7 return to $C51F. Focused tests cover this path;
+the subsequent native scene owner remains to be verified cold.
+
+The JP $BA08 continuation qualifies the $59A5 dispatch using the preserved
+outer return frame and source instruction. The US $C51F continuation covers
+the nested $D156 call and restores the source-defined stack at $C55C.
+Focused tests cover both paths. Cold progression remains a separate check.
+
+The JP $4F13 path returns through $4F15 to $4EE2 with the qualified
+outer frame. The US $C55C path covers the palette and geometry branches
+through $C565. Focused tests cover the source-defined branches and
+reject mismatched frames.
+
+The JP direct fallthrough into $4EFF is distinguished from the nested
+BSR path. The continuation uses the committed pointer after the stack
+slot is overwritten. A cold probe reaches $B9C9. The US $C162 and $C586
+bridges reach distinct source-owned far children at $C23E and $CA9A.
+
+The JP extent row continuation distinguishes the $B93A and $B92C return
+addresses and admits the qualified direct $BA08 path. A cold extent probe
+reaches $462F. Separate timed row guards accept the source-resolved $3640
+row at $CD6E and $CD75 with the original frame and instruction checks.
+The US $CA9A and $C23E inline saves and $C242 transfer lead to their
+respective next owners.
+
+The US $C26C and $C271 continuations cover the source-defined query and
+branch selection. The qualified $C28A path reaches the $50F6 tile gate
+and returns to $C28D for the negative-X branch. Focused tests retain the
+original helper and caller frames.
+
+The JP $CB9C return also accepts the authenticated $3640 row. An isolated
+strict replay reached this return after the $CD6E/$CD75 corrections.
+
+The JP strict replay reaches $44EE after the $3640 row corrections.
+The intermediate mapper frame accepts the observed return and bank mapping.
+The US $50CC continuation covers the source-defined lookup and bypass paths
+in focused tests.
+
+The observed JP mapper and $C589 callback frames also admit the $3640
+row with their original bank and return checks. Focused tests cover these
+frames. The US $C28D continuation covers the tile branch and facing call
+through the nested $5039 return frame.
+
+The JP strict replay reaches $CBF9 after the mapper and callback corrections.
+The focused plane lookup test covers the observed $D6CB/$3640 frame and
+rejects a mismatched frame.
+
+The focused JP mapped-frame test includes the observed $3800 row at $CD0A.
+The US $5039 and $C2A9 continuations cover the source-defined projection
+and branch outcomes. The nested $4FC7 callee remains a separate owner.
+
+The strict JP replay on the preceding build reached $44EE with zero
+movement. The focused mapper continuation covers the observed $3800
+frame and both mapper returns, rejecting a corrupted frame.
+
+The focused US $4FC7 owner covers the inline copy and predicate branches
+through $4FD3. Its subsequent projection and sentinel branches remain
+separate. Cold replay is required to establish native movement.
+
+## Source-generated mapper instructions
+
+The JP mapper routines at $44E7 and $44F1 are generated from the
+hash-verified original Track 02 image by
+`scripts/generate_theron_huc_mapper.py`. The native row owners retain
+their source, mapping and caller-frame checks. The real-media test
+reproduces the header and compares each instruction across all accumulator
+values with an independent reference. This bounded lift does not establish
+complete native gameplay.
+
+## US square continuation
+
+The bounded US square path follows the original nested caller frame,
+including the three-byte square-specific restore. Focused tests cover
+the set-bit row branch, empty tile, sentinel and return at $5043.
+The full native replay remains the authority for gameplay parity.
+
+## JP row and US startup frame validation
+
+The JP transfer owner validates the observed row table progression from
+$2BC0 through $39C0 in $01C0 increments. It also checks the saved frame,
+bank mapping and resolved transfer source. This bounded range does not
+establish ownership of every scene routine.
+
+The US $50F6 gate also accepts the distinct direct startup frame when the
+original caller, return addresses and saved bank match. The nested
+$5D8C frame remains separately qualified. Strict cold replay is still
+required to verify movement and game-driven save and reload.
+
+The nested JP scanner retains the outer $CB9B return while the mapper
+changes the inner return to $CC9F or $CCA3. Focused tests cover both
+mapper calls and the $C589 return with the $39C0 row.
+
+The US $D9CF far call consumes its inline descriptor and resumes at
+$D9D4. The $4599 slot copy uses one byte and returns to $DAFC.
+Focused original-media tests cover the adjusted return and copy length.
+
+The JP $CBF9 callback retains the $39C0 row and qualified mapper frame.
+The US $DAFC and $DBC6 continuations use their original bank-$6A
+instructions. Focused tests cover these paths and their return frames.
+
+## Generated JP plane code
+
+The bounded $CBF9 plane body is generated from the authenticated JP
+Track 02 ISO. The checked-in header is reproducible with
+`scripts/generate_theron_huc_plane.py`. The native owner retains source,
+frame, mapping and interrupt checks, and owns mapper and RTS exits.
+The real-media differential test compares the generated instructions
+with the reference owner. This covers the JP plane body only.
+
+The bounded JP $C758 VDC compositor is also generated from the
+authenticated Track 02 ISO. Differential tests compare CPU state, cycles,
+RAM and ordered port accesses with the reference owner. Shadow-port tests
+check access ordering and do not establish physical VDC parity.

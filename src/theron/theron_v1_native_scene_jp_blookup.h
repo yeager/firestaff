@@ -1,6 +1,35 @@
 #ifndef THERON_V1_NATIVE_SCENE_JP_BLOOKUP_H
 #define THERON_V1_NATIVE_SCENE_JP_BLOOKUP_H
 #include "theron_v1_native_scene_jp_bscan.h"
+#include "theron_v1_lift_plane.h"
+/* C364 initializes the row from the selected table base plus AY*32.
+ * C382 derives the row stride from the table width, and C52E adds it.
+ * A saved row must agree with the live cursor or its just-advanced value. */
+static inline bool jb29_scene_row_pointer(TheronV1SceneColdMappedBus *b,uint16_t at)
+{
+ uint8_t lo,hi,unit,sl,sh,index,width,bl,bh,left,limit,dir,cl,ch;
+ if(!b || !b->bound || b->mpr[2]!=0x68 || b->mpr[6]!=0x69 ||
+    !jb29_code(b,0xc364,(const uint8_t[]){0x84,0x15,0x0a,0x26,0x15},5) ||
+    !jb29_code(b,0xc372,(const uint8_t[]){0xae,0x9f,0x27,0x18,0x7d,0x44,0x48,0x85,0x21,0xa5,0x15,0x7d,0x45,0x48,0x85,0x22},16) ||
+    !jb29_code(b,0xc382,(const uint8_t[]){0xa5,0x26,0x64,0x95,0x0a,0x26,0x95,0x0a,0x26,0x95,0x0a,0x26,0x95,0x0a,0x26,0x95,0x85,0x94},18) ||
+    !jb29_code(b,0xc52e,(const uint8_t[]){0x64,0x24,0x68,0x18,0x65,0x94,0x85,0x21,0x68,0x65,0x95,0x85,0x22},13) ||
+    !jb29_code(b,0xc540,(const uint8_t[]){0xc6,0x8e,0xd0,0xd4},4) ||
+    !jb29_read(b,at,&lo) || !jb29_read(b,(uint16_t)(at+1u),&hi) ||
+    !jb29_read(b,0x2026,&unit) || !jb29_read(b,0x2094,&sl) || !jb29_read(b,0x2095,&sh) ||
+    !jb29_read(b,0x279f,&index) || !jb29_read(b,0x208e,&left) ||
+    !jb29_read(b,0x271b,&limit) || !jb29_read(b,0x2096,&dir) ||
+    !jb29_read(b,0x2021,&cl) || !jb29_read(b,0x2022,&ch)) return false;
+ unsigned stride=unit<<4, row=lo|((unsigned)hi<<8), cursor=cl|((unsigned)ch<<8);
+ if(!unit || (index&7u) || !left || left>limit || (dir!=0x10 && dir!=0xf0) ||
+    (sl|((unsigned)sh<<8))!=stride ||
+    !jb29_read(b,(uint16_t)(0x4842u+index),&width) || width!=unit ||
+    !jb29_read(b,(uint16_t)(0x4844u+index),&bl) ||
+    !jb29_read(b,(uint16_t)(0x4845u+index),&bh)) return false;
+ unsigned base=bl|((unsigned)bh<<8), quantum=stride&(~stride+1u);
+ if(quantum>32u) quantum=32u;
+ return row>=0x2000u && row<=0xffefu && row>=base &&
+  (row-base)%quantum==0 && (cursor==row || cursor==row+stride);
+}
 /* The sentinel lookup at $B791 uses $5981 to save the previous
  * descriptor and returns through $A6DC and $59A3. */
 /* $B551 uses the same lookup with the $B501 outer frame. */
@@ -451,7 +480,21 @@ static inline void jblookup_adc(TheronV1ColdCpu *c,uint8_t v)
   ((~(a^v)&(a^c->a)&0x80u)?0x40u:0u)); jb29_nz(c,c->a);
 }
 /* $CBF9 processes one direct-display plane. */
-static inline bool jblookup_plane_step(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+/* The row callback retains the scanner frame while the mapper changes
+ * MPR3 and MPR4. The $CC95 call owns the $CC97 return. */
+static inline bool jblookup_callback39_frame(TheronV1SceneColdMappedBus *b)
+{
+ return b && b->bound && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+  b->mpr[2]==0x68 && b->mpr[5]==0x69 && b->mpr[6]==0x69 && b->mpr[7]==0 &&
+  ((b->mpr[3]==0x77 && b->mpr[4]==0x78) ||
+   (b->mpr[3]==0x78 && (b->mpr[4]==0x78 || b->mpr[4]==0x79))) &&
+  jb29_code(b,0x21ed,(const uint8_t[]){0x97,0xcc,0x9b,0xcb,0xc0,0x39,
+   0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},19) &&
+  jb29_code(b,0xcc95,(const uint8_t[]){0x20,0xf9,0xcb,0x4c,0x21,0xc7},6) &&
+  jb29_code(b,0xc799,(const uint8_t[]){0x20,0x58,0xc7,0x4c,0x1a,0xc7},6);
+}
+static inline bool jblookup_plane_dispatch(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,bool reference)
 {
  static const uint8_t code[]={0xaa,0xf0,0x3b,0xa5,0xc1,0x20,0xe7,0x44,0x1a,0x20,0xf1,0x44,
   0xa4,0xc0,0xb1,0xbe,0xf0,0x17,0x85,0x9e,0x5f,0x9e,0x03,0xc8,0x80,0x0f,
@@ -464,7 +507,17 @@ static inline bool jblookup_plane_step(TheronV1SceneColdMappedBus *b,TheronV1Col
   b->mpr[6]!=0x69) return false;
  bool row=b->mpr[5]==0x69 && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
   b->mpr[7]==0 &&
-  (jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0xc0,0x2b,
+  ((jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb},2) &&
+    jb29_scene_row_pointer(b,0x21f1) &&
+    jb29_code(b,0xcbd4,(const uint8_t[]){0x20,0xf9,0xcb,0x64,0x24},5)) ||
+   (jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0xc0,0x39,
+   0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},17) &&
+    jb29_code(b,0xcbd4,(const uint8_t[]){0x20,0xf9,0xcb,0x64,0x24},5)) ||
+   jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0x00,0x38,
+   0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},17) ||
+   jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0x40,0x36,
+   0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},17) ||
+   jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0xc0,0x2b,
    0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},17) ||
    jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0x40,0x2f,
    0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},17) ||
@@ -475,17 +528,24 @@ static inline bool jblookup_plane_step(TheronV1SceneColdMappedBus *b,TheronV1Col
    jb29_code(b,0x21ef,(const uint8_t[]){0xd6,0xcb,0x00,0x31,
    0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},17)) &&
   jb29_code(b,0xcbd4,(const uint8_t[]){0x20,0xf9,0xcb,0x64,0x24},5);
- bool callback=b->mpr[5]==0x69 && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
+ bool callback=jblookup_callback39_frame(b) || (b->mpr[5]==0x69 && b->mpr[0]==0xff && b->mpr[1]==0xf8 &&
   b->mpr[7]==0 && (b->mpr[3]==0x77 || b->mpr[3]==0x78) &&
   (b->mpr[4]==0x78 || b->mpr[4]==0x79) &&
   jb29_code(b,0x21ed,(const uint8_t[]){0x97,0xcc,0x9b,0xcb,0x00,0x31,
    0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},19) &&
-  jb29_code(b,0xcc95,(const uint8_t[]){0x20,0xf9,0xcb,0x4c,0x21,0xc7},6);
+  jb29_code(b,0xcc95,(const uint8_t[]){0x20,0xf9,0xcb,0x4c,0x21,0xc7},6));
  if((!row && !callback && (b->mpr[5]!=0x70 || !jb29_code(b,0x21f0,(const uint8_t[]){0x80,0xcb},2) ||
    !jb29_code(b,0x21f3,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0},7))) ||
   !jb29_code(b,0xcbf9,code,sizeof code) || !jb29_code(b,0x44e7,map,sizeof map)) return false;
+ uint8_t frame_high;
+ if(!row && !callback && (!jb29_read(b,0x21f2,&frame_high) || !frame_high || frame_high>4)) return false;
+ /* The complete live frame, source and interrupt checks above also
+  * qualify the generated code. Mapper calls and the final RTS stay here. */
+ if(!reference && cpu->pc>=0xcbf9u && cpu->pc<0xcc37u) {
+  if(cpu->sp!=(callback?0xecu:row?0xeeu:0xefu)) return false;
+  return theron_v1_lift_plane_step(b,cpu,cycles);
+ }
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,l,h;
- if(!row && !callback && (!jb29_read(b,0x21f2,&v) || !v || v>4)) return false;
  if(c.pc>=0x44e7u && c.pc<=0x44fau) {
   bool second=c.pc>=0x44f1u; unsigned off=c.pc-(second?0x44f1u:0x44e7u);
   unsigned extra=off==0?0:off==1?1:off==8?1:off==9?0:2;
@@ -566,4 +626,12 @@ static inline bool jblookup_plane_step(TheronV1SceneColdMappedBus *b,TheronV1Col
  }
  *cpu=c; *cycles=n; return true;
 }
+static inline bool jblookup_plane_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return jblookup_plane_dispatch(b,cpu,cycles,false); }
+#ifdef THERON_TEST_PLANE_REFERENCE
+static inline bool jblookup_plane_reference_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return jblookup_plane_dispatch(b,cpu,cycles,true); }
+#endif
 #endif

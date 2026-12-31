@@ -91,6 +91,41 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
     bool stage=frame(b,cpu->sp,0,deleting ? 0x74 : 0x65,0x41) &&
         frame(b,cpu->sp,2,0xe5,0x40) && frame(b,cpu->sp,4,0x4f,0x40) &&
         lo==0xac && hi==0x41;
+    /* The directory initializer calls the same $7CE1 request used for
+     * individual $88-byte records. The request's offset is computed from
+     * $278C by $7DBD. Its caller differs from the panel's $0198 read. */
+    bool directory_read=false;
+    if (!deleting && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
+        b->mpr[4]==0x69 && b->mpr[5]==0x6a && b->mpr[6]==0x6b &&
+        (lo==0x72 || lo==0x74) && hi==0x7c &&
+        frame(b,cpu->sp,0,lo==0x74 ? 0x00 : 0xfe,lo==0x74 ? 0x7d : 0x7c) &&
+        frame(b,cpu->sp,2,lo==0x74 ? 0x87 : 0x85,0x7c) &&
+        panel_directory_parent(b,cpu->sp,4,lo==0x74)) {
+        bool jp=lo==0x74;
+        uint8_t v;
+        uint16_t entry=jp ? 0x7c80 : 0x7c7e;
+        uint16_t request=jp ? 0x7ce3 : 0x7ce1;
+        uint16_t helper=jp ? 0x7dbf : 0x7dbd;
+        uint8_t call[]={0xad,0x89,0x27,0xf0,0x53,0x20,
+                        (uint8_t)request,0x7c};
+        uint8_t setup[]={0xa9,(uint8_t)lo,0x85,0xf8,0xa9,0x7c,0x85,0xf9,
+            0xa9,jp ? 0x4b : 0x49,0x85,0xfa,0xa9,0x7e,0x85,0xfb,
+            0xa9,0x88,0x85,0xfc,0xa9,0x00,0x85,0xfd,
+            0x20,(uint8_t)helper,0x7d,0x20,0x4e,0xe0};
+        directory_read=true;
+        for (unsigned i=0;i<sizeof call;i++)
+            if (!rd(b,(uint16_t)(entry+i),&v) || v!=call[i]) directory_read=false;
+        for (unsigned i=0;i<sizeof setup;i++)
+            if (!rd(b,(uint16_t)(request+i),&v) || v!=setup[i]) directory_read=false;
+        uint8_t index,offlo,offhi,dl,dh,szlo,szhi;
+        if (!rd(b,0x278c,&index) || !rd(b,0x20fa,&dl) ||
+            !rd(b,0x20fb,&dh) || !rd(b,0x20fc,&szlo) ||
+            !rd(b,0x20fd,&szhi) || !rd(b,0x20fe,&offlo) ||
+            !rd(b,0x20ff,&offhi) || dl!=(jp ? 0x4b : 0x49) ||
+            dh!=0x7e || szlo!=0x88 || szhi!=0 ||
+            (unsigned)(offlo|((unsigned)offhi<<8))!=(unsigned)index*0x88u)
+            directory_read=false;
+    }
     /* The later game call uses its own filename and destination. The
      * source's empty directory path never dereferences either buffer. */
     bool jp=lo==0x74;
@@ -132,10 +167,10 @@ static bool eligible(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *cpu,
     bool save_read=!deleting && eligible_game_body(b,cpu,false);
     bool save_boot_call=theron_v1_native_save_boot_bm_caller(b,cpu);
     if (!save_read && !save_boot_call && (b->mpr[2]!=0x80 ||
-        (!stage && !game && !panel && !nonempty && !reset))) return false;
+        (!stage && !game && !panel && !nonempty && !reset && !directory_read))) return false;
     static const uint8_t stage_tail[]={0x99,0x01,0x00,0x00};
     static const uint8_t game_tail[]={0x88,0x00};
-    if (save_read || save_boot_call || reset) {
+    if (save_read || save_boot_call || reset || directory_read) {
         /* Descriptor and live call frame were checked above. */
     } else if (panel || nonempty) {
         static const uint8_t tail[]={0x99,0x01,0x00,0x00};

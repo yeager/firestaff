@@ -1,10 +1,11 @@
 #ifndef THERON_V1_NATIVE_SCENE_JP_RENDER_VDC_H
 #define THERON_V1_NATIVE_SCENE_JP_RENDER_VDC_H
 #include "theron_v1_native_scene_jp_render_palette.h"
+#include "theron_v1_lift_vdc.h"
 
 /* $C758 composites two sets of eight VDC words using the banked palette. */
-static inline bool jb29_render_vdc_step(TheronV1SceneColdMappedBus *b,
- TheronV1ColdCpu *cpu,unsigned *cycles)
+static inline bool jb29_render_vdc_dispatch(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles,bool reference)
 {
  static const uint8_t code[]={
   0x82,0xad,0x02,0x00,0x35,0x82,0xb4,0x62,0x19,0x00,0xa0,0x8d,
@@ -21,6 +22,10 @@ static inline bool jb29_render_vdc_step(TheronV1SceneColdMappedBus *b,
     !jb29_code(b,0x21eb,(const uint8_t[]){0xd3,0xd0},2) ||
     !jb29_code(b,0xd0d1,(const uint8_t[]){0x20,0x58,0xc7},3) ||
     !jb29_code(b,0xc758,code,sizeof code)) return false;
+ /* The live owner qualifies source, mappings, stack and CPU mode.
+  * Bus callbacks retain ownership of VDC I/O. Validate the final RTS here. */
+ if(!reference && cpu->pc>=0xc758u && cpu->pc<0xc798u)
+  return theron_v1_lift_vdc_step(b,cpu,cycles);
  TheronV1ColdCpu c=*cpu; unsigned n; uint8_t v,lo,hi;
  if(c.pc==0xc798u) {
   if(!jb29_pop(b,&c,&lo) || !jb29_pop(b,&c,&hi) || lo!=0xd3 || hi!=0xd0) return false;
@@ -59,4 +64,12 @@ static inline bool jb29_render_vdc_step(TheronV1SceneColdMappedBus *b,
  }
  *cpu=c; *cycles=n; return true;
 }
+static inline bool jb29_render_vdc_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return jb29_render_vdc_dispatch(b,cpu,cycles,false); }
+#ifdef THERON_TEST_VDC_REFERENCE
+static inline bool jb29_render_vdc_reference_step(TheronV1SceneColdMappedBus *b,
+ TheronV1ColdCpu *cpu,unsigned *cycles)
+{ return jb29_render_vdc_dispatch(b,cpu,cycles,true); }
+#endif
 #endif

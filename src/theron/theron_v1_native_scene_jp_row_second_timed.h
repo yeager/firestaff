@@ -11,11 +11,28 @@ static inline bool jr150_read_data(TheronV1SceneColdMappedBus *b,uint16_t a,uint
       (bank>=0xf8u && bank<=0xfbu))) return false;
  return jb29_read(b,a,v);
 }
+/* The mapped JP row table advances by $01C0 from $2BC0.
+ * Bound this to the observed table span and require the complete stack
+ * frame independently at each caller. */
+static inline bool jr150_row_pointer(TheronV1SceneColdMappedBus *b, uint16_t address)
+{
+ uint8_t lo,hi;
+ if(!jb29_read(b,address,&lo) || !jb29_read(b,(uint16_t)(address+1u),&hi)) return false;
+ unsigned row=lo|((unsigned)hi<<8);
+ return (row>=0x2bc0u && row<=0x3d40u && (row-0x2bc0u)%0x1c0u==0) ||
+  jb29_scene_row_pointer(b,address);
+}
 /* The $CD41 mapper call temporarily replaces MPR3. Its return and
  * the three saved coordinate bytes remain on the original stack. */
 static inline bool jr150_mapped_frame(TheronV1SceneColdMappedBus *b,const TheronV1ColdCpu *c)
 {
  if(!b || !c) return false;
+ /* The observed $72 bank path retains the $2BC0 row and $CCF8
+  * return. Reject damaged frames before the older row shortcuts. */
+ if((c->pc==0xcd0au || c->pc==0xcd0cu) && b->mpr[5]==0x72u)
+  return c->sp==0xeeu && b->mpr[3]==0x78u && b->mpr[4]==0x79u &&
+   jb29_code(b,0x21ec,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0xc0,0x2b},7) &&
+   jb29_code(b,0x21f3,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},13);
  /* The $3480 callback can reach the mapper directly after the
   * $CC9B pair has selected MPR3/MPR4. The outer row remains live. */
  if((c->pc==0xcd0au || c->pc==0xcd0cu) && c->sp==0xeeu &&
@@ -23,11 +40,26 @@ static inline bool jr150_mapped_frame(TheronV1SceneColdMappedBus *b,const Theron
     jr149_frame(b) &&
     jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x80,0x34},4))
   return true;
+ /* The observed $72 masked merge follows the $CD50 return.
+  * Check the complete frame before the older row shortcuts. */
+ if(b->mpr[5]==0x72u && jb29_code(b,0x21ec,(const uint8_t[]){0x50,0xcd},2) &&
+    jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b},2) &&
+    (c->pc==0xcd54u || c->pc==0xcd57u ||
+    c->pc==0xcd5au || c->pc==0xcd5cu || c->pc==0xcd5eu ||
+    c->pc==0xcd61u || c->pc==0xcd63u || c->pc==0xcd64u || c->pc==0xcd66u))
+  return c->sp==0xedu && b->mpr[3]==0x77u && b->mpr[4]==0x78u &&
+   jb29_code(b,0x21ec,(const uint8_t[]){0x50,0xcd,0,0x9b,0xcb,0xc0,0x2b},7) &&
+   jb29_code(b,0x21f3,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},13);
  /* A cursor return to $CD0A starts a new mapper call. Authenticate
   * the whole saved frame before the general row shortcut. */
  if((c->pc==0xcd0au || c->pc==0xcd0cu) && b->mpr[3]==0x78u &&
     b->mpr[4]==0x79u && b->mpr[5]==0x69u) {
-  bool row=jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b},2) ||
+  bool row=jb29_scene_row_pointer(b,0x21f1) ||
+           jb29_code(b,0x21f1,(const uint8_t[]){0x40,0x3d},2) ||
+           jb29_code(b,0x21f1,(const uint8_t[]){0x80,0x3b},2) ||
+           jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x39},2) ||
+           jb29_code(b,0x21f1,(const uint8_t[]){0x00,0x38},2) ||
+           jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b},2) ||
            jb29_code(b,0x21f1,(const uint8_t[]){0x80,0x2d},2) ||
            jb29_code(b,0x21f1,(const uint8_t[]){0x40,0x2f},2) ||
            jb29_code(b,0x21f1,(const uint8_t[]){0x00,0x31},2) ||
@@ -43,14 +75,21 @@ static inline bool jr150_mapped_frame(TheronV1SceneColdMappedBus *b,const Theron
  bool row32c0=jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0xc0,0x32},4);
  bool row3480=jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x80,0x34},4);
  bool row3640=jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x40,0x36},4);
- if(jr149_frame(b) && !row32c0 && !row3480 && !row3640) return true;
+ bool row3800=jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0,0x38},4);
+ bool row39c0=jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0xc0,0x39},4);
+ bool row3b80=jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x80,0x3b},4);
+ bool row3d40=jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb,0x40,0x3d},4);
+ bool row_struct=jb29_code(b,0x21ef,(const uint8_t[]){0x9b,0xcb},2) && jb29_scene_row_pointer(b,0x21f1);
+ if(jr149_frame(b) && !row32c0 && !row3480 && !row3640 && !row3800 && !row39c0 && !row3b80 && !row3d40 && !row_struct) return true;
  /* The live $32C0 row reaches the same $CD0C/$CD10 mapper pair.
   * The first call changes MPR3 from $78 to $77, the second changes
   * MPR4 from $79 to $78. The saved row pointer remains on the stack.
   * Keep the two return words paired with their instruction phases. */
  if(b->bound && b->mpr[0]==0xffu && b->mpr[1]==0xf8u && b->mpr[2]==0x68u &&
-    b->mpr[5]==0x69u && b->mpr[6]==0x69u && b->mpr[7]==0 &&
-    (row32c0 || row3480 || row3640) &&
+    (b->mpr[5]==0x69u || (b->mpr[5]==0x72u &&
+     jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x2b},2))) &&
+    b->mpr[6]==0x69u && b->mpr[7]==0 &&
+    (row32c0 || row3480 || row3640 || row3800 || row39c0 || row3b80 || row3d40 || row_struct) &&
     jb29_code(b,0x21f3u,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,0xb0,0,0,0x29,0x42,0x76,0x40},13)) {
   bool first=b->mpr[3]==0x78u && b->mpr[4]==0x79u;
   bool middle=b->mpr[3]==0x77u && b->mpr[4]==0x79u;
@@ -99,7 +138,13 @@ static inline bool jr150_mapped_frame(TheronV1SceneColdMappedBus *b,const Theron
   if(first && c->sp==0xeeu && (c->pc==0xcd0au || c->pc==0xcd0cu) &&
      (jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0xc0,0x32},7) ||
       jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0x80,0x34},7) ||
-      jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0x40,0x36},7)))
+      jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0x40,0x36},7) ||
+      (jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb},5) &&
+       jb29_scene_row_pointer(b,0x21f1)) ||
+      jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0x40,0x3d},7) ||
+      jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0x80,0x3b},7) ||
+      jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0xc0,0x39},7) ||
+      jb29_code(b,0x21ecu,(const uint8_t[]){0xf8,0xcc,0,0x9b,0xcb,0,0x38},7)))
    return true;
   /* $CD47 saves A before testing $20C2 and $209E. The push
    * overwrites the high byte of the completed mapper return. */
@@ -171,11 +216,7 @@ static inline bool jr150_tii_source(TheronV1SceneColdMappedBus *b,const TheronV1
   * Restrict all eight source bytes to the mapped $77 bank. */
  uint8_t lo,hi;
  bool alternate=b->mpr[5]==0x69u && src>=0x6000u && src<=0x7ff8u &&
-  (jb29_code(b,0x21f1,(const uint8_t[]){0x80,0x2d},2) ||
-   jb29_code(b,0x21f1,(const uint8_t[]){0x40,0x2f},2) ||
-   jb29_code(b,0x21f1,(const uint8_t[]){0x00,0x31},2) ||
-   jb29_code(b,0x21f1,(const uint8_t[]){0xc0,0x32},2) ||
-   jb29_code(b,0x21f1,(const uint8_t[]){0x80,0x34},2)) &&
+  jr150_row_pointer(b,0x21f1) &&
   jb29_read(b,0x20be,&lo) && jb29_read(b,0x20bf,&hi) &&
   src==(uint16_t)((lo|((unsigned)hi<<8))+(uint8_t)(c->y-8u));
  return (original || alternate) &&
@@ -200,8 +241,7 @@ static inline bool jr150_tii_resume(TheronV1SceneColdMappedBus *b,
   src>=0x6000u && src<=0x7ff8u &&
   jb29_code(b,0x21ebu,(const uint8_t[]){saved->x,saved->a,saved->y,0},4) &&
   jb29_code(b,0x21efu,(const uint8_t[]){0x9b,0xcb},2) &&
-  (jb29_code(b,0x21f1u,(const uint8_t[]){0xc0,0x32},2) ||
-   jb29_code(b,0x21f1u,(const uint8_t[]){0x80,0x34},2)) &&
+  jr150_row_pointer(b,0x21f1u) &&
   jb29_code(b,0x21f3u,(const uint8_t[]){0xd2,0xc1,0x70,0x4d,0xa2,0x27,
    0xb0,0,0,0x29,0x42,0x76,0x40},13) &&
   jb29_read(b,0x20be,&lo) && jb29_read(b,0x20bf,&hi) &&
