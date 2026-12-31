@@ -12,7 +12,47 @@ typedef struct M11_Dm1RawKeyboardHost {
     SDL_Window *window;
     Uint32 windowId;
     int programActive;
+    /* Keypad key that a held host movement key was pressed as (0 = none). */
+    unsigned char movementAlias[256];
 } M11_Dm1RawKeyboardHost;
+
+/* The original PC 3.4 only moves the party with the keypad (COMMAND.C
+ * G0459). Host movement keys (arrows, WASD, Q/E, Home/End and the player's
+ * own bindings) are pressed as that keypad key, so they pass through the
+ * same driver, ring and command list. Returns 0 for any other input. */
+static inline unsigned m11_raw_keyboard_keypad_for_motion(M12_MenuInput input)
+{
+    switch (input) {
+        case M12_MENU_INPUT_TURN_LEFT: return SDL_SCANCODE_KP_4;
+        case M12_MENU_INPUT_UP: return SDL_SCANCODE_KP_5;
+        case M12_MENU_INPUT_TURN_RIGHT: return SDL_SCANCODE_KP_6;
+        case M12_MENU_INPUT_STRAFE_LEFT: return SDL_SCANCODE_KP_1;
+        case M12_MENU_INPUT_DOWN: return SDL_SCANCODE_KP_2;
+        case M12_MENU_INPUT_STRAFE_RIGHT: return SDL_SCANCODE_KP_3;
+        default: return 0;
+    }
+}
+/* A break always releases the key its own make pressed, also when the
+ * meaning of the host key has changed in between (inventory, renaming).
+ * Alt and Ctrl keep the original words: Alt with an arrow moves the mouse. */
+static inline unsigned m11_raw_keyboard_movement_usb(M11_Dm1RawKeyboardHost *host,
+    unsigned usb, int down, M12_MenuInput motion)
+{
+    unsigned alias;
+    if (usb >= 256u) return usb;
+    if (!down) {
+        alias = host->movementAlias[usb];
+        host->movementAlias[usb] = 0;
+        return alias ? alias : usb;
+    }
+    if (host->movementAlias[usb]) return host->movementAlias[usb];
+    if (usb >= SDL_SCANCODE_KP_1 && usb <= SDL_SCANCODE_KP_6) return usb;
+    if (host->driver.modifiers & 0x0c00u) return usb;
+    alias = m11_raw_keyboard_keypad_for_motion(motion);
+    if (!alias) return usb;
+    host->movementAlias[usb] = (unsigned char)alias;
+    return alias;
+}
 
 static inline int m11_raw_keyboard_event_data(const SDL_Event *event,
     Uint32 *windowId, unsigned *usb, int *down)
@@ -43,6 +83,7 @@ static inline int SDLCALL m11_raw_keyboard_cut_filter(void *user, SDL_Event *eve
      * occur here; foreign windows and non-key events remain in FIFO order. */
     if (!m11_raw_keyboard_event_data(event, &windowId, &usb, &down) ||
         windowId != host->windowId) return 1;
+    usb = m11_raw_keyboard_movement_usb(host, usb, down, M12_MENU_INPUT_NONE);
     (void)DM1RawKeyboard_UsbPc34(&host->driver, usb, down);
     return 0;
 }

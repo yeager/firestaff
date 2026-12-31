@@ -206,6 +206,9 @@ static int dm1_pc34_arena_skeleton_shortcut_real(M11_GameViewState *s, unsigned 
             unsigned before=s->world.party.champions[recipient].stamina.current;
             for(int i=0;i<CHAMPION_SLOT_COUNT;i++)
                 if((s->world.party.champions[2].inventory[i]&0x3fff)==0x2015)slot=i;
+            /* A rested champion needs no potion, and it takes an empty flask. */
+            if(slot<0||s->world.things->potions[21].type!=20||
+               before*2>=s->world.party.champions[recipient].stamina.maximum)continue;
             ARENA_SK_REQUIRE(slot>=0&&dm1prisoner_emergency_iaido_stamina(s,fb,UINT32_MAX)&&
                 s->world.things->potions[21].type==11&&dm1heal_open_inventory(s,fb,2)&&
                 dm1heal_click_slot(s,fb,slot)&&dm1heal_open_inventory(s,fb,recipient)&&

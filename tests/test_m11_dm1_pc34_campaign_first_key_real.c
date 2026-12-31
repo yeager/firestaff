@@ -74,6 +74,20 @@ static void dm1fd_zero_hp_before_assist_for_test(
             s->partyDead,s->world.partyDead,s->world.party.mapIndex,
             s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
 }
+#include "dm1_pc34_retry_real.h"
+/* Without help the long deep maps save like a careful player: at most once
+ * in 60 ticks, and only while everybody is on their feet. */
+static void dm1retry_save_now_and_then(M11_GameViewState *s)
+{
+    static uint32_t last;
+    if (s->world.party.mapIndex < 8 || s->world.gameTick < last + 60u) return;
+    for (int i = 0; i < s->world.party.championCount && i < 4; ++i) {
+        const struct ChampionState_Compat *hero = &s->world.party.champions[i];
+        if (hero->present && hero->hp.current * 3 < hero->hp.maximum) return;
+    }
+    last = s->world.gameTick;
+    (void)dm1retry_checkpoint(s, "on the way", 4, 5);
+}
 static void refill_party_for_test(M11_GameViewState *s)
 {
     static int policyLogged;
@@ -84,7 +98,10 @@ static void refill_party_for_test(M11_GameViewState *s)
             s->world.party.mapX, s->world.party.mapY, s->world.gameTick);
         policyLogged = 1;
     }
-    if (!dm1fd_test_resource_assists_enabled()) return;
+    if (!dm1fd_test_resource_assists_enabled()) {
+        dm1retry_save_now_and_then(s);
+        return;
+    }
     for (int i = 0; i < s->world.party.championCount && i < 4; ++i) {
         struct ChampionState_Compat *champion = &s->world.party.champions[i];
         if (!champion->present) continue;
@@ -721,7 +738,6 @@ static int dm1probe_group_raw_cells_match(const M11_GameViewState *s, int group,
     return raw[5] == slot;
 }
 
-#include "dm1_pc34_retry_real.h"
 #include "dm1_pc34_healing_route_real.h"
 #include "dm1_pc34_topaz_route_real.h"
 #include "dm1_pc34_gold_emerald_route_real.h"

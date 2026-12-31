@@ -18861,7 +18861,10 @@ static void m11_raw_keyboard_bind(M11_Dm1RawKeyboardHost *host, M11_GameViewStat
         host->owner = NULL;
         return;
     }
-    if (!host->programActive) DM1RawKeyboard_InitPc34(&host->driver);
+    if (!host->programActive) {
+        DM1RawKeyboard_InitPc34(&host->driver);
+        memset(host->movementAlias, 0, sizeof(host->movementAlias));
+    }
     host->programActive = 1;
     host->owner = owner;
     host->window = M11_Render_GetWindow();
@@ -18874,7 +18877,7 @@ static void m11_raw_keyboard_bind(M11_Dm1RawKeyboardHost *host, M11_GameViewStat
     owner->dm1RawKeyboard.discard = m11_raw_keyboard_discard;
 }
 
-/* These are frontend-only controls, never original G0458/G0459 aliases.
+/* These are frontend-only controls, never original G0458/G0459 words.
  * Their physical key bits still update, but their host-owned words cannot
  * later replay through F0361 after popup/fullscreen/screenshot completion. */
 static int m11_raw_keyboard_host_hotkey(const SDL_Event *event)
@@ -19024,8 +19027,13 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             if (rawWindow != rawKeyboard->windowId) continue;
             /* Focus admits makes/characters. An owned break still releases
              * its actual driver bit after focus loss; never synthesize breaks. */
-            if (!rawDown || SDL_GetKeyboardFocus() == rawKeyboard->window)
+            if (!rawDown || SDL_GetKeyboardFocus() == rawKeyboard->window) {
+                rawUsb = m11_raw_keyboard_movement_usb(rawKeyboard, rawUsb, rawDown,
+                    source && !terminal && !gameView->candidateMirrorRenameActive
+                        ? m11_motion_input_from_scancode((SDL_Scancode)rawUsb)
+                        : M12_MENU_INPUT_NONE);
                 (void)DM1RawKeyboard_UsbForOwnerPc34(&rawKeyboard->driver,rawUsb,rawDown,source);
+            }
             if (source) {
                 /* No semantic key, held-motion sampler or F5/F9 shortcut
                  * may publish ahead of the actual source-consumer resume. */

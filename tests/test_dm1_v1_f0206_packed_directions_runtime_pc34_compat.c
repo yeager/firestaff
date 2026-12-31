@@ -823,6 +823,8 @@ static int test_m10_c29_reaction_moves_group_through_f0267(int useAdmission)
             if (direction == 1) (void)F0732_COMBAT_RngRandom_Compat(&expectedRng, 4);
             direction = (direction + 1) & 3;
         }
+        /* MOVESENS.C F0266 asks F0228 for the way before the group moves. */
+        (void)F0732_COMBAT_RngRandom_Compat(&expectedRng, 65536);
         if (multi) {
             uint32_t beforeTurn = expectedRng.seed;
             if (!expect((info.attributes & DM1_ATTR_SIZE_MASK) == DM1_SIZE_QUARTER_SQUARE,
@@ -2589,12 +2591,13 @@ static unsigned short transport_word(const unsigned char* raw)
 }
 
 /* GROUP.C F0228: two aligned direction queries precede the admitted north
- * FLEE move. F0203 accepts its first candidate, so there is no direction,
+ * FLEE move, and MOVESENS.C F0266 makes a third for the adjacent step. F0203 accepts its first candidate, so there is no direction,
  * F0206 turn, F0179 aspect, or F0208 common-tail draw before handoff. */
 static struct RngState_Compat transport_rng_after_direction_queries(
     const struct RngState_Compat* before)
 {
     struct RngState_Compat expected = *before;
+    (void)F0732_COMBAT_RngRandom_Compat(&expected, 65536);
     (void)F0732_COMBAT_RngRandom_Compat(&expected, 65536);
     (void)F0732_COMBAT_RngRandom_Compat(&expected, 65536);
     return expected;

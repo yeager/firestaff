@@ -1144,6 +1144,8 @@ static void test_real_amiga_v20_save_disk_receipt(void) {
          * save-only unit path too. */
         resumed_view.assetLoader.legacyDm1 = 1;
         resumed_view.assetLoader.legacyBigEndian = 1;
+        /* A started game has the program variable that a load keeps. */
+        resumed_view.world.pc34F0209CurrentGroupPhase = DM1_G0380_PHASE_BOOT_ZERO;
         CHECK(M11_GameView_LoadDm1OriginalAmigaSaveBytes(
                   &resumed_view, receipt.primary_bytes, receipt.primary_size,
                   "amiga-save-adf::DMGAMEG.DAT") == 1 &&
@@ -1175,6 +1177,8 @@ static void test_real_amiga_v20_save_disk_receipt(void) {
         strcpy(archived_view.sourceId, "dm1");
         archived_view.assetLoader.legacyDm1 = 1;
         archived_view.assetLoader.legacyBigEndian = 1;
+        /* A started game has the program variable that a load keeps. */
+        archived_view.world.pc34F0209CurrentGroupPhase = DM1_G0380_PHASE_BOOT_ZERO;
         CHECK(M11_GameView_LoadDm1SavePath(&archived_view, virtual_save_path,
                                            NULL) == 1 &&
               archived_view.world.gameTick ==
@@ -1228,6 +1232,8 @@ static void test_real_amiga_v20_save_disk_receipt(void) {
     strcpy(backup_view.sourceId, "dm1");
     backup_view.assetLoader.legacyDm1 = 1;
     backup_view.assetLoader.legacyBigEndian = 1;
+    /* A started game has the program variable that a load keeps. */
+    backup_view.world.pc34F0209CurrentGroupPhase = DM1_G0380_PHASE_BOOT_ZERO;
     CHECK(M11_GameView_LoadDm1SavePath(&backup_view,
                                        backup_virtual_save_path,
                                        &backup_used) == 1 &&
@@ -1276,6 +1282,8 @@ static void test_real_amiga_v20_save_disk_receipt(void) {
             strcpy(backup_only_view.sourceId, "dm1");
             backup_only_view.assetLoader.legacyDm1 = 1;
             backup_only_view.assetLoader.legacyBigEndian = 1;
+            /* A started game has the program variable that a load keeps. */
+            backup_only_view.world.pc34F0209CurrentGroupPhase = DM1_G0380_PHASE_BOOT_ZERO;
             CHECK(M11_GameView_LoadDm1SavePath(
                       &backup_only_view, backup_only_save_path,
                       &automatic_backup_used) == 1 &&

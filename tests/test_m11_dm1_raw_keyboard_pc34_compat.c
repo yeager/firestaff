@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #endif
 #include "m11_dm1_raw_keyboard_sdl.h"
+#include "dm1_v1_f0361_keyboard_pc34_compat.h"
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"raw keyboard line %d: %s\n",__LINE__,#x); return 0; } } while (0)
 #if SDL_VERSION_ATLEAST(3,0,0)
 #define FIRST_EVENT SDL_EVENT_FIRST
@@ -141,6 +142,41 @@ static int queue_case(void)
     SDL_Quit();
     return 1;
 }
+/* Arrows, WASD and Q/E reach the party as the original keypad words. */
+static int movement_alias_case(void)
+{
+    static const struct { M12_MenuInput input; unsigned usb; uint16_t word; int command; } rows[] = {
+        {M12_MENU_INPUT_UP,SDL_SCANCODE_UP,0x4c,3}, {M12_MENU_INPUT_UP,SDL_SCANCODE_W,0x4c,3},
+        {M12_MENU_INPUT_DOWN,SDL_SCANCODE_DOWN,0x50,5}, {M12_MENU_INPUT_DOWN,SDL_SCANCODE_S,0x50,5},
+        {M12_MENU_INPUT_STRAFE_LEFT,SDL_SCANCODE_LEFT,0x4f,6}, {M12_MENU_INPUT_STRAFE_RIGHT,SDL_SCANCODE_D,0x51,4},
+        {M12_MENU_INPUT_TURN_LEFT,SDL_SCANCODE_Q,0x4b,1}, {M12_MENU_INPUT_TURN_RIGHT,SDL_SCANCODE_END,0x4d,2}
+    };
+    M11_Dm1RawKeyboardHost host;
+    uint16_t word;
+    memset(&host,0,sizeof(host));
+    for (unsigned i=0;i<sizeof(rows)/sizeof(rows[0]);i++) {
+        unsigned usb=m11_raw_keyboard_movement_usb(&host,rows[i].usb,1,rows[i].input);
+        CHECK(DM1RawKeyboard_UsbPc34(&host.driver,usb,1));
+        CHECK(DM1RawKeyboard_TakePc34(&host.driver,&word) && word==rows[i].word);
+        CHECK(DM1F0361_CommandPc34(DM1_F0361_INTERFACE_PC34,word)==rows[i].command);
+        CHECK(DM1F0361_CommandPc34(DM1_F0361_INVENTORY_PC34,word)==0);
+        /* A held key does not repeat, as in the original driver. */
+        usb=m11_raw_keyboard_movement_usb(&host,rows[i].usb,1,rows[i].input);
+        CHECK(DM1RawKeyboard_UsbPc34(&host.driver,usb,1) && host.driver.count==0);
+        /* The break finds its make even when the key now means nothing. */
+        usb=m11_raw_keyboard_movement_usb(&host,rows[i].usb,0,M12_MENU_INPUT_NONE);
+        CHECK(DM1RawKeyboard_UsbPc34(&host.driver,usb,0));
+    }
+    for (unsigned i=0;i<10;i++) CHECK(host.driver.down[i]==0);
+    /* No movement meaning (renaming a champion): the letter stays a letter. */
+    CHECK(m11_raw_keyboard_movement_usb(&host,SDL_SCANCODE_W,1,M12_MENU_INPUT_NONE)==SDL_SCANCODE_W);
+    /* The keypad is the original's own, and Alt keeps mouse and Alt-S. */
+    CHECK(m11_raw_keyboard_movement_usb(&host,SDL_SCANCODE_KP_4,1,M12_MENU_INPUT_UP)==SDL_SCANCODE_KP_4);
+    CHECK(DM1RawKeyboard_UsbPc34(&host.driver,SDL_SCANCODE_LALT,1));
+    CHECK(m11_raw_keyboard_movement_usb(&host,SDL_SCANCODE_S,1,M12_MENU_INPUT_DOWN)==SDL_SCANCODE_S);
+    CHECK(m11_raw_keyboard_movement_usb(&host,SDL_SCANCODE_UP,1,M12_MENU_INPUT_UP)==SDL_SCANCODE_UP);
+    return 1;
+}
 /* Selected SDL library ownership: no keyboard focus is needed to discard
  * this live window's queued keys, but a stale/mismatched owner is rejected. */
 static int liveness_case(void)
@@ -187,5 +223,5 @@ static int negative_m11(void)
 }
 int main(void)
 {
-    return driver_cases() && queue_case() && liveness_case() && negative_m11() ? 0 : 1;
+    return driver_cases() && movement_alias_case() && queue_case() && liveness_case() && negative_m11() ? 0 : 1;
 }

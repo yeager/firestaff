@@ -1,3 +1,13 @@
+## Arrow keys and WASD in PC 3.4
+
+The original only moves the party with the keypad (COMMAND.C G0459), and since
+Firestaff reads that keyboard list the arrows, WASD, Q/E, Home/End and the
+player's own movement keys did nothing in the PC game. They now press the
+matching keypad key, so queue, speed and the open champion page work as with
+the keypad. Letters still write names, and Alt with an arrow still moves the
+mouse. One press is one step, as in the original. Tried in the real program
+with the English files; `m11_dm1_raw_keyboard_pc34_compat` checks the table.
+
 ## Locks, gems and mirrors in DM1 Modern
 
 The pure palette colors that were left on wall fittings are gone. The red shade
