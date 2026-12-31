@@ -3,6 +3,7 @@
  * Atari ST and Amiga 1.x/2.x store these pictures with wider rows than the
  * later editions. CHAMDRAW.C F0292, CASTER.C F0394, MENUS.C F0385/F0387. */
 #include "asset_find_by_hash.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_mouse_routes_pc34_compat.h"
 #include "m11_game_view.h"
 
