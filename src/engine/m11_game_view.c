@@ -19620,6 +19620,19 @@ static int m11_apply_dm1_save_resume_receipt(
             (void)asset_file_md5_hex(state->assetLoader.graphicsDatPath, movementMd5);
         m11_bind_dm1_movement_edition_policy(state, movementMd5, isDm1);
     }
+    if (m11_is_dm1_source_kind(state->sourceKind)) {
+        /* START.C F0457 draws the saved caster's spell area again, so a
+         * loaded party keeps its spell controls. */
+        int caster = state->dm1SpellCasting.magicCasterIndex;
+        if (caster < 0) caster = state->world.party.activeChampionIndex;
+        state->spellPanelOpen = 0;
+        if (caster >= 0 && caster < state->world.party.championCount &&
+            state->world.party.champions[caster].hp.current > 0) {
+            state->dm1SpellCasting.magicCasterIndex = caster;
+            m11_dm1_spell_sync_caster_to_legacy(state);
+            state->spellPanelOpen = 1;
+        }
+    }
     state->loadGameTick = receipt->loadGameTick;
     state->lastSaveTick = receipt->lastSaveTick;
     (void)M11_GameView_SetMusicEnabled(state, receipt->musicOn);
@@ -43426,13 +43439,11 @@ static int m11_start_with_menu_newgame_policy(
      * use the second-operand result documented for THINK C 5 and MPW IIGS. */
     state->world.pc34F0306FirstOperandFirst =
         (state->assetLoader.atariStDm1 || spec->dm1Fmtowns) ? 1 : 0;
-    if (!state->assetLoader.atariStDm1 &&
-        !state->assetLoader.legacyDm1 && !state->assetLoader.dm1Amiga36 &&
-        !spec->dm1Fmtowns) {
+    {
         /* LOADSAVE.C:2040-2064 derives G0369 from the expanded C04/C14/C15
          * pools; TIMELINE.C F0233:65-66 allocates that many EVENT slots.
-         * Bind only this PC34 new-game owner. Other editions and deferred
-         * save imports retain their existing capacity policies. */
+         * STARTND2.C F434 does the same on the Atari ST. Deferred save
+         * imports keep their own capacity. */
         /* Compat reserves these object slots lazily. Use the original
          * header plus G0236's additions, not today's decoded pool sizes. */
         static const int types[3] = {
@@ -43556,10 +43567,12 @@ static int m11_start_with_menu_newgame_policy(
             return 0;
         }
         /* LOADSAVE.C F0434:2040-2074 adds G0236 pools on a new game,
-         * never while importing a save. I34 uses compiled DUNGEON.C tables;
-         * earlier/platform-specific admission remains separate. */
-        if ((!spec->savePath || !spec->savePath[0]) && !spec->dm1Fmtowns &&
-            !state->assetLoader.atariStDm1 && !state->assetLoader.legacyDm1 &&
+         * never while importing a save. I34 uses compiled DUNGEON.C tables.
+         * Atari ST 1.2 and Amiga 2.0 hold the same sixteen numbers at the
+         * end of graphic 559: without them no fireball or thrown item has a
+         * record to use. FM Towns shares the compiled table; it has not been
+         * tried on its media. */
+        if ((!spec->savePath || !spec->savePath[0]) &&
             !F0506_DUNGEON_ReserveFreshPc34Pools_Compat(
                 state->world.dungeon, state->world.things)) {
             M11_GameView_Shutdown(state);
@@ -55148,6 +55161,13 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
         /* F0282:837-838 starts G0362 when C160/C161 accepts the first
          * champion, not when the mirror opens. */
         state->lastPartyMovementTick = state->world.gameTick;
+        /* The same block calls F0394: the first champion's spell area is on
+         * screen from now on. PC 3.4 English already opened it in F0280. */
+        if (m11_is_dm1_source_kind(state->sourceKind) &&
+            !m11_dm1_english_input_identity(state)) {
+            (void)m11_dm1_spell_select_caster(state, 0);
+            state->spellPanelOpen = 1;
+        }
     }
     if (firstSensorIndex >= 0 &&
         !m11_disable_front_mirror_sensor_owner(state, firstSensorIndex)) {
@@ -55192,9 +55212,11 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
         (void)csb_v1_runtime_publish_fmtowns_recruit_message(
             &profile->runtime, championIndex, reincarnate);
     }
-    if (m11_dm1_english_input_identity(state)) {
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
+        !m11_is_dm1_fmtowns(state)) {
         /* REVIVE.C F0282:847-875 prints F0051, the champion name and the
-         * I34E C160 suffix through F0047 in G0046's champion color. */
+         * C160 suffix through F0047 in G0046's champion color. CHAMPION.C
+         * of the Atari ST release does the same. */
         static const unsigned char championColors[4] = {7u, 11u, 8u, 14u};
         int color = championColors[championIndex];
         dm1_v1_text_set_game_time(&state->dm1V1TextMessage,
@@ -94681,6 +94703,18 @@ static int m11_draw_dm_action_menu(const M11_GameViewState* state,
         blitPlan.blits[0].sourceH = selectedGraphic.h;
         blitPlan.blits[0].destinationX = selectedGraphic.x;
         blitPlan.blits[0].destinationY = selectedGraphic.y;
+    } else if (state->assetLoader.legacyDm1 &&
+               state->assetLoader.legacyBigEndian) {
+        /* Amiga 1.x/2.x store the same 96x45 C010 as the Atari ST, with
+         * nine black columns before the panel. F0387 copies it from x=224. */
+        selectedGraphic.x = 224; selectedGraphic.y = 77;
+        selectedGraphic.w = 96; selectedGraphic.h = 9 + visibleRows * 12;
+        fullSource = selectedGraphic;
+        fullSource.h = 45;
+        blitPlan.blits[0].sourceW = selectedGraphic.w;
+        blitPlan.blits[0].sourceH = selectedGraphic.h;
+        blitPlan.blits[0].destinationX = selectedGraphic.x;
+        blitPlan.blits[0].destinationY = selectedGraphic.y;
     }
 
     /* F0387 owns the exact C079/C077/C011 crop destination.  Keep the
@@ -102422,6 +102456,9 @@ static void m11_draw_dm1_action_result_f0385(
 {
     DM1_V1_ActionAreaRectPc34 area;
     const int result = state ? state->dm1ActionResultG0513 : 0;
+    /* Atari ST and Amiga 1.x/2.x own a 96 pixel wide action area. */
+    const int paddedPanel = state && (state->assetLoader.atariStDm1 ||
+        (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian));
     char text[16];
     int centreX, centreY, x, y;
     if (!state || state->showDebugHUD || state->actingChampionOrdinal != 0 ||
@@ -102444,6 +102481,23 @@ static void m11_draw_dm1_action_result_f0385(
         DM1_V1_F0661DamageMaterialReceiptPc34 material;
         const M11_AssetSlot* slot;
         int width, height;
+        if (paddedPanel) {
+            /* MENUS.C F0385 with C560 G0499/G0502/G0503: the 96x45 picture,
+             * 64x37 above 15 points and 42x37 for the rest. */
+            slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
+                                        DM1_V1_F0661_C014_DAMAGE_TO_CREATURE_PC34);
+            if (!slot || !slot->loaded || !slot->pixels ||
+                slot->width != 96 || slot->height != 45) return;
+            if (result > 40)
+                M11_AssetLoader_BlitRegion(slot, 0, 0, 96, 45, framebuffer,
+                    framebufferWidth, framebufferHeight, 224, 77, -1);
+            else
+                M11_AssetLoader_BlitScaled(slot, framebuffer, framebufferWidth,
+                    framebufferHeight, result > 15 ? 242 : 251, 81,
+                    result > 15 ? 64 : 42, 37, -1);
+            snprintf(text, sizeof(text), "%d", result);
+            goto draw_text;
+        }
         memset(&material, 0, sizeof(material));
         if (!m11_dm1_v1_f0661_damage_material_ready(state, &material)) return;
         slot = M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,
@@ -102467,11 +102521,18 @@ static void m11_draw_dm1_action_result_f0385(
         snprintf(text, sizeof(text), "%s",
                  result == -1 ? "CAN'T REACH" : "NEED AMMO");
     }
+draw_text:
     if (!g_activeOriginalFont || !M11_Font_IsLoaded(g_activeOriginalFont)) return;
     x = centreX - 3 * (int)strlen(text);
+    y = centreY - 3;
+    if (paddedPanel) {
+        x = result == -1 ? 242 : result < 0 ? 248
+                         : 274 - 3 * (int)strlen(text);
+        y = 96; /* F0053 text line 100 */
+    }
     for (int i = 0; text[i] != '\0'; ++i)
         (void)M11_Font_DrawChar(g_activeOriginalFont, framebuffer,
-            framebufferWidth, framebufferHeight, x + i * 6, centreY - 3,
+            framebufferWidth, framebufferHeight, x + i * 6, y,
             (unsigned char)text[i], 4 /* C04_COLOR_CYAN */, M11_COLOR_BLACK, 1);
 }
 
@@ -105307,7 +105368,6 @@ static int m11_dm1_v1_f0355_inventory_material_ready(
     DM1_V1_F0355SourceSurfacePc34 surfaces[2];
     DM1_V1_F0355GlyphSourcePc34 glyph;
     DM1_V1_F0355InventoryMaterialReceiptPc34 receipt;
-    unsigned char legacySlotPixels[18 * 18];
     M11_FontState loadedFont;
     const M11_FontState* sourceFont;
     const M11_AssetSlot* inventory;
@@ -105354,18 +105414,6 @@ static int m11_dm1_v1_f0355_inventory_material_ready(
     surfaces[1].height = (int)slot->height;
     surfaces[1].indexedPixelCount = surfaces[1].width * surfaces[1].height;
     surfaces[1].indexedPixels = slot->pixels;
-    if ((state->assetLoader.atariStDm1 ||
-         (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian)) &&
-        slot->width == 32 && slot->height == 18) {
-        /* CHAMDRAW.C F0291:558-559,655-658 clips an 18x18 box from
-         * C016_BYTE_WIDTH (32 pixels) legacy storage. Bind precisely
-         * those original pixels, not the padding, to the material gate. */
-        for (int row = 0; row < 18; ++row)
-            memcpy(legacySlotPixels + row * 18, slot->pixels + row * 32, 18);
-        surfaces[1].width = 18;
-        surfaces[1].indexedPixelCount = 18 * 18;
-        surfaces[1].indexedPixels = legacySlotPixels;
-    }
     surfaces[1].pixelsFNV1a = dm1_v1_f0355_inventory_material_fnv1a_pc34(
         surfaces[1].indexedPixels, surfaces[1].indexedPixelCount);
     glyph.graphicsDatOwned = 1;
@@ -111911,12 +111959,13 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                 state, M11_DM1_RUNTIME_CAPTURE_ACTION_SPELL,
                 0, 0, 0, 0u, 0u, 0u);
         }
-        if (actionSpellReceiptResult == 0) {
-            m11_draw_v1_spell_area_overlay(state, framebuffer, framebufferWidth,
-                                           framebufferHeight);
-            m11_draw_v1_action_area_overlay(state, framebuffer, framebufferWidth,
-                                            framebufferHeight);
-        }
+        /* The receipt above only records one of the two areas. CASTER.C F0394
+         * and MENU.C F0387 always leave both of them on screen: a refused
+         * receipt must not blank the spell area for a whole cooldown. */
+        m11_draw_v1_spell_area_overlay(state, framebuffer, framebufferWidth,
+                                       framebufferHeight);
+        m11_draw_v1_action_area_overlay(state, framebuffer, framebufferWidth,
+                                        framebufferHeight);
         m11_draw_dm1_action_result_f0385(state, framebuffer, framebufferWidth,
                                          framebufferHeight);
     }

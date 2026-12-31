@@ -1,0 +1,218 @@
+/* The panels right of and above the dungeon view, on original media:
+ *   test_m11_dm1_panels_real <GRAPHICS.DAT md5> [original save]
+ * Atari ST and Amiga 1.x/2.x store these pictures with wider rows than the
+ * later editions. CHAMDRAW.C F0292, CASTER.C F0394, MENUS.C F0385/F0387. */
+#include "asset_find_by_hash.h"
+#include "dm1_v1_mouse_routes_pc34_compat.h"
+#include "m11_game_view.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static M11_GameViewState game;
+static unsigned char frame[320 * 200];
+
+static int start(const char *archive, const char *md5)
+{
+    static char graphics[ASSET_PATH_MAX];
+    M11_GameLaunchSpec spec;
+    if (!asset_find_by_md5(archive, md5, graphics, (int)sizeof(graphics), 8))
+        return 0;
+    memset(&spec, 0, sizeof(spec));
+    spec.title = "DUNGEON MASTER";
+    spec.gameId = spec.sourceId = "dm1";
+    spec.dataDir = archive;
+    spec.rendererBackend = M12_RENDERER_BACKEND_AUTO;
+    spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    spec.verifiedAssetMd5 = md5;
+    spec.verifiedAssetPath = graphics;
+    return M11_GameView_Start(&game, &spec);
+}
+
+static void click(int x, int y)
+{
+    int i;
+    (void)M11_GameView_HandlePointerButton(&game, x, y,
+                                           M11_DM1_MOUSE_MASK_LEFT);
+    (void)M11_GameView_HandlePointerButtonRelease(&game, x, y,
+                                                  M11_DM1_MOUSE_MASK_LEFT);
+    for (i = 0; i < 4; ++i) (void)M11_GameView_PollDm1SourceCommands(&game);
+}
+
+/* Counts pixels that are not black. */
+static int drawn(int x, int y, int width, int height)
+{
+    int row, column, count = 0;
+    for (row = y; row < y + height; ++row)
+        for (column = x; column < x + width; ++column)
+            count += (frame[row * 320 + column] & 15) != 0;
+    return count;
+}
+
+static int check_top_row(const char *when)
+{
+    int slot;
+    M11_GameView_Draw(&game, frame, 320, 200);
+    for (slot = 0; slot < 4; ++slot) {
+        if (drawn(slot * 69, 0, 67, 29) < 900) {
+            fprintf(stderr, "FAIL: %s: status box %d is missing\n", when, slot);
+            return 0;
+        }
+    }
+    if (drawn(280, 0, 40, 29) < 200) {
+        fprintf(stderr, "FAIL: %s: champion icons are missing\n", when);
+        return 0;
+    }
+    return 1;
+}
+
+static int check_spell_area(const char *when)
+{
+    M11_GameView_Draw(&game, frame, 320, 200);
+    if (drawn(233, 42, 87, 33) >= 900) return 1;
+    fprintf(stderr, "FAIL: %s: the spell area is missing\n", when);
+    return 0;
+}
+
+static int check_panels(void)
+{
+    static const struct { int damage, x, y, width, height; } hits[] = {
+        {5, 251, 81, 42, 37}, {23, 242, 81, 64, 37}, {118, 224, 77, 96, 45}
+    };
+    const int padded = game.assetLoader.atariStDm1 ||
+        (game.assetLoader.legacyDm1 && game.assetLoader.legacyBigEndian);
+    int i;
+
+    for (i = 0; game.world.party.championCount < 4 && i < 24; ++i)
+        (void)M11_GameView_RecruitChampionByMirrorOrdinal(&game, i);
+    if (game.world.party.championCount != 4) {
+        fputs("FAIL: no four champions\n", stderr);
+        return 0;
+    }
+    if (game.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&game);
+    if (!check_top_row("new party")) return 0;
+    if (!game.spellPanelOpen) click(319, 74);
+    if (!check_spell_area("open")) return 0;
+    click(243, 100);
+    M11_GameView_Draw(&game, frame, 320, 200);
+    if (game.actingChampionOrdinal != 1 || drawn(233, 77, 87, 45) < 800 ||
+        drawn(233, 77, 87, 45) > 1800) {
+        fputs("FAIL: the action menu is missing\n", stderr);
+        return 0;
+    }
+    M11_GameView_AdvanceIdleTick(&game);
+    click(236, 52);
+    click(278, 52);
+    click(250, 68);
+    if (!check_spell_area("cast with the action menu open")) return 0;
+    for (i = 0; i < 3; ++i) {
+        M11_GameView_AdvanceIdleTick(&game);
+        if (!check_spell_area("ticks after the cast")) return 0;
+    }
+    click(300, 79);
+    for (i = 0; i < 3; ++i) M11_GameView_AdvanceIdleTick(&game);
+    for (i = 0; i < 3; ++i) {
+        int outside;
+        game.dm1ActionResultG0513 = hits[i].damage;
+        game.dm1ActionIconsTick = game.world.gameTick + 1u;
+        M11_GameView_Draw(&game, frame, 320, 200);
+        outside = drawn(224, 77, 96, 45) -
+            drawn(hits[i].x, hits[i].y, hits[i].width, hits[i].height);
+        if (drawn(224, 77, 96, 45) < 150 || (padded && outside)) {
+            fprintf(stderr, "FAIL: damage picture %d\n", hits[i].damage);
+            return 0;
+        }
+    }
+    game.dm1ActionResultG0513 = 0;
+    return 1;
+}
+
+/* STARTND2.C F434 adds 60 spare missile records to a new game. */
+static int check_fireball(void)
+{
+    int i, skill, missiles = 0;
+    for (i = 0; i < 4; ++i) {
+        game.world.party.champions[i].mana.current = 500;
+        game.world.party.champions[i].mana.maximum = 500;
+        for (skill = 0; skill < LIFECYCLE_SKILL_COUNT; ++skill)
+            game.world.lifecycle.champions[i].skills20[skill].experience =
+                500000;
+    }
+    (void)M11_GameView_ClearSpell(&game);
+    M11_GameView_Draw(&game, frame, 320, 200);
+    click(236, 52);
+    click(278, 52);
+    click(278, 52);
+    if (game.spellBuffer.runeCount != 3) {
+        fputs("FAIL: the fireball symbols were not taken\n", stderr);
+        return 0;
+    }
+    click(250, 68);
+    for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i)
+        missiles += game.world.projectiles.entries[i].reserved3 != 0;
+    if (missiles == 1) return 1;
+    fprintf(stderr, "FAIL: %d missiles after a fireball\n", missiles);
+    return 0;
+}
+
+/* The saved portraits are the pictures of graphic 26. */
+static int check_save(const char *path)
+{
+    const M11_AssetSlot *portraits;
+    int slot;
+    if (!M11_GameView_LoadDm1SavePath(&game, path, 0)) {
+        fputs("FAIL: the original save was refused\n", stderr);
+        return 0;
+    }
+    if (game.world.party.championCount != 4 || !game.spellPanelOpen ||
+        !check_top_row("original save") || !check_spell_area("original save"))
+        return 0;
+    portraits = M11_AssetLoader_Load(&game.assetLoader, 26);
+    if (!portraits || portraits->width != 256) return 0;
+    for (slot = 0; slot < 4; ++slot) {
+        const struct ChampionState_Compat *champion =
+            &game.world.party.champions[slot];
+        int portrait, match = 0;
+        for (portrait = 0; portrait < 24 && !match; ++portrait) {
+            int x, y;
+            match = 1;
+            for (y = 0; y < 29 && match; ++y)
+                for (x = 0; x < 32 && match; ++x) {
+                    const int pair = champion->portraitBitmap[y * 16 + x / 2];
+                    match = portraits->pixels[
+                        (portrait / 8 * 29 + y) * 256 + portrait % 8 * 32 + x] ==
+                        ((x & 1) ? (pair & 15) : (pair >> 4));
+                }
+        }
+        if (!champion->portraitBitmapValid || !match) {
+            fprintf(stderr, "FAIL: portrait %d of the original save\n", slot);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int main(int argc, char **argv)
+{
+    const char *archive = getenv("FIRESTAFF_DM1_PANELS_ARCHIVE");
+    FILE *media = archive ? fopen(archive, "rb") : NULL;
+    int ok;
+    if (!media) return 77;
+    fclose(media);
+    if (argc < 2) return 1;
+    M11_GameView_Init(&game);
+    ok = start(archive, argv[1]);
+    if (!ok) fputs("FAIL: the game did not start\n", stderr);
+    if (ok && argc > 2) {
+        static char save[ASSET_PATH_MAX];
+        snprintf(save, sizeof(save), "%s::%s", archive, argv[2]);
+        ok = check_save(save);
+    } else if (ok) {
+        ok = check_panels() && check_fireball();
+    }
+    M11_GameView_Shutdown(&game);
+    if (ok) puts("PASS: DM1 panels");
+    return ok ? 0 : 1;
+}

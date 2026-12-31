@@ -68,7 +68,11 @@ Goal: DM1 PC 3.4 English played from New Game to THE END. In order:
    (see DONE-dm1.md).
 6. Give the Amiga, Atari ST and FM Towns editions the PC 3.4 cell order for
    creature groups, and Modern mode flight models in the left squares.
-7. Show the Thieves Eye's hole through walls in Modern mode, and compare the
+7. Give the other DM1 editions what still works only in PC 3.4 English: the
+   original sequence when the party dies, the delayed bars and damage
+   pictures at the top, and the command queue. "CAN'T REACH" and "NEED AMMO"
+   are English in the German and French editions too.
+8. Show the Thieves Eye's hole through walls in Modern mode, and compare the
    darker light levels with the original.
 
 ## Source audit follow-up (2026-12-30)

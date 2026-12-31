@@ -1,5 +1,6 @@
 #include "dm1_v1_resurrection_pc34_compat.h"
 #include "dm1_v1_original_save_amiga_handoff.h"
+#include "dm1_v1_original_save_atari_handoff.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "memory_champion_lifecycle_pc34_compat.h"
@@ -644,6 +645,7 @@ int dm1_v1_original_save_amiga_f0435_materialize_party_bytes(
     Dm1V1AmigaSaveF0435Receipt *out_receipt)
 {
     Dm1V1AmigaSaveF0435GlobalData global;
+    Dm1V1AmigaSaveF0435Receipt receipt;
     Dm1V1AmigaSavePartyReceipt source_party;
     struct PartyState_Compat candidate;
     unsigned int champion;
@@ -651,9 +653,11 @@ int dm1_v1_original_save_amiga_f0435_materialize_party_bytes(
 
     if (!bytes || !out_party) return DM1_V1_AMIGA_SAVE_F0435_ERR_ARGUMENT;
     memset(&global, 0, sizeof(global));
+    memset(&receipt, 0, sizeof(receipt));
     memset(&source_party, 0, sizeof(source_party));
     result = dm1_v1_original_save_amiga_f0435_global_data_bytes(
-        bytes, size, &global, out_receipt);
+        bytes, size, &global, &receipt);
+    if (out_receipt) *out_receipt = receipt;
     if (result != DM1_V1_AMIGA_SAVE_F0435_OK) return result;
     result = dm1_v1_original_save_amiga_f0435_party_receipt_bytes(
         bytes, size, &source_party, NULL);
@@ -674,6 +678,15 @@ int dm1_v1_original_save_amiga_f0435_materialize_party_bytes(
         if (champion >= global.party_champion_count) continue;
         dst->present = 1;
         dst->portraitIndex = (int)champion;
+        /* F0433 writes the four 464-byte portraits right after the party.
+         * Their plane words are laid out as in the Atari ST save. */
+        if (!dm1_v1_original_save_atari_portrait_to_runtime_bytes(
+                bytes + receipt.authenticated_body_end_offset +
+                    (size_t)champion * DM1_V1_AMIGA_SAVE_PORTRAIT_BYTES,
+                dst->portraitBitmap)) {
+            return DM1_V1_AMIGA_SAVE_F0435_ERR_ARGUMENT;
+        }
+        dst->portraitBitmapValid = 1;
         memcpy(dst->name, src->name, sizeof(dst->name));
         memcpy(dst->title, src->title, sizeof(dst->title));
         dst->direction = src->direction;

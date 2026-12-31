@@ -746,6 +746,36 @@ int M11_AssetLoader_InstallDecodedPixels(M11_AssetLoader* loader,
     return 1;
 }
 
+/* DM1 Atari ST and Amiga 1.x/2.x store the champion panel pictures with
+ * their row length rounded up to 16 pixels.  CHAMDRAW.C F0287/F0291/F0292
+ * draw only the box width, so the rest of each row is never on screen.
+ * Keep those visible columns; the later editions store exactly these. */
+static unsigned short m11_dm1_padded_hud_visible_width(
+    unsigned int graphicIndex, unsigned short width) {
+    unsigned short visible = width;
+    if ((graphicIndex >= 7u && graphicIndex <= 8u) ||
+        (graphicIndex >= 37u && graphicIndex <= 39u)) visible = 67u;
+    else if (graphicIndex == 15u) visible = 45u;
+    else if (graphicIndex == 28u) visible = 76u;
+    else if (graphicIndex >= 33u && graphicIndex <= 36u) visible = 18u;
+    return visible < width ? visible : width;
+}
+
+static int m11_install_dm1_padded_pixels(
+    M11_AssetLoader* loader, unsigned int graphicIndex,
+    unsigned char* pixels, unsigned short width, unsigned short height) {
+    const unsigned short visible =
+        m11_dm1_padded_hud_visible_width(graphicIndex, width);
+    unsigned int row;
+    if (visible != width) {
+        for (row = 1u; row < height; ++row)
+            memmove(pixels + (size_t)row * visible,
+                    pixels + (size_t)row * width, visible);
+    }
+    return M11_AssetLoader_InstallDecodedPixels(loader, graphicIndex, pixels,
+                                                visible, height);
+}
+
 const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
                                           unsigned int graphicIndex) {
     const struct MemoryGraphicsDatRuntimeState_Compat* rt;
@@ -879,9 +909,8 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
             free(legacyPixels);
             return NULL;
         }
-        if (!M11_AssetLoader_InstallDecodedPixels(loader, graphicIndex,
-                                                   legacyPixels, legacyWidth,
-                                                   legacyHeight)) {
+        if (!m11_install_dm1_padded_pixels(loader, graphicIndex, legacyPixels,
+                                           legacyWidth, legacyHeight)) {
             free(legacyPixels);
             return NULL;
         }
@@ -906,7 +935,7 @@ const M11_AssetSlot* M11_AssetLoader_Load(M11_AssetLoader* loader,
             free(stPixels);
             return NULL;
         }
-        if (!M11_AssetLoader_InstallDecodedPixels(loader, graphicIndex,
+        if (!m11_install_dm1_padded_pixels(loader, graphicIndex,
                                                    stPixels, stW, stH)) {
             free(stPixels);
             return NULL;

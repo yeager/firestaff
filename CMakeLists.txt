@@ -16687,6 +16687,40 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_TEST_DM1_NATIVE_BOOT=1;FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;save;soak;skip-safe")
 
+    add_executable(test_m11_dm1_panels_real tests/test_m11_dm1_panels_real.c)
+    target_link_libraries(test_m11_dm1_panels_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_panels_real
+        COMMAND test_m11_dm1_panels_real fa6b1aa29e191418713bf2cda93d962e)
+    add_test(NAME m11_dm1_amiga20_panels_real
+        COMMAND test_m11_dm1_panels_real 6a2f135b53c2220f0251fa103e2a6e7e)
+    add_test(NAME m11_dm1_amiga20_original_save_panels_real
+        COMMAND test_m11_dm1_panels_real 6a2f135b53c2220f0251fa103e2a6e7e
+            "Dungeon Master v2.0 (1988)(FTL)[save disk].zip::Dungeon Master v2.0 (1988)(FTL)[save disk].adf::DMGAMEG.DAT")
+    add_test(NAME m11_dm1_amiga36_panels_real
+        COMMAND test_m11_dm1_panels_real 7f9458e4a3972d06e649a6fa85a7f34b)
+    add_test(NAME m11_dm1_atari12_panels_real
+        COMMAND test_m11_dm1_panels_real 9ce2eaf7a9e78620e3f17594437caffa)
+    set_tests_properties(m11_dm1_pc34_panels_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        LABELS "dm1;real-media;hud;skip-safe")
+    set_tests_properties(m11_dm1_amiga20_panels_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Amiga_EN_Version-20.zip"
+        LABELS "dm1;real-media;hud;skip-safe")
+    set_tests_properties(m11_dm1_amiga20_original_save_panels_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Amiga_EN_Version-20.zip"
+        LABELS "dm1;real-media;hud;skip-safe")
+    set_tests_properties(m11_dm1_amiga36_panels_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Amiga_36.zip"
+        LABELS "dm1;real-media;hud;skip-safe")
+    set_tests_properties(m11_dm1_atari12_panels_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 180
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_DM1_PANELS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip"
+        LABELS "dm1;real-media;hud;skip-safe")
+
     add_test(NAME m11_dm1_pc34_soak_modern_real COMMAND test_m11_dm1_pc34_soak_real 1 400)
     set_tests_properties(m11_dm1_pc34_soak_modern_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 600

@@ -1,3 +1,35 @@
+## Fireballs and thrown things on Atari ST and Amiga 2.0
+
+A new game started from Atari ST or Amiga 1.x/2.x media had no free records
+for flying things and explosions. A fireball took the mana and never
+appeared, and a thrown item could not fly. LOADSAVE.C F0434 (STARTND2.C F434)
+adds spare records to a new game. The sixteen numbers stand at the end of
+graphic 559 on the Atari ST 1.2 and Amiga 2.0 disks and equal those of PC 3.4.
+FM Towns now gets them as well, but that has not been tried on its media. The
+event list has the original's size in all these editions too.
+`m11_dm1_*_panels_real` casts a fireball in each edition.
+
+## Panels around the dungeon view in every edition
+
+- In all editions the spell area went black after a spell that was cast while
+  an attack menu was open, and stayed black until the champion could act
+  again. CASTER.C F0394 and MENUS.C F0387 always leave both areas on screen.
+- Atari ST and Amiga 1.x/2.x store the pictures of the champion panels with
+  rows padded to 16 pixels. Firestaff refused them, so those editions had no
+  status boxes, bars or party icons, and no damage pictures. The Amiga had no
+  attack menu either. The damage pictures now use the boxes and text places
+  of graphic 560 (MENUS.C F0385, Atari ST release).
+- An original Amiga save now brings the four portraits it holds. Without them
+  the status boxes stayed away.
+- The spell area is open when the first champion joins (REVIVE.C F0282) and
+  after a game is loaded (START.C F0457). Before, one had to click it first,
+  except in a new PC 3.4 English game.
+- "RESURRECTED" and "REINCARNATED" now appear in the message area of the
+  other editions as well.
+
+`m11_dm1_*_panels_real` checks PC 3.4, Amiga 2.0, Amiga 3.6, Atari ST 1.2 and
+an original Amiga 2.0 save.
+
 ## Wall texts at a distance in Modern
 
 F0107 (ReDMCSB DUNVIEW.C) draws a text as a scribble unless it is on the wall
