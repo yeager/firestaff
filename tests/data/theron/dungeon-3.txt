@@ -186,7 +186,7 @@ go 8 7
 wait 100
 go 8 8
 go 8 7
-wait 2
+callgroups 9 5 10 6 3 20
 go 6 8 0
 until 6 7 0x08 0 300
 until 6 7 0x08 8 300

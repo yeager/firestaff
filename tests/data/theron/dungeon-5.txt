@@ -73,6 +73,7 @@ go 13 2
 grab
 go 18 1 2
 take 6 54
+wait 3
 throw 0
 wait 15
 fetch 6 54

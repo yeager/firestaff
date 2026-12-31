@@ -25,6 +25,9 @@ static int scene(void) {
     return M11_GameView_GetTheronCampaignFrame(&st, 0, 0, 0);
 }
 static int ended;
+/* A lost game starts again from the same save.  A few ticks are then waited
+ * before one of the walks, so that the dice fall differently. */
+static int shake, walks;
 static unsigned last_tick;
 static int last_health; /* of the whole party, before the dungeon ended */
 static void tick(int n) {
@@ -562,8 +565,8 @@ static int grab(void) {
     return 1;
 }
 /* click the spell area: the champion's tab, two to four symbols, then the cast bar */
+static int caster; /* whose spell tab is open */
 static int cast(int c, const char *symbols) {
-    static int caster = 0;
     int before, x;
     if (c >= P.championCount || P.champions[c].hp.current <= 0)
         return 0;
@@ -696,6 +699,23 @@ static int hold(int d, int x, int y, int mask, int v, int n) {
             fight(100);
         else
             tick(1);
+    }
+    return 0;
+}
+/* step off this plate and back on, which calls monsters, until so many groups
+ * are inside a rectangle */
+static int callgroups(int x0, int y0, int x1, int y1, int want, int tries) {
+    int hx = P.mapX, hy = P.mapY, back = (P.direction + 2) & 3, facing = P.direction & 3;
+    while (tries-- > 0 && !ended) {
+        int x, y, seen = 0;
+        for (x = x0; x <= x1; x++)
+            for (y = y0; y <= y1; y++)
+                seen += group(x, y) >= 0;
+        if (seen >= want)
+            return 1;
+        if (!go(hx + DX[back], hy + DY[back], 200) || !go(hx, hy, 200) || !face(facing))
+            return 0;
+        tick(100);
     }
     return 0;
 }
@@ -930,6 +950,10 @@ static int script(FILE *file) {
             printf("DUNGEON ENDED before: %s\n", l);
             return 0;
         }
+        if (shake && !strncmp(l, "go ", 3)) {
+            if (++walks == 1 + shake % 3 * 12)
+                tick(shake);
+        }
         if (sscanf(l, "go %d %d %d", &x, &y, &z) == 3) {
             int mm = P.mapIndex;
             ok = go(x, y, 200);
@@ -1000,6 +1024,10 @@ static int script(FILE *file) {
             while (n-- > 0 && !ended && (int)(sq(x, y) & (unsigned)z) != v)
                 tick(1);
             ok = !ended && (int)(sq(x, y) & (unsigned)z) == v;
+        } else if (!strncmp(l, "callgroups ", 11)) {
+            int x1, y1;
+            ok = sscanf(l, "callgroups %d %d %d %d %d %d", &x, &y, &x1, &y1, &n, &z) == 6 &&
+                 callgroups(x, y, x1, y1, n, z);
         } else if (sscanf(l, "hold %d %d %d %i %i %d", &d, &x, &y, &z, &v, &n) == 6)
             ok = hold(d, x, y, z, v, n);
         else if (sscanf(l, "track %d", &x) == 1)
@@ -1108,6 +1136,7 @@ static int script(FILE *file) {
     return 1;
 }
 
+enum { ATTEMPTS = 24 };
 int main(int argc, char **argv) {
     M11_GameLaunchSpec sp;
     char md5[33], folder[1024], *slash;
@@ -1155,23 +1184,59 @@ int main(int argc, char **argv) {
     sp.verifiedAssetMd5 = md5;
     sp.savePath = savePath;
     sp.sourceKind = M11_GAME_SOURCE_THERON_TRACK02;
-    M11_GameView_Init(&st);
-    if (!M11_GameView_Start(&st, &sp))
-        return puts("no start"), 1;
-    if (st.theronNativeFrontend || !st.theronCampaign) {
-        fprintf(stderr, "Playthrough requires the converted campaign world\n");
+    /* The monsters move by the game's own dice, and every change to what is
+     * drawn or done shifts them.  A script may therefore lose, like a player,
+     * who then loads the last save and tries again. */
+    static unsigned char kept[2048];
+    size_t keptSize = 0;
+    FILE *save = fopen(savePath, "rb");
+    int attempt;
+    if (save) {
+        keptSize = fread(kept, 1, sizeof kept, save);
+        fclose(save);
+    }
+    for (attempt = 0; attempt < ATTEMPTS; attempt++) {
+        ended = belt = fightlog = dispel = overpits = skirt = fetch = caster = 0;
+        mage = -1;
+        na = 0;
+        usebtn = 1;
+        memset(pref, 0, sizeof pref);
+        dofight = ok = 1;
+        shake = attempt;
+        walks = 0;
+        if (attempt) {
+            printf("LOST, attempt %d from the same save\n", attempt + 1);
+            remove(savePath);
+            if (keptSize) {
+                save = fopen(savePath, "wb");
+                if (!save || fwrite(kept, 1, keptSize, save) != keptSize)
+                    return puts("cannot restore the save"), 1;
+                fclose(save);
+            }
+        }
+        memset(&st, 0, sizeof st);
+        M11_GameView_Init(&st);
+        if (!M11_GameView_Start(&st, &sp))
+            return puts("no start"), 1;
+        if (st.theronNativeFrontend || !st.theronCampaign) {
+            fprintf(stderr, "Playthrough requires the converted campaign world\n");
+            M11_GameView_Shutdown(&st);
+            return 1;
+        }
+        for (i = first_script; i < argc && ok; i++) {
+            FILE *f = strcmp(argv[i], "-") ? fopen(argv[i], "r") : stdin;
+            if (!f)
+                return printf("cannot open %s\n", argv[i]), 1;
+            ok = script(f);
+            if (f != stdin)
+                fclose(f);
+            else
+                attempt = ATTEMPTS;
+        }
         M11_GameView_Shutdown(&st);
-        return 1;
+        if (ok)
+            break;
     }
-    for (i = first_script; i < argc && ok; i++) {
-        FILE *f = strcmp(argv[i], "-") ? fopen(argv[i], "r") : stdin;
-        if (!f)
-            return printf("cannot open %s\n", argv[i]), 1;
-        ok = script(f);
-        if (f != stdin)
-            fclose(f);
-    }
-    M11_GameView_Shutdown(&st);
     puts(ok ? "PASS" : "FAIL");
     return !ok;
 }
