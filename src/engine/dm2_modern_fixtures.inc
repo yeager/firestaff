@@ -348,12 +348,12 @@ static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
                 const int seed = id * 997 + n;
                 const float a = 6.2831853f * hash3(mx, my, seed, 111);
                 const float c = 2 * hash3(mx, my, seed, 112) - 1, r = sqrtf(1 - c * c);
-                const float far = cbrtf(hash3(mx, my, seed, 113));
+                const float spread = cbrtf(hash3(mx, my, seed, 113));
                 const float size = (0.013f + 0.012f * hash3(mx, my, seed, 114)) * grow;
                 float way[3], at[3], u[3], v[3], normal[3];
                 beside(frame, 0, 0, r * cosf(a), r * sinf(a), c, way);
                 for (int k = 0; k < 3; ++k) {
-                    at[k] = end[k] + ball * far * way[k] * (k == 1 ? 0.75f : 1.0f);
+                    at[k] = end[k] + ball * spread * way[k] * (k == 1 ? 0.75f : 1.0f);
                     normal[k] = way[k] + (k == 1 ? 0.5f : 0.0f) +
                         0.9f * (hash3(mx, my, seed, 115 + k) - 0.5f);
                     v[k] = hash3(mx, my, seed, 118 + k) - 0.5f - (k == 1 ? 0.5f : 0.0f);
@@ -364,7 +364,7 @@ static void add_tree(const Dm2Frame *frame, float x, float z, int slender)
                 cross3(u, normal, v);
                 for (int k = 0; k < 3; ++k) { u[k] *= 0.62f * size; v[k] *= 2.0f * size; }
                 add_card(at, u, v, normal, hash3(mx, my, seed, 121),
-                         (0.30f + 0.70f * far) * (0.72f + 0.28f * c), 5);
+                         (0.30f + 0.70f * spread) * (0.72f + 0.28f * c), 5);
             }
         }
     }

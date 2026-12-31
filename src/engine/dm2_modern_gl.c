@@ -1151,14 +1151,14 @@ static void add_niche(const Dm2Frame *frame, const Dm2Face *wall,
             if (i != 1 || j != 1)
                 add_part(frame, wall, across[i], up[j], across[i + 1], up[j + 1]);
     for (int i = 0; i < 3; ++i) in[i] = -wall->normal[i];
-    for (int far = 0; far < 2; ++far)
+    for (int back = 0; back < 2; ++back)
         for (int j = 0; j < 2; ++j)
             for (int i = 0; i < 2; ++i)
                 for (int k = 0; k < 3; ++k)
-                    at[far][j][i][k] = wall->corner[k] +
-                        wall->u[k] * (across[i + 1] + (float)far * draw * (i ? -1.0f : 1.0f)) +
-                        wall->v[k] * up[j + 1] + in[k] * deep * (float)far -
-                        (k == 1 ? (float)(far * j) * draw : 0.0f);
+                    at[back][j][i][k] = wall->corner[k] +
+                        wall->u[k] * (across[i + 1] + (float)back * draw * (i ? -1.0f : 1.0f)) +
+                        wall->v[k] * up[j + 1] + in[k] * deep * (float)back -
+                        (k == 1 ? (float)(back * j) * draw : 0.0f);
     first = s_dm2gl.count;
     for (int side = 0; side < 5; ++side) {
         /* Back, sill, lintel and the two cheeks, by corner and two edges. */
@@ -1281,8 +1281,8 @@ static int build_geometry(const DM2_ModernScene *scene)
             const float right = (float)!joins(scene, row, column, 1);
             static const float pit[4] = { 0.09f, 0.91f, 0.09f, 0.91f };
             float hatch[4];
-            const float near = (float)!joins(scene, row, column, 2);
-            const float far = (float)!joins(scene, row, column, 0);
+            const float nearEnd = (float)!joins(scene, row, column, 2);
+            const float farEnd = (float)!joins(scene, row, column, 0);
             if (!is_open(scene, row, column) || !in_view(scene, x + 0.5f, z + 0.5f)) continue;
             if (scene->cells[row][column] & DM2_SCENE_STAIRS) {
                 add_stairs(&frame, x + 0.5f, z + 0.5f,
@@ -1296,23 +1296,23 @@ static int build_geometry(const DM2_ModernScene *scene)
                 add_shaft(&frame, x, z, hatch, ground, ground - 0.95f, 1);
             else
                 add_face(&frame, &(Dm2Face){ {x, ground, z}, {1,0,0}, {0,0,1},
-                    {0,1,0}, {left, right, near, far}, 1 });
+                    {0,1,0}, {left, right, nearEnd, farEnd}, 1 });
             if (scene->cells[row][column] & DM2_SCENE_HOLE)
                 add_shaft(&frame, x, z, pit, roof, roof + 0.60f, 2);
             else if (!scene->sky && find_hatch(scene, x, z, 1, hatch))
                 add_shaft(&frame, x, z, hatch, roof, roof + 0.60f, 2);
             else if (!scene->sky)
                 add_face(&frame, &(Dm2Face){ {x, roof, z}, {1,0,0}, {0,0,1},
-                    {0,-1,0}, {left, right, near, far}, 2 });
-            if (far > 0)
+                    {0,-1,0}, {left, right, nearEnd, farEnd}, 2 });
+            if (farEnd > 0)
                 add_wall(scene, &frame, &(Dm2Face){ {x, ground, z + 1}, {1,0,0},
                     {0, top - ground, 0}, {0,0,-1}, {left, right, 1, open}, 0 }, row, column, 0);
             if (left > 0)
                 add_wall(scene, &frame, &(Dm2Face){ {x, ground, z}, {0,0,1},
-                    {0, top - ground, 0}, {1,0,0}, {near, far, 1, open}, 0 }, row, column, 3);
+                    {0, top - ground, 0}, {1,0,0}, {nearEnd, farEnd, 1, open}, 0 }, row, column, 3);
             if (right > 0)
                 add_wall(scene, &frame, &(Dm2Face){ {x + 1, ground, z}, {0,0,1},
-                    {0, top - ground, 0}, {-1,0,0}, {near, far, 1, open}, 0 }, row, column, 1);
+                    {0, top - ground, 0}, {-1,0,0}, {nearEnd, farEnd, 1, open}, 0 }, row, column, 1);
             if (scene->style == 2 && row >= DM2_SCENE_BEHIND - 1 &&
                 !(scene->cells[row][column] & DM2_SCENE_PIT))
                 add_grass(&frame, x + 0.5f, z + 0.5f);
@@ -1576,9 +1576,9 @@ static int draw_scene(const DM2_ModernScene *scene, uint8_t *rgba, int stride)
         if (scene->gap[1] > scene->gap[0]) {
             /* A little overlap for the filter at the seam. */
             const float scale = (float)width / (2.0f * frame[2]), left = frame[0] - frame[2];
-            const int near = (int)((scene->gap[0] - left + 1.0f) * scale);
-            const int far = (int)((scene->gap[1] - left - 1.0f) * scale);
-            g->Scissor(part ? far : 0, 0, part ? width - far : near, height);
+            const int nearEnd = (int)((scene->gap[0] - left + 1.0f) * scale);
+            const int farEnd = (int)((scene->gap[1] - left - 1.0f) * scale);
+            g->Scissor(part ? farEnd : 0, 0, part ? width - farEnd : nearEnd, height);
         }
         draw_stone(scene, lens, frame, count, changed && !part);
         draw_bodies(scene, lens, frame);
