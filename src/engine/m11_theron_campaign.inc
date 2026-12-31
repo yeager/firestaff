@@ -9,6 +9,7 @@
  * same backup RAM image the original writes. */
 #include "theron_dm1_campaign.h"
 #include "theron_dm1_shell.h"
+#include "theron_jp_font.h"
 
 #define M11_THERON_GRAPHICS_PATH "theron-dm1::1/GRAPHICS.DAT"
 #define M11_THERON_DUNGEON_PATH "theron-dm1::1/DUNGEON.DAT"
@@ -39,8 +40,6 @@ typedef struct {
     unsigned jpMessageCount;
     uint32_t jpMessageTick;
     int jpMessageDungeon;
-    uint8_t* systemCard;
-    TheronV1SceneJpBiosGlyphSource jpFont;
     TheronDm1Shell* shell;
     int phase;
     int exitReason;
@@ -201,43 +200,6 @@ static int m11_theron_campaign_ends_with(const char* path, const char* ext)
     return n > e && SDL_strcasecmp(path + n - e, ext) == 0;
 }
 
-/* The Japanese shell reads its glyphs from the original System Card 3.
- * Keep the authenticated card alive until the shell has been destroyed. */
-static int m11_theron_campaign_jp_font(M11_TheronCampaign* c,
-    const uint8_t* track, size_t size, const char* md5,
-    const char* path, const char* dataDir)
-{
-    char roots[4][FIRESTAFF_THERON_MEDIA_PATH_CAPACITY] = {{0}};
-    char candidate[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
-    char originals[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
-    const char* explicitPath = getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
-    size_t cardSize = 0;
-    if (explicitPath && explicitPath[0]) {
-        c->systemCard = m11_theron_native_load(explicitPath, &cardSize);
-    } else {
-        if (dataDir && FSP_DirExists(dataDir))
-            snprintf(roots[0], sizeof(roots[0]), "%s", dataDir);
-        else if (path)
-            (void)FSP_ParentDir(roots[0], sizeof(roots[0]), path);
-        if (FSP_GetDefaultOriginalsDir(originals, sizeof(originals))) {
-            (void)FSP_JoinPath(roots[1], sizeof(roots[1]), originals, "theron");
-            (void)FSP_JoinPath(roots[2], sizeof(roots[2]), originals, "firmware");
-            snprintf(roots[3], sizeof(roots[3]), "%s", originals);
-        }
-        for (unsigned i = 0; i < 4 && !c->systemCard; ++i) {
-            if (roots[i][0] && FSP_JoinPath(candidate, sizeof(candidate),
-                    roots[i], "syscard3.pce") && FSP_FileExists(candidate))
-                c->systemCard = m11_theron_native_load(candidate, &cardSize);
-        }
-    }
-    if (!c->systemCard || !theron_v1_scene_jp_bios_glyph_read(
-            track, size, md5, c->systemCard, cardSize, &c->jpFont)) {
-        fprintf(stderr, "Theron: authenticated System Card 3 required for Japanese scenes\n");
-        return 0;
-    }
-    return 1;
-}
-
 static int m11_theron_campaign_open_media(M11_TheronCampaign* c,
                                           const char* path, const char* md5,
                                           const char* dataDir)
@@ -305,8 +267,6 @@ static int m11_theron_campaign_open_media(M11_TheronCampaign* c,
                 track, sizeof(track), &c->toc);
     }
     if (!data) return 0;
-    if (jp && !m11_theron_campaign_jp_font(c, data, size, md5, path, dataDir))
-        return 0;
     if (!theron_dm1_disc_open(data, size, &c->disc)) {
         uint8_t* user = NULL;
         size_t userSize = 0;
@@ -389,7 +349,6 @@ static void m11_theron_campaign_close(void* campaign)
     if (c->jpzip.cue) theron_v1_native_jp_zip_close(&c->jpzip);
     if (c->zip.img) theron_v1_native_zip_close(&c->zip);
     free(c->ownedUserData);
-    free(c->systemCard);
     free(c->music);
     free(c);
 }
@@ -428,9 +387,7 @@ static int m11_theron_campaign_open(M11_GameViewState* state,
     if (!c) return 0;
     if (!m11_theron_campaign_open_media(c, spec->verifiedAssetPath,
                                         spec->verifiedAssetMd5, spec->dataDir) ||
-        !(c->shell = theron_dm1_shell_create(&c->disc)) ||
-        (c->disc.edition == THERON_DM1_EDITION_JP &&
-         !theron_dm1_shell_set_jp_font(c->shell, &c->jpFont))) {
+        !(c->shell = theron_dm1_shell_create(&c->disc))) {
         m11_theron_campaign_close(c);
         return 0;
     }
@@ -798,7 +755,6 @@ int M11_GameView_TheronCampaignActive(const M11_GameViewState* state)
     return m11_theron_campaign(state) != NULL;
 }
 
-/* The campaign owns the authenticated System Card for the dungeon. */
 static int m11_theron_campaign_draw_jp_name(const M11_GameViewState* state,
     unsigned char* pixels, int width, int height, int x, int y,
     int clipWidth, int icon, unsigned char color)
@@ -811,7 +767,7 @@ static int m11_theron_campaign_draw_jp_name(const M11_GameViewState* state,
     size_t i = 0u;
     while (i < 64u && name[i] && !(name[i] & 0x80u)) ++i;
     if (i == 64u || !name[i]) return 0;
-    return theron_v1_scene_jp_bios_name_raster(&c->jpFont, name, 64u,
+    return theron_jp_font_draw_name(name, 64u,
         pixels, width, height, x, y - 10, clipWidth, color);
 }
 
@@ -829,7 +785,7 @@ static int m11_theron_campaign_jp_text(const M11_GameViewState* state,
     return theron_dm1_jp_text(&c->jpTextPool, (unsigned)index, text, length);
 }
 
-/* Rasterize a line with the authenticated System Card glyphs. The host
+/* Draw one line of Japanese text. The host
  * viewport can be smaller than the original JP surface. Use bounded
  * nearest-neighbour scaling to keep a complete source line on the surface. */
 static int m11_theron_campaign_jp_line(const M11_TheronCampaign* c,
@@ -837,7 +793,7 @@ static int m11_theron_campaign_jp_line(const M11_TheronCampaign* c,
     unsigned char* pixels, int width, int height, int x, int y,
     int cellSize, unsigned char color)
 {
-    return c && theron_v1_scene_jp_bios_line_raster(&c->jpFont, text, length,
+    return c && theron_jp_font_draw_line(text, length,
         cells, pixels, width, height, x, y, cellSize, color);
 }
 
@@ -880,8 +836,8 @@ static int m11_theron_campaign_draw_jp_wall_text(const M11_GameViewState* state,
     if (cellSize < 8 ||
         !m11_restore_dm1_f0107_inscription_wall_patch(state, pixels, width, height))
         return 0;
-    /* The PC M648 slot is transparent in JP conversions. The native
-     * BIOS glyph has no color, so use the host's white text palette index. */
+    /* The PC M648 slot is transparent in JP conversions. The
+     * letters have no color, so use the host's white text palette index. */
     for (int line = 0; line < lines; ++line) {
         int n = 0;
         int x = M11_VIEWPORT_X + 112 - cells[line] * cellSize / 2;
@@ -963,7 +919,7 @@ static int m11_theron_campaign_print_jp_message(M11_GameViewState* state, int in
             if (p >= length) return 0;
             second = text[p++]; glyph[1] = second; n = 2;
         }
-        if (!theron_v1_scene_jp_bios_glyph(&c->jpFont, first, second, 1, bitmap))
+        if (!theron_jp_font_glyph(first, second, bitmap))
             return 0;
         if (!cells) {
             if (count == 2) { memcpy(rows[0], rows[1], 29); count = 1; }

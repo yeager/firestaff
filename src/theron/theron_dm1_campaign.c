@@ -171,8 +171,14 @@ static uint32_t operand16(const Block* b, uint32_t offset)
            ((uint32_t)block_byte(b, offset + 1u) << 8);
 }
 
-/* The low part of the program sits three bytes later in the last dungeon of
- * the Japanese disc. */
+/* From 0x440 on, the low part of the program sits three bytes later in the
+ * last dungeon of the Japanese disc. */
+static uint32_t low_site(const Block* b, uint32_t offset)
+{
+    return b->edition == THERON_DM1_EDITION_JP && b->dungeon == 6 &&
+           offset >= 0x440u && offset < 0x1ee0u ? offset + 3u : offset;
+}
+
 static void shift_low_operands(OperandMap* at, uint32_t delta)
 {
     at->thingSize += delta;
@@ -184,6 +190,10 @@ static void shift_low_operands(OperandMap* at, uint32_t delta)
     at->objectInfoIndex += delta;
     at->objectInfoLow += delta;
     at->objectInfoHigh += delta;
+    at->iconBank += delta;
+    at->iconLow += delta;
+    at->iconHigh += delta;
+    at->iconPage += delta;
 }
 
 static int block_open(const TheronDm1Disc* disc, int dungeon, Block* b)
@@ -1254,19 +1264,22 @@ static void build_view(const Block* b, Graphic* set)
         }
     }
     {
-        uint32_t base = b->edition == THERON_DM1_EDITION_JP ? 0x101c6u : 0x101d4u;
+        /* The Japanese program draws the ceiling with one call where the
+         * American one uses three: left, left mirrored and middle. */
+        int jp = b->edition == THERON_DM1_EDITION_JP;
+        uint32_t base = jp ? 0x101c6u : 0x101d4u;
         Picture ceiling[2], floorPic;
-        int left = load_at(b, base, &ceiling[0]);
+        int left = !jp && load_at(b, base, &ceiling[0]);
         int middle = load_at(b, base + 14u, &ceiling[1]);
         int ground = load_at(b, base + 21u, &floorPic);
         /* The original leaves the far distance black.  Its plain floor and
          * ceiling are the ones the PC version shows mirrored. */
-        if (graphic_new(set, 79, 224, 39, 0u) && left && middle) {
+        if (graphic_new(set, 79, 224, 39, 0u) && (left || jp) && middle) {
             int x, y;
             for (y = 0; y < 39; ++y) {
                 for (x = 0; x < 224; ++x) {
                     uint8_t colour;
-                    if (view_pixel(&ceiling[0], x, y, 1, &colour) ||
+                    if ((left && view_pixel(&ceiling[0], x, y, 1, &colour)) ||
                         view_pixel(&ceiling[1], x, y, 0, &colour)) {
                         graphic_put(&set[79], 223 - x, y, colour);
                     }
@@ -1351,7 +1364,7 @@ static void build_view(const Block* b, Graphic* set)
 static void draw_site(const Block* b, Graphic* g, uint32_t us, uint32_t jp, int x, int y)
 {
     Picture pic;
-    if (!load_at(b, b->edition == THERON_DM1_EDITION_JP ? jp : us, &pic)) return;
+    if (!load_at(b, low_site(b, b->edition == THERON_DM1_EDITION_JP ? jp : us), &pic)) return;
     graphic_draw(g, &pic, x, y, kColour);
     picture_free(&pic);
 }
@@ -1453,7 +1466,7 @@ static void build_interface(const Block* b, Graphic* set, const PictureTable* ic
     panel_base(set, 40, 6u);
     if (set[40].pixels) draw_site(b, &set[40], 0xabd, 0xab7, 16, 0);
     if (graphic_new(set, 28, 76, 14, 0u) &&
-        load_at(b, b->edition == THERON_DM1_EDITION_JP ? 0x90bu : 0x911u, &pic)) {
+        load_at(b, low_site(b, b->edition == THERON_DM1_EDITION_JP ? 0x90bu : 0x911u), &pic)) {
         /* One figure seen from above, turned for the four directions.  It
          * faces right on the disc; colour 12 takes the champion's colour. */
         for (i = 0; i < 4; ++i) {
@@ -2172,8 +2185,7 @@ int theron_dm1_build_screen(const TheronDm1Disc* disc, int dungeon,
             rgb[2] = (uint8_t)(((word & 7u) * 255u + 3u) / 7u);
         }
     }
-    /* The last Japanese dungeon has its low code three bytes further on. */
-    at = b.edition != THERON_DM1_EDITION_JP ? 0x911u : dungeon == 6 ? 0x90eu : 0x90bu;
+    at = low_site(&b, b.edition == THERON_DM1_EDITION_JP ? 0x90bu : 0x911u);
     if (!load_at(&b, at, &pic)) return 0;
     memset(screen->figure, 0xff, sizeof(screen->figure));
     for (y = 0; y < 16; ++y) {

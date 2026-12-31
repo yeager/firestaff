@@ -1,7 +1,7 @@
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_dm1_campaign.h"
 #include "asset_loader_m11.h"
-#include "theron_v1_scene_jp_bios_glyph.h"
+#include "theron_jp_font.h"
 #include "theron_v1_track02.h"
 
 #include <assert.h>
@@ -24,20 +24,15 @@ static uint8_t *read_file(const char *path, size_t *size)
 int main(void)
 {
     const char *track = getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
-    const char *card_path = getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
-    if (!track || !card_path) return 77;
+    if (!track) return 77;
 
-    size_t raw_size, card_size, user_size;
+    size_t raw_size, user_size;
     uint8_t *raw = read_file(track, &raw_size);
-    uint8_t *card = read_file(card_path, &card_size);
     uint8_t *user = NULL;
     assert(theron_v1_track02_raw_bytes_match_md5(raw, raw_size, THERON_TRACK02_MD5_JP_BIN));
     assert(theron_dm1_user_data_alloc(raw, raw_size, &user, &user_size));
     TheronDm1Disc disc;
     assert(theron_dm1_disc_open(user, user_size, &disc));
-    TheronV1SceneJpBiosGlyphSource font;
-    assert(theron_v1_scene_jp_bios_glyph_read(raw, raw_size, THERON_TRACK02_MD5_JP_BIN,
-                                             card, card_size, &font));
 
     unsigned texts = 0, glyphs = 0;
     for (int dungeon = 0; dungeon < 7; dungeon++) {
@@ -48,7 +43,7 @@ int main(void)
         assert(M11_AssetLoader_InitFromBuffer(&loader, art, (long)art_size));
         const M11_AssetSlot *font_slot = M11_AssetLoader_Load(&loader, 258);
         const M11_AssetSlot *wall_slot = M11_AssetLoader_Load(&loader, 97);
-        /* Japanese M648 is transparent. The System Card supplies the glyphs. */
+        /* Japanese M648 is transparent. theron_jp_font has the letters. */
         assert(font_slot && font_slot->pixels && font_slot->width == 288 && font_slot->height == 8);
         assert(wall_slot && wall_slot->pixels && wall_slot->width == 160 && wall_slot->height == 111);
 
@@ -66,7 +61,7 @@ int main(void)
                     assert(pos < length && text[pos] != '\n');
                     second = text[pos++];
                 }
-                assert(theron_v1_scene_jp_bios_glyph(&font, first, second, 1, rows));
+                assert(theron_jp_font_glyph(first, second, rows));
                 glyphs++;
             }
 
@@ -77,7 +72,7 @@ int main(void)
                 starts[lines] = pos;
                 while (pos < length && text[pos] != '\n') pos++;
                 ends[lines] = pos;
-                assert(theron_v1_scene_jp_bios_line_raster(&font, text + starts[lines],
+                assert(theron_jp_font_draw_line(text + starts[lines],
                     pos - starts[lines], &counts[lines], NULL, 0, 0, 0, 0, 16, 15));
                 if (counts[lines] > maximum) maximum = counts[lines];
                 lines++;
@@ -91,7 +86,7 @@ int main(void)
             for (int line = 0; line < lines; line++) {
                 int count = 0, x = 112 - counts[line] * scale / 2;
                 int y = 68 - lines * 8 + line * 16;
-                assert(theron_v1_scene_jp_bios_line_raster(&font, text + starts[line],
+                assert(theron_jp_font_draw_line(text + starts[line],
                     ends[line] - starts[line], &count, surface, 320, 200, x, y, scale, 15));
                 assert(count == counts[line]);
             }
@@ -112,7 +107,6 @@ int main(void)
     assert(texts == 41 && glyphs == 457);
     printf("PASS %u native texts and %u glyphs\n", texts, glyphs);
     free(raw);
-    free(card);
     free(user);
     return 0;
 }

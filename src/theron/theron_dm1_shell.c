@@ -1,5 +1,5 @@
 #include "theron_dm1_shell.h"
-#include "theron_v1_scene_jp_bios_glyph.h"
+#include "theron_jp_font.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -66,7 +66,7 @@ typedef struct {
     uint16_t text;
     int x, y, startX, startY;
     int lines, linesLeft;
-    int fg, bg, typed, autoPage, held, pageWait, blink;
+    int fg, bg, typed, autoPage, held, pageWait, blink, wrap;
     int window;            /* close and clear a window at the end */
     int innerX, innerY, innerW, innerH;
 } ShellText;
@@ -79,7 +79,6 @@ typedef struct {
 
 struct TheronDm1Shell {
     TheronDm1Disc disc;
-    TheronV1SceneJpBiosGlyphSource jpFont;
     uint32_t directory;     /* byte offset of the file directory */
     uint32_t directorySector;
     uint32_t scripts;       /* byte offset of the main script bank */
@@ -526,11 +525,16 @@ static void cycle_tick(TheronDm1Shell* s) {
     if (s->cycleWait) --s->cycleWait;
 }
 
+static int is_jp(const TheronDm1Shell* s) {
+    return s->disc.edition == THERON_DM1_EDITION_JP;
+}
+
 /* --- text ---------------------------------------------------------------- */
 
-/* The two text palettes at $5E5F of the first program bank ($5E4D). */
+/* The two text palettes at $5E5F of the first program bank ($5E4D), $5E8F in
+ * the Japanese program ($5E7D). */
 static void text_palette(TheronDm1Shell* s) {
-    size_t at = (size_t)s->engine + 0x1e5fu;
+    size_t at = (size_t)s->engine + (is_jp(s) ? 0x1e8fu : 0x1e5fu);
     unsigned int i;
     if (at + 64 > s->disc.userDataSize) return;
     for (i = 0; i < 32u; ++i)
@@ -563,13 +567,12 @@ static void put_tile(TheronDm1Shell* s, unsigned int address,
     }
 }
 
-/* The Japanese script uses Shift-JIS pairs. Each BIOS bitmap occupies
+/* The Japanese script uses Shift-JIS pairs. Each letter occupies
  * four 8x8 cells in the shell's tile map. */
 static int put_jp_glyph(TheronDm1Shell* s, unsigned int high,
                         unsigned int low, int x, int y, int fg, int bg) {
     uint8_t rows[32], tile[8];
-    if (!theron_v1_scene_jp_bios_glyph(&s->jpFont,
-            (uint8_t)(high?high:low),(uint8_t)(high?low:0),1,rows)) {
+    if (!theron_jp_font_glyph((uint8_t)(high?high:low),(uint8_t)(high?low:0),rows)) {
         s->unknown=(int)(high<<8|low);
         s->status=THERON_DM1_SHELL_FAILED;
         return 0;
@@ -606,9 +609,32 @@ static int put_jp_glyph(TheronDm1Shell* s, unsigned int high,
     return 1;
 }
 
-static int jp_lead(const TheronDm1Shell* s,unsigned int c) {
-    return s->disc.edition==THERON_DM1_EDITION_JP &&
-        ((c>=0x81u && c<=0x9fu) || (c>=0xe0u && c<=0xefu));
+enum { TEXT_END, TEXT_LINE, TEXT_AT_ONCE, TEXT_TYPED, TEXT_PAUSE, TEXT_AUTO,
+       TEXT_GLYPH };
+
+/* Reads one letter or control code.  The American texts hold bytes.  The
+ * Japanese ones hold two-byte letters only, and six punctuation marks in
+ * them are control codes ($5097-$50F3 and $5989 of the program). */
+static int text_code(const TheronDm1Shell* s, const ShellFile* f,
+                     unsigned int* at, unsigned int* high, unsigned int* low) {
+    *high = 0;
+    *low = file8(f, (*at)++);
+    if (!is_jp(s)) return *low < 6 ? (int)*low : TEXT_GLYPH;
+    *high = *low;
+    *low = file8(f, (*at)++);
+    if (!*high) return TEXT_END;
+    if (*high == 0x81u) {
+        switch (*low) {
+        case 0x97: return TEXT_END;
+        case 0x8f: return TEXT_LINE;
+        case 0x4e: return TEXT_AT_ONCE;
+        case 0x50: return TEXT_TYPED;
+        case 0x4f: return TEXT_PAUSE;
+        case 0x96: return TEXT_AUTO;
+        default: break;
+        }
+    }
+    return TEXT_GLYPH;
 }
 
 static void put_glyph(TheronDm1Shell* s, int c, int x, int y, int fg, int bg) {
@@ -712,28 +738,28 @@ static void text_print_now(TheronDm1Shell* s, unsigned int at, int x, int y,
     const ShellFile* f = shell_file(s, s->textFile);
     int column = x, guard;
     for (guard = 0; guard < 2048; ++guard) {
-        unsigned int c = file8(f, at++);
-        if (!c || (s->disc.edition==THERON_DM1_EDITION_JP && c==0xffu)) return;
-        if (c == 1) {
+        unsigned int high, low;
+        int code = text_code(s, f, &at, &high, &low);
+        if (code == TEXT_END) return;
+        if (code == TEXT_LINE) {
             column = x;
-            ++y;
-        } else if (jp_lead(s,c)) {
-            unsigned int low=file8(f,at++);
-            if (put_jp_glyph(s,c,low,column,y,fg,bg)) column+=2;
-        } else if (c >= 0x20 && s->disc.edition==THERON_DM1_EDITION_JP) {
-            if (put_jp_glyph(s,0,c,column,y,fg,bg)) column+=2;
-        } else if (c >= 0x20) {
-            put_glyph(s, (int)c, column++, y, fg, bg);
+            y += is_jp(s) ? 2 : 1;
+        } else if (code != TEXT_GLYPH) {
+            continue;
+        } else if (is_jp(s)) {
+            put_jp_glyph(s, high, low, column, y, fg, bg);
+            column += 2;
+        } else if (low >= 0x20) {
+            put_glyph(s, (int)low, column++, y, fg, bg);
         }
     }
 }
 
-static unsigned int skip_strings(const ShellFile* f, unsigned int at,
-                                 int count) {
-    while (count-- > 0) {
-        while (file8(f, at)) ++at;
-        ++at;
-    }
+static unsigned int skip_strings(const TheronDm1Shell* s, const ShellFile* f,
+                                 unsigned int at, int count) {
+    unsigned int high, low, guard = 0;
+    while (count > 0 && guard++ < 0x10000u)
+        if (text_code(s, f, &at, &high, &low) == TEXT_END) --count;
     return at;
 }
 
@@ -785,10 +811,14 @@ static void text_commands(TheronDm1Shell* s, unsigned int at, int textIndex,
             t->fg = (int)file8(f, at + 7);
             t->bg = (int)file8(f, at + 6);
             t->lines = t->linesLeft = (int)file8(f, at + 9);
-            t->text = (uint16_t)skip_strings(f, file16(f, at + 10), textIndex);
-            if (file8(f, t->text) == 5) {
-                t->autoPage = 1;
-                ++t->text;
+            t->text = (uint16_t)skip_strings(s, f, file16(f, at + 10),
+                                             textIndex);
+            {
+                unsigned int next = t->text, high, low;
+                if (text_code(s, f, &next, &high, &low) == TEXT_AUTO) {
+                    t->autoPage = 1;
+                    t->text = (uint16_t)next;
+                }
             }
             return;
         }
@@ -805,10 +835,11 @@ static int text_page_done(TheronDm1Shell* s, unsigned int pressed) {
     ShellText* t = &s->text;
     if (t->autoPage) return --t->pageWait <= 0;
     if (++t->blink >= 16) t->blink = 0;
-    highlight(s, t->x > t->startX ? t->x - 1 : t->x, t->y, 1, 1,
+    highlight(s, t->x > t->startX ? t->x - 1 : t->x, t->y, 1, is_jp(s) ? 2 : 1,
               t->blink >= 8);
     if (!pressed) return 0;
-    highlight(s, t->x > t->startX ? t->x - 1 : t->x, t->y, 1, 1, 0);
+    highlight(s, t->x > t->startX ? t->x - 1 : t->x, t->y, 1,
+              is_jp(s) ? 2 : 1, 0);
     return 1;
 }
 
@@ -839,8 +870,11 @@ static int text_tick(TheronDm1Shell* s, unsigned int pressed) {
         }
     }
     for (guard = 0; guard < 512; ++guard) {
-        unsigned int c = file8(f, t->text);
-        if (!c || (s->disc.edition==THERON_DM1_EDITION_JP && c==0xffu)) {
+        unsigned int next = t->text, high = 0, low = 0;
+        int step = is_jp(s) ? 2 : 1;
+        int full = t->x - t->startX + step > t->innerW;
+        int code = t->wrap ? TEXT_LINE : text_code(s, f, &next, &high, &low);
+        if (code == TEXT_END) {
             t->held = 1;
             if (t->autoPage) {
                 t->active = 0;
@@ -851,37 +885,40 @@ static int text_tick(TheronDm1Shell* s, unsigned int pressed) {
             t->pageWait = 1;
             return 0;
         }
-        if (c != 1 && t->x - t->startX + ((s->disc.edition==THERON_DM1_EDITION_JP && c>=0x20)?2:1) > t->innerW) {
-            /* A full line goes on below; a line end right after it does not
-             * count twice ($505F). */
-            c = 1;
+        /* A full line goes on below; a line end right after it does not
+         * count twice ($505F).  The Japanese program also takes one other
+         * control code along before it turns the line. */
+        if (t->wrap) {
+            t->wrap = 0;
+        } else if (full && code != TEXT_LINE) {
+            if (is_jp(s) && code != TEXT_GLYPH && code != TEXT_AUTO) {
+                t->text = (uint16_t)next;
+                t->wrap = 1;
+            } else {
+                code = TEXT_LINE;
+            }
         } else {
-            ++t->text;
+            t->text = (uint16_t)next;
         }
-        if (c == 1) {
+        if (code == TEXT_LINE) {
             if (--t->linesLeft == 0) {
                 t->pageWait = t->autoPage ? 260 : 1;
                 return 0;
             }
             t->x = t->startX;
-            ++t->y;
-        } else if (c == 2) {
+            t->y += step;
+        } else if (code == TEXT_AT_ONCE) {
             t->typed = 0;
-        } else if (c == 3) {
+        } else if (code == TEXT_TYPED) {
             t->typed = 1;
-        } else if (c == 4) {
+        } else if (code == TEXT_PAUSE) {
             t->held = 2;
             t->pageWait = 1;
             return 0;
-        } else if (jp_lead(s,c)) {
-            unsigned int low=file8(f,t->text++);
-            if (put_jp_glyph(s,c,low,t->x,t->y,t->fg,t->bg)) t->x+=2;
-            if (t->typed && !s->held) return 0;
-        } else if (c >= 0x20 && s->disc.edition==THERON_DM1_EDITION_JP) {
-            if (put_jp_glyph(s,0,c,t->x,t->y,t->fg,t->bg)) t->x+=2;
-            if (t->typed && !s->held) return 0;
-        } else if (c >= 0x20) {
-            put_glyph(s, (int)c, t->x++, t->y, t->fg, t->bg);
+        } else if (code == TEXT_GLYPH && (is_jp(s) || low >= 0x20)) {
+            if (is_jp(s)) put_jp_glyph(s, high, low, t->x, t->y, t->fg, t->bg);
+            else put_glyph(s, (int)low, t->x, t->y, t->fg, t->bg);
+            t->x += step;
             if (t->typed && !s->held) return 0;
         }
     }
@@ -1556,15 +1593,6 @@ TheronDm1Shell* theron_dm1_shell_create(const TheronDm1Disc* disc) {
     return s;
 }
 
-int theron_dm1_shell_set_jp_font(TheronDm1Shell* s,
-                                  const TheronV1SceneJpBiosGlyphSource* font) {
-    uint8_t rows[32];
-    if (!s || s->disc.edition!=THERON_DM1_EDITION_JP ||
-        !theron_v1_scene_jp_bios_glyph(font,0x81,0x40,1,rows)) return 0;
-    s->jpFont=*font;
-    return 1;
-}
-
 void theron_dm1_shell_destroy(TheronDm1Shell* s) {
     int i;
     if (!s) return;
@@ -1592,10 +1620,6 @@ int theron_dm1_shell_take_save_changed(TheronDm1Shell* s) {
 void theron_dm1_shell_start(TheronDm1Shell* s, TheronDm1ShellEntry entry,
                             int dungeon) {
     if (!s) return;
-    if (s->disc.edition==THERON_DM1_EDITION_JP && !s->jpFont.tag) {
-        s->status=THERON_DM1_SHELL_FAILED;
-        return;
-    }
     memcpy(s->mem, s->disc.userData + s->scripts, MEM_SIZE);
     memset(s->vars, 0, sizeof(s->vars));
     memset(s->vram, 0, sizeof(s->vram));

@@ -1,4 +1,4 @@
-#include "theron_v1_scene_jp_bios_glyph.h"
+#include "theron_jp_font.h"
 #include "firestaff_cp932.h"
 #include "theron_v1_dungeon_handoff.h"
 #include "theron_dm1_campaign.h"
@@ -33,19 +33,9 @@ int main(void)
     assert(theron_dm1_user_data_alloc(raw,(size_t)len,&user,&usize));
     TheronDm1Disc disc;
     assert(theron_dm1_disc_open(user,usize,&disc) && disc.edition==THERON_DM1_EDITION_JP);
-    const char *cardPath=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
-    uint8_t *card=NULL;
-    TheronV1SceneJpBiosGlyphSource font;
-    if(cardPath) {
-        FILE *cf=fopen(cardPath,"rb"); assert(cf);
-        card=malloc(THERON_V1_JP_SYSTEM_CARD_SIZE); assert(card);
-        assert(fread(card,1,THERON_V1_JP_SYSTEM_CARD_SIZE,cf)==THERON_V1_JP_SYSTEM_CARD_SIZE);
-        assert(fgetc(cf)==EOF); fclose(cf);
-        assert(theron_v1_scene_jp_bios_glyph_read(raw,(size_t)len,
-            THERON_TRACK02_MD5_JP_BIN,card,THERON_V1_JP_SYSTEM_CARD_SIZE,&font));
-    }
     static const unsigned maps[]={4,8,5,6,3,4,4};
     static const unsigned offsets[]={0x1891d,0x18d50,0x19261,0x18b47,0x193cb,0x18860,0x19043};
+    static const unsigned panels[]={8,9,14,17,18,19,23,25,28,29,30,31,32,40};
     unsigned failures=0;
     for(int d=0;d<7;d++) {
         uint8_t *map=NULL,*art=NULL,*map2=NULL,*art2=NULL;
@@ -80,22 +70,21 @@ int main(void)
             char utf8[384];
             assert(firestaff_cp932_to_utf8((const char *)art+namesAt+at,end-at,
                                            utf8,sizeof utf8)>=0);
-            if(card) {
+            {
                 uint8_t pixels[32*16], rows[32];
                 memset(pixels,0,sizeof pixels);
-                assert(theron_v1_scene_jp_bios_name_raster(&font,
-                    art+namesAt+at,end-at+1u,pixels,32,16,0,0,32,7));
+                assert(theron_jp_font_draw_name(art+namesAt+at,end-at+1u,pixels,32,16,0,0,32,7));
                 if(end>at) {
                     uint8_t first=art[namesAt+at];
                     uint8_t second=(first&0x80u)?art[namesAt+at+1u]:0u;
-                    assert(theron_v1_scene_jp_bios_glyph(&font,first,second,1,rows));
+                    assert(theron_jp_font_glyph(first,second,rows));
                     for(int y=0;y<16;y++) for(int x=0;x<16;x++)
                         assert(pixels[y*32+x]==((rows[y*2+x/8]&(0x80u>>(x&7)))?7:0));
                 }
                 /* Invalid trailing lead must leave the entire image unchanged. */
                 uint8_t bad[]={0x82,0};
                 memset(pixels,0x55,sizeof pixels);
-                assert(!theron_v1_scene_jp_bios_name_raster(&font,bad,sizeof bad,
+                assert(!theron_jp_font_draw_name(bad,sizeof bad,
                     pixels,32,16,0,0,32,7));
                 for(size_t k=0;k<sizeof pixels;k++) assert(pixels[k]==0x55);
             }
@@ -150,7 +139,20 @@ int main(void)
                     const M11_AssetSlot *slot=M11_AssetLoader_Load(&loader,i);
                     if(!slot || !slot->pixels || !slot->width || !slot->height) {
                         fprintf(stderr,"dungeon %d bitmap %u rejected\n",d,i); failures++;
-                    } else decoded++;
+                    } else {
+                        decoded++;
+                        /* The ceiling fills the top row of the view. */
+                        if(i==79) assert(slot->pixels[0] && slot->pixels[112]);
+                        /* The panels are the same in all seven dungeons. */
+                        for(unsigned k=0;k<sizeof panels/sizeof panels[0];k++) {
+                            static unsigned long long first[sizeof panels/sizeof panels[0]];
+                            if(panels[k]!=i) continue;
+                            unsigned long long now=fingerprint(slot->pixels,
+                                (size_t)slot->width*slot->height);
+                            if(d==0) first[k]=now;
+                            assert(first[k]==now);
+                        }
+                    }
                 }
             }
             M11_AssetLoader_Shutdown(&loader);

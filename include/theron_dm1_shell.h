@@ -2,7 +2,6 @@
 #define THERON_DM1_SHELL_H
 
 #include "theron_dm1_campaign.h"
-#include "theron_v1_scene_jp_bios_glyph.h"
 
 /*
  * The part of Theron's Quest that surrounds the seven dungeons: opening,
@@ -52,8 +51,6 @@ typedef struct TheronDm1Shell TheronDm1Shell;
 
 /* `disc` must outlive the shell. */
 TheronDm1Shell* theron_dm1_shell_create(const TheronDm1Disc* disc);
-/* The authenticated font view and its bytes must outlive the shell. */
-int theron_dm1_shell_set_jp_font(TheronDm1Shell*,const TheronV1SceneJpBiosGlyphSource*);
 void theron_dm1_shell_destroy(TheronDm1Shell* shell);
 
 /* The save record, always THERON_DM1_SAVE_SIZE bytes. */

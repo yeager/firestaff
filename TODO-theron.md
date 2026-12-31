@@ -12,10 +12,11 @@ and `src/engine/m11_theron_campaign.inc`.
    scripted player (`theron_dm1_playthrough_dungeon_*`). It uses only the
    game's own input calls, but it knows the maps and follows a fixed route.
    The heroes Mara, Linos, Hexa and Pentai, party death in each dungeon, and
-   the optional rooms have not been played. The Japanese playthrough test
-   covers the first dungeon.
+   the optional rooms have not been played. The same scripted player also
+   plays the Japanese edition (`theron_dm1_playthrough_jp_dungeon_*`).
 2. Verify the placement of Japanese object names on the original display.
-   The Japanese shell requires the original System Card 3 firmware for glyphs.
+   Its letters come from a built-in public domain font and were not compared
+   with the original's.
 3. Verify Modern output on physical displays and GPU backends. Modern retains
    its selected output through scene and dungeon transitions. Ultrawide output
    preserves the original viewport proportions.
@@ -35,7 +36,10 @@ and `src/engine/m11_theron_campaign.inc`.
    down stays shut. That is what the data says; check it in the original.
 6. The instruction-by-instruction machine remains available behind
    `FIRESTAFF_THERON_MACHINE=1` for diagnostic replay. Its strict replay
-   frontiers do not establish full interactive parity.
+   frontiers do not establish full interactive parity. An ordinary start never
+   uses it.
+   `theron_v1_m11_jp_fresh_start` and its two sisters still expect the pages
+   of that machine and fail when they are given media; rewrite or remove them.
 
 The dated entries below preserve earlier investigation history.
 

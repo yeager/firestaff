@@ -1112,15 +1112,15 @@ int main(int argc, char **argv) {
     M11_GameLaunchSpec sp;
     char md5[33], folder[1024], *slash;
     int jp = argc > 1 && !strcmp(argv[1], "--jp");
-    int first_script = jp ? 2 : 1;
+    int fresh = argc > 1 + jp && !strcmp(argv[1 + jp], "--new");
+    int first_script = 1 + jp + fresh;
     const char *medium = getenv(jp ? "FIRESTAFF_THERON_JP_TRACK02" :
                                     "FIRESTAFF_THERON_US_TRACK02");
     if (jp && !medium) medium = getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
     int i, ok = 1;
     setvbuf(stdout, 0, _IOLBF, 0);
-    if (!medium || !*medium || argc <= first_script ||
-        (jp && !getenv("FIRESTAFF_THERON_SYSCARD3_RAW"))) {
-        puts("SKIP: original media, firmware for JP, and a script are required");
+    if (!medium || !*medium || argc <= first_script) {
+        puts("SKIP: original media and a script are required");
         return 77;
     }
     savePath = getenv("SAVE");
@@ -1128,11 +1128,8 @@ int main(int argc, char **argv) {
         savePath = jp ? "theron_jp_playthrough.bram" : "theron_playthrough.bram";
         remove(savePath);
     }
-    if (!strcmp(argv[1], "--new")) { /* a campaign from the start */
+    if (fresh) /* a campaign from the start */
         remove(savePath);
-        argv++;
-        argc--;
-    }
     if (strlen(medium) >= sizeof folder)
         return puts("media path is too long"), 1;
     const char *extension = strrchr(medium, '.');

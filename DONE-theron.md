@@ -18033,3 +18033,26 @@ tests cover the selection and normalization.
 Focused original-media tests cover the JP $44E7 mapper and $C589
 return, plus the US $D9D4 return and $4599 slot copy. The full
 native replay remains the authority for movement and save reload.
+
+## 2026-12-31 — No edition needs anything but the disc
+
+- The Japanese edition no longer reads a System Card. Its letters come from the
+  public domain Shinonome 16-dot gothic font, built into Firestaff. The shapes
+  differ slightly from the console's.
+- An ordinary start uses the Dungeon Master engine only. The older
+  instruction-by-instruction machine starts with `FIRESTAFF_THERON_MACHINE=1`.
+- The Japanese story pages and file menus show their text. They read the
+  control codes of the American edition and took their colours from the
+  American address, so the text was invisible and the pages ran together. The
+  Japanese program marks line ends, pauses and typing with six two-byte
+  punctuation marks ($5097-$50F3, $5989) and keeps its palettes at $5E8F.
+- The Japanese dungeon view has its ceiling. That program draws it with one
+  call where the American one uses three.
+- The last Japanese dungeon shows its object icons and panels. Its low program
+  code sits three bytes later than in the other six.
+- Every converted picture of the two editions was compared, dungeon by dungeon.
+  What still differs is language (FOOD, WATER and the wall letters), one
+  ceiling texture and unused icons.
+- The scripted player plays the Japanese edition from a new game through the
+  seven dungeons, ending and credits, from the disc alone. Nobody has played it
+  by hand.

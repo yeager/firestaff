@@ -62,8 +62,6 @@ static void test_campaign_modern_handoff(const char *save_path,
         media = slice;
     }
     if (!media || !media[0]) return;
-    /* The Japanese shell requires the separately supplied original firmware. */
-    if (jp && !getenv("FIRESTAFF_THERON_SYSCARD3_RAW")) return;
     assert(asset_file_md5_hex(media, media_md5));
     if (ccd && ccd[0])
         assert(!strcmp(media_md5, THERON_TRACK02_MD5_US_CLONECD_BIN));

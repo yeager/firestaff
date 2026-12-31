@@ -47778,7 +47778,7 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
     if (!state || !dataDir || !dataDir[0] || !verifiedPath || !verifiedMd5) {
         return 0;
     }
-    /* Ordinary launches use the native cold machine. Explicit historical
+    /* Reached when the campaign could not open the disc. Explicit historical
      * capture receipts remain available to their dedicated inspection route. */
     if (!srmCampaignReplay && !srmLaunchDiscovery && !launchTraceIdentity &&
         !traceBundle && !sectorRecordCorpus &&
@@ -47802,9 +47802,12 @@ static int M11_GameView_StartTheron(M11_GameViewState* state,
                 root,THERON_TRACK02_MD5_JP_ISO,&media)==0 &&
             media.has_cue && media.paired_track01_track02)
             cue=media.cue_path;
-        M11_TheronNativeOwner *native=m11_theron_native_open(
-            verifiedPath,verifiedMd5,cue,dataDir,savePath,
-            state->theronNativeMouseRequested != 0);
+        /* A game is played by the campaign only. The step by step model of the
+         * console is for diagnosis and never takes over by itself. */
+        const char *machine=getenv("FIRESTAFF_THERON_MACHINE");
+        M11_TheronNativeOwner *native=machine && machine[0]=='1' ?
+            m11_theron_native_open(verifiedPath,verifiedMd5,cue,dataDir,savePath,
+                state->theronNativeMouseRequested != 0) : NULL;
         if (!native) {
             fprintf(stderr,"Theron: authenticated native media unavailable\n");
             return 0;
@@ -95563,7 +95566,7 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
         }
         return;
     }
-    /* Japanese Theron names use the System Card's 16-pixel glyphs. */
+    /* Japanese Theron names use letters 16 pixels wide. */
     if (state->theronJpObjectNamesValid) {
         unsigned short thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
         if (thing != THING_NONE && thing != THING_ENDOFLIST) {

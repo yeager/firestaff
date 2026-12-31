@@ -29,17 +29,4 @@ bool theron_v1_scene_jp_bios_glyph_read(const uint8_t *track, size_t size,
 bool theron_v1_scene_jp_bios_glyph(const TheronV1SceneJpBiosGlyphSource *source,
     uint8_t first, uint8_t second, uint8_t a3, uint8_t rows[32]);
 
-/* Rasterize a source string using authenticated BIOS glyphs. */
-bool theron_v1_scene_jp_bios_name_raster(
-    const TheronV1SceneJpBiosGlyphSource *source, const uint8_t *name,
-    size_t name_size, uint8_t *pixels, int width, int height,
-    int x, int y, int clip_width, uint8_t foreground);
-
-/* Draw one source line at a bounded cell size, or validate and count cells
- * when pixels is NULL. No destination pixels change on invalid input. */
-bool theron_v1_scene_jp_bios_line_raster(
-    const TheronV1SceneJpBiosGlyphSource *source, const uint8_t *text,
-    size_t length, int *cells, uint8_t *pixels, int width, int height,
-    int x, int y, int cell_size, uint8_t color);
-
 #endif

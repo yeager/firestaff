@@ -1,4 +1,5 @@
 #include "theron_dm1_shell.h"
+#include "theron_jp_font.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -15,14 +16,12 @@ static uint8_t *read_file(const char *path,size_t *size) {
 
 int main(void) {
     const char *track_path=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
-    const char *card_path=getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
-    if(!track_path || !card_path) return 77;
-    size_t tn,cn,un=0;
-    uint8_t *track=read_file(track_path,&tn),*card=read_file(card_path,&cn),*user=NULL;
-    TheronV1SceneJpBiosGlyphSource font={0};
-    assert(theron_v1_scene_jp_bios_glyph_read(track,tn,THERON_TRACK02_MD5_JP_BIN,card,cn,&font));
+    if(!track_path) return 77;
+    size_t tn,un=0;
+    uint8_t *track=read_file(track_path,&tn),*user=NULL;
+    assert(theron_v1_track02_raw_bytes_match_md5(track,tn,THERON_TRACK02_MD5_JP_BIN));
     uint8_t glyph[32],zero[32]={0};
-    assert(theron_v1_scene_jp_bios_glyph(&font,0x98,0x56,1,glyph));
+    assert(theron_jp_font_glyph(0x98,0x56,glyph));
     assert(memcmp(glyph,zero,sizeof glyph));
     /* The authenticated JP raw track starts its user data at sector 224. */
     assert(tn%2352u==0 && tn/2352u>224u);
@@ -34,29 +33,27 @@ int main(void) {
     assert(theron_dm1_disc_open(user,un,&disc) && disc.edition==THERON_DM1_EDITION_JP);
     TheronDm1Shell *shell=theron_dm1_shell_create(&disc); assert(shell);
     theron_dm1_shell_start(shell,THERON_DM1_SHELL_BOOT,0);
-    assert(theron_dm1_shell_tick(shell,0)==THERON_DM1_SHELL_FAILED);
-    assert(!theron_dm1_shell_set_jp_font(shell,NULL));
-    assert(theron_dm1_shell_set_jp_font(shell,&font));
-    theron_dm1_shell_start(shell,THERON_DM1_SHELL_BOOT,0);
     int status=THERON_DM1_SHELL_RUNNING;
     for(unsigned frame=0;frame<20000 && status==THERON_DM1_SHELL_RUNNING;frame++) {
-        unsigned held=frame%30<2?THERON_DM1_BUTTON_I:0;
+        /* Leave the question and the first page of the story up long enough. */
+        unsigned held=frame%30<2 && (frame<13765 || frame>13800) &&
+            (frame<14105 || frame>14390)?THERON_DM1_BUTTON_I:0;
         status=theron_dm1_shell_tick(shell,held);
         assert(!theron_dm1_shell_unknown_command(shell));
-        /* This authentic opening frame previously lost BIOS glyphs when
-         * the text tile allocation reached the end of VRAM. */
-        if(frame==13770) {
+        /* The file question with its three choices, and a whole page of the
+         * story.  Both have to show the letters, in the text colours. */
+        if(frame==13795 || frame==14380) {
             uint8_t rgba[THERON_DM1_SHELL_WIDTH*THERON_DM1_SHELL_HEIGHT*4];
             uint32_t hash=2166136261u;
             theron_dm1_shell_render_rgba(shell,rgba);
             for(size_t i=0;i<sizeof rgba;i++) hash=(hash^rgba[i])*16777619u;
-            assert(hash==0x87c7770bu);
+            assert(hash==(frame==13795?0x95930ca6u:0x8633d27du));
         }
     }
     assert(status==THERON_DM1_SHELL_START_DUNGEON);
     assert(theron_dm1_shell_dungeon(shell)==0);
     theron_dm1_shell_destroy(shell);
-    free(user); free(card); free(track);
-    puts("PASS: authentic JP shell boot and BIOS glyph");
+    free(user); free(track);
+    puts("PASS: authentic JP shell boot and letters");
     return 0;
 }

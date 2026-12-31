@@ -20,10 +20,7 @@ static uint8_t *read_file(const char *path, size_t *size) {
 int main(void) {
     const char *paths[] = {getenv("FIRESTAFF_THERON_TRACK02_US_RAW"),
                            getenv("FIRESTAFF_THERON_TRACK02_JP_RAW")};
-    const char *card_path = getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
-    if (!paths[0] || !paths[1] || !card_path) return 77;
-    size_t card_size;
-    uint8_t *card = read_file(card_path, &card_size);
+    if (!paths[0] || !paths[1]) return 77;
     for (int region = 0; region < 2; region++) {
         size_t raw_size, user_size;
         uint8_t *raw = read_file(paths[region], &raw_size), *user = NULL;
@@ -35,11 +32,6 @@ int main(void) {
         assert(disc.edition == (region ? THERON_DM1_EDITION_JP : THERON_DM1_EDITION_US));
         TheronDm1Shell *shell = theron_dm1_shell_create(&disc);
         assert(shell);
-        TheronV1SceneJpBiosGlyphSource font;
-        if (region) {
-            assert(theron_v1_scene_jp_bios_glyph_read(raw, raw_size, md5, card, card_size, &font));
-            assert(theron_dm1_shell_set_jp_font(shell, &font));
-        }
         /* The original map cursor visits dungeons in this order. */
         static const int order[] = {0, 2, 5, 1, 4, 3, 6};
         for (int dungeon = 0; dungeon < 7; dungeon++) {
@@ -68,7 +60,6 @@ int main(void) {
         free(user);
         free(raw);
     }
-    free(card);
     puts("PASS: seven original map destinations in both regions");
     return 0;
 }

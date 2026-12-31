@@ -2854,20 +2854,22 @@ native replay tests.
 
 The native campaign uses the authenticated original Track 02 image or supported
 US CloneCD set. The original Japanese Rev 1 ZIP also supplies its CD audio.
-A loose Track 02 alone cannot provide music. Japanese scene glyphs require
-the original System Card 3.
-Set `FIRESTAFF_THERON_SYSCARD3_RAW` to its path if it is not next to the game
-data or in the originals firmware directory. No game or firmware data is
-included with Firestaff.
+A loose Track 02 alone cannot provide music. No System Card, BIOS image or
+emulator is needed for any edition. No game data is included with Firestaff.
+
+The original Japanese edition borrows its letters from the console's System
+Card. Firestaff has the public domain Shinonome 16-dot font built in instead
+(`scripts/generate_theron_jp_font.py`), so single letters look a little
+different from the original.
 
 Japanese object names retain their original Shift-JIS bytes. The hand-name
-and object-description fields use System Card glyphs for Japanese text.
+and object-description fields use the built-in font for Japanese text.
 Their placement still needs comparison with the original display. The diagnostic
 machine and its strict replay tests remain available independently of the campaign.
 
 Japanese champion mirrors are converted from the original source records.
-Wall inscriptions, scrolls and messages use original text records and System
-Card glyphs. Their colors and placement still require comparison with the
+Wall inscriptions, scrolls and messages use original text records and
+the built-in font. Their colors and placement still require comparison with the
 original display.
 
 ## Campaign map selection regression
