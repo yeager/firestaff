@@ -534,15 +534,22 @@ static void add_effect(DM2_ModernScene *scene, int effect, float x, float z,
  * in the view of a wall one square ahead. */
 typedef struct Figure {
     uint8_t wall, type, file;
-    float x, foot, out, wide; /* middle, lowest row, distance and width */
+    float x, foot, out, wide; /* middle, lowest row, distance, and width, which
+                                 is negative for the mirrored model */
+    float tint[3];
 } Figure;
 
 static const Figure s_figures[] = {
-    { 1, 94, 210, 109.0f, 92.0f, 3.0f, 62.0f },   /* skeleton of a miner */
-    { 1, 129, 211, 113.5f, 107.0f, 14.0f, 58.0f }, /* gargoyle */
-    { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f },   /* knight on a slab */
-    { 1, 113, 214, 112.0f, 72.5f, 4.0f, 17.0f },  /* skull */
-    { 0, 20, 213, 0, 0, 0, 100.0f } };              /* oak */
+    { 1, 94, 210, 109.0f, 92.0f, 3.0f, 62.0f, {1.0f, 1.0f, 1.0f} },   /* skeleton of a miner */
+    { 1, 129, 211, 113.5f, 107.0f, 14.0f, 58.0f, {1.0f, 1.0f, 1.0f} }, /* gargoyle */
+    { 1, 9, 212, 112.0f, 124.0f, 4.0f, 38.0f, {1.0f, 1.0f, 1.0f} },   /* knight on a slab */
+    { 1, 113, 214, 112.0f, 72.5f, 4.0f, 17.0f, {1.0f, 1.0f, 1.0f} },  /* skull */
+    { 1, 120, 216, 115.0f, 122.0f, 1.0f, 52.0f, {1.5f, 1.5f, 1.5f} }, /* globe plant */
+    { 1, 119, 217, 124.0f, 123.0f, 4.0f, -56.0f, {1.4f, 1.3f, 1.3f} }, /* star flower */
+    { 1, 69, 218, 115.0f, 124.0f, 1.0f, 31.0f, {1.0f, 1.0f, 1.0f} },  /* toadstools */
+    { 1, 70, 218, 115.0f, 124.0f, 1.0f, 31.0f, {0.50f, 0.72f, 0.66f} },
+    { 0, 4, 219, 0, 0, 0, 82.0f, {1.0f, 1.0f, 1.0f} },   /* entwined tree */
+    { 0, 20, 213, 0, 0, 0, 100.0f, {1.0f, 1.0f, 1.0f} } }; /* oak */
 
 /* The body for a fixture, when its files are there. */
 static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
@@ -553,7 +560,7 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
         if (s_figures[i].type == f->type && !s_figures[i].wall == !f->wall) made = &s_figures[i];
     if (!made || !s_known || scene->body_count >= DM2_SCENE_BODY_MAX) return;
     body.model = made->file;
-    body.tint[0] = body.tint[1] = body.tint[2] = 1.0f;
+    memcpy(body.tint, made->tint, sizeof(body.tint));
     if (f->wall) {
         const float out = made->out / 160.0f + f->out;
         const float along = (f->heading ? -1.0f : 1.0f) * (made->x - DM2_SCENE_CENTER_X) / 160.0f;
@@ -561,8 +568,8 @@ static void add_figure(DM2_ModernScene *scene, DM2_ModernFixture *f)
         body.y = (DM2_SCENE_HORIZON - made->foot) / 160.0f;
         body.z = f->z + (f->wall == 1 ? -out : f->wall == 2 ? -along : along);
         body.turn = f->wall == 1 ? 3.1415927f : f->wall == 2 ? -1.5707963f : 1.5707963f;
-        body.width = f->heading ? -1.0f : 1.0f;
-        body.size = made->wide * 125.4f / 160.0f;
+        body.width = f->heading ? -made->wide : made->wide;
+        body.size = fabsf(made->wide) * 125.4f / 160.0f;
     } else {
         static const int ahead[4][2] = { {0, -1}, {1, 0}, {0, 1}, {-1, 0} };
         const int *way = ahead[scene->direction & 3];

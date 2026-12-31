@@ -902,7 +902,14 @@ static void wall_plant(const DM2_ModernFixture *place)
     static const Dm2Paint cap = { {0.62f, 0.34f, 0.22f}, 3 };
     static const Dm2Paint twig = { {1.35f, 0.55f, 0.12f}, 3 };
     sunk.out -= 0.07f;
-    if (f->type == 69 || f->type == 70) {
+    if (f->figure) {
+        for (int i = 0; f->type == 119 && i < 26; ++i) {
+            const float x = 74.0f + 3.4f * (float)i, o = 12 + 8 * sinf(2.6f * (float)i);
+            wall_petal(f, (const float[3][3]){ {x, 121, o}, {x + 1, 116, o + 3},
+                       {x + 5 * sinf(1.7f * (float)i), 113 + 2 * cosf((float)i), o + 6} }, 1.6f,
+                       i % 3 ? &s_paintLeaf : &sky);
+        }
+    } else if (f->type == 69 || f->type == 70) {
         wall_bar(f, 114, 121, 9, 113, 106, 9, 2.6f, 2.0f, 3, &s_paintBone);
         wall_ball(f, 113, 105.5f, 9, 12, 2.2f, 10, &cap);
         wall_ball(f, 113, 104.5f, 9, 11.5f, 6.5f, 9.5f, &cap);
@@ -1257,6 +1264,16 @@ static void wall_parapet(const DM2_ModernFixture *f)
                                      {118, 52}, {125, 50}, {124.5f, 53.5f} };
     for (int i = 0; i < 4; ++i)
         wall_box(f, 32.4f + 40 * (float)i, 40.2f, 71.6f + 40 * (float)i, 45.6f, 5, &gray);
+    if (s_dm2gl.mask_count < DM2_MASKS) {
+        /* The sculpted mask, file 215. */
+        DM2_ModernBody *body = &s_dm2gl.masks[s_dm2gl.mask_count];
+        float at[3];
+        wall_at(f, 112, 87, 0, at);
+        *body = (DM2_ModernBody){ .model = 215, .x = at[0], .y = at[1], .z = at[2],
+            .turn = f->wall == 1 ? 3.1415927f : f->wall == 2 ? -1.5707963f : 1.5707963f,
+            .size = 32.0f * 125.4f / 160.0f, .tint = { 1, 1, 1 } };
+        if (dm2_modern_body_known(body)) { ++s_dm2gl.mask_count; return; }
+    }
     wall_plate(f, shield, 7, -1, 3, 1.4f, 3, 0, &dark);
     /* Cheeks, forehead and chin. */
     wall_ball(f, 112, 62, 3, 10.5f, 13, 6, &gray);

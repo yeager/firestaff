@@ -397,28 +397,49 @@ static void add_leaf_ball(const Dm2Frame *frame, int mx, int my, int id, const f
     }
 }
 
-/* Leaves on the sculpted oak, file 213. The places are the ends of its boughs
- * in widths of the model, and a few more to fill the crown. */
-static void add_oak_leaves(const Dm2Frame *frame, const DM2_ModernFixture *f)
+/* Its leaves are lighter than a hedge, and green in the marsh too. */
+static void lighten_leaves(int first)
 {
-    static const float ends[][3] = { {-0.47f, 0.69f, 0.11f}, {0.30f, 0.86f, 0.11f},
+    for (int i = first; i < s_dm2gl.count; ++i) {
+        static const uint8_t green[4] = { 70, 147, 64, 200 };
+        if (s_dm2gl.vertices[i].kind != 5) continue;
+        s_dm2gl.vertices[i].corners[1] *= 2.2f;
+        memcpy(s_dm2gl.vertices[i].paint, green, sizeof(green));
+    }
+}
+
+/* Leaves on the sculpted oak (file 213) and the entwined tree (219). The
+ * places are the ends of the boughs in widths of the model, with a few more
+ * to fill the crown of the oak. The sizes are those of s_figures. */
+static void add_crown(const Dm2Frame *frame, const DM2_ModernFixture *f)
+{
+    static const float oak[][3] = { {-0.47f, 0.69f, 0.11f}, {0.30f, 0.86f, 0.11f},
         {-0.37f, 0.76f, 0.17f}, {0.38f, 0.74f, 0.08f}, {-0.50f, 0.53f, -0.20f},
         {0.47f, 0.60f, -0.08f}, {-0.39f, 0.55f, -0.30f}, {-0.23f, 0.86f, 0.05f},
         {0.50f, 0.49f, -0.13f}, {0.12f, 0.80f, 0.22f}, {0.02f, 0.98f, 0.0f},
         {-0.16f, 0.90f, -0.24f}, {0.20f, 0.88f, -0.26f}, {-0.10f, 0.84f, 0.30f},
         {0.26f, 0.72f, 0.30f} };
-    const float unit = 100.0f / 125.4f, c = cosf(f->out), s = sinf(f->out);
-    const float distance = f->z + DM2_SCENE_EYE;
+    static const float entwined[][3] = { {-0.08f, 1.05f, -0.47f}, {-0.32f, 0.80f, 0.47f},
+        {-0.25f, 0.91f, 0.43f}, {0.34f, 0.79f, -0.40f}, {-0.26f, 0.98f, -0.27f},
+        {-0.13f, 1.09f, -0.26f}, {-0.21f, 1.09f, 0.19f}, {-0.25f, 0.92f, 0.23f},
+        {-0.50f, 0.64f, -0.02f}, {0.50f, 0.63f, -0.06f}, {0.40f, 0.53f, 0.12f} };
+    const int thin = f->type == 4, step = f->z + DM2_SCENE_EYE < 2.6f ? 0 : f->z + DM2_SCENE_EYE < 3.7f ? 1 : 2;
+    const float (*ends)[3] = thin ? entwined : oak;
+    const int count = thin ? (int)SDL_arraysize(entwined) : (int)SDL_arraysize(oak);
+    const float unit = (thin ? 82.0f : 100.0f) / 125.4f, c = cosf(f->out), s = sinf(f->out);
     const int mx = (int)lroundf(frame->x + f->x * frame->right[0] + f->z * frame->ahead[0]);
     const int my = (int)lroundf(frame->y + f->x * frame->right[1] + f->z * frame->ahead[1]);
-    const int leaves = distance < 2.6f ? 330 : distance < 3.7f ? 180 : 100;
-    const float grow = distance < 2.6f ? 1.0f : distance < 3.7f ? 1.3f : 1.7f;
-    for (int i = 0; i < (int)SDL_arraysize(ends) && s_dm2gl.count <= s_dm2gl.limit; ++i) {
+    const int leaves = (const int[2][3]){ { 330, 180, 100 }, { 60, 38, 24 } }[thin][step];
+    const float grow = (const float[3]){ 1.0f, 1.3f, 1.7f }[step];
+    const int first = s_dm2gl.count;
+    for (int i = 0; i < count && s_dm2gl.count <= s_dm2gl.limit; ++i) {
         const float *e = ends[i];
-        const float at[3] = { f->x + unit * (e[2] * s - e[0] * c), unit * (e[1] + 0.03f) - DM2_SCENE_GROUND,
+        const float at[3] = { f->x + unit * (e[2] * s - e[0] * c), unit * (e[1] + (thin ? 0 : 0.03f)) - DM2_SCENE_GROUND,
                               f->z + unit * (e[2] * c + e[0] * s) };
-        add_leaf_ball(frame, mx, my, i, at, 0.16f + 0.04f * hash3(mx, my, i, 106), leaves, grow);
+        add_leaf_ball(frame, mx, my, i, at, (thin ? 0.085f : 0.16f) + 0.04f * hash3(mx, my, i, 106),
+                      leaves, thin ? 1.8f * grow : grow);
     }
+    if (thin) lighten_leaves(first);
 }
 
 /* A leafy tree: a trunk that forks twice and a cloud of leaves at the ends. */
@@ -507,13 +528,7 @@ static void add_twisted_tree(const Dm2Frame *frame, float x, float z)
         add_leaf_ball(frame, mx, my, 40 + i, end, 0.085f, leaves, 1.9f);
         add_leaf_ball(frame, mx, my, 60 + i, twig, 0.055f, leaves / 2, 1.7f);
     }
-    /* Its leaves are lighter than a hedge, and green in the marsh too. */
-    for (int i = first; i < s_dm2gl.count; ++i) {
-        static const uint8_t green[4] = { 70, 147, 64, 200 };
-        if (s_dm2gl.vertices[i].kind != 5) continue;
-        s_dm2gl.vertices[i].corners[1] *= 2.2f;
-        memcpy(s_dm2gl.vertices[i].paint, green, sizeof(green));
-    }
+    lighten_leaves(first);
 }
 
 #include "dm2_modern_wall_fixtures.inc"
@@ -591,10 +606,11 @@ static void add_fixture(const Dm2Frame *frame, const DM2_ModernFixture *f)
         add_table(frame, x, z);
         break;
     case 4:
-        add_twisted_tree(frame, x, z);
+        if (f->figure) add_crown(frame, f);
+        else add_twisted_tree(frame, x, z);
         break;
     case 20:
-        if (f->figure) add_oak_leaves(frame, f);
+        if (f->figure) add_crown(frame, f);
         else add_tree(frame, x, z);
         break;
     case 45:

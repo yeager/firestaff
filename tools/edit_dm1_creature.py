@@ -655,11 +655,19 @@ def gargoyle(model):
     model.maps["normal"][at] = model.maps["normal"][at] * (1 - share) + share * (0.5, 0.5, 1.0)
 
 
+def twisted_tree(model):
+    """DM2: the crown was flat, so its upper boughs are turned about the trunk."""
+    p = model.p
+    a = 1.45 * ramp((p[:, 1] - 0.95) / 0.65)
+    x, z = p[:, 0].copy(), p[:, 2].copy()
+    p[:, 0], p[:, 2] = np.cos(a) * x + np.sin(a) * z, np.cos(a) * z - np.sin(a) * x
+
+
 EYE = (0.055, 0.82, 0.40)
 EDITS = {
     0: scorpion, 1: swamp_slime, 3: wizard_eye, 5: ruster, 6: screamer, 7: rock_pile, 9: golem, 10: mummy, 13: couatl,
     17: wasp, 20: water, 21: oitu, 25: lord_order, 41: slime_devil, 44: hound, 56: ant_man,
-    109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull,
+    109: ooze, 113: beaked_plant, 114: barbarian, 128: bat, 129: larva, 131: trident_mage, 144: horse_head, 173: wraith, 182: lion_man, 211: gargoyle, 214: skull, 219: twisted_tree,
 }
 
 if __name__ == "__main__":

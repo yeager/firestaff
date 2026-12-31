@@ -94,7 +94,7 @@ typedef struct Dm2Vertex {
     uint8_t paint[4]; /* half its own color, then 0 for none or 255 for metal */
 } Dm2Vertex;
 
-enum { DM2_SKINS_KEPT = 10 };
+enum { DM2_SKINS_KEPT = 10, DM2_MASKS = 96 };
 enum { DM2_STONE_SIDE = 1024, DM2_STONE_KINDS = 4, DM2_STONE_BANDS = 16,
        DM2_TEXTURES = 384, DM2_VERTEX_LIMIT = 500000 };
 
@@ -122,6 +122,8 @@ static struct {
      * smaller picture for a view on its way. See keep_still and draw_scene. */
     struct { GLuint fbo, color, depth, rough, rough_color; int width, height;
              uint64_t seen, held; } still;
+    DM2_ModernBody masks[DM2_MASKS]; /* on the battlements */
+    int mask_count;
     uint32_t built; /* counts the calls of build_geometry */
     int style; /* style of the baked stone, plus one */
     uint32_t frame;
@@ -1497,6 +1499,7 @@ static int build_geometry(const DM2_ModernScene *scene)
     const float open = (float)!scene->sky;
     Dm2Frame frame;
     s_dm2gl.count = 0;
+    s_dm2gl.mask_count = 0;
     s_dm2gl.failed = 0;
     s_dm2gl.limit = scene->reach > DM2_SCENE_CENTER_X ? DM2_VERTEX_LIMIT * 9 / 5
                                                       : DM2_VERTEX_LIMIT;
@@ -1681,6 +1684,7 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     int any = 0;
     for (int i = 0; i < scene->body_count; ++i)
         any += still_body(&scene->bodies[i]) == still;
+    if (still) any += s_dm2gl.mask_count;
     if (!any) return;
     if (!s_dm2gl.mesh)
         s_dm2gl.mesh = malloc(DM1_MODERN_SCULPT_MAX_INDICES * sizeof(*s_dm2gl.mesh));
@@ -1709,8 +1713,9 @@ static void draw_bodies(const DM2_ModernScene *scene, const float lens[4],
     set_lamps(program, scene);
     g->Uniform1i(uniform(program, "skin"), 0);
     g->Uniform1i(uniform(program, "form"), 1);
-    for (int i = 0; i < scene->body_count; ++i) {
-        const DM2_ModernBody *body = &scene->bodies[i];
+    for (int i = 0; i < scene->body_count + (still ? s_dm2gl.mask_count : 0); ++i) {
+        const DM2_ModernBody *body = i < scene->body_count ? &scene->bodies[i]
+            : &s_dm2gl.masks[i - scene->body_count];
         int count;
         if (body->kind == 2 || still_body(body) != still) continue;
         if (!body->kind && (body->model < 0 || body->model >= DM2_BODY_FILES ||

@@ -49,3 +49,8 @@ item(211, "Gargoyle", "4e542dfd2170dee7fb7a0f5d2f03d978a1729bb3b71f1b6d6dedb904a
 item(212, "Knight on a tomb slab", "026c3fbe2940a81ae2f13a88e9d799ac13f97e179c20b4598e0721fcf4dfe0b4", STILL, stretch=(1.55, 1, 1))
 item(213, "Oak with hollows", "38b3e1e9e5dadefa945f9e3934cfba903772f0400078f153d9bf1431a71e1410", STILL, grade=lambda c: 1.0 * c**0.75 * (1.12, 0.95, 0.80))
 item(214, "Skull in a wall", "337f30e159e7fd76dbb68cada8207c2b4fa4c068e251e6bf0e645ccecfd31567", turn(Z, 30))
+item(215, "Mask of the battlements", "38f56712d45c2e49194d88a08fe0547a30ef47a2f1a371dcea71a582a9f83aea", STILL, stretch=(1, 1, 0.65))
+item(216, "Globe plant", "4d1d4cc4454e86a2cb685f37bba2c03d50d84d24faf820ada06de2eda8af67fa", STILL)
+item(217, "Star flower", "b11015221d70cc01c4a8d4545ab2f8f260471887027039f875243a4408ec4ad8", STILL, stretch=(1, 1, 0.8))
+item(218, "Toadstools", "baae794bb81030cd89b386cb13621eb51164c2c639159fb8a4aba66bd18f80ed", STILL)
+item(219, "Entwined tree", "399e657af79e4f98337b1e87aec04a5169477e90f0a5aee4a359dd4a55dcd4fe", STILL, grade=lambda c: c * (1.0, 0.94, 0.80))
