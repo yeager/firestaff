@@ -2439,12 +2439,12 @@ msgid "GAME FROZEN"
 msgstr "游戏已冻结"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113185
+#: src/engine/m11_game_view.c:113245
 msgid "RESTART THIS GAME"
 msgstr "重新开始此游戏"
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
-#: src/engine/m11_game_view.c:113186
+#: src/engine/m11_game_view.c:113246
 msgid "QUIT GAME"
 msgstr "退出游戏"
 
