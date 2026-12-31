@@ -1287,6 +1287,7 @@ int8_t dm2_v1_guidraw_2405_014a(
     int32_t dbspec = cb->query_gdat_dbspec_word ?
         cb->query_gdat_dbspec_word(ctx, record, 6) : 0;
     int16_t anim_bits = (int16_t)(dbspec & 0x1f);
+    int worn = 0;
     if (anim_bits == 0) return base;
 
     /* Check equip fit flag */
@@ -1294,12 +1295,18 @@ int8_t dm2_v1_guidraw_2405_014a(
         if (!cb->is_item_fit_for_equip) return base;
         if (!cb->is_item_fit_for_equip(ctx, (int16_t)record, slot, 1))
             return base;
+        worn = 1;
     }
 
-    /* Check active-hero flag */
+    /* The object in the hand whose commands are shown. */
     if ((dbspec & 0x4000) != 0) {
         int16_t cur = cb->get_cur_act_hero ? cb->get_cur_act_hero(ctx) : 0;
-        if (cur == 0) return base;
+        if (cur == 0 || !cb->is_active_hand_item ||
+            !cb->is_active_hand_item(ctx, record)) return base;
+        worn = 1;
+    }
+    /* SKULLWIN/c_gui_draw.cpp:1376-1383: either leaves the first frame. */
+    if (worn) {
         base++;
         anim_bits--;
     }
@@ -1354,9 +1361,10 @@ int8_t dm2_v1_guidraw_2405_014a(
         max_charge = cb->get_max_charge
             ? cb->get_max_charge(ctx, record) : 0;
         if (max_charge < 0) return base;
-        frame = (mode == 6 ? record_index : 0) % charge_phase;
-        frame += (((int32_t)charge * (int32_t)anim_bits) /
-                  charge_phase) / ((int32_t)max_charge + 1) * charge_phase;
+        /* SKULLWIN/c_gui_draw.cpp:1460-1495 */
+        frame = (gametick + (mode == 6 ? record_index : 0)) % charge_phase;
+        frame += (int32_t)charge * (anim_bits / charge_phase) /
+                 ((int32_t)max_charge + 1) * charge_phase;
         base = (int8_t)(base + frame + 1);
         break;
     }

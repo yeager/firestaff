@@ -147,10 +147,10 @@ int main(void)
         goto fail;
     stage = 10;
     if (
-        dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
         floor_chain_contains(dungeon, 0x601eu) ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
-        snapshot.original_leader_hand_object != 0x601eu)
+        snapshot.original_leader_hand_object != 0x201eu)
         goto fail;
     stage = 11;
     if (!dm2_v1_runtime_live_missile_selector_context(

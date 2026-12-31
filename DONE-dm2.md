@@ -1,9 +1,34 @@
+## Item icons, small things on the floor and explosions (2026-12)
+
+Item icons (`c_gui_draw.cpp:1307-1510`), read from the source and not compared
+picture by picture with the original program:
+
+- Waterskins, charged weapons and worn shields show their level in the sheet,
+  in the hands beside the portraits and in chests. The callbacks for charge and
+  fit were missing, so they always had their first picture.
+- Only the thing in the hand whose commands are shown is drawn as active, and a
+  worn thing leaves its first picture. Glowing things keep moving with the clock.
+- The command panel always shows the first picture (`skguidrw.cpp:265`).
+
+Differences 95-99 of the comparison with the DOS program. A diagnostic version
+matched the recordings:
+
+- A creature standing across the party's way stops the step without a blow,
+  unless it is halfway into the square (`c_move.cpp:32-61`).
+- A thing taken from the floor no longer keeps its corner in the hand
+  (`c_item.cpp:1185`). Five tests expected the old number.
+- Small things can be clicked in at least 14 by 11 pixels, and between their
+  pixels too (`c_gui_vp.cpp:3816-3892`, `c_events.cpp:962-965`).
+- A creature on its target's own square attacks only when it has no way out
+  (`c_1c9a.cpp`, m_1C651).
+- Explosions light up the room while they last (`c_cloud.cpp:434`, 759).
+
 ## Blows, summoning, doors, shops and traps (2026-12)
 
 Differences 78-94 of the comparison with the DOS program, found by firing all
-1,700 actuators of the original and by mixed walks from about 45 places. A
-diagnostic version matched more than 130 recordings; this version itself has
-not been measured side by side.
+1,700 actuators of the original and by mixed walks from about 45 places. This
+version was measured against about 190 recordings and agrees in all points
+except 95-99 above.
 
 - A creature's blow falls on the square it chose. A party that has left is not
   hit; a door or another creature there is (`c_creature.cpp:905-1306`). Two

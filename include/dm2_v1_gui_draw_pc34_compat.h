@@ -182,6 +182,8 @@ typedef struct DM2_V1_GuiDrawCallbacks {
     uint8_t (*get_hero_handcooldown)(void *ctx, int32_t hero_idx, int32_t slot);
     int16_t (*get_hero_timeridx)(void *ctx, int32_t hero_idx);
     int16_t (*get_cur_act_hero)(void *ctx);
+    /* handitems[curacthero][curactmode] is this record */
+    bool (*is_active_hand_item)(void *ctx, int32_t record);
     int16_t (*get_cur_act_mode)(void *ctx);
     int16_t (*get_heros_in_party)(void *ctx);
     int16_t (*get_event_heroidx)(void *ctx);

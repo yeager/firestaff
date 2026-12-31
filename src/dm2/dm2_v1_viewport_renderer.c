@@ -1973,6 +1973,16 @@ static void dm2_v1_viewport_append_source_floor_item_target(
         zone->y = (int16_t)blit->dst_rect.y;
         zone->w = (int16_t)blit->dst_rect.w;
         zone->h = (int16_t)blit->dst_rect.h;
+        /* The first thing in a corner gets at least 14 by 11 pixels
+         * (SKULLWIN/c_gui_vp.cpp:3816-3892). */
+        if (blit->dst_rect.h < 15) {
+            if (blit->dst_rect.h < 11) zone->h = 11;
+            zone->y = (int16_t)(zone->y + blit->dst_rect.h / 2 - 7);
+        }
+        if (blit->dst_rect.w < 14) {
+            zone->w = 14;
+            zone->x = (int16_t)(zone->x + blit->dst_rect.w / 2 - 7);
+        }
         zone->object_id = (int16_t)item->object_id;
         zone->view_slot = (uint8_t)view_slot;
         zone->target_kind = 1u;

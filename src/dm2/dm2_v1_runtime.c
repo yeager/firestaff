@@ -15474,6 +15474,10 @@ static int dm2_runtime_process_cloud_timer(
             DM2_V1_SOURCE_TIMER_OK)
             return 1;
     }
+    /* The flash goes out (SKULLWIN/c_cloud.cpp:759-766). */
+    if (map == rt->dungeon_level &&
+        (type == 0 || type == 2 || type == 0x30))
+        rt->light_check_pending = 1;
     /* CUT_RECORD_FROM and DEALLOC_RECORD. */
     head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
     if (!DM2_V1_RECORD_HANDLE_IS_NONE(head) &&
@@ -17021,6 +17025,8 @@ static int dm2_runtime_missile_cloud(
                                             near_x, near_y, effect, full >> 1))
                 return 0;
         }
+        /* The flash is seen (SKULLWIN/c_cloud.cpp:434-437). */
+        if (map == rt->dungeon_level) rt->light_check_pending = 1;
     } else if (effect == 0xff84u || effect == 0xff8du) {
         const int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
         const int16_t link = (int16_t)dm2_v1_dungeon_get_first_thing(
@@ -19883,9 +19889,10 @@ static void dm2_runtime_bind_source_squad_hands(
                         (uint8_t)(7 + hand));
                 } else if (dm2_v1_runtime_get_inventory_icon_source(
                                (uint8_t)player, (uint8_t)hand, &item_source)) {
+                    /* DRAW_ITEM_ON_WOOD_PANEL (SKWINSPX/src/v4/
+                     * skguidrw.cpp:265) always takes the first frame. */
                     item_gdat_index = dm2_v1_viewport_item_graphic_index(
-                        item_source.category, item_source.item_type,
-                        item_source.image_field);
+                        item_source.category, item_source.item_type, 0x18u);
                 }
                 if (item_gdat_index != 0) {
                     const uint8_t *item_pixels = NULL;
@@ -21957,7 +21964,7 @@ static void dm2_runtime_bind_source_hand_action(
                 item_source.source_record == item_word &&
                 item_source.category == cls1 && item_source.item_type == cls2) {
                 item_gdat_index = dm2_v1_viewport_item_graphic_index(
-                    cls1, cls2, item_source.image_field);
+                    cls1, cls2, 0x18u);
             }
             if (item_gdat_index != 0 &&
                 viewport->asset_fetch(viewport->asset_user,
@@ -25166,13 +25173,20 @@ int dm2_v1_runtime_route_viewport_click(
                 (unsigned)group >= DM2_V1_FLOOR_CLICK_GROUP_COUNT) continue;
             ordinal = g_dm2_runtime.source_floor_click_pixels[group][
                 local_y * DM2_VP_WIDTH + local_x];
+            /* Between the pixels the thing drawn last there is meant
+             * (SKULLWIN/c_events.cpp:962-965). */
+            for (int last = g_dm2_runtime.source_floor_click_target_count;
+                 !ordinal && last > 0; --last) {
+                floor = &g_dm2_runtime.source_floor_click_targets[last - 1];
+                if (floor->view_slot == target->view_slot &&
+                    (((uint16_t)floor->object_id ^
+                      (uint16_t)target->object_id) & 0xc000u) == 0u)
+                    ordinal = (uint16_t)last;
+            }
             if (!ordinal || ordinal > g_dm2_runtime.source_floor_click_target_count)
                 continue;
             floor = &g_dm2_runtime.source_floor_click_targets[ordinal - 1u];
-            if (floor->view_slot != target->view_slot ||
-                local_x < floor->x || local_y < floor->y ||
-                local_x >= floor->x + floor->w ||
-                local_y >= floor->y + floor->h) continue;
+            if (floor->view_slot != target->view_slot) continue;
             /* c_events.cpp:734-970 selects the last opaque record inside
              * this c_rwbb zone. The selection remains frame-owned until
              * the synchronous pickup transaction consumes it. */
@@ -25680,8 +25694,9 @@ int dm2_v1_runtime_pickup_floor_target(
         dm2_v1_dungeon_set_first_thing(
             dungeon, rt->dungeon_level, target->map_x, target->map_y,
             (uint16_t)raw_head) != 0 ||
+        /* DM2_TAKE_OBJECT keeps no corner (SKULLWIN/c_item.cpp:1185). */
         dm2_runtime_set_cursor_hand_object(
-            rt, (uint16_t)target->object_id) != 0) {
+            rt, (uint16_t)target->object_id & 0x3fffu) != 0) {
         memcpy(pool_record, pool_link_before, 2);
         memcpy(raw_record, raw_link_before, 2);
         if (pool_predecessor) {
@@ -25694,7 +25709,7 @@ int dm2_v1_runtime_pickup_floor_target(
         return 0;
     }
     rt->session_snapshot.original_leader_hand_object =
-        (uint16_t)target->object_id;
+        (uint16_t)target->object_id & 0x3fffu;
     /* The source CUT_RECORD_FROM leaves the held record detached.  The
      * dungeon mirror already wrote END; keep the in-memory pool's own link
      * identical so later hand and save reads cannot see its old successor. */
@@ -35691,7 +35706,6 @@ static bool dm2_runtime_inventory_icon_item_fits(void *context,
     DM2_V1_ItemFitForEquipReceipt fit;
     const DM2_V1_AssetLoader *loader;
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
-    (void)mode;
     if (!rt || DM2_V1_RECORD_HANDLE_IS_NONE(record_word) ||
         !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
@@ -35701,9 +35715,34 @@ static bool dm2_runtime_inventory_icon_item_fits(void *context,
             (uint16_t)record_word, &rt->record_pools, &cls2,
             &cls2_receipt) || !cls2_receipt.valid ||
         !dm2_v1_is_item_fit_for_equip_receipt(
-            loader, cls1, cls2, slot, 0, 0, &fit) || !fit.accepted)
+            loader, cls1, cls2, slot, mode != 0, 0, &fit) || !fit.accepted)
         return false;
     return fit.result != 0u;
+}
+
+static bool dm2_runtime_inventory_icon_active_item(void *context,
+                                                   int32_t record_word)
+{
+    const DM2_V1_RuntimeState *rt = (const DM2_V1_RuntimeState *)context;
+    const int hero = rt->source_party.curacthero;
+    return hero > 0 && hero <= rt->source_party.heros_in_party &&
+        rt->source_curactmode >= 0 && rt->source_curactmode <= 1 &&
+        (uint16_t)rt->source_party.hero[hero - 1]
+            .item[rt->source_curactmode] == (uint16_t)record_word;
+}
+
+static void dm2_runtime_inventory_icon_callbacks(DM2_V1_GuiDrawCallbacks *cb)
+{
+    memset(cb, 0, sizeof(*cb));
+    cb->query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
+    cb->get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
+    cb->is_active_hand_item = dm2_runtime_inventory_icon_active_item;
+    cb->get_gametick = dm2_runtime_inventory_icon_gametick;
+    cb->get_v1e0258 = dm2_runtime_inventory_icon_heading;
+    cb->rand16 = dm2_runtime_inventory_icon_rand16;
+    cb->add_item_charge = dm2_runtime_inventory_icon_charge;
+    cb->get_max_charge = dm2_runtime_inventory_icon_max_charge;
+    cb->is_item_fit_for_equip = dm2_runtime_inventory_icon_item_fits;
 }
 
 static int dm2_runtime_read_chest(uint16_t object_id,
@@ -35876,12 +35915,7 @@ static int dm2_runtime_open_chest_icon_source(
         !dm2_v1_skproject_query_cls2_from_record(
             item, &rt->record_pools, &out_source->item_type, &cls2_receipt) ||
         !cls2_receipt.valid) return 0;
-    memset(&callbacks, 0, sizeof(callbacks));
-    callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
-    callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
-    callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
-    callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
-    callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    dm2_runtime_inventory_icon_callbacks(&callbacks);
     icon = dm2_v1_guidraw_2405_014a(item, 30 + slot, 1, &callbacks, rt);
     if (icon < 0) return 0;
     out_source->source_record = item;
@@ -35909,12 +35943,7 @@ int dm2_v1_runtime_get_eye_held_chest_icon_source(
             items[slot], &rt->record_pools, &out_source->item_type,
             &cls2_receipt) || !cls2_receipt.valid) return 0;
     out_source->source_record = items[slot];
-    memset(&callbacks, 0, sizeof(callbacks));
-    callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
-    callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
-    callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
-    callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
-    callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    dm2_runtime_inventory_icon_callbacks(&callbacks);
     /* DRAW_ITEM_ICON uses table slots 0x2f..0x36; its animation helper
      * receives the slot after the shared table offset of eight. */
     icon = dm2_v1_guidraw_2405_014a(items[slot], 39 + slot, 1,
@@ -35950,12 +35979,7 @@ int dm2_v1_runtime_get_inventory_icon_source(
             (uint16_t)record, &rt->record_pools, &result.item_type,
             &cls2_receipt)) return 0;
 
-    memset(&callbacks, 0, sizeof(callbacks));
-    callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
-    callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
-    callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
-    callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
-    callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    dm2_runtime_inventory_icon_callbacks(&callbacks);
     /* DRAW_ITEMS_HANDS_OR_INVENTORY passes itemNo (0..29) to
      * DRAW_ITEM_ICON at table slot itemNo + 8. The animation helper receives
      * that itemNo after DRAW_ITEM_ICON subtracts the table offset. */
@@ -36127,15 +36151,7 @@ int dm2_v1_runtime_get_leader_hand_item_survey_source(
      * DRAW_ITEM_ICON passes itemNo 0x26 to 2405_014a, which owns animation
      * selection for ticks, charge and equipped-item state. */
     memset(&icon_callbacks, 0, sizeof(icon_callbacks));
-    icon_callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
-    icon_callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
-    icon_callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
-    icon_callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
-    icon_callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
-    icon_callbacks.add_item_charge = dm2_runtime_inventory_icon_charge;
-    icon_callbacks.get_max_charge = dm2_runtime_inventory_icon_max_charge;
-    icon_callbacks.is_item_fit_for_equip =
-        dm2_runtime_inventory_icon_item_fits;
+    dm2_runtime_inventory_icon_callbacks(&icon_callbacks);
     image_field = dm2_v1_guidraw_2405_014a(
         record_word, 0x26, 1, &icon_callbacks, rt);
     if (image_field >= 0) result.image_field = (uint8_t)image_field;

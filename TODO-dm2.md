@@ -35,9 +35,6 @@ differences are item 11. Most important first:
    there. Their puzzles and endings were triggered one by one, not reached by
    walking. FM Towns has its own puzzles on several levels.
    A scripted search reaches Dragoth's level there too, but not by ordinary play.
-   The Amiga tests of held things at chests and the tests of chests and coin
-   boxes in saved DOS games still name records by number and need the same correction as
-   `test_dm2_v1_dos_saved_floor_chest_real_media`.
    `test_dm2_v1_mac_m11_new_game_real_media` still checks an older Macintosh
    status panel layout and fails with retail media.
 3. Play the French and JewelCase editions further. Only New Game, steps,
@@ -57,8 +54,7 @@ differences are item 11. Most important first:
    a step waits (`c_gui_vp.cpp:414`, `c_image.cpp:461`); Firestaff keeps the
    old view for that tick. Also pressed-state pictures of some panels, the
    jitter of the speed aura, the enchantment aura, rain seen through the hole of a gate and
-   items lying beyond a gate are not drawn. Side ornaments take clicks in a
-   rectangle instead of their outline. The restart choice after a defeat keeps
+   items lying beyond a gate are not drawn. The restart choice after a defeat keeps
    a grey strip whose source was not found.
 7. A champion's items that a creature carries off (bones included) can only be
    recovered by killing that creature. This follows the source, but was not
@@ -78,8 +74,9 @@ differences are item 11. Most important first:
    39, 41 and 42), another frame picture on the gate of map 10 at 12,11, and
    black pixels in the wood behind the action icons, which are treated as
    transparent.
-12. The first champion's shield icons change about every two seconds in the
-   original program. Firestaff keeps them still.
+12. The icons of worn, charged and filled things follow the source now
+   (`DONE-dm2.md`, "Item icons"), but have not been compared picture by picture
+   with the original program.
 13. The views of the Macintosh, Amiga and FM Towns editions have not been
    compared with the original programs, only with the PC edition and the
    readable source. The front wall ornaments are mirrored differently from PC.

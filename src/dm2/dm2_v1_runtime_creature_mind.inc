@@ -684,7 +684,9 @@ static int mind_attack(DM2_Mind *m, int mode, int x, int y, int tx, int ty,
         for (int d = 0; d < 4 && !side_open; ++d)
             side_open = mind_go(m, 0, x, y, x + dm2_v1_dir_dx[d],
                                 y + dm2_v1_dir_dy[d], d);
-        if (!side_open) goto no;
+        /* c_1c9a.cpp 19f0_0891, m_1C651: on the target's own square it only
+         * fights when there is no way out. */
+        if (side_open) goto no;
     }
     if (mode == 2) {
         mind_look(m, tx, ty);

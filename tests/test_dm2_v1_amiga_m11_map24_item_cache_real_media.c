@@ -161,10 +161,10 @@ int main(void)
         (uint16_t)click.object_id != 0x601eu ||
         M11_GameView_HandlePointerButton(&view, 115, 125,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
         floor_chain_contains(dungeon, 2, 1, 0x601eu) ||
         !dm2_v1_runtime_get_session_snapshot(&snapshot) ||
-        snapshot.original_leader_hand_object != 0x601eu)
+        snapshot.original_leader_hand_object != 0x201eu)
         goto fail;
     (void)M11_GameView_HandlePointerButtonRelease(&view, 115, 125,
         DM1_V1_MOUSE_MASK_LEFT_PC34);
@@ -231,7 +231,7 @@ int main(void)
     memset(&mouth_blit, 0, sizeof(mouth_blit));
     if (!dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
         hero_before.cur_hp != hero_before.max_hp ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
         M11_GameView_HandleInput(&view,
             M12_MENU_INPUT_CHAMPION_1_INVENTORY) != M11_GAME_INPUT_REDRAW ||
         !view.inventoryPanelActive ||
@@ -278,7 +278,7 @@ int main(void)
                 slot_blit.y + slot_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
-            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0x601eu)
+            dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0x201eu)
             goto fail;
         M11_GameView_Draw(&view, pixels, 320, 200);
         if (!view.dm2LastRuntimeFrameAccepted) goto fail;
@@ -297,7 +297,7 @@ int main(void)
                 slot_blit.x + slot_blit.w / 2,
                 slot_blit.y + slot_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-            dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
             dm2_v1_runtime_get_champion_inventory_object(0, 0) != 0u)
             goto fail;
         M11_GameView_Draw(&view, pixels, 320, 200);
@@ -323,7 +323,7 @@ int main(void)
                 backpack_blit.y + backpack_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
             dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
-            dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0x601eu)
+            dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0x201eu)
             goto fail;
         (void)M11_GameView_HandlePointerButtonRelease(&view,
             backpack_blit.x + backpack_blit.w / 2,
@@ -333,7 +333,7 @@ int main(void)
                 backpack_blit.x + backpack_blit.w / 2,
                 backpack_blit.y + backpack_blit.h / 2,
                 DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-            dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+            dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
             dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u)
             goto fail;
         for (int slot = 14; slot <= 28; ++slot) {
@@ -362,13 +362,13 @@ int main(void)
                     DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
                 dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
                 dm2_v1_runtime_get_champion_inventory_object(0, slot) !=
-                    0x601eu)
+                    0x201eu)
                 goto fail;
             (void)M11_GameView_HandlePointerButtonRelease(&view,
                 click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
             if (M11_GameView_HandlePointerButton(&view, click_x, click_y,
                     DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-                dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+                dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
                 dm2_v1_runtime_get_champion_inventory_object(0, slot) != 0u)
                 goto fail;
         }
@@ -382,7 +382,7 @@ int main(void)
             mouth_blit.x + mouth_blit.w / 2,
             mouth_blit.y + mouth_blit.h / 2,
             DM1_V1_MOUSE_MASK_RIGHT_PC34) != M11_GAME_INPUT_IGNORED ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x601eu)
+        dm2_v1_runtime_get_leader_hand_object() != 0x201eu)
         goto fail;
     if (M11_GameView_HandlePointerButton(&view,
             mouth_blit.x + mouth_blit.w / 2,
@@ -399,7 +399,7 @@ int main(void)
             dungeon, flask, NULL, NULL, NULL);
         const uint8_t *pool_record = NULL;
         stage = 19;
-        if (flask == 0xffffu || flask == 0x601eu ||
+        if (flask == 0xffffu || flask == 0x201eu ||
             snapshot.original_leader_hand_object != flask ||
             !dm2_v1_runtime_live_missile_selector_context(
                 &live_dungeon, &pools, &loader) ||

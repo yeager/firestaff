@@ -99,7 +99,7 @@ static int dm2_runtime_step_meets_creature(DM2_V1_RuntimeState *rt,
         if ((turn & 1) != 0 &&
             dm2_runtime_near_creature_query(rt, &query) &&
             dm2_runtime_floor_creature_pos(record, 16u, (uint8_t)turn,
-                                           &query) / 5 != 2 &&
+                                           &query) % 5 != 2 && /* c_move.cpp:32-61 */
             !query.failed)
             return DM2_STEP_STOP;
         if (rt->source_party.heros_in_party <= 0) return DM2_STEP_STOP;

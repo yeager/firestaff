@@ -92,7 +92,8 @@ static int exercise_mac_retail_source_item(
         M11_GameView_HandlePointerButton(
             state, click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != source_object ||
+        dm2_v1_runtime_get_leader_hand_object() !=
+            ((uint32_t)source_object & 0x3fffu) ||
         source_tile_has_item(dungeon, map, item_x, item_y, source_object))
         return 0;
     if (same_square_pickup) {
@@ -157,7 +158,7 @@ static int exercise_mac_retail_source_item(
         M11_GameView_HandlePointerButton(
             state, click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != placed ||
+        dm2_v1_runtime_get_leader_hand_object() != ((uint32_t)placed & 0x3fffu) ||
         source_tile_has_item(dungeon, map, item_x, item_y, placed))
         return 0;
     memset(frame, 0, 320u * 200u);

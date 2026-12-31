@@ -20,7 +20,6 @@ int main(void)
     DM2_V1_BootExpandedRectReceipt rect7, zone[4];
     int click_x = -1, click_y = -1;
     int place_x = -1, place_y = -1, place_cell = -1;
-    int transparent_x = -1, transparent_y = -1;
 
     if (!retail || !*retail) {
         puts("SKIP: authentic DM2 Mac ZIP environment is not set");
@@ -118,26 +117,18 @@ int main(void)
         }
     }
     if (click_x < 0) goto fail;
-    for (int y = hit.rect.y; y < hit.rect.y + hit.rect.h &&
-                            transparent_x < 0; ++y) {
+    /* Between its pixels the thing drawn last is still meant
+     * (SKULLWIN/c_events.cpp:962-965). The zone of a low thing starts up to
+     * two lines above its picture and may end as much earlier. */
+    for (int y = hit.rect.y; y < hit.rect.y + hit.rect.h - 2; ++y) {
         for (int x = hit.rect.x; x < hit.rect.x + hit.rect.w; ++x) {
-            DM2_V1_RuntimeViewportClickReceipt miss;
+            DM2_V1_RuntimeViewportClickReceipt inside;
             if (x < 0 || x >= 224 || y < 40 || y >= 176) continue;
-            memset(&miss, 0, sizeof(miss));
-            if (!dm2_v1_runtime_route_viewport_click(x, y, &miss)) {
-                transparent_x = x;
-                transparent_y = y;
-                break;
-            }
+            memset(&inside, 0, sizeof(inside));
+            if (!dm2_v1_runtime_route_viewport_click(x, y, &inside) ||
+                inside.object_id != hit.object_id) goto fail;
         }
     }
-    if (transparent_x < 0 ||
-        M11_GameView_HandlePointerButton(
-            &state, transparent_x, transparent_y,
-            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
-        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
-        dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) != 0x2831)
-        goto fail;
     {
         M11_GameInputResult click_result = M11_GameView_HandlePointerButton(
             &state, click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
@@ -222,7 +213,7 @@ int main(void)
             &state, click_x, click_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
             M11_GAME_INPUT_REDRAW ||
         dm2_v1_runtime_get_leader_hand_object() !=
-            (uint32_t)(0x2831 | (place_cell << 14)) ||
+            0x2831u ||
         dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) != 0xfffe)
         goto fail;
     printf("Mac retail DB10 pickup/place/pickup at %d,%d, cell %d\n",
@@ -231,8 +222,8 @@ int main(void)
     return 0;
 
 fail:
-    fprintf(stderr, "FAIL: Mac retail DB10 floor round trip (point=%d,%d transparent=%d,%d placement=%d,%d cell=%d hand=%04x tile=%04x type=%d zones=%d,%d,%d,%d)\n",
-            click_x, click_y, transparent_x, transparent_y,
+    fprintf(stderr, "FAIL: Mac retail DB10 floor round trip (point=%d,%d placement=%d,%d cell=%d hand=%04x tile=%04x type=%d zones=%d,%d,%d,%d)\n",
+            click_x, click_y,
             place_x, place_y, place_cell,
             (unsigned)dm2_v1_runtime_get_leader_hand_object(),
             dungeon ? (unsigned)dm2_v1_dungeon_get_first_thing(dungeon, 9, 1, 6) : 0u,

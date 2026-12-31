@@ -327,7 +327,7 @@ int main(void)
         !floor_chain_contains(dungeon, selected) ||
         M11_GameView_HandlePointerButton(&view, click_x, click_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != selected ||
+        dm2_v1_runtime_get_leader_hand_object() != (selected & 0x3fffu) ||
         floor_chain_contains(dungeon, selected)) goto fail;
 
     /* Original W2=0x8e0f encodes source CLS2=14, potion kind 8, power 15.

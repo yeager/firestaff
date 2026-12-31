@@ -123,7 +123,7 @@ int main(void)
         !item_point(0x601eu, &potion_x, &potion_y) ||
         M11_GameView_HandlePointerButton(&view, potion_x, potion_y,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
-        dm2_v1_runtime_get_leader_hand_object() != 0x601eu ||
+        dm2_v1_runtime_get_leader_hand_object() != 0x201eu ||
         tile_has(dungeon, 24, 2, 1, 0x601eu)) goto fail;
     (void)M11_GameView_HandlePointerButtonRelease(&view, potion_x, potion_y,
         DM1_V1_MOUSE_MASK_LEFT_PC34);

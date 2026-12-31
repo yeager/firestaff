@@ -1046,6 +1046,8 @@ typedef struct {
     int16_t random_value;
     int16_t random_range;
     int random_calls;
+    int acting;
+    int worn;
 } ItemIconAnimationFixture;
 
 static int32_t item_icon_animation_dbspec(void *ctx, int32_t record,
@@ -1083,6 +1085,23 @@ static int16_t item_icon_animation_max_charge(void *ctx, int32_t record) {
     return ((ItemIconAnimationFixture *)ctx)->max_charge;
 }
 
+static int16_t item_icon_animation_hero(void *ctx) {
+    (void)ctx;
+    return 1;
+}
+
+static bool item_icon_animation_acting(void *ctx, int32_t record) {
+    (void)record;
+    return ((ItemIconAnimationFixture *)ctx)->acting != 0;
+}
+
+static bool item_icon_animation_fits(void *ctx, int16_t record, int32_t slot,
+                                     int32_t mode) {
+    (void)record; (void)slot;
+    assert(mode == 1);
+    return ((ItemIconAnimationFixture *)ctx)->worn != 0;
+}
+
 static int8_t item_icon_animation_frame(int32_t record, int mode,
                                         int anim_bits, int phase,
                                         ItemIconAnimationFixture *fixture) {
@@ -1094,6 +1113,9 @@ static int8_t item_icon_animation_frame(int32_t record, int mode,
     cb.rand16 = item_icon_animation_random;
     cb.add_item_charge = item_icon_animation_charge;
     cb.get_max_charge = item_icon_animation_max_charge;
+    cb.get_cur_act_hero = item_icon_animation_hero;
+    cb.is_active_hand_item = item_icon_animation_acting;
+    cb.is_item_fit_for_equip = item_icon_animation_fits;
     fixture->dbspec = (int32_t)(mode << 8) | (phase << 5) | anim_bits;
     return dm2_v1_guidraw_2405_014a(record, 0x26, 1, &cb, fixture);
 }
@@ -1113,8 +1135,20 @@ static void test_guidraw_2405_014a_source_modes(void) {
     assert(f.random_calls == 1 && f.random_range == 4);
     assert(item_icon_animation_frame(0x1000, 2, 4, 0, &f) == 0x1b);
     assert(item_icon_animation_frame(0x1000, 3, 4, 0, &f) == 0x1b);
-    assert(item_icon_animation_frame(0x1000, 4, 4, 4, &f) == 0x19);
-    assert(item_icon_animation_frame(0x1005, 6, 4, 4, &f) == 0x1a);
+    assert(item_icon_animation_frame(0x1000, 4, 4, 4, &f) == 0x1b);
+    assert(item_icon_animation_frame(0x1005, 6, 4, 4, &f) == 0x1c);
+    /* Four pictures of two frames, five charges of nine. */
+    assert(item_icon_animation_frame(0x1000, 4, 8, 2, &f) == 0x1d);
+    /* A worn thing and the hand that acts leave the first frame, once. */
+    f.charge = 0;
+    assert(item_icon_animation_frame(0x1000, 0x83, 5, 0, &f) == 0x18);
+    assert(item_icon_animation_frame(0x1000, 0x43, 5, 0, &f) == 0x18);
+    f.worn = 1;
+    assert(item_icon_animation_frame(0x1000, 0x83, 5, 0, &f) == 0x19);
+    assert(item_icon_animation_frame(0x1000, 0xc3, 5, 0, &f) == 0x18);
+    f.acting = 1;
+    assert(item_icon_animation_frame(0x1000, 0x43, 5, 0, &f) == 0x19);
+    assert(item_icon_animation_frame(0x1000, 0xc3, 5, 0, &f) == 0x19);
     f.charge = 0;
     assert(item_icon_animation_frame(0x1005, 6, 4, 4, &f) == 0x18);
 }
