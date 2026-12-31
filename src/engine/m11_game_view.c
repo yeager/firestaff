@@ -65063,6 +65063,52 @@ static int m11_pc34_projectile_depth(int row)
  * complete without pixels; it is not a missing bitmap. */
 static int s_m11_dm1_projectile_offscreen;
 
+/* Viewport columns a nearer side wall leaves open for the side square being
+ * drawn. F0128 paints that wall later, so a thing wholly outside them never
+ * shows and must not count as a presented draw. The D3L2/D3R2 pass keeps its
+ * hidden draws: the reviewed Modern paths account for them by wall owner. */
+static int s_m11_dm1_lane_left, s_m11_dm1_lane_right = M11_VIEWPORT_W;
+static int s_m11_dm1_lane_hid_item;
+
+static void m11_dm1_lane_window(const M11_GameViewState *state, int forward, int side)
+{
+    s_m11_dm1_lane_left = 0;
+    s_m11_dm1_lane_right = M11_VIEWPORT_W;
+    if (!state || !side || !m11_dm1_pc34_layout_active(state)) return;
+    for (int near = 1; near < forward && near < 3; ++near) {
+        M11_ViewportCell wall;
+        if (!m11_sample_viewport_cell(state, near, side < 0 ? -1 : 1, &wall) ||
+            !wall.valid || wall.elementType != DUNGEON_ELEMENT_WALL) continue;
+        /* Layout 696: C713/C714 are 60 columns wide. C710/C711 are 78 wide,
+         * and their bitmap is solid in the outer 73. */
+        int width = near == 1 ? 60 : 73;
+        if (side < 0) s_m11_dm1_lane_left = width;
+        else s_m11_dm1_lane_right = M11_VIEWPORT_W - width;
+        return;
+    }
+}
+
+static int m11_dm1_lane_hides(int x, int w)
+{
+    x -= M11_VIEWPORT_X;
+    return (s_m11_dm1_lane_left && x + w <= s_m11_dm1_lane_left) ||
+        (s_m11_dm1_lane_right < M11_VIEWPORT_W && x >= s_m11_dm1_lane_right);
+}
+
+/* The same for a keyed bitmap: its outer columns can be empty. */
+static int m11_dm1_lane_hides_bitmap(int x, const M11_AssetSlot *slot, int transparent, int mirror)
+{
+    if (!s_m11_dm1_lane_left && s_m11_dm1_lane_right == M11_VIEWPORT_W) return 0;
+    for (int column = 0; column < (int)slot->width; ++column) {
+        const int from = mirror ? (int)slot->width - 1 - column : column;
+        if (m11_dm1_lane_hides(x + column, 1)) continue;
+        for (int row = 0; row < (int)slot->height; ++row)
+            if (slot->pixels[(size_t)row * slot->width + from] != (unsigned char)transparent)
+                return 0;
+    }
+    return 1;
+}
+
 /* G2027 physical depth and G2028 C2900 row are distinct. Spells and
  * objects share F0675/F0791 sampling, with separate scale and palette
  * selection in DUNVIEW.C F0115. Preserve this exact raster for Modern. */
@@ -65086,7 +65132,7 @@ static int m11_draw_pc34_projectile_raster(const M11_GameViewState *state,
     int width = (fullX + fullW > M11_VIEWPORT_W ? M11_VIEWPORT_W : fullX + fullW) - x;
     int h = (fullY + fullH > M11_VIEWPORT_H ? M11_VIEWPORT_H : fullY + fullH) - top;
     int y = M11_VIEWPORT_Y + top;
-    if (width < 1 || h < 1) {
+    if (width < 1 || h < 1 || m11_dm1_lane_hides(M11_VIEWPORT_X + x, width)) {
         s_m11_dm1_projectile_offscreen = 1;
         return 0;
     }
@@ -69815,6 +69861,9 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                                    const M11_ViewportCell* cell,
                                    int depthIndex,
                                    int f0115CellOrder);
+static int m11_draw_dm1_f0115_creatures(
+    const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
+    const M11_ViewportCell* cell, int row, int cellOrder);
 static int m11_draw_dm1_fmtowns_center_items(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -70227,7 +70276,10 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
     /* Layer 2: Creatures (standing on the floor, above items). ReDMCSB
      * DUNVIEW.C:5244-5247: single centered creature waits until all
      * object cells are drawn before rendering over the floor-object pass. */
-    if (cell->creatureGroupCount > 0) {
+    if (cell->creatureGroupCount > 0 &&
+        !m11_draw_dm1_f0115_creatures(
+            g_drawState, framebuffer, framebufferWidth, framebufferHeight,
+            cell, sourceZoneRow, f0115CellOrder)) {
         DM1_CreatureDrawPlan plan;
         int pi;
         dm1_creature_center_draw_plan(cell->creatureTypes,
@@ -76936,16 +76988,14 @@ static void m11_draw_dm1_d3r_door_button(const M11_GameViewState* state,
                                          unsigned char* framebuffer,
                                          int fbW,
                                          int fbH,
-                                         int maxVisibleForward,
-                                         const M11_ViewportCell cells[3][3]) {
+                                         int maxVisibleForward) {
     M11_ViewportCell cell;
     const M11_AssetSlot* slot;
     const DM1_WallFrame* frame;
     if (!state || !state->assetsAvailable) {
         return;
     }
-    if (3 > maxVisibleForward ||
-        !m11_dm1_side_lane_clear_for_rel(cells, 3, 1)) {
+    if (3 > maxVisibleForward) {
         return;
     }
     if (!m11_sample_viewport_cell(state, 3, 1, &cell)) {
@@ -77157,7 +77207,6 @@ static void m11_draw_dm1_d3l2_d3r2_f0111_door_fronts(
     int fbW,
     int fbH,
     int maxVisibleForward,
-    const M11_ViewportCell cells[3][3],
     int onlyRelSide) {
     size_t i;
     if (!state || !state->assetsAvailable) {
@@ -77181,11 +77230,6 @@ static void m11_draw_dm1_d3l2_d3r2_f0111_door_fronts(
         }
         if (onlyRelSide != 99 &&
             spec->relative_lateral != onlyRelSide) {
-            continue;
-        }
-        if (!m11_dm1_side_lane_clear_for_rel(cells,
-                                             spec->relative_depth,
-                                             spec->relative_lateral)) {
             continue;
         }
         if (!m11_sample_viewport_cell(state,
@@ -77226,8 +77270,7 @@ static int m11_dm1_is_d3l2_d3r2_f0111_side_door_plan(
 
 static void m11_draw_dm1_side_door_frames(
     M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
-    int minVisibleForward, int maxVisibleForward,
-    const M11_ViewportCell cells[3][3], int onlyRelSide)
+    int minVisibleForward, int maxVisibleForward, int onlyRelSide)
 {
     int i;
     int planCount;
@@ -77241,7 +77284,6 @@ static void m11_draw_dm1_side_door_frames(
             plan.relForward < minVisibleForward ||
             plan.relForward > maxVisibleForward ||
             (onlyRelSide != 99 && plan.relSide != onlyRelSide) ||
-            !m11_dm1_side_lane_clear_for_rel(cells, plan.relForward, plan.relSide) ||
             !m11_sample_viewport_cell(state, plan.relForward, plan.relSide, &cell) ||
             !cell.valid || cell.elementType != DUNGEON_ELEMENT_DOOR) continue;
         if (plan.frameCount >= 1) {
@@ -77261,7 +77303,6 @@ static void m11_draw_dm1_side_doors(M11_GameViewState* state,
                                     int fbH,
                                     int minVisibleForward,
                                     int maxVisibleForward,
-                                    const M11_ViewportCell cells[3][3],
                                     int onlyRelSide) {
     int i;
     int planCount;
@@ -77285,11 +77326,6 @@ static void m11_draw_dm1_side_doors(M11_GameViewState* state,
             continue;
         }
         if (onlyRelSide != 99 && plan.relSide != onlyRelSide) {
-            continue;
-        }
-        if (!m11_dm1_side_lane_clear_for_rel(cells,
-                                                  plan.relForward,
-                                                  plan.relSide)) {
             continue;
         }
         if (!m11_sample_viewport_cell(state, plan.relForward, plan.relSide, &cell)) {
@@ -77321,7 +77357,6 @@ static void m11_draw_dm1_side_door_ornaments(const M11_GameViewState* state,
                                              int fbH,
                                              int minVisibleForward,
                                              int maxVisibleForward,
-                                             const M11_ViewportCell cells[3][3],
                                              int onlyRelSide) {
     int i;
     int planCount;
@@ -77349,11 +77384,6 @@ static void m11_draw_dm1_side_door_ornaments(const M11_GameViewState* state,
             continue;
         }
         if (onlyRelSide != 99 && plan.relSide != onlyRelSide) {
-            continue;
-        }
-        if (!m11_dm1_side_lane_clear_for_rel(cells,
-                                                  plan.relForward,
-                                                  plan.relSide)) {
             continue;
         }
         if (!m11_sample_viewport_cell(state, plan.relForward, plan.relSide, &cell)) {
@@ -77398,7 +77428,6 @@ static void m11_draw_dm1_side_destroyed_door_masks(const M11_GameViewState* stat
                                                    int fbH,
                                                    int minVisibleForward,
                                                    int maxVisibleForward,
-                                                   const M11_ViewportCell cells[3][3],
                                                    int onlyRelSide) {
     int i;
     int planCount;
@@ -77424,11 +77453,6 @@ static void m11_draw_dm1_side_destroyed_door_masks(const M11_GameViewState* stat
             continue;
         }
         if (onlyRelSide != 99 && plan.relSide != onlyRelSide) {
-            continue;
-        }
-        if (!m11_dm1_side_lane_clear_for_rel(cells,
-                                                  plan.relForward,
-                                                  plan.relSide)) {
             continue;
         }
         if (!m11_sample_viewport_cell(state, plan.relForward, plan.relSide, &cell)) {
@@ -78295,6 +78319,11 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
         }
         return drawn;
     }
+    if (publishFloorItemHostReceipt == M11_F0115_PRESENTATION_FLOOR &&
+        m11_dm1_lane_hides(plan.draw_x, plan.draw_w)) {
+        s_m11_dm1_lane_hid_item = 1;
+        return 0;
+    }
     if (publishFloorItemHostReceipt) {
         presentation =
             publishFloorItemHostReceipt == M11_F0115_PRESENTATION_ALCOVE
@@ -78559,6 +78588,8 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
     int mapY) {
     int drawn;
     int sourceSubtype;
+    const int requested = s_m11_dm1_f0115_floor_item_capture_request.requested;
+    s_m11_dm1_lane_hid_item = 0;
     if (m11_is_dm1_source_kind(state ? state->sourceKind : M11_GAME_SOURCE_BUILTIN_CATALOG)) {
         /* F0115's source Thing is authoritative.  Candidate subtypes are
          * presentation metadata only and can lag after live C080/F0302
@@ -78616,6 +78647,8 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
             state, framebuffer, fbW, fbH, x, y, w, h,
             thingType, subtype, relativeCell, pileIndex, depthIndex,
             -1, sourceZoneRow, 10, 1, 1);
+        if (!drawn && s_m11_dm1_lane_hid_item)
+            s_m11_dm1_f0115_floor_item_capture_request.requested = requested;
     }
     /* DUNVIEW.C F0115 updates G0292 and G2210 after each successful object
      * blit. Keep the exact final F0791 destination and its source THING so
@@ -79320,8 +79353,10 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
          * the striped, oversized F31 prisoner/viewport artifacts. */
         const int anchorX = x + w / 2;
         const int anchorY = y + h;
-        drawX = anchorX - spriteW / 2;
-        drawY = anchorY - spriteH;
+        /* COORD.C F0635 type 7 rounds half the width up and takes the
+         * anchor as the last row. */
+        drawX = anchorX - (spriteW + 1) / 2;
+        drawY = anchorY + 1 - spriteH;
         if (fbH < M11_VIEWPORT_H) return 0;
         return csb_v1_viewport_surface_blit_creature_pc34(
             framebuffer, fbW, slot->pixels, spriteW, spriteH,
@@ -79403,10 +79438,11 @@ static int m11_draw_creature_sprite_source_anchored(
 
     if (!state || !framebuffer || !placement || !placement->source_anchor_valid ||
         !state->assetsAvailable || creatureType < 0 ||
-        placement->source_anchor_x < 0 ||
-        placement->source_anchor_x >= M11_VIEWPORT_W ||
-        placement->source_anchor_y < 0 ||
-        placement->source_anchor_y >= M11_VIEWPORT_H) {
+        (!placement->source_zone_exact &&
+         (placement->source_anchor_x < 0 ||
+          placement->source_anchor_x >= M11_VIEWPORT_W ||
+          placement->source_anchor_y < 0 ||
+          placement->source_anchor_y >= M11_VIEWPORT_H))) {
         return 0;
     }
     if (placement->source_depth_index < 0 ||
@@ -79453,6 +79489,11 @@ static int m11_draw_creature_sprite_source_anchored(
                   m11_dm1_pc34_front_only(creatureType)) &&
                  state->attackCueTimer > 0 &&
                  state->attackCueCreatureType == creatureType) useAttackPose = 1;
+    } else if (placement->member_facing >= 0) {
+        /* F0115:5242-5244,5299 reads both from ACTIVE_GROUP. */
+        creatureDir = placement->member_facing;
+        useAttackPose = (placement->member_aspect &
+                         DM1_CREATURE_ASPECT_IS_ATTACKING) != 0;
     } else if (state->attackCueTimer > 0 &&
                state->attackCueCreatureType == creatureType) {
         useAttackPose = 1;
@@ -79465,6 +79506,9 @@ static int m11_draw_creature_sprite_source_anchored(
         if (pairMember) useMirror = pair.mirror;
         else if (active) {
             useMirror = m11_dm1_pc34_single_mirror(active, state->world.party.direction, depthIndex);
+        } else if (placement->member_facing >= 0) {
+            useMirror = m11_dm1_pc34_pose_mirror(creatureType, placement->member_facing,
+                placement->member_aspect, state->world.party.direction, depthIndex);
         }
         if (!m11_creature_palette_for_depth(state, creatureType, depthIndex, palette)) {
             return 0;
@@ -79596,10 +79640,39 @@ static int m11_draw_creature_sprite_source_anchored(
                        slot->pixels + row * assetWidth + (useMirror ? trim : skip), clipped.width);
             slot = &clipped;
         }
+    } else if (placement->source_zone_exact) {
+        /* F0115:5616-5627, COORD.C F0635. The type 7 zone names the centre
+         * column and the inclusive bottom row. Parent 4 clips all sides. */
+        static unsigned char zoneCrop[M11_VIEWPORT_W * M11_VIEWPORT_H];
+        int depth = placement->source_depth_index, aspect = placement->member_aspect;
+        int left = placement->source_anchor_x - (assetWidth + 1) / 2 +
+            dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_horizontal_offset(aspect));
+        int height = (int)slot->height;
+        int top = placement->source_anchor_y + 1 - height +
+            dm1_viewport_3d_object_source_shift_value(depth, dm1_creature_aspect_vertical_offset(aspect));
+        int skip = left < 0 ? -left : 0, over = top < 0 ? -top : 0;
+        int right = left + assetWidth < M11_VIEWPORT_W ? left + assetWidth : M11_VIEWPORT_W;
+        int bottom = top + height < M11_VIEWPORT_H ? top + height : M11_VIEWPORT_H;
+        int w = right - left - skip, h = bottom - top - over;
+        if (w <= 0 || h <= 0) return 0;
+        drawX = M11_VIEWPORT_X + left + skip;
+        drawY = M11_VIEWPORT_Y + top + over;
+        if (w != assetWidth || h != height) {
+            int column = useMirror ? assetWidth - skip - w : skip;
+            clipped = *slot;
+            for (int row = 0; row < h; ++row)
+                memcpy(zoneCrop + row * w,
+                       slot->pixels + (over + row) * assetWidth + column, (size_t)w);
+            clipped.pixels = zoneCrop;
+            clipped.width = (unsigned short)w;
+            clipped.height = (unsigned short)h;
+            slot = &clipped;
+        }
     }
     if (drawX < M11_VIEWPORT_X || drawY < M11_VIEWPORT_Y ||
         drawX + (int)slot->width > M11_VIEWPORT_X + M11_VIEWPORT_W ||
-        drawY + (int)slot->height > M11_VIEWPORT_Y + M11_VIEWPORT_H) {
+        drawY + (int)slot->height > M11_VIEWPORT_Y + M11_VIEWPORT_H ||
+        m11_dm1_lane_hides_bitmap(drawX, slot, transparentColor, useMirror)) {
         return 0;
     }
     if (s_m11_dm1_modern_static_ownership.owner == state)
@@ -79963,6 +80036,150 @@ static void m11_draw_side_feature(unsigned char* framebuffer,
     }
 }
 
+/* ReDMCSB DUNVIEW.C F0115:5201-5299,5615-5640. Draws the creatures of one
+ * square cell by cell: F0176 picks the member that stands on each visited
+ * cell, a centred creature waits for the last cell (and the second pass of
+ * a door front), and half square creatures use the row or column slots.
+ * Returns 0 when this view has no PC 3.4 layout, so the caller can fall
+ * back to the ordinal plan. */
+static int m11_draw_dm1_f0115_creatures(
+    const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
+    const M11_ViewportCell* cell, int row, int cellOrder)
+{
+    /* Default orders of F0116-F0122 for the D1L, D1R and right hand lanes. */
+    static const unsigned short k_order[13] = {
+        0x3421, 0x3421, 0x4312, 0x3421, 0x4312, 0x3421, 0x3421, 0x4312,
+        0x3421, 0x0032, 0x0041, 0x0002, 0x0001};
+    const int partyDir = state ? state->world.party.direction & 3 : 0;
+    int gi;
+    if (!state || row < 0 || row > 12 || !m11_dm1_pc34_layout_active(state) ||
+        !state->world.things || !state->world.things->groups) return 0;
+    if (cellOrder == 0) return 1; /* The alcove route ends before creatures. */
+    for (gi = 0; gi < cell->creatureGroupCount; ++gi) {
+        const struct DungeonThings_Compat* things = state->world.things;
+        const unsigned short thing = cell->creatureGroupThings[gi];
+        const int index = THING_GET_INDEX(thing), type = cell->creatureTypes[gi];
+        unsigned remaining = cellOrder > 0 ? (unsigned)cellOrder : k_order[row];
+        unsigned cells = 0, directions = 0;
+        unsigned short attributes = 0;
+        const unsigned char* aspects = NULL;
+        int pass = 0, counter = 0, completed = 0, coordSet, size, i;
+        if (THING_GET_TYPE(thing) != THING_TYPE_GROUP || index >= things->groupCount ||
+            type < 0 || type >= DM1_CREATURE_TYPE_COUNT ||
+            !dm1_v1_dungeon_get_creature_attributes_f0144_pc34(things, thing, &attributes))
+            continue;
+        size = attributes & 3;
+        coordSet = dm1_creature_coordinate_set(type);
+        cells = things->groups[index].cells;
+        directions = (things->groups[index].direction & 3u) * 0x55u;
+        if (state->world.partyMapIndex == state->world.party.mapIndex)
+            for (i = 0; i < state->world.creatureAICount &&
+                        i < GAMEWORLD_CREATURE_AI_CAPACITY; ++i) {
+                const struct CreatureAIState_Compat* active = &state->world.creatureAI[i];
+                if (active->reserved0 != index || active->creatureType != type ||
+                    active->groupMapIndex != state->world.party.mapIndex) continue;
+                cells = (unsigned)active->groupCells & 0xffu;
+                /* A stale record keeps the stored GROUP direction. */
+                if (i < state->world.pc34ActiveGroupSourceCount &&
+                    !state->world.pc34ActiveGroupSourceSlotValid[i]) break;
+                directions = (active->groupDirection & ~3) ?
+                    (unsigned)active->groupDirection & 0xffu :
+                    (unsigned)(active->groupDirection & 3) * 0x55u;
+                if (i < state->world.pc34ActiveGroupSourceCount &&
+                    state->world.pc34ActiveGroupSourceSlotValid[i] == 1 &&
+                    (state->world.pc34ActiveGroupDirections[i] & 3) ==
+                        (active->groupDirection & 3))
+                    directions = state->world.pc34ActiveGroupDirections[i];
+                aspects = active->aspect;
+                break;
+            }
+        if (type == 14 && m11_dm1_pc34_vexirk_pair_slot(state, thing,
+                state->world.party.mapIndex, cell->mapX, cell->mapY) > 0) {
+            /* The pair keeps its own validated member selection. */
+            DM1_CreatureDrawPlacement placement;
+            memset(&placement, 0, sizeof(placement));
+            placement.source_anchor_valid = placement.source_zone_exact = 1;
+            placement.source_anchor_x = placement.source_anchor_y = 1;
+            placement.source_depth_index = row < 5 ? 2 : row < 8 ? 1 : 0;
+            placement.member_facing = -1;
+            if (((remaining & 8u) ? (int)(remaining & 1u) + 1 : 0) == 1) continue;
+            for (i = 0; i < 2; ++i)
+                (void)m11_draw_creature_sprite_source_anchored(
+                    state, framebuffer, fbW, fbH, &placement, type,
+                    cell->creatureDirections[gi], thing, state->world.party.mapIndex,
+                    cell->mapX, cell->mapY, i);
+            continue;
+        }
+        if (remaining & 8u) {
+            pass = (int)(remaining & 1u) + 1;
+            remaining >>= 4;
+        }
+        while (remaining && !completed) {
+            int viewCell = (int)(remaining & 15u) - 1, member, second = 0, slot, lastBack;
+            int facing, delta;
+            remaining >>= 4;
+            ++counter;
+            lastBack = (viewCell <= 1 || counter == 1) &&
+                (!remaining || (remaining & 15u) >= 3u);
+            member = dm1_v1_group_get_creature_ordinal_in_cell_f0176_pc34(
+                things, thing, cells, directions, (unsigned)(viewCell + partyDir) & 3u) - 1;
+            if (member < 0 && size != 1) continue;
+            facing = (int)(directions >> ((member < 0 ? 0 : member) * 2)) & 3;
+            delta = (partyDir - facing) & 1;
+            slot = viewCell;
+            if (cells == 0xffu) {
+                if (remaining || pass == 1) continue;
+                completed = 1;
+                slot = size == 1 && delta ? 3 : 4;
+            } else if (size == 1) {
+                /* Half square creatures appear only on the last cell of a
+                 * row. */
+                if (!lastBack && remaining && member >= 0) continue;
+                if (lastBack && pass != 2) {
+                    if (member < 0 || !delta) continue;
+                    slot = 2;
+                } else if (pass != 1 && !remaining) {
+                    if (delta) {
+                        if (member < 0) continue;
+                        slot = 4;
+                    } else {
+                        int memberCell;
+                        completed = 1;
+                        if (member < 0) member = 0;
+                        second = things->groups[index].count > 0;
+                        memberCell = (int)(cells >> (member * 2)) & 3;
+                        slot = memberCell == partyDir || memberCell == ((partyDir + 3) & 3) ? 0 : 1;
+                    }
+                } else continue;
+            } else if (size != 0) continue;
+            for (;;) {
+                DM1_CreatureDrawPlacement placement;
+                memset(&placement, 0, sizeof(placement));
+                if (dm1_viewport_3d_c3200_creature_cell_zone_point(
+                        coordSet, row, slot, &placement.source_anchor_x,
+                        &placement.source_anchor_y)) {
+                    /* The centre lane keeps the reviewed rectangles of the
+                     * Modern presenter, one row above F0635's inclusive
+                     * bottom (TODO-dm1.md). */
+                    placement.source_anchor_valid = 1;
+                    placement.source_zone_exact = row != 0 && row != 5 && row != 8;
+                    placement.source_depth_index = row < 5 ? 2 : row < 8 ? 1 : 0;
+                    placement.member_facing = aspects ? facing : -1;
+                    placement.member_aspect = aspects ? aspects[member] : 0;
+                    (void)m11_draw_creature_sprite_source_anchored(
+                        state, framebuffer, fbW, fbH, &placement, type, facing, thing,
+                        state->world.party.mapIndex, cell->mapX, cell->mapY, member);
+                }
+                if (!second) break;
+                second = 0;
+                member = !member;
+                slot = !slot;
+            }
+        }
+    }
+    return 1;
+}
+
 static void m11_draw_dm1_side_contents_at_depth(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -80019,15 +80236,10 @@ static void m11_draw_dm1_side_contents_at_depth(
             if (!cell->valid || !m11_viewport_cell_is_open(cell)) {
                 return;
             }
-            /* F0128 invokes the square routes far-to-near.  M11 batches the
-             * F0115 content pass after its structural passes, so an otherwise
-             * valid D2/D3 side sprite would be emitted after a closed D1/D2
-             * side wall and remain visible through it.  The source's later
-             * side-wall route is the occluder; consume the equivalent
-             * side-lane receipt here before emitting deferred content. */
-            if (!m11_dm1_side_lane_clear_for_rel(cells, depth + 1, side)) {
-                return;
-            }
+            /* F0128 draws far to near and lets a nearer side wall cover what
+             * stands behind it. The wall phase replays those walls after this
+             * pass, so do not cull the square: beside a near wall the far
+             * lane still shows a strip of its door, items and creatures. */
             if (side < 0) {
                 paneX = outer->x + 4;
                 paneW = (inner->x - outer->x) - 8;
@@ -80055,6 +80267,8 @@ static void m11_draw_dm1_side_contents_at_depth(
                                         depth + 1, side);
             }
 
+            m11_dm1_lane_window(state, depth + 1, side);
+
             /* The DnL/DnR F0115 route has the same C127 payload boundary as
              * DnC.  Do not let the side-only path bypass a live mirror or
              * other source decision that explicitly suppresses object
@@ -80081,7 +80295,10 @@ static void m11_draw_dm1_side_contents_at_depth(
                 }
             }
 
-            if (cell->creatureGroupCount > 0) {
+            if (cell->creatureGroupCount > 0 &&
+                !m11_draw_dm1_f0115_creatures(
+                    g_drawState, framebuffer, framebufferWidth, framebufferHeight,
+                    cell, sourceZoneRow, f0115CellOrder)) {
                 DM1_CreatureDrawPlan plan;
                 int pi;
                 dm1_creature_side_draw_plan(cell->creatureTypes,
@@ -80151,6 +80368,7 @@ static void m11_draw_dm1_side_contents_at_depth(
              * owning F0115 scheduler callback restarts this square's thing
              * list after its packed object/creature/projectile cells
              * (ReDMCSB DUNVIEW.C:5915-5933). */
+            m11_dm1_lane_window(NULL, 0, 0);
 
 }
 
@@ -80205,7 +80423,10 @@ static void m11_draw_dm1_d3_outer_f0115_objects(
             sourceCell, m11_dm1_pc34_floor_pile(state, &cell, itemIndex), 2, sourceZoneRow,
             cell.floorItemThings[itemIndex], cell.mapX, cell.mapY);
     }
-    if (cell.creatureGroupCount > 0) {
+    if (cell.creatureGroupCount > 0 &&
+        !m11_draw_dm1_f0115_creatures(
+            state, framebuffer, framebufferWidth, framebufferHeight,
+            &cell, sourceZoneRow, f0115CellOrder)) {
         DM1_CreatureDrawPlan plan;
         int planIndex;
         /* F0115 selects C3200 through G2033[14]/[15], not the ordinary
@@ -80668,6 +80889,11 @@ static void m11_draw_dm1_d0_side_f0115_creatures(
         (relSide != -1 && relSide != 1) ||
         !m11_sample_viewport_cell(state, 0, relSide, &cell) || !cell.valid ||
         !m11_viewport_cell_is_open(&cell) || cell.creatureGroupCount <= 0) {
+        return;
+    }
+    if (m11_draw_dm1_f0115_creatures(
+            state, framebuffer, framebufferWidth, framebufferHeight,
+            &cell, creatureRow, f0115CellOrder)) {
         return;
     }
     if (!dm1_creature_raw_c3200_draw_plan(
@@ -97604,7 +97830,7 @@ static void m11_dm1_f0128_execute_source_step(
             m11_draw_dm1_side_door_frames(
                 dispatch->mutableState, dispatch->framebuffer,
                 dispatch->framebufferWidth, dispatch->framebufferHeight,
-                relForward, relForward, dispatch->cells, relSide);
+                relForward, relForward, relSide);
         }
         ++dispatch->rasterStepCount;
         return;
@@ -97623,7 +97849,7 @@ static void m11_dm1_f0128_execute_source_step(
             m11_draw_dm1_d3r_door_button(
                 dispatch->state, dispatch->framebuffer,
                 dispatch->framebufferWidth, dispatch->framebufferHeight,
-                relForward, dispatch->cells);
+                relForward);
         } else if (relSide == 0) {
             m11_draw_dm1_center_door_buttons(
                 dispatch->state, dispatch->framebuffer,
@@ -97666,19 +97892,19 @@ static void m11_dm1_f0128_execute_source_step(
             m11_draw_dm1_side_doors(
                 dispatch->mutableState, dispatch->framebuffer,
                 dispatch->framebufferWidth, dispatch->framebufferHeight,
-                relForward, relForward, dispatch->cells, relSide);
+                relForward, relForward, relSide);
         } else if (relForward == 3 && (relSide == -2 || relSide == 2)) {
             m11_draw_dm1_d3l2_d3r2_f0111_door_fronts(
                 dispatch->mutableState, dispatch->framebuffer,
                 dispatch->framebufferWidth, dispatch->framebufferHeight,
-                relForward, dispatch->cells, relSide);
+                relForward, relSide);
             /* Preserve the former outer-square call as part of this same
              * F0111 transaction. It is a no-op for unsupported geometry
              * and consumes no alternate or generated bitmap. */
             m11_draw_dm1_side_doors(
                 dispatch->mutableState, dispatch->framebuffer,
                 dispatch->framebufferWidth, dispatch->framebufferHeight,
-                relForward, relForward, dispatch->cells, relSide);
+                relForward, relForward, relSide);
         }
         ++dispatch->rasterStepCount;
         return;

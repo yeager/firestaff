@@ -164,22 +164,14 @@ def main() -> int:
     ok.append(f"C2900 renderer subset: {len(c2900)} records match the first source rows at {SRC.name}:{c2900_legacy_line}")
 
     c3200_center_line, c3200_center = extract_array_pairs(text, "k_c3200_center")
-    c3200_side_line, c3200_side = extract_array_pairs(text, "k_c3200_side")
+    c3200_rows_line, c3200_rows = extract_array_pairs(text, "k_c3200_rows")
     c3200_source = zone_pairs(records, 3200, 195)
     require_multiset_subset("C3200 center creature anchors", c3200_center, c3200_source)
     ok.append(f"C3200 center creature anchors: {len(c3200_center)} code points are source C3200-family records at {SRC.name}:{c3200_center_line}")
-    # C3200 side anchors: pass811 (b553ccdc6) deliberately re-derived the
-    # side table into viewport-local G0224-order side-lane anchors, so the
-    # raw multiset-subset lock no longer applies.  Lock the provenance and
-    # structure instead; strict re-derivation of the G0224->viewport
-    # transform is tracked as class b in TODO.md.
-    if "G0224 lines 1836-1870 stores layout-696 creature" not in text:
-        raise AssertionError("C3200 side creature anchors: missing G0224 ordering provenance")
-    if "static const short k_c3200_side[3][3][2][5][2]" not in text:
-        raise AssertionError("C3200 side creature anchors: table shape changed")
-    if "deliberately blank, not a pane-relative" not in text:
-        raise AssertionError("C3200 side creature anchors: blank-pair semantics lost")
-    ok.append(f"C3200 side creature anchors: {len(c3200_side)} viewport-local G0224-order anchors (pass811 design) at {SRC.name}:{c3200_side_line}")
+    # F0115 indexes C3200 + set * 65 + G2033 row * 5 + view cell, so the
+    # whole table must equal the 195 layout records in order.
+    require_equal("C3200 creature rows", c3200_rows, c3200_source)
+    ok.append(f"C3200 creature rows: all {len(c3200_rows)} anchors equal layout item 696 at {SRC.name}:{c3200_rows_line}")
 
     print("V1 viewport content zone table verification passed")
     print(f"- canonical GRAPHICS.DAT: {CANON_GRAPHICS} sha256={actual_sha}")

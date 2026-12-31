@@ -1,0 +1,73 @@
+/* Creatures beside the corridor on the original PC 3.4 maps.
+ * GRAPHICS.DAT C696 zones C3200 on hold the final points of every lane; the
+ * older G0224 bytes need F0115's X -= 100 and X += 100 (DUNVIEW.C). */
+#include "m11_game_view.h"
+#include "menu_startup_m12.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    int map, x, y, direction;
+    unsigned thing, draws;
+    int rect[2][4];
+} SideCreatureCase;
+
+int main(void)
+{
+    static const SideCreatureCase cases[] = {
+        /* A Ghost at D2R and a rat at D1R stand at the right edge. */
+        {7, 8, 12, 0, 0x1075u, 1u, {{184, 65, 40, 54}}},
+        {8, 1, 13, 1, 0x1047u, 1u, {{197, 81, 27, 64}}},
+        /* Two Mummies at D2R keep their own cells. */
+        {1, 3, 20, 3, 0x1009u, 2u, {{156, 63, 42, 54}, {168, 70, 42, 54}}},
+        /* The D1L wall hides the Oitu at D2L. Only the one at D1C counts. */
+        {11, 22, 11, 2, 0x10adu, 1u, {{56, 75, 112, 77}}},
+    };
+    static M11_GameViewState view;
+    static uint8_t frame[320 * 200], rgba[224 * 136 * 4];
+    const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
+    FILE *file = archive && archive[0] ? fopen(archive, "rb") : NULL;
+    int failed = 0;
+
+    if (!file) {
+        puts("SKIP: original DM1 PC 3.4 archive is unavailable");
+        return 77;
+    }
+    fclose(file);
+    M11_GameView_Init(&view);
+    if (!M11_GameView_StartDm1(&view, archive)) return 1;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const SideCreatureCase *test = &cases[i];
+        view.world.party.mapIndex = view.world.newPartyMapIndex =
+            view.world.partyMapIndex = test->map;
+        view.world.party.mapX = test->x;
+        view.world.party.mapY = test->y;
+        view.world.party.direction = test->direction;
+        M11_GameView_Draw(&view, frame, 320, 200);
+        if (M11_GameView_GetDm1CreatureDrawCount() != test->draws) {
+            printf("FAIL: case %zu has %u draws, expected %u\n", i,
+                   M11_GameView_GetDm1CreatureDrawCount(), test->draws);
+            ++failed;
+            continue;
+        }
+        for (unsigned draw = 0; draw < test->draws; ++draw) {
+            M11_Dm1CreatureHostPresentationReceipt receipt = {0};
+            const int *rect = test->rect[draw];
+            unsigned width = 0, height = 0;
+            if (!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                    &view, draw, &receipt, rgba, sizeof(rgba), &width, &height) ||
+                receipt.groupThing != test->thing ||
+                receipt.destinationX != rect[0] || receipt.destinationY != rect[1] ||
+                receipt.destinationW != rect[2] || receipt.destinationH != rect[3]) {
+                printf("FAIL: case %zu draw %u thing %04x at %d,%d %dx%d\n", i, draw,
+                       (unsigned)receipt.groupThing, receipt.destinationX,
+                       receipt.destinationY, receipt.destinationW, receipt.destinationH);
+                ++failed;
+            }
+        }
+    }
+    M11_GameView_Shutdown(&view);
+    printf("%zu side creature views, %d failed\n",
+           sizeof(cases) / sizeof(cases[0]), failed);
+    return failed != 0;
+}

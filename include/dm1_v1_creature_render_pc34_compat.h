@@ -173,6 +173,12 @@ typedef struct {
     int source_anchor_y;
     int source_depth_index;
     int source_anchor_valid;
+    /* Set when the anchor is a final C3200 viewport point. It is the centre
+     * column and the inclusive bottom row of the bitmap, which F0635 clips.
+     * member_facing is -1 unless ACTIVE_GROUP supplied it and the aspect. */
+    int source_zone_exact;
+    int member_facing;
+    int member_aspect;
 } DM1_CreatureDrawPlacement;
 
 #define DM1_CREATURE_DRAW_PLAN_MAX 16

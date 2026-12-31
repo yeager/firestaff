@@ -1,3 +1,15 @@
+## Creatures beside the corridor
+
+- Creatures straight ahead still stand one row higher than F0635 puts them.
+  The reviewed Modern rectangles depend on it.
+- Things at D3L2 and D3R2 that a nearer wall hides completely are still
+  recorded as drawn. They do not show.
+- In carved views a creature right beside the party (D0L, D0R) keeps its few
+  original pixels at the edge of the picture, without a model.
+- Without carved stone (no OpenGL, or `FIRESTAFF_DM1_MODERN_STONE=0`) some
+  views with a creature beside the corridor keep the original sprites.
+- Spells beside the corridor are drawn over nearer creatures.
+
 ## Modern carved stone
 
 Measure the [carved stone](docs/dm1/modern_carved_stone.md) on real
@@ -13,13 +25,23 @@ game steps. The CPU renderer still uses the shared meshes.
 
 ## Progressive presenter test on original media
 
-`test_m11_dm1_modern_progressive_real` stops at map 2, (28,11) facing west.
+`test_m11_dm1_modern_progressive_real` stops at the Oitu pairs on map 11,
+party on (21,12) facing east. It stopped in the same loop before the creatures
+beside the corridor were moved. The checks after it do not run. These still
+expect creatures in the old places, one member per slot in stored order, or
+models in views that now keep the original sprites:
+
+- the Oitu pairs and trios on map 11, and the floor ornament poses,
+- `mixed_field_check`, `lateral_field_check` and `split_field_check`,
+- `mummy_trio_check`, `screamer_pair_check` and `screamer_group_check`,
+- `wizard_eye_check` and `vexirk_lateral_check`.
+
 Its GPU run (`m11_dm1_modern_progressive_gpu_real`) stops earlier in software
 OpenGL: the G561 key differs from the CPU picture by 1.05 of 255 (limit 1),
 and after that the outline of a side creature differs too much.
-The strict binder keeps the cheese (G525) beside the four mummies as original
-pixels, and the test expects a model. The checks after it do not run. The
-same stop exists on 635380b1.
+
+`test_m11_dm1_modern_side_fill_real` finds two poses whose middle picture
+depends on the side fill: map 5 (13,13) west and map 8 (23,27) north.
 
 ## From New Game to the ending
 

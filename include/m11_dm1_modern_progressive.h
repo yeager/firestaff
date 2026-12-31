@@ -11,6 +11,7 @@ enum { M11_DM1_PROGRESSIVE_WIDTH = 1280, M11_DM1_PROGRESSIVE_HEIGHT = 800 };
 typedef struct M11_Dm1ModernMummyTrio {
     const uint8_t *floorMarks; /* Borrowed until the next formation check. */
     int facing;
+    unsigned backMembers; /* Bit per draw in the far half of the square. */
 } M11_Dm1ModernMummyTrio;
 
 void M11_Dm1ModernBindPuddle(const M11_GameViewState *view,Dm1ModernScene *scene,

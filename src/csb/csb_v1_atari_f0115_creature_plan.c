@@ -218,7 +218,10 @@ int csb_v1_atari_f0115_plan_creature(
     out_plan->absolute_cell = absolute_cell;
     out_plan->coordinate_set = (int)coordinate_set;
     out_plan->coordinate_cell = coordinate_cell;
-    out_plan->anchor_x = x;
+    /* G0224 holds unsigned bytes. F0115 moves the side lanes afterwards
+     * (DUNVIEW.C: X -= 100 for the left lane, X += 100 for the right). */
+    out_plan->anchor_x = (int)x + (input->view_square % 3 == 1 ? -100 :
+                                   input->view_square % 3 == 2 ? 100 : 0);
     out_plan->anchor_y = y;
     out_plan->source_depth = source_depth;
     out_plan->bitmap_index = CSB_V1_ATARI_F0115_GRAPHIC_FIRST_CREATURE +

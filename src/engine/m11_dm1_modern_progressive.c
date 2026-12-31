@@ -166,7 +166,16 @@ static int lateral_creature(const M11_GameViewState *view,const Dm1ModernCamera 
     if(!things->groups || index>=things->groupCount ||
        !things->rawThingData[THING_TYPE_GROUP] || index>=things->thingCounts[THING_TYPE_GROUP] ||
        things->groups[index].next!=THING_ENDOFLIST ||
-       M11_GameView_GetDm1CreatureDrawCount() || M11_GameView_GetDm1CreatureDrawOverflow())return 0;
+       M11_GameView_GetDm1CreatureDrawOverflow())return 0;
+    /* F0115 clips a creature beside the party at the viewport edge. Its
+     * own strip may show there, but no other creature. */
+    unsigned drawn=M11_GameView_GetDm1CreatureDrawCount();
+    if(drawn){
+        M11_Dm1CreatureHostPresentationReceipt last={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&last);
+        if(drawn>1u+things->groups[index].count || !last.valid || last.groupThing!=thing ||
+           last.sourceMapX!=x || last.sourceMapY!=z)return 0;
+    }
     int type=things->groups[index].creatureType;
     const unsigned char *raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
     unsigned short width,height;
@@ -2164,7 +2173,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
              * The full group can show three members in a side lane.
              * Verify every C3200 anchor and group member below. */
             if(planned && drawCount>=2 && !M11_GameView_GetDm1FloorItemDrawCount() &&
-               draw.creatureType==6 && draw.creatureOrdinal==(int)drawCount-1 &&
+               draw.creatureType==6 && draw.creatureOrdinal>=0 && draw.creatureOrdinal<4 &&
                draw.sourceMapIndex==view->world.party.mapIndex &&
                draw.depthIndex>=0 && draw.depthIndex<=2){
                 int vx=draw.sourceMapX-view->world.party.mapX;
@@ -2799,6 +2808,36 @@ static int progressive_field_inscription(const M11_GameViewState *view,
     return count==matched;
 }
 
+/* F0115:5616-5627, F0635. A C3200 zone names the centre column and the
+ * inclusive bottom row, and the viewport clips the bitmap. The centre lane
+ * still uses the older rectangle, one row higher. */
+static int progressive_zone_rect(const M11_Dm1CreatureHostPresentationReceipt *draw,int x,int y,
+    int center)
+{
+    if(center)return draw->destinationX+draw->destinationW/2==x &&
+        draw->destinationY+draw->destinationH==VIEW_Y+y;
+    int left=x-(draw->assetWidth+1)/2,right=left+draw->assetWidth;
+    if(left<0)left=0;
+    if(right>SOURCE_W)right=SOURCE_W;
+    return draw->destinationX==left && draw->destinationW==right-left &&
+        draw->destinationY+draw->destinationH==VIEW_Y+y+1;
+}
+
+/* F0145 stores the absolute cell of each group member and F0115 turns it
+ * into a view cell. The C3200 rows of the D1, D2 and D3 lanes follow the
+ * order of dm1_viewport_3d_c3200_creature_cell_zone_point. */
+static int progressive_member_cell(unsigned cells,int member,int direction)
+{
+    return (int)((((cells>>(member*2))&3u)+4u-(unsigned)direction)&3u);
+}
+
+static int progressive_member_zone(int set,int depth,int lane,int cell,int *x,int *y)
+{
+    static const int rows[3][3]={{9,8,10},{6,5,7},{1,0,2}};
+    return depth>=0 && depth<3 && lane>=-1 && lane<=1 &&
+        dm1_viewport_3d_c3200_creature_cell_zone_point(set,rows[depth][lane+1],cell,x,y);
+}
+
 /* F0115 projects the same group graphic at each C3200 anchor. The
  * individual ACTIVE directions can differ during a turn. Require the
  * selected bitmap and mirror, plus a complete unobstructed group, before
@@ -2822,7 +2861,7 @@ int M11_Dm1ModernBindMummyTrio(const M11_GameViewState *view,const uint8_t *inde
     int direction=view->world.party.direction&3;
     if(last.depthIndex<0 || last.depthIndex>2)return 0;
     int depth=last.depthIndex+1;
-    if(!last.valid || last.creatureType!=10 || last.creatureOrdinal!=2 ||
+    if(!last.valid || last.creatureType!=10 ||
        THING_GET_TYPE(last.groupThing)!=THING_TYPE_GROUP || !things || !things->groups ||
        things->groupCount<=0 || index>=(unsigned)things->groupCount ||
        things->groups[index].count!=2 || things->groups[index].creatureType!=10 ||
@@ -2847,22 +2886,27 @@ int M11_Dm1ModernBindMummyTrio(const M11_GameViewState *view,const uint8_t *inde
        !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,actual,sizeof(actual)))return 0;
     memset(expected,0,sizeof(expected));
     for(unsigned j=0;j<3;j++){
-        unsigned cell=1u<<((cells>>(j*2u))&3u),w,h;
+        unsigned cell,w,h;
         M11_Dm1CreatureHostPresentationReceipt r={0};
         int x,y;
-        if((occupied&cell) || !things->groups[index].health[j] ||
-           !M11_GameView_CopyDm1CreatureDrawProjectedRgba((M11_GameViewState *)view,j,&r,
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba((M11_GameViewState *)view,j,&r,
                 projected,sizeof(projected),&w,&h) ||
+           r.creatureOrdinal<0 || r.creatureOrdinal>2 ||
+           !things->groups[index].health[r.creatureOrdinal])return 0;
+        int viewCell=progressive_member_cell(cells,r.creatureOrdinal,direction);
+        cell=1u<<viewCell;
+        if((occupied&cell) ||
            !r.valid || !r.creatureLane || r.groupThing!=last.groupThing ||
-           r.creatureOrdinal!=(int)j || r.creatureType!=10 || r.sourceMapIndex!=last.sourceMapIndex ||
+           r.creatureType!=10 || r.sourceMapIndex!=last.sourceMapIndex ||
            r.sourceMapX!=last.sourceMapX || r.sourceMapY!=last.sourceMapY ||
            r.depthIndex!=depth-1 || r.graphicsId!=last.graphicsId || r.mirrored!=mirror ||
-           !dm1_viewport_3d_c3200_creature_zone_point(0,depth-1,3,(int)j,&x,&y) ||
+           !progressive_member_zone(0,depth-1,0,viewCell,&x,&y) ||
            !w || !h || w>64 || h>82 || r.destinationW!=(int)w || r.destinationH!=(int)h ||
            r.destinationX<0 || r.destinationX>SOURCE_W-(int)w ||
            r.destinationY<VIEW_Y || r.destinationY>VIEW_Y+SOURCE_H-(int)h ||
-           r.destinationX!=x-(int)w/2 || r.destinationY!=VIEW_Y+y-(int)h)return 0;
+           !progressive_zone_rect(&r,x,y,1))return 0;
         occupied|=cell;
+        trio->backMembers|=viewCell<2?1u<<j:0u;
         for(unsigned v=0;v<h;v++)for(unsigned u=0;u<w;u++)
             if(projected[4u*(v*w+u)+3u])
                 expected[(r.destinationY-VIEW_Y+v)*SOURCE_W+r.destinationX+u]=(uint8_t)(j+1u);
@@ -3479,7 +3523,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                draw.sourceMapX!=view->world.party.mapX+forward*dx[direction]+lane*dx[(direction+1)&3] ||
                draw.sourceMapY!=view->world.party.mapY+forward*dy[direction]+lane*dy[(direction+1)&3] ||
                !dm1_viewport_3d_c3200_creature_raw_zone_point(1,row,1,0,&x,&y) ||
-               draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)
+               !progressive_zone_rect(&draw,x,y,!lane))
                 goto fail;
             if(hidden){
                 /* The third Oitu turns from rear G902 to profile G900
@@ -3504,8 +3548,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
         Dm1ModernPrimitive primitive;
         float depth=(float)forward;
-        /* F0115 selects the two back C3200 slots, then the front one. */
-        if(trio->floorMarks)depth+=ordinal<2?0.25f:-0.25f;
+        /* View cells 0 and 1 are the far half of the square. */
+        if(trio->floorMarks)depth+=(trio->backMembers>>ordinal)&1u?0.25f:-0.25f;
         if(vexirkPair)depth+=member.cell<2?0.25f:-0.25f;
         /* F0128 draws the lateral square before the centre. Project
          * its original rectangle at the diagonal square's distance so
@@ -3516,23 +3560,23 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             int x,y;
             int lane=(draw.sourceMapX-view->world.party.mapX)*dx[(direction+1)&3]+
                      (draw.sourceMapY-view->world.party.mapY)*dy[(direction+1)&3];
+            unsigned cells=0,occupied=0;
+            /* F0115 visits the cells from back to front, so the members do
+             * not have to come in their stored order. */
+            if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
+                 view->world.creatureAICount,view->world.partyMapIndex,
+                 view->world.party.mapIndex,(int)index,&cells))goto fail;
+            int viewCell=progressive_member_cell(cells,draw.creatureOrdinal,direction);
             if(draw.groupThing!=floorSensor->screamerGroup || draw.creatureType!=6 ||
-               draw.creatureOrdinal!=(int)ordinal || things->groups[index].count!=(pair?1:3) ||
+               things->groups[index].count!=(pair?1:3) ||
                forward>3 || draw.depthIndex!=forward-1 || draw.graphicsId!=graphics[forward-1] ||
                abs(lane)!=(count==3) ||
-               !(lane?dm1_viewport_3d_c3200_creature_side_zone_point(0,forward-1,lane,3,(int)ordinal,&x,&y):
-                      dm1_viewport_3d_c3200_creature_zone_point(0,forward-1,(int)count,(int)ordinal,&x,&y)) ||
-               draw.destinationX+(int)width/2!=x || draw.destinationY+(int)height!=y+VIEW_Y)goto fail;
-            if(!ordinal){
-                unsigned cells,occupied=0;
-                if(!dm1_v1_dungeon_get_group_cells_f0145_pc34(things,view->world.creatureAI,
-                     view->world.creatureAICount,view->world.partyMapIndex,
-                     view->world.party.mapIndex,(int)index,&cells))goto fail;
-                for(unsigned j=0;j<(pair?2u:4u);j++){
-                    unsigned cell=1u<<((cells>>(j*2u))&3u);
-                    if(occupied&cell)goto fail;
-                    occupied|=cell;
-                }
+               !progressive_member_zone(0,forward-1,lane,viewCell,&x,&y) ||
+               !progressive_zone_rect(&draw,x,y,!lane))goto fail;
+            for(unsigned j=0;!ordinal && j<(pair?2u:4u);j++){
+                unsigned cell=1u<<((cells>>(j*2u))&3u);
+                if(occupied&cell)goto fail;
+                occupied|=cell;
             }
             /* Each opaque sample must survive or yield to a later
              * member or a recorded foreground wall in a side view. */
@@ -3545,17 +3589,16 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                    !progressive_creature_writer_matches(ordinal,count,opaque,writers[i],
                                                          wallOrder?wallOrder[i]:0,surface))goto fail;
             }
-            /* F0115 C3200 slots 0/1 are the back row. Only the centre
-             * draws both front slots. Project at the quarter-cell centre
-             * so the two rows do not share a depth plane. */
-            depth+=ordinal<2?0.25f:-0.25f;
+            /* Project at the quarter-cell centre so that the two rows do
+             * not share a depth plane. */
+            depth+=viewCell<2?0.25f:-0.25f;
         }
         if(count==1)depth=m11_dm1_pc34_ceiling_depth(view,&draw,camera,depth);
         if(!dm1_modern_source_creature_from_pc34_rect(camera,depth,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
-        if(vexirkPair)m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
+        m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
         if((single || vexirkPair) && (draw.creatureType==21 || m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
         int meshFacing=vexirkPair?member.facing:single?singleFacing:dm1_modern_creature_draw_facing(draw.creatureType,
@@ -3740,7 +3783,7 @@ static int progressive_bind_any_creatures(const M11_GameViewState *view,
         primitive.height=(float)height*pixel;
         primitive.sourceCreatureMesh=1u;
         primitive.sourceCreatureFacing=(uint8_t)facing;
-        if(pair)m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
+        m11_dm1_pc34_vexirk_unclip(&primitive,&draw,direction);
         if(draw.creatureType==21 || (pair && m11_dm1_pc34_vexirk_cast(draw.graphicsId)))
             primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
         progressive_creature_pose(view,direction,&primitive,&draw,(int)width,(int)height,

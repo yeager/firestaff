@@ -3960,7 +3960,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     float sourceDepth =
                         (float)((x - view->world.party.mapX) * stepX[facing] +
                                 (z - view->world.party.mapY) * stepZ[facing]);
-                    if (trio.floorMarks) sourceDepth += slot < 2 ? 0.25f : -0.25f;
+                    if (trio.floorMarks) sourceDepth += (trio.backMembers >> slot) & 1u ? 0.25f : -0.25f;
                     M11_Dm1VexirkMember member;
                     int vexirkPair = draw->creatureType == 14 ?
                         m11_dm1_pc34_vexirk_draw(view, draw, match, &member) : 0;
@@ -4073,7 +4073,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 break;
                             }
                         }
-                        if (vexirkPair) m11_dm1_pc34_vexirk_unclip(&primitive, draw, facing);
+                        m11_dm1_pc34_vexirk_unclip(&primitive, draw, facing);
                         if (draw->creatureType == 3) {
                             /* F0115:5330-5350 selects G594/G595 without a side or back. */
                             primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;

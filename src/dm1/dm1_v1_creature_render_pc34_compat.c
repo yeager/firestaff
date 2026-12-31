@@ -429,6 +429,9 @@ int dm1_creature_center_draw_placement(int creatureType,
     outPlacement->source_anchor_y = zoneY;
     outPlacement->source_depth_index = depthIndex < 3 ? depthIndex : 2;
     outPlacement->source_anchor_valid = 1;
+    outPlacement->source_zone_exact = 0;
+    outPlacement->member_facing = -1;
+    outPlacement->member_aspect = 0;
     return 1;
 }
 
@@ -490,6 +493,9 @@ int dm1_creature_side_draw_placement(int creatureType,
     outPlacement->source_anchor_y = zoneY;
     outPlacement->source_depth_index = depthIndex < 3 ? depthIndex : 2;
     outPlacement->source_anchor_valid = 1;
+    outPlacement->source_zone_exact = 1;
+    outPlacement->member_facing = -1;
+    outPlacement->member_aspect = 0;
     return 1;
 }
 
@@ -640,8 +646,11 @@ int dm1_creature_raw_c3200_draw_plan(const int *creatureTypes,
             entry->first_in_group = di == 0;
             entry->placement.source_anchor_x = x;
             entry->placement.source_anchor_y = y;
-            entry->placement.source_depth_index = 2; /* F0676/F0677 are D3 */
+            entry->placement.source_depth_index =
+                rawRow < 5 ? 2 : rawRow < 8 ? 1 : 0;
             entry->placement.source_anchor_valid = 1;
+            entry->placement.source_zone_exact = 1;
+            entry->placement.member_facing = -1;
             ++outCount;
         }
     }

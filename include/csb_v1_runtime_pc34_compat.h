@@ -954,6 +954,7 @@ typedef struct {
     int creature_type;
     int direction;
     int visible_count;
+    int centered; /* GROUP.Cells is 0xff: one creature in the middle. */
     int cells[4];
     int directions[4];
     int aspect_frames[4];

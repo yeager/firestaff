@@ -20849,6 +20849,7 @@ int csb_v1_runtime_group_overlay_info(
         csb_v1_runtime_group_record_visible_count(record, record_size);
     if (out_info->visible_count < 1) out_info->visible_count = 1;
     if (out_info->visible_count > 4) out_info->visible_count = 4;
+    out_info->centered = record[5] == 0xffu;
     for (i = 0; i < out_info->visible_count; ++i) {
         out_info->cells[i] =
             csb_v1_runtime_group_record_creature_cell(record,

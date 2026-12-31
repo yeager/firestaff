@@ -434,17 +434,17 @@ static void test_redmcsb_f0115_object_c2500_geometry(void)
         check_int("F0115.creature.c3200.side.left.ok",
                   dm1_viewport_3d_c3200_creature_side_zone_point(
                       0, 0, -1, 1, 0, &lx, &ly), 1);
-        check_int("F0115.creature.c3200.side.left.x", lx, 79);
+        check_int("F0115.creature.c3200.side.left.x", lx, -21);
         check_int("F0115.creature.c3200.side.left.y", ly, 111);
         check_int("F0115.creature.c3200.side.right.ok",
                   dm1_viewport_3d_c3200_creature_side_zone_point(
                       0, 0, 1, 1, 0, &rx, &ry), 1);
-        check_int("F0115.creature.c3200.side.right.x", rx, 144);
+        check_int("F0115.creature.c3200.side.right.x", rx, 244);
         check_int("F0115.creature.c3200.side.right.y", ry, 111);
         check_int("F0115.creature.c3200.side.d2.pair.ok",
                   dm1_viewport_3d_c3200_creature_side_zone_point(
                       1, 1, -1, 2, 1, &sx, &sy), 1);
-        check_int("F0115.creature.c3200.side.d2.pair.x", sx, 135);
+        check_int("F0115.creature.c3200.side.d2.pair.x", sx, 35);
         check_int("F0115.creature.c3200.side.d2.pair.y", sy, 90);
     }
 
@@ -456,16 +456,25 @@ static void test_redmcsb_f0115_object_c2500_geometry(void)
         check_int("F0115.creature.c3200.raw.d3l2.row3.ok",
                   dm1_viewport_3d_c3200_creature_raw_zone_point(
                       0, 3, 1, 0, &x, &y), 1);
-        check_int("F0115.creature.c3200.raw.d3l2.row3.x", x, 112);
-        check_int("F0115.creature.c3200.raw.d3l2.row3.y", y, 85);
+        check_int("F0115.creature.c3200.raw.d3l2.row3.x", x, -15);
+        check_int("F0115.creature.c3200.raw.d3l2.row3.y", y, 72);
         check_int("F0115.creature.c3200.raw.d3r2.row4.ok",
                   dm1_viewport_3d_c3200_creature_raw_zone_point(
                       0, 4, 1, 0, &x, &y), 1);
-        check_int("F0115.creature.c3200.raw.d3r2.row4.x", x, 120);
-        check_int("F0115.creature.c3200.raw.d3r2.row4.y", y, 85);
+        check_int("F0115.creature.c3200.raw.d3r2.row4.x", x, 239);
+        check_int("F0115.creature.c3200.raw.d3r2.row4.y", y, 72);
         check_int("F0115.creature.c3200.raw.unsupported_row",
                   dm1_viewport_3d_c3200_creature_raw_zone_point(
-                      0, 9, 1, 0, NULL, NULL), 0);
+                      0, 13, 1, 0, NULL, NULL), 0);
+        /* D0L shows only a back right creature. */
+        check_int("F0115.creature.c3200.cell.d0l.blank",
+                  dm1_viewport_3d_c3200_creature_cell_zone_point(
+                      0, 11, 0, NULL, NULL), 0);
+        check_int("F0115.creature.c3200.cell.d0l.ok",
+                  dm1_viewport_3d_c3200_creature_cell_zone_point(
+                      0, 11, 1, &x, &y), 1);
+        check_int("F0115.creature.c3200.cell.d0l.x", x, -33);
+        check_int("F0115.creature.c3200.cell.d0l.y", y, 135);
     }
 }
 
@@ -499,14 +508,14 @@ static void test_redmcsb_f0115_creature_c3200_geometry(void)
         int y;
         const char *id;
     } side_samples[] = {
-        { 0, 0, -1, 1, 0,  79, 111, "set0.d1.left_single" },
-        { 0, 0,  1, 1, 0, 144, 111, "set0.d1.right_single" },
-        { 0, 1, -1, 4, 2, 135,  90, "set0.d2.left_slot2" },
-        { 0, 2,  1, 4, 3,  66,  75, "set0.d3.right_slot3" },
-        { 1, 0, -1, 1, 3,  77, 119, "set1.d1.left_single" },
-        { 1, 0,  1, 4, 1,   0,   0, "set1.d1.right_slot1_empty" },
-        { 1, 2, -1, 4, 2, 150,  75, "set1.d3.left_slot2_clamped" },
-        { 2, 1,  1, 4, 0,  77,  65, "set2.d2.right_slot0" }
+        { 0, 0, -1, 1, 0, -21, 111, "set0.d1.left_single" },
+        { 0, 0,  1, 1, 0, 244, 111, "set0.d1.right_single" },
+        { 0, 1, -1, 4, 2,  35,  90, "set0.d2.left_slot2" },
+        { 0, 2,  1, 4, 3, 166,  72, "set0.d3.right_slot3" },
+        { 1, 0, -1, 1, 3, -21, 119, "set1.d1.left_single" },
+        { 1, 0,  1, 4, 1, 321, 119, "set1.d1.right_slot1" },
+        { 1, 2, -1, 4, 2,  49,  73, "set1.d3.left_slot2_clamped" },
+        { 2, 1,  1, 4, 0, 177,  65, "set2.d2.right_slot0" }
     };
 
     for (size_t i = 0; i < sizeof(center_samples) / sizeof(center_samples[0]); ++i) {
@@ -545,8 +554,7 @@ static void test_redmcsb_f0115_creature_c3200_geometry(void)
             &y);
         snprintf(id, sizeof(id), "F0115.creature.c3200.side.%s.present",
                  side_samples[i].id);
-        check_int(id, present,
-                  strcmp(side_samples[i].id, "set1.d1.right_slot1_empty") == 0 ? 0 : 1);
+        check_int(id, present, 1);
         if (!present) continue;
         snprintf(id, sizeof(id), "F0115.creature.c3200.side.%s.x",
                  side_samples[i].id);

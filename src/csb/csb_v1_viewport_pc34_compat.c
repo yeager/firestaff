@@ -2440,11 +2440,89 @@ static int csb_v1_viewport_runtime_group_overlay_info(
         out_info->cells[i] = (active->cells >> (i << 1)) & 0x03u;
         out_info->directions[i] = (active->directions >> (i << 1)) & 0x03u;
     }
+    out_info->centered = active->cells == 0xffu;
     if (out_info->visible_count > 0) {
         out_info->direction = out_info->directions[0];
     }
     return 1;
 }
+
+typedef struct {
+    int member;
+    int view_cell; /* C3200 point: 0..3 or 4 for the centre. */
+} CSB_V1_F0115CreatureDraw;
+
+/* ReDMCSB DUNGEON.C F0176. Returns the member index in one absolute cell. */
+static int csb_v1_viewport_f0176_member(
+    const CSB_V1_RuntimeGroupOverlayInfo *info, int size, int cell)
+{
+    if (info->centered) return 0;
+    if (size == 1 && ((info->directions[0] & 1) == (cell & 1))) cell = (cell + 3) & 3;
+    for (int i = info->visible_count - 1; i >= 0; --i)
+        if (info->cells[i] == cell ||
+            (size == 1 && info->cells[i] == ((cell + 1) & 3))) return i;
+    return -1;
+}
+
+/* ReDMCSB DUNVIEW.C F0115:5170-5300 walks the packed cell order and draws the
+ * member of each view cell. Half square creatures appear only on the last
+ * cell of a row, full square ones after the last cell. */
+static int csb_v1_viewport_f0115_group_plan(
+    const CSB_V1_RuntimeGroupOverlayInfo *info, int party_dir,
+    unsigned order, CSB_V1_F0115CreatureDraw out[4])
+{
+    /* G0243 attributes, size bits (M051). */
+    static const unsigned char k_size[27] = {
+        2, 0, 0, 0, 1, 1, 0, 0, 0, 2, 0, 2, 0, 2, 0, 1, 0, 0, 0, 0, 2, 2,
+        0, 2, 2, 2, 2
+    };
+    const int size = info->creature_type >= 0 && info->creature_type < 27
+        ? k_size[info->creature_type] : 0;
+    int count = 0, counter = 0;
+
+    for (; order; order >>= 4) {
+        const int view_cell = (int)(order & 15u) - 1;
+        const unsigned rest = order >> 4;
+        const int last_back = (view_cell <= 1 || counter == 0) &&
+            (!rest || (rest & 15u) >= 3u);
+        int member = csb_v1_viewport_f0176_member(
+            info, size, (view_cell + party_dir) & 3);
+        int delta;
+        ++counter;
+        if (info->centered) {
+            if (rest) continue;
+            delta = (party_dir - info->directions[0]) & 1;
+            out[count++] = (CSB_V1_F0115CreatureDraw){0, size == 1 && delta ? 3 : 4};
+            break;
+        }
+        if (size == 0) {
+            if (member >= 0 && count < 4)
+                out[count++] = (CSB_V1_F0115CreatureDraw){member, view_cell};
+            continue;
+        }
+        if (size != 1) continue;
+        delta = (party_dir - info->directions[member < 0 ? 0 : member]) & 1;
+        if (last_back) {
+            if (member >= 0 && delta)
+                out[count++] = (CSB_V1_F0115CreatureDraw){member, 2};
+        } else if (!rest) {
+            if (delta) {
+                if (member >= 0)
+                    out[count++] = (CSB_V1_F0115CreatureDraw){member, 4};
+            } else {
+                if (member < 0) member = 0;
+                const int cell = info->cells[member];
+                const int left = cell == party_dir || cell == ((party_dir + 3) & 3);
+                out[count++] = (CSB_V1_F0115CreatureDraw){member, left ? 0 : 1};
+                if (info->visible_count > 1)
+                    out[count++] = (CSB_V1_F0115CreatureDraw){!member, left ? 1 : 0};
+            }
+        }
+    }
+    return count;
+}
+
+static int csb_v1_viewport_object_shift_value(int shift_set, int shift_index);
 
 /* Keep the active group's ordinal attached to the same sprite handoff
  * as its direction. F0115 reads ACTIVE_GROUP.Aspect[creatureIndex]. */
@@ -2454,6 +2532,14 @@ static void csb_v1_viewport_runtime_group_apply_slot(
 {
     placement->sprite_direction = info->directions[slot];
     placement->sprite_aspect_frame = info->aspect_frames[slot];
+    if (info->aspect_frames[slot] >= 0) {
+        /* F0115:5607-5615. G0223 moves the image by the aspect offsets. */
+        const int aspect = info->aspect_frames[slot];
+        placement->sprite_x += csb_v1_viewport_object_shift_value(
+            placement->depth_index, aspect & 7);
+        placement->sprite_y += csb_v1_viewport_object_shift_value(
+            placement->depth_index, (aspect >> 3) & 7);
+    }
 }
 
 size_t csb_v1_viewport_runtime_collect_thing_overlays(
@@ -2681,6 +2767,7 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
         if (cell->forward == 0 && cell->side == 0 &&
             (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
              runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA)) continue;
+        if (cell->forward < 1 || cell->forward > 3) continue;
         /* A closed door hides the group pass until its clipping path is bound. */
         if (csb_v1_viewport_occluding_front_door(
                 dungeon, runtime->current_level, cell->map_x, cell->map_y,
@@ -2696,16 +2783,31 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                     cell->map_x,
                     cell->map_y,
                     &group_info)) {
-                int slot;
-                for (slot = 0; slot < group_info.visible_count; ++slot) {
+                /* F0116-F0124 pack the view cells of each square kind. An
+                 * open front door takes the corridor order in one pass. */
+                static const unsigned short k_orders[3][3] = {
+                    {0x0032, 0x3421, 0x0041}, {0x3421, 0x3421, 0x4312},
+                    {0x3421, 0x3421, 0x4312}
+                };
+                CSB_V1_F0115CreatureDraw draws[4];
+                const int lane = (cell->side > 0) - (cell->side < 0) + 1;
+                const unsigned order = d3_side_door
+                    ? (cell->side < 0 ? 0x0321u : 0x0412u)
+                    : d2_side_door ? (cell->side < 0 ? 0x0342u : 0x0431u)
+                    : k_orders[cell->forward - 1][lane];
+                const int draw_count = csb_v1_viewport_f0115_group_plan(
+                    &group_info, runtime->party_dir & 3, order, draws);
+                int draw;
+                for (draw = 0; draw < draw_count; ++draw) {
+                    const int slot = draws[draw].member;
                     CSB_V1_ViewportRuntimeThingOverlay overlay;
-                    int group_cell = group_info.cells[slot];
+                    int group_cell = draws[draw].view_cell;
                     csb_v1_viewport_runtime_init_thing_overlay(&overlay);
                     if (!csb_v1_viewport_runtime_group_overlay_creature_placement(
                             cell->forward,
                             cell->side,
                             group_info.creature_type,
-                            group_info.visible_count,
+                            0,
                             group_cell,
                             &overlay.group_placement)) {
                         continue;
@@ -2924,70 +3026,25 @@ static int csb_v1_viewport_c3200_creature_zone_point(
     int *out_x,
     int *out_y)
 {
-    static const short k_center[3][3][5][2] = {
-        {
-            {{ 83,106}, {141,106}, {148,119}, { 76,119}, {112,111}},
-            {{ 92, 83}, {131, 83}, {132, 90}, { 91, 90}, {112, 85}},
-            {{ 97, 67}, {125, 67}, {129, 72}, { 95, 72}, {112, 72}}
-        },
-        {
-            {{ 81,119}, {142,119}, {112,105}, {112,111}, {112,119}},
-            {{ 91, 90}, {132, 90}, {112, 83}, {112, 85}, {112, 89}},
-            {{ 94, 73}, {128, 73}, {112, 70}, {112, 70}, {112, 73}}
-        },
-        {
-            {{ 83, 79}, {141, 79}, {148, 85}, { 76, 85}, {112, 81}},
-            {{ 92, 65}, {131, 65}, {132, 67}, { 91, 67}, {112, 66}},
-            {{ 95, 59}, {127, 59}, {129, 61}, { 93, 61}, {112, 60}}
-        }
+    /* The F31 GRAPHICS.DAT C696 holds the same 195 C3200 records as PC34,
+     * lane offsets of F0115 included (DUNVIEW.C: X -= 100, X += 100). */
+    static const signed char k_rows[3][5] = {
+        {-1,  9,  8, 10, -1}, {-1,  6,  5,  7, -1}, { 3,  1,  0,  2,  4}
     };
-    static const short k_side[3][3][2][5][2] = {
-        {
-            {{{ 46,103}, {118,103}, {101,119}, {  0,  0}, { 79,111}},
-             {{107,103}, {177,103}, {  0,  0}, {123,119}, {144,111}}},
-            {{{ 99, 81}, {146, 81}, {135, 90}, { 80, 90}, {120, 85}},
-             {{ 77, 81}, {124, 81}, {143, 90}, { 89, 90}, {105, 85}}},
-            {{{131, 70}, {163, 70}, {158, 75}, {120, 75}, {145, 72}},
-             {{ 59, 70}, { 91, 70}, {107, 75}, { 66, 75}, { 79, 72}}}
-        },
-        {
-            {{{  0,  0}, {101,119}, { 84,105}, { 70,111}, { 77,119}},
-             {{123,119}, {  0,  0}, {139,105}, {153,111}, {146,119}}},
-            {{{ 80, 90}, {135, 90}, {125, 83}, {120, 85}, {125, 90}},
-             {{ 89, 90}, {143, 90}, { 99, 83}, {105, 85}, { 98, 90}}},
-            {{{120, 75}, {158, 75}, {149, 70}, {145, 72}, {150, 75}},
-             {{ 66, 75}, {104, 75}, { 75, 70}, { 79, 72}, { 73, 75}}}
-        },
-        {
-            {{{ 46, 79}, {118, 79}, {101, 85}, {  0,  0}, { 79, 81}},
-             {{107, 79}, {177, 79}, {  0,  0}, {123, 85}, {144, 81}}},
-            {{{ 99, 65}, {146, 65}, {135, 67}, { 80, 67}, {120, 66}},
-             {{ 77, 65}, {124, 65}, {143, 67}, { 89, 67}, {105, 66}}},
-            {{{131, 59}, {163, 59}, {158, 61}, {120, 61}, {145, 60}},
-             {{ 59, 59}, { 91, 59}, {107, 61}, { 66, 61}, { 79, 60}}}
-        }
-    };
-    int point_index;
-    int side_index;
+    int point_index, row;
 
-    if (coordinate_set < 0 || coordinate_set > 2) return 0;
+    if (coordinate_set < 0 || coordinate_set > 2 ||
+        side < -2 || side > 2) return 0;
     if (depth_index < 0) depth_index = 0;
     if (depth_index > 2) depth_index = 2;
-    point_index = csb_v1_viewport_creature_front_point_index(
-        coordinate_set, visible_count, slot_index);
-    if (side < 0 || side > 0) {
-        side_index = side < 0 ? 0 : 1;
-        if (out_x) *out_x =
-            (int)k_side[coordinate_set][depth_index][side_index][point_index][0];
-        if (out_y) *out_y =
-            (int)k_side[coordinate_set][depth_index][side_index][point_index][1];
-    } else {
-        if (out_x) *out_x =
-            (int)k_center[coordinate_set][depth_index][point_index][0];
-        if (out_y) *out_y =
-            (int)k_center[coordinate_set][depth_index][point_index][1];
-    }
-    return 1;
+    row = k_rows[depth_index][side + 2];
+    if (row < 0) return 0;
+    /* visible_count 0 names the F0115 view cell (0..4) directly. */
+    point_index = visible_count == 0 ? slot_index :
+        csb_v1_viewport_creature_front_point_index(
+            coordinate_set, visible_count, slot_index);
+    return dm1_viewport_3d_c3200_creature_cell_zone_point(
+        coordinate_set, row, point_index, out_x, out_y);
 }
 
 int csb_v1_viewport_runtime_object_overlay_placement(
@@ -3319,6 +3376,9 @@ int csb_v1_viewport_runtime_group_overlay_slot_placement(
         placement.viewport_y = y;
         placement.screen_x = x;
         placement.screen_y = DM1_VIEWPORT_SCREEN_Y + y;
+    } else if (visible_count == 0) {
+        if (out_placement) *out_placement = placement;
+        return 0;
     } else {
         placement.visible = 1;
         placement.viewport_x = (DM1_VIEWPORT_WIDTH / 2) + side * 42;
@@ -4039,6 +4099,77 @@ int csb_v1_viewport_runtime_explosion_overlay_placement(
     return 1;
 }
 
+/* F0128 paints the squares from far to near and F0115 runs inside each one,
+ * so a nearer wall covers the things behind it. Most things here are drawn
+ * after all squares. Remember which square painted each pixel last and let a
+ * thing touch only the pixels that no later square has painted. */
+enum { CSB_V1_OCC_W = 224, CSB_V1_OCC_H = 136, CSB_V1_OCC_EMPTY = 0xed };
+struct CSB_V1_ViewportOcclusion {
+    uint8_t rank[CSB_V1_OCC_W * CSB_V1_OCC_H];
+    uint8_t saved[CSB_V1_OCC_W * CSB_V1_OCC_H];
+    int current;
+    int open;
+};
+
+/* F0128:8435-8542 order: left, right, then centre at each depth. */
+static int csb_v1_viewport_square_rank(int forward, int side)
+{
+    static const uint8_t k_lane[5] = {1, 3, 5, 4, 2};
+    if (forward < 0 || forward > 3 || side < -2 || side > 2) return 0;
+    return (3 - forward) * 5 + k_lane[side + 2];
+}
+
+/* Close the square that was being painted: it owns the pixels it wrote. Then
+ * put the page aside, so that the next square (rank > 0) shows on its own. */
+static void csb_v1_viewport_occlusion_square(CSB_V1_ViewportConfig *cfg, int rank)
+{
+    struct CSB_V1_ViewportOcclusion *occ = cfg->occlusion;
+    if (!occ) return;
+    for (int y = 0; y < CSB_V1_OCC_H; ++y) {
+        uint8_t *row = cfg->viewport_pixels + (size_t)y * cfg->viewport_stride;
+        uint8_t *saved = occ->saved + y * CSB_V1_OCC_W;
+        uint8_t *owner = occ->rank + y * CSB_V1_OCC_W;
+        if (occ->open)
+            for (int x = 0; x < CSB_V1_OCC_W; ++x) {
+                if (row[x] == CSB_V1_OCC_EMPTY) row[x] = saved[x];
+                else owner[x] = (uint8_t)occ->current;
+            }
+        if (rank) {
+            memcpy(saved, row, CSB_V1_OCC_W);
+            memset(row, CSB_V1_OCC_EMPTY, CSB_V1_OCC_W);
+        }
+    }
+    occ->current = rank;
+    occ->open = rank != 0;
+}
+
+/* Returns the order of a thing's square, or 0 when it needs no clipping:
+ * inside F0128 its own square is still being painted, and nothing stands
+ * before the party square. */
+static int csb_v1_viewport_occlusion_begin(
+    CSB_V1_ViewportConfig *cfg, int forward, int side)
+{
+    struct CSB_V1_ViewportOcclusion *occ = cfg->occlusion;
+    const int rank = forward > 0 ? csb_v1_viewport_square_rank(forward, side) : 0;
+    if (!occ || occ->open || !rank) return 0;
+    for (int y = 0; y < CSB_V1_OCC_H; ++y)
+        memcpy(occ->saved + y * CSB_V1_OCC_W,
+               cfg->viewport_pixels + (size_t)y * cfg->viewport_stride, CSB_V1_OCC_W);
+    return rank;
+}
+
+static void csb_v1_viewport_occlusion_end(CSB_V1_ViewportConfig *cfg, int rank)
+{
+    const struct CSB_V1_ViewportOcclusion *occ = cfg->occlusion;
+    if (!rank) return;
+    for (int y = 0; y < CSB_V1_OCC_H; ++y) {
+        uint8_t *row = cfg->viewport_pixels + (size_t)y * cfg->viewport_stride;
+        for (int x = 0; x < CSB_V1_OCC_W; ++x)
+            if (occ->rank[y * CSB_V1_OCC_W + x] > rank)
+                row[x] = occ->saved[y * CSB_V1_OCC_W + x];
+    }
+}
+
 static void csb_v1_viewport_draw_runtime_projectile_overlays(
     CSB_V1_ViewportConfig *cfg,
     int party_dir,
@@ -4107,14 +4238,22 @@ static void csb_v1_viewport_draw_runtime_projectile_overlays(
         /* ReDMCSB DUNVIEW.C F0115 lines 5668-5683 map projectiles through
          * G2028 and C2900_ZONE_ + row*4 + ViewCell.  OBJECT.C F0032/F0033
          * resolves the material thing identity used by the fallback marker. */
+        int forward = 0, side = 0;
+        csb_v1_viewport_runtime_relative_position(party_dir, party_x, party_y,
+            projectile->mapX, projectile->mapY, &forward, &side);
         if (placement.material_object_aspect_index >= 0 &&
             cfg->projectile_object_sprite_drawer) {
             CSB_V1_ViewportRuntimeProjectileObjectSpriteBlit object_blit;
+            int drawn = 0;
             if (csb_v1_viewport_runtime_projectile_object_sprite_blit(
-                    &placement, &object_blit) &&
-                cfg->projectile_object_sprite_drawer(
+                    &placement, &object_blit)) {
+                const int rank = csb_v1_viewport_occlusion_begin(cfg, forward, side);
+                drawn = cfg->projectile_object_sprite_drawer(
                     cfg->projectile_object_sprite_user, &object_blit,
-                    cfg->viewport_pixels, cfg->viewport_stride)) {
+                    cfg->viewport_pixels, cfg->viewport_stride);
+                csb_v1_viewport_occlusion_end(cfg, rank);
+            }
+            if (drawn) {
                 ++cfg->runtime_projectile_sprite_drawn_count;
                 continue;
             }
@@ -4122,13 +4261,18 @@ static void csb_v1_viewport_draw_runtime_projectile_overlays(
         if (placement.material_object_aspect_index < 0 &&
             cfg->projectile_sprite_drawer) {
             CSB_V1_ViewportRuntimeProjectileSpriteBlit blit;
+            int drawn = 0;
             if (csb_v1_viewport_runtime_projectile_sprite_blit(
-                    &placement, &blit) &&
-                cfg->projectile_sprite_drawer(
+                    &placement, &blit)) {
+                const int rank = csb_v1_viewport_occlusion_begin(cfg, forward, side);
+                drawn = cfg->projectile_sprite_drawer(
                     cfg->projectile_sprite_user,
                     &blit,
                     cfg->viewport_pixels,
-                    cfg->viewport_stride)) {
+                    cfg->viewport_stride);
+                csb_v1_viewport_occlusion_end(cfg, rank);
+            }
+            if (drawn) {
                 ++cfg->runtime_projectile_sprite_drawn_count;
                 continue;
             }
@@ -4601,6 +4745,8 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
         if (interleave && ((overlay->forward == 0 && overlay->side == 0) !=
                            (pass == 1))) continue;
 
+        const int rank = csb_v1_viewport_occlusion_begin(
+            cfg, overlay->forward, overlay->side);
         if (overlay->kind == CSB_V1_VIEWPORT_RUNTIME_OVERLAY_OBJECT) {
             const CSB_V1_ViewportRuntimeObjectOverlayPlacement *placement =
                 &overlay->object_placement;
@@ -4678,6 +4824,7 @@ static void csb_v1_viewport_draw_runtime_thing_overlays(
                 }
             }
         }
+        csb_v1_viewport_occlusion_end(cfg, rank);
     }
     }
 }
@@ -5757,9 +5904,13 @@ static void csb_v1_viewport_draw_runtime_explosion_overlays(
                     explosion->explosionType, explosion->attack);
                 if (blit.graphic_index < 0) continue;
             }
-            if (cfg->explosion_sprite_drawer(
-                    cfg->explosion_sprite_user, &blit,
-                    cfg->viewport_pixels, cfg->viewport_stride)) {
+            const int rank = csb_v1_viewport_occlusion_begin(
+                cfg, placement.forward, placement.side);
+            const int drawn = cfg->explosion_sprite_drawer(
+                cfg->explosion_sprite_user, &blit,
+                cfg->viewport_pixels, cfg->viewport_stride);
+            csb_v1_viewport_occlusion_end(cfg, rank);
+            if (drawn) {
                 ++cfg->runtime_explosion_sprite_drawn_count;
                 continue;
             }
@@ -7562,6 +7713,9 @@ static int csb_v1_viewport_custom_background_room_for_square(
     return -1;
 }
 
+static void csb_v1_viewport_apply_square_custom_background(
+    CSB_V1_CustomBackgroundsPreSquareDrawContext *ctx, DM1_ViewSquareIndex square);
+
 static void csb_v1_viewport_apply_custom_backgrounds_before_square(
     void *user_data,
     DM1_ViewSquareIndex square,
@@ -7571,15 +7725,24 @@ static void csb_v1_viewport_apply_custom_backgrounds_before_square(
     CSB_V1_CustomBackgroundsPreSquareDrawContext *ctx =
         (CSB_V1_CustomBackgroundsPreSquareDrawContext *)user_data;
     CSB_V1_ViewportConfig *cfg;
-    int room_num;
-    int original_room_num;
 
-    (void)relative_forward;
-    (void)relative_side;
     if (!ctx || !ctx->cfg) {
         return;
     }
     cfg = ctx->cfg;
+    csb_v1_viewport_occlusion_square(cfg, 0);
+    csb_v1_viewport_apply_square_custom_background(ctx, square);
+    csb_v1_viewport_occlusion_square(
+        cfg, csb_v1_viewport_square_rank(relative_forward, relative_side));
+}
+
+static void csb_v1_viewport_apply_square_custom_background(
+    CSB_V1_CustomBackgroundsPreSquareDrawContext *ctx, DM1_ViewSquareIndex square)
+{
+    CSB_V1_ViewportConfig *cfg = ctx->cfg;
+    int room_num;
+    int original_room_num;
+
     room_num = csb_v1_viewport_custom_background_room_for_square(square);
     if (room_num < 0) {
         return;
@@ -7617,6 +7780,7 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
 
     memset(cfg->ra_flip, 0, sizeof(cfg->ra_flip));
     memset(cfg->ra_state, 0, sizeof(cfg->ra_state));
+    cfg->occlusion = NULL;
     /* Guard: no viewport buffer means not yet initialised */
     if (!cfg->viewport_pixels) return;
 
@@ -7897,7 +8061,10 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
     }
     vp.ceiling_pit_draw_callback = csb_v1_viewport_draw_square_pass;
     vp.ceiling_pit_draw_user_data = &square_pass;
+    cfg->occlusion = vp.viewport_stride >= CSB_V1_OCC_W && cfg->viewport_stride > 0
+        ? calloc(1, sizeof(*cfg->occlusion)) : NULL;
     dm1_viewport_3d_draw_frame(&vp, party_dir, party_x, party_y);
+    csb_v1_viewport_occlusion_square(cfg, 0);
     (void)csb_v1_viewport_apply_configured_custom_backgrounds(
         cfg, party_dir, party_x, party_y, 1);
     if (!square_pass.inline_d2 && (!cfg->runtime_profile ||
@@ -8009,6 +8176,8 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
             cfg, party_dir, party_x, party_y, interleave);
     }
     csb_v1_viewport_draw_native_party_teleporter(cfg, party_dir, party_x, party_y);
+    free(cfg->occlusion);
+    cfg->occlusion = NULL;
 }
 
 /* ReDMCSB: DUNVIEW.C F0678 lines 6848-6862 and F0679 lines

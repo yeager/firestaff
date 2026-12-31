@@ -1011,6 +1011,77 @@ int dm1_viewport_3d_c3200_creature_zone_point(int coord_set,
     return 1;
 }
 
+/* PC 3.4 layout item 696, zones C3200 + coordinate set * 65 + row * 5 +
+ * view cell. F0115 (DUNVIEW.C:5615-5627) reads the row through G2033:
+ * D3C, D3L, D3R, D3L2, D3R2, D2C, D2L, D2R, D1C, D1L, D1R, D0L, D0R.
+ * The older releases keep side anchors in centre lane coordinates and add
+ * or subtract 100 pixels for the lane. Item 696 holds the final viewport
+ * columns, so a side anchor can lie outside 0..223 and F0635 clips the
+ * bitmap. A zero pair is a deliberate no-draw. */
+static const short k_c3200_rows[3][13][5][2] = {
+        {
+            {{97, 67}, {125, 67}, {129, 72}, {95, 72}, {112, 72}},
+            {{35, 68}, {63, 68}, {58, 72}, {27, 72}, {45, 72}},
+            {{157, 68}, {181, 67}, {200, 72}, {166, 72}, {179, 72}},
+            {{-29, 70}, {3, 68}, {-2, 72}, {-40, 70}, {-15, 72}},
+            {{219, 68}, {251, 70}, {267, 70}, {226, 70}, {239, 72}},
+            {{92, 83}, {131, 83}, {132, 90}, {91, 90}, {112, 85}},
+            {{4, 83}, {46, 83}, {35, 90}, {-20, 90}, {20, 85}},
+            {{177, 83}, {224, 83}, {243, 90}, {189, 90}, {205, 85}},
+            {{83, 106}, {141, 106}, {148, 119}, {76, 119}, {112, 111}},
+            {{-54, 103}, {18, 108}, {1, 119}, {-99, 119}, {-21, 111}},
+            {{207, 109}, {277, 103}, {321, 119}, {223, 119}, {244, 111}},
+            {{0, 0}, {-33, 135}, {0, 0}, {0, 0}, {0, 0}},
+            {{256, 135}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}
+        },
+        {
+            {{94, 73}, {128, 73}, {112, 70}, {112, 70}, {112, 73}},
+            {{28, 73}, {58, 73}, {49, 70}, {45, 70}, {49, 73}},
+            {{166, 73}, {198, 73}, {175, 70}, {179, 70}, {178, 73}},
+            {{-40, 75}, {-2, 73}, {-11, 70}, {-15, 70}, {-10, 70}},
+            {{226, 73}, {264, 75}, {235, 70}, {239, 70}, {233, 73}},
+            {{91, 90}, {132, 90}, {112, 83}, {112, 85}, {112, 89}},
+            {{-20, 90}, {35, 90}, {25, 83}, {20, 85}, {26, 89}},
+            {{189, 90}, {243, 90}, {199, 83}, {205, 85}, {203, 89}},
+            {{81, 119}, {142, 119}, {112, 105}, {112, 111}, {112, 119}},
+            {{-97, 119}, {1, 119}, {-16, 105}, {-30, 111}, {-21, 119}},
+            {{223, 119}, {321, 119}, {239, 105}, {253, 111}, {246, 119}},
+            {{-115, 130}, {-17, 130}, {-43, 121}, {-53, 126}, {-44, 130}},
+            {{240, 130}, {338, 130}, {266, 121}, {276, 126}, {266, 130}}
+        },
+        {
+            {{95, 59}, {127, 59}, {129, 61}, {93, 61}, {112, 60}},
+            {{39, 59}, {63, 59}, {58, 61}, {25, 61}, {45, 60}},
+            {{159, 59}, {185, 59}, {201, 61}, {166, 61}, {179, 60}},
+            {{-29, 59}, {3, 59}, {-2, 61}, {-40, 61}, {-15, 60}},
+            {{219, 59}, {251, 59}, {267, 61}, {226, 61}, {239, 60}},
+            {{92, 65}, {131, 65}, {132, 67}, {91, 67}, {112, 66}},
+            {{-1, 65}, {46, 65}, {35, 67}, {-20, 67}, {20, 66}},
+            {{177, 65}, {224, 65}, {243, 67}, {189, 67}, {205, 66}},
+            {{83, 79}, {141, 79}, {148, 85}, {76, 85}, {112, 81}},
+            {{-54, 79}, {18, 79}, {1, 85}, {-99, 85}, {-21, 81}},
+            {{207, 79}, {277, 79}, {321, 85}, {223, 85}, {244, 81}},
+            {{0, 0}, {-33, 96}, {0, 0}, {0, 0}, {0, 0}},
+            {{256, 96}, {0, 0}, {0, 0}, {0, 0}, {0, 0}}
+        }
+};
+
+int dm1_viewport_3d_c3200_creature_cell_zone_point(int coord_set,
+                                                   int row_index,
+                                                   int view_cell,
+                                                   int *out_x,
+                                                   int *out_y)
+{
+    const short *point;
+    if (coord_set < 0 || coord_set > 2 || row_index < 0 || row_index > 12 ||
+        view_cell < 0 || view_cell > 4) return 0;
+    point = k_c3200_rows[coord_set][row_index][view_cell];
+    if (point[0] == 0 && point[1] == 0) return 0;
+    if (out_x) *out_x = (int)point[0];
+    if (out_y) *out_y = (int)point[1];
+    return 1;
+}
+
 int dm1_viewport_3d_c3200_creature_side_zone_point(int coord_set,
                                                    int depth_index,
                                                    int side_hint,
@@ -1019,55 +1090,13 @@ int dm1_viewport_3d_c3200_creature_side_zone_point(int coord_set,
                                                    int *out_x,
                                                    int *out_y)
 {
-    /* ReDMCSB DUNVIEW.C G0224 lines 1836-1870 stores layout-696 creature
-     * coordinate rows in D3C/D3L/D3R, D2C/D2L/D2R, D1C/D1L/D1R,
-     * D0L/D0R order.  Side lookup keeps that order so side-lane creatures
-     * do not fall through to D0/offscreen coordinates. */
-    static const short k_c3200_side[3][3][2][5][2] = {
-        {
-            {{{  46, 103 }, { 118, 103 }, { 101, 119 }, {   0,   0 }, {  79, 111 }},
-             {{ 107, 103 }, { 177, 103 }, {   0,   0 }, { 123, 119 }, { 144, 111 }}},
-            {{{  99,  81 }, { 146,  81 }, { 135,  90 }, {  80,  90 }, { 120,  85 }},
-             {{  77,  81 }, { 124,  81 }, { 143,  90 }, {  89,  90 }, { 105,  85 }}},
-            {{{ 131,  70 }, { 163,  70 }, { 158,  75 }, { 120,  75 }, { 145,  72 }},
-             {{  59,  70 }, {  91,  70 }, { 107,  75 }, {  66,  75 }, {  79,  72 }}}
-        },
-        {
-            {{{   0,   0 }, { 101, 119 }, {  84, 105 }, {  70, 111 }, {  77, 119 }},
-             {{ 123, 119 }, {   0,   0 }, { 139, 105 }, { 153, 111 }, { 146, 119 }}},
-            {{{  80,  90 }, { 135,  90 }, { 125,  83 }, { 120,  85 }, { 125,  90 }},
-             {{  89,  90 }, { 143,  90 }, {  99,  83 }, { 105,  85 }, {  98,  90 }}},
-            {{{ 120,  75 }, { 158,  75 }, { 149,  70 }, { 145,  72 }, { 150,  75 }},
-             {{  66,  75 }, { 104,  75 }, {  75,  70 }, {  79,  72 }, {  73,  75 }}}
-        },
-        {
-            {{{  46,  79 }, { 118,  79 }, { 101,  85 }, {   0,   0 }, {  79,  81 }},
-             {{ 107,  79 }, { 177,  79 }, {   0,   0 }, { 123,  85 }, { 144,  81 }}},
-            {{{  99,  65 }, { 146,  65 }, { 135,  67 }, {  80,  67 }, { 120,  66 }},
-             {{  77,  65 }, { 124,  65 }, { 143,  67 }, {  89,  67 }, { 105,  66 }}},
-            {{{ 131,  59 }, { 163,  59 }, { 158,  61 }, { 120,  61 }, { 145,  60 }},
-             {{  59,  59 }, {  91,  59 }, { 107,  61 }, {  66,  61 }, {  79,  60 }}}
-        }
-    };
-    int side_index;
-    int point_index;
     if (coord_set < 0 || coord_set > 2) return 0;
     if (depth_index < 0) depth_index = 0;
     if (depth_index > 2) depth_index = 2;
-    side_index = side_hint < 0 ? 0 : 1;
-    point_index = dm1_viewport_3d_creature_front_point_index(coord_set,
-                                                             visible_count,
-                                                             slot_index);
-    {
-        int x = (int)k_c3200_side[coord_set][depth_index][side_index][point_index][0];
-        int y = (int)k_c3200_side[coord_set][depth_index][side_index][point_index][1];
-        /* G0224's zero pair is deliberately blank, not a pane-relative
-         * fallback coordinate. */
-        if (x == 0 && y == 0) return 0;
-        if (out_x) *out_x = x;
-        if (out_y) *out_y = y;
-    }
-    return 1;
+    return dm1_viewport_3d_c3200_creature_raw_zone_point(
+        coord_set, (depth_index == 0 ? 9 : depth_index == 1 ? 6 : 1) +
+            (side_hint < 0 ? 0 : 1),
+        visible_count, slot_index, out_x, out_y);
 }
 
 int dm1_viewport_3d_c3200_creature_raw_zone_point(int coord_set,
@@ -1077,33 +1106,11 @@ int dm1_viewport_3d_c3200_creature_raw_zone_point(int coord_set,
                                                   int *out_x,
                                                   int *out_y)
 {
-    /* G0224 is indexed by G2033, not by a host-facing side/depth pair.
-     * Keep that raw mapping visible for F0676/F0677: their D3L2/D3R2 view
-     * squares resolve to rows 3 and 4 respectively (DUNVIEW.C:373,
-     * 1836-1903, 5211, 5613-5617).  The existing center/side accessors
-     * contain the verbatim G0224 points; this adapter selects the original
-     * row, never pane geometry. */
-    switch (row_index) {
-        case 0: return dm1_viewport_3d_c3200_creature_zone_point(
-            coord_set, 2, visible_count, slot_index, out_x, out_y);
-        case 1: return dm1_viewport_3d_c3200_creature_side_zone_point(
-            coord_set, 2, -1, visible_count, slot_index, out_x, out_y);
-        case 2: return dm1_viewport_3d_c3200_creature_side_zone_point(
-            coord_set, 2, 1, visible_count, slot_index, out_x, out_y);
-        case 3: return dm1_viewport_3d_c3200_creature_zone_point(
-            coord_set, 1, visible_count, slot_index, out_x, out_y);
-        case 4: return dm1_viewport_3d_c3200_creature_side_zone_point(
-            coord_set, 1, -1, visible_count, slot_index, out_x, out_y);
-        case 5: return dm1_viewport_3d_c3200_creature_side_zone_point(
-            coord_set, 1, 1, visible_count, slot_index, out_x, out_y);
-        case 6: return dm1_viewport_3d_c3200_creature_zone_point(
-            coord_set, 0, visible_count, slot_index, out_x, out_y);
-        case 7: return dm1_viewport_3d_c3200_creature_side_zone_point(
-            coord_set, 0, -1, visible_count, slot_index, out_x, out_y);
-        case 8: return dm1_viewport_3d_c3200_creature_side_zone_point(
-            coord_set, 0, 1, visible_count, slot_index, out_x, out_y);
-        default: return 0;
-    }
+    return dm1_viewport_3d_c3200_creature_cell_zone_point(
+        coord_set, row_index,
+        dm1_viewport_3d_creature_front_point_index(coord_set, visible_count,
+                                                   slot_index),
+        out_x, out_y);
 }
 
 /* ReDMCSB DUNVIEW.C F0128 lines 8488-8499 dispatch D3L, D3R, then D3C

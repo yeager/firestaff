@@ -714,6 +714,8 @@ typedef struct CSB_V1_ViewportRuntimeDrawCounts {
     /* F0111's chosen flips for the three front center panels. */
     uint8_t ra_flip[3];
     uint8_t ra_state[3];
+    /* Square order of every pixel. Owned by one render_frame call. */
+    struct CSB_V1_ViewportOcclusion *occlusion;
 } CSB_V1_ViewportConfig;
 
 /* ReDMCSB DUNGEON.C F0169/F0170: reproduce the map-local random floor

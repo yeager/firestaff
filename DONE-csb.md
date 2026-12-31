@@ -1,3 +1,17 @@
+## CSB creatures beside the corridor, and nearer walls in Original
+
+- FM Towns: creatures one square to the side stood in the middle of the view.
+  Item 696 of its GRAPHICS.DAT holds the same 195 creature zones as DM1 PC
+  3.4, so both games now use one table. Groups follow F0176: each member stands
+  on its own cell, and the edge of the view cuts it.
+- Atari ST: F0115's shift of 100 pixels for the side lanes was missing.
+- Original drew creatures, items, spells and explosions over nearer walls and
+  doors. The view now remembers which square drew each pixel. CSB Modern was
+  not affected.
+
+Checked on 1,782 FM Towns campaign views and in
+`test_csb_v1_viewport_phase3_rendering`.
+
 ## CSB Modern in 3D on more platforms and editions
 
 The 3D view was built only on Linux with the OpenGL headers installed, and

@@ -694,6 +694,15 @@ int dm1_viewport_3d_c3200_creature_zone_point(int coord_set,
                                               int slot_index,
                                               int *out_x,
                                               int *out_y);
+/* F0115 creature anchor for one G2033 row (0 D3C, 1 D3L, 2 D3R, 3 D3L2,
+ * 4 D3R2, 5 D2C, 6 D2L, 7 D2R, 8 D1C, 9 D1L, 10 D1R, 11 D0L, 12 D0R) and
+ * view cell 0..4. The point can lie outside the viewport. */
+int dm1_viewport_3d_c3200_creature_cell_zone_point(int coord_set,
+                                                   int row_index,
+                                                   int view_cell,
+                                                   int *out_x,
+                                                   int *out_y);
+
 int dm1_viewport_3d_c3200_creature_side_zone_point(int coord_set,
                                                    int depth_index,
                                                    int side_hint,

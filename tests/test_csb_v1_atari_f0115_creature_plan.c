@@ -534,7 +534,7 @@ int main(int argc, char **argv)
     }
     input.view_square = 10;
     result = csb_v1_atari_f0115_plan_creature(&input, &plan);
-    if (result != 1 || plan.anchor_x != 57 || plan.anchor_y != 130 ||
+    if (result != 1 || plan.anchor_x != 57 - 100 || plan.anchor_y != 130 ||
         plan.source_depth != 0 || plan.transparent_color != 13 ||
         plan.palette_transparent_color != 13 ||
         plan.requires_derived_depth_bitmap) {

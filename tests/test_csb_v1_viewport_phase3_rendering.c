@@ -3410,6 +3410,78 @@ static void test_native_d2c_object_before_d1_ceiling(void)
     check_int("ceiling.d2c_before_d1.nearer_ceiling", screen[19 * 320 + 67], 7);
 }
 
+static void test_native_d3c_object_behind_d1_ceiling(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[512] = {0}, grid[49], screen[320 * 200];
+    TestCeilingObjectReceipt receipt = {0};
+    int calls = 0;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw + 240, 0x20, 98);
+    memset(grid, 0x20, sizeof(grid));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 2;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    for (int i = 0; i < 2; ++i) {
+        dungeon.level_widths[i] = dungeon.level_heights[i] = 7;
+        dungeon.level_offsets[i] = 240 + i * 49;
+    }
+    dungeon.map_levels[0] = 1;
+    dungeon.map_levels[1] = 0;
+    dungeon.square_first_thing_base = 120;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 200;
+    write_fixture_u16(raw, 120, (uint16_t)(THING_TYPE_POTION << 10));
+    write_fixture_u16(raw, 200, THING_ENDOFLIST);
+    write_fixture_u16(raw, 202, 8);
+    raw[240 + 3 * 7] = 0x30; /* D3C holds the potion. */
+    raw[289 + 3 * 7 + 2] = 0x48;
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.graphic_provider_callback = test_d1c_ceiling_graphic;
+    cfg.floor_pit_geometry_callback = test_d1_overlap_ceiling_geometry;
+    cfg.floor_pit_geometry_user_data = &calls;
+    cfg.object_sprite_drawer_source_bound = 1;
+    cfg.object_sprite_drawer = test_d2c_foreground_object;
+    cfg.object_sprite_user = &receipt;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    /* The things of D3 are drawn after all squares. F0128 paints D1C after
+     * D3C, so the nearer pixel stays. */
+    check_int("occlusion.d3c_object_behind_d1c.object_once", receipt.calls, 1);
+    check_int("occlusion.d3c_object_behind_d1c.nearer_pixel_stays",
+              screen[19 * 320 + 67], 7);
+    check_true("occlusion.d3c_object_behind_d1c.released", cfg.occlusion == NULL);
+}
+
+/* F31 GRAPHICS.DAT C696, zones C3200 on: D1L, D2R and D3L2 of set 0. */
+static void test_f31_side_creature_zones(void)
+{
+    static const int k[4][6] = {
+        {1, -1, 0, 0, -54, 103}, {1, 1, 0, 2, 321, 119},
+        {2, 1, 0, 0, 177, 83}, {3, -1, 1, 4, 49, 73}
+    };
+    for (int i = 0; i < 4; ++i) {
+        CSB_V1_ViewportRuntimeGroupOverlayPlacement placement;
+        check_true("creature.side_zone.visible",
+                   csb_v1_viewport_runtime_group_overlay_slot_placement(
+                       k[i][0], k[i][1], k[i][2], 0, k[i][3], &placement));
+        check_int("creature.side_zone.x", placement.viewport_x, k[i][4]);
+        check_int("creature.side_zone.y", placement.viewport_y, k[i][5]);
+    }
+}
+
 static void test_native_d2c_pit_ceiling_before_object(void)
 {
     CSB_V1_ViewportConfig cfg;
@@ -8920,28 +8992,30 @@ static void test_csb_runtime_overlay_placement_contracts(void)
                   overlays[1].thing, bow);
         check_int("csb.runtime_thing_overlay_plan.second_pile",
                   overlays[1].object_pile_index, 1);
+        /* F0115 walks view cells 0, 1, 3, 2 and finds each member by its
+         * absolute cell, view cell + party direction (F0176). */
         check_int("csb.runtime_thing_overlay_plan.first_group",
                   overlays[2].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP);
         check_int("csb.runtime_thing_overlay_plan.first_group_slot",
-                  overlays[2].group_slot_index, 0);
+                  overlays[2].group_slot_index, 1);
         check_int("csb.runtime_thing_overlay_plan.first_group_cell",
-                  overlays[2].group_cell, 0);
+                  overlays[2].group_cell, 1);
         check_int("csb.runtime_thing_overlay_plan.first_group_type",
                   overlays[2].group_placement.sprite_creature_type, 6);
         check_int("csb.runtime_thing_overlay_plan.first_group_direction",
-                  overlays[2].group_placement.sprite_direction, 2);
+                  overlays[2].group_placement.sprite_direction, 3);
         check_int("csb.runtime_thing_overlay_plan.first_group_side",
                   overlays[2].group_placement.sprite_relative_side, 0);
         check_int("csb.runtime_thing_overlay_plan.second_group",
                   overlays[3].kind, CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP);
         check_int("csb.runtime_thing_overlay_plan.second_group_slot",
-                  overlays[3].group_slot_index, 1);
+                  overlays[3].group_slot_index, 0);
         check_int("csb.runtime_thing_overlay_plan.second_group_cell",
-                  overlays[3].group_cell, 2);
+                  overlays[3].group_cell, 3);
         check_int("csb.runtime_thing_overlay_plan.second_group_direction",
-                  overlays[3].group_placement.sprite_direction, 3);
+                  overlays[3].group_placement.sprite_direction, 2);
         check_int("csb.runtime_thing_overlay_plan.group_marker_x",
-                  overlays[3].group_placement.marker_screen_x, 148);
+                  overlays[3].group_placement.marker_screen_x, 76);
         /* F0121 draws D2C before F0124 draws D1C. A creature
          * at D2C must not overpaint the nearer objects at D1C. */
         raw[72] = (uint8_t)((1u << 5) | 0x10u);
@@ -11943,6 +12017,8 @@ int main(void)
     test_native_d2_ceiling_before_d1_floor_without_things();
     test_native_d2c_ceiling_before_object();
     test_native_d2c_object_before_d1_ceiling();
+    test_native_d3c_object_behind_d1_ceiling();
+    test_f31_side_creature_zones();
     test_native_d2c_pit_ceiling_before_object();
     test_native_d2c_sensor_ornament_ceiling();
     test_native_d2c_stairs_fakewall_ceiling_before_object();

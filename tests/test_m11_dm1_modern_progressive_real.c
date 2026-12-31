@@ -6869,7 +6869,7 @@ static int fuse_sequence_check(M11_GameViewState *s,const char *archive,
 }
 
 /* Controlled entry, then native idle ticks. During the turn F0147
- * reports south while the indexed GROUP draw still shows G591. */
+ * reports south, and F0115 shows it, before the stored GROUP follows. */
 static int giggler_turn_check(M11_GameViewState *s,const char *archive,
                               uint8_t *indexed,uint8_t *rgba)
 {
@@ -6885,7 +6885,7 @@ static int giggler_turn_check(M11_GameViewState *s,const char *archive,
         M11_Dm1CreatureHostPresentationReceipt r={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
         if(!r.valid||r.groupThing!=0x104e||r.creatureType!=2||
-           r.graphicsId!=(side?591:tick?590:592)||r.mirrored||
+           r.graphicsId!=(tick?590:592)||r.mirrored||
            r.destinationX!=88||r.destinationY!=96||r.destinationW!=48||r.destinationH!=48||
            (s->world.creatureAI[ai].groupDirection&3)!=(tick?2:0)||
            s->world.things->groups[0x4e].direction!=(side?1:tick?2:0))return 0;
@@ -6903,8 +6903,8 @@ static int giggler_turn_check(M11_GameViewState *s,const char *archive,
         if(!ok||meshes!=1||items)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
-           (presentSuccess!=before+1||observedGigglerFacing!=(side?1:tick?2:0)||
-            observedGigglerMirror!=(side||tick==0)))return 0;
+           (presentSuccess!=before+1||observedGigglerFacing!=(tick?2:0)||
+            observedGigglerMirror!=(tick==0)))return 0;
 #endif
     }
     return 1;
@@ -7149,7 +7149,9 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
            active->creatureType!=route->type || active->groupCells!=(pair?1:0xff) ||
            active->aspect[0] || (pair && active->aspect[1]) ||
            s->world.pc34ActiveGroupDirections[ai]!=poses[k].facing ||
-           (active->groupDirection&3)!=(poses[k].facing&3) || M11_GameView_GetDm1CreatureDrawCount() ||
+           (active->groupDirection&3)!=(poses[k].facing&3) ||
+           /* F0115 can also show a strip of the same group in the view. */
+           M11_GameView_GetDm1CreatureDrawCount()>1u+(unsigned)pair ||
            !M11_Dm1ModernLateralSourceVisible(s,&camera))return 0;
         int graphic=route->graphic,delta=(route->dir+4-poses[k].facing)&3;
         if(route->type==5){
@@ -7300,12 +7302,12 @@ static int lateral_creature_check(M11_GameViewState *s,const char *archive,
     }
     if(!route->rejectTick)return 1;
     /* The next step enters the central canvas or reaches zero depth.
-     * The Ghost and paired Vexirk routes each produce one indexed draw. */
+     * The Ghost, Mummy and paired Vexirk routes each produce one indexed draw. */
     for(;tick<route->rejectTick;tick++)
         if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
     M11_GameView_Draw(s,frame,320,200);
     return active->groupMapX==route->rejectX && active->groupMapY==route->rejectZ &&
-        M11_GameView_GetDm1CreatureDrawCount()==(unsigned)(pair || route->type==8) &&
+        M11_GameView_GetDm1CreatureDrawCount()==(unsigned)(pair || route->type==8 || route->type==10) &&
         !M11_Dm1ModernLateralSourceVisible(s,&camera);
 }
 
@@ -10354,7 +10356,9 @@ int main(void)
            top<73 || top>77 || bottom<147 || bottom>153)goto done;
     }
     /* PC34 map 11, (24,13) east and west. The D3L2/R2 sensors
-     * have M558=0. G654 changes which fork is closest when mirrored. */
+     * have M558=0. G654 changes which fork is closest when mirrored.
+     * The items on (21,12) and (27,12) show a strip beside the corner of
+     * the D2 wall: 19 and 14 pixels. */
     for(int mirror=0;mirror<2;mirror++){
         static uint8_t pixels[112*81*4],after[224*136];
         M11_Dm1CreatureHostPresentationReceipt draw={0};
@@ -10419,7 +10423,7 @@ int main(void)
         }
         printf("PC34 G654 mirror=%d opaque=%u protected=%u shell=%u rows=%d..%d fork=%u edge=%d\n",
                mirror,covered,protected,shell,top,bottom,foot,edge);
-        if(covered!=2552 || protected!=(mirror?0u:82u) || shell<1300 ||
+        if(covered!=2552 || protected!=(mirror?14u:101u) || shell<1300 ||
            top<69 || top>73 || bottom<149 || bottom>153 || foot<20 || edge<59 || edge>63)goto done;
         if(!mirror){
             /* The D5R2 wall sensors are outside F0128. A changed

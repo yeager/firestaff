@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- In DM1 for PC and in Chaos Strikes Back for FM Towns and Atari ST, creatures in the corridors beside you now stand where they belong. They were drawn in the middle of the view, or not at all. In DM1 this applies to Original and Modern.
+- In Chaos Strikes Back in Original mode, creatures, objects and spells no longer show through nearer walls and doors.
 - Closed doors in the corridors beside you are visible again in DM1, in Original and Modern. Doors without decoration were missing there, and so was every door three squares away, so a closed door looked like an open passage.
 - In the 21:9 and 32:9 side views of DM1 Modern, creatures and items stand in front of a teleporter's sparkle and behind the bars of a grate. Doors have the same wood and steel in the main view and the side views. The floor no longer has a gap at the edge of the picture while you stand on stairs.
 - While you stand on stairs in DM1 and CSB Modern, the handrails beside you are real 3D timber that continues into the 21:9 and 32:9 side views.

@@ -1,3 +1,10 @@
+## Creatures beside the corridor
+
+- The Atari ST change has a unit test, but has not been run on original Atari
+  ST media.
+- A closed door straight ahead still hides a group on its own square. F0115
+  draws the back row before the door.
+
 ## CSB from New Game to the ending: order of work
 
 Found while walking the whole route with the original media, highest

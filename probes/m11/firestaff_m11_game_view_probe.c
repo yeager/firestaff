@@ -11904,10 +11904,10 @@ int main(int argc, char** argv) {
         int okR = M11_GameView_GetC3200CreatureSideZonePoint(0, 0,  1, 1, 0, &rx, &ry);
         int okS = M11_GameView_GetC3200CreatureSideZonePoint(1, 1, -1, 2, 1, &sx, &sy);
         probe_record(&tally, "INV_GV_256D",
-                     okL && lx == 79 && ly == 111 &&
-                     okR && rx == 144 && ry == 111 &&
-                     okS && sx == 135 && sy == 90,
-                     "side-cell creature placement binds ReDMCSB G0224 D1/D2/D3 side-zone samples");
+                     okL && lx == -21 && ly == 111 &&
+                     okR && rx == 244 && ry == 111 &&
+                     okS && sx == 35 && sy == 90,
+                     "side-cell creature placement binds layout 696 C3200 D1/D2/D3 side-zone samples");
     }
 
     /* ── Floor ornament ordinal query ── */

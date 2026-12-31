@@ -1,3 +1,16 @@
+## Creatures beside the corridor
+
+Creatures one square to the side were drawn in the middle of the view, or not
+at all, in Original and Modern. F0115 (ReDMCSB DUNVIEW.C) shifts those lanes by
+100 pixels, and layout item 696 of the PC 3.4 GRAPHICS.DAT holds the shifted
+points as zones C3200 to C3394. `dm1_viewport_3d_c3200_creature_cell_zone_point`
+returns them for all 13 squares. Each member now stands on its own cell
+(F0176), and the edge of the view cuts it.
+
+- Side doors at D3, items and creatures behind the corner of a nearer wall are
+  no longer skipped. Things that such a wall hides completely are not drawn.
+- `m11_dm1_side_creatures_real` checks four original views.
+
 ## Doors in the lanes beside the party
 
 Closed doors without an ornament are drawn at D1L, D1R, D2L and D2R again, and

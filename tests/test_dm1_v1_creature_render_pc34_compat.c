@@ -103,7 +103,7 @@ static void test_palette_d2(void)
 }
 
 /* F0676/F0677 do not use an ordinary side-pane placement.  MEDIA720 F0115
- * indexes G2033[14]/[15], which select raw G0224 C3200 rows 3/4.  Keep the
+ * indexes G2033[14]/[15], which select C3200 rows 3/4.  Keep the
  * plan adapter covered here as well as the lower-level coordinate table
  * test: a row regression must not silently fall back to synthesized pane
  * geometry. */
@@ -123,17 +123,17 @@ static void test_raw_c3200_outer_lane_draw_plan(void)
     assert(plan.entries[0].creature_direction == 2);
     assert(plan.entries[0].placement.source_anchor_valid == 1);
     assert(plan.entries[0].placement.source_depth_index == 2);
-    assert(plan.entries[0].placement.source_anchor_x == 112);
-    assert(plan.entries[0].placement.source_anchor_y == 85);
+    assert(plan.entries[0].placement.source_anchor_x == -15);
+    assert(plan.entries[0].placement.source_anchor_y == 72);
 
     assert(dm1_creature_raw_c3200_draw_plan(types, counts, directions, 1,
                                              4, &plan) == 1);
     assert(plan.count == 1);
-    assert(plan.entries[0].placement.source_anchor_x == 120);
-    assert(plan.entries[0].placement.source_anchor_y == 85);
+    assert(plan.entries[0].placement.source_anchor_x == 239);
+    assert(plan.entries[0].placement.source_anchor_y == 72);
 
     assert(dm1_creature_raw_c3200_draw_plan(types, counts, directions, 1,
-                                             9, &plan) == 0);
+                                             13, &plan) == 0);
     assert(plan.count == 0);
 
     /* The outer adapter must retain G0219's coordinate-set selection, not
@@ -146,24 +146,24 @@ static void test_raw_c3200_outer_lane_draw_plan(void)
         assert(dm1_creature_raw_c3200_draw_plan(set_one_type, counts,
                                                  directions, 1, 3,
                                                  &plan) == 1);
-        assert(plan.entries[0].placement.source_anchor_x == 112);
-        assert(plan.entries[0].placement.source_anchor_y == 89);
+        assert(plan.entries[0].placement.source_anchor_x == -10);
+        assert(plan.entries[0].placement.source_anchor_y == 70);
         assert(dm1_creature_raw_c3200_draw_plan(set_one_type, counts,
                                                  directions, 1, 4,
                                                  &plan) == 1);
-        assert(plan.entries[0].placement.source_anchor_x == 125);
-        assert(plan.entries[0].placement.source_anchor_y == 90);
+        assert(plan.entries[0].placement.source_anchor_x == 233);
+        assert(plan.entries[0].placement.source_anchor_y == 73);
 
         assert(dm1_creature_raw_c3200_draw_plan(set_two_type, counts,
                                                  directions, 1, 3,
                                                  &plan) == 1);
-        assert(plan.entries[0].placement.source_anchor_x == 112);
-        assert(plan.entries[0].placement.source_anchor_y == 66);
+        assert(plan.entries[0].placement.source_anchor_x == -15);
+        assert(plan.entries[0].placement.source_anchor_y == 60);
         assert(dm1_creature_raw_c3200_draw_plan(set_two_type, counts,
                                                  directions, 1, 4,
                                                  &plan) == 1);
-        assert(plan.entries[0].placement.source_anchor_x == 120);
-        assert(plan.entries[0].placement.source_anchor_y == 66);
+        assert(plan.entries[0].placement.source_anchor_x == 239);
+        assert(plan.entries[0].placement.source_anchor_y == 60);
     }
 }
 
