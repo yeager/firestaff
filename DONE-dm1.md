@@ -39,6 +39,8 @@ and Amiga 3.6. Fixed:
   other, and one replaced the other.
 - PC: the save menu showed nothing when opened from a champion page. Ctrl+S
   saves too; the original has only Alt+S there.
+- Atari ST and Amiga: a click between the boxes of an open champion page dropped
+  the held object on the hidden floor. F0355 replaces G0448 with G0449 there.
 - Atari ST and Amiga: Escape freezes the game (C147), and a click or Escape
   goes on. F1 to F4 open the champion pages. The I key opens the food page and
   nothing before there is a champion. The disk, sleep and close pictures react

@@ -128,6 +128,44 @@ static int check_sleep(int x, int y)
 }
 
 /* DUNGEON.C G0243 of the older editions, also after a save was loaded. */
+/* F0355: an open page replaces the click areas of the dungeon view and of
+ * the arrows (G0448), so a click between its boxes keeps the held object. */
+static int check_held_object(void)
+{
+    const unsigned short held = (unsigned short)(THING_TYPE_WEAPON << 10);
+    int x, y, px, py, i;
+    CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&game, held),
+          "the hand does not take a weapon");
+    if (!game.inventoryPanelActive) (void)M11_GameView_ToggleInventoryPanel(&game);
+    CHECK(game.inventoryPanelActive, "the champion page does not open");
+    px = game.world.party.mapX;
+    py = game.world.party.mapY;
+    for (y = 33; y < 169; y += 4)
+        for (x = 0; x < 224; x += 4) {
+            int space = 0, zone = 0;
+            if (DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+                    DM1_V1_MOUSE_LIST_INVENTORY_PC34, x, y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34, &space, &zone) ||
+                (x > 160 && y < 55) || y > 150) continue;
+            click(x, y);
+            if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&game) == held)
+                continue;
+            fprintf(stderr, "click %d,%d\n", x, y);
+            CHECK(0, "a click on the champion page drops the held object");
+        }
+    for (y = 125; y < 169; y += 10)
+        for (x = 235; x < 320; x += 20) {
+            click(x, y);
+            for (i = 0; i < 6; ++i) (void)M11_GameView_AdvanceIdleTick(&game);
+        }
+    CHECK(game.world.party.mapX == px && game.world.party.mapY == py,
+          "the arrows move the party behind the champion page");
+    if (game.inventoryPanelActive) (void)M11_GameView_ToggleInventoryPanel(&game);
+    CHECK(!game.inventoryPanelActive, "the champion page does not close");
+    DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(&game);
+    return 1;
+}
+
 static int check_edition(int pc)
 {
     const int older = !pc && !game.assetLoader.dm1Amiga36;
@@ -170,6 +208,7 @@ int main(int argc, char **argv)
             !pc == (strstr(path, "classic") != NULL);
         if (!ok) fputs("FAIL: PC and Atari ST/Amiga share a save file\n", stderr);
         ok = ok && (pc || check_pages()) && (pc || check_frozen()) &&
+            check_held_object() &&
             check_save_dialog(pc ? 184 : a36 ? 173 : 174, pc ? 40 : a36 ? 35 : 36) &&
             check_sleep(pc ? 199 : a36 ? 205 : 204, 40) && check_edition(pc);
     }

@@ -63818,7 +63818,11 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                  * this source command surface in every presentation mode, and so
                  * does DM1: Modern may filter the raster, but it never replaces
                  * COMMAND.C input with Firestaff's procedural left/right viewport
-                 * steering shortcuts. Movement remains owned by C068..C073. */
+                 * steering shortcuts. Movement remains owned by C068..C073.
+                 * F0355 puts G0449 in place of G0448 while a champion page is
+                 * open, so a click between its boxes must not drop the held
+                 * object on the hidden floor. */
+                if (state->inventoryPanelActive) return M11_GAME_INPUT_IGNORED;
                 return m11_process_v1_c080_click(state, x, y);
             }
             return M11_GAME_INPUT_IGNORED;
