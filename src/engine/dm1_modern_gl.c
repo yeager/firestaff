@@ -642,7 +642,7 @@ static const char fragment_shader[]=
   * the carved floor, and its shaft follows the view ray. */
  " bool fixture=false;float fixtureSlope=0.0;\n"
  "#ifdef CARVED_STONE\n"
- " vec2 fixtureRise=vec2(0);\n"
+ " float fixtureHeight=0.0,fixtureHalo=0.0;vec2 fixtureRise=vec2(0);\n"
  " vec2 voteAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  /* Only pixels near a painted fitting can change. */
  " if(sourceFramePaint==1&&stoneMapsReady==1&&vSpriteLayer<0.0&&!(ornamentSample.a>0.5&&bevel<200.0)&&\n"
@@ -650,19 +650,25 @@ static const char fragment_shader[]=
  /* Smooth outlines. Neighbours vote on the material of each output pixel,
   * so a diagonal edge does not follow the squares of the source page. */
  "  vec2 at=voteAt;\n"
- "  ivec2 base=ivec2(floor(at));vec4 votes=vec4(0),tone[4],best=vec4(0),code=vec4(0);float open=0.0,most=0.0;int beside=0;vec4 rise=vec4(0);vec3 mid=vec3(0);\n"
- "  vec4 slope=vec4(0),lean=vec4(0),spread=vec4(0.0001);for(int k=0;k<4;k++)tone[k]=vec4(0);\n"
+ "  ivec2 base=ivec2(floor(at));vec4 votes=vec4(0),tone[4],best=vec4(0),code=vec4(0);float open=0.0,most=0.0;int beside=0;vec4 rise=vec4(0);vec3 mid=vec3(0);float height=0.0,halo=0.0;\n"
+ "  vec4 slope=vec4(0),lean=vec4(0),spread=vec4(0.0001),hue[4];for(int k=0;k<4;k++)tone[k]=hue[k]=vec4(0);\n"
  "  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){ivec2 p=base+ivec2(i,j);\n"
  "   if(any(lessThan(p,ivec2(0)))||any(greaterThan(p,ivec2(223,135))))continue;\n"
  "   vec2 d=vec2(p)-at;float w=exp(-1.1*dot(d,d));vec4 surface=texelFetch(sourceSurfaceMap,p,0),paint=texelFetch(sourceOrnamentMap,p,0);\n"
  "   float c=round(surface.a*255.0);int owner=sourceOwner(surface);\n"
  "   if(paint.a>0.5&&c>=200.0&&c<224.0){int k=c>=220.0?2:int(c-200.0)/4;votes[k]+=w;float s=k==2?exp(-3.0*dot(d,d)):w;tone[k]+=vec4(s*paint.rgb,s);\n"
- "    if(k==2){float level=sqrt(dot(paint.rgb,vec3(0.2126,0.7152,0.0722)));rise+=w*vec4(d*level,d.x*d.x,1);mid+=w*vec3(d,level);}\n"
+ "    if(c==223.0){halo+=w*paint.b;paint.b=0.0;}\n"
+ "    if(k==2)for(int h=0;h<4;h++)if(hue[h].a==0.0||distance(hue[h].rgb,paint.rgb)<0.02){hue[h]=vec4(paint.rgb,hue[h].a+w);break;}\n"
+ "    if(k==2){float level=c==223.0?paint.a*2.0-1.0:sqrt(dot(paint.rgb,vec3(0.2126,0.7152,0.0722)));height+=w*level;rise+=w*vec4(d*level,d.x*d.x,1);mid+=w*vec3(d,level);}\n"
  "    lean[k]+=w*d.y;slope[k]+=w*d.y*paint.r;spread[k]+=w*d.y*d.y;if(w>best[k]){best[k]=w;code[k]=c;}}\n"
  "   else if(owner!=0||paint.a>0.5){open+=w;if(owner!=0&&w>most){most=w;beside=owner;}}}\n"
  "  int k=0;for(int i=1;i<4;i++)if(votes[i]>votes[k])k=i;\n"
  "  if(votes[k]>0.0&&votes[k]>=open){fixture=true;ornamentSample=vec4(tone[k].rgb/tone[k].a,1.0);bevel=code[k];sourceMaterial=12.0;sourceColor=vec3(1);\n"
  "   fixtureSlope=(slope[k]-lean[k]*ornamentSample.r)/spread[k];\n"
+ /* The same vote between the colors of a fitting. Their edges become smooth
+  * curves too, instead of the squares of the source page. */
+ "   if(k==2){vec4 sum=vec4(0);for(int h=0;h<4;h++){float share=pow(hue[h].a/votes[2],5.0);sum+=share*vec4(hue[h].rgb,1.0);}ornamentSample.rgb=sum.rgb/sum.a;}\n"
+ "   if(k==2){fixtureHeight=height/rise.w;fixtureHalo=halo/rise.w;}\n"
  "   if(k==2)fixtureRise=(rise.xy-mid.xy*mid.z/rise.w)/max(rise.z,0.05);}\n"
  "  else if(ornamentSample.a>0.5&&beside!=0){ornamentSample=vec4(0);bevel=255.0;sourceMaterial=beside==1?0.0:beside==2?1.0:7.0;\n"
  "   sourceColor=beside==1?sourceWallColor:beside==2?sourceFloorColor:sourceCeilingColor;}\n"
@@ -736,7 +742,7 @@ static const char fragment_shader[]=
  "#endif\n"
  /* Lintel and jambs of the door ahead. Dressed stone keeps the joints of
   * the ReDMCSB DUNVIEW.C F0124 graphics G091 and G087. Color marks metal. */
- " float fixtureStone=0.0,fixtureGloss=1.0;\n"
+ " float fixtureStone=0.0,fixtureGloss=1.0,fixtureGlow=0.0;\n"
  " bool framed=stoneMapsReady!=0&&sourceFramePaint==1&&vSpriteLayer<0.0&&ornamentSample.a>0.5;\n"
  /* The torch replaces every other light on these pixels. */
  " bool torchOnly=stoneMapsReady!=0&&(carved||framed);\n"
@@ -772,6 +778,7 @@ static const char fragment_shader[]=
  "   stoneForm=vec4(lift+(form.xy*2.0-1.0)*0.30,0.40+0.12*form.w,clamp(0.35+1.6*paint,0.35,1.0));\n"
  /* The palette has a pure brown and a pure yellow. In warm light they turn
   * orange, so give them the colors of timber and gold. */
+ "   vec3 parts=ornamentSample.rgb;\n"
  "   if(bevel!=221.0){float share=ornamentSample.g/max(ornamentSample.r,0.001),dull=1.0-smoothstep(0.35,0.6,ornamentSample.b/max(top,0.001));\n"
  "    float timber=dull*smoothstep(0.20,0.32,share)*(1.0-smoothstep(0.60,0.75,share)),gold=dull*smoothstep(0.70,0.90,share)*(1.0-smoothstep(1.1,1.3,share));\n"
  "    ornamentSample.rgb=mix(mix(ornamentSample.rgb,top*vec3(0.76,0.52,0.31)*(1.0+0.8*clamp(z-1.9,0.0,0.9)-0.5*clamp(z-2.8,0.0,1.0)),timber),top*vec3(0.98,0.76,0.40),gold);\n"
@@ -788,6 +795,13 @@ static const char fragment_shader[]=
  "    vec3 stone=mix(mix(bevel==222.0?vec3(0.40,0.55,0.60):vec3(0.26,0.58,0.54),bevel==222.0?vec3(0.11,0.18,0.23):vec3(0.13,0.21,0.40),deep),vec3(0.06,0.42,0.20),green)*top;\n"
  "    ornamentSample.rgb=mix(ornamentSample.rgb,stone,0.97*cool);stoneForm.z=mix(stoneForm.z,0.24,cool);}\n"
  "   ornamentSample.rgb=mix(vec3(0.92,1.0,1.10)*sqrt(paint)*0.80,ornamentSample.rgb*vec3(1.0,1.04,1.10)*1.25,fixtureKind==5.0?0.85:0.55)*(bevel>=220.0?1.0+0.35*clamp(z-1.9,0.0,2.0):1.0)*(bevel==221.0?1.25:1.0)*mix(1.0,clamp(skin.r/0.80,0.6,1.2),0.7);\n"
+ /* The amalgam: veins of polished copper out of a black hole. Red marks
+  * their folds, green the Power Gem, a ruby with a light inside. */
+ "   if(bevel==223.0){float metal=smoothstep(0.05,0.35,fixtureHeight),gem=smoothstep(0.35,0.65,parts.g);\n"
+ "    stoneForm=vec4(clamp(-5.0*vec2(fixtureRise.x,-fixtureRise.y),-0.85,0.85)+(form.xy*2.0-1.0)*0.35,0.30,mix(0.35,1.0,fixtureHeight));\n"
+ "    ornamentSample.rgb=mix(vec3(0.010,0.008,0.007),mix(vec3(0.50,0.25,0.13),vec3(0.26,0.08,0.04),parts.r)*mix(0.55,1.0,fixtureHeight)*mix(1.0,skin.r/0.80,0.8),metal);\n"
+ "    ornamentSample.rgb=mix(ornamentSample.rgb,vec3(0.42,0.004,0.002),gem);fixtureGloss=mix(1.0,mix(4.0,0.5,gem),metal);fixtureGlow=gem*(0.35+0.95*pow(fixtureHalo,3.0))+0.35*fixtureHalo*metal*(1.0-gem);fixtureStone=1.0;}\n"
+ "   else\n"
  /* Plates in the floor without a color of their own are stone slabs. */
  "   if(top-low<=0.2*top){bool plate=bevel==221.0;stoneForm.z=form.z;if(plate)sourceColor=sourceFloorColor;\n"
  /* Gray fittings on a wall are of the same stone, with some iron among
@@ -1218,6 +1232,7 @@ static const char fragment_shader[]=
  "  float haze=1.0-exp(-max(place.far-1.8,0.0)*0.16);\n"
  "  shaded=mix(shaded,vec3(0.0022,0.0030,0.0048),haze)*(1.0-smoothstep(4.6,9.0,place.far));\n"
  "  if(fixtureKind==5.0)shaded+=base*(1.0-fixtureStone)*0.045*(1.0+1.5*clamp(place.far-1.9,0.0,2.0));\n"
+ "  shaded+=vec3(0.55,0.030,0.012)*fixtureGlow;\n"
  "  if(roomPart>=0)shaded+=base*roomHit.fire;\n"
  "  if(roomPart==6)shaded=mix(vec3(0.62,0.36,0.07),vec3(0.50,0.11,0.01),smoothstep(0.25,0.95,roomHit.row));\n"
  "  shaded*=roomScale;}\n"

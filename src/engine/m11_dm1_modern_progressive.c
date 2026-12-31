@@ -5300,6 +5300,7 @@ static void progressive_torch_tone(uint8_t color[4])
 enum { FIXTURE_STONE=200, FIXTURE_WOOD=204, FIXTURE_METAL=208, FIXTURE_PIT=212, FIXTURE_ROOF_PIT=214,
        FIXTURE_WALL=220, FIXTURE_FLOOR=221,
        FIXTURE_MIRROR=222, /* A wall fitting in the Hall of Champions. */
+       FIXTURE_AMALGAM=223, /* The veins of metal around the Power Gem. */
        FIXTURE_ROOM=224 }; /* Stairs and alcoves with real depth. */
 
 static unsigned fixture_depth(unsigned graphic)
@@ -5343,6 +5344,70 @@ static int progressive_side_door(const M11_GameViewState *view,int forward,int s
  * materials they show. The PC34 pixels keep the outline and the broad light
  * and dark. Their speckles and grain lines are pixel art and are removed.
  * Returns the number of pixels taken over. */
+/* The amalgam is drawn in browns and dark red on black, with a bright red
+ * gem. The palette change of the second row turns the gem brown. Pass the
+ * parts on instead of the colors: red is a fold between two strands, green
+ * the gem, blue its light. Alpha 128 to 255 is the height above the hole, a round section
+ * from the distance to the black. The shader reads the relief from it. */
+static void progressive_amalgam(const M11_GameViewState *view,uint8_t *paint,uint8_t *bevel)
+{
+    static uint8_t mask[SOURCE_W*SOURCE_H];
+    static float high[SOURCE_W*SOURCE_H];
+    unsigned light=0,brown=0;
+    if(!M11_GameView_CopyDm1ModernAmalgam(view,mask,sizeof(mask)))return;
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+        const uint8_t *c=paint+i*4;
+        if(!c[3] || bevel[i]<FIXTURE_WALL || bevel[i]>=FIXTURE_ROOM)mask[i]=0;
+        /* The gray rim is the broken wall around the hole. */
+        if(mask[i] && c[0]>=24u && c[0]<c[2]*2u)mask[i]=2u;
+        high[i]=mask[i]==1u && c[0]>=24u?99.0f:0.0f;
+        if(mask[i]==1u && c[1]){light+=c[1]>54u;brown+=c[1]<=54u;}
+    }
+    const int row=light*4u>brown?1:2;
+    float gemX=0.0f,gemY=0.0f,gems=0.0f;
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++)if(mask[i]==1u &&
+        (row==1?paint[i*4]>=200u && paint[i*4+1]<60u:paint[i*4+1]>54u)){
+        gemX+=(float)(i%SOURCE_W);gemY+=(float)(i/SOURCE_W);gems+=1.0f;
+    }
+    if(gems>0.0f){gemX/=gems;gemY/=gems;}
+    /* Two passes of a 3-4 chamfer distance, in source pixels. Outside the
+     * page the vein goes on. */
+    for(int pass=0;pass<2;pass++)for(int n=0;n<SOURCE_W*SOURCE_H;n++){
+        const int i=pass?SOURCE_W*SOURCE_H-1-n:n,x=i%SOURCE_W,y=i/SOURCE_W,way=pass?1:-1;
+        static const int dx[4]={1,0,-1,1},dy[4]={0,1,1,1};
+        for(int k=0;k<4;k++){
+            const int px=x+way*dx[k],py=y+way*dy[k];
+            if(px<0 || py<0 || px>=SOURCE_W || py>=SOURCE_H)continue;
+            const float next=high[py*SOURCE_W+px]+(k==0||k==1?1.0f:1.35f);
+            if(next<high[i])high[i]=next;
+        }
+    }
+    for(int i=0;i<SOURCE_W*SOURCE_H;i++){
+        uint8_t *c=paint+i*4;
+        if(mask[i]!=1u)continue;
+        /* Black specks in the gray belong to the wall. */
+        int rim=0;
+        for(int k=0;k<9 && c[0]<24u;k++){
+            const int px=i%SOURCE_W+k%3-1,py=i/SOURCE_W+k/3-1;
+            rim|=px>=0 && py>=0 && px<SOURCE_W && py<SOURCE_H && mask[py*SOURCE_W+px]==2u;
+        }
+        if(rim)continue;
+        const int fold=c[0]>=24u && c[0]<200u && c[1]*5u<c[0];
+        const int gem=row==1?c[0]>=200u:c[1]>54u;
+        float rest=1.0f-high[i]/6.0f;
+        if(rest<0.0f)rest=0.0f;
+        rest=sqrtf(1.0f-rest*rest);
+        if(fold)rest*=0.72f;
+        if(gem)rest=1.0f;
+        /* Blue is the light of the gem on the metal around it. */
+        const float ox=(float)(i%SOURCE_W)-gemX,oy=(float)(i/SOURCE_W)-gemY;
+        const float halo=gems>0.0f?expf(-(ox*ox+oy*oy)/(gems*2.2f)):0.0f;
+        c[0]=fold?255u:0u;c[1]=gem?255u:0u;c[2]=(uint8_t)(255.0f*halo);
+        c[3]=(uint8_t)(128.0f+127.0f*rest);
+        bevel[i]=FIXTURE_AMALGAM;
+    }
+}
+
 static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t *indexed,
     const uint8_t (*pigment)[3],const uint8_t *owner,const uint8_t *frame,int doorRow,
     const uint8_t *rooms,uint8_t *paint,uint8_t *bevel,uint8_t *glow)
@@ -5527,6 +5592,7 @@ static int progressive_fixture_paint(const M11_GameViewState *view,const uint8_t
         bevel[i]=(uint8_t)(!wall?FIXTURE_FLOOR:view->world.party.mapIndex?FIXTURE_WALL:FIXTURE_MIRROR);
         taken++;
     }
+    progressive_amalgam(view,paint,bevel);
     /* The distant graphics are painted darker. The torch falls off by
      * itself, so give every fixture the same middle tone. */
     for(int i=0;i<SOURCE_W*SOURCE_H;i++){

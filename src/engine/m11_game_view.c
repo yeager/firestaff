@@ -2522,6 +2522,7 @@ static struct {
     uint8_t pixels[224u * 136u];
     uint8_t bevel[224u * 136u];
     uint8_t fittingOnWall[224u * 136u];
+    uint8_t amalgam[224u * 136u];
 } s_m11_dm1_modern_wall_ornaments;
 
 static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
@@ -2535,6 +2536,7 @@ static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
         s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel + 1u);
         s_m11_dm1_modern_wall_ornaments.bevel[at] = 255u;
         s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] = 0u;
+        s_m11_dm1_modern_wall_ornaments.amalgam[at] = 0u;
     }
 }
 
@@ -76413,6 +76415,8 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                 else {
                     size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
                     s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel+1u);
+                    s_m11_dm1_modern_wall_ornaments.amalgam[at] =
+                        r->slot->graphicIndex >= 371u && r->slot->graphicIndex <= 376u;
                     s_m11_dm1_modern_wall_ornaments.bevel[at] =
                         r->slot->graphicIndex == 262u &&
                         (r->width != 90 || r->height != 56) ? 255u :
@@ -114841,6 +114845,22 @@ void M11_GameView_ResolveDm1ModernWallFittingEdges(
             }
         }
     }
+}
+
+int M11_GameView_CopyDm1ModernAmalgam(
+    const M11_GameViewState *state, uint8_t *mask, size_t capacity)
+{
+    int found = 0;
+    if (!mask || capacity < 224u * 136u ||
+        !m11_dm1_modern_static_page_current(state) ||
+        s_m11_dm1_modern_wall_ornaments.owner != state ||
+        s_m11_dm1_modern_wall_ornaments.invalid) return 0;
+    for (size_t i = 0; i < 224u * 136u; ++i) {
+        mask[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] &&
+            s_m11_dm1_modern_wall_ornaments.amalgam[i];
+        found |= mask[i];
+    }
+    return found;
 }
 
 int M11_GameView_CopyDm1ModernWallBevel(

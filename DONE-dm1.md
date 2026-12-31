@@ -21,6 +21,19 @@ source page shows that wall nearer than the mesh of the grid does. Checked by
 drawing the 359 places of the level-by-level comparison again, and the 74 with
 shadows a second time.
 
+## The Power Gem in DM1 Modern
+
+The amalgam on level 14 (G371 to G376) was a flat drawing in orange and brown.
+Its veins now have a round section, from the distance to the black hole around
+them, with folds where the graphics are dark red, and they shine like copper. The
+gem is a ruby that lights the metal around it. The palette of the second row
+draws the gem brown, so it is found by its place in that palette. Three squares
+away the original shows no gem, and Modern shows none either. Known limit: only
+PC 3.4 numbering of the graphics is recognised.
+
+The colors inside every wall fitting now vote on their edges, as the outlines
+already did. Locks, bars and shackles no longer show the squares of the page.
+
 ## The top of the screen and attacks without damage in other DM1 editions
 
 - Atari ST and Amiga show the damage picture over a champion's name or, with
