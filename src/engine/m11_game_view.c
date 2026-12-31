@@ -210,6 +210,19 @@ static int m11_theron_campaign_open(M11_GameViewState* state,
                                     const M11_GameLaunchSpec* spec);
 static void m11_theron_campaign_close(void* campaign);
 static int m11_theron_campaign_in_shell(const M11_GameViewState* state);
+static int m11_theron_campaign_draw_jp_wall_text(const M11_GameViewState* state,
+    int index, unsigned char* pixels, int width, int height);
+static int m11_theron_campaign_jp_scroll_text(const M11_GameViewState* state,
+    const uint8_t** text, size_t* length);
+static int m11_theron_campaign_draw_jp_scroll(const M11_GameViewState* state,
+    const uint8_t* text, size_t length, unsigned char* pixels, int width,
+    int height, unsigned char color);
+static int m11_theron_campaign_print_jp_message(M11_GameViewState* state, int index);
+static int m11_theron_campaign_draw_jp_message(const M11_GameViewState* state,
+    unsigned char* pixels, int width, int height, int x, int bottom);
+static int m11_theron_campaign_draw_jp_name(const M11_GameViewState* state,
+    unsigned char* pixels, int width, int height, int x, int y,
+    int clipWidth, int icon, unsigned char color);
 static int m11_theron_campaign_wants_tick(M11_GameViewState* state);
 static int m11_theron_campaign_game_won(M11_GameViewState* state);
 static int m11_theron_campaign_party_dead(M11_GameViewState* state);
@@ -32489,6 +32502,7 @@ static int m11_print_dm1_sensor_message(M11_GameViewState* state,
         textIndex >= state->world.things->textStringCount) {
         return 0;
     }
+    if (m11_theron_campaign_print_jp_message(state, textIndex)) return 1;
     wordOffset = state->world.things->textStrings[textIndex].textDataWordOffset;
     if (F0507_DUNGEON_DecodeTextAtOffset_Compat(
             state->world.things->textData,
@@ -32542,6 +32556,10 @@ static void m11_print_dm1_party_entry_textstrings(
         if (thingType == THING_TYPE_TEXTSTRING && textIndex >= 0 &&
             textIndex < state->world.things->textStringCount) {
             char decoded[256];
+            if (m11_theron_campaign_print_jp_message(state, textIndex)) {
+                thing = next;
+                continue;
+            }
             if (F0508_DUNGEON_DecodeTextStringThing_Compat(
                     state->world.things, textIndex,
                     DUNGEON_TEXT_TYPE_MESSAGE, decoded,
@@ -33591,6 +33609,8 @@ static int m11_dm1_load_object_names_m564(M11_GameViewState* state) {
     if (!state || !state->assetLoader.graphicsDatPath[0]) return 0;
     state->dm1ObjectNameTableValid = 0;
     memset(state->dm1ObjectNames, 0, sizeof(state->dm1ObjectNames));
+    state->theronJpObjectNamesValid = 0;
+    memset(state->theronJpObjectNames, 0, sizeof(state->theronJpObjectNames));
     if (state->assetLoader.iigsDm1 && state->assetLoader.iigsData &&
         state->assetLoader.iigsDataSize > 0) {
         /* ReDMCSB MEDIA060 explicitly includes G14ED/G20E/G21E: IIGS
@@ -33673,6 +33693,21 @@ static int m11_dm1_load_object_names_m564(M11_GameViewState* state) {
             return 0;
         }
     }
+    /* The Theron conversion preserves the source JP M564 stream. */
+    if (!japaneseNames &&
+        strcmp(state->assetLoader.graphicsDatPath, "theron-dm1::1/GRAPHICS.DAT") == 0) {
+        size_t separators = 0u;
+        int hasHighBytes = 0;
+        for (size_t i = 0u; i < decodedSize; ++i) {
+            if (decoded[i] == 0u) ++separators;
+            else if ((decoded[i] & 0x80u) != 0u) hasHighBytes = 1;
+        }
+        if (separators == M11_DM1_OBJECT_NAME_COUNT && hasHighBytes &&
+            decodedSize > 0u && decoded[decodedSize - 1u] == 0u) {
+            japaneseNames = 1;
+            state->theronJpObjectNamesValid = 1;
+        }
+    }
     /* OBJECT.C F0031, MEDIA574/F20J (lines 110-116): Japanese names
      * are NUL-terminated. Their CP932 high bits are characters, not the
      * MEDIA060/F20E end marker. Select this by the authenticated bytes. */
@@ -33717,6 +33752,16 @@ static int m11_dm1_load_object_names_m564(M11_GameViewState* state) {
         if (!highBitTerminated && written > 0u &&
             (unsigned char)state->dm1ObjectNames[nameIndex][written - 1u] == 1u) {
             state->dm1ObjectNames[nameIndex][--written] = '\0';
+        }
+        if (state->theronJpObjectNamesValid) {
+            if (written >= sizeof(state->theronJpObjectNames[nameIndex])) {
+                state->theronJpObjectNamesValid = 0;
+                free(decoded);
+                free(fileBytes);
+                return 0;
+            }
+            memcpy(state->theronJpObjectNames[nameIndex],
+                   state->dm1ObjectNames[nameIndex], written);
         }
         if (japaneseNames) {
             char utf8[sizeof(state->dm1ObjectNames[nameIndex])];
@@ -40080,6 +40125,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                  * emission is already restricted to a hidden->visible
                  * TextString on the party square, so M11 only consumes its
                  * source index through the same message decoder. */
+                if (m11_theron_campaign_print_jp_message(state, textIndex)) break;
                 if (F0508_DUNGEON_DecodeTextStringThing_Compat(
                         state->world.things, textIndex,
                         DUNGEON_TEXT_TYPE_MESSAGE, decoded,
@@ -94118,6 +94164,17 @@ static void m11_draw_v1_leader_hand_object_name(const M11_GameViewState* state,
         }
         return;
     }
+    /* Japanese Theron names use the System Card's 16-pixel glyphs. */
+    if (state->theronJpObjectNamesValid) {
+        unsigned short thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+        if (thing != THING_NONE && thing != THING_ENDOFLIST) {
+            int icon = dm1_v1_dungeon_get_object_icon_index_pc34(
+                state->world.things, thing, state->world.party.direction);
+            if (m11_theron_campaign_draw_jp_name(state, framebuffer,
+                    framebufferWidth, framebufferHeight, nameX, nameY,
+                    nameRect.w, icon, M11_COLOR_CYAN)) return;
+        }
+    }
     /* OBJECT.C F0034 owns C017's cleared source field and its M653 text
      * geometry.  A generic host font changes the name's advance and makes
      * this narrow HUD lane overlap the action surface, so absent PC34 font
@@ -97275,6 +97332,13 @@ static void m11_repaint_dm1_f0128_front_wall_inscription(
         !frontCell.valid || !m11_viewport_cell_is_wall_like(&frontCell)) {
         return;
     }
+    if (frontCell.championPortraitOrdinal < 0 &&
+        state->world.things && state->world.things->textStrings &&
+        frontCell.inscriptionTextIndex >= 0 &&
+        frontCell.inscriptionTextIndex < state->world.things->textStringCount &&
+        state->world.things->textStrings[frontCell.inscriptionTextIndex].visible &&
+        m11_theron_campaign_draw_jp_wall_text(state, frontCell.inscriptionTextIndex,
+            framebuffer, framebufferWidth, framebufferHeight)) return;
     if (!dm1_v1_viewport_inscription_receipt_from_selected_wall_pc34(
             state->world.things, frontCell.inscriptionTextIndex,
             DM1_V1_INSCRIPTION_PROJECTION_D1C_FRONT_PC34,
@@ -103128,14 +103192,17 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
     int i;
     DM1_V1_F0341ScrollMaterialReceiptPc34 materialReceipt;
 
-    if (!DM1_V1_M11Runtime_DecodeInventoryActionHandScrollTextPc34Compat(
+    const uint8_t* jpText = NULL;
+    size_t jpLength = 0u;
+    int jpScroll = m11_theron_campaign_jp_scroll_text(state, &jpText, &jpLength);
+    if (!jpScroll && !DM1_V1_M11Runtime_DecodeInventoryActionHandScrollTextPc34Compat(
             state, decoded, sizeof(decoded))) {
         return 0;
     }
     /* The scroll THING and its decoded TextString remain source-owned.  PO
      * lookup happens only in this draw transaction, so selecting Original
      * localization never mutates DUNGEON.DAT or the runtime decoder receipt. */
-    presentedText = fs_po_gettext_in_domain(
+    presentedText = jpScroll ? "" : fs_po_gettext_in_domain(
         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ? "csb" : "dm1",
         decoded);
     {
@@ -103180,6 +103247,9 @@ static int m11_draw_v1_inventory_action_hand_scroll_panel(
         }
     }
     if (!drewPanel) return 0;
+    if (jpScroll) return m11_theron_campaign_draw_jp_scroll(state, jpText, jpLength,
+        framebuffer, framebufferWidth, framebufferHeight,
+        (unsigned char)materialReceipt.textForeground);
 
     dm1_v1_text_scroll_measure_layout(presentedText, &layout);
     centerX = M11_VIEWPORT_X + 162;
@@ -103423,7 +103493,11 @@ static int m11_draw_v1_inventory_object_description_panel(
     if (nameW > 0 && nameH > 0) {
         (void)nameW;
         (void)nameH;
-        M11_Font_DrawString(g_activeOriginalFont, framebuffer,
+        if (!m11_theron_campaign_draw_jp_name(state, framebuffer,
+                framebufferWidth, framebufferHeight, M11_VIEWPORT_X + nameX,
+                M11_VIEWPORT_Y + nameY, nameW, state->v1ObjectDescriptionIconIndex,
+                (unsigned char)nameOperation->paletteForeground))
+            M11_Font_DrawString(g_activeOriginalFont, framebuffer,
                             framebufferWidth, framebufferHeight,
                             M11_VIEWPORT_X + nameX, M11_VIEWPORT_Y + nameY,
                             state->v1ObjectDescriptionName,
@@ -105229,6 +105303,10 @@ static void m11_draw_v1_message_area(const M11_GameViewState* state,
      * player-facing messages are drawn. */
     m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                   messageX, messageY, messageW, messageH, M11_COLOR_BLACK);
+
+    if (m11_theron_campaign_draw_jp_message(state, framebuffer,
+            framebufferWidth, framebufferHeight, messageX, messageY + messageH))
+        return;
 
     /* M11's DM1 messageLog is host telemetry and inspect/status scaffolding,
      * not the TEXT.C state that owns C015.  Showing a filtered subset still

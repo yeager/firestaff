@@ -446,7 +446,7 @@ int main(void)
  before=cpu; ram[0x1ef]^=1;
  assert(!jblookup_plane_step(&bus,&cpu,&cycles) && !memcmp(&cpu,&before,sizeof cpu));
  ram[0x1ef]^=1;
- assert(jblookup_callback39_frame(&bus));
+ assert(jblookup_callback_row_frame(&bus));
  assert(jblookup_plane_step(&bus,&cpu,&cycles) && cpu.pc==0xcbfa);
  for(unsigned i=0;i<2048 && cpu.pc!=0xcc98;i++) assert(jblookup_plane_step(&bus,&cpu,&cycles));
  assert(cpu.pc==0xcc98 && cpu.sp==0xee);

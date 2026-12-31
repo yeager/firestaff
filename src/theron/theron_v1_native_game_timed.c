@@ -5292,9 +5292,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             break;
         case 149:
             if (!jr149_step(bus,cpu,&cycles)) goto fault;
-            if (cpu->pc==0xcbf9u && cpu->sp==0xecu &&
-                (jb29_code(bus,0x21ed,(const uint8_t[]){0x97,0xcc,0x9b,0xcb,0x00,0x31},6) ||
-                 jblookup_callback39_frame(bus)))
+            if (cpu->pc==0xcbf9u &&
+                ((cpu->sp==0xeeu && jblookup_row_frame(bus)) ||
+                 (cpu->sp==0xecu && jblookup_callback_row_frame(bus))))
                 g->scene_phase=147u;
             else if (cpu->pc==0xc721u) {
                 if (!g->scene_tile_render_enabled) goto fault;
@@ -5384,7 +5384,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (!jblookup_plane_step(bus,cpu,&cycles)) goto fault;
             if (cpu->pc==0xcb81u) g->scene_phase=143u;
             else if (cpu->pc==0xcc98u && cpu->sp==0xeeu &&
-                jb29_code(bus,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4))
+                (jr149_nested_frame(bus) ||
+                 jb29_code(bus,0x21ef,(const uint8_t[]){0x9b,0xcb,0x00,0x31},4)))
                 g->scene_phase=149u;
             else if (cpu->pc==0xcbd7u && jr237_frame(bus,cpu)) g->scene_phase=237u;
             break;

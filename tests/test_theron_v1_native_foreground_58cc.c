@@ -53,6 +53,21 @@ int main(void)
     cpu.pc=0x58d0; cpu.sp=0xf1;
     assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP &&
         cpu.pc==0x589f && cycles==4);
+    /* Direct regional stage caller saves the stream pointer instead of
+     * returning through $3A79. Load the authentic stage code for its guard. */
+    const uint8_t regional[]={0x80,0x71,0xe0,0x56,0x7f,0xbf,0x70,0x46,
+        0xbc,0x42,0x9c,0x42,0x60,0x4d};
+    for (unsigned i=0;i<sizeof regional;i++) ram[0x1f2u+i]=regional[i];
+    cpu=(TheronV1ColdCpu){.pc=0x58cc,.sp=0xf1};
+    ram[0x1f8]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    ram[0x1f8]^=1;
+    cd[24u*8192u+(0x466eu&8191u)]^=1;
+    assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_INVALID);
+    cd[24u*8192u+(0x466eu&8191u)]^=1;
+    for (unsigned i=0;i<120 && cpu.pc!=0x590a;i++)
+        assert(theron_v1_native_loaded_entry_step(&bus,&cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+    assert(cpu.pc==0x590a);
     free(cd); free(ram); free(media);
     puts("PASS: authentic US $58CC foreground fields, returns and guards");
     return 0;

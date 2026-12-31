@@ -33,6 +33,14 @@ typedef struct {
     TheronV1CdToc toc;
     int tocValid;
     TheronDm1Disc disc;
+    TheronDm1JpTextPool jpTextPool;
+    int jpTextDungeon;
+    uint8_t jpMessageRows[2][29];
+    unsigned jpMessageCount;
+    uint32_t jpMessageTick;
+    int jpMessageDungeon;
+    uint8_t* systemCard;
+    TheronV1SceneJpBiosGlyphSource jpFont;
     TheronDm1Shell* shell;
     int phase;
     int exitReason;
@@ -190,6 +198,43 @@ static int m11_theron_campaign_ends_with(const char* path, const char* ext)
     return n > e && SDL_strcasecmp(path + n - e, ext) == 0;
 }
 
+/* The Japanese shell reads its glyphs from the original System Card 3.
+ * Keep the authenticated card alive until the shell has been destroyed. */
+static int m11_theron_campaign_jp_font(M11_TheronCampaign* c,
+    const uint8_t* track, size_t size, const char* md5,
+    const char* path, const char* dataDir)
+{
+    char roots[4][FIRESTAFF_THERON_MEDIA_PATH_CAPACITY] = {{0}};
+    char candidate[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
+    char originals[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
+    const char* explicitPath = getenv("FIRESTAFF_THERON_SYSCARD3_RAW");
+    size_t cardSize = 0;
+    if (explicitPath && explicitPath[0]) {
+        c->systemCard = m11_theron_native_load(explicitPath, &cardSize);
+    } else {
+        if (dataDir && FSP_DirExists(dataDir))
+            snprintf(roots[0], sizeof(roots[0]), "%s", dataDir);
+        else if (path)
+            (void)FSP_ParentDir(roots[0], sizeof(roots[0]), path);
+        if (FSP_GetDefaultOriginalsDir(originals, sizeof(originals))) {
+            (void)FSP_JoinPath(roots[1], sizeof(roots[1]), originals, "theron");
+            (void)FSP_JoinPath(roots[2], sizeof(roots[2]), originals, "firmware");
+            snprintf(roots[3], sizeof(roots[3]), "%s", originals);
+        }
+        for (unsigned i = 0; i < 4 && !c->systemCard; ++i) {
+            if (roots[i][0] && FSP_JoinPath(candidate, sizeof(candidate),
+                    roots[i], "syscard3.pce") && FSP_FileExists(candidate))
+                c->systemCard = m11_theron_native_load(candidate, &cardSize);
+        }
+    }
+    if (!c->systemCard || !theron_v1_scene_jp_bios_glyph_read(
+            track, size, md5, c->systemCard, cardSize, &c->jpFont)) {
+        fprintf(stderr, "Theron: authenticated System Card 3 required for Japanese scenes\n");
+        return 0;
+    }
+    return 1;
+}
+
 static int m11_theron_campaign_open_media(M11_TheronCampaign* c,
                                           const char* path, const char* md5,
                                           const char* dataDir)
@@ -203,7 +248,24 @@ static int m11_theron_campaign_open_media(M11_TheronCampaign* c,
              !strcmp(md5, THERON_TRACK02_MD5_JP_ISO);
     int opened = 0;
 
-    if (theron_v1_native_zip_path(path, archive, sizeof(archive)))
+    if (m11_theron_campaign_ends_with(dataDir, ".ccd")) {
+        char sub[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
+        char track[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY], hash[33];
+        if (jp || strcmp(md5, THERON_TRACK02_MD5_US_CLONECD_BIN) ||
+            !theron_v1_native_clonecd_paths_us(dataDir, c->imgPath, sizeof(c->imgPath),
+                sub, sizeof(sub), track, sizeof(track), &c->toc) ||
+            strcmp(track, path) ||
+            !m12_file_md5_hex(c->imgPath, hash) ||
+            strcmp(hash, "45d0593e3574ac92bd5a2d0170eb5383") ||
+            !m12_file_md5_hex(sub, hash) ||
+            strcmp(hash, "0198f939a8b82dd03b75a93435f6d138")) return 0;
+        c->ownedUserData = m11_theron_native_project_clonecd(c->imgPath,
+            c->toc.tracks[1].start_lba, 3221u, &size);
+        data = c->ownedUserData;
+        if (!data || !theron_v1_track02_raw_bytes_match_md5(
+                data, size, THERON_TRACK02_MD5_US_ISO)) return 0;
+        c->tocValid = 1;
+    } else if (theron_v1_native_zip_path(path, archive, sizeof(archive)))
         opened = jp ? theron_v1_native_jp_zip_open(archive, &c->jpzip)
                     : theron_v1_native_zip_open_us(archive, &c->zip);
     else if (!strstr(path, "::") &&
@@ -228,8 +290,8 @@ static int m11_theron_campaign_open_media(M11_TheronCampaign* c,
         data = jp ? c->jpzip.track02 : c->zip.track02;
         size = jp ? c->jpzip.size02 : c->zip.size02;
         c->toc = jp ? c->jpzip.toc : c->zip.toc;
-        c->tocValid = !jp;
-    } else {
+        c->tocValid = 1;
+    } else if (!data) {
         char sub[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
         char track[FIRESTAFF_THERON_MEDIA_PATH_CAPACITY];
         c->ownedUserData = m11_theron_native_load(path, &size);
@@ -240,6 +302,8 @@ static int m11_theron_campaign_open_media(M11_TheronCampaign* c,
                 track, sizeof(track), &c->toc);
     }
     if (!data) return 0;
+    if (jp && !m11_theron_campaign_jp_font(c, data, size, md5, path, dataDir))
+        return 0;
     if (!theron_dm1_disc_open(data, size, &c->disc)) {
         uint8_t* user = NULL;
         size_t userSize = 0;
@@ -259,6 +323,24 @@ static void m11_theron_campaign_play(M11_GameViewState* state,
     free(c->music);
     c->music = NULL;
     if (track <= 0 || !c->tocValid) return;
+    if (c->jpzip.cue) {
+        /* These two tracks are already bound for the diagnostic frontend. */
+        if (track == 13 || track == 17) {
+            const uint8_t* pcm = track == 13 ? c->jpzip.audio13 : c->jpzip.audio17;
+            size_t bytes = track == 13 ? c->jpzip.size13 : c->jpzip.size17;
+            if (pcm) (void)M11_Audio_PlayCdda(&state->audioState, pcm, bytes, loop);
+            return;
+        }
+        uint8_t* mapped = NULL;
+        size_t mappedSize = 0u, offset = 0u, length = 0u;
+        if (theron_v1_native_jp_zip_audio(&c->jpzip, (unsigned)track,
+                &mapped, &mappedSize, &offset, &length)) {
+            (void)M11_Audio_PlayCdda(&state->audioState, mapped + offset, length, loop);
+            /* PlayCdda copies the PCM, including its optional loop buffer. */
+            firestaff_zip_free_mapped(mapped, mappedSize);
+        }
+        return;
+    }
     for (i = 0; i < c->toc.count; ++i) {
         uint32_t first, last;
         size_t size;
@@ -303,6 +385,7 @@ static void m11_theron_campaign_close(void* campaign)
     if (c->jpzip.cue) theron_v1_native_jp_zip_close(&c->jpzip);
     if (c->zip.img) theron_v1_native_zip_close(&c->zip);
     free(c->ownedUserData);
+    free(c->systemCard);
     free(c->music);
     free(c);
 }
@@ -316,7 +399,7 @@ static void m11_theron_campaign_show_shell(M11_GameViewState* state,
     state->sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
     snprintf(state->title, sizeof(state->title), "THERON'S QUEST");
     snprintf(state->sourceId, sizeof(state->sourceId), "theron");
-    state->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    state->presentationMode = c->presentationMode;
     state->presentationWidth = c->presentationWidth;
     state->presentationHeight = c->presentationHeight;
     state->directCliLaunch = c->directCliLaunch;
@@ -341,7 +424,9 @@ static int m11_theron_campaign_open(M11_GameViewState* state,
     if (!c) return 0;
     if (!m11_theron_campaign_open_media(c, spec->verifiedAssetPath,
                                         spec->verifiedAssetMd5, spec->dataDir) ||
-        !(c->shell = theron_dm1_shell_create(&c->disc))) {
+        !(c->shell = theron_dm1_shell_create(&c->disc)) ||
+        (c->disc.edition == THERON_DM1_EDITION_JP &&
+         !theron_dm1_shell_set_jp_font(c->shell, &c->jpFont))) {
         m11_theron_campaign_close(c);
         return 0;
     }
@@ -493,6 +578,9 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
     M11_TheronCampaign* c = m11_theron_campaign(state);
     M11_GameLaunchSpec spec;
     int ok;
+    c->presentationMode = state->presentationMode;
+    c->presentationWidth = state->presentationWidth;
+    c->presentationHeight = state->presentationHeight;
     state->theronCampaign = NULL;
     M11_GameView_Shutdown(state);
     M11_GameView_Init(state);
@@ -504,7 +592,7 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
     spec.verifiedAssetPath = M11_THERON_GRAPHICS_PATH;
     spec.verifiedAssetMd5 = M11_THERON_GRAPHICS_RULES;
     spec.languageIndex = -1;
-    spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    spec.presentationMode = c->presentationMode;
     spec.presentationWidth = c->presentationWidth;
     spec.presentationHeight = c->presentationHeight;
     spec.fontScale = c->fontScale;
@@ -516,6 +604,13 @@ static int m11_theron_campaign_enter(M11_GameViewState* state, int dungeon)
     ok = m11_theron_campaign_publish(c, dungeon) &&
          m11_start_with_menu_newgame_policy(state, &spec, 1) &&
          m11_theron_campaign_recruit(state);
+    /* The generic DM1 art-pack gate can downgrade Modern on reinit.
+     * This campaign presents the authenticated converted Theron raster. */
+    if (ok) {
+        state->presentationMode = c->presentationMode;
+        state->presentationWidth = c->presentationWidth;
+        state->presentationHeight = c->presentationHeight;
+    }
     state->theronCampaign = c;
     state->directCliLaunch = c->directCliLaunch;
     state->theronNativeMouseRequested = c->nativeMouse;
@@ -541,6 +636,9 @@ static void m11_theron_campaign_leave(M11_GameViewState* state)
 {
     M11_TheronCampaign* c = m11_theron_campaign(state);
     TheronDm1ShellEntry entry = THERON_DM1_SHELL_RETURNED;
+    c->presentationMode = state->presentationMode;
+    c->presentationWidth = state->presentationWidth;
+    c->presentationHeight = state->presentationHeight;
     if (c->exitReason == M11_THERON_EXIT_WON) {
         uint8_t save[THERON_DM1_SAVE_SIZE];
         memcpy(save, theron_dm1_shell_save(c->shell), sizeof(save));
@@ -689,4 +787,206 @@ int M11_GameView_GetTheronCampaignFrame(const M11_GameViewState* state,
 int M11_GameView_TheronCampaignActive(const M11_GameViewState* state)
 {
     return m11_theron_campaign(state) != NULL;
+}
+
+/* The campaign owns the authenticated System Card for the dungeon. */
+static int m11_theron_campaign_draw_jp_name(const M11_GameViewState* state,
+    unsigned char* pixels, int width, int height, int x, int y,
+    int clipWidth, int icon, unsigned char color)
+{
+    const M11_TheronCampaign* c = m11_theron_campaign(state);
+    if (!c || !state->theronJpObjectNamesValid || icon < 0 || icon >= 199)
+        return 0;
+    const uint8_t* name = state->theronJpObjectNames[icon];
+    /* ASCII-only names retain the existing font path. */
+    size_t i = 0u;
+    while (i < 64u && name[i] && !(name[i] & 0x80u)) ++i;
+    if (i == 64u || !name[i]) return 0;
+    return theron_v1_scene_jp_bios_name_raster(&c->jpFont, name, 64u,
+        pixels, width, height, x, y - 10, clipWidth, color);
+}
+
+/* The native JP text pool is borrowed from the original disc. */
+static int m11_theron_campaign_jp_text(const M11_GameViewState* state,
+    int index, const uint8_t** text, size_t* length)
+{
+    M11_TheronCampaign* c = m11_theron_campaign(state);
+    if (!c || c->disc.edition != THERON_DM1_EDITION_JP ||
+        c->phase != M11_THERON_PHASE_DUNGEON || index < 0) return 0;
+    if (!c->jpTextPool.records || c->jpTextDungeon != c->dungeon) {
+        if (!theron_dm1_jp_text_pool(&c->disc, c->dungeon, &c->jpTextPool)) return 0;
+        c->jpTextDungeon = c->dungeon;
+    }
+    return theron_dm1_jp_text(&c->jpTextPool, (unsigned)index, text, length);
+}
+
+/* Rasterize a line with the authenticated System Card glyphs. The host
+ * viewport can be smaller than the original JP surface. Use bounded
+ * nearest-neighbour scaling to keep a complete source line on the surface. */
+static int m11_theron_campaign_jp_line(const M11_TheronCampaign* c,
+    const uint8_t* text, size_t length, int* cells,
+    unsigned char* pixels, int width, int height, int x, int y,
+    int cellSize, unsigned char color)
+{
+    return c && theron_v1_scene_jp_bios_line_raster(&c->jpFont, text, length,
+        cells, pixels, width, height, x, y, cellSize, color);
+}
+
+/* Source line breaks remain intact. Bounds are checked before any writes. */
+static int m11_theron_campaign_jp_lines(const M11_TheronCampaign* c,
+    const uint8_t* text, size_t length, size_t starts[4], size_t ends[4],
+    int cells[4], int* lineCount, int* maxCells)
+{
+    int lines = 0, maximum = 0;
+    for (size_t p = 0u; p < length;) {
+        if (lines >= 4) return 0;
+        starts[lines] = p;
+        while (p < length && text[p] != '\n') ++p;
+        ends[lines] = p;
+        if (!m11_theron_campaign_jp_line(c, text + starts[lines],
+                p - starts[lines], &cells[lines], NULL, 0, 0, 0, 0, 16, 0))
+            return 0;
+        if (cells[lines] > maximum) maximum = cells[lines];
+        ++lines;
+        if (p < length) ++p;
+    }
+    if (!lines || !maximum) return 0;
+    *lineCount = lines;
+    *maxCells = maximum;
+    return 1;
+}
+
+static int m11_theron_campaign_draw_jp_wall_text(const M11_GameViewState* state,
+    int index, unsigned char* pixels, int width, int height)
+{
+    M11_TheronCampaign* c = m11_theron_campaign(state);
+    const uint8_t* text;
+    size_t length, starts[4], ends[4];
+    int cells[4], lines, maxCells, cellSize;
+    if (!pixels || !m11_theron_campaign_jp_text(state, index, &text, &length) ||
+        !m11_theron_campaign_jp_lines(c, text, length, starts, ends, cells,
+                                      &lines, &maxCells)) return 0;
+    cellSize = 224 / maxCells;
+    if (cellSize > 16) cellSize = 16;
+    if (cellSize < 8 ||
+        !m11_restore_dm1_f0107_inscription_wall_patch(state, pixels, width, height))
+        return 0;
+    /* The PC M648 slot is transparent in JP conversions. The native
+     * BIOS glyph has no color, so use the host's white text palette index. */
+    for (int line = 0; line < lines; ++line) {
+        int n = 0;
+        int x = M11_VIEWPORT_X + 112 - cells[line] * cellSize / 2;
+        int y = M11_VIEWPORT_Y + 68 - lines * 8 + line * 16;
+        (void)m11_theron_campaign_jp_line(c, text + starts[line],
+            ends[line] - starts[line], &n, pixels, width, height,
+            x, y, cellSize, M11_COLOR_WHITE);
+    }
+    return 1;
+}
+
+/* Resolve the same action-hand or eye-held scroll selected by F0341. */
+static int m11_theron_campaign_jp_scroll_text(const M11_GameViewState* state,
+    const uint8_t** text, size_t* length)
+{
+    int owner;
+    unsigned short thing;
+    const struct DungeonThings_Compat* things;
+    if (!state || !m11_theron_campaign(state) ||
+        (owner = m11_inventory_champion_index(state)) < 0 ||
+        owner >= CHAMPION_MAX_PARTY || !state->world.party.champions[owner].present)
+        return 0;
+    if (state->v1ScrollPanelActive && state->v1ScrollPanelThing != THING_NONE &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == state->v1ScrollPanelThing)
+        thing = state->v1ScrollPanelThing;
+    else thing = m11_get_action_hand_thing(&state->world.party.champions[owner]);
+    things = state->world.things;
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        THING_GET_TYPE(thing) != THING_TYPE_SCROLL || !things || !things->scrolls ||
+        THING_GET_INDEX(thing) >= things->scrollCount) return 0;
+    return m11_theron_campaign_jp_text(state,
+        things->scrolls[THING_GET_INDEX(thing)].textStringThingIndex, text, length);
+}
+
+static int m11_theron_campaign_draw_jp_scroll(const M11_GameViewState* state,
+    const uint8_t* text, size_t length, unsigned char* pixels, int width,
+    int height, unsigned char color)
+{
+    M11_TheronCampaign* c = m11_theron_campaign(state);
+    size_t starts[4], ends[4];
+    int cells[4], lines, maxCells;
+    if (!m11_theron_campaign_jp_lines(c, text, length, starts, ends, cells,
+                                     &lines, &maxCells) || maxCells > 10) return 0;
+    int size = 87 / maxCells;
+    if (size > 16) size = 16;
+    for (int line = 0; line < lines; ++line) {
+        int n = 0;
+        int x = M11_VIEWPORT_X + 163 - cells[line] * size / 2;
+        int y = M11_VIEWPORT_Y + 86 - lines * size / 2 + line * size;
+        (void)m11_theron_campaign_jp_line(c, text + starts[line],
+            ends[line] - starts[line], &n, pixels, width, height,
+            x, y, size, color);
+    }
+    return 1;
+}
+
+/* Preserve the most recent two rows of native source text. The PC text
+ * manager cannot represent the JP glyphs or their 16-pixel advance. */
+static int m11_theron_campaign_print_jp_message(M11_GameViewState* state, int index)
+{
+    M11_TheronCampaign* c = m11_theron_campaign(state);
+    const uint8_t* text;
+    size_t length;
+    uint8_t rows[2][29] = {{0}};
+    unsigned count = 0, cells = 0, bytes = 0;
+    if (!state || !state->world.things || !state->world.things->textStrings ||
+        index < 0 || index >= state->world.things->textStringCount ||
+        !state->world.things->textStrings[index].visible ||
+        !m11_theron_campaign_jp_text(state, index, &text, &length)) return 0;
+    for (size_t p = 0u; p < length;) {
+        uint8_t first = text[p++], second = 0, glyph[2], n = 1, bitmap[32];
+        if (first == '\n') {
+            if (cells) ++count;
+            cells = bytes = 0;
+            continue;
+        }
+        glyph[0] = first;
+        if (first & 0x80u) {
+            if (p >= length) return 0;
+            second = text[p++]; glyph[1] = second; n = 2;
+        }
+        if (!theron_v1_scene_jp_bios_glyph(&c->jpFont, first, second, 1, bitmap))
+            return 0;
+        if (!cells) {
+            if (count == 2) { memcpy(rows[0], rows[1], 29); count = 1; }
+            memset(rows[count], 0, 29);
+        }
+        memcpy(rows[count] + bytes, glyph, n);
+        bytes += n;
+        if (++cells == 14) { ++count; cells = bytes = 0; }
+    }
+    if (cells) ++count;
+    if (!count) return 0;
+    memcpy(c->jpMessageRows, rows, sizeof rows);
+    c->jpMessageCount = count;
+    c->jpMessageTick = (uint32_t)state->world.gameTick;
+    c->jpMessageDungeon = c->dungeon;
+    return 1;
+}
+
+static int m11_theron_campaign_draw_jp_message(const M11_GameViewState* state,
+    unsigned char* pixels, int width, int height, int x, int bottom)
+{
+    M11_TheronCampaign* c = m11_theron_campaign(state);
+    if (!c || c->phase != M11_THERON_PHASE_DUNGEON ||
+        !c->jpMessageCount || c->jpMessageDungeon != c->dungeon ||
+        (uint32_t)((uint32_t)state->world.gameTick - c->jpMessageTick) >=
+            DM1_V1_MESSAGE_ROW_EXPIRATION_TICKS) return 0;
+    m11_fill_rect(pixels, width, height, x, bottom - 32, 224, 32, M11_COLOR_BLACK);
+    for (unsigned row = 0; row < c->jpMessageCount && row < 2; ++row) {
+        int n = 0;
+        (void)m11_theron_campaign_jp_line(c, c->jpMessageRows[row],
+            strlen((const char*)c->jpMessageRows[row]), &n, pixels, width, height,
+            x, bottom - (int)(c->jpMessageCount - row) * 16, 16, M11_COLOR_WHITE);
+    }
+    return 1;
 }

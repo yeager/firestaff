@@ -10,6 +10,7 @@
  * Exits with 77 when the medium is not given.
  */
 #include "asset_find_by_hash.h"
+#include "theron_v1_track02.h"
 #include "m11_game_view.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -950,20 +951,32 @@ static int script(FILE *file) {
 int main(int argc, char **argv) {
     M11_GameLaunchSpec sp;
     char md5[33], folder[1024], *slash;
-    const char *medium = getenv("FIRESTAFF_THERON_US_TRACK02");
+    int jp = argc > 1 && !strcmp(argv[1], "--jp");
+    int first_script = jp ? 2 : 1;
+    const char *medium = getenv(jp ? "FIRESTAFF_THERON_JP_TRACK02" :
+                                    "FIRESTAFF_THERON_US_TRACK02");
+    if (jp && !medium) medium = getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
     int i, ok = 1;
     setvbuf(stdout, 0, _IOLBF, 0);
-    if (!medium || !*medium || argc < 2) {
-        puts("SKIP: set FIRESTAFF_THERON_US_TRACK02 and name a script");
+    if (!medium || !*medium || argc <= first_script ||
+        (jp && !getenv("FIRESTAFF_THERON_SYSCARD3_RAW"))) {
+        puts("SKIP: original media, firmware for JP, and a script are required");
         return 77;
     }
     savePath = getenv("SAVE");
     if (!savePath) {
-        savePath = "theron_playthrough.bram";
+        savePath = jp ? "theron_jp_playthrough.bram" : "theron_playthrough.bram";
         remove(savePath);
     }
-    if (!asset_file_md5_hex(medium, md5) || strlen(medium) >= sizeof folder)
+    if (strlen(medium) >= sizeof folder)
+        return puts("media path is too long"), 1;
+    const char *extension = strrchr(medium, '.');
+    if (extension && !strcmp(extension, ".zip")) {
+        /* The campaign authenticates the archive members on opening it. */
+        strcpy(md5, jp ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_ISO);
+    } else if (!asset_file_md5_hex(medium, md5)) {
         return puts("cannot read the medium"), 1;
+    }
     strcpy(folder, medium);
     slash = strrchr(folder, '/');
     if (slash)
@@ -983,7 +996,12 @@ int main(int argc, char **argv) {
     M11_GameView_Init(&st);
     if (!M11_GameView_Start(&st, &sp))
         return puts("no start"), 1;
-    for (i = 1; i < argc && ok; i++) {
+    if (st.theronNativeFrontend || !st.theronCampaign) {
+        fprintf(stderr, "Playthrough requires the converted campaign world\n");
+        M11_GameView_Shutdown(&st);
+        return 1;
+    }
+    for (i = first_script; i < argc && ok; i++) {
         FILE *f = strcmp(argv[i], "-") ? fopen(argv[i], "r") : stdin;
         if (!f)
             return printf("cannot open %s\n", argv[i]), 1;

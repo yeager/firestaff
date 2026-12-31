@@ -2850,16 +2850,45 @@ track SHA-256 before reading the mapped source windows. It covers literal
 guards, mutable code, stack ownership and runtime behavior still require the
 native replay tests.
 
+## Campaign media
+
+The native campaign uses the authenticated original Track 02 image or supported
+US CloneCD set. The original Japanese Rev 1 ZIP also supplies its CD audio.
+A loose Track 02 alone cannot provide music. Japanese scene glyphs require
+the original System Card 3.
+Set `FIRESTAFF_THERON_SYSCARD3_RAW` to its path if it is not next to the game
+data or in the originals firmware directory. No game or firmware data is
+included with Firestaff.
+
+Japanese object names retain their original Shift-JIS bytes. The hand-name
+and object-description fields use System Card glyphs for Japanese text.
+Their placement still needs comparison with the original display. The diagnostic
+machine and its strict replay tests remain available independently of the campaign.
+
+Japanese champion mirrors are converted from the original source records.
+Wall inscriptions, scrolls and messages use original text records and System
+Card glyphs. Their colors and placement still require comparison with the
+original display.
+
+## Campaign map selection regression
+
+The real-media shell test checks all seven map destinations in both regions.
+It seeds the completion flags and selects each destination through the original
+menu input. It does not replace a full playthrough of each dungeon or test
+the dungeon end sensor.
+
 ## Modern display output
 
 Theron Modern offers UHD 3840 × 2160, DCI 4096 × 2160 and 32:9
-at 3840 × 1080. The selector limits output to 4096 pixels in width
-and 2160 in height. Oversized saved selections normalize to a supported
-resolution. Actual output depends on the window and renderer capabilities.
+at 3840 × 1080. Output is limited to 4096 pixels in width and 2160 in
+height. Oversized saved selections normalize
+to a supported resolution. Actual output depends on window and renderer
+capabilities.
 Pointer mapping uses the same presentation rectangle as the displayed frame.
 
-Theron scales its source raster for the selected presentation.
-A wider selection does not reconstruct scene content outside the original
-viewport. SDL software rendering has been checked at 4K and 32:9 using
-authenticated Theron raster data. Native gameplay and physical GPU output
-still require end-to-end verification.
+The native US and Japanese campaigns retain the selected presentation across
+scene and dungeon transitions. Modern scales the decoded source pixels with Scale2x
+and linear output filtering. The original viewport keeps its proportions,
+so ultrawide output can have side bars. This does not expand the field of view.
+SDL software rendering has been checked at 4K and 32:9 using authenticated
+Theron raster data. Physical GPU output still needs verification.

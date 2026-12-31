@@ -27,7 +27,7 @@ enum {
     kBlockStride = 0x40000,
     kBlockSize = 0x40000,
     kUsBlockBase = 0x11800,
-    kJpBlockBase = 0x11000,
+    kJpBlockBase = 0x11800,
     kPage = 0x2000,
     kMaxMaps = 8,
     kTransparentTq = 15
@@ -263,12 +263,24 @@ int theron_dm1_user_data_alloc(const uint8_t* image, size_t imageSize,
     if (!image || !outUserData || !outSize) return 0;
     *outUserData = NULL;
     *outSize = 0u;
-    if (imageSize >= 2352u && memcmp(image, sync, sizeof(sync)) == 0) {
-        sectors = imageSize / 2352u;
+    /* Raw tracks may contain up to three seconds of pregap before MODE1
+     * sectors. Require consecutive sync headers before choosing raw layout. */
+    size_t firstRaw = 0u;
+    size_t rawCount = imageSize / 2352u;
+    for (; firstRaw < rawCount && firstRaw <= 300u; ++firstRaw) {
+        size_t at = firstRaw * 2352u;
+        if (rawCount - firstRaw >= 2u &&
+            !memcmp(image + at, sync, sizeof(sync)) && image[at + 15u] == 1u &&
+            !memcmp(image + at + 2352u, sync, sizeof(sync)) &&
+            image[at + 2352u + 15u] == 1u) break;
+    }
+    if (firstRaw < rawCount && firstRaw <= 300u && rawCount - firstRaw >= 2u) {
+        sectors = rawCount - firstRaw;
         user = (uint8_t*)malloc(sectors * 2048u);
         if (!user) return 0;
         for (sector = 0u; sector < sectors; ++sector) {
-            memcpy(user + sector * 2048u, image + sector * 2352u + 16u, 2048u);
+            memcpy(user + sector * 2048u,
+                   image + (firstRaw + sector) * 2352u + 16u, 2048u);
         }
         imageSize = sectors * 2048u;
     } else {
@@ -547,6 +559,90 @@ static int fix_object_sensors(const Block* b, const DungeonView* v, uint8_t* sen
     return 1;
 }
 
+
+/* The JP executable stores TextString offsets in bytes into NUL-terminated
+ * native text. PC 3.4 expects offsets in words into a 5-bit character stream.
+ * Append only losslessly representable champion mirror records. Other native
+ * strings remain in the copied source block pending a Japanese text renderer.
+ */
+static int jp_mirror_text(const Block* b, const DungeonView* v, int index,
+                          const uint8_t** text, size_t* length)
+{
+    const uint8_t *r, *t;
+    size_t off, available, n = 0, lines = 0, start = 0;
+    if (b->edition != THERON_DM1_EDITION_JP || index >= v->recordCount[2] ||
+        v->recordSize[2] != 4u) return 0;
+    r = v->records[2] + 4 * index;
+    if (le16(r) == 0xffffu) return 0;
+    off = (size_t)(le16(r + 2) >> 3);
+    available = (size_t)(b->bytes + kBlockSize - v->text);
+    if (off >= available) return 0;
+    t = v->text + off;
+    while (n < available - off && n < 256u && t[n]) {
+        unsigned c = t[n];
+        if (c != 10 && c != 32 && c != 46 && !(c >= 65 && c <= 90))
+            return 0;
+        if (c == 10) {
+            size_t len = n - start;
+            if (lines == 0 && (len == 0 || len > 8)) return 0;
+            if (lines == 3 && (len != 1 || (t[start] != 77 && t[start] != 70)))
+                return 0;
+            if (lines >= 4) {
+                size_t k;
+                if (!len) return 0;
+                for (k = start; k < n; ++k)
+                    if (t[k] < 65 || t[k] > 80) return 0;
+            }
+            ++lines;
+            start = n + 1;
+        }
+        ++n;
+    }
+    if (n >= available - off || n >= 256u || lines != 7 || start != n) return 0;
+    *text = t;
+    *length = n;
+    return 1;
+}
+
+static int jp_append_mirrors(const Block* b, const DungeonView* v,
+                             uint8_t* packed, size_t capacity,
+                             uint16_t* offsets, size_t* used)
+{
+    int i;
+    size_t words = (size_t)v->textWords;
+    if (b->edition != THERON_DM1_EDITION_JP) { *used = words; return 1; }
+    /* A nonmirror JP string cannot be decoded as PC 5-bit text. Point its
+     * runtime record at an empty string; the native text pool retains the
+     * original bytes for Japanese display. This also prevents accidental
+     * mirror candidates from random Shift-JIS bytes. */
+    if (words >= capacity || words >= 8192u) return 0;
+    uint16_t empty = (uint16_t)words;
+    put16(packed + 2u * words++, 0xfc00u);
+    for (i = 0; i < v->recordCount[2]; ++i) {
+        const uint8_t* text;
+        size_t length, j, begin;
+        unsigned word = 0, digits = 0;
+        offsets[i] = le16(v->records[2] + 4 * i) == 0xffffu ? 0xffffu : empty;
+        if (!jp_mirror_text(b, v, i, &text, &length)) continue;
+        begin = words;
+        for (j = 0; j <= length; ++j) {
+            unsigned c = j == length ? 0u : text[j];
+            unsigned code = c == 0 ? 31u : c == 10 ? 28u : c == 32 ? 26u : c == 46 ? 27u : c - 65u;
+            word |= code << (10u - 5u * digits);
+            if (++digits == 3u || c == 0) {
+                if (words >= capacity || words >= 8192u) return 0;
+                if (c == 0) word |= 0x8000u;
+                put16(packed + 2u * words++, word);
+                word = digits = 0;
+            }
+        }
+        if (begin >= 8192u) return 0;
+        offsets[i] = (uint16_t)begin;
+    }
+    *used = words;
+    return 1;
+}
+
 int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
                              uint8_t** outBytes, size_t* outSize)
 {
@@ -555,6 +651,9 @@ int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
     MapLists lists[kMaxMaps];
     uint8_t* out;
     uint8_t* p;
+    uint8_t* jpText = NULL;
+    uint16_t jpOffsets[1024];
+    size_t textWords;
     uint32_t doorSetTable;
     size_t size, rawSize = 0u;
     size_t rawOffset = 0u;
@@ -566,9 +665,20 @@ int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
     *outBytes = NULL;
     *outSize = 0u;
     if (!block_open(disc, dungeon, &b) || !dungeon_open(&b, &v)) return 0;
+    textWords = (size_t)v.textWords;
+    if (b.edition == THERON_DM1_EDITION_JP) {
+        if (textWords > 8192u || v.recordCount[2] > 1024) return 0;
+        jpText = (uint8_t*)calloc(8192u, 2u);
+        if (!jpText) return 0;
+        memcpy(jpText, v.text, 2u * textWords);
+        if (!jp_append_mirrors(&b, &v, jpText, 8192u, jpOffsets, &textWords)) {
+            free(jpText);
+            return 0;
+        }
+    }
     squares = v.squares;
     for (m = 0; m < v.mapCount; ++m) {
-        if (!map_lists(&b, &v, m, &firstThing, squares, &lists[m])) return 0;
+        if (!map_lists(&b, &v, m, &firstThing, squares, &lists[m])) { free(jpText); return 0; }
         squares += v.width[m] * v.height[m];
         rawSize += (size_t)(v.width[m] * v.height[m] + lists[m].creatureCount +
                             lists[m].wallCount + lists[m].floorCount);
@@ -577,18 +687,18 @@ int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
      * squares that held none (ReDMCSB LOADSAVE.C F0435). */
     v.firstThingTotal = v.firstThingUsed + 300;
     size = 44u + 16u * (size_t)v.mapCount + 2u * (size_t)v.columnCount +
-           2u * (size_t)v.firstThingTotal + 2u * (size_t)v.textWords +
+           2u * (size_t)v.firstThingTotal + 2u * textWords +
            rawSize + 2u;
     for (i = 0; i < 16; ++i) {
         size += (size_t)v.recordCount[i] * v.recordSize[i];
     }
-    if (rawSize > 0xffffu) return 0;
+    if (rawSize > 0xffffu) { free(jpText); return 0; }
     out = (uint8_t*)calloc(1u, size);
-    if (!out) return 0;
+    if (!out) { free(jpText); return 0; }
     put16(out, block_byte(&b, b.at.seed));
     put16(out + 2, (unsigned)rawSize);
     out[4] = (uint8_t)v.mapCount;
-    put16(out + 6, (unsigned)v.textWords);
+    put16(out + 6, (unsigned)textWords);
     /* The Soul Room is entered at (2,3) facing east. */
     put16(out + 8, (1u << 10) | (3u << 5) | 2u);
     put16(out + 10, (unsigned)v.firstThingTotal);
@@ -619,11 +729,21 @@ int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
     memcpy(p, v.firstThings, 2u * (size_t)v.firstThingUsed);
     memset(p + 2 * v.firstThingUsed, 0xff, 600u);
     p += 2 * v.firstThingTotal;
-    memcpy(p, v.text, 2u * (size_t)v.textWords);
-    p += 2 * v.textWords;
+    memcpy(p, jpText ? jpText : v.text, 2u * textWords);
+    free(jpText);
+    p += 2u * textWords;
     for (i = 0; i < 16; ++i) {
         size_t bytes = (size_t)v.recordCount[i] * v.recordSize[i];
         if (bytes) memcpy(p, v.records[i], bytes);
+        if (i == 2 && b.edition == THERON_DM1_EDITION_JP) {
+            int t;
+            for (t = 0; t < v.recordCount[2]; ++t) {
+                if (jpOffsets[t] != 0xffffu) {
+                    unsigned flags = le16(p + 4 * t + 2) & 7u;
+                    put16(p + 4 * t + 2, ((unsigned)jpOffsets[t] << 3) | flags);
+                }
+            }
+        }
         if (i == 3 && bytes && !fix_object_sensors(&b, &v, p)) {
             free(out);
             return 0;
@@ -1296,11 +1416,14 @@ static void build_interface(const Block* b, Graphic* set, const PictureTable* ic
  * of low bytes and a table of high bytes. */
 static int find_names(const Block* b, uint32_t* tableOffset, int* count)
 {
-    static const uint8_t first[8] = { 'C', 'O', 'M', 'P', 'A', 'S', 'S', 0 };
+    static const uint8_t usFirst[] = { 'C', 'O', 'M', 'P', 'A', 'S', 'S', 0 };
+    static const uint8_t jpFirst[] = { 0x83,0x52,0x83,0x93,0x83,0x70,0x83,0x58,0 };
+    const uint8_t* first = b->edition == THERON_DM1_EDITION_JP ? jpFirst : usFirst;
+    size_t firstSize = b->edition == THERON_DM1_EDITION_JP ? sizeof(jpFirst) : sizeof(usFirst);
     uint32_t at;
-    for (at = 0x16000u; at + 8u < 0x20000u; ++at) {
+    for (at = 0x16000u; at + firstSize < 0x20000u; ++at) {
         int n;
-        if (memcmp(b->bytes + at, first, sizeof(first)) != 0) continue;
+        if (memcmp(b->bytes + at, first, firstSize) != 0) continue;
         for (n = 60; n < 120; ++n) {
             const uint8_t* low = b->bytes + at - 2 * n;
             const uint8_t* high = b->bytes + at - n;
@@ -1316,7 +1439,7 @@ static int find_names(const Block* b, uint32_t* tableOffset, int* count)
 }
 
 static void local_name(const Block* b, uint32_t table, int count, int index,
-                       char out[24])
+                       char out[64])
 {
     uint32_t names = table + 2u * (uint32_t)count;
     uint32_t at = (names & ~(uint32_t)0x1fffu) |
@@ -1324,7 +1447,7 @@ static void local_name(const Block* b, uint32_t table, int count, int index,
                   ((uint32_t)(block_byte(b, table + (uint32_t)(count + index)) & 0x1fu) << 8);
     int i;
     if (at < names) at += (uint32_t)kPage;
-    for (i = 0; i < 23; ++i) {
+    for (i = 0; i < 63; ++i) {
         out[i] = (char)block_byte(b, at + (uint32_t)i);
         if (!out[i]) break;
     }
@@ -1336,7 +1459,7 @@ static int build_objects(const Block* b, Graphic* set, PictureTable* icons, int*
     uint8_t localOf[224];
     int uses[128] = { 0 };
     uint8_t objectLocal[180];
-    char name[24];
+    char name[64];
     uint32_t nameTable = 0u;
     int nameCount = 0;
     unsigned infoBank = block_byte(b, b->at.objectInfoBank);
@@ -1405,9 +1528,16 @@ static int build_objects(const Block* b, Graphic* set, PictureTable* icons, int*
             size_t length = strlen(name);
             if (length == 0u) name[length++] = ' ';
             memcpy(names + used, name, length);
-            /* PC 3.4 marks the last letter of a name with bit 7. */
-            names[used + length - 1u] |= 0x80u;
-            used += length;
+            if (b->edition == THERON_DM1_EDITION_JP) {
+                /* Shift-JIS uses bit 7 in character bytes. Preserve the
+                 * original bytes and NUL separators used by the JP program. */
+                names[used + length] = 0;
+                used += length + 1u;
+            } else {
+                /* PC 3.4 marks the last letter of a name with bit 7. */
+                names[used + length - 1u] |= 0x80u;
+                used += length;
+            }
         }
     }
     set[694].raw = names;
@@ -1776,7 +1906,46 @@ done:
 
 const char* theron_dm1_source_evidence(void)
 {
-    return "Track 02 dungeon blocks US 0x11800/JP 0x11000 + n*0x40000; "
+    return "Track 02 dungeon blocks US 0x11800/JP 0x11800 + n*0x40000; "
            "ReDMCSB DEFS.H DUNGEON_HEADER/MAP, DUNGEON.C G0237-G0239 and G0243, "
            "DUNVIEW.C G0209, IMAGE3.C F0688";
+}
+
+/* JP TextString offsets address the original byte stream. PC 3.4's
+ * word-offset packed alphabet cannot decode this stream. Keep a borrowed
+ * view of the authenticated disc rather than changing the runtime offsets. */
+int theron_dm1_jp_text_pool(const TheronDm1Disc* disc, int dungeon,
+                            TheronDm1JpTextPool* out)
+{
+    Block b;
+    DungeonView v;
+    if (!out || !disc || disc->edition != THERON_DM1_EDITION_JP ||
+        !block_open(disc, dungeon, &b) || !dungeon_open(&b, &v) ||
+        v.recordSize[2] != 4u || !v.records[2] ||
+        v.text < b.bytes || v.text >= b.bytes + kBlockSize) return 0;
+    *out = (TheronDm1JpTextPool){v.records[2], v.text,
+        (size_t)(b.bytes + kBlockSize - v.text), (unsigned)v.recordCount[2]};
+    return 1;
+}
+
+int theron_dm1_jp_text(const TheronDm1JpTextPool* pool, unsigned index,
+                       const uint8_t** text, size_t* length)
+{
+    if (!pool || !pool->records || !pool->bytes || !text || !length ||
+        index >= pool->record_count) return 0;
+    const uint8_t* record = pool->records + 4u * index;
+    if (le16(record) == 0xffffu) return 0;
+    size_t offset = le16(record + 2u) >> 3u;
+    if (offset >= pool->byte_count) return 0;
+    size_t n = 0u;
+    int high = 0;
+    while (n < pool->byte_count - offset && n < 512u && pool->bytes[offset + n]) {
+        if (pool->bytes[offset + n] & 0x80u) high = 1;
+        ++n;
+    }
+    /* ASCII mirror metadata is converted separately to PC packed text. */
+    if (!high || n >= 512u || n >= pool->byte_count - offset) return 0;
+    *text = pool->bytes + offset;
+    *length = n;
+    return 1;
 }

@@ -3,6 +3,7 @@
 #include "theron_v1_startup_low_us_product.h"
 #include <string.h>
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_irq_graphics.h"
 #include "theron_v1_native_startup_bounds.h"
 #include "theron_v1_startup_bram_list.h"
 #include "theron_v1_startup_bram_menu.h"
@@ -1845,11 +1846,17 @@ static bool loaded_loop_stream_root(TheronV1SceneColdMappedBus *b,uint8_t sp,
 static bool loaded_loop_record_parent(TheronV1SceneColdMappedBus *b,uint8_t sp,
     unsigned depth,bool jp)
 {
-    if (dir_frame(b,sp,depth,jp ? 0x5971 : 0x58f7))
-        return dir_frame(b,sp,depth+2u,jp ? 0x5949 : 0x58cf) &&
-            dir_frame(b,sp,depth+6u,jp ? 0x575a : 0x56e0) &&
-            dir_frame(b,sp,depth+8u,0x3a79) &&
-            loaded_loop_outer(b,sp,depth+10u,jp ? 0x5729 : 0x56af);
+    if (dir_frame(b,sp,depth,jp ? 0x5971 : 0x58f7)) {
+        if (!dir_frame(b,sp,depth+2u,jp ? 0x5949 : 0x58cf) ||
+            !dir_frame(b,sp,depth+6u,jp ? 0x575a : 0x56e0)) return false;
+        if (dir_frame(b,sp,depth+8u,0x3a79) &&
+            loaded_loop_outer(b,sp,depth+10u,jp ? 0x5729 : 0x56af)) return true;
+        /* The direct regional stage saves the stream word before its
+         * $4670 return, without a $3A79 frame. */
+        uint16_t root=0;
+        return loaded_loop_regional_root(b,sp,depth+10u,&root) &&
+            root==(jp ? 0x5729u : 0x56afu);
+    }
     return dir_frame(b,sp,depth,jp ? 0x58d4 : 0x585a) &&
         loaded_loop_stream_root(b,sp,depth+4u,jp);
 }
@@ -4449,13 +4456,14 @@ static TheronV1LoadedEntryResult loaded_item_post11_scan(
             uint8_t a=c.a; compare(&c,jp ? (off==30u ? 0x81 : 0x97) : 0);
             c.a=a; c.pc+=2; n=2;
         } else if ((!jp && off==30u) || (jp && (off==32u || off==38u))) {
-            unsigned back=off==30u ? 7u : off==32u ? 9u : 15u;
-            c.pc+=(c.p&2u) ? 2u : (uint16_t)(0u-back);
+            int8_t displacement=(int8_t)(jp ? jp_code[off+1u] : us_code[off+1u]);
+            c.pc=(uint16_t)(c.pc+2u+((c.p&2u) ? 0 : displacement));
             n=(c.p&2u) ? 2 : 4;
         } else if ((!jp && off==32u) || (jp && off==40u)) {
             --c.x; nz(&c,c.x); ++c.pc; n=2;
         } else if ((!jp && off==33u) || (jp && off==41u)) {
-            c.pc+=(c.p&2u) ? 2u : (uint16_t)(jp ? -18 : -12);
+            int8_t displacement=(int8_t)(jp ? jp_code[off+1u] : us_code[off+1u]);
+            c.pc=(uint16_t)(c.pc+2u+((c.p&2u) ? 0 : displacement));
             n=(c.p&2u) ? 2 : 4;
         } else return THERON_LOADED_ENTRY_INVALID;
     }
@@ -17530,9 +17538,14 @@ static TheronV1LoadedEntryResult loaded_stage_panel_poll(
 static bool loaded_foreground_58cc_frame(TheronV1SceneColdMappedBus *b,
     uint8_t sp,unsigned off)
 {
-    return loaded_loop_mapping(b) && b->mpr[3]==0x68 &&
-        dir_frame(b,sp,off+2u,0x56e0) && dir_frame(b,sp,off+4u,0x3a79) &&
-        loaded_loop_outer(b,sp,off+6u,0x56af);
+    if (!loaded_loop_mapping(b) || b->mpr[3]!=0x68 ||
+        !dir_frame(b,sp,off+2u,0x56e0)) return false;
+    if (dir_frame(b,sp,off+4u,0x3a79) &&
+        loaded_loop_outer(b,sp,off+6u,0x56af)) return true;
+    /* The regional stage calls $56AF directly. Its $56D1 stream
+     * wrapper saves $1A/$1B between the foreground and stage frames. */
+    uint16_t root=0;
+    return loaded_loop_regional_root(b,sp,off+6u,&root) && root==0x56af;
 }
 static bool loaded_foreground_58cc_owns(TheronV1SceneColdMappedBus *b,
     const TheronV1ColdCpu *c)
@@ -22725,9 +22738,2619 @@ static TheronV1LoadedEntryResult loaded_loop_selected_helper(
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
 
+/* The sprite loop invokes the same graphics service as the IRQ.
+ * Its caller retains X/Y and the far-call frame beneath the return. */
+static bool loaded_sprite_render_frame(TheronV1SceneColdMappedBus *b,
+    uint8_t sp,unsigned depth)
+{
+    return (dir_frame(b,sp,depth,0x41ed) || dir_frame(b,sp,depth,0x4205)) &&
+        dir_frame(b,sp,depth+4u,0x40c2) && dir_frame(b,sp,depth+6u,0x3ad4) &&
+        dir_frame(b,sp,depth+13u,0x436f) && dir_frame(b,sp,depth+15u,0x42bc) &&
+        dir_frame(b,sp,depth+17u,0x429c) &&
+        theron_v1_native_stage_root_frame(b,sp,depth+15u);
+}
+static TheronV1LoadedEntryResult loaded_sprite_render_dispatch(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xa5,0x51,0xf0,0x03,0x20,0x09,0x4a,
+        0xa5,0x50,0xf0,0x03,0x20,0x84,0x4a,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        !loaded_sprite_render_frame(b,cpu->sp,0) ||
+        !loaded_cd_code_matches(b,0x49fa,code,sizeof code) ||
+        !loaded_cd_code_matches(b,0x41eb,(const uint8_t[]){0x20,0xfa,0x49},3) ||
+        !loaded_cd_code_matches(b,0x4203,(const uint8_t[]){0x20,0xfa,0x49},3))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t lo,hi;
+    unsigned n;
+    switch(c.pc) {
+    case 0x49fa: case 0x4a01:
+        if (!theron_v1_scene_cold_bus_read(b,c.pc==0x49fa ? 0x2051 : 0x2050,&c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x49fc: case 0x4a03:
+        if (c.p&2u) { c.pc+=5; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x49fe: case 0x4a05: {
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        if (!push(b,&c,(uint8_t)(ret>>8)) || !push(b,&c,(uint8_t)ret))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=c.pc==0x49fe ? 0x4a09 : 0x4a84; n=7; break;
+    }
+    case 0x4a08:
+        ++c.sp;
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&lo))
+            return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp;
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&hi))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $458E converts the sprite cursor to the address used by the renderer. */
+/* The sprite scroll can be called by the original record initializer or
+ * by the world-sprite update. Preserve each caller's distinct far frame. */
+static bool loaded_sprite_scroll_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    if (dir_frame(b,sp,off,0x4161) && dir_frame(b,sp,off+2u,0x3ad4) &&
+        dir_frame(b,sp,off+9u,0x435d) && theron_v1_native_stage_root_frame(b,sp,off+11u)) {
+        TheronV1SceneColdMappedBus source=*b;
+        source.mpr[2]=0x80;
+        return loaded_cd_code_matches(b,0x415f,(const uint8_t[]){0x20,0x75,0x41},3) &&
+            loaded_cd_code_matches(&source,0x435b,(const uint8_t[]){0x20,0xb7,0x3a,0x4c,0x01,0x41},6);
+    }
+    return (dir_frame(b,sp,off,0x41ea) || dir_frame(b,sp,off,0x4202)) &&
+        dir_frame(b,sp,off+4u,0x40c2) && dir_frame(b,sp,off+6u,0x3ad4) &&
+        dir_frame(b,sp,off+13u,0x436f) && dir_frame(b,sp,off+15u,0x42bc) &&
+        dir_frame(b,sp,off+17u,0x429c) &&
+        theron_v1_native_stage_root_frame(b,sp,off+15u);
+}
+static bool loaded_sprite_update_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
+{
+    return dir_frame(b,sp,off,0x41a0) && loaded_sprite_scroll_frame(b,sp,off+2u);
+}
+
+static TheronV1LoadedEntryResult loaded_stage_sprite_cursor(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !dir_frame(b,cpu->sp,0,0x423f) || !loaded_sprite_update_frame(b,cpu->sp,2))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v;
+    unsigned n;
+#define UR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define UW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define UN(k,t) do { c.pc+=(k); n=(t); } while (0)
+    switch(c.pc) {
+    case 0x458e:
+        if (!loaded_cd_code_matches(b,0x458e,(const uint8_t[]){0x64,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        UW(0x2002,0); UN(2,4); break;
+    case 0x4590:
+        if (!loaded_cd_code_matches(b,0x4590,(const uint8_t[]){0xa5,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        UR(0x200e,c.a); nz(&c,c.a); UN(2,4); break;
+    case 0x4592:
+        if (!loaded_cd_code_matches(b,0x4592,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); UN(1,2); break;
+    case 0x4593:
+        if (!loaded_cd_code_matches(b,0x4593,(const uint8_t[]){0x66,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        UR(0x2002,v); { unsigned carry=v&1u; v=(uint8_t)((v>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|carry); } UW(0x2002,v); nz(&c,v); UN(2,6); break;
+    case 0x4595:
+        if (!loaded_cd_code_matches(b,0x4595,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); UN(1,2); break;
+    case 0x4596:
+        if (!loaded_cd_code_matches(b,0x4596,(const uint8_t[]){0x66,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        UR(0x2002,v); { unsigned carry=v&1u; v=(uint8_t)((v>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|carry); } UW(0x2002,v); nz(&c,v); UN(2,6); break;
+    case 0x4598:
+        if (!loaded_cd_code_matches(b,0x4598,(const uint8_t[]){0x85,0x03},2)) return THERON_LOADED_ENTRY_INVALID;
+        UW(0x2003,c.a); UN(2,4); break;
+    case 0x459a:
+        if (!loaded_cd_code_matches(b,0x459a,(const uint8_t[]){0xa5,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        UR(0x200f,c.a); nz(&c,c.a); UN(2,4); break;
+    case 0x459c:
+        if (!loaded_cd_code_matches(b,0x459c,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; UN(1,2); break;
+    case 0x459d:
+        if (!loaded_cd_code_matches(b,0x459d,(const uint8_t[]){0x65,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        UR(0x2002,v); adc(&c,v); UN(2,4); break;
+    case 0x459f:
+        if (!loaded_cd_code_matches(b,0x459f,(const uint8_t[]){0x85,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        UW(0x2002,c.a); UN(2,4); break;
+    case 0x45a1:
+        if (!loaded_cd_code_matches(b,0x45a1,(const uint8_t[]){0x90,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&1u)) { c.pc=0x45a5; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x45a3:
+        if (!loaded_cd_code_matches(b,0x45a3,(const uint8_t[]){0xe6,0x03},2)) return THERON_LOADED_ENTRY_INVALID;
+        UR(0x2003,v); ++v; UW(0x2003,v); nz(&c,v); UN(2,6); break;
+    case 0x45a5:
+        if (!loaded_cd_code_matches(b,0x45a5,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; UR((uint16_t)(0x2100u|c.sp),v); c.pc=v; ++c.sp; UR((uint16_t)(0x2100u|c.sp),v); c.pc=(uint16_t)((c.pc|((uint16_t)v<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef UR
+#undef UW
+#undef UN
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $43D6 computes a sprite tile address. This owner is restricted to the
+ * $4308 call from the qualified position routine. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_tile_address(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    unsigned off=b && cpu && dir_frame(b,cpu->sp,0,0x4380) ? 3u : 0u;
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        (off ? (!dir_frame(b,cpu->sp,3,0x4331) && !dir_frame(b,cpu->sp,3,0x4354)) :
+          !dir_frame(b,cpu->sp,0,0x430a)) || !dir_frame(b,cpu->sp,2u+off,0x4223) || !loaded_sprite_update_frame(b,cpu->sp,4u+off))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+#define TR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define TW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define TN(k,t) do { c.pc+=(k); n=(t); } while (0)
+    switch(c.pc) {
+    case 0x43d6:
+        if (!loaded_cd_code_matches(b,0x43d6,(const uint8_t[]){0xa5,0x57},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x2057,c.a); nz(&c,c.a); TN(2,4); break;
+    case 0x43d8:
+        if (!loaded_cd_code_matches(b,0x43d8,(const uint8_t[]){0x85,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x204e,c.a); TN(2,4); break;
+    case 0x43da:
+        if (!loaded_cd_code_matches(b,0x43da,(const uint8_t[]){0x64,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x204f,0); TN(2,4); break;
+    case 0x43dc:
+        if (!loaded_cd_code_matches(b,0x43dc,(const uint8_t[]){0x06,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204e,v); hi=v; v<<=1; c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204e,v); nz(&c,v); TN(2,6); break;
+    case 0x43de:
+        if (!loaded_cd_code_matches(b,0x43de,(const uint8_t[]){0x26,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204f,v); hi=v; v=(uint8_t)((v<<1)|(c.p&1u)); c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204f,v); nz(&c,v); TN(2,6); break;
+    case 0x43e0:
+        if (!loaded_cd_code_matches(b,0x43e0,(const uint8_t[]){0x06,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204e,v); hi=v; v<<=1; c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204e,v); nz(&c,v); TN(2,6); break;
+    case 0x43e2:
+        if (!loaded_cd_code_matches(b,0x43e2,(const uint8_t[]){0x26,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204f,v); hi=v; v=(uint8_t)((v<<1)|(c.p&1u)); c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204f,v); nz(&c,v); TN(2,6); break;
+    case 0x43e4:
+        if (!loaded_cd_code_matches(b,0x43e4,(const uint8_t[]){0x06,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204e,v); hi=v; v<<=1; c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204e,v); nz(&c,v); TN(2,6); break;
+    case 0x43e6:
+        if (!loaded_cd_code_matches(b,0x43e6,(const uint8_t[]){0x26,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204f,v); hi=v; v=(uint8_t)((v<<1)|(c.p&1u)); c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204f,v); nz(&c,v); TN(2,6); break;
+    case 0x43e8:
+        if (!loaded_cd_code_matches(b,0x43e8,(const uint8_t[]){0x06,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204e,v); hi=v; v<<=1; c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204e,v); nz(&c,v); TN(2,6); break;
+    case 0x43ea:
+        if (!loaded_cd_code_matches(b,0x43ea,(const uint8_t[]){0x26,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204f,v); hi=v; v=(uint8_t)((v<<1)|(c.p&1u)); c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204f,v); nz(&c,v); TN(2,6); break;
+    case 0x43ec:
+        if (!loaded_cd_code_matches(b,0x43ec,(const uint8_t[]){0xa5,0x56},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x2056,c.a); nz(&c,c.a); TN(2,4); break;
+    case 0x43ee:
+        if (!loaded_cd_code_matches(b,0x43ee,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; TN(1,2); break;
+    case 0x43ef:
+        if (!loaded_cd_code_matches(b,0x43ef,(const uint8_t[]){0x65,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204e,v); adc(&c,v); TN(2,4); break;
+    case 0x43f1:
+        if (!loaded_cd_code_matches(b,0x43f1,(const uint8_t[]){0x85,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x204e,c.a); TN(2,4); break;
+    case 0x43f3:
+        if (!loaded_cd_code_matches(b,0x43f3,(const uint8_t[]){0x62},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0; TN(1,2); break;
+    case 0x43f4:
+        if (!loaded_cd_code_matches(b,0x43f4,(const uint8_t[]){0x65,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204f,v); adc(&c,v); TN(2,4); break;
+    case 0x43f6:
+        if (!loaded_cd_code_matches(b,0x43f6,(const uint8_t[]){0x85,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x204f,c.a); TN(2,4); break;
+    case 0x43f8:
+        if (!loaded_cd_code_matches(b,0x43f8,(const uint8_t[]){0x06,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204e,v); hi=v; v<<=1; c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204e,v); nz(&c,v); TN(2,6); break;
+    case 0x43fa:
+        if (!loaded_cd_code_matches(b,0x43fa,(const uint8_t[]){0x26,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204f,v); hi=v; v=(uint8_t)((v<<1)|(c.p&1u)); c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x204f,v); nz(&c,v); TN(2,6); break;
+    case 0x43fc:
+        if (!loaded_cd_code_matches(b,0x43fc,(const uint8_t[]){0xad,0xc4,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x47c4,c.a); nz(&c,c.a); TN(3,5); break;
+    case 0x43ff:
+        if (!loaded_cd_code_matches(b,0x43ff,(const uint8_t[]){0xf0,0x06},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (c.p&2u) { c.pc=0x4407; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4401:
+        if (!loaded_cd_code_matches(b,0x4401,(const uint8_t[]){0x0a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a<<=1; c.p=(uint8_t)((c.p&~1u)|(v>>7)); nz(&c,c.a); TN(1,2); break;
+    case 0x4402:
+        if (!loaded_cd_code_matches(b,0x4402,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; TN(1,2); break;
+    case 0x4403:
+        if (!loaded_cd_code_matches(b,0x4403,(const uint8_t[]){0x65,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204f,v); adc(&c,v); TN(2,4); break;
+    case 0x4405:
+        if (!loaded_cd_code_matches(b,0x4405,(const uint8_t[]){0x85,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x204f,c.a); TN(2,4); break;
+    case 0x4407:
+        if (!loaded_cd_code_matches(b,0x4407,(const uint8_t[]){0xad,0xcd,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x47cd,c.a); nz(&c,c.a); TN(3,5); break;
+    case 0x440a:
+        if (!loaded_cd_code_matches(b,0x440a,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; TN(1,2); break;
+    case 0x440b:
+        if (!loaded_cd_code_matches(b,0x440b,(const uint8_t[]){0x65,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204e,v); adc(&c,v); TN(2,4); break;
+    case 0x440d:
+        if (!loaded_cd_code_matches(b,0x440d,(const uint8_t[]){0x85,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x204e,c.a); TN(2,4); break;
+    case 0x440f:
+        if (!loaded_cd_code_matches(b,0x440f,(const uint8_t[]){0xad,0xce,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x47ce,c.a); nz(&c,c.a); TN(3,5); break;
+    case 0x4412:
+        if (!loaded_cd_code_matches(b,0x4412,(const uint8_t[]){0x65,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x204f,v); adc(&c,v); TN(2,4); break;
+    case 0x4414:
+        if (!loaded_cd_code_matches(b,0x4414,(const uint8_t[]){0x85,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x204f,c.a); TN(2,4); break;
+    case 0x4416:
+        if (!loaded_cd_code_matches(b,0x4416,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; TR((uint16_t)(0x2100u|c.sp),lo); ++c.sp; TR((uint16_t)(0x2100u|c.sp),hi); c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef TR
+#undef TW
+#undef TN
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $4358 advances the sprite tile cursor and refreshes the tile address.
+ * The saved A is a data byte between this frame and the position caller. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_stride(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    unsigned off=cpu && cpu->pc>=0x4373u && cpu->pc<=0x4381u ? 1u : 0u;
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        (!dir_frame(b,cpu->sp,off,0x4331) && !dir_frame(b,cpu->sp,off,0x4354)) ||
+        !dir_frame(b,cpu->sp,2u+off,0x4223) || !loaded_sprite_update_frame(b,cpu->sp,4u+off))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+#define SR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define SW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define SN(k,t) do { c.pc+=(k); n=(t); } while (0)
+    switch(c.pc) {
+    case 0x4358:
+        if (!loaded_cd_code_matches(b,0x4358,(const uint8_t[]){0xa9,0x20},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x20; nz(&c,c.a); SN(2,2); break;
+    case 0x435a:
+        if (!loaded_cd_code_matches(b,0x435a,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; SN(1,2); break;
+    case 0x435b:
+        if (!loaded_cd_code_matches(b,0x435b,(const uint8_t[]){0x65,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x204e,v); adc(&c,v); SN(2,4); break;
+    case 0x435d:
+        if (!loaded_cd_code_matches(b,0x435d,(const uint8_t[]){0x85,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x204e,c.a); SN(2,4); break;
+    case 0x435f:
+        if (!loaded_cd_code_matches(b,0x435f,(const uint8_t[]){0xa9,0x00},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x00; nz(&c,c.a); SN(2,2); break;
+    case 0x4361:
+        if (!loaded_cd_code_matches(b,0x4361,(const uint8_t[]){0x65,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x204f,v); adc(&c,v); SN(2,4); break;
+    case 0x4363:
+        if (!loaded_cd_code_matches(b,0x4363,(const uint8_t[]){0x85,0x4f},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x204f,c.a); SN(2,4); break;
+    case 0x4365:
+        if (!loaded_cd_code_matches(b,0x4365,(const uint8_t[]){0xe6,0x57},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2057,v); ++v; SW(0x2057,v); nz(&c,v); SN(2,6); break;
+    case 0x4367:
+        if (!loaded_cd_code_matches(b,0x4367,(const uint8_t[]){0xa6,0x57},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2057,c.x); nz(&c,c.x); SN(2,4); break;
+    case 0x4369:
+        if (!loaded_cd_code_matches(b,0x4369,(const uint8_t[]){0xe0,0x10},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.x>=0x10u)); nz(&c,(uint8_t)(c.x-0x10u)); SN(2,2); break;
+    case 0x436b:
+        if (!loaded_cd_code_matches(b,0x436b,(const uint8_t[]){0xd0,0x18},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x4385; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x436d:
+        if (!loaded_cd_code_matches(b,0x436d,(const uint8_t[]){0x64,0x57},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2057,0); SN(2,4); break;
+    case 0x436f:
+        if (!loaded_cd_code_matches(b,0x436f,(const uint8_t[]){0xad,0xc4,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47c4,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x4372:
+        if (!loaded_cd_code_matches(b,0x4372,(const uint8_t[]){0x48},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        SN(1,3); break;
+    case 0x4373:
+        if (!loaded_cd_code_matches(b,0x4373,(const uint8_t[]){0xae,0xbe,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47be,c.x); nz(&c,c.x); SN(3,5); break;
+    case 0x4376:
+        if (!loaded_cd_code_matches(b,0x4376,(const uint8_t[]){0x86,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x200e,c.x); SN(2,4); break;
+    case 0x4378:
+        if (!loaded_cd_code_matches(b,0x4378,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; SN(1,2); break;
+    case 0x4379:
+        if (!loaded_cd_code_matches(b,0x4379,(const uint8_t[]){0x65,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x200e,v); adc(&c,v); SN(2,4); break;
+    case 0x437b:
+        if (!loaded_cd_code_matches(b,0x437b,(const uint8_t[]){0x8d,0xc4,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47c4,c.a); SN(3,5); break;
+    case 0x437e:
+        if (!loaded_cd_code_matches(b,0x437e,(const uint8_t[]){0x20,0xd6,0x43},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x43) || !push(b,&c,0x80)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x43d6; n=7; break;
+    case 0x4381:
+        if (!loaded_cd_code_matches(b,0x4381,(const uint8_t[]){0x68},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),c.a); nz(&c,c.a); SN(1,4); break;
+    case 0x4382:
+        if (!loaded_cd_code_matches(b,0x4382,(const uint8_t[]){0x8d,0xc4,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47c4,c.a); SN(3,5); break;
+    case 0x4385:
+        if (!loaded_cd_code_matches(b,0x4385,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),lo); ++c.sp; SR((uint16_t)(0x2100u|c.sp),hi); c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef SR
+#undef SW
+#undef SN
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $4386 copies eight source bytes to the sprite descriptor buffer.
+ * Both callers are inside the qualified position routine. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_descriptor_copy(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    unsigned off=cpu && cpu->pc>0x4386u && cpu->pc<0x43a0u ? 1u : 0u;
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        (!dir_frame(b,cpu->sp,0u+off,0x4329) && !dir_frame(b,cpu->sp,0u+off,0x434a)) ||
+        !dir_frame(b,cpu->sp,2u+off,0x4223) || !loaded_sprite_update_frame(b,cpu->sp,4u+off))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t lo,hi;
+    unsigned n;
+#define CR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define CW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define CN(k,t) do { c.pc+=(k); n=(t); } while (0)
+    switch(c.pc) {
+    case 0x4386:
+        if (!loaded_cd_code_matches(b,0x4386,(const uint8_t[]){0xda},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.x)) return THERON_LOADED_ENTRY_INVALID;
+        CN(1,3); break;
+    case 0x4387:
+        if (!loaded_cd_code_matches(b,0x4387,(const uint8_t[]){0xa4,0x12},2)) return THERON_LOADED_ENTRY_INVALID;
+        CR(0x2012,c.y); nz(&c,c.y); CN(2,4); break;
+    case 0x4389:
+        if (!loaded_cd_code_matches(b,0x4389,(const uint8_t[]){0xa6,0x13},2)) return THERON_LOADED_ENTRY_INVALID;
+        CR(0x2013,c.x); nz(&c,c.x); CN(2,4); break;
+    case 0x438b:
+        if (!loaded_cd_code_matches(b,0x438b,(const uint8_t[]){0xb1,0x00},2)) return THERON_LOADED_ENTRY_INVALID;
+        CR(0x2000,lo); CR(0x2001,hi); CR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); CN(2,7); break;
+    case 0x438d:
+        if (!loaded_cd_code_matches(b,0x438d,(const uint8_t[]){0x9d,0x20,0x48},3)) return THERON_LOADED_ENTRY_INVALID;
+        CW((uint16_t)(0x4820u+c.x),c.a); CN(3,5); break;
+    case 0x4390:
+        if (!loaded_cd_code_matches(b,0x4390,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.y; nz(&c,c.y); CN(1,2); break;
+    case 0x4391:
+        if (!loaded_cd_code_matches(b,0x4391,(const uint8_t[]){0xe8},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.x; nz(&c,c.x); CN(1,2); break;
+    case 0x4392:
+        if (!loaded_cd_code_matches(b,0x4392,(const uint8_t[]){0xb1,0x00},2)) return THERON_LOADED_ENTRY_INVALID;
+        CR(0x2000,lo); CR(0x2001,hi); CR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); CN(2,7); break;
+    case 0x4394:
+        if (!loaded_cd_code_matches(b,0x4394,(const uint8_t[]){0x9d,0x20,0x48},3)) return THERON_LOADED_ENTRY_INVALID;
+        CW((uint16_t)(0x4820u+c.x),c.a); CN(3,5); break;
+    case 0x4397:
+        if (!loaded_cd_code_matches(b,0x4397,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.y; nz(&c,c.y); CN(1,2); break;
+    case 0x4398:
+        if (!loaded_cd_code_matches(b,0x4398,(const uint8_t[]){0xe8},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.x; nz(&c,c.x); CN(1,2); break;
+    case 0x4399:
+        if (!loaded_cd_code_matches(b,0x4399,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.y; nz(&c,c.y); CN(1,2); break;
+    case 0x439a:
+        if (!loaded_cd_code_matches(b,0x439a,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.y; nz(&c,c.y); CN(1,2); break;
+    case 0x439b:
+        if (!loaded_cd_code_matches(b,0x439b,(const uint8_t[]){0x84,0x12},2)) return THERON_LOADED_ENTRY_INVALID;
+        CW(0x2012,c.y); CN(2,4); break;
+    case 0x439d:
+        if (!loaded_cd_code_matches(b,0x439d,(const uint8_t[]){0x86,0x13},2)) return THERON_LOADED_ENTRY_INVALID;
+        CW(0x2013,c.x); CN(2,4); break;
+    case 0x439f:
+        if (!loaded_cd_code_matches(b,0x439f,(const uint8_t[]){0xfa},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; CR((uint16_t)(0x2100u|c.sp),c.x); nz(&c,c.x); CN(1,4); break;
+    case 0x43a0:
+        if (!loaded_cd_code_matches(b,0x43a0,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; CR((uint16_t)(0x2100u|c.sp),lo); ++c.sp; CR((uint16_t)(0x2100u|c.sp),hi); c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef CR
+#undef CW
+#undef CN
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $43A1 computes a sprite descriptor address. This owner is restricted to the
+ * $431A and $4342 calls from the qualified position routine. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_descriptor_address(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        (!dir_frame(b,cpu->sp,0,0x431c) && !dir_frame(b,cpu->sp,0,0x4344)) || !dir_frame(b,cpu->sp,2,0x4223) || !loaded_sprite_update_frame(b,cpu->sp,4))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+#define TR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define TW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define TN(k,t) do { c.pc+=(k); n=(t); } while (0)
+    switch(c.pc) {
+    case 0x43a1:
+        if (!loaded_cd_code_matches(b,0x43a1,(const uint8_t[]){0xa5,0x14},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x2014,c.a); nz(&c,c.a); TN(2,4); break;
+    case 0x43a3:
+        if (!loaded_cd_code_matches(b,0x43a3,(const uint8_t[]){0x85,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x200e,c.a); TN(2,4); break;
+    case 0x43a5:
+        if (!loaded_cd_code_matches(b,0x43a5,(const uint8_t[]){0xa5,0x15},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x2015,c.a); nz(&c,c.a); TN(2,4); break;
+    case 0x43a7:
+        if (!loaded_cd_code_matches(b,0x43a7,(const uint8_t[]){0x85,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x200f,c.a); TN(2,4); break;
+    case 0x43a9:
+        if (!loaded_cd_code_matches(b,0x43a9,(const uint8_t[]){0x06,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200e,v); hi=v; v<<=1; c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x200e,v); nz(&c,v); TN(2,6); break;
+    case 0x43ab:
+        if (!loaded_cd_code_matches(b,0x43ab,(const uint8_t[]){0x26,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200f,v); hi=v; v=(uint8_t)((v<<1)|(c.p&1u)); c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x200f,v); nz(&c,v); TN(2,6); break;
+    case 0x43ad:
+        if (!loaded_cd_code_matches(b,0x43ad,(const uint8_t[]){0x06,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200e,v); hi=v; v<<=1; c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x200e,v); nz(&c,v); TN(2,6); break;
+    case 0x43af:
+        if (!loaded_cd_code_matches(b,0x43af,(const uint8_t[]){0x26,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200f,v); hi=v; v=(uint8_t)((v<<1)|(c.p&1u)); c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x200f,v); nz(&c,v); TN(2,6); break;
+    case 0x43b1:
+        if (!loaded_cd_code_matches(b,0x43b1,(const uint8_t[]){0x06,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200e,v); hi=v; v<<=1; c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x200e,v); nz(&c,v); TN(2,6); break;
+    case 0x43b3:
+        if (!loaded_cd_code_matches(b,0x43b3,(const uint8_t[]){0x26,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200f,v); hi=v; v=(uint8_t)((v<<1)|(c.p&1u)); c.p=(uint8_t)((c.p&~1u)|(hi>>7)); TW(0x200f,v); nz(&c,v); TN(2,6); break;
+    case 0x43b5:
+        if (!loaded_cd_code_matches(b,0x43b5,(const uint8_t[]){0xad,0xcb,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x47cb,c.a); nz(&c,c.a); TN(3,5); break;
+    case 0x43b8:
+        if (!loaded_cd_code_matches(b,0x43b8,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; TN(1,2); break;
+    case 0x43b9:
+        if (!loaded_cd_code_matches(b,0x43b9,(const uint8_t[]){0x65,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200e,v); adc(&c,v); TN(2,4); break;
+    case 0x43bb:
+        if (!loaded_cd_code_matches(b,0x43bb,(const uint8_t[]){0x85,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x200e,c.a); TN(2,4); break;
+    case 0x43bd:
+        if (!loaded_cd_code_matches(b,0x43bd,(const uint8_t[]){0xad,0xcc,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x47cc,c.a); nz(&c,c.a); TN(3,5); break;
+    case 0x43c0:
+        if (!loaded_cd_code_matches(b,0x43c0,(const uint8_t[]){0x65,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200f,v); adc(&c,v); TN(2,4); break;
+    case 0x43c2:
+        if (!loaded_cd_code_matches(b,0x43c2,(const uint8_t[]){0x85,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x200f,c.a); TN(2,4); break;
+    case 0x43c4:
+        if (!loaded_cd_code_matches(b,0x43c4,(const uint8_t[]){0xa5,0x58},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x2058,c.a); nz(&c,c.a); TN(2,4); break;
+    case 0x43c6:
+        if (!loaded_cd_code_matches(b,0x43c6,(const uint8_t[]){0x0a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a<<=1; c.p=(uint8_t)((c.p&~1u)|(v>>7)); nz(&c,c.a); TN(1,2); break;
+    case 0x43c7:
+        if (!loaded_cd_code_matches(b,0x43c7,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; TN(1,2); break;
+    case 0x43c8:
+        if (!loaded_cd_code_matches(b,0x43c8,(const uint8_t[]){0x65,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200e,v); adc(&c,v); TN(2,4); break;
+    case 0x43ca:
+        if (!loaded_cd_code_matches(b,0x43ca,(const uint8_t[]){0x85,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x200e,c.a); TN(2,4); break;
+    case 0x43cc:
+        if (!loaded_cd_code_matches(b,0x43cc,(const uint8_t[]){0x85,0x00},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x2000,c.a); TN(2,4); break;
+    case 0x43ce:
+        if (!loaded_cd_code_matches(b,0x43ce,(const uint8_t[]){0x62},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0; TN(1,2); break;
+    case 0x43cf:
+        if (!loaded_cd_code_matches(b,0x43cf,(const uint8_t[]){0x65,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TR(0x200f,v); adc(&c,v); TN(2,4); break;
+    case 0x43d1:
+        if (!loaded_cd_code_matches(b,0x43d1,(const uint8_t[]){0x85,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x200f,c.a); TN(2,4); break;
+    case 0x43d3:
+        if (!loaded_cd_code_matches(b,0x43d3,(const uint8_t[]){0x85,0x01},2)) return THERON_LOADED_ENTRY_INVALID;
+        TW(0x2001,c.a); TN(2,4); break;
+    case 0x43d5:
+        if (!loaded_cd_code_matches(b,0x43d5,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; TR((uint16_t)(0x2100u|c.sp),lo); ++c.sp; TR((uint16_t)(0x2100u|c.sp),hi); c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef TR
+#undef TW
+#undef TN
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $42DB converts the active sprite coordinates into tile offsets.
+ * External calls retain their source return frames. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_position(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !dir_frame(b,cpu->sp,0,0x4223) || !loaded_sprite_update_frame(b,cpu->sp,2))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+#define PR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define PW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define PN(k,t) do { c.pc+=(k); n=(t); } while (0)
+    switch(c.pc) {
+    case 0x42db:
+        if (!loaded_cd_code_matches(b,0x42db,(const uint8_t[]){0xad,0x75,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x3b75,c.a); nz(&c,c.a); PN(3,5); break;
+    case 0x42de:
+        if (!loaded_cd_code_matches(b,0x42de,(const uint8_t[]){0x85,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x200f,c.a); PN(2,4); break;
+    case 0x42e0:
+        if (!loaded_cd_code_matches(b,0x42e0,(const uint8_t[]){0xad,0x74,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x3b74,c.a); nz(&c,c.a); PN(3,5); break;
+    case 0x42e3:
+        if (!loaded_cd_code_matches(b,0x42e3,(const uint8_t[]){0x46,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x200f,v); c.p=(uint8_t)((c.p&~1u)|(v&1u)); v>>=1; PW(0x200f,v); nz(&c,v); PN(2,6); break;
+    case 0x42e5:
+        if (!loaded_cd_code_matches(b,0x42e5,(const uint8_t[]){0x6a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a=(uint8_t)((c.a>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); PN(1,2); break;
+    case 0x42e6:
+        if (!loaded_cd_code_matches(b,0x42e6,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); PN(1,2); break;
+    case 0x42e7:
+        if (!loaded_cd_code_matches(b,0x42e7,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); PN(1,2); break;
+    case 0x42e8:
+        if (!loaded_cd_code_matches(b,0x42e8,(const uint8_t[]){0x8d,0x7a,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x3b7a,c.a); PN(3,5); break;
+    case 0x42eb:
+        if (!loaded_cd_code_matches(b,0x42eb,(const uint8_t[]){0xad,0x76,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x3b76,c.a); nz(&c,c.a); PN(3,5); break;
+    case 0x42ee:
+        if (!loaded_cd_code_matches(b,0x42ee,(const uint8_t[]){0x38},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p|=1u; PN(1,2); break;
+    case 0x42ef:
+        if (!loaded_cd_code_matches(b,0x42ef,(const uint8_t[]){0xed,0x74,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x3b74,v); adc(&c,(uint8_t)~v); PN(3,5); break;
+    case 0x42f2:
+        if (!loaded_cd_code_matches(b,0x42f2,(const uint8_t[]){0x85,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x200e,c.a); PN(2,4); break;
+    case 0x42f4:
+        if (!loaded_cd_code_matches(b,0x42f4,(const uint8_t[]){0xad,0x77,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x3b77,c.a); nz(&c,c.a); PN(3,5); break;
+    case 0x42f7:
+        if (!loaded_cd_code_matches(b,0x42f7,(const uint8_t[]){0xed,0x75,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x3b75,v); adc(&c,(uint8_t)~v); PN(3,5); break;
+    case 0x42fa:
+        if (!loaded_cd_code_matches(b,0x42fa,(const uint8_t[]){0x85,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x200f,c.a); PN(2,4); break;
+    case 0x42fc:
+        if (!loaded_cd_code_matches(b,0x42fc,(const uint8_t[]){0xa5,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x200e,c.a); nz(&c,c.a); PN(2,4); break;
+    case 0x42fe:
+        if (!loaded_cd_code_matches(b,0x42fe,(const uint8_t[]){0x46,0x0f},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x200f,v); c.p=(uint8_t)((c.p&~1u)|(v&1u)); v>>=1; PW(0x200f,v); nz(&c,v); PN(2,6); break;
+    case 0x4300:
+        if (!loaded_cd_code_matches(b,0x4300,(const uint8_t[]){0x6a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a=(uint8_t)((c.a>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); PN(1,2); break;
+    case 0x4301:
+        if (!loaded_cd_code_matches(b,0x4301,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); PN(1,2); break;
+    case 0x4302:
+        if (!loaded_cd_code_matches(b,0x4302,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); PN(1,2); break;
+    case 0x4303:
+        if (!loaded_cd_code_matches(b,0x4303,(const uint8_t[]){0x8d,0x7b,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x3b7b,c.a); PN(3,5); break;
+    case 0x4306:
+        if (!loaded_cd_code_matches(b,0x4306,(const uint8_t[]){0x64,0x13},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2013,0); PN(2,4); break;
+    case 0x4308:
+        if (!loaded_cd_code_matches(b,0x4308,(const uint8_t[]){0x20,0xd6,0x43},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x43) || !push(b,&c,0x0a)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x43d6; n=7; break;
+    case 0x430b:
+        if (!loaded_cd_code_matches(b,0x430b,(const uint8_t[]){0xad,0xb9,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x47b9,c.a); nz(&c,c.a); PN(3,5); break;
+    case 0x430e:
+        if (!loaded_cd_code_matches(b,0x430e,(const uint8_t[]){0x85,0x11},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2011,c.a); PN(2,4); break;
+    case 0x4310:
+        if (!loaded_cd_code_matches(b,0x4310,(const uint8_t[]){0xc2},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.y=0; PN(1,2); break;
+    case 0x4311:
+        if (!loaded_cd_code_matches(b,0x4311,(const uint8_t[]){0xb1,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x204e,lo); PR(0x204f,hi); PR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); PN(2,7); break;
+    case 0x4313:
+        if (!loaded_cd_code_matches(b,0x4313,(const uint8_t[]){0x85,0x14},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2014,c.a); PN(2,4); break;
+    case 0x4315:
+        if (!loaded_cd_code_matches(b,0x4315,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.y; nz(&c,c.y); PN(1,2); break;
+    case 0x4316:
+        if (!loaded_cd_code_matches(b,0x4316,(const uint8_t[]){0xb1,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x204e,lo); PR(0x204f,hi); PR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); PN(2,7); break;
+    case 0x4318:
+        if (!loaded_cd_code_matches(b,0x4318,(const uint8_t[]){0x85,0x15},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2015,c.a); PN(2,4); break;
+    case 0x431a:
+        if (!loaded_cd_code_matches(b,0x431a,(const uint8_t[]){0x20,0xa1,0x43},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x43) || !push(b,&c,0x1c)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x43a1; n=7; break;
+    case 0x431d:
+        if (!loaded_cd_code_matches(b,0x431d,(const uint8_t[]){0xa5,0x58},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x2058,c.a); nz(&c,c.a); PN(2,4); break;
+    case 0x431f:
+        if (!loaded_cd_code_matches(b,0x431f,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); PN(1,2); break;
+    case 0x4320:
+        if (!loaded_cd_code_matches(b,0x4320,(const uint8_t[]){0x49,0x03},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a ^= 0x03; nz(&c,c.a); PN(2,2); break;
+    case 0x4322:
+        if (!loaded_cd_code_matches(b,0x4322,(const uint8_t[]){0xaa},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.x=c.a; nz(&c,c.x); PN(1,2); break;
+    case 0x4323:
+        if (!loaded_cd_code_matches(b,0x4323,(const uint8_t[]){0xca},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.x; nz(&c,c.x); PN(1,2); break;
+    case 0x4324:
+        if (!loaded_cd_code_matches(b,0x4324,(const uint8_t[]){0x64,0x12},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2012,0); PN(2,4); break;
+    case 0x4326:
+        if (!loaded_cd_code_matches(b,0x4326,(const uint8_t[]){0x64,0x13},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2013,0); PN(2,4); break;
+    case 0x4328:
+        if (!loaded_cd_code_matches(b,0x4328,(const uint8_t[]){0x44,0x5c},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x43) || !push(b,&c,0x29)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4386; n=8; break;
+    case 0x432a:
+        if (!loaded_cd_code_matches(b,0x432a,(const uint8_t[]){0xc6,0x11},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x2011,v); --v; PW(0x2011,v); nz(&c,v); PN(2,6); break;
+    case 0x432c:
+        if (!loaded_cd_code_matches(b,0x432c,(const uint8_t[]){0xca},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.x; nz(&c,c.x); PN(1,2); break;
+    case 0x432d:
+        if (!loaded_cd_code_matches(b,0x432d,(const uint8_t[]){0xd0,0xf9},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x4328; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x432f:
+        if (!loaded_cd_code_matches(b,0x432f,(const uint8_t[]){0x20,0x58,0x43},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x43) || !push(b,&c,0x31)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4358; n=7; break;
+    case 0x4332:
+        if (!loaded_cd_code_matches(b,0x4332,(const uint8_t[]){0xa5,0x58},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x2058,c.a); nz(&c,c.a); PN(2,4); break;
+    case 0x4334:
+        if (!loaded_cd_code_matches(b,0x4334,(const uint8_t[]){0x29,0x01},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a &= 0x01; nz(&c,c.a); PN(2,2); break;
+    case 0x4336:
+        if (!loaded_cd_code_matches(b,0x4336,(const uint8_t[]){0x85,0x58},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2058,c.a); PN(2,4); break;
+    case 0x4338:
+        if (!loaded_cd_code_matches(b,0x4338,(const uint8_t[]){0xc2},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.y=0; PN(1,2); break;
+    case 0x4339:
+        if (!loaded_cd_code_matches(b,0x4339,(const uint8_t[]){0xb1,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x204e,lo); PR(0x204f,hi); PR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); PN(2,7); break;
+    case 0x433b:
+        if (!loaded_cd_code_matches(b,0x433b,(const uint8_t[]){0x85,0x14},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2014,c.a); PN(2,4); break;
+    case 0x433d:
+        if (!loaded_cd_code_matches(b,0x433d,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.y; nz(&c,c.y); PN(1,2); break;
+    case 0x433e:
+        if (!loaded_cd_code_matches(b,0x433e,(const uint8_t[]){0xb1,0x4e},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x204e,lo); PR(0x204f,hi); PR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); PN(2,7); break;
+    case 0x4340:
+        if (!loaded_cd_code_matches(b,0x4340,(const uint8_t[]){0x85,0x15},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2015,c.a); PN(2,4); break;
+    case 0x4342:
+        if (!loaded_cd_code_matches(b,0x4342,(const uint8_t[]){0x20,0xa1,0x43},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x43) || !push(b,&c,0x44)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x43a1; n=7; break;
+    case 0x4345:
+        if (!loaded_cd_code_matches(b,0x4345,(const uint8_t[]){0xa2,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.x=0x02; nz(&c,c.x); PN(2,2); break;
+    case 0x4347:
+        if (!loaded_cd_code_matches(b,0x4347,(const uint8_t[]){0x64,0x12},2)) return THERON_LOADED_ENTRY_INVALID;
+        PW(0x2012,0); PN(2,4); break;
+    case 0x4349:
+        if (!loaded_cd_code_matches(b,0x4349,(const uint8_t[]){0x44,0x3b},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x43) || !push(b,&c,0x4a)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4386; n=8; break;
+    case 0x434b:
+        if (!loaded_cd_code_matches(b,0x434b,(const uint8_t[]){0xc6,0x11},2)) return THERON_LOADED_ENTRY_INVALID;
+        PR(0x2011,v); --v; PW(0x2011,v); nz(&c,v); PN(2,6); break;
+    case 0x434d:
+        if (!loaded_cd_code_matches(b,0x434d,(const uint8_t[]){0xf0,0x08},2)) return THERON_LOADED_ENTRY_INVALID;
+        if ((c.p&2u)) { c.pc=0x4357; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x434f:
+        if (!loaded_cd_code_matches(b,0x434f,(const uint8_t[]){0xca},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.x; nz(&c,c.x); PN(1,2); break;
+    case 0x4350:
+        if (!loaded_cd_code_matches(b,0x4350,(const uint8_t[]){0xd0,0xf7},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x4349; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4352:
+        if (!loaded_cd_code_matches(b,0x4352,(const uint8_t[]){0x20,0x58,0x43},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x43) || !push(b,&c,0x54)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4358; n=7; break;
+    case 0x4355:
+        if (!loaded_cd_code_matches(b,0x4355,(const uint8_t[]){0x80,0xe1},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (1) { c.pc=0x4338; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4357:
+        if (!loaded_cd_code_matches(b,0x4357,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; PR((uint16_t)(0x2100u|c.sp),lo); ++c.sp; PR((uint16_t)(0x2100u|c.sp),hi); c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef PR
+#undef PW
+#undef PN
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $44A2 updates the sprite colors. Its local stack contains saved
+ * coordinates and, in $4552, one source-defined subroutine return. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_color(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+    unsigned depth;
+    switch(cpu->pc) {
+    case 0x44a2:
+    case 0x44a4:
+    case 0x44a6:
+    case 0x44a8:
+    case 0x44ab:
+    case 0x44ad:
+    case 0x44b0:
+    case 0x44b2:
+    case 0x44b4:
+    case 0x44b7:
+    case 0x44b8:
+    case 0x44ba:
+    case 0x44bd:
+    case 0x44c0:
+    case 0x44c3:
+    case 0x44c4:
+    case 0x44c6:
+    case 0x44c9:
+    case 0x44cc:
+    case 0x44cf:
+    case 0x44d1:
+    case 0x44de:
+    case 0x44e0:
+    case 0x44e2:
+    case 0x44e5:
+    case 0x44e6:
+    case 0x44e8:
+    case 0x44eb:
+    case 0x44ee:
+    case 0x44f1:
+    case 0x44f2:
+    case 0x44f4:
+    case 0x44f7:
+    case 0x44fa:
+    case 0x44fd:
+    case 0x44ff:
+    case 0x4517:
+    case 0x4519:
+    case 0x451b:
+    case 0x451d:
+    case 0x451f:
+    case 0x4521:
+    case 0x4523:
+    case 0x4526:
+    case 0x4528:
+    case 0x452b:
+    case 0x452d:
+    case 0x452f:
+    case 0x4531:
+    case 0x4533:
+    case 0x4535:
+    case 0x4536:
+    case 0x4538:
+    case 0x453a:
+    case 0x453c:
+    case 0x453e:
+    case 0x453f:
+    case 0x4542:
+    case 0x4544:
+    case 0x4546:
+    case 0x4549:
+    case 0x454b:
+    case 0x454d:
+    case 0x454f:
+    case 0x4551:
+        depth=0;
+        break;
+    case 0x44d2:
+    case 0x44d4:
+    case 0x44db:
+    case 0x44dd:
+    case 0x4500:
+    case 0x4502:
+    case 0x4514:
+    case 0x4516:
+        depth=1;
+        break;
+    case 0x44d5:
+    case 0x44d7:
+    case 0x44da:
+    case 0x4503:
+    case 0x4505:
+    case 0x4506:
+    case 0x4508:
+    case 0x450a:
+    case 0x450c:
+    case 0x450e:
+    case 0x4510:
+    case 0x4513:
+        depth=2;
+        break;
+    case 0x4552:
+    case 0x4554:
+    case 0x4555:
+    case 0x4556:
+    case 0x4557:
+    case 0x4558:
+    case 0x455a:
+    case 0x455c:
+    case 0x455d:
+    case 0x455e:
+    case 0x455f:
+    case 0x4560:
+    case 0x4562:
+    case 0x4563:
+    case 0x4565:
+    case 0x4567:
+    case 0x456a:
+    case 0x456c:
+    case 0x456d:
+    case 0x456e:
+    case 0x4570:
+    case 0x4571:
+    case 0x4573:
+    case 0x4574:
+    case 0x4576:
+    case 0x4579:
+    case 0x457b:
+    case 0x457d:
+    case 0x457e:
+    case 0x457f:
+    case 0x4581:
+    case 0x4583:
+    case 0x4585:
+    case 0x4586:
+    case 0x4587:
+    case 0x4588:
+    case 0x4589:
+    case 0x458b:
+    case 0x458d:
+        depth=4;
+        if (!dir_frame(b,cpu->sp,0,0x44d9) && !dir_frame(b,cpu->sp,0,0x4512)) return THERON_LOADED_ENTRY_INVALID;
+        break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    if (!dir_frame(b,cpu->sp,depth,0x421b) ||
+        !loaded_sprite_update_frame(b,cpu->sp,depth+2u))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+#define SR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define SW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define SN(k,t) do { c.pc+=(k); n=(t); } while (0)
+#define SB(cond,dest) do { if (cond) { c.pc=(dest); n=4; } else { c.pc+=2; n=2; } } while (0)
+    switch(c.pc) {
+    case 0x44a2:
+        if (!loaded_cd_code_matches(b,0x44a2,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x44a4:
+        if (!loaded_cd_code_matches(b,0x44a4,(const uint8_t[]){0x29,0x07},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a&=0x07; nz(&c,c.a); SN(2,2); break;
+    case 0x44a6:
+        if (!loaded_cd_code_matches(b,0x44a6,(const uint8_t[]){0xf0,0x03},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB((c.p&2u),0x44ab); break;
+    case 0x44a8:
+        if (!loaded_cd_code_matches(b,0x44a8,(const uint8_t[]){0x4c,0x19,0x45},3)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4519; n=4; break;
+    case 0x44ab:
+        if (!loaded_cd_code_matches(b,0x44ab,(const uint8_t[]){0xa9,0x01},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x01; nz(&c,c.a); SN(2,2); break;
+    case 0x44ad:
+        if (!loaded_cd_code_matches(b,0x44ad,(const uint8_t[]){0x8d,0xd4,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d4,c.a); SN(3,5); break;
+    case 0x44b0:
+        if (!loaded_cd_code_matches(b,0x44b0,(const uint8_t[]){0xa5,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2050,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x44b2:
+        if (!loaded_cd_code_matches(b,0x44b2,(const uint8_t[]){0x30,0x2e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB((c.p&0x80u),0x44e2); break;
+    case 0x44b4:
+        if (!loaded_cd_code_matches(b,0x44b4,(const uint8_t[]){0xad,0xd7,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47d7,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x44b7:
+        if (!loaded_cd_code_matches(b,0x44b7,(const uint8_t[]){0x1a},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.a; nz(&c,c.a); SN(1,2); break;
+    case 0x44b8:
+        if (!loaded_cd_code_matches(b,0x44b8,(const uint8_t[]){0x29,0x3f},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a&=0x3f; nz(&c,c.a); SN(2,2); break;
+    case 0x44ba:
+        if (!loaded_cd_code_matches(b,0x44ba,(const uint8_t[]){0x8d,0xd5,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d5,c.a); SN(3,5); break;
+    case 0x44bd:
+        if (!loaded_cd_code_matches(b,0x44bd,(const uint8_t[]){0x8d,0xd7,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d7,c.a); SN(3,5); break;
+    case 0x44c0:
+        if (!loaded_cd_code_matches(b,0x44c0,(const uint8_t[]){0xad,0xd6,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47d6,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x44c3:
+        if (!loaded_cd_code_matches(b,0x44c3,(const uint8_t[]){0x1a},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.a; nz(&c,c.a); SN(1,2); break;
+    case 0x44c4:
+        if (!loaded_cd_code_matches(b,0x44c4,(const uint8_t[]){0x29,0x3f},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a&=0x3f; nz(&c,c.a); SN(2,2); break;
+    case 0x44c6:
+        if (!loaded_cd_code_matches(b,0x44c6,(const uint8_t[]){0x8d,0xd6,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d6,c.a); SN(3,5); break;
+    case 0x44c9:
+        if (!loaded_cd_code_matches(b,0x44c9,(const uint8_t[]){0xad,0xd9,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47d9,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x44cc:
+        if (!loaded_cd_code_matches(b,0x44cc,(const uint8_t[]){0x8d,0xd8,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d8,c.a); SN(3,5); break;
+    case 0x44cf:
+        if (!loaded_cd_code_matches(b,0x44cf,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x44d1:
+        if (!loaded_cd_code_matches(b,0x44d1,(const uint8_t[]){0x48},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        SN(1,3); break;
+    case 0x44d2:
+        if (!loaded_cd_code_matches(b,0x44d2,(const uint8_t[]){0xa5,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x44d4:
+        if (!loaded_cd_code_matches(b,0x44d4,(const uint8_t[]){0x48},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        SN(1,3); break;
+    case 0x44d5:
+        if (!loaded_cd_code_matches(b,0x44d5,(const uint8_t[]){0xe6,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,v); ++v; SW(0x2053,v); nz(&c,v); SN(2,6); break;
+    case 0x44d7:
+        if (!loaded_cd_code_matches(b,0x44d7,(const uint8_t[]){0x20,0x52,0x45},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x44) || !push(b,&c,0xd9)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4552; n=7; break;
+    case 0x44da:
+        if (!loaded_cd_code_matches(b,0x44da,(const uint8_t[]){0x68},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),c.a); nz(&c,c.a); SN(1,4); break;
+    case 0x44db:
+        if (!loaded_cd_code_matches(b,0x44db,(const uint8_t[]){0x85,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2053,c.a); SN(2,4); break;
+    case 0x44dd:
+        if (!loaded_cd_code_matches(b,0x44dd,(const uint8_t[]){0x68},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),c.a); nz(&c,c.a); SN(1,4); break;
+    case 0x44de:
+        if (!loaded_cd_code_matches(b,0x44de,(const uint8_t[]){0x85,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2052,c.a); SN(2,4); break;
+    case 0x44e0:
+        if (!loaded_cd_code_matches(b,0x44e0,(const uint8_t[]){0x80,0x37},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB(true,0x4519); break;
+    case 0x44e2:
+        if (!loaded_cd_code_matches(b,0x44e2,(const uint8_t[]){0xad,0xd6,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47d6,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x44e5:
+        if (!loaded_cd_code_matches(b,0x44e5,(const uint8_t[]){0x3a},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.a; nz(&c,c.a); SN(1,2); break;
+    case 0x44e6:
+        if (!loaded_cd_code_matches(b,0x44e6,(const uint8_t[]){0x29,0x3f},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a&=0x3f; nz(&c,c.a); SN(2,2); break;
+    case 0x44e8:
+        if (!loaded_cd_code_matches(b,0x44e8,(const uint8_t[]){0x8d,0xd5,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d5,c.a); SN(3,5); break;
+    case 0x44eb:
+        if (!loaded_cd_code_matches(b,0x44eb,(const uint8_t[]){0x8d,0xd6,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d6,c.a); SN(3,5); break;
+    case 0x44ee:
+        if (!loaded_cd_code_matches(b,0x44ee,(const uint8_t[]){0xad,0xd7,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47d7,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x44f1:
+        if (!loaded_cd_code_matches(b,0x44f1,(const uint8_t[]){0x3a},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.a; nz(&c,c.a); SN(1,2); break;
+    case 0x44f2:
+        if (!loaded_cd_code_matches(b,0x44f2,(const uint8_t[]){0x29,0x3f},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a&=0x3f; nz(&c,c.a); SN(2,2); break;
+    case 0x44f4:
+        if (!loaded_cd_code_matches(b,0x44f4,(const uint8_t[]){0x8d,0xd7,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d7,c.a); SN(3,5); break;
+    case 0x44f7:
+        if (!loaded_cd_code_matches(b,0x44f7,(const uint8_t[]){0xad,0xd9,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47d9,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x44fa:
+        if (!loaded_cd_code_matches(b,0x44fa,(const uint8_t[]){0x8d,0xd8,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47d8,c.a); SN(3,5); break;
+    case 0x44fd:
+        if (!loaded_cd_code_matches(b,0x44fd,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x44ff:
+        if (!loaded_cd_code_matches(b,0x44ff,(const uint8_t[]){0x48},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        SN(1,3); break;
+    case 0x4500:
+        if (!loaded_cd_code_matches(b,0x4500,(const uint8_t[]){0xa5,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x4502:
+        if (!loaded_cd_code_matches(b,0x4502,(const uint8_t[]){0x48},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        SN(1,3); break;
+    case 0x4503:
+        if (!loaded_cd_code_matches(b,0x4503,(const uint8_t[]){0xa9,0xf8},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0xf8; nz(&c,c.a); SN(2,2); break;
+    case 0x4505:
+        if (!loaded_cd_code_matches(b,0x4505,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p &=(uint8_t)~1u; SN(1,2); break;
+    case 0x4506:
+        if (!loaded_cd_code_matches(b,0x4506,(const uint8_t[]){0x65,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,v); adc(&c,v); SN(2,4); break;
+    case 0x4508:
+        if (!loaded_cd_code_matches(b,0x4508,(const uint8_t[]){0x85,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2052,c.a); SN(2,4); break;
+    case 0x450a:
+        if (!loaded_cd_code_matches(b,0x450a,(const uint8_t[]){0xa5,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x450c:
+        if (!loaded_cd_code_matches(b,0x450c,(const uint8_t[]){0xe9,0x00},2)) return THERON_LOADED_ENTRY_INVALID;
+        adc(&c,(uint8_t)~0x00); SN(2,2); break;
+    case 0x450e:
+        if (!loaded_cd_code_matches(b,0x450e,(const uint8_t[]){0x85,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2053,c.a); SN(2,4); break;
+    case 0x4510:
+        if (!loaded_cd_code_matches(b,0x4510,(const uint8_t[]){0x20,0x52,0x45},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x45) || !push(b,&c,0x12)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4552; n=7; break;
+    case 0x4513:
+        if (!loaded_cd_code_matches(b,0x4513,(const uint8_t[]){0x68},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),c.a); nz(&c,c.a); SN(1,4); break;
+    case 0x4514:
+        if (!loaded_cd_code_matches(b,0x4514,(const uint8_t[]){0x85,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2053,c.a); SN(2,4); break;
+    case 0x4516:
+        if (!loaded_cd_code_matches(b,0x4516,(const uint8_t[]){0x68},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),c.a); nz(&c,c.a); SN(1,4); break;
+    case 0x4517:
+        if (!loaded_cd_code_matches(b,0x4517,(const uint8_t[]){0x85,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2052,c.a); SN(2,4); break;
+    case 0x4519:
+        if (!loaded_cd_code_matches(b,0x4519,(const uint8_t[]){0xa5,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2050,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x451b:
+        if (!loaded_cd_code_matches(b,0x451b,(const uint8_t[]){0x10,0x19},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB(!(c.p&0x80u),0x4536); break;
+    case 0x451d:
+        if (!loaded_cd_code_matches(b,0x451d,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x451f:
+        if (!loaded_cd_code_matches(b,0x451f,(const uint8_t[]){0x05,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,v); c.a|=v; nz(&c,c.a); SN(2,4); break;
+    case 0x4521:
+        if (!loaded_cd_code_matches(b,0x4521,(const uint8_t[]){0xd0,0x0a},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB(!(c.p&2u),0x452d); break;
+    case 0x4523:
+        if (!loaded_cd_code_matches(b,0x4523,(const uint8_t[]){0xad,0x70,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x3b70,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x4526:
+        if (!loaded_cd_code_matches(b,0x4526,(const uint8_t[]){0x85,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2052,c.a); SN(2,4); break;
+    case 0x4528:
+        if (!loaded_cd_code_matches(b,0x4528,(const uint8_t[]){0xad,0x71,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x3b71,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x452b:
+        if (!loaded_cd_code_matches(b,0x452b,(const uint8_t[]){0x85,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2053,c.a); SN(2,4); break;
+    case 0x452d:
+        if (!loaded_cd_code_matches(b,0x452d,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x452f:
+        if (!loaded_cd_code_matches(b,0x452f,(const uint8_t[]){0xd0,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB(!(c.p&2u),0x4533); break;
+    case 0x4531:
+        if (!loaded_cd_code_matches(b,0x4531,(const uint8_t[]){0xc6,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,v); --v; SW(0x2053,v); nz(&c,v); SN(2,6); break;
+    case 0x4533:
+        if (!loaded_cd_code_matches(b,0x4533,(const uint8_t[]){0xc6,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,v); --v; SW(0x2052,v); nz(&c,v); SN(2,6); break;
+    case 0x4535:
+        if (!loaded_cd_code_matches(b,0x4535,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),lo); ++c.sp; SR((uint16_t)(0x2100u|c.sp),hi); c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    case 0x4536:
+        if (!loaded_cd_code_matches(b,0x4536,(const uint8_t[]){0xe6,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,v); ++v; SW(0x2052,v); nz(&c,v); SN(2,6); break;
+    case 0x4538:
+        if (!loaded_cd_code_matches(b,0x4538,(const uint8_t[]){0xd0,0x02},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB(!(c.p&2u),0x453c); break;
+    case 0x453a:
+        if (!loaded_cd_code_matches(b,0x453a,(const uint8_t[]){0xe6,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,v); ++v; SW(0x2053,v); nz(&c,v); SN(2,6); break;
+    case 0x453c:
+        if (!loaded_cd_code_matches(b,0x453c,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x453e:
+        if (!loaded_cd_code_matches(b,0x453e,(const uint8_t[]){0x38},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p |=1u; SN(1,2); break;
+    case 0x453f:
+        if (!loaded_cd_code_matches(b,0x453f,(const uint8_t[]){0xed,0x70,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x3b70,v); adc(&c,(uint8_t)~v); SN(3,5); break;
+    case 0x4542:
+        if (!loaded_cd_code_matches(b,0x4542,(const uint8_t[]){0x85,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x200e,c.a); SN(2,4); break;
+    case 0x4544:
+        if (!loaded_cd_code_matches(b,0x4544,(const uint8_t[]){0xa5,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x4546:
+        if (!loaded_cd_code_matches(b,0x4546,(const uint8_t[]){0xed,0x71,0x3b},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x3b71,v); adc(&c,(uint8_t)~v); SN(3,5); break;
+    case 0x4549:
+        if (!loaded_cd_code_matches(b,0x4549,(const uint8_t[]){0x05,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x200e,v); c.a|=v; nz(&c,c.a); SN(2,4); break;
+    case 0x454b:
+        if (!loaded_cd_code_matches(b,0x454b,(const uint8_t[]){0xd0,0x04},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB(!(c.p&2u),0x4551); break;
+    case 0x454d:
+        if (!loaded_cd_code_matches(b,0x454d,(const uint8_t[]){0x64,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2052,0); SN(2,4); break;
+    case 0x454f:
+        if (!loaded_cd_code_matches(b,0x454f,(const uint8_t[]){0x64,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2053,0); SN(2,4); break;
+    case 0x4551:
+        if (!loaded_cd_code_matches(b,0x4551,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),lo); ++c.sp; SR((uint16_t)(0x2100u|c.sp),hi); c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    case 0x4552:
+        if (!loaded_cd_code_matches(b,0x4552,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x4554:
+        if (!loaded_cd_code_matches(b,0x4554,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x4555:
+        if (!loaded_cd_code_matches(b,0x4555,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x4556:
+        if (!loaded_cd_code_matches(b,0x4556,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x4557:
+        if (!loaded_cd_code_matches(b,0x4557,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x4558:
+        if (!loaded_cd_code_matches(b,0x4558,(const uint8_t[]){0x85,0x56},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2056,c.a); SN(2,4); break;
+    case 0x455a:
+        if (!loaded_cd_code_matches(b,0x455a,(const uint8_t[]){0xa5,0x54},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2054,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x455c:
+        if (!loaded_cd_code_matches(b,0x455c,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x455d:
+        if (!loaded_cd_code_matches(b,0x455d,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x455e:
+        if (!loaded_cd_code_matches(b,0x455e,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x455f:
+        if (!loaded_cd_code_matches(b,0x455f,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x4560:
+        if (!loaded_cd_code_matches(b,0x4560,(const uint8_t[]){0x85,0x57},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2057,c.a); SN(2,4); break;
+    case 0x4562:
+        if (!loaded_cd_code_matches(b,0x4562,(const uint8_t[]){0x62},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0; SN(1,2); break;
+    case 0x4563:
+        if (!loaded_cd_code_matches(b,0x4563,(const uint8_t[]){0xa6,0x55},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2055,c.x); nz(&c,c.x); SN(2,4); break;
+    case 0x4565:
+        if (!loaded_cd_code_matches(b,0x4565,(const uint8_t[]){0xf0,0x0c},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB((c.p&2u),0x4573); break;
+    case 0x4567:
+        if (!loaded_cd_code_matches(b,0x4567,(const uint8_t[]){0xad,0xbe,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x47be,c.a); nz(&c,c.a); SN(3,5); break;
+    case 0x456a:
+        if (!loaded_cd_code_matches(b,0x456a,(const uint8_t[]){0x85,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x200e,c.a); SN(2,4); break;
+    case 0x456c:
+        if (!loaded_cd_code_matches(b,0x456c,(const uint8_t[]){0x62},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0; SN(1,2); break;
+    case 0x456d:
+        if (!loaded_cd_code_matches(b,0x456d,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p &=(uint8_t)~1u; SN(1,2); break;
+    case 0x456e:
+        if (!loaded_cd_code_matches(b,0x456e,(const uint8_t[]){0x65,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x200e,v); adc(&c,v); SN(2,4); break;
+    case 0x4570:
+        if (!loaded_cd_code_matches(b,0x4570,(const uint8_t[]){0xca},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.x; nz(&c,c.x); SN(1,2); break;
+    case 0x4571:
+        if (!loaded_cd_code_matches(b,0x4571,(const uint8_t[]){0xd0,0xfa},2)) return THERON_LOADED_ENTRY_INVALID;
+        SB(!(c.p&2u),0x456d); break;
+    case 0x4573:
+        if (!loaded_cd_code_matches(b,0x4573,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p &=(uint8_t)~1u; SN(1,2); break;
+    case 0x4574:
+        if (!loaded_cd_code_matches(b,0x4574,(const uint8_t[]){0x65,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2053,v); adc(&c,v); SN(2,4); break;
+    case 0x4576:
+        if (!loaded_cd_code_matches(b,0x4576,(const uint8_t[]){0x8d,0xc4,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x47c4,c.a); SN(3,5); break;
+    case 0x4579:
+        if (!loaded_cd_code_matches(b,0x4579,(const uint8_t[]){0xa5,0x54},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2054,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x457b:
+        if (!loaded_cd_code_matches(b,0x457b,(const uint8_t[]){0x29,0x08},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a&=0x08; nz(&c,c.a); SN(2,2); break;
+    case 0x457d:
+        if (!loaded_cd_code_matches(b,0x457d,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x457e:
+        if (!loaded_cd_code_matches(b,0x457e,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x457f:
+        if (!loaded_cd_code_matches(b,0x457f,(const uint8_t[]){0x85,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x200e,c.a); SN(2,4); break;
+    case 0x4581:
+        if (!loaded_cd_code_matches(b,0x4581,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x2052,c.a); nz(&c,c.a); SN(2,4); break;
+    case 0x4583:
+        if (!loaded_cd_code_matches(b,0x4583,(const uint8_t[]){0x29,0x08},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a&=0x08; nz(&c,c.a); SN(2,2); break;
+    case 0x4585:
+        if (!loaded_cd_code_matches(b,0x4585,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x4586:
+        if (!loaded_cd_code_matches(b,0x4586,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x4587:
+        if (!loaded_cd_code_matches(b,0x4587,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p=(uint8_t)((c.p&~1u)|(c.a&1u)); c.a>>=1; nz(&c,c.a); SN(1,2); break;
+    case 0x4588:
+        if (!loaded_cd_code_matches(b,0x4588,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p &=(uint8_t)~1u; SN(1,2); break;
+    case 0x4589:
+        if (!loaded_cd_code_matches(b,0x4589,(const uint8_t[]){0x65,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        SR(0x200e,v); adc(&c,v); SN(2,4); break;
+    case 0x458b:
+        if (!loaded_cd_code_matches(b,0x458b,(const uint8_t[]){0x85,0x58},2)) return THERON_LOADED_ENTRY_INVALID;
+        SW(0x2058,c.a); SN(2,4); break;
+    case 0x458d:
+        if (!loaded_cd_code_matches(b,0x458d,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; SR((uint16_t)(0x2100u|c.sp),lo); ++c.sp; SR((uint16_t)(0x2100u|c.sp),hi); c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef SR
+#undef SW
+#undef SN
+#undef SB
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $4215 dispatches sprite updates while retaining the scroll caller. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_update(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !loaded_sprite_update_frame(b,cpu->sp,0))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t lo,hi;
+    unsigned n;
+    switch(c.pc) {
+    case 0x4215:
+        if (!loaded_cd_code_matches(b,0x4215,(const uint8_t[]){0xa5,0x50},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2050,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2;
+        break;
+    case 0x4217:
+        if (!loaded_cd_code_matches(b,0x4217,(const uint8_t[]){0xf0,0x0b},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if ((c.p&2u)) { c.pc=0x4224; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x4219:
+        if (!loaded_cd_code_matches(b,0x4219,(const uint8_t[]){0x20,0xa2,0x44},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x42) || !push(b,&c,0x1b)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x44a2; n=7;
+        break;
+    case 0x421c:
+        if (!loaded_cd_code_matches(b,0x421c,(const uint8_t[]){0xad,0xd4,0x47},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x47d4,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=5;
+        c.pc+= 3;
+        break;
+    case 0x421f:
+        if (!loaded_cd_code_matches(b,0x421f,(const uint8_t[]){0xf0,0x03},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if ((c.p&2u)) { c.pc=0x4224; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x4221:
+        if (!loaded_cd_code_matches(b,0x4221,(const uint8_t[]){0x20,0xdb,0x42},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x42) || !push(b,&c,0x23)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x42db; n=7;
+        break;
+    case 0x4224:
+        if (!loaded_cd_code_matches(b,0x4224,(const uint8_t[]){0xa5,0x51},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2051,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2;
+        break;
+    case 0x4226:
+        if (!loaded_cd_code_matches(b,0x4226,(const uint8_t[]){0xf0,0x0b},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if ((c.p&2u)) { c.pc=0x4233; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x4228:
+        if (!loaded_cd_code_matches(b,0x4228,(const uint8_t[]){0x20,0x17,0x44},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x42) || !push(b,&c,0x2a)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4417; n=7;
+        break;
+    case 0x422b:
+        if (!loaded_cd_code_matches(b,0x422b,(const uint8_t[]){0xad,0xd3,0x47},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x47d3,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=5;
+        c.pc+= 3;
+        break;
+    case 0x422e:
+        if (!loaded_cd_code_matches(b,0x422e,(const uint8_t[]){0xf0,0x03},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if ((c.p&2u)) { c.pc=0x4233; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x4230:
+        if (!loaded_cd_code_matches(b,0x4230,(const uint8_t[]){0x20,0x4b,0x42},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x42) || !push(b,&c,0x32)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x424b; n=7;
+        break;
+    case 0x4233:
+        if (!loaded_cd_code_matches(b,0x4233,(const uint8_t[]){0xad,0xd8,0x47},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x47d8,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=5;
+        c.pc+= 3;
+        break;
+    case 0x4236:
+        if (!loaded_cd_code_matches(b,0x4236,(const uint8_t[]){0x85,0x0e},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x200e,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2;
+        break;
+    case 0x4238:
+        if (!loaded_cd_code_matches(b,0x4238,(const uint8_t[]){0xad,0xd5,0x47},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x47d5,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=5;
+        c.pc+= 3;
+        break;
+    case 0x423b:
+        if (!loaded_cd_code_matches(b,0x423b,(const uint8_t[]){0x85,0x0f},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x200f,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2;
+        break;
+    case 0x423d:
+        if (!loaded_cd_code_matches(b,0x423d,(const uint8_t[]){0x20,0x8e,0x45},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x42) || !push(b,&c,0x3f)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x458e; n=7;
+        break;
+    case 0x4240:
+        if (!loaded_cd_code_matches(b,0x4240,(const uint8_t[]){0xa5,0x02},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2002,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2;
+        break;
+    case 0x4242:
+        if (!loaded_cd_code_matches(b,0x4242,(const uint8_t[]){0x8d,0xdb,0x47},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47db,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3;
+        break;
+    case 0x4245:
+        if (!loaded_cd_code_matches(b,0x4245,(const uint8_t[]){0xa5,0x03},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2003,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2;
+        break;
+    case 0x4247:
+        if (!loaded_cd_code_matches(b,0x4247,(const uint8_t[]){0x8d,0xdc,0x47},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47dc,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3;
+        break;
+    case 0x424a:
+        if (!loaded_cd_code_matches(b,0x424a,(const uint8_t[]){0x60},1))
+            return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&lo)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&hi)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+        break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $4175 updates the scroll shadows and modifies the opcode at $4199.
+ * The stage loop retains X/Y and the far-call frame beneath its return. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_scroll(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !loaded_sprite_scroll_frame(b,cpu->sp,0))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+    switch(c.pc) {
+    case 0x4175:
+        if (!loaded_cd_code_matches(b,0x4175,(const uint8_t[]){0xa5,0x51},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2051,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2;
+        break;
+    case 0x4177:
+        if (!loaded_cd_code_matches(b,0x4177,(const uint8_t[]){0x05,0x50},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2050,&v)) return THERON_LOADED_ENTRY_INVALID;
+        c.a|=v; nz(&c,c.a); n=4;
+        c.pc+= 2;
+        break;
+    case 0x4179:
+        if (!loaded_cd_code_matches(b,0x4179,(const uint8_t[]){0xf0,0x26},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if ((c.p&2u)) { c.pc=0x41a1; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x417b:
+        if (!loaded_cd_code_matches(b,0x417b,(const uint8_t[]){0xa5,0x51},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2051,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2;
+        break;
+    case 0x417d:
+        if (!loaded_cd_code_matches(b,0x417d,(const uint8_t[]){0x18},1))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; n=2;
+        c.pc+= 1;
+        break;
+    case 0x417e:
+        if (!loaded_cd_code_matches(b,0x417e,(const uint8_t[]){0x6d,0x10,0x22},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2210,&v)) return THERON_LOADED_ENTRY_INVALID;
+        adc(&c,v); n=5;
+        c.pc+= 3;
+        break;
+    case 0x4181:
+        if (!loaded_cd_code_matches(b,0x4181,(const uint8_t[]){0x8d,0x10,0x22},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2210,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3;
+        break;
+    case 0x4184:
+        if (!loaded_cd_code_matches(b,0x4184,(const uint8_t[]){0xa0,0x69},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.y=0x69; nz(&c,c.y); n=2;
+        c.pc+= 2;
+        break;
+    case 0x4186:
+        if (!loaded_cd_code_matches(b,0x4186,(const uint8_t[]){0xa5,0x50},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2050,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2;
+        break;
+    case 0x4188:
+        if (!loaded_cd_code_matches(b,0x4188,(const uint8_t[]){0x10,0x02},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&0x80u)) { c.pc=0x418c; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x418a:
+        if (!loaded_cd_code_matches(b,0x418a,(const uint8_t[]){0xa0,0xe9},2))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.y=0xe9; nz(&c,c.y); n=2;
+        c.pc+= 2;
+        break;
+    case 0x418c:
+        if (!loaded_cd_code_matches(b,0x418c,(const uint8_t[]){0x8c,0x99,0x41},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x4199,c.y)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3;
+        break;
+    case 0x418f:
+        if (!loaded_cd_code_matches(b,0x418f,(const uint8_t[]){0x18},1))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; n=2;
+        c.pc+= 1;
+        break;
+    case 0x4190:
+        if (!loaded_cd_code_matches(b,0x4190,(const uint8_t[]){0x6d,0x0c,0x22},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x220c,&v)) return THERON_LOADED_ENTRY_INVALID;
+        adc(&c,v); n=5;
+        c.pc+= 3;
+        break;
+    case 0x4193:
+        if (!loaded_cd_code_matches(b,0x4193,(const uint8_t[]){0x8d,0x0c,0x22},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x220c,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3;
+        break;
+    case 0x4196:
+        if (!loaded_cd_code_matches(b,0x4196,(const uint8_t[]){0xad,0x0d,0x22},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x220d,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=5;
+        c.pc+= 3;
+        break;
+    case 0x4199:
+        if (!theron_v1_scene_cold_bus_read(b,0x4199,&v) || (v!=0x69 && v!=0xe9) ||
+            !theron_v1_scene_cold_bus_read(b,0x419a,&lo) || lo!=0)
+            return THERON_LOADED_ENTRY_INVALID;
+        adc(&c,v==0x69 ? 0 : 0xff); c.pc+=2; n=2; break;
+    case 0x419b:
+        if (!loaded_cd_code_matches(b,0x419b,(const uint8_t[]){0x8d,0x0d,0x22},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x220d,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3;
+        break;
+    case 0x419e:
+        if (!loaded_cd_code_matches(b,0x419e,(const uint8_t[]){0x20,0x15,0x42},3))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x41) || !push(b,&c,0xa0)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4215; n=7;
+        break;
+    case 0x41a1:
+        if (!loaded_cd_code_matches(b,0x41a1,(const uint8_t[]){0x60},1))
+            return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&lo)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&hi)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+        break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $41AB prepares the bank-$82 sprite records. Local X/Y saves are
+ * above the far trampoline and the stage stream caller. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_records(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+    unsigned depth;
+    switch(cpu->pc) {
+    case 0x41ab:
+    case 0x41ad:
+    case 0x41b0:
+    case 0x41b2:
+    case 0x41b5:
+    case 0x41b7:
+    case 0x41ba:
+    case 0x41bc:
+    case 0x41bf:
+    case 0x41c2:
+    case 0x41c5:
+    case 0x41c8:
+    case 0x41cb:
+    case 0x41cd:
+    case 0x41d0:
+    case 0x41d2:
+    case 0x41d4:
+    case 0x41d6:
+    case 0x41d8:
+    case 0x41da:
+    case 0x41dc:
+    case 0x41de:
+    case 0x41e0:
+    case 0x41f3:
+    case 0x41f4:
+    case 0x41f6:
+    case 0x41f8:
+    case 0x420b:
+    case 0x420c:
+    case 0x420e:
+    case 0x4210:
+    case 0x4212:
+    case 0x4214:
+        depth=0; break;
+    case 0x41e1:
+    case 0x41e3:
+    case 0x41ef:
+    case 0x41f0:
+    case 0x41f2:
+    case 0x41f9:
+    case 0x41fb:
+    case 0x4207:
+    case 0x4208:
+    case 0x420a:
+        depth=1; break;
+    case 0x41e4:
+    case 0x41e6:
+    case 0x41e8:
+    case 0x41eb:
+    case 0x41ee:
+    case 0x41fc:
+    case 0x41fe:
+    case 0x4200:
+    case 0x4203:
+    case 0x4206:
+        depth=2; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    if (!dir_frame(b,cpu->sp,depth,0x40c2) ||
+        !dir_frame(b,cpu->sp,depth+2u,0x3ad4) ||
+        !dir_frame(b,cpu->sp,depth+9u,0x436f) ||
+        !dir_frame(b,cpu->sp,depth+11u,0x42bc) ||
+        !dir_frame(b,cpu->sp,depth+13u,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,depth+11u) ||
+        !loaded_cd_code_matches(b,0x40c0,(const uint8_t[]){0x20,0xab,0x41,0x60},4))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+    switch(c.pc) {
+    case 0x41ab:
+        if (!loaded_cd_code_matches(b,0x41ab,(const uint8_t[]){0xa5,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x200e,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2; break;
+    case 0x41ad:
+        if (!loaded_cd_code_matches(b,0x41ad,(const uint8_t[]){0x8d,0xc4,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47c4,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41b0:
+        if (!loaded_cd_code_matches(b,0x41b0,(const uint8_t[]){0xa9,0x20},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x20; nz(&c,c.a); n=2;
+        c.pc+= 2; break;
+    case 0x41b2:
+        if (!loaded_cd_code_matches(b,0x41b2,(const uint8_t[]){0x8d,0xb8,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47b8,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41b5:
+        if (!loaded_cd_code_matches(b,0x41b5,(const uint8_t[]){0xa9,0x20},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x20; nz(&c,c.a); n=2;
+        c.pc+= 2; break;
+    case 0x41b7:
+        if (!loaded_cd_code_matches(b,0x41b7,(const uint8_t[]){0x8d,0xb9,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47b9,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41ba:
+        if (!loaded_cd_code_matches(b,0x41ba,(const uint8_t[]){0xa9,0x1f},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x1f; nz(&c,c.a); n=2;
+        c.pc+= 2; break;
+    case 0x41bc:
+        if (!loaded_cd_code_matches(b,0x41bc,(const uint8_t[]){0x8d,0xd5,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47d5,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41bf:
+        if (!loaded_cd_code_matches(b,0x41bf,(const uint8_t[]){0x8d,0xd8,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47d8,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41c2:
+        if (!loaded_cd_code_matches(b,0x41c2,(const uint8_t[]){0x9c,0xd6,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47d6,0)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41c5:
+        if (!loaded_cd_code_matches(b,0x41c5,(const uint8_t[]){0x8d,0xd7,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47d7,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41c8:
+        if (!loaded_cd_code_matches(b,0x41c8,(const uint8_t[]){0x9c,0xd9,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47d9,0)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41cb:
+        if (!loaded_cd_code_matches(b,0x41cb,(const uint8_t[]){0xa9,0x1e},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x1e; nz(&c,c.a); n=2;
+        c.pc+= 2; break;
+    case 0x41cd:
+        if (!loaded_cd_code_matches(b,0x41cd,(const uint8_t[]){0x8d,0xda,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x47da,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=5;
+        c.pc+= 3; break;
+    case 0x41d0:
+        if (!loaded_cd_code_matches(b,0x41d0,(const uint8_t[]){0x64,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2052,0)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x41d2:
+        if (!loaded_cd_code_matches(b,0x41d2,(const uint8_t[]){0x64,0x54},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2054,0)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x41d4:
+        if (!loaded_cd_code_matches(b,0x41d4,(const uint8_t[]){0xa5,0x14},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2014,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2; break;
+    case 0x41d6:
+        if (!loaded_cd_code_matches(b,0x41d6,(const uint8_t[]){0x85,0x55},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2055,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x41d8:
+        if (!loaded_cd_code_matches(b,0x41d8,(const uint8_t[]){0xa5,0x15},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x2015,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); n=4;
+        c.pc+= 2; break;
+    case 0x41da:
+        if (!loaded_cd_code_matches(b,0x41da,(const uint8_t[]){0x85,0x53},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2053,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x41dc:
+        if (!loaded_cd_code_matches(b,0x41dc,(const uint8_t[]){0xc6,0x5a},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_read(b,0x205a,&v)) return THERON_LOADED_ENTRY_INVALID;
+        --v; if (!theron_v1_scene_cold_bus_write(b,0x205a,v)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,v); n=6;
+        c.pc+= 2; break;
+    case 0x41de:
+        if (!loaded_cd_code_matches(b,0x41de,(const uint8_t[]){0xa0,0x40},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.y=0x40; nz(&c,c.y); n=2;
+        c.pc+= 2; break;
+    case 0x41e0:
+        if (!loaded_cd_code_matches(b,0x41e0,(const uint8_t[]){0x5a},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.y)) return THERON_LOADED_ENTRY_INVALID;
+        n=3;
+        c.pc+= 1; break;
+    case 0x41e1:
+        if (!loaded_cd_code_matches(b,0x41e1,(const uint8_t[]){0xa2,0x08},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.x=0x08; nz(&c,c.x); n=2;
+        c.pc+= 2; break;
+    case 0x41e3:
+        if (!loaded_cd_code_matches(b,0x41e3,(const uint8_t[]){0xda},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.x)) return THERON_LOADED_ENTRY_INVALID;
+        n=3;
+        c.pc+= 1; break;
+    case 0x41e4:
+        if (!loaded_cd_code_matches(b,0x41e4,(const uint8_t[]){0xa9,0x01},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x01; nz(&c,c.a); n=2;
+        c.pc+= 2; break;
+    case 0x41e6:
+        if (!loaded_cd_code_matches(b,0x41e6,(const uint8_t[]){0x85,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2050,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x41e8:
+        if (!loaded_cd_code_matches(b,0x41e8,(const uint8_t[]){0x20,0x75,0x41},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x41) || !push(b,&c,0xea)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4175; n=7;
+        break;
+    case 0x41eb:
+        if (!loaded_cd_code_matches(b,0x41eb,(const uint8_t[]){0x20,0xfa,0x49},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x41) || !push(b,&c,0xed)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x49fa; n=7;
+        break;
+    case 0x41ee:
+        if (!loaded_cd_code_matches(b,0x41ee,(const uint8_t[]){0xfa},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&c.x)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.x); n=4;
+        c.pc+= 1; break;
+    case 0x41ef:
+        if (!loaded_cd_code_matches(b,0x41ef,(const uint8_t[]){0xca},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.x; nz(&c,c.x); n=2;
+        c.pc+= 1; break;
+    case 0x41f0:
+        if (!loaded_cd_code_matches(b,0x41f0,(const uint8_t[]){0xd0,0xf1},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x41e3; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x41f2:
+        if (!loaded_cd_code_matches(b,0x41f2,(const uint8_t[]){0x7a},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&c.y)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.y); n=4;
+        c.pc+= 1; break;
+    case 0x41f3:
+        if (!loaded_cd_code_matches(b,0x41f3,(const uint8_t[]){0x88},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.y; nz(&c,c.y); n=2;
+        c.pc+= 1; break;
+    case 0x41f4:
+        if (!loaded_cd_code_matches(b,0x41f4,(const uint8_t[]){0xd0,0xea},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x41e0; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x41f6:
+        if (!loaded_cd_code_matches(b,0x41f6,(const uint8_t[]){0xa0,0x40},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.y=0x40; nz(&c,c.y); n=2;
+        c.pc+= 2; break;
+    case 0x41f8:
+        if (!loaded_cd_code_matches(b,0x41f8,(const uint8_t[]){0x5a},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.y)) return THERON_LOADED_ENTRY_INVALID;
+        n=3;
+        c.pc+= 1; break;
+    case 0x41f9:
+        if (!loaded_cd_code_matches(b,0x41f9,(const uint8_t[]){0xa2,0x08},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.x=0x08; nz(&c,c.x); n=2;
+        c.pc+= 2; break;
+    case 0x41fb:
+        if (!loaded_cd_code_matches(b,0x41fb,(const uint8_t[]){0xda},1)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,c.x)) return THERON_LOADED_ENTRY_INVALID;
+        n=3;
+        c.pc+= 1; break;
+    case 0x41fc:
+        if (!loaded_cd_code_matches(b,0x41fc,(const uint8_t[]){0xa9,0xff},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0xff; nz(&c,c.a); n=2;
+        c.pc+= 2; break;
+    case 0x41fe:
+        if (!loaded_cd_code_matches(b,0x41fe,(const uint8_t[]){0x85,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2050,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x4200:
+        if (!loaded_cd_code_matches(b,0x4200,(const uint8_t[]){0x20,0x75,0x41},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x42) || !push(b,&c,0x02)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4175; n=7;
+        break;
+    case 0x4203:
+        if (!loaded_cd_code_matches(b,0x4203,(const uint8_t[]){0x20,0xfa,0x49},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x42) || !push(b,&c,0x05)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x49fa; n=7;
+        break;
+    case 0x4206:
+        if (!loaded_cd_code_matches(b,0x4206,(const uint8_t[]){0xfa},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&c.x)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.x); n=4;
+        c.pc+= 1; break;
+    case 0x4207:
+        if (!loaded_cd_code_matches(b,0x4207,(const uint8_t[]){0xca},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.x; nz(&c,c.x); n=2;
+        c.pc+= 1; break;
+    case 0x4208:
+        if (!loaded_cd_code_matches(b,0x4208,(const uint8_t[]){0xd0,0xf1},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x41fb; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x420a:
+        if (!loaded_cd_code_matches(b,0x420a,(const uint8_t[]){0x7a},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&c.y)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.y); n=4;
+        c.pc+= 1; break;
+    case 0x420b:
+        if (!loaded_cd_code_matches(b,0x420b,(const uint8_t[]){0x88},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.y; nz(&c,c.y); n=2;
+        c.pc+= 1; break;
+    case 0x420c:
+        if (!loaded_cd_code_matches(b,0x420c,(const uint8_t[]){0xd0,0xea},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x41f8; n=4; } else { c.pc+=2; n=2; }
+        break;
+    case 0x420e:
+        if (!loaded_cd_code_matches(b,0x420e,(const uint8_t[]){0x64,0x51},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2051,0)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x4210:
+        if (!loaded_cd_code_matches(b,0x4210,(const uint8_t[]){0x64,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x2050,0)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x4212:
+        if (!loaded_cd_code_matches(b,0x4212,(const uint8_t[]){0x64,0x5a},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!theron_v1_scene_cold_bus_write(b,0x205a,0)) return THERON_LOADED_ENTRY_INVALID;
+        n=4;
+        c.pc+= 2; break;
+    case 0x4214:
+        if (!loaded_cd_code_matches(b,0x4214,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&lo)) return THERON_LOADED_ENTRY_INVALID;
+        ++c.sp; if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|c.sp),&hi)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7;
+        break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $41A2 waits for the sprite synchronization byte to be cleared by
+ * the interrupt handler. Each iteration remains an instruction boundary. */
+static TheronV1LoadedEntryResult loaded_stage_world_sprite_wait(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t wait[]={0xa9,0x01,0x85,0x59,0xa5,0x59,0xd0,0xfc,0x60};
+    static const uint8_t call1[]={0x44,0x58},call2[]={0x44,0x3c};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        (!dir_frame(b,cpu->sp,0,0x4149) && !dir_frame(b,cpu->sp,0,0x4165)) ||
+        !dir_frame(b,cpu->sp,2,0x3ad4) || !dir_frame(b,cpu->sp,9,0x435d) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,11) ||
+        !loaded_cd_code_matches(b,0x41a2,wait,sizeof wait) ||
+        !loaded_cd_code_matches(b,0x4148,call1,sizeof call1) ||
+        !loaded_cd_code_matches(b,0x4164,call2,sizeof call2))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x41a2: c.a=1; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x41a4:
+        if (!theron_v1_scene_cold_bus_write(b,0x2059,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 0x41a6:
+        if (!theron_v1_scene_cold_bus_read(b,0x2059,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x41a8: c.pc=(c.p&2u) ? 0x41aa : 0x41a6; n=(c.p&2u) ? 2 : 4; break;
+    case 0x41aa: {
+        uint8_t lo,hi;
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    }
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
+/* Bank $82's $40C4 initializes a world sprite selected by the stage
+ * dispatcher. The return through $3AD4 retains the $435D source caller. */
+static TheronV1LoadedEntryResult loaded_stage_world_sprite(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !dir_frame(b,cpu->sp,0,0x3ad4) || !dir_frame(b,cpu->sp,7,0x435d) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,9))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1SceneColdMappedBus source=*b;
+    source.mpr[2]=0x80;
+    static const uint8_t call[]={0x20,0xb7,0x3a,0x4c,0x01,0x41};
+    if (!loaded_cd_code_matches(&source,0x435b,call,sizeof call))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v;
+    unsigned n;
+#define WR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define WW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define WN(k,t) do { c.pc+=(k); n=(t); } while (0)
+    switch(c.pc) {
+    case 0x40c4:
+        if (!loaded_cd_code_matches(b,0x40c4,(const uint8_t[]){0xa5,0x52},2)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x2052,c.a); nz(&c,c.a); WN(2,4); break;
+    case 0x40c6:
+        if (!loaded_cd_code_matches(b,0x40c6,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); WN(1,2); break;
+    case 0x40c7:
+        if (!loaded_cd_code_matches(b,0x40c7,(const uint8_t[]){0x6a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a=(uint8_t)((c.a>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); WN(1,2); break;
+    case 0x40c8:
+        if (!loaded_cd_code_matches(b,0x40c8,(const uint8_t[]){0x6a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a=(uint8_t)((c.a>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); WN(1,2); break;
+    case 0x40c9:
+        if (!loaded_cd_code_matches(b,0x40c9,(const uint8_t[]){0x8d,0xd5,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47d5,c.a); WN(3,5); break;
+    case 0x40cc:
+        if (!loaded_cd_code_matches(b,0x40cc,(const uint8_t[]){0x8d,0xd6,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47d6,c.a); WN(3,5); break;
+    case 0x40cf:
+        if (!loaded_cd_code_matches(b,0x40cf,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; WN(1,2); break;
+    case 0x40d0:
+        if (!loaded_cd_code_matches(b,0x40d0,(const uint8_t[]){0x69,0x1f},2)) return THERON_LOADED_ENTRY_INVALID;
+        adc(&c,0x1f); WN(2,2); break;
+    case 0x40d2:
+        if (!loaded_cd_code_matches(b,0x40d2,(const uint8_t[]){0x8d,0xd7,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47d7,c.a); WN(3,5); break;
+    case 0x40d5:
+        if (!loaded_cd_code_matches(b,0x40d5,(const uint8_t[]){0xa5,0x55},2)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x2055,c.a); nz(&c,c.a); WN(2,4); break;
+    case 0x40d7:
+        if (!loaded_cd_code_matches(b,0x40d7,(const uint8_t[]){0x4a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a>>=1; c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); WN(1,2); break;
+    case 0x40d8:
+        if (!loaded_cd_code_matches(b,0x40d8,(const uint8_t[]){0xa5,0x54},2)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x2054,c.a); nz(&c,c.a); WN(2,4); break;
+    case 0x40da:
+        if (!loaded_cd_code_matches(b,0x40da,(const uint8_t[]){0x6a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a=(uint8_t)((c.a>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); WN(1,2); break;
+    case 0x40db:
+        if (!loaded_cd_code_matches(b,0x40db,(const uint8_t[]){0x6a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a=(uint8_t)((c.a>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); WN(1,2); break;
+    case 0x40dc:
+        if (!loaded_cd_code_matches(b,0x40dc,(const uint8_t[]){0x6a},1)) return THERON_LOADED_ENTRY_INVALID;
+        v=c.a; c.a=(uint8_t)((c.a>>1)|((c.p&1u)<<7)); c.p=(uint8_t)((c.p&~1u)|(v&1u)); nz(&c,c.a); WN(1,2); break;
+    case 0x40dd:
+        if (!loaded_cd_code_matches(b,0x40dd,(const uint8_t[]){0x8d,0xd8,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47d8,c.a); WN(3,5); break;
+    case 0x40e0:
+        if (!loaded_cd_code_matches(b,0x40e0,(const uint8_t[]){0x8d,0xd9,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47d9,c.a); WN(3,5); break;
+    case 0x40e3:
+        if (!loaded_cd_code_matches(b,0x40e3,(const uint8_t[]){0x18},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.p&=(uint8_t)~1u; WN(1,2); break;
+    case 0x40e4:
+        if (!loaded_cd_code_matches(b,0x40e4,(const uint8_t[]){0x69,0x1e},2)) return THERON_LOADED_ENTRY_INVALID;
+        adc(&c,0x1e); WN(2,2); break;
+    case 0x40e6:
+        if (!loaded_cd_code_matches(b,0x40e6,(const uint8_t[]){0x8d,0xda,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47da,c.a); WN(3,5); break;
+    case 0x40e9:
+        if (!loaded_cd_code_matches(b,0x40e9,(const uint8_t[]){0xa5,0x12},2)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x2012,c.a); nz(&c,c.a); WN(2,4); break;
+    case 0x40eb:
+        if (!loaded_cd_code_matches(b,0x40eb,(const uint8_t[]){0x8d,0xc2,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47c2,c.a); WN(3,5); break;
+    case 0x40ee:
+        if (!loaded_cd_code_matches(b,0x40ee,(const uint8_t[]){0x8d,0xc3,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47c3,c.a); WN(3,5); break;
+    case 0x40f1:
+        if (!loaded_cd_code_matches(b,0x40f1,(const uint8_t[]){0xa5,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x200e,c.a); nz(&c,c.a); WN(2,4); break;
+    case 0x40f3:
+        if (!loaded_cd_code_matches(b,0x40f3,(const uint8_t[]){0xaa},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.x=c.a; nz(&c,c.x); WN(1,2); break;
+    case 0x40f4:
+        if (!loaded_cd_code_matches(b,0x40f4,(const uint8_t[]){0xa5,0x10},2)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x2010,c.a); nz(&c,c.a); WN(2,4); break;
+    case 0x40f6:
+        if (!loaded_cd_code_matches(b,0x40f6,(const uint8_t[]){0x8d,0xbc,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bc,c.a); WN(3,5); break;
+    case 0x40f9:
+        if (!loaded_cd_code_matches(b,0x40f9,(const uint8_t[]){0x8d,0xba,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47ba,c.a); WN(3,5); break;
+    case 0x40fc:
+        if (!loaded_cd_code_matches(b,0x40fc,(const uint8_t[]){0xa5,0x11},2)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x2011,c.a); nz(&c,c.a); WN(2,4); break;
+    case 0x40fe:
+        if (!loaded_cd_code_matches(b,0x40fe,(const uint8_t[]){0x8d,0xbd,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bd,c.a); WN(3,5); break;
+    case 0x4101:
+        if (!loaded_cd_code_matches(b,0x4101,(const uint8_t[]){0x8d,0xbb,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bb,c.a); WN(3,5); break;
+    case 0x4104:
+        if (!loaded_cd_code_matches(b,0x4104,(const uint8_t[]){0x8a},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=c.x; nz(&c,c.a); WN(1,2); break;
+    case 0x4105:
+        if (!loaded_cd_code_matches(b,0x4105,(const uint8_t[]){0xd0,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x4115; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4107:
+        if (!loaded_cd_code_matches(b,0x4107,(const uint8_t[]){0xa9,0xff},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0xff; nz(&c,c.a); WN(2,2); break;
+    case 0x4109:
+        if (!loaded_cd_code_matches(b,0x4109,(const uint8_t[]){0x85,0x51},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x2051,c.a); WN(2,4); break;
+    case 0x410b:
+        if (!loaded_cd_code_matches(b,0x410b,(const uint8_t[]){0x64,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x2050,0); WN(2,4); break;
+    case 0x410d:
+        if (!loaded_cd_code_matches(b,0x410d,(const uint8_t[]){0x9c,0xba,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47ba,0); WN(3,5); break;
+    case 0x4110:
+        if (!loaded_cd_code_matches(b,0x4110,(const uint8_t[]){0x9c,0xbb,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bb,0); WN(3,5); break;
+    case 0x4113:
+        if (!loaded_cd_code_matches(b,0x4113,(const uint8_t[]){0x80,0x33},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (1) { c.pc=0x4148; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4115:
+        if (!loaded_cd_code_matches(b,0x4115,(const uint8_t[]){0x3a},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.a; nz(&c,c.a); WN(1,2); break;
+    case 0x4116:
+        if (!loaded_cd_code_matches(b,0x4116,(const uint8_t[]){0xd0,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x4126; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4118:
+        if (!loaded_cd_code_matches(b,0x4118,(const uint8_t[]){0x64,0x51},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x2051,0); WN(2,4); break;
+    case 0x411a:
+        if (!loaded_cd_code_matches(b,0x411a,(const uint8_t[]){0x9c,0xbc,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bc,0); WN(3,5); break;
+    case 0x411d:
+        if (!loaded_cd_code_matches(b,0x411d,(const uint8_t[]){0x9c,0xbd,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bd,0); WN(3,5); break;
+    case 0x4120:
+        if (!loaded_cd_code_matches(b,0x4120,(const uint8_t[]){0xa9,0x01},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x01; nz(&c,c.a); WN(2,2); break;
+    case 0x4122:
+        if (!loaded_cd_code_matches(b,0x4122,(const uint8_t[]){0x85,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x2050,c.a); WN(2,4); break;
+    case 0x4124:
+        if (!loaded_cd_code_matches(b,0x4124,(const uint8_t[]){0x80,0x22},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (1) { c.pc=0x4148; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4126:
+        if (!loaded_cd_code_matches(b,0x4126,(const uint8_t[]){0x3a},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.a; nz(&c,c.a); WN(1,2); break;
+    case 0x4127:
+        if (!loaded_cd_code_matches(b,0x4127,(const uint8_t[]){0xd0,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x4137; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4129:
+        if (!loaded_cd_code_matches(b,0x4129,(const uint8_t[]){0xa9,0x01},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0x01; nz(&c,c.a); WN(2,2); break;
+    case 0x412b:
+        if (!loaded_cd_code_matches(b,0x412b,(const uint8_t[]){0x85,0x51},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x2051,c.a); WN(2,4); break;
+    case 0x412d:
+        if (!loaded_cd_code_matches(b,0x412d,(const uint8_t[]){0x64,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x2050,0); WN(2,4); break;
+    case 0x412f:
+        if (!loaded_cd_code_matches(b,0x412f,(const uint8_t[]){0x9c,0xba,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47ba,0); WN(3,5); break;
+    case 0x4132:
+        if (!loaded_cd_code_matches(b,0x4132,(const uint8_t[]){0x9c,0xbb,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bb,0); WN(3,5); break;
+    case 0x4135:
+        if (!loaded_cd_code_matches(b,0x4135,(const uint8_t[]){0x80,0x11},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (1) { c.pc=0x4148; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4137:
+        if (!loaded_cd_code_matches(b,0x4137,(const uint8_t[]){0x3a},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.a; nz(&c,c.a); WN(1,2); break;
+    case 0x4138:
+        if (!loaded_cd_code_matches(b,0x4138,(const uint8_t[]){0xd0,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x4148; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x413a:
+        if (!loaded_cd_code_matches(b,0x413a,(const uint8_t[]){0x64,0x51},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x2051,0); WN(2,4); break;
+    case 0x413c:
+        if (!loaded_cd_code_matches(b,0x413c,(const uint8_t[]){0x9c,0xbc,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bc,0); WN(3,5); break;
+    case 0x413f:
+        if (!loaded_cd_code_matches(b,0x413f,(const uint8_t[]){0x9c,0xbd,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47bd,0); WN(3,5); break;
+    case 0x4142:
+        if (!loaded_cd_code_matches(b,0x4142,(const uint8_t[]){0xa9,0xff},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a=0xff; nz(&c,c.a); WN(2,2); break;
+    case 0x4144:
+        if (!loaded_cd_code_matches(b,0x4144,(const uint8_t[]){0x85,0x50},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x2050,c.a); WN(2,4); break;
+    case 0x4146:
+        if (!loaded_cd_code_matches(b,0x4146,(const uint8_t[]){0x80,0x00},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (1) { c.pc=0x4148; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4148:
+        if (!loaded_cd_code_matches(b,0x4148,(const uint8_t[]){0x44,0x58},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x41) || !push(b,&c,0x49)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x41a2; n=8; break;
+    case 0x414a:
+        if (!loaded_cd_code_matches(b,0x414a,(const uint8_t[]){0xc6,0x5a},2)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x205a,v); --v; WW(0x205a,v); nz(&c,v); WN(2,6); break;
+    case 0x414c:
+        if (!loaded_cd_code_matches(b,0x414c,(const uint8_t[]){0xad,0xc3,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x47c3,c.a); nz(&c,c.a); WN(3,5); break;
+    case 0x414f:
+        if (!loaded_cd_code_matches(b,0x414f,(const uint8_t[]){0x29,0x7f},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a &= 0x7f; nz(&c,c.a); WN(2,2); break;
+    case 0x4151:
+        if (!loaded_cd_code_matches(b,0x4151,(const uint8_t[]){0x3a},1)) return THERON_LOADED_ENTRY_INVALID;
+        --c.a; nz(&c,c.a); WN(1,2); break;
+    case 0x4152:
+        if (!loaded_cd_code_matches(b,0x4152,(const uint8_t[]){0x8d,0xc3,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47c3,c.a); WN(3,5); break;
+    case 0x4155:
+        if (!loaded_cd_code_matches(b,0x4155,(const uint8_t[]){0xd0,0x0b},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x4162; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4157:
+        if (!loaded_cd_code_matches(b,0x4157,(const uint8_t[]){0xad,0xc2,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x47c2,c.a); nz(&c,c.a); WN(3,5); break;
+    case 0x415a:
+        if (!loaded_cd_code_matches(b,0x415a,(const uint8_t[]){0x09,0x80},2)) return THERON_LOADED_ENTRY_INVALID;
+        c.a |= 0x80; nz(&c,c.a); WN(2,2); break;
+    case 0x415c:
+        if (!loaded_cd_code_matches(b,0x415c,(const uint8_t[]){0x8d,0xc3,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x47c3,c.a); WN(3,5); break;
+    case 0x415f:
+        if (!loaded_cd_code_matches(b,0x415f,(const uint8_t[]){0x20,0x75,0x41},3)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x41) || !push(b,&c,0x61)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x4175; n=7; break;
+    case 0x4162:
+        if (!loaded_cd_code_matches(b,0x4162,(const uint8_t[]){0x64,0x5a},2)) return THERON_LOADED_ENTRY_INVALID;
+        WW(0x205a,0); WN(2,4); break;
+    case 0x4164:
+        if (!loaded_cd_code_matches(b,0x4164,(const uint8_t[]){0x44,0x3c},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!push(b,&c,0x41) || !push(b,&c,0x65)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x41a2; n=8; break;
+    case 0x4166:
+        if (!loaded_cd_code_matches(b,0x4166,(const uint8_t[]){0xad,0xbc,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x47bc,c.a); nz(&c,c.a); WN(3,5); break;
+    case 0x4169:
+        if (!loaded_cd_code_matches(b,0x4169,(const uint8_t[]){0x0d,0xbd,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x47bd,v); c.a|=v; nz(&c,c.a); WN(3,5); break;
+    case 0x416c:
+        if (!loaded_cd_code_matches(b,0x416c,(const uint8_t[]){0x0d,0xba,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x47ba,v); c.a|=v; nz(&c,c.a); WN(3,5); break;
+    case 0x416f:
+        if (!loaded_cd_code_matches(b,0x416f,(const uint8_t[]){0x0d,0xbb,0x47},3)) return THERON_LOADED_ENTRY_INVALID;
+        WR(0x47bb,v); c.a|=v; nz(&c,c.a); WN(3,5); break;
+    case 0x4172:
+        if (!loaded_cd_code_matches(b,0x4172,(const uint8_t[]){0xd0,0xd6},2)) return THERON_LOADED_ENTRY_INVALID;
+        if (!(c.p&2u)) { c.pc=0x414a; n=4; } else { c.pc+=2; n=2; } break;
+    case 0x4174:
+        if (!loaded_cd_code_matches(b,0x4174,(const uint8_t[]){0x60},1)) return THERON_LOADED_ENTRY_INVALID;
+        c.sp=(uint8_t)(c.sp+2u); c.pc=0x3ad5; n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef WR
+#undef WW
+#undef WN
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* Bank $82's $40BC initializes the sprite descriptor before calling
+ * $41AB. The far trampoline retains its saved banks and stage caller. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_init(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0x64,0x0e,0x64,0x0f,0x20,0xab,0x41,0x60};
+    static const uint8_t caller[]={0x20,0xb7,0x3a,0x4c,0xf9,0x40};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !dir_frame(b,cpu->sp,0,0x3ad4) || !dir_frame(b,cpu->sp,7,0x436f) ||
+        !dir_frame(b,cpu->sp,9,0x42bc) || !dir_frame(b,cpu->sp,11,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,9) ||
+        !loaded_cd_code_matches(b,0x40bc,code,sizeof code))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1SceneColdMappedBus source=*b;
+    source.mpr[2]=0x80;
+    if (!loaded_cd_code_matches(&source,0x436d,caller,sizeof caller))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch(c.pc) {
+    case 0x40bc: case 0x40be:
+        if (!theron_v1_scene_cold_bus_write(b,c.pc==0x40bc ? 0x200e : 0x200f,0))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 0x40c0:
+        if (!push(b,&c,0x40) || !push(b,&c,0xc2))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x41ab; n=7; break;
+    case 0x40c3:
+        if (!dir_frame(b,c.sp,0,0x3ad4)) return THERON_LOADED_ENTRY_INVALID;
+        c.sp=(uint8_t)(c.sp+2u); c.pc=0x3ad5; n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $4361 is a stage-command entry, distinct from the startup BRAM
+ * routine at the same address. The stream pointer is saved as data
+ * beneath the $42BC/$429C frames by the source at $4295. */
+static TheronV1LoadedEntryResult loaded_stage_stream_command(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0xc8,0xb1,0x1c,0x85,0x15,0xc8,0xb1,0x1c,
+        0x85,0x14,0xa9,0x14,0x20,0xb7,0x3a,0x4c,0xf9,0x40};
+    static const uint8_t caller[]={0xa5,0x1c,0x48,0xa5,0x1d,0x48,0x44,0x09};
+    static const uint8_t dispatch[]={0x20,0xcc,0x40,0x60};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[7]!=0 ||
+        !dir_frame(b,cpu->sp,0,0x42bc) || !dir_frame(b,cpu->sp,2,0x429c) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,0))
+        return THERON_LOADED_ENTRY_INVALID;
+    if (!loaded_cd_code_matches(b,0x4361,code,sizeof code) ||
+        !loaded_cd_code_matches(b,0x4295,caller,sizeof caller) ||
+        !loaded_cd_code_matches(b,0x42ba,dispatch,sizeof dispatch))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t lo,hi;
+    unsigned n=0;
+    switch(c.pc) {
+    case 0x4361: case 0x4366:
+        ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x4362: case 0x4367:
+        if (!theron_v1_scene_cold_bus_read(b,0x201c,&lo) ||
+            !theron_v1_scene_cold_bus_read(b,0x201d,&hi) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)((lo|((uint16_t)hi<<8))+c.y),&c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x4364: case 0x4369:
+        if (!theron_v1_scene_cold_bus_write(b,c.pc==0x4364 ? 0x2015 : 0x2014,c.a))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 0x436b: c.a=0x14; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x436d:
+        if (!push(b,&c,0x43) || !push(b,&c,0x6f))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x3ab7; n=7; break;
+    case 0x4370: c.pc=0x40f9; n=4; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n;
+    return THERON_LOADED_ENTRY_STEP;
+}
+
+/* $48FC streams palette words to VCE. The source caller is the
+ * $40B8 sprite setup inside the $4440 far call. */
+static TheronV1LoadedEntryResult loaded_stage_sprite_palette(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t call[]={0x20,0xfc,0x48,0x60};
+    static const uint8_t code[]={
+        0xc6,0x5a,0xa5,0x02,0x8d,0x02,0x04,0xa5,0x03,0x8d,0x03,0x04,
+        0xc2,0xb1,0x00,0x8d,0x04,0x04,0xc8,0xb1,0x00,0x8d,0x05,0x04,
+        0xc8,0xd0,0x02,0xe6,0x01,0xca,0xd0,0xed,0x64,0x5a,0x60};
+    static const uint8_t outer[]={0x20,0xb7,0x3a,0x4c,0xf5,0x40};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 ||
+        b->mpr[3]!=0x68 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !loaded_cd_code_matches(b,0x40b8,call,sizeof call) ||
+        !loaded_cd_code_matches(b,0x48fc,code,sizeof code))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1SceneColdMappedBus source=*b; source.mpr[2]=0x80;
+    if (!loaded_cd_code_matches(&source,0x4440,outer,sizeof outer))
+        return THERON_LOADED_ENTRY_INVALID;
+    bool returning=cpu->pc==0x40bbu;
+    unsigned off=returning ? 0u : 2u;
+    if ((returning ? !dir_frame(b,cpu->sp,0,0x3ad4) : !dir_frame(b,cpu->sp,0,0x40ba)) ||
+        !dir_frame(b,cpu->sp,off,0x3ad4) || !dir_frame(b,cpu->sp,off+7u,0x4442) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,off+9u))
+        return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    unsigned n;
+#define VR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define VW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+    switch(c.pc) {
+    case 0x48fc: case 0x4917: {
+        uint16_t a=c.pc==0x48fc ? 0x205a : 0x2001;
+        VR(a,v); v=(uint8_t)(v+(c.pc==0x48fc ? -1 : 1)); VW(a,v);
+        nz(&c,v); c.pc+=2; n=6; break;
+    }
+    case 0x48fe: case 0x4903:
+        VR(c.pc==0x48fe ? 0x2002 : 0x2003,c.a); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x4900: case 0x4905: case 0x490b: case 0x4911:
+        VW(c.pc==0x4900 ? 0x0402 : c.pc==0x4905 ? 0x0403 :
+            c.pc==0x490b ? 0x0404 : 0x0405,c.a);
+        c.pc+=3; n=5; break;
+    case 0x4908: c.y=0; ++c.pc; n=2; break; /* CLY preserves flags */
+    case 0x4909: case 0x490f:
+        VR(0x2000,lo); VR(0x2001,hi);
+        VR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a);
+        nz(&c,c.a); c.pc+=2; n=7; break;
+    case 0x490e: case 0x4914: ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x4915: c.pc=(c.p&2u) ? 0x4917 : 0x4919; n=(c.p&2u) ? 2 : 4; break;
+    case 0x4919: --c.x; nz(&c,c.x); ++c.pc; n=2; break;
+    case 0x491a: c.pc=(c.p&2u) ? 0x491c : 0x4909; n=(c.p&2u) ? 2 : 4; break;
+    case 0x491c: VW(0x205a,0); c.pc+=2; n=4; break;
+    case 0x491e:
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi) || lo!=0xba || hi!=0x40)
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x40bb; n=7; break;
+    case 0x40bb:
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi) || lo!=0xd4 || hi!=0x3a)
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x3ad5; n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef VR
+#undef VW
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
+/* The stage command table enters one of three VDC control updates.
+ * The stream dispatcher pushes $432A above its saved stream pointer. */
+static TheronV1LoadedEntryResult loaded_stage_stream_vdc_control(
+    TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={
+        0xa5,0xf3,0x29,0x7f,0x85,0xf3,0x80,0x10,
+        0xa5,0xf3,0x09,0x80,0x29,0xbf,0x85,0xf3,0x80,0x06,
+        0xa5,0xf3,0x09,0xc0,0x85,0xf3,0xc6,0x5a,0x03,0x05,
+        0xa5,0xf3,0x8d,0x02,0x00,0x64,0x5a,0x60};
+    static const uint8_t caller[]={0xa9,0x43,0x48,0xa9,0x2a,0x48,0x6c,0x1c,0x20};
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x69 || b->mpr[5]!=0x6a ||
+        b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+        !dir_frame(b,cpu->sp,0,0x432a) || !theron_v1_native_stage_root_frame(b,cpu->sp,4) ||
+        !loaded_cd_code_matches(b,0x4322,caller,sizeof caller))
+        return THERON_LOADED_ENTRY_INVALID;
+    uint16_t base;
+    if (loaded_cd_code_matches(b,0x7495,code,sizeof code)) base=0x7495;
+    else if (loaded_cd_code_matches(b,0x7497,code,sizeof code)) base=0x7497;
+    else return THERON_LOADED_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    uint8_t v;
+    switch((uint16_t)(c.pc-base)) {
+    case 0: case 8: case 18:
+        if (!theron_v1_scene_cold_bus_read(b,0x20f3,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 2: c.a&=0x7f; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 10: c.a|=0x80; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 12: c.a&=0xbf; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 20: c.a|=0xc0; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 4: case 14: case 22:
+        if (!theron_v1_scene_cold_bus_write(b,0x20f3,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 6: case 16: c.pc=(uint16_t)(base+24u); n=4; break;
+    case 24:
+        if (!theron_v1_scene_cold_bus_read(b,0x205a,&v)) return THERON_LOADED_ENTRY_INVALID;
+        --v;
+        if (!theron_v1_scene_cold_bus_write(b,0x205a,v)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,v); c.pc+=2; n=6; break;
+    case 26:
+        if (!b->storage.write_other ||
+            !b->storage.write_other(b->storage.other_context,0x1fe000u,5))
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 28:
+        if (!theron_v1_scene_cold_bus_read(b,0x20f3,&c.a)) return THERON_LOADED_ENTRY_INVALID;
+        nz(&c,c.a); c.pc+=2; n=4; break;
+    case 30:
+        if (!theron_v1_scene_cold_bus_write(b,0x0002,c.a)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=3; n=5; break;
+    case 33:
+        if (!theron_v1_scene_cold_bus_write(b,0x205a,0)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 35: {
+        uint8_t lo,hi;
+        if (!dir_pop(b,&c,&lo) || !dir_pop(b,&c,&hi) || lo!=0x2a || hi!=0x43)
+            return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0x432b; n=7; break;
+    }
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
+
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        ((cpu->pc>=0x48fcu && cpu->pc<=0x491eu && dir_frame(b,cpu->sp,0,0x40ba)) ||
+         (cpu->pc==0x40bbu && dir_frame(b,cpu->sp,0,0x3ad4) && dir_frame(b,cpu->sp,7,0x4442))))
+        return loaded_stage_sprite_palette(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
+        cpu->pc>=0x7495u && cpu->pc<=0x74bau && dir_frame(b,cpu->sp,0,0x432a))
+        return loaded_stage_stream_vdc_control(b,cpu,cycles);
+
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68) {
+        if (cpu->pc>=0x49fau && cpu->pc<=0x4a08u &&
+            loaded_sprite_render_frame(b,cpu->sp,0))
+            return loaded_sprite_render_dispatch(b,cpu,cycles);
+        unsigned depth=0;
+        if ((cpu->pc>=0x4a09u && cpu->pc<=0x4b23u)) depth=2;
+        if ((cpu->pc>=0x491fu && cpu->pc<=0x4942u) ||
+            (cpu->pc>=0x4b24u && cpu->pc<=0x4b3bu)) depth=4;
+        if (depth && theron_v1_native_irq_scene_owns(b,cpu) &&
+            loaded_sprite_render_frame(b,cpu->sp,depth))
+            return theron_v1_native_irq_graphics_step(b,cpu,cycles) ?
+                THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    }
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x43d6u && cpu->pc<=0x4416u && (dir_frame(b,cpu->sp,0,0x430a) || dir_frame(b,cpu->sp,0,0x4380)))
+        return loaded_stage_sprite_tile_address(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x458eu && cpu->pc<=0x45a5u && dir_frame(b,cpu->sp,0,0x423f))
+        return loaded_stage_sprite_cursor(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x4358u && cpu->pc<=0x4385u &&
+        (dir_frame(b,cpu->sp,(cpu->pc>=0x4373u && cpu->pc<=0x4381u)?1u:0u,0x4331) ||
+         dir_frame(b,cpu->sp,(cpu->pc>=0x4373u && cpu->pc<=0x4381u)?1u:0u,0x4354)))
+        return loaded_stage_sprite_stride(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x4386u && cpu->pc<=0x43a0u &&
+        (dir_frame(b,cpu->sp,(cpu->pc>0x4386u && cpu->pc<0x43a0u)?1u:0u,0x4329) ||
+         dir_frame(b,cpu->sp,(cpu->pc>0x4386u && cpu->pc<0x43a0u)?1u:0u,0x434a)))
+        return loaded_stage_sprite_descriptor_copy(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x43a1u && cpu->pc<=0x43d5u &&
+        (dir_frame(b,cpu->sp,0,0x431c) || dir_frame(b,cpu->sp,0,0x4344)))
+        return loaded_stage_sprite_descriptor_address(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x42dbu && cpu->pc<=0x4357u && dir_frame(b,cpu->sp,0,0x4223))
+        return loaded_stage_sprite_position(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x44a2u && cpu->pc<=0x458du) {
+        /* The same bank also contains startup callers of $4552.
+         * Select this owner only with the sprite update's complete frame. */
+        static const unsigned depths[]={0,1,2,4};
+        for (unsigned i=0;i<sizeof depths/sizeof depths[0];i++) {
+            unsigned d=depths[i];
+            if (dir_frame(b,cpu->sp,d,0x421b) && loaded_sprite_update_frame(b,cpu->sp,d+2u))
+                return loaded_stage_sprite_color(b,cpu,cycles);
+        }
+    }
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x4215u && cpu->pc<=0x424au)
+        return loaded_stage_sprite_update(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x4175u && cpu->pc<=0x41a1u)
+        return loaded_stage_sprite_scroll(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x41abu && cpu->pc<=0x4214u)
+        return loaded_stage_sprite_records(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x41a2u && cpu->pc<=0x41aau &&
+        (dir_frame(b,cpu->sp,0,0x4149) || dir_frame(b,cpu->sp,0,0x4165)))
+        return loaded_stage_world_sprite_wait(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x40c4u && cpu->pc<=0x4174u &&
+        dir_frame(b,cpu->sp,0,0x3ad4) && dir_frame(b,cpu->sp,7,0x435d))
+        return loaded_stage_world_sprite(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x82 && b->mpr[3]==0x68 &&
+        cpu->pc>=0x40bcu && cpu->pc<=0x40c3u)
+        return loaded_stage_sprite_init(b,cpu,cycles);
+    if (b && cpu && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
+        cpu->pc>=0x4361u && cpu->pc<=0x4370u &&
+        dir_frame(b,cpu->sp,0,0x42bc) && dir_frame(b,cpu->sp,2,0x429c))
+        return loaded_stage_stream_command(b,cpu,cycles);
     /* $5CBF overlaps the JP list-service routine. The US caller's
      * JSR identifies the selected helper even when its body is damaged. */
     if (cpu && b && b->mpr[2]==0x80 && b->mpr[3]==0x68 &&
@@ -25153,6 +27776,70 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     if (theron_v1_native_stage_far_work_owns(cpu->pc))
         return theron_v1_native_stage_far_work_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x80 && b->mpr[3]==0x81 &&
+        cpu->pc>=0x4345u && cpu->pc<=0x435eu) {
+        if (!b->bound || (cpu->p&0x28u) || b->mpr[0]!=0xff || b->mpr[1]!=0xf8 ||
+            b->mpr[4]!=0x69 || b->mpr[5]!=0x6a || b->mpr[6]!=0x6b || b->mpr[7]!=0 ||
+            !theron_v1_native_stage_root_frame(b,cpu->sp,0))
+            return THERON_LOADED_ENTRY_INVALID;
+        TheronV1ColdCpu c=*cpu;
+        unsigned n=0;
+        uint8_t lo,hi;
+#define DR(a,d) do { if (!theron_v1_scene_cold_bus_read(b,(a),&(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define DW(a,d) do { if (!theron_v1_scene_cold_bus_write(b,(a),(d))) return THERON_LOADED_ENTRY_INVALID; } while (0)
+        switch(c.pc) {
+        case 0x4345:
+            if (!loaded_cd_code_matches(b,0x4345,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+            ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0x4346:
+            if (!loaded_cd_code_matches(b,0x4346,(const uint8_t[]){0xb1,0x1c},2)) return THERON_LOADED_ENTRY_INVALID;
+            DR(0x201c,lo); DR(0x201d,hi); DR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); c.pc+=2; n=7; break;
+        case 0x4348:
+            if (!loaded_cd_code_matches(b,0x4348,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+            ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0x4349:
+            if (!loaded_cd_code_matches(b,0x4349,(const uint8_t[]){0x85,0x0e},2)) return THERON_LOADED_ENTRY_INVALID;
+            DW(0x200e,c.a); c.pc+=2; n=4; break;
+        case 0x434b:
+            if (!loaded_cd_code_matches(b,0x434b,(const uint8_t[]){0xb1,0x1c},2)) return THERON_LOADED_ENTRY_INVALID;
+            DR(0x201c,lo); DR(0x201d,hi); DR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); c.pc+=2; n=7; break;
+        case 0x434d:
+            if (!loaded_cd_code_matches(b,0x434d,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+            ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0x434e:
+            if (!loaded_cd_code_matches(b,0x434e,(const uint8_t[]){0x85,0x10},2)) return THERON_LOADED_ENTRY_INVALID;
+            DW(0x2010,c.a); c.pc+=2; n=4; break;
+        case 0x4350:
+            if (!loaded_cd_code_matches(b,0x4350,(const uint8_t[]){0xb1,0x1c},2)) return THERON_LOADED_ENTRY_INVALID;
+            DR(0x201c,lo); DR(0x201d,hi); DR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); c.pc+=2; n=7; break;
+        case 0x4352:
+            if (!loaded_cd_code_matches(b,0x4352,(const uint8_t[]){0x85,0x11},2)) return THERON_LOADED_ENTRY_INVALID;
+            DW(0x2011,c.a); c.pc+=2; n=4; break;
+        case 0x4354:
+            if (!loaded_cd_code_matches(b,0x4354,(const uint8_t[]){0xc8},1)) return THERON_LOADED_ENTRY_INVALID;
+            ++c.y; nz(&c,c.y); ++c.pc; n=2; break;
+        case 0x4355:
+            if (!loaded_cd_code_matches(b,0x4355,(const uint8_t[]){0xb1,0x1c},2)) return THERON_LOADED_ENTRY_INVALID;
+            DR(0x201c,lo); DR(0x201d,hi); DR((uint16_t)((lo|((uint16_t)hi<<8))+c.y),c.a); nz(&c,c.a); c.pc+=2; n=7; break;
+        case 0x4357:
+            if (!loaded_cd_code_matches(b,0x4357,(const uint8_t[]){0x85,0x12},2)) return THERON_LOADED_ENTRY_INVALID;
+            DW(0x2012,c.a); c.pc+=2; n=4; break;
+        case 0x4359:
+            if (!loaded_cd_code_matches(b,0x4359,(const uint8_t[]){0xa9,0x04},2)) return THERON_LOADED_ENTRY_INVALID;
+            c.a=4; nz(&c,c.a); c.pc+=2; n=2; break;
+        case 0x435b:
+            if (!loaded_cd_code_matches(b,0x435b,(const uint8_t[]){0x20,0xb7,0x3a},3)) return THERON_LOADED_ENTRY_INVALID;
+            if (!push(b,&c,0x43) || !push(b,&c,0x5d)) return THERON_LOADED_ENTRY_INVALID;
+            c.pc=0x3ab7; n=7; break;
+        case 0x435e:
+            if (!loaded_cd_code_matches(b,0x435e,(const uint8_t[]){0x4c,0x01,0x41},3)) return THERON_LOADED_ENTRY_INVALID;
+            c.pc=0x4101; n=4; break;
+        default: return THERON_LOADED_ENTRY_INVALID;
+        }
+#undef DR
+#undef DW
+        *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+    }
     if (theron_v1_native_stage_far_owns(cpu->pc) &&
         ((cpu->pc!=0x460fu && cpu->pc!=0x4612u && cpu->pc!=0x45f0u &&
           cpu->pc!=0x45f2u && cpu->pc!=0x45f5u) || (b && b->mpr[2]==0x80)))

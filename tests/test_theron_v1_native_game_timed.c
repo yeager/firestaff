@@ -5085,6 +5085,75 @@ int main(int argc,char **argv)
           &rectangle_vector)==THERON_NATIVE_GAME_TIMED_STEP);
         assert(host->cpu.pc==0x4599 && game.scene_init_subphase==0);
 
+        /* The rectangle continuation calls the shared divider with a
+         * different bank and return frame. */
+        const uint8_t divide_frame[]={0,0x27,0x46,0x6d,0x9b,0xcd,0,0x7d,0x45,
+          0x97,0xd3,0x27,0x46,0x69,0x02,0x41};
+        for(unsigned i=0;i<sizeof divide_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f0u+i),divide_frame[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0xdd02,.sp=0xef,.p=1,.x=0x4c};
+        TheronV1NativeMainInit divide_state={.active=true,.inner=true,.target=0xdcdb,
+          .next_pc=0xcd9c,.saved_mpr=0x69,.inner_saved_mpr=0x6d};
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x5abf);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2011,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2012,0));
+        for(unsigned i=0;i<10 && host->cpu.pc!=0xdd05;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0xdd05 && host->cpu.sp==0xef);
+        host->cpu=(TheronV1ColdCpu){.pc=0x5ac9,.sp=0xed,.p=1,.x=0x4c};
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x5acb);
+        uint8_t divisor_count=0;
+        assert(theron_v1_scene_cold_bus_read(&host->bus,0x20c4,&divisor_count) && divisor_count==0x4c);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x200d,0x4c));
+        host->cpu=(TheronV1ColdCpu){.pc=0x5b0c,.sp=0xed,.p=1};
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0x5b0e &&
+          host->cpu.x==0x4c);
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xdd05 &&
+          host->cpu.sp==0xef);
+        host->cpu=(TheronV1ColdCpu){.pc=0xdd07,.sp=0xef,.p=1};
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xdd08 &&
+          host->cpu.sp==0xf0);
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xdd09 &&
+          host->cpu.sp==0xf0);
+
+        /* The rectangle reaches the shared clip body with its own
+         *  return chain and restored X. */
+        const uint8_t clip_frame[]={0x27,0x46,0x6d,0x9b,0xcd,0,0x7d,0x45,
+          0x97,0xd3,0x27,0x46,0x69,0x02,0x41};
+        for(unsigned i=0;i<sizeof clip_frame;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x21f1u+i),clip_frame[i]));
+        host->cpu=(TheronV1ColdCpu){.pc=0xdd09,.sp=0xf0,.p=2,.x=0};
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xdd0b);
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP && host->cpu.pc==0xdd0d);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f1,0));
+        TheronV1ColdCpu bad_clip={.pc=0xdd09,.sp=0xf0,.p=2};
+        assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+          &bad_clip,&eighth_cycles)==THERON_MAIN_INIT_INVALID);
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x21f1,0x27));
+
+        /* The rectangle clip can skip the far call and return through
+         * its original wrapper. */
+        for(unsigned i=0;i<4;i++)
+          assert(theron_v1_scene_cold_bus_write(&host->bus,(uint16_t)(0x2988u+i),0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2990,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2994,0));
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x298c,0));
+        host->cpu=(TheronV1ColdCpu){.pc=0xdd47,.sp=0xf0,.p=0,.x=0};
+        assert(theron_v1_scene_cold_bus_write(&host->bus,0x2970,0));
+        for(unsigned i=0;i<20 && host->cpu.pc!=0x4628;i++)
+          assert(theron_v1_native_main_init_step(&tail_source,&divide_state,&host->bus,
+            &host->cpu,&eighth_cycles)==THERON_MAIN_INIT_STEP);
+        assert(host->cpu.pc==0x4628 && host->cpu.sp==0xf2);
+
         /* The $D75E far call must remain with main init at $D2CA. */
         for(unsigned bank=0x68;bank<=0x6e;bank++)
           project(&host->bus,t2,n2,false,false,bank,0x4000,8192,2);

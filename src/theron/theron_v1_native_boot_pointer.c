@@ -1092,6 +1092,36 @@ bool theron_v1_native_stage_root_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
         if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&lo) ||
             !rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&hi)) return false;
         if (lo==0x1d && hi==0x40) return true;
+        /* Regional stage retains $4D60 beneath $42BC/$429C while
+         * the far trampoline temporarily maps bank $82. */
+        if (lo==0xbc && hi==0x42 && b->mpr[2]==0x82 &&
+            (b->mpr[3]==0x68 || b->mpr[3]==0x81) &&
+            b->mpr[4]==0x69 && b->mpr[5]==0x6a && b->mpr[6]==0x6b &&
+            b->mpr[0]==0xff && b->mpr[1]==0xf8 && b->mpr[7]==0) {
+            static const uint8_t outer[]={0x9c,0x42,0x60,0x4d};
+            bool frames=true;
+            for (unsigned j=0;j<sizeof outer;j++) {
+                uint16_t a=(uint16_t)(0x2100u|(uint8_t)(sp+off+3u+j));
+                uint8_t v;
+                if (!rd(b,a,&v) || v!=outer[j]) frames=false;
+            }
+            if (frames) {
+                TheronV1SceneColdMappedBus view=*b;
+                view.mpr[2]=0x80;
+                static const struct { uint16_t address; uint8_t size; uint8_t code[4]; } spans[]={
+                    {0x42ba,3,{0x20,0xcc,0x40}},
+                    {0x429b,2,{0x44,0x09}},
+                    {0x4d60,3,{0xad,0xc1,0x4e}}
+                };
+                for (unsigned j=0;j<sizeof spans/sizeof spans[0];j++)
+                    for (unsigned k=0;k<spans[j].size;k++) {
+                        uint8_t v;
+                        if (!rd(&view,(uint16_t)(spans[j].address+k),&v) ||
+                            v!=spans[j].code[k]) return false;
+                    }
+                return true;
+            }
+        }
         if (lo==0xbc && hi==0x42) {
             uint8_t l,h;
             if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+3u)),&l) ||
@@ -2309,8 +2339,16 @@ bool theron_v1_native_stage_far_cursor_frame(TheronV1SceneColdMappedBus *b,
         {0x6e38,0x6de1,0x41},{0x6e38,0x6df2,0x30},
         {0x6e3c,0x6de1,0x41},{0x6e3c,0x6df2,0x30}
     };
-    if (!b || !b->bound || b->mpr[1]!=0xf8 || b->mpr[3]!=0x81 ||
+    if (!b || !b->bound || b->mpr[1]!=0xf8 ||
         (wrapper!=0x6e86u && wrapper!=0x6e8eu)) return false;
+    TheronV1SceneColdMappedBus source=*b;
+    if (b->mpr[3]!=0x81) {
+        /* The far trampoline saves bank $81 beneath its own return
+         * while mapping $68. Read the caller through that saved bank. */
+        if (b->mpr[2]!=0x82 || b->mpr[3]!=0x68 || off<4u ||
+            !stage_zero_frame(b,sp,off-4u,0x81,0x80)) return false;
+        source.mpr[3]=0x81;
+    }
     for (unsigned i=0;i<sizeof frames/sizeof frames[0];i++) {
         uint16_t inner=frames[i].inner,caller=frames[i].caller;
         unsigned saved=wrapper==0x6e86u ? 1u : 0u;
@@ -2323,12 +2361,12 @@ bool theron_v1_native_stage_far_cursor_frame(TheronV1SceneColdMappedBus *b,
             !stage_zero_frame(b,sp,off+10u+saved,0x9c,0x42) ||
             !theron_v1_native_stage_root_frame(b,sp,off+8u+saved)) continue;
         uint8_t op,delta;
-        if (!rd(b,(uint16_t)(caller-1u),&op) || op!=0x44 ||
-            !rd(b,caller,&delta) || delta!=frames[i].delta) return false;
+        if (!rd(&source,(uint16_t)(caller-1u),&op) || op!=0x44 ||
+            !rd(&source,caller,&delta) || delta!=frames[i].delta) return false;
         static const uint8_t calls[]={0x20,0x80,0x6e,0x68,0x20,0x88,0x6e};
         uint16_t start=inner<0x6e30u ? 0x6e1bu : 0x6e36u;
         for (unsigned j=0;j<sizeof calls;j++)
-            if (!rd(b,(uint16_t)(start+j),&op) || op!=calls[j]) return false;
+            if (!rd(&source,(uint16_t)(start+j),&op) || op!=calls[j]) return false;
         return true;
     }
     return false;
@@ -2409,6 +2447,15 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *b,
         case 0x3acf: case 0x3ad0: case 0x3ad1: case 0x3ad2: saved=7; break;
         default: break;
         }
+        /* At TAM3 the restored bank has been popped into A but is
+         * not yet visible in the live mapping. Validate the caller
+         * through that pending source mapping without changing the bus. */
+        TheronV1SceneColdMappedBus frame_view=*b;
+        if (cpu->pc==0x3adfu && cpu->a==0x81 && b->mpr[2]==0x82 &&
+            b->mpr[3]==0x68 && (stage_zero_frame(b,cpu->sp,0,0x80,0x86) ||
+                stage_zero_frame(b,cpu->sp,0,0x80,0x8e))) {
+            frame_view.mpr[3]=0x81;
+        }
         if (cpu->pc>=0x3ad5u) {
             switch(cpu->pc) {
             case 0x3ad5: saved=5; break;
@@ -2435,9 +2482,25 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *b,
              !stage_zero_frame(b,cpu->sp,saved,0xd1,0x44) &&
              !stage_zero_frame(b,cpu->sp,saved,0xdc,0x44) &&
              !stage_zero_frame(b,cpu->sp,saved,0xe3,0x44) &&
-             !stage_far_pad_frame(b,cpu->sp,saved)) ||
-            (!stage_far_pad_frame(b,cpu->sp,saved) &&
-             !theron_v1_native_stage_root_frame(b,cpu->sp,saved+2u))) return false;
+             !stage_zero_frame(b,cpu->sp,saved,0x6f,0x43) &&
+             !stage_zero_frame(b,cpu->sp,saved,0x5d,0x43) &&
+             !stage_far_pad_frame(&frame_view,cpu->sp,saved)) ||
+            (!stage_far_pad_frame(&frame_view,cpu->sp,saved) &&
+             !theron_v1_native_stage_root_frame(&frame_view,cpu->sp,saved+2u))) return false;
+        if (stage_zero_frame(b,cpu->sp,saved,0x5d,0x43)) {
+            TheronV1SceneColdMappedBus source=*b;
+            source.mpr[2]=0x80;
+            static const uint8_t caller[]={0x20,0xb7,0x3a,0x4c,0x01,0x41};
+            for (unsigned i=0;i<sizeof caller;i++)
+                if (!rd(&source,(uint16_t)(0x435bu+i),&v) || v!=caller[i]) return false;
+        }
+        if (stage_zero_frame(b,cpu->sp,saved,0x6f,0x43)) {
+            TheronV1SceneColdMappedBus source=*b;
+            source.mpr[2]=0x80;
+            static const uint8_t caller[]={0x20,0xb7,0x3a,0x4c,0xf9,0x40};
+            for (unsigned i=0;i<sizeof caller;i++)
+                if (!rd(&source,(uint16_t)(0x436du+i),&v) || v!=caller[i]) return false;
+        }
         if (b->mpr[2]==0x80 && stage_zero_frame(b,cpu->sp,saved,0xb9,0x44)) {
             static const uint8_t caller[]={0x20,0xb7,0x3a,0x4c,0x05,0x41};
             for (unsigned i=0;i<sizeof caller;i++)
@@ -2549,6 +2612,10 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *b,
             if (!rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&l) ||
                 !rd(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&h) ||
                 !boot_return(b,&c,(uint16_t)(l|((uint16_t)h<<8)))) return false;
+        } else if (stage_zero_frame(b,c.sp,0,0x5d,0x43)) {
+            if (!boot_return(b,&c,0x435d)) return false;
+        } else if (stage_zero_frame(b,c.sp,0,0x6f,0x43)) {
+            if (!boot_return(b,&c,0x436f)) return false;
         } else if (stage_zero_frame(b,c.sp,0,0xc1,0x46)) {
             if (!boot_return(b,&c,0x46c1)) return false;
         } else if (stage_zero_frame(b,c.sp,0,0x19,0x46)) {
@@ -2576,10 +2643,10 @@ bool theron_v1_native_stage_far_step(TheronV1SceneColdMappedBus *b,
         } else if (!boot_return(b,&c,0x464b)) return false;
         n=7; break;
     case 0x3ad2:
-        if ((c.x!=0 && c.x!=2 && c.x!=4 && c.x!=6 && c.x!=10 && c.x!=12 && c.x!=14 && c.x!=16 && c.x!=18 && c.x!=20 && c.x!=24 && c.x!=26 && c.x!=28 && c.x!=32 && c.x!=34) || !rd(b,(uint16_t)(0x3ae5u+c.x),&lo) ||
+        if ((c.x!=0 && c.x!=2 && c.x!=4 && c.x!=6 && c.x!=8 && c.x!=10 && c.x!=12 && c.x!=14 && c.x!=16 && c.x!=18 && c.x!=20 && c.x!=24 && c.x!=26 && c.x!=28 && c.x!=32 && c.x!=34 && c.x!=40) || !rd(b,(uint16_t)(0x3ae5u+c.x),&lo) ||
             !rd(b,(uint16_t)(0x3ae6u+c.x),&hi)) return false;
         c.pc=(uint16_t)(lo|((uint16_t)hi<<8));
-        if (c.pc!=(c.x==0 ? 0x4000 : c.x==2 ? 0x45b1 : c.x==4 ? 0x4860 : c.x==6 ? 0x4875 : c.x==10 ? 0x4c16 : c.x==12 ? 0x4cbf : c.x==14 ? 0x4ce3 : c.x==16 ? 0x4cfe : c.x==18 ? 0x4d3f : c.x==20 ? 0x4d55 : c.x==24 ? 0x4dbb : c.x==26 ? 0x4dc2 : c.x==28 ? 0x4dc8 : c.x==32 ? 0x48af : 0x5732)) return false;
+        if (c.pc!=(c.x==0 ? 0x4000 : c.x==2 ? 0x45b1 : c.x==4 ? 0x4860 : c.x==6 ? 0x4875 : c.x==8 ? 0x40c4 : c.x==10 ? 0x4c16 : c.x==12 ? 0x4cbf : c.x==14 ? 0x4ce3 : c.x==16 ? 0x4cfe : c.x==18 ? 0x4d3f : c.x==20 ? 0x4d55 : c.x==24 ? 0x4dbb : c.x==26 ? 0x4dc2 : c.x==28 ? 0x4dc8 : c.x==32 ? 0x48af : c.x==40 ? 0x40bc : 0x5732)) return false;
         n=7; break;
     default: return false;
     }

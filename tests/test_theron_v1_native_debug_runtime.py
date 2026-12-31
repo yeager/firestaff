@@ -81,6 +81,9 @@ def check_default_discovery(binary, region, archive, home):
 
 
 def main():
+    # This suite exercises the instruction-level native machine. The default
+    # US campaign has separate playthrough and presentation coverage.
+    os.environ["FIRESTAFF_THERON_MACHINE"] = "1"
     if len(sys.argv) != 2:
         return 2
     roots = []

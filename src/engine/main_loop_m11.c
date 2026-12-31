@@ -23,6 +23,7 @@
 #include "firestaff_amg_decode.h"
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
+#include "theron_modern_scale.h"
 #include "m11_dm1_modern_progressive.h"
 #include "dm1_modern_marks.h"
 #include "m11_modern_hud_scaler.h"
@@ -5313,6 +5314,9 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
 
     /* Restore source/game presentation before the first runtime frame after
      * a launcher click. */
+    /* Keep the same transform for input after presentation. Clear it when
+     * the next frame selects its own presentation policy. */
+    (void)M11_Render_SetPresentationFitWindow(0);
     (void)M11_Render_SetPresentationFillWindow(0);
     M11_Render_SetPresentationFitAspect(gameView &&
         gameView->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
@@ -5333,6 +5337,72 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     m11_sync_source_object_cursor(gameView);
     if (outPresentedFrame) {
         *outPresentedFrame = NULL;
+    }
+    /* Theron owns its source artwork even while its dungeon runs on DM1.
+     * Present it before the generic DM1 Modern scene passes. */
+    {
+        /* Theron's Quest scenes are the console's own 256x224 pages. */
+        const unsigned char* scene = NULL;
+        int sceneWidth = 0, sceneHeight = 0;
+        if (M11_GameView_GetTheronCampaignFrame(gameView, &scene, &sceneWidth,
+                                                &sceneHeight)) {
+            int modern = gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN;
+            M11_Render_SetV2PresentationActive(0);
+            M11_Render_SetModernPresentationActive(modern);
+            if (modern) {
+                (void)M11_Render_SetPresentationFitWindow(1);
+                /* Scale the decoded disc pixels. Retain the source palette and
+                 * animation timing, including when a texture allocation fails. */
+                static unsigned char twice[512u * 448u * 4u];
+                static unsigned char four[1024u * 896u * 4u];
+                static unsigned char previous[256u * 224u * 4u];
+                static int cached;
+                if (sceneWidth == 256 && sceneHeight == 224) {
+                    if (!cached || memcmp(previous, scene, sizeof(previous)) != 0) {
+                        if (theron_modern_scale2x(scene, 256, 224, twice, sizeof(twice)) &&
+                            theron_modern_scale2x(twice, 512, 448, four, sizeof(four))) {
+                            memcpy(previous, scene, sizeof(previous));
+                            cached = 1;
+                        }
+                    }
+                    if (cached) {
+                        int filter = M11_Render_GetScaleFilter();
+                        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+                        result = M11_Render_PresentRGBA(four, 1024, 896);
+                        (void)M11_Render_SetScaleFilter(filter);
+                        if (result == M11_RENDER_OK) {
+                            return 1;
+                        }
+                    }
+                }
+            }
+            result = M11_Render_PresentRGBA(scene, sceneWidth, sceneHeight);
+            return result == M11_RENDER_OK;
+        }
+    }
+    if (gameView && M11_GameView_TheronCampaignActive(gameView) &&
+        gameView->presentationMode == M12_PRESENTATION_V22_MODERN) {
+        /* The campaign publishes the disc's converted GRAPHICS.DAT. Present
+         * its decoded dungeon page directly so the DM1 Modern scene pass
+         * cannot replace Theron's walls, creatures or interface artwork. */
+        int filter = M11_Render_GetScaleFilter();
+        M11_Render_SetV2PresentationActive(0);
+        M11_Render_SetModernPresentationActive(1);
+        (void)M11_Render_SetPresentationFitWindow(1);
+        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+        if (specialPalette >= 0) {
+            result = M11_Render_PresentEpxIndexedToResolutionWithSpecialPalette(
+                presented_frame, M11_FB_WIDTH, M11_FB_HEIGHT,
+                M11_FB_WIDTH * 2, M11_FB_HEIGHT * 2, specialPalette);
+        } else {
+            result = M11_Render_PresentEpxIndexedToResolutionAtScale(
+                presented_frame, M11_FB_WIDTH, M11_FB_HEIGHT,
+                M11_FB_WIDTH * 4, M11_FB_HEIGHT * 4, 4);
+        }
+        (void)M11_Render_SetScaleFilter(filter);
+        if (result == M11_RENDER_OK && outPresentedFrame)
+            *outPresentedFrame = presented_frame;
+        return result == M11_RENDER_OK;
     }
 #if defined(FIRESTAFF_CSB_V22_GL)
     if (specialPalette >= 0) M11_CsbV22Present_Close();
@@ -5606,18 +5676,6 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         M11_Render_ClearDm2V2LiveWallCache();
     }
 #endif
-    {
-        /* Theron's Quest scenes are the console's own 256x224 pages. */
-        const unsigned char* scene = NULL;
-        int sceneWidth = 0, sceneHeight = 0;
-        if (M11_GameView_GetTheronCampaignFrame(gameView, &scene, &sceneWidth,
-                                                &sceneHeight)) {
-            M11_Render_SetV2PresentationActive(0);
-            M11_Render_SetModernPresentationActive(0);
-            return M11_Render_PresentRGBA(scene, sceneWidth, sceneHeight) ==
-                   M11_RENDER_OK;
-        }
-    }
     /* C06 F31J is a Towns-native 640x400 page, not an M11 320x200 source
      * frame. Present it directly and exclude it from PC3.4 startup receipts. */
     if (M11_GameView_GetCsbFmtownsUtilityJapaneseFrame(
@@ -6142,6 +6200,71 @@ static int m11_present_csb_v20_rgba_filter_if_enabled(
 /* ReDMCSB/CSBWin startup hands source-owned pages to the host before input.
  * Capture may observe only a completed SDL presentation, never a pre-upload
  * framebuffer or a merely allocated window. */
+/* Opt-in SDL integration test. Capture only the requested campaign phase.
+ * The size bound keeps test output and readback allocations finite. */
+static void m11_theron_sdl_test(const M11_GameViewState *view)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    static int captured;
+    const char *dir=getenv("FIRESTAFF_THERON_SDL_TEST_DIR");
+    const char *phase=getenv("FIRESTAFF_THERON_SDL_TEST_PHASE");
+    const unsigned char *source=NULL;
+    int sw=0, sh=0, shell, nonblank=0;
+    int ww=0,wh=0,dw=0,dh=0,x=0,y=0,w=0,h=0;
+    int cw=0,ch=0,fx=0,fy=0,gx=0,gy=0,pointer=0,ok=0;
+    char path[1280]={0};
+    SDL_Surface *surface=NULL,*rgba=NULL;
+    unsigned char *pixels=NULL;
+    if(captured || !dir || !dir[0] || !phase ||
+       !M11_GameView_TheronCampaignActive(view) ||
+       view->presentationMode!=M12_PRESENTATION_V22_MODERN) return;
+    shell=M11_GameView_GetTheronCampaignFrame(view,&source,&sw,&sh);
+    if(strcmp(phase,shell?"shell":"dungeon")) return;
+    if(shell) {
+        if(!source || sw!=256 || sh!=224) return;
+        for(int i=1;i<sw*sh;i++)
+            if(memcmp(source,source+4*i,4)) {nonblank=1;break;}
+        if(!nonblank) return;
+    } else if(strcmp(view->sourceId,"dm1") || !view->world.dungeon || !view->world.party.championCount || !view->world.party.champions[0].present) return;
+    captured=1;
+    if(M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) &&
+       M11_Render_GetPresentRect(&x,&y,&w,&h)==M11_RENDER_OK &&
+       M11_Render_GetContentSize(&cw,&ch) && dw>0 && dh>0 &&
+       ww>0 && wh>0 && w>0 && h>0) {
+        int mx=(int)(((int64_t)(x+w/2)*ww)/dw);
+        int my=(int)(((int64_t)(y+h/2)*wh)/dh);
+        pointer=M11_Render_MapWindowToFramebuffer(mx,my,&fx,&fy) &&
+            abs(fx-cw/2)<=2+cw/ww && abs(fy-ch/2)<=2+ch/wh;
+        if(x>1 && M11_Render_MapWindowToFramebuffer(0,my,&gx,&gy)) pointer=0;
+        if(y>1 && M11_Render_MapWindowToFramebuffer(mx,0,&gx,&gy)) pointer=0;
+    }
+    SDL_Renderer *renderer=M11_Render_GetRenderer();
+    if(renderer && dw>0 && dh>0 && dw<=5120 && dh<=2160) {
+        surface=SDL_RenderReadPixels(renderer,NULL);
+        if(surface) rgba=SDL_ConvertSurface(surface,SDL_PIXELFORMAT_RGBA32);
+        if(rgba && rgba->w==dw && rgba->h==dh && rgba->pitch>=dw*4) {
+            pixels=malloc((size_t)dw*(size_t)dh*4u);
+            if(pixels) {
+                for(int row=0;row<dh;row++)
+                    memcpy(pixels+(size_t)row*dw*4u,
+                        (const unsigned char*)rgba->pixels+(size_t)row*rgba->pitch,
+                        (size_t)dw*4u);
+                ok=M11_Screenshot_CaptureRGBA(pixels,dw,dh,dir,path,sizeof(path));
+            }
+        }
+    }
+    free(pixels);
+    if(rgba) SDL_DestroySurface(rgba);
+    if(surface) SDL_DestroySurface(surface);
+    fprintf(stderr,"THERON SDL CHECK phase=%s window=%dx%d drawable=%dx%d "
+        "rect=%d,%d,%d,%d content=%dx%d selected=%dx%d pointer=%d capture=%s\n",
+        shell?"shell":"dungeon",ww,wh,dw,dh,x,y,w,h,cw,ch,
+        view->presentationWidth,view->presentationHeight,pointer,ok?path:"failed");
+#else
+    (void)view;
+#endif
+}
+
 static int m11_present_game_frame_and_publish_startup_capture(
     M11_GameViewState* gameView,
     M12_StartupMenuState* menuState) {
@@ -6161,6 +6284,7 @@ static int m11_present_game_frame_and_publish_startup_capture(
     if (!m11_present_game_frame(gameView, &presented_frame)) {
         return 0;
     }
+    m11_theron_sdl_test(gameView);
     /* V2.0 may put a filtered copy on the host presentation path.  Startup
      * receipts must still authenticate the unmodified PC3.4 source page. */
     source_frame = M11_Render_GetFramebuffer();
@@ -21356,7 +21480,29 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 ? m11_boot_probe_iigs_source_ready(&gameView, &receipt, o->gameId)
                 : (dm1_v1_startup_selected_boot_probe_receipt_pc34(
                        &selectedFacts, &selectedReceipt) && selectedReceipt.valid);
-            if (!selectedSourceReady ||
+            /* Theron's Quest owns its authenticated disc campaign. Its
+             * dungeon uses the converted DM1 world, so the generic selected
+             * entry identity and intro flags do not describe this handoff. */
+            if (M11_GameView_TheronCampaignActive(&gameView)) {
+                int shell = M11_GameView_GetTheronCampaignFrame(
+                    &gameView, NULL, NULL, NULL);
+                const struct DungeonDatState_Compat *d = gameView.world.dungeon;
+                int map = gameView.world.party.mapIndex;
+                int ready = o->gameId && strcmp(o->gameId,"theron")==0 &&
+                    receipt.active &&
+                    receipt.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG &&
+                    (shell ? strcmp(receipt.sourceId,"theron")==0 :
+                        (strcmp(receipt.sourceId,"dm1")==0 && receipt.levelLoaded &&
+                         d && d->loaded && d->maps && d->tiles &&
+                         map>=0 && map<d->header.mapCount &&
+                         gameView.assetsAvailable &&
+                         M11_AssetLoader_IsReady(&gameView.assetLoader)));
+                if (!ready) {
+                    fprintf(stderr, "firestaff: Theron campaign boot-probe "
+                            "ownership or dungeon handoff invalid\n");
+                    runRc = 4;
+                }
+            } else if (!selectedSourceReady ||
                 (selectedKindFacts.expected_game_id = o->gameId,
                  selectedKindFacts.actual_source_kind = (int)receipt.sourceKind,
                  selectedKindFacts.dm1_builtin_source_kind =

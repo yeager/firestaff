@@ -47,6 +47,19 @@ int theron_dm1_build_dungeon(const TheronDm1Disc* disc, int dungeon,
 int theron_dm1_build_graphics(const TheronDm1Disc* disc, int dungeon,
                               uint8_t** outBytes, size_t* outSize);
 
+/* Borrowed JP source text. The original TextString offset is a byte offset,
+ * and strings end in NUL. The disc must outlive the pool and its strings. */
+typedef struct {
+    const uint8_t* records;
+    const uint8_t* bytes;
+    size_t byte_count;
+    unsigned record_count;
+} TheronDm1JpTextPool;
+int theron_dm1_jp_text_pool(const TheronDm1Disc* disc, int dungeon,
+                            TheronDm1JpTextPool* out);
+int theron_dm1_jp_text(const TheronDm1JpTextPool* pool, unsigned index,
+                       const uint8_t** text, size_t* length);
+
 const char* theron_dm1_source_evidence(void);
 
 #endif

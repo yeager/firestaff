@@ -1022,6 +1022,8 @@ typedef struct M11_GameViewState {
     size_t dm1DoorCompositeScratchCapacity;
     /* ReDMCSB OBJECT.C F0031: raw M564 stream, indexed by F0033 icon. */
     int dm1ObjectNameTableValid;
+    int theronJpObjectNamesValid;
+    uint8_t theronJpObjectNames[199][64];
     char dm1ObjectNames[199][96]; /* UTF-8 presentation keys; CP932 may expand 3x. */
     M11_FontState originalFont; /* DM1 font from GRAPHICS.DAT */
     int originalFontAvailable;

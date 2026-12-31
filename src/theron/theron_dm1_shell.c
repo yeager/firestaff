@@ -1,4 +1,5 @@
 #include "theron_dm1_shell.h"
+#include "theron_v1_scene_jp_bios_glyph.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -78,6 +79,7 @@ typedef struct {
 
 struct TheronDm1Shell {
     TheronDm1Disc disc;
+    TheronV1SceneJpBiosGlyphSource jpFont;
     uint32_t directory;     /* byte offset of the file directory */
     uint32_t directorySector;
     uint32_t scripts;       /* byte offset of the main script bank */
@@ -119,6 +121,8 @@ struct TheronDm1Shell {
     int choiceKind, choicePhase;
 
     int textFile;
+    struct { uint16_t address, code; uint8_t fg, bg; } jpCache[512];
+    unsigned int jpCacheCount;
     uint16_t tilePtr;       /* VRAM word address of the next text tile */
     uint16_t tileStack[16];
     int tileDepth;
@@ -240,6 +244,7 @@ static void file_to_vram(TheronDm1Shell* s, int id, unsigned int address) {
     const ShellFile* f = shell_file(s, id);
     size_t i;
     if (!f) return;
+    s->jpCacheCount = 0;
     for (i = 0; i + 1 < f->size && address < VRAM_WORDS; i += 2)
         s->vram[address++] = (uint16_t)le16(f->bytes + i);
 }
@@ -558,6 +563,54 @@ static void put_tile(TheronDm1Shell* s, unsigned int address,
     }
 }
 
+/* The Japanese script uses Shift-JIS pairs. Each BIOS bitmap occupies
+ * four 8x8 cells in the shell's tile map. */
+static int put_jp_glyph(TheronDm1Shell* s, unsigned int high,
+                        unsigned int low, int x, int y, int fg, int bg) {
+    uint8_t rows[32], tile[8];
+    if (!theron_v1_scene_jp_bios_glyph(&s->jpFont,
+            (uint8_t)(high?high:low),(uint8_t)(high?low:0),1,rows)) {
+        s->unknown=(int)(high<<8|low);
+        s->status=THERON_DM1_SHELL_FAILED;
+        return 0;
+    }
+    unsigned int code = high << 8 | low;
+    for (unsigned int i=0;i<s->jpCacheCount;i++) {
+        if (s->jpCache[i].code != code || s->jpCache[i].fg != fg ||
+            s->jpCache[i].bg != bg) continue;
+        unsigned int address=s->jpCache[i].address;
+        for (unsigned int dy=0;dy<2;dy++)
+            for (unsigned int dx=0;dx<2;dx++)
+                *bat_at(s,x+(int)dx,y+(int)dy) =
+                    (uint16_t)(0xf000u | ((address >> 4) + dy*2+dx));
+        return 1;
+    }
+    if (s->tilePtr > 0x7fc0u) return 0;
+    unsigned int address=s->tilePtr;
+    for (unsigned int dy=0;dy<2;dy++) {
+        for (unsigned int dx=0;dx<2;dx++) {
+            for (unsigned int row=0;row<8;row++)
+                tile[row]=rows[(dy*8+row)*2+dx];
+            put_tile(s,s->tilePtr,tile,fg,bg);
+            *bat_at(s,x+(int)dx,y+(int)dy)=(uint16_t)(0xf000u|s->tilePtr>>4);
+            s->tilePtr=(uint16_t)(s->tilePtr+16);
+        }
+    }
+    if (s->jpCacheCount < 512) {
+        unsigned int i=s->jpCacheCount++;
+        s->jpCache[i].address=(uint16_t)address;
+        s->jpCache[i].code=(uint16_t)code;
+        s->jpCache[i].fg=(uint8_t)fg;
+        s->jpCache[i].bg=(uint8_t)bg;
+    }
+    return 1;
+}
+
+static int jp_lead(const TheronDm1Shell* s,unsigned int c) {
+    return s->disc.edition==THERON_DM1_EDITION_JP &&
+        ((c>=0x81u && c<=0x9fu) || (c>=0xe0u && c<=0xefu));
+}
+
 static void put_glyph(TheronDm1Shell* s, int c, int x, int y, int fg, int bg) {
     /* 8x8 letters at $61C7 of the second program bank. */
     size_t at = (size_t)s->engine + 0x21c7u + (size_t)(c - 0x20) * 8;
@@ -575,6 +628,7 @@ static void tile_push(TheronDm1Shell* s) {
 }
 
 static void tile_pop(TheronDm1Shell* s) {
+    s->jpCacheCount=0;
     if (s->tileDepth > 0) s->tilePtr = s->tileStack[--s->tileDepth];
 }
 
@@ -659,10 +713,15 @@ static void text_print_now(TheronDm1Shell* s, unsigned int at, int x, int y,
     int column = x, guard;
     for (guard = 0; guard < 2048; ++guard) {
         unsigned int c = file8(f, at++);
-        if (!c) return;
+        if (!c || (s->disc.edition==THERON_DM1_EDITION_JP && c==0xffu)) return;
         if (c == 1) {
             column = x;
             ++y;
+        } else if (jp_lead(s,c)) {
+            unsigned int low=file8(f,at++);
+            if (put_jp_glyph(s,c,low,column,y,fg,bg)) column+=2;
+        } else if (c >= 0x20 && s->disc.edition==THERON_DM1_EDITION_JP) {
+            if (put_jp_glyph(s,0,c,column,y,fg,bg)) column+=2;
         } else if (c >= 0x20) {
             put_glyph(s, (int)c, column++, y, fg, bg);
         }
@@ -781,7 +840,7 @@ static int text_tick(TheronDm1Shell* s, unsigned int pressed) {
     }
     for (guard = 0; guard < 512; ++guard) {
         unsigned int c = file8(f, t->text);
-        if (!c) {
+        if (!c || (s->disc.edition==THERON_DM1_EDITION_JP && c==0xffu)) {
             t->held = 1;
             if (t->autoPage) {
                 t->active = 0;
@@ -792,7 +851,7 @@ static int text_tick(TheronDm1Shell* s, unsigned int pressed) {
             t->pageWait = 1;
             return 0;
         }
-        if (c != 1 && t->x - t->startX >= t->innerW) {
+        if (c != 1 && t->x - t->startX + ((s->disc.edition==THERON_DM1_EDITION_JP && c>=0x20)?2:1) > t->innerW) {
             /* A full line goes on below; a line end right after it does not
              * count twice ($505F). */
             c = 1;
@@ -814,6 +873,13 @@ static int text_tick(TheronDm1Shell* s, unsigned int pressed) {
             t->held = 2;
             t->pageWait = 1;
             return 0;
+        } else if (jp_lead(s,c)) {
+            unsigned int low=file8(f,t->text++);
+            if (put_jp_glyph(s,c,low,t->x,t->y,t->fg,t->bg)) t->x+=2;
+            if (t->typed && !s->held) return 0;
+        } else if (c >= 0x20 && s->disc.edition==THERON_DM1_EDITION_JP) {
+            if (put_jp_glyph(s,0,c,t->x,t->y,t->fg,t->bg)) t->x+=2;
+            if (t->typed && !s->held) return 0;
         } else if (c >= 0x20) {
             put_glyph(s, (int)c, t->x++, t->y, t->fg, t->bg);
             if (t->typed && !s->held) return 0;
@@ -991,8 +1057,6 @@ static void start_fade_out(TheronDm1Shell* s, int kind) {
 
 /* The program calls these routines from its scripts by address. */
 static void run_native(TheronDm1Shell* s, unsigned int address) {
-    int ending = s->entry == THERON_DM1_SHELL_ENDING && mem16(s, 0x6800) == 0x680a &&
-                 address >= 0x7000 && address < 0x7400;
     if (mem8(s, address) == 0xa9 && mem8(s, address + 1) == 0x4c &&
         mem16(s, address + 3) == 0x40d9) {
         /* SELECT or RUN continues the script elsewhere from now on. */
@@ -1000,6 +1064,37 @@ static void run_native(TheronDm1Shell* s, unsigned int address) {
         s->skipPc = (uint16_t)(mem8(s, to + 9) | mem8(s, to + 13) << 8);
         return;
     }
+    /* The JP script bank retains the initial helpers and inserts two bytes
+     * before the map helpers. Normalize only the routines implemented here.
+     * Script addresses and all data pointers remain in the original edition. */
+    if (s->disc.edition == THERON_DM1_EDITION_JP) {
+        switch (address) {
+        case 0x7077: address = 0x7075; break;
+        case 0x707f: address = 0x707d; break;
+        case 0x7091: address = 0x708f; break;
+        case 0x70dc: address = 0x70da; break;
+        case 0x70f8: address = 0x70f6; break;
+        case 0x7134: address = 0x7132; break;
+        case 0x718e: address = 0x718c; break;
+        case 0x71a8: address = 0x71a6; break;
+        case 0x7318: address = 0x7316; break;
+        case 0x7497: address = 0x7495; break;
+        case 0x74a9: address = 0x74a7; break;
+        case 0x74f4: address = 0x74f2; break;
+        case 0x7554: address = 0x7552; break;
+        case 0x755f: address = 0x755d; break;
+        case 0x75c8: address = 0x75c6; break;
+        case 0x7762: address = 0x7760; break;
+        case 0x777c: address = 0x777a; break;
+        case 0x78ec: address = 0x78ea; break;
+        case 0x7c80: address = 0x7c7e; break;
+        case 0x7de5: address = 0x7de3; break;
+        case 0x7e0f: address = 0x7e0d; break;
+        case 0x7e39: address = 0x7e37; break;
+        }
+    }
+    int ending = s->entry == THERON_DM1_SHELL_ENDING && mem16(s, 0x6800) == 0x680a &&
+                 address >= 0x7000 && address < 0x7400;
     if (address == 0x6109) {
         s->skipPc = 0;
         return;
@@ -1110,7 +1205,7 @@ static void run_native(TheronDm1Shell* s, unsigned int address) {
     case 0x75c6: {          /* recolour the finished places on the map */
         int i;
         for (i = 0; i < 7; ++i) {
-            unsigned int at = mem16(s, 0x7649u + 2u * (unsigned int)i);
+            unsigned int at = mem16(s, (s->disc.edition == THERON_DM1_EDITION_JP ? 0x764bu : 0x7649u) + 2u * (unsigned int)i);
             int guard;
             if (s->vars[i + 1] != 2) continue;
             for (guard = 0; guard < 16 && mem8(s, at) != 0xff; ++guard) {
@@ -1184,6 +1279,7 @@ static void script_step(TheronDm1Shell* s) {
                                       : mem16(s, 0x6800u + 2u * a));
         break;
     case 0x11:
+        s->jpCacheCount=0;
         s->textFile = (int)a;
         s->tilePtr = (uint16_t)(b | c << 8);
         text_palette(s);
@@ -1441,7 +1537,9 @@ static int wait_tick(TheronDm1Shell* s) {
 
 TheronDm1Shell* theron_dm1_shell_create(const TheronDm1Disc* disc) {
     TheronDm1Shell* s;
-    if (!disc || !disc->userData || disc->edition != THERON_DM1_EDITION_US)
+    if (!disc || !disc->userData ||
+        (disc->edition != THERON_DM1_EDITION_US &&
+         disc->edition != THERON_DM1_EDITION_JP))
         return NULL;
     if (disc->userDataSize < 0x400u * SECTOR) return NULL;
     s = (TheronDm1Shell*)calloc(1, sizeof(*s));
@@ -1456,6 +1554,15 @@ TheronDm1Shell* theron_dm1_shell_create(const TheronDm1Disc* disc) {
         return NULL;
     }
     return s;
+}
+
+int theron_dm1_shell_set_jp_font(TheronDm1Shell* s,
+                                  const TheronV1SceneJpBiosGlyphSource* font) {
+    uint8_t rows[32];
+    if (!s || s->disc.edition!=THERON_DM1_EDITION_JP ||
+        !theron_v1_scene_jp_bios_glyph(font,0x81,0x40,1,rows)) return 0;
+    s->jpFont=*font;
+    return 1;
 }
 
 void theron_dm1_shell_destroy(TheronDm1Shell* s) {
@@ -1485,6 +1592,10 @@ int theron_dm1_shell_take_save_changed(TheronDm1Shell* s) {
 void theron_dm1_shell_start(TheronDm1Shell* s, TheronDm1ShellEntry entry,
                             int dungeon) {
     if (!s) return;
+    if (s->disc.edition==THERON_DM1_EDITION_JP && !s->jpFont.tag) {
+        s->status=THERON_DM1_SHELL_FAILED;
+        return;
+    }
     memcpy(s->mem, s->disc.userData + s->scripts, MEM_SIZE);
     memset(s->vars, 0, sizeof(s->vars));
     memset(s->vram, 0, sizeof(s->vram));
@@ -1495,6 +1606,7 @@ void theron_dm1_shell_start(TheronDm1Shell* s, TheronDm1ShellEntry entry,
     s->vars[0] = (uint8_t)entry;
     s->vars[1] = (uint8_t)dungeon;
     s->entry = entry;
+    s->jpCacheCount=0;
     s->pc = MEM_BASE;
     s->depth = 0;
     s->skipPc = 0;

@@ -1,27 +1,24 @@
 # Theron current priorities
 
-Firestaff plays Theron's Quest (US edition) on its Dungeon Master engine: the
-seven original dungeon blocks and their graphics are converted in memory, and
-the original scene scripts run the intro, title, files, map, story, result,
-game over and ending pages. See `src/theron/theron_dm1_campaign.c`,
-`src/theron/theron_dm1_shell.c` and `src/engine/m11_theron_campaign.inc`.
+Firestaff runs the US and Japanese Theron's Quest campaigns on its Dungeon
+Master engine. The seven original dungeon blocks and graphics are converted
+in memory. Original scene scripts drive the opening, title, files, map,
+stories, results, game over and ending. See
+`src/theron/theron_dm1_campaign.c`, `src/theron/theron_dm1_shell.c`
+and `src/engine/m11_theron_campaign.inc`.
 
 1. Play dungeons 2 to 7 and the ending from start to finish with real input.
-   So far only the first dungeon, Ak-Tu-Ba, has been played through
-   (`test_theron_dm1_playthrough`). The other dungeons start and can be walked
-   in. The ending has only been triggered in a test.
-2. Bring the Japanese edition to the same route. It still uses the older
-   native machine, which does not reach play. Its converter offsets are known;
-   its scene scripts, names and font are not connected yet.
-3. Give the converted dungeons the Modern presentation. They are always shown
-   in the original one now.
-4. Compare the look and the timing with the original program: champion boxes,
-   distant wall text, doors at the far distance, message beeps and the theme
-   that restarts with sound 11.
-5. The instruction-by-instruction machine is kept behind
-   `FIRESTAFF_THERON_MACHINE=1` and for the Japanese edition. Its latest strict
-   replay reaches JP $C2A9 at frame 3385 and US $DC3E at frame 3149 with zero
-   position changes.
+   The first dungeon has a playthrough test. Conversion tests cover all seven.
+2. Verify the placement of Japanese object names on the original display.
+   The Japanese shell requires the original System Card 3 firmware for glyphs.
+3. Verify Modern output on physical displays and GPU backends. Modern retains
+   its selected output through scene and dungeon transitions. Ultrawide output
+   preserves the original viewport proportions.
+4. Compare the look and timing with the original program, including champion
+   boxes, wall text, doors, message beeps and music transitions.
+5. The instruction-by-instruction machine remains available behind
+   `FIRESTAFF_THERON_MACHINE=1` for diagnostic replay. Its strict replay
+   frontiers do not establish full interactive parity.
 
 The dated entries below preserve earlier investigation history.
 

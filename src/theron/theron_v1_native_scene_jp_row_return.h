@@ -6,10 +6,7 @@
  * Return words and the remaining frame bytes are checked by the caller. */
 static inline bool jr237_row_pointer(TheronV1SceneColdMappedBus *b)
 {
- uint8_t lo,hi;
- if(!jb29_read(b,0x21f1,&lo) || !jb29_read(b,0x21f2,&hi)) return false;
- unsigned row=lo|((unsigned)hi<<8);
- return row>=0x2bc0u && row<=0x3b80u && (row-0x2bc0u)%0x1c0u==0;
+ return jb29_scene_saved_row(b,0x21f1);
 }
 static inline bool jr237_row_return(TheronV1SceneColdMappedBus *b,uint16_t ret)
 {

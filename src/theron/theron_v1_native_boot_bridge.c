@@ -2459,9 +2459,11 @@ static bool step_startup_scene(TheronV1NativeBootBridge *b,TheronV1BootBridgeRes
             b->startup_play_far=true;
             b->startup_saved_mpr6=h->bus.mpr[6]; b->startup_phase=START_FAR;
         } else if (h->cpu.pc==(b->startup_far_source.jp?0x4205u:0x4208u) &&
+                   h->bus.mpr[2]==0x68 && h->bus.mpr[6]==0x69 &&
                    !b->startup_scene_far && !b->startup_play_far) {
             b->startup_phase=START_SCENE_REFRESH;
-        } else if (h->cpu.pc==0x418fu && !b->startup_scene_far) {
+        } else if (h->cpu.pc==0x418fu && h->bus.mpr[2]==0x68 &&
+            h->bus.mpr[6]==0x69 && !b->startup_scene_far) {
             b->startup_phase=START_SCENE_RTS;
         } else if (b->startup_target_far && h->bus.mpr[6]==0x6bu &&
             h->cpu.pc==(b->startup_far_source.jp?0x4526u:0x452cu)) {
@@ -4792,6 +4794,8 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
             return THERON_BOOT_BRIDGE_STEP;
         }
         if (b->phase==BOOT_LOADED && h->cpu.pc==0x4175u &&
+            h->bus.mpr[3]==0x69 && h->bus.mpr[4]==0x6a &&
+            h->bus.mpr[5]==0x70 && h->bus.mpr[6]==0x69 &&
             !b->startup_scene_active && !b->borrowed_game_irq) {
             TheronV1NativeGameTimed *g=&b->game;
             bool ok=g->bound && !g->faulted && g->scene_main_enabled &&
