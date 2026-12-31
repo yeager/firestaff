@@ -113229,9 +113229,7 @@ static void m11_game_view_draw_page(M11_GameViewState* state,
                 state->gameWon = 0;
                 M11_GameView_Draw(state, framebuffer, 320, 200);
                 state->gameWon = 1;
-                m11_csb_loss_fade_dungeon(
-                    (const CSB_V1_BootProfile *)state->csbBootProfile,
-                    state->csbStVictoryStep);
+                m11_csb_loss_fade_dungeon(0, state->csbStVictoryStep);
                 return;
             }
             if (m11_csb_present_atari_st_victory(state, framebuffer)) return;
