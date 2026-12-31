@@ -1316,6 +1316,7 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
     const DM2_ModernPictures *list = view_beside(aside), *own = dm2_modern_tap_pictures();
     /* As place_picture: how far rock and leaves stand out. */
     const float out = scene->style == 2 ? 0.20f : scene->style ? 0.14f : 0.02f;
+    float land = 0.0f;
     if (!list || list->map != own->map || list->direction != own->direction) return 1;
     for (int i = 0; i < list->count; ++i) {
         DM2_ModernPicture moved = list->pictures[i];
@@ -1357,7 +1358,12 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
         image = picture_image(p, palette, palette_key, scale);
         if (!image) return 0;
         quad.x = p->x; quad.y = p->y; quad.w = p->w; quad.h = p->h;
-        if (p->kind == DM2_MODERN_FLOOR && p->field >= 200) {
+        /* Creatures and items behind a gateway follow the picture of its land
+         * and stand just in front of it (dm2_runtime_floor_gate_things). */
+        const int beyond = p->kind == DM2_MODERN_FLOOR && p->category != 10;
+        if (beyond) quad.z = land -= 0.002f;
+        else if (p->kind == DM2_MODERN_FLOOR) land = quad.z;
+        if (p->kind == DM2_MODERN_FLOOR && !beyond && p->field >= 200) {
             /* The edges of the land behind a gateway stay behind its frame. */
             quad.x -= 0.03f * quad.w;
             quad.y -= 0.02f * quad.h;
@@ -1378,7 +1384,7 @@ static int add_view(DM2_ModernScene *scene, int aside, const uint8_t palette[256
                    : p->kind == DM2_MODERN_DOOR_FRAME ? 0.13f : 0.0f;
         if (p->kind == DM2_MODERN_DOOR && p->category == 9 && scene->style && !p->side && !aside)
             quad.z = fminf(quad.z, before_the_hedge(scene, p, out));
-        if (p->kind == DM2_MODERN_FLOOR && p->y > DM2_SCENE_HORIZON + 8) {
+        if (p->kind == DM2_MODERN_FLOOR && !beyond && p->y > DM2_SCENE_HORIZON + 8) {
             quad.aside = (float)aside;
             quad.lies = DM2_QUAD_FLOOR;
             quad.z = 0.985f;
